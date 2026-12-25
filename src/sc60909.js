@@ -11,12 +11,14 @@
 //   Zloop,kaynak = (2·Z(1) + Z(0)) / 3,  Z(1) = ZQ + ZT,  Z(0) = Z(0)T
 //   Dyn trafoda OG şebeke sıfır bileşen devresine geçmez; Z(0)T ≈ Z(1)T kabul edilir (IEC 60909-0'a göre Z(0)T/Z(1)T ≈ 0,8…1;
 //   1 alınması en küçük arıza akımı için güvenli taraftır). Trafo KT düzeltmesi en küçük akım hesabında uygulanmaz.
-//   I"k1min = cmin·U0 / |Zloop| (cmin = 0,90). Besleme kablosu döngüsü: 1,2·L/(k·S) + 1,2·L/(k·S_PE) + j·2·x′·L (iletken ~70 °C).
+//   I"k1min = cmin·U0 / |Zloop| (cmin = 0,90). Besleme kablosu döngüsü: c·L/(k·S) + c·L/(k·S_PE) + j·2·x′·L; c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C) — ampacity.js hotFactor.
 
 export const cplx = (R = 0, X = 0) => ({ R, X });
 export const add = (a, b) => ({ R: a.R + b.R, X: a.X + b.X });
 export const mag = (z) => Math.hypot(z.R, z.X);
 
+/** OG şebekesinin en büyük gerilim katsayısı cQ (IEC 60909-0 Tablo 1, > 1 kV): AG tarafındaki c'den (1,05 / 1,10) bağımsızdır */
+export const CQ_MV = 1.1;
 export function networkZ({ SkQ, Un = 400, c = 1.1 }) {
   if (!(+SkQ > 0)) return cplx(0, 0); // sonsuz şebeke
   const Z = (c * Un * Un) / (+SkQ * 1e6);
@@ -70,7 +72,7 @@ export function sourceLoopZ(ZQ, T) {
   return { R: (2 * Z1.R + Z0.R) / 3, X: (2 * Z1.X + Z0.X) / 3 };
 }
 
-/** Kablonun faz-PE döngü empedansı (sıcak iletken, c = 1,2); n paralel kablo */
+/** Kablonun faz-PE döngü empedansı (sıcak iletken, c: ampacity.js hotFactor); n paralel kablo */
 export function cableLoopZ({ L, S, Spe, mat = 'Cu', x = 0.08, n = 1, c = 1.2 }) {
   const k = mat === 'Al' ? 35 : 56, np = Math.max(1, Math.round(+n || 1)), Ll = +L || 0, Sf = (+S || 1) * np, Sp = (+Spe || +S || 1) * np;
   return { R: (c * Ll) / (k * Sf) + (c * Ll) / (k * Sp), X: (2 * (+x || 0) * Ll) / 1000 / np };
@@ -79,7 +81,7 @@ export function cableLoopZ({ L, S, Spe, mat = 'Cu', x = 0.08, n = 1, c = 1.2 }) 
 /**
  * d3b/busbar-fix: pano beslemesi bara kanalıysa (feeder.busway; tip kopyası, src/net/busway.js normBuswayRef biçimi) dal empedansı
  * kablo bağıntısı yerine tipin birim boy değerlerinden: R = R′20·L, X = X′·L (R′, X′ mΩ/m; 20 °C, en büyük akım).
- * loop: faz-PE döngüsü (sıcak iletken c = 1,2): R = c·(R′20 + R′pe)·L, X = 2·X′·L (cableLoopZ ile aynı kabul; R′pe yoksa R′20).
+ * loop: faz-PE döngüsü (sıcak iletken c = 1,2): R = c·(R′20 + R′pe)·L, X = 2·X′·L (bara kanalı ~70 °C; R′pe yoksa R′20).
  * Bara kanalı yoksa / geçersizse null (çağıran kablo bağıntısına döner — eski davranış). busway.js sc60909'u içe aktardığı için
  * döngüsel bağımlılık olmasın diye burada yeniden yazıldı (busway.js buswayZ ile aynı bağıntı).
  */
@@ -102,7 +104,7 @@ export function feederBuswayZ(f, { loop = false, c = 1.2 } = {}) {
 export function projectShortCircuit(src, list) {
   if (!src || !(+src.Sr > 0) || !(+src.uk > 0) || transformerIssue(src)) return null;
   const c = +src.c || 1.1, Un = +src.Ur || 400;
-  const ZQ = networkZ({ SkQ: src.SkQ, Un, c });
+  const ZQ = networkZ({ SkQ: src.SkQ, Un, c: CQ_MV });
   const T = transformerZ({ Sr: src.Sr, uk: src.uk, Pk: src.Pk, Ur: Un, cmax: c });
   const Z0 = add(ZQ, T);
   const byName = new Map(list.map((p) => [p.name, p]));

@@ -1,5 +1,6 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
+import { isMccbRow } from './selectivity.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
@@ -29,8 +30,6 @@ function perCable(c) {
   if (!(parallelCount(c) > 1) || !s) return s;
   return stripParallel(s);
 }
-/** 125 A üstü IEC 60898-1 kapsamı dışıdır: kompakt şalter */
-export const isMccbSize = (In) => +In > 125;
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
 /**
@@ -42,7 +41,7 @@ export function projectBoq(list, doc = null, src = null) {
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
   const cables = new Map(), mcb = new Map(), rcd = new Map(), mains = new Map();
-  const device = (curve, In, three) => (isMccbSize(In) ? tOut('Kompakt şalter (MCCB) {In} A {poles}', { In, poles: three ? '3P' : '1P' }) : tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve, In: In ?? '?', poles: three ? '3P' : '1P' }));
+  const device = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? tOut('Kompakt şalter (MCCB) {In} A {poles}', { In, poles: three ? '3P' : '1P' }) : tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve, In: In ?? '?', poles: three ? '3P' : '1P' }));
   const res = list.length ? computeProject(list, src) : new Map();
   for (const pn of list) {
     const r = res.get(pn.name);
@@ -51,11 +50,11 @@ export function projectBoq(list, doc = null, src = null) {
       const row = r?.rows[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
-      add(mcb, device(c.curve || 'B', In, three), 1);
+      add(mcb, device(c.curve || 'B', In, three, c), 1);
       const k = rcdOf(c);
       if (k) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi {poles}', { idn: k.IdN, type: k.type, poles: three ? '4P' : '2P' }), 1);
     });
-    for (const v of r?.rows || []) if (v.virtual) add(mcb, device(v.curve || 'C', v.InUsed, true), 1); // tali pano çıkış koruması
+    for (const v of r?.rows || []) if (v.virtual) add(mcb, device(v.curve || 'C', v.InUsed, true, v), 1); // tali pano çıkış koruması
     if (lineName(pn.feeder)) add(cables, normCable(lineName(pn.feeder)), (+pn.feeder.L || 0) * parallelCount(pn.feeder));
     if (r?.main) add(mains, tOut('Pano ana şalteri 3x{In} A', { In: r.main }), 1);
     if (mainRcdLabel(pn)) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi 4P (pano girişi)', { idn: +pn.mainRcd, type: pn.mainRcdType || 'A' }), 1);

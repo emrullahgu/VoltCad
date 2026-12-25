@@ -20,12 +20,12 @@ Ayrı ayrı listelenir (her satırda ilgili nesneleri seçen "Seç" düğmesi): 
 - Ib ≤ In ≤ Iz′ — IEC 60364-4-43, 433.1 (Ib < In ise "In ≥ Ib sağlanmıyor").
 - Iz′ = Iz · kθ · kg — Iz: IEC 60364-5-52 Tablo B.52.2–B.52.5 (PVC/XLPE; yüklü iletken 1F: 2, 3F: 3), kθ: Tablo B.52.14, kg: Tablo B.52.17.
 - %e ≤ pano %e sınırı; kaynaktan Σ%e ≤ proje Σ sınırı (girilmişse).
-- Otomatik kesme Zs·Ia ≤ U0 — IEC 60364-4-41, 411.4.4; Ze girilmiş ya da türetilmişse. Zs = Ze + √(R² + X²), R = 1,2·L/(k·S) + 1,2·L/(k·Spe), X = 2·x′·L, Spe = S; Ia = 5/10/20·In (B/C/D, IEC 60898-1 ani açma üst sınırı). Besleme döngüsü hatası da raporlanır.
+- Otomatik kesme Zs·Ia ≤ U0 — IEC 60364-4-41, 411.4.4; Ze girilmiş ya da türetilmişse. Zs = Ze + √(R² + X²), R = c·L/(k·S) + c·L/(k·Spe), c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C), X = 2·x′·L, Spe = S; Ia = 5/10/20·In (B/C/D, IEC 60898-1 ani açma üst sınırı), 125 A üstünde kompakt şalter: Ia = 1,2·Ii (IEC 60947-2; Ii girilmemişse 10·In kabul). Besleme döngüsü hatası da raporlanır.
 
 ## Kabuller
 - Devre sınırları ve sembol güçleri kullanıcı girdisidir (proje kabulü); program yönetmelik sınırı uygulamaz. Boş sınır uygulanmaz, ancak her kategori için en az bir sınır zorunludur.
 - Güç sırası: sembolün GUC özniteliği → DEVRE ile ortak `voltcad.symPower` → tek fazlı priz için 300 W ("proje kabulü" etiketli). Trifaze priz ve armatür için öneri yoktur.
-- Yeni devre kesit/RCD varsayılanları (`newCircuitDefaults`: aydınlatma 1,5 mm², priz 2,5 mm² + 30 mA) proje kabulüdür. Zs hesabındaki c = 1,2 sıcaklık katsayısı, k = 56 (Cu) / 35 (Al) m/(Ω·mm²) ve Spe = S `ampacity.js` kabulleridir; %e sınırları, Ze ve döşeme koşulları panoda girilir.
+- Yeni devre kesit/RCD varsayılanları (`newCircuitDefaults`: aydınlatma 1,5 mm², priz 2,5 mm² + 30 mA) proje kabulüdür. Zs hesabındaki c sıcaklık katsayısı (PVC 1,2; XLPE/EPR 1,28), k = 56 (Cu) / 35 (Al) m/(Ω·mm²) ve Spe = S `ampacity.js` kabulleridir; %e sınırları, Ze ve döşeme koşulları panoda girilir.
 
 ## Sınırlamalar
 - Açgözlü yöntem en kısa toplam kablo boyunu garanti etmez; duvar ve engeller dikkate alınmaz, güzergâh şematiktir (ortak gövde parçalarında güzergâhlar üst üste çizilir).

@@ -2,7 +2,8 @@
 
 Mevcut tek kaynaklı zincir hesabı (`src/sc60909.js` → `projectShortCircuit`, pano cetvelinde Ik3 ve Ik1min) aynen
 korunur. Bu birim, ağ modeli (`src/net/model.js`) ve işletme modları (`src/net/opmodes.js`) üzerinde **her etkin işletme
-modu için** IEC 60909-0:2016'ya göre ayrıntılı kısa devre hesabı ekler ve en kötü durum zarfını çıkarır.
+modu için** IEC 60909-0:2016'ya göre ayrıntılı kısa devre hesabı ekler ve en kötü durum zarfını çıkarır. Zincir hesabında da OG besleyicisinin
+empedansı OG şebekesinin katsayısıyla bulunur: ZQ = cQ·Un²/S"kQ, cQ = 1,10.
 
 ## Komutlar ve arayüz
 
@@ -90,7 +91,7 @@ Standart metni kopyalanmamıştır; bağıntılar kendi ifademizle yeniden yazı
 | | En büyük (max) | En küçük (min) |
 |---|---|---|
 | c | cmax | cmin |
-| İletken | 20 °C | θe (varsayılan 80 °C) |
+| İletken | 20 °C | θe (varsayılan 80 °C; XLPE/EPR kabloda 90 °C, başka değer girilirse o değer) |
 | Şebeke | S"kQ max | S"kQ min (yoksa S"kQ max; bilgi bulgusu) |
 | OG şebeke (OG + trafo) | cQmax 1,10 | cQmin 1,00 (AG cmin 0,90 DEĞİL) |
 | Trafo | KT ile | KT yok — mevcut `sourceLoopZ` kabulüyle tutarlılık için (aşağıdaki nota bakın) |

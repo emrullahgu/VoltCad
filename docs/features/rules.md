@@ -190,13 +190,13 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 | `PNL.LOOP` | error | Zs·Ia > U0 (MCB ile otomatik kesme yok, KAK da yok) | IEC 60364-4-41 411.4.4 |
 | `PNL.LOOPRCD` | warning | MCB ile sağlanmıyor, KAK ile sağlanıyor (yalnız TN-S) | IEC 60364-4-41 411.4.5 |
 | `PNL.RCD` / `PNL.RCD30` | error | priz devresinde KAK yok / IΔn > 30 mA | IEC 60364-4-41 411.3.3 |
-| `PNL.MOTOR` | error | ani açmama sınırı < 1,2·Ist | IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In) |
+| `PNL.MOTOR` | error | ani açmama sınırı < 1,2·Ist | IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In); 125 A üstünde kompakt şalter: 0,8·Ii (IEC 60947-2) |
 | `PNL.ETA` | warning | motor verimi girilmedi (η kabul) | — |
 | `PNL.KG` | warning | gömülü döşemede kg girilmedi | IEC 60364-5-52 Tablo B.52.18 / B.52.19 |
 | `PNL.MAIN` | error | ana şalter In < talep akımı ya da en büyük tek devre akımı | IEC 60364-4-43 433.1 |
 | `PNL.MAINCB` | warning | ana şalter In < en büyük çıkış korumasının In değeri | IEC 60364-4-43 433.1 |
 | `PNL.FEEDIZ` | error | besleme kablosu Iz′ < ana şalter In (bildirime dayalı) | IEC 60364-4-43 433.1 |
-| `PNL.ICN` | error | Ik3 > Icn | IEC 60364-4-43 434.5.1 |
+| `PNL.ICN` | error | Ik3 > Icn; yalnız Ze biliniyorsa U0/Ze > Icn (Ik için alt sınırdır: uygunsuzluğu gösterir, uygunluğu göstermez → kontrol edilemedi) | IEC 60364-4-43 434.5.1 |
 | `PNL.MAINSEL`, `PNL.SEL` | info | üst cihazla seçicilik yok (ani açma bantları örtüşüyor) | IEC 60364-5-53 seçicilik; IEC 60898-1 / 60947-2 bantları |
 | `PNL.PDATA` | unchecked | hesabın olduğu gibi kullanamadığı pano değeri: ks, ana şalter In, %e sınırları (eksi ya da sayı değil), kök beslemenin paralel kablo sayısı (tam sayı değil) | IEC 60364-4-43 433.1 |
 | `PNL.DATA` | unchecked | eksik ya da geçersiz girdi (sayı olmayan P/L, cos φ aralık dışı, faz ya da kesit yok, eksi değer, tam sayı olmayan paralel kablo sayısı): sonuç verilmez | IEC 60364-4-43 433.1 |
@@ -212,8 +212,8 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 Kullanılan formüller (ayrıntı `src/panel.js`, `src/ampacity.js`):
 - **Ib ≤ In ≤ Iz′:** Iz′ = Iz · kθ · kg (· kρ gömülüde). MCB ve kompakt şalterde I2 ≤ 1,45·In olduğundan I2 ≤ 1,45·Iz koşulu da sağlanmış olur.
 - **Otomatik kesme (TN):**
-  - Zs = Ze + √(R² + X²); R = 1,2·L/(k·n·S) + 1,2·L/(k·n·S_PE), X = 2·x′·L/n.
-  - Ia = 5/10/20·In (B/C/D eğrisi).
+  - Zs = Ze + √(R² + X²); R = c·L/(k·n·S) + c·L/(k·n·S_PE), X = 2·x′·L/n; c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C).
+  - Ia = 5/10/20·In (B/C/D eğrisi, IEC 60898-1). 125 A üstünde ve tipi MCCB seçilen besleme satırında cihaz kompakt şalterdir (IEC 60947-2): Ia = 1,2·Ii; Ii girilmemişse 10·In kabul edilir ve satırda belirtilir.
   - Koşul: Zs·Ia ≤ U0.
 - **Seçicilik:** alt cihazın ani açma üst sınırı, üst cihazın ani açma alt sınırından küçük olmalıdır. Kesin karar için üretici seçicilik tablosu gerekir; bulgu bu nedenle `info` düzeyindedir.
 

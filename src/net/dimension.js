@@ -17,7 +17,7 @@
 //       KAK seçeneği: TN-S / TN-C-S'de Zs·IΔn ≤ U0 (411.4.5), TT'de RA·IΔn ≤ 50 V (411.5.3). IT: ikinci arıza 2·Ia·Zs ≤ U (N yok)
 //       ya da ≤ U0 (N dağıtılmış) (411.6.4; Zs pano Ze alanından).
 //       Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = cmin·U0 / Ik1min,bara (kısa devre sonucu ya da pano Ze'si),
-//       Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE) (c = 1,2: ~70 °C kabulü, panel.js loopCheck ile aynı),
+//       Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE) (c = 1,2 PVC ~70 °C / 1,28 XLPE 90 °C: ampacity.js hotFactor, panel.js loopCheck ile aynı),
 //       Xk = 2·x·L/n (faz + PE döngüsü; x pano alanı Ω/km, varsayılan 0,08). Zb ile Zkablo'nun açıları bilinmediğinden
 //       büyüklükleri aritmetik toplanır (|Zb| + |Zkablo| ≥ |Zb + Zkablo| → Ik1 min düşük kalır, güvenli taraf).
 //   Ölçüt 4 — gerilim düşümü: devre %e ≤ devre türü sınırı ve kaynaktan Σ%e ≤ toplam sınır (panel.js rowLimits; normProfile
@@ -35,9 +35,10 @@
 import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
 import { feedMissText } from '../rules/panel-level.js';
-import { izCorrected, izMissText, insulationOf, hasTable, CMIN } from '../ampacity.js';
-import { computeProject, RATINGS, mainDevice, panelIk, rcdOf, SUPPLY } from '../panel.js';
+import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN } from '../ampacity.js';
+import { computeProject, RATINGS, mainDevice, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
+import { isMccbRow, rowIi, rowDeviceLow } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
@@ -164,8 +165,9 @@ export function deviceOf(row, { catalog = null, In = null } = {}) {
   if (row?.tcc && typeof row.tcc === 'object') { const d = normalizeTccDevice(row.tcc); d.device.In = d.device.In || I; return d; }
   if (row?.catalogId && typeof catalog === 'function') { try { const rec = catalog(row.catalogId); const d = rec ? tccFromCatalog(rec, I) : null; if (d) return d; } catch { /* yok say */ } }
   const curve = MCB_CURVES.includes(row?.curve) ? row.curve : 'B';
-  if (I <= 125 && String(row?.devKind || 'MCB').toUpperCase() !== 'MCCB') return newTccDevice('MCB-60898', { id: `dim-mcb-${curve}${I}`, In: I, curve });
-  return newTccDevice('TM-60947', { id: `dim-tm-${I}`, In: I, settings: { Ir: 1, Ii: pos(row?.Ii) ? +row.Ii / I : 10 } });
+  const mccb = isMccbRow({ ...row, InUsed: I }), Ii = rowIi({ ...row, InUsed: I }) ?? 10 * I;
+  if (!mccb) return newTccDevice('MCB-60898', { id: `dim-mcb-${curve}${I}`, In: I, curve });
+  return newTccDevice('TM-60947', { id: `dim-tm-${I}-${Ii}`, In: I, settings: { Ir: 1, Ii: Ii / I } });
 }
 /** tripModel (parametrik standart cihazlarda önbellekli) */
 export function modelOf(dev) {
@@ -264,13 +266,15 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const B = scBus?.get(busId) || null;
   const scIk = (q) => (B && pos(B[q]) ? +B[q] : null);
   const IkmaxStart = Math.max(scIk('Ik3max') ?? 0, scIk('Ik1max') ?? 0, scIk('Ik2max') ?? 0) || pos(res.Ik) || pos(panelIk(pn, res.Ze)) || null;
+  const IkLowStart = IkmaxStart ? null : pos(panelIkLow(pn, res.Ze)); // yalnız Ze: alt sınır, uygunluk kanıtı değil
   const Ik1minBus = scIk('Ik1min') ?? (pos(res.Ze) ? (CMIN * U0) / res.Ze : null);
   const ikFrom = B ? t('kısa devre hesabı (işletme modları zarfı)') : pos(res.Ze) ? t('pano Ze') : 'yok';
   const Zb = Ik1minBus ? (CMIN * U0) / Ik1minBus : null;
   // kesme süresi
   const final = isFinalCircuit(row, In, { finalLimit: st.finalLimit });
   const tA = disconnectTime(sys.sys, U0, { final, itSeparate: !!pn.itSeparate });
-  const Ia = iaFor(model, tA.t);
+  // kompakt şalterin standart modelinde ısıl bölge biçimi proje kabulüdür: kesin açma 1,2·Ii (pano cetveliyle aynı)
+  const Ia = /^dim-tm-/.test(dev?.id || '') && model?.ok ? model.breaks[1] : iaFor(model, tA.t);
   // KAK
   // TT'de devre KAK'ı yoksa pano ana KAK'ı da kesmeyi sağlar (411.5.3)
   const rcd = (row.virtual ? null : rcdOf(target)) ?? (sys.sys === 'TT' && pos(pn.mainRcd) ? { IdN: +pn.mainRcd, main: true } : null);
@@ -298,9 +302,9 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
-    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve), noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
-    IkmaxStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
-    ltStart: IkmaxStart && model?.ok ? { ...letThrough(model, devRow, IkmaxStart, { fallback: st.i2tFallback }), Ik: IkmaxStart } : null,
+    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
+    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
+    ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback }), Ik: IkmaxStart || IkLowStart } : null,
   };
 }
 
@@ -314,7 +318,7 @@ export function loopImpedance({ L = 0, S, Spe = S, n = 1, mat = 'Cu', loopC = 1.
 }
 function ik1End(X, S, n, Spe) {
   if (!X.Zb) return null;
-  const { Rc, Xc, Zc } = loopImpedance({ L: X.L, S, Spe, n, mat: X.mat, loopC: X.st.loopC, x: X.x });
+  const { Rc, Xc, Zc } = loopImpedance({ L: X.L, S, Spe, n, mat: X.mat, loopC: X.loopC, x: X.x });
   return { Ik: (CMIN * X.U0) / (X.Zb + Zc), Zs: X.Zb + Zc, Rc, Xc, Zc };
 }
 
@@ -349,13 +353,18 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   else {
     const IzTxt = iz.manual ? t('{Iz0} A (elle girilen toplam)', { Iz0: nf(iz.Iz0, 1) }) : `${n > 1 ? `${n} × ` : ''}${nf(iz.Iz0, 1)} × ${nf(iz.kt, 2)} × ${nf(iz.kg, 2)}${iz.ksoil && iz.ksoil !== 1 ? ` × ${nf(iz.ksoil, 2)}` : ''} = ${nf(iz.IzTot, 1)} A`;
     const okA = X.In != null && X.Ib <= X.In + 1e-9;
-    const okB = X.In != null && X.In <= iz.IzTot + 1e-9;
-    c1.lines.push(`Ib = ${nf(X.Ib, 1)} A ${okA ? '≤' : '>'} In = ${X.In ?? '?'} A ${okB ? '≤' : '>'} Iz = n·Iz0·kθ·kg${iz.ksoil && iz.ksoil !== 1 ? '·kρ' : ''} = ${IzTxt}${!iz.manual && n > 1 ? t(' (gruplama {group} devre)', { group: iz.group }) : ''}`);
+    // Ek E: harmonik nötr akımı kablonun gerçek kapasitesini düşürür; In ve 1,45 koşulu da bu kapasiteyle (faz akımı cinsinden) denetlenir
+    const kH = X.annex && !X.annex.outOfTable ? Math.min(1, X.Ib / X.annex.Isize) : 1, red = kH < 1 - 1e-9;
+    const IzH = red ? iz.IzTot * kH : iz.IzTot, IzN = red ? 'Iz,h' : 'Iz';
+    if (red) c1.IzH = IzH;
+    const okB = X.In != null && X.In <= IzH + 1e-9;
+    c1.lines.push(`Ib = ${nf(X.Ib, 1)} A ${okA ? '≤' : '>'} In = ${X.In ?? '?'} A ${red ? '; ' : okB ? '≤ ' : '> '}Iz = n·Iz0·kθ·kg${iz.ksoil && iz.ksoil !== 1 ? '·kρ' : ''} = ${IzTxt}${!iz.manual && n > 1 ? t(' (gruplama {group} devre)', { group: iz.group }) : ''}`);
+    if (red) c1.lines.push(t('Ek E ile düzeltilmiş kapasite Iz,h = {k} × {Iz} = {IzH} A {v} In = {In} A', { k: nf(kH, 3), Iz: nf(iz.IzTot, 1), IzH: nf(IzH, 1), v: okB ? '≥' : '<', In: X.In ?? '?' }));
     c1.deviceBad = !okA;
     let okC = true;
     if (X.i2?.I2 != null) {
-      okC = X.i2.I2 <= 1.45 * iz.IzTot * (1 + 1e-9);
-      c1.lines.push(`${X.i2.text} = ${nf(X.i2.I2, 1)} A ${okC ? '≤' : '>'} 1,45·Iz = ${nf(1.45 * iz.IzTot, 1)} A (${X.i2.basis})`);
+      okC = X.i2.I2 <= 1.45 * IzH * (1 + 1e-9);
+      c1.lines.push(`${X.i2.text} = ${nf(X.i2.I2, 1)} A ${okC ? '≤' : '>'} 1,45·${IzN} = ${nf(1.45 * IzH, 1)} A (${X.i2.basis})`);
     } else if (X.i2?.basis === 'aM') { okC = false; c1.lines.push(X.i2.text); }
     let okD = true;
     if (X.annex) {
@@ -380,6 +389,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   const end = ik1End(X, S, n, pe);
   const pts = [];
   if (X.IkmaxStart) pts.push([t('Ik maks (devre başı)'), X.IkmaxStart, 'start']);
+  else if (X.IkLowStart) pts.push([t('Ik alt sınırı U0/Ze (devre başı)'), X.IkLowStart, 'start']);
   if (end?.Ik) pts.push([t('Ik1 min (devre sonu)'), end.Ik, 'end']);
   if (!pts.length) { c2.status = 'unchecked'; hot(c2, t('Kısa devre akımı yok (kısa devre hesabı ya da pano Ze / Ik3 girilmeli)')); }
   for (const [lbl, Ik, where] of pts) {
@@ -396,6 +406,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
       c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t = ${tS(lt.t)}: I²t = ${how} = ${nf(lt.i2t, 0)} A²s ${okP ? '≤' : '>'} k²·(n·S)² = ${X.k}² × ${n > 1 ? `(${n}×${sec(S)})` : sec(S)}² = ${nf(kS2, 0)} A²s; Smin = √(I²t)/k = ${nf(Math.sqrt(lt.i2t) / X.k / n, 2)} mm²`);
       if (pe !== S || X.kpe !== X.k) c2.lines.push(`  PE: I²t ${okE ? '≤' : '>'} kPE²·(n·SPE)² = ${X.kpe}² × ${n > 1 ? `(${n}×${sec(pe)})` : sec(pe)}² = ${nf(kpe2, 0)} A²s (${X.peBasis})`);
     }
+    if (where === 'start' && !X.IkmaxStart && s !== 'bad' && s !== 'unchecked') { s = 'unchecked'; hot(c2, t('En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli')); }
     c2.checks.push({ where, Ik, lt, status: s });
   }
   if (pts.length) c2.status = worst(c2.checks.map((c) => c.status));
@@ -408,7 +419,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const Ze = pos(X.pn.Ze);
     if (Ze == null) hot(c3, t('IT ikinci arıza: pano Ze (açık iletken bölümler arası döngü) girilmemiş — denetlenemedi'));
     else {
-      const Zs = Ze + loopImpedance({ L: X.L, S, Spe: pe, n, mat: X.mat, loopC: X.st.loopC, x: X.x }).Zc;
+      const Zs = Ze + loopImpedance({ L: X.L, S, Spe: pe, n, mat: X.mat, loopC: X.loopC, x: X.x }).Zc;
       const Ux = X.pn.itNeutral ? X.U0 : X.U0 * Math.sqrt(3);
       const ok = X.Ia != null && isFinite(X.Ia) && 2 * X.Ia * Zs <= Ux + 1e-9;
       c3.status = ok ? 'ok' : 'bad';
@@ -425,7 +436,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const t = X.model?.ok ? X.model.tmax(end.Ik) : Infinity;
     c3.t = t;
     const okO = X.Ia != null && isFinite(X.Ia) && end.Ik >= X.Ia * (1 - 1e-9) && (X.model?.model === 'MCB-60898' || t <= X.tA.t + 1e-9);
-    c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.st.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
+    c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
     const mcb = X.model?.model === 'MCB-60898';
     c3.lines.push(i18n.t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: mcb ? i18n.t(' (MCB ani açma üst sınırı, IEC 60898-1)') : '', v3: okO ? '≥' : '<', v4: mcb ? '' : i18n.t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
     if (okO && sys === 'TT' && X.metalLoop) { c3.status = 'unchecked'; hot(c3, i18n.t('TT: döngü empedansı kaynak verisinden türetildi, topraklayıcı dirençlerini içermez — Ze ölçülmeden denetlenemez')); }
@@ -444,6 +455,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   if (X.noL && c3.status === 'ok' && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Hat boyu girilmedi: otomatik kesme denetlenemedi')); }
   if (X.In == null && X.miss.length && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, missLine(X)); }
   if (c3.status === 'ok' && !(sys === 'TT' && X.rcd) && (X.noU0 || (X.noCurve && !c3.viaRcd))) { c3.status = 'unchecked'; hot(c3, X.noU0 ? t('pano gerilimi geçersiz') : t('Açma eğrisi girilmedi: otomatik kesme denetlenemedi')); }
+  if (X.noIi && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)')); }
   if (X.noIdn && c3.status !== 'bad' && (sys === 'TT' || c3.viaRcd)) { c3.status = 'unchecked'; hot(c3, t('KAK IΔn (mA) girilmedi ya da geçersiz')); }
   // ---- ölçüt 4
   const c4 = { key: 'c4', lines: [], status: 'ok' };
@@ -713,7 +725,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
       const rp = res.get(par.name);
       const v = rp?.rows.find((x) => x.virtual && x.no === '→' + p.name);
       if (v?.InUsed) {
-        const up = deviceOf(v, { catalog: opts.catalog, In: v.InUsed });
+        const up = deviceOf(isMccbRow(v) && !rowIi(v) ? { ...v, Ii: rowDeviceLow(v, 'C').Ii } : v, { catalog: opts.catalog, In: v.InUsed });
         const down = tccFromLegacy(mainDevice(p, r.main));
         const Bp = scBus.get(`P:${p.name}`);
         const Ikc = pos(Bp?.Ik3max) ?? pos(r.Ik) ?? null;

@@ -262,7 +262,7 @@ registerReportSection((D, ctx = {}) => {
     [tOut('Ölçüt 1 — aşırı yük'), `Ib ≤ In ≤ Iz, I2 ≤ 1,45·Iz (${DIM_CLAUSE.overload}); Iz = n·Iz0·kθ·kg (${DIM_CLAUSE.iz}); I2: ${DIM_CLAUSE.i2}`],
     [tOut('Ölçüt 2 — kısa devre ısıl'), tOut('I²t ≤ k²·(n·S)² ({thermal}); k: {k}; t ≥ 0,1 s: I²t = Ik²·t (TCC en geç açma), t < 0,1 s: cihaz I²t verisi (yoksa DENETLENEMEDİ)', { thermal: DIM_CLAUSE.thermal, k: DIM_CLAUSE.k })],
     [tOut('Ölçüt 3 — otomatik kesme'), tOut('Ik1 min ≥ Ia(t), t: {table411} (son devre: {v}), dağıtım TN 5 s / TT 1 s; KAK: Zs·IΔn ≤ U0, TT RA·IΔn ≤ 50 V', { table411: PROT_CLAUSE.table411, v: DISCONNECT_TIMES.map((r) => `U0 ≤ ${r.maxU0 === Infinity ? '∞' : r.maxU0} V TN ${nf(r.TN)} / TT ${nf(r.TT)} s`).join('; ') })],
-    ['Ik1 min', 'Ik1 = cmin·U0/(Zb + Zkablo), Zb = cmin·U0/Ik1min,bara; Zkablo = 1,2·L/(k·n)·(1/S + 1/S_PE)'],
+    ['Ik1 min', 'Ik1 = cmin·U0/(Zb + Zkablo), Zb = cmin·U0/Ik1min,bara; Zkablo = c·L/(k·n)·(1/S + 1/S_PE), c = 1,2 (PVC) / 1,28 (XLPE)'],
     [tOut('Ölçüt 4 — gerilim düşümü'), tOut('%e = 100·c·I·(R cosφ + X sinφ)/U; sınırlar: {v}', { v: NORM_PROFILES[st.dim.normProfile] })],
     ['PE / N', tOut('{pe}; {n}; harmonik: {annexE} ({annexE2})', { pe: DIM_CLAUSE.pe, n: DIM_CLAUSE.n, annexE: DIM_CLAUSE.annexE, annexE2: st.dim.annexE })],
     [tOut('Sonuç'), toOut(summaryText(R))],

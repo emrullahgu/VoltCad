@@ -16,6 +16,7 @@
 // LLF'nin yük profili ile doğrudan hesabı: LF = Σ(h·f)/T, LLF = Σ(h·f²)/T (f: tepe yüke oranla yük).
 
 import { t, tOut, numLocale, getOutLang } from './i18n.js';
+import { rowDeviceText } from './selectivity.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
 // ---------------- İletken sabitleri ----------------
@@ -301,7 +302,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
         const poles = three ? 3 : row.rcd ? 2 : 1;
         const devCur = Array.isArray(ov) ? ov.slice(0, poles) : IL3 ? IL3.slice(0, poles) : Array(poles).fill(Ib);
         Pd = breakerLoss({ In, currents: devCur });
-        push({ key: key + ':d', panel: pn.name, kind: 'device', label: `${label} — ${row.curve || 'B'}${In} ${poles}K`, I: Ib, In, poles, Ppole: poleLoss(In), P: Pd });
+        push({ key: key + ':d', panel: pn.name, kind: 'device', label: `${label} — ${rowDeviceText(row)} ${poles}K`, I: Ib, In, poles, Ppole: poleLoss(In), P: Pd });
       }
       const Pel = (+row.Pel || +row.P || 0) * 1000 * (ov != null ? 1 : rf);
       const P = Pc + Pd;
