@@ -68,7 +68,7 @@ function delayedOverlap(up, down, Ik) {
  * - Aşırı yük bölgesi: alt cihazın en geç açma akımı (1,45·In_alt) ≤ üst cihazın açmama akımı (1,13·In_üst) → bantlar ayrık
  * - Kısa devre bölgesi (akım seçiciliği): Is = üst cihazın en düşük ani açma akımı; alt cihazın ani açma bölgesinin üst sınırı Is'in altında olmalı.
  *   Alt cihaz noktasındaki en büyük kısa devre akımı Ik ≤ Is ise tam seçicilik (standart noktalarla), değilse kısmi seçicilik (Is'e kadar).
- * - Gecikmeli bölge: iki MCB'de tam sonucu TCC taramasıyla da doğrulanır; bantlar örtüşüyorsa kısmi (reason 'gecikmeli', Is = ilk örtüşme akımı).
+ * - Gecikmeli bölge: iki MCB'de sonuç TCC taramasıyla da doğrulanır; bantlar örtüşüyorsa Is = ilk örtüşme akımı, tam yerine kısmi (reason 'gecikmeli').
  * @param {number|null} Ik  alt cihazın bulunduğu noktadaki en büyük kısa devre akımı (A)
  */
 export function selectivity(up, down, Ik = null, opts = null) {
@@ -87,10 +87,11 @@ export function selectivity(up, down, Ik = null, opts = null) {
   else level = 'kısmi?';
   // aşırı yük bantları örtüşüyorsa kısa devre bölgesi ne olursa olsun tam seçicilik yoktur
   if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; }
-  // "tam" yalnız uç noktalara bakar; iki MCB'de aradaki gecikmeli bölge programın zaman–akım taramasıyla da ayrık olmalı
-  if (level === 'tam' && up.kind === 'MCB' && down.kind === 'MCB') {
-    const first = delayedOverlap(up, down, Ik);
-    if (first != null) { level = 'kısmi'; reason = 'gecikmeli'; Is = first; }
+  // Uç noktalar yetmez: iki MCB'de Is'e kadarki gecikmeli bölge programın zaman–akım taramasıyla da ayrık olmalı.
+  // Ik > Is ya da Ik bilinmiyorken de Is ilk örtüşme akımına iner (yoksa Ik büyüyünce seçicilik sınırı yükselirdi)
+  if (level !== 'yok' && overload && up.kind === 'MCB' && down.kind === 'MCB') {
+    const first = delayedOverlap(up, down, level === 'tam' ? Ik : Is);
+    if (first != null) { Is = first; if (level === 'tam') { level = 'kısmi'; reason = 'gecikmeli'; } }
   }
   return { overload, Is, magOk, level, reason, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }

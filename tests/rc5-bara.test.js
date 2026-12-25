@@ -233,3 +233,14 @@ test('seçicilik: iki MCB için "tam" hiçbir yerde TCC taramasının gecikmeli 
   }
   assert.ok(tam > 20 && dusen > 5, `${tam} tam, ${dusen} kısmi`);
 });
+
+test('seçicilik: Is, Ik büyüyünce ya da bilinmeyince yükselmez (D100 / D40)', () => {
+  const U = { kind: 'MCB', curve: 'D', In: 100 }, D = { kind: 'MCB', curve: 'D', In: 40 };
+  for (const [Ik, level] of [[1100, 'kısmi'], [6000, 'kısmi'], [null, 'kısmi?']]) {
+    const s = selectivity(U, D, Ik);
+    assert.equal(s.level, level); near(s.Is, 186, 0.01, `Ik ${Ik}`);
+    assert.match(levelText(s), /186 A'e kadar/);
+  }
+  // gecikmeli örtüşmesi olmayan çiftte Is üst cihazın ani açma sınırıdır: C63 → 5·63 = 315 A
+  assert.equal(selectivity({ kind: 'MCB', curve: 'C', In: 63 }, { kind: 'MCB', curve: 'B', In: 16 }, 6000).Is, 315);
+});
