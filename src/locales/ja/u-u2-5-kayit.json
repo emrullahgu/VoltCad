@@ -72,6 +72,8 @@
   "R12'de çizim birimi yoktur ({u}); AutoCAD dosyayı birimsiz açar": "R12 には図面単位がありません（{u}）。AutoCAD は単位なしで開きます",
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "印刷しない画層の設定は書き込まれず、次の画層は印刷されます: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "線の太さは書き込まれません: 画層 {n}、オブジェクト {m}",
+  "Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne": "True Color は書き込まれず、最も近い色インデックスになります: 画層 {n}、オブジェクト {m}",
+  "Saydamlık yazılmaz: {n} katman ya da nesne": "透過性は書き込まれません: 画層またはオブジェクト {n}",
   "Nesne grupları yazılmaz: {list}": "オブジェクト グループは書き込まれません: {list}",
   "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} 個のポリラインで、閉じる設定または線種の連続設定が再読み込み時に異なりました: {list}",
   "Atılan uzantı sözlüğü: {n}": "破棄される拡張ディクショナリ: {n}",

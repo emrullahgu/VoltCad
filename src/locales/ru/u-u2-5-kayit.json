@@ -72,6 +72,8 @@
   "R12'de çizim birimi yoktur ({u}); AutoCAD dosyayı birimsiz açar": "В R12 нет единиц чертежа ({u}); AutoCAD откроет файл без единиц",
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "Признак непечатаемого слоя не записывается, эти слои будут печататься: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "Веса линий не записываются: слоёв {n}, объектов {m}",
+  "Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne": "Полноцветные значения не записываются, используется ближайший индекс цвета: слоёв: {n}, объектов: {m}",
+  "Saydamlık yazılmaz: {n} katman ya da nesne": "Прозрачность не записывается, слоёв или объектов: {n}",
   "Nesne grupları yazılmaz: {list}": "Группы объектов не записываются: {list}",
   "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "У {n} полилиний при повторном чтении отличается признак замкнутости или непрерывности типа линий: {list}",
   "Atılan uzantı sözlüğü: {n}": "Отброшено словарей расширений: {n}",

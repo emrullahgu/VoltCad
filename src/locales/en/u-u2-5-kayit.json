@@ -72,6 +72,8 @@
   "R12'de çizim birimi yoktur ({u}); AutoCAD dosyayı birimsiz açar": "R12 has no drawing units ({u}); AutoCAD opens the file as unitless",
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "Non-plotting layer setting is not written, these layers will plot: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "Lineweights are not written: {n} layers, {m} objects",
+  "Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne": "True colors are not written, the nearest color index is used: {n} layers, {m} objects",
+  "Saydamlık yazılmaz: {n} katman ya da nesne": "Transparency is not written: {n} layers or objects",
   "Nesne grupları yazılmaz: {list}": "Object groups are not written: {list}",
   "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} polylines were read back with a different closed or linetype-continuity flag: {list}",
   "Atılan uzantı sözlüğü: {n}": "Dropped extension dictionaries: {n}",

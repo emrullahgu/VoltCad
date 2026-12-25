@@ -72,6 +72,8 @@
   "R12'de çizim birimi yoktur ({u}); AutoCAD dosyayı birimsiz açar": "R12 no tiene unidad de dibujo ({u}); AutoCAD abre el archivo sin unidades",
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "No se escribe el ajuste de capa no imprimible; estas capas se imprimirán: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "No se escriben los grosores de línea: {n} capas, {m} objetos",
+  "Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne": "Los colores verdaderos no se escriben; se usa el índice de color más cercano: {n} capas, {m} objetos",
+  "Saydamlık yazılmaz: {n} katman ya da nesne": "La transparencia no se escribe: {n} capas u objetos",
   "Nesne grupları yazılmaz: {list}": "No se escriben los grupos de objetos: {list}",
   "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} polilíneas se releyeron con un indicador distinto de cierre o de continuidad de tipo de línea: {list}",
   "Atılan uzantı sözlüğü: {n}": "Diccionarios de extensión descartados: {n}",

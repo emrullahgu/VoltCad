@@ -92,7 +92,7 @@ export function dwgPrefix(app) {
 /** src/dxfwriter.js'in aynı türle yazdığı türler; XLINE / RAY / katı / OLE yazılmaz, kalanı patlatılır */
 const R12_SAME = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'POINT', 'SOLID', 'TRACE', '3DFACE', 'TEXT', 'ATTDEF', 'ATTRIB', 'INSERT']);
 const R12_LOST = new Set(['XLINE', 'RAY', '3DSOLID', 'REGION', 'BODY']);
-/** R12 kayıp raporu: {lost, converted, layouts, images, xdata, xdict, r12: {units, noplot, lwLayers, lwEnts, groups}} */
+/** R12 kayıp raporu: {lost, converted, layouts, images, xdata, xdict, r12: {units, noplot, lwLayers, lwEnts, rgbLayers, rgbEnts, alpha, groups}} */
 export function r12Report(doc) {
   const r = { lost: {}, converted: {}, layouts: 0, images: 0, xdata: 0, xdict: 0 };
   const inc = (o, k) => { o[k] = (o[k] || 0) + 1; };
@@ -126,6 +126,8 @@ export function lossLines(rep = {}) {
   if (R?.units) lost.push(t('R12\'de çizim birimi yoktur ({u}); AutoCAD dosyayı birimsiz açar', { u: UNIT_NAMES[R.units] || R.units }));
   if (R?.noplot.length) lost.push(t('Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}', { list: names(R.noplot) }));
   if (R?.lwLayers || R?.lwEnts) lost.push(t('Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne', { n: R.lwLayers, m: R.lwEnts }));
+  if (R?.rgbLayers || R?.rgbEnts) lost.push(t('Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne', { n: R.rgbLayers, m: R.rgbEnts }));
+  if (R?.alpha) lost.push(t('Saydamlık yazılmaz: {n} katman ya da nesne', { n: R.alpha }));
   if (R?.groups.length) lost.push(t('Nesne grupları yazılmaz: {list}', { list: names(R.groups) }));
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
   if (rep.xdict) changed.push(t('Atılan uzantı sözlüğü: {n}', { n: rep.xdict }));

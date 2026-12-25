@@ -53,3 +53,11 @@ test('yazdırılmayan katman, çizgi kalınlığı ve gruplar kayıp raporunda a
   const L = lost(d).join('\n');
   assert.match(L, /yazdırılır: K1$/m); assert.match(L, /kalınlıkları yazılmaz: 1 katman, 1 nesne/); assert.match(L, /grupları yazılmaz: Pano$/m);
 });
+
+test('gerçek renk (siyah katman dahil) ve saydamlık R12 kayıp raporunda sayılır; indeks renkte satır yok', () => {
+  const d = mk(line(), line({ colorIndex: 3 }), line({ colorIndex: 257, color: 0x123456 }), line({ transparency: 0x02000000 | 127 })); d.units = 0;
+  d.addLayer('A', '#ff0000'); d.addLayer('S', '#000000'); d.addLayer('G', '#123456'); d.layers.get('A').transparency = 40;
+  const L = lost(d).join('\n');
+  assert.match(L, /renk indeksi yazılır: 2 katman, 1 nesne/); assert.match(L, /Saydamlık yazılmaz: 2 /);
+  const e = mk(line({ colorIndex: 3 }), line({ transparency: 0x020000ff })); e.units = 0; e.addLayer('A', '#ff0000'); assert.deepEqual(lost(e), []);
+});

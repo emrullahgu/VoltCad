@@ -72,6 +72,8 @@
   "R12'de çizim birimi yoktur ({u}); AutoCAD dosyayı birimsiz açar": "لا توجد وحدة رسم في R12 ({u})؛ يفتح AutoCAD الملف بلا وحدة",
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "لا يُكتب إعداد الطبقة غير القابلة للطباعة، وستُطبع هذه الطبقات: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "لا تُكتب سماكات الخطوط: {n} طبقات، {m} كائنات",
+  "Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne": "لا تُكتب الألوان الحقيقية، ويُستخدم أقرب فهرس لون: {n} طبقة، {m} كائن",
+  "Saydamlık yazılmaz: {n} katman ya da nesne": "لا تُكتب الشفافية: {n} طبقة أو كائن",
   "Nesne grupları yazılmaz: {list}": "لا تُكتب مجموعات الكائنات: {list}",
   "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "قُرئت {n} خطوط متعددة بعلامة إغلاق أو استمرارية نوع خط مختلفة: {list}",
   "Atılan uzantı sözlüğü: {n}": "قواميس الامتداد المحذوفة: {n}",

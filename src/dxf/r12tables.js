@@ -2,6 +2,8 @@
 // STANDARD yazıyordu: kesik / eksen çizgileri düz çizgi, bütün yazılar tek stil olarak açılıyordu. Saf modül (src/dxfwriter.js kullanır).
 import { DEFAULT_STYLE_FONT } from '../textltype.js';
 import { lwValue } from '../geometry.js';
+import { layerAci, layerHex, entityTrCode } from './tableprops.js';
+import { ACI } from '../colors.js';
 
 const key = (s) => String(s ?? '').trim().toUpperCase();
 const fmt = (v) => String(+Number(v).toPrecision(6));
@@ -56,7 +58,7 @@ export function unusedBlocks(doc, used, dynUsed) {
   return out;
 }
 
-/** R12'nin taşıyamadığı çizim verisi: birim (kod), yazdırılmayan katmanlar, çizgi kalınlığı (katman / nesne sayısı), gruplar */
+/** R12'nin taşıyamadığı çizim verisi: birim (kod), yazdırılmayan katmanlar, çizgi kalınlığı ve gerçek renk (katman / nesne sayısı), saydamlık, gruplar */
 export function r12DocLoss(doc, ents = []) {
   const L = [...(doc?.layers?.values() || [])];
   return {
@@ -64,6 +66,9 @@ export function r12DocLoss(doc, ents = []) {
     noplot: L.filter((x) => x.plot === false && key(x.name) !== 'DEFPOINTS').map((x) => x.name), // Defpoints hiçbir sürümde yazdırılmaz
     lwLayers: L.filter((x) => x.lw != null && x.lw >= 0).length,
     lwEnts: ents.filter((e) => lwValue(e.lineweight) != null && lwValue(e.lineweight) >= 0).length,
+    rgbLayers: L.filter((x) => ACI[layerAci(x)].toLowerCase() !== layerHex(x).toLowerCase()).length,
+    rgbEnts: ents.filter((e) => e.colorIndex > 256 && e.color >= 0).length,
+    alpha: L.filter((x) => Number(x.transparency) > 0).length + ents.filter((e) => { const c = entityTrCode(e); return c != null && (c & 0xff) < 255 && (c & 0x02000000); }).length,
     groups: [...(doc?.groups?.values() || [])].filter((g) => g.ids.some((id) => doc.items.has(id))).map((g) => g.name),
   };
 }

@@ -72,6 +72,8 @@
   "R12'de çizim birimi yoktur ({u}); AutoCAD dosyayı birimsiz açar": "R12 nie ma jednostki rysunku ({u}); AutoCAD otworzy plik bez jednostek",
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "Ustawienie warstw niedrukowanych nie jest zapisywane, te warstwy będą drukowane: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "Szerokości linii nie są zapisywane: {n} warstw, {m} obiektów",
+  "Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne": "Kolory rzeczywiste nie są zapisywane, używany jest najbliższy indeks koloru: warstwy: {n}, obiekty: {m}",
+  "Saydamlık yazılmaz: {n} katman ya da nesne": "Przezroczystość nie jest zapisywana, warstwy lub obiekty: {n}",
   "Nesne grupları yazılmaz: {list}": "Grupy obiektów nie są zapisywane: {list}",
   "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} polilinii odczytano ponownie z inną flagą zamknięcia lub ciągłości rodzaju linii: {list}",
   "Atılan uzantı sözlüğü: {n}": "Odrzucone słowniki rozszerzeń: {n}",
