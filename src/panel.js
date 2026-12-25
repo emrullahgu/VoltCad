@@ -245,15 +245,16 @@ export function computePanel(pn, virtual = []) {
     if (kind === 'motor' && !c.virtual && In && row.I != null) row.motor = motorCheck(row);
     return row;
   });
-  const phases = { L1: 0, L2: 0, L3: 0 }, phS = { L1: 0, L2: 0, L3: 0 }; // kW ve kVA (akım kVA ile orantılıdır)
+  const phases = { L1: 0, L2: 0, L3: 0 }, phS = { L1: 0, L2: 0, L3: 0 }, phQ = { L1: 0, L2: 0, L3: 0 }; // kW, kVA (akım kVA ile orantılıdır) ve kVAr (yalnız faz düşümü)
   let Pk = 0, S = 0;
   for (const r of rows) {
     const P = +r.Pel || 0;
     const Sr = P / Math.max(0.05, +r.cos || 1);
+    const Qr = Math.sqrt(Math.max(0, Sr * Sr - P * P));
     Pk += P; S += Sr;
-    if (r.ph) for (const k of Object.keys(phases)) { phases[k] += P * (r.ph[k] || 0); phS[k] += Sr * (r.phS?.[k] ?? r.ph[k] ?? 0); } // tali pano: gerçek faz payları
-    else if (r.phase === '3F') for (const k of Object.keys(phases)) { phases[k] += P / 3; phS[k] += Sr / 3; }
-    else if (phases[r.phase] !== undefined) { phases[r.phase] += P; phS[r.phase] += Sr; }
+    if (r.ph) for (const k of Object.keys(phases)) { phases[k] += P * (r.ph[k] || 0); phS[k] += Sr * (r.phS?.[k] ?? r.ph[k] ?? 0); phQ[k] += r.phQ ? Sr * (r.phQ[k] || 0) : Qr * (r.ph[k] || 0); } // tali pano: gerçek faz payları
+    else if (r.phase === '3F') for (const k of Object.keys(phases)) { phases[k] += P / 3; phS[k] += Sr / 3; phQ[k] += Qr / 3; }
+    else if (phases[r.phase] !== undefined) { phases[r.phase] += P; phS[r.phase] += Sr; phQ[r.phase] += Qr; }
   }
   let cos = S ? Pk / S : 1;
   const dm = panelDemandOf(pn, rows); // talep profili (src/demand.js); yoksa null → Pt = Pk · ks (eski yol)
@@ -269,7 +270,9 @@ export function computePanel(pn, virtual = []) {
   const Imax = noU ? null : Pt ? (Math.max(...sv) * kS * 1000) / pn.U1 : 0;
   const feed = dropOf(pn.feeder, { phase: 3, U: pn.U, P: Pt, cosphi: cos, L: +pn.feeder.L || 0, mat: pn.feeder.mat || 'Cu', x: numOr(pn.x, X_DEFAULT), parallel: Math.max(1, Math.round(+pn.feeder.n || 1)) }, +pn.feeder.S || 1);
   // en yüklü fazdaki düşüm (dengesiz yük + nötr akımı); feed.pct dengeli yük değeridir
-  const pcts = Pk > 0 && It > 0 ? phaseDrops({ I: sv.map((v) => (3 * It * v) / S), cos: sv.map((v, i) => (v ? vals[i] / v : 1)), R: feed.R, X: feed.X, U0: pn.U / Math.sqrt(3) }) : [0, 0, 0];
+  // bir fazda farklı cosφ'li yükler: kVA'lar vektörel toplanır (P ve Q ayrı); aynı cosφ'de sv ile özdeştir
+  const svT = Object.values(phQ).map((q, i) => { const v = Math.hypot(vals[i], q); return Math.abs(v - sv[i]) <= 1e-9 * sv[i] ? sv[i] : v; });
+  const pcts = Pk > 0 && It > 0 ? phaseDrops({ I: svT.map((v) => (3 * It * v) / S), cos: svT.map((v, i) => (v ? vals[i] / v : 1)), R: feed.R, X: feed.X, U0: pn.U / Math.sqrt(3) }) : [0, 0, 0];
   feed.ph = { L1: pcts[0], L2: pcts[1], L3: pcts[2] };
   feed.pctMax = Math.max(feed.pct, ...pcts);
   if (noU) feed.pct = feed.pctMax = NaN;
@@ -287,7 +290,7 @@ export function computePanel(pn, virtual = []) {
   const main = +pn.mainIn > 0 ? +pn.mainIn : mainAuto;
   const feedAmp = main ? ampCheck(pn, pn.feeder, 3, main) : {};
   const incomplete = rows.filter((r) => r.missing.some((m) => LOAD_MISS.includes(m))).map((r) => String(r.no));
-  const res = { rows, incomplete, ...(noU ? { noU } : {}), ks, phases, phS, Sk: S, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, feedAmp, IbMax: big, warnMain: !!main && main < Ineed - 1e-9, warnMainBy: main && main >= Iload - 1e-9 && main < Ineed - 1e-9 ? 'circuit' : null, warnMainCb: main && bigCb && main < bigCb.In ? bigCb : null };
+  const res = { rows, incomplete, ...(noU ? { noU } : {}), ks, phases, phS, phQ, Sk: S, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, feedAmp, IbMax: big, warnMain: !!main && main < Ineed - 1e-9, warnMainBy: main && main >= Iload - 1e-9 && main < Ineed - 1e-9 ? 'circuit' : null, warnMainCb: main && bigCb && main < bigCb.In ? bigCb : null };
   if (dm) res.demand = dm;
   if (posOf(pn.Ze) != null) res.Ik1min = (CMIN * (+pn.U1 || 230)) / +pn.Ze;
   applySelectivity(pn, res);
@@ -344,7 +347,7 @@ export function computeProject(list, src = null) {
     if (busy.has(pn.name)) throw new Error(t('Pano besleme döngüsü: {name}', { name: pn.name }));
     busy.add(pn.name);
     const kids = topo.kids(pn);
-    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, Imax: Math.max(r.It, r.Imax), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, ...(c.feeder.devKind ? { devKind: c.feeder.devKind } : {}), ...(given(c.feeder.Ii) ? { Ii: c.feeder.Ii } : {}), rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
+    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, ...(r.Sk > 0 ? { phQ: Object.fromEntries(Object.entries(r.phQ).map(([k, v]) => [k, v / r.Sk])) } : {}), Imax: Math.max(r.It, r.Imax), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, ...(c.feeder.devKind ? { devKind: c.feeder.devKind } : {}), ...(given(c.feeder.Ii) ? { Ii: c.feeder.Ii } : {}), rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
     const ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
     // beslemenin kesiti ya da empedans girdisi geçersizse zincirden gelen Ik3 küçük kalabilir: kullanılmaz (boy eksikse Ik3 büyük çıkar, güvenli taraf)
