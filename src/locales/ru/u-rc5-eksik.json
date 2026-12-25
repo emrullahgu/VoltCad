@@ -1,0 +1,8 @@
+{
+  "Isıl kontrol Ith (kA)": "Проверка термической стойкости: Ith (кА)",
+  "mesnet denetlenmedi (dayanım girilmedi ya da geçersiz)": "опора не проверена (прочность не задана или недопустима)",
+  "ısıl kontrol yapılamadı": "проверка термической стойкости невозможна",
+  "{n} lamba seti var; tüm setler ({flux} lm) kullanıldı": "Комплектов ламп: {n}; использованы все комплекты ({flux} лм)",
+  "{n} lamba seti var; {k}. set ({flux} lm) kullanıldı": "Комплектов ламп: {n}; использован комплект {k} ({flux} лм)",
+  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "Неполная строка в окне HARMONIK ({list}): гармоническая нагрузка известна не полностью, значение Iz является лишь верхним пределом — не удалось проверить"
+}

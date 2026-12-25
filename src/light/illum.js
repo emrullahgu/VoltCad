@@ -121,6 +121,14 @@ export function lampSetFlux(ph, sel = 0) {
   const k = Math.max(0, Math.min(sets.length - 1, Math.round(+sel || 0)));
   return { flux: sets[k].flux, watt: sets[k].watt || 0 };
 }
+/** Fotometri uyarıları; "1. set kullanıldı" uyarısı seçilen setin numarası ve akısıyla yazılır */
+export function lampSetWarnings(ph, sel = 0) {
+  const list = ph?.warnings || [], n = ph?.info?.sets?.length || 0;
+  const k = Math.max(0, Math.min(n - 1, Math.round(+sel || 0))), flux = lampSetFlux(ph, sel).flux;
+  if (!ph?.setWarning || !(flux > 0) || (sel !== 'sum' && k === 0)) return list;
+  const text = sel === 'sum' ? t('{n} lamba seti var; tüm setler ({flux} lm) kullanıldı', { n, flux }) : t('{n} lamba seti var; {k}. set ({flux} lm) kullanıldı', { n, k: k + 1, flux });
+  return list.map((w) => (w === ph.setWarning ? text : w));
+}
 
 /**
  * IES LM-63 TILT çarpanı. Tablo açıları ARMATÜRÜN eğim açısıdır: ışık ekseninin (yerel −Z, nadir) düşeyle (aşağı yön)

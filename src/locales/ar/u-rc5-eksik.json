@@ -1,0 +1,8 @@
+{
+  "Isıl kontrol Ith (kA)": "الفحص الحراري Ith (kA)",
+  "mesnet denetlenmedi (dayanım girilmedi ya da geçersiz)": "لم تُفحص الدعامة (المقاومة غير مُدخلة أو غير صالحة)",
+  "ısıl kontrol yapılamadı": "تعذّر إجراء الفحص الحراري",
+  "{n} lamba seti var; tüm setler ({flux} lm) kullanıldı": "توجد {n} مجموعات مصابيح؛ استُخدمت جميع المجموعات ({flux} lm)",
+  "{n} lamba seti var; {k}. set ({flux} lm) kullanıldı": "توجد {n} مجموعات مصابيح؛ استُخدمت المجموعة {k} ({flux} lm)",
+  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "يوجد صف ناقص في نافذة HARMONIK ({list}): الحمل التوافقي غير معروف بالكامل، وتكون Iz حدًا أعلى فقط — تعذّر الفحص"
+}

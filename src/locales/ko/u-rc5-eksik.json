@@ -1,0 +1,8 @@
+{
+  "Isıl kontrol Ith (kA)": "열적 검토 Ith(kA)",
+  "mesnet denetlenmedi (dayanım girilmedi ya da geçersiz)": "지지물 미검토(강도 미입력 또는 유효하지 않음)",
+  "ısıl kontrol yapılamadı": "열적 검토를 수행할 수 없음",
+  "{n} lamba seti var; tüm setler ({flux} lm) kullanıldı": "램프 세트가 {n}개 있습니다. 모든 세트({flux} lm)를 사용했습니다",
+  "{n} lamba seti var; {k}. set ({flux} lm) kullanıldı": "램프 세트가 {n}개 있습니다. 세트 {k}({flux} lm)을 사용했습니다",
+  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "HARMONIK 창에 불완전한 행이 있습니다({list}): 고조파 부하를 완전히 알 수 없으므로 Iz는 상한값입니다 — 확인 불가"
+}

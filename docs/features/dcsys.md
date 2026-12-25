@@ -172,7 +172,7 @@ her kaynak bu gerilimi kendi dalına eklenmiş Rx = V/i direnci olarak görür:
 kaynak sayıyor, akımı güvensiz tarafta düşük veriyordu (400 V köprü, ZN = 0,402 Ω, Rc = 0,1 Ω: 614,9 A yerine 828,7 A).
 Yöntem, bağımsız zaman alanı devre çözümüyle (diyotlu köprü + akü) karşılaştırıldı: ρ ≤ 1 iken ip ve Ik en çok %3 düşük; ortak dal direnci
 AC reaktansını aşınca (ρ > 1) standart bağıntı dirençli sınırda gerçeğin √3/2'sine iner: Ik %14'e, ip %18'e kadar düşük kalabilir ve uyarı
-verilir. Kesme kapasitesi Ik ile bu payın üst ucu (elle girilen kaynakta Rc = 0 toplamı) arasındaysa sonuç "kontrol edilemedi"dir (`DC.SC.ICU`, uyarı). IEC 61660-1'in ortak dal çarpanlarıyla
+verilir. Kesme kapasitesi Ik ile bu payın üst ucu (elle girilen ya da birden çok kaynakta Rc = 0 toplamı) arasındaysa sonuç "kontrol edilemedi"dir (`DC.SC.ICU`, uyarı). IEC 61660-1'in ortak dal çarpanlarıyla
 doğrulanmadı; birden çok kaynakta bu da uyarı olarak yazılır.
 
 Ortak dalın endüktansı ihmal edilir; tek kaynaklı durumda kablo kaynağın kendi dalına (RBL/LBBr, RDBr/LDBr) yazılmalıdır.

@@ -20,7 +20,7 @@
 // DOĞRULANMALI (LM-63-2019 metni elde yok, değerler yaygın uygulamadan): dosya üretim türü kodu 1.00001 ("tanımsız"),
 // satır uzunluğu sınırı (burada güvenli taraf: 132 karakter), [ISSUEDATE] biçimi (burada ISO 8601 YYYY-AA-GG),
 // satır sonu CR LF ve karakter kümesi (burada ASCII'ye indirgenir).
-import { intensityC, lampSets, lampSetScale } from './illum.js';
+import { intensityC, lampSets, lampSetScale, lampSetWarnings } from './illum.js';
 import { parsePhotometryEx } from './phfile.js';
 import { t } from '../i18n.js';
 
@@ -215,7 +215,7 @@ export function writeIes(ph, o = {}) {
     const row = vAngles.map((g) => fmt(intensityC(ph, h, g) * k));
     lines.push(...wrapTokens(row, maxLine));
   }
-  if (Array.isArray(ph.warnings) && ph.warnings.length) for (const w of ph.warnings) warnings.push(t('Kaynak dosya: {w}', { w }));
+  if (Array.isArray(ph.warnings) && ph.warnings.length) for (const w of lampSetWarnings(ph, sel)) warnings.push(t('Kaynak dosya: {w}', { w }));
   return { text: lines.join(eol) + eol, warnings, hAngles, vAngles };
 }
 

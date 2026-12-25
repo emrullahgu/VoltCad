@@ -33,7 +33,7 @@ Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo
 1. `computeProject` (pano cetvelleri) — Ib, In önerisi, %e, Σ%e, Ze, Ik3.
 2. Kısa devre: `getShortCircuit` sağlayıcısı (KISADEVRE, `scAnalyze`) varsa her yinelemede çalışma kopyasıyla yeniden kurulur (ağ modeli + tüm etkin **işletme modlarının zarfı**: Ik3 maks'ın en büyüğü, Ik1 min'in en küçüğü). Yoksa pano Ze / Ik3 değerleri.
 3. Yük akımı: `loadFlowResult` (YUKAKISI) varsa tüm etkin modlarda dal faz akımlarının en büyüğü; yoksa pano cetveli Ib.
-4. Harmonik: `getHarmonics` profilinde anahtarı `circuit:<pano>/<devre>` ya da etiketi `<pano>/<devre>` olan profilin THDi3n'i; devre alanı `thd3` önceliklidir.
+4. Harmonik: `getHarmonics` profilinde anahtarı `circuit:<pano>/<devre>` ya da etiketi `<pano>/<devre>` olan profilin THDi3n'i (aynı devrenin birden çok satırında en büyüğü); devre alanı `thd3` önceliklidir. HARMONIK penceresinde eksik satır varsa geçerli satırlar yine kullanılır; adı başka bir devreyi göstermeyen eksik satır üç fazlı devrelerde ölçüt 1'i "denetlenemedi" yapar, kesit ve nötr küçültülmez.
 5. Her satır için adaylar değerlendirilir, seçim çalışma kopyasına yazılır; besleme kesitleri değişince alt panoların Ze / Ik / Σ%e değerleri değiştiğinden **değişiklik kalmayana dek yinelenir** (`maxIter`, varsayılan 8). Sonuç özgün projeye yalnız **Uygula** ile yazılır.
 
 ## Bağıntılar ve standart maddeleri

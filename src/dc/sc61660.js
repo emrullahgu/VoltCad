@@ -392,8 +392,9 @@ export function combine(parts, opt = {}) {
   const sigmaP = Rc > 0 ? cor.reduce((s, x) => s + x.ipCor, 0) / sumP : 1, sigmaK = Rc > 0 && sumK > 0 ? cor.reduce((s, x) => s + x.IkCor, 0) / sumK : 1;
   const curve = (t) => cor.reduce((s, x) => s + approxCurrent({ ip: x.ipCor, tp: x.tp, tau1: x.tau1, tau2: x.tau2, Ik: x.IkCor }, t), 0);
   const Ik = cor.reduce((s, x) => s + x.IkCor, 0);
-  // kabullerin izin verdiği en büyük Ik (Rc = 0 toplamını aşamaz): bununla Ik arasındaki kesme kapasitesi doğrulanmış sayılmaz
-  const IkMax = custom ? sumK : rhoBig ? Math.min(sumK, Ik / RHO_IK_MIN) : Ik;
+  // kabullerin izin verdiği en büyük Ik (Rc = 0 toplamını aşamaz): bununla Ik arasındaki kesme kapasitesi doğrulanmış sayılmaz.
+  // Birden çok kaynakta sonuç IEC 61660-1 ortak dal çarpanlarıyla doğrulanmadığından (NOTE_RC_MULTI) üst uç Rc = 0 toplamıdır.
+  const IkMax = custom || (Rc > 0 && ok.length > 1) ? sumK : rhoBig ? Math.min(sumK, Ik / RHO_IK_MIN) : Ik;
   if (cor.length === 1) {
     const x = cor[0];
     const r = { ok: true, single: true, ip: x.ipCor, tp: x.tp, Ik, IkMax, tau1: x.tau1, tau2: x.tau2, sigmaP, sigmaK, parts: cor, curve, warnings, notes };

@@ -1,0 +1,8 @@
+{
+  "Isıl kontrol Ith (kA)": "热稳定校验 Ith (kA)",
+  "mesnet denetlenmedi (dayanım girilmedi ya da geçersiz)": "支撑未校验（强度未输入或无效）",
+  "ısıl kontrol yapılamadı": "无法进行热稳定校验",
+  "{n} lamba seti var; tüm setler ({flux} lm) kullanıldı": "共有 {n} 个光源组；使用全部光源组（{flux} lm）",
+  "{n} lamba seti var; {k}. set ({flux} lm) kullanıldı": "共有 {n} 个光源组；使用第 {k} 组（{flux} lm）",
+  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "HARMONIK 窗口中有不完整的行（{list}）：谐波负载不完全已知，Iz 仅为上限 — 无法校核"
+}

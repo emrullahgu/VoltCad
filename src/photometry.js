@@ -92,7 +92,8 @@ export function parseLdt(text, name = '') {
     const b = 26 + 6 * k;
     sets.push({ count: Math.round(soft(L(b), t('EULUMDAT {n}. set lamba adedi', { n: k + 1 })) ?? 1), type: L(b + 1), flux: toNum(L(b + 2), t('EULUMDAT {n}. set lamba akısı', { n: k + 1 })), color: L(b + 3), cri: L(b + 4), watt: soft(L(b + 5), t('EULUMDAT {n}. set gücü', { n: k + 1 })) ?? 0 });
   }
-  if (nSets > 1) warnings.push(t('{n} lamba seti var; 1. set ({flux} lm) kullanıldı — gerekirse lamba akısını elle girin', { n: nSets, flux: sets[0].flux }));
+  const setWarning = nSets > 1 ? t('{n} lamba seti var; 1. set ({flux} lm) kullanıldı — gerekirse lamba akısını elle girin', { n: nSets, flux: sets[0].flux }) : null; // başka set seçilince yerine yenisi yazılır (illum.js lampSetWarnings)
+  if (setWarning) warnings.push(setWarning);
   const tok = lines.slice(26 + 6 * nSets).join(' ').split(/\s+/).filter(Boolean);
   let mc1, mc2;
   if (Isym === 0) [mc1, mc2] = [1, Mc];
@@ -124,7 +125,7 @@ export function parseLdt(text, name = '') {
   const sym = LDT_SYM[Isym];
   return finish({
     format: 'EULUMDAT', fileName: name, sym, gAngles, planes: buildPlanes(sym, cAngles, cd, warnings),
-    phiLamp: Φ, absolute: false, warnings,
+    phiLamp: Φ, absolute: false, warnings, setWarning,
     info: {
       company: L(0), lumName: L(8), lumNo: L(9), date: L(11), Ityp, Isym, Mc, Dc, Ng, Dg, DFF, LORL, CFLI, sets, DR,
       dims: { length: soft(L(12), tc('boyut', 'boy')) ?? 0, width: soft(L(13), tc('boyut', 'en')) ?? 0, height: soft(L(14), t('yükseklik')) ?? 0 },

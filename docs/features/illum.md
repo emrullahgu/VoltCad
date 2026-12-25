@@ -87,7 +87,7 @@ B çerçevesi şöyledir: ana eksen x_B (H = V = 0), kutup ekseni yanal yatay y_
 
 ### Lamba setleri (EULUMDAT satır 26a–26f)
 
-Ayrıştırıcı şiddetleri 1. setin akısına göre verir (cd/klm · Φ₁/1000). Set k seçilirse ölçek Φ_k/Φ₁, "tüm setler" seçilirse ΣΦ/Φ₁ olur. Kullanıcı Φ girerse bu değer seçilen setin akısının yerine geçer (k = Φ_kullanıcı/Φ₁). Rapordaki güç seçilen setinkidir.
+Ayrıştırıcı şiddetleri 1. setin akısına göre verir (cd/klm · Φ₁/1000). Set k seçilirse ölçek Φ_k/Φ₁, "tüm setler" seçilirse ΣΦ/Φ₁ olur. Kullanıcı Φ girerse bu değer seçilen setin akısının yerine geçer (k = Φ_kullanıcı/Φ₁). Rapordaki güç seçilen setinkidir. Bilgi penceresi, rapor ve IES yazımındaki uyarı seçilen setin numarasını ve akısını yazar.
 
 ## Kabuller ve sınırlar
 
