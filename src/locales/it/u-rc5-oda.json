@@ -11,5 +11,6 @@
   "kapı kanadı ya da yayı: {names}": "anta o arco della porta: {names}",
   "blok: {names}": "blocco: {names}",
   "elektrik katmanındaki çizgi: {names}": "linea su un layer elettrico: {names}",
-  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Attenzione: una parte del contorno trovato potrebbe non essere una parete ({list}). Verificare l'area; se è errata, selezionare una polilinea chiusa"
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Attenzione: una parte del contorno trovato potrebbe non essere una parete ({list}). Verificare l'area; se è errata, selezionare una polilinea chiusa",
+  " (bu klavye yerleşiminde {combo})": " ({combo} con questo layout di tastiera)"
 }

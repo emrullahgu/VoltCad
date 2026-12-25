@@ -11,5 +11,6 @@
   "kapı kanadı ya da yayı: {names}": "полотно или дуга двери: {names}",
   "blok: {names}": "блок: {names}",
   "elektrik katmanındaki çizgi: {names}": "линия на электрическом слое: {names}",
-  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Внимание: часть найденной границы может не быть стеной ({list}). Проверьте площадь; если она неверна, выберите замкнутую полилинию"
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Внимание: часть найденной границы может не быть стеной ({list}). Проверьте площадь; если она неверна, выберите замкнутую полилинию",
+  " (bu klavye yerleşiminde {combo})": " ({combo} в этой раскладке клавиатуры)"
 }

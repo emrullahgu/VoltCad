@@ -11,5 +11,6 @@
   "kapı kanadı ya da yayı: {names}": "skrzydło lub łuk drzwi: {names}",
   "blok: {names}": "blok: {names}",
   "elektrik katmanındaki çizgi: {names}": "linia na warstwie elektrycznej: {names}",
-  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Ostrzeżenie: część znalezionej granicy może nie być ścianą ({list}). Sprawdź powierzchnię; jeśli jest błędna, wybierz zamkniętą polilinię"
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Ostrzeżenie: część znalezionej granicy może nie być ścianą ({list}). Sprawdź powierzchnię; jeśli jest błędna, wybierz zamkniętą polilinię",
+  " (bu klavye yerleşiminde {combo})": " ({combo} w tym układzie klawiatury)"
 }

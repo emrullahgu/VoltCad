@@ -11,5 +11,6 @@
   "kapı kanadı ya da yayı: {names}": "ドアの扉または円弧: {names}",
   "blok: {names}": "ブロック: {names}",
   "elektrik katmanındaki çizgi: {names}": "電気画層上の線: {names}",
-  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "警告: 見つかった境界の一部は壁ではない可能性があります（{list}）。面積を確認し、誤っている場合は閉じたポリラインを選択してください"
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "警告: 見つかった境界の一部は壁ではない可能性があります（{list}）。面積を確認し、誤っている場合は閉じたポリラインを選択してください",
+  " (bu klavye yerleşiminde {combo})": " (このキーボード配列では {combo})"
 }

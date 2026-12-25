@@ -696,7 +696,7 @@ function comboField(initial, selfIndex, onChange) {
     if (!c) return;
     if (e.getModifierState?.('AltGraph')) { set(value, t('AltGr birleşimleri kullanılamaz'), true); return; }
     const rs = P.reservedFor(e);
-    if (rs) { set(value, `${c}: ${rs.reason}${rs.combo !== c ? ` (bu klavye yerleşiminde ${rs.combo})` : ''}`, true); return; }
+    if (rs) { set(value, `${c}: ${rs.reason}${rs.combo !== c ? t(' (bu klavye yerleşiminde {combo})', { combo: rs.combo }) : ''}`, true); return; }
     const v = P.validateCombo(c, S().shortcuts, selfIndex);
     if (!v.ok) { set(value, `${v.combo || c}: ${v.reason}`, true); return; }
     set(v.combo, t('uygun'));

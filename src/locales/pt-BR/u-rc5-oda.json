@@ -11,5 +11,6 @@
   "kapı kanadı ya da yayı: {names}": "folha ou arco de porta: {names}",
   "blok: {names}": "bloco: {names}",
   "elektrik katmanındaki çizgi: {names}": "linha em uma camada elétrica: {names}",
-  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Aviso: parte do contorno encontrado talvez não seja parede ({list}). Verifique a área; se estiver errada, selecione uma polilinha fechada"
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Aviso: parte do contorno encontrado talvez não seja parede ({list}). Verifique a área; se estiver errada, selecione uma polilinha fechada",
+  " (bu klavye yerleşiminde {combo})": " ({combo} neste layout de teclado)"
 }

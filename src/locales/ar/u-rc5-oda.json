@@ -11,5 +11,6 @@
   "kapı kanadı ya da yayı: {names}": "درفة الباب أو قوسه: {names}",
   "blok: {names}": "كتلة: {names}",
   "elektrik katmanındaki çizgi: {names}": "خط على طبقة كهربائية: {names}",
-  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "تحذير: قد لا يكون جزء من الحدود التي عُثر عليها جدارًا ({list}). تحقق من المساحة؛ وإذا كانت خاطئة فاختر خطًا متعددًا مغلقًا"
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "تحذير: قد لا يكون جزء من الحدود التي عُثر عليها جدارًا ({list}). تحقق من المساحة؛ وإذا كانت خاطئة فاختر خطًا متعددًا مغلقًا",
+  " (bu klavye yerleşiminde {combo})": " ({combo} في تخطيط لوحة المفاتيح هذا)"
 }

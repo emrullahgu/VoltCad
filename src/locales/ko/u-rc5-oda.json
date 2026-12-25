@@ -11,5 +11,6 @@
   "kapı kanadı ya da yayı: {names}": "문짝 또는 문 호: {names}",
   "blok: {names}": "블록: {names}",
   "elektrik katmanındaki çizgi: {names}": "전기 도면층의 선: {names}",
-  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "경고: 찾은 경계의 일부가 벽이 아닐 수 있습니다({list}). 면적을 확인하고, 잘못되었으면 닫힌 폴리선을 선택하십시오"
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "경고: 찾은 경계의 일부가 벽이 아닐 수 있습니다({list}). 면적을 확인하고, 잘못되었으면 닫힌 폴리선을 선택하십시오",
+  " (bu klavye yerleşiminde {combo})": " (이 키보드 배열에서는 {combo})"
 }

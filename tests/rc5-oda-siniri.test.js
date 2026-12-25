@@ -93,6 +93,29 @@ test('kapısız açıklık: eskisi gibi iki oda tek alan olur (HPGAPTOL verilmed
   assert.equal(pick(twoRooms({ ents: [] }), [3000, 2000]).A, 30);
 });
 
+test('yıldırım koruma katmanı ve kablo tavası oda sınırı değildir', () => {
+  const doc = mk([...box(0, 0, 5000, 4000), L(2500, 0, 2500, 4000, 'YK-KORUNMAYAN'), L(0, 2000, 5000, 2000, 'TAVA', { _tray: { w: 200, h: 60 } })]);
+  for (const p of grid([0, 0, 5000, 4000])) { const { A, msgs } = pick(doc, p); assert.equal(A, 20, String(p)); assert.deepEqual(msgs, []); }
+});
+
+test('odası elektrik katmanında çizilmiş, dışında çerçeve olan çizimde çerçevenin alanı sessiz dönmez', () => {
+  const frame = box(-20000, -20000, 30000, 20000);
+  assert.match(pick(mk([...frame, ...box(0, 0, 5000, 4000, 'E-PRIZ')]), [1000, 1000]).ring.warn, /E-PRIZ/);
+  assert.match(pick(mk([...frame, ...box(0, 0, 5000, 4000).slice(1), L(0, 0, 5000, 0, 'E-PRIZ')]), [1000, 1000]).ring.warn, /E-PRIZ/);
+  assert.equal(pick(mk([...frame, ...box(0, 0, 5000, 4000), L(2500, 0, 2500, 4000, 'E-LINYE')]), [1000, 1000]).ring.warn, undefined); // odayı bölen linye: uyarı yok
+});
+
+test('blok olmayan ya da plan bloğunun içindeki kapı kanadı sınırsa söylenir; yuvarlak duvar söylenmez', () => {
+  const at = (e) => ({ ...e, center: { x: 1000, y: 0, z: 0 } });
+  const loose = [at(ARC), L(1000, 0, 1000, 900)], plan = twoRooms({ ents: loose });
+  const xref = mk([{ type: 'INSERT', layer: '0', colorIndex: 256, name: 'PLAN', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }], [{ name: 'PLAN', basePoint: { x: 0, y: 0, z: 0 }, entities: [...plan.items.values()].map((it) => it.e) }]);
+  for (const d of [plan, xref]) { const r = pick(d, [3000, 2000]); assert.ok(r.A < 20 && r.A > 19); assert.match(r.ring.warn, /kapı kanadı/); }
+  const apse = mk([...box(0, 0, 5000, 4000).filter((_, i) => i !== 2), { type: 'ARC', layer: '0', colorIndex: 256, center: { x: 2500, y: 4000, z: 0 }, radius: 2500, startAngle: 0, endAngle: Math.PI }]);
+  const r = pick(apse, [1000, 1000]);
+  assert.ok(Math.abs(r.A - (20 + Math.PI * 6.25 / 2)) < 1e-3, String(r.A));
+  assert.equal(r.ring.warn, undefined);
+});
+
 test('AYDINLATMA aracı: orta noktada da duvar dibinde de penceresine odanın alanı gider; uyarı pencereye taşınır', () => {
   const run = (doc, p) => {
     let ring = null;
@@ -106,4 +129,8 @@ test('AYDINLATMA aracı: orta noktada da duvar dibinde de penceresine odanın al
   const doc = sample();
   for (const r of ROOMS) for (const p of [[(r.box[0] + r.box[2]) / 2 + 37, (r.box[1] + r.box[3]) / 2 + 23], [r.box[0] + 30, r.box[1] + 700], [r.box[2] - 20, r.box[3] - 600]]) assert.ok(Math.abs(run(doc, p).A - areaOf(r.box)) < 0.005, `${r.n} ${p}`);
   assert.match(run(mk(box(0, 0, 5000, 4000, 'E-PRIZ')), [1000, 1000]).ring.warn, /E-PRIZ/);
+  // hesap yüzeyinin kapalı çizgisinin dibine tıklamak onu oda saydırmaz
+  const surf = { type: 'LWPOLYLINE', layer: 'E-AYD-HESAP', colorIndex: 256, flag: 1, constantWidth: 0, _calcsurf: {}, vertices: [[500, 500], [4500, 500], [4500, 3500], [500, 3500]].map(([x, y]) => ({ x, y, bulge: 0 })) };
+  for (const p of [[510, 2000], [490, 2000]]) assert.equal(run(mk([...box(0, 0, 5000, 4000), surf]), p).A, 20, String(p));
+  assert.equal(run(mk([surf]), [490, 2000]).A, 12); // tek başınaysa seçilen çizgi yine kullanılır
 });

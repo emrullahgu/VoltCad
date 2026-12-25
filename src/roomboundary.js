@@ -12,10 +12,10 @@ import { classifyOpeningBlock } from './light/room.js';
 import { symbolInfo } from './electrical.js';
 
 /** Programın kendi nesne işaretleri: bunları taşıyan nesne duvar olamaz */
-const MARKS = ['_circuit', '_circuitLabel', '_wire', '_vwire', '_calcsurf', '_roomob', '_acil', '_illum', '_lgrp', '_cref', '_vcnet', '_vcReport', '_plcpg', '_plcf', '_plccard', '_table', '_tbl'];
+const MARKS = ['_circuit', '_circuitLabel', '_wire', '_vwire', '_calcsurf', '_tray', '_roomob', '_acil', '_illum', '_lgrp', '_cref', '_vcnet', '_vcReport', '_plcpg', '_plcf', '_plccard', '_table', '_tbl'];
 const TYPES = new Set(['TEXT', 'MTEXT', 'ATTRIB', 'ATTDEF', 'ACAD_TABLE', 'TABLE', 'VIEWPORT', 'IMAGE', 'WIPEOUT', 'PDFUNDERLAY', 'DWFUNDERLAY', 'DGNUNDERLAY', 'OLE2FRAME']);
 // Programın açtığı katmanlar (dış referansta "ad|katman"). E-AYD-ODA oda sınırıdır, dışlanmaz.
-const LAYERS = /^(?:E-(?:ACIL|ANAHTAR|ARK|AYD|AYDINLATMA|CETVEL|FV|HARMONIK|HESAP|KABLO|KOLON|KORUMA|KUMANDA|LEJANT|LINYE|METRAJ|NET|PANO|PLC|PRIZ|TCC|TEK|TEL|TOPRAKLAMA|ZAYIF)|EX-(?:BOLGE|ISARET|KAYNAK)|FV-(?:EVIRICI|KABLO|MASA|MODUL|OLCU|STRING|TEKHAT|YAZI)|VC-(?:CAPRAZREF|KABLO3B|PLC|RAPOR|SAYFA|SEMA|TEL|TELNO)|PAFTA-(?:CERCEVE|LEJANT|PENCERE)|IFC-MOBILYA|REVİZYON|DEFPOINTS)(?:-|$)/;
+const LAYERS = /^(?:E-(?:ACIL|ANAHTAR|ARK|AYD|AYDINLATMA|CETVEL|FV|HARMONIK|HESAP|KABLO|KOLON|KORUMA|KUMANDA|LEJANT|LINYE|METRAJ|NET|PANO|PLC|PRIZ|TCC|TEK|TEL|TOPRAKLAMA|ZAYIF)|EX-(?:BOLGE|ISARET|KAYNAK)|FV-(?:EVIRICI|KABLO|MASA|MODUL|OLCU|STRING|TEKHAT|YAZI)|VC-(?:CAPRAZREF|KABLO3B|PLC|RAPOR|SAYFA|SEMA|TEL|TELNO)|PAFTA-(?:CERCEVE|LEJANT|PENCERE)|YK-(?:CUBUK|KORUMA|KORUNMAYAN|ILETKEN|INIS|KESIT|AG|NOT)|IFC-MOBILYA|REVİZYON|DEFPOINTS)(?:-|$)/;
 // Programın değil ama adı elektrik, mobilya ya da ölçü diyen katman: kullanılır, sonuçta söylenir
 const DOUBT = /(?:^|[^A-Z])(?:E|EL|ELK|ELEC|ELECTRICAL|ELEKTR[Iİ]K|AYDINLATMA|LIGHTING|KABLO|CABLE|MOB[Iİ]LYA|TEFR[Iİ][SŞ]|FURN|FURNITURE|[OÖ]L[CÇ][UÜ]|DIM|AKS|AXIS|KAPI|DOOR)(?:[^A-Z]|$)/;
 const bare = (layer) => String(layer ?? '').split('|').pop().toUpperCase();
@@ -127,9 +127,17 @@ export function pickRoomRegion(doc, px, py, view, { gapTol = 0, patterns = null,
   if (!reg && sawDoor) reg = search(false, true);
   if (!reg && sawLayer) { reg = search(true, false) || (sawDoor ? search(false, false) : null); program = !!reg && !reg.tooMany; } // yalnız katmanı elektrik olan çizgiler: sınır oysa kullanılır ve söylenir
   if (!reg || reg.tooMany) return reg;
+  // Elektrik katmanındaki çizgiler de sayılınca nokta çevresinde bulunan sınıra hiç değmeyen, belirgin küçük bir halka varsa
+  // (ör. odası E-PRIZ katmanında çizilmiş, dışında çerçeve olan çizim) bulunan alan odanınki olmayabilir. Linyenin böldüğü
+  // odada küçük halka duvarı paylaşır, uyarı çıkmaz.
+  const onModel = () => ringEdges(reg).some(([a, b]) => edgeSources(a, b, reg.raw).some((s) => doc.items.get(s.id)?.e._room)); // ODA sınırı kesindir
+  const inner = sawLayer && !program && !onModel() ? search(true, false) : null, skipped = new Set();
+  if (inner && !inner.tooMany && 2 * ringArea(inner.outer) < ringArea(reg.outer)) {
+    const src = ringEdges(inner).map(([a, b]) => edgeSources(a, b, inner.raw)), on = edgeSet(reg);
+    if (!src.some((q) => q.some(on))) for (const q of src) for (const s of q) if (isProgramLayer(s.layer)) skipped.add(s.layer);
+  }
 
-  const v = reg.outer.bv || Array.from({ length: reg.outer.length / 2 }, (_, i) => ({ x: reg.outer[2 * i], y: reg.outer[2 * i + 1] }));
-  const names = { layer: new Set(), door: new Set(), block: new Set(), program: new Set() }, A = ringArea(reg.outer);
+  const names = { layer: new Set(), door: new Set(), block: new Set(), program: skipped }, A = ringArea(reg.outer);
   const doubtOf = (s) => {
     const it = doc.items.get(s.id), e = it?.e;
     if (s.sill || !e || e._room) return null;
@@ -138,10 +146,11 @@ export function pickRoomRegion(doc, px, py, view, { gapTol = 0, patterns = null,
     const layer = s.layer ?? e.layer, bb = it.bbox;
     if (program && (notWall(e) || isProgramLayer(layer))) return ['program', layer];
     if (e.type === 'INSERT' && bb && (bb[2] - bb[0]) * (bb[3] - bb[1]) < A) return ['block', e.name]; // odadan küçük blok: mobilya, vitrifiye…
+    if (s.c?.circle && looseLeaf(s.c, reg.raw)) return ['door', layer]; // blok olmayan ya da bütün plan bloğunun içindeki kapı
     return DOUBT.test(bare(layer)) ? ['layer', layer] : null;
   };
-  for (let i = 0; i < v.length; i++) { // kenar kenar: köprü kenarlarının kaynağı yoktur
-    const a = v[i], b = v[(i + 1) % v.length], q = edgeSources(a, b, reg.raw).map(doubtOf);
+  for (const [a, b] of ringEdges(reg)) { // kenar kenar: köprü kenarlarının kaynağı yoktur
+    const q = edgeSources(a, b, reg.raw).map(doubtOf);
     if (q.length && q.every(Boolean)) names[q[0][0]].add(q[0][1]); // aynı yerde duvar da varsa kuşku yok
   }
   // eşiği kurulamayan kapı alanın içinde kaldıysa oda kapıdan komşu odaya açılmış olabilir
@@ -150,6 +159,26 @@ export function pickRoomRegion(doc, px, py, view, { gapTol = 0, patterns = null,
   reg.doubt = Object.entries(names).filter(([, s]) => s.size).map(([kind, s]) => ({ kind, names: [...s].sort() }));
   return reg;
 }
+
+/** Dış halkanın kenarları [a, b] (yaylı köşelerle) */
+function ringEdges(reg) {
+  const v = reg.outer.bv || Array.from({ length: reg.outer.length / 2 }, (_, i) => ({ x: reg.outer[2 * i], y: reg.outer[2 * i + 1] }));
+  return v.map((a, i) => [a, v[(i + 1) % v.length]]);
+}
+
+/** Kaynak parça bölgenin dış sınırında mı (nesne ve yer) */
+function edgeSet(reg) {
+  const set = new Set();
+  for (const [a, b] of ringEdges(reg)) for (const s of edgeSources(a, b, reg.raw)) set.add(s.id + '|' + s.slice(0, 4).join());
+  return (s) => set.has(s.id + '|' + s.slice(0, 4).join());
+}
+
+/** Yayın merkezinden yaya uzanan, yarıçap boyunda düz çizgi (kapı kanadı) var mı */
+const looseLeaf = (c, segs) => segs.some((s) => {
+  if (s.c) return false;
+  const p = Math.hypot(s[0] - c.cx, s[1] - c.cy), q = Math.hypot(s[2] - c.cx, s[3] - c.cy);
+  return Math.min(p, q) < 0.1 * c.r && Math.abs(Math.max(p, q) - c.r) < 0.1 * c.r;
+});
 
 /** Sınır kenarının ortasından geçen kaynak parçalar */
 function edgeSources(a, b, segs) {

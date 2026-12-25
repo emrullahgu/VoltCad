@@ -11,5 +11,6 @@
   "kapı kanadı ya da yayı: {names}": "vantail ou arc de porte : {names}",
   "blok: {names}": "bloc : {names}",
   "elektrik katmanındaki çizgi: {names}": "ligne sur un calque électrique : {names}",
-  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Attention : une partie du contour trouvé n'est peut-être pas un mur ({list}). Vérifiez la surface ; si elle est fausse, sélectionnez une polyligne fermée"
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Attention : une partie du contour trouvé n'est peut-être pas un mur ({list}). Vérifiez la surface ; si elle est fausse, sélectionnez une polyligne fermée",
+  " (bu klavye yerleşiminde {combo})": " ({combo} avec cette disposition de clavier)"
 }

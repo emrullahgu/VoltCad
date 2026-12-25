@@ -11,5 +11,6 @@
   "kapı kanadı ya da yayı: {names}": "door leaf or swing arc: {names}",
   "blok: {names}": "block: {names}",
   "elektrik katmanındaki çizgi: {names}": "line on an electrical layer: {names}",
-  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Warning: part of the boundary found may not be a wall ({list}). Check the area; if it is wrong, select a closed polyline"
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Warning: part of the boundary found may not be a wall ({list}). Check the area; if it is wrong, select a closed polyline",
+  " (bu klavye yerleşiminde {combo})": " ({combo} on this keyboard layout)"
 }
