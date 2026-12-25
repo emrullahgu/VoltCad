@@ -5,7 +5,7 @@
 // Etkin tablo çizime özgüdür (.vcad içinde 'plotstyle', registerNativeHook); kullanıcı tablosu seçiliyse tablo çizime
 // gömülür, başka makinede de aynı çıktı alınır. Kullanıcı tabloları bu makinede localStorage'da tutulur (ağa gitmez).
 // PDF çizdirme (src/pdf.js) tabloyu registry.plotStyleFor üzerinden sorar; yazdırma diyaloğu için plotStylePicker(H).
-import { registerCommand, registerAction, registerMenuItem, registerNativeHook, getHost, setPlotStyleProvider } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, getHost, setPlotStyleProvider } from '../ext-api.js';
 import { readPlotStyleFile, writePlotStyleFile, MAX_FILE } from '../plotstyle/format.js';
 import {
   makeTable, makeStyle, cloneTable, builtinTables, makeStyler, colorToHex, hexToColor, OBJ, FIXED_LINETYPES, LINEWEIGHTS_MM,
@@ -123,6 +123,13 @@ export function registerEmbedded(T) {
   drawingTables.set(keyOf(C.name), C);
   return { name: C.name, from, renamed: true };
 }
+/** Gömülü tablo yeni ad aldıysa o adı seçmiş sayfa ayarları da yeni ada geçer (yoksa çizim başka çizimin aynı adlı tablosuyla basılırdı) */
+export function applyTableRename(doc) {
+  const r = doc?._tableRename, st = doc?._pageSetups;
+  if (!r || !st) return;
+  for (const s of [...Object.values(st.current || {}), ...Object.values(st.named || {})]) if (keyOf(s?.styleTable) === keyOf(r.from)) s.styleTable = r.to;
+}
+registerLoadHook((db, doc) => { if (doc) { delete doc._plotStyle; delete doc._tableRename; } }); // aynı belge nesnesine DXF / DWG yüklendi: önceki çizimin tablosu taşınmaz
 registerNativeHook({
   key: 'plotstyle',
   save: (doc) => {
@@ -133,7 +140,7 @@ registerNativeHook({
   },
   load: (doc, data) => {
     if (!doc) return;
-    delete doc._plotStyle;
+    delete doc._plotStyle; delete doc._tableRename;
     if (!data || typeof data !== 'object') return;
     let table = typeof data.table === 'string' ? data.table.slice(0, 120) : null;
     if (data.embedded && typeof data.embedded === 'object') {
@@ -141,6 +148,7 @@ registerNativeHook({
         const r = registerEmbedded(makeTable({ ...data.embedded, builtin: false }));
         if (r.renamed && keyOf(table) === keyOf(r.from)) {
           table = r.name;
+          doc._tableRename = { from: r.from, to: r.name }; applyTableRename(doc);
           say(t('Çizime gömülü "{name}" tablosu yüklü olan aynı adlı tablodan farklı; bu çizim için "{newName}" adıyla eklendi.', { name: r.from, newName: r.name }));
         }
       } catch (err) { console.warn('Gömülü çizim stili tablosu', err); }

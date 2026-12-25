@@ -264,7 +264,7 @@ export function pdfFillPattern(kind, bboxPt, PT, fmt = (v) => (+v.toFixed(3)).to
   let count = 0;
   for (const f of fams) {
     const step = f.step * PT, a = (f.ang * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a), nx = -uy, ny = ux;
-    ops.push(`${fmt(f.w * PT)} w ${f.dash ? 0 : 2} J`);
+    ops.push(`${fmt(f.w * PT)} w ${f.dash ? 0 : 2} J${f.dash ? '' : ' [] 0 d'}`); // önceki çizginin kesik deseni desene geçmez
     const nLines = Math.min(Math.ceil((2 * R) / step), maxLines - count);
     if (nLines <= 0) break;
     const segs = [];

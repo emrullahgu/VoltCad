@@ -72,7 +72,7 @@ export function plotSteps() {
         s.setup.paper = id; s.setup.custom = null; return ok();
       } },
     { key: 'units', when: (s) => s.detailed, spec: (s) => ({ text: t('Kâğıt birimi'), keywords: [{ key: 'Inches', tr: 'İnç' }, { key: 'Millimeters', tr: 'Milimetre' }], default: s.setup.units === 'in' ? 'inches' : 'millimeters', inputKind: 'keyword' }),
-      apply: (s, r) => { if (r.type === 'enter') return ok(); if (r.type !== 'keyword') return bad(); s.setup.units = r.id === 'inches' ? 'in' : 'mm'; return ok(); } },
+      apply: (s, r) => { if (r.type === 'enter') return ok(); if (r.type !== 'keyword') return bad(); s.setup.units = r.id === 'inches' ? 'in' : 'mm'; s.setup.unitsSet = s.setup.units === 'in'; return ok(); } },
     { key: 'orient', when: (s) => s.detailed, spec: (s) => ({ text: t('Çizim yönü'), keywords: [{ key: 'Portrait', tr: 'Dikey' }, { key: 'Landscape', tr: 'Yatay' }], default: s.setup.landscape ? 'landscape' : 'portrait', inputKind: 'keyword' }),
       apply: (s, r) => { if (r.type === 'enter') return ok(); if (r.type !== 'keyword') return bad(); s.setup.landscape = r.id === 'landscape'; return ok(); } },
     { key: 'upside', when: (s) => s.detailed, spec: (s) => ({ text: t('Ters çevrilerek yazdırılsın mı?'), keywords: YN, default: s.setup.upsideDown ? 'yes' : 'no', inputKind: 'keyword' }),

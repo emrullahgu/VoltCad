@@ -42,8 +42,8 @@ Bu tabloları VoltCAD ekibi yazdı (GPL-3.0-or-later). Hepsi `data/plotstyles/` 
 
 | Tablo | İçerik |
 |---|---|
-| `monochrome.ctb` | Tüm renkler siyah, kalınlık ve çizgi tipi nesneden. |
-| `grayscale.ctb` | Renkler gri tona çevrilir. |
+| `monochrome.ctb` | Tüm renkler siyah, kalınlık ve çizgi tipi nesneden ("Nesne çizgi kalınlıkları" kapalıyken de). |
+| `grayscale.ctb` | Renkler gri tona çevrilir, kalınlık nesneden. |
 | `voltcad.ctb` | Her şey nesneden (renkli çıktı). |
 | `voltcad-kalem.ctb` | Siyah çıktı, renge göre kalem: 1 → 0,18; 2 → 0,25; 3 → 0,35; 4 → 0,50; 5 → 0,70; 6 → 0,13; 7 → 0,25; 8 → 0,13; 9 → 0,09 mm. 8, 9 ve 250–255 yarı ton basılır. |
 | `voltcad.stb` | Normal, Siyah, Kalın (0,50), İnce (0,13), Yarı ton (%50), Kesikli, Gri ton. |
@@ -52,7 +52,7 @@ Dosyaları yeniden üretmek için: `node tools/build-plotstyles.mjs` (`--check` 
 
 ## Saklama
 
-- Çizimin etkin tablosu ve katman stilleri `.vcad` içinde `plotstyle` olarak saklanır. Etkin tablo bir kullanıcı tablosuysa tablonun kendisi de çizime gömülür: çizim başka bilgisayarda aynı çıktıyı verir. O bilgisayarda (ya da aynı oturumda açık başka bir çizimde) aynı adlı ama içeriği farklı bir tablo varsa gömülü tablo yeni bir adla (ör. `ofis-1.ctb`) eklenir, çizim ona bağlanır ve bir ileti gösterilir.
+- Çizimin etkin tablosu ve katman stilleri `.vcad` içinde `plotstyle` olarak saklanır. Etkin tablo bir kullanıcı tablosuysa tablonun kendisi de çizime gömülür: çizim başka bilgisayarda aynı çıktıyı verir. O bilgisayarda (ya da aynı oturumda açık başka bir çizimde) aynı adlı ama içeriği farklı bir tablo varsa gömülü tablo yeni bir adla (ör. `ofis-1.ctb`) eklenir, çizim ve onu kullanan sayfa ayarları ona bağlanır ve bir ileti gösterilir.
 - Kullanıcı tabloları bu bilgisayarda tarayıcı deposunda (localStorage) tutulur, en çok 64 tablo. Hiçbir veri ağa gönderilmez.
 - Paftadan (layout) basılırken model belgesinin ayarı geçerlidir.
 - Sayfa ayarına bağlı tablo adı DXF'te okunur ve yazılır (LAYOUT / PLOTSETTINGS grup 7). DWG'den okunmaz.

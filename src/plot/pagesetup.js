@@ -48,7 +48,7 @@ export function normalizePageSetup(s) {
     name: str(o.name, 255),
     device: str(o.device || 'pdf', 300) || 'pdf',
     paper, custom: paper === 'CUSTOM' ? custom : null,
-    units: o.units === 'in' ? 'in' : 'mm',
+    units: o.units === 'in' ? 'in' : 'mm', ...(o.units === 'in' && o.unitsSet === true ? { unitsSet: true } : {}), // unitsSet: inç kullanıcı tarafından seçildi (-PLOT); dosyadan okunan inç kodu kuşkuludur (resolvePaperUnits)
     landscape: o.landscape !== false, upsideDown: !!o.upsideDown,
     area: pick(o.area, AREAS, 'extents'), window: box(o.window), view: str(o.view, 255),
     scale, lwScale: !!o.lwScale, center: o.center !== false, offset: off,
@@ -82,15 +82,21 @@ export function layoutUnitsOf(doc, layoutName) {
 
 /**
  * Paftada 1 kâğıt biriminin mm karşılığı (sayfa ayarı; yoksa sınırlardan tahmin). INSUNITS yalnız modeli ilgilendirir.
- * Kayıtlı ayar inç dese de sınırlar 70'ten büyükse pafta mm'dir (dosyada unutulmuş 72 = 0 kodu).
  * lim: basılacak pencere [x0, y0, x1, y1]. Kayıtlı ayar yokken pafta sınırları güncellenmemişse (ör. 12 × 9) ama içerik mm kâğıt boyundaysa mm.
  */
 export function layoutUnitMm(doc, layoutName, lim = null) {
-  const stored = docPageSetups(doc).current[layoutName]?.units, u = stored || layoutUnitsOf(doc, layoutName);
+  const stored = docPageSetups(doc).current[layoutName];
   if (!stored && lim && Math.max(lim[2] - lim[0], lim[3] - lim[1]) >= 200) return 1;
-  if (u !== 'in') return 1;
+  return paperUnitMm(resolvePaperUnits(doc, layoutName, stored || { units: layoutUnitsOf(doc, layoutName) }));
+}
+/**
+ * Pafta ayarının kâğıt birimi (PLOT, önizleme, PUBLISH ve ölçek yazıları ortak kullanır): seçilmemiş (dosyadan gelen) inç, paftanın
+ * sınırları 70 birimden büyükse unutulmuş 72 = 0 kodudur → mm. Kullanıcının seçtiği inç (unitsSet) değişmez.
+ */
+export function resolvePaperUnits(doc, layoutName, setup) {
+  if (setup?.units !== 'in' || setup.unitsSet) return setup;
   const L = (doc?.layouts || []).find((x) => x.name === layoutName);
-  return L?.min && L?.max && Math.max(L.max.x - L.min.x, L.max.y - L.min.y) > 70 ? 1 : 25.4;
+  return L?.min && L?.max && Math.max(L.max.x - L.min.x, L.max.y - L.min.y) > 70 ? { ...setup, units: 'mm' } : setup;
 }
 
 /** Pafta (layout) için varsayılan: 1:1, alan = pafta, çerçeve/antet yok, pay yok */
@@ -130,8 +136,9 @@ export function currentPageSetup(doc, layoutName) {
   const key = layoutName || MODEL;
   const st = docPageSetups(doc);
   const cur = st.current[key];
-  if (cur) return normalizePageSetup(cur);
-  return key === MODEL ? defaultPageSetup() : layoutDefault(sheetOf(doc, layoutName));
+  if (cur) return normalizePageSetup(resolvePaperUnits(doc, layoutName, cur));
+  const table = doc?._plotStyle?.table, own = table ? { styleTable: table } : {}; // STYLESMANAGER: çizimin etkin tablosu (src/ext/plotstyles.js)
+  return key === MODEL ? defaultPageSetup(own) : layoutDefault({ ...sheetOf(doc, layoutName), ...own });
 }
 /**
  * Kayıtlı ayarı olmayan paftanın kâğıdı ve birimi: paftanın kendi boyutu (L.min/max); A1 pafta A3'e 1:1 kırpılarak basılmaz. Kâğıt

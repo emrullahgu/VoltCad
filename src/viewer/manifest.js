@@ -168,6 +168,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
   // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
   'sysvars',
+  'layoutRename', // yayın listesindeki pafta adı (publish.js)
   // komut tablosu alanları (içerikleri ayrıca 'deny' diye denetlenir)
   'commands', 'actions', 'tools', 'needsSel', 'menu', 'toolOptions', 'inits',
 ]);
