@@ -6,5 +6,9 @@
   "Boş bırakılırsa {v} kullanılır": "비워 두면 {v}이(가) 사용됩니다",
   "Boş alanlarda varsayılan değer kullanıldı: {list}": "빈 필드에 기본값을 사용했습니다: {list}",
   "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: RCD가 없는 회로({list})의 자동 차단 검증 불가 — 회로에 RCD를 추가하거나 측정한 Ze 값을 입력하십시오",
-  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "단면적이 변경되지 않음 — 단면적을 검증할 수 없거나 여전히 부족한 회로: {list}"
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "단면적이 변경되지 않음 — 단면적을 검증할 수 없거나 여전히 부족한 회로: {list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "전류 단위 kA. 최대: cmax, 20 °C, S\"kQmax, KT/KG, 전동기 및 인버터 기여분. 최소: cmin, {thetaE} °C, S\"kQmin, KT 없음(기존 계산과 일관됨. 일반적인 변압기는 KT > 1이므로 최소 전류가 약 1 % 높게 산출됨). 포락선: 활성 운전 모드 중 최악의 경우(무한대 계통에서는 최대 전류가 —). 셀 도구 설명에 지배 모드가 표시됩니다. ip: 단일 급전 계통에서는 R/X로부터, 망형 / 다중 전원 계통에서는 방법 {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
+  "kaynak verisi yok": "전원 데이터 없음",
+  "{name}: kaynak verisi yok": "{name}: 전원 데이터 없음",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: 전원 데이터 없음 — 단락전류를 검증할 수 없습니다. 케이블 말단 전류는 전원 임피던스 없이 계산되었습니다(실제 값은 더 작음)"
 }

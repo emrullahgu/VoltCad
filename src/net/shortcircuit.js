@@ -16,7 +16,7 @@
 //   sourceLoopZ kabulüyle tutarlılık için; tipik trafoda KT > 1 olduğundan bu en küçük akımı ~%1 büyük verir — güvenli
 //   taraf DEĞİL), motorlar yok; eviriciler yalnız gerilim kaynağı olmayan adada (sınır akımı).
 //   OG şebeke (mvtrafo) empedansında c, OG şebekesinin cQ'sudur (1,10 / 1,00), AG c'si değil.
-//   Sonsuz kaynaklı (S"kQ yok) bir modda baraya sonuç verilmez; zarfta o bara / devre için en büyük akımlar ∞ (null) olur.
+//   Sonsuz kaynaklı (S"kQ yok) bir modda baraya sonuç verilmez; zarfta o bara / devre için en büyük akımlar null ("kaynak verisi yok") olur.
 //   Z-bus tam ters alınmadan seyrek LDLᵀ ile okunur (sczbus.js zSolve): radyal ağda doğrusal, büyük projede ana iş
 //   parçacığını kilitlemez.
 import { affectedNodes, buswayXUnknown, cableUnknown } from './eksikboy.js';
@@ -290,7 +290,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
       const hasV = net.vsrc.length > 0;
       if (!hasV && !net.csrc.length) continue;
       if (kase === 'max') for (const q of [...net.vsrc, ...net.csrc]) out.sources.set(q.id, { ...q.sm, id: q.id, name: q.node.name, kind: q.node.srcKind });
-      for (const q of net.vsrc) if (q.sm.infinite) issue('infiniteSource', 'warn', t('{name}: {note} — kaynak barasında akım sonsuz kabul edildi (sonuç verilmez)', { name: q.node.name, note: q.sm.note }), [q.id]);
+      for (const q of net.vsrc) if (q.sm.infinite) issue('infiniteSource', 'unchecked', t('{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)', { name: q.node.name }), [q.id]);
       let Z1 = hasV ? zbus1(net, S, kase) : null;
       let useMotors = false;
       if (hasV && kase === 'max' && net.motors.length && S.motors !== 'off') {
@@ -440,7 +440,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   const pick = (where, kase, id, q) => (r) => r[kase][where].get(id)?.[q] ?? null;
   const env = (where, id) => {
     const o = {};
-    // sonsuz kaynaklı (sonuç verilmeyen) bir mod varsa en büyük akım o moddadır: sonlu değer zarfa yazılmaz (∞ = null)
+    // sonsuz kaynaklı (sonuç verilmeyen) bir mod varsa en büyük akım o moddadır: sonlu değer zarfa yazılmaz (null)
     const infMode = [...perMode.entries()].find(([, r]) => r.max[where].get(id)?.infinite)?.[0] ?? null;
     for (const q of MAXQ) {
       if (infMode != null) { o[q + 'max'] = null; o[q + 'maxMode'] = infMode; continue; }
@@ -481,7 +481,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 // ---------------------------------------------------------------- CSV
 const nf = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
-const kAi = (inf, v) => (inf && v == null ? '∞' : kA(v)); // sonsuz kaynak: en büyük akım verilmez
+const noSrc = (inf, v) => (inf && v == null ? tOut('kaynak verisi yok') : kA(v)); // S"kQ yok: en büyük akım hesaplanamaz
 const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
 /** Kısa devre listesi (';' ayraçlı, UTF-8 BOM; akımlar kA, empedanslar mΩ) */
 export function scCsv(M, R = scAnalyze(M)) {
@@ -504,12 +504,12 @@ export function scCsv(M, R = scAnalyze(M)) {
   for (const b of R.buses) {
     if (!b.energizedIn.length) { rows.push([b.name, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', tOut('hiçbir modda enerjili değil')]); continue; }
     const a = b.atMax, n = b.atMin;
-    rows.push([b.name, a?.sys || '', kAi(b.infinite, b.Ik3max), kAi(b.infinite, b.ipmax), nf(a?.kappa, 3), kAi(b.infinite, b.Ibmax), kAi(b.infinite, b.Ithmax), kAi(b.infinite, b.Ik2max), kA(b.Ik1max), kA(b.Ik3min), kA(b.Ik2min), kA(b.Ik1min), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? tOut('sonsuz şebeke ({v1}): en büyük akımlar ∞, sonuç verilmedi', { v1: mn(b.Ik3maxMode) }) : n?.ik1Reason || '']);
+    rows.push([b.name, a?.sys || '', noSrc(b.infinite, b.Ik3max), kA(b.ipmax), nf(a?.kappa, 3), kA(b.Ibmax), kA(b.Ithmax), kA(b.Ik2max), kA(b.Ik1max), kA(b.Ik3min), kA(b.Ik2min), kA(b.Ik1min), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? `${tOut('kaynak verisi yok')} (${mn(b.Ik3maxMode)}) — ${tOut('kontrol edilemedi')}` : n?.ik1Reason || '']);
   }
   rows.push([], [tOut('DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)')], [tOut('Devre'), tOut('Açıklama'), tOut('Pano'), tOut('Faz'), tOut('Kablo'), 'L m', 'S mm²', tOut('Şalterde I"k3 max kA'), tOut('Şalterde ip kA'), tOut('Şalterde I"k1 max kA'), tOut('Uçta I"k3 min kA'), tOut('Uçta I"k2 min kA'), tOut('Uçta I"k1 min kA'), tOut('Uçta Zloop mΩ'), tOut('Belirleyici mod (min)')]);
   for (const c of R.circuits) {
     if (!c.energizedIn.length) { rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), '', '', '', '', '', '', '', tOut('enerjisiz')]); continue; }
-    rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), kAi(c.atBreaker?.infinite, c.atBreaker?.Ik3max), kAi(c.atBreaker?.infinite, c.atBreaker?.ipmax), kA(c.atBreaker?.Ik1max), kA(c.Ik3min), kA(c.Ik2min), kA(c.Ik1min), nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), mn(c.Ik1minMode ?? c.Ik3minMode)]);
+    rows.push([c.name, c.desc, c.pano, c.phases === 3 ? '3F' : '1F', c.cable.cable || '', nf(c.cable.L, 1), nf(c.cable.S, 1), noSrc(c.atBreaker?.infinite, c.atBreaker?.Ik3max), kA(c.atBreaker?.ipmax), kA(c.atBreaker?.Ik1max), kA(c.Ik3min), kA(c.Ik2min), kA(c.Ik1min), nf(c.atMin?.Zloop == null ? null : c.atMin.Zloop * 1000, 3), mn(c.Ik1minMode ?? c.Ik3minMode)]);
   }
   rows.push([], [tOut('MOD BAZINDA BARALAR')], [tOut('Mod'), tOut('Tür'), tOut('Bara'), 'I"k3 max kA', 'ip kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k1 min kA', tOut('Kaynak katkıları (I"k3 max)')]);
   for (const m of R.modes) {

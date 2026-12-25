@@ -6,5 +6,9 @@
   "Boş bırakılırsa {v} kullanılır": "留空时使用 {v}",
   "Boş alanlarda varsayılan değer kullanıldı: {list}": "空白字段已使用默认值：{list}",
   "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT：无 RCD 的回路（{list}）无法校验自动切断 — 请为回路添加 RCD 或输入实测 Ze 值",
-  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "未更改截面积 — 截面积无法校验或仍不足的回路：{list}"
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "未更改截面积 — 截面积无法校验或仍不足的回路：{list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "电流单位 kA。最大值：cmax、20 °C、S\"kQmax、KT/KG、电动机和逆变器贡献；最小值：cmin、{thetaE} °C、S\"kQmin、不计 KT（与现有计算一致；由于典型变压器的 KT > 1，最小电流约高 1 %）。包络：各有效运行方式中的最不利情况（无穷大电网时最大电流为 —）；单元格提示显示控制性运行方式。ip：单电源网络按 R/X 计算，环网 / 多电源网络采用方法 {method}（{ip}）。Ith：Tk = {Tk} s，n = 1（{ith}）。",
+  "kaynak verisi yok": "无电源数据",
+  "{name}: kaynak verisi yok": "{name}：无电源数据",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}：无电源数据 — 无法校验短路电流；电缆末端电流按无电源阻抗计算（实际值更小）"
 }

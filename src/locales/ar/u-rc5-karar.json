@@ -6,5 +6,9 @@
   "Boş bırakılırsa {v} kullanılır": "إذا تُرك فارغًا تُستخدم القيمة {v}",
   "Boş alanlarda varsayılan değer kullanıldı: {list}": "استُخدمت القيمة الافتراضية للحقول الفارغة: {list}",
   "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: تعذّر التحقق من الفصل التلقائي في الدوائر بدون قاطع تسرّب RCD ({list}) — أضف RCD إلى الدائرة أو أدخل قيمة Ze المقاسة",
-  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "لم تُغيَّر المقاطع — دوائر تعذّر التحقق من مقطعها أو ما زال غير كافٍ: {list}"
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "لم تُغيَّر المقاطع — دوائر تعذّر التحقق من مقطعها أو ما زال غير كافٍ: {list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "التيارات بوحدة kA. الأقصى: cmax، 20 °C، S\"kQmax، KT/KG، مساهمة المحركات والعاكسات؛ الأدنى: cmin، {thetaE} °C، S\"kQmin، بدون KT (للاتساق مع الحساب الحالي؛ وبما أن KT > 1 للمحوّل النموذجي فإن التيار الأدنى يخرج أعلى بنحو 1 %). الغلاف: أسوأ حالة لأنماط التشغيل النشطة (مع شبكة لانهائية يكون التيار الأقصى —)؛ وتُظهر تلميحة الخلية النمط الحاكم. ip: من R/X في الشبكة أحادية التغذية، وبالطريقة {method} في الشبكات الحلقية / متعددة المصادر ({ip}). Ith: Tk = {Tk} s، n = 1 ({ith}).",
+  "kaynak verisi yok": "لا توجد بيانات للمصدر",
+  "{name}: kaynak verisi yok": "{name}: لا توجد بيانات للمصدر",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: لا توجد بيانات للمصدر — تعذّر التحقق من تيار القصر؛ حُسبت التيارات عند نهاية الكابل دون معاوقة المصدر (القيم الفعلية أصغر)"
 }

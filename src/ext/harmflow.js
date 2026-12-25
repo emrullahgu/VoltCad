@@ -312,6 +312,7 @@ function resultNodes(S, { h, f, tbl, td, title }) {
   const p = S.pcc;
   if (p) {
     out.push(title(`PCC — ${p.name}`));
+    if (p.ground) out.push(h('div', { 'data-hf': 'nosource', style: `color:${SEVC.unchecked};font-size:11px` }, `? ${t('{name}: kaynak verisi yok', { name: p.name })} — ${t('kontrol edilemedi')}`));
     out.push(h('div', { style: 'font-size:11px' }, t('Sk ≈ {Sk} MVA · Isc ≈ {Isc} A · IL = {IL} A ({src}){kd} · Isc/IL = {ratio}{cls} · TDD %{TDD}{lim}', { Sk: f(p.Sk, 2), Isc: f(p.Isc, 0), IL: f(p.IL, 1), src: p.ILsrc === 'user' ? t('kullanıcı') : p.ILsrc === 'lf' ? t('yük akışı') : t('bağlı yük'), kd: p.kd != null && p.kd < 1 ? t(' · Ih ×{kd} (eşzamanlılık)', { kd: f(p.kd, 3) }) : '', ratio: f(p.ratio, 0), cls: p.cls ? ` (${p.cls.label})` : '', TDD: f(p.TDD, 2), lim: p.cls ? t(' / sınır %{tdd}', { tdd: f(p.cls.tdd, 1) }) : '' })));
     out.push(tbl(['h', 'Ih A', '% IL', t('Sınır %'), ''], p.rows.map((x) => h('tr', {}, td(x.h), td(f(x.I, 2)), td(f(x.pctIL, 2)), td(f(x.lim, 2)), td(mark(x.ok), false)))));
   }

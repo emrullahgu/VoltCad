@@ -259,7 +259,7 @@ export function labelProviders(M, T, res = {}) {
     },
     sc: (kind, id) => {
       if (!scm) return [];
-      if (kind === 'bus') { const a = scm.max?.buses?.get(id), n = scm.min?.buses?.get(id); if (!a && !n) return []; return [a?.infinite ? 'Ik3 ∞' : `Ik3 ${kA(a?.Ik3)} kA · ip ${kA(a?.ip)} kA`, `Ik1 min ${kA(n?.Ik1)} kA`]; }
+      if (kind === 'bus') { const a = scm.max?.buses?.get(id), n = scm.min?.buses?.get(id); if (!a && !n) return []; return [a?.infinite ? `Ik3: ${tOut('kaynak verisi yok')}` : `Ik3 ${kA(a?.Ik3)} kA · ip ${kA(a?.ip)} kA`, `Ik1 min ${kA(n?.Ik1)} kA`]; }
       if (kind === 'load') { const n = scm.min?.loads?.get(id); if (!n) return []; return [`Ik1 min ${kA(n.Ik1)} kA`]; }
       return [];
     },

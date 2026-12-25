@@ -6,5 +6,9 @@
   "Boş bırakılırsa {v} kullanılır": "空欄の場合は {v} を使用します",
   "Boş alanlarda varsayılan değer kullanıldı: {list}": "空欄には既定値を使用しました: {list}",
   "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: RCD のない回路 ({list}) の自動遮断を検証できませんでした — 回路に RCD を追加するか、測定した Ze を入力してください",
-  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "断面積は変更されていません — 断面積を検証できない、または不足したままの回路: {list}"
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "断面積は変更されていません — 断面積を検証できない、または不足したままの回路: {list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "電流単位 kA。最大: cmax、20 °C、S\"kQmax、KT/KG、電動機およびインバータの寄与。最小: cmin、{thetaE} °C、S\"kQmin、KT なし（既存の計算との整合性のため。一般的な変圧器では KT > 1 のため、最小電流は約1%大きくなります）。包絡: 有効な運転モードのうち最悪値（無限大系統のモードでは最大電流は —）。セルのツールチップに支配的モードが表示されます。ip: 単一給電の系統では R/X から、メッシュ／複数電源の系統では方法 {method}（{ip}）。Ith: Tk = {Tk} s、n = 1（{ith}）。",
+  "kaynak verisi yok": "電源データなし",
+  "{name}: kaynak verisi yok": "{name}: 電源データなし",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: 電源データなし — 短絡電流を検証できませんでした。ケーブル末端の電流は電源インピーダンスなしで計算されています (実際の値はより小さくなります)"
 }

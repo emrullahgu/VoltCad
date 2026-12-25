@@ -119,7 +119,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
   const p = S.pcc;
   if (p) {
     D.kv([
-      ['PCC', `${p.name} — Un ${fmt(p.Un, 0)} V, Sk ≈ ${fmt(p.Sk, 2)} MVA, Isc ≈ ${fmt(p.Isc, 0)} A`],
+      ['PCC', `${p.name} — Un ${fmt(p.Un, 0)} V, Sk ≈ ${fmt(p.Sk, 2)} MVA, Isc ≈ ${fmt(p.Isc, 0)} A${p.ground ? ` — ${tOut('kaynak verisi yok')}` : ''}`],
       ['IL', `${fmt(p.IL, 1)} A (${p.ILsrc === 'user' ? tOut('kullanıcı') : p.ILsrc === 'lf' ? tOut('yük akışı kaynak akımı') : tOut('bağlı yük temel akımı')})${p.kd != null && p.kd < 1 ? tOut('; harmonik akımları eşzamanlılıkla ×{kd} ölçeklendi', { kd: fmt(p.kd, 3) }) : ''}; Isc/IL = ${fmt(p.ratio, 0)}${p.cls ? ` (${p.cls.label})` : ''}`],
       ['TDD', p.TDD == null ? '—' : `${pctOut(fmt(p.TDD, 2))}${p.cls ? tOut(' (sınır %{tdd}) — {v1}', { tdd: fmt(p.cls.tdd, 1), v1: okText(p.tddOk) }) : ''}`],
       [tOut('Bireysel akım aşımı'), p.badI.length ? p.badI.join(', ') : p.missing?.length ? tOut('kontrol edilemedi') : tOut('yok')],
