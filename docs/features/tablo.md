@@ -1,6 +1,6 @@
 # Tablolar (TABLE, TABLEDIT, TABLESTYLE, TABLEEXPORT)
 
-Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancaları) · `src/ext/table.js` (komutlar) · `src/ui/tableeditor.js`, `src/ui/tablestyle.js` (pencereler). Testler: `tests/tablo-model.test.js`, `tests/tablo-dxf.test.js`, `tests/tablo-ui.test.js`, `tests/tablo-inceleme.test.js`, `tests/tablo-inceleme2.test.js`, `tests/tablo-inceleme3.test.js`.
+Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancaları) · `src/ext/table.js` (komutlar) · `src/ui/tableeditor.js`, `src/ui/tablestyle.js` (pencereler). Testler: `tests/tablo-model.test.js`, `tests/tablo-dxf.test.js`, `tests/tablo-ui.test.js`, `tests/tablo-inceleme.test.js`, `tests/tablo-inceleme2.test.js`, `tests/tablo-inceleme3.test.js`, `tests/tablo-inceleme4.test.js`.
 
 ## Komutlar
 
@@ -9,7 +9,7 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 | `TABLE` | `TB`, `TABLO` | Tablo ekler: stil, sütun, veri satırı, genişlik, yazı yüksekliği. Pencere geçerli stille ve stilin yazı yüksekliğiyle açılır (değiştirilmemiş `Standard` stilinde çizimin yazı yüksekliği). Boş tablo yerleşince düzenleyici açılır |
 | `TABLEDIT` | `TABLODUZENLE` | Tablo düzenleyicisini açar. Tabloya çift tık aynı işi yapar ve tıklanan hücreyi seçer |
 | `TABLESTYLE` | `TS`, `TABLOSTILI` | Tablo stilleri: yeni, ad değiştir, sil, geçerli yap; veri, sütun başlığı ve başlık hücrelerinin yazısı, rengi, hizası, kenarlıkları |
-| `TABLEEXPORT` | `TABLOAKTAR` | Hücrelerin görünen değerlerini CSV olarak kaydeder (UTF-8; ondalık virgüllü tabloda ayırıcı `;`, yoksa `,`) |
+| `TABLEEXPORT` | `TABLOAKTAR` | Hücrelerin görünen değerlerini CSV olarak kaydeder (UTF-8; ondalık virgüllü tabloda ayırıcı `;`, yoksa `,`). Hücredeki blok yazılamaz; sayısı bildirilir |
 | `TABLOCEVIR` | — | Seçili ızgara bloklarını (eski `TABLO_n`, DWG tabloları) düzenlenebilir tabloya çevirir |
 | `CTABLESTYLE` | `CT` | Geçerli tablo stili |
 
@@ -19,16 +19,16 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 - Yazmaya başlamak hücreyi değiştirir, F2 düzenler, Enter alta, Sekme sağa geçer (son hücrede yeni satır), Alt+Enter hücrede satır açar.
 - Satır / sütun ekleme ve silme, birleştirme (tümü, satır satır, sütun sütun) ve çözme, hizalama, yazı stili, yükseklik, 90° dönüş, yazı ve zemin rengi, kenarlık (kalınlık, renk), kilit, aşağı / sağa doldurma.
 - Excel ile iki yönlü kopyala / yapıştır (sekmeyle ayrılmış; tırnaklı ve çok satırlı hücreler). Gerekirse satır ve sütun eklenir. Birleşik ya da kilitli hücreye düşen değerler yazılmaz ve sayısı bildirilir.
-- Düzenleyicide kopyalanan hücreler formül ve biçimiyle yapışır (başvurular kayar, kesilende kaymaz; kenarlık taşınmaz). Dışarıya görünen değerler gider.
+- Düzenleyicide kopyalanan hücreler formül ve biçimiyle yapışır (başvurular kayar, kesilende kaymaz; kenarlık taşınmaz). Dışarıya görünen değerler gider. Başka çizimden kopyalanan hücredeki blok bu çizimde tanımlı değilse yapışmaz ve sayısı bildirilir.
 - Sayılar: ondalık ayırıcı tablodaki kesin yazımlardan bulunur (`2,5`, `1.250,00`); buna göre `1.250` virgüllü tabloda 1250'dir. Tabloda yalnız `1.250` gibi iki anlamlı sayılar varsa ayırıcı ondalık sayılır (1,25).
-- Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular (`A1`, `A1:B5`, `B:B`) satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir. `=` ile başlayan düz metin `'=` diye yazılır.
+- Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular (`A1`, `A1:B5`, `B:B`) satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir; dört işlemde boş ya da tablo dışı hücre de `####` verir, 0 sayılmaz (AutoCAD gibi). `SUM`, `AVERAGE`, `COUNT` boş ve sayı olmayan hücreyi atlar. `=` ile başlayan düz metin `'=` diye yazılır.
 - Boşluk yalnız binlik ayırıcı sayılır (`1 250,5`); `3 4` sayı değildir. Kilitli hücre içeren aralık birleştirilmez.
 - Seçili aralıkta Σ sonucu seçimin altındaki ilk boş satıra yazar; dolu hücrenin üstüne yazmaz.
 - Pencerenin kendi geri al / yinele'si vardır. **Tamam** bütün değişikliği tek geri alma adımı olarak uygular. Kaydedilmemiş değişiklikte ilk Esc uyarır.
 
 Tutamaçlar: sütun çizgisi komşu sütunla paylaşarak, son çizgi bütün sütunları orantılı değiştirir; **Yalnız bu sütun / satır** seçeneği tabloyu genişletir. Satır yazısından küçük olamaz. 120'den çok satırda yalnız son satır tutamacı çıkar.
 
-Çizimde Ctrl+V: panodaki metin sekme içeriyorsa tablo olarak eklenir (ilk satır sütun başlığı); sekmesizse eskisi gibi MTEXT olur. Tablo başka çizime yapıştırılırsa stili de gelir (hedefte aynı adlı stil varsa hedefinki geçerlidir); birim farklıysa ölçüler ve yazılar çevrilir. WBLOCK da stili taşır. `MIRROR` tabloyu yer olarak aynalar, yazılar okunur kalır. `FIND` tablo hücrelerini de arar ve değiştirir; formül sonuçlarına ve kilitli hücrelere dokunmaz.
+Çizimde Ctrl+V: panodaki metin sekme içeriyorsa tablo olarak eklenir (ilk satır sütun başlığı); sekmesizse eskisi gibi MTEXT olur. Tablo başka çizime yapıştırılırsa stili de gelir (hedefte aynı adlı stil varsa hedefinki geçerlidir); birim farklıysa ölçüler ve yazılar çevrilir. Hücredeki blok hedefte başka adla kurulursa hücre yeni adı izler. WBLOCK da stili taşır. `MIRROR` tabloyu yer olarak aynalar, yazılar okunur kalır. `FIND` tablo hücrelerini de arar ve değiştirir; formül sonuçlarına ve kilitli hücrelere dokunmaz.
 
 `TABLESTYLE` penceresinde yazı yüksekliği ya da hücre boşluğu değiştirilirse o stildeki tablolar yeni ölçüyü aynen alır (yerleştirirken seçilen farklı yazı yüksekliği kalkar); hücreye verilen yükseklik korunur.
 
@@ -56,7 +56,7 @@ Başka bir program blok yazılarını değiştirirse XDATA'daki eski model kulla
 - Okunmayanlar: tablo geneline verilen hücre biçimleri (boşluk, yön ve gizli başlıklar okunur), hücrenin gerçek (RGB) rengi, veri bağlantıları. Blok tanımının içindeki ve aynalanmış ACAD_TABLE düzenlenebilir tabloya çevrilmez.
 - Başka programın DWG'sinden gelen tablo ilk düzenlemede çizgi ve yazılarından kurulur: yalnız yatay / düşey çizgili ızgaralar; formüller sonuç değeriyle gelir.
 - AutoCAD formül alanının sayı biçiminden hane sayısı, ön / son ek, çarpan, ayırıcılar ve sondaki sıfırlar okunur (tablo düzenlenince `12.50 kW` biçimi korunur); bilimsel, mimari ve kesirli gösterim ondalık yazılır.
-- Tablo stili değişince başka bir bloğun içindeki tablolar yeniden çizilmez (blok düzenlenince yenilenir).
+- Tablo stili değişince başka bir bloğun içindeki tablolar yeniden çizilmez (blok düzenlenince yenilenir); stil adı değişirse yeni adı izler.
 - Geçerli tablo stili (`CTABLESTYLE`) DXF'te saklanmaz.
 - XDATA nesne başına yaklaşık 16 KB'dir; büyük tablonun modeli blok içindeki nesnelere de dağıtılır (400 × 8 formüllü tabloyla DXF ve DWG'de sınandı). Başka bir bloğun içindeki tablonun modeli 12 KB'yi aşarsa DXF'te yalnız çizim kalır; `.vcad` etkilenmez.
 - Hücreler doğrudan tuvalde değil pencerede düzenlenir. 1000 satır × 10 sütunluk tabloda bir değişiklik yaklaşık yarım saniye sürer. Tek hücreli tutamaç ve tablo bölme (sayfalara ayırma) yoktur. Sayım tablosu (`COUNTTABLE`) kendiliğinden güncellendiği için düzenlenmez.

@@ -12,6 +12,7 @@
 // Renk: ACI sayısı (0 ByBlock, 256 ByLayer) ya da '#rrggbb'. Çizgi kalınlığı w: DXF 370 değeri (mm × 100; −1 ByLayer, −2 ByBlock, −3 varsayılan).
 import { evaluateFormula } from '../formula/deps.js';
 import { isErr } from '../formula/values.js';
+import { parse } from '../formula/parser.js';
 import { mtextPlain, plainToMText } from '../text/mtext.js';
 
 export const MAX_ROWS = 5000, MAX_COLS = 256, MAX_CELLS = 50000;
@@ -283,6 +284,7 @@ function evalOne(f, get, at, bounds) {
   };
   for (const locale of localesOf(f)) {
     try {
+      if (blankOperand(parse(f, { locale }), get)) return FAIL;
       const v = evaluateFormula(f, { locale, getCell, pos: { sheet: 0, r: at.r, c: at.c }, bounds: () => bounds });
       if (isErr(v)) return FAIL;
       if (v && typeof v === 'object') return FAIL;
@@ -290,6 +292,18 @@ function evalOne(f, get, at, bounds) {
     } catch (err) { if (err instanceof TooDeep) throw err; if (err instanceof CellError) return FAIL; }
   }
   return FAIL;
+}
+/** Dört işlemin (ya da tek başına başvurunun) boş veya tablo dışı hücresi: sonuç 0 sayılmaz, #### olur (AutoCAD gibi). SUM, AVERAGE, COUNT… boş hücreyi atlar; IF içi denetlenmez (boşluk sınanabilsin) */
+function blankOperand(n, get, skip = false) {
+  const at = (x, s) => blankOperand(x, get, s);
+  switch (n?.t) {
+    case 'ref': return !skip && get({ r: n.r, c: n.c }) === null;
+    case 'paren': return at(n.a, skip);
+    case 'un': case 'pct': return at(n.a, false);
+    case 'bin': { const s = !/^[-+*/^]$/.test(n.op); return at(n.a, s) || at(n.b, s); }
+    case 'fn': return !/^IF/.test(n.name) && n.args.some((x) => at(x, true));
+    default: return false;
+  }
 }
 /** ';' ya da Türkçe harf / ondalık virgül varsa önce Türkçe yazım, yoksa AutoCAD (İngilizce) yazımı */
 const localesOf = (f) => (/;|[ÇĞİÖŞÜçğıöşü]/.test(f) ? ['tr', 'en'] : ['en', 'tr']);
@@ -542,6 +556,19 @@ function copyNow(T, R, cut) {
   for (let r = R.r1; r <= R.r2; r++) cells.push(Array.from({ length: R.c2 - R.c1 + 1 }, (_, k) => { const x = covered(T, r, R.c1 + k) ? null : cellAt(T, r, R.c1 + k); return x && clone({ ...(x.t != null ? { t: x.t } : {}), ...(x.f ? { f: x.f } : {}), ...(x.blk ? { blk: x.blk } : {}), ...fmtOf(x) }); }));
   return { r: R.r1, c: R.c1, cells, cut };
 }
+/** Başka çizimden kopyalanan hücreler: bu çizimde tanımı olmayan blok ve yazı stili bırakılır. {clip, lost: bırakılan blok sayısı} */
+export function fitClip(doc, clip) {
+  let lost = 0;
+  const cells = clip.cells.map((row) => row.map((x) => {
+    const noB = x?.blk && !doc.blocks?.has(x.blk.name), noS = x?.st && up(x.st) !== 'STANDARD' && !doc.textStyles?.has(up(x.st));
+    if (!noB && !noS) return x;
+    const o = { ...x };
+    if (noB) { delete o.blk; lost++; }
+    if (noS) delete o.st;
+    return Object.keys(o).length ? o : null;
+  }));
+  return { clip: { ...clip, cells }, lost };
+}
 /** copyCells sonucunu X aralığına yazar (küçükse yinelenir). Birleşimin altı ve kilitli hücre atlanır; kenarlık taşınmaz. */
 export function pasteCells(T, X, clip) {
   const h = clip.cells.length, w = clip.cells[0]?.length || 0;
@@ -565,6 +592,7 @@ export function fillRange(T, R, dir = 'down') {
     const src = cellAt(T, r - dr, c - dc);
     if (cellAt(T, r, c)?.lk) return;
     if (src?.f) { setText(T, r, c, moveRefs(src.f, dr, dc)); return; }
+    if (src?.blk) { const x = put(T, r, c); for (const k of ['t', 'f', 'fd']) delete x[k]; x.blk = clone(src.blk); return; }
     if (!src?.t) { setText(T, r, c, ''); return; }
     const x = put(T, r, c); // metin içi biçim (MTEXT kodları) da taşınır
     for (const k of ['f', 'fd', 'blk']) delete x[k];

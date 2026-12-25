@@ -128,6 +128,18 @@
     "one": "{n} block converted to a table",
     "other": "{n} blocks converted to tables"
   },
+  "{n} hücredeki blok CSV'ye yazılamaz; bu hücreler boş bırakıldı": {
+    "one": "The block in {n} cell cannot be written to CSV; that cell was left empty",
+    "other": "The blocks in {n} cells cannot be written to CSV; those cells were left empty"
+  },
+  "{n} nesne çevrilemedi": {
+    "one": "{n} object could not be converted",
+    "other": "{n} objects could not be converted"
+  },
+  "{n} hücredeki blok bu çizimde yok; yapıştırılamadı": {
+    "one": "The block in {n} cell does not exist in this drawing; not pasted",
+    "other": "The blocks in {n} cells do not exist in this drawing; not pasted"
+  },
   "{n} satır yapıştırıldı": {
     "one": "{n} row pasted",
     "other": "{n} rows pasted"

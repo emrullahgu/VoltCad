@@ -121,9 +121,12 @@ export function applyTableStyles(doc, next, label, ren = new Map()) {
     if (a._tbl.k === x[from]._tbl.k) { if (x[side]._tbl.k) a._tbl.k = x[side]._tbl.k; else delete a._tbl.k; }
     return { id: x.id, [side]: refreshTable(d, a) };
   };
+  // blok içindeki tablo (çizimi blok düzenlenince yenilenir) yeni adı izler: yoksa stili bulunamaz, Standard'a düşer
+  const inBlocks = (from, to) => { const m = new Map([...ren].map((p) => [up(p[from]), p[to]])); if (m.size) for (const b of main.blocks.values()) for (const e of b.entities || []) if (isTable(e) && m.has(up(e._tbl.style))) e._tbl.style = m.get(up(e._tbl.style)); };
+  inBlocks(0, 1);
   const other = jobs.filter(([d]) => d !== doc), put = (side) => { main.dirty = true; for (const [d, L] of other) { d._applyChanges(L.map(swap(d, side)).filter(Boolean), side); d.emit('change'); } };
   put('after');
-  doc.commit(label, jobs.find(([d]) => d === doc)?.[1] || [], { undo: () => { main.tableStyles = structuredClone(old); put('before'); resyncTables(main); }, redo: () => { main.tableStyles = structuredClone(next); put('after'); resyncTables(main); } });
+  doc.commit(label, jobs.find(([d]) => d === doc)?.[1] || [], { undo: () => { inBlocks(1, 0); main.tableStyles = structuredClone(old); put('before'); resyncTables(main); }, redo: () => { inBlocks(0, 1); main.tableStyles = structuredClone(next); put('after'); resyncTables(main); } });
   return true;
 }
 export { restyledTables, tableInsert };

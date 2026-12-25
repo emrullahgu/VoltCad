@@ -180,6 +180,7 @@ export function installBlock(doc, payload, { redefine = false } = {}) {
   const remap = (ents) => {
     const out = structuredClone(ents);
     for (const e of out) if (e && REF_TYPES.has(e.type) && res.renamed[e.name]) e.name = res.renamed[e.name];
+    for (const e of out) for (const row of e?._tbl?.cells || []) for (const x of row || []) if (res.renamed[x?.blk?.name]) x.blk.name = res.renamed[x.blk.name]; // r5/tablo: hücredeki blok
     return out;
   };
   for (const b of all) {

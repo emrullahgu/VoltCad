@@ -6,6 +6,7 @@ import * as M from '../table/model.js';
 import { styleFor, growRows, fitRows, fitCols } from '../table/geom.js';
 
 let clip = null; // son kopyalanan hücreler (metni panodakiyle aynıysa formül ve biçimle yapıştırılır)
+const CELLS = 'application/x-voltcad-cells'; // kopyanın kimliği: yalnız blok içeren (metni boş) hücre de yapışabilsin
 const PAGE = 200; // aynı anda çizilen satır
 const ACI = { 1: '#ff0000', 2: '#ffff00', 3: '#00ff00', 4: '#00ffff', 5: '#0000ff', 6: '#ff00ff', 7: '#ffffff', 8: '#808080', 9: '#c0c0c0' };
 const css = (c, def) => (typeof c === 'string' ? c : ACI[c] || (c === 0 || c === 256 ? def : '#b0b0b0'));
@@ -130,7 +131,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       );
       const pages = Math.ceil(M.nRows(T) / PAGE);
       size.replaceChildren(
-        grp(h('label', {}, t('Satır yüksekliği'), numBox(t('Satır yüksekliği'), fmt(T.rows[X.r1]), (v) => { if (+v > 0) act((z) => { for (let r = X.r1; r <= X.r2; r++) z.rows[r] = +v; }); })), h('label', {}, t('Sütun genişliği'), numBox(t('Sütun genişliği'), fmt(T.cols[X.c1]), (v) => { if (+v > 0) act((z) => { for (let c = X.c1; c <= X.c2; c++) z.cols[c] = +v; }); }))),
+        grp(h('label', {}, t('Satır yüksekliği'), numBox(t('Satır yüksekliği'), fmt(T.rows[X.r1]), (v) => { if (+v > 0) act((z) => { for (let r = X.r1; r <= X.r2; r++) z.rows[r] = +v; }); else render(); })), h('label', {}, t('Sütun genişliği'), numBox(t('Sütun genişliği'), fmt(T.cols[X.c1]), (v) => { if (+v > 0) act((z) => { for (let c = X.c1; c <= X.c2; c++) z.cols[c] = +v; }); else render(); }))),
         grp(btn(t('Sütunu sığdır'), t('Seçili sütunları metne göre ayarla'), () => act((z) => { fitCols(doc, z, S(), X.c1, X.c2); })), btn(t('Satırı sığdır'), t('Seçili satırları en küçük yüksekliğe getir'), () => act((z) => { fitRows(doc, z, S(), X.r1, X.r2); })),
           btn(t('Eşit satır'), t('Seçili satırların yüksekliğini eşitle'), () => act((z) => { const a = z.rows.slice(X.r1, X.r2 + 1).reduce((p, v) => p + v, 0) / n; for (let r = X.r1; r <= X.r2; r++) z.rows[r] = a; }), n < 2), btn(t('Eşit sütun'), t('Seçili sütunların genişliğini eşitle'), () => act((z) => { const a = z.cols.slice(X.c1, X.c2 + 1).reduce((p, v) => p + v, 0) / k; for (let c = X.c1; c <= X.c2; c++) z.cols[c] = a; }), k < 2)),
         grp(h('label', {}, t('Tablo stili'), pick(t('Tablo stili'), [...new Set([...tableStyles, T.style])].map((s) => [s, s]), (v) => act((z) => { z.style = v; delete z.k; delete z.hm; delete z.vm; }), T.style))),
@@ -166,17 +167,18 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       }
     });
     sink.addEventListener('input', () => { const v = sink.value; sink.value = ''; if (v) start(v); });
-    const copy = (e, cut = false) => { const X = range(), rows = []; M.holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) ? '' : M.cellPlain(M.cellAt(T, r, c)); o.push(/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s); } rows.push(o.join('\t')); } }); const s = rows.join('\r\n'); clip = { s, ...M.copyCells(T, X, cut) }; e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
+    const copy = (e, cut = false) => { const X = range(), rows = []; M.holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) ? '' : M.cellPlain(M.cellAt(T, r, c)); o.push(/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s); } rows.push(o.join('\t')); } }); const s = rows.join('\r\n'); clip = { s, id: `${Date.now()}-${Math.random()}`, ...M.copyCells(T, X, cut) }; e.clipboardData.setData(CELLS, clip.id); e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
     sink.addEventListener('copy', (e) => copy(e));
     sink.addEventListener('cut', (e) => { copy(e, true); act((z) => { each(z, range(), (Q) => M.clearCells(z, Q)); }); focus(); });
     sink.addEventListener('paste', (e) => {
       e.preventDefault(); e.stopPropagation();
-      const s = e.clipboardData?.getData('text/plain') || '', txt = M.parseGrid(s, '\t'), X = range(), own = clip && s && clip.s.replace(/\r/g, '') === s.replace(/\r/g, '') ? clip : null, grid = own ? own.cells.map((q, i) => q.map((_, j) => txt[i]?.[j] ?? '')) : txt; // kendi kopyamızda sondaki boş satırlar da yapışır
+      const s = e.clipboardData?.getData('text/plain') || '', txt = M.parseGrid(s, '\t'), X = range(), hit = clip && (e.clipboardData?.getData(CELLS) === clip.id || (s && clip.s.replace(/\r/g, '') === s.replace(/\r/g, ''))), { clip: own, lost } = hit ? M.fitClip(doc, clip) : { clip: null, lost: 0 }, grid = own ? own.cells.map((q, i) => q.map((_, j) => txt[i]?.[j] ?? '')) : txt; // kendi kopyamızda sondaki boş satırlar da yapışır
       if (!grid.length) return;
       let res = null;
       if (grid.length === 1 && grid[0].length === 1) act((z) => { if (own) M.pasteCells(z, X, own); else M.eachCell(z, X, (r, c) => M.setText(z, r, c, grid[0][0])); });
       else act((z) => { res = M.pasteGrid(z, X.r1, X.c1, grid); if (own) M.pasteCells(z, res, own); });
       if (res) { axis = null; A = { r: res.r1, c: res.c1 }; B = { r: res.r2, c: res.c2 }; render(); say(tn('{n} satır yapıştırıldı', grid.length) + (res.skipped ? ' · ' + tn('{n} değer yazılamadı (birleşik ya da kilitli hücre, tablo sınırı)', res.skipped) : ''), !!res.skipped); }
+      if (lost) say(tn('{n} hücredeki blok bu çizimde yok; yapıştırılamadı', lost) + (res?.skipped ? ' · ' + tn('{n} değer yazılamadı (birleşik ya da kilitli hücre, tablo sınırı)', res.skipped) : ''), true);
       focus();
     });
     const cellOf = (e) => { const d = e.target.closest?.('td'); return d ? [+d.dataset.r, +d.dataset.c] : null; };

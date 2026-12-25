@@ -908,6 +908,7 @@ function requirements(e, docA, docB, need) {
     if (L && !docA.layers.has(L) && !need.layers.has(L)) need.layers.set(L, docB?.layers?.get(L) || null);
     for (const a of x.attribs || []) fix(a);
     if (!BLOCK_REF_TYPES.has(x.type)) return;
+    for (const row of x._tbl?.cells || []) for (const c of row || []) if (c?.blk?.name) c.blk.name = resolve(c.blk.name); // r5/tablo: hücredeki blok
     for (const k of ['name', 'blockName', ...(x.type === 'DIMENSION' ? ['block'] : [])]) {
       const n = x[k];
       if (typeof n !== 'string' || !n) continue;

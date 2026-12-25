@@ -31,6 +31,7 @@ const ML_TYPES = new Set(['MULTILEADER', 'MLEADER']);
 function eachBlockRef(e, fn) {
   const visit = (o, k) => { const n = o[k]; if (typeof n !== 'string' || !n) return; const r = fn(n); if (typeof r === 'string' && r !== n) o[k] = r; };
   for (const k of ['name', 'blockName', 'block']) visit(e, k);
+  if (e._tbl) for (const row of e._tbl.cells || []) for (const x of row || []) if (isObj(x?.blk)) visit(x.blk, 'name'); // r5/tablo: hücredeki blok
   if (ML_TYPES.has(e.type)) { // blok içerikli çoklu kılavuz: ad iç içe nesnededir
     const walk = (o, d) => { if (d > 6 || !isObj(o)) return; for (const [k, v] of Object.entries(o)) { if ((k === 'name' || k === 'blockName' || k === 'block') && typeof v === 'string') visit(o, k); else if (isObj(v)) walk(v, d + 1); } };
     for (const v of Object.values(e)) if (isObj(v)) walk(v, 0);

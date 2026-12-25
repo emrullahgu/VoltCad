@@ -17,8 +17,11 @@ const names = (doc) => Object.keys(styleTable(doc).tbl);
 export const tableLike = (doc, e) => isTable(e) || (isTableInsert(doc, e) && !doc.blocks.get(e.name)?._countTable) || (e?.type === 'INSERT' && /^TABLO_\d+$/i.test(e.name || ''));
 const csvDelim = (T) => (decimalSep(T) === ',' ? ';' : ',');
 
-export function exportTable(H, T, name = 'tablo') {
-  return H.saveBlob(`${name}.csv`, '\ufeff' + toCsv(T, csvDelim(T)), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+export async function exportTable(H, T, name = 'tablo') {
+  const r = await H.saveBlob(`${name}.csv`, '\ufeff' + toCsv(T, csvDelim(T)), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  const n = T.cells.flat().filter((x) => x?.blk).length;
+  if (r && n) H.app?.message?.(tn('{n} hücredeki blok CSV\'ye yazılamaz; bu hücreler boş bırakıldı', n), true);
+  return r;
 }
 
 /** Tabloyu düzenleyicide açar. true: değişti, false: değişmedi, null: tablo olarak tanınmadı */
@@ -132,10 +135,10 @@ registerTool('tabledit', (ed) => pickTable(ed, 'tabledit', t('TABLEDIT — Bir t
 registerTool('tableexport', (ed) => pickTable(ed, 'tableexport', t('TABLEEXPORT — Bir tablo seçin:'), async (H, id) => { const e = toTable(ed.doc, ed.doc.items.get(id).e); if (e) await exportTable(H, e._tbl); else unknown(H); }));
 /** Seçili çizgi / yazı blokları (eski TABLO blokları, DWG tabloları) → düzenlenebilir tablo */
 registerAction('tableconvert', (ed) => {
-  const doc = ed.doc, ids = [...ed.sel].filter((id) => { const it = doc.items.get(id); return it?.e.type === 'INSERT' && !isTable(it.e) && !doc.isLocked?.(it) && !doc.blocks.get(it.e.name)?._countTable && toTable(doc, it.e); });
+  const doc = ed.doc, all = [...ed.sel].filter((id) => doc.items.get(id) && !isTable(doc.items.get(id).e)).length, ids = [...ed.sel].filter((id) => { const it = doc.items.get(id); return it?.e.type === 'INSERT' && !isTable(it.e) && !doc.isLocked?.(it) && !doc.blocks.get(it.e.name)?._countTable && toTable(doc, it.e); });
   if (!ids.length) { ed.app.message(t('Seçimde tabloya çevrilebilecek blok yok (yalnız yatay ve düşey çizgili ızgaralar tanınır)'), true); return; }
   doc.modifyIds(t('Tabloya çevir'), ids, (e) => { const x = toTable(doc, e); if (x) Object.assign(e, { _table: true, _tbl: x._tbl, insertionPoint: x.insertionPoint }); });
-  ed.app.message(tn('{n} blok tabloya çevrildi', ids.length)); ed.selectionChanged();
+  ed.app.message(tn('{n} blok tabloya çevrildi', ids.length) + (all > ids.length ? ' · ' + tn('{n} nesne çevrilemedi', all - ids.length) : ''), all > ids.length); ed.selectionChanged();
 }, { needsSel: true });
 
 registerAction('tablestyle', async (ed) => {

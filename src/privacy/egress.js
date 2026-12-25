@@ -485,6 +485,8 @@ export function redactDrawing(data, opts = {}) {
     }
     delete d.layouts; delete d.idMap; delete d.groups; delete d.constraints;
   }
+  // r5/tablo: tablonun kaynak DXF kaydı (_tsrc) metin, katman adı ve mutlak konum taşır; hücre modeli (_tbl) metin taşır
+  if (opts.stripLayerNames || opts.stripText || opts.stripMeta || opts.toOrigin) for (const L of [d.entities, ...(d.blocks || []).map((b) => b?.entities), ...(d.layouts || []).map((x) => x?.entities)]) for (const e of L || []) if (isObj(e)) { delete e._tsrc; if (opts.stripText) delete e._tbl; }
   if (opts.stripText) {
     const before = (d.entities || []).length;
     d.entities = stripTextIn(d.entities);
@@ -520,6 +522,7 @@ export function redactDrawing(data, opts = {}) {
         if (!isObj(e)) continue;
         if (e.layer != null) e.layer = L(e.layer);
         if (e.name != null && blockMap.has(String(e.name))) e.name = blockMap.get(String(e.name));
+        for (const row of e._tbl?.cells || []) for (const x of row || []) if (blockMap.has(x?.blk?.name)) x.blk.name = blockMap.get(x.blk.name);
         if (e.blockName != null && blockMap.has(String(e.blockName))) e.blockName = blockMap.get(String(e.blockName));
       }
     };
