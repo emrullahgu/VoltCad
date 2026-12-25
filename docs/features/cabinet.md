@@ -58,7 +58,7 @@ Eksene hizalı dikdörtgenler (AABB) x'e göre süpürülür: cihaz–cihaz ört
 - Devrenin hesaplanan yük akımı Ib > RDF·Inc ise `PANO.INC` uyarısı (doğrulanmış yüklenmenin üzerinde çalışma).
 
 ### Kısa devre dayanımı (IEC 61439-1 md. 5.3.3–5.3.5, Tablo 7)
-- **Ik3 ≤ Icw** (tcw süresi için; Ik3 pano cetvelindeki girilen ya da IEC 60909 zincirinden gelen değer).
+- **Ik3 ≤ Icw** (tcw süresi için; Ik3 pano cetvelindeki girilen ya da IEC 60909 zincirinden gelen değer). Yalnız Ze biliniyorsa U0/Ze alt sınırdır: dayanımı aşıyorsa hata, aşmıyorsa "denetlenmedi"; uygun yazılmaz.
 - **ip = n·Ik3 ≤ Ipk**; Ipk girilmezse **Ipk = n·Icw**. n katsayısı (Tablo 7; kısa devre akımı efektif değerine göre): ≤ 5 kA → 1,5 (cos φ 0,7); ≤ 10 kA → 1,7 (0,5); ≤ 20 kA → 2,0 (0,3); ≤ 50 kA → 2,1 (0,25); > 50 kA → 2,2 (0,2).
 - Şartlı kısa devre akımı verilmişse **Ik3 ≤ Icc**. Icw ve Icc ikisi de yoksa bulgu "denetlenmedi" düzeyindedir.
 
