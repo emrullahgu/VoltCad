@@ -975,6 +975,7 @@ function writeRaw(e, owner, w, st, over = null, sub = null) {
 
   }
   for (const [t, c] of Object.entries(p.cls || {})) if (t === e.type) st.classes.set(t, c);
+  if (e.type === 'LIGHT' && !st.classes.has('LIGHT')) st.classes.set('LIGHT', LIGHT_CLASS);
   return true;
 }
 
@@ -1001,6 +1002,7 @@ function writeWrapped(e, owner, w, st) {
   // blok içeriği sonlandırıcılardan SONRA yazılır: APPID / CLASS kayıtları şimdiden ayrılır
   for (const g of xdataGroups(p.xd)) { const app = String(g[0][1]).trim(); if (app && up(app) !== 'VOLTCAD') st.apps.set(up(app), app); }
   for (const [t, c] of Object.entries(p.cls || {})) if (t === e.type) st.classes.set(t, c);
+  if (e.type === 'LIGHT' && !st.classes.has('LIGHT')) st.classes.set('LIGHT', LIGHT_CLASS);
   reserveProxyClasses(p.pcls, st);
   // aynı nedenle sahip olunan (360) nesneler: varlığın bloktaki tutamacı şimdiden ayrılır, yoksa nesneler yazılmaz ve 360 boşa düşerdi
   if (p.own?.objs && p.own.roots?.length) {
@@ -1049,6 +1051,7 @@ const withoutRep = (p) => withoutEntry(p, 'ACDBBLOCKREPRESENTATION');
 /** Yazım DWG R2000 hattı için mi (src/dwg/pipeline.js DWG_DXF_OPTS) — tek ölçüt opts.dwg'dir */
 export const dwgTarget = (opts) => !!opts?.dwg;
 
+const LIGHT_CLASS = [[0, 'CLASS'], [1, 'LIGHT'], [2, 'AcDbLight'], [3, 'SCENEOE'], [90, '1025'], [280, '0'], [281, '1']]; // DWG'den gelen ışıkta CLASS kaydı taşınmaz
 const ML_CLASS = [[0, 'CLASS'], [1, 'MULTILEADER'], [2, 'AcDbMLeader'], [3, 'ACDB_MLEADER_CLASS'], [90, '1025'], [280, '0'], [281, '1']];
 /** Dosya uyumu: dosyadan okunan MULTILEADER kendi kaydıyla yazılabilir mi (değilse null → LEADER + MTEXT) */
 function mleaderKept(e, doc) {
