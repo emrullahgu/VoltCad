@@ -1,0 +1,9 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "Não foi possível usar a área de plotagem da configuração de página (tela, janela, limites ou vista); a extensão foi plotada: {list}",
+  "Otomatik (yerleşik yazı tipi)": "Automático (fonte integrada)",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "one": "Não foi possível ler {n} imagem: só a moldura aparece na saída",
+    "many": "Não foi possível ler {n} imagens: só as molduras aparecem na saída",
+    "other": "Não foi possível ler {n} imagens: só as molduras aparecem na saída"
+  }
+}

@@ -6,7 +6,7 @@
 //   pdfOptions(doc, setup, ctx)        pdf.js plotPdf / plotPage seçenekleri
 //   plotStyleFor(name)                 yerleşik / kayıtlı çizim stili tablosu → {colorMode, plotStyle}
 import { paperById, orientedSize } from './papers.js';
-import { paperUnitMm } from './pagesetup.js';
+import { setupUnitMm } from './pagesetup.js';
 import { registry as EXT } from '../ext-api.js';
 
 /** Cihazın yazdırılamayan kenar boşluğu (mm): dosya cihazları tam taşma (0), yazıcılar 5 mm */
@@ -112,7 +112,7 @@ export function pdfOptions(doc, setup, ctx = {}) {
   const isLay = inLay && setup.area === 'layout';
   const drawDoc = inLay ? ctx.layout.paperDoc : doc;
   const { win, area, note } = plotWindow(drawDoc, setup, ctx);
-  const unitMm = inLay ? paperUnitMm(setup) : ctx.unitMm || 1; // pafta: sayfa ayarının kâğıt birimi (INSUNITS model içindir)
+  const unitMm = inLay ? setupUnitMm(ctx.modelDoc || doc, ctx.layout.name, setup) : ctx.unitMm || 1; // pafta: sayfa ayarının kâğıt birimi (INSUNITS model içindir)
   const lay = plotLayout(setup, win, unitMm, inLay);
   const placed = isLay && setup.scale !== 'fit' && lay.rect; // pafta: köşe plotLayout'tan (kâğıt 0,0 kuralı)
   const paper = paperById(setup.paper, setup.custom) || paperById('A3');

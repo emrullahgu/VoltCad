@@ -128,7 +128,7 @@ export function pageSpec(sheet, doc, o = {}) {
     const ps = namedSetup(doc, s.named) || (opt.pageSetups ? storedPageSetup(doc, null) : null);
     if (ps) {
       const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: o.title });
-      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
+      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}), ...(P.note ? { areaNote: P.note } : {}) };
     }
     const win = doc.extents?.(true) || [0, 0, 1, 1];
     const w = win[2] - win[0], hh = win[3] - win[1];
@@ -138,7 +138,7 @@ export function pageSpec(sheet, doc, o = {}) {
   const L = (doc.layouts || []).find((x) => String(x.name) === String(sheet.layout));
   if (!L) return null;
   const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, named: s.named, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
-  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
+  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}), ...(P.areaNote ? { areaNote: P.areaNote } : {}) };
 }
 
 // ---------------------------------------------------------------- kayıtlı liste ↔ çizim
@@ -268,7 +268,7 @@ const safeFile = (s) => String(s || 'sayfa').replace(/[\\/:*?"<>|\u0000-\u001f]/
  */
 export function publishJob(entries, o = {}) {
   const opt = normalizeOptions(o.options);
-  const pages = [], outline = [], files = [], skipped = [], styles = new Set(), setups = new Set();
+  const pages = [], outline = [], files = [], skipped = [], styles = new Set(), setups = new Set(), areas = [];
   const groups = new Map();
   const used = new Set();
   for (const en of entries) {
@@ -277,6 +277,7 @@ export function publishJob(entries, o = {}) {
     if (!spec) { skipped.push(en.sheet.label); continue; }
     if (spec.styleMissing) styles.add(spec.styleMissing);
     if (spec.setupMissing) setups.add(spec.setupMissing);
+    if (spec.areaNote) areas.push(en.sheet.label);
     const idx = pages.length;
     pages.push(spec);
     let f = safeFile(en.sheet.label), k = 2;
@@ -288,7 +289,7 @@ export function publishJob(entries, o = {}) {
     groups.get(g).children.push({ title: en.sheet.layout == null ? 'Model' : en.sheet.layout, page: idx });
   }
   const meta = { creator: 'VoltCAD PUBLISH', created: o.now instanceof Date ? o.now : new Date(), ...(o.meta || {}) };
-  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles], setupsMissing: [...setups] };
+  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles], setupsMissing: [...setups], areasMissing: areas };
 }
 
 // ---------------------------------------------------------------- DSD (AutoCAD yayın listesi)

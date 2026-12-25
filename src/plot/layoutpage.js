@@ -32,7 +32,7 @@ export function layoutPageUnitMm(doc, name) {
 /** Sayfa listesindeki seçimler (kâğıt / yön / ölçek 'auto' değilse) kayıtlı ayarın yerine geçer */
 export function overrideSetup(s, { paper = 'auto', orient = 'auto', scale = 'auto' } = {}) {
   const o = { ...s };
-  if (paper !== 'auto' && paperById(paper)) { o.paper = paper; o.custom = null; o.margins = null; }
+  if (paper !== 'auto' && paperById(paper) && o.paper !== paper) { o.paper = paper; o.custom = null; o.margins = null; }
   if (orient !== 'auto') o.landscape = orient === 'landscape';
   if (scale !== 'auto') o.scale = scale;
   return normalizePageSetup(o);
@@ -54,7 +54,7 @@ export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, 
   if (stored) {
     const setup = overrideSetup(layoutUnitMm(doc, L.name) === 1 ? { ...stored, units: 'mm' } : stored, over); // unutulmuş 72 = 0 kodu
     const P = pdfOptions(doc, setup, { layout: { name: L.name, limits, paperDoc: pd, viewports }, modelDoc: doc });
-    return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing };
+    return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing, areaNote: P.note };
   }
   const unitMm = layoutUnitMm(doc, L.name, limits); // güncellenmemiş inç sınırlı mm paftası metrelerce büyük sayılmaz
   const w = (limits[2] - limits[0]) * unitMm, h = (limits[3] - limits[1]) * unitMm;

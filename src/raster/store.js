@@ -127,7 +127,7 @@ export function rebuildImages(doc, extra = []) {
 }
 
 /**
- * @param {{io: {read: Function}, docOf: (blocks) => object|null, hostOf: () => string|null, dirs: () => string[]|Promise<string[]>, onSettled?: (doc, sum) => void}} o
+ * @param {{io: {read: Function}, docOf: (blocks) => object|null, hostOf: (blocks) => string|null, dirs: () => string[]|Promise<string[]>, onSettled?: (doc, sum) => void}} o
  */
 export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettled = null }) {
   const busy = new Map(); // blocks → çalışan iş
@@ -149,7 +149,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
     if (!doc) return;
     const sup = (await dirs()) || [];
     if (docOf(blocks) !== doc) return; // başka sekmeye geçildi: resume() dönüşte sürdürür
-    const host = hostOf(), sum = { ok: 0, fail: 0, first: false };
+    const host = hostOf(blocks), sum = { ok: 0, fail: 0, first: false };
     for (let round = 0; round < 8; round++) {
       const st = rasterState(blocks), gen = st.gen, todo = [...st.files.values()].filter((r) => r.st === 'want');
       if (!todo.length) break;

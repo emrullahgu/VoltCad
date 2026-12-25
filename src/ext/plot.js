@@ -6,9 +6,9 @@
 //   PREVIEW / ONIZLEME / ÖNİZLEME    tam önizleme (kâğıda giden vektörel çizim)
 // Sayfa ayarları belgede saklanır (.vcad 'pagesetups'); DXF/DWG için src/plot/pagesetup.js eşleme işlevleri.
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState, registry as EXT } from '../ext-api.js';
 import { t, tn, getOutLang, numLocale } from '../i18n.js';
-import { sayi } from '../karar.js';
+import { sayi, pozitif } from '../karar.js';
 import { nothingToPlot } from '../help/advice.js';
 import { plotPdf, plotPage } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
@@ -294,21 +294,23 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       const bos = [[cw, t('genişlik')], [chh, t('yükseklik')]].filter(([el]) => { const v = sayi(el.value); return v == null || v < CUSTOM_MIN || v > CUSTOM_MAX; }).map(([, l]) => l);
       return bos.length ? t('Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)', { alanlar: bos.join(', '), min: CUSTOM_MIN, max: CUSTOM_MAX }) : '';
     };
-    /** Alanlar → s. Özel kâğıt ölçüsü eksikse s değişmez ve false döner (başka kâğıda düşülmez) */
+    const eksik = () => kagitEksik() || (!fitC.i.checked && !picker.read() ? t('Ölçek geçersiz (ör. 1:50, 1=100, 2:1 ya da Sığdır).') : '');
+    /** Alanlar → s. Özel kâğıt ölçüsü ya da ölçek eksikse s değişmez ve false döner (başka kâğıda düşülmez) */
     const read = () => {
-      if (kagitEksik()) return false;
+      if (eksik()) return false;
+      const custom = paper.value === 'CUSTOM' ? [+cw.value, +chh.value] : null, ayni = paper.value === s.paper && String(custom || '') === String(s.custom || '');
       s = normalizePageSetup({
-        ...s, device: dev.value || s.device, paper: paper.value, custom: paper.value === 'CUSTOM' ? [+cw.value, +chh.value] : null,
+        ...s, device: dev.value || s.device, paper: paper.value, custom, margins: ayni ? s.margins : null, // kenar boşlukları kâğıdındır (PUBLISH gibi)
         area: area.value, center: center.i.checked, offset: [sayi(ox.value) ?? s.offset[0], sayi(oy.value) ?? s.offset[1]],
-        scale: fitC.i.checked ? 'fit' : (picker.read()?.N ?? s.scale), lwScale: lwScale.i.checked, fitPad: sayi(fitPad.value) == null ? s.fitPad : +fitPad.value / 100,
-        styleTable: style.value, plotStyles: plotStyles.i.checked, shade: shade.value, quality: quality.value, dpi: +dpi.value || 300,
-        plotLw: plotLw.i.checked, lineMm: +lineMm.value || 0.18, transparency: transp.i.checked, pdfLayers: pdfLay.i.checked, paperspaceLast: psLast.i.checked, hidePaperspace: hidePs.i.checked,
+        scale: fitC.i.checked ? 'fit' : picker.read().N, lwScale: lwScale.i.checked, fitPad: sayi(fitPad.value) == null ? s.fitPad : +fitPad.value / 100,
+        styleTable: style.value, plotStyles: plotStyles.i.checked, shade: shade.value, quality: quality.value, dpi: pozitif(dpi.value) ?? s.dpi,
+        plotLw: plotLw.i.checked, lineMm: pozitif(lineMm.value) ?? s.lineMm, transparency: transp.i.checked, pdfLayers: pdfLay.i.checked, paperspaceLast: psLast.i.checked, hidePaperspace: hidePs.i.checked,
         frame: frame.i.checked, titleBlock: tblock.i.checked, landscape: orient.value === '1', upsideDown: upside.i.checked,
         title: { project: proj.value, drawing: drw.value, author: auth.value },
       });
       return true;
     };
-    const oku = () => { const ok = read(); if (!ok) H.toast?.(kagitEksik(), true); return ok; };
+    const oku = () => { const ok = read(); if (!ok) H.toast?.(eksik(), true); return ok; };
     const fill = () => {
       paper.value = s.paper; cw.value = String(s.custom?.[0] ?? 500); chh.value = String(s.custom?.[1] ?? 700);
       area.replaceChildren(...areaOpts().map(([v, l]) => h('option', { value: v, selected: v === s.area }, l)));
@@ -325,8 +327,9 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       upd();
     };
     const upd = () => {
-      if (!read()) { customRow.style.display = 'inline-flex'; pv.replaceChildren(); info.textContent = kagitEksik(); return; }
+      if (!read()) { customRow.style.display = paper.value === 'CUSTOM' ? 'inline-flex' : 'none'; picker.el.style.opacity = fitC.i.checked ? '0.5' : '1'; pv.replaceChildren(); info.textContent = eksik(); return; }
       for (const [el, v] of [[ox, s.offset[0]], [oy, s.offset[1]], [fitPad, Math.round(s.fitPad * 1000) / 10]]) if (el.value === '') el.value = String(v); // boş alan 0 değildir
+      for (const [el, v] of [[lineMm, s.lineMm], [dpi, s.dpi]]) if (sayi(el.value) !== v) el.value = String(v); // alanda saklanan değer görünür
       customRow.style.display = s.paper === 'CUSTOM' ? 'inline-flex' : 'none';
       ox.disabled = oy.disabled = s.center;
       picker.el.style.opacity = s.scale === 'fit' ? '0.5' : '1';
@@ -472,6 +475,7 @@ export async function fullPreview(H = getHost(), setup = null, ctx = null, back 
   return res;
 }
 const missingFont = (chars) => say(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...chars].slice(0, 20).join(' ') + ([...chars].length > 20 ? ' …' : '') }), true);
+EXT.imagesNotPlotted = (list) => say(tn('{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var', list.size), true);
 const imgSkipped = (n) => say(tn('{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın', n), true); // Ü2.4
 async function previewDlg(H, setup, ctx, wait) {
   const c = ctx || plotContext(H);

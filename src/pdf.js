@@ -166,6 +166,7 @@ async function pageContent(doc, o) {
   const shadings = []; // sayfa kaynakları: gradyan gölgelemeleri
   // Ü4.6: PDF katmanları (OCG, katman başına), saydamlık (ExtGState), raster görüntü (IMAGE / OLE önizlemesi) ve gömülü font
   const ocgs = [], ocByKey = new Map(), extG = new Map(), imgReq = [], fontRes = new Set();
+  const noImage = new Set(); // basılamayan resimler (çözülemeyen kaynak ya da bulunamayan dosyanın yolu)
   let curOc = null, curAlpha = 1;
   const closeOc = () => { if (curOc) { ops.push('EMC'); curOc = null; } };
   const setOc = (layer) => {
@@ -330,7 +331,7 @@ async function pageContent(doc, o) {
       if (p.t === 'img' && p.ole) { // u2-2-ole-onizleme: OLE önizleme resimleri
         let im = imgBySrc.get(p.src);
         if (im === undefined) { im = pdfImageOf(p.src, `Im${images.length}`, { mono: cmode !== 'color' }); imgBySrc.set(p.src, im); if (im) images.push(im); }
-        if (!im) continue;
+        if (!im) { noImage.add(p.src); continue; }
         const ox = X(p.o[0]), oy = Y(p.o[1]);
         const cm = `${n(X(p.o[0] + p.u[0] * p.W) - ox)} ${n(Y(p.o[1] + p.u[1] * p.W) - oy)} ${n(X(p.o[0] + p.v[0] * p.H) - ox)} ${n(Y(p.o[1] + p.v[1] * p.H) - oy)} ${n(ox)} ${n(oy)} cm`;
         ops.push(`q ${cm} /${im.name} Do Q`);
@@ -400,7 +401,7 @@ async function pageContent(doc, o) {
         for (const [ax, ay, bx, by] of lines) s.push(`${n(X(ax))} ${n(Y(ay))} m ${n(X(bx))} ${n(Y(by))} l`);
         ops.push(s.join(' ') + ' S Q');
         curStroke = ''; curW = -1; curDash = ''; curFill = ''; curCap = null; curJoin = null;
-      } else if (p.t === 'text') emitText(p, col);
+      } else if (p.t === 'text') { if (p.ph && !p.tc && o.images !== false) noImage.add(p.str); emitText(p, col); } // ph: bulunamayan resmin yolu (raster/prims.js)
       else if (p.t && EXT.pdfPrimEmitters?.[p.t]) { // Ü4.6: eklenti ilkel türü (ör. OLE nesnesi) — işlev PDF işleçleri döndürür
         try { const r = EXT.pdfPrimEmitters[p.t](p, { X, Y, k, PT, n, color: col, mono: o.mono }); if (typeof r === 'string' && r) { ops.push(r); curStroke = ''; curW = -1; curDash = ''; curFill = ''; } } catch (err) { console.warn('PDF ilkel kancası hatası', err); }
       }
@@ -485,6 +486,7 @@ async function pageContent(doc, o) {
         if (rec) images.push(rec);
       }
       const rec = bySrc.get(ik);
+      if (!rec) noImage.add(r.src);
       ops[r.at] = rec ? ops[r.at].replace(`/${r.name} Do`, `/${rec.name} Do`) : '';
     }
   }
@@ -495,6 +497,7 @@ async function pageContent(doc, o) {
   const stream = await deflate(new TextEncoder().encode(latin1Safe(content)));
   const baseUse = scanBase(content);
   const pg = { W: PW * PT, H: PH * PT, stream, scaleText, shadings, content: o.keepContent ? latin1Safe(content) : undefined, k, scaleN: o.scaleN || unitMm / k };
+  if (noImage.size) pg.noImage = noImage;
   if (baseUse) pg.baseUse = baseUse;
   if (uu > 1) { pg.W /= uu; pg.H /= uu; pg.userUnit = uu; }
   if (monoGs) pg.extGState = '/GSmono << /BM /Saturation >>';
@@ -547,6 +550,7 @@ async function outputAllowed(pages) {
 }
 /** r5-plot: o.font verilmemiş (undefined) sayfalara, gerekiyorsa sistem yazı tipi seçilir (src/ext/plotfont.js); basılamayan karakterler o.onMissing'e bildirilir */
 async function autoFont(pages, svg = false) {
+  try { await EXT.plotReady?.(pages); } catch (err) { console.warn('Çizdirme: resimler', err); } // hiç açılmamış paftanın / eklenen çizimin resim dosyaları (src/ext/images.js)
   const want = pages.filter((p) => p.opts.font === undefined);
   if (!want.length || !EXT.autoPlotFont) return pages;
   let r = null;
@@ -555,18 +559,24 @@ async function autoFont(pages, svg = false) {
   if (r.missing) want[0].opts.onMissing?.(r.missing);
   return r.fonts ? pages.map((p) => (want.includes(p) ? { ...p, opts: { ...p.opts, font: r.fonts } } : p)) : pages;
 }
+/** Basılamayan resimler çıktının "hazır" iletisiyle gizlenmez: sayfanın o.onImagesMissing(küme) işlevi, yoksa src/ext/plot.js iletisi */
+function tellImages(pages, pgs) {
+  const all = new Set(pgs.flatMap((p) => [...(p.noImage || [])]));
+  if (all.size) (pages[0].opts.onImagesMissing || EXT.imagesNotPlotted)?.(all);
+}
 /** Antet başlıkları, çıktı dilinde (yazı tipi seçimi de bunları tarar: publish.js jobChars) */
 export const titleLabels = () => [tOut('PROJE'), tOut('PAFTA / ÇİZİM'), tOut('ÖLÇEK'), tOut('TARİH'), tOut('ÇİZEN')];
 export async function plotPdf(doc, o) {
   await outputAllowed([{ doc, opts: o }]);
   o = (await autoFont([{ doc, opts: o }]))[0].opts;
   const pg = await pageContent(doc, o);
+  tellImages([{ opts: o }], [pg]);
   const fonts = await plotFontParts([o]);
   return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD', { fonts, base: await basePdfFonts([pg]) }), scaleText: pg.scaleText };
 }
 
 /** Ü4.3 / Ü4.5 (u4-plot): tek sayfa + çözülmemiş içerik akışı (SVG önizleme / OS yazdırma için; src/plot/svg.js) */
-export async function plotPage(doc, o) { o = (await autoFont([{ doc, opts: o }], true))[0].opts; return pageContent(doc, { ...o, keepContent: true }); }
+export async function plotPage(doc, o) { o = (await autoFont([{ doc, opts: o }], true))[0].opts; const pg = await pageContent(doc, { ...o, keepContent: true }); tellImages([{ opts: o }], [pg]); return pg; }
 
 /** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] ; pdfOpts: buildPdf seçenekleri (outline) */
 export async function plotPdfMulti(pages, title = 'VoltCAD', pdfOpts = {}) {
@@ -579,6 +589,7 @@ export async function plotPages(pages) {
   pages = await autoFont(pages);
   const out = [];
   for (const p of pages) out.push(await pageContent(p.doc, p.opts));
+  if (pages.length) tellImages(pages, out);
   out.fonts = await plotFontParts(pages.map((p) => p.opts));
   return out;
 }

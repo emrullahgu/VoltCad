@@ -93,6 +93,12 @@ export function layoutUnitMm(doc, layoutName, lim = null) {
   return L?.min && L?.max && Math.max(L.max.x - L.min.x, L.max.y - L.min.y) > 70 ? 1 : 25.4;
 }
 
+/** Verilen sayfa ayarıyla basılan paftanın kâğıt birimi (mm); PLOT ve PUBLISH ortak: sınırları 70'ten büyük paftada "inç" unutulmuş 72 = 0 kodudur */
+export function setupUnitMm(doc, layoutName, setup) {
+  const L = paperUnitMm(setup) === 1 ? null : (doc?.layouts || []).find((x) => x.name === layoutName);
+  return L?.min && L?.max && Math.max(L.max.x - L.min.x, L.max.y - L.min.y) > 70 ? 1 : paperUnitMm(setup);
+}
+
 /** Pafta (layout) için varsayılan: 1:1, alan = pafta, çerçeve/antet yok, pay yok */
 export function layoutDefault(over = {}) {
   return defaultPageSetup({ area: 'layout', scale: 1, frame: false, titleBlock: false, fitPad: 0, paperspaceLast: true, ...over }); // AutoCAD: yeni paftada pencereler önce, kâğıt alanı en son (bayrak 512; ekrandaki sıra)

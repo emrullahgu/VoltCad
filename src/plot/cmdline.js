@@ -58,18 +58,19 @@ export function plotSteps() {
         if (!hit) return { error: t('"{v}" cihazı bulunamadı.', { v }) };
         s.setup.device = hit; return ok();
       } },
+    // kenar boşlukları kâğıdındır: başka kâğıt seçilince eskisininki kalmaz (PUBLISH overrideSetup gibi)
     { key: 'paper', when: (s) => s.detailed, spec: (s) => ({ text: t('Kâğıt boyutunu girin ya da [?]'), defaultText: s.setup.paper, inputKind: 'string', spaces: true }),
       apply: (s, r) => {
         if (r.type === 'enter') return ok();
         const v = unquote(r.value);
         if (v === '?') return { list: PAPER_CATALOG.map((p) => `${p.id} — ${p.label}`) };
         const m = /^(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)$/i.exec(v);
-        if (m) { const custom = [+m[1].replace(',', '.'), +m[2].replace(',', '.')]; if (!paperById('CUSTOM', custom)) return { error: t('Özel kâğıt ölçüsü geçersiz.') }; s.setup.paper = 'CUSTOM'; s.setup.custom = custom; return ok(); }
+        if (m) { const custom = [+m[1].replace(',', '.'), +m[2].replace(',', '.')]; if (!paperById('CUSTOM', custom)) return { error: t('Özel kâğıt ölçüsü geçersiz.') }; setPaper(s.setup, 'CUSTOM', custom); return ok(); }
         const id = v.toUpperCase().replace(/^ISO[\s_]+/, '').replace(/\s+/g, '_');
         const media = paperById(id) ? null : paperFromMediaName(v.replace(/\s+/g, '_')); // "ISO full bleed A3 (420.00 x 297.00 MM)"
-        if (media && paperById(media.id, media.custom)) { s.setup.paper = media.id; s.setup.custom = media.custom || null; return ok(); }
+        if (media && paperById(media.id, media.custom)) { setPaper(s.setup, media.id, media.custom || null); return ok(); }
         if (!paperById(id)) return { error: t('"{v}" kâğıt boyutu yok.', { v }) };
-        s.setup.paper = id; s.setup.custom = null; return ok();
+        setPaper(s.setup, id, null); return ok();
       } },
     { key: 'units', when: (s) => s.detailed, spec: (s) => ({ text: t('Kâğıt birimi'), keywords: [{ key: 'Inches', tr: 'İnç' }, { key: 'Millimeters', tr: 'Milimetre' }], default: s.setup.units === 'in' ? 'inches' : 'millimeters', inputKind: 'keyword' }),
       apply: (s, r) => { if (r.type === 'enter') return ok(); if (r.type !== 'keyword') return bad(); s.setup.units = r.id === 'inches' ? 'in' : 'mm'; return ok(); } },
@@ -144,6 +145,7 @@ export function plotSteps() {
       apply: (s, r) => { const v = yn(r, true); if (v == null) return bad(); s.proceed = v; return ok(); } },
   ];
 }
+const setPaper = (o, paper, custom) => { if (o.paper !== paper || String(o.custom || '') !== String(custom || '')) o.margins = null; o.paper = paper; o.custom = custom; };
 const ok = () => ({ ok: true });
 const bad = () => ({ error: t('Geçersiz seçenek anahtar sözcüğü.') });
 const pointOf = (r) => (r.type === 'point' && Array.isArray(r.p) ? r.p : r.type === 'other' || r.type === 'value' ? parsePt(r.text ?? r.value) : null);

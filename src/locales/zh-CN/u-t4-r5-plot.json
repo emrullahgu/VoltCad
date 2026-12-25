@@ -1,0 +1,7 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "无法使用页面设置中的打印区域（显示、窗口、图形界限或视图），已打印全部范围：{list}",
+  "Otomatik (yerleşik yazı tipi)": "自动（内置字体）",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "other": "{n} 个图像无法读取：输出中仅显示其边框"
+  }
+}

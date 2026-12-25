@@ -1,0 +1,8 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "The plot area in the page setup (display, window, limits or view) could not be used; the extents were plotted: {list}",
+  "Otomatik (yerleşik yazı tipi)": "Automatic (built-in font)",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "one": "{n} image could not be read: only its frame appears in the output",
+    "other": "{n} images could not be read: only their frames appear in the output"
+  }
+}

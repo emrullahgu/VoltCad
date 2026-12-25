@@ -1,0 +1,9 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "No se pudo usar el área de trazado de la configuración de página (pantalla, ventana, límites o vista); se trazó la extensión: {list}",
+  "Otomatik (yerleşik yazı tipi)": "Automático (fuente integrada)",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "one": "No se pudo leer {n} imagen: en la salida solo aparece su marco",
+    "many": "No se pudieron leer {n} imágenes: en la salida solo aparecen sus marcos",
+    "other": "No se pudieron leer {n} imágenes: en la salida solo aparecen sus marcos"
+  }
+}

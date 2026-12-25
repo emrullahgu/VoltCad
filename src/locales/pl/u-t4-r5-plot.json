@@ -1,0 +1,10 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "Nie można było użyć obszaru wydruku z ustawień strony (ekran, okno, granice lub widok); wydrukowano cały zakres: {list}",
+  "Otomatik (yerleşik yazı tipi)": "Automatycznie (czcionka wbudowana)",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "one": "Nie udało się odczytać {n} obrazu: na wydruku jest tylko jego ramka",
+    "few": "Nie udało się odczytać {n} obrazów: na wydruku są tylko ich ramki",
+    "many": "Nie udało się odczytać {n} obrazów: na wydruku są tylko ich ramki",
+    "other": "Nie udało się odczytać {n} obrazu: na wydruku są tylko ramki"
+  }
+}

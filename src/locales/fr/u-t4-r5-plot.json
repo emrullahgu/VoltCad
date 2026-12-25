@@ -1,0 +1,9 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "L’aire de tracé de la mise en page (écran, fenêtre, limites ou vue) n’a pas pu être utilisée ; l’étendue a été tracée : {list}",
+  "Otomatik (yerleşik yazı tipi)": "Automatique (police intégrée)",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "one": "{n} image n’a pas pu être lue : seul son cadre figure dans la sortie",
+    "many": "{n} images n’ont pas pu être lues : seuls leurs cadres figurent dans la sortie",
+    "other": "{n} images n’ont pas pu être lues : seuls leurs cadres figurent dans la sortie"
+  }
+}

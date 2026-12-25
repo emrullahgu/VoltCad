@@ -7,7 +7,7 @@
 //   IMAGE / IMAGEATTACH / RESIM (src/editor.js) aynı akıştır; pencerede "Çizime göm" seçilebilir. Gömülü altlık: ALTLIK. PDF: src/ext/pdfattach.js
 import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerLoadHook, registerNativeHook, registerInit, registerSysvar,
-  registerSavePathHook, registerPdfImageResolver, getHost, registerDocState,
+  registerSavePathHook, registerPdfImageResolver, getHost, registerDocState, registry as EXT,
 } from '../ext-api.js';
 import { isRaster, isImageRef, clipPatch, clipPixels, adjustOf, makeImage, freeDefKey, fileOf, IMG_CLIP } from '../raster/image.js';
 import { createImageLoader, imageList, sniffImage, resolveRasterPdf, rebuildImages, MAX_FILE } from '../raster/store.js';
@@ -42,6 +42,17 @@ export const IMAGE_STATUS = { ok: N_('Bulundu'), missing: N_('Bulunamadı'), blo
 // ---------------------------------------------------------------- yükleyici ve açılış bildirimi
 
 let loader = null, folders = null;
+const others = new WeakMap(); // blocks → {doc, path}: geçerli olmayan ama çıktısı alınan çizimler (PUBLISH'e eklenen dosya)
+/** Çizimin resimleri kendi klasöründen (path) aranır; dropImages: çizim listeden düştü ya da yeniden okundu (src/ext/publish.js) */
+EXT.adoptImages = (doc, path) => { if (doc?.blocks) others.set(doc.blocks, { doc, path: path || null }); };
+EXT.dropImages = (doc) => { if (doc?.blocks && others.delete(doc.blocks)) loader?.forget(doc); };
+/** pdf.js çağırır: hiç açılmamış paftanın ve eklenen çizimin resimleri okunmadan çizilmez (yoksa yalnız çerçeve basılırdı) */
+EXT.plotReady = async (pages) => {
+  for (const b of new Set(pages.map((p) => (p.opts?.layout?.modelDoc || p.doc)?.blocks).filter(Boolean))) {
+    if (!loader || (model()?.blocks !== b && !others.has(b))) continue; // arka plandaki sekmenin araması dönüşte sürer
+    for (let i = 0; i < 3 && [...rasterState(b).files.values()].some((r) => r.st === 'want'); i++) await loader.kick(b);
+  }
+};
 const io = {
   async read({ paths, host, name }) {
     const d = desk();
@@ -60,8 +71,8 @@ registerInit(() => {
   if (H()?.app) H().app.dropImage = dropImage; // r6: sürükle-bırak (src/main.js)
   loader?.dispose();
   loader = createImageLoader({
-    io, dirs: supportDirs, hostOf: hostPath,
-    docOf: (blocks) => { const m = model(); return m?.blocks === blocks ? m : null; },
+    io, dirs: supportDirs, hostOf: (blocks) => (model()?.blocks !== blocks && others.has(blocks) ? others.get(blocks).path : hostPath()),
+    docOf: (blocks) => { const m = model(); return m?.blocks === blocks ? m : others.get(blocks)?.doc || null; },
     onSettled(doc) {
       const st = rasterState(doc.blocks), bad = imageList(doc).filter((r) => r.st !== 'ok' && r.st !== 'want');
       if (st.notify && bad.length) {

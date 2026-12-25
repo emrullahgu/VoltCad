@@ -1,0 +1,7 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "ページ設定の印刷領域（表示画面、窓、図面範囲、ビュー）を使用できなかったため、オブジェクト範囲を印刷しました: {list}",
+  "Otomatik (yerleşik yazı tipi)": "自動（内蔵フォント）",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "other": "{n} 個の画像を読み込めませんでした: 出力には枠だけが表示されます"
+  }
+}

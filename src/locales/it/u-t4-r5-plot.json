@@ -1,0 +1,9 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "Impossibile usare l’area di stampa dell’impostazione pagina (schermo, finestra, limiti o vista); sono state stampate le estensioni: {list}",
+  "Otomatik (yerleşik yazı tipi)": "Automatico (carattere integrato)",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "one": "Impossibile leggere {n} immagine: nell’output compare solo la cornice",
+    "many": "Impossibile leggere {n} immagini: nell’output compaiono solo le cornici",
+    "other": "Impossibile leggere {n} immagini: nell’output compaiono solo le cornici"
+  }
+}

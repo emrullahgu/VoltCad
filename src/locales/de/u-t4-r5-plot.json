@@ -1,0 +1,8 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "Der Plotbereich der Seiteneinrichtung (Bildschirm, Fenster, Limiten oder Ansicht) konnte nicht verwendet werden; es wurden die Grenzen der Zeichnung geplottet: {list}",
+  "Otomatik (yerleşik yazı tipi)": "Automatisch (integrierte Schrift)",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "one": "{n} Bild konnte nicht gelesen werden: In der Ausgabe erscheint nur sein Rahmen",
+    "other": "{n} Bilder konnten nicht gelesen werden: In der Ausgabe erscheinen nur ihre Rahmen"
+  }
+}

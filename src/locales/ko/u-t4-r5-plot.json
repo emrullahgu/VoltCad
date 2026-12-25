@@ -1,0 +1,7 @@
+{
+  "Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}": "페이지 설정의 플롯 영역(화면, 윈도우, 한계 또는 뷰)을 사용할 수 없어 범위 전체를 플롯했습니다: {list}",
+  "Otomatik (yerleşik yazı tipi)": "자동(내장 글꼴)",
+  "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
+    "other": "이미지 {n}개를 읽을 수 없습니다: 출력에는 프레임만 표시됩니다"
+  }
+}
