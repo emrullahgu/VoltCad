@@ -10,9 +10,10 @@ import { ARR } from './paper.js';
 import { t, tn } from '../i18n.js';
 
 const say = (m, bad = false) => getHost().app.message?.(m, bad);
+// siL: S, AutoCAD'de Save'dir
 export const TILE_KEYS = {
   n2: { key: '2', tr: '2', id: 'n2' }, n3: { key: '3', tr: '3', id: 'n3' }, n4: { key: '4', tr: '4', id: 'n4' }, single: { key: 'SIngle', tr: 'TEk', id: 'single' }, join: { key: 'Join', tr: 'Birleştir', id: 'join' },
-  toggle: { key: 'Toggle', tr: 'Geçiş', id: 'toggle' }, save: { key: 'Save', tr: 'Kaydet', id: 'save' }, restore: { key: 'Restore', tr: 'geri Yükle', id: 'restore' }, del: { key: 'Delete', tr: 'Sil', id: 'del' }, list: { key: '?', tr: '?', id: 'list' },
+  toggle: { key: 'Toggle', tr: 'Geçiş', id: 'toggle' }, save: { key: 'Save', tr: 'Kaydet', id: 'save' }, restore: { key: 'Restore', tr: 'geri Yükle', id: 'restore' }, del: { key: 'Delete', tr: 'siL', id: 'del' }, list: { key: '?', tr: '?', id: 'list' },
 };
 
 /** VPORTS aracının model alanındaki akışı (z: promptTool aracı) */
