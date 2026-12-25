@@ -39,5 +39,8 @@
   "geçersiz nokta": "недопустимая точка",
   "ifadenin sonunda fazlalık var": "лишний текст в конце выражения",
   "noktalarla bu işlem yapılamaz": "эта операция недоступна для точек",
-  "sonuç sayı değil": "результат не является числом"
+  "sonuç sayı değil": "результат не является числом",
+  "Baş aşağı devre numarası okunur yapıldı": "Перевёрнутый номер цепи сделан читаемым",
+  "Baş aşağı devre numaralarını okunur yap": "Сделать перевёрнутые номера цепей читаемыми",
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Старые версии могли записать номер цепи повёрнутого символа вверх ногами. Текст переворачивается на том же месте."
 }

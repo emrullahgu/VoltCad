@@ -12,6 +12,12 @@ export const LUX_PRESETS = [
   [t('WC / lavabo'), 200], [t('Kapalı otopark (araç yolu)'), 75], [t('Endüstriyel mutfak'), 500], [t('Elektrik / pano odası'), 200], [t('Özel değer'), 0],
 ];
 
+/** Mahal türü listesinde seçili satır: son seçilen tür (hedefi değiştirilmediyse), yoksa o hedefin ilk satırı, o da yoksa 0'lı (elle) satır. Aynı lx'te birçok tür vardır */
+export function luxPresetIndex(E, room) {
+  const at = LUX_PRESETS.findIndex(([l, v]) => l === room && v === E), hit = at >= 0 ? at : LUX_PRESETS.findIndex(([, v]) => v === E);
+  return hit >= 0 ? hit : Math.max(0, LUX_PRESETS.findIndex(([, v]) => !v));
+}
+
 /** Tek odada hesaplanacak en çok armatür: üstü yarım yazılmış Φ ya da yanlış birim demektir (diyalog her tuşta hesaplar) */
 export const MAX_LUM = 20000;
 /** UF için üst sınır: üstü yüzde girilmiş demektir (program ölçütü, standart değeri değildir) */

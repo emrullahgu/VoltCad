@@ -39,5 +39,8 @@
   "geçersiz nokta": "无效的点",
   "ifadenin sonunda fazlalık var": "表达式末尾有多余内容",
   "noktalarla bu işlem yapılamaz": "无法对点执行此运算",
-  "sonuç sayı değil": "结果不是数字"
+  "sonuç sayı değil": "结果不是数字",
+  "Baş aşağı devre numarası okunur yapıldı": "已将倒置的回路编号改为可读方向",
+  "Baş aşağı devre numaralarını okunur yap": "将倒置的回路编号改为可读方向",
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "旧版本可能会把已旋转符号的回路编号写成倒置。文字会在原位置翻转。"
 }

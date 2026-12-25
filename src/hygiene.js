@@ -23,6 +23,7 @@ import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './stan
 import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
+import { uprightAttr } from './electrical.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -38,6 +39,7 @@ export const HYGIENE_DEFAULTS = Object.freeze({
   degenerate: true,
   emptyText: true,
   emptyBlockRefs: true,
+  uprightAttrs: false,    // eski sürümlerin baş aşağı yazdığı devre numarası (yalnız istenince)
   overkill: true,
   overkillOpts: { tol: 1e-6, ignore: [], plines: true, ignoreWidths: false, noBreak: false, overlap: true, endToEnd: false, contained: true },
   blocks: false,          // OVERKILL'i blok tanımlarında da çalıştır ("blokları bozma" varsayılanı: kapalı)
@@ -70,6 +72,7 @@ export const FIX_LABELS = {
   missingLayer: N_('Eksik katman tanımı eklendi'),
   missingBlock: N_('Tanımsız bloğa başvuru silindi'),
   emptyBlockRef: N_('Boş blok eklemesi silindi'),
+  upright: N_('Baş aşağı devre numarası okunur yapıldı'),
   zero: N_('Sıfır uzunluklu / bozuk nesne silindi'),
   emptyText: N_('Boş yazı silindi'),
   ...Object.fromEntries(Object.entries(OVERKILL_COUNT_LABELS).map(([k, v]) => ['ok_' + k, v])),
@@ -263,6 +266,15 @@ function auditStage(M, o, R) {
   for (const [n, c] of need) {
     M.layers.set(n, { name: n, color: '#ffffff', off: false, frozen: false, locked: false });
     rec(R, 'audit', 'missingLayer', { type: 'LAYER', layer: n, name: n, desc: tOut('{n} nesne kullanıyor', { n: c }) });
+  }
+}
+
+function uprightStage(M, ids, R) {
+  for (const id of ids) {
+    const e = getE(M, id);
+    if (e?.type !== 'INSERT' || !e.attribs?.length) continue;
+    const at = e.attribs.map((a) => uprightAttr(a) || a), n = at.filter((a, i) => a !== e.attribs[i]).length;
+    if (n) { setE(M, id, { ...e, attribs: at }); rec(R, 'audit', 'upright', { id, e, name: e.name, n }); }
   }
 }
 
@@ -637,12 +649,13 @@ export function runHygiene(doc, opts = {}, ctx = {}) {
   const lockedN = (scopeAll ? [...M.items.keys()] : ctx.ids).filter((id) => M.layers.get(getE(M, id)?.layer)?.locked).length;
   R.locked = lockedN;
   if (o.audit) { stepOf(R, 'audit').enabled = true; auditStage(M, o, R); }
+  if (o.uprightAttrs) { stepOf(R, 'audit').enabled = true; uprightStage(M, scope(), R); }
   if (o.degenerate || o.emptyText) { stepOf(R, 'degenerate').enabled = true; degenerateStage(M, scope(), o, R); }
   if (o.overkill) { stepOf(R, 'overkill').enabled = true; overkillStage(M, scope(), o, R); }
   if (o.gaps || o.joinPlines) { stepOf(R, 'gaps').enabled = true; gapStage(M, scope(), o, R); }
   if (o.purge) { stepOf(R, 'purge').enabled = true; purgeStage(M, o, R, ctx); }
   if (o.standards && ctx.standard) { stepOf(R, 'standards').enabled = true; standardsStage(M, o, R, ctx); }
-  if (lockedN && (o.overkill || o.gaps || o.degenerate)) { const S = stepOf(R, 'overkill'); S.fixes.locked = lockedN; }
+  if (lockedN && (o.overkill || o.gaps || o.degenerate || o.uprightAttrs)) { const S = stepOf(R, 'overkill'); S.fixes.locked = lockedN; }
   return { model: M, report: R, options: o };
 }
 

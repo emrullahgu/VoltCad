@@ -226,6 +226,7 @@ async function hygieneDialog(ed) {
             h('div', {},
               h('b', {}, t(STEPS[0].label)), box(o, 'audit', t('Geçersiz değerleri onar (NaN koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)')),
               box(o, 'emptyBlockRefs', t('Boş bloklara yapılan eklemeleri sil')),
+              box(o, 'uprightAttrs', t('Baş aşağı devre numaralarını okunur yap'), t('Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.')),
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[1].label)), box(o, 'degenerate', t('Sıfır uzunluklu / bozuk geometriyi sil')), box(o, 'emptyText', t('Boş yazıları sil')),
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[2].label)), box(o, 'overkill', t('OVERKILL çalıştır')),
               h('div', { style: 'margin-left:20px' },

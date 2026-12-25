@@ -75,6 +75,18 @@ export function setAttr(doc, e, tag, value) {
   return true;
 }
 
+/**
+ * Eski sürümlerde dönük ya da aynalı sembole baş aşağı yazılmış görünür PANO / DEVRE / GUC yazısı → aynı yerde okunur kopyası; gerekmiyorsa null.
+ * Yalnız programın yazdığı biçim (sola hizalı, taban çizgisinde) ele alınır; elle hizalanmış ya da eğik düzlemdeki yazıya dokunulmaz.
+ */
+export function uprightAttr(a) {
+  if (!ATTR_TAGS.includes(a?.tag) || (a.flags & 1) || a.halign || a.valign || a.generationFlag || a.xScale < 0 || ocsMatrix(a) || typeof a.text !== 'string' || !a.text.trim()) return null;
+  const rot = +a.rotation || 0, c = Math.cos(rot), s = Math.sin(rot), h = +a.textHeight, p = a.startPoint;
+  if (!(c < -1e-9 || (c < 1e-9 && s < 0)) || !(h > 0) || !Number.isFinite(p?.x) || !Number.isFinite(p.y)) return null;
+  const w = a.text.length * h * 0.8 * (a.xScale || 1), q = { ...p, x: p.x + w * c - h * s, y: p.y + w * s + h * c };
+  return { ...a, startPoint: q, endPoint: { ...p }, rotation: Math.atan2(-s, -c), halign: 2, valign: 3 };
+}
+
 /** Pano sembolüne pano adı: blokta tanımlı öbür öznitelikler de boş olarak eklenir (AUDIT "eksik öznitelik" bulmasın) */
 export function tagPanel(doc, e, pano) {
   ensureAttdefs(doc, e.name);

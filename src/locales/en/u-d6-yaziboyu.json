@@ -39,5 +39,8 @@
   "geçersiz nokta": "invalid point",
   "ifadenin sonunda fazlalık var": "extra text at the end of the expression",
   "noktalarla bu işlem yapılamaz": "this operation is not possible with points",
-  "sonuç sayı değil": "the result is not a number"
+  "sonuç sayı değil": "the result is not a number",
+  "Baş aşağı devre numarası okunur yapıldı": "Upside-down circuit number made readable",
+  "Baş aşağı devre numaralarını okunur yap": "Make upside-down circuit numbers readable",
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Older versions could write the circuit number of a rotated symbol upside down. The text is turned in the same place."
 }

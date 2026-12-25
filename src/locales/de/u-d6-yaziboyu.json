@@ -39,5 +39,8 @@
   "geçersiz nokta": "ungültiger Punkt",
   "ifadenin sonunda fazlalık var": "überzählige Zeichen am Ende des Ausdrucks",
   "noktalarla bu işlem yapılamaz": "diese Operation ist mit Punkten nicht möglich",
-  "sonuç sayı değil": "Ergebnis ist keine Zahl"
+  "sonuç sayı değil": "Ergebnis ist keine Zahl",
+  "Baş aşağı devre numarası okunur yapıldı": "Kopfstehende Stromkreisnummer lesbar gemacht",
+  "Baş aşağı devre numaralarını okunur yap": "Kopfstehende Stromkreisnummern lesbar machen",
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Ältere Versionen konnten die Stromkreisnummer eines gedrehten Symbols kopfstehend schreiben. Der Text wird an derselben Stelle gedreht."
 }

@@ -15,7 +15,7 @@ import { SYMBOLS, symbolSvg, countBlocks, SYMBOL_LAYERS, ensureSymbolBlock, DYNA
 import { tess, translate } from './geometry.js';
 import { unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
-import { lumenCalc, LUX_PRESETS } from './lighting.js';
+import { lumenCalc, LUX_PRESETS, luxPresetIndex } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { layoutPage } from './plot/layoutpage.js';
 import { layoutPageUnitMm } from './plot/layoutpage.js';
@@ -1025,7 +1025,7 @@ app.lightDialog = (ring) => {
   openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' });
     const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; upd(); } });
-    const preset = h('select', { onchange: (e) => { const v = +e.target.value; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v]) => h('option', { value: String(v), selected: v === st.E }, v ? `${l} — ${v} lx` : l)));
+    const preset = h('select', { onchange: (e) => { const [l, v] = LUX_PRESETS[e.target.selectedIndex] || []; st.room = l; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v], i) => h('option', { value: String(v), selected: i === luxPresetIndex(st.E, st.room) }, v ? `${l} — ${v} lx` : l)));
     const eIn = inp('E');
     const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, symText(n))));
     const g = h('div', { class: 'prop-grid' });

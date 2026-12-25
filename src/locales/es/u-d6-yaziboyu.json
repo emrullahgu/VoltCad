@@ -39,5 +39,8 @@
   "geçersiz nokta": "punto no válido",
   "ifadenin sonunda fazlalık var": "sobra texto al final de la expresión",
   "noktalarla bu işlem yapılamaz": "esta operación no es posible con puntos",
-  "sonuç sayı değil": "el resultado no es un número"
+  "sonuç sayı değil": "el resultado no es un número",
+  "Baş aşağı devre numarası okunur yapıldı": "Número de circuito invertido corregido para que se lea",
+  "Baş aşağı devre numaralarını okunur yap": "Hacer legibles los números de circuito invertidos",
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Las versiones antiguas podían escribir invertido el número de circuito de un símbolo girado. El texto se gira en el mismo lugar."
 }
