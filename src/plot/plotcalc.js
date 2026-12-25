@@ -8,6 +8,7 @@
 import { paperById, orientedSize } from './papers.js';
 import { paperUnitMm } from './pagesetup.js';
 import { registry as EXT } from '../ext-api.js';
+import { builtinTables, makeStyler } from '../plotstyle/model.js';
 
 /** Cihazın yazdırılamayan kenar boşluğu (mm): dosya cihazları tam taşma (0), yazıcılar 5 mm */
 export function deviceMargins(device) {
@@ -86,13 +87,15 @@ export function plotLayout(setup, win, unitMm = 1, inLayout = setup.area === 'la
   return { W, H, printable, area, rect, k, N, fitN, clipped, lwFactor, warnings };
 }
 
+const BASIC = new Map(); // monochrome / grayscale: kalınlık, uç ve dolgu kuralı öteki tablolarla aynı (kalınlık nesneden)
+const basicStyler = (n) => { if (!BASIC.has(n)) BASIC.set(n, makeStyler(builtinTables().find((T) => T.name.toLowerCase() === `${n}.ctb`))); return BASIC.get(n); };
 /** Çizim stili tablosu → renk kipi ve stil kancası. Kayıtlı tablolar (Ü4.4): registerPlotStyleTable */
 export function plotStyleFor(name, setup = null, doc = null, layout = null) {
   const n = String(name || '').trim();
   if (setup && setup.plotStyles === false) return { colorMode: 'color', plotStyle: null };
   if (!n) return { colorMode: 'color', plotStyle: null };
-  if (/^monochrome\.(ctb|stb)$/i.test(n)) return { colorMode: 'mono', plotStyle: null };
-  if (/^grayscale\.(ctb|stb)$/i.test(n)) return { colorMode: 'gray', plotStyle: null };
+  if (/^monochrome\.(ctb|stb)$/i.test(n)) return { colorMode: 'mono', plotStyle: basicStyler('monochrome') };
+  if (/^grayscale\.(ctb|stb)$/i.test(n)) return { colorMode: 'gray', plotStyle: basicStyler('grayscale') };
   const tbl = (EXT.plotStyleTables || []).find((x) => String(x.name).toLowerCase() === n.toLowerCase());
   if (tbl && typeof tbl.styleFor === 'function') return { colorMode: tbl.colorMode || 'color', plotStyle: (p, c) => { try { return tbl.styleFor(p, c); } catch { return null; } } };
   // Ü4.4: CTB/STB tablosu (src/ext/plotstyles.js sağlayıcısı)

@@ -377,7 +377,7 @@ async function pageContent(doc, o) {
         if (p.wd || !p.rings.every((r) => r.every(Number.isFinite))) continue; // wd: ardından aynı genişlikte çizilen polyline (saydamken iki kat koyu olmasın)
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
-        if (p.gradient && !(st && !isObjColor(st.color))) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading); tablo sabit renk verirse düz dolgu
+        if (p.gradient && (st ? isObjColor(st.color) : cmode !== 'mono')) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading); tablo sabit renk verirse ya da siyah-beyazda düz dolgu
           const sh = pdfShading(gradientPaint(p.rings, p.gradient), X, Y, st ? !!(st.colorPolicy & 2) : cmode !== 'color');
           if (sh) { const nm = `Sh${shadings.length}`; shadings.push(`/${nm} ${sh}`); ops.push(`q ${path} W* n /${nm} sh Q`); continue; }
         }

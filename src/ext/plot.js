@@ -21,6 +21,7 @@ import {
 import { pageFromRecord } from '../dxf/tableprops.js';
 import { pdfOptions, plotLayout, plotWindow, outputName, layoutLimitsOf, drawingLimits } from '../plot/plotcalc.js';
 import { pageToSvg } from '../plot/svg.js';
+import { applyTableRename } from './plotstyles.js'; // 'plotstyle' kancası sayfa ayarlarından önce çalışır
 import './plotfont.js'; // Kiril, Arapça, Çince… için yazı tipi (EXT.autoPlotFont)
 import { deviceList, deviceKind, printSvg } from '../plot/devices.js';
 import { plotSteps, initialState, nextStep, stepSpec, applyAnswer } from '../plot/cmdline.js';
@@ -42,7 +43,7 @@ const baseName = (H) => String(H?.app?.fileName || docOf(H)?.name || 'cizim').re
 registerNativeHook({
   key: 'pagesetups',
   save: (doc) => (doc?._pageSetups ? sanitizeStore(doc._pageSetups) : undefined),
-  load: (doc, data) => { if (doc) { resetDoc(doc); if (data) setDocPageSetups(doc, data); } },
+  load: (doc, data) => { if (doc) { resetDoc(doc); if (data) { setDocPageSetups(doc, data); applyTableRename(doc); } } },
 });
 // LIMMIN / LIMMAX .vcad başlığında yazılmaz (toNative yalnız INSUNITS verir): "Sınırlar" alanı için ayrıca saklanır
 registerNativeHook({

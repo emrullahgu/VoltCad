@@ -130,8 +130,9 @@ export function currentPageSetup(doc, layoutName) {
   const key = layoutName || MODEL;
   const st = docPageSetups(doc);
   const cur = st.current[key];
-  if (cur) return normalizePageSetup(cur);
-  return key === MODEL ? defaultPageSetup() : layoutDefault(sheetOf(doc, layoutName));
+  if (cur) return normalizePageSetup(resolvePaperUnits(doc, layoutName, cur));
+  const table = doc?._plotStyle?.table, own = table ? { styleTable: table } : {}; // STYLESMANAGER: çizimin etkin tablosu (src/ext/plotstyles.js)
+  return key === MODEL ? defaultPageSetup(own) : layoutDefault({ ...sheetOf(doc, layoutName), ...own });
 }
 /**
  * Kayıtlı ayarı olmayan paftanın kâğıdı ve birimi: paftanın kendi boyutu (L.min/max); A1 pafta A3'e 1:1 kırpılarak basılmaz. Kâğıt
