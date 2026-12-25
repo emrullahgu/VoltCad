@@ -163,7 +163,7 @@ function report(title, errors, warnings, bad) {
   H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, title),
       ...errors.map((tv) => h('p', { style: 'color:var(--danger)' }, tv)),
-      warnings.length ? h('div', { style: 'max-height:40vh;overflow:auto' }, ...warnings.slice(0, 200).map((tv) => h('div', { class: 'note', style: 'margin-top:2px' }, tv)), warnings.length > 200 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: warnings.length - 200 })) : null) : null,
+      warnings.length ? h('div', { style: 'max-height:40vh;overflow:auto' }, ...warnings.slice(0, 200).map((tv) => h('div', { class: 'note', style: 'margin-top:2px' }, tv)), warnings.length > 200 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: warnings.length - 200 })) : null) : '',
       h('div', { class: 'actions' }, h('button', { class: bad ? 'btn' : 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Tamam'))));
   });
 }

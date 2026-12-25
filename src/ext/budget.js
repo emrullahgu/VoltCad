@@ -176,7 +176,7 @@ export async function specFlow() {
       const c = res.counts;
       sum.replaceChildren(h('p', {}, t('{items} kalem · {mapped} pozlu ({complete} tam) · {unmapped} poz eşlenmemiş · {missing} poz listede yok · {nocatalog} katalogsuz · katalog: {linked} bağlı, {guessed} tahmin{v}', { items: c.items, mapped: c.mapped, complete: c.complete, unmapped: c.unmapped, missing: c.missing, nocatalog: c.nocatalog, linked: c.linked, guessed: c.guessed, v: c.skipped ? t(' · {skipped} hariç', { skipped: c.skipped }) : '' })));
       warnBox.replaceChildren(...res.warnings.slice(0, 80).map((w) => h('div', { class: 'note', style: 'margin-top:2px' }, `${w.no}: ${w.text}`)),
-        res.warnings.length > 80 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: res.warnings.length - 80 })) : null);
+        res.warnings.length > 80 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: res.warnings.length - 80 })) : '');
       prev.textContent = specText(res).split('\n').slice(0, 120).join('\n');
     };
     const loadTpl = () => guard(async () => {
@@ -329,7 +329,7 @@ function wizard(H, f, src, sheets, st) {
       sum.replaceChildren(
         parsed.errors.length ? h('p', { style: 'color:var(--danger)' }, parsed.errors.join('; ')) : h('p', {}, t('{n} poz okunacak{v}{v2}', { n, v: cfg.remembered ? t(' (hatırlanan eşleme)') : '', v2: sheets[si].info ? ` — ${sheets[si].info}` : '' })),
         ...parsed.warnings.slice(0, 12).map((tv) => h('div', { class: 'note' }, tv)),
-        parsed.warnings.length > 12 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: parsed.warnings.length - 12 })) : null);
+        parsed.warnings.length > 12 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: parsed.warnings.length - 12 })) : '');
     };
     const draw = () => {
       const s = sheets[si];

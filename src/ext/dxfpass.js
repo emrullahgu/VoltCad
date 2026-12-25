@@ -96,10 +96,10 @@ function showPass(ed) {
         row(t('Ham varlık{v}', { v: Object.keys(s.types).length ? ` (${Object.entries(s.types).map(([tl, n]) => `${tl}×${n}`).join(', ')})` : '' }), s.raw),
         row(t('Verisi okunamayan ham varlık (yazılmaz)'), s.noData),
         row(t('Yüklemeden sonra değişen nesne'), s.modified))),
-      Object.keys(s.apps).length ? h('p', {}, t('Uygulamalar (APPID): '), Object.entries(s.apps).map(([a, n]) => `${a} (${n})`).join(', ')) : null,
+      Object.keys(s.apps).length ? h('p', {}, t('Uygulamalar (APPID): '), Object.entries(s.apps).map(([a, n]) => `${a} (${n})`).join(', ')) : '',
       w ? h('p', { class: 'muted' }, t('Son DXF 2004 kaydı: {entities} nesne, {raw} ham, {wrapped} blokla taşınan, {xdata} XDATA, {xdict} sözlük ({objects} nesne), {skipped} atlanan', { entities: w.entities, raw: w.raw, wrapped: w.wrapped, xdata: w.xdata, xdict: w.xdict, objects: w.objects, skipped: w.skipped })
-        + (w.handles ? t(' · tutamaç: {kept} korundu, {fresh} yeni', { kept: w.handles.kept, fresh: w.handles.fresh }) : '')) : null,
-      lastLoad ? h('p', { class: 'muted' }, tn('Yükleme ({name}): {created} ham varlık eklendi{v}', lastLoad.created, { name: lastLoad.name, created: lastLoad.created, v: lastLoad.sat ? t(', {sat} DWG 3DSOLID SAT okundu', { sat: lastLoad.sat }) : '' })) : null,
+        + (w.handles ? t(' · tutamaç: {kept} korundu, {fresh} yeni', { kept: w.handles.kept, fresh: w.handles.fresh }) : '')) : '',
+      lastLoad ? h('p', { class: 'muted' }, tn('Yükleme ({name}): {created} ham varlık eklendi{v}', lastLoad.created, { name: lastLoad.name, created: lastLoad.created, v: lastLoad.sat ? t(', {sat} DWG 3DSOLID SAT okundu', { sat: lastLoad.sat }) : '' })) : '',
       ids.length ? h('div', { style: 'overflow:auto;max-height:40vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Nesne'), t('Tutamaç (5)'), 'UID', t('İçerik özeti'), t('Geçiş verisi')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...sel)))
         : h('p', { class: 'muted' }, t('Nesne seçilmedi — seçili nesnelerin tutamaç / UID / içerik özeti burada listelenir.')),

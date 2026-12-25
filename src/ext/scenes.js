@@ -595,8 +595,8 @@ function studyPanel(H, doc, st, study, rerender) {
       h('div', {}, tn('Sahne "{name}" · {v} · {n} nokta', s.n, { name: scene.name, v: MEASURE_LABELS[study.params?.measure] || study.params?.measure || 'Eh' })),
       h('div', {}, 'Emin = ', h('b', {}, `${fmt(s.Emin, 1)} lx`), t('   Eort = '), h('b', {}, `${fmt(s.Eavg, 1)} lx`), '   Emax = ', h('b', {}, `${fmt(s.Emax, 1)} lx`)),
       h('div', {}, 'U0 = ', h('b', {}, fmt(s.U0, 3)), '   g2 = ', h('b', {}, fmt(s.g2, 3))),
-      study.stale?.stale ? h('div', { class: 'bad' }, t('⚠ BAYAT: {stale} — gösterilen değerler eski çizime aittir', { stale: staleText(study.stale) })) : null,
-      study.issues?.length ? h('div', { class: 'bad' }, `⚠ ${study.issues.slice(0, 3).join('; ')}`) : null);
+      study.stale?.stale ? h('div', { class: 'bad' }, t('⚠ BAYAT: {stale} — gösterilen değerler eski çizime aittir', { stale: staleText(study.stale) })) : '',
+      study.issues?.length ? h('div', { class: 'bad' }, `⚠ ${study.issues.slice(0, 3).join('; ')}`) : '');
   };
   // sahne seçimi
   const chips = h('div', { class: 'row', style: 'flex-wrap:wrap' },

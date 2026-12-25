@@ -81,14 +81,14 @@ function showReport() {
         h('thead', {}, h('tr', {}, ...[t('Nesne türü'), t('Korunur'), t('Dönüştürülür'), t('Kaybolur')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...[...types].sort().map((k) => row(k, s.kept[k] || 0, s.converted[k] || 0, s.lost[k] || 0))))
         : h('p', { class: 'muted' }, t('Özel nesne yok: tüm nesneler aynı türle yazılır.')),
-      pr?.mode === 'patch' ? h('p', {}, t('Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.', { kept: pr.kept, changed: pr.changed, added: pr.added, deleted: pr.deleted, foreign: pr.foreign })) : null,
-      patchMessage(pr) ? h('p', {}, patchMessage(pr)) : null,
-      s.nod ? h('p', {}, tn('{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', s.nod, { n: s.nod })) : null,
-      totalOf(s.objs) ? h('p', {}, t('Çizim tam yeniden yazılırsa kaybolan çizim verisi: {list}', { list: list(s.objs, 40) })) : null,
-      s.xdict ? h('p', {}, tn('{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', s.xdict, { n: s.xdict })) : null,
-      s.xdata ? h('p', {}, tn('{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', s.xdata, { n: s.xdata })) : null,
-      s.dyn ? h('p', {}, tn('{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD\'de statik olur. Dinamik blokları korumak için çizimi AutoCAD\'de DXF olarak kaydedip VoltCad\'de o DXF ile çalışın.', s.dyn, { n: s.dyn })) : null,
-      s.tblLost ? h('p', {}, tn('{n} katman, blok ya da pafta eklenti verisi DWG\'den okunamadığı için yazılamaz.', s.tblLost, { n: s.tblLost })) : null,
+      pr?.mode === 'patch' ? h('p', {}, t('Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.', { kept: pr.kept, changed: pr.changed, added: pr.added, deleted: pr.deleted, foreign: pr.foreign })) : '',
+      patchMessage(pr) ? h('p', {}, patchMessage(pr)) : '',
+      s.nod ? h('p', {}, tn('{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', s.nod, { n: s.nod })) : '',
+      totalOf(s.objs) ? h('p', {}, t('Çizim tam yeniden yazılırsa kaybolan çizim verisi: {list}', { list: list(s.objs, 40) })) : '',
+      s.xdict ? h('p', {}, tn('{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', s.xdict, { n: s.xdict })) : '',
+      s.xdata ? h('p', {}, tn('{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', s.xdata, { n: s.xdata })) : '',
+      s.dyn ? h('p', {}, tn('{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD\'de statik olur. Dinamik blokları korumak için çizimi AutoCAD\'de DXF olarak kaydedip VoltCad\'de o DXF ile çalışın.', s.dyn, { n: s.dyn })) : '',
+      s.tblLost ? h('p', {}, tn('{n} katman, blok ya da pafta eklenti verisi DWG\'den okunamadığı için yazılamaz.', s.tblLost, { n: s.tblLost })) : '',
       h('p', { class: 'muted' }, t('OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD\'e DXF ile dönmek daha güvenlidir.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });

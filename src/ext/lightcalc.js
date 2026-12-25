@@ -185,7 +185,7 @@ function surfDialog({ title, def = {}, mode = 'closed', multi = false, note = ''
       resolve(o); close();
     };
     f.append(h('h2', {}, title), g,
-      note ? h('p', { class: 'note' }, note) : null,
+      note ? h('p', { class: 'note' }, note) : '',
       h('p', { class: 'note' }, t('Yüzey E-AYD-HESAP katmanında polyline olarak tutulur; taşınabilir, kopyalanabilir, geri alınabilir. Izgara aralığı boşsa EN 12464-1 kuralı p = 0,2·5^log10(d) (d: uzun kenar) üst sınırı ve en/boy ≤ 2 kullanılır. Hesap: YUZEYHESAP.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -336,8 +336,8 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
         h('div', {}, t('Görev alanı: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.task.Em ?? '—', Uo: req.task.Uo ?? '—' })),
         h('div', {}, t('Yakın çevre: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.surround.Em != null ? fmt(req.surround.Em, 0) : '—', Uo: fmt(req.surround.Uo, 2) })),
         h('div', {}, t('Arka plan: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.background.Em != null ? fmt(req.background.Em, 0) : '—', Uo: fmt(req.background.Uo, 2) })),
-        roomInfo ? h('div', { class: 'muted' }, roomInfo) : null,
-        R.verified ? null : h('div', { class: 'bad' }, t('⚠ Kural tablosu doğrulanmamış ({label}) — değerleri TS EN 12464-1 ile kontrol edin (AYDKURAL)', { label: R.label || t('örnek') })));
+        roomInfo ? h('div', { class: 'muted' }, roomInfo) : '',
+        R.verified ? '' : h('div', { class: 'bad' }, t('⚠ Kural tablosu doğrulanmamış ({label}) — değerleri TS EN 12464-1 ile kontrol edin (AYDKURAL)', { label: R.label || t('örnek') })));
     };
     upd();
     const apply = () => {

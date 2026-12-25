@@ -342,7 +342,7 @@ async function schemRulesDialog(tab = 'findings') {
         h('table', { class: 'grid' }, head, ...rows),
         h('h3', {}, t('Blok uç tipi eşlemesi')),
         h('p', { class: 'muted' }, t('Bir bloğun tüm eklemeleri için uç tipi (UCTUR özniteliği eklemede önceliklidir).')),
-        blocks.length ? h('table', { class: 'grid' }, ...blocks.map(([b, sp]) => h('tr', {}, h('td', {}, b), h('td', {}, typeof sp === 'string' ? sp : Object.entries(sp).map(([p, tl]) => `${p}=${tl}`).join(' ')), h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { setErcBlock(b, null); drawMatrix(); } }, '✕'))))) : null,
+        blocks.length ? h('table', { class: 'grid' }, ...blocks.map(([b, sp]) => h('tr', {}, h('td', {}, b), h('td', {}, typeof sp === 'string' ? sp : Object.entries(sp).map(([p, tl]) => `${p}=${tl}`).join(' ')), h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { setErcBlock(b, null); drawMatrix(); } }, '✕'))))) : '',
         h('div', { class: 'row', style: 'gap:6px' }, bName, bSpec, h('button', { class: 'btn small', type: 'button', onclick: () => {
           const nm = bName.value.trim();
           if (!nm) return;
@@ -534,7 +534,7 @@ async function revisionDialog() {
     f.append(h('h2', {}, t('Revizyon tamamla (REVIZYON)')),
       h('p', { class: 'muted' }, t('Geçerli çizim, seçilen adlandırılmış sürümle (SURUM) karşılaştırılır; farklar değişiklik listesi olur, değişiklik kümelerine revizyon bulutu ({REV_LAYER} katmanı) ve antetli paftalara revizyon satırı eklenir. Tek geri alma adımıdır.{v}', { REV_LAYER, v: st.list.length ? t(' Önceki revizyonlar: {v}.', { v: st.list.map((x) => x.rev).join(', ') }) : '' })),
       h('label', {}, t('Taban sürüm'), baseSel),
-      versions.length ? null : h('p', { class: 'note' }, t('Bu çizimin kayıtlı sürümü yok: önce SURUM ile bir sürüm kaydedin (ör. "Rev 0 — onaylı").')),
+      versions.length ? '' : h('p', { class: 'note' }, t('Bu çizimin kayıtlı sürümü yok: önce SURUM ile bir sürüm kaydedin (ör. "Rev 0 — onaylı").')),
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, h('label', {}, t('Rev.'), revIn), h('label', {}, t('Tarih'), dateIn), h('label', {}, t('Hazırlayan'), byIn), h('label', {}, t('Kontrol'), chkIn), h('label', {}, t('Onay'), apIn)),
       h('label', {}, t('Açıklama'), descIn),
       h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap' }, h('label', { class: 'chk' }, clouds, t('Revizyon bulutu')), h('label', { class: 'chk' }, saveVer, t('Sonra sürüm kaydet ("Rev …")')), h('label', { class: 'chk' }, pdf, t('Değişiklik listesi PDF'))),

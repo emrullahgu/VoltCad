@@ -366,11 +366,11 @@ function openDialog() {
           h('div', {}, t('Montaj Z = {zMin} m · çalışma düzlemi {v} m · MF = {v2} · ölçü {v3}', { zMin: fmtRange(last.zMin, last.zMax, fmt), v: fmt(+P.wp, 3), v2: fmt(+P.MF, 3), v3: MEASURE_LABELS[P.measure] || m.label })),
           h('div', {}, 'Emin = ', h('b', {}, `${fmt(r.Emin, 1)} lx`), '   Eort = ', h('b', {}, `${fmt(r.Eavg, 1)} lx`), '   Emax = ', h('b', {}, `${fmt(r.Emax, 1)} lx`)),
           h('div', {}, 'U0 = Emin / Eort = ', h('b', {}, fmt(r.U0, 3)), '   g2 = Emin / Emax = ', h('b', {}, fmt(r.g2, 3))),
-          last.below ? h('div', { class: 'bad' }, t('⚠ {below} armatür çalışma düzleminde ya da altında', { below: last.below })) : null,
+          last.below ? h('div', { class: 'bad' }, t('⚠ {below} armatür çalışma düzleminde ya da altında', { below: last.below })) : '',
           last.skipped ? h('div', { class: 'bad' }, t('⚠ {skipped} armatür hesaba katılmadı: {v}', { skipped: last.skipped, v: last.R.issues.slice(0, 3).join('; ') }))
-            : last.R.issues.length ? h('div', { class: 'bad' }, `⚠ ${last.R.issues.slice(0, 3).join('; ')}${last.R.issues.length > 3 ? ` (+${last.R.issues.length - 3})` : ''}`) : null,
-          last.axis ? h('div', { class: 'bad' }, `⚠ ${last.axis}`) : null,
-          last.skipped && last.R.stale ? h('div', { class: 'bad' }, t('⚠ {stale} armatürün ARMATURTIPI ile atanmış tipi tanımlı değil — yedek tiple hesaplandı', { stale: last.R.stale })) : null,
+            : last.R.issues.length ? h('div', { class: 'bad' }, `⚠ ${last.R.issues.slice(0, 3).join('; ')}${last.R.issues.length > 3 ? ` (+${last.R.issues.length - 3})` : ''}`) : '',
+          last.axis ? h('div', { class: 'bad' }, `⚠ ${last.axis}`) : '',
+          last.skipped && last.R.stale ? h('div', { class: 'bad' }, t('⚠ {stale} armatürün ARMATURTIPI ile atanmış tipi tanımlı değil — yedek tiple hesaplandı', { stale: last.R.stale })) : '',
           h('div', { class: 'muted' }, t('E = MF · Σ k·I(C,γ)·f(ölçü) / d²  — 3B nokta kaynak, yalnız doğrudan bileşen')));
         return true;
       } catch (err) { last = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }

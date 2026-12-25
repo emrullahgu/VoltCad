@@ -178,7 +178,7 @@ export function exportDialog(H = getHost()) {
     f.append(h('h2', {}, t('IFC4 dışa aktarma (elektrik nesneleri + mahaller)')),
       h('div', { class: 'row' }, h('label', {}, t('Kat adı'), nameIn), h('label', {}, t('Kat kotu (m)'), elevIn)),
       h('div', { class: 'row' }, h('label', {}, t('Proje'), projIn), h('label', {}, t('Bina'), bldIn), h('label', {}, t('Arsa'), siteIn)),
-      h('label', {}, t('Koordinat'), align), models.length ? h('label', {}, t('Hizalanan kat (içe aktarılan modelden ad ve kot)'), stSel) : null,
+      h('label', {}, t('Koordinat'), align), models.length ? h('label', {}, t('Hizalanan kat (içe aktarılan modelden ad ve kot)'), stSel) : '',
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...Object.values(inc).map((x) => x.el)),
       h('p', { class: 'muted' }, t('Montaj yükseklikleri (m, kat döşemesinden; nesnede yükselti / ARMATURTIPI kotu varsa o kullanılır; odadaki armatür varsayılan olarak tavana asılır):')),
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...Object.entries(hIn).map(([k, el]) => h('label', {}, H_LABEL[k] || k, el))),

@@ -310,7 +310,7 @@ function calcView() {
     h('div', { class: 'row', style: 'gap:6px' },
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('OGKABLO') }, t('OG kablo (OGKABLO)…')),
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('TRAFOYASLANMA') }, t('Trafo yaşlanma (TRAFOYASLANMA)…'))),
-    ...rows, tx ? h('div', {}, tx) : null);
+    ...rows, tx ? h('div', {}, tx) : '');
   return box;
 }
 registerCalc({ key: 'thermeq', label: t('OG kablo ampasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7)'), render: calcView });

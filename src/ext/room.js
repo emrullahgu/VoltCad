@@ -165,7 +165,7 @@ function formDialog({ title, fields, def = {}, multi = false, note = '', extra =
       }
       resolve(o); close();
     };
-    f.append(h('h2', {}, title), g, extra, note ? h('p', { class: 'note' }, note) : null,
+    f.append(h('h2', {}, title), g, extra, note ? h('p', { class: 'note' }, note) : '',
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', onclick: apply }, t('Uygula'))));

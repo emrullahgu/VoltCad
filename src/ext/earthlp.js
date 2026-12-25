@@ -309,7 +309,7 @@ function riskDialog() {
       h('div', { style: 'max-height:42vh;overflow:auto;padding-right:6px' }, riskForm(rs, upd)),
       res,
       h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')),
-      rs.input.sample ? h('p', { class: 'note', 'data-lr': 'sample', style: 'color:var(--warn)' }, SAMPLE_NOTE) : null,
+      rs.input.sample ? h('p', { class: 'note', 'data-lr': 'sample', style: 'color:var(--warn)' }, SAMPLE_NOTE) : '',
       h('p', { class: 'note' }, NOTE),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { rs.input = sampleInput(); if (getHost()?.project?.()?.ext?.[LKEY]?.risk === rs) persist(); resolve(null); close(); setTimeout(() => riskDialog(), 0); } }, t('Örnek veriye dön')),

@@ -230,9 +230,9 @@ async function askPassphrase({ create = false } = {}) {
     p1.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !create) { e.preventDefault(); ok(); } });
     f.append(h('h2', {}, create ? t('Bulut kasası oluştur') : t('Bulut kasasını aç')),
       create ? h('p', {}, t('Projeleriniz bu cihazda, bu parolayla şifrelenir. Parola sunucuya gönderilmez.')) : h('p', { class: 'muted' }, t('Kasa parolanızı girin (hesap parolanızdan farklıdır).')),
-      create ? h('p', { style: 'font-weight:600' }, t('Parolayı unutursanız projeleriniz KURTARILAMAZ: VoltCAD dahil kimse açamaz. Güvenli bir yerde saklayın.')) : null,
+      create ? h('p', { style: 'font-weight:600' }, t('Parolayı unutursanız projeleriniz KURTARILAMAZ: VoltCAD dahil kimse açamaz. Güvenli bir yerde saklayın.')) : '',
       h('label', {}, t('Kasa parolası'), p1),
-      create ? h('label', {}, t('Parola (yeniden)'), p2) : null,
+      create ? h('label', {}, t('Parola (yeniden)'), p2) : '',
       err,
       h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(null); close(); }), t('Vazgeç')), label(btn(h, '', ok, { primary: true }), create ? t('Oluştur') : t('Aç'))));
   });
@@ -361,7 +361,7 @@ async function conflictFlow(link, head, still = sameDrawing()) {
     const { h } = H();
     f.append(h('h2', {}, t('Bulutta daha yeni bir sürüm var')),
       h('p', {}, t('"{name}" siz çalışırken başka bir yerden kaydedilmiş (bulut: sürüm {head}, sizinki sürüm {base} üzerine).', { name: link.name || '?', head, base: link.baseRev })),
-      p?.updatedBy ? h('p', { class: 'muted' }, t('Son kaydeden: {user} · {time}', { user: p.updatedBy, time: fmtTime(p.updatedAt) })) : null,
+      p?.updatedBy ? h('p', { class: 'muted' }, t('Son kaydeden: {user} · {time}', { user: p.updatedBy, time: fmtTime(p.updatedAt) })) : '',
       h('p', { class: 'muted' }, t('Hiçbir kopya ezilmez: sizin çiziminiz aynı klasöre "çakışan kopya" olarak yeni proje olur, bulut sürümü olduğu gibi kalır.')),
       h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(null); close(); }), t('Vazgeç')),
         label(btn(h, '', () => { resolve('both'); close(); }, { primary: true, autofocus: true }), t('İkisini de sakla'))));
@@ -532,10 +532,10 @@ async function verifyKey(k) {
   const ok = await dlg((f, resolve, close) => {
     const { h } = H();
     f.append(h('h2', {}, t('Anahtar doğrulama — {user}', { user })),
-      k.state === 'changed' ? h('p', { style: 'color:var(--danger,#c33);font-weight:600' }, t('DİKKAT: Bu kişinin anahtarı daha önce doğruladığınızdan farklı. Kişi bulut verisini silip kasasını yeniden kurmuş olabilir ya da sunucu araya başka bir anahtar koymuştur.')) : null,
+      k.state === 'changed' ? h('p', { style: 'color:var(--danger,#c33);font-weight:600' }, t('DİKKAT: Bu kişinin anahtarı daha önce doğruladığınızdan farklı. Kişi bulut verisini silip kasasını yeniden kurmuş olabilir ya da sunucu araya başka bir anahtar koymuştur.')) : '',
       h('p', {}, t('Aşağıdaki parmak izini {user} ile depo sunucusundan bağımsız bir yoldan (telefon, yüz yüze) karşılaştırın. Karşınızdaki kişi kendi parmak izini BULUTDEPO penceresinde görür.', { user })),
       h('p', { style: 'font-family:monospace;font-size:14px;user-select:text;text-align:center' }, k.fp),
-      k.known ? h('p', { class: 'muted', style: 'font-family:monospace;font-size:11px' }, t('Önceki: {fp}', { fp: k.known })) : null,
+      k.known ? h('p', { class: 'muted', style: 'font-family:monospace;font-size:11px' }, t('Önceki: {fp}', { fp: k.known })) : '',
       h('p', { class: 'muted' }, t('Aynı değilse onaylamayın: onayladığınız anahtarın sahibi klasördeki projeleri açabilir.')),
       h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(false); close(); }, { autofocus: true }), t('Vazgeç')), label(btn(h, '', () => { resolve(true); close(); }, { primary: true }), t('Aynı, onayla'))));
   });
@@ -563,10 +563,10 @@ async function membersFlow(folderId) {
           h('td', {}, m.userId + (m.userId === L.user.id ? ' ' + t('(siz)') : '')), h('td', {}, R[m.role] || m.role),
           h('td', {}, (canAdmin && m.role !== 'owner' && !(m.role === 'admin' && fo.role !== 'owner')) || (m.userId === L.user.id && m.role !== 'owner')
             ? label(btn(h, '', () => { resolve({ type: 'remove', userId: m.userId }); close(); }), m.userId === L.user.id ? t('Ayrıl') : t('Çıkar')) : ''))))),
-        fo.keyEpoch ? h('p', { class: 'muted' }, t('Not: çıkarılan üyeler, çıkarılmadan önce indirdikleri kopyaları saklayabilir. Gizli bir proje için yeni klasör açıp projeleri taşıyın.')) : null,
+        fo.keyEpoch ? h('p', { class: 'muted' }, t('Not: çıkarılan üyeler, çıkarılmadan önce indirdikleri kopyaları saklayabilir. Gizli bir proje için yeni klasör açıp projeleri taşıyın.')) : '',
         canAdmin ? (candidates.length ? h('div', { style: 'display:flex;gap:6px;align-items:center;margin:8px 0' }, t('Ekipten ekle:'), who, role,
           label(btn(h, '', () => { resolve({ type: 'add', userId: who.value, role: role.value }); close(); }), t('Ekle')))
-          : h('p', { class: 'muted' }, t('Eklenebilecek ekip üyesi yok (üyenin bulut kasasını bir kez açmış olması gerekir).'))) : null,
+          : h('p', { class: 'muted' }, t('Eklenebilecek ekip üyesi yok (üyenin bulut kasasını bir kez açmış olması gerekir).'))) : '',
         h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(null); close(); }, { primary: true }), t('Kapat'))));
     });
     if (!act) return;

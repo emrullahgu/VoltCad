@@ -477,7 +477,7 @@ function statusDialog() {
     f.append(h('h2', {}, t('Kısıt durumu')),
       h('p', {}, diagSummary(d)),
       h('p', { class: 'muted' }, t('Çözücü: {solver}', { solver: gcsReady() ? 'PlaneGCS (FreeCAD Sketcher, WASM)' : t('yedek Gauss–Seidel{extra}', { extra: st.error ? t(' — PlaneGCS yüklenemedi: {error}', { error: st.error }) : getSysvar('GCSOLVER', 1) ? t(' (PlaneGCS yükleniyor)') : ' (GCSOLVER=0)' }) })),
-      d?.components.length ? h('p', { class: 'muted' }, d.components.map((q, i) => t('Grup {i}: {n} nesne, {c} kısıt, SD {dof} — {status}', { i: i + 1, n: q.ids.length, c: q.cons.length, dof: q.dof, status: STATUS_TR[q.status] })).join(' · ')) : null,
+      d?.components.length ? h('p', { class: 'muted' }, d.components.map((q, i) => t('Grup {i}: {n} nesne, {c} kısıt, SD {dof} — {status}', { i: i + 1, n: q.ids.length, c: q.cons.length, dof: q.dof, status: STATUS_TR[q.status] })).join(' · ')) : '',
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...['#', t('Kısıt'), t('Değer'), t('Nesneler'), t('Durum'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
       h('p', { class: 'muted' }, t('Renkler: yeşil tam kısıtlı (SD 0), kırmızı çelişkili, turuncu gereksiz, mavi/gri eksik kısıtlı. Çelişkili kısıtı DELCONSTRAINT ile kaldırın.')),

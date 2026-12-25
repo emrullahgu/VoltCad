@@ -161,7 +161,7 @@ registerLayerPanel({ render: () => {
       h('div', { style: 'max-height:260px;overflow:auto', onscroll: (e) => { S.top = e.target.scrollTop; } }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Katman'), t('Donuk'), t('Renk'), t('Çizgi tipi'), t('Kalınlık (mm)'), t('Saydamlık %'), t('Yeni pencerede donuk'), ''].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.slice(0, MAX_ROWS).map(row)))),
-      rows.length > MAX_ROWS ? h('p', { class: 'muted' }, tn('{n} katman daha var; aramayla daraltın', rows.length - MAX_ROWS, { n: rows.length - MAX_ROWS })) : null);
+      rows.length > MAX_ROWS ? h('p', { class: 'muted' }, tn('{n} katman daha var; aramayla daraltın', rows.length - MAX_ROWS, { n: rows.length - MAX_ROWS })) : '');
   };
   draw();
   const top = S.top; // düzenleme sonrası liste yeniden kurulur: kaydırma yeri korunur

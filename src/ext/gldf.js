@@ -367,7 +367,7 @@ function infoDialog() {
     box.replaceChildren(
       h('label', {}, show, t(' 3B görünümde armatür geometrisini göster')),
       h('div', { class: 'muted' }, tn('Projede {n} geometri, {v} kB (sınır {MAX_GEO_CHARS} kB)', Object.keys(G.geoms).length, { v: fmtN(geoChars(G) / 1000), MAX_GEO_CHARS: MAX_GEO_CHARS / 1000 })),
-      list.length ? null : h('div', { class: 'muted' }, t('GLDF / L3D kaynaklı armatür tipi yok — GLDFIMPORT ile ekleyin.')),
+      list.length ? '' : h('div', { class: 'muted' }, t('GLDF / L3D kaynaklı armatür tipi yok — GLDFIMPORT ile ekleyin.')),
       ...list.map((tl) => {
         const g = tl.gldf, d = g.driver, em = g.emergency;
         return h('div', { class: 'result', style: 'margin:4px 0' },

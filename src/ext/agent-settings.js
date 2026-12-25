@@ -151,7 +151,7 @@ export function agentPreview(info) {
           h('b', {}, t('Dikkat: gövdede gizlenmemiş olabilecek kişisel veri desenleri var')),
           h('ul', { style: 'margin:4px 0 0 18px' }, ...d.risks.slice(0, 12).map((r) => h('li', {}, `${RK[r.kind] || r.kind}: ${r.text}`))),
           h('div', { class: 'muted' }, t('Göndermeden önce gizleme kurallarını açabilir ya da kendi listenize ekleyebilirsiniz (AJANGIZLILIK).')))
-        : null,
+        : '',
       rep.length
         ? h('details', { open: true }, h('summary', {}, tn('{n} değer gizlendi', '{n} değer gizlendi', rep.length)),
           h('table', { style: 'border-collapse:collapse;font-size:12px;margin:4px 0' }, h('tbody', {},
@@ -162,8 +162,8 @@ export function agentPreview(info) {
         ? h('div', {}, ...d.items.map((it) => h('div', { style: 'margin:4px 0' },
           h('div', { style: 'font-size:12px' }, h('b', {}, K[it.kind] || it.kind), ` · ${R[it.role] || it.role}${it.label ? ' · ' + it.label : ''}`),
           h('pre', { style: preStyle }, it.text))))
-        : null,
-      d.tools.length ? h('p', { class: 'muted' }, t('Araç tanımları: {list}', { list: d.tools.join(', ') })) : null,
+        : '',
+      d.tools.length ? h('p', { class: 'muted' }, t('Araç tanımları: {list}', { list: d.tools.join(', ') })) : '',
       h('details', {}, h('summary', {}, t('Gönderilecek tam gövde ({size})', { size: fmtBytes(d.bytes) })),
         d.raw ? h('pre', { style: preStyle + ';max-height:320px' }, d.raw) : h('p', { class: 'muted' }, t('Gövde yok: yalnız adres gönderilir.'))),
       h('p', { class: 'muted' }, t('Gösterilen gövde ağa giden baytların aynısıdır. API anahtarı gövdede değil, istek başlığındadır ve burada gösterilmez. Gönderim yerel denetim kaydına yazılır (içerik saklanmaz).')),
