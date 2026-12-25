@@ -172,16 +172,16 @@ function computePoint(P, ids, ring, eyes) {
 
 function openPointDialog() {
   const H = getHost(), { h, fmt } = H;
-  const S = store(), P = S.params;
+  const S = extOpen([KEY], store), P = S.params;
   const { ids, ring, eyes } = pending;
-  if (!P.name) P.name = `UGR ${S.runs.length + 1}`;
+  const autoName = `UGR ${S.runs.length + 1}`; // elle yazılmadıkça projeye girmez
   let last = null;
   H.openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' }, t('{n} armatür nesnesi, {n2} gözlemci noktası{v}. “Hesapla”ya basın.', { n: ids.length, n2: eyes.length, v: ring ? t(', oda sınırı seçildi') : '' }));
     const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(P[k]), ...a, oninput: (e) => { P[k] = e.target.value === '' ? '' : +e.target.value; last = null; } });
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns: 270px 1fr' });
     const add = (l, el) => g.append(h('label', {}, l), el);
-    add(t('Ad (rapor)'), h('input', { value: P.name, oninput: (e) => { P.name = e.target.value; } }));
+    add(t('Ad (rapor)'), h('input', { value: P.name || autoName, oninput: (e) => { P.name = e.target.value; } }));
     add(t('Göz yüksekliği [m] (oturan 1,2 / ayakta 1,7 — proje kabulü)'), num('eyeH', { min: '0' }));
     add(t('Bakış açısı başlangıç / bitiş / adım [°] (bitiş ≤ başlangıç: 0° üzerinden sarar; en çok 720 yön)'), h('span', { style: 'display:flex;gap:4px' }, num('from', { style: 'width:70px' }), num('to', { style: 'width:70px' }), num('step', { style: 'width:70px', min: '0.5' })));
     add(t('Arka plan parıltısı Lb'), h('select', { onchange: (e) => { P.lbMode = e.target.value; last = null; } },
@@ -220,10 +220,10 @@ function openPointDialog() {
         ents.push({ type: 'TEXT', layer: LAYER, colorIndex: 256, text: `UGR ${fmtUgr(E.max.UGR)}`, startPoint: { x: E.x + th, y: E.y - th * 1.6, z: 0 }, endPoint: { x: E.x + th, y: E.y - th * 1.6, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' });
       }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
-      doc.addEntities(t('UGR noktası: {name}', { name: P.name || '' }), ents);
+      doc.addEntities(t('UGR noktası: {name}', { name: P.name || autoName }), ents);
       H.renderLayers();
       const run = {
-        name: P.name || 'UGR', date: todayIso(), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
+        name: P.name || autoName, date: todayIso(), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
         sweep: `${+P.from}–${+P.to}°/${+P.step}°`, eyes: last.eyes.map((E) => ({ x: E.x, y: E.y, UGR: Number.isFinite(E.max.UGR) ? E.max.UGR : null, az: E.max.az, Lb: E.Lb, LbSrc: E.LbSrc })),
       };
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
@@ -260,8 +260,7 @@ function openTableDialog() {
     const fill = () => {
       const { types, errors } = library();
       typeSel.replaceChildren(...types.map((tt) => h('option', { value: tt.id, selected: c.type === tt.id }, `${tt.id} — ${tt.ph.info?.lumName || tt.file}`)));
-      if (!types.some((tt) => tt.id === c.type) && types.length) c.type = types[0].id;
-      T = types.find((tt) => tt.id === c.type) || null;
+      T = types.find((tt) => tt.id === c.type) || types[0] || null; // seçilmemiş tip c.type'a yazılmaz: yalnız açmak projeyi değiştirmez
       if (!types.length) out.replaceChildren(h('div', { class: 'bad' }, errors[0] || t('Armatür tipi yok — FOTOMETRİ diyaloğunda fotometri dosyası (.ldt / .ies) yükleyin')));
     };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns: 270px 1fr' });

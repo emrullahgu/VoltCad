@@ -52,6 +52,18 @@ const EXT_START = new WeakMap(); // nesne → başlangıç içeriği (JSON)
 let projSaves = 0;
 export const projectSaved = () => { projSaves++; };
 export const isExtStart = (o) => !!o && typeof o === 'object' && EXT_START.has(o) && EXT_START.get(o) === JSON.stringify(o);
+/** Kaydın içindeki pano durumu (panels[ad]) kendiliğinden oluştu: şimdiki içeriği başlangıçtır */
+export const extPart = (o) => { EXT_START.set(o, JSON.stringify(o)); return o; };
+/** Kaydın imzaya giren hali: yalnız açılmış panoların başlangıç durumu (extPart) çıkarılır; geriye başlangıç kalırsa undefined */
+export function extContent(o) {
+  if (isExtStart(o)) return undefined;
+  const P = o?.panels;
+  if (!P || typeof P !== 'object') return o;
+  const auto = new Set(Object.keys(P).filter((k) => isExtStart(P[k])));
+  if (!auto.size) return o;
+  const rest = (x) => ({ ...x, panels: Object.fromEntries(Object.entries(x.panels || {}).filter(([k]) => !auto.has(k))) }), out = rest(o);
+  return EXT_START.has(o) && JSON.stringify(rest(JSON.parse(EXT_START.get(o)))) === JSON.stringify(out) ? undefined : out;
+}
 /** Pencere açılırken kendiliğinden kaydediyorsa: fn'in doldurduğu, daha önce olmayan ya da hâlâ başlangıçtaki veri başlangıç sayılır. fn kullanıcı değeri yazmaz. */
 export function extOpen(keys, fn) {
   const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k))), r = fn();

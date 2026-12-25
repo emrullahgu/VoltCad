@@ -12,7 +12,7 @@
 // Bulgular: MESAJLAR'da "vwire" paketi (TEL.YOL, TEL.YERSIZ).
 import { insXY } from '../ocs.js';
 import {
-  registerCommand, registerAction, registerTool, registerMenuItem, registerReportSource, registerXdataField, extData, getHost, registry,
+  registerCommand, registerAction, registerTool, registerMenuItem, registerReportSource, registerXdataField, extData, extPart, getHost, registry,
 } from '../ext-api.js';
 import { registerPack } from '../rules.js';
 import { buildSchemNet } from '../schemnet.js';
@@ -46,10 +46,11 @@ export function stateOf(pn, create = true) {
   if (!pn?.name) return null;
   const s = store();
   let st = s.panels[pn.name];
-  if (!st) { if (!create) return null; st = s.panels[pn.name] = { enabled: true, settings: {} }; }
+  const blank = !st;
+  if (blank) { if (!create) return null; st = s.panels[pn.name] = { enabled: true, settings: {} }; }
   st.settings = normalizeSettings(st.settings);
   if (typeof st.enabled !== 'boolean') st.enabled = true;
-  return st;
+  return blank ? extPart(st) : st;
 }
 const panelList = () => getHost()?.project?.()?.list || [];
 const modelDoc = () => getHost()?.modelDoc || getHost()?.doc || null;

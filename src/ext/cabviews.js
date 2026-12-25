@@ -11,7 +11,7 @@
 // .vcad'de nesnenin içinde, DXF'te VOLTCAD XDATA alanlarında (cabview, cab3b, cabnc); yeniden yerleştirmede eskiler
 // aynı geri alma adımında silinir.
 import {
-  registerCommand, registerAction, registerTool, registerMenuItem, registerXdataField, registerView3dProvider, extData, getHost,
+  registerCommand, registerAction, registerTool, registerMenuItem, registerXdataField, registerView3dProvider, extData, extPart, getHost,
 } from '../ext-api.js';
 import { LAYER_COLORS } from '../cabinet.js';
 import {
@@ -55,7 +55,7 @@ export function panelState(pn, create = true) {
   if (!pn?.name) return null;
   const s = store();
   let st = s.panels[pn.name];
-  if (!st) { if (!create) return null; st = s.panels[pn.name] = {}; }
+  if (!st) { if (!create) return null; st = s.panels[pn.name] = extPart({ holes: [], cuts: [] }); }
   if (!Array.isArray(st.holes)) st.holes = [];
   if (!Array.isArray(st.cuts)) st.cuts = [];
   return st;
