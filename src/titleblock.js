@@ -3,6 +3,7 @@
 import { setAttr } from './electrical.js';
 import { formatN } from './scalelist.js';
 import { tOut, N_ } from './i18n.js';
+import { sheetMeta } from './projstruct.js';
 
 export const TB_NAME = 'VC_ANTET';
 export const TB_W = 180, TB_H = 56;
@@ -58,6 +59,16 @@ export function frameEntities(doc, W, H, fields = {}, live = null) {
   for (const t of TB_TAGS) setAttr(doc, ins, t, fields[t] ?? '');
   for (const a of codes ? ins.attribs : []) if (codes[a.tag]) { a._fld = codes[a.tag]; a._fldv = String(fields[a.tag] ?? ''); }
   return [frame, ins];
+}
+
+/** ANTET / LAYOUTNEW: SAYFA'daki numara, yoksa sekme sırası. Alfasayısal numara aynen korunur. */
+export function layoutFrame(doc, W, H, fields, { meta, fileBase }) {
+  const index = doc.layouts.findIndex((L) => L.name === fields.PAFTA_ADI);
+  const no = sheetMeta(doc.vcRefdes, fields.PAFTA_ADI, index < 0 ? doc.layouts.length : index).pageNo;
+  const values = { ...fields, PAFTA_NO: /^\d+$/.test(no) ? no.padStart(2, '0') : no };
+  const codes = titleFieldCodes(values, meta, fileBase);
+  codes.PAFTA_NO = '%<SAYFANO|00>%';
+  return frameEntities(doc, W, H, values, codes);
 }
 
 /** Antet alanlarının canlı alan kodları (src/fields.js VoltCAD sözdizimi) */

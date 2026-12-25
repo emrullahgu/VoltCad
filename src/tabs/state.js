@@ -5,6 +5,9 @@
 // zaten kendi CadDocument'ındadır; burada yalnız belgenin DIŞINDA kalanlar taşınır. Yeni bir app.* / editor.* alanı belgeye
 // aitse aşağıdaki listeye eklenmelidir (docs/features/dosya-sekmeleri.md §Yeni durum eklemek).
 
+import { storeTile } from '../layout/tiles.js';
+import { leaveMax } from '../layout/spaceview.js';
+
 /** app alanları ve yeni sekmedeki değerleri (undefined → alan silinir) */
 export const APP_FIELDS = {
   fileName: null, filePath: null, savePath: null, dwgSaved: undefined, version: '', textHeight: null, symbolSize: null, dxfFormat: undefined,
@@ -31,7 +34,9 @@ const ownVars = (table) => Object.values(table?.entries || {}).filter((e) => e.s
 /** Etkin sekmenin durumu. H: getHost() */
 export function captureState(H, sysvars) {
   const { app, editor: ed, renderer: r } = H;
-  app.floating?.leave(); // MSPACE: sekme pafta görünümüyle bırakılır
+  app.leaveMspace?.(); // r6-pafta: sekme kâğıt alanında saklanır
+  leaveMax(app, r);
+  if (!r.layout) storeTile(r); // etkin bölmenin görünümü (VPORTS)
   return {
     app: pick(app, APP_FIELDS), editor: pick(ed, EDITOR_FIELDS), ucs: ed.ucs || null, modelUcs: ed.modelUcs ? ed.modelUcs() : ed.ucs || null,
     view: { ...r.view }, selection: new Set(r.selection), layout: r.layout || null,

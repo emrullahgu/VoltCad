@@ -6,6 +6,26 @@ import { SYSVARS } from '../src/sysvars.js';
 import * as API from '../src/ext-api.js';
 import { pathKey, neighbor, afterClose, moveTab, uniqueName, tabLabels, memoryPressure, tabShortcut } from '../src/tabs/model.js';
 import { orphanRecords, parseSession, recKey, LEGACY } from '../src/tabs/session.js';
+
+test('kurtarma kopyası ancak işlem tamamlanınca geçerli, kota hatasında önceki kopya korunur', async () => {
+  const w = world();
+  await w.open('A.vcad', null);
+  const tab = w.tabs.active, key = recKey(w.tabs.sid, tab.id);
+  tab.doc.dirty = true;
+  const put = w.idb.put;
+  w.idb.put = async () => { throw new Error('QuotaExceededError'); };
+  assert.equal(await w.tabs.writeRec(tab), false);
+  assert.equal(tab.rec, false);
+  assert.ok(w.said.includes('recfail'));
+  w.idb.put = put;
+  assert.equal(await w.tabs.writeRec(tab), true);
+  const saved = w.idb.m.get(key);
+  tab.doc.addEntities('çiz', [line(4)]);
+  w.idb.put = async () => { throw new Error('QuotaExceededError'); };
+  assert.equal(await w.tabs.writeRec(tab), false);
+  assert.equal(w.idb.m.get(key), saved);
+  assert.equal(tab.rec, true);
+});
 import { projectKeys, projectFor, storeProject, readProjects, PROJECTS_KEY } from '../src/tabs/projects.js';
 import { world, sleep, memStore, memIdb, line } from './_sekme-world.js';
 import { APP_FIELDS } from '../src/tabs/state.js';

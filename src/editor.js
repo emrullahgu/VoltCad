@@ -1,13 +1,16 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { annoIns } from './anno/insert.js'; // açıklayıcı blok
 import { currentTextStyle, textFromStyle } from './text/curstyle.js'; // r5
+import { inVp, vpTwist, modelToPaper, vpModelBox } from './layout/vp.js'; // r6-pafta
+import { regionOf, tilesOf } from './layout/region.js'; // r6-pafta
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
-import { reverseEntity, donut, entityInfo } from './modify2.js';
+import { reverseEntity, entityInfo } from './modify2.js';
 import { overkillIds, purgeInfo } from './modify.js';
 import { currentProps, colorProps } from './props/common.js'; // Ü3.6
+import { noteCurrent } from './props/current.js'; // r6: CLAYER / CECOLOR çizimle saklanır
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
@@ -37,6 +40,7 @@ import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdli
 import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
 import * as C1 from './commands/draw.js';
+import * as RC from './commands/revcloud.js';
 import * as C2 from './commands/modify.js';
 import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
@@ -100,7 +104,7 @@ export const COMMANDS = {
   I: 'insert', INSERT: 'insert', EKLE: 'insert',
   PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
   PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel', METRAJ: 'boq', BOQ: 'boq', KESIF: 'boq', DEVRE: 'circuit', LINYE: 'circuit', DEVREATA: 'circuit', RAPOR: 'elreport', HESAPRAPORU: 'elreport', ANTET: 'titleblock', TITLEBLOCK: 'titleblock',
-  IMAGE: 'image', IMAGEATTACH: 'image', RESIM: 'image', ALTLIK: 'image',
+  IMAGE: 'imageattachref', IMAGEATTACH: 'imageattachref', RESIM: 'imageattachref', ALTLIK: 'image', // r6: dosya başvurusu (src/ext/images.js); ALTLIK: gömülü
   AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
   DR: 'draworder', DRAWORDER: 'draworder',
   S: 'stretch', STRETCH: 'stretch', ESNET: 'stretch',
@@ -166,6 +170,11 @@ export function resolveCommand(cmdRaw, up = String(cmdRaw).trim().toUpperCase(),
 export const newId = newItemId; // tek sayaç: en büyük kimlik en yeni nesnedir ("Son" seçimi)
 
 export class Editor {
+  // Geçerli katman ve renk: her değişiklik belgeye not edilir (dosyaya $CLAYER / $CECOLOR olarak yazılır)
+  get currentLayer() { return this._curLayer; }
+  set currentLayer(v) { this._curLayer = v; noteCurrent(this.app?.doc || this.doc, 'layer', v); }
+  get currentColor() { return this._curColor; }
+  set currentColor(v) { this._curColor = v; noteCurrent(this.app?.doc || this.doc, 'color', v); }
   constructor(app) {
     this.app = app;
     this.r = app.renderer;
@@ -290,6 +299,7 @@ export class Editor {
       return;
     }
     if (SEL.pointerDown(this, [sx, sy], e)) { softRequest(this.r); return; } // Ü3.1: tık-tık pencerenin ikinci köşesi
+    if (!this.tool && this.app.mspaceDown?.(sx, sy)) return; // r6-pafta: MSPACE — başka pencereye tıklama onu etkinleştirir
     // seçim modu: tutamaç?
     const g = this.gripAt(sx, sy, e.pointerType === 'touch');
     if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy], shift: !!e.shiftKey }; return; }
@@ -312,7 +322,7 @@ export class Editor {
       if (d.pushView && (sx !== d.last[0] || sy !== d.last[1])) { d.pushView = false; this.pushView(); } // tıklama/çift tık yığını doldurmaz
       this.r.panBy(sx - d.last[0], sy - d.last[1]); d.last = [sx, sy]; return;
     }
-    if (d?.kind === 'zoomrt') { this.r.zoomAt(this.r.W / 2, this.r.H / 2, Math.exp((d.last[1] - sy) * 0.01)); d.last = [sx, sy]; return; }
+    if (d?.kind === 'zoomrt') { { const g = regionOf(this.r); this.r.zoomAt(g[0] + g[2] / 2, g[1] + g[3] / 2, Math.exp((d.last[1] - sy) * 0.01)); } d.last = [sx, sy]; return; }
     if (d?.kind === 'select' && d.touch && Math.hypot(sx - d.start[0], sy - d.start[1]) > 6) {
       // dokunmatik: tek parmakla sürükleme = kaydırma
       this.drag = { kind: 'pan', last: [sx, sy] };
@@ -328,6 +338,7 @@ export class Editor {
       this.drag = d.live ? d : null;
     }
     this.updateCursor(sx, sy);
+    if (this.ptTool) this.tool.onHover?.(this.cursor); // serbest çizim (SKETCH, REVCLOUD)
     SEL.pointerMove(this, [sx, sy]);
     if (!this.ptTool && !d) {
       SEL.updateHover(this, [sx, sy]); // Ü3.1: SELECTIONPREVIEW
@@ -382,19 +393,21 @@ export class Editor {
     if (this.tool) return;
     const [sx, sy] = this.local(e);
     const [wx, wy] = this.r.toWorld(sx, sy);
+    if (this.app.mspaceDblClick?.(sx, sy)) return; // r6-pafta: etkin pencerenin dışı → kâğıt alanı
     const id = this.hitTest(wx, wy, this.tol(8));
     if (id == null) {
-      const F = this.app.floating;
-      if (F ? !F.inside(wx, wy) : this.app.inLayout) this.app.mspaceAt?.(sx, sy); // AutoCAD: pencereye çift tık → MSPACE, dışına → PSPACE
+      if (this.app.inLayout) { const vp = this.viewportAt(wx, wy); if (vp && !this.app.enterMspace?.(vp)) this.app.viewportDialog?.(vp); }
       return;
     }
+    const hit = this.doc.items.get(id)?.e;
+    if (hit?.type === 'VIEWPORT') { this.app.viewportDialog?.(hit); return; }
     if (SYSVARS.get('DBLCLKEDIT') === 0 || this.app.dblClickAction?.(id)) return; // Ü5.5: CUI çift tık eylemi
     this.app.editEntity?.(id);
   }
 
   viewportAt(x, y) {
     const vps = this.r.layout?.viewports || [];
-    for (let i = vps.length - 1; i >= 0; i--) { const v = vps[i], c = v.viewportCenter; if (Math.abs(x - c.x) <= v.width / 2 && Math.abs(y - c.y) <= v.height / 2) return v; }
+    for (let i = vps.length - 1; i >= 0; i--) if (inVp(this.r.layout.paperDoc, vps[i], x, y)) return vps[i];
     return null;
   }
 
@@ -595,11 +608,12 @@ export class Editor {
 
   /** UCS simgesi: orijin görünürse orijinde, değilse sol altta */
   drawUcsIcon(ctx, r) {
-    if (this.app.inLayout && !this.ucs) return; // paftada yalnız paftanın kendi UCS'si varsa
-    const c = this.ucs, a = c?.a || 0;
-    let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [30, r.H - 70];
-    const atOrigin = c && sx > 20 && sy > 20 && sx < r.W - 60 && sy < r.H - 20;
-    if (!atOrigin) { sx = 30; sy = r.H - 70; }
+    const vis = SYSVARS.has('UCSICON') ? SYSVARS.get('UCSICON') : 3; // 1 görünür, +2 orijinde
+    if (!(vis & 1) || (this.app.inLayout && !this.ucs)) return; // paftada yalnız paftanın kendi UCS'si varsa
+    const c = this.ucs, a = (c?.a || 0) + (r.layout?.active ? vpTwist(r.layout.active.vp) : 0);
+    let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [0, 0];
+    const [gx, gy, gw, gh] = regionOf(r), atOrigin = c && (vis & 2) && sx > gx + 20 && sy > gy + 20 && sx < gx + gw - 60 && sy < gy + gh - 20; // bölge: tuval, bölme (VPORTS) ya da pencere
+    if (!atOrigin) { sx = gx + 30; sy = gy + gh - 70; }
     const L = 34, dx = Math.cos(a), dy = -Math.sin(a);
     ctx.save(); ctx.lineWidth = 1.5; ctx.font = '11px system-ui, sans-serif';
     const arrow = (vx, vy, col, lbl) => {
@@ -653,12 +667,13 @@ export class Editor {
       const it = doc.items.get(id);
       if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
+      if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const n of this.underSnap.shapes(it.e, x, y, tol)) out.push({ ...n, id, sid: `${id}:u${n.i}`, blk: true }); // r6
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
       // şekil yoksa (desteklenmeyen tür, XCLIP, sınırı aşan blok) tessellate edilmiş parçalar — kapalı/donuk katmandakiler hariç
-      const list = shapes || S.primSegsNear(it.prims.filter((p) => doc.primVisible(p)), x, y, tol, [], 400).map((sh) => ({ sh }));
+      const list = shapes || S.primSegsNear(it.prims.filter((p) => doc.primVisible(p, true)), x, y, tol, [], 400).map((sh) => ({ sh }));
       for (const en of list) {
-        if (en.layer != null && !doc.primVisible(en)) continue; // blok içi nesnenin katmanı kapalı/donuk: görünmeyen geometri yakalanmaz
+        if (en.layer != null && !doc.primVisible(en, true)) continue; // blok içi nesnenin katmanı kapalı/donuk: görünmeyen geometri yakalanmaz
         const bb = S.shapeBox(en.sh);
         if (x < bb[0] - tol || x > bb[2] + tol || y < bb[1] - tol || y > bb[3] + tol) continue;
         const c = S.closestOn(en.sh, q);
@@ -675,9 +690,10 @@ export class Editor {
       const it = doc.items.get(id);
       if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
+      if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const s of this.underSnap.points(it.e, x, y, tol, (k) => !on || on(k))) cands.push(s); // r6: PDF altlığındaki çizgiler (src/raster/pdfsnap.js)
       let over = null; // r6: INS nesnenin üzerindeyken uzaktan da önerilir (AutoCAD: yazıya ya da bloğa dokunmak yeter)
       for (const s of this.snapsOf(it)) {
-        if ((on && !on(s.k)) || (rot && s.k === 'quad') || (s.layer != null && !doc.primVisible(s))) continue;
+        if ((on && !on(s.k)) || (rot && s.k === 'quad') || (s.layer != null && !doc.primVisible(s, true))) continue;
         const d = Math.hypot(s.x - x, s.y - y) * (s.k === 'mid' ? 1.15 : 1);
         if (d < tol) cands.push({ x: s.x, y: s.y, k: s.k, d });
         else if (s.k === 'ins' && !s.nested && (over ??= this.primsHit(doc, it, x, y, tol) <= tol)) cands.push({ x: s.x, y: s.y, k: 'ins', d: S.farD(tol, d), far: true });
@@ -747,7 +763,7 @@ export class Editor {
   primsHit(doc, it, x, y, tol) {
     let bd = Infinity;
     for (const p of it.prims) {
-      if (!doc.primVisible(p)) continue;
+      if (!doc.primVisible(p, true)) continue;
       let d = Infinity;
       if (p.infinite) d = infDist(p, x, y);
       else if (p.t === 'pl') d = distToPolyline(x, y, p.pts, p.closed);
@@ -764,8 +780,9 @@ export class Editor {
 
   /** Tolerans içindeki tüm nesneler (yakından uzağa) — seçim döngüsü için */
   hitCandidates(x, y, tol, filter = null, locked = false) {
-    const all = [], pk = this._pick;
+    const all = [], pk = this._pick, ms = this.msVp();
     if (pk && pk.p[0] === x && pk.p[1] === y) [x, y] = pk.raw; // r6: yakalanan nokta değil tıklanan yer
+    if (ms && !inVp(this.r.layout.paperDoc, ms, ...modelToPaper(ms, x, y))) return all; // pencerede görünmeyen nesne seçilmez
     for (const id of this.doc.query(x - tol, y - tol, x + tol, y + tol)) {
       const it = this.doc.items.get(id);
       if (filter && !filter(it)) continue;
@@ -777,8 +794,16 @@ export class Editor {
     return all.sort((a, b) => a.d - b.d);
   }
 
+  /** MSPACE: etkin pencere (görünümü ekrandakiyle eşitlenmiş) ya da null */
+  msVp() { const a = this.r.layout?.active; if (a) this.r.paperView?.(); return a?.vp || null; }
+
   boxSelect([x0, y0, x1, y1], crossing, locked = false) {
-    const out = [];
+    const out = [], ms = this.msVp();
+    if (ms) { // yalnız pencerede görünen alan: kesişen seçim pencere kutusuna kırpılır
+      const w = vpModelBox(ms), q = [Math.max(x0, w[0]), Math.max(y0, w[1]), Math.min(x1, w[2]), Math.min(y1, w[3])];
+      if (!(q[0] < q[2] && q[1] < q[3])) return out;
+      if (crossing) [x0, y0, x1, y1] = q;
+    }
     for (const id of this.doc.query(x0, y0, x1, y1)) {
       const it = this.doc.items.get(id);
       if (!it || !this.doc.isVisible(it) || !!this.doc.isLocked(it) !== locked || itemMiss(it, x0, y0, x1, y1)) continue;
@@ -830,12 +855,12 @@ export class Editor {
     if (!pw.dash) { const nw = newerCommand(name, up); if (nw && (EXT.tools[nw] || EXT.actions[nw])) name = nw; }
     this.cancel(true);
     if (name === 'cancel') { this.cancel(); return; } // ESC takma adı: temiz durum; son komut değişmez
-    if (app.floating && ['mview', 'vpscale', 'plot', 'titleblock', 'layoutnew'].includes(name)) app.floating.leave(); // kâğıt alanı komutları
     if (app.inLayout && ['panel', 'light', 'xattach', 'image', 'hatch', 'areapick'].includes(name)) {
       app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true);
       return;
     }
-    if (!app.inLayout && ['mview', 'vpscale'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
+    if (['mview', 'vpscale', 'vpclip', 'vprotate', 'vports', 'mvsetup', 'plot', 'preview', 'pagesetup', 'titleblock', 'layoutnew'].includes(name)) app.leaveMspace?.(); // r6-pafta: kâğıt alanında çalışırlar
+    if (!app.inLayout && ['mview', 'vpscale', 'vpclip', 'vprotate', 'mvsetup'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
     const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list', 'stretch'];
     const wantsSel = needsSel.includes(name) || EXT.needsSel.has(name);
     SEL.preparePickset(this, name, wantsSel, this._selDone); // Ü3.1: PICKFIRST
@@ -894,6 +919,7 @@ export class Editor {
         this.doc.commit(t('Ters çevir'), ch); app.message(t('{length} nesnenin yönü ters çevrildi', { length: ch.length })); return;
       }
       case 'list': {
+        if (EXT.actions.listinfo) { const ids = [...this.sel]; SEL.endCommand(this); EXT.actions.listinfo(this, app, ids); return; } // bütün türler: src/ext/listcmd.js
         const lines = [];
         for (const id of [...this.sel].slice(0, 50)) { const e = this.doc.items.get(id)?.e; if (e) lines.push(...entityInfo(e, (v) => uL(this, v), { ang: (d) => uA(this, d), dir: (d) => uD(this, d), area: (v) => (isFeet(unitsOf(this.doc)) ? areaText(this.doc, v) : uL(this, v)), num: (v) => fmt(v, 4), txt: unDeg }), ''); }
         SEL.endCommand(this);
@@ -1014,7 +1040,7 @@ export class Editor {
 
   /** ZOOM Önceki için görünüm geçmişi (en çok 10) — Model ve her pafta ayrı listede (AutoCAD) */
   get viewStack() {
-    const k = this.app.floating ? 'V' + this.app.floating.index : this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : 'M';
+    const T = tilesOf(this.r), k = this.app.inLayout ? 'L' + (this.r.layout?.name ?? this.app.layoutIndex ?? 0) : this.r.layout?.active ? 'V' : T ? 'M' + T.list[T.act].box : 'M'; // r6-pafta: sıra değişse de paftanın, bölmenin (VPORTS) kendi listesi
     return ((this.viewStacks ||= {})[k] ||= []);
   }
   pushView() {
@@ -1352,18 +1378,6 @@ function drawMeasure(ctx, r, m) {
   ctx.restore();
 }
 
-function cloudVerts(x0, y0, x1, y1, arc) {
-  const corners = [[Math.min(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.max(y0, y1)], [Math.min(x0, x1), Math.max(y0, y1)]];
-  const v = [];
-  for (let i = 0; i < 4; i++) {
-    const a = corners[i], b = corners[(i + 1) % 4];
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const n = Math.max(1, Math.round(L / arc));
-    for (let k = 0; k < n; k++) v.push({ x: a[0] + ((b[0] - a[0]) * k) / n, y: a[1] + ((b[1] - a[1]) * k) / n, bulge: 0.55 });
-  }
-  return v;
-}
-
 const TOOLS = {
   pan: () => ({ prompt: t('Kaydır: sürükleyin (Esc: çıkış)') }),
   zoom: (ed) => zoomTool(ed, { linePath }), // Ü1.3: src/cmdline/zoom.js
@@ -1409,29 +1423,7 @@ const TOOLS = {
     },
   }),
 
-  cloud: (ed) => {
-    const t = {
-      prompt: i18n.t('REVİZYON BULUTU — İlk köşe'), pts: [],
-      base: () => t.pts[0],
-      onPoint(p) {
-        if (!t.pts.length) { t.pts.push(p); ed.setPrompt(i18n.t('REVİZYON BULUTU — Karşı köşe')); return; }
-        const a = t.pts[0];
-        const arc = Math.max(Math.abs(p[0] - a[0]), Math.abs(p[1] - a[1])) / 8;
-        ed.doc.addEntities(i18n.t('Revizyon bulutu'), [{ type: 'LWPOLYLINE', ...ed.markupLayer(), flag: 1, constantWidth: 0, vertices: cloudVerts(a[0], a[1], p[0], p[1], arc) }]);
-        ed.finishTool(i18n.t('Revizyon bulutu eklendi (katman: {layer})', { layer: ed.markupLayer().layer }));
-      },
-      preview(ctx, r, c) {
-        if (!t.pts.length) return;
-        const a = t.pts[0];
-        const arc = Math.max(Math.abs(c[0] - a[0]), Math.abs(c[1] - a[1])) / 8 || 1;
-        const v = cloudVerts(a[0], a[1], c[0], c[1], arc);
-        const pts = bulgePts(v, true);
-        const P = []; for (let i = 0; i < pts.length; i += 2) P.push([pts[i], pts[i + 1]]);
-        linePath(ctx, r, P);
-      },
-    };
-    return t;
-  },
+  cloud: RC.revcloudTool, donut: RC.donutTool, // src/commands/revcloud.js
 
   note: (ed) => {
     const t = {
@@ -1808,7 +1800,7 @@ const TOOLS = {
     return t;
   },
 
-  // mview (GÖRÜNÜM PENCERESİ): src/ext/layoutcli.js
+  // mview (GÖRÜNÜM PENCERESİ): src/ext/paper.js
   vpscale: (ed) => ({
     picking: true,
     prompt: t('PENCERE ÖLÇEĞİ — Görünüm penceresinin içine tıklayın'),
@@ -1817,7 +1809,7 @@ const TOOLS = {
 
   dimlin: (ed) => CD.linearDimTool(ed, false), dimal: (ed) => CD.linearDimTool(ed, true), // src/commands/dims.js
   dimrad: (ed) => CD.radialDimTool(ed, 'rad'), dimdia: (ed) => CD.radialDimTool(ed, 'dia'), dimjogged: (ed) => CD.radialDimTool(ed, 'jog'),
-  dimang: CD.angularDimTool, dimarc: CD.arcLengthDimTool, dimord: CD.ordinateDimTool, donut: CD.donutTool,
+  dimang: CD.angularDimTool, dimarc: CD.arcLengthDimTool, dimord: CD.ordinateDimTool,
 
   // matchprop (ÖZELLİK EŞLE): src/ext/geomtools.js — Ayarlar (A) seçeneği ve pencere ile hedef seçimiyle
 };
@@ -1867,6 +1859,8 @@ function suggestBlockName(doc) {
   while (doc.blocks.has('BLOK_' + i)) i++;
   return 'BLOK_' + i;
 }
+
+
 
 
 function constraintTool(ed, type) {

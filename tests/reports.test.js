@@ -321,6 +321,24 @@ test('rapor tablosu ve CSV: başlıkta birim, grup/toplam satırları, sayılar 
   assert.match(csv, /Not;"Değerler pano cetveli[^"]*; hesap/, '; içeren hücre tırnaklanır');
 });
 
+test('biçimsiz sayı sütunu: dosyaya tam değer, görünen metne 3 ondalık; küçük değer 0 olmaz', () => {
+  assert.equal(rawCell(0.0004, {}), 0.0004);
+  assert.equal(rawCell(-1.23456789, {}), -1.23456789);
+  assert.equal(rawCell(4006381333931, {}), 4006381333931);
+  assert.equal(rawCell(0.1 + 0.2, {}), 0.3);
+  assert.equal(rawCell(0.0004, { fmt: 'num:4' }), 0.0004);
+  assert.equal(rawCell(0.0004, { fmt: 'num' }), 0);
+  assert.equal(rawCell(NaN, {}), '');
+  assert.equal(formatCell(1.23456, {}), '1,235');
+  const { form: f } = tableReport([['Ad', 'Değer'], ['a', 0.1]], { title: 'X' });
+  f.columns[1].fmt = ''; f.totals = { fields: ['c1'], count: false, label: 'Toplam' };
+  const vals = [0.0004, 0.0003, 0.1, 0.2, -0.3];
+  const rep = buildReport(f, { table: vals.map((v) => ({ c0: 'a', c1: v })) });
+  assert.deepEqual(rep.items.filter((i) => i.type === 'row').map((i) => i.raw[1]), vals);
+  assert.equal(rep.items.find((i) => i.type !== 'row').raw[1], 0.0007); // ikili artık yok, küçük değer kaybolmaz
+  assert.match(reportCsv(rep), /a;0,0004\r\n/);
+});
+
 test('içe aktarılan tablo → rapor; revizyonlar tablodan (başlıklı / başlıksız)', () => {
   const { form: f, table } = tableReport([['Kalem', 'Miktar'], ['Kablo', 12.5], ['Buat', 3]], { title: 'LİSTE' });
   const rep = buildReport(f, { table });

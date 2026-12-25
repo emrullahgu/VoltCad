@@ -12,10 +12,11 @@ const MAIN = [
   { key: 'Properties', tr: 'Özellikler', id: 'props' }, { key: 'Select objects', tr: 'Nesne seç', id: 'select' }, { key: 'Advanced', tr: 'Gelişmiş', id: 'adv' },
   { key: 'DRaw order', tr: 'Çizim sırası', id: 'order' }, { key: 'Origin', tr: 'Orijin', id: 'origin' }, { key: 'LAyer', tr: 'Katman', id: 'layer' }, { key: 'Undo', tr: 'geriaL', id: 'undo' },
 ];
-const ADV = [{ key: 'Island detection', tr: 'Ada algılama', id: 'island' }, { key: 'Associative', tr: 'İlişkili', id: 'assoc' }, { key: 'Gap tolerance', tr: 'Boşluk toleransı', id: 'gap' }, { key: 'separate Hatches', tr: 'aYrı taramalar', id: 'sep' }];
+// Türkçe kısaltmalar AutoCAD harflerini (I A G H; N B F H D) gölgelememeli
+const ADV = [{ key: 'Island detection', tr: 'aDa algılama', id: 'island' }, { key: 'Associative', tr: 'iLişkili', id: 'assoc' }, { key: 'Gap tolerance', tr: 'Boşluk toleransı', id: 'gap' }, { key: 'separate Hatches', tr: 'aYrı taramalar', id: 'sep' }];
 const YN = [{ key: 'Yes', tr: 'Evet', id: 'yes' }, { key: 'No', tr: 'Hayır', id: 'no' }];
 const STYLE = [{ key: 'Normal', tr: 'Normal', id: 0 }, { key: 'Outer', tr: 'Dış', id: 1 }, { key: 'Ignore', tr: 'Yoksay', id: 2 }];
-const ORDER = [{ key: 'Do not assign', tr: 'Atama', id: 0 }, { key: 'Send to back', tr: 'arkayaGönder', id: 1 }, { key: 'Bring to front', tr: 'Öne getir', id: 2 }, { key: 'send beHind boundary', tr: 'sınırın arKasına', id: 3 }, { key: 'bring in front of bounDary', tr: 'sınırın önÜne', id: 4 }];
+const ORDER = [{ key: 'do Not assign', tr: 'Atama', id: 0 }, { key: 'send to Back', tr: 'arkayaGönder', id: 1 }, { key: 'bring to Front', tr: 'Öne getir', id: 2 }, { key: 'send beHind boundary', tr: 'sınırın arKasına', id: 3 }, { key: 'bring in front of bounDary', tr: 'sınırın önÜne', id: 4 }];
 
 registerCommand(['-HATCH', '-H', '-BHATCH', '-TARA'], 'hatchcl');
 registerTool('hatchcl', (ed) => {

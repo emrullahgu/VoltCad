@@ -1,6 +1,6 @@
 // 3B görünümde seçim ve nokta verme (docs/features/model3d.md). Komut yokken ya da "Nesneleri seçin" isteminde tıklama nesneyi
 // seçer (Shift: çıkarır); komut nokta istiyorsa tıklama imlece en yakın 3B köşeyi (12 px) x, y, z olarak verir.
-import * as THREE from 'three';
+import { THREE } from '../three-late.js';
 import { registerView3DAddon, getHost } from '../ext-api.js';
 import { pickVertex } from '../model3d.js';
 import { keepsPoint } from '../section3d.js';

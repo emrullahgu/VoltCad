@@ -26,6 +26,7 @@ import { runUnbalanced } from './unbalrun.js';
 import { VD_REFS } from './loadflow.js';
 import { modePages, layerHex } from './views.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { csvRow, csvCellQ } from '../csvout.js';
 
 export const WIZ_VERSION = 1;
 export const WIZ_KEY = 'agtasarim';
@@ -329,9 +330,8 @@ export function reportLines(rep) {
 }
 /** Rapor CSV (iki sütun: Bölüm; Sonuç) */
 export function reportCsv(rep, { title = tOut('AGTASARIM raporu') } = {}) {
-  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [[title], [], [tOut('Bölüm'), tOut('Sonuç')], ...reportLines(rep).map((l) => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i), l.slice(i + 1).trim()] : ['', l]; })];
-  return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 // ---------------------------------------------------------------- çizim işlemleri (applyOps)

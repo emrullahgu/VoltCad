@@ -14,6 +14,7 @@ import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, E
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
 import { EARTHING, FUSE_FACTORS } from '../pv/dcprotect.js';
 import { t as tUi, tOut as tOutDoc } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
+import { toOut, pctOut } from '../i18nout.js';
 import { UP_MARGIN, NEAR_LIMIT_M, UW_KV } from '../pv/spd.js';
 import { buildPvSld, SLD_LAYERS, SLD_LAYER_COLORS } from '../pv/sld.js';
 import { trReportModel, trReportPdf, META_FIELDS, TR_CHECKLIST } from '../pv/trreport.js';
@@ -71,7 +72,7 @@ export function elecResult(design, cfg = null) {
 }
 
 // ---------------- görünüm ----------------
-const SEV_STYLE = { ok: 'color:#2e9d57', info: 'color:var(--muted)', unchecked: 'color:#7a6fb0', warning: 'color:#c98a00', error: 'color:#c0392b' };
+const SEV_STYLE = { ok: 'color:var(--ok)', info: 'color:var(--muted)', unchecked: 'color:var(--unchecked)', warning: 'color:var(--warn)', error: 'color:var(--danger)' };
 const SEV_MARK = { ok: '✓', info: 'ℹ', unchecked: '?', warning: '⚠', error: '✗' };
 const NOTE = N_('Ön tasarım denetimi: IEC 62548-1:2023, IEC 60364-7-712:2017, IEC 61643-32 ve IEC 62305-3 esas alınmıştır; madde numaraları, gPV çarpanları ({lo} / {hi}) ve EN 50618 kablo akım taşıma verisi lisanslı metinden / üretici veri sayfasından doğrulanmalıdır. Ters akım ölçütünde Np paralel string sayısıdır. Up ≤ {margin}·Uw, {near} m kuralı. Bu hesap onaylı tasarım hesabının yerine geçmez.');
 /** NOTE yer tutucuları; fmtFn: arayüzde fmtNum, çıktıda fmtNumOut */
@@ -308,15 +309,15 @@ export function reportSection(D, ctx = {}) {
     if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV DC ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
     D.kv([
       [tOut('Dizi'), tnOut('{earthing}; {n} evirici; {p} kWp', r.totals.nInv, { earthing: EARTHING[r.cfg.earthing] && tOutDoc(EARTHING[r.cfg.earthing]), p: r.totals.Pdc_W == null ? '—' : f(r.totals.Pdc_W / 1000) })],
-      [tOut('DC kablo kaybı'), `${f(r.totals.loss_W, 0)} W (%${f(r.totals.loss_pct)})`],
-      [tOut('AC çıkışı'), `${r.ac.label}, In ${f(r.ac.In, 0)} A, ΔU %${f(r.ac.vd)}`],
+      [tOut('DC kablo kaybı'), `${f(r.totals.loss_W, 0)} W (${pctOut(f(r.totals.loss_pct))})`],
+      [tOut('AC çıkışı'), `${r.ac.label}, In ${f(r.ac.In, 0)} A, ΔU ${pctOut(f(r.ac.vd))}`],
     ], 8.5, 34);
     D.table([{ t: tOut('Kod'), w: 16 }, { t: tOut('Denetim'), w: 70 }, { t: tOut('Durum'), w: 14 }],
       r.checks.map((k) => ({ cells: [k.code, k.message, k.ok === true ? tOut('uygun') : k.ok === null ? tOut('denetlenmedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[k.ok === true ? 'ok' : k.severity]] })), { pt: 7.2 });
     D.para(tOut('Sonuç: {v}', { v: elecVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? PDF_SEV.ok : r.ok === false ? BAD : PDF_SEV.unchecked });
     if (r.ok == null) ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: elecVerdict(r, { out: true }) }));
     for (const k of r.checks) if (k.ok === false && k.severity === 'error') ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: k.message }));
-    for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: n }), 7.6, { color: WARNC, gap: 0.3 });
+    for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: toOut(n) }), 7.6, { color: WARNC, gap: 0.3 });
     D.para(tOut(NOTE, noteParams(fmtNumOut)), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

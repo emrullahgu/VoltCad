@@ -2,7 +2,7 @@
 // DOM yok. Kayıt: src/ext/geomtools.js (WIPEOUT ile birlikte). Belge: docs/features/resimler.md
 // Nesne düzeni: kök sözlük → ACAD_IMAGE_DICT → IMAGEDEF (yol, piksel boyutu; reaktörleri: sözlük + her resmin IMAGEDEF_REACTOR'ı);
 // IMAGE 340 → IMAGEDEF, 360 → IMAGEDEF_REACTOR (sahibi IMAGE). Çerçeve ayarı: kök → ACAD_IMAGE_VARS → RASTERVARIABLES.
-import { validImage, imgOrigin, imgU, imgV, clipPixels, clipOn, clipInverted, keyholePath, isRaster, isSpaceBlock } from './image.js';
+import { validImage, imgOrigin, imgU, imgV, clipPixels, clipOn, clipInverted, keyholePath, isImageRef as isRaster, isSpaceBlock } from './image.js';
 
 const states = new WeakMap(); // yazım bağlamı → durum
 const up = (s) => String(s ?? '').trim().toUpperCase();

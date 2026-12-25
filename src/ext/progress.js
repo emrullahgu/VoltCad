@@ -6,6 +6,7 @@
 //   PROGRESSMEASURE, HAKEDISOLC                 seçili nesnelerden ölçüm satırı (uzunluk / adet / alan) ekler
 //   PROGRESSXLSX, HAKEDISXLSX                   formüllü XLSX (sözleşme, dönemler, ataşman, fiyat farkı, icmal, metraj farkı)
 //   PROGRESSPDF, HAKEDISPDF                     PDF
+//   PROGRESSWORD, HAKEDISWORD                   Word (.docx)
 //   PROGRESSCSV, HAKEDISCSV                     CSV (Excel)
 //   QTYDIFF, METRAJFARKI                        revizyon metraj farkı (sözleşme keşfi / sürüm / .vcad dosyası ↔ güncel çizim)
 // Veri: proje kapsamlı project.ext.progress (.vcad ve tarayıcıda saklanır). Yasal oran yoktur; kesinti/KDV/fiyat farkı şablonu
@@ -25,6 +26,7 @@ import { newId } from '../progress/contract.js';
 import { normalizeState as normalizeCost, defaultState as defaultCost, costQuantities, computeCost } from '../boqcost.js';
 import { toCsv, unitLabel } from '../prices.js';
 import { XLSX_MIME } from '../xlsx.js';
+import { DocxDoc, DOCX_MIME } from '../docx.js';
 import { ensureUid } from '../uid.js';
 import { docFromNative, panelsOfNative } from '../compare.js';
 import { decodeVcad, vcadInput } from '../vcadfile.js';
@@ -76,6 +78,7 @@ registerCommand(['PROGRESSPERIOD', 'HAKEDISDONEM', 'HAKEDİŞDÖNEM'], 'progress
 registerCommand(['PROGRESSMEASURE', 'HAKEDISOLC', 'HAKEDİŞÖLÇ'], 'progressmeasure');
 registerCommand(['PROGRESSXLSX', 'HAKEDISXLSX', 'HAKEDİŞXLSX'], 'progressxlsx');
 registerCommand(['PROGRESSPDF', 'HAKEDISPDF', 'HAKEDİŞPDF'], 'progresspdf');
+registerCommand(['PROGRESSWORD', 'HAKEDISWORD', 'HAKEDİŞWORD'], 'progressword');
 registerCommand(['PROGRESSCSV', 'HAKEDISCSV', 'HAKEDİŞCSV'], 'progresscsv');
 registerCommand(['QTYDIFF', 'METRAJFARKI', 'METRAJFARK'], 'qtydiff');
 registerAction('progress', () => showTab());
@@ -84,11 +87,13 @@ registerAction('progressperiod', () => { addPeriod(); showTab(); });
 registerAction('progressmeasure', (ed) => { measureSelectionDialog(ed).catch((err) => toast(err.message, true)); });
 registerAction('progressxlsx', () => { exportXlsx().catch((err) => toast(t('XLSX yazılamadı: {message}', { message: err.message }), true)); });
 registerAction('progresspdf', () => { exportPdf().catch((err) => toast(t('PDF yazılamadı: {message}', { message: err.message }), true)); });
+registerAction('progressword', () => exportPdf('docx').catch((err) => toast(err.message, true)));
 registerAction('progresscsv', () => { exportCsv().catch((err) => toast(t('CSV yazılamadı: {message}', { message: err.message }), true)); });
 registerAction('qtydiff', () => { UI.tab = 'diff'; showTab(); });
 registerMenuItem({ label: t('Hak ediş (dönem / miktar / icmal) — HAKEDIS'), kbd: 'HAKEDIS', run: () => showTab() });
 registerExportItem({ label: t('Hak ediş (formüllü XLSX)…'), kbd: 'HAKEDISXLSX', run: () => exportXlsx().catch((err) => toast(err.message, true)) });
 registerExportItem({ label: t('Hak ediş (PDF)…'), kbd: 'HAKEDISPDF', run: () => exportPdf().catch((err) => toast(err.message, true)) });
+registerExportItem({ label: t('Hak ediş (Word)…'), kbd: 'HAKEDISWORD', run: () => exportPdf('docx').catch((err) => toast(err.message, true)) });
 registerTab({ key: PROGRESS_KEY, label: t('Hak ediş'), render: (el) => { try { render(el); } catch (err) { console.warn('Hak ediş sekmesi', err); el.textContent = t('Hak ediş sekmesi çizilemedi: {message}', { message: err.message }); } } });
 
 let panelEl = null;
@@ -195,14 +200,15 @@ async function exportXlsx() {
   const p = st.periods[idx];
   await H.saveBlob(`${baseName()}_hakedis${p ? `_${p.no}` : ''}.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
 }
-async function exportPdf() {
+async function exportPdf(kind = 'pdf') {
   const H = getHost();
   const st = progressState();
   if (!st.contract.items.length) { toast(t('Sözleşme keşfi yok (HAKEDISKESIF)'), true); return; }
   const res = computeAll(st);
   const idx = periodIndex(st);
-  const bytes = await buildProgressPdf(st, res, idx, { diff: diffForExport(st) });
+  const bytes = await buildProgressPdf(st, res, idx, { diff: diffForExport(st), Doc: kind === 'docx' ? DocxDoc : undefined });
   const p = st.periods[idx];
+  if (kind === 'docx') { await H.saveBlob(`${baseName()}_hakedis${p ? `_${p.no}` : ''}.docx`, new Blob([bytes], { type: DOCX_MIME }), DOCX_MIME, [{ name: t('Word belgesi'), extensions: ['docx'] }]); return; }
   await H.saveBlob(`${baseName()}_hakedis${p ? `_${p.no}` : ''}.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
 }
 async function exportCsv() {
@@ -307,6 +313,7 @@ function render(el) {
     btn(t('Yeni dönem'), t('Yeni hak ediş dönemi — HAKEDISDONEM'), () => addPeriod(), C.items.length && !st.periods.length ? 'btn small primary' : 'btn small'),
     btn('XLSX', t('Formüllü Excel çalışma kitabı — HAKEDISXLSX'), () => exportXlsx().catch((err) => toast(err.message, true))),
     btn('PDF', 'HAKEDISPDF', () => exportPdf().catch((err) => toast(err.message, true))),
+    btn('Word', 'HAKEDISWORD', () => exportPdf('docx').catch((err) => toast(err.message, true))),
     btn('CSV', 'HAKEDISCSV', () => exportCsv().catch((err) => toast(err.message, true))),
     h('label', { class: 'chk', title: t('Elektrik hesap raporuna (RAPOR) hak ediş icmali bölümü ekler') }, h('input', { type: 'checkbox', checked: !!st.report, onchange: (e) => set(() => { st.report = e.target.checked; }) }), t('Rapora ekle')));
 

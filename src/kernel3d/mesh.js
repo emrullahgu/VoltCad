@@ -8,7 +8,8 @@
 //   box / cylinder / extrudeRings / revolveRing       ilkel katılar ve profil katıları (su geçirmez üretilir)
 //   featureEdges / polyfaceChunks / xfMesh            plan çizimi, DXF POLYFACE parçaları, 2B afin dönüşüm (_xf)
 import { deflateSync, inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
-import { ShapeUtils, Vector2 } from 'three';
+import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'; // yalnız üçgenleyici: three.js'in tamamı ilk yüklemeye girmez
+import { Vector2 } from 'three/src/math/Vector2.js';
 import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
 import { N_ } from '../i18n.js';
 

@@ -28,6 +28,8 @@ import { msPrepare, motorsOf, transientSources, theveninZ } from './motorstart.j
 import { busSk } from './loadflow.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
@@ -729,7 +731,6 @@ export function decimate(samples, n = 400) {
   for (const k of Object.keys(samples)) out[k] = ids.map((i) => samples[k][i]);
   return out;
 }
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 export const MD_STATUS = { ok: t('tamamlandı'), stall: t('DURDU'), noStart: t('DÖNMÜYOR'), timeout: t('ZAMAN AŞIMI'), notConverged: t('YAKINSAMADI') };
 /** MD_STATUS — CSV / PDF'e yazılan biçim (çıktı dili) */
@@ -747,7 +748,7 @@ export function mdStatusOut(k) {
 export function motorDynCsv(D, { points = 500 } = {}) {
   const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${D.settings.dt} s`, tOut('son hız = {v1} % ns', { v1: D.settings.endFrac * 100 })], []];
   rows.push([tOut('Motor'), tOut('Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', tOut('ns d/dk'), tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A']);
-  for (const r of D.results) rows.push([r.name, r.key, r.methodLabel, r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdStatusOut(r.sim.status), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1)]);
+  for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdStatusOut(r.sim.status), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1)]);
   for (const r of D.results) {
     if (!r.sim.samples?.t?.length) continue;
     rows.push([]);
@@ -757,8 +758,8 @@ export function motorDynCsv(D, { points = 500 } = {}) {
     for (let i = 0; i < S.t.length; i++) rows.push([fx(S.t[i], 4), fx(S.n[i], 1), fx(S.s[i], 4), fx(S.T[i], 2), fx(S.TL[i], 2), fx(S.I[i], 2), fx(S.U[i], 3), fx(S.Um[i], 3)]);
   }
   rows.push([]);
-  for (const i of D.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  for (const i of D.issues) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 
 export const MD_RULES = {

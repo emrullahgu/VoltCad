@@ -177,7 +177,7 @@ test('kaynak: .vcad dosyası ve DWG/DXF ayrıştırıcı verisi; sürüm deposu'
   H.editor.run('-KARSILASTIR');
   H.editor.tool.onValue('V');
   H.editor.tool.onValue('Sürüm 1');
-  await flush(60);
+  await waitFor(() => S.src?.kind === 'version' && S.res);
   assert.equal(S.src?.kind, 'version');
   assert.equal(S.res.stats.deleted, 1, 'sürümde olup şimdi olmayan nesne');
 });

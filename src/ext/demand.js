@@ -200,7 +200,7 @@ export async function importProfileFlow(text = null) {
 // ---------------- sekme ----------------
 let panelEl = null;
 let viewId = null;
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 const NOTE_SRC = N_('Talep gücü = Σ (sınıf kurulu gücü × sınıf kuralı); kurallar: sabit katsayı, adede göre, yük kademeli (ilk X kW/kVA × k1, kalan × k2), en büyük motor (en büyük × kE + diğerleri × k). Görünür güç panel.js kabulüyle aritmetik toplanır (S = Σ P/cosφ). Tali pano besleme satırları "Tali pano beslemesi" sınıfıdır (alt panonun talep gücüyle; adet = alt panonun "Adet" alanı). Profil seçilmemiş panoda Pt = Pk · ks (eski davranış). Etkin katsayı k = Pt/Pk yük akışında (YUKAKISI) bara girişine ve kayıp raporunda pano besleme akımına uygulanır. Katsayılar mühendislik varsayımıdır; nihai değerleri yetkili mühendis ve EDAŞ belirler. ');
 /** Açıklama notu: arayüzde t, raporda tOut (REFS.tr veri modülünden gelir) */
 const noteText = (tr = t) => tr(NOTE_SRC) + REFS.tr + '.';

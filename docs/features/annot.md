@@ -98,7 +98,7 @@ Kurgusal VoltCAD tasarımı (birim yarıçap): daire, yatay ayırıcı, üstte `
 - Bağlanabilir hedefler: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE (2B, 3B köşe), POINT, INSERT, ELLIPSE (merkez). Yaylı polyline parçasında 'yakın' (nea) desteklenmez (uç/orta kullanılır); spline ve blok içi nesneler bağlanmaz.
 - Kopuk ölçü kendiliğinden yeniden bağlanmaz (DIMREASSOCIATE gerekir).
 - AutoCAD'e ilişki aktarılmaz (ACAD_DIMASSOC yazılmaz); AutoCAD ölçüleri ilişkisiz görür.
-- MLEADER yazı genişliği ekranda Arial ölçüsüyle tahmin edilir; sol yana yazılan notta başka programlar yazıyı kendi yazı tipine göre birkaç birim kaydırabilir. Annotative ölçek desteklenmez (Dalga 4).
+- MLEADER yazı genişliği ekranda Arial ölçüsüyle tahmin edilir; sol yana yazılan notta başka programlar yazıyı kendi yazı tipine göre birkaç birim kaydırabilir. Ek açıklama ölçeği: [annoscale.md](annoscale.md).
 - Dosyadan okunan, içerik bloğu döndürülmüş ya da eşit ölçeksiz MLEADER yalnız taşınır / döndürülür. Alan (FIELD), ek açıklama ölçeği ve DIMBREAK boşluğu MLEADER'da yoktur. Kılavuz çizgi tipi stilde seçilmez (Bloktan).
 - MLEADER yazısının renkli zemini DXF'e çizim zemini olarak yazılır. Yazılan MULTILEADER AutoCAD'de açılarak doğrulanmadı; LibreDWG ile geri okunur.
 - Devre balonu değerleri yerleştirme anındaki proje verisinden önerilir; devre kesiti sonradan değişirse balon kendiliğinden güncellenmez.

@@ -38,7 +38,9 @@ test('tam yeniden yazım: varlık alanları, köşe tutamaçları ve verileri ko
   assert.deepEqual(d.filter((l) => !/^SPLINE \w+ 70|^VIEWPORT \w+: yok/.test(l)), []);
   // ikinci tur değişiklik üretmez
   const t2 = save(open(t), { patch: false });
-  assert.deepEqual(fark(t, t2), []);
+  // (r6/pafta: boş pafta da artık korunur; yalnız onun genel penceresi her yazımda yeni tutamaç alır)
+  assert.deepEqual(fark(t, t2).filter((l) => !/^VIEWPORT \w+: yok/.test(l)), []);
+  assert.equal(open(t2).layouts.length, open(txt).layouts.length);
 });
 
 test('62 olmadan 420: gerçek renk (yalnız gerçek renk yazan araçlar)', () => {

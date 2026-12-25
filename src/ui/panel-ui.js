@@ -12,6 +12,7 @@ import { rowDataProblem } from '../rules/panel-rows.js';
 import { icnStatus, icnWhy, loopMissText } from '../rules/panel-level.js';
 import { t, tOut, tn, fmtNum, numLocale } from '../i18n.js';
 import { transformerIssue } from '../sc60909.js';
+import { todayIso } from '../i18nout.js';
 
 /**
  * Bağlam (main.js): {project (get), current (get/set), save(), setProject(p), projectResult(pn), descendants(name),
@@ -21,7 +22,7 @@ let C = null;
 export function initPanelUI(ctx) { C = ctx; }
 
 /** Denetlenemeyen sonuç rengi (ne uygun ne uygun değil) */
-const UNK = 'color:#d29922';
+const UNK = 'color:var(--unchecked)';
 const H = () => getHost();
 const h = (...a) => H().h(...a);
 const $ = (q) => H().$(q);
@@ -83,6 +84,17 @@ export function tccDialog(pn, r, row) {
   }).then(() => { dlg.classList.remove('wide'); setTimeout(panelDialog, 0); });
 }
 
+/** Metraj belgesi: XLSX / PDF / Word */
+async function saveBoq(b, kind) {
+  try {
+    const R = await import('../boqreport.js'), m = C.project.meta || {}, base = (app.fileName || 'metraj').replace(/\.[^.]+$/, '');
+    const o = { project: m.project || '', location: m.location || '', author: m.author || '', date: m.date || todayIso(), drawing: app.fileName || '' };
+    const mime = kind === 'pdf' ? 'application/pdf' : `application/vnd.openxmlformats-officedocument.${kind === 'xlsx' ? 'spreadsheetml.sheet' : 'wordprocessingml.document'}`;
+    const data = kind === 'xlsx' ? R.boqXlsx(b) : await R.boqDocument(b, { ...o, Doc: kind === 'docx' ? (await import('../docx.js')).DocxDoc : undefined });
+    await C.saveBlob(`${base}_metraj.${kind}`, new Blob([data], { type: mime }), mime, [{ name: { xlsx: t('Excel çalışma kitabı'), docx: t('Word belgesi') }[kind] || 'PDF', extensions: [kind] }]);
+  } catch (err) { H().toast(t('Rapor oluşturulamadı: {msg}', { msg: err.message }), true); }
+}
+
 export function boqDialog() {
   let b;
   try { b = projectBoq(C.project.list, doc, C.project.source); } catch (err) { toast(t('Pano hesabı yapılamadı: {msg}', { msg: err.message }), true); return; }
@@ -101,6 +113,7 @@ export function boqDialog() {
       ...b.notes.map((n) => h('p', { class: 'note' }, n)),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => C.saveBlob('metraj.csv', boqCsv(b), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'CSV (Excel)'),
+        ...[['Excel', 'xlsx'], ['PDF', 'pdf'], ['Word', 'docx']].map(([l, k]) => h('button', { class: 'btn', type: 'button', onclick: () => saveBoq(b, k) }, l)),
         h('button', { class: 'btn', type: 'button', title: t('Poz, birim fiyat, fire payı — canlı maliyet sekmesi (MALIYET)'), onclick: () => { resolve(null); close(); editor.run('boqcost'); } }, t('Maliyet…')),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
@@ -172,8 +185,8 @@ export function panelDialog() {
         c.inSel.style.borderColor = row.warnIn ? 'var(--danger)' : '';
         c.cumCell.replaceChildren(row.cum == null ? '—' : h('span', { class: row.limT != null ? ((row.cumMax ?? row.cum) <= row.limT + 1e-9 ? 'ok' : 'bad') : '', title: t('Kaynaktan bu devrenin sonuna toplam gerilim düşümü: pano girişi %{cumFeed} + devre %{pct}{limit}', { cumFeed: fmt(r.cumFeed, 2), pct: fmt(row.pct, 2), limit: row.limT != null ? t(' (sınır %{limT})', { limT: fmt(row.limT, 1) }) : t(' (Σ sınırı yok: besleme şeklini seçin)') }) }, fmt(row.cum, 2)));
         c.zCell.replaceChildren(row.IzC == null ? h('span', { class: row.needIz ? 'bad' : '', title: row.needIzWhy ? t('{needIzWhy}: Iz alanını elle girin', { needIzWhy: row.needIzWhy }) : t('Iz alanını elle girin') }, row.needIz ? t('elle!') : '—') : h('span', { class: row.okIz ? 'ok' : row.okIz === false ? 'bad' : '', style: row.okIz == null ? UNK : '', title: `Iz ${fmt(row.Iz, 1)} A × kθ ${fmt(row.kt, 2)} × kg ${fmt(row.kg, 2)} (${row.ins}, ${row.method})${row.okIz ? '' : row.okIz == null ? ' — ' + t('Kontrol edilemedi') : t(' — In ≤ Iz\' için en az {Sin} mm²', { Sin: row.Sin ?? '?' })}` }, fmt(row.IzC, 1) + (row.okIz == null ? ' ?' : '')));
-        c.sCell.replaceChildren(row.sel ? h('button', { class: 'btn small', type: 'button', style: `color:${row.sel.level === 'tam' ? 'var(--ok,#3fb950)' : row.sel.level === 'yok' ? 'var(--danger,#f85149)' : '#d29922'}`, title: t('Ana şalter {dev}{main} A ile: {level}{overlap} — tıklayın: zaman–akım grafiği', { dev: pn.mainKind === 'MCCB' ? 'MCCB' : (pn.mainCurve || 'C'), main: r.main, level: levelText(row.sel), overlap: row.sel.overload ? '' : t('; aşırı yük bantları örtüşüyor') }), onclick: () => { resolve(null); close(); setTimeout(() => tccDialog(pn, r, row), 0); } }, row.sel.level === 'tam' ? '✓' : row.sel.level === 'yok' ? '✗' : '~') : '—');
-        c.lCell.replaceChildren(row.loop?.tt ? h('span', { class: row.loop.ok ? 'ok' : 'bad', title: `TT: RA·IΔn = ${fmt(row.loop.Ra, 1)} Ω × ${fmt(row.loop.IdN / 1000, 3)} A = ${fmt(row.loop.V, 1)} V ${row.loop.ok ? '≤' : '>'} 50 V` }, 'TT K') : row.loop ? h('span', { class: row.loop.ok ? 'ok' : row.loop.viaRcd ? '' : 'bad', style: row.loop.viaRcd ? 'color:#d29922' : '', title: t('Zs = {Zs} Ω, Ia = {Ia} A, I"k1min = {Ikmin} A, en büyük boy (MCB) {Lmax} m{rcd}', { Zs: fmt(row.loop.Zs, 3), Ia: fmt(row.loop.Ia, 0), Ikmin: fmt(row.loop.Ikmin, 0), Lmax: fmt(row.loop.Lmax, 0), rcd: row.loop.viaRcd ? t(' — MCB yetmez; {rcd} KAK ile sağlanır (yalnız TN-S)', { rcd: rcdLabel(row) }) : '' }) }, fmt(row.loop.Zs, 2) + (row.loop.viaRcd ? ' K' : '')) : h('span', { style: UNK, title: row.loopMiss ? t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText(row.loopMiss, t) }) : '' }, row.loopMiss ? '?' : '—'));
+        c.sCell.replaceChildren(row.sel ? h('button', { class: 'btn small', type: 'button', style: `color:${row.sel.level === 'tam' ? 'var(--ok,#3fb950)' : row.sel.level === 'yok' ? 'var(--danger,#f85149)' : 'var(--warn)'}`, title: t('Ana şalter {dev}{main} A ile: {level}{overlap} — tıklayın: zaman–akım grafiği', { dev: pn.mainKind === 'MCCB' ? 'MCCB' : (pn.mainCurve || 'C'), main: r.main, level: levelText(row.sel), overlap: row.sel.overload ? '' : t('; aşırı yük bantları örtüşüyor') }), onclick: () => { resolve(null); close(); setTimeout(() => tccDialog(pn, r, row), 0); } }, row.sel.level === 'tam' ? '✓' : row.sel.level === 'yok' ? '✗' : '~') : '—');
+        c.lCell.replaceChildren(row.loop?.tt ? h('span', { class: row.loop.ok ? 'ok' : 'bad', title: `TT: RA·IΔn = ${fmt(row.loop.Ra, 1)} Ω × ${fmt(row.loop.IdN / 1000, 3)} A = ${fmt(row.loop.V, 1)} V ${row.loop.ok ? '≤' : '>'} 50 V` }, 'TT K') : row.loop ? h('span', { class: row.loop.ok ? 'ok' : row.loop.viaRcd ? '' : 'bad', style: row.loop.viaRcd ? 'color:var(--warn)' : '', title: t('Zs = {Zs} Ω, Ia = {Ia} A, I"k1min = {Ikmin} A, en büyük boy (MCB) {Lmax} m{rcd}', { Zs: fmt(row.loop.Zs, 3), Ia: fmt(row.loop.Ia, 0), Ikmin: fmt(row.loop.Ikmin, 0), Lmax: fmt(row.loop.Lmax, 0), rcd: row.loop.viaRcd ? t(' — MCB yetmez; {rcd} KAK ile sağlanır (yalnız TN-S)', { rcd: rcdLabel(row) }) : '' }) }, fmt(row.loop.Zs, 2) + (row.loop.viaRcd ? ' K' : '')) : h('span', { style: UNK, title: row.loopMiss ? t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText(row.loopMiss, t) }) : '' }, row.loopMiss ? '?' : '—'));
       });
       const names = C.project.list.map((p) => p.name), dup = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))];
       sumBox.replaceChildren(
@@ -198,7 +211,7 @@ export function panelDialog() {
             bad.length ? h('div', { class: 'bad' }, t('Uygun olmayan devreler:'), ...lst(bad, isBadIssue)) : '',
             unk.length || ps.level.length ? h('div', { style: UNK }, t('Kontrol edilemeyen ya da sağlanmayan koşullar:'), ...lst(unk, (i) => i.unk), ...ps.level.map((q) => h('div', { class: q.bad ? 'bad' : '', style: 'padding-left:10px' }, q.text))) : '',
             ps.status === 'empty' ? h('div', { style: UNK }, t('Panoda devre yok: denetim yapılmadı')) : ps.status !== 'ok' ? '' : h('div', { class: 'ok' }, t('Tüm devreler: In ≥ Ib, In ≤ Iz′, devre türüne göre %e ve Σ%e sınırı, KAK ek koruma') + t(', otomatik kesme') + ` [${sysText(r, t)}]` + (r.rows.some((x) => x.motor) ? t(', motor kalkışı') : '') + t(' sağlanıyor')),
-            warn.length ? h('div', { style: 'color:#d29922' }, t('Uyarılar:'), ...lst(warn, (i) => i.warn && !i.unk)) : '');
+            warn.length ? h('div', { style: 'color:var(--warn)' }, t('Uyarılar:'), ...lst(warn, (i) => i.warn && !i.unk)) : '');
         })());
       C.save();
     }

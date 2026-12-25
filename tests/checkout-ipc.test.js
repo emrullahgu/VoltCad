@@ -124,6 +124,9 @@ test('kilit IPC: güvenilir yol, başkasının kilidi, kaydetme koruması, bıra
   M.ctl.chosen = theirs;
   assert.equal(await H['save-file']({}, { defaultName: 'b.dxf', data: 'BASKA', avoid: [theirs, 5, null] }), null);
   assert.equal(fs.readFileSync(theirs, 'utf8'), 'YENI'); assert.match(M.ctl.msgs.at(-1).message, /başka bir sekmede açık/);
+  // r6: hasarlı okunan özgün dosya pencerede seçilse de üzerine yazılmaz
+  assert.equal(await H['save-file']({}, { defaultName: 'b.dxf', data: 'BASKA', keep: theirs }), null);
+  assert.equal(fs.readFileSync(theirs, 'utf8'), 'YENI'); assert.match(M.ctl.msgs.at(-1).message, /tek kopya/);
   M.ctl.chosen = null;
 
   // 6) bayat kilit (kalp atışı eski) → state 'stale'

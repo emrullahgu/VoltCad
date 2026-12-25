@@ -298,14 +298,19 @@ test('XRECORD: tutamaçsız girdiler (libredwg) dizin kaydıyla eşlenir; sayı 
   assert.equal(noLt.mask & LS.LTYPE, 0);
 });
 
-test('LS_PROPS: çizdir bayrağı maskede yok ama 90 kodunda korunur', () => {
-  assert.equal(MASK_ALL & LS.PLOT, 0);
+test('çizdir bayrağı durumla saklanır ve geri yüklenir; maskesinde olmayan eski durum dokunmaz', () => {
+  assert.equal(MASK_ALL & LS.PLOT, LS.PLOT);
   const doc = sampleDoc();
   doc.layers.get('E-PRIZ').plot = false;
   const st = captureState(doc, 'P');
   const [back] = parseLas(exportLas([st]));
   assert.equal(back.layers.find((L) => L.name === 'E-PRIZ').plot, false);
   assert.equal(back.layers.find((L) => L.name === 'E-PANO').plot, true);
+  delete doc.layers.get('E-PRIZ').plot;
+  assert.equal(computeRestore(doc, { ...back, mask: MASK_ALL & ~LS.PLOT }).edits.length, 0);
+  const r = computeRestore(doc, back);
+  applyEdits(doc, r.edits, 'after'); assert.equal(doc.layers.get('E-PRIZ').plot, false);
+  applyEdits(doc, r.edits, 'before'); assert.equal(doc.layers.get('E-PRIZ').plot, undefined);
 });
 
 test('DXF 2004: durum yoksa çıktı değişmez', () => {

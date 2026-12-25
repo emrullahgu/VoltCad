@@ -18,7 +18,7 @@
 | `OOPS`, `SILINENIGETIR` | Son SİL'in (betikteki SİL dahil; ya da BLOCK, BLOCKDLG, WBLOCK'un) sildiği nesneleri geri getirir. Aradaki işlemler kalır. Geometrik kısıtları geri getirmez (`src/oops.js`) |
 | `UNDOMEM`, `GERIALBELLEK` | Geri alma bellek bütçesini gösterir / ayarlar (Araçlar menüsünde de var) |
 
-OOPS, UNDO kapalıyken de çalışır. Yeni çizim yüklenince son silme kaydı temizlenir. Sınırı sonradan silinen tarama biçimini korur ve ilişkisiz döner. UNDO açıkken OOPS tek adımdır. SİL işlemini U ile geri almak geometrik kısıtları da özgün sıralarıyla geri getirir.
+OOPS, UNDO kapalıyken de çalışır. Yeni çizim yüklenince son silme kaydı temizlenir. Arada yeniden adlandırılan katmandaki nesne yeni ada döner; katmanı ya da blok tanımı temizlenen (PURGE) nesne geri gelmez, sayısı bildirilir. Sınırı sonradan silinen tarama biçimini korur ve ilişkisiz döner. UNDO açıkken OOPS tek adımdır. SİL işlemini U ile geri almak geometrik kısıtları da özgün sıralarıyla geri getirir.
 
 ### UNDO seçenekleri
 İstem: `UNDO — Geri alınacak işlem sayısı veya [Otomatik(A)/Denetim(C)/Başla(BE)/Bitir(E)/İşaret(M)/Geri(B)] <1>:` — istemin sonunda adım sayısı, kestirilen bellek / bütçe ve (varsa) açık grup gösterilir.

@@ -11,8 +11,9 @@
 
 /** Ön-önbellekten ve gruplardan tamamen çıkarılan yollar */
 export const SW_PRECACHE_EXCLUDE = /(^|\/)wasm\/occt\//;
-/** Hiçbir listeye girmeyenler: kaynak haritaları, SW'nin kendisi, plan raporu, Electron'a özel düz JSON kataloglar, belge/kaynak metinleri */
-export const PLAN_IGNORE = [/\.map$/, /^viewer-report\.json$/, /(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
+/** Hiçbir listeye girmeyenler: kaynak haritaları, SW'nin kendisi, plan raporu, Electron'a özel düz JSON kataloglar, belge/kaynak metinleri,
+ *  pdf.js Asya karakter tabloları (web görüntüleyici: 168 küçük dosya; kullanılan, istendiğinde önbelleğe girer) */
+export const PLAN_IGNORE = [/\.map$/, /^viewer-report\.json$/, /^pdfcmaps\//,/(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
 /** Her zaman çekirdekte olan kabuk dosyaları (public/ içeriği paket listesinde görünmez) */
 export const SHELL_FILES = Object.freeze([
   './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'voltcad-yazi.svg', 'voltcad-logo.svg',
@@ -40,7 +41,7 @@ export const LAZY_RULES = Object.freeze([
 /** Grup sırası (arayüzde ve raporda) */
 const GROUP_ORDER = ['dwg', 'pdf', '3b', 'wasm'];
 /** Web görüntüleyici: 3B görünümün çizim motoru açılışta yüklenmez (main.js dinamik alır); çevrimdışı önbelleğe ilk kullanımda girer */
-const VIEWER_3D = /^(three\.module|view3d)\.js$/;
+const VIEWER_3D = /^(three\.(core|module)|view3d)\.js$/;
 
 /**
  * İsteğe bağlı kurallardan önce bakılan çekirdek istisnaları: açılışta zaten yüklenen ikililer. PlaneGCS (kısıt çözücü)
@@ -84,7 +85,9 @@ export function classifyAsset(entry, { viewer = false } = {}) {
   if (viewer && b === 'parser.worker.js') return { tier: 'lazy', group: 'dwg' };
   if (viewer && VIEWER_3D.test(b)) return { tier: 'lazy', group: '3b' };
   if (CORE_RULES.some((re) => re.test(b))) return { tier: 'core', group: null };
-  for (const r of LAZY_RULES) if (r.test.test(b)) return { tier: 'lazy', group: r.group };
+  // kendi PDF yazıcımızın (src/pdf.js) parçası da 'pdf-….js' adını alabilir; açılışta gerekir, pdf.js değildir
+  const own = Array.isArray(entry.moduleIds) && entry.moduleIds.length > 0 && !entry.moduleIds.some((id) => /[\\/]node_modules[\\/]/.test(String(id)));
+  for (const r of LAZY_RULES) if (r.test.test(b) && !(own && r.group === 'pdf')) return { tier: 'lazy', group: r.group };
   return { tier: 'core', group: null };
 }
 

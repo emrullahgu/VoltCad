@@ -5,7 +5,7 @@ import { registerCommand, registerAction } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
 import { t } from '../i18n.js';
 
-registerCommand(['SELECT', 'SEC'], 'selectcmd');
+registerCommand(['SELECT', 'SEC', 'SEÇ'], 'selectcmd');
 registerAction('selectcmd', (ed) => {
   const ids = [...ed.sel]; // Editor.run seçimi "Önceki" olarak saklamıştır (beginCommand)
   ed.app.selectionMessage?.(t('{n} bulundu', { n: ids.length }));

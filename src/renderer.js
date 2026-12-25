@@ -1,18 +1,25 @@
 // Canvas 2D çizim motoru
 import { isDarkColor } from './options/sysvars.js'; // Ü5.5
-import { adjustLut } from './raster/image.js'; // Ü2.4
+import { needsAdjust, adjustPixels } from './raster/image.js'; // Ü2.4
+import { mipFor } from './raster/mip.js';
+import { tileFor } from './raster/pdfrender.js'; // r6
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
+import { displayModes, displayPrims } from './dispmode.js'; // FILL / QTEXT
 import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
 import { withFallbacks } from './fontstack.js';
 import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
-import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
+import { annoViewOf } from './annoscale.js'; // anno/annoscale
 import { otherReps, REP_ALPHA } from './anno/seldisplay.js'; // SELECTIONANNODISPLAY
 import { withVpLayers } from './vplayers.js'; // u2-10a
 import { vpView, vpClipRings } from './plot/vpview.js'; // r5-plot: hedef, burulma, kırpma sınırı
 import { layoutUnitMm } from './plot/pagesetup.js'; // r5-plot: inç kâğıtlı pafta
 import { clipInf, clipInfs } from './infline.js'; // XLINE / RAY
+import { vpOff, vpValid } from './layout/vp.js'; // r6-pafta
+import { viewportGen, drawVpFrames, msPaperView, msZoomBox, drawMaxView } from './layout/vpdraw.js';
+import { tilesOf, tileRect, regionOf, regionBox, centerView, activeRot, rotFwd, rotInv } from './layout/region.js';
+import { drawTiles, drawTileFrames, syncTiles } from './layout/tiles.js';
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 import { gridLines } from './draftframe.js';
 import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
@@ -118,8 +125,9 @@ export class Renderer {
     this.draw();
   }
 
-  toScreen(x, y) { const v = this.view; return [(x - v.cx) * v.s + this.W / 2, this.H / 2 - (y - v.cy) * v.s]; }
-  toWorld(sx, sy) { const v = this.view; return [(sx - this.W / 2) / v.s + v.cx, (this.H / 2 - sy) / v.s + v.cy]; }
+  // R: dönük pencerenin içindeyken (MSPACE) model ekranda döner (src/layout/region.js)
+  toScreen(x, y) { const v = this.view, R = activeRot(this), d = R ? rotFwd(R, x - v.cx, y - v.cy) : [x - v.cx, y - v.cy]; return [d[0] * v.s + this.W / 2, this.H / 2 - d[1] * v.s]; }
+  toWorld(sx, sy) { const v = this.view, R = activeRot(this), u = (sx - this.W / 2) / v.s, w = (this.H / 2 - sy) / v.s; if (!R) return [u + v.cx, w + v.cy]; const d = rotInv(R, u, w); return [d[0] + v.cx, d[1] + v.cy]; }
 
   /** Pafta görünümü: kâğıt, kâğıt alanı nesneleri ve kırpılmış ölçekli model pencereleri */
   drawLayout(ctx, W, H, v, opts = {}) { runAll(this.layoutGen(ctx, W, H, v, opts)); }
@@ -135,44 +143,30 @@ export class Renderer {
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = opts.printLayout ? 0 : 12;
     ctx.fillRect(X(lx0), Y(ly1), (lx1 - lx0) * v.s, (ly1 - ly0) * v.s);
     ctx.shadowBlur = 0;
-    for (const vp of L.viewports) {
-      const V = vpView(vp);
-      if (!V) continue;
-      const vs = V.vs, c = vp.viewportCenter;
-      const mv = { cx: V.m[0] - (c.x - v.cx) / vs, cy: V.m[1] - (c.y - v.cy) / vs, s: vs * v.s };
-      const sx0 = X(c.x - vp.width / 2), sy0 = Y(c.y + vp.height / 2), sw = vp.width * v.s, sh = vp.height * v.s;
-      ctx.save(); ctx.beginPath(); ctx.rect(sx0, sy0, sw, sh); ctx.clip();
-      const cr = vpClipRings(vp, L.paperDoc);
-      if (cr) { ctx.beginPath(); for (const r of cr) { for (let i = 0; i < r.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](X(r[i]), Y(r[i + 1])); ctx.closePath(); } ctx.clip('evenodd'); }
-      if (V.tw) { ctx.translate(X(c.x), Y(c.y)); ctx.rotate(-V.tw); ctx.translate(-X(c.x), -Y(c.y)); }
-      // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
-      // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
-      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc) / layoutUnitMm(this.doc, L.name)), vp });
-      if (!V.off) {
-        const g = this.drawGen(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView, cull: V.tw ? V.box : null });
-        while (!withVpLayers(this.doc, vp, () => g.next(dl)).done) dl = yield; // u2-10a: pencerede donuk / geçersiz kılınan katmanlar (ara verilince belgenin katmanları yerindedir)
-      }
-      ctx.restore();
-      if (!opts.printLayout) {
-        ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
-      }
-    }
+    for (const vp of L.viewports) if (!vpOff(vp) && vpValid(vp)) yield* viewportGen(this, ctx, W, H, v, vp, dark, opts); // r6-pafta: src/layout/vpdraw.js
     yield* this.drawGen(ctx, W, H, v, { ...opts, doc: L.paperDoc, noClear: true, noGrid: true, darkBg: dark });
+    if (!opts.noSelection && !opts.printLayout) drawVpFrames(this, ctx, W, H, v, dark);
   }
 
   zoomExtents() {
-    if (this.layout) { const [a, b, c, d] = this.layout.limits; this.zoomBox([a, b, c, d], 0.04); return; }
+    if (this.layout && !this.layout.active) { const [a, b, c, d] = this.layout.limits; this.zoomBox([a, b, c, d], 0.04); return; }
     const ext = this.doc.extents();
-    if (!ext) { for (const it of this.doc.items.values()) if (it.inf) return; this.view = { cx: 0, cy: 0, s: 1 }; this.request(); return; } // yalnız XLINE/RAY: kapsam yok, görünüm kalır
+    if (!ext) { for (const it of this.doc.items.values()) if (it.inf) return; this.view = tilesOf(this) ? centerView(this, [0, 0], 1) : { cx: 0, cy: 0, s: 1 }; this.request(); return; } // yalnız XLINE/RAY: kapsam yok, görünüm kalır
     this.zoomBox(ext);
   }
 
   zoomBox([x0, y0, x1, y1], pad = 0.05) {
     const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
-    const s = Math.min(this.W / (w * (1 + 2 * pad)), this.H / (h * (1 + 2 * pad)));
-    this.view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: isFinite(s) && s > 0 ? s : 1 };
+    if (this.layout?.active) { this.view = msZoomBox(this, x0, y0, w, h, pad); this.request(); return; } // r6-pafta: MSPACE — pencereye sığdır
+    const g = regionOf(this), R = activeRot(this);
+    const bw = R ? Math.abs(R.c) * w + Math.abs(R.n) * h : w, bh = R ? Math.abs(R.n) * w + Math.abs(R.c) * h : h;
+    const s = Math.min(g[2] / (bw * (1 + 2 * pad)), g[3] / (bh * (1 + 2 * pad)));
+    this.view = centerView(this, [(x0 + x1) / 2, (y0 + y1) / 2], isFinite(s) && s > 0 ? s : 1, g);
     this.request();
   }
+
+  /** Kâğıt görünümü {cx, cy, s}; MSPACE'te (layout.active) this.view modeldir, kâğıt görünümü ondan türetilir */
+  paperView() { return this.layout?.active ? msPaperView(this) : this.view; }
 
   /** Etkileşim (kaydır/yakınlaştır): büyük çizimlerde önbellek görüntüsü dönüştürülür, durunca tam çizilir */
   interact() {
@@ -186,12 +180,13 @@ export class Renderer {
     const [wx, wy] = this.toWorld(sx, sy);
     const v = this.view;
     v.s = Math.min(1e9, Math.max(1e-9, v.s * factor));
-    v.cx = wx - (sx - this.W / 2) / v.s;
-    v.cy = wy - (this.H / 2 - sy) / v.s;
+    const [dx, dy] = rotInv(activeRot(this), (sx - this.W / 2) / v.s, (this.H / 2 - sy) / v.s);
+    v.cx = wx - dx;
+    v.cy = wy - dy;
     this.request();
   }
 
-  panBy(dx, dy) { this.interact(); this.view.cx -= dx / this.view.s; this.view.cy += dy / this.view.s; this.request(); }
+  panBy(dx, dy) { this.interact(); const [x, y] = rotInv(activeRot(this), dx / this.view.s, -dy / this.view.s); this.view.cx -= x; this.view.cy -= y; this.request(); }
 
   /** Tam yeniden çizim iste (görünüm, çizim, seçim veya katman değişti) */
   request() {
@@ -214,7 +209,7 @@ export class Renderer {
 
   /** Çizgi tipi deseni → ekran pikseli cinsinden kesik dizisi (ltK: pafta penceresi PSLTSCALE katsayısı) */
   dashFor(p, s, ltK = 1) {
-    const L = this.doc.layers.get(p.layer);
+    const L = this.doc.layers.get(p.tl ?? p.layer);
     const name = p.lt ?? L?.lt;
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
     const def = this.doc.ltypes.get(name);
@@ -236,13 +231,13 @@ export class Renderer {
   clipInfinite(p, s, ltK, rect) {
     const pad = 24 / s, r = [rect[0] - pad, rect[1] - pad, rect[2] + pad, rect[3] + pad], dash = this.dashFor(p, s, ltK);
     if (!dash) return clipInf(p, r);
-    const def = this.doc.ltypes.get(p.lt ?? this.doc.layers.get(p.layer)?.lt);
+    const def = this.doc.ltypes.get(p.lt ?? this.doc.layers.get(p.tl ?? p.layer)?.lt);
     return clipInf(p, r, def.elems ? def.total * (this.doc.ltscale || 1) * (p.lts || 1) * ltK : dash.reduce((a, v) => a + +v.toFixed(1), 0) / s);
   }
 
   /** Karmaşık çizgi tipinin gömülü yazıları (GAS vb.) yazı kuyruğuna eklenir; vb: görünüm sınırı [x0,y0,x1,y1] (dışındakiler atlanır) */
   ltypeTexts(p, s, ltK, col, isSel, texts, vb = null) {
-    const name = p.lt ?? this.doc.layers.get(p.layer)?.lt;
+    const name = p.lt ?? this.doc.layers.get(p.tl ?? p.layer)?.lt;
     const def = name && this.doc.ltypes.get(name);
     if (!def?.elems) return;
     for (const q of ltypeTextsFor(p, def, (this.doc.ltscale || 1) * (p.lts || 1) * ltK, this.doc.textStyles)) {
@@ -255,7 +250,7 @@ export class Renderer {
 
   lineWidthFor(p) {
     if (!this.showLw) return 1;
-    const L = this.doc.layers.get(p.layer);
+    const L = this.doc.layers.get(p.wl ?? p.layer);
     let v = p.lw ?? L?.lw ?? this.lwDefault;
     if (v < 0) v = this.lwDefault; // -3: Varsayılan
     return Math.max(1, Math.min(12 * Math.max(1, this.lwScale), (v / 100 / 25.4) * 96 * this.lwScale));
@@ -263,7 +258,7 @@ export class Renderer {
 
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
   colorOf(p, dark = this.darkBg) { // dark: çizilen zemin (dışa aktarım / baskı ekrandakinden farklı olabilir)
-    const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), dark); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
+    const hex = p.tc || displayColor(p.color || this.layerColor(p.cl ?? p.layer), dark); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
     const L = this.doc.layers.get(p.layer);
     const a = (this._entAlpha ?? 1 - Math.min(90, L?.transparency || 0) / 100) * (L?.locked ? this._lockAlpha ?? 1 : 1); // Ü3.6: nesne saydamlığı katmanınkini ezer; LAYLOCKFADECTL
     if (a >= 1) return hex;
@@ -271,10 +266,8 @@ export class Renderer {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(2)})`;
   }
 
-  viewRect() {
-    const [x0, y1] = this.toWorld(0, 0), [x1, y0] = this.toWorld(this.W, this.H);
-    return [x0, y0, x1, y1];
-  }
+  /** Görünen dünya kutusu (bölünmüş model alanında etkin bölmeninki) */
+  viewRect() { return regionBox(this); }
 
   /** İlkelin (nesnenin ya da katmanının) çizgi tipinde gömülü yazı var mı */
   hasLtypeText(p) { const n = p.lt ?? this.doc.layers.get(p.layer)?.lt; return !!(n && this.doc.ltypes.get(n)?.elems); }
@@ -382,20 +375,21 @@ export class Renderer {
     let tick = 0;
     // yakın görünümde yalnız ızgara adayları (çizim sırası korunur); uzakta doc.order
     // anno/annoscale: pencerede büyüyen ek açıklamalı nesneler için ızgara sorgusu payı (kayıtlı sınır CANNOSCALE boyutunda)
+    const dMode = displayModes(doc);
     const aPad = annoView?.pad && doc.order.length >= 4096 ? annoView.pad() : 0;
     for (const id of orderedCandidates(doc, vx0 - aPad, vy0 - aPad, vx1 + aPad, vy1 + aPad)) {
       if ((++tick & 127) === 0 && performance.now() >= dl) { dl = yield; this._lockAlpha = lockA; this._cull = opts.cull || null; }
       let it = doc.items.get(id);
-      if (!it || !(it.bbox || it.inf)) continue;
+      if (!it || !(it.bbox || it.inf) || doc._isoHidden?.has(id)) continue; // ISOLATEOBJECTS / HIDEOBJECTS
       if (annoView && it.e._anno) { const v = annoView(it); if (!v || !(v.bbox || it.inf)) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox, inf: it.inf }; }
       const b = it.bbox || NO_BOX;
       const out = b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1;
       if (out && !it.inf) continue;
       const isSel = sel?.has(id);
-      this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, (it.e.transparency ?? 255) / 255) : null;
+      this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, ((it.e.transparency ?? 255) & 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
-      for (let p of it.prims) {
+      for (let p of dMode ? displayPrims(it.prims, dMode, it.e.type) : it.prims) {
         if (out && !p.infinite) continue;
         if (!this.doc.primVisible(p) || (opts.noPlot && (p.noplot || p.oleFrame || opts.noPlot.has(p.layer)))) continue; // noPlot: baskıda çizilmeyen katmanlar
         const inf = p.infinite;
@@ -423,16 +417,18 @@ export class Renderer {
           if (px < 1.2) continue;
           texts.push({ p, col, px, isSel });
         } else if (p.t === 'img') {
-          if (p.raster) yield* flushBatched.call(this); // Ü2.4: çizim sırası — resmin altında kalan çizgiler resimle örtülür
+          if (p.raster) yield* flushMid.call(this); // Ü2.4: çizim sırası — resmin altında kalan çizgiler resimle örtülür
           this.drawImage(ctx, p, X, Y, s, opts);
         } else if (p.t === 'wipe') {
           // WIPEOUT (src/wipeout.js): altında kalanların bekleyen toplu çizimleri basılır, maske zemin rengiyle doldurulur
-          yield* flushBatched.call(this);
+          yield* flushMid.call(this);
           this.drawFill(ctx, p, opts.bg ?? this.backColor(opts.darkBg), X, Y, s, dark);
         }
       }
     }
     yield* flushBatched.call(this);
+    /** Döngü ortasında basım: ara verilirken başka çizim (dışa aktarım, yama) ortak saydamlık durumunu değiştirmiş olabilir */
+    function* flushMid() { const a = this._entAlpha; yield* flushBatched.call(this); this._entAlpha = a; this._lockAlpha = lockA; }
     /** Toplu çizgi ve yazı çizimlerini basar (çizim sonunda ve her WIPEOUT maskesinden önce) */
     function* flushBatched() {
       ctx.lineWidth = opts.lineWidth || 1;
@@ -494,7 +490,8 @@ export class Renderer {
     if (!img) { img = new Image(); img.onload = () => this.request(); img.src = p.src; this.imgCache.set(p.src, img); }
     if (!img.complete || !img.naturalWidth) return;
     const { o, u, v, W, H } = p, iw = img.naturalWidth, ih = img.naturalHeight;
-    if (p.adj) img = this.adjustedImage(img, p); // Ü2.4: parlaklık / karşıtlık
+    const dark = opts.darkBg ?? this.darkBg, tile = p.raster && p.adj?.bg != null ? this.pdfTile(ctx, p, X, Y, s) : null; // r6: PDF altlığı
+    if (p.adj) img = this.adjustedImage(img, p, dark); // Ü2.4: parlaklık / karşıtlık
     const ox = X(o[0] + v[0] * H), oy = Y(o[1] + v[1] * H); // sol-üst köşe
     ctx.save();
     for (const rings of p.clips || []) { // kırpma bölgeleri kesiştirilir
@@ -505,23 +502,42 @@ export class Renderer {
     ctx.globalAlpha = p.raster ? 1 - (p.adj?.f || 0) / 100 : opts.imageAlpha ?? p.alpha; // soldurma: zemine karışır
     ctx.transform(u[0] * s * (W / iw), -u[1] * s * (W / iw), -v[0] * s * (H / ih), v[1] * s * (H / ih), ox, oy);
     ctx.imageSmoothingQuality = 'high';
+    if (tile) { // keskin parça tabanın yerine geçer (üst üste binen yarı saydam kenarlar koyulaşmasın)
+      const [a, b, c, d] = tile.box, x0 = a * iw / W, y0 = ih - d * ih / H, w = (c - a) * iw / W, h = (d - b) * ih / H, q = new Path2D();
+      q.rect(0, 0, iw, ih); q.rect(x0, y0, w, h);
+      ctx.drawImage(p.adj ? this.adjustedImage(tile.img, p, dark, tile) : tile.img, x0, y0, w, h);
+      ctx.clip(q, 'evenodd');
+    }
+    if (typeof document !== 'undefined') { // r6: büyük resim uzaktan küçültülmüş kopyasıyla çizilir (src/raster/mip.js)
+      const t = ctx.getTransform?.(), k = t ? Math.max(Math.hypot(t.a, t.b), Math.hypot(t.c, t.d)) * iw / (img.naturalWidth || img.width) : 0;
+      img = mipFor(img, img.naturalWidth || img.width, img.naturalHeight || img.height, k, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
+    }
     ctx.drawImage(img, 0, 0, iw, ih);
     ctx.restore();
   }
+  /** r6: PDF altlığının görünen bölgesi için yüksek çözünürlüklü parça (src/raster/pdfrender.js); gerekmiyorsa null */
+  pdfTile(ctx, p, X, Y, s) {
+    const c = ctx.canvas, t = ctx.getTransform?.(), k = t ? Math.hypot(t.a, t.b) : 1;
+    if (!c || !(k > 0) || t.b || t.c) return null;
+    const x = (px) => ((px - t.e) / t.a - X(0)) / s, y = (py) => (Y(0) - (py - t.f) / t.d) / s;
+    return tileFor(p, [x(0), y(c.height), x(c.width), y(0)], s * k, () => this.request());
+  }
   /** Ü2.4: parlaklık / karşıtlık uygulanmış kopya (en çok 16 MP, son 12 sonuç saklanır); değişiklik yoksa resmin kendisi */
-  adjustedImage(img, p) {
-    const lut = adjustLut(p.adj.b, p.adj.c);
-    if (!lut || typeof document === 'undefined') return img;
-    const key = `${p.adj.b}|${p.adj.c}|${p.src}`, m = (this.adjCache ??= new Map());
+  adjustedImage(img, p, dark = false, tile = null) {
+    if (!needsAdjust(p.adj, dark) || typeof document === 'undefined') return img;
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, tag = `${p.adj.c}${p.adj.mono ? 'm' : ''}${p.adj.bg && dark ? 'd' : ''}`;
+    const key = `${p.adj.b}|${tag}|${p.src}`, m = tile ? (tile.adj ??= new Map()) : (this.adjCache ??= new Map());
     let c = m.get(key);
     if (!c) {
-      const k = Math.min(1, Math.sqrt(16e6 / (img.naturalWidth * img.naturalHeight)));
-      c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const k = Math.min(1, Math.sqrt(16e6 / (iw * ih)));
+      c = document.createElement('canvas'); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k));
       const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
-      const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
-      for (let i = 0; i < a.length; i += 4) { a[i] = lut[a[i]]; a[i + 1] = lut[a[i + 1]]; a[i + 2] = lut[a[i + 2]]; }
+      const d = g.getImageData(0, 0, c.width, c.height);
+      adjustPixels(d.data, p.adj, dark);
       g.putImageData(d, 0, 0);
-      m.set(key, c); if (m.size > 12) m.delete(m.keys().next().value);
+      m.set(key, c);
+      let px = 0; for (const q of m.values()) px += q.width * q.height; // r6: bellek üst sınırı (≈ 320 MB), en eski önce
+      for (const [o, q] of m) { if (m.size <= 1 || (m.size <= 12 && px <= 80e6)) break; px -= q.width * q.height; m.delete(o); }
     }
     return c;
   }
@@ -615,21 +631,26 @@ export class Renderer {
 
   draw() {
     const ctx = this.ctx;
+    syncTiles(this);
+    const tiles = tilesOf(this), act = tiles ? tileRect(tiles.list[tiles.act].box, this.W, this.H) : null; // VPORTS: src/layout/tiles.js
     const W = this.W, H = this.H, dpr = this.dpr;
     if (this.drawHeavy()) { this.drawOver(ctx); return; }
     const now = performance.now();
     const v = this.view, cv = this.cacheView;
     const sameView = cv && cv.cx === v.cx && cv.cy === v.cy && cv.s === v.s && cv.W === W && cv.H === H && cv.dpr === dpr;
-    const fast = !sameView && cv && !this.floating && now < this._interactUntil && this.lastFullMs > 25 && this.cache.width === this.canvas.width;
+    const fast = !sameView && !this.layout?.active && !this.maxView && cv && now < this._interactUntil && this.lastFullMs > 25 && this.cache.width === this.canvas.width;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (fast) {
       // önbellek görüntüsünü yeni görünüme dönüştür (anlık kaydırma/yakınlaştırma)
       const k = v.s / cv.s;
       const ox = (W / 2) * (1 - k) + (cv.cx - v.cx) * v.s, oy = (H / 2) * (1 - k) - (cv.cy - v.cy) * v.s;
+      ctx.save();
+      if (act) { ctx.drawImage(this.cache, 0, 0); ctx.beginPath(); ctx.rect(...act.map((q) => q * dpr)); ctx.clip(); } // öteki bölmeler yerinde kalır
       ctx.fillStyle = this.backColor();
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       ctx.setTransform(k, 0, 0, k, ox * dpr, oy * dpr);
       ctx.drawImage(this.cache, 0, 0);
+      ctx.restore();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     } else {
       if (this._full || this._selReq || !sameView || this.cache.width !== this.canvas.width || this.cache.height !== this.canvas.height) {
@@ -637,8 +658,9 @@ export class Renderer {
         if (this.cache.width !== this.canvas.width || this.cache.height !== this.canvas.height) { this.cache.width = this.canvas.width; this.cache.height = this.canvas.height; }
         const cctx = this.cache.getContext('2d');
         cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (this.layout) this.drawLayout(cctx, W, H, v);
-        else if (this.floating) this.floating.draw(this, cctx, W, H, v); // MSPACE: src/plot/floating.js
+        if (this.layout) this.drawLayout(cctx, W, H, this.paperView());
+        else if (this.maxView) drawMaxView(this, cctx, W, H);
+        else if (tiles) drawTiles(this, cctx, W, H);
         else this.drawTo(cctx, W, H, v);
         this.cacheView = { cx: v.cx, cy: v.cy, s: v.s, W, H, dpr };
         this._full = this._selReq = false;
@@ -652,7 +674,8 @@ export class Renderer {
   /** Büyük çizim: çizim dilimlere bölünür, seçim ayrı katmandadır (src/render/surface.js). false: olağan yol çizer */
   drawHeavy() {
     const n = (this.layout?.paperDoc?.order?.length || 0) + (this.doc?.order?.length || 0);
-    if (!(n >= HEAVY_ITEMS)) { if (this.surface) { this.surface.drop(); this.surface = null; this._full = true; } return false; }
+    // MSPACE, VPMAX ve VPORTS: görüntü tek bir görünüm dönüşümü değildir; olağan yol çizer
+    if (!(n >= HEAVY_ITEMS) || this.layout?.active || this.maxView || tilesOf(this)) { if (this.surface) { this.surface.drop(); this.surface = null; this._full = true; } return false; }
     if (!this.surface) { this.surface = new Surface(this, () => document.createElement('canvas')); this.cache.width = this.cache.height = 1; this._full = true; }
     const v = this.view, cv = this.surface.shown?.view;
     const moved = cv && !(cv.cx === v.cx && cv.cy === v.cy && cv.s === v.s && cv.W === this.W && cv.H === this.H && cv.dpr === this.dpr);
@@ -666,23 +689,25 @@ export class Renderer {
 
   /** Vurgu ve kaplama (her karede) */
   drawOver(ctx) {
-    const dpr = this.dpr;
+    const dpr = this.dpr, W = this.W, H = this.H, tiles = tilesOf(this), act = tiles ? tileRect(tiles.list[tiles.act].box, W, H) : null;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (tiles) { drawTileFrames(this, ctx, W, H); ctx.save(); ctx.beginPath(); ctx.rect(...act); ctx.clip(); } // imleç ve önizleme yalnız etkin bölmede
     if (this.hover != null && !this.selection.has(this.hover)) {
       const more = this.hoverMore?.includes(this.hover) ? this.hoverMore : [this.hover]; // r6: grup seçimi açıksa grubun tümü
       for (const hid of more) {
-        const it = (this.layout?.paperDoc || this.doc).items.get(hid);
+        const it = ((!this.layout?.active && this.layout?.paperDoc) || this.doc).items.get(hid);
         if (!it) continue;
         ctx.save(); ctx.strokeStyle = 'rgba(77,163,255,.9)'; ctx.lineWidth = 2.5;
         const path = new Path2D();
         for (const p of clipInfs(it.prims, this.viewRect())) {
           const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
           for (const r of rings) { const [a, b] = this.toScreen(r[0], r[1]); path.moveTo(a, b); for (let i = 2; i < r.length; i += 2) { const [x, y] = this.toScreen(r[i], r[i + 1]); path.lineTo(x, y); } }
-          if (p.t === 'text') { const b = it.bbox; const [a, c] = this.toScreen(b[0], b[3]); const [d, e] = this.toScreen(b[2], b[1]); path.rect(a, c, d - a, e - c); }
+          if (p.t === 'text') { const b = it.bbox; [[b[0], b[3]], [b[2], b[3]], [b[2], b[1]], [b[0], b[1]]].forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](...this.toScreen(x, y))); path.closePath(); }
         }
         ctx.stroke(path); ctx.restore();
       }
     }
     if (this.overlay) { ctx.save(); this.overlay(ctx, this); ctx.restore(); }
+    if (tiles) ctx.restore();
   }
 }

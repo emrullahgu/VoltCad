@@ -152,11 +152,12 @@ Ek ayrıntılar:
 - **Tutamaçsız dosya:** Kalınlık, SOLID kotu ve ATTDEF öntanımlı değeri tutamaç yoksa türün dosyadaki sırasıyla eşlenir.
 - **Sıra:** Ham kayıttan kurulan varlık açılışta dosyadaki yerine konur (`src/dxf/raworder.js`); eskiden listenin sonuna, yani en üste gelirdi.
 - **R12 ve öncesi:** 3B POLYLINE, çokgen ağı ve çok yüzlü ağ kendi türünde okunur (`src/dxf/r12poly.js`); eskiden ilk köşenin kotuna yassılıyor ya da boş kalıyordu. `$HANDSEED`'i olmayan ya da küçük olan dosyada blok eklemeleri adını yitirmez.
+- **Sahip (330) ve kâğıt uzayı (67):** blok üyelerinin sahibi ya da BLOCK_RECORD kaydı yazılmamışsa (R13/R14, basit dışa aktarıcılar) okuyucuya verilen kopyada tamamlanır (`src/dxf/blockowners.js`); ENTITIES'te hiçbir blok kaydını göstermeyen sahip silinir, nesne kaybolmaz. Sahipsiz ve 67 = 1 olan nesneler modelde değil `Layout1` paftasında açılır; R12 penceresinin görünümü MVIEW verisinden okunur (`src/dxf/paperspace.js`).
 - **Başlık:** Tam yeniden yazımda kaynağın çizim değişkenleri (`$LIMMIN/MAX`, `$CLAYER`, `$TEXTSTYLE`, `$TEXTSIZE`, `$INSBASE`, `$MEASUREMENT`, birim biçimi, `$TDCREATE`…) korunur. `$DIM…` geçerli ölçü stilinin kaydından yazılır (`src/dxf/headerkeep.js`). Değişkenler `.vcad`'de de saklanır.
 - **Taşınmayan başlık değişkenleri:** 2004 biçiminde bulunmayanlar (`$DIMFXL`, `$CAMERA…`, `$LATITUDE` vb.), UCS değişkenleri, `$TDUPDATE`, `$FINGERPRINTGUID`, `$VERSIONGUID`. Kayıp raporu bunları saymaz.
 
 ## Sınırlar ve varsayımlar
-- DXF 2004 (AC1018) ve ondan yükseltilen 2007–2018 yazımı kapsanır ([dxf-surumleri](dxf-surumleri.md)). DWG yazılmaz.
+- DXF 2004 (AC1018) ve ondan yükseltilen 2007–2018 yazımı kapsanır ([dxf-surumleri](dxf-surumleri.md)). Deneysel DWG yazma: [dwg-yerinde.md](dwg-yerinde.md), [dwgwrite.md](dwgwrite.md).
 - DWG girişinde yalnız libredwg-web'in verdiği XDATA ve 3DSOLID SAT (ACIS sürüm 1) korunur. Uzantı sözlükleri DWG'den okunamaz. SAB (R2013+), çok yüzlü ağ ve TOLERANCE okunur (Ü2.10b). Proxy varlıklar okunur: [proxy-grafik.md](proxy-grafik.md).
 - Daha yeni sürümlü bir DXF'teki (AC1021+) ham varlık AC1018 olarak yazılır. Gövdesi o sürüme özgü kodlar içeriyorsa AutoCAD bunları yok sayabilir ya da denetimde (AUDIT) uyarı verebilir.
 - ACIS SAB içeren varlık, SAB SAT'a çevrilemiyorsa (spline yüzey vb.) ve kaynak yaması kullanılmıyorsa **yazılmaz**; kayıp raporunda görünür.

@@ -20,6 +20,9 @@
 Her işlem tek geri alma adımıdır. Dosyadan gelen (blok grafikli) ölçü ilk düzenlemede VoltCAD ölçüsüne çevrilir; çevrilemeyen
 atlanır ve sayısı bildirilir. Tutamaçlar: uzatma başları, ölçü çizgisi, yazı.
 
+Koordinat ölçüsü çizildiği KKS'nin eksenlerinde ölçer; nesne sonradan döndürülür ya da aynalanırsa ölçülen eksen de onunla
+döner, değer değişmez (DXF 51).
+
 ## Sınırlar
 
 - DIMBREAK kırılmaları, kıran nesne sonradan taşınınca kendiliğinden güncellenmez; komut yeniden verilir. MLEADER kırılmaz.

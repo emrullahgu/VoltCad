@@ -11,7 +11,18 @@ export const OVR_FIELDS = ['color', 'aci', 'lt', 'lw', 'tr'];
 
 export const isVpFrozen = (vp, name) => { const u = upName(name); return !!vp?.frozenLayers?.some((n) => upName(n) === u); };
 export const ovrOf = (vp, name) => vp?.layerOvr?.[upName(name)] || null;
+/** Pencere başka çizime / paftaya kopyalanırken: find(ad) hedefteki katman adı ya da null (katman yok → ayarı taşınmaz). Anahtar yine BÜYÜK harftir */
+export const mapOvr = (ovr, find) => Object.fromEntries(Object.entries(ovr).map(([n, o]) => [find(n), o]).filter(([n]) => n != null).map(([n, o]) => [upName(n), o]));
 export const hasVpLayers = (vp) => !!(vp?.frozenLayers?.length || (vp?.layerOvr && Object.keys(vp.layerOvr).length));
+
+// MSPACE: modeldeki seçim ve yakalama etkin pencerenin görünürlüğünü izler.
+// Çizim ve çıktı kendi katman tablosunu kullanır.
+const editing = new WeakMap();
+export function setEditingViewport(doc, vp) {
+  if (vp) editing.set(doc, vp);
+  else editing.delete(doc);
+}
+export const editingFrozen = (doc, name) => isVpFrozen(editing.get(doc), name);
 
 /** Pencerenin etkin katman tablosu: fark yoksa layers'ın kendisi, varsa donuk / geçersiz kılınan katmanların kopyalarıyla yeni tablo */
 export function vpLayerMap(layers, vp) {
@@ -103,6 +114,16 @@ export function editVpLayers(model, active, label, mutate, refresh = () => {}) {
   const before = vpLayerSnapshot(model), n = mutate();
   if (!n) return 0;
   const after = vpLayerSnapshot(model);
+  // Farklı paftaların geri alma yığınları bağımsızdır. Yalnız bu işlemin değiştirdiği kayıtları geri yaz.
+  const changed = new Set(before.vps.filter((v, i) => {
+    const next = after.vps[i];
+    return JSON.stringify(v.fr) !== JSON.stringify(next.fr) || JSON.stringify(v.ov) !== JSON.stringify(next.ov);
+  }).map((v) => v.vp));
+  const fresh = new Set(before.fresh.filter(([, on], i) => on !== after.fresh[i][1]).map(([name]) => name));
+  for (const state of [before, after]) {
+    state.vps = state.vps.filter((v) => changed.has(v.vp));
+    state.fresh = state.fresh.filter(([name]) => fresh.has(name));
+  }
   refresh();
   active.commit(label, [], { undo: () => { restoreVpLayers(before); refresh(); }, redo: () => { restoreVpLayers(after); refresh(); } });
   return n;

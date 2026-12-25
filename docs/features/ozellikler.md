@@ -20,6 +20,8 @@ Polyline, 3B polyline, spline, 2B katı ve 3B yüzde **köşe gezgini** (◀ n �
 
 Klavye: **Enter** uygular ve alanda kalır, **Tab** uygular ve sıradaki alana geçer, **Esc** yazılanı bırakıp çizime döner. Ondalık ayırıcı virgül ya da nokta olabilir. Konum ve açılar etkin UCS'ye göredir. Kilitli katmandaki nesneler değiştirilmez ve kaç tane atlandığı bildirilir. Özelliği taşımayan nesneler (ör. ölçek yazılırken seçimdeki dolu tarama) atlanır.
 
+Öznitelik tanımında (ATTDEF; ör. BEDIT içinde) etiket, istem, varsayılan değer, yazı alanları, konum ve kipler (görünmez, sabit, doğrula, ön ayarlı) düzenlenir. VoltCAD 3B katısında tek seçimde hacim, yüzey alanı ve X/Y/Z boyutu görünür.
+
 Bloğun X/Y ölçeği değişince öznitelikleri de blok eksenlerinde birlikte ölçeklenir: yazı yüksekliği Y, genişlik faktörü X/Y oranını izler; eksi ölçekte konum aynalanır, yazı okunur kalır.
 
 ### Hızlı Özellikler
@@ -47,6 +49,20 @@ Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş 
 - **Temel:** renk, katman, çizgi tipi, çizgi tipi ölçeği, çizgi kalınlığı, saydamlık, kalınlık, çizdirme stili.
 - **Özel:** ölçü, yazı (çok satırlıda arka plan maskesi de), tarama (gradyan dahil), polyline (genel genişlik ve çizgi tipi üretimi; değişken genişlik aktarılmaz), görünüm penceresi, tablo, malzeme, çoklu kılavuz.
 
+### COLOR, LWEIGHT, CHPROP, SETBYLAYER
+
+- `COLOR` (`COL`) ve `LWEIGHT` (`LW`) yeni nesnelerin rengini ve kalınlığını seçer; `-COLOR`, `-LWEIGHT` komut satırından sorar. Renk: ByLayer, ByBlock, 1–255, renk adı ya da `r,g,b`. `CECOLOR` değişkeni aynı değeri okur ve yazar; geçerli katman gibi çizimle saklanır.
+- `CHPROP` / `CHANGE`: renk, katman, çizgi tipi, tip ölçeği, çizgi kalınlığı, yükselme, saydamlık. Seçenekler toplanır, Enter hepsini **tek geri alma adımıyla** uygular. Olmayan katman ve yüklü olmayan çizgi tipi reddedilir. CHANGE'in değişim noktası seçeneği yoktur. Betikte olmayan katman oluşturulur (eski davranış).
+- `SETBYLAYER`: seçilen nesnelerin renk, çizgi tipi, kalınlık ve saydamlığını ByLayer yapar; istenirse ByBlock değerleri ve blok tanımlarını da. `SETBYLAYERMODE` bitleri: 1, 2, 4, 32, 64, 128. Dış referans tanımlarına dokunmaz.
+
+### FILTER (FI)
+
+Ölçüt listesiyle seçim: tür ve özellik ölçütleri **VE**, **VEYA**, **DEĞİL** gruplarında birleşir (iç içe olabilir). Süzgeçler adla bu bilgisayarda saklanır. Bütün çizime ya da geçerli seçime uygulanır; seçilebilirlik kuralları QSELECT ile aynıdır. ÖZEL VEYA (XOR) ve listeyi nesneden doldurma yoktur.
+
+### LIST (LI), DBLIST
+
+`LIST` seçilen nesnelerin, `DBLIST` bütün çizimin tür, katman, alan, tutamaç, genel ve türe özgü değerlerini yazar; polyline köşeleri ve yay katsayıları da listelenir. En çok 2000 nesne ve nesne başına 2000 köşe yazılır; kalan sayı bildirilir.
+
 ### Yeni nesnelerin özellikleri
 
 | Değişken | Anlamı | Varsayılan |
@@ -56,7 +72,7 @@ Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş 
 | `CELWEIGHT` | Çizgi kalınlığı: −1 ByLayer, −2 ByBlock, −3 varsayılan, 0–211 (mm/100) | −1 |
 | `CETRANSPARENCY` | Saydamlık: ByLayer, ByBlock, 0–90 | ByLayer |
 
-Çizimle birlikte `.vcad`'de saklanırlar. DXF 2004 başlığında `$CELTYPE`, `$CELTSCALE` ve `$CELWEIGHT` olarak yazılır ve DXF açılınca geri okunur (`src/props/dxfcel.js`); `CETRANSPARENCY` DXF'e yazılmaz. LibreDWG başlıkta bu değerleri vermediği için DWG açılınca varsayılana dönerler. Gömülü yazı ya da şekil içeren bir çizgi tipi çizimde hiç kullanılmıyorsa `$CELTYPE` ByLayer yazılır. Geçerli renk gerçek renk de olabilir (**Renk seç…**); renk çizimle saklanmaz. `SELECTSIMILARMODE`, `QPMODE`, `QPLOCATION`, `LAYLOCKFADECTL` kullanıcı tercihidir. `OPMSTATE` paletin açık olup olmadığını verir (salt okunur).
+Bunlar, geçerli katman (`CLAYER`) ve geçerli renk (`CECOLOR`) çizimle birlikte `.vcad`'de saklanır; çizim açılınca geri gelir. Kayıtlı geçerli katman donuksa `0` seçilir. DXF başlığında `$CLAYER`, `$CECOLOR`, `$CELTYPE`, `$CELTSCALE` ve `$CELWEIGHT` olarak yazılır ve okunur (`src/props/dxfcel.js`, `src/props/current.js`); gerçek renk DXF başlığına en yakın ACI olarak yazılır, `CETRANSPARENCY` yazılmaz. DWG'den katman, renk, çizgi tipi ve ölçeği okunur; `CELWEIGHT` okunamaz. Var olan DWG'nin üzerine kayıtta bu değerler başlığa yazılmaz; dosyadaki eski değerler kalır. Gömülü yazı ya da şekil içeren bir çizgi tipi çizimde hiç kullanılmıyorsa `$CELTYPE` ByLayer yazılır. Geçerli renk gerçek renk de olabilir (**Renk seç…**). `SELECTSIMILARMODE`, `QPMODE`, `QPLOCATION`, `LAYLOCKFADECTL` kullanıcı tercihidir. `OPMSTATE` paletin açık olup olmadığını verir (salt okunur).
 
 ## Geliştirici için
 
@@ -74,13 +90,18 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 
 - Aynı `key` yerleşik alanın yerine geçer; `set` yoksa alan salt okunurdur; `get` NaN dönerse o nesnede özellik yoktur (—).
 - `registerMatchHandler` anahtarları: `MATCH_PROPS` içindeki `key` değerleri. `true` dönen uygulayıcı yerleşik kuralı atlar. `table` için yerleşik kural yoktur: tablo grafiği yeniden üretilmelidir.
-- Saydamlık LibreDWG alanlarıyla tutulur (`transparencyType` 3, `transparency` alfa 0–255) ve nesnede katmanınkini ezer. DXF yazıcısı 440 kodunu henüz yazmaz: değer VoltCAD XDATA'sıyla (`transp`) korunur, AutoCAD görmez.
+- Saydamlık LibreDWG alanlarıyla tutulur (`transparencyType` 3, `transparency` alfa 0–255) ve nesnede katmanınkini ezer. DXF'e 440 koduyla ve ayrıca VoltCAD XDATA'sıyla (`transp`) yazılır.
+
+- Gerçek renk (DXF 62 + 420, DWG RGB) nesnede `colorIndex` 257 ve `color` olarak tutulur. Dosyadaki en yakın ACI değeri kullanılmaz (`src/normalize.js`). Bloğu parçalamak ByBlock nesneye ekin gerçek rengini verir.
+- Betikte `CHPROP … C T r,g,b` gerçek renk verir. Zaten aynı olan değer değişiklik sayılmaz.
 
 ## Sınırlamalar
 
 - Parça başlangıç/bitiş genişlikleri gösterilir ama düzenlenmez: çizim ve DXF yazıcısı değişken genişliği işlemez.
 - Çizdirme stili ve malzeme salt okunurdur. Köprü (hyperlink) alanı yoktur. Geçerli köşe çizimde X ile işaretlenmez.
+- Çoklu kılavuzda yazı, yükseklik ve ok boyu yalnız VoltCAD'de çizilende düzenlenir. Kılavuz, çoklu çizgi, maske ve tolerans alanları salt okunurdur. Tabloda ve dosyadan gelen ACIS katısında (3DSOLID) yalnız genel alanlar görünür.
+- Renk kitabı adı DXF'te korunur (430); kitaptan renk seçilemez. Renk değişince ad silinir.
 - Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
 - Desen adı yerleşik ve kütüphane desenleri arasında değişir; yüklenen .PAT ve gradyan için `HATCHEDIT`.
 - Görünüm pencereleri tıklanarak seçilemediği için palet ve MA'da görünmez; MATCHPROP kuralı hazırdır.
-- PDF çıktısı nesne ve katman saydamlığını uygulamaz.
+- Saydamlık PDF'e yalnız `PUBLISH` ile geçer; `PLOT` (Ctrl+P) çıktısı nesneleri opak basar.

@@ -88,7 +88,7 @@ registerAction('units', (ed) => {
     const opt = (v, l, cur) => h('option', { value: String(v), selected: v === cur }, l);
     const row = (l, el) => h('label', {}, l, el);
     const sample = h('pre', { class: 'muted', 'data-u': 'sample', style: 'margin:4px 0;min-height:2.6em' });
-    const err = h('p', { class: 'muted', role: 'alert', 'data-u': 'err', style: 'color:#ff8a80;min-height:1.2em;margin:4px 0' });
+    const err = h('p', { class: 'muted', role: 'alert', 'data-u': 'err', style: 'color:var(--danger);min-height:1.2em;margin:4px 0' });
     const lt = h('select', { 'data-u': 'lunits' }, ...LENGTH_TYPES().map(([v, l]) => opt(v, l, cfg.lunits)));
     const lp = h('select', { 'data-u': 'luprec' });
     const at = h('select', { 'data-u': 'aunits' }, ...ANGLE_TYPES().map(([v, l]) => opt(v, l, cfg.aunits)));

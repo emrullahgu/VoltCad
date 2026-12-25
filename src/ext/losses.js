@@ -6,6 +6,7 @@ import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, trans
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { toOut, pctOut } from '../i18nout.js';
 
 const KEY = 'losses';
 let fallback = null;
@@ -86,7 +87,7 @@ export function genLoadsFromPanels(list) {
 // ---------------- Görünüm ----------------
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
 const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 const KIND = { cable: N_('Kablolar'), device: N_('Çıkış cihazları'), feeder: N_('Kök besleme kabloları'), main: N_('Ana şalterler'), bus: N_('Baralar'), trafo: N_('Trafo') };
 
 function view(focus = null) {
@@ -229,7 +230,7 @@ function resultNodes(A, { update, build }) {
     out.push(h('div', { class: 'muted', style: 'font-size:11px' }, `PVF = ${fmt(C.pvf, 3)}; A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF`));
     out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', 'data-loss': 'toc', style: 'font-size:11px' },
       h('thead', {}, h('tr', {}, ...['#', t('Ad'), 'β %', 'A /kW', 'B /kW', 'A·P0', 'B·Pk', 'TOC', t('Fark'), 'η %', 'PEI %', tc('trafo verimlilik', 'Kademe')].map((x) => h('th', {}, x)))),
-      h('tbody', {}, ...C.rows.map((r) => (r.ok ? h('tr', { style: r.rank === 1 ? 'font-weight:700' : r.overload ? 'opacity:.55' : '' },
+      h('tbody', {}, ...C.rows.map((r) => (r.ok ? h('tr', { style: r.rank === 1 ? 'font-weight:700' : r.overload ? 'opacity:max(.55, var(--dim-min))' : '' },
         h('td', {}, r.rank ?? (r.overload ? t('aşırı') : '')), h('td', {}, r.name), h('td', {}, fmt(r.beta * 100, 0)), h('td', {}, fmt(r.A, 0)), h('td', {}, fmt(r.B, 0)),
         h('td', {}, fmt(r.capP0, 0)), h('td', {}, fmt(r.capPk, 0)), h('td', {}, fmt(r.TOC, 0)), h('td', {}, r.delta == null ? '' : fmt(r.delta, 0)),
         h('td', {}, fmt(r.eta * 100, 2)), h('td', {}, r.pei == null ? '—' : fmt(r.pei * 100, 3)), h('td', {}, r.tier ? tierText(r.tier, fmt) : '—'))
@@ -281,7 +282,7 @@ function tierText(tr, fmt, out = false) {
   const parts = [];
   if (tr.okP0 != null) parts.push(`P0 ≤ ${fmt(tr.lim.P0max, 0)} W ${tr.okP0 ? '✓' : '✗'}`);
   if (tr.okPk != null) parts.push(`Pk ≤ ${fmt(tr.lim.Pkmax, 0)} W ${tr.okPk ? '✓' : '✗'}`);
-  if (tr.okPei != null) parts.push(`PEI ≥ %${fmt(tr.lim.PEImin, 3)} ${tr.okPei ? '✓' : '✗'}`);
+  if (tr.okPei != null) parts.push(`PEI ≥ ${out ? pctOut(fmt(tr.lim.PEImin, 3)) : `%${fmt(tr.lim.PEImin, 3)}`} ${tr.okPei ? '✓' : '✗'}`);
   const interp = tr.interp ? (out ? tOut(' (ara değer)') : t(' (ara değer)')) : '';
   const list = parts.join(', ') || (out ? tOut('sınır yok') : t('sınır yok'));
   return `${tr.lim.label || ''}${interp}: ${list}`;
@@ -350,7 +351,7 @@ export function reportSection(D, ctx = {}) {
     D.para(tnOut('TOC = fiyat + A·P0 + B·Pk; PVF = {pvf} ({years} yıl, %{rate}); A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF.', +st.toc.years, { pvf: f(A.cmp.pvf, 3), years: f(st.toc.years, 0), rate: f(st.toc.rate, 1) }), 7.6, { color: '0.3 0.3 0.35' });
   }
   if (A.gen?.ok) D.para(tOut('Jeneratör: sürekli {Scont} kVA{step} → {size} (belirleyici: {governing}).', { Scont: f(A.gen.Scont, 1), step: A.gen.step ? tOut(', en büyük kalkış basamağı {Sstart} kVA (çökme ölçütü ≥ {Sdip} kVA)', { Sstart: f(A.gen.step.Sstart, 1), Sdip: f(A.gen.Sdip, 1) }) : '', size: A.gen.Sgen ? f(A.gen.Sgen, 0) + ' kVA' : tOut('uygun anma yok'), governing: A.gen.governing }), 8.5, { bold: true, color: A.gen.Sgen ? OK : BAD });
-  for (const w of net.warnings) D.para(tOut('Uyarı: {text}', { text: w }), 7.8, { color: WARNC, gap: 0.3 });
+  for (const w of net.warnings) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
   D.para(tOut(NOTE, noteParams()), 7.4, { color: '0.3 0.3 0.35' });
 }
 registerReportSection(reportSection);

@@ -8,6 +8,7 @@
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
 import { t, tn, getOutLang, numLocale } from '../i18n.js';
+import { nothingToPlot } from '../help/advice.js';
 import { plotPdf, plotPage } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
 import { formatN } from '../scalelist.js';
@@ -71,6 +72,10 @@ registerLoadHook((db, doc) => {
     if (!L || !trust) continue;
     if (l.plotFlag === 0 || l.plotFlag === false || l.plot === false) L.plot = false;
   }
+  loadPageSetups(db, doc);
+});
+/** Dosyadaki sayfa ayarları → doc._pageSetups (şablon paftası alınırken de: contentsrc.js) */
+export function loadPageSetups(db, doc) {
   const unitMm = unitToMeter(doc.units) * 1000;
   const st = docPageSetups(doc); // boş depo
   let n = 0;
@@ -87,7 +92,7 @@ registerLoadHook((db, doc) => {
     n++;
   }
   if (n) setDocPageSetups(doc, st);
-});
+}
 
 // ---------------------------------------------------------------- bağlam
 /** Yazdırma bağlamı: layoutName null → model; verilirse o pafta (sekmeye geçmeden) */
@@ -173,7 +178,8 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
       return true;
     }
     const r = await printSvg(svg, { device: s.device, widthMm: wmm, heightMm: hmm, copies, title: base });
-    say(r.how === 'printer' ? t('Yazıcıya gönderildi: {name}', { name: s.device.slice(8) }) : t('Yazdırma diyaloğu açıldı'));
+    if (!r.ok) return cancelled();
+    say(r.how === 'printer' ? t('Yazıcıya gönderildi: {name}', { name: s.device.slice(8) }) : r.how === 'system' ? t('Yazıcıya gönderildi') : t('Yazdırma diyaloğu açıldı'));
     return true;
   } catch (err) {
     console.error(err);
@@ -206,7 +212,7 @@ export function partialPreviewEl(lay, size = 180) {
 export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = null, title = null, onResult = null } = {}) {
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return Promise.resolve(null); }
-  if (mode === 'plot' && !doc.items?.size && !(doc.layouts || []).length) { say(t('Yazdırılacak çizim yok'), true); return Promise.resolve(null); }
+  if (mode === 'plot' && !doc.items?.size && !(doc.layouts || []).length) { say(nothingToPlot(), true); return Promise.resolve(null); }
   if (readOnly()) return Promise.resolve(null);
   const c = ctx || plotContext(H);
   let s = normalizePageSetup(setup || currentPageSetup(doc, c.layoutName));

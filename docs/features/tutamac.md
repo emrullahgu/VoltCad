@@ -70,7 +70,7 @@ registerGripProvider(['DIMENSION'], {
 
 ## Sınırlamalar
 - Ölçü tutamaçları bu birimde yoktur; ölçü modülü yukarıdaki kancayla bağlar. Tarama yalnız ortasından taşınır.
-- Pafta görünüm pencerelerinin (VIEWPORT) tutamacı yoktur. `GRIPBLOCK`, `GRIPTIPS` ve `GRIPSUBOBJMODE` yoktur, `DYNDIGRIP` yalnız saklanır; dinamik blok parametre tutamaçları gösterilmez.
+- Pafta penceresinin (VIEWPORT) tutamaçları: `pafta.md`. `GRIPBLOCK`, `GRIPTIPS` ve `GRIPSUBOBJMODE` yoktur, `DYNDIGRIP` yalnız saklanır; dinamik blok parametre tutamaçları gösterilmez.
 - Çoklu kopyada Ctrl ile eşit aralığa oturtma (offset snap) yoktur.
 - Bir nesnede en çok 500 köşe tutamacı gösterilir. Bileşik polyline (spline/eğri uydurmalı) yalnız çerçeve noktalarından esner.
 - Denetim noktası sayısı uydurma noktalarının belirleyebileceğinden çoksa (ya da derece 3 değilse) önce denetim noktaları gösterilir. Uydurma toleransı kullanılmaz: düzenlenen eğri noktalardan tam geçer. Yalnız uydurma noktalı spline denetim noktalarına çevrilemez.

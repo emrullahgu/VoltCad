@@ -11,7 +11,7 @@
 // Sayfa anahtarı pafta (layout) adıdır; model alanı için MODEL_SHEET kullanılır.
 import { parseRefdes, formatRefdes, fromFields, compareRefdes, natural, aspectLevels, STRUCT_PREFIXES, ASPECT_KEYS, upCode } from './refdes.js';
 import { t, tOut, N_ } from './i18n.js';
-import { vpToPaper } from './plot/vpview.js'; // r5-plot
+import { modelToPaper } from './layout/vp.js'; // r6-pafta
 
 export const DATA_VERSION = 1;
 export const MODEL_SHEET = '*MODEL';
@@ -329,16 +329,14 @@ export function gridEntities(rect, grid, opt = {}) {
 
 // ---------------------------------------------------------------- model ↔ kâğıt
 
-/** Görünüm penceresinde model noktası → kâğıt noktası (hedef ve burulma dahil; renderer.js ile aynı bağıntı) */
-export function modelToPaper(vp, x, y) {
-  return vpToPaper(vp, x, y);
-}
+/** Görünüm penceresinde model noktası → kâğıt noktası (dönük pencere ve hedef noktası dâhil) */
+export { modelToPaper };
 /** Model noktasını gösteren ilk (sekme sırasıyla) pafta penceresi: {index, layout, vp, paper: [x, y]} ya da null */
 export function pageOfModelPoint(layouts, x, y) {
   for (let i = 0; i < (layouts || []).length; i++) {
     const L = layouts[i];
     for (const vp of L.viewports || []) {
-      if (!(vp.height > 0) || !(vp.viewHeight > 0) || !vp.viewportCenter) continue;
+      if (!(vp.height > 0) || !(vp.viewHeight > 0) || !vp.viewportCenter || vp.off) continue;
       const [px, py] = modelToPaper(vp, x, y), c = vp.viewportCenter;
       if (Math.abs(px - c.x) <= vp.width / 2 + 1e-9 && Math.abs(py - c.y) <= vp.height / 2 + 1e-9) return { index: i, layout: L, vp, paper: [px, py] };
     }

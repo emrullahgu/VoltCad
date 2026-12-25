@@ -14,6 +14,8 @@ import { I, mul, translate, rotate, scale, apply, textWidth } from './geometry.j
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
+import { srcOut } from './i18nout.js';
 
 const TAU = Math.PI * 2;
 /** MINSERT hücreleri bu sayıdan fazlaysa tek tek açılmaz (ekleme noktasında ağırlıklı tek örnek) */
@@ -73,6 +75,12 @@ export function attrValue(e, tag) {
 const LABELS = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, s.label.replace(' (dinamik)', '')]));
 /** Görünen ad: VoltCAD sembolünde açıklama, diğer bloklarda blok adı */
 export const blockLabel = (name) => LABELS.get(name) || String(name ?? '');
+/** Sayım satırının belge dilindeki [adı, durumu]: standart sembol çevrilir (ad — durum birlikte, yoksa yalnız ad); kullanıcının bloğu çevrilmez */
+function outNames(r) {
+  if (!LABELS.has(r.name)) return [r.name, r.state];
+  const whole = r.state ? srcOut(r.label) : r.label;
+  return whole !== r.label ? whole.split(' — ') : [srcOut(blockLabel(r.name)), r.state];
+}
 
 /** Sayıma girmeyen bloklar: anonim (*U, *D, *T…) ve sayım tablosunun kendisi */
 const countable = (name, blk) => !!name && !String(name).startsWith('*') && !blk?._countTable;
@@ -482,7 +490,7 @@ export function tableColumns(o) {
 /** Tablo verisi (başlık hariç satırlar) */
 export function tableData(res) {
   const o = res.options;
-  return res.rows.map((r, i) => [String(i + 1), r.label, ...o.attrs.map((t) => r.attrs[t] || '—'), ...(o.byLayer ? [r.layer] : []), fmtCount(r.count)]);
+  return res.rows.map((r, i) => [String(i + 1), outNames(r).filter(Boolean).join(' — '), ...o.attrs.map((t) => r.attrs[t] || '—'), ...(o.byLayer ? [r.layer] : []), fmtCount(r.count)]);
 }
 export const fmtCount = (n) => Number(n).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 0 });
 
@@ -507,7 +515,7 @@ export function countTableEntities(res, { h = 2.5, title = tOut('BLOK SAYIM TABL
   const text = (s, x, y, th, ha = 0) => E.push({ type: 'TEXT', ...P, text: String(s), startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: ha, valign: 2 });
   const head = tableColumns(o);
   const data = tableData(res);
-  const foot = ['', 'TOPLAM', ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), fmtCount(res.total)];
+  const foot = ['', tOut('TOPLAM'), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), fmtCount(res.total)];
   const grid = [head, ...data, foot];
   const th = h * 0.85, pad = h * 0.6;
   const widths = head.map((_, j) => Math.max(h * 3, ...grid.map((r) => textWidth(String(r[j] ?? ''), th) * 1.05 + 2 * pad)));
@@ -695,7 +703,7 @@ export function restoreCountTables(doc, readXdata) {
 export function countCsv(res) {
   const o = res.options;
   const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Patlatılmış?')];
-  const lines = [head, ...res.rows.map((r) => [r.name, blockLabel(r.name), ...(o.states ? [r.state] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
+  const lines = [head, ...res.rows.map((r) => [r.name, outNames(r)[0], ...(o.states ? [outNames(r)[1]] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
     [tOut('TOPLAM'), '', ...(o.states ? [''] : []), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), res.total, res.top, res.nested, '', '']];
-  return '﻿' + lines.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }

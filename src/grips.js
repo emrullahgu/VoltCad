@@ -20,6 +20,7 @@ import {
 } from './gripedit.js';
 import { ocsMatrix, ocsApply, ocsInverse, isTiltedOcs, isTilted, planeCopy, ellipseAxes } from './ocs.js';
 import { t } from './i18n.js';
+import { tameAngle } from './angle.js';
 
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
@@ -52,7 +53,7 @@ function arcThrough(e, [a, m, b]) {
 /** Yarı eksen vektörleri: P(t) = C + M cos t + m sin t */
 const axes = (e) => { const { U, V } = ellipseAxes(e); return { M: U, m: V }; };
 const ellAt = (e, a) => { const { M, m } = axes(e), c = Math.cos(a), s = Math.sin(a); return [e.center.x + M[0] * c + m[0] * s, e.center.y + M[1] * c + m[1] * s]; };
-const ellSweep = (e) => { let d = (e.endAngle ?? TAU) - (e.startAngle ?? 0); while (d <= 1e-9) d += TAU; return d; };
+const ellSweep = (e) => { let d = tameAngle((e.endAngle ?? TAU) - (e.startAngle ?? 0)); while (d <= 1e-9) d += TAU; return d; };
 const ellFull = (e) => ellSweep(e) >= TAU - 1e-9;
 function ellParam(e, p) {
   const { M, m } = axes(e), dx = p[0] - e.center.x, dy = p[1] - e.center.y;
@@ -230,7 +231,7 @@ export function entityGrips(e, { bbox = null, mid = true, px = 1, id = null, doc
     }
     case 'SOLID': case 'TRACE': case '3DFACE': { const s = e.type === '3DFACE' ? 1 : f; return CORNERS.flatMap((c, i) => (e[c] ? [at('k' + i, [e[c].x * s, e[c].y])] : [])); }
     case 'LEADER': return (e.vertices || []).slice(0, MAX).map((v, i) => xy('l' + i, v));
-    case 'IMAGE': {
+    case 'IMAGE': case 'PDFUNDERLAY': {
       const c = imgCorners(e);
       return c.length ? [at('move', [(c[0][0] + c[2][0]) / 2, (c[0][1] + c[2][1]) / 2]), ...c.map((p, i) => at('i' + i, p))] : fallback();
     }
@@ -328,7 +329,7 @@ export function stretchByGrips(e, grips, dx, dy) {
     }
     case 'SOLID': case 'TRACE': case '3DFACE': for (const g of grips) { const c = e[CORNERS[num(g.k)]]; if (!c) return false; shift(c, e.type === '3DFACE' ? 1 : f); } return true;
     case 'LEADER': for (const g of grips) { const v = e.vertices[num(g.k)]; if (!v) return false; shift(v); } return true;
-    case 'IMAGE': { // en-boy oranı korunur; karşı köşe sabit
+    case 'IMAGE': case 'PDFUNDERLAY': { // en-boy oranı korunur; karşı köşe sabit
       const c = imgCorners(e), i = num(last.k), a = c[(i + 2) % 4], b = c[i], p = P(last);
       const vx = b[0] - a[0], vy = b[1] - a[1], k = ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy);
       if (!(k > 1e-6)) return false;

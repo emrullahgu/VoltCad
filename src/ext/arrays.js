@@ -115,10 +115,10 @@ async function rectDialog(ed, { ids = null, editId = null }) {
     const nSrc = editIns ? editBlockN : srcIds.length;
     const update = () => {
       const p = read();
-      if (p.error) { cur = null; info.textContent = p.error; info.style.color = '#ff6b6b'; ed.r.request(); return; }
+      if (p.error) { cur = null; info.textContent = p.error; info.style.color = 'var(--danger)'; ed.r.request(); return; }
       cur = p;
       const n = p.rows * p.cols, big = n * nSrc > MAX_ARRAY_ENTITIES;
-      info.style.color = big ? '#ff6b6b' : '';
+      info.style.color = big ? 'var(--danger)' : '';
       const W = Math.abs((p.cols - 1) * p.colSpacing), Hh = Math.abs((p.rows - 1) * p.rowSpacing), u = ed.unitName();
       info.textContent = t('{v}Toplam {v2} öğe ({rows} satır × {cols} sütun); ', { v: big ? t('Çok büyük dizi (en çok {v} nesne). ', { v: MAX_ARRAY_ENTITIES.toLocaleString(numLocale()) }) : '', v2: n.toLocaleString(numLocale()), rows: p.rows, cols: p.cols })
         + t('ekleme noktaları ızgarası {W} × {Hh} {u}.', { W: fmt(W), Hh: fmt(Hh), u })

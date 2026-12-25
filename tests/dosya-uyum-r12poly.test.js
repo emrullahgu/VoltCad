@@ -175,7 +175,8 @@ test('Bozuk bir ham kayıt okumayı kesince ham türler çıkarılarak yeniden o
   assert.equal(all(open(inEnts(bad('PDFUNDERLAY')))).length, n0 + 1);
   const { db } = openDocument(env, 'k.dxf', new TextEncoder().encode(inEnts(bad('IMAGE'))));
   assert.ok(db.warnings.some((w) => w.code === 'dxfCut'));
-  assert.equal(openGuardMessages(db).length, 1);
+  assert.equal(openGuardMessages(db, { side: true }).length, 1, 'aynı kayıp iki kez söylenmez');
+  assert.equal(openGuardMessages(db).length, 2); // + özgün dosya korunuyor
 });
 test('DWG R2000: karşılığı olmayan ham tür yazımdan çıkarılır, kalan nesneler yazılır ve kayıp raporu türü sayar', async (t) => {
   if (!env.hasFork) return t.skip('çatal WASM yok');

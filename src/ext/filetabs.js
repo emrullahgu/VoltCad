@@ -74,7 +74,7 @@ function paint() { if (queued || !HAS_DOM) return; queued = true; setTimeout(() 
 function render() {
   if (!strip || drag?.on) return;
   const list = M.visible(), L = labels();
-  const s = JSON.stringify([shown, list.map((x) => [x.id, L.get(x), !!x.doc.dirty, x === M.active, M.info(x).path])]);
+  const s = JSON.stringify([shown, list.map((x) => [x.id, L.get(x), !!x.doc.dirty, x === M.active, M.info(x).path, !!registry.changedOnDisk?.(M.info(x).path)])]);
   if (s === sig) return;
   sig = s;
   hidePreview();
@@ -86,6 +86,7 @@ function render() {
     const el = h('div', { class: 'ft-tab' + (on ? ' on' : ''), role: 'tab', 'aria-selected': on ? 'true' : 'false', tabindex: on ? '0' : '-1', 'data-tab-id': String(x.id),
       'aria-label': dirty ? t('{name} — kaydedilmemiş değişiklik var', { name }) : name, title: getSysvar('FILETABPREVIEW', 1) ? null : M.info(x).path || name },
     h('span', { class: 'n', dir: 'auto' }, name), dirty ? h('span', { class: 'd', 'aria-hidden': 'true' }, '*') : null,
+    registry.changedOnDisk?.(M.info(x).path) ? h('span', { class: 'd', role: 'img', title: t('Dosya diskte değişti'), 'aria-label': t('Dosya diskte değişti') }, '⟳') : null,
     h('button', { class: 'ft-x', type: 'button', tabindex: '-1', title: t('Kapat') + (on ? ` (${k.close})` : ''), 'aria-label': t('{name} çizimini kapat', { name }) }, '×'));
     return el;
   }));
@@ -264,10 +265,19 @@ function askRecover(rows) {
         h('button', { class: 'btn', type: 'button', onclick: done(null) }, t('Sonra sor')), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: done('open') }, t('Kurtar'))));
   });
 }
+/** Çöken süreç dosyaları birkaç saniye tutabilir: hemen yeniden açılışta depo ilk denemede açılmayabilir */
+async function readOrphans(idb, tries = 5, pause = 1500) {
+  for (let i = 1; ; i++) {
+    try { return await orphanRecords(idb, { sid: M?.sid, locks: globalThis.navigator?.locks }); } catch (err) {
+      if (i >= tries) { toast(t('Kurtarma kayıtları okunamadı ({msg}). Programı kapatıp yeniden açın.', { msg: err?.message || err }), true); throw err; }
+      await new Promise((r) => setTimeout(r, pause));
+    }
+  }
+}
 async function recover() {
   const idb = host.tabCore.idb();
   try {
-    const rows = await orphanRecords(idb, { sid: M.sid, locks: navigator.locks });
+    const rows = await readOrphans(idb);
     if (rows.length) {
       while (modalOpen()) await new Promise((r) => setTimeout(r, 300));
       const a = await askRecover(rows);
@@ -280,8 +290,8 @@ async function recover() {
         if (M.info(tab).name !== name || (tab === before && had)) continue; // açılamadı: kayıt durur
         tab.doc.dirty = true; tab.rev++;
         host.tabCore.titleChanged();
-        await M.writeRec(tab); // yeni kayıt yazıldıktan sonra eskisi silinir
-        if (tab.rec) await idb.del(r.key);
+        // Hasarlı kaydın okunamayan bölümleri yeni kopyada yoktur. Eski kayıt yalnız eksiksiz aktarımda silinir.
+        if (await M.writeRec(tab) && !tab.doc._damaged) await idb.del(r.key);
       }
     }
   } catch (err) { console.warn('Kurtarma', err); }
@@ -314,7 +324,7 @@ async function restoreSession(manual) {
   const miss = [];
   for (const f of files) {
     try {
-      if (D) { const r = await D.openPath(f.path); if (r) await core.openAny(r.name, r.data, r.path); else miss.push(f.name || f.path); continue; }
+      if (D) { const r = await D.openPath(f.path); if (r?.data) await core.openAny(r.name, r.data, r.path); else miss.push(f.name || f.path); continue; }
       if ((await f.handle.queryPermission?.({ mode: 'read' })) !== 'granted' && (await f.handle.requestPermission?.({ mode: 'read' })) !== 'granted') { miss.push(f.name); continue; }
       await core.openFile(await f.handle.getFile(), f.handle);
     } catch { miss.push(f.name || f.path); }
@@ -353,8 +363,12 @@ if (HAS_DOM) {
     buildStrip();
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('pagehide', () => M.keepProject());
+    desktop()?.onExternalChange?.((ev) => { // ana süreç: oturum kapanıyor / yavaş ağdan dosya okunuyor
+      if (ev?.kind === 'flush') M.flush().catch((err) => console.warn('Kurtarma kaydı', err));
+      else if (ev?.kind === 'opening') toast(t('{name} okunuyor…', { name: String(ev.path).split(/[\\/]/).pop() }));
+    });
     setInterval(() => { try { M.tick(); } catch (err) { console.warn('Kurtarma kaydı', err); } }, 15000);
     paint();
   });
 }
-export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, recover, restoreSession };
+export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, recover, readOrphans, restoreSession };

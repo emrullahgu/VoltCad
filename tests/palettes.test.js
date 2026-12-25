@@ -326,7 +326,7 @@ test('kısayol: QWERTY dışı yerleşimde (Türkçe F) yazılan karaktere göre
   const fS = { key: 's', code: 'KeyM', ctrlKey: true };
   assert.equal(P.comboFromEvent(fS), 'Ctrl+M');
   assert.equal(P.typedComboFromEvent(fS), 'Ctrl+S');
-  assert.deepEqual(P.reservedFor(fS), { combo: 'Ctrl+S', reason: 'VoltCAD kısayolu: DXF kaydet' });
+  assert.deepEqual(P.reservedFor(fS), { combo: 'Ctrl+S', reason: 'VoltCAD kısayolu: Kaydet' });
   assert.equal(P.reservedFor({ key: 'A', code: 'KeyU', ctrlKey: true, shiftKey: true }).combo, 'Ctrl+Shift+A');
   assert.equal(P.reservedFor({ key: 'w', code: 'Comma', ctrlKey: true }).combo, 'Ctrl+W');
   assert.equal(P.reservedFor({ key: 'X', code: 'KeyX', ctrlKey: true, shiftKey: true }), null);

@@ -257,14 +257,14 @@ async function openDialog() {
         add(t('Pabuç kesitinden (mm²)'), numIn('lugFrom'));
         add(t('Konum süzgeci (+)'), h('input', { value: s.location, 'data-k': 'location', placeholder: t('boş: tüm şema'), onchange: (e) => { st.settings = normalizeSettings({ ...s, location: e.target.value }); persist(); build(); } }));
         let C;
-        try { C = computeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, t('Hesap yapılamadı: {message}', { message: err.message }))); C = null; }
+        try { C = computeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:var(--danger)' }, t('Hesap yapılamadı: {message}', { message: err.message }))); C = null; }
         if (C) {
           const { R } = C;
           for (const tt of summaryText(R)) res.append(h('div', {}, tt));
           if (!C.conns.length) res.append(h('p', { class: 'note' }, t('Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).')));
           if (R.findings.length) {
             const ul = h('ul', { style: 'margin:6px 0;padding-left:18px;font-size:12px' });
-            for (const x of R.findings.slice(0, 40)) ul.append(h('li', { style: x.severity === 'warning' ? 'color:#c98a00' : 'color:var(--muted)' }, `${x.code}: ${x.message}`));
+            for (const x of R.findings.slice(0, 40)) ul.append(h('li', { style: x.severity === 'warning' ? 'color:var(--warn)' : 'color:var(--muted)' }, `${x.code}: ${x.message}`));
             if (R.findings.length > 40) ul.append(h('li', {}, tn('… {n} bulgu daha', R.findings.length - 40)));
             res.append(ul);
           }

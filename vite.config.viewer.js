@@ -23,7 +23,7 @@ import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
 import { viewerLocales } from './tools/viewer-locales.mjs';
 import { rewriteExtGlob, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
-import { removeEmbindCodegen, codegenViolations } from './src/viewer/noeval.js';
+import { removeEmbindCodegen, removeGlobalFallback, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
 import { makeViewerConfig, placeholdersInUse } from './src/viewer/config.js';
 import { LICENSE_FILE, NOTICES_FILE } from './src/viewer/dialogs.js';
@@ -38,8 +38,12 @@ export function noEvalPlugin() {
     enforce: 'pre',
     transform(code, id) {
       if (!/\.[cm]?js(?:$|\?)/.test(String(id))) return null;
-      const out = removeEmbindCodegen(code);
+      const out = removeEmbindCodegen(code) ?? removeGlobalFallback(code);
       return out == null ? null : { code: out, map: null };
+    },
+    // pdf.js işçisi dönüştürülmeden, dosya olarak yayılır
+    generateBundle(_o, bundle) {
+      for (const [f, o] of Object.entries(bundle)) if (o.type === 'asset' && /\.m?js$/.test(f)) { const out = removeGlobalFallback(typeof o.source === 'string' ? o.source : Buffer.from(o.source).toString('utf8')); if (out != null) o.source = out; }
     },
   };
 }
@@ -68,6 +72,10 @@ export function pdfWasm(dir = path.resolve('node_modules/pdfjs-dist/wasm')) {
       for (const f of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) this.emitFile({ type: 'asset', fileName: 'pdfwasm/' + f, source: fs.readFileSync(path.join(dir, f)) });
       const lic = fs.readdirSync(dir).filter((f) => /^LICENSE_.*(JBIG2|OPENJPEG|QCMS)$/.test(f)).sort();
       this.emitFile({ type: 'asset', fileName: 'pdfwasm/LICENSE.txt', source: lic.map((f) => `==== ${f} ====\n${fs.readFileSync(path.join(dir, f), 'utf8')}`).join('\n') });
+      // Adobe karakter tabloları (BSD): Asya dillerinde gömülü olmayan yazı; tek dosya, yalnız gerekince iner
+      const cm = path.join(dir, '../cmaps');
+      for (const f of fs.readdirSync(cm).sort()) if (f.endsWith('.bcmap')) this.emitFile({ type: 'asset', fileName: 'pdfcmaps/' + f, source: fs.readFileSync(path.join(cm, f)) });
+      this.emitFile({ type: 'asset', fileName: 'pdfcmaps/LICENSE.txt', source: fs.readFileSync(path.join(cm, 'LICENSE'), 'utf8') });
     },
   };
 }

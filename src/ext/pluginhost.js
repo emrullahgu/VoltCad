@@ -421,7 +421,7 @@ function consentDialog(e) {
       h('p', {}, h('b', {}, `${m.name} ${m.version}`), ` · ${m.id}${m.author ? ` · ${m.author}` : ''}`),
       m.description ? h('p', { class: 'muted' }, m.description) : null,
       h('p', { class: 'muted', style: 'word-break:break-all' }, srcText(e)),
-      h('p', {}, t('İmza: '), h('span', { style: e.sig?.status === 'valid-trusted' ? 'color:var(--accent)' : '' }, sigText(e))),
+      h('p', {}, t('İmza: '), h('span', { style: e.sig?.status === 'valid-trusted' ? 'color:var(--link)' : '' }, sigText(e))),
       ...d.reasons.map((r) => h('p', { class: 'muted' }, r)),
       ...d.warnings.map((w) => h('p', { style: 'color:var(--danger,#d64545)' }, '⚠ ' + w)),
       h('div', { class: 'section-title' }, m.permissions.length ? t('İstenen izinler (işaretini kaldırdığınız izin verilmez)') : t('Eklenti hiçbir izin istemiyor')),

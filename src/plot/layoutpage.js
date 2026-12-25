@@ -4,7 +4,7 @@
 // Paftanın sayfa ayarı (PAGESETUP) kayıtlıysa AutoCAD gibi o kullanılır (PLOT ile aynı sonuç: pdfOptions). Yoksa kâğıt, pafta
 // sınırlarından seçilir. Kâğıt alanı kâğıt birimindedir (mm / inç); INSUNITS yalnız modeli ilgilendirir.
 import { pdfOptions, layoutLimitsOf } from './plotcalc.js';
-import { docPageSetups, normalizePageSetup, layoutUnitsOf, paperUnitMm } from './pagesetup.js';
+import { docPageSetups, normalizePageSetup, layoutUnitMm } from './pagesetup.js';
 import { smallestIsoFor, paperById } from './papers.js';
 
 /** Sekmenin KAYITLI sayfa ayarı (layoutName null → Model); yoksa null */
@@ -43,11 +43,11 @@ export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, 
   const pd = doc.paperDoc(L), limits = layoutLimitsOf(L, pd), viewports = L.viewports || [];
   const stored = namedSetup(doc, named) || (usePageSetup ? storedPageSetup(doc, L.name) : null);
   if (stored) {
-    const setup = overrideSetup(stored, over);
+    const setup = overrideSetup(layoutUnitMm(doc, L.name) === 1 ? { ...stored, units: 'mm' } : stored, over); // unutulmuş 72 = 0 kodu
     const P = pdfOptions(doc, setup, { layout: { name: L.name, limits, paperDoc: pd, viewports }, modelDoc: doc });
     return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing };
   }
-  const unitMm = paperUnitMm({ units: storedPageSetup(doc, L.name)?.units || layoutUnitsOf(doc, L.name) });
+  const unitMm = layoutUnitMm(doc, L.name);
   const w = (limits[2] - limits[0]) * unitMm, h = (limits[3] - limits[1]) * unitMm;
   const pp = over.paper && over.paper !== 'auto' ? { paper: over.paper, landscape: w >= h } : autoPaper(w, h);
   if (over.orient && over.orient !== 'auto') pp.landscape = over.orient === 'landscape';

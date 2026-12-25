@@ -14,6 +14,7 @@
 import { normHandle } from '../../dxfident.js';
 import { registry as EXT } from '../../ext-api.js';
 import { strictPrint } from '../../dxf/fingerprint.js';
+import { underlayIdentity } from '../../raster/image.js';
 import { RAW_KEY } from './source.js';
 import { N_, interpolate } from '../../i18n.js';
 
@@ -63,6 +64,7 @@ function canon(v, skip, depth) {
   if (Array.isArray(v)) return '[' + v.map((x) => canon(x, null, depth + 1)).join(',') + ']';
   if (v instanceof Set) return 's' + canon([...v], null, depth + 1);
   if (v instanceof Map) return 'm' + canon([...v], null, depth + 1);
+  if (v.type === 'PDFUNDERLAY') v = underlayIdentity(v); // r6: PDF bulununca öğrenilen sayfa boyu değişiklik değildir
   let s = '{';
   for (const { k, q } of shapeOf(Object.keys(v))) {
     const x = v[k];
@@ -108,7 +110,9 @@ const geoFree = (e, doc) => both(e, GEO, fieldValues(e, doc));
 export function docRestSig(doc) {
   let o;
   // toNative eksik UID'leri atar: imzadan önce çağrıldığı için açılış ve kayıt imzaları aynı UID'leri görür
-  if (typeof doc.toNative === 'function') { o = doc.toNative(); o = { ...o, entities: undefined, idMap: undefined, saved: undefined, docHeader: doc.header }; }
+  if (typeof doc.toNative === 'function') { o = doc.toNative(); o = { ...o, entities: undefined, idMap: undefined, saved: undefined, docHeader: doc.header };
+    if (o.docExt?.time) o.docExt = { ...o.docExt, time: undefined }; // TIME sayacı saatle ilerler ve DWG'ye yazılmaz: belge değişikliği değildir
+  }
   else o = { layers: [...(doc.layers?.values?.() || [])], blocks: [...(doc.blocks?.values?.() || [])], layouts: doc.layouts, header: doc.header, units: doc.units, groups: doc.groups };
   const fields = [];
   for (const g of [...(o.blocks || []), ...(o.layouts || [])]) (g?.entities || []).forEach((e, i) => { const v = fieldValues(e, doc); if (v.length) fields.push([g.name, i, v]); });

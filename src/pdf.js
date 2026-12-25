@@ -3,9 +3,10 @@
 import { withVpLayers } from './vplayers.js'; // u2-10a
 import { visualText } from './plot/bidi.js'; // r5-plot: Arapça / İbranice
 import { layoutShx, shxEnabled } from './shx/registry.js'; // r5-plot: SHX yazı tek çizgili çizdirilir
-import { vpView, vpClipRings, vpBorderPrims } from './plot/vpview.js'; // r5-plot
+import { vpView, vpClipRings, vpBorderPrims } from './plot/vpview.js'; // r5-plot; hesap layout/vp.js'ten (r6-pafta)
 import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
+import { displayModes, displayPrims } from './dispmode.js'; // FILL / QTEXT
 import { unitToMeter } from './calc.js';
 import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
@@ -186,7 +187,7 @@ async function pageContent(doc, o) {
   const cmode = o.colorMode || (o.mono ? 'mono' : 'color');
   let sty = null; // geçerli ilkelin çizim stili (o.plotStyle işlev ise)
   // u2-2-ole-onizleme: tc (OLE önizlemesinin gerçek rengi) çizim stiliyle değişmez; siyah-beyaz ve gri kipte griye indirgenir
-  const colorOf = (p) => (p.tc ? (cmode === 'color' ? p.tc : oleGray(p.tc)) : st ? PS.color(st, displayColor(p.color || layerCol(p.layer), false)) : sty?.color ? sty.color : cmode === 'mono' ? '#000000' : cmode === 'gray' ? grayOf(displayColor(p.color || layerCol(p.layer), false)) : displayColor(p.color || layerCol(p.layer), false));
+  const colorOf = (p) => (p.tc ? (cmode === 'color' ? p.tc : oleGray(p.tc)) : st ? PS.color(st, displayColor(p.color || layerCol(p.cl ?? p.layer), false)) : sty?.color ? sty.color : cmode === 'mono' ? '#000000' : cmode === 'gray' ? grayOf(displayColor(p.color || layerCol(p.cl ?? p.layer), false)) : displayColor(p.color || layerCol(p.cl ?? p.layer), false));
   const images = [], imgBySrc = new Map(); // u2-2-ole-onizleme: sayfa görüntü XObject'leri (buildPdf pages[i].images)
   let monoGs = false; // u2-2-ole-onizleme-fix: siyah-beyaz JPEG örtüsü için /GSmono grafik durumu gerekli mi
   const setStroke = (hex) => { if (hex !== curStroke) { ops.push(`${rgb(hex)} RG`); curStroke = hex; } };
@@ -201,18 +202,18 @@ async function pageContent(doc, o) {
     if (st) { const v = PS.lineweight(st); if (v != null) return v * lwk; }
     if (sty?.lw > 0) return sty.lw * lwk;
     if (!o.useLw && !st) return o.lineMm * lwk; // tablo uygulanırken nesne kalınlıkları her zaman çizdirilir (AutoCAD gibi)
-    const L = doc.layers.get(p.layer);
+    const L = doc.layers.get(p.wl ?? p.layer);
     const v = p.lw ?? L?.lw;
     return (v == null || v < 0 ? o.lineMm : Math.max(0.05, v / 100)) * lwk;
   };
   let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
   const lts = (o.layout?.modelDoc || doc).ltscale || 1; // LTSCALE çizimindir (pafta belgesindeki kopya eski kalabilir)
-  const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
+  const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.tl ?? p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
   /** Desen boyu (çizim birimi): sonsuz doğrunun kesikleri baz noktasından sayılır */
   const dashUnits = (p) => (ltDef(p)?.total > 0 ? (ltDef(p).total * lts * (p.lts || 1) * (ltk ?? k)) / k : 0);
   const dashPt = (p) => {
     if (st) { const d = PS.dash(st); if (d !== undefined) return d && d.map((v) => v * PT); } // sabit (kâğıt) çizgi tipi
-    const L = doc.layers.get(p.layer);
+    const L = doc.layers.get(p.tl ?? p.layer);
     const name = p.lt ?? L?.lt;
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
     const def = doc.ltypes.get(name);
@@ -285,7 +286,7 @@ async function pageContent(doc, o) {
   const aciHint = (D, e, p) => {
     if (!PS || PS.kind !== 'ctb') return undefined;
     if (p.color) { const ci = e?.colorIndex; return ci >= 1 && ci <= 255 && e.type !== 'INSERT' ? ci : undefined; } // blok içi varlıkların indeksi bilinmez
-    const L = D.layers.get(p.layer);
+    const L = D.layers.get(p.cl ?? p.layer);
     return L?.aci ?? L?.colorIndex;
   };
   // POINT işareti (PDMODE / PDSIZE; renderer.js pointMark ile aynı biçim). PDSIZE ≤ 0: çizim alanı / pencere yüksekliğinin yüzdesi
@@ -299,22 +300,22 @@ async function pageContent(doc, o) {
     if (mode & 64) s.push(`${n(x - r / 2)} ${n(y - r / 2)} m ${n(x + r / 2)} ${n(y - r / 2)} l ${n(x + r / 2)} ${n(y + r / 2)} l ${n(x - r / 2)} ${n(y + r / 2)} l h`);
   };
   const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
-  const noPlot = new Set();
+  const noPlot = new Set(), dMode = displayModes(D);
   if (!o.plotHidden) for (const [name, L] of D.layers || []) if (!isPlotLayer(name, L)) noPlot.add(name);
   for (const id of D.order) {
     let it = D.items.get(id);
-    if (!(it?.bbox || it?.inf)) continue;
+    if (!(it?.bbox || it?.inf) || D._isoHidden?.has(id)) continue; // HIDEOBJECTS: gizli nesne çizdirilmez
     if (annoView && it.e?._anno) { const v = annoView(it); if (!(v?.bbox || (v && it.inf))) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox, inf: it.inf }; }
     const shown = it.bbox && inWin(it.bbox);
     if (!shown && !it.inf) continue;
-    for (let p of it.prims) {
+    for (let p of dMode ? displayPrims(it.prims, dMode, it.e?.type) : it.prims) {
       const inf = p.infinite;
       if (inf ? !(p = clipInf(p, winBox, dashUnits(p))) : !shown) continue;
       if (!D.primVisible(p) || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
       if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
       if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
       sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
-      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
+      st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.cl ?? p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
       const col = colorOf(p);
       setOc(p.layer);
       { // altlık resmin kendi soluklaştırması "Saydamlığı çizdir" kapalıyken de geçerlidir (AutoCAD resim Fade gibi); yoksa altındaki çizimi örterdi
@@ -424,7 +425,7 @@ async function pageContent(doc, o) {
     if (cr) ops.push(`${cr.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(Xp(r[i]))} ${n(Yp(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ')} W* n`);
     if (V.tw) { // burulmuş görünüm: içerik pencere merkezi çevresinde döndürülür (yazı, görüntü, desen ve kırpma birlikte)
       const ct = Math.cos(V.tw), sn = Math.sin(V.tw), qx = Xp(c.x), qy = Yp(c.y);
-      ops.push(`${[ct, sn, -sn, ct, qx - ct * qx + sn * qy, qy - sn * qx - ct * qy].map((v) => v.toFixed(8)).join(' ')} cm`);
+      ops.push(`${[ct, sn, -sn, ct, qx - ct * qx + sn * qy, qy - sn * qx - ct * qy].map((v) => v.toFixed(8).replace(/\.?0+$/, '').replace(/^-0$/, '0')).join(' ')} cm`); // üstel yazım (1e-8) PDF'te geçersizdir
     }
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     // u2-10a: pencerede donuk / geçersiz kılınan katmanlar (katman rengi ve kalınlığı doc'tan da okunur: ikisi birlikte)
@@ -466,7 +467,7 @@ async function pageContent(doc, o) {
   if (imgReq.length) { // Ü4.6: görüntü çözümleme (src → {w, h, rgb|rgba|jpeg}); aynı kaynak bir kez gömülür
     const bySrc = new Map();
     for (const r of imgReq) {
-      const ik = r.prim.adj ? `${r.src}|${r.prim.adj.b}|${r.prim.adj.c}|${r.prim.adj.f}` : r.src; // Ü2.4: aynı dosya, farklı parlaklık
+      const ik = r.prim.adj ? `${r.src}|${r.prim.adj.b}|${r.prim.adj.c}|${r.prim.adj.f}|${r.prim.adj.mono || 0}` : r.src; // Ü2.4: aynı dosya, farklı parlaklık
       if (!bySrc.has(ik)) {
         let img = null;
         for (const fn of r.prim.raster ? [...(EXT.pdfImageResolvers || []), o.resolveImage] : [o.resolveImage, ...(EXT.pdfImageResolvers || []), EXT.resolvePlotImage]) {
@@ -521,7 +522,7 @@ export async function pdfImageRecord(name, img) {
 }
 
 /** Sayfalarda kullanılan gömülü fontların buildPdf parçaları (src/ttf.js EmbeddedFont) */
-async function fontParts(pageOpts) {
+export async function plotFontParts(pageOpts) {
   const out = [];
   for (const f of new Set(pageOpts.flatMap((o) => o?.font || []).filter((f) => f && typeof f.pdfParts === 'function'))) {
     if (f.used?.size) out.push(await f.pdfParts(deflate));
@@ -550,7 +551,7 @@ export async function plotPdf(doc, o) {
   await outputAllowed([{ doc, opts: o }]);
   o = (await autoFont([{ doc, opts: o }]))[0].opts;
   const pg = await pageContent(doc, o);
-  const fonts = await fontParts([o]);
+  const fonts = await plotFontParts([o]);
   return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD', fonts.length ? { fonts } : {}), scaleText: pg.scaleText };
 }
 
@@ -568,7 +569,7 @@ export async function plotPages(pages) {
   pages = await autoFont(pages);
   const out = [];
   for (const p of pages) out.push(await pageContent(p.doc, p.opts));
-  out.fonts = await fontParts(pages.map((p) => p.opts));
+  out.fonts = await plotFontParts(pages.map((p) => p.opts));
   return out;
 }
 
@@ -623,6 +624,8 @@ const pdfAscii = (s) => `(${String(s ?? '').replace(/[^\x20-\x7e]/g, (c) => enco
  *   pages[i].extG  = ['/GA50 << /Type /ExtGState /CA 0.5 /ca 0.5 >>']  → saydamlık grafik durumları
  *   opts.fonts     = [EmbeddedFont.pdfParts()]   → Type0 / CIDFontType2 (Identity-H) + FontFile2 alt kümesi + ToUnicode;
  *       her sayfanın /Font sözlüğüne /<res> olarak eklenir.
+ *   pages[i].fontParts = [EmbeddedFont.pdfParts()]  → yalnız o sayfanın /Font sözlüğüne eklenen gömülü yazı tipleri (raporlar;
+ *       aynı kayıt nesnesi birden çok sayfada bir kez yazılır; farklı belgelerin aynı <res> adı çakışmaz)
  *   opts.meta      = {author, subject, keywords, creator, created: Date}  → belge bilgi sözlüğü
  *   Bunlar yoksa çıktı eskisiyle aynıdır.
  */
@@ -659,7 +662,8 @@ export function buildPdf(pages, title, opts = {}) {
   // Ü4.6: OCG'ler (key → nesne no), gömülü fontlar (5 nesne: Type0, CIDFont, tanımlayıcı, FontFile2, ToUnicode)
   const ocNum = new Map(), ocList = [];
   for (const pg of pages) for (const g of pg.ocgs || []) if (g?.key != null && !ocNum.has(g.key)) { ocNum.set(g.key, next++); ocList.push(g); }
-  const fonts = (Array.isArray(opts.fonts) ? opts.fonts : []).filter((f) => f && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(String(f.res)) && f.fontFile?.data?.length)
+  const shared = new Set(Array.isArray(opts.fonts) ? opts.fonts : []);
+  const fonts = [...new Set([...shared, ...pages.flatMap((pg) => pg.fontParts || [])])].filter((f) => f && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(String(f.res)) && f.fontFile?.data?.length)
     .map((f) => ({ f, num: next, cid: next + 1, fd: next + 2, ff: next + 3, tu: next + 4, _: (next += 5) }));
   const visible = (nodes) => nodes.reduce((c, x) => c + 1 + (x.o.open !== false ? visible(x.kids) : 0), 0);
   let ocProps = '';
@@ -684,7 +688,7 @@ export function buildPdf(pages, title, opts = {}) {
     const pn = first + i * 2, cn = pn + 1;
     const an = annots[i].length ? ` /Annots [${annots[i].map((a) => `${a.num} 0 R`).join(' ')}]` : '';
     const xo = imgs[i].length ? ` /XObject << ${imgs[i].map((x) => `/${x.im.name} ${x.num} 0 R`).join(' ')} >>` : '';
-    const f4 = (pg.dingbats && dingNum ? ` /F4 ${dingNum} 0 R` : '') + fonts.map((x) => ` /${x.f.res} ${x.num} 0 R`).join('');
+    const f4 = (pg.dingbats && dingNum ? ` /F4 ${dingNum} 0 R` : '') + fonts.filter((x) => shared.has(x.f) || pg.fontParts?.includes(x.f)).map((x) => ` /${x.f.res} ${x.num} 0 R`).join('');
     const props = pg.ocgs?.length ? ` /Properties << ${pg.ocgs.filter((g) => ocNum.has(g.key)).map((g) => `/${g.res} ${ocNum.get(g.key)} 0 R`).join(' ')} >>` : '';
     const gsd = [...(pg.extG || []), ...(pg.extGState ? [pg.extGState] : [])];
     const gs = gsd.length ? ` /ExtGState << ${gsd.join(' ')} >>` : '';

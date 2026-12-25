@@ -161,7 +161,7 @@ bölgeyi çizgi olarak göster). Tutamaç: varsayılan taşıma tutamacı (sın�
 
 ## Sınırlar
 
-- DWG/DXF'ten gelen AutoCAD bölgeleri (ACIS/SAT) okunamaz; eskisi gibi çizilmez ve 3B görünümde sayılır.
+- DWG/DXF'ten gelen AutoCAD bölgeleri (ACIS) kenar çizgileriyle görüntülenir ([acis3d.md](acis3d.md)), ama VoltCAD bölgesi olarak düzenlenemez.
   Bunları VoltCAD bölgesine çevirmek için AutoCAD'de `EXPLODE` edip VoltCAD'de `REGION` kullanın.
 - AutoCAD, VoltCAD'in yazdığı DXF'te bölgeyi bölge olarak değil kapalı polyline'lar olarak görür; orada düzenlenen
   halkalar VoltCAD'de yine bölge olarak açılır (yön düzeltilir), silinen halkalar bölgeden düşer.

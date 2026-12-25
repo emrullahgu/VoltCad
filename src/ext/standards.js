@@ -9,6 +9,7 @@ import {
 } from '../standards.js';
 import { t, tn, getLang } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'standards';
 const store = () => {
@@ -49,7 +50,7 @@ const pending = new Map();
 function parseCad(name, buffer) {
   if (!worker) {
     worker = new Worker(new URL('../parser.worker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = (ev) => { const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data.db) : p.rej(new Error(ev.data.error)); } };
+    worker.onmessage = (ev) => { const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data.db) : p.rej(new Error(t(ev.data.error))); } };
     worker.onerror = (ev) => { for (const p of pending.values()) p.rej(new Error(ev.message || t('Ayrıştırıcı hatası'))); pending.clear(); worker = null; };
   }
   const id = ++reqId;
@@ -150,7 +151,7 @@ function applyFix(std, items) {
   msg(tn('{n} sorun düzeltildi{v} (Ctrl+Z ile geri alınır)', plan.fixed.length, { v: plan.skipped.length ? t(', {n} atlandı', { n: plan.skipped.length }) : '' }));
   return plan;
 }
-const stamp = () => new Date().toISOString().slice(0, 10);
+const stamp = () => todayIso();
 const baseName = (doc) => String(doc?.name || 'cizim').replace(/\.[^.]+$/, '');
 
 // ---------------------------------------------------------------- CHECKSTANDARDS
@@ -197,7 +198,7 @@ async function checkDialog() {
           msg(tn('{n} nesne seçildi ({v} {v1})', ids.length, { v: KIND_LABEL[p.kind], v1: p.kind === 'dimension' ? '' : p.name }));
           done();
         }, 'btn small', { title: t('Bu sorunu taşıyan model nesnelerini seç') });
-        return h('tr', { style: p.ignored ? 'opacity:.55' : '' },
+        return h('tr', { style: p.ignored ? 'opacity:max(.55, var(--dim-min))' : '' },
           h('td', {}, KIND_LABEL[p.kind]),
           h('td', {}, p.kind === 'dimension' ? t('{count} ölçü', { count: p.count }) : p.name),
           h('td', {}, p.code === 'name' ? h('span', {}, t('Standart dışı ad'), p.reason ? h('div', { class: 'muted' }, t('öneri: {reason}', { reason: p.reason })) : null)

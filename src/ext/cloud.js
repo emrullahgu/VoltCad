@@ -273,8 +273,8 @@ const exclusive = (fn) => async (...a) => {
 };
 
 // ---------------------------------------------------------------- yerel çizim
-/** İçerik imzası: kayıt sırasında çizim değişti mi (kayıt zamanı, görünüm ve bulut bağı hariç) */
-const contentSig = (data) => JSON.stringify({ ...data, saved: null, view: null, docExt: { ...data.docExt, cloud: null } });
+/** İçerik imzası: kayıt sırasında çizim değişti mi (kayıt zamanı, görünüm, geçerli özellikler, bulut bağı ve saatle ilerleyen TIME sayacı hariç) */
+const contentSig = (data) => { const { cloud, time, ...docExt } = data.docExt || {}; return JSON.stringify({ ...data, saved: null, view: null, current: null, docExt }); }; // çıkarılır, null yapılmaz: bağ kurulunca anahtar sırası değişirdi
 /** Gönderilecek anlık görüntü. Yükleme sürerken kullanıcı çizmeye devam edebilir ya da başka çizim açabilir. */
 function takeSnapshot() {
   const d = H().modelDoc, data = H().vcadData();
@@ -490,7 +490,7 @@ async function sharesListFlow(projectId) {
       f.append(h('h2', {}, t('Paylaşım bağlantıları')),
         list.length ? h('table', { class: 'tbl', style: 'width:100%;font-size:12px' },
           h('thead', {}, h('tr', {}, h('th', {}, t('Oluşturma')), h('th', {}, t('Son geçerlilik')), h('th', {}, t('Sürüm')), h('th', {}, t('İndirme')), h('th', {}, ''))),
-          h('tbody', {}, ...list.map((s) => h('tr', { style: s.expired ? 'opacity:.55' : '' },
+          h('tbody', {}, ...list.map((s) => h('tr', { style: s.expired ? 'opacity:max(.55, var(--dim-min))' : '' },
             h('td', {}, fmtTime(s.createdAt)), h('td', {}, fmtTime(s.expiresAt) + (s.expired ? ' ' + t('(doldu)') : '')), h('td', {}, s.rev == null ? t('son') : String(s.rev)),
             h('td', {}, `${s.downloads}${s.maxDownloads ? ' / ' + s.maxDownloads : ''}${s.password ? ' · ' + t('parolalı') : ''}`),
             h('td', {}, label(btn(h, '', () => { resolve({ type: 'revoke', id: s.id }); close(); }), t('Kaldır')))))))

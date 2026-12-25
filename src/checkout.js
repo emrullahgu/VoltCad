@@ -63,6 +63,7 @@ const statText = (s) => (s ? `${fmtTime(s.mtimeMs)}, ${fmtBytes(s.size)}` : t('y
 export function badgeModel(S) {
   if (!S || !S.path) return null;
   const name = baseName(S.path);
+  if (S.ro && S.mode !== 'readonly') return { text: t('SALT OKUNUR'), cls: 'ro', title: t('{name} salt okunur işaretli. Kaydederken farklı bir ad istenir.', { name }) };
   if (S.mode === 'held') return { text: t('KİLİT'), cls: 'held', title: t('{name} sizin adınıza kilitli (başkaları salt okunur açar). Ayrıntı: DOSYAKILIDI', { name }) };
   if (S.mode === 'readonly') return { text: t('SALT OKUNUR'), cls: 'ro', title: t('{name} başka biri tarafından düzenleniyor: {desc}. Kaydederken farklı bir ad istenir. Ayrıntı: DOSYAKILIDI', { name, desc: S.desc || t('bilinmiyor') }) };
   if (S.mode === 'error') return { text: t('KİLİTSİZ'), cls: 'off', title: t('{name} için kilit dosyası yazılamadı ({err}); klasör yazmaya kapalı olabilir. Başkaları dosyanın açık olduğunu göremez.', { name, err: S.error || t('hata') }) };

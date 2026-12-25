@@ -1,12 +1,14 @@
 // Hak ediş — PDF raporu ve elektrik raporu bölümü — saf mantık, DOM yok. Düzen motoru: src/pdfdoc.js.
 import { PdfDoc } from '../pdfdoc.js';
-import { unitLabel } from '../prices.js';
+import { unitLabelOut } from '../prices.js';
 import { contractTotal } from './contract.js';
 import { ICMAL_ROWS, PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
 import { tOut, numLocale, getOutLang } from '../i18n.js';
+import { toOut, dateOut, pctOut, itemOut } from '../i18nout.js';
 
-const fm = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fm = (v, max = 2) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: max });
+const f1 = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fq = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 });
 
 /**
@@ -26,15 +28,15 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
   D.kv([
     ...(m.project ? [[tOut('İş / proje'), m.project]] : []), ...(m.contractNo ? [[tOut('Sözleşme no'), m.contractNo]] : []),
     ...(m.employer ? [[tOut('İşveren'), m.employer]] : []), ...(m.contractor ? [[tOut('Yüklenici'), m.contractor]] : []),
-    [tOut('Sözleşme bedeli'), tOut('{contract} {cur} ({items} kalem, dondurulma {frozenAt})', { contract: fm(contractTotal(st.contract)), cur, items: st.contract.items.length, frozenAt: st.contract.frozenAt || '—' })],
-    ...(P ? [[tOut('Dönem'), `${P.p.start ? P.p.start + ' – ' : ''}${P.p.date || '—'}${P.p.locked ? tOut(' (onaylı)') : tOut(' (taslak)')}`]] : []),
+    [tOut('Sözleşme bedeli'), tOut('{contract} {cur} ({items} kalem, dondurulma {frozenAt})', { contract: fm(contractTotal(st.contract)), cur, items: st.contract.items.length, frozenAt: dateOut(st.contract.frozenAt) || '—' })],
+    ...(P ? [[tOut('Dönem'), `${P.p.start ? dateOut(P.p.start) + ' – ' : ''}${dateOut(P.p.date) || '—'}${P.p.locked ? tOut(' (onaylı)') : tOut(' (taslak)')}`]] : []),
   ], 8.5, 40);
   if (!P) { D.para(tOut('Hak ediş dönemi tanımlanmamış.'), 9); return; }
   if (o.full !== false) {
     D.heading(tOut('Yapılan işler (sözleşme fiyatlarıyla)'), lv + 1);
     const rows = st.contract.items.map((it) => {
       const x = P.items.get(it.id);
-      return [it.poz || it.no, it.desc, `${fq(it.qty)} ${unitLabel(it.unit)}`, fm(it.price), fq(x.prev), fq(x.now), fq(x.cum), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : `%${x.pct.toFixed(1)}`];
+      return [it.poz || it.no, it.desc, `${fq(it.qty)} ${unitLabelOut(it.unit)}`, fm(it.price, 4), fq(x.prev), fq(x.now), fq(x.cum), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : pctOut(f1(x.pct))];
     }).filter((r, k) => { const x = P.items.get(st.contract.items[k].id); return x.cum || x.prev || o.allItems; });
     rows.push({ cells: ['', tOut('Toplam'), '', '', '', '', '', fm(P.work.now), fm(P.work.cum), ''], bold: true });
     D.table([{ t: tOut('Poz'), w: 12 }, { t: tOut('Tanım'), w: 34 }, { t: tOut('Sözl. miktar'), w: 13, align: 'right' }, { t: tOut('B. fiyat'), w: 11, align: 'right' }, { t: tOut('Önceki'), w: 10, align: 'right' },
@@ -48,7 +50,7 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
   }
   D.table([{ t: tOut('Kalem'), w: 46 }, { t: tOut('Kümülatif ({cur})', { cur }), w: 18, align: 'right' }, { t: tOut('Önceki ({cur})', { cur }), w: 18, align: 'right' }, { t: tOut('Bu dönem ({cur})', { cur }), w: 18, align: 'right' }], ic, { pt: 7.8 });
   const warns = [...new Set(I.warnings)];
-  if (warns.length) { D.heading(tOut('Uyarılar'), lv + 1); for (const w of warns.slice(0, 60)) D.para(`• ${w}`, 7.8, { color: '0.6 0.2 0.1', gap: 0.3 }); }
+  if (warns.length) { D.heading(tOut('Uyarılar'), lv + 1); for (const w of warns) D.para(`• ${toOut(w)}`, 7.8, { color: '0.6 0.2 0.1', gap: 0.3 }); }
   if (st.template.fictional) D.para(tOut('UYARI: KURGUSAL örnek şablon kullanılıyor — kesinti ve fiyat farkı oranları gerçek değildir.'), 8.5, { bold: true, color: '0.7 0.1 0.1' });
   if (o.diff?.d) writeDiffSection(D, o.diff, cur, lv + 1);
 }
@@ -57,17 +59,17 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
 export function writeDiffSection(D, diff, cur, lv = 2) {
   const d = diff.d;
   D.heading(tOut('Metraj farkı{label}', { label: diff.label ? ` — ${diff.label}` : '' }), lv);
-  const rows = d.rows.filter((r) => r.status !== 'same').map((r) => [r.item, r.poz || '', fq(r.qOld), fq(r.qNew), `${r.dQty > 0 ? '+' : ''}${fq(r.dQty)} ${unitLabel(r.unit)}`, r.dAmt == null ? '—' : fm(r.dAmt), tOut(DIFF_STATUS[r.status])]);
+  const rows = d.rows.filter((r) => r.status !== 'same').map((r) => [itemOut(r), r.poz || '', fq(r.qOld), fq(r.qNew), `${r.dQty > 0 ? '+' : ''}${fq(r.dQty)} ${unitLabelOut(r.unit)}`, r.dAmt == null ? '—' : fm(r.dAmt), tOut(DIFF_STATUS[r.status])]);
   if (!rows.length) { D.para(tOut('Miktar farkı yok.'), 9); return; }
   D.table([{ t: tOut('Kalem'), w: 40 }, { t: tOut('Poz'), w: 12 }, { t: tOut('Eski'), w: 11, align: 'right' }, { t: tOut('Yeni'), w: 11, align: 'right' }, { t: tOut('Δ miktar'), w: 15, align: 'right' }, { t: tOut('Δ tutar ({cur})', { cur }), w: 15, align: 'right' }, { t: tOut('Durum'), w: 10 }], rows, { pt: 7 });
-  D.kv([[tOut('Eski tutar'), `${fm(d.totals.old)} ${cur}`], [tOut('Yeni tutar'), `${fm(d.totals.new)} ${cur}`], [tOut('Fark'), `${fm(d.totals.d)} ${cur}${d.totals.pct == null ? '' : tOut(' (keşif artışı %{pct})', { pct: d.totals.pct.toFixed(2) })}`],
+  D.kv([[tOut('Eski tutar'), `${fm(d.totals.old)} ${cur}`], [tOut('Yeni tutar'), `${fm(d.totals.new)} ${cur}`], [tOut('Fark'), `${fm(d.totals.d)} ${cur}${d.totals.pct == null ? '' : ` (${tOut('Keşif artışı')} ${pctOut(fm(d.totals.pct))})`}`],
     ...(d.counts.unpriced ? [[tOut('Fiyatsız kalem'), tOut('{unpriced} (tutara katılmadı)', { unpriced: d.counts.unpriced })]] : [])], 8.5, 40);
 }
 
-/** Bağımsız hak ediş PDF'i */
+/** Bağımsız hak ediş belgesi (PDF; o.Doc = DocxDoc: Word) */
 export async function buildProgressPdf(st, res, idx, o = {}) {
   const P = res.q[idx];
-  const D = new PdfDoc({ header: tOut('VoltCAD — Hak ediş'), footer: `${st.meta?.project || st.contract.name || ''} ${P ? tOut('· {no} No\'lu hak ediş', { no: P.p.no }) : ''}`.trim().slice(0, 120), title: tOut('Hak ediş') });
+  const D = new (o.Doc || PdfDoc)({ header: tOut('VoltCAD — Hak ediş'), footer: `${st.meta?.project || st.contract.name || ''} ${P ? tOut('· {no} No\'lu hak ediş', { no: P.p.no }) : ''}`.trim().slice(0, 120), title: tOut('Hak ediş') });
   writeProgressSection(D, st, res, idx, { ...o, level: 1 });
   D.heading(tOut('Kabuller ve sınırlar'), 2);
   for (const n of PROGRESS_NOTES) D.para(tOut(n), 7.8, { color: '0.3 0.3 0.35', gap: 0.4 });

@@ -30,7 +30,7 @@ const U = (s) => String(s ?? '').toUpperCase();
 const TEXTY = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'DIMENSION', 'LEADER', 'MULTILEADER', 'MLEADER']);
 
 function strip(e) {
-  delete e.uid; delete e.handle; delete e._bedit; delete e.ownerBlockRecordSoftId; delete e.ownerHandle;
+  delete e.uid; delete e.handle; delete e._bedit; delete e._bjoin; delete e._bout; delete e.ownerBlockRecordSoftId; delete e.ownerHandle;
   for (const a of Array.isArray(e.attribs) ? e.attribs : []) { delete a.uid; delete a.handle; }
   return e;
 }
@@ -85,7 +85,7 @@ export function wblockNative(doc, o) {
     const m = translate(-(bp.x || 0), -(bp.y || 0));
     ents = (blk.entities || []).map((e) => { const c = strip(clone(e)); if (bp.x || bp.y) transformEntity(c, m); return c; });
   } else if (o.source === 'objects') {
-    const ids = (o.ids || []).filter((id) => doc.items.has(id));
+    const ids = (o.ids || []).filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT');
     if (!ids.length) return { error: t('Nesne seçilmedi') };
     const b = o.base || [0, 0];
     const m = translate(-b[0], -b[1]);

@@ -137,13 +137,17 @@ export function createRibbon(o) {
   }
   function paintBody() {
     const tab = all().find((x) => x.id === active);
-    const key = body.contains(document.activeElement) ? document.activeElement.getAttribute('data-key') : null;
+    const at = body.contains(document.activeElement) ? document.activeElement : null, key = at?.getAttribute('data-key');
+    const nth = at && !key ? [...body.querySelectorAll('button')].indexOf(at) : -1, same = body.getAttribute('data-for') === active;
+    body.setAttribute('data-for', active);
     body.replaceChildren(...(!tab ? [] : [
       ...(tab.fields.length ? o.fields(tab).map((f) => fieldPanel(tab, f)) : []),
       ...tab.panels.filter((p) => !S.hiddenPanels.includes(`${tab.id}/${p.id}`)).map((p) => panel(tab, p)),
     ]));
     if (key) { const f = body.querySelector(`[data-key="${key}"]`); f?.focus(); f?.select?.(); }
     fit(); keys?.refresh();
+    // alandan Tab ile düğmeye geçilince alanlar yenilenir: odak yeni çizilen aynı düğmede kalır, sekme değiştiyse sekmededir
+    if (nth >= 0) ((same && body.querySelectorAll('button')[nth]) || strip.querySelector('.on'))?.focus();
   }
   /** Sığmayan paneller sağdan başlayarak önce yalnız simgeye, sonra tek düğmeye iner; yine sığmazsa yatay kaydırma */
   function fit() {
@@ -183,7 +187,7 @@ export function createRibbon(o) {
     paint(); o.save();
   }
   /** Dar düzen: kayıtlı şerit durumu korunur, genişleyince geri gelir */
-  function setCompact(v) { if (compact === !!v) return; compact = !!v; peek = false; paint(); }
+  function setCompact(v) { if (compact === !!v) return; commitField(); compact = !!v; peek = false; paint(); }
   /** Gövdede o an görünen düğmeler (daralmış panelde yalnız panel düğmesi); alanlar kendi Tab duraklarıdır */
   const controls = () => [...body.querySelectorAll('button')].filter((b) => {
     const p = b.closest('.vc-rp');
@@ -191,7 +195,9 @@ export function createRibbon(o) {
   });
   /** Bağlamsal sekmenin yazılabilir alanları (tuş ipuçları) */
   const fields = () => [...body.querySelectorAll('.vc-rf-r [data-key]')].filter((f) => f.getAttribute('disabled') == null);
-  function closePeek() { if (peek) { peek = false; paint(); } }
+  /** Gövde kaldırılmadan önce kutuya yazılan değer uygulanır; tam şeritte de odaktan çıkmak uygular */
+  function commitField() { const a = document.activeElement; if (a?.closest?.('.vc-rf') && body.contains(a)) a.blur?.(); }
+  function closePeek() { if (peek) { commitField(); peek = false; paint(); } }
   document.addEventListener('pointerdown', (e) => { if (peek && !root.contains(e.target) && !e.target?.closest?.('.vc-cm')) closePeek(); }, true);
   root.addEventListener('keydown', (e) => {
     const b = e.target?.closest?.('.vc-rt');

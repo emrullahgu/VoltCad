@@ -9,6 +9,7 @@
 // Zorunlu alanlar: hesap tarihi, VoltCAD sürümü, işletme modu, açma süresi kaynağı, sorumlu mühendis.
 import { PdfDoc, wrap } from '../pdfdoc.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
 const f = (v, d = 1) => (fin(v) ? (+v).toFixed(d).replace('.', decimalSep(getOutLang())) : '—');
@@ -68,7 +69,7 @@ export function labelData(ent, settings = {}, meta = {}) {
   const missing = [];
   if (!String(S.engineer || '').trim()) missing.push(t('sorumlu mühendis'));
   if (!meta.version) missing.push(t('VoltCAD sürümü'));
-  const date = meta.date || new Date().toISOString().slice(0, 10);
+  const date = meta.date || todayIso();
   const D = +cfg.D;
   let fields;
   if (ent?.dc) {

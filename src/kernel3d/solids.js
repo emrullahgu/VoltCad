@@ -7,7 +7,8 @@
 //   loftRings(sections)       farklı kotlardaki halkalar arasında çizgisel yüzeyli katı
 //   taperRings(rings, z0, h, a)  konik ekstrüzyon (AutoCAD: pozitif açı içe daralır)
 //   xf3Mesh / xf3Props        3×4 afin [r00 r01 r02 tx · r10 r11 r12 ty · r20 r21 r22 tz] uygulanması
-import { ShapeUtils, Vector2 } from 'three';
+import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'; // yalnız üçgenleyici: three.js'in tamamı ilk yüklemeye girmez
+import { Vector2 } from 'three/src/math/Vector2.js';
 import { makeMesh, checkClosed, meshBBox, extrudeRings, cylinder, ringArea, ringTol, cleanRing, orientOutward, vertCount } from './mesh.js';
 import { groupRings } from './rings.js';
 import { separateSheets } from './localcsg.js';

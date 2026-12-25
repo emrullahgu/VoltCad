@@ -205,7 +205,8 @@ function replacementFor(m, replacement, opts, matcher) {
  * Kilitli katmandaki ve aramadan sonra silinmiş nesneler atlanır (locked: kilit yüzünden atlanan eşleşme sayısı).
  * Bloktan çizilen ölçüde bloktaki yazı bulunamazsa ölçü de değiştirilmez (skipped: bu yüzden atlanan eşleşme sayısı);
  * aksi halde nesne ile çizim ayrışırdı. addBlocks: değişen ölçülerin yeni *D blokları.
- * @returns {{ entities: Map<id, newEntity>, blocks: Map<name, newEntities[]>, addBlocks: Map<name, block>, count, locked, skipped }}
+ * tables: hücrelerine ayrılamayan (_tlost) tabloda atlanan eşleşme sayısı.
+ * @returns {{ entities: Map<id, newEntity>, blocks: Map<name, newEntities[]>, addBlocks: Map<name, block>, count, locked, skipped, tables }}
  *   Giriş belgesi değişmez; dönen nesneler kopyadır.
  */
 export function buildReplacePatch(doc, matches, replacement, opts = {}) {
@@ -218,13 +219,14 @@ export function buildReplacePatch(doc, matches, replacement, opts = {}) {
   }
   const entities = new Map(), blocks = new Map();
   const addBlocks = new Map();
-  let count = 0, locked = 0, skipped = 0;
+  let count = 0, locked = 0, skipped = 0, tables = 0;
   const entOf = (id) => { if (!entities.has(id)) entities.set(id, structuredClone(doc.items.get(id).e)); return entities.get(id); };
   const blkOf = (name) => { if (!blocks.has(name)) blocks.set(name, structuredClone(doc.blocks.get(name).entities || [])); return blocks.get(name); };
   for (const { entry, list } of byEntry.values()) {
     const item = doc.items.get(entry.id);
     if (!item || (entry.path.block && !doc.blocks?.has(entry.path.block))) continue; // arama sonrası silinmiş
     if (doc.isLocked?.(item)) { locked += list.length; continue; }
+    if (entry.path.block && item.e._tlost) { tables += list.length; continue; } // DXF'e kaynaktaki ACAD_TABLE yazılır: yalnız çizimi değiştirmek kayıtta kaybolurdu
     const codec = codecs[entry.codec];
     // güncel ham metin (aynı girdide önceki yamalar varsa onların üstüne)
     const cur = readRaw(entry, entOf, blkOf);
@@ -254,8 +256,8 @@ export function buildReplacePatch(doc, matches, replacement, opts = {}) {
       entOf(entry.id).name = name;
     }
   }
-  if (!count) return { entities: new Map(), blocks: new Map(), addBlocks: new Map(), count: 0, locked, skipped }; // boş geri alma adımı oluşmasın
-  return { entities, blocks, addBlocks, count, locked, skipped };
+  if (!count) return { entities: new Map(), blocks: new Map(), addBlocks: new Map(), count: 0, locked, skipped, tables }; // boş geri alma adımı oluşmasın
+  return { entities, blocks, addBlocks, count, locked, skipped, tables };
 }
 
 function freshDimBlock(doc, taken) {

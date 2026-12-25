@@ -71,8 +71,8 @@ function curPanel() {
   return pn;
 }
 
-const SEV_STYLE = { error: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
-const ST_STYLE = { over: 'color:#c0392b', warn: 'color:#c98a00', info: 'color:#c98a00', ok: '', unchecked: 'color:var(--muted)' };
+const SEV_STYLE = { error: 'color:var(--danger)', warning: 'color:var(--warn)', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
+const ST_STYLE = { over: 'color:var(--danger)', warn: 'color:var(--warn)', info: 'color:var(--warn)', ok: '', unchecked: 'color:var(--muted)' };
 
 async function openDialog() {
   const H = getHost(), { h } = H;
@@ -107,7 +107,7 @@ async function openDialog() {
         // hesap
         const res = h('div', { class: 'result' });
         let A = null;
-        try { A = analyzeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, t('Yerleşim hesaplanamadı: {message}', { message: err.message }))); }
+        try { A = analyzeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:var(--danger)' }, t('Yerleşim hesaplanamadı: {message}', { message: err.message }))); }
         if (A) {
           res.append(h('div', { style: 'font-weight:700;margin-top:6px' }, t('Muhafaza {W} × {H} × {D} mm — kapı iç yüzü plakadan {zDoor} mm', { W: fmt(A.enc.W, 0), H: fmt(A.enc.H, 0), D: fmt(A.enc.D, 0), zDoor: fmt(A.model25.zDoor, 1) })));
           // 2,5B çakışma

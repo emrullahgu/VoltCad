@@ -1,10 +1,9 @@
-// Ölçü komutları (AutoCAD istem sırası): DIMLINEAR, DIMALIGNED, DIMRADIUS, DIMDIAMETER, DIMJOGGED, DIMANGULAR, DIMARC, DIMORDINATE; ayrıca DONUT.
+// Ölçü komutları (AutoCAD istem sırası): DIMLINEAR, DIMALIGNED, DIMRADIUS, DIMDIAMETER, DIMJOGGED, DIMANGULAR, DIMARC, DIMORDINATE.
 // Nesne kurucuları src/smartdim.js (DIM, QDIM ile ortak); ekleme src/dim/create.js (DIMASSOC, DIMUPT). Belge: docs/features/olcu-komutlari.md
 import { t } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
 import { linePath, previewEntity } from '../editor.js';
-import { donut } from '../modify2.js';
 import {
   TAU, norm, linearDim, radialDim, arcLengthDim, angular3Dim, arcAngleDim, angularLinesDim, ordinateDim, ordinateAxis, autoRotation, dimValueText, analyzePick,
 } from '../smartdim.js';
@@ -222,24 +221,7 @@ export function ordinateDimTool(ed) {
   return promptTool(ed, {
     f: null, axis: null, text: '',
     base: () => tl.f || undefined,
-    build: (c, text) => ordinateDim(tl.f, c, origin(), tl.axis || ordinateAxis(tl.f, c), { props: props(ed), text }),
+    build: (c, text) => ordinateDim(tl.f, c, origin(), tl.axis || ordinateAxis(tl.f, c, ucsA(ed)), { props: props(ed), text, ang: ucsA(ed) }),
     start(tt) { tl = tt; tl.f = tl.axis = null; tl.stage = 'pt'; tl.preview = previewLoc(ed, tl); feature(); },
-  });
-}
-
-// ==================== DONUT ====================
-export function donutTool(ed) {
-  const title = t('HALKA');
-  const st = ed.app.donut || (ed.app.donut = { din: 0.5, dout: 1 });
-  let tl;
-  const ent = (p) => donut(p[0], p[1], Math.min(st.din, st.dout), Math.max(st.din, st.dout), ed.newEntityProps());
-  const center = () => { tl.stage = 'loc'; prompt(ed, tl, t('Halkanın merkezini belirtin'), { title, defaultText: t('çıkış'), onEnter: () => ed.finishTool(), onPoint: (p) => { ed.doc.addEntities(t('Halka'), [ent(p)]); } }); };
-  const outer = () => prompt(ed, tl, t('Halkanın dış çapını belirtin'), distOpts(ed, tl, { title, positive: true, default: st.dout, onValue: (v) => { st.dout = v; center(); return true; } }));
-  return promptTool(ed, {
-    preview(ctx, r, c) { if (tl.stage === 'loc') previewEntity(ctx, r, ed, ent(c)); },
-    start(tt) {
-      tl = tt;
-      prompt(ed, tl, t('Halkanın iç çapını belirtin'), distOpts(ed, tl, { title, default: st.din, onValue: (v) => { if (v < 0) { msg(ed, t('Değer negatif olamaz.'), true); return true; } st.din = v; outer(); return true; } }));
-    },
   });
 }

@@ -21,11 +21,12 @@ import {
   joinPath, dirName, isAbsPath, samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
   referencesOf, isBindable, parentsFirst, xrefBlocks, isXrefBlock, isNestedOnly, xrefHostPath, xrefCandidates, breakXrefCycles, dropStaleNested,
 } from '../xref.js';
-import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, applyFileClips } from '../xclip.js';
+import { insertMatrix, applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, applyFileClips } from '../xclip.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { tess, newTessPass, fullTessPass, primsBBox, I, apply } from '../geometry.js';
 import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';
 import { newId } from '../editor.js';
+import { adoptXrefUnderlays } from '../raster/pdfxref.js';
 import { IMAGE_STATUS, onImages, browseImage, pathDialogImage, reloadImages, searchFolder, detachImage, selectImages } from './images.js'; // Ü2.4
 import { imageList } from '../raster/store.js';
 import { t, tn, N_, numLocale } from '../i18n.js';
@@ -313,6 +314,7 @@ async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, tak
   if (!depth) { taken.add(name.toUpperCase()); if (host && desk()) chain = [host]; } // ana çizimin kendisi de zincirdedir
   done.add(name);
   applyFileClips(db, [db.entities, ...(db.blocks || []).map((b) => b.entities)]); // dosyanın kendi içindeki kırpılmış eklemeler
+  adoptXrefUnderlays(db); // r6: referanstaki PDF altlıkları
   if (!parsed && loss.length) showOpenGuard(loss, H()); // eksik okunan referans sessiz kalmasın
   const content = buildXrefContent(db, name, { doc, takenNames: taken, parentPath: f.path || null, shared });
   const items = [{ name, content, meta: { found: f.path || null, file: f.name, hash, size, loadedAt: new Date().toISOString() } }];
@@ -748,7 +750,7 @@ registerInit((host) => { if (model()?.on) onActiveDoc((k) => { if (k === 'load')
 
 const fmtSize = (n) => (!n ? '—' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const fmtDate = (s) => { if (!s) return '—'; try { return new Date(s).toLocaleString(numLocale(), { dateStyle: 'short', timeStyle: 'short' }); } catch { return s; } };
-const STATUS_COLOR = { loaded: 'var(--ok, #3fb950)', unloaded: 'var(--muted)', notfound: 'var(--danger, #f85149)', reload: '#d29922', unresolved: 'var(--danger, #f85149)' };
+const STATUS_COLOR = { loaded: 'var(--ok, #3fb950)', unloaded: 'var(--muted)', notfound: 'var(--danger, #f85149)', reload: 'var(--warn)', unresolved: 'var(--danger, #f85149)' };
 
 /** Başka eklentilerin referans türleri (registerXrefSource); hatalı kaynak listeyi kırmaz */
 function otherRows(doc) {
@@ -757,7 +759,7 @@ function otherRows(doc) {
 /** Satır: tık / Enter / Boşluk seçer, çift tık eklemeleri seçer, ok tuşlarıyla gezilir */
 function rowAttrs(el, key, dbl = null) {
   const pick = () => { if (S.sel === key) return; S.sel = key; renderPalette(el); [...(el.querySelectorAll?.('tr[data-key]') || [])].find((r) => r.dataset.key === key)?.focus(); }; // çift tıkın ikinci tıkı satırı yenilemez
-  return { 'data-key': key, tabindex: '0', 'aria-selected': String(S.sel === key), style: `cursor:pointer;${S.sel === key ? 'background:color-mix(in srgb, var(--accent) 22%, transparent)' : ''}`, onclick: pick, ondblclick: dbl,
+  return { 'data-key': key, tabindex: '0', 'aria-selected': String(S.sel === key), style: `cursor:pointer;${S.sel === key ? 'background:var(--sel)' : ''}`, onclick: pick, ondblclick: dbl,
     onkeydown: (e) => {
       if (e.key === 'Enter' && S.sel === key && dbl) { e.preventDefault(); dbl(); return; }
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); return; }
@@ -775,7 +777,7 @@ function renderPalette(el) {
   const btn = (label, title, onclick, cls = 'btn small') => E('button', { class: cls, type: 'button', title, onclick }, label);
   const top = E('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
     btn(t('DWG/DXF ekle…'), t('Dış referans ekle (XATTACH / XA)'), () => attachFlow(), 'btn small primary'),
-    btn(t('Resim / PDF…'), t('Altlık resim veya taranmış PDF ekle (IMAGE)'), () => h.editor.run('IMAGE')),
+    btn(t('Resim / PDF…'), t('Resim ya da PDF altlığı ekle (IMAGE / PDFATTACH)'), () => h.editor.run('IMAGE')),
     btn(t('Tümünü yeniden yükle'), t('Tüm (üst düzey) dış referansları diskten yeniden oku'), () => reloadXrefs(rows.filter((r) => !r.nestedIn.length || r.count).map((r) => r.name))),
     btn(t('Durumu denetle'), t('Diskteki dosya değişti mi (masaüstü)'), () => checkStatus(doc)));
   if (rows.some((q) => q.status === XREF_STATUS.NOTFOUND || q.status === XREF_STATUS.UNRESOLVED)) top.append(btn(t('Eksik dosyaları klasörde ara…'), t('Seçilen klasör ve alt klasörleri taranır; klasör sonraki açılışlarda da kullanılır'), () => registry.xrefTools?.search()));
@@ -802,7 +804,7 @@ function renderPalette(el) {
   for (const q of imgs) {
     const key = 'ref:' + q.id;
     table.append(E('tr', { ...rowAttrs(el, key, () => selectImages(q)), title: `${q.path}${q.found ? t('\nBulunduğu: {found}', { found: q.found }) : ''}` },
-      E('td', {}, q.key || baseName(q.path)), E('td', { style: `color:${q.st === 'ok' ? '' : q.st === 'want' ? 'var(--muted)' : '#ff7b72'}` }, t(IMAGE_STATUS[q.st])), E('td', {}, t('Resim')), E('td', { class: 'n' }, String(q.count))));
+      E('td', {}, q.key || baseName(q.path)), E('td', { style: `color:${q.st === 'ok' && !q.cut ? '' : q.st === 'want' ? 'var(--muted)' : 'var(--danger)'}` }, q.st === 'ok' && q.cut ? t('Dosyanın sonu eksik') : t(IMAGE_STATUS[q.st])), E('td', {}, q.pdf ? 'PDF' : t('Resim')), E('td', { class: 'n' }, String(q.count))));
   }
   if (imgs.some((q) => q.st !== 'ok' && q.st !== 'want')) top.append(btn(t('Eksik resimleri klasörde ara…'), t('Seçilen klasör bundan sonra resim ararken de kullanılır'), () => searchFolder()));
   const parts = [E('h3', {}, t('Dış referanslar (XREF)')), top, E('div', { class: 'xr-list', style: 'max-height:45vh;overflow:auto' }, table)];
@@ -839,7 +841,10 @@ function renderPalette(el) {
     const grid = E('div', { class: 'prop-grid', style: 'margin-top:8px' });
     const add = (k, v) => grid.append(E('label', {}, k), E('div', { class: 'ro' }, v));
     add(t('Ad'), im.key || '—'); add(t('Durum'), t(IMAGE_STATUS[im.st])); add(t('Kayıtlı yol'), im.path || '—'); add(t('Bulunduğu yol'), im.found || '—');
-    add(t('Piksel'), `${im.w} × ${im.h}${im.fw && (im.fw !== im.w || im.fh !== im.h) ? t(' (dosyada {w} × {h})', { w: im.fw, h: im.fh }) : ''}`);
+    if (im.pdf) {
+      add(t('Sayfa'), im.pages ? `${im.page} / ${im.pages}` : String(im.page)); if (im.sized) add(t('Kâğıt (mm)'), `${(im.w * 25.4 / 72).toFixed(0)} × ${(im.h * 25.4 / 72).toFixed(0)}`);
+      if (im.why === 'password') add(t('Not'), t('PDF parola korumalı')); else if (im.why === 'page') add(t('Not'), t('PDF bu sayfayı içermiyor'));
+    } else add(t('Piksel'), `${im.w} × ${im.h}${im.fw && (im.fw !== im.w || im.fh !== im.h) ? t(' (dosyada {w} × {h})', { w: im.fw, h: im.fh }) : ''}`);
     if (im.size) add(t('Boyut'), fmtSize(im.size));
     if (im.xref) add(t('Not'), t('Bu resim bir dış referansın içinde; yolu o çizimde değiştirilir'));
     parts.push(E('h3', { style: 'margin-top:10px' }, t('Ayrıntılar')), grid, E('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-top:6px' },

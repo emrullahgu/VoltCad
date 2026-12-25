@@ -79,8 +79,16 @@ export function layoutUnitsOf(doc, layoutName) {
   return m > 0 && m <= 70 ? 'in' : 'mm';
 }
 
-/** Paftada 1 kâğıt biriminin mm karşılığı (sayfa ayarı; yoksa tahmin): pencere ölçeği = viewHeight · model mm / (height · bu) */
-export const layoutUnitMm = (doc, layoutName) => paperUnitMm({ units: docPageSetups(doc).current[layoutName]?.units || layoutUnitsOf(doc, layoutName) });
+/**
+ * Paftada 1 kâğıt biriminin mm karşılığı (sayfa ayarı; yoksa sınırlardan tahmin). INSUNITS yalnız modeli ilgilendirir.
+ * Kayıtlı ayar inç dese de sınırlar 70'ten büyükse pafta mm'dir (dosyada unutulmuş 72 = 0 kodu).
+ */
+export function layoutUnitMm(doc, layoutName) {
+  const u = docPageSetups(doc).current[layoutName]?.units || layoutUnitsOf(doc, layoutName);
+  if (u !== 'in') return 1;
+  const L = (doc?.layouts || []).find((x) => x.name === layoutName);
+  return L?.min && L?.max && Math.max(L.max.x - L.min.x, L.max.y - L.min.y) > 70 ? 1 : 25.4;
+}
 
 /** Pafta (layout) için varsayılan: 1:1, alan = pafta, çerçeve/antet yok, pay yok */
 export function layoutDefault(over = {}) {

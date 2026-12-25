@@ -3,8 +3,9 @@
 //   dwgExtra(lib, ptr)     aynı ek alanlar LibreDWG belleğinden (DWG; dwg_free'den ÖNCE)
 //   applyExtra(db, map)    ek alanları varlıklara işler ve dönüştürücünün bilinen yanlışlarını düzeltir
 // Ek alanlar: th kalınlık (39) · el kot (SOLID, 2B POLYLINE, HATCH) · dv ATTDEF öntanımlı değeri (1) · sf SPLINE bayrakları (70)
-//   mh MTEXT tanımlı yükseklik (46) · ma çok satırlı öznitelik (2 ATTRIB, 4 ATTDEF) · mc sütun türü (1 sabit, 2 dinamik) · bg dolgu rengi (63 / 421) · bh tarama yollarının sınır nesnesi tutamaçları (330) · ca çoklu kılavuzda 42 yok · v köşe kayıtları [{h, xd?, xdict?}] · se SEQEND kaydı
+//   mh MTEXT tanımlı yükseklik (46) · ma çok satırlı öznitelik (2 ATTRIB, 4 ATTDEF) · mc sütun türü (1 sabit, 2 dinamik) · bg dolgu rengi (63 / 421) · bh tarama yollarının sınır nesnesi tutamaçları (330) · ca çoklu kılavuzda 42 yok · v köşe kayıtları [{h, xd?, xdict?}] · se SEQEND kaydı · ps kâğıt uzayında · mv R12 pencere görünümü
 import { normHandle } from '../dxfident.js';
+import { inPaper, mviewOf } from './paperspace.js';
 
 const THICK = new Set(['LINE', 'CIRCLE', 'ARC', 'POINT', 'SOLID', 'TRACE']);
 const num = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
@@ -40,11 +41,13 @@ function mtextFill(r) {
   return aci;
 }
 
-/** DXF kaydı → ek alanlar ya da null (varsayılan değerler saklanmaz) */
-export function scanExtra(t, r) {
+/** DXF kaydı → ek alanlar ya da null (varsayılan değerler saklanmaz). paper: uzayı 67 grubu belirler (ENTITIES'te, sahipsiz) */
+export function scanExtra(t, r, paper = false) {
   const x = {};
   let any = false;
   const put = (k, v) => { x[k] = v; any = true; };
+  if (paper && inPaper(r)) put('ps', 1);
+  if (t === 'VIEWPORT') { const mv = mviewOf(r); if (mv) put('mv', mv); }
   if (THICK.has(t)) { const th = num(first(r, 39)); if (th) put('th', th); }
   if (t === 'SOLID' || t === 'TRACE') { const z = num(first(r, 30)); if (z) put('el', z); }
   else if (t === 'HATCH') { const z = num(first(r, 30)); if (z) put('el', z); const bh = hatchHandles(r); if (bh) put('bh', bh); }
@@ -124,17 +127,18 @@ export function dwgExtra(lib, ptr, opts = {}) {
 const isObj = (v) => v && typeof v === 'object';
 
 const boxOf = (blk) => (!blk || /^[*$](model|paper)_space/i.test(blk) ? '' : String(blk).trim().toUpperCase());
+const kindOf = (t) => (/^POLYLINE/.test(t) ? 'POLYLINE' : t); // dönüştürücüde POLYLINE2D / POLYLINE3D
 /** Tutamaçsız DXF (R12, $HANDLING = 0; VoltCAD'in kendi R12 çıktısı): ek alanlar kapsayıcı + tür içindeki sırayla eşlenir */
 export class ExtraSeq {
   constructor() { this.m = new Map(); this.any = false; }
-  step(blk, t, h, x) { const k = boxOf(blk) + '|' + t; let q = this.m.get(k); if (!q) this.m.set(k, (q = { n: 0, x: null })); if (x && !h) { (q.x ||= new Map()).set(q.n, x); this.any = true; } q.n++; }
+  step(blk, t, h, x) { const k = boxOf(blk) + '|' + kindOf(t); let q = this.m.get(k); if (!q) this.m.set(k, (q = { n: 0, x: null })); if (x && !h) { (q.x ||= new Map()).set(q.n, x); this.any = true; } q.n++; }
   /** varlık → ek alanlar; sayısı tutmayan (okunamayan varlık içeren) tür atlanır */
   match(db) {
     const out = new WeakMap();
     if (!this.any) return out;
     const see = (list, box) => {
       const by = new Map();
-      for (const e of list || []) { const k = box + '|' + e?.type; if (this.m.get(k)?.x) { if (!by.has(k)) by.set(k, []); by.get(k).push(e); } }
+      for (const e of list || []) { const k = box + '|' + kindOf(e?.type); if (this.m.get(k)?.x) { if (!by.has(k)) by.set(k, []); by.get(k).push(e); } }
       for (const [k, l] of by) { const q = this.m.get(k); if (q.n === l.length) for (const [i, x] of q.x) out.set(l[i], x); }
     };
     see(db.entities, '');
@@ -159,6 +163,8 @@ export function applyExtra(db, map, seq = null) {
     // çoklu kılavuzun ok boyu genel ölçekten (45) önceki değerdir; yazı ve kırılma boyları ölçekli gelir: 1:50 kılavuzda ok 50 kat küçük kalıyordu
     // (nesnede ok boyu (42) yoksa gelen değer bağlam verisinin ölçekli 140'ıdır: x.ca)
     const x = bySeq?.get(e) || map?.[normHandle(e.handle)] || {};
+    if (x.ps) e.isInPaperSpace = true; // src/dxf/paperspace.js
+    if (x.mv && !(e.viewHeight > 0)) Object.assign(e, x.mv);
     if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !x.ca && e.contentScale > 0 && e.contentScale !== 1 && e.arrowheadSize > 0) e.arrowheadSize *= e.contentScale;
     if (x.th && THICK.has(e.type)) e.thickness = x.th;
     if (x.el) {

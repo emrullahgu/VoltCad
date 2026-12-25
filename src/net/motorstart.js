@@ -35,6 +35,8 @@ import {
 } from './loadflow.js';
 import { ETA_DEFAULT, KST_DEFAULT } from '../panel.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
@@ -449,14 +451,13 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül; Excel TR) */
 export function motorStartCsv(R) {
   const st = R.settings;
   const rows = [[tOut('VoltCAD motor kalkışı'), R.mode?.name || '', tOut('motor: çökme ≤ %{dipMotor}, U ≥ %{uMinMotor}', { dipMotor: st.dipMotor, uMinMotor: st.uMinMotor }), tOut('diğer: çökme ≤ %{dipOther}, U ≥ %{uMinOther}', { dipOther: st.dipOther, uMinOther: st.uMinOther })], []];
   rows.push([tOut('Motorlar'), tOut('Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', tOut('Kabuller')]);
-  for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), m.md.kstSrc, fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), m.md.methodLabel, fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.join(', ')]);
+  for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), toOut(m.md.kstSrc), fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), toOut(m.md.methodLabel), fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.map((x) => toOut(x)).join(', ')]);
   const caseRows = (c) => {
     rows.push([]);
     rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : c.ok === null ? tOut('Denetlenemedi') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
@@ -468,8 +469,8 @@ export function motorStartCsv(R) {
   for (const c of R.cases) caseRows(c);
   if (R.sequence) for (const c of R.sequence.steps) caseRows(c);
   rows.push([]);
-  for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 
 /** Kural motoru için bulgu listesi (ham; ext katmanı kurallara dağıtır) */

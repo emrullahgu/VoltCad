@@ -42,8 +42,9 @@ import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
 import { S as CAT, loadGeneric, applyToProject, syncProjectLayer } from './catalog.js';
 import { updateFieldsNow } from './fields.js';
-import { t, tn, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 import { recordText } from '../catalog.js';
+import { todayIso } from '../i18nout.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -498,7 +499,7 @@ async function revisionDialog() {
     const baseSel = h('select', {}, h('option', { value: '' }, t('(taban sürüm yok — yalnız antet satırı)')),
       ...versions.map((m, i) => h('option', { value: m.id, selected: i === 0 }, `${m.name} — ${new Date(m.t).toLocaleString(numLocale())}${m.user ? ' · ' + m.user : ''}`)));
     const revIn = h('input', { value: nextRevIndex(st.list, currentAntetRev(md), st.scheme), style: 'width:70px' });
-    const dateIn = h('input', { value: new Date().toLocaleDateString(numLocale(getOutLang())), style: 'width:100px' });
+    const dateIn = h('input', { value: todayIso(), style: 'width:100px' });
     const descIn = h('input', { value: '', style: 'width:100%', placeholder: t('Revizyon açıklaması (antet satırına yazılır)') });
     const byIn = h('input', { value: getSysvar('LOGINNAME', '') || '', style: 'width:120px' });
     const chkIn = h('input', { value: '', style: 'width:120px' });

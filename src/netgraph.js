@@ -20,6 +20,7 @@ import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
 
 // Düğüm adı: label arayüz dilinde (t); labelSrc [Türkçe kaynak, parametreler] çıktıya (CSV) yazarken
 // nodeLabel(G, key, tOut) ile belge çıktı dilinde yeniden çevrilir.
@@ -32,7 +33,7 @@ export const TR = 'TR';
 const COLL = new Intl.Collator('tr', { numeric: true });
 const natural = (a, b) => COLL.compare(String(a), String(b));
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const nfOut = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfOut = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 const symCount = (e) => Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
 const gucW = (e) => parsePowerW(getAttr(e, 'GUC')) || 0;
 
@@ -665,7 +666,6 @@ export function nodeLabel(G, key, tr = null) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /**
  * Etki / şalter simülasyonu raporu (Excel için ';' ayraçlı, UTF-8 BOM).
  * @param {object} G grafik
@@ -681,7 +681,7 @@ export function impactCsv(G, rep) {
   for (const c of S.circuits) rows.push([c.pano, c.devre, c.desc || '', c.phase || '', c.cable || '', c.loads || 0, c.kWDrawing == null ? '' : nfOut(c.kWDrawing, 3), c.kWRow == null ? '' : nfOut(c.kWRow, 3), nfOut(c.kW, 3)]);
   rows.push([], [tOut('YÜKLER')], [tOut('Pano'), tOut('Devre'), tOut('Sembol'), tOut('Adet'), tOut('Güç (W)'), tOut('Pafta'), tOut('Not')]);
   for (const l of S.loads) rows.push([l.pano || '', l.devre || '', l.label, l.n, nfOut(l.W, 1), l.sheet, l.inferred ? tOut('devre güzergâhtan çıkarıldı') : l.gucMissing ? tOut('GUC yok') : '']);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Bulgular özeti: {error, warning, info} */

@@ -96,4 +96,3 @@ Taban çizgisi aralığı (DBA, DIM `B`, QDIM taban/kademeli). `0` → otomatik:
 - QDIM'de AutoCAD'deki `Edit` (nokta ekle/çıkar) ve `seTtings` (uç nokta / kesişim önceliği) seçenekleri yoktur; kesişim noktaları ölçü noktası olarak alınmaz (yalnız nesnelerin kendi uç, köşe, merkez ve yerleştirme noktaları).
 - Yay boyu ölçüsü (DAR'daki gibi) DXF'e gerçek ARC_DIMENSION değil, blok geometrisi olarak yazılır.
 - Koordinat ölçüleri (DOR gibi) dünya eksenlerindedir; UCS döndürmesi uygulanmaz.
-- Yeni komut adları komut satırının otomatik tamamlama listesinde görünmez (liste `src/main.js`'te yerleşik komutlardan kurulur); yazılınca ve **Araçlar ▾** menüsünden çalışır.

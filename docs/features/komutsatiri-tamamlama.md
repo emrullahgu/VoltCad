@@ -110,4 +110,4 @@ Geçmiş, kullanım sayıları, öğrenilen düzeltmeler ve ayarlar yalnız bu c
 - Komut içi girdi geçmişi istem türüne göre ayrılmaz (AutoCAD nokta ve mesafe girdilerini ayrı tutar).
 - İçerik aramasında tarama desenleri, yazı ve ölçü stilleri yok.
 - Liste satırında simge yerine kısa tür etiketi gösterilir.
-- Etkin komut sırasında yazılan şeffaf komutlar (`'Z`) önerilmez (Ü1.3).
+- Etkin komut sırasında yazılan şeffaf komutlar (`'Z`) listede önerilmez; tam adı ya da kısaltması yazılınca çalışır ([pgp.md](pgp.md)).

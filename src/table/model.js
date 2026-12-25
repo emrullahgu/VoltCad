@@ -135,6 +135,23 @@ export function expandRange(T, R) {
   }
   return o;
 }
+/** Satır ('r') / sütun ('c') başlığından seçilen R: onu aşan birleşimlerin (ör. bütün sütunları kaplayan başlık) satırları / sütunları çıkarılmış parçalar */
+export function lineParts(T, R, axis) {
+  const row = axis === 'r', skip = new Set(), out = [];
+  for (const m of merges(T)) {
+    const r2 = m.r + m.rs - 1, c2 = m.c + m.cs - 1;
+    if (m.r > R.r2 || r2 < R.r1 || m.c > R.c2 || c2 < R.c1) continue;
+    if (row ? m.r < R.r1 || r2 > R.r2 : m.c < R.c1 || c2 > R.c2) for (let i = row ? m.c : m.r; i <= (row ? c2 : r2); i++) skip.add(i);
+  }
+  let s = -1;
+  const a = row ? R.c1 : R.r1, b = row ? R.c2 : R.r2;
+  for (let i = a; i <= b + 1; i++) {
+    if (i <= b && !skip.has(i)) { if (s < 0) s = i; continue; }
+    if (s >= 0) out.push(row ? { ...R, c1: s, c2: i - 1 } : { ...R, r1: s, r2: i - 1 });
+    s = -1;
+  }
+  return out;
+}
 /** Aralıktaki görünen hücreler (birleşimin yalnız kökü) */
 export function eachCell(T, R, fn) { holdMerges(T, () => { for (let r = R.r1; r <= R.r2; r++) for (let c = R.c1; c <= R.c2; c++) if (!covered(T, r, c)) fn(r, c); }); }
 
@@ -381,16 +398,21 @@ export function deleteCols(T, c1, c2 = c1) {
 /** Birleştirir: mode 'all' | 'row' (her satır ayrı) | 'col'. İçerik AutoCAD gibi ilk dolu hücrenindir; diğerleri boşalır. */
 export function mergeCells(T, R, mode = 'all') {
   const X = expandRange(T, R);
-  if (mode === 'row') { let ok = false; for (let r = X.r1; r <= X.r2; r++) ok = mergeOne(T, { r1: r, r2: r, c1: X.c1, c2: X.c2 }) || ok; return ok; }
-  if (mode === 'col') { let ok = false; for (let c = X.c1; c <= X.c2; c++) ok = mergeOne(T, { r1: X.r1, r2: X.r2, c1: c, c2: c }) || ok; return ok; }
-  return mergeOne(T, X);
+  if (mode !== 'row' && mode !== 'col') return mergeOne(T, X);
+  // birleşim değmeyen satır / sütunda genişletme aranmaz (5000 satırda her satır için bütün tabloyu taramamak)
+  const row = mode === 'row', busy = new Set();
+  for (const m of merges(T)) for (let i = row ? m.r : m.c, n = i + (row ? m.rs : m.cs); i < n; i++) busy.add(i);
+  let ok = false;
+  for (let i = row ? X.r1 : X.c1; i <= (row ? X.r2 : X.c2); i++) ok = mergeOne(T, row ? { ...X, r1: i, r2: i } : { ...X, c1: i, c2: i }, !busy.has(i)) || ok;
+  return ok;
 }
-function mergeOne(T, X0) {
-  const X = expandRange(T, X0), rs = X.r2 - X.r1 + 1, cs = X.c2 - X.c1 + 1;
+/** free: aralığa hiçbir birleşim değmiyor */
+function mergeOne(T, X0, free = false) {
+  const X = free ? X0 : expandRange(T, X0), rs = X.r2 - X.r1 + 1, cs = X.c2 - X.c1 + 1;
   if (rs * cs < 2) return false;
   for (let r = X.r1; r <= X.r2; r++) for (let c = X.c1; c <= X.c2; c++) if (cellAt(T, r, c)?.lk) return false; // kilitli içerik silinmez
   let keep = null;
-  for (let r = X.r1; r <= X.r2 && !keep; r++) for (let c = X.c1; c <= X.c2 && !keep; c++) { const x = cellAt(T, r, c); if (x && !covered(T, r, c) && (x.t || x.f || x.blk)) keep = x; }
+  for (let r = X.r1; r <= X.r2 && !keep; r++) for (let c = X.c1; c <= X.c2 && !keep; c++) { const x = cellAt(T, r, c); if (x && (x.t || x.f || x.blk) && (free || !covered(T, r, c))) keep = x; }
   const root = { ...fmtOf(cellAt(T, X.r1, X.c1)) };
   for (const k of ['t', 'f', 'blk', 'fd', 'dec', 'nf']) if (keep?.[k] !== undefined) root[k] = keep[k];
   for (let r = X.r1; r <= X.r2; r++) for (let c = X.c1; c <= X.c2; c++) { const b = cellAt(T, r, c)?.b; T.cells[r][c] = b ? { b } : null; }
@@ -514,7 +536,8 @@ export function pasteGrid(T, r0, c0, grid, { grow = true } = {}) {
   return { r1: r0, c1: c0, r2, c2, skipped: skipped + (grid.length * grid[0].length - (r2 - r0 + 1) * (c2 - c0 + 1)) };
 }
 /** Kopyalanan aralık (pencere içi pano): metin + hücreler; formül ve biçim de taşınır. cut: başvurular kaymaz */
-export function copyCells(T, R, cut = false) {
+export function copyCells(T, R, cut = false) { return holdMerges(T, () => copyNow(T, R, cut)); }
+function copyNow(T, R, cut) {
   const cells = [];
   for (let r = R.r1; r <= R.r2; r++) cells.push(Array.from({ length: R.c2 - R.c1 + 1 }, (_, k) => { const x = covered(T, r, R.c1 + k) ? null : cellAt(T, r, R.c1 + k); return x && clone({ ...(x.t != null ? { t: x.t } : {}), ...(x.f ? { f: x.f } : {}), ...(x.blk ? { blk: x.blk } : {}), ...fmtOf(x) }); }));
   return { r: R.r1, c: R.c1, cells, cut };

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { registry } from '../src/ext-api.js';
+import { SYSVARS } from '../src/sysvars.js';
 
 const val = (a) => a.text?.text ?? a.text;
 
@@ -67,7 +69,7 @@ test('CHPROP / CHANGE / COLOR / SETBYLAYER', () => {
   const c = cizim().go('L', '0,0', '100,0', '', '-LAYER', 'M', 'DUVAR', '', 'CHPROP', 'L', '', 'C', 'red', 'LA', 'duvar', 'LW', '0.5', 'S', '2', '');
   let e = c.last('LINE'); assert.deepEqual([e.colorIndex, e.layer, e.lineTypeScale], [1, 'DUVAR', 2]); assert.ok(e.lineweight >= 0 && e.lineweight < 24);
   c.go('U'); assert.equal(c.last('LINE').layer, '0'); c.go('REDO');
-  c.go('SETBYLAYER', 'ALL', '', ''); e = c.last('LINE'); assert.equal(e.colorIndex, 256); assert.equal(e.lineweight, 29);
+  c.go('SETBYLAYER', 'ALL', '', '', ''); e = c.last('LINE'); assert.equal(e.colorIndex, 256); assert.equal(e.lineweight, 29);
   c.go('CHANGE', 'L', '', '0,20'); assert.equal(c.last('LINE').startPoint.y, 20);
   c.go('COLOR', '3', 'C', '0,0', '5'); assert.equal(c.last('CIRCLE').colorIndex, 3);
   c.go('CECOLOR', '12,200,3', 'C', '0,0', '6'); assert.equal(c.last('CIRCLE').color, 0x0cc803);
@@ -141,4 +143,46 @@ test('OOPS, @ ve TEXT Enter: belgeye başka dosya yüklenince önceki çizimin n
   c.go('OOPS'); assert.match(c.msg, /yok/); assert.equal(c.all().length, 0);
   c.go('L', '@1,1', '@1,1', ''); assert.deepEqual([c.last().startPoint.x, c.last().endPoint.x], [1, 2]);
   c.go('TEXT', ''); assert.equal(c.ed.tool, null);
+});
+
+test('SELECT / SEC / SEÇ tek işleyiciye gider (iki eklenti aynı adı farklı işleyiciyle kaydetmez)', () => {
+  assert.deepEqual(['SELECT', 'SEC', 'SEÇ'].map((k) => registry.commands[k]), ['selectcmd', 'selectcmd', 'selectcmd']);
+});
+
+test('-ATTDEF: sabit yükseklikli yazı stilinde yükseklik sorulmaz', () => {
+  const c = cizim(); c.doc.textStyles.set('SABIT', { name: 'SABIT', font: 'txt.shx', fixedHeight: 5, widthFactor: 1 });
+  c.go('-ATTDEF', '', 'NO', '', 'A1', 'S', 'SABIT', '10,20', '0');
+  const a = c.last('ATTDEF');
+  assert.equal(a.text?.textHeight ?? a.textHeight, 5); assert.equal(c.ed?.tool ?? null, null);
+});
+
+test('-HATCH: Gelişmiş ve çizim sırası seçeneklerinde AutoCAD harfleri', () => {
+  const c = cizim(), old = SYSVARS.get('HPDRAWORDER');
+  try {
+    c.go('REC', '0,0', '100,100', 'C', '50,50', '20', '-H', 'A', 'I', 'O', 'A', 'N', '', 'DR', 'B', 'S', 'ALL', '', '');
+    const h = c.all('HATCH')[0]; assert.equal(h.hatchStyle, 1); assert.equal(h.associativity, 0);
+    assert.equal(SYSVARS.get('HPDRAWORDER'), 1); assert.equal(c.all()[0].type, 'HATCH');
+    c.go('-H', 'DR', 'F', 'DR', 'H', 'DR', 'D', 'DR', 'N', 'A', 'I', 'N', '', 'S', 'ALL', '', ''); // 0 numaralı seçenekler de geçer
+    assert.equal(SYSVARS.get('HPDRAWORDER'), 0); assert.equal(c.last('HATCH').hatchStyle, 0);
+    assert.deepEqual(c.errs(), []);
+  } finally { SYSVARS.set('HPDRAWORDER', old); }
+});
+
+test('-ARRAY Polar, döndürmeden: baz noktası son seçilen nesnenin kendi noktasıdır (blok: ekleme, çizgi: başlangıç)', () => {
+  const xy = (p) => [p.x, p.y].map((v) => Math.round(v) + 0);
+  const c = cizim().go('L', '0,0', '10,0', '', '-B', 'B1', '0,0', 'L', '', '-I', 'B1', '20,0', '', '', '', '-AR', 'L', '', 'P', '0,0', '4', '360', 'N');
+  assert.deepEqual(c.all('INSERT').map((e) => xy(e.insertionPoint)), [[20, 0], [0, 20], [-20, 0], [0, -20]]);
+  c.go('L', '50,0', '60,0', '', '-AR', 'L', '', 'P', '0,0', '2', '360', 'N');
+  assert.deepEqual([xy(c.last('LINE').startPoint), xy(c.last('LINE').endPoint)], [[-50, 0], [-40, 0]]);
+});
+
+test('Döndürülmüş UCS: MTEXT kutusu ve TEXT açısı UCS eksenlerine göredir', () => {
+  const c = cizim(), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≠ ${b}`);
+  c.ed.ucs = { o: [100, 0], a: Math.PI / 2 };
+  c.go('-T', '0,0', '@100,50', 'x', ''); const m = c.last('MTEXT'); // UCS sol üst (0,50) → dünya (50,0)
+  near(m.insertionPoint.x, 50); near(m.insertionPoint.y, 0); near(m.rectWidth, 100); near(m.rotation, Math.PI / 2);
+  c.go('TEXT', 'L', '0,0', '5', '0', 'a', '', 'TEXT', '10,10', '', '', 'b', '', 'TEXT', '', 'c', '');
+  for (const e of c.all('TEXT')) near(e.rotation, Math.PI / 2);
+  c.ed.ucs = null; c.go('TEXT', '', 'd', ''); near(c.last('TEXT').rotation, Math.PI / 2); // altına devam: aynı doğrultu
+  c.go('TEXT', '0,0', '5', '0', 'e', ''); near(c.last('TEXT').rotation, 0);
 });

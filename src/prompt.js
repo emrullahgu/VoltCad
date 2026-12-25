@@ -59,7 +59,7 @@ export function normKw(k) {
   if (n) return n;
   const key = NFC(k.key);
   n = {
-    src: k, id: k.id || key.toLowerCase().replace(/\s+/g, ''), key, en: k.en || key, tr: k.tr ? NFC(k.tr) : null,
+    src: k, id: k.id ?? key.toLowerCase().replace(/\s+/g, ''), key, en: k.en || key, tr: k.tr ? NFC(k.tr) : null,
     alias: (k.alias || []).map(foldKw),
     enF: foldKw(key), enA: kwAbbr(key), enMin: minLen(key),
     trF: k.tr ? foldKw(k.tr) : null, trAs: k.tr ? asciiKw(k.tr) : null, trA: k.tr ? kwAbbr(k.tr) : null, trMin: k.tr ? minLen(k.tr) : 0,

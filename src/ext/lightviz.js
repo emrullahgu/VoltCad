@@ -23,6 +23,7 @@ import { rotate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { linePath } from '../editor.js';
 import { t, tn, tc, tOut, parseNum } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 /** fmtVal arayüz metninde: arayüz dilinin ondalık ayırıcısı (lejant / çizim etiketleri çıktı dilinde kalır) */
 const UI = Object.freeze({ ui: true });
 
@@ -57,7 +58,7 @@ registerLightResultHook((res) => {
   let packed = null;
   try {
     packed = {
-      source: res.source || '', name: res.name || '', measure: res.measure || 'Eh', mSpec: res.mSpec || null, date: new Date().toISOString().slice(0, 10),
+      source: res.source || '', name: res.name || '', measure: res.measure || 'Eh', mSpec: res.mSpec || null, date: todayIso(),
       stats: { Emin: res.stats.Emin, Eavg: res.stats.Eavg, Emax: res.stats.Emax, U0: res.stats.U0, g2: res.stats.g2 },
       toM: res.toM, wp: res.wp, ua: res.ua || 0, MF: res.MF, ring: [...(res.ring || [])], spacing: res.spacing,
       field: packField(res.field),

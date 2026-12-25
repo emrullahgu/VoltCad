@@ -17,7 +17,6 @@ const g = (k, p) => ({ k, x: p.x, y: p.y });
 const POINTS = { rad: [['c', 'centerPoint'], ['tip', 'arcPoint']], dia: [['c', 'centerPoint'], ['tip', 'arcPoint']], jog: [['c', 'centerPoint'], ['tip', 'arcPoint'], ['ovr', '_ovr'], ['jp', '_jogPt']], ang: [['c', 'centerPoint'], ['a', 'firstPoint'], ['b', 'arcPoint'], ['loc', 'textPoint']], arclen: [['loc', 'textPoint']], ord: [['a', 'firstPoint'], ['loc', 'textPoint']] };
 
 export function dimGrips(e, { doc } = {}) {
-  if (e._xf) return null;
   docRef = doc || docRef;
   const n = native(e, doc);
   if (!n) return null;

@@ -106,7 +106,7 @@ test('açılamayan pafta tam yazımda boş işaretçi bırakmaz; bozuk sayı (1e
   const P = recsOf(FX.txt), lo = P.find((r) => typ(r) === 'LAYOUT' && r.some((p) => p[0] === 1 && p[1] === 'P1'));
   lo.find((p) => p[0] === 72)[1] = '1e999';
   const doc = openDxf(textOf(P.flat()));
-  assert.equal(doc.layouts.length, 0, 'ön koşul: pafta açılamadı');
+  assert.deepEqual(doc.layouts.map((l) => [l.name, l.entities.length]), [['Layout1', 2]], 'ön koşul: P1 paftası okunamadı; kâğıt nesneleri yitmez, varsayılan paftaya alınır (src/dxf/paperspace.js)');
   const t = full(doc); audit(t);
   lo.find((p) => p[0] === 72)[1] = '1'; lo.find((p) => p[0] === 148)[1] = '1e999';
   const t2 = full(openDxf(textOf(P.flat()))); audit(t2); assert.ok(!/1e999|Infinity|NaN/.test(t2));

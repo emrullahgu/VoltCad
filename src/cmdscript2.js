@@ -12,7 +12,7 @@ import { donut } from './modify2.js';
 import { matchProps, defaultMatchSettings } from './matchprop.js';
 import { reorderIds, mergeOrder, sameOrder } from './draworder.js';
 import { hatchFields, findPattern } from './hatchpat.js';
-import { boundaryPathOf, findRegionAt, ringPath } from './hatchassoc.js';
+import { boundaryPathOf, findRegionAt, ringPath, builderRing } from './hatchassoc.js';
 import { pickRegion } from './gaptol.js';
 import { regionPolylines } from './boundtools.js';
 import { rectParams, createRectArray } from './arrays.js';
@@ -173,7 +173,7 @@ async function explode(eng) {
     if (eng.q.length && more(eng.q[0])) { eng.q.unshift(...ids.map((id) => new Ename(id))); ids = await eng.selection(); }
   } else ids = await eng.selection();
   const ch = [];
-  for (const id of ids) { const it = D.items.get(id); if (!it || D.isLocked(it)) continue; const parts = explodeEntity(D, it.e); if (parts?.length) ch.push({ id, before: clone(it.e), after: null }, ...parts.map((e) => ({ id: newId(), before: null, after: e }))); }
+  for (const id of ids) { const it = D.items.get(id); if (!it || D.isLocked(it)) continue; const parts = explodeEntity(D, it.e, { attdefs: true }); if (parts?.length) ch.push({ id, before: clone(it.e), after: null }, ...parts.map((e) => ({ id: newId(), before: null, after: e }))); }
   if (ch.length) D.commit(t('Parçala'), ch); // tek geri alma adımı
   eng.host.prevSelection = ch.filter((c) => c.after).map((c) => c.id); // Previous: parçalanan nesneler (AutoCAD)
 }
@@ -188,10 +188,9 @@ async function matchprop(eng) {
 
 // ------------------------------------------------------------------ çizim
 async function donutCmd(eng) {
-  const app = eng.host.app || {}, st = app.donut || { din: 0, dout: 1 };
-  const din = await eng.val(t('İç çap: '), { def: st.din }), dout = await eng.val(t('Dış çap: '), { def: st.dout });
+  const din = await eng.val(t('İç çap: '), { def: eng.getVar('DONUTID') }), dout = await eng.val(t('Dış çap: '), { def: eng.getVar('DONUTOD') });
   if (!(din >= 0 && dout > din && Number.isFinite(dout))) throw new LispError(t('Dış çap iç çaptan büyük olmalı'));
-  app.donut = { din, dout };
+  eng.setVar('DONUTID', din); eng.setVar('DONUTOD', dout); // etkileşimli HALKA ile ortak
   for (;;) { if (await eng.scriptEnd()) return; const r = await eng.ask(t('Halka merkezi: ')); if (r.end) return; eng.add(t('Halka'), [donut(r.p[0], r.p[1], din, dout, eng.props())]); }
 }
 async function solid(eng) {

@@ -9,7 +9,8 @@
 // hesabı varsa renk: sınır aşıldı kırmızı, uyarı sarı. Kalıcılık: _tray nesnede (.vcad) ve DXF 2004 VOLTCAD XDATA'sında;
 // ayarlar ve kablo seçimi .vcad belge verisi 'tray3d' (registerNativeHook). Kural paketi: src/rules/tray3d.js.
 // Saf mantık: src/model3d.js (sweepProfile, pathOfEntity), src/tray3d.js. Belge: docs/features/sweeptray.md
-import { ShapeUtils, Vector2 } from 'three';
+import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'; // yalnız üçgenleyici: three.js'in tamamı ilk yüklemeye girmez
+import { Vector2 } from 'three/src/math/Vector2.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerView3dProvider, getSysvar, getHost,
 } from '../ext-api.js';
@@ -314,7 +315,7 @@ function tray3dAction(ed) {
     const wrap = h('div', { style: 'max-height:72vh;overflow:auto;min-width:720px' });
     const persist = () => { doc.dirty = true; findingsChanged(); };
     const render = () => {
-      try { A = analyze(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:#c0392b' }, 'TAVA3B: ' + (err?.message || err))); return; }
+      try { A = analyze(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:var(--danger)' }, 'TAVA3B: ' + (err?.message || err))); return; }
       const S = A.summary, u = A.unitMm / 1000;
       const fit = Object.entries(S.fittings).map(([k, n]) => `${FITTING_TR[k] || k}: ${n}`).join(' · ') || '—';
       const setNum = (k, el) => { const v = num(el.value); st.settings = normSettings({ ...st.settings, [k]: v }); persist(); render(); };
@@ -332,13 +333,13 @@ function tray3dAction(ed) {
         const status = !s.on ? '' : r?.ok ? (r.failed ? t('{failed} yük bağlanamadı', { failed: r.failed }) : t('güzergâh var')) : r?.reason || '';
         return h('tr', {}, h('td', {}, chk), h('td', {}, r0.kind === 'feeder' ? t('{panel} beslemesi', { panel: r0.panel }) : `${r0.panel}/${r0.no}`), h('td', {}, r0.run.cable || '—'), h('td', {}, od),
           h('td', { style: 'text-align:right' }, f1(r0.oldL)), h('td', { style: 'text-align:right;font-weight:600' }, s.on && r?.ok ? f1(r.Lm) : ''),
-          h('td', { style: 'text-align:right' }, s.on && r?.ok ? f1(r.route.trayLength * u) : ''), h('td', { style: `font-size:11px;${s.on && !r?.ok ? 'color:#c0392b' : ''}` }, status));
+          h('td', { style: 'text-align:right' }, s.on && r?.ok ? f1(r.route.trayLength * u) : ''), h('td', { style: `font-size:11px;${s.on && !r?.ok ? 'color:var(--danger)' : ''}` }, status));
       });
       const ok = A.results.filter((r) => r.ok);
       wrap.replaceChildren(
         h('h3', {}, t('TAVA3B — 3B kablo tavası güzergâhı')),
         h('p', {}, t('Tava ağı: {segments} parça, {edges} kenar, toplam {total} m · {fit} · bağlantısız grup: {components}{v}', { segments: S.segments, edges: S.edges, total: f1(S.total * u, 1), fit, components: S.components, v: S.reducers ? t(' · boyut değişen düğüm: {reducers}', { reducers: S.reducers }) : '' })),
-        S.segments ? '' : h('p', { style: 'color:#c98a00' }, t('Çizimde tava yok: önce TAVATANIM ile çizgi / polyline nesnelerine tava etiketi verin.')),
+        S.segments ? '' : h('p', { style: 'color:var(--warn)' }, t('Çizimde tava yok: önce TAVATANIM ile çizgi / polyline nesnelerine tava etiketi verin.')),
         h('div', { class: 'prop-grid', style: 'grid-template-columns:repeat(4,minmax(120px,auto));gap:4px 10px' },
           h('label', { title: t('Güzergâh boyuna yüzde pay') }, t('Rezerv (%)')), inp('reserve'), h('label', { title: t('Her kabloya eklenen sabit boy (bağlantı payı)') }, t('Ek boy (m)')), inp('extra'),
           h('label', {}, t('İniş ölçüsü')), mode, h('label', { title: t('Bundan uzak pano / yük tavaya bağlanmaz (0: sınırsız)') }, t('En çok iniş (m)')), inp('maxDrop'),
@@ -382,10 +383,10 @@ function tray3dFillAction(ed) {
     const wrap = h('div', { style: 'max-height:72vh;overflow:auto;min-width:680px' });
     const render = () => {
       let A;
-      try { A = computeFill(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:#c0392b' }, 'TAVADOLULUK: ' + (err?.message || err))); return; }
+      try { A = computeFill(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:var(--danger)' }, 'TAVADOLULUK: ' + (err?.message || err))); return; }
       H.renderer?.requestRender?.();
       const inp = (k, scale = 100) => h('input', { type: 'text', value: String(+(st.settings[k] * scale).toFixed(2)), style: 'width:70px', onchange: (e) => { const v = num(e.target.value); st.settings = normSettings({ ...st.settings, [k]: v == null ? null : v / scale }); doc.dirty = true; findingsChanged(); render(); } });
-      const col = { ok: '#1e8449', warn: '#c98a00', over: '#c0392b' };
+      const col = { ok: 'var(--ok)', warn: 'var(--warn)', over: 'var(--danger)' };
       const rows = A.fills.map((f) => h('tr', {},
         h('td', {}, f.tray.name || '—'), h('td', {}, `${f.tray.w}×${f.tray.h}`), h('td', { style: 'text-align:right' }, String(f.edge + 1)),
         h('td', { style: 'text-align:right' }, String(f.keys.length)), h('td', { style: 'text-align:right' }, f1(f.area, 0)), h('td', { style: 'text-align:right' }, f1(f.usableArea, 0)),
@@ -398,7 +399,7 @@ function tray3dFillAction(ed) {
         h('div', { class: 'prop-grid', style: 'grid-template-columns:repeat(6,auto);gap:4px 10px;align-items:center' },
           h('label', {}, t('Uyarı eşiği (%)')), inp('fillWarn'), h('label', {}, t('Proje sınırı (%)')), inp('fillMax'), h('label', { title: t('Faydalı alan = w × h × oran') }, t('Faydalı oran')), inp('usable', 1)),
         h('p', { class: 'muted', style: 'font-size:11px' }, t('Doluluk = Σ π·d²/4 / (w · h · faydalı oran). Sınır proje girdisidir: yaygın uygulama %40–50 — şartnameye göre DOĞRULANMALI. Tavaya özel sınır TAVATANIM ile verilir.')),
-        A.results.length ? '' : h('p', { style: 'color:#c98a00' }, t('Seçili kablo yok: TAVA3B penceresinde tavadan geçecek devre / beslemeleri işaretleyin.')),
+        A.results.length ? '' : h('p', { style: 'color:var(--warn)' }, t('Seçili kablo yok: TAVA3B penceresinde tavadan geçecek devre / beslemeleri işaretleyin.')),
         h('p', {}, t('{n} kenarda kablo var · sınır aşan: {over} · uyarı: {warn}{v}', { n: A.fills.length, over, warn, v: est ? t(' · {est} kablonun çapı tahmini', { est }) : '' })),
         h('table', { class: 'tbl', style: 'width:100%;font-size:12px' },
           h('thead', {}, h('tr', {}, ...[t('Tava'), 'w×h (mm)', t('Kenar'), t('Kablo'), t('Σ alan (mm²)'), t('Faydalı (mm²)'), t('Doluluk'), t('Sınır'), ''].map((tt) => h('th', {}, tt)))),

@@ -14,6 +14,8 @@ import { blockPreviewSvg } from '../palettes.js';
 import { installFrom, importDefs, kindNoun, normalizeFiles, normalizeFavs, isDrawingFile } from '../content.js';
 import { tableTx, stageTables } from '../tabletx.js';
 import { isReviewActive } from './review.js';
+import { setDocPageSetups, setCurrentPageSetup } from '../plot/pagesetup.js';
+import { restoreFieldsFromDxf } from '../fields.js';
 import { t, tn } from '../i18n.js';
 
 const KEY = 'voltcad.content';
@@ -67,7 +69,7 @@ export const closeSource = (id) => open.delete(id);
 
 const decodeText = (b) => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1254').decode(b); } };
 const lossOf = new WeakMap(); // eksik okunan dosyanın iletileri
-async function parse(name, data) {
+async function parse(name, data, whole = false) {
   const buf = data instanceof ArrayBuffer ? data.slice(0) : new Uint8Array(data).slice().buffer;
   const d = new CadDocument();
   if (/\.vcad$/i.test(name)) {
@@ -79,6 +81,9 @@ async function parse(name, data) {
     const ds = o.docExt?.dimstyle;
     if (ds?.tbl) d._dimStyles = structuredClone(ds);
     if (o.docExt?.tablestyles?.tbl) d.tableStyles = structuredClone(o.docExt.tablestyles);
+    if (o.docExt?.pagesetups) setDocPageSetups(d, o.docExt.pagesetups);
+    const b = o.docExt?.actrec?.sysvars?.INSBASE; // BASE: kancalar kapalıyken yüklenmez
+    if (Array.isArray(b) && b.every(Number.isFinite)) (d.header ||= {}).INSBASE = { x: b[0], y: b[1], z: b[2] || 0 };
     return d;
   }
   const app = H()?.app;
@@ -87,18 +92,21 @@ async function parse(name, data) {
   // model alanı nesneleri tanım listesinde gösterilmez: büyük çizimde geometri hesabı yapılmasın
   const ms = (db.blocks || []).find((b) => /^\*model_space$/i.test(b.name))?.handle;
   const paper = new Set((db.layouts || []).map((l) => l.br).filter((x) => x && x !== ms));
-  loadQuiet(d, { ...db, entities: (db.entities || []).filter((e) => e.isInPaperSpace || paper.has(e.ownerBlockRecordSoftId)) }, name, await contentLoadSteps());
+  loadQuiet(d, whole ? db : { ...db, entities: (db.entities || []).filter((e) => e.isInPaperSpace || paper.has(e.ownerBlockRecordSoftId)) }, name, await contentLoadSteps());
+  restoreFieldsFromDxf(d); // şablon antetindeki alanlar hedef paftayı izler
   if (db.dimstyles?.length) importDimStyles(d, db.dimstyles);
   lossOf.set(d, fileLoss(name, db));
+  (await import('./plot.js')).loadPageSetups(db, d); // r6-pafta: şablon paftası sayfa ayarıyla gelir
   return d;
 }
-/** Dosya içeriğini kaynak olarak yükler; aynı dosya yeniden açılırsa yenilenir */
-export async function openData(name, data, path = null) {
+/** Dosya içeriğini kaynak olarak yükler; aynı dosya yeniden açılırsa yenilenir. whole: model alanı da okunur, tek kullanımlıktır (INSERTFILE) */
+export async function openData(name, data, path = null, whole = false) {
   if (!isDrawingFile(name)) throw new Error(t('Desteklenmeyen dosya: {name}', { name }));
   busy(true);
   let src;
   try {
-    const doc = await parse(name, data), id = path || `mem:${name}`;
+    const doc = await parse(name, data, whole), id = path || `mem:${name}`;
+    if (whole) return { id, name, path: null, doc };
     src = { id, name, path, doc };
     open.delete(id);
     open.set(id, src);
@@ -114,19 +122,19 @@ function busy(on) {
   const el = document.querySelector('#busyText'); if (el && on) el.textContent = t('Okunuyor…');
 }
 /** Kayıtlı yolu açar (masaüstü; yalnız uygulamanın güvendiği yollar okunur) */
-export async function openPath(path, name = path.split(/[\\/]/).pop()) {
-  const hit = open.get(path);
+export async function openPath(path, name = path.split(/[\\/]/).pop(), whole = false) {
+  const hit = whole ? null : open.get(path);
   if (hit) return hit;
   const r = path.startsWith('mem:') ? null : await desk()?.openPath?.(path);
   if (!r?.data) throw new Error(t('"{name}" okunamadı: dosya taşınmış olabilir. "Çizim aç…" ile yeniden seçin.', { name }));
-  return openData(r.name || name, r.data, r.path || path);
+  return openData(r.name || name, r.data, r.path || path, whole);
 }
 /** Dosya seçtirir → kaynak | null */
-export async function pickSource() {
+export async function pickSource(whole = false) {
   const dk = desk();
-  if (dk?.openFile) { const r = await dk.openFile([{ name: t('Çizim'), extensions: ['dwg', 'dxf', 'vcad'] }]); return r ? openData(r.name, r.data, r.path || null) : null; }
+  if (dk?.openFile) { const r = await dk.openFile([{ name: t('Çizim'), extensions: ['dwg', 'dxf', 'vcad'] }]); return r ? openData(r.name, r.data, r.path || null, whole) : null; }
   const [f] = await pickInput({ accept: '.dwg,.dxf,.vcad' });
-  return f ? openData(f.name, await f.arrayBuffer()) : null;
+  return f ? openData(f.name, await f.arrayBuffer(), null, whole) : null;
 }
 function pickInput({ accept = '', folder = false }) {
   return new Promise((res) => {
@@ -170,10 +178,13 @@ export function importInto(src, kind, names, { redefine = false } = {}) {
   if (blocked() || !names.length) return 0;
   const dst = modelDoc();
   if (src.doc === dst && kind !== 'layouts') { say(t('Bu içerik zaten geçerli çizimde.')); return 0; }
+  if (redefine && kind === 'blocks' && placer?.editing?.()) { say(t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın'), true); return 0; } // BSAVE yeni tanımı ezerdi
   const label = `${kindNoun(kind)}: ${names.length === 1 ? names[0] : names.length}`;
   let res;
+  const putPages = () => { for (const [n, p] of res?.pages || []) setCurrentPageSetup(dst, n, p); }, pageHooks = { undo: () => { for (const [n] of res?.pages || []) if (dst._pageSetups?.current) delete dst._pageSetups.current[n]; }, redo: putPages };
   try {
-    res = tableTx(txCtx(), label, () => (redefine && kind === 'blocks' ? { added: names.map((n) => installFrom(dst, src.doc, n, { redefine }).name), kept: [] } : importDefs(dst, src.doc, kind, names))).res;
+    res = tableTx({ ...txCtx(), hooks: pageHooks }, label, () => (redefine && kind === 'blocks' ? { added: names.map((n) => installFrom(dst, src.doc, n, { redefine }).name), kept: [] } : importDefs(dst, src.doc, kind, names))).res;
+    putPages();
   } catch (err) { say(err.message, true); return 0; }
   const parts = [];
   if (res.added.length) parts.push(tn('{n} tanım eklendi', res.added.length));
@@ -182,7 +193,7 @@ export function importInto(src, kind, names, { redefine = false } = {}) {
   return res.added.length;
 }
 
-let placer = null; // blocks.js: {place(ed, st, stage), defaults(doc, name)}
+let placer = null; // blocks.js: {place(ed, st, stage), defaults(doc, name), editing(): BEDIT'te açık blok}
 export function setPlacer(p) { placer = p; }
 /**
  * Bloğu yerleştirir: tanım (yoksa) kurulur ve ilk ekleme ile AYNI geri alma adımına yazılır; vazgeçilirse tanım kalmaz.

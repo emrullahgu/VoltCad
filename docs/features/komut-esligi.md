@@ -4,6 +4,8 @@ Kod: `src/commands/` (`draw.js`, `modify.js`, `corner.js`, `blend.js`, `explode.
 
 Çekirdek çizim, düzenleme ve sorgu komutları AutoCAD'in sorduğu sırayla sorar. Seçenekler, `<varsayılan>` değerler ve hatırlanan ayarlar da AutoCAD'dekiler gibidir.
 
+Bütün 2B komut, takma ad ve değişkenlerin çalıştırılmış durumu: [komut denetimi](../arastirma/2026-12-24-komut-denetimi.md). REVCLOUD, DONUT, SKETCH, VIEW, TIME ve Express araçları: [komut-denetimi.md](komut-denetimi.md).
+
 ## Kullanım
 
 - Seçenekler AutoCAD harfiyle ya da Türkçe karşılığıyla yazılır. Türkçe arayüzde de **AutoCAD harfi her zaman kendi seçeneğini seçer**. Bu yüzden bazı Türkçe seçeneklerin kısaltması ilk harf değildir: PLINE'da `U` Geri al kalsın diye Uzunluk `Z`'dir (`uZunluk`).
@@ -40,11 +42,11 @@ Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi v
 
 ### Komut satırı sürümleri ve özellikler
 
-Kod: `src/ext/klasikcli.js`, `src/ext/propcli.js`. Sınama: `tests/komut-satiri-surumleri.test.js`. Ayrıca [bloklar](blocks.md), [tarama](hatch3.md), [yazı](text-editor.md), [pafta](pafta-pencere.md).
+Kod: `src/ext/klasikcli.js`, `src/ext/propcmds.js`. Sınama: `tests/komut-satiri-surumleri.test.js`. Ayrıca [bloklar](blocks.md), [tarama](hatch3.md), [yazı](text-editor.md), [pafta](pafta.md).
 
 | Komut | AutoCAD istem sırası | Durum |
 |---|---|---|
-| -ARRAY | Select objects → [Rectangular/Polar] `<R>` → rows `<1>` → columns `<1>` → distance between rows or unit cell → distance between columns · polar: center or [Base] → items (Enter: atla) → angle to fill `<360>` → [angle between items] → Rotate? `<Y>` | tam |
+| -ARRAY | Select objects → [Rectangular/Polar] `<R>` → rows `<1>` → columns `<1>` → distance between rows or unit cell → distance between columns · polar: center or [Base] → items (Enter: atla) → angle to fill `<360>` → [angle between items] → Rotate? `<Y>` (No: son seçilen nesnenin merkezi, başlangıcı ya da ekleme noktası döner) | tam |
 | SOLID | first → second → third → fourth `<exit>`; Enter: üçgen | tam |
 | COLOR, CECOLOR | 1–255, ByLayer, ByBlock, renk adı, R,G,B, #rrggbb | tam |
 | CHPROP | [Color/LAyer/LType/ltScale/LWeight/Thickness/TRansparency] | kısmi: Material, Plotstyle, Annotative yok |
@@ -129,7 +131,7 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 - **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
 - **PEDIT.** 3B polyline ve ağ düzenlenmez. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.
 - **ALIGN.** Üçüncü nokta çifti yalnız 3B'de anlamlıdır; istem sorulur, nokta kabul edilmez.
-- **Seçim istemi.** Select objects isteminde W/C/F/ALL/P/L/R/A/U seçenekleri henüz yok (planda ayrı birim).
+- **Seçim istemi.** Select objects isteminin seçenekleri (W, C, F, WP, CP, ALL, P, L, R, A, U) için bkz. [secim.md](secim.md).
 - **Eylem kaydedici.** ESNET ve PEDIT önceden seçili nesnelerle başlatılırsa makro seçimi kaydetmez. Kayıtta önce komutu yazıp sonra seçin.
 
 ## Eski VoltCAD yazımları

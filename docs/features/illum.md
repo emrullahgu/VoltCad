@@ -91,7 +91,7 @@ Ayrıştırıcı şiddetleri 1. setin akısına göre verir (cd/klm · Φ₁/100
 
 ## Kabuller ve sınırlar
 
-- Hesap yalnız doğrudan bileşendir: yansımalar ve engeller dahil değildir, sonuç gerçek değerin altında kalır. Radyozite (L9) ve engel/gölge (L5/L9) bu çekirdeği kullanacaktır.
+- Hesap yalnız doğrudan bileşendir: yansımalar ve engeller dahil değildir, sonuç gerçek değerin altında kalır. Yansıyan bileşen için `RADYOZITE` ([radiosity.md](radiosity.md)).
 - Montaj yüksekliği döşemeden ölçülür. Çalışma düzlemi ve ızgara noktaları z = çalışma düzlemi yüksekliğindedir. Ekleme Z yükseltisi döşeme Z = 0 kabulüyle okunur.
 - Işık yayan alan doğrultuları: EULUMDAT'ta C0 düzlemi armatürün kısa eksenine paraleldir, bu yüzden satır 16 (boy) C90–C270, satır 17 (en) C0–C180 doğrultusunda alınır (GLDF ile aynı). IES'te C0 armatür boyunadır: boy C0–C180, genişlik C90–C270 doğrultusundadır. Bazı üretici dosyaları kurala uymaz. Tip tablosunda elle düzeltilebilir.
 - EULUMDAT ölçüm eğimi (satır 25) sıfırdan farklıysa uyarı verilir; dağılım olduğu gibi kullanılır.

@@ -3,6 +3,7 @@
 // Not: 3DSOLID/REGION/BODY (ACIS) geometrisini src/acis (registerView3dProvider) çizer; verisi çözülemeyen katı burada sayılıp bildirilir.
 import { tameAngle } from './angle.js'; // Ü7
 import * as THREE from 'three';
+import { setThree } from './three-late.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS, inBlockChain, minsertGrid, wholeTessPass, budgetShare, TESS_LIMITS } from './geometry.js';
 import { displayColor } from './colors.js';
@@ -11,9 +12,11 @@ import { clipInfs, isInf, infBase } from './infline.js'; // XLINE / RAY
 import { getElevation, ocsSign, splinePts3, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
 import { registry } from './ext-api.js';
+import { isTilted, isTiltedOcs, normalOf, ocsAxes, planeCopy } from './ocs.js'; // eğik düzlem
 import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, triangleComponents } from './section3d.js'; // d3b/section3d
 import { buildBVH } from './geom/bvh.js'; // d3b/section3d
 import { ownedArray } from './pick3d.js'; // 3B seçim: parça → nesne kimliği
+setThree(THREE); // src/ext/pick3d.js, src/grip3d.js
 
 const TAU = Math.PI * 2;
 /** Bloğu tess() ile açılan türler (2B tesselasyon yolu) */
@@ -82,6 +85,17 @@ export function collect3D(doc, colorOf, { infinite = true } = {}) {
     for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 16))) edge(col, lo[i], hi[i]);
   };
 
+  /** Eğik düzlem (normal ne +Z ne −Z): draw() düzlemin kendi koordinatlarında çizer; eklenen noktalar OCS → üst blok (m, zk, zOff) → WCS taşınır */
+  const onPlane = (n, m, zk, zOff, draw) => {
+    const maps = [lines, edges, faces], from = maps.map((q) => new Map([...q].map(([k, a]) => [k, a.length]))), o = ocsAxes(n);
+    draw();
+    maps.forEach((q, i) => {
+      for (const [k, a] of q) for (let j = from[i].get(k) ?? 0; j < a.length; j += 3) {
+        const [u, v, w] = [a[j], a[j + 1], a[j + 2]], c = (t) => o.x[t] * u + o.y[t] * v + o.n[t] * w;
+        [a[j], a[j + 1]] = apply(m, c('x'), c('y')); a[j + 2] = c('z') * zk + zOff;
+      }
+    });
+  };
   const visit = (e, m, zOff, layer, color, depth, chain = null) => { // chain: ata blok adları (döngüsel INSERT, src/geometry.js inBlockChain)
     if (depth > 12 || e.isVisible === false) return;
     const lay = e.layer === '0' && layer ? layer : e.layer || '0';
@@ -90,6 +104,22 @@ export function collect3D(doc, colorOf, { infinite = true } = {}) {
     const col = colorOf({ layer: lay, color: entColor(e, color) ?? null, e, block: chain?.name, insertUid: chain?.uid });
     if (pv3.length) for (const pv of pv3) { try { if (pv.entity?.(e, { ...papi, m, zOff, col, layer: lay, depth })) return; } catch (err) { console.warn('3B sağlayıcı', err); } } // d3a/kernel3d
     const P2 = (x, y) => apply(m, x, y);
+    if (isTilted(normalOf(e))) {
+      const src = e._zsrc ?? e, zk = e._zs ?? 1, n = normalOf(e); // Z ölçekli kopyada özgün nesne: ölçek düzleme değil WCS Z'ye uygulanır
+      if (isTiltedOcs(e)) { onPlane(n, m, zk, zOff, () => visit(planeCopy(src), I, 0, layer, color, depth, chain)); return; }
+      if (e.type === 'ELLIPSE') { // merkez ve büyük eksen WCS'de, küçük eksen = normal × büyük eksen
+        const { center: c, majorAxisEndPoint: a, axisRatio: r = 1 } = src, N = ocsAxes(n).n, az = a.z || 0;
+        const b = [(N.y * az - N.z * a.y) * r, (N.z * a.x - N.x * az) * r, (N.x * a.y - N.y * a.x) * r];
+        polyline(col, arcPts(0, 0, 1, src.startAngle || 0, src.endAngle ?? TAU).map(([p, q]) => [...P2(c.x + a.x * p + b[0] * q, c.y + a.y * p + b[1] * q), ((c.z || 0) + az * p + b[2] * q) * zk + zOff]), false);
+        return;
+      }
+      if (e.type === 'LINE' && src.thickness) { // noktalar WCS'de, kalınlık normal yönünde
+        const N = ocsAxes(n).n, h = src.thickness, at = (p, k) => [...P2(p.x + N.x * k, p.y + N.y * k), ((p.z || 0) + N.z * k) * zk + zOff];
+        const q = [at(src.startPoint, 0), at(src.endPoint, 0), at(src.endPoint, h), at(src.startPoint, h)];
+        polyline(col, q, true, edge); quad(col, ...q);
+        return;
+      }
+    }
     // OCS'si ters (ekstrüzyon 0,0,−1) nesneler: keyfi eksen algoritması → WCS (x, y, z) = (−x, y, −z); kalınlık ekstrüzyon yönünde
     const s = ocsSign(e);
     const th = (e.thickness || 0) * s;
@@ -198,6 +228,7 @@ function scaleZ(e, k) {
   if (c.vertices) for (const v of c.vertices) if (v.z) v.z *= k;
   if (c.thickness) c.thickness *= k;
   if (c.elevation) c.elevation *= k;
+  c._zsrc = e;
   c._zs = (e._zs ?? 1) * k; // birikmiş Z ölçeği (işaretli): 3B sağlayıcılar (ör. ACIS katısı) yerel Z'yi bununla ölçekler
   return c;
 }
@@ -289,7 +320,7 @@ export class Viewer3D {
     this.bg = new THREE.Color(dark ? 0x1b1f24 : 0xf4f6f8);
     this.scene.background = this.bg;
     const colorOf = (p) => {
-      const hex = p.color || doc.layers.get(p.layer)?.color || '#ffffff';
+      const hex = p.color || doc.layers.get(p.cl ?? p.layer)?.color || '#ffffff';
       return displayColor(hex, dark);
     };
     const data = this.data = collect3D(doc, colorOf);

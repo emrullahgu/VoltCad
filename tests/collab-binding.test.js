@@ -559,3 +559,35 @@ test('KVKK: eşin görünen adı (remotePeer) işlem günlüğüne olduğu gibi 
     assert.ok(!JSON.stringify(ens).includes('Ayşe'));
   } finally { off(); pa.b.destroy(); pb.b.destroy(); }
 });
+
+test('r6-pafta: pafta yeniden adlandırma, kopyalama ve pencere değişikliği karşı eşe gider; nesne kaybolmaz', async () => {
+  const { renameLayout, duplicateLayout, deleteLayout } = await import('../src/layout/list.js');
+  const { editVps } = await import('../src/layout/vpitems.js');
+  const seed = new CadDocument();
+  const vp = { type: 'VIEWPORT', uid: 'vp1', layer: '0', viewportCenter: { x: 50, y: 50, z: 0 }, width: 40, height: 40, displayCenter: { x: 0, y: 0 }, viewHeight: 40, targetPoint: { x: 0, y: 0, z: 0 }, status: 2 };
+  seed.layouts = [{ name: 'P1', tab: 1, entities: [line(0, 0)], viewports: [vp] }];
+  const { peers: [a, b] } = session(2, { seedDoc: seed });
+  const LA = a.doc.layouts[0], pd = a.doc.paperDoc(LA);
+  const sizes = () => b.doc.layouts.map((L) => [L.name, (L._doc ? L._doc.order.length : L.entities.length), L.viewports.length]);
+  renameLayout(a.doc, LA, 'Zemin'); assert.deepEqual(sizes(), [['Zemin', 1, 1]]);
+  duplicateLayout(a.doc, LA); assert.deepEqual(sizes(), [['Zemin', 1, 1], ['Zemin (2)', 1, 1]]);
+  editVps(pd, 'x', [LA.viewports[0]], (v) => { v.viewHeight = 80; }); assert.equal(b.doc.layouts[0].viewports[0].viewHeight, 80);
+  deleteLayout(a.doc, a.doc.layouts[1]); assert.deepEqual(sizes(), [['Zemin', 1, 1]]);
+  a.doc.undo(); assert.deepEqual(sizes(), [['Zemin', 1, 1], ['Zemin (2)', 1, 1]]);
+});
+
+test('r6-pafta: CHSPACE ve pafta adı çakışması karşı eşte nesne kaybettirmez', async () => {
+  const { changeSpace } = await import('../src/ext/paper.js');
+  const { renameLayout } = await import('../src/layout/list.js');
+  const seed = new CadDocument();
+  seed.layouts = [{ name: 'P1', tab: 1, entities: [line(0, 0), line(0, 5)], viewports: [] }];
+  const { peers: [a, b] } = session(2, { seedDoc: seed });
+  const L = a.doc.layouts[0], pd = a.doc.paperDoc(L);
+  const n = () => [b.doc.order.length, b.doc.layouts[0]._doc ? b.doc.layouts[0]._doc.order.length : b.doc.layouts[0].entities.length];
+  changeSpace(pd, a.doc, [pd.order[0]], [2, 0, 0, 2, 0, 0]); assert.deepEqual(n(), [1, 1]);
+  pd.undo(); assert.deepEqual(n(), [0, 2]);
+  pd.redo(); assert.deepEqual(n(), [1, 1]);
+  changeSpace(a.doc, pd, [a.doc.order[0]], [0.5, 0, 0, 0.5, 0, 0]); assert.deepEqual(n(), [0, 2]);
+  a.doc.undo(); assert.deepEqual(n(), [1, 1]);
+  renameLayout(a.doc, L, 'Zemin', { lead: pd }); pd.undo(); assert.deepEqual(n(), [1, 1]);
+});

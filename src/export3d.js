@@ -68,7 +68,7 @@ export function gather3D(doc, { ids = null, materials = null } = {}) {
   const assigned = new Map();
   const colorOf = (p) => {
     const layer = p.layer ?? '0';
-    const col = p.color || doc.layers.get(layer)?.color;
+    const col = p.color || doc.layers.get(p.cl ?? layer)?.color;
     const key = layer + SEP + normHex(col);
     if (!materials || !p.e) return key;
     const r = materialFor(p.e, materials, { block: p.block, insertUid: p.insertUid, insertLayer: layer });

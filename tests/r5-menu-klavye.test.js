@@ -342,3 +342,55 @@ test('üst çubuk menüsünde klavyeyle seçilen öğeden sonra odak düğmededi
   row.fire('click', { detail: 0 }); assert.equal(document.activeElement, btn);
   w.canvas.focus(); row.fire('click', { detail: 1 }); assert.equal(document.activeElement, w.canvas);
 });
+
+test('fareyle kapatılan pencereden sonra imleç odaktaki yazı alanına döner (komut satırına yazılan kaybolmaz)', () => {
+  const calls = [], alan = (type, start) => ({ matches: (q) => /input/.test(q) && type !== 'button', selectionStart: start, selectionEnd: start, setSelectionRange: (...a) => calls.push(a) });
+  const old = document.activeElement;
+  try {
+    document.activeElement = alan('text', 2);
+    assert.ok(base.doc.close?.length, 'belge "close" olayını dinler');
+    for (const f of base.doc.close) f({ type: 'close' });
+    assert.deepEqual(calls, [[2, 2, 'none']]);
+  } finally { document.activeElement = old; }
+  assert.equal(focus.restoreCaret(alan('number', null)), false); // seçimi olmayan alan hata vermez
+  assert.equal(focus.restoreCaret(alan('button', 0)), false);
+  assert.equal(focus.restoreCaret(null), false);
+  assert.equal(calls.length, 1);
+});
+
+test('bağlamsal şerit yenilenince odak: aynı düğmede kalır; sekme kalkınca etkin sekmeye geçer', () => {
+  const w = world({ fields: () => [{ id: 'g', label: 'Yazı', rows: [{ label: 'Yükseklik', node: el('input', { 'data-key': 'h' }) }] }] });
+  w.ribbon.setContext(['ctx-text'], { auto: ['ctx-text'] });
+  const b = w.ribbon.controls()[2], cmd = b.getAttribute('data-tip-cmd'); b.focus();
+  w.ribbon.setContext(['ctx-text'], { refresh: true });
+  assert.notEqual(document.activeElement, b); assert.ok(document.activeElement.isConnected); assert.equal(document.activeElement.getAttribute('data-tip-cmd'), cmd);
+  w.ribbon.setContext([]); assert.equal(document.activeElement.getAttribute('data-tab'), 'home');
+});
+
+test('geçici açılan şeritte kutuya yazılan değer çizime tıklayınca ve pencere daralınca uygulanır', () => {
+  for (const [rib, leave] of [['tabs', (w) => w.canvas.fire('pointerdown')], ['full', (w) => w.ribbon.setCompact(true)]]) {
+    const got = [], inp = el('input', { 'data-key': 'h' }); inp.blur = () => { assert.ok(inp.isConnected); got.push(inp.value); document.activeElement = body; };
+    const w = world({ rib: { rib, last: rib }, fields: () => [{ id: 'g', label: 'Yazı', rows: [{ label: 'Yükseklik', node: inp }] }] });
+    w.ribbon.setContext(['ctx-text']); w.ribbon.root.querySelector('[data-tab="ctx-text"]').click();
+    inp.focus(); inp.value = '3,5'; leave(w); assert.deepEqual(got, ['3,5'], rib); assert.ok(!inp.isConnected);
+  }
+});
+
+test('basılı kalan Enter: menünün ilk öğesini ve pencerenin Tamam düğmesini çalıştırmaz', () => {
+  const w = world(); w.bar.focus(); press('Enter'); press('Enter', { repeat: true }); assert.ok(menuOpen()); assert.deepEqual(w.log, []); press('Enter'); assert.deepEqual(w.log, ['OPEN']);
+  let n = 0; const dlg = el('dialog', {}), inp = el('input', {}); dlg.open = true; focus.installDialogKeys(dlg); body.append(dlg);
+  dlg.append(inp, el('div', { class: 'actions' }, el('button', { class: 'btn primary', onclick: () => n++ }, 'Tamam')));
+  assert.ok(inp.key('Enter', { repeat: true }).defaultPrevented); assert.equal(n, 0); inp.key('Enter'); assert.equal(n, 1);
+});
+
+test('macOS: metin kutusunda ⌥M µ yazar, çizimde harfleri açar', () => {
+  const w = world({ desktop: false }), inp = el('input', {}); body.append(inp); inp.focus();
+  assert.ok(!press('µ', { altKey: true, code: 'KeyM' }).defaultPrevented); assert.ok(!w.tips.active);
+  assert.ok(press('m', { altKey: true }).defaultPrevented); assert.ok(w.tips.active);
+});
+
+test('Enter komuta gidince odaktaki (fareyle tıklanmış) düğme ayrıca basılmaz', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const own = src.indexOf('ownsActivation(document.activeElement)) return;'), at = src.indexOf("if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; }");
+  assert.ok(own > 0 && at > own, 'klavyeyle gelinen düğme önce ayrılır, sonra tuşun olağan tıklaması engellenir');
+});

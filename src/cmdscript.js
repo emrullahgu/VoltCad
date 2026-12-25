@@ -11,6 +11,10 @@ import { SYSVARS } from './sysvars.js';
 import { LISP_VARS } from './lispvars.js';
 import { findKey, newLayer } from './lispent.js';
 import { t } from './i18n.js';
+import { applyValues } from './props/chprop.js';
+import { parseTrans } from './props/common.js';
+import { RESERVED, builtinLtypes, addLtypes, parseLin } from './ltypelib.js';
+import { tableTx } from './tabletx.js';
 import { SCRIPT_CMDS2, pick } from './cmdscript2.js';
 import { circleTtr } from './cmdscript3.js';
 
@@ -39,6 +43,8 @@ async function askColor(eng) {
   const a = await eng.str(t('Renk: '));
   return /^[_.]*T(RUECOLOR)?$/i.test(a) ? colorOf(await eng.str(t('Renk: '))) : colorOf(a);
 }
+/** {aci, rgb?} → 0–256 | '#rrggbb' */
+const colorVal = (c) => (c.rgb != null ? '#' + c.rgb.toString(16).padStart(6, '0') : c.aci);
 const applyColor = (e, col) => { delete e._hex; if (col.rgb != null) { e.colorIndex = 257; e.color = col.rgb; } else { e.colorIndex = col.aci; delete e.color; } };
 export function wc(name, pat) {
   const re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.') + '$', 'is');
@@ -258,18 +264,21 @@ async function mirror(eng) {
 async function chprop(eng) {
   const ids = eng.unlocked(await eng.selection());
   if (eng.name === 'CHANGE' || eng.name === 'CH') { const r = await eng.ask(t('Özellik: '), { kws: ['Properties'] }); if (r.end) return; if (r.p) throw new LispError(t('CHANGE: yalnız Özellikler (P) seçeneği betikte desteklenir')); }
-  const D = eng.doc;
+  const D = eng.doc, vals = {}; // bütün özellikler tek geri alma adımı (src/props/chprop.js)
+  const need = (v, s) => { if (v == null) throw new LispError(t('CHPROP: geçersiz değer "{v}"', { v: s })); return v; };
   for (;;) {
-    if (await eng.scriptEnd()) return;
-    const raw = await eng.str(t('Özellik: '), { def: '' }), k = eng.opt(raw); if (k === '') return;
-    if (k === 'LA' || k === 'LAYER') { const v = await eng.str(t('Katman: ')); const key = findKey(D.layers, v); if (!key) newLayer(D, eng.host, v); D.modifyIds(t('Katman'), ids, (e) => { e.layer = key || v; }); }
-    else if (k === 'C' || k === 'COLOR') { const v = await askColor(eng); D.modifyIds(t('Renk'), ids, (e) => applyColor(e, v)); }
-    else if (k === 'LT' || k === 'LTYPE') { const v = ltypeOf(D, await eng.str(t('Çizgi tipi: '))); D.modifyIds(t('Çizgi tipi'), ids, (e) => { e.lineType = v === 'BYLAYER' ? '' : v; }); }
-    else if (k === 'S' || k === 'LTSCALE') { const v = await eng.val(t('Ölçek: ')); D.modifyIds(t('Tip ölçeği'), ids, (e) => { e.lineTypeScale = v; }); }
-    else if (k === 'LW' || k === 'LWEIGHT') { const s = eng.opt(await eng.str(t('Çizgi kalınlığı: '))); const v = s === 'BYLAYER' ? 29 : s === 'BYBLOCK' ? 30 : s === 'DEFAULT' ? 31 : LW_TABLE.indexOf(layerLw(s)); if (v < 0) throw new LispError(t('geçersiz çizgi kalınlığı: {v}', { v: s })); D.modifyIds(t('Çizgi kalınlığı'), ids, (e) => { e.lineweight = v; }); }
-    else if (k === 'T' || k === 'THICKNESS') { const v = await eng.val(t('Kalınlık: ')); D.modifyIds(t('Kalınlık'), ids, (e) => { e.thickness = v; }); }
+    if (await eng.scriptEnd()) break;
+    const raw = await eng.str(t('Özellik: '), { def: '' }), k = eng.opt(raw); if (k === '') break;
+    if (k === 'LA' || k === 'LAYER') { const v = await eng.str(t('Katman: ')), key = findKey(D.layers, v); if (!key) newLayer(D, eng.host, v); vals.layer = key || v; }
+    else if (k === 'C' || k === 'COLOR') vals.color = colorVal(await askColor(eng));
+    else if (k === 'LT' || k === 'LTYPE') vals.ltype = ltypeOf(D, await eng.str(t('Çizgi tipi: ')));
+    else if (k === 'S' || k === 'LTSCALE') { const v = await eng.val(t('Ölçek: ')); vals.ltscale = need(v > 0 ? v : null, v); }
+    else if (k === 'LW' || k === 'LWEIGHT') { const s = eng.opt(await eng.str(t('Çizgi kalınlığı: '))); const v = s === 'BYLAYER' ? 29 : s === 'BYBLOCK' ? 30 : s === 'DEFAULT' ? 31 : LW_TABLE.indexOf(layerLw(s)); if (v < 0) throw new LispError(t('geçersiz çizgi kalınlığı: {v}', { v: s })); vals.lweight = v; }
+    else if (k === 'T' || k === 'THICKNESS') vals.thickness = await eng.val(t('Kalınlık: '));
+    else if (k === 'TR' || k === 'TRANSPARENCY') { const v = await eng.str(t('Saydamlık: ')); vals.transp = need(parseTrans(v), v); }
     else throw new LispError(t('CHPROP: bilinmeyen özellik "{tok}"', { tok: raw }));
   }
+  if (Object.keys(vals).length) applyValues(D, ids, vals);
 }
 
 /** Kısaltma → tam ad; arada kalan yazımlar da geçerlidir (CO, COL → COLOR) */
@@ -366,22 +375,38 @@ async function style(eng) {
   put(st); D.commit(t('Yazı stili'), [], { undo: () => put(old), redo: () => put(st) }); eng.setVar('TEXTSTYLE', st.name);
 }
 
+/** LINETYPE: Load (yerleşik kitaplık; .lin dosyası diskten okunamaz, adı yalnız okunur), Create, Set */
 async function linetype(eng) {
+  const D = eng.doc, load = (defs) => tableTx({ doc: D }, t('Çizgi tipi yükle'), () => addLtypes(D, defs));
   for (;;) {
     if (await eng.scriptEnd()) return;
-    const raw = await eng.str(t('LINETYPE seçeneği [Load/Set/?]: '), { def: '' }), k = eng.opt(raw); if (k === '') return;
-    if (k === 'S' || k === 'SET') { const v = await eng.str(t('Çizgi tipi: ')); ltypeOf(eng.doc, v); eng.setVar('CELTYPE', v); }
-    else if (k === 'L' || k === 'LOAD') { // .lin dosyası diskten okunamaz: yalnız belgede/yerleşik kütüphanede olan tip geçerlidir
-      const pats = (await eng.str(t('Çizgi tipi: '))).split(','), file = await eng.str(t('Dosya: '), { def: 'acadiso.lin' });
-      for (const p of pats) if (![...eng.doc.ltypes.keys()].some((n) => wc(n, p.trim()))) throw new LispError(t('çizgi tipi bulunamadı: {name} ({file})', { name: p, file }));
+    const raw = await eng.str(t('LINETYPE seçeneği [Create/Load/Set/?]: '), { def: '' }), k = eng.opt(raw); if (k === '') return;
+    if (k === 'S' || k === 'SET') { // etkileşimli komut gibi: yüklü değilse kitaplıktan
+      const v = await eng.str(t('Çizgi tipi: ')), u = v.trim().toUpperCase();
+      if (!RESERVED.has(u) && !D.ltypes.has(u)) { const lib = builtinLtypes().filter((d) => d.name.toUpperCase() === u); if (lib.length) load(lib); }
+      ltypeOf(D, v); eng.setVar('CELTYPE', v);
+    } else if (k === 'L' || k === 'LOAD') {
+      const pats = (await eng.str(t('Çizgi tipi: '))).split(','), file = await eng.str(t('Dosya: '), { def: 'acadiso.lin' }), lib = builtinLtypes();
+      for (const p of pats) if (![...D.ltypes.keys(), ...lib.map((d) => d.name)].some((n) => wc(n, p.trim()))) throw new LispError(t('çizgi tipi bulunamadı: {name} ({file})', { name: p, file }));
+      const defs = lib.filter((d) => pats.some((p) => wc(d.name, p.trim())) && !D.ltypes.has(d.name.toUpperCase()));
+      if (defs.length) load(defs);
       if (/^[_.]*(Y|YES|N|NO)$/i.test(String(eng.q[0] ?? ''))) eng.q.shift(); // "yeniden yüklensin mi" yanıtı
+    } else if (k === 'C' || k === 'CREATE') {
+      const name = await eng.str(t('Çizgi tipi: '));
+      if (/\.lin$/i.test(String(eng.q[0] ?? ''))) eng.q.shift();
+      const desc = await eng.str(t('Açıklama: '), { def: '' });
+      let pat = await eng.str(t('Desen: '));
+      if (/^a$/i.test(pat)) pat = await eng.str(t('Desen: '));
+      const p = parseLin(`*${name},${desc}\n${/^a\s*,/i.test(pat) ? '' : 'A,'}${pat}`);
+      if (!p.defs.length) throw new LispError(p.errors[0]?.message || t('Desen uzunluğu sıfır olamaz.'));
+      load(p.defs);
     } else if (k === '?') await eng.str(t('Dosya: '), { def: '' });
     else throw new LispError(t('LINETYPE: bilinmeyen seçenek "{tok}"', { tok: raw }));
   }
 }
 
 async function zoom(eng) {
-  if (eng.host.app?.floating && await eng.drive('ZOOM')) return undefined; // MSPACE: görünüm pencerenin ortasına göredir (src/plot/floating.js)
+  if (eng.host.app?.mspace && await eng.drive('ZOOM')) return undefined; // MSPACE: görünüm pencerenin ortasına göredir (src/layout/region.js)
   const r = await eng.ask(t('ZOOM seçeneği [All/Center/Extents/Previous/Scale/Window/Object]: '), { kws: ['All', 'Center', 'Dynamic', 'Extents', 'Left', 'Previous', 'Scale', 'Window', 'Object', 'Right', 'Vmax'], num: true, scale: true });
   const R = eng.host.app?.renderer, ed = eng.ed, win = (a, b) => { pushView(ed); R?.zoomBox?.([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], 0); };
   const size = () => { const v = R?.viewRect?.() || [0, 0, 1, 1]; return { c: [(v[0] + v[2]) / 2, (v[1] + v[3]) / 2], w: Math.abs(v[2] - v[0]), h: Math.abs(v[3] - v[1]) }; };
@@ -421,9 +446,9 @@ export const SCRIPT_CMDS = {
   LINE: line, L: line, PLINE: pline, PL: pline, CIRCLE: circle, C: circle, ARC: arcCmd, A: arcCmd, POLYGON: polygon, POL: polygon,
   TEXT: text, DTEXT: text, DT: text, MTEXT: mtext, MT: mtext, T: mtext,
   MOVE: moveCopy, M: moveCopy, COPY: moveCopy, CO: moveCopy, CP: moveCopy, ROTATE: rotateScale, RO: rotateScale, SCALE: rotateScale, SC: rotateScale, MIRROR: mirror, MI: mirror,
-  CHPROP: chprop, CHANGE: chprop, CH: chprop, LAYER: layer, LA: layer, INSERT: insert, I: insert, DDINSERT: insert, BLOCK: block, B: block, STYLE: style, ST: style, LINETYPE: linetype, LT: linetype, ZOOM: zoom, Z: zoom, SETVAR: setvar,
+  CHPROP: chprop, CHANGE: chprop, CH: chprop, LAYER: layer, LA: layer, INSERT: insert, I: insert, DDINSERT: insert, BLOCK: block, B: block, STYLE: style, ST: style, LINETYPE: linetype, LT: linetype, LTYPE: linetype, ZOOM: zoom, Z: zoom, SETVAR: setvar,
   SELECT: async (eng) => { await eng.selection(); },
-  COLOR: async (eng) => { eng.ed.currentColor = (await askColor(eng)).aci; }, COLOUR: async (eng) => { eng.ed.currentColor = (await askColor(eng)).aci; },
+  COLOR: async (eng) => { eng.ed.currentColor = colorVal(await askColor(eng)); }, COLOUR: async (eng) => { eng.ed.currentColor = colorVal(await askColor(eng)); },
   DELAY: async (eng) => { await eng.delay(await eng.val(t('Bekleme süresi (ms): '), { def: 0 })); },
   RSCRIPT: async (eng) => { await eng.restartScript(); }, RESUME: async (eng) => { await eng.resumeScript(); },
 };

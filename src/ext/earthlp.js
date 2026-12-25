@@ -18,6 +18,7 @@ import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { tData } from '../i18n-data.js';
+import { toOut, todayIso } from '../i18nout.js';
 
 registerEarthLpPack();
 export { EARTHLP_PACK };
@@ -129,7 +130,7 @@ function methodDialog() {
       const shown = { surum: tData(prof.surum || ''), kaynak_madde: tData(prof.kaynak_madde || '') }; // gösterilen metin aynen geri yazılırsa kaynak metin saklanır
       const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value === shown[k] ? prof[k] : e.target.value; persist(); } });
       const ver = h('input', { type: 'checkbox', checked: prof.kullanici_dogruladi, 'data-em': 'verified', onchange: (e) => {
-        const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? new Date().toISOString().slice(0, 10) : null; persist(); build();
+        const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? todayIso() : null; persist(); build();
       } });
       const preview = h('div', { class: 'result', 'data-em': 'preview' });
       const showPreview = (p) => {
@@ -162,7 +163,7 @@ function methodDialog() {
         msg,
         h('label', { class: 'chk', style: 'margin-top:6px' }, ver, t('Eğriyi ve kaynağı lisanslı standart / Resmî Gazete metniyle karşılaştırdım (kullanici_dogruladi){v}', { v: prof.dogrulama_tarihi ? ` — ${prof.dogrulama_tarihi}` : '' })),
         prof.kullanici_dogruladi ? h('div', { class: 'ok' }, t('Doğrulandı')) : h('div', { class: 'bad' }, t('DOĞRULANMADI — bu eğriyle yapılan hesaplarda TOPRAK.VERI bulgusu üretilir')),
-        ...prof.errors.map((e) => h('div', { style: 'color:#c98a00' }, '⚠ ' + e)),
+        ...prof.errors.map((e) => h('div', { style: 'color:var(--warn)' }, '⚠ ' + e)),
         h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('Önizleme (log-log enterpolasyon)')), preview);
       body.replaceChildren(...rows);
     };
@@ -278,7 +279,7 @@ function riskResultNodes(rs, { full = true, onApply = null } = {}) {
       h('button', { class: 'btn small', type: 'button', 'data-lr': 'apply', onclick: () => onApply(sel.cls) }, t('LPS sınıfını YK\'ya uygula ({cls})', { cls: sel.cls })),
       h('span', { class: 'muted', style: 'font-size:11px' }, t('YK penceresindeki sınıf: {cur}; FV SPD seçimi (GESDC) YKS durumunu bu analizden alır', { cur: cur || '—' }))));
   }
-  for (const w of r.warnings) out.push(h('div', { style: 'color:#c98a00' }, '⚠ ' + w));
+  for (const w of r.warnings) out.push(h('div', { style: 'color:var(--warn)' }, '⚠ ' + w));
   return out;
 }
 
@@ -308,7 +309,7 @@ function riskDialog() {
       h('div', { style: 'max-height:42vh;overflow:auto;padding-right:6px' }, riskForm(rs, upd)),
       res,
       h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')),
-      rs.input.sample ? h('p', { class: 'note', 'data-lr': 'sample', style: 'color:#c98a00' }, SAMPLE_NOTE) : null,
+      rs.input.sample ? h('p', { class: 'note', 'data-lr': 'sample', style: 'color:var(--warn)' }, SAMPLE_NOTE) : null,
       h('p', { class: 'note' }, NOTE),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { rs.input = sampleInput(); if (getHost()?.project?.()?.ext?.[LKEY]?.risk === rs) persist(); resolve(null); close(); setTimeout(() => riskDialog(), 0); } }, t('Örnek veriye dön')),
@@ -330,7 +331,7 @@ registerCalc({
     const render = () => res.replaceChildren(...riskResultNodes(rs, { full: false, onApply: (c) => { applyAndToast(c); render(); } }));
     const upd = () => { commitRisk(rs); render(); };
     const wrap = h('div', {}, riskForm(rs, upd, { cols: 'minmax(0,1.4fr) minmax(84px,1fr)' }), res,
-      rs.input.sample ? h('p', { class: 'note', style: 'color:#c98a00' }, SAMPLE_NOTE) : null,
+      rs.input.sample ? h('p', { class: 'note', style: 'color:var(--warn)' }, SAMPLE_NOTE) : null,
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!rs.report, onchange: (e) => { rs.report = e.target.checked; commitRisk(rs); } }), t('Elektrik hesap raporuna ekle')),
       h('div', { class: 'row', style: 'gap:6px;margin-top:6px' },
         h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('YILDIRIMRISK') }, t('Geniş pencere (YILDIRIMRISK)')),
@@ -380,7 +381,7 @@ registerReportSection((D, ctx = {}) => {
   const lt = getHost()?.project?.()?.ext?.[LKEY];
   if (sel.required && sel.cls && lt?.cls) D.para(tOut('YK penceresindeki LPS sınıfı: {cls} (risk analizi önerisi: {cls2})', { cls: lt.cls, cls2: sel.cls }), 8.5, { gap: 0.6 });
   if (!r.tolerable) ctx.issues?.push(tOut('Yıldırım risk analizi: R1 = {v} > RT = {v2} (mevcut önlemlerle)', { v: E(r.R1), v2: E(r.RT) }));
-  for (const w of r.warnings) D.para(tOut('Uyarı: ') + w, 8, { color: WARNC, gap: 0.4 });
+  for (const w of r.warnings) D.para(tOut('Uyarı: ') + toOut(w), 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.6, { color: '0.3 0.3 0.35' });
 });
 

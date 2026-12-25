@@ -115,7 +115,7 @@ test('önekler: _ İngilizce ad, . yerleşik, - komut satırı, \' şeffaf (birl
     ['_-LAYER', 'layercl'], ['-LAYER', 'layercl'], ['LA', 'layer'], ['PR', 'properties'], ['CH', 'properties'], ['MO', 'properties'],
     ['QC', 'quickcalc'], ['CAL', 'cal'], ['UN', 'units'], ['-UN', 'unitscl'], ['-P', 'pancl'], ['ADC', 'adcenter'], ['REA', 'regen'],
     ['OPEN', 'fileopen'], ['NEW', 'filenew'], ['QSAVE', 'qsave'], ['SAVE', 'saveas'], ['SAVEAS', 'saveas'], ['CLOSE', 'fileclose'],
-    ['DIMLIN', 'dimlin'], ['LINEWEIGHT', 'LWEIGHT'], ['L', 'line'], ['DIV', 'divide'], ['PU', 'purge']]) {
+    ['DIMLIN', 'dimlin'], ['LINEWEIGHT', 'lweight'], ['L', 'line'], ['DIV', 'divide'], ['PU', 'purge']]) {
     assert.equal(resolveCommand(raw), name, raw);
   }
   assert.equal(resolveForReview('_PR', { aliases: {}, resolve: resolveCommand }), 'properties', 'inceleme modu önekleri de çözer');

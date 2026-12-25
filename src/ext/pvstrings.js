@@ -17,6 +17,7 @@ import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
 import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { tName } from '../i18n-data.js';
+import { toOut } from '../i18nout.js';
 
 const KEY = 'pvstrings';
 let fallback = null;
@@ -146,7 +147,7 @@ export async function importFlow() {
 }
 
 // ---------------- Görünüm ----------------
-const SEV_STYLE = { ok: 'color:#2e9d57', info: 'color:var(--muted)', unchecked: 'color:#7a6fb0', warning: 'color:#c98a00', error: 'color:#c0392b' };
+const SEV_STYLE = { ok: 'color:var(--ok)', info: 'color:var(--muted)', unchecked: 'color:var(--unchecked)', warning: 'color:var(--warn)', error: 'color:var(--danger)' };
 const SEV_MARK = { ok: '✓', info: 'ℹ', unchecked: '?', warning: '⚠', error: '✗' };
 
 function view(onClose = null) {
@@ -315,7 +316,7 @@ export function reportSection(D, ctx = {}) {
     D.para(tOut('Sonuç: {v}', { v: designVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? OK : r.ok === false ? BAD : PDF_SEV.unchecked });
     if (r.ok == null) ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: designVerdict(r, { out: true }) }));
     for (const c of r.checks) if (c.ok === false && c.severity === 'error') ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: c.message }));
-    for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: n }), 7.6, { color: WARNC, gap: 0.3 });
+    for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: toOut(n) }), 7.6, { color: WARNC, gap: 0.3 });
     D.para(tOut(NOTE, NOTE_P), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

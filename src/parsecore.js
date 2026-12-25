@@ -17,6 +17,7 @@ import { readHatchSources } from './dwg/hatchread.js'; // r6: AutoCAD ilişkili 
 import { readAcdsSab } from './dwg/acds.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
+import { namePdfDefs } from './dwg/nativepdf.js'; // r6: DWG'deki PDF altlığı tanımları
 import { scanDxfImages, readDwgImages, applyImages } from './raster/read.js'; // Ü2.4: IMAGE / IMAGEDEF
 import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
 import { attachDwgProxies, attachGraphicProxies, DWG_PROXY_VERSIONS } from './proxy/dwgproxy.js'; // Ü2.7
@@ -25,8 +26,9 @@ import { stampRaw } from './dwg/inplace/audit.js'; // Ü2.6: okuyucunun bildirme
 import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, saydamlık 440 / 1071
 import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
 import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE… (çizimde saklanan komut değişkenleri)
-import { dxfCurrentProps } from './props/dxfcel.js'; // Ü3.6
+import { dxfCurrentProps, dwgCurrentProps } from './props/dxfcel.js'; // Ü3.6
 import { fixMLeaderTexts, fixMLeaderColors, resolveMLeaders, mleaderStyleNames } from './dwg/mleaderread.js'; // r5
+import { dxfRecords, readRecords, missingRecords, placedPlain, definedBlocks, readerCopy } from './dxf/complete.js'; // r6 bozuk-dosya
 import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js';
 import { dxfTruncated } from './dxf/dxfend.js';
@@ -36,8 +38,9 @@ import { dwgVersionOf } from './dwg/inplace/r2000file.js';
 import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
 import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
 import { sortBlocks, fixViewportIds, fixViewportTwist } from './dxf/x2model.js'; // u2-10a
-import { convertHardened } from './dwg/hardened.js'; // Ü7
+import { convertHardened, readFile } from './dwg/hardened.js'; // Ü7
 import { completeDxf } from './dxf/completedxf.js'; // dosya uyumu
+import { splitPaper } from './dxf/paperspace.js';
 import { readerBytes } from './dxf/codepage.js'; // dosya uyumu
 import { stripTypes, missingPlain } from './dxf/stripunknown.js'; // dosya uyumu
 import { pickHeader } from './dxf/headerkeep.js'; // dosya uyumu
@@ -46,6 +49,10 @@ import { applyExtra, dwgExtra } from './dxf/entextra.js'; // dosya uyumu: dönü
 import { dxfForLibredwg } from './dxf/utf8in.js';
 import { fillTables } from './dxf/tablefill.js';
 import { shortenLines, restoreLines } from './dxf/longlines.js';
+import { repairDwg } from './dwg/repair.js'; // r6: bozuk kayıtlar LibreDWG'ye verilmeden ayıklanır
+import { repairDxf, withModelSpace } from './dxf/repair.js';
+import { drawingKind, notDrawingReason } from './drawingkind.js';
+import { dropOverLimit } from './drawinglimits.js';
 
 /**
  * Blok tanımları arasındaki INSERT döngülerini (A→B→A, A→A) yinelemeli DFS ile bulur.
@@ -91,6 +98,16 @@ export function sourceDxf(text) {
   return reject ? { reject, acadver: info?.acadver || '' } : { text, acadver: info.acadver, handseed: info.handseed };
 }
 
+/** Okuma eksikse / onarıldıysa ana tarafa giden özet; dosya sağlamsa null */
+export function damageReport(d, readError, isDxf) {
+  const critical = readError >= 128 && !(d.headerLost && !(readError & ~(4 | 64 | 256 | 2048))); // boş başlıkla okuma bu kodları kendisi üretir
+  // 'failed': kap çözülemedi ama LibreDWG bir şeyler okuyabildi → tam olduğu bilinemez
+  const uncertain = d.status === 'failed' || d.status === 'unreliable';
+  if (d.status !== 'repaired' && d.status !== 'unrepaired' && !uncertain && !d.part && !critical) return null;
+  return { dropped: (Array.isArray(d.dropped) ? d.dropped.length : d.dropped) || 0, unknown: !!d.mapLost, truncated: !!d.truncated, badNumbers: d.badNumbers || 0,
+    headerLost: !!d.headerLost, classObjs: d.classObjs || 0, orphans: d.orphans || 0, critical: critical || !!d.part || uncertain, kind: isDxf ? 'dxf' : 'dwg' };
+}
+
 /** DWG başlığındaki komut değişkenleri; convert() bazılarını (PELLIPSE) aktarmadığından doğrudan okunur */
 function dwgHeaderNumbers(lib, ptr) {
   const out = {};
@@ -105,6 +122,18 @@ function countUnreadProxies(lib, ptr) {
   return n;
 }
 
+const OOM_RE = /out of (?:WASM )?memory|OutOfMemory|\bOOM\b|enlarge memory|allocation failed/i;
+/**
+ * İşçideki hata → kullanıcı iletisi (N_ ile işaretli; ana taraf çevirir). LibreDWG'nin geliştiriciye yazılmış İngilizce bellek
+ * iletisi ("Rebuild with pnpm…") ve WASM kapanı metinleri gösterilmez. fresh: WASM örneği bırakılmalı (kapan ya da dolmuş, küçülmeyen bellek).
+ */
+export function parseErrorInfo(err) {
+  const s = String(err?.message || err);
+  if (OOM_RE.test(s)) return { fresh: true, text: N_('Dosya için bellek yetmedi ya da dosya bozuk. Diğer sekmeleri kapatıp yeniden deneyin.') };
+  if (err instanceof WebAssembly.RuntimeError) return { fresh: true, text: N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).') };
+  return { fresh: false, text: s };
+}
+
 /**
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).
@@ -112,8 +141,14 @@ function countUnreadProxies(lib, ptr) {
 export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry = false } = {}) {
 
   const { Dwg_File_Type, Dwg_Object_Type } = consts;
-  const isDxf = /\.dxf$/i.test(name), given = buffer;
+  const given = buffer, raw0 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), not = notDrawingReason(raw0); // r6: içerik uzantıyı geçersiz kılar
+  if (not) throw new Error(not);
+  const isDxf = drawingKind(raw0, name) === 'dxf', wrongExt = isDxf !== /\.dxf$/i.test(name);
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
+  // r6 bozuk-dosya: sağlam dosyada baytlar aynen; bozuksa onarılmış KOPYA okunur ve db.damage ile bildirilir (docs/features/bozuk-dosya.md)
+  const origSize = buffer.byteLength, damage = (isDxf ? repairDxf : repairDwg)(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+  if (damage.status === 'encrypted') throw new Error(N_('Çizim parolayla korunuyor. Parolayı AutoCAD içinde kaldırıp yeniden kaydedin, sonra açın.'));
+  if (damage.status === 'repaired' || damage.binary || (isDxf && damage.bytes.byteLength !== origSize)) { const u = damage.bytes; buffer = u.byteOffset || u.byteLength !== u.buffer.byteLength ? u.slice().buffer : u.buffer; }
   const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
   let text = null;
   const tinfo = {};
@@ -127,26 +162,34 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   const rawT = pass?.rawT;
   if (rawT) delete pass.rawT;
   const srcDxf = text && !viewer ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
-  const dwgSource = isDxf || viewer ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
+  let dwgSource = isDxf || wrongExt || viewer ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
+  if (dwgSource && damageReport(damage, 0, false)) dwgSource = { version: dwgSource.version, size: origSize, damaged: true }; // onarılmış içerik yerinde yazılmaz
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
-  const cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT
-  // LibreDWG'ye verilen kopya: kod sayfası düzeltilir → tanınmayan türler çıkarılır → UTF-8 metin \U+XXXX olur → 4096 bayttan uzun satır işaretlenir
-  let raw = buffer;
+  let cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT; r6: $CLAYER, $CECOLOR
+  // LibreDWG'ye verilen kopya: kod sayfası düzeltilir → tanınmayan türler çıkarılır → UTF-8 metin \U+XXXX olur → 4096 bayttan uzun satır işaretlenir (sayım ve askı koruması: src/dxf/complete.js)
+  let raw = buffer, unreadProxies = 0, lost = 0, inFile = null;
   if (text) { try { raw = readerBytes(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), tinfo); } catch { /* özgün baytlarla okunur */ } }
   if (rawT) { try { raw = stripTypes(raw instanceof Uint8Array ? raw : new Uint8Array(raw), retry ? rawT.raw : rawT.unk, rawT.emb); } catch { /* özgün baytlarla okunur */ } } // LibreDWG tanımadığı türde bölümün kalanını atıyor
+  if (isDxf) { try { const u = raw instanceof Uint8Array ? raw : new Uint8Array(raw); inFile = dxfRecords(u); raw = readerCopy(u, inFile); } catch { /* sayılamadı */ } } // r6: çıkarılan türler sayılmaz (geçiş verisinde korunur)
   const lines = isDxf ? shortenLines(dxfForLibredwg(raw)) : null;
-  const ptr = lib.dwg_read_data(isDxf ? lines.buffer : buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
+  const forLib = isDxf ? lines.buffer : buffer;
+  let { ptr, error: readError } = readFile(lib, forLib, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG, isDxf);
+  if (inFile && (ptr == null || !readRecords(lib, ptr, Dwg_Object_Type).ents)) { // r6: yalnız ENTITIES içeren geçerli DXF boş açılıyordu
+    const more = withModelSpace(forLib instanceof Uint8Array ? forLib : new Uint8Array(forLib));
+    if (more) { if (ptr != null) { try { lib.dwg_free(ptr); } catch { /* yok say */ } } ({ ptr, error: readError } = readFile(lib, more, Dwg_File_Type.DXF, true)); }
+  }
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';
   try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
-  let unreadProxies = 0;
   let db, skipped = 0, damaged = 0, xref = null, nat = null, raster = null, x2 = null;
   try {
-    ({ db, skipped, damaged } = convertHardened(lib, ptr)); // Ü7: tek bozuk varlık açılışı düşürmez
+    if (inFile) { try { lost = missingRecords(inFile, readRecords(lib, ptr, Dwg_Object_Type)); } catch { /* sayılamadı */ } } // r6: okuyucunun sessizce atladığı kayıtlar
+    ({ db, skipped, damaged } = convertHardened(lib, ptr, { dwg: !isDxf, linked: !isDxf && dwgVer <= 'AC1015' })); // Ü7: tek bozuk varlık açılışı düşürmez
+    if (inFile && !skipped) lost = Math.max(lost, inFile.plain - placedPlain(db), inFile.defs - definedBlocks(db));
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
-    if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
+    if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); namePdfDefs(nat.pdf, db); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
     if (nat?.dvars) { for (const d of db.objects?.DICTIONARY || []) for (const [key, v] of Object.entries(d?.entries || {})) if (/^cannoscale$/i.test(key)) nat.canno = nat.dvars[String(v?.value ?? v).replace(/^0+/, '').toUpperCase()]?.trim() || null; delete nat.dvars; }
     try { readHatchSources(lib, ptr, Dwg_Object_Type, db); } catch { /* ilişki okunamadı: tarama ilişkisiz */ }
     let ext = pass?.ext || null;
@@ -156,6 +199,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     if (pass) { delete pass.ext; delete pass.extSeq; delete pass.old; } // varlıklara işlendi; ana tarafa ikinci kez gönderilmez
     try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: lib.dwg_get_codepage(ptr) }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
     try { fixMLeaderColors(db, lib, ptr, Dwg_Object_Type); } catch { /* MLEADER renkleri Bloktan kalır */ } // r5
+    if (!isDxf) { try { cel = dwgCurrentProps(lib, ptr, db); } catch { cel = null; } }
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
     try { raster = applyImages(db, text ? scanDxfImages(text) : readDwgImages(lib, ptr, Dwg_Object_Type, db)); } catch { /* resim tanımları okunamadı */ } // Ü2.4
@@ -207,6 +251,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
       LIMMIN: db.header?.LIMMIN, LIMMAX: db.header?.LIMMAX, // Ü4.5 u4-plot: çizim sınırları (LIMITS)
       DIMSTYLE: typeof db.header?.DIMSTYLE === 'string' ? db.header.DIMSTYLE : undefined }, // Ü3.8: geçerli ölçü stilinin adı
     srcHeader: pickHeader(db.header), // dosya uyumu: tam yazımda korunan başlık değişkenleri
+    times: { create: db.header?.TDCREATE, update: db.header?.TDUPDATE, edit: db.header?.TDINDWG }, // TIME komutu (Jülyen gün)
     layers: db.tables.LAYER.entries,
     ltypes: db.tables.LTYPE.entries,
     styles: db.tables.STYLE?.entries || [],
@@ -224,6 +269,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     lispDict: lispDictFromLibredwg(db.objects), // LISP sözlükleri (VOLTCAD_LISP XRECORD)
     refdes: refdesFromLibredwg(db.objects), // d2x/refdes: proje yapısı + sayfa üst verisi (VOLTCAD_REFDES XRECORD)
     plc: plcFromLibredwg(db.objects), // d2z/plc: PLC modeli (VOLTCAD_PLC XRECORD)
+    vports: db.tables?.VPORT?.entries || [], // r6-pafta: model alanı bölmeleri (src/layout/vportdxf.js)
     layerStates: layerStatesFromLibredwg(db.objects, db.tables), // katman durumları (ACAD_LAYERSTATES)
     nat, // Ü2.10b: DWG yerel kayıtları (src/dwg/nativeread.js)
     pass, // d2/dxfpass: DXF geçiş verisi (src/dxfpass.js scanDxfPass)
@@ -255,16 +301,22 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     out.dwgSource = dwgSource; // Ü2.6: src/ext/dwginplace.js yükleme kancası saklar
     if (dwgSource.bytes) { try { stampRaw(dwgSource.bytes, [out.entities, ...out.blocks.map((b) => b.entities)]); } catch { /* kap çözülemedi: yerinde kayıt da aynı nedenle reddedilir */ } }
   }
+  if (isDxf) splitPaper(out); // R12: kâğıt uzayı nesneleri (67) paftaya
   if (isDxf) fixViewportIds([out.entities, ...out.blocks.map((b) => b.entities)], out.x2?.vps); // u2-10a
   fixViewportTwist([out.entities, ...out.blocks.map((b) => b.entities)], out.x2);
   sortBlocks(out.blocks, out.x2?.sort); // u2-10a: blok içi çizim sırası, INSERT geometrisi (işçide ya da doc.load'da) kurulmadan önce
   for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, isDxf && SYSVARS.entry(k)?.fromDxf ? SYSVARS.entry(k).fromDxf(v) : v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
   if (cel) Object.assign(out.header, cel);
+  if (xref?.insbase) out.header.INSBASE = xref.insbase; // BASE (src/cmdvars.js)
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   if (cut) (out.warnings ||= []).push({ code: 'dxfCut' }); // src/ext/openguard.js
+  skipped += dropOverLimit(out); // aşırı eğri derecesi: bellek / süre tüketmeden ayıklanır
   if (skipped) (out.warnings ||= []).push({ code: 'badEntity', n: skipped }); // src/ext/openguard.js
   if (damaged) (out.warnings ||= []).push({ code: 'badArray', n: damaged });
-  if (isDxf && dxfTruncated(buffer)) (out.warnings ||= []).push({ code: 'truncated' }); // yarım dosya: src/ext/openguard.js
+  if (isDxf && (damage.truncated || dxfTruncated(buffer))) (out.warnings ||= []).push({ code: 'truncated' }); // yarım dosya: src/ext/openguard.js
+  if (isDxf && (lost > 0 || damage.odd)) Object.assign(damage, { status: 'repaired', dropped: damage.dropped + Math.max(0, lost), part: !(damage.dropped + Math.max(0, lost)) }); // yapı sağlam görünüyor ama okuyucu kayıt atladı / atlamış olabilir
+  const rep = damageReport(damage, readError, isDxf);
+  if (rep) out.damage = rep; // src/ext/openguard.js: bildirim + özgün dosyanın üzerine kaydetme koruması
   return out;
 }

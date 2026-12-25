@@ -7,7 +7,8 @@
 // üretmeden), (4) yön ve kapalılık denetimi, (5) eş düzlemli bölge birleştirme (mergeCoplanar: BSP'nin böldüğü yüzler
 // delikli çokgen olarak yeniden üçgenlenir; zincirleme boolean'larda üçgen sayısı katlanarak büyümez).
 // Kayan nokta toleransı göreli 1e-9 (ağlar işlem öncesi ortak merkeze ötelenir).
-import { ShapeUtils, Vector2 } from 'three';
+import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'; // yalnız üçgenleyici: three.js'in tamamı ilk yüklemeye girmez
+import { Vector2 } from 'three/src/math/Vector2.js';
 import { makeMesh, meshBBox, makeWelder, checkClosed, orientOutward, translateMesh, meshVolume, meshArea, triCount } from './mesh.js';
 import { localBoolean, separateSheets } from './localcsg.js';
 import { N_ } from '../i18n.js';

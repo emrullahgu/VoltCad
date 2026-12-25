@@ -34,8 +34,9 @@ export const REVIEW_PALETTES = Object.freeze([
 /** İnceleme modunda izinli iç komut adları: yalnız görüntüleme, gezinme, ölçüm, sorgu, seçim ve uygulama ayarı. */
 export const REVIEW_ALLOW = Object.freeze([
   // çekirdek: görünüm, gezinme, ölçüm, sorgu
-  'mspace', 'pspace', 'modeltab', 'vpmax', 'vpmin', 'selectcl', // pafta penceresine giriş (görünüm yazımı belge korumasıyla geri alınır), seçim
-  'zoom', 'zoomext', 'pan', 'view3d', 'cshow', 'dist', 'area', 'areapick', 'idpoint', 'list', 'qselect', 'cancel',
+  'mspace', 'pspace', 'gomodel', 'vpmax', 'vpmin', // pafta penceresine giriş (görünüm yazımı belge korumasıyla geri alınır), seçim
+  'zoom', 'zoomext', 'pan', 'view3d', 'cshow', 'dist', 'area', 'areapick', 'idpoint', 'list', 'bcount', 'qselect', 'cancel',
+  'listinfo', 'dblist', 'filter', // R6: listcmd.js, filtercmd.js (sorgu ve seçim)
   // durum / bilgi pencereleri (belgeyi değiştirmez, ağa veri göndermez)
   'membudget', 'fileplatform', 'recentfiles',
   // eklenti ağ günlüğü (yalnız bu cihazdaki kaydı gösterir / temizler; belgeyi değiştirmez, ağa veri göndermez)
@@ -60,7 +61,7 @@ export const REVIEW_ALLOW = Object.freeze([
   // Ü2.9: yazı tipi eşleme / SHX yükleme — uygulama tercihi ve yerel yazı tipi deposu (belgeyi değiştirmez, ağa çıkmaz)
   'missingfonts', 'shxload',
   // uygulama (belge dışı)
-  'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
+  'vcversion', 'shortcuts', 'helpsearch', 'help', 'acadguide', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
   'optionstab', 'cui', 'cuiexport', // Ü5.5: yalnız kullanıcı tercihi; içe aktarma (cuiimport) da belgeyi değiştirmez
   'cuiimport',
   'options', // Ü1.9: OPTIONS — kullanıcı tercihleri (sağ tık özelleştirme; belgeyi değiştirmez)
@@ -79,7 +80,7 @@ export const REVIEW_ALLOW = Object.freeze([
   'appupdate',
   // Ü5.1 dock.js: palet düzeni, temiz ekran (yalnız arayüz; belgeyi değiştirmez)
   'cleanscreenon', 'cleanscreenoff', 'cleanscreen', 'commandline', 'commandlinehide', 'hidepalettes', 'showpalettes', 'propertiesclose',
-  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'blockspaletteclose', 'modules', 'dockreset',
+  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'blockspaletteclose', 'modules', 'dockreset', 'palettetransparency',
   // Ü5.2 workspace.js: çalışma alanı (yalnız arayüz düzeni; profil dosyası çizim verisi içermez)
   'workspace', 'wssave', 'wssavecl', 'wssettings', 'wsreset', 'wsexport', 'wsimport', 'sv_wscurrent', 'sv_wsautosave',
   // Ü5.4 menus.js: menü çubuğu, şerit ve palet açma (yalnız arayüz; palet içindeki düzenleme belge korumasıyla engellenir)
@@ -88,6 +89,10 @@ export const REVIEW_ALLOW = Object.freeze([
   'copyclip', 'copybase',
   // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)
   'selectsimilar', 'selectsimilarpick',
+  // komut denetimi: yalnız ekran (geçici gizleme, kayıtlı görünüme gitme) ve bilgi
+  'viewgo', 'timecmd', 'statuscmd', 'regenauto', 'ucsicon', 'fastsel', 'deselect', 'qcclose_alias',
+  // kısa adlar: asıl komutu çalıştırır, izin orada denetlenir
+  'alias_rectangle', 'alias_ddview', 'alias_ddinsert', 'alias_ddatte', 'alias_rtpan', 'alias_ddunits', 'alias_ddgrips', 'alias_ddselect',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
   // Ü6.9 cloud.js: kasayı kilitle (anahtarları bellekten siler), depo adresi ayarı (uygulama ayarı; veri göndermez)
@@ -145,7 +150,8 @@ export const REVIEW_DENY = Object.freeze([
   // arrays.js
   'arrayrect', 'arrayrectdlg', 'arraypath', 'arrayedit',
   // commands/ (Ü1.10)
-  'point',
+  'point', 'sketch', 'breakline', 'tcircle', 'arctext', 'tcount', 'flatten', 'geomconstraint', 'dimconstraint', 'ptype', 'viewmgr', 'viewcl', 'copym', 'mocoro', 'extrim', 'multiple', 'dxfout', 'importcmd', 'addselected', 'fillcmd', 'qtextcmd',
+  'isolateobjects', 'hideobjects', 'unisolateobjects', // geri alma adımı yazarlar
   // atex.js
   'atex_zone', 'atex_list', 'atex_mark', 'atex_est',
   // autocircuit.js
@@ -153,7 +159,7 @@ export const REVIEW_DENY = Object.freeze([
   // blockify.js
   'blockify', 'blockifyall', 'blockifyapply', 'blockifyclose',
   // boqcost.js
-  'boqcost', 'pricelist', 'costmatch', 'costexport',
+  'boqcost', 'pricelist', 'costmatch', 'costexport', 'costxlsx', 'costpdf', 'costword',
   // brepruntime.js
   'occtruntime',
   // budget.js
@@ -209,7 +215,7 @@ export const REVIEW_DENY = Object.freeze([
   // faultsim.js
   'faultsim', 'faultscan', 'faultclear',
   // editcmds.js (Ü3.4)
-  'breakatpoint', 'blend', 'burst', 'splinedit', 'oops',
+  'breakatpoint', 'blend', 'burst', 'splinedit',
   // geomtools.js
   'boundary', 'wipeout', 'matchpropset',
   // gldf.js
@@ -285,7 +291,7 @@ export const REVIEW_DENY = Object.freeze([
   // pluginhost.js
   'pluginmgr', 'pluginload', 'secureload', 'trustedpaths', 'trustedkeys', 'lisptrust',
   // progress.js
-  'progress', 'progresscontract', 'progressperiod', 'progressmeasure', 'progressxlsx', 'progresspdf', 'progresscsv',
+  'progress', 'progresscontract', 'progressperiod', 'progressmeasure', 'progressxlsx', 'progresspdf', 'progressword', 'progresscsv',
   'qtydiff',
   // pvcomm.js
   'pvstring', 'pvimport', 'pvelec', 'pvsld', 'pvtrreport', 'pvearth', 'pvcomm',
@@ -304,7 +310,7 @@ export const REVIEW_DENY = Object.freeze([
   // room.js
   'room', 'roomopening', 'roomobstacle', 'roomsurf', 'roomuf',
   // savesafe.js
-  'drawingrecovery', 'drawingrecoveryhide',
+  'drawingrecovery', 'drawingrecoveryhide', 'recover',
   // sc2.js
   'sc2dialog', 'sc2csv',
   // schemgen.js
@@ -328,8 +334,10 @@ export const REVIEW_DENY = Object.freeze([
   'sweep3d', 'trayDefine', 'tray3d', 'trayFill',
   // tccview.js
   'tccview',
-  // textltype.js
-  'textstyle', 'ltypeinfo', 'psltscale',
+  // textltype.js, linetypes.js
+  'textstyle', 'ltypeinfo', 'psltscale', 'ltypecl',
+  // propcmds.js, laytools2.js (R6): nesne özellikleri, geçerli özellikler, katman ayarı geçmişi
+  'color', 'colorcl', 'lweight', 'lweightcl', 'chprop', 'change', 'setbylayer', 'layerp', 'copytolayer', 'layvpi',
   // thermal.js
   'panelheat',
   // thermeq.js
@@ -346,9 +354,11 @@ export const REVIEW_DENY = Object.freeze([
   'vfdload', 'vfdloadcsv',
   // cmdwrap.js (Ü1.3): katman komut satırı, birimler, dosya yazma/kapatma, blok merkezi (ekleme), UNDEFINE/REDEFINE/REINIT
   'saveascl', 'saveall', 'export', // Ü2.5 filecmds.js: dosya yazar
-  'layercl', 'units', 'unitscl', 'filenew', 'qnew', 'templates', 'savetemplate', 'qsave', 'saveas', 'fileclose', 'closeall', 'closeallother', 'adcenter', 'undefine', 'redefine', 'reinit',
+  'layercl', 'units', 'unitscl', 'filenew', 'qnew', 'templates', 'savetemplate', 'sampleproject', 'qsave', 'saveas', 'fileclose', 'closeall', 'closeallother', 'adcenter', 'undefine', 'redefine', 'reinit',
   // Ü4.6 publish.js: yayın listesini projeye yazar, dosya kaydeder (plot ile aynı sınıf)
   'publish',
+  // welcome.js: örnek yeni çizim olarak açılır; tur çizim yaptırır
+  'sample', 'tour',
   // Ü6 hesap-yetki (src/ext/license.js): hesap sunucusuna ağ isteği gönderir (giriş, ekip daveti) ya da ayar yazar
   'account', 'teamadmin', 'teamjoin', 'accountdev',
   // clipboard.js (Ü3.5): kesme ve yapıştırma
@@ -356,6 +366,8 @@ export const REVIEW_DENY = Object.freeze([
   // laytools.js (Ü3.6): katman tablosu ve nesne katmanı değişir
   'laymcur', 'layiso', 'layuniso', 'layoff', 'layfrz', 'laylck', 'layulk', 'layon', 'laythw', 'laymch', 'laycur', 'laydel', 'layisopick', 'laycurpick',
   'laywalk', 'laywalkpick',
+  // paper.js, layouts.js (r6-pafta): pencere ve pafta düzenleme
+  'layout', 'vports', 'vpclip', 'vprotate', 'vpmaxpick', 'mvsetup', 'chspace',
   // vplayer.js (Ü2.10a): pencereye özgü katman ayarları
   'vplayer',
   // xref.js
@@ -363,6 +375,7 @@ export const REVIEW_DENY = Object.freeze([
   'blockspalette', 'palhatch',
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip', 'xbind', 'xbindcl', 'xrename', 'xopen', 'refedit', 'refclose', // + xrefdlg.js
   'imageclip', 'imageadjust', 'imageattachref', 'imagerefplace', 'imagelist', // Ü2.4: images.js
+  'pdfattach', 'pdfplace', 'pdfadjust', 'pdflayers', 'pdfunderimport', 'underscale', 'imagevector', // r6: pdfattach.js, imagevector.js
   // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)
   'plotStylesManager',
   // eklenti eylem/araçları (takma adsız)
@@ -374,12 +387,16 @@ export const REVIEW_DENY = Object.freeze([
   // plot.js (Ü4 u4-plot): çekirdek 'plot' ile aynı sınıf (yazdırma / dosya çıktısı; PAGESETUP belgeye yazar)
   '-plot', 'pagesetup', 'plotpreview', 'plotwinpick', 'limits',
   // u3-7-yazi (textedit.js): yazı ekleme / düzenleme; BUL penceresi DEĞİŞTİR de içerir
-  // layoutcli.js, blockcli.js, hatchcli.js, mtextcli.js, propcli.js, klasikcli.js (komut satırı sürümleri)
-  'layoutcl', 'blockcl', 'insertcl', 'hatchcl', 'mtextcl', 'colorcl', 'chprop', 'change', 'setbylayer', 'arraycl', 'solid2d', 'mredo',
+  // hatchcli.js, mtextcli.js, klasikcli.js (komut satırı sürümleri)
+  'hatchcl', 'mtextcl', 'arraycl', 'solid2d', 'mredo', 'oops',
   'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace', 'spell',
   // Ü3.9 bloklar (src/ext/blocks.js): tanım / ekleme / öznitelik / blok düzenleyici / temizleme / onarım belgeyi değiştirir;
   // WBLOCK dış dosya yazar
   'blockdlg', 'insertdlg', 'attdef', 'attdefcl', 'eattedit', 'battman', 'attsync', 'bedit', 'bsave', 'bclose', 'wblock', 'purgedlg', 'audit', 'blockprops',
+  // r6-blok (src/ext/blockcmds.js); 'bcount' yalnız sayar, izinlidir
+  '-insert', 'minsert', '-block', 'base', 'attdisp', '-purge', 'rename', '-rename',
+  // src/ext/blockedit.js
+  'insertfile', 'blockreplace', 'xplode', 'ncopy', '-attedit', 'gatte', '-wblock', 'refeditblk', 'refset',
   // Ü6.9 cloud.js (bulut depo: buluta veri gönderir, belgeyi değiştirir / başka çizim açar)
   'cloudPanel', 'cloudSave', 'cloudSaveAs', 'cloudSync', 'cloudVersions', 'cloudShare', 'cloudOpenLink', 'cloudPassphrase', 'cloudErase', 'cloudToken',
 ]);

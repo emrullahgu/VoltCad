@@ -9,7 +9,7 @@
 Kod:
 - `src/light/glare.js`: saf hesap (DOM yok). Guth konum indeksi, izdüşüm alan, parıltı, nokta UGR, bakış taraması, biçim çarpanı, karşılıklı yansıma, akı paylaşımı, tablo yöntemi, parıltı tablosu, CSV.
 - `src/ext/ugr.js`: arayüz. UGRNOKTA, UGRTABLO komutları, diyaloglar, çizime yazma ve rapor bölümü.
-- `src/ext-api.js` (`// ---- d2y/ugr ----` bloğu): `registerUgrBackground` / `ugrBackground` kancası. Radyozite (L9) geldiğinde gözdeki dolaylı aydınlık düzeyini buradan verir.
+- `src/ext-api.js` (`// ---- d2y/ugr ----` bloğu): `registerUgrBackground` / `ugrBackground` kancası. Geçerli `RADYOZITE` çözümü varsa gözdeki dolaylı aydınlık düzeyini buradan verir.
 - `tests/ugr.test.js`: analitik ve yapısal testler.
 
 Armatür tipleri FOTOMETRİ kitaplığından (`extData('photometry')`, bkz. `illum.md`) okunur. Yeni dosya yükleme UGR diyaloglarında yoktur; tipler FOTOMETRİ diyaloğunda eklenir.
@@ -66,7 +66,7 @@ UGR = 8 · log10[(0,25 / Lb) · Σ L² · ω / p²]
 
 ### Arka plan parıltısı Lb (radyozite yokken: "yaklaşık")
 
-Lb = E_ind / π. E_ind gözdeki dolaylı aydınlık düzeyidir. Radyozite (L9) yokken aşağıdaki kutu oda yaklaşımı kullanılır. Bu yaklaşım, kullanım (yararlanma) oranı yöntemlerinin üç yüzeyli bir biçimidir:
+Lb = E_ind / π. E_ind gözdeki dolaylı aydınlık düzeyidir. Radyozite çözümü yokken aşağıdaki kutu oda yaklaşımı kullanılır. Bu yaklaşım, kullanım (yararlanma) oranı yöntemlerinin üç yüzeyli bir biçimidir:
 
 1. **Oda kutusu:**
    - UGRNOKTA: seçilen kapalı polyline'ın çevreleyen dikdörtgeni. Polyline seçilmemişse armatürlerin ve gözlemcilerin çevresi + 0,5 m alınır ve uyarı verilir.

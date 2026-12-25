@@ -23,7 +23,8 @@ import { lampSetFlux } from './illum.js';
 import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
-import { N_, t, tOut } from '../i18n.js';
+import { N_, t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { toOut, clauseOut, pctOut, dateOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
 export const LIMITS = Object.freeze({ rooms: 200, types: 100, surfaces: 40, emergency: 400, ugr: 200, imagePx: 640 });
@@ -43,16 +44,11 @@ export const CHECK_LABELS = { Em: N_('Em (ortalama)'), Uo: N_('Uo = Emin / Em'),
 // ------------------------------------------------------------------ biçim
 
 const fin = (v) => v != null && v !== '' && Number.isFinite(+v);
-/** Türkçe sayı: ondalık virgül, en çok d basamak */
+/** Sayı: belgenin çıktı dilinde (tr 1.234,5 · en 1,234.5), en çok d basamak */
 export function fmt(v, d = 2) {
   if (!fin(v)) return '—';
-  const x = +v, p = 10 ** d, r = Math.round(x * p) / p;
-  let s = (Object.is(r, -0) ? 0 : r).toFixed(d);
-  if (d > 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
-  const [a, b] = s.split('.');
-  const neg = a.startsWith('-');
-  const ai = (neg ? a.slice(1) : a).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${neg ? '-' : ''}${ai}${b ? ',' + b : ''}`;
+  const p = 10 ** d, r = Math.round(+v * p) / p;
+  return (Object.is(r, -0) ? 0 : r).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d });
 }
 /** ✓ / ✗ / – */
 export const mark = (ok) => (ok === true ? '✓' : ok === false ? '✗' : '–');
@@ -515,7 +511,7 @@ const chk = (c, d) => (c ? `${fmt(c.value, d)} ${c.op} ${fmt(c.req, d)}` : '—'
 export function buildLightReport(model, opts = {}) {
   const M = model || assembleModel({});
   const P = M.project || {};
-  const D = new PdfDoc({ header: tOut('{name} — Aydınlatma Tasarım Raporu', { name: P.name || tOut('Proje') }), footer: [P.author, P.date, 'VoltCAD'].filter(Boolean).join(' · '), title: tOut('{name} aydınlatma raporu', { name: P.name || tOut('Proje') }) });
+  const D = new PdfDoc({ header: tOut('{name} — Aydınlatma Tasarım Raporu', { name: P.name || tOut('Proje') }), footer: [P.author, dateOut(P.date), 'VoltCAD'].filter(Boolean).join(' · '), title: tOut('{name} aydınlatma raporu', { name: P.name || tOut('Proje') }) });
   const pal = M.options?.palette || 'viridis';
   const rooms = M.rooms || [];
   const nOk = rooms.filter((R) => R.ok === true).length, nBad = rooms.filter((R) => R.ok === false).length;
@@ -525,7 +521,7 @@ export function buildLightReport(model, opts = {}) {
   D.space(34);
   D.para(tOut('AYDINLATMA'), 22, { bold: true, gap: 2 });
   D.para(tOut('TASARIM RAPORU'), 22, { bold: true, gap: 10 });
-  D.kv([[tOut('Proje'), P.name || '—'], [tOut('Yer'), P.location || '—'], [tOut('Yapı sahibi / işveren'), P.owner || '—'], [tOut('Hazırlayan'), P.author || '—'], [tOut('Tarih'), P.date || '—'], ...(P.ref ? [[tOut('Rapor no'), P.ref]] : []),
+  D.kv([[tOut('Proje'), P.name || '—'], [tOut('Yer'), P.location || '—'], [tOut('Yapı sahibi / işveren'), P.owner || '—'], [tOut('Hazırlayan'), P.author || '—'], [tOut('Tarih'), dateOut(P.date) || '—'], ...(P.ref ? [[tOut('Rapor no'), P.ref]] : []),
     [tOut('Hesap motoru'), M.engineLabel || tOut(ENGINES.direct)], [tOut('Kapsam'), tOut('{v} armatür tipi, {length} mahal / hesap alanı{v2}{v3}', { v: (M.types || []).length, length: rooms.length, v2: M.emergency ? tOut(', acil aydınlatma') : '', v3: M.energy?.rows?.length ? tOut(', enerji') : '' })]], 11, 48);
   if (rooms.length) {
     D.space(3);
@@ -565,9 +561,9 @@ export function buildLightReport(model, opts = {}) {
   if (M.rules?.profiles?.length) {
     D.heading(tOut('Kural tablosu profilleri'), 3);
     D.table([{ t: tOut('Ref.'), w: 12 }, { t: tOut('Ad'), w: 40 }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'UGRL', w: 8, align: 'right' }, { t: 'Ra', w: 7, align: 'right' }, { t: tOut('Not'), w: 17 }],
-      M.rules.profiles.slice(0, 60).map((p) => [p.ref, p.name, fmt(p.Em, 0), fmt(p.Uo, 2), fmt(p.UGRL, 0), fmt(p.Ra, 0), p.sample ? tOut('kurgusal örnek') : p.clause || '']), { pt: 7.5 });
+      M.rules.profiles.map((p) => [p.ref, p.name, fmt(p.Em, 0), fmt(p.Uo, 2), fmt(p.UGRL, 0), fmt(p.Ra, 0), p.sample ? tOut('kurgusal örnek') : p.clause || '']), { pt: 7.5 });
   }
-  if (M.warnings?.length) { D.heading(tOut('Uyarılar'), 3); for (const w of M.warnings.slice(0, 20)) D.para('! ' + w, 8.5, { color: BADC, gap: 0.6 }); }
+  if (M.warnings?.length) { D.heading(tOut('Uyarılar'), 3); for (const w of M.warnings) D.para('! ' + toOut(w), 8.5, { color: BADC, gap: 0.6 }); }
 
   // ---------- 2. armatürler ----------
   const types = M.types || [];
@@ -586,10 +582,10 @@ export function buildLightReport(model, opts = {}) {
         D.heading(tOut('Armatür veri sayfası — {id}: {name}', { id: t.id, name: t.name }), 2);
         D.kv([[tOut('Dosya / biçim'), `${t.file || '—'} (${t.format || '—'})`], ...(t.maker ? [[tOut('Üretici (dosyadan)'), t.maker]] : []),
           [tOut('Lamba akısı'), t.absolute ? tOut('mutlak fotometri') : `${fmt(t.lampFlux, 0)} lm${t.fluxScale !== 1 ? tOut(' (kullanıcı ölçeği {fluxScale})', { fluxScale: fmt(t.fluxScale, 4) }) : ''}`],
-          [tOut('Armatür akısı (dağılımdan)'), `${fmt(t.lumFlux, 0)} lm${t.LOR != null ? ` · LOR %${fmt(t.LOR, 1)}` : ''}`],
+          [tOut('Armatür akısı (dağılımdan)'), `${fmt(t.lumFlux, 0)} lm${t.LOR != null ? ` · LOR ${pctOut(fmt(t.LOR, 1))}` : ''}`],
           [tOut('Güç / etkinlik'), `${fmt(t.watt, 1)} W / ${fmt(t.efficacy, 1)} lm/W`], [tOut('Renk sıcaklığı / Ra'), `${t.cct || '—'} / ${fmt(t.ra, 0)}`],
           ['Imax', `${fmt(t.Imax, 0)} cd`], [tOut('Işık yayan alan'), t.emitL || t.emitW ? `${fmt(t.emitL, 3)} × ${fmt(t.emitW, 3)} m` : '—'], [tOut('Projedeki adet'), fmt(t.count, 0)]], 9, 52);
-        for (const w of t.warnings || []) D.para('! ' + w, 8, { color: BADC, gap: 0.4 });
+        for (const w of t.warnings || []) D.para('! ' + toOut(w), 8, { color: BADC, gap: 0.4 });
         if (t._T?.ph) {
           try {
             const Pd = polarData(t._T.ph, { pairs: DEFAULT_PAIRS, unit: 'cdklm', type: t._T, step: 2 });
@@ -621,7 +617,7 @@ export function buildLightReport(model, opts = {}) {
         D.newPage();
         D.bookmark(R.name, 1);
         D.heading(`3.${idx + 1} ${R.name}`, 2);
-        D.kv([[tOut('Kaynak'), tOut('{src} hesabı{v}', { src: R.src, v: R.date ? ` (${R.date})` : '' })], [tOut('Alan'), `${fmt(R.area, 2)} m²`], [tOut('Çalışma düzlemi / ölçü'), `${fmt(R.wp, 2)} m / ${R.measure || 'Eh'}`],
+        D.kv([[tOut('Kaynak'), tOut('{src} hesabı{v}', { src: R.src, v: R.date ? ` (${dateOut(R.date)})` : '' })], [tOut('Alan'), `${fmt(R.area, 2)} m²`], [tOut('Çalışma düzlemi / ölçü'), `${fmt(R.wp, 2)} m / ${R.measure || 'Eh'}`],
           [tOut('Bakım faktörü MF'), fmt(R.MF, 2)], [tOut('Armatür'), tOut('{nLum} adet{v}', { nLum: fmt(R.nLum, 0), v: R.counts?.size ? ` (${[...R.counts].map(([k, v]) => `${k} ×${v}`).join(', ')})` : R.typesText ? ` (${R.typesText})` : '' })],
           ...(R.grid ? [[tOut('Izgara'), R.grid]] : []), [tOut('Gereksinim profili'), R.req?.profile ? `${R.req.profile}${R.req.profileName ? ` — ${R.req.profileName}` : ''}${R.req.sample ? tOut(' (kurgusal örnek)') : ''}` : tOut('atanmamış')]], 9, 46);
         if (R.plan) {
@@ -675,8 +671,8 @@ export function buildLightReport(model, opts = {}) {
         E.glare.map((g) => { const colors = []; colors[4] = markColor(g.ok); return { cells: [g.typeId, fmt(g.h, 2), fmt(g.Imax, 0), fmt(g.limit, 0), mark(g.ok)], colors }; }), { pt: 7.8 });
     }
     const bad = (E.findings || []).filter((f) => f.severity !== 'info');
-    if (bad.length) { D.heading(tOut('Bulgular'), 3); for (const f of bad) D.para(`• ${f.message}${f.clause ? ` [${f.clause}]` : ''}`, 8.5, { indent: 2, gap: 0.5, color: f.severity === 'error' ? BADC : GREY }); }
-    for (const s of E.issues || []) D.para('! ' + s, 8, { color: GREY, gap: 0.4 });
+    if (bad.length) { D.heading(tOut('Bulgular'), 3); for (const f of bad) D.para(`• ${toOut(f.message)}${f.clause ? ` [${clauseOut(f.clause)}]` : ''}`, 8.5, { indent: 2, gap: 0.5, color: f.severity === 'error' ? BADC : GREY }); }
+    for (const s of E.issues || []) D.para('! ' + toOut(s), 8, { color: GREY, gap: 0.4 });
     D.para(tOut('Not: {text}', { text: E.disclaimer || tOut(RESPONSIBILITY) }), 8.5, { color: '0.3 0.3 0.35' });
   }
 

@@ -114,10 +114,10 @@ birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li 
 - Kalkış kVA kapasitesi: (Ssürekli,çalışan − Smotor + Skalkış) ≤ kkalkış·Sgen (kkalkış üretici verisi, 2,5 kabul).
 - Sgen = üç ölçütün en büyüğünü karşılayan ilk liste değeri; belirleyici ölçüt raporlanır.
 
-## Yük akışı kancası (2c-5 için)
+## Yük akışından akım
 
-Yük akışı birimi henüz yoktur; akımlar pano cetvelindeki devre Ib değerleridir (× RDF), pano girişinde faz yükleri × ks.
-Yük akışı yazıldığında `src/ext-api.js` içindeki kancaya kayıt olur:
+Varsayılan akımlar pano cetvelindeki devre Ib değerleridir (× RDF), pano girişinde faz yükleri × ks. `YUKAKISI` sekmesinde
+"KAYIPRAPOR akımlarını yük akışından al" açıksa akımlar yük akışından gelir ([loadflow.md](loadflow.md)). Kullanılan kanca:
 
 ```js
 import { registerLossLoadSource } from '../ext-api.js';
@@ -139,6 +139,6 @@ registerLossLoadSource(({ list, res, source }) => ({
   (sanal) satırlarına uygulanmaz: bunlar alt panonun talep gücünü (Pk·ks) taşır, kök besleme ile aynı tabandadır.
 - Tali pano besleme kablosu üst panonun sanal çıkış satırında sayılır; kök panonun kaynak beslemesi ayrı satırdır.
 - Kompanzasyon, KGK ve kondansatör kayıpları bu sürümde yoktur (ek kayıp için pano ısıl hesabındaki ek satırlar kullanılabilir).
-- Alternatif karşılaştırmanın görsel "alternatif dene" akışı `compare.js` yazılınca eklenecektir.
+- Alternatifler yalnız trafo TOC tablosunda karşılaştırılır; bütün proje için görsel "alternatif dene" akışı yoktur.
 - Kademe tabloları, trafo/jeneratör anma ve fiyat verileri kullanıcı verisidir; VoltCAD üretici verisi, eğri ya da fiyat dağıtmaz.
 - Standart ve tüzük madde numaraları baskıya göre doğrulanmalıdır; metin gömülmemiştir.

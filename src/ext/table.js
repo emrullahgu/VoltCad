@@ -27,6 +27,7 @@ export async function editTable(H, id, p = null) {
   if (!it) return null;
   if (doc.isLocked?.(it)) { H.app.message?.(t('Nesne kilitli katmanda; düzenlenemez'), true); return false; }
   if (isReviewActive()) { H.app.message?.(t('İnceleme modu: tablo düzenlenemez (çıkmak için INCELE)'), true); return false; }
+  if (it.e._tlost) { unknown(H, it.e); return false; }
   const e = toTable(doc, it.e), was = isTable(it.e), src = !!it.e._tsrc;
   if (!e) return null;
   let at = null;
@@ -55,27 +56,34 @@ export function buildTable(doc, { style, rows, cols, h, colW, grid = null, rowLi
   growRows(doc, T, S);
   return T;
 }
-const insertOf = (ed, T, p) => { const e = tableInsert(ed.doc, T, p, ed.newEntityProps()); if (ed.ucs?.a) e.rotation = ed.ucs.a; return e; };
-function addTable(H, T, p, edit) {
-  const ed = H.editor, [id] = ed.doc.addEntities(t('Tablo'), [insertOf(ed, structuredClone(T), p)]);
+const insertOf = (ed, T, p, props) => { const e = tableInsert(ed.doc, T, p, props || ed.newEntityProps()); if (ed.ucs?.a) e.rotation = ed.ucs.a; return e; };
+function addTable(H, T, p, edit, props = null) {
+  const ed = H.editor, [id] = ed.doc.addEntities(t('Tablo'), [insertOf(ed, structuredClone(T), p, props)]);
   ed.app.message?.(t('{r} satır × {c} sütun tablo eklendi', { r: nRows(T), c: nCols(T) }));
   if (edit && id != null) setTimeout(() => { ed.sel.clear(); ed.sel.add(id); ed.selectionChanged(); editTable(H, id); }, 0);
   return id;
 }
-let last = { cols: 4, rows: 4, lines: 1, style: null };
-function tableDialog() {
-  const H = getHost(), { h, app, editor: ed } = H, doc = ed.doc, th = app.textHeight || ed.defaultTextHeight();
+let last = { cols: 4, rows: 4, lines: 1 };
+/** Stilin varsayılan veri yazısı: stilin kendi yüksekliği; el değmemiş Standard'da (AutoCAD'in 4,5 mm / 0,18 inç'i) çizimin yazı yüksekliği */
+export function styleTextHeight(doc, name, th) {
+  const S = tableStyleOf(doc, name), z = styleTable({ units: (doc._model || doc).units }).tbl.Standard.data.h;
+  return up(S.name) === 'STANDARD' && [z, 4.5, 0.18].some((v) => Math.abs(S.data.h - v) < 1e-9 * v) ? th : S.data.h;
+}
+/** props: ADDSELECTED kaynak tablonun genel özelliklerini verir */
+function tableDialog(props = null) {
+  const H = getHost(), { h, app, editor: ed } = H, doc = ed.doc, cur = styleTable(doc).cur, th0 = app.textHeight || ed.defaultTextHeight(), th = styleTextHeight(doc, cur, th0);
   return H.openDlg((f, resolve, close) => {
     const N = (v, a = {}) => h('input', { type: 'number', min: '1', step: '1', value: String(v), ...a });
-    const style = h('select', {}, ...names(doc).map((n) => h('option', { value: n, ...(up(n) === up(last.style || styleTable(doc).cur) ? { selected: true } : {}) }, n)));
+    const style = h('select', {}, ...names(doc).map((n) => h('option', { value: n, ...(up(n) === up(cur) ? { selected: true } : {}) }, n)));
     const cols = N(last.cols), rows = N(last.rows), lines = N(last.lines), hh = N(short(th), { step: 'any', min: '0' }), cw = N(short(th * 12), { step: 'any', min: '0' });
+    style.onchange = () => { const v = styleTextHeight(doc, style.value, th0); hh.value = short(v); cw.value = short(v * 12); };
     const data = h('textarea', { rows: 6, placeholder: t('İsteğe bağlı: Excel\'den kopyalanan hücreleri buraya yapıştırın. Boşsa satır × sütun boş tablo.') }), msg = h('div', { class: 'tbl-msg bad', role: 'alert' });
     const go = () => {
       const grid = data.value.trim() ? parseGrid(data.value) : null, r = grid ? grid.length : Math.round(+rows.value), c = grid ? Math.max(...grid.map((x) => x.length)) : Math.round(+cols.value);
       if (!(r >= 1) || !(c >= 1) || !(+hh.value > 0) || !(+cw.value > 0) || !(+lines.value >= 1)) { msg.textContent = t('Bütün değerler sıfırdan büyük olmalı'); return; }
       if (r + 2 > MAX_ROWS || c > MAX_COLS || (r + 2) * c > MAX_CELLS) { msg.textContent = t('Tablo çok büyük (en çok {r} satır, {c} sütun, {n} hücre)', { r: MAX_ROWS, c: MAX_COLS, n: MAX_CELLS }); return; }
-      last = { cols: +cols.value || 4, rows: +rows.value || 4, lines: +lines.value, style: style.value };
-      app.pendingTable = { T: buildTable(doc, { style: style.value, rows: r, cols: c, h: +hh.value, colW: +cw.value, grid, rowLines: Math.min(20, Math.round(+lines.value)) }), edit: !grid };
+      last = { cols: +cols.value || 4, rows: +rows.value || 4, lines: +lines.value };
+      app.pendingTable = { T: buildTable(doc, { style: style.value, rows: r, cols: c, h: +hh.value, colW: +cw.value, grid, rowLines: Math.min(20, Math.round(+lines.value)) }), edit: !grid, props };
       resolve(true); close(); ed.run('tableplace');
     };
     f.append(h('h2', {}, t('Tablo ekle')), h('div', { class: 'row' }, h('label', {}, t('Tablo stili'), style), h('label', {}, t('Veri yazısı yüksekliği'), hh)),
@@ -89,7 +97,7 @@ registerTool('tableplace', (ed) => {
   let prims = null;
   return {
     prompt: t('TABLO — Ekleme noktası (sol üst köşe):'),
-    onPoint(p) { ed.finishTool(); if (P) { ed.app.pendingTable = undefined; addTable(getHost(), P.T, p, P.edit); } },
+    onPoint(p) { ed.finishTool(); if (P) { ed.app.pendingTable = undefined; addTable(getHost(), P.T, p, P.edit, P.props); } },
     preview(ctx, r, c) {
       if (!P || typeof Path2D === 'undefined') return;
       const a = ed.ucs?.a || 0, W = tableWidth(P.T), H = tableHeight(P.T) * (P.T.up ? -1 : 1), at = (x, y) => r.toScreen(c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a));
@@ -104,7 +112,7 @@ export function pasteTable(H, text, p = null) {
   const grid = parseGrid(text, '\t'), ed = H.editor;
   if (!grid.length) return false;
   if (grid.length > MAX_ROWS || grid[0].length > MAX_COLS || grid.length * grid[0].length > MAX_CELLS) { H.app.message?.(t('Tablo çok büyük (en çok {r} satır, {c} sütun, {n} hücre)', { r: MAX_ROWS, c: MAX_COLS, n: MAX_CELLS }), true); return false; }
-  const T = buildTable(ed.doc, { style: styleTable(ed.doc).cur, h: H.app.textHeight || ed.defaultTextHeight(), grid });
+  const T = buildTable(ed.doc, { style: styleTable(ed.doc).cur, h: styleTextHeight(ed.doc, styleTable(ed.doc).cur, H.app.textHeight || ed.defaultTextHeight()), grid });
   if (p) { addTable(H, T, p, false); return true; }
   H.app.pendingTable = { T, edit: false };
   ed.run('tableplace');
@@ -121,9 +129,9 @@ function pickTable(ed, name, prompt, run) {
   if (ed.sel.size === 1 && pre.length === 1) setTimeout(() => { if (ed.tool === tool) go(pre[0], null); }, 0);
   return tool;
 }
-const unknown = (H) => H.app.message?.(t('Bu tablo hücrelere ayrılamadı (yalnız yatay ve düşey çizgili ızgaralar tanınır)'), true);
+const unknown = (H, e) => H.app.message?.(e?._tlost ? t('Tablo düzenlenemez: bir hücresinin bloğu bulunamadı; düzenleme o hücrenin içeriğini silerdi') : t('Bu tablo hücrelere ayrılamadı (yalnız yatay ve düşey çizgili ızgaralar tanınır)'), true);
 registerTool('tabledit', (ed) => pickTable(ed, 'tabledit', t('TABLEDIT — Bir tablo hücresi seçin:'), async (H, id, p) => { if (await editTable(H, id, p) === null) unknown(H); }));
-registerTool('tableexport', (ed) => pickTable(ed, 'tableexport', t('TABLEEXPORT — Bir tablo seçin:'), async (H, id) => { const e = toTable(ed.doc, ed.doc.items.get(id).e); if (e) await exportTable(H, e._tbl); else unknown(H); }));
+registerTool('tableexport', (ed) => pickTable(ed, 'tableexport', t('TABLEEXPORT — Bir tablo seçin:'), async (H, id) => { const e = toTable(ed.doc, ed.doc.items.get(id).e); if (e) await exportTable(H, e._tbl); else unknown(H, ed.doc.items.get(id).e); }));
 /** Seçili çizgi / yazı blokları (eski TABLO blokları, DWG tabloları) → düzenlenebilir tablo */
 registerAction('tableconvert', (ed) => {
   const doc = ed.doc, ids = [...ed.sel].filter((id) => { const it = doc.items.get(id); return it?.e.type === 'INSERT' && !isTable(it.e) && !doc.isLocked?.(it) && !doc.blocks.get(it.e.name)?._countTable && toTable(doc, it.e); });

@@ -3,10 +3,11 @@
 //
 // Dönüşüm renderer.drawLayout ile aynıdır: k = pencere yüksekliği / görünüm yüksekliği (VPSCALE),
 //   kâğıt = pencere merkezi + k·R(burulma)·(model − model merkezi) (src/plot/vpview.js)
-// Pencerede donuk katmanlar yakalanmaz (withVpLayers). Görünüm yönü renderer'da da çizilmez.
+// Pencerede donuk katmanlar, kapalı pencerenin içi ve kırpma sınırının dışı yakalanmaz (withVpLayers, vpOff, inVp). Görünüm yönü renderer'da da çizilmez.
 import * as S from './snaps.js';
 import { withVpLayers } from './vplayers.js';
 import { vpView } from './plot/vpview.js';
+import { inVp, vpOff } from './layout/vp.js';
 
 /** Pencerenin dönüşümü: {k, toM(p), toP(p), M (geometry.js matrisi)}; bozuk pencerede null */
 export function vpXform(vp) {
@@ -24,6 +25,9 @@ const inside = (vp, x, y, pad = 0) => Math.abs(x - vp.viewportCenter.x) <= vp.wi
 /** İmlecin üzerinde durduğu pencereler (kâğıt koordinatı) */
 export function viewportsAt(layout, x, y, pad = 0) { return (layout?.viewports || []).filter((vp) => vp.viewportCenter && inside(vp, x, y, pad)); }
 
+/** Modeldeki nokta pencereden görünür mü (kırpma sınırı dâhil; pencere kenarındaki noktaya yuvarlama payı) */
+const shown = (ed, vp, x, y) => inside(vp, x, y, 1e-9 * vp.width) && (!vp.clipUid || inVp(ed.r.layout.paperDoc, vp, x, y));
+
 /** Pencere çerçevesinin dört kenarı (kâğıt) */
 export function vpFrame(vp) {
   const { x, y } = vp.viewportCenter, w = vp.width / 2, h = vp.height / 2;
@@ -37,7 +41,7 @@ export function addShapes(ed, x, y, tol, out) {
   for (const vp of viewportsAt(ed.r.layout, x, y, tol)) {
     const key = 'vp' + (ed.r.layout.viewports.indexOf(vp));
     for (const sh of vpFrame(vp)) { const c = S.closestOn(sh, [x, y]); if (c.d <= tol) out.push({ sh, d: c.d, id: key, sid: key, blk: false }); }
-    const T = inside(vp, x, y) && vpXform(vp);
+    const T = !vpOff(vp) && inside(vp, x, y) && vpXform(vp);
     if (!T) continue;
     const [mx, my] = T.toM(x, y), doc = model(ed);
     const toP = (s) => { const p = T.toP(s.x, s.y); return { ...s, x: p[0], y: p[1] }; };
@@ -47,7 +51,7 @@ export function addShapes(ed, x, y, tol, out) {
         if (!sh) continue;
         if (n.sh.approx) sh.approx = true;
         if (n.sh.qa != null) sh.qa = n.sh.qa;
-        out.push({ ...n, sh, d: n.d * T.k, id: `${key}:${n.id}`, sid: `${key}:${n.sid}`, toP, vis: (p) => inside(vp, p[0], p[1], 1e-9 * vp.width) });
+        out.push({ ...n, sh, d: n.d * T.k, id: `${key}:${n.id}`, sid: `${key}:${n.sid}`, toP, vis: (p) => shown(ed, vp, p[0], p[1]) });
       }
     });
   }
@@ -61,10 +65,10 @@ export function addPoints(ed, x, y, tol, cands) {
       if (ok('end')) add(s.a, 'end', Math.hypot(s.a[0] - x, s.a[1] - y));
       if (ok('mid')) { const m = S.midBetween(s.a, s.b); add(m, 'mid', Math.hypot(m[0] - x, m[1] - y) * 1.15); }
     }
-    const T = inside(vp, x, y) && vpXform(vp);
+    const T = !vpOff(vp) && inside(vp, x, y) && vpXform(vp);
     if (!T) continue;
     const [mx, my] = T.toM(x, y), doc = model(ed), got = [];
     withVpLayers(doc, vp, () => ed.docPoints(doc, mx, my, tol / T.k, got));
-    for (const c of got) { const p = T.toP(c.x, c.y); if (inside(vp, p[0], p[1], 1e-9 * vp.width)) add(p, c.k, c.d * T.k); }
+    for (const c of got) { const p = T.toP(c.x, c.y); if (shown(ed, vp, p[0], p[1])) add(p, c.k, c.d * T.k); }
   }
 }

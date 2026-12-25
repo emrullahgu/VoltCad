@@ -5,6 +5,8 @@ import { thermalAnalysis, calcSteps, advice, fillDefaults, ARRANGEMENTS, BAR_SIZ
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
 import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { toOut } from '../i18nout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
 const thOpts = { lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } } };
 
@@ -42,7 +44,7 @@ function panelResult(pn) {
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 const LEVELS = [['1.0', t('1,0h — üst (en sıcak, güvenli taraf)')], ['0.75', '0,75h'], ['0.5', t('0,5h — yarı yükseklik')]];
 
 // ---------------- Görünüm ----------------
@@ -157,7 +159,7 @@ function lossTable(a, st, update) {
       ? h('input', { type: 'number', step: 'any', min: '0', value: o.Ppole ?? '', placeholder: fmt(r.PpoleCat ?? r.PpoleAuto, 1), style: 'width:60px', title: t('Kutup başına anma kaybı In\'de [W] (boş: {PpoleSrc})', { PpoleSrc: r.PpoleSrc }), onchange: (e) => setOv(r.key, 'Ppole', e.target.value === '' ? '' : +e.target.value) })
       : h('span', { class: 'muted' }, '—');
     const pm = h('input', { type: 'number', step: 'any', min: '0', value: o.P ?? '', placeholder: fmt(r.Pcalc ?? 0, 1), style: 'width:60px', title: t('Toplam kayıp elle [W] (boş: hesaplanan)'), onchange: (e) => setOv(r.key, 'P', e.target.value === '' ? '' : +e.target.value) });
-    return h('tr', { style: r.off ? 'opacity:.5' : '' },
+    return h('tr', { style: r.off ? 'opacity:max(.5, var(--dim-min))' : '' },
       h('td', {}, inc), cell(r.label), h('td', {}, pp),
       cell(r.kind === 'device' ? `${fmt(r.Ib, 1)}/${fmt(r.In, 0)}` : fmt(r.Ib, 1), 'text-align:right'),
       h('td', { style: 'text-align:right' }, h('b', {}, fmt(r.P, 1))), h('td', {}, pm));
@@ -284,9 +286,13 @@ export function reportSection(D, ctx = {}) {
     if (b?.ok) {
       D.para(tOut('Ana bara {v}{size} mm Cu {v1}: Itab = {Itab} A, kn = {kn}, kd = {kd}, k2 = {k2} (θa = {Ta} °C, θmax = {thetaMax} °C) → Iizin = {Iallow} A; I = {I} A → θbara ≈ {theta} °C — {v2}', { v: b.n > 1 ? b.n + ' × ' : '', size: b.size, v1: b.painted ? tOut('boyalı') : tOut('çıplak'), Itab: f(b.Itab, 0), kn: f(b.kn, 2), kd: f(b.kd, 2), k2: f(b.k2, 3), Ta: f(b.Ta, 1), thetaMax: f(b.thetaMax, 0), Iallow: f(b.Iallow, 0), I: f(b.I, 1), theta: f(b.theta, 1), v2: b.pass ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 8.5, { bold: true, color: b.pass ? OK : BAD, gap: 0.6 });
       if (!b.pass) ctx.issues?.push(tOut('Ana bara ({v}): I = {I} A > Iizin = {Iallow} A{v1}', { v: pn ? pn.name : '', I: f(b.I, 1), Iallow: f(b.Iallow, 0), v1: b.Iallow > 0 ? '' : ' (θa ≥ θmax)' }));
-      for (const tt of b.warnings) D.para(tOut('Uyarı: {v}', { v: tt }), 7.8, { color: WARNC, gap: 0.3 });
-    } else if (b && !b.ok) D.para(tOut('Bara kontrolü yapılamadı: {v}', { v: b.errors.join('; ') }), 8.5, { color: BAD });
-    for (const tt of a.warnings) D.para(tOut('Uyarı: {v}', { v: tt }), 7.8, { color: WARNC, gap: 0.3 });
+      for (const tt of b.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
+    } else if (b && !b.ok) {
+      const msg = tOut('Bara kontrolü yapılamadı: {v}', { v: b.errors.map((e) => toOut(e)).join('; ') });
+      D.para(msg, 8.5, { color: BAD });
+      sectionFailed(ctx, pn ? `${pn.name}: ${msg}` : msg);
+    }
+    for (const tt of a.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
     D.para(note(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

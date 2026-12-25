@@ -185,7 +185,7 @@ export function boundaryTool(ed) {
 
 // ==================== WIPEOUT ====================
 /** Yeni maskelerin çerçeve durumu: çizimdeki mevcut maskelerle aynı (AutoCAD'de çizim geneli ayardır) */
-function frameDefault(doc) {
+export function frameDefault(doc) {
   for (const it of doc.items.values()) if (it.e.type === 'WIPEOUT') return it.e._frame !== false;
   return geomSettings.wipeFrame;
 }

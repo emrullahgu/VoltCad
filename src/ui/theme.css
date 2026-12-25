@@ -1,0 +1,93 @@
+/* Arayüz teması (COLORTHEME). Koyu tema kökte; açık tema <html data-theme="light"> (src/ui/theme.js).
+   Tuval zemini ayrıdır: body.light yalnız çizim alanının beyaz zeminidir (AÇIK ZEMİN düğmesi).
+   --accent çizgi / gösterge, --link yazı, --primary beyaz yazılı düğme zemini, --dim-min soluk satırın en az opaklığı. Kontrast: tests/r5-tema.test.js */
+:root {
+  color-scheme: dark;
+  --bg: #14171c;
+  --bg2: #1b1f26;
+  --bg3: #232833;
+  --line: #2e3542;
+  --control: #2e3542;
+  --fg: #e6e9ef;
+  --muted: #8b94a5;
+  --muted-sel: #aab3c3;
+  --danger-sel: #ffa0a0;
+  --warn-sel: #f0b040;
+  --dimfail-sel: #ffa27a;
+  --unchecked-sel: #c4b0f5;
+  --accent: #2f7cf6;
+  --accent2: #ffb020;
+  --link: #5b98ff;
+  --danger: #ff5d5d;
+  --ok: #3cc85a;
+  --warn: #c98a00;
+  --dimfail: #f0743e;
+  --unchecked: #a080e0;
+  --primary: #2870e6;
+  --primary-hover: #2264d4;
+  --on-primary: #ffffff;
+  --active: #1f3d6e;
+  --active-line: #2c5596;
+  --current: #1c2a42;
+  --overlay: #14171c;
+  --veil: rgba(10,12,15,.6);
+  --symbol: #ffd27a;
+  --symbol-bg: #2a2414;
+  --markup: #ff6b6b;
+  --preview: #9fd0ff;
+  --toast-error: #ffd0d0;
+  --dim: .45;
+  --dim-min: 0;
+  --hover: brightness(1.15);
+  /* eklentilerdeki öteki adlar */
+  --err: var(--danger);
+  --bad: var(--danger);
+  --border: var(--line);
+  --panel: var(--bg2);
+  --sel: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-bg: var(--sel);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg2: #f3f5f8;
+  --bg3: #e1e8f1;
+  --line: #b9c4d2;
+  --control: #667587;
+  --fg: #192537;
+  --muted: #455568;
+  --muted-sel: #334256;
+  --danger-sel: #a9212d;
+  --warn-sel: #804500;
+  --dimfail-sel: #99340a;
+  --unchecked-sel: #55488f;
+  --accent: #0b62c4;
+  --accent2: #804500;
+  --link: #0753a9;
+  --danger: #a9212d;
+  --ok: #116531;
+  --warn: #804500;
+  --dimfail: #99340a;
+  --unchecked: #55488f;
+  --primary: #155db8;
+  --primary-hover: #104e9b;
+  --active: #16589d;
+  --active-line: #074581;
+  --current: #d5e6fb;
+  --overlay: #ffffff;
+  --veil: rgba(255,255,255,.8);
+  --symbol: #744500;
+  --symbol-bg: #fff0cb;
+  --markup: #ae2032;
+  --preview: #0753a9;
+  --toast-error: #a9212d;
+  --dim: .8;
+  --dim-min: .7;
+  --hover: brightness(.95);
+  accent-color: var(--primary);
+}
+:root[data-theme="light"] ::placeholder { color: #5a6879; opacity: 1; }
+/* Seçili satırda soluk yazı ve durum renkleri de okunur kalır (satır içi stille --sel alanlar dahil) */
+.lp-row.sel, .cg-i.sel, .lp-tree button[aria-pressed="true"], .layer.current, tr[aria-selected="true"], .vg-c.s, [style*="var(--sel"] { --muted: var(--muted-sel); --danger: var(--danger-sel); --warn: var(--warn-sel); --dimfail: var(--dimfail-sel); --unchecked: var(--unchecked-sel); }
+/* Tuval üstündeki yazılar tuval zemininden bağımsız okunur */
+.busy > span { padding: 2px 10px; border-radius: 6px; background: var(--overlay); }

@@ -20,6 +20,7 @@
 import { checkDesign, normalizeDesign, cellTemps, moduleAt, tempCoeffs } from './strings.js';
 
 import { tOut, t, N_, numLocale, getOutLang } from '../i18n.js';
+import { pctOut } from '../i18nout.js';
 export const COMM_VERSION = 1;
 export const COMM_REF = N_('IEC 62446-1:2016+A1:2018 — Kategori 1 test rejimi (madde no. lisanslı metinden doğrulanmalı)');
 export const K_B = 1.380649e-23, Q_E = 1.602176634e-19;
@@ -335,7 +336,7 @@ export function reportSources(getData) {
         row(tOut('3. Ölçüm koşulu'), tOut('Işınım G [W/m²]'), blankIf(blank, c.cond.G != null ? fOut(c.cond.G, 0) : ''));
         row(tOut('3. Ölçüm koşulu'), tOut('Ortam sıcaklığı [°C]'), blankIf(blank, c.cond.Tamb != null ? fOut(c.cond.Tamb) : ''));
         row(tOut('3. Ölçüm koşulu'), tOut('Modül sıcaklığı [°C]'), blankIf(blank, c.cond.Tmod != null ? fOut(c.cond.Tmod) : ''));
-        row(tOut('4. Kabul ölçütleri'), tOut('Voc / Isc sapma toleransı'), `±%${fOut(c.tol)}`);
+        row(tOut('4. Kabul ölçütleri'), tOut('Voc / Isc sapma toleransı'), `±${pctOut(fOut(c.tol))}`);
         row(tOut('4. Kabul ölçütleri'), tOut('Yalıtım: test gerilimi / en küçük direnç'), `${fOut(m.iso.testV, 0)} V / ${fOut(m.iso.min, 2)} MΩ${c.riso.verified ? '' : tOut(' (doğrulanmamış başlangıç değeri)')}`);
         row(tOut('4. Kabul ölçütleri'), tOut('Dayanak'), tOut(COMM_REF));
         return out;

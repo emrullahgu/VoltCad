@@ -89,7 +89,7 @@ Aynı nesne iki eklemede kullanılırsa ikincisi kopyalanır; böylece iki nesne
 - **Doğrulama (testler):** DXF 2004 → LibreDWG ile geri okuma. Model, pafta ve blok içi nesnelerin; katman, blok, yeniden kurulan dinamik blok ve belgenin UID'leri korunur. Yay uzunluğu ölçüsü de UID'sini korur: libredwg ARC_DIMENSION'ı okumadığı için ölçü, *D bloğundaki işaretin tanım alanlarından (`uid` dahil) geri kurulur. İkinci kuşak (DXF → DXF) ve .vcad → DXF aynı UID'leri verir.
 
 ## Sınırlamalar
-- **DXF R12:** çıktıya UID yazılmaz (R12'de OBJECTS bölümü yoktur ve XDATA yazımı desteklenmez). VoltCAD DWG yazmaz.
+- **DXF R12:** çıktıya UID yazılmaz (R12'de OBJECTS bölümü yoktur ve XDATA yazımı desteklenmez). Deneysel DWG kaydı için: [dwgwrite.md](dwgwrite.md).
 - **DWG:** AutoCAD'de DWG olarak kaydedilen dosyada XDATA ve XRECORD korunduğu sürece UID'ler geri okunur; libredwg DWG'de de aynı nesneleri verir. Bu yol DWG dosyasıyla test edilmedi.
 - **UID taşımayan alt nesneler:** pafta pencereleri (VIEWPORT), INSERT öznitelikleri (ATTRIB), tarama sınırları gibi alt nesneler ayrı UID taşımaz; ait oldukları nesnenin parçasıdır. Paftaların (layout) da ayrı UID'si yoktur.
 - **Katman ve blok UID'sinin atanma zamanı:** çalışma sırasında oluşturulan katman ve bloklara UID ilk kayıtta (.vcad ya da DXF) ya da UID gösterildiğinde (`KIMLIK`) atanır. Nesnelere ise oluştukları anda atanır.

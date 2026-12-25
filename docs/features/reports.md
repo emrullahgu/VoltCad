@@ -85,9 +85,9 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
   Gruplamada grup alanı önce sıralanır.
 - **Gruplama**: grup başlığı satırı (`{value}`, `{count}`), isteğe bağlı yeni sayfa, PDF'te alt düzey yer imi, ara toplam.
   Toplam satırının etiketi, ilk toplanan sütundan önceki en geniş metin sütununa yazılır.
-- **Sayfa**: satır yüksekliği sabittir; sayfa başına satır sayısı = ⌊(kâğıt yüksekliği − kenar boşlukları − üst bilgi (7 mm)
+- **Sayfa**: tek satırlık kayıtlarda sayfa başına satır sayısı = ⌊(kâğıt yüksekliği − kenar boşlukları − üst bilgi (7 mm)
   − başlık − sütun başlığı (1,25·rowH) − alt bilgi (6 mm) − antet) / rowH⌋ (`rowsPerPage` > 0 ise üst sınır). Uzun metin hücre
-  genişliğinde "…" ile kesilir (Helvetica AFM genişlikleri, `pdfdoc.js textW`). Sayfa sayısı veri sayısından önceden
+  genişliğinde alt satıra kaydırılır, satır yüksekliği büyür; sayfadan uzun satır sonraki sayfada sürer. Sayfa sayısı veri sayısından önceden
   bilindiği için kitabın içindekiler sayfa numaraları tek geçişte bulunur. Sayfa sonunda tek başına kalacak grup başlığı
   sonraki sayfaya alınır.
 
@@ -154,10 +154,11 @@ Paftalar PUBLISH ile aynı kurallarla çizdirilir (içerik + görünüm pencerel
   `xl/sharedStrings.xml`, `xl/worksheets/sheetN.xml`. Zip: fflate (three.js ile gelir; yeni bağımlılık yok).
 - Hücreler: sayı (`<v>`), mantıksal (`t="b"`), metin (paylaşılan dizgi, `t="s"`). Formül yazılmaz. Stiller: 1 kalın
   (başlık, toplam), 2 kalın + gri dolgu (grup başlığı), 3 iki ondalık sayı. Başlık satırı dondurulur; grupsuz raporda
-  otomatik süzgeç. Sayfa adı en çok 31 karakter, `\ / ? * [ ] :` yok, büyük/küçük harf duyarsız tekil.
-  Sınırlar: 1 048 576 satır, 16 384 sütun, hücre başına 32 767 karakter (fazlası kesilir).
-- Sayısal hücreler raporda görünen hassasiyete yuvarlanır (`num:1` → 1 ondalık).
-- CSV: `;` ayırıcı, ondalık virgül, UTF-8 BOM (Excel Türkçe yerel ayarı); `;`, tırnak ya da satır sonu içeren hücre tırnaklanır.
+  otomatik süzgeç yalnız veri satırlarını kapsar. Uzun metin hücreleri satıra kayar. Sayfa adı en çok 31 karakter, `\ / ? * [ ] :` yok, büyük/küçük harf duyarsız tekil.
+  Excel sınırları 1 048 576 satır, 16 384 sütun ve hücre başına 32 767 karakterdir. Sınır aşılırsa ilgili sayfa veya hücre bildirilir ve XLSX yazımı durur.
+- Yazdırma: A4, genişliğe sığdırılır (geniş tablo yatay), başlık satırı her sayfada yinelenir, altbilgide sayfa adı ve sayfa no vardır. Hak ediş kitabında dönem tarihleri gerçek Excel tarihidir.
+- Sayısal hücreler raporda görünen hassasiyete yuvarlanır (`num:1` → 1 ondalık). Ara toplam ve genel toplam, yuvarlanmış satırları toplar. Örneğin iki adet 1,005 değeri iki ondalıkla 1,01 + 1,01 = 2,02 olur. `fmt` verilmemiş sütunda sayı dosyaya tam değeriyle yazılır (0,0004 → 0,0004); 3 ondalık sınırı yalnız görünen metindedir.
+- CSV (`src/csvout.js`): UTF-8 BOM; ayırıcı ve ondalık işareti **belge dilinin** Excel ayarına göredir (tr: `;` ve virgül, en: `,` ve nokta). Formül gibi başlayan metin (`=`, `+`, `-`, `@`, sekme) başına `'` konarak zararsızlaştırılır; `;`, tırnak ya da satır sonu içeren hücre tırnaklanır.
 - İçe aktarma: paylaşılan dizgiler + sayfa XML'i (`readXlsx`); biçim, birleştirilmiş hücre ve tarih biçimi yorumlanmaz,
   formüllü hücrede son hesaplanmış değer okunur. CSV'de ayırıcı ilk satırdan kestirilir (`;`, sekme, `,`).
   CSV kodlaması: UTF-8 (BOM'lu/BOM'suz) ya da BOM'lu UTF-16; dosya geçerli UTF-8 değilse Windows-1254 (eski Türkçe Excel)
@@ -166,6 +167,21 @@ Paftalar PUBLISH ile aynı kurallarla çizdirilir (içerik + görünüm pencerel
   zip bombasına karşı, `zipsafe.js`); sınır aşılırsa açıklayıcı hata verilir.
   Revizyon içe aktarmada başlık satırı tanınırsa ("Rev", "Tarih", "Açıklama", "Hazırlayan", "Kontrol", "Onay") sütunlar
   eşlenir; yoksa bu sırayla okunur. Aynı revizyon kodu güncellenir.
+
+## Tablo sütunları (`src/colfit.js`)
+
+PDF, Word ve rapor formu tablolarında sütun oranı içeriğe göre düzeltilir: bir sözcük, başlık ya da sağa yaslı tutar sütununa sığmıyorsa sütun genişler, yer geniş metin sütunlarından alınır (en çok %40). Sığmayan yoksa şablondaki oranlar aynen kalır; tablo genişliğinin %30'undan uzun tek sözcük sütunu genişletmez, bölünür.
+
+## Belge dili
+
+- Tarihler belge dilinde yazılır (`dateOut`). "Bugün" kullanıcının yerel takvim günüdür (`todayIso`). Rapor alanlarında açıkça verilen biçim korunur (`%<TARIH|yyyy-MM-dd>%`).
+- Uzun grup başlıkları satıra kayar. Birden çok sayfa kaplayan başlığın yer imi ilk parçaya gider.
+- Yerleşik şablonların başlık, sütun, not ve antet metinleri belge dilinde basılır (`src/formtexts.js`). Kullanıcının şablona yazdığı başka metin değişmez. Yeni yerleşik şablon metni bu listeye eklenir (test denetler).
+- Teknik şartname şablonunun madde metinleri çevrilmez; başka dilde şartname için o dilde `.vform` yüklenir.
+
+## Metraj belgeleri (`src/boqreport.js`)
+
+`METRAJ` penceresinden CSV yanında Excel (sayı hücreli), PDF ve Word alınır. Dinamik sembol durumları ve kanal / boru adları belge dilinde yazılır; blok ve katman adları çevrilmez.
 
 ## Çizim paftası
 
@@ -184,14 +200,20 @@ yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içerme
 ## Varsayımlar ve sınırlar
 - Malzeme listesinde cihaz bir kez sayılır (aynı DT'li NO + NC buton, ışıklı buton, iki bobinli röle). Şemadaki klemens, fiş ve kablo (`options.terminals` / `options.cables`: false kapatır) ile PLC kartları (`options.plc`) eklenir. Uzunluğu girilmemiş kablo adetle ve "uzunluk yok" notuyla yazılır. SEMAURET koruma cihazı, cetvel satırındaki katalog kaydıyla aynı cihazdır: `panelMerge` ne olursa olsun bir kez sayılır.
 
-- Satır yüksekliği sabittir; çok satırlı hücre yoktur (metin kesilir). Uzun açıklamalar için sütun genişletilmeli ya da
-  XLSX kullanılmalıdır.
-- PDF yazı tipi standart Helvetica'dır (Türkçe harfler cp1254 `/Differences` ile); gömülü yazı tipi yoktur.
+- Latin dışı karakter (Kiril, Yunan, Arapça, CJK) varsa sistem yazı tipi gömülür; hiçbir yazı tipinde bulunmayan karakter `?` basılır ve uyarı verilir. Yalnız Latin metinli belge standart Helvetica kullanır.
 - Malzeme listesi fire/bağlantı payı eklemez; kablo miktarı devre boylarının toplamıdır.
 - Malzeme listesinde sembol ile pano devresi arasında birebir eşleme yoktur: `panelMerge: max` bir katalog kimliği için
   çizimdeki sembol sayısı ile pano başvuru sayısının büyüğünü alır (çift sayımı önler; iki tarafta farklı cihazlar aynı
   kimliği taşıyorsa eksik sayar — bu durumda `panelMerge: sum` kullanılmalıdır).
 - Pano cetveli değerleri pano hesabının kendisidir (Iz: IEC 60364-5-52 Ek B tabloları; gerilim düşümü sınırları:
   IEC 60364-5-52 Madde 525 / proje sınırları); rapor yeniden hesaplamaz.
-- `boq.js` (METRAJ) ve `elreport.js` (RAPOR) henüz bu katmana taşınmadı (araştırma belgesi §3.1 E15: "zamanla").
 - Klemens planı ve kablo listesi 2c-11 kaynakları kaydolana kadar boş çıkar.
+
+## Word (.docx) çıktısı
+
+`src/docx.js` `DocxDoc`, `PdfDoc` ile aynı akış arayüzünü sunar; PDF raporunu üreten kod `Doc` seçeneğiyle aynı içeriği düzenlenebilir Word belgesine yazar.
+
+- Word veren belgeler: elektrik hesap raporu (`RAPOR` penceresi → *Word oluştur*), hak ediş (`HAKEDISWORD`), keşif / maliyet (`MALIYETWORD`), teknik şartname (`SARTNAME` penceresi → *Word*), metraj (`METRAJ` penceresi → *Word*).
+- Başlıklar gerçek Başlık 1–3 biçimidir, tablo başlığı her sayfada yinelenir, satır sayfa sonunda bölünmez, sayfa numarası alandır. Belge dili yazım denetimini, Arapça sayfa / tablo yönünü belirler.
+- Grafikler vektörel EMF (`src/emf.js`), fotoğraflar PNG / JPEG olarak girer.
+- Sınırlar: aydınlatma, GES verim, revizyon ve rapor yöneticisi formları Word'e yazılmaz (PDF / XLSX). Sayfa düzenini Word belirler; sayfa sayısı PDF'ten farklı olabilir.

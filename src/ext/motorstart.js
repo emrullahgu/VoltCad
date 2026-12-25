@@ -18,6 +18,8 @@ import { startMethodOf, setStartMethod } from '../net/vfdload.js'; // d3c/vfdloa
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'motorstart';
 let fallback = null;
@@ -136,7 +138,7 @@ if (!getPack(PACK.id)) registerPack(PACK);
 function refreshRules() { try { if (RULES_STATE?.everRun) runRuleCheck({ quiet: true }); } catch (err) { console.warn('Kural denetimi', err); } }
 
 // ---------------- sekme ----------------
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)' };
 const NOTE = () => t('Kalkan motor kilitli rotor empedansıyla (Z_LR = Un²/S_LR, S_LR = kst·Pn/(η·cos φ); kst yerine sLR [kVA/kW] ya da kod harfi girilebilir) yük akışına eklenir; diğer yükler yük akışı ayarındaki modeldedir. Yıldız-üçgen hat gücünü 1/3, oto-trafo a² ile küçültür; yumuşak yol verici ve frekans çevirici sabit akım (k·In) olarak alınır. Jeneratör, geçici reaktans x′d arkasında kalkış öncesi durumdan türetilen sabit EMK ile modellenir (AVR tepkisi ve hızlanma dinamiği yok). Çökme kalkış öncesi gerilime göredir. Eşik başlangıç değerleri yaygın uygulamadır, standart değeri değildir; üretici verisi esastır.');
 
 /** Sekmede düzenlenebilir motor satırları — hesapla aynı kural (panel.js kindOf; yük akışı motorsOf) */
@@ -262,12 +264,12 @@ registerReportSection((D, ctx = {}) => {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeMotorStart({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(tOut('Motor kalkışı hesaplanamadı: {message}', { message: err.message }), 9); return; }
-  if (r?.R) msReport(D, r.R);
+  try { r = computeMotorStart({ list: ctx.list, source: ctx.src }); } catch (err) { const msg = tOut('Motor kalkışı hesaplanamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
+  if (r?.R) { msReport(D, r.R); sectionErrors(ctx, tOut('Motor kalkışı'), r.R.issues, toOut); }
 });
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
-export function msReport(D, R, { top = 30 } = {}) {
+export function msReport(D, R) {
   const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
   const st = R.settings;
   D.heading(tOut('Motor kalkışı (statik) ve gerilim çökmesi'), 2);
@@ -278,12 +280,12 @@ export function msReport(D, R, { top = 30 } = {}) {
     [tOut('Eşikler'), tOut('motor ucu çökme ≤ %{dipMotor}, U ≥ %{uMinMotor} Un; diğer çökme ≤ %{dipOther}, U ≥ %{uMinOther} Un (kullanıcı / yaygın uygulama)', { dipMotor: f(st.dipMotor, 0), uMinMotor: f(st.uMinMotor, 0), dipOther: f(st.dipOther, 0), uMinOther: f(st.uMinOther, 0) })],
   ], 8.5, 40);
   if (R.motors.length) D.table([{ t: tOut('Motor'), w: 30 }, { t: 'Pn kW', w: 9, align: 'right' }, { t: tOut('S giriş kVA'), w: 11, align: 'right' }, { t: 'kst', w: 7, align: 'right' }, { t: 'S_LR kVA', w: 11, align: 'right' }, { t: 'cos φst', w: 9, align: 'right' }, { t: tOut('Yöntem'), w: 23 }],
-    R.motors.slice(0, top).map((m) => [m.name, f(m.md.Pn, 1), f(m.md.Sin, 1), f(m.md.kst, 2), f(m.md.SLR, 1), f(m.md.cosst, 2), m.md.methodLabel]), { pt: 7.3 });
-  const rows = [...R.cases, ...(R.sequence?.steps || [])].slice(0, top).map((c) => {
+    R.motors.map((m) => [m.name, f(m.md.Pn, 1), f(m.md.Sin, 1), f(m.md.kst, 2), f(m.md.SLR, 1), f(m.md.cosst, 2), toOut(m.md.methodLabel)]), { pt: 7.3 });
+  const rows = [...R.cases, ...(R.sequence?.steps || [])].map((c) => {
     const wm = c.motorsAt.reduce((w, m) => (m.dip != null && (w == null || m.dip > w.dip) ? m : w), null);
     return [c.kind === 'step' ? tOut('Sıralı {label}', { label: c.label }) : c.label, f(wm?.dip, 1), f(wm?.Ust, 1), c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', !c.converged ? tOut('YAKINSAMADI') : c.ok ? tOut('uygun') : c.ok === null ? tOut('Denetlenemedi') : tOut('aşıldı')];
   });
   if (rows.length) D.table([{ t: tOut('Durum'), w: 40 }, { t: tOut('Motor çökme %'), w: 13, align: 'right' }, { t: 'U %Un', w: 10, align: 'right' }, { t: tOut('En kötü bara %'), w: 22, align: 'right' }, { t: tOut('Sonuç'), w: 15 }], rows, { pt: 7.3 });
-  for (const i of R.issues.filter((x) => x.severity !== 'info').slice(0, 20)) D.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${i.text}`, 7.8);
-  D.para(`Kaynaklar: ${REFS.guide}; ${REFS.slr}; ${REFS.gen}; ${REFS.lf}.`, 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
+  for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
+  D.para(tOut('Kaynaklar: {refs}.', { refs: [REFS.guide, REFS.slr, REFS.gen, REFS.lf].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

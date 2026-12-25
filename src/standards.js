@@ -29,6 +29,7 @@ import { LINYE_LAYER } from './electrical.js';
 import { LAYER as EARTH_LAYER, NOTE_LAYER } from './earthgrid.js';
 import { TB_LAYER } from './titleblock.js';
 import { t, tn, tOut, tnOut, tcOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
 
 export const FORMAT = 'voltcad-standards';
 export const FILE_EXT = 'vcstd';
@@ -458,8 +459,7 @@ function layerDiffs(L, d) {
   if (d.color && !sameColor(L.color, d.color.hex)) out.push({ ...diff('color', t('Renk'), hexNorm(L.color), d.color.hex), actualText: layerColorText(L.color), expectedText: colorText(d.color) });
   if (d.linetype && ltNorm(L.lt) !== d.linetype) out.push(diff('linetype', t('Çizgi tipi'), ltNorm(L.lt), d.linetype));
   if (d.lineweight !== undefined && (L.lw ?? null) !== d.lineweight) out.push(diff('lineweight', t('Çizgi kalınlığı'), L.lw ?? null, d.lineweight, lwText));
-  // Saydamlık DWG/DXF'ten okunmaz ve DXF'e yazılmaz: katmanda değer yoksa (undefined) bilinmiyor sayılır, denetlenmez.
-  // Değer yalnız Katman diyaloğu, .vcad ya da standart düzeltmesiyle atanır (o zaman sayıdır ve denetlenir).
+  // Saydamlık DWG'den okunamaz: katmanda değer yoksa (undefined) bilinmiyor sayılır, denetlenmez.
   if (d.transparency !== undefined && typeof L.transparency === 'number' && L.transparency !== d.transparency) out.push(diff('transparency', t('Saydamlık'), L.transparency || 0, d.transparency, (v) => `%${v}`));
   return out;
 }
@@ -785,7 +785,6 @@ export function problemIds(doc, p) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç) */
 export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
   const head = [tOut('Tür'), tOut('Sorun'), tOut('Ad'), tOut('Kullanım'), tcOut('rapor sütunu', 'Özellik'), tOut('Çizimde'), tOut('Standartta'), tOut('Öneri'), tOut('Durum')];
@@ -797,7 +796,7 @@ export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
     for (const d of p.diffs) rows.push([...base, d.label, d.actualText, d.expectedText, p.recommended || '', st]);
   }
   const meta = [[tOut('Çizim'), drawing], [tOut('Standart'), result.standard], [tOut('Tarih'), date.toLocaleString(numLocale(getOutLang()))], [tOut('Sorun'), result.problems.filter((p) => !p.ignored).length], []];
-  return '\ufeff' + [...meta, head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  return '\ufeff' + [...meta, head, ...rows].map((r) => csvRow(r, csvCellQ)).join('\r\n') + '\r\n';
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Bağımsız HTML rapor (yazdırılabilir) */

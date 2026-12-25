@@ -4,6 +4,7 @@
 // Dizin (src/agent/help-index.json, ~1 MB) ilk aramada tembel yüklenir; ana pakete girmez.
 import { registerCommand, registerAction, registerAgentTool, getHost } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
+import { findHowtos } from '../help/howto.js';
 import { createSearchHelpTool, MAX_LIMIT, MAX_QUERY_CHARS } from '../agent/tools/help.js';
 
 const loadIndex = () => import('../agent/help-index.json').then((m) => m.default || m);
@@ -15,8 +16,10 @@ registerAction('helpsearch', () => openHelpSearch());
 
 let lastQuery = '';
 
-function openHelpSearch() {
+/** query verilirse pencere o sorguyla açılır (F1: etkin komut) */
+export function openHelpSearch(query = null) {
   const H = getHost();
+  if (query != null) lastQuery = String(query);
   const { h } = H;
   return H.openDlg((f, _resolve, close) => {
     const input = h('input', { type: 'search', autofocus: true, maxlength: String(MAX_QUERY_CHARS), placeholder: t('ör. armatür yerleştir, kablo kesiti'), style: 'flex:1' });
@@ -41,9 +44,12 @@ function openHelpSearch() {
         return;
       }
       if (my !== seq) return;
-      status.textContent = results.length
-        ? tn('{n} sonuç', '{n} sonuç', results.length)
+      const guide = findHowtos(q);
+      if (guide.length) results = results.filter((r) => !/nasil-yapilir\.md$/.test(r.file)); // aynı adımlar yukarıda tam metniyle
+      status.textContent = results.length + guide.length
+        ? tn('{n} sonuç', '{n} sonuç', results.length + guide.length)
         : t('Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.');
+      for (const g of guide) list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' }, h('b', {}, g.title), h('ol', { style: 'margin:4px 0;padding-inline-start:20px;font-size:0.9em' }, ...g.steps.map((x) => h('li', {}, x)))));
       for (const r of results) {
         list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' },
           h('div', {}, h('b', {}, r.title), r.section ? h('span', { class: 'muted' }, ' › ' + r.section) : ''),

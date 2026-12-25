@@ -111,7 +111,7 @@ export function openFormulaDialog(H = getHost()) {
     const calc = () => {
       const r = calcFormula(input.value, { H });
       out.textContent = r.ok ? `= ${r.text}` : input.value.trim() ? t('Hata: {error}', { error: r.error }) + (r.pos != null ? t(' (konum {pos})', { pos: r.pos + 1 }) : '') : '';
-      out.style.color = r.ok && !isErr(r.value) ? '' : '#e5484d';
+      out.style.color = r.ok && !isErr(r.value) ? '' : 'var(--danger)';
       return r;
     };
     const insert = (name) => {

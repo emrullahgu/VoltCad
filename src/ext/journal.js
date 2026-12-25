@@ -23,6 +23,8 @@ import { parseStyles } from '../textltype.js';
 import { encodeVcad } from '../vcadfile.js';
 import { ensureUid } from '../uid.js';
 import { forView } from '../infline.js'; // XLINE / RAY
+import { peekModelView } from '../layout/spaceview.js';
+import { vcadCurrent } from '../props/current.js';
 
 // ---------------- Tercihler (tarayıcıda) ----------------
 const PREF = { user: 'voltcad.user', on: 'voltcad.journal' };
@@ -98,7 +100,7 @@ registerCommitHook(({ doc, kind, op }) => {
 // ---------------- Sürüm işlemleri ----------------
 function snapshotNative() {
   const h = H(), d = mdoc();
-  return d.toNative({ panels: h.project?.() ?? null, ucs: (h.editor?.modelUcs ? h.editor.modelUcs() : h.editor?.ucs) ?? null, view: h.renderer?.view ?? null, app: 'VoltCAD', saved: new Date().toISOString() });
+  return d.toNative({ panels: h.project?.() ?? null, ucs: (h.editor?.modelUcs ? h.editor.modelUcs() : h.editor?.ucs) ?? null, view: h.renderer ? peekModelView(h.renderer) : null, current: h.editor ? vcadCurrent(h.editor) : undefined, app: 'VoltCAD', saved: new Date().toISOString() });
 }
 
 async function saveNamed(name, desc = '') {
@@ -284,7 +286,7 @@ async function renderPalette(el) {
   filt.addEventListener('input', () => { histFilter = filt.value; clearTimeout(refreshTimer); refreshTimer = setTimeout(() => { renderPalette(el).then(() => { const f = el.querySelector('input[data-jf]'); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }); }, 250); });
   filt.setAttribute('data-jf', '1');
   const jRows = shown.map((e) => {
-    const col = e.kind === 'undo' ? '#e0a040' : e.kind === 'redo' ? '#70b0ff' : e.kind === 'version' ? '#40c080' : e.kind === 'remote' ? '#c090ff' : e.kind === 'load' ? 'var(--muted)' : '';
+    const col = e.kind === 'undo' ? 'var(--warn)' : e.kind === 'redo' ? 'var(--link)' : e.kind === 'version' ? 'var(--ok)' : e.kind === 'remote' ? 'var(--unchecked)' : e.kind === 'load' ? 'var(--muted)' : '';
     const row = h('div', { style: `padding:3px 2px;border-bottom:1px solid var(--line,#2a2a2a);cursor:pointer;font-size:12px${col ? `;color:${col}` : ''}`, title: t('Ayrıntı için tıklayın'),
       onclick: () => { openEntry = openEntry === e.id ? null : e.id; renderPalette(el); } },
     h('span', { class: 'muted' }, fmtTime(e.t), ' '), h('span', {}, entryText(e)),

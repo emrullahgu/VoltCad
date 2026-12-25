@@ -3,8 +3,10 @@
 //
 // Güvenlik ilkesi: geçişin kendisi (doSwitch) tek eşzamanlı bloktur; arada hiçbir iş "yarı eski yarı yeni" belge göremez.
 // Süren kayıt biterken beklenir, süren komut iptal edilir; komut bitmiyorsa kullanıcı geçişi reddedilir.
+import { vcadCurrent } from '../props/current.js';
 import { captureState, applyState, saveModules, restoreModules, forgetModules } from './state.js';
 import { pathKey, neighbor, afterClose, moveTab, uniqueName, memoryPressure } from './model.js';
+import { packView, savedModelView } from '../layout/spaceview.js';
 import { recKey, newId } from './session.js';
 import { stringifyIdle } from '../bigjson.js';
 import { projectKeys, projectFor, storeProject, readProjects } from './projects.js';
@@ -253,7 +255,7 @@ export function createTabs(o) {
   function snapshot(tab) {
     if (tab === active) return H.vcadData();
     const s = tab.state, p = s.project;
-    return tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: (s.modelUcs === undefined ? s.ucs : s.modelUcs) || null, view: s.view, app: 'VoltCAD', saved: new Date(now()).toISOString() });
+    return tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: (s.modelUcs === undefined ? s.ucs : s.modelUcs) || null, view: packView(tab.doc, s.layout ? savedModelView(tab.doc) : s.view), current: vcadCurrent(s.editor), app: 'VoltCAD', saved: new Date(now()).toISOString() });
   }
   async function writeRec(tab) {
     if (!idbOf) return;
@@ -261,14 +263,17 @@ export function createTabs(o) {
     recBusy = true;
     try {
       const vcad = await stringifyIdle(snapshot(tab)); // görüntü eşzamanlı alınır (sekme değişse de doğru çizim), metin dilim dilim üretilir (büyük çizim donmaz)
-      tab.recT = now(); tab.recRev = rev; tab.rec = true;
+      tab.recT = now();
       await idb.put(recKey(sid, tab.id), { name: i.name, path: i.path, time, vcad });
+      tab.recRev = rev; tab.rec = true;
       recFailed = false;
-      if (tab.closed || !tab.doc.dirty) { tab.rec = true; await delRec(tab); }
+      if (tab.closed || !tab.doc.dirty) await delRec(tab);
+      return tab.rec && tab.rev === rev;
     } catch (err) {
       tab.recRev = -1;
       console.warn('Kurtarma kaydı yazılamadı', err);
       if (!recFailed) { recFailed = true; say('recfail'); }
+      return false;
     } finally { recBusy = false; }
   }
   async function delRec(tab) {
@@ -285,6 +290,9 @@ export function createTabs(o) {
     const x = due.sort((a, b) => a.recT - b.recT)[0];
     if (x) return writeRec(x);
   }
+
+  /** İşletim sistemi oturumu kapanıyor: kaydedilmemiş bütün çizimlerin kurtarma kaydı hemen yazılır */
+  async function flush() { for (const x of [...tabs]) if (unsaved(x) && (x.doc.items.size || x.projDirty)) await writeRec(x); }
 
   // ---------------- belge olayları ----------------
   function onDoc(kind, inf) {
@@ -331,7 +339,7 @@ export function createTabs(o) {
     openElsewhere: (p) => { const k = pathKey(p); return !!k && tabs.some((x) => x !== active && [info(x).filePath, info(x).savePath].some((q) => pathKey(q) === k)); }, paint: () => changed('mark'), handleElsewhere,
     /** Öbür sekmelerin dosyaları: ana süreç, kayıt penceresinde bunlardan biri seçilirse yazmaz */
     pathsElsewhere: () => [...new Set(tabs.filter((x) => x !== active).flatMap((x) => [info(x).filePath, info(x).savePath]).filter(Boolean))],
-    saveTab, projectChanged, saved, background, onDoc, tick, writeRec, keepProject, handleOf, activateHandle, byPath,
+    saveTab, projectChanged, saved, background, onDoc, tick, flush, writeRec, keepProject, handleOf, activateHandle, byPath,
     _doSwitch: doSwitch,
   };
 }

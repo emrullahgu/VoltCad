@@ -11,7 +11,7 @@
 import { expandMacro, plainParen, VALUE_PAREN } from './diesel.js';
 import { UNIT_METERS } from './units.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
-import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox } from './geometry.js';
+import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox, flatInsert } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
 import { CAD_SANS } from './fontstack.js';
 import { t, N_ } from './i18n.js';
@@ -222,6 +222,7 @@ export const unitUnconverted = (from, to) => from !== to && !!from && !!to && !(
 export function attribsFor(block, ins) {
   const defs = (block?.entities || []).filter((x) => x?.type === 'ATTDEF' && !(x.flags & 2));
   if (!defs.length) return [];
+  ins = flatInsert(ins);
   const bp = block.basePoint || { x: 0, y: 0 };
   const sx = ins.xScale ?? 1, sy = ins.yScale ?? 1;
   const m = mul(translate(ins.insertionPoint.x, ins.insertionPoint.y), mul(rotate(ins.rotation || 0), mul(scale(sx, sy), translate(-bp.x, -bp.y))));
@@ -229,11 +230,19 @@ export function attribsFor(block, ins) {
     const t = d.text && typeof d.text === 'object' ? d.text : d;
     const sp = t.startPoint || { x: 0, y: 0 }, ep = t.endPoint || sp;
     const [x, y] = apply(m, sp.x, sp.y), [ex, ey] = apply(m, ep.x, ep.y);
+    // yazı yönü ve boyu ekleme dönüşümünden: eşit olmayan ölçek genişlik çarpanına, iki eksende ayna 180° dönmeye çevrilir
+    const r = t.rotation || 0, ax = Math.abs(sx), ay = Math.abs(sy), w = Math.hypot(ax * Math.cos(r), ay * Math.sin(r)) || 1;
+    const h = Math.abs(ax - ay) < 1e-12 ? ay : (ax * ay) / w;
+    let rot = Math.abs(ax - ay) < 1e-12 ? r : Math.atan2(ay * Math.sin(r), ax * Math.cos(r));
+    if (sx < 0 && sy < 0) rot += Math.PI;
+    else if (sx < 0 || sy < 0) rot = Math.cos(2 * rot) >= -1e-9 ? -rot : Math.PI - rot; // ayna: yazı okunur kalır
+    const ci = d.colorIndex ?? 256;
     return {
-      type: 'ATTRIB', layer: d.layer && d.layer !== '0' ? d.layer : ins.layer, colorIndex: d.colorIndex === 0 || d.colorIndex == null ? 256 : d.colorIndex,
+      type: 'ATTRIB', layer: d.layer && d.layer !== '0' ? d.layer : ins.layer, colorIndex: ci, ...(d.color != null && (ci < 0 || ci > 256) ? { color: d.color } : {}),
+      ...(d.lineType ? { lineType: d.lineType } : {}), ...(d.lineweight != null ? { lineweight: d.lineweight } : {}),
       tag: d.tag || '', text: typeof t.text === 'string' ? t.text : '', startPoint: { x, y, z: 0 }, endPoint: { x: ex, y: ey, z: 0 },
-      textHeight: (t.textHeight || 1) * Math.abs(sy), rotation: (t.rotation || 0) + (ins.rotation || 0), xScale: t.xScale || 1,
-      halign: t.halign || 0, valign: t.valign || 0, flags: d.flags || 0, styleName: t.styleName || 'Standard',
+      textHeight: (t.textHeight || 1) * h, rotation: rot + (ins.rotation || 0), xScale: h === ay && ax === ay ? t.xScale || 1 : ((t.xScale || 1) * w) / h,
+      halign: t.halign || 0, valign: t.valign || 0, flags: d.flags || 0, styleName: t.styleName || 'Standard', ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}),
     };
   });
 }
@@ -610,12 +619,12 @@ export function dockShortcuts(web) {
   return Object.fromEntries([['Ctrl+Shift+H', t('Tüm paletleri gizle')], ...e.map(([d, a]) => ['Ctrl+' + d, DOCK_KEYS[a]]), ...(web ? e.map(([d, a]) => ['Alt+' + d, DOCK_KEYS[a]]) : [])]);
 }
 export const RESERVED_SHORTCUTS = {
-  'Ctrl+O': t('Dosya aç'), 'Ctrl+Shift+O': t('Dosya aç'), 'Ctrl+S': t('DXF kaydet'), 'Ctrl+Shift+S': t('Farklı kaydet (DXF)'), 'Ctrl+P': t('Ölçekli PDF / yazdır'), 'Ctrl+Shift+P': t('Ölçekli PDF / yazdır'),
+  'Ctrl+O': t('Dosya aç'), 'Ctrl+Shift+O': t('Dosya aç'), 'Ctrl+S': t('Kaydet'), 'Ctrl+Shift+S': t('Farklı kaydet'), 'Ctrl+P': t('Ölçekli PDF / yazdır'), 'Ctrl+Shift+P': t('Ölçekli PDF / yazdır'),
   'Ctrl+Z': t('Geri al'), 'Ctrl+Shift+Z': t('Yinele'), 'Ctrl+Y': t('Yinele'), 'Ctrl+Shift+Y': t('Yinele'), 'Ctrl+A': t('Tümünü seç'), 'Ctrl+Shift+A': t('Grup seçimi aç/kapat (PICKSTYLE)'), 'Ctrl+F': t('Yazı bul'), 'Ctrl+Shift+F': t('Yazı bul'),
   'Ctrl+Shift+C': t('Baz noktasıyla kopyala'), 'Ctrl+Shift+V': t('Blok olarak yapıştır'),
   Esc: t('İptal'), Del: t('Seçimi sil'), Backspace: t('Seçimi sil'), Enter: t('Komutu bitir / yinele'), Space: t('Enter · Boşluk+sürükle: kaydır'), Tab: t('Otomatik tamamlama'),
   Up: t('Komut geçmişi'), Down: t('Komut geçmişi'),
-  F3: t('Nesne yakalama (OSNAP)'), F5: t('Sıradaki izometrik düzlem (ISOPLANE)'), F7: t('Izgara'), F8: 'ORTHO', F9: 'SNAP', F10: 'POLAR', F11: 'OTRACK', F12: t('Dinamik giriş (DYN)'),
+  F1: t('Yardım'), F3: t('Nesne yakalama (OSNAP)'), F5: t('Sıradaki izometrik düzlem (ISOPLANE)'), F7: t('Izgara'), F8: 'ORTHO', F9: 'SNAP', F10: 'POLAR', F11: 'OTRACK', F12: t('Dinamik giriş (DYN)'),
   ...dockShortcuts(typeof window !== 'undefined' && !window.desktop),
 };
 /** Tarayıcı / işletim sistemi ve metin düzenleme kısayolları — sayfa tarafından güvenle ele geçirilemez veya beklenen davranışı bozar */
@@ -624,7 +633,7 @@ export const SYSTEM_SHORTCUTS = {
   'Ctrl+Backspace': t('Sözcük sil'), 'Ctrl+Del': t('Sözcük sil'), 'Ctrl+Left': t('Sözcük atla'), 'Ctrl+Right': t('Sözcük atla'), 'Ctrl+Shift+Left': t('Sözcük seç'), 'Ctrl+Shift+Right': t('Sözcük seç'),
   'Ctrl+W': t('Sekmeyi kapat'), 'Ctrl+Shift+W': t('Pencereyi kapat'), 'Ctrl+F4': t('Sekmeyi kapat'), 'Alt+F4': t('Pencereyi kapat'), 'Ctrl+T': t('Yeni sekme'), 'Ctrl+Shift+T': t('Kapatılan sekmeyi aç'),
   'Ctrl+N': t('Yeni pencere'), 'Ctrl+Shift+N': t('Gizli pencere'), 'Ctrl+Tab': t('Sonraki sekme'), 'Ctrl+Shift+Tab': t('Önceki sekme'), 'Ctrl+PgUp': t('Önceki sekme'), 'Ctrl+PgDn': t('Sonraki sekme'),
-  'Ctrl+R': t('Sayfayı yenile'), 'Ctrl+Shift+R': t('Sayfayı yenile'), 'Ctrl+F5': t('Sayfayı yenile'), 'Shift+F5': t('Sayfayı yenile'), F1: t('Tarayıcı yardımı'),
+  'Ctrl+R': t('Sayfayı yenile'), 'Ctrl+Shift+R': t('Sayfayı yenile'), 'Ctrl+F5': t('Sayfayı yenile'), 'Shift+F5': t('Sayfayı yenile'),
   'Ctrl+L': t('Adres çubuğu'), 'Alt+D': t('Adres çubuğu'), F6: t('Adres çubuğu'), 'Alt+Left': t('Geri (uygulamadan çıkar)'), 'Alt+Right': t('İleri'), 'Alt+Home': t('Ana sayfa'),
   'Alt+F': t('Tarayıcı menüsü'), 'Alt+E': t('Tarayıcı menüsü'), 'Alt+Space': t('Pencere menüsü'), 'Alt+Tab': t('Pencere geçişi'), 'Alt+Shift+Tab': t('Pencere geçişi'), 'Ctrl+Esc': t('Başlat menüsü'),
   'Ctrl+Shift+I': t('Geliştirici araçları'), 'Ctrl+Shift+J': t('Geliştirici konsolu'), 'Ctrl+Shift+C': t('Öğe denetimi'), 'Ctrl+Shift+Del': t('Tarama verilerini temizle'), 'Ctrl+Q': t('Çıkış'), 'Ctrl+Shift+Q': t('Çıkış'),

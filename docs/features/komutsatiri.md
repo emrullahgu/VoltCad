@@ -79,7 +79,7 @@ Yeni değişkenler:
 Tek bir yay parçası olan polylinede ara köşeler artık **END** verir. **MID**, düz parçada parçanın ortasını, yay parçasında yayın orta noktasını verir. Blok içindeki polylinede de aynı kural geçerlidir.
 
 ## Sınırlar
-- Bağlam menüleri Ü1.9'da gelecek. Takma ad tablosu, önekler (`_LINE`, `.LINE`, `-LAYER`) ve şeffaf komutlar (`'Z`): [Komut takma adları ve şeffaf komutlar](pgp.md).
+- Bağlam menüleri: [Sağ tık menüleri](context-menus.md). Takma ad tablosu, önekler (`_LINE`, `.LINE`, `-LAYER`) ve şeffaf komutlar (`'Z`): [Komut takma adları ve şeffaf komutlar](pgp.md).
 - Tıklanabilir seçenekler ve AutoCAD biçimli istemler (Ü1.2): [Komut istemleri ve seçenekler](prompt-api.md).
 - Otomatik tamamlama, AutoCorrect, geçmiş, F2 penceresi ve komut günlüğü (Ü1.4): [Komut satırı: otomatik tamamlama](komutsatiri-tamamlama.md).
 - ZOOM Dinamik ayrı bir görünüm kutusu açmaz.

@@ -21,6 +21,7 @@
 import { SOURCE_KINDS, branchType, natural } from '../../net/model.js';
 import { deviceLabel, MODELS } from '../../tcc/devices.js';
 import { N_, t, tOut, tcOut, numLocale, getOutLang } from '../../i18n.js';
+import { csvRow, csvCellQ } from '../../csvout.js';
 // CSV dosyaya yazılır: başlık ve hücre metinleri tOut (belgenin çıktı dili). Şemadaki Türkçe etiketler ileti kimliğidir
 // (N_ ile işaretli); başlık satırı docHeaders/docCsv'de çevrilir, şema dondurulmuş veri olarak kalır.
 
@@ -72,7 +73,6 @@ export const docHeaders = (kind) => (DOC_CSV_SCHEMA[kind]?.columns || []).map((c
 
 const nf = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 const kA = (v) => (v == null ? '' : nf(v / 1000, 3));
-const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 /**
  * Satır nesnelerinden CSV (şema sütun sırası; şemada olmayan alanlar yazılmaz).
@@ -82,8 +82,8 @@ export function docCsv(kind, rows, { header = true } = {}) {
   const S = DOC_CSV_SCHEMA[kind];
   if (!S) throw new Error(t('Bilinmeyen belge listesi: {kind}', { kind }));
   const lines = [];
-  if (header) lines.push(S.columns.map((c) => cell(tOut(c[1]))).join(';'));
-  for (const r of rows || []) lines.push(S.columns.map((c) => cell(r[c[0]])).join(';'));
+  if (header) lines.push(csvRow(S.columns.map((c) => tOut(c[1])), csvCellQ));
+  for (const r of rows || []) lines.push(csvRow(S.columns.map((c) => r[c[0]]), csvCellQ));
   return '﻿' + lines.join('\r\n');
 }
 

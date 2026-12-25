@@ -3,9 +3,14 @@
 import { initI18n, dir, htmlLang } from './i18n.js';
 import './locales/index.js';
 import { installDropGuard } from './dropguard.js';
+import { waitForStorage } from './storageready.js';
+import { applyTheme } from './ui/theme.js';
+
+applyTheme(); // COLORTHEME: dil kataloğu beklenmeden
 
 // Ü0 güvenlik (Y-1): işlenmeyen dosya bırakma sayfayı o dosyaya götürmesin (uygulama yüklenmeden önce kurulur)
 installDropGuard();
+const storage = globalThis.desktop ? waitForStorage() : null; // dil kataloğuyla koşut
 
 try {
   await initI18n();
@@ -16,4 +21,5 @@ try {
 } catch (err) {
   console.warn('i18n başlatılamadı; Türkçe ile devam ediliyor', err);
 }
+if (storage && !(await storage)) console.warn('IndexedDB açılamadı; kurtarma ve kütüphane kayıtları bu oturumda okunamayabilir');
 await import('./main.js');

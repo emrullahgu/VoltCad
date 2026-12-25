@@ -470,3 +470,9 @@ test('Electron SW kaydetmez: src/main.js `!desktop` koşulu korunur; ext modül�
   assert.equal(typeof registry.actions.pwastatus, 'function');
   assert.equal(registry.menu.length, before, 'service worker olmayan ortamda menü öğesi eklenmez');
 });
+
+test('kendi PDF yazıcımızın parçası pdf.js sanılmaz: çekirdekte kalır', () => {
+  assert.deepEqual(classifyAsset({ fileName: 'assets/pdf-AAAAAAAA.js', moduleIds: ['D:/x/src/pdf.js', 'D:/x/src/plot/bookfont.js'] }), { tier: 'core', group: null });
+  assert.equal(classifyAsset({ fileName: 'assets/pdf-BBBBBBBB.js', moduleIds: ['D:/x/node_modules/pdfjs-dist/build/pdf.mjs'] }).group, 'pdf');
+  assert.equal(classifyAsset({ fileName: 'assets/pdf-BBBBBBBB.js' }).group, 'pdf');
+});

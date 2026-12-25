@@ -16,8 +16,9 @@ import { BUSBAR_KEY, registerBusbarPack, BUSBAR_PACK } from '../rules/busbar.js'
 import { computeProject, computePanel } from '../panel.js';
 import { calcInputChanged } from './findings.js';
 import { uncheckedText } from '../verdict.js';
-import { reportFinding } from '../rules/calcfind.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, getOutLang, numLocale } from '../i18n.js';
+import { toOut } from '../i18nout.js';
+import { reportFinding, sectionFailed } from '../rules/calcfind.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı anahtarları
 
 registerFirePack();
@@ -27,7 +28,7 @@ export { FIRE_PACK, BUSBAR_PACK };
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const WARN = 'color:#c98a00', BADC = 'color:#c0392b', OKC = 'color:#1e8449';
+const WARN = 'color:var(--warn)', BADC = 'color:var(--danger)', OKC = 'color:var(--ok)';
 const project = () => getHost()?.project?.() || null;
 const panelList = () => project()?.list || [];
 function panelsResult() {
@@ -369,7 +370,7 @@ const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNP = '0.55 0.4 0.05';
 export function reportSection(D, ctx = {}) {
   const p = project();
   if (!p) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const list = ctx.list || panelList();
   const P = ctx.res || panelsResult();
   const st = p.ext?.[BUSBAR_KEY]?.panels || {};
@@ -380,12 +381,12 @@ export function reportSection(D, ctx = {}) {
     const { input, notes } = panelBusbarInput(pn, P?.get?.(name) || null, s, own(p.ext?.thermal?.panels, name) || null);
     const r = busbarForces(input);
     D.heading(tOut('Bara kısa devre kuvvetleri — {name} (IEC 60865-1)', { name }), 2);
-    for (const n of notes) D.para(n, 7.8, { color: '0.3 0.3 0.35', gap: 0.3 });
+    for (const n of notes) D.para(toOut(n), 7.8, { color: '0.3 0.3 0.35', gap: 0.3 });
     if (!r.ok) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('Bara kuvvet hesabı ({name}): girdiler eksik', { name })); continue; }
     D.table([{ t: tOut('Büyüklük'), w: 16 }, { t: tOut('Bağıntı / kaynak'), w: 62 }, { t: tOut('Değer'), w: 22, align: 'right' }], r.steps.map((x) => [x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]), { pt: 7.2, zebra: false });
     D.para(r.pass ? tOut('UYGUN — {summary}', { summary: summaryText(r) }) : tOut('UYGUN DEĞİL — {summary}', { summary: summaryText(r) }), 8.6, { bold: true, color: r.pass ? OK : BAD, gap: 0.6 });
     if (!r.pass) ctx.issues?.push(tOut('Bara ({name}): {summary}', { name, summary: summaryText(r) }));
-    for (const w of r.warnings) D.para(tOut('Uyarı: {warning}', { warning: w }), 7.6, { color: WARNP, gap: 0.3 });
+    for (const w of r.warnings) D.para(tOut('Uyarı: {warning}', { warning: toOut(w) }), 7.6, { color: WARNP, gap: 0.3 });
   }
   const bs = normalizeBuswayStore(p.ext?.[BUSWAY_KEY]);
   if (bs.report) {
@@ -395,8 +396,9 @@ export function reportSection(D, ctx = {}) {
       D.table([{ t: tOut('Yer'), w: 22 }, { t: tOut('Tip'), w: 26 }, { t: 'L m', w: 7, align: 'right' }, { t: 'Ib / Iz A', w: 13, align: 'right' }, { t: 'ΔU %', w: 8, align: 'right' }, { t: tOut('Ik baş/uç kA'), w: 13, align: 'right' }, { t: tOut('Durum'), w: 11 }],
         rows.map((u) => { const c = u.check; return c.ok ? [u.label, u.bw.name, f(u.L, 1), `${f(c.rating.Ib, 0)} / ${f(c.rating.Iz, 0)}`, f(c.drop?.pct, 2), `${f(c.sc.IkStart, 1)} / ${f(c.sc.IkEnd, 1)}`, c.pass ? tOut('uygun') : c.pass === false ? tOut('UYGUN DEĞİL') : uncheckedText(c.missing, tOut)] : [u.label, u.bw.name, '', '', '', '', c.errors.join('; ')]; }), { pt: 7.2 });
       D.para(tOut('ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.'), 7.6, { color: '0.3 0.3 0.35' });
-      for (const u of rows) if (u.check.ok && u.check.pass == null) reportFinding(ctx, { code: 'BUSWAY.UNCHECKED', severity: 'unchecked', message: tOut('Bara kanalı ({label}): kontrol edilemedi — eksik: {list}', { label: u.label, list: u.check.missing.join(', ') }), clause: '', fix: null });
-      for (const u of rows) if (u.check.ok ? u.check.pass === false : true) ctx.issues?.push(tOut('Bara kanalı ({label}): denetim başarısız', { label: u.label }));
+      for (const u of rows) if (u.check.ok && u.check.pass == null) reportFinding(ctx, { code: 'BUSWAY.UNCHECKED', severity: 'unchecked', message: tOut('Bara kanalı ({label}): kontrol edilemedi — eksik: {list}', { label: u.label, list: u.check.missing.map((x) => toOut(x)).join(', ') }), clause: '', fix: null });
+      for (const u of rows) if (!u.check.ok) sectionFailed(ctx, `${tOut('Bara kanalları (IEC 61439-6)')} — ${u.label}: ${u.check.errors.map((e) => toOut(e)).join('; ')}`);
+      for (const u of rows) if (u.check.ok && u.check.pass === false) ctx.issues?.push(tOut('Bara kanalı ({label}): denetim başarısız', { label: u.label }));
     }
   }
 }

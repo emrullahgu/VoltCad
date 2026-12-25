@@ -38,21 +38,24 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
   'precheck.js', 'projpack.js', 'revimpact.js',
   // çizim / düzenleme araçları
-  'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'smartdim.js', 'textedit.js', 'textltype.js',
+  'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'linetypes.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'propcmds.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
-  // komut satırı sürümleri (-BLOCK, -INSERT, -HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
-  'attdefcli.js', 'blockcli.js', 'hatchcli.js', 'klasikcli.js', 'mtextcli.js',
+  // komut satırı sürümleri (-ATTDEF, -HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
+  'attdefcli.js', 'hatchcli.js', 'klasikcli.js', 'mtextcli.js',
   // Tasarım Merkezi (başka çizimden içerik alma) ve araç paletinden tarama (Ü5.3)
   'designcenter.js', 'palhatch.js',
   // menü çubuğu, şerit ve uygulama menüsü: görüntüleyicinin kendi sade kabuğu vardır (src/viewer/app.js)
   'menus.js',
   // yayın listesi: listeyi projeye yazar; görüntüleyicide bütün paftaların PDF'i REVIEWPUBLISH iledir (reviewprint.js)
   'publish.js',
+  // yardım penceresi, örnek çizimler ve hızlı tur: düzenleyiciyi anlatır; görüntüleyicinin kendi yardımı vardır
+  'help.js', 'welcome.js',
   // dışa aktarma ve kayıt (DWG yazıcı, DWG'yi yerinde kaydetme, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı
   'brepruntime.js', 'dimension.js', 'dwginplace.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
   // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
   'savesafe.js',
   'templates.js', // çizim şablonları (NEW / QNEW)
+  'sampleproject.js', // örnek proje (.vcad açar; görüntüleyici .vcad açmaz)
   // fotometri, acil aydınlatma, render, ağ modeli, FV yerleşimi ve atmosfer dosyaları: sonuçları .vcad verisindedir (görüntüleyici
   // .vcad açmaz) ya da hesapla üretilir; DWG / DXF / PDF çizimini etkilemez
   'agtasarim.js', 'atex.js', 'emergency.js', 'gldf.js', 'lightauto.js', 'lightviz.js', 'materials.js', 'netmodel.js',
@@ -64,6 +67,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'blockify.js', 'checkout.js', 'count.js', 'editcmds.js', 'ifc.js', 'ifcout.js', 'laytools.js', 'standards.js',
   // üçüncü taraf eklenti çalıştırıcısı, LISP uzantısı, eylem kaydı, takma ad düzenleyici: görüntüleyicide kod yüklenmez
   'actrec.js', 'pgpedit.js', 'pluginhost.js', 'vlisp.js',
+  'recover.js',
   // çizim sekmeleri (Ü5.9): görüntüleyici tek çizim gösterir; kurtarma kaydı ve son oturum listesi de tutulmaz
   'filetabs.js',
 ]);
@@ -74,6 +78,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
  */
 export const VIEWER_DROPPED_ALLOWED = Object.freeze([
   'helpsearch', // tam ürünün yardım dizini yerine görüntüleyiciye özgü yardım (dialogs.js)
+  'help', 'acadguide', // düzenleyici yardımı (help.js)
   'appupdate', // masaüstü güncellemesi (görüntüleyiciyi service worker günceller)
   'licensestatus', 'cloudConfig', 'cloudLock',
   'filetabshow', 'filetabhide', 'filetabnext', 'filetabprev', 'restoresession', // çizim sekmeleri (tek çizimlik görüntüleyicide yok)
@@ -96,7 +101,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'cabinet.js': ['xdataFields'],
   'cabviews.js': ['xdataFields', 'view3dProviders'], // 3B pano önizlemesi yalnız .vcad proje panolarından
   'catalog.js': ['xdataFields'],
-  'checkout.js': ['fileReady'], // dosya kilidi denetimi
+  'checkout.js': ['fileReady', 'changedOnDisk'], // dosya kilidi denetimi; diskte değişti işareti (seçmeli çağrılır)
   'count.js': ['loadHooks'], // sayım tablosunun canlı güncellenmesi (tablo çizimde olduğu gibi görünür)
   'devices.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // önceki belgenin durumunu siler
   'emergency.js': ['xdataFields', 'nativeHooks'],
@@ -126,6 +131,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'standards.js': ['loadHooks'], // ölçü stili tablosu yalnız standart denetimi ve PURGE içindir
   'vlisp.js': ['loadHooks', 'nativeHooks'], // LISP sözlükleri (ldata / dictadd): çizimde görünmez
   'vwire.js': ['xdataFields'],
+  'recover.js': ['loadHooks', 'nativeHooks', 'fileImporters'], // açılış sayacı; .bak / .sv$ açma (görüntüleyici zaten kabul etmez)
 });
 
 /** Pakete hiç girmemesi gereken kaynak klasörleri (src/ altında): hesap, lisans, bulut, güncelleme, sözleşme metinleri. */
@@ -136,7 +142,7 @@ export const VIEWER_FORBIDDEN_DIRS = Object.freeze(['agent/providers', 'cloud', 
  * metinleri (docs/legal/, taslak); görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir (src/viewer/dialogs.js).
  */
 export const VIEWER_EXCLUDED_PUBLIC = Object.freeze([
-  'legal', 'wasm/occt', 'wasm/libredwg-write.mjs', 'wasm/libredwg-write.wasm', 'wasm/libredwg-write.SOURCE.txt',
+  'legal', 'ornekler', 'wasm/occt', 'wasm/libredwg-write.mjs', 'wasm/libredwg-write.wasm', 'wasm/libredwg-write.SOURCE.txt',
 ]);
 
 /** public/ köküne göreli yol görüntüleyici çıktısının dışında mı. */

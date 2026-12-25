@@ -22,6 +22,7 @@ import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
 import { t, N_, tOut } from '../i18n.js';
 import { recordText } from '../catalog.js';
+import { toOut, clauseOut } from '../i18nout.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı sözlükleri prototipsiz
 
 const KEY = 'cabinet';
@@ -121,7 +122,7 @@ try {
 } catch (err) { console.warn('Şema tutarlılığı kural paketi kaydedilemedi', err); }
 
 // ---------------- görünüm ----------------
-const SEV_STYLE = { error: 'color:#c0392b', dimfail: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
+const SEV_STYLE = { error: 'color:var(--danger)', dimfail: 'color:var(--danger)', warning: 'color:var(--warn)', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
 // out: true → belgenin çıktı dili (rapor), false → arayüz dili
 const sevText = (sev, out = false) => {
   const m = out
@@ -393,8 +394,8 @@ export function reportSection(D, ctx = {}) {
     if (leg.length) D.table([{ t: tOut('Poz'), w: 8 }, { t: 'DT', w: 16 }, { t: tOut('Açıklama'), w: 58 }, { t: tOut('Modül'), w: 9, align: 'right' }, { t: tOut('Adet'), w: 9, align: 'right' }], leg, { pt: 7 });
     for (const f of A.findings) {
       const bad = f.severity === 'error' || f.severity === 'dimfail';
-      D.para(`${sevText(f.severity, true)} · ${f.code}: ${f.message} [${f.clause}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
-      if (bad) ctx.issues?.push(tOut('Pano yerleşimi ({name}): {message}', { name: pn.name, message: f.message }));
+      D.para(`${sevText(f.severity, true)} · ${f.code}: ${toOut(f.message)} [${clauseOut(f.clause)}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
+      if (bad) ctx.issues?.push(tOut('Pano yerleşimi ({name}): {message}', { name: pn.name, message: toOut(f.message) }));
     }
     D.para(NOTE(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }

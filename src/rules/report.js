@@ -9,6 +9,7 @@ import { protectionCheck } from '../net/protection.js';
 import { reportFinding } from './calcfind.js';
 import { PANEL_LEVEL } from './panel-level.js';
 import { t, tOut } from '../i18n.js';
+import { toOut, clauseOut } from '../i18nout.js';
 
 /** Pano düzeyi rapor uygunsuzluklarının kodları (src/rules/panel.js kurallarıyla aynı kod ve madde) */
 export const PANEL_CODES = {
@@ -44,7 +45,7 @@ export function rowReportFinding(pn, row, list = rowFindings(pn, row)) {
   const sev = bad.some((x) => x.severity === 'error') ? 'error' : bad[0].severity;
   return {
     code: bad.length === 1 ? bad[0].code : 'PNL.ROW', severity: sev,
-    message: `${pn.name} / ${where} (${row.desc}): ${bad.map((x) => x.message).join(', ')}`,
+    message: `${pn.name} / ${where} (${row.desc}): ${bad.map((x) => toOut(x.message)).join(', ')}`,
     clause: [...new Set(bad.map((x) => x.clause).filter(Boolean))].join('; '),
     fix: bad.length === 1 ? bad[0].fix : bad.map((x) => x.fix).filter(Boolean).join(' / ') || null,
     refs: { panel: pn.name, circuit: String(row.no) }, data: { codes: bad.map((x) => x.code) },
@@ -107,4 +108,4 @@ export function issueFindings(issues = [], findings = []) {
 }
 
 /** Rapor satırı: "metin [madde]" (madde yoksa yalnız metin) */
-export const findingLine = (f) => `${f.message}${f.clause ? ` [${f.clause}]` : ''}`;
+export const findingLine = (f) => `${toOut(f.message)}${f.clause ? ` [${clauseOut(f.clause)}]` : ''}`;

@@ -16,6 +16,7 @@ import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum } from '../i18n.js';
+import { toOut, todayIso } from '../i18nout.js';
 
 const KEY = 'pvlayout';
 export const MOD_BLOCK = 'VC_FV_MODUL';
@@ -258,7 +259,7 @@ export function summary(L, res) {
   const { modules, kWp, tableSizes } = layout.totals;
   const boqSrc = { name: L.name, label: L.module?.label || null, mount: L.prm.mount, structure, layout: { ok: true, totals: { modules, kWp, tableSizes } }, cabling: cabling?.ok ? { ok: true, pattern: cabling.pattern, totals: cabling.totals } : null };
   return {
-    date: new Date().toISOString().slice(0, 10),
+    date: todayIso(),
     modules: layout.totals.modules, tables: layout.totals.tables, rows: layout.totals.rows, kWp: layout.totals.kWp,
     pitch: layout.pitch.pitch, gcr: layout.pitch.gcr, limitAngle: layout.pitch.limitAngle, mode: layout.pitch.mode,
     worst: layout.pitch.shade?.worst ? { hour: layout.pitch.shade.worst.hour, elevation: layout.pitch.shade.worst.elevation, azimuth: layout.pitch.shade.worst.azimuth } : null,
@@ -287,7 +288,7 @@ export function geomFromEntities(ents, blocks = new Map()) {
 }
 
 // ---------------- pencere ----------------
-const SEV = { bad: 'color:#c0392b', warn: 'color:#c98a00', ok: 'color:#2e9d57' };
+const SEV = { bad: 'color:var(--danger)', warn: 'color:var(--warn)', ok: 'color:var(--ok)' };
 
 function view(L0 = null, { onPlace = null } = {}) {
   const H = getHost(), { h, fmt } = H;
@@ -576,7 +577,7 @@ export function reportSection(D, ctx = {}) {
     ], 8.5, 34);
     const live = [designConflict(L, tOut)?.text], W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
     if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
-    for (const n of [...live.filter(Boolean), ...(S.notes || [])]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
+    for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => toOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

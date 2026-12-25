@@ -81,7 +81,7 @@ export function commitNet(next, label = t('Ağ modeli')) {
 
 // ---------------- diyalog ----------------
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), '#e0a030'], unchecked: [t('Denetlenemedi'), '#a080e0'], info: [t('Bilgi'), 'var(--muted)'] };
+const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Denetlenemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
 const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function sized(H, width, build) {
   const dlg = H.$('#dlg');
@@ -212,7 +212,7 @@ export async function netDialog(view = 'modes') {
         h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.active, onchange: (e) => edit((D) => { D.modes[mi].active = e.target.checked; }) }), t(' hesaba kat')),
         h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.modes.splice(mi, 1); if (D.activeMode === m.id) D.activeMode = D.modes[0]?.id ?? null; }) }, t('Sil')))));
       const body2 = rows.map((r) => h('tr', {}, td(r.sw.label), td(r.sw.poles ? `${r.sw.poles}P` : '—'), ...r.cells.map((c, mi) => h('td', {
-        style: `cursor:pointer;text-align:center;${c.state === 'open' ? 'color:var(--danger);font-weight:700' : 'color:var(--ok)'}${c.explicit ? '' : ';opacity:.55'}`,
+        style: `cursor:pointer;text-align:center;${c.state === 'open' ? 'color:var(--danger);font-weight:700' : 'color:var(--ok)'}${c.explicit ? '' : ';opacity:max(.55, var(--dim-min))'}`,
         title: t('Tıkla: normal durumdan farklı yap / normale döndür'), onclick: () => cycle(mi, r.sw.id),
       }, c.state === 'open' ? t('AÇIK') : t('kapalı')))));
       const sumRow = (label, fn) => h('tr', {}, td(h('b', {}, label)), td(''), ...modes.map((m) => td(fn(A.topo.get(m.id), m))));

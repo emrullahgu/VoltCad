@@ -23,7 +23,7 @@ const app = proxy(() => H().app);
 const doc = proxy(() => H().modelDoc);
 
 // Üç sonuçlu yargı: eksik / geçersiz girdide yeşil ya da kırmızı değil, kehribar "kontrol edilemedi" (eksik girdinin adıyla)
-const unkEl = (missing) => h('span', { style: 'color:#d29922', 'data-verdict': 'unchecked' }, uncheckedText(missing));
+const unkEl = (missing) => h('span', { style: 'color:var(--unchecked)', 'data-verdict': 'unchecked' }, uncheckedText(missing));
 const missOf = (list) => list.filter(([, ok]) => !ok).map(([n]) => n);
 /** 0 < v ≤ max: max olabilirlik sınırıdır (program ölçütü, standart değeri değildir); üstü birim / yazım hatası sayılır */
 const inMax = (v, max) => posOf(v) != null && +v <= max;
@@ -253,7 +253,7 @@ function renderIz() {
     const passIz = posOf(st.In) ? r.IzC >= st.In : null;
     res.replaceChildren(
       h('div', {}, `Iz (${bur ? t('tablo, toprak 20 °C, 2,5 K·m/W') : t('tablo, hava 30 °C')}) = ${fmt(r.Iz, 1)} A   kθ = ${fmt(r.kt, 2)}   kg = ${fmt(r.kg, 2)}${bur ? `   kρ = ${fmt(r.ksoil, 2)}` : ''}`),
-      r.kgMissing ? h('div', { style: 'color:#d29922' }, t('Gömülü gruplama katsayısı girilmedi: kg = 1 alındı (B.52.18/19 ile girin)')) : '',
+      r.kgMissing ? h('div', { style: 'color:var(--warn)' }, t('Gömülü gruplama katsayısı girilmedi: kg = 1 alındı (B.52.18/19 ile girin)')) : '',
       h('div', {}, `Iz′ = ${fmt(r.Iz, 1)} × ${fmt(r.kt, 2)} × ${fmt(r.kg, 2)}${bur ? ` × ${fmt(r.ksoil, 2)}` : ''} = `, passIz !== false && missIz.length ? h('span', {}, `${fmt(r.IzC, 1)} A  → `, unkEl(missIz)) : h('span', { class: passIz ? 'ok' : 'bad' }, `${fmt(r.IzC, 1)} A`), passIz !== false && missIz.length ? '' : `  → In ${fmt(st.In, 0)} A ${passIz ? '≤ Iz′ ' + t('UYGUN') : '> Iz′ ' + t('UYGUN DEĞİL')}`),
       posOf(st.In) ? h('div', {}, t('In = {In} A için en küçük kesit: {need} mm²', { In: fmt(st.In, 0), need: need ?? '>300' }) + (r.kgMissing || r.kgOut ? ' — ' + t('kg bilinmiyor, kesit daha büyük olabilir') : '')) : '');
   }

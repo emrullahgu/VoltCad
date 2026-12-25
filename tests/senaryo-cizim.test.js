@@ -55,10 +55,9 @@ test('konut kat planı: katmanlar, duvarlar, öznitelikli kapı bloğu, tarama, 
   c.go('CLAYER', 'OLCU', 'DLI', '0,0', '4000,0', '2000,-600', 'DCO', '4100,0', '10000,0', '', '', 'DLI', '0,0', '10000,0', '5000,-1200', 'DLI', '10000,0', '10000,8000', '11000,4000');
   assert.deepEqual(on(c, 'OLCU', 'DIMENSION').map(dimValue), [4000, 100, 5900, 10000, 8000]);
   assert.equal(new Set(on(c, 'OLCU').map((e) => e._dimTxt)).size, 1);
-  // pafta: antet + MVIEW; pencere 1:50 → 10 m kâğıtta 200 mm (pafta sekmesi ve ölçek kutusu arayüz ister, burada düzenek kurar)
+  // pafta: antet + MVIEW; pencere 1:50 → 10 m kâğıtta 200 mm
   doc.layouts = [{ name: 'KAT PLANI', tab: 1, min: { x: 0, y: 0 }, max: { x: 420, y: 297 }, entities: frameEntities(doc, 420, 297, { PAFTA_ADI: 'KAT PLANI' }), viewports: [] }];
-  c.app.addViewport = (vp) => { vp.displayCenter = { x: 5000, y: 4000 }; vp.viewHeight = vp.height * 50; doc.layouts[0].viewports.push(vp); };
-  c.app.inLayout = true; c.app.layoutIndex = 0; c.go('MV', '30,60', '@280,220'); c.app.inLayout = false; c.app.layoutIndex = -1;
+  c.app.setLayout(0); c.go('MV', '30,60', '@280,220', 'MS', 'Z', '1/50XP', 'MODEL');
   const vp = doc.layouts[0].viewports[0];
   assert.deepEqual([vp.width, vp.height, vp.viewHeight], [280, 220, 11000]);
   assert.deepEqual(c.errs(), []);
@@ -131,10 +130,11 @@ test('kat planı baştan sona yazılarak: -BLOCK, -INSERT, -HATCH, TEXT, -LAYOUT
   c.go('-LA', 'M', 'OLCU', '', 'DLI', '0,0', '6000,0', '3000,-800', 'DLI', '0,0', '0,4000', '-800,2000');
   assert.equal(c.all('TEXT').length, 2); assert.deepEqual(c.all('DIMENSION').map(dimValue), [6000, 4000]);
   // antet bloğu paftada tanımlanır, öznitelikleri sorulur; pencere silinip yerine 1:50 pencere
-  c.go('-LAYOUT', 'N', 'A3 PLAN', 'LO', 'S', 'A3 PLAN', 'MV', 'L', 'OFF', 'ALL');
+  c.go('-LAYOUT', 'N', 'A3 PLAN', 'LO', 'S', 'A3 PLAN', 'MV', 'L', 'OFF', 'ALL', '');
   c.go('REC', '0,0', '180,40', '-ATTDEF', '', 'PROJE', 'Proje adı', '', '5,25', '5', '0', '-B', 'ANTET', '0,0', 'ALL', '', '-I', 'ANTET', '230,10', '', '', '', 'Örnek Konut');
+  assert.equal(doc.layouts[0].viewports.length, 1, 'TÜMÜ ile bloklanan antet pencereyi yutmaz'); assert.ok(!doc.blocks.get('ANTET').entities.some((e) => e.type === 'VIEWPORT'));
   const vp = doc.layouts[0].viewports[0];
-  c.go('MS', 'Z', '1/50XP', 'PS', 'MV', 'L', 'ON', 'ALL');
+  c.go('MS', 'Z', '1/50XP', 'PS', 'MV', 'L', 'ON', 'ALL', '');
   near(vp.viewHeight / vp.height, 50); assert.equal(vp.locked, true); near(vp.displayCenter.x, 3000, 400);
   c.go('MODEL'); assert.deepEqual(c.errs(), []);
   const back = await dxfRoundtrip(doc), L = back.layouts.find((l) => l.name === 'A3 PLAN'), w = L.viewports.find((v) => Math.abs(v.viewHeight / v.height - 50) < 1e-6);

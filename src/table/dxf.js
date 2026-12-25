@@ -6,7 +6,9 @@
 //   tablo kendi kaydıyla yazılır; içeriği düzenlenen ya da yeni tablo INSERT + anonim blok olur, modeli VOLTCAD XDATA'sında kalır
 //   (sıkıştırılmış, ≤ 255 baytlık parçalar) ve VoltCAD'de yeniden tablo olarak açılır. Kayıp raporu bunu "dönüştürülen" sayar.
 import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
-import { sanitizeTable, normalizeTableStyle, styleTable, tableStyleOf, isTable } from './model.js';
+import { sanitizeTable, normalizeTableStyle, styleTable, tableStyleOf, isTable, covered } from './model.js';
+import { cellRect, blockBox } from './geom.js';
+import { attribsFor } from '../palettes.js';
 import { hx, dec, up } from './scan.js';
 import { contentHash } from '../dxfident.js';
 import { voltcadXdata, tableToInsert } from '../dxfcompat.js';
@@ -47,7 +49,8 @@ const col = (v) => { const n = int(v); return n >= 0 && n <= 256 ? n : null; };
 const SIDE = { 69: ['t', 'c'], 65: ['r', 'c'], 66: ['b', 'c'], 68: ['l', 'c'], 279: ['t', 'w'], 275: ['r', 'w'], 276: ['b', 'w'], 278: ['l', 'w'], 289: ['t', 'v'], 285: ['r', 'v'], 286: ['b', 'v'], 288: ['l', 'v'] };
 
 /**
- * ACAD_TABLE kaydı → {T, name, br, styleH, ip, dir} ya da null. ctx: {styleName(tutamaç), blockName(tutamaç), attTag(blok adı, ATTDEF tutamacı, sıra), formula(alan tutamacı)}
+ * ACAD_TABLE kaydı → {T, name, br, styleH, ip, dir} ya da null. ctx: {styleName(tutamaç), blockName(tutamaç), attList(blok adı, [[ATTDEF tutamacı, değer] …]), drawn(tablo, model, r, c), formula(alan tutamacı)}
+ * drawn: tutamacı tanınmayan bloğun, tablonun çizimindeki adı; o da yoksa sonuçta lost = 1 olur (içerik modele sığmadı)
  * Metin: 1 / 2 grupları; R2007+ kaydında yoksa CELL_VALUE bölümündeki değer.
  */
 export function parseAcadTable(rec, ctx = {}) {
@@ -79,13 +82,21 @@ export function parseAcadTable(rec, ctx = {}) {
   }
   if (cells.length !== nr * nc) return null;
   for (let r = 0; r < nr; r++) T.cells.push(cells.slice(r * nc, (r + 1) * nc));
+  for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) {
+    const b = T.cells[r][c].blk;
+    if (!b) continue;
+    const nul = b.nul; // bloksuz blok hücresi: çizimde de yoksa boştur (öznitelik kaydı ya da _tlost işareti varsa tutamaç sonradan kaybolmuştur)
+    delete b.nul;
+    b.name ||= ctx.drawn?.(o, T, r, c) || '';
+    if (!b.name) { delete T.cells[r][c].blk; if (!nul && !covered(T, r, c)) o.lost = 1; } else if (b.att) b.att = ctx.attList?.(b.name, b.att) || b.att.map(([, s]) => ['', s]);
+  }
   o.T = sanitizeTable(T);
   return o.T ? o : null;
 }
 function parseCell(rec, s, e, ctx) {
   const x = {}, b = {};
   const att = [];
-  let text = '', inner = '', shown = '', nest = false, type = 1, w = 1, h = 1, fill = null, bg = null;
+  let text = '', inner = '', shown = '', nest = false, type = 1, w = 1, h = 1, fill = null, bg = null, nul = false;
   for (let i = s; i < e; i++) {
     const [c, v] = rec[i];
     if (nest) { if (c === 304) nest = false; else if (c === 1 || c === 2) inner += v; else if (c === 302 || c === 303) shown += v; continue; }
@@ -94,7 +105,7 @@ function parseCell(rec, s, e, ctx) {
     else if (c === 145) { const d = ((Math.round((num(v) * 180) / Math.PI) % 360) + 360) % 360; if (d) x.rot = d; } else if (c === 344) x.fd = hx(v);
     else if (c === 7) x.st = dec(v); else if (c === 140) x.h = num(v); else if (c === 170) x.al = int(v);
     else if (c === 64) { const k = col(v); if (k != null) x.c = k; } else if (c === 63) bg = col(v); else if (c === 283) fill = int(v);
-    else if (c === 340) x.blk = { name: ctx.blockName?.(hx(v)) || '', k: 1, auto: 0 }; else if (c === 144 && x.blk) x.blk.k = num(v);
+    else if (c === 340) { x.blk = { name: ctx.blockName?.(hx(v)) || '', k: 1, auto: 0 }; nul = !hx(v); } else if (c === 144 && x.blk) x.blk.k = num(v);
     else if (c === 331) att.push([hx(v), '']); else if (c === 300 && att.length) att.at(-1)[1] += dec(v); // bloğun öznitelikleri: ATTDEF tutamacı + değer
     else if (SIDE[c]) { const [k, p] = SIDE[c]; (b[k] ||= {})[p] = p === 'v' ? (int(v) ? 1 : 0) : int(v); }
   }
@@ -102,7 +113,7 @@ function parseCell(rec, s, e, ctx) {
   if (fill === 0) x.bg = 0; else if (bg != null) x.bg = bg;
   if (Object.keys(b).length) x.b = b;
   if (w > 1 || h > 1) x.ms = [Math.max(1, h), Math.max(1, w)];
-  if (type === 2) { if (!x.blk?.name) delete x.blk; else if (att.length) x.blk.att = att.map(([h, s], i) => [ctx.attTag?.(x.blk.name, h, i) || '', s]); } else {
+  if (type === 2) { if (x.blk && att.length) x.blk.att = att; if (nul && !att.length && !ctx.lost) x.blk.nul = 1; } else {
     delete x.blk;
     x.t = dec(text || inner || shown);
     const f = x.fd && ctx.formula?.(x.fd);
@@ -132,19 +143,35 @@ export function loadTables(db, doc) {
   const blockName = (h) => (syms[h]?.[0] === 'BLOCK_RECORD' ? syms[h][1] : byBr.get(h)) || null;
   let refs = null; // çözülemeyen tablo: blok + INSERT (dxfcompat.js); başka nesnenin kullandığı blok silinmez
   const plain = (e) => { refs ||= new Set([...(db.entities || []), ...(db.blocks || []).flatMap((b) => b.entities || [])].filter((x) => x?.name && x !== e && hx(x.handle) !== hx(e.handle)).map((x) => x.name)); return tableToInsert(doc, e, refs); };
-  /** ATTDEF tutamacı → etiket; tutamaç tanınmazsa bloğun i. (sabit olmayan) tanımı */
-  const attTag = (name, h, i) => { const D = (doc.blocks.get(name)?.entities || []).filter((x) => x.type === 'ATTDEF'), d = D.find((x) => x.handle && hx(x.handle) === h) || D.filter((x) => !(x.flags & 2))[i]; return d?.tag; };
-  const ctx = { attTag, styleName: (h) => names.get(h), blockName, formula: (h) => P.tblObj?.fx?.[h], prec: (h) => P.tblObj?.pr?.[h], numFmt: (h) => P.tblObj?.nf?.[h] };
+  /** ATTDEF tutamacı + değer → etiket + değer, blok tanımındaki sırayla (aynı etiketliler sırayla eşlenir: yazılmamış olanı varsayılanıyla araya girer). Tutamaç tanınmazsa bloğun i. (sabit olmayan) tanımı */
+  const attList = (name, att) => {
+    const b = doc.blocks.get(name), D = (b?.entities || []).filter((x) => x.type === 'ATTDEF' && !(x.flags & 2)), val = new Map(), rest = [];
+    const at = att.map(([h]) => D.findIndex((x) => x.handle && hx(x.handle) === h)), fixed = (h) => (b?.entities || []).some((x) => x.type === 'ATTDEF' && x.flags & 2 && x.handle && hx(x.handle) === h);
+    att.forEach(([h, s], i) => { if (at[i] < 0 && fixed(h)) return; const n = at[i] >= 0 ? at[i] : at.includes(i) ? -1 : i; if (D[n] && !val.has(n)) val.set(n, s); else rest.push(['', s]); }); // sabit özniteliğin değeri bloktadır
+    const def = attribsFor(b, { insertionPoint: { x: 0, y: 0 } });
+    return [...D.flatMap((d, i) => (val.has(i) ? [[d.tag || '', val.get(i)]] : D.some((x, k) => k > i && val.has(k) && up(x.tag) === up(d.tag)) ? [[d.tag || '', def[i].text]] : [])), ...rest];
+  };
+  /** Hücrenin içinde çizilmiş tek blok eklemesinin adı */
+  const drawn = (o, T, r, c) => {
+    const g = [o.name, blockName(o.br)].map((n) => doc.blocks.get(n)).find((b) => b?.entities?.length), q = cellRect(T, r, c), bp = g?.basePoint || { x: 0, y: 0 };
+    const L = (g?.entities || []).filter((e) => { const x = e.type === 'INSERT' && doc.blocks.has(e.name) && (blockBox(doc, [e]) || blockBox(doc, e.attribs)); if (!x) return false; const X = (x[0] + x[2]) / 2 - bp.x, Y = (x[1] + x[3]) / 2 - bp.y; return X > q.x1 && X < q.x2 && Y > q.y1 && Y < q.y2; });
+    return L.length === 1 ? L[0].name : null;
+  };
+  const cellBlock = (h) => { const n = blockName(h); return doc.blocks.has(n) ? n : null; };
+  const ctx = { attList, drawn, styleName: (h) => names.get(h), blockName: cellBlock, formula: (h) => P.tblObj?.fx?.[h], prec: (h) => P.tblObj?.pr?.[h], numFmt: (h) => P.tblObj?.nf?.[h] };
   const conv = (e) => {
     const rec = e?.type === 'ACAD_TABLE' && P.tbl[hx(e.handle)];
     if (!rec) return null;
-    const o = parseAcadTable(rec, ctx), name = o && [o.name, blockName(o.br)].find((n) => n && doc.blocks.get(n)?.entities?.length);
+    const o = parseAcadTable(rec, { ...ctx, lost: e._tlost }), name = o && [o.name, blockName(o.br)].find((n) => n && doc.blocks.get(n)?.entities?.length);
     if (!o || !name || o.z < 0) { rep.failed++; return plain(e); }
     const ins = { type: 'INSERT' };
     for (const k of KEEP) if (e[k] !== undefined) ins[k] = e[k];
     if (ins._pass?.xdict || ins._pass?.objs) { ins._pass = { ...ins._pass }; delete ins._pass.xdict; delete ins._pass.objs; if (!Object.keys(ins._pass).length) delete ins._pass; } // sözlükteki eski içerik (ACAD_XREC_ROUNDTRIP) bloğa taşınmaz; yama yolu kaynaktan yazar
-    Object.assign(ins, { name, insertionPoint: o.ip, xScale: 1, yScale: 1, zScale: 1, rotation: Math.atan2(o.dir.y, o.dir.x), columnCount: 1, rowCount: 1, columnSpacing: 0, rowSpacing: 0, _table: true, _tbl: o.T,
-      _tsrc: { rec, h: hx(e.handle), key: contentHash({ t: o.T }), name, nid: doc._nat?.id ?? null } });
+    Object.assign(ins, { name, insertionPoint: o.ip, xScale: 1, yScale: 1, zScale: 1, rotation: Math.atan2(o.dir.y, o.dir.x), columnCount: 1, rowCount: 1, columnSpacing: 0, rowSpacing: 0, _table: true });
+    // bloğu bulunamayan hücre: model kurulmaz, tablo çizimi ve kaynak kaydıyla kalır (düzenleme hücreyi silerdi)
+    Object.assign(ins, o.lost ? { _tlost: true } : { _tbl: o.T });
+    ins._tsrc = { rec, h: hx(e.handle), key: o.lost ? blockSig(doc.blocks.get(name)) : contentHash({ t: o.T }), name, nid: doc._nat?.id ?? null };
+    if (o.lost) { rep.failed++; return ins; }
     rep.tables++;
     return ins;
   };
@@ -159,7 +186,7 @@ export function loadTables(db, doc) {
 export function keepsNative(e, doc, patch) {
   const s = e?._tsrc;
   // kopya kaynak kaydını kullanmaz: iki ACAD_TABLE aynı *T bloğunu paylaşmasın
-  return !!(patch && s && Array.isArray(s.rec) && s.h && hx(e.handle) === s.h && s.nid === (doc?._nat?.id ?? null) && e.name === s.name && isTable(e) && contentHash({ t: e._tbl }) === s.key
+  return !!(patch && s && Array.isArray(s.rec) && s.h && hx(e.handle) === s.h && s.nid === (doc?._nat?.id ?? null) && e.name === s.name && (e._tlost ? blockSig(doc.blocks.get(e.name)) : isTable(e) && contentHash({ t: e._tbl })) === s.key
     && Math.abs((e.xScale ?? 1) - 1) < 1e-9 && Math.abs((e.yScale ?? 1) - 1) < 1e-9 && !(e.extrusionDirection?.z < 0) && !((e.columnCount || 1) > 1 || (e.rowCount || 1) > 1));
 }
 const COMMON = new Set([5, 6, 8, 48, 60, 62, 67, 100, 330, 370, 420, 440, 92, 160, 310]);

@@ -507,7 +507,7 @@ function chain(segs) {
   return lines;
 }
 
-/** Çizim üzerindeki aydınlık düzeyi yazısı: ≥ 10 lx tam sayı, altı bir ondalık (ondalık ayırıcı çıktı dilinden: tr virgül, en nokta) */
+/** Çizim üzerindeki aydınlık düzeyi yazısı: ≥ 10 lx tam sayı, altı bir ondalık (belge dilinin ayırıcısıyla) */
 export function fmtLux(v) { return v >= 9.95 ? String(Math.round(v)) : v.toFixed(1).replace('.', decimalSep(getOutLang())); }
 
 /**

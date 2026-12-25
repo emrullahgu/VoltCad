@@ -118,3 +118,19 @@ test('komut başlatma ve seçim kaynakları bütün çizimi istemez (yumuşak is
   assert.equal(S.stats.bodyStart, b0);
   let n = 0; softRequest({ request() { n++; } }); assert.equal(n, 1, 'requestSelection olmayan çizici');
 });
+
+test('resim/maske öncesi basımda ara verilirken başka çizim (dışa aktarım) araya girerse kilitli katman solukluğu ve nesne saydamlığı bozulmaz', { skip }, () => {
+  const { r, d } = make();
+  const box = (x, y, w) => [{ x, y }, { x: x + w, y }, { x, y: y + w }, { x: x + w, y: y + w }];
+  const wipe = { type: 'WIPEOUT', layer: 'A', transparencyType: 3, transparency: 80, position: { x: 1500, y: 900, z: 0 } };
+  const [w] = d.addEntities('m', [wipe]), it = d.items.get(w); // maske + çerçeve: çerçeve nesnenin saydamlığıyla
+  it.bbox = [1500, 900, 2300, 1500];
+  it.prims = [{ t: 'wipe', layer: 'A', rings: [[1500, 900, 2300, 900, 2300, 1500, 1500, 1500]] }, { t: 'fill', layer: 'A', rings: [[1600, 1000, 1900, 1000, 1900, 1300, 1600, 1300]] }];
+  d.addEntities('s', [0, 1, 2].map((i) => { const [corner1, corner2, corner3, corner4] = box(1550 + i * 200, 1350, 120); return { type: 'SOLID', layer: 'A', corner1, corner2, corner3, corner4 }; }));
+  d.layers.get('A').locked = true; r.lockAlpha = 0.3;
+  const ref = reference(r), c = NC.createCanvas(r.canvas.width, r.canvas.height), other = NC.createCanvas(64, 40).getContext('2d');
+  const g = r.drawGen(c.getContext('2d'), r.W, r.H, r.view);
+  g.next();
+  while (!g.next(0).done) r.drawTo(other, 64, 40, r.view, { noSelection: true }); // her arada soldurmasız dışa aktarım
+  assert.equal(diff(px(c), ref), 0);
+});

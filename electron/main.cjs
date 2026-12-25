@@ -1,6 +1,6 @@
 // VoltCad 2026 — masaüstü kabuğu (Electron): Windows, macOS ve Linux
 // İşletim sistemine bağlı kararlar (komut satırı / Finder ile dosya açma, menü, simge, app:// yol çözümü) electron/platform.cjs içinde.
-const { app, BrowserWindow, dialog, ipcMain: rawIpcMain, protocol, net, shell, Menu, session, screen } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain: rawIpcMain, protocol, net, shell, Menu, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -19,15 +19,14 @@ const PLATFORM = process.platform; // yüklemede bir kez okunur (testler platfor
 const DIST = path.join(__dirname, '..', 'dist');
 let win = null;
 let state = { dirty: false, ask: false, title: 'VoltCad 2026' };
-let pendingFile = null;
+const openQueue = []; // açılmayı bekleyen yollar (komut satırı, ikinci örnek, Finder)
 
 // app:// protokolü: WASM ve ES modüllerinin file:// kısıtlamalarına takılmadan yüklenmesi için
-protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, codeCache: true } }]); // codeCache: V8 derleme önbelleği (sonraki açılışlar hızlanır)
 
-/** argv'den açılacak dosya (Windows / Linux: ilk örnek process.argv, sonrakiler 'second-instance'); cwd göreli yollar için */
-function fileArg(argv, cwd) {
-  return plat.fileFromArgv(argv, { skip: app.isPackaged ? 1 : 2, cwd, exists: (p) => fs.existsSync(p), platform: PLATFORM });
-}
+/** argv'den açılacak dosyalar (Windows / Linux: ilk örnek process.argv, sonrakiler 'second-instance'); cwd göreli yollar için */
+const fileArgs = (argv, cwd) => plat.filesFromArgv(argv, { skip: app.isPackaged ? 1 : 2, cwd, platform: PLATFORM });
+const fileio = require('./fileio.cjs'), winstate = require('./winstate.cjs'); // okuma hataları; pencere yerleşimi
 
 // ---------- Güvenilir yollar ----------
 // Oluşturucu (renderer) süreci diske yalnız kullanıcının bir dosya penceresinde seçtiği, dosya ilişkilendirmesiyle / komut
@@ -78,7 +77,6 @@ const ME = vclock.identity({
   machine: require('node:os').hostname(), pid: process.pid, session: require('node:crypto').randomUUID(), app: 'VoltCAD',
 });
 const heldLocks = new Map(); // keyOf(çizim) → çizim yolu (bu oturumun kilitleri)
-let watched = null;          // {path, known, pending, notified, timer, listener}
 let beatTimer = null, lastBeat = 0;
 const beatSeen = new Map();  // başkalarının kalp atışı gözlemi (oturum → son beat): saat farkında canlı kilit bayat sayılmasın
 const lockTarget = (p) => (vclock.isLockable(p) && isTrusted(p) ? path.resolve(p) : null);
@@ -95,24 +93,10 @@ function heartbeat() {
 function startBeat() { if (!beatTimer) { beatTimer = setInterval(heartbeat, vclock.BEAT_MS); beatTimer.unref?.(); } }
 function releaseAllLocks() { for (const p of heldLocks.values()) vclock.release(fs, p, ME); heldLocks.clear(); releaseAllDwl(); }
 function statNow(p) { try { return vclock.statOf(fs.statSync(p)); } catch { return null; } }
-/** İzlenen dosya diskte değiştiyse (ve değişiklik 0,7 sn durulduysa) oluşturucuya bir kez haber verir */
-function checkWatched() {
-  const w = watched;
-  if (!w) return;
-  const cur = statNow(w.path);
-  if (vclock.sameStat(cur, w.known)) { w.pending = null; w.notified = undefined; return; }
-  if (w.notified !== undefined && vclock.sameStat(cur, w.notified)) return; // bu durum zaten bildirildi
-  if (!w.pending || !vclock.sameStat(cur, w.pending.stat)) { // yazma sürüyor olabilir: durulmasını bekle
-    w.pending = { stat: cur }; clearTimeout(w.timer);
-    w.timer = setTimeout(checkWatched, 700); w.timer.unref?.();
-    return;
-  }
-  w.pending = null; w.notified = cur;
-  sendFileEvent({ kind: cur ? 'changed' : 'deleted', path: w.path, stat: cur, known: w.known });
-}
-function unwatch() { if (!watched) return; clearTimeout(watched.timer); try { fs.unwatchFile(watched.path, watched.listener); } catch { /* yok */ } watched = null; }
+// Etkin çizim ve arka plandaki sekmelerin dosyaları birlikte izlenir (electron/filewatch.cjs)
+const watcher = require('./filewatch.cjs').createWatcher({ fsp: fs.promises, statOf: vclock.statOf, sameStat: vclock.sameStat, keyOf, emit: sendFileEvent });
 /** Kendi kaydımız dış değişiklik sayılmaz */
-function noteSelfWrite(p) { if (watched && keyOf(watched.path) === keyOf(p)) { clearTimeout(watched.timer); watched.known = statNow(watched.path); watched.pending = null; watched.notified = undefined; } }
+const noteSelfWrite = (p) => watcher.wrote(p, statNow(p));
 /**
  * Kaydetme hedefi başkasının geçerli kilidindeyse: uyarı + "Farklı kaydet…" penceresi; vazgeçilirse null.
  * Dönüş {target, approved}: approved, kullanıcının "Yine de kaydet" dediği bayat kilittir. Bu yalnız bir ön denetimdir
@@ -177,10 +161,10 @@ function dwlTake(t) {
 function dwlRelease(t) { const k = keyOf(t); savesafe.dwlDrop(fs, heldDwl.get(k)); heldDwl.delete(k); }
 function releaseAllDwl() { for (const h of heldDwl.values()) savesafe.dwlDrop(fs, h); heldDwl.clear(); }
 
-function readForRenderer(p) {
-  const buf = fs.readFileSync(p);
-  return { name: path.basename(p), path: p, data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
-}
+// Eşlenmiş sürücü ↔ ağ yolu: dosya başka bir yolla zaten açıksa açık olan yol kullanılır → o sekmeye geçilir (electron/samefile.cjs)
+const { sameOpenFile } = require('./samefile.cjs');
+const openPaths = () => new Set([...watcher.paths(), ...heldLocks.values()]);
+async function readForRenderer(p) { return fileio.readFileFor((await sameOpenFile(fs.promises, p, openPaths(), { keyOf })) || p); }
 
 let asking = false; // Ü5.9: soru oluşturucuya bırakıldı ve henüz yanıt / durum gelmedi
 let quitting = false, closeAsQuit = false; // Ü2.5: "kaydet ve kapat" uygulamadan çıkışla başladıysa çıkış sürdürülür
@@ -197,39 +181,81 @@ const hasWin = () => !!win && !(typeof win.isDestroyed === 'function' && win.isD
  * yüklendiğinde desktop.onOpenFile henüz abone olmamış olabilir ve ipcRenderer iletileri biriktirmez (dosya güvenilir
  * listeye eklenir ama çizim gösterilmezdi). Hazır sinyali src/main.js'in sonunda desktop.rendererReady() ile gelir.
  */
-function sendOpen(p) {
-  if (!p) return;
-  if (!hasWin() || !rendererReady) {
-    pendingFile = p;
-    if (appReady && !hasWin()) createWindow();
-    return;
-  }
-  try { trust(p); win.webContents.send('open-file', readForRenderer(p)); } catch (e) { dialog.showErrorBox(t('Dosya açılamadı'),String(e.message || e)); }
+function sendOpen(list) {
+  for (const p of [].concat(list || [])) if (p && !openQueue.some((q) => keyOf(q) === keyOf(p))) openQueue.push(p); // Gezgin'de seçilen her dosya ayrı süreçle gelir: hepsi sıraya girer
+  if (!openQueue.length) return;
+  if (!hasWin() || !rendererReady) { if (appReady && !hasWin()) createWindow(); return; }
+  return pumpOpen();
 }
+let pumping = false;
+async function pumpOpen() {
+  if (pumping) return;
+  pumping = true;
+  const bad = [];
+  try {
+    while (openQueue.length && hasWin() && rendererReady) {
+      const p = openQueue[0], slow = setTimeout(() => sendFileEvent({ kind: 'opening', path: p }), 700); // yavaş ağ: kullanıcı beklediğini bilsin
+      let f = null;
+      try { f = await readForRenderer(p); } catch (e) { bad.push(`${path.basename(p)}: ${e.message}\n${p}`); } finally { clearTimeout(slow); }
+      if (f && (!hasWin() || !rendererReady)) break; // sayfa yeniden yükleniyor: sırada kalır
+      openQueue.shift();
+      if (!f) continue;
+      trust(f.path); recentDoc(p);
+      win.webContents.send('open-file', f);
+    }
+  } finally { pumping = false; }
+  // showErrorBox ana süreci kilitlerdi (izleme, kilit kalp atışı, sıradaki dosyalar durur)
+  if (bad.length) Promise.resolve().then(() => dialog.showMessageBox(win, { type: 'error', buttons: [t('Tamam')], noLink: true, title: 'VoltCad 2026', message: t('Dosya açılamadı'), detail: bad.slice(0, 10).join('\n\n') })).catch((e) => console.warn('Dosya açılamadı:', bad, e && e.message));
+}
+/** Windows atlama listesi / macOS "Son Açılanlar". Geliştirme kipinde kullanıcının listesine yazılmaz. */
+function recentDoc(p) { if (app.isPackaged && savesafe.isDrawing(p)) { try { app.addRecentDocument(path.resolve(p)); } catch { /* desteklenmiyor */ } } }
 function focusWin() {
   if (!hasWin()) return;
   try { if (win.isMinimized()) win.restore(); if (typeof win.show === 'function') win.show(); win.focus(); } catch { /* pencere kapanıyor */ }
 }
 
+const { createHangGuard, createErrorSink } = require('./hang.cjs');
+let hang = null, restarting = false;
+
 function createWindow() {
-  const area = screen?.getPrimaryDisplay?.()?.workAreaSize || { width: 1400, height: 900 }; // yüksek ölçeklemede ekran 1400×900'den küçük olabilir
+  const screen = require('electron').screen, dataDir = app.getPath('userData'); // screen yalnız 'ready'den sonra kullanılabilir
+  const place = winstate.placeWindow(winstate.read(fs, dataDir), winstate.displaysOf(screen));
   win = new BrowserWindow({
-    width: Math.min(1400, area.width), height: Math.min(900, area.height), minWidth: 640, minHeight: 400, // yüksek ölçeklemede küçük ekran (1366×768, %150) pencereden dar kalmasın
+    ...(Number.isFinite(place.x) ? { x: place.x, y: place.y } : {}), width: place.width, height: place.height, minWidth: winstate.MIN.width, minHeight: winstate.MIN.height,
+    show: !place.maximized, ...(place.fullscreen ? { fullscreen: true } : {}), // açıkça false verilirse macOS tam ekran düğmesini kapatır
     backgroundColor: '#14171c',
     title: 'VoltCad 2026',
     // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır
     icon: plat.iconPath(path.join(__dirname, '..'), { exists: (p) => fs.existsSync(p), platform: PLATFORM }),
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }, // pencere arkada / küçültülmüşken açılan, kaydedilen çizim durmasın
   });
   rendererReady = false;
+  try {
+    if (Number.isFinite(place.x) && !place.fullscreen) win.setBounds({ x: place.x, y: place.y, width: place.width, height: place.height }); // farklı ölçekli ikinci ekranda kurucu ölçüsü sapar
+    if (place.maximized) { win.maximize(); win.show(); }
+  } catch { /* sınama penceresi */ }
+  const savePlace = winstate.track(win, { fs, dir: dataDir, screen });
+  win.on('page-title-updated', (e) => e.preventDefault()); // başlığı 'set-state' verir; sayfanın web başlığı ("Online DWG / DXF…") görev çubuğunda görünmez
   win.loadURL('app://local/index.html');
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
+  require('./crashguard.cjs').guardWindow({ win, dialog, t, // r6: pencere çöktü / yanıt vermiyor
+    onLost() { watcher.stop(); releaseAllLocks(); require('./ipc/savesafe.cjs').releaseOwn(); rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' }; },
+    reload() { win.loadURL('app://local/index.html'); }, close() { win.close(); } });
   win.webContents.on('did-finish-load', () => { if (!profileLoadRefreshed) { profileLoadRefreshed = true; writeProfileMarker(); } }); // profil işaretçisi (profile-lock); dosya açma 'renderer-ready' ile
   // Y-1: app://local/ dışına gezinme yok, window.open her zaman ret (http/https dış tarayıcıda açılır), <webview> yok
   sec.lockWebContents(win.webContents, { openExternal: (u) => shell.openExternal(u) });
-  win.on('focus', () => { checkWatched(); if (heldLocks.size && Date.now() - lastBeat > 60000) heartbeat(); }); // odakta: dış değişiklik + kilit kaybı
+  win.on('focus', () => { watcher.poll(); if (heldLocks.size && Date.now() - lastBeat > 60000) heartbeat(); }); // odakta: dış değişiklik + kilit kaybı
+  win.webContents.on('render-process-gone', (_e, d) => rendererGone(d));
+  // Windows oturumu kapanıyor: kaydedilmemiş çizim varken kapanış bekletilir, kurtarma kaydı hemen yazılır
+  win.on('query-session-end', (e) => { if (state.dirty) { e?.preventDefault?.(); sendFileEvent({ kind: 'flush' }); } });
+  // Oluşturucu takıldıysa X düğmesi işlemez: bekle / yeniden başlat / kapat sorulur (electron/hang.cjs)
+  hang = createHangGuard({ win, dialog, lossy: () => state.dirty,
+    restart: () => { restarting = true; try { win.webContents.forcefullyCrashRenderer(); } catch { restarting = false; } },
+    close: () => { savePlace(); const quit = quitting || closeAsQuit; win.destroy(); if (quit) app.quit(); } });
   win.on('close', (e) => {
+    savePlace();
+    hang.probe();
     if (!state.dirty) return;
     const quit = quitting; quitting = false;
     // Ü5.9: birden çok (ya da arka planda) kaydedilmemiş çizim: her biri için uygulama sorar. Oluşturucu yanıt vermezse ikinci denemede aşağıdaki pencere açılır
@@ -246,9 +272,26 @@ function createWindow() {
   const self = win;
   win.on('closed', () => {
     if (win !== self) return;
-    unwatch(); releaseAllLocks();
-    win = null; rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' };
+    watcher.stop(); releaseAllLocks();
+    win = null; hang = null; restarting = false; rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' };
   });
+}
+
+/** Arayüz süreci çöktü (bellek bitti, sürücü hatası): boş pencere yerine soru; yeniden açılınca kurtarma kayıtları sunulur */
+async function rendererGone(d) {
+  if (!hasWin() || d?.reason === 'clean-exit') return;
+  hang?.wake();
+  console.error('[pencere] oluşturucu süreci sonlandı:', d && d.reason, d && d.exitCode);
+  rendererReady = false; asking = false; state = { ...state, dirty: false, ask: false };
+  watcher.stop(); releaseAllLocks();
+  if (restarting) { restarting = false; win.webContents.reload(); return; } // yanıt vermeyen pencerede kullanıcı istedi
+  const r = await dialog.showMessageBox(win, {
+    type: 'error', buttons: [t('Yeniden başlat'), t('Kapat')], defaultId: 0, cancelId: 1, noLink: true, title: 'VoltCad 2026',
+    message: t('Çizim penceresi beklenmedik biçimde durdu.'),
+    detail: (d?.reason === 'oom' ? t('Bellek yetmedi.') + ' ' : '') + t('Yeniden başlatınca kaydedilmemiş çizimler için son kurtarma kaydı sunulur (yaklaşık bir dakika öncesine kadar).'),
+  });
+  if (!hasWin()) return;
+  if (r.response === 0) win.webContents.reload(); else win.close();
 }
 
 function buildMenu() {
@@ -275,19 +318,27 @@ function writeProfileMarker() {
   try { if (profileGuard.writeMarker(fs, app.getPath('userData'), profileGate.running, { lang: i18n.getLang() })) profileMarkerWritten = true; } catch { /* yok say */ }
 }
 
-const gotLock = profileGate.action !== 'fail' && app.requestSingleInstanceLock();
+// Windows: görev çubuğu grubu ve atlama listesi, kurulum kısayolunun kimliğiyle (package.json build.appId) eşleşmeli
+if (PLATFORM === 'win32' && app.isPackaged) { try { app.setAppUserModelId('tr.voltcad.viewer'); } catch { /* yok */ } }
+const instance = require('./instance.cjs'), ackToken = require('node:crypto').randomUUID();
+const askLock = () => app.requestSingleInstanceLock({ ack: ackToken });
+const gotLock = profileGate.action !== 'fail' && askLock();
 if (profileGate.action === 'fail') {
   // karar verilemedi (ör. userData değiştirilemedi): profil riske atılmaz
   try { dialog.showErrorBox(t('Profil sürüm uyuşmazlığı'), t('Kullanıcı profili güvenle açılamadı; VoltCAD kapatılıyor.\n\n{error}', { error: String((profileGate.error && profileGate.error.message) || profileGate.error) })); } catch { /* yok */ }
   app.quit();
-} else if (!gotLock) app.quit();
-else {
+} else if (gotLock) run();
+else if (PLATFORM !== 'win32') app.quit(); // macOS / Linux: ölü sürecin kilidi kendiliğinden geçersizdir
+else instance.waitForLock({ background: true, request: askLock, fs, dir: app.getPath('userData'), token: ackToken }).then((r) => { if (r === 'locked') run(); else app.quit(); }); // önceki süreç çöktüyse kilidi bırakması beklenir
+function run() {
+  if (process.versions.electron) process.on('uncaughtException', createErrorSink({ fs, dir: () => app.getPath('userData'), show: (o) => (hasWin() ? dialog.showMessageBox(win, o) : dialog.showMessageBox(o)) }));
   // eski / işaretsiz profil: yeni ana sürümle ilk kullanımdan önce IndexedDB + Local Storage yedeği
   try { profileGuard.runBackup(fs, profileGate); } catch (err) { console.error('Profil yedeği alınamadı', err); }
-  app.on('second-instance', (_e, argv, workingDirectory) => {
-    const p = fileArg(argv, workingDirectory);
+  app.on('second-instance', (_e, argv, workingDirectory, data) => {
+    instance.acknowledge(fs, app.getPath('userData'), data);
+    const list = fileArgs(argv, workingDirectory);
     focusWin();
-    if (p) sendOpen(p);
+    if (list.length) sendOpen(list);
     else if (appReady && !hasWin()) createWindow();
   });
   // macOS: Finder / Dock dosyaları argv ile değil bu olayla gelir; 'ready'den önce gelirse sendOpen bekletir
@@ -329,19 +380,25 @@ else {
     buildMenu();
     i18n.onLangChange(() => { if (profileMarkerWritten) writeProfileMarker(); }); // açılış iletişim kutusu sonraki açılışta aynı dilde
     i18n.onLangChange(buildMenu); // dil değişince (IPC 'i18n:set') macOS menüsü yeni dilde yeniden kurulur
+    // macOS / Linux: bilgisayar kapanıyor — kurtarma kaydı hemen yazılır, sonra kaydetme sorusu (Windows: 'query-session-end')
+    try { require('electron').powerMonitor?.on('shutdown', (e) => { if (!state.dirty) return; e?.preventDefault?.(); sendFileEvent({ kind: 'flush' }); setTimeout(() => app.quit(), 1500); }); } catch { /* desteklenmiyor */ }
     appReady = true;
-    if (!pendingFile) pendingFile = fileArg(process.argv, process.cwd()); // macOS 'open-file' önceden geldiyse ezilmez
+    // Kendi dosyalarımız önde; 'ready'den önce gelen ikinci örnek dosyaları da sırada kalır (biri öbürünü düşürmez).
+    // macOS: 'open-file' önceden geldiyse argv'ye bakılmaz (dosyalar orada olayla gelir)
+    const early = openQueue.splice(0), own = PLATFORM === 'darwin' && early.length ? [] : fileArgs(process.argv, process.cwd());
+    for (const p of [...own, ...early]) if (!openQueue.some((q) => keyOf(q) === keyOf(p))) openQueue.push(p);
     createWindow();
   });
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => { if (plat.quitOnAllClosed(PLATFORM)) app.quit(); });
-  app.on('will-quit', () => { unwatch(); releaseAllLocks(); });
+  app.on('will-quit', () => { watcher.stop(); releaseAllLocks(); });
   process.on('exit', releaseAllLocks);
 }
 
 // ---------- Ad alanlı IPC (Dalga 4) ----------
 // electron/ipc/*.cjs modülleri tek kanaldan ('vc:call') çağrılır: yalnız kayıtlı ad alanı / yöntem ve şemaya uyan yük
 // kabul edilir (electron/ipc/_hub.cjs). Aşağıdaki düz kanallar bundan bağımsızdır ve değişmez.
+const { printHtmlFile } = require('./ipc/plot.cjs');
 const ipcHub = require('./ipc/_hub.cjs');
 const egressIpc = require('./ipc/egress.cjs');
 const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData'), closeWindow, isTrusted: (p) => isTrusted(p) }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
@@ -380,25 +437,34 @@ hub.attach();
 ipcMain.on('renderer-ready', (e) => {
   if (!hasWin() || (e && e.sender && e.sender !== win.webContents)) return; // yalnız ana pencerenin oluşturucusu
   rendererReady = true;
-  if (pendingFile) { const p = pendingFile; pendingFile = null; sendOpen(p); }
+  return sendOpen();
 });
+async function openChosen(p) { const f = await readForRenderer(p); trust(f.path); recentDoc(p); return f; }
 ipcMain.handle('open-file', async (_e, filters, opts) => {
   const multi = opts?.multi === true; // Ü5.9: her dosya kendi sekmesinde açılır
   const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf', 'dwt'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
-  if (multi) return r.filePaths.map((p) => { try { trust(p); return readForRenderer(p); } catch (e) { return { error: String(e.message || e), name: path.basename(p) }; } });
-  trust(r.filePaths[0]);
-  return readForRenderer(r.filePaths[0]);
+  if (multi) return Promise.all(r.filePaths.map((p) => openChosen(p).catch((e) => ({ error: String(e.message || e), name: path.basename(p) }))));
+  return openChosen(r.filePaths[0]);
 });
 
 // "Son dosyalar": yalnız güvenilir listedeki yollar (kullanıcının daha önce açtığı / kaydettiği dosyalar) okunur
-ipcMain.handle('open-path', async (_e, p) => {
-  try { if (typeof p === 'string' && OPEN_EXT.test(p) && isTrusted(p) && fs.existsSync(p)) { trust(p, { dir: false }); return readForRenderer(p); } } catch { /* yok say */ } // kullanılan yol (ör. varsayılan şablon) listenin sonuna geçer: TRUST_MAX onu düşürmez
-  return null;
+// opts.why: okunamazsa null yerine {error} (kullanıcıya nedeni gösterilir)
+ipcMain.handle('open-path', async (_e, p, opts) => {
+  if (typeof p !== 'string' || !OPEN_EXT.test(p) || !isTrusted(p)) return null;
+  try { const f = await readForRenderer(p); trust(p, { dir: false }); return f; } catch (e) { return opts?.why === true ? { error: e.message, missing: e.code === 'ENOENT' } : null; } // kullanılan yol (ör. varsayılan şablon) listenin sonuna geçer: TRUST_MAX onu düşürmez
 });
+// Pencereye bırakılan dosya: yolu preload, işletim sisteminin verdiği File nesnesinden okur (webUtils.getPathForFile); sayfa yol veremez.
+// Böylece bırakılan çizim de kendi dosyasına kaydedilir, kilitlenir ve izlenir. Tanınmayan tür / klasör → null (sayfa içeriği kendisi okur).
+ipcMain.handle('open-dropped', async (_e, p) => {
+  if (typeof p !== 'string' || !path.isAbsolute(p) || !OPEN_EXT.test(p)) return null;
+  try { return await openChosen(p); } catch (e) { return { error: e.message, name: path.basename(p) }; }
+});
+ipcMain.on('recent-clear', () => { if (app.isPackaged) { try { app.clearRecentDocuments(); } catch { /* desteklenmiyor */ } } });
 
-ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup, expect, avoid }) => {
-  const open = new Set((Array.isArray(avoid) ? avoid.slice(0, 500) : []).filter((x) => typeof x === 'string' && x).map(keyOf)); // Ü5.9: öbür sekmelerde açık dosyalar
+ipcMain.handle('save-file', (e, req) => saveFile(e, req).catch((err) => { throw err?.code ? fileio.friendly(err, { write: true }) : err; }));
+async function saveFile(_e, { defaultName, path: p, data, filters, backup, expect, avoid, keep }) {
+  const elsewhere = new Set((Array.isArray(avoid) ? avoid.slice(0, 500) : []).filter((x) => typeof x === 'string' && x)), open = new Set([...elsewhere].map(keyOf)); // Ü5.9: öbür sekmelerde açık dosyalar
   let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) && savesafe.typeMatches(p, data) ? p : null; // Ü2.6: .dwg'ye yalnız DWG baytları
   // Ü2.6: expect {size, sha256} — oluşturucunun bildiği son disk içeriği. Penceresiz yazımda dosya bundan farklıysa (başkası
   // kaydetmiş) hiçbir şey yazılmaz, {conflict: true} döner. Pencerede seçilen hedefte işletim sisteminin üzerine yazma onayı geçerlidir.
@@ -420,13 +486,19 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
       }
     }
   }
+  // r6: hasarlı okunan özgün dosya — kullanıcı pencerede onu seçse de üzerine yazılmaz (elindeki tek kopya olabilir)
+  const keepKey = typeof keep === 'string' && keep ? keyOf(keep) : null;
   // başkasının kilitlediği dosyanın üzerine yazılmaz: önce sorulur (checkoutGuard), sonra kilit yazma anında
   // süreçler arası dışlama içinde yeniden denetlenir; arada kilit değiştiyse yeniden sorulur
   for (let i = 0; i < 5; i++) {
     const g = await checkoutGuard(target, filters);
     if (!g) return null;
     target = g.target;
-    if (open.has(keyOf(target))) { // iki sekme aynı dosyaya bağlanırsa biri öbürünün çalışmasını ezer
+    if (keepKey && keyOf(target) === keepKey) {
+      await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Tamam')], noLink: true, title: t('Kaydet'), message: t('{name} hasarlı okundu; elinizdeki tek kopya olabileceği için üzerine yazılmaz. Farklı bir ad seçin.', { name: path.basename(target) }) });
+      return null;
+    }
+    if (open.has(keyOf(target)) || await sameOpenFile(fs.promises, target, elsewhere, { keyOf })) { // iki sekme aynı dosyaya bağlanırsa biri öbürünün çalışmasını ezer
       await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Tamam')], noLink: true, title: t('Kaydet'), message: t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: path.basename(target) }) });
       return null;
     }
@@ -436,33 +508,33 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
     const r = vclock.guardedWrite(fs, target, ME, () => {
       disk = guarded && keyOf(target) === guarded ? savesafe.diskState(fs, target, expect, data) : null;
       if (disk === 'conflict' || disk === 'same') return; // 'same': dosyada zaten bu içerik var (.bak da ezilmez)
-      w = savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false });
+      try { w = savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false }); } catch (e) {
+        console.error('Kayıt', e); throw new Error(savesafe.ioMessage(t, e)); // r6: disk dolu, salt okunur, ağ kopması… Türkçe
+      }
     }, { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
+    if (r.status === 'error' && /^(ENOSPC|EDQUOT|EROFS|EIO|ENOENT|EACCES|EPERM)$/.test(r.error)) throw new Error(savesafe.ioMessage(t, { code: r.error }));
     if (r.status === 'error') throw new Error(t('Dosya kilidi denetlenemedi ({error}); kaydedilmedi.', { error: r.error }));
     if (r.status !== 'written') continue;
     if (disk === 'conflict') return { conflict: true, path: target };
-    trust(target);
+    trust(target); recentDoc(target);
     noteSelfWrite(target);
     // .bak alınamadı ama çizim kaydedildi: oluşturucu uyarı gösterir (src/ext/savesafe.js)
     if (w && w.backupError) sendFileEvent({ kind: 'backup-failed', path: target, bak: savesafe.bakPathFor(target), error: w.backupError });
     return target;
   }
   return null;
-});
+}
 
 // arayüz dili (preload kayıtlı tercihi açılışta ve DIL ile değişince gönderir)
 ipcMain.on('i18n:set', (_e, code) => { i18n.setLang(code); });
 
-ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); asking = false; state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); });
+ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); asking = false; state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); if (PLATFORM === 'darwin' && win && s.dirty !== undefined) win.setDocumentEdited?.(s.dirty); });
 
 ipcMain.handle('print-image', async (_e, req) => {
   const pl = sec.printPayload(req); // Y-2: yalnız data:image/(png|jpeg|webp);base64, boyut sınırlı
   if (!pl) throw new Error(t('Yazdırma verisi geçersiz'));
-  const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
-  sec.lockWebContents(pw.webContents);
-  const html = sec.printHtml(pl);
-  await pw.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  pw.webContents.print({ printBackground: true }, () => pw.close());
+  // Geçici dosyadan yüklenir: Chromium 2 MB'tan uzun data: adresini açmaz (büyük çizimin görüntüsü basılmıyordu)
+  return printHtmlFile({ BrowserWindow, fs, os: require('node:os'), lock: sec.lockWebContents }, sec.printHtml(pl), { printBackground: true });
 });
 
 // ---------- Dosya kilidi / dış değişiklik IPC ----------
@@ -479,7 +551,7 @@ ipcMain.handle('lock-acquire', async (_e, p, opts) => {
   const r = vclock.acquire(fs, t, ME, { force: !!(opts && opts.force === true), seen: beatSeen, key: t });
   let dwlOk = null;
   if (r.status === 'acquired') { heldLocks.set(keyOf(t), t); startBeat(); dwlOk = dwlTake(t); }
-  return { ...lockReply(r), dwl: dwlOk }; // dwl:false → AutoCAD kullanıcıları çizimin açık olduğunu göremez
+  return { ...lockReply(r), dwl: dwlOk, writable: fileio.writable(fs, t) }; // dwl:false → AutoCAD kullanıcıları çizimin açık olduğunu göremez
 });
 ipcMain.handle('lock-release', async (_e, p) => {
   const t = lockTarget(p);
@@ -504,24 +576,20 @@ ipcMain.handle('lock-whohas', async () => {
   rememberDir(tgt);
   return vclock.isLockable(tgt) ? lockStatus(tgt) : { status: 'unsupported', path: tgt };
 });
-// Dış değişiklik izleme: tek dosya (açık çizim). Aynı yolla yeniden çağırmak diskteki durumu "bilinen" kabul eder; null izlemeyi bırakır.
-ipcMain.handle('watch-file', async (_e, p) => {
-  if (p == null) { unwatch(); return { ok: true }; }
-  if (typeof p !== 'string' || !OPEN_EXT.test(p) || !isTrusted(p)) return { ok: false };
-  const t = path.resolve(p);
-  if (watched && keyOf(watched.path) === keyOf(t)) { clearTimeout(watched.timer); watched.known = statNow(t); watched.pending = null; watched.notified = undefined; return { ok: true, stat: watched.known }; }
-  unwatch();
-  const w = { path: t, known: statNow(t), pending: null, notified: undefined, timer: null };
-  w.listener = () => checkWatched();
-  try { fs.watchFile(t, { interval: 2000, persistent: false }, w.listener); } catch { /* yalnız pencere odağında denetlenir */ }
-  watched = w;
-  return { ok: true, stat: w.known };
+// Dış değişiklik izleme. Aynı yolla yeniden çağırmak diskteki durumu "bilinen" kabul eder; null etkin çizimin izlenmesini bırakır.
+// opts.background: arka plandaki sekmelerin dosyaları (tam liste; yalnız bildirim gönderilir, soru sekmesine dönünce sorulur).
+const watchable = (p) => typeof p === 'string' && OPEN_EXT.test(p) && isTrusted(p);
+ipcMain.handle('watch-file', async (_e, p, opts) => {
+  if (Array.isArray(opts?.background)) { watcher.setBackground(opts.background.slice(0, 200).filter(watchable).map((x) => path.resolve(x))); return { ok: true }; }
+  if (p == null) { await watcher.setCurrent(null); return { ok: true }; }
+  if (!watchable(p)) return { ok: false };
+  return { ok: true, stat: await watcher.setCurrent(path.resolve(p)) };
 });
-ipcMain.handle('check-file', async () => { checkWatched(); return watched ? { path: watched.path, known: watched.known, disk: statNow(watched.path) } : null; });
+ipcMain.handle('check-file', () => watcher.info());
 // Diskteki sürümü yeniden yükle: yalnız izlenen dosya, mevcut 'open-file' kanalıyla oluşturucuya gönderilir
 ipcMain.handle('reload-file', async (_e, p) => {
-  if (typeof p !== 'string' || !OPEN_EXT.test(p) || !isTrusted(p) || !watched || keyOf(watched.path) !== keyOf(p) || !fs.existsSync(p)) return false;
-  try { win.webContents.send('open-file', readForRenderer(watched.path)); return true; } catch { return false; }
+  if (typeof p !== 'string' || !OPEN_EXT.test(p) || !isTrusted(p) || !watcher.isCurrent(p)) return false;
+  try { win.webContents.send('open-file', await readForRenderer(path.resolve(p))); return true; } catch { return false; }
 });
 
 // ---------- Eklentiler (userData/plugins) ----------

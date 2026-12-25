@@ -1,9 +1,11 @@
 // SVG / PNG / yazdırma dışa aktarımı
+import { displayModes, displayPrims } from './dispmode.js';
 import { displayColor } from './colors.js';
 import { CAD_SANS } from './fontstack.js';
 import { isPlotLayer } from './pdf.js'; // yazdırılmayan katman kuralı (PLOT ile aynı)
 import { gradientPaint, rgbArrToHex } from './hatchpat.js';
 import { plotHatchSegments } from './hatchplot.js';
+import { tilesOf, regionOf, regionCenter } from './layout/region.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
 import { clipInfs } from './infline.js'; // XLINE / RAY
 
@@ -15,15 +17,15 @@ export function exportSvg(doc, { darkBg = false } = {}) {
   const w = x1 - x0 || 1, h = y1 - y0 || 1;
   const sw = Math.max(w, h) / 1500;
   const layerCol = (n) => doc.layers.get(n)?.color || '#ffffff';
-  const col = (p) => p.tc || displayColor(p.color || layerCol(p.layer), darkBg); // u2-2-ole-onizleme: OLE önizlemesi gerçek renk
+  const col = (p) => p.tc || displayColor(p.color || layerCol(p.cl ?? p.layer), darkBg); // u2-2-ole-onizleme: OLE önizlemesi gerçek renk
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${-y1} ${w} ${h}" width="${Math.round(Math.min(4000, 1600 * (w / Math.max(w, h))))}" height="${Math.round(Math.min(4000, 1600 * (h / Math.max(w, h))))}">`);
   out.push(`<rect x="${x0}" y="${-y1}" width="${w}" height="${h}" fill="${darkBg ? '#1b1f24' : '#ffffff'}"/>`);
-  const byLayer = new Map();
+  const byLayer = new Map(), dMode = displayModes(doc); // FILL / QTEXT
   for (const id of doc.order) {
     const it = doc.items.get(id);
-    if (!(it?.bbox || it?.inf)) continue;
-    for (const p of clipInfs(it.prims, ext)) {
+    if (!(it?.bbox || it?.inf) || doc._isoHidden?.has(id)) continue; // HIDEOBJECTS
+    for (const p of clipInfs(dMode ? displayPrims(it.prims, dMode, it.e?.type) : it.prims, ext)) {
       if (!doc.primVisible(p)) continue;
       if (!byLayer.has(p.layer)) byLayer.set(p.layer, []);
       byLayer.get(p.layer).push(p);
@@ -72,9 +74,10 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
   const doc = renderer.doc;
   let W, H, v;
   if (view) {
-    const k = Math.min(3, maxPx / Math.max(renderer.W, renderer.H));
-    W = Math.round(renderer.W * k); H = Math.round(renderer.H * k);
-    v = { cx: view.cx, cy: view.cy, s: view.s * k };
+    const T = view === renderer.view ? tilesOf(renderer) : null, g = T ? regionOf(renderer) : [0, 0, renderer.W, renderer.H], c = T ? regionCenter(renderer) : [view.cx, view.cy]; // VPORTS: etkin bölme
+    const k = Math.min(3, maxPx / Math.max(g[2], g[3]));
+    W = Math.round(g[2] * k); H = Math.round(g[3] * k);
+    v = { cx: c[0], cy: c[1], s: view.s * k };
   } else {
     const ext = (printLayout && renderer.layout?.limits) || doc.extents() || [0, 0, 100, 100];
     const w = ext[2] - ext[0] || 1, h = ext[3] - ext[1] || 1;

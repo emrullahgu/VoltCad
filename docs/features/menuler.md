@@ -15,7 +15,7 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 ## Klavye
 
-- **Tuş ipuçları**: Windows ve Linux masaüstünde Alt'a basıp bırakın ya da Alt+harf basın. Tarayıcıda Alt tarayıcının menüsünündür; orada ve macOS'ta Alt+M (⌥M), klavye düğmesi ya da `KEYTIPS` kullanılır. Harfler görünen etiketten üretilir; 26'dan çok düğme varsa bir kısmı iki harflidir. Sekme harfi düğmelerin, menü harfi menü öğelerinin harflerini açar. Esc bir adım geri gider, ikinci Alt odağı eski yerine verir. Bağlamsal sekmede kutu ve listeler de harf alır; harften sonra değer yazılır. Alt, açık menüyü kapatır. Kullanıcının Alt'lı kısayolu önceliklidir. Çok satırlı yazı kutusunda Alt çalışmaz. Palet olarak yerleşik komut satırında da çalışır; öteki paletlerde Alt+harf paletindir, Alt'a basıp bırakmak ipuçlarını açar.
+- **Tuş ipuçları**: Windows ve Linux masaüstünde Alt'a basıp bırakın ya da Alt+harf basın. Tarayıcıda Alt tarayıcının menüsünündür; orada ve macOS'ta Alt+M (⌥M), klavye düğmesi ya da `KEYTIPS` kullanılır (macOS'ta metin kutusunda ⌥M µ yazar). Harfler görünen etiketten üretilir; 26'dan çok düğme varsa bir kısmı iki harflidir. Sekme harfi düğmelerin, menü harfi menü öğelerinin harflerini açar. Esc bir adım geri gider, ikinci Alt odağı eski yerine verir. Bağlamsal sekmede kutu ve listeler de harf alır; harften sonra değer yazılır. Alt, açık menüyü kapatır. Kullanıcının Alt'lı kısayolu önceliklidir. Çok satırlı yazı kutusunda Alt çalışmaz. Palet olarak yerleşik komut satırında da çalışır; öteki paletlerde Alt+harf paletindir, Alt'a basıp bırakmak ipuçlarını açar.
 - **Menüler**: ok tuşları, Home / End, harf (o harfle başlayan sonraki öğe; aksan sayılmaz), Tab kapatır. Klavyeyle açılan menüde Esc odağı açan düğmeye verir.
 - **Şerit ve sol araç çubuğu**: tek Tab durağıdır; içinde ok tuşlarıyla yöne göre gezilir. Yukarı ok şerit sekmesine döner. Bağlamsal alanlar ayrı Tab duraklarıdır.
 - **Durum çubuğu, palet rayı ve gizlenen palet şeritleri**: her biri tek Tab durağıdır; ok tuşlarıyla gezilir. Durum düğmesinin menüsü Menü tuşu ya da Shift+F10 ile açılır.
@@ -62,7 +62,7 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 ## Sınırlar
 
-- Şerit özelleştirme penceresi (CUI) yoktur.
+- Şerit düzeni değiştirilemez. Klavye, fare ve sağ tık davranışı `CUI` ile değiştirilir ([cui.md](cui.md)).
 - Harfler dile ve görünen sekmelere bağlıdır; AutoCAD'in harfleriyle aynı değildir ve özelleştirilemez.
 - Tarayıcıda bölgeler arası F6 geçişi tarayıcınındır; paletlere Tab ile girilir.
 - Davranış sahte DOM ile sınanır; ekran okuyucu (NVDA, VoiceOver) ve gerçek %125–200 ölçekle elle deneme yapılmadı.

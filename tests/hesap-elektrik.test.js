@@ -16,19 +16,17 @@ import { riskR1, protectionSelection, sampleInput } from '../src/lightning/risk.
 import { buswayCheck, SAMPLE_TYPES } from '../src/net/busway.js';
 import { electricalReport } from '../src/elreport.js';
 import { overall, judge, given, uncheckedText } from '../src/verdict.js';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { setHost, getHost } from '../src/ext-api.js';
 import { showCalcKind, renderCalc } from '../src/ui/calc-panel.js';
 import { newDevice } from '../src/mvprot.js';
-import { tmpFile } from './_env.js';
+import { hasPdftotext, tmpFile } from './_env.js';
 
 const dv = (o = {}) => ({ no: '1', desc: 'Priz', kind: 'priz', phase: 'L1', P: 2, cos: 0.9, L: 20, cable: 'NYM 3x2,5', S: 2.5, mat: 'Cu', curve: 'B', In: 16, rcd: true, rcdIdn: 30, rcdType: 'A', ...o });
 const pano = (c, o = {}) => ({ ...newPanel(), feeder: { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' }, name: 'P1', supply: 'trafo', Ze: 0.2, Ik3: 5, Icn: 6, circuits: [].concat(c), ...o });
 const satir = (c, o) => { const p = pano(c, o), res = computeProject([p]).get(p.name), row = res.rows[0]; return { p, res, row, st: rowStatus(p, row), issues: rowIssues(p, row) }; };
 const codes = (p) => evaluate({ doc: null, project: { list: [p] } }, { packs: ['panel'] }).findings.map((f) => `${f.code}:${f.severity}`);
-// poppler ya da xpdf pdftotext (ikisi de -enc ve -layout tanır)
-const pdftotextVar = !spawnSync('pdftotext', ['-v'], { stdio: 'ignore' }).error;
 const near = (a, b, r = 1e-9) => assert.ok(Math.abs(a - b) <= Math.abs(b) * r, `${a} ≈ ${b}`);
 
 test('ortak yargı: hiç denetim yoksa ya da biri yapılamadıysa "uygun" değil', () => {
@@ -149,7 +147,7 @@ test('reaktif oran: eksik okuma 0 sayılmaz', () => {
   assert.equal(e.okInd, true); assert.equal(e.okCap, null);
 });
 
-test('hesap raporu: eksik boyda genel sonuç uygun değil; TT panoda TN yazmaz', { skip: !pdftotextVar }, async () => {
+test('hesap raporu: eksik boyda genel sonuç uygun değil; TT panoda TN yazmaz', { skip: !hasPdftotext() }, async () => {
   const metin = async (p) => { const f = tmpFile('hesap-elektrik.pdf'); writeFileSync(f, await electricalReport([p])); return execFileSync('pdftotext', ['-enc', 'UTF-8', '-layout', f, '-']).toString().replace(/\s+/g, ' '); };
   const HEPSI = /Tüm panolar ve devreler için/;
   assert.match(await metin(pano(dv())), HEPSI);

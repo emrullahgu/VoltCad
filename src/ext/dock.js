@@ -4,7 +4,7 @@
 // Komutlar (AutoCAD adı / Türkçe):
 //   CLEANSCREENON / CLEANSCREENOFF (TEMIZEKRAN: aç-kapat)   COMMANDLINE / COMMANDLINEHIDE (KOMUTSATIRI / KOMUTSATIRIGIZLE)
 //   HIDEPALETTES / SHOWPALETTES (PALETGIZLE / PALETGOSTER)  PROPERTIESCLOSE · LAYERCLOSE · TOOLPALETTESCLOSE · ADCCLOSE · QCCLOSE
-//   MODULLER (MODULES)   PALETDUZENI (DOCKRESET: varsayılan düzen)
+//   MODULLER (MODULES)   PALETDUZENI (DOCKRESET: varsayılan düzen)   PALETSAYDAMLIK (PALETTETRANSPARENCY)
 // main.js: app.dock.mount({render}) uygulama hazır olunca çağrılır; showTab dock açıkken app.dock.open'a gider.
 import { registerCommand, registerAction, registerTab, registerInit, registerSysvar, registerMenuItem, getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
@@ -14,6 +14,8 @@ import { createDock } from '../ui/dock/manager.js';
 import { buildCatalog } from '../ui/dock/palettes.js';
 import { renderModules, renderQuickCalc } from '../ui/dock/views.js';
 import { shortcutAction, HOME_ID } from '../ui/dock/model.js';
+import { alphaDialog } from '../ui/dock/alpha.js';
+import { onThemeChange } from '../ui/theme.js';
 import { api as cmdline } from './cmdline.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -78,8 +80,10 @@ def(['BLOCKSPALETTECLOSE', 'BLOKPALETIKAPAT', 'BLOKPALETİKAPAT'], 'blockspalett
 def(['QCCLOSE', 'HIZLIHESAPKAPAT'], 'qcclose', need((d) => d.close('x-quickcalc')));
 def(['MODULLER', 'MODÜLLER', 'MODULES'], 'modules', () => app()?.showTab?.('x-modules'));
 def(['PALETDUZENI', 'PALETDÜZENİ', 'DOCKRESET'], 'dockreset', need((d) => { d.reset(); toast(t('Varsayılan palet düzeni yüklendi')); }));
+def(['PALETSAYDAMLIK', 'PALETTETRANSPARENCY'], 'palettetransparency', need((d) => d.transparency()));
 registerMenuItem({ label: t('Modüller (aramalı liste)'), kbd: 'MODULLER', run: () => getHost()?.editor?.run('MODULLER') });
 registerMenuItem({ label: t('Varsayılan palet düzeni'), kbd: 'PALETDUZENI', run: () => getHost()?.editor?.run('PALETDUZENI') });
+registerMenuItem({ label: t('Palet saydamlığı…'), kbd: 'PALETSAYDAMLIK', run: () => getHost()?.editor?.run('PALETSAYDAMLIK') });
 
 // ---------------------------------------------------------------- sistem değişkenleri (salt okunur, AutoCAD adları)
 const st = (pid) => (D?.on && D.isOpen(pid) ? 1 : 0);
@@ -118,10 +122,12 @@ function mount({ render }) {
     catalog: getCatalog(), render, showMenu, toast, web,
     load: () => { try { return JSON.parse(localStorage.getItem(DOCK_KEY) || 'null'); } catch { return null; } },
     save: (L) => { try { localStorage.setItem(DOCK_KEY, JSON.stringify(L)); } catch { /* yok say */ } },
+    askAlpha: (x) => alphaDialog({ h: getHost().h, openDlg: getHost().openDlg, ...x }),
     cmdLines: () => cmdline.state().lines, openHistory: () => cmdline.openHistory(),
     narrow: (pid) => { A.showTab(pid); document.getElementById('panel').classList.remove('open'); }, // sekme seçilir, çekmece kendiliğinden açılmaz
   });
   D.fit();
+  onThemeChange(() => D.repaint());
   cmdline.onLine = (l) => D.onCmdLine(l);
   const prev = A.onSelection;
   let had = false;

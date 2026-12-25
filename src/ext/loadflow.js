@@ -17,6 +17,8 @@ import { computeProject, KINDS } from '../panel.js';
 import { cableFromRecord } from '../catalog.js';
 import * as CAT from './catalog.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'loadflow';
 let fallback = null;
@@ -150,8 +152,8 @@ export async function exportCsv() {
 }
 
 // ---------------- sekme ----------------
-const WARN = 'color:#c98a00';
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)', unchecked: '#a080e0', dimfail: 'var(--danger)' };
+const WARN = 'color:var(--warn)';
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)', dimfail: 'var(--danger)' };
 const NOTE = () => t('Yük akışı geri/ileri süpürme ile faz bazında (L1, L2, L3, N) karmaşık olarak çözülür. Pano eşzamanlılık katsayısı ks, panel.js ile aynı kabulle baranın giriş dalına uygulanır (devreler tam yükte). 3F yükler üçgen eşdeğeriyle (nötr akımı çekmez), 1F yükler faz-nötr bağlanır. Kablo direnci R(θ) = R20·[1 + α(θ − 20)] (R20: IEC 60228 ya da katalog), reaktans katalogdan ya da pano x alanından alınır; karşılıklı endüktans ve PE/toprak dönüş yolu ihmal edilir. Trafo ve şebeke empedansı c = 1 ile (K düzeltmesiz) alınır; jeneratör ve eviriciler uç gerilimi ayarlı ideal kaynaktır. "ΔU yaklaşık" aynı akım, R ve X ile calc.js biçimindeki doğrusal formüldür; "Σ%e panel.js" pano cetvelindeki (k = 56, ks dahil) değerdir. Sonuçlar tasarım kontrolüdür; ölçüm ve üretici verisi esastır.');
 
 export function render(el) {
@@ -274,10 +276,11 @@ registerReportSection((D, ctx = {}) => {
   const raw = H?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeLoadFlow({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(tOut('Yük akışı hesaplanamadı: {message}', { message: err.message }), 9); return; }
+  try { r = computeLoadFlow({ list: ctx.list, source: ctx.src }); } catch (err) { const msg = tOut('Yük akışı hesaplanamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
   const L = r?.L;
   if (!L) return;
   lfReport(D, L, r.M);
+  sectionErrors(ctx, tOut('Yük akışı'), L.issues, toOut);
 });
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
@@ -290,7 +293,7 @@ export function lfReport(D, L, M, { top = 25 } = {}) {
     [tOut('Yöntem'), tOut('Geri/ileri süpürme, faz (L1, L2, L3, N) bazında karmaşık; göz / paralel kaynak: kırılma noktası yöntemi')],
     [tOut('Yakınsama'), L.converged ? tnOut('{n} iterasyon', L.iterations) : tOut('YAKINSAMADI')],
     [tOut('İletken sıcaklığı'), `θ = ${f(st.thetaVd, 0)} °C (R(θ) = R20·[1 + α(θ − 20)]; R20: ${st.rMode === 'rho' ? 'ρ20/S' : tOut('IEC 60228 / katalog')})`],
-    [tOut('ΔU referansı'), VD_REFS[st.vdRef]],
+    [tOut('ΔU referansı'), toOut(VD_REFS[st.vdRef])],
     [tOut('Eşzamanlılık'), st.diversity ? tOut('pano ks bara girişinde (panel.js ile aynı)') : tOut('uygulanmadı')],
     [tOut('Toplamlar'), tOut('Pyük {Pload} kW, Qyük {Qload} kVAr; kaynak P {Psrc} kW, cos φ {cos}; kayıp (dallar) {Ploss} kW', { Pload: f(tot.Pload, 2), Qload: f(tot.Qload, 2), Psrc: f(tot.Psrc, 2), cos: f(tot.cos, 3), Ploss: f(tot.Ploss, 3) })],
   ], 8.5, 40);
@@ -305,12 +308,12 @@ export function lfReport(D, L, M, { top = 25 } = {}) {
   }
   const nb = [...S.branches.values()].filter((b) => !b.deenergized && b.kind !== 'circuit' && b.kind !== 'incomer' || b.In > 1);
   if (nb.length) D.table([{ t: tOut('Dal'), w: 34 }, { t: 'I1/I2/I3 A', w: 24, align: 'right' }, { t: 'IN A', w: 10, align: 'right' }, { t: 'P kW', w: 10, align: 'right' }, { t: tOut('Kayıp W'), w: 11, align: 'right' }, { t: 'ΔU %', w: 11, align: 'right' }],
-    nb.slice(0, 40).map((b) => [b.name, b.mag.slice(0, 3).map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2), f(b.loss.P, 0), f(Math.max(...b.dU), 2)]), { pt: 7.2 });
+    nb.map((b) => [b.name, b.mag.slice(0, 3).map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2), f(b.loss.P, 0), f(Math.max(...b.dU), 2)]), { pt: 7.2 });
   if (L.comp.length) {
     D.table([{ t: tOut('Kompanzasyon'), w: 24 }, { t: tOut('cos φ önce'), w: 13, align: 'right' }, { t: tOut('Qdevrede kVAr'), w: 15, align: 'right' }, { t: tOut('cos φ sonra'), w: 13, align: 'right' }, { t: tOut('Imax önce→sonra A'), w: 20, align: 'right' }, { t: 'h_r', w: 10, align: 'right' }],
       L.comp.map((c) => [c.name, f(c.cos1, 3), f(c.Qsw, 1), f(c.cos2got, 3), `${f(c.before?.I ? Math.max(...c.before.I) : null, 0)} → ${f(c.after?.I ? Math.max(...c.after.I) : null, 0)}`, f(c.rez?.hr, 2)]), { pt: 7.5 });
   }
-  for (const i of L.issues.filter((x) => x.severity !== 'info').slice(0, 20)) D.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı')}: ${i.text}`, 7.8);
+  for (const i of L.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   D.para(tOut('Kaynaklar: {r20}; {alpha}; {trafo}; {method}.', { r20: REFS.r20, alpha: REFS.alpha, trafo: REFS.trafo, method: REFS.method }), 7.5,
  { color: '0.3 0.3 0.35', gap: 0.4 });
 }

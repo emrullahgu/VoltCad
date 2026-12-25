@@ -533,9 +533,9 @@ test('src/main.js: Electron yolu değişmedi; web çağrı yerleri dosya platfor
   assert.match(main, /async function openDialog\(\) \{\n  if \(desktop\) \{\n    const r = await desktop\.openFile\(undefined, \{ multi: !!EXT\.fileTabs \}\);\n    for \([^\n]* await openAny\(f\.name, f\.data, f\.path\); \}\n    return;\n  \}/); // Ü5.9: çoklu seçim
   // saveBlob / saveDxf: masaüstü dalı önce
   assert.match(main, /async function saveBlob\(name, data, type, filters\) \{\n  if \(desktop\) \{/);
-  // Ü2.5: çizim kaydı src/savedrawing.js'te; masaüstü dalı önce
+  // Ü2.5: çizim kaydı src/savedrawing.js'te; masaüstü dalı önce; ondan önce yalnız hasarlı özgün dosyanın korunması (r6)
   const saver = fs.readFileSync(path.join(ROOT, 'src/savedrawing.js'), 'utf8');
-  assert.match(saver, /async function put\([^\n]*\{\n    const S = st\(\);\n    if \(desktop\) \{\n      if \(path && EXT\.fileTabs\?\.openElsewhere\(path\)\) [^\n]*\n      const expect = [^\n]*\n      const p = await desktop\.saveFile\(/);
+  assert.match(saver, /async function put\([^\n]*\{\n    const S = st\(\);\n    const keep = [^\n]*\n    if \(keep && path && samePath\(path, keep\)\) [^\n]*return null; \}\n    if \(desktop\) \{\n      if \(path && EXT\.fileTabs\?\.openElsewhere\(path\)\) [^\n]*\n      const expect = [^\n]*\n      const p = await desktop\.saveFile\(/);
   // masaüstü açık dosya hazır sinyali (v0.9.0-rc.1) korunur
   assert.match(main, /desktop\?\.onOpenFile\?\.\(\(f\) => openAny\(f\.name, f\.data, f\.path\)\);/);
   assert.match(main, /desktop\?\.rendererReady\?\.\(\);/);

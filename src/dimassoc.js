@@ -32,6 +32,9 @@ export const SNAP_ORDER = ['end', 'mid', 'cen', 'qua', 'nod', 'ins', 'int', 'nea
 export const SNAP_TR = { end: t('uç'), mid: t('orta'), cen: t('merkez'), qua: t('çeyrek'), nod: tc('yakalama', 'nokta'), ins: t('ekleme'), int: t('kesişim'), nea: t('yakın') };
 
 // ============================================================ ölçü yuvaları
+/** Alanlar arası ölçü (kâğıtta ölçü, pencerede model noktası): src/layout/transdim.js doldurur */
+export const TRANS = { find: null, resolve: null, scale: null };
+
 /** Ölçünün tür anahtarı; null: desteklenmez */
 export function dimKind(e) {
   if (e?.type !== 'DIMENSION' || !e._native || e._xf) return null;
@@ -195,6 +198,7 @@ function intersections(e1, e2) {
 export function uidIndex(doc) {
   const m = new Map();
   for (const it of doc.items.values()) if (it.e?.uid) m.set(it.e.uid, it);
+  m.doc = doc;
   return m;
 }
 
@@ -207,6 +211,7 @@ export function uidIndex(doc) {
  */
 export function resolveRef(ref, byUid, prev = null) {
   if (!ref?.u) return null;
+  if (ref.v) return TRANS.resolve?.(ref, byUid?.doc, prev) || null;
   const it = byUid.get(ref.u);
   if (!it?.e) return null;
   const e = it.e;
@@ -301,6 +306,8 @@ export function associateDim(doc, e, o = {}) {
     if (!pt) return null;
     return stripD(findRefAt(doc, pt, { tol: o.tol, exclude: o.exclude, obj: !!sl.obj, radius: sl.obj && !o.points?.[i] ? e.radius : null }));
   });
+  const x = r.every(Boolean) ? null : TRANS.find?.(doc, e, slots.map((sl, i) => o.points?.[i] || xy(e[sl.key])), o.tol);
+  if (x) return { v: 1, r: x };
   return r.some(Boolean) ? { v: 1, r } : null;
 }
 
@@ -330,7 +337,7 @@ export function recomputeDim(e, byUid, o = {}) {
     if (!ref) return;
     if (ref.k) { broken++; return; }
     const gone = o.deleted && (o.deleted.has(ref.u) || (ref.u2 && o.deleted.has(ref.u2)));
-    const res = gone ? null : resolveRef(ref, byUid, oldP[i]);
+    const res = gone ? null : (o.resolve || resolveRef)(ref, byUid, oldP[i]);
     if (!res) { ref.k = 1; broken++; return; }
     newP[i] = res.p;
     if (sl.obj && res.r != null) radius = res.r;
@@ -429,7 +436,11 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
     if (!isAssocCapable(it.e)) { if (had) { delete c.after._dassoc; delete it.e._dassoc; } continue; }
     if (had && consistentAssoc(doc, it.e, idx())) continue;
     const a = mode >= 2 ? associateDim(doc, it.e, { exclude: new Set([c.id]) }) : null;
-    if (a) { c.after._dassoc = clone(a); it.e._dassoc = a; } else if (had) { delete c.after._dassoc; delete it.e._dassoc; }
+    if (a) {
+      const was = c.after._dassoc;
+      c.after._dassoc = clone(a); it.e._dassoc = a;
+      if (a.r[0]?.v) { TRANS.scale(c.after, was); if (it.e !== c.after) { it.e._lfac = c.after._lfac; it.e._dassoc = clone(c.after._dassoc); } doc._build?.(it); } // gösterilen değer model uzunluğu
+    } else if (had) { delete c.after._dassoc; delete it.e._dassoc; }
   }
   // (2) dokunulan nesneler
   const touched = new Map(); // uid → silindi mi
@@ -480,6 +491,7 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
     let base = it.e;
     if (self && !hit && JSON.stringify(self.before._dassoc ?? null) !== JSON.stringify(base._dassoc ?? null)) return; // ilişki bu adımda açıkça değişti (DIMREASSOCIATE)
     if (self && !hit) {
+      if (a.r.some((r) => r?.v) && consistentAssoc(doc, base, idx())) return; // penceresiyle birlikte taşındı
       // ölçü geometrisinden bağımsız düzenlendi: konumu değişen yuvaların ilişkisi kalkar (yazı/çizgi konumu serbest)
       const slots = dimSlots(base), na = clone(a);
       let n = 0;
@@ -488,6 +500,7 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
         if (na.r[i] && p0 && p1 && dist(p0, p1) > pointTol(p0, 1e-9)) { na.r[i] = null; n++; }
       });
       if (!n) return;
+      if (a.r.some((r) => r?.v)) na.r = [];
       const after = clone(base);
       if (na.r.some(Boolean)) after._dassoc = na; else delete after._dassoc;
       out.push({ id: it.id, before: clone(base), after });
@@ -533,10 +546,13 @@ export function reassociateIds(doc, ids, { picks = null, tol = null } = {}) {
       failed++;
       return old[i] && !old[i].k ? old[i] : null;
     });
+    const x = r.every(Boolean) || pk?.includes?.('skip') ? null : TRANS.find?.(doc, e, slots.map((sl, i) => (Array.isArray(pk?.[i]) ? pk[i] : xy(e[sl.key]))), pk ? tol : null);
+    if (x) { linked += x.length - r.filter(Boolean).length; failed -= x.length - r.filter(Boolean).length; r.splice(0, r.length, ...x); }
     const after = clone(e);
     if (r.some(Boolean)) after._dassoc = { v: 1, r }; else delete after._dassoc;
     // seçilen nokta ölçünün noktasından farklıysa ölçü yeni noktaya taşınır (AutoCAD DIMREASSOCIATE gibi)
     if (after._dassoc) {
+      if (x) TRANS.scale(after, e._dassoc);
       const byUid = uidIndex(doc);
       const rc = recomputeDim(after, byUid);
       if (rc) Object.assign(after, rc.after);
@@ -582,7 +598,7 @@ export function assocSummary(e) {
 // JSON yalnız ASCII'dir (ASCII dışı karakter \uXXXX): DXF yazıcısı ASCII dışını \U+XXXX'e (7 karakter) genişletir ve
 // 255'i aşan XDATA dizgisini atar (dxfcompat.js xdataPairs); parça uzunluğu ancak böyle yazılan uzunluğa eşit olur.
 export const DASSOC_XKEYS = ['_dassoc0', '_dassoc1', '_dassoc2', '_dassoc3', '_dassoc4', '_dassoc5', '_dassoc6', '_dassoc7'];
-const NATIVE_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_dsep', '_lfac', '_suffix', '_tick', '_aprec', '_dimGap', '_dv', '_obl', '_txtRot', '_insp', '_brk', '_jog'];
+const NATIVE_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_dsep', '_lfac', '_suffix', '_tick', '_aprec', '_dimGap', '_dv', '_obl', '_txtRot', '_insp', '_brk', '_jog', '_ordA'];
 const CH = 240;
 /** JSON.stringify, ASCII dışı karakterler \uXXXX kaçışıyla (JSON.parse aynen çözer) */
 export const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));

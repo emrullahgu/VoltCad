@@ -7,6 +7,7 @@ import { curveOf, nearestParam, nurbsOf } from '../src/curves.js';
 import { fitSpline } from '../src/cmdgeom.js';
 import { cvForm, deletePoint, editPoints } from '../src/splineedit.js';
 import { applyGripOption } from '../src/grips.js';
+import { CadDocument } from '../src/document.js';
 import { newId } from '../src/editor.js';
 import { CommandEngine } from '../src/cmdengine.js';
 import { setHost } from '../src/ext-api.js';
@@ -129,4 +130,51 @@ test('bölünen nesneye bağlı ölçü: hiçbir başvurusu değişmediyse kayda
   assert.ok(!op.changes.some((c) => c.id === d1), 'değişmeyen ölçü'); assert.ok(op.changes.some((c) => c.id === d2), 'öteki parçaya bağlanan ölçü');
   let n = 0; assert.deepEqual(dimAssocAfterCommit(doc, op.changes.filter((c) => c.id !== d2), { onRegen: (k) => { n += k; } }).filter((c) => c.id === d1), []); assert.equal(n, 0);
   assert.equal(check(doc), null);
+});
+
+const kotuUzaklik = (e, r, d) => { // sonucun kaynağa uzaklığının d'den en büyük sapması (sıklaştırılmış kaynak)
+  const C = curveOf(e), R = curveOf(r); let m = 0;
+  for (let i = 0; i <= 150; i++) { const [x, y] = R.ev(R.t0 + ((R.t1 - R.t0) * i) / 150); m = Math.max(m, Math.abs(nearestParam(C, x, y, 400).d - d)); }
+  return m;
+};
+/** Bir köşesi keskin kapalı eğri: köşe 0'da, eğri sağa doğru şişer. a: köşedeki yarım açı (a > 90°: köşe içeri bakar) */
+const koseli = (a, ox = 0, oy = 0, rot = 0) => {
+  const P = [[0, 0], [60 * Math.cos(a), 60 * Math.sin(a)], [90, 70], [140, 0], [90, -70], [60 * Math.cos(a), -60 * Math.sin(a)], [0, 0]], c = Math.cos(rot), s = Math.sin(rot);
+  return { type: 'SPLINE', layer: '0', colorIndex: 1, flag: 9, degree: 3, knots: [0, 0, 0, 0, 1, 2, 3, 4, 4, 4, 4], weights: P.map(() => 1), fitPoints: [], numberOfFitPoints: 0, controlPoints: P.map(([x, y]) => ({ x: ox + x * c - y * s, y: oy + x * s + y * c, z: 0 })) };
+};
+test('ÖTELE: başlangıcında keskin köşe olan kapalı spline köşeyi kesmez; içe ve dışa, köşenin iki türünde', () => {
+  const bad = [];
+  for (const [ox, oy] of [[0, 0], [-3e6, 7e6]]) for (const deg of [40, 75, 89.9, 100, 125, 150]) for (const rot of [ox ? 1 : 0]) for (const d of [1, 10]) for (const pt of [[100, 0], [400, 300], [2, 0], [-2, 0]]) {
+    const e = koseli((deg * Math.PI) / 180, ox, oy, rot), q = [ox + pt[0] * Math.cos(rot) - pt[1] * Math.sin(rot), oy + pt[0] * Math.sin(rot) + pt[1] * Math.cos(rot)];
+    const R = offsetEntities(e, d, ...q), m = `${deg}° d=${d} @${ox} ${pt} rot=${rot}`;
+    if (R.length !== 1 || !(R[0].flag & 1)) { bad.push(`${m}: ${R.length} parça, kapalı ${R[0]?.flag & 1}`); continue; }
+    const g = kotuUzaklik(e, R[0], d); if (g > 0.01 * d) bad.push(`${m}: sapma ${g.toPrecision(3)}`);
+    const inside = pt[0] > 0 && pt[0] < 200, w = (z) => Math.max(...z.map((v) => v[0] * Math.cos(rot) + v[1] * Math.sin(rot))), S = (z) => { const C = curveOf(z); return Array.from({ length: 200 }, (_, i) => C.ev(C.t0 + ((C.t1 - C.t0) * i) / 199).map((v, k) => v - (k ? oy : ox))); };
+    if ((w(S(R[0])) < w(S(e))) !== inside) bad.push(`${m}: ters taraf`);
+  }
+  assert.deepEqual(bad, []);
+});
+test('ÖTELE: 1. dereceden kapalı spline (dikdörtgen) köşelerde bel vermez', () => {
+  const P = [[0, 0], [60, 0], [60, 40], [0, 40], [0, 0]].map(xyz), e = { type: 'SPLINE', layer: '0', colorIndex: 1, flag: 9, degree: 1, knots: [0, 0, 1, 2, 3, 4, 4], controlPoints: P, weights: P.map(() => 1), fitPoints: [], numberOfFitPoints: 0 };
+  for (const d of [1, 3, 5, 12]) {
+    const r = offsetEntities(e, d, 30, 20), C = curveOf(r[0]);
+    assert.equal(r.length, 1);
+    for (let i = 0; i <= 2000; i++) { const [x, y] = C.ev(C.t0 + ((C.t1 - C.t0) * i) / 2000); assert.ok(Math.abs(Math.min(x, 60 - x, y, 40 - y) - d) < 2e-3 * d, `d=${d} ${x},${y}`); }
+  }
+});
+test('ÖTELE: köşesi eğrinin ortasında da olan spline (tam katlı düğüm) parça parça ötelenir; sonuç kayıttan sonra aynıdır', async () => {
+  const [{ LibreDwg, Dwg_File_Type, Dwg_Object_Type }, { parseDrawing }, { writeDxf2004 }, { fileURLToPath }] = await Promise.all([import('@mlightcad/libredwg-web'), import('../src/parsecore.js'), import('../src/dxf2004.js'), import('node:url')]);
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+  const reopen = (doc) => { const b = Buffer.from(writeDxf2004(doc)), d = new CadDocument(); d.load(parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, 'x.dxf', b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), 'x'); return d; };
+  const P = [[0, 0], [20, 60], [70, 70], [90, 10], [140, 40], [150, -60], [60, -80], [20, -50], [0, 0]].map(xyz);
+  const src = (flag, C) => ({ type: 'SPLINE', layer: '0', colorIndex: 1, flag, degree: 3, knots: [0, 0, 0, 0, 1, 1, 1, 2, 3, ...Array(4).fill(4)], controlPoints: C, weights: C.map(() => 1), fitPoints: [], numberOfFitPoints: 0 });
+  for (const e of [src(9, P), src(8, [...P.slice(0, -1), xyz([-20, -90])])]) for (const d of [1, 8]) for (const pt of [[70, 0], [300, 300]]) {
+    const r = offsetEntities(e, d, ...pt), m = `${e.flag} ${d} ${pt}`;
+    assert.equal(r.length, 1, m); assert.equal(r[0].flag & 1, e.flag & 1, m);
+    assert.ok(kotuUzaklik(e, r[0], d) < 0.02 * d, m);
+    if (d === 1) continue;
+    const D = new CadDocument(); D.addEntities('x', [r[0]]);
+    const s = [...reopen(D).items.values()].map((i) => i.e).find((x) => x.type === 'SPLINE');
+    assert.equal(s.flag & 1, e.flag & 1); assert.ok(kotuUzaklik(e, s, d) < 0.02 * d, `${m} kayıttan sonra`);
+  }
 });

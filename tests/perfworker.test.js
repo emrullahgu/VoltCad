@@ -435,8 +435,8 @@ test('XATTACH vb. ayrıştırmalar işçiden geometri istemez; yalnız openBuffe
   assert.ok(src.includes('function parse(name, buffer, geom = 0)'), 'parse varsayılanı: geometri yok');
   assert.ok(src.includes('postMessage({ id, name, buffer, geom }'));
   assert.equal(src.split('geomWorkerEnabled()').length - 1, 1, 'geomWorkerEnabled yalnız openBuffer çağrısında');
-  const ob = src.indexOf('async function openBuffer');
-  assert.ok(ob >= 0 && src.indexOf('await parse(name, buffer, geomWorkerEnabled())', ob) - ob < 600, 'openBuffer geometri ister');
+  const ob = src.indexOf('async function loadBuffer');
+  assert.ok(ob >= 0 && src.indexOf('await parse(name, buffer, geomWorkerEnabled())', ob) - ob < 900, 'openBuffer geometri ister');
   assert.ok(src.includes('await parse(f.name, f.data)'), 'XATTACH: geometrisiz ayrıştırma');
 });
 

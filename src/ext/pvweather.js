@@ -9,6 +9,7 @@ import { parseWeather, weatherSummary, packWeather, unpackWeather } from '../pv/
 import { parseHorizon, manualHorizon, packHorizon, unpackHorizon, skyViewFactor } from '../pv/horizon.js';
 import { poaSeries } from '../pv/transpose.js';
 import { t, fmtNum } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'pvweather';
 let fallback = null;
@@ -68,10 +69,10 @@ export function addWeatherText(text, name = '', opts = {}) {
   const s = pvwStore();
   const data = packWeather(w), fp = fingerprint(data);
   let set = s.sets.find((x) => fingerprint(x.data) === fp);
-  if (set) { set.data = data; set.name = w.meta.name || name || set.id; set.added = new Date().toISOString().slice(0, 10); }
+  if (set) { set.data = data; set.name = w.meta.name || name || set.id; set.added = todayIso(); }
   else {
     const id = `iv-${(s.seq = (+s.seq || 0) + 1)}`;
-    set = { id, name: w.meta.name || name || id, data, horizon: null, added: new Date().toISOString().slice(0, 10) };
+    set = { id, name: w.meta.name || name || id, data, horizon: null, added: todayIso() };
     s.sets.push(set);
   }
   s.cur = set.id;

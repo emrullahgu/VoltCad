@@ -123,7 +123,7 @@ test('fiyat farkı ve kesinti şablon motoru: kullanıcı katsayılarıyla aritm
   const t2 = normalizeTemplate({ esc: { on: true, B: null, terms: [{ key: 'X', weight: 0.5, base: 100 }] } });
   const ic2 = computeIcmal(t2, computeQuantities(c, normalizePeriods([{ no: 1, esc: { idx: { X: 120 } }, cum: { [c.items[0].id]: 10 } }]))).rows[0];
   const w = ic2.warnings.join('\n');
-  assert.match(w, /ağırlıkları toplamı 0\.5/);
+  assert.match(w, /ağırlıkları toplamı 0,5/);
   assert.match(w, /B katsayısı/);
   assert.match(w, /KDV oranı girilmemiş/);
   near(ic2.now.esc, 0);

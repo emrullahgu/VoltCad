@@ -13,6 +13,8 @@ import { dguvAssess, dcDoan, defaultDguvSettings, upgradeDguvSettings, DGUV_REV 
 import { tripModel } from '../tcc/devices.js';
 import { deviceTime } from '../mvprot.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
+import { csvRow, csvCellQ } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 export const STATE_VERSION = 1;
 export const PROT_SOURCES = { manual: t('Elle süre'), tcc: t('TCC cihazı (en geç açma eğrisi)'), mvprot: t('OG koruma rölesi / sigortası') };
@@ -285,8 +287,7 @@ export function resultRows(R, { out = false } = {}) {
 /** CSV (; ayraçlı, UTF-8 BOM) */
 export function arcCsv(R, { title = null } = {}) {
   title = title ?? tOut('VoltCAD ark parlaması çalışması (IEEE 1584-2018)');
-  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [cell(title), resultColsOut().map(cell).join(';'), ...resultRows(R, { out: true }).map((r) => r.map(cell).join(';'))];
-  if (R.issues.length) { lines.push(''); lines.push(cell(tOut('Bulgular'))); for (const i of R.issues) lines.push([i.severity, i.code, i.textOut ?? i.text].map(cell).join(';')); }
+  const lines = [csvCellQ(title), csvRow(resultColsOut(), csvCellQ), ...resultRows(R, { out: true }).map((r) => csvRow(r, csvCellQ))];
+  if (R.issues.length) { lines.push(''); lines.push(csvCellQ(tOut('Bulgular'))); for (const i of R.issues) lines.push(csvRow([i.severity, i.code, i.textOut ?? toOut(i.text)], csvCellQ)); }
   return '﻿' + lines.join('\r\n');
 }

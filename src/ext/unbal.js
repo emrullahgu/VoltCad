@@ -18,6 +18,8 @@ import { normalizeUbSettings, unbalCsv, UB_DEFAULTS, UB_RULES, UB_REFS, XF_CONNS
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { commitNet } from './netmodel.js';
 import { t, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'unbal';
 let fallback = null;
@@ -161,7 +163,7 @@ if (!getPack(PACK.id)) registerPack(PACK);
 function refreshRules() { try { if (RULES_STATE?.everRun) runRuleCheck({ quiet: true }); } catch (err) { console.warn('Kural denetimi', err); } }
 
 // ---------------- sekme ----------------
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)' };
 const NOTE = t('Radyal ağ abc faz koordinatlarında ileri-geri süpürmeyle çözülür. Hat tanımı verilmeyen dallar mevcut yük akışıyla aynı modeldedir (faz ve nötr kablo R/X, açık nötr, karşılıklı endüktans yok) — dengeli yükte iki hesap aynı sonucu verir. Havai hat geometrisi ve eş merkezli nötrlü kablo değiştirilmiş Carson denklemleri + Kron indirgemesiyle (nötr her iki uçta topraklı), simetrili bileşen verisi tam çaprazlanmış hat kabulüyle faz matrisine çevrilir. VUF = |V2|/|V1| faz-faz gerilimlerinden hesaplanır. Gözlü ağ, birden fazla paralel kaynak ve otomatik kademe ayarı aşama 2 (Dalga 4) kapsamındadır. Sonuçlar tasarım kontrolüdür; ölçüm ve şebeke işletmecisi verisi esastır.');
 
 export function render(el) {
@@ -293,8 +295,8 @@ registerReportSection((D, ctx = {}) => {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeUnbal({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(tOut('Dengesiz akış hesaplanamadı: {message}', { message: err.message }), 9); return; }
-  if (r?.U?.S) ubReport(D, r.U, r.M);
+  try { r = computeUnbal({ list: ctx.list, source: ctx.src }); } catch (err) { const msg = tOut('Dengesiz akış hesaplanamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
+  if (r?.U?.S) { ubReport(D, r.U, r.M); sectionErrors(ctx, tOut('Dengesiz akış'), r.U.issues, toOut); }
 });
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
@@ -315,6 +317,6 @@ export function ubReport(D, U, M) {
   const brs = [...S.branches.values()].filter((b) => !b.deenergized && b.kind !== 'switch').sort((a, b) => (b.In ?? 0) - (a.In ?? 0)).slice(0, 30);
   if (brs.length) D.table([{ t: tOut('Dal'), w: 34 }, { t: 'Ia/Ib/Ic A', w: 26, align: 'right' }, { t: 'IN A', w: 12, align: 'right' }, { t: 'P kW', w: 12, align: 'right' }],
     brs.map((b) => [b.name, b.mag.map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2)]), { pt: 7.2 });
-  for (const i of U.issues.filter((x) => x.severity !== 'info').slice(0, 20)) D.para(i.severity === 'error' ? tOut('Hata: {v}', { v: i.text }) : tOut('Uyarı: {v}', { v: i.text }), 7.8);
+  for (const i of U.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {v}', { v: toOut(i.text) }) : tOut('Uyarı: {v}', { v: toOut(i.text) }), 7.8);
   D.para(tOut('Kaynaklar: {v}.', { v: `${UB_REFS.method}; ${UB_REFS.carson}; ${UB_REFS.vuf}` }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

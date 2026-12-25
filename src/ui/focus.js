@@ -13,6 +13,16 @@ if (HAS_DOM && window.addEventListener && document.addEventListener) {
   window.addEventListener('blur', () => { away = { el: document.activeElement, was: keyFocus }; }); // Alt+Tab dönüşünde aynı öğe eski türünü korur
 }
 const CONTROL = 'button, summary, a, [role="button"], [role="tab"], [role="menuitem"]';
+/**
+ * Pencere fareyle kapatılınca tarayıcı odağı önceki yazı alanına (komut satırı) geri verir ama imleci orada kurmaz:
+ * alan odakta görünür, yazılan harfler kaybolur. Seçim aynı yere yeniden yazılınca imleç alana döner.
+ */
+export function restoreCaret(el) {
+  if (!el?.matches?.('input, textarea') || el.selectionStart == null) return false; // number vb. alanlarda seçim yoktur
+  el.setSelectionRange(el.selectionStart, el.selectionEnd, el.selectionDirection || 'none');
+  return true;
+}
+if (HAS_DOM && document.addEventListener) document.addEventListener('close', () => restoreCaret(document.activeElement), true); // 'close' köpürmez: yakalama evresi
 /** Ctrl ve ⌘ basılı değil (Alt olabilir: tuş ipuçlarında Alt basılı tutulabilir) */
 export const noCtrl = (e) => !e.ctrlKey && !e.metaKey;
 /** Ctrl, ⌘ ve Alt basılı değil: gezinme tuşları değiştiricili basışı uygulama kısayollarına bırakır */
@@ -236,7 +246,7 @@ export function installDialogKeys(dlg) {
     const type = f.getAttribute('type');
     if (['file', 'button', 'submit', 'reset', 'color', 'image'].includes(type)) return; // Enter bu öğelerin kendi işini yapar
     e.preventDefault();
-    if (f.getAttribute('aria-expanded') === 'true') return;
+    if (e.repeat || f.getAttribute('aria-expanded') === 'true') return; // pencereyi açan Enter basılı kalınca pencere yanıtlanmasın
     // pencerenin düğme satırı sonuncudur; içerideki bölümlerin birincil düğmelerine basılmaz
     const main = () => [...([...dlg.querySelectorAll('.actions')].at(-1)?.querySelectorAll('.btn.primary') || [])].at(-1), first = main();
     // tabloda satır doldururken, arama kutusunda ve yalnız "Kapat" olan pencerede Enter pencereyi kapatmaz

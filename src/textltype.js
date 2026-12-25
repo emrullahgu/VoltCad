@@ -192,7 +192,7 @@ export function ltypeDef(lt) {
       if (flag & 6) {
         Object.assign(o, { shape: p.shapeNumber | 0, s: Number(p.scale) || 0, r: Number(p.rotation) || 0, x: Number(p.offsetX) || 0, y: Number(p.offsetY) || 0 });
         if (p.styleName) o.style = p.styleName;
-        if (flag & 2) o.text = String(p.text ?? '');
+        if (flag & 2) o.text = String(p.text ?? '').replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))); // r6: DXF kaçışı
       }
       return o;
     });

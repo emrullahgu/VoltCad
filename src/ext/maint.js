@@ -8,6 +8,7 @@ import {
   DEFAULT_INPUT, ENV_LABELS, DIST_LABELS, SAMPLE_LABEL, LIMITS,
 } from '../light/maintenance.js';
 import { t, tn, tOut } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'maint';
 const f3 = (v, d = 3) => (Number.isFinite(+v) ? (+v).toFixed(d).replace('.', ',') : '—');
@@ -172,7 +173,7 @@ export function openMfDialog(ctx = {}) {
     const record = () => {
       if (!res) return;
       S.input = { ...inp }; S.last = { ...res, FC: fc?.FC ?? 1, FClinear: fc?.FClinear, FCapprox: fc?.FCapprox, cic: !!fc?.cic, p0: fc?.p0 ?? 0,
-        lines: explainLines(res, fc, f3), tablesLabel: T.label || '', verified: !!T.verified, date: new Date().toISOString().slice(0, 10), source: ctx.source || '' };
+        lines: explainLines(res, fc, f3), tablesLabel: T.label || '', verified: !!T.verified, date: todayIso(), source: ctx.source || '' };
       save();
     };
     const applyBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => { if (!res) return; record(); finish(res.MFdesign); } }, t('Uygula'));

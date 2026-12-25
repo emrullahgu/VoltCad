@@ -11,9 +11,11 @@
 // PDF/A uygunluğu iddia edilmez (bkz. src/pdfmerge.js).
 
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
-import { PdfDoc, textW } from './pdfdoc.js';
+import { PdfDoc } from './pdfdoc.js';
 import { mergePdfs, parsePdf } from './pdfmerge.js';
-import { tOut, N_ } from './i18n.js';
+import { tOut, N_, fmtNumOut } from './i18n.js';
+import { csvRow } from './csvout.js';
+import { dateOut } from './i18nout.js';
 
 export const PACK_SCHEMA = 'voltcad.projepaket/1';
 
@@ -70,11 +72,11 @@ export function placeFiles(files) {
     taken.add(`${dir}/${name}`.toLowerCase());
     const bytes = toBytes(f.data);
     const isPdf = bytes.length > 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
-    return { path: `${dir}/${name}`, dir, name, section: sec, title: String(f.title || name).slice(0, 160), mime: f.mime || '', kind: kindOf({ name, mime: f.mime }), bytes, isPdf };
+    return { path: `${dir}/${name}`, dir, name, section: sec, title: String(f.title || name), mime: f.mime || '', kind: kindOf({ name, mime: f.mime }), bytes, isPdf };
   });
 }
 
-const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(0)} kB` : `${n} B`);
+const fmtSize = (n) => (n >= 1048576 ? `${fmtNumOut(n / 1048576, 1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(0)} kB` : `${n} B`);
 
 /** Dizin satırları (pages: birleşik PDF'teki sayfa aralığı, yoksa PDF'in kendi sayfa sayısı) */
 export function indexRows(placed, { starts = null } = {}) {
@@ -86,11 +88,10 @@ export function indexRows(placed, { starts = null } = {}) {
 
 /** Dizin CSV'si (; ayraçlı, BOM'lu) */
 export function indexCsv(rows, meta = {}) {
-  const esc = (c) => (/[;"\n]/.test(String(c ?? '')) ? `"${String(c).replace(/"/g, '""')}"` : String(c ?? ''));
   const head = [tOut('No'), tOut('Bölüm'), tOut('Dosya'), tOut('Başlık'), tOut('Tür'), tOut('Sayfa'), tOut('Birleşik PDF sayfaları'), tOut('Boyut (bayt)'), 'SHA-256'];
-  const lines = [[tOut('Proje'), meta.project || ''], [tOut('Tarih'), meta.date || ''], [], head,
+  const lines = [[tOut('Proje'), meta.project || ''], [tOut('Tarih'), dateOut(meta.date)], [], head,
     ...rows.map((r) => [r.no, r.sectionLabel, r.path, r.title, r.kind, r.pages ?? '', r.from ? `${r.from}–${r.to}` : '', r.size, r.sha256 || ''])];
-  return '\ufeff' + lines.map((l) => l.map(esc).join(';')).join('\r\n') + '\r\n';
+  return '\ufeff' + lines.map((l) => csvRow(l)).join('\r\n') + '\r\n';
 }
 
 /** manifest.json nesnesi */
@@ -108,13 +109,7 @@ export function manifest(meta, rows, { combined = null } = {}) {
 
 // ---------------------------------------------------------------- dizin PDF'i (elle yerleşim: bağlantı dikdörtgenleri bilinir)
 const PT = 72 / 25.4;
-const W = 210, H = 297, ML = 18, MR = 15, MT = 20, MB = 20, ROW = 6.2;
-function fit(s, pt, maxW, bold = false) {
-  let x = String(s ?? '');
-  if (textW(x, pt, bold) <= maxW) return x;
-  while (x.length > 1 && textW(x + '…', pt, bold) > maxW) x = x.slice(0, -1);
-  return x + '…';
-}
+const W = 210, H = 297, ML = 18, MR = 15, MT = 20, MB = 20;
 
 /**
  * Kapak + dizin + revizyon listesi PDF'i.
@@ -133,7 +128,7 @@ export async function buildIndexPdf(meta, rows, revisions = [], o = {}) {
   D.para(meta.project || tOut('(proje adı girilmedi)'), 16, { bold: true, gap: 10 });
   D.kv([
     [tOut('Yer / ada-parsel'), meta.location || '—'], [tOut('Yapı sahibi / işveren'), meta.owner || '—'], [tOut('Hazırlayan'), meta.author || '—'],
-    [tOut('Tarih'), meta.date || '—'], [tOut('Son revizyon'), meta.revision || '—'], [tOut('Dosya sayısı'), String(rows.length)],
+    [tOut('Tarih'), dateOut(meta.date) || '—'], [tOut('Son revizyon'), meta.revision || '—'], [tOut('Dosya sayısı'), String(rows.length)],
   ], 10.5, 55);
   if (meta.note) D.para(meta.note, 10);
   D.space(6);
@@ -142,37 +137,18 @@ export async function buildIndexPdf(meta, rows, revisions = [], o = {}) {
   D.newPage();
   D.heading(tOut('Dizin'), 1);
   const cols = [{ t: tOut('No'), w: 9 }, { t: tOut('Bölüm'), w: 30 }, { t: tOut('Başlık / dosya'), w: 95 }, { t: tOut('Tür'), w: 13 }, { t: tOut('Sayfa'), w: 30 }];
-  const cw = W - ML - MR, k = cw / cols.reduce((s, c) => s + c.w, 0);
-  const ws = cols.map((c) => c.w * k);
-  const drawHead = () => {
-    D.rect(ML, D.y - ROW, cw, ROW, '0.86 0.9 0.96');
-    let x = ML;
-    cols.forEach((c, i) => { D.text(x + 1.2, D.y - ROW + 1.9, c.t, 8, { bold: true }); x += ws[i]; });
-    D.y -= ROW;
-  };
-  drawHead();
-  let lastSec = null;
-  for (const r of rows) {
-    const h2 = ROW * 1.65;
-    if (D.y - h2 < MB + 8) { D.newPage(); drawHead(); }
-    if (r.section !== lastSec) { lastSec = r.section; }
-    const top = D.y;
-    if (r.no % 2 === 0) D.rect(ML, top - h2, cw, h2, '0.97 0.975 0.98');
-    let x = ML;
+  const data = rows.map((r) => {
     const pages = r.from ? (r.to > r.from ? `${r.from}–${r.to}` : String(r.from)) : r.pages ? tOut('{n} s.', { n: r.pages }) : '—';
-    const cells = [String(r.no), r.sectionLabel, null, r.kind, pages];
-    cells.forEach((c, i) => {
-      if (i === 2) {
-        D.text(x + 1.2, top - 3.6, fit(r.title, 8.5, ws[i] - 2.4, true), 8.5, { bold: true, color: r.from ? '0.05 0.25 0.6' : null });
-        D.text(x + 1.2, top - 7.6, fit(r.path + '  ·  ' + fmtSize(r.size), 7, ws[i] - 2.4), 7, { color: '0.4 0.4 0.45' });
-      } else D.text(x + 1.2, top - 4.2, fit(c, 8, ws[i] - 2.4), 8);
-      x += ws[i];
-    });
-    D.line(ML, top - h2, ML + cw, top - h2, 0.12);
-    if (r.from) links.push({ page: D.pageIndex, rect: [ML * PT, (top - h2) * PT, (ML + cw) * PT, top * PT], dest: r.from - 1, row: r.no });
-    D.y -= h2;
-  }
-  D.space(4);
+    return {
+      cells: [String(r.no), r.sectionLabel, `${r.title}\n${r.path}  ·  ${fmtSize(r.size)}`, r.kind, pages],
+      colors: [null, null, r.from ? '0.05 0.25 0.6' : null],
+    };
+  });
+  // Sayfa aralıklarının değişmesi dizinin sayfa sayısını değiştirmesin.
+  D.table(cols, data, { pt: 8, fixed: true, onPart(i, page, rect) {
+    const r = rows[i];
+    if (r.from) links.push({ page, rect: rect.map((v) => v * PT), dest: r.from - 1, row: r.no });
+  } });
   if (rows.some((r) => r.from)) D.para(tOut('Sayfa numaraları birleşik PDF içindir; satıra tıklayınca ilgili sayfaya gidilir.'), 8, { color: '0.4 0.4 0.45' });
   else D.para(tOut('Dosyalar ZIP paketinde yukarıdaki klasörlerdedir.'), 8, { color: '0.4 0.4 0.45' });
   // revizyonlar
@@ -180,7 +156,7 @@ export async function buildIndexPdf(meta, rows, revisions = [], o = {}) {
   D.heading(tOut('Revizyon listesi'), 2);
   if (revs.length) {
     D.table([{ t: tOut('Rev.'), w: 12 }, { t: tOut('Tarih'), w: 22 }, { t: tOut('Açıklama'), w: 70 }, { t: tOut('Hazırlayan'), w: 28 }, { t: tOut('Kontrol'), w: 26 }, { t: tOut('Onay'), w: 22 }],
-      revs.map((r) => [r.rev, r.date, r.desc, r.by, r.checked, r.approved].map((v) => String(v ?? ''))), { pt: 8 });
+      revs.map((r) => [r.rev, dateOut(r.date), r.desc, r.by, r.checked, r.approved].map((v) => String(v ?? ''))), { pt: 8 });
   } else D.para(tOut('Revizyon kaydı yok (REVIZYON komutuyla eklenir).'), 9);
   const bytes = await D.build();
   return { bytes, pageCount: D.pages.length, links };

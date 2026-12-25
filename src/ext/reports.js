@@ -11,16 +11,17 @@
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, extData, getHost, registry } from '../ext-api.js';
 import {
   parseVform, vformText, buildReport, composeBook, bookPdf, reportsXlsx, reportCsv, reportLayouts, isReportLayoutName, isGeneratedReportLayout,
-  revisionsFromTable, normalizeRevision, tableReport, layoutWindow, paperFor, SOURCES, reportTable,
+  revisionsFromTable, normalizeRevision, tableReport, SOURCES, reportTable,
 } from '../reports.js';
 import { readWorkbook, parseCsv, XLSX_MIME } from '../xlsx.js';
 import { fieldEnv } from '../fields.js';
 import { decodeBytes } from '../prices.js';
 import { ensureData } from '../projstruct.js';
-import { plotPages } from '../pdf.js';
 import { layoutPage } from '../plot/layoutpage.js';
+import { plotBookPages } from '../plot/bookfont.js';
 import { lookup as catalogLookup } from './catalog.js';
 import { t, tn } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'reports';
 
@@ -102,7 +103,7 @@ async function drawingsFor(H) {
   const data = ensureData(md);
   const pages = ls.map((L) => layoutPage(md, L));
   const drawings = ls.map((L) => { const m = data.sheets?.[L.name] || {}; return { sheet: L.name, title: m.desc ? `${L.name} — ${m.desc}` : L.name, pageNo: m.pageNo || '' }; });
-  return { drawings, pages: await plotPages(pages) };
+  return { drawings, pages: await plotBookPages(pages) };
 }
 
 /** Seçili raporların PDF kitabı → baytlar */
@@ -229,7 +230,7 @@ function revisionEditor(H, onChange) {
         h('button', { class: 'btn small', type: 'button', onclick: () => {
           const last = st.revisions[st.revisions.length - 1]?.rev || '';
           const next = /^\d+$/.test(last) ? String(+last + 1) : /^[A-Y]$/i.test(last) ? String.fromCharCode(last.toUpperCase().charCodeAt(0) + 1) : last ? `${last}.1` : '0';
-          st.revisions.push({ rev: next, date: new Date().toLocaleDateString('tr-TR'), desc: '', by: '', checked: '', approved: '' });
+          st.revisions.push({ rev: next, date: todayIso(), desc: '', by: '', checked: '', approved: '' });
           H.saveProject?.(); draw(); onChange?.();
         } }, t('+ Revizyon')),
         h('button', { class: 'btn small', type: 'button', onclick: () => guard(async () => {
