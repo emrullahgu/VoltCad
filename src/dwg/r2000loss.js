@@ -4,9 +4,9 @@ import { N_ } from '../i18n.js';
 import { dwgMsg } from './r2000.js';
 import { parseDxfPairs, dxfRecords } from './forkprep.js';
 
-/** @param {string} text VoltCAD DXF 2004 çıktısı; native: çatal LibreDWG yazıcısı (3DFACE gizli kenarını yitirir); rgbLeft: indeksi yazılamayan gerçek renkli nesne sayısı (ayrıca not edilir) @returns {string[]} */
-export function r2000LossNotes(text, { native = false, rgbLeft = 0 } = {}) {
-  let rgb = 0, alpha = 0, bg = 0, edge = 0;
+/** @param {string} text VoltCAD DXF 2004 çıktısı; native: çatal LibreDWG yazıcısı (3DFACE gizli kenarını yitirir); rgbLeft: indeksi yazılamayan gerçek renkli nesne sayısı (ayrıca not edilir); fill: DXF'e hiç yazılmayan MTEXT arka planı sayısı @returns {string[]} */
+export function r2000LossNotes(text, { native = false, rgbLeft = 0, fill = 0 } = {}) {
+  let rgb = 0, alpha = 0, bg = fill || 0, edge = 0;
   const P = parseDxfPairs(text);
   for (const r of dxfRecords(P)) {
     if (r.section !== 'ENTITIES' && r.section !== 'BLOCKS' && r.type !== 'LAYER') continue;

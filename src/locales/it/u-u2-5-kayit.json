@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "L’impostazione di layer non stampabile non viene scritta, questi layer verranno stampati: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "Gli spessori di linea non vengono scritti: {n} layer, {m} oggetti",
   "Nesne grupları yazılmaz: {list}": "I gruppi di oggetti non vengono scritti: {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} polilinee sono state rilette con un indicatore di chiusura o di continuità del tipo di linea diverso: {list}",
   "Atılan uzantı sözlüğü: {n}": "Dizionari di estensione eliminati: {n}",
   "Yazılmayan XDATA: {n} nesne": "XDATA non scritti: {n} oggetti",
   "Henüz son dosya yok.": "Ancora nessun file recente.",

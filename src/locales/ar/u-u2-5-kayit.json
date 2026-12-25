@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "لا يُكتب إعداد الطبقة غير القابلة للطباعة، وستُطبع هذه الطبقات: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "لا تُكتب سماكات الخطوط: {n} طبقات، {m} كائنات",
   "Nesne grupları yazılmaz: {list}": "لا تُكتب مجموعات الكائنات: {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "قُرئت {n} خطوط متعددة بعلامة إغلاق أو استمرارية نوع خط مختلفة: {list}",
   "Atılan uzantı sözlüğü: {n}": "قواميس الامتداد المحذوفة: {n}",
   "Yazılmayan XDATA: {n} nesne": "بيانات XDATA التي لم تُكتب، عدد الكائنات: {n}",
   "Henüz son dosya yok.": "لا توجد ملفات حديثة بعد.",

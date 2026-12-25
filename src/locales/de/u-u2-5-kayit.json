@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "Die Einstellung „nicht plotten“ wird nicht geschrieben, diese Layer werden geplottet: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "Linienstärken werden nicht geschrieben: {n} Layer, {m} Objekte",
   "Nesne grupları yazılmaz: {list}": "Objektgruppen werden nicht geschrieben: {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} Polylinien wurden mit abweichender Geschlossen- oder Linientyp-Einstellung zurückgelesen: {list}",
   "Atılan uzantı sözlüğü: {n}": "Verworfene Erweiterungswörterbücher: {n}",
   "Yazılmayan XDATA: {n} nesne": "Nicht geschriebene XDATA: {n} Objekte",
   "Henüz son dosya yok.": "Noch keine zuletzt verwendeten Dateien.",

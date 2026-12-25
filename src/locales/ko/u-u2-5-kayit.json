@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "플롯하지 않는 도면층 설정은 기록되지 않아 다음 도면층이 플롯됩니다: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "선가중치는 기록되지 않습니다: 도면층 {n}개, 객체 {m}개",
   "Nesne grupları yazılmaz: {list}": "객체 그룹은 기록되지 않습니다: {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "폴리선 {n}개의 닫힘 또는 선종류 연속 설정이 다시 읽을 때 달랐습니다: {list}",
   "Atılan uzantı sözlüğü: {n}": "제거되는 확장 사전: {n}",
   "Yazılmayan XDATA: {n} nesne": "기록되지 않는 XDATA: 객체 {n}개",
   "Henüz son dosya yok.": "아직 최근 파일이 없습니다.",

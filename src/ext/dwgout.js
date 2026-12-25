@@ -73,8 +73,8 @@ async function dwgOut() {
   let res;
   try {
     H.toast(t('DWG (R2000) yazılıyor ve denetleniyor…'));
-    const dxf = writeDxf2004(H.doc, DWG_DXF_OPTS);
-    res = (await call({ dxf, backend: backendOf() })).res;
+    const lost = {}, dxf = writeDxf2004(H.doc, { ...DWG_DXF_OPTS, lost });
+    res = (await call({ dxf, lost, backend: backendOf() })).res;
   } catch (err) { console.error(err); H.toast(t('DWG yazılamadı: {msg}', { msg: err.message }), true); return; }
   const st = extData(KEY, {});
   st.last = { date: new Date().toISOString(), writer: res.writer, writerVersion: res.writerVersion || '', version: res.version, ok: res.check.ok, bytes: res.bytes.length, errors: res.check.errors.slice(0, 5), warnings: res.check.warnings.slice(0, 5) };

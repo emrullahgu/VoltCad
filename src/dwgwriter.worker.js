@@ -48,7 +48,7 @@ async function freshFork(log) {
 }
 
 self.onmessage = async (ev) => {
-  const { id, dxf, backend = 'auto', probe } = ev.data || {};
+  const { id, dxf, backend = 'auto', probe, lost } = ev.data || {};
   if (probe) { const f = await loadFork(); self.postMessage({ id, ok: true, probe: true, fork: !!f }); return; }
   if (ev.data?.inplace) { // Ü2.6: {src: Uint8Array, ops} → {ok, bytes, …} | {ok:false, stage, reason, problems}
     try {
@@ -63,7 +63,7 @@ self.onmessage = async (ev) => {
   try {
     const lib = await getLib();
     const fork = backend === 'js' ? null : await freshFork(log).catch(() => null);
-    const res = writeDwgFromDxf(String(dxf || ''), { lib, fork, backend, dwgType: Dwg_File_Type.DWG });
+    const res = writeDwgFromDxf(String(dxf || ''), { lib, fork, backend, dwgType: Dwg_File_Type.DWG, lost });
     const bytes = res.bytes.slice();
     self.postMessage({ id, ok: true, res: { ...res, bytes, log: log.slice(0, 50) } }, [bytes.buffer]);
   } catch (err) {

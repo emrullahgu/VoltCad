@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "Le réglage « non traçable » n’est pas écrit, ces calques seront tracés : {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "Les épaisseurs de ligne ne sont pas écrites : {n} calques, {m} objets",
   "Nesne grupları yazılmaz: {list}": "Les groupes d’objets ne sont pas écrits : {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} polylignes ont été relues avec un indicateur de fermeture ou de continuité de type de ligne différent : {list}",
   "Atılan uzantı sözlüğü: {n}": "Dictionnaires d’extension supprimés : {n}",
   "Yazılmayan XDATA: {n} nesne": "XDATA non écrites : {n} objets",
   "Henüz son dosya yok.": "Aucun fichier récent pour l’instant.",

@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "印刷しない画層の設定は書き込まれず、次の画層は印刷されます: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "線の太さは書き込まれません: 画層 {n}、オブジェクト {m}",
   "Nesne grupları yazılmaz: {list}": "オブジェクト グループは書き込まれません: {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} 個のポリラインで、閉じる設定または線種の連続設定が再読み込み時に異なりました: {list}",
   "Atılan uzantı sözlüğü: {n}": "破棄される拡張ディクショナリ: {n}",
   "Yazılmayan XDATA: {n} nesne": "書き込まれない XDATA: {n} オブジェクト",
   "Henüz son dosya yok.": "最近使用したファイルはまだありません。",

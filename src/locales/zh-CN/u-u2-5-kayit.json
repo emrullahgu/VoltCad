@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "不打印图层的设置不会写入，这些图层将被打印：{list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "线宽不会写入：{n} 个图层，{m} 个对象",
   "Nesne grupları yazılmaz: {list}": "对象编组不会写入：{list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} 条多段线重新读取后闭合或线型连续标志不同：{list}",
   "Atılan uzantı sözlüğü: {n}": "丢弃的扩展词典：{n}",
   "Yazılmayan XDATA: {n} nesne": "不写入的 XDATA：{n} 个对象",
   "Henüz son dosya yok.": "暂无最近使用的文件。",

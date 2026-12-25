@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "Non-plotting layer setting is not written, these layers will plot: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "Lineweights are not written: {n} layers, {m} objects",
   "Nesne grupları yazılmaz: {list}": "Object groups are not written: {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} polylines were read back with a different closed or linetype-continuity flag: {list}",
   "Atılan uzantı sözlüğü: {n}": "Dropped extension dictionaries: {n}",
   "Yazılmayan XDATA: {n} nesne": "XDATA not written: {n} objects",
   "Henüz son dosya yok.": "No recent files yet.",

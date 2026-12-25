@@ -532,7 +532,7 @@ function writeDxf(doc, opts) {
         out.s(7, styles.name(e.styleName)); extr(e);
         if (e.direction && (e.direction.x || e.direction.y || e.direction.z)) out.pt(11, e.direction); else if (e.rotation) out.f(50, e.rotation * R2D);
         if ((e.lineSpacing && e.lineSpacing !== 1) || e.lineSpacingStyle === 2) { out.i(73, e.lineSpacingStyle === 2 ? 2 : 1); out.f(44, e.lineSpacing || 1); } // 73: 1 en az, 2 tam
-        if (!dwgTarget(opts)) writeMTextFill(e, out);
+        if (!dwgTarget(opts)) writeMTextFill(e, out); else if (opts.lost && e.backgroundFill & 19) opts.lost.fill = (opts.lost.fill || 0) + 1; // R2000'de yok: DWGOUT raporu sayar
         return;
       }
       case 'ATTDEF': {

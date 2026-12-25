@@ -118,10 +118,10 @@ export function rereadDwg(lib, bytes, dwgType = 0) {
 
 /**
  * @param {string} dxfText VoltCAD DXF 2004 çıktısı
- * @param {{lib: object, fork?: object, backend?: 'auto'|'js'|'wasm', dwgType?: number}} opt
+ * @param {{lib: object, fork?: object, backend?: 'auto'|'js'|'wasm', dwgType?: number, lost?: {fill?: number}}} opt lost: DXF yazılırken bırakılanlar (writeDxf2004 opts.lost; metinde izi yoktur)
  * @returns {{bytes: Uint8Array, writer: string, version: string, report: object, check: object, notes: string[], ms: number}}
  */
-export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', dwgType = 0 } = {}) {
+export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', dwgType = 0, lost = null } = {}) {
   const t0 = Date.now();
   const notes = [];
   let bytes = null, writer = '', report = { written: {}, skipped: {}, notes: [], remapped: 0 };
@@ -146,7 +146,7 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
     }
   } else if (backend === 'wasm') throw new Error(N_('LibreDWG yazma bileşeni bulunamadı'));
   if (!bytes) { const P = parseDxfPairs(dxfText); if (fixChains(P)) scan = scanDxf(serializeDxfPairs(P)); const r = dxfToDwgR2000(scan); bytes = r.bytes; report = r.report; writer = 'js-r2000'; }
-  try { notes.push(...r2000LossNotes(dxfText, { native, rgbLeft: native ? rgbLeft : 0 })); } catch { /* sayım yapılamadı: kayıt sürer */ }
+  try { notes.push(...r2000LossNotes(dxfText, { native, rgbLeft: native ? rgbLeft : 0, fill: lost?.fill })); } catch { /* sayım yapılamadı: kayıt sürer */ }
   const exp = expectedFromDxf(scan, { native });
   let check;
   const got = lib ? rereadDwg(lib, bytes, dwgType) : null;

@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "Признак непечатаемого слоя не записывается, эти слои будут печататься: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "Веса линий не записываются: слоёв {n}, объектов {m}",
   "Nesne grupları yazılmaz: {list}": "Группы объектов не записываются: {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "У {n} полилиний при повторном чтении отличается признак замкнутости или непрерывности типа линий: {list}",
   "Atılan uzantı sözlüğü: {n}": "Отброшено словарей расширений: {n}",
   "Yazılmayan XDATA: {n} nesne": "Не записаны XDATA, объектов: {n}",
   "Henüz son dosya yok.": "Недавних файлов пока нет.",

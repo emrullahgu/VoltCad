@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "Ustawienie warstw niedrukowanych nie jest zapisywane, te warstwy będą drukowane: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "Szerokości linii nie są zapisywane: {n} warstw, {m} obiektów",
   "Nesne grupları yazılmaz: {list}": "Grupy obiektów nie są zapisywane: {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} polilinii odczytano ponownie z inną flagą zamknięcia lub ciągłości rodzaju linii: {list}",
   "Atılan uzantı sözlüğü: {n}": "Odrzucone słowniki rozszerzeń: {n}",
   "Yazılmayan XDATA: {n} nesne": "Niezapisane XDATA, obiekty: {n}",
   "Henüz son dosya yok.": "Brak ostatnich plików.",

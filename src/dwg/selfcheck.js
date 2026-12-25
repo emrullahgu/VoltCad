@@ -1,5 +1,5 @@
 // DWG yazma öz denetimi: kaynak DXF envanteri ↔ yazılan DWG'nin aynı LibreDWG WASM ile yeniden okunmuş envanteri.
-// Karşılaştırılan: varlık türü sayıları (alt varlıklar dahil), katman adları, blok adları, varlık tutamaçları (+tür).
+// Karşılaştırılan: varlık türü sayıları (alt varlıklar dahil), katman adları, blok adları, varlık tutamaçları (+tür), LWPOLYLINE bayrakları.
 // Yerleşik JS yazıcı: R2000'de karşılığı olmayan türler yazıcı raporundaki "atlandı" sayılarıyla mahsup edilir; DIMENSION → INSERT
 // eşlemesi beklenir. Çatal LibreDWG (native: true): ölçüler ölçü nesnesi olarak kalır; JS yazıcının desteklemediği türler de beklenir,
 // bunlardaki farklar hata değil uyarıdır (LibreDWG'nin R2000 karşılığı olmayan türü düşürmesi beklenebilir).
@@ -9,6 +9,7 @@ import { SUPPORTED_ENTITIES, dwgMsg, trDwgMsg } from './r2000.js';
 import { t, N_ } from '../i18n.js'; // checkText ana iş parçacığında; worker yolunda (pipeline) t() kullanılmaz
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
+const normH = (h) => { const n = parseInt(String(h ?? ''), 16); return Number.isSafeInteger(n) ? n.toString(16).toUpperCase() : ''; };
 const SUB = ['VERTEX', 'ATTRIB', 'SEQEND'];
 /**
  * DXF metin kaçışlarını çözer: \U+XXXX (Unicode) ve — bilinen kod sayfaları için — \M+nXXXX (çok baytlı).
@@ -43,12 +44,13 @@ export function dxfNameOf(dwgName) {
 export function expectedFromDxf(src, opt = {}) {
   const native = !!opt.native;
   const scan = typeof src === 'string' ? scanDxf(src) : src;
-  const types = {}; const handles = new Map(); const unsupported = {};
+  const types = {}; const handles = new Map(); const unsupported = {}; const plines = new Map();
   const add = (t, h) => { types[t] = (types[t] || 0) + 1; const n = parseInt(String(h ?? ''), 16); if (Number.isSafeInteger(n) && n > 0) handles.set(n.toString(16).toUpperCase(), t); };
   const visit = (e) => {
     const t = e.type;
     if (!native && !SUPPORTED_ENTITIES.includes(t) && !SUB.includes(t)) { unsupported[t] = (unsupported[t] || 0) + 1; return; }
     add(t === 'DIMENSION' && !native ? 'INSERT' : t, e.handle);
+    if (t === 'LWPOLYLINE' && e.handle) { const f = e.i(70, 0); plines.set(normH(e.handle), (f & 1) | (f & 384 ? 128 : 0)); } // 256: forkprep.js'in çatala verdiği biçim
     for (const c of e.children || []) visit(c);
     if (e.seqend && (e.type === 'POLYLINE' || (e.children || []).length)) visit(e.seqend);
   };
@@ -60,12 +62,12 @@ export function expectedFromDxf(src, opt = {}) {
   for (const r of scan.tables.get('BLOCK_RECORD')?.records || []) if (r.type === 'BLOCK_RECORD') blocks.add(up(decodeDxfText(r.s(2))));
   for (const b of scan.blocks) blocks.add(up(decodeDxfText(b.block.s(2))));
   blocks.delete('');
-  return { types, handles, layers, blocks, unsupported, native };
+  return { types, handles, layers, blocks, unsupported, native, plines };
 }
 
 /** Yeniden okunmuş DWG envanteri (LibreDWG Dwg_Data işaretçisinden) */
 export function inventoryFromLibredwg(lib, ptr) {
-  const types = {}; const handles = new Map(); const objTypes = {};
+  const types = {}; const handles = new Map(); const objTypes = {}; const plines = new Map();
   const n = lib.dwg_get_num_objects(ptr);
   for (let i = 0; i < n; i++) {
     const o = lib.dwg_get_object(ptr, i); if (!o) continue;
@@ -77,6 +79,7 @@ export function inventoryFromLibredwg(lib, ptr) {
       if (t === 'BLOCK' || t === 'ENDBLK') continue;
       types[t] = (types[t] || 0) + 1;
       if (h) handles.set(h, t);
+      if (h && t === 'LWPOLYLINE') { try { const r = lib.dwg_dynapi_entity_value(lib.dwg_object_to_entity_tio(o), 'flag'); if (r?.success) plines.set(h, (r.data & 512 ? 1 : 0) | (r.data & 256 ? 128 : 0)); } catch { /* okunamadı: karşılaştırılmaz */ } }
     } else objTypes[name] = (objTypes[name] || 0) + 1;
   }
   const layers = new Set(); const blocks = new Set();
@@ -85,7 +88,7 @@ export function inventoryFromLibredwg(lib, ptr) {
     for (const l of db.tables?.LAYER?.entries || []) layers.add(String(l.name).trim());
     for (const b of db.tables?.BLOCK_RECORD?.entries || []) blocks.add(up(b.name));
   } catch { /* dönüştürücü hata verdi: yalnız ham envanter */ }
-  return { types, handles, layers, blocks, objTypes, numObjects: n };
+  return { types, handles, layers, blocks, objTypes, numObjects: n, plines };
 }
 
 /**
@@ -115,6 +118,7 @@ export function compareInventories(exp, got, wrep = {}) {
     if (g === t || (g === 'INSERT' && t === 'INSERT')) kept++;
     else if (!g) { if (!skippedTypes.has(t)) missing.push(h); } else mismatched.push(`${h}: ${t} → ${g}`);
   }
+  const flagDiff = [...(exp.plines || [])].filter(([h, f]) => got.plines?.has(h) && got.plines.get(h) !== f).map(([h]) => h);
   const remapped = wrep.remapped || 0;
   const errors = []; const warnings = [];
   const bad = rows.filter((r) => !r.ok && !r.soft);
@@ -124,6 +128,7 @@ export function compareInventories(exp, got, wrep = {}) {
   if (missingLayers.length) errors.push(dwgMsg(N_('Eksik katman: {list}'), { list: missingLayers.slice(0, 10).join(', ') }));
   if (missingBlocks.length) errors.push(dwgMsg(N_('Eksik blok: {list}'), { list: missingBlocks.slice(0, 10).join(', ') }));
   if (mismatched.length) errors.push(dwgMsg(N_('Nesne kimliğinin (handle) türü uyuşmuyor: {list}'), { list: mismatched.slice(0, 5).join('; ') }));
+  if (flagDiff.length) errors.push(dwgMsg(N_('{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}'), { n: flagDiff.length, list: flagDiff.slice(0, 8).join(', ') }));
   if (missing.length > remapped) errors.push(dwgMsg(N_('Kayıp nesne kimliği (handle): {n} ({list})'), { n: missing.length, list: missing.slice(0, 8).join(', ') }));
   else if (missing.length) warnings.push(dwgMsg(N_('{n} nesne kimliği (handle) çakışma nedeniyle yeniden numaralandı'), { n: missing.length }));
   const uns = Object.entries(exp.unsupported);

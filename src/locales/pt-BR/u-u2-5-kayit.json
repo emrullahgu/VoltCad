@@ -73,6 +73,7 @@
   "Yazdırılmayan katman bilgisi yazılmaz, bu katmanlar yazdırılır: {list}": "A configuração de camada não plotável não é gravada; estas camadas serão plotadas: {list}",
   "Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne": "As espessuras de linha não são gravadas: {n} camadas, {m} objetos",
   "Nesne grupları yazılmaz: {list}": "Os grupos de objetos não são gravados: {list}",
+  "{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}": "{n} polilinhas foram relidas com indicador de fechamento ou de continuidade do tipo de linha diferente: {list}",
   "Atılan uzantı sözlüğü: {n}": "Dicionários de extensão descartados: {n}",
   "Yazılmayan XDATA: {n} nesne": "XDATA não gravados: {n} objetos",
   "Henüz son dosya yok.": "Ainda não há arquivos recentes.",

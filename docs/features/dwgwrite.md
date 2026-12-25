@@ -125,7 +125,7 @@ yazılır (Türkçe karakterler kod sayfasından bağımsız korunur).
 | DXF | DWG | Not |
 |---|---|---|
 | LINE, CIRCLE, ARC, POINT, ELLIPSE, SPLINE, SOLID, TRACE, 3DFACE, XLINE, RAY | aynı adlı sabit türler | açılar derece → radyan |
-| LWPOLYLINE | LWPOLYLINE (77) | DXF 70 bit 1 (kapalı) → DWG bayrak 512; bombe ve genişlikler |
+| LWPOLYLINE | LWPOLYLINE (77) | DXF 70 bit 1 (kapalı) → DWG bayrak 512, bit 128 (çizgi tipi köşelerden kesintisiz) → 256; bombe ve genişlikler. İkisi birlikteyse LibreDWG'ye 129 yerine 257 verilir (`forkprep.js`). Öz denetim bu bayrakları karşılaştırır |
 | POLYLINE + VERTEX + SEQEND | POLYLINE_2D/3D/PFACE/MESH + VERTEX_2D/3D/PFACE/PFACE_FACE/MESH + SEQEND | VSOLID çokyüzlü ağı (70=64) dahil |
 | INSERT (+ATTRIB+SEQEND), MINSERT | INSERT / MINSERT (+ATTRIB+SEQEND) | ölçek veri bayrağı (BB) |
 | Köşe genişlikli LWPOLYLINE, kotlu SOLID / TRACE | aynı | LibreDWG için 70'e bayrak 32, kot için 38 eklenir (`forkprep.js`) |
@@ -158,7 +158,7 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
   adları yanlışlıkla "eksik" raporlanmaz.
 - **Tutamaçlar**: kaynak DXF'teki her varlık tutamacı yeniden okunan dosyada aynı türle bulunmalı.
 - LibreDWG hata kodu ≥ 128 (kritik) ya da nesne sayısı 0 ise denetim **ölümcül** sayılır.
-- R2000'de olmayan özellikler (gerçek renk, saydamlık, MTEXT arka planı) ve yazılamayan 3DFACE gizli kenarı sayılarak not edilir (`src/dwg/r2000loss.js`). Not edilmeyen kayıp: taramanın sınıra bağı.
+- R2000'de olmayan özellikler (gerçek renk, saydamlık, MTEXT arka planı) ve yazılamayan 3DFACE gizli kenarı sayılarak not edilir (`src/dwg/r2000loss.js`). MTEXT arka planı DXF aşamasında bırakıldığından sayısı yazıcının `opts.lost` alanıyla gelir. Not edilmeyen kayıp: taramanın sınıra bağı.
 - R2000'e yazılamayan varlıklar (ör. MLINE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
 
 Fikstür sınaması (`tests/dwgwrite.test.js`, her iki yazıcıyla): çizgi, yay, daire, LWPOLYLINE + 3B polyline, blok + ATTDEF/ATTRIB,
