@@ -76,7 +76,7 @@ Madde numaraları kendi ifademizle verilir; standart metni kopyalanmamıştır. 
 - HARMONIK / KORUMA / YK pencerelerindeki girdi değişiklikleri çizim değişikliği üretmez; bu nedenle pencerelerin proje kaydı (`persist`) `calcInputChanged()` (src/ext/findings.js) ile canlı denetimi (`RULELIVE = 1` ve denetim en az bir kez çalışmışsa) gecikmeli olarak yeniden planlar — MESAJLAR'daki HARM./PROT./LPS. bulguları güncel kalır.
 - Yıldırım bulguları son analiz özetinden (`last`) gelir; YK katmanları sonradan elle değiştirilirse analiz komutu yeniden çalıştırılmalıdır.
 - Hesap bulgularının pano / devre başvurusu yoktur (proje kapsamlı); harmonik çalışmasının hangi baraya ait olduğu modelde tutulmaz.
-- Pano ısıl hesabı, topraklama ağı ve kayıplar ayrı paket olarak MESAJLAR paletine taşınmadı (yalnız rapor Sonuç listesinde sınıflanır).
+- Pano ısıl hesabı ve kayıplar ayrı paket olarak MESAJLAR paletine taşınmadı (yalnız rapor Sonuç listesinde sınıflanır). Topraklama ağından yalnız UTp(tf) eğrisinin doğrulanması ve dokunma gerilimi denetimi (`TOPRAK.VERI`, `TOPRAK.UTP`) `earthlp` paketiyle paletin içindedir ([earthlp](earthlp.md)).
 - HARMONIK, KORUMA ve YK pencerelerinin kendi sonuç görünümleri (tablolar, UYGUN / UYGUN DEĞİL rozetleri) değişmedi; aynı hesap sonucunu gösterirler, ancak bulgu kodu / madde / yok sayma durumu yalnız MESAJLAR paletinde görünür (bu pencereler henüz bulgu görünümüne dönüştürülmedi).
 - NETDENETIM (src/ext/impact.js) kural motoru eklentisini (src/ext/rules.js) tembel `import()` ile yükler; statik içe aktarma eklenti yükleme sırasını (Araçlar menüsü, commit / native kanca sırası) değiştirirdi.
 

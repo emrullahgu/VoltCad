@@ -24,14 +24,14 @@ AutoCAD'de bu işlerin komutu yoktur. İngilizce adlar kavramsaldır, Türkçe k
 
 | Komut | Türkçe | İş |
 |---|---|---|
-| `SPECGEN`, `TECHSPEC` | `SARTNAME`, `TEKNIKSARTNAME` | Teknik şartname penceresi: şablon seçimi, özet, uyarılar, önizleme; PDF / metin / XLSX çıktısı; rapor yöneticisine ekleme |
+| `SPECGEN`, `TECHSPEC` | `SARTNAME`, `TEKNIKSARTNAME` | Teknik şartname penceresi: şablon seçimi, özet, uyarılar, önizleme; PDF / Word / metin / XLSX çıktısı; rapor yöneticisine ekleme |
 | `PRICEIMPORT` | `FIYATAL`, `FIYATICEAKTAR` | XLSX / PDF / CSV fiyat listesini sütun eşleme sihirbazıyla MALIYET'e ekler |
 | `PRICESAMPLE` | `FIYATORNEK` | Kurgusal örnek fiyat listesini XLSX ve PDF olarak kaydeder (sihirbazı denemek için) |
 
-- "Araçlar ▾" menüsü:
-  - **Teknik şartname (keşif + katalog) — SARTNAME**
-  - **Fiyat listesi içe aktar (XLSX/PDF/CSV, sütun eşleme) — FIYATAL**
-- "Dışa aktar ▾" menüsü: **Teknik şartname (PDF)…**
+- Hesap → Keşif, maliyet ve hak ediş menüsü:
+  - **Teknik şartname (keşif + katalog)** (`SARTNAME`; şeritte Hesap → Keşif ve rapor)
+  - **Fiyat listesi içe aktar (XLSX/PDF/CSV, sütun eşleme)** (`FIYATAL`; Dosya → İçe aktar menüsünde de vardır)
+- Üst çubuktaki "Dışa aktar ▾" düğmesi: **Teknik şartname (PDF)…** aynı SARTNAME penceresini açar.
 - Rapor yöneticisi (RAPORLAR): `sartname` veri kaynağı `registerReportSource` ile kaydedilir. SARTNAME penceresindeki **Rapor kitabına ekle** düğmesi seçili şablonu projeye özel rapor şablonu olarak ekler. Şartname, rapor kitabına (PDF), XLSX'e ve rapor paftasına diğer raporlarla birlikte girer. `src/reports.js` değiştirilmemiştir.
 
 ## Teknik şartname
@@ -123,6 +123,7 @@ Bu metinler jenerik şablondur. İdarenin genel/özel teknik şartnamesinin yeri
 | Çıktı | İçerik |
 |---|---|
 | PDF (`specPdf`) | A4 dikey. Başlık; proje/tarih/hazırlayan; giriş; genel hükümler; bölümler (giriş, maddeler, kalem paragrafları: `[Poz …] kalem` + teknik tarif + uyarılar); kapanış; uyarılar; ekte poz listesi tablosu. Bölümler yer imlidir. |
+| Word (`specPdf`, `DocxDoc`) | Aynı içerik, düzenlenebilir `.docx` belgesi olarak. |
 | Metin (`specText`) | UTF-8 BOM'lu `.txt`; numaralı maddeler. |
 | XLSX (`specTableRows`) | "Şartname" sayfası: madde, poz, poz tarifi, kalem, miktar, birim, katalog kimliği/kaynağı, nitelikler, metin, durum, uyarı. "Uyarılar" sayfası. |
 | Rapor satırları (`specReportRows`) | Rapor motoru hücre içinde satır kaydırmaz. Bu yüzden uzun metinler, `text` sütun genişliğine (`options.textWidth`, mm) göre Helvetica genişlik tablosuyla (`src/pdfdoc.js wrap`) devam satırlarına bölünür. |
