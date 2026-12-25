@@ -71,6 +71,7 @@ import { ownsActivation } from './ui/focus.js';
 import { adoptCurrent, vcadCurrent } from './props/current.js';
 import * as i18n from './i18n.js';
 import { shownCommand } from './cmdnames.js';
+import { createDropQueue } from './dropqueue.js';
 import { symText, blockText, stateText } from './symtext.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 import { csvRow, csvCellQ } from './csvout.js';
@@ -737,15 +738,21 @@ const onDropFiles = async (e) => {
   // Ü5.7: dosya tutamağı (Chromium) bırakma olayı içinde istenir → Kaydet aynı dosyaya yazabilir; yoksa düz File
   const items = [...(e.dataTransfer.items || [])].filter((i) => i.kind === 'file'), files = [...e.dataTransfer.files];
   const got = !desktop && items.length && items[0].getAsFileSystemHandle ? items.map((i) => ({ f: i.getAsFile(), h: i.getAsFileSystemHandle().catch(() => null) })) : files.map((f) => ({ f, h: null }));
-  for (const { f, h } of got) {
+  await dropFiles(got);
+};
+const dropFiles = createDropQueue({
+  idle: () => editor.idle(), target: () => doc,
+  waiting: (n) => toast(tn('{n} dosya sırada — önce yerleştirmeyi bitirin.', n)),
+  stopped: () => toast(t('Başka çizime geçildi; içe aktarma durduruldu.'), true),
+  async handle({ f, h }) {
     const fh = await h, pic = f && fh?.kind !== 'directory' ? app.dropImage?.(f) : null; // r6: resim → başvuru / gömme penceresi
     const r = !pic && desktop?.openDropped ? await desktop.openDropped(f).catch(() => null) : null; // masaüstü: diskteki yoluyla açılır → Ctrl+S aynı dosyaya
     if (pic) await pic.catch((err) => toast(t('Dosya açılamadı: {message}', { message: `${f.name} — ${err.message}` }), true));
     else if (r?.error) toast(t('Dosya açılamadı: {message}', { message: `${r.name} — ${r.error}` }), true);
     else if (r) await openAny(r.name, r.data, r.path);
     else if (f && fh?.kind !== 'directory') await openFile(f, fh || null).catch((err) => toast(t('Dosya açılamadı: {message}', { message: `${f.name} — ${err.message}` }), true));
-  }
-};
+  },
+});
 wrap.addEventListener('drop', onDropFiles);
 // Tuvalin dışına (şerit, sekme çubuğu, paletler) bırakılan dosya da açılır; kendi bırakma alanı olan paletler ve pencereler etkilenmez
 for (const ev of ['dragenter', 'dragover', 'drop']) document.addEventListener(ev, (e) => {

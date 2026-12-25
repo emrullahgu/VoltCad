@@ -1065,7 +1065,16 @@ export class Editor {
     return b;
   }
 
+  /** Etkin araç (ve şeffaf komut yığını) kalmayınca çözülür: yerleştirme isteyen işler sırayla yürür (src/dropqueue.js) */
+  idle() {
+    return this.tool || this.transStack?.length ? new Promise((res) => { (this._idle ||= []).push(res); }) : Promise.resolve();
+  }
+  /** Araç bitti: aynı adımda yeni araç başlamadıysa bekleyenler çözülür */
+  _settle() {
+    if (this._idle?.length) queueMicrotask(() => { if (!this.tool && !this.transStack?.length) for (const f of this._idle.splice(0)) f(); });
+  }
   finishTool(msg) {
+    this._settle();
     SO.abort(this); // Ü3.2: araç seçim istemindeyken bitti
     this.tool = null;
     this.tracks = [];
@@ -1082,6 +1091,7 @@ export class Editor {
   }
 
   cancel(silent = false) {
+    this._settle();
     if (this.transStack?.length && !this._transRun && cancelTransparent(this, silent)) return true; // Ü1.3: Esc yalnız şeffaf komutu
     if (!silent && !SEL.windowActive(this) && !this.drag?.lasso && GT.escape(this)) { this.drag = null; this.inputLock = null; softRequest(this.r); return true; } // Ü3.3: Esc önce tutamaç kipini bırakır, seçim kalır
     // Ü3.1: boşta açık seçim penceresinde ilk Esc yalnız pencereyi bırakır, seçim kalır (ikinci Esc temizler)
