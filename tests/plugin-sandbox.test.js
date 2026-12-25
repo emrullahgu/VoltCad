@@ -21,10 +21,11 @@ const M = (x = {}) => { const r = P.validateManifest({ ...BASE, ...x }); assert.
 // ---------------------------------------------------------------- sahte Worker (bu birimin yardımcısı)
 /**
  * Worker küresel nesnesini vm bağlamında taklit eder. İleti teslimi vm zaman aşımıyla yapılır: eklenti kodu senkron
+ * Süre yalnız sahte ortamın bekçisidir (ürün sınırı değil): dolu makinede kodun yüklenmesi bile 100 ms aşabildiğinden 2 sn.
  * sonsuz döngüye girerse teslim zaman aşımına uğrar ve "işçi" meşgul sayılır — gerçek Worker'da olduğu gibi bundan
  * sonraki hiçbir ileti (nabız dâhil) işlenmez.
  */
-function sandboxWorker(src, { timeout = 100 } = {}) {
+function sandboxWorker(src, { timeout = 2000 } = {}) {
   const outbox = [], listeners = [];
   const G = {
     postMessage: (m) => outbox.push(structuredClone(m)),
