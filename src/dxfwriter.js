@@ -11,7 +11,7 @@ import { staticBlockFor } from './symbols.js';
 import { isTilted } from './ocs.js';
 import { drawingLimits } from './plot/plotcalc.js';
 import { writeR12Mesh } from './dxf/r12poly.js'; // dosya uyumu: çokgen ağı / çok yüzlü ağ
-import { r12Tables, r12TableRecords } from './dxf/r12tables.js';
+import { r12Tables, r12TableRecords, unusedBlocks, R12_UNIT_NOTE } from './dxf/r12tables.js';
 import { registry as EXT } from './ext-api.js';
 
 const R2D = 180 / Math.PI;
@@ -265,10 +265,12 @@ export function writeDxf(doc, view = false) {
   const w = new W();
   w.T = r12Tables(doc);
   // dinamik blok → duruma özel statik blok (blok tanımlarındaki eklemeler, ör. ilişkili dizi VC_ARRAY_n, dahil)
-  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
+  const dynUsed = new Set();
+  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? (dynUsed.add(e.name), { ...e, name: staticBlockFor(doc, e) }) : e);
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
   const ext = doc.extents(false) || [0, 0, 100, 100];
   // HEADER
+  if (doc.units > 0) w.s(999, R12_UNIT_NOTE + Math.round(doc.units)); // R12 başlığında birim yok: açıklama satırı (her okuyucu atlar), VoltCAD geri okur
   w.g(0, 'SECTION'); w.g(2, 'HEADER');
   w.g(9, '$ACADVER'); w.g(1, 'AC1009');
   w.g(9, '$DWGCODEPAGE'); w.g(3, 'ANSI_1254');
@@ -298,6 +300,7 @@ export function writeDxf(doc, view = false) {
   // BLOCKS
   const used = new Set();
   collectBlocks(ents, doc.blocks, used, dyn);
+  collectBlocks(unusedBlocks(doc, used, dynUsed).map((name) => dyn({ type: 'INSERT', name })), doc.blocks, used, dyn); // eklemesi olmayan tanımlar da saklanır
   w.g(0, 'SECTION'); w.g(2, 'BLOCKS');
   for (const name of used) {
     const b = doc.blocks.get(name);

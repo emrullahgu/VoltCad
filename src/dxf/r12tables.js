@@ -1,6 +1,7 @@
 // DXF R12 sembol tabloları (dosya uyumu): kullanılan çizgi tipleri, yazı stilleri ve $LTSCALE. Öncesinde R12 kaydı yalnız CONTINUOUS ve
 // STANDARD yazıyordu: kesik / eksen çizgileri düz çizgi, bütün yazılar tek stil olarak açılıyordu. Saf modül (src/dxfwriter.js kullanır).
 import { DEFAULT_STYLE_FONT } from '../textltype.js';
+import { lwValue } from '../geometry.js';
 
 const key = (s) => String(s ?? '').trim().toUpperCase();
 const fmt = (v) => String(+Number(v).toPrecision(6));
@@ -34,6 +35,36 @@ export function r12Tables(doc) {
       if (n && n !== 'BYLAYER') return ltype(n, s);
       return s === 1 ? '' : ltype(doc.layers?.get(e.layer)?.lt, s);
     },
+  };
+}
+
+/** Dosyanın başındaki açıklama satırı (999): R12 başlığında $INSUNITS yoktur, çizim birimi (INSUNITS kodu) burada taşınır */
+export const R12_UNIT_NOTE = 'VOLTCAD INSUNITS=';
+/** R12 metnindeki birim kodu; satır yoksa null */
+export function r12Units(text) {
+  const m = /^\s*999[ \t]*\r?\nVOLTCAD INSUNITS=(\d{1,2})[ \t]*\r?\n/.exec(String(text ?? '').slice(0, 200)), v = m ? +m[1] : 0;
+  return v >= 1 && v <= 24 ? v : null;
+}
+
+/** Çizimde eklemesi olmayan, yine de yazılacak blok adları (src/dxf2004.js ile aynı süzgeç): yalnız PURGE siler */
+export function unusedBlocks(doc, used, dynUsed) {
+  const names = new Set([...used].map(key)), out = [];
+  for (const [n, b] of doc.blocks) {
+    if (/^\*|\|/.test(n) || !b || b._xdep || b._xref?.parents?.length || b._derived || b._countTable || names.has(key(n)) || dynUsed.has(n)) continue;
+    names.add(key(n)); out.push(n);
+  }
+  return out;
+}
+
+/** R12'nin taşıyamadığı çizim verisi: birim (kod), yazdırılmayan katmanlar, çizgi kalınlığı (katman / nesne sayısı), gruplar */
+export function r12DocLoss(doc, ents = []) {
+  const L = [...(doc?.layers?.values() || [])];
+  return {
+    units: doc?.units > 0 ? Math.round(doc.units) : 0,
+    noplot: L.filter((x) => x.plot === false && key(x.name) !== 'DEFPOINTS').map((x) => x.name), // Defpoints hiçbir sürümde yazdırılmaz
+    lwLayers: L.filter((x) => x.lw != null && x.lw >= 0).length,
+    lwEnts: ents.filter((e) => lwValue(e.lineweight) != null && lwValue(e.lineweight) >= 0).length,
+    groups: [...(doc?.groups?.values() || [])].filter((g) => g.ids.some((id) => doc.items.has(id))).map((g) => g.name),
   };
 }
 

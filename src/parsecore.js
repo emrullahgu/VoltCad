@@ -45,6 +45,7 @@ import { readerBytes } from './dxf/codepage.js'; // dosya uyumu
 import { stripTypes, missingPlain } from './dxf/stripunknown.js'; // dosya uyumu
 import { pickHeader } from './dxf/headerkeep.js'; // dosya uyumu
 import { fixOldPolylines } from './dxf/r12poly.js'; // dosya uyumu
+import { r12Units } from './dxf/r12tables.js';
 import { applyExtra, dwgExtra } from './dxf/entextra.js'; // dosya uyumu: dönüştürücünün vermediği varlık alanları
 import { giveHandles } from './dxf/givehandles.js';
 import { dxfForLibredwg, dropBom } from './dxf/utf8in.js';
@@ -304,6 +305,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   out.plotFlagsOk = true; // DWG'de doğru, DXF'te aşağıda / yukarıda ham dosyadan düzeltildi: document.load bayrağa güvenebilir
   if (isDxf) applyDxfPlotFlags(buffer, out); // Ü4.1 u4-plot: DXF'te grup 290 yoksa katman yazdırılır
   if (userInts) Object.assign(out.header, userInts);
+  { const u = isDxf && !out.header.INSUNITS ? r12Units(text) : null; if (u) out.header.INSUNITS = u; } // R12 başlığında birim yok: VoltCAD'in açıklama satırından
   // u2-9-shx-font: TrueType aile adı (STYLE XDATA) libredwg-web'den gelmez; DXF geçiş taramasından eklenir
   if (pass?.styleFonts) for (const s of out.styles) { const f = s?.name && pass.styleFonts[String(s.name).trim().toUpperCase()]; if (f) { s.ttfFamily = f.family; s.ttfFlags = f.flags; } }
   if (!isDxf && DWG_PROXY_VERSIONS.includes(dwgVer)) { // Ü2.7: libredwg-web'in dönüştürmediği proxy / özel sınıflı varlıklar (stampRaw'dan önce: onlar da damgalanır)
