@@ -1,0 +1,7 @@
+{
+  "LAYISO yazıp katmandan bir nesne seçin ve Enter'a basın; öteki katmanlar kapanır ya da kilitlenir.": "Digitare LAYISO, selezionare un oggetto sul layer e premere Invio; gli altri layer vengono disattivati o bloccati.",
+  "Yardım için F1'e basın.": "Premere F1 per la guida.",
+  "{cmd} yerine {list} kullanın: {desc}.": "Al posto di {cmd} usare {list}: {desc}.",
+  "Bu AutoCAD komutunun VoltCAD'de karşılığı yoktur.": "Questo comando AutoCAD non ha un equivalente in VoltCAD.",
+  "Antetli yeni pafta oluşturur": "Crea un nuovo layout con cartiglio"
+}

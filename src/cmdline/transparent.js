@@ -27,8 +27,8 @@ export const TRANSPARENT = new Set([
 /** En çok iç içe şeffaf komut sayısı */
 export const MAX_DEPTH = 4;
 
-/** Komut satırı girdisi şeffaf komut sözdiziminde mi ("'Z", "'_ZOOM", "'-P", "'CAL") */
-export const isTransparentInput = (str) => /^'[-_.]*[A-Za-z0-9$ÇĞİÖŞÜçğıöşü][-\w$ÇĞİÖŞÜçğıöşü]*$/.test(String(str ?? '').trim());
+/** Komut satırı girdisi şeffaf komut sözdiziminde mi ("'Z", "'_ZOOM", "'-P", "'CAL", "'?") */
+export const isTransparentInput = (str) => /^'[-_.]*(?:\?|[A-Za-z0-9$ÇĞİÖŞÜçğıöşü][-\w$ÇĞİÖŞÜçğıöşü]*)$/.test(String(str ?? '').trim());
 
 export function isTransparentName(name) {
   const n = String(name || '');

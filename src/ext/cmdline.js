@@ -10,10 +10,11 @@
 // CMDINPUTHISTORYMAX, LOGFILEMODE, LOGFILEPATH (salt okunur), LOGFILENAME (salt okunur).
 // Veri: geçmiş, kullanım sayıları, öğrenilen düzeltmeler ve ayarlar yalnız bu cihazın tarayıcı deposundadır; ağa çıkmaz.
 // Günlük dosyası masaüstünde userData/logs/<çizim>.log, web'de tarayıcı deposu (F2 penceresinden .log olarak kaydedilir).
-import { registerCommand, registerAction, registerSysvar, getSysvar, registerInit, registerLispInstaller, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerSysvar, getSysvar, registerInit, registerLispInstaller, getHost, registry } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { t } from '../i18n.js';
+import { lookupDefault, parseCommandWord } from '../cmdline/pgp.js';
 import { sayi } from '../karar.js';
 import { currentSpec, answersPrompt } from '../selectobj.js'; // Ü3.2
 import { foldTr } from '../touch/palette.js';
@@ -189,6 +190,12 @@ function mk(tag, attrs = {}, text) {
   return e;
 }
 
+/** Yazılan tam olarak VoltCAD'de olmayan bir AutoCAD komutu ya da kısaltması mı (MLINE, ML, RENDER): öneri onun yerine kendiliğinden çalışmaz */
+function acadOnly(s) {
+  const w = parseCommandWord(s).word.toUpperCase(), a = getHost()?.app?.aliases?.[w];
+  return !isKnownInput(index(), w) && [a || w, a ? null : lookupDefault(w)].some((c) => c && registry.unknownAdvice?.(c));
+}
+
 function onInput(e) {
   S.histIdx = -1;
   const el = $in();
@@ -216,7 +223,7 @@ function onInput(e) {
     renderList();
     // satır içi tamamlama: ilk öneri yazılanla başlıyorsa kalan harfler seçili olarak eklenir (Enter/Boşluk kabul eder)
     const top = S.items[0];
-    if ((mode & AC.APPEND) && !deleting && top && top.tier === TIER.prefix && v === s && el.selectionStart === v.length && el.selectionEnd === v.length) {
+    if ((mode & AC.APPEND) && !deleting && top && top.tier === TIER.prefix && !acadOnly(s) && v === s && el.selectionStart === v.length && el.selectionEnd === v.length) {
       const head = top.text.slice(0, s.length);
       if (head.toLocaleUpperCase('tr') === s.toLocaleUpperCase('tr') || head.toUpperCase() === s.toUpperCase()) {
         el.value = s + top.text.slice(s.length);
@@ -300,8 +307,9 @@ export const api = {
     if (!s) return true;
     const idle = isIdle(ed);
     const kinds = contextKinds(ed?.tool);
+    const acad = idle && !navigated && items[0]?.tier !== TIER.exact && acadOnly(s); // karşılığı iletide yazılır (wrapRun)
     let chosen = null;
-    if (items.length && (navigated || (idle && !isKnownInput(index(), s)) || (kinds && items[0].tier <= TIER.prefix))) chosen = items[navigated ? sel : 0];
+    if (items.length && !acad && (navigated || (idle && !isKnownInput(index(), s)) || (kinds && items[0].tier <= TIER.prefix))) chosen = items[navigated ? sel : 0];
     if (chosen) {
       if (chosen.tier === TIER.correct) {
         const typo = query || s;
@@ -314,7 +322,7 @@ export const api = {
       el.value = chosen.text;
       return true;
     }
-    if (idle && S.opts.autocorrect && !isKnownInput(index(), s) && /^[_.]?[\p{L}][\p{L}\p{N}_\-]*$/u.test(s)) {
+    if (idle && !acad && S.opts.autocorrect && !isKnownInput(index(), s) && /^[_.]?[\p{L}][\p{L}\p{N}_\-]*$/u.test(s)) {
       const to = autoCorrected(S.mem, s.replace(/^[_.]+/, ''), S.opts.correctAfter);
       if (to) { el.value = (s.match(/^[_.]+/) || [''])[0] + to; toast(t('{from} → {to} (otomatik düzeltme)', { from: s.toUpperCase(), to })); }
     }
@@ -390,11 +398,14 @@ function wrapRun(ed) {
     if (key) {
       bump(key);
       if (!typed) { const d = displayOf(key, raw); pushCmd(d); logLine(promptLine(idlePrompt(), '_' + d), 'input'); }
-    } else if (last?.err && S.opts.autocorrect) {
-      const up = String(raw ?? '').trim().toUpperCase();
+    } else if (last?.err) {
+      const up = parseCommandWord(raw).word.toUpperCase(); // _MLINE → MLINE (editor.run iletisi öneksizdir)
       const shown = String(app?.aliases?.[up] || up).toUpperCase();
-      if (last.m === t('Bilinmeyen komut: "{cmd}"', { cmd: shown })) {
-        const c = corrections(index(), shown, { options: acMode() & AC.NOSYSVARS ? { ...S.opts, sysvars: false } : S.opts, usage: S.usage, limit: 3 });
+      const said = (cmd) => !!cmd && last.m === t('Bilinmeyen komut: "{cmd}"', { cmd }), full = [shown, lookupDefault(up)].find(said); // ML → MLINE
+      if (full) {
+        const advice = registry.unknownAdvice?.(full);
+        const c = S.opts.autocorrect && !advice ? corrections(index(), shown, { options: acMode() & AC.NOSYSVARS ? { ...S.opts, sysvars: false } : S.opts, usage: S.usage, limit: 3 }) : [];
+        if (!c.length && advice != null) toast(`${last.m}. ${advice || t('Yardım için F1\'e basın.')}`, true); // görüntüleyicide F1 yardımı yok
         if (c.length) toast(t('Bilinmeyen komut: "{cmd}". Bunu mu demek istediniz: {list}?', { cmd: shown, list: c.map((x) => x.text).join(', ') }), true);
       }
     }

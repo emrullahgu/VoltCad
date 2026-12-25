@@ -40,7 +40,7 @@ export const howtos = () => [
     t('Yeni çizimi açın, COMPARE yazın ve eski dosyayı seçin; eklenen, silinen ve değişen nesneler renklendirilir.'),
     t('COMPAREEXPORT farkları PDF ya da CSV olarak yazar.')] },
   { title: t('Yalnız bir katmanla çalış'), cmds: ['LAYISO', 'LAYUNISO'], steps: [
-    t('LAYISO yazıp katmandan bir nesne seçin; öteki katmanlar kapanır ya da kilitlenir.'),
+    t('LAYISO yazıp katmandan bir nesne seçin ve Enter\'a basın; öteki katmanlar kapanır ya da kilitlenir.'),
     t('LAYUNISO katmanları eski hâline getirir.')] },
   { title: t('Kaydedilmemiş çizimi kurtar'), cmds: ['DRAWINGRECOVERY'], steps: [
     t('DRAWINGRECOVERY yazın; otomatik kayıtlar listelenir.'),

@@ -1,0 +1,7 @@
+{
+  "LAYISO yazıp katmandan bir nesne seçin ve Enter'a basın; öteki katmanlar kapanır ya da kilitlenir.": "Введите LAYISO, выберите объект на нужном слое и нажмите Enter; остальные слои будут отключены или заблокированы.",
+  "Yardım için F1'e basın.": "Нажмите F1, чтобы открыть справку.",
+  "{cmd} yerine {list} kullanın: {desc}.": "Вместо {cmd} используйте {list}: {desc}.",
+  "Bu AutoCAD komutunun VoltCAD'de karşılığı yoktur.": "В VoltCAD нет аналога этой команды AutoCAD.",
+  "Antetli yeni pafta oluşturur": "Создаёт новый лист с основной надписью"
+}

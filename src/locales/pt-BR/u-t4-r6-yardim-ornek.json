@@ -1,0 +1,7 @@
+{
+  "LAYISO yazıp katmandan bir nesne seçin ve Enter'a basın; öteki katmanlar kapanır ya da kilitlenir.": "Digite LAYISO, selecione um objeto da camada e pressione Enter; as demais camadas são desativadas ou bloqueadas.",
+  "Yardım için F1'e basın.": "Pressione F1 para obter ajuda.",
+  "{cmd} yerine {list} kullanın: {desc}.": "Em vez de {cmd}, use {list}: {desc}.",
+  "Bu AutoCAD komutunun VoltCAD'de karşılığı yoktur.": "Este comando do AutoCAD não tem equivalente no VoltCAD.",
+  "Antetli yeni pafta oluşturur": "Cria um novo layout com carimbo"
+}

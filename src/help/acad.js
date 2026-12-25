@@ -21,15 +21,24 @@ export const acadNotes = () => [
 
 /** AutoCAD komutu → VoltCAD'deki yol: [AutoCAD, [VoltCAD komutları], açıklama] */
 export const acadCommands = () => [
-  ['ETRANSMIT', ['PROJEPAKET'], t('Çizim, PDF ve hesap raporlarını tek pakette toplar')],
+  ['ETRANSMIT, ARCHIVE', ['PROJEPAKET'], t('Çizim, PDF ve hesap raporlarını tek pakette toplar')],
   ['SHEETSET, BATCHPLOT', ['PUBLISH'], t('Birden çok paftayı ve çizimi tek PDF olarak yayınlar')],
   ['MLINE', ['PLINE', 'OFFSET'], t('Çizgiyi çizip iki yana öteleyin')],
   ['LAYERP', ['U', 'LAYERSTATE'], t('Geri al ya da kayıtlı katman durumu')],
+  ['LAYOUTWIZARD', ['LAYOUTNEW'], t('Antetli yeni pafta oluşturur')],
   ['SAVEAS (DWG)', ['DWGOUT', 'DWGSAVEBACK'], t('Deneysel DWG yazma')],
 ];
 /** Karşılığı olmayanlar */
 export const ACAD_MISSING = Object.freeze([
-  'TOLERANCE', 'DATALINK', 'VPCLIP', 'RENDER', 'SOLIDEDIT', 'SPELL', 'RENAME', 'VPORTS', 'DIMBREAK', 'DIMSPACE', 'DIMEDIT', 'CHSPACE', 'NCOPY', 'COPYTOLAYER', 'HYPERLINK', 'HELIX']);
+  'TOLERANCE', 'DATALINK', 'RENDER', 'SOLIDEDIT', 'HYPERLINK', 'HELIX']);
+
+/** Bilinmeyen komut iletisinin eki: AutoCAD komutunun karşılığı, yoksa olmadığı, tanınmıyorsa boş. -VPORTS (komut satırı biçimi) = VPORTS */
+export function unknownAdvice(cmd, known) {
+  const c = String(cmd).toUpperCase().replace(/^-/, ''), { rows, missing } = acadPage(known);
+  const r = rows.find(([a]) => a.split(', ').includes(c));
+  if (r) return t('{cmd} yerine {list} kullanın: {desc}.', { cmd: c, list: r[1].join(', '), desc: r[2] });
+  return missing.includes(c) ? t('Bu AutoCAD komutunun VoltCAD\'de karşılığı yoktur.') : '';
+}
 
 /** Sayfada gösterilecekler, çalışan kayıtlara göre: artık aynı adla var olan komut "adı farklı" ya da "yok" listesinde kalmaz */
 export function acadPage(known, rows = acadCommands(), missing = ACAD_MISSING) {

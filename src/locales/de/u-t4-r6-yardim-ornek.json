@@ -1,0 +1,7 @@
+{
+  "LAYISO yazıp katmandan bir nesne seçin ve Enter'a basın; öteki katmanlar kapanır ya da kilitlenir.": "Geben Sie LAYISO ein, wählen Sie ein Objekt auf dem Layer aus und drücken Sie die Eingabetaste; die übrigen Layer werden ausgeschaltet oder gesperrt.",
+  "Yardım için F1'e basın.": "Drücken Sie F1, um die Hilfe zu öffnen.",
+  "{cmd} yerine {list} kullanın: {desc}.": "Verwenden Sie statt {cmd} {list}: {desc}.",
+  "Bu AutoCAD komutunun VoltCAD'de karşılığı yoktur.": "Für diesen AutoCAD-Befehl gibt es in VoltCAD keine Entsprechung.",
+  "Antetli yeni pafta oluşturur": "Erstellt ein neues Layout mit Schriftfeld"
+}

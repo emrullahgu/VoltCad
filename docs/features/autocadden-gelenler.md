@@ -18,9 +18,11 @@ Programda: `AUTOCADREHBERI` ya da F1 → "AutoCAD'den gelenler".
 
 | AutoCAD | VoltCAD | Not |
 |---|---|---|
-| ETRANSMIT | PROJEPAKET | Çizim, PDF ve raporlar tek pakette |
+| ETRANSMIT, ARCHIVE | PROJEPAKET | Çizim, PDF ve raporlar tek pakette |
 | SHEETSET, BATCHPLOT | PUBLISH | Birden çok pafta ve çizim, tek PDF |
 | MLINE | PLINE, OFFSET | İki yana ötele |
-| LAYERP | U, LAYERSTATE | Kayıtlı katman durumu |
+| LAYOUTWIZARD | LAYOUTNEW | Antetli yeni pafta |
 
-Karşılığı olmayanlardan sık kullanılanlar: TOLERANCE, DATALINK, VPCLIP, RENDER, SOLIDEDIT, SPELL, RENAME, VPORTS, DIMBREAK, DIMSPACE, DIMEDIT, CHSPACE, NCOPY, COPYTOLAYER, HYPERLINK, HELIX.
+Bu adlardan biri ya da kısaltması (ör. `ML`) komut satırına yazılırsa benzer adlı bir komut çalıştırılmaz; ileti VoltCAD karşılığını söyler.
+
+Karşılığı olmayanlardan sık kullanılanlar: TOLERANCE, DATALINK, RENDER, SOLIDEDIT, HYPERLINK, HELIX.

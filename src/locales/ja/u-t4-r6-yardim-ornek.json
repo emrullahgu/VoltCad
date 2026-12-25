@@ -1,0 +1,7 @@
+{
+  "LAYISO yazıp katmandan bir nesne seçin ve Enter'a basın; öteki katmanlar kapanır ya da kilitlenir.": "LAYISO と入力し、対象画層上のオブジェクトを選択して Enter を押してください。他の画層は非表示またはロックされます。",
+  "Yardım için F1'e basın.": "ヘルプを表示するには F1 を押してください。",
+  "{cmd} yerine {list} kullanın: {desc}.": "{cmd} の代わりに {list} を使用してください: {desc}。",
+  "Bu AutoCAD komutunun VoltCAD'de karşılığı yoktur.": "この AutoCAD コマンドに相当する機能は VoltCAD にありません。",
+  "Antetli yeni pafta oluşturur": "表題欄付きの新しいレイアウトを作成します"
+}

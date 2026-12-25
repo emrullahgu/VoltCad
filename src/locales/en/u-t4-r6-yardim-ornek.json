@@ -1,0 +1,7 @@
+{
+  "LAYISO yazıp katmandan bir nesne seçin ve Enter'a basın; öteki katmanlar kapanır ya da kilitlenir.": "Type LAYISO, select an object on the layer and press Enter; the other layers are turned off or locked.",
+  "Yardım için F1'e basın.": "Press F1 for help.",
+  "{cmd} yerine {list} kullanın: {desc}.": "Instead of {cmd}, use {list}: {desc}.",
+  "Bu AutoCAD komutunun VoltCAD'de karşılığı yoktur.": "This AutoCAD command has no equivalent in VoltCAD.",
+  "Antetli yeni pafta oluşturur": "Creates a new layout with a title block"
+}

@@ -1,0 +1,7 @@
+{
+  "LAYISO yazıp katmandan bir nesne seçin ve Enter'a basın; öteki katmanlar kapanır ya da kilitlenir.": "LAYISO를 입력하고 해당 도면층의 객체 하나를 선택한 다음 Enter 키를 누르십시오; 나머지 도면층은 꺼지거나 잠깁니다.",
+  "Yardım için F1'e basın.": "도움말을 보려면 F1 키를 누르십시오.",
+  "{cmd} yerine {list} kullanın: {desc}.": "{cmd} 대신 {list} 명령을 사용하십시오: {desc}.",
+  "Bu AutoCAD komutunun VoltCAD'de karşılığı yoktur.": "이 AutoCAD 명령에 해당하는 기능이 VoltCAD에 없습니다.",
+  "Antetli yeni pafta oluşturur": "표제란이 있는 새 배치를 만듭니다"
+}
