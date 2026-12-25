@@ -88,19 +88,24 @@ export function runGenerate(opt = {}, H = getHost()) {
   const plan = planGeneration(md, { circuits, settings, rules: opt.rules ? rules : undefined, library, panels });
   const cur = H.app?.inLayout ? md.layouts?.[H.app.layoutIndex] : null;
   if (cur && plan.removed.some((p) => p.L === cur)) H.app.setLayout?.(-1);
+  const numbered = plan.removed.some((p) => [...(md.paperDoc(p.L)?.items.values() || [])].some((it) => it.e._wire?.no));
   const res = applyGeneration(md, plan, { lead: H.doc, newId, onChange: () => refreshUi(H) });
-  const lockedKept = plan.kept.filter((k) => k.reason !== 'kapsam').map((k) => k.L.name);
+  const lockedKept = plan.kept.filter((k) => k.reason === 'kilit').map((k) => k.L.name);
+  const editedKept = plan.kept.filter((k) => k.reason !== 'kilit' && k.reason !== 'kapsam').map((k) => k.L.name);
+  const onKept = new Set(plan.kept.flatMap((k) => k.circuits)), left = plan.skipped.filter((s) => !onKept.has(s.c.key)).length; // korunan sayfadaki devre atlanmış sayılmaz
   const scopeKept = plan.kept.filter((k) => k.reason === 'kapsam').map((k) => k.L.name);
-  let findings = [];
-  try { findings = crossrefFindings(md).filter((f) => f.severity !== 'info'); } catch (err) { console.warn('SEMAURET denetim', err); }
+  let findings = [], checked = true;
+  try { findings = crossrefFindings(md).filter((f) => f.severity !== 'info'); } catch (err) { checked = false; console.warn('SEMAURET denetim', err); }
   const text = t('SEMAURET: {n} sayfa ({n2} devre)', { n: res.pages.length, n2: res.pages.reduce((s, p) => s + p.circuits.length, 0) })
     + `${lockedKept.length ? tn(' · {n} kilitli sayfa korundu ({lockedKept})', lockedKept.length, { lockedKept: lockedKept.join(', ') }) : ''}`
+    + `${editedKept.length ? tn(' · elle değiştirilmiş {n} sayfa korundu ({names})', editedKept.length, { names: editedKept.join(', ') }) : ''}`
     + `${scopeKept.length ? tn(' · seçilmeyen panoların {n} sayfasına dokunulmadı', scopeKept.length) : ''}`
     + `${res.removed.length ? tn(' · {n} sayfa yenilendi', res.removed.length) : ''}`
-    + `${plan.skipped.length ? tn(' · {n} devre atlandı', plan.skipped.length) : ''}`
-    + `${findings.length ? tn(' · {n} çapraz referans bulgusu (CAPRAZREF)', findings.length) : t(' · çapraz referans temiz')}`
+    + `${numbered ? t(' · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın') : ''}`
+    + `${left ? tn(' · {n} devre atlandı', left) : ''}`
+    + `${findings.length ? tn(' · {n} çapraz referans bulgusu (CAPRAZREF)', findings.length) : checked ? t(' · çapraz referans temiz') : t(' · çapraz referans kontrol edilemedi')}`
     + `${plan.warnings.length ? tn(' · {n} uyarı', plan.warnings.length) : ''}`;
-  S.last = { ...res, plan, findings, text };
+  S.last = { ...res, plan, findings, checked, text };
   return S.last;
 }
 
@@ -199,6 +204,6 @@ async function dialog() {
   }).finally(() => { if (dlg) dlg.style.width = prevW; });
   if (!res) return;
   const r = runGenerate({ panels: res.panels, settings: res.settings }, H);
-  H.toast(r.text, r.findings.length > 0);
+  H.toast(r.text, r.findings.length > 0 || !r.checked);
   if (r.plan.warnings.length) console.warn('SEMAURET uyarıları', r.plan.warnings);
 }

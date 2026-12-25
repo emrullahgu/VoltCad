@@ -81,7 +81,8 @@ export function splitCode(level) {
   return { letters: m[1], number: m[2] ? parseInt(m[2], 10) : null, digits: m[2], rest: m[3] };
 }
 /** Doğal sıralama (sayı parçaları sayısal): "F2" < "F10" */
-export const natural = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'tr', { numeric: true, sensitivity: 'base' });
+const COLLATOR = new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }); // tek nesne: seçenekli localeCompare büyük sıralamada çok yavaştır
+export const natural = (a, b) => COLLATOR.compare(String(a ?? ''), String(b ?? ''));
 
 // ---------------------------------------------------------------- ayrıştırma
 

@@ -1,0 +1,14 @@
+{
+  " · elle değiştirilmiş {n} sayfa korundu ({names})": {
+    "one": " · {n} page modifiée manuellement conservée ({names})",
+    "other": " · {n} pages modifiées manuellement conservées ({names})"
+  },
+  " · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın": " · les pages régénérées n’ont pas de numéros de fil — exécutez TELNUM",
+  " · {n} kilitli kontak / öğe eski etiketinde kaldı": {
+    "one": " · {n} contact / élément verrouillé a gardé son ancien repère",
+    "other": " · {n} contacts / éléments verrouillés ont gardé leur ancien repère"
+  },
+  "Kesit anlaşılamadı: \"{value}\"": "Section non comprise : \"{value}\"",
+  " · çapraz referans kontrol edilemedi": " · les renvois n’ont pas pu être vérifiés",
+  "{v} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{v} signaux · {n2} fils. Jetons : {N} compteur, {n} sous-compteur, {POT} potentiel, {S} folio, {C} colonne, {R} ligne."
+}

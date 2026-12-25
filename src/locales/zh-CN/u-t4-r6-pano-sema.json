@@ -1,0 +1,14 @@
+{
+  " · elle değiştirilmiş {n} sayfa korundu ({names})": {
+    "one": " · 保留 {n} 个手动修改的页面（{names}）",
+    "other": " · 保留 {n} 个手动修改的页面（{names}）"
+  },
+  " · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın": " · 重新生成的页面没有线号 — 请运行 TELNUM",
+  " · {n} kilitli kontak / öğe eski etiketinde kaldı": {
+    "one": " · {n} 个锁定的触点/元件保留旧标签",
+    "other": " · {n} 个锁定的触点/元件保留旧标签"
+  },
+  "Kesit anlaşılamadı: \"{value}\"": "无法识别截面积：\"{value}\"",
+  " · çapraz referans kontrol edilemedi": " · 无法检查交叉参照",
+  "{v} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{v} 个信号 · {n2} 根导线。标记：{N} 计数器，{n} 子计数器，{POT} 电位，{S} 图页，{C} 列，{R} 行。"
+}

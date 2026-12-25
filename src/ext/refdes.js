@@ -252,7 +252,7 @@ function nodeDialog(pre, node) {
           const r = renameNode(w, pre, node.code, c);
           if (!r.ok) { msg.textContent = r.error; msg.style.color = 'var(--danger)'; return false; }
           // cihaz öznitelikleri de yeni kodu izler
-          const devs = collectDevices(H.modelDoc, w);
+          const devs = [...collectDevices(H.modelDoc, w), ...collectDevices(H.modelDoc, w, { subordinates: true })]; // kontaklar bobinden kopmaz
           const nc = (p.aspects[pre] || []).join('.');
           const per = renameChanges(devs, pre, (v) => renameInValue(v, pre, node.code, nc));
           const u = upsertNode(w, pre, nc, desc.value);
@@ -308,8 +308,8 @@ async function sheetDialog() {
       fields[k] = inp;
       grid.append(h('label', {}, `${pre} ${ASPECT_NAMES[pre]}`), h('div', {}, inp, list));
     }
-    const cols = h('input', { type: 'number', min: String(GRID_LIMITS.cols[0]), max: String(GRID_LIMITS.cols[1]), value: String(meta.grid?.cols ?? DEFAULT_GRID.cols), style: 'width:70px' });
-    const rows = h('input', { type: 'number', min: String(GRID_LIMITS.rows[0]), max: String(GRID_LIMITS.rows[1]), value: String(meta.grid?.rows ?? DEFAULT_GRID.rows), style: 'width:70px' });
+    const cols = h('input', { type: 'number', min: String(GRID_LIMITS.cols[0]), max: String(GRID_LIMITS.cols[1]), value: String(meta.grid?.cols ?? DEFAULT_GRID.cols), placeholder: String(DEFAULT_GRID.cols), style: 'width:70px' });
+    const rows = h('input', { type: 'number', min: String(GRID_LIMITS.rows[0]), max: String(GRID_LIMITS.rows[1]), value: String(meta.grid?.rows ?? DEFAULT_GRID.rows), placeholder: String(DEFAULT_GRID.rows), style: 'width:70px' });
     const margin = h('input', { type: 'number', min: '0', step: 'any', value: String(meta.grid?.margin ?? ''), placeholder: '0', style: 'width:70px' });
     const useGrid = h('input', { type: 'checkbox', checked: !!meta.grid || !L });
     const hasRect = !!meta.grid?.rect;
@@ -336,7 +336,7 @@ async function sheetDialog() {
         const p = parseRefdes(v.startsWith(pre) ? v : pre + v.replace(/^[=+&-]+/, ''));
         if (!p.ok || Object.keys(p.aspects).some((x) => x !== pre)) { preview.textContent = t('{aspect}: geçersiz "{value}"', { aspect: ASPECT_NAMES[pre], value: v }); preview.style.color = 'var(--danger)'; return; }
       }
-      const out = { pageNo: no.value.trim(), desc: desc.value, type: type.value, rev: rev.value.trim(), useGrid: useGrid.checked, area: area.value, draw: draw.checked, cols: +cols.value, rows: +rows.value, margin: +margin.value || 0 };
+      const out = { pageNo: no.value.trim(), desc: desc.value, type: type.value, rev: rev.value.trim(), useGrid: useGrid.checked, area: area.value, draw: draw.checked, cols: +cols.value || DEFAULT_GRID.cols, rows: +rows.value || DEFAULT_GRID.rows, margin: +margin.value || 0 };
       for (const [k, inp] of Object.entries(fields)) out[k] = inp.value.trim();
       resolve(out); close();
     };
@@ -396,7 +396,7 @@ async function numberDialog(preset = {}) {
     presetSel.addEventListener('change', () => { if (presetSel.value) tpl.value = presetSel.value; upd(); });
     const scope = h('select', {}, h('option', { value: 'structure', selected: saved.scope === 'structure' }, t('Yapı başına (=, + …)')),
       h('option', { value: 'project', selected: saved.scope === 'project' }, t('Tüm proje')), h('option', { value: 'page', selected: saved.scope === 'page' }, t('Sayfa başına')));
-    const start = h('input', { type: 'number', min: '0', value: String(saved.start), style: 'width:70px' });
+    const start = h('input', { type: 'number', min: '0', value: String(saved.start), placeholder: String(DEFAULT_OPTIONS.start), style: 'width:70px' });
     const step = h('input', { type: 'number', min: '1', value: String(saved.step), style: 'width:70px' });
     const dir = h('select', {}, h('option', { value: 'col', selected: saved.direction !== 'row' }, t('Sütun sütun (yukarıdan aşağı)')), h('option', { value: 'row', selected: saved.direction === 'row' }, t('Satır satır (soldan sağa)')));
     const gaps = h('input', { type: 'checkbox', checked: saved.fillGaps !== false });
@@ -407,7 +407,7 @@ async function numberDialog(preset = {}) {
     const tbody = h('tbody');
     const table = h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Yer')), h('th', {}, t('Sayfa / hücre')), h('th', {}, t('Eski')), h('th', {}, t('Yeni')), h('th', {}, t('Tam tanım')))), tbody);
     let plan = null;
-    const opts = () => ({ mode: mode.value, tpl: tpl.value.trim() || FORMATS.counter.tpl, scope: scope.value, start: +start.value, step: +step.value || 1, direction: dir.value, fillGaps: gaps.checked, codeLevel: +level.value });
+    const opts = () => ({ mode: mode.value, tpl: tpl.value.trim() || FORMATS.counter.tpl, scope: scope.value, start: start.value.trim() === '' ? DEFAULT_OPTIONS.start : +start.value, step: +step.value || 1, direction: dir.value, fillGaps: gaps.checked, codeLevel: +level.value });
     const upd = () => {
       const o = opts();
       const devs = collectDevices(md, d, { codeLevel: o.codeLevel });
@@ -458,8 +458,8 @@ async function tagDialog() {
     const fnI = structInput(h, d, '=', same(FN_TAG) ?? ''), locI = structInput(h, d, '+', same(LOC_TAG) ?? '');
     if (same(FN_TAG) == null) fnI.inp.placeholder = t('(farklı değerler — boş bırakılırsa değişmez)');
     if (same(LOC_TAG) == null) locI.inp.placeholder = t('(farklı değerler — boş bırakılırsa değişmez)');
-    const clsV = (() => { const v = new Set(ents.map((e) => e._dtClass || '')); return v.size === 1 ? [...v][0] : ''; })();
-    const cls = h('input', { value: clsV, placeholder: t('otomatik ({cls})', { cls: [...new Set(ents.map((e) => deviceClass(e, d) || '—'))].join(', ') }), style: 'width:120px' });
+    const clsAll = new Set(ents.map((e) => e._dtClass || '')), clsSame = clsAll.size === 1, clsV = clsSame ? [...clsAll][0] : '';
+    const cls = h('input', { value: clsV, placeholder: !clsSame ? t('(farklı değerler — boş bırakılırsa değişmez)') : t('otomatik ({cls})', { cls: [...new Set(ents.map((e) => deviceClass(e, d) || '—'))].join(', ') }), style: 'width:120px' });
     const lockAll = ents.every((e) => e._dtLock), lockAny = ents.some((e) => e._dtLock);
     const lock = h('input', { type: 'checkbox', checked: lockAll });
     if (lockAny && !lockAll) lock.indeterminate = true;
@@ -489,7 +489,7 @@ async function tagDialog() {
       if (one || fnI.inp.value.trim() || same(FN_TAG) != null) v.fn = fnI.inp.value;
       if (one || locI.inp.value.trim() || same(LOC_TAG) != null) v.loc = locI.inp.value;
       if (!lock.indeterminate) v.lock = lock.checked;
-      v.cls = cls.value;
+      if (one || cls.value.trim() || clsSame) v.cls = cls.value;
       const r = applyDeviceTag(structuredClone(ents[0]), v);
       if (!r.ok) { msg.textContent = r.errors.join(' · '); msg.style.color = 'var(--danger)'; return; }
       resolve(v); close();
@@ -510,14 +510,25 @@ async function tagDialog() {
     changes.push({ id, before, after });
   }
   const per = new Map([[doc, changes]]);
-  // bobin / ana işlev yeniden adlandırılınca kontakları ve öteki öğeleri (başka sayfalardakiler dahil) yeni DT'yi alır
-  if (one && mine[0] && res.fn === (getTag(one, FN_TAG) || '') && res.loc === (getTag(one, LOC_TAG) || '')) {
-    const dt = getTag(changes[0]?.after, DT_TAG);
-    const follow = assignmentChanges(followerAssign(devs, collectDevices(md, d, { subordinates: true }), mine[0], dt), blockOf);
+  // bobin / ana işlev yeniden adlandırılınca (tek seçim) ya da işlevi / konumu değişince (çoklu seçimde de) kontakları ve öteki
+  // öğeleri, başka sayfalardakiler dahil, onu izler; seçimde olanlar zaten değişti
+  const sel = new Set(changes.map((c) => c.id)), skipped = [], subs = collectDevices(md, d, { subordinates: true });
+  for (const { id, after } of changes) {
+    const dev = mine.find((x) => x.id === id);
+    if (!dev) continue;
+    const v = {};
+    if ((getTag(after, FN_TAG) || '') !== (getTag(dev.e, FN_TAG) || '')) v.fn = res.fn;
+    if ((getTag(after, LOC_TAG) || '') !== (getTag(dev.e, LOC_TAG) || '')) v.loc = res.loc;
+    const moved = Object.keys(v).length > 0;
+    const list = followerAssign(devs, subs, dev, getTag(after, DT_TAG), moved, skipped).filter((a) => !(a.dev.doc === doc && sel.has(a.dev.id)));
+    const follow = assignmentChanges(list, blockOf);
+    if (moved) for (const ch of follow.values()) for (const c of ch) applyDeviceTag(c.after, v, { block: blockOf(c.after) });
     for (const [fd, ch] of follow) per.set(fd, [...(per.get(fd) || []), ...ch]);
   }
+  const left = skipped.filter((x) => !(x.dev.doc === doc && sel.has(x.dev.id))).length;
   commitMulti(tn('DTATA: {n} sembol', changes.length), per, { cmd: 'DTATA' });
-  H.toast(one ? t('Etiket: {dt}', { dt: getTag(doc.items.get(ids[0]).e, DT_TAG) || t('(yok)') }) : tn('{n} sembol güncellendi', changes.length));
+  H.toast((one ? t('Etiket: {dt}', { dt: getTag(doc.items.get(ids[0]).e, DT_TAG) || t('(yok)') }) : tn('{n} sembol güncellendi', changes.length))
+    + (left ? tn(' · {n} kilitli kontak / öğe eski etiketinde kaldı', left) : ''), left > 0);
 }
 
 // ---------------------------------------------------------------- DTDENETIM

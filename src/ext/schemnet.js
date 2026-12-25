@@ -282,6 +282,7 @@ export function setWireProps(patch, H = getHost()) {
   const sn = buildSchemNet(modelDoc());
   const ws = selectedWires(sn, H);
   if (!ws.length) throw new Error(t('Tel seçin'));
+  if (patch.cs !== undefined && String(patch.cs ?? '').trim() !== '' && !(parseNum(patch.cs) >= 0)) throw new Error(t('Kesit anlaşılamadı: "{value}"', { value: patch.cs })); // yazım hatası kayıtlı kesiti silmez
   const per = new Map();
   for (const w of ws) {
     const it = w.doc.items.get(w.id);
@@ -369,7 +370,7 @@ async function termDialog() {
         ...terminalRows([s]).map((r) => h('tr', {}, td(r.no), td(r.level), td(r.kind), td(r.bridge), td(r.inner), td(r.outer), td(r.cable), td(r.core), td(r.potential), td(r.address)))));
     };
     pick.onchange = draw; draw();
-    const start = h('input', { type: 'number', min: '0', value: '1', style: 'width:60px' });
+    const start = h('input', { type: 'number', min: '0', value: '1', placeholder: '1', style: 'width:60px' });
     const missing = h('input', { type: 'checkbox' });
     const dt = h('input', { placeholder: '-X1', style: 'width:90px' });
     const level = h('input', { placeholder: '1', style: 'width:40px' });
@@ -382,7 +383,7 @@ async function termDialog() {
       h('p', { class: 'muted' }, t('{n} dizi · {n2} klemens · seçili {n3}', { n: strips.length, n2: strips.reduce((s, x) => s + x.terminals.length, 0), n3: selFns.length })),
       h('div', { class: 'row', style: 'gap:6px;align-items:center' }, t('Dizi'), pick), box,
       h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:6px' }, t('Numarala: başlangıç'), start, h('label', { class: 'row', style: 'gap:4px' }, missing, t('yalnız boşlar')),
-        h('button', { class: 'btn', type: 'button', disabled: !strips.length, onclick: () => { resolve({ act: 'num', strip: +pick.value, start: +start.value, mode: missing.checked ? 'missing' : 'all' }); close(); } }, t('Diziyi numarala'))),
+        h('button', { class: 'btn', type: 'button', disabled: !strips.length, onclick: () => { resolve({ act: 'num', strip: +pick.value, start: start.value.trim() === '' ? 1 : +start.value, mode: missing.checked ? 'missing' : 'all' }); close(); } }, t('Diziyi numarala'))),
       h('h3', {}, t('Seçili klemenslere uygula ({n})', { n: selFns.length })),
       h('p', { class: 'muted' }, t('Boş alan değiştirilmez; "-" yazılırsa öznitelik silinir. Köprü: aynı dizide aynı değer = köprülü.')),
       h('div', { class: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap' }, 'DT', dt, t('Seviye'), level, t('Köprü'), bridge, t('Tür'), kind, plug, t('Pin sayısı'), pins,
@@ -466,13 +467,13 @@ async function wireNumDialog() {
     const scheme = h('select', {}, ...Object.entries(SCHEMES).map(([k, v]) => h('option', { value: k, selected: k === o.scheme }, v.label)));
     const fmt = h('input', { value: o.format, placeholder: SCHEMES[o.scheme].format, style: 'width:140px' });
     const unnamed = h('input', { value: o.unnamed, placeholder: '{N}', style: 'width:100px' });
-    const start = h('input', { type: 'number', min: '0', value: String(o.start), style: 'width:70px' });
+    const start = h('input', { type: 'number', min: '0', value: String(o.start), placeholder: '1', style: 'width:70px' });
     const keep = h('input', { type: 'checkbox', checked: o.keep });
     const place = h('select', {}, h('option', { value: 'wire', selected: o.place === 'wire' }, t('Her tele etiket')), h('option', { value: 'signal', selected: o.place === 'signal' }, t('Sinyal başına bir etiket')), h('option', { value: 'none', selected: o.place === 'none' }, t('Etiket yok (yalnız veri)')));
     const height = h('input', { type: 'number', min: '0', step: 'any', value: o.height ? String(o.height) : '', placeholder: t('otomatik'), style: 'width:80px' });
     const onlySel = h('input', { type: 'checkbox', disabled: !nSel });
     const preview = h('div', { class: 'muted', style: 'max-height:24vh;overflow:auto' });
-    const read = () => ({ scheme: scheme.value, format: fmt.value.trim(), unnamed: unnamed.value.trim(), start: +start.value, keep: keep.checked, place: place.value, height: +height.value || 0 });
+    const read = () => ({ scheme: scheme.value, format: fmt.value.trim(), unnamed: unnamed.value.trim(), start: start.value.trim() === '' ? 1 : +start.value, keep: keep.checked, place: place.value, height: +height.value || 0 });
     const upd = () => {
       fmt.placeholder = SCHEMES[scheme.value].format;
       const plan = planWireNumbers(sn, read());
@@ -483,7 +484,7 @@ async function wireNumDialog() {
     for (const x of [scheme, fmt, unnamed, start, keep]) { x.oninput = upd; x.onchange = upd; }
     upd();
     f.append(h('h2', {}, t('Tel numaralama (TELNUM)')),
-      h('p', { class: 'muted' }, t('{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.', { n: sn.signals.filter((s) => s.wires.length).length, n2: sn.wires.length })),
+      h('p', { class: 'muted' }, t('{v} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.', { v: sn.signals.filter((s) => s.wires.length).length, n2: sn.wires.length })),
       h('div', { class: 'prop-grid' }, h('label', {}, t('Şema')), scheme, h('label', {}, t('Biçim')), fmt, h('label', {}, t('Adsız biçimi')), unnamed, h('label', {}, t('Başlangıç')), start,
         h('label', {}, t('Etiket')), place, h('label', {}, t('Yazı yüksekliği')), height),
       h('label', { class: 'row', style: 'gap:6px' }, keep, t('Mevcut numaraları koru (yalnız yenilere numara ver)')),

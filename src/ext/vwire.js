@@ -23,6 +23,7 @@ import {
   VWIRE_SCHEMA, LAYER, XKEY, DEFAULTS, CODES, REFS, WIRELIST_FIELDS, WIRELIST_FORM, normalizeSettings, cabinetModel, connectionsFromSchemNet,
   routeAll, wireListRows, overlayEntities, isOverlay, summaryText, colorName,
 } from '../cabinet/vwire.js';
+import { foreignEntities } from '../cabinet/schemdev.js';
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { insertMatrix } from '../devices.js';
 import { lookup as catLookup } from './catalog.js';
@@ -73,10 +74,11 @@ export function computeFor(pn, doc = modelDoc(), settings = stateOf(pn)?.setting
   const A = analyzeFor(pn);
   const M = cabinetModel(A, { lookup });
   let conns = [];
-  try { conns = doc ? connectionsFromSchemNet(buildSchemNet(doc)) : []; } catch (err) { console.warn('Şema ağı kurulamadı', err); }
   // saha cihazlarına (motor) giden bağlantı pano içi tel değildir: dış kablo — "yerleşimde yok" bulgusu verilmez
-  const field = new Set((A?.schem?.field || []).map((x) => x.tag));
-  if (field.size) conns = conns.filter((c) => !field.has(c.from.tag) && !field.has(c.to.tag));
+  const field = new Set((A?.schem?.field || []).map((x) => x.tag)), foreign = A?.schem ? A.schem.foreign : foreignEntities(doc, pn, panelList());
+  // başka panonun cihazı da öyle: aynı etiketi taşıyan yerel cihaza (ör. ana şalter) tel çekilmez
+  const skip = (f) => foreign.has(f?.e) || field.has(f?.dt);
+  try { conns = doc ? connectionsFromSchemNet(buildSchemNet(doc), { skip }) : []; } catch (err) { console.warn('Şema ağı kurulamadı', err); }
   const R = routeAll(M, conns, settings || {});
   return { A, M, conns, R };
 }
@@ -193,7 +195,9 @@ function reportCtx(H = getHost()) {
   return { doc: md, data: md?.vcRefdes || {}, project: H?.project?.() || { list: [] }, catalog: lookup, revisions: [], now: new Date() };
 }
 export async function exportWireList(kind, panel = null, H = getHost()) {
-  const rep = wireListReport(reportCtx(H), panel);
+  if (panel) stateOf(panelList().find((p) => p.name === panel)); // SANALKABLO hiç açılmamış panoda da liste boş kalmaz
+  const ctx = reportCtx(H), rep = wireListReport(ctx, panel);
+  const missing = resultsFor(ctx).reduce((n, x) => n + (!panel || x.pn.name === panel ? x.R.skipped.length : 0), 0); // listeye giremeyen teller
   const nm = `${baseName(H)}_tel-listesi${panel ? '_' + String(panel).replace(/[^\w.-]+/g, '_') : ''}`;
   if (kind === 'xlsx') {
     const bytes = reportsXlsx([rep], { title: tOut('İmalat tel listesi') });
@@ -202,7 +206,7 @@ export async function exportWireList(kind, panel = null, H = getHost()) {
     const bytes = await reportPdf(rep);
     await H.saveBlob(`${nm}.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   }
-  H.toast?.(t('Tel listesi ({kind}): {n} tel, {pageCount} sayfa', { kind: kind.toUpperCase(), n: rep.rows.length, pageCount: rep.pageCount }));
+  H.toast?.(t('Tel listesi ({kind}): {n} tel, {pageCount} sayfa', { kind: kind.toUpperCase(), n: rep.rows.length, pageCount: rep.pageCount }) + (missing ? tn('; {n} tel yönlendirilemedi (TEL.YOL)', missing) : ''), missing > 0);
   return rep;
 }
 

@@ -1,0 +1,18 @@
+{
+  " · elle değiştirilmiş {n} sayfa korundu ({names})": {
+    "one": " · zachowano {n} ręcznie zmienioną stronę ({names})",
+    "few": " · zachowano {n} ręcznie zmienione strony ({names})",
+    "many": " · zachowano {n} ręcznie zmienionych stron ({names})",
+    "other": " · zachowano {n} ręcznie zmienionej strony ({names})"
+  },
+  " · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın": " · odnowione strony nie mają numerów przewodów — uruchom TELNUM",
+  " · {n} kilitli kontak / öğe eski etiketinde kaldı": {
+    "one": " · {n} zablokowany styk / element zachował stare oznaczenie",
+    "few": " · {n} zablokowane styki / elementy zachowały stare oznaczenie",
+    "many": " · {n} zablokowanych styków / elementów zachowało stare oznaczenie",
+    "other": " · {n} zablokowanego styku / elementu zachowało stare oznaczenie"
+  },
+  "Kesit anlaşılamadı: \"{value}\"": "Nie rozpoznano przekroju: \"{value}\"",
+  " · çapraz referans kontrol edilemedi": " · nie udało się sprawdzić odsyłaczy",
+  "{v} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "Sygnałów: {v} · przewodów: {n2}. Znaczniki: {N} licznik, {n} licznik podrzędny, {POT} potencjał, {S} arkusz, {C} kolumna, {R} wiersz."
+}

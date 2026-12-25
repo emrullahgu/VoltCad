@@ -1,0 +1,12 @@
+{
+  " · elle değiştirilmiş {n} sayfa korundu ({names})": {
+    "other": " · 手動で変更された{n}ページを保持しました（{names}）"
+  },
+  " · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın": " · 再生成したページに電線番号がありません — TELNUM を実行してください",
+  " · {n} kilitli kontak / öğe eski etiketinde kaldı": {
+    "other": " · ロックされた接点／要素{n}個は古いタグのままです"
+  },
+  "Kesit anlaşılamadı: \"{value}\"": "断面積を認識できません: \"{value}\"",
+  " · çapraz referans kontrol edilemedi": " · 相互参照を確認できませんでした",
+  "{v} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "信号 {v}個 · 電線 {n2}本。トークン: {N} カウンター、{n} サブカウンター、{POT} 電位、{S} シート、{C} 列、{R} 行。"
+}

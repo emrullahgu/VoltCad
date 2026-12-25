@@ -1,0 +1,14 @@
+{
+  " · elle değiştirilmiş {n} sayfa korundu ({names})": {
+    "one": " · 수동으로 변경된 페이지 {n}개 유지됨 ({names})",
+    "other": " · 수동으로 변경된 페이지 {n}개 유지됨 ({names})"
+  },
+  " · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın": " · 다시 생성된 페이지에 전선 번호가 없음 — TELNUM을 실행하세요",
+  " · {n} kilitli kontak / öğe eski etiketinde kaldı": {
+    "one": " · 잠긴 접점/요소 {n}개는 이전 태그를 유지함",
+    "other": " · 잠긴 접점/요소 {n}개는 이전 태그를 유지함"
+  },
+  "Kesit anlaşılamadı: \"{value}\"": "단면적을 인식할 수 없음: \"{value}\"",
+  " · çapraz referans kontrol edilemedi": " · 상호 참조를 확인할 수 없음",
+  "{v} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "신호 {v}개 · 전선 {n2}개. 토큰: {N} 카운터, {n} 하위 카운터, {POT} 전위, {S} 시트, {C} 열, {R} 행."
+}

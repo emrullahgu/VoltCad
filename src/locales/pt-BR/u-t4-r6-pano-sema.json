@@ -1,0 +1,14 @@
+{
+  " · elle değiştirilmiş {n} sayfa korundu ({names})": {
+    "one": " · {n} página alterada manualmente mantida ({names})",
+    "other": " · {n} páginas alteradas manualmente mantidas ({names})"
+  },
+  " · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın": " · as páginas regeneradas não têm números de fio — execute TELNUM",
+  " · {n} kilitli kontak / öğe eski etiketinde kaldı": {
+    "one": " · {n} contato / elemento bloqueado manteve a etiqueta antiga",
+    "other": " · {n} contatos / elementos bloqueados mantiveram a etiqueta antiga"
+  },
+  "Kesit anlaşılamadı: \"{value}\"": "Seção não reconhecida: \"{value}\"",
+  " · çapraz referans kontrol edilemedi": " · não foi possível verificar as referências cruzadas",
+  "{v} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{v} sinais · {n2} fios. Tokens: {N} contador, {n} subcontador, {POT} potencial, {S} folha, {C} coluna, {R} linha."
+}

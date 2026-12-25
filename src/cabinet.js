@@ -297,10 +297,10 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
   const out = [];
   const add = (o) => { out.push({ role: '', clearance: {}, wires: [], catalogId: null, ...o, w: r2(o.w), h: o.h ?? DIN_H, d: o.d ?? DIN_D }); };
   const dinDev = (count) => ({ w: modW(count, mw), h: DIN_H, d: DIN_D, modules: count, mount: 'rail', src: t('jenerik (DIN 43880 modül)') });
-  const fromRec = (id) => { const r = id ? lookup(id) : null; const m = r ? recMech(r, mw) : null; return m ? { ...m, w: m.W, h: m.H, d: m.D, src: `katalog ${r.id}`, rec: r } : null; };
+  const fromRec = (id) => { const r = id ? lookup(id) : null; const m = r ? recMech(r, mw) : null; return m ? { ...m, w: m.W, h: m.H, d: m.D, src: tOut('katalog {id}', { id: r.id }), rec: r } : null; };
   // şemadaki DT'ler (src/cabinet/schemdev.js): devre cihazları şemadaki etiketi alır; cetvelden türetilen etiket başka bir şema
   // cihazınınkiyle çakışırsa harf eki alır (ana şalter: şemada -Q1 kontaktörse -Q0)
-  const usedTags = new Set([...(schem?.tags || []), ...extra.map((x) => x.tag).filter(Boolean)]);
+  const usedTags = new Set([...(schem?.tags || []), ...(schem?.foreignTags || []), ...extra.map((x) => x.tag).filter(Boolean)]);
   const freeTag = (tag, alt = null) => { if (!schem || !usedTags.has(tag)) return tag; if (alt && !usedTags.has(alt)) return alt; for (const c of 'ABCDEFGHJKLMNPRSTUVWXYZ') if (!usedTags.has(tag + c)) return tag + c; return tag; };
   // ana şalter (+ ana KAK)
   const main = +res?.main || 0;
@@ -312,7 +312,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     else if (mccb) { const [W, H, D] = mccbTypical(main); g = { w: W, h: H, d: D, modules: null, mount: 'plate', src: t('tipik MCCB gövdesi (kabul)') }; }
     else g = dinDev(3);
     const lb = tOut('Ana şalter {type}{In} A 3K', { type: mccb ? 'MCCB' : (pn.mainCurve || 'C'), In: main });
-    add({ key: 'main', tag: freeTag('-Q1', '-Q0'), label: lb, bom: g.src?.startsWith('katalog') ? `${lb} — ${g.src}` : lb, group: 'Q', kind: mccb ? 'MCCB' : 'MCB', In: main, poles: 3, catalogId: pn.mainCatalogId || null, ...stripRec(g),
+    add({ key: 'main', tag: freeTag('-Q1', '-Q0'), label: lb, bom: g.rec ? `${lb} — ${g.src}` : lb, group: 'Q', kind: mccb ? 'MCCB' : 'MCB', In: main, poles: 3, catalogId: pn.mainCatalogId || null, ...stripRec(g),
       wires: feederWires(pn) });
     if (+pn.mainRcd > 0) add({ key: 'mainrcd', tag: freeTag('-F0'), label: tOut('Ana KAK 4K {idn} mA', { idn: +pn.mainRcd }), bom: tOut('Ana KAK 4K {idn} mA', { idn: +pn.mainRcd }), group: 'Q', kind: 'RCD', In: main, poles: 4, ...dinDev(4) });
   }
@@ -337,7 +337,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     if (row.rcd && !isRcbo) {
       const rr = fromRec(row.rcdCatalogId) || dinDev(three ? 4 : 2);
       const rb = tOut('KAK {poles} {idn} mA tip {type}', { poles: three ? '4K' : '2K', idn: +row.rcdIdn || 30, type: row.rcdType || 'A' });
-      add({ key: `r:${id}`, tag: schem?.rcd.get(id) || freeTag(`-F${id}.1`), label: tOut('{dev} (devre {no})', { dev: rb, no }), bom: rr.src?.startsWith('katalog') ? `${rb} — ${rr.src}` : rb, group, kind: 'RCD', In, poles: three ? 4 : 2,
+      add({ key: `r:${id}`, tag: schem?.rcd.get(id) || freeTag(`-F${id}.1`), label: tOut('{dev} (devre {no})', { dev: rb, no }), bom: rr.rec ? `${rb} — ${rr.src}` : rb, group, kind: 'RCD', In, poles: three ? 4 : 2,
         catalogId: row.rcdCatalogId || null, ...stripRec(rr) });
     }
     const mb = `${isRcbo ? 'RCBO' : 'MCB'} ${poles}K ${row.curve || 'C'}${In || '?'} A`;
@@ -373,7 +373,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     const count = pos(x.modules);
     const g = rec || (count ? dinDev(count) : { w: pos(x.W) ?? 35, h: pos(x.H) ?? DIN_H, d: pos(x.D) ?? DIN_D, modules: null, mount: x.mount === 'plate' ? 'plate' : 'rail', src: 'elle' });
     const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1))));
-    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || 'Ek cihaz', group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
+    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || tOut('Ek cihaz'), group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
   });
   return out;
 }

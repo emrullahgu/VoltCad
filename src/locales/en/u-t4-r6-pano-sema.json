@@ -1,0 +1,14 @@
+{
+  " · elle değiştirilmiş {n} sayfa korundu ({names})": {
+    "one": " · {n} manually edited page kept ({names})",
+    "other": " · {n} manually edited pages kept ({names})"
+  },
+  " · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın": " · regenerated pages have no wire numbers — run TELNUM",
+  " · {n} kilitli kontak / öğe eski etiketinde kaldı": {
+    "one": " · {n} locked contact / element kept its old tag",
+    "other": " · {n} locked contacts / elements kept their old tag"
+  },
+  "Kesit anlaşılamadı: \"{value}\"": "Cross-section not understood: \"{value}\"",
+  " · çapraz referans kontrol edilemedi": " · cross-references could not be checked",
+  "{v} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{v} signals · {n2} wires. Tokens: {N} counter, {n} sub-counter, {POT} potential, {S} sheet, {C} column, {R} row."
+}

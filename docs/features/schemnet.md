@@ -112,7 +112,7 @@ Numara birimi **sinyaldir** (bir sinyalin tüm telleri aynı numarayı taşır).
 | Sayfa / sütun | `{S}.{C}.{N}` | Sayaç her sayfa + sütunda yeniden başlar |
 | Potansiyel | `{POT}` (adsız: `{N}`) | Adlı potansiyelin tüm sinyalleri adını alır; `{POT}.{n}` ile alt sayaç |
 
-Belirteçler: `{N}` sayaç, `{n}` potansiyel içi alt sayaç, `{POT}` potansiyel adı, `{S}` sayfa no, `{C}` sütun, `{R}` satır.
+Belirteçler: `{N}` sayaç, `{n}` potansiyel içi alt sayaç (`{N:3}` → 001, `{n:2}` → 01; DTNUM ile aynı yazım), `{POT}` potansiyel adı, `{S}` sayfa no, `{C}` sütun, `{R}` satır.
 "Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir; kopyalanan devrenin başka potansiyelde yinelenen numarası yenilenir (özgün tel numarasını korur). "Yalnız seçili":
 seçili tellerin sinyalleri yeniden numaralanır, ötekiler aynen kalır. Fikir: QElectroTech autoNum (biçim belirteçli
 sayaçlar); kod kopyalanmadı. Etiket: `VC-TELNO` katmanında `TEXT`, telin en uzun parçasının ortasında (dikey parçada 90°,

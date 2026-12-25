@@ -35,9 +35,9 @@ export function normalizeOptions(o = {}) {
   if (Number.isFinite(+o.height) && +o.height > 0) d.height = +o.height;
   return d;
 }
-/** Biçimi uygular */
+/** Biçimi uygular; "{N:3}" / "{n:2}": başa sıfır eklenir (DTNUM ile aynı yazım) */
 export function formatNo(fmt, tok) {
-  return String(fmt).replace(/\{(POT|N|n|S|C|R)\}/g, (m, k) => (tok[k] == null ? '' : String(tok[k]))).trim();
+  return String(fmt).replace(/\{(?:(POT|S|C|R)|(N|n)(?::(\d))?)\}/g, (m, k, c, w) => { const v = tok[k || c]; return v == null ? '' : String(v).padStart(+w || 0, '0'); }).trim();
 }
 /** Sinyalin mevcut numarası (tellerinde en sık geçen) ya da '' */
 export function signalNo(s) {
@@ -65,7 +65,7 @@ export function planWireNumbers(sn, opt = {}) {
   let kept = 0, renewed = 0;
   const owner = new Map(); // korunan numara → potansiyel
   const isNamed = (s) => o.scheme === 'potential' && !!(s.potential?.named && s.potential.name && !s.potential.conflict);
-  const hasN = (f) => /\{[Nn]\}/.test(f);
+  const hasN = (f) => /\{[Nn](?::\d)?\}/.test(f);
   const counted = (s) => o.keep && hasN(o.scheme === 'potential' && !isNamed(s) ? unnamedFmt : fmt); // sinyalin biçimi sayaçlı mı
   if (o.keep) { // numaranın sahibi en eski tel (kopyalar sonra eklenmiştir)
     const first = (s) => Math.min(...s.wires.map((w) => w.id));
