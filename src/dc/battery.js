@@ -36,6 +36,8 @@ export const BATTERY_REF = {
 };
 
 const numOr = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
+/** Dolu ama okunamayan alanların hata iletileri: bunlar sessizce varsayılana dönerse (ör. Tt → 1) akü küçük seçilir */
+export const unreadable = (p, fields) => fields.filter(([k]) => p[k] != null && p[k] !== '' && !Number.isFinite(+p[k])).map(([k, field]) => t('{field}: okunamayan değer ("{v}")', { field, v: String(p[k]) }));
 
 /**
  * Kurgusal tipik boşalma eğrisi (Peukert): I(t) = C/H · (H/t)^(1/k), t dakika → h. Ön boyutlandırma içindir;
@@ -156,6 +158,7 @@ export function sizeBattery(p = {}) {
   if (p.random && numOr(p.random.A) > 0 && !(numOr(p.random.M) > 0)) errors.push(t('Rastgele yükün süresi pozitif olmalı'));
   if (p.random && numOr(p.random.A) < 0) errors.push(t('Rastgele yükün akımı negatif olamaz'));
   if (numOr(p.DM, 1) <= 0 || numOr(p.AF, 1) <= 0 || numOr(p.Tt, 1) <= 0) errors.push(t('Tasarım payı, yaşlanma ve sıcaklık çarpanları pozitif olmalı'));
+  errors.push(...unreadable(p, [['DM', 'DM'], ['AF', 'AF'], ['Tt', 'Tt'], ['T_C', 'T [°C]']]));
   if (periods.some((x) => +x.A < 0)) errors.push(t('Periyot akımları negatif olamaz'));
   let K;
   const userTable = Array.isArray(p.table) && p.table.length >= 2;

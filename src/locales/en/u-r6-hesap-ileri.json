@@ -35,6 +35,8 @@
   "Yük profilinde okunamayan ya da negatif değer var (K ≥ 0 girin)": "The load profile contains an unreadable or negative value (enter K ≥ 0)",
   "Ortam sıcaklığında okunamayan değer var": "The ambient temperature contains an unreadable value",
   "Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin": "Ik max = {I} is below the pickup current of the downstream device ({pick}) — check the value and its unit (A / kA)",
+  "Paralel dizi": "Parallel strings",
+  "{field}: okunamayan değer (\"{v}\")": "{field}: unreadable value (\"{v}\")",
   "{field}: okunamayan ya da negatif değer (\"{v}\")": "{field}: unreadable or negative value (\"{v}\")",
   "{name}: cos φ 0 ile 1 arasında olmalı (girilen \"{v}\")": "{name}: cos φ must be between 0 and 1 (entered \"{v}\")",
   "{name}: adet en az 1 olmalı (girilen \"{v}\")": "{name}: quantity must be at least 1 (entered \"{v}\")",

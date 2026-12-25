@@ -342,6 +342,8 @@ export function msPrepare({ M, mode = null, lfSettings = {}, settings = {}, look
   return { lst, st, md0, T, B, issues, issue, solver, so, gen };
 }
 
+/** Durum başına saklanan diğer yük satırı (en büyük çökmeler). Çözümün kendisi saklanmaz: yüzlerce motorda bellek taşardı. */
+const OTHERS_MAX = 50;
 /**
  * Motor kalkışı etüdü.
  * @param {{M, mode?, lfSettings?, settings?, lookup?, panelRes?}} o
@@ -396,9 +398,10 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
       others.push({ id: l.id, name: `${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`, motor: l.meta?.kind === 'motor', Upre: a.pct, Ust: b.pct, dip, ok: dip <= st.dipOther + 1e-9 && b.pct >= st.uMinOther - 1e-9 });
     }
     others.sort((x, y) => y.dip - x.dip);
+    const bad = others.filter((x) => !x.ok);
     const sources = [...Ss.sources.values()].map((s) => ({ id: s.id, name: s.name, kVApre: Sp.sources.get(s.id)?.kVA ?? null, kVA: s.kVA, Imax: Math.max(...s.mag), Sr: s.Sr, loading: s.loading, transient: gen.has(s.id) }));
     const worstBus = buses.reduce((w, b) => (b.dip != null && (w == null || b.dip > w.dip) ? b : w), null);
-    return { label, ...extra, starting: newMs.map((m) => m.key), still: prevMs.map((m) => m.key), off: [...offIds], converged: r.converged, buses, motorsAt, others, sources, worstBus, ok: r.converged && buses.every((b) => b.ok) && motorsAt.every((m) => m.ok) && others.every((x) => x.ok), raw: r };
+    return { label, ...extra, starting: newMs.map((m) => m.key), still: prevMs.map((m) => m.key), off: [...offIds], converged: r.converged, buses, motorsAt, others: others.slice(0, OTHERS_MAX), othersBad: { n: bad.length, worst: bad[0] || null, ids: bad.slice(0, 50).map((x) => x.id) }, sources, worstBus, ok: r.converged && buses.every((b) => b.ok) && motorsAt.every((m) => m.ok) && !bad.length };
   };
 
   const cases = [];
@@ -437,8 +440,8 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
       issue('msMotorDip', 'warn', t('{where}: {name} ucunda çökme %{dip} (sınır %{dipMotor}), U = %{Ust} Un (alt sınır %{uMinMotor})', { where, name: m.name, dip: nf(m.dip, 1), dipMotor: nf(st.dipMotor, 0), Ust: nf(m.Ust, 1), uMinMotor: nf(st.uMinMotor, 0) }), [m.id], { key: `${c.key ?? 't' + c.t}|${m.key}` });
     }
     for (const b of c.buses) if (!b.ok) issue('msBusDip', 'warn', t('{where}: {name} barasında çökme %{dip} (sınır %{dipOther}), U = %{Ust} Un (alt sınır %{uMinOther})', { where, name: b.name, dip: nf(b.dip, 1), dipOther: nf(st.dipOther, 0), Ust: nf(b.Ust, 1), uMinOther: nf(st.uMinOther, 0) }), [b.id], { key: `${c.key ?? 't' + c.t}|${b.id}` });
-    const badLoads = c.others.filter((x) => !x.ok);
-    if (badLoads.length) issue('msLoadDip', 'warn', t('{where}: {length} yükte çökme sınırı aşıldı (en büyük: {v1} %{v2})', { where, length: badLoads.length, v1: badLoads[0].name, v2: nf(badLoads[0].dip, 1) }), badLoads.slice(0, 50).map((x) => x.id), { key: `${c.key ?? 't' + c.t}|yuk` });
+    const badLoads = c.othersBad;
+    if (badLoads.n) issue('msLoadDip', 'warn', t('{where}: {length} yükte çökme sınırı aşıldı (en büyük: {v1} %{v2})', { where, length: badLoads.n, v1: badLoads.worst.name, v2: nf(badLoads.worst.dip, 1) }), badLoads.ids, { key: `${c.key ?? 't' + c.t}|yuk` });
     for (const m of c.motorsAt) if (m.torque != null && m.torque < 1 && m.isNew) issue('msTorque', 'warn', t('{where}: {name} kalkış momenti ≈ {torque}·Tn (< 1·Tn) — yük momentini karşılamayabilir', { where, name: m.name, torque: nf(m.torque, 2) }), [m.id], { key: `${c.key ?? 't' + c.t}|${m.key}|T` });
   }
   if (!B.net.sources.length) issue('msNoSource', 'error', t('Enerjili kaynak yok — motor kalkışı hesaplanamadı'), []);
