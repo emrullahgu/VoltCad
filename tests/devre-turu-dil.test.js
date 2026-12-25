@@ -98,3 +98,18 @@ test('dil incelemesinden taşınan sözcükler: KAK tipi, mutfak / ısıtma sın
   each('diger', ["Prise d'eau", 'Toma de agua', 'Gas outlet valve', "Presa d'aria"]);
   each('priz', ['Prise de courant', 'Toma de corriente', 'Pump outlet']);
 });
+
+test('priz olmayan "outlet / toma / prise" istisnası gerçek prizi yutmaz: klima prizi, "stair", "temporary"', () => {
+  // istisnaya giren priz devresi 30 mA KAK denetimini sessizce atlar: kuşkulu durumda priz sayılır
+  const rcd = (desc) => [...computeProject([{ ...newPanel(), circuits: [{ no: '1', desc, phase: 'L1', P: 2, cos: 0.9, L: 10, S: 2.5, cable: 'NYM 3x2,5', curve: 'B', In: 16, rcd: false }] }]).values()][0].rows.map((r) => rowIssues(newPanel(), r).some((i) => i.kind === 'rcd'))[0];
+  for (const d of ['Toma de aire acondicionado', 'Tomas de aire acondicionado', "Prise d'air conditionné", "Presa d'aria condizionata", 'Toma de tensión 230 V', 'Stair outlets', 'Repair outlets', 'Outlets temporary site', 'Las Vegas outlets']) {
+    assert.equal(kindOf({ desc: d }), 'priz', d);
+    assert.equal(rcd(d), true, d);
+  }
+  assert.equal(classify({ desc: 'Toma de aire acondicionado' }), 'hvac');
+  each('diger', ['Toma de aire', "Prise d'air", "Presa d'aria", 'Toma de agua', 'Air outlet', 'Gas outlet', 'Outlet temp sensor', 'Outlet temperature', 'Outlet valves']);
+});
+
+test("elektrikli araç şarjı: dil incelemesinin tanıdığı yazımlar kaybolmaz (KAK tipi buna göre istenir)", () => {
+  for (const d of ['充電器 EV', 'شحن سيارات', 'شحن مركبات', 'مركبة كهربائية', '전기 차 충전', '전기차', '전기 자동차']) assert.equal(loadTypeOf({ desc: d }), 'ev', d);
+});

@@ -16,9 +16,10 @@ const E = '(?!\\p{L})'; // sözcük sonu
 /** LED: "ledli", "LED'ler", "40WLED" evet; "cooled", "ledger", "Leder" hayır */
 export const LED_RX = /(?:(?<!\p{L})|(?<=rgbw?|\dw|\dm))led(?!g|er)/u;
 
+// Priz olmayan "outlet / toma / prise" (hava, su, gaz ağzı) dışarıda kalır; istisna dar tutulur: yanlış elenen priz 30 mA KAK denetimini atlar
 const SOCKET = rx(
-  `receptacle|power ?points?${E}|plugs?(?!\\p{L}|-in)|(?<!(?:air|water|gas|steam|oil|duct|drain|exhaust) )outlets?(?!\\p{L}| (?:store|mall|cent|shop|avm|mag|valve|damper|temp))`
-  + `|prises?(?!\\p{L}| de terre| d.(?:air|eau)${E})|tomas?(?!\\p{L}| de (?:tierra|agua|aire|tension))|tomacorr|tomadas?${E}|enchufe|pres[ae](?!\\p{L}| d.(?:aria|acqua))|gniazd|gniezdz|schuko|(?:ال)?(?:افياش|فيش(?!\\p{L}))`,
+  `receptacle|power ?points?${E}|plugs?(?!\\p{L}|-in)|(?<!(?<!\\p{L})(?:air|water|gas|steam|oil|duct|drain|exhaust) )outlets?(?!\\p{L}| (?:store|mall|cent|shop|avm|mag|valve|damper|temp(?:erature)?s?${E}))`
+  + `|prises?(?!\\p{L}| de terre| d.(?:air(?! (?:cond|clim))|eau)${E})|tomas?(?!\\p{L}| de (?:tierra|agua|aire(?! acond)))|tomacorr|tomadas?${E}|enchufe|pres[ae](?!\\p{L}| d.(?:aria(?! cond)|acqua))|gniazd|gniezdz|schuko|(?:ال)?(?:افياش|فيش(?!\\p{L}))`,
   'priz|socket|steckdose|розет|مقبس|مقابس|ماخذ|بريز[ةا]|برايز|插座|コンセント|콘센트');
 const LIGHT = rx(
   `isik|spot(?! ?(?:weld|schwei))|light(?!n|we|er|-?dut| dut)|lamp(?!rec|oon)|lumina[ir]|lumiere|lumineu|lustres?${E}|baes${E}|fluoresc|floresc|chandelier|bulbs?${E}`
@@ -78,7 +79,7 @@ const TYPES = [
   ['vfd', rx(`[av]sd${E}|(?:variable|adjustable) (?:speed|frequency)|frequency (?:convert|inver|drive)|variateur|variador|conver\\p{L}+ d[ei] fre[qc]uen|inversor de frequen|przemiennik|falownik(?! pv)|чрп|частотн|преобразовател\\p{L}* частот`,
     'umrichter|frequenzumform|变频|インバータ|周波数変換|인버터|주파수 ?변환|(?:محول|مغير) (?:ال)?تردد')],
   ['ev', rx(`electric (?:vehicle|cars?${E})|(?:ev|car|vehicle)[- ]charg|charging (?:station|point)|elektrofahrzeug|elektroauto|e-auto|ladestation|ladepunkt|ladesaule|vehicules? electri|bornes? de (?:re)?charge|vehiculos? electri|(?:puntos?|pontos?|estaci(?:on|ones)|estac(?:ao|oes)) de recarga|stazion[ei] di ricarica|veicol[io] elettric|colonnin|veiculos? eletric`
-    + `|pojazd\\p{L}* elektr|stacj\\p{L}* ladowan|ladowark\\p{L}* (?:samochod|pojazd|ev${E})|электромобил|электрозаправ|зарядн\\p{L}+ станц`, 'شحن المركب|شحن السيار|شاحن سيار|سيار[^ ]* (?:ال)?كهرب|ev ?充電|ev ?충전|充电站|电动车|电动汽车|充电桩|電気自動車|充電スタンド|전기 ?자동차|전기차|충전소')],
+    + `|pojazd\\p{L}* elektr|stacj\\p{L}* ladowan|ladowark\\p{L}* (?:samochod|pojazd|ev${E})|электромобил|электрозаправ|зарядн\\p{L}+ станц`, 'شحن (?:ال)?(?:مركب|سيار)|شاحن سيار|(?:سيار|مركب)[^ ]* (?:ال)?كهرب|ev ?充電|充電器.*ev|ev ?충전|充电站|电动车|电动汽车|充电桩|電気自動車|充電スタンド|전기 ?(?:자동)?차|충전소')],
   ['pv', rx('photovolt|fotovolt|fotowolt|фотоэлектр|солнечн', 'كهروضويي|شمسي|光伏|太阳能|太陽光|태양광')],
   ['ups', rx(`usv${E}|sai${E}|gruppo di continuita|no-?break|ибп${E}`, '不间断电源|無停電|무정전')],
   ['electronic', rx('computer|ordinateur|ordenador|serveur|servidor|komputer|serwer|компьютер|сервер', 'حاسوب|كمبيوتر|计算机|电脑|服务器|コンピュ|サーバ|컴퓨터|서버')],
