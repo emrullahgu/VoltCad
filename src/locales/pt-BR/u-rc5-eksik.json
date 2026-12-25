@@ -1,0 +1,8 @@
+{
+  "Isıl kontrol Ith (kA)": "Verificação térmica Ith (kA)",
+  "mesnet denetlenmedi (dayanım girilmedi ya da geçersiz)": "apoio não verificado (resistência ausente ou inválida)",
+  "ısıl kontrol yapılamadı": "não foi possível fazer a verificação térmica",
+  "{n} lamba seti var; tüm setler ({flux} lm) kullanıldı": "Há {n} conjuntos de lâmpadas; usados todos os conjuntos ({flux} lm)",
+  "{n} lamba seti var; {k}. set ({flux} lm) kullanıldı": "Há {n} conjuntos de lâmpadas; usado o conjunto {k} ({flux} lm)",
+  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "Há uma linha incompleta na janela HARMONIK ({list}): a carga harmônica não é totalmente conhecida, Iz é apenas um limite superior — não foi possível verificar"
+}

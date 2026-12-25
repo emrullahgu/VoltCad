@@ -81,16 +81,23 @@ function ibProvider() {
   if (!map.size) return null;
   return (pn, row) => map.get(`B:${pn.name}/${row.no}`) ?? null;
 }
-/** Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" */
+/**
+ * Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" (birden çoksa en büyüğü).
+ * thd.missing(pn, row): bu devreyi ilgilendirebilecek eksik satırların adları — adı başka bir devreyi göstermeyen her eksik satır.
+ */
 function thdProvider() {
   let prof = [];
   try { prof = getHarmonics() || []; } catch { prof = []; }
   if (!prof.length) return null;
-  return (pn, row) => {
-    const k = `${pn.name}/${row.no}`;
-    const p = prof.find((x) => x.key === `circuit:${k}` || x.label === k);
-    return p && Number.isFinite(p.THDi3n) ? p.THDi3n : null;
+  const mine = (x, k) => x.key === `circuit:${k}` || x.label === k;
+  const thd = (pn, row) => {
+    const v = prof.filter((x) => mine(x, `${pn.name}/${row.no}`) && Number.isFinite(x.THDi3n)).map((x) => x.THDi3n);
+    return v.length ? Math.max(...v) : null;
   };
+  const gaps = prof.filter((x) => x.incomplete);
+  const known = gaps.length ? (project()?.list || []).flatMap((p) => [...(p.circuits || []).map((c) => `${p.name}/${c.no}`), ...(p.parent ? [`${p.parent}/→${p.name}`] : [])]) : [];
+  thd.missing = (pn, row) => gaps.filter((x) => mine(x, `${pn.name}/${row.no}`) || !known.some((k) => mine(x, k))).map((x) => x.label);
+  return thd;
 }
 function providers(st = dimState()) {
   let hasSc = false;

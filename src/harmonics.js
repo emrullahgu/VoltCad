@@ -138,10 +138,11 @@ export function fieldErrors(st) {
  * Harmonikler: 'arith' → Σ n·Ih (faz açıları aynı: en kötü durum); 'iec' → (Σ n·Ih^α)^(1/α).
  */
 export function aggregate(loads, Un, law = 'arith') {
-  const errors = [], parts = [];
+  const errors = [], parts = [], names = [];
   let re = 0, im = 0;
   (loads || []).forEach((L, i) => {
     const name = String(L?.name || tl(N_('Yük {n}'), { n: i + 1 }));
+    names.push(name);
     const I1 = loadFundamental(L, Un);
     if (!(I1 > 0)) { errors.push(tl(N_('{name}: {field} > 0 girilmeli'), { name, field: L?.mode === 'P' ? 'P [kW]' : 'I1 [A]' })); return; }
     if (badField(L.cos, (x) => x > 0 && x <= 1)) { errors.push(tl(N_('{name}: cos φ 0 ile 1 arasında olmalı (girilen "{v}")'), { name, v: String(L.cos) })); return; }
@@ -154,7 +155,7 @@ export function aggregate(loads, Un, law = 'arith') {
     const n = nn >= 1 ? nn : 1;
     const c = num(L.cos), cos = c > 0 && c <= 1 ? c : 1;
     re += n * I1 * cos; im -= n * I1 * Math.sqrt(1 - cos * cos);
-    parts.push({ name, n, I1, cos, spec: loadSpectrum(L), kind: L?.spec || 'table' });
+    parts.push({ i, name, n, I1, cos, spec: loadSpectrum(L), kind: L?.spec || 'table' });
   });
   const Ih = new Array(H_MAX + 1).fill(0);
   for (let h = 2; h <= H_MAX; h++) {
@@ -167,7 +168,7 @@ export function aggregate(loads, Un, law = 'arith') {
       for (const p of parts) { const v = p.spec[h]; if (v > 0) Ih[h] += p.n * p.I1 * v / 100; }
     }
   }
-  return { I1: Math.hypot(re, im), Ih, parts, errors };
+  return { I1: Math.hypot(re, im), Ih, parts, names, errors };
 }
 
 // ---------------- Şebeke empedansı ----------------
@@ -446,24 +447,28 @@ export function harmonicProfile(spec, I1 = NaN) {
 }
 
 /**
- * Proje harmonik durumundan (extData('harmonics')) profiller: bara toplamı ve her yük. Hesap yapılamazsa boş dizi.
+ * Proje harmonik durumundan (extData('harmonics')) profiller: bara toplamı ve her yük. Eksik bir satır ya da ağ verisi yalnız
+ * bara toplamını düşürür: geçerli satırların profili yine verilir, eksik satır {key, label, THDi: null, incomplete: true} olur.
  * Biçim: [{key: 'bus' | 'load:<i>', label, I1, Irms, THDi, THDi3n, TDD?, IN, K, lossFactor, spectrum}]
  */
 export function projectHarmonicProfiles(st) {
   if (!st || typeof st !== 'object') return [];
   const s = normalizeState(structuredClone(st));
   const r = analyze(s);
-  if (!r.ok) return [];
+  if (!r.ok) {
+    const Un = num(s.Un), agg = aggregate(s.loads, Un > 0 ? Un : NaN);
+    return agg.names.map((label, i) => { const p = agg.parts.find((x) => x.i === i); return p ? loadProfile(p) : { key: `load:${i}`, label, THDi: null, THDi3n: null, incomplete: true }; });
+  }
   const busSpec = {};
   for (const x of r.rows) if (x.I > 0) busSpec[x.h] = x.pctI1;
   const bus = harmonicProfile(busSpec, r.I1);
   const out = [{ key: 'bus', label: t('Bara (PCC) toplamı'), I1: r.I1, Irms: r.Irms, THDi: r.THDi, THDi3n: bus.THDi3n, TDD: r.TDD, IN: r.neutral.IN,
     K: r.tr.FHL, lossFactor: bus.lossFactor, spectrum: busSpec }];
-  r.parts.forEach((p, i) => {
-    const pr = harmonicProfile(p.spec, p.n * p.I1);
-    out.push({ key: `load:${i}`, label: p.name, I1: pr.I1, Irms: pr.Irms, THDi: pr.THDi, THDi3n: pr.THDi3n, IN: pr.IN, K: pr.K, lossFactor: pr.lossFactor, spectrum: { ...p.spec } });
-  });
-  return out;
+  return [...out, ...r.parts.map(loadProfile)];
+}
+function loadProfile(p) {
+  const pr = harmonicProfile(p.spec, p.n * p.I1);
+  return { key: `load:${p.i}`, label: p.name, I1: pr.I1, Irms: pr.Irms, THDi: pr.THDi, THDi3n: pr.THDi3n, IN: pr.IN, K: pr.K, lossFactor: pr.lossFactor, spectrum: { ...p.spec } };
 }
 
 // ---------------- CSV ----------------

@@ -285,6 +285,7 @@ registry.boqSections = registry.boqSections || [];
 export function registerBoqSection(fn) { registry.boqSections.push(fn); }
 //   registerHarmonicSource((doc) => [{key, label, I1?, Irms?, THDi, THDi3n?, TDD?, IN?, K?, lossFactor?, spectrum?}])
 //       harmonik (THDi) sonuçlarını sonraki modüllere (N kesiti, kayıplar, VFD yükü) açar; çıkış fonksiyonu döndürür
+//       {key, label, THDi: null, incomplete: true}: girdisi eksik satır — ilgili olabilecek denetim "uygun" sayılmamalı
 //   getHarmonics(doc?) → tüm kaynakların profilleri ({source} alanı eklenir; hatalı kaynak yok sayılır)
 //   getHarmonicThdi(key = 'bus', doc?) → ilk eşleşen profilin THDi'si [%] ya da null
 registry.harmonicSources = registry.harmonicSources || [];
@@ -296,7 +297,7 @@ export function registerHarmonicSource(fn, name = 'harmonics') {
 export function getHarmonics(doc = host?.doc) {
   const out = [];
   for (const { fn, name } of registry.harmonicSources) {
-    try { for (const p of fn(doc) || []) if (p && Number.isFinite(p.THDi)) out.push({ source: name, ...p }); } catch (err) { console.warn('Harmonik kaynağı', err); }
+    try { for (const p of fn(doc) || []) if (p && (Number.isFinite(p.THDi) || p.incomplete)) out.push({ source: name, ...p }); } catch (err) { console.warn('Harmonik kaynağı', err); }
   }
   return out;
 }

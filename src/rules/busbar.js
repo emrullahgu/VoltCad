@@ -41,6 +41,7 @@ export function busbarFindings(project, panels = null) {
       let r;
       try { r = busbarForces(input); } catch (err) { r = { ok: false, errors: [String(err?.message || err)] }; }
       if (!r.ok) { out.push({ code: 'BARA.VERI', key: `${name}|veri`, refs, message: t('{name} barası: {errors}', { name, errors: r.errors.join('; ') }) }); continue; }
+      if (r.missing.length) out.push({ code: 'BARA.VERI', key: `${name}|veri`, refs, message: t('{name} barası: {errors}', { name, errors: uncheckedText(r.missing) }) });
       if (!r.okMain) out.push({ code: 'BARA.KUVVET', key: `${name}|sigma`, refs, data: { sigmaTot: r.sigmaTot, limit: r.limMain }, message: t('{name} barası: σtot = {sigmaTot} N/mm² > q·Rp0,2 = {limMain} N/mm² (ip = {ip} kA, l = {l} m, a = {v1} mm)', { name, sigmaTot: fmt(r.sigmaTot), limMain: fmt(r.limMain), ip: fmt(r.ip, 2), l: fmt(r.l, 2), v1: fmt(r.a * 1000, 0) }) });
       if (r.okSub === false) out.push({ code: 'BARA.KUVVET', key: `${name}|sub`, refs, data: { sigmaS: r.sigmaS }, message: t('{name} barası: alt iletken σs = {sigmaS} N/mm² > Rp0,2 = {Rp02} N/mm²', { name, sigmaS: fmt(r.sigmaS), Rp02: fmt(r.mat.Rp02, 0) }) });
       if (r.okSupport === false) out.push({ code: 'BARA.MESNET', key: `${name}|mesnet`, refs, message: t('{name} barası: mesnet kuvveti Fd = {v1} N > mesnet dayanımı {Fsupport} N', { name, v1: fmt(Math.max(r.FdA, r.FdB), 0), Fsupport: fmt(r.Fsupport, 0) }) });

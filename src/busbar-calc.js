@@ -29,8 +29,9 @@
 //   Sthr(Tkr) = (1/√Tkr)·√[(κ20·c·ρ/α20)·ln((1 + α20(θe − 20)) / (1 + α20(θb − 20)))]    Sth = Ith/S ≤ Sthr·√(Tkr/Tk)
 import { RHO20, ALPHA20 } from './losses.js';
 import { barGeometry } from './thermal.js';
+import { overall } from './verdict.js';
 import { ratingCheck } from './cabinet.js';
-import { t, numLocale } from './i18n.js';
+import { t, N_, numLocale } from './i18n.js';
 
 export const MU0 = 4e-7 * Math.PI;
 export const SQ3 = Math.sqrt(3);
@@ -453,11 +454,17 @@ export function busbarForces(p0 = {}) {
   const FdA = VFVr * alphaA * Fm, FdB = VFVr * alphaB * Fm;
   const Fsup = pos(p.Fsupport);
   const okSupport = Fsup ? Math.max(FdA, FdB) <= Fsup + 1e-9 : null;
+  // istenen ama girdisi eksik / geçersiz denetimler: genel sonuç "uygun" olamaz. Boş mesnet dayanımı denetim istenmediği
+  // anlamına gelir; sonucu değiştirmez, özet satırında adıyla yazılır.
+  const missing = [];
+  if (!Fsup && p.Fsupport != null && p.Fsupport !== '') missing.push(t('Mesnet dayanımı (N)'));
   // ısıl
   let th = null;
   if (p.thermal?.on) {
     th = thermalWithstand({ S: S.A * 1e6, Ith: p.thermal.Ith, Ik: p.thermal.Ik, kappa, Tk: p.thermal.Tk, f, mat: p.mat, thetaB: num(p.thermal.thetaB, 65), thetaE: num(p.thermal.thetaE, 200) });
-    if (th.ok == null) warnings.push(t('Isıl kontrol: Ith (ya da Ik / Icw) girilmedi'));
+    if (th.Ith == null) { warnings.push(t('Isıl kontrol: Ith (ya da Ik / Icw) girilmedi')); missing.push(t('Isıl kontrol Ith (kA)')); }
+    if (!pos(p.thermal.Tk)) { th = { ...th, ok: null }; missing.push(t('Tk ısıl (s)')); }
+    if (num(p.thermal.thetaB) == null || num(p.thermal.thetaE) == null) { th = { ...th, ok: null }; missing.push('θb / θe (°C)'); }
   }
   // uyarılar
   if (M0.typical && !pos(p.Rp02)) warnings.push(t('Rp0,2 = {v} N/mm² tipik değerdir — bara malzeme sertifikasındaki değeri girin', { v: fmt(M.Rp02, 0) }));
@@ -491,17 +498,19 @@ export function busbarForces(p0 = {}) {
     ok: true, errors, warnings, phases, ip: ipkA, l, a, ls: lsU, layout: L, section: S, mat: M, support: sup, supportKey: SUPPORTS[p.support] ? p.support : 'ss',
     am: D.am, as: D.as, k12: D.k12, Fm, Fs, fc, fcs, ratio: fc / f, gamma, kappa, dyn, dyns,
     Vsigma, Vsigmas, Vr, beta, betaF, sigmaM, sigmaS, sigmaTot, sigmaF, q, limMain, okMain, okSub,
-    VFVr, FdA, FdB, alphaA, alphaB, Fsupport: Fsup, okSupport, thermal: th, pass: okMain && okSub !== false && okSupport !== false && th?.ok !== false, steps, method: p.method === 'dynamic' ? 'dynamic' : 'simple',
+    VFVr, FdA, FdB, alphaA, alphaB, Fsupport: Fsup, okSupport, thermal: th, missing, pass: overall([okMain, okSub !== false, okSupport !== false, th?.ok !== false, missing.length ? null : true]), steps, method: p.method === 'dynamic' ? 'dynamic' : 'simple',
   };
 }
 
-/** Kısa sonuç metni (rapor / bulgu) */
-export function summaryText(r) {
+/** Kısa sonuç metni (rapor / bulgu). T: denetlenmeyenlerin dili (arayüz t, çıktı tOut) */
+export function summaryText(r, T = t) {
   if (!r?.ok) return t('Hesap yapılamadı: {err}', { err: (r?.errors || []).join('; ') });
   const parts = [`Fm = ${fmt(r.Fm, 0)} N`, `σtot = ${fmt(r.sigmaTot, 1)} N/mm² ${r.okMain ? '≤' : '>'} q·Rp0,2 = ${fmt(r.limMain, 1)} N/mm²`];
   if (r.okSub != null) parts.push(`σs = ${fmt(r.sigmaS, 1)} N/mm² ${r.okSub ? '≤' : '>'} Rp0,2`);
   parts.push(`Fd = ${fmt(Math.max(r.FdA, r.FdB), 0)} N${r.okSupport == null ? '' : r.okSupport ? ' (mesnet uygun)' : ` > ${fmt(r.Fsupport, 0)} N (mesnet yetersiz)`}`);
+  if (r.okSupport == null) parts.push(T(N_('mesnet denetlenmedi (dayanım girilmedi ya da geçersiz)')));
   if (r.thermal?.ok != null) parts.push(`Sth = ${fmt(r.thermal.Sth, 1)} A/mm² ${r.thermal.ok ? '≤' : '>'} Sthr = ${fmt(r.thermal.SthrTk, 1)} A/mm²`);
+  else if (r.thermal) parts.push(T(N_('ısıl kontrol yapılamadı')));
   return parts.join(' · ');
 }
 

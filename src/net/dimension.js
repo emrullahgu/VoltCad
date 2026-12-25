@@ -288,6 +288,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const rcd = (row.virtual ? null : rcdOf(target)) ?? (sys.sys === 'TT' && pos(pn.mainRcd) ? { IdN: +pn.mainRcd, main: true } : null);
   // harmonik (3F4T)
   const thd3 = pos(target.thd3) ?? (typeof opts.thd === 'function' ? pos(opts.thd(pn, row)) : null) ?? 0;
+  const harmMiss = three && !row.spare && !pos(target.thd3) ? opts.thd?.missing?.(pn, row) || [] : []; // HARMONIK'te eksik satır
   let annex = null;
   if (three && thd3 > 0 && Ib > 0) {
     if (st.annexE === '2024') {
@@ -311,7 +312,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
-    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
+    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, annex, lim, limT, cumBase, st, list,
     ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback }), Ik: IkmaxStart || IkLowStart } : null,
   };
 }
@@ -344,7 +345,7 @@ function peFor(X, S, n) {
 function nFor(X, S) {
   if (!X.three) return S;
   const lim = X.mat === 'Al' ? 25 : 16;
-  if (!X.st.allowReducedN || S <= lim + 1e-9 || X.thd3 > 15 + 1e-9) return S;
+  if (!X.st.allowReducedN || S <= lim + 1e-9 || X.thd3 > 15 + 1e-9 || X.harmMiss.length) return S;
   return Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
 }
 const missLine = (X) => t('Girdi eksik ({list}) — denetlenemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') });
@@ -389,6 +390,10 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     else if (iz.izMiss?.length) { c1.status = 'unchecked'; hot(c1, t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — denetlenemedi', { list: izMissText(iz.izMiss) })); }
     else if (X.miss.length) c1.status = 'unchecked';
     if (X.miss.length) hot(c1, missLine(X));
+    if (X.harmMiss.length) {
+      if (c1.status === 'ok') c1.status = 'unchecked';
+      hot(c1, t('HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi', { list: X.harmMiss.join(', ') }));
+    }
     c1.cableOk = okB && okC && okD;
   }
   // ---- ölçüt 2
@@ -520,7 +525,7 @@ export function dimensionRow(args) {
   const locked = !!target.sizeLock;
   const izProbe = izOf(X.pn, row, Scur, nCur, X.loaded, target);
   // eksik yükle kesit seçilmez; hat boyu ya da gruplama katsayısı bilinmiyorken kesit küçültülmez
-  const unkInput = X.miss.length > 0 || (!st.onlyIncrease && (X.noL || X.zMiss.length > 0 || !!izProbe.izUnk));
+  const unkInput = X.miss.length > 0 || (!st.onlyIncrease && (X.noL || X.zMiss.length > 0 || X.harmMiss.length > 0 || !!izProbe.izUnk));
   const evalOnly = locked || izProbe.manual || args.checkOnly || unkInput;
   if (unkInput && !args.checkOnly) notes.push(t('Eksik girdi nedeniyle kesit değiştirilmedi — yalnız denetlendi'));
   if (izProbe.manual) notes.push(t('Iz tablosu kullanılmıyor ({why}) — yalnız denetlendi', { why: izProbe.why }));

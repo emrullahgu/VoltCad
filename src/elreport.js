@@ -12,7 +12,7 @@ import { panelLevelIssues, icnStatus, icnBadText, loopRules } from './rules/pane
 import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
-import { driftHead, driftLines } from './autocircuit.js';
+import { driftFor, driftHead, driftLines } from './autocircuit.js';
 import { tOut, tnOut, numLocale, getOutLang, lowerFirst } from './i18n.js';
 import { pctOut, toOut, dateOut } from './i18nout.js';
 
@@ -153,9 +153,10 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     if (icn === false) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, icnStatus(p, r).low ? `${p.name}: ${icnBadText(p, r, f, tOut)}` : tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(p.Icn, 1) })));
     if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, tOut('{panel}: besleme kablosu Iz′ {iz} A < ana şalter {main} A', { panel: p.name, iz: f(r.feedAmp.IzC, 1), main: r.main })));
     for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
+    const stale = driftFor(drift, list, p).length > 0; // cetvel çizimle uyumsuz: devre "uygun" yazılmaz
     const rows = r.rows.map((c) => {
       const fl = rowFindings(p, c);
-      const st = rowStatus(p, c), rf = rowReportFinding(p, c, fl);
+      const s0 = rowStatus(p, c), st = stale && s0 === 'ok' ? 'unchecked' : s0, rf = rowReportFinding(p, c, fl);
       if (rf) reportFinding(RC, rf);
       return { cells: [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos === '' ? null : c.cos), f(c.I == null ? null : Math.max(c.I, c.Imax || 0), 1), rowDeviceText(c), c.rcd ? rcdLabel(c) : '—', cableShown(c, tOut), f(c.L, 1), f(c.pct), f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: tOut('tam'), kısmi: tOut('kısmi'), 'kısmi?': tOut('kısmi'), yok: tOut('yok') }[c.sel.level] : '—', rowStatusText(st, tOut)],
         colors: { 14: c.sel?.level === 'tam' ? OK : c.sel?.level === 'yok' ? BAD : '0.6 0.45 0.05', 15: st === 'bad' ? BAD : st === 'ok' ? OK : UNK } };
