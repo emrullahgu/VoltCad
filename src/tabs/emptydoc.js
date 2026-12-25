@@ -4,7 +4,8 @@
 const START = new WeakMap(); // belge → dokunulmamış içeriğin imzası
 const MAX_BLOCKS = 300; // büyük blok kitaplığı: imza tutulmaz, değişen çizim her durumda yazılır
 
-const sigOf = (doc) => { try { return JSON.stringify(doc.toNative({})); } catch { return null; } };
+// TIME sayaçları (docExt.time, src/ext/cmdparity.js) çizim açık durdukça ilerler: içerik değildir, imzaya girmez
+const sigOf = (doc) => { try { const n = doc.toNative({}); if (n.docExt) delete n.docExt.time; return JSON.stringify(n); } catch { return null; } };
 
 /** Belge yeni yüklendi / oluşturuldu: boşsa içeriğinin imzası alınır */
 export function rememberStart(doc) {

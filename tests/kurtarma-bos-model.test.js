@@ -60,3 +60,12 @@ test('.sv$ otomatik kaydı aynı ölçütü kullanır', async () => {
   assert.equal(hasWork(doc), true);
   delete globalThis.window;
 });
+
+test('TIME sayaçları ilerleyince dokunulmamış çizim değişmiş sayılmaz', async () => {
+  const { registry } = await import('../src/ext-api.js'); await import('../src/ext/cmdparity.js');
+  const doc = new CadDocument(); doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, 'Y.dxf');
+  const once = JSON.stringify(doc.toNative({}).docExt.time); assert.ok(once && registry.nativeHooks.some((k) => k.key === 'time'));
+  rememberStart(doc); await sleep(30); doc.dirty = true;
+  assert.notEqual(JSON.stringify(doc.toNative({}).docExt.time), once, 'sayaç ilerler'); assert.equal(hasWork(doc), false);
+  doc.addLayer('YENİ', '#ff0000'); assert.equal(hasWork(doc), true);
+});
