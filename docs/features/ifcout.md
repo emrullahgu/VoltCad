@@ -25,7 +25,7 @@ yazılır. Kapsam elektrik nesneleri ve mahallerdir; tam BIM ve iki yönlü senk
 | `IFCVER` | `IFCEXPORT`, `IFCDISAKTAR`, `IFCDIŞAKTAR` | Ayar diyaloğu açılır. Çizim IFC4 dosyasına yazılır ve kaydedilir. Ardından dosya yeniden açılıp denetlenir (§8) ve özet ileti verilir. |
 | `IFCIDS` | `IDSDENETLE`, `IDSCHECK` | IDS dosyası seçilir. Doğrulanacak model sorulur: bu çizimin IFC4 çıktısı ya da seçilen herhangi bir IFC dosyası. Belirtim başına GEÇTİ / KALDI / ATLANDI raporu gösterilir; rapor CSV olarak kaydedilebilir. |
 
-Menüler: **Dışa aktar ▾** → "IFC4 — elektrik nesneleri + mahaller"; **Araçlar ▾** → "IFC4 dışa aktar …", "IDS ile IFC doğrula …".
+Menü: **Dosya → Dışa aktar** altında "IFC4 … elektrik nesneleri, mahaller…" ve "IDS ile IFC doğrula…". IFC4 çıktısı üst çubuktaki **Dışa aktar ▾** listesinde de vardır.
 
 **Ayar diyaloğu:**
 - kat adı ve kat kotu; proje, bina ve arsa adları;

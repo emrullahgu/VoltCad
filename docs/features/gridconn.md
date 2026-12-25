@@ -44,8 +44,8 @@ yazarak aynı çekirdeği iki kez (üretimsiz / üretimli) çalıştırır — p
 | `GESBAGLANTICSV` | `GESBAĞLANTICSV`, `GRIDCONNCSV` | Sonucu CSV (noktalı virgül, ondalık virgül, UTF-8 BOM) olarak kaydeder |
 | `GESKURAL` | `GESKURALYUKLE`, `GRIDCONNREGS` | Kullanıcı kural kümesi (JSON, aynı biçim) yükler; dağıtılan kümenin yerine geçer |
 
-Araçlar menüsünde "GES / BESS bağlantı ön değerlendirmesi … — GESBAGLANTI", Dışa aktar menüsünde "GES bağlantı ön
-değerlendirmesi (CSV)…" vardır. LISP: `(vc:gesbaglanti-du)` bağlantı noktası gerilim yükselmesi [%],
+Menü çubuğunda **Elektrik → Güneş enerjisi (GES)** altında "GES / BESS bağlantı ön değerlendirmesi …", **Hesap → Sonuç listeleri
+(CSV / XLSX)** altında "GES bağlantı ön değerlendirmesi (CSV)…" vardır (CSV üst çubuktaki **Dışa aktar ▾** listesinde de bulunur). LISP: `(vc:gesbaglanti-du)` bağlantı noktası gerilim yükselmesi [%],
 `(vc:gesbaglanti-ihracat)` şebekeye verilen güç [kW].
 
 ### Sekme

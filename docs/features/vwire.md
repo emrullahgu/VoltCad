@@ -12,7 +12,7 @@ Kaynak plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "vwire"; `docs/a
 | `SANALKABLO` | `VIRTUALWIRE`, `SKABLO` | Pano seçimi, paylar ve tel nitelikleri ayarları, özet + bulgular + tel tablosu; *Kaplamayı çiz / yenile*, *Kaplamayı sil*, *Tel listesi XLSX / PDF* |
 | `TELLISTESI` | `TELLİSTESİ`, `WIRELIST`, `TLISTE` | İmalat tel listesi: tüm panolar ya da seçili pano → XLSX veya PDF |
 
-Araçlar menüsünde "Sanal kablolama (pano tel güzergâhı)" ve "İmalat tel listesi (XLSX / PDF)" vardır. Bulgular **MESAJLAR** paletinde `vwire` kural paketiyle görünür (yalnız SANALKABLO en az bir kez çalıştırılmış projelerde).
+Menü çubuğunda **Elektrik → Pano imalatı** altında "Sanal kablolama (pano tel güzergâhı)" ve "İmalat tel listesi (XLSX / PDF)" vardır. Bulgular **MESAJLAR** paletinde `vwire` kural paketiyle görünür (yalnız SANALKABLO en az bir kez çalıştırılmış projelerde).
 
 ## Gerekenler
 1. **Pano yerleşimi** (`PANOYERLESIM`): muhafaza, raylar, kanallar ve yerleşen cihazlar. Şemadaki cihazlar panoda aynı DT ile bulunmalıdır (pano cetvelinden gelen cihazlar ya da *Ek cihazlar*). Klemens ucu önce `-X1:3` biçimli (DT:klemens no) cihaza, yoksa `-X1` cihazına eşlenir.

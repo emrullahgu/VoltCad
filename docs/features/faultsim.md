@@ -23,8 +23,9 @@ Salt okunan mevcut modüller: `src/net/opmodes.js` (`topology`, `feedPath` — e
 | `ARIZATARA` | `FAULTSCAN`, `SECICILIKTARA` | Ağ çapında tarama: her enerjili devre ucu ve bara için simülasyon; seçici olmayan / açanı olmayan noktalar listesi (satıra tıklayınca o noktada ARIZASIM), CSV. |
 | `ARIZAKAPAT` | `FAULTCLEAR` | Arıza kaplamasını kaldırır; ARIZASIM öncesinde ETKI / SALTERAC ile kurulmuş şalter simülasyonu varsa geri yükler. |
 
-Menü: "Arıza simülasyonu / seçicilik canlandırması — ARIZASIM", "Ağ çapında arıza / seçicilik taraması — ARIZATARA";
-Dışa aktar: "Arıza / seçicilik taraması (CSV)…".
+Menü: **Hesap → Koruma ve seçicilik** altında "Arıza simülasyonu / seçicilik canlandırması" ve "Ağ çapında arıza / seçicilik taraması".
+Tarama CSV'si tarama penceresindeki **CSV** düğmesiyle, üst çubuktaki **Dışa aktar ▾** listesinden ("Arıza / seçicilik taraması (CSV)…") ya
+da `EXPORT` penceresinden alınır.
 
 ### Sonuç penceresi
 

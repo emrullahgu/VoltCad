@@ -38,7 +38,7 @@ Rıza ve aydınlatma metinleri geliştirici şablonudur ve hukukçu onayı bekle
 |---|---|
 | `GIZLILIK` (`GİZLİLİK`, `PRIVACY`, `EGRESS`) | Gizlilik görünümü: çıkış hedefleri ve izin durumu, "İzni geri al", "Bütün izinleri geri al", denetim kaydı tablosu, saklama süresi (gün), "Denetim kaydını sil", "CSV olarak dışa aktar" |
 
-Aynı görünüm sağ paneldeki **Gizlilik** sekmesinde de vardır. Menü: "Araçlar ▾ → Gizlilik ve veri çıkışı…".
+Aynı görünüm sağ paneldeki **Gizlilik** sekmesinde de vardır. Menü: **Yardım → Gizlilik ve veri çıkışı…**.
 
 **Rıza diyaloğu** bir hedef ilk kez veri göndermek istediğinde açılır. Diyalog hedefin adını, amacını, izinli adreslerini ve ilk gönderimin
 boyutunu gösterir. Varsayılan düğme "İzin verme"dir. Proje kapsamlı hedeflerde (`scope: 'project'`) izin yalnız o proje için geçerlidir.
