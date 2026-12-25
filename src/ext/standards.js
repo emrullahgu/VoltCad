@@ -210,7 +210,7 @@ async function checkDialog() {
       const ignCount = result.problems.length - open.length, note = uncheckedNote(result);
       f.replaceChildren(...[
         h('h2', {}, t('Standartları denetle (CHECKSTANDARDS)')),
-        h('p', { class: 'muted' }, t('Standart: {name} · Çizim: {name2} · {stats}', { name: std.name, name2: md.name, stats })),
+        h('p', { class: 'muted' }, t('Standart: {name} · Çizim: {name2} · {stats}', { name: std.name, name2: drawingName(md), stats })),
         h('p', {}, open.length ? h('b', {}, tn('{n} sorun', '{n} sorun', open.length)) : h('b', note ? { style: 'color:var(--unchecked)' } : {}, note || t('Standart ihlali yok ✓')), open.length && note ? ` · ${note}` : '', ignCount ? t(' · {ignCount} yok sayılan', { ignCount }) : '',
           ' ', h('label', { class: 'chk', style: 'display:inline-flex;margin-left:12px' }, h('input', { type: 'checkbox', checked: showIgnored, onchange: (e) => { showIgnored = e.target.checked; render(); } }), t(' Yok sayılanları göster'))),
         list.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },

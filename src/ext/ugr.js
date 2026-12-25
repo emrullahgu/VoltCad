@@ -174,7 +174,8 @@ function openPointDialog() {
   const H = getHost(), { h, fmt } = H;
   const S = extOpen([KEY], store), P = S.params;
   const { ids, ring, eyes } = pending;
-  const autoName = `UGR ${S.runs.length + 1}`; // elle yazılmadıkça projeye girmez
+  let no = S.runs.length + 1; while (S.runs.some((r) => r.name === `UGR ${no}`)) no++; // aynı ad eski sonucun yerine yazar
+  const autoName = `UGR ${no}`; // elle yazılmadıkça projeye girmez
   let last = null;
   H.openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' }, t('{n} armatür nesnesi, {n2} gözlemci noktası{v}. “Hesapla”ya basın.', { n: ids.length, n2: eyes.length, v: ring ? t(', oda sınırı seçildi') : '' }));

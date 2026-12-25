@@ -5,7 +5,7 @@
 
 /** Bundan az ölçüde arama süresi önemsizdir: kopya değiştirilmez */
 export const MIN_DIMS = 500;
-const DIM_NAME = /^\*D\d{1,9}$/, HEX = /^[0-9A-F]{1,16}$/;
+const DIM_NAME = /^\*D\d{1,9}$/, HEX = /^0*[0-9A-F]{1,8}$/; // LibreDWG tutamacı 32 bite kırpar: uzunu geri eşlenemez
 const hkey = (h) => String(h).trim().toUpperCase().replace(/^0+(?=.)/, '');
 
 /** @returns {{bytes: Uint8Array, names: Map<string,string>|null}} names: ölçü tutamacı → blok adı; değişiklik yoksa bytes === b */

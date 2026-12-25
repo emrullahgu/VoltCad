@@ -18,11 +18,11 @@ import { msModelView, msPaperView, msSeen } from '../layout/vpdraw.js';
 import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin, commitMspaceView, adoptMspace, lastVpOf } from '../layout/mspace.js';
 import { leaveMax } from '../layout/spaceview.js';
 import { syncTransDims, rebindTransDims } from '../layout/transdim.js';
-import { scalePicker } from './scalelist.js';
+import { scalePicker, showName } from './scalelist.js';
 import { modelVports } from './tiles.js';
 import { isReviewActive } from './review.js';
 import { layoutPageUnitMm } from '../plot/layoutpage.js';
-import { t, tn, tc } from '../i18n.js';
+import { t, tn, tc, decimalSep } from '../i18n.js';
 
 /** Yeni pencerelerin katmanı: çizdirilmez (VoltCAD çerçeveyi hiç çizdirmez; bayrak dosyayı başka programda açanlar içindir) */
 export const VP_LAYER = 'PENCERE';
@@ -418,8 +418,8 @@ function status() {
   if (st.key === key && st.vp === vp && st.list === md()._scaleList) return;
   st.key = key; st.vp = vp; st.list = md()._scaleList;
   const list = scaleListOf(md()), selected = list.find((s) => Math.abs(scaleN(s) / cur - 1) < 1e-9);
-  const options = list.map((s) => h.h('option', { value: String(scaleN(s)) }, s.name));
-  if (!selected) options.push(h.h('option', { value: String(cur) }, scaleName(vp)));
+  const options = list.map((s) => h.h('option', { value: String(scaleN(s)) }, showName(s)));
+  if (!selected) options.push(h.h('option', { value: String(cur) }, scaleName(vp).replace(',', decimalSep())));
   st.sel.replaceChildren(...options, h.h('option', { value: '' }, t('Özel…')));
   st.sel.value = String(selected ? scaleN(selected) : cur); st.sel.disabled = vpLocked(vp);
   st.lock.textContent = vpLocked(vp) ? t('Kilitli') : t('Kilitsiz');

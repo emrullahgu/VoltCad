@@ -21,7 +21,7 @@ import { selAnnoDisplay } from '../anno/seldisplay.js';
 import { readContexts, addFileScale } from '../dxf/annoctx.js'; // Ü2.10b: AutoCAD bağlam verisi (ölçek listesi, ölçek başına konum)
 import { scaleListOf, resolveScale, fmtNum } from '../scalelist.js';
 import { foreignAppNames } from '../dxfcompat.js';
-import { scalePicker } from './scalelist.js';
+import { scalePicker, scaleLabel } from './scalelist.js';
 import { sysvarTool } from './gaptol.js';
 import { t, tc } from '../i18n.js';
 
@@ -274,7 +274,7 @@ export function objectScaleDialog(H = getHost(), ids = [...(H?.editor?.sel || []
     f.append(h('h2', {}, t('Nesne ölçekleri (OBJECTSCALE)')),
       h('p', { class: 'muted' }, t('{entsCount} ek açıklamalı nesne. İşaretli ölçeklerde görünür (ANNOALLVISIBLE = 0 iken) ve pafta pencerelerinde o ölçekte çizilir. Her nesnede en az bir ölçek kalır.', { entsCount: ents.length })),
       h('div', { style: 'max-height:320px;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(90px,1fr));gap:4px 12px' },
-        ...rows.map((r) => h('label', { style: 'display:flex;gap:6px;align-items:center' }, r.box, r.nm))),
+        ...rows.map((r) => h('label', { style: 'display:flex;gap:6px;align-items:center' }, r.box, scaleLabel(doc, r.nm)))),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
   });
 }
@@ -339,9 +339,9 @@ function updateStatus() {
   const list = scaleListOf(doc).map((s) => s.name);
   if (!list.includes(c.cur)) list.push(c.cur);
   const { h } = getHost();
-  stEls.sel.replaceChildren(...list.map((nm) => h('option', { value: nm, selected: nm === c.cur }, nm)), h('option', { value: '__dlg' }, t('Ayarlar…')));
+  stEls.sel.replaceChildren(...list.map((nm) => h('option', { value: nm, selected: nm === c.cur }, scaleLabel(doc, nm))), h('option', { value: '__dlg' }, t('Ayarlar…')));
   stEls.sel.value = c.cur;
-  stEls.sel.title = t('Ek açıklama ölçeği (CANNOSCALE): {cur}', { cur: c.cur });
+  stEls.sel.title = t('Ek açıklama ölçeği (CANNOSCALE): {cur}', { cur: scaleLabel(doc, c.cur) });
   stEls.vis.classList.toggle('on', !!allVisOf(doc, activeLayout()));
   stEls.auto.classList.toggle('on', !!c.auto);
 }
@@ -384,7 +384,7 @@ registerPropsSection(({ doc, ids, ents, h, refresh: re }) => {
     const c = cfgOf(doc);
     const list = scaleListOf(doc).map((s) => s.name);
     if (!list.includes(c.cur)) list.push(c.cur);
-    const sel = h('select', { onchange: () => { applyCannoscale(sel.value); re(); } }, ...list.map((nm) => h('option', { value: nm, selected: nm === c.cur }, nm)));
+    const sel = h('select', { onchange: () => { applyCannoscale(sel.value); re(); } }, ...list.map((nm) => h('option', { value: nm, selected: nm === c.cur }, scaleLabel(doc, nm))));
     const nw = h('input', { type: 'checkbox', checked: !!c.newAnno, style: 'width:auto', onchange: (ev) => { cfgRef(doc).newAnno = ev.target.checked ? 1 : 0; doc.dirty = true; } });
     return sec([[t('Ek açıklama ölçeği'), sel], [t('Yeni yazı/ölçü ek açıklamalı'), nw]]);
   }

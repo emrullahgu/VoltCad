@@ -12,7 +12,9 @@ import { enterRuns } from '../ui/dialogs.js';
 /** Yazıda gösterilen sayı: fmtNum hep virgül yazar, burada arayüz dilinin ayırıcısı */
 const showNum = (v) => fmtNum(v).replace(',', decimalSep());
 /** Ekranda ölçek adı: orandan türetilmiş ad (1:33,333) arayüz dilinin ayırıcısıyla. Saklanan ad değişmez (CANNOSCALE ve nesneler adla başvurur) */
-const showName = (s) => { const d = defaultName(s); return s.name === d || s.name === d.replace(/,/g, '.') ? d.replace(/,/g, decimalSep()) : s.name; };
+export const showName = (s) => { const d = defaultName(s); return s.name === d || s.name === d.replace(/,/g, '.') ? d.replace(/,/g, decimalSep()) : s.name; };
+/** Adıyla verilen ölçeğin ekranda gösterilen adı */
+export const scaleLabel = (doc, nm) => { const s = scaleListOf(doc).find((x) => x.name === nm); return s ? showName(s) : nm; };
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 /** Girdi alanı değeri: parseNum'un okuduğu biçim (arayüz dilinin ondalık ayırıcısı, gruplamasız, tam duyarlık) */
 export const fmtInput = (v) => String(v).replace('.', decimalSep());
