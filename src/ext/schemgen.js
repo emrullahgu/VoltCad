@@ -88,16 +88,21 @@ export function runGenerate(opt = {}, H = getHost()) {
   const plan = planGeneration(md, { circuits, settings, rules: opt.rules ? rules : undefined, library, panels });
   const cur = H.app?.inLayout ? md.layouts?.[H.app.layoutIndex] : null;
   if (cur && plan.removed.some((p) => p.L === cur)) H.app.setLayout?.(-1);
+  const numbered = plan.removed.some((p) => [...(md.paperDoc(p.L)?.items.values() || [])].some((it) => it.e._wire?.no));
   const res = applyGeneration(md, plan, { lead: H.doc, newId, onChange: () => refreshUi(H) });
-  const lockedKept = plan.kept.filter((k) => k.reason !== 'kapsam').map((k) => k.L.name);
+  const lockedKept = plan.kept.filter((k) => k.reason === 'kilit').map((k) => k.L.name);
+  const editedKept = plan.kept.filter((k) => k.reason !== 'kilit' && k.reason !== 'kapsam').map((k) => k.L.name);
+  const onKept = new Set(plan.kept.flatMap((k) => k.circuits)), left = plan.skipped.filter((s) => !onKept.has(s.c.key)).length; // korunan sayfadaki devre atlanmış sayılmaz
   const scopeKept = plan.kept.filter((k) => k.reason === 'kapsam').map((k) => k.L.name);
   let findings = [];
   try { findings = crossrefFindings(md).filter((f) => f.severity !== 'info'); } catch (err) { console.warn('SEMAURET denetim', err); }
   const text = t('SEMAURET: {n} sayfa ({n2} devre)', { n: res.pages.length, n2: res.pages.reduce((s, p) => s + p.circuits.length, 0) })
     + `${lockedKept.length ? tn(' · {n} kilitli sayfa korundu ({lockedKept})', lockedKept.length, { lockedKept: lockedKept.join(', ') }) : ''}`
+    + `${editedKept.length ? tn(' · elle değiştirilmiş {n} sayfa korundu ({names})', editedKept.length, { names: editedKept.join(', ') }) : ''}`
     + `${scopeKept.length ? tn(' · seçilmeyen panoların {n} sayfasına dokunulmadı', scopeKept.length) : ''}`
     + `${res.removed.length ? tn(' · {n} sayfa yenilendi', res.removed.length) : ''}`
-    + `${plan.skipped.length ? tn(' · {n} devre atlandı', plan.skipped.length) : ''}`
+    + `${numbered ? t(' · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın') : ''}`
+    + `${left ? tn(' · {n} devre atlandı', left) : ''}`
     + `${findings.length ? tn(' · {n} çapraz referans bulgusu (CAPRAZREF)', findings.length) : t(' · çapraz referans temiz')}`
     + `${plan.warnings.length ? tn(' · {n} uyarı', plan.warnings.length) : ''}`;
   S.last = { ...res, plan, findings, text };

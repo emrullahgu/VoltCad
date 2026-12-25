@@ -83,7 +83,7 @@ export function buildDol() {
   A.sym('VC_KONTAK_NO', 60, -30, { DT: '-Q1', BN: '23-24' });
   A.wire([[60, -25], [60, -22], [50, -22]]);
   A.wire([[60, -35], [60, -40]]);
-  A.sym('VC_LAMBA', 60, -45, { DT: '-H1', BN: 'X1-X2' });
+  A.sym('VC_LAMBA', 60, -45, { DT: '-P1', BN: 'X1-X2' });
   A.wire([[60, -50], [60, -53], [40, -53]]);
   // B: tek hat görünüşü (aynı cihazlar)
   const B = drawer(pd, 40 + 100, 250);

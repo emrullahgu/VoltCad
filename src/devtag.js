@@ -408,7 +408,7 @@ export function planNumbering(devs, opt = {}) {
 }
 
 /** d2y/devices: yeniden numaralanan cihazların yan işlevlerinin atamaları (planNumbering followers) */
-function planFollowers(devs, assign, followers, skipped, canon) {
+function planFollowers(devs, assign, followers, skipped, canon, same = false) {
   const newDt = new Map(assign.map((a) => [a.dev, a.dt]));
   const byOld = new Map(); // eski kanonik tam tanım → bu tanımı taşıyan tüm cihazlar (yeniden numaralanan + korunan)
   for (const d of devs) {
@@ -427,7 +427,7 @@ function planFollowers(devs, assign, followers, skipped, canon) {
     let best = f.elementOf || null, bd = Infinity;
     if (!best) for (const d of cands) { const v = dist(f, d); if (v < bd) { bd = v; best = d; } }
     const dt = newDt.get(best);
-    if (!dt || dt === f.dt) continue;
+    if (!dt || (dt === f.dt && !same)) continue;
     if (f.locked) { skipped.push({ dev: f, why: t('kilitli yan işlev') }); continue; }
     out.push({ dev: f, old: f.dt, dt, follow: true });
   }
@@ -485,12 +485,13 @@ export function applyDeviceTag(e, v, opt = {}) {
 /**
  * Elle etiket değişiminde (DTATA) cihazın öteki işlevleri: aynı eski tam tanımlı kontaklar, klemensler ve öteki öğeler yeni
  * DT'yi alır (kontaklar bobinden kopmaz). Aynı eski tanımı başka bir cihaz da taşıyorsa yan işlev en yakın cihaza aittir.
+ * same: DT aynı kalsa da döner (işlev / konum değişiyor)
  * @returns {{dev, old, dt}[]}  assignmentChanges girdisi (dev'in kendisi hariç)
  */
-export function followerAssign(devs, followers, dev, dt) {
-  if (!dev?.prod || dev.elementOf || !dt || dt === dev.dt) return [];
+export function followerAssign(devs, followers, dev, dt, same = false) {
+  if (!dev?.prod || dev.elementOf || !dt || (dt === dev.dt && !same)) return [];
   const canon = (struct, prod) => formatRefdes({ aspects: { ...struct.aspects, '-': prod } });
-  return planFollowers(devs, [{ dev, old: dev.dt, dt }], [...devs.filter((d) => d.elementOf), ...followers], [], canon);
+  return planFollowers(devs, [{ dev, old: dev.dt, dt }], [...devs.filter((d) => d.elementOf), ...followers], [], canon, same);
 }
 
 /** Cihaz özniteliklerinde yön kodu yeniden adlandırma değişiklikleri (YAPI'da düğüm adı değişince) */

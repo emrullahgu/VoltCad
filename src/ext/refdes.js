@@ -504,9 +504,15 @@ async function tagDialog() {
   }
   const per = new Map([[doc, changes]]);
   // bobin / ana işlev yeniden adlandırılınca kontakları ve öteki öğeleri (başka sayfalardakiler dahil) yeni DT'yi alır
-  if (one && mine[0] && res.fn === (getTag(one, FN_TAG) || '') && res.loc === (getTag(one, LOC_TAG) || '')) {
-    const dt = getTag(changes[0]?.after, DT_TAG);
-    const follow = assignmentChanges(followerAssign(devs, collectDevices(md, d, { subordinates: true }), mine[0], dt), blockOf);
+  if (one && mine[0] && changes.length) {
+    const dt = getTag(changes[0].after, DT_TAG);
+    // işlev / konum da cihazındır: yalnız ana işlevde değişirse kontaklar başka tanımda (bobinsiz) kalırdı
+    const v = {};
+    if ((getTag(changes[0].after, FN_TAG) || '') !== (getTag(one, FN_TAG) || '')) v.fn = res.fn;
+    if ((getTag(changes[0].after, LOC_TAG) || '') !== (getTag(one, LOC_TAG) || '')) v.loc = res.loc;
+    const moved = Object.keys(v).length > 0;
+    const follow = assignmentChanges(followerAssign(devs, collectDevices(md, d, { subordinates: true }), mine[0], dt, moved), blockOf);
+    if (moved) for (const ch of follow.values()) for (const c of ch) applyDeviceTag(c.after, v, { block: blockOf(c.after) });
     for (const [fd, ch] of follow) per.set(fd, [...(per.get(fd) || []), ...ch]);
   }
   commitMulti(tn('DTATA: {n} sembol', changes.length), per, { cmd: 'DTATA' });

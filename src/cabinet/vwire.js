@@ -389,12 +389,14 @@ const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: tr
  *   - Teli iki ucunda da cihaz ucu olan bağlantılar doğrudan alınır (tel verisi: no, renk, kesit, kablo).
  *   - Bir sinyalde bu yolla birbirine bağlanmamış uç kümeleri doğal sıraya göre zincirlenir (derived: true).
  * Sembol yerine geçen işaretler (kesinti noktası, PE sembolü) ve potansiyel tanım noktaları fiziksel uç sayılmaz.
+ * @param {{skip?: (fn) => boolean}} o  skip: pano dışı işlev (başka panonun ya da sahanın cihazı): ucu yok sayılır, zincir onu atlar
  * @returns {[{key, from, to, no, color, cs, cable, core, potential, potType, signal, derived, wireUid}]}
  */
-export function connectionsFromSchemNet(sn) {
+export function connectionsFromSchemNet(sn, { skip = null } = {}) {
   const out = [];
+  const isPhys = (n) => n.t === 'pin' && !PHYS_SKIP.has(n.fn?.kind) && !skip?.(n.fn);
   for (const s of sn?.signals || []) {
-    const phys = s.pins.filter((n) => n.t === 'pin' && !PHYS_SKIP.has(n.fn?.kind));
+    const phys = s.pins.filter(isPhys);
     if (phys.length < 2) continue;
     const ends = new Map();
     for (const n of phys) { const e = endOfNode(n); const k = endKey(e); if (!ends.has(k)) ends.set(k, e); }
@@ -405,8 +407,8 @@ export function connectionsFromSchemNet(sn) {
     const base = { potential: pot.name || s.name || '', potType: pot.type || '', signal: s.key || '' };
     const seen = new Set();
     for (const w of s.wires || []) {
-      const a = (w.ends?.[0] || []).filter((n) => n.t === 'pin' && !PHYS_SKIP.has(n.fn?.kind));
-      const b = (w.ends?.[1] || []).filter((n) => n.t === 'pin' && !PHYS_SKIP.has(n.fn?.kind));
+      const a = (w.ends?.[0] || []).filter(isPhys);
+      const b = (w.ends?.[1] || []).filter(isPhys);
       if (!a.length || !b.length) continue;
       const ea = endOfNode(a[0]), eb = endOfNode(b[0]);
       const ka = endKey(ea), kb = endKey(eb);

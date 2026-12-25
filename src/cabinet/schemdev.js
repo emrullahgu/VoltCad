@@ -50,6 +50,7 @@ function panelOfKey(key, names) {
  * @param {object} shared  aynı değerlendirmede bütün panoların ortak kullandığı önbellek (cihaz modeli, sayfa yazıları)
  * @returns {null | {protect: Map<string, string>, rcd: Map<string, string>, terms: Map<string, {tag, kind, uid}[]>, devices: object[],
  *   door: {tag, name, uid}[], field: {tag, name, uid}[], tags: Set<string>, circuits: Set<string>}}
+ *   foreign: başka panonun olduğu kesin cihazların nesneleri; foreignTags: bunlardan konumu (+) yazılmamış olanların etiketleri
  *   anahtar = cetveldeki devre no (yinelenen no "#2" ekiyle — devicesFromPanel ile aynı); şemada bu panoya ait cihaz yoksa null
  */
 export function schemForPanel(md, pn, list = [], shared = {}) {
@@ -62,22 +63,23 @@ export function schemForPanel(md, pn, list = [], shared = {}) {
   const prefix = `${pn.name}/`;
   let M;
   try { M = shared.model ||= projectModel(md, md.vcRefdes || null); } catch { return null; }
-  const out = { protect: new Map(), rcd: new Map(), terms: new Map(), devices: [], door: [], field: [], tags: new Set(), circuits: new Set() };
+  const out = { protect: new Map(), rcd: new Map(), terms: new Map(), devices: [], door: [], field: [], tags: new Set(), circuits: new Set(), foreign: new Set(), foreignTags: new Set() };
+  const panels = [...names].map((n) => up(n));
   const known = panelCircuits(pn);
   const byNo = new Map([...known.values()].map((x) => [x.id, x.raw]));
   for (const d of M.devices) {
     let key = null;
     for (const f of d.functions) { const mk = parseMarker(f.e._sg); if (mk?.key) { key = mk.key; break; } }
     const head = d.main || d.functions[0];
-    let mine;
-    if (key != null) mine = panelOfKey(key, names) === pn.name;
+    let mine, other = false; // other: başka bir panonun olduğu kesin
+    if (key != null) { const o = panelOfKey(key, names); mine = o === pn.name; other = !mine && o != null; }
     else {
       const loc = head.struct?.aspects?.['+'];
-      if (loc?.length) mine = up(loc.join('.')) === up(pn.name) || up(loc[loc.length - 1]) === up(pn.name);
-      else if (group.has(head.space)) mine = group.get(head.space) === pn.name;
+      if (loc?.length) { const at = [up(loc.join('.')), up(loc[loc.length - 1])]; mine = at.includes(up(pn.name)); other = !mine && panels.some((n) => n && at.includes(n)); }
+      else if (group.has(head.space)) { mine = group.get(head.space) === pn.name; other = !mine; }
       else mine = names.size <= 1;
     }
-    if (!mine) continue;
+    if (!mine) { if (other) { for (const f of d.functions) out.foreign.add(f.e); if (!head.struct?.aspects?.['+']?.length) out.foreignTags.add(d.dt); } continue; }
     const no = key != null ? known.get(key)?.id ?? key.slice(prefix.length) : '';
     const c = byNo.get(no) || null;
     if (no) out.circuits.add(no);

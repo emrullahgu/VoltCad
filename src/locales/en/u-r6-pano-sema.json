@@ -69,5 +69,15 @@
   "Şemadaki cihaz ve klemenslerin pano cetveli ve ön görünüşle aynı etiketleri taşıması": "Schematic devices and terminals carry the same tags as the panel schedule and front view",
   "Şemadaki cihazları yerleştir (etiketler şemadan alınır)": "Place devices from the schematic (tags are taken from the schematic)",
   "Şemayla tutarlılık ({n})": "Consistency with the schematic ({n})",
-  "Şemayla tutarlılık: sorun bulunmadı": "Consistency with the schematic: no problems found"
+  "Şemayla tutarlılık: sorun bulunmadı": "Consistency with the schematic: no problems found",
+  " · elle değiştirilmiş {n} sayfa korundu ({names})": {
+    "one": " · {n} manually edited page kept ({names})",
+    "other": " · {n} manually edited pages kept ({names})"
+  },
+  " · yenilenen sayfalarda tel numarası kalmadı — TELNUM çalıştırın": " · regenerated pages have no wire numbers — run TELNUM",
+  "{n} varyant": {
+    "one": "{n} variant",
+    "other": "{n} variants"
+  },
+  "Potansiyel {name}": "Potential {name}"
 }

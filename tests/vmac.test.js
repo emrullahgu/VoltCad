@@ -263,7 +263,7 @@ test('jenerik örnekler: dosyalar üreticiyle güncel, her biri iki kez çakış
   assert.equal(searchLibrary(lib.items, 'yıldız').length, 1);
   assert.equal(searchLibrary(lib.items, 'MOTOR').length, 2, 'kategori araması, büyük/küçük harf duyarsız');
   const dol = lib.items.find((x) => x.macro.name.startsWith('DOL')).macro;
-  assert.deepEqual(dol.devices.map((d) => d.ph), ['{=-H?}', '{=-M?}', '{=-Q?}', '{=-S?}', '{=-S?:2}']);
+  assert.deepEqual(dol.devices.map((d) => d.ph), ['{=-M?}', '{=-P?}', '{=-Q?}', '{=-S?}', '{=-S?:2}']);
   const bb = macroBBox(dol);
   assert.ok(bb[2] > bb[0] && bb[3] > bb[1]);
 });

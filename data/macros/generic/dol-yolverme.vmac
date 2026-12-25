@@ -77,16 +77,6 @@
  ],
  "devices": [
   {
-   "ph": "{=-H?}",
-   "letters": "H",
-   "kind": "lamp",
-   "label": "Sinyal lambası",
-   "functions": [
-    "r31"
-   ],
-   "cap": ""
-  },
-  {
    "ph": "{=-M?}",
    "letters": "M",
    "kind": "motor",
@@ -94,6 +84,16 @@
    "functions": [
     "r13",
     "r36"
+   ],
+   "cap": ""
+  },
+  {
+   "ph": "{=-P?}",
+   "letters": "P",
+   "kind": "lamp",
+   "label": "Sinyal lambası",
+   "functions": [
+    "r31"
    ],
    "cap": ""
   },
@@ -141,8 +141,8 @@
     "name": "L1",
     "type": "L",
     "pins": [
-     "{=-H?}:X1",
      "{=-M?}:U1",
+     "{=-P?}:X1",
      "{=-Q?}:1",
      "{=-Q?}:2",
      "{=-Q?}:13",
@@ -156,15 +156,6 @@
      "{=-S?}:12",
      "↯L1",
      "↯L1"
-    ]
-   },
-   {
-    "name": "N",
-    "type": "N",
-    "pins": [
-     "{=-H?}:X2",
-     "{=-Q?}:A2",
-     "↯N"
     ]
    },
    {
@@ -185,6 +176,15 @@
      "{=-Q?}:5",
      "{=-Q?}:6",
      "↯L3"
+    ]
+   },
+   {
+    "name": "N",
+    "type": "N",
+    "pins": [
+     "{=-P?}:X2",
+     "{=-Q?}:A2",
+     "↯N"
     ]
    }
   ],
@@ -1506,7 +1506,7 @@
       "layer": "E-KUMANDA",
       "colorIndex": 256,
       "tag": "DT",
-      "text": "{=-H?}",
+      "text": "{=-P?}",
       "startPoint": {
        "x": 63,
        "y": -45,

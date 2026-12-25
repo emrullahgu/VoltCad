@@ -322,7 +322,7 @@ async function insertDialog(preset = null) {
       try { preview = planPlacement(H.modelDoc, H.doc, m, { at: { x: 0, y: 0 }, variant: st.variant, valueSet: st.valueSet, values: st.values }).dtMap; } catch { preview = {}; }
       const phs = collectPlaceholders(m, st.variant, vals);
       const dts = phs.map((ph) => { const i = h('input', { value: st.fixed[ph] || '', placeholder: preview[ph] || '', style: 'width:90px', oninput: () => { st.fixed[ph] = i.value.trim(); } }); return [h('label', {}, h('code', {}, ph)), i]; }).flat();
-      const pots = m.potentials.map((p) => { const i = h('input', { value: st.potMap[p] || '', placeholder: p, style: 'width:90px', oninput: () => { st.potMap[p] = i.value.trim(); } }); return [h('label', {}, `Potansiyel ${p}`), i]; }).flat();
+      const pots = m.potentials.map((p) => { const i = h('input', { value: st.potMap[p] || '', placeholder: p, style: 'width:90px', oninput: () => { st.potMap[p] = i.value.trim(); } }); return [h('label', {}, t('Potansiyel {name}', { name: p })), i]; }).flat();
       const rot = h('input', { type: 'number', value: String(st.rotation), step: '90', style: 'width:70px', oninput: () => { st.rotation = +rot.value || 0; } });
       const sc = h('input', { type: 'number', value: String(st.scale), step: '0.5', min: '0.01', style: 'width:70px', oninput: () => { st.scale = +sc.value > 0 ? +sc.value : 1; } });
       const btns = [];
@@ -423,7 +423,7 @@ function renderPalette(el) {
       h('h4', { style: 'margin:8px 0 2px' }, `${SRC_LABEL[src]} (${list.length})`),
       ...list.map((it) => h('div', { class: 'row', style: 'gap:6px;align-items:center' },
         h('span', { style: 'flex:1', title: it.macro.desc || '' }, it.macro.name),
-        h('span', { class: 'muted' }, `${it.macro.variants.length} varyant`),
+        h('span', { class: 'muted' }, tn('{n} varyant', it.macro.variants.length)),
         btn(t('Yerleştir'), t('Bu makroyu yerleştir'), () => guard(() => insertDialog({ item: it }), 'MAKROYERLES')))),
     ]),
     S.genericErrors.length ? h('p', { class: 'muted' }, tn('{n} jenerik makro okunamadı', S.genericErrors.length)) : '',

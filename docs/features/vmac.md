@@ -50,7 +50,7 @@ VoltCAD'in kendi kurgusal çizimleridir; üretici makrosu, kütüphanesi, katalo
 
 | Dosya | Varyantlar | Cihazlar | Parametreler / değer setleri |
 |---|---|---|---|
-| `dol-yolverme.vmac` | A çok hatlı (güç + kumanda), B tek hat | `{=-Q?}` kontaktör (bobin, 3 ana kontak, 13-14 mühürleme, 23-24 lamba kontağı; sınıf QA), `{=-M?}` motor, `{=-S?}` durdurma (açan), `{=-S?:2}` başlatma (kapayan), `{=-H?}` çalışıyor lambası | `P`, `IN`; 2,2 / 4 / 7,5 kW (örnek) |
+| `dol-yolverme.vmac` | A çok hatlı (güç + kumanda), B tek hat | `{=-Q?}` kontaktör (bobin, 3 ana kontak, 13-14 mühürleme, 23-24 lamba kontağı; sınıf QA), `{=-M?}` motor, `{=-S?}` durdurma (açan), `{=-S?:2}` başlatma (kapayan), `{=-P?}` çalışıyor lambası (sinyal lambası sınıf P) | `P`, `IN`; 2,2 / 4 / 7,5 kW (örnek) |
 | `yildiz-ucgen.vmac` | A çok hatlı | `{=-Q?}` hat, `{=-Q?:2}` yıldız, `{=-Q?:3}` üçgen kontaktörü, `{=-K?}` zaman rölesi (15-16 gecikmeli açan, 17-18 gecikmeli kapayan), karşılıklı kilitleme (11-12), `{=-M?}` motor (U2/V2/W2 motor DT'sindeki klemens işlevleri), butonlar | `P`, `T` (yıldız süresi); 11 / 15 / 22 kW (örnek) |
 | `priz-devresi.vmac` | A çok hatlı (klemensli), B tek hat / tesisat | `{=-X?}` pano klemensleri (L, N, PE), `{=-XD?}`…`{=-XD?:3}` prizler (L / N / PE klemens işlevleri, zincirleme), B'de `{=-F?}` otomatik sigorta, `{=-F?:2}` kaçak akım rölesi | `IN`, `KESIT`, `ADET` (1–3; `when` ile 2. ve 3. priz), `RCD` (evet / hayır; B'de KAK); genel / ıslak hacim / tek priz (örnek) |
 
