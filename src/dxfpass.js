@@ -915,7 +915,7 @@ export const resolvePtr = (v, w) => resolveEntityPtr(v, w, stateOf(w));
 
 const enc = (w, v) => (w.enc ? w.enc(v) : String(v ?? ''));
 
-/** XDATA çıktısı: uygulama başına; çözülemeyen 1005 tutamacı olan uygulama atlanır (geçersiz başvuru yazılmaz) */
+/** XDATA çıktısı: uygulama başına; çözülemeyen 1005 tutamacı 0 yazılır (geçersiz başvuru yazılmaz) */
 function xdataOut(xd, e, w, st, modified) {
   const out = [];
   for (const g of xdataGroups(xd)) {
@@ -923,19 +923,18 @@ function xdataOut(xd, e, w, st, modified) {
     if (!app || up(app) === 'VOLTCAD') continue;
     if (((modified && !w.dimKept?.has(e)) || w.dstyled?.has(e)) && up(app) === 'ACAD' && DIM_TYPES.has(e.type)) continue; // (yerel ölçü DSTYLE'ı kendisi yazar) DSTYLE geçersiz kılmaları yeni ölçü stilini ezmesin
     const pairs = [[1001, enc(w, app)]];
-    let ok = true;
     for (let i = 1; i < g.length; i++) {
       const [c, v] = g[i];
       if (c === 1005) {
         const r = resolveEntityPtr(v, w, st);
         if (r) { pairs.push([1005, r]); continue; }
+        const nil = !normH(v); // 0 = bilerek boş başvuru
         // Ü2.10b: ölçü geçersiz kılmasında 0 = varsayılan ok; çözülemeyen blok yalnız kendi değişkenini düşürür
-        if (up(app) === 'ACAD' && DIM_TYPES.has(e.type) && pairs[pairs.length - 1][0] === 1070) { if (!normH(v)) pairs.push([1005, '0']); else pairs.pop(); continue; }
-        ok = false; break;
+        if (up(app) === 'ACAD' && DIM_TYPES.has(e.type) && pairs[pairs.length - 1][0] === 1070 && !nil) { pairs.pop(); continue; }
+        pairs.push([1005, '0']); // hedefi yazılmayan başvuru AutoCAD'deki gibi 0 olur: uygulamanın kalan verisi kaybolmaz
       }
       else pairs.push([c, enc(w, v)]);
     }
-    if (!ok) continue;
     out.push(...pairs);
     st.apps.set(up(app), app);
   }

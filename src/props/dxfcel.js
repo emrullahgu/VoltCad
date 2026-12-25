@@ -8,6 +8,7 @@ import { ltypeDxfRecord } from '../textltype.js';
 import { currentVar, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from './common.js';
 import { currentLayerOf, currentColorOf, layerNamed, textSizeOf } from './current.js';
 import { nearestAci } from '../colors.js';
+import { currentTextStyle } from '../text/curstyle.js';
 
 /** İlk ENDSEC'e kadarki baytlar (başlık bölümü); en çok 4 MB */
 function headerBytes(buf) {
@@ -58,7 +59,7 @@ export function dwgCurrentProps(lib, ptr, db) {
 }
 
 /** Başlık değişkenlerinin adları: yazıcıya (setHeader) ve yamaya bildirilir; asıl değerleri celFinalize yazar */
-export const currentHeaderVars = () => [['$CLAYER', [[8, '0']]], ['$CECOLOR', [[62, '256']]], ['$CELTYPE', [[6, 'ByLayer']]], ['$CELTSCALE', [[40, '1.0']]], ['$CELWEIGHT', [[370, '-1']]], ['$TEXTSIZE', [[40, '2.5']]]];
+export const currentHeaderVars = () => [['$CLAYER', [[8, '0']]], ['$CECOLOR', [[62, '256']]], ['$CELTYPE', [[6, 'ByLayer']]], ['$CELTSCALE', [[40, '1.0']]], ['$CELWEIGHT', [[370, '-1']]], ['$TEXTSIZE', [[40, '2.5']]], ['$TEXTSTYLE', [[7, 'Standard']]]];
 const colorAci = (c) => (typeof c === 'string' ? nearestAci(c) : c); // başlıkta yalnız ACI yazılır
 /** Kaynak DXF'teki değer (pairs: [[kod, metin]]) belgedekinden farklı mı. Bu değişkenlerden değilse null */
 export function currentChanged(doc, name, pairs) {
@@ -67,6 +68,7 @@ export function currentChanged(doc, name, pairs) {
   const src = parseVar(k, (pairs || []).find((p) => +p[0] === code)?.[1]);
   if (k === 'CLAYER') { const now = currentLayerOf(doc), was = layerNamed(doc, src ?? '0'); return now == null ? was == null : now !== was; } // was null: kaynaktaki geçerli katman silinmiş
   if (k === 'CECOLOR') { const now = currentColorOf(doc); return now != null && colorAci(now) !== (src ?? 256); }
+  if (k === 'TEXTSTYLE') return doc?.header?.TEXTSTYLE != null && currentTextStyle(doc).toUpperCase() !== (src ?? 'Standard').toUpperCase();
   if (k === 'TEXTSIZE') { const now = textSizeOf(doc); return now != null && now !== src; }
   const now = currentVar(doc, k), was = src ?? CURRENT_DEFAULTS[k];
   return typeof was === 'number' ? +now !== was : String(now).toUpperCase() !== was;

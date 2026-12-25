@@ -21,8 +21,8 @@ export function textFromStyle(doc) {
 
 /** DXF sonlandırıcı: $TEXTSTYLE yalnız STYLE tablosundaki bir ada başvurur */
 export function textStyleFinalize(w) {
-  const name = currentTextStyle(w?.doc);
-  if (name.toUpperCase() === 'STANDARD' || !w.P || !w.tableRange) return;
+  if (!w?.doc || !w.P || !w.tableRange) return;
+  const d = w.doc, name = d.header?.TEXTSTYLE != null ? currentTextStyle(d) : findTextStyle(d, d._srcHdr?.TEXTSTYLE) || 'Standard'; // seçilmemişse kaynağınki; Standard da yazılır
   const { s, e } = w.tableRange('STYLE'), P = w.P, enc = String(w.enc(name)).toUpperCase();
   let rec = null;
   for (let i = s + 1; i < e && !rec; i++) if (P[i][0] === 2 && String(P[i][1]).toUpperCase() === enc) rec = P[i][1];

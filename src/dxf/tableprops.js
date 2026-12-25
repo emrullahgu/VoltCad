@@ -12,11 +12,12 @@ const num = (v) => { const n = Number(v) || 0; return Number.isInteger(n) ? n.to
 
 // ---------------------------------------------------------------- katman
 
-/** Katman renginin yazılacak onaltılık değeri (siyah → ACI 7) */
-export const layerHex = (L) => (L.color === '#000000' ? '#ffffff' : L.color || '#ffffff');
+/** Katman renginin yazılacak onaltılık değeri */
+export const layerHex = (L) => L.color || '#ffffff';
 /** Katmanın ACI indeksi: L.aci (ikiz indeksler: 10, 50 … 255) rengiyle tutarlıysa o, değilse renge en yakın indeks (eskimiş ipucu yok sayılır) */
 export function layerAci(L) {
   const hex = layerHex(L), a = L.aci;
+  if (hex === '#000000') return 7; // gerçek siyah: indeks 7 + 420 = 0 (yalnız indeks okuyan program beyaz / siyah gösterir)
   return a >= 1 && a <= 255 && ACI[a].toLowerCase() === hex.toLowerCase() ? a : nearestAci(hex);
 }
 /** Katman rengi grupları: 62 (kapalıysa eksi) ve indeksle aynı değilse 420 gerçek renk */

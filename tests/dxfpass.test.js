@@ -169,7 +169,8 @@ test('Yabancı XDATA uygulaması yükle → kaydet → yeniden yükle döngüsü
   assert.ok(lr.some((t) => t[0] === 1001 && t[1] === 'VOLTCAD'), 'VOLTCAD XDATA (UID) de yazıldı');
   const cr = R.find((r) => r[0][1] === 'CIRCLE' && v(r, 5) === 'A1');
   assert.ok(cr.some((t) => t[0] === 1001 && t[1] === 'OTHERAPP'));
-  assert.ok(!cr.some((t) => t[0] === 1001 && t[1] === 'BADREF'), 'çözülemeyen 1005 tutamaçlı uygulama yazılmaz');
+  const bi = cr.findIndex((t) => t[0] === 1001 && t[1] === 'BADREF');
+  assert.ok(bi > 0, 'çözülemeyen 1005 tutamaçlı uygulamanın verisi kaybolmaz'); assert.equal(cr.slice(bi).find((t) => t[0] === 1005)[1], '0', 'geçersiz başvuru 0 olur');
   // ikinci kuşak
   const d2 = reload(out);
   const L2 = byHandle(d2, 'A0');

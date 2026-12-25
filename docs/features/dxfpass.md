@@ -88,7 +88,7 @@ DWG SAT şifrelemesinin ayrıntıları:
 - Bu yazımda yazılan (ya da `planHandles` ön planına göre yazılacak) bir nesneye işaret ediyorsa onun tutamacına eşlenir. Ön plan sayesinde sonradan yazılacak ya da şablonla çakıştığı için yeniden numaralanacak nesneye giden 1005 işaretçisi de çözülür (uygulama grubu atılmaz).
 - Belgede bulunan ve şablonla çakışmayan bir tutamaçsa korunur.
 - Hiçbiri değilse:
-  - XDATA'da o uygulama grubu tümüyle atlanır (geçersiz başvuru yazılmaz).
+  - XDATA'da 1005 değeri `0` olur (AutoCAD gibi); uygulamanın kalan verisi yazılır. Bilerek boş (`0`) bırakılmış başvuru da `0` kalır.
   - Sözlükte girdi (3 + 350/360) atlanır.
   - Diğer işaretçiler boş tutamaç `0` olur.
 
