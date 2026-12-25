@@ -7,6 +7,8 @@ import { retryDelay } from './outbox.js';
 
 const PLAN = { standard: 'Standard', pro: 'Pro', team: 'Team', education: 'Eğitim' };
 export const formatDate = (ms) => (ms ? new Date(ms).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric' }) : '—');
+/** Son an: onay o saatte kapanır, yalnız gün yazılırsa aynı gün geç kalan müşteri aboneliğini kaybeder */
+export const formatDeadline = (ms) => (ms ? `${formatDate(ms)} ${new Date(ms).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })} (Türkiye saati)` : '—');
 export const formatMoney = (minor, currency) => (minor == null ? 'geçerli liste fiyatı' : `${formatMinorTr(minor)} ${currency === 'TRY' ? 'TL (KDV dahil)' : `${currency || ''} (vergi hariç)`}`);
 export const planName = (s) => (s ? `VoltCAD ${PLAN[s.plan] || s.plan}${s.interval ? (s.interval === 'yearly' ? ' (yıllık)' : ' (aylık)') : ''}` : 'VoltCAD');
 const paid = (minor, currency) => `${formatMinorTr(minor ?? 0)} ${currency === 'TRY' ? 'TL' : currency || ''}`.trim();
@@ -37,11 +39,11 @@ const TEXTS = {
   }),
   renewal_consent_request: (d, { sub, url }) => ({
     subject: `VoltCAD yıllık aboneliğiniz ${formatDate(d.periodEnd)} tarihinde bitiyor: yenilemek ister misiniz?`,
-    text: `${planName(sub)} aboneliğiniz kendiliğinden YENİLENMEZ. Yeni bir yıl için ${formatMoney(d.renewalPrice, d.currency)} karşılığında sürdürmek istiyorsanız en geç ${formatDate(d.deadline)} gününden önce onaylayın:\n${url}\nOnaylamazsanız sizden ücret alınmaz ve abonelik ${formatDate(d.periodEnd)} tarihinde biter.`,
+    text: `${planName(sub)} aboneliğiniz kendiliğinden YENİLENMEZ. Yeni bir yıl için ${formatMoney(d.renewalPrice, d.currency)} karşılığında sürdürmek istiyorsanız şu ana kadar onaylayın: ${formatDeadline(d.deadline)}\n${url}\nOnaylamazsanız sizden ücret alınmaz ve abonelik ${formatDate(d.periodEnd)} tarihinde biter.`,
     en: 'Your yearly plan does not renew automatically. Approve the renewal on the page above, or do nothing and it ends without a charge.',
   }),
   renewal_consent_reminder: (d, { sub, url }) => ({
-    subject: `Hatırlatma: VoltCAD yenileme onayı için son gün ${formatDate(d.deadline)}`,
+    subject: `Hatırlatma: VoltCAD yenileme onayı için son an ${formatDeadline(d.deadline)}`,
     text: `${planName(sub)} aboneliğiniz onayınız olmadan ${formatDate(d.periodEnd)} tarihinde biter. ${formatMoney(d.renewalPrice, d.currency)} karşılığında yenilemek için:\n${url}`,
     en: 'Reminder: approve the renewal on the page above to keep your plan.',
   }),

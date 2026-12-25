@@ -63,7 +63,7 @@ async function stop(code = 0) {
   if (stopping) return;
   stopping = true;
   await Promise.all(children.map((c) => new Promise((done) => {
-    if (c.exitCode != null) return done();
+    if (c.exitCode != null || c.signalCode != null) return done(); // sinyalle ölen çocukta exitCode null kalır
     const t = setTimeout(() => c.kill(), 10_000);
     c.on('exit', () => { clearTimeout(t); done(); });
     if (c.connected) c.send('shutdown'); else c.kill();

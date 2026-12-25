@@ -3,14 +3,17 @@
 // kullanımlık sayfa belirteciyle yapılır (iki adımlı doğrulama kodu ikinci kez geçmediği için parola yeniden sorulmaz).
 import { HttpError, html, requireSameOrigin, escapeHtml as e } from './http.js';
 import { sha256Hex, randomToken, MINUTE } from './util.js';
-import { formatDate, formatMoney, planName } from './billing-notices.js';
+import { formatDate, formatDeadline, formatMoney, planName } from './billing-notices.js';
 
 const PAGE_TTL = 10 * MINUTE;
 const STATUS = { trialing: 'Deneme', active: 'Etkin', past_due: 'Ödeme alınamadı', canceled: 'Bitti' };
 const DONE = {
-  cancel: 'Aboneliğiniz dönem sonunda bitecek; yeniden ücret alınmaz.', cancel_now: 'Aboneliğiniz sona erdi. Kullanılmayan tam günlerin iadesi istendi; teyit e-postayla gelir.',
+  cancel: 'Aboneliğiniz dönem sonunda bitecek; yeniden ücret alınmaz.', cancel_now: 'Aboneliğiniz sona erdi. Teyit e-postayla gelir.',
   resume: 'İptalden vazgeçildi; aboneliğiniz sürüyor.', grant: 'Yenileme onayınız kaydedildi.', decline: 'Aboneliğiniz yenilenmeyecek; dönem sonunda biter.',
 };
+/** Hemen iptalde iadenin gerçek sonucu: başarısız iade "istendi" diye gösterilmez */
+const cancelNowText = ({ refund }) => (['failed', 'unknown'].includes(refund?.status) ? 'Aboneliğiniz sona erdi. İadeniz kendiliğinden tamamlanamadı; elle incelenecek.'
+  : refund?.amount > 0 ? 'Aboneliğiniz sona erdi. Kullanılmayan tam günlerin iadesi istendi; teyit e-postayla gelir.' : DONE.cancel_now);
 const ERR = {
   E_CONSENT_LATE: 'Onay süresi geçti; abonelik dönem sonunda biter. Sonra yeniden abone olabilirsiniz.', E_CONSENT_EARLY: 'Yenileme onayı henüz açılmadı.',
   E_CONSENT_TEXT: 'Onay metni değişti; sayfadaki güncel metni okuyup yeniden onaylayın.', E_CONSENT_REQUIRED: 'Vazgeçmek için yenileme onay kutusunu işaretleyin.',
@@ -48,7 +51,7 @@ export function registerSubscriptionPage(r, ctx, { page, cred, errP, authed, msg
     if (s.status === 'canceled') return rows.join('');
     if (info?.open && !s.cancelAtPeriodEnd) {
       rows.push(info.decision === 'granted' ? '<p>Yenilemeyi onayladınız.</p>'
-        : `<p>Yıllık aboneliğiniz kendiliğinden yenilenmez. Son onay günü: ${e(formatDate(info.deadline))} öncesi.</p>${form(`${consentBox}${btn('grant', 'Yenilemeyi onayla')}`)}${form(btn('decline', 'Yenilenmesin'))}`);
+        : `<p>Yıllık aboneliğiniz kendiliğinden yenilenmez. Son onay zamanı: ${e(formatDeadline(info.deadline))}.</p>${form(`${consentBox}${btn('grant', 'Yenilemeyi onayla')}`)}${form(btn('decline', 'Yenilenmesin'))}`);
     }
     if (s.cancelAtPeriodEnd) {
       rows.push(`<p>Dönem sonunda bitecek; yeniden ücret alınmaz.</p>`);
@@ -87,15 +90,16 @@ ${subs.length ? subs.map((s) => card(s, newToken(user))).join('<hr>') : '<p>Sür
     if (action === 'grant' && b.consent !== '1') return html(res, 400, await view(user, { err: 'Yenileme onay kutusunu işaretleyin.' }));
     const a = { actor: { userId: user.id, isAdmin: false }, subscriptionId: String(b.subscription || ''), channel: 'account_page' };
     const textVersion = String(b.text_version || '').slice(0, 64) || undefined;
+    let ok = DONE[action];
     try {
       if (action === 'cancel') await svc.cancel({ ...a, when: 'period_end' });
-      else if (action === 'cancel_now') await svc.cancel({ ...a, when: 'now' });
+      else if (action === 'cancel_now') ok = cancelNowText(await svc.cancel({ ...a, when: 'now' }));
       else if (action === 'resume') await svc.resume({ ...a, textVersion: b.consent === '1' ? textVersion : undefined });
       else await svc.renewalDecision({ ...a, decision: action, textVersion });
     } catch (err) {
       if (!err?.code || !String(err.code).startsWith('E_')) throw err;
       return html(res, 400, await view(user, { err: ERR[err.code] || 'İşlem tamamlanamadı; biraz sonra yeniden deneyin.' }));
     }
-    return html(res, 200, await view(user, { ok: DONE[action] }));
+    return html(res, 200, await view(user, { ok }));
   });
 }

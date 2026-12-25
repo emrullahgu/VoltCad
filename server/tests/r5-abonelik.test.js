@@ -152,3 +152,26 @@ test('satın alma kapalı sunucuda abonelik sayfası açıklama gösterir', asyn
     for (const m of ['GET', 'POST']) { const r = await req(s.base, m, PAGE, m === 'POST' ? { form: { action: 'view' } } : {}); assert.equal(r.status, 404); assert.match(r.text, /satın alma kapalı/); }
   } finally { await s.close(); }
 });
+
+test('yenileme onayının son anı saatiyle yazılır (onay o saatte kapanır)', () => {
+  const deadline = Date.UTC(2028, 0, 8, 9, 5); // Türkiye UTC+3: 12:05
+  for (const k of ['renewal_consent_request', 'renewal_consent_reminder']) {
+    const m = noticeMail(k, { deadline, periodEnd: deadline + 2 * DAY, renewalPrice: 104900, currency: 'USD' }, { sub: null, documents: [], url: 'https://hesap.test/x' });
+    assert.match(m.subject + m.text, /08\.01\.2028 12:05 \(Türkiye saati\)/, k);
+  }
+});
+
+test('hemen iptal: sayfa iadenin gerçek sonucunu yazar (sağlayıcı reddettiyse "istendi" demez)', () => world(async (w) => {
+  const run = async (email, answer) => {
+    const c = await w.client(email);
+    await buy(w, c, { plan: 'pro', interval: 'yearly', currency: 'USD' });
+    await w.paddlePay();
+    w.billing.service.providers.paddle.refund = answer;
+    return (await act(w, await open(w, c), 'cancel_now', { confirm_now: '1' })).text;
+  };
+  const ok = await run('iade1@ornek.com', async () => ({ providerRefundId: 'adj_1', status: 'pending' }));
+  assert.match(ok, /iadesi istendi/);
+  const bad = await run('iade2@ornek.com', async () => { throw new Error('zaman aşımı'); });
+  assert.match(bad, /İadeniz kendiliğinden tamamlanamadı/);
+  assert.doesNotMatch(bad, /iadesi istendi/);
+}));
