@@ -10,6 +10,7 @@
   "Palet saydamlığı: {name}": "Palette transparency: {name}",
   "Görünürlük (%)": "Opacity (%)",
   "Üstüne gelince görünürlük (%)": "Opacity on rollover (%)",
+  "Palet saydamlığı (0 kullanılır, 1 kapalı)": "Palette transparency (0 in use, 1 turned off)",
   "Tüm paletlere uygula": "Apply to all palettes",
   "Tüm palet saydamlıklarını kapat": "Turn off transparency for all palettes",
   "Yüzen ve şeritten açılan paletlerde uygulanır; kenara yapışık palet çizimi örtmediği için opaktır.": "Applies to floating palettes and palettes opened from the edge strip; docked palettes stay opaque because they do not cover the drawing."

@@ -139,11 +139,13 @@ test('saydamlık penceresinin yerini başka pencere alırsa önizleme geri alın
 test('seçili satırda durum renkleri ve soluk yazı iki temada da en az 4,5:1; satır içi --sel zeminleri kurala girer', () => {
   const names = ['muted', 'danger', 'warn', 'dimfail', 'unchecked'];
   for (const [name, V] of [['koyu', DARK], ['açık', LIGHT]]) {
-    const beds = { palet: mix(rgb(V.accent), 0.24, rgb(V.bg2)), pencere: mix(rgb(V.accent), 0.24, rgb(V.bg)), tablo: mix([74, 140, 255], 0.22, rgb(V.bg)) };
+    const beds = { palet: mix(rgb(V.accent), 0.24, rgb(V.bg2)), pencere: mix(rgb(V.accent), 0.24, rgb(V.bg)), tablo: mix([74, 140, 255], 0.22, rgb(V.bg)), değişmiş: mix([255, 196, 0], 0.16, rgb(V.bg)) };
     for (const [k, b] of Object.entries(beds)) for (const f of names) assert.ok(ratio(rgb(V[f + '-sel']), b) >= 4.5, `${name} ${k} ${f} ${ratio(rgb(V[f + '-sel']), b).toFixed(2)}`);
   }
   const rule = css.split('}').find((r) => r.includes('tr[aria-selected="true"]'));
   assert.ok(rule.includes('[style*="var(--sel"]') && rule.includes('.vg-c.s'));
+  assert.ok(rule.includes('.vg-c.ed,'), 'değiştirilmiş hücrede hatalı formül');
+  assert.ok(ratio(rgb(DARK['danger-sel']), mix([160, 170, 120], 0.35, rgb(DARK.bg))) >= 4.5, 'değişmiş ve seçili hücre');
   for (const f of names) assert.ok(rule.includes(`--${f}: var(--${f}-sel)`), f);
 });
 

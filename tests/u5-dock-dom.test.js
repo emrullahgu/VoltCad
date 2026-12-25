@@ -220,3 +220,16 @@ test('tema değişince: bir palet çizilemezse ötekiler yine çizilir; içine y
   for (const id of IDS) body.querySelector('#tab-' + id).classList.toggle('hidden', id !== 'props');
   drawn.length = 0; D.repaint(); assert.deepEqual(drawn, ['props']);
 });
+
+test('PALETTEOPAQUE: 1 bütün saydamlıkları kapatır, 0 palet başına değerlerle geri getirir', async () => {
+  const { D } = setup(null, () => ({ a: 60, h: 80, all: false, off: false }));
+  body.querySelector('.dock-title').fire('dblclick'); // yüzdür
+  await D.transparency(['layers'], 'layers');
+  const see = () => body.querySelector('.float').classList.contains('see');
+  assert.ok(see());
+  D.setOpaque(true); assert.ok(!see()); assert.equal(D.layout.alphaOff, true); assert.deepEqual(D.layout.alpha, { layers: { a: 60, h: 80 } });
+  D.setOpaque(false); assert.ok(see());
+  const { SYSVARS } = await import('../src/sysvars.js');
+  await import('../src/ext/dock.js');
+  assert.equal(SYSVARS.get('PALETTEOPAQUE'), 0); assert.throws(() => SYSVARS.set('PALETTEOPAQUE', 2)); assert.equal(SYSVARS.entry('PALETTEOPAQUE').scope, 'registry');
+});
