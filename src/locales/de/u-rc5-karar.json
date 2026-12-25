@@ -1,0 +1,10 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e ab Einspeisung nicht geprüft: Querschnitt der Zuleitung nicht eingegeben",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e ab Einspeisung nicht geprüft: Länge und Querschnitt der Zuleitung nicht eingegeben",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e ab Einspeisung nicht geprüft: Reaktanz x′ ungültig",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Zuleitung {cable}: Angabe zur Korrektur von Iz′ fehlt oder ist ungültig ({list}), Strombelastbarkeit nicht geprüft",
+  "Boş bırakılırsa {v} kullanılır": "Bei leerem Feld wird {v} verwendet",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "Für leere Felder wurde der Standardwert verwendet: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: automatische Abschaltung für Stromkreise ohne RCD ({list}) nicht geprüft — RCD ergänzen oder gemessenes Ze eingeben",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Querschnitte nicht geändert — Stromkreise, deren Querschnitt nicht geprüft werden konnte oder weiterhin nicht ausreicht: {list}"
+}

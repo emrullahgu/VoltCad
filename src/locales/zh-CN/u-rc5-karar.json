@@ -1,0 +1,10 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "无法校验从电源起算的 Σ%e: 未输入馈线截面积",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "无法校验从电源起算的 Σ%e: 未输入馈线长度和截面积",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "无法校验从电源起算的 Σ%e: 电抗 x′ 无效",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "馈电电缆 {cable}: Iz′ 校正参数缺失或无效（{list}），无法校验载流量",
+  "Boş bırakılırsa {v} kullanılır": "留空时使用 {v}",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "空白字段已使用默认值：{list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT：无 RCD 的回路（{list}）无法校验自动切断 — 请为回路添加 RCD 或输入实测 Ze 值",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "未更改截面积 — 截面积无法校验或仍不足的回路：{list}"
+}

@@ -11,7 +11,7 @@ import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropKnown, icnStatus, panelLevelIssues, loopMissText, PANEL_LEVEL } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, panelLevelIssues, loopMissText, PANEL_LEVEL } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
@@ -32,6 +32,7 @@ export const SUPPLY = {
   sayac: { label: t(SUPPLY_SRC.sayac), aydinlatma: 1.5, priz: 1.5, motor: 3, diger: 3 },
   trafo: { label: t(SUPPLY_SRC.trafo), aydinlatma: 6.5, priz: 6.5, motor: 8, diger: 8 },
 };
+export const X_DEFAULT = 0.08; // hat reaktansı x′ boşken kullanılan değer (Ω/km)
 export const VD_DEFAULTS = { limitLight: 1.5, limitSocket: 1.5, limitMotor: 3, limit: 3 };
 export const ETA_DEFAULT = 0.85; // motor verimi girilmemişse kabul (güvenli taraf: akımı büyütür)
 export const KST_DEFAULT = 7; // motor kalkış akımı oranı Ist/In (doğrudan yol verme) girilmemişse kabul
@@ -261,12 +262,14 @@ export function computePanel(pn, virtual = []) {
   // en yüklü faz akımı (talep uygulanmış, faz gerilimi): fazın kendi görünür gücüyle — ortalama cosφ, düşük cosφ'li fazı az gösterir
   const sv = Object.values(phS), kS = S ? Pt / cos / S : 0;
   const Imax = noU ? null : Pt ? (Math.max(...sv) * kS * 1000) / pn.U1 : 0;
-  const feed = dropOf(pn.feeder, { phase: 3, U: pn.U, P: Pt, cosphi: cos, L: +pn.feeder.L || 0, mat: pn.feeder.mat || 'Cu', x: numOr(pn.x, 0.08), parallel: Math.max(1, Math.round(+pn.feeder.n || 1)) }, +pn.feeder.S || 1);
+  const feed = dropOf(pn.feeder, { phase: 3, U: pn.U, P: Pt, cosphi: cos, L: +pn.feeder.L || 0, mat: pn.feeder.mat || 'Cu', x: numOr(pn.x, X_DEFAULT), parallel: Math.max(1, Math.round(+pn.feeder.n || 1)) }, +pn.feeder.S || 1);
   // en yüklü fazdaki düşüm (dengesiz yük + nötr akımı); feed.pct dengeli yük değeridir
   const pcts = Pk > 0 && It > 0 ? phaseDrops({ I: sv.map((v) => (3 * It * v) / S), cos: sv.map((v, i) => (v ? vals[i] / v : 1)), R: feed.R, X: feed.X, U0: pn.U / Math.sqrt(3) }) : [0, 0, 0];
   feed.ph = { L1: pcts[0], L2: pcts[1], L3: pcts[2] };
   feed.pctMax = Math.max(feed.pct, ...pcts);
   if (noU) feed.pct = feed.pctMax = NaN;
+  // kesit girilmemiş: 1 mm² varsayımıyla düşüm uydurulmaz (alt sınır 0; Σ%e "denetlenemedi" — cumUnk)
+  else if (!pn.feeder?.busway && posOf(pn.feeder?.S) == null) { feed.pct = feed.pctMax = 0; feed.ph = { L1: 0, L2: 0, L3: 0 }; }
   // ks tek devrenin kendi akımını azaltmaz: ana şalter, herhangi bir fazdaki en büyük tek devre akımından küçük seçilmez
   let big = null, bigCb = null;
   for (const r of rows) {
@@ -368,7 +371,7 @@ export function computeProject(list, src = null) {
     r.cumFeedMax = Math.max(r.cumFeed, ...Object.values(r.cumPh));
     // besleme boyu ya da yükü eksikse Σ%e yalnız alt sınırdır: aşıyorsa kesin uygunsuz, aşmıyorsa denetlenemedi
     const upUnk = par ? memo.get(par.name)?.cumUnk : null;
-    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : !feedDropKnown(pn) ? 'feedL' : null);
+    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : feedDropMiss(pn));
     for (const row of r.rows) {
       const pct = row.pct ?? 0, sum = r.cumFeed + pct;
       const max = Math.max(sum, (r.cumPh[row.phase] ?? r.cumFeedMax) + pct); // faz dengesizliğiyle

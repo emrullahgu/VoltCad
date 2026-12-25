@@ -1,0 +1,10 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "전원부터의 Σ%e 검증 불가: 간선 단면적 미입력",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "전원부터의 Σ%e 검증 불가: 간선 길이 및 단면적 미입력",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "전원부터의 Σ%e 검증 불가: 리액턴스 x′가 유효하지 않음",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "간선 케이블 {cable}: Iz′ 보정 입력값 누락 또는 오류({list}), 허용전류 검증 불가",
+  "Boş bırakılırsa {v} kullanılır": "비워 두면 {v}이(가) 사용됩니다",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "빈 필드에 기본값을 사용했습니다: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: RCD가 없는 회로({list})의 자동 차단 검증 불가 — 회로에 RCD를 추가하거나 측정한 Ze 값을 입력하십시오",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "단면적이 변경되지 않음 — 단면적을 검증할 수 없거나 여전히 부족한 회로: {list}"
+}

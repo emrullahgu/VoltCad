@@ -1,0 +1,10 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "تعذّر التحقق من Σ%e من المصدر: لم يُدخل مقطع خط التغذية",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "تعذّر التحقق من Σ%e من المصدر: لم يُدخل طول خط التغذية ومقطعه",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "تعذّر التحقق من Σ%e من المصدر: المفاعلة x′ غير صالحة",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "كابل التغذية {cable}: بيانات تصحيح Iz′ مفقودة أو غير صالحة ({list})، تعذّر التحقق من سعة حمل التيار",
+  "Boş bırakılırsa {v} kullanılır": "إذا تُرك فارغًا تُستخدم القيمة {v}",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "استُخدمت القيمة الافتراضية للحقول الفارغة: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: تعذّر التحقق من الفصل التلقائي في الدوائر بدون قاطع تسرّب RCD ({list}) — أضف RCD إلى الدائرة أو أدخل قيمة Ze المقاسة",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "لم تُغيَّر المقاطع — دوائر تعذّر التحقق من مقطعها أو ما زال غير كافٍ: {list}"
+}

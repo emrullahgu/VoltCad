@@ -1,0 +1,10 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "電源からのΣ%eを検証できませんでした: 幹線の断面積が未入力です",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "電源からのΣ%eを検証できませんでした: 幹線長と断面積が未入力です",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "電源からのΣ%eを検証できませんでした: リアクタンス x′ が無効です",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "幹線ケーブル {cable}: Iz′ の補正値が未入力または無効です ({list})。許容電流を検証できませんでした",
+  "Boş bırakılırsa {v} kullanılır": "空欄の場合は {v} を使用します",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "空欄には既定値を使用しました: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: RCD のない回路 ({list}) の自動遮断を検証できませんでした — 回路に RCD を追加するか、測定した Ze を入力してください",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "断面積は変更されていません — 断面積を検証できない、または不足したままの回路: {list}"
+}

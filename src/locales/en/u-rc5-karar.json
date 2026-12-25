@@ -1,0 +1,10 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e from source not checked: feeder cross-section not entered",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e from source not checked: feeder length and cross-section not entered",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e from source not checked: reactance x′ invalid",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Feeder cable {cable}: Iz′ correction input missing or invalid ({list}), current-carrying capacity not checked",
+  "Boş bırakılırsa {v} kullanılır": "If left blank, {v} is used",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "Default value used for blank fields: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: automatic disconnection not checked for circuits without an RCD ({list}) — add an RCD to the circuit or enter the measured Ze",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Cross-sections not changed — circuits whose cross-section could not be checked or is still insufficient: {list}"
+}

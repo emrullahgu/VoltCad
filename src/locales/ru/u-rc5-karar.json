@@ -1,0 +1,10 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e от источника не проверено: сечение питающей линии не задано",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e от источника не проверено: длина и сечение питающей линии не заданы",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e от источника не проверено: неверное реактивное сопротивление x′",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Питающий кабель {cable}: данные для коррекции Iz′ отсутствуют или неверны ({list}), допустимый длительный ток не проверен",
+  "Boş bırakılırsa {v} kullanılır": "Если поле пустое, используется {v}",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "Для пустых полей использовано значение по умолчанию: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: автоматическое отключение для цепей без УЗО ({list}) не проверено — добавьте УЗО в цепь или введите измеренное значение Ze",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Сечения не изменены — цепи, сечение которых не удалось проверить или осталось недостаточным: {list}"
+}

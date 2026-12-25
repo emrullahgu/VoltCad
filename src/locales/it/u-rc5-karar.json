@@ -1,0 +1,10 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e dalla sorgente non verificata: sezione della linea di alimentazione non inserita",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e dalla sorgente non verificata: lunghezza e sezione della linea di alimentazione non inserite",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e dalla sorgente non verificata: reattanza x′ non valida",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Cavo di alimentazione {cable}: dati di correzione di Iz′ mancanti o non validi ({list}), portata non verificata",
+  "Boş bırakılırsa {v} kullanılır": "Se lasciato vuoto, viene usato {v}",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "Valore predefinito usato per i campi vuoti: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: interruzione automatica non verificata per i circuiti senza differenziale ({list}) — aggiungere un differenziale al circuito o inserire il valore misurato di Ze",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Sezioni non modificate — circuiti la cui sezione non è stata verificata o resta insufficiente: {list}"
+}
