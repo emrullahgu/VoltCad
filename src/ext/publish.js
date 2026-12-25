@@ -42,14 +42,20 @@ function state() {
   return st;
 }
 /** Yeniden adlandırılan paftanın satırı (dahil, ayar, sıra) korunur; o adla kalmış silinmiş pafta satırı düşer */
+const dropped = new WeakMap(); // belge → Map(ad → düşen satırlar): ad geri alınırsa silinmiş paftanın satırı da döner
 registerLayoutRename((doc, from, to) => {
   const host = H(), st = host?.project?.()?.ext?.publish;
   if (!st || doc !== host.modelDoc || !Array.isArray(st.list)) return;
   const name = host.app?.fileName || doc.name || 'Drawing1', base = baseOf(name);
   if (!sameIdentity(st.doc, docIdentity(doc, { path: curPath(), name }))) return;
   const own = (s, n) => s.src !== 'file' && s.layout === n;
+  if (!dropped.has(doc)) dropped.set(doc, new Map());
+  const keep = dropped.get(doc), out = st.list.filter((s) => own(s, to)), back = keep.get(from);
+  keep.delete(from);
+  if (out.length) keep.set(to, { rows: out, at: st.list.indexOf(out[0]) });
   st.list = st.list.filter((s) => !own(s, to)).map((s) => (own(s, from) ? { ...s, layout: to, label: s.label === `${base}-${from}` ? `${base}-${to}` : s.label } : s));
   if (Array.isArray(st.known)) st.known = [...new Set(st.known.map((n) => (String(n) === from ? to : n)))];
+  if (back) { st.list.splice(back.at, 0, ...back.rows); if (Array.isArray(st.known)) st.known.push(from); }
 });
 const curPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
 async function pickFile(accept, filters) {

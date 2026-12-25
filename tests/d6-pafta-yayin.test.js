@@ -58,6 +58,10 @@ test('Pafta yeniden adlandırılınca yayın listesindeki satır (dahil değil, 
   // silinmiş paftanın adını alan pafta kendi satırını korur
   deleteLayout(d, d.layouts[1]); renameLayout(d, d.layouts[0], 'Q');
   assert.deepEqual(open().list.map((s) => [s.layout, s.include]), [['Q', false]]);
+  // ikisi de geri alınınca silinmiş paftanın satırı (dahil değil) da döner, yeni pafta sayılmaz
+  d.undo(); h.project.ext.publish.list.find((x) => x.layout === 'Q').include = false; d.redo(); d.undo(); d.undo();
+  assert.deepEqual(open().list.map((s) => [s.layout, s.include]), [['Q', false], ['Zemin', false]]); assert.deepEqual(open().added, []);
+  d.redo(); d.redo();
   // başka çizimin kayıtlı listesine dokunulmaz
   h.project.ext.publish = { doc: { path: 'C:/b.dwg', name: 'b.dwg', uid: 'x' }, known: ['Q'], list: serializeList(sheetsForDoc(d)) };
   renameLayout(d, d.layouts[0], 'R'); assert.equal(h.project.ext.publish.list[0].layout, 'Q');
