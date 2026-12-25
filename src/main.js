@@ -58,6 +58,7 @@ import { outLangRow } from './ui/outlang-row.js';
 import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
 import { undoKey } from './cmdundo.js';
+import { isLispLine, giveLispPoint } from './cmdline/lispline.js';
 import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
 import { addLayout } from './layout/list.js';
 import { leaveSpace, recallView, packView, applyView, openedView } from './layout/spaceview.js';
@@ -415,12 +416,12 @@ $('#cmdForm').addEventListener('submit', async (e) => {
   const v = $('#cmdInput').value;
   $('#cmdInput').value = '';
   const s = v.trim();
-  if (s.startsWith('(') || /^![^\s]+$/.test(s)) {
+  if (isLispLine(editor, s)) {
     // AutoCAD gibi: komut satırında LISP ifadesi; etkin araç nokta bekliyorsa sonuç nokta olarak verilir
     try {
       const r = await oneUndo('LISP', () => lisp.evalString(s.startsWith('!') ? s.slice(1) : s));
-      if (editor.tool && Array.isArray(r) && r.length >= 2 && r.every((x) => typeof x === 'number' || typeof x === 'bigint')) editor.tool.onPoint?.([Number(r[0]), Number(r[1])]);
-      else if (editor.tool?.name === 'lispask' && r != null) editor.tool.onValue?.(lispShow(r, true));
+      if (giveLispPoint(editor, r)) return;
+      if (editor.tool?.name === 'lispask' && r != null) editor.tool.onValue?.(lispShow(r, true));
       else lispPrint('\n' + lispShow(r));
     } catch (err) { if (err.lispUser || err.lispCancel) return; lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(t('LISP hatası: {msg}', { msg: err.message }), true); }
     return;
