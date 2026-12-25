@@ -244,6 +244,7 @@ function pickTextFile(exts, label) {
   });
 }
 
+const idsVerdict = (rep) => (rep.verdict === 'pass' ? t('GEÇTİ') : rep.verdict === 'fail' ? t('KALDI') : t('KONTROL EDİLEMEDİ'));
 /** Rapor diyaloğu */
 export function idsReportDialog(rep, H = getHost(), { idsName = '', ifcName = '' } = {}) {
   const { h } = H;
@@ -253,7 +254,7 @@ export function idsReportDialog(rep, H = getHost(), { idsName = '', ifcName = ''
       s.note ? h('p', { class: 'muted' }, s.note) : null,
       s.failures.length ? h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Sınıf')), h('th', {}, t('Ad')), h('th', {}, 'GlobalId'), h('th', {}, t('Neden'))),
         ...s.failures.slice(0, 100).map((x) => h('tr', {}, h('td', {}, x.type), h('td', {}, x.name), h('td', {}, x.guid), h('td', {}, x.reasons.join(' · '))))) : null));
-    f.append(h('h2', {}, t('IDS doğrulama — {v}', { v: rep.ok ? t('GEÇTİ') : t('KALDI') })),
+    f.append(h('h2', {}, t('IDS doğrulama — {v}', { v: idsVerdict(rep) })),
       h('p', { class: 'muted' }, t('{v} · {ifcName} ({schema}) · {n} geçti, {n2} kaldı, {n3} atlandı', { v: rep.title || idsName, ifcName, schema: rep.schema, n: rep.specs.filter((s) => s.status === 'pass').length, n2: rep.specs.filter((s) => s.status === 'fail').length, n3: rep.specs.filter((s) => s.status === 'skip').length })),
       h('div', { style: 'max-height:460px;overflow:auto' }, ...rows),
       h('p', { class: 'note' }, t('Yerleşik doğrulayıcı IDS 1.0 yüzeylerinin alt kümesidir; resmî denetim için IfcOpenShell ifctester kullanın (tools/validate/ids/).')),
@@ -296,8 +297,8 @@ export async function runIds({ H = getHost(), idsText = null, idsName = '', ifcT
   }
   let rep;
   try { rep = validateIds(ids, ifcText); } catch (err) { say(t('IDS doğrulaması yapılamadı: {message}', { message: err.message }), true); return null; }
-  const nP = rep.specs.filter((s) => s.status === 'pass').length, nF = rep.specs.filter((s) => s.status === 'fail').length;
-  say(t('IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı ({ifcName})', { v: rep.ok ? t('GEÇTİ') : t('KALDI'), v2: ids.title || idsName, nP, nF, ifcName }), !rep.ok);
+  const nP = rep.specs.filter((s) => s.status === 'pass').length, nF = rep.specs.filter((s) => s.status === 'fail').length, nS = rep.specs.filter((s) => s.status === 'skip').length;
+  say(t('IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})', { v: idsVerdict(rep), v2: ids.title || idsName, nP, nF, nS, ifcName }), !rep.ok);
   if (dialog) idsReportDialog(rep, H, { idsName, ifcName });
   return rep;
 }

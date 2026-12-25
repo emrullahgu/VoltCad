@@ -509,7 +509,7 @@ export function evalFacet(V, f, o) {
  * @param {string|object} ids IDS XML metni ya da parseIds çıktısı
  * @param {string|Uint8Array|object} ifc IFC metni / baytları / parseStep çıktısı / ifcView çıktısı
  * @param {{maxFailures?: number}} o belirtim başına raporlanan en çok hatalı nesne
- * @returns {{ok: boolean, title, schema, specs: [{name, status: 'pass'|'fail'|'skip', applicable, passed, failed: number,
+ * @returns {{ok: boolean, verdict: 'pass'|'fail'|'unchecked' (atlanan belirtim var ya da belirtim yok), title, schema, specs: [{name, status: 'pass'|'fail'|'skip', applicable, passed, failed: number,
  *   failures: [{id, guid, type, name, reasons}], note}]}}
  */
 export function validateIds(ids, ifc, opts = {}) {
@@ -548,7 +548,9 @@ function validateAll(ids, ifc, { maxFailures = 200 }) {
     if (sp.minOccurs > 0 && r.applicable < sp.minOccurs) { r.status = 'fail'; r.note = [r.note, tOut('en az {min} uygulanabilir nesne bekleniyordu, {n} bulundu', { min: sp.minOccurs, n: r.applicable })].filter(Boolean).join('; '); }
     specs.push(r);
   }
-  return { ok: specs.every((s) => s.status !== 'fail'), title: D.title, schema, specs };
+  // atlanan belirtim ya da hiç belirtim yokken sonuç GEÇTİ değildir
+  const verdict = specs.some((s) => s.status === 'fail') ? 'fail' : !specs.length || specs.some((s) => s.status === 'skip') ? 'unchecked' : 'pass';
+  return { ok: verdict === 'pass', verdict, title: D.title, schema, specs };
 }
 /** Yüzey listesindeki desteklenmeyen yüzey / kısıt maddesi adları (partOf içindeki varlık dahil) */
 function unsupportedOf(facets) {
