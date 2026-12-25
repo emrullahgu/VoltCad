@@ -358,7 +358,7 @@ export function scanDxfPass(text) {
   for (const [n, x] of x2ins) if (n.startsWith('*')) x2.insert(n, repBlockHandle(allObjs, x));
   { const kept = new Set([...Object.keys(out.objs), ...Object.keys(out.x2?.objs || {})]), z = scanStyleDicts(allObjs, { nodH, ver: out.acadver, subtree: objectSubtree, kept, classes: out.classes, dec: decodeDxfU, syms, tabs: tabRecs }); if (z.sty) out.nat.sty = z.sty; if (z.lost) out.nat.lostObj = z.lost; }
   out.need = need.finish(out.acadver);
-  out.rawT = rawT.finish();
+  out.rawT = rawT.finish(); out.rawT.lay = 0; for (const r of allObjs.values()) if (up(r[0][1]) === 'LAYOUT') out.rawT.lay++;
   if (seq.any) out.extSeq = seq;
   if (!any) return { ...out, ents: {}, objs: {} };
   attachProxyMeta(out, classIds, layNames, ltypeOrder(ltNames), cpName); // Ü2.7

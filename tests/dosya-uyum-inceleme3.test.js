@@ -1,0 +1,64 @@
+// Dosya uyumu, üçüncü bağımsız inceleme: yeni kodlu proxy / ışık içeren DXF'te paftalar, SECTIONOBJECT, bütün paftaların değişmesi, ad devrinde
+// pafta sırası, R2000'de ışık, kayıp raporunda VoltCAD'in kendi kaydı, dolgu rengi 420, yerleşik çoklu kılavuz stili
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createEnv, openDocument, SAVERS } from './roundtrip/harness.js';
+import { CadDocument, transformEntity } from '../src/document.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import { freshIdentity } from '../src/dxfident.js';
+import { styleTable } from '../src/mleader.js';
+import { saveReport } from '../src/lossreport.js';
+import * as PW from '../src/dxf/patchwriter.js';
+import { recsOf, textOf, typ, g, hOf, audit, augment } from './fixtures/uyum3.mjs';
+import { zengin } from './fixtures/dosya-uyum.mjs';
+
+const env = await createEnv();
+const quiet = (f) => { const l = console.log, w = console.warn; console.log = console.warn = () => {}; const son = () => { console.log = l; console.warn = w; }; let r; try { r = f(); } catch (e) { son(); throw e; } if (r?.then) return r.finally(son); son(); return r; };
+const openB = (b, n) => quiet(() => openDocument(env, n, b)).doc;
+const open = (t) => openB(new TextEncoder().encode(t), 'k.dxf');
+const save = (d, o) => quiet(() => writeDxf2004(d, o));
+const sample = (f) => fs.readFileSync(new URL(`../samples/${f}`, import.meta.url), 'utf8').replace(/�/g, 'x');
+const H = (e) => String(e.handle).toUpperCase();
+const byH = (d, h) => [...d.items.values()].map((i) => i.e).find((e) => H(e) === h);
+const line = (x) => ({ type: 'LINE', layer: '0', startPoint: { x, y: 0, z: 0 }, endPoint: { x: 0, y: 5, z: 0 } });
+const pafta = (name, xs, tab = 9) => ({ name, tab, min: { x: 0, y: 0 }, max: { x: 420, y: 297 }, entities: xs.map(line), viewports: [] });
+const ozet = (d) => d.layouts.map((l) => `${l.name}:${l.entities.map((e) => e.startPoint?.x)}`);
+/** Model uzayının başına kayıt ekler; f: (sahip) => çiftler */
+const ekle = (src, f, ver = null) => {
+  const R = recsOf(src), ms = hOf(R.find((r) => typ(r) === 'BLOCK_RECORD' && /^\*model_space$/i.test(g(r, 2)))), hd = R[0];
+  R.splice(R.findIndex((r) => typ(r) === 'SECTION' && g(r, 2) === 'ENTITIES') + 1, 0, f(ms));
+  hd[hd.findIndex((p) => p[1].trim() === '$HANDSEED') + 1][1] = 'FFFF';
+  if (ver) hd[hd.findIndex((p) => p[1].trim() === '$ACADVER') + 1][1] = ver;
+  return textOf(R.flat());
+};
+const base = (lay = []) => { const d = new CadDocument(); d.addEntities('x', [line(1)]); d.layouts = lay; d.reindex(); return save(d); };
+
+test('R2010+ grup kodlu proxy (160 / 161) ve R2018 (71 / 97): paftalar yitmez, içerikleri model uzayına düşmez', () => {
+  const src = augment(sample('layout_test.dxf')), t = src.txt || src, d0 = open(t), lay = ozet(d0);
+  assert.equal(lay.length, 2);
+  for (const [ver, r18] of [['AC1024', false], ['AC1032', true]]) {
+    const R = recsOf(t), p = R.find((r) => typ(r) === 'ACAD_PROXY_ENTITY'), i = p.findIndex((q) => q[0] === 95);
+    for (const q of p) if (q[0] === 92) q[0] = 160; else if (q[0] === 93) q[0] = 161;
+    if (r18) p.splice(i, 1, [71, '23'], [97, '0']);
+    R[0][R[0].findIndex((q) => q[1].trim() === '$ACADVER') + 1][1] = ver;
+    const d = open(textOf(R.flat()));
+    assert.deepEqual(ozet(d), lay, ver);
+    assert.equal(d.items.size, d0.items.size, ver);
+    assert.equal([...d.items.values()].filter((x) => x.e.type === 'ACAD_PROXY_ENTITY').length, 1);
+  }
+});
+
+test('ışık (LIGHT) ve bölüm nesnesi (SECTIONOBJECT): R2010+ DXF\'te pafta yitmez, kayıtta tür adı korunur', () => {
+  const isik = recsOf(sample('example_2000.dxf')).find((r) => hOf(r) === '75E').slice(3).filter((p) => p[0] !== 330 && p[0] !== 102 && p[0] !== 360);
+  const V = { LIGHT: isik, SECTIONOBJECT: [[100, 'AcDbEntity'], [8, '0'], [100, 'AcDbSection'], [90, '1'], [91, '1'], [1, 'S']] };
+  for (const [T, body] of Object.entries(V)) {
+    const t = ekle(sample('layout_test.dxf'), (ms) => [[0, T], [5, 'F01'], [330, ms], ...body], 'AC1032'), d = open(t);
+    assert.deepEqual([d.layouts.length, d.items.size, byH(d, 'F01')?.type], [1, 5, T]);
+    assert.equal(save(d), t, 'dokunulmadan kaydedilen dosya aynı');
+    for (const o of [{}, { patch: false }]) {
+      const e = open(save(d, o));
+      assert.deepEqual([e.layouts.length, e.items.size, byH(e, 'F01')?.type], [1, 5, T]);
+    }
+  }
+});
