@@ -9,7 +9,7 @@ import { pathKey, neighbor, afterClose, moveTab, uniqueName, memoryPressure } fr
 import { packView, savedModelView } from '../layout/spaceview.js';
 import { recKey, newId } from './session.js';
 import { stringifyIdle } from '../bigjson.js';
-import { projectKeys, projectFor, storeProject, readProjects } from './projects.js';
+import { projectKeys, projectFor, storeProject, projectSig, readProjects } from './projects.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Kurtarma kaydı: değişiklikten REC_SETTLE sonra, iki kayıt arasında en az REC_EVERY. Yazması uzun süren çizimde aralık sürenin
@@ -70,7 +70,7 @@ export function createTabs(o) {
     const from = active;
     try { from.thumb = o.thumb?.() ?? null; } catch { from.thumb = null; }
     keepProject();
-    from.projSig ??= listSig(); // açılışın hemen ardından geçildi (onDoc'taki ertelenmiş okuma bu sekmeye bakamaz): .vcad pano değişikliği yine izlenir
+    from.projSig ??= projSigNow(); // açılışın hemen ardından geçildi (onDoc'taki ertelenmiş okuma bu sekmeye bakamaz): .vcad pano değişikliği yine izlenir
     if (from.doc.dirty) { from.rev++; from.recT = 0; } // arka plana geçen çizim aralık beklemeden yazılır; olay yayımlamayan değişiklikler de (pafta, ölçek listesi…) kurtarma kaydına girsin
     from.modules = saveModules(docStates(), from.doc);
     from.state = captureState(H, sysvars);
@@ -236,11 +236,11 @@ export function createTabs(o) {
   }
 
   // .vcad projeyi kendi içinde taşır (dosya başına kayıt tutulmaz): pano değişikliği çizimi kaydedilmemiş yapar
-  const listSig = () => safeJson(H.project?.()?.list);
+  const projSigNow = () => { try { return projectSig(H.project?.()); } catch { return ''; } };
   function projectChanged() {
     const x = active, i = info(x);
-    if (x.projSig == null || projectKeys(i).length || !/\.vcad$/i.test(i.name) || x.projSig === listSig()) return;
-    x.projSig = listSig(); x.projDirty = true; x.rev++;
+    if (x.projSig == null || projectKeys(i).length || !/\.vcad$/i.test(i.name) || x.projSig === projSigNow()) return;
+    x.projSig = projSigNow(); x.projDirty = true; x.rev++;
     const was = x.doc.dirty;
     x.doc.dirty = true; // zaten kirliyse de yazılır: süren kayıt bu değişikliği içermediğini böyle anlar (savedrawing.js watchDirty)
     if (!was) { core.titleChanged?.(); changed('mark'); }
@@ -250,7 +250,7 @@ export function createTabs(o) {
   function saved({ native = false, edited = false } = {}) {
     if (edited) { active.rev++; keepProject(); changed('saved'); return; }
     if (active.projDirty && !native && !projectKeys(info(active)).length) { active.doc.dirty = true; core.titleChanged?.(); say('project'); } else { active.projDirty = false; delRec(active); }
-    active.projSig = listSig();
+    active.projSig = projSigNow();
     keepProject(); changed('saved');
   }
 
@@ -309,7 +309,7 @@ export function createTabs(o) {
   function onDoc(kind, inf) {
     if (inf?.switch) return;
     active.rev++; undrop([active]);
-    if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = listSig(); keepProject(); checkMemory(); changed('open'); }, 0); }
+    if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = projSigNow(); keepProject(); checkMemory(); changed('open'); }, 0); }
   }
   function background(doc, kind) {
     const x = tabs.find((q) => q.doc === doc);
