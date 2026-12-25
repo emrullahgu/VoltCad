@@ -4,7 +4,8 @@
 // Saf mantık: src/dwg/*.js (tests/dwgwrite*.test.js). Ayrıntı: docs/features/dwgwrite.md
 import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, extData, getHost, holdTabs } from '../ext-api.js';
 import { abortable } from '../ui/dialogs.js';
-import { writeDxf2004 } from '../dxf2004.js';
+import { writeDxf2004, wroteBadNumbers } from '../dxf2004.js';
+import { lossLines } from '../savefmt.js';
 import { checkText } from '../dwg/selfcheck.js';
 import { DWG_DXF_OPTS } from '../dwg/pipeline.js';
 import { trDwgMsg } from '../dwg/r2000.js';
@@ -55,12 +56,19 @@ function reportView(h, res) {
     list(t('Hatalar'), c.errors, 'var(--danger)'), list(t('Uyarılar'), [...c.warnings, ...(res.notes || [])], 'var(--warn)'), list(t('Dönüşüm notları'), res.report?.notes || [], 'inherit'));
 }
 
+/** Yazılacak çizim: pafta sekmesinde host.doc yalnız paftadır, model geometrisi dosyaya girmezdi. Çizim (paftalarıyla) boşsa null */
+export function dwgOutDoc(H) {
+  const doc = H?.modelDoc || H?.doc;
+  return doc && (doc.items?.size || (doc.layouts || []).some((L) => L._doc?.items?.size ?? L.entities?.length)) ? doc : null;
+}
+
 /** Kopya yazar; sürerken sekme değişmez (Ü5.9: ad ve içerik aynı çizimin) */
 export const runDwgOut = () => holdTabs(dwgOut(), { hard: true });
 async function dwgOut() {
   const H = getHost(); if (!H) return;
   const { h } = H;
-  if (!H.doc?.items?.size) { H.toast(t('Kaydedilecek çizim yok'), true); return; }
+  const doc = dwgOutDoc(H);
+  if (!doc) { H.toast(t('Kaydedilecek çizim yok'), true); return; }
   const openDlg = abortable(H.openDlg); // yerini başka pencereye bırakan soru sekmeleri kilitlemesin
   const go = await openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('DWG olarak kaydet (deneysel, R2000)')), noticeBox(h),
@@ -70,16 +78,16 @@ async function dwgOut() {
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(true); close(); } }, t('Dönüştür ve denetle'))));
   });
   if (!go) return;
-  let res;
+  let res, bad = [];
   try {
     H.toast(t('DWG (R2000) yazılıyor ve denetleniyor…'));
-    const dxf = writeDxf2004(H.doc, DWG_DXF_OPTS);
+    const dxf = writeDxf2004(doc, DWG_DXF_OPTS); bad = lossLines({ badNums: wroteBadNumbers() }).lost;
     res = (await call({ dxf, backend: backendOf() })).res;
   } catch (err) { console.error(err); H.toast(t('DWG yazılamadı: {msg}', { msg: err.message }), true); return; }
   const st = extData(KEY, {});
   st.last = { date: new Date().toISOString(), writer: res.writer, writerVersion: res.writerVersion || '', version: res.version, ok: res.check.ok, bytes: res.bytes.length, errors: res.check.errors.slice(0, 5), warnings: res.check.warnings.slice(0, 5) };
   const save = await openDlg((f, resolve, close) => {
-    f.append(h('h2', {}, t('DWG öz denetim raporu')), noticeBox(h), reportView(h, res),
+    f.append(h('h2', {}, t('DWG öz denetim raporu')), noticeBox(h), ...bad.map((x) => h('p', { style: 'color:var(--danger)' }, x)), reportView(h, res),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { try { navigator.clipboard?.writeText(checkText(res)); H.toast(t('Rapor panoya kopyalandı')); } catch { /* yok say */ } } }, t('Raporu kopyala')),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),

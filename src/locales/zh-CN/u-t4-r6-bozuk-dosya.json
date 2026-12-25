@@ -1,0 +1,7 @@
+{
+  "{n} nesnenin bağlı olduğu blok dosyada tanımlı değil; dosyada bulunduğu yere kondu. Yerini denetleyin.": {
+    "other": "{n} 个对象所属的块未在文件中定义；已按其在文件中的位置放置。请检查其位置。"
+  },
+  "Koordinatı ya da ölçüsü geçersiz nesne var; dosyaya 0 yazılır ya da nesne atlanır. DENETLE komutuyla bulun": "存在坐标或尺寸无效的对象；将写入 0 或跳过该对象。请使用 AUDIT 命令查找",
+  "sonlu olmayan koordinat": "非有限坐标"
+}

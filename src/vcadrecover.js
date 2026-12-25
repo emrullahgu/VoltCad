@@ -121,6 +121,7 @@ function dropBroken(o, { record, named, entity }) {
   keep(o, 'entities', entity);
   for (const k of ['layers', 'blocks']) keep(o, k, named);
   for (const k of ['layouts', 'ltypes', 'textStyles']) keep(o, k, record);
+  for (const l of Array.isArray(o.layers) ? o.layers : []) if (l.color != null && typeof l.color !== 'string') { l.color = '#ffffff'; n++; } // renk metin değilse DENETLE ve DXF kaydı duruyordu
   for (const b of Array.isArray(o.blocks) ? o.blocks : []) keep(b, 'entities', entity);
   for (const [i, l] of (Array.isArray(o.layouts) ? o.layouts : []).entries()) { if (typeof l.name !== 'string') { l.name = 'Layout' + (i + 1); n++; } keep(l, 'entities', entity); keep(l, 'viewports', record); }
   for (const l of Array.isArray(o.layouts) ? o.layouts : []) { l.entities ??= []; l.viewports ??= []; } // yarım dosyada son paftanın pencere listesi yoktur: pafta sekmeleri kurulamıyordu

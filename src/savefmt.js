@@ -5,6 +5,7 @@ import { t } from './i18n.js';
 import { extOf, stemOf, baseName } from './filename.js';
 import { allEntities, drawCount, loudObjs } from './lossreport.js';
 import { isOle } from './ole.js';
+import { brokenGeometry } from './entgeom.js';
 import { DXF_VERSIONS } from './dxf/upgrade.js';
 import { canWriteR12Mesh } from './dxf/r12poly.js';
 
@@ -97,6 +98,7 @@ export function r12Report(doc) {
   for (const e of allEntities(doc)) {
     if (!e.type || e.type === 'VIEWPORT') continue;
     if (e._src) { r.images++; continue; }
+    if (brokenGeometry(e)) r.badNums = (r.badNums || 0) + 1;
     if (e._pass?.xd?.length) r.xdata++; // dosya uyumu: R12 yazıcısı başka uygulamaların verisini taşımaz
     if (e._pass?.objs) r.xdict++;
     if (canWriteR12Mesh(e)) continue;
@@ -118,7 +120,7 @@ export function lossLines(rep = {}) {
   if (rep.layouts) lost.push(t('Paftalar bu biçimde yazılmaz (yalnız model uzayı): {n}', { n: rep.layouts }));
   if (rep.acis) lost.push(t('AutoCAD bu DXF sürümünde katı verisini başka düzende bekler; 3B katılar açılmayabilir (DXF 2010 ya da daha eskisini seçin): {n}', { n: rep.acis }));
   if (Object.keys(rep.src || {}).length) lost.push(t('Sürüm değiştiği için yazılmayan kaynak kayıtları: {list}', { list: list(rep.src) }));
-  if (rep.badNums) lost.push(t('Koordinatı ya da ölçüsü geçersiz nesne var; dosyaya 0 yazılır. DENETLE komutuyla bulun'));
+  if (rep.badNums) lost.push(t('Koordinatı ya da ölçüsü geçersiz nesne var; dosyaya 0 yazılır ya da nesne atlanır. DENETLE komutuyla bulun'));
   if (rep.images) lost.push(t('Altlık resimler yalnız .vcad dosyasında saklanır: {n}', { n: rep.images }));
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
   if (rep.xdict) changed.push(t('Atılan uzantı sözlüğü: {n}', { n: rep.xdict }));

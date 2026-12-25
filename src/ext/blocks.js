@@ -35,6 +35,7 @@ import { blockPreviewSvg, UNIT_NAMES } from '../palettes.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { encodeVcad } from '../vcadfile.js';
 import { dxfVerOf, dxfVersion, idOfSaveFormat, formatLabel, lossLines } from '../savefmt.js';
+import { wroteBadNumbers } from '../dxf2004.js';
 import { satSolids, srcDxfVersion } from '../dxf/upgrade.js';
 import { erasing, noteErased } from '../oops.js';
 import { infAnchor } from '../infline.js'; // XLINE / RAY
@@ -648,17 +649,17 @@ async function wblockDialog(ed, st0 = null) {
   if (w.error) { msg(w.error, true); return; }
   if (all && H.project?.()) w.native.panels = H.project(); // pano projesi (.vcad kaydındaki gibi)
   const base = wblockFileName(st, doc.name);
-  let path, acis = 0, ver = '';
+  let path, acis = 0, ver = '', badNums = false;
   try {
     if (st.format === 'vcad') { const pack = encodeVcad(w.native); path = await H.saveBlob(base + '.vcad', pack.data, pack.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]); }
-    else { const text = all ? wblockAllDxf(md, wblockVer()) : wblockDxf(w.native, base + '.dxf', wblockVer()); acis = satSolids(text); ver = dxfVersion(text); path = await H.saveBlob(base + '.dxf', text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]); }
+    else { const text = all ? wblockAllDxf(md, wblockVer()) : wblockDxf(w.native, base + '.dxf', wblockVer()); badNums = wroteBadNumbers(); acis = satSolids(text); ver = dxfVersion(text); path = await H.saveBlob(base + '.dxf', text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]); }
   } catch (err) { msg(t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
   if (!path) return;
   if (st.source === 'objects' && st.objects === 'delete') {
     noteErased(doc, doc.deleteIds(t('WBLOCK: nesneler silindi'), st.ids.filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT'))); // pencere dosyaya yazılmaz, paftada kalır
     refresh(ed);
   }
-  msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : '') + (ver ? ' · ' + formatLabel('dxf2004', ver) : '') + lossLines({ acis }).lost.map((x) => ' · ' + x).join(''), acis > 0);
+  msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : '') + (ver ? ' · ' + formatLabel('dxf2004', ver) : '') + lossLines({ acis, badNums }).lost.map((x) => ' · ' + x).join(''), acis > 0 || badNums);
 }
 
 // ---------------- PURGE diyaloğu ----------------

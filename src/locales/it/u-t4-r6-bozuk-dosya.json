@@ -1,0 +1,9 @@
+{
+  "{n} nesnenin bağlı olduğu blok dosyada tanımlı değil; dosyada bulunduğu yere kondu. Yerini denetleyin.": {
+    "one": "Il blocco a cui appartiene {n} oggetto non è definito nel file; l’oggetto è stato collocato dove si trova nel file. Controllarne la posizione.",
+    "many": "I blocchi a cui appartengono {n} oggetti non sono definiti nel file; gli oggetti sono stati collocati dove si trovano nel file. Controllarne la posizione.",
+    "other": "I blocchi a cui appartengono {n} oggetti non sono definiti nel file; gli oggetti sono stati collocati dove si trovano nel file. Controllarne la posizione."
+  },
+  "Koordinatı ya da ölçüsü geçersiz nesne var; dosyaya 0 yazılır ya da nesne atlanır. DENETLE komutuyla bulun": "Alcuni oggetti hanno coordinate o dimensioni non valide; viene scritto 0 oppure l’oggetto viene omesso. Individuarli con il comando AUDIT",
+  "sonlu olmayan koordinat": "coordinata non finita"
+}

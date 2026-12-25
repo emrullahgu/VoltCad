@@ -2,6 +2,7 @@
 // Doğal yazılan: LINE, CIRCLE, ARC, POLYLINE (bulge), TEXT, POINT, SOLID, 3DFACE, INSERT(+ATTRIB), ATTDEF
 // Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
 import { polyWidths } from './dxf/polywidth.js';
+import { missingPoint } from './entgeom.js';
 import { nearestAci } from './colors.js';
 import { layerAci } from './dxf/tableprops.js';
 import { tess, I, fullTessPass } from './geometry.js';
@@ -15,12 +16,13 @@ import { registry as EXT } from './ext-api.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
-const num = (v) => { const n = Number(v) || 0; return Number.isInteger(n) ? n.toFixed(1) : String(+n.toPrecision(15)); };
+const fin = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; }; // sonsuz değer yazılan dosya açılmaz
+const num = (v) => { const n = fin(v); return Number.isInteger(n) ? n.toFixed(1) : String(+n.toPrecision(15)); };
 
 class W {
   constructor() { this.out = []; }
   g(code, v) { this.out.push(String(code).padStart(3, ' '), typeof v === 'number' ? num(v) : String(v)); }
-  i(code, v) { this.out.push(String(code).padStart(3, ' '), String(Math.round(v)).padStart(6, ' ')); }
+  i(code, v) { this.out.push(String(code).padStart(3, ' '), String(Math.round(fin(v))).padStart(6, ' ')); }
   s(code, v) { this.out.push(String(code).padStart(3, ' '), enc(v)); }
   toString() { return this.out.join('\r\n') + '\r\n'; }
 }
@@ -147,6 +149,7 @@ function attAlign(w, t) {
 
 function writeEntity(w, e, blocks) {
   if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
+  if (missingPoint(e)) return; // noktası eksik tek nesne bütün kaydı durduruyordu; kayıt penceresi bildirir (r12Report badNums)
   if (e.type === 'OLE2FRAME' || e.type === 'OLEFRAME') return; // u2-1-ole-fix: R12'de OLE yok; taşınmış (_xf) OLE de patlatılmaz
   if (e.type === 'POLYLINE' && writeR12Mesh(w, e, common)) return;
   if (e._xf) return writeExploded(w, e, blocks);

@@ -38,21 +38,23 @@ import { patchActive, patchDxf, patchUnchanged, lastPatchReport } from './dxf/pa
 import { stubOptions, stubStats, stubbable, writeStub } from './dxf/keepstub.js'; // değişmeyen varlıkta yalnız kayıt başlığı
 import { firstIsNew, PAD_LAYOUT } from './dxf/patchlayouts.js';
 import { keepHeader, syncDimHeader } from './dxf/headerkeep.js'; // dosya uyumu
+import { allEntities } from './lossreport.js';
+import { brokenGeometry } from './entgeom.js';
 import { writeNormal, writePolyline, writeSpline, writeMTextFill, writeEdges, hatchLinks, addReactors } from './dxf/entwrite.js'; // dosya uyumu
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
 let badNums = 0;
-/** Son kayıtta sayı olmayan (NaN / sonsuz) değer yerine 0 yazıldı mı: kayıt penceresi söyler (src/savedrawing.js) */
+/** Son kayıtta koordinatı ya da ölçüsü geçersiz nesne var mıydı (yerine 0 yazılır): kayıt penceresi söyler (src/savedrawing.js) */
 export const wroteBadNumbers = () => badNums > 0;
-const num = (v) => {
-  if (typeof v === 'number' && !Number.isFinite(v)) { badNums++; return '0.0'; }
+const numText = (v) => {
   const n = Number(v) || 0;
   if (Number.isInteger(n)) return Number.isSafeInteger(n) ? n + '.0' : n.toFixed(1);
   const s = String(n);
   return s.length <= 16 ? s : String(+n.toPrecision(15)); // en çok 15 anlamlı hane: yuvarlama sayıyı değiştirmez
 };
-export { num as dxfNum };
+export { numText as dxfNum };
+const num = (v) => (typeof v === 'number' && !Number.isFinite(v) ? (badNums++, '0.0') : numText(v));
 
 function parseTemplate(txt) {
   const lines = txt.split(/\r\n|\r|\n/);
@@ -66,7 +68,7 @@ class Pairs {
   s(c, v) { this.a.push([c, enc(v)]); }
   raw(c, v) { this.a.push([c, String(v)]); }
   f(c, v) { this.a.push([c, num(v)]); }
-  i(c, v) { this.a.push([c, String(Math.round(v))]); }
+  i(c, v) { this.a.push([c, String(Math.round(v === Infinity || v === -Infinity ? 0 : v) || 0)]); }
   pt(c, p, z = true) { this.f(c, p?.x || 0); this.f(c + 10, p?.y || 0); if (z) this.f(c + 20, p?.z || 0); }
 }
 
@@ -93,6 +95,7 @@ const DIM_CLASSES = [['ARC_DIMENSION', 'AcDbArcDimension'], ['LARGE_RADIAL_DIMEN
 export function writeDxf2004(doc, opts = {}) {
   if (EXT.writeView && !opts._view) return EXT.writeView(doc, () => writeDxf2004(doc, { ...opts, _view: true })); // açık BEDIT oturumu (src/ext/blocks.js)
   const undo = []; badNums = 0;
+  for (const e of allEntities(doc)) if (brokenGeometry(e)) badNums++; // boş (null) değer ve ayrı yazıcılardan geçen eğri / ölçü noktaları sayaçta görünmez
   try {
     for (const fn of EXT.dxfPrepares || []) undo.push(fn(doc));
     return writeDxf(doc, opts);

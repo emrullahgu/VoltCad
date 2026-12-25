@@ -1,0 +1,10 @@
+{
+  "{n} nesnenin bağlı olduğu blok dosyada tanımlı değil; dosyada bulunduğu yere kondu. Yerini denetleyin.": {
+    "one": "Blok, do którego należy {n} obiekt, nie jest zdefiniowany w pliku; obiekt umieszczono tam, gdzie występuje w pliku. Sprawdź jego położenie.",
+    "few": "Bloki, do których należą {n} obiekty, nie są zdefiniowane w pliku; obiekty umieszczono tam, gdzie występują w pliku. Sprawdź ich położenie.",
+    "many": "Bloki, do których należy {n} obiektów, nie są zdefiniowane w pliku; obiekty umieszczono tam, gdzie występują w pliku. Sprawdź ich położenie.",
+    "other": "Bloki, do których należy {n} obiektu, nie są zdefiniowane w pliku; obiekty umieszczono tam, gdzie występują w pliku. Sprawdź ich położenie."
+  },
+  "Koordinatı ya da ölçüsü geçersiz nesne var; dosyaya 0 yazılır ya da nesne atlanır. DENETLE komutuyla bulun": "Niektóre obiekty mają nieprawidłowe współrzędne lub wymiary; zapisywane jest 0 albo obiekt jest pomijany. Znajdź je poleceniem AUDIT",
+  "sonlu olmayan koordinat": "współrzędna nieskończona lub nieliczbowa"
+}

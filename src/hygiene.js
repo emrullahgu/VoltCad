@@ -23,7 +23,7 @@ import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './stan
 import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
-import { missingPoint } from './entgeom.js';
+import { missingPoint, hasBadPoint, badVertex, SCALAR_DELETE } from './entgeom.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -154,17 +154,6 @@ export function hygieneCsv(R, { drawing = '', date = new Date() } = {}) {
 }
 
 // ---------------------------------------------------------------- 1) AUDIT
-const PT_SKIP = new Set(['vertices', 'attribs', 'xdata']);
-/** Nesnede sonlu olmayan nokta koordinatı var mı (köşeler ayrı denetlenir) */
-function hasBadPoint(o, depth = 0) {
-  if (!o || typeof o !== 'object' || depth > 8 || ArrayBuffer.isView(o)) return false;
-  if ('x' in o && 'y' in o && (o.x === null || o.y === null)) return true; // .vcad'e yazılan NaN null olur
-  if (('x' in o || 'y' in o) && typeof (o.x ?? o.y) === 'number') {
-    for (const k of ['x', 'y', 'z']) if (o[k] !== undefined && typeof o[k] === 'number' && !Number.isFinite(o[k])) return true;
-  }
-  for (const k of Object.keys(o)) { if (depth === 0 && PT_SKIP.has(k)) continue; const v = o[k]; if (v && typeof v === 'object' && hasBadPoint(v, depth + 1)) return true; }
-  return false;
-}
 /** Blok adı tabloda var mı (DWG/DXF blok adları büyük-küçük harf duyarsızdır; önce birebir) */
 function hasBlockCI(blocks, name) {
   if (blocks.has(name)) return true;
@@ -172,7 +161,6 @@ function hasBlockCI(blocks, name) {
   for (const k of blocks.keys()) if (U(k) === u) return true;
   return false;
 }
-const SCALAR_DELETE = { CIRCLE: ['radius'], ARC: ['radius', 'startAngle', 'endAngle'], ELLIPSE: ['axisRatio', 'startAngle', 'endAngle'] };
 const TEXTY = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB']);
 
 /**
@@ -190,9 +178,8 @@ export function auditEntity(e0, ctx = {}) {
   if (e0.type === 'INSERT' && ctx.blocks && !(e0.name && hasBlockCI(ctx.blocks, e0.name))) return { e: null, fixes: ['missingBlock'], desc: [tOut('blok "{name}" tanımlı değil', { name: e0.name ?? '' })] };
   // köşeler
   if (Array.isArray(e0.vertices)) {
-    const badV = (q) => { const v = q?.vertex || q; return !v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || (v.z !== undefined && !Number.isFinite(v.z)); }; // MLINE köşesi {vertex, …}
-    const nBad = e0.vertices.filter(badV).length;
-    if (nBad) { w().vertices = e.vertices.filter((v) => !badV(v)); fixes.push('nanVert'); desc.push(tOut('{n} geçersiz köşe', { n: nBad })); }
+    const nBad = e0.vertices.filter(badVertex).length;
+    if (nBad) { w().vertices = e.vertices.filter((v) => !badVertex(v)); fixes.push('nanVert'); desc.push(tOut('{n} geçersiz köşe', { n: nBad })); }
     if (e.vertices.some((v) => v.bulge !== undefined && !Number.isFinite(v.bulge))) { w().vertices = e.vertices.map((v) => (Number.isFinite(v.bulge) || v.bulge === undefined ? v : { ...v, bulge: 0 })); fixes.push('badValue'); desc.push(tOut('geçersiz bulge → 0')); }
     if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE3D') && e.vertices.length < 2) return { e: null, fixes: ['nan'], desc: [tOut('2\'den az geçerli köşe')] };
   }

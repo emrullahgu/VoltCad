@@ -1,0 +1,7 @@
+{
+  "{n} nesnenin bağlı olduğu blok dosyada tanımlı değil; dosyada bulunduğu yere kondu. Yerini denetleyin.": {
+    "other": "객체 {n}개가 속한 블록이 파일에 정의되어 있지 않아 파일에 기록된 위치에 배치했습니다. 위치를 확인하십시오."
+  },
+  "Koordinatı ya da ölçüsü geçersiz nesne var; dosyaya 0 yazılır ya da nesne atlanır. DENETLE komutuyla bulun": "좌표 또는 치수가 잘못된 객체가 있습니다. 0으로 기록되거나 객체가 생략됩니다. AUDIT 명령으로 찾으십시오",
+  "sonlu olmayan koordinat": "유한하지 않은 좌표"
+}

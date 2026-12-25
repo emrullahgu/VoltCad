@@ -144,7 +144,7 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
   - **Tanımı olmayan öznitelik**: yalnız raporlanır, veri silinmez.
   - **Yinelenen etiket**: yalnız raporlanır.
   - **Geçersiz blok adı**: yalnız raporlanır.
-- Nesne ve öznitelik denetimi etkin alandadır (model ya da açık pafta); blok tanımları her alanda ortaktır.
+- Nesne ve öznitelik denetimi modeli ve bütün paftaları kapsar; etkin sekme sonucu değiştirmez. Onarım tek adımda geri alınır.
 - Rapor tablosu gösterilir; **Onar** tek geri alma adımıdır.
 
 ## İnceleme modu ve gizlilik

@@ -13,7 +13,7 @@ Yarım kopyalanmış, bozulmuş ya da kasıtlı bozuk dosyalar için ilkeler:
 | DWG 2000, 2004, 2010, 2013, 2018 | Sağlama toplamı (CRC) tutmayan kayıtlar ayıklanır, kalanlar açılır. Nesne haritası kayıpsa sağlam kayıtlar taranarak bulunur. DWG 2000'de dosya başı ya da bölüm konumları bozuk / kaymışsa bölümler nöbetçi baytlarından bulunur, bulunamayan ayar bölümü yerine boş bölüm konur (`src/dwg/repair.js`). |
 | DWG R13, R14 | Onarılmaz; bozuk kayıtlar sayılır ve bildirilir. |
 | DXF (metin, ikili) | Yarım son nesne atılır, açık kalan blok ve bölümler kapatılır, araya giren çöp satırlar geçilir, okunamayan sayı yerine 0 yazılır (`src/dxf/repair.js`). |
-| .vcad | Yarım JSON ya da zip baştan okunabildiği yere kadar açılır. CRC hatası, eksik gömülü dosya, çözülemeyen karakter ve tutarsız nesne kimlikleri bildirilir. Listelerdeki tek tük bozuk kayıt atlanır ve sayısı bildirilir. Sekme değiştirilmeden önce proje dizileri ve sürümü denetlenir (`src/vcadrecover.js`). |
+| .vcad | Yarım JSON ya da zip baştan okunabildiği yere kadar açılır. CRC hatası, eksik gömülü dosya, çözülemeyen karakter ve tutarsız nesne kimlikleri bildirilir. Listelerdeki tek tük bozuk kayıt atlanır ve sayısı bildirilir. Koordinatı, köşesi ya da ölçüsü boş nesne bildirilir; `DENETLE` aynı nesneyi bulur (`src/entgeom.js`). Sekme değiştirilmeden önce proje dizileri ve sürümü denetlenir (`src/vcadrecover.js`). |
 
 DXF'te sağlama toplamı olmadığından ayrıca **eksiksizlik denetimi** vardır (`src/dxf/complete.js`): dosyadaki nesne, katman ve blok
 kayıtları sayılır, okunanlarla karşılaştırılır. Sayı tutmazsa ya da nesne adı, tutamaç, alt sınıf adı, blok adı, kod sayfası bozuksa
@@ -41,6 +41,11 @@ Eskiden 11–18 sn süren (bazıları hiç bitmeyen) bozuk DWG açılışının 
 milyarlarca tur dönmesiydi. Ayıklamadan sonra aynı dosyalar yaklaşık 60 ms'de okunur.
 
 Kap hiç çözülemediği halde bir şeyler okunabildiyse ya da katı cisim verisi bölümü bozuksa çizim yine "eksik olabilir" diye işaretlenir.
+
+Sahibi (330) dosyada tanımlı olmayan nesne, dosyada bulunduğu yere konur ve bildirilir. LAYOUT kaydı kayıp paftanın içeriği model uzayına
+düşmez; pafta varsayılan adla kurulur ve çizim "eksik olabilir" diye işaretlenir.
+
+DXF, WBLOCK ve DWGOUT kaydında geçersiz koordinat ya da ölçü yerine 0 yazılır (R12'de noktası eksik nesne atlanır) ve bu söylenir.
 
 ## Açılamayan dosyada neden
 
@@ -104,4 +109,4 @@ bozuk derece değerinin milyarlarca düğüm ayırmasına ve karesel hesap yük�
 
 Sınamalar: `tests/dwg-repair.test.js`, `tests/dxf-repair.test.js`, `tests/drawing-kind.test.js`, `tests/vcad-recover.test.js`, `tests/save-damage.test.js`,
 `tests/crashguard.test.js`, `tests/raster-cut.test.js`, `tests/fuzz-regress.test.js`, `tests/mobile-budget.test.js`,
-`tests/u5-sekme.test.js`, `tests/u5-sekme-web-kayit.test.js`, `tests/ifcin-worker.test.js`.
+`tests/u5-sekme.test.js`, `tests/u5-sekme-web-kayit.test.js`, `tests/ifcin-worker.test.js`, `tests/r7-bozuk-dosya.test.js`.

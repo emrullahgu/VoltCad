@@ -12,6 +12,10 @@ import { damageMessages, openGuardMessages } from '../src/ext/openguard.js';
 import { recoverLines } from '../src/ext/recover.js';
 import { parseDrawing } from '../src/parsecore.js';
 import { fuzzLibreDwg } from './fuzz/targets.mjs';
+import { writeDxf } from '../src/dxfwriter.js';
+import { r12Report } from '../src/savefmt.js';
+import { hasBadPoint, missingPoint } from '../src/entgeom.js';
+import { dwgOutDoc } from '../src/ext/dwgout.js';
 
 const P = (x, y) => ({ x, y, z: 0 });
 const line = (x, layer = '0') => ({ type: 'LINE', layer, startPoint: P(x, 0), endPoint: P(x, 9) });
@@ -44,6 +48,15 @@ test('listesinde boş öğe olan ya da türü geçersiz nesne: denetim ve DXF ka
     assert.equal(d.items.size, e.type === 'constructor' ? 1 : 2);
     assert.doesNotThrow(() => { auditReport(d); writeDxf2004(d); }, e.type);
   }
+});
+
+test('katman rengi metin olmayan proje: beyaz okunur ve bildirilir; denetim ve DXF kaydı durmaz', () => {
+  for (const color of [-1, [], {}, true]) {
+    const { p, d } = load(project([line(1)], { layers: [{ name: '0', color }] }));
+    assert.equal(p.damage.broken, 1); assert.equal(d.layers.get('0').color, '#ffffff');
+    assert.doesNotThrow(() => { auditReport(d); writeDxf2004(d); writeDxf(d); });
+  }
+  assert.equal(load(project([line(1)], { layers: [{ name: '0', color: '#ff0000' }] })).p.damage, undefined);
 });
 
 test('pafta içinde kesilen proje: son paftanın pencere listesi boş da olsa vardır', () => {
@@ -94,6 +107,50 @@ test('sahibi (330) dosyada tanımlı olmayan nesne yerine konur ve bildirilir; h
   assert.equal(one.entities.length, 12); assert.equal(one.damage.owners, 1);
   assert.match(openGuardMessages(one).join(' '), /1 nesnenin bağlı olduğu blok dosyada tanımlı değil/);
   const all = open(full.replace(re, '$1ABCDEF')); assert.equal(all.entities.length, 12); assert.equal(all.damage, undefined);
+});
+
+test('geçersiz yarıçap, köşe, ölçek, kot, eğri ve tarama noktası: açılışta, DENETLE ve DXF kaydında aynı sonuç', () => {
+  const cases = [{ type: 'CIRCLE', center: P(0, 0), radius: NaN }, { type: 'LWPOLYLINE', vertices: [P(0, 0), P(NaN, 1), P(3, 3)] }, { type: 'LINE', startPoint: { x: 0, y: 0, z: NaN }, endPoint: P(1, 1) },
+    { type: 'SPLINE', degree: 3, controlPoints: [P(0, 0), P(NaN, 1), P(2, 2), P(3, 3)], knots: [0, 0, 0, 0, 1, 1, 1, 1] }, { type: 'TEXT', text: 'a', startPoint: P(0, 0), textHeight: NaN }, { ...ins('B'), xScale: NaN },
+    { type: 'HATCH', patternName: 'SOLID', solidFill: 1, boundaryPaths: [{ vertices: [P(0, 0), P(NaN, 1), P(2, 2)], isClosed: true }] }, { type: 'XLINE', position: P(NaN, 0), direction: P(1, 0) }];
+  for (const e of cases) {
+    const a = new CadDocument(); a.blocks.set('B', { name: 'B', basePoint: P(0, 0), entities: [line(0)] }); a.addEntities('ç', [{ layer: '0', ...e }, line(1)]);
+    const { p, d } = load(a.toNative());
+    assert.equal(p.damage?.hollow, 1, e.type);
+    for (const x of [a, d]) { assert.equal(auditReport(x).total, 1, e.type); writeDxf2004(x); assert.equal(wroteBadNumbers(), true, e.type); assert.equal(r12Report(x).badNums, 1, e.type); }
+  }
+});
+
+test('noktası eksik ya da çizgi tipi metin olmayan tek nesne kaydı durdurmaz (DXF ve R12); öteki nesneler yazılır', () => {
+  for (const e of [...['LINE', 'CIRCLE', 'ARC', 'ELLIPSE', 'TEXT', 'MTEXT', 'POINT', 'SOLID', '3DFACE', 'ATTDEF', 'INSERT'].map((type) => ({ type, layer: '0' })), { ...line(3), lineType: -1 }]) {
+    const { p, d } = load(project([e, line(1)])); assert.equal(p.damage.hollow, 1, e.type);
+    for (const w of [writeDxf, writeDxf2004]) assert.match(w(d), /^LINE$/m, e.type);
+  }
+});
+
+test('boş çizim ve yalnız paftası dolu çizim: denetim sorunsuz, kayıtta geçersiz sayı uyarısı çıkmaz', () => {
+  const a = new CadDocument(), b = new CadDocument(); b.layouts = [{ name: 'P1', tab: 1, min: P(0, 0), max: P(420, 297), entities: [line(1)], viewports: [] }];
+  for (const d of [a, b]) { assert.equal(auditReport(d).total, 0); assert.equal(auditFix(d), null); writeDxf2004(d); assert.equal(wroteBadNumbers(), false); assert.equal(r12Report(d).badNums, undefined); }
+});
+
+test('uygulama verisindeki null (bilinmeyen kot) bozuk geometri sayılmaz', () => {
+  const e = { ...line(1), _uyg: { nokta: { x: 1, y: 2, z: null } } };
+  assert.equal(missingPoint({ type: 'ATTDEF', text: { text: 'a', startPoint: P(1, 2) } }), ''); // DWG'den okunan öznitelik tanımı
+  assert.equal(hasBadPoint(e), false); assert.equal(load(project([e])).p.damage, undefined);
+});
+
+test('DXF R12: sonsuz değer dosyaya yazılmaz, kayıt penceresi bildirir', () => {
+  const d = new CadDocument(); d.addEntities('ç', [{ ...line(1), endPoint: P(Infinity, 0) }, { ...line(2), colorIndex: NaN }, { type: 'CIRCLE', layer: '0', center: P(0, 0), radius: Infinity }]);
+  assert.doesNotMatch(writeDxf(d), /NaN|Infinity/); assert.match(lossLines(r12Report(d)).lost.join(), /0 yazılır/);
+});
+
+test('DWGOUT pafta sekmesinden de bütün çizimi yazar; yalnız paftası dolu çizim boş sayılmaz', () => {
+  const d = new CadDocument(); d.layouts = [{ name: 'P1', tab: 1, min: P(0, 0), max: P(420, 297), entities: [line(1)], viewports: [] }];
+  const paper = d.paperDoc(d.layouts[0]);
+  assert.equal(dwgOutDoc({ doc: d, modelDoc: d }), d);
+  d.addEntities('ç', [line(2), line(3)]);
+  assert.equal(writeDxf2004(dwgOutDoc({ doc: paper, modelDoc: d })).match(/\nLINE\r?\n/g).length, 3);
+  assert.equal(dwgOutDoc({ doc: new CadDocument(), modelDoc: new CadDocument() }), null);
 });
 
 // ---------------------------------------------------------------- DXF: satır düzeni bozulmayan sessiz kayıplar
