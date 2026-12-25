@@ -591,10 +591,10 @@ export function comparePanels(projA, projB) {
     const back = panelDiff(rowsOf(a), rowsOf(b)); // A → B: "eklenen" = A'da olmayan (silinmiş) satırlar
     const props = [];
     for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) {
-      if (PANEL_SKIP.has(k)) continue;
+      if (PANEL_SKIP.has(k) || k.startsWith('_')) continue; // "_": iç kayıt alanı, cetvel verisi değildir
       if (JSON.stringify(b[k] ?? null) !== JSON.stringify(a[k] ?? null)) props.push({ key: k, from: clone(b[k]), to: clone(a[k]) });
     }
-    const rows = { added: fwd.added, deleted: back.added, changed: fwd.changed };
+    const rows = { added: fwd.added, deleted: back.added, changed: fwd.changed.filter((c) => !c.field.startsWith('_')) };
     if (props.length || rows.added.length || rows.deleted.length || rows.changed.length) out.push({ name, kind: KIND.MODIFIED, props, rows });
   }
   return out;
