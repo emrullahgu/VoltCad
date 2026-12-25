@@ -10,8 +10,8 @@
 
 export const DIAG_LAYER = 'E-TEK-HAT';
 const OLD_NAMES = new Set(['VC_MCB', 'VC_KAK']);
-/** Etiketin sembol merkezine göre yeri ve yüksekliği, sembol boyu (5h) cinsinden: [|x|, |y|, yükseklik] (src/panel.js panelEntities; ilk sürümden beri aynı) */
-const LABELS = { VC_MCB: [[0.12, 0.66, 0.17], [0.3, 0, 0.2]], VC_KAK: [[0.34, 0, 0.15], [0.3, 1.2, 0.2]] };
+/** Etiketin sembol merkezine göre yeri ve yüksekliği, sembol boyu (5h) cinsinden: [|x|, |y|, yükseklik] (src/panel.js panelEntities; KAK yazısı eskiden 0,34'teydi, halkaya değdiği için 0,42) */
+const LABELS = { VC_MCB: [[0.12, 0.66, 0.17], [0.3, 0, 0.2]], VC_KAK: [[0.34, 0, 0.15], [0.42, 0, 0.15], [0.3, 1.2, 0.2]] };
 
 /** Şemadaki cihazlar cetvelden sayılabiliyor mu */
 const hasSchedule = (list) => (list || []).some((p) => p?.circuits?.length);
