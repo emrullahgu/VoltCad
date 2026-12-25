@@ -500,7 +500,9 @@ export function markImportedAnnotative(doc, appNamesOf) {
 // 240 karakteri aşan kayıt "n|parça" biçiminde en çok 12 alana bölünür (ANNO_XKEYS). JSON yalnız ASCII'dir.
 export const ANNO_XKEYS = ['_anno', '_anno1', '_anno2', '_anno3', '_anno4', '_anno5', '_anno6', '_anno7', '_anno8', '_anno9', '_anno10', '_anno11'];
 const CH = 240;
-const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+const uEsc = (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0');
+// "^J" ve "\U+0130" DXF kaçışıdır: ölçek adında / etikette geçen ^ ve \ de kodlanır, yoksa okuyucu JSON'u bozar
+const asciiJson = (o) => JSON.stringify(o).replace(/\\[\s\S]|[\^\u007f-￿]/g, (m) => (m === '\\\\' ? uEsc('\\') : m[0] === '\\' ? m : uEsc(m)));
 const round = (v) => +(+v).toPrecision(10);
 /** Ad "1:N" / "K:1" gibi ayrıştırılabiliyorsa ve listede başka anlama gelmiyorsa false (eşleme gerekmez) */
 const customName = (doc, nm) => { const r = resolveScale([], nm); return !(r && near(scaleN(r), nOfName(doc, nm))); };

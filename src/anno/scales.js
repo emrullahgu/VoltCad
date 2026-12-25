@@ -1,7 +1,7 @@
 // Ölçek listesinin (SCALELISTEDIT) ek açıklamalı nesnelere yansıması — saf mantık, DOM yok.
 // Nesneler ölçekleri ad olarak tutar: listede adı / değeri değişen ya da silinen ölçek nesne listelerinde de güncellenir (AutoCAD'de ölçek
 // nesne başvurusudur). Liste ve nesneler TEK geri alma adımındadır. Belge: docs/features/annoscale.md · testler: tests/r5-annotative.test.js
-import { isAnno, nOfName, nameOfN, kOfN } from '../annoscale.js';
+import { isAnno, nOfName, nameOfN, kOfN, cfgOf, curN, setCurRaw } from '../annoscale.js';
 import { sanitizeList, isCustomList, scaleListOf } from '../scalelist.js';
 import { offOf } from './reps.js';
 import { t } from '../i18n.js';
@@ -22,8 +22,16 @@ export function applyScaleList(doc, list, renames = []) {
   const ren = new Map(renames.map(([a, b]) => [U(a), b])), names = new Set((now || scaleListOf({})).map((s) => U(s.name)));
   const N0 = new Map(), used = [];
   for (const [id, it] of doc.items) if (isAnno(it.e)) { used.push([id, it.e]); for (const nm of it.e._anno.scales || []) if (!N0.has(nm)) N0.set(nm, nOfName(doc, nm)); }
+  const cfg0 = doc.annoscale ? { ...doc.annoscale } : null, cur0 = cfgOf(doc).cur, curN0 = curN(doc);
   const set = (v) => { if (v) doc._scaleList = v; else delete doc._scaleList; doc.dirty = true; };
+  const setCfg = (c) => { if (c && doc.annoscale) for (const x of ['cur', 'n', 'nFor']) { if (c[x] === undefined) delete doc.annoscale[x]; else doc.annoscale[x] = c[x]; } };
   set(now);
+  // geçerli ölçeğin adı da izler: "1:50" listeden kalksa bile metin olarak çözülür, eski ad görünür ve dosyaya yeni SCALE kaydı olarak yazılırdı
+  if (cfg0 && (!names.has(U(cur0)) || (ren.has(U(cur0)) && U(ren.get(U(cur0))) !== U(cur0)))) {
+    const r = ren.get(U(cur0));
+    setCurRaw(doc, r != null && names.has(U(r)) && near(nOfName(doc, r), curN0) ? r : nameOfN(doc, curN0), curN0);
+  }
+  const cfg1 = doc.annoscale ? { ...doc.annoscale } : null;
   const to = new Map(); // nesnedeki ad → [yeni ad, eski N, yeni N]
   for (const [nm, n0] of N0) {
     const r = ren.get(U(nm));
@@ -44,7 +52,7 @@ export function applyScaleList(doc, list, renames = []) {
     a.scales = out;
     if (JSON.stringify(after) !== JSON.stringify(e)) changes.push({ id, before: structuredClone(e), after });
   }
-  const hooks = { undo: () => set(was), redo: () => set(now) };
+  const hooks = { undo: () => { set(was); setCfg(cfg0); }, redo: () => { set(now); setCfg(cfg1); } };
   if (typeof doc.commit === 'function') doc.commit(t('Ölçek listesi'), changes, hooks);
   return changes.length;
 }

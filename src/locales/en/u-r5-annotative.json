@@ -9,5 +9,15 @@
   "Kâğıt ölçeği": "Paper scale",
   "Model ölçeği": "Model scale",
   "Ölçek konumları": "Scale positions",
-  "açıklayıcı: tanım kâğıt milimetresi sayılır, yeni eklemeler geçerli ek açıklama ölçeğiyle büyütülür; var olan eklemeler değişmez": "annotative: the definition is taken as paper millimetres and new inserts are enlarged by the current annotation scale; existing inserts do not change"
+  "açıklayıcı: tanım kâğıt milimetresi sayılır, yeni eklemeler geçerli ek açıklama ölçeğiyle büyütülür; var olan eklemeler değişmez": "annotative: the definition is taken as paper millimetres and new inserts are enlarged by the current annotation scale; existing inserts do not change",
+  "{name} ölçeği {n} nesneye eklendi": "Scale {name} added to {n} objects",
+  "{name} ölçeği {n} nesneden çıkarıldı": "Scale {name} removed from {n} objects",
+  "Seçili nesneler {name} ölçeğini zaten destekliyor": "The selected objects already support scale {name}",
+  "{name} ölçeği çıkarılamadı: nesnelerde yok ya da tek ölçekleri bu": "Scale {name} could not be removed: the objects do not have it or it is their only scale",
+  "NESNEÖLÇEK — seçenek girin [Ekle/Sil/?] <Ekle>:": "OBJECTSCALE — enter an option [Add/Delete/?] <Add>:",
+  "NESNEÖLÇEK — eklenecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — enter named scale to add or [?] <{v}>:",
+  "NESNEÖLÇEK — silinecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — enter named scale to delete or [?] <{v}>:",
+  "Çizimin ölçekleri: {v}": "Scales in the drawing: {v}",
+  "Seçili nesnelerin ölçekleri: {v}": "Scales of the selected objects: {v}",
+  "Geçerli ek açıklama ölçeğinin değeri (kâğıt / çizim; 1:50 → 0,02)": "Value of the current annotation scale (paper / drawing; 1:50 → 0.02)"
 }
