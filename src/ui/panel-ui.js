@@ -211,7 +211,7 @@ export function panelDialog({ focusPick = false } = {}) {
           h('td', {}, sIn), h('td', {}, cableIn(c, 110, rowsAgain)), h('td', { style: 'white-space:nowrap' }, selc(c, 'curve', curveOpts(c.curve), 46), iiIn), h('td', {}, inSel),
           h('td', { style: 'white-space:nowrap' }, h('input', { type: 'checkbox', checked: !!c.rcd, onchange: (e) => { c.rcd = e.target.checked; if (c.rcd) { c.rcdIdn = +c.rcdIdn || 30; c.rcdType = c.rcdType || 'A'; } rows(); } }), idnSel, typSel),
           h('td', {}, mSel), h('td', {}, h('input', { type: 'number', step: 'any', value: c.Iz ? String(c.Iz) : '', placeholder: t('tablo'), title: t("Düzeltilmiş Iz' (A) — üretici tablosu, Al iletken veya 60 °C kauçuk (H05RN/H07RN) kablo için zorunlu. Boş: IEC tablosu"), style: 'width:54px', oninput: (e) => { c.Iz = e.target.value === '' ? '' : +e.target.value; refresh(); } })), Icell, eCell, cumCell, zCell, lCell, sCell,
-          h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Çizimden kablo güzergâhını seç: uzunluk L alanına yazılır, güzergâha etiket eklenir'), onclick: () => { resolve(null); close(); C.pickRoute(i); } }, '⌖'),
+          h('td', { style: 'white-space:nowrap' }, h('button', { class: 'btn small', type: 'button', title: t('Çizimden kablo güzergâhını seç: uzunluk L alanına yazılır, güzergâha etiket eklenir'), onclick: () => { resolve(null); close(); C.pickRoute(i); } }, '⌖'),
             h('button', { class: 'btn small danger', type: 'button', title: t('Sil'), onclick: () => { pn.circuits.splice(i, 1); rows(); } }, '×'))));
       });
     }
