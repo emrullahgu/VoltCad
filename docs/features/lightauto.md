@@ -167,6 +167,7 @@ C [Ah] = Σ P · t / (U · η · DoD) · k_yaşlanma
 
 - ΣP = armatür sayısı × armatür başına acil güç (diyalogdan girilir).
 - η = 0,9, DoD = 0,8 ve k_yaşlanma = 1,25 proje kabulüdür. Akü üreticisinin verisiyle değiştirilmelidir.
+- Armatür başına güç, akü gerilimi ya da çizimde acil armatür yoksa kapasite yazılmaz; pencere ve belge eksik girdiyi söyler.
 
 ### Test çizelgesi
 

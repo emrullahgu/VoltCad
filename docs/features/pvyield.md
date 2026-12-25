@@ -103,3 +103,6 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Öz tüketimde batarya, talep yönetimi, tarife ve mahsuplaşma (net metering) yoktur.
 - Belirsizlik (P50/P90), yıllar arası değişkenlik ve iklim verisinin temsil gücü değerlendirilmez.
 - Yıllık ışınım ve AC enerji, motor dışı bağımsız bir zincirle (Astronomical Almanac güneş konumu, Hay-Davies, Faiman, PVWatts, kırpma dahil) ‰5 içinde aynıdır (`tests/r5-aydinlatma-ges-inceleme.test.js`). Perez ve De Soto bu karşılaştırmanın dışındadır.
+- Girdiler (sistem, düzlem, modeller, kayıplar, iklim, ufuk, yük) hesaptan sonra değişirse sonuç "BAYAT" yazılır, PDF / XLSX / CSV verilmez ve elektrik raporunda söylenir.
+- γ eksi ve büyüklüğü 0,0005–0,02 1/K arasında, kayıplar %0–100 arasında olmalıdır (yalnız modül kalitesi −%5'e kadar eksi olabilir); değilse hesap yapılmaz.
+- Açık olup girdisi eksik trafo ya da sıra gölgesi kaybı "eksik veri" olarak yazılır. Çatıya paralel yerleşimde sıra gölgesi yoktur.

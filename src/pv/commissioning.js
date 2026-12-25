@@ -85,13 +85,15 @@ const f = fmtTR;
 const fOut = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 const sgn = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v), d)}`);
 
-/** Yalıtım tablosunu doğrular: satırlar uMax'a göre artan, son satır üst sınırsız */
+/** Yalıtım tablosunu doğrular: satırlar uMax'a göre artan, son satır üst sınırsız. eksik: boş / geçersiz hücre var (birden çok üst sınırsız satır dahil) */
 export function normalizeRiso(r) {
   const o = r && typeof r === 'object' ? r : DEFAULT_RISO;
-  const rows = (Array.isArray(o.rows) ? o.rows : DEFAULT_RISO.rows).slice(0, 12).map((x) => ({ uMax: numv(x?.uMax), testV: numv(x?.testV), min: numv(x?.min), ...(x?.strict === true ? { strict: true } : {}) }))
+  const ham = (Array.isArray(o.rows) ? o.rows : DEFAULT_RISO.rows).slice(0, 12);
+  const eksik = o.eksik === true || ham.some((x) => !(numv(x?.testV) > 0 && numv(x?.min) > 0 && (numv(x?.uMax) == null || numv(x.uMax) > 0))) || ham.filter((x) => numv(x?.uMax) == null).length > 1;
+  const rows = ham.map((x) => ({ uMax: numv(x?.uMax), testV: numv(x?.testV), min: numv(x?.min), ...(x?.strict === true ? { strict: true } : {}) }))
     .filter((x) => x.testV > 0 && x.min > 0 && (x.uMax == null || x.uMax > 0));
   rows.sort((a, b) => (a.uMax ?? Infinity) - (b.uMax ?? Infinity));
-  return { verified: o.verified === true, source: str(o.source) || DEFAULT_RISO.source, rows: rows.length ? rows : DEFAULT_RISO.rows.map((x) => ({ ...x })) };
+  return { verified: o.verified === true, source: str(o.source) || DEFAULT_RISO.source, rows: rows.length ? rows : DEFAULT_RISO.rows.map((x) => ({ ...x })), ...(eksik ? { eksik } : {}) };
 }
 
 /** Ölçüm verisini kanonik biçime getirir (kopya) */
@@ -181,11 +183,12 @@ export function expectedString(mod = {}, ns = 1, cond = {}, opts = {}) {
   };
 }
 
-/** Sistem gerilimine göre yalıtım sınırı: {testV, min, uMax}. strict satır: U < uMax (ör. "< 120 V"); diğerleri U ≤ uMax */
+/** Sistem gerilimine göre yalıtım sınırı: {testV, min, uMax}; tabloda boş hücre varsa ya da gerilime uyan satır yoksa null (başka satır kullanılmaz). strict satır: U < uMax (ör. "< 120 V"); diğerleri U ≤ uMax */
 export function isoLimit(riso, Usys) {
   const rt = normalizeRiso(riso);
+  if (rt.eksik) return null;
   const U = numv(Usys) ?? 0;
-  return rt.rows.find((r) => r.uMax == null || (r.strict ? U < r.uMax - EPS : U <= r.uMax + EPS)) || rt.rows[rt.rows.length - 1];
+  return rt.rows.find((r) => r.uMax == null || (r.strict ? U < r.uMax - EPS : U <= r.uMax + EPS)) || null;
 }
 
 /** Yalıtım testi sistem gerilimi: basis 'max' | 'stc125' | 'tmin' (ns: seri modül, vocStc / vocTmin: modül değerleri) */
@@ -216,7 +219,9 @@ export function commissioningModel(o = {}) {
   const notes = [];
   // sistem gerilimi: dayanak proje girdisi (usysBasis), stringlerin en büyüğü
   const Usys = Math.max(...list.map((s) => systemVoltage(s.ns, mod.Voc_V, L.vocTmin, comm.usysBasis)));
-  const iso = isoLimit(comm.riso, Usys);
+  const isoBul = isoLimit(comm.riso, Usys);
+  const iso = isoBul || { uMax: null, testV: null, min: null }; // sınır belirlenemedi: hiçbir yalıtım ölçümü onaylanmaz
+  if (!isoBul) notes.push(t('Yalıtım direnci sınır tablosunda boş ya da geçersiz değer var: test gerilimi ve en küçük direnç belirlenemedi, yalıtım ölçümleri değerlendirilmedi'));
   notes.push(t('Yalıtım testi sistem gerilimi: {USYS_BASIS} = {Usys} V (dayanak lisanslı metinden doğrulanmalı)', { USYS_BASIS: t(USYS_BASIS[comm.usysBasis]), Usys: f(Usys, 0) }));
   const rawTol = numv(o.comm?.tol);
   if (rawTol != null && !(rawTol > 0)) notes.push(t('Tolerans %{rawTol} geçersiz: varsayılan ±%{tol} kullanıldı', { rawTol: f(rawTol), tol: f(COMM_DEFAULTS.tol) }));
@@ -237,7 +242,7 @@ export function commissioningModel(o = {}) {
     if (m.voc != null && !tKnown) e.notes.push(t('Ölçüm sıcaklığı girilmedi: Voc değerlendirilmedi (modül ya da ortam sıcaklığını girin)'));
     if (vocDev != null && tKnown) st.voc = Math.abs(vocDev) <= tol + EPS;
     if (iscDev != null) st.isc = Math.abs(iscDev) <= tol + EPS;
-    if (risoMin != null) {
+    if (risoMin != null && isoBul) {
       // iki kutup da ölçülmüş ve test gerilimi yazılmış olmalı; eksikse "uygun" denmez (bilinen kötü değer yine uygunsuzdur)
       const low = risoMin < iso.min - EPS || (m.testV != null && m.testV < iso.testV - EPS);
       st.riso = low ? false : m.risoP != null && m.risoN != null && m.testV != null ? true : null;

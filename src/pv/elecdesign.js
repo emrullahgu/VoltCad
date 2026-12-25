@@ -189,7 +189,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     g.Ump = m.ns * mod.Vmp_V;
     g.Imp = mod.Imp_A;
     g.iscMax = iscMax;
-    g.npRev = d.parallelGroup ?? m.np;
+    g.npRev = Math.max(m.np, d.parallelGroup ?? 0); // checkDesign (PV.REV) ile aynı
     // string koruması (STRING'deki "string sigortası öngörüldü" işareti, GESDC modu "otomatik" iken sigortayı zorlar)
     const fuseMode = c.fuse.mode === 'auto' && d.stringFuse ? 'fuse' : c.fuse.mode;
     g.fuse = stringProtection({ mod, np: g.npRev, nFused: m.np, iscMax, revFactor: d.opts.revFactor, mode: fuseMode, In: c.fuse.In, Un: c.fuse.Un, vocMax: g.vocMax, earthing: c.earthing });

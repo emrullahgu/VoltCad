@@ -199,8 +199,8 @@ export function computeStudy(doc, study) {
   const toM = (H?.unitMm?.() || study.toM * 1000 || 1) / 1000;
   if (!(toM > 0)) throw new Error(t('Çizim birimi tanımsız'));
   const P = { ...PARAM_DEFAULTS, ...study.params };
-  const wp = +P.wp, MF = +P.MF, sp = +P.spacing;
-  if (!Number.isFinite(wp)) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
+  const wp = sayi(P.wp), MF = +P.MF, sp = +P.spacing; // boş alan 0 m (döşeme) sayılmaz
+  if (wp == null) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   if (!MEASURES.includes(P.measure)) P.measure = 'Eh';
@@ -229,7 +229,7 @@ export function computeStudy(doc, study) {
   const groupScenes = [];
   let nInst = 0;
   for (const [gid, p] of parts) {
-    const R = resolveInstances(p.lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: +P.Hm, toM, useElev: !!P.useElev });
+    const R = resolveInstances(p.lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: sayi(P.Hm) ?? NaN, toM, useElev: !!P.useElev });
     issues.push(...R.issues);
     leaves.push(...p.lums); insts.push(...R.instances);
     nInst += R.instances.length;

@@ -105,7 +105,7 @@ export function currentModel(H = getHost(), over = {}) {
     return { key: p.key, label: p.label, engine: p.engine, assume };
   });
   let calcResults = [];
-  try { calcResults = LC.liveResults(doc); } catch { calcResults = []; }
+  try { calcResults = LC.currentResults(doc); } catch { calcResults = []; }
   const meta = { name: baseName(H), date: todayIso(), ...S.meta };
   return assembleModel({
     project: meta, photometry: ext.photometry || {}, viz: vizData(ext), calcResults, surfDefs: surfaceDefs(doc, toM), lums: drawingLums(doc), toM,

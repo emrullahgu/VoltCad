@@ -402,7 +402,7 @@ export function summaryNodes(m) {
   const { h } = getHost();
   if (!m || m.errors?.length) return (m?.errors || []).map((e) => h('div', { class: 'bad' }, e));
   const s = m.summary, out = [];
-  const st = m.findings.some((x) => x.severity === 'error') ? 'error' : m.findings.length ? 'warning' : s.measured ? 'ok' : 'info';
+  const st = m.findings.some((x) => x.severity === 'error') ? 'error' : m.findings.length ? 'warning' : s.measured ? (s.ok === s.measured ? 'ok' : 'unchecked') : 'info';
   out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` },
     t('{v} {measured}/{strings} string ölçüldü · {ok} uygun · {fail} uygun değil · sistem gerilimi {Usys} V → yalıtım testi {testV} V, en az {min} MΩ · tolerans ±%{tol}', { v: SEV_MARK[st], measured: s.measured, strings: s.strings, ok: s.ok, fail: s.fail, Usys: f(s.Usys, 0), testV: f(s.iso.testV, 0), min: f(s.iso.min, 2), tol: f(s.tol) })));
   for (const x of m.findings) out.push(h('div', { style: `${SEV_STYLE[x.severity] || ''};font-size:12px`, 'data-code': x.code }, `${SEV_MARK[x.severity] || '•'} ${x.code}: ${x.message}`));

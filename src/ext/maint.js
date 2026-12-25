@@ -130,8 +130,8 @@ export function openMfDialog(ctx = {}) {
           h('div', { html: svg, style: 'margin-top:6px' }),
           ...res.warnings.map((w) => h('div', { class: 'muted' }, '⚠ ' + w)));
         applyBtn.textContent = t('MF = {mf} uygula', { mf: f3(res.MFdesign, 2) });
-        applyBtn.disabled = false;
-      } catch (err) { res = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); applyBtn.disabled = true; }
+        applyBtn.disabled = saveBtn.disabled = false;
+      } catch (err) { res = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); applyBtn.disabled = saveBtn.disabled = true; }
     }
     function showBanner() {
       const v = validateTables(T);
@@ -177,6 +177,7 @@ export function openMfDialog(ctx = {}) {
       save();
     };
     const applyBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => { if (!res) return; record(); finish(res.MFdesign); } }, t('Uygula'));
+    const saveBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => { if (!res) return; record(); H.toast(t('MF = {mf} kaydedildi', { mf: f3(res.MFdesign, 2) })); finish(res.MFdesign); } }, t('Kaydet'));
     const repChk = h('input', { type: 'checkbox', checked: !!S.report, onchange: (e) => { S.report = e.target.checked; save(); } });
     buildForm(); showBanner();
     form.append(h('h2', {}, t('Bakım faktörü — MF = LLMF · LSF · LMF · RSMF (CIE 97 yöntemi) + FC')), banner, g, out, editor,
@@ -185,7 +186,7 @@ export function openMfDialog(ctx = {}) {
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: toggleEd }, t('Tablolar (JSON)…')),
         h('button', { class: 'btn', type: 'button', onclick: () => finish(null) }, t('Kapat')),
-        ctx.apply === false ? h('button', { class: 'btn primary', type: 'button', onclick: () => { record(); H.toast(t('MF = {mf} kaydedildi', { mf: f3(res?.MFdesign, 2) })); finish(res?.MFdesign ?? null); } }, t('Kaydet')) : applyBtn));
+        ctx.apply === false ? saveBtn : applyBtn));
     dlg.append(form);
     document.body.append(dlg);
     upd();

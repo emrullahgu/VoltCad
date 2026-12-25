@@ -10,7 +10,7 @@ import {
 } from '../ext-api.js';
 import { layoutArray, LAYOUT_DEFAULTS, ringArea, cleanRing } from '../pv/layout.js';
 import { shadingPitch } from '../pv/rowshade.js';
-import { assignStrings, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
+import { assignStrings, stringSlots, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
 import { sunPosition, equationOfTime } from '../pv/sun.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
@@ -18,6 +18,7 @@ import { S as CAT } from './catalog.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum, tcOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
 import { toOut, todayIso } from '../i18nout.js';
+import { hashStr } from '../light/scenes.js';
 
 const KEY = 'pvlayout';
 export const MOD_BLOCK = 'VC_FV_MODUL';
@@ -240,6 +241,9 @@ export function layoutEntities(L, res, k = toM()) {
 export function placeLayout(doc, L, k = toM()) {
   const res = computeLayout(L, k);
   if (!res.layout.ok) return { ok: false, errors: res.layout.errors, res };
+  // eski çıktı ancak yerine konacak bir yerleşim varsa silinir
+  if (!res.layout.totals.modules) return { ok: false, errors: [t('Sınır içine hiç masa sığmadı — kenar payını, masa boyutunu ya da sıra adımını küçültün')], res };
+  if (res.cabling?.missing) return { ok: false, errors: res.cabling.errors, res };
   ensureBlock(doc); ensureLayers(doc);
   const old = doc.order.filter((id) => doc.items.get(id)?.e?.pvLayout === L.id);
   const ents = layoutEntities(L, res, k);
@@ -253,6 +257,8 @@ export function placeLayout(doc, L, k = toM()) {
   return { ok: true, res, removed: old.length, added: ents.length };
 }
 
+/** Yerleştirme sonucunu belirleyen girdilerin anahtarı (rapor, kayıt sonradan değiştirilmişse söyler) */
+const placeKey = (L) => hashStr(JSON.stringify([L.prm, ['length', 'width', 'Pmax_W'].map((k) => fin(L.module?.[k])), L.cab, L.struct, L.targets || [], L.geom, stringSlots(stringPlan(L)).slots]));
 /** Kalıcı özet (metraj ve rapor için) */
 export function summary(L, res) {
   const { layout, cabling, structure } = res, conflict = designConflict(L)?.text;
@@ -260,7 +266,7 @@ export function summary(L, res) {
   const { modules, kWp, tableSizes } = layout.totals;
   const boqSrc = { name: L.name, label: L.module?.label || null, mount: L.prm.mount, structure, layout: { ok: true, totals: { modules, kWp, tableSizes } }, cabling: cabling?.ok ? { ok: true, pattern: cabling.pattern, totals: cabling.totals } : null };
   return {
-    date: todayIso(),
+    date: todayIso(), key: placeKey(L), prm: clone(L.prm), module: { label: L.module?.label || null, length: L.module?.length, width: L.module?.width },
     modules: layout.totals.modules, tables: layout.totals.tables, rows: layout.totals.rows, kWp: layout.totals.kWp,
     pitch: layout.pitch.pitch, gcr: layout.pitch.gcr, limitAngle: layout.pitch.limitAngle, mode: layout.pitch.mode,
     worst: layout.pitch.shade?.worst ? { hour: layout.pitch.shade.worst.hour, elevation: layout.pitch.shade.worst.elevation, azimuth: layout.pitch.shade.worst.azimuth } : null,
@@ -569,10 +575,10 @@ export function reportSection(D, ctx = {}) {
   const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   for (const L of layouts) {
     if (!L?.report || !L.last) continue;
-    const S = L.last, P = L.prm;
+    const S = L.last, P = S.prm || L.prm, M = S.module || L.module; // bütün satırlar aynı yerleştirmeden
     D.heading(tOut('FV yerleşimi — {name}', { name: L.name }), 2);
     D.kv([
-      [tOut('Modül / masa'), tOut('{label} {length} × {width} m; masa {cols} × {rows} ({orient})', { label: L.module?.label || tOut('modül'), length: f(L.module?.length, 3), width: f(L.module?.width, 3), cols: P.nCols, rows: P.nRows, orient: P.orient === 'landscape' ? tcOut('kâğıt', 'yatay') : tcOut('kâğıt', 'dikey') })],
+      [tOut('Modül / masa'), tOut('{label} {length} × {width} m; masa {cols} × {rows} ({orient})', { label: M?.label || tOut('modül'), length: f(M?.length, 3), width: f(M?.width, 3), cols: P.nCols, rows: P.nRows, orient: P.orient === 'landscape' ? tcOut('kâğıt', 'yatay') : tcOut('kâğıt', 'dikey') })],
       [tOut('Montaj'), tOut('{v}, eğim {tilt}°, azimut {azimuth}°', { v: P.mount === 'inplane' ? tOut('çatı düzleminde') : tOut('eğimli sehpa'), tilt: f(P.tilt, 1), azimuth: f(P.azimuth, 1) })],
       [tOut('Sıra adımı'), tOut('{pitch} m ({v}); GCR {gcr}; sınır açısı {limitAngle}°', { pitch: f(S.pitch, 3), v: S.mode === 'shade' ? tOut('kış gündönümü {from}–{to} h gölgesiz', { from: f(P.from, 1), to: f(P.to, 1) }) : S.mode === 'gcr' ? tOut('GCR girdisi') : S.mode === 'inplane' ? tOut('çatı düzlemi') : tOut('elle'), gcr: f(S.gcr, 3), limitAngle: f(S.limitAngle, 2) })],
       [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],
@@ -580,6 +586,8 @@ export function reportSection(D, ctx = {}) {
     ], 8.5, 34);
     const live = [designConflict(L, tOut)?.text], W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
     if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
+    if (!S.key) live.unshift(tOut('Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu denetlenemedi — GESYERLES ile yeniden yerleştirin'));
+    else if (S.key !== placeKey(L)) live.unshift(tOut('GÜNCEL DEĞİL: yerleşim ayarı yerleştirmeden sonra değişti; bu bölümdeki değerler çizimdeki yerleştirmeye aittir — GESYERLES ile yeniden yerleştirin'));
     for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => toOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
   }

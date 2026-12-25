@@ -534,14 +534,16 @@ export function taskRequirements(task, rules = DEFAULT_RULES) {
 }
 
 /**
- * Sonucu gereksinimle karşılaştırır. stats: surfaceStats; req: {Em, Uo} (null alan denetlenmez).
- * @returns {{key, label, value, req, ok}[]}
+ * Sonucu gereksinimle karşılaştırır. stats: surfaceStats; req: {Em, Uo}. Yalnız Uo girilmişse Em denetimi ok null döner:
+ * düzgünlük tek başına uygunluk değildir (karanlık ama düzgün alan). İkisi de boşsa denetim yoktur.
+ * @returns {{key, label, value, req, ok: boolean|null}[]}
  */
 export function checkStats(stats, req) {
   const out = [];
   if (!stats || !req) return out;
   const tol = 1e-9;
   if (Number.isFinite(req.Em) && req.Em != null) out.push({ key: 'Em', label: 'Em ≥', value: stats.Em, req: req.Em, ok: stats.Em >= req.Em * (1 - tol) });
+  else if (Number.isFinite(req.Uo) && req.Uo != null) out.push({ key: 'Em', label: 'Em ≥', value: stats.Em, req: null, ok: null });
   if (Number.isFinite(req.Uo) && req.Uo != null) out.push({ key: 'Uo', label: 'Uo ≥', value: stats.Uo, req: req.Uo, ok: stats.Uo >= req.Uo - tol });
   return out;
 }
@@ -597,6 +599,8 @@ export function encodeSurfDef(o) {
 }
 export function decodeSurfDef(t) { try { return sanitizeSurfDef(JSON.parse(t)); } catch { return null; } }
 
+/** Kotu boş bırakılmış yatay / eğik yüzeyin çalışma düzlemi [m]: pencerelerde alan içi yazıyla gösterilen değer (0 değildir) */
+const DEFAULT_Z = 0.85;
 /**
  * Çizim nesnesi geometrisi + tanım → CalcSurface (metre). geom: {loops: plan halkaları ({x,y,b}, çizim birimi)} ya da
  * {line: [[x0,y0],[x1,y1]]} (düşey). toM: çizim birimi → m.
@@ -615,8 +619,8 @@ export function surfaceFromDef(def0, geom, { toM = 1, rules = DEFAULT_RULES, id 
     return verticalSurface({ ...meta, p0: [ln[0][0] * toM, ln[0][1] * toM], p1: [ln[1][0] * toM, ln[1][1] * toM], z0, z1: z0 + (def.h || 3), flip: def.f === -1 });
   }
   const loops = (geom.loops || []).map(sc);
-  if (def.o === 'i') return inclinedSurface({ ...meta, loops, z0: def.z ?? 0, slope: def.sl || 0, az: def.az || 0, facing: def.f === -1 ? 'down' : 'up' });
-  return horizontalSurface({ ...meta, loops, z: def.z ?? 0, facing: def.f === -1 ? 'down' : 'up', align });
+  if (def.o === 'i') return inclinedSurface({ ...meta, loops, z0: def.z ?? DEFAULT_Z, slope: def.sl || 0, az: def.az || 0, facing: def.f === -1 ? 'down' : 'up' });
+  return horizontalSurface({ ...meta, loops, z: def.z ?? DEFAULT_Z, facing: def.f === -1 ? 'down' : 'up', align });
 }
 
 /**
@@ -634,7 +638,7 @@ export function taskSurfaces(def0, geom, room, { toM = 1, rules = DEFAULT_RULES,
   const req = taskRequirements({ Em: def.E, Uo: def.U }, rules);
   const band = def.sb ?? rules.surround.band, bg = def.bg ?? rules.background.band;
   const reg = deriveSurroundings((geom.loops || []).map(sc), room ? room.map(sc) : null, { band, bg });
-  const mk = (loops, role, suffix) => (loops.length ? horizontalSurface({ loops, z: def.z ?? 0, align, id: `${id}:${role}`, name: `${def.n || t('Görev')} — ${suffix}`, role, measure: def.m || 'auto', rho: def.rho ?? null }) : null);
+  const mk = (loops, role, suffix) => (loops.length ? horizontalSurface({ loops, z: def.z ?? DEFAULT_Z, align, id: `${id}:${role}`, name: `${def.n || t('Görev')} — ${suffix}`, role, measure: def.m || 'auto', rho: def.rho ?? null }) : null);
   task.req = req.task;
   const out = [task];
   const s1 = mk(reg.surround, 'surround', t('yakın çevre')); if (s1) { s1.req = req.surround; out.push(s1); }
