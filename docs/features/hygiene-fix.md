@@ -13,6 +13,6 @@ Ana belge: [hygiene.md](hygiene.md). Bu sayfa inceleme sonrası yapılan davran�
 ## Sınırlar
 - Bayrağı bilinmeyen (eski `.vcad`) çizimlerde gerçekten boş ve kullanılmayan bloklar, XREF olma olasılığı nedeniyle PURGE ile silinmez.
 - `-OVERKILL` seçim isteminde pencere / tıklama ile seçim yoktur; seçimi komuttan önce yapın ya da `ALL`, `P`, `L` kullanın.
-- `A` (ilişkisellik) seçeneği VoltCAD'de ilişkisel dizi olmadığından etkisizdir.
+- `A` (ilişkisellik) seçeneği betik uyumu için kabul edilir, etkisi yoktur.
 
 Testler: `tests/hygiene.test.js` (XREF, XDATA'lı birleştirme, yay açıklığı, -OVERKILL betiği), `tests/overkill.test.js` (AutoCAD harfleri, uzun paralel doğrularda başarım).

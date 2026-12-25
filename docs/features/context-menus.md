@@ -12,7 +12,7 @@ Tuvalde sağ tık AutoCAD'deki gibi çalışır. Ne olacağını **SHORTCUTMENU*
 - **Seçim varken (düzenleme kipi).** **Tekrarla**, **Son girdiler**, **Pano**, **Yalıt**, **Sil**, **Taşı**, **Seçimi kopyala**, **Ölçekle**, **Döndür**, **Çizim sırası** (en üste / en alta), **Grup** (grup / grubu çöz), **Seçileni ekle**, **Benzerini seç**, **Tümünün seçimini kaldır**, **Hızlı seçim…**, **Hızlı hesap**, **Bul…**, **Özellikler**, **Hızlı özellikler**.
 - **Komut sürerken (komut kipi).** **Enter**, **İptal**, **Son girdiler** (son yazılan nokta ve değerler), istemdeki seçenekler (ör. ÇİZGİ'de **Kapat**, **Geri al**; varsayılan seçenek kalın) ve nokta isteminde **Yakalama geçersiz kılmaları** (Geçici iz noktası, Bazdan, Uç nokta, Orta nokta … Yok).
 
-Henüz olmayan komutların öğeleri gri görünür: Yalıt, Seçileni ekle. Komut eklenince öğe kendiliğinden etkinleşir.
+O anda kullanılamayan öğe gri görünür: **Yalıt** altındaki **Nesneleri yalıt** ve **Nesneleri gizle** seçim ister, **Seçileni ekle** tek nesne seçiliyken etkindir.
 
 **Tekrarla** komutun adını gösterir (ör. **Tekrarla LINE**, **Tekrarla SNAP**). Boşta ve seçim varken **Son girdiler** yalnız son komutları listeler. İstem yanıtları (K, Kapat), yazı içerikleri ve katman adları listelenmez.
 
@@ -48,7 +48,7 @@ Süreye bağlı kipte menü, düğme **SHORTCUTMENUDURATION** (ms, varsayılan 2
 
 ### Durum çubuğu
 
-Çizim yardımcısı düğmeleri üst çubuktan alttaki durum çubuğuna, komut satırının altına taşındı. Sıra AutoCAD'deki gibidir: koordinatlar, IZGARA, SNAP, DYN, ORTHO, POLAR, OTRACK, OSNAP, LWT, GRUP, H.ÖZ, AÇIK ZEMİN. En sağda **☰** (özelleştirme) düğmesi vardır.
+Çizim yardımcısı düğmeleri üst çubuktan alttaki durum çubuğuna, komut satırının altına taşındı. Sıra AutoCAD'deki gibidir: koordinatlar, IZGARA, SNAP, DYN, ORTHO, POLAR, OTRACK, OSNAP, LWT, seçim döngüsü, GRUP, çalışma alanı (dişli), H.ÖZ, AÇIK ZEMİN, TEMİZ. En sağda **☰** (özelleştirme) düğmesi vardır.
 
 - **☰** ya da düğme grubunda boş bir yere (ya da koordinatlara) sağ tık: düğme listesi açılır. İşareti kaldırılan düğme gizlenir. Liste açık kalır, birkaç düğme art arda değiştirilebilir. Seçim kalıcıdır (tarayıcı deposu `voltcad.statusbar`). Varsayılan: hepsi görünür.
 - **OSNAP**'a sağ tık: yakalama türlerinin listesi (uç nokta, orta nokta, merkez, geometrik merkez, düğüm, çeyrek, kesişim, uzantı, ekleme noktası, dik, teğet, en yakın, görünür kesişim, paralel) ve **Nesne yakalama ayarları…**. İşaretli tür açıktır. OSNAP kapalıyken bir tür açılırsa OSNAP da açılır.
@@ -60,8 +60,7 @@ Dar ve dokunmatik ekranda çubuk sığmazsa yatay kaydırılır. **☰** her zam
 ### Henüz yapılmayanlar
 
 - Komut sürerken açılan menüde **Kaydır**, **Yakınlaştır** ve **Hızlı hesap** yok; `'P`, `'Z` ve `'CAL` yazarak ya da tekerlekle kullanılır ([pgp.md](pgp.md)).
-- **Yalıt**, **Seçileni ekle** komutları yok; öğeleri gri.
-- Durum çubuğunda AutoCAD'deki MODEL düğmesi, saydamlık, ek açıklama ölçeği ve birimler düğmeleri yok (temiz ekran: [dock](dock.md), çalışma alanı: [workspaces](workspaces.md)).
+- Durum çubuğunda AutoCAD'deki MODEL düğmesi, saydamlık ve birimler düğmeleri yok (temiz ekran: [dock](dock.md), çalışma alanı: [workspaces](workspaces.md), ek açıklama ölçeği: [annoscale](annoscale.md)).
 - Koordinat alanına sağ tıkla gösterim türü (mutlak / göreli) seçilemiyor. LWT ve ORTHO'nun sağ tık menüsü yok.
 
 ## Geliştirici için

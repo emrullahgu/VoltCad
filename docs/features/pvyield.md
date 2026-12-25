@@ -10,7 +10,7 @@
 | `GESVERIM` | `GESVERİM`, `FVVERIM`, `PVYIELD`, `YILLIKVERIM` | Verim penceresi: sistem, iklim verisi, düzlem, modeller, kayıplar, öz tüketim; **Hesapla**; PDF / XLSX / saatlik CSV |
 | `OZTUKETIM` | `ÖZTÜKETİM`, `PVSELF` | Aynı pencere (öz tüketim bölümü) |
 
-- Araçlar menüsü: "GES yıllık verim ve öz tüketim…". Elektrik hesap raporuna son hesabın kısa özeti eklenir.
+- Menü: **Elektrik → Güneş enerjisi (GES) → GES yıllık verim ve öz tüketim…**. Elektrik hesap raporuna son hesabın kısa özeti eklenir.
 - **Sistem:** `STRING` tasarımı (modül + evirici kaydı, MPPT başına seri modül / paralel string, evirici sayısı) ya da **basit tanım** (kWp, kW, γ, evirici anma verimi — PVWatts zinciri).
 - **İklim verisi:** IKLIMVERISI'nde yüklenen veriler (etkin veri ya da seçilen kayıt); ufuk profili aynı kayıttan alınır.
 - **Düzlem:** iklim penceresinin POA ayarı, GES yerleşimi (`GESYERLES` kaydının eğim / azimutu) ya da elle (eğim, azimut, albedo, gök modeli, IAM).

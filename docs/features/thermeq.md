@@ -25,7 +25,7 @@ Kaynak: Dalga 3 planı §2.2 (thermeq), diğer araçlar araştırması §8.3 "OG
 | `OGKABLO` | `OGAMPASITE`, `OGKABLOAKIM`, `MVCABLE`, `CABLERATING` | OG kablo akım taşıma kapasitesi penceresi (birden çok etüt) |
 | `TRAFOYASLANMA` | `TRAFOYAŞLANMA`, `TRAFOISIL`, `TRAFOISIL7`, `XFMRAGING`, `TXAGING` | Trafo ısıl yaşlanma penceresi (24 h profil, grafik, CSV) |
 
-Araçlar menüsünde iki öğe, Hesap sekmesinde "OG kablo ampasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7)" türü
+Menü çubuğunda **Hesap → Bara, kablo ve trafo** altında "OG kablo akım taşıma kapasitesi (IEC 60287)…" ve "Trafo ısıl yaşlanma (IEC 60076-7)…", Hesap sekmesinde "OG kablo ampasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7)" türü
 vardır. "Elektrik hesap raporuna ekle" işaretlenirse rapora iki bölüm eklenir.
 
 ## Saklama

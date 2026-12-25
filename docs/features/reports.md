@@ -1,7 +1,7 @@
 # Rapor motoru, `.vform` şablonları, gezinmeli PDF ve XLSX (Dalga 2c-12)
 
 Proje verisinden tablo raporları üretir: cihaz listesi, malzeme listesi, içindekiler, sayfa listesi, pano cetvelleri,
-revizyon listesi. Klemens planı ve kablo listesi için yer tutucu kaynaklar vardır (veri modeli Dalga 2c-11 ile gelir).
+revizyon listesi, klemens planı, kablo listesi, kablo damar planı ve tel listesi.
 Raporlar `.vform` şablonlarıyla tanımlanır ve aynı sayfa çiziminden dört biçimde çıkar: **PDF kitabı** (yer imleri ve
 iç bağlantılarla), **çizim paftası** (LINE/TEXT), **XLSX** ve **CSV**. Basit XLSX/CSV tabloları içe aktarılabilir.
 
@@ -18,7 +18,7 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §4.6 (rapor şablonları), §5.2 sat�
 | `src/ext/reports.js` | RAPORLAR penceresi, komutlar, kalıcılık, pafta üretimi, kitap, tablo içe aktarma |
 | `src/ext-api.js` | `// ---- d2y/reports ----` bloğu: `registerReportSource` |
 | `src/main.js` | Tek satır: `app.setLayout`, `app.renderLayoutTabs` eklentilere açıldı (rapor paftaları sekme çubuğunda görünsün) |
-| `forms/*.vform` | Jenerik şablonlar (8 adet) |
+| `forms/*.vform` | Jenerik şablonlar (10 adet) |
 | `tests/reports.test.js`, `tests/reports-xlsx.test.js`, `tests/reports-ext.test.js` | Testler |
 
 ## Komutlar
@@ -31,8 +31,8 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §4.6 (rapor şablonları), §5.2 sat�
 | `REPORTLAYOUT` | `RAPORPAFTA` | Seçili raporlar çizim paftası olarak (`RAPOR <KİMLİK>[ n]`); yeniden üretimde aynı raporun eski paftaları değişir |
 | `XLSXIMPORT` | `XLSXAL`, `TABLOAL` | XLSX/CSV tablosu → revizyon listesine ekle ya da rapor paftası olarak ekle |
 
-`RAPOR` (elektrik hesap raporu) değişmedi. Araçlar menüsünde "Raporlar…" ve "Tablo içe aktar…", Dışa aktar menüsünde
-"Rapor kitabı (PDF, yer imli)" ve "Raporlar (XLSX)" öğeleri vardır.
+`RAPOR` (elektrik hesap raporu) değişmedi. Menü: **Hesap → Raporlar** altında "Raporlar (cihaz/malzeme listesi, içindekiler, pano cetveli…)", "Rapor kitabı (PDF, yer imli)" ve
+"Raporlar (XLSX)", **Dosya → İçe aktar** altında "Tablo içe aktar (XLSX/CSV)". Kitap ve XLSX üst çubuktaki **Dışa aktar ▾** listesinde de vardır.
 
 ## Saklama
 
@@ -59,7 +59,7 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
   "schema": "voltcad.vform/1",
   "id": "cihaz-listesi",                 // dosya adı ile aynı; yoksa addan türetilir
   "name": "Cihaz listesi (DT)", "title": "CİHAZ LİSTESİ", "description": "…",
-  "source": "devices",                   // devices | bom | pages | toc | panels | revisions | table | terminals | cables | (kayıtlı ad)
+  "source": "devices",                   // devices | bom | pages | toc | panels | revisions | table | terminals | cables | cablecores | wires | (kayıtlı ad)
   "options": {"panels": true},           // kaynağa özel
   "page": {"paper": "A4", "landscape": true, "margin": [üst, sağ, alt, sol], "rowH": 5.5, "rowsPerPage": 0,
            "fontPt": 7.5, "headPt": 7.5, "titlePt": 12},
@@ -116,7 +116,10 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
 | `panels` | `panel.computeProject` (tali pano çıkışları dahil) | `panel`, `no`, `desc`, `kind`, `phase`, `P`, `cos`, `I`, `protection`, `rcd`, `cable`, `L`, `pct`, `okIz` |
 | `revisions` | Proje revizyon tablosu | `rev`, `date`, `desc`, `by`, `checked`, `approved`, `pages` |
 | `table` | İçe aktarılan tablo (`tableReport`) | `c0`, `c1`, … |
-| `terminals`, `cables` | **Yer tutucu**: boş + not. 2c-11 `registerReportSource('terminals' / 'cables', …)` ile doldurur | şablondaki sütunlar |
+| `terminals` | Şema ağındaki klemensler (`src/ext/schemnet.js`); çizimde klemens yoksa boş + not | `strip`, `no`, `level`, `kind`, `bridge`, `inner`, `outer`, `cable`, `core`, `potential`, `plug`, `page`, `address` |
+| `cables` | `KABLO` ile tanımlanan kablolar; yoksa boş + not | `dt`, `type`, `from`, `to`, `length`, `cores`, `used`, `free`, `shield`, `partId`, `page`, `address` |
+| `cablecores` | Her kablonun damarları; kablo yoksa boş + not | `cable`, `type`, `core`, `color`, `roleLabel`, `potential`, `wire`, `from`, `to`, `used` |
+| `wires` | Şemadaki teller; tel katmanlarında tel yoksa boş + not | `no`, `from`, `to`, `potential`, `color`, `cs`, `cable`, `core`, `page`, `address` |
 
 Katalog verisi `src/ext/catalog.js` `lookup` ile okunur (proje > kullanıcı > jenerik katman). Jenerik katalog yalnız
 standart nokta tanımlarıdır; üretici ve sipariş no kullanıcı/içe aktarma verisidir.
@@ -194,7 +197,7 @@ yığınına girmez.
 ## Jenerik şablonlar (`forms/`)
 
 `icindekiler`, `cihaz-listesi`, `malzeme-listesi`, `sayfa-listesi`, `pano-cetveli`, `revizyon-listesi`,
-`klemens-plani` (yer tutucu), `kablo-listesi` (yer tutucu). Hepsi VoltCAD'in kendi şablonlarıdır; hiçbir ticari
+`klemens-plani`, `kablo-listesi`, `kablo-damar-plani`, `tel-listesi`. Hepsi VoltCAD'in kendi şablonlarıdır; hiçbir ticari
 yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içermezler.
 
 ## Varsayımlar ve sınırlar
@@ -207,7 +210,7 @@ yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içerme
   kimliği taşıyorsa eksik sayar — bu durumda `panelMerge: sum` kullanılmalıdır).
 - Pano cetveli değerleri pano hesabının kendisidir (Iz: IEC 60364-5-52 Ek B tabloları; gerilim düşümü sınırları:
   IEC 60364-5-52 Madde 525 / proje sınırları); rapor yeniden hesaplamaz.
-- Klemens planı ve kablo listesi 2c-11 kaynakları kaydolana kadar boş çıkar.
+- Klemens planı çizimde klemens, kablo listesi ve kablo damar planı `KABLO` tanımı, tel listesi tel katmanlarında tel yoksa boş çıkar.
 
 ## Word (.docx) çıktısı
 

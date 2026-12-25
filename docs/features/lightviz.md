@@ -13,7 +13,7 @@
 | **IZOLUKS** (İZOLÜKS, ISOLUX, ESAYDINLIK, EŞAYDINLIK) | İyileştirilmiş eş aydınlık eğrileri: düzeyler (boş: otomatik), otomatik düzeylere Ē ve oran·Ē (varsayılan 0,6), Chaikin yumuşatma (0…4), eğri üstü etiketler ve aralığı, yazı yüksekliği, düzeye göre renk, ince ağda yeniden değerlendirme. E-AYD-IZOLUKS katmanına yazar. |
 | **FOTOKATI** (FOTOMETRIKKATI, FOTOMETRİKKATI, PHOTOSOLID) | 3B görünümde fotometrik katıları açar / kapatır (son hesaptaki armatürler, konum ve duruşlarıyla). |
 
-Tümü “Araçlar ▾” menüsünde de bulunur. FOTOMETRİ'nin kendi “Eş aydınlık eğrileri çiz” seçeneği **değişmedi** (eski çıktı korunur); iyileştirilmiş eğriler IZOLUKS ile ayrıca yazılır.
+Menü: SAHTERENK, IZOLUKS ve LVK **Elektrik → Aydınlatma**, FOTOKATI **Görünüm → 3B görünüm** altındadır; dördü de şeritte **Aydınlatma → Gösterim** panelindedir. FOTOMETRİ'nin kendi “Eş aydınlık eğrileri çiz” seçeneği **değişmedi** (eski çıktı korunur); iyileştirilmiş eğriler IZOLUKS ile ayrıca yazılır.
 
 ### Akış
 1. FOTOMETRİ diyaloğunda **Hesapla**: ızgara sonucu `registerLightResultHook` ile yayınlanır, lightviz son sonucu proje verisine sıkıştırarak kaydeder.

@@ -101,7 +101,7 @@ verilir.
   `offsetEntities()` kullanılır. LISP/betik yolu değişmedi.
 - Keskin köşeli SPLINE'da (başlangıcı köşe olan kapalı eğri ya da tam katlı iç düğüm) düzgün parçalar ayrı ötelenir: açılan köşeye
   d yarıçaplı yay girer, kapanan köşe kesişme noktasında kırpılır. OFFSETGAPTYPE spline köşelerine uygulanmaz.
-- Ayarlar (Noktadan geçen, Sil, Katman, OFFSETGAPTYPE) oturumluktur; çizime ya da projeye yazılmaz.
+- Noktadan geçen, Sil ve Katman ayarları oturumluktur; OFFSETGAPTYPE kullanıcı tercihi olarak saklanır. Hiçbiri çizime ya da projeye yazılmaz.
 - 10 000 köşeli polyline bir ötelemede 0,2–1 sn sürer (pah en yavaşı); önizleme taraf değişmedikçe yeniden
   hesaplanmaz.
 

@@ -6,7 +6,7 @@ Kod: `src/props/common.js` (renk, kalınlık, saydamlık, geçerli özellikler) 
 
 ### Özellikler paleti
 
-`PROPERTIES` (`PR`, `CH`, `MO`, `PROPS`) ya da **Ctrl+1** ile açılır. Ctrl+1 ikinci kez basılınca kapanır; `PROPERTIESCLOSE` (`PRCLOSE`) da kapatır. Tarayıcı Ctrl+1'i sekme değiştirmeye ayırdıysa tuş uygulamaya ulaşmaz; masaüstü uygulamasında çalışır.
+`PROPERTIES` (`PR`, `CH`, `MO`, `PROPS`) ya da **Ctrl+1** ile açılır. Ctrl+1 ikinci kez basılınca kapanır; `PROPERTIESCLOSE` (`PRCLOSE`) da kapatır. Tarayıcıda Ctrl+1 çoğunlukla sekme değiştirir ve uygulamaya ulaşmaz; orada **Alt+1** kullanın.
 
 - **Üstteki liste** seçimdeki türleri ve sayılarını gösterir. Bir tür seçilince palet yalnız o türü gösterir ve değiştirir. Yanında **Hızlı seç** (QSELECT) ve **Benzer** (SELECTSIMILAR) düğmeleri vardır.
 - **Kategoriler:** Genel (renk, katman, çizgi tipi, çizgi tipi ölçeği, çizdirme stili, çizgi kalınlığı, saydamlık, kalınlık), 3B görselleştirme (malzeme), Yazı, Desen, Çizgiler-oklar-metin, Geometri, Öznitelikler, Özel (dinamik blok görünürlüğü), Diğer. Başlığa tıklayınca kategori katlanır; bu durum saklanır.
@@ -103,5 +103,5 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 - Renk kitabı adı DXF'te korunur (430); kitaptan renk seçilemez. Renk değişince ad silinir.
 - Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
 - Desen adı yerleşik ve kütüphane desenleri arasında değişir; yüklenen .PAT ve gradyan için `HATCHEDIT`.
-- Görünüm pencereleri tıklanarak seçilemediği için palet ve MA'da görünmez; MATCHPROP kuralı hazırdır.
+- Görünüm penceresinde merkez, genişlik, yükseklik, açık / kapalı, kilit, ölçek ve dönüş düzenlenir. Kırpılmış pencerenin merkezi ve boyutu, kilitli pencerenin ölçeği ve dönüşü değiştirilemez.
 - Saydamlık PDF'e yalnız `PUBLISH` ile geçer; `PLOT` (Ctrl+P) çıktısı nesneleri opak basar.

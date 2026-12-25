@@ -37,8 +37,8 @@ arayüz adlarında ticari marka kullanılmaz.
 | `AGGORUNUM` | `AĞGÖRÜNÜM`, `MODPAFTA`, `NETVIEWS`, `NETVIEW` | Geçerli ağın işletme modu başına tek hat paftaları; mod ve görünüm seçimi; dry-run önizleme; aynı modun eski paftası yenilenir |
 | `AGBELGE` | `AĞBELGE`, `AGBELGECSV`, `AĞBELGECSV`, `NETDOCCSV` | Belge listeleri: her liste ayrı CSV ya da tümü tek ZIP |
 
-Araçlar menüsünde "Ağ tasarım sihirbazı — AGTASARIM" ve "İşletme modu tek hat paftaları — AGGORUNUM", Dışa aktar
-menüsünde "Ağ belge listeleri (CSV / ZIP)…" vardır.
+Menü çubuğunda **Elektrik → Tek hat ve pano** altında "Ağ tasarım sihirbazı" ve "İşletme modu tek hat paftaları", **Hesap → Sonuç
+listeleri (CSV / XLSX)** altında "Ağ belge listeleri (CSV / ZIP)…" vardır. Belge listeleri üst çubuktaki **Dışa aktar ▾** listesinde de bulunur.
 LISP: `(vc:netview-pages)` çizimdeki pafta anahtarlarını, `(vc:netview "MOD")` o modun paftasını üretip eklenen nesne
 sayısını döndürür (`(vc:netview nil)` tüm etkin modlar).
 

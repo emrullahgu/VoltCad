@@ -28,7 +28,7 @@ Testler: `tests/rules.test.js`, `tests/rules-ext.test.js`.
 | `MESAJCSV`, `MESSAGESCSV` | Bulguları CSV olarak kaydeder (`;` ayraçlı, UTF-8 BOM; Excel'in Türkçe ayarıyla açılır). |
 | `YOKSAYSIFIRLA`, `RULEIGNORERESET` | Yok sayma listesini temizler. |
 
-"Araçlar ▾" menüsüne üç öğe eklenir: Kural denetimi, Mesajlar paleti, Kural paketleri.
+Menü: **Elektrik → Kural ve denetim** altında Kural denetimi, Mesajlar paleti ve Kural paketleri vardır.
 
 Sistem değişkeni:
 - `RULELIVE` (0/1, varsayılan 1). Değer 1 iken her değişiklikten (commit, geri al, yinele) 600 ms sonra yeniden denetim yapılır. Bunun için denetimin o oturumda en az bir kez çalışmış olması gerekir. Değer tarayıcıda saklanır.
@@ -71,7 +71,7 @@ SIMARIS/EPLAN araştırması §4.3'teki tek şema esas alınır ve aşağıdaki 
 ```
 
 **Şiddetler.** Sıra: error > dimfail > warning > info > unchecked.
-- `dimfail`: boyutlandırma yetersizliği için ayrılmıştır (2c-8 boyutlandırma motoru kullanacak).
+- `dimfail`: boyutlandırma yetersizliği. `dimension` paketi (BOYUTLANDIR) kullanır ([dimension.md](dimension.md)).
 - `unchecked`: denetlenemeyen durum, ör. Iz′ tablosu olmayan kablo.
 - Eski adlar kabul edilir: `warn` → `warning`, `hata` → `error`, `new` → `open`.
 

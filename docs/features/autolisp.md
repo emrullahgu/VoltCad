@@ -32,6 +32,6 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 
 ## Sınırlar
 - Komut ve LISP koordinatları her zaman dünya koordinatıdır; UCS etkinken de böyledir. LISP pafta sekmesinde de model alanında çalışır.
-- `MLINE` ve `MINSERT` yok; `-VIEW`, `-WBLOCK`, `-ATTEDIT` ve `-PLOT` komutlarının komut satırı biçimi yok. `-RENAME` yalnız katman, ölçü stili ve grup; `-BOUNDARY` yalnız çoklu çizgi üretir; `LEADER` çoklu kılavuz (MULTILEADER) oluşturur; `FILL` ve `VIEWRES` kabul edilir ama etkisizdir; `MATCHPROP` ayarları betikten değiştirilemez.
+- `MLINE` yok. `MINSERT`, `-VIEW`, `-WBLOCK`, `-ATTEDIT` ve `-PLOT` düzenleyicideki istemleri sırayla yanıtlar; istem sırası için bkz. [blocks.md](blocks.md), [plot.md](plot.md) ve [komut-denetimi.md](komut-denetimi.md). `-RENAME` yalnız katman, ölçü stili ve grup; `-BOUNDARY` yalnız çoklu çizgi üretir; `LEADER` çoklu kılavuz (MULTILEADER) oluşturur; `FILL` ve `VIEWRES` kabul edilir ama etkisizdir; `MATCHPROP` ayarları betikten değiştirilemez.
 - `entmake`: HATCH, DIMENSION, LEADER ve DIMSTYLE oluşturulmaz (komut ya da ActiveX kullanın). `grread` yalnız bir nokta ya da Enter döndürür; `grdraw`, `grvecs` çizmez.
 - Renk pencereleri (`acad_colordlg`, `acad_truecolordlg`) komut satırından renk numarası sorar.

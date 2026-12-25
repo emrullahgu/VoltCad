@@ -31,7 +31,7 @@ sınırlar §10.3, §10.5, §10.6.
 | `TALEPCSV` | `YUKOZETICSV`, `YÜKÖZETİCSV`, `LOADSUMMARYCSV` | Yük özetini CSV olarak dışa aktarır (Excel, `;`, UTF-8 BOM) |
 | `TALEPPROFIL` | `TALEPPROFİL`, `DEMANDPROFILE` | Kullanıcı talep profili (JSON) içe aktarır |
 
-Menü: "Araçlar ▾ → Talep katsayıları ve yük özeti — TALEP"; "Dışa aktar ▾ → Yük özeti (CSV)…".
+Menü: **Elektrik → Tek hat ve pano → Talep katsayıları ve yük özeti**; **Hesap → Sonuç listeleri (CSV / XLSX) → Yük özeti (CSV)…** (üst çubuktaki **Dışa aktar ▾** listesinde de vardır).
 LISP: `(vc:demand)` → bina talebi [kW]; `(vc:demand "TP-1")` → pano talebi [kW] (yoksa `nil`).
 
 ## Model
