@@ -162,7 +162,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'lossLoadSources', 'loadFlowProviders', 'gridConnSources', 'demandSummarySources', 'shortCircuitSources',
   'motorStartProviders', 'motorDynProviders', 'harmFlowProviders', 'unbalProviders', 'pvYieldProviders',
   'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
-  'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
+  'formulaFunctionListeners', 'mfAssist', 'scriptHooks', 'hatchInsert', // hatchInsert: betikte -HATCH eklemesi (HPDRAWORDER; yoksa sona eklenir)
   // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
   'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings', 'templates',
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar

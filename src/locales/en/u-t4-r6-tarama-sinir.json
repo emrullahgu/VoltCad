@@ -1,0 +1,6 @@
+{
+  "{n} nesne kapalı alan oluşturmadı, atlandı": {
+    "one": "{n} object did not form a closed area and was skipped",
+    "other": "{n} objects did not form a closed area and were skipped"
+  }
+}

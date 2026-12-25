@@ -10,6 +10,7 @@ import { pathVertices } from '../hatchgeom.js';
 import { defLinesOf, gradientSpec, findPattern, patternToDefLines } from '../hatchpat.js';
 import { boundaryPathOf, isClosedBoundary, findRegionAt, ringPath, makeAssoc, dropAssoc } from '../hatchassoc.js';
 import { LIBRARY_PATTERNS } from '../hatchlib.js';
+import { uniqueBounds } from '../hatchunique.js';
 import { userPatterns } from './hatch2.js';
 import { alreadyPicked } from './hatch3.js';
 import { sysvarTool } from './gaptol.js';
@@ -126,9 +127,10 @@ registerTool('hatchsetboundary', (ed) => {
     if (!tool.ids || !(ids.size + regions.length)) { ed.finishTool(); return; }
     const doc = ed.doc, hid = tool.ids[0], e = doc.items.get(hid).e;
     if (e.extrusionDirection?.z < -0.5) { ed.finishTool(t('Aynalanmış düzlemdeki taramanın sınırı değiştirilemez')); return; }
-    const paths = [...[...ids].map((id) => boundaryPathOf(doc.items.get(id).e)), ...regions.flatMap((r) => [ringPath(r.outer), ...r.islands.map(ringPath)])].filter(Boolean);
+    const u = uniqueBounds(doc, [...ids], regions); // aynı sınır hem nesne hem iç noktayla seçilmişse bir kez
+    const paths = [...u.ids.map((id) => boundaryPathOf(doc.items.get(id).e)), ...u.rings.flatMap((r) => [ringPath(r.outer), ...r.islands.map(ringPath)])].filter(Boolean);
     const after = { ...dropAssoc(e), boundaryPaths: paths, numberOfBoundaryPaths: paths.length };
-    const a = getSysvar('HPASSOC', 1) ? makeAssoc(doc, { ids: [...ids], regions, gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: +e.hatchStyle !== 2 }) : null;
+    const a = getSysvar('HPASSOC', 1) ? makeAssoc(doc, { ids: u.ids, regions: u.rings, gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: +e.hatchStyle !== 2 }) : null;
     if (a) { after._hassoc = a; after.associativity = 1; }
     doc.commit(t('Tarama sınırı değiştir'), [{ id: hid, before: clone(e), after, _hatchBoundary: true }]);
     ed.finishTool(t('Tarama yeni sınıra geçirildi'));

@@ -21,6 +21,7 @@ import { currentHatchSettings, fieldsFor, lookup, userPatterns, editedHatch, tak
 import { buildPalette } from '../hatchpalette.js';
 import { sysvarTool, reportRegion } from './gaptol.js';
 import { regionsOfObjects } from '../hatchselect.js';
+import { uniqueBounds } from '../hatchunique.js';
 import { newId, resolveCommand } from '../editor.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
@@ -51,6 +52,7 @@ for (const [name, init, desc, normalize] of SV) {
 /** Seçilen sınırların tarama yolları (çekirdek araçla aynı biçim) */
 export function boundaryPaths(doc, ids, rings) {
   const paths = [];
+  ({ ids, rings } = uniqueBounds(doc, [...ids], rings));
   for (const id of ids) { const e = doc.items.get(id)?.e; const p = e && boundaryPathOf(e); if (p) paths.push(p); }
   for (const r of rings) { paths.push(ringPath(r.outer || r)); for (const isl of r.islands || []) paths.push(ringPath(isl)); }
   return paths;
@@ -145,6 +147,9 @@ export function addHatchesOrdered(doc, label, ents, boundaryIds, mode = getSysva
   return ids;
 }
 
+/** Betikteki -HATCH (src/cmdscript2.js) da HPDRAWORDER kuralıyla ekler */
+registry.hatchInsert = (doc, label, ents, ids, mode = getSysvar('HPDRAWORDER', 3)) => addHatchesOrdered(doc, label, ents, mode === 3 || mode === 4 ? boundaryIdsFor(doc, ents, ids) : [], mode);
+
 /**
  * İmleç bekleyince yapılan alan aramasının bütçesi (arayüz iş parçacığında çalışır): çizgi parçası sayısı bu sınırı aşan
  * görünümde arama yapılmaz; HOVER_SLOW_MS'den uzun süren her arama sınırı yarıya indirir. Tıklamada (kesin arama) sınır yoktur.
@@ -157,6 +162,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
   // hiç saklı ölçek yoksa görünüme göre öneri — önizleme, istem ve iletişim kutusu aynı değeri kullanır
   const scale0 = ed.app?.hatchScale || +((12 / (ed.r?.view?.s || 1)) / 3.175).toPrecision(2);
   const picked = new Set([...ed.sel].filter((id) => boundaryOk(ed.doc.items.get(id))));
+  const nClosed = picked.size;
   const rings = []; // {outer, islands, seed} — findRegionAt sonucu (adalar önizlemede de görünür)
   // önceden (ya da S ile) seçilmiş çizgi, yay, bölge, blok …: kapattıkları alanlar iç nokta seçilmiş gibi eklenir
   const open = [...ed.sel].filter((id) => !picked.has(id) && ed.doc.items.get(id) && ed.doc.items.get(id).e.type !== 'HATCH');
@@ -164,7 +170,8 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
   if (keep) { for (const id of keep.picked) picked.add(id); rings.push(...keep.rings); }
   for (const r of closedBy.regions) if (!alreadyPicked(rings, r)) rings.push(r);
   if (closedBy.tooMany) msg(ed, t('Seçimde çok fazla nesne var — daha az nesne seçin ya da iç noktaya tıklayın'), true);
-  else if (keep?.asked && !closedBy.regions.length && picked.size === keep.picked.length) msg(ed, t('Seçilen nesneler kapalı bir alan oluşturmuyor'), true);
+  else if (!closedBy.regions.length && !nClosed && (open.length || keep?.asked)) msg(ed, t('Seçilen nesneler kapalı bir alan oluşturmuyor'), true);
+  else if (!closedBy.regions.length && open.length) msg(ed, tn('{n} nesne kapalı alan oluşturmadı, atlandı', open.length), true);
   ed.sel.clear(); for (const id of picked) ed.sel.add(id); ed.selectionChanged?.();
   const hover = { key: null, timer: null, pv: null, at: null, reg: null, budget: HOVER_MAX_SEGS };
   let cache = { key: null, pv: null };

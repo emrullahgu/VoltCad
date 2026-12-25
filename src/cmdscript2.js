@@ -296,7 +296,8 @@ async function hatch(eng) {
     else if (r.kw === 'LAyer') { const v = await eng.str(t('Katman: '), { def: '.' }); if (v !== '.') { S.layer = findKey(D.layers, v); if (!S.layer) throw new LispError(t('katman yok: {name}', { name: v })); } }
     else if (r.kw === 'hatch COlor') { const v = await eng.str(t('Renk: '), { def: '.' }), n = Number(v); if (Number.isInteger(n) && n >= 0 && n <= 256) S.color = n; if (await eng.trailing('', /^[_.]*(N|NONE|T)$/i) == null) { /* arka plan rengi istemi yanıtsız */ } }
     else if (r.kw === 'Advanced') { for (;;) { const a = eng.opt(await eng.str(t('Gelişmiş seçenek [Style/Associativity]: '), { def: '' })); if (!a) break; if (/^A/.test(a)) S.assoc = !/^[_.]*(N|H)/i.test(await eng.str(t('İlişkili olsun mu [Y/N]: '), { def: S.assoc ? 'Y' : 'N' })); else if (/^S/.test(a)) { const v = eng.opt(await eng.str(t('Ada algılama [Ignore/Outer/Normal]: '), { def: 'NOI'[S.style] || 'N' })); S.style = /^I/.test(v) ? 2 : /^O/.test(v) ? 1 : 0; } else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: a })); } }
-    else if (r.kw === 'DRaw order' || r.kw === 'Transparency' || r.kw === 'ANnotative') await eng.str('', { def: '' });
+    else if (r.kw === 'DRaw order') { const v = eng.opt(await eng.str('', { def: '' })), k = [/^N/, /^B(ACK)?$/, /^F/, /^(H|BEH)/, /^(D|BOU)/].findIndex((q) => q.test(v)); if (k >= 0) { S.order = k; if (SYSVARS.has('HPDRAWORDER')) eng.setVar('HPDRAWORDER', k); } }
+    else if (r.kw === 'Transparency' || r.kw === 'ANnotative') { if (!/^[_.]*(\.|0|N|NO|H|HAYIR)?$/i.test(await eng.str('', { def: '' }))) eng.say(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: r.kw })); }
     else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: r.kw }));
   }
   if (!ids.length && !rings.length) { eng.say(t('Taranacak sınır seçilmedi.')); return; }
@@ -305,7 +306,7 @@ async function hatch(eng) {
   const paths = [...ids.map((id) => boundaryPathOf(D.items.get(id).e)), ...rings.flatMap((g) => [ringPath(g.outer), ...(S.style === 2 ? [] : g.islands.map(ringPath))])];
   const made = EXT.hatchBuilder?.(ed, { paths, ids, rings: rings.map((g, k) => builderRing(g, seeds[k])), res }) || [{ ...eng.props(), ...hatchFields({ paths, kind, pattern: res.patternObj, scale, angle: S.angle, double: S.dbl, style: S.style, origin: S.origin }) }];
   for (const e of made) { if (S.layer) e.layer = S.layer; if (S.color != null) { e.colorIndex = S.color; delete e.color; } }
-  const added = eng.add(t('Tarama {pattern}', { pattern: S.name }), made);
+  const label = t('Tarama {pattern}', { pattern: S.name }), added = EXT.hatchInsert ? EXT.hatchInsert(D, label, made, ids, S.order) : eng.add(label, made); // HPDRAWORDER: komutla aynı sıra
   if (kind === 'pattern') { eng.setVar('HPNAME', S.name); eng.setVar('HPSCALE', S.scale); eng.setVar('HPANG', S.angle * hpAng); }
   return added;
 }

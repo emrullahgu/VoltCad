@@ -23,6 +23,7 @@ import {
 } from '../hatchassoc.js';
 import { LIBRARY_PATTERNS, LIBRARY_PAT, lintPat, patternDesc } from '../hatchlib.js';
 import { adoptSources, deriveAssoc, hatchSourceFinalizer } from '../hatchsource.js';
+import { uniqueBounds } from '../hatchunique.js';
 import { buildPalette } from '../hatchpalette.js';
 import { newId } from '../editor.js';
 import { sysvarTool } from './gaptol.js';
@@ -118,7 +119,7 @@ function defaults() {
  */
 export function currentHatchSettings({ scale = null, kind = null } = {}) {
   const d = defaults();
-  if (kind) d.kind = kind;
+  if (kind) { d.kind = kind; if (kind === 'pattern') d.scale = getSysvar('HPSCALE', 1); } // HPNAME _USER iken d.scale çizgi aralığıdır
   if (scale > 0) {
     if (d.kind === 'user') { if (!(prefs.HPSPACE > 0)) d.scale = d.spacing = +(scale * 3.175).toPrecision(2); } else if (!(prefs.HPSCALE > 0)) d.scale = scale;
   }
@@ -182,6 +183,7 @@ export function fieldsFor(S, paths, keepOrigin = undefined) {
 export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { // keep: HP* varsayılanları değişmez (araç paleti öğesi)
   const doc = ed.doc;
   const S = normalizeRes(res);
+  ({ ids, rings } = uniqueBounds(doc, ids, rings)); // aynı sınır iki kez: çift-tek dolgu sıfıra inmesin
   const gapTol = getSysvar('HPGAPTOL', 0) || 0;
   const objs = [];
   for (const id of ids) { const e = doc.items.get(id)?.e; const bp = e && boundaryPathOf(e); if (bp) objs.push({ id, path: bp }); }

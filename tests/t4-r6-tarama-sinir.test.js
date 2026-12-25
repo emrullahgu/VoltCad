@@ -8,7 +8,10 @@ import { Editor } from '../src/editor.js';
 import { setHost, getSysvar, setSysvar } from '../src/ext-api.js';
 import { hatchNetArea } from '../src/hatchgeom.js';
 import { hatchDialog } from '../src/ext/hatch2.js';
-import { applyPatternTo } from '../src/ext/hatch3.js';
+import { applyPatternTo, boundaryPaths } from '../src/ext/hatch3.js';
+import { uniqueBounds } from '../src/hatchunique.js';
+import { findRegionAt } from '../src/hatchassoc.js';
+import { curveOf } from '../src/curves.js';
 import '../src/ext/region.js';
 import '../src/ext/gaptol.js';
 import '../src/ext/hatch4.js';
@@ -135,4 +138,86 @@ test('AREA ön seçimle: alanı olmayan nesneler sessizce atlanmaz', () => {
   const s = setup([rect(0, 0, 10, 10), line(0, 0, 5, 5), line(1, 0, 5, 5)]); s.selAll(); s.ed.run('AREA');
   assert.match(s.msgs.at(-1), /^1 nesne — Alan: 100.*, 2 atlandı$/);
   s.selAll((e) => e.type === 'LWPOLYLINE'); s.ed.run('AREA'); assert.doesNotMatch(s.msgs.at(-1), /atlandı/);
+});
+
+// ---- beşinci tur: aynı sınır iki kez, betik ile komut farkı, spline alanı
+const areas = (d) => hatches(d).map((h) => hatchNetArea(h.e));
+test('kapalı nesne seçiliyken içine tıklanınca (ya da tersi) tarama sıfır alana inmez; ada korunur', async () => {
+  for (const cmd of ['HATCH', '-HATCH']) for (const st of [0, 1, 2]) for (const sep of [0, 1]) {
+    reset({ HPISLANDDETECTION: st, HPSEPARATE: sep });
+    const s = setup([rect(0, 0, 100, 100)]); s.selAll(); s.ed.run(cmd); await flush();
+    s.ed.tool.onPoint([50, 50]); await s.enter();
+    assert.deepEqual(areas(s.doc), [1e4], `${cmd} ${st} ${sep}`);
+    const q = setup([rect(0, 0, 100, 100), circ(50, 50, 10)]); q.selAll(); q.ed.run(cmd); await flush();
+    q.ed.tool.onPoint([10, 10]); await q.enter();
+    assert.equal(hatches(q.doc).length, 1); near(areas(q.doc)[0], st === 2 ? 1e4 : 1e4 - 100 * PI);
+  }
+  reset(); // önce iç nokta, sonra kenar · üst üste çizilmiş iki eş nesne · iletişim kutusunun önizlemesi
+  let s = setup([rect(0, 0, 100, 100)]); s.ed.run('HATCH'); s.ed.tool.onPoint([50, 50]); s.ed.tool.onPoint([50, 0]); await s.enter();
+  assert.deepEqual(areas(s.doc), [1e4]);
+  s = setup([rect(0, 0, 10, 10), rect(0, 0, 10, 10)]); s.selAll(); s.ed.run('HATCH'); await s.enter(); assert.deepEqual(areas(s.doc), [100]);
+  assert.equal(boundaryPaths(s.doc, [...s.doc.items.keys()].slice(0, 2), []).length, 1);
+});
+
+test('nesne + iç nokta: sınır uzatılınca tarama uyar, geri al / kaydet-aç alanı korur', async () => {
+  reset();
+  const s = setup([rect(0, 0, 100, 100)]); s.selAll(); s.ed.run('HATCH'); s.ed.tool.onPoint([10, 10]); await s.enter();
+  const id = [...s.doc.items.values()].find((q) => q.e.type === 'LWPOLYLINE').id;
+  s.doc.modifyIds('x', [id], (e) => { e.vertices[1].x = e.vertices[2].x = 120; }); near(areas(s.doc)[0], 12000);
+  s.doc.undo(); near(areas(s.doc)[0], 1e4); s.doc.redo();
+  const d = new CadDocument(); d.loadNative(JSON.parse(JSON.stringify(s.doc.toNative())), 'a'); near(areas(d)[0], 12000);
+});
+
+test('HATCHSETBOUNDARY: aynı sınır nesne ve iç nokta olarak seçilince bir kez alınır', async () => {
+  const s = await two(); s.doc.addEntities('y', [{ layer: '0', colorIndex: 256, ...rect(200, 0, 300, 50) }]);
+  s.ed.sel.clear(); s.ed.sel.add(s.ids[0]); s.ed.run('HATCHSETBOUNDARY');
+  s.ed.tool.onPoint([250, 0]); s.ed.tool.onPoint([250, 25]); await s.enter();
+  near(hatchNetArea(s.E(0)), 5000);
+});
+
+test('eş sınır ayrımı: kutusu, alanı, ağırlık merkezi aynı S/Z ve az farklı komşular ayrı kalır; daire/yarım yaylı yarık eşlenir', () => {
+  const S = pl([[0, 0], [2, 0], [2, 1], [3, 1], [3, 2], [1, 2], [1, 1], [0, 1]], true), Z = pl([[1, 0], [3, 0], [3, 1], [2, 1], [2, 2], [0, 2], [0, 1], [1, 1]], true);
+  const s = setup([S, Z, rect(0, 0, 1e4, 1), rect(0, 1, 1e4, 2), rect(0, 0, 100, 100), rect(0, 0, 100, 100.01)]);
+  assert.equal(uniqueBounds(s.doc, [...s.doc.items.keys()], []).ids.length, 6);
+  for (const o of [0, 4.5e6]) {
+    const q = setup([circ(o, o, 30)]), reg = findRegionAt(q.doc, o + 1, o + 2, { view: [o - 99, o - 99, o + 99, o + 99] });
+    assert.deepEqual(uniqueBounds(q.doc, [...q.doc.items.keys()], [reg]), { ids: [], rings: [reg] });
+  }
+});
+
+test('betikte -HATCH: aynı alan iki kez seçilince silinmez; HPDRAWORDER ve DRaw order komuttaki gibi uygulanır', async () => {
+  const run = async (cmd, vars) => { reset(vars); const w = world(); w.add(rect(0, 0, 10, 10)); await w.ev(cmd); return { a: w.ents('HATCH').map(hatchNetArea), order: w.doc.order.map((id) => w.doc.items.get(id).e.type) }; };
+  for (const c of ['"5,5" "6,6" ""', '"_S" (ssget "X") "" "5,5" ""', '"_S" (ssget "X") "" "_S" (ssget "X") "" ""']) {
+    const r = await run(`(command "_.-HATCH" ${c})`); assert.deepEqual(r.a, [100], c); assert.deepEqual(r.order, ['HATCH', 'LWPOLYLINE'], c);
+  }
+  assert.deepEqual((await run('(command "_.-HATCH" "5,5" "")', { HPDRAWORDER: 2 })).order, ['LWPOLYLINE', 'HATCH']);
+  assert.deepEqual((await run('(command "_.-HATCH" "_DR" "_D" "5,5" "")')).order, ['LWPOLYLINE', 'HATCH']); assert.equal(getSysvar('HPDRAWORDER'), 4);
+  reset();
+});
+
+test('-HATCH: kullanıcı tanımlı desenden adlı desene geçince çizgi aralığı desen ölçeği olmaz (HATCH ile aynı)', () => {
+  reset({ HPNAME: '_USER', HPSPACE: 500, HPSCALE: 2 });
+  const s = setup([]); s.ed.run('-HATCH'); s.ed.input('P'); s.ed.input('ANSI31');
+  assert.match(String(s.prompts.at(-1)), /ölçeğini belirtin <2>/); s.ed.cancel(true); reset();
+});
+
+test('kapalı alan oluşturmayan seçim iki komutta da bildirilir', async () => {
+  for (const cmd of ['HATCH', '-HATCH']) {
+    reset();
+    let s = setup([line(0, 0, 5, 0), line(5, 0, 5, 5)]); s.selAll(); s.ed.run(cmd); await flush();
+    assert.deepEqual(s.msgs, ['Seçilen nesneler kapalı bir alan oluşturmuyor'], cmd); s.ed.cancel(true);
+    s = setup([circ(0, 0, 10), line(-20, 0, 20, 0)]); s.selAll(); s.ed.run(cmd); await flush();
+    assert.deepEqual(s.msgs, ['1 nesne kapalı alan oluşturmadı, atlandı'], cmd); await s.enter(); near(areas(s.doc)[0], 100 * PI);
+  }
+});
+
+test('iç noktadan bulunan spline bölgesinin alanı gerçek eğrinindir (sayısal integral), kiriş çokgenininki değil', () => {
+  const controlPoints = [[0, 0], [40, -20], [90, 0], [80, 60], [10, 70], [0, 0]].map(([x, y]) => ({ x, y, z: 0 }));
+  for (const o of [{ degree: 3 }, { degree: 3, knots: [0, 0, 0, 0, 0.2, 2.5, 3, 3, 3, 3], weights: [1, 3, 0.5, 2, 1, 1] }, { degree: 2, knots: [0, 0, 0, 1, 5, 6, 9, 9, 9] }]) {
+    const e = { type: 'SPLINE', flag: 1, controlPoints, ...o }, C = curveOf(e), N = 40000;
+    let A = 0, q = C.ev(C.t0);
+    for (let i = 1; i <= N; i++) { const p = C.ev(C.t0 + ((C.t1 - C.t0) * i) / N); A += (q[0] * p[1] - p[0] * q[1]) / 2; q = p; }
+    const s = setup([e]), r = findRegionAt(s.doc, 30, 20, { view: [-300, -300, 300, 300] });
+    near(hatchNetArea({ type: 'HATCH', boundaryPaths: [{ vertices: r.outer.bv }] }) / Math.abs(A), 1);
+  }
 });

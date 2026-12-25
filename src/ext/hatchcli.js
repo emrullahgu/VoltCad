@@ -7,7 +7,7 @@ import { alreadyPicked, boundaryOk, boundaryIdsFor, addHatchesOrdered } from './
 import { reportRegion } from './gaptol.js';
 import { regionsOfObjects } from '../hatchselect.js';
 import { builderRing, findRegionAt } from '../hatchassoc.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 const MAIN = [
   { key: 'Properties', tr: 'Özellikler', id: 'props' }, { key: 'Select objects', tr: 'Nesne seç', id: 'select' }, { key: 'Advanced', tr: 'Gelişmiş', id: 'adv' },
@@ -33,13 +33,12 @@ registerTool('hatchcl', (ed) => {
   /** Seçilen nesneler (HATCH ile aynı kural): kapalı nesne sınırdır; çizgi, yay, bölge, blok … kapattıkları alanla katılır */
   function addObjects(list) {
     const its = list.map((id) => doc.items.get(id)).filter((it) => it && it.e.type !== 'HATCH'), open = its.filter((it) => !boundaryOk(it));
-    const n = s.hist.length;
     for (const it of its) if (boundaryOk(it) && !s.ids.includes(it.id)) { s.ids.push(it.id); s.hist.push('id'); }
     if (!open.length) return;
     const r = regionsOfObjects(open, { gapTol: getSysvar('HPGAPTOL', 0) || 0 });
     for (const reg of r.regions) if (!alreadyPicked(s.rings, reg)) { s.rings.push(reg); s.hist.push('ring'); }
     if (r.tooMany) say(t('Seçimde çok fazla nesne var — daha az nesne seçin ya da iç noktaya tıklayın'), true);
-    else if (!r.regions.length && s.hist.length === n) say(t('Seçilen nesneler kapalı bir alan oluşturmuyor'), true);
+    else if (!r.regions.length) say(open.length === its.length ? t('Seçilen nesneler kapalı bir alan oluşturmuyor') : tn('{n} nesne kapalı alan oluşturmadı, atlandı', open.length), true);
   }
   function main() {
     ask(t('İç noktayı belirtin ({p}, {n} sınır)', { p: name(), n: s.ids.length + s.rings.length }), {
@@ -66,7 +65,7 @@ registerTool('hatchcl', (ed) => {
         if (up === 'SOLID' || up === 'S') { S = { ...S, kind: 'solid' }; main(); return true; }
         const key = [v, v.toLocaleUpperCase('tr-TR'), up].find((k) => lookup(k));
         if (!key) { say(t('Bilinmeyen tarama deseni: {v}', { v }), true); opt.props(); return true; }
-        S = { ...S, kind: 'pattern', patternName: lookup(key).name || key };
+        S = { ...S, kind: 'pattern', patternName: lookup(key).name || key, ...(S.kind === 'user' ? { scale: currentHatchSettings({ scale: scale0, kind: 'pattern' }).scale } : {}) }; // çizgi aralığı desen ölçeği olmaz
         num(t('Desen ölçeğini belirtin'), S.scale, (k) => { S.scale = k; num(t('Desen açısını belirtin'), S.angle, (a) => { S.angle = a; main(); }); }, true);
         return true;
       };

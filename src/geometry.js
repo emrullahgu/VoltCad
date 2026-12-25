@@ -141,8 +141,8 @@ export function polySnapPts(verts, closed, m = null) {
   return out;
 }
 
-/** NURBS (de Boor) değerlendirmesi. shape: örnek sıklığını belirleyen denetim noktaları (Z ayrı örneklenirken XY'ninkiler: model3d.js splinePts3) */
-function nurbsPts(deg, ctrl, knots, weights, shape = ctrl) {
+/** NURBS (de Boor) değerlendirmesi. shape: örnek sıklığını belirleyen denetim noktaları (Z ayrı örneklenirken XY'ninkiler: model3d.js splinePts3). ts: verilirse noktaların düğüm parametreleri eklenir (exactbound.js) */
+function nurbsPts(deg, ctrl, knots, weights, shape = ctrl, ts = null) {
   checkSplineDegree(deg);
   const n = ctrl.length;
   if (n < 2) return ctrl.flatMap((p) => [p.x, p.y]);
@@ -182,6 +182,7 @@ function nurbsPts(deg, ctrl, knots, weights, shape = ctrl) {
       }
     }
     out.push(d[deg][0] / d[deg][2], d[deg][1] / d[deg][2]);
+    ts?.push(t);
   }
   return out;
 }
@@ -223,9 +224,9 @@ function catmullPts(fp, closed) {
   return out;
 }
 
-export function splinePts(e, shape) {
+export function splinePts(e, shape, ts) {
   const closed = (e.flag & 1) === 1;
-  if (e.controlPoints?.length >= 2) return nurbsPts(e.degree || 3, e.controlPoints, e.knots, e.weights, shape);
+  if (e.controlPoints?.length >= 2) return nurbsPts(e.degree || 3, e.controlPoints, e.knots, e.weights, shape, ts);
   if (e.fitPoints?.length >= 2) return catmullPts(e.fitPoints, closed);
   return [];
 }

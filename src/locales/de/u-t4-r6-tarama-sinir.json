@@ -1,0 +1,6 @@
+{
+  "{n} nesne kapalı alan oluşturmadı, atlandı": {
+    "one": "{n} Objekt bildet keine geschlossene Fläche und wurde übersprungen",
+    "other": "{n} Objekte bilden keine geschlossene Fläche und wurden übersprungen"
+  }
+}

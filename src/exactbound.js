@@ -7,6 +7,7 @@
 // noktalarından böler (splitExact) ve bulunan çokgen halkayı bulge'lı köşelere geri çevirir (exactVertices): doğrular düz,
 // daire yayları tam, elips/spline teğete yakın yay parçalarıyla (sapma ≤ 10⁻⁶ · eğri boyu).
 import { curveOf } from './curves.js';
+import { splinePts } from './geometry.js';
 import { clipInfs, infRegion } from './infline.js'; // XLINE / RAY
 import { gridFrame } from './segpairs.js';
 
@@ -128,7 +129,9 @@ function curvesOfPrim(it, p, pts, closed) {
     if (!C || n < 5) return null;
     let sz = 0;
     for (let i = 2; i < pts.length; i += 2) sz = Math.max(sz, hyp(pts[i] - pts[0], pts[i + 1] - pts[1]));
-    const c = splineCurve(C, sz), T = (i) => C.t0 + ((C.t1 - C.t0) * i) / (n - 1);
+    const c = splineCurve(C, sz), ts = [];
+    splinePts(e, undefined, ts); // örnekler düğüm aralığına göre değişen sıklıktadır; uydurma noktalı eğride eşit aralıklı
+    const T = (i) => (ts.length === n ? ts[i] : C.t0 + ((C.t1 - C.t0) * i) / (n - 1));
     for (const i of [0, n >> 2, n >> 1, n - 2]) { const q = C.ev(T(i)); if (hyp(q[0] - pts[2 * i], q[1] - pts[2 * i + 1]) > 1e-7 * sz) return null; }
     return (k) => ({ c, ta: T(k), tb: T(k + 1) });
   }

@@ -1,0 +1,7 @@
+{
+  "{n} nesne kapalı alan oluşturmadı, atlandı": {
+    "one": "{n} oggetto non forma un'area chiusa ed è stato ignorato",
+    "many": "{n} di oggetti non formano un'area chiusa e sono stati ignorati",
+    "other": "{n} oggetti non formano un'area chiusa e sono stati ignorati"
+  }
+}

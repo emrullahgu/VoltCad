@@ -1,0 +1,8 @@
+{
+  "{n} nesne kapalı alan oluşturmadı, atlandı": {
+    "one": "{n} obiekt nie tworzy zamkniętego obszaru i został pominięty",
+    "few": "{n} obiekty nie tworzą zamkniętego obszaru i zostały pominięte",
+    "many": "{n} obiektów nie tworzy zamkniętego obszaru i zostało pominiętych",
+    "other": "{n} obiektu nie tworzy zamkniętego obszaru i zostało pominięte"
+  }
+}
