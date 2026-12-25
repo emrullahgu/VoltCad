@@ -83,3 +83,29 @@ test('paralel bara: ısıl analiz, rapor ve pano denetimi aynı yargıyı verir'
     assert.deepEqual(f.map((x) => x.severity), want === true ? [] : [want === false ? 'error' : 'unchecked'], JSON.stringify(o));
   }
 });
+
+// ------------------------------------------------------------------ 2. mesnet kuvveti
+const FS = { ip: 52, a: 0.1, l: 0.6, b: 60, d: 10, n: 1, support: 'fs', Rp02max: 290, Fsupport: 2200 };
+test('mesnet kuvveti: sınır plastik β ile (fs, 52 kA) — elastik esas kuvveti düşürmez', () => {
+  // Elle: Fm = 2e-7·0,866·52000²·0,6/(0,1/0,9485) = 2665 N; σF = 0,73·2665·600/(8·1000) = 145,9 N/mm²
+  // VF·Vr = 0,8·290/145,9 = 1,590; Fd,A = 1,590·0,625·2665 = 2648 N > 2200 N
+  const r = busbarForces(FS);
+  near(r.sigmaF, 145.9, 0.002); near(r.VFVr, 1.59, 0.002); near(r.FdA, 2648, 0.002);
+  near(r.sigmaTot, 199.9, 0.002, 'eğilme gerilmesi seçili (elastik) esasta kalır');
+  assert.equal(r.okSupport, false); assert.equal(r.pass, false);
+  assert.ok(r.steps.some((s) => s.sym === 'σF' && Math.abs(s.v - r.sigmaF) < 1e-9));
+  const proj = { list: [{ name: 'P1' }], ext: { busbar: { panels: { P1: { ...FS, ipFrom: 'manual', barFrom: 'manual' } } } } };
+  assert.ok(busbarFindings(proj).some((x) => x.code === 'BARA.MESNET'));
+});
+test('mesnet kuvveti: elastik ve plastik esas aynı kuvveti verir; kuvvet eski sınırın altına inmez (basit ve dinamik)', () => {
+  for (const support of Object.keys(SUPPORTS)) for (const n of [1, 2, 3]) for (const method of ['simple', 'dynamic']) for (const ip of [20, 45, 70, 110]) {
+    const p = { ...FS, support, n, gap: 10, ls: 0.3, a: 0.2, ip, method, kappa: 1.8 };
+    const e = busbarForces(p), q = busbarForces({ ...p, basis: 'plastic' });
+    near(e.FdA, q.FdA, 1e-12, `${support} n=${n} ${method} ${ip} kA`);
+    const old = Math.min(2.7, Math.max(1, (0.8 * 290) / e.sigmaTot)); // σtot ile bulunan eski sınır
+    const eski = method === 'dynamic' ? Math.min(old, Math.min(2.7, e.dyn.VF) * e.Vr) : old;
+    assert.ok(e.VFVr >= eski - 1e-9);
+  }
+  // elle girilen β mesnet sınırında da geçerlidir
+  near(busbarForces({ ...FS, beta: 0.9 }).betaF, 0.9, 1e-12);
+});

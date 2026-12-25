@@ -151,7 +151,7 @@ function busbarView() {
     add(t('Bağlantı parçası aralığı ls (m)'), numIn('ls', t('Boş: l')));
     add(t('Bağlantı (alt iletkenler)'), sel('stiff', [['none', t('Bağımsız (güvenli taraf)')], ['full', t('Rijit (bileşik kesit)')]]));
     add(t('Mesnet türü'), sel('support', Object.entries(SUPPORTS).map(([k, s]) => [k, s.label])));
-    add(t('β / σs esası'), sel('basis', [['elastic', t('Elastik (güvenli taraf)')], ['plastic', t('Plastik göçme')]]));
+    add(t('β / σs esası'), sel('basis', [['elastic', t('Elastik (yalnız eğilme gerilmesi için güvenli taraf)')], ['plastic', t('Plastik göçme')]]));
     sec(t('Malzeme ve elle katsayılar (boş: varsayılan)'));
     add('Rp0,2 (N/mm²)', numIn('Rp02'));
     add(t('R′p0,2 üst (N/mm²)'), numIn('Rp02max'));
