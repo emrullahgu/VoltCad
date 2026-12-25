@@ -147,6 +147,7 @@ Ek ayrıntılar:
 
 ### Okuma güvenliği, R12 ve başlık
 
+- **Öznitelik konum kilidi:** DXF 2010 ve sonrasında 280 grubu iki kez geçer (sürüm numarası, kilit). Kilit etiketten sonraki gruptan okunur; kilitli öznitelik yeniden açılınca kilitli kalır.
 - **Proxy, ışık ve bölüm nesnesi:** Yeni grup kodlu proxy (R2010 ve sonrası) ile LIGHT, LibreDWG'nin OBJECTS bölümünü okumasını bozuyordu: paftalar yitiyor, içerikleri model uzayına düşüyordu. Bu türler de LibreDWG'ye verilen kopyadan çıkarılır ve ham gövdelerinden kurulur. Dosyadaki LAYOUT sayısından az pafta okunursa dosya bütün ham türler çıkarılarak bir kez daha okunur.
 - **Tanınmayan varlık türü:** LibreDWG'nin DXF okuyucusu bilmediği bir türe (AutoCAD Architecture/MEP/Civil nesneleri, `CAMERA`, eklenti nesneleri) rastlayınca bölümün kalanını atıyordu; dosyanın geri kalanı sessizce kaybolurdu. Bu kayıtlar LibreDWG'ye verilen kopyadan çıkarılır, ham gövdeleri korunur (`src/dxf/stripunknown.js`). Bilinen türde bozuk bir kayıt okumayı keserse bütün ham türler çıkarılıp bir kez daha okunur. Hâlâ eksik varsa açılışta uyarı çıkar.
 - **R2018 yazıları:** MTEXT ve çok satırlı özniteliğin sonundaki gömülü nesne (101 `Embedded Object`) LibreDWG'ye verilen kopyadan çıkarılır; eskiden yazının konumu, boyu ve genişliği bu nesnenin değerleriyle ezilirdi.

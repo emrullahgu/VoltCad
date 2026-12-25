@@ -379,7 +379,7 @@ export function updateAttdef(blk, tag, patch) {
     if (Number.isFinite(patch.rotation)) tx.rotation = patch.rotation;
     if (patch.layer) a.layer = String(patch.layer);
     if (Number.isInteger(patch.colorIndex)) a.colorIndex = patch.colorIndex;
-    if (patch.lockPosition != null) { if (patch.lockPosition) a.lockPosition = true; else delete a.lockPosition; }
+    if (patch.lockPosition != null) { if (patch.lockPosition) a.lockPosition = true; else { delete a.lockPosition; delete a.lockPositionFlag; } }
     return a;
   });
   if (!found) throw new Error(t('Etiket bulunamadı: {tag}', { tag: T }));
