@@ -44,6 +44,7 @@ import { offerCancel } from './ui/busycancel.js';
 import { imageCut, pdfCut } from './raster/cut.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar, holdTabs } from './ext-api.js';
 import { createSaver } from './savedrawing.js'; // Ü2.5
+import { recoveredName } from './savesafe.js';
 import { editMTextPlain, mtextPlain } from './text/mtext.js';
 import { libUpsert } from './lispguard.js';
 import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
@@ -1847,9 +1848,8 @@ async function checkRecovery() {
     const when = new Date(r.time).toLocaleString(numLocale());
     const ok = await confirmDialog(t('Kurtarılabilir çizim bulundu'), t('"{name}" için {when} tarihli otomatik kayıt var (kaydedilmemiş değişiklikler). Açılsın mı?', { name: r.name, when }), t('Kurtar'));
     if (ok) {
-      const base0 = (r.name || 'kurtarilan').replace(/\.(dwg|dxf|vcad)$/i, '');
-      if (r.vcad) await inOpenQueue(() => openVcad(base0 + '_kurtarilan.vcad', recordBytes(r.vcad)));
-      else await openBuffer(base0 + '_kurtarilan.dxf', new TextEncoder().encode(r.dxf).buffer);
+      if (r.vcad) await inOpenQueue(() => openVcad(recoveredName(r.name), recordBytes(r.vcad)));
+      else await openBuffer(recoveredName(r.name, 'dxf'), new TextEncoder().encode(r.dxf).buffer);
       doc.dirty = true; updateTitle();
     } else await IDB.del('recovery');
   } catch { /* yok say */ }

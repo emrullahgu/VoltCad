@@ -10,6 +10,7 @@ import { SYSVARS } from '../sysvars.js';
 import { t, tn, numLocale } from '../i18n.js';
 import { isMac } from '../platform.js';
 import { showMenu } from './ctxmenu.js';
+import { recoveredName } from '../savesafe.js';
 import { createTabs } from '../tabs/manager.js';
 import { recordBytes } from '../bigjson.js';
 import { tabLabels, tabShortcut, shortcutLabels } from '../tabs/model.js';
@@ -283,7 +284,7 @@ async function recover() {
       const a = await askRecover(rows);
       for (const r of a?.k ? a.list : []) {
         if (a.k === 'delete') { await idb.del(r.key); continue; }
-        const name = `${String(r.name || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '')}_kurtarilan.${r.vcad ? 'vcad' : 'dxf'}`;
+        const name = recoveredName(r.name || 'cizim', r.vcad ? 'vcad' : 'dxf');
         const before = M.active, had = M.info(before).name;
         await host.tabCore.openAny(name, recordBytes(r.vcad || r.dxf));
         const tab = M.active;
