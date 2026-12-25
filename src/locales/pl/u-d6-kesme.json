@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "Nie można sprawdzić rozruchu silnika: {list}",
   " (katalog kaydı: {dev})": " (rekord katalogu: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "rekord aparatu nie zawiera prawidłowej charakterystyki wyzwalania",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Do samoczynnego wyłączenia użyto rekordu aparatu (katalog / TCC): {list}",

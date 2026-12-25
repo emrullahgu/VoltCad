@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "تعذّر التحقق من بدء تشغيل المحرك: {list}",
   " (katalog kaydı: {dev})": " (سجل الكتالوج: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "لا يحتوي سجل الجهاز على منحنى فصل صالح",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "استُخدم سجل الجهاز (الكتالوج / TCC) في الفصل التلقائي: {list}",

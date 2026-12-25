@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "Partida do motor não verificável: {list}",
   " (katalog kaydı: {dev})": " (registro do catálogo: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "o registro do dispositivo não tem curva de disparo válida",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Registro do dispositivo (catálogo / TCC) usado no seccionamento automático: {list}",

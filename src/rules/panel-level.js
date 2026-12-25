@@ -73,7 +73,7 @@ export function icnStatus(pn, res) {
   if (icn != null && icn <= KA_MAX && low <= KA_MAX && !(ik >= low) && low > icn + 1e-9) return { ok: false, why: null, low, icn };
   if (ik == null) return { ok: null, why: 'Ik3' };
   if (icn == null) return { ok: null, why: 'Icn' };
-  if (ik > KA_MAX || icn > KA_MAX) return { ok: null, why: 'unit' };
+  if (ik > KA_MAX || icn > KA_MAX || (field > KA_MAX && icn >= ik)) return { ok: null, why: 'unit' }; // kaydı düşük bir cihaz, pano alanındaki birim hatasını örtmez
   return { ok: icn >= ik, why: null, icn };
 }
 /** Karşılaştırılan Icn pano alanından değil bir cihazın kaydından geliyorsa " (katalog kaydı: devre 3)"; yoksa '' */

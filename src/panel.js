@@ -80,15 +80,15 @@ export function electricalP(c, kind = kindOf(c)) {
  * Motor devresi kalkış kontrolü (doğrudan yol verme): Ist = kst · Ib.
  * MCB ani açmama sınırı (IEC 60898-1: B 3·In, C 5·In, D 10·In) kalkış akımının en az 1,2 katı olmalı (asimetrik ilk tepe payı, kabul).
  * Kompakt şalterde (125 A üstü) sınır 0,8·Ii'dir; Ii girilmemişse rowDeviceLow.
- * Satırın kendi kaydı (row.ownDev: katalog / TCC) varsa sınır ondan okunur.
+ * Satırın kendi kaydı (row.ownDev: katalog / TCC) varsa sınır ondan okunur; kayıtta geçerli eğri yoksa sınır bilinmez: noTrip ve ok null.
  * MCB motoru aşırı yüke karşı korumaz: termik röle veya motor koruma şalteri (IEC 60947-4-1) gerekir.
  */
 export function motorCheck(row) {
   const kst = +row.kst > 0 ? +row.kst : KST_DEFAULT;
   if (row.I == null) return null; // Ib bilinmiyor
   const Ist = kst * row.I;
-  const noTrip = !row.InUsed ? 0 : row.ownDev ? noTripI(tripModel(row.ownDev)) ?? 0 : band(rowDeviceLow(row)).magLo;
-  const ok = noTrip >= 1.2 * Ist - 1e-9;
+  const noTrip = !row.InUsed ? 0 : row.ownDev ? noTripI(tripModel(row.ownDev)) : band(rowDeviceLow(row)).magLo;
+  const ok = noTrip == null ? null : noTrip >= 1.2 * Ist - 1e-9;
   return { kst, Ist, noTrip, ok, kstAssumed: !(+row.kst > 0) };
 }
 
@@ -239,7 +239,7 @@ export function computePanel(pn, virtual = []) {
     const sug = loadUnk ? null : nextRating(r.I);
     const In = +c.In || sug;
     const amp = ampCheck(pn, c, three ? 3 : 2, In);
-    const dc = { ...c, ...devRec, InUsed: In }, ownDev = rowOwnDevice(dc), rs = rowRecordState(dc);
+    const dc = { ...c, ...devRec, kind, InUsed: In }, ownDev = rowOwnDevice(dc), rs = rowRecordState(dc, null, In || 1); // In henüz bilinmese de kaydın Icn'i geçerlidir
     let { loop, miss } = rowLoop(pn, dc, In, np, ownDev);
     if (zBad && loop && !loop.tt) { loop = null; miss = 'Z'; }
     const warnIn = !!In && In < Math.max(r.I, +c.Imax || 0) - 1e-9;

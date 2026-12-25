@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "No se pudo comprobar el arranque del motor: {list}",
   " (katalog kaydı: {dev})": " (registro del catálogo: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "el registro del dispositivo no tiene una curva de disparo válida",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Registro del dispositivo (catálogo / TCC) usado para la desconexión automática: {list}",

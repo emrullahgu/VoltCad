@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "Démarrage du moteur non vérifiable : {list}",
   " (katalog kaydı: {dev})": " (fiche du catalogue : {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "la fiche de l’appareil ne contient pas de courbe de déclenchement valide",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Fiche de l’appareil (catalogue / TCC) utilisée pour la coupure automatique : {list}",

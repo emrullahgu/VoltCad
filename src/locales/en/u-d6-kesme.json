@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "Motor starting could not be checked: {list}",
   " (katalog kaydı: {dev})": " (catalogue record: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "the device record has no valid tripping curve",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Device record (catalogue / TCC) used for automatic disconnection: {list}",

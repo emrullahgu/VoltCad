@@ -250,8 +250,8 @@ export function panelDialog({ focusPick = false } = {}) {
       r.rows.forEach((row, i) => {
         const c = cells[i]; if (!c) return;
         c.Icell.textContent = row.I == null || (rowDataProblem({ pn, row }) && !(row.I > 0 && !row.InUsed)) ? '—' : fmt(row.I, 1);
-        c.Icell.title = row.eta ? `Pel = P/η = ${fmt(row.P, 2)}/${fmt(row.eta, 2)}${row.etaAssumed ? ' ' + t('(kabul)') : ''} = ${fmt(row.Pel, 2)} kW${row.motor ? t('; Ist ≈ {Ist} A, ani açmama {noTrip} A {cmp} 1,2·Ist', { Ist: fmt(row.motor.Ist, 0), noTrip: fmt(row.motor.noTrip, 0), cmp: row.motor.ok ? '≥' : '<' }) : ''}` : '';
-        c.Icell.style.color = row.motor && !row.motor.ok ? 'var(--danger)' : '';
+        c.Icell.title = row.eta ? `Pel = P/η = ${fmt(row.P, 2)}/${fmt(row.eta, 2)}${row.etaAssumed ? ' ' + t('(kabul)') : ''} = ${fmt(row.Pel, 2)} kW${row.motor?.ok != null ? t('; Ist ≈ {Ist} A, ani açmama {noTrip} A {cmp} 1,2·Ist', { Ist: fmt(row.motor.Ist, 0), noTrip: fmt(row.motor.noTrip, 0), cmp: row.motor.ok ? '≥' : '<' }) : ''}` : '';
+        c.Icell.style.color = row.motor?.ok === false ? 'var(--danger)' : '';
         c.eCell.replaceChildren(row.pct == null ? h('span', { style: UNK, title: t('Kontrol edilemedi') }, '—') : h('span', { class: !(row.lim > 0) ? '' : row.pct <= row.lim + 1e-9 ? 'ok' : 'bad', title: t('Sınır %{lim} ({kind})', { lim: fmt(row.lim, 1), kind: row.virtual ? t('besleme') : KINDS[row.kind] }) }, fmt(row.pct, 2)));
         c.iiIn.style.display = row.mccb ? '' : 'none';
         c.inSel.options[0].textContent = row.sug ? t('oto ({In})', { In: row.sug }) : t('oto');

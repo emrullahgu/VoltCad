@@ -193,6 +193,7 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 | `PNL.CURVETYP` | warning | K / Z eğrisi: ani açma sınırı üretici belgelerindeki en yüksek değer | IEC 60898-1 |
 | `PNL.RCD` / `PNL.RCD30` | error | priz devresinde KAK yok / IΔn > 30 mA | IEC 60364-4-41 411.3.3 |
 | `PNL.MOTOR` | error | ani açmama sınırı < 1,2·Ist | IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In); 125 A üstünde kompakt şalter: 0,8·Ii (IEC 60947-2) |
+| `PNL.MOTORUNK` | unchecked | motor kalkışı denetlenemedi: cihaz kaydında geçerli açma eğrisi yok | IEC 60898-1 ani açma bantları |
 | `PNL.ETA` | warning | motor verimi girilmedi (η kabul) | — |
 | `PNL.KG` | warning | gömülü döşemede kg girilmedi | IEC 60364-5-52 Tablo B.52.18 / B.52.19 |
 | `PNL.MAIN` | error | ana şalter In < talep akımı ya da en büyük tek devre akımı | IEC 60364-4-43 433.1 |

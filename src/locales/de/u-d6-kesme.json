@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "Motoranlauf nicht prüfbar: {list}",
   " (katalog kaydı: {dev})": " (Katalogeintrag: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "der Gerätedatensatz enthält keine gültige Auslösekennlinie",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Für die automatische Abschaltung wurde der Gerätedatensatz (Katalog / TCC) verwendet: {list}",

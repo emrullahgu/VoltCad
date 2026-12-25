@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "モーター始動を検査できませんでした: {list}",
   " (katalog kaydı: {dev})": "（カタログの記録: {dev}）",
   "cihaz kaydında geçerli açma eğrisi yok": "機器の記録に有効な引外し曲線がありません",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "自動遮断に機器の記録（カタログ / TCC）を使用: {list}",

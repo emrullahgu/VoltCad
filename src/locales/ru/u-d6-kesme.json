@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "Пуск двигателя проверить нельзя: {list}",
   " (katalog kaydı: {dev})": " (запись каталога: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "в записи аппарата нет действительной характеристики расцепления",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Для автоматического отключения использована запись аппарата (каталог / TCC): {list}",

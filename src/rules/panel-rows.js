@@ -13,6 +13,7 @@ import { cableConflicts } from '../cabletext.js';
 import { izMissText, typicalCurve, MAGNETIC, CMIN } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
 import { usedDeviceText } from '../selectivity.js';
+import { loopMissText } from './panel-level.js';
 
 /** Çevirmen: arayüz dili; inOutLang içinde belgenin çıktı dili (çevrilen maddeler bu yüzden get ile okunur) */
 let t = tUI;
@@ -167,8 +168,14 @@ export const ROW_RULES = [
   {
     kind: 'motor', code: 'PNL.MOTOR', severity: 'error', get clause() { return t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'); },
     fix: t('D eğrisi, daha büyük In ya da motor koruma şalteri seçin'),
-    when: (x) => !!(x.row.motor && !x.row.motor.ok),
-    text: (x) => (x.row.ownDev || x.row.mccb ? t('Kalkışta açma riski: Ist ≈ {v1} × {v2} = {v3} A; {dev} ani açmama sınırı {v5} A < 1,2·Ist — Ii ayarını girin ya da büyütün', { v1: x.nf(x.row.motor.kst, 1), v2: x.nf(x.row.I, 1), v3: x.nf(x.row.motor.Ist, 0), dev: usedDeviceText(x.row), v5: x.nf(x.row.motor.noTrip, 0) }) : t('Kalkışta açma riski: Ist ≈ {v1} × {v2} = {v3} A; {v4}{InUsed} ani açmama sınırı {v5} A < 1,2·Ist — D eğrisi, daha büyük In veya motor koruma şalteri seçin', { v1: x.nf(x.row.motor.kst, 1), v2: x.nf(x.row.I, 1), v3: x.nf(x.row.motor.Ist, 0), v4: x.row.curve || 'B', InUsed: x.row.InUsed, v5: x.nf(x.row.motor.noTrip, 0) })),
+    when: (x) => x.row.motor?.ok === false,
+    text: (x) => ((x.row.ownDev ? x.row.ownDev.parametric?.model !== 'MCB-60898' : x.row.mccb) ? t('Kalkışta açma riski: Ist ≈ {v1} × {v2} = {v3} A; {dev} ani açmama sınırı {v5} A < 1,2·Ist — Ii ayarını girin ya da büyütün', { v1: x.nf(x.row.motor.kst, 1), v2: x.nf(x.row.I, 1), v3: x.nf(x.row.motor.Ist, 0), dev: usedDeviceText(x.row, t === tOut), v5: x.nf(x.row.motor.noTrip, 0) }) : t('Kalkışta açma riski: Ist ≈ {v1} × {v2} = {v3} A; {v4}{InUsed} ani açmama sınırı {v5} A < 1,2·Ist — D eğrisi, daha büyük In veya motor koruma şalteri seçin', { v1: x.nf(x.row.motor.kst, 1), v2: x.nf(x.row.I, 1), v3: x.nf(x.row.motor.Ist, 0), v4: usedCurve(x.row) || 'B', InUsed: x.row.ownDev?.device.In || x.row.InUsed, v5: x.nf(x.row.motor.noTrip, 0) })),
+  },
+  {
+    kind: 'motorUnk', code: 'PNL.MOTORUNK', severity: 'unchecked', unk: true, get clause() { return t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'); },
+    fix: t('Ani açma sınırlarını üretici verisinden doğrulayın'),
+    when: (x) => !!x.row.motor && x.row.motor.ok == null,
+    text: () => t('Motor kalkışı denetlenemedi: {list}', { list: loopMissText('DEV', t) }),
   },
   {
     kind: 'eta', code: 'PNL.ETA', severity: 'warning', warn: true, clause: '',

@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "无法检查电动机启动：{list}",
   " (katalog kaydı: {dev})": "（目录记录：{dev}）",
   "cihaz kaydında geçerli açma eğrisi yok": "设备记录中没有有效的脱扣曲线",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "自动切断采用了设备记录（目录 / TCC）：{list}",

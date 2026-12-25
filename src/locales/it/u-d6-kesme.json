@@ -1,4 +1,5 @@
 {
+  "Motor kalkışı denetlenemedi: {list}": "Avviamento del motore non verificabile: {list}",
   " (katalog kaydı: {dev})": " (scheda del catalogo: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "la scheda del dispositivo non contiene una curva di intervento valida",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Scheda del dispositivo (catalogo / TCC) usata per l’interruzione automatica: {list}",

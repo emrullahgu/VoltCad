@@ -490,7 +490,7 @@ function shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue
     const a = r0.max.buses.get(n.id), b = r1.max.buses.get(n.id);
     if (!a && !b) continue;
     const pn = n.panel ? byName.get(n.panel) : null;
-    const Icn = pn ? pos(pn.Icn) : null;
+    const Icn = pn && pos(pn.Icn) ? Math.min(+pn.Icn, pos(panelRes?.get?.(pn.name)?.icnDev?.icn) ?? Infinity) : null; // kaydı daha düşük cihaz varsa o (PANO icnStatus)
     const Ik3a = a?.infinite ? null : a?.Ik3 ?? null, Ik3b = b?.infinite ? null : b?.Ik3 ?? null;
     const conv = b?.Ik3conv ?? 0;
     const row = {
