@@ -7,7 +7,7 @@ import {
 } from '../harmonics.js';
 import { linePath } from '../editor.js';
 import { calcInputChanged } from './findings.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, getLang, withOutLang } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
 import { isLightTheme } from '../ui/theme.js';
 
@@ -154,6 +154,8 @@ function formView(st, { onChange, labelW = '45%' }) {
 }
 
 // ---------------- Sonuçlar ----------------
+/** Penceredeki grafikler: arayüz dilinde (dosyaya kaydedilen SVG belge dilinde kalır) */
+const chartNodes = (r, size = {}) => withOutLang(getLang(), () => [spectrumSvg, impedanceSvg].map((f) => svgNode(f(r, { theme: chartTheme(), ...size }))));
 const okSpan = (h, ok, yes = t('UYGUN'), no = t('UYGUN DEĞİL')) => h('span', { class: ok ? 'ok' : 'bad' }, ok ? yes : no);
 export function resultNodes(r) {
   const { h } = getHost();
@@ -247,7 +249,7 @@ registerCalc({
       const r = analyze(st);
       res.replaceChildren(...resultNodes(r));
       if (structural !== false) {
-        charts.replaceChildren(...(r.ok ? [svgNode(spectrumSvg(r, { theme: chartTheme(), width: 420, height: 230 })), svgNode(impedanceSvg(r, { theme: chartTheme(), width: 420, height: 230 }))] : []));
+        charts.replaceChildren(...(r.ok ? chartNodes(r, { width: 420, height: 230 }) : []));
         dl.replaceChildren(r.ok ? downloads(r) : '');
       }
     };
@@ -288,7 +290,7 @@ async function openDialog() {
         const r = analyze(st);
         res.replaceChildren(...resultNodes(r));
         if (structural !== false) {
-          charts.replaceChildren(...(r.ok ? [svgNode(spectrumSvg(r, { theme: chartTheme() })), svgNode(impedanceSvg(r, { theme: chartTheme() }))] : []));
+          charts.replaceChildren(...(r.ok ? chartNodes(r) : []));
           tableBox.replaceChildren(...(r.ok ? [allChk, harmonicTable(r, all)] : []));
           dl.replaceChildren(r.ok ? downloads(r) : '');
         }

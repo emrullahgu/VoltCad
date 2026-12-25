@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { addCatalog, setLang, t } from '../src/i18n.js';
+import { addCatalog, getOutLang, setLang, setOutLang, t } from '../src/i18n.js';
 
 for (const f of fs.readdirSync('src/locales/en')) if (!f.startsWith('_')) addCatalog('en', JSON.parse(fs.readFileSync('src/locales/en/' + f, 'utf8')));
 setLang('en', { storage: null, persist: false });
@@ -33,6 +33,20 @@ test('HARMONIK sonuçları yüzde ve ondalığı arayüz dilinde yazar', () => {
   assert.match(resultNodes(analyze(st)).map(text).join('\n'), /THDv = %[\d,]+ [≤>] %8 \(V ≤ 1,0 kV\)/);
   assert.equal(voltLabel({ label: '1 kV < V ≤ 69 kV' }), '1 kV < V ≤ 69 kV');
   setLang('en', { storage: null, persist: false });
+});
+
+test('HARMONIK penceresindeki grafikler belge Türkçe olsa da arayüz dilindedir', () => {
+  const oldD = globalThis.document, oldP = globalThis.DOMParser;
+  globalThis.document = { documentElement: { dataset: {} }, body: {}, importNode: (n) => n };
+  globalThis.DOMParser = class { parseFromString(s) { return { documentElement: s }; } };
+  try {
+    setOutLang('tr');
+    const s = text(registry.calcs.find((c) => c.key === 'harmonics').render());
+    assert.match(s, /<svg/);
+    assert.match(s, /Ih = [\d.]+ A, [\d.]+% I1/);
+    assert.doesNotMatch(s, /%\d|AŞILDI|spektrumu|mertebesi|empedansı/);
+    assert.equal(getOutLang(), 'tr'); // belge dili yerinde kalır
+  } finally { setOutLang(null); globalThis.document = oldD; globalThis.DOMParser = oldP; }
 });
 
 test('eklentilerde doğrudan yazılmış düğme ve başlık sözcüğü yok', () => {
