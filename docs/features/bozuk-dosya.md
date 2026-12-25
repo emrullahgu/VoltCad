@@ -22,6 +22,12 @@ kayıtları sayılır, okunanlarla karşılaştırılır. Sayı tutmazsa ya da n
 anlaşılır. Bir kayıtta iki tutamaç, adsız tablo kaydı, silinmiş katman tablosu ve yanlış bölümde kalan kayıtlar da böyle yakalanır.
 Metinde bulunamayacak baytlar (sıfır dolu disk sektörü), geçersiz sayı biçimi, sayı taşması ve ilk EOF'tan sonraki kayıtlar da hasar sayılır.
 
+Bir kaydın hasarı ardındakileri götürmesin diye okuyucuya verilen kopyada ayrıca:
+
+* Tam sayı beklenen yerdeki çöp yerine 0 yazılır ve bildirilir. "1.0" ya da "1E2" gibi yazım tam sayıya çevrilir, hasar sayılmaz. Tarama ve
+  çoklu çizginin öğe sayısı okunamıyorsa yalnız o nesne atlanır.
+* Tek harfi bozulmuş alt sınıf adı, model / kâğıt uzayının blok adı ve tanınmayan `$ACADVER` düzeltilir ve bildirilir.
+
 Geçerli ama LibreDWG'nin eksik okuduğu DXF'ler okuyucuya düzeltilmiş bir **kopyayla** verilir, hasar sayılmaz ve özgün metin değişmez:
 yalnız ENTITIES bölümü olan dosya (model uzayı bloğu eklenir), `$DWGCODEPAGE` içermeyen 2007+ dosya (eklenmezse bütün adlar bozuk çözülür
 ve çizim boş açılırdı). Bölüm içindeki 999 açıklamaları okunurken atlanır ve kaydedilen dosyaya yazılmaz. Görsel stil (VISUALSTYLE)

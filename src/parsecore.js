@@ -157,9 +157,9 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
   if (isDxf) buffer = dropBom(buffer);
   // r6 bozuk-dosya: sağlam dosyada baytlar aynen; bozuksa onarılmış KOPYA okunur ve db.damage ile bildirilir (docs/features/bozuk-dosya.md)
-  const origSize = buffer.byteLength, damage = (isDxf ? repairDxf : repairDwg)(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+  const origSize = buffer.byteLength, bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), damage = (isDxf ? repairDxf : repairDwg)(bytes);
   if (damage.status === 'encrypted') throw new Error(N_('Çizim parolayla korunuyor. Parolayı AutoCAD içinde kaldırıp yeniden kaydedin, sonra açın.'));
-  if (damage.status === 'repaired' || damage.binary || (isDxf && damage.bytes.byteLength !== origSize)) { const u = damage.bytes; buffer = u.byteOffset || u.byteLength !== u.buffer.byteLength ? u.slice().buffer : u.buffer; }
+  if (damage.status === 'repaired' || damage.binary || (isDxf && damage.bytes !== bytes)) { const u = damage.bytes; buffer = u.byteOffset || u.byteLength !== u.buffer.byteLength ? u.slice().buffer : u.buffer; }
   const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
   let text = null;
   const tinfo = {};

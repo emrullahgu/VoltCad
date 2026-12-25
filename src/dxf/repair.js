@@ -9,6 +9,8 @@
 // Sağlam dosyada özgün baytların kendisi döner. İkili DXF (AutoCAD Binary DXF) aynı değerlerle metin DXF'e çevrilir.
 // Sınamalar: tests/dxf-repair.test.js · Belge: docs/features/bozuk-dosya.md
 
+import { isUtf8 } from './utf8in.js';
+
 const enc = new TextEncoder();
 const NL = 10, CR = 13, SP = 32, TAB = 9;
 /** Bozulunca atılmayan, okunabilen kısmı tutulan yapı kayıtları (atılırsa ardındaki sağlam içerik sahipsiz kalır) */
@@ -21,6 +23,8 @@ const ENTS = new Set(('3DFACE 3DLINE 3DSOLID ACAD_PROXY_ENTITY ACAD_TABLE ARC AR
   + 'OLEFRAME PDFUNDERLAY PLANESURFACE POINT POINTCLOUD POINTCLOUDEX POLYLINE RAY REGION REPEAT ENDREP REVOLVEDSURFACE RTEXT SECTION SECTIONOBJECT SEQEND SHAPE SOLID SPLINE SURFACE SWEPTSURFACE TEXT TOLERANCE TRACE UNDERLAY VERTEX '
   + 'VIEWPORT WIPEOUT XLINE').split(' '));
 const CODEPAGE = /^(ANSI_\d{3,5}|DOS\d{3}|ISO[-_]?8859[-_]?\d+|UTF-?(8|16)|MACINTOSH|BIG5|KSC5601|JOHAB|GB2312|ASCII|US_ASCII|CP\d+)$/i;
+/** Okunabilen $ACADVER değerleri; ötekilerde LibreDWG hiçbir nesneyi okumaz */
+const VERSIONS = /^AC(1[.]|2[.]|10(0[0-9]|12|14|15|18|21|24|27|32)$)/;
 const markText = (b, s, e) => { let r = ''; for (let i = s; i < e && i < s + 64; i++) r += String.fromCharCode(b[i]); return r.trim(); };
 const upText = (b, s, e) => { let r = ''; for (let i = s; i < e && i < s + 260; i++) r += String.fromCharCode(b[i]); return r.trim().toUpperCase(); };
 /** Bilinen bir varlık adının bir-iki harfi bozulmuş hâli mi (eklenti nesnesinin adı değildir; CLASSES kaydı olmayan eklenti nesnesi olağandır) */
@@ -31,13 +35,18 @@ const nearName = (nm) => {
 /** Nesnenin türünü / yerini belirleyen alt sınıf adları: tek harfi bozulanı LibreDWG tanımaz, nesneyi başka türe ya da bloğa koyar */
 const MARKS = 'AcDbEntity AcDbSymbolTable AcDbSymbolTableRecord AcDbLayerTableRecord AcDbBlockTableRecord AcDbLinetypeTableRecord AcDbTextStyleTableRecord AcDbDimStyleTableRecord AcDbBlockBegin AcDbBlockEnd AcDbLine AcDbCircle AcDbArc AcDbText AcDbMText AcDbPolyline AcDb2dPolyline AcDb3dPolyline AcDbVertex AcDb2dVertex AcDb3dPolylineVertex AcDbFace AcDbTrace AcDbBlockReference AcDbHatch AcDbSpline AcDbEllipse AcDbDimension AcDbViewport'
   .split(' ').map((x) => [...x].map((c) => c.charCodeAt(0)));
+const SPACES = ['*MODEL_SPACE', '*PAPER_SPACE'];
+const oneOff = (k, v) => { if (k.length !== v.length) return false; let d = 0; for (let i = 0; i < k.length; i++) if (k[i] !== v[i]) d++; return d === 1; };
+/** Tek harfi bozulmuş bilinen ad → doğrusu (baytlar), değilse null */
 function badMark(b, s, e) {
   while (s < e && (b[s] === SP || b[s] === TAB)) s++;
   while (e > s && (b[e - 1] === SP || b[e - 1] === TAB)) e--;
-  let near = false;
-  for (const m of MARKS) { if (m.length !== e - s) continue; let d = 0; for (let i = 0; i < m.length && d < 2; i++) if (m[i] !== b[s + i]) d++; if (!d) return false; if (d === 1) near = true; }
+  let near = null;
+  for (const m of MARKS) { if (m.length !== e - s) continue; let d = 0; for (let i = 0; i < m.length && d < 2; i++) if (m[i] !== b[s + i]) d++; if (!d) return null; if (d === 1) near = m; }
   return near;
 }
+/** Geçerli görünen alt sınıf adı (RText: Express Tools yazısı, AcDb ile başlamaz) */
+const MARK = /^(AcDb[A-Za-z0-9]|RText$)/;
 /** Tablo bölümünde görülebilen alt sınıf adları (bölüm eklentilere kapalıdır) */
 const TABLE_MARKS = new Set('AcDbSymbolTable AcDbSymbolTableRecord AcDbDimStyleTable AcDbViewportTableRecord AcDbLinetypeTableRecord AcDbLayerTableRecord AcDbTextStyleTableRecord AcDbViewTableRecord AcDbUCSTableRecord AcDbRegAppTableRecord AcDbDimStyleTableRecord AcDbBlockTableRecord'.split(' '));
 /** Adı zorunlu tablo kayıtları */
@@ -84,12 +93,14 @@ function numOk(b, s, e, integer = false) {
     if (p === e) return digits > 0;
   }
   const token = String.fromCharCode(...b.subarray(s, e));
-  if (integer) return /^[+-]?\d+(?:\.0*)?$/.test(token) && Number.isSafeInteger(Number(token)); // "7.0": kimi programlar tam sayıyı böyle yazar
+  if (integer) return /^[+-]?\d+$/.test(token) && Number.isSafeInteger(Number(token));
   return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+)?$/.test(token) && Number.isFinite(Number(token.replace(/[Dd]/, 'E')));
 }
 
 /** Tam sayı bekleyen kodlar */
-const isInt = (c) => (c >= 60 && c < 100) || (c >= 170 && c < 180) || (c >= 270 && c < 290) || (c >= 370 && c < 390) || (c >= 400 && c < 410) || (c >= 420 && c < 430) || (c >= 440 && c < 460) || (c >= 1060 && c < 1072);
+const isInt = (c) => (c >= 60 && c < 100) || (c >= 160 && c < 180) || (c >= 270 && c < 300) || (c >= 370 && c < 390) || (c >= 400 && c < 410) || (c >= 420 && c < 430) || (c >= 440 && c < 460) || (c >= 1060 && c < 1072);
+/** 160–169 grupları 64 bittir: JavaScript'in tam gösteremediği büyük değer de geçerlidir, baytlarına dokunulmaz */
+const intOk = (b, s, e, code) => numOk(b, s, e, true) || (code >= 160 && code < 170 && /^[+-]?\d{1,20}$/.test(markText(b, s, e)));
 /** Metin DXF'te bulunamayacak baytlar: denetim karakterleri (sekme, satır sonu, Ctrl-Z dışında), DEL ve art arda dört 0xFF (boş disk sektörü) */
 export function hasJunk(b) {
   let ff = 0;
@@ -119,13 +130,13 @@ export function repairDxfText(b) {
   let ls = 0, le = 0, ln = 0, ended = true;
   const line = (p) => { if (p >= n) return false; const i = b.indexOf(NL, p); ended = i >= 0; le = i < 0 ? n : i; ln = i < 0 ? n : i + 1; ls = p; if (le > ls && b[le - 1] === CR) le--; return true; };
   /** Biten nesnenin denetimi: shape (SHAPE kaydı), got (görülen kodlar), alien (başka türün alt sınıfı ya da ikinci tutamaç) */
-  let last = 0, stuck = false; // stuck: LibreDWG'yi sonsuz döngüye sokan kayıt
+  let last = 0, stuck = false; // stuck: LibreDWG'yi sonsuz döngüye sokan ya da ardındakileri okutmayan kayıt
   let shape = null; const got = new Set(); let alien = false, app = false;
   /** Biten kaydın genel denetimi: own (kendi tutamacı: 5 sayısı), named (ad görüldü), odd nesne adı (strange). İki tutamaç = arada silinen baytlar iki kaydı birleştirmiş */
-  let own = 0, named = true, strange = false;
+  let own = 0, named = true, strange = false, marks = 0; // marks: kayıttaki 100 grubu sayısı
   const checkShape = () => {
     if ((own > 1 && rec !== 'DIMSTYLE') || !named || (strange && !own && recNames.size)) odd++;
-    own = 0; named = true; strange = false;
+    own = 0; named = true; strange = false; marks = 0;
     if (shape && (alien || shape[1].some((c) => !got.has(c)))) odd++; shape = null; };
   const parts = []; let keep = 0, edits = 0; // [keep, …) henüz yazılmamış sağlam aralık; edits: hasar yüzünden yapılan değişiklik
   const cut = (from, to) => { edits++; if (from > keep) parts.push(b.subarray(keep, from)); keep = Math.max(keep, to); };
@@ -134,7 +145,7 @@ export function repairDxfText(b) {
   const cutRec = (to) => { parts.length = recParts; keep = recKeep; cut(recAt, to); dropped++; if (recBad) { badNumbers--; recBad = false; } };
   const add = (at2, s) => { cut(at2, at2); parts.push(enc.encode(s)); };
   let sec = '', table = false, block = false, poly = false, rec = '', recAt = at, recBad = false, wantSec = false, eof = false;
-  let dropped = 0, badNumbers = 0, truncated = false, resync = 0, closed = 0, odd = 0, codepage = false, layerRec = false; const classes = new Set(), recNames = new Set(), blkNames = new Set();
+  let dropped = 0, badNumbers = 0, truncated = false, resync = 0, closed = 0, odd = 0, codepage = false, layerRec = false, acad = false, verAt = -1, anyMark = false, modern = false; const classes = new Set(), recNames = new Set(), blkNames = new Set();
   const closeTo = (p, what) => { // açık kalan yapıları kapat (kapanış kaydı bozuk bölgede kalmış)
     let s = '';
     if (poly) { s += '  0\r\nSEQEND\r\n'; poly = false; }
@@ -210,29 +221,43 @@ export function repairDxfText(b) {
     if (shape && !app) { // XDATA'dan önce
       if (code >= 1000) app = true;
       else if (code === 5 && got.has(5)) alien = true;
-      else if (code === 100) { const m = markText(b, s2, e2); if (m !== 'AcDbEntity' && !shape[0].split(' ').includes(m)) alien = true; }
+      else if (code === 100) { const f = badMark(b, s2, e2), m = f ? String.fromCharCode(...f) : markText(b, s2, e2); if (m !== 'AcDbEntity' && !shape[0].split(' ').includes(m)) alien = true; }
       got.add(code);
     }
     if (wantSec) { if (code === 2) sec = nameOf(b, s2, e2) || '?'; if (!SECTIONS.has(sec)) odd++; wantSec = false; }
     else if (isHandle(code)) { if (!hexOk(b, s2, e2) && sec !== 'HEADER') odd++; }
-    else if (code === 2 && ((rec === 'BLOCK_RECORD' && sec === 'TABLES') || (rec === 'BLOCK' && sec === 'BLOCKS'))) (rec === 'BLOCK' ? blkNames : recNames).add(upText(b, s2, e2));
-    else if (code === 100) { if (sec === 'TABLES' ? !TABLE_MARKS.has(markText(b, s2, e2)) : sec !== 'OBJECTS' && badMark(b, s2, e2)) odd++; }
+    else if (code === 2 && ((rec === 'BLOCK_RECORD' && sec === 'TABLES') || (rec === 'BLOCK' && sec === 'BLOCKS'))) {
+      let nm = upText(b, s2, e2);
+      const sp = rec === 'BLOCK' && !recNames.has(nm) ? SPACES.find((k) => recNames.has(k) && oneOff(k, nm)) : null; // uzay bloğunun tek harfi bozuk: bütün çizim sıradan bir bloğa düşüyordu
+      if (sp) { odd++; cut(s2, e2); parts.push(enc.encode(sp === SPACES[0] ? '*Model_Space' : '*Paper_Space')); nm = sp; }
+      (rec === 'BLOCK' ? blkNames : recNames).add(nm);
+    }
+    else if (code === 100) { // tanınmayan adda LibreDWG ardındaki nesneleri de atlar: tek harfi bozulan düzeltilir, basit nesnede okunamayanın kaydı çıkarılır
+      let fix = sec === 'OBJECTS' ? null : badMark(b, s2, e2);
+      const known = (sec === 'ENTITIES' || sec === 'BLOCKS') && ENTS.has(rec) && !classes.has(rec) && !app;
+      if (known && !marks++ && !fix && !MARK.test(markText(b, s2, e2))) fix = MARKS[0]; // varlığın ilk alt sınıfı budur
+      if (marks) anyMark = true;
+      if (fix) { odd++; cut(s2, e2); parts.push(Uint8Array.from(fix)); } else if (sec === 'TABLES') { if (!TABLE_MARKS.has(markText(b, s2, e2))) odd++; } else if (known && !STRUCT.has(rec) && !MARK.test(markText(b, s2, e2))) stuck = true; }
     else if (sec === 'HEADER' && code === 9) {
-      const v = upText(b, s2, e2), K = '$DWGCODEPAGE'; codepage = v === K;
+      const v = upText(b, s2, e2), K = '$DWGCODEPAGE'; codepage = v === K; acad = v === '$ACADVER'; if (v === '$CMATERIAL') modern = true; // R2007+
       if (!codepage && v.length === 12) { let d = 0; for (let i = 0; i < 12; i++) if (v[i] !== K[i]) d++; if (d === 1) { odd++; cut(s2, e2); parts.push(enc.encode(K)); codepage = true; } }
     }
+    else if (acad && code === 1) { acad = false; if (!VERSIONS.test(upText(b, s2, e2))) { odd++; cut(s2, e2); verAt = parts.length; parts.push(MARKS[0]); } } // sürüm dosya bitince belirlenir
     else if (codepage && code === 3) { // tanınmayan kod sayfasıyla LibreDWG bütün adları bozuk çözer
       codepage = false; if (!CODEPAGE.test(upText(b, s2, e2))) { odd++; cut(s2, e2); parts.push(enc.encode('ANSI_1254')); }
     } else if (code === 1 && rec === 'CLASS') classes.add(nameOf(b, s2, e2));
-    else if (isInt(code) && e2 > s2) {
-      if (!numOk(b, s2, e2, true)) odd++; // LibreDWG 0 okur (renk, bayrak, sayı)
-      else { const p = b.subarray(s2, e2).indexOf(46); if (p >= 0) { cut(s2 + p, e2); edits--; } } // "7.0" → "7": hasar değil, ama LibreDWG o nesneyi atlıyor
+    else if (isInt(code) && !intOk(b, s2, e2, code)) { // LibreDWG tam sayı olmayan değerde durur, ardındaki her şey kaybolurdu
+      const x = numOk(b, s2, e2) ? Number(markText(b, s2, e2).replace(/[Dd]/, 'E')) : NaN, whole = Number.isSafeInteger(x);
+      cut(s2, e2); parts.push(enc.encode(whole ? String(x) : '0'));
+      if (whole) edits--; // "7.0", "1E2" (başka programların yazımı): değer aynı, hasar değil
+      else { if (!recBad) { badNumbers++; recBad = true; } if (rec === 'HATCH' || rec === 'MLINE') stuck = true; } // öğe sayısı bozuk: LibreDWG ardındaki nesneleri de atlar
     }
     else if (isReal(code) && !numOk(b, s2, e2)) { // okunamayan sayı: 0 yazılır (LibreDWG burada okumayı bırakıyordu), nesne "geometrisi hatalı" sayılır
       cut(s2, e2); parts.push(enc.encode('0.0')); if (!recBad) { badNumbers++; recBad = true; }
     }
   }
   if (eof) checkShape();
+  if (verAt >= 0) parts[verAt] = enc.encode(!anyMark ? 'AC1009' : modern || isUtf8(b) ? 'AC1027' : 'AC1015');
   if (!odd && hasJunk(b)) odd++;
   if (recNames.size && !layerRec) odd++; // R13+ dosyada en az "0" katmanı bulunur: katman tablosu silinmiş
   if (recNames.size) for (const k of blkNames) if (!recNames.has(k)) { odd++; break; } // blok ile tablo kaydının adı tutmuyor: içerik yanlış bloğa düşer

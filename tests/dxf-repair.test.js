@@ -202,6 +202,45 @@ test('derecesi bozulmuş eğri bütün çizimi açılamaz yapmaz: yalnız o nesn
   assert.deepEqual(d.warnings.filter((w) => w.code === 'badEntity'), [{ code: 'badEntity', n: 1 }]);
 });
 
+// ---- ikinci inceleme
+const rows = (s) => s.split(/\r?\n/);
+const addVal = (s, code, v) => { const L = rows(s), i = L.indexOf('AcDbEntity', L.indexOf('ENTITIES')); L.splice(i + 1, 0, code, v); return L.join('\r\n'); };
+
+test('tam sayı bekleyen yerde "1.0" ya da çöp: ardındaki nesneler kaybolmaz', () => {
+  for (const [code, v, bad] of [['62', '1.0', 0], ['62', '1E2', 0], ['370', '25.', 0], ['62', 'x', 1], ['62', '', 1], ['420', '1.5', 1]]) {
+    const d = open(enc(addVal(FULL, code, v)));
+    assert.equal(d.entities.length, N, code + '=' + v);
+    assert.equal(d.damage?.badNumbers || 0, bad, code + '=' + v);
+    if (v === '1E2') assert.equal(d.entities[0].colorIndex, 100);
+  }
+});
+
+test('64 bitlik büyük tam sayı (160) ve RText alt sınıfı sağlamdır: baytlara dokunulmaz', () => {
+  for (const [code, v] of [['160', '9223372036854775807'], ['162', '-9007199254740993']]) { const b = enc(addVal(FULL, code, v)), r = repairDxf(b); assert.equal(r.bytes, b); assert.equal(r.odd, 0); }
+  const rt = enc(FULL.replace(/(\n\s*0\r?\nENDSEC\r?\n\s*0\r?\nSECTION\r?\n\s*2\r?\nOBJECTS)/, '\n  0\nRTEXT\n  5\nABC1\n100\nAcDbEntity\n  8\n0\n100\nRText\n 10\n1\n 20\n1\n 40\n2\n  1\nx$1'));
+  const r = repairDxf(rt); assert.ok(dec(rt).includes('RText')); assert.equal(r.bytes, rt); assert.equal(r.dropped, 0);
+});
+
+const sampleText = (n) => fs.readFileSync(new URL('../samples/' + n, import.meta.url), 'latin1');
+const layoutOf = (d) => d.blocks.map((b) => b.name + ':' + b.entities.length).join();
+test('bozuk alt sınıf adı, blok adı, sürüm: yalnız o kayıt etkilenir', () => {
+  const src = sampleText('example_2000.dxf'), total = 65;
+  const at = (rec, code, v, nth = 0) => {
+    const L = rows(src); let i = L.indexOf('ENTITIES');
+    for (; i < L.length; i++) if (L[i] === rec && L[i - 1].trim() === '0') break;
+    for (let k = 0; ; i += 2) if (L[i + 1].trim() === code && k++ === nth) break;
+    L[i + 2] = v; return open(enc(L.join('\r\n')));
+  };
+  for (const rec of ['SEQEND', 'LINE', 'RAY', 'HATCH', 'MLINE', 'SPLINE']) { const d = at(rec, '100', '#§'); assert.equal(d.entities.length, total, rec); assert.ok(d.damage, rec); }
+  assert.equal(at('LINE', '100', 'AcDbLinf', 1).entities.length, total);
+  assert.equal(at('LINE', '100', '?', 1).entities.length, total - 1);
+  assert.equal(at('HATCH', '91', 'abc').entities.length, total - 1);
+  const want = layoutOf(open(enc(src)));
+  for (const s of [src.replace(/(\$ACADVER\s+1\s+)AC1015/, '$1AC1#15'), src.replace(/(AcDbBlockBegin\s+2\s+)\*Model_Space/i, '$1*Mod#l_Space')]) {
+    assert.notEqual(s, src); const d = open(enc(s)); assert.equal(layoutOf(d), want); assert.ok(d.damage);
+  }
+});
+
 test('R2007+ DXF: tek bozuk bayt öteki Türkçe yazıları bozmaz ve bildirilir; ANSI baytlı dosya yine kod sayfasıyla', () => {
   const file = (ver) => ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', ver, '9', '$DWGCODEPAGE', '3', 'ANSI_1254', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', ...['Aydınlatma ğüşİ', 'Çığ'].flatMap((x) => ['0', 'TEXT', '8', 'Işık', '10', '1', '20', '1', '40', '2', '1', x]), '0', 'ENDSEC', '0', 'EOF', ''].join('\r\n');
   const b = Buffer.from(file('AC1027'), 'utf8'), clean = open(new Uint8Array(b)); b[b.lastIndexOf(Buffer.from('ğ'))] = 0xFF;
