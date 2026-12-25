@@ -107,9 +107,10 @@ export function hatchLoops(e) {
   const st = +e.hatchStyle || 0;
   const idx = loops.map((_, i) => i).filter((i) => !st || depth[i] < (st === 2 ? 1 : 2));
   if (crossing) {
-    let acc = [];
-    for (const i of idx) acc = acc.length ? combineLoops(acc, [loops[i]], OPS.XOR) : [loops[i]];
-    return acc;
+    // XOR birleşmelidir: ikişer ikişer birleştirilir (sırayla eklemek yüzlerce bitişik odada karesel yavaştır)
+    let L = idx.map((i) => [loops[i]]);
+    while (L.length > 1) L = L.reduce((r, x, k) => { if (k % 2) { const p = r.pop(); r.push(!p.length ? x : !x.length ? p : combineLoops(p, x, OPS.XOR)); } else r.push(x); return r; }, []);
+    return L[0] || [];
   }
   return idx.map((i) => depth[i] % 2 ? reverseLoop(loops[i]) : loops[i]);
 }

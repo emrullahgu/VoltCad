@@ -187,6 +187,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
   const patternNameOf = (s) => { const raw = String(s).trim(); return [raw, raw.toLocaleUpperCase('tr-TR'), up(raw)].find((k) => k.toUpperCase() === '_USER' || lookup(k)) || raw; };
   const tool = {
     prompt: '',
+    refresh, // T / AS / AD seçenekleri istemi baştan kurar (eski ipucu metni kalmaz)
     onPoint(p) {
       if (phase) return;
       clearHover();

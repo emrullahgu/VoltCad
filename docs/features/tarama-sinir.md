@@ -24,7 +24,7 @@ Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yayl�
 - **AutoCAD'den gelen ilişkili tarama** (DWG ve DXF): sınır nesnesi düzenlenince tarama aynı geri alma adımında güncellenir. Kaydederken ilişki AutoCAD'in kendi kodlarıyla yazılır (71 = 1, 97/330 ve sınır nesnesinde tepki kaydı). Dosyadaki sınır, taramanın alanıyla uyuşmuyorsa ilişki kurulmaz ve mesajla bildirilir.
 - **Çıktı** (PDF, SVG, R12 DXF): tarama yarım kalmaz ve kaybolmaz. Kâğıtta 0,05 mm'den sık desen 0,2 mm aralığa seyreltilir; parça bütçesi aşılırsa önce kesikler düz çizgi olur, sonra çizgiler seyrelir. Pafta penceresinde yalnız görünen bölüm hesaplanır. SVG'de desen çizgileri ve gradyan yazılır.
 - **Çok büyük taramada ince desen**: yakınlaşınca desen görünen bölgede çizilir (eskiden saydam dolgu kalırdı).
-- **PATLAT (EXPLODE)**: desen çizgilere, desendeki noktalar nokta nesnesine ayrılır; dolu ve gradyan tarama sınırına ayrılır. 200 000'den çok parça çıkaracak tarama patlatılmaz, olduğu gibi kalır.
+- **PATLAT (EXPLODE)**: desen çizgilere, desendeki noktalar nokta nesnesine ayrılır; dolu ve gradyan tarama sınırına ayrılır. 200 000'den çok parça çıkaracak tarama patlatılmaz, olduğu gibi kalır; neden ve çözüm (ölçeği büyütme) bildirilir.
 
 ## Komutlar
 | Komut | Ne yapar |

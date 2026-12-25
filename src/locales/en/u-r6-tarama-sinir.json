@@ -33,5 +33,12 @@
   "Seçilen nesneler kapalı bir alan oluşturmuyor": "The selected objects do not enclose an area",
   "TARAMA — Sınır nesnelerini seçin, ardından Enter (Esc: vazgeç)": "HATCH — Select the boundary objects, then press Enter (Esc: cancel)",
   " · S=Nesne seç": " · S=Select objects",
-  "Taramada çok fazla nesne var — yalnız kesici kenarları seçip tekrar deneyin": "Too many objects in the hatch — select only the cutting edges and try again"
+  "Taramada çok fazla nesne var — yalnız kesici kenarları seçip tekrar deneyin": "Too many objects in the hatch — select only the cutting edges and try again",
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "one": "{n} hatch was not exploded: the pattern is too dense (at most 200,000 pieces); increase the pattern scale with HATCHEDIT",
+    "other": "{n} hatches were not exploded: the pattern is too dense (at most 200,000 pieces); increase the pattern scale with HATCHEDIT"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "SUBTRACT — First select the regions to subtract from (to keep), then press Enter (Esc: cancel)",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "UNION — Select the regions to unite, then press Enter (Esc: cancel)",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "INTERSECT — Select the regions to intersect, then press Enter (Esc: cancel)"
 }
