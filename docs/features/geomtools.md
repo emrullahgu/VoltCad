@@ -1,6 +1,6 @@
 # Geometri araçları: BOUNDARY, WIPEOUT, MEASUREGEOM, gelişmiş MATCHPROP
 
-Kod: `src/boundtools.js`, `src/wipeout.js`, `src/measuregeom.js`, `src/matchprop.js` (saf hesap) · `src/ext/geomtools.js` (komutlar, kaplama, iletişim kutusu) · testler `tests/geomtools*.test.js`. Menü: **Araçlar ▾**.
+Kod: `src/boundtools.js`, `src/wipeout.js`, `src/measuregeom.js`, `src/matchprop.js` (saf hesap) · `src/ext/geomtools.js` (komutlar, kaplama, iletişim kutusu) · testler `tests/geomtools*.test.js`. Menü: BOUNDARY ve WIPEOUT **Çiz**, MEASUREGEOM **Araçlar → Ölç ve sorgula**, MATCHPROP **Değiştir** altındadır.
 
 ## Komutlar
 - **BO / BOUNDARY / SINIR** — iç noktaya tıklayın, bölge yeşil önizlenir; Enter ile kapalı LWPOLYLINE(ler) geçerli katmanda oluşur. `A` ada algılama AÇIK/KAPALI (açıkken iç kapalı halkalar — kolon, şaft — ayrı polyline olur ve net alandan düşülür), `G` son seçimi geri alır, `T` boşluk toleransı (HPGAPTOL, bkz. `gaptol.md`). Ekrandaki çizimden yay/daire parçaları bulge'lı yay olarak geri kazanılır (daire → 2 yarım yay). Model ve pafta (kâğıt alanı) sekmesinde çalışır; paftada yalnız kâğıt alanı nesneleri sınır sayılır.

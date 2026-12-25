@@ -5,7 +5,7 @@
 Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §3.5 ve §8.1 Ü4.6.
 
 ## Kullanım
-`PUBLISH` ya da `YAYINLA` yazın (Dışa aktar menüsünde de "Yayınla (PUBLISH)"). Diyalog:
+`PUBLISH` ya da `YAYINLA` yazın (**Dosya** menüsünde de "Yayınla: tüm paftalar tek PDF…"). Diyalog:
 
 - **Sayfa listesi.** Açılışta geçerli çizimin paftaları gelir (pafta yoksa Model). "Sayfa eklerken Model'i de ekle" işaretliyse Model de eklenir (AutoCAD *Include model when adding sheets*). "Çizim ekle…" başka bir DWG/DXF dosyasını açmadan okur ve sayfalarını listeye ekler; geçerli çizim değişmez. Masaüstünde eklenen çizimler her yayında diskten yeniden okunur (kayıtlı son hâl basılır); okunamazsa eklendiği andaki hâli uyarıyla basılır. Web sürümü diske yeniden erişemez: dosya değiştiyse yeniden ekleyin. Eklenen çizimin dış referansları kendi klasörüne göre yüklenir, bulunamayanlar bildirilir. Aynı adlı iki çizim PDF'te "plan" ve "plan (2)" olarak ayrılır.
 - **Sıra.** ↑ / ↓ düğmeleri; PDF'teki sayfa sırası listedeki sıradır. × listeden çıkarır, onay kutusu sayfayı bu yayından dışarıda bırakır.
@@ -39,7 +39,7 @@ Helvetica kodlaması Türkçe karakterleri zaten doğru basar (cp1254 + `/Differ
 ## Geliştirici notları
 - `plotPdf` / `plotPdfMulti` sayfa seçenekleri (hepsi isteğe bağlı; verilmezse çıktı eskisiyle bayt bayt aynıdır): `ocg`, `ocgGroup`, `transparency`, `images`, `resolveImage(src, prim)`, `font` (`EmbeddedFont`), `fontMode` (`'auto'|'always'`), `skipLayer(layer, doc)`.
 - `buildPdf` ek girdileri: `pages[i].ocgs`, `pages[i].extG`, `opts.fonts`, `opts.meta`. OCG kullanılınca dosya PDF 1.5 olur.
-- Eklenti kancaları (`src/ext-api.js`): `registerPdfImageResolver(async (src, prim) => {w, h, rgb|rgba|jpeg} | null)` — ör. OLE2FRAME önizleme bitmap'ini `img` ilkeline bağlayan modül; `registerPdfPrimEmitter(type, fn)` — eklentinin özel ilkel türü için PDF işleçleri; `registerPublishSource({id, label, sheets(host)})` — diyaloğa ek sayfa kaynağı (ör. çoklu çizim sekmesi gelince açık diğer çizimler).
+- Eklenti kancaları (`src/ext-api.js`): `registerPdfImageResolver(async (src, prim) => {w, h, rgb|rgba|jpeg} | null)` — ör. OLE2FRAME önizleme bitmap'ini `img` ilkeline bağlayan modül; `registerPdfPrimEmitter(type, fn)` — eklentinin özel ilkel türü için PDF işleçleri; `registerPublishSource({id, label, sheets(host)})` — diyaloğa ek sayfa kaynağı (ör. sekmelerdeki açık çizimler; şimdilik böyle bir kaynak kayıtlı değildir, açık çizimler de "Çizim ekle…" ile dosyadan eklenir).
 - Saf modüller DOM kullanmaz; testler kendi ürettiği TrueType yazı tipiyle (`tests/_ttf-fixture.js`) ve PNG/JPEG baytlarıyla çalışır.
 
 ## Sınırlamalar
@@ -48,4 +48,4 @@ Helvetica kodlaması Türkçe karakterleri zaten doğru basar (cp1254 + `/Differ
 - DXF 2004 kaydı katmanın çizdirme bayrağını (290), katman saydamlığını (`AcCmTransparency`) ve nesne saydamlığını (440) yazar. DWG R2000'de nesne saydamlığı yoktur.
 - CTB/STB çizim stili tablosu yalnız paftanın sayfa ayarından (PAGESETUP) gelir; yayın listesinin kendi seçeneği renkli / siyah-beyazdır ([plotstyles.md](plotstyles.md)).
 - Arka planda yayınlama, DWF/DWFx çıktısı, şifreli PDF, PDF/A yok.
-- OLE nesneleri: `src/ole/` önizleme bitmap'i `img` ilkeli olarak üretirse kendiliğinden basılır; bu bağlantı OLE biriminde yapılacak.
+- OLE nesneleri önizleme resmiyle basılır (`src/ole/pdfimage.js`). PNG önizleme PDF'e aktarılmaz ([ole](ole.md)).
