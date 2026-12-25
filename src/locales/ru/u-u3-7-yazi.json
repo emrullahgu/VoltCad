@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "Заменить отмеченные совпадения",
   "İşaretlileri değiştir": "Заменить отмеченные",
   "Nesne kilitli katmanda; düzenlenemez": "Объект на заблокированном слое; редактирование невозможно",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Режим рецензирования: текст нельзя редактировать (REVIEW — выход)",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Режим просмотра: текст нельзя редактировать (REVIEW — выход)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "one": "{n} совпадение на заблокированном слое, не заменено",
     "few": "{n} совпадения на заблокированных слоях, не заменены",

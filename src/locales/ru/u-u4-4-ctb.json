@@ -103,7 +103,7 @@
   "Çizgi birleşimi": "Соединение линий",
   "Dolgu": "Заливка",
   "Stil açıklaması": "Описание стиля",
-  "Kalınlık tablosu (mm)": "Таблица весов линий (mm)",
+  "Kalınlık tablosu (mm)": "Таблица весов линий (мм)",
   "Çizime gömülü \"{name}\" tablosu yüklü olan aynı adlı tablodan farklı; bu çizim için \"{newName}\" adıyla eklendi.": "Внедрённая таблица «{name}» отличается от загруженной таблицы с тем же именем; для этого чертежа она добавлена под именем «{newName}».",
   "Tablonun üzerine yazılsın mı?": "Перезаписать таблицу?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "Таблица с именем {name} уже существует. При сохранении она будет заменена.",

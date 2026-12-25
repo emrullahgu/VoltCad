@@ -229,7 +229,7 @@
   "Orta düğme (1: basılı tutup sürükleyince kaydırır, 0: CUI'de atanan eylem)": "Средняя кнопка (1: панорамирование при нажатии и перетаскивании, 0: действие, назначенное в CUI)",
   "Nesneye çift tıklayınca düzenle (0 kapalı, 1 açık)": "Редактировать объект двойным щелчком (0 — выкл., 1 — вкл.)",
   "Hizalama yolları: 0 tam ekran, 1 nesne izleme yolu yalnız imlece kadar, 2 polar yolu gizli, 3 ikisi": "Линии выравнивания: 0 — во весь экран, 1 — линия объектного отслеживания только до курсора, 2 — полярная линия скрыта, 3 — оба варианта",
-  "Varsayılan çizgi kalınlığı (1/100 mm)": "Вес линий по умолчанию (1/100 mm)",
+  "Varsayılan çizgi kalınlığı (1/100 mm)": "Вес линий по умолчанию (1/100 мм)",
   "Çizgi kalınlığının ekrandaki ölçeği (%)": "Масштаб веса линий на экране (%)",
   "Birimsiz blok ve kaynak çizim için varsayılan birim (INSUNITS kodu; 0: birimsiz)": "Единицы по умолчанию для блоков и исходных чертежей без единиц (код INSUNITS; 0: без единиц)",
   "Birimsiz hedef çizim için varsayılan birim (INSUNITS kodu; 0: birimsiz)": "Единицы по умолчанию для целевого чертежа без единиц (код INSUNITS; 0: без единиц)",
