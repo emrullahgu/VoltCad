@@ -35,7 +35,7 @@ import { boxHits, inFill } from './selectgeom.js';
 import * as VPS from './vpsnap.js'; // r6: paftada görünüm penceresinden modele yakalama
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
-import { parseCoord, coordPoint, coordNum } from './cmdline/coord.js';
+import { parseCoord, coordPoint, coordNum, packSpaces } from './cmdline/coord.js';
 import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
 import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
@@ -46,6 +46,7 @@ import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
 import * as CD from './commands/dims.js';
 import { peditTool } from './commands/pedit.js';
+import { markOp, undoLast } from './commands/util.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
@@ -1006,13 +1007,13 @@ export class Editor {
       this.tool = {
         name: 'lispask', picking, prompt, pts: base ? [base] : [], spaces: kind === 'string' && !!spaces, // getstring T: Boşluk metne girer
         base: () => base,
-        onPoint: kind === 'point' ? (p) => done([p[0], p[1], 0]) : null,
+        onPoint: kind === 'point' ? (p) => done([p[0], p[1], p[2] || 0]) : null,
         onValue: (s) => {
           if (kind === 'point') { const p = this.parsePoint(s); if (p) { done([p[0], p[1], p[2] || 0]); return true; } if (allowText) { done(s); return true; } return false; }
           done(s); return true;
         },
         finish: () => done(kind === 'string' ? '' : null),
-        cancel: () => { reject(Object.assign(new Error('*İptal*'), { lispCancel: true })); },
+        cancel: () => { reject(lispCancel()); },
         preview: base ? (ctx, r, c) => linePath(ctx, r, [base, c]) : null,
       };
       this.app.prompt(prompt);
@@ -1021,12 +1022,13 @@ export class Editor {
     });
   }
 
-  askSelection(prompt) {
-    return new Promise((resolve) => {
+  /** strict (LISP ssget): yeni komut seçimin yerini alırsa iptal hatası atılır, program sürmez; yoksa undefined döner (Esc: null) — kendi penceresini ya da aracını yeniden açan komut undefined'da açmaz, yeni komutun üstüne binerdi */
+  askSelection(prompt, { strict = false } = {}) {
+    return new Promise((resolve, reject) => {
       this.cancel(true);
       // Ü3.1: her istem yeni küme kurar (önceki istemin seçimi enter()'da bırakılır); komuttan önce yapılmış seçim PICKFIRST 1 ise ilk isteme girer
       if (!SYSVARS.get('PICKFIRST')) SEL.clearSelection(this);
-      this.lispSelect = { resolve, prompt }; // prompt: şeffaf komuttan dönünce yeniden gösterilir (Ü1.3)
+      this.lispSelect = { resolve, prompt, replaced: strict ? () => reject(lispCancel()) : () => resolve(undefined) }; // prompt: şeffaf komuttan dönünce yeniden gösterilir (Ü1.3)
       SO.begin(this); // Ü3.2
     });
   }
@@ -1107,8 +1109,9 @@ export class Editor {
     this.hoverCycle = null;
     if (!this._transRun) this._selCmd = false;
     SO.abort(this);
-    if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
-    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); if (!this._transRun) endCommandUndo(this); }
+    if (this.lispSelect) { const l = this.lispSelect; this.lispSelect = null; if (silent) l.replaced(); else l.resolve(null); } // askıda kalırsa yeni komutun Enter'ını yutardı
+    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
+    if (!this._transRun) endCommandUndo(this); // şeffaf komut yığını boşaltıldıysa araç zaten null'dur; dış komutun grubu yine kapanır
     this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
     this.inputLock = null; // Ü1.5: açı geçersiz kılma / DYN kilitleri
@@ -1192,7 +1195,10 @@ export class Editor {
       // ya da ÇİZGİ'de "E" seçili nesneleri silmemeli). Komut değiştirmek için önce Esc.
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str)) {
         // girdi beklemeyen edilgen araçta (KAYDIR) yazılan komut çalışır
-        if (!this.tool.onPoint && !this.tool.onValue && COMMANDS[str.toUpperCase()]) { this.run(str); return; }
+        if (!this.tool.onPoint && !this.tool.onValue && COMMANDS[str.toUpperCase()]) {
+          if (this.transStack?.length) { this.finishTool(); this.input(str); return; } // şeffaf KAYDIR biter, girdi dış komutun istemine gider (U yalnız onun son adımını alır)
+          this.run(str); return;
+        }
         if (this.tool.onPoint) { this.app.message(t('Nokta ya da seçenek anahtar sözcüğü gerekli.'), true); return; }
       }
       this.app.message(t('Geçersiz giriş: {input}', { input: str }));
@@ -1221,7 +1227,8 @@ export class Editor {
   parsePoint(str) {
     str = this.unitPoint(str);
     // Söz dizimi: src/cmdline/coord.js. Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında)
-    const s = str.replace(/\s+/g, '');
+    const s = packSpaces(str);
+    if (s == null) return null; // "1 2" 12 değildir
     const base = this.ptTool ? this.tool.base?.() : this.selWin?.a ?? SO.methodOf(this)?.pts?.at(-1); // Ü3.1: seçim penceresinde @ ilk köşeye göre
     const c = parseCoord(s);
     if (c) return coordPoint(c, { base: base || this.lastPoint, rot: (v) => this.rotU(v), toW: (u) => this.toW(u) }); // taban yoksa @ LASTPOINT'e göre (AutoCAD)
@@ -1511,17 +1518,18 @@ const TOOLS = {
         refAngle();
       },
     }); };
+    const apart = (p, q) => { const ok = Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-9; if (!ok) ed.app.message(i18n.t('Noktalar çakışık'), true); return ok; }; // yön vermez: ikinci nokta yeniden sorulur
     const refAngle = () => { t.ref = 'ref'; askPrompt(ed, t, i18n.t('Referans açıyı belirtin'), {
       title: ttl(), inputKind: 'angle', points: true, default: 0,
       onValue: (d) => { t.refAng = (d * Math.PI) / 180; newAngle(); },
-      onPoint: (p) => { t.refPts = [p]; t.ref = 'pick2'; askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { title: ttl(), onPoint: (q) => { t.refAng = ang(p, q); newAngle(); } }); },
+      onPoint: (p) => { t.refPts = [p]; t.ref = 'pick2'; askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { title: ttl(), onPoint: (q) => { if (apart(p, q)) { t.refAng = ang(p, q); newAngle(); } } }); },
     }); };
     const newAngle = () => { t.ref = 'new'; askPrompt(ed, t, i18n.t('Yeni açıyı belirtin'), {
       title: ttl(), keywords: [KW.points], inputKind: 'angle', points: true, default: 0,
       onValue: (d) => apply((d * Math.PI) / 180 - t.refAng),
       onPoint: (p) => apply(ang(t.pts[0], p) - t.refAng),
       onKeyword: () => { t.ref = 'pts1'; askPrompt(ed, t, i18n.t('İlk noktayı belirtin'), { title: ttl(), onPoint: (p) => {
-        t.newPts = [p]; t.ref = 'pts2'; askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { title: ttl(), onPoint: (q) => apply(ang(p, q) - t.refAng) });
+        t.newPts = [p]; t.ref = 'pts2'; askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { title: ttl(), onPoint: (q) => { if (apart(p, q)) apply(ang(p, q) - t.refAng); } });
       } }); },
     }); };
     return promptTool(ed, {
@@ -1672,7 +1680,8 @@ const TOOLS = {
       make(p0, widthWorld) {
         const im = t.img;
         const k = widthWorld / im.w;
-        return { type: 'IMAGE', ...ed.newEntityProps(), _src: im.src, position: { x: p0[0], y: p0[1], z: 0 }, uPixel: { x: k, y: 0, z: 0 }, vPixel: { x: 0, y: k, z: 0 }, imageSize: { x: im.w, y: im.h }, _opacity: 0.6, _name: im.name };
+        if (!ed.doc.layers.has('ALTLIK')) { ed.doc.addLayer('ALTLIK', '#808080'); ed.app.onLayers?.(); }
+        return { type: 'IMAGE', ...ed.newEntityProps(), layer: 'ALTLIK', _src: im.src, position: { x: p0[0], y: p0[1], z: 0 }, uPixel: { x: k, y: 0, z: 0 }, vPixel: { x: 0, y: k, z: 0 }, imageSize: { x: im.w, y: im.h }, _opacity: 0.6, _name: im.name };
       },
       onPoint(p) {
         if (!t.pts.length) {
@@ -1682,7 +1691,8 @@ const TOOLS = {
           return;
         }
         const w = Math.hypot(p[0] - t.pts[0][0], p[1] - t.pts[0][1]);
-        if (w > 0) ed.doc.addEntities(i18n.t('Resim ekle'), [t.make(t.pts[0], w)]);
+        if (!(w > 0)) { ed.app.message(i18n.t('Değer sıfırdan büyük olmalı.'), true); return; }
+        ed.doc.addEntities(i18n.t('Resim ekle'), [t.make(t.pts[0], w)]);
         ed.finishTool(i18n.t('{name} eklendi — ölçek için SC (referans uzunluk) kullanabilirsiniz', { name: t.img.name }));
       },
       onValue(s) { const v = parseVal(s); if (t.pts.length && v > 0) { ed.doc.addEntities(i18n.t('Resim ekle'), [t.make(t.pts[0], v)]); ed.finishTool(i18n.t("{name} eklendi", { name: t.img.name })); return true; } return false; },
@@ -1930,11 +1940,13 @@ function constraintTool(ed, type) {
   return t;
 }
 
+const lispCancel = () => Object.assign(new Error('*İptal*'), { lispCancel: true });
+
 function symbolTool(ed, name) {
   const sym = SYMBOLS.find((s) => s.name === name) || DYNAMIC_SYMBOLS.find((s) => s.name === name);
   if (DYNAMIC_SYMBOLS.some((s) => s.name === name)) ensureDynamicSymbol(ed.doc, name); else ensureSymbolBlock(ed.doc, name);
   let rot = 0;
-  const label0 = sym?.label || name;
+  const label0 = sym?.label || name, hist = [];
   const t = {
     prompt: (sym ? i18n.t('SEMBOL: {name} — Yerleştirme noktası [A=açı, şu an 0°] (Esc: bitir)', { name: label0 }) : i18n.t('BLOK: {name} — Yerleştirme noktası [A=açı, şu an 0°] (Esc: bitir)', { name: label0 })),
     ent(p) {
@@ -1950,8 +1962,9 @@ function symbolTool(ed, name) {
     onPoint(p) {
       const e = t.ent(p);
       if (!ed.doc.layers.has(e.layer)) { ed.doc.addLayer(e.layer, { 'E-PRIZ': '#ff7f00', 'E-AYDINLATMA': '#ffff00', 'E-PANO': '#ff00ff', 'E-ZAYIF-AKIM': '#00ffff', 'E-TEK-HAT': '#ffffff', 'E-TOPRAKLAMA': '#00ff00' }[e.layer] || '#ffffff'); ed.app.onLayers?.(); }
-      ed.doc.addEntities(i18n.t('Sembol: {name}', { name: label0 }), [e]);
+      hist.push(markOp(ed.doc, ed.doc.addEntities(i18n.t('Sembol: {name}', { name: label0 }), [e])));
     },
+    undoStep() { undoLast(ed, hist, i18n.t('Geri al')); }, // Ctrl+Z: son yerleştirilen sembol
     finish() { ed.finishTool(); },
     preview(ctx, r, c) { previewEntity(ctx, r, ed, t.ent(c)); },
   };

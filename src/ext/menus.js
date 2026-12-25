@@ -7,6 +7,7 @@
 //   PALET_<AD>: her palet için bir komut (ör. PALET_LOADFLOW)
 // Değişkenler: MENUBAR, TOOLTIPS, TOOLTIPDELAY, RIBBONCONTEXTSELECT, RIBBONCONTEXTSELLIM; salt okunur RIBBONSTATE.
 import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, setSysvar, registry, getHost, onActiveDoc } from '../ext-api.js';
+import { runButton } from '../cmdundo.js';
 import { shownCommand } from '../cmdnames.js';
 import { t, tn } from '../i18n.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
@@ -70,7 +71,7 @@ export function runCommand(cmd) {
   toCanvas(false); // komuttan önce: açılan pencere kapanınca odak şerit düğmesine değil çizime döner
   if (busy(ed) && name === 'selall') ed.selectAll(); // "Nesneleri seçin" isteminde Ctrl+A gibi
   else if (busy(ed) && isTransparentName(name)) { runTransparent(ed, "'" + cmd, (w) => ed.resolveTyped(w)); ed.r?.request?.(); } // süren komutu kesmez; ed.input değil: LISP metin istemine yanıt sayılırdı
-  else ed.run(cmd);
+  else runButton(ed, cmd);
   toCanvas(false);
 }
 /** Odağı çizime verir; komutun açtığı pencere ya da palet odağı aldıysa dokunmaz (force: her durumda) */

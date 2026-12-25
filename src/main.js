@@ -58,6 +58,7 @@ import { outLangRow } from './ui/outlang-row.js';
 import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
 import { undoKey } from './cmdundo.js';
+import { isLispLine, giveLispPoint } from './cmdline/lispline.js';
 import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
 import { addLayout } from './layout/list.js';
 import { leaveSpace, recallView, packView, applyView, openedView } from './layout/spaceview.js';
@@ -300,7 +301,7 @@ if (EXT.menu.length) {
   btnExt.classList.add('tb-tools');
   $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: shownCommand(it.kbd), run: () => { it.run(); canvas.focus(); } }))));
 }
-const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => editor.run('U'));
+const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => undoKey(editor));
 const btnRedo = tbtn('redo', '', t('Yinele (Ctrl+Y)'), () => editor.run('redo'));
 $('#editGroup').append(btnUndo, btnRedo);
 
@@ -401,12 +402,12 @@ $('#cmdForm').addEventListener('submit', async (e) => {
   const v = $('#cmdInput').value;
   $('#cmdInput').value = '';
   const s = v.trim();
-  if (s.startsWith('(') || /^![^\s]+$/.test(s)) {
+  if (isLispLine(editor, s)) {
     // AutoCAD gibi: komut satırında LISP ifadesi; etkin araç nokta bekliyorsa sonuç nokta olarak verilir
     try {
       const r = await oneUndo('LISP', () => lisp.evalString(s.startsWith('!') ? s.slice(1) : s));
-      if (editor.tool && Array.isArray(r) && r.length >= 2 && r.every((x) => typeof x === 'number' || typeof x === 'bigint')) editor.tool.onPoint?.([Number(r[0]), Number(r[1])]);
-      else if (editor.tool?.name === 'lispask' && r != null) editor.tool.onValue?.(lispShow(r, true));
+      if (giveLispPoint(editor, r)) return;
+      if (editor.tool?.name === 'lispask' && r != null) editor.tool.onValue?.(lispShow(r, true));
       else lispPrint('\n' + lispShow(r));
     } catch (err) { if (err.lispUser || err.lispCancel) return; lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(t('LISP hatası: {msg}', { msg: err.message }), true); }
     return;
@@ -998,9 +999,7 @@ async function attachImage(name, buffer, ext) {
   }
   if (doc !== target) { toast(t('Başka çizime geçildi; içe aktarma durduruldu.'), true); return; }
   app.pendingImage = { src, w, h: hh, name, pxWorld };
-  if (!doc.layers.has('ALTLIK')) { doc.addLayer('ALTLIK', '#808080'); renderLayers(); }
-  editor.currentLayer = 'ALTLIK';
-  editor.run('imageplace');
+  editor.run('imageplace'); // ALTLIK katmanı resim yerleşince açılır; geçerli katman değişmez
   const cutNote = ' — ' + t('Dosyanın sonu eksik (yarım kopyalanmış olabilir): resmin bir bölümü boş görünebilir.');
   toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) + (cut ? cutNote : '') : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }) + (cut ? cutNote : ''), cut);
 }
@@ -1470,6 +1469,19 @@ app.circuitAssign = async () => {
   if (!res) return;
   for (const [k, v] of res.power) symPower[k] = v;
   saveSymPower();
+  // pano yeri önce sorulur: Esc'te ne semboller ne blok tanımları (ensureAttdefs) değişmiş olur
+  let start = null, pid = null;
+  if (res.route) {
+    start = panelLocation(doc, res.pano);
+    if (!start) {
+      try {
+        const p = await editor.ask('point', t('DEVRE — {pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol {pano} olarak etiketlenir)', { pano: res.pano }));
+        if (!p) return;
+        start = [p[0], p[1]];
+        pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
+      } catch { return; }
+    }
+  }
   // sembollere öznitelik
   const ch = [];
   for (const id of ids) {
@@ -1480,21 +1492,12 @@ app.circuitAssign = async () => {
   }
   const key = circuitKey(res.pano, res.devre);
   if (res.route) {
-    let start = panelLocation(doc, res.pano);
-    if (!start) {
-      try {
-        const p = await editor.ask('point', t('DEVRE — {pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol {pano} olarak etiketlenir)', { pano: res.pano }));
-        if (!p) return;
-        start = [p[0], p[1]];
-        const pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
-        if (pid != null) {
-          const pb = doc.items.get(pid).e, pe = structuredClone(pb);
-          tagPanel(doc, pe, res.pano);
-          // pano sembolünde devre numarası gösterilmez
-          ch.push({ id: pid, before: structuredClone(pb), after: pe });
-          start = insXY(pe);
-        }
-      } catch { return; }
+    if (pid != null) {
+      const pb = doc.items.get(pid).e, pe = structuredClone(pb);
+      tagPanel(doc, pe, res.pano);
+      // pano sembolünde devre numarası gösterilmez
+      ch.push({ id: pid, before: structuredClone(pb), after: pe });
+      start = insXY(pe);
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
     const pnames = panelNames(doc, [res.pano, ...panelProject.list.map((p) => p.name)]), labels = routeLabels(doc, pnames);
@@ -1913,7 +1916,7 @@ const lispHost = {
   alert: (s) => confirmDialog('LISP', s, t('Tamam')),
   getPoint: (prompt, base, ig, allowText, picking) => editor.ask('point', prompt.replace(/^\n+/, ''), base, { picking, allowText: allowText || !!ig?.kw?.length }),
   getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
-  getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
+  getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, ''), { strict: true }),
   get lastPoint() { return editor.lastPoint; }, set lastPoint(v) { editor.lastPoint = v; }, // LASTPOINT: komut satırı, LISP ve betik ortak
   get prevSelection() { return previousIds(editor); }, set prevSelection(v) { savePrevious(editor, v); }, // Ü3.2: komutlarla ortak "Önceki" küme
   breathe: true, // uzun LISP döngüsünde Esc işlenir

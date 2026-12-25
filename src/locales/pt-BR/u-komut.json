@@ -1,0 +1,5 @@
+{
+  "Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.": "Não há nada a desfazer nesta solicitação. Conclua primeiro o comando para desfazer os comandos anteriores.",
+  "Değer gerekli.": "É necessário um valor.",
+  "Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)": "Não foi possível desfazer: o recurso desfazer está desativado (para ativar: UNDO → C → A)"
+}

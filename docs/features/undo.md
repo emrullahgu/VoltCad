@@ -1,6 +1,6 @@
 # Geri alma: bellek bütçesi (UNDOMEM) ve UNDO seçenekleri
 
-**Dosyalar:** `src/undomem.js` (saf mantık: bellek kestirimi, bütçe, BEgin/End, Mark/Back, Control, seçenek ayrıştırma), `src/ext/undo.js` (UNDO / UNDOMEM istemleri, LISP `getvar`/`setvar`), `tests/undomem.test.js`. Çekirdekte küçük kancalar: `document.js` `commit()` (200 adım sınırı yerine `trimUndo`), `cmdengine.js` (LISP/betik `UNDO` seçenekleri), `editor.js` (yazılan `UNDO` seçenekli isteme gider), `main.js` (Ctrl+Z ve araç çubuğu düğmesi tek adımlık `U` çalıştırır).
+**Dosyalar:** `src/undomem.js` (saf mantık: bellek kestirimi, bütçe, BEgin/End, Mark/Back, Control, seçenek ayrıştırma), `src/ext/undo.js` (UNDO / UNDOMEM istemleri, LISP `getvar`/`setvar`), `tests/undomem.test.js`. Çekirdekte küçük kancalar: `document.js` `commit()` (200 adım sınırı yerine `trimUndo`), `cmdengine.js` (LISP/betik `UNDO` seçenekleri), `editor.js` (yazılan `UNDO` seçenekli isteme gider), `main.js` (Ctrl+Z, araç çubuğu, menü ve dokunmatik düğmeler `undoKey` çağırır: `src/cmdundo.js`).
 
 ## Ne değişti
 - **200 adım sınırı kalktı.** Geri alma geçmişi artık adım sayısıyla değil, **bellek bütçesiyle** sınırlıdır (varsayılan **256 MB**). Bütçe aşılmadıkça hiçbir adım atılmaz; 650 adımlık bir oturum baştan sona geri alınır ve yinelenir (test edildi).
@@ -8,6 +8,9 @@
 - Geri al / yinele anlamı değişmedi: aynı adım nesneleri, aynı sıra; yeni bir işlem yinele yığınını boşaltır.
 - **Bir komut = bir adım** (`src/cmdundo.js`): on parçalı ÇİZGİ, yinelenen ÖTELE / KOPYALA / KIRP tek `U` ile geri alınır; betikte ve LISP `command` çağrısında da öyledir. Komut sürerken adımlar ayrıdır: komutun **Geri al** seçeneği ve **Ctrl+Z** yalnız son adımı alır. Esc ile kesilen komut da tek adımdır. Komut sürerken pafta/çizim değişirse yalnız başladığı belgedeki adımlar birleşir.
 - `UNDO` komutu AutoCAD'deki gibi seçenek sorar; `U`, **Ctrl+Z** ve araç çubuğundaki düğme tek adım geri alır (eskisi gibi).
+- **Komut sürerken Ctrl+Z ve Geri al düğmeleri** etkin isteme `_U` yazmak gibidir: seçim isteminde son seçimi, komutun Geri al seçeneği varsa son adımı alır. Geri alınacak adım yoksa yalnız ileti verilir; önceki çizime dokunulmaz, komut kesilmez. Şeffaf KAYDIR (`'P`) sürerken basılırsa KAYDIR biter, dış komutun son adımı alınır. Seçeneği istem API'siyle vermeyen araç `undoStep()` tanımlar (false: adım yok). `tests/komut-istem-tablosu.test.js` bunu bütün komutlarda sınar.
+- **Denetim Bir** sınırı süren komutun parçalarını atmaz; komut bitince uygulanır (son adım bütün komutu kapsar). **Denetim Hiçbiri** iken komut içi Geri al, eklenen nesneleri siler; yapılamıyorsa nedenini söyler.
+- `UNDO` sayısı 1 ya da daha büyük tam sayıdır; `.2`, `0`, `-1` reddedilir, istem açık kalır.
 
 ## Komutlar
 | Komut | İş |

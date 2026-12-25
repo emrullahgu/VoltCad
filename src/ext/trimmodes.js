@@ -11,6 +11,7 @@ import { linePath, newId, previewEntity } from '../editor.js';
 import { TRIM_TYPES, EXTEND_TYPES, alongOf, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from '../trimmodes.js';
 import { trimHatchAt } from '../hatchtrim.js';
 import { t, tn } from '../i18n.js';
+import { undoOwn } from '../undomem.js';
 import { prompt, matchKeyword } from '../prompt.js';
 import { SELECT_KW, lastId, previousIds, allIds } from '../selectobj.js';
 import { trimSettings, gv, sv } from '../cmdvars.js';
@@ -248,8 +249,8 @@ export function trimExtendTool(ed, kind) {
   function undo() {
     const h = tt.hist.pop();
     if (!h) { msg(t('Geri alınacak işlem yok')); return; }
-    if (h.doc.undoStack[h.doc.undoStack.length - 1] !== h.op) { tt.hist = []; msg(t('Geri alınamadı: çizimde başka bir değişiklik yapılmış'), true); return; }
-    const l = h.doc.undo();
+    const no = undoOwn(h.doc, h.op), l = h.op?.label;
+    if (no) { tt.hist = []; msg(no, true); return; }
     // takaslar yalnız aynı kenar kümesi hâlâ geçerliyse geri çevrilir (araya K ile yeni seçim girdiyse ona dokunulmaz)
     if (tt.edges && tt.edges === h.set) for (const [old, nids] of [...h.swaps].reverse()) { nids.forEach((n) => tt.edges.delete(n)); tt.edges.add(old); }
     if (tt.edges) showSel(tt.edges);

@@ -139,6 +139,7 @@ export function boundaryTool(ed) {
       if (/^(G|U|GERI|UNDO)$/.test(v)) { if (!picks.pop()) msg(ed, t('Geri alınacak seçim yok')); tool.refresh(); return true; }
       return false;
     },
+    undoStep: () => gapTolEnter(tool, () => tool.refresh()) || tool.onValue('U'), // Ctrl+Z / Geri al düğmesi
     finish() {
       if (gapTolEnter(tool, () => tool.refresh())) return; // T alt isteminde Enter: değer korunur, BO sürer
       if (!picks.length) { ed.finishTool(); return; }
@@ -275,6 +276,7 @@ export function wipeoutTool(ed) {
       }
       return false;
     },
+    undoStep: () => (tool.phase === 'pts' ? tool.onValue('U') : false),
     finish() {
       if (tool.phase === 'pts') {
         if (!tool.pts.length) { tool.phase = 'pline'; tool.refresh(); return; }
@@ -465,6 +467,7 @@ export function measureGeomTool(ed) {
       if (RX.area.test(v)) { tool.setMode('area'); return true; }
       return false;
     },
+    undoStep: () => tool.onValue('U'),
     finish(exit = false) {
       if (!exit) {
         if (tool.mode === 'dist' && tool.multi && tool.pts.length >= 2) { tool.pts = []; tool.multi = false; tool.refresh(); return; }

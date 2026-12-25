@@ -229,6 +229,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
         const was = { picked: [...picked], rings: [...rings], kind };
         clearHover();
         Promise.resolve(ed.askSelection?.(t('TARAMA — Sınır nesnelerini seçin, ardından Enter (Esc: vazgeç)'))).then((got) => {
+          if (got === undefined) return; // yeni komut seçimin yerini aldı: TARAMA onun üstüne açılmaz
           ed.sel.clear(); for (const id of got || []) ed.sel.add(id);
           startTool(ed, 'hatch', (x) => hatchTool(x, { dialog, keep: { ...was, asked: !!got?.length } }));
         });
@@ -240,6 +241,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
       }
       return false;
     },
+    undoStep() { if (tool._askTol) return registry.toolOptions.hatch.onEnter(ed, tool); if (!phase) return tool.onValue('U'); phase = null; refresh(); return true; }, // Ctrl+Z / Geri al düğmesi
     async finish() {
       if (phase) { phase = null; refresh(); return; }
       clearHover();

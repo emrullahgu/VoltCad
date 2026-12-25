@@ -324,6 +324,7 @@ export function smartDimTool(ed) {
       }
       return bad();
     },
+    undoStep: () => (tt.askText || tt.st === 'layer' ? false : tt.onValue('U')),
     finish() {
       if (tt.st === 'textPosition') { tt.accept(tt.pending); return; }
       if (tt.askText) { textValue(ed, tt, ''); return; }
@@ -418,6 +419,7 @@ export function chainTool(ed, mode, opts = {}) {
       if (/^[A-Z]$/.test(v)) { msg(ed, t('Geçersiz seçenek: {s}', { s: s.trim() })); return true; }
       return false;
     },
+    undoStep: () => tt.onValue('U'),
     finish() { if (tt.st === 'pick') { tt.st = 'sel'; ed.setPrompt(pSel); return; } tt.end(); },
     preview(ctx, r, c) {
       if (tt.st === 'sel') { const id = !ed.snap ? ed.hitTest(c[0], c[1], ed.tol(8), (it) => it.e.type === 'DIMENSION') : null; if (id != null) drawLabel(ctx, r, c, isChainable(ed.doc.items.get(id).e) ? t('Taban ölçüsü') : t('Desteklenmeyen ölçü')); return; }

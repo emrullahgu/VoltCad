@@ -1044,6 +1044,7 @@ registerTool('xclip', (ed) => {
       if (stage === 'new' && mode === 'poly' && (k === 'U' || k === 'GERI' || k === 'GERİ')) { poly.pop(); ed.setPrompt(tn('XCLIP — Sonraki nokta ({n} nokta):', poly.length)); return true; }
       return false;
     },
+    undoStep() { return mode === 'poly' && poly.length ? this.onValue('U') : false; },
     finish() {
       if (stage === 'opt') { startNew(); return; }
       if (stage === 'newq') { stage = 'new'; ed.setPrompt(NEWP()); return; }

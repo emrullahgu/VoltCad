@@ -363,6 +363,7 @@ registerTool('imageclip', (ed) => {
       if (mode === 'poly' && isOne(k, 'U', 'GERI', 'GERİ')) { poly.pop(); return true; }
       return false;
     },
+    undoStep() { return mode === 'poly' && poly.length ? this.onValue('U') : false; },
     finish() {
       if (stage === 'opt') { stage = 'new'; ed.setPrompt(NEWP()); return; }
       if (stage === 'new' && !mode) { mode = 'rect'; ed.setPrompt(t('IMAGECLIP — ilk köşe:')); return; }

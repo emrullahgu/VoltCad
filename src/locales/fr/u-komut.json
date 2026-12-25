@@ -1,0 +1,5 @@
+{
+  "Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.": "Rien à annuler à cette invite. Terminez d’abord la commande pour annuler les commandes précédentes.",
+  "Değer gerekli.": "Valeur requise.",
+  "Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)": "Annulation impossible : l’annulation est désactivée (pour l’activer : UNDO → C → A)"
+}

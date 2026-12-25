@@ -128,12 +128,22 @@ export function stackBytes(doc) {
   return total;
 }
 
+// Süren komutlar: tek adım sınırı (Denetim: Bir) komut bitip adımları birleşene dek bekler; yoksa ilk parçalar geri alınamazdı
+const held = new WeakMap();
+export const holdSteps = (doc) => { if (doc) held.set(doc, (held.get(doc) || 0) + 1); };
+export function releaseSteps(doc) {
+  const n = held.get(doc) || 0;
+  if (n > 1) { held.set(doc, n - 1); return; }
+  held.delete(doc);
+  if (n && undoSettings.control === 'ONE') enforceBudget(doc);
+}
+
 /** Bütçe ve Control sınırını uygular (yeni adım eklenmeden de çağrılabilir: UNDOMEM değişince) */
 export function enforceBudget(doc) {
   const st = doc?.undoStack;
   if (!Array.isArray(st) || !st.length) return 0;
   const g = groups.get(doc);
-  const cap = undoSettings.control === 'NONE' ? 0 : undoSettings.control === 'ONE' ? 1 : Infinity;
+  const cap = undoSettings.control === 'NONE' ? 0 : undoSettings.control === 'ONE' && !held.has(doc) ? 1 : Infinity;
   let k = Math.max(0, st.length - cap);
   let dropped = 0;
   if (cap > 0) {
@@ -293,6 +303,17 @@ export function mergeSince(doc, stack, top) {
   return op;
 }
 
+/**
+ * Komut içi geri alma: op hâlâ en üstteki adımsa geri alır. Dönüş: null başarılı, değilse nedenin metni. Geri alma kapalıyken
+ * (Denetim: Hiçbiri) hem op hem yığının tepesi tanımsızdır; eşit sayılırsa araç geri alınmamış işi geri alınmış sanırdı.
+ */
+export function undoOwn(doc, op) {
+  if (!op) return t('Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)');
+  if (doc.undoStack.at(-1) !== op) return t('Geri alınamadı: çizimde başka bir değişiklik yapılmış');
+  doc.undo();
+  return doc.undoStack.at(-1) === op ? doc.undoBlocked || t('Geri alınamadı: çizimde başka bir değişiklik yapılmış') : null;
+}
+
 // ---------------- Mark / Back / sayı ----------------
 /** UNDO Mark: geçerli konuma işaret koyar (en üstteki adım; yığın boşsa "en baş") */
 export function undoMark(doc) {
@@ -365,10 +386,11 @@ const strip = (s) => String(s).trim().toUpperCase().replace(/^[_.]+/, '')
  */
 export function parseUndoOption(t) {
   if (t === undefined || t === null || t === '') return { kind: 'number', n: 1 };
-  if (typeof t === 'number' || typeof t === 'bigint') { const n = Number(t); return Number.isFinite(n) ? { kind: 'number', n: Math.max(1, Math.floor(n) || 1) } : null; }
+  if (typeof t === 'number' || typeof t === 'bigint') { const n = Number(t); return Number.isInteger(n) && n >= 0 ? { kind: 'number', n: Math.max(1, n) } : null; } // LISP'ten 0 = 1 (eski davranış)
+  const raw = String(t).trim();
+  if (raw === '') return { kind: 'number', n: 1 };
+  if (/^[\d.,+-]*$/.test(raw)) return /^\d+$/.test(raw) && +raw > 0 ? { kind: 'number', n: +raw } : null; // ".2" "2" değildir, "0" adım yoktur
   const s = strip(t);
-  if (s === '') return { kind: 'number', n: 1 };
-  if (/^\d+$/.test(s)) return { kind: 'number', n: Math.max(1, Number(s)) };
   if (/^(BE|BEG|BEGI|BEGIN|BA|BASLA|BASLAT)$/.test(s)) return { kind: 'begin' };
   if (/^(E|EN|END|BI|BIT|BITIR|SON)$/.test(s)) return { kind: 'end' };
   if (/^(M|MA|MAR|MARK|IS|ISARET|ISARETLE)$/.test(s)) return { kind: 'mark' };

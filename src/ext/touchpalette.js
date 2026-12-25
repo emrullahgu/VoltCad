@@ -10,6 +10,7 @@
 // Komutlar: KOMUTARA / KOMUTPALETI / CMDPALETTE (paleti açar). Değişken: VCOPTCHIPS (0 otomatik, 1 her zaman, 2 hiçbir zaman).
 // Veri: son kullanılan komut kimlikleri yalnız tarayıcı deposunda (voltcad.touchpalette.recent) tutulur; ağa çıkmaz.
 import { registerCommand, registerAction, registerSysvar, getSysvar, registerInit, registerLispInstaller, registry, getHost } from '../ext-api.js';
+import { runButton } from '../cmdundo.js';
 import { COMMANDS } from '../editor.js';
 import { t, tn, N_ } from '../i18n.js';
 import { buildEntries, searchEntries, createReviewFilter, parsePromptOptions, chipAction, pushRecent, parseRecent } from '../touch/palette.js';
@@ -76,7 +77,7 @@ export function runEntry(entry) {
   }
   saveRecent(pushRecent(loadRecent(), entry.id));
   if (entry.action) { try { entry.action(); } catch (err) { H.toast?.(t('Komut çalıştırılamadı: {msg}', { msg: err.message }), true); } return true; }
-  H.editor?.run(entry.primary);
+  if (H.editor) runButton(H.editor, entry.primary);
   return true;
 }
 

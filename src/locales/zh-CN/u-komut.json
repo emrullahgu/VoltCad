@@ -1,0 +1,5 @@
+{
+  "Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.": "此提示下没有可撤销的步骤。要撤销先前的命令，请先结束当前命令。",
+  "Değer gerekli.": "需要输入值。",
+  "Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)": "无法撤销：撤销功能已关闭（要启用：UNDO → C → A）"
+}

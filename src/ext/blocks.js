@@ -231,7 +231,7 @@ async function blockDialog(ed, st0 = null) {
   });
   if (!r) return;
   if (r.pick === 'base') { const p = await askPoint(ed, t('BLOK — baz noktasını belirtin')); if (p) st.base = [p[0], p[1]]; blockDialog(ed, st); return; }
-  if (r.pick === 'objects') { const ids = await askSel(ed, t('BLOK — nesneleri seçin, Enter ile bitirin')); if (ids) st.ids = ids; blockDialog(ed, st); return; }
+  if (r.pick === 'objects') { const ids = await askSel(ed, t('BLOK — nesneleri seçin, Enter ile bitirin')); if (ids === undefined) return; if (ids) st.ids = ids; blockDialog(ed, st); return; }
   let redefine = false;
   const old = findBlockName(doc, st.name); // büyük/küçük harf duyarsız: "kapi" var olan "KAPI"yı yeniden tanımlar
   if (old != null) {
@@ -641,7 +641,7 @@ async function wblockDialog(ed, st0 = null) {
   });
   if (!r) return;
   if (r.pick === 'base') { const p = await askPoint(ed, t('WBLOCK — baz noktası')); if (p) st.base = [p[0], p[1]]; wblockDialog(ed, st); return; }
-  if (r.pick === 'objects') { const ids = await askSel(ed, t('WBLOCK — nesneleri seçin, Enter ile bitirin')); if (ids) { st.ids = ids; st.source = 'objects'; } wblockDialog(ed, st); return; }
+  if (r.pick === 'objects') { const ids = await askSel(ed, t('WBLOCK — nesneleri seçin, Enter ile bitirin')); if (ids === undefined) return; if (ids) { st.ids = ids; st.source = 'objects'; } wblockDialog(ed, st); return; }
   const md = modelOf(ed), all = st.source === 'all';
   if (all && session()) { msg(t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın (düzenleme kopyaları dosyaya yazılmasın)'), true); return; }
   const w = wblockNative(all ? md : doc, st);

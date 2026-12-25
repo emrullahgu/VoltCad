@@ -1,0 +1,5 @@
+{
+  "Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.": "An dieser Eingabeaufforderung gibt es nichts rückgängig zu machen. Beenden Sie zuerst den Befehl, um frühere Befehle rückgängig zu machen.",
+  "Değer gerekli.": "Wert erforderlich.",
+  "Geri alınamadı: geri alma kapalı (açmak için UNDO → C → A)": "Rückgängig nicht möglich: Rückgängig ist ausgeschaltet (einschalten mit UNDO → C → A)"
+}

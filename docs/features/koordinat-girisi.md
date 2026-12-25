@@ -15,7 +15,7 @@ Nokta isteminde yazılan koordinat, AutoCAD söz dizimiyle okunur. Komut satır�
 | `*100,50` | dünya koordinatı (UCS yok sayılır) |
 | `#100,50` | dinamik girişte mutlak koordinat |
 | `50` | doğrudan mesafe: imleç yönünde |
-| `1/2` · `1-3/4` · `1e3` · `-.5` | kesir, tamlı kesir, üstel ve kısa ondalık sayı |
+| `1/2` · `1-3/4` · `1e3` · `-.5` | kesir, tamlı kesir, üstel ve kısa ondalık sayı; `6 1/2` = 6,5. Ayırıcısız iki sayı (`1 2`) reddedilir, 12 sayılmaz |
 | `1,5;2,5` | ondalık virgüllü iki koordinat |
 
 Bozuk yazım (`1.5.2,3` gibi) nokta üretmez; uyarı verilir ve istem sürer.

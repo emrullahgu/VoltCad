@@ -251,6 +251,14 @@ export function dispatchEnter(ed, tool) {
   return false;
 }
 
+/** Varsayılanı olmayan istemde boş Enter'ın iletisi */
+function enterNeeds({ inputKind: k, keywords }) {
+  if (k === 'keyword') return t('Geçersiz seçenek anahtar sözcüğü.');
+  if (k === 'int' || k === 'real' || k === 'distance' || k === 'angle') return keywords.length ? t('Sayı ya da seçenek anahtar sözcüğü gerekli.') : t('Sayı gerekli.');
+  if (k === 'string') return t('Değer gerekli.');
+  return keywords.length ? t('Nokta ya da seçenek anahtar sözcüğü gerekli.') : t('Nokta gerekli.');
+}
+
 /** Nokta girdisi (tıklama ya da yazılan koordinat). true: işlendi */
 export function dispatchPoint(ed, tool, p, ev) {
   const spec = activeSpec(tool);
@@ -273,9 +281,15 @@ export function promptTool(ed, def) {
       if (spec && (spec.inputKind === 'keyword' || spec.inputKind === 'int' || spec.inputKind === 'string')) ed.app?.message?.(t('Bu istemde nokta kullanılamaz.'), true);
     },
     onValue(s) { return dispatchValue(ed, tool, s); },
-    finish() { if (!dispatchEnter(ed, tool)) ed.finishTool(); },
+    finish() {
+      if (dispatchEnter(ed, tool)) return;
+      const spec = activeSpec(tool);
+      if (!spec || spec.message === first) { ed.finishTool(); return; }
+      ed.app?.message?.(enterNeeds(spec), true); // alt istem: Enter komutu bitirip girilenleri atmaz, istem yinelenir (AutoCAD)
+    },
   };
   def.start(tool);
+  const first = tool.spec?.message; // komutun ilk istemi: burada Enter komutu bitirir
   return tool;
 }
 
