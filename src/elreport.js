@@ -12,6 +12,7 @@ import { panelLevelIssues, icnStatus, loopRules } from './rules/panel-level.js';
 import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
+import { driftHead, driftLines } from './autocircuit.js';
 import { tOut, tnOut, numLocale, getOutLang, lowerFirst } from './i18n.js';
 import { pctOut, toOut, dateOut } from './i18nout.js';
 
@@ -36,10 +37,10 @@ const numOr = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
 /**
  * @param {object[]} list pano listesi
  * @param {object} meta {project, location, owner, author, date, note}
- * @param {{Doc?: Function}} o Doc: PdfDoc (varsayılan) ya da DocxDoc (src/docx.js: düzenlenebilir Word belgesi)
+ * @param {{Doc?: Function, drift?: object[]}} o drift: scheduleDrift sonucu (cetvelin çizimden farkı; varsa genel sonuç verilmez); Doc: PdfDoc (varsayılan) ya da DocxDoc (src/docx.js: düzenlenebilir Word belgesi)
  * @returns {Promise<Uint8Array>}
  */
-export async function electricalReport(list, meta = {}, src = null, { Doc = PdfDoc } = {}) {
+export async function electricalReport(list, meta = {}, src = null, { Doc = PdfDoc, drift = [] } = {}) {
   const res = computeProject(list, src);
   const order = treeOrder(list);
   const D = new Doc({ header: tOut('{project} — Elektrik İç Tesisat Hesap Raporu', { project: meta.project || tOut('Proje') }), footer: `${meta.author ? meta.author + ' · ' : ''}${dateOut(meta.date)} · VoltCAD`, title: tOut('{project} hesap raporu', { project: meta.project || tOut('Proje') }) });
@@ -100,6 +101,10 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || tOut('kaynak'), f(r.Pk), r.demand ? f(r.demand.k, 3) : f(r.ks), f(r.Pt), f(r.cos, 3), f(r.It, 1), `3x${r.main ?? '?'} A`, cableShown(p.feeder, tOut) || '', f(p.feeder?.L, 1), f(known(r, r.feed.pct)), f(known(r, r.cumFeed)), fa.IzC == null ? '—' : f(fa.IzC, 1)],
       colors: { 12: fa.okIz === false ? BAD : null } };
   }), { pt: 7.5 });
+
+  // cetvel çizimle uyumlu değilse sonuçlar çizimdeki tesisat için geçerli değildir
+  const driftPara = () => { if (!drift.length) return; D.para(driftHead(tOut), 9.5, { bold: true, color: UNK }); for (const s of driftLines(drift, tOut)) D.para('• ' + s, 9, { indent: 3, gap: 0.5 }); };
+  driftPara();
 
   // ---------- 2.1 Kısa devre (IEC 60909) ----------
   const S0 = res.scSource;
@@ -214,11 +219,12 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   D.heading(tOut('4. Sonuç'));
   // Sonuç listesi bulgulardan: metin aynı, sonuna madde başvurusu (yalnız metin ekleyen bölümler textFinding ile sınıflanır)
   const result = issueFindings(issues, findings);
-  // üç sonuç: uygunsuzluk (kırmızı), denetlenemeyen (sarı); "sağlanmaktadır" yalnız ikisi de yoksa ve denetlenen devre varsa
+  // üç sonuç: uygunsuzluk (kırmızı), denetlenemeyen (sarı); "sağlanmaktadır" yalnız ikisi de yoksa, cetvel çizimle uyumluysa ve denetlenen devre varsa
   const listOf = (color, title, xs) => { D.para(title, 9.5, { bold: true, color }); for (const x of xs) D.para('• ' + findingLine(x), 9, { indent: 3, gap: 0.5 }); };
   const unk = result.filter((x) => x.severity === 'unchecked'), bad = result.filter((x) => x.severity !== 'unchecked');
   const empty = order.filter(({ p }) => !res.get(p.name)?.rows?.length).map(({ p }) => p.name);
-  if (!result.length && !empty.length) D.para(tOut('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları, otomatik kesme ve kesme kapasitesi koşulları sağlanmaktadır.'), 9.5, { color: OK });
+  if (!result.length && !empty.length && !drift.length) D.para(tOut('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları, otomatik kesme ve kesme kapasitesi koşulları sağlanmaktadır.'), 9.5, { color: OK });
+  driftPara();
   if (bad.length) listOf(BAD, tnOut('{n} uygunsuzluk tespit edilmiştir:', '{n} uygunsuzluk tespit edilmiştir:', bad.length), bad);
   if (unk.length) listOf(UNK, tnOut('{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', '{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', unk.length), unk);
   if (empty.length) D.para(tOut('Devre girilmediği için denetlenmeyen panolar: {list}.', { list: empty.join(', ') }), 9.5, { bold: true, color: UNK });

@@ -543,7 +543,7 @@ const twoLines = (s, th, avail) => {
  * @param {number[]} at sol-üst köşe (çizim koordinatı)
  * @param {number} h yazı yüksekliği (çizim birimi)
  */
-export function panelEntities(doc, pn, at, h, list = null, src = null) {
+export function panelEntities(doc, pn, at, h, list = null, src = null, { drift = '' } = {}) { // drift: autocircuit.js driftNote (cetvel çizimle uyumsuz)
   const res = list ? computeProject(list, src).get(pn.name) : computePanel(pn);
   ensureSymbolBlock(doc, 'VC_MCB'); ensureSymbolBlock(doc, 'VC_KAK');
   const LY = 'E-TEK-HAT', LT = 'E-CETVEL';
@@ -623,17 +623,17 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
     tOut('Faz yükleri (kurulu): L1={l1} kW  L2={l2} kW  L3={l3} kW   Dengesizlik: %{u}', { l1: f(res.phases.L1), l2: f(res.phases.L2), l3: f(res.phases.L3), u: f(res.unbalance, 1) }),
     tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
   ];
-  sum.push(panelStatusLine(pn, res) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
+  sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
   sum.forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
   return { entities: E, res };
 }
 
-export function panelCsv(pn, list = null, src = null) {
+export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   const res = list ? computeProject(list, src).get(pn.name) : computePanel(pn);
   const head = [tOut('No'), tOut('Açıklama'), tOut('Tür'), tOut('Faz'), 'P (kW)', 'η', 'Pel (kW)', 'cos φ', 'I (A)', tOut('Koruma'), tOut('KAK'), tOut('Kablo'), tOut('Kesit (mm²)'), 'L (m)', '%e', tOut('%e sınırı'), "Iz' (A)", 'In ≤ Iz\'', 'Zs (Ω)', tOut('Otomatik kesme'), tOut('Σ%e kaynaktan'), tOut('Σ%e sınırı'), tOut('Sonuç'), tOut('Notlar')];
   const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? tOut('UYGUN') : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? `${c.loop.ok ? tOut('UYGUN (KAK)') : tOut('YETERSİZ')} (TT)` : c.loop.ok ? tOut('UYGUN (MCB)') : c.loop.viaRcd ? tOut('UYGUN (KAK)') : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(rowStatus(pn, c), tOut), rowWhy(pn, c)]);
   rows.push([]);
-  rows.push([panelStatusLine(pn, res)]);
+  rows.push([panelStatusLine(pn, res, drift)]);
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
   rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), f(res.It, 1)], [tOut('Ana şalter (A)'), res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],
@@ -735,12 +735,12 @@ export function panelStatus(pn, res, out = false) {
   const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : 'ok';
   return { status, bad, unk, level };
 }
-/** Çizim ve CSV için tek satırlık sonuç (çıktı dili) */
-function panelStatusLine(pn, res) {
+/** Çizim ve CSV için tek satırlık sonuç (çıktı dili); drift: cetvelin çizimle uyumsuzluk notu, doluysa sonuç "uygun" olamaz */
+function panelStatusLine(pn, res, drift = '') {
   const q = panelStatus(pn, res, true);
-  if (q.status === 'empty') return tOut('Denetim: yapılmadı (devre yok)');
-  if (q.status === 'ok') return tOut('Denetim: UYGUN');
-  const part = (label, nos, bad) => { const w = [...(nos.length ? [tOut('devre {no}', { no: nos.join(', ') })] : []), ...q.level.filter((x) => x.bad === bad).map((x) => x.text)]; return w.length ? `${label} — ${w.join('; ')}` : ''; };
+  if (q.status === 'empty') return tOut('Denetim: yapılmadı (devre yok)') + (drift ? ` — ${drift}` : '');
+  if (q.status === 'ok' && !drift) return tOut('Denetim: UYGUN');
+  const part = (label, nos, bad) => { const w = [...(nos.length ? [tOut('devre {no}', { no: nos.join(', ') })] : []), ...q.level.filter((x) => x.bad === bad).map((x) => x.text), ...(!bad && drift ? [drift] : [])]; return w.length ? `${label} — ${w.join('; ')}` : ''; };
   return tOut('Denetim: {v}', { v: [part(tOut('UYGUN DEĞİL'), q.bad, true), part(tOut('KONTROL EDİLEMEDİ'), q.unk, false)].filter(Boolean).join('.  ') });
 }
 /** Kesme kuralının dayandığı topraklama sistemi; proje belirtmiyorsa kabul olduğu yazılır (T: arayüz t, çıktı tOut) */

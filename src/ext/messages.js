@@ -6,6 +6,8 @@ import { filterFindings, listPacks, SEVERITIES, SEVERITY_TR, STATE_TR } from '..
 import { R, onFindings, runCheck, ignore, unignore, findingEnts, exportCsv, isLive, summaryText } from './rules.js';
 import { t, tn, numLocale } from '../i18n.js';
 import { emptyText } from '../verdict.js';
+import { scheduleDrift, driftHead, driftLines } from '../autocircuit.js';
+import { unitToMeter } from '../calc.js';
 
 const MAX_ROWS = 400;
 const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: 'var(--dimfail)', warning: 'var(--warn)', info: 'var(--muted, #888)', unchecked: 'var(--unchecked)' };
@@ -23,6 +25,13 @@ function savePrefs() { try { globalThis.localStorage?.setItem('voltcad.messages'
 /** Süzgeçten geçen bulgular */
 export function visibleFindings() {
   return filterFindings(R.findings, { severities: F.severities, packs: F.pack ? [F.pack] : null, states: F.state === 'all' ? null : [F.state], text: F.text });
+}
+
+/** Bulgu yokken yazılan sonuç: cetvel çizimle uyumlu değilse "tüm kurallar sağlanıyor" denmez */
+function cleanText() {
+  const H = getHost(), doc = H?.modelDoc, list = H?.project?.()?.list || [];
+  const drift = doc ? scheduleDrift(doc, list, { unitM: unitToMeter(doc.units) }) : [];
+  return drift.length ? [driftHead(t), ...driftLines(drift, t)].join(' ') : t('Bulgu yok: tüm etkin kurallar sağlanıyor.');
 }
 
 let panelEl = null;
@@ -121,7 +130,7 @@ function render(el) {
   });
   const list = vis.length
     ? h('div', { style: 'max-height:60vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
-    : h('p', { class: 'muted' }, R.everRun ? (all.length ? t('Süzgece uyan bulgu yok.') : R.empty ? emptyText() : R.errors.length ? t('Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.') : t('Bulgu yok: tüm etkin kurallar sağlanıyor.')) : t('Denetle düğmesine basın ya da KURALDENETIM yazın.'));
+    : h('p', { class: 'muted' }, R.everRun ? (all.length ? t('Süzgece uyan bulgu yok.') : R.empty ? emptyText() : R.errors.length ? t('Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.') : cleanText()) : t('Denetle düğmesine basın ya da KURALDENETIM yazın.'));
   const more = vis.length > MAX_ROWS ? h('p', { class: 'note' }, tn('İlk {max} / {n} bulgu gösteriliyor — süzgeci daraltın ya da CSV\'ye aktarın.', vis.length, { max: MAX_ROWS })) : '';
   const errs = R.errors.length ? h('details', {}, h('summary', { class: 'bad', style: 'cursor:pointer' }, tn('{n} kural çalıştırılamadı', R.errors.length)),
     ...R.errors.slice(0, 20).map((x) => h('div', { class: 'muted' }, `${x.pack || ''} ${x.rule || ''}: ${x.message}`))) : '';

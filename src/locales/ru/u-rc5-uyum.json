@@ -1,0 +1,12 @@
+{
+  "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "нет обозначения в чертеже; удалите строку, если она не нужна",
+  "ve {n} devre daha": "и ещё групп: {n}",
+  "ve {n} pano daha": "и ещё щитов: {n}",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "Таблица не соответствует чертежу, общий результат не удалось проверить. Откройте эти щиты в окне PANO и нажмите \"{button}\":",
+  "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "таблица не соответствует чертежу ({list}); нажмите \"{button}\" в окне PANO",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "Таблица не соответствует чертежу, расчёты не удалось проверить — {list}",
+  "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Откройте этот щит в окне PANO и нажмите \"{button}\"",
+  "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "Значение P групп, мощность которых считывается не полностью, не удалось сравнить с чертежом: {list}",
+  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "Несоответствий не найдено; однако таблица не соответствует чертежу, результат недействителен для установки на чертеже",
+  "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Сечения не изменены — таблица не соответствует чертежу, сначала нажмите \"{button}\""
+}

@@ -115,22 +115,22 @@ export const powerText = (W) => String(+(+W).toFixed(2));
 export const circuitKey = (pano, devre) => `${pano}/${devre}`;
 
 /**
- * Blok ya da ilişkili dizi içinde kalmış atanmış yük sembolleri: 'PANO/DEVRE' → {key, pano, devre, n, ids: üst eklemeler}.
+ * Blok ya da ilişkili dizi içinde kalmış atanmış yük sembolleri: 'PANO/DEVRE' → {key, pano, devre, n, W, bad: gücü boş / okunamayan adet, ids: üst eklemeler}.
  * Devrenin yükü bunlarla daha büyüktür; bloğun kaç kez eklendiği devre sayısını da değiştirebileceğinden güçleri toplanmaz,
- * devre "denetlenemedi" sayılır (EXPLODE sonrası toplanır). Dış referanslar başka çizimdir, bakılmaz.
+ * devre "denetlenemedi" sayılır (EXPLODE sonrası toplanır); W ve bad yalnız değişikliği görmek içindir (powerGapTrace). Dış referanslar başka çizimdir, bakılmaz.
  */
 export function nestedCircuits(doc) {
   const out = new Map(), memo = new Map(), none = new Map();
-  const inside = (e, stack) => { // bir eklemenin içindekiler: anahtar → adet
+  const inside = (e, stack) => { // bir eklemenin içindekiler: anahtar → [adet, W, gücü okunamayan adet]
     const b = doc.blocks.get(e.name);
     if (!b || b._xref || stack.includes(e.name)) return none;
     const mk = `${e.name}\n${visState(b, e)?.name ?? ''}`;
     if (memo.has(mk)) return memo.get(mk);
-    const m = new Map(), put = (k, n) => m.set(k, (m.get(k) || 0) + n);
+    const m = new Map(), put = (k, v, n) => m.set(k, (m.get(k) || [0, 0, 0]).map((a, i) => a + v[i] * n));
     for (const x of blockEntities(b, e)) {
       if (x?.type !== 'INSERT') continue;
       const n = insertCount(x);
-      if (isLoadSymbol(x)) { const p = getAttr(x, 'PANO'), d = getAttr(x, 'DEVRE'); if (p && d) put(JSON.stringify([p, d]), n); } else for (const [k, v] of inside(x, [...stack, e.name])) put(k, v * n);
+      if (isLoadSymbol(x)) { const p = getAttr(x, 'PANO'), d = getAttr(x, 'DEVRE'); if (p && d) { const W = parsePowerW(getAttr(x, 'GUC')); put(JSON.stringify([p, d]), [1, W ?? 0, W == null ? 1 : 0], n); } } else for (const [k, v] of inside(x, [...stack, e.name])) put(k, v, n);
     }
     memo.set(mk, m);
     return m;
@@ -139,8 +139,8 @@ export function nestedCircuits(doc) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'INSERT' || isLoadSymbol(e)) continue;
     for (const [k, v] of inside(e, [])) {
-      const [pano, devre] = JSON.parse(k), key = circuitKey(pano, devre), r = out.get(key) || { key, pano, devre, n: 0, ids: [] };
-      r.n += v * insertCount(e); r.ids.push(id); out.set(key, r);
+      const [pano, devre] = JSON.parse(k), key = circuitKey(pano, devre), r = out.get(key) || { key, pano, devre, n: 0, W: 0, bad: 0, ids: [] }, n = insertCount(e);
+      r.n += v[0] * n; r.W += v[1] * n; r.bad += v[2] * n; r.ids.push(id); out.set(key, r);
     }
   }
   return out;
@@ -307,6 +307,8 @@ function markPowerGap(row, W, iz) {
   row._gucIz = iz;
   return ok;
 }
+/** Devredeki eksiğin izi (row._gucIz); c: collectCircuits kaydı (yoksa yük yalnız blok içindedir), q: nestedCircuits kaydı (blok içindeki güç değişince de onay düşer) */
+export const powerGapTrace = (key, c, q) => JSON.stringify([...(c ? [key, c.badPower, q?.n || 0, c.W, [...c.keys].sort(), [...c.types.values()].reduce((s, n) => s + n, 0)] : [key, 0, q?.n || 0]), ...(q ? [{ W: +q.W.toFixed(3), bad: q.bad }] : [])]);
 const clearPowerGap = (row) => { delete row._gucEksik; delete row._gucIz; };
 
 /**
@@ -325,6 +327,12 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   const routes = routeLengths(doc, [pn.name, ...panels]), nested = nestedCircuits(doc);
   const changes = [], added = [];
   const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
+  const syncL = (row, key) => {
+    const r = routes.get(key);
+    if (!r) return;
+    const L = +((r * unitM) * (1 + extraPct / 100) + vertical).toFixed(1);
+    if (+row.L !== L) { changes.push(`${row.no}: L ${num(row.L)} → ${num(L)} m`); row.L = L; }
+  };
   for (const c of circuits.values()) {
     if (c.pano !== pn.name) continue;
     let row = pn.circuits.find((x) => String(x.no) === String(c.devre));
@@ -337,7 +345,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     const summary = [...c.types].map(([k, n]) => `${n} ${lowerFirst(k)}`).join(', ');
     const P = +(c.W / 1000).toFixed(3);
     const key = circuitKey(pn.name, c.devre), inBlk = nested.get(key)?.n || 0, gap = c.badPower || inBlk;
-    const known = gap ? markPowerGap(row, P, JSON.stringify([key, c.badPower, inBlk, c.W, [...c.keys].sort(), [...c.types.values()].reduce((s, n) => s + n, 0)])) : false;
+    const known = gap ? markPowerGap(row, P, powerGapTrace(key, c, nested.get(key))) : false;
     if (!gap) clearPowerGap(row);
     const Pn = gap ? Math.max(+row.P || 0, P) : P; // eksikte bilinen toplam alt sınırdır
     if (+row.P !== Pn) { changes.push(`${row.no}: P ${num(row.P)} → ${num(Pn)} kW`); row.P = Pn; }
@@ -345,17 +353,14 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     if (c.badPower && !known) changes.push(t('{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir', { no: row.no, n: c.badPower, P: num(row.P) }));
     if (!row.desc || row.desc === row._autoDesc) { row.desc = summary; }
     row._autoDesc = summary;
-    const r = routes.get(circuitKey(pn.name, c.devre));
-    if (r) {
-      const L = +((r * unitM) * (1 + extraPct / 100) + vertical).toFixed(1);
-      if (+row.L !== L) { changes.push(`${row.no}: L ${num(row.L)} → ${num(L)} m`); row.L = L; }
-    }
+    syncL(row, key);
   }
   // sembolü kalmamış (silinmiş, geri alınmış, başka devreye taşınmış) satırlar: silinmez, bildirilir
   for (const [k, q] of nested) {
     if (q.pano !== pn.name || circuits.has(k)) continue;
     const row = pn.circuits.find((x) => String(x.no) === String(q.devre));
-    if (!row || !markPowerGap(row, 0, JSON.stringify([k, 0, q.n]))) changes.push(nestedText(q.devre, q.n));
+    if (!row || !markPowerGap(row, 0, powerGapTrace(k, null, q))) changes.push(nestedText(q.devre, q.n));
+    if (row) syncL(row, k); // sembollerin hepsi blok / dizi içinde olsa da güzergâh ölçülür
   }
   // eksiğin nedeni olan semboller silinmiş ya da başka devreye taşınmış
   for (const r of pn.circuits) { const k = circuitKey(pn.name, r.no); if (!circuits.has(k) && !nested.has(k)) clearPowerGap(r); }

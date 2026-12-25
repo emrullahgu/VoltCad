@@ -1,0 +1,12 @@
+{
+  "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "图形中没有符号；如不需要请删除该行",
+  "ve {n} devre daha": "另有 {n} 个回路",
+  "ve {n} pano daha": "另有 {n} 个配电箱",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "系统表与图形不一致，无法检查总体结果。请在 PANO 窗口中打开以下配电箱并点击“{button}”：",
+  "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "系统表与图形不一致（{list}）；请在 PANO 窗口中点击“{button}”",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "系统表与图形不一致，无法检查计算 — {list}",
+  "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "请在 PANO 窗口中打开此配电箱并点击“{button}”",
+  "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "功率无法完整读取的回路，其 P 值无法与图形比较：{list}",
+  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "未发现不符合项；但系统表与图形不一致，结果对图形中的装置无效",
+  "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "未更改截面积 — 系统表与图形不一致，请先点击“{button}”"
+}

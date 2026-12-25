@@ -48,6 +48,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Üç fazlı priz içeren yeni devre 3F ve 5 damarlı açılır. Yeni tek fazlı devre en az yüklü faza yazılır.
 - Başka programda kaydedilmiş çizimde güzergâh, üzerindeki etiketten tanınır. Pano adında boşluk olabilir: `Zemin Kat/3  NYM 3x2,5`; bu ad yalnız o pano projede ya da çizimde varsa tanınır. Katmandaki kablo yazıları (`NYY 3x25/16`) ve notlar (`kesit 3/4`) devre etiketi sayılmaz.
 - Sembolü silinen ya da başka devreye taşınan satır silinmez, bildirilir.
+- Çizim değişip **Çizimden güncelle** yapılmadıysa PANO, hesap raporu, CSV, çizilen cetvel, MESAJLAR ve ONKONTROL genel sonuç olarak "uygun" yazmaz; farklı pano ve devreleri listeler (`scheduleDrift`). Çizimde sembolü olmayan elle yazılmış devreler ve elle onaylanan P değerleri fark sayılmaz. Blok ya da dizi içindeki sembolün gücü değişince onay düşer; bu devrelerin güzergâh boyu da aktarılır.
 - Sembol güçleri DEVRE ve AUTODEVRE pencerelerine aynı okumayla gelir; GUC en çok iki ondalıkla yazılır.
 - DEVRE ataması ile pano cetveli tek geri alma adımıdır. Sembolün eski panosu da güncellenir.
 
