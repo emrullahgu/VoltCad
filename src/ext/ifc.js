@@ -151,6 +151,8 @@ export async function loadIfc(name, bytes, { reuse = null, onProgress = null, H 
     S.models.push(m);
   }
   if (!doc.layers?.has?.(LAYER_3D)) doc.addLayer?.(LAYER_3D, '#b0b0b0', { locked: true });
+  doc.dirty = true; // model kaydı çizimle saklanır: kat kesiti alınmasa da kapatırken sorulur
+  H?.updateTitle?.();
   for (const w of res.warnings || []) say(`IFC: ${w}`, true);
   return m;
 }
