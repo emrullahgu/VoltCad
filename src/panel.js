@@ -8,7 +8,7 @@ import { panelTopology } from './netgraph.js';
 import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js';
 import { withSection, setSection, cableShown } from './cabletext.js';
 import { phaseDrops } from './feedvd.js';
-import { normBuswayRef, buswayDrop } from './net/busway.js';
+import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
 import { feedDropKnown, icnStatus, panelLevelIssues, loopMissText, PANEL_LEVEL } from './rules/panel-level.js';
@@ -147,7 +147,7 @@ export const isSpare = (c) => !c.virtual && !(+c.P > 0) && (c.spare === true || 
 /** Ani açma üst sınırı bilinen eğriler (Z ≤ 5·In, B gibi alınır). K eğrisinin üst sınırı üreticiye bağlıdır: B sayılmaz, denetlenmez */
 const LOOP_CURVE = { B: 1, C: 1, D: 1, Z: 1 };
 /** Besleme / devre kablosunun kesit, boy, PE ve reaktans girdisi empedans hesabına uygun mu */
-const zInputs = (f, x) => !!f?.busway || (given(f?.L) && +f.L >= 0 && posOf(f?.S) != null && !wrong(f?.Spe) && !wrong(x));
+const zInputs = (f, x) => (f?.busway ? buswayXKnown(f.busway) : given(f?.L) && +f.L >= 0 && posOf(f?.S) != null && !wrong(f?.Spe) && !wrong(x));
 
 /**
  * Otomatik kesme denetimi. Dönüş {loop, miss}: miss, denetimin neden yapılamadığı ('L' | 'Ze' | 'RA' | 'In' | 'S' | 'U' | 'TTZ' | 'ITKAK') ya da null.
@@ -186,6 +186,7 @@ function rowLoop(pn, c, In, np) {
     : loopCheck({ ...base, L: L ?? 0, S: (posOf(c.S) ?? 1.5) * np, Spe: +c.Spe ? +c.Spe * np : undefined, k: (c.mat || 'Cu') === 'Al' ? 35 : 56, x: numOr(c.x ?? pn.x, 0.08), n: np });
   loop.sys = sys;
   if (loop.okAny && L == null) return { loop: null, miss: 'L' };
+  if (loop.okAny && bw?.R > 0 && !buswayXKnown(c.busway)) return { loop: null, miss: 'bwX' };
   if (loop.okAny && ttLow) return { loop: null, miss: 'TTZ' };
   if (!loop.okAny && sys === 'IT' && own) return { loop: null, miss: 'ITKAK' };
   return { loop, miss: null };
@@ -217,7 +218,9 @@ export function computePanel(pn, virtual = []) {
     if (!c.busway && wrong(c.x ?? pn.x)) missing.push('x');
     if (!c.busway && wrong(c.Spe)) missing.push('Spe');
     if (c.rcd && idnBad(c.rcdIdn)) missing.push('IDN');
-    const vdUnk = loadUnk || zBad || (!spare && !(+c.L > 0)) || (!c.busway && !(+c.S > 0));
+    const bwNoX = !!r.busway && !buswayXKnown(c.busway); // reaktanssız ΔU ve Zs yalnız alt sınırdır
+    if (bwNoX) missing.push('bwX');
+    const vdUnk = loadUnk || zBad || bwNoX || (!spare && !(+c.L > 0)) || (!c.busway && !(+c.S > 0));
     if (!(lim > 0)) missing.push('lim');
     const sug = loadUnk ? null : nextRating(r.I);
     const In = +c.In || sug;

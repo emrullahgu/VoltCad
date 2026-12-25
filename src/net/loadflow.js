@@ -23,7 +23,7 @@
 //   ΔU (yaklaşık, calc.js ile aynı biçim): 3F √3·I·(R cosφ + X sinφ), 1F 2·I·(R cosφ + X sinφ) — karşılaştırma için
 //   Kompanzasyon: Qc = P·(tanφ1 − tanφ2) (src/compensation.js requiredQc); kondansatör sabit empedans (Q ∝ U²), üçgen bağlı
 //   Gerilim dengesizliği: VUF = |V2|/|V1| (simetrili bileşenler)
-import { affectedNodes, cableUnknown } from './eksikboy.js';
+import { affectedNodes, buswayXUnknown, cableUnknown } from './eksikboy.js';
 import * as X from './cmatrix.js';
 import { topology, NORMAL_MODE, modesOf } from './opmodes.js';
 import { resolveBus } from './model.js';
@@ -569,6 +569,10 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     else if (cab) z = cableImpedance(cab, { ...zc, x: num(x) != null ? +x : X_DEFAULT });
     const unk = !!cab && !z.ok && b.kind !== 'coupling' && cableUnknown({ L: b.busway ? b.busway.L : cab.L, S: cab.S, busway: b.busway || null });
     if (unk) unknown.push({ id: bid, a: b.a, b: b.b, label });
+    if (z.ok && buswayXUnknown(b)) {
+      unknown.push({ id: bid, a: b.a, b: b.b, label: `${label} X′` });
+      issue('buswayX', 'unchecked', t('{label}: bara kanalı tipinde X′ yok — reaktans sıfır alındı, sonuçlar yalnız sınır değerdir', { label }), [bid]);
+    }
     if (cab && !z.ok && b.kind !== 'coupling') issue('noImpedance', unk ? 'unchecked' : 'info', t('{label}: kablo uzunluğu / kesiti yok — dal empedansı sıfır alındı', { label }), [bid]);
     const three = b.kind !== 'circuit' || M.nodes.get(b.b)?.phase === '3F';
     branches.push({ id: bid, a: b.a, b: b.b, Z: z.Z, Zn: z.Zn, name: label, kind: b.kind, meta: { cable: b.busway ? t('{name} (bara kanalı)', { name: b.busway.name }) : cab?.cable || '', L: z.L ?? null, S: z.S ?? null, SN: z.SN ?? null, n: z.n ?? 1, mat: z.mat || '', R20: z.R20 ?? null, Xkm: z.Xkm ?? null, src: z.src || '', Rcut: z.Rcut ?? null, three, panel: pn?.name || null } });

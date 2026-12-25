@@ -46,13 +46,17 @@ export const SAMPLE_TYPES = [
   { id: 'ORNEK-BK-1600-CU', name: t('Örnek bara kanalı 1600 A Cu (KURGUSAL)'), mat: 'Cu', In: 1600, Ue: 400, R20: 0.03, X: 0.02, Rpe: 0.05, Icw: 50, tcw: 1, Ipk: 105, sample: true },
 ];
 
+/** X′ girilmiş mi (0 yazılmışsa bilinen değerdir). Girilmemişse empedans yalnız alt sınırdır: ΔU olduğundan küçük, Ik büyük çıkar */
+export const buswayXKnown = (bw) => num(bw?.X) != null && num(bw.X) >= 0;
 /** Tip normalleştirme (bilinmeyen alanlar atılır). Zorunlu: id, In > 0, R20 > 0. kT: [[θ °C, katsayı], …] */
 export function normalizeBuswayType(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = str(raw.id).slice(0, 80);
   const In = pos(raw.In), R20 = pos(raw.R20);
   if (!id || !In || !R20) return null;
-  const o = { id, name: str(raw.name) || id, mat: raw.mat === 'Cu' ? 'Cu' : raw.mat === 'Al' ? 'Al' : 'Al', In, R20, X: num(raw.X, 0) >= 0 ? num(raw.X, 0) : 0 };
+  const o = { id, name: str(raw.name) || id, mat: raw.mat === 'Cu' ? 'Cu' : raw.mat === 'Al' ? 'Al' : 'Al', In, R20 };
+  const X = num(raw.X);
+  if (X != null && X >= 0) o.X = X; // boş ya da eksi X′: alan yazılmaz, denetimler bunu eksik sayar (buswayXKnown)
   for (const k of ['Ue', 'Rpe', 'X0', 'Icw', 'tcw', 'Ipk', 'Ta0', 'thetaOp']) { const v = pos(raw[k]); if (v != null) o[k] = v; }
   if (Array.isArray(raw.kT)) {
     const t = raw.kT.map((r) => [num(r?.[0]), pos(r?.[1])]).filter(([a, b]) => a != null && b != null).sort((p, q) => p[0] - q[0]);
@@ -73,7 +77,7 @@ export function buswayFromRecord(rec) {
   return normalizeBuswayType({
     id: rec.id, name: rec.description || rec.id, mat: el.mat, In,
     R20: pos(el.R20_ohm_km) != null ? el.R20_ohm_km : null, // Ω/km = mΩ/m
-    X: pos(el.X_ohm_km) != null ? el.X_ohm_km : 0, Rpe: el.Rpe_ohm_km, X0: el.X0_ohm_km,
+    X: el.X_ohm_km, Rpe: el.Rpe_ohm_km, X0: el.X0_ohm_km,
     Icw: el.Icw_kA, tcw: el.tcw_s ?? 1, Ipk: el.Ipk_kA, Ue: el.Ue, fireClass: el.fireClass, kT: el.kT,
     source: { ref: rec.source?.ref || rec.id, typical: !!rec.source?.typical, user: rec.source?.type !== 'generic' },
   });
@@ -225,7 +229,9 @@ export function buswayCheck(o = {}) {
   const phase = o.phase === 1 ? 1 : 3;
   const drop = buswayDrop({ bw, L, I: Ib, cos, U, phase, theta: num(o.theta, 20), dist: o.dist, taps: o.taps });
   const duGiven = o.duMax != null && o.duMax !== '', duMax = upTo(100)(num(o.duMax)) ? num(o.duMax) : null; // boş: ΔU denetlenmez (proje kuralı)
-  const okDrop = drop && duMax && Ib != null && !dropBad.length ? drop.pct <= duMax + 1e-9 : null;
+  const noX = !buswayXKnown(bw); // ΔU yalnız alt sınır: aşıyorsa kesin, aşmıyorsa denetlenemedi
+  const okDrop = drop && duMax && Ib != null && !dropBad.length ? judge(drop.pct <= duMax + 1e-9, noX) : null;
+  if (noX) warnings.push(t('Tipte X′ yok — reaktans sıfır alındı: ΔU yalnız alt sınır, kanal ucu kısa devre akımı yalnız üst sınırdır'));
   // kısa devre: kanal başı (Icw, Ipk karşılaştırması) ve kanal sonu (sonraki koruma için)
   const c = pos(o.c, 1.1), Un = pos(o.Un, phase === 3 ? U : 400);
   let IkStart = pos(o.IkStart), ipStart = pos(o.ipStart), IkEnd = null, ipEnd = null;
@@ -252,7 +258,7 @@ export function buswayCheck(o = {}) {
   // zorunlu denetimler: anma, Icw, Ipk (ΔU yalnız sınır girildiyse); biri yapılamadıysa genel sonuç null (kontrol edilemedi)
   const orOf = (list, d) => (list.length ? list : [d]);
   const missing = [...new Set([...(rating.ok == null ? (Ib == null ? ['Ib'] : rateBad) : []), ...(okIcw == null ? (IkStart == null ? ['Ik'] : orOf(icwBad, 'Icw')) : []),
-    ...(okIpk == null ? (ipStart == null ? ['ip'] : orOf(ipkBad, 'Ipk')) : []), ...(duGiven && okDrop == null ? ['ΔU', ...dropBad] : [])])];
+    ...(okIpk == null ? (ipStart == null ? ['ip'] : orOf(ipkBad, 'Ipk')) : []), ...(duGiven && okDrop == null ? ['ΔU', ...dropBad, ...(noX ? ['X′'] : [])] : [])])];
   return { ok: true, errors, warnings, rating, drop, sc, checks, L, missing, pass: overall([rating.ok, okIcw, okIpk, ...(duGiven ? [okDrop] : [])]) };
 }
 

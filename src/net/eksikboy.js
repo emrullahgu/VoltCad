@@ -1,4 +1,4 @@
-// Uzunluğu / kesiti girilmemiş kablo dalları — saf mantık.
+// Uzunluğu / kesiti girilmemiş kablo dalları (ve reaktansı girilmemiş bara kanalları) — saf mantık.
 //
 // Böyle bir dalın empedansı çözümde sıfır alınır; sonuçlar yalnız bir yöndeki sınırdır: gerilim düşümü olduğundan küçük,
 // kısa devre akımı olduğundan büyük çıkar. Bu dallara bağlı düğümlerde "sınır aşıldı" kesindir, "uygun" denemez.
@@ -11,6 +11,9 @@ export function cableUnknown(c) {
   if (L === 0) return false;
   return c.busway ? !(num(c.busway.R20) > 0) : !(num(c.S) > 0);
 }
+
+/** Bara kanalının boyu ve R′20'si var, X′ değeri yok mu? (Empedans yalnız alt sınır; açıkça yazılmış 0 bilinen değerdir.) */
+export const buswayXUnknown = (c) => !!c?.busway && num(c.L ?? c.busway.L) > 0 && !(num(c.busway.X) >= 0 && num(c.busway.X) != null);
 
 /**
  * Bilinmeyen dallardan etkilenen düğümler. Dal çıkarılınca kaynaksız kalan taraf etkilenir; iki yanı da kaynaklıysa ya da

@@ -247,7 +247,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const Ivd = ibExt ?? num(row.I, 0); // %e dengeli yük akımıyla (panel.js ile aynı)
   const userIn = pos(target.In);
   // eksik güç ya da cos φ: Ib yalnız alt sınırdır, otomatik In seçilemez (panel.js missing)
-  const miss = ibExt != null ? [] : (row.missing || []).filter((k) => !['lim', 'x', 'Spe', 'IDN'].includes(k));
+  const miss = ibExt != null ? [] : (row.missing || []).filter((k) => !['lim', 'x', 'Spe', 'IDN', 'bwX'].includes(k));
   const zMiss = (row.missing || []).filter((k) => k === 'x' || k === 'Spe'); // empedans girdisi geçersiz: ölçüt 2–4 denetlenemez
   let In = row.virtual ? (pos(row.In) ?? pos(row.InUsed)) : (userIn ?? (miss.length ? null : nextRating(Ib)));
   let inChanged = false;
@@ -459,6 +459,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     c4.status = 'unchecked';
     hot(c4, X.noL ? t('Hat boyu girilmedi: gerilim düşümü denetlenemedi') : X.miss.length ? missLine(X) : X.cumUnk === 'load' ? t('Kaynaktan Σ%e denetlenemedi: panoda yükü eksik devre var') : t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu girilmedi'));
   }
+  if ((X.row.missing || []).includes('bwX')) for (const c of [c3, c4]) if (c.status === 'ok' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Bara kanalı tipinde X′ yok: empedans yalnız alt sınır — denetlenemedi')); }
   if (X.zMiss.length) for (const c of [c2, c3, c4]) if (c.status !== 'na' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi')); }
   out.c1 = c1; out.c2 = c2; out.c3 = c3; out.c4 = c4;
   // kablo seçimini engelleyen durumlar (cihaz sorunu Ib > In kablo ile çözülmez)

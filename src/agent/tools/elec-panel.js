@@ -111,6 +111,7 @@ export function panelSchedule(project, input = {}) {
   if (r.demand) assumptions.push(t('Talep katsayısı profili: {name}', { name: r.demand.profileName || '' }));
   else assumptions.push(t('Eşzamanlılık katsayısı ks = {ks} (pano alanı)', { ks: r.ks }));
   if (r.rows.some((x) => x.etaAssumed)) assumptions.push(t('Verimi girilmemiş motorlarda η = 0,85 alındı'));
+  if (r.rows.some((x) => x.motor?.kstAssumed)) assumptions.push(t('Kalkış akımı oranı girilmemiş motorlarda kst = 7 alındı'));
   if (r.rows.some((x) => x.needIz)) warnings.push(t('Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli'));
   warnings.push(t('Pano gövdesinin kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıyla belgelenmelidir; VoltCAD hesaplamaz'));
   let rows = r.rows.map((x) => scheduleRow(pn, x));

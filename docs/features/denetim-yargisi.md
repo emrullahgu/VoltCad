@@ -27,6 +27,20 @@ Elektrik hesaplarındaki her denetim üç sonuçtan birini verir (`src/verdict.j
 Otomatik kesme koşulu topraklama sistemine göre değişir: TN `Zs·Ia ≤ U0`; TT'de KAK ile `RA·IΔn ≤ 50 V` (411.5.3); IT'de ikinci
 arızada `2·Ia·Zs ≤ U` (411.6.4). Sistem pano alanından, yoksa üst panodan ya da ağ ayarından okunur; hiçbiri yoksa TN-S kabul edilir ve yazılır.
 
+## Ağ hesaplarında eksik dal verisi
+
+Boyu ya da kesiti girilmemiş kablo ile X′ değeri olmayan bara kanalı (yazılmış 0 bilinen değerdir) çözümde sıfır empedans sayılır.
+Kısa devre akımı bu yüzden yalnız üst sınır, gerilim düşümü yalnız alt sınırdır; etkilenen sonuç eksik dalın adıyla bildirilir.
+
+| Çalışma | Eksik veride |
+|---|---|
+| Arıza simülasyonu | seçicilik ve temizleme kontrol edilemedi (ARIZA.VERI); üst sınır akımda bile açan yoksa bu kesindir |
+| Ark parlaması | etiket üretilmez, DGUV sınıfı ve iç ark akımı denetlenemedi (ARC.DGUV, ARC.IAC.VERI) |
+| Harmonik akış | "uygun" yerine kontrol edilemedi (HFLOW.VERI); kondansatör, sönüm ya da ikinci kaynak varsa bütün ağda |
+| Dengesiz akış | VUF ve gerilim bandı kontrol edilemedi (UB.EKSIK); empedansı hat tanımından gelen dal eksik sayılmaz |
+
+Motor kst girilmemişse 7 alınır; cetvelde (PNL.KST), kısa devre katkısında ve jeneratör hesabında kabul olarak yazılır.
+
 ## Yeni pano
 
 Yeni pano boş açılır ve besleme türü "Sayaçtan"dır (kaynaktan Σ%e sınırı aydınlatma ve prizde %1,5). Örnek devreler pano penceresindeki

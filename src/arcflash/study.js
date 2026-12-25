@@ -204,7 +204,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
       const res = arcFlash(p);
       const w = res.ok ? res[res.worst] : null;
       const row = {
-        busId: bus.id, bus: bus.name, modeId: c.modeId, modeName: c.modeName, kase: c.kase, Un_V: c.Un_V, Ibf_kA: c.Ibf_kA, RX: c.RX,
+        busId: bus.id, bus: bus.name, modeId: c.modeId, modeName: c.modeName, kase: c.kase, Un_V: c.Un_V, Ibf_kA: c.Ibf_kA, RX: c.RX, missing: c.missing || [],
         res, E_J: res.E, E_cal: res.E_cal, AFB_mm: res.AFB, T_ms: res.T_ms, Iarc_kA: w?.Iarc ?? res.Iarc?.Iarc ?? null,
         Tsource: w?.Tsource ?? res.full?.Tsource ?? '', Tnote: w?.Tnote ?? res.full?.Tnote ?? '', which: res.worst, inRange: res.inRange,
       };
@@ -229,17 +229,23 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
         const tk = num(cfg.dguv?.tk_s) ?? (maxRow.res.full?.T_ms ?? maxRow.T_ms) / 1000;
         ent.dguv = dguvAssess({ Un_V: maxRow.Un_V, Ik3_kA: maxRow.Ibf_kA, tk_s: tk, a_mm: num(cfg.D), RX: maxRow.RX, kP: num(cfg.dguv?.kP), kT: num(cfg.dguv?.kT), box: !OPEN_AIR.has(cfg.config), settings: S.dguvSettings || defaultDguvSettings() });
         if (num(cfg.dguv?.kTold) > 0 && !(num(cfg.dguv?.kT) > 0)) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 — önceki kT = {kTold} değeri ters anlamda kullanılmıştı; kT = 1,0 (en olumsuz) alındı, kT değerini yeniden girin', { name: bus.name, kTold: cfg.dguv.kTold }), bus);
-        const undone = !ent.dguv.ok ? ent.dguv.errors.join('; ') : !ent.dguv.pick && ent.dguv.classes.some((c) => c.pass == null) ? ent.dguv.warnings[0] : '';
-        if (undone) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 değerlendirmesi kontrol edilemedi — {why}', { name: bus.name, why: undone }), bus);
+        // Ibf yalnız üst sınırsa açma süresi (tk) alt sınır olabilir: beklenen ark enerjisi ve seçilen sınıf kesin değildir
+        ent.dguv.missing = maxRow.missing;
+        const undone = maxRow.missing.length ? missWhy(maxRow.missing) : !ent.dguv.ok ? ent.dguv.errors.join('; ') : !ent.dguv.pick && ent.dguv.classes.some((c) => c.pass == null) ? ent.dguv.warnings[0] : '';
+        if (undone) issue('ARC.DGUV', maxRow.missing.length ? 'unchecked' : 'warning', (T) => T('{name}: DGUV-I 203-077 değerlendirmesi kontrol edilemedi — {why}', { name: bus.name, why: typeof undone === 'function' ? undone(T) : undone }), bus);
         else if (!ent.dguv.pick) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil', { name: bus.name, W_LB_kJ: ent.dguv.W_LB_kJ.toFixed(0) }), bus, { W_LB_kJ: ent.dguv.W_LB_kJ });
       }
     }
     // IEC TR 61641 iç ark beyanı (AG pano; ürün beyanı denetimi, hesap değildir)
+    ent.missing = [...new Set(ent.rows.flatMap((r) => r.missing))];
     ent.iac = iacCheck(ent, cfg, lookup);
     for (const f of ent.iac.findings) issue(f.code, f.severity, (T) => `${bus.name}: ${T === tOut ? f.textOut ?? f.text : f.text}`, bus, f.data || {});
   }
   return { rows, buses, issues, settings: S };
 }
+
+/** Eksik kablo verisi gerekçesi (T: arayüz / çıktı çevirmeni) */
+const missWhy = (list) => (T) => T('kablo verisi eksik ({list}): arıza akımı yalnız üst sınır', { list: list.join(', ') });
 
 /**
  * IEC TR 61641 iç ark beyanı denetimi: beyan (Ip [kA], t [s], ölçüt) — bara ayarı ya da katalog kaydının internalArc alanı.
@@ -267,8 +273,13 @@ export function iacCheck(ent, cfg, lookup = () => null) {
   // beyan eksik ya da olanaksızsa (Ip A, t_s ms olarak yazılmış) ilgili denetim yapılmış sayılmaz; sınırlar olabilirlik ölçütüdür
   const ipOk = decl.Ip_kA <= 1000, tOk = decl.t_s > 0 && decl.t_s <= 10;
   if (!ipOk || !tOk) add('ARC.IAC.VERI', 'unchecked', (T) => T('IEC TR 61641: iç ark beyanının {v} değeri eksik ya da olanaksız ({from}) — kontrol edilemedi', { v: [!ipOk && 'Ip [kA]', !tOk && 't [s]'].filter(Boolean).join(', '), from: decl.from }));
+  // boyu / kesiti girilmemiş kablo: Ibf yalnız üst sınır, açma süresi alt sınır olabilir. Üst sınır bile Ip'yi aşmıyorsa akım
+  // denetimi, alt sınır bile t'yi aşıyorsa süre denetimi kesin sayılmaz; süre ters zaman eğrisinde yalnız uzar.
+  const miss = [...new Set(ent.rows.flatMap((r) => r.missing || []))];
+  if (miss.length) add('ARC.IAC.VERI', 'unchecked', (T) => T('IEC TR 61641: iç ark denetimi kontrol edilemedi — {why}', { why: missWhy(miss)(T) }));
   const IkMax = Math.max(...ent.rows.filter((r) => fin(r.Ibf_kA)).map((r) => r.Ibf_kA));
-  if (fin(IkMax) && IkMax > decl.Ip_kA) add('ARC.IAC.IP', 'error', (T) => T('IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})', { IkMax: IkMax.toFixed(2), Ip_kA: decl.Ip_kA, from: decl.from }), { IkMax, Ip: decl.Ip_kA });
+  const IkSure = Math.max(...ent.rows.filter((r) => fin(r.Ibf_kA) && !r.missing?.length).map((r) => r.Ibf_kA)); // yalnız kesin akımlar
+  if (fin(IkMax) && IkMax > decl.Ip_kA && IkSure > decl.Ip_kA) add('ARC.IAC.IP', 'error', (T) => T('IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})', { IkMax: IkMax.toFixed(2), Ip_kA: decl.Ip_kA, from: decl.from }), { IkMax, Ip: decl.Ip_kA });
   const tMax = Math.max(...ent.rows.filter((r) => r.res.ok).flatMap((r) => [r.res.full?.T_raw_ms ?? r.res.full?.T_ms, r.res.reduced?.T_raw_ms ?? r.res.reduced?.T_ms]).filter(fin));
   if (tOk && fin(tMax) && tMax / 1000 > decl.t_s) add('ARC.IAC.T', 'warning', (T) => T('IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})', { tMax: (tMax / 1000).toFixed(3), t_s: decl.t_s, from: decl.from }), { t: tMax / 1000, tDecl: decl.t_s });
   return { decl, findings };
@@ -282,7 +293,7 @@ const resultColsOut = () => [tOut('Bara'), tOut('Mod'), tOut('Durum'), 'Un [V]',
 export function resultRows(R, { out = false } = {}) {
   const ds = out ? decimalSep(getOutLang()) : decimalSep();
   const f = (v, d = 2) => (v == null || !fin(v) ? '' : (+v).toFixed(d).replace('.', ds));
-  return R.rows.map((r) => [r.bus, r.modeName, r.kase, f(r.Un_V, 0), f(r.Ibf_kA, 3), f(r.Iarc_kA, 3), r.which === 'reduced' ? (out ? tOut('azaltılmış') : t('azaltılmış')) : r.which === 'full' ? (out ? tOut('tam') : t('tam')) : '', f(r.T_ms, 1), r.Tsource, f(r.E_J, 2), f(r.E_cal, 2), f(r.AFB_mm, 0), r.inRange ? (out ? tOut('evet') : t('evet')) : (out ? tOut('hayır') : t('hayır'))]);
+  return R.rows.map((r) => [r.bus, r.modeName, r.kase, f(r.Un_V, 0), `${r.missing?.length ? '≤ ' : ''}${f(r.Ibf_kA, 3)}`, f(r.Iarc_kA, 3), r.which === 'reduced' ? (out ? tOut('azaltılmış') : t('azaltılmış')) : r.which === 'full' ? (out ? tOut('tam') : t('tam')) : '', f(r.T_ms, 1), r.Tsource, f(r.E_J, 2), f(r.E_cal, 2), f(r.AFB_mm, 0), r.inRange ? (out ? tOut('evet') : t('evet')) : (out ? tOut('hayır') : t('hayır'))]);
 }
 /** CSV (; ayraçlı, UTF-8 BOM) */
 export function arcCsv(R, { title = null } = {}) {

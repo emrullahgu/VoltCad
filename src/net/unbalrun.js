@@ -4,6 +4,7 @@
 import { topology } from './opmodes.js';
 import { buildLfNetwork, normalizeLfSettings, pickMode, solveLoadFlow, summarize, runLoadFlow } from './loadflow.js';
 import { solveUnbalanced, summarizeUnbal, fromLfNetwork, normalizeUbSettings, ubFindings } from './unbal.js';
+import { affectedNodes } from './eksikboy.js';
 import { t } from '../i18n.js';
 
 /**
@@ -42,6 +43,12 @@ export function runUnbalanced({ M, mode = null, settings = {}, lfSettings = {}, 
   }
   const R = solveUnbalanced(conv.net, { maxIt: st.maxIt, tol: st.tol, diversity: lst.diversity });
   const S = summarizeUnbal(R);
+  // Hat tanımı empedansı kendisi veren dalda kablo boyu / kesiti gerekmez; kalan bilinmeyen dalların beslediği düğümler işaretlenir
+  const cable = new Set(conv.net.branches.filter((b) => b.meta?.lineType === 'cable').map((b) => b.id));
+  const unknown = B.unknown.filter((u) => cable.has(u.id)), given = new Set(B.unknown.filter((u) => !cable.has(u.id)).map((u) => u.id));
+  for (let i = issues.length - 1; i >= 0; i--) if ((issues[i].code === 'noImpedance' || issues[i].code === 'buswayX') && given.has(issues[i].ids?.[0])) issues.splice(i, 1);
+  const miss = affectedNodes(unknown, B.net.branches, B.net.sources.map((s) => s.id));
+  for (const [k, n] of S.nodes) n.missing = miss.get(k) || [];
   issues.push(...S.issues);
   const isBus = (id) => M.nodes.get(id)?.kind === 'bus';
   const fnd = ubFindings(S, st, { isBus });

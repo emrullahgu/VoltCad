@@ -173,7 +173,7 @@ function busCard(st, bus, R, ctx) {
   }
   const w = ent?.worst, dc = ent?.dc;
   const head = dc?.ok ? `DC: ${fmt(dc.E_cal, 2)} cal/cm² · AFB ${fmt(dc.AFB_mm, 0)} mm`
-    : w ? `${fmt(w.E_cal, 2)} cal/cm² (${fmt(w.E_J, 2)} J/cm²) · AFB ${fmt(w.AFB_mm, 0)} mm · T ${fmt(w.T_ms, 1)} ms · ${w.modeName}/${w.kase}${w.inRange ? '' : t(' · ARALIK DIŞI')}`
+    : w ? `${fmt(w.E_cal, 2)} cal/cm² (${fmt(w.E_J, 2)} J/cm²) · AFB ${fmt(w.AFB_mm, 0)} mm · T ${fmt(w.T_ms, 1)} ms · ${w.modeName}/${w.kase}${w.inRange ? '' : t(' · ARALIK DIŞI')}${ent.missing?.length ? ` · ${t('kontrol edilemedi')}` : ''}`
       : ent ? t('hesap yok') : t('kapalı');
   const onBox = h('input', { type: 'checkbox', checked: cfg.on !== false, title: t('Çalışmaya dahil'), onclick: (e) => e.stopPropagation(), onchange: (e) => { cfg.on = e.target.checked; save(true); } });
   return h('details', { 'data-bus': bus.id, open: ctx.open.has(bus.id), ontoggle: (e) => { if (e.target.open) ctx.open.add(bus.id); else ctx.open.delete(bus.id); } },
@@ -213,7 +213,7 @@ function editorView(st, ctx) {
   } }, t('Elle bara ekle'));
   const issues = R.issues.slice(0, 40).map((i) => h('p', { style: `font-size:11px;margin:2px 0;${SEV_STYLE[i.severity] || ''}` }, `${i.code}: ${i.text}`));
   const dg = R.buses.filter((b) => b.dguv).map((b) => h('p', { style: 'font-size:11px;margin:2px 0' }, !b.dguv.ok ? `${b.name}: ${t('kontrol edilemedi')} — ${b.dguv.errors.join('; ')}` :
-    `${b.name}: W_LB = ${fmt(b.dguv.W_LB_kJ, 0)} kJ (kP ${fmt(b.dguv.kP, 3)}, kT ${fmt(b.dguv.kT, 1)}) → ${b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0)} kJ ${x.pass ? '✓' : x.pass === false ? '✗' : `? (${t('kontrol edilemedi')})`}`).join(' · ')}${b.dguv.unverified ? t(' — doğrulanacak varsayılan') : ''}`));
+    `${b.name}: W_LB = ${fmt(b.dguv.W_LB_kJ, 0)} kJ (kP ${fmt(b.dguv.kP, 3)}, kT ${fmt(b.dguv.kT, 1)}) → ${b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0)} kJ ${b.dguv.missing?.length ? `? (${t('kontrol edilemedi')})` : x.pass ? '✓' : x.pass === false ? '✗' : `? (${t('kontrol edilemedi')})`}`).join(' · ')}${b.dguv.unverified ? t(' — doğrulanacak varsayılan') : ''}`));
   return h('div', { 'data-arc': 'root' },
     settings,
     h('div', { style: 'max-height:42vh;overflow:auto;margin-top:6px' }, ...cards),
@@ -280,8 +280,9 @@ function renderTab(el) {
   try { R = computeArc().R; } catch (err) { el.replaceChildren(h('p', { class: 'bad' }, t('Ark parlaması hesaplanamadı: {message}', { message: err.message }))); return; }
   const rows = R.buses.map((b) => {
     const w = b.worst, dc = b.dc;
+    const unk = !dc?.ok && b.missing?.length ? ' ?' : ''; // eksik kablo verisi: en kötü durum belirlenemez
     const E = dc?.ok ? dc.E_cal : w?.E_cal, AFB = dc?.ok ? dc.AFB_mm : w?.AFB_mm;
-    return h('tr', {}, h('td', {}, b.name + (dc ? ' (DC)' : '')), h('td', { style: 'text-align:right' }, fmt(E, 2)), h('td', { style: 'text-align:right' }, fmt(AFB, 0)), h('td', { style: 'text-align:right' }, w ? fmt(w.T_ms, 0) : '—'));
+    return h('tr', {}, h('td', {}, b.name + (dc ? ' (DC)' : '')), h('td', { style: 'text-align:right' }, fmt(E, 2) + unk), h('td', { style: 'text-align:right', title: unk ? t('kontrol edilemedi') : '' }, fmt(AFB, 0) + unk), h('td', { style: 'text-align:right' }, w ? fmt(w.T_ms, 0) : '—'));
   });
   el.replaceChildren(
     h('div', { class: 'section-title' }, t('Ark parlaması — IEEE 1584-2018')),
@@ -314,7 +315,7 @@ registerReportSection((D, ctx = {}) => {
     rows.map((r) => [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[10], r[11]]), { pt: 6.8 });
   for (const b of R.buses) if (b.dc?.ok) D.para(`${b.name} (DC): ${fmt(b.dc.E_cal, 2, getOutLang())} cal/cm², AFB ${fmt(b.dc.AFB_mm, 0, getOutLang())} mm — ${b.dc.method}. ${b.dc.noteOut ?? b.dc.note}`, 7.6);
   for (const b of R.buses) if (b.dguv && !b.dguv.ok) D.para(`${b.name} DGUV-I 203-077: ${tOut('kontrol edilemedi')} — ${b.dguv.errors.map((e) => toOut(e)).join('; ')}`, 7.6);
-    else if (b.dguv) D.para(tOut('{name} DGUV-I 203-077: W_LB {W_LB_kJ} kJ, kT = {kT}; {v} (doğrulanacak varsayılan).', { name: b.name, kT: fmt(b.dguv.kT, 1, getOutLang()), W_LB_kJ: fmt(b.dguv.W_LB_kJ, 0, getOutLang()), v: b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0, getOutLang())} kJ ${x.pass ? tOut('yeterli') : x.pass === false ? tOut('yetersiz') : tOut('kontrol edilemedi')}`).join(', ') }), 7.6);
+    else if (b.dguv) D.para(tOut('{name} DGUV-I 203-077: W_LB {W_LB_kJ} kJ, kT = {kT}; {v} (doğrulanacak varsayılan).', { name: b.name, kT: fmt(b.dguv.kT, 1, getOutLang()), W_LB_kJ: fmt(b.dguv.W_LB_kJ, 0, getOutLang()), v: b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0, getOutLang())} kJ ${b.dguv.missing?.length ? tOut('kontrol edilemedi') : x.pass ? tOut('yeterli') : x.pass === false ? tOut('yetersiz') : tOut('kontrol edilemedi')}`).join(', ') }), 7.6);
   for (const i of R.issues) {
     if (i.severity === 'info') continue;
     D.para(`${i.code}: ${i.textOut ?? i.text}`, 7.4, { color: i.severity === 'error' ? '0.78 0.1 0.1' : '0.55 0.4 0.05', gap: 0.4 });

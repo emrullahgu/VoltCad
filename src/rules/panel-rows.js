@@ -32,7 +32,7 @@ export function rowDataProblem({ pn, row }) {
 }
 /** Ib biliniyor ama dizide onu karşılayan anma akımı yok: eksik girdi değil, uygunsuzluktur */
 const noRating = (row) => row.I > 0 && !row.InUsed;
-const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)') };
+const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)'), bwX: () => t('bara kanalı X′') };
 /** computePanel'in bulduğu eksik girdiler (gerilim ve kesit "data" kuralında, hat boyu "len" kuralında) */
 const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k]);
 const conflictText = (q) => ({
@@ -156,6 +156,12 @@ export const ROW_RULES = [
     fix: t('Motor verimini (η) cetvele girin'),
     when: (x) => !!(x.row.motor && x.row.etaAssumed),
     text: (x) => t('Motor verimi girilmedi: η = {eta} kabul edildi (Pel = P/η)', { eta: x.nf(x.row.eta, 2) }),
+  },
+  {
+    kind: 'kst', code: 'PNL.KST', severity: 'warning', warn: true, get clause() { return t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'); },
+    fix: t('Motorun kalkış akımı oranını (Ist/In) cetvele girin'),
+    when: (x) => !!(x.row.motor && x.row.motor.kstAssumed),
+    text: (x) => t('Kalkış akımı oranı girilmedi: kst = {kst} kabul edildi (Ist = kst·Ib)', { kst: x.nf(x.row.motor.kst, 1) }),
   },
   {
     kind: 'kg', code: 'PNL.KG', severity: 'unchecked', warn: true, unk: true, get clause() { return t('IEC 60364-5-52 Tablo B.52.18 / B.52.19'); },

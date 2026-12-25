@@ -19,7 +19,7 @@
 //   Sonsuz kaynaklı (S"kQ yok) bir modda baraya sonuç verilmez; zarfta o bara / devre için en büyük akımlar ∞ (null) olur.
 //   Z-bus tam ters alınmadan seyrek LDLᵀ ile okunur (sczbus.js zSolve): radyal ağda doğrusal, büyük projede ana iş
 //   parçacığını kilitlemez.
-import { affectedNodes, cableUnknown } from './eksikboy.js';
+import { affectedNodes, buswayXUnknown, cableUnknown } from './eksikboy.js';
 import {
   transformerZ, gridZ, transformerZ0, generatorZ, motorZ, converterSource, cableSeqZ, cFactor, kappaOf, kappaB, kappaC,
   peakOf, ithOf, muFactor, qFactor, faultCurrents, VG_Z0,
@@ -157,9 +157,14 @@ const seqZ = (c, o) => (c.busway ? buswaySeqZ(c.busway, { L: c.L, theta: o.theta
 function motorOf(M, load, Un) {
   if (load.loadKind !== 'motor' || load.phases !== 3 || !(load.P > 0)) return null;
   const row = M.G?.nodes?.get(load.id)?.row || {};
-  // η ve kst girilmemişse panel.js kabulleri (ETA_DEFAULT 0,85, KST_DEFAULT 7)
-  return motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, kst: num(row.kst) ?? 7, Un });
+  // η ve kst girilmemişse panel.js kabulleri (ETA_DEFAULT 0,85, KST_DEFAULT 7): sonuçta adıyla bildirilir (assumed)
+  const ok1 = (v) => num(v) > 0 && num(v) <= 1;
+  const assumed = [!ok1(row.eta) && 'η = 0,85', !ok1(row.cos) && !ok1(load.cos) && 'cos φ = 0,85', !(num(row.kst) > 1) && 'kst = 7'].filter(Boolean);
+  const z = motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, kst: num(row.kst) ?? 7, Un });
+  return z && { ...z, assumed };
 }
+
+const buswayXIssue = (issue, label, id) => issue('buswayX', 'unchecked', t('{label}: bara kanalı tipinde X′ yok — reaktans sıfır alındı, sonuçlar yalnız sınır değerdir', { label }), [id]);
 
 /**
  * Bir ada ve bir durum (max / min) için ağ: düğüm grupları, Y-bus kurulum işlevi.
@@ -177,7 +182,11 @@ function islandNet(M, T, I, S, kase, issue) {
     const rootFeed = b.kind === 'incomer' && b.source === M.defaultSource && M.G?.topo?.byName?.get(M.nodes.get(b.b)?.panel)?.feeder;
     if (b.kind === 'feeder' || rootFeed) {
       const c = feederCable(M, b);
-      if (cableOk(c)) { feeders.push({ b, c }); continue; }
+      if (cableOk(c)) {
+        feeders.push({ b, c });
+        if (buswayXUnknown(c)) { const label = M.nodes.get(b.b)?.name || b.b; unknown.push({ id: bid, a: b.a, b: b.b, label: `${label} X′` }); buswayXIssue(issue, label, bid); }
+        continue;
+      }
       const unk = cableUnknown(c);
       if (rootFeed && !unk) { uf.union(b.a, b.b); continue; } // 0 m yazılmış: kök pano doğrudan kaynak barasında
       if (unk) unknown.push({ id: bid, a: b.a, b: b.b, label: M.nodes.get(b.b)?.name || b.b });
@@ -292,7 +301,10 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
           useMotors = sumIr > 0.01 * minIk;
           if (!useMotors) issue('motorsNeglected', 'info', t('Motor katkısı ihmal edildi: ΣIrM = {sumIr} A ≤ %1·I"k ({v1} kA) ({motor})', { sumIr: sumIr.toFixed(1), v1: (minIk / 1000).toFixed(2), motor: SC_CLAUSE.motor }), net.motors.map((m) => m.id));
         }
-        if (useMotors) Z1 = zbus1(net, S, kase, { withMotors: true });
+        if (useMotors) {
+          Z1 = zbus1(net, S, kase, { withMotors: true });
+          for (const m of net.motors) if (m.mz.assumed.length) issue('motorAssumed', 'info', t('{name}: motor verisi girilmedi — kısa devre katkısında {list} kabul edildi', { name: M.nodes.get(m.id)?.name || m.id, list: m.mz.assumed.join(', ') }), [m.id]);
+        }
       }
       if (hasV && !Z1) { issue('singular', 'error', t('Kısa devre ağı çözülemedi (tekil Y-bus) — kaynak empedanslarını denetleyin'), I.sources); continue; }
       const Z0n = hasV ? zbus0(net, S, kase) : null;
@@ -369,9 +381,11 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
         const ok = cableOk(cab);
         const unk = !ok && cableUnknown(cab);
         if (!ok) issue('circuitCableMissing', unk ? 'unchecked' : 'info', t('{name}: devre kablosunun uzunluğu / kesiti yok — uç değerleri bara değerine eşit alındı', { name: load.name }), [l]);
+        const noX = ok && buswayXUnknown(cab);
+        if (noX) buswayXIssue(issue, load.name, l);
         const theta = kase === 'max' ? 20 : S.thetaE;
         const cz = ok ? seqZ(cab, { theta, x0: cab.x * S.x0ratio }) : { Z1: { R: 0, X: 0 }, Z0: { R: 0, X: 0 } };
-        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c, missing: unk ? [...B.missing, load.name] : B.missing };
+        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c, missing: unk ? [...B.missing, load.name] : noX ? [...B.missing, `${load.name} X′`] : B.missing };
         if (B.infinite && !ok) { out[kase].loads.set(l, { ...res, ...NULLS, infinite: true }); continue; }
         const conv = convs.map((q) => ({ zr: hasV ? cabs(Z1.get(g, q.g)) : 0, I: q.sm.Ilim, I1: q.sm.Ilim1 }));
         let Zl = null, Zlc = null;
