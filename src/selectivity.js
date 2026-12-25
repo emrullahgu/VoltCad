@@ -17,6 +17,21 @@ import { t, tOut, N_ } from './i18n.js';
 
 export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
 
+// ---- cetvel satırının koruma cihazı (devre ya da tali pano çıkışı) ----
+/** 125 A üstü IEC 60898-1 kapsamı dışıdır: kompakt şalter (IEC 60947-2) */
+export const isMccbSize = (In) => +In > 125;
+const rowIn = (r) => +(r?.InUsed ?? r?.In) || 0;
+/** Satırın cihazı kompakt şalter mi (125 A üstü ya da devKind: 'MCCB') */
+export const isMccbRow = (r) => isMccbSize(rowIn(r)) || String(r?.devKind || '').toUpperCase() === 'MCCB';
+/** Kompakt şalterin girilen ani açma ayarı Ii (A); boşsa ya da In'den küçükse (×In yazılmış) null */
+export const rowIi = (r) => (+r?.Ii > 0 && +r.Ii >= rowIn(r) ? +r.Ii : null);
+/** Satırın cihaz tanımı; Ii girilmemiş kompakt şalterde ayar 10·In kabul edilir */
+export const rowDevice = (r, curve = 'B') => (isMccbRow(r) ? { kind: 'MCCB', In: rowIn(r), Ii: rowIi(r) ?? 10 * rowIn(r) } : { kind: 'MCB', curve: r.curve || curve, In: r.InUsed });
+/** Ani açmama sınırının (kalkış, üst cihaz olarak seçicilik) cihazı: Ii girilmemişse güvenli taraf — seçili eğrinin alt sınırı, en çok 8·In */
+export const rowDeviceLow = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, Ii: (Math.min((MAG[r.curve || curve] || MAG.B)[0], 8) / 0.8) * d.In }; };
+/** Satır cihazının kısa adı: "C16" ya da "MCCB 250" */
+export const rowDeviceText = (r, curve = 'B') => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`);
+
 /**
  * Cihaz: {kind:'MCB', curve:'B'|'C'|'D', In} veya {kind:'MCCB', In, Ii}
  * @returns {{lo:[I,t][], hi:[I,t][], magLo:number, magHi:number}} lo: en erken açma sınırı, hi: en geç açma sınırı
@@ -67,6 +82,7 @@ const levelTextIn = (s, tr) => (s.tcc ? (tr === t || typeof s.textFor !== 'funct
   tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }),
   kısmi: s.reason === 'aşırı yük'
     ? tr(N_('kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = {is} A\'e kadar seçici'), { is: Math.round(s.Is) })
+    : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })
     : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
   'kısmi?': tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }),
   yok: tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),

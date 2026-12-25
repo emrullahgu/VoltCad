@@ -97,8 +97,8 @@ aynıdır.
 - **Gerilim düşümü sınırları.** Varsayılanlar pano cetvelindekiyle aynıdır (aydınlatma / priz %1,5, motor / diğer %3).
   Proje kabulüdür ve proje şartnamesiyle **doğrulanmalı**.
 - **Pano çizelgesi.** Kesme kapasitesi denetimi (IEC 60364-4-43 434.5.1) pano alanındaki Icn [kA] ile baradaki en büyük
-  kısa devre akımını karşılaştırır: elle girilen Ik3, kaynak tanımlıysa IEC 60909 zincirinden I"k3 ve Ze'den U0/Ze'nin
-  büyüğü. Bu, kural denetimindeki PNL.ICN ve `elec_short_circuit` ile aynı sonucu verir. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıdır. VoltCAD
+  kısa devre akımını karşılaştırır: elle girilen Ik3 ya da kaynak tanımlıysa IEC 60909 zincirinden I"k3. Yalnız Ze
+  biliniyorsa U0/Ze en büyük akım sayılmaz, alt sınırdır (`Ik_low_A`): Icn'den büyükse uygun değil, değilse kontrol edilemedi. Bu, kural denetimindeki PNL.ICN ve `elec_short_circuit` ile aynı sonucu verir. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıdır. VoltCAD
   bunu hesaplamaz, yalnız hatırlatır. IEC 61439-1 madde numaraları (5.3, 10.11) **doğrulanmalı**.
 - **Otomatik devre.** Sınırlar ve sembol güçleri proje kabulüdür. Güç önceliği: `power_W` girdisi → sembolün GUC
   özniteliği → proje kabulü (priz 300 W). Sınır verilmeyen kategoride bütün semboller tek devrede toplanır ve uyarı
@@ -122,9 +122,9 @@ aynıdır.
 | Akım taşıma kapasitesi | IEC 60364-5-52 Ek B, Tablo B.52.2–B.52.5, B.52.10 / B.52.12; düzeltme B.52.14, B.52.15, B.52.17 |
 | Aşırı yük koruması | IEC 60364-4-43 madde 433.1 |
 | Gerilim düşümü | Elektrik İç Tesisleri Yönetmeliği (proje kabulü, **doğrulanmalı**); IEC 60364-5-52 madde 525, Ek G |
-| Otomatik kesme | IEC 60364-4-41 madde 411.4.4 (TN), 411.4.5 (KAK); IEC 60898-1 ani açma bölgeleri |
+| Otomatik kesme | IEC 60364-4-41 madde 411.4.4 (TN), 411.4.5 (KAK); IEC 60898-1 ani açma bölgeleri; 125 A üstünde IEC 60947-2 kompakt şalter (`device`, `Ii_A`; Ia = 1,2·Ii) |
 | Kısa devre | IEC 60909-0:2016 madde 7.2, 8.1, Tablo 1 (madde numaraları **doğrulanmalı**) |
-| Isıl dayanım | IEC 60364-4-43 madde 434.5.2, Tablo 43A (k = 115 / 143 / 76 / 94) |
+| Isıl dayanım | IEC 60364-4-43 madde 434.5.2, Tablo 43A (k = 115 / 143 / 76 / 94; PVC > 300 mm²: 103 / 68). t < 0,1 s: `ok: null` (kontrol edilemedi; üreticinin I²t verisi gerekir); t en çok 5 s |
 | Kesme kapasitesi, pano | IEC 60898-1 Icn, IEC 60947-2 Icu; IEC 61439-1 madde 5.3, 10.11 (**doğrulanmalı**); IEC 61439-2 |
 | Genel aydınlatma | EN 12464-1:2021 madde 4.3 ve madde 5 / Ek; CIE 40 / CIE 52 lümen yöntemi |
 | Acil aydınlatma | EN 1838:2013 madde 4.1–4.3; EN 50172 |

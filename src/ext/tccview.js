@@ -14,6 +14,7 @@ import { tccChartSvg, chartMapping, dragValues, tccPdf, tccEntities, colorOf } f
 import { DEFAULT_STUDY, normalizeStudy, exampleStudy, runStudy, newOverlay } from '../tcc/study.js';
 import { drawChartPdf, PALETTE } from '../mvprot.js';
 import { computeProject, mainDevice } from '../panel.js';
+import { isMccbRow, rowDevice, rowDeviceText } from '../selectivity.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
@@ -219,7 +220,7 @@ function panelPicker(st, onChange) {
   const pSel = h('select', { style: 'flex:1' }, ...list.map((p) => h('option', { value: p.name, selected: p.name === st.Ik.panel }, p.name)));
   const rSel = h('select', { style: 'flex:1' });
   let res = null;
-  const calc = () => { try { res = computeProject(list, P.source).get(pSel.value) || null; } catch { res = null; } rSel.replaceChildren(...(res?.rows || []).filter((r) => r.InUsed && !r.virtual).map((r, i) => h('option', { value: String(i) }, `${r.no} ${r.curve || 'B'}${r.InUsed} ${r.desc || ''}`))); };
+  const calc = () => { try { res = computeProject(list, P.source).get(pSel.value) || null; } catch { res = null; } rSel.replaceChildren(...(res?.rows || []).filter((r) => r.InUsed && !r.virtual).map((r, i) => h('option', { value: String(i) }, `${r.no} ${rowDeviceText(r)} ${r.desc || ''}`))); };
   pSel.onchange = calc; calc();
   const takeIk = () => {
     const ik = ikFromPanelResult(res);
@@ -238,7 +239,8 @@ function panelPicker(st, onChange) {
     const rows = (res?.rows || []).filter((r) => r.InUsed && !r.virtual);
     const r = rows[+rSel.value];
     if (!r) return;
-    const d = newTccDevice('MCB-60898', { In: r.InUsed, curve: r.curve || 'B', name: `${pSel.value} / ${r.no} ${r.curve || 'B'}${r.InUsed}` });
+    const d = isMccbRow(r) ? tccFromLegacy(rowDevice(r)) : newTccDevice('MCB-60898', { In: r.InUsed, curve: r.curve || 'B' });
+    d.name = `${pSel.value} / ${r.no} ${rowDeviceText(r)}`;
     st.devices.push(d); onChange(true);
   };
   return h('div', { style: 'margin-top:4px' },

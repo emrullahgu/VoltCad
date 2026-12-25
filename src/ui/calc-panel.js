@@ -2,9 +2,9 @@
 // main.js'ten ayrıldı; uygulama nesnelerine ext-api host'u üzerinden erişir (h, $, fmt, toast, editor, app, modelDoc).
 import { isTiltedOcs, planeCopy } from '../ocs.js';
 import { registry as EXT, getHost } from '../ext-api.js';
-import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, rodResistanceDwight, parallelRods, meshResistance, thermalMinSection, thermalMaxCurrent, K_THERMAL } from '../calc.js';
+import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, rodResistanceDwight, parallelRods, meshResistance, thermalCheck, K_THERMAL } from '../calc.js';
 import { requiredQc, tanOf, stepPlan, resonance, detuned, compInputError, reactiveCheck, cosForRatio, REACTIVE_LIMITS, HUGE } from '../compensation.js';
-import { networkZ, transformerZ, transformerIssue, cableZ, shortCircuit, add as zAdd } from '../sc60909.js';
+import { networkZ, CQ_MV, transformerZ, transformerIssue, cableZ, shortCircuit, add as zAdd } from '../sc60909.js';
 import { izCorrected, izMissText, minSectionForIn, IZ_SECTIONS, GROUP_MODES, isBuried, METHODS } from '../ampacity.js';
 import { piecesOf } from '../modify.js';
 import { UNIT_NAMES } from '../units.js';
@@ -190,7 +190,7 @@ function renderSc() {
   function upd() {
     if (posOf(st.U) == null) { show(res, h('div', {}, unkEl(['U']))); return; }
     const c = st.c ?? 1.1, U = +st.U;
-    const Q = networkZ({ SkQ: st.Ssc, Un: U, c });
+    const Q = networkZ({ SkQ: st.Ssc, Un: U, c: CQ_MV });
     const T = transformerZ({ Sr: st.Sn, uk: st.uk, Pk: st.Pk, Ur: U, cmax: c });
     if (!T) { show(res, h('div', {}, transformerIssue({ Sr: st.Sn, uk: st.uk, Pk: st.Pk }) ? t('trafo Pk ile uk bağdaşmıyor (RT ≥ ZT) — birimleri kontrol edin (Pk kW, uk %)') : t('Trafo gücü ve uk girin'))); return; }
     const bus = shortCircuit(zAdd(Q, T), { Un: U, c });
@@ -204,7 +204,7 @@ function renderSc() {
       end ? h('div', {}, t('{L} m, {S} mm² sonunda: I"k3 = ', { L: fmt(st.L, 0), S: fmt(st.S, 0) }), h('b', {}, `${fmt(end.Ik3 / 1000, 2)} kA`), `   κ = ${fmt(end.kappa, 3)}   ip = ${fmt(end.ip / 1000, 2)} kA`) : '');
   }
   upd();
-  return h('div', {}, g, res, h('p', { class: 'note' }, t('IEC 60909-0 empedans yöntemi (uzak-jeneratör kısa devresi, en büyük akım): ZQ = c·Un²/S"kQ (XQ = 0,995·ZQ, RQ = 0,1·XQ), ZT = ukr·Ur²/Sr, RT = PkrT·Ur²/Sr², KT = 0,95·cmax/(1+0,6·xT); kablo 20 °C, x′ = 0,08 Ω/km. Motor katkısı dahil değildir. Proje panoları için pano diyaloğundaki "Kaynak / trafo" zincirini kullanın.')));
+  return h('div', {}, g, res, h('p', { class: 'note' }, t('IEC 60909-0 empedans yöntemi (uzak-jeneratör kısa devresi, en büyük akım): ZQ = cQ·Un²/S"kQ (cQ = 1,10: OG şebekesi; XQ = 0,995·ZQ, RQ = 0,1·XQ), ZT = ukr·Ur²/Sr, RT = PkrT·Ur²/Sr², KT = 0,95·cmax/(1+0,6·xT); kablo 20 °C, x′ = 0,08 Ω/km. Motor katkısı dahil değildir. Proje panoları için pano diyaloğundaki "Kaynak / trafo" zincirini kullanın.')));
 }
 
 const earthState = { rho: 100, L: 1.5, d: 0.0254, n: 1, eta: 0.8, A: 400, Lm: 200, target: 5 };
@@ -285,19 +285,17 @@ function renderThermal() {
   const add = (l, el) => g.append(h('label', {}, l), el);
   add(t('Kısa devre akımı I [kA]'), inp('I')); add(t('Açma süresi t [s]'), inp('t', { step: '0.01' })); add(t('İletken / yalıtım'), ksel); add(t('Seçilen kesit S [mm²]'), inp('S'));
   function upd() {
-    const k = K_THERMAL[st.kKey];
     const miss = missOf([['I', posOf(st.I)], ['t', posOf(st.t)], ['S', inMax(st.S, 1e4)]]);
     if (miss.length) { show(res, h('div', {}, unkEl(miss))); return; }
     if (+st.t > 5) { show(res, h('div', {}, unkEl([t('t > 5 s: adyabatik bağıntı geçersiz')]))); return; }
-    const Smin = thermalMinSection(st.I, st.t, k);
-    const Imax = thermalMaxCurrent(st.S, st.t, k);
+    const { k, kMin, Smin, Imax, ok } = thermalCheck({ Ika: +st.I, t: +st.t, key: st.kKey, S: +st.S });
     const std = SECTIONS.find((s) => s >= Smin - 1e-9);
     show(res,
-      h('div', {}, `S_min = I·√t / k = ${fmt(st.I * 1000, 0)}·√${fmt(st.t, 3)} / ${k} = ${fmt(Smin, 2)} mm²  → ${t('standart')} ${std ?? '>300'} mm²`),
-      h('div', {}, t('{S} mm² için izin verilen: ', { S: fmt(st.S, 1) }), h('span', { class: Imax >= st.I ? 'ok' : 'bad' }, `${fmt(Imax, 2)} kA (${fmt(st.t, 3)} s)`), '  ' + (Imax >= st.I ? t('UYGUN') : t('UYGUN DEĞİL'))));
+      h('div', {}, `S_min = I·√t / k = ${fmt(st.I * 1000, 0)}·√${fmt(st.t, 3)} / ${kMin} = ${fmt(Smin, 2)} mm²${ok == null ? ` (${t('kaba değer')})` : ''}  → ${t('standart')} ${std ?? '>300'} mm²`),
+      ok == null ? h('div', {}, unkEl([t('t < 0,1 s: koruma cihazının üretici I²t verisi gerekir (IEC 60364-4-43 434.5.2)')])) : h('div', {}, t('{S} mm² için izin verilen: ', { S: fmt(st.S, 1) }), h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(Imax, 2)} kA (${fmt(st.t, 3)} s, k = ${k})`), '  ' + (ok ? t('UYGUN') : t('UYGUN DEĞİL'))));
   }
   upd();
-  return h('div', {}, g, res, h('p', { class: 'note' }, t('Adyabatik bağıntı t ≤ 5 s için geçerlidir. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.')));
+  return h('div', {}, g, res, h('p', { class: 'note' }, t('Adyabatik bağıntı 0,1 s ≤ t ≤ 5 s için geçerlidir; daha kısa sürede cihazın geçirdiği I²t üretici verisinden alınır. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir, PVC\'de 300 mm² üstünde 103 (Cu) / 68 (Al) kullanılır; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.')));
 }
 
 function insertCalcNote() {

@@ -8,7 +8,7 @@ import {
 } from '../ext-api.js';
 import { currentModel } from './netmodel.js';
 import { analyze } from '../net/opmodes.js';
-import { scAnalyze, scCsv, normalizeSc, serializeSc, SC_DEFAULTS, TMIN_VALUES, VECTOR_GROUPS, SC_CLAUSE } from '../net/shortcircuit.js';
+import { scAnalyze, scCsv, thetaText, normalizeSc, serializeSc, SC_DEFAULTS, TMIN_VALUES, VECTOR_GROUPS, SC_CLAUSE } from '../net/shortcircuit.js';
 import { VG_Z0 } from '../sc60909.js';
 import { SOURCE_KINDS } from '../net/model.js';
 import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
@@ -186,7 +186,7 @@ export async function scDialog(view = 'buses') {
         h('div', { style: 'max-height:56vh;overflow:auto' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, th(t('Bara')), th(t('Sistem')), th('I"k3 max'), th('ip'), th('κ'), th('Ib'), th('Ith'), th('I"k2 max'), th('I"k1 max'), th('I"k3 min'), th('I"k2 min'), th('I"k1 min'), th(t('Belirleyici mod (max / min)')))),
           h('tbody', {}, ...rows))),
-        h('p', { class: 'note' }, t('Akımlar kA. En büyük: cmax, 20 °C, S"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X\'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).', { thetaE: nf(draft.thetaE, 0), method: draft.method, ip: SC_CLAUSE.ip, Tk: nf(draft.Tk, 2), ith: SC_CLAUSE.ith })));
+        h('p', { class: 'note' }, t('Akımlar kA. En büyük: cmax, 20 °C, S"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X\'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).', { thetaE: thetaText(draft, (v) => nf(v, 0)), method: draft.method, ip: SC_CLAUSE.ip, Tk: nf(draft.Tk, 2), ith: SC_CLAUSE.ith })));
     }
 
     function circuitsView(R, mn) {
@@ -239,7 +239,7 @@ export async function scDialog(view = 'buses') {
         h('div', { class: 'section-title' }, t('Hesap ayarları')),
         h('table', { class: 'count-table' }, h('tbody', {},
           field(t('Gerilim toleransı (AG)'), sel(D.tol, [[10, '+%10 → c 1,10 / 0,90'], [6, '+%6 → c 1,05 / 0,95']], (v) => set('tol')(+v)), t('{c}; cmax / cmin (1 kV üstü 1,10 / 1,00)', { c: SC_CLAUSE.c })),
-          field(t('İletken son sıcaklığı θe (°C)'), numIn(D.thetaE, set('thetaE')), t('en küçük akımda R = R20·[1 + 0,004·(θe − 20)]; varsayılan 80 °C')),
+          field(t('İletken son sıcaklığı θe (°C)'), numIn(D.thetaE, set('thetaE')), t('en küçük akımda R = R20·[1 + 0,004·(θe − 20)]; varsayılan 80 °C, XLPE/EPR kabloda 90 °C')),
           field(t('Darbe akımı yöntemi'), sel(D.method, [['C', t('C — eşdeğer frekans (fc)')], ['B', 'B — 1,15·κ']], set('method')), t('yalnız gözlü / çok kaynaklı adalarda; tek beslemeli radyal ağda R/X doğrudan')),
           field('Tk (s)', numIn(D.Tk, set('Tk')), t('ısıl eşdeğer akım Ith süresi')),
           field('tmin (s)', sel(D.tmin, TMIN_VALUES.map((tt) => [tt, nf(tt, 2)]), (v) => set('tmin')(+v)), t('kesme akımı Ib için en kısa gecikme (μ, q)')),
@@ -282,7 +282,7 @@ registerReportSection((D, ctx = {}) => {
   D.kv([
     [tOut('Yöntem'), tOut('Eşdeğer gerilim kaynağı, simetrili bileşenler, Z-bus (düğüm admitans matrisinin tersi)')],
     [tOut('Gerilim katsayısı'), (() => { const c = (v) => v.toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2 }); return `cmax ${c(S.tol === 6 ? 1.05 : 1.1)} / cmin ${c(S.tol === 6 ? 0.95 : 0.9)} (${SC_CLAUSE.c})`; })()],
-    [tOut('İletken sıcaklığı'), tOut('20 °C (en büyük) / {thetaE} °C (en küçük)', { thetaE: S.thetaE })],
+    [tOut('İletken sıcaklığı'), tOut('20 °C (en büyük) / {thetaE} °C (en küçük)', { thetaE: thetaText(S) })],
     [tOut('İşletme modları'), R.modes.map((m) => m.name).join(', ')],
   ], 8.5, 34);
   D.table([{ t: tOut('Bara'), w: 16 }, { t: 'I"k3 max kA', w: 11, align: 'right' }, { t: 'ip kA', w: 9, align: 'right' }, { t: 'I"k1 max kA', w: 11, align: 'right' }, { t: 'I"k3 min kA', w: 11, align: 'right' }, { t: 'I"k1 min kA', w: 11, align: 'right' }, { t: tOut('Belirleyici mod'), w: 31 }],

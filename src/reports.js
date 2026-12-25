@@ -20,6 +20,7 @@ import { collectDevices, effectiveBlockName, getTag } from './devtag.js';
 import { PAPERS, buildPdf, basePdfFonts } from './pdf.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
+import { rowDeviceText } from './selectivity.js';
 import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
 import { parallelCount } from './boq.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
@@ -368,7 +369,7 @@ function panelRows(ctx) {
       const rec = catOf(ctx, c.catalogId);
       out.push({
         panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
-        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(c.I, null), protection: `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
+        P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(c.I, null), protection: c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
         cable: str(c.cable), S: num(c.S, null), L: num(c.L, null), pct: num(c.pct, null), cum: num(c.cum, null),
         okIz: c.okIz == null ? (c.spare ? '' : tOut('kontrol edilemedi')) : c.okIz ? tOut('uygun') : tOut('YETERSİZ'), catalogId: c.catalogId || '', description: rec?.description || '',
         panelPt: num(r.Pt, null), panelIt: num(r.It, null), panelMain: r.main ?? '',

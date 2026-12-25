@@ -65,6 +65,7 @@ export const FIELD_CALCS = Object.freeze({
   groundTemp: ['iz', 'prot', 'report'], ksoil: ['iz', 'prot', 'report'], kgBuried: ['iz', 'prot', 'report'],
   In: ['prot', 'loop', 'sel', 'singleline', 'boq', 'cost', 'report'],
   curve: ['prot', 'loop', 'sel', 'singleline', 'boq', 'cost', 'report'],
+  devKind: ['prot', 'loop', 'sel', 'singleline', 'boq', 'cost', 'report'], Ii: ['loop', 'sel', 'report'],
   rcd: ['rcd', 'loop', 'singleline', 'boq', 'cost', 'report'], rcdIdn: ['rcd', 'loop', 'boq', 'cost', 'report'], rcdType: ['rcd', 'boq', 'cost', 'report'],
   phase: ['balance', 'vd', 'singleline', 'boq', 'cost', 'report'],
   desc: ['singleline'], no: ['singleline'],
@@ -105,7 +106,7 @@ export const foldLayer = (s) => String(s ?? '').replace(/[İıŞşĞğÜüÖöÇ
 /** Devre alanlarının okunur adları (rapor dili) */
 const FIELD_LABELS = {
   P: N_('Güç (kW)'), cos: 'cos φ', kind: N_('Tür'), eta: N_('Verim'), kst: 'Ist/In', L: N_('Boy (m)'), cable: N_('Kablo'), S: N_('Kesit (mm²)'),
-  mat: N_('İletken'), n: N_('Paralel kablo'), Spe: N_('PE kesiti (mm²)'), method: N_('Döşeme yöntemi'), Iz: 'Iz (A)', In: N_('Sigorta In (A)'), curve: N_('Eğri'),
+  mat: N_('İletken'), n: N_('Paralel kablo'), Spe: N_('PE kesiti (mm²)'), method: N_('Döşeme yöntemi'), Iz: 'Iz (A)', In: N_('Sigorta In (A)'), curve: N_('Eğri'), devKind: N_('Kompakt şalter (MCCB)'), Ii: 'Ii (A)',
   rcd: N_('KAK'), rcdIdn: N_('KAK IΔn (mA)'), rcdType: N_('KAK tipi'), phase: N_('Faz'), desc: N_('Açıklama'), no: N_('No'),
   U: N_('Gerilim U (V)'), U1: N_('Faz gerilimi U₀ (V)'), ks: N_('Eşzamanlılık katsayısı'), feeder: N_('Besleme hattı'), Ze: 'Ze (Ω)', Ik3: 'Ik3 (kA)', Icn: 'Icn (kA)',
   mainIn: N_('Ana şalter In (A)'), mainKind: N_('Ana şalter tipi'), mainRcd: N_('Giriş KAK (mA)'), parent: N_('Üst pano'), supply: N_('Besleme şekli'),

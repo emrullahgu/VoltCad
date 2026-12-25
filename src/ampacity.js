@@ -165,23 +165,29 @@ export function minSectionForIn(In, o = {}) {
 // ---- TN sisteminde otomatik kesme (IEC 60364-4-41, 411.4.4): Zs · Ia ≤ U0 ----
 // MCB ani açma eşiği (IEC 60898-1 üst sınır): B 5·In, C 10·In, D 20·In
 export const MAGNETIC = { B: 5, C: 10, D: 20 };
+/**
+ * Sıcak iletken payı c (IEC 60909-0: 1 + 0,004·(θ − 20)): PVC ve 60 °C kauçukta ~70 °C → 1,2; XLPE/EPR'de 90 °C → 1,28.
+ * ins: insulationOf sonucu. Bütün döngü empedansı hesapları (pano satırı, besleme, BOYUTLANDIR) bunu kullanır.
+ */
+export const hotFactor = (ins) => (ins === 'XLPE' ? 1.28 : 1.2);
 export const CMIN = 0.9; // IEC 60909-0:2016 Tablo 1, AG +%10 toleranslı sistem (2001 baskısında ve +%6 toleransta 0,95)
 /**
- * Arıza döngü empedansı: Zs = Ze + √((Rf + Rpe)² + (2·x·L/n)²), R = c·L/(k·S); c = 1,2 (iletkenin 20 °C → ~70 °C işletme sıcaklığına çıkışı için kabul)
+ * Arıza döngü empedansı: Zs = Ze + √((Rf + Rpe)² + (2·x·L/n)²), R = c·L/(k·S); c: iletkenin işletme sıcaklığına çıkışı (hotFactor: PVC ~70 °C 1,2; XLPE 90 °C 1,28)
  * PE kesiti verilmezse faz kesitine eşit kabul edilir (çok damarlı kablo). x: Ω/km (iletken başına), n: paralel
  * kablo sayısı (S ve Spe toplam kesit verilir); büyüklükler aritmetik toplanır (güvenli taraf; src/net/dimension.js ile aynı).
+ * Ia: verilirse eğriden hesaplanmaz (kompakt şalter: 1,2·Ii)
  * rcd: {IdN [mA]} verilirse KAK ile otomatik kesme de değerlendirilir (TN-S, IEC 60364-4-41 411.4.5): Zs · IΔn ≤ U0
  * Ikmin ≈ cmin·U0/Zs (en küçük faz-PE arıza akımı)
  * Ulim: Zs·Ia'nın sınırı (boşsa U0); IT'de ikinci arıza koşulu 2·Ia·Zs ≤ U için U/2 (411.6.4)
  */
-export function loopCheck({ Ze, L, S, Spe, k = 56, curve = 'B', In, U0 = 230, c = 1.2, rcd = null, x = 0, n = 1, Ulim = U0 }) {
+export function loopCheck({ Ze, L, S, Spe, k = 56, curve = 'B', In, Ia: IaIn = null, U0 = 230, c = 1.2, rcd = null, x = 0, n = 1, Ulim = U0 }) {
   const z1 = Math.hypot(c / (k * S) + c / (k * (Spe || S)), (2 * (x > 0 ? x : 0)) / 1000 / n); // Ω/m
   const Zs = (+Ze || 0) + z1 * L;
-  const Ia = (MAGNETIC[curve] || 5) * In;
+  const Ia = IaIn > 0 ? +IaIn : (MAGNETIC[curve] || 5) * In;
   const Ik = U0 / Zs;
   const Lmax = Ia > 0 ? Math.max(0, (Ulim / Ia - (+Ze || 0)) / z1) : null;
   const ok = Zs * Ia <= Ulim + 1e-9;
   const IdN = rcd && +rcd.IdN > 0 ? +rcd.IdN / 1000 : null;
   const okRcd = IdN != null ? Zs * IdN <= U0 + 1e-9 : null;
-  return { Zs, Ia, Ik, Ikmin: CMIN * Ik, Ulim, ok, okRcd, viaRcd: !ok && !!okRcd, okAny: ok || !!okRcd, Lmax };
+  return { Zs, Ia, c, Ik, Ikmin: CMIN * Ik, Ulim, ok, okRcd, viaRcd: !ok && !!okRcd, okAny: ok || !!okRcd, Lmax };
 }

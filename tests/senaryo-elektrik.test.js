@@ -105,7 +105,12 @@ test('besleme düşümü: dengesiz yükte faz-nötr düşümü fazör hesabıyla
   // tek fazda: 2·I (dengelinin 6 katı)
   const list = konut(); list[4].feeder.L = 60; list[4].limitTotal = '';
   const r = computeProject(list).get('D4');
-  near(r.feed.ph.L1 / r.feed.pct, 6, 1e-9);
+  // L1'de cosφ 0,95 / 0,9 / 1 karışık: P ve Q ayrı toplanır (bağımsız fazör değeri), kVA'ların aritmetik toplamı değil
+  const Pf = 0.6 * 7.6, Qf = 0.6 * (0.6 * Math.tan(Math.acos(0.95)) + 4 * Math.tan(Math.acos(0.9))), Sf = Math.hypot(Pf, Qf), Uf = 400 / Math.sqrt(3);
+  near(r.feed.ph.L1, (fazor([(Sf * 1000) / Uf, 0, 0], Pf / Sf, r.feed.R, r.feed.X)[0] * 230) / Uf, 1e-9);
+  // aynı cosφ'de dengelinin tam 6 katı
+  const tek = konut(); tek[4].feeder.L = 60; for (const c of tek[4].circuits) c.cos = 0.9;
+  const rt = computeProject(tek).get('D4'); near(rt.feed.ph.L1 / rt.feed.pct, 6, 1e-9);
   const w = r.rows.find((x) => x.cum <= x.limT && x.cumMax > x.limT);
   assert.ok(w, 'dengeli hesapta geçen, gerçekte aşan devre');
   assert.ok(rowIssues(list[4], w).some((i) => i.kind === 'cumUnb' && !i.warn));
