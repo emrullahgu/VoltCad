@@ -111,6 +111,21 @@ export function decodeVcadSafe(input) {
 const salvageAny = (s) => { try { JSON.parse(s); return s; } catch { return salvageJson(s); } };
 const countOf = (o) => (Array.isArray(o?.entities) ? o.entities.length : 0);
 
+/** Listelerdeki okunamayan öğeleri çıkar (model nesnesiyle birlikte kimlik eşlemesindeki karşılığı da) @returns {number} çıkarılan sayısı */
+function dropBroken(o, { record, named, entity }) {
+  let n = 0;
+  const keep = (own, k, ok) => { const a = own?.[k]; if (Array.isArray(a) && !a.every(ok)) { own[k] = a.filter(ok); n += a.length - own[k].length; } };
+  if (Array.isArray(o.entities) && Array.isArray(o.idMap) && o.idMap.length === o.entities.length) { const { entities } = o; if (!entities.every(entity)) o.idMap = o.idMap.filter((_, i) => entity(entities[i])); }
+  keep(o, 'entities', entity);
+  for (const k of ['layers', 'blocks']) keep(o, k, named);
+  for (const k of ['layouts', 'ltypes', 'textStyles']) keep(o, k, record);
+  for (const b of Array.isArray(o.blocks) ? o.blocks : []) keep(b, 'entities', entity);
+  for (const [i, l] of (Array.isArray(o.layouts) ? o.layouts : []).entries()) { if (typeof l.name !== 'string') { l.name = 'Layout' + (i + 1); n++; } keep(l, 'entities', entity); keep(l, 'viewports', record); }
+  keep(o, 'constraints', (c) => record(c?.a) && (!c.b || record(c.b)));
+  keep(o, 'groups', named);
+  return n;
+}
+
 /** Belge temizlenmeden önce yükleyicinin kullandığı dizileri ve kimlik eşlemesini denetle. */
 export function readProject(buffer) {
   let input = buffer, chars = false;
@@ -128,13 +143,15 @@ export function readProject(buffer) {
   const entity = (e) => record(e) && typeof e.type === 'string' && e.type.length > 0;
   const list = (a, valid) => a == null || (Array.isArray(a) && a.every(valid));
   const space = (v) => named(v) && list(v.entities, entity);
-  const bad = !list(o.layers, named) || !list(o.blocks, space) || !list(o.entities, entity)
+  const had = countOf(o), broken = dropBroken(o, { record, named, entity }); // tek bozuk kayıt yüzünden bütün proje reddedilmez
+  const bad = (had > 0 && !countOf(o)) || !list(o.layers, named) || !list(o.blocks, space) || !list(o.entities, entity)
     || !list(o.layouts, (l) => space(l) && list(l.viewports, record))
     || !list(o.ltypes, record) || !list(o.textStyles, record)
     || !list(o.constraints, (c) => record(c?.a) && (!c.b || record(c.b)))
     || !list(o.groups, (g) => named(g) && list(g.ids, Number.isSafeInteger))
     || !list(o.idMap, Number.isSafeInteger);
   if (bad) throw new Error(t('Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.'));
+  if (broken) { pack.damage ||= { kind: 'vcad', kept: countOf(o) }; pack.damage.broken = broken; }
   checkDrawingLimits(o);
   // Sürüm denetimi ve göç de sekme değiştirilmeden yapılır. Eski sürüm bilgisi açılış iletisi için saklanır.
   const info = {};

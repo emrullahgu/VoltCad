@@ -671,7 +671,7 @@ function patchCore(doc, P, ctx) {
     const was = snap.layers.get(nu);
     const si = sLayer?.byName.get(nu);
     if (!was || si == null) {
-      if (si != null) continue;
+      if (si != null || (was && JSON.stringify(was) === JSON.stringify(layerState(L)))) continue; // ikincisi: kaynağın tablosunda olmayan, açarken oluşturulan katman (src/dxf/complete.js newLayers) değişmediyse kaynak aynen kalır
       const fi = fLayer?.byName.get(nu);
       if (fi != null) { seeds.push([fi, 'tab']); stats.layersAdded++; }
       continue;

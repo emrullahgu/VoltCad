@@ -22,6 +22,20 @@ kayıtları sayılır, okunanlarla karşılaştırılır. Sayı tutmazsa ya da n
 anlaşılır. Bir kayıtta iki tutamaç, adsız tablo kaydı, silinmiş katman tablosu ve yanlış bölümde kalan kayıtlar da böyle yakalanır.
 Metinde bulunamayacak baytlar (sıfır dolu disk sektörü), geçersiz sayı biçimi, sayı taşması ve ilk EOF'tan sonraki kayıtlar da hasar sayılır.
 
+Bir kaydın hasarı ardındakileri götürmesin diye okuyucuya verilen kopyada ayrıca:
+
+* Tam sayı beklenen yerdeki çöp yerine 0 yazılır ve bildirilir. "1.0" gibi yazım "1" olarak okunur, hasar sayılmaz. Tarama ve çoklu çizginin
+  öğe sayısı okunamıyorsa yalnız o nesne atlanır.
+* Tek harfi bozulmuş alt sınıf adı, model uzayının blok adı ve `$ACADVER` düzeltilir ve bildirilir.
+* Listelerinde tek tük bozuk kayıt olan .vcad açılır; atlanan kayıt sayısı bildirilir.
+
+Sağlam ama eksik yazılmış DXF'te (başka programların çıktısı) hasar bildirilmeden:
+
+* Tabloda olmayan katman oluşturulur. Nesne "0" katmanına düşmez.
+* Sahip grubu (330) yazılmamış nesne dosyadaki yerine göre bloğuna ya da paftasına konur. Blok içeriği model uzayına dökülmez.
+* 2007+ dosyada yazılar, `$DWGCODEPAGE` ne olursa olsun UTF-8 olarak çözülür. İçerik UTF-8 değilse kod sayfası kullanılır.
+* 4000 bayttan uzun MTEXT satırı bölünerek okunur. Başka bir değer bu kadar uzunsa sonu atılır ve bildirilir.
+
 Geçerli ama LibreDWG'nin eksik okuduğu DXF'ler okuyucuya düzeltilmiş bir **kopyayla** verilir, hasar sayılmaz ve özgün metin değişmez:
 yalnız ENTITIES bölümü olan dosya (model uzayı bloğu eklenir), `$DWGCODEPAGE` içermeyen 2007+ dosya (eklenmezse bütün adlar bozuk çözülür
 ve çizim boş açılırdı). Bölüm içindeki 999 açıklamaları okunurken atlanır ve kaydedilen dosyaya yazılmaz. Görsel stil (VISUALSTYLE)

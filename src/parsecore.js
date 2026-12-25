@@ -117,9 +117,9 @@ export function parseDrawing(lib, consts, name, buffer) {
   const isDxf = drawingKind(raw, name) === 'dxf', wrongExt = isDxf !== /\.dxf$/i.test(name);
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
   // r6 bozuk-dosya: sağlam dosyada baytlar aynen; bozuksa onarılmış KOPYA okunur ve db.damage ile bildirilir (docs/features/bozuk-dosya.md)
-  const origSize = buffer.byteLength, damage = (isDxf ? repairDxf : repairDwg)(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+  const origSize = buffer.byteLength, given = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), damage = (isDxf ? repairDxf : repairDwg)(given);
   if (damage.status === 'encrypted') throw new Error(N_('Çizim parolayla korunuyor. Parolayı AutoCAD içinde kaldırıp yeniden kaydedin, sonra açın.'));
-  if (damage.status === 'repaired' || damage.binary || (isDxf && damage.bytes.byteLength !== origSize)) { const u = damage.bytes; buffer = u.byteOffset || u.byteLength !== u.buffer.byteLength ? u.slice().buffer : u.buffer; }
+  if (damage.status === 'repaired' || damage.binary || damage.bytes !== given) { const u = damage.bytes; buffer = u.byteOffset || u.byteLength !== u.buffer.byteLength ? u.slice().buffer : u.buffer; }
   const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
   let text = null;
   if (isDxf) { try { text = readDxfText(buffer); } catch { text = null; } }
@@ -243,7 +243,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   skipped += dropOverLimit(out); // aşırı eğri derecesi: bellek / süre tüketmeden ayıklanır
   if (skipped) (out.warnings ||= []).push({ code: 'badEntity', n: skipped }); // src/ext/openguard.js
   if (damaged) (out.warnings ||= []).push({ code: 'badArray', n: damaged });
-  if (isDxf && (lost > 0 || damage.odd)) Object.assign(damage, { status: 'repaired', dropped: damage.dropped + Math.max(0, lost), part: !(damage.dropped + Math.max(0, lost)) }); // yapı sağlam görünüyor ama okuyucu kayıt atladı / atlamış olabilir
+  if (isDxf && (lost > 0 || damage.odd || inFile?.long.length || inFile?.badOwners)) Object.assign(damage, { status: 'repaired', dropped: damage.dropped + Math.max(0, lost), part: !(damage.dropped + Math.max(0, lost)) }); // yapı sağlam görünüyor ama okuyucu kayıt atladı / atlamış olabilir
   const rep = damageReport(damage, readError, isDxf);
   if (rep) out.damage = rep; // src/ext/openguard.js: bildirim + özgün dosyanın üzerine kaydetme koruması
   return out;

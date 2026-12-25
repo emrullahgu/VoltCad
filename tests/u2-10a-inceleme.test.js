@@ -105,7 +105,8 @@ test('pencere katman geri alması katman nesnesi değişse de çalışır', () =
 test('açılamayan pafta tam yazımda boş işaretçi bırakmaz; bozuk sayı (1e999) sayfa ayarına yazılmaz', () => {
   const P = recsOf(FX.txt), lo = P.find((r) => typ(r) === 'LAYOUT' && r.some((p) => p[0] === 1 && p[1] === 'P1'));
   lo.find((p) => p[0] === 72)[1] = '1e999';
-  const doc = openDxf(textOf(P.flat()));
+  const mk = lo.find((p) => p[0] === 100 && p[1] === 'AcDbPlotSettings'); mk[1] = '?'; // okunamayan sayı artık 0 yazılarak açılıyor: paftayı alt sınıf adı düşürür
+  const doc = openDxf(textOf(P.flat())); mk[1] = 'AcDbPlotSettings';
   assert.equal(doc.layouts.length, 0, 'ön koşul: pafta açılamadı');
   const t = full(doc); audit(t);
   lo.find((p) => p[0] === 72)[1] = '1'; lo.find((p) => p[0] === 148)[1] = '1e999';

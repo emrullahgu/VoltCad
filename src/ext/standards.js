@@ -48,7 +48,7 @@ const pending = new Map();
 function parseCad(name, buffer) {
   if (!worker) {
     worker = new Worker(new URL('../parser.worker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = (ev) => { const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data.db) : p.rej(new Error(ev.data.error)); } };
+    worker.onmessage = (ev) => { const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data.db) : p.rej(new Error(t(ev.data.error, ev.data.params))); } };
     worker.onerror = (ev) => { for (const p of pending.values()) p.rej(new Error(ev.message || t('Ayrıştırıcı hatası'))); pending.clear(); worker = null; };
   }
   const id = ++reqId;

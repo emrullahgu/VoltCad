@@ -198,3 +198,92 @@ test('derecesi bozulmuş eğri bütün çizimi açılamaz yapmaz: yalnız o nesn
   assert.equal(d.entities.length, 64);
   assert.deepEqual(d.warnings.filter((w) => w.code === 'badEntity'), [{ code: 'badEntity', n: 1 }]);
 });
+
+// ---- ikinci inceleme
+const rows = (s) => s.split(/\r?\n/);
+const addVal = (s, code, v) => { const L = rows(s), i = L.indexOf('AcDbEntity', L.indexOf('ENTITIES')); L.splice(i + 1, 0, code, v); return L.join('\r\n'); };
+
+test('tam sayı bekleyen yerde "1.0" ya da çöp: ardındaki nesneler kaybolmaz', () => {
+  for (const [code, v, bad] of [['62', '1.0', 0], ['62', '1E2', 0], ['370', '25.', 0], ['62', 'x', 1], ['62', '', 1], ['420', '1.5', 1]]) {
+    const d = open(enc(addVal(FULL, code, v)));
+    assert.equal(d.entities.length, N, code + '=' + v);
+    assert.equal(d.damage?.badNumbers || 0, bad, code + '=' + v);
+    if (v === '1E2') assert.equal(d.entities[0].colorIndex, 100);
+  }
+});
+
+test('4 KB\'tan uzun yazı satırı: MTEXT kayıpsız, öteki değer kısaltılıp bildirilir, ardındakiler okunur', () => {
+  const ent = (type, n, unit) => ['0', type, '8', '0', '10', '1', '20', '1', '40', '2', '1', unit.repeat(n)];
+  const file = (...x) => Buffer.from(['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1021', '9', '$DWGCODEPAGE', '3', 'ANSI_1254', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', ...x, '0', 'LINE', '8', '0', '10', '1', '20', '1', '11', '2', '21', '2', '0', 'ENDSEC', '0', 'EOF', ''].join('\r\n'), 'utf8');
+  for (const [n, unit] of [[4095, 'x'], [4096, 'x'], [9000, 'x'], [3000, 'ğş'], [900, 'pano ğ '], [1500, 'a\Pb']]) {
+    const d = open(new Uint8Array(file(...ent('MTEXT', n, unit))));
+    assert.equal(d.entities.length, 2); assert.equal(d.damage, undefined);
+    assert.equal(d.entities[0].text, unit.repeat(n));
+  }
+  for (const n of [4095, 4096, 9000]) {
+    const d = open(new Uint8Array(file(...ent('TEXT', n, 'x'))));
+    assert.equal(d.entities.length, 2); assert.equal(d.entities[0].text.length, 4000); assert.equal(d.damage.critical, true);
+  }
+});
+
+const sampleText = (n) => fs.readFileSync(new URL('../samples/' + n, import.meta.url), 'latin1');
+const layoutOf = (d) => d.blocks.map((b) => b.name + ':' + b.entities.length).join();
+/** Nesnelerin sahip (330) grubunu değiştir; null: grubu çıkar */
+function owners(s, v) {
+  const L = rows(s), out = []; let sec = '', done = true, group = false;
+  for (let i = 0; i + 1 < L.length; i += 2) {
+    const c = L[i].trim();
+    if (c === '0') { done = !(sec === 'ENTITIES' || sec === 'BLOCKS') || /^(VERTEX|ATTRIB|SEQEND)$/.test(L[i + 1]); if (L[i + 1] === 'ENDSEC') sec = ''; }
+    else if (c === '2' && L[i - 1] === 'SECTION') sec = L[i + 1]; else if (c === '102') group = L[i + 1][0] === '{'; else if (c === '100') done = true;
+    else if (c === '330' && !done && !group) { done = true; if (v !== null) out.push(L[i], v); continue; }
+    out.push(L[i], L[i + 1]);
+  }
+  return out.join('\r\n') + '\r\n';
+}
+test('sahip (330) grubu yazılmamış R2000+ DXF: blok içeriği model uzayına dökülmez', () => {
+  for (const n of ['example_2000.dxf', 'layout_test.dxf']) {
+    const src = sampleText(n), want = layoutOf(open(enc(src)));
+    for (const v of [null, '0', '']) { const d = open(enc(owners(src, v))); assert.equal(layoutOf(d), want, n + ' ' + v); assert.equal(d.damage, undefined); }
+    const d = open(enc(owners(src, 'ABCDEF'))); assert.equal(layoutOf(d), want); assert.equal(d.damage.critical, true); // tanımsız sahip: yerine konur, bildirilir
+  }
+});
+
+test('bozuk alt sınıf adı, blok adı, sürüm: yalnız o kayıt etkilenir', () => {
+  const src = sampleText('example_2000.dxf'), total = 65;
+  const at = (rec, code, v, nth = 0) => {
+    const L = rows(src); let i = L.indexOf('ENTITIES');
+    for (; i < L.length; i++) if (L[i] === rec && L[i - 1].trim() === '0') break;
+    for (let k = 0; ; i += 2) if (L[i + 1].trim() === code && k++ === nth) break;
+    L[i + 2] = v; return open(enc(L.join('\r\n')));
+  };
+  for (const rec of ['SEQEND', 'LINE', 'RAY', 'HATCH', 'MLINE', 'SPLINE']) { const d = at(rec, '100', '#§'); assert.equal(d.entities.length, total, rec); assert.ok(d.damage, rec); }
+  assert.equal(at('LINE', '100', 'AcDbLinf', 1).entities.length, total);
+  assert.equal(at('LINE', '100', '?', 1).entities.length, total - 1);
+  assert.equal(at('HATCH', '91', 'abc').entities.length, total - 1);
+  const want = layoutOf(open(enc(src)));
+  for (const s of [src.replace(/(\$ACADVER\s+1\s+)AC1015/, '$1AC1#15'), src.replace(/(AcDbBlockBegin\s+2\s+)\*Model_Space/i, '$1*Mod#l_Space')]) {
+    assert.notEqual(s, src); const d = open(enc(s)); assert.equal(layoutOf(d), want); assert.ok(d.damage);
+  }
+});
+
+test('R2007+ DXF: UTF-8 yazılar $DWGCODEPAGE ne olursa olsun doğru; ANSI baytlı dosya kod sayfasıyla', () => {
+  const file = (ver, cp) => ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', ver, ...(cp ? ['9', '$DWGCODEPAGE', '3', cp] : []), '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', '0', 'TEXT', '8', '0', '10', '1', '20', '1', '40', '2', '1', 'Aydınlatma ğüşİ', '0', 'TEXT', '8', '0', '10', '1', '20', '1', '40', '2', '1', 'Çığ', '0', 'ENDSEC', '0', 'EOF', ''].join('\r\n');
+  const texts = (b) => open(new Uint8Array(b)).entities.map((e) => e.text);
+  for (const v of ['AC1021', 'AC1027', 'AC1032']) for (const cp of ['ANSI_1254', 'ANSI_1252', '']) assert.deepEqual(texts(Buffer.from(file(v, cp), 'utf8')), ['Aydınlatma ğüşİ', 'Çığ'], v + cp);
+  const b = Buffer.from(file('AC1027', 'ANSI_1254'), 'utf8'); b[b.lastIndexOf(Buffer.from('ğ'))] = 0xFF; // tek bozuk bayt ötekileri bozmaz
+  assert.equal(texts(b)[0], 'Aydınlatma ğüşİ');
+  const map = { ğ: 0xF0, ı: 0xFD, ş: 0xFE, İ: 0xDD, ü: 0xFC, Ç: 0xC7 };
+  for (const v of ['AC1015', 'AC1027']) assert.deepEqual(texts(Buffer.from([...file(v, 'ANSI_1254')].map((c) => map[c] ?? c.charCodeAt(0)))), ['Aydınlatma ğüşİ', 'Çığ'], v);
+});
+
+test('katman tablosu olmayan / eksik DXF: nesneler kendi katmanında kalır, "0"a düşmez', () => {
+  const L = (l) => ['0', 'LINE', '8', l, '10', '1', '20', '0', '11', '2', '21', '5'], sec = (n, ...x) => ['0', 'SECTION', '2', n, ...x, '0', 'ENDSEC'];
+  const table = ['0', 'TABLE', '2', 'LAYER', '70', '2', '0', 'LAYER', '2', '0', '70', '0', '62', '7', '6', 'CONTINUOUS', '0', 'LAYER', '2', 'DUVAR', '70', '0', '62', '3', '6', 'CONTINUOUS', '0', 'ENDTAB'];
+  for (const v of ['AC1009', 'AC1015', 'AC1027', '']) for (const tables of [[], sec('TABLES'), sec('TABLES', ...table)]) {
+    const d = open(new Uint8Array(Buffer.from([...(v ? sec('HEADER', '9', '$ACADVER', '1', v) : []), ...tables, ...sec('ENTITIES', ...L('DUVAR'), ...L('Kapi 1'), ...L('duvar')), '0', 'EOF', ''].join('\r\n'))));
+    assert.deepEqual(d.entities.map((e) => e.layer), ['DUVAR', 'Kapi 1', 'DUVAR'], v + tables.length);
+    assert.deepEqual(d.layers.map((l) => l.name), ['0', 'DUVAR', 'Kapi 1']); assert.equal(d.damage, undefined);
+  }
+  const d = open(new Uint8Array(fs.readFileSync(new URL('../samples/layout_test.dxf', import.meta.url)))); // örnekte tabloda olmayan katmanlar
+  assert.equal(d.entities.find((e) => e.text === 'OFIS 1').layer, 'YAZI'); assert.ok(d.layers.some((l) => l.name === 'YAZI'));
+});
