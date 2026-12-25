@@ -253,9 +253,10 @@ const boxHit = (a, b, pad = 0) => !(a[2] < b[0] - pad || a[0] > b[2] + pad || a[
  */
 function refineCurveCurve(A, t, B, u, scale) {
   const hA = 1e-7 * (A.t1 - A.t0 || 1), hB = 1e-7 * (B.t1 - B.t0 || 1), tol = 1e-9 * Math.max(1, scale);
+  const stop = Math.min(tol * 1e-3, Math.max(1e-12, 8 * Number.EPSILON * scale)); // harita koordinatında mikrometrede durmaz, yuvarlama payına iner
   for (let k = 0; k < 12; k++) {
     const p = A.ev(t), q = B.ev(u), Fx = p[0] - q[0], Fy = p[1] - q[1];
-    if (Math.hypot(Fx, Fy) <= tol * 1e-3) break;
+    if (Math.hypot(Fx, Fy) <= stop) break;
     const a1 = A.ev(t + hA), a0 = A.ev(t - hA), b1 = B.ev(u + hB), b0 = B.ev(u - hB);
     const Ax = (a1[0] - a0[0]) / (2 * hA), Ay = (a1[1] - a0[1]) / (2 * hA), Bx = (b1[0] - b0[0]) / (2 * hB), By = (b1[1] - b0[1]) / (2 * hB);
     const det = -Ax * By + Ay * Bx; // [A' , −B'] matrisinin determinantı
@@ -458,13 +459,21 @@ export function trimMulti(e, picks, edges, { deleteIsolated = true, self = delet
 export const trimAt = (e, x, y, edges, o) => trimMulti(e, [[x, y]], edges, o);
 
 // ---------------- Uzatma ----------------
-/** A→B doğrultusunda B'den itibaren ilk sınır noktası */
+/** B, kenarın taşıyıcısı (doğru, çember, eğri) üzerinde mi (koordinatın yuvarlama payı ile) */
+function onEdge(E, B, eps) {
+  if (E.k === 'C') return nearestParam(E.C, B[0], B[1]).d <= eps;
+  if (E.k === 'A') return Math.abs(Math.hypot(B[0] - E.c[0], B[1] - E.c[1]) - E.r) <= eps;
+  const ex = E.b[0] - E.a[0], ey = E.b[1] - E.a[1];
+  return Math.abs(cross(ex, ey, B[0] - E.a[0], B[1] - E.a[1])) <= eps * Math.hypot(ex, ey);
+}
+/** A→B doğrultusunda B'den itibaren ilk sınır noktası. B'nin zaten üzerinde olduğu sınır sayılmaz; harita koordinatında birkaç mm ötedeki sınır sayılır */
 function rayExtend(A, B, edges) {
   const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy);
   if (L < 1e-12) return null;
-  const D = [dx / L, dy / L], tol = 1e-9 * Math.max(1, L, Math.abs(B[0]), Math.abs(B[1]));
+  const D = [dx / L, dy / L], mag = Math.max(Math.abs(B[0]), Math.abs(B[1])), tol = 1e-9 * Math.max(1, L);
+  const eps = 16 * Number.EPSILON * mag, min = Math.max(tol, 4 * eps), far = Math.max(tol, 1e-9 * mag);
   let best = Infinity;
-  for (const E of edges) for (const s of lineEdgeHits(B, D, E)) if (s > tol && s < best) best = s;
+  for (const E of edges) for (const s of lineEdgeHits(B, D, E)) if (s > min && s < best && (s > far || !onEdge(E, B, eps))) best = s;
   return isFinite(best) ? [B[0] + D[0] * best, B[1] + D[1] * best] : null;
 }
 

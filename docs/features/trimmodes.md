@@ -26,6 +26,8 @@ Sınır ve silinecek nesne seçiminde `L` (son), `P` (önceki) ve `ALL` (tümü)
 - Polyline yayı: açıklık θ = 4·atan(bulge) — AutoCAD DXF Reference, VERTEX grup kodu 42 tanımı: bulge, yay parçasının kapsadığı açının dörtte birinin tanjantıdır, yay başlangıçtan bitişe saat yönündeyse negatiftir; LWPOLYLINE grup kodu 42 aynı büyüklüktür; uzatmada yeni açıklık θ' = θ + sgn(θ)·Δ, yeni bulge = tan(θ'/4), Δ < 2π − |θ|.
 - Örnek (testte): merkez (10,110), R=10 yay ucu y=115 sınırına uzar → sin φ = 5/10, φ = 30°, uç (10+5√3, 115), bulge = tan 30° = 0,57735.
 
+- Uzatmada ucun zaten üzerinde olduğu sınır sayılmaz: uç–sınır uzaklığı ≤ 16·ε·M (M: en büyük mutlak koordinat, ε = 2,2·10⁻¹⁶). Harita koordinatında (≈ 4 300 000 m) bu pay ~15 nm'dir; ucun birkaç mm ötesindeki sınır atlanmaz.
+
 ## Kabuller ve sınırlamalar
 - Çizgi, yay, daire ve (LW)POLYLINE kenarları analitik. ELLIPSE/SPLINE (hedef ya da kenar) gerçek eğri denklemiyle (curves.js) çözülür: eğri 256–4096 noktada örneklenip işaret değişimi aranır, kök gerçek eğri üzerinde ikiye bölmeyle (60 adım) bulunur; eğri–eğri kesişimi örnek çokgenlerinden başlatılıp Newton (2×2) ile iyileştirilir. Bir örnek aralığında iki kez kesen (çok sığ) ya da yalnız teğet değen kesişimler bulunamayabilir.
 - XLINE ve RAY hem kenar hem hedeftir: kırpılan XLINE RAY (ya da LINE), kırpılan RAY LINE olur. UZAT yalnız RAY'in başlangıcını geriye uzatır; XLINE uzatılamaz (`docs/features/xline-ray.md`).
