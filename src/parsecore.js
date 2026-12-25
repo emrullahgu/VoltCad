@@ -148,7 +148,8 @@ export function parseDrawing(lib, consts, name, buffer, retry = false) {
     if (!isDxf) { try { x2 = x2FromLibredwg(lib, ptr, db, Dwg_Object_Type, dwgVer, { tags: xdataTagsFromLibredwg, groups: xdataGroups }); } catch { x2 = null; } } // u2-10a: çizim sırası, sayfa ayarı, pencere katmanları
   } finally { try { lib.dwg_free(ptr); } catch { /* WASM kapanı sonrası; asıl hata iletilir */ } } // hata olsa da: işçi kalıcı, bellek sızmasın
   const cut = rawT ? missingPlain(db, rawT.plain) : 0; if (cut) console.warn('DXF: okunamayan nesne', cut); // okuma yarıda kaldı: ham türlerin hepsi çıkarılarak bir kez daha denenir
-  if (cut && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, true);
+  const noLay = rawT && (db.objects?.LAYOUT?.length || 0) < rawT.lay; // OBJECTS yarıda kaldı: paftalar yiter, içerikleri model uzayına düşerdi
+  if ((cut || noLay) && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, true);
   // Ü2.10b: SAB'si varlık kaydında olmayan ACIS varlığı (R2013+): veri deposu bölümünden
   if (nat) { // dosya uyumu: DWG'nin DXF'e geçmeyen OBJECTS kayıtları kayıp raporunda sayılır
     nat.lostObj = dwgLostObjects(nat.objTypes, { kept: new Set(Object.keys(x2?.objs || {})), own: !!uidTableFromLibredwg(db.objects) });

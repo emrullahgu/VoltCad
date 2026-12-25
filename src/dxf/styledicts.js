@@ -2,6 +2,7 @@
 // yazımda da korunur; taşınamayan OBJECTS kayıtları tür tür sayılır (kayıp raporu). Belge verisi: doc._nat.sty / doc._nat.lostObj
 //  - scanStyleDicts: okuma (src/dxfpass.js scanDxfPass) · stylePtr: işaretçi çözümü (nativerec.js symbolHandle) · writeStyleDicts: yazım
 // Kaynak yamasında bu nesneler dosyada zaten durur: yalnız işaretçileri kaynaktaki tutamaca bağlanır (w.srcPtr).
+import { serializeStyles } from '../mleader.js';
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const hx = (h) => up(h).replace(/^0+/, '');
@@ -155,7 +156,7 @@ export function writeStyleDicts(w, { emit, append }) {
       const objs = K === 'ACAD_MLEADERSTYLE' ? { ...sty.objs, [h]: src.filter((p) => !MLS_NEW.has(p[0])) } : sty.objs;
       const pairs = emit(objs, [h], st.map, d.h, sty.cls);
       if (same) { // şablonun hazır kaydı (Standard) kaynağın tanımını alır; VoltCAD'de düzenlenmişse kendi tanımı kalır
-        if (K !== 'ACAD_MLEADERSTYLE' || w.doc._mlStyles?.[nm]) continue;
+        if (K !== 'ACAD_MLEADERSTYLE' || serializeStyles(w.doc)?.[nm]) continue; // (stil tablosunun açılması ya da .vcad kaydı yerleşik stili kurar: düzenleme sayılmaz)
         const at = w.find((p, i) => p[0] === 0 && p[1] === 'MLEADERSTYLE' && P[i + 1]?.[1] === same);
         if (at < 0) continue;
         let e = at + 1; while (e < P.length && P[e][0] !== 0) e++;

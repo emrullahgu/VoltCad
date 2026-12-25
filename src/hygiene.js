@@ -568,6 +568,9 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
     for (const v of l.viewports || []) visit(v);
   }
   for (const [n, b] of M.blocks) if (/^\*(model|paper)_space/i.test(n) || isXrefBlock(b) || b._countTable) { if (!usedB.has(n)) { usedB.add(n); for (const x of b.entities || []) visit(x); } }
+  // ölçü stilinin ok bloğu (DIMBLK…) kullanılıyor sayılır (AutoCAD PURGE de önermez): silinince tam yazımda ve DWG'de stil oksuz kalıyordu
+  const nat = M._nat || M.src?._nat;
+  for (const r of Object.values(nat?.ds || {})) for (const [c, v] of r || []) { const q = c >= 341 && c <= 344 && nat.syms?.[String(v).trim().toUpperCase().replace(/^0+/, '')]; if (q && q[0] === 'BLOCK_RECORD') visit({ layer: '0', name: q[1] }); }
   const layers = [...M.layers.keys()].filter((n) => !usedL.has(U(n)) && !String(n).includes('|'));
   const blocks = [...M.blocks.keys()].filter((n) => !usedB.has(n));
   const goneL = new Set(layers);
