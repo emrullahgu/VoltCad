@@ -19,7 +19,7 @@
 import { PdfDoc, textW } from '../pdfdoc.js';
 import { polarData, DEFAULT_PAIRS, CURVE_STYLES } from './photometry-plot.js';
 import { makeScale, rangeOf, rasterRGBA, legendTicks, legendBands, fmtVal, niceStep, colorAt } from './falsecolor.js';
-import { lampSetFlux } from './illum.js';
+import { lampSetFlux, lampSetScale } from './illum.js';
 import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
@@ -134,7 +134,7 @@ export function inRing(ring, x, y) {
   }
   return inside;
 }
-export function ringAreaFlat(r) { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += (r[j] + r[i]) * (r[j + 1] - r[i + 1]); return Math.abs(a) / 2; }
+export function ringAreaFlat(r) { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += (r[j] - r[0] + (r[i] - r[0])) * (r[j + 1] - r[i + 1]); return Math.abs(a) / 2; }
 const scaleRing = (r, k) => (Array.isArray(r) ? r.map((v) => +v * k).filter(Number.isFinite) : []);
 /** Alanı (çizim birimi) metreye ölçekler */
 export function fieldToM(field, toM) {
@@ -149,15 +149,17 @@ export function typeRecord(T) {
   const ph = T.ph, i = ph?.info || {};
   const ls = lampSetFlux(ph, T.lampSet);
   const lampFlux = ls.flux != null ? ls.flux * (T.fluxScale ?? 1) : null;
+  // dosyadaki şiddetler 1. lamba setine göredir: seçili set (ya da 'sum') ve kullanıcı Φ ölçeği akıya ve Imax'a birlikte uygulanır
+  const k = ph?.absolute ? 1 : lampSetScale(ph, T.lampSet ?? 0) * (T.fluxScale ?? 1);
   let lumFlux = null;
-  try { lumFlux = luminousFlux(ph) * (ph.absolute ? 1 : (T.fluxScale ?? 1)); } catch { lumFlux = null; }
+  try { lumFlux = luminousFlux(ph) * k; } catch { lumFlux = null; }
   const set = Array.isArray(i.sets) && i.sets.length ? i.sets[Math.max(0, Math.min(i.sets.length - 1, T.lampSet === 'sum' ? 0 : +T.lampSet || 0))] : null;
   const watt = +ls.watt > 0 ? +ls.watt : null;
   const ra = fin(set?.cri) && +set.cri > 0 ? +set.cri : null;
   return {
     id: str(T.id, 24), name: str(T.name || i.lumName || T.file, 80), file: str(T.file, 80), format: ph?.format || '', maker: str(i.company || i.manufac || '', 60),
     lampFlux, lumFlux, watt, efficacy: watt && lumFlux ? lumFlux / watt : null, LOR: fin(i.LORL) ? +i.LORL : null,
-    cct: str(set?.color || '', 20), ra, Imax: fin(ph?.Imax) ? +ph.Imax : null, sym: ph?.sym ?? null,
+    cct: str(set?.color || '', 20), ra, Imax: fin(ph?.Imax) ? +ph.Imax * k : null, sym: ph?.sym ?? null,
     emitL: fin(T.emitL) ? +T.emitL : null, emitW: fin(T.emitW) ? +T.emitW : null, absolute: !!ph?.absolute, fluxScale: T.fluxScale ?? 1,
     warnings: (ph?.warnings || []).slice(0, 4).map((w) => str(w, 160)), _T: T,
   };

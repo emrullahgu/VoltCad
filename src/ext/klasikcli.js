@@ -5,7 +5,7 @@ import { askObjects, distOpts, clearSel, ucsA } from '../commands/util.js';
 import { solidTool } from '../commands/sketch.js';
 import { unionBox } from '../commands/array.js';
 import { rectParams, createRectArray, createPathArray, MAX_ARRAY_ENTITIES } from '../arrays.js';
-import { rotate, translate } from '../geometry.js';
+import { mul, rotate, translate } from '../geometry.js';
 import { savePrevious, lastId } from '../selectobj.js';
 import { newId } from '../editor.js';
 import { t, tn } from '../i18n.js';
@@ -54,7 +54,7 @@ registerTool('arraycl', (ed) => {
       const bb = unionBox(doc, ids), b = base || refPoint(doc.items.get(ids.at(-1))?.e) || (bb ? [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2] : c);
       end(createPathArray(doc, ids, { items: Array.from({ length: n }, (_, i) => {
         const s = Math.sin(step * i), q = Math.cos(step * i), x = b[0] - c[0], y = b[1] - c[1];
-        return { m: !i ? translate(0, 0) : k === 'yes' ? rotate(step * i, c[0], c[1]) : translate(q * x - s * y - x, s * x + q * y - y) };
+        return { m: !i ? translate(0, 0) : k === 'yes' ? mul(translate(c[0], c[1]), mul(rotate(step * i), translate(-c[0], -c[1]))) : translate(q * x - s * y - x, s * x + q * y - y) };
       }) }, { newId, label: t('Polar dizi ({n} öğe)', { n }) }));
     } });
     center();

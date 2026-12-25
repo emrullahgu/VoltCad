@@ -79,9 +79,10 @@ export function polyArea(e) {
   const v = e.vertices || [], n = v.length;
   if (n < 2) return 0;
   let A = 0;
+  const ox = v[0].x, oy = v[0].y; // ilk köşeye göre: harita koordinatında çarpımlar basamak yitirmez
   for (let i = 0; i < n; i++) {
     const p = v[i], q = v[(i + 1) % n];
-    A += (p.x * q.y - q.x * p.y) / 2;
+    A += ((p.x - ox) * (q.y - oy) - (q.x - ox) * (p.y - oy)) / 2;
     const g = arcOf(p, q, +p.bulge || 0);
     if (g) A += (g.r * g.r / 2) * (g.theta - Math.sin(g.theta));
   }

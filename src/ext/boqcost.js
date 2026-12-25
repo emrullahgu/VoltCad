@@ -91,13 +91,20 @@ function runAutoMatch(overwrite) {
   return r.matched.length;
 }
 
+/** CSV kaydı: yazılamayan dosya (Excel'de açık, disk dolu…) hata olarak bildirilir */
+async function saveCsv(name, text, label) {
+  const H = getHost();
+  try { await H.saveBlob(name, text, 'text/csv', [{ name: label, extensions: ['csv'] }]); }
+  catch (err) { H.toast(t('Dosya kaydedilemedi: {msg}', { msg: err.message }), true); }
+}
+
 async function exportCsv() {
   const H = getHost();
   const { cost } = compute();
   if (!cost.lines.length) { H.toast(t('Metraj kalemi yok (pano cetveli ya da çizimde blok yok)'), true); return; }
   const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
   const date = dateOut(H.project?.()?.meta?.date || todayIso());
-  await H.saveBlob(`${name}_maliyet.csv`, costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name, v: date }), notes: COST_NOTES }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  await saveCsv(`${name}_maliyet.csv`, costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name, v: date }), notes: COST_NOTES }), 'CSV (Excel)');
 }
 
 /** Keşif belgesi: 'xlsx' (formüllü) | 'pdf' | 'docx' */
@@ -314,13 +321,13 @@ function render(el) {
     ...st.lists.map((l, i) => h('div', { class: 'row', style: 'gap:4px;align-items:center;margin-top:4px;flex-wrap:wrap' },
       h('span', { style: 'flex:1;min-width:120px', title: `${l.source || ''} ${l.date || ''}` }, `${i + 1}. ${l.name}`, h('span', { class: 'muted' }, t(' — {length} poz', { length: l.items.length }))),
       i > 0 ? btn('↑', t('Öncelik: aynı poz birden çok listede varsa üstteki kullanılır'), () => set(() => { st.lists.splice(i - 1, 0, st.lists.splice(i, 1)[0]); })) : null,
-      btn('CSV', t('Listeyi şablon biçiminde kaydet'), () => H.saveBlob(`${l.name}.csv`, priceListCsv(l), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }])),
+      btn('CSV', t('Listeyi şablon biçiminde kaydet'), () => saveCsv(`${l.name}.csv`, priceListCsv(l), 'CSV')),
       btn(t('Kaldır'), t('Listeyi projeden kaldırır (eşlemeler korunur; poz bulunamazsa uyarı verilir)'), async () => {
         if (H.confirm && !(await H.confirm(t('Fiyat listesini kaldır'), t('"{name}" listesi projeden kaldırılsın mı? Eşlemeler korunur.', { name: l.name }), t('Kaldır')))) return;
         set(() => { st.lists = st.lists.filter((x) => x !== l); });
       }, 'btn small danger'))),
     h('div', { class: 'row', style: 'gap:4px;margin-top:6px;flex-wrap:wrap' },
-      btn(t('Şablon CSV'), t('Boş fiyat listesi şablonu (Excel ile doldurun)'), () => H.saveBlob('voltcad_fiyat_sablonu.csv', TEMPLATE_CSV, 'text/csv', [{ name: 'CSV', extensions: ['csv'] }])),
+      btn(t('Şablon CSV'), t('Boş fiyat listesi şablonu (Excel ile doldurun)'), () => saveCsv('voltcad_fiyat_sablonu.csv', TEMPLATE_CSV, 'CSV')),
       btn(t('Kurgusal örnek'), t('Biçimi denemek için KURGUSAL örnek liste (gerçek fiyat değildir; para birimi XTS)'), () => loadExample())),
     h('p', { class: 'note' }, t('VoltCAD birim fiyat dağıtmaz. Kendi listenizi (ör. yayımlanmış birim fiyat cetveli ya da tedarikçi teklifi) şablona aktarıp CSV olarak yükleyin. Aynı adlı liste yeniden yüklenince güncellenir.')));
 

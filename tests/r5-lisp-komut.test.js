@@ -20,6 +20,7 @@ test('OFFSET, -ARRAY, EXPLODE ve tek geri alma', async () => {
   await w.ev('(command "_.-ARRAY" (entlast) "" "_R" 2 3 10 20)');
   assert.equal(w.ents('CIRCLE').length, 7); w.doc.undo(); assert.equal(w.ents('CIRCLE').length, 2);
   await w.ev('(command "_.-ARRAY" (entlast) "" "_P" (list 100.0 0.0) 4 360 "_Y")'); assert.equal(w.ents('CIRCLE').length, 5);
+  assert.deepEqual(w.ents('CIRCLE').slice(-3).map((e) => [e.center.x, e.center.y].map((v) => Math.round(v) + 0)), [[100, -100], [200, 0], [100, 100]], 'kopyalar 100,0 çevresinde');
   const x = world(); x.add(pl([[0, 0], [10, 0], [10, 5]], true)); await x.ev('(command "_.EXPLODE" (entlast))'); assert.equal(x.ents('LINE').length, 3);
 });
 

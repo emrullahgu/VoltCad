@@ -359,10 +359,10 @@ function legacyScene(lums, ph, h, fluxScale, toM) {
   return scene;
 }
 
-/** Çokgen alanı (düz dizi [x0,y0,x1,y1,...]) */
+/** Çokgen alanı (düz dizi [x0,y0,x1,y1,...]); ilk köşeye göre — harita koordinatında basamak yitirmez */
 export function ringArea(r) {
   let a = 0;
-  for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += r[i] * r[j + 1] - r[j] * r[i + 1]; }
+  for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += (r[i] - r[0]) * (r[j + 1] - r[1]) - (r[j] - r[0]) * (r[i + 1] - r[1]); }
   return Math.abs(a) / 2;
 }
 export function insideRing(x, y, r) {
