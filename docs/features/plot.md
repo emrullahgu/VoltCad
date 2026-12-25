@@ -155,7 +155,8 @@ quality, dpi, frame, titleBlock, fitPad, margins, title {project, drawing, autho
 Adlandırılmış ayarda ayrıca `model` (true: model ayarı, false: pafta ayarı) bulunur. Dosyadan grup 70'in 1024 bitinden okunur, "Ekle…"
 ve "Yeni…" açık sekmenin türünü yazar, düzenleme türü değiştirmez. Alanı olmayan eski .vcad ayarında tür çizim alanından tahmin edilir.
 
-Paftanın kaydı yoksa varsayılan: alan = pafta, ölçek 1:1, çerçeve/antet/pay yok. Modelin varsayılanı eski çıktıdır.
+AutoCAD dosyasından okunan ayarda "Varsayılan" kalınlık 0,25 mm'dir (LWDEFAULT'un ilk değeri; VoltCAD'in kendi ayarı kaydın XDATA'sından gelir).
+Paftanın kaydı yoksa varsayılan: kâğıt = paftanın kendi boyutu (katalogda birebir yoksa sığan en küçük A, A0'dan büyükse özel), alan = pafta, ölçek 1:1, çerçeve/antet/pay yok. Modelin varsayılanı eski çıktıdır.
 
 Paftada ölçü birimi çizimin INSUNITS değeri değil, sayfa ayarının kâğıt birimidir (`units`: mm → 1, inç → 25,4): 1:1, bir
 kâğıt birimini bir mm (ya da inç) basar. Alan "Pafta" ve "Ortala" kapalıyken kâğıt alanının (0,0) noktası yazdırılabilir
@@ -207,8 +208,8 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 - Kiril, Arapça, Çince… için sistem yazı tipi yalnız masaüstünde bulunur; web'de PDF bu karakterleri "?" basar ve uyarır
   (önizleme, SVG ve yazdırma etkilenmez). Arapça'da yalnız Unicode sunum biçimleri kullanılır (OpenType kuralları, hareke
   yerleşimi ve kaşida yok); satır yönü soldan sağadır.
-- Üstten bakmayan (3B yönlü) görünüm pencereleri üstten görünüşle çizdirilir. XLINE / RAY basılmaz.
-- `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü kullanılır.
+- Üstten bakmayan (3B yönlü) görünüm pencereleri üstten görünüşle çizdirilir. XLINE / RAY ekranda da çizilmediğinden basılmaz (AutoCAD basar).
+- `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü (yoksa tümü) kullanılır ve uyarı verilir.
 - Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur).
 - Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
 - Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT` komutu ve Ctrl+P bu birime yönlenir.

@@ -96,3 +96,15 @@ export function smallestIsoFor(w, h) {
   for (const id of ['A4', 'A3', 'A2', 'A1', 'A0']) { const p = BY_ID.get(id); if (p.h >= big - 0.5 && p.w >= small - 0.5) return { id, landscape: land }; }
   return { id: 'A0', landscape: land };
 }
+
+/**
+ * Pafta boyutuna (mm) uyan sayfa: ölçüsü birebir tutan katalog kâğıdı, yoksa sığan en küçük A; A0'a sığmıyorsa pafta boyutunda özel kâğıt
+ * (küçültülmez). Dönüş {paper, custom: [a, b] mm | null, landscape}. PUBLISH ve kayıtlı ayarı olmayan paftanın PLOT varsayılanı ortak kullanır.
+ */
+export function sheetForSize(w, h) {
+  const landscape = w >= h, hit = PAPER_CATALOG.find((p) => near(p, w, h));
+  if (hit) return { paper: hit.id, custom: null, landscape };
+  const p = smallestIsoFor(w, h), a = BY_ID.get(p.id), big = Math.max(w, h), small = Math.min(w, h);
+  if (a.h >= big - 0.5 && a.w >= small - 0.5) return { paper: p.id, custom: null, landscape };
+  return { paper: 'CUSTOM', custom: [Math.max(CUSTOM_MIN, small), big], landscape };
+}

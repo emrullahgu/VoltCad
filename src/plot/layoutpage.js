@@ -5,7 +5,7 @@
 // sınırlarından seçilir. Kâğıt alanı kâğıt birimindedir (mm / inç); INSUNITS yalnız modeli ilgilendirir.
 import { pdfOptions, layoutLimitsOf } from './plotcalc.js';
 import { docPageSetups, normalizePageSetup, layoutUnitsOf, paperUnitMm } from './pagesetup.js';
-import { smallestIsoFor, paperById } from './papers.js';
+import { sheetForSize, paperById } from './papers.js';
 
 /** Sekmenin KAYITLI sayfa ayarı (layoutName null → Model); yoksa null */
 export function storedPageSetup(doc, layoutName) {
@@ -28,11 +28,10 @@ export function overrideSetup(s, { paper = 'auto', orient = 'auto', scale = 'aut
   return normalizePageSetup(o);
 }
 
-/** İçeriğe (mm) göre kâğıt: en küçük A; A0'a sığmıyorsa içerik boyutunda özel kâğıt (küçültülmez) */
+/** İçeriğe (mm) göre kâğıt (papers.js sheetForSize); paperSize: pdf.js A serisi dışındaki kâğıtların ölçüsünü bilmez */
 function autoPaper(w, h) {
-  const p = smallestIsoFor(w, h), a = paperById(p.id);
-  if (p.id !== 'A0' || (a.h >= Math.max(w, h) - 0.5 && a.w >= Math.min(w, h) - 0.5)) return { paper: p.id, landscape: p.landscape };
-  return { paper: 'CUSTOM', paperSize: [Math.max(10, Math.min(w, h)), Math.max(w, h)], landscape: p.landscape };
+  const { paper, custom, landscape } = sheetForSize(w, h), p = paperById(paper, custom);
+  return { paper, landscape, paperSize: [p?.w ?? custom[0], p?.h ?? custom[1]] };
 }
 
 /**
