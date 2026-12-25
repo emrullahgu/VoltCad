@@ -3,6 +3,7 @@ import { tameAngle } from './angle.js'; // Ü7
 import { tess, I, mul, translate, rotate, scale } from './geometry.js';
 import { normalizeOcs } from './document.js';
 import { t } from './i18n.js';
+import { entityAreaInfo } from './measuregeom.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -154,7 +155,7 @@ export function donut(cx, cy, din, dout, props = {}) {
 /** LIST: nesne bilgisi satırları */
 export function entityInfo(e, f = (v) => (+v).toFixed(3)) {
   const L = [t('{type}  katman: {layer}', { type: e.type, layer: e.layer || '0' }) + (e.colorIndex != null && e.colorIndex !== 256 ? '  ' + t('renk: {c}', { c: e.colorIndex }) : '') + (e.lineType ? '  ' + t('çizgi tipi: {lt}', { lt: e.lineType }) : '')];
-  const P = (p) => `${f(p.x)}, ${f(p.y)}`;
+  const P = (p) => `${f(p.x)}; ${f(p.y)}`; // ondalık virgülle karışmasın
   switch (e.type) {
     case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(t('başlangıç {a}   bitiş {b}', { a: P(e.startPoint), b: P(e.endPoint) }), t('uzunluk {len}   açı {ang}°   ΔX {dx}   ΔY {dy}', { len: f(Math.hypot(dx, dy)), ang: f((norm(Math.atan2(dy, dx)) * 180) / Math.PI), dx: f(dx), dy: f(dy) })); break; }
     case 'CIRCLE': L.push(t('merkez {c}   yarıçap {r}   çevre {per}   alan {area}', { c: P(e.center), r: f(e.radius), per: f(TAU * e.radius), area: f(Math.PI * e.radius ** 2) })); break;
@@ -162,8 +163,8 @@ export function entityInfo(e, f = (v) => (+v).toFixed(3)) {
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'SPLINE': case 'ELLIPSE': {
       const p = pathOf(e);
       if (p) {
-        let A = 0; if (p.closed) for (let i = 0; i + 1 < p.pts.length; i++) A += p.pts[i][0] * p.pts[i + 1][1] - p.pts[i + 1][0] * p.pts[i][1];
-        L.push((p.closed ? t('kapalı   uzunluk/çevre {len}', { len: f(pathLength(p.pts)) }) + '   ' + t('alan {area}', { area: f(Math.abs(A) / 2) }) : t('açık   uzunluk/çevre {len}', { len: f(pathLength(p.pts)) })) + (e.vertices ? '   ' + t('{n} köşe', { n: e.vertices.length }) : ''));
+        const g = entityAreaInfo(e), len = g?.perimeter ?? pathLength(p.pts); // AREA ile aynı hesap: yaylar tam, büyük koordinatta sadeleşme hatası yok
+        L.push((p.closed ? t('kapalı   uzunluk/çevre {len}', { len: f(len) }) + (g ? '   ' + t('alan {area}', { area: f(g.area) }) : '') : t('açık   uzunluk/çevre {len}', { len: f(len) })) + (e.vertices ? '   ' + t('{n} köşe', { n: e.vertices.length }) : ''));
       }
       break;
     }

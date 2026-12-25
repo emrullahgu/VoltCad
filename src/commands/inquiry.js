@@ -2,17 +2,28 @@
 import { t } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
-import { linePath, drawLabel, lenLabel, fmt } from '../editor.js';
+import { linePath, drawLabel, lenLabel, fmt, unitText } from '../editor.js';
 import { bulgePts } from '../geometry.js';
-import { distanceInfo, bulgePolyInfo, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
+import { distanceInfo, bulgePolyInfo, entityAreaInfo, toSquareMeters, AreaTotal, spaceUnits, viewportSpan } from '../measuregeom.js';
 import { SYSVARS } from '../sysvars.js';
 import { cmdCtx } from '../cmdvars.js';
 import { msg, ucsA } from './util.js';
 import { polyPath } from './polypath.js';
 import { previewPath } from './draw.js';
 
+const nl = (s) => (s ? '\n' + s : '');
 /** Köşeler (yaylar parçalanmış) → [[x,y]…] */
 const flat = (v, closed) => { const p = bulgePts(v, closed), o = []; for (let i = 0; i < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; };
+
+/** Paftada, noktalar tek pencerenin içindeyse sonucun modeldeki karşılığı (kâğıt mm'si gerçek uzunluk sanılmasın); yoksa '' */
+export function modelDistText(ed, pts, d) {
+  const s = viewportSpan(ed, pts);
+  return s ? t('Modelde: {d} {u}', { d: fmt(d * s.k), u: unitText(s.units) }).trimEnd() : '';
+}
+export function modelAreaText(ed, pts, A, P) {
+  const s = viewportSpan(ed, pts), u = s && unitText(s.units), m2 = s && toSquareMeters(A * s.k * s.k, s.units);
+  return s ? t('Modelde alan: {A}   çevre: {P}', { A: `${fmt(A * s.k * s.k)}${u ? ` ${u}²` : ''}${m2 != null && s.units !== 6 ? ` (${fmt(m2, 4)} m²)` : ''}`, P: `${fmt(P * s.k)} ${u}`.trimEnd() }) : '';
+}
 
 // ==================== DIST ====================
 export function distTool(ed) {
@@ -23,7 +34,7 @@ export function distTool(ed) {
     onPoint: (p) => {
       const i = distanceInfo(a, p, ucsA(ed));
       ed.app.lastDistance = i.d;
-      const lbl = t('Mesafe: {d} {u}\nΔX: {dx}  ΔY: {dy}\nAçı: {deg}°', { d: fmt(i.d), u: u(), dx: fmt(i.dx), dy: fmt(i.dy), deg: fmt(i.angle, 2) });
+      const lbl = t('Mesafe: {d} {u}\nΔX: {dx}  ΔY: {dy}\nAçı: {deg}°', { d: fmt(i.d), u: u(), dx: fmt(i.dx), dy: fmt(i.dy), deg: fmt(i.angle, 2) }) + nl(modelDistText(ed, [a, p], i.d));
       ed.measure = { pts: [a, p], label: lbl, at: p };
       ed.finishTool(lbl.replace(/\n/g, '  |  '));
     },
@@ -36,10 +47,10 @@ export function distTool(ed) {
   function total(closed) {
     const v = E.S.v;
     if (v.length < 2) { ed.finishTool(); return; }
-    const d = bulgePolyInfo(v, closed).perimeter, lbl = t('Mesafe = {d} {u}', { d: fmt(d), u: u() });
+    const d = bulgePolyInfo(v, closed).perimeter, lbl = t('Mesafe = {d} {u}', { d: fmt(d), u: u() }) + nl(modelDistText(ed, flat(v, closed), d));
     ed.app.lastDistance = d;
     ed.measure = { pts: flat(v, closed), closed, label: lbl, at: [v.at(-1).x, v.at(-1).y] };
-    ed.finishTool(lbl);
+    ed.finishTool(lbl.replace(/\n/g, '  |  '));
   }
   return promptTool(ed, {
     base: () => (E ? E.base() : a),
@@ -53,8 +64,8 @@ export function distTool(ed) {
 // ==================== AREA ====================
 /** Alan metni: "12 mm² (0,000012 m²)" */
 function areaStr(ed, A) {
-  const u = ed.unitName(), m2 = toSquareMeters(A, ed.doc.units);
-  return `${fmt(A)}${u ? ` ${u}²` : ''}${m2 != null && ed.doc.units !== 6 ? ` (${fmt(m2, 4)} m²)` : ''}`;
+  const u = ed.unitName(), su = spaceUnits(ed), m2 = ed.doc.isPaper ? null : toSquareMeters(A, su);
+  return `${fmt(A)}${u ? ` ${u}²` : ''}${m2 != null && su !== 6 ? ` (${fmt(m2, 4)} m²)` : ''}`;
 }
 export function areaTool(ed) {
   const sum = new AreaTotal(); // Ekle / Çıkar toplamı
@@ -66,6 +77,8 @@ export function areaTool(ed) {
     remember(A, P);
     const u = ed.unitName();
     const l = [t('Alan: {A}', { A: areaStr(ed, A) }), open ? t('Uzunluk: {P} {u}', { P: fmt(P), u }) : t('Çevre: {P} {u}', { P: fmt(P), u })];
+    const inVp = geom && modelAreaText(ed, geom.pts, A, P);
+    if (inVp) l.push(inVp);
     if (sign) { sum.add(A, P, sign); l.push(t('Toplam alan: {A}', { A: areaStr(ed, sum.total) })); }
     if (geom) ed.measure = { ...geom, label: l.join('\n') };
     if (sign) { msg(ed, l.join('  |  ')); return false; }

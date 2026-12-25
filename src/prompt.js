@@ -16,7 +16,7 @@
 //
 // Anahtar sözcük metinleri (Kapat, Geri al…) t() ile SARILMAZ: kullanıcı onları yazar; çevirileri eşleşmeyi bozar.
 // Türkçe arayüzde Türkçe karşılık, öteki dillerde AutoCAD'in İngilizce (evrensel) anahtar sözcüğü gösterilir.
-import { getLang, t, parseNum } from './i18n.js';
+import { getLang, t, parseNum, numLocale } from './i18n.js';
 
 const NFC = (s) => String(s ?? '').normalize('NFC');
 /** Karşılaştırma için katlama: Türkçe büyük harf, İ → I, boşluksuz */
@@ -116,7 +116,7 @@ export function keywordConflicts(keywords) {
 /** Tek ayırıcılı sayı ('2', '2,5', '-0.5'); '1,2' gibi nokta sözdizimi sayıdır (AutoCAD'de mesafe isteminde de öyle) */
 const numOf = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 /** Sayı biçimi (editor.js fmt ile aynı) */
-export const fmtNum = (v, d = 4) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+export const fmtNum = (v, d = 4) => (+(+v).toFixed(d) + 0).toLocaleString(numLocale(), { maximumFractionDigits: d });
 
 /**
  * Girdi ayrıştırıcı. Dönüş:

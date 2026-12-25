@@ -19,6 +19,11 @@ modudur ([review-mode](review-mode.md)).
 - **PDF ölçeği:** PDF açıkken inceleme çubuğundaki *Ölçek* düğmesi. Paftada yazan N girilir ya da son *Ölç* sonucunun gerçek
   uzunluğu yazılır; ölçümler bundan sonra gerçek boyutu (mm) verir. `50`, `1:50` ve `1/50` geçerlidir. `1.250` gibi ondalık mı
   binlik mi belli olmayan sayı reddedilir (`1250` ya da `1,25` yazın); yalnız metre biriminde 1,250 kabul edilir.
+- **Paftada ölçüm:** DIST, AREA ve MEASUREGEOM kâğıt uzunluğunu (mm; inç paftada inç) verir. Noktaların hepsi aynı pencerenin
+  içindeyse modeldeki gerçek değer de yazılır ("Modelde: …"). İmleç pencere içinde model nesnelerine yakalar. Plan olmayan
+  (3B) pencerede model değeri verilmez.
+- Komut satırında AutoCAD alışkanlığı: `PLOT` / `PRINT` yazdırır, `PUBLISH` bütün paftaları yazdırır, `FIND` (Ctrl+F) Bul
+  panelini, `HELP` / `?` yardımı açar, `LAYOUT` ada göre paftaya, `MODEL` modele geçer, `REGEN` görünümü yeniler (`src/viewer/commands.js`).
 - Parolalı PDF'te parola sorulur. Parola saklanmaz.
 - Üst çubukta *Gizlilik* (KVKK aydınlatma), *Hakkında / Lisans* (sürüm, GPL-3, kaynak kodu) ve *VoltCAD Pro satın al*
   bağlantısı. *?* düğmesi yalnız görüntüleyicide çalışan işlemleri listeler; dar ekranda gizlilik ve lisans oradan açılır.
@@ -61,6 +66,7 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 | Kalıcı inceleme modu, arayüz sadeleştirme, sürükle-bırak süzgeci | `src/viewer/app.js` |
 | Dosya açma, PDF çözümleme ve yazdırma | `src/viewer/open.js`, `src/viewer/pdfopen.js`, `src/viewer/print.js` |
 | Gizlilik, Hakkında / Lisans ve yardım pencereleri | `src/viewer/dialogs.js` |
+| AutoCAD komut karşılıkları, pafta penceresinde yakalama | `src/viewer/commands.js` |
 | PDF ölçeği (1:N) | `src/viewer/pdfscale.js` |
 | Eski kurtarma kaydının silinmesi | `src/viewer/recovery.js` |
 | `THIRD-PARTY.txt` üretimi | `tools/viewer-notices.mjs` |

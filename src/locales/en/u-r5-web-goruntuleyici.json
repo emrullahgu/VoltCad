@@ -46,5 +46,15 @@
     "one": "{name} opened — page {page}, {n} object. Images on the page are not shown.",
     "other": "{name} opened — page {page}, {n} objects. Images on the page are not shown."
   },
-  "Dosya için bellek yetmedi ya da dosya bozuk. Diğer sekmeleri kapatıp yeniden deneyin.": "Not enough memory for this file, or the file is corrupt. Close other tabs and try again."
+  "Dosya için bellek yetmedi ya da dosya bozuk. Diğer sekmeleri kapatıp yeniden deneyin.": "Not enough memory for this file, or the file is corrupt. Close other tabs and try again.",
+  "Modelde: {d} {u}": "In model: {d} {u}",
+  "Modelde alan: {A}   çevre: {P}": "Area in model: {A}   perimeter: {P}",
+  "Pafta bulunamadı: {name}. Paftalar: {list}": "Layout not found: {name}. Layouts: {list}",
+  "Geçerli yapılacak paftanın adını girin": "Enter layout to make current",
+  "PAFTA": "LAYOUT",
+  "Çizimde pafta yok": "The drawing has no layouts",
+  "Orta tuş çift tık, ZE": "Middle-button double-click, ZE",
+  "Yakınlaştırma seçenekleri: pencere, önceki, ölçek…": "Zoom options: window, previous, scale…",
+  "Çizimdeki yazılarda ara": "Search the text in the drawing",
+  "Paftaya ya da modele geç": "Switch to a layout or to the model"
 }

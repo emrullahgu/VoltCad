@@ -27,6 +27,7 @@ import * as C1 from './commands/draw.js';
 import * as C2 from './commands/modify.js';
 import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
+import { spaceUnits } from './measuregeom.js';
 import { peditTool } from './commands/pedit.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
@@ -39,7 +40,8 @@ import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // 
 export { parseZoomInput, ZOOM_KEYWORDS };
 
 const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
-const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+// Üstel gösterim yok: 1 km'yi (mm) aşan mesafe ve ülke koordinatları (Y = 4.415.234,567) son basamağına kadar okunur (AutoCAD LUNITS 2 gibi)
+const fmt = (v, d = 3) => (+(+v).toFixed(d) + 0).toLocaleString(i18n.numLocale(), { maximumFractionDigits: d });
 // İstem değeri: eski +s.replace(',', '.') yalnız tek ayırıcılı sayıyı kabul ediyordu. İki ayırıcılı ya da iç boşluklu
 // girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
 const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
@@ -196,7 +198,7 @@ export class Editor {
   onToolPrompt(tool, spec) { SO.onPrompt(this, tool, spec); }
   /** Etkin doküman: modelde model, paftada kâğıt alanı */
   get doc() { return this.app.inLayout && this.r.layout?.paperDoc ? this.r.layout.paperDoc : this.app.doc; }
-  unitName() { return UNIT_NAMES[this.doc.units] ?? ''; }
+  unitName() { return UNIT_NAMES[spaceUnits(this)] ?? ''; } // paftada kâğıt birimi (mm / inç), modelde çizim birimi
   tol(px = 7) { return px / this.r.view.s; }
 
   // ---------------- Olaylar ----------------
@@ -2203,6 +2205,7 @@ function segRect(x0, y0, x1, y1, rx0, ry0, rx1, ry1) {
 }
 
 export { cleanMText, fmt };
+export const unitText = (code) => UNIT_NAMES[code] ?? '';
 
 // eklentiler için önizleme yardımcıları
 export { linePath, previewEntity, previewPrims, label as drawLabel, lenLabel, stretchEntity };

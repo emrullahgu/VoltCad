@@ -272,3 +272,30 @@ export class AreaTotal {
   add(area, perimeter, sign = 1, label = '') { const it = { area, perimeter, sign: sign < 0 ? -1 : 1, label }; this.items.push(it); this.total += it.sign * area; return it; }
   undo() { const it = this.items.pop(); if (it) this.total -= it.sign * it.area; return it; }
 }
+
+/**
+ * Etkin alanın birimi (INSUNITS kodu): modelde çizim birimi; paftada kâğıt birimi mm'dir, çizim biriminden bağımsızdır
+ * (inç / fit çizimde 100'den küçük kâğıt, ör. 17×11, inçtir: src/ext/reviewprint.js viewPdfJob ile aynı kural).
+ */
+export function spaceUnits(ed) {
+  const d = ed.doc;
+  if (!d?.isPaper) return d?.units;
+  const l = ed.r?.layout?.limits, w = l ? Math.max(l[2] - l[0], l[3] - l[1]) : 0;
+  return (d.units === 1 || d.units === 2) && w > 0 && w < 100 ? 1 : 4;
+}
+
+/**
+ * Paftada noktaların tümü aynı pencerenin içindeyse modeldeki karşılığı: {k: model birimi / kâğıt birimi, units}; değilse null.
+ * AutoCAD DIST, pencere içinde model nesnesine yakalanan noktalarda model uzunluğunu verir.
+ */
+export function viewportSpan(ed, pts) {
+  if (!ed.doc?.isPaper || !pts?.length) return null;
+  const vps = ed.r?.layout?.viewports || [];
+  for (let i = vps.length - 1; i >= 0; i--) {
+    const v = vps[i], c = v.viewportCenter, d = v.viewDirection, w = v.width / 2 * (1 + 1e-9), h = v.height / 2 * (1 + 1e-9);
+    if (!c || !(v.height > 0) || !(v.viewHeight > 0) || !pts.every((p) => Math.abs(p[0] - c.x) <= w && Math.abs(p[1] - c.y) <= h)) continue;
+    if (d && Math.hypot(d.x, d.y) > 1e-9 * Math.abs(d.z)) return null; // plan olmayan görünüş: kâğıttaki uzunluk ölçekli değildir
+    return { k: v.viewHeight / v.height, units: ed.app?.doc?.units ?? ed.doc.units };
+  }
+  return null;
+}
