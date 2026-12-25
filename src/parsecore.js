@@ -216,7 +216,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     applyExtra(db, ext, pass?.extSeq);
     fixOldPolylines(db, pass?.old, pass?.ents); // R12: 3B çizgi ve ağlar
     if (pass) { delete pass.ext; delete pass.extSeq; delete pass.old; } // varlıklara işlendi; ana tarafa ikinci kez gönderilmez
-    try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: lib.dwg_get_codepage(ptr) }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
+    try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: isDxf && tinfo.ver >= 'AC1021' ? 'UTF-8' : lib.dwg_get_codepage(ptr), dxf: isDxf }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
     try { fixMLeaderColors(db, lib, ptr, Dwg_Object_Type); } catch { /* MLEADER renkleri Bloktan kalır */ } // r5
     if (!isDxf) { try { cel = dwgCurrentProps(lib, ptr, db); } catch { cel = null; } }
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
