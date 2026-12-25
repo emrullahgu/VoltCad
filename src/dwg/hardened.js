@@ -107,7 +107,7 @@ function fixAttdefOrder(lib, ptr, db) {
   const hex = (h) => h.toString(16).toUpperCase();
   for (const b of db.tables?.BLOCK_RECORD?.entries || []) {
     const list = b.entities || [];
-    if (list.filter((e) => e.type === 'ATTDEF').length < 2) continue;
+    if (!list.some((e) => e.type === 'ATTDEF')) continue;
     try {
       const find = (h) => lib.dwg_resolve_handle_silent(ptr, BigInt(h)), first = lib.get_first_owned_entity(find(Number.parseInt(b.handle, 16)));
       const rank = new Map(), left = new Set(list.map((e) => e.handle));

@@ -2,7 +2,7 @@
 // yazımda da korunur; taşınamayan OBJECTS kayıtları tür tür sayılır (kayıp raporu). Belge verisi: doc._nat.sty / doc._nat.lostObj
 //  - scanStyleDicts: okuma (src/dxfpass.js scanDxfPass) · stylePtr: işaretçi çözümü (nativerec.js symbolHandle) · writeStyleDicts: yazım
 // Kaynak yamasında bu nesneler dosyada zaten durur: yalnız işaretçileri kaynaktaki tutamaca bağlanır (w.srcPtr).
-import { serializeStyles } from '../mleader.js';
+import { serializeStyles, droppedStyles } from '../mleader.js';
 
 import { decodeU } from './sourcedoc.js';
 import { viewFromPairs, viewKey } from '../views.js';
@@ -159,7 +159,7 @@ function writeTabs(w, sty, st, { emit, append }) {
 export function writeStyleDicts(w, { emit, append }) {
   const sty = w.doc?._nat?.sty;
   if (!sty || w.srcPtr || w.opts?.dwg) return 0;
-  const st = planOf(w), { P } = w;
+  const st = planOf(w), { P } = w, gone = new Set(droppedStyles(w.doc)); // VoltCAD'de silinen çoklu kılavuz stilleri
   let n = writeTabs(w, sty, st, { emit, append });
   for (const [K, names] of Object.entries(sty.d)) {
     const d = outDict(w, K);
@@ -167,7 +167,7 @@ export function writeStyleDicts(w, { emit, append }) {
     const add = [], out = [];
     for (const [nm, h] of Object.entries(names)) {
       const src = sty.objs[h];
-      if (!src) continue;
+      if (!src || (gone.has(nm) && K === 'ACAD_MLEADERSTYLE')) continue;
       const same = st.same.get(h);
       const objs = K === 'ACAD_MLEADERSTYLE' ? { ...sty.objs, [h]: src.filter((p) => !MLS_NEW.has(p[0])) } : sty.objs;
       const pairs = emit(objs, [h], st.map, d.h, sty.cls);

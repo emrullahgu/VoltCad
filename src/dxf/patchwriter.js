@@ -38,6 +38,7 @@ import { unitToMeter } from '../calc.js';
 import { invertedClip } from '../raster/dxfimage.js'; // Ü2.4
 import { RASTER_OBJ, patchRasterObj, linkImageReactors, relinkImages, defInUse } from '../raster/dxfpatch.js'; // Ü2.4
 import { x2State, x2Diff, entKey } from './x2model.js'; // u2-10a
+import { renameSourceBlocks } from './patchblocks.js';
 import { x2Patch } from './x2write.js'; // u2-10a
 import { isDynParam } from './x2prune.js'; // u2-10a
 import { vpLtypes } from '../vplayers.js'; // u2-10a
@@ -45,6 +46,8 @@ import { currentChanged } from '../props/dxfcel.js'; // r6: $CLAYER, $CECOLOR, $
 import { bareHash, patchCommon } from './recommon.js'; // r6: yalnız genel özelliği değişen kayıt yerinde yamalanır
 import { vportSig } from '../layout/vportdxf.js'; // r6-pafta
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
+import { REF_TABLE } from '../dim/vars.js';
+import { editedStyles, droppedStyles } from '../mleader.js';
 import { stampLayouts, patchLayouts, skipViewports } from './patchlayouts.js';
 import { DIM_HEADER } from './headerkeep.js'; // dosya uyumu
 import { staleDimBlocks } from './patchdims.js';
@@ -119,8 +122,8 @@ export function takeSnapshot(doc) {
 function snapshotOf(doc) {
   const ents = new Map(), parts = new Map(), bare = new Map(); // parts: birden çok kayda bölünmüş nesnenin (büyük katı) sonraki parçaları → nesnenin anahtarı; bare (r6): genel özellikler dışındaki içerik (yalnız recommon türleri)
   for (const [k, e] of stateKeys(doc)) { ents.set(k, fingerprint(e)); const b = bareHash(e); if (b) bare.set(k, b); for (const h of e._srcParts || []) parts.set(k.slice(0, k.lastIndexOf('|') + 1) + normHandle(h), k); }
-  const blocks = new Map();
-  for (const [name, b] of doc?.blocks || []) if (!SPACE_RE.test(name)) blocks.set(up(name), blockSig(doc, b, name));
+  const blocks = new Map(), bnames = new Map(); // bnames: AD → özgün yazımı (patchblocks.js)
+  for (const [name, b] of doc?.blocks || []) if (!SPACE_RE.test(name)) { blocks.set(up(name), blockSig(doc, b, name)); bnames.set(up(name), name); }
   const layers = new Map(), luid = new Map();
   for (const L of doc?.layers?.values?.() || []) { layers.set(up(L.name), layerState(L)); if (L.uid) luid.set(L.uid, up(L.name)); }
   // VoltCAD'in kendi modeliyle düzenlediği tablo/sözlük verisi: yazı stilleri, çizgi tipleri, katman durumları (kayıt bazında fark için)
@@ -131,7 +134,7 @@ function snapshotOf(doc) {
   const views = new Map([...(doc?.views || [])].map(([k, v]) => [up(k), contentHash(v)]));
   const groups = new Map();
   if (doc?.groups instanceof Map) for (const [k, g] of doc.groups) groups.set(up(k), { name: g.name, desc: g.desc || '', selectable: g.selectable !== false, unnamed: !!g.unnamed, ids: [...(g.ids || [])] });
-  return { duid: doc?.uid || null, vports: vportSig(doc), x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, parts, bare, blocks, layers, luid, styles, ltypes, views, lstates, groups, own: ownNod(doc), layNames: stampLayouts(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
+  return { duid: doc?.uid || null, vports: vportSig(doc), x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, parts, bare, blocks, bnames, layers, luid, styles, ltypes, views, lstates, groups, own: ownNod(doc), layNames: stampLayouts(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
 }
 
 /** Bu yazımda yama yolu denenecek mi */
@@ -235,13 +238,15 @@ export function patchDxf(doc, P, ctx = {}) {
 }
 
 function patchCore(doc, P, ctx) {
-  const src = doc._srcDxf, snap = doc._srcSnap;
+  const src = doc._srcDxf;
+  let snap = doc._srcSnap;
   if (!src?.text || !snap) return { reason: 'nosource' };
   const S = parseSource(src.text);
   if (!S) return { reason: 'parse' };
   if (!S.acadver || S.acadver < MIN_VERSION) return { reason: 'version' };
   const F = docFromPairs(P);
   if (!F) return { reason: 'fresh' };
+  snap = renameSourceBlocks(doc, S, snap, BLOCK_REF_TYPES); // adı değişen blok kaynak kaydında yerinde adlandırılır
   const sEnt = sectionOf(S, 'ENTITIES'), sObj = sectionOf(S, 'OBJECTS'), sTabSec = sectionOf(S, 'TABLES'), sBlkSec = sectionOf(S, 'BLOCKS');
   if (!sEnt || !sObj || !sTabSec || !sBlkSec) return { reason: 'sections' };
   const marks = ctx.marks || new Map();
@@ -251,6 +256,7 @@ function patchCore(doc, P, ctx) {
   const stats = { kept: 0, foreign: 0, changed: 0, added: 0, deleted: 0, notWritten: 0, vpChanged: 0, layersPatched: 0, layersAdded: 0, layersDropped: 0,
     blocksDropped: 0, blocksAdded: 0, objAdded: 0, objReplaced: 0, objDropped: 0, tabAdded: 0, uidAdded: 0, hdr: 0, handlesNew: 0,
     layersRenamed: 0, pages: 0, tabPatched: 0, tabDropped: 0, tabNotWritten: 0, symKept: 0, lsChanged: 0, groupsDropped: 0 };
+  stats.changed += snap.renamed?.size || 0;
   const keptSymbols = []; // silinmek istenen ama korunan kaynak kayıtlarının başvurduğu semboller: 'LAYER:AD' …
 
   // ---------- kaynak yapısı
@@ -589,7 +595,7 @@ function patchCore(doc, P, ctx) {
       const si = nm ? st.byName.get(nm) ?? (ft.name === 'LAYER' ? layerRenames : tabRenames[ft.name])?.get(nm)?.si ?? null : null;
       if (si == null || drop.has(si)) continue;
       setM(F.recs[fi].h, S.recs[si].h);
-      align(fi, si);
+      if (ft.name !== 'DIMSTYLE') align(fi, si); // ölçü stilinin ok bloğu / yazı stili değişmiş olabilir: adla eşlenir
     }
   }
   // paftalar (ada göre) ve blok kayıtları
@@ -642,6 +648,8 @@ function patchCore(doc, P, ctx) {
   for (const fi of vportAdd) seeds.push([fi, 'tab']);
   const groupCmp = []; // [fi, si] eşleşen GROUP nesneleri
   const replacedRoots = new Set();
+  const replImports = []; // yerinde yenilenen nesnelerin taze kayıtları (kapanış için)
+  const mlEdited = new Set(editedStyles(doc).map(up));
   const matchDict = (fi, si, depth) => {
     if (depth > 16) return;
     const fr = F.recs[fi], sr = S.recs[si];
@@ -658,6 +666,7 @@ function patchCore(doc, P, ctx) {
         if (sci == null) continue;
         setM(fe.h, se.h);
         if (DICT_TYPES.has(F.recs[fci].type)) matchDict(fci, sci, depth + 1);
+        else if (F.recs[fci].type === 'MLEADERSTYLE' && S.recs[sci].type === 'MLEADERSTYLE' && mlEdited.has(up(fe.key))) { objRepl.set(sci, fci); replImports.push(fci); stats.objReplaced++; }
         else { align(fci, sci); if (F.recs[fci].type === 'GROUP' && S.recs[sci].type === 'GROUP') groupCmp.push([fci, sci, se, fe]); if (RASTER_OBJ.has(F.recs[fci].type) && patchRasterObj(S, sci, F, fci, pe)) stats.objReplaced++; }
       } else if (!tpl.has(fe.h) && !M.has(fe.h)) {
         for (const i of subtree(F, fe.h)) seeds.push([i, 'obj']);
@@ -687,6 +696,12 @@ function patchCore(doc, P, ctx) {
         const gi = e.h && snap.groups.has(up(e.key)) && !cg.has(up(e.key)) ? S.byHandle.get(e.h) : null;
         if (gi != null && S.recs[gi].type === 'GROUP') { dropRec(gi); stats.groupsDropped++; }
       }
+    }
+    // silinen çoklu kılavuz stilleri (kaynakta kalan bir kayıt kullanmıyorsa)
+    const md = sNodE.get('ACAD_MLEADERSTYLE'), mdi = md?.h ? S.byHandle.get(md.h) : null, mlGone = new Set(droppedStyles(doc).map(up));
+    if (mdi != null && mlGone.size) for (const e of dictEntries(S, S.recs[mdi])) {
+      const i = mlGone.has(up(e.key)) && e.h ? S.byHandle.get(e.h) : null;
+      if (i != null && S.recs[i].type === 'MLEADERSTYLE' && !(refs.h.get(e.h) || []).some((k) => k !== mdi && !drop.has(k) && !repl.has(k))) { dropRec(i); stats.objReplaced++; }
     }
     for (const fe of dictEntries(F, F.recs[fNodI])) {
       if (fe.h == null || F.byHandle.get(fe.h) == null) continue;
@@ -813,6 +828,7 @@ function patchCore(doc, P, ctx) {
   tableDiff('STYLE', doc.textStyles, snap.styles, new Set(['STANDARD']));
   tableDiff('VIEW', doc.views, snap.views, new Set());
 
+  const deferred = []; // eşleme (mapH) hazır olunca yapılacak kaynak düzenlemeleri
   // ---------- ölçü stilleri: değişen değişken kaynak kaydında yerinde yamanır (VoltCAD'in modellemediği gruplar aynen), yeni stil eklenir
   const dimNow = dimState(doc);
   if (snap.dims) {
@@ -853,9 +869,20 @@ function patchCore(doc, P, ctx) {
       for (const k of ch) {
         const c = DXF_CODES[k];
         const v = k === 'DIMSCALE' ? fmtNum(s.DIMSCALE) : fi != null ? recRaw(F, F.recs[fi], c) : null; // otomatik (0) değerler yazıcıda somutlaşır
-        if (v == null) { stats.tabNotWritten++; continue; }
         let at = -1;
         for (let q = r.s + 1; q < r.e && at < 0; q++) if (S.code[q] === c) at = q;
+        if (REF_TABLE[k] && fi != null) { // ok bloğu / yazı stili tutamaçla: hedef kayıt da alınır, tutamacı eşleme bitince yazılır
+          const h = normH(v), ti = h ? F.byHandle.get(h) : null, std = k === 'DIMTXSTY' && (!s[k] || up(s[k]) === up(STANDARD));
+          if (ti != null) {
+            if (!M.has(h)) seeds.push([ti, 'tab']);
+            deferred.push(() => { if (at >= 0) pe.set(at, { to: at + 1, pairs: [[S.cl[at], mapH(h)]] }); else addGroups(si, [[c, mapH(h)]]); });
+          } else if (std || !s[k]) { // öntanımlı ok ya da Standard yazı stili: yazıcı grubu yazmaz
+            const sh = std ? sTab.get('STYLE')?.byName.get(up(STANDARD)) : null;
+            if (at >= 0) pe.set(at, { to: at + 1, pairs: sh != null ? [[S.cl[at], S.recs[sh].h]] : [] });
+          } else stats.tabNotWritten++;
+          continue;
+        }
+        if (v == null) { stats.tabNotWritten++; continue; }
         if (at >= 0) pe.set(at, { to: at + 1, pairs: [[S.cl[at], v]] }); else miss.push([c, v]);
       }
       addGroups(si, miss);
@@ -913,8 +940,6 @@ function patchCore(doc, P, ctx) {
   }
 
   // ---------- katman durumları (LAYER tablo başlığının uzantı sözlüğü → ACAD_LAYERSTATES): durum bazında fark
-  const deferred = []; // eşleme (mapH) hazır olunca yapılacak kaynak düzenlemeleri
-  const replImports = []; // yerinde yenilenen nesnelerin taze kayıtları (kapanış için)
   if (snap.lstates) {
     const curS = doc.layerStates instanceof Map ? doc.layerStates : new Map();
     const stHash = new Map([...curS].map(([k, v]) => [k, contentHash(v)]));
@@ -1476,6 +1501,7 @@ function patchCore(doc, P, ctx) {
     }
     if (drop.has(i)) continue;
     const orp = objRepl.get(i);
+    if (orp != null && S.recs[i].type === 'MLEADERSTYLE') { emitFresh(tableReplPairs(i, orp)); continue; } // uzantı sözlüğü ve yabancı XDATA kalır
     if (orp != null) { M.set(F.recs[orp].h, S.recs[i].h); emitFreshRec(orp); emitFresh(groupExtra.get(i) || []); continue; }
     const trp = tabRepl.get(i);
     if (trp != null) { emitFresh(tableReplPairs(i, trp)); continue; }

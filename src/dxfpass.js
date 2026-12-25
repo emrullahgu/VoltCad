@@ -256,7 +256,9 @@ export function scanDxfPass(text) {
       if (old) (out.old ||= []).push({ blk, info }); else out.ents[s.handle] = info; // R12 ağı: parsecore varlığına bağlar (tutamaç olmayabilir)
       any = true;
     }
-    ord.step(blk || s.own || (String(val(r, 67) ?? '').trim() === '1' ? 'P' : ''), t === 'ATTDEF' ? null : s.handle, info && (raw || nat) && !old ? info : null); // dönüştürücü ATTDEF'leri listenin sonuna koyar: ardından gelen ham nesne onu izlemez
+    const att = t === 'ATTDEF' && s.handle && out.acadver <= 'AC1015' ? ((out.att ||= {})[s.handle] = {}) : null; // R2000 ve öncesi: dosyadaki yerine alınır (applyPassthrough)
+    if (att) any = true;
+    ord.step(blk || s.own || (String(val(r, 67) ?? '').trim() === '1' ? 'P' : ''), t === 'ATTDEF' ? null : s.handle, info && (raw || nat) && !old ? info : att); // dönüştürücü ATTDEF'leri listenin sonuna koyar: ardından gelen ham nesne onu izlemez
     const follows = t === 'POLYLINE' || String(val(r, 66) ?? '').trim() === '1';
     if (follows) parent = { old, sub: info?.raw ? (info.sub = []) : null, x: (t === 'POLYLINE' || t === 'INSERT') && s.handle && !info?.raw ? (out.ext[s.handle] ||= {}) : null };
   };
@@ -738,6 +740,11 @@ export function applyPassthrough(db, doc, opts = {}) {
       e._pass = p;
       if (info.rec && !attachNative(e, info.rec, natCtx) && !p.xd && !p.objs) { delete e._pass; continue; }
       touched.push(e);
+    }
+    if (pass.att) {
+      const at = (e) => (e?.type === 'ATTDEF' ? pass.att[normH(e.handle)] : null);
+      for (const [id, it] of doc.items) { const i = at(it.e); if (i) made.set(id, i); }
+      for (const l of [...doc.layouts, ...[...doc.blocks].filter(([n]) => !/^\*(model|paper)_space/i.test(n)).map(([, b]) => b)]) for (const e of l.entities || []) { const i = at(e); if (i) { made.set(e, i); lists.add(l); } }
     }
     if (made.size) {
       const hOf = (e) => normH(e?.handle);

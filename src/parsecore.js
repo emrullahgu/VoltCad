@@ -208,7 +208,8 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     applyExtra(db, ext, pass?.extSeq);
     fixOldPolylines(db, pass?.old, pass?.ents); // R12: 3B çizgi ve ağlar
     if (pass) { delete pass.ext; delete pass.extSeq; delete pass.old; } // varlıklara işlendi; ana tarafa ikinci kez gönderilmez
-    try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: lib.dwg_get_codepage(ptr) }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
+    // DXF okuyucusu yazıyı her sürümde (R2007+ dahil) 8 bit saklar, dönüştürücü UTF-16 sanır: sürüm yalnız DWG'de belirleyicidir
+    try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? 'AC1018' : dwgVer, codepage: lib.dwg_get_codepage(ptr) }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
     try { fixMLeaderColors(db, lib, ptr, Dwg_Object_Type); } catch { /* MLEADER renkleri Bloktan kalır */ } // r5
     if (!isDxf) { try { cel = dwgCurrentProps(lib, ptr, db); } catch { cel = null; } }
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
@@ -270,7 +271,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     styles: db.tables.STYLE?.entries || [],
     dimstyles: db.tables.DIMSTYLE?.entries || [], // ölçü stilleri (standart denetimi, src/standards.js)
     blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({
-      name: b.name, basePoint: b.basePoint, entities: b.entities || [], handle: b.handle,
+      name: b.name, basePoint: tprops?.blockZ?.has(nameKey(b.name)) ? { ...b.basePoint, z: tprops.blockZ.get(nameKey(b.name)) } : b.basePoint, entities: b.entities || [], handle: b.handle,
       flags: Number.isInteger(b.flags) ? b.flags : undefined, // BLOCK_RECORD 70: 4 xref, 8 overlay (HIJYEN XREF koruması)
       ...blockX(b), // Ü3.9: units, explodable, scaleUniform, description (yalnız varsayılandan farklıysa)
     })),

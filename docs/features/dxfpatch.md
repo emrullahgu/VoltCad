@@ -31,7 +31,8 @@ Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §4.2.
 5. **Tablolar:** Kayıt bazında birleştirilir. Tablo başındaki kayıt sayısı güncellenir.
    - **Katman:** Değişen katmanın kaydı yerinde yamanır: 2, 70, 62, 420, 6, 290 ve 370 grupları ile saydamlık XDATA'sı (`AcCmTransparency`). Diğer grupları aynen kalır. Kaynakta olmayan bir çizgi tipi verilirse LTYPE kaydı da eklenir. Yeniden adlandırılan katman (UID ile tanınır) aynı kayıtta kalır; tutamacı, XDATA'sı ve uzantı sözlüğü korunur. VoltCAD'in yüklemediği nesnelerdeki katman adı da yeni adı izler.
    - **Yazı stili ve çizgi tipi:** Değişen kayıt aynı tutamaçla yenilenir; uzantı sözlüğü ve başka uygulamaların XDATA'sı taşınır. Yeni stil kullanılmasa da eklenir.
-   - **Ölçü stili:** Yalnız değişen değişkenlerin grupları değişir; diğer gruplar (ör. DIMBLK) aynen kalır. Yeni stil eklenir, yeniden adlandırılan stil tutamacını korur. `$DIMSTYLE` yalnız geçerli stil değişince yazılır. Yazıcının `VOLTCAD_n` kaydı kaynaktaki aynı adlı farklı kaydı ezmez, yeni ad alır.
+   - **Ölçü stili:** Yalnız değişen değişkenlerin grupları değişir; diğer gruplar (ör. DIMBLK) aynen kalır. Ok bloğu ya da yazı stili değişince hedef kayıt da eklenir. Yeni stil eklenir, yeniden adlandırılan stil tutamacını korur. `$DIMSTYLE` yalnız geçerli stil değişince yazılır. Yazıcının `VOLTCAD_n` kaydı kaynaktaki aynı adlı farklı kaydı ezmez, yeni ad alır.
+   - **Çoklu kılavuz stili (MLEADERSTYLE):** Düzenlenen stil kendi tutamacında yenilenir, yeni stil kullanılmasa da eklenir. Silinen stil, kullanan kayıt yoksa çıkarılır.
    - **Silme:** Silinen katman, stil, çizgi tipi ya da bloğu kaynaktan korunan bir kayıt hâlâ kullanıyorsa tanım silinmez ve kullanıcıya bildirilir. Böylece tanımsız ada başvuru kalmaz.
    - **Blok başlığı:** Taban noktası, açıklama, birim, parçalanabilirlik, eşit ölçek, dış referans yolu ve bayrakları (bağlama dahil) güncellenir.
    - **Ad eşleme:** `\U+XXXX` kaçışı çözülür. Türkçe adlar kaçışlı ya da düz yazılsa da aynı kayıtla eşleşir.
@@ -76,7 +77,7 @@ Bazı değişiklikler yazılamaz. O zaman nesnenin kaynaktaki özgün hali korun
 - LibreDWG'nin yanlış okuduğu bir alan, nesne değişince yanlış değerle yazılır. Örnek: bazı AC1032 dosyalarında katman adı. Değişmeyen nesneler bundan etkilenmez.
 - Değişen ya da silinen ölçünün eski `*D` bloğu, onu kullanan başka kayıt yoksa dosyadan çıkarılır (`src/dxf/patchdims.js`). Başka bir kayıt kullanıyorsa kalır.
 - Nesne model ile paftalar ya da paftalar arasında taşınırsa kayıt eski bölümde kalabilir.
-- Katman yeniden adlandırılınca ağ köşeleri, LAYER tablosunda tanımı olmayan katmanlar ve yüklenmeyen kayıtlar da yeni adı izler. Yeniden adlandırılan bloğun **içindeki** nesneler yeni tutamaç alır.
+- Katman yeniden adlandırılınca ağ köşeleri, LAYER tablosunda tanımı olmayan katmanlar ve yüklenmeyen kayıtlar da yeni adı izler. Yeniden adlandırılan blok (blok kaydı tutamacından tanınır) aynı kayıtta kalır: nesnelerinin tutamacı, uzantı sözlüğü, XDATA'sı ve dinamik blok verisi korunur (`src/dxf/patchblocks.js`).
 - Yama yalnız DXF içindir. DWG yerinde düzenleme ayrı bir iştir (Ü2.6).
 
 ## Sistem değişkeni

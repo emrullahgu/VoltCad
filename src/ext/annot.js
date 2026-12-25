@@ -59,6 +59,8 @@ ML_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('Yerel MLEADER')
 registerMLeaderWriter((e, owner, w) => writeMLeaderDxf(e, owner, w, { native: w.opts?.mleaderNative ?? (getSysvar('MLEADERDXF', 1) === 1) }));
 registerDxfFinalizer((w) => mleaderFinalize(w));
 registerNativeHook({ key: 'mleader', save: (doc) => serializeStyles(doc), load: (doc, data) => { loadStyles(doc, data); afterLoad(doc); } });
+// dosyadan gelen stillerin özgün değerleri: .vcad'den sonra da DXF kaydı hangi stilin düzenlendiğini bilir (mleader.js editedStyles)
+registerNativeHook({ key: 'mleadersrc', save: (doc) => (Object.keys(doc._mlSrc || {}).length ? doc._mlSrc : undefined), load: (doc, v) => { doc._mlSrc = v && typeof v === 'object' ? { ...v } : null; } });
 registerExploder('MULTILEADER', (doc, e) => { const x = isNativeML(e) ? e : canNativize(e) ? clone(e) : null; return x && nativizeMLeader(x) ? explodeMLeader(x) : null; });
 registerExploder('MLEADER', (doc, e) => { const x = isNativeML(e) ? e : canNativize(e) ? clone(e) : null; return x && nativizeMLeader(x) ? explodeMLeader(x) : null; });
 

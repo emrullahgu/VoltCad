@@ -19,8 +19,8 @@ const num = (v) => { const n = Number(v) || 0; return Number.isInteger(n) ? n.to
 
 class W {
   constructor() { this.out = []; }
-  g(code, v) { this.out.push(String(code).padStart(3, ' '), typeof v === 'number' ? num(v) : String(v)); }
-  i(code, v) { this.out.push(String(code).padStart(3, ' '), String(Math.round(v)).padStart(6, ' ')); }
+  g(code, v) { this.out.push(String(code).padStart(3, ' '), typeof v === 'number' || (v == null && code >= 10 && code < 60) ? num(v ?? 0) : String(v ?? '')); }
+  i(code, v) { this.out.push(String(code).padStart(3, ' '), String(Math.round(v) || 0).padStart(6, ' ')); }
   s(code, v) { this.out.push(String(code).padStart(3, ' '), enc(v)); }
   toString() { return this.out.join('\r\n') + '\r\n'; }
 }

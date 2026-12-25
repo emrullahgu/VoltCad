@@ -86,7 +86,7 @@ export function serializeStyles(doc) {
   return Object.keys(out).length ? out : undefined;
 }
 export function loadStyles(doc, data) {
-  doc._mlStyles = {};
+  doc._mlStyles = {}; doc._mlSrc = null;
   if (data && typeof data === 'object') for (const [k, v] of Object.entries(data).slice(0, 200)) { const n = normalizeStyle(v, k); doc._mlStyles[n.name] = n; }
   styleTable(doc);
 }
@@ -225,7 +225,7 @@ export function restyleMLeader(e, so, sn, blocks = null, styles = null) {
 }
 /** Dosyadan okunan MLEADERSTYLE kayıtları (parsecore out.mlstyles) → stil tablosu; tabloda olan (VoltCAD'in sakladığı) stil korunur */
 export function importStyles(doc, list) {
-  const tab = (doc._mlStyles ||= {});
+  const tab = (doc._mlStyles ||= {}), src = (doc._mlSrc = {});
   let n = 0;
   for (const s of list || []) {
     const name = cleanStyleName(s.name);
@@ -237,9 +237,28 @@ export function importStyles(doc, list) {
       doglegOn: s.doglegEnabled !== false, block: s.block, bs: s.contentType === 1 ? (s.blockContentScale?.x || 1) * k : 0, frame: s.textFrameEnabled, ltype: s.leaderLineType, arrow: s.arrow, lcol: rawToVal(s.leaderLineColor), lw: s.leaderLineWeight,
       maxPts: s.maxLeaderSegmentPoints, tstyle: /^standard$/i.test(s.tstyle || '') ? 'Standard' : s.tstyle, tcol: rawToVal(s.textColor), la: s.textLeftAttachmentType, ra: s.textRightAttachmentType,
     }, name);
+    src[name] = JSON.stringify(tab[name]);
     n++;
   }
   return n;
+}
+/** Dosyadan açıldıktan sonra değişen ya da eklenen stiller (kullanan nesne olmasa da yazılır); yerleşik balon hariç */
+export function editedStyles(doc) {
+  const src = doc?._mlSrc, file = doc?._nat?.sty?.d?.ACAD_MLEADERSTYLE; // .vcad'den açılan çizimde özgün değer bilinmez: dosyadaki kayıt kalır
+  return Object.entries(doc?._mlStyles || {}).filter(([k, v]) => {
+    if (k === 'DEVREBALON' || (!src?.[k] && file?.[k])) return false;
+    return JSON.stringify(normalizeStyle(v, k)) !== (src?.[k] || (BUILTIN_STYLES[k] && JSON.stringify(normalizeStyle(BUILTIN_STYLES[k], k))));
+  }).map(([k]) => k);
+}
+/** Dosyadan gelip silinen stiller (hâlâ kullanan nesne varsa sayılmaz) */
+export function droppedStyles(doc) {
+  const gone = Object.keys(doc?._mlSrc || {}).filter((k) => k !== 'Standard' && !doc._mlStyles?.[k]);
+  if (!gone.length) return gone;
+  const used = new Set(), see = (l) => { for (const e of l || []) if (isMLeader(e)) used.add(mlStyleName(e)); };
+  see([...(doc.items?.values() || [])].map((i) => i.e));
+  for (const L of doc.layouts || []) see(L._doc ? [...L._doc.items.values()].map((i) => i.e) : L.entities);
+  for (const [n, b] of doc.blocks || []) if (!/^\*(model|paper)_space/i.test(n)) see(b?.entities);
+  return gone.filter((k) => !used.has(k));
 }
 
 /** Yazı genişliği tahmini (geometry.js ölçüsüyle; tarayıcıda Arial, düğümde karakter sayısı) */
@@ -746,14 +765,16 @@ function writeNative(e, owner, w, e0 = e) {
  * (Standard şablondaki kayıt güncellenir; diğerleri şablondan çoğaltılıp ACAD_MLEADERSTYLE sözlüğüne bağlanır).
  */
 export function mleaderFinalize(w) {
-  const s = wstate.get(w);
-  if (!s?.natives) return;
+  const more = w.opts?.mleaderNative === false ? [] : editedStyles(w.doc);
+  const s = more.length ? stateOf(w) : wstate.get(w);
+  if (!s?.natives && !more.length) return;
+  for (const k of more) styleHandle(w, { _ml: { style: k } }, w.doc);
   const P = w.P, num = (v) => w.num(v);
   for (const r of s.refs) if (r.k === 'BLOCK') r.pair[1] = dimRefHandle(w, 'DIMBLK', r.name) || '0';
   (w.last ||= []).push(() => { for (const r of s.refs) if (r.k === 'STYLE') r.pair[1] = recordHandle(w, 'STYLE', w.enc(r.name)) || r.pair[1]; });
   // sınıf kaydı
   const cs = P.findIndex((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'CLASSES');
-  if (cs >= 0) {
+  if (cs >= 0 && s.natives) {
     const ce = P.findIndex((p, i) => i > cs && p[0] === 0 && p[1] === 'ENDSEC');
     let have = false;
     for (let i = cs; i < ce; i++) if (P[i][0] === 1 && P[i][1] === 'MULTILEADER') have = true;

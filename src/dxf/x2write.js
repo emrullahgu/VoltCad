@@ -191,7 +191,13 @@ export function sortPairs(order) {
   return out;
 }
 function setSort(R, brRec, order) {
-  const pairs = sortPairs(order), dict0 = R.xdict(brRec), e = dict0 && R.entry(dict0, SORT_KEY), old = e?.h && R.byH.get(e.h);
+  const pairs = sortPairs(order);
+  if (!pairs.length) { // istenen sıra tutamaç sırası, ama kayıtlar dosyada başka sırada (ham varlıklar sonda): tablo olmazsa dosya sırası geçerli olurdu
+    fileOrder(R, brRec.h);
+    const want = new Set(order), file = (R.kids.get(brRec.h) || []).filter((h) => want.has(h));
+    if (file.length === order.length) order.forEach((h, i) => { if (file[i] !== h) pairs.push([h, h]); });
+  }
+  const dict0 = R.xdict(brRec), e = dict0 && R.entry(dict0, SORT_KEY), old = e?.h && R.byH.get(e.h);
   if (!pairs.length) { if (e) R.dropEntry(dict0, SORT_KEY); return 0; }
   const body = [[330, brRec.h]];
   for (const [h, s] of pairs) body.push([331, h], [5, s]);

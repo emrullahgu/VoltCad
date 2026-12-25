@@ -195,10 +195,10 @@ const isPtr = (c) => c >= 320 && c <= 369;
 
 /**
  * DXF metninden blok özellikleri ve sayfa ayarları.
- * @returns {{blocks: Map<string, {units?, explodable?, scaleUniform?, description?}>, blockFlags: Map<string, number> (BLOCK 70), layouts: Map<string, {pairs, x}>, pages: {name, pairs, x}[]}} anahtar: nameKey(ad)
+ * @returns {{blocks: Map<string, {units?, explodable?, scaleUniform?, description?}>, blockFlags: Map<string, number> (BLOCK 70), blockZ: Map<string, number> (taban noktası kotu; dönüştürücü 0 verir), layouts: Map<string, {pairs, x}>, pages: {name, pairs, x}[]}} anahtar: nameKey(ad)
  */
 export function scanDxfTableProps(text) {
-  const blocks = new Map(), layouts = new Map(), pages = [], blockFlags = new Map();
+  const blocks = new Map(), layouts = new Map(), pages = [], blockFlags = new Map(), blockZ = new Map();
   const sp = sectionSpans(text);
   const at = (n) => { const k = nameKey(n); let o = blocks.get(k); if (!o) blocks.set(k, (o = {})); return o; };
   const T = sp.get('TABLES'), B = sp.get('BLOCKS'), O = sp.get('OBJECTS');
@@ -221,6 +221,8 @@ export function scanDxfTableProps(text) {
     const nm = r.find((p) => p[0] === 2)?.[1], d = r.find((p) => p[0] === 4)?.[1];
     if (nm != null && !blockFlags.has(nameKey(nm))) blockFlags.set(nameKey(nm), parseInt(r.find((p) => p[0] === 70)?.[1], 10) || 0);
     if (nm != null && d?.trim()) at(nm).description = decodeU(d).trim();
+    const z = parseFloat(r.find((p) => p[0] === 30)?.[1]);
+    if (nm != null && Number.isFinite(z) && z) blockZ.set(nameKey(nm), z);
   }
   if (O) {
     for (const r of recordsOf(text, 'LAYOUT', O[0], O[1])) { const p = plotRecord(r); if (p.name != null && !layouts.has(nameKey(p.name))) layouts.set(nameKey(p.name), { pairs: p.pairs, x: p.x }); }
@@ -229,5 +231,5 @@ export function scanDxfTableProps(text) {
       if (name?.trim()) pages.push({ name, pairs: p.pairs, x: p.x });
     }
   }
-  return { blocks, blockFlags, layouts, pages };
+  return { blocks, blockFlags, blockZ, layouts, pages };
 }
