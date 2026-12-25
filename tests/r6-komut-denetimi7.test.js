@@ -6,6 +6,8 @@ import { CadDocument } from '../src/document.js';
 import { Editor } from '../src/editor.js';
 import { sv } from '../src/cmdvars.js';
 import '../src/ext/editcmds.js'; // OOPS (src/oops.js)
+import '../src/ext/undo.js';
+import { mergeSince } from '../src/undomem.js';
 import '../src/ext/cmdparity.js';
 import '../src/ext/cmdparity2.js';
 import '../src/ext/cmdparity3.js';
@@ -36,6 +38,24 @@ test('OOPS: SİL geri alınınca bir önceki silme, OOPS geri alınınca aynı s
   R.go('OOPS'); assert.deepEqual(R.doc.order, [a, b]);
   R.doc.undo(); assert.deepEqual(R.doc.order, [b]); R.go('OOPS'); assert.deepEqual(R.doc.order, [a, b]);
   R.go('OOPS'); assert.deepEqual(R.doc.order, [a, b]);
+});
+
+test('OOPS: UNDO grubu ve çok adımlı komut tek adımda birleşince silme kaydı da geri alma ile yürür', () => {
+  const R = rig(), n = () => R.doc.order.length;
+  R.go('UNDO', 'BE', 'LINE', '0,0', '10,0', '', 'ERASE', 'L', '', 'UNDO', 'E', 'U'); assert.equal(n(), 0); assert.equal(R.doc.redoStack.length, 1);
+  R.go('OOPS'); assert.equal(n(), 0, 'çizimi geri alınan nesne dirilmez'); assert.equal(R.doc.redoStack.length, 1, 'yineleme yığını korunur');
+  R.doc.redo(); assert.equal(n(), 0); R.go('OOPS'); assert.equal(n(), 1, 'yinelenen gruptaki SİL geçerlidir');
+  for (const flat of [false, true]) {
+    const Q = rig([line(0, 0, 1, 1), line(2, 0, 3, 1), line(4, 0, 5, 1), line(6, 0, 7, 1)]), [a, b, c, d] = Q.ids;
+    Q.sel(a).go('ERASE'); const st = Q.doc.undoStack, top = st.at(-1);
+    if (!flat) Q.go('UNDO', 'BE');
+    Q.sel(b).go('ERASE'); Q.sel(c).go('ERASE');
+    if (flat) assert.ok(!mergeSince(Q.doc, st, top).ops, 'düz adım'); else Q.go('UNDO', 'E');
+    Q.doc.undo(); assert.deepEqual(Q.doc.order, [b, c, d]);
+    Q.doc.redo(); assert.deepEqual(Q.doc.order, [d]); Q.go('OOPS'); assert.deepEqual(Q.doc.order, [c, d], 'yinele: gruptaki son SİL');
+    Q.doc.undo(); Q.doc.undo(); assert.deepEqual(Q.doc.order, [b, c, d]);
+    Q.go('OOPS'); assert.deepEqual(Q.doc.order, [a, b, c, d], 'geri al: gruptan önceki SİL');
+  }
 });
 
 test('çizimle saklanan değişken değişince çizim kaydedilmemiş sayılır; açılış ve aynı değer saymaz', () => {
