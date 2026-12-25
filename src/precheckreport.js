@@ -27,7 +27,7 @@ export async function buildPrecheckPdf(res, meta = {}) {
     ...(meta.user ? [[tOut('Kontrol eden'), String(meta.user)]] : []),
     [tOut('Sonuç'), tOut('{e} hata, {w} uyarı, {i} bilgi', { e: res.counts.error + (res.counts.dimfail || 0), w: res.counts.warning + (res.counts.unchecked || 0), i: res.counts.info })],
   ]);
-  D.para(statusText(res), 10.5, { bold: true, color: res.status === 'blocked' ? RGB.error : res.status === 'warnings' ? RGB.warning : ST_RGB.pass });
+  D.para(statusText(res), 10.5, { bold: true, color: res.status === 'blocked' ? RGB.error : res.status === 'ready' ? ST_RGB.pass : RGB.warning });
 
   D.heading(tOut('Kontrol listesi'), 2);
   const rows = [];
@@ -53,7 +53,7 @@ export async function buildPrecheckPdf(res, meta = {}) {
         part.map((f) => ({ cells: [SV[f.severity] || f.severity, `${toOut(f.message)}${f.clause ? ` [${clauseOut(f.clause)}]` : ''}`, toOut(f.fix || '')], colors: [RGB[f.severity] || null] })), { pt: 7.5 });
       if (part.length < list.length) { D.para(tOut('… {n} bulgu daha (tam liste CSV raporunda).', { n: list.length - part.length }), 8); }
     }
-  } else D.para(tOut('Bulgu yok.'), 9.5);
+  } else D.para(res.status === 'ready' ? tOut('Bulgu yok.') : statusText(res), 9.5);
   for (const e of res.errors || []) D.para(tOut('{code} çalıştırılamadı: {msg}', { code: e.code, msg: e.message }), 8, { color: RGB.warning });
   D.para(tOut('Ön kontrol VoltCAD\'in önerdiği kural listesidir; dağıtım şirketinin ya da belediyenin resmî kontrol listesinin yerini tutmaz ve onay garantisi vermez. Hesap uygunluğu pano cetveli ve ağ kural paketleriyle (KURALDENETIM) denetlenir. Ayrıntı: VoltCAD belgeleri, docs/features/precheck.md.'), 7.5, { color: '0.4 0.4 0.45' });
   return D.build();

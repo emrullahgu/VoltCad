@@ -261,7 +261,7 @@ export async function scDialog(view = 'buses') {
         h('td', { style: `color:${SEV[i.severity]?.[1]};white-space:nowrap;width:1%` }, SEV[i.severity]?.[0] || i.severity),
         h('td', { style: 'white-space:nowrap;width:1%' }, i.mode ? mn(i.mode) : '—'),
         h('td', { style: 'white-space:normal' }, i.text)));
-      return h('div', { style: 'max-height:60vh;overflow:auto' }, R.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, t('Bulgu yok.')));
+      return h('div', { style: 'max-height:60vh;overflow:auto' }, R.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, R.buses.length ? t('Bulgu yok.') : t('Ağ modeli boş: denetim yapılmadı.')));
     }
 
     f.append(body);

@@ -19,7 +19,8 @@ import { unitToMeter } from './calc.js';
 import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { scaleN, DEFAULT_SCALES } from './scalelist.js';
 import { validUid } from './uid.js';
-import { tOut, N_, fmtNumOut } from './i18n.js';
+import { tOut, tnOut, N_, fmtNumOut } from './i18n.js';
+import { nothingToCheck, emptyText } from './verdict.js';
 import { csvRow } from './csvout.js';
 import { toOut } from './i18nout.js';
 
@@ -466,7 +467,7 @@ export const allChecks = () => [...CHECKS, ...EXTRA];
 /**
  * Ön kontrolü çalıştırır.
  * @returns {{version, profile: {id, name}, at, items: bulgu[], checks: [{code, cat, title, status: 'pass'|'fail'|'warn'|'info'|'skip'|'off', count, severity}],
- *   counts, status: 'ready'|'warnings'|'blocked', errors: [{code, message}], ms}}
+ *   counts, status: 'ready'|'warnings'|'blocked'|'empty', errors: [{code, message}], ms}}
  */
 export function runPrecheck(input = {}, opts = {}) {
   const t0 = Date.now();
@@ -498,16 +499,21 @@ export function runPrecheck(input = {}, opts = {}) {
   sortFindings(items);
   items.sort((a, b) => CATEGORIES.findIndex((c) => c.id === a.cat) - CATEGORIES.findIndex((c) => c.id === b.cat) || severityRank(a.severity) - severityRank(b.severity));
   const counts = countFindings(items);
-  const status = counts.error + (counts.dimfail || 0) > 0 ? 'blocked' : counts.warning + (counts.unchecked || 0) > 0 ? 'warnings' : 'ready';
-  return { version: PRECHECK_VERSION, profile: { id: P.id, name: tOut(P.name) }, at: new Date().toISOString(), items, checks, counts, status, errors, ms: Date.now() - t0, ctx: opts.keepCtx ? ctx : undefined };
+  const status = counts.error + (counts.dimfail || 0) > 0 ? 'blocked' : counts.warning + (counts.unchecked || 0) + errors.length > 0 ? 'warnings' : 'ready';
+  // boş çizim + boş proje: denetlenecek bir şey yok; bulgular (ör. antet) yine listelenir
+  const empty = nothingToCheck(ctx.doc, ctx.project);
+  return { version: PRECHECK_VERSION, profile: { id: P.id, name: tOut(P.name) }, at: new Date().toISOString(), items, checks, counts, status: empty ? 'empty' : status, errors, ms: Date.now() - t0, ctx: opts.keepCtx ? ctx : undefined };
 }
 
 /** Durum metni (rapor dili) */
 export function statusText(res) {
   const c = res.counts;
+  if (res.status === 'empty') return emptyText(tOut);
+  const err = res.errors?.length ? ` ${tnOut('{n} madde çalıştırılamadı: kontrol edilemedi.', res.errors.length)}` : '';
+  if (err && res.status === 'warnings' && !(c.warning + (c.unchecked || 0))) return err.trim();
   if (res.status === 'ready') return tOut('Ön kontrol temiz: gönderime hazır görünüyor (son kararı müellif verir).');
-  if (res.status === 'warnings') return tOut('Hata yok, {w} uyarı var: uyarıları gözden geçirip gönderin.', { w: c.warning + (c.unchecked || 0) });
-  return tOut('{e} hata, {w} uyarı: hatalar giderilmeden gönderilmesi önerilmez.', { e: c.error + (c.dimfail || 0), w: c.warning + (c.unchecked || 0) });
+  if (res.status === 'warnings') return tOut('Hata yok, {w} uyarı var: uyarıları gözden geçirip gönderin.', { w: c.warning + (c.unchecked || 0) }) + err;
+  return tOut('{e} hata, {w} uyarı: hatalar giderilmeden gönderilmesi önerilmez.', { e: c.error + (c.dimfail || 0), w: c.warning + (c.unchecked || 0) }) + err;
 }
 
 /** CSV (; ayraçlı, rapor dili) */

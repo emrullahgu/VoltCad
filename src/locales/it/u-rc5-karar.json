@@ -10,5 +10,33 @@
   "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "Correnti in kA. Massima: cmax, 20 °C, S\"kQmax, KT/KG, contributo di motori e inverter; minima: cmin, {thetaE} °C, S\"kQmin, senza KT (coerente con il calcolo esistente; poiché per un trasformatore tipico KT > 1, la corrente minima risulta superiore di ~1 %). Inviluppo: caso peggiore dei modi di esercizio attivi (con rete di potenza infinita la corrente massima è —); il suggerimento della cella mostra il modo determinante. ip: da R/X in una rete ad alimentazione singola, metodo {method} nelle reti magliate / multisorgente ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
   "kaynak verisi yok": "dati della sorgente assenti",
   "{name}: kaynak verisi yok": "{name}: dati della sorgente assenti",
-  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: dati della sorgente assenti — corrente di cortocircuito non verificata; le correnti a fine cavo sono calcolate senza l'impedenza della sorgente (i valori reali sono inferiori)"
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: dati della sorgente assenti — corrente di cortocircuito non verificata; le correnti a fine cavo sono calcolate senza l'impedenza della sorgente (i valori reali sono inferiori)",
+  "Çizim ve pano projesi boş: denetlenecek bir şey yok": "Il disegno e il progetto dei quadri sono vuoti: non c'è nulla da verificare",
+  "Ağ modeli boş: denetim yapılmadı.": "Il modello di rete è vuoto: nessuna verifica eseguita.",
+  "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "Nessun rilievo, ma alcune regole non sono state eseguite: risultato incompleto.",
+  "Denetim yapılmadı: panoda devre cihazı yok": "Non verificato: il quadro non contiene dispositivi di circuito",
+  "Denetlenecek öğe yok": "Nulla da verificare",
+  "Kontrol edilemeyen devreler (eksik veri)": "Circuiti non verificati (dati mancanti)",
+  "Otomatik kesme denetlenemedi: {list}": "Interruzione automatica non verificata: {list}",
+  "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "Nessuna non conformità trovata; una parte non è stata verificata (sotto)",
+  "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "non verificato (nessun dispositivo da confrontare nel quadro)",
+  "denetlenecek bağlantı yok": "nessun collegamento da verificare",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: non verificato (dati mancanti)",
+  "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "Il disegno non contiene simboli di dispositivi siglati: non c'è nulla da verificare.",
+  "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "Nessun simbolo di carico nel disegno e nessun circuito nel progetto dei quadri: nessuna verifica eseguita.",
+  "Pano ısıl hesabı ({name}): {v}": "Calcolo termico del quadro ({name}): {v}",
+  "cihaz sıcaklık sınırı girilmedi": "limite di temperatura dei dispositivi non inserito",
+  "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "potenza dissipata 0 W (quadro vuoto o dati di perdita assenti)",
+  "{n} satır kontrol edilemedi": {
+    "one": "{n} riga non verificata",
+    "other": "{n} righe non verificate"
+  },
+  "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
+    "one": "corrente di {n} circuito sconosciuta: la perdita è solo un limite inferiore",
+    "other": "corrente di {n} circuiti sconosciuta: la perdita è solo un limite inferiore"
+  },
+  "{n} madde çalıştırılamadı: kontrol edilemedi.": {
+    "one": "{n} voce non eseguita: non verificata.",
+    "other": "{n} voci non eseguite: non verificate."
+  }
 }

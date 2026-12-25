@@ -38,3 +38,7 @@ export const verdictText = (v, T = t) => (v === true ? T(N_('UYGUN')) : v === fa
 export const verdictTextOut = (v) => verdictText(v, tOut);
 /** "KONTROL EDİLEMEDİ — eksik: L, cos φ" */
 export const uncheckedText = (missing = [], T = t) => (missing.length ? T(N_('KONTROL EDİLEMEDİ — eksik ya da geçersiz: {list}'), { list: missing.join(', ') }) : verdictText(null, T));
+
+/** Çizimde nesne, pano projesinde devre yok: denetim özeti "sorun yok" diyemez */
+export const nothingToCheck = (doc, project) => !(doc?.items?.size > 0) && !(doc?.layouts || []).some((L) => (L?._doc?.order ?? L?.entities ?? []).length > 0) && !(project?.list || []).some((p) => (p.circuits || []).length);
+export const emptyText = (T = t) => T(N_('Çizim ve pano projesi boş: denetlenecek bir şey yok'));

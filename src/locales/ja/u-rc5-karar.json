@@ -10,5 +10,30 @@
   "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "電流単位 kA。最大: cmax、20 °C、S\"kQmax、KT/KG、電動機およびインバータの寄与。最小: cmin、{thetaE} °C、S\"kQmin、KT なし（既存の計算との整合性のため。一般的な変圧器では KT > 1 のため、最小電流は約1%大きくなります）。包絡: 有効な運転モードのうち最悪値（無限大系統のモードでは最大電流は —）。セルのツールチップに支配的モードが表示されます。ip: 単一給電の系統では R/X から、メッシュ／複数電源の系統では方法 {method}（{ip}）。Ith: Tk = {Tk} s、n = 1（{ith}）。",
   "kaynak verisi yok": "電源データなし",
   "{name}: kaynak verisi yok": "{name}: 電源データなし",
-  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: 電源データなし — 短絡電流を検証できませんでした。ケーブル末端の電流は電源インピーダンスなしで計算されています (実際の値はより小さくなります)"
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: 電源データなし — 短絡電流を検証できませんでした。ケーブル末端の電流は電源インピーダンスなしで計算されています (実際の値はより小さくなります)",
+  "Çizim ve pano projesi boş: denetlenecek bir şey yok": "図面と分電盤プロジェクトが空です: 検査対象がありません",
+  "Ağ modeli boş: denetim yapılmadı.": "ネットワークモデルが空です: 検査は行われていません。",
+  "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "指摘はありませんが、実行できなかったルールがあります: 結果は不完全です。",
+  "Denetim yapılmadı: panoda devre cihazı yok": "未検査: 分電盤に回路機器がありません",
+  "Denetlenecek öğe yok": "検査対象なし",
+  "Kontrol edilemeyen devreler (eksik veri)": "検査できなかった回路 (データ不足)",
+  "Otomatik kesme denetlenemedi: {list}": "自動遮断を検査できませんでした: {list}",
+  "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "不適合は見つかりませんでしたが、一部は検査できませんでした (下記)",
+  "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "未検査 (分電盤に比較する機器がありません)",
+  "denetlenecek bağlantı yok": "検査する接続がありません",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: 検査できませんでした (データ不足)",
+  "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "図面にタグ付きの機器シンボルがありません: 検査対象がありません。",
+  "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "図面に負荷シンボルがなく、分電盤プロジェクトに回路がありません: 検査は行われていません。",
+  "Pano ısıl hesabı ({name}): {v}": "分電盤の熱計算 ({name}): {v}",
+  "cihaz sıcaklık sınırı girilmedi": "機器の温度限度が未入力",
+  "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "電力損失 0 W (分電盤が空か、損失データがありません)",
+  "{n} satır kontrol edilemedi": {
+    "other": "{n} 行を検査できませんでした"
+  },
+  "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
+    "other": "{n} 回路の電流が不明: 損失は下限値にすぎません"
+  },
+  "{n} madde çalıştırılamadı: kontrol edilemedi.": {
+    "other": "{n} 項目を実行できませんでした: 未検査。"
+  }
 }

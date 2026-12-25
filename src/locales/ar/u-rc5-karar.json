@@ -10,5 +10,45 @@
   "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "التيارات بوحدة kA. الأقصى: cmax، 20 °C، S\"kQmax، KT/KG، مساهمة المحركات والعاكسات؛ الأدنى: cmin، {thetaE} °C، S\"kQmin، بدون KT (للاتساق مع الحساب الحالي؛ وبما أن KT > 1 للمحوّل النموذجي فإن التيار الأدنى يخرج أعلى بنحو 1 %). الغلاف: أسوأ حالة لأنماط التشغيل النشطة (مع شبكة لانهائية يكون التيار الأقصى —)؛ وتُظهر تلميحة الخلية النمط الحاكم. ip: من R/X في الشبكة أحادية التغذية، وبالطريقة {method} في الشبكات الحلقية / متعددة المصادر ({ip}). Ith: Tk = {Tk} s، n = 1 ({ith}).",
   "kaynak verisi yok": "لا توجد بيانات للمصدر",
   "{name}: kaynak verisi yok": "{name}: لا توجد بيانات للمصدر",
-  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: لا توجد بيانات للمصدر — تعذّر التحقق من تيار القصر؛ حُسبت التيارات عند نهاية الكابل دون معاوقة المصدر (القيم الفعلية أصغر)"
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: لا توجد بيانات للمصدر — تعذّر التحقق من تيار القصر؛ حُسبت التيارات عند نهاية الكابل دون معاوقة المصدر (القيم الفعلية أصغر)",
+  "Çizim ve pano projesi boş: denetlenecek bir şey yok": "الرسم ومشروع اللوحات فارغان: لا يوجد ما يمكن فحصه",
+  "Ağ modeli boş: denetim yapılmadı.": "نموذج الشبكة فارغ: لم يُجرَ أي فحص.",
+  "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "لا توجد ملاحظات، لكن تعذّر تشغيل بعض القواعد: النتيجة غير مكتملة.",
+  "Denetim yapılmadı: panoda devre cihazı yok": "لم يُجرَ الفحص: لا توجد أجهزة دوائر في اللوحة",
+  "Denetlenecek öğe yok": "لا توجد عناصر للفحص",
+  "Kontrol edilemeyen devreler (eksik veri)": "دوائر تعذّر فحصها (بيانات ناقصة)",
+  "Otomatik kesme denetlenemedi: {list}": "تعذّر فحص الفصل التلقائي: {list}",
+  "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "لم يُعثر على عدم مطابقة؛ تعذّر فحص جزء منها (أدناه)",
+  "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "لم يُجرَ الفحص (لا توجد أجهزة للمقارنة في اللوحة)",
+  "denetlenecek bağlantı yok": "لا توجد توصيلات للفحص",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: تعذّر الفحص (بيانات ناقصة)",
+  "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "لا توجد في الرسم رموز أجهزة موسومة: لا يوجد ما يمكن فحصه.",
+  "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "لا توجد رموز أحمال في الرسم ولا دوائر في مشروع اللوحات: لم يُجرَ أي فحص.",
+  "Pano ısıl hesabı ({name}): {v}": "الحساب الحراري للوحة ({name}): {v}",
+  "cihaz sıcaklık sınırı girilmedi": "لم يُدخل حد درجة حرارة الأجهزة",
+  "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "فقد القدرة 0 W (اللوحة فارغة أو لا توجد بيانات للفقد)",
+  "{n} satır kontrol edilemedi": {
+    "zero": "تعذّر فحص {n} صف",
+    "one": "تعذّر فحص صف واحد ({n})",
+    "two": "تعذّر فحص صفين ({n})",
+    "few": "تعذّر فحص {n} صفوف",
+    "many": "تعذّر فحص {n} صفًا",
+    "other": "تعذّر فحص {n} صف"
+  },
+  "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
+    "zero": "تيار {n} دائرة غير معروف: الفقد حد أدنى فقط",
+    "one": "تيار دائرة واحدة ({n}) غير معروف: الفقد حد أدنى فقط",
+    "two": "تيار دائرتين ({n}) غير معروف: الفقد حد أدنى فقط",
+    "few": "تيار {n} دوائر غير معروف: الفقد حد أدنى فقط",
+    "many": "تيار {n} دائرة غير معروف: الفقد حد أدنى فقط",
+    "other": "تيار {n} دائرة غير معروف: الفقد حد أدنى فقط"
+  },
+  "{n} madde çalıştırılamadı: kontrol edilemedi.": {
+    "zero": "تعذّر تشغيل {n} بند: لم تُفحص.",
+    "one": "تعذّر تشغيل بند واحد ({n}): لم يُفحص.",
+    "two": "تعذّر تشغيل بندين ({n}): لم يُفحصا.",
+    "few": "تعذّر تشغيل {n} بنود: لم تُفحص.",
+    "many": "تعذّر تشغيل {n} بندًا: لم تُفحص.",
+    "other": "تعذّر تشغيل {n} بند: لم تُفحص."
+  }
 }

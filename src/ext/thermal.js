@@ -204,7 +204,7 @@ function resultNodes(a) {
     out.push(h('div', {}, `${s.sym} = `, h('b', {}, `${fmt(s.v, s.dg)}${s.unit ? ' ' + s.unit : ''}`), h('span', { style: 'color:var(--muted);font-size:11px' }, `   ${s.formula}`)));
   }
   out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, t('Kontrol ve öneriler')));
-  advice(r).forEach((tt, i) => out.push(h('div', {}, i === 0 ? h('span', { class: r.okDev ? 'ok' : 'bad' }, tt) : '• ' + tt)));
+  advice(r).forEach((tt, i) => out.push(h('div', {}, i === 0 ? h('span', r.okDev == null ? { style: 'color:var(--unchecked)' } : { class: r.okDev ? 'ok' : 'bad' }, tt) : '• ' + tt)));
   if (a.bus) out.push(...busNodes(a.bus));
   for (const tt of a.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tt));
   return out;
@@ -280,8 +280,9 @@ export function reportSection(D, ctx = {}) {
       rows.push([x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]);
     }
     D.table([{ t: tOut('Büyüklük'), w: 18 }, { t: tOut('Bağıntı / kaynak'), w: 62 }, { t: tOut('Değer'), w: 20, align: 'right' }], rows, { pt: 7.2, zebra: false });
-    advice(r).forEach((tt, i) => D.para(i === 0 ? tt : '• ' + tt, i === 0 ? 9 : 8.2, { bold: i === 0, color: i === 0 ? (r.okDev ? OK : BAD) : null, gap: 0.5 }));
-    if (!r.okDev) ctx.issues?.push(tOut('Pano ısıl hesabı ({v}): iç hava {Tdev} °C > {Tlim} °C', { v: pn ? pn.name : tOut('elle'), Tdev: f(r.Tdev, 1), Tlim: f(r.Tlim, 1) }));
+    advice(r).forEach((tt, i) => D.para(i === 0 ? tt : '• ' + tt, i === 0 ? 9 : 8.2, { bold: i === 0, color: i === 0 ? (r.okDev == null ? WARNC : r.okDev ? OK : BAD) : null, gap: 0.5 }));
+    if (r.okDev == null) ctx.issues?.push(tOut('Pano ısıl hesabı ({name}): {v}', { name: pn ? pn.name : tOut('elle'), v: advice(r)[0] }));
+    if (r.okDev === false) ctx.issues?.push(tOut('Pano ısıl hesabı ({v}): iç hava {Tdev} °C > {Tlim} °C', { v: pn ? pn.name : tOut('elle'), Tdev: f(r.Tdev, 1), Tlim: f(r.Tlim, 1) }));
     const b = a.bus;
     if (b?.ok) {
       D.para(tOut('Ana bara {v}{size} mm Cu {v1}: Itab = {Itab} A, kn = {kn}, kd = {kd}, k2 = {k2} (θa = {Ta} °C, θmax = {thetaMax} °C) → Iizin = {Iallow} A; I = {I} A → θbara ≈ {theta} °C — {v2}', { v: b.n > 1 ? b.n + ' × ' : '', size: b.size, v1: b.painted ? tOut('boyalı') : tOut('çıplak'), Itab: f(b.Itab, 0), kn: f(b.kn, 2), kd: f(b.kd, 2), k2: f(b.k2, 3), Ta: f(b.Ta, 1), thetaMax: f(b.thetaMax, 0), Iallow: f(b.Iallow, 0), I: f(b.I, 1), theta: f(b.theta, 1), v2: b.pass ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 8.5, { bold: true, color: b.pass ? OK : BAD, gap: 0.6 });
