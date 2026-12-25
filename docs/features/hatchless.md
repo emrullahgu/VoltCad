@@ -47,6 +47,9 @@ Komutlar seçim ister; seçim yoksa önce nesne seçimi istenir (Enter ile devam
 - `SUBTRACT`: ilk küme önce birleştirilir, sonra ikinci kümedeki her bölge çıkarılır (AutoCAD davranışı). İkinci
   kümede ilk kümedeki bir bölge seçilirse yok sayılır.
 - Sonuç boşsa (ör. ortak alanı olmayan bölgelerin kesişimi) AutoCAD'deki gibi bölgeler silinir ve bildirilir.
+- Her adımın alanı tamamlayıcı işlemle denetlenir: |A∪B| + |A∩B| = |A| + |B| ve |A−B| + |A∩B| = |A|. Tutmazsa (ör.
+  köşeleri bölge boyutuna göre kaba yuvarlanmış küçük bölgeler) sonuç kullanılmaz, bölgeler silinmez ve "Bölge işlemi
+  doğrulanamadı" iletisi çıkar.
 - Ayrık parçalar tek bölgede kalır (AutoCAD'de de birleşim tek bölgedir); delikler ve deliklerin içindeki adalar
   desteklenir. Yalnız bir noktada değen parçalar ayrı halka olur.
 - `src/region.js` ayrıca simetrik farkı (XOR = (A − B) ∪ (B − A)) sağlar; AutoCAD'de karşılığı olmadığından komut yok.
@@ -103,6 +106,10 @@ https://github.com/jbuckmccready/CavalierContours, **MIT lisansı** (`include/ca
 `cavalier_contours`, `pline_boolean.rs`). Kod kopyalanmadı; `src/region.js` içinde JavaScript ile yeniden yazıldı ve
 tek halkalı polyline'dan **çok halkalı (delikli) bölgelere** genişletildi. Parça geometrisi ve kesişimler Dalga 1'in
 `src/offset2d.js` çekirdeğidir (doğru–doğru, doğru–yay, yay–yay; çakışık parçalarda örtüşme uçları).
+
+Toleranslardaki "çizim boyutu" iki işlenenin ortak kutusunun büyük kenarıdır, ama koordinatın yuvarlama payının altına
+inmez: en az 4·10⁹·ε·M (M: en büyük mutlak koordinat, ε = 2,2·10⁻¹⁶). Harita koordinatında (≈ 4 300 000 m) bu ~3,8 m'dir;
+kesişim payı ~4 nm, düğüm birleştirme payı ~0,4 µm olur ve birbirine değen küçük bölgelerin ortak kenarları eşleşir.
 
 0. **Yalıtık halkalar.** Sınır kutusu (yaylar dahil, çizim boyutu × 10⁻⁶ payla) öteki işlenenin hiçbir parçasının
    kutusuna değmeyen halka hiçbir şeyi kesemez: bütün olarak sarım sayısıyla sınıflanır (aşağıdaki seçim tablosu

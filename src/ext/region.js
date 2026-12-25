@@ -215,12 +215,16 @@ function applyResult(doc, label, keepId, dropIds, loops) {
 /** Çizim toleransı altında kalan (kesişen ya da sınıra çok yakın) küçük halkalar için uyarı eki */
 const tinyWarn = (info) => (info.tiny ? ' ' + tn('Uyarı: {n} halka çizim boyutunun ~10⁻⁶\'sından küçük ve öteki bölgenin sınırına çok yakın; sonuçta kaybolmuş ya da bozulmuş olabilir.', info.tiny) : '');
 
+/** Sonucun alanı girdilerle tutmuyor (region.js areaHolds): bölgeler silinmez */
+const badResult = () => ({ ok: false, msg: t('Bölge işlemi doğrulanamadı: sonuç alanı girdilerle tutmuyor. Çizim değiştirilmedi.') });
+
 /** UNION */
 export function unionCommand(doc, ids) {
   const rs = regionIds(doc, ids);
   if (rs.length < 2) return { ok: false, msg: t('En az 2 bölge seçilmeli (REGION ile oluşturun)') };
-  const info = {};
+  const info = { check: true };
   const loops = unionAll(rs.map((id) => loopsOf(doc, id)), info);
+  if (info.bad) return badResult();
   applyResult(doc, t('Bölge birleşimi (UNION)'), rs[0], rs, loops);
   return { ok: true, msg: tn('{n} bölge birleştirildi → {loops} halka', rs.length, { loops: loops.length }) + tinyWarn(info), id: loops.length ? rs[0] : null };
 }
@@ -229,8 +233,9 @@ export function unionCommand(doc, ids) {
 export function intersectCommand(doc, ids) {
   const rs = regionIds(doc, ids);
   if (rs.length < 2) return { ok: false, msg: t('En az 2 bölge seçilmeli (REGION ile oluşturun)') };
-  const info = {};
+  const info = { check: true };
   const loops = intersectAll(rs.map((id) => loopsOf(doc, id)), info);
+  if (info.bad) return badResult();
   applyResult(doc, t('Bölge kesişimi (INTERSECT)'), rs[0], rs, loops);
   return loops.length ? { ok: true, msg: tn('{n} bölgenin kesişimi → {loops} halka', rs.length, { loops: loops.length }) + tinyWarn(info), id: rs[0] } : { ok: true, msg: t('Ortak alan yok: boş bölge oluştu — silindi') + tinyWarn(info), id: null };
 }
@@ -241,8 +246,9 @@ export function subtractCommand(doc, fromIds, subIds) {
   const B = regionIds(doc, subIds).filter((id) => !from.has(id));
   if (!A.length) return { ok: false, msg: t('Çıkarılacağı bölge seçilmedi') };
   if (!B.length) return { ok: false, msg: t('Çıkarılacak bölge seçilmedi') };
-  const info = {};
+  const info = { check: true };
   const loops = subtractAll(A.map((id) => loopsOf(doc, id)), B.map((id) => loopsOf(doc, id)), info);
+  if (info.bad) return badResult();
   applyResult(doc, t('Bölge farkı (SUBTRACT)'), A[0], [...A, ...B], loops);
   return loops.length ? { ok: true, msg: t('{a} bölgeden {b} bölge çıkarıldı → {loops} halka', { a: A.length, b: B.length, loops: loops.length }) + tinyWarn(info), id: A[0] } : { ok: true, msg: t('Sonuç boş bölge — silindi') + tinyWarn(info), id: null };
 }
