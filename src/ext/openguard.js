@@ -18,6 +18,7 @@ export function openGuardMessages(db, { side = false } = {}) { // side: çizime 
   if (arr) loss.push(tn('Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.', arr, { n: arr }));
   if (!db?.damage?.dropped && (db?.warnings || []).some((w) => w?.code === 'dxfCut')) loss.unshift(t('Dosyanın bir bölümü okunamadı: bozuk bir kayıttan sonraki nesneler eksik olabilir. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.')); // src/dxf/stripunknown.js
   if (!db?.damage?.truncated && (db?.warnings || []).some((w) => w?.code === 'truncated')) loss.unshift(t('Dosya yarım: sonu eksik (EOF kaydı yok). İndirme ya da kopyalama tamamlanmamış olabilir; çizimin bir bölümü eksik. Dosyayı yeniden edinin ve bu kopyayı özgün dosyanın üzerine kaydetmeyin.')); // src/dxf/dxfend.js
+  if (!db?.damage?.chars && (db?.warnings || []).some((w) => w?.code === 'badChars')) loss.push(t('Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.')); // src/dxf/codepage.js
   return loss;
 }
 

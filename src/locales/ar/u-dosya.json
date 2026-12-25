@@ -1,0 +1,4 @@
+{
+  "DWG sürümü tanınmıyor: çizim daha yeni bir programla kaydedilmiş ya da dosyanın başı bozulmuş olabilir. Çizimi AutoCAD 2018 ya da daha eski bir biçimde kaydettirip yeniden açın.": "لم يتم التعرف على إصدار DWG: ربما حُفظ الرسم ببرنامج أحدث أو أن بداية الملف تالفة. اطلب حفظ الرسم بتنسيق AutoCAD 2018 أو أقدم ثم افتحه مرة أخرى.",
+  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "لم يُعثر في الملف على بيانات رسم قابلة للقراءة (الملف تالف أو ليس ملف DWG / DXF). إذا كانت لديك نسخة احتياطية ‎.bak فافتحها بالأمر RECOVER."
+}

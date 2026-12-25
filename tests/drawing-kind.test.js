@@ -34,3 +34,9 @@ test('çizim olmayan içerik: neden söylenir', () => {
   for (const s of ['%PDF-1.7', '<!DOCTYPE html><html>', 'PK\x03\x04', '\x89PNG\r\n']) assert.match(notDrawingReason(enc(s)), /çizimi değil/, s);
   for (const s of ['AC1015', '  0\nSECTION\n', 'x']) assert.equal(notDrawingReason(enc(s)), '');
 });
+
+test('bilinmeyen (daha yeni) DWG sürümü boş çizim açmaz; bilinenler etkilenmez', () => {
+  const b = (v) => new TextEncoder().encode(v + '\0'.repeat(200));
+  for (const v of ['AC1033', 'AC1035', 'AC1040']) assert.match(notDrawingReason(b(v)), /sürümü tanınmıyor/);
+  for (const v of ['AC1009', 'AC1015', 'AC1021', 'AC1027', 'AC1032']) assert.equal(notDrawingReason(b(v)), '');
+});

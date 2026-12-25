@@ -42,6 +42,10 @@ Kap hiç çözülemediği halde bir şeyler okunabildiyse ya da katı cisim veri
 * Boş dosya (0 bayt), yalnız sıfırlardan oluşan dosya, çizim olmayan içerik (PDF, zip, indirme sayfası) ve parola korumalı DWG ayrı
   iletiyle bildirilir. Parola sorulup dosya çözülmez.
 
+* 2018'den (AC1032) yeni DWG sürümü tanınmaz ve bu söylenir. Hiçbir nesne ve katman okunamayan dosya boş çizim olarak açılmaz.
+* Başında UTF-8 imzası (BOM) olan DXF (Not Defteri'nde kaydedilmiş) hasarsız açılır; metni sürümü ne olursa olsun UTF-8 sayılır.
+* 2007+ DXF'te tek tük bozuk bayt (ortasından kesilmiş harf) öteki yazıları bozmaz; çözülemeyen karakter bildirilir.
+
 ## KURTAR (RECOVER)
 
 Dosya seçtirir, onararak açar, denetim onarımını (AUDIT) çalıştırır ve sonucu gösterir. Tür içerikten anlaşılır: `.bak`, `.sv$` ve

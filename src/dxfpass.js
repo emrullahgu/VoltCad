@@ -94,7 +94,7 @@ export function readDxfText(buf, info = null) {
   const ver = /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})/.exec(head)?.[1] || '';
   const cp = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*(\S+)/.exec(head)?.[1] || '';
   const r = decodeDxfBytes(u8, ver, cp);
-  if (info) { info.ver = ver; info.label = r.label; info.cp = cp; info.odd = r.odd; }
+  if (info) { info.ver = ver; info.label = r.label; info.cp = cp; info.odd = r.odd; info.bad = !!r.bad; }
   return r.text;
 }
 /** DXF baytlarının metin kodlaması (TextDecoder etiketi) */

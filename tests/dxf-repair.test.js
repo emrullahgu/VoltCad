@@ -7,6 +7,7 @@ import { parseDrawing } from '../src/parsecore.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { writeDxf } from '../src/dxfwriter.js';
 import { CadDocument } from '../src/document.js';
+import { openGuardMessages } from '../src/ext/openguard.js';
 import { fuzzLibreDwg } from './fuzz/targets.mjs';
 
 const enc = (s) => new Uint8Array(Buffer.from(s, 'latin1')), dec = (u) => Buffer.from(u).toString('latin1');
@@ -199,4 +200,31 @@ test('derecesi bozulmuş eğri bütün çizimi açılamaz yapmaz: yalnız o nesn
   const d = open(enc(S.slice(0, i) + S.slice(i).replace(/(\r\n 71\r\n) *3\r\n/, (_, a) => a + '   400\r\n')));
   assert.equal(d.entities.length, 64);
   assert.deepEqual(d.warnings.filter((w) => w.code === 'badEntity'), [{ code: 'badEntity', n: 1 }]);
+});
+
+test('R2007+ DXF: tek bozuk bayt öteki Türkçe yazıları bozmaz ve bildirilir; ANSI baytlı dosya yine kod sayfasıyla', () => {
+  const file = (ver) => ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', ver, '9', '$DWGCODEPAGE', '3', 'ANSI_1254', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', ...['Aydınlatma ğüşİ', 'Çığ'].flatMap((x) => ['0', 'TEXT', '8', 'Işık', '10', '1', '20', '1', '40', '2', '1', x]), '0', 'ENDSEC', '0', 'EOF', ''].join('\r\n');
+  const b = Buffer.from(file('AC1027'), 'utf8'), clean = open(new Uint8Array(b)); b[b.lastIndexOf(Buffer.from('ğ'))] = 0xFF;
+  assert.equal(clean.warnings, undefined);
+  const d = open(new Uint8Array(b));
+  assert.deepEqual([d.entities[0].text, d.entities[0].layer], ['Aydınlatma ğüşİ', 'Işık']);
+  assert.deepEqual(d.warnings, [{ code: 'badChars' }]); assert.match(openGuardMessages(d).join(' '), /çözülemeyen karakter/);
+  const map = { ğ: 0xF0, ı: 0xFD, ş: 0xFE, İ: 0xDD, ü: 0xFC, Ç: 0xC7 }, a = open(new Uint8Array([...file('AC1027')].map((c) => map[c] ?? c.charCodeAt(0))));
+  assert.deepEqual(a.entities.map((e) => e.text), ['Aydınlatma ğüşİ', 'Çığ']); assert.equal(a.warnings, undefined);
+});
+
+test('UTF-8 imzalı (BOM) DXF hasarsız ve eksiksiz açılır', () => {
+  for (const b of [enc(FULL), new Uint8Array(fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url)))]) {
+    const d = open(new Uint8Array([0xEF, 0xBB, 0xBF, ...b]));
+    assert.equal(d.damage, undefined); assert.equal(d.entities.length, open(b).entities.length);
+  }
+  for (const v of ['AC1015', 'AC1018', 'AC1027']) { // imza içeriğin UTF-8 olduğunu söyler: eski sürümde de kod sayfasıyla çözülmez
+    const s = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', v, '9', '$DWGCODEPAGE', '3', 'ANSI_1254', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', '0', 'TEXT', '8', 'Işık', '10', '1', '20', '1', '40', '2', '1', 'ŞALT ğ', '0', 'ENDSEC', '0', 'EOF', ''].join('\r\n');
+    const d = open(new Uint8Array(Buffer.from('\ufeff' + s, 'utf8'))); assert.deepEqual([d.entities[0]?.text, d.entities[0]?.layer, d.damage], ['ŞALT ğ', 'Işık', undefined], v);
+  }
+});
+
+test('hiçbir şey okunamayan dosya boş çizim olarak açılmaz, neden söylenir', () => {
+  for (const s of ['merhaba\n'.repeat(30), FULL.slice(0, 200)]) assert.throws(() => open(enc(s)), /okunabilen çizim verisi bulunamadı/);
+  assert.throws(() => open(new Uint8Array(Buffer.from('\ufeff' + FULL, 'utf16le'))), /okunabilen çizim verisi/);
 });

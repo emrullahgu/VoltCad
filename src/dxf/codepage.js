@@ -2,7 +2,7 @@
 // R2007+ (AC1021) DXF UTF-8'dir; ama AutoCAD başlığa yine sistemin kod sayfasını ($DWGCODEPAGE = ANSI_1254) yazar ve LibreDWG metni o
 // sayfayla çözer: "ŞALT" → "ÅALT". Bütün Türkçe katman, blok, pafta adları ve yazılar bozuk açılıyor, düzenlenen nesne bozuk hâliyle
 // kaydediliyordu. LibreDWG'ye verilen kopyada metin \U+XXXX kaçışına (utf8in.js) çevrilir; kaynak metin (yama) olduğu gibi kalır.
-import { utf8ToEscapes, dxfForLibredwg } from './utf8in.js';
+import { utf8ToEscapes, dxfForLibredwg, isUtf8 } from './utf8in.js';
 
 const CP = { ANSI_874: 'windows-874', ANSI_932: 'shift_jis', ANSI_936: 'gbk', ANSI_949: 'euc-kr', ANSI_950: 'big5', ANSI_1361: 'euc-kr', 'UTF-8': 'utf-8', UTF8: 'utf-8' };
 /** $DWGCODEPAGE → TextDecoder etiketi */
@@ -16,11 +16,12 @@ const decoder = (label, fatal = false) => { try { return new TextDecoder(label, 
 
 /**
  * DXF baytları → {text, label, odd}. R2007+: UTF-8; geçersiz UTF-8 ise (kod sayfasıyla yazan çeviriciler) $DWGCODEPAGE. Öncesi:
- * $DWGCODEPAGE; başlıkta yoksa UTF-8 dener, değilse Türkçe (1254). odd: LibreDWG metni bu etiketle çözemez (metin yeniden kodlanır).
+ * $DWGCODEPAGE; başlıkta yoksa UTF-8 dener, değilse Türkçe (1254). odd: LibreDWG metni bu etiketle çözemez (metin yeniden kodlanır). bad: UTF-8 metinde çözülemeyen bayt var.
  */
 export function decodeDxfBytes(u8, ver = '', cp = '') {
   const wide = ver >= 'AC1021', named = cp ? codepageLabel(cp) : '';
   if (wide || !named || named === 'utf-8') { try { const text = decoder('utf-8', true).decode(u8); return { text, label: 'utf-8', odd: !wide }; } catch { /* UTF-8 değil */ } }
+  if (wide && isUtf8(u8)) return { text: decoder('utf-8').decode(u8), label: 'utf-8', odd: false, bad: true }; // tek bozuk bayt öteki bütün Türkçe harfleri bozmasın
   const lost = !named || named === 'utf-8', d = decoder(lost ? 'windows-1254' : named);
   return { text: d.decode(u8), label: d.encoding, odd: wide || lost };
 }

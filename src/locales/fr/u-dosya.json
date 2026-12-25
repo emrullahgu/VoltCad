@@ -1,0 +1,4 @@
+{
+  "DWG sürümü tanınmıyor: çizim daha yeni bir programla kaydedilmiş ya da dosyanın başı bozulmuş olabilir. Çizimi AutoCAD 2018 ya da daha eski bir biçimde kaydettirip yeniden açın.": "La version DWG n’est pas reconnue : le dessin a peut-être été enregistré par un programme plus récent, ou le début du fichier est endommagé. Faites enregistrer le dessin au format AutoCAD 2018 ou antérieur, puis rouvrez-le.",
+  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "Aucune donnée de dessin lisible n’a été trouvée dans le fichier (il est endommagé ou n’est pas un fichier DWG / DXF). Si vous avez une sauvegarde .bak, ouvrez-la avec la commande RECOVER."
+}
