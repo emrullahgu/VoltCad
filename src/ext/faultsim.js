@@ -22,14 +22,14 @@ import { registerFaultPack } from '../rules/faultsim.js';
 import { SEVERITY_TR } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
 import { labelKey } from '../electrical.js';
-import { t, tn, getLang, getOutLang } from '../i18n.js';
+import { t, tn, getLang, getOutLang, numLocale } from '../i18n.js';
 import { girilen } from '../karar.js';
 // src/ext/impact.js tembel yüklenir (kaplama): statik içe aktarma onu bu dosyadan önce çalıştırıp menü / kanca kayıt
 // sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const lookup = (id) => { try { return catLookup(id) || null; } catch { return null; } };
 
 /** Oturum durumu (proje değişmez): son sonuç, seçili durum, canlandırma zamanlayıcısı, tarama önbelleği */

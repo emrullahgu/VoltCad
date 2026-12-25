@@ -1,0 +1,8 @@
+{
+  "Yazım: ondalık ayırıcı nokta, bağımsız değişken ayırıcı virgül (=IF(3>2,\"a\",\"b\")). İşlev adları İngilizce ya da Türkçe yazılabilir. Aynı yazım VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.": "طريقة الكتابة: النقطة فاصل عشري والفاصلة تفصل بين المعاملات (=IF(3>2,\"a\",\"b\")). يمكن كتابة أسماء الدوال بالإنجليزية أو التركية. تُستخدم الطريقة نفسها في صيغ الخلايا والأعمدة المحسوبة في جدول VERITABLO.",
+  "Beklenmeyen karakter '{ch}' (konum {pos})": "حرف غير متوقع '{ch}' (الموضع {pos})",
+  "Bilinmeyen fonksiyon: {name}": "دالة غير معروفة: {name}",
+  "Beklenmeyen '{ch}' (konum {pos})": "'{ch}' غير متوقع (الموضع {pos})",
+  "Fazla simge '{ch}' (konum {pos})": "رمز زائد '{ch}' (الموضع {pos})",
+  "Bozuk ifade": "تعبير غير صالح"
+}

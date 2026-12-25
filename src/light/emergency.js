@@ -222,7 +222,7 @@ const fmtSep = (ds) => (v, d = 2) => (Number.isFinite(v) ? (+v).toFixed(d).repla
 const fmt = (v, d = 2) => fmtSep(decimalSep())(v, d);
 /** Çıktı (rapor / çizim) dilinin ondalık ayırıcısıyla */
 const fmtO = (v, d = 2) => fmtSep(decimalSep(getOutLang()))(v, d);
-export { fmt as fmtTr };
+export { fmt as fmtTr, fmtO };
 
 // ------------------------------------------------------------------ 4.2 kaçış yolu
 
@@ -629,7 +629,7 @@ export function toFindings(results, { out: outLang = false } = {}) {
     } else if (r.kind === 'highrisk') {
       for (const c of r.checks) if (c.ok !== true) push(`EM.YR.${c.key.toUpperCase()}`, sev(c), T('Yüksek riskli görev alanı {name}: {c}', { name, c: ck(c) + why(r, c) }), r, c);
     } else if (r.kind === 'emphasis') {
-      const lbl = r.point?.label || (EMPHASIS_IDS[r.point?.kind] ? T(EMPHASIS_IDS[r.point.kind]) : '') || T('Vurgu noktası');
+      const lbl = (outLang && r.point?.labelOut) || r.point?.label || (EMPHASIS_IDS[r.point?.kind] ? T(EMPHASIS_IDS[r.point.kind]) : '') || T('Vurgu noktası');
       for (const c of r.checks) if (c.ok !== true) push(c.key === 'mesafe' ? 'EM.VURGU.MESAFE' : 'EM.VURGU.E', c.key === 'mesafe' ? sev(c, 'warning') : sev(c), `${lbl}: ${ck(c)}${why(r, c)}`, { ...r, uid: r.point?.uid }, c);
     } else if (r.kind === 'glare') {
       if (r.ok === null) push('EM.KAMASMA', 'unchecked', T(N_('Acil armatür tipi {typeId}: kamaşma sınırı kontrol edilemedi — acil akı (Φ_acil) ya da BLF girilmemiş (anma akısıyla {Imax} cd, sınır {limit} cd)'), { typeId: r.typeId, Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
@@ -645,7 +645,7 @@ export function toFindings(results, { out: outLang = false } = {}) {
     } else if (r.kind === 'flux') {
       if (r.src === 'yok' && r.over) push('EM.AKI', 'unchecked', T('Acil armatür tipi {typeId}: girilen acil akı (Φ_acil) anma akısından büyük, geçersiz — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });
       else if (r.src === 'yok') push('EM.AKI', 'unchecked', T('Acil armatür tipi {typeId}: acil akı (Φ_acil) ya da BLF girilmemiş — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });
-      if (r.sample) push('EM.ORNEK', 'info', T('Acil armatür tipi {typeId}: {SAMPLE_LABEL} — gerçek fotometri yükleyin', { typeId: r.typeId, SAMPLE_LABEL }), r, { key: r.typeId, clause: '' });
+      if (r.sample) push('EM.ORNEK', 'info', T('Acil armatür tipi {typeId}: {SAMPLE_LABEL} — gerçek fotometri yükleyin', { typeId: r.typeId, SAMPLE_LABEL: outLang ? tOut(N_('Kurgusal örnek — gerçek ürün verisi değildir')) : SAMPLE_LABEL }), r, { key: r.typeId, clause: '' });
     }
   }
   return out;

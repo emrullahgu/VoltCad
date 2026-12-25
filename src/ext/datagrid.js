@@ -26,6 +26,7 @@ import { allForms, reportContext } from './reports.js';
 import { FormulaLayer, calcColumn } from '../formula/gridlayer.js';
 import { parse } from '../formula/parser.js';
 import { VC_FUNCTIONS } from './formula.js';
+import { uiNotation, convertFormula, shownFormula } from '../formula/notation.js';
 import { t, numLocale } from '../i18n.js';
 
 const KEY = 'datagrid';
@@ -58,6 +59,7 @@ function rowNamesOf(kind) {
 }
 const ALIASES = { circuits: ['Devre', 'Circuit'], entities: ['Nesne', 'Entity'], attributes: ['Blok', 'Block'], catalog: ['Kayıt', 'Katalog', 'Record'], report: ['Rapor'] };
 
+const showFx = (f) => shownFormula(f, uiNotation(), VC_FUNCTIONS);
 /** Hesap sütunu tanımlarını kaynak için döndürür (geçersizler atılır) */
 export function calcDefs(source, st = state()) {
   return (Array.isArray(st.calc[source.key]) ? st.calc[source.key] : []).filter((d) => d && d.key && d.formula);
@@ -73,7 +75,7 @@ export function gridColumns(source, defs, layerRef) {
 export function attachFormulas(model, source, { formulas = null, calc = [], layerRef = { layer: null }, H = getHost() } = {}) {
   const st = state();
   const layer = new FormulaLayer(model, {
-    locale: 'tr', formulas: formulas ?? st.formulas[source.key] ?? {}, calc, functions: VC_FUNCTIONS, host: H,
+    locale: 'tr', notation: uiNotation(), formulas: formulas ?? st.formulas[source.key] ?? {}, calc, functions: VC_FUNCTIONS, host: H,
     rowNames: rowNamesOf(source.kind), aliases: ALIASES[source.kind] || [],
   });
   layerRef.layer = layer;
@@ -94,8 +96,8 @@ export function persistFormulas(source, layer, H = getHost()) {
 export function setCalcColumn(source, { key = null, label, formula, unit = '' }, H = getHost()) {
   const st = state();
   const f = String(formula || '').trim();
-  const text = f.startsWith('=') ? f : '=' + f;
-  try { parse(text, { locale: 'tr', functions: VC_FUNCTIONS }); } catch (err) { return { ok: false, error: t('Formül: {msg}', { msg: err.message }) }; }
+  let text = f.startsWith('=') ? f : '=' + f; // arayüz yazımıyla girilir, projede Türkçe yazım saklanır
+  try { text = convertFormula(text, uiNotation(), 'tr', VC_FUNCTIONS); parse(text, { locale: 'tr', functions: VC_FUNCTIONS }); } catch (err) { return { ok: false, error: t('Formül: {msg}', { msg: err.message }) }; }
   const list = Array.isArray(st.calc[source.key]) ? st.calc[source.key] : (st.calc[source.key] = []);
   const name = String(label || '').trim() || t('Hesap {n}', { n: list.length + 1 });
   let def = key ? list.find((d) => d.key === key) : null;
@@ -324,7 +326,7 @@ export function openDataGrid(o = {}) {
       for (const c of source.columns) if (lay.widths?.[c.key]) c.width = lay.widths[c.key];
       grid?.destroy();
       layer?.detach();
-      const defs = calcDefs(source, st), layerRef = { layer: null };
+      const defs = calcDefs(source, st), layerRef = { layer: null, shown: showFx };
       for (const d of defs) if (lay.widths?.[d.key]) d.width = lay.widths[d.key];
       model = new GridModel({ columns: gridColumns(source, defs, layerRef), rows: source.rows, onChange: (w) => { if (w === 'edit') updateApply(); } });
       layer = attachFormulas(model, source, { formulas, calc: defs, layerRef, H });
@@ -403,7 +405,7 @@ export function openDataGrid(o = {}) {
     // hesap sütunları (salt okunur, satır başına aynı formül; projede kaynak anahtarıyla saklanır)
     const calcSel = h('select', { style: 'min-width:150px;max-width:220px', title: t('Hesap sütunu') });
     const calcName = h('input', { placeholder: t('Sütun adı'), style: 'width:110px' });
-    const calcFx = h('input', { placeholder: '=[Ib]*1,25', style: 'width:260px', spellcheck: 'false', title: t('Satır formülü: [alan] aynı satır, A2 göreli (her satırda kayar), $A$2 mutlak') });
+    const calcFx = h('input', { placeholder: showFx('=[Ib]*1,25'), style: 'width:260px', spellcheck: 'false', title: t('Satır formülü: [alan] aynı satır, A2 göreli (her satırda kayar), $A$2 mutlak') });
     const calcUnit = h('input', { placeholder: t('birim'), style: 'width:56px' });
     const reloadKeep = () => {
       const fx = layer?.serialize() || null;
@@ -414,19 +416,19 @@ export function openDataGrid(o = {}) {
     };
     const fillCalc = () => {
       const defs = source ? calcDefs(source, st) : [];
-      calcSel.replaceChildren(opt(h, '', t('(yeni hesap sütunu)'), true), ...defs.map((d) => opt(h, d.key, `${d.label} ${d.formula}`, false)));
+      calcSel.replaceChildren(opt(h, '', t('(yeni hesap sütunu)'), true), ...defs.map((d) => opt(h, d.key, `${d.label} ${showFx(d.formula)}`, false)));
       calcName.value = ''; calcFx.value = ''; calcUnit.value = '';
     };
     calcSel.onchange = () => {
       const d = source && calcDefs(source, st).find((x) => x.key === calcSel.value);
-      calcName.value = d?.label || ''; calcFx.value = d?.formula || ''; calcUnit.value = d?.unit || '';
+      calcName.value = d?.label || ''; calcFx.value = showFx(d?.formula || ''); calcUnit.value = d?.unit || '';
     };
     const saveCalc = () => {
       if (!source) return;
       const r = setCalcColumn(source, { key: calcSel.value || null, label: calcName.value, formula: calcFx.value, unit: calcUnit.value }, H);
       if (!r.ok) { setInfo(r.error, true); return; }
       reloadKeep();
-      setInfo(t('Hesap sütunu kaydedildi: {label} {formula}', { label: r.def.label, formula: r.def.formula }));
+      setInfo(t('Hesap sütunu kaydedildi: {label} {formula}', { label: r.def.label, formula: showFx(r.def.formula) }));
     };
     const delCalc = () => {
       if (!source || !calcSel.value) return;

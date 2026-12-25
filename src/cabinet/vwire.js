@@ -18,7 +18,7 @@
 //     md. 13.2.4 önerisi), yüksük (DIN 46228-1/-4; iki tel aynı uçta → ikiz yüksük), uç tipi (yüksük / çıplak / pabuç).
 // Standart metni gömülmez; yalnız madde numaraları ve kendi sözlerimizle açıklamalar. Örnek veriler jeneriktir.
 import { ductGeometry, terminalPosition, pinSide, plateOrigin } from '../cabinet.js';
-import { t, tn, tOut, N_, numLocale } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, decimalSep, getOutLang } from '../i18n.js';
 
 export const VWIRE_SCHEMA = 'voltcad.vwire/1';
 export const LAYER = 'E-PANO-TEL';
@@ -335,7 +335,7 @@ export function ferruleFor(cs, { conductor = 'esnek', lugFrom = 25, twin = false
   const keys = Object.keys(FERRULES).map(Number).sort((a, b) => a - b);
   const k = keys.find((x) => x >= S - EPS) ?? keys[keys.length - 1];
   const [col, len] = FERRULES[k];
-  const sz = String(k).replace('.', ',');
+  const sz = String(k).replace('.', decimalSep(getOutLang()));
   return { end: twin ? tOut('ikiz yüksük') : tOut('yüksük'), ferrule: `${twin ? '2×' : ''}${sz} mm² / ${len} mm (${tOut(col)})`, strip: len + (twin ? 1 : 0), note: REFS.ferrule };
 }
 

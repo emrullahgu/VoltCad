@@ -20,7 +20,7 @@ import { t, tc, numLocale, parseNum } from '../i18n.js';
 import { cutNote3D } from '../model3d.js'; // Ü7
 
 const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
-const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
+const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d, useGrouping: false });
 const up = (s) => String(s || '').trim().toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ş/g, 'S').replace(/Ç/g, 'C').replace(/Ğ/g, 'G');
 
 // ---------------------------------------------------------------- sistem değişkenleri

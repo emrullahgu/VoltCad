@@ -29,7 +29,8 @@ Menü: `Elektrik → Aydınlatma` ve `Hesap → Raporlar` altında *Aydınlatma 
   (Em ≥, Uo ≥, UGR ≤, Ra ≥). Açık değer profilden önce gelir. "Alma" işareti mahali rapordan çıkarır. Satırın sonunda o
   anki karar (✓ / ✗ / –) görünür.
 
-Ayarlar proje eklenti verisinde `ext.lightreport` (`.vcad`) olarak saklanır: `{meta, rooms: {ad: {profile, Em, Uo, UGRL, Ra, skip}}, options}`.
+Ayarlar proje eklenti verisinde `ext.lightreport` (`.vcad`) olarak saklanır: `{meta, rooms: {anahtar: {profile, Em, Uo, UGRL, Ra, skip}}, options}`.
+`rooms` anahtarı FOTOMETRİ mahalinde ad, hesap yüzeyinde `uid:` + yüzeyin UID'sidir (adsız yüzeyin adı dile göre değişir; adla saklanmış eski ayar taşınır).
 `rooms` bellekte prototipsiz nesnedir (mahal adı serbest metin: `__proto__` gibi adlar Object.prototype'a yazmaz).
 Bu birim hesap sonucu yazmaz; yalnız diğer birimlerin sakladığı sonuçları okur.
 

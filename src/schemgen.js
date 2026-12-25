@@ -37,7 +37,7 @@ import { POT_BLOCK } from './schemnet.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { newUid, validUid } from './uid.js';
 import { builtinMacros, feederMacro, BUS, BUS_NAMES } from './schemgen-macros.js';
-import { t, tn, tOut } from './i18n.js';
+import { t, tn, tOut, fmtNum, fmtNumOut } from './i18n.js';
 
 export const SG_VERSION = 1;
 /** Sayfa düzeni (A3 yatay, mm): ızgara dikdörtgeni, antet şeridi, bara yüksekliği, sütun payları */
@@ -70,7 +70,6 @@ export const DEFAULT_RULES = Object.freeze([
 
 const str = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const numOrNull = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
-const fmtNum = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 const lc = (s) => String(s ?? '').trim().toLocaleLowerCase('tr');
 const clone = (o) => (o === undefined ? undefined : structuredClone(o));
 const localNewId = newItemId;
@@ -228,7 +227,7 @@ export function resolveMacro(c, rules = DEFAULT_RULES, library = [], builtins = 
 export function circuitValues(c) {
   return {
     BASLIK: [c.panel, [c.no, c.name].filter(Boolean).join(' ')].filter(Boolean).join(' / '),
-    P: c.pKw != null ? `${fmtNum(c.pKw)} kW` : '', IN: c.inA ? `${fmtNum(c.inA)} A` : '', KABLO: c.cable || '',
+    P: c.pKw != null ? `${fmtNumOut(c.pKw, 2)} kW` : '', IN: c.inA ? `${fmtNumOut(c.inA, 2)} A` : '', KABLO: c.cable || '',
   };
 }
 
@@ -545,7 +544,7 @@ export function planGeneration(md, input = {}, opt = {}) {
         for (const e of inst.entities) { e._sg = marker; pd._insert(e); }
         // bara kapsamı: baraya inen bağlantı noktaları bara uçları içinde mi
         const [xl, xr] = busEnds();
-        for (const c of inst.connections) if (c.y >= PAGE.busY + BUS.PE - 1 && c.y <= PAGE.busY + 1 && (c.x < xl - 1e-6 || c.x > xr + 1e-6)) warnings.push(t('{key}: bağlantı noktası bara dışında (x={x})', { key: it.c.key, x: fmtNum(c.x) }));
+        for (const c of inst.connections) if (c.y >= PAGE.busY + BUS.PE - 1 && c.y <= PAGE.busY + 1 && (c.x < xl - 1e-6 || c.x > xr + 1e-6)) warnings.push(t('{key}: bağlantı noktası bara dışında (x={x})', { key: it.c.key, x: fmtNum(c.x, 2) }));
         p.circuits.push({ key: it.c.key, macro: m.name, start: it.start || '', dts: dtMap, v: drawnRecord(it.c, it), instance, col: it.col, span: it.span });
       }
       pd.reindex?.();

@@ -7,11 +7,11 @@ import {
   defaultTables, validateTables, parseTablesJson, maintenanceFactor, constantIlluminanceFactor, mfCurve, explainLines, roomIndex,
   DEFAULT_INPUT, ENV_LABELS, DIST_LABELS, SAMPLE_LABEL, LIMITS,
 } from '../light/maintenance.js';
-import { t, tn, tOut } from '../i18n.js';
+import { t, tn, tOut, decimalSep } from '../i18n.js';
 import { todayIso, dateOut } from '../i18nout.js';
 
 const KEY = 'maint';
-const f3 = (v, d = 3) => (v != null && v !== '' && Number.isFinite(+v) ? (+v).toFixed(d).replace('.', ',') : '—');
+const f3 = (v, d = 3) => (v != null && v !== '' && Number.isFinite(+v) ? (+v).toFixed(d).replace('.', decimalSep()) : '—');
 
 /** Proje verisi: {tables: kullanıcı tablosu | null, input, last, report} */
 function store() {

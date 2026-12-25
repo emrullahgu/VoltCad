@@ -14,6 +14,7 @@ import GENERIC_PROFILE from '../data/demand/genel-sabit.json' with { type: 'json
 import SAMPLE_PROFILE from '../data/demand/ornek-kullanici.json' with { type: 'json' };
 import { t, tOut, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
+import { foldWord, CLASS_WORDS, EQUIP_WORDS } from './loadwords.js';
 
 export const PROFILE_FORMAT = 'voltcad-demand-profile';
 
@@ -51,20 +52,6 @@ const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—'
 const fmtOut = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------- Sınıflandırma ----------------
-const RX = [
-  ['yedek', /\b(yedek|rezerv|spare)\b|^yedek/],
-  ['asansor', /asansör|asansor|yürüyen merdiven|yuruyen merdiven|lift\b/],
-  ['mutfak', /mutfak|fırın|firin|ocak|bulaşık|bulasik|davlumbaz|kuzine|set üstü|set ustu|mikrodalga/],
-  ['hvac', /klima|split|\bvrf\b|\bvrv\b|chiller|fan ?coil|fancoil|iklimlendir|havalandırma|havalandirma|\bhvac\b|ısı pompası|isi pompasi|klima santrali|\bkst\b/],
-  ['isitma', /ısıtıcı|isitici|ısıtma|isitma|kombi|termosifon|şofben|sofben|boyler|rezistans|radyatör|radyator|kazan\b|elektrikli ısıt/],
-  ['konut', /\bdaire\b|konut|mesken/],
-];
-/** Priz devresinde cihaz adı sayılan sözcükler (yer adları — mutfak, asansör, kazan dairesi, daire — sayılmaz) */
-const RX_EQUIP = [
-  ['mutfak', /fırın|firin|ocak|bulaşık|bulasik|davlumbaz|kuzine|set üstü|set ustu|mikrodalga/],
-  ['hvac', RX[3][1]],
-  ['isitma', /ısıtıcı|isitici|kombi|termosifon|şofben|sofben|boyler|rezistans|radyatör|radyator|elektrikli ısıt/],
-];
 /**
  * Devre satırının yük sınıfı. Öncelik: tali besleme → satırdaki loadClass → pano sınıfı (opts.panelClass) →
  * aydınlatma/priz devre türü (yedek ve prizde cihaz adları önce) → açıklamadan tahmin → panel.js devre türü (motor/diğer).
@@ -76,17 +63,17 @@ export function classify(row, opts = {}) {
   if (row.virtual) return 'tali';
   if (isClass(row.loadClass) && row.loadClass !== 'tali') return row.loadClass;
   if (isClass(opts.panelClass) && opts.panelClass !== 'tali') return opts.panelClass;
-  const d = String(row.desc || '').toLocaleLowerCase('tr');
+  const d = foldWord(row.desc);
   const k = row.kind && ['aydinlatma', 'priz', 'motor', 'diger'].includes(row.kind) ? row.kind : kindOf(row);
   // Aydınlatma/priz devrelerinde yer adları (mutfak, asansör, kazan dairesi, daire) sınıfı değiştirmez:
   // "Mutfak aydınlatma" ve "Asansör kabin aydınlatması" aydınlatma, "Mutfak priz" priz kalır.
   // Prizde yalnız açık cihaz adları (fırın, ocak, bulaşık, klima, termosifon…) özel sınıfa geçirir.
   if (k === 'aydinlatma' || k === 'priz') {
-    if (RX[0][1].test(d)) return 'yedek';
-    if (k === 'priz') for (const [cls, rx] of RX_EQUIP) if (rx.test(d)) return cls;
+    if (CLASS_WORDS[0][1].test(d)) return 'yedek';
+    if (k === 'priz') for (const [cls, rx] of EQUIP_WORDS) if (rx.test(d)) return cls;
     return k;
   }
-  for (const [cls, rx] of RX) if (rx.test(d)) return cls;
+  for (const [cls, rx] of CLASS_WORDS) if (rx.test(d)) return cls;
   return k === 'motor' ? k : 'diger';
 }
 

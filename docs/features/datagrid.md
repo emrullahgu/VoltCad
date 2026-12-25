@@ -55,8 +55,8 @@ Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>
 - **Sütun türleri:** `text`, `num`, `int`, `bool`, `enum` (seçenek değeri ya da etiketi kabul edilir); `min` / `max`,
   `nullable`, `validate(v, row)`; `readOnly` sabit ya da satıra göre işlev.
 - **Sayı girişi:** Türkçe ve İngilizce yazım: `2,5`, `2.5`, `1.234,5`, `1,234.5`, `1 234,5`, `-3e-2`. Gösterim ve kopyalama
-  ondalık virgül kullanır (Türkçe Excel yapıştırmayı sayı olarak alır). Kopyalamada tam hassasiyet (12 anlamlı basamak).
-- **Mantıksal:** evet/hayır, doğru/yanlış, 1/0, x, TRUE/FALSE (XLSX `t="b"`).
+  arayüz dilinin ondalığını kullanır (Türkçede virgül, İngilizcede nokta: aynı dildeki Excel yapıştırmayı sayı olarak alır). Kopyalamada tam hassasiyet (12 anlamlı basamak).
+- **Mantıksal:** evet/hayır, doğru/yanlış, 1/0, x, TRUE/FALSE (XLSX `t="b"`); evet/hayır bütün arayüz dillerinde okunur.
 - **Sıralama:** başlığa tıkla (artan → azalan → kaldır), Shift+tıkla ikincil anahtar. Boşlar her iki yönde sonda; metin
   Türkçe doğal sıra (`Intl.Collator('tr', {numeric: true})`: `Devre 2 < Devre 10`, `ı < i`). Kararlı sıralama.
 - **Süzgeç satırı:** `metin` (içerir), `=metin` (eşit), `!metin` (içermez), `>5`, `>=5`, `<5`, `<=5`, `<>5`, `a*b` / `a?b`
@@ -106,12 +106,14 @@ Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, she
   `header`: `xh` (XLSX başlığı: HANDLE, BLOCKNAME, etiket adı, `P [kW]` …) ya da `label`.
 - Yerleşik profiller: `oznitelik` (ATTOUT/ATTIN benzeri), `devreler`, `katalog`, `yazilar` (TEXT), `bloklar` (INSERT).
   Proje profilleri pencerede "Profil kaydet" ile `project.ext.datagrid.profiles` altına yazılır (`.vcad` ile taşınır).
-- **XLSX:** veri sayfası (başlık kalın, dondurulmuş, süzgeçli; sayı sayı, mantıksal mantıksal, seçenek etiketi metin) +
+- **XLSX:** veri sayfası (başlık kalın, dondurulmuş, süzgeçli; sayı sayı, mantıksal mantıksal, seçenek dilden
+  bağımsız değeriyle: `aydinlatma`, `priz`) +
   `_VoltCAD` üst veri sayfası (biçim, profil, kaynak, parametreler JSON, satır sayısı, eşleme, tarih). Yazıcı:
   `src/xlsx.js writeXlsx` (fflate; ek bağımlılık yok).
 - **TXT:** sekmeli metin, UTF-8 BOM (ATTOUT biçimi; Excel doğrudan açar). **CSV:** `;` ayraç, ondalık virgül, BOM.
 - **İçe aktarma kodlaması:** .txt / .tsv / .csv önce UTF-8 (BOM'lu / BOM'suz) ya da UTF-16 BOM olarak okunur; UTF-8 geçersizse Windows-1254 (Türkçe Excel'in "Metin (Sekmeyle ayrılmış)" / "CSV" kaydı ANSI kod sayfasındadır). Boş hücre, belgede de boş görünen değerle (ör. X/Y ölçeği eşit olmayan bloğun "Ölçek" sütunu) karşılaştırıldığında değişiklik sayılmaz.
-- **İçe aktarma (`diffTable`):** başlıklar sırayla sütun anahtarı, XLSX başlığı, etiket, "etiket [birim]" ile eşlenir
+- **İçe aktarma (`diffTable`):** başlıklar sırayla sütun anahtarı, XLSX başlığı, etiket, "etiket [birim]" ile eşlenir;
+  tür alanlarının başlığı sabit anahtarı da taşır (`Radius [qp:r]`), dosya başka arayüz dilinde de içe aktarılır
   (Türkçe büyük harfe katlanarak). Satır, ilk kullanılabilir eşleme seçeneğiyle bulunur (UID → HANDLE; PANO+Devre; ID).
   Yalnız **değişen ve düzenlenebilir** hücreler bekleyen düzenleme olur. Raporlanır: eşleşen satır, değişecek hücre,
   belgede olmayan satır, tanınmayan sütun, yok sayılan salt okunur fark, hatalı hücre (satır numarasıyla), tabloda

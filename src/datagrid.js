@@ -104,7 +104,7 @@ export function entitySource(doc, { type = '*', layer = null, uids = null } = {}
       if (f.key === 'layer' || f.key === 'color') continue;
       const num = f.kind === 'num' || (f.kind === 'ro' && typeof f.value === 'number');
       columns.push({
-        key: `qp:${f.key}`, label: f.label, xh: f.label, unit: unitLabel(f.unit), width: num ? 90 : f.kind === 'text' || f.kind === 'mtext' ? 200 : 90,
+        key: `qp:${f.key}`, label: f.label, xh: `${f.label} [qp:${f.key}]`, unit: unitLabel(f.unit), width: num ? 90 : f.kind === 'text' || f.kind === 'mtext' ? 200 : 90,
         type: f.kind === 'bool' ? 'bool' : num ? 'num' : 'text', digits: num ? 4 : null, nullable: f.kind === 'ro',
         readOnly: f.kind === 'ro' ? true : (r) => noUid(r) || !qpField(r, f.key)?.set,
         get: (r) => { const g = qpField(r, f.key); return g ? g.value : undefined; },

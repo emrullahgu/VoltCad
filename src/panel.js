@@ -14,6 +14,7 @@ import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './
 import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
+import { kindFromText, mentionsSocket } from './loadwords.js';
 
 // Tercih edilen anma akımları (A) — IEC 60898-1 / IEC 60947-2 yaygın değerler
 export const RATINGS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600];
@@ -41,11 +42,7 @@ export const RCD_TYPES = ['AC', 'A', 'F', 'B'];
 /** Devre türü: c.kind; yoksa açıklamadan tahmin */
 export function kindOf(c) {
   if (c.kind && KINDS[c.kind]) return c.kind;
-  const d = String(c.desc || '').toLocaleLowerCase('tr');
-  if (/aydınlat|aydinlat|armatür|armatur|lamba|spot|projektör|ışık|isik|led/.test(d)) return 'aydinlatma';
-  if (/motor|pompa|fan|kompresör|kompresor|asansör|asansor|vantilatör|aspiratör/.test(d)) return 'motor';
-  if (/priz/.test(d)) return 'priz';
-  return 'diger';
+  return kindFromText(c.desc) || 'diger';
 }
 const numOr = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
 /** Satırın devre (%e) ve kaynaktan toplam (Σ%e) sınırları */
@@ -242,6 +239,7 @@ export function computePanel(pn, virtual = []) {
     const Se = minSection(vdIn, lim);
     const row = { ...c, kind, lim, limT, spare, missing, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: loadUnk && !warnIn ? null : r.I, pct: pctBad || !vdUnk ? r.pct : null, dU: pctBad || !vdUnk ? r.dU : null, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, warnIn, ...amp, loop, loopMiss: spare && !(+c.L > 0) ? null : miss, sys: pn.sys || 'TN-S', Se: loadUnk && !pctBad ? null : Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
     if (In && isMccbRow(row)) { row.mccb = true; row.IiUsed = rowDevice(row).Ii; row.IiAssumed = rowIi(row) == null; }
+    if (kind !== 'priz' && !c.virtual && !KINDS[c.kind] && mentionsSocket(c.desc)) row.hasSocket = true; // "Pompa odası prizleri": tür motor kestirilse de KAK aranır
     if (kind === 'motor' && !c.virtual && In && row.I != null) row.motor = motorCheck(row);
     return row;
   });

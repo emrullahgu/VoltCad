@@ -13,6 +13,7 @@ import { cableConflicts } from '../cabletext.js';
 import { izMissText } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
 import { rowDeviceText } from '../selectivity.js';
+import { mentionsSocket } from '../loadwords.js';
 
 /** Çevirmen: arayüz dili; inOutLang içinde belgenin çıktı dili (çevrilen maddeler bu yüzden get ile okunur) */
 let t = tUI;
@@ -39,6 +40,8 @@ const noRating = (row) => row.I > 0 && !row.InUsed;
 const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), guc: () => t('çizimdeki sembollerin bir bölümünün gücü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)'), bwX: () => t('bara kanalı X′') };
 /** computePanel'in bulduğu eksik girdiler (gerilim ve kesit "data" kuralında, hat boyu "len" kuralında) */
 const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k]);
+/** Priz devresi: tür priz ya da tür "oto" iken açıklamada priz geçiyor ("Pompa odası prizleri" motor sayılsa da KAK ister) */
+const isSocket = (x) => !x.row.virtual && (x.kindOf(x.row) === 'priz' || !!x.row.hasSocket || (!x.row.kind && mentionsSocket(x.row.desc)));
 const conflictText = (q) => ({
   mat: () => t('iletken adda {a}, hesapta {b}', { a: q.text, b: q.calc }),
   S: () => t('kesit adda {a} mm², hesapta {b} mm²', { a: q.text, b: q.calc }),
@@ -140,13 +143,13 @@ export const ROW_RULES = [
   {
     kind: 'rcd', code: 'PNL.RCD', severity: 'error', clause: 'IEC 60364-4-41 411.3.3',
     fix: t('Priz devresine ≤ 30 mA kaçak akım koruma (KAK) ekleyin'),
-    when: (x) => !x.row.virtual && x.kindOf(x.row) === 'priz' && !x.rcdOf(x.row),
+    when: (x) => isSocket(x) && !x.rcdOf(x.row),
     text: () => t('Priz devresinde ≤ 30 mA KAK yok (IEC 60364-4-41 411.3.3 ek koruma)'),
   },
   {
     kind: 'rcd', code: 'PNL.RCD30', severity: 'error', clause: 'IEC 60364-4-41 411.3.3',
     fix: t('KAK anma kaçak akımını 30 mA ya da altına indirin'),
-    when: (x) => { if (x.row.virtual || x.kindOf(x.row) !== 'priz') return false; const r = x.rcdOf(x.row); return !!r && r.IdN > 30; },
+    when: (x) => { if (!isSocket(x)) return false; const r = x.rcdOf(x.row); return !!r && r.IdN > 30; },
     text: (x) => t('Priz devresinde KAK {v1} mA > 30 mA (411.3.3 ek koruma için ≤ 30 mA)', { v1: x.rcdOf(x.row).IdN }),
   },
   {

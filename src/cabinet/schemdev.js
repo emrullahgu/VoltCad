@@ -151,6 +151,8 @@ const hasToken = (text, v) => {
   }
   return false;
 };
+/** Ondalık ayırıcısı çıktı diline bağlıdır: "5,5 kW" ile "5.5 kW" aynı değerdir */
+const decDot = (v) => (typeof v === 'string' ? v.replace(/(\d),(?=\d)/g, '$1.') : v);
 /**
  * Çizimde eski kalan değerler. Üretim kaydı varsa (.vcad) ona bakılır: yalnız makronun gerçekten çizdiği değerler
  * karşılaştırılır. Elle değiştirilmiş sayfada yeni değer yazılmışsa güncel sayılır (faz düzeni denetlenemez). Kayıt yoksa
@@ -159,14 +161,14 @@ const hasToken = (text, v) => {
 function staleValues(c, d) {
   const txt = circuitValues(c), now = drawnValues(c);
   if (d.v) {
-    const diff = Object.keys(d.v).filter((k) => d.v[k] !== now[k]);
+    const diff = Object.keys(d.v).filter((k) => decDot(d.v[k]) !== decDot(now[k]));
     if (!diff.length) return [];
     const edited = d.edited();
-    return diff.filter((k) => !edited || (k !== 'KUTUP' && !(txt[k] && hasToken(d.text, txt[k])))).map((k) => (k === 'KUTUP' ? [c.phase || '3F', c.rcbo ? 'RCBO' : c.rcd ? t('KAK') : ''].filter(Boolean).join(' ') : txt[k]) || '—');
+    return diff.filter((k) => !edited || (k !== 'KUTUP' && !(txt[k] && hasToken(decDot(d.text), decDot(txt[k]))))).map((k) => (k === 'KUTUP' ? [c.phase || '3F', c.rcbo ? 'RCBO' : c.rcd ? t('KAK') : ''].filter(Boolean).join(' ') : txt[k]) || '—');
   }
   const bad = [];
   if (txt.BASLIK && d.text.includes(`${c.panel} / `) && !d.text.split('\n').some((l) => l.trim() === txt.BASLIK) ) bad.push(txt.BASLIK);
-  if (txt.P && /\d\s*kW/.test(d.text) && !hasToken(d.text, txt.P)) bad.push(txt.P);
+  if (txt.P && /\d\s*kW/.test(d.text) && !hasToken(decDot(d.text), decDot(txt.P))) bad.push(txt.P);
   return bad;
 }
 

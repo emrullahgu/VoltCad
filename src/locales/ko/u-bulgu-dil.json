@@ -1,0 +1,8 @@
+{
+  "Yazım: ondalık ayırıcı nokta, bağımsız değişken ayırıcı virgül (=IF(3>2,\"a\",\"b\")). İşlev adları İngilizce ya da Türkçe yazılabilir. Aynı yazım VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.": "표기: 소수점은 마침표, 인수 구분 기호는 쉼표 (=IF(3>2,\"a\",\"b\")). 함수 이름은 영어 또는 터키어로 입력할 수 있습니다. VERITABLO 표의 셀 수식과 계산 열 수식에도 같은 표기를 사용합니다.",
+  "Beklenmeyen karakter '{ch}' (konum {pos})": "예기치 않은 문자 '{ch}' (위치 {pos})",
+  "Bilinmeyen fonksiyon: {name}": "알 수 없는 함수: {name}",
+  "Beklenmeyen '{ch}' (konum {pos})": "예기치 않은 '{ch}' (위치 {pos})",
+  "Fazla simge '{ch}' (konum {pos})": "불필요한 기호 '{ch}' (위치 {pos})",
+  "Bozuk ifade": "잘못된 식"
+}

@@ -17,7 +17,7 @@
 // Satır kimliği: opts.key(row, i) (varsayılan row.key ?? i) — düzenlemeler bu kimlikle tutulur, sıralama/süzgeçten etkilenmez.
 
 import { isMod, isModClick } from '../platform.js';
-import { t, numLocale, tc } from '../i18n.js';
+import { t, numLocale, tc, decimalSep } from '../i18n.js';
 import { csvGuardData, csvUnguardData } from '../csvout.js';
 
 const collator = typeof Intl !== 'undefined' ? new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }) : null;
@@ -47,15 +47,19 @@ export function parseNumber(text) {
   return Number(s);
 }
 
-const TRUE_WORDS = new Set(['1', 'true', 'evet', 'e', 'x', 'doğru', 'dogru', 'yes', 'y', 'var', '✓', '✔', 'açık', 'acik', 'on']);
-const FALSE_WORDS = new Set(['0', 'false', 'hayır', 'hayir', 'h', 'yanlış', 'yanlis', 'no', 'n', 'yok', '', '-', 'kapalı', 'kapali', 'off']);
+// Dışa aktarılan evet / hayır belgenin çıktı dilindedir, Excel de mantıksalı kendi dilinde yazar: bütün arayüz dilleri okunur
+const TRUE_WORDS = new Set(['1', 'true', 'evet', 'e', 'x', 'doğru', 'dogru', 'yes', 'y', 'var', '✓', '✔', 'açık', 'acik', 'on',
+  'ja', 'oui', 'sí', 'si', 'sì', 'sim', 'tak', 'да', 'نعم', '是', 'はい', '예', 'wahr', 'vrai', 'verdadero', 'vero', 'verdadeiro', 'prawda', 'истина']);
+const FALSE_WORDS = new Set(['0', 'false', 'hayır', 'hayir', 'h', 'yanlış', 'yanlis', 'no', 'n', 'yok', '', '-', 'kapalı', 'kapali', 'off',
+  'nein', 'non', 'não', 'nao', 'nie', 'нет', 'لا', '否', 'いいえ', '아니요', '아니오', 'falsch', 'faux', 'falso', 'fałsz', 'falsz', 'ложь']);
 /** Mantıksal metin → true / false; tanınmazsa null */
 export function parseBool(text) {
   if (typeof text === 'boolean') return text;
   if (isNum(text)) return text !== 0;
   const s = lower(String(text ?? '').trim());
-  if (TRUE_WORDS.has(s)) return true;
-  if (FALSE_WORDS.has(s)) return false;
+  const u = s.replace(/ı/g, 'i'); // "SIM", "VRAI"
+  if (TRUE_WORDS.has(s) || TRUE_WORDS.has(u)) return true;
+  if (FALSE_WORDS.has(s) || FALSE_WORDS.has(u)) return false;
   // arayüz dilindeki gösterim (formatCell: t('evet') / t('hayır')) geri okunabilsin
   if (s === lower(t('evet'))) return true;
   if (s === lower(t('hayır'))) return false;
@@ -253,7 +257,7 @@ export class GridModel {
   constructor(opt = {}) {
     this.columns = (opt.columns || []).map((c) => ({ type: 'text', ...c }));
     this.keyOf = typeof opt.key === 'function' ? opt.key : (r, i) => (r && r.key != null ? r.key : i);
-    this.decimalComma = opt.decimalComma !== false;
+    this.decimalComma = opt.decimalComma ?? decimalSep() === ','; // gösterim ve kopya: arayüz dilinin ondalığı
     this.onChange = opt.onChange || null;
     this.maxHistory = opt.maxHistory || 500;
     this.edits = new Map(); // satır kimliği → Map(sütun anahtarı → değer)

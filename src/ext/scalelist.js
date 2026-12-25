@@ -6,8 +6,11 @@
 import { registerCommand, registerAction, registerMenuItem, registerNativeHook, getHost } from '../ext-api.js';
 import { scaleListOf, sanitizeList, isCustomList, parseScale, defaultName, scaleN, formatN, fmtNum, DEFAULT_SCALES } from '../scalelist.js';
 import { applyScaleList } from '../anno/scales.js'; // ek açıklamalı nesnelerin ölçek adları
-import { t, tn, parseNum } from '../i18n.js';
+import { t, tn, parseNum, decimalSep } from '../i18n.js';
 
+/** Alana yazılan sayı: tam değer, arayüz dilinin ondalık ayırıcısı. fmtNum hep virgül yazar; İngilizcede "33,333" 33333 okunur ve ölçek 1000 katına çıkardı */
+const inNum = (v) => (Number.isFinite(v) ? String(v).replace('.', decimalSep()) : '');
+const showNum = (v) => fmtNum(v).replace(',', decimalSep());
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
 
@@ -49,21 +52,21 @@ export function scaleListDialog(H = getHost()) {
     const readForm = () => {
       const paper = parseNum(paperIn.value), drawing = parseNum(drawIn.value);
       if (!(paper > 0 && drawing > 0 && Number.isFinite(paper) && Number.isFinite(drawing) && paper < 1e9 && drawing < 1e9)) return null;
-      return { paper, drawing, name: nameIn.value.trim().slice(0, 64) || defaultName({ paper, drawing }) };
+      return { paper, drawing, name: nameIn.value.trim().slice(0, 64) || defaultName({ paper, drawing }).replace(/,/g, decimalSep()) };
     };
     const dupOf = (r, except) => list.findIndex((s, i) => i !== except && s.name.toLocaleUpperCase('tr') === r.name.toLocaleUpperCase('tr'));
     const updForm = () => {
       const r = readForm();
       if (!r) { msg.textContent = t('Kâğıt ve çizim birimi pozitif sayı olmalı (ör. 1 = 50 → 1:50; 2 = 1 → 2:1).'); return; }
       const N = scaleN(r);
-      msg.textContent = t('{name}: {paper} kâğıt mm = {drawing} çizim mm → {N}{v}', { name: r.name, paper: fmtNum(r.paper), drawing: fmtNum(r.drawing), N: formatN(N), v: N < 1 ? t(' (büyütme)') : '' });
+      msg.textContent = t('{name}: {paper} kâğıt mm = {drawing} çizim mm → {N}{v}', { name: r.name, paper: showNum(r.paper), drawing: showNum(r.drawing), N: formatN(N).replace(',', decimalSep()), v: N < 1 ? t(' (büyütme)') : '' });
     };
     const render = () => {
-      box.replaceChildren(...list.map((s, i) => h('option', { value: String(i), selected: i === sel }, `${s.name}   (${fmtNum(s.paper)} = ${fmtNum(s.drawing)})`)));
+      box.replaceChildren(...list.map((s, i) => h('option', { value: String(i), selected: i === sel }, `${s.name}   (${showNum(s.paper)} = ${showNum(s.drawing)})`)));
       const s = list[sel];
-      info.textContent = s ? t('Seçili: {name} — {paper} kâğıt birimi = {drawing} çizim birimi · {s}', { name: s.name, paper: fmtNum(s.paper), drawing: fmtNum(s.drawing), s: formatN(scaleN(s)) }) : '';
+      info.textContent = s ? t('Seçili: {name} — {paper} kâğıt birimi = {drawing} çizim birimi · {s}', { name: s.name, paper: showNum(s.paper), drawing: showNum(s.drawing), s: formatN(scaleN(s)).replace(',', decimalSep()) }) : '';
     };
-    const load = () => { const s = list[sel]; if (!s) return; nameIn.value = s.name; paperIn.value = fmtNum(s.paper); drawIn.value = fmtNum(s.drawing); updForm(); };
+    const load = () => { const s = list[sel]; if (!s) return; nameIn.value = s.name; paperIn.value = inNum(s.paper); drawIn.value = inNum(s.drawing); updForm(); };
     box.addEventListener('change', () => { sel = +box.value; render(); load(); });
     [nameIn, paperIn, drawIn].forEach((el) => el.addEventListener('input', updForm));
     const add = () => {

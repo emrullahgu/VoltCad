@@ -16,7 +16,7 @@
 //
 // Anahtar sözcük metinleri (Kapat, Geri al…) t() ile SARILMAZ: kullanıcı onları yazar; çevirileri eşleşmeyi bozar.
 // Türkçe arayüzde Türkçe karşılık, öteki dillerde AutoCAD'in İngilizce (evrensel) anahtar sözcüğü gösterilir.
-import { getLang, t, parseNum, decimalSep } from './i18n.js';
+import { getLang, t, parseNum, decimalSep, numLocale } from './i18n.js';
 import { fractionNum } from './cmdline/coord.js'; // 1/2, 1-3/4
 import { unitsOf, isDecimal, isPlainAngle, convertInput, formatLength, formatDirection, formatAngle } from './units.js';
 
@@ -122,8 +122,8 @@ export function keywordConflicts(keywords) {
 const pointLike = (s) => { const m = /^([-+]?\d*\.?\d+),([-+]?\d*\.?\d+)$/.exec(s); return !!m && (decimalSep() !== ',' || /[.+-]/.test(m[2]) || m[1].includes('.') || (!+m[1] && !+m[2])); };
 /** Tek ayırıcılı sayı ('2', '2,5', '-0.5'); virgüllü dilde '1,2' sayıdır (nokta isteyen '#1,2' ya da '@1,2' yazar) */
 const numOf = (s) => { const v = String(s ?? '').trim(); const f = fractionNum(v); if (f != null) return f; return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
-/** Sayı biçimi (editor.js fmt ile aynı) */
-export const fmtNum = (v, d = 4) => (v == null || v === '' || Number.isNaN(+v) ? '—' : Math.abs(v) >= 1e6 ? (+v).toExponential(4) : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+/** İstemdeki sayı: arayüz dilinin ondalık ayırıcısı, binlik ayırıcı yok (gösterilen değer aynen yazılınca aynı sayı okunur) */
+export const fmtNum = (v, d = 4) => (v == null || v === '' || Number.isNaN(+v) ? '—' : Math.abs(v) >= 1e6 ? (+v).toExponential(4) : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d, useGrouping: false }));
 
 /**
  * Girdi ayrıştırıcı. Dönüş:

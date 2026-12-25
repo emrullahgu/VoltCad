@@ -15,6 +15,7 @@ import { FormulaSyntaxError, colLetters, foldName } from './lexer.js';
 import { ERR, isErr, errText, toStr } from './values.js';
 import { parseCell, sameValue } from '../ui/grid.js';
 import { t, tn } from '../i18n.js';
+import { convertFormula, shownFormula } from './notation.js';
 
 const SAME_ROW = new Set(['DEVRE', 'SATIR', 'ROW', 'BU', 'THIS', 'NESNE', 'BLOK', 'KAYIT', 'OGE']);
 const isFormulaText = (t) => typeof t === 'string' && t.length > 1 && t[0] === '=';
@@ -27,7 +28,7 @@ const plainOut = (v) => (v == null || typeof v === 'number' || typeof v === 'str
 export function calcColumn(def, layerRef) {
   return {
     key: def.key, label: def.label || def.key, unit: def.unit || undefined, digits: def.digits ?? 4, xh: def.label || def.key,
-    type: 'num', readOnly: true, calc: true, nullable: true, width: def.width || 90, title: t('Hesap sütunu: {formula}', { formula: def.formula }),
+    type: 'num', readOnly: true, calc: true, nullable: true, width: def.width || 90, title: t('Hesap sütunu: {formula}', { formula: layerRef.shown ? layerRef.shown(def.formula) : def.formula }),
     get: (row) => layerRef.layer?.calcDisplay(row, def.key) ?? null,
   };
 }
@@ -41,6 +42,7 @@ export class FormulaLayer {
   constructor(model, opt = {}) {
     this.model = model;
     this.locale = opt.locale || (model.decimalComma === false ? 'en' : 'tr');
+    this.notation = opt.notation || this.locale; // girilen ve gösterilen yazım; motor ve kayıt this.locale yazımıyla çalışır (notation.js)
     this.calcDefs = (opt.calc || []).filter((d) => d && d.key && d.formula);
     this.rowNames = opt.rowNames || null;
     this.aliases = new Set([...SAME_ROW, ...(opt.aliases || []).map(foldName)]);
@@ -173,7 +175,7 @@ export class FormulaLayer {
     const i = cell.r - 1, row = this.model.rows[i];
     if (!row) return;
     const rk = this.model.keyOf(row, i);
-    if (isErr(value)) { this.errors.set(key, errText(value, this.locale)); this.model._rawSet(rk, col.key, false); return; }
+    if (isErr(value)) { this.errors.set(key, errText(value, this.notation)); this.model._rawSet(rk, col.key, false); return; }
     // tür uyarlaması: sayı sütununda mantıksal 1/0; metin sütununda sayı ve mantıksal yerel yazımla (1,5 / DOĞRU)
     let out = value;
     if (typeof value === 'boolean' && (col.type === 'num' || col.type === 'int')) out = value ? 1 : 0;
@@ -191,16 +193,18 @@ export class FormulaLayer {
     const c = this.model.colIndex(colKey);
     if (i == null || c < 0) return null;
     const def = this.calcDefs.find((d) => d.key === colKey);
-    if (def?.error) return '#AD?';
+    if (def?.error) return errText(ERR.NAME, this.notation);
     const f = this.engine.get({ sheet: 0, r: i + 1, c });
     if (!f) return null;
     const v = f.value;
-    if (isErr(v)) return errText(v, this.locale);
-    if (typeof v === 'boolean') return this.locale === 'tr' ? (v ? 'DOĞRU' : 'YANLIŞ') : v ? 'TRUE' : 'FALSE';
+    if (isErr(v)) return errText(v, this.notation);
+    if (typeof v === 'boolean') return this.notation === 'tr' ? (v ? 'DOĞRU' : 'YANLIŞ') : v ? 'TRUE' : 'FALSE';
     return v;
   }
   /** Görünüm hücresinin formül metni (yoksa null) */
-  formulaAt(vr, c) { const cell = this.cellOf(vr, c); return cell ? this.engine.text(cell) : null; }
+  formulaAt(vr, c) { const cell = this.cellOf(vr, c); const s = cell ? this.engine.text(cell) : null; return s == null ? s : this.shown(s); }
+  /** Saklanan formül metni → arayüz yazımı */
+  shown(text) { return this.notation === this.locale ? text : shownFormula(text, this.notation, this.engine.functions); }
   /** Formül hücresi bilgisi (görünüm): {text?, cls, title} */
   cellInfo(vr, c) {
     const cell = this.cellOf(vr, c);
@@ -209,10 +213,10 @@ export class FormulaLayer {
     if (!f) return null;
     const key = cellKey(0, cell.r, c);
     const col = this.model.columns[c];
-    if (col.calc) return isErr(f.value) ? { cls: 'fe', title: `${f.text} → ${errText(f.value, this.locale)}` } : null;
+    if (col.calc) return isErr(f.value) ? { cls: 'fe', title: `${this.shown(f.text)} → ${errText(f.value, this.notation)}` } : null;
     const err = this.errors.get(key);
-    if (err) return { text: isErr(f.value) ? errText(f.value, this.locale) : errText(ERR.VALUE, this.locale), cls: 'fx fe', title: `${f.text} → ${err}` };
-    return { cls: 'fx', title: f.text };
+    if (err) return { text: isErr(f.value) ? errText(f.value, this.notation) : errText(ERR.VALUE, this.notation), cls: 'fx fe', title: `${this.shown(f.text)} → ${err}` };
+    return { cls: 'fx', title: this.shown(f.text) };
   }
   get formulaCount() { let n = 0; for (const f of this.engine.entries()) if (!this.model.columns[f.cell.c]?.calc) n++; return n; }
 
@@ -264,9 +268,8 @@ export class FormulaLayer {
       const had = this.engine.text(cell);
       if (isFormulaText(typeof text === 'string' ? text.trim() : text)) {
         if (!this._canFormula(i, c)) { skipped++; continue; }
-        const ftext = text.trim();
-        let ast;
-        try { ast = parse(ftext, { locale: this.locale, functions: this.engine.functions }); } catch (err) {
+        let ftext = text.trim(), ast;
+        try { if (!it.stored) ftext = convertFormula(ftext, this.notation, this.locale, this.engine.functions); ast = parse(ftext, { locale: this.locale, functions: this.engine.functions }); } catch (err) {
           if (!(err instanceof FormulaSyntaxError)) throw err;
           errors.push({ vr: it.vr ?? m.viewIndexOfKey(m.keyOf(m.rows[i], i)), c, key: m.keyOf(m.rows[i], i), colKey: m.columns[c].key, error: t('Formül: {msg}', { msg: err.message }) });
           continue;
@@ -334,7 +337,7 @@ export class FormulaLayer {
         const v = m.value(src, c);
         for (let vr = from; vr <= r.r1; vr++) {
           if (m.isReadOnly(vr, c)) continue;
-          if (f && !m.columns[c].calc) items.push({ vr, c, text: '=' + toText(shiftAst(f.ast, this.rOfView(vr) - srcR, 0), { locale: this.locale }) });
+          if (f && !m.columns[c].calc) items.push({ vr, c, text: '=' + toText(shiftAst(f.ast, this.rOfView(vr) - srcR, 0), { locale: this.locale }), stored: true });
           else items.push({ vr, c, value: v ?? (m.columns[c].type === 'text' ? '' : null) });
         }
       }
