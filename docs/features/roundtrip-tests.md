@@ -42,6 +42,7 @@ Her kayıt biçiminin `forcedDowngrades` listesi vardır. Bu liste yalnız hedef
 | Biçim | Zorunlu indirgemeler |
 |---|---|
 | `dxf2004` | MULTILEADER (AC1021'de geldi) |
+| `dxf2007`, `dxf2010`, `dxf2013`, `dxf2018` | yok |
 | `dxf-r12` | R13 ve sonrası türler: LEADER, MLINE, REGION, 3DSOLID, WIPEOUT, ACAD_TABLE, ARC_DIMENSION, LARGE_RADIAL_DIMENSION, MULTILEADER |
 | `dwg2000-js`, `dwg2000-wasm` | ACAD_TABLE, ARC_DIMENSION, LARGE_RADIAL_DIMENSION, MULTILEADER |
 | `dwg-inplace` | yok |
@@ -57,12 +58,13 @@ Yazıcının kendi tercihiyle yaptığı patlatma bu listeye girmez. Örnek: yer
 | Kimlik | Biçim | Not |
 |---|---|---|
 | `dxf2004` | DXF 2004 (AC1018) | Varsayılan kayıt (Ctrl+S) |
+| `dxf2007`, `dxf2010`, `dxf2013`, `dxf2018` | DXF 2007 (AC1021), 2010 (AC1024), 2013 (AC1027), 2018 (AC1032) | Baştan yazım ölçülür (kaynak yaması kapalı) |
 | `dxf-r12` | DXF R12 (AC1009) | Eski uygulamalar için; çok şey kaybeder |
 | `dwg2000-js` | DWG R2000, yerleşik JS yazıcı | Deneysel (`DWGOUT`) |
 | `dwg2000-wasm` | DWG R2000, çatal LibreDWG WASM | Deneysel; `public/wasm/libredwg-write.*` yoksa atlanır |
 | `dwg-inplace` | DWG yerinde kayıt, değişiklik yok | Ü2.6 PoC; yalnız AC1015 ve AC1024/1027/1032 kaynaklar; normal kayda bağlı değil |
 
-Yeni bir kayıt biçimi (ör. DXF 2018 ya da DWG 2018 yerinde kayıt) eklenince `tests/roundtrip/harness.js` içindeki `SAVERS` listesine bir satır eklenir.
+Yeni bir kayıt biçimi (ör. yeni bir DWG sürümü) eklenince `tests/roundtrip/harness.js` içindeki `SAVERS` listesine bir satır eklenir.
 
 ## Girdiler
 

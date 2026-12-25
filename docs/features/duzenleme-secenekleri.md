@@ -8,7 +8,7 @@ Kod: `src/editgeom.js` (köşe, uzunluk, geçiş eğrisi), `src/joincurves.js` (
 |---|---|
 | `F` FILLET / YUVARLA | Çizgi, yay, daire, elips, spline ve polyline parçası arasında her çiftte teğet yay. İkinci nesnenin üzerinde sonuç önizlenir. **Shift** ile seçim: keskin köşe (yarıçap 0). |
 | `CHA` CHAMFER / PAH | İki doğru parça arasında pah: iki mesafe ya da uzunluk ve açı. Shift: keskin köşe. |
-| `LEN` LENGTHEN / UZUNLUK DEĞİŞTİR | Fark, Yüzde, Toplam, Dinamik. Çizgi, yay, elips yayı, açık polyline (uç parça yay olabilir) ve açık spline. Spline yalnız kısalır. |
+| `LEN` LENGTHEN / UZAT2 | Uzunluğu değiştirir (menüde `Değiştir → Boy değiştir`; istemin başlığı UZUNLUK DEĞİŞTİR). Fark, Yüzde, Toplam, Dinamik. Çizgi, yay, elips yayı, açık polyline (uç parça yay olabilir) ve açık spline. Spline yalnız kısalır. |
 | `PE` PEDIT | Çoklu'da Kapat ve Aç birlikte sunulur; Birleştir tolerans ve birleştirme türü sorar. Spline dönüştürülürken duyarlık sorulur. |
 | `SPLINEDIT` / `SPLINEDUZENLE` | Spline'ı (ya da PEDIT Spline ile uydurulmuş polyline'ı) düzenler: Kapat/Aç, Birleştir, Uydurma verisi (ekle, sil, taşı, teğet, temizle), Köşe düzenle (denetim noktası ekle, sil, taşı, ağırlık, derece yükselt), Polyline'a dönüştür, Ters çevir. |
 | `J` JOIN / BİRLEŞTİR | Çizgi, yay, polyline, elips yayı, spline, 3B polyline. |
@@ -80,7 +80,7 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 - Daire kırpılınca yaya dönüşür ve yeni tutamaç alır. Kırpılan nesnenin geometrik kısıtları silinir. Sınırı kırpılan ya da koparılan taramanın ilişkisi kopar.
 - Elips ya da spline içeren köşede çok sığ (neredeyse teğet) kesişimler bulunamayabilir.
 - PEDIT duyarlığı VoltCAD'de "her spline aralığı duyarlık + 1 doğru parçası" demektir; AutoCAD'in köşe sayısıyla aynı olmayabilir. PLINECONVERTMODE (yaylarla dönüştürme) yok.
-- XLINE ve RAY yuvarlatılır, pahlanır, ötelenir, koparılır, kırpılır; tür kuralları ve sınırlar: `docs/features/xline-ray.md`. BİRLEŞTİR, UZUNLUK, BÖL ve ÖLÇ bunlara uygulanmaz (AutoCAD gibi).
+- XLINE ve RAY yuvarlatılır, pahlanır, ötelenir, koparılır, kırpılır; tür kuralları ve sınırlar: `docs/features/xline-ray.md`. BİRLEŞTİR (JOIN), UZUNLUK DEĞİŞTİR (LENGTHEN), eşit böl (DIVIDE) ve aralıkla böl (MEASURE) bunlara uygulanmaz (AutoCAD gibi).
 - BLEND eğrisi ilişkili değildir: uçları sonradan taşınırsa eğri izlemez. Kol uzunluğu AutoCAD'inkiyle karşılaştırılmadı.
 - 3B polyline'da FILLET, CHAMFER, LENGTHEN ve PEDIT yok. Taramada KIRP yok.
 - Eşit olmayan ölçekte yazının eğimi yaklaşıktır; ölçü ve tarama çizim ilkellerine (çizgi, dolgu, yazı) ayrılır.

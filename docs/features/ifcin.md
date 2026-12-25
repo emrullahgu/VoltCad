@@ -33,7 +33,7 @@ kapsam dışıdır (plan §0 madde 8).
 | `IFCORNEK` | `IFCÖRNEK`, `IFCSAMPLE` | Yerleşik KURGUSAL örnek modeli yükler (tanıtım). |
 
 - `.ifc` dosyası **Aç** ya da sürükle-bırak ile de içe aktarılır (`registerFileImporter('ifc')`).
-- Menü (**Araçlar ▾**): "IFC içe aktar …", "IFC kat kesiti …", "IFC modelleri …".
+- Menü (`Ekle → IFC modeli`): "IFC içe aktar …", "IFC kat kesiti …", "IFC modelleri …". "IFC içe aktar …" `Dosya → İçe aktar` menüsünde de vardır.
 
 | Sistem değişkeni | Varsayılan | Anlam |
 |---|---|---|
@@ -173,7 +173,7 @@ Kullanılan öznitelikler IFC2X3'te aynı konumdadır.
 - **Delikler.** Ayak izindeki delikler (avlu, şaft) oda modelinde yoktur; yok sayılır ve uyarı verilir.
 
 **Sağlayıcı.** Odalar mevcut `registerRoomProvider` ile verilir. Yalnız kesiti alınmış katların mahalleri verilir ve
-"mahaller oda olarak" seçeneği açık olmalıdır. Böylece ODAUF, RADYOZITE, ARMOTO, UGR gibi `getRooms` tüketicileri IFC
+"mahaller oda olarak" seçeneği açık olmalıdır. Böylece ODAUF, RADYOZITE ve ARMYERLES gibi `getRooms` tüketicileri IFC
 mahallerini kendiliğinden görür. ODAUF ve ODAYUZEY önce çizimdeki ODA nesnelerini kullanır; çizimde oda yoksa (ve seçim
 yoksa) `getRooms` odalarına, dolayısıyla IFC mahallerine düşer. Odalar modelin sürümüne göre önbelleğe alınır.
 

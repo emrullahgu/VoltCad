@@ -27,7 +27,7 @@ Yöntem, ezdxf'teki `DXFTagStorage`, `XData` ve `ExtensionDict` sınıflarının
 
 | Komut | Takma ad | İşlev |
 |---|---|---|
-| `DXFPASS` | `KAYIPSIZ`, `DXFKORU` | Çizimdeki geçiş verisinin özetini gösterir: XDATA'lı nesneler, uzantı sözlükleri, ham varlıklar (türüne göre), APPID listesi, yüklemeden sonra değişen nesne sayısı, son kaydın istatistiği (korunan/yeni tutamaç). Seçili nesneler için tutamaç (5), UID ve içerik özeti listelenir. Geçiş verisini açıp kapatan bir kutu da vardır. Araçlar menüsünde "DXF kayıpsızlığı ve tutamaçlar" olarak da bulunur. |
+| `DXFPASS` | `KAYIPSIZ`, `DXFKORU` | Çizimdeki geçiş verisinin özetini gösterir: XDATA'lı nesneler, uzantı sözlükleri, ham varlıklar (türüne göre), APPID listesi, yüklemeden sonra değişen nesne sayısı, son kaydın istatistiği (korunan/yeni tutamaç). Seçili nesneler için tutamaç (5), UID ve içerik özeti listelenir. Geçiş verisini açıp kapatan bir kutu da vardır. `Araçlar → Bakım ve tanılama` menüsünde "DXF kayıpsızlığı ve tutamaçlar" olarak da bulunur. |
 
 **Sistem değişkeni `DXFPASS`** (0 ya da 1, varsayılan 1):
 - 1: bilinmeyen veri DXF 2004 kaydına yazılır.

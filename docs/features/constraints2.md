@@ -44,7 +44,7 @@ Nesneler: **LINE**, **CIRCLE**, **ARC** (merkez, başlangıç/bitiş ucu, yarı�
 - Açı kısıtı yönsüz çizgiler arasındadır: hedef `{±v, ±(180°−v)}` içinden mevcut duruma en yakını seçilir (çizgi ters dönmez).
 - **DELCONSTRAINT** (`KISITSIL`): seçili nesnelerin tüm kısıtlarını (simetri çizgisi olarak kullanıldıkları dahil) kaldırır. Yerleşik **DELCON** tıklama aracı eskisi gibi çalışır.
 - **KISITDURUM** (`CONSTRAINTSTATUS`, `GCSTATUS`): kısıt listesi, değer, nesneler, durum (renkli), "Seç" düğmesi; çözücü bilgisi (PlaneGCS / yedek ve yükleme hatası).
-- Menü: "Parametrik ▾" altında yeni türler, AUTOCONSTRAIN, parametre yöneticisi ve kısıt durumu; "Araçlar ▾" altında da parametre yöneticisi ve kısıt durumu.
+- Menü: yeni türler `Parametrik → Geometrik kısıtlamalar` ve `Parametrik → Boyutsal kısıtlamalar` altında; AUTOCONSTRAIN, parametre yöneticisi ve kısıt durumu doğrudan `Parametrik` menüsündedir. `Parametrik` şeridinde de bulunurlar.
 
 ## DOF ve çelişki teşhisi + renkli gösterim
 - **Sayısal teşhis** (çözücüden bağımsız, her iki motorda aynı sonuç): bileşenin kısıt Jacobian'ı merkezi farkla hesaplanır (seyrek: her parametre için yalnız o nesneye başvuran kısıtlar yeniden değerlendirilir); satırlar en büyük öğeye göre ölçeklenip kısıt sırasıyla **seyrek artımlı Gauss eleme** (SparseRank) ile tabana eklenir (ilk sürümde yoğun Gram–Schmidt; bkz. constraints2-fix.md). Tabana yeni yön katmayan (indirgenmiş satırın en büyük öğesi ≤ 10⁻⁷) kısıt **bağımlıdır**.
