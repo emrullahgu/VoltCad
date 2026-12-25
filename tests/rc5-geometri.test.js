@@ -98,3 +98,15 @@ test('simgeler: ICON anahtarları tekil, yan panel düğmesinin kendi simgesi va
   assert.ok(keys.length > 40); assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), []);
   assert.match(body, /\n {2}panel: I\('<rect x="3" y="4" width="18" height="16" rx="1"\/><path d="M15 4v16"\/>'\)/);
 });
+
+test('FOTOMETRİ penceresi: armatür akısı ve Imax rapordakiyle aynı (lamba seti ve kullanıcı Φ ölçeği)', async () => {
+  const { typeInfo } = await import('../src/ext/photometry.js');
+  const planes = [G19.map((g) => Math.max(0, (1000 / Math.PI) * Math.cos((g * Math.PI) / 180)))];
+  const ph = parseLdt(ldtText({ Isym: 1, Mc: 1, Dc: 0, cAngles: [0], gAngles: G19, planes, sets: [{ flux: 1000, watt: 10 }, { flux: 2000, watt: 20 }] }));
+  const h = (tag, a, ...c) => c.flat().filter((x) => x != null).map(String).join('');
+  setHost({ h, fmt: (v, d) => Number(v).toFixed(d) });
+  for (const [lampSet, fluxScale] of [[0, 1], [1, 1], ['sum', 1], [0, 1.5], [1, 1.5]]) {
+    const T = { id: 'A', file: 'a.ldt', ph, lampSet, fluxScale }, r = typeRecord(T), s = typeInfo(T);
+    assert.ok(s.includes(`Imax ${r.Imax.toFixed(0)} cd`), `${lampSet} ${fluxScale}: ${s}`); assert.ok(s.includes(`≈ ${r.lumFlux.toFixed(0)} lm`), s);
+  }
+});
