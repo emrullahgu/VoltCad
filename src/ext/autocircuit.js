@@ -16,6 +16,7 @@ import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale } from '../i18n.js';
 import { emptyText } from '../verdict.js';
 import { noLoadSymbol } from '../help/advice.js';
+import { noteHeight } from '../schemsize.js';
 
 // Etikette programın yazdığı kablo adı DXF/DWG'de de taşınır: elle değiştirilen etiket dönüşte tanınır (src/routelabel.js)
 registerXdataField({ key: '_autoCable', inBlocks: true, get: (e) => (e?.type === 'TEXT' ? e._autoCable : null), set: (e, v) => { if (e.type === 'TEXT') e._autoCable = v; } });
@@ -100,7 +101,7 @@ async function autoCircuit() {
   const nos = circuitNumbers(res.startNo, plan.length, (no) => used.hard.has(no) || (res.skipUsed && used.soft.has(no)));
   plan.forEach((c, i) => { c.no = nos[i]; });
   const rowOf = (pano, no) => proj.list.find((p) => p.name === pano)?.circuits.find((r) => String(r.no) === String(no)) || null;
-  const out = autoCircuitChanges(doc, plan, { pano: res.pano, start, newId, ortho: res.ortho, angle, label: res.label, textHeight: app.textHeight || editor.defaultTextHeight(), rowOf, panoSymbolId });
+  const out = autoCircuitChanges(doc, plan, { pano: res.pano, start, newId, ortho: res.ortho, angle, label: res.label, textHeight: noteHeight(editor, doc), keepHeight: !app.textHeight, rowOf, panoSymbolId });
 
   // cetvel değişiklikleri çizimle aynı geri alma adımında: geri al / yinele farkı uygular (aradaki elle düzenlemeler korunur)
   const names = [res.pano, ...out.oldPanos].filter((n) => proj.list.some((p) => p.name === n));

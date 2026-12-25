@@ -10,6 +10,7 @@ import { calcInputChanged } from './findings.js';
 import { t, tn, getLang, withOutLang } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
 import { isLightTheme } from '../ui/theme.js';
+import { noteHeight } from '../schemsize.js';
 
 const KEY = 'harmonics';
 let fallback = null;
@@ -317,7 +318,7 @@ async function openDialog() {
 }
 
 // ---------------- Çizime yerleştirme ----------------
-const textH = () => { const H = getHost(); return H.app?.textHeight || H.editor?.defaultTextHeight?.() || 2.5; };
+const textH = () => { const H = getHost(); return H.editor ? noteHeight(H.editor) : H.app?.textHeight || 2.5; };
 function bboxOf(ents) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const P = (p) => { if (!p) return; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); };

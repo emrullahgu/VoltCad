@@ -10,6 +10,7 @@ import { piecesOf } from '../modify.js';
 import { UNIT_NAMES } from '../units.js';
 import { given, posOf, cosGiven, lvVolt, uncheckedText } from '../verdict.js';
 import { isolateLtr } from './bidi.js';
+import { noteHeight } from '../schemsize.js';
 import { t, tn, tOut, fmtNum, fmtNumOut, numLocale } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
 
@@ -306,7 +307,7 @@ function insertCalcNote() {
   const b = selBox();
   const ext = doc.extents();
   const at = b ? [b[2], b[3]] : ext ? [ext[0], ext[3]] : [0, 0];
-  const hgt = app.textHeight || editor.defaultTextHeight();
+  const hgt = noteHeight(editor, doc);
   const name = 'E-HESAP';
   if (!doc.layers.has(name)) doc.addLayer(name, '#00ff7f');
   // çizime yazılan not: sayılar çıktı dilinde (tr'de fmt ile aynı: gruplu)

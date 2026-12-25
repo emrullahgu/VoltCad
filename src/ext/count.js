@@ -14,6 +14,7 @@ import { newId } from '../editor.js';
 import { t, numLocale, tc } from '../i18n.js';
 import { blockText, stateText, countText } from '../symtext.js';
 import { matchesShown } from '../i18n-data.js';
+import { noteHeight } from '../schemsize.js';
 
 const PREF_KEY = 'voltcad.count';
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
@@ -410,7 +411,7 @@ async function placeTable(ed) {
   let p;
   try { p = await ed.ask('point', t('SAYTABLO (COUNTTABLE) — Tablonun sol üst köşesi:')); } catch { return; }
   if (!p) return;
-  const hgt = ed.app.textHeight || ed.defaultTextHeight?.() || 2.5;
+  const hgt = noteHeight(ed);
   const opts = { ...currentOptions(model), scope: S.scope === 'ids' ? 'all' : S.scope };
   const { name, insert } = createCountTable(model, opts, [p[0], p[1]], { h: hgt, props: ed.newEntityProps?.() || {} });
   ed.doc.addEntities(t('Sayım tablosu'), [insert]);

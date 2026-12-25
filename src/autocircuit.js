@@ -230,16 +230,17 @@ export function routeEntities(key, rp, { label = true, cable = '', textHeight = 
  * - Yeniden dağıtılan sembollerin eski devreleri: boşalan devrenin güzergâhı silinir; kalan sembolü olan devrenin
  *   güzergâhı (önceden varsa) eski güzergâhın başlangıç noktasından kalan sembollerle yeniden çizilir
  * @param {object[]} circuits planCircuits çıktısı; her birinde no (devre numarası) atanmış olmalı
- * @param {{pano, start, newId, ortho?, angle?, label?, textHeight?, rowOf?: (pano, no) => row|null, panoSymbolId?}} o
+ * @param {{pano, start, newId, ortho?, angle?, label?, textHeight?, rowOf?: (pano, no) => row|null, panoSymbolId?, keepHeight?}} o
  *   angle: dik açılı güzergâhın eksen açısı [rad] (etkin KKS; varsayılan 0)
  */
-export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = true, angle = 0, label = true, textHeight = 1, rowOf = () => null, panoSymbolId = null }) {
+export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = true, angle = 0, label = true, textHeight = 1, rowOf = () => null, panoSymbolId = null, keepHeight = false }) {
   if (typeof newId !== 'function') throw new Error('newId gerekli');
   const changes = [], deleted = new Set();
   const planIds = new Set(circuits.flatMap((c) => c.ids));
   const idx = routeIndex(doc, [pano]);
   const existing = collectCircuits(doc).circuits;
   const newKeys = new Set();
+  const oldH = new Map(); // devre → silinen etiketin yazı boyu; keepHeight ile yenilenen etiket aynı boyda kalır
   for (const c of circuits) {
     const key = circuitKey(pano, c.no);
     if (newKeys.has(key)) throw new Error(t('Devre numarası iki kez kullanıldı: {key}', { key }));
@@ -252,7 +253,9 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
     if (!r) return;
     for (const id of [...r.routes, ...r.labels]) {
       if (deleted.has(id) || !doc.items.has(id)) continue;
-      deleted.add(id); changes.push({ id, before: clone(doc.items.get(id).e), after: null });
+      const e = doc.items.get(id).e;
+      if (keepHeight && e.type === 'TEXT' && !oldH.has(key)) oldH.set(key, e.textHeight);
+      deleted.add(id); changes.push({ id, before: clone(e), after: null });
     }
   };
   const add = (ents) => { for (const e of ents) changes.push({ id: newId(), before: null, after: e }); };
@@ -304,7 +307,7 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
   for (const { key, c, rem, st, hadLabel } of redraw) {
     const cats = new Set(rem.map((x) => planCat(doc.items.get(x.id).e)));
     const cable = rowOf(c.pano, c.devre)?.cable || (cats.size === 1 ? circuitDefaults([...cats][0]) : newCircuitDefaults(cats)).cable;
-    add(routeEntities(key, circuitRoute(st, rem, ortho, angle), { label: hadLabel, cable, textHeight, avoid }));
+    add(routeEntities(key, circuitRoute(st, rem, ortho, angle), { label: hadLabel, cable, textHeight: oldH.get(key) || textHeight, avoid }));
     redrawn.push(key);
   }
   // yeni devrelerin güzergâhı
@@ -313,7 +316,7 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
     const key = circuitKey(pano, c.no);
     const rp = circuitRoute(start, c.items, ortho, angle);
     const cable = circuitCable(rowOf(pano, c.no), c.cat);
-    const ents = routeEntities(key, rp, { label, cable, textHeight, avoid });
+    const ents = routeEntities(key, rp, { label, cable, textHeight: oldH.get(key) || textHeight, avoid });
     add(ents);
     routes.push({ key, no: c.no, length: ents.length ? polyLength(rp) : 0, cable });
   }

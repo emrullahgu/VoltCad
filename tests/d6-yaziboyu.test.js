@@ -77,3 +77,33 @@ test('TEXTSIZE var olan DWG üzerine yerinde yazılır (R2000, R2018); öteki ba
     }
   }
 });
+
+// ---- Yakınlaştırmadan bağımsız boy ----
+const { registry: REG, setHost: SETH } = await import('../src/ext-api.js');
+await import('../src/ext/lightning.js'); await import('../src/ext/pvelec.js');
+const HARM = await import('../src/ext/harmonics.js');
+const { readFileSync: RFS } = await import('node:fs');
+const planDoc = () => { const d = new CadDocument(); d.units = 4; d.addLayer('DUVAR', '#ffffff'); d.addEntities('plan', [[0, 0, 12000, 0], [12000, 0, 12000, 10000]].map(([a, b, c, e]) => ({ type: 'LINE', layer: 'DUVAR', colorIndex: 256, startPoint: { x: a, y: b, z: 0 }, endPoint: { x: c, y: e, z: 0 } }))); return d; };
+// 12 × 10 m plan 1:50 → 2,5 mm × 50 = 125 mm
+const edOf = (doc, zoom, textHeight) => { const app = { textHeight, message() {} }; const ed = { app, doc, defaultTextHeight: () => textHeight || 16 / zoom, tol: (px) => px / zoom, setPrompt() {}, finishTool(m) { ed.msg = m; } };
+  SETH({ app, editor: ed, doc, modelDoc: doc, project: () => ed.P ??= { list: [], ext: {} }, saveProject() {}, renderLayers() {}, toast() {} }); return ed; };
+
+test('yakalama çubuğu ve FV tek hat simgesi iki ayrı yakınlaştırmada aynı boyda; TEXTSIZE verilmişse o', () => {
+  const rod = (zoom, th) => { const d = planDoc(), ed = edOf(d, zoom, th), tool = REG.tools.lps_rodplace(ed); tool.onValue('3'); tool.onPoint([1000, 1000]); return [...d.items.values()].find((i) => i.e.type === 'INSERT').e.xScale; };
+  assert.deepEqual([rod(0.05), rod(5)], [250, 250]); assert.equal(rod(5, 40), 80);
+  const pv = (zoom, th) => REG.tools.pvsldplace(edOf(planDoc(), zoom, th)).s;
+  assert.deepEqual([pv(0.05), pv(5)], [781.25, 781.25]); assert.equal(pv(5, 16), 100); // 125 / 0,16; 16 / 0,16
+  assert.equal(REG.tools.pvsldplace(edOf(new CadDocument(), 4)).s, 10, 'boş çizimde görünüm: 40 px');
+});
+
+test('hesap notu, güzergâh etiketi, harmonik ve sayım tablosu: aynı kural (kaynakta zoom boyu kalmadı)', async () => {
+  const { noteHeight } = await import('../src/schemsize.js');
+  assert.deepEqual([noteHeight(edOf(planDoc(), 0.05)), noteHeight(edOf(planDoc(), 5)), noteHeight(edOf(planDoc(), 5, 40)), noteHeight(edOf(new CadDocument(), 4))], [125, 125, 40, 4]);
+  const d = planDoc(); d.addLayer('E-HARMONIK', '#ffffff'); d.addEntities('h', [{ type: 'LINE', layer: 'E-HARMONIK', colorIndex: 256, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 9e5, y: 0, z: 0 } }]);
+  assert.equal(noteHeight(edOf(d, 5)), 125, 'önceki tablo plan boyutunu büyütmez');
+  for (const f of ['ui/calc-panel.js', 'ext/harmonics.js', 'ext/count.js', 'ext/autocircuit.js', 'ext/lightning.js']) {
+    const s = RFS(new URL('../src/' + f, import.meta.url), 'utf8'); assert.match(s, /noteHeight\(/, f); assert.doesNotMatch(s, /defaultTextHeight/, f);
+  }
+  const m = RFS(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(m, /textHeight: app\.textHeight \|\| oldH \|\| noteHeight\(editor, doc\)/); assert.match(m, /const th = noteHeight\(editor, doc\);/);
+});

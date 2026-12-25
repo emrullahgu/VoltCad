@@ -59,7 +59,7 @@ import { outLangRow } from './ui/outlang-row.js';
 import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
 import { undoKey, redoKey } from './cmdundo.js';
-import { planTextHeight } from './schemsize.js';
+import { planTextHeight, noteHeight } from './schemsize.js';
 import { isLispLine, giveLispPoint } from './cmdline/lispline.js';
 import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
 import { addLayout } from './layout/list.js';
@@ -1501,6 +1501,7 @@ app.circuitAssign = async () => {
   }
   const key = circuitKey(res.pano, res.devre);
   if (res.route) {
+    let oldH = 0;
     if (pid != null) {
       const pb = doc.items.get(pid).e, pe = structuredClone(pb);
       tagPanel(doc, pe, res.pano);
@@ -1510,13 +1511,13 @@ app.circuitAssign = async () => {
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
     const pnames = panelNames(doc, [res.pano, ...panelProject.list.map((p) => p.name)]), labels = routeLabels(doc, pnames);
-    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) ch.push({ id, before: structuredClone(e), after: null }); }
+    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) { ch.push({ id, before: structuredClone(e), after: null }); if (e.type === 'TEXT') oldH ||= e.textHeight; } } // yenilenen etiket boyunu korur
     const all = collectCircuits(doc).circuits.get(key);
     const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => insXY(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);
     if (!doc.layers.has(LINYE_LAYER)) doc.addLayer(LINYE_LAYER, '#ff5050');
     const pr = panelByName(res.pano), row = pr?.circuits.find((c) => String(c.no) === res.devre) || newCircuitDefaults(new Set([...types.values()].map((t) => t.cat)));
-    for (const after of routeEntities(key, rp, { label: res.label, cable: row?.cable, textHeight: app.textHeight || editor.defaultTextHeight() })) ch.push({ id: newEntityId(), before: null, after });
+    for (const after of routeEntities(key, rp, { label: res.label, cable: row?.cable, textHeight: app.textHeight || oldH || noteHeight(editor, doc) })) ch.push({ id: newEntityId(), before: null, after });
     toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
   }
   // çizim + pano cetveli (eski panolar dahil) tek geri alma adımında
@@ -1582,7 +1583,7 @@ async function pickRoute(i) {
         const { a, b } = best.pc;
         let ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
         if (ang > Math.PI / 2 || ang <= -Math.PI / 2) ang += Math.PI;
-        const th = app.textHeight || editor.defaultTextHeight();
+        const th = noteHeight(editor, doc);
         const mx = (a[0] + b[0]) / 2 - Math.sin(ang) * th * 0.6, my = (a[1] + b[1]) / 2 + Math.cos(ang) * th * 0.6;
         if (!doc.layers.has('E-KABLO-ETIKET')) doc.addLayer('E-KABLO-ETIKET', '#00ffff');
         const txt = `${panelData.name}/${c.no} ${c.cable} L=${fmtNumOut(c.L, 1, { group: true })} m`;

@@ -76,6 +76,8 @@ Bunlar, geçerli katman (`CLAYER`) ve geçerli renk (`CECOLOR`) çizimle birlikt
 
 PANO penceresinden plana yerleştirilen tek hat şeması, kolon şeması ve metraj tablosunun yazı yüksekliği `TEXTSIZE` verilmişse odur. Verilmemişse yakınlaştırmaya bakılmaz: kâğıtta 2,5 mm olacak boy, seçilmiş ek açıklama ölçeğinden (CANNOSCALE) ya da planı A1 kâğıda sığdıran standart ölçekten bulunur (4 m'den büyük çizimde en çok 1:50; 100 mm'den küçük çizimde, örneğin metreyle çizilip birimi mm kalmışsa, seçilmiş ölçeğe bakılmaz). Paftada yükseklik kâğıtta 2,5 mm'dir. Kullanılan yükseklik iletide yazar. Boş çizimde görünüme göre seçilir (`src/schemsize.js`).
 
+Aynı kural gerilim düşümü hesap notunda, kablo güzergâhı ve linye etiketlerinde (DEVRE, AUTODEVRE), yakalama çubuğu ve iniş iletkeni simgelerinde (YKCUBUK, YKINIS: yazı yüksekliğinin 2 katı), FV tek hat şemasında (GESSLD: sembol boyu yazı yüksekliğinin 1/0,16'sı, komutta sayı yazarak değiştirilir), harmonik sonuç tablosunda ve blok sayım tablosunda geçerlidir. Önceden çizilmiş nesneler değişmez. Yeniden çizilen linyenin etiketi, `TEXTSIZE` verilmemişse eski boyunda kalır; AUTODEVRE'nin yeniden dağıtılmayan semboller için tazelediği etiketlerde de bu geçerlidir.
+
 ## Geliştirici için
 
 Başka birimler kendi türlerinin alanlarını palet ve QSELECT'e, uygulayıcılarını MATCHPROP'a ekler:

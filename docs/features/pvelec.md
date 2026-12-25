@@ -12,7 +12,7 @@
 | Komut | Diğer adlar | İş |
 |---|---|---|
 | `GESDC` | `FVDC`, `DCKABLO`, `GESKORUMA` | DC kablo / koruma / SPD / AC çıkışı penceresi (Hesap sekmesinde de: "FV DC kablo, koruma ve SPD (IEC 62548-1)") |
-| `GESSLD` | `FVTEKHAT`, `GESTEKHAT` | Tek hat şemasını yerleştirir: sol üst köşe noktası seçilir; sayı yazmak sembol boyunu değiştirir |
+| `GESSLD` | `FVTEKHAT`, `GESTEKHAT` | Tek hat şemasını yerleştirir: sol üst köşe noktası seçilir; sayı yazmak sembol boyunu değiştirir; ilk boy çizim ölçeğinden (ya da `TEXTSIZE`'dan) bulunur |
 | `GESRAPOR` | `FVRAPOR`, `LISANSSIZRAPOR` | Lisanssız GES proje dosyası (PDF): künye alanları + elle işaretlenen kontrol listesi maddeleri |
 
 Menü: **Elektrik → Güneş enerjisi (GES)** altında "FV DC kablo, koruma ve SPD…", "FV tek hat şeması çiz…", "Lisanssız GES proje dosyası (PDF)…". Önce **STRING** ile modül, evirici, saha sıcaklıkları ve düzen (Ns × Np, MPPT, evirici sayısı) girilmelidir.
