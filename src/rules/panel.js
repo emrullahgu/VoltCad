@@ -31,7 +31,7 @@ export default {
       requirements: [{ facet: 'prop', name: 'warnMain', value: true, cardinality: 'prohibited' }],
       message: t('Ana şalter {main} A < talep akımı (Ib = {It:1} A, en yüklü faz {Imax:1} A)'),
     },
-    ...[['PNL.NOMAIN', t('Yükü birden çok panoya bölün ya da ana şalteri elle girin')], ['PNL.FEEDUNK', t('Besleme kablosunun Iz′ değerini elle girin')], ['PNL.FEEDCABLE', t('Kablo adını ya da hesap kesitini düzeltin: metraj ve tek hat adı, hesap kesiti kullanır')], ['PNL.FEEDVD', t('Besleme kablosu kesitini büyütün')], ['PNL.ICNMOT', t('Kısa devre akımını motor katkısıyla hesaplayın (KISADEVRE) ya da kesme kapasitesini büyütün')]].map(([code, fix]) => ({
+    ...[['PNL.PDATA', t('Pano alanlarındaki eksi ya da sayı olmayan değerleri düzeltin')], ['PNL.NOMAIN', t('Yükü birden çok panoya bölün ya da ana şalteri elle girin')], ['PNL.FEEDUNK', t('Besleme kablosunun Iz′ değerini elle girin')], ['PNL.FEEDCABLE', t('Kablo adını ya da hesap kesitini düzeltin: metraj ve tek hat adı, hesap kesiti kullanır')], ['PNL.FEEDVD', t('Besleme kablosu kesitini büyütün')], ['PNL.ICNMOT', t('Kısa devre akımını motor katkısıyla hesaplayın (KISADEVRE) ya da kesme kapasitesini büyütün')]].map(([code, fix]) => ({
       code, scope: 'panel', severity: PANEL_LEVEL[code].severity, clause: PANEL_LEVEL[code].clause, fix,
       check: (x) => { const q = panelLevelIssues(x.pn, x.res, nf, i18n.t, cableConflictText).find((y) => y.code === code); return q ? { message: q.text } : null; },
     })),

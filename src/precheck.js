@@ -286,6 +286,7 @@ export const CHECKS = [
         const why = u.missing ? tOut('cetvelde satırı yok') : (u.diffs || []).map((d) => `${d.field}: ${tOut('çizim')} ${d.drawing} ≠ ${tOut('cetvel')} ${d.panel ?? '—'}`).join(', ');
         out.push({ key: `unsynced|${u.pano}|${u.devre}`, message: tOut('{panel}/{no}: cetvel çizimle uyumsuz ({why})', { panel: u.pano, no: u.devre, why }), refs: { panel: u.pano, circuit: u.devre, ents: ents(u.ids || []) } });
       }
+      for (const s of A.nested || []) out.push({ key: `nested|${s.key}`, message: tOut('{key}: {n} yük sembolü blok ya da dizi içinde, gücü hesaba katılmadı', { key: s.key, n: s.n }), refs: { panel: s.pano, circuit: s.devre, ents: ents(s.ids) } });
       for (const s of A.staleRows) out.push({ key: `stale|${s.pano}|${s.no}`, message: tOut('{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})', { panel: s.pano, no: s.no, desc: s.desc || '—' }), refs: { panel: s.pano, circuit: s.no } });
       return out;
     },

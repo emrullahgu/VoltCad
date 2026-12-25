@@ -16,7 +16,7 @@
 //  - Enerjisiz baralar: pandapower pandapower/topology/graph_searches.py `unsupplied_buses` ve create_graph.py
 //    (açık anahtar kenarı keser; BSD-3-Clause, © pandapower geliştiricileri) — kaynaktan açık şalterleri geçmeden
 //    erişilemeyen her düğüm enerjisizdir; `elements_on_path` karşılığı upstreamPath.
-import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, LINYE_LAYER } from './electrical.js';
+import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, labelKey, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
@@ -255,8 +255,8 @@ export function buildNetGraph(doc, project = null, opt = {}) {
   for (const it of ents) {
     const e = it.e, r = { id: it.id, idx: it.idx, sheet: it.sheet, uid: e.uid };
     if (e.type === 'TEXT' && e.layer === LINYE_LAYER) {
-      const m = /^(\S+\/\S+)/.exec(e.text || ''); const p = e.halign || e.valign ? e.endPoint : e.startPoint;
-      if (m && p) { let a = labels.get(it.sheet); if (!a) labels.set(it.sheet, (a = [])); a.push({ key: m[1], x: p.x, y: p.y, h: +e.textHeight || 1 }); }
+      const key = labelKey(e.text); const p = e.halign || e.valign ? e.endPoint : e.startPoint;
+      if (key && p) { let a = labels.get(it.sheet); if (!a) labels.set(it.sheet, (a = [])); a.push({ key, x: p.x, y: p.y, h: +e.textHeight || 1 }); }
       continue;
     }
     if (isRoute(e)) { const pts = routePts(e); if (pts && pts.length >= 2) { routes.push({ e, ref: r, pts, tag: e._circuit || null }); for (const p of pts) grow(p[0], p[1]); } continue; }

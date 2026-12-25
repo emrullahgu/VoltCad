@@ -368,3 +368,10 @@ print(json.dumps({"err":[x.message for x in a.errors],"name":i.dxf.name,"anon":b
   assert.ok(Math.abs(r.ins[0] + 490) < 1e-6 && Math.abs(r.ins[1] - 1000) < 1e-6, JSON.stringify(r.ins));
   assert.ok(Math.abs(r.rot - 90) < 1e-9);
 });
+
+test('boşluklu pano adı: devre etiketi ilişkisi kaydet/aç sonrasında korunur', () => {
+  const doc = new CadDocument(); doc.addLayer('E-LINYE', '#ff5050');
+  const p = { x: 0, y: 5, z: 0 };
+  doc.addEntities('x', [{ type: 'TEXT', layer: 'E-LINYE', colorIndex: 256, text: 'Zemin Kat/3  NYM 3x2,5', _circuitLabel: 'Zemin Kat/3', startPoint: p, endPoint: p, textHeight: 2, rotation: 0, xScale: 1, halign: 0, valign: 0 }]);
+  assert.equal(ents(reload(writeDxf2004(doc))).find((e) => e.type === 'TEXT')._circuitLabel, 'Zemin Kat/3');
+});

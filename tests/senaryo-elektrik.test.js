@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
-import { ensureAttdefs, setAttr, collectCircuits, syncPanel, parsePowerW, powerText, routeLengths, LINYE_LAYER } from '../src/electrical.js';
+import { ensureAttdefs, setAttr, collectCircuits, syncPanel, parsePowerW, powerText, routeLengths, circuitOfRoute, labelKey, nestedCircuits, LINYE_LAYER } from '../src/electrical.js';
 import { newPanel, computeProject, computePanel, rowIssues, panelCsv, panelEntities, riserEntities, balancePhases, sizeCircuits, cableName } from '../src/panel.js';
 import { commitWithPanels, auditInstallation } from '../src/autocircuit.js';
 import { parseCableText, stripParallel, withSection, setSection, cableConflicts, applyCableText, materialOf } from '../src/cabletext.js';
@@ -21,7 +21,8 @@ import { costQuantities } from '../src/boqcost.js';
 import { electricalReport } from '../src/elreport.js';
 import { setLang, getLang, setOutLang, addCatalog } from '../src/i18n.js';
 import { evaluate } from '../src/rules.js';
-import { panelLevelIssues } from '../src/rules/panel-level.js';
+import { createRectArray } from '../src/arrays.js';
+import { panelLevelIssues, panelDataProblem } from '../src/rules/panel-level.js';
 import { rowReportFinding } from '../src/rules/report.js';
 import { encodeVcad, decodeVcad } from '../src/vcadfile.js';
 import { applyCable } from '../src/catalog.js';
@@ -421,4 +422,59 @@ test('katalog metrajı paralel kabloyu n·L sayar', () => {
   const rows = resolveSource('bom').rows({ doc: new CadDocument(), project: { list: [pn] } }, { options: { panels: true } });
   assert.equal(rows.find((r) => r.catalogId === 'K')?.qty, 60); assert.equal(rows.find((r) => r.catalogId === 'F')?.qty, 30);
   assert.ok(catalogLinks([pn]).has('Kablolar|NYY 5x120'));
+});
+
+// ---------------------------------------------------------------- üçüncü inceleme
+test('pano alanındaki eksi / sayı olmayan değer küçük sonucu "Uygun" göstermez', () => {
+  const kod = (ch, fch = {}) => {
+    const p = { ...newPanel(), name: 'A', Ze: 0.2, ...ch }; p.feeder = { ...p.feeder, ...fch };
+    return evaluate({ doc: null, project: { list: [p] } }, { packs: ['panel'] }).findings.filter((x) => x.code === 'PNL.PDATA').map((x) => x.message);
+  };
+  assert.deepEqual(kod({}), []); assert.deepEqual(kod({ ks: '', limitTotal: '', Ze: '', x: '' }), [], 'boş alan varsayılandır');
+  for (const ch of [{ ks: -0.5 }, { ks: 0 }, { ks: '0,7' }, { Ze: -1 }, { mainIn: -10 }, { limitTotal: -1 }, { ambient: 'a' }]) assert.equal(kod(ch).length, 1, JSON.stringify(ch));
+  for (const ch of [{ L: -30 }, { L: '30,5' }, { S: -16 }, { n: 2.6 }]) assert.equal(kod({}, ch).length, 1, JSON.stringify(ch));
+  assert.match(kod({ ks: -0.5 })[0], /ks = -0,5/);
+  assert.equal(panelDataProblem({ feeder: { L: -1 } }, false), '', 'tali panonun beslemesi üst pano satırında denetlenir');
+  // satır: kesirli paralel sayısı (2,6 → 3 kablo sayılırdı) ve bilinmeyen eğri (K: 8–14·In, B gibi 5·In alınırdı)
+  const p = newPanel();
+  for (const ch of [{ n: 2.6 }, { curve: 'K' }]) { const q = { ...p, circuits: [{ ...p.circuits[0], ...ch }] }; assert.ok(rowIssues(q, computePanel(q).rows[0]).some((i) => i.kind === 'data'), JSON.stringify(ch)); }
+});
+
+test('GUC boş bırakılmış sembol 0 W sayılmaz: P korunur, bildirilir', () => {
+  const doc = new CadDocument(), pn = { ...newPanel(), name: 'D1', circuits: [{ no: '1', desc: '', phase: 'L1', P: 1.5, L: 5, cos: 0.9, S: 2.5, cable: 'NYM 3x2,5' }] };
+  const add = (id, no, W) => ({ id, before: null, after: ins(doc, 'VC_PRIZ_TOPRAKLI', 0, no, W) });
+  doc.commit('x', [add('a', '1', '300'), add('b', '1', ''), add('c', '2', '600'), add('d', '2', ' ')]);
+  const r = syncPanel(pn, doc, 0.001);
+  assert.equal(pn.circuits[0].P, 1.5); assert.equal(pn.circuits[1].P, 0.6, 'yeni satır: okunabilenlerin toplamı');
+  assert.equal(r.changes.filter((s) => /boş ya da okunamadı/.test(s)).length, 2);
+  assert.deepEqual(auditInstallation(doc, { list: [pn] }).unsynced, [], 'aktarılamayan P güncel değil diye yazılmaz');
+});
+
+test('ilişkili dizi içindeki yükler: P sessizce küçülmez, denetimde yazılır, parçalanınca sayılır', () => {
+  const doc = new CadDocument(), pn = { ...newPanel(), name: 'D1', circuits: [] };
+  doc.commit('x', ['a', 'b', 'c'].map((id, i) => ({ id, before: null, after: ins(doc, 'VC_PRIZ_TOPRAKLI', i * 1000, '1', '300') })));
+  syncPanel(pn, doc, 0.001); assert.equal(pn.circuits[0].P, 0.9);
+  createRectArray(doc, ['a', 'b'], { rows: 2, cols: 3, rowSpacing: 1000, colSpacing: 3000, angle: 0 }, { assoc: true });
+  const r = syncPanel(pn, doc, 0.001);
+  assert.equal(pn.circuits[0].P, 0.9, 'çizimde 13 priz var; 0,3 kW yazılmaz'); assert.ok(r.changes.some((s) => /12 sembol blok ya da ilişkili dizi/.test(s)));
+  assert.equal(auditInstallation(doc, { list: [pn] }).nested[0].n, 12);
+  doc.undo(); assert.equal(nestedCircuits(doc).size, 0); syncPanel(pn, doc, 0.001); assert.equal(pn.circuits[0].P, 0.9);
+  // dış referanstaki semboller başka çizimindir
+  doc.blocks.set('ALT', { name: 'ALT', _xref: { path: 'alt.dxf' }, basePoint: { x: 0, y: 0 }, entities: [structuredClone(doc.items.get('a').e)] });
+  doc.commit('y', [{ id: 'z', before: null, after: { type: 'INSERT', layer: '0', name: 'ALT', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, rotation: 0 } }]);
+  assert.equal(nestedCircuits(doc).size, 0);
+});
+
+test('güzergâh etiketi: pano adında boşluk; çok nesneli çizimde etiketler bir kez taranır', () => {
+  assert.equal(labelKey('Zemin Kat/3  NYM 3x2,5'), 'Zemin Kat/3'); assert.equal(labelKey('TP-1/3 NYM 3x1,5'), 'TP-1/3'); assert.equal(labelKey('Zemin Kat/3'), 'Zemin Kat/3'); assert.equal(labelKey('açıklama'), null);
+  const doc = new CadDocument(), ch = [], N = 400;
+  for (let i = 0; i < N; i++) {
+    ch.push({ id: `r${i}`, before: null, after: { type: 'LWPOLYLINE', layer: LINYE_LAYER, flag: 0, vertices: [{ x: 0, y: i * 500 }, { x: 3000 + i, y: i * 500 }] } });
+    ch.push({ id: `t${i}`, before: null, after: { type: 'TEXT', layer: LINYE_LAYER, text: `Zemin Kat/${i}  NYM 3x2,5`, startPoint: { x: 900, y: i * 500 + 40 }, endPoint: { x: 900, y: i * 500 + 40 }, textHeight: 100, rotation: 0 } });
+  }
+  doc.commit('x', ch);
+  let okuma = 0; const items = doc.items, get = items.get; items.get = function (k) { okuma++; return get.call(this, k); };
+  const L = routeLengths(doc); items.get = get;
+  assert.equal(L.size, N); near(L.get('Zemin Kat/7'), 3007, 1e-9); assert.equal(circuitOfRoute(doc, doc.items.get('r7').e), 'Zemin Kat/7');
+  assert.ok(okuma <= 5 * ch.length, `her güzergâh bütün çizimi taramaz (${okuma})`);
 });

@@ -21,13 +21,16 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 ## Sonuç verilmeyen durumlar
 
 - Aynı adlı iki pano varsa proje hesabı, metraj ve rapor yapılmaz; hangi adın yinelendiği yazılır. Kural denetimi diğer panoları denetler.
-- Sayı olmayan güç ya da uzunluk, 0–1 dışında cos φ, seçilmemiş faz, girilmemiş kesit, eksi değer ve uygun anma akımı bulunmayan akım "Uygun" sayılmaz (`PNL.DATA`). Hat boyu 0 ise gerilim düşümü ve otomatik kesme denetlenmedi uyarısı verilir (`PNL.LEN`).
+- Sayı olmayan güç ya da uzunluk, 0–1 dışında cos φ, seçilmemiş faz, girilmemiş kesit, eksi değer ve uygun anma akımı bulunmayan akım "Uygun" sayılmaz (`PNL.DATA`). Kesirli paralel sayısı ile B, C, D dışındaki açma eğrisi de reddedilir. Hat boyu 0 ise gerilim düşümü ve otomatik kesme denetlenmedi uyarısı verilir (`PNL.LEN`).
+- Pano alanlarında eksi ya da sayı olmayan değer (ks, U, Ze, In, sınırlar, kök panonun besleme L / S / n) `PNL.PDATA` hatasıdır; pano penceresi ve rapor hangi alanın düzeltileceğini yazar. Boş alan varsayılan demektir.
 
 ## Çizimden aktarım (DEVRE ve "Çizimden güncelle")
 
-- GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Okunamayan güç 0 sayılmaz; devrenin gücü değiştirilmez ve bildirilir.
+- GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Boş ya da okunamayan güç 0 sayılmaz; devrenin gücü değiştirilmez ve bildirilir (yeni devrede okunabilenlerin toplamı yazılır).
 - Güzergâh boyuna yay parçaları gerçek uzunluğuyla girer.
 - Üç fazlı priz içeren yeni devre 3F ve 5 damarlı açılır. Yeni tek fazlı devre en az yüklü faza yazılır.
+- Blok ya da ilişkili dizi (ARRAYRECT, birden çok nesne) içindeki sembollerin gücü okunmaz. Bu devrenin P değeri değiştirilmez; aktarım iletisi ve TESISATDENETIM devreyi ve sembol sayısını yazar. EXPLODE sonrası yeniden aktarın. Tek sembolün dizisi (MINSERT) ise adediyle sayılır.
+- Başka programda kaydedilmiş çizimde güzergâh, üzerindeki etiketten tanınır (`TP-1/3`). Pano adında boşluk olabilir (`Zemin Kat/3  NYM 3x2,5`).
 - Sembolü silinen ya da başka devreye taşınan satır silinmez, bildirilir.
 - Sembol güçleri DEVRE ve AUTODEVRE pencerelerine aynı okumayla gelir; GUC en çok iki ondalıkla yazılır.
 - DEVRE ataması ile pano cetveli tek geri alma adımıdır. Sembolün eski panosu da güncellenir.

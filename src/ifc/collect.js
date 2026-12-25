@@ -14,7 +14,7 @@
 //
 // Koordinat: IFC metre = (çizim − öteleme) · s; s = çizim birimi başına metre (ya da içe aktarılmış IFC modelinin
 // yerleşiminin tersi, federasyon). Z kat tabanına göredir (kat kotu ayrıca IfcBuildingStorey yerleşimindedir).
-import { symbolInfo, getAttr, parsePowerW, LINYE_LAYER, circuitOfRoute } from '../electrical.js';
+import { symbolInfo, getAttr, parsePowerW, LINYE_LAYER, circuitOfRoute, routeLabels } from '../electrical.js';
 import { effectiveBlockName, getTag } from '../devtag.js';
 import { parseCable, estimateCableOd, normTray, isTrayPathType, TRAY_KEY } from '../tray3d.js';
 import { pathOfEntity, sweepProfile, getElevation } from '../model3d.js';
@@ -347,12 +347,13 @@ export function collectExport(doc, o = {}) {
 
   // ---- kablolar (linye güzergâhları)
   if (inc.cables) {
+    const labels = routeLabels(doc);
     for (const id of order) {
       const e = doc.items.get(id)?.e;
       if (!e || !(e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'LINE')) continue;
       if (e.layer !== LINYE_LAYER && !e._circuit) continue;
       if (onlyVisible && layerHidden(e.layer)) { skipped.hidden++; continue; }
-      const ck = circuitOfRoute(doc, e);
+      const ck = circuitOfRoute(doc, e, labels);
       const pa = pathOfEntity(e, { segments: 16 });
       if (!pa || pa.pts.length < 2) { skipped.badGeometry++; continue; }
       let pts = pa.pts.map((p) => X(xf, p));

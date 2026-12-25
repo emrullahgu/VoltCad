@@ -16,7 +16,7 @@ import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
@@ -1458,7 +1458,8 @@ app.circuitAssign = async () => {
       } catch { return; }
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
-    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && (e.text || '').split(/\s/)[0] === key))) ch.push({ id, before: structuredClone(e), after: null }); }
+    const labels = routeLabels(doc);
+    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text) === key))) ch.push({ id, before: structuredClone(e), after: null }); }
     const all = collectCircuits(doc).circuits.get(key);
     const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => { const e = doc.items.get(id).e; return [e.insertionPoint.x, e.insertionPoint.y]; })].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);

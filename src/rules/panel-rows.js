@@ -24,6 +24,8 @@ export function rowDataProblem({ pn, row }) {
   if (+row.P < 0 || +row.L < 0) return t('eksi güç ya da uzunluk');
   if (row.cos != null && row.cos !== '' && !(+row.cos > 0 && +row.cos <= 1)) return t('cos φ 0 ile 1 arasında olmalı');
   if (row.I != null && !row.busway && !(+row.S > 0)) return t('kesit girilmemiş');
+  if (row.n !== '' && row.n != null && !(+row.n >= 0 && Number.isInteger(+row.n))) return t('paralel kablo sayısı tam sayı olmalı');
+  if (row.curve && !['B', 'C', 'D'].includes(row.curve)) return t('{egri} eğrisi için açma sınırı tanımlı değil; B, C ya da D seçin', { egri: row.curve });
   if (row.I > 0 && !row.InUsed) return t('Ib için uygun anma akımı yok; devreyi bölün');
   return null;
 }

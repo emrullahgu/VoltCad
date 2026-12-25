@@ -31,6 +31,7 @@ export function electricalAudit(doc, project, input = {}) {
   const assumptions = [t('Cetvel boyları çizimle {k} m/birim çarpanıyla karşılaştırıldı (INSUNITS); güzergâh payı ve düşey pay pano alanından', { k: unitM })];
   const warnings = [];
   if (!(project?.list || []).length) warnings.push(t('Pano projesi yok: cetvel denetimleri yapılamadı'));
+  for (const s of a.nested) warnings.push(t('{key} — {n} sembol; gücü cetvele aktarılmaz. EXPLODE ile parçalayın', { key: s.key, n: s.n }));
   if (a.error) warnings.push(t('Pano hesabı yapılamadı: {msg}', { msg: a.error }));
   if (want.has('unassigned') && a.unassigned.ids.length) rows.push({ section: 'unassigned', count: a.unassigned.count, text: t('{n} yük sembolü bir devreye atanmamış', { n: a.unassigned.count }), ...U(a.unassigned.ids) });
   if (want.has('unknown_panels')) for (const p of a.unknownPanels) rows.push({ section: 'unknown_panels', panel: p.pano, text: t('"{name}" pano projesinde yok ({loads} yük, {panels} pano sembolü)', { name: p.pano, loads: p.loads, panels: p.panels }), circuits: p.devre.slice(0, 50), ...U(p.ids) });

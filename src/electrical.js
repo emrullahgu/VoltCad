@@ -7,7 +7,8 @@
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { polyLength as polyLen } from './gripedit.js';
 import { withSection } from './cabletext.js';
-import { t } from './i18n.js';
+import { blockEntities, insertCount, visState } from './count.js';
+import { t, fmtNum } from './i18n.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 
 export const ATTR_TAGS = ['PANO', 'DEVRE', 'GUC'];
@@ -101,6 +102,37 @@ export const powerText = (W) => String(+(+W).toFixed(2));
 
 export const circuitKey = (pano, devre) => `${pano}/${devre}`;
 
+/**
+ * Blok ya da ilişkili dizi içinde kalmış atanmış yük sembolleri: 'PANO/DEVRE' → {pano, devre, n, ids: üst eklemeler}.
+ * Güçleri devreye katılmaz (dizi / blok parçalanınca katılır); bu yüzden devrenin P değeri eksik sayılır ve bildirilir. Dış referanslar başka çizimdir, bakılmaz.
+ */
+export function nestedCircuits(doc) {
+  const out = new Map(), memo = new Map(), none = new Map();
+  const inside = (e, stack) => { // bir eklemenin içindekiler: anahtar → adet
+    const b = doc.blocks.get(e.name);
+    if (!b || b._xref || b.xrefPath || stack.includes(e.name)) return none;
+    const mk = `${e.name}\n${visState(b, e)?.name ?? ''}`;
+    if (memo.has(mk)) return memo.get(mk);
+    const m = new Map(), put = (k, n) => m.set(k, (m.get(k) || 0) + n);
+    for (const x of blockEntities(b, e)) {
+      if (x?.type !== 'INSERT') continue;
+      const n = insertCount(x);
+      if (isLoadSymbol(x)) { const p = getAttr(x, 'PANO'), d = getAttr(x, 'DEVRE'); if (p && d) put(JSON.stringify([p, d]), n); } else for (const [k, v] of inside(x, [...stack, e.name])) put(k, v * n);
+    }
+    memo.set(mk, m);
+    return m;
+  };
+  for (const id of doc.order) {
+    const e = doc.items.get(id)?.e;
+    if (e?.type !== 'INSERT' || isLoadSymbol(e)) continue;
+    for (const [k, v] of inside(e, [])) {
+      const [pano, devre] = JSON.parse(k), key = circuitKey(pano, devre), r = out.get(key) || { key, pano, devre, n: 0, ids: [] };
+      r.n += v * insertCount(e); r.ids.push(id); out.set(key, r);
+    }
+  }
+  return out;
+}
+
 /** Çizimdeki atanmış yük sembolleri: 'PANO/DEVRE' → {pano, devre, ids, W, types: Map(label → adet), pts} */
 export function collectCircuits(doc) {
   const m = new Map();
@@ -113,7 +145,7 @@ export function collectCircuits(doc) {
     const k = circuitKey(pano, devre);
     const c = m.get(k) || { pano, devre, ids: [], W: 0, types: new Map(), cats: new Set(), pts: [], keys: new Set(), badPower: 0 };
     const n = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
-    const guc = getAttr(e, 'GUC'), W = guc == null || guc.trim() === '' ? 0 : parsePowerW(guc);
+    const guc = getAttr(e, 'GUC'), W = parsePowerW(guc); // boş güç de okunamamıştır: 0 sayılsaydı devrenin gücü eksik çıkardı
     c.ids.push(id); c.W += (W ?? 0) * n; if (W == null) c.badPower += n;
     const t = typeKey(e); c.types.set(t.label, (c.types.get(t.label) || 0) + n); c.cats.add(t.cat); c.keys.add(t.key);
     c.pts.push([e.insertionPoint.x, e.insertionPoint.y]);
@@ -157,38 +189,50 @@ export function routePoints(start, pts, ortho = true) {
 }
 export const polyLength = (pts) => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
 
+/** Etiket yazısındaki 'PANO/DEVRE' anahtarı ya da null. Pano adında boşluk olabilir ("Zemin Kat/3  NYM 3x2,5"): etiketi yazan kod kablo adını iki boşlukla ayırır */
+export function labelKey(text) {
+  const s = String(text ?? '');
+  return (/^(\S+\/\S+)/.exec(s) || /^(\S.*?\/\S+)(?=\s{2}|\s*$)/.exec(s))?.[1] ?? null;
+}
+/** Devre etiketleri: çok güzergâhlı taramada bir kez toplanır, circuitOfRoute'a verilir (yoksa her güzergâh bütün çizimi tarar) */
+export function routeLabels(doc) {
+  const out = [];
+  for (const id of doc.order) {
+    const t = doc.items.get(id)?.e;
+    if (t?.type !== 'TEXT' || t.layer !== LINYE_LAYER) continue;
+    const key = labelKey(t.text), p = t.halign || t.valign ? t.endPoint : t.startPoint;
+    if (key && p) out.push({ t, key, p });
+  }
+  return out;
+}
+
 /** Çizimdeki linye güzergâh uzunlukları (çizim birimi): 'PANO/DEVRE' → uzunluk */
 /**
  * DWG/DXF'ten okunan çizimde _circuit bilgisi yoktur: E-LINYE katmanındaki polyline, üzerindeki
  * 'PANO/DEVRE' etiket yazısıyla (yazı yüksekliğinin 1,5 katı mesafe içinde) yeniden ilişkilendirilir.
  */
-export function circuitOfRoute(doc, e) {
+export function circuitOfRoute(doc, e, labels = null) {
   if (e._circuit) return e._circuit;
   if (e.layer !== LINYE_LAYER) return null;
   const v = e.vertices || [];
   let best = null, bd = Infinity;
-  for (const id of doc.order) {
-    const t = doc.items.get(id)?.e;
-    if (!t || t.type !== 'TEXT' || t.layer !== LINYE_LAYER) continue;
-    const m = /^(\S+\/\S+)/.exec(t.text || '');
-    if (!m) continue;
-    const p = t.halign || t.valign ? t.endPoint : t.startPoint;
+  for (const { t, key, p } of labels || routeLabels(doc)) {
     for (let i = 1; i < v.length; i++) {
       const ax = v[i - 1].x, ay = v[i - 1].y, dx = v[i].x - ax, dy = v[i].y - ay, L = dx * dx + dy * dy;
       const u = L ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / L)) : 0;
       const d = Math.hypot(ax + dx * u - p.x, ay + dy * u - p.y);
-      if (d < bd) { bd = d; best = { key: m[1], h: t.textHeight || 1 }; }
+      if (d < bd) { bd = d; best = { key, h: t.textHeight || 1 }; }
     }
   }
   return best && bd <= best.h * 1.5 ? best.key : null;
 }
 
 export function routeLengths(doc) {
-  const m = new Map();
+  const m = new Map(), labels = routeLabels(doc);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (!e || e.type !== 'LWPOLYLINE') continue;
-    const key = circuitOfRoute(doc, e);
+    const key = circuitOfRoute(doc, e, labels);
     if (!key) continue;
     m.set(key, (m.get(key) || 0) + polyLen(e)); // yay parçaları (bulge) gerçek uzunluğuyla
   }
@@ -211,6 +255,9 @@ export function lightestPhase(pn) {
   return Object.keys(s).sort((a, b) => s[a] - s[b])[0];
 }
 
+/** 'devre: n sembol blok / dizi içinde' bildirimi */
+export const nestedText = (no, n) => t('{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)', { no, n });
+
 /**
  * Çizimden pano cetveline aktarım.
  * - Sembolü olan her devre için P = ΣGUC, açıklama = içerik özeti (elle değiştirilmişse korunur), faz/kablo korunur
@@ -221,7 +268,7 @@ export function lightestPhase(pn) {
  */
 export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false } = {}) {
   const { circuits } = collectCircuits(doc);
-  const routes = routeLengths(doc);
+  const routes = routeLengths(doc), nested = nestedCircuits(doc);
   const changes = [], added = [];
   for (const c of circuits.values()) {
     if (c.pano !== pn.name) continue;
@@ -234,18 +281,24 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     }
     const summary = [...c.types].map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', ');
     const P = +(c.W / 1000).toFixed(3);
-    if (c.badPower) changes.push(t('{no}: {n} sembolün gücü okunamadı, P değiştirilmedi', { no: row.no, n: c.badPower }));
-    else if (+row.P !== P) { changes.push(`${row.no}: P ${row.P} → ${P} kW`); row.P = P; }
+    const inBlk = nested.get(circuitKey(pn.name, c.devre))?.n || 0;
+    if (c.badPower || inBlk) {
+      if (added.includes(row.no)) row.P = P; // yeni satır: okunabilenlerin toplamı
+      if (inBlk) changes.push(nestedText(row.no, inBlk));
+      if (c.badPower) changes.push(t('{no}: {n} sembolün gücü boş ya da okunamadı, P = {P} kW bırakıldı', { no: row.no, n: c.badPower, P: fmtNum(+row.P || 0, 3) }));
+    }
+    else if (+row.P !== P) { changes.push(`${row.no}: P ${fmtNum(+row.P || 0)} → ${fmtNum(P)} kW`); row.P = P; }
     if (!row.desc || row.desc === row._autoDesc) { row.desc = summary; }
     row._autoDesc = summary;
     const r = routes.get(circuitKey(pn.name, c.devre));
     if (r) {
       const L = +((r * unitM) * (1 + extraPct / 100) + vertical).toFixed(1);
-      if (+row.L !== L) { changes.push(`${row.no}: L ${row.L} → ${L} m`); row.L = L; }
+      if (+row.L !== L) { changes.push(`${row.no}: L ${fmtNum(+row.L || 0)} → ${fmtNum(L)} m`); row.L = L; }
     }
   }
   // sembolü kalmamış (silinmiş, geri alınmış, başka devreye taşınmış) satırlar: silinmez, bildirilir
-  const stale = pn.circuits.filter((r) => r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no))).map((r) => String(r.no));
+  for (const [k, q] of nested) if (q.pano === pn.name && !circuits.has(k)) changes.push(nestedText(q.devre, q.n));
+  const stale = pn.circuits.filter((r) => r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no)) && !nested.has(circuitKey(pn.name, r.no))).map((r) => String(r.no));
   if (stale.length) changes.push(t('Çizimde sembolü kalmayan devreler: {list}', { list: stale.join(', ') }));
   pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
   return { changes, added, stale };
