@@ -14,7 +14,8 @@
 //    (kullanıcı değeri, standart üst sınır 250 mA), cihaz başına bus akımı (≤ 2 mA) ve bus kablosu gerilim düşümü (≤ 2 V).
 //    Madde numaraları kullanıcının lisanslı IEC 62386-101 / -102 nüshasıyla doğrulanmalıdır.
 import { illuminanceAt, measureSpec } from './illum.js';
-import { deflateSync, inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { deflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { inflateLimited, INFLATE_LIMITS } from '../inflatesafe.js';
 import { numLocale, t } from '../i18n.js';
 
 // ------------------------------------------------------------------ sabitler
@@ -261,7 +262,9 @@ export function lumFingerprint(e) {
 export function typesFingerprint(store) {
   const S = store || {};
   const types = (S.types || []).map((t) => ({ id: t.id, hash: t.hash, phi: t.phi ?? '', lampSet: t.lampSet ?? 0, Hm: t.Hm ?? '', c0: t.c0 ?? 0, emitL: t.emitL ?? '', emitW: t.emitW ?? '' }));
-  return hashStr(JSON.stringify({ types, blockMap: S.blockMap || {}, defType: S.params?.defType ?? '' }));
+  // e: dosyadan okunan ışık yayan alanın doğrultu kuralı (phfile.js emitDims) — eski kuralla hesaplanmış sonuç bayat sayılır
+  const e = types.some((t) => t.emitL === '' || t.emitW === '') ? { e: 2 } : {};
+  return hashStr(JSON.stringify({ ...e, types, blockMap: S.blockMap || {}, defType: S.params?.defType ?? '' }));
 }
 
 /** Bayatlık nedenleri (Türkçe) */
@@ -270,7 +273,7 @@ export const STALE_TR = { deleted: t('armatür silindi'), changed: t('armatür t
 /**
  * Çalışmanın bayatlığını denetler.
  * @param {object} study {lums: [{uid, fp}], excluded?: uid[], typesFp, perGroup?, paramsDirty?}
- * @param {{lookup: (uid) => entity|null, inside?: string[] (alandaki güncel armatür UID'leri), typesFp?: string}} ctx
+ * @param {{lookup: (uid) => entity|null, fingerprint?: (e) => string, inside?: string[] (alandaki güncel armatür UID'leri), typesFp?: string}} ctx
  * @returns {{stale: boolean, reasons: {kind, uid?}[], counts: {deleted, changed, added, types, params, missing}}}
  */
 export function checkStale(study, ctx = {}) {
@@ -282,7 +285,9 @@ export function checkStale(study, ctx = {}) {
     known.add(L.uid);
     const e = ctx.lookup ? ctx.lookup(L.uid) : null;
     if (!e) { push('deleted', L.uid); continue; }
-    if (lumFingerprint(e) !== L.fp) push('changed', L.uid);
+    // '|' sonrası: kapsayıcı blok / dizi içeriği (ext/scenes.js); içeriksiz eski kayıtta yalnız ekleme karşılaştırılır
+    const fp = (ctx.fingerprint || lumFingerprint)(e);
+    if ((L.fp.includes('|') ? fp : fp.split('|')[0]) !== L.fp) push('changed', L.uid);
   }
   for (const u of study?.excluded || []) known.add(u);
   for (const u of ctx.inside || []) if (!known.has(u)) push('added', u);
@@ -335,10 +340,11 @@ export function encodeF32(arr) {
   const a = arr instanceof Float32Array ? arr : Float32Array.from(arr || []);
   return b64(deflateSync(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), { level: 6 }));
 }
+const capOf = (n, size) => (n != null ? Math.min(n * size, INFLATE_LIMITS.field) : INFLATE_LIMITS.field); // uzunluk biliniyorsa fazlası açılmaz
 /** encodeF32 çıktısı → Float32Array (n verilirse uzunluk denetlenir; bozuksa null) */
 export function decodeF32(s, n = null) {
   try {
-    const u = inflateSync(unb64(s));
+    const u = inflateLimited(unb64(s), capOf(n, 4));
     if (u.byteLength % 4) return null;
     const out = new Float32Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength));
     if (n != null && out.length !== n) return null;
@@ -347,7 +353,7 @@ export function decodeF32(s, n = null) {
 }
 export function encodeU8(arr) { return b64(deflateSync(arr instanceof Uint8Array ? arr : Uint8Array.from(arr || []), { level: 6 })); }
 export function decodeU8(s, n = null) {
-  try { const u = inflateSync(unb64(s)); return n != null && u.length !== n ? null : new Uint8Array(u); } catch { return null; }
+  try { const u = inflateLimited(unb64(s), capOf(n, 1)); return n != null && u.length !== n ? null : new Uint8Array(u); } catch { return null; }
 }
 
 /** Boş durum */

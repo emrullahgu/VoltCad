@@ -17,6 +17,12 @@ import { N_, t, interpolate } from '../i18n.js';
 // İşçide katalog yok: iletiler N_ ile işaretlenip Türkçe taşınır, istemci (ana iş parçacığı) gösterirken çevirir
 const trMsg = (msg, params) => t(msg, params);
 
+/** STEP dosyası "END-ISO-10303-21;" ile biter; sonda yoksa dosya yarımdır (saf) */
+export function isCut(data) {
+  const tail = typeof data === 'string' ? data.slice(-4096) : new TextDecoder('latin1').decode(ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength).subarray(-4096) : new Uint8Array(data).subarray(-4096));
+  return /\S/.test(tail) && !/END-ISO-10303-21\s*;/i.test(tail);
+}
+
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -47,6 +53,7 @@ export function createIfcHandler(post, { slice = 16, webIfc = findWebIfc } = {})
               } catch (err) { warn(N_('web-ifc geometrisi alınamadı ({err}); yerleşik değerlendirici kullanıldı'), { err: err.message }); }
             } else warn(N_('web-ifc bulunamadı (paketlenmedi); yerleşik değerlendirici kullanıldı'));
           }
+          if (isCut(data)) warn(N_('Dosyanın sonu eksik (yarım kopyalanmış olabilir): model eksik yüklendi')); // r6
           const it = loadModelSteps(data, { name: msg.name || '', geometry });
           let t0 = now(), W;
           for (;;) {
@@ -59,6 +66,7 @@ export function createIfcHandler(post, { slice = 16, webIfc = findWebIfc } = {})
               t0 = now();
             }
           }
+          if (W.M.damaged) warn(N_('IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.'), { n: W.M.damaged });
           cache.set(String(msg.key), W);
           const meshes = meshGroups(W, { spaces: !!msg.opts?.spaces3d });
           post({ id, type: 'done', result: { key: String(msg.key), summary: W.summary, meshes, engine, warnings, _warnMeta: warnMeta } }, meshes.map((m) => m.positions.buffer));

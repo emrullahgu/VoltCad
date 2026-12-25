@@ -1,0 +1,6 @@
+{
+  "Kablo uzunluğu okunamadı ya da iki anlamlı: \"{text}\". Metre olarak, binlik ayırıcı kullanmadan yazın (ör. 1234,5 ya da 12,5).": "Longitud de cable no válida o ambigua: \"{text}\". Introdúzcala en metros sin separador de miles (p. ej., 1234,5 o 12,5).",
+  "Kablo uzunluğu okunamadı (listeye ve toplama katılmadı)": "No se pudo leer la longitud del cable (excluida de la lista y del total)",
+  "UZUNLUK özniteliğine metre değerini binlik ayırıcı kullanmadan yazın (ör. 1234,5)": "Introduzca el valor en metros en el atributo UZUNLUK sin separador de miles (p. ej., 1234,5)",
+  "{cable}: uzunluk \"{text}\" okunamadı ya da iki anlamlı": "{cable}: la longitud \"{text}\" no es válida o es ambigua"
+}

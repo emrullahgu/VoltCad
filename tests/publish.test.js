@@ -176,17 +176,18 @@ test('gömülü Unicode font: Kiril/Çince yazı FU ile (hex glif), Türkçe yaz
   assert.match(s, /\/CIDFontType2/);
   assert.match(s, /\/FontFile2 \d+ 0 R/);
   assert.match(s, /\/ToUnicode \d+ 0 R/);
-  assert.match(s, /\/Font << \/F1 3 0 R \/F2 5 0 R \/F3 6 0 R \/FU \d+ 0 R >>/);
+  assert.match(s, /\/Font << \/F1 3 0 R \/FU \d+ 0 R >>/); // yalnız kullanılan yazı tipleri; F1 de gömülü
+  assert.doesNotMatch(s, /\/Subtype \/Type1\b/);
   const c = pageText(bytes);
   assert.match(c, /\/FU [\d.]+ Tf <[0-9A-F]*00030006[0-9A-F]*> Tj/); // "Ж中"
   assert.match(c, /\(A\\360 \\376ebekesi\) Tj/); // Türkçe: cp1254 Helvetica
-  const tu = streams(bytes).map((x) => x.data.toString('latin1')).find((t) => /beginbfchar/.test(t));
+  const tu = streams(bytes).map((x) => x.data.toString('latin1')).find((t) => /beginbfchar/.test(t) && /<0003>/.test(t));
   assert.match(tu, /<0003> <0416>/);
   // fontta olmayan karakter Helvetica'ya düşer ('l' fontta yok) ve "always" kipinde Türkçe de gömülü fonttan
   const font2 = new EmbeddedFont(parseTTF(makeTestFont()), 'FU');
   const { bytes: b2 } = await plotPdf(doc, { window: doc.extents(true), paper: 'A3', landscape: true, scaleN: null, mono: true, lineMm: 0.2, useLw: false, font: font2, fontMode: 'always' });
   assert.ok(font2.used.has(4) && font2.used.has(5), 'ş ve İ gömülü fonttan'); // ş, İ
-  assert.match(pageText(b2), /\/F1 [\d.]+ Tf \(\\336alter\) Tj \/FU [\d.]+ Tf <00010005> Tj/); // 'Ş' fontta yok → Helvetica; ' İ' gömülü
+  assert.match(pageText(b2), /\/F1 [\d.]+ Tf \(\\336alter\) Tj 100 Tz \/FU [\d.]+ Tf <00010005> Tj/); // 'Ş' fontta yok → Helvetica; ' İ' gömülü
 });
 
 test('IMAGE çıktısı: çözümleyici + eklenti çözümleyicisi, aynı kaynak tek XObject, cm dönüşümü, alfa → SMask; çözülemezse işlem yok', async () => {
@@ -367,7 +368,7 @@ test('writeSfnt: tablo dizini sıralı, 4 bayt hizalı, arama alanları', () => 
 
 // ---------------------------------------------------------------- inceleme düzeltmeleri (Ü4.6-fix)
 
-test('sığmayan pafta 1:1 basılmaz: zorlanmış yön ve kâğıttan yüksek sayfa sığdırılır', () => {
+test('sığmayan pafta 1:1 basılmaz: zorlanmış yön; A0\'dan büyük pafta kendi boyutunda', () => {
   const doc = new CadDocument(); doc.name = 'P.dxf';
   doc.layouts = [
     { name: 'DIKEY', tab: 1, min: { x: 0, y: 0 }, max: { x: 297, y: 420 }, entities: [], viewports: [] },
@@ -378,7 +379,8 @@ test('sığmayan pafta 1:1 basılmaz: zorlanmış yön ve kâğıttan yüksek sa
   const f = pageSpec({ ...a, setup: { orient: 'landscape' } }, doc).opts;
   assert.deepEqual([f.paper, f.landscape, f.scaleN], ['A3', true, null]);
   const g = pageSpec(b, doc).opts;
-  assert.deepEqual([g.paper, g.scaleN], ['A0', null]);
+  // A0'dan büyük: küçültülmez, pafta boyutunda sayfa
+  assert.deepEqual([g.paper, g.scaleN], ['CUSTOM', 1]);
 });
 
 test('primAlpha: libredwg DWG biçimi (tür 3 + alfa baytı); eski .vcad\'lerdeki 2 değeri alfa sayılmaz', () => {

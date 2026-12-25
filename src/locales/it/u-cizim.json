@@ -1,0 +1,16 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "one": "{n} tratteggio non esploso: il modello è troppo fitto (al massimo 200.000 parti); aumentare la scala del modello con HATCHEDIT",
+    "many": "{n} tratteggi non esplosi: il modello è troppo fitto (al massimo 200.000 parti); aumentare la scala del modello con HATCHEDIT",
+    "other": "{n} tratteggi non esplosi: il modello è troppo fitto (al massimo 200.000 parti); aumentare la scala del modello con HATCHEDIT"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "one": "{n} riferimento di blocco dinamico ha parametri modificati: non sostituito",
+    "many": "{n} riferimenti di blocco dinamico hanno parametri modificati: non sostituiti",
+    "other": "{n} riferimenti di blocco dinamico hanno parametri modificati: non sostituiti"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "SUBTRACT — Selezionare prima le regioni da cui sottrarre (vengono mantenute), quindi premere Invio (Esc: annulla)",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "UNION — Selezionare le regioni da unire, quindi premere Invio (Esc: annulla)",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "INTERSECT — Selezionare le regioni da intersecare, quindi premere Invio (Esc: annulla)",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ L’area di stampa della vista con nome non è supportata (\"{n}\") — al suo posto viene stampata la visualizzazione o l’estensione."
+}

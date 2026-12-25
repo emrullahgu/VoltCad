@@ -10,7 +10,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerCommitHook,
   registerHarmonicSource, registerHarmFlowProvider, getHarmonics, extData, getHost, registerDocState,
 } from '../ext-api.js';
-import { buildNetGraph } from '../netgraph.js';
+import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { modesOf } from '../net/opmodes.js';
 import {
@@ -18,7 +18,7 @@ import {
 } from '../net/harmflow.js';
 import { designFilter, setFilterType, FILTER_TYPES, DETUNED_P, TUNED_HN } from '../net/filters.js';
 import { BUILTIN_LIMITS } from '../net/harmlimits.js';
-import { harmflowCsv, harmflowReport, scanSvg, HF_ASSUMPTIONS, fmt as fmtTR } from '../net/harmreport.js';
+import { harmflowCsv, harmflowReport, scanSvg, HF_ASSUMPTIONS, busOk, fmt as fmtTR } from '../net/harmreport.js';
 import { HFLOW_PACK, setHarmflowStudyProvider } from '../rules/harmflow.js';
 import { registerPack, getPack } from '../rules.js';
 import { parseSpectrumCsv } from '../harmonics.js';
@@ -27,6 +27,9 @@ import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { sharedSolver } from '../net/solver.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn, tOut } from '../i18n.js';
+import { tData } from '../i18n-data.js';
+import { toOut } from '../i18nout.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'harmflow';
 /** İşçi yoksa satır içi yedek için 'harm', 'harmscan', 'harmfilter' işlemlerini kaydeder (tembel; çözücü parçasıyla yüklenir) */
@@ -92,7 +95,7 @@ export function computeHarmFlow(ctx = {}) {
     try { G = buildNetGraph(mdoc && typeof mdoc.items === 'object' ? mdoc : null, project); } catch { G = buildNetGraph(null, project); }
     const M = buildNetModel({ project, graph: G, net: mdoc?.net ?? null });
     let res = null;
-    try { res = computeProject(list, source); } catch { res = null; }
+    try { res = computeProject(withLargerPower(list, powerMismatches(G)), source); } catch { res = null; }
     const lfs = lfRead();
     let lf = false;
     if (st.useLf || st.useLfComp) { try { lf = computeLoadFlow({ list, source, mode })?.L || null; } catch { lf = null; } }
@@ -144,12 +147,12 @@ registerReportSection((D, ctx = {}) => {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeHarmFlow({ list: ctx.list, source: ctx.src }); } catch (err) { D.para(tOut('Ağ harmonik çalışması hesaplanamadı: {message}', { message: err.message }), 9); return; }
-  if (r?.S) harmflowReport(D, r.S);
+  try { r = computeHarmFlow({ list: ctx.list, source: ctx.src }); } catch (err) { const msg = tOut('Ağ harmonik çalışması hesaplanamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
+  if (r?.S) { harmflowReport(D, r.S); sectionErrors(ctx, tOut('Ağ çapında harmonik yük akışı (HARMONIKAG)'), r.S.issues, toOut); }
 });
 
 // ---------------- sekme ----------------
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
 const NOTE = t('Ağ harmonik akışı akım enjeksiyonu yöntemiyle her harmonik mertebesi için ayrı çözülür (seyrek karmaşık LU). Yük spektrumları üretici / ölçüm verisi olmalıdır; ideal 6/12 darbeli spektrum teoridir. Sınır profilleri data/regs/harmonic-limits altındadır ve doğrulanmalıdır. Sonuçlar tasarım tahminidir; IEEE 519 uygunluğu PCC\'de ölçümle değerlendirilir.');
 
 function svgNode(str) {
@@ -197,8 +200,8 @@ export function render(el) {
   const srcOpts = M ? M.sources.map((id) => [id, M.nodes.get(id)?.name || id]) : [];
   add(t('PCC (kaynak)'), selIn(st, 'pcc', [[null, t('Proje kaynağı')], ...srcOpts]));
   add('IL [A] (IEEE 519)', numIn(st, 'IL', { placeholder: t('oto') }), t('En büyük talep akımı. Boş: yük akışı kaynak akımı, yoksa bağlı yük temel akımı'));
-  add(t('Sınır profili (PCC)'), selIn(st, 'profile', BUILTIN_LIMITS.filter((p) => p.kind === 'ieee519').concat(st.userLimits.filter((p) => p.kind === 'ieee519')).map((p) => [p.id, p.name])));
-  add(t('Planlama profili (OG/YG)'), selIn(st, 'iecProfile', BUILTIN_LIMITS.filter((p) => p.kind === 'iec61000-3-6').concat(st.userLimits.filter((p) => p.kind === 'iec61000-3-6')).map((p) => [p.id, `${p.name}${p.status === 'sablon' ? t(' — boş şablon') : ''}`])));
+  add(t('Sınır profili (PCC)'), selIn(st, 'profile', BUILTIN_LIMITS.filter((p) => p.kind === 'ieee519').concat(st.userLimits.filter((p) => p.kind === 'ieee519')).map((p) => [p.id, tData(p.name)])));
+  add(t('Planlama profili (OG/YG)'), selIn(st, 'iecProfile', BUILTIN_LIMITS.filter((p) => p.kind === 'iec61000-3-6').concat(st.userLimits.filter((p) => p.kind === 'iec61000-3-6')).map((p) => [p.id, `${tData(p.name)}${p.status === 'sablon' ? t(' — boş şablon') : ''}`])));
   for (const [k, l] of [['loadDamping', t('Doğrusal yükleri sönüm olarak ekle (R ∥ jhX)')], ['useLf', t('IL için yük akışını kullan (YUKAKISI)')], ['useLfComp', t('YUKAKISI kompanzasyon kademelerini ekle')], ['report', t('Elektrik hesap raporuna ekle')]]) g.append(h('div', { style: 'grid-column:1/-1' }, chk(st, k, l)));
   add(t('  YUKAKISI kademeleri p [%]'), numIn(st, 'lfCompP', { placeholder: t('0: reaktörsüz') }));
 
@@ -290,15 +293,17 @@ export function render(el) {
   el.replaceChildren(...kids.filter(Boolean));
 }
 
+/** Üç sonuçlu yargı işareti (null: kontrol edilemedi) */
+const mark = (v) => (v ? '✓' : v === false ? '✖' : '?');
 function resultNodes(S, { h, f, tbl, td, title }) {
   const out = [];
   out.push(title(tn('Sonuç — {v} · {n} mertebe', S.orders.length, { v: S.mode?.name || t('normal') })));
-  for (const i of S.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : 'ℹ'} ${i.text}`));
+  for (const i of S.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   out.push(title(t('Baralar — THDv ve bireysel gerilim harmonikleri')));
   out.push(tbl([t('Bara'), 'Un V', 'THDv %', t('Sınır %'), t('En büyük Vh'), t('Planlama'), ''], S.buses.map((b) => {
-    const bad = b.okThd === false || b.badV.length;
+    const ok = busOk(b), bad = ok === false;
     return h('tr', { 'data-bus': b.id }, td(b.name, false), td(f(b.Un, 0)), h('td', { style: 'text-align:right', class: bad ? 'bad' : '' }, f(b.THDv, 2)), td(f(b.lim?.thd, 1)),
-      td(b.worst ? `h${b.worst.h}: %${f(b.worst.pct, 2)}` : '—'), td(b.level ? (b.planBad.length || b.okPlanThd === false ? t('{level} aşım', { level: b.level }) : t('{level} uygun', { level: b.level })) : '—', false), td(bad ? '✖' : '✓', false));
+      td(b.worst ? `h${b.worst.h}: %${f(b.worst.pct, 2)}` : '—'), td(b.level ? (b.planBad.length || b.okPlanThd === false ? t('{level} aşım', { level: b.level }) : ok == null ? t('kontrol edilemedi') : t('{level} uygun', { level: b.level })) : '—', false), td(mark(ok), false));
   })));
   const br = [...S.branches].filter((b) => b.THDi != null).sort((a, b) => (b.Ihrms || 0) - (a.Ihrms || 0));
   out.push(title(t('Dallar — I1, Irms, THDi, K-faktörü, nötr')));
@@ -307,8 +312,9 @@ function resultNodes(S, { h, f, tbl, td, title }) {
   const p = S.pcc;
   if (p) {
     out.push(title(`PCC — ${p.name}`));
+    if (p.ground) out.push(h('div', { 'data-hf': 'nosource', style: `color:${SEVC.unchecked};font-size:11px` }, `? ${t('{name}: kaynak verisi yok', { name: p.name })} — ${t('kontrol edilemedi')}`));
     out.push(h('div', { style: 'font-size:11px' }, t('Sk ≈ {Sk} MVA · Isc ≈ {Isc} A · IL = {IL} A ({src}){kd} · Isc/IL = {ratio}{cls} · TDD %{TDD}{lim}', { Sk: f(p.Sk, 2), Isc: f(p.Isc, 0), IL: f(p.IL, 1), src: p.ILsrc === 'user' ? t('kullanıcı') : p.ILsrc === 'lf' ? t('yük akışı') : t('bağlı yük'), kd: p.kd != null && p.kd < 1 ? t(' · Ih ×{kd} (eşzamanlılık)', { kd: f(p.kd, 3) }) : '', ratio: f(p.ratio, 0), cls: p.cls ? ` (${p.cls.label})` : '', TDD: f(p.TDD, 2), lim: p.cls ? t(' / sınır %{tdd}', { tdd: f(p.cls.tdd, 1) }) : '' })));
-    out.push(tbl(['h', 'Ih A', '% IL', t('Sınır %'), ''], p.rows.map((x) => h('tr', {}, td(x.h), td(f(x.I, 2)), td(f(x.pctIL, 2)), td(f(x.lim, 2)), td(x.ok ? '✓' : '✖', false)))));
+    out.push(tbl(['h', 'Ih A', '% IL', t('Sınır %'), ''], p.rows.map((x) => h('tr', {}, td(x.h), td(f(x.I, 2)), td(f(x.pctIL, 2)), td(f(x.lim, 2)), td(mark(x.ok), false)))));
   }
   if (S.caps.length) {
     out.push(title(t('Kondansatör / filtre görevi (IEEE 18-2012: Vrms ≤ %110, Vtepe ≤ %120, Irms ≤ %135, kvar ≤ %135)')));
@@ -323,7 +329,7 @@ function resultNodes(S, { h, f, tbl, td, title }) {
   if (e?.lv) out.push(title(t('Emisyon tahsisi')), h('div', { class: 'note' }, t('Yapılmadı: {v}.', { v: e.errors[0] })));
   else if (e) {
     out.push(title(t('Emisyon tahsisi (aşama 2, {level}{v}, Si/St = {ratio})', { level: e.level, v: e.usLevel ? t(' / üst {usLevel}', { usLevel: e.usLevel }) : '', ratio: f(e.ratio, 4) })));
-    out.push(tbl(['h', 'α', 'L %', 'G_h %', 'E_U %', 'Vh %', 'E_I A', 'Ih A', ''], e.rows.map((x) => h('tr', {}, td(x.h), td(f(x.alpha, 1)), td(f(x.L, 2)), td(f(x.G, 3)), td(f(x.EU, 3)), td(f(x.V, 3)), td(f(x.EI, 2)), td(f(x.I, 2)), td(x.okV === false || x.okI === false ? '✖' : x.EU == null ? '—' : '✓', false)))));
+    out.push(tbl(['h', 'α', 'L %', 'G_h %', 'E_U %', 'Vh %', 'E_I A', 'Ih A', ''], e.rows.map((x) => h('tr', {}, td(x.h), td(f(x.alpha, 1)), td(f(x.L, 2)), td(f(x.G, 3)), td(f(x.EU, 3)), td(f(x.V, 3)), td(f(x.EI, 2)), td(f(x.I, 2)), td(x.okV === false || x.okI === false ? '✖' : x.EU == null ? '—' : mark(x.okV), false)))));
   }
   return out;
 }
@@ -356,6 +362,7 @@ async function runFilterSearch(el, busName) {
     const b = res.best;
     lastSearch = b ? tn('Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)', res.rows.length, { busName, hn: fmtTR(b.hn, 1), Qeff: fmtTR(b.Qeff, 0), THDv: fmtTR(b.THDv, 2) })
       : tn('Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)', res.rows.length, { busName });
+    if (res.missing?.length) lastSearch += ' · ' + t('KONTROL EDİLEMEDİ — eksik veri: {list}', { list: res.missing.join(', ') });
     render(el);
   } catch (e) { H.toast(t('Filtre araması: {message}', { message: e.message }), true); }
 }

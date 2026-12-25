@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { frameEntities, TB_LAYER } from '../src/titleblock.js';
 import {
   runPrecheck, precheckContext, statedScales, customizeProfile, registerPrecheckCheck, isTitleBlock, statusText, precheckCsv, PROFILES, PROFILE_IDS, CHECKS, CATEGORIES,
@@ -27,7 +27,8 @@ function cleanDoc(fields = FULL) {
   d.layouts.push({ name: 'Pafta1', entities: fr, viewports: [{ viewHeight: 10000, height: 100 }] });
   return d;
 }
-const run = (o) => runPrecheck({ project: { list: [newPanel()], meta: META }, profile: 'edas', ...o });
+// temiz projede Ze ve Ik3 de girili olmalı: eksikse otomatik kesme ve kesme kapasitesi denetlenemez
+const run = (o) => runPrecheck({ project: { list: [{ ...examplePanel(), Ze: 0.2, Ik3: 5 }], meta: META }, profile: 'edas', ...o });
 const codes = (res, sev = null) => res.items.filter((f) => !sev || f.severity === sev).map((f) => f.code);
 const check = (res, code) => res.checks.find((c) => c.code === code);
 
@@ -133,11 +134,11 @@ test('antet revizyonu son revizyondan farklıysa uyarı', () => {
 });
 
 test('devreler: boş açıklama uyarı, boş / yinelenen numara hata, yinelenen pano adı hata', () => {
-  const p = newPanel();
+  const p = examplePanel();
   p.circuits[0].desc = '';
   p.circuits[2].no = '2';
   p.circuits.push({ ...clone(p.circuits[3]), no: '' });
-  const q = newPanel(); // aynı ad TP-1
+  const q = examplePanel(); // aynı ad TP-1
   const res = runPrecheck({ doc: cleanDoc(), project: { list: [p, q], meta: META }, profile: 'edas' });
   assert.ok(res.items.some((f) => f.code === 'PRE.CIR.LABEL' && f.refs.circuit === '1'));
   assert.ok(res.items.some((f) => f.code === 'PRE.CIR.NO' && /2 kez/.test(f.message)));
@@ -146,7 +147,7 @@ test('devreler: boş açıklama uyarı, boş / yinelenen numara hata, yinelenen 
 });
 
 test('hesaplar: uygunsuz devre hata olarak listelenir, yok sayılan bulgu atlanır', () => {
-  const p = newPanel();
+  const p = examplePanel();
   p.circuits[1].P = 9; // 2,5 mm² kablo için aşırı yük
   const res = runPrecheck({ project: { list: [p], meta: META }, profile: 'edas' });
   const calc = res.items.filter((f) => f.code === 'PRE.CALC' && f.severity === 'error');
@@ -223,7 +224,7 @@ test('profil özelleştirme ve madde kapatma', () => {
   assert.deepEqual(p.units, [4]);
   assert.equal(PROFILES.edas.titleRequired.length, 8, 'yerleşik profil değişmez');
   const d = cleanDoc({ ...FULL, YER: '' });
-  const res = runPrecheck({ doc: d, project: { list: [newPanel()], meta: META }, profile: p });
+  const res = runPrecheck({ doc: d, project: { list: [examplePanel()], meta: META }, profile: p });
   assert.ok(!res.items.some((f) => f.code === 'PRE.TB.FIELD' && f.severity === 'error'));
   assert.equal(check(res, 'PRE.LAY.ZERO').status, 'off');
   assert.ok(res.items.some((f) => f.code === 'PRE.LAY.MISSING' && /"X" yok/.test(f.message)));
@@ -245,7 +246,7 @@ test('ek madde kaydı ve hatalı madde yakalanır', () => {
 });
 
 test('bulgu kimlikleri kararlı (aynı girdi → aynı kimlik)', () => {
-  const p = newPanel(); p.circuits[0].desc = '';
+  const p = examplePanel(); p.circuits[0].desc = '';
   const a = runPrecheck({ doc: cleanDoc({ ...FULL, YER: '' }), project: { list: [p], meta: META }, profile: 'edas' });
   const b = runPrecheck({ doc: cleanDoc({ ...FULL, YER: '' }), project: { list: [clone(p)], meta: META }, profile: 'edas' });
   const ids = (r) => r.items.filter((f) => f.code !== 'PRE.TB.FIELD').map((f) => f.id).sort();
@@ -253,7 +254,7 @@ test('bulgu kimlikleri kararlı (aynı girdi → aynı kimlik)', () => {
 });
 
 test('CSV ve PDF', async () => {
-  const p = newPanel(); p.circuits[1].P = 9; p.circuits[0].desc = '';
+  const p = examplePanel(); p.circuits[1].P = 9; p.circuits[0].desc = '';
   const res = runPrecheck({ doc: cleanDoc({ ...FULL, YER: '' }), project: { list: [p], meta: META }, profile: 'edas' });
   const csv = precheckCsv(res);
   assert.ok(csv.startsWith('\ufeff'));

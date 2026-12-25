@@ -10,11 +10,27 @@
 //
 // MCCB (IEC 60947-2): ani açma ayarı Ii için ±%20 tolerans kabulüyle en erken açma 0,8·Ii, en geç 1,2·Ii.
 
+import { inkOn } from './chartink.js';
 import { evaluatePair } from './tcc/coord.js';
 import { tccFromLegacy } from './tcc/devices.js';
-import { t, tOut, N_ } from './i18n.js';
+import { t, tOut, N_, fmtNum, fmtNumOut } from './i18n.js';
 
 export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
+
+// ---- cetvel satırının koruma cihazı (devre ya da tali pano çıkışı) ----
+/** 125 A üstü IEC 60898-1 kapsamı dışıdır: kompakt şalter (IEC 60947-2) */
+export const isMccbSize = (In) => +In > 125;
+const rowIn = (r) => +(r?.InUsed ?? r?.In) || 0;
+/** Satırın cihazı kompakt şalter mi (125 A üstü ya da devKind: 'MCCB') */
+export const isMccbRow = (r) => isMccbSize(rowIn(r)) || String(r?.devKind || '').toUpperCase() === 'MCCB';
+/** Kompakt şalterin girilen ani açma ayarı Ii (A); boşsa ya da In'den küçükse (×In yazılmış) null */
+export const rowIi = (r) => (+r?.Ii > 0 && +r.Ii >= rowIn(r) ? +r.Ii : null);
+/** Satırın cihaz tanımı; Ii girilmemiş kompakt şalterde ayar 10·In kabul edilir */
+export const rowDevice = (r, curve = 'B') => (isMccbRow(r) ? { kind: 'MCCB', In: rowIn(r), Ii: rowIi(r) ?? 10 * rowIn(r) } : { kind: 'MCB', curve: r.curve || curve, In: r.InUsed });
+/** Ani açmama sınırının (kalkış, üst cihaz olarak seçicilik) cihazı: Ii girilmemişse güvenli taraf — seçili eğrinin alt sınırı, en çok 8·In */
+export const rowDeviceLow = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, Ii: (Math.min((MAG[r.curve || curve] || MAG.B)[0], 8) / 0.8) * d.In }; };
+/** Satır cihazının kısa adı: "C16" ya da "MCCB 250" */
+export const rowDeviceText = (r, curve = 'B') => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`);
 
 /**
  * Cihaz: {kind:'MCB', curve:'B'|'C'|'D', In} veya {kind:'MCCB', In, Ii}
@@ -35,11 +51,24 @@ export function band(dev) {
   return { lo, hi, magLo: m1 * In, magHi: m2 * In, thLo: 1.13 * In, thHi: 1.45 * In };
 }
 
+/** Bantların alt cihazın gecikmeli bölgesinde örtüşmesi (TCC taraması, evaluatePair): {level, first} ya da null; panoda aynı çift çok yinelendiğinden önbellekli */
+const DELAY_CACHE = new Map();
+function delayedOverlap(up, down, Ik) {
+  const key = [up, down].flatMap((d) => [d.kind, d.curve, d.In, d.Ii]).concat(Ik).join('|');
+  if (!DELAY_CACHE.has(key)) {
+    if (DELAY_CACHE.size > 500) DELAY_CACHE.clear();
+    const r = evaluatePair(tccFromLegacy(up), tccFromLegacy(down), { Ikmax: Ik });
+    DELAY_CACHE.set(key, r.overloadOverlap ? { level: r.level, first: r.Is } : null);
+  }
+  return DELAY_CACHE.get(key);
+}
+
 /**
  * Üst (up) ve alt (down) cihaz arası seçicilik.
  * - Aşırı yük bölgesi: alt cihazın en geç açma akımı (1,45·In_alt) ≤ üst cihazın açmama akımı (1,13·In_üst) → bantlar ayrık
  * - Kısa devre bölgesi (akım seçiciliği): Is = üst cihazın en düşük ani açma akımı; alt cihazın ani açma bölgesinin üst sınırı Is'in altında olmalı.
  *   Alt cihaz noktasındaki en büyük kısa devre akımı Ik ≤ Is ise tam seçicilik (standart noktalarla), değilse kısmi seçicilik (Is'e kadar).
+ * - Gecikmeli bölge: sonuç TCC taramasıyla da doğrulanır; bantlar örtüşüyorsa Is = first = ilk örtüşme akımı, düzey taramanınkidir (kısmi / yok).
  * @param {number|null} Ik  alt cihazın bulunduğu noktadaki en büyük kısa devre akımı (A)
  */
 export function selectivity(up, down, Ik = null, opts = null) {
@@ -50,15 +79,18 @@ export function selectivity(up, down, Ik = null, opts = null) {
   }
   const U = band(up), D = band(down);
   const overload = D.thHi <= U.thLo + 1e-9;
-  const Is = U.magLo;
+  let Is = U.magLo;
   const magOk = D.magHi < Is; // alt cihaz Is'ten önce kesin olarak ani açar
   let level, reason = null;
   if (!magOk) level = 'yok';
   else if (Ik != null && Ik > 0) level = Ik <= Is ? 'tam' : 'kısmi';
   else level = 'kısmi?';
-  // aşırı yük bantları örtüşüyorsa kısa devre bölgesi ne olursa olsun tam seçicilik yoktur
-  if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; }
-  return { overload, Is, magOk, level, reason, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
+  // Uç noktalar yetmez: Is'e kadarki gecikmeli bölge zaman–akım taramasıyla da ayrık olmalı. Örtüşüyorsa ilk örtüşme akımından sonra
+  // seçicilik güvencesi yoktur; sonuç BOYUTLANDIR ve TCC penceresiyle aynıdır (Ik ani açma bölgesindeyse ya da bilinmiyorsa "yok")
+  const q = level === 'yok' ? null : delayedOverlap(up, down, Ik > 0 ? Ik : null);
+  if (q) { Is = q.first; level = q.level; reason = level === 'kısmi' ? 'gecikmeli' : 'bantlar'; }
+  else if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; } // Ik alt cihazın alma akımına ulaşmıyor: tarama yapılamaz
+  return { overload, Is, magOk, level, reason, ...(q ? { first: q.first } : {}), downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }
 
 // tr: çeviri işlevi (t = arayüz, tOut = belge çıktı dili); anahtarlar N_ ile işaretli (çıkarıcı toplar)
@@ -66,9 +98,11 @@ const levelTextIn = (s, tr) => (s.tcc ? (tr === t || typeof s.textFor !== 'funct
   tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }),
   kısmi: s.reason === 'aşırı yük'
     ? tr(N_('kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = {is} A\'e kadar seçici'), { is: Math.round(s.Is) })
+    : s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) })
+    : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })
     : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
   'kısmi?': tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }),
-  yok: tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),
+  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) }) : tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),
 }[s.level]);
 /** Seçicilik metni (arayüz dili). Rapora/belgeye yazılan metin için levelTextOut. */
 export const levelText = (s) => levelTextIn(s, t);
@@ -87,8 +121,7 @@ export function tccSelectivity(up, down, Ik = null, opts = {}) {
   const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt });
   const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'yok' : r.level;
   const Is = r.Is == null ? Infinity : r.Is;
-  const fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
-  const textFor = (tr) => (r.level === 'bilinmiyor' ? tr(N_('değerlendirilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
+  const textFor = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('değerlendirilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
     : level === 'kısmi?' ? tr(N_('Is = {is}\'e kadar seçici (Ik bilinmiyor)'), { is: fa(Is) }) : levelTextTcc(r, fa, tr));
   const text = textFor(t);
   return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.reason || null, downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };
@@ -100,13 +133,14 @@ function levelTextTcc(r, fa, tr) {
   return tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: fa(r.Is), src });
 }
 
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** TCC grafiği (SVG, log-log): cihazlar = [{dev, label, color}], Ik dikey çizgisi isteğe bağlı */
 export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}) {
   const I0 = 1, I1 = 100000, T0 = 0.001, T1 = 10000;
   const ml = 52, mr = 12, mt = 12, mb = 38;
   const X = (I) => ml + ((Math.log10(I) - Math.log10(I0)) / (Math.log10(I1) - Math.log10(I0))) * (w - ml - mr);
   const Y = (t) => mt + (1 - (Math.log10(t) - Math.log10(T0)) / (Math.log10(T1) - Math.log10(T0))) * (h - mt - mb);
-  const fg = dark ? '#c9d1d9' : '#24292f', grid = dark ? '#30363d' : '#d0d7de';
+  const fg = dark ? '#c9d1d9' : '#24292f', grid = dark ? '#30363d' : '#d0d7de', bg = dark ? '#0d1117' : '#ffffff';
   const parts = [`<rect x="0" y="0" width="${w}" height="${h}" fill="${dark ? '#0d1117' : '#ffffff'}"/>`];
   for (let e = 0; e <= 5; e++) for (let k = 1; k < 10; k++) { const I = k * 10 ** e; if (I > I1) break; parts.push(`<line x1="${X(I)}" y1="${mt}" x2="${X(I)}" y2="${h - mb}" stroke="${grid}" stroke-width="${k === 1 ? 1 : 0.4}"/>`); }
   for (let e = -3; e <= 4; e++) for (let k = 1; k < 10; k++) { const tv = k * 10 ** e; if (tv > T1) break; parts.push(`<line x1="${ml}" y1="${Y(tv)}" x2="${w - mr}" y2="${Y(tv)}" stroke="${grid}" stroke-width="${k === 1 ? 1 : 0.4}"/>`); }
@@ -116,21 +150,21 @@ export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}
   parts.push(`<text x="12" y="${(mt + h - mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 12 ${(mt + h - mb) / 2})">${t('Süre [s]')}</text>`);
   const clip = (pts) => pts.map(([I, t]) => [Math.min(I1, Math.max(I0, I)), Math.min(T1, Math.max(T0, t))]);
   for (const it of items) {
-    const b = band(it.dev);
+    const b = band(it.dev), color = esc(it.color);
     if (b.mccb) {
-      parts.push(`<rect x="${X(b.magLo)}" y="${Y(1)}" width="${X(b.magHi) - X(b.magLo)}" height="${Y(T0) - Y(1)}" fill="${it.color}" fill-opacity="0.18"/>`);
-      parts.push(`<line x1="${X(b.magLo)}" y1="${Y(1)}" x2="${X(b.magLo)}" y2="${Y(T0)}" stroke="${it.color}" stroke-dasharray="4 3" stroke-width="1.4"/><line x1="${X(b.magHi)}" y1="${Y(1)}" x2="${X(b.magHi)}" y2="${Y(T0)}" stroke="${it.color}" stroke-width="1.8"/>`);
-      for (const [I, dash] of [[b.thLo, true], [b.thHi, false]]) parts.push(`<line x1="${X(I)}" y1="${Y(b.tc * 1.6)}" x2="${X(I)}" y2="${Y(b.tc / 1.6)}" stroke="${it.color}" stroke-width="2"${dash ? ' stroke-dasharray="3 2"' : ''}/>`);
-      parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(b.tc) + 4}" font-size="11" fill="${it.color}" font-weight="600">${t('{label} (ısıl eğri: üretici)', { label: it.label })}</text>`);
+      parts.push(`<rect x="${X(b.magLo)}" y="${Y(1)}" width="${X(b.magHi) - X(b.magLo)}" height="${Y(T0) - Y(1)}" fill="${color}" fill-opacity="0.18"/>`);
+      parts.push(`<line x1="${X(b.magLo)}" y1="${Y(1)}" x2="${X(b.magLo)}" y2="${Y(T0)}" stroke="${color}" stroke-dasharray="4 3" stroke-width="1.4"/><line x1="${X(b.magHi)}" y1="${Y(1)}" x2="${X(b.magHi)}" y2="${Y(T0)}" stroke="${color}" stroke-width="1.8"/>`);
+      for (const [I, dash] of [[b.thLo, true], [b.thHi, false]]) parts.push(`<line x1="${X(I)}" y1="${Y(b.tc * 1.6)}" x2="${X(I)}" y2="${Y(b.tc / 1.6)}" stroke="${color}" stroke-width="2"${dash ? ' stroke-dasharray="3 2"' : ''}/>`);
+      parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(b.tc) + 4}" font-size="11" fill="${esc(inkOn(it.color, bg))}" font-weight="600">${esc(t('{label} (ısıl eğri: üretici)', { label: it.label }))}</text>`);
       continue;
     }
     const lo = clip(b.lo), hi = clip(b.hi);
     const poly = [...lo, ...hi.slice().reverse()].map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ');
-    parts.push(`<polygon points="${poly}" fill="${it.color}" fill-opacity="0.18" stroke="none"/>`);
-    parts.push(`<polyline points="${lo.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${it.color}" stroke-width="1.4" stroke-dasharray="4 3"/>`);
-    parts.push(`<polyline points="${hi.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${it.color}" stroke-width="1.8"/>`);
-    parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(3000) + 4}" font-size="11" fill="${it.color}" font-weight="600">${it.label}</text>`);
+    parts.push(`<polygon points="${poly}" fill="${color}" fill-opacity="0.18" stroke="none"/>`);
+    parts.push(`<polyline points="${lo.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="1.4" stroke-dasharray="4 3"/>`);
+    parts.push(`<polyline points="${hi.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="1.8"/>`);
+    parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(3000) + 4}" font-size="11" fill="${esc(inkOn(it.color, bg))}" font-weight="600">${esc(it.label)}</text>`);
   }
-  if (Ik) parts.push(`<line x1="${X(Ik)}" y1="${mt}" x2="${X(Ik)}" y2="${h - mb}" stroke="#d29922" stroke-width="1.5" stroke-dasharray="6 3"/><text x="${X(Ik) + 4}" y="${mt + 12}" font-size="10" fill="#d29922">Ik ${Ik >= 1000 ? (Ik / 1000).toFixed(2) + ' kA' : Math.round(Ik) + ' A'}</text>`);
+  if (Ik) parts.push(`<line x1="${X(Ik)}" y1="${mt}" x2="${X(Ik)}" y2="${h - mb}" stroke="#d29922" stroke-width="1.5" stroke-dasharray="6 3"/><text x="${X(Ik) + 4}" y="${mt + 12}" font-size="10" fill="${inkOn('#d29922', bg)}">Ik ${Ik >= 1000 ? (Ik / 1000).toFixed(2) + ' kA' : Math.round(Ik) + ' A'}</text>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="system-ui, sans-serif">${parts.join('')}</svg>`;
 }

@@ -510,3 +510,11 @@ test('özellik: renk 0 (BYBLOCK) ve kalınlık 0 (0,00 mm) eksik / BYLAYER ile a
   assert.equal(eqTol({ lineweight: -1 }, {}, 1e-6), true);
   assert.deepEqual(diffKeys({ colorIndex: 0 }, { colorIndex: 256 }, 1e-6), ['colorIndex']);
 });
+
+test('pano cetveli: iç kayıt alanları ("_" ile başlayan) fark sayılmaz, gerçek alanlar sayılır', () => {
+  const p = (row = {}, o = {}) => ({ list: [{ name: 'TP-1', ks: 1, circuits: [{ no: '1', P: 1, L: 5, ...row }], ...o }] });
+  const ic = p({ _gucEksik: 1, _gucIz: '["TP-1/1",1]', _autoDesc: '2 priz' }, { _x: 1 });
+  assert.deepEqual(comparePanels(p(), ic), []); assert.deepEqual(comparePanels(ic, p()), []);
+  const [d] = comparePanels(p({ P: 2, _gucEksik: 2 }, { ks: 0.8, _x: 1 }), p());
+  assert.deepEqual([d.kind, d.props.map((x) => x.key), d.rows.changed], [KIND.MODIFIED, ['ks'], [{ no: '1', field: 'P', from: 1, to: 2 }]]);
+});

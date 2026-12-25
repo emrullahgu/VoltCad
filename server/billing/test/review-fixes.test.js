@@ -300,7 +300,7 @@ test('ret sonra onay: sağlayıcı iptali geri almazsa onay kaydedilmez', async 
   clock.t = sub.periodEnd - 20 * DAY_MS;
   await service.renewalDecision({ actor: pUser, subscriptionId: sub.id, decision: 'decline' });
   fetch.routes[`PATCH /subscriptions/${P}`] = { status: 500, json: { error: { code: 'x' } } };
-  await assert.rejects(service.renewalDecision({ actor: pUser, subscriptionId: sub.id, decision: 'grant' }), code('E_PROVIDER'));
+  await assert.rejects(service.renewalDecision({ actor: pUser, subscriptionId: sub.id, decision: 'grant', textVersion: TEXT }), code('E_PROVIDER'));
   const s = await store.getSubscription(sub.id);
   assert.equal(s.renewal.decision, 'declined');
   assert.equal(s.cancelAtPeriodEnd, true);
@@ -312,7 +312,7 @@ test('iyzico: ret geri alınamaz; onay reddedilir ve kanıtta ret kalır', async
   const { service, store, clock, sub } = await iyzico({ api, checkout: { plan: 'pro', interval: 'yearly' } });
   clock.t = sub.periodEnd - 20 * DAY_MS;
   await service.renewalDecision({ actor: user, subscriptionId: sub.id, decision: 'decline' });
-  await assert.rejects(service.renewalDecision({ actor: user, subscriptionId: sub.id, decision: 'grant' }), code('E_RESUME_UNSUPPORTED'));
+  await assert.rejects(service.renewalDecision({ actor: user, subscriptionId: sub.id, decision: 'grant', textVersion: TEXT }), code('E_RESUME_UNSUPPORTED'));
   assert.equal((await store.getSubscription(sub.id)).renewal.decision, 'declined');
 });
 

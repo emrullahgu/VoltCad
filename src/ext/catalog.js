@@ -18,11 +18,12 @@ import {
 } from '../ext-api.js';
 import {
   CatalogStore, CATALOG_SCHEMA, CATALOG_XKEY, KINDS, KIND_KEYS, LAYERS, LAYER_LABEL, CIRCUIT_DEVICE_KINDS, MAIN_DEVICE_KINDS, SYMBOL_FOR_KIND,
-  validateRecord, recordSummary, applyTransformer, applyCable, applyDevice, applyMainDevice, syncProject, referencedIds,
+  validateRecord, recordSummary, recordText, applyTransformer, applyCable, applyDevice, applyMainDevice, syncProject, referencedIds,
   idbLibrary, memoryLibrary, makePackage, rangeText, poleLossOf,
 } from '../catalog.js';
 import { readCatalogFile, readXlsx, mapRows, guessMapping, catalogCsv, TARGET_FIELDS } from '../catalog-import.js';
-import { t, numLocale, tOut } from '../i18n.js';
+import { t, tc, numLocale, tOut } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'catalog';
 const MAX_ROWS = 150;
@@ -56,18 +57,21 @@ let libTimer = 0;
 /** Kütüphane deposunu bağlar ve yükler (varsayılan IndexedDB; yoksa bellek) */
 export async function initLibrary(lib = null) {
   S.lib = lib || (typeof indexedDB !== 'undefined' ? idbLibrary() : memoryLibrary());
+  S.libUnread = true; // okunana dek (masaüstünde depo gecikebilir) üzerine yazılmaz
   try {
     const pkg = await S.lib.load();
     if (pkg) { S.loading = true; try { S.store.load('user', pkg, { replace: true }); } finally { S.loading = false; } }
-  } catch (err) { console.warn('Katalog kütüphanesi okunamadı', err); }
+    S.libUnread = false;
+  } catch (err) { console.warn('Katalog kütüphanesi okunamadı', err); } // okunamayan kütüphanenin üzerine yazılmaz
   rerender();
 }
 function saveLibrary() {
   clearTimeout(libTimer);
+  if (S.libUnread) { getHost()?.toast?.(t('Katalog kütüphaneniz açılışta okunamadı; üzerine yazılmaması için bu değişiklik kalıcı kaydedilmedi. Programı yeniden başlatın.'), true); return; }
   libTimer = setTimeout(() => { S.lib?.save(S.store.exportPackage('user')).catch?.((err) => getHost()?.toast?.(t('Katalog kütüphanesi kaydedilemedi: {message}', { message: err.message }), true)); }, 200);
 }
 /** Testler: bekleyen kütüphane kaydını hemen yazar */
-export async function flushLibrary() { clearTimeout(libTimer); await S.lib?.save(S.store.exportPackage('user')); }
+export async function flushLibrary() { clearTimeout(libTimer); if (!S.libUnread) await S.lib?.save(S.store.exportPackage('user')); }
 
 // ---------------- proje katmanı (pano projesinin eklenti verisi) ----------------
 /** Proje katmanını, projenin eklenti verisiyle eşler (proje değiştiyse — .vcad açıldı — yeniden yükler) */
@@ -165,13 +169,13 @@ registerReportSection((D, ctx = {}) => {
 });
 
 // ---------------- yardımcılar ----------------
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 /** out: true → belgenin çıktı dili (rapor) */
 export function sourceText(r, out = false) {
   const s = r.source || {};
   const tv = s.type === 'generic' ? (out ? tOut('jenerik') : t('jenerik')) : s.type === 'import' ? (out ? tOut('içe aktarılmış') : t('içe aktarılmış')) : (out ? tOut('kullanıcı') : t('kullanıcı'));
   const typ = s.typical ? (out ? tOut(', tipik değer') : t(', tipik değer')) : '';
-  return `${tv}${typ}${s.ref ? ` — ${s.ref}` : ''}${s.date ? ` (${s.date})` : ''}`;
+  return `${tv}${typ}${s.ref ? ` — ${out || s.type === 'import' ? s.ref : tData(s.ref)}` : ''}${s.date ? ` (${s.date})` : ''}`;
 }
 function modelInserts() {
   const d = getHost()?.modelDoc;
@@ -209,7 +213,7 @@ export function assignSelected(ed, id = S.sel) {
   if (changes.length) ed.doc.commit(t('Katalog ata: {id}', { id }), changes);
   S.store.embed(id);
   H?.renderer?.request?.();
-  ed?.app?.message?.(t('{insCount} sembole katalog kaydı atandı: {description}', { insCount: ins.length, description: rec.description }));
+  ed?.app?.message?.(t('{insCount} sembole katalog kaydı atandı: {description}', { insCount: ins.length, description: recordText(rec) }));
   return changes.length;
 }
 
@@ -219,7 +223,7 @@ function infoSelected(ed) {
   const ids = [...new Set(ins.map(({ e }) => e.catalogId))];
   S.sel = ids[0];
   showTab();
-  ed?.app?.message?.(ids.map((id) => { const r = lookup(id); return r ? `${id}: ${r.description} (${recordSummary(r)})` : t('{id}: katalogda yok', { id }); }).join(' · '));
+  ed?.app?.message?.(ids.map((id) => { const r = lookup(id); return r ? `${id}: ${recordText(r)} (${recordSummary(r)})` : t('{id}: katalogda yok', { id }); }).join(' · '));
 }
 
 /** Seçili kaydın sembolünü (SYMBOL_FOR_KIND) yerleştirme aracı; eklenenler e.catalogId alır */
@@ -314,18 +318,18 @@ function previewDialog(name, res) {
 function layerConflictRow(h, onLayer, onConflict) {
   return h('div', { class: 'prop-grid' },
     h('label', {}, t('Hedef')), h('select', { onchange: (e) => onLayer(e.target.value) }, h('option', { value: 'user', selected: true }, LAYER_LABEL.user), h('option', { value: 'project' }, t('{project} (.vcad içinde)', { project: LAYER_LABEL.project }))),
-    h('label', {}, t('Aynı kimlik varsa')), h('select', { onchange: (e) => onConflict(e.target.value) }, h('option', { value: 'replace', selected: true }, t('Değiştir')), h('option', { value: 'skip' }, 'Atla'), h('option', { value: 'rename' }, t('Yeni kimlikle ekle'))));
+    h('label', {}, t('Aynı kimlik varsa')), h('select', { onchange: (e) => onConflict(e.target.value) }, h('option', { value: 'replace', selected: true }, t('Değiştir')), h('option', { value: 'skip' }, t('Atla')), h('option', { value: 'rename' }, t('Yeni kimlikle ekle'))));
 }
 function recordsPreview(h, recs, n = 8) {
   if (!recs.length) return h('p', { class: 'muted' }, t('Geçerli kayıt yok.'));
   return h('table', { class: 'count-table' },
     h('thead', {}, h('tr', {}, ...[t('Kimlik'), t('Tür'), t('Açıklama'), t('Değerler')].map((tv) => h('th', {}, tv)))),
-    h('tbody', {}, ...recs.slice(0, n).map((r) => h('tr', {}, h('td', {}, r.id), h('td', {}, r.kind), h('td', {}, r.description), h('td', {}, recordSummary(r)))),
+    h('tbody', {}, ...recs.slice(0, n).map((r) => h('tr', {}, h('td', {}, r.id), h('td', {}, r.kind), h('td', {}, recordText(r)), h('td', {}, recordSummary(r)))),
       recs.length > n ? h('tr', {}, h('td', { colspan: '4', class: 'muted' }, t('… {v} kayıt daha', { v: recs.length - n }))) : null));
 }
 function issuesList(h, errors, warnings, n = 12) {
   const items = [...errors.map((e) => ['bad', e]), ...warnings.map((w) => ['muted', w])];
-  if (!items.length) return null;
+  if (!items.length) return ''; // append() null'ı "null" yazar
   return h('details', { open: errors.length > 0 }, h('summary', {}, t('Hatalar ve uyarılar ({itemsCount})', { itemsCount: items.length })),
     ...items.slice(0, n).map(([cls, x]) => h('div', { class: cls, style: 'font-size:11px' }, `${x.row != null ? t('satır {row}', { row: x.row }) : x.where || ''}${x.id ? ` [${x.id}]` : ''}: ${x.msg}`)),
     items.length > n ? h('div', { class: 'muted' }, t('… {v} daha', { v: items.length - n })) : null);
@@ -425,7 +429,7 @@ function checkDialog() {
   H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('Katalog denetimi')),
       h('p', {}, t('{v} kayıt; {v2} hatalı, {v3} uyarılı; {length} başvuru katalogda yok.', { v: S.store.size(), v2: r.bad.filter((b) => b.errors.length).length, v3: r.bad.filter((b) => !b.errors.length).length, length: r.missing.length })),
-      r.missing.length ? h('div', { class: 'bad' }, t('Eksik kimlikler: {v}', { v: r.missing.join(', ') })) : null,
+      r.missing.length ? h('div', { class: 'bad' }, t('Eksik kimlikler: {v}', { v: r.missing.join(', ') })) : '',
       ...r.bad.slice(0, 40).map((b) => h('div', { style: 'font-size:11px' }, h('b', {}, `${b.id} [${LAYER_LABEL[b.layer]}] `),
         ...b.errors.map((e) => h('span', { class: 'bad' }, `${e.path} ${e.msg}; `)), ...b.warnings.map((w) => h('span', { class: 'muted' }, `${w.path} ${w.msg}; `)))),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
@@ -443,7 +447,7 @@ function renderTab(el) {
   const { h } = H, ed = H.editor;
   const btn = (label, title, onclick, cls = 'btn small') => h('button', { class: cls, type: 'button', title, onclick }, label);
   const listBox = h('div'), detailBox = h('div');
-  const counts = LAYERS.map((l) => `${LAYER_LABEL[l].toLocaleLowerCase('tr')} ${S.store.size(l)}`).join(', ');
+  const counts = LAYERS.map((l) => `${LAYER_LABEL[l].toLocaleLowerCase(numLocale())} ${S.store.size(l)}`).join(', ');
 
   const search = h('input', { value: S.q.text, placeholder: t('Ara: c16, 30ma, 2,5mm2, 630kva, parça no…'), style: 'flex:1;min-width:120px', oninput: (e) => { S.q.text = e.target.value; drawList(); } });
   const kindSel = h('select', { onchange: (e) => { S.q.kind = e.target.value; drawList(); } }, h('option', { value: '' }, t('Tüm türler')), ...KIND_KEYS.map((k) => h('option', { value: k, selected: S.q.kind === k }, KINDS[k])));
@@ -453,13 +457,13 @@ function renderTab(el) {
     const res = S.store.search(queryNow());
     const shown = res.slice(0, MAX_ROWS);
     listBox.replaceChildren(
-      h('div', { class: 'muted', style: 'font-size:11px;margin:2px 0' }, t('{resCount} sonuç{v} · katalog: {counts}', { resCount: res.length, v: res.length > MAX_ROWS ? ` (ilk ${MAX_ROWS})` : '', counts })),
+      h('div', { class: 'muted', style: 'font-size:11px;margin:2px 0' }, t('{resCount} sonuç{v} · katalog: {counts}', { resCount: res.length, v: res.length > MAX_ROWS ? t(' (ilk {n})', { n: MAX_ROWS }) : '', counts })),
       h('table', { class: 'count-table' }, h('tbody', {}, ...shown.map(({ rec, layer }) => h('tr', {
         class: rec.id === S.sel ? 'sel' : '', title: `${rec.id}\n${sourceText(rec)}`,
         style: rec.id === S.sel ? 'background:var(--accent-bg, rgba(88,166,255,.15))' : '',
         onclick: () => { S.sel = rec.id; drawList(); drawDetail(); },
         ondblclick: () => { S.sel = rec.id; placeSelected(ed); },
-      }, h('td', {}, rec.kind), h('td', {}, rec.description, h('div', { class: 'muted', style: 'font-size:11px' }, recordSummary(rec))), h('td', { class: 'muted' }, layer === 'generic' ? t('jen.') : layer === 'user' ? t('kull.') : t('proje')))))));
+      }, h('td', {}, rec.kind), h('td', {}, recordText(rec), h('div', { class: 'muted', style: 'font-size:11px' }, recordSummary(rec))), h('td', { class: 'muted' }, layer === 'generic' ? t('jen.') : layer === 'user' ? t('kull.') : t('proje')))))));
   }
 
   function drawDetail() {
@@ -473,18 +477,18 @@ function renderTab(el) {
     add(t('Kimlik'), rec.id); add(t('Tür'), KINDS[rec.kind]); add(t('Üretici / parça no'), [rec.manufacturer, rec.partNo].filter(Boolean).join(' · '));
     add(t('Sınıf'), [rec.classification?.etim && `ETIM ${rec.classification.etim}${rec.classification.etimVersion ? ` (${rec.classification.etimVersion})` : ''}`, rec.classification?.eclass && `ECLASS ${rec.classification.eclass}`].filter(Boolean).join(' · '));
     if (el2.In) add('In', rangeText(el2.In));
-    if (el2.poles) add('Kutup', el2.poles);
-    if (rec.trip?.params?.curve) add(t('Eğri'), rec.trip.params.curve);
+    if (el2.poles) add(t('Kutup'), el2.poles);
+    if (rec.trip?.params?.curve) add(tc('açma', 'Eğri'), rec.trip.params.curve);
     if (el2.Icn_kA != null) add('Icn', `${nf(el2.Icn_kA, 1)} kA`);
     if (el2.Icu_kA != null) add('Icu / Ics', `${nf(el2.Icu_kA, 1)} / ${nf(el2.Ics_kA, 1)} kA`);
     if (el2.IdN_mA) add('IΔn', `${rangeText(el2.IdN_mA, 'mA')}${el2.rcdType ? t(' tip {rcdType}', { rcdType: el2.rcdType }) : ''}`);
-    if (el2.S_mm2) add('Kesit', `${nf(el2.S_mm2)} mm² ${el2.mat || 'Cu'}${el2.cores ? t(' · damar {v}', { v: el2.cores.join('/') }) : ''}`);
+    if (el2.S_mm2) add(t('Kesit'), `${nf(el2.S_mm2)} mm² ${el2.mat || 'Cu'}${el2.cores ? t(' · damar {v}', { v: el2.cores.join('/') }) : ''}`);
     if (el2.R20_ohm_km) add('R20 / X', `${nf(el2.R20_ohm_km, 4)} / ${nf(el2.X_ohm_km, 3)} Ω/km`);
     if (el2.Sr_kVA) add('Sr / uk', `${nf(el2.Sr_kVA, 0)} kVA / %${nf(el2.uk_pct, 1)}`);
     if (el2.Pk_W != null) add('Pk / P0', `${nf(el2.Pk_W, 0)} / ${nf(el2.P0_W, 0)} W`);
-    if (el2.In?.length && rec.losses) add(t('Kayıp (In)'), `${nf(poleLossOf(rec, el2.In[0]), 1)}…${nf(poleLossOf(rec, el2.In[el2.In.length - 1]), 1)} W/kutup`);
+    if (el2.In?.length && rec.losses) add(t('Kayıp (In)'), `${nf(poleLossOf(rec, el2.In[0]), 1)}…${nf(poleLossOf(rec, el2.In[el2.In.length - 1]), 1)} ${t('W/kutup')}`);
     if (rec.mech?.W) add(t('Ölçü (G×Y×D)'), `${nf(rec.mech.W, 1)} × ${nf(rec.mech.H, 0)} × ${nf(rec.mech.D, 0)} mm`);
-    if (el2.std) add('Standart', el2.std);
+    if (el2.std) add(t('Standart'), tData(el2.std));
     add(t('Kaynak'), sourceText(rec));
     add(t('Katman'), LAYER_LABEL[layer]);
 
@@ -508,14 +512,14 @@ function renderTab(el) {
       layer !== 'generic' ? btn(t('Sil'), t('{v} katmanından siler', { v: LAYER_LABEL[layer] }), () => { S.store.remove(layer, rec.id); }) : null);
     const projRows = panels.length && (isDev || rec.kind === 'CABLE') ? h('div', { class: 'prop-grid' },
       h('label', {}, t('Pano')), panelSel, h('label', {}, t('Devre')), circSel,
-      h('label', {}, 'Uygula'), h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
+      h('label', {}, t('Uygula')), h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
         rec.kind === 'CABLE' || CIRCUIT_DEVICE_KINDS.includes(rec.kind) ? btn(rec.kind === 'CABLE' ? t('Devre kablosu') : t('Devre koruması'), t('Seçili devreye uygular'), () => run({ type: 'circuit', panel: panelSel.value, index: +circSel.value })) : null,
         rec.kind === 'CABLE' ? btn(t('Pano besleme kablosu'), '', () => run({ type: 'feeder', panel: panelSel.value })) : null,
         MAIN_DEVICE_KINDS.includes(rec.kind) ? btn(t('Pano ana şalteri'), '', () => run({ type: 'main', panel: panelSel.value })) : null)) : null;
     detailBox.replaceChildren(
-      h('div', { class: 'section-title' }, rec.description),
+      h('div', { class: 'section-title' }, recordText(rec)),
       h('div', { class: 'prop-grid' }, ...kv),
-      !v.ok || v.warnings.length ? h('div', { style: 'font-size:11px' }, ...v.errors.map((e) => h('div', { class: 'bad' }, `${e.path} ${e.msg}`)), ...v.warnings.map((w) => h('div', { class: 'muted' }, `${w.path} ${w.msg}`))) : null,
+      !v.ok || v.warnings.length ? h('div', { style: 'font-size:11px' }, ...v.errors.map((e) => h('div', { class: 'bad' }, `${e.path} ${e.msg}`)), ...v.warnings.map((w) => h('div', { class: 'muted' }, `${w.path} ${w.msg}`))) : '',
       actions, projRows);
   }
 

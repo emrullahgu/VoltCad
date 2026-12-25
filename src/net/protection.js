@@ -18,7 +18,8 @@
 //     Uc ≥ 1,1·U0 (TN/TT), IT'de ≥ U (hat gerilimi).
 // Madde numaraları standardın baskısına göre değişebilir; "(doğrulanmalı)" ile işaretli olanlar kullanılan baskıda kontrol edilmelidir.
 // Standart metni kopyalanmamıştır; tablolar sayısal değer olarak yeniden yazılmıştır.
-import { t, numLocale, getLang } from '../i18n.js';
+import { lowerFirst, t, numLocale, getLang } from '../i18n.js';
+import { foldDesc, isLightText, loadTypeText, LED_RX } from '../loadwords.js';
 
 export const PROT_VERSION = 1;
 
@@ -129,16 +130,17 @@ export const LOAD_TYPES = {
 export function loadTypeOf(row) {
   if (row?.loadType && LOAD_TYPES[row.loadType]) return row.loadType;
   const raw = String(row?.desc || '');
-  const d = raw.toLocaleLowerCase('tr');
+  const d = foldDesc(raw), other = (k) => loadTypeText(k, d); // other: Türkçe dışındaki diller
   // "sürücü" tek başına LED sürücüsünü de anlatır (elektronik yük): aydınlatma bağlamında frekans çevirici sayılmaz
-  const ledDrv = /led|aydınlatma|aydinlatma|armatür|armatur/.test(d);
-  if (/frekans|inverter|invertör|invertor|vfd|hız kontrol|hiz kontrol|soft ?start/.test(d) || (/sürücü|surucu/.test(d) && !ledDrv)) return 'vfd';
+  const ledDrv = isLightText(d);
+  if (/frekans|inverter|invertor|vfd|hiz kontrol|soft ?start/.test(d) || (/surucu/.test(d) && !ledDrv) || (other('vfd') && !ledDrv)) return 'vfd';
+  // Fransızca/İspanyolca "variateur/variador" ışık kısıcısı da olabilir: o da aydınlatma bağlamında sayılmaz
   // "ev" Türkçede konut demektir: elektrikli araç kısaltması yalnız büyük harfle yazılmış ayrı sözcük "EV" olarak tanınır
   // (tümü büyük harfli açıklamada "EV PRİZ" konut anlamında olabileceğinden tanınmaz)
-  if (/şarj|sarj|elektrikli araç|elektrikli arac|wallbox/.test(d) || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';
-  if (/\bfv\b|\bpv\b|güneş|gunes|solar/.test(d)) return 'pv';
-  if (/\bkgk\b|\bups\b/.test(d)) return 'ups';
-  if (row?.kind === 'aydinlatma' || row?.kind === 'priz' || /bilgisayar|server|sunucu|led/.test(d)) return 'electronic';
+  if (/sarj|elektrikli arac|wallbox/.test(d) || other('ev') || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';
+  if (/\bfv\b|\bpv\b|gunes|solar/.test(d) || other('pv')) return 'pv';
+  if (/\bkgk\b|\bups\b/.test(d) || other('ups')) return 'ups';
+  if (row?.kind === 'aydinlatma' || row?.kind === 'priz' || /bilgisayar|server|sunucu/.test(d) || LED_RX.test(d) || other('electronic')) return 'electronic';
   return 'general';
 }
 /**
@@ -192,7 +194,7 @@ export function normalizeProtSettings(raw) {
   return { lps: !!o.lps, spdRequired: !!o.spdRequired || !!o.lps, finalLimit: o.finalLimit === '2005' ? '2005' : '2017', uwCat: UW_KV[o.uwCat] ? o.uwCat : 'II' };
 }
 
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const circuitRcd = (c) => (c?.rcd ? { IdN: +c.rcdIdn > 0 ? +c.rcdIdn : 30, type: rcdTypeOf(c.rcdType), S: !!c.rcdS } : null);
 const mainRcd = (pn) => (+pn?.mainRcd > 0 ? { IdN: +pn.mainRcd, type: rcdTypeOf(pn.mainRcdType), S: !!pn.mainRcdS } : null);
 
@@ -249,7 +251,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
       if (r || mr) { const rank = RCD_RANK[need.type]; if (maxNeed == null || rank > RCD_RANK[maxNeed.type]) maxNeed = { ...need, no: c.no }; }
       if (r) {
         if (S.sys === 'TN-C') add('PROT.TNC_RCD', 'error', t('{name}/{no}: TN-C bölümünde KAK kullanılamaz', { name: pn.name, no: c.no }), PROT_CLAUSE.tnRcd, refs, t('PEN\'i ayırın (TN-C-S) ya da KAK\'ı kaldırın'));
-        if (RCD_RANK[r.type] < RCD_RANK[need.type]) add('PROT.RCDTYPE', 'error', t('{name}/{no}: KAK tipi {type} yetersiz — {v1} için en az {type2}{v2}: {why}', { name: pn.name, no: c.no, type: r.type, v1: LOAD_TYPES[need.loadType].toLocaleLowerCase(getLang()), type2: need.type, v2: need.alt ? t(' (ya da {alt})', { alt: need.alt }) : '', why: need.why }), need.clause, refs, t('KAK tipini {type} yapın', { type: need.type }));
+        if (RCD_RANK[r.type] < RCD_RANK[need.type]) add('PROT.RCDTYPE', 'error', t('{name}/{no}: KAK tipi {type} yetersiz — {v1} için en az {type2}{v2}: {why}', { name: pn.name, no: c.no, type: r.type, v1: lowerFirst(LOAD_TYPES[need.loadType]), type2: need.type, v2: need.alt ? t(' (ya da {alt})', { alt: need.alt }) : '', why: need.why }), need.clause, refs, t('KAK tipini {type} yapın', { type: need.type }));
         else if (r.type === 'AC') add('PROT.RCDAC', 'warning', t('{name}/{no}: AC tipi KAK yalnız sinüs biçimli kaçak akımı algılar; elektronik yükte A tipi önerilir', { name: pn.name, no: c.no }), PROT_CLAUSE.rcdType, refs, t('A tipi KAK seçin'));
         if (mr) {
           const sel = rcdSelectivity(mr, r);

@@ -1,0 +1,6 @@
+{
+  "Dış referansın çizgi tipi geçerli yapılamaz: {lt}": "No se puede definir como actual un tipo de línea de referencia externa: {lt}",
+  "XCLIP — Polyline ya da daireyi seçin:": "XCLIP — Designe una polilínea o un círculo:",
+  "Polyline ya da daire bulunamadı": "No se ha encontrado ninguna polilínea ni ningún círculo",
+  "Sıkıştırılmış veri açılınca çok büyük (> {max} MB)": "Los datos comprimidos son demasiado grandes al descomprimirse (> {max} MB)"
+}

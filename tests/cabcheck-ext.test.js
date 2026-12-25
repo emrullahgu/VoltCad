@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost } from '../src/ext-api.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { listPacks, evaluate } from '../src/rules.js';
 import { makeProject } from './schemnet-fixture.js';
 
@@ -18,7 +18,7 @@ const textOf = (n) => (n == null ? '' : typeof n === 'string' ? n : (n.kids || n
 
 function setup() {
   const { doc } = makeProject();
-  const project = { list: [newPanel()], cur: 0, source: null };
+  const project = { list: [examplePanel()], cur: 0, source: null };
   const toasts = [];
   const ed = { doc, tool: null, app: { message() {} }, run(name) { const n = registry.commands[String(name).toUpperCase()] || name; return registry.actions[n]?.(this, {}); } };
   const H = {

@@ -11,6 +11,12 @@ import Module, { createRequire } from 'node:module';
 import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Dosya eşzamansız okunur: beklenen sonuç gelene dek (en çok 5 sn) yoklar */
+async function same(get, want, msg) {
+  for (let i = 0; i < 250; i++) { try { assert.deepEqual(get(), want); return; } catch { await wait(20); } }
+  assert.deepEqual(get(), want, msg);
+}
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vc-plat-'));
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -82,7 +88,7 @@ test('macOS: uygulama hazır olmadan gelen open-file saklanır, pencere yükleni
   assert.equal(M.openFile(f), true, 'preventDefault çağrılmalı');
   assert.deepEqual(M.opened(), []);
   await M.start();
-  assert.deepEqual(M.opened(), [f]);
+  await same(() => M.opened(), [f]);
 }));
 
 test('macOS: çalışırken gelen open-file pencereyi öne alır ve dosyayı gönderir; uygun olmayanlar yok sayılır', () => withPlatform('darwin', async () => {
@@ -92,13 +98,13 @@ test('macOS: çalışırken gelen open-file pencereyi öne alır ve dosyayı gö
   const M = loadMain(tmp);
   await M.start();
   M.openFile(a);
-  assert.deepEqual(M.opened(), [a]);
+  await same(() => M.opened(), [a]);
   assert.equal(M.calls.restore, 1); assert.equal(M.calls.focus, 1);
   assert.equal(M.openFile(exe), true); // olay yine tüketilir ama dosya açılmaz
   M.openFile(path.join(tmp, 'yok.dwg'));
   M.openFile(undefined);
   M.openFile(b);
-  assert.deepEqual(M.opened(), [a, b]);
+  await same(() => M.opened(), [a, b]);
 }));
 
 test('Linux AppImage (%U): file:// argümanı yerel yola çevrilip açılır; second-instance argv de', () => withPlatform('linux', async () => {
@@ -107,9 +113,9 @@ test('Linux AppImage (%U): file:// argümanı yerel yola çevrilip açılır; se
   const g = path.join(tmp, 'ikinci.dwg'); fs.writeFileSync(g, 'Y');
   const M = loadMain(tmp, { argv: [process.execPath, 'main.cjs', '--no-sandbox', url.pathToFileURL(f).href] });
   await M.start();
-  assert.deepEqual(M.opened(), [f]);
+  await same(() => M.opened(), [f]);
   M.appOn['second-instance']({}, [process.execPath, 'main.cjs', url.pathToFileURL(g).href]);
-  assert.deepEqual(M.opened(), [f, g]);
+  await same(() => M.opened(), [f, g]);
 }));
 
 // ---------- Paketleme yapılandırması ve iş akışları (bu makinede macOS/Linux paketi derlenemediği için yapısal denetim) ----------

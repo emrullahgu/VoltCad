@@ -1,0 +1,12 @@
+{
+  "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "لا يوجد رمز في الرسم؛ احذف الصف إن لم يكن لازمًا",
+  "ve {n} devre daha": "ودارات أخرى عددها {n}",
+  "ve {n} pano daha": "ولوحات أخرى عددها {n}",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "الجدول لا يطابق الرسم، وتعذّر فحص النتيجة العامة. افتح هذه اللوحات في نافذة PANO واضغط \"{button}\":",
+  "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "الجدول لا يطابق الرسم ({list})؛ اضغط \"{button}\" في نافذة PANO",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "الجدول لا يطابق الرسم، وتعذّر فحص الحسابات — {list}",
+  "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "افتح هذه اللوحة في نافذة PANO واضغط \"{button}\"",
+  "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "تعذّرت مقارنة قيمة P بالرسم للدارات التي لا يمكن قراءة استطاعتها كاملة: {list}",
+  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "لم يُعثر على عدم مطابقة؛ لكن الجدول لا يطابق الرسم، فالنتيجة غير صالحة للتمديدات المرسومة",
+  "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "لم تُغيَّر المقاطع — الجدول لا يطابق الرسم، اضغط \"{button}\" أولًا"
+}

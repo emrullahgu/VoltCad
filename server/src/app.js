@@ -49,7 +49,7 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   if (!config?.issuer || !/^https?:\/\/[^/]+$/.test(config.issuer)) throw new Error('issuer gerekli (ör. https://hesap.ornek.com, sonunda / olmadan)');
   if (!config.keyset) throw new Error('keyset gerekli');
   if (config.dataFile && !config.dataKey) throw new Error('dataFile için dataKey gerekli (VOLTCAD_DATA_KEY): TOTP sırları düz metin saklanmaz');
-  const st = store || createStore({ file: config.dataFile || null, now });
+  const st = store || createStore({ file: config.dataFile || null, now, log });
   const ctx = {
     config: { webOrigins: [], webRedirects: [], secureCookies: true, trustProxy: false, ...config },
     store: st,
@@ -80,6 +80,8 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   r.get('/.well-known/openid-configuration', wrap(() => ({ body: oauth.discovery(ctx) })));
   r.get('/.well-known/jwks.json', wrap(() => ({ body: ctx.keyset.jwks() })));
   r.get('/.well-known/security.txt', (req, res) => send(res, 200, `Contact: ${ctx.config.securityContact || 'mailto:security@invalid.example'}\nExpires: ${new Date(now() + 300 * 86400000).toISOString()}\nPreferred-Languages: tr, en\nCanonical: ${ctx.config.issuer}/.well-known/security.txt\n`, { 'Cache-Control': 'max-age=86400' }));
+  // canlılık: ters vekil ve izleme için (sürüm ya da iç durum göstermez)
+  r.get('/healthz', (req, res) => send(res, 200, { ok: true }));
   r.get('/oauth/authorize', wrap(oauth.authorize));
   r.post('/oauth/login', wrap(oauth.login));
   r.post('/oauth/token', wrap(oauth.token));
@@ -189,7 +191,10 @@ export function createApp(config, { mailer = createOutboxMailer(), now = () => D
   const sweeper = setInterval(sweep, 10 * 60000);
   sweeper.unref?.();
   // teslim edilemeyen işler (depo / ödeme kapalıydı) zamanı gelince yeniden denenir
-  const outboxTimer = setInterval(() => { ctx.outbox.flush().catch((err) => log('[iş kutusu]', err?.message || err)); }, 30000);
+  const outboxTimer = setInterval(() => {
+    ctx.outbox.flush().catch((err) => log('[iş kutusu]', err?.message || err));
+    ctx.billing?.flushNotices?.().catch((err) => log('[ödeme bildirimi]', err?.message || err));
+  }, 30000);
   outboxTimer.unref?.();
   return { handler, ctx, sweep, mount, stop: () => { clearInterval(sweeper); clearInterval(outboxTimer); } };
 }

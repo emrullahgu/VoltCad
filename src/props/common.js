@@ -2,7 +2,7 @@
 // Ayrıntı: docs/features/ozellikler.md
 //
 // Saydamlık libredwg alanlarıyla saklanır: transparencyType 0 = ByLayer, 1 = ByBlock, 3 = değer (transparency = alfa, 0–255;
-// 255 opak). Arayüzde AutoCAD gibi yüzde (0–90) gösterilir.
+// 255 opak; DXF'ten paketli gelir: 0x02000000 | alfa, bu yüzden & 255 ile okunur). Arayüzde AutoCAD gibi yüzde (0–90) gösterilir.
 import { LW_TABLE, lwValue } from '../geometry.js';
 import { t } from '../i18n.js';
 
@@ -39,7 +39,7 @@ export const LW_OPTIONS = () => [[29, 'ByLayer'], [30, 'ByBlock'], [31, t('Varsa
 
 /** 'BYLAYER' | 'BYBLOCK' | 0–90 (yüzde) */
 export function transValue(e) {
-  if (e.transparencyType === 3) return Math.max(0, Math.min(90, Math.round((1 - (e.transparency ?? 255) / 255) * 100)));
+  if (e.transparencyType === 3) return Math.max(0, Math.min(90, Math.round((1 - ((e.transparency ?? 255) & 255) / 255) * 100)));
   return e.transparencyType === 1 ? BYBLOCK : BYLAYER;
 }
 export const transOk = (v) => v === BYLAYER || v === BYBLOCK || (Number.isInteger(v) && v >= 0 && v <= 90);

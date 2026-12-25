@@ -4,12 +4,12 @@
 //   -IMAGEATTACH / RESIMBAGLA          resmi dosya başvurusu olarak ekle (DXF/DWG'de gerçek IMAGE + IMAGEDEF)
 //   -IMAGE / RESIMLISTE / IMAGELIST    resim listesi (Dış referanslar paleti)
 //   IMAGEFRAME (sistem değişkeni)      0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda
-// IMAGE / IMAGEATTACH adları src/editor.js'te gömülü altlık komutuna bağlıdır (DXF/DWG'ye resim yazılmaz); burada "-" önekli ad kullanılır.
+//   IMAGE / IMAGEATTACH / RESIM (src/editor.js) aynı akıştır; pencerede "Çizime göm" seçilebilir. Gömülü altlık: ALTLIK. PDF: src/ext/pdfattach.js
 import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerLoadHook, registerNativeHook, registerInit, registerSysvar,
   registerSavePathHook, registerPdfImageResolver, getHost, registerDocState,
 } from '../ext-api.js';
-import { isRaster, clipPatch, clipPixels, adjustOf, makeImage, freeDefKey, fileOf, IMG_CLIP } from '../raster/image.js';
+import { isRaster, isImageRef, clipPatch, clipPixels, adjustOf, makeImage, freeDefKey, fileOf, IMG_CLIP } from '../raster/image.js';
 import { createImageLoader, imageList, sniffImage, resolveRasterPdf, rebuildImages, MAX_FILE } from '../raster/store.js';
 import { rasterState, BLOBS } from '../raster/state.js';
 import { setDefPath, detachDef, rewritePaths } from '../raster/edit.js';
@@ -57,6 +57,7 @@ async function supportDirs() {
   return folders;
 }
 registerInit(() => {
+  if (H()?.app) H().app.dropImage = dropImage; // r6: sürükle-bırak (src/main.js)
   loader?.dispose();
   loader = createImageLoader({
     io, dirs: supportDirs, hostOf: hostPath,
@@ -68,6 +69,8 @@ registerInit(() => {
         const net = bad.some((r) => r.st === 'blocked') ? t('; ağ yolundakiler güvenlik için okunmadı') : '';
         msg(tn('{n} resim gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}', bad.length, { names, net }), true);
       }
+      const cut = st.notify ? imageList(doc).filter((r) => r.st === 'ok' && r.cut) : [];
+      if (cut.length) setTimeout(() => msg(tn('{n} resim dosyasının sonu eksik ya da bozuk ({names}): resmin bir bölümü boş görünür. Dosyayı kaynağından yeniden kopyalayın.', cut.length, { n: cut.length, names: cut.slice(0, 3).map((r) => fileOf(r.path) || r.key).join(', ') }), true), bad.length ? 6000 : 0); // r6
       st.notify = false;
       changed();
     },
@@ -106,18 +109,18 @@ function ensureVars(doc) {
 
 // ---------------------------------------------------------------- dosya seçme ve yol değiştirme
 
-/** @returns {Promise<{path, name, bytes?, why?}|null>} */
-async function pickImage(name = null) {
+/** kind: 'image' | 'pdf' | 'any'. @returns {Promise<{path, name, bytes?, why?}|null>} */
+export async function pickImage(name = null, kind = 'image') {
   const d = desk();
-  if (d) { const r = await d.call('images', 'pick', { name }); return r ? { ...r, name: fileOf(r.path) } : null; }
-  const f = await pickWeb(false);
+  if (d) { const r = await d.call('images', 'pick', { name, kind }); return r ? { ...r, name: fileOf(r.path) } : null; }
+  const f = await pickWeb(false, kind);
   return f?.[0] ? { path: f[0].name, name: f[0].name, bytes: new Uint8Array(await f[0].arrayBuffer()) } : null;
 }
-function pickWeb(multiple) {
+function pickWeb(multiple, kind = 'any') {
   if (typeof document === 'undefined') return Promise.resolve(null);
   return new Promise((res) => {
     const i = document.createElement('input');
-    i.type = 'file'; i.multiple = multiple; i.accept = IMAGE_EXT.map((x) => '.' + x).join(',');
+    i.type = 'file'; i.multiple = multiple; i.accept = [...(kind === 'pdf' ? [] : IMAGE_EXT), ...(kind === 'image' ? [] : ['pdf'])].map((x) => '.' + x).join(',');
     i.onchange = () => res([...i.files].filter((f) => f.size <= MAX_FILE));
     i.addEventListener('cancel', () => res(null));
     i.click();
@@ -125,7 +128,7 @@ function pickWeb(multiple) {
 }
 /** Gözat: seçilen dosya kayıtlı yol olur (önceki yol türü korunur); web'de yalnız içerik eşlenir */
 export async function browseImage(rec) {
-  const doc = model(), f = await pickImage(rec.path);
+  const doc = model(), f = await pickImage(rec.path, rec.pdf ? 'pdf' : 'image');
   if (!doc || !f || doc !== model()) return false; // dosya seçilirken başka çizime geçildi
   if (!f.bytes) { msg(t('Resim okunamadı: {name}', { name: f.name }), true); return false; }
   if (!desk()) { web.set(fileOf(rec.path).toLowerCase(), f.bytes); await loader?.reload(doc.blocks, [rec.path]); changed(); return true; }
@@ -209,8 +212,11 @@ export function relinkPaths(doc, path) {
     const np = makeStoredPath(r.found, path, 'relative');
     if (!np || norm(np) === norm(r.path)) continue;
     map.set(r.path, np);
-    const f = st.files.get(r.path);
-    if (f && !st.files.has(np)) { st.files.delete(r.path); f.path = np; st.files.set(np, f); }
+    for (const [k, f] of [...st.files]) { // PDF'te sayfa başına bir kayıt
+      if (f.path !== r.path) continue;
+      const nk = np + k.slice(r.path.length);
+      if (!st.files.has(nk)) { st.files.delete(k); f.path = np; st.files.set(nk, f); }
+    }
   }
   if (map.size) rewritePaths(doc, map);
   return map;
@@ -220,29 +226,49 @@ registerSavePathHook((path) => { const doc = model(); return !!doc && !!path && 
 // ---------------------------------------------------------------- ekleme (dosya başvurusu)
 
 let pending = null;
-async function attach() {
-  const h = H(), doc = model(), f = await pickImage();
+let pdfAttach = null;
+/** PDF seçilirse devralan akış (src/ext/pdfattach.js) */
+export const setPdfAttach = (fn) => { pdfAttach = fn; };
+/** Seçilen dosyanın kayıtlı yolu; web'de içerik oturumda tutulur */
+export const storedPath = (f, type) => { if (desk()) return makeStoredPath(f.path, hostPath(), type); web.set(f.name.toLowerCase(), f.bytes); return f.name; };
+/** Yol türü seçimi (masaüstü) */
+export const pathTypeSelect = (el) => { const hp = hostPath(), pt = el('select', {}, el('option', { value: 'full' }, t('Tam yol')), el('option', { value: 'relative', disabled: !hp }, t('Göreli yol')), el('option', { value: 'none' }, t('Yalnız dosya adı'))); if (hp) pt.value = 'relative'; return pt; };
+async function attach(given = null) {
+  const h = H();
+  h.app?.ensureDrawing?.();
+  const doc = model(), f = given || await pickImage(null, pdfAttach ? 'any' : 'image');
   if (!f || !doc || doc !== model()) return;
+  if (/\.pdf$/i.test(f.name) && pdfAttach) { await pdfAttach(f); return; }
   const s = f.bytes && sniffImage(f.bytes);
   if (!s) { msg(t('Resim okunamadı: {name}', { name: f.name }), true); return; }
-  const hp = hostPath(), { h: el } = h;
-  let path = f.name;
-  if (desk()) {
-    const type = await h.openDlg((form, resolve, close) => {
-      const pt = el('select', {}, el('option', { value: 'full' }, t('Tam yol')), el('option', { value: 'relative', disabled: !hp }, t('Göreli yol')), el('option', { value: 'none' }, t('Yalnız dosya adı')));
-      if (hp) pt.value = 'relative';
-      form.append(el('h2', {}, t('Resim ekle — {name}', { name: f.name })),
-        el('div', { class: 'prop-grid' }, el('label', {}, t('Piksel')), el('div', { class: 'ro' }, `${s.w} × ${s.h}`), el('label', {}, t('Yol türü')), pt),
-        el('p', { class: 'muted' }, t('Resim çizime gömülmez; DXF ve DWG dosyasına yolu yazılır. Çizimi gönderirken resim dosyasını da gönderin.')),
-        el('div', { class: 'actions' },
-          el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-          el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(pt.value); close(); } }, t('Tamam'))));
-    });
-    if (!type) return;
-    path = makeStoredPath(f.path, hp, type);
-  } else web.set(f.name.toLowerCase(), f.bytes);
+  const { h: el } = h, embed = !!h.app?.attachImage && s.type !== 'tif'; // gömülü altlık tarayıcı çözücüsüne dayanır (TIFF yok)
+  const byRef = !desk() || (!!f.path && (pathKind(f.path) !== 'unc' || uncAllowed(f.path, hostPath()))); // bırakılan dosyanın yolu bilinmiyorsa yalnız gömülür
+  if (!byRef && !embed) { msg(t('Resim okunamadı: {name}', { name: f.name }), true); return; }
+  const r = await h.openDlg((form, resolve, close) => {
+    const pt = pathTypeSelect(el), note = el('p', { class: 'muted' });
+    const keep = el('select', {}, el('option', { value: 'ref', disabled: !byRef }, t('Dosya başvurusu (DXF ve DWG\'ye yazılır)')), el('option', { value: 'embed', disabled: !embed }, t('Çizime göm (yalnız .vcad saklar)')));
+    if ((!desk() || !byRef) && embed) keep.value = 'embed'; // web: başvurulan dosya sonraki açılışta yeniden seçilmek zorunda
+    const show = () => {
+      pt.disabled = keep.value === 'embed' || !desk();
+      note.textContent = keep.value === 'embed' ? t('Resim .vcad dosyasının içinde saklanır; DXF ve DWG kaydında yer almaz.') : t('Resim çizime gömülmez; DXF ve DWG dosyasına yolu yazılır. Çizimi gönderirken resim dosyasını da gönderin.');
+    };
+    keep.onchange = show; show();
+    form.append(el('h2', {}, t('Resim ekle — {name}', { name: f.name })),
+      el('div', { class: 'prop-grid' }, el('label', {}, t('Piksel')), el('div', { class: 'ro' }, `${s.w} × ${s.h}`), el('label', {}, t('Saklama')), keep, ...(desk() ? [el('label', {}, t('Yol türü')), pt] : [])), note,
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve({ embed: keep.value === 'embed', type: pt.value }); close(); } }, t('Tamam'))));
+  });
+  if (!r) return;
+  if (r.embed) { await h.app.attachImage(f.name, f.bytes.slice().buffer, (/\.([^.]+)$/.exec(f.name)?.[1] || s.type).toLowerCase()); return; }
+  const path = storedPath(f, r.type);
   pending = { path, w: s.w, h: s.h };
   h.editor.run('imagerefplace');
+}
+/** Çizime bırakılan resim (src/main.js): IMAGEATTACH ile aynı pencere. Resim değilse ya da çok büyükse null (eski yol) */
+export function dropImage(file) {
+  if (!IMAGE_EXT.some((x) => String(file?.name).toLowerCase().endsWith('.' + x)) || !(file.size <= MAX_FILE)) return null;
+  return file.arrayBuffer().then((b) => attach({ path: desk() ? globalThis.desktop?.dropPath?.(file) || null : file.name, name: file.name, bytes: new Uint8Array(b) }));
 }
 /** Yeni resmi belgeye ekler. p: {path, w, h (piksel), x, y, width, rotation?} */
 export function insertImage(ed, p) {
@@ -298,6 +324,7 @@ registerTool('imageclip', (ed) => {
   };
   const isOne = (k, ...w) => w.includes(k);
   return {
+    picking: () => stage === 'pick',
     prompt: stage === 'pick' ? t('IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:') : OPT,
     base: () => (mode === 'rect' ? a : poly[poly.length - 1] || null),
     onPoint(p) {
@@ -354,8 +381,11 @@ registerTool('imageclip', (ed) => {
 
 async function adjust() {
   const h = H(), ed = h.editor, doc = ed.doc, { h: el } = h;
-  const ids = [...ed.sel].filter((id) => isRaster(doc.items.get(id)?.e));
+  let ids = [...ed.sel].filter((id) => isRaster(doc.items.get(id)?.e));
+  const pdfOnly = ids.every((id) => doc.items.get(id).e.type === 'PDFUNDERLAY');
+  if (!pdfOnly) ids = ids.filter((id) => isImageRef(doc.items.get(id).e));
   if (!ids.length) { msg(t('Önce dosya başvurulu bir resim seçin (IMAGEADJUST)'), true); return; }
+  if (pdfOnly) { ed.run('PDFADJUST'); return; } // r6
   const c = adjustOf(doc.items.get(ids[0]).e);
   const r = await h.openDlg((form, resolve, close) => {
     const num = (v) => el('input', { type: 'number', min: '0', max: '100', step: '1', value: String(v) }), b = num(c.b), k = num(c.c), f = num(c.f);
@@ -382,7 +412,6 @@ registerAction('imagelist', () => {
   H()?.editor?.run?.('XREF');
   if (doc && !imageList(doc).length) msg(t('Çizimde dosya başvurulu resim yok'));
 });
-registerMenuItem({ label: t('Resim ekle — dosya başvurusu (DXF/DWG\'ye yazılır)…'), kbd: '-IMAGEATTACH', run: () => attach() });
 registerMenuItem({ label: t('Resmi kırp — IMAGECLIP'), kbd: 'ICL', run: () => H().editor.run('IMAGECLIP') });
 registerMenuItem({ label: t('Resim ayarı — parlaklık, karşıtlık, soldurma'), kbd: 'IAD', run: () => adjust() });
 

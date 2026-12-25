@@ -7,7 +7,7 @@ import {
   neutralCurrent, busbarCheck, panelLosses, thermalAnalysis, fillDefaults, calcSteps, advice, interp1, interp2, airRhoCp,
   K_NOVENT, VENT_AE, VENT_IN, K_VENT, C_F, C_NOVENT, CV_F, C_VENT, DIN43671, DEFAULTS,
 } from '../src/thermal.js';
-import { newPanel, computePanel } from '../src/panel.js';
+import { examplePanel, computePanel } from '../src/panel.js';
 import { setHost } from '../src/ext-api.js';
 
 const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
@@ -233,7 +233,7 @@ test('thermalAnalysis: elle P, pano + bara yinelemesi, %80 In uyarısı', () => 
   const a = thermalAnalysis(null, null, st);
   assert.ok(a.ok); near(a.r.dt05, 26.134, 2e-3); assert.equal(a.losses, null);
 
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   const st2 = fillDefaults({});
   st2.bus.on = true; st2.bus.size = '20x5';
@@ -259,7 +259,7 @@ test('fillDefaults: eksik anahtarlar tamamlanır, varsayılan nesne paylaşılma
 });
 
 test('rapor bölümü: işaretli pano yazılır, uygunsuzluk Sonuç listesine eklenir', async () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const proj = { list: [pn], cur: 0, ext: { thermal: { panels: {
     [pn.name]: { report: true, W: 300, H: 300, D: 150, arrangement: 'wall', Tlim: 40, bus: { on: true, size: '12x2' } },
     'YOK': { report: true },
@@ -292,7 +292,7 @@ test('rapor bölümü: işaretli pano yazılır, uygunsuzluk Sonuç listesine ek
 });
 
 test('regresyon: bara konumu seçimi sayı (UI) ya da metin olarak etkili', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   const mk = (pos) => { const st = fillDefaults({ W: 800, H: 2000, D: 600, arrangement: 'free' }); st.bus.on = true; st.bus.pos = pos; return thermalAnalysis(pn, res, st); };
   for (const [pos, key] of [['0.5', 'T05'], [0.5, 'T05'], ['0.75', 'T075'], [0.75, 'T075'], ['1.0', 'T10'], [1, 'T10']]) {

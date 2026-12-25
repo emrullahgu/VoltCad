@@ -7,6 +7,7 @@
 // Komutlar: DWGSAVEBACK / DWGYERINDE / DWGGERIKAYDET · Dışa aktar menüsü · Sistem değişkeni DWGINPLACE (1 açık, 0 kapalı).
 // Ctrl+S bağlantısı: ext-api registerSaveHandler; main.js'te runSaveHandlers çağrısı (docs/features/dwg-yerinde.md §Bağlantı).
 // AutoCAD / ODA ile açma doğrulaması henüz SAHİP tarafından yapılmadı (docs/arastirma/2026-12-21-dwg-poc.md §7).
+import { eachChange } from '../undomem.js';
 import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData, registry, holdTabs } from '../ext-api.js';
 import { abortable } from '../ui/dialogs.js';
 import { snapshotDoc, planInplace, bindFresh } from '../dwg/inplace/plan.js';
@@ -90,6 +91,7 @@ export function inplaceState(doc) {
   if (!src) return { ok: false, reason: t('Çizim DWG dosyasından açılmadı') };
   const sup = inplaceSupport(src.version);
   if (!sup.ok) return { ok: false, version: sup.version, label: sup.label, reason: trMsg(sup.reason), unsupportedVersion: true };
+  if (doc._damaged) return { ok: false, version: sup.version, label: sup.label, reason: t('Dosya hasarlı okundu; özgün dosyanın üzerine yazılmaz') };
   if (src.tooBig) return { ok: false, version: sup.version, label: sup.label, reason: t('Dosya yerinde kayıt için çok büyük (özgün baytlar bellekte tutulmadı)') };
   if (!src.bytes || !doc._dwgInplace || doc._dwgInplace.name !== doc.name) return { ok: false, version: sup.version, label: sup.label, reason: t('Açılış anlık görüntüsü yok') };
   return { ok: true, version: sup.version, label: sup.label, tested: sup.tested };
@@ -138,7 +140,7 @@ async function fallback(H, title, lines, opts) {
 function adoptHandle(doc, id, temp, h) {
   const fix = (e) => { if (e && normHandle(e.handle) === temp) e.handle = h; };
   fix(doc.items.get(id)?.e);
-  for (const op of [...(doc.undoStack || []), ...(doc.redoStack || [])]) for (const c of op.changes || []) if (c.id === id) { fix(c.before); fix(c.after); }
+  for (const op of [...(doc.undoStack || []), ...(doc.redoStack || [])]) for (const c of eachChange(op)) if (c.id === id) { fix(c.before); fix(c.after); }
   noteHandle(doc, h); // sonraki yeni varlık bu tutamacı almasın
 }
 
@@ -148,7 +150,7 @@ let saving = false;
  * Aynı anda tek kayıt çalışır. Hata olursa bildirilir ve çizim "kaydedilmemiş" kalır.
  * @returns {Promise<boolean>} true: kayıt işlendi / vazgeçildi; false: çağıran DXF 2004 yazmalı
  */
-export const saveBackDwg = (opts = {}) => holdTabs(runSaveBack(opts), { hard: true }); // Ü5.9: kayıt sürerken sekme değişmez
+export const saveBackDwg = (opts = {}) => registry.saveBlocked?.() ? Promise.resolve(true) : holdTabs(runSaveBack(opts), { hard: true }); // Ü5.9: kayıt sürerken sekme değişmez; inceleme modunda yazılmaz (true: işlendi, DXF yazıcısına düşülmez)
 async function runSaveBack(opts) {
   const H = getHost(); if (!H) return true;
   if (saving) { H.toast(t('Önceki DWG kaydı sürüyor; bitince yeniden kaydedin'), true); return true; }
@@ -162,6 +164,9 @@ async function runSaveBack(opts) {
   } finally { saving = false; }
 }
 
+/** Açık BEDIT oturumunun çalışma kopyaları çizime yeni nesne olarak yazılmasın (src/ext/blocks.js) */
+const planOf = (doc) => { const run = () => planInplace(doc, doc._dwgInplace); return registry.writeView ? registry.writeView(doc, run) : run(); };
+
 async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   const doc = modelDoc(H);
   const app = H.app || {};
@@ -173,7 +178,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   if ((getSysvar('DWGINPLACE', 1) | 0) === 0) return fallback(H, t('Yerinde DWG kaydı kapalı'), [t('DWGINPLACE = 0: özgün sürümle yerinde kayıt kapatılmış.')], { allowDxf });
   const src = doc._dwgSrc;
   const refuse = (p) => fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model uzayında).'), ...p.reasons.map(trMsg)], { allowDxf });
-  let plan = planInplace(doc, doc._dwgInplace);
+  let plan = planOf(doc);
   if (!plan.ok) return refuse(plan);
   if (!st.tested) {
     // örnek dosyayla sınanmamış sürüm: varsayılan yedek yazıcı; yerinde kayıt yalnız açık onayla ve özgün dosyanın üzerine değil
@@ -182,7 +187,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
     if (c !== 'inplace') return c;
     saveAs = true;
     if (doc._dwgSrc !== src) throw new Error(t('Kayıt sırasında başka bir çizim açıldı; DWG yazılmadı'));
-    plan = planInplace(doc, doc._dwgInplace);
+    plan = planOf(doc);
     if (!plan.ok) return refuse(plan);
   }
   // Buradan sonra beklemeler var ve çizim düzenlenebilir. Yazılan içerik ŞU ANKİ belgedir: sonraki kaydın dayanacağı görüntü de
@@ -225,7 +230,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   for (const [id, h] of pairs) adoptHandle(doc, id, temp.get(id), h);
   src.bytes = bytes;
   doc._dwgInplace = bindFresh(next, pairs);
-  const since = planInplace(doc, doc._dwgInplace);
+  const since = planOf(doc);
   const edited = !since.ok || since.ops.length > 0; // bekleme sırasında düzenlendi: bu dosyada yok
   doc.dirty = edited; doc.emit?.('change');
   const c = plan.counts;
@@ -258,6 +263,6 @@ registerExportItem({ label: t('DWG — özgün sürümle kaydet (yerinde)…'), 
 export function inplaceSummary(doc) {
   const st = inplaceState(doc);
   if (!st.ok) return st;
-  const p = planInplace(doc, doc._dwgInplace);
+  const p = planOf(doc);
   return { ...st, planOk: p.ok, counts: p.counts, reasons: p.reasons.map(trMsg), text: p.ok ? tn('{n} nesne işlemi yerinde kaydedilecek', p.ops.length, { n: p.ops.length }) : '' };
 }

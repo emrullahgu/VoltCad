@@ -195,7 +195,7 @@ async function saveXlsx(H, design, blank) {
 }
 
 // ---------------- görünüm ortakları ----------------
-const SEV_STYLE = { ok: 'color:#2e9d57', info: 'color:var(--muted)', unchecked: 'color:#7a6fb0', warning: 'color:#c98a00', error: 'color:#c0392b' };
+const SEV_STYLE = { ok: 'color:var(--ok)', info: 'color:var(--muted)', unchecked: 'color:var(--unchecked)', warning: 'color:var(--warn)', error: 'color:var(--danger)' };
 const SEV_MARK = { ok: '✓', info: 'ℹ', unchecked: '?', warning: '⚠', error: '✗' };
 const NOTE_EARTH = t('Ön tasarım denetimi: IEC 60364-4-41, IEC 60364-7-712, IEC 62548-1 ve IEC 62305-3 karar akışı yeniden türetilmiştir; madde numaraları ve en küçük bağlama kesitleri lisanslı metinden doğrulanmalıdır. OG bağlantıda UTp proje topraklama yönteminden (TOPRAKYONTEM) alınır.');
 const NOTE_COMM = t('Test listesi ve ölçütler kendi sözlerimizle özetlenmiştir; uygulanacak yöntem {COMM_REF}. Yalıtım direnci sınırları ve sapma toleransı proje girdisidir; dağıtılan değerler doğrulanmamış başlangıç değeridir.', { COMM_REF });
@@ -278,10 +278,10 @@ export function earthNodes(r) {
   const { h } = getHost();
   if (!r) return [];
   if (r.error) return [h('div', { class: 'bad' }, r.error)];
-  const st = earthWorst(r), out = [];
-  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok ? (st === 'ok' || st === 'info' ? t('Topraklama ve eşpotansiyel bağlama uygun') : t('Uygun (uyarılarla / denetlenmeyenlerle)')) : t('UYGUN DEĞİL')}`));
+  const st = r.ok == null ? 'unchecked' : earthWorst(r), out = [];
+  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok == null ? t('Uygunluk kontrol edilemedi — denetlenmeyen ölçüt var (aşağıda ?)') : r.ok ? (st === 'ok' || st === 'info' ? t('Topraklama ve eşpotansiyel bağlama uygun') : t('Uygun (uyarılarla / denetlenmeyenlerle)')) : t('UYGUN DEĞİL')}`));
   for (const k of r.checks) out.push(h('div', { style: `${SEV_STYLE[k.severity] || ''};font-size:12px`, 'data-code': k.code, title: k.clause }, `${SEV_MARK[k.severity] || '•'} ${k.message}`));
-  for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, 'Not: ' + n));
+  for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, tUi('Not: {n}', { n })));
   return out;
 }
 
@@ -296,7 +296,7 @@ registerAction('pvearth', () => {
 });
 
 // ---------------- GESTEST ----------------
-const RES_STYLE = { uygun: 'color:#2e9d57', 'uygun değil': 'color:#c0392b', eksik: 'color:#c98a00' };
+const RES_STYLE = { uygun: 'color:var(--ok)', 'uygun değil': 'color:var(--danger)', eksik: 'color:var(--warn)' };
 const devText = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v), 1)}`);
 
 function commView() {
@@ -406,7 +406,7 @@ export function summaryNodes(m) {
   out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` },
     t('{v} {measured}/{strings} string ölçüldü · {ok} uygun · {fail} uygun değil · sistem gerilimi {Usys} V → yalıtım testi {testV} V, en az {min} MΩ · tolerans ±%{tol}', { v: SEV_MARK[st], measured: s.measured, strings: s.strings, ok: s.ok, fail: s.fail, Usys: f(s.Usys, 0), testV: f(s.iso.testV, 0), min: f(s.iso.min, 2), tol: f(s.tol) })));
   for (const x of m.findings) out.push(h('div', { style: `${SEV_STYLE[x.severity] || ''};font-size:12px`, 'data-code': x.code }, `${SEV_MARK[x.severity] || '•'} ${x.code}: ${x.message}`));
-  for (const n of m.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, 'Not: ' + n));
+  for (const n of m.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, tUi('Not: {n}', { n })));
   return out;
 }
 

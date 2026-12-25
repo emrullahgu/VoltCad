@@ -56,7 +56,7 @@ export const PAPERS = Object.freeze([['A3', 420, 297], ['A2', 594, 420], ['A1', 
 export const GRID = Object.freeze({ col: 22, src: 0, lane: -32, bus: -48, row: 62, loadLen: 34, text: 2.5, margin: 15, title: 22 });
 
 const str = (v) => (v == null ? '' : String(v));
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** Eski (v1) pafta anahtarı: ASCII dışı karakterler '_' — farklı kimlikler çakışabilir; yalnız eski paftaları bulmak için */
 export const pageKeyLegacy = (modeId) => str(modeId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40) || 'mod';
 /** FNV-1a 32 bit (onaltılık, 8 hane) */
@@ -259,7 +259,7 @@ export function labelProviders(M, T, res = {}) {
     },
     sc: (kind, id) => {
       if (!scm) return [];
-      if (kind === 'bus') { const a = scm.max?.buses?.get(id), n = scm.min?.buses?.get(id); if (!a && !n) return []; return [a?.infinite ? 'Ik3 ∞' : `Ik3 ${kA(a?.Ik3)} kA · ip ${kA(a?.ip)} kA`, `Ik1 min ${kA(n?.Ik1)} kA`]; }
+      if (kind === 'bus') { const a = scm.max?.buses?.get(id), n = scm.min?.buses?.get(id); if (!a && !n) return []; return [a?.infinite ? `Ik3: ${tOut('kaynak verisi yok')}` : `Ik3 ${kA(a?.Ik3)} kA · ip ${kA(a?.ip)} kA`, `Ik1 min ${kA(n?.Ik1)} kA`]; }
       if (kind === 'load') { const n = scm.min?.loads?.get(id); if (!n) return []; return [`Ik1 min ${kA(n.Ik1)} kA`]; }
       return [];
     },

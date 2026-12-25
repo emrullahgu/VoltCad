@@ -3,6 +3,7 @@
 //   Object selected is not a polyline. Do you want to turn it into one? <Y>
 //   Enter an option [Close(Open)/Join/Width/Edit vertex/Fit/Spline/Decurve/Ltype gen/Reverse/Undo]:
 //   Köşe düzenleme: [Next/Previous/Break/Insert/Move/Regen/Straighten/Tangent/Width/eXit] <N>:
+import { ocsMatrix, ocsInverse, ocsApply } from '../ocs.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
@@ -118,6 +119,8 @@ export function peditTool(ed) {
 
   // ---------------------------------------------------------------- köşe düzenleme
   const verts = () => E(tl.edit.id).vertices;
+  /** Köşe düzenlemede dünya noktası → nesne koordinatı (aynalı / eğik düzlem); düzlem kenardan görünüyorsa null */
+  const toObj = (p) => { const M = ocsMatrix(E(tl.edit.id)), V = M && ocsInverse(M); return M ? V && ocsApply(V, p) : p; };
   const isFrame = (v) => !!(v.flag & 16);
   const VK = [KW.next, KW.previous, KW.break, KW.insert, KW.move, KW.regen, KW.straighten, KW.vTangent, KW.plWidth, KW.aExit];
   function change(label, fn) { const b = E(tl.edit.id), a = clone(b); if (fn(a.vertices, a) !== false) commit(label, [{ id: tl.edit.id, before: clone(b), after: a }]); }
@@ -132,13 +135,13 @@ export function peditTool(ed) {
     ask(t('Köşe düzenleme seçeneğini girin'), { or: false, inputKind: 'keyword', keywords: VK, default: def, onKeyword: (id) => {
       if (!E(tl.edit.id)) { options(); return; } // nesne bu arada silindi (ortak çalışma)
       const i = tl.edit.i, v = verts(), cur = v[i], again = () => vertex(def);
-      const at = [cur.x, cur.y];
+      const at = ocsApply(ocsMatrix(E(tl.edit.id)), [cur.x, cur.y]);
       if (id === 'next') { step(1); vertex('next'); } else if (id === 'previous') { step(-1); vertex('previous'); }
       else if (id === 'exit') options();
       else if (id === 'regen') { ed.r.request?.(); again(); }
-      else if (id === 'insert') { tl.from = at; ask(t('Yeni köşenin yerini belirtin'), { onEnter: again, onPoint: (p) => { change(t('PEDIT Köşe ekle'), (w) => { w[i].bulge = 0; w.splice(i + 1, 0, { x: p[0], y: p[1], bulge: 0 }); }); tl.from = null; again(); } }); }
-      else if (id === 'move') { tl.from = at; ask(t('İşaretli köşenin yeni yerini belirtin'), { onEnter: again, onPoint: (p) => { change(t('PEDIT Köşe taşı'), (w) => { w[i].x = p[0]; w[i].y = p[1]; }); tl.from = null; again(); } }); }
-      else if (id === 'tangent') { const set = (a) => { change(t('PEDIT Köşe teğeti'), (w) => { w[i]._tan = a; }); again(); return true; }; ask(t('Köşe teğetinin yönünü belirtin'), { inputKind: 'angle', points: true, onValue: (d) => set(d * D2R + ucsA(ed)), onPoint: (p) => { if (dist(at, p) > 0) set(ang(at, p)); } }); }
+      else if (id === 'insert') { tl.from = at; ask(t('Yeni köşenin yerini belirtin'), { onEnter: again, onPoint: (p) => { change(t('PEDIT Köşe ekle'), (w) => { const q = toObj(p); if (!q) return false; w[i].bulge = 0; w.splice(i + 1, 0, { x: q[0], y: q[1], bulge: 0 }); }); tl.from = null; again(); } }); }
+      else if (id === 'move') { tl.from = at; ask(t('İşaretli köşenin yeni yerini belirtin'), { onEnter: again, onPoint: (p) => { change(t('PEDIT Köşe taşı'), (w) => { const q = toObj(p); if (!q) return false; w[i].x = q[0]; w[i].y = q[1]; }); tl.from = null; again(); } }); }
+      else if (id === 'tangent') { const set = (a) => { change(t('PEDIT Köşe teğeti'), (w) => { const o = toObj([0, 0]), q = o && toObj([Math.cos(a), Math.sin(a)]); if (!o) return false; w[i]._tan = Math.atan2(q[1] - o[1], q[0] - o[0]); }); again(); return true; }; ask(t('Köşe teğetinin yönünü belirtin'), { inputKind: 'angle', points: true, onValue: (d) => set(d * D2R + ucsA(ed)), onPoint: (p) => { if (dist(at, p) > 0) set(ang(at, p)); } }); }
       else if (id === 'width') {
         const w0 = cur.startWidth ?? E(tl.edit.id).constantWidth ?? 0;
         ask(t('Sonraki parçanın başlangıç genişliğini belirtin'), distOpts(ed, tl, { title, default: w0, onValue: nonNeg(ed, (a) => ask(t('Sonraki parçanın bitiş genişliğini belirtin'), distOpts(ed, tl, { title, default: a, onValue: nonNeg(ed, (b) => {
@@ -184,7 +187,7 @@ export function peditTool(ed) {
       if (tl.from) linePath(ctx, r, [tl.from, c]);
       const v = tl.edit && E(tl.edit.id)?.vertices[tl.edit.i];
       if (!v) return;
-      const [x, y] = r.toScreen(v.x, v.y); // AutoCAD: geçerli köşe X ile işaretlenir
+      const [x, y] = r.toScreen(...ocsApply(ocsMatrix(E(tl.edit.id)), [v.x, v.y])); // AutoCAD: geçerli köşe X ile işaretlenir
       ctx.save(); ctx.strokeStyle = '#ff4fd8'; ctx.lineWidth = 2; ctx.beginPath();
       ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y + 7); ctx.moveTo(x - 7, y + 7); ctx.lineTo(x + 7, y - 7); ctx.stroke(); ctx.restore();
     },

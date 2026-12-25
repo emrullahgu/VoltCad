@@ -15,6 +15,7 @@
 //     ikiye bölünür (eğri yüzeyler), sonra yüz normaline göre yönlenir. Gövde dönüşümü (transform) en son uygulanır.
 // Desteklenmeyen yüzeyler (spline/NURBS, meshsurf, …) çizilmez; türüne göre sayılır.
 import { Earcut } from 'three/src/extras/Earcut.js';
+import { sampleBs3 } from './bs3.js';
 import { N_ } from '../i18n.js'; // nedenler rapor anahtarıdır: gösterimde çevrilir (acis/doc.js kindsText)
 
 const TAU = Math.PI * 2;
@@ -134,7 +135,9 @@ function edgePoints(E, ctx) {
         pts.push([cc[0] + uh[0] * a + wh[0] * b, cc[1] + uh[1] * a + wh[1] * b, cc[2] + uh[2] * a + wh[2] * b]);
       }
     }
-  } else { // intcurve vb.: uçlar arası doğru (yaklaşık)
+  } else if (c.bs3 && (pts = sampleBs3(c.bs3, ps, pe, { closed: !!ps && (!pe || E.svIdx === E.evIdx || dist(ps, pe) <= ctx.eps), reversed: E.reversed, step: ctx.angleRad }))) {
+    // intcurve: kayıttaki yaklaşık B-spline (köşelerden geçtiği denetlenir)
+  } else { // uçlar arası doğru (yaklaşık)
     ctx.rep.approxEdges++;
     pts = ps && pe ? [ps, pe] : ps ? [ps] : [];
   }
@@ -487,6 +490,7 @@ export function tessFace(face, ctx) {
     const { pts, idx } = gridTriangulate(ring, holes, S, step);
     const P3 = pts.map((p) => S.ev(p[0], p[1]));
     const refine = (A, B, C, a, b, c, depth) => {
+      if (ctx.solid) { emit(a, b, c, scl(S.nrm((A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3), fs)); return; } // komşu üçgenler aynı kenarı paylaşsın
       // kenar kiriş hataları
       const e = [[A, B, a, b], [B, C, b, c], [C, A, c, a]].map(([X, Y, x, y]) => {
         const m = [(X[0] + Y[0]) / 2, (X[1] + Y[1]) / 2], pm = S.ev(m[0], m[1]);
@@ -514,9 +518,45 @@ export function tessFace(face, ctx) {
       refine(pts[i0], pts[i1], pts[i2], P3[i0], P3[i1], P3[i2], 0);
     }
   }
+  if (ctx.solid && tris.length) snapToChords(tris, loops3, ctx.eps);
   return { status: tris.length ? 'ok' : 'failed', reason: tris.length ? '' : N_('üçgen yok'), tris };
 }
 const kindName = (nm) => { const p = String(nm || '').split('-'); return p.length >= 2 ? p[p.length - 2] : String(nm || '?'); };
+
+/**
+ * Katı kipi (acis/solid.js): eğri yüzün sınır köşelerini komşu yüzle ortak kiriş zincirine oturtur. Izgara kesimi ve kırpma
+ * sınırda yüzeyin üstünde, kirişin dışında nokta üretir; komşu yüzün düz kenarıyla arada ince yarık kalırdı.
+ */
+function snapToChords(tris, loops, eps) {
+  const q = eps * 1e3 || 1e-12, keyOf = (i) => `${Math.round(tris[i] / q)},${Math.round(tris[i + 1] / q)},${Math.round(tris[i + 2] / q)}`;
+  const K = [], E = new Map();
+  for (let i = 0; i < tris.length; i += 3) K.push(keyOf(i));
+  for (let i = 0; i < K.length; i += 3) for (let k = 0; k < 3; k++) {
+    const a = K[i + k], b = K[i + ((k + 1) % 3)], r = `${b}|${a}`;
+    if (a === b) continue;
+    if (E.has(r)) E.delete(r); else E.set(`${a}|${b}`, 1);
+  }
+  const rim = new Set();
+  for (const e of E.keys()) { const [a, b] = e.split('|'); rim.add(a); rim.add(b); }
+  const seg = [];
+  for (const P of loops) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], d = sub(b, a), L = len(d); if (L > 0) seg.push({ a, b, d, L }); }
+  const to = new Map();
+  for (let i = 0; i < K.length; i++) {
+    if (!rim.has(K[i])) continue;
+    let r = to.get(K[i]);
+    if (r === undefined) {
+      const p = [tris[i * 3], tris[i * 3 + 1], tris[i * 3 + 2]];
+      let best = Infinity; r = null;
+      for (const s of seg) {
+        const t = Math.max(0, Math.min(1, dot(sub(p, s.a), s.d) / (s.L * s.L))), c = add(s.a, scl(s.d, t)), D = dist(p, c);
+        if (D >= best || D > 0.1 * s.L + q) continue;
+        best = D; r = t * s.L <= q || t < 1e-6 ? s.a : (1 - t) * s.L <= q || t > 1 - 1e-6 ? s.b : c;
+      }
+      to.set(K[i], r);
+    }
+    if (r) { tris[i * 3] = r[0]; tris[i * 3 + 1] = r[1]; tris[i * 3 + 2] = r[2]; }
+  }
+}
 
 // ---------------------------------------------------------------- gövdeler
 
@@ -542,7 +582,7 @@ export function emptyReport() {
 /**
  * Model → {tri: Float64Array (x, y, z × 3 / üçgen; DÜNYA değil, ACIS gövde dönüşümü uygulanmış model koordinatı),
  *          edges: [Float64Array çoklu çizgi], report}
- * opts: {angle (derece, 5), tol (mutlak kiriş toleransı; 0 → açıdan), maxDepth, maxTris, maxFaceTris, edgesOnly (yalnız kenarlar)}
+ * opts: {solid: kapalı katı ağı için ortak sınırlı üçgenleme (acis/solid.js), angle (derece, 5), tol (mutlak kiriş toleransı; 0 → açıdan), maxDepth, maxTris, maxFaceTris, edgesOnly (yalnız kenarlar)}
  * report.coarse: bütçe nedeniyle ızgarası seyreltilen yüz sayısı
  */
 export function tessellateModel(model, opts = {}) {
@@ -551,7 +591,7 @@ export function tessellateModel(model, opts = {}) {
   const scale = modelScale(model);
   const rep = emptyReport();
   const ctx = {
-    rep, edgeCache: new Map(), eps: scale * 1e-9, angleRad, maxDepth: o.maxDepth, maxTris: o.maxTris, maxFaceTris: o.maxFaceTris > 0 ? o.maxFaceTris : TESS_DEFAULTS.maxFaceTris, tris: 0,
+    rep, solid: o.solid === true, edgeCache: new Map(), eps: scale * 1e-9, angleRad, maxDepth: o.maxDepth, maxTris: o.maxTris, maxFaceTris: o.maxFaceTris > 0 ? o.maxFaceTris : TESS_DEFAULTS.maxFaceTris, tris: 0,
     minArea2: (scale * 1e-12) ** 2,
     angleStep: (R) => { let a = angleRad; if (o.tol > 0 && R > o.tol) a = Math.min(a, 2 * Math.acos(1 - o.tol / R)); return Math.max(a, 1e-3); },
     tolFor: (R) => { const t = Number.isFinite(R) ? R * (1 - Math.cos(angleRad / 2)) : Infinity; return o.tol > 0 ? Math.min(o.tol, t) : t; },

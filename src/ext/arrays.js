@@ -8,6 +8,7 @@ import {
   rectParams, rectOffsets, createRectArray, editRectArray, isArrayInsert, arrayParamsOf, canDirectMinsert, MAX_ARRAY_ENTITIES,
 } from '../arrays.js';
 import { t, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
 
 const R2D = 180 / Math.PI;
 const PREVIEW_ITEMS = 400; // önizlemede çizilen en çok öğe
@@ -33,7 +34,7 @@ registerAction('arrayedit', (ed) => {
   if (ids.length > 1) ed.app.message(t('Birden çok dizi seçili — düzenlenecek tek diziyi seçin'));
   // seçim yoksa tıklayarak seç
   ed.tool = {
-    name: 'arrayedit', prompt: t('DİZİ DÜZENLE — İlişkili diziyi seçin (VC_ARRAY bloğu ya da MINSERT)'),
+    name: 'arrayedit', picking: true, prompt: t('DİZİ DÜZENLE — İlişkili diziyi seçin (VC_ARRAY bloğu ya da MINSERT)'),
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isArrayInsert(it.e));
       if (id == null) { ed.app.message(t('Bu noktada ilişkili dizi yok')); return; }
@@ -110,15 +111,15 @@ async function rectDialog(ed, { ids = null, editId = null }) {
     const assoc = h('input', { type: 'checkbox', checked: !!init.assoc, disabled: !!editIns });
     const info = h('p', { class: 'muted vc-arr-info' });
     const ang0 = ang.value; // düzenlemede açı alanı değişmediyse INSERT açısı tam korunur (yuvarlama blok kopyası doğurmasın)
-    const read = () => rectParams({ rows: num(rows.value), cols: num(cols.value), rowSpacing: num(rsp.value), colSpacing: num(csp.value),
-      angle: editIns && ang.value === ang0 ? editIns.rotation || 0 : ucsA + num(ang.value) / R2D });
+    const read = () => (sayi(ang.value) == null ? { error: t('Değer girilmedi: dizi açısı (0 yazılabilir)') } : rectParams({ rows: num(rows.value), cols: num(cols.value), rowSpacing: num(rsp.value), colSpacing: num(csp.value),
+      angle: editIns && ang.value === ang0 ? editIns.rotation || 0 : ucsA + num(ang.value) / R2D }));
     const nSrc = editIns ? editBlockN : srcIds.length;
     const update = () => {
       const p = read();
-      if (p.error) { cur = null; info.textContent = p.error; info.style.color = '#ff6b6b'; ed.r.request(); return; }
+      if (p.error) { cur = null; info.textContent = p.error; info.style.color = 'var(--danger)'; ed.r.request(); return; }
       cur = p;
       const n = p.rows * p.cols, big = n * nSrc > MAX_ARRAY_ENTITIES;
-      info.style.color = big ? '#ff6b6b' : '';
+      info.style.color = big ? 'var(--danger)' : '';
       const W = Math.abs((p.cols - 1) * p.colSpacing), Hh = Math.abs((p.rows - 1) * p.rowSpacing), u = ed.unitName();
       info.textContent = t('{v}Toplam {v2} öğe ({rows} satır × {cols} sütun); ', { v: big ? t('Çok büyük dizi (en çok {v} nesne). ', { v: MAX_ARRAY_ENTITIES.toLocaleString(numLocale()) }) : '', v2: n.toLocaleString(numLocale()), rows: p.rows, cols: p.cols })
         + t('ekleme noktaları ızgarası {W} × {Hh} {u}.', { W: fmt(W), Hh: fmt(Hh), u })

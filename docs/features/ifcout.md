@@ -167,7 +167,7 @@ Her pano (`project.list`) şöyle eşleşir ve yazılır:
   - **Alan** (Gauss alan formülü, Green teoremi): A = ½ Σ (xᵢ·yᵢ₊₁ − xᵢ₊₁·yᵢ).
   - **Çevre:** P = Σ |pᵢ₊₁ − pᵢ|. **Hacim:** V = A · H.
   - **Gövde:** `IfcExtrudedAreaSolid` (IfcArbitraryClosedProfileDef + kapalı IfcPolyline), derinlik H, taban zf.
-- **VSOLID.** Dünya ağı (`_xf` uygulanmış) IFC metresine çevrilir ve en küçük köşeye göre yerelleştirilir; `IfcTriangulatedFaceSet` olarak yazılır (Closed = .T.). Hacim diverjans teoremiyle hesaplanır: V = Σ a·(b×c)/6. Hacim `Pset_VoltCAD.Hacim`'e yazılır.
+- **VSOLID ve çözülebilen ACIS katıları.** Dünya ağı IFC metresine çevrilir ve en küçük köşeye göre yerelleştirilir. Kapalı ağ `IfcTriangulatedFaceSet` (Closed = .T.) olarak yazılır. Hacim V = Σ a·(b×c)/6 bağıntısıyla hesaplanır ve `Pset_VoltCAD.Hacim`'e yazılır. Açık ağın yüzleri korunur (Closed = .F.), hacim alanı boş bırakılır ve uyarı verilir.
 
 ### 4.7 Katkı kancası
 

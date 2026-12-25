@@ -32,6 +32,7 @@ import { sysvarTool } from './gaptol.js';
 import { journal } from './journal.js';
 import { addMacroItem } from './palettes.js';
 import { ensureUid } from '../uid.js';
+import { curveFor } from '../vlisp.js';
 import { t } from '../i18n.js';
 
 // ---------------------------------------------------------------- durum
@@ -107,7 +108,7 @@ const selCrit = (ed, name) => (name === 'stretch' ? stretchCrit(ed) : critFor(ed
  * Dönüş: çözülen nokta ya da null (sayı değil / taban yok / parsePoint yok).
  */
 function directDistance(ed, s) {
-  if (!/^[\d.]+$/.test(s) || typeof ed.parsePoint !== 'function') return null;
+  if (!/^[+-]?[\d.]+(\/[\d.]+)?$/.test(ed.unitPoint?.(s) ?? s) || typeof ed.parsePoint !== 'function') return null;
   try { if (!ed.tool?.base?.()) return null; const p = ed.parsePoint(s); return Array.isArray(p) ? p : null; } catch { return null; }
 }
 const samePt = (a, b) => Array.isArray(a) && Array.isArray(b) && [0, 1, 2].every((i) => Math.abs((a[i] || 0) - (b[i] || 0)) <= 1e-9 * Math.max(1, Math.abs(b[i] || 0)));
@@ -303,8 +304,22 @@ function waitUser() {
   return new Promise((resolve, reject) => { state.awaitUser = { resolve, reject }; });
 }
 
+/** Nesneye tıklama: nokta verilmediyse eğrinin ortası (kutu ortası); hitTest yalnız bu çağrıda nesneyi döndürür */
+function pickEntity(ed, id, at = null) {
+  const it = ed.doc.items.get(id); if (!it) return;
+  if (ed.doc.isLocked(it)) { msg(t('Kilitli katmandaki nesne değiştirilemez.')); id = null; } // ekranda da kilitli nesne seçilemez
+  let p = at && [Number(at[0]), Number(at[1]), 0];
+  if (!p) { let C = null; try { C = curveFor(it.e); } catch { /* eğri değil */ } p = C && Number.isFinite(C.t0) && Number.isFinite(C.t1) ? [...C.point((C.t0 + C.t1) / 2)] : it.bbox ? [(it.bbox[0] + it.bbox[2]) / 2, (it.bbox[1] + it.bbox[3]) / 2, 0] : [0, 0, 0]; }
+  const own = Object.prototype.hasOwnProperty.call(ed, 'hitTest'), prev = ed.hitTest;
+  ed.hitTest = () => id;
+  try { ed.tool.onPoint(p); } finally { if (own) ed.hitTest = prev; else delete ed.hitTest; }
+}
+
 /** Belirteci düzenleyiciye verir */
 function feed(ed, tv) {
+  // (entsel) sonucu ya da nesne adı, seçim kümesi değil TEK nesne tıklaması bekleyen araçta: o nesneye tıklanmış sayılır
+  const ent = tv instanceof Ename ? [tv, null] : Array.isArray(tv) && tv[0] instanceof Ename ? tv : null;
+  if (ent) { if (!ed.tool?.onPoint || isSelecting(ed)) addSel(ed, [ent[0].id]); else pickEntity(ed, ent[0].id, ent[1]); return; }
   if (tv === '' || tv == null) { ed.enter(); return; }
   if (tv === CANCEL_TOKEN) { ed.cancel(); return; }
   if (Array.isArray(tv)) {
@@ -313,8 +328,7 @@ function feed(ed, tv) {
     else if (isSelecting(ed)) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
     return;
   }
-  if (tv instanceof PickSet) { addSel(ed, tv.ids); return; }
-  if (tv instanceof Ename) { addSel(ed, [tv.id]); return; }
+  if (tv instanceof PickSet) { if (tv.ids.length === 1 && ed.tool?.onPoint && !isSelecting(ed)) pickEntity(ed, tv.ids[0]); else addSel(ed, tv.ids); return; }
   const s = String(tv);
   if (isSelecting(ed)) {
     const u = s.toUpperCase();
@@ -353,9 +367,9 @@ export async function driveCommand(raw, eng) {
       if (ed.pendingCommand) {
         const c = ed.pendingCommand; // seçim ekranda yapılırsa (PAUSE) askSelection pendingCommand'ı kapatır
         state.feeding = false;
-        const ids = await eng.selection();
+        const ids = eng.unlocked(await eng.selection());
         state.feeding = true;
-        if (!ids.length) { ed.cancel(true); msg(t('{up}: seçim boş — komut atlandı', { up }), true); return true; }
+        if (!ids.length) { ed.cancel(true); if (eng.sess?.q === myQ) myQ.length = 0; msg(t('{up}: seçim boş — komut atlandı', { up }), true); return true; } // (command …) içinde kalan yanıtlar ayrı komut sanılmaz
         if (ids.areas) setPickWindow(ed, ids.areas); // ESNET: betikteki C / CP pencereleri
         addSel(ed, ids);
         ed.pendingCommand = null;
@@ -366,7 +380,7 @@ export async function driveCommand(raw, eng) {
       // LISP c:KOMUT: bitişi izlenebilsin diye doğrudan çalıştırılır (main.js runLispCmd'in yaptığı gibi)
       lispDone = false;
       L.lisp.steps = 0;
-      L.lisp.runCommand(up).catch((err) => { if (!err?.lispCancel) msg(`${up}: ${err.message}`, true); }).finally(() => { lispDone = true; if (ed.tool?.name === 'lispask') ed.cancel(true); });
+      L.lisp.runCommand(up).catch((err) => { if (!err?.lispCancel && !err?.lispUser) msg(`${up}: ${err.message}`, true); }).finally(() => { lispDone = true; if (ed.tool?.name === 'lispask') ed.cancel(true); });
     } else ed.run(name0);
     for (let guard = 0; guard < 1e6; guard++) {
       await tick();
@@ -375,8 +389,12 @@ export async function driveCommand(raw, eng) {
       const active = !!(ed.tool || ed.lispSelect || ed.pendingCommand);
       if (!active) { if (!lispDone) { await tick(10); continue; } break; }
       if (ed.tool?.busy) { await tick(5); continue; } // araç eşzamansız hazırlanıyor (pano okuma): belirteçler bekler
-      if (!eng.q.length) break; // betik bitti: komut kullanıcıya bırakılır (AutoCAD gibi)
-      if (eng.peek() === CANCEL_TOKEN) { eng.q.shift(); ed.cancel(); continue; } // Esc: yalnız bu komut iptal
+      if (!eng.q.length) { // artımlı (command …): sonraki çağrı beklenir; betik/LISP bittiyse komut kullanıcıya bırakılır (AutoCAD gibi)
+        state.feeding = false;
+        try { if (!(await eng.more())) break; } catch (err) { ed.cancel(true); if (err?.scrCancel) break; throw err; }
+        state.feeding = true; continue;
+      }
+      if (eng.q[0] === CANCEL_TOKEN) { eng.q.shift(); ed.cancel(); continue; } // Esc: yalnız bu komut iptal
       state.feeding = false;
       const tv = await eng.next(); // LISP belirteçleri burada değerlendirilir (ör. göreli nokta)
       state.feeding = true;
@@ -444,6 +462,8 @@ registerLispInstaller((lisp, host) => {
     const wrapped = async (args) => { state.depth++; try { return await cmd0(args); } finally { state.depth--; } };
     wrapped.__actrec = true;
     host.command = wrapped;
+    // artımlı (command …) da iç içe sayılır: makro oynarken LISP'in komutları düzenleyiciyle değil motorla çalışır
+    for (const k of ['lispCommand', 'endCommand', 'cancelCommand']) { const f = host[k]; if (typeof f === 'function') host[k] = async (a) => { state.depth++; try { return await f(a); } finally { state.depth--; } }; }
   }
   if (host) SYSVARS.bindContext(host);
   const docOf = (ip) => ip?.host?.doc || host?.doc;
@@ -752,10 +772,11 @@ registerNativeHook({
   key: 'actrec',
   save: (doc) => {
     const h = H();
-    if (h && h.modelDoc && doc !== h.modelDoc) return undefined; // paftalar ayrı saklanmaz
-    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => !e.builtin || e.dxf);
-    for (const [k, v] of Object.entries(vars)) { const e = SYSVARS.entry(k); if (e?.dxf && (!v || v === e.default)) delete vars[k]; }
-    const ms = (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
+    if (doc?.isPaper) return undefined; // paftalar ayrı saklanmaz
+    const other = !!h?.modelDoc && doc !== h.modelDoc; // arka plandaki sekmenin kurtarma kaydı: yalnız belgenin başlığındaki değişkenler (birimler, FILLETRAD…)
+    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => e.dxf || (!e.builtin && !other));
+    for (const [k, v] of Object.entries(vars)) { const e = SYSVARS.entry(k); if (e?.dxf && (v == null || JSON.stringify(v) === JSON.stringify(e.default) || (!v && !e.default))) delete vars[k]; }
+    const ms = other ? [] : (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
     if (!Object.keys(vars).length && !ms.length) return undefined;
     return { sysvars: vars, macros: ms };
   },

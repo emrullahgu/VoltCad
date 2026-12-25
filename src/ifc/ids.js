@@ -23,6 +23,7 @@ import { parseStep, isRef, num, str, enumOf } from './step.js';
 import { unitsOf } from './model.js';
 import { compilePattern, PatternBudgetError } from './xsdpattern.js'; // Ü7
 import { t, tOut } from '../i18n.js'; // XML hataları arayüz (t); doğrulama nedenleri / notları rapora ve CSV'ye yazılır (tOut)
+import { csvRow, csvCellQ } from '../csvout.js';
 
 // ---------------------------------------------------------------- küçük XML okuyucu
 
@@ -508,7 +509,7 @@ export function evalFacet(V, f, o) {
  * @param {string|object} ids IDS XML metni ya da parseIds çıktısı
  * @param {string|Uint8Array|object} ifc IFC metni / baytları / parseStep çıktısı / ifcView çıktısı
  * @param {{maxFailures?: number}} o belirtim başına raporlanan en çok hatalı nesne
- * @returns {{ok: boolean, title, schema, specs: [{name, status: 'pass'|'fail'|'skip', applicable, passed, failed: number,
+ * @returns {{ok: boolean, verdict: 'pass'|'fail'|'unchecked' (atlanan belirtim var ya da belirtim yok), title, schema, specs: [{name, status: 'pass'|'fail'|'skip', applicable, passed, failed: number,
  *   failures: [{id, guid, type, name, reasons}], note}]}}
  */
 export function validateIds(ids, ifc, opts = {}) {
@@ -547,7 +548,9 @@ function validateAll(ids, ifc, { maxFailures = 200 }) {
     if (sp.minOccurs > 0 && r.applicable < sp.minOccurs) { r.status = 'fail'; r.note = [r.note, tOut('en az {min} uygulanabilir nesne bekleniyordu, {n} bulundu', { min: sp.minOccurs, n: r.applicable })].filter(Boolean).join('; '); }
     specs.push(r);
   }
-  return { ok: specs.every((s) => s.status !== 'fail'), title: D.title, schema, specs };
+  // atlanan belirtim ya da hiç belirtim yokken sonuç GEÇTİ değildir
+  const verdict = specs.some((s) => s.status === 'fail') ? 'fail' : !specs.length || specs.some((s) => s.status === 'skip') ? 'unchecked' : 'pass';
+  return { ok: verdict === 'pass', verdict, title: D.title, schema, specs };
 }
 /** Yüzey listesindeki desteklenmeyen yüzey / kısıt maddesi adları (partOf içindeki varlık dahil) */
 function unsupportedOf(facets) {
@@ -569,12 +572,11 @@ function failRec(o, reasons) {
 
 /** Doğrulama raporu → CSV (belirtim; durum; nesne; GlobalId; ad; neden) */
 export function idsReportCsv(rep) {
-  const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-  const rows = [[tOut('Belirtim'), tOut('Durum'), tOut('Uygulanabilir'), tOut('Geçen'), tOut('Kalan'), tOut('IFC sınıfı'), 'GlobalId', tOut('Ad'), tOut('Neden')].map(q).join(';')];
+  const rows = [csvRow([tOut('Belirtim'), tOut('Durum'), tOut('Uygulanabilir'), tOut('Geçen'), tOut('Kalan'), tOut('IFC sınıfı'), 'GlobalId', tOut('Ad'), tOut('Neden')], csvCellQ)];
   for (const s of rep.specs) {
     const st = s.status === 'pass' ? tOut('GEÇTİ') : s.status === 'skip' ? tOut('ATLANDI') : tOut('KALDI');
-    if (!s.failures.length) rows.push([s.name, st, s.applicable, s.passed, s.failed, '', '', '', s.note].map(q).join(';'));
-    for (const f of s.failures) rows.push([s.name, st, s.applicable, s.passed, s.failed, f.type, f.guid, f.name, f.reasons.join(' · ')].map(q).join(';'));
+    if (!s.failures.length) rows.push(csvRow([s.name, st, s.applicable, s.passed, s.failed, '', '', '', s.note], csvCellQ));
+    for (const f of s.failures) rows.push(csvRow([s.name, st, s.applicable, s.passed, s.failed, f.type, f.guid, f.name, f.reasons.join(' · ')], csvCellQ));
   }
   return rows.join('\r\n') + '\r\n';
 }

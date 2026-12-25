@@ -1,9 +1,10 @@
 // Fotometri dosyası katmanı (DOM'suz): EULUMDAT / IES LM-63'ün genişletilmiş okunması — IES TILT=INCLUDE ve TILT=<dosya>
 // (lamba eğim çarpanları), tip B fotometrinin tip C'ye çevrilmesi; içerik özeti (hash) ve fflate ile sıkıştırılmış
 // proje içi saklama. Tip C ve TILT=NONE dosyalarda sonuç src/photometry.js parseIes / parseLdt ile birebir aynıdır.
-import { parseIes, parseLdt } from '../photometry.js';
+import { parseIes, parseLdt, iesTokens } from '../photometry.js';
 import { C_DOMAIN, bracket, lampSetFlux } from './illum.js';
-import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { deflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { inflateLimited, INFLATE_LIMITS } from '../inflatesafe.js';
 import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
 import { t } from '../i18n.js';
 
@@ -22,10 +23,10 @@ const num = (s, what) => {
  * @returns {{head:string[], tilt:string, tok:string[]}}
  */
 function splitIes(text) {
-  const lines = String(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
+  const lines = String(text).replace(/^[\uFEFF\s]*\n/, '').replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
   const i = lines.findIndex((l) => /^\s*TILT\s*=/i.test(l));
   if (i < 0) throw new Error(t('IES: TILT= satırı bulunamadı (LM-63 dosyası değil)'));
-  return { head: lines.slice(0, i), tilt: lines[i].trim().replace(/^TILT\s*=\s*/i, '').trim(), tok: lines.slice(i + 1).join(' ').split(/[\s,]+/).filter(Boolean) };
+  return { head: lines.slice(0, i), tilt: lines[i].trim().replace(/^TILT\s*=\s*/i, '').trim(), body: lines.slice(i + 1).join(' ') };
 }
 
 /**
@@ -51,10 +52,12 @@ export function parseTiltBlock(tok, p = 0) {
  * @param {{tiltText?: string}} [o] TILT=<dosya> için o dosyanın metni (yoksa çarpan 1 alınır, uyarı verilir)
  */
 export function parseIesEx(text, name = '', { tiltText = null } = {}) {
-  const { head, tilt: tiltKey, tok } = splitIes(text);
+  const { head, tilt: tiltKey, body } = splitIes(text);
   const warnings = [];
   let tilt = null, p = 0;
   const T = tiltKey.toUpperCase();
+  const { tok, decimalComma } = iesTokens(body, T === 'INCLUDE' ? (x) => parseTiltBlock(x, 0).next : undefined);
+  if (decimalComma) warnings.push(t('Dosyada ondalık virgül kullanılmış (LM-63 ondalık nokta ister); değerler ondalık olarak okundu'));
   if (T === 'INCLUDE') {
     const r = parseTiltBlock(tok, 0);
     tilt = { ...r.tilt, source: 'INCLUDE' }; p = r.next;
@@ -228,7 +231,7 @@ export function packText(name, text) {
 export function unpackText(rec) {
   if (!rec || typeof rec !== 'object') throw new Error(t('Fotometri kaydı yok'));
   if (rec.enc === 'txt' || rec.enc == null) return String(rec.data ?? rec.text ?? '');
-  if (rec.enc === 'deflate') return strFromU8(inflateSync(base64ToBytes(String(rec.data || ''))));
+  if (rec.enc === 'deflate') return strFromU8(inflateLimited(base64ToBytes(String(rec.data || '')), INFLATE_LIMITS.photometry));
   throw new Error(t('Bilinmeyen fotometri kodlaması: {enc}', { enc: rec.enc }));
 }
 
@@ -304,23 +307,28 @@ export function typesFromLibrary(lib, { emitFromFile = true } = {}) {
   return { types: out, errors };
 }
 
+/** IES açıklığı yuvarlak mı: en az bir ölçü negatif, diğeri artı değil (biri artı, biri eksi: yatay silindir → dikdörtgen izdüşüm) */
+export const iesRound = (d) => !!d && (d.width < 0 || d.length < 0) && !(d.width > 0) && !(d.length > 0);
+
 /**
  * Işık yayan yüzey boyutları [m] → {L: yerel X (C0–C180) doğrultusu, W: yerel Y (C90–C270) doğrultusu}.
- * EULUMDAT satır 16–17 (ışık yayan alan boy/çap ve en, mm; en 0 → yuvarlak): boy C0–C180 doğrultusunda kabul edilir.
- * IES LM-63: genişlik C0–C180, boy C90–C270 doğrultusunda kabul edilir (birim 1 = ft, 2 = m; negatif değer yuvarlak biçim).
- * Doğrultu kabulleri üretici belgesiyle doğrulanmalıdır; tip kaydında emitL / emitW ile elle verilebilir.
+ * EULUMDAT satır 16–17 (ışık yayan alan boy/çap ve en, mm; en 0 → yuvarlak): C0 düzlemi armatürün kısa eksenine paraleldir;
+ * boy C90–C270, en C0–C180 doğrultusundadır (GLDF şemasıyla aynı).
+ * IES LM-63: C0 düzlemi armatür boyuna paraleldir; boy C0–C180, genişlik C90–C270 doğrultusundadır (birim 1 = ft, 2 = m;
+ * negatif değer yuvarlak biçim). Kurala uymayan üretici dosyasında tip kaydındaki emitL / emitW ile elle verilir.
  */
 export function emitDims(ph) {
   const i = ph?.info || {};
   if (ph?.format === 'EULUMDAT') {
     const a = i.emitL ?? 0, b = i.emitW ?? 0;
-    if (a > 0) return { L: a / 1000, W: (b > 0 ? b : a) / 1000 };
+    if (a > 0) return { L: (b > 0 ? b : a) / 1000, W: a / 1000 };
     return { L: 0, W: 0 };
   }
   if (ph?.format === 'IES' && i.dims) {
     const k = i.utype === 1 ? 0.3048 : 1;
     const w = Math.abs(i.dims.width || 0) * k, l = Math.abs(i.dims.length || 0) * k;
-    return { L: w, W: l };
+    if (iesRound(i.dims)) return { L: Math.max(w, l), W: Math.max(w, l) };
+    return { L: l, W: w };
   }
   return { L: 0, W: 0 };
 }

@@ -418,3 +418,15 @@ test('XRECORD ayrıştırma: tutamaçla eşleme, bozuk kayıtlar atlanır; eklen
   assert.ok(registry.xdataFields.some((f) => f.key === '_uid'));
   for (const c of ['UIDLIST', 'KIMLIK', 'UIDSELECT', 'KIMLIKBUL', 'DXFUID']) assert.ok(registry.commands[c], c);
 });
+
+test('.vcad açılışı çizimi kirletmez: proje kancasının geri yüklediği değişkenler kaydedilmemiş saymaz', () => {
+  const src = new CadDocument(); src.addEntities('Çizgi', [line(0)]);
+  const native = JSON.parse(JSON.stringify(src.toNative())), hook = { key: 'deneme', save: () => undefined, load: (d) => { d.dirty = true; } };
+  registry.nativeHooks.push(hook);
+  try {
+    const doc = new CadDocument(); let dirtyAtLoad = null;
+    doc.on((k) => { if (k === 'load') dirtyAtLoad = doc.dirty; });
+    doc.loadNative(native, 'a.vcad');
+    assert.equal(doc.dirty, false); assert.equal(dirtyAtLoad, false); assert.equal(doc.items.size, 1);
+  } finally { registry.nativeHooks.splice(registry.nativeHooks.indexOf(hook), 1); }
+});

@@ -12,30 +12,61 @@ export const ZIP_LIMITS = Object.freeze({ maxEntries: 20000, maxEntryBytes: 512 
 
 /**
  * @param {Uint8Array} u8
- * @param {{what?: string, keep?: (name: string) => boolean, maxEntries?: number, maxEntryBytes?: number, maxTotalBytes?: number}} o
+ * @param {{what?: string, onBadCrc?: (name: string) => void, keep?: (name: string) => boolean, maxEntries?: number, maxEntryBytes?: number, maxTotalBytes?: number}} o
+ *   big: {name, maxBytes, maxRatio} — yalnız bu adlı girdi maxEntryBytes'ı aşabilir ve toplama sayılmaz; sıkıştırma oranı bombaya
+ *   özgü düzeydeyse (> maxRatio) olağan sınır geçerlidir (ör. çok büyük çizimin project.json'u)
  *   keep: yalnız gereken girdiler açılır (atlanan girdiler toplam boyuta sayılmaz, girdi sayısına sayılır)
  * @returns {Record<string, Uint8Array>} prototipsiz nesne (Object.create(null)); '__proto__' adlı girdi açılmaz (Ü7: prototip
  *   kirliliği — fflate sonucu düz nesneye yazar, bu ad nesnenin prototipini değiştiriyordu)
- * @throws {Error} sınır aşılırsa (açma başlamadan / o girdiden önce)
+ * @throws {Error} girdinin sağlaması tutmuyorsa (onBadCrc verilmediyse) ya da sınır aşılırsa (açma başlamadan / o girdiden önce)
  */
 export function unzipLimited(u8, o = {}) {
   const what = o.what || t('Arşiv');
   const maxEntries = o.maxEntries ?? ZIP_LIMITS.maxEntries, maxEntry = o.maxEntryBytes ?? ZIP_LIMITS.maxEntryBytes, maxTotal = o.maxTotalBytes ?? ZIP_LIMITS.maxTotalBytes;
   let n = 0, total = 0;
   // Ü7 D-4: sonuç prototipsiz sözlük (files['constructor'] gibi aramalar kalıtılan üyeye düşmez)
-  return dict(unzipSync(u8, {
+  const out = dict(unzipSync(u8, {
     filter: (f) => {
       if (++n > maxEntries) throw new ZipLimitError(t('{what}: çok fazla girdi (> {max})', { what, max: maxEntries }));
       if (f.name.endsWith('/')) return false;
       if (isUnsafeKey(f.name)) return false; // Ü7 D-4: "__proto__" adlı girdi sonuç nesnesinin prototipini değiştiremez
       if (o.keep && !o.keep(f.name)) return false;
       const size = f.originalSize || 0;
+      if (o.big && f.name === o.big.name && size > maxEntry && size <= o.big.maxBytes && size <= (f.size || 0) * o.big.maxRatio) return true;
       if (size > maxEntry) throw new ZipLimitError(t('{what}: "{name}" açılınca çok büyük ({size} MB > {max} MB)', { what, name: f.name, size: Math.ceil(size / MB), max: Math.round(maxEntry / MB) }));
       total += size;
       if (total > maxTotal) throw new ZipLimitError(t('{what}: açılmış toplam boyut sınırı aşıldı (> {max} MB)', { what, max: Math.round(maxTotal / MB) }));
       return true;
     },
   }));
+  // fflate CRC denetlemez: bit kayması sessizce yanlış veri verirdi (r6 bozuk-dosya)
+  for (const [name, crc] of centralCrcs(u8)) {
+    if (!out[name] || crc32(out[name]) === crc) continue;
+    if (!o.onBadCrc) throw new Error(t('{what}: "{name}" bozuk (sağlama tutmuyor)', { what, name }));
+    o.onBadCrc(name);
+  }
+  return out;
+}
+let crcTable = null;
+export function crc32(b) {
+  if (!crcTable) { crcTable = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcTable[i] = c; } }
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+/** Merkezi dizindeki [ad, CRC] çiftleri; aynı ad yinelenirse sonuncusu (fflate ile aynı). Dizin çözülemezse boş */
+function centralCrcs(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), m = new Map();
+  let e = u8.length - 22; const min = Math.max(0, u8.length - 65557);
+  while (e >= min && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < min) return m;
+  const dec = [new TextDecoder('latin1'), new TextDecoder()];
+  for (let p = dv.getUint32(e + 16, true); p + 46 <= u8.length && dv.getUint32(p, true) === 0x02014b50;) {
+    const nl = dv.getUint16(p + 28, true), raw = u8.subarray(p + 46, p + 46 + nl);
+    m.set(dec[(dv.getUint16(p + 8, true) >> 11) & 1].decode(raw), dv.getUint32(p + 16, true));
+    p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  return m;
 }
 /** Sınır aşımı (bozuk arşivden ayırt etmek için) */
 export class ZipLimitError extends Error { constructor(m) { super(m); this.name = 'ZipLimitError'; } }

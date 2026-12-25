@@ -6,7 +6,7 @@ import { inflateSync } from 'node:zlib';
 import { CadDocument } from '../src/document.js';
 import { emptyData, setSheet } from '../src/projstruct.js';
 import { setTag, DT_TAG, LOC_TAG } from '../src/devtag.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { buildPdf } from '../src/pdf.js';
 import { PdfDoc, outlineTree } from '../src/pdfdoc.js';
 import {
@@ -36,7 +36,7 @@ function deviceDoc() {
   return doc;
 }
 const CATALOG = { 'gen-test-mcb': { id: 'gen-test-mcb', kind: 'MCB', description: 'Kurgusal MCB 1P C16 (örnek)', commercial: { maker: 'Örnek', orderNo: 'X-16' }, source: { type: 'generic' } } };
-const ctxOf = (extra = {}) => ({ doc: deviceDoc(), data: emptyData(), project: { list: [newPanel()] }, catalog: (id) => CATALOG[id] || null, revisions: [], ...extra });
+const ctxOf = (extra = {}) => ({ doc: deviceDoc(), data: emptyData(), project: { list: [examplePanel()] }, catalog: (id) => CATALOG[id] || null, revisions: [], ...extra });
 
 // ---------------------------------------------------------------- şablonlar
 
@@ -125,21 +125,21 @@ test('malzeme listesi: katalog kimliğine göre miktar, katalogsuzlar sembole g�
   assert.equal(cable.qty, 25);
   assert.equal(cable.unit, 'm');
   assert.equal(cable.origin, 'katalogda yok');
-  assert.ok(rows.some((r) => /VC_KONTAKTOR \(katalog kaydı yok\)/.test(r.description) && r.qty === 1));
+  assert.ok(rows.some((r) => /Kontaktör \(katalog kaydı yok\)/.test(r.description) && r.qty === 1));
   // panels:false → yalnız çizim
   const f2 = normalizeForm({ ...JSON.parse(FORMS['malzeme-listesi.vform']), options: { panels: false } }).form;
   assert.equal(buildReport(f2, ctx).rows.find((r) => r.catalogId === 'gen-test-mcb').qty, 2);
 });
 
 test('pano cetveli: her pano yeni sayfada, P ara toplamı; revizyon listesi ve sayfa revizyonları', () => {
-  const pA = newPanel(), pB = { ...newPanel(), name: 'TP-2', parent: 'TP-1' };
+  const pA = examplePanel(), pB = { ...examplePanel(), name: 'TP-2', parent: 'TP-1' };
   const rep = buildReport(form('pano-cetveli'), { project: { list: [pA, pB] } });
   assert.equal(rep.pageCount, 2, 'newPage: pano başına sayfa');
   assert.equal(rep.pages[1][0].type, 'group');
   const sub = rep.items.filter((i) => i.type === 'subtotal');
   assert.equal(sub.length, 2);
-  const pIdx = rep.form.columns.findIndex((c) => c.field === 'P');
-  assert.equal(sub[1].raw[pIdx], 10.8);
+  const pIdx = rep.form.columns.findIndex((c) => c.field === 'Pel');
+  assert.equal(sub[1].raw[pIdx], 11.48);
   assert.equal(sub[0].cells[1], 'Ara toplam', 'etiket en geniş metin sütununda');
   // tali pano TP-2, TP-1'e sanal satır olarak eklenir
   assert.ok(rep.rows.some((r) => r.panel === 'TP-1' && r.kind === 'tali pano'));
@@ -308,17 +308,35 @@ test('rapor kitabı: içindekiler + raporlar + paftalar; içindekiler sayfa no v
 // ---------------------------------------------------------------- tablo dışa aktarma ve içe aktarma
 
 test('rapor tablosu ve CSV: başlıkta birim, grup/toplam satırları, sayılar ham', () => {
-  const rep = buildReport(form('pano-cetveli'), { project: { list: [newPanel()] } });
+  const rep = buildReport(form('pano-cetveli'), { project: { list: [examplePanel()] } });
   const t = reportTable(rep);
-  assert.ok(t.rows[0].includes('P (kW)'));
+  assert.ok(t.rows[0].includes('Pel (kW)'));
   assert.equal(t.rows[1][0], 'Pano TP-1 (4)');
   assert.equal(t.styles[1], 2);
   assert.equal(typeof t.rows[2][4], 'number');
   const csv = reportCsv(rep);
   assert.ok(csv.startsWith('﻿No;Açıklama'));
   assert.match(csv, /\r\n1;Aydınlatma;Aydınlatma;L1;0,8;0,95;3,7;B6;/);
-  assert.match(csv, /\r\n;Ara toplam;;;10,8;/);
+  assert.match(csv, /\r\n;Ara toplam;;;11,48;/);
   assert.match(csv, /Not;"Değerler pano cetveli[^"]*; hesap/, '; içeren hücre tırnaklanır');
+});
+
+test('biçimsiz sayı sütunu: dosyaya tam değer, görünen metne 3 ondalık; küçük değer 0 olmaz', () => {
+  assert.equal(rawCell(0.0004, {}), 0.0004);
+  assert.equal(rawCell(-1.23456789, {}), -1.23456789);
+  assert.equal(rawCell(4006381333931, {}), 4006381333931);
+  assert.equal(rawCell(0.1 + 0.2, {}), 0.3);
+  assert.equal(rawCell(0.0004, { fmt: 'num:4' }), 0.0004);
+  assert.equal(rawCell(0.0004, { fmt: 'num' }), 0);
+  assert.equal(rawCell(NaN, {}), '');
+  assert.equal(formatCell(1.23456, {}), '1,235');
+  const { form: f } = tableReport([['Ad', 'Değer'], ['a', 0.1]], { title: 'X' });
+  f.columns[1].fmt = ''; f.totals = { fields: ['c1'], count: false, label: 'Toplam' };
+  const vals = [0.0004, 0.0003, 0.1, 0.2, -0.3];
+  const rep = buildReport(f, { table: vals.map((v) => ({ c0: 'a', c1: v })) });
+  assert.deepEqual(rep.items.filter((i) => i.type === 'row').map((i) => i.raw[1]), vals);
+  assert.equal(rep.items.find((i) => i.type !== 'row').raw[1], 0.0007); // ikili artık yok, küçük değer kaybolmaz
+  assert.match(reportCsv(rep), /a;0,0004\r\n/);
 });
 
 test('içe aktarılan tablo → rapor; revizyonlar tablodan (başlıklı / başlıksız)', () => {

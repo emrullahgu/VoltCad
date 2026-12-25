@@ -165,6 +165,25 @@ test('kilit kaybı (devralındı) → salt okunur + "geri al"; bayat kendi kilid
   assert.match(toasts.at(-1)[0], /EACCES/);
 });
 
+test('art arda açılan dosyalar: kilidi alınmadan arka plana geçen sekme kilitlenir ve izlenir; diskte değişince haber verilir, dönüşte sorulur', async () => {
+  const D = globalThis.window.desktop, st = registry.docStates.find((x) => x.key === 'checkout'), old = D.watchFile; let back = [];
+  D.watchFile = async (p, o) => { if (o?.background) { back = o.background; return { ok: true }; } return { ok: true, stat: { mtimeMs: 9, size: 9 } }; };
+  try {
+    app.filePath = 'C:\\p\\hizli.dxf'; app.savePath = null; emitLoad(); // sync daha çalışmadı
+    const a = st.save({});
+    app.filePath = 'C:\\p\\son.dxf'; st.restore({}, undefined); emitLoad(); await wait(250);
+    assert.equal(locks.get('C:\\p\\hizli.dxf'), 'mine'); assert.equal(a.mode, 'held'); assert.deepEqual(back, ['C:\\p\\hizli.dxf']);
+    const n = toasts.length, d = dialogs.length;
+    fileEventCb({ kind: 'changed', path: 'C:\\p\\hizli.dxf', stat: { mtimeMs: 9, size: 9 }, known: { mtimeMs: 1, size: 1 } }); await wait(60);
+    assert.match(toasts.at(-1)[0], /hizli\.dxf diskte değişti/); assert.equal(toasts.length, n + 1); assert.equal(dialogs.length, d);
+    assert.equal(registry.changedOnDisk('c:/p/HIZLI.dxf'), true);
+    const b = st.save({}); app.filePath = 'C:\\p\\hizli.dxf'; st.restore({}, a); await wait(300);
+    assert.equal(dialogs.length, d + 1); assert.match(dialogs.at(-1).title, /diskte değiş|değişti/);
+    assert.equal(registry.changedOnDisk('C:\\p\\hizli.dxf'), false);
+    st.forget(b); await wait(20); assert.equal(locks.has('C:\\p\\son.dxf'), false, 'kapanan sekmenin kilidi bırakılır'); assert.deepEqual(back, []);
+  } finally { D.watchFile = old; }
+});
+
 test('tercih: kilit kapalıyken kilit alınmaz, izleme sürer; PNG gibi türler hiç izlenmez', async () => {
   // tercih DOSYAKILIDI penceresinden değişir: "Açtığım çizimleri kilitle" kutusu kaldırılıp "Kapat"
   await open('C:\\p\\t.dxf');

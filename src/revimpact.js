@@ -19,7 +19,10 @@ import { quantityDiff, pricesFromCost } from './progress/revdiff.js';
 import { evaluate } from './rules.js';
 import { LINYE_LAYER } from './electrical.js';
 import { TB_LAYER } from './titleblock.js';
-import { tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { tOut, tcOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow } from './csvout.js';
+import { srcOut, itemOut } from './i18nout.js';
+import { unitLabelOut } from './prices.js';
 
 export const REVIMPACT_FORMAT = 'voltcad-revimpact';
 export const REVIMPACT_VERSION = 1;
@@ -62,6 +65,7 @@ export const FIELD_CALCS = Object.freeze({
   groundTemp: ['iz', 'prot', 'report'], ksoil: ['iz', 'prot', 'report'], kgBuried: ['iz', 'prot', 'report'],
   In: ['prot', 'loop', 'sel', 'singleline', 'boq', 'cost', 'report'],
   curve: ['prot', 'loop', 'sel', 'singleline', 'boq', 'cost', 'report'],
+  devKind: ['prot', 'loop', 'sel', 'singleline', 'boq', 'cost', 'report'], Ii: ['loop', 'sel', 'report'],
   rcd: ['rcd', 'loop', 'singleline', 'boq', 'cost', 'report'], rcdIdn: ['rcd', 'loop', 'boq', 'cost', 'report'], rcdType: ['rcd', 'boq', 'cost', 'report'],
   phase: ['balance', 'vd', 'singleline', 'boq', 'cost', 'report'],
   desc: ['singleline'], no: ['singleline'],
@@ -102,12 +106,12 @@ export const foldLayer = (s) => String(s ?? '').replace(/[İıŞşĞğÜüÖöÇ
 /** Devre alanlarının okunur adları (rapor dili) */
 const FIELD_LABELS = {
   P: N_('Güç (kW)'), cos: 'cos φ', kind: N_('Tür'), eta: N_('Verim'), kst: 'Ist/In', L: N_('Boy (m)'), cable: N_('Kablo'), S: N_('Kesit (mm²)'),
-  mat: N_('İletken'), n: N_('Paralel kablo'), Spe: N_('PE kesiti (mm²)'), method: N_('Döşeme yöntemi'), Iz: 'Iz (A)', In: N_('Sigorta In (A)'), curve: N_('Eğri'),
+  mat: N_('İletken'), n: N_('Paralel kablo'), Spe: N_('PE kesiti (mm²)'), method: N_('Döşeme yöntemi'), Iz: 'Iz (A)', In: N_('Sigorta In (A)'), curve: N_('Eğri'), devKind: N_('Kompakt şalter (MCCB)'), Ii: 'Ii (A)',
   rcd: N_('KAK'), rcdIdn: N_('KAK IΔn (mA)'), rcdType: N_('KAK tipi'), phase: N_('Faz'), desc: N_('Açıklama'), no: N_('No'),
   U: N_('Gerilim U (V)'), U1: N_('Faz gerilimi U₀ (V)'), ks: N_('Eşzamanlılık katsayısı'), feeder: N_('Besleme hattı'), Ze: 'Ze (Ω)', Ik3: 'Ik3 (kA)', Icn: 'Icn (kA)',
   mainIn: N_('Ana şalter In (A)'), mainKind: N_('Ana şalter tipi'), mainRcd: N_('Giriş KAK (mA)'), parent: N_('Üst pano'), supply: N_('Besleme şekli'),
 };
-export const fieldLabelOut = (k) => (FIELD_LABELS[k] ? tOut(FIELD_LABELS[k]) : String(k));
+export const fieldLabelOut = (k) => (k === 'curve' ? tcOut('açma', 'Eğri') : FIELD_LABELS[k] ? tOut(FIELD_LABELS[k]) : String(k));
 
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
 const fin = (v) => (Number.isFinite(+v) && v !== '' && v != null ? +v : null);
@@ -430,12 +434,11 @@ export function impactSummary(imp) {
 
 /** CSV (; ayraçlı, rapor dili): yeniden yapılacaklar + kablo değişiklikleri + metraj farkı */
 export function impactCsv(imp) {
-  const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const R = [[tOut('Bölüm'), tOut('Konu'), tOut('Pano'), tOut('Devre'), tOut('Ayrıntı')]];
   for (const c of imp.redo) for (const r of c.reasons) R.push([tOut('Yeniden yapılacak'), c.label, r.panel ?? '', r.circuit ?? '', r.text]);
   for (const c of imp.cables) R.push([tOut('Kablo'), c.desc, c.panel, c.circuit ?? '', `${c.from} → ${c.to}`]);
-  for (const r of imp.boq?.rows || []) R.push([tOut('Metraj'), `${r.cat} / ${r.item}`, '', '', `${fmtNum(r.qOld, 3)} → ${fmtNum(r.qNew, 3)} ${r.unit}${r.dAmt != null ? ` (Δ ${fmtNum(r.dAmt)} ${imp.boq.currency || ''})` : ''}`]);
-  return '\ufeff' + R.map((row) => row.map(q).join(';')).join('\r\n') + '\r\n';
+  for (const r of imp.boq?.rows || []) R.push([tOut('Metraj'), `${srcOut(r.cat)} / ${itemOut(r)}`, '', '', `${fmtNum(r.qOld, 3)} → ${fmtNum(r.qNew, 3)} ${unitLabelOut(r.unit)}${r.dAmt != null ? ` (Δ ${fmtNum(r.dAmt)} ${imp.boq.currency || ''})` : ''}`]);
+  return '\ufeff' + R.map((row) => csvRow(row)).join('\r\n') + '\r\n';
 }
 
 export { KINDS };

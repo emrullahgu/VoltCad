@@ -27,7 +27,7 @@ Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §4.2.
    - **Silinen nesne:** kaydı çıkarılır. Sahip olduğu nesneler (uzantı sözlüğü ağacı) de çıkarılır. GROUP üyeliği, reaktör girdileri ve ACDSDATA kaydı temizlenir.
    - **Yeni nesne:** yazıcının kaydı ait olduğu alanın (model, pafta ya da blok) sonuna eklenir. Tutamacı kaynakta varsa `$HANDSEED`'in üstünden yeni tutamaç verilir.
 3. **Kapanış:** Yeni kayıtların ihtiyaç duyduğu şeyler kaynakta yoksa eklenir. Bunlar katman, çizgi tipi, yazı/ölçü stili, APPID, blok tanımı (`*D` ölçü blokları dahil), nesne ve CLASS kayıtlarıdır. Hem tutamaç hem ad başvuruları izlenir. Yazıcının ürettiği anonim blok adı kaynakta varsa yeni bir ad verilir.
-4. **Başlık:** Yalnız VoltCAD'in yönettiği değişkenler değişir. Bunlar `$INSUNITS`, `$LTSCALE`, `$PSLTSCALE` ve eklenti başlık kancalarıdır. Bir değişiklik varsa `$EXTMIN`/`$EXTMAX` da güncellenir; kaynak sınırlarıyla birleştirilir, daraltılmaz. `$HANDSEED` gerekirse yükselir.
+4. **Başlık:** Yalnız VoltCAD'in yönettiği değişkenler değişir. Bunlar `$INSUNITS`, `$LTSCALE`, `$PSLTSCALE` ve eklenti başlık kancalarıdır. Geçerli ölçü stili, o stilin değerleri ya da geçersiz kılmalar değiştiyse `$DIM…` değişkenleri de yeni stile eşitlenir. Bir değişiklik varsa `$EXTMIN`/`$EXTMAX` da güncellenir; kaynak sınırlarıyla birleştirilir, daraltılmaz. `$HANDSEED` gerekirse yükselir.
 5. **Tablolar:** Kayıt bazında birleştirilir. Tablo başındaki kayıt sayısı güncellenir.
    - **Katman:** Değişen katmanın kaydı yerinde yamanır: 2, 70, 62, 420, 6, 290 ve 370 grupları ile saydamlık XDATA'sı (`AcCmTransparency`). Diğer grupları aynen kalır. Kaynakta olmayan bir çizgi tipi verilirse LTYPE kaydı da eklenir. Yeniden adlandırılan katman (UID ile tanınır) aynı kayıtta kalır; tutamacı, XDATA'sı ve uzantı sözlüğü korunur. VoltCAD'in yüklemediği nesnelerdeki katman adı da yeni adı izler.
    - **Yazı stili ve çizgi tipi:** Değişen kayıt aynı tutamaçla yenilenir; uzantı sözlüğü ve başka uygulamaların XDATA'sı taşınır. Yeni stil kullanılmasa da eklenir.
@@ -47,18 +47,26 @@ Aşağıdaki durumlarda eski yol kullanılır: çizim şablondan baştan yazıl�
 - Kaynak yok. Örnek: yeni çizim, `.vcad` ya da DWG'den açılan çizim.
 - Kaynak 96 M karakterden büyük, ikili DXF ya da R12.
 - `DXFPATCH = 0` ya da `DXFPASS = 0`.
-- Paftalar eklendi, silindi ya da yeniden adlandırıldı.
+- Pafta değişikliği kaynağa güvenle işlenemedi. Olağan pafta ekleme, silme ve yeniden adlandırma yamayla yazılır (`src/dxf/patchlayouts.js`). Bütün paftalar silinip yenileri konursa ilk yeni pafta etkin paftanın kaydını devralır.
 - Yama sırasında hata oldu.
 
 Bu durumda, kaynak yoksa ileti verilmez. Diğer durumlarda kullanıcıya nedeni bildirilir.
 
+## Yalnız genel özellik değişince
+
+ACAD_TABLE, MULTILEADER ve LIGHT kaydında yalnız katman, renk, çizgi tipi, tip ölçeği, kalınlık ya da saydamlık değiştiyse kaynak kaydın yalnız bu grupları yazılır (`src/dxf/recommon.js`). Gövde aynen kalır; tablo değişikliği kaybolmaz, dosyadan gelen çoklu kılavuz patlatılmaz.
+
+Kaynaktaki geçerli katman silinmişse `$CLAYER` 0 yazılır.
+
 ## Kayıp raporu
+
+VoltCAD 3B katısı birden çok POLYFACE MESH kaydı olabilir; kaynak tutamaçlarından tanınır, değişince ya da silinince bütün parçaları birlikte yenilenir ya da çıkarılır.
 
 `DOSYARAPORU` son yama kaydının özetini gösterir: aynen yazılan, değişen, yeni, silinen ve tanınmayan kayıt sayıları. Değişmeyen nesneler "korunur" sayılır (ör. ACAD_TABLE, MLINE).
 
 Bazı değişiklikler yazılamaz. O zaman nesnenin kaynaktaki özgün hali korunur ve kullanıcıya bildirilir. Sessiz silme olmaz.
 
-- Yazıcının hiç yazmadığı nesne. Örnekler: bloğu çözülemeyen ACAD_TABLE, kullanılmayan bir bloğun içeriği.
+- Yazıcının hiç yazmadığı nesne. Örnekler: kullanılmayan bir bloğun içeriği; bloğu çözülemeyen ACAD_TABLE'ın genel özellikler dışındaki değişikliği.
 - Pafta penceresi değişiklikleri. Yazıcı pencerenin özgün tutamacını taşımaz.
 - Hiçbir nesnenin kullanmadığı çizgi tipi. DXF yazıcısı bunu yazmaz (baştan yazımda da).
 
@@ -66,8 +74,9 @@ Bazı değişiklikler yazılamaz. O zaman nesnenin kaynaktaki özgün hali korun
 
 - Değişen nesnede yalnız VoltCAD'in modellediği alanlar yazılır. Kaynak kayıttaki bilinmeyen alt sınıf grupları birleştirilmez. Uzantı sözlüğü, reaktörler ve yabancı XDATA ise korunur.
 - LibreDWG'nin yanlış okuduğu bir alan, nesne değişince yanlış değerle yazılır. Örnek: bazı AC1032 dosyalarında katman adı. Değişmeyen nesneler bundan etkilenmez.
-- Değişen ölçünün eski `*D` bloğu kaynakta kalır. Bu blok sahipsiz ve zararsızdır; AutoCAD'de PURGE ya da AUDIT ile temizlenir.
+- Değişen ya da silinen ölçünün eski `*D` bloğu, onu kullanan başka kayıt yoksa dosyadan çıkarılır (`src/dxf/patchdims.js`). Başka bir kayıt kullanıyorsa kalır.
 - Nesne model ile paftalar ya da paftalar arasında taşınırsa kayıt eski bölümde kalabilir.
+- Katman yeniden adlandırılınca ağ köşeleri, LAYER tablosunda tanımı olmayan katmanlar ve yüklenmeyen kayıtlar da yeni adı izler. Yeniden adlandırılan bloğun **içindeki** nesneler yeni tutamaç alır.
 - Yama yalnız DXF içindir. DWG yerinde düzenleme ayrı bir iştir (Ü2.6).
 
 ## Sistem değişkeni

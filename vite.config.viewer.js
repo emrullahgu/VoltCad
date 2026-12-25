@@ -9,6 +9,7 @@
 //   - public/ altındaki sözleşme metinleri (legal/) çıktıya ve çevrimdışı önbellek planına girmez (VIEWER_EXCLUDED_PUBLIC);
 //   - dar CSP <meta> olarak eklenir (src/viewer/csp.js); özel alan adı yer tutucusu (%VIEWER_DOMAIN%) ortam
 //     değişkeninden doldurulur;
+//   - dil katalogları dil başına tek, süzülmüş parçaya indirgenir (tools/viewer-locales.mjs);
 //   - PWA bildirimi görüntüleyiciye uyarlanır (.vcad ilişkilendirmesi yok; viewerWebManifest);
 //   - GPL-3 yükümlülükleri: LICENSE.txt ve THIRD-PARTY.txt pakete eklenir (tools/viewer-notices.mjs), Hakkında
 //     penceresi yayımlanan sürümün kaynak kodunu gösterir (VITE_VIEWER_SOURCE_URL);
@@ -20,8 +21,9 @@ import { execFileSync } from 'node:child_process';
 import { defineConfig, loadEnv } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
+import { viewerLocales } from './tools/viewer-locales.mjs';
 import { rewriteExtGlob, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
-import { removeEmbindCodegen, codegenViolations } from './src/viewer/noeval.js';
+import { removeEmbindCodegen, removeGlobalFallback, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
 import { makeViewerConfig, placeholdersInUse } from './src/viewer/config.js';
 import { LICENSE_FILE, NOTICES_FILE } from './src/viewer/dialogs.js';
@@ -36,8 +38,44 @@ export function noEvalPlugin() {
     enforce: 'pre',
     transform(code, id) {
       if (!/\.[cm]?js(?:$|\?)/.test(String(id))) return null;
-      const out = removeEmbindCodegen(code);
+      const out = removeEmbindCodegen(code) ?? removeGlobalFallback(code);
       return out == null ? null : { code: out, map: null };
+    },
+    // pdf.js işçisi dönüştürülmeden, dosya olarak yayılır
+    generateBundle(_o, bundle) {
+      for (const [f, o] of Object.entries(bundle)) if (o.type === 'asset' && /\.m?js$/.test(f)) { const out = removeGlobalFallback(typeof o.source === 'string' ? o.source : Buffer.from(o.source).toString('utf8')); if (out != null) o.source = out; }
+    },
+  };
+}
+
+/** Kısıt çözücüsü (PlaneGCS, 0,5 MB) yalnız düzenlemede kullanılır (src/ext/constraints2.js startGcs): içe aktarmaları kaldırılır. */
+function noSolver() {
+  return {
+    name: 'voltcad-viewer-nosolver',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/\/src\/(?:ext\/constraints2|gcs-adapter)\.js$/.test(String(id).replace(/\\/g, '/'))) return null;
+      const out = code.replace(/import\('@salusoft89\/planegcs[^']*'\)/g, "Promise.reject(new Error('PlaneGCS yok'))");
+      if (out === code) this.error('web görüntüleyici: PlaneGCS içe aktarması bulunamadı (vite.config.viewer.js noSolver)');
+      return { code: out, map: null };
+    },
+    // dosya yine de yayılıyor (hiçbir parça başvurmaz): çevrimdışı plandan ÖNCE silinir
+    generateBundle: { order: 'post', handler(_o, bundle) { for (const f of Object.keys(bundle)) if (/(^|\/)planegcs-[^/]*\.wasm$/.test(f)) delete bundle[f]; } },
+  };
+}
+
+/** pdf.js'in taranmış resim çözücüleri (JBIG2, JPEG 2000, ICC) ve lisansları: yalnız öyle bir PDF açılınca kendi kökenimizden iner. */
+export function pdfWasm(dir = path.resolve('node_modules/pdfjs-dist/wasm')) {
+  return {
+    name: 'voltcad-viewer-pdfwasm',
+    generateBundle() {
+      for (const f of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) this.emitFile({ type: 'asset', fileName: 'pdfwasm/' + f, source: fs.readFileSync(path.join(dir, f)) });
+      const lic = fs.readdirSync(dir).filter((f) => /^LICENSE_.*(JBIG2|OPENJPEG|QCMS)$/.test(f)).sort();
+      this.emitFile({ type: 'asset', fileName: 'pdfwasm/LICENSE.txt', source: lic.map((f) => `==== ${f} ====\n${fs.readFileSync(path.join(dir, f), 'utf8')}`).join('\n') });
+      // Adobe karakter tabloları (BSD): Asya dillerinde gömülü olmayan yazı; tek dosya, yalnız gerekince iner
+      const cm = path.join(dir, '../cmaps');
+      for (const f of fs.readdirSync(cm).sort()) if (f.endsWith('.bcmap')) this.emitFile({ type: 'asset', fileName: 'pdfcmaps/' + f, source: fs.readFileSync(path.join(cm, f)) });
+      this.emitFile({ type: 'asset', fileName: 'pdfcmaps/LICENSE.txt', source: fs.readFileSync(path.join(cm, 'LICENSE'), 'utf8') });
     },
   };
 }
@@ -102,7 +140,7 @@ export default defineConfig(({ mode }) => {
   const env = { ...fromEnv, ...id };
   return {
     base: './',
-    define: Object.fromEntries(Object.entries(id).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)])),
+    define: { 'import.meta.env.VOLTCAD_VIEWER': 'true', ...Object.fromEntries(Object.entries(id).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)])) },
     worker: { format: 'es', plugins: () => [noEvalPlugin()] },
     build: {
       target: 'es2022',
@@ -113,6 +151,8 @@ export default defineConfig(({ mode }) => {
     },
     optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
     // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir
-    plugins: [noEvalPlugin(), viewerPlugin({ env }), serviceWorker({ skipPublic: isExcludedPublic }), preloadMain()],
+    plugins: [noSolver(), noEvalPlugin(), pdfWasm(), viewerPlugin({ env }),
+      viewerLocales({ entries: ['src/viewer/boot.js', 'viewer.html'], transform: (code, f) => (f === MAIN ? rewriteExtGlob(code) : code) }),
+      serviceWorker({ skipPublic: isExcludedPublic, viewer: true }), preloadMain()],
   };
 });

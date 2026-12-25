@@ -37,7 +37,7 @@
 - Çok işlevli tutamaçların bütün türleri, Ctrl ile seçenek değiştirme ve sistem değişkenleri: [tutamac.md](tutamac.md) (Ü3.3).
 - `PICKSTYLE` burada değer sormayan bir aç/kapa düğmesidir: AutoCAD'deki 0–3 değerlerinden yalnız 0 (grup seçimi kapalı) / 1 (açık) karşılanır; ilişkisel tarama seçimi (2, 3) yoktur.
 - Gruplar yalnız model alanındadır (paftada GROUP çalışmaz; DWG'deki pafta üyeleri atlanır). DXF R12 çıktısına grup yazılmaz (R12'de OBJECTS bölümü yoktur).
-- COPY/ARRAY kopyaları otomatik adsız grup oluşturmaz; EXPLODE/JOIN gibi yeni kimlik üreten işlemlerin sonucu gruptan düşer. Silinen üye listede tutulur ama sayılmaz (geri alınınca döner); `.vcad`/DXF'e yalnız var olan üyeler yazılır.
+- İlişkili dizi (ARRAY) grup oluşturmaz; EXPLODE sonucu gruptan düşer. Bütünü kopyalanan grubun kopyası adsız gruptur ([duzenleme-secenekleri](duzenleme-secenekleri.md)). Silinen üye listede tutulur ama sayılmaz (geri alınınca döner); `.vcad`/DXF'e yalnız var olan üyeler yazılır.
 - QP'de türe özgü alanlar yalnız seçimin tamamı aynı türdeyse gösterilir; biçim kodlu MTEXT metni salt okunur gösterilir.
 - QP'deki açılar (çizgi, yazı, blok) dünya koordinat sistemine (WCS) göredir — etkin UCS'ye göre değildir (Özellikler paleti UCS'yi izler). Çizgi uzunluğu XY düzlemindedir (z farkı katılmaz).
 - Kayan panel imlecin yanında açıldığı için yakındaki başka bir nesnenin üzerine gelebilir; başlıktan sürüklenir ya da × ile o seçim için kapatılır.

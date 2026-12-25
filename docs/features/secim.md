@@ -37,9 +37,9 @@ Nesne isteyen her komut (TAŞI, KOPYALA, SİL…), LISP `(ssget)` ve `YAKINLAŞT
 | `W` Window | `PE` Pencere | İki köşe; yön önemsiz, tümü içeridekiler |
 | `C` Crossing | `K` Kesişen | İki köşe; yön önemsiz, değenler de |
 | `BOX` | `KU` Kutu | İki köşe; soldan sağa pencere, sağdan sola kesişen |
-| `L` Last | `S` Son | En son oluşturulan görünür nesne; çizim sırası (DRAWORDER) sonucu değiştirmez |
+| `L` Last | `S` Son | En son oluşturulan görünür nesne; çizim sırası (DRAWORDER) sonucu değiştirmez; ÖTELE, KIRP, DİZİ gibi komutların ürettikleri de sayılır |
 | `P` Previous | `Ö` Önceki | Önceki komutun seçimi (aynı uzayda) |
-| `ALL` | `T` Tümü | Donuk ve kilitli katmanlar dışında her şey; **kapalı katmandakiler dahil** |
+| `ALL` | `T` Tümü | Donuk ve kilitli katmanlar ile `HIDEOBJECTS` / `ISOLATEOBJECTS` komutlarının gizledikleri dışında her şey; **kapalı katmandakiler dahil** |
 | `F` Fence | `Ç` Çit | Noktalarla çizilen açık çizginin kestikleri |
 | `WP` WPolygon | `PÇ` PÇokgen | Çokgenin tümüyle içindekiler |
 | `CP` CPolygon | `KÇ` KÇokgen | Çokgenin içindekiler ve değenler |
@@ -68,7 +68,7 @@ Betiklerde (`.scr`) ve LISP `(command …)` çağrılarında aynı seçenekler g
 
 Seçimi kullanan komut bitince seçim **bırakılır**: sonraki tık yeni bir küme başlatır, Enter ile yinelenen TAŞI nesneleri yeniden sorar. Komut sürerken araç çubuğundan başka komut başlatmak da seçimi bırakır. LISP `(ssget)` ve benzeri istemlerin her biri yeni küme kurar; komuttan önce yapılmış seçim, `PICKFIRST` 1 iken yalnız ilk isteme girer.
 
-**ESNET** (STRETCH) de ön seçimi kullanır: sağdan sola pencereyle seçilen nesnenin o penceredeki uçları esnetilir; tek tek seçilen nesne bütün olarak taşınır. İkisi aynı seçimde karışık olabilir. Seçimden çıkan nesnenin penceresi unutulur. Ön seçim yoksa ya da pencereden sonra çizim değiştiyse ESNET `Nesneleri seçin` istemiyle başlar; bütün seçenekler geçerlidir: `C` ve `CP` (ya da sağdan sola pencere, kesişen kement) uçları esnetir, öteki yollarla seçilenler bütün taşınır. Aynı nesneyi iki kesişen pencere alırsa sonuncusu geçerlidir. Betikte AutoCAD sözdizimi kullanılır: `_STRETCH _C 0,0 50,50` + Enter + baz noktası + hedef.
+**ESNET** (STRETCH) de ön seçimi kullanır: sağdan sola pencereyle seçilen nesnenin o penceredeki uçları esnetilir; tek tek seçilen nesne bütün olarak taşınır. İkisi aynı seçimde karışık olabilir. Seçimden çıkan nesnenin penceresi unutulur. Ön seçim yoksa ya da pencereden sonra çizim değiştiyse ESNET `Nesneleri seçin` istemiyle başlar; bütün seçenekler geçerlidir: `C` ve `CP` (ya da sağdan sola pencere, kesişen kement) uçları esnetir, öteki yollarla seçilenler bütün taşınır. Aynı nesneyi iki kesişen pencere alırsa sonuncusu geçerlidir. Betikte AutoCAD sözdizimi kullanılır: `_STRETCH _C 0,0 50,50` + Enter + baz noktası + hedef. MLINE'ın yalnız penceredeki köşeleri kayar. XLINE ve RAY pencereyle seçilmez.
 
 ### Seçim döngüsü
 Üst üste binen nesnelerden alttakini seçmenin iki yolu vardır:
@@ -95,11 +95,17 @@ Hepsi kullanıcı tercihidir ve kalıcıdır. Adı komut satırına yazılarak d
 ## Dokunmatik
 Dokunmatikte Shift ve sürükleme penceresi yoktur (tek parmak kaydırır). Boşta dokunuş seçimi değiştirir, boş yere dokunmak temizler, uzun basış ekler/çıkarır. `Nesneleri seçin` isteminde dokunuşlar birikir.
 
+## r6 eklentileri
+- `SELECT` (`SEC`): nesneleri seçip Önceki (P) kümesi yapar. `PICKADD` 2 iken seçim komuttan sonra kalır, 0/1 iken bırakılır.
+- Pencere / kesişen kutu çizilirken seçilecek nesneler vurgulanır (`SELECTIONPREVIEW`; 20 000 nesneden büyük çizimde kapalı, en çok 1000 nesne). Grup seçimi açıkken imleç altındaki nesnenin grubu bütün vurgulanır.
+- Üst üste nesnelerde dolu tarama ve altlıklar da seçim döngüsünün adayıdır.
+- Kesişen kutu görünen geometriye bakar: yazıda sınır kutusu değil dönük yazı çerçevesi, dolguda iç alan (adalar boş), kapalı katmandaki ilkeller sayılmaz. Çokgen/çit seçimi de atladığı kilitli nesneleri söyler.
+- Tek nesne isteyen komutta (OFSET, KIRP, YUVARLA…) yakalama ve izleme tıklamayı kaydırmaz (bkz. `osnap.md`).
+
 ## Sınırlar
 - Diyalog açan seçim komutları (dikdörtgen dizi, bölge ve katı işlemleri gibi eklentiler) bitince seçimi kendileri yönetir; çoğu sonucu seçili bırakır.
-- `PICKADD` 2, 1 gibi davranır (fark yalnız henüz olmayan SELECT komutundadır).
 - ÖZELLİK EŞLE hedefleri ve -OVERKILL (Ü3.4), KIRP/UZAT kenarları (Ü1.10) kendi seçim istemlerini kullanmayı sürdürür; yukarıdaki seçenekler onlarda yoktur.
 - Bu sürümden önce kaydedilmiş ESNET makroları (ACTRECORD) pencereyi `C` olmadan iki nokta olarak verir; yeniden kaydedilmeli ya da betiğe `C` ve pencereden sonra boş satır eklenmelidir.
 - Kementin tek tek nesne vurgusu yoktur; seçilenler tuş bırakılınca görünür. Uzun basışla (dokunmatik) yapılan ekleme `U` ile geri alınmaz.
-- Kilitli katmandaki nesneler seçilmez (AutoCAD seçer, düzenlemede ayıklar).
+- Kilitli katmandaki nesneler seçilmez (AutoCAD seçer, düzenlemede ayıklar). Üzerine gelince asma kilit simgesi çıkar; tıklayınca ya da seçim isteminde pencereyle seçilince "n nesne kilitli katmanda" yazılır.
 - Tarayıcı sekmesinde `Ctrl+W` sekmeyi kapatır; orada durum çubuğu düğmesini kullanın.

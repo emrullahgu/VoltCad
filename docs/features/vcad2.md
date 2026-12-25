@@ -72,7 +72,7 @@ Aynı nesne iki eklemede kullanılırsa ikincisi kopyalanır; böylece iki nesne
   - base64'ün %33'lük şişmesi ortadan kalkar.
 - **Açılışta biçim ilk baytlardan anlaşılır.** `PK\x03\x04` (ya da boş arşiv için `PK\x05\x06`) zip demektir; değilse dosya JSON sayılır (UTF-8 BOM atlanır). Uzantı her iki durumda da `.vcad`'dir.
 - **Eksik resim:** zip'te bulunmayan resim için uyarı verilir ve nesne resimsiz açılır. Bozuk zip ya da JSON açıklayıcı hata verir.
-- **Açma sınırları (zip bombasına karşı, `zipsafe.js`):** girdiler açılmadan merkezi dizindeki bildirilen boyutla denetlenir: girdi başına 512 MB, toplam 1 GB, en çok 20 000 girdi. Aşılırsa dosya açılmaz ve açıklayıcı hata verilir.
+- **Açma sınırları (zip bombasına karşı, `zipsafe.js`):** girdiler açılmadan merkezi dizindeki bildirilen boyutla denetlenir: girdi başına 512 MB, toplam 1 GB, en çok 20 000 girdi. Tek ayrıcalık: çok büyük çizimin `project.json` girdisi, sıkıştırma oranı 100'ü geçmiyorsa 1,5 GB'a kadar açılır. Aşılırsa dosya açılmaz ve açıklayıcı hata verilir.
 - **Kütüphane:** zip okuma/yazma fflate 0.8.3 (MIT) ile yapılır. three.js ile gelen `three/examples/jsm/libs/fflate.module.js` kullanılır; yeni bağımlılık eklenmedi.
 - **Çökme kurtarma:** otomatik kayıt (IndexedDB) JSON metni olarak kalır.
 
@@ -89,7 +89,7 @@ Aynı nesne iki eklemede kullanılırsa ikincisi kopyalanır; böylece iki nesne
 - **Doğrulama (testler):** DXF 2004 → LibreDWG ile geri okuma. Model, pafta ve blok içi nesnelerin; katman, blok, yeniden kurulan dinamik blok ve belgenin UID'leri korunur. Yay uzunluğu ölçüsü de UID'sini korur: libredwg ARC_DIMENSION'ı okumadığı için ölçü, *D bloğundaki işaretin tanım alanlarından (`uid` dahil) geri kurulur. İkinci kuşak (DXF → DXF) ve .vcad → DXF aynı UID'leri verir.
 
 ## Sınırlamalar
-- **DXF R12:** çıktıya UID yazılmaz (R12'de OBJECTS bölümü yoktur ve XDATA yazımı desteklenmez). VoltCAD DWG yazmaz.
+- **DXF R12:** çıktıya UID yazılmaz (R12'de OBJECTS bölümü yoktur ve XDATA yazımı desteklenmez). Deneysel DWG kaydı için: [dwgwrite.md](dwgwrite.md).
 - **DWG:** AutoCAD'de DWG olarak kaydedilen dosyada XDATA ve XRECORD korunduğu sürece UID'ler geri okunur; libredwg DWG'de de aynı nesneleri verir. Bu yol DWG dosyasıyla test edilmedi.
 - **UID taşımayan alt nesneler:** pafta pencereleri (VIEWPORT), INSERT öznitelikleri (ATTRIB), tarama sınırları gibi alt nesneler ayrı UID taşımaz; ait oldukları nesnenin parçasıdır. Paftaların (layout) da ayrı UID'si yoktur.
 - **Katman ve blok UID'sinin atanma zamanı:** çalışma sırasında oluşturulan katman ve bloklara UID ilk kayıtta (.vcad ya da DXF) ya da UID gösterildiğinde (`KIMLIK`) atanır. Nesnelere ise oluştukları anda atanır.

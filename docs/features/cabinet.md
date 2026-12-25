@@ -58,7 +58,7 @@ Eksene hizalı dikdörtgenler (AABB) x'e göre süpürülür: cihaz–cihaz ört
 - Devrenin hesaplanan yük akımı Ib > RDF·Inc ise `PANO.INC` uyarısı (doğrulanmış yüklenmenin üzerinde çalışma).
 
 ### Kısa devre dayanımı (IEC 61439-1 md. 5.3.3–5.3.5, Tablo 7)
-- **Ik3 ≤ Icw** (tcw süresi için; Ik3 pano cetvelindeki girilen ya da IEC 60909 zincirinden gelen değer).
+- **Ik3 ≤ Icw** (tcw süresi için; Ik3 pano cetvelindeki girilen ya da IEC 60909 zincirinden gelen değer). Yalnız Ze biliniyorsa U0/Ze alt sınırdır: dayanımı aşıyorsa hata, aşmıyorsa "denetlenmedi"; uygun yazılmaz.
 - **ip = n·Ik3 ≤ Ipk**; Ipk girilmezse **Ipk = n·Icw**. n katsayısı (Tablo 7; kısa devre akımı efektif değerine göre): ≤ 5 kA → 1,5 (cos φ 0,7); ≤ 10 kA → 1,7 (0,5); ≤ 20 kA → 2,0 (0,3); ≤ 50 kA → 2,1 (0,25); > 50 kA → 2,2 (0,2).
 - Şartlı kısa devre akımı verilmişse **Ik3 ≤ Icc**. Icw ve Icc ikisi de yoksa bulgu "denetlenmedi" düzeyindedir.
 
@@ -82,7 +82,7 @@ Eksene hizalı dikdörtgenler (AABB) x'e göre süpürülür: cihaz–cihaz ört
 | `PANO.INA` | Hata | Σ Inc·RDF > InA; InA > ana şalter In; InA belirsiz |
 | `PANO.INC` | Uyarı | Ib > RDF·Inc |
 | `PANO.ICW` | Hata | Ik3 > Icw, ip > Ipk, Ik3 > Icc; dayanım girilmemiş (denetlenmedi) |
-| `PANO.ISI` | Hata | IEC TR 60890 iç hava sıcaklığı sınırı aşıyor |
+| `PANO.ISI` | Hata / Denetlenmedi | IEC TR 60890 iç hava sıcaklığı sınırı aşıyor; PANOISI'de açık ana bara akımı izin verileni aşıyor ya da (paralel barada üretici akımı yok) denetlenemedi |
 | `PANO.FORM` | Denetlenmedi | İç ayırma biçimi yok / geçersiz |
 | `PANO.IP` | Uyarı | IP yok / geçersiz / IP2X altı / dış ortamda IPX3 altı |
 | `PANO.IK` | Denetlenmedi | IK yok / geçersiz |
@@ -97,7 +97,21 @@ Yeniden yerleştirmede blok tanımı yerinde güncellenir (aynı bloğu kullanan
 - DXF: ön görünüş bloğu normal blok olarak yazılır; INSERT'in panosu VOLTCAD XDATA'sında `cabpano` alanıyla saklanır ve geri okunur.
 - Jenerik ölçüler: `data/catalog/generic/pano.json` (= `genericCabinetPackage()`; testte eşitliği denetlenir) katalog sekmesinde jenerik katmanda görünür.
 
+## Şemayla tutarlılık (`src/cabinet/schemdev.js`)
+"Şemadaki cihazları yerleştir" (varsayılan açık; `settings.schem`): SEMAURET ile üretilmiş devrelerde koruma / KAK / klemens etiketleri şemadan alınır; kontaktör, röle ve sürücü de raya ya da plakaya eklenir. Şemada `-Q1` kullanılıyorsa ana şalter `-Q0` olur. "Kapı cihazlarını ekle" buton ve lambaları kapıya dizer. Motorlar saha cihazıdır, panoda aranmaz.
+
+| Kod (paket `cabschem`) | Düzey | Anlam |
+|---|---|---|
+| `PANO.SEMAESKI` | Uyarı | Devre cetvelde değişti ya da silindi, şema eski |
+| `PANO.SEMAYOK` | Bilgi | Cetveldeki devre şemada yok |
+| `PANO.CIHAZYOK` | Uyarı | Şema cihazı pano yerleşiminde yok |
+| `PANO.KAPIYOK` | Bilgi | Buton / lamba kapıda yok |
+| `PANO.FAZLA` | Bilgi | Yerleşimdeki ek cihaz şemada yok |
+
+`PANO.SEMAESKI` üretim anında çizilen değerleri karşılaştırır (`doc.vcSchemgen` devre kaydı `v`: başlık, güç, akım, kablo; yerleşik besleme makrosunda faz / KAK düzeni) — yalnız makronun çizdiği değerler. Elle değiştirilmiş sayfada yeni değer yazılmışsa güncel sayılır. Kayıt yoksa (DXF / DWG, eski dosya) yalnız başlık ve güç yazısı denetlenir.
+
 ## Kabuller ve sınırlar
+- Katalog kaydı olmayan kontaktör, röle ve sürücünün gövde ölçüsü tipik kabuldür (listede "tipik ölçü" yazar) ve kaybı ısıl hesaba girmez. Elle çizilmiş (SEMAURET dışı) cihazların panosu bilinmediğinden yerleşime kendiliğinden eklenmez.
 - Jenerik muhafaza ölçü ızgarası, plaka payı (35 mm), kanal kesitleri ve et kalınlığı (2 mm), klemens genişlikleri, MCCB gövde ölçüleri (`MCCB_TYPICAL`), DIN cihaz gövdesi (90 × 70 mm) ve iletken çapları **tipik değerlerdir**, hiçbir üreticinin verisi değildir. Gerçek ölçüler kullanıcı tarafından katalog içe aktarmayla girilmelidir; katalog kaydı varsa her zaman kayıt kullanılır.
 - Cihazlar yalnız yatay raylara, soldan sağa dizilir; dikey ray, döndürülmüş cihaz, kapı üstü cihazlar ve çok hücreli şalt panosu sütunları (alan/sütun düzeni) v1'de yoktur. Sabitleme yalnız ray ve konum olarak saklanır; serbest sürükle-bırak yoktur.
 - Sanal kablolama (kanal grafiği, iletken boyu) yoktur; kanal doluluğu yukarıdaki güzergâh kabulüyle **tahmindir**.

@@ -14,15 +14,18 @@
 //
 // Koordinat: IFC metre = (çizim − öteleme) · s; s = çizim birimi başına metre (ya da içe aktarılmış IFC modelinin
 // yerleşiminin tersi, federasyon). Z kat tabanına göredir (kat kotu ayrıca IfcBuildingStorey yerleşimindedir).
-import { symbolInfo, getAttr, LINYE_LAYER, circuitOfRoute } from '../electrical.js';
+import { insXY, planAngle } from '../ocs.js';
+import { worldVerts } from '../geometry.js';
+import { symbolInfo, getAttr, parsePowerW, LINYE_LAYER, circuitOfRoute, routeLabels } from '../electrical.js';
 import { effectiveBlockName, getTag } from '../devtag.js';
 import { parseCable, estimateCableOd, normTray, isTrayPathType, TRAY_KEY } from '../tray3d.js';
 import { pathOfEntity, sweepProfile, getElevation } from '../model3d.js';
 import { flattenBulgeLoop } from '../kernel3d/profile.js';
-import { decodeMesh, xfMesh } from '../kernel3d/mesh.js';
+import { decodeMesh, xfMesh, checkClosed } from '../kernel3d/mesh.js';
+import { isAcisSolid, acisSolidMesh } from '../acis/solid.js';
 import { ROOM_DEFAULTS } from '../light/room.js';
 import { IFC_CLASSES, predefinedOf } from './psets.js';
-import { t, tn, tOut, parseNum } from '../i18n.js'; // uyarılar arayüz (t); IFC'ye yazılan ad / açıklama / kaynak çıktı dili (tOut)
+import { t, tn, tOut } from '../i18n.js'; // uyarılar arayüz (t); IFC'ye yazılan ad / açıklama / kaynak çıktı dili (tOut)
 
 /** Montaj yükseklikleri (m, kat döşemesinden; PROJE KABULÜ — ayarlardan değiştirilir) */
 export const DEFAULT_HEIGHTS = Object.freeze({ light: 2.8, outlet: 0.4, switch: 1.1, board: 1.5, cable: 2.9, tray: 3.0, sensor: 2.9, meter: 1.5, junction: 2.9, camera: 2.6, other: 1.0 });
@@ -100,8 +103,7 @@ const X = (xf, p) => [((+p[0] || 0) - xf.ox) * xf.s, ((+p[1] || 0) - xf.oy) * xf
 
 /** Kapalı polyline halkası (çizim birimi, [x,y][]) */
 function polyRing(e) {
-  const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-  const loop = (e.vertices || []).map((v) => ({ x: f * v.x, y: v.y, b: f * (v.bulge || 0) }));
+  const loop = worldVerts(e);
   const pts = flattenBulgeLoop(loop, 32);
   const out = [];
   for (const p of pts) { const q = out[out.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9) out.push(p); }
@@ -225,7 +227,7 @@ export function collectExport(doc, o = {}) {
         else if (!/^\*/.test(e.name || '')) skipped.unknownBlocks++;
         continue;
       }
-      const [x, y] = X(xf, [e.insertionPoint?.x, e.insertionPoint?.y, 0]);
+      const [x, y] = X(xf, [...insXY(e), 0]);
       const rm = roomAt(x, y);
       let defZ = map.h ?? H[map.kind];
       if (map.kind === 'light' && map.h == null && rm) defZ = rm.zf + rm.H;
@@ -235,8 +237,7 @@ export function collectExport(doc, o = {}) {
       const z0 = anchor === 'top' ? -dz : anchor === 'center' ? -dz / 2 : 0;
       const pano = getAttr(e, 'PANO') || null, devre = getAttr(e, 'DEVRE') || null;
       const guc = getAttr(e, 'GUC');
-      const gucN = guc == null ? NaN : parseNum(String(guc).trim(), { lang: 'tr' }); // çizim verisi: dil bağımsız okunur (1,5 = 1.5)
-      const powerW = Number.isFinite(gucN) ? gucN : null;
+      const powerW = parsePowerW(guc); // pano cetveliyle aynı okuma
       const circuit = pano && devre && map.kind !== 'board' ? `${pano}/${devre}` : null;
       const dt = getTag(e, 'DT') || null;
       const label = info?.label || bn || e.name;
@@ -244,7 +245,7 @@ export function collectExport(doc, o = {}) {
         key: keyOf(e, id), uid: e.uid || null, cls: map.cls, pre: predefinedOf(map.cls, map.pre), objectType: map.objectType || null,
         name: dt || (map.kind === 'board' && pano) || label, tag: dt || null, desc: label,
         typeKey: `${map.cls}|${map.pre}|${bn}`, typeName: label,
-        at: [x, y, z], rot: +e.rotation || 0, body: { kind: 'box', dx, dy, dz, z0 }, circuit,
+        at: [x, y, z], rot: planAngle(e, +e.rotation || 0), body: { kind: 'box', dx, dy, dz, z0 }, circuit,
         p: {
           uid: e.uid || null, source: `VoltCAD INSERT ${e.name}`, block: bn, layer: e.layer || '0', panel: pano, circuit, circuitNo: devre, powerW,
           dt, fn: getTag(e, 'ISLEV') || null, loc: getTag(e, 'KONUM') || null, catalogId: typeof e.catalogId === 'string' ? e.catalogId : null,
@@ -348,12 +349,13 @@ export function collectExport(doc, o = {}) {
 
   // ---- kablolar (linye güzergâhları)
   if (inc.cables) {
+    const labels = routeLabels(doc, (project?.list || []).map((p) => p.name));
     for (const id of order) {
       const e = doc.items.get(id)?.e;
       if (!e || !(e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'LINE')) continue;
       if (e.layer !== LINYE_LAYER && !e._circuit) continue;
       if (onlyVisible && layerHidden(e.layer)) { skipped.hidden++; continue; }
-      const ck = circuitOfRoute(doc, e);
+      const ck = circuitOfRoute(doc, e, labels);
       const pa = pathOfEntity(e, { segments: 16 });
       if (!pa || pa.pts.length < 2) { skipped.badGeometry++; continue; }
       let pts = pa.pts.map((p) => X(xf, p));
@@ -415,16 +417,26 @@ export function collectExport(doc, o = {}) {
     }
   }
 
-  // ---- VSOLID katıları
+  // ---- VSOLID ve ACIS (3DSOLID / BODY) katıları
   if (inc.solids) {
     for (const id of order) {
-      const e = doc.items.get(id)?.e;
-      if (e?.type !== 'VSOLID' || typeof e.mesh !== 'string') continue;
+      const e = doc.items.get(id)?.e, acis = isAcisSolid(e);
+      if (!acis && (e?.type !== 'VSOLID' || typeof e.mesh !== 'string')) continue;
       if (onlyVisible && layerHidden(e.layer)) { skipped.hidden++; continue; }
       let m;
-      try { m = xfMesh(decodeMesh(e.mesh), e._xf || null, 0); } catch (err) { skipped.badGeometry++; warnings.push(t('VSOLID çözülemedi: {msg}', { msg: err.message })); continue; }
+      if (acis) {
+        const r = acisSolidMesh(e);
+        if (r.error) { skipped.badGeometry++; warnings.push(t('{type} katıya çevrilemedi: {error}', { type: e.type, error: r.error })); continue; }
+        m = r.mesh;
+      } else try { m = xfMesh(decodeMesh(e.mesh), e._xf || null, 0); } catch (err) { skipped.badGeometry++; warnings.push(t('VSOLID çözülemedi: {msg}', { msg: err.message })); continue; }
       const P = m.pos;
-      if (!P.length || !m.tri.length) { skipped.badGeometry++; continue; }
+      if (!P.length || !m.tri.length) {
+        skipped.badGeometry++;
+        warnings.push(t('VSOLID çözülemedi: {msg}', { msg: t('Katı hacmi geçersiz') }));
+        continue;
+      }
+      const closed = checkClosed(m).closed;
+      if (!closed) warnings.push(t('Açık ağ ({id}) IFC’ye yüzey olarak yazıldı, hacim hesaplanmadı.', { id: e.handle || id }));
       let mn = [Infinity, Infinity, Infinity];
       const W = new Float64Array(P.length);
       for (let i = 0; i < P.length; i += 3) {
@@ -439,11 +451,11 @@ export function collectExport(doc, o = {}) {
         vol += (W[a] * (W[b + 1] * W[c + 2] - W[b + 2] * W[c + 1]) - W[a + 1] * (W[b] * W[c + 2] - W[b + 2] * W[c]) + W[a + 2] * (W[b] * W[c + 1] - W[b + 1] * W[c])) / 6;
       }
       if (xf.s < 0) vol = -vol;
-      const op = e.history?.op || 'import';
+      const op = e.history?.op || 'import', nm = acis ? e.type : `VSOLID (${op})`;
       items.push({
-        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcBuildingElementProxy', pre: 'ELEMENT', name: `VSOLID (${op})`, desc: tOut('VoltCAD katısı'),
-        typeKey: 'IfcBuildingElementProxy|ELEMENT|VSOLID', typeName: tOut('VoltCAD katısı'), at: mn, rot: 0, body: { kind: 'mesh', pos: W, tri: m.tri, closed: true },
-        p: { uid: e.uid || null, source: `VoltCAD VSOLID (${op})`, layer: e.layer || '0', volume: Math.abs(vol) || null },
+        key: keyOf(e, id), uid: e.uid || null, cls: 'IfcBuildingElementProxy', pre: 'ELEMENT', name: nm, desc: tOut('VoltCAD katısı'),
+        typeKey: 'IfcBuildingElementProxy|ELEMENT|VSOLID', typeName: tOut('VoltCAD katısı'), at: mn, rot: 0, body: { kind: 'mesh', pos: W, tri: m.tri, closed },
+        p: { uid: e.uid || null, source: acis ? `AutoCAD ${e.type}` : `VoltCAD VSOLID (${op})`, layer: e.layer || '0', volume: closed ? Math.abs(vol) || null : null },
       });
     }
   }

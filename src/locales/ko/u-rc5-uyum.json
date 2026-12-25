@@ -1,0 +1,12 @@
+{
+  "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "도면에 심벌이 없음. 필요하지 않으면 행을 삭제하십시오",
+  "ve {n} devre daha": "외 {n}개 회로",
+  "ve {n} pano daha": "외 {n}개 분전반",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "결선표가 도면과 일치하지 않아 전체 결과를 확인할 수 없습니다. PANO 창에서 다음 분전반을 열고 \"{button}\"을(를) 누르십시오:",
+  "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "결선표가 도면과 일치하지 않음({list}). PANO 창에서 \"{button}\"을(를) 누르십시오",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "결선표가 도면과 일치하지 않아 계산을 확인할 수 없습니다 — {list}",
+  "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "PANO 창에서 이 분전반을 열고 \"{button}\"을(를) 누르십시오",
+  "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "용량을 완전히 읽을 수 없는 회로의 P 값은 도면과 비교할 수 없습니다: {list}",
+  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "부적합 사항은 없지만 결선표가 도면과 일치하지 않아 결과가 도면의 설비에 유효하지 않습니다",
+  "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "단면적이 변경되지 않음 — 결선표가 도면과 일치하지 않습니다. 먼저 \"{button}\"을(를) 누르십시오"
+}

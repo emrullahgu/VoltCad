@@ -118,7 +118,7 @@ const opts = { known: (w) => !!(COMMANDS[String(w).toUpperCase()] || registry.co
 
 test('kısayol çakışması: yerleşik değiştirilebilir, sistem tuşu ve Esc/Enter değiştirilemez, çift atama bildirilir', () => {
   assert.equal(C.checkCombo('Ctrl+F', []).ok, true); assert.ok(C.checkCombo('Ctrl+F', []).builtin);
-  for (const k of ['Esc', 'Enter', 'Space', 'Ctrl+C', 'Ctrl+W', 'F5', 'L']) assert.equal(C.checkCombo(k, []).ok, false, k);
+  for (const k of ['Esc', 'Enter', 'Space', 'Ctrl+C', 'Ctrl+W', 'Ctrl+F5', 'L']) assert.equal(C.checkCombo(k, []).ok, false, k);
   const user = [{ combo: 'Alt+Q', macro: 'LINE' }];
   assert.equal(C.checkCombo('alt+q', user).conflict, 'user'); assert.equal(C.checkCombo('Alt+Q', user, [], 'Alt+Q').ok, true, 'kendisi çakışma değil');
   assert.equal(C.checkCombo('F8', [], [{ combo: 'F8', macro: 'ERASE' }]).conflict, 'key');
@@ -135,6 +135,7 @@ test('içe aktarma güvenliği: LISP, kod yükleme, güvenlik ayarı ve bilinmey
   const ok = (m) => C.checkMacro(m, opts);
   assert.deepEqual(ok('LINE'), { ok: true, multi: false }); assert.equal(ok('^C^C_LINE').ok, true); assert.equal(ok('PL').ok, true);
   assert.equal(ok('ZOOM E\nREGEN').multi, true); assert.equal(ok('^C^CZOOM;E').multi, true);
+  for (const m of ['*^C^C(load "x")', '*^C^CPLUGINLOAD', '^C^C$M=$(getvar,clayer)', '$M=LINE']) assert.equal(C.checkMacro(m, opts).ok, false, m);
   for (const m of ['(startapp "calc")', '^C^C(load "x")', 'PLUGINLOAD', 'EKLENTIYUKLE', '_.PLUGINLOAD', 'xx', 'SECURELOAD', '^C^CSETVAR;SECURELOAD;0', 'SETVAR\nTRUSTEDPATHS', 'KURALYUKLE', 'CUIIMPORT', 'AJAN', 'BULUTPAYLAS', 'MAKROOYNAT', 'TANIMSIZKOMUT', 'c:foo', 'LINE $(getvar,x)', '', '^C^C', '*^C^CLINE']) assert.equal(ok(m).ok, false, m);
 });
 

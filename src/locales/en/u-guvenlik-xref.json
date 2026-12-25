@@ -1,0 +1,6 @@
+{
+  "Dış referansın çizgi tipi geçerli yapılamaz: {lt}": "A linetype of an external reference cannot be made current: {lt}",
+  "XCLIP — Polyline ya da daireyi seçin:": "XCLIP — Select a polyline or circle:",
+  "Polyline ya da daire bulunamadı": "No polyline or circle found",
+  "Sıkıştırılmış veri açılınca çok büyük (> {max} MB)": "Compressed data is too large when unpacked (> {max} MB)"
+}

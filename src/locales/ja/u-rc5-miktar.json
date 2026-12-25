@@ -1,0 +1,6 @@
+{
+  "Kablo uzunluğu okunamadı ya da iki anlamlı: \"{text}\". Metre olarak, binlik ayırıcı kullanmadan yazın (ör. 1234,5 ya da 12,5).": "ケーブル長が無効か、あいまいです:「{text}」。桁区切りを使わずメートル単位で入力してください（例: 1234.5 または 12.5）。",
+  "Kablo uzunluğu okunamadı (listeye ve toplama katılmadı)": "ケーブル長を読み取れません（一覧と合計に含まれていません）",
+  "UZUNLUK özniteliğine metre değerini binlik ayırıcı kullanmadan yazın (ör. 1234,5)": "UZUNLUK 属性に桁区切りを使わずメートル単位の値を入力してください（例: 1234.5）",
+  "{cable}: uzunluk \"{text}\" okunamadı ya da iki anlamlı": "{cable}: 長さ「{text}」は無効か、あいまいです"
+}

@@ -281,7 +281,7 @@ export function openDataGrid(o = {}) {
     const selCb = h('input', { type: 'checkbox', checked: onlySel || undefined, disabled: selUids.length ? undefined : true });
     const editedCb = h('input', { type: 'checkbox' });
     const applyBtn = h('button', { class: 'btn primary', type: 'button' }, t('Uygula'));
-    const setInfo = (tv, err = false) => { info.textContent = tv || ''; info.style.color = err ? '#e5484d' : ''; };
+    const setInfo = (tv, err = false) => { info.textContent = tv || ''; info.style.color = err ? 'var(--danger)' : ''; };
 
     for (const [k, v] of Object.entries(KIND_LABEL)) kindSel.append(opt(h, k, v, k === kind));
     const fillParams = () => {
@@ -532,8 +532,8 @@ async function attIn(H = getHost()) {
     const review = () => { resolve(true); close(); setTimeout(() => openDataGrid({ kind: res.source.kind, params: { ...res.source.params, uids: undefined }, onlySel: false, pending: d.edits, note: `${file.name}: ${diffSummary(d)}` }), 0); };
     f.append(h2(H, t('Öznitelikleri içe aktar (ATTIN) — {file}', { file: file.name })),
       h('p', {}, diffSummary(d)),
-      d.unknownKeys.length ? h('p', { class: 'muted' }, t('Belgede bulunmayan satırlar: {list}', { list: d.unknownKeys.slice(0, 6).map((x) => `${x.row} (${x.key})`).join(', ') + (d.unknownKeys.length > 6 ? '…' : '') })) : null,
-      errs.length ? h('ul', { class: 'err', style: 'font-size:12px' }, ...errs) : null,
+      d.unknownKeys.length ? h('p', { class: 'muted' }, t('Belgede bulunmayan satırlar: {list}', { list: d.unknownKeys.slice(0, 6).map((x) => `${x.row} (${x.key})`).join(', ') + (d.unknownKeys.length > 6 ? '…' : '') })) : '',
+      errs.length ? h('ul', { class: 'err', style: 'font-size:12px' }, ...errs) : '',
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn', type: 'button', onclick: review, disabled: d.edits.length ? undefined : true }, t('Izgarada incele')),
@@ -542,7 +542,7 @@ async function attIn(H = getHost()) {
 }
 
 // ---------------- komutlar ----------------
-registerCommand(['DATAGRID', 'VERITABLO', 'VTABLO'], 'dataGrid');
+registerCommand(['DATAGRID', 'VERITABLO', 'VTABLO', 'DATAEXTRACTION', 'EATTEXT'], 'dataGrid'); // AutoCAD adları: nesne / öznitelik verisi → XLSX, CSV
 registerAction('dataGrid', () => guard(() => openDataGrid(), 'VERITABLO'));
 registerCommand(['ATTOUT', 'OZNDISA'], 'dataAttOut');
 registerAction('dataAttOut', () => guard(() => attOut(), 'ATTOUT'));

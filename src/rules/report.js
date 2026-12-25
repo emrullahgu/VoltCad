@@ -3,47 +3,49 @@
 // bu modülü kullanan bölümler ayrıca ctx.findings dizisine şemalı bulguyu (kod, şiddet, madde, öneri) ekler. Sonuç listesi
 // issueFindings() ile bulgulardan kurulur: şemalı bulgusu olmayan düz metinler textFinding() ile sınıflandırılır.
 // Belge: docs/features/findings.md · Testler: tests/findings.test.js
-import { ROW_RULES } from './panel-rows.js';
-import { rowRuleContext } from '../panel.js';
+import { ROW_RULES, inOutLang } from './panel-rows.js';
+import { rowRuleContext, panelNet } from '../panel.js';
+import { protectionCheck } from '../net/protection.js';
 import { reportFinding } from './calcfind.js';
-import { t } from '../i18n.js';
-
-/** panel paketinin şiddet farkı (src/rules/panel.js ile aynı): "Iz′ elle girilmeli" denetlenemeyen durumdur */
-const ROW_SEVERITY = { IzEl: 'unchecked' };
+import { PANEL_LEVEL } from './panel-level.js';
+import { t, tOut } from '../i18n.js';
+import { toOut, clauseOut } from '../i18nout.js';
 
 /** Pano düzeyi rapor uygunsuzluklarının kodları (src/rules/panel.js kurallarıyla aynı kod ve madde) */
 export const PANEL_CODES = {
-  'PNL.ICN': { severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'), fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın') },
+  ...PANEL_LEVEL,
+  'PNL.ICN': { severity: 'error', get clause() { return tOut('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'); }, fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın') },
   'PNL.FEEDIZ': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)', fix: t('Besleme kablosu kesitini büyütün') },
 };
 
 /**
- * Cetvel satırının bulguları (panel.js rowIssues ile aynı kurallar, aynı sıra, aynı metin) — şemalı.
+ * Cetvel satırının bulguları (panel.js rowIssues ile aynı kurallar, aynı sıra, aynı metin) — şemalı; metinler belgenin çıktı dilinde.
  * @returns {{code, severity, message, clause, fix, kind, warn: boolean}[]}
  */
 export function rowFindings(pn, row) {
-  const x = rowRuleContext(pn, row);
+  const x = rowRuleContext(pn, row, true);
   const out = [];
-  for (const r of ROW_RULES) {
+  inOutLang(() => { for (const r of ROW_RULES) {
     if (!r.when(x)) continue;
-    out.push({ code: r.code, severity: ROW_SEVERITY[r.kind] || r.severity, message: r.text(x), clause: r.clause || '', fix: r.fix ?? null, kind: r.kind, warn: !!r.warn });
-  }
+    out.push({ code: r.code, severity: r.severity, message: r.text(x), clause: r.clause || '', fix: r.fix ?? null, kind: r.kind, warn: !!r.warn, ...(r.unk ? { unk: true } : {}) });
+  } });
   return out;
 }
 
 /**
- * Bir devre satırının rapor uygunsuzluğu (uyarı olmayan satır bulguları tek satırda): metin eski raporla aynıdır
+ * Bir devre satırının rapor uygunsuzluğu (uyarı olmayan satır bulguları tek satırda; uygunsuzluk yoksa denetlenemeyen koşullar): metin eski raporla aynıdır
  * ("TP-1 / devre 2 (Priz): In 32 A > Iz′ …, …"); maddeler birleşik, kodlar data.codes'ta.
  * @returns {object|null}
  */
 export function rowReportFinding(pn, row, list = rowFindings(pn, row)) {
-  const bad = list.filter((x) => !x.warn);
+  const real = list.filter((x) => !x.warn && !x.unk);
+  const bad = real.length ? list.filter((x) => !x.warn) : list.filter((x) => x.unk);
   if (!bad.length) return null;
-  const where = row.virtual ? t('{no} beslemesi', { no: String(row.no).slice(1) }) : t('devre {no}', { no: row.no });
+  const where = row.virtual ? tOut('{no} beslemesi', { no: String(row.no).slice(1) }) : tOut('devre {no}', { no: row.no });
   const sev = bad.some((x) => x.severity === 'error') ? 'error' : bad[0].severity;
   return {
     code: bad.length === 1 ? bad[0].code : 'PNL.ROW', severity: sev,
-    message: `${pn.name} / ${where} (${row.desc}): ${bad.map((x) => x.message).join(', ')}`,
+    message: `${pn.name} / ${where} (${row.desc}): ${bad.map((x) => toOut(x.message)).join(', ')}`,
     clause: [...new Set(bad.map((x) => x.clause).filter(Boolean))].join('; '),
     fix: bad.length === 1 ? bad[0].fix : bad.map((x) => x.fix).filter(Boolean).join(' / ') || null,
     refs: { panel: pn.name, circuit: String(row.no) }, data: { codes: bad.map((x) => x.code) },
@@ -55,6 +57,10 @@ export function panelReportFinding(code, panel, message) {
   const d = PANEL_CODES[code] || {};
   return { code, severity: d.severity || 'error', message, clause: d.clause || '', fix: d.fix ?? null, refs: { panel, circuit: null } };
 }
+
+/** Koruma paketinin (TN-C / TT / IT, KAK tipi, SPD) kesin uygunsuzlukları: sonuç bölümü bunlar varken "sağlanmaktadır" diyemez. RA·IΔn satır denetimindedir. */
+export const protectionErrors = (list) => protectionCheck({ list }, { net: panelNet() }).filter((x) => x.severity === 'error' && x.code !== 'PROT.TT_RA')
+  .map(({ code, severity, message, clause, fix, refs }) => ({ code, severity, message, clause, fix, refs: { panel: refs.panel, circuit: refs.circuit } }));
 
 /** Rapor bölümü bağlamına uygunsuzluk ekler (metin ctx.issues'a, bulgu ctx.findings'e) — src/rules/calcfind.js */
 export { reportFinding };
@@ -102,4 +108,4 @@ export function issueFindings(issues = [], findings = []) {
 }
 
 /** Rapor satırı: "metin [madde]" (madde yoksa yalnız metin) */
-export const findingLine = (f) => `${f.message}${f.clause ? ` [${f.clause}]` : ''}`;
+export const findingLine = (f) => `${toOut(f.message)}${f.clause ? ` [${clauseOut(f.clause)}]` : ''}`;

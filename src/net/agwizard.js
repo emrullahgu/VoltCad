@@ -26,6 +26,7 @@ import { runUnbalanced } from './unbalrun.js';
 import { VD_REFS } from './loadflow.js';
 import { modePages, layerHex } from './views.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { csvRow, csvCellQ } from '../csvout.js';
 
 export const WIZ_VERSION = 1;
 export const WIZ_KEY = 'agtasarim';
@@ -66,7 +67,7 @@ const pos = (v, d = null) => (num(v) > 0 ? +v : d);
 const str = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const nameOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------------------------------------------------------- normalleştirme
 function normCircuit(c, i) {
@@ -107,7 +108,8 @@ export function normalizeWizard(raw) {
   const kind = WIZ_SOURCE_KINDS[s.kind] ? s.kind : D.source.kind;
   const source = {
     kind, SkQmax: kind === 'trafo' ? null : pos(s.SkQmax, kind === 'grid' ? null : D.source.SkQmax), SkQmin: kind === 'trafo' ? null : pos(s.SkQmin, null),
-    RX: Math.max(0, num(s.RX, D.source.RX)), Sr: kind === 'grid' ? null : pos(s.Sr, D.source.Sr), uk: kind === 'grid' ? null : pos(s.uk, D.source.uk),
+    RX: Math.max(0, num(s.RX, D.source.RX)), // trafo verisi: boşaltılan alan (null) boş kalır, hiç yazılmamış (undefined) varsayılanla dolar
+    Sr: kind === 'grid' || s.Sr === null ? null : pos(s.Sr, D.source.Sr), uk: kind === 'grid' || s.uk === null ? null : pos(s.uk, D.source.uk),
     Pk: kind === 'grid' ? null : pos(s.Pk, null), Ur: pos(s.Ur, D.source.Ur), earthing: EARTHING.includes(s.earthing) ? s.earthing : D.source.earthing,
   };
   if (source.SkQmin != null && source.SkQmax != null && source.SkQmin > source.SkQmax) source.SkQmin = source.SkQmax;
@@ -172,6 +174,7 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
   if (step >= 1) dupCheck(W.main);
   if (step >= 2) for (const f of W.feeders) dupCheck(f);
   if (s.kind === 'grid' && s.SkQmax == null) issue('noSkQ', 'warn', t('AG bağlantı noktası: S"kQ max girilmedi — kısa devre hesabı sonsuz güçlü şebeke kabul eder (I"k üst sınır); dağıtım şirketinin bildirdiği değeri girin'));
+  if (s.kind !== 'grid' && !(s.Sr > 0 && s.uk > 0)) issue('noTrafo', 'warn', t('Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi'));
   const list = [mkPanel(W.main, null, step >= 1)];
   const names = new Set([W.main.name]);
   if (step >= 2) {
@@ -230,7 +233,7 @@ export function nextCircuitNo(circuits = []) {
 export function setSourceKind(W, kind) {
   const prev = W.source?.kind;
   W.source = { ...(W.source || {}), kind };
-  if (kind !== prev && (kind === 'grid' || prev === 'grid')) { W.source.SkQmax = null; W.source.SkQmin = null; }
+  if (kind !== prev && (kind === 'grid' || prev === 'grid')) { W.source.SkQmax = null; W.source.SkQmin = null; delete W.source.Sr; delete W.source.uk; }
   return W;
 }
 
@@ -291,7 +294,7 @@ export function wizardReport(B, { dim = null, catalog = null, lfSettings = null 
     let res = null;
     try { res = computeProject(B.project.list, B.project.source); } catch { res = null; }
     const bw = projectBusways(B.project, res);
-    return { count: bw.length, failed: bw.filter((x) => x.check && x.check.pass === false).map((x) => x.label), items: bw.map((x) => ({ label: x.label, pass: x.check?.pass ?? null, util: x.check?.rating?.util ?? null })) };
+    return { count: bw.length, failed: bw.filter((x) => x.check && x.check.pass === false).map((x) => x.label), unchecked: bw.filter((x) => x.check?.pass == null).map((x) => x.label), items: bw.map((x) => ({ label: x.label, pass: x.check?.pass ?? null, util: x.check?.rating?.util ?? null })) };
   });
   out.unbal = safe(() => {
     const U = runUnbalanced({ M, lfSettings: lfSettings || { vdRef: B.lf?.vdRef } });
@@ -322,16 +325,15 @@ export function reportLines(rep) {
   if (rep.vfd?.error) L.push(tOut('VFD yükleri: {error}', { error: rep.vfd.error }));
   else if (rep.vfd) L.push(tOut('VFD yükleri: {count} devre, {kW} kW{v1}', { count: rep.vfd.count, kW: nf(rep.vfd.kW, 1), v1: rep.vfd.rows?.length ? ` (${rep.vfd.rows.join(', ')})` : '' }));
   if (rep.busbar?.error) L.push(tOut('Bara kanalı: {error}', { error: rep.busbar.error }));
-  else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? tOut(', uygun olmayan: {list}', { list: rep.busbar.failed.join(', ') }) : rep.busbar.count ? tOut(', tümü uygun') : '' }));
+  else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? tOut(', uygun olmayan: {list}', { list: rep.busbar.failed.join(', ') }) : rep.busbar.unchecked?.length ? tOut(', kontrol edilemeyen: {list}', { list: rep.busbar.unchecked.join(', ') }) : rep.busbar.count ? tOut(', tümü uygun') : '' }));
   if (rep.unbal?.error) L.push(tOut('Dengesiz akış: {error}', { error: rep.unbal.error }));
   else if (rep.unbal) L.push(tOut('Dengesiz akış (unbal1): {v1} · en büyük VUF {v2} · {findings} bulgu', { v1: rep.unbal.converged ? tOut('yakınsadı') : tOut('YAKINSAMADI'), v2: rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—', findings: rep.unbal.findings }));
   return L;
 }
 /** Rapor CSV (iki sütun: Bölüm; Sonuç) */
 export function reportCsv(rep, { title = tOut('AGTASARIM raporu') } = {}) {
-  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [[title], [], [tOut('Bölüm'), tOut('Sonuç')], ...reportLines(rep).map((l) => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i), l.slice(i + 1).trim()] : ['', l]; })];
-  return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 // ---------------------------------------------------------------- çizim işlemleri (applyOps)

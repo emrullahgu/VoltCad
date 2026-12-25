@@ -9,15 +9,20 @@
 //             çizgi tipi / yazı stili yazılmaz (AutoCAD "Entire drawing"). doc burada model belgesi olmalıdır.
 // block / objects: yeni dosya yalnız gereken tanımları taşır (iç içe bloklar, katmanlar, çizgi tipleri, yazı stilleri). Nesnelerin UID ve
 // tutamaçları atılır (yeni çizimde yeniden verilir); kaynak çizim değişmez.
+import { UNIT_VARS } from '../units.js';
 import { translate } from '../geometry.js';
+import { mlBlockRefs } from '../mleaderrefs.js';
 import { transformEntity, CadDocument } from '../document.js';
 import { VCAD_VERSION } from '../vcad-migrate.js';
 import { writeDxf2004 } from '../dxf2004.js';
 import { blockDeps } from './core.js';
 import { purgeScan } from '../hygiene.js';
 import { dimStyleNames } from './purge.js';
+import { stylesOf } from '../table/transfer.js';
 import { newUid } from '../uid.js';
 import { registry } from '../ext-api.js';
+import { annoExt, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
+import { sanitizeCfg } from '../annoscale.js';
 import { t } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -25,7 +30,7 @@ const U = (s) => String(s ?? '').toUpperCase();
 const TEXTY = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'DIMENSION', 'LEADER', 'MULTILEADER', 'MLEADER']);
 
 function strip(e) {
-  delete e.uid; delete e.handle; delete e._bedit; delete e.ownerBlockRecordSoftId; delete e.ownerHandle;
+  delete e.uid; delete e.handle; delete e._bedit; delete e._bjoin; delete e._bout; delete e.ownerBlockRecordSoftId; delete e.ownerHandle;
   for (const a of Array.isArray(e.attribs) ? e.attribs : []) { delete a.uid; delete a.handle; }
   return e;
 }
@@ -33,7 +38,7 @@ function topRefs(ents) {
   const names = new Set();
   for (const e of ents) {
     if ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string') names.add(e.name);
-    if ((e?.type === 'MULTILEADER' || e?.type === 'MLEADER') && e._ml) { if (e._ml.ins?.name) names.add(e._ml.ins.name); if (e._ml.block) names.add(e._ml.block); }
+    for (const n of mlBlockRefs(e)) names.add(n);
   }
   return names;
 }
@@ -56,12 +61,12 @@ function wholeNative(doc) {
   return { native, stats: { entities, blocks: native.blocks.filter((b) => !/^\*/.test(b.name)).length, layers: native.layers.length, layouts: layouts.length } };
 }
 /** Tüm çizim → DXF: normal DXF kaydının aynısı, yalnız kullanılmayan tanımlar tablolardan geçici olarak çıkarılır */
-export function wblockAllDxf(doc) {
+export function wblockAllDxf(doc, version) {
   const u = unusedDefs(doc);
   const keep = { blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles };
   try {
     for (const k of Object.keys(keep)) doc[k] = new Map([...keep[k]].filter(([n]) => !u[k].has(n)));
-    return writeDxf2004(doc);
+    return writeDxf2004(doc, doc._srcDxf ? {} : { version }); // DXF'ten açılan çizim kendi sürümünü ve tanınmayan verisini korur
   } finally { Object.assign(doc, keep); }
 }
 
@@ -80,7 +85,7 @@ export function wblockNative(doc, o) {
     const m = translate(-(bp.x || 0), -(bp.y || 0));
     ents = (blk.entities || []).map((e) => { const c = strip(clone(e)); if (bp.x || bp.y) transformEntity(c, m); return c; });
   } else if (o.source === 'objects') {
-    const ids = (o.ids || []).filter((id) => doc.items.has(id));
+    const ids = (o.ids || []).filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT');
     if (!ids.length) return { error: t('Nesne seçilmedi') };
     const b = o.base || [0, 0];
     const m = translate(-b[0], -b[1]);
@@ -114,11 +119,17 @@ export function wblockNative(doc, o) {
   }
   const ltypes = [...(doc.ltypes || new Map())].filter(([k]) => ltNames.has(U(k))).map(([key, def]) => ({ key, def: clone(def) }));
   const textStyles = [...(doc.textStyles || new Map())].filter(([k]) => styleNames.has(U(k)) || U(k) === 'STANDARD').map(([, s]) => clone(s));
-  const units = Number.isInteger(o.units) ? o.units : (o.source === 'block' && doc.blocks.get(o.name)?.units) || (doc.units ?? 4); // 0: birimsiz çizim birimsiz kalır
+  const units = Number.isInteger(o.units) ? o.units : (o.source === 'block' && (doc.blocks.get(o.name)?.units || (doc.blocks.get(o.name)?.annotative && doc.units ? 4 : 0))) || // açıklayıcı tanım kâğıt mm'sindedir
+    (doc.units ?? 4); // 0: birimsiz çizim birimsiz kalır
+  const ur = unitRatio(doc.units, units); // birim etiketi değişir, geometri sayıları aynı kalır: kâğıt boyutu yeni birimden
+  for (const e of all) rescaleK(e, ur, true);
+  const ext = annoExt(doc);
   const native = {
-    format: 'voltcad', version: VCAD_VERSION, units, ltscale: doc.ltscale || 1, header: { INSUNITS: units }, layers, ltypes, textStyles, psltscale: doc.psltscale === 0 ? 0 : 1,
-    blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(),
+    format: 'voltcad', version: VCAD_VERSION, units, ltscale: doc.ltscale || 1, header: { INSUNITS: units, ...Object.fromEntries(UNIT_VARS.filter((k) => doc.header?.[k] != null).map((k) => [k, doc.header[k]])) }, layers, ltypes, textStyles, psltscale: doc.psltscale === 0 ? 0 : 1,
+    blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(), ...(ext ? { docExt: ext } : {}),
   };
+  const tbl = stylesOf(doc, all), names = Object.keys(tbl); // r5/tablo
+  if (names.length) native.docExt = { tablestyles: { cur: names[0], tbl } };
   return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length, layouts: 0 } };
 }
 
@@ -129,12 +140,15 @@ export function docFromNative(native, name = 'wblock.dxf') {
   const hooks = registry.nativeHooks;
   registry.nativeHooks = [];
   try { d.loadNative(clone(native), name); } finally { registry.nativeHooks = hooks; }
+  if (native.docExt?.scalelist) d._scaleList = clone(native.docExt.scalelist.list);
+  if (native.docExt?.annoscale) d.annoscale = sanitizeCfg(native.docExt.annoscale, d);
+  if (native.docExt?.tablestyles?.tbl) d.tableStyles = clone(native.docExt.tablestyles);
   return d;
 }
 
-/** Yerel nesneden DXF 2004 metni */
-export function wblockDxf(native, name = 'wblock.dxf') {
-  return writeDxf2004(docFromNative(native, name));
+/** Yerel nesneden DXF metni. version: AC1018 (varsayılan) … AC1032 */
+export function wblockDxf(native, name = 'wblock.dxf', version = undefined) {
+  return writeDxf2004(docFromNative(native, name), { version });
 }
 
 /** Önerilen dosya adı (geçersiz karakterler _) */

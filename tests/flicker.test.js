@@ -36,8 +36,10 @@ test('Pst sınırı için izin verilen dmax (ters hesap) ve tutarlılık', () =>
   assert.ok(near(pstFromRate({ d, perHour: 10 }).pst, 1, 1e-12));
   assert.ok(near(dmaxForPst({ pst: 1, F: 0.5, perHour: 10 }), 2 * d));
   assert.equal(dmaxForPst({ perHour: 0 }), Infinity);
-  // saatte 1 değişim, Pst = 1 → n = 1/6: d = (600/(2,3/6... )) elle
-  const d1 = Math.pow(600 / ((1 / 6) * 2.3), 1 / 3.2);
+  // saatte 1 değişim: değişimin olduğu 10 dk'da n = 1 (ortalama 1/6 değil) → d = (600/2,3)^(1/3,2) = %5,69
+  const d1 = Math.pow(600 / 2.3, 1 / 3.2);
+  assert.ok(near(pstFromRate({ d: d1, perHour: 0.05 }).pst, 1, 1e-12), 'günde bir kalkış da kendi aralığında Pst = 1 verir');
+  assert.ok(near(pltFromRate({ d: d1, perHour: 0.05 }).plt, Math.cbrt(1 / 12)));
   assert.ok(near(dmaxForPst({ pst: 1, perHour: 1 }), d1));
 });
 

@@ -2,7 +2,7 @@
 // AIMLEADEREDITREMOVE (kılavuz kaldır kısayolu). Oluşturma, kılavuz ekleme ve stiller: src/ext/annot.js (MLEADER, MLEADEREDIT,
 // MLEADERSTYLE). Saf mantık: src/mleadertools.js · belge: docs/features/dimstyle.md · testler: tests/mleadertools.test.js
 import { registerCommand, registerTool, registerMenuItem, getHost } from '../ext-api.js';
-import { isNativeML, contentPoint, removeLeaderNear, ensureBalloonBlock, moveMLeaderGrip, BALLOON_BLOCK } from '../mleader.js';
+import { isNativeML, canNativize, nativizeMLeader, contentPoint, removeLeaderNear, ensureBalloonBlock, moveMLeaderGrip, BALLOON_BLOCK } from '../mleader.js';
 import { alignMLeaders, alignTargets, collectMLeaders, nextCollectName, COLLECT_MODES } from '../mleadertools.js';
 import { t, tn, parseNum } from '../i18n.js';
 
@@ -11,8 +11,10 @@ const msg = (ed, s, err = false) => ed.app?.message?.(s, err);
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 /** Seçenek girişi: büyük harf, Türkçe harfler ASCII karşılığına (dimtxt → DIMTXT, sil → SIL) */
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
-const selML = (ed) => [...ed.sel].filter((id) => isNativeML(ed.doc.items.get(id)?.e));
-const pickML = (ed, p) => ed.hitTest(p[0], p[1], ed.tol(8), (it) => isNativeML(it?.e));
+const editable = (e) => isNativeML(e) || canNativize(e); // r5: dosyadan okunan MLEADER ilk düzenlemede yerel olur
+const native = (e) => { const x = clone(e); nativizeMLeader(x); return x; };
+const selML = (ed) => [...ed.sel].filter((id) => editable(ed.doc.items.get(id)?.e));
+const pickML = (ed, p) => ed.hitTest(p[0], p[1], ed.tol(8), (it) => editable(it?.e));
 
 // ================================================================ MLEADERALIGN
 registerCommand(['MLEADERALIGN', 'MLA', 'NOTHIZALA', 'NOTHİZALA'], 'mleaderalign');
@@ -31,6 +33,7 @@ export function mleaderAlignTool(ed) {
   }
   const NAMES = { align: t('Hizala'), distribute: t('Dağıt'), parallel: t('Paralel'), spacing: t('Aralık') };
   const tv = {
+    picking: () => tv.st === 'ref',
     st: 'ref', mode: 'align', spacing: 0, refIndex: null, ref: null, p1: null,
     skipSnapIds: new Set(ids),
     refresh() {
@@ -44,7 +47,7 @@ export function mleaderAlignTool(ed) {
       };
       ed.setPrompt(P[tv.st]);
     },
-    ents() { return ids.map((id) => clone(ed.doc.items.get(id).e)); },
+    ents() { return ids.map((id) => native(ed.doc.items.get(id).e)); },
     commit(o) {
       const ents = tv.ents();
       const changed = alignMLeaders(ents, o, ed.doc.blocks);
@@ -73,7 +76,7 @@ export function mleaderAlignTool(ed) {
         const id = pickML(ed, p);
         const i = ids.indexOf(id);
         if (i < 0) { msg(ed, t('Seçimdeki bir MLEADER\'ı seçin')); return; }
-        tv.refIndex = i; tv.ref = contentPoint(ed.doc.items.get(id).e);
+        tv.refIndex = i; tv.ref = contentPoint(native(ed.doc.items.get(id).e));
         if (tv.mode === 'parallel') { tv.commit({ mode: 'parallel', refIndex: i }); return; }
         tv.st = 'dir'; tv.refresh(); return;
       }
@@ -114,7 +117,7 @@ export function mleaderCollectTool(ed) {
   const ids = selML(ed);
   const fail = (s) => { msg(ed, s, true); return { prompt: t('MLEADERCOLLECT — {s} (Esc)', { s }), onPoint() { ed.finishTool(); } }; };
   if (ids.length < 2) return fail(t('en az iki yerel MLEADER seçin'));
-  const ents0 = ids.map((id) => ed.doc.items.get(id).e);
+  const ents0 = ids.map((id) => native(ed.doc.items.get(id).e));
   if (!ents0.every((e) => e._ml.kind === ents0[0]._ml.kind)) return fail(t('hepsi yazı ya da hepsi blok içerikli olmalı'));
   const tv = {
     mode: 'horizontal', wrap: 0, keep: false, st: 'loc', skipSnapIds: new Set(ids),
@@ -170,6 +173,7 @@ export function collectAt(ed, ids, ents0, o, p = null) {
 registerCommand(['AIMLEADEREDITREMOVE', 'MLEADERREMOVE', 'KILAVUZKALDIR'], 'mleaderremove');
 registerTool('mleaderremove', (ed) => {
   const tv = {
+    picking: () => tv.id == null,
     id: selML(ed)[0] ?? null,
     refresh() { ed.setPrompt(tv.id == null ? t('Kılavuz kaldır — MLEADER seçin') : t('Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>')); },
     onPoint(p) {

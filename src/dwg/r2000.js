@@ -6,6 +6,7 @@
 import { BitWriter, crc16, modularShort, modularChar, modularCharU, encodeTv } from './bits.js';
 import { writeHeaderVars, HEADER_R2000 } from './r2000header.js';
 import { Enc, SPECS, T, CLASS_DEFS, DIMSTYLE_FIELDS, entityCommon, entityHandles, objectCommon } from './r2000spec.js';
+import { DEFAULT_STYLE_FONT } from '../textltype.js';
 import { scanDxf, hdrVal, hdrPt, Rec } from './dxfscan.js';
 import { N_, interpolate } from '../i18n.js';
 
@@ -43,6 +44,10 @@ export const DWG_MSG_TEMPLATES = [
   N_('Kayıp tutamaç: {n} ({list})'),
   N_('{n} tutamaç çakışma nedeniyle yeniden numaralandı'),
   N_('R2000\'e yazılamayan varlıklar atlandı: {list}'),
+  N_('{n} nesne ya da katmanın gerçek rengi R2000\'de yok; en yakın renk indeksi yazıldı'), // r2000loss.js
+  N_('{n} nesnenin saydamlığı R2000\'de yok; yazılmadı'), // r2000loss.js
+  N_('{n} MTEXT\'in arka planı R2000\'de yok; yazılmadı'), // r2000loss.js
+  N_('{n} 3DFACE\'in gizli kenar bilgisi yazılamadı (bütün kenarlar görünür)'), // r2000loss.js
 ];
 
 /** Şablonu doldur (worker'da da güvenli: çeviri yok, yalnız yer tutucu doldurma) */
@@ -285,7 +290,7 @@ class Ctx {
       const o = this.tableEntry(r, 'STYLE_CONTROL', r ? r.s(2, '') : 'Standard');
       o.vertical = (flags & 4) ? 1 : 0; o.shapeFile = (flags & 1) ? 1 : 0;
       o.fixedHeight = r ? r.n(40) : 0; o.widthFactor = r ? r.n(41, 1) : 1; o.oblique = (r ? r.n(50) : 0) * D2R;
-      o.generation = r ? r.i(71) : 0; o.lastHeight = r ? r.n(42, 2.5) : 2.5; o.font = r ? r.s(3, '') : 'txt'; o.bigFont = r ? r.s(4, '') : '';
+      o.generation = r ? r.i(71) : 0; o.lastHeight = r ? r.n(42, 2.5) : 2.5; o.font = r ? r.s(3, '') : DEFAULT_STYLE_FONT; o.bigFont = r ? r.s(4, '') : '';
       this.add('STYLE', S.h, o); this.ctl.STYLE_CONTROL.entries.push(S.h);
       void key;
     }
@@ -351,12 +356,20 @@ class Ctx {
   }
 
   // ------------------------------------------------------------ varlıklar
+  /** İlişkili taramanın sınır nesnesi: {ACAD_REACTORS} içindeki taramalar (öteki reaktörler yazılmaz) */
+  hatchReactors(r) {
+    const l = r.reactors || [];
+    if (!l.length) return { numReactors: 0, reactors: [] };
+    this.hatchSet ||= new Set([...this.dxf.entities, ...this.dxf.blocks.flatMap((b) => b.ents)].filter((e) => e.type === 'HATCH' && e.i(71)).map((e) => up(e.handle)));
+    const reactors = l.filter((x) => this.hatchSet.has(up(x))).map((x) => ({ h: this.ref(x) })).filter((x) => x.h);
+    return { numReactors: reactors.length, reactors };
+  }
   entCommon(r, h) {
     const lt = this.ltypeOf(r.s(6));
     return {
       handle: h, color: r.has(62) ? r.i(62) : 256, ltscale: r.n(48, 1), ltflags: lt.flags, ltype: lt.h, psflags: 0,
       invisible: r.i(60), lw: lwIndex(r.has(370) ? r.i(370) : -1), layer: this.layerH(r.s(8, '0')), xdic: this.ref(r.xdic), eed: this.eedOf(r),
-      nolinks: 0, prev: 0, next: 0, numReactors: 0, reactors: [], entmode: 2, owner: 0,
+      nolinks: 0, prev: 0, next: 0, ...this.hatchReactors(r), entmode: 2, owner: 0,
     };
   }
   /** DXF varlığı → [{key, handle, o, subs}] (alt varlıklar sırayla); desteklenmiyorsa [] */
@@ -764,6 +777,7 @@ class Ctx {
       if (t === 'BD3' || t === 'RD2') vals[name] = hdrPt(hd, dn);
       else if (t === 'TV') { const v = hdrVal(hd, dn); vals[name] = v == null ? '' : String(v); } else { const v = Number(hdrVal(hd, dn)); if (Number.isFinite(v)) vals[name] = t === 'B' ? (v ? 1 : 0) : v; }
     }
+    if (vals.ANGBASE) vals.ANGBASE *= Math.PI / 180; // DXF derece, DWG radyan
     const jd = (n) => { const v = Number(hdrVal(hd, n)); if (!Number.isFinite(v)) return null; const d = Math.floor(v); return [d, Math.round((v - d) * 86400000)]; };
     for (const [n, k] of [['TDCREATE', 'TDCREATE'], ['TDUPDATE', 'TDUPDATE'], ['TDINDWG', 'TDINDWG'], ['TDUSRTIMER', 'TDUSRTIMER']]) { const j = jd(n); if (j) { vals[k + '_D'] = j[0]; vals[k + '_MS'] = j[1]; } }
     const celw = hd.has('CELWEIGHT') ? lwIndex(hdrVal(hd, 'CELWEIGHT')) : 29;

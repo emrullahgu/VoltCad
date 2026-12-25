@@ -13,6 +13,8 @@
 // Saf modül (DOM yok). Testler: tests/dwg-inplace-prod.test.js, tests/dwg-inplace-fix.test.js
 import { normHandle } from '../../dxfident.js';
 import { registry as EXT } from '../../ext-api.js';
+import { strictPrint } from '../../dxf/fingerprint.js';
+import { underlayIdentity } from '../../raster/image.js';
 import { RAW_KEY } from './source.js';
 import { N_, interpolate } from '../../i18n.js';
 
@@ -32,6 +34,18 @@ const up = (s) => String(s ?? '').trim().toUpperCase();
 
 // ---------------------------------------------------------------- imza
 
+// Alan adları → sıralı [ad, "ad":]: varlıkların çoğu aynı birkaç biçimdedir (sıralama ve kaçış bir kez yapılır)
+const shapes = new Map();
+function shapeOf(names) {
+  const id = names.length + ':' + names.join('\u0000'); // sayı: {} ile {"": …} ayrılır
+  let sh = shapes.get(id);
+  if (!sh) {
+    sh = names.filter((k) => !TRANSIENT.has(k)).sort().map((k) => ({ k, q: JSON.stringify(k) + ':' }));
+    if (shapes.size > 5000) shapes.clear();
+    shapes.set(id, sh);
+  }
+  return sh;
+}
 /** Kayıpsız kanonik dizgi: anahtarlar sıralı, sayılar tam duyarlıkta; boş (null/undefined) ve işlev alanları yazılmaz */
 function canon(v, skip, depth) {
   if (v == null) return 'n';
@@ -50,25 +64,29 @@ function canon(v, skip, depth) {
   if (Array.isArray(v)) return '[' + v.map((x) => canon(x, null, depth + 1)).join(',') + ']';
   if (v instanceof Set) return 's' + canon([...v], null, depth + 1);
   if (v instanceof Map) return 'm' + canon([...v], null, depth + 1);
+  if (v.type === 'PDFUNDERLAY') v = underlayIdentity(v); // r6: PDF bulununca öğrenilen sayfa boyu değişiklik değildir
   let s = '{';
-  for (const k of Object.keys(v).sort()) {
+  for (const { k, q } of shapeOf(Object.keys(v))) {
     const x = v[k];
-    if (x == null || typeof x === 'function' || TRANSIENT.has(k) || skip?.has(k)) continue;
-    s += JSON.stringify(k) + ':' + canon(x, k === '_pass' ? PASS_SKIP : null, depth + 1) + ',';
+    if (x == null || typeof x === 'function' || skip?.has(k)) continue;
+    s += q + canon(x, k === '_pass' ? PASS_SKIP : null, depth + 1) + ',';
   }
   return s + '}';
 }
 
 /** 2 × 53 bitlik özet (cyrb53, iki tohum) */
 function hash(s) {
-  const one = (seed) => {
-    let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed;
-    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
-    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  let a = 0xdeadbeef, b = 0x41c6ce57, c = 0xdeadbeef ^ 0x9e3779b9, d = 0x41c6ce57 ^ 0x9e3779b9; // iki tohum tek geçişte
+  for (let i = 0; i < s.length; i++) {
+    const x = s.charCodeAt(i);
+    a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677); c = Math.imul(c ^ x, 2654435761); d = Math.imul(d ^ x, 1597334677);
+  }
+  const end = (p, q) => {
+    p = Math.imul(p ^ (p >>> 16), 2246822507) ^ Math.imul(q ^ (q >>> 13), 3266489909);
+    q = Math.imul(q ^ (q >>> 16), 2246822507) ^ Math.imul(p ^ (p >>> 13), 3266489909);
+    return (4294967296 * (2097151 & q) + (p >>> 0)).toString(36);
   };
-  return s.length.toString(36) + '.' + one(0) + '.' + one(0x9e3779b9);
+  return s.length.toString(36) + '.' + end(a, b) + '.' + end(c, d);
 }
 
 /** Eklentilerin DXF XDATA'sına yazacağı alanlar (registerXdataField get): varlık nesnesinin dışında tutulan veri de görülsün */
@@ -83,14 +101,18 @@ function fieldValues(e, doc) {
 }
 
 const GEO = new Set([...IDENTITY, 'startPoint', 'endPoint']);
-const sigOf = (e, doc) => hash(canon([null, fieldValues(e, doc)], null, 0) + canon(e, IDENTITY, 0));
-const geoFree = (e, doc) => hash(canon([null, fieldValues(e, doc)], null, 0) + canon(e, GEO, 0));
+const print = strictPrint(TRANSIENT, { key: '_pass', skip: PASS_SKIP }); // canon ile aynı kurallar, dizgi kurmadan
+const both = (v, skip, fv) => (fv.length ? `${print(v, skip)}.${print(fv)}` : print(v, skip));
+const sigOf = (e, doc) => both(e, IDENTITY, fieldValues(e, doc));
+const geoFree = (e, doc) => both(e, GEO, fieldValues(e, doc));
 
 /** Belgenin model uzayı varlıkları dışındaki kısmının imzası (toNative varsa .vcad'e yazılan her şey; yoksa temel alanlar) */
 export function docRestSig(doc) {
   let o;
   // toNative eksik UID'leri atar: imzadan önce çağrıldığı için açılış ve kayıt imzaları aynı UID'leri görür
-  if (typeof doc.toNative === 'function') { o = doc.toNative(); o = { ...o, entities: undefined, idMap: undefined, saved: undefined, docHeader: doc.header }; }
+  if (typeof doc.toNative === 'function') { o = doc.toNative(); o = { ...o, entities: undefined, idMap: undefined, saved: undefined, docHeader: doc.header };
+    if (o.docExt?.time) o.docExt = { ...o.docExt, time: undefined }; // TIME sayacı saatle ilerler ve DWG'ye yazılmaz: belge değişikliği değildir
+  }
   else o = { layers: [...(doc.layers?.values?.() || [])], blocks: [...(doc.blocks?.values?.() || [])], layouts: doc.layouts, header: doc.header, units: doc.units, groups: doc.groups };
   const fields = [];
   for (const g of [...(o.blocks || []), ...(o.layouts || [])]) (g?.entities || []).forEach((e, i) => { const v = fieldValues(e, doc); if (v.length) fields.push([g.name, i, v]); });
@@ -122,7 +144,8 @@ export function snapshotDoc(doc, src, fresh = []) {
     const e = doc.items.get(id)?.e; if (!e) continue;
     const h = isFresh.has(id) ? freshKey(id) : normHandle(e.handle);
     if (!h || ents.has(h)) { ambiguous++; continue; } // tutamaçsız / yinelenen: DWG nesnesiyle eşlenemez
-    ents.set(h, { type: e.type, sig: sigOf(e, doc), geo: e.type === 'LINE' ? geoFree(e, doc) : null });
+    const fv = fieldValues(e, doc);
+    ents.set(h, { type: e.type, sig: both(e, IDENTITY, fv), geo: e.type === 'LINE' ? both(e, GEO, fv) : null });
     order.push(h);
   }
   const layers = new Map();

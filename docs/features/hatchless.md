@@ -14,7 +14,7 @@ Kod: `src/region.js` (saf geometri, DOM yok), `src/ext/region.js` (komutlar, çi
 |---|---|---|---|
 | `REGION` | `REG` | `BOLGE` / `BÖLGE` | Seçili kapalı nesnelerden bölge oluşturur. |
 | `UNION` | `UNI` | `BIRLESIM` / `BİRLEŞİM` | Seçili bölgeleri birleştirir. |
-| `SUBTRACT` | `SU` | `FARK` / `CIKAR` / `ÇIKAR` | Önce çıkarılacağı bölgeler (seçim), Enter; sonra çıkarılacak bölgeler, Enter. |
+| `SUBTRACT` | `SU` | `FARK` / `CIKAR` / `ÇIKAR` | Önce çıkarılacağı bölgeler (seçim), Enter; sonra çıkarılacak bölgeler, Enter. Hemen önceki bölge komutunun seçili kalan sonuçları ön seçim sayılmaz: çıkarılacağı bölgeler yeniden sorulur. |
 | `INTERSECT` | `IN` | `KESISIM` / `KESİŞİM` | Seçili bölgelerin ortak alanı. |
 | `MASSPROP` | – | `KUTLEOZ` / `KÜTLEÖZ` | Kütle (alan) özellikleri penceresi; `Dosyaya yaz (.mpr)` ve `Kopyala` düğmeleri. |
 | `EXPLODE` | `X` | `PARCALA` | Bölge → her halkası için bir kapalı LWPOLYLINE (yaylar korunur). |
@@ -36,9 +36,9 @@ Komutlar seçim ister; seçim yoksa önce nesne seçimi istenir (Enter ile devam
 - Bölge, kaynağın katmanını, rengini, çizgi tipini ve kalınlığını alır. Halkalar CCW (iç bölge solda) saklanır.
 - İleti AutoCAD ile aynı biçimdedir: `2 döngü çıkarıldı. 2 bölge oluşturuldu.`
 - `DELOBJ` (AutoCAD sistem değişkeni, varsayılan 3): `0` kaynak nesneleri korur, `1…3` siler.
-- `VCREGIONTOL` (VoltCAD): elips ve spline sınırlarının kiriş yaklaşım toleransı (çizim birimi). `0` = otomatik
-  (çizim boyutu × 10⁻⁴). Elips/spline sınırı uyarlamalı ikiye bölmeyle örneklenir: her aralıkta orta ve çeyrek
-  noktaların kirişe uzaklığı tolerans altında kalana kadar bölünür (en çok 16 düzey). İleti yaklaşım yapıldığını söyler.
+- `VCREGIONTOL` (VoltCAD): elips ve spline sınırlarının yaklaşım toleransı (çizim birimi). `0` = otomatik
+  (çizim boyutu × 10⁻⁴). Elips/spline sınırı yay parçalarına bölünür; çeyrek noktaların yaya uzaklığı
+  toleransın yüzde birinin altında kalana kadar ikiye ayrılır. İleti yaklaşım yapıldığını söyler.
 
 ### UNION / SUBTRACT / INTERSECT
 - Yalnız bölgeler işlenir; seçimdeki diğer nesneler atlanır. `UNION`/`INTERSECT` en az iki bölge ister.
@@ -47,6 +47,9 @@ Komutlar seçim ister; seçim yoksa önce nesne seçimi istenir (Enter ile devam
 - `SUBTRACT`: ilk küme önce birleştirilir, sonra ikinci kümedeki her bölge çıkarılır (AutoCAD davranışı). İkinci
   kümede ilk kümedeki bir bölge seçilirse yok sayılır.
 - Sonuç boşsa (ör. ortak alanı olmayan bölgelerin kesişimi) AutoCAD'deki gibi bölgeler silinir ve bildirilir.
+- Her adımın alanı tamamlayıcı işlemle denetlenir: |A∪B| + |A∩B| = |A| + |B| ve |A−B| + |A∩B| = |A|. Tutmazsa (ör.
+  köşeleri bölge boyutuna göre kaba yuvarlanmış küçük bölgeler) sonuç kullanılmaz, bölgeler silinmez ve "Bölge işlemi
+  doğrulanamadı" iletisi çıkar.
 - Ayrık parçalar tek bölgede kalır (AutoCAD'de de birleşim tek bölgedir); delikler ve deliklerin içindeki adalar
   desteklenir. Yalnız bir noktada değen parçalar ayrı halka olur.
 - `src/region.js` ayrıca simetrik farkı (XOR = (A − B) ∪ (B − A)) sağlar; AutoCAD'de karşılığı olmadığından komut yok.
@@ -103,6 +106,10 @@ https://github.com/jbuckmccready/CavalierContours, **MIT lisansı** (`include/ca
 `cavalier_contours`, `pline_boolean.rs`). Kod kopyalanmadı; `src/region.js` içinde JavaScript ile yeniden yazıldı ve
 tek halkalı polyline'dan **çok halkalı (delikli) bölgelere** genişletildi. Parça geometrisi ve kesişimler Dalga 1'in
 `src/offset2d.js` çekirdeğidir (doğru–doğru, doğru–yay, yay–yay; çakışık parçalarda örtüşme uçları).
+
+Toleranslardaki "çizim boyutu" iki işlenenin ortak kutusunun büyük kenarıdır, ama koordinatın yuvarlama payının altına
+inmez: en az 4·10⁹·ε·M (M: en büyük mutlak koordinat, ε = 2,2·10⁻¹⁶). Harita koordinatında (≈ 4 300 000 m) bu ~3,8 m'dir;
+kesişim payı ~4 nm, düğüm birleştirme payı ~0,4 µm olur ve birbirine değen küçük bölgelerin ortak kenarları eşleşir.
 
 0. **Yalıtık halkalar.** Sınır kutusu (yaylar dahil, çizim boyutu × 10⁻⁶ payla) öteki işlenenin hiçbir parçasının
    kutusuna değmeyen halka hiçbir şeyi kesemez: bütün olarak sarım sayısıyla sınıflanır (aşağıdaki seçim tablosu
@@ -161,12 +168,11 @@ bölgeyi çizgi olarak göster). Tutamaç: varsayılan taşıma tutamacı (sın�
 
 ## Sınırlar
 
-- DWG/DXF'ten gelen AutoCAD bölgeleri (ACIS/SAT) okunamaz; eskisi gibi çizilmez ve 3B görünümde sayılır.
+- DWG/DXF'ten gelen AutoCAD bölgeleri (ACIS) kenar çizgileriyle görüntülenir ([acis3d.md](acis3d.md)), ama VoltCAD bölgesi olarak düzenlenemez.
   Bunları VoltCAD bölgesine çevirmek için AutoCAD'de `EXPLODE` edip VoltCAD'de `REGION` kullanın.
 - AutoCAD, VoltCAD'in yazdığı DXF'te bölgeyi bölge olarak değil kapalı polyline'lar olarak görür; orada düzenlenen
   halkalar VoltCAD'de yine bölge olarak açılır (yön düzeltilir), silinen halkalar bölgeden düşer.
-- Elips ve spline sınırları kiriş yaklaşımıdır (`VCREGIONTOL`); bu bölgelerin MASSPROP değerleri yaklaşık çokgen
-  içindir. Doğru ve yaylardan oluşan bölgeler tamdır.
+- Elips ve spline sınırları yay parçalarıyla yaklaşıktır (`VCREGIONTOL`; varsayılanda alan hatası ≤ 10⁻⁶ bağıl). Doğru ve yaylardan oluşan bölgeler tamdır.
 - Bölge köşeleri tutamaçla düzenlenemez (AutoCAD'de de bölge köşesi uzatılamaz); taşıma tutamacı vardır.
   `STRETCH`, `TRIM`, `OFFSET` bölgeye uygulanmaz.
 - MASSPROP UCS'yi değil WCS'yi kullanır; yoğunluk/kütle yoktur (2B bölge: kütle = alan).

@@ -58,6 +58,8 @@ Bir düğümde (bara ya da devre ucu) ve bir arıza durumunda:
 4. **Açma süreleri** — `tripModel` ile arıza akımı I'da tmin(I) (en erken, bandın alt sınırı) ve tmax(I) (en geç, bandın üst sınırı);
    açmama = ∞. Modeller ve toleranslar `data/tcc/tolerance-presets.json` (düzenlenebilir proje kabulü): MCB ani açma bölgesi
    IEC 60898-1 8.6.1 (B 3…5, C 5…10, D 10…20·In), kompakt şalter geleneksel akımları IEC 60947-2 7.2.1.2 / Tablo 6, ani açma ±%20.
+   Kaynak verisi (S"kQ / trafo) girilmemişse akım yalnız üst sınırdır: açma süresi, seçicilik ve temizlenme "kontrol edilemedi" olur
+   (`ARIZA.VERI`). ARIZASIM panoya girilen Ze'yi kullanmaz.
 5. **İlk açan** — tmax(I) en küçük cihaz (eşitlikte arızaya en yakın). Arıza en geç `tc = tmax(ilk açan)` anında temizlenir.
 6. **Seçicilik** — başka bir cihaz için `tmin(I) < tc + Δt` ise bantlar örtüşür ve o cihaz da açabilir. Ölçüt `src/tcc/coord.js` ile
    aynıdır ("alt cihazın en geç açma süresi + Δt < üst cihazın en erken açma süresi"), burada tek bir akımda uygulanır.
@@ -107,6 +109,7 @@ Normalleştirme bilinmeyen alanları atar; Δt 0…2 s; bilinmeyen durum adları
 
 ## Kabuller ve sınırlar
 
+- CSV çıktısının ileti metinleri belgenin çıktı dilinde yeniden üretilir; şalter ve işletme modu adları ağ modelinden geldiği gibi yazılır.
 - **Radyal akım kabulü**: yol üzerindeki her cihazdan arıza akımının tamamı geçer. Paralel kaynak, motor ve evirici katkısında üst
   cihazların gerçek akımı daha küçüktür; bu kabul onları daha hızlı açtırır (seçicilik açısından güvenli taraf). Çok kaynaklı adada not düşülür.
 - Gözlü (ring) ya da paralel işletmede ilk yol kaynaktan genişlik öncelikli ağaç yoludur; diğer yollar ancak ilk yolun açmasından

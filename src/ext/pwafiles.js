@@ -18,7 +18,7 @@ import { platform } from '../platform.js';
 import { showRecentDesktop } from '../ui/recentdlg.js';
 import {
   detectFileCaps, createFileService, createRecentStore, opfsBlobs, capabilityRows, shareTargetCount, stripShareParam,
-  sharedFileName, extOfName, OPEN_EXTS, SHARE_CACHE, RECENT_MAX_FILE, fileStamp, diskState,
+  sharedFileName, sniffDrawingExt, extOfName, OPEN_EXTS, SHARE_CACHE, RECENT_MAX_FILE, fileStamp, diskState,
 } from '../platform/files.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined' && typeof navigator !== 'undefined';
@@ -45,7 +45,7 @@ function askOverwrite(name, changed) {
     f.append(h('h2', {}, changed ? t('Dosya diskte değişmiş') : t('Açılan dosyanın üzerine kaydet')),
       h('p', {}, changed ? t('{name} siz açtıktan sonra başka bir program ya da kullanıcı tarafından değiştirilmiş. Üzerine kaydederseniz o değişiklikler kaybolur.', { name })
         : t('{name} dosyasının üzerine yazılsın mı? Bu çizim için bir kez sorulur; tarayıcı ayrıca yazma izni isteyebilir.', { name })),
-      changed ? null : h('p', { class: 'muted' }, t('Tarayıcıda yedek (.bak) tutulmaz. Özgün dosyayı korumak için "Farklı kaydet" seçin.')),
+      changed ? '' : h('p', { class: 'muted' }, t('Tarayıcıda yedek (.bak) tutulmaz. Özgün dosyayı korumak için "Farklı kaydet" seçin.')),
       h('div', { class: 'actions' }, b(null, t('Vazgeç')), b('as', t('Farklı kaydet…'), changed ? ' primary' : ''), b('over', t('Üzerine kaydet'), changed ? ' danger' : ' primary')));
   });
 }
@@ -81,7 +81,7 @@ let copyWarned = false;
  * çözümleme işçisine aktarsa (openAny → postMessage transfer) bile kopya sağlam kalır. Beklenmesi gerekmez.
  */
 async function rememberCopy(name, data) {
-  if (!recent || recent.consent() !== true) return; // rıza yoksa hiçbir şey yazılmaz (kopya bile alınmaz)
+  if (registry.viewerOpen || !recent || recent.consent() !== true) return; // rıza yoksa hiçbir şey yazılmaz (kopya bile alınmaz)
   try { await recent.remember(name, data); } catch (err) {
     console.warn('Son dosya kopyası', err);
     if (!copyWarned) { copyWarned = true; toast(t('Son dosya kopyası tutulamadı: {msg}', { msg: err?.message || String(err) }), true); }
@@ -98,19 +98,25 @@ async function consumeShareTarget() {
   const n = shareTargetCount(location.search);
   if (n < 0) { await dropShareCache(); return; } // yarım kalmış paylaşım (sayfa açılmadan kapandı): rızasız veri kalmasın
   try { history.replaceState(history.state, '', location.pathname + stripShareParam(location.search) + location.hash); } catch { /* yok say */ }
+  const exts = registry.viewerOpen?.exts || OPEN_EXTS; // web görüntüleyici: DWG / DXF / PDF
   const files = [];
   try {
     const c = await caches.open(SHARE_CACHE);
     const keys = (await c.keys()).sort((a, b) => Number(a.url.split('/').pop()) - Number(b.url.split('/').pop()));
     for (const [i, k] of keys.entries()) {
       const r = await c.match(k);
-      if (r) files.push({ name: sharedFileName(r.headers.get('x-voltcad-name'), i), data: await r.arrayBuffer() });
+      if (r) {
+        const f = { name: sharedFileName(r.headers.get('x-voltcad-name'), i), data: await r.arrayBuffer() };
+        const x = exts.includes(extOfName(f.name)) ? null : sniffDrawingExt(f.data);
+        if (x) f.name += '.' + x;
+        files.push(f);
+      }
       await c.delete(k);
     }
   } catch (err) { console.warn('Paylaşılan dosyalar', err); }
   await dropShareCache();
-  const open = files.filter((f) => OPEN_EXTS.includes(extOfName(f.name)));
-  if (!open.length) { toast(n ? t('Paylaşılan dosya açılamadı: DWG, DXF ya da VCAD bekleniyordu') : t('Paylaşılan dosya alınamadı'), true); return; }
+  const open = files.filter((f) => exts.includes(extOfName(f.name)));
+  if (!open.length) { toast(n ? (registry.viewerOpen ? t('Paylaşılan dosya açılamadı: DWG, DXF ya da PDF bekleniyordu') : t('Paylaşılan dosya açılamadı: DWG, DXF ya da VCAD bekleniyordu')) : t('Paylaşılan dosya alınamadı'), true); return; }
   const f = open[0];
   // Başka bir site de uygulamaya form POST'u gönderebilir: paylaşılan dosya kullanıcı onaylamadan açılmaz/kopyalanmaz
   const ok = H()?.confirm ? await H().confirm(t('Paylaşılan dosya'), t('Paylaşılan dosya açılsın mı: {name}', { name: f.name }), t('Aç')) : false;
@@ -123,7 +129,20 @@ async function consumeShareTarget() {
 if (WEB) {
   caps = detectFileCaps({ desktop: false, win: window, nav: navigator, ios: platform() === 'ios', standalone: standalone() });
   svc = createFileService({ caps, win: window, nav: navigator, download: (...a) => attached?.download?.(...a),
-    taken: async (handle) => { if (!(await registry.fileTabs?.handleElsewhere?.(handle))) return false; toast(t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: handle.name || '' }), true); return true; } });
+    taken: async (handle) => {
+      if (H()?.modelDoc?._damaged && origin?.handle) {
+        // Farklı kaydet penceresinde aynı dosya yeniden seçilebilir. Ad değil dosya kimliği karşılaştırılır.
+        let same = true;
+        try { same = await origin.handle.isSameEntry(handle); } catch { /* kimlik doğrulanamadı */ }
+        if (same) {
+          toast(t('{name} hasarlı okundu; elinizdeki tek kopya olabileceği için üzerine yazılmaz. Farklı bir ad seçin.', { name: origin.name }), true);
+          return true;
+        }
+      }
+      if (!(await registry.fileTabs?.handleElsewhere?.(handle))) return false;
+      toast(t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: handle.name || '' }), true);
+      return true;
+    } });
   if (caps.opfs) recent = createRecentStore({ meta: jsonStore(KEY_RECENT), blobs: opfsBlobs(() => navigator.storage.getDirectory()) });
   setFilePlatform({
     caps,
@@ -261,6 +280,7 @@ async function shareDrawing() {
   if (!host) return;
   if (DESKTOP) { host.toast(t('Masaüstü sürümünde dosyayı kaydedip işletim sisteminden paylaşın.')); return; }
   if (!caps?.canShareFiles) { host.toast(t('Bu tarayıcı dosya paylaşmayı desteklemiyor; "Kaydet" ile indirebilirsiniz.'), true); return; }
+  if (registry.saveBlocked?.()) return; // inceleme modu
   const doc = host.modelDoc;
   if (!doc?.items?.size) { host.toast(t('Paylaşılacak çizim yok'), true); return; }
   const { writeDxf2004 } = await import('../dxf2004.js');

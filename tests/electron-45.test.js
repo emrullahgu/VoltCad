@@ -147,7 +147,7 @@ test('Electron 43+: yeniden başlatınca son klasör güvenilir listeden gelir; 
 
 // ---------------------------------------------------------------- kaynak değişmezleri
 test('güvenlik: her BrowserWindow sandbox: true; ana pencere contextIsolation açık, nodeIntegration kapalı', () => {
-  const src = read('electron/main.cjs');
+  const src = read('electron/main.cjs') + read('electron/ipc/plot.cjs');
   const prefs = [...src.matchAll(/webPreferences:\s*\{([^}]*)\}/g)].map((m) => m[1]);
   assert.ok(prefs.length >= 2, 'ana pencere + yazdırma penceresi');
   for (const p of prefs) {

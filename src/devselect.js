@@ -14,7 +14,7 @@
 import { functionQuery, KINDS, recordSummary, breakingCapacity, CIRCUIT_DEVICE_KINDS } from './catalog.js';
 import { contactCounts } from './devices.js';
 import { getTag } from './devtag.js';
-import { t, tn } from './i18n.js';
+import { t, tc, tn } from './i18n.js';
 
 /** Rol → katalog türleri */
 export const ROLES = {
@@ -30,7 +30,7 @@ export const ROLE_KEYS = Object.keys(ROLES);
 /** Gereksinim alanları (diyalog ve doğrulama): [anahtar, etiket, birim] */
 export const REQ_FIELDS = [
   ['In', t('Anma akımı In'), 'A'], ['Ib', t('Yük akımı Ib (In ≥ Ib)'), 'A'], ['Ik_kA', t('Beklenen kısa devre Ik'), 'kA'], ['poles', t('Kutup'), ''],
-  ['curve', t('Eğri'), ''], ['Ue', t('İşletme gerilimi Ue'), 'V'], ['Uc', t('Bobin gerilimi Uc'), 'V'], ['UcType', t('Bobin akım türü'), ''],
+  ['curve', tc('açma', 'Eğri'), ''], ['Ue', t('İşletme gerilimi Ue'), 'V'], ['Uc', t('Bobin gerilimi Uc'), 'V'], ['UcType', t('Bobin akım türü'), ''],
   ['NO', t('Yardımcı NO (en az)'), ''], ['NC', t('Yardımcı NC (en az)'), ''], ['IdN', t('Kaçak akım IΔn'), 'mA'], ['rcdType', t('KAK tipi'), ''],
 ];
 /** Şema özniteliği adları (işlevin ana sembolünde): bobin gerilimi, anma / yük akımı, kısa devre akımı */

@@ -46,6 +46,7 @@ export const KW = {
   line: { key: 'Line', tr: 'Çizgi' },
   second: { key: 'Second', en: 'Second pt', tr: 'İkinci nokta' },
   // ELLIPSE
+  isocircle: { key: 'Isocircle', tr: 'İzodaire' }, // r6: yalnız SNAPSTYL 1 iken
   parameter: { key: 'Parameter', tr: 'Parametre' },
   included: { key: 'Included', en: 'Included angle', tr: 'Kapsanan açı' },
   rotationD: { key: 'Rotation', tr: 'Döndürme' },
@@ -142,6 +143,18 @@ export const KW = {
   jtExtend: { key: 'Extend', tr: 'Uzat', id: 'extend' },
   jtAdd: { key: 'Add', tr: 'eKle', id: 'add' },
   jtBoth: { key: 'Both', tr: 'İkisi', id: 'both' },
+  // SPLINEDIT
+  seFit: { key: 'Fit', en: 'Fit data', tr: 'uYdurma verisi' },
+  seVertex: { key: 'Edit', en: 'Edit vertex', tr: 'KÖşe düzenle' },
+  sePoly: { key: 'Polyline', en: 'convert to Polyline', tr: "Polyline'a dönüştür", id: 'polyline' },
+  seAdd: { key: 'Add', tr: 'ekLe' },
+  seOpen: { key: 'Open', tr: 'açıK yap', id: 'open' },
+  seDelete: { key: 'Delete', tr: 'Sil' },
+  sePurge: { key: 'Purge', tr: 'temiZle' },
+  seTangents: { key: 'Tangents', tr: 'teĞetler' },
+  seElevate: { key: 'Elevate', en: 'Elevate order', tr: 'derece Yükselt' },
+  seWeight: { key: 'Weight', tr: 'ağıRlık' },
+  sePick: { key: 'Select', en: 'Select point', tr: 'nokta Seç' },
   // BLEND
   continuity: { key: 'CONtinuity', tr: 'Süreklilik' },
   smooth: { key: 'Smooth', tr: 'Yumuşak' },
@@ -156,6 +169,18 @@ export const KW = {
   multiplePts: { key: 'Multiple', en: 'Multiple points', tr: 'Çoklu nokta' },
   // MATCHPROP
   settings: { key: 'Settings', tr: 'Ayarlar' },
+  // DIMLINEAR … DIMORDINATE
+  dimMtext: { key: 'Mtext', tr: 'Mtext' },
+  dimText: { key: 'Text', tr: 'yaZı' },
+  dimAngle: { key: 'Angle', tr: 'Açı' },
+  dimPartial: { key: 'Partial', tr: 'Kısmi' },
+  dimHor: { key: 'Horizontal', tr: 'YATay' },
+  dimVer: { key: 'Vertical', tr: 'Düşey' },
+  dimRot: { key: 'Rotated', tr: 'döndüRülmüş' },
+  dimQuad: { key: 'Quadrant', tr: 'Çeyrek' },
+  dimXdatum: { key: 'Xdatum', tr: 'X koordinatı' },
+  dimYdatum: { key: 'Ydatum', tr: 'Y koordinatı' },
+  dimOrigin: { key: 'Origin', tr: 'Orijin' },
 };
 
 /** Komutların istemlerinde birlikte görünen seçenek kümeleri (çakışma testi ve belge için) */
@@ -191,8 +216,16 @@ export const KW_SETS = {
     [KW.close, KW.open, KW.join, KW.plWidth, KW.peFit, KW.spline, KW.decurve, KW.ltypeGen, KW.reverse, KW.undo], [KW.joinType], [KW.jtExtend, KW.jtAdd, KW.jtBoth],
     [KW.next, KW.previous, KW.break, KW.insert, KW.move, KW.regen, KW.straighten, KW.vTangent, KW.plWidth, KW.aExit],
     [KW.next, KW.previous, KW.go, KW.aExit], [KW.on, KW.off]],
+  SPLINEDIT: [[KW.close, KW.join, KW.seFit, KW.seVertex, KW.sePoly, KW.reverse, KW.undo, KW.aExit],
+    [KW.open, KW.join, KW.seFit, KW.seVertex, KW.sePoly, KW.reverse, KW.undo, KW.aExit],
+    [KW.seAdd, KW.close, KW.seDelete, KW.move, KW.sePurge, KW.seTangents, KW.aExit], [KW.seAdd, KW.seOpen, KW.seDelete, KW.move, KW.sePurge, KW.seTangents, KW.aExit],
+    [KW.seAdd, KW.seDelete, KW.seElevate, KW.move, KW.seWeight, KW.aExit], [KW.next, KW.previous, KW.sePick, KW.aExit]],
   LENGTHEN: [[KW.delta, KW.percent, KW.total, KW.dynamic], [KW.angle], [KW.undo]],
   AREA: [[KW.object, KW.add, KW.subtract], [KW.object, KW.subtract], [KW.object, KW.add], [KW.arc, KW.length, KW.undo, KW.total]],
   DIST: [[KW.multiplePts], [KW.arc, KW.close, KW.length, KW.undo, KW.total]],
   MATCHPROP: [[KW.settings]],
+  DIMLINEAR: [[KW.dimMtext, KW.dimText, KW.dimAngle, KW.dimHor, KW.dimVer, KW.dimRot]],
+  DIMARC: [[KW.dimMtext, KW.dimText, KW.dimAngle, KW.dimPartial]],
+  DIMANGULAR: [[KW.dimMtext, KW.dimText, KW.dimAngle, KW.dimQuad]],
+  DIMORDINATE: [[KW.dimMtext, KW.dimText, KW.dimAngle, KW.dimXdatum, KW.dimYdatum], [KW.dimOrigin]],
 };

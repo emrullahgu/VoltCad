@@ -1,5 +1,6 @@
 // Ü1.10 / Ü3.4 — FILLET ve CHAMFER (AutoCAD istem sırası ve seçenekleri). Geometri: src/editgeom.js
 // Belge: docs/features/duzenleme-secenekleri.md, komut tablosu: docs/features/komut-esligi.md
+import { uL, uA, unDeg } from '../units.js';
 import { t } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
@@ -72,7 +73,7 @@ function cornerTool(ed, c) {
   function propsOf(e1, e2) {
     const cur = ed.newEntityProps?.() || {}, same = e1.layer === e2.layer, out = { ...cur };
     if (!same) return out;
-    for (const k of ['layer', 'colorIndex', 'color', 'lineType', 'lineweight', 'lineTypeScale']) if (JSON.stringify(e1[k]) === JSON.stringify(e2[k])) { if (e1[k] === undefined) delete out[k]; else out[k] = clone(e1[k]); }
+    for (const k of ['layer', 'colorIndex', 'color', '_hex', 'colorName', 'lineType', 'lineweight', 'lineTypeScale', 'transparency', 'transparencyType', 'thickness']) if (JSON.stringify(e1[k]) === JSON.stringify(e2[k])) { if (e1[k] === undefined) delete out[k]; else out[k] = clone(e1[k]); }
     return out;
   }
   function solve(id, p, shift, props = propsOf) {
@@ -137,12 +138,12 @@ export function filletTool(ed) {
 
 export function chamferTool(ed) {
   const g = (n) => gv(ed, n), trim = () => g('TRIMMODE') !== 0, byAngle = () => g('CHAMMODE') === 1;
-  const cur = () => (byAngle() ? t('Uzunluk = {a}, Açı = {b}°', { a: fmt(g('CHAMFERC')), b: fmt(g('CHAMFERD')) }) : t('Mesafe1 = {a}, Mesafe2 = {b}', { a: fmt(g('CHAMFERA')), b: fmt(g('CHAMFERB')) }));
+  const cur = () => (byAngle() ? unDeg(t('Uzunluk = {a}, Açı = {b}°', { a: uL(ed, g('CHAMFERC')), b: uA(ed, g('CHAMFERD')) })) : t('Mesafe1 = {a}, Mesafe2 = {b}', { a: uL(ed, g('CHAMFERA')), b: uL(ed, g('CHAMFERB')) }));
   /** Kapsanan iç açısı φ olan köşede ikinci mesafe */
   const d2At = (phi) => { const A = g('CHAMFERD') * D2R, th = Math.PI - A - phi; return th > 1e-9 ? (g('CHAMFERC') * Math.sin(A)) / Math.sin(th) : NaN; };
   const setD = (a, b) => { sv(ed, 'CHAMFERA', a); sv(ed, 'CHAMFERB', b); sv(ed, 'CHAMMODE', 0); };
   return cornerTool(ed, {
-    chamfer: true, types: ['LINE', 'LWPOLYLINE', 'POLYLINE2D'],
+    chamfer: true, types: ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'XLINE', 'RAY'],
     kwFirst: [KW.undo, KW.polyline, KW.distance, KW.angle, KW.trim, KW.chMethod, KW.multiple], kwSecond: [KW.distance, KW.angle, KW.chMethod],
     title: (tl) => (tl.multiple ? t('PAH ({v}, çoklu)', { v: cur() }) : t('PAH ({v})', { v: cur() })),
     show: () => msg(ed, trim() ? t('(KIRP modu) Geçerli pah {v}', { v: cur() }) : t('(KIRPMA modu) Geçerli pah {v}', { v: cur() })),
@@ -153,7 +154,7 @@ export function chamferTool(ed) {
       const dst = (text, def, set) => prompt(ed, tl, text, distOpts(ed, tl, { title, default: def, onValue: nonNeg(ed, set) }));
       if (id === 'distance') dst(t('İlk pah mesafesini belirtin'), g('CHAMFERA'), (a) => dst(t('İkinci pah mesafesini belirtin'), a, (b) => { setD(a, b); back(); }));
       else if (id === 'angle') dst(t('İlk çizgideki pah uzunluğunu belirtin'), g('CHAMFERC'), (a) => prompt(ed, tl, t('İlk çizgiden pah açısını belirtin'), {
-        title, inputKind: 'angle', default: g('CHAMFERD'),
+        title, inputKind: 'angle', angle: 'size', default: g('CHAMFERD'),
         onValue: (d) => { if (!(d >= 0 && d < 180)) { msg(ed, t('Açı 0 ile 180 derece arasında olmalı'), true); return true; } sv(ed, 'CHAMFERC', a); sv(ed, 'CHAMFERD', d); sv(ed, 'CHAMMODE', 1); back(); return true; },
       }));
       else prompt(ed, tl, t('Pah yöntemini girin'), { title, or: false, inputKind: 'keyword', keywords: [KW.distance, KW.angle], default: byAngle() ? 'angle' : 'distance', onKeyword: (k) => { sv(ed, 'CHAMMODE', k === 'angle' ? 1 : 0); back(); } });

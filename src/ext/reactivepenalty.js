@@ -10,6 +10,7 @@ import {
 } from '../reactivepenalty.js';
 import { openCompensation } from '../ui/calc-panel.js';
 import { t, tOut, fmtNum, numLocale } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'reactive';
 const H = () => getHost();
@@ -35,7 +36,7 @@ const persist = () => { try { H()?.saveProject?.(); } catch { /* yok say */ } };
 function metaOf(st) {
   const m = st?.meta && typeof st.meta === 'object' ? st.meta : {};
   const P = H()?.project?.()?.meta || {};
-  return { project: m.project || P.project || baseName(), site: m.site || P.location || '', author: m.author || P.author || '', date: new Date().toISOString().slice(0, 10), currency: m.currency || 'TL' };
+  return { project: m.project || P.project || baseName(), site: m.site || P.location || '', author: m.author || P.author || '', date: todayIso(), currency: m.currency || 'TL' };
 }
 /** Saklanan veriden analiz (salt okunur) */
 export function analyzeStored(o = storedReactive()) {
@@ -72,7 +73,7 @@ function openDialog() {
   if (!h0?.openDlg) return null;
   const { h } = h0;
   const st = reactiveStore();
-  const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : fmtNum(+v, d, { group: true }));
+  const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : fmtNum(+v, d, { group: true }));
   const money = (v) => (v == null ? '—' : `${(+v).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${st.meta.currency || 'TL'}`);
   return h0.openDlg((f, resolve, close) => {
     let ready = false;

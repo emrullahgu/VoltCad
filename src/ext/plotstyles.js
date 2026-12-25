@@ -186,7 +186,11 @@ function pickBytes(accept) {
   });
 }
 export async function importTableBytes(name, data) {
-  const T = await readPlotStyleFile(data, { name });
+  let T;
+  try { T = await readPlotStyleFile(data, { name }); } catch (err) { // sıkıştırma ve biçim hataları kullanıcıya anlamsız İngilizce / iç ileti olarak çıkıyordu
+    console.warn('Çizim stili tablosu', err);
+    throw new Error(t('Dosya yarım, bozuk ya da çizim stili tablosu (.ctb / .stb) değil.'));
+  }
   return putUserTable(T);
 }
 async function exportTable(H, T) {

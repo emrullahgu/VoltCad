@@ -13,6 +13,7 @@ import { apply, translate, rotate, mul } from '../geometry.js';
 import { rectParams, rectOffsets, createRectArray, PATH_TYPES, pathModel, reversePath, pathPoint, pathArrayItems, createPathArray, MAX_ARRAY_ENTITIES } from '../arrays.js';
 import { ang, dist } from '../cmdgeom.js';
 import { D2R, msg, ucsA, distOpts, showSel, clearSel } from './util.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 
 const PREVIEW_ITEMS = 400; // önizlemede çizilen en çok öğe
 const round3 = (v) => +(+v).toPrecision(3);
@@ -24,7 +25,7 @@ export function drawPrims(ctx, r, prims, mats) {
   const path = new Path2D();
   let budget = 250000;
   for (const m of mats) {
-    for (const p of prims) {
+    for (const p of forView(prims, r, m)) {
       const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
       for (const rg of rings) {
         for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) {
@@ -226,14 +227,14 @@ export function arrayPolarTool(ed) {
     ed.r.request?.();
     q.ask(t('Diziyi düzenlemek için seçenek girin'), { title: `${title} (${t('{n} öğe, {a}°', { n: st.n, a: fmt(st.fill) })})`, inputKind: 'keyword', default: 'exit', keywords: [KW.associative, KW.basePoint, KW.items, KW.between, KW.fillAngle, KW.polarRows, KW.rotateItems, KW.aExit], onKeyword: option });
   }
-  const between = (n) => q.ask(t('Öğeler arasındaki açıyı belirtin'), { inputKind: 'angle', default: +fmtDeg(step()), onValue: (a) => { if (!a || Math.abs(a * (n - 1)) >= 360) { msg(ed, t('Açı 0 olamaz ve toplam 360 dereceyi aşamaz'), true); return true; } st.n = n; st.fill = Math.abs(Math.abs(a) * n - 360) < 1e-6 ? Math.sign(a) * 360 : a * (n - 1); options(); return true; } });
+  const between = (n) => q.ask(t('Öğeler arasındaki açıyı belirtin'), { inputKind: 'angle', angle: 'rot', default: +fmtDeg(step()), onValue: (a) => { if (!a || Math.abs(a * (n - 1)) >= 360) { msg(ed, t('Açı 0 olamaz ve toplam 360 dereceyi aşamaz'), true); return true; } st.n = n; st.fill = Math.abs(Math.abs(a) * n - 360) < 1e-6 ? Math.sign(a) * 360 : a * (n - 1); options(); return true; } });
   function option(id) {
     if (id === 'exit') create();
     else if (id === 'associative') noAssoc(ed, options);
     else if (id === 'base') askBase(options);
     else if (id === 'items') q.count(t('Dizideki öğe sayısını girin'), st.n, (n) => { st.n = n; options(); });
     else if (id === 'between') between(st.n);
-    else if (id === 'fill') q.ask(t('Doldurulacak açıyı belirtin (+ saat yönünün tersi, − saat yönü)'), { inputKind: 'angle', default: st.fill, onValue: (a) => { if (!a || Math.abs(a) > 360) { msg(ed, t('Açı 0 ile ±360 arasında olmalı.'), true); return true; } st.fill = a; options(); return true; } });
+    else if (id === 'fill') q.ask(t('Doldurulacak açıyı belirtin (+ saat yönünün tersi, − saat yönü)'), { inputKind: 'angle', angle: 'size', default: st.fill, onValue: (a) => { if (!a || Math.abs(a) > 360) { msg(ed, t('Açı 0 ile ±360 arasında olmalı.'), true); return true; } st.fill = a; options(); return true; } });
     else if (id === 'rows') q.rows();
     else q.ask(t('Dizilen öğeler döndürülsün mü?'), { inputKind: 'keyword', keywords: [KW.yes, KW.no], default: st.rot ? 'yes' : 'no', onKeyword: (k) => { st.rot = k === 'yes'; options(); } });
   }

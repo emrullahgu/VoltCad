@@ -16,9 +16,11 @@
 //  - Enerjisiz baralar: pandapower pandapower/topology/graph_searches.py `unsupplied_buses` ve create_graph.py
 //    (açık anahtar kenarı keser; BSD-3-Clause, © pandapower geliştiricileri) — kaynaktan açık şalterleri geçmeden
 //    erişilemeyen her düğüm enerjisizdir; `elements_on_path` karşılığı upstreamPath.
-import { symbolInfo, isLoadSymbol, getAttr, typeKey, circuitKey, LINYE_LAYER } from './electrical.js';
+import { insXY, ocsMatrix, ocsApply } from './ocs.js';
+import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, labelKey, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
 
 // Düğüm adı: label arayüz dilinde (t); labelSrc [Türkçe kaynak, parametreler] çıktıya (CSV) yazarken
 // nodeLabel(G, key, tOut) ile belge çıktı dilinde yeniden çevrilir.
@@ -30,10 +32,10 @@ export const SRC = 'SRC';
 export const TR = 'TR';
 const COLL = new Intl.Collator('tr', { numeric: true });
 const natural = (a, b) => COLL.compare(String(a), String(b));
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const nfOut = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfOut = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 const symCount = (e) => Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
-const gucW = (e) => parseFloat(String(getAttr(e, 'GUC') || '0').replace(',', '.')) || 0;
+const gucW = (e) => parsePowerW(getAttr(e, 'GUC')) || 0;
 
 // ---------------------------------------------------------------- pano topolojisi
 /**
@@ -152,7 +154,7 @@ export function sheetEntities(doc) {
 const routePts = (e) => {
   if (e.type === 'LINE' && e.startPoint && e.endPoint) return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
   if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) {
-    const v = e.vertices.filter((p) => p && isFinite(p.x) && isFinite(p.y)).map((p) => [p.x, p.y]);
+    const M = ocsMatrix(e), v = e.vertices.filter((p) => p && isFinite(p.x) && isFinite(p.y)).map((p) => ocsApply(M, [p.x, p.y]));
     if ((e.flag & 1 || e.closed) && v.length > 2) v.push(v[0]);
     return v;
   }
@@ -166,10 +168,10 @@ const JOINT_SYMS = new Set(['VC_BUAT', 'VC_SAYAC']);
  *  çizginin kapanış parçası yok, ardışık köşe çiftleri */
 const labelSegs = (e) => {
   if (!Array.isArray(e.vertices)) return [];
-  const v = e.vertices, out = [];
+  const v = e.vertices, M = ocsMatrix(e), out = [];
   for (let i = 1; i < v.length; i++) {
     const a = v[i - 1], b = v[i];
-    if (a && b && isFinite(a.x) && isFinite(a.y) && isFinite(b.x) && isFinite(b.y)) out.push([[a.x, a.y], [b.x, b.y]]);
+    if (a && b && isFinite(a.x) && isFinite(a.y) && isFinite(b.x) && isFinite(b.y)) out.push([ocsApply(M, [a.x, a.y]), ocsApply(M, [b.x, b.y])]);
   }
   return out;
 };
@@ -248,6 +250,8 @@ export function buildNetGraph(doc, project = null, opt = {}) {
 
   // ---- çizim taraması
   const ents = sheetEntities(doc);
+  const names = new Set(topo.names);
+  for (const { e } of ents) { const p = e.type === 'INSERT' ? getAttr(e, 'PANO') : null; if (p) names.add(p); }
   const sheets = new Set();
   const routes = [], loads = [], panelSyms = [], labels = new Map();
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -255,13 +259,13 @@ export function buildNetGraph(doc, project = null, opt = {}) {
   for (const it of ents) {
     const e = it.e, r = { id: it.id, idx: it.idx, sheet: it.sheet, uid: e.uid };
     if (e.type === 'TEXT' && e.layer === LINYE_LAYER) {
-      const m = /^(\S+\/\S+)/.exec(e.text || ''); const p = e.halign || e.valign ? e.endPoint : e.startPoint;
-      if (m && p) { let a = labels.get(it.sheet); if (!a) labels.set(it.sheet, (a = [])); a.push({ key: m[1], x: p.x, y: p.y, h: +e.textHeight || 1 }); }
+      const key = labelKey(e.text, names), p = e.halign || e.valign ? e.endPoint : e.startPoint;
+      if (key && p) { const [px, py] = ocsApply(ocsMatrix(e), [p.x, p.y]); let a = labels.get(it.sheet); if (!a) labels.set(it.sheet, (a = [])); a.push({ key, x: px, y: py, h: +e.textHeight || 1 }); }
       continue;
     }
     if (isRoute(e)) { const pts = routePts(e); if (pts && pts.length >= 2) { routes.push({ e, ref: r, pts, tag: e._circuit || null }); for (const p of pts) grow(p[0], p[1]); } continue; }
     if (e.type !== 'INSERT' || !e.insertionPoint) continue;
-    const pt = [e.insertionPoint.x, e.insertionPoint.y];
+    const pt = insXY(e);
     if (isLoadSymbol(e)) { loads.push({ e, ref: r, pt }); grow(pt[0], pt[1]); sheets.add(it.sheet); }
     else if (isPanelSym(e)) {
       // bara ucu yalnız bir panoyu adlandıran semboldür (PANO dolu, buat / sayaç değil); buat, sayaç ve adsız pano
@@ -389,7 +393,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
       if (sp && (!pa || pa === sp.pano) && (!de || de === sp.devre)) { ck = net.circuit; how = 'net'; }
     }
     const t = typeKey(e), n = symCount(e);
-    const node = { key: `L:${validUid(e.uid) ? e.uid : `${ld.ref.sheet}#${ld.ref.id ?? 'i' + ld.ref.idx}`}`, kind: 'load', label: t.label, cat: t.cat, n, W: gucW(e) * n, gucMissing: getAttr(e, 'GUC') == null || getAttr(e, 'GUC') === '', pt: ld.pt, sheet: ld.ref.sheet, net: net?.id ?? null, inferred: how === 'net', uid: validUid(e.uid) ? e.uid : null };
+    const node = { key: `L:${validUid(e.uid) ? e.uid : `${ld.ref.sheet}#${ld.ref.id ?? 'i' + ld.ref.idx}`}`, kind: 'load', label: t.label, cat: t.cat, n, W: gucW(e) * n, gucBad: parsePowerW(getAttr(e, 'GUC')) == null, gucMissing: getAttr(e, 'GUC') == null || getAttr(e, 'GUC') === '', pt: ld.pt, sheet: ld.ref.sheet, net: net?.id ?? null, inferred: how === 'net', uid: validUid(e.uid) ? e.uid : null };
     if (G.nodes.has(node.key)) node.key += `#${ld.ref.sheet}#${ld.ref.id ?? ld.ref.idx}`;
     add(node); addRef(node, ld.ref);
     if (!ck) { (pa ? noCircuit : orphan).push(node); return; }
@@ -438,6 +442,15 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     n.loads = cnt(ls);
     n.kWDrawing = ls.length ? ls.reduce((s2, x) => s2 + x.W, 0) / 1000 : null;
     n.kW = n.kWDrawing ?? n.kWRow ?? 0;
+    // cetvel ile çizim farklıysa büyük güç hesaba girer: küçük değerle hiçbir hesap olduğundan elverişli çıkmasın
+    if (n.row && n.kWDrawing != null && +n.kWDrawing.toFixed(3) !== n.kWRow) {
+      const gap = ls.some((x) => x.gucBad); // gücü okunamayan sembol: çizim toplamı alt sınırdır
+      n.kW = Math.max(n.kWDrawing, n.kWRow);
+      if (!((gap || n.row._gucIz != null) && n.kWRow > n.kWDrawing)) {
+        n.powerMismatch = { panel: n.kWRow, drawing: n.kWDrawing, gap };
+        issue('powerMismatch', 'warning', powerMismatchText([{ ck: n.ck, ...n.powerMismatch }]), [n.key], refsOf(ls));
+      }
+    }
     if (n.missingRow && ls.length && !n.noPanel) issue('notInPanel', 'warning', t('{circuit} devresi çizimde var ({n} sembol) ama {panel} cetvelinde satırı yok — şalter bilgisi eksik', { circuit: n.ck, n: n.loads, panel: n.pano }), [n.key], refsOf(ls));
     if (n.row && !ls.length) {
       if (+n.row.P > 0) issue('panelOnly', 'info', t('{circuit} yalnız cetvelde (P = {p} kW); çizimde yük sembolü yok', { circuit: n.ck + (n.desc ? ' ' + n.desc : ''), p: nf(n.row.P, 3) }), [n.key]);
@@ -454,6 +467,37 @@ export function buildNetGraph(doc, project = null, opt = {}) {
   const sev = { error: 0, warning: 1, info: 2 };
   G.issues.sort((a, b) => sev[a.severity] - sev[b.severity]);
   return G;
+}
+
+// ---------------------------------------------------------------- cetvel / çizim güç farkı
+/** Cetvel P'si çizimdeki ΣGUC'tan farklı devreler: [{ck, pano, devre, panel, drawing, gap}] (kW) */
+export const powerMismatches = (G) => [...G.nodes.values()].filter((n) => n.powerMismatch).map((n) => ({ ck: n.ck, pano: n.pano, devre: n.devre, ...n.powerMismatch }));
+/** Farkın iki değerini de yazan ileti */
+export function powerMismatchText(list, { max = 6 } = {}) {
+  const items = list.slice(0, max).map((m) => t('{circuit}: cetvelde {panel} kW, çizimde {drawing} kW', { circuit: m.ck, panel: nf(m.panel, 3), drawing: nf(m.drawing, 3) }));
+  if (list.length > max) items.push(`+${list.length - max}`);
+  return t('Cetveldeki güç çizimdekinden farklı ({list}) — büyük olan güçle hesaplandı; cetveli ya da çizimi düzeltin', { list: items.join('; ') });
+}
+/**
+ * Hesap için pano listesi: çizimdeki gücü cetveldekinden büyük olan devrelerde P = çizim gücü. Yükseltilecek devre yoksa listenin
+ * kendisi döner (sonuçlar birebir aynı kalır); varsa yalnız ilgili panolar kopyalanır, girdi değişmez.
+ */
+export function withLargerPower(list, mismatches = []) {
+  const up = mismatches.filter((m) => m.drawing > m.panel);
+  if (!up.length || !Array.isArray(list)) return list;
+  return list.map((pn) => {
+    const mine = up.filter((m) => m.pano === pn?.name);
+    if (!mine.length) return pn;
+    const circuits = pn.circuits.slice();
+    for (const m of mine) {
+      const i = circuits.findIndex((c) => String(c?.no ?? '') === m.devre), c = circuits[i];
+      if (!c || !(m.drawing > (+c.P || 0))) continue;
+      // gücü tam okunamayan devre işareti (panel.js powerGap) yeni güçle de geçerli kalır
+      const gap = m.gap || (c._gucEksik != null && +c._gucEksik === (+c.P || 0));
+      circuits[i] = { ...c, P: m.drawing, ...(gap ? { _gucEksik: m.drawing } : {}) };
+    }
+    return { ...pn, circuits };
+  });
 }
 
 // ---------------------------------------------------------------- sorgular
@@ -506,7 +550,7 @@ export function breakerOf(G, key) {
 /**
  * Düğüm kümesinin özeti.
  * @returns {{loads, n, W, kW, circuits, panels, breakers, sheets, refs, routes}}
- *  kW: etkilenen devrelerin bağlı (kurulu) gücü — devrenin çizimde sembolü varsa ΣGUC, yoksa cetvel P
+ *  kW: etkilenen devrelerin bağlı (kurulu) gücü — devrenin çizimde sembolü varsa ΣGUC, yoksa cetvel P; ikisi farklıysa büyüğü
  */
 export function summarize(G, keys) {
   const set = keys instanceof Set ? keys : new Set(keys);
@@ -664,7 +708,6 @@ export function nodeLabel(G, key, tr = null) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /**
  * Etki / şalter simülasyonu raporu (Excel için ';' ayraçlı, UTF-8 BOM).
  * @param {object} G grafik
@@ -680,7 +723,7 @@ export function impactCsv(G, rep) {
   for (const c of S.circuits) rows.push([c.pano, c.devre, c.desc || '', c.phase || '', c.cable || '', c.loads || 0, c.kWDrawing == null ? '' : nfOut(c.kWDrawing, 3), c.kWRow == null ? '' : nfOut(c.kWRow, 3), nfOut(c.kW, 3)]);
   rows.push([], [tOut('YÜKLER')], [tOut('Pano'), tOut('Devre'), tOut('Sembol'), tOut('Adet'), tOut('Güç (W)'), tOut('Pafta'), tOut('Not')]);
   for (const l of S.loads) rows.push([l.pano || '', l.devre || '', l.label, l.n, nfOut(l.W, 1), l.sheet, l.inferred ? tOut('devre güzergâhtan çıkarıldı') : l.gucMissing ? tOut('GUC yok') : '']);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Bulgular özeti: {error, warning, info} */

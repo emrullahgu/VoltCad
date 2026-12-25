@@ -17,9 +17,12 @@ import { computeProject, computePanel } from '../panel.js';
 import { registerPack } from '../rules.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { S as CAT, lookup as catLookup } from './catalog.js';
+import { schemForPanel, schemConsistency, doorPlacements, SCHEM_CODES, schemClause } from '../cabinet/schemdev.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
 import { t, N_, tOut } from '../i18n.js';
+import { recordText } from '../catalog.js';
+import { toOut, clauseOut } from '../i18nout.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı sözlükleri prototipsiz
 
 const KEY = 'cabinet';
@@ -73,22 +76,53 @@ const recordsOf = (kind) => { const a = CAT.store.all().filter((r) => r.kind ===
 const thermalStateOf = (pn) => own(getHost()?.project?.()?.ext?.thermal?.panels, pn?.name) || null;
 
 /** Pano analizi (UI, kural paketi, rapor ortak) */
-export function analyzeFor(pn, res = panelResult(pn), cab = cabinetOf(pn)) {
-  return analyzeCabinet({ pn, res, cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn) });
+export function analyzeFor(pn, res = panelResult(pn), cab = cabinetOf(pn), schem = schemOf(pn)) {
+  const A = analyzeCabinet({ pn, res, cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn), schem });
+  A.schem = schem;
+  return A;
 }
+/** Panoya ait şema cihazları (src/cabinet/schemdev.js); şema yoksa null */
+function schemOf(pn, shared) {
+  try { return schemForPanel(getHost()?.modelDoc, pn, panelList(), shared); } catch (err) { console.warn('Şema cihazları', err); return null; }
+}
+/** Kural değerlendirmesi (ctx) başına ortak şema önbelleği: cihaz modeli her pano için yeniden kurulmaz */
+const sharedCache = new WeakMap();
+const sharedOf = (ctx) => { if (!ctx) return {}; if (!sharedCache.has(ctx)) sharedCache.set(ctx, {}); return sharedCache.get(ctx); };
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
 // ---------------- kural paketi (mesaj paleti / MESAJLAR) ----------------
 try {
-  registerPack(cabinetRulePack((pn) => {
+  registerPack(cabinetRulePack((pn, ctx) => {
     const cab = cabinetOf(pn, false);
-    return cab ? { cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn) } : null;
+    return cab ? { cab, lookup, enclosures: recordsOf('ENCLOSURE'), thermalSt: thermalStateOf(pn), schem: schemOf(pn, sharedOf(ctx)) } : null;
   }));
 } catch (err) { console.warn('Pano yerleşimi kural paketi kaydedilemedi', err); }
 
+// şema ↔ cetvel ↔ yerleşim tutarlılığı (yalnız yerleşimi açılmış panolar)
+try {
+  const cache = new WeakMap();
+  const run = (x, ctx) => {
+    if (!x?.pn || !x.res) return [];
+    if (!cache.has(x.res)) {
+      const cab = cabinetOf(x.pn, false);
+      const shared = sharedOf(ctx), schem = schemOf(x.pn, shared);
+      cache.set(x.res, schem ? schemConsistency({ md: getHost().modelDoc, pn: x.pn, schem, shared, A: cab ? analyzeFor(x.pn, x.res, cab, schem) : null }) : []);
+    }
+    return cache.get(x.res);
+  };
+  registerPack({
+    id: 'cabschem', name: t('Şema, cetvel ve pano yerleşimi tutarlılığı'), version: '1', source: 'cabinet',
+    desc: t('Şemadaki cihaz ve klemenslerin pano cetveli ve ön görünüşle aynı etiketleri taşıması'),
+    rules: Object.entries(SCHEM_CODES).map(([code, C]) => ({
+      code, scope: 'panel', severity: C.severity, title: C.title, clause: schemClause(), fix: C.fix, fixCmd: C.fixCmd,
+      check: (x, ctx) => { const l = run(x, ctx).filter((f) => f.code === code); return l.length ? l.map((f, i) => ({ message: f.message, severity: f.severity, ...(i ? { key: `#${i + 1}` } : {}) })) : null; },
+    })),
+  });
+} catch (err) { console.warn('Şema tutarlılığı kural paketi kaydedilemedi', err); }
+
 // ---------------- görünüm ----------------
-const SEV_STYLE = { error: 'color:#c0392b', dimfail: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
+const SEV_STYLE = { error: 'color:var(--danger)', dimfail: 'color:var(--danger)', warning: 'color:var(--warn)', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
 // out: true → belgenin çıktı dili (rapor), false → arayüz dili
 const sevText = (sev, out = false) => {
   const m = out
@@ -125,7 +159,7 @@ function view({ onPlace = null } = {}) {
     if (cab.mode === 'catalog') {
       const encs = recordsOf('ENCLOSURE').map((r) => [r, enclosureOf(r)]).filter(([, e]) => e).sort((a, b) => a[1].W * a[1].H - b[1].W * b[1].H);
       if (!cab.enclosureId && encs.length) cab.enclosureId = encs[0][0].id;
-      add(t('Muhafaza'), sel(cab, 'enclosureId', encs.map(([r, e]) => [r.id, `${e.W}×${e.H}×${e.D} ${e.mount === 'floor' ? t('dikili') : t('duvar')} — ${r.description}`])));
+      add(t('Muhafaza'), sel(cab, 'enclosureId', encs.map(([r, e]) => [r.id, `${e.W}×${e.H}×${e.D} ${e.mount === 'floor' ? t('dikili') : t('duvar')} — ${recordText(r)}`])));
     }
     if (cab.mode === 'manual') {
       const e = cab.enclosure;
@@ -136,18 +170,19 @@ function view({ onPlace = null } = {}) {
     add(t('Modül adımı'), sel(s, 'moduleW', [[17.5, '17,5 mm (DIN 43880)'], [18, '18 mm']]), REFS.module);
     add(t('Ray yedek payı'), num(s, 'reserve', { min: '0', max: '0.9', step: '0.05' }), t('Otomatik dizmede her rayın boş bırakılan oranı (0,2 = %20)'));
     add(t('Gruplar arası boşluk [mm]'), num(s, 'groupGap', { min: '0' }), t('Farklı devre grupları arasında bırakılan boşluk'));
-    add(t('Yatay kanal'), sel(s, 'ductH', recordsOf('DUCT').map((r) => [r.id, r.description])));
-    add(t('Dikey kanal'), sel(s, 'ductV', recordsOf('DUCT').map((r) => [r.id, r.description])));
-    add('Ray', sel(s, 'rail', recordsOf('RAIL').map((r) => [r.id, r.description])));
+    add(t('Yatay kanal'), sel(s, 'ductH', recordsOf('DUCT').map((r) => [r.id, recordText(r)])));
+    add(t('Dikey kanal'), sel(s, 'ductV', recordsOf('DUCT').map((r) => [r.id, recordText(r)])));
+    add(t('Ray'), sel(s, 'rail', recordsOf('RAIL').map((r) => [r.id, recordText(r)])));
     add(t('En çok ray sayısı'), num(s, 'rows', { min: '0', step: '1', placeholder: t('otomatik') }), t('0: plakaya sığdığı kadar'));
     add(t('Kanal doluluk uyarı / sınır'), h('span', {}, num(s, 'fillWarn', { min: '0', max: '1', step: '0.05', style: 'width:60px' }), ' / ', num(s, 'fillMax', { min: '0', max: '1', step: '0.05', style: 'width:60px' })), REFS.fill);
     full(chk(s, 'terminals', t('Çıkış klemenslerini ekle (en alt ray klemens rayı)')));
+    full(chk(s, 'schem', t('Şemadaki cihazları yerleştir (etiketler şemadan alınır)')));
     full(chk(s, 'thermal', t('Isıl kontrol (IEC TR 60890 — PANOISI ayarları kullanılır)')));
     sec(t('IEC 61439 anma değerleri'));
     add('InA [A]', num(rt, 'InA', { min: '0', placeholder: t('ana şalter In') }), REFS.InA);
     add(t('Ana bara anma akımı [A]'), num(rt, 'busIn', { min: '0' }), t('InA girilmezse bara ile ana şalterin küçüğü alınır'));
     add(t('RDF tablosu'), sel(rt, 'rdfTable', Object.entries(RDF_TABLES).map(([k, v]) => [k, v.label])));
-    add(t('RDF elle'), num(rt, 'rdf', { min: '0', max: '1', step: '0.05', placeholder: 'tablodan' }), REFS.rdfDef);
+    add(t('RDF elle'), num(rt, 'rdf', { min: '0', max: '1', step: '0.05', placeholder: t('tablodan') }), REFS.rdfDef);
     add('Icw [kA]', num(rt, 'Icw', { min: '0' }), REFS.Icw);
     add('tcw [s]', num(rt, 'tcw', { min: '0', step: '0.1' }));
     add('Ipk [kA]', num(rt, 'Ipk', { min: '0', placeholder: 'n·Icw' }), REFS.Ipk);
@@ -158,7 +193,7 @@ function view({ onPlace = null } = {}) {
     add(t('Kurulum yeri'), sel(rt, 'location', [['ic', t('İç ortam')], ['dis', t('Dış ortam')]]));
     sec(t('Ek cihazlar (güç kaynağı, kontaktör, ölçü…)'));
     cab.extra.forEach((x, i) => full(h('div', { class: 'row', style: 'gap:4px' },
-      h('input', { value: x.name || '', placeholder: 'Ad', style: 'flex:1', onchange: (e) => { x.name = e.target.value; update(); } }),
+      h('input', { value: x.name || '', placeholder: t('Ad'), style: 'flex:1', onchange: (e) => { x.name = e.target.value; update(); } }),
       h('input', { type: 'number', min: '0', step: '1', value: String(x.modules ?? ''), placeholder: t('modül'), title: t('Modül sayısı (DIN 43880)'), style: 'width:60px', onchange: (e) => { x.modules = +e.target.value || ''; update(); } }),
       h('input', { type: 'number', min: '1', step: '1', value: String(x.qty ?? 1), title: t('Adet'), style: 'width:50px', onchange: (e) => { x.qty = +e.target.value || 1; update(); } }),
       h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.splice(i, 1); persist(); build(); } }, '×'))));
@@ -186,8 +221,12 @@ function resultNodes(A, { cab, rebuild, onPlace }) {
   for (const tv of summaryLines(A)) out.push(h('div', {}, tv));
   const R = A.rating;
   if (R.form) out.push(h('div', {}, R.formText));
-  out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, A.findings.length ? t('Denetim ({length})', { length: A.findings.length }) : t('Denetim: sorun bulunmadı')));
+  out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, A.findings.length ? t('Denetim ({length})', { length: A.findings.length }) : A.pack?.placed.length > 1 ? t('Denetim: sorun bulunmadı') : t('Denetim yapılmadı: panoda devre cihazı yok')));
   for (const f of A.findings) out.push(h('div', { style: SEV_STYLE[f.severity] || '', title: f.clause, 'data-code': f.code }, `${sevText(f.severity)} · ${f.code}: ${f.message}`));
+  const sc = A.schem ? schemConsistency({ md: H.modelDoc, pn: A.pn || curPanel(), schem: A.schem, A }) : [];
+  if (A.schem) out.push(h('div', { style: 'margin-top:6px;font-weight:700', 'data-cab': 'schem' }, sc.length ? t('Şemayla tutarlılık ({n})', { n: sc.length }) : t('Şemayla tutarlılık: sorun bulunmadı')));
+  for (const f of sc) out.push(h('div', { style: SEV_STYLE[f.severity] || '', 'data-code': f.code }, `${sevText(f.severity)} · ${f.code}: ${f.message}`));
+  if (sc.some((f) => f.code === 'PANO.KAPIYOK')) out.push(h('button', { class: 'btn small', type: 'button', 'data-cab': 'door', onclick: () => { cab.door.push(...doorPlacements(A.schem, A.enc, cab.door)); persist(); rebuild(); } }, t('Kapı cihazlarını ekle')));
   if (A.selection) {
     const tr = A.selection.tried.slice(-8);
     out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, t('Muhafaza seçimi ({length} aday)', { length: A.selection.tried.length })),
@@ -355,8 +394,8 @@ export function reportSection(D, ctx = {}) {
     if (leg.length) D.table([{ t: tOut('Poz'), w: 8 }, { t: 'DT', w: 16 }, { t: tOut('Açıklama'), w: 58 }, { t: tOut('Modül'), w: 9, align: 'right' }, { t: tOut('Adet'), w: 9, align: 'right' }], leg, { pt: 7 });
     for (const f of A.findings) {
       const bad = f.severity === 'error' || f.severity === 'dimfail';
-      D.para(`${sevText(f.severity, true)} · ${f.code}: ${f.message} [${f.clause}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
-      if (bad) ctx.issues?.push(tOut('Pano yerleşimi ({name}): {message}', { name: pn.name, message: f.message }));
+      D.para(`${sevText(f.severity, true)} · ${f.code}: ${toOut(f.message)} [${clauseOut(f.clause)}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
+      if (bad) ctx.issues?.push(tOut('Pano yerleşimi ({name}): {message}', { name: pn.name, message: toOut(f.message) }));
     }
     D.para(NOTE(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }

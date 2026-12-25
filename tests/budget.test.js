@@ -14,7 +14,7 @@ import {
   specTableRows, specPdf, SPEC_SOURCE,
 } from '../src/spec/sartname.js';
 import { CatalogStore } from '../src/catalog.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { costQuantities, computeCost, autoMatch, defaultState } from '../src/boqcost.js';
 import { buildReport, SOURCES } from '../src/reports.js';
 import { registry, setHost } from '../src/ext-api.js';
@@ -245,7 +245,7 @@ test('itemHint ve guessCatalog: keşif kalem adlarından jenerik katalog kaydı'
 
 /** Test projesi: varsayılan pano (NYM/NYY kablolar, B/C/D sigortalar, KAK, ana şalter, pano) */
 function specFixture() {
-  const list = [newPanel()];
+  const list = [examplePanel()];
   const q = costQuantities(list, null, null, {});
   const st = defaultState();
   st.lists = [parsePriceList(EXAMPLE_CSV, { name: 'Örnek', id: 'LX' }).list];
@@ -345,7 +345,7 @@ test('buildSpec: poz katalog kaydından (commercial.poz_no); katalogsuz pozlu ka
 // ---------------------------------------------------------------- eklenti (SARTNAME, FIYATAL, rapor kaynağı)
 
 function host() {
-  const project = { list: [newPanel()], cur: 0 };
+  const project = { list: [examplePanel()], cur: 0 };
   const toasts = [], saved = [];
   const H = {
     app: { fileName: 'deneme.vcad' }, editor: { run() {} }, modelDoc: null, h: () => ({}), toast: (m, bad) => toasts.push([m, !!bad]),

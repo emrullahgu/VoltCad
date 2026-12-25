@@ -16,14 +16,17 @@
 // Belge değişiklikleri tek geri alma adımıdır: blok tablosu değişikliği commit kancalarıyla (undo / redo) nesne
 // değişiklikleriyle aynı adıma bağlanır (commitBlocks).
 import { srcUnits, dstUnits } from '../options/sysvars.js';
-import { mul, translate, rotate, scale } from '../geometry.js';
+import { mlBlockRefs } from '../mleaderrefs.js';
+import { mul, translate, rotate, scale, apply, flatInsert } from '../geometry.js';
 import { transformEntity } from '../document.js';
+import { newItemId } from '../itemid.js';
 import { freshIdentity } from '../dxfident.js';
 import { attribsFor, unitFactor, unitUnconverted } from '../palettes.js';
 import { dependentBlocks, rebuildBlockRefs } from '../arrays.js';
 import { explodeEntity } from '../modify.js';
 import { nameOk } from '../ops.js';
 import { commitAcross } from '../multicommit.js';
+import { annoBlock, annotateInsert, syncAnnoAttribs, paperDefinition } from '../anno/insert.js'; // ek açıklamalı blok
 import { t, decimalSep } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -32,11 +35,10 @@ const U = (s) => String(s ?? '').trim().toUpperCase();
 export const isSystemBlock = (name) => /^\*/.test(String(name || ''));
 const isXref = (b) => !!(b && (b.xref || b._xref || b.isXref || (b.flags & 4)));
 
-let seq = 0;
-/** Belgede kullanılmayan yeni nesne kimliği (editor 1e9, arrays 2e9, ops 3e9 aralıklarından ayrı) */
+/** Belgede kullanılmayan yeni nesne kimliği */
 export function allocId(doc) {
   let id;
-  do id = 5e9 + ++seq; while (doc?.items?.has(id));
+  do id = newItemId(); while (doc?.items?.has(id));
   return id;
 }
 
@@ -44,17 +46,17 @@ export function allocId(doc) {
  * Düzenlenebilir sayı metni: binlik ayırıcısız, dilin ondalık ayırıcısıyla ("12500,5"). Binlikli metin ("12.500")
  * düzenlenip geri okunduğunda parseNum tek noktayı ondalık sayar ve 12600 yerine 12,6 çıkardı.
  */
-export const editNum = (v, d = 4) => (Number.isFinite(+v) ? String(+(+v).toFixed(d)).replace('.', decimalSep()) : '');
+export const editNum = (v, d = 4) => (v != null && v !== '' && Number.isFinite(+v) ? String(+(+v).toFixed(d)).replace('.', decimalSep()) : '');
 
 // ---------------------------------------------------------------- blok tablosu
-/** Kullanıcıya gösterilecek bloklar (sistem / dış başvuru blokları hariç), ada göre sıralı */
+/** Kullanıcıya gösterilecek bloklar (sistem / dış başvuru blokları ve görünürlük durumundan türetilenler hariç), ada göre sıralı */
 export function userBlocks(doc) {
-  return [...doc.blocks.entries()].filter(([n, b]) => !isSystemBlock(n) && !isXref(b) && !b?._countTable)
+  return [...doc.blocks.entries()].filter(([n, b]) => !isSystemBlock(n) && !isXref(b) && !b?._countTable && !b?._derived)
     .map(([n]) => n).sort((a, b) => a.localeCompare(b, 'tr'));
 }
 
 /** Ad karşılaştırma anahtarı: büyük/küçük harf duyarsız (AutoCAD); Türkçe ı / İ, I / i ile karıştırılmaz ("KAPI" ≠ "kapı") */
-const nameKey = (s) => String(s ?? '').replace(/ı/g, '\uE001').replace(/İ/g, '\uE002').toUpperCase();
+export const nameKey = (s) => String(s ?? '').replace(/ı/g, '\uE001').replace(/İ/g, '\uE002').toUpperCase();
 /** Çizimdeki blok adı (birebir, yoksa büyük/küçük harf duyarsız eşleşen) ya da null */
 export function findBlockName(doc, name) {
   const n = String(name ?? '');
@@ -124,6 +126,7 @@ export function rebuildRefsAll(model, names, extra = null) {
  * @param {{id, before, after}[]} [changes]
  * @param {{onRestore?: (side:string) => void, model?: object, linked?: Map<object, any[]>}} [o]  model: model belgesi (doc
  *   pafta belgesiyse; tablolar ortaktır); linked: öteki alanların nesne değişiklikleri (belge → değişiklikler), aynı adıma bağlanır
+ * @returns {object|undefined} geri alma adımı (doc.commit gibi)
  */
 export function commitBlocks(doc, label, blockChanges, changes = [], o = {}) {
   const names = blockChanges.map((b) => b.name);
@@ -136,10 +139,12 @@ export function commitBlocks(doc, label, blockChanges, changes = [], o = {}) {
   };
   set('after');
   const per = new Map([...(o.linked || [])].filter(([d, ch]) => d !== doc && ch?.length));
-  if (per.size) { per.set(doc, changes); commitAcross(doc, per, label, hooks); }
-  else doc.commit(label, changes, blockChanges.length || o.onRestore ? hooks : null);
+  let op;
+  if (per.size) { per.set(doc, changes); op = commitAcross(doc, per, label, hooks).op; }
+  else op = doc.commit(label, changes, blockChanges.length || o.onRestore ? hooks : null);
   rebuild();
   doc.dirty = true; model.dirty = true;
+  return op;
 }
 
 // ---------------------------------------------------------------- BLOCK (diyalog)
@@ -148,7 +153,7 @@ export function blockProps(o = {}) {
   const p = {};
   if (o.description != null && String(o.description).trim()) p.description = String(o.description).trim().slice(0, 1000);
   const u = Number(o.units);
-  if (Number.isInteger(u) && u > 0 && u <= 20) p.units = u;
+  if (Number.isInteger(u) && u > 0 && u <= 24) p.units = u;
   if (o.explodable === false) p.explodable = false;
   if (o.scaleUniform) p.scaleUniform = true;
   if (o.annotative) p.annotative = true;
@@ -183,7 +188,7 @@ export function planBlock(doc, o) {
   const err = blockNameError(doc, name, { redefine: !!o.redefine });
   if (err) return { error: err };
   name = findBlockName(doc, name) ?? name; // "kapi" → var olan "KAPI" (yeniden tanımlama aynı anahtara yazılır)
-  const ids = (o.ids || []).filter((id) => doc.items.has(id));
+  const ids = (o.ids || []).filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT'); // pafta penceresi blok içinde olamaz;
   if (!ids.length) return { error: t('Nesne seçilmedi') };
   const base = Array.isArray(o.base) ? o.base : [0, 0];
   if (!Number.isFinite(base[0]) || !Number.isFinite(base[1])) return { error: t('Geçersiz baz noktası') };
@@ -193,11 +198,12 @@ export function planBlock(doc, o) {
     if (e.type === 'INSERT' && (e.name === name || blockContains(doc.blocks, e.name, name))) return { error: t('Seçimde "{name}" bloğunun kendisine başvuran ekleme var', { name }) };
   }
   const m = translate(-base[0], -base[1]);
-  const entities = ids.map((id) => { const e = clone(doc.items.get(id).e); freshIdentity(doc, e, { uid: true }); delete e._bedit; transformEntity(e, m); return e; });
+  const entities = ids.map((id) => { const e = clone(doc.items.get(id).e); freshIdentity(doc, e, { uid: true }); delete e._bedit; delete e._bjoin; delete e._bout; transformEntity(e, m); return e; });
+  if (o.annotative) paperDefinition(doc, entities, transformEntity); // açıklayıcı blok tanımı kâğıt mm'sindedir
   const before = doc.blocks.get(name) || null;
   // _vis (görünürlük durumları) ve sayım tablosu verisi eski nesne listesine aittir: yeni içerikle taşınmaz
   const def = { ...(before && o.redefine ? Object.fromEntries(Object.entries(before).filter(([k]) => !['_vis', '_countTable', '_countSig', 'entities', 'basePoint', 'description', 'units', 'explodable', 'scaleUniform', 'annotative'].includes(k))) : {}),
-    name, basePoint: { x: 0, y: 0, z: 0 }, entities, ...blockProps(o) };
+    name, basePoint: { x: 0, y: 0, z: 0 }, entities, ...blockProps(o.annotative && !doc.isPaper && o.units ? { ...o, units: 4 } : o) };
   const objects = o.objects || 'convert';
   const changes = [];
   let insert = null, insId = null;
@@ -207,6 +213,7 @@ export function planBlock(doc, o) {
       insertionPoint: { x: base[0], y: base[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
     const at = attribsFor(def, insert);
     if (at.length) insert.attribs = at;
+    annotateInsert(doc, insert, def);
     insId = (o.newId || (() => allocId(doc)))();
     changes.push({ id: insId, before: null, after: insert });
   }
@@ -216,6 +223,7 @@ export function planBlock(doc, o) {
 // ---------------------------------------------------------------- INSERT
 /** Ekleme dönüşümü: dünya ← blok (taban noktası ekleme noktasına) */
 export function insertMatrix(ins, blk) {
+  ins = flatInsert(ins);
   const bp = blk?.basePoint || { x: 0, y: 0 };
   const p = ins.insertionPoint || { x: 0, y: 0 };
   return mul(translate(p.x, p.y), mul(rotate(ins.rotation || 0), mul(scale(ins.xScale ?? 1, ins.yScale ?? 1), translate(-(bp.x || 0), -(bp.y || 0)))));
@@ -226,7 +234,8 @@ export function insertMatrix(ins, blk) {
  * @param {object} doc
  * @param {string} name
  * @param {{pt:number[], sx?:number, sy?:number, sz?:number, uniform?:boolean, rotation?:number (rad), explode?:boolean,
- *          unitScale?:boolean, values?:Object<string,string>, props?:object}} o
+ *          unitScale?:boolean, values?:Object<string,string>, props?:object,
+ *          base?:number[] (blok koordinatı), cols?, rows?, colSp?, rowSp? (MINSERT)}} o
  * @returns {{error?:string, entities?:object[], insert?:object, factor?:number, unitNote?:string}}
  */
 export function planInsert(doc, name, o = {}) {
@@ -239,7 +248,7 @@ export function planInsert(doc, name, o = {}) {
   let sz = Number.isFinite(o.sz) && o.sz !== 0 ? o.sz : sx;
   if (o.uniform || blk.scaleUniform) { sy = Math.sign(sy) * Math.abs(sx); sz = Math.abs(sx); }
   let factor = 1, unitNote = '';
-  const from = srcUnits(blk.units), to = dstUnits(doc.units); // Ü5.5: INSUNITSDEFSOURCE / INSUNITSDEFTARGET
+  const from = srcUnits(blk.units), to = annoBlock(doc, blk) ? 4 : dstUnits(doc.units); // açıklayıcı blok önce kâğıt mm'sine; // Ü5.5: INSUNITSDEFSOURCE / INSUNITSDEFTARGET
   if (o.unitScale !== false && from) {
     factor = unitFactor(from, to);
     if (unitUnconverted(from, to)) unitNote = t('Blok birimi çevrilemedi, ölçek ×1');
@@ -248,12 +257,18 @@ export function planInsert(doc, name, o = {}) {
   const insert = { type: 'INSERT', layer: '0', colorIndex: 256, lineType: '', isVisible: true, ...(o.props || {}), name,
     insertionPoint: { x: pt[0], y: pt[1], z: 0 }, xScale: sx, yScale: sy, zScale: sz, rotation: Number.isFinite(o.rotation) ? o.rotation : 0,
     columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
+  if (o.base) { // INSERT "Taban noktası": bloğun bu noktası (blok koordinatı) ekleme noktasına oturur
+    const q = apply(insertMatrix(insert, blk), o.base[0], o.base[1]);
+    insert.insertionPoint = { x: 2 * pt[0] - q[0], y: 2 * pt[1] - q[1], z: 0 };
+  }
+  if (o.cols > 1 || o.rows > 1) Object.assign(insert, { columnCount: o.cols || 1, rowCount: o.rows || 1, columnSpacing: o.colSp || 0, rowSpacing: o.rowSp || 0 }); // MINSERT
   const at = attribsFor(blk, insert);
   if (at.length) {
     const vals = o.values || {};
     for (const a of at) { const v = vals[a.tag] ?? vals[U(a.tag)]; if (v != null) a.text = String(v); }
     insert.attribs = at;
   }
+  annotateInsert(doc, insert, blk, factor); // açıklayıcı blok / öznitelik: geçerli ek açıklama ölçeğinde
   if (o.explode) {
     if (blk.explodable === false) return { error: t('"{name}" bloğu parçalanamaz olarak tanımlı', { name }) };
     const parts = explodeEntity(doc, insert); // görünür öznitelik değerleri çekirdekte yazıya (TEXT) çevrilir
@@ -417,6 +432,7 @@ export function syncChanges(doc, name, o = {}) {
     if (o.keepOrphans) { const tags = new Set(fresh.map((a) => U(a.tag))); for (const a of e.attribs || []) if (a && a.type !== 'ATTDEF' && !tags.has(ren.get(U(a.tag)) || U(a.tag))) fresh.push(clone(a)); }
     const after = { ...clone(e), attribs: fresh };
     if (!fresh.length) delete after.attribs;
+    syncAnnoAttribs(after, blk, blk.units ? unitFactor(blk.units, dstUnits(doc.units)) : 1);
     if (JSON.stringify(after.attribs || []) === JSON.stringify(e.attribs || [])) continue;
     out.push({ id, before: clone(e), after });
   }
@@ -488,7 +504,7 @@ export const blockDeps = (blocks, names) => {
     out.add(n);
     for (const e of blocks.get(n).entities || []) {
       if ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string') visit(e.name);
-      if ((e?.type === 'MULTILEADER' || e?.type === 'MLEADER') && e._ml) { visit(e._ml.ins?.name); visit(e._ml.block); }
+      for (const n of mlBlockRefs(e)) visit(n);
     }
   };
   for (const n of names) visit(n);

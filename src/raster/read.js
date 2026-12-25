@@ -50,8 +50,8 @@ const HAS = /\n[ \t]*(?:IMAGE|IMAGEDEF|WIPEOUT|RASTERVARIABLES)[ \t]*\r?\n/;
 export function scanDxfImages(text) {
   if (!text || !HAS.test(text)) return null;
   const ents = new Map(), defs = new Map(), dict = new Map();
-  let vars = null;
-  for (const [type, P] of records(text, ['IMAGEDEF', 'IMAGE', 'WIPEOUT', 'RASTERVARIABLES'])) {
+  let vars = null, wframe;
+  for (const [type, P] of records(text, ['IMAGEDEF', 'IMAGE', 'WIPEOUT', 'RASTERVARIABLES', 'WIPEOUTVARIABLES'])) {
     const h = handleOf(P); if (!h) continue;
     if (type === 'IMAGEDEF') {
       const o = { h0: h, path: '', w: 0, h: 0, px: 1, py: 1, loaded: 1, units: 0 };
@@ -60,6 +60,8 @@ export function scanDxfImages(text) {
         else if (c === 280) o.loaded = parseInt(v, 10) || 0; else if (c === 281) o.units = parseInt(v, 10) || 0;
       }
       defs.set(h, o);
+    } else if (type === 'WIPEOUTVARIABLES') {
+      for (const [c, v] of body(P, 'ACDBWIPEOUTVARIABLES')) if (c === 70) wframe = parseInt(v, 10) || 0;
     } else if (type === 'RASTERVARIABLES') {
       vars = { h };
       for (const [c, v] of body(P, 'ACDBRASTERVARIABLES')) { const n = parseInt(v, 10) || 0; if (c === 70) vars.frame = n; else if (c === 71) vars.quality = n; else if (c === 72) vars.units = n; }
@@ -82,25 +84,27 @@ export function scanDxfImages(text) {
       break;
     }
   }
-  return { ents, defs, dict, vars };
+  return { ents, defs, dict, vars, wframe };
 }
 
 /** LibreDWG belgesinden (dwg_free öncesi) aynı yapı; kırpma dizisi WASM belleğine sığmıyorsa okunmaz (null: dönüştürücününki silinir) */
 export function readDwgImages(lib, ptr, T, db) {
   const ents = new Map(), defs = new Map(), dict = new Map();
   let vars = null;
+  let wframe;
   const n = lib.dwg_get_num_objects(ptr), heap = lib.wasmInstance?.HEAPU8?.length || 256 * 1024 * 1024;
   for (let i = 0; i < n; i++) {
     try {
       const obj = lib.dwg_get_object(ptr, i);
       const ty = obj && lib.dwg_object_get_fixedtype(obj);
-      if (ty !== T.DWG_TYPE_IMAGE && ty !== T.DWG_TYPE_WIPEOUT && ty !== T.DWG_TYPE_IMAGEDEF && ty !== T.DWG_TYPE_RASTERVARIABLES) continue;
+      if (ty !== T.DWG_TYPE_IMAGE && ty !== T.DWG_TYPE_WIPEOUT && ty !== T.DWG_TYPE_IMAGEDEF && ty !== T.DWG_TYPE_RASTERVARIABLES && ty !== T.DWG_TYPE_WIPEOUTVARIABLES) continue;
       const ent = ty === T.DWG_TYPE_IMAGE || ty === T.DWG_TYPE_WIPEOUT;
       const tio = ent ? lib.dwg_object_to_entity_tio(obj) : lib.dwg_object_to_object_tio(obj);
       const hv = lib.dwg_object_get_handle_object(obj)?.value;
       const h = hv == null ? null : normH(Number(hv).toString(16));
       if (!tio || !h) continue;
       const g = (k) => { try { return lib.dwg_dynapi_entity_data(tio, k); } catch { return undefined; } };
+      if (ty === T.DWG_TYPE_WIPEOUTVARIABLES) { const v = g('display_frame'); if (v != null) wframe = Number(v) || 0; continue; }
       if (ent) {
         const cnt = Number(g('num_clip_verts')) || 0, p = g('clip_verts');
         const path = cnt > 0 && p && cnt * 16 <= heap ? (lib.dwg_ptr_to_point2d_array(p, cnt) || []).map((q) => ({ x: q.x, y: q.y })) : [];
@@ -118,13 +122,13 @@ export function readDwgImages(lib, ptr, T, db) {
   for (const d of D) for (const [k, h] of Object.entries(d?.entries || {})) if (up(k) === 'ACAD_IMAGE_DICT') dh = normH(h);
   const dd = dh && D.find((d) => normH(d?.handle) === dh);
   for (const [k, h] of Object.entries(dd?.entries || {})) { const n2 = normH(h); if (n2) dict.set(n2, k); }
-  return { ents, defs, dict, vars };
+  return { ents, defs, dict, vars, wframe };
 }
 
 /** Okunan bilgiyi dönüştürücünün varlıklarına işle. Dönüş: ayrıştırıcı çıktısının 'raster' alanı */
 export function applyImages(db, info) {
   if (!info) return null;
-  const { ents, defs, dict, vars } = info;
+  const { ents, defs, dict, vars, wframe } = info;
   const keyOf = (d) => dict.get(d.h0) || stemOf(d.path) || 'IMAGE';
   const one = (e) => {
     if (!e || (e.type !== 'IMAGE' && e.type !== 'WIPEOUT')) return;
@@ -132,13 +136,14 @@ export function applyImages(db, info) {
     if (!o) { if (e.type === 'IMAGE') { e.clippingBoundaryPath = []; e.countBoundaryPoints = 0; e.clipping = 0; } return; }
     e.clippingBoundaryPath = o.path; e.countBoundaryPoints = o.path.length; e.clippingBoundaryType = o.type; e.clipMode = o.mode;
     if (o.clipping !== undefined) e.clipping = o.clipping;
+    if (e.type === 'WIPEOUT' && wframe === 0) e._frame = false; // WIPEOUTFRAME = 0: maskenin çerçevesi çizilmez
     if (e.type !== 'IMAGE') return;
     const d = o.def && defs.get(o.def);
     if (d) e._idef = { key: keyOf(d), ...d };
     if (o.react) e.imageDefReactorHandle = o.react;
   };
   for (const e of db.entities || []) one(e);
-  for (const b of db.tables?.BLOCK_RECORD?.entries || []) for (const e of b?.entities || []) one(e);
+  for (const b of db.tables?.BLOCK_RECORD?.entries || []) for (const e of b?.entities || []) { one(e); if (e?.type === 'WIPEOUT' && /^\*D/i.test(b.name || '')) e._frame = false; } // ölçü yazısının zemini çerçevesizdir
   const used = new Set([...ents.values()].map((o) => o.def));
   return { vars, unused: [...defs.values()].filter((d) => !used.has(d.h0)).map((d) => ({ key: keyOf(d), ...d })) };
 }

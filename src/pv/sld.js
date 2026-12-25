@@ -4,9 +4,11 @@
 // blokları belgeye ekleyen ve nesneleri tek geri alma adımında çizen taraf src/ext/pvelec.js'dir (GESSLD).
 // Kablo tipleri / kesitleri ve koruma cihazları GESDC sonucundan (src/pv/elecdesign.js analyzePvElec), düzen STRING'den gelir.
 // Semboller: src/symbols.js (VC_FV_*, VC_SAYAC_CIFT, VC_SEBEKE; mevcut VC_SIGORTA, VC_PARAFUDR, VC_MCB, VC_TRAFO, VC_TOPRAKLAMA).
-import { cableLabel, fmtTR as f } from './dccable.js';
+import { cableLabelOut as cableLabel, fmtOut as f } from './dccable.js';
+import { elecWorst } from './elecdesign.js';
 
 import { tOut, t } from '../i18n.js';
+import { pctOut } from '../i18nout.js';
 export const SLD_LAYERS = Object.freeze({ sym: 'FV-TEKHAT', wire: 'FV-TEKHAT-HAT', text: 'FV-TEKHAT-YAZI' });
 export const SLD_LAYER_COLORS = Object.freeze({ 'FV-TEKHAT': '#ffff00', 'FV-TEKHAT-HAT': '#ffffff', 'FV-TEKHAT-YAZI': '#00ffff' });
 export const SLD_BLOCKS = Object.freeze({
@@ -62,6 +64,8 @@ export function buildPvSld(res, o = {}) {
     main: -14.7, mainSpd: -14.7, meter: -16.4, trafo: -18.3, grid: -20.3 };
   const hasTrafo = cfg.ac?.connection === 'OG';
   if (!hasTrafo) Y.grid = -18.3;
+  // birden çok evirici: evirici SPD'sinin toprağı ortak baranın üstünde kalsın
+  if (drawInv > 1) for (const k of ['bus', 'main', 'mainSpd', 'meter', 'trafo', 'grid']) Y[k] -= 1;
 
   // başlık
   const T = res.totals || {};
@@ -83,11 +87,11 @@ export function buildPvSld(res, o = {}) {
       let y = Y.str - 0.5;
       const yFuseTop = g.fuse?.provided ? Y.fuse + 0.5 : g.combinerUsed ? Y.box + 0.5 : Y.spd;
       ln(x, y, x, yFuseTop);
-      lines(x + 0.2, (y + yFuseTop) / 2 + 0.15, [sc?.S ? `${cableLabel(sc.S)}, ${f(sc.L, 0)} m` : 'string kablosu ?', sc?.drop?.pct != null ? `ΔU %${f(sc.drop.pct)}` : null]);
+      lines(x + 0.2, (y + yFuseTop) / 2 + 0.15, [sc?.S ? `${cableLabel(sc.S)}, ${f(sc.L, 0)} m` : tOut('string kablosu ?'), sc?.drop?.pct != null ? `ΔU ${pctOut(f(sc.drop.pct))}` : null]);
       y = yFuseTop;
       if (g.fuse?.provided) {
         ins('fuse', x, Y.fuse);
-        lines(x + 0.35, Y.fuse + 0.1, [`gPV ${g.fuse.In != null ? f(g.fuse.In, 0) + ' A' : '? A'} × ${g.fuse.poles} kutup`, `Un ≥ ${f(g.fuse.UnReq, 0)} V`]);
+        lines(x + 0.35, Y.fuse + 0.1, [`gPV ${g.fuse.In != null ? f(g.fuse.In, 0) + ' A' : '? A'} × ${tOut('{n} kutup', { n: g.fuse.poles })}`, `Un ≥ ${f(g.fuse.UnReq, 0)} V`]);
         y = Y.fuse - 0.5;
         const next = g.combinerUsed ? Y.box + 0.5 : Y.spd;
         ln(x, y, x, next); y = next;
@@ -98,7 +102,7 @@ export function buildPvSld(res, o = {}) {
         y = Y.box - 0.5;
         ln(x, y, x, Y.spd); y = Y.spd;
         const mc = g.mainCable;
-        if (mc?.S) lines(x + 0.2, (Y.box - 0.5 + Y.spd) / 2 + 0.1, [`${cableLabel(mc.S)}, ${f(mc.L, 0)} m`, mc.drop?.pct != null ? `ΔU %${f(mc.drop.pct)}` : null, g.sub?.provided ? tOut('alt dizi koruması {In} A', { In: f(g.sub.In, 0) }) : null]);
+        if (mc?.S) lines(x + 0.2, (Y.box - 0.5 + Y.spd) / 2 + 0.1, [`${cableLabel(mc.S)}, ${f(mc.L, 0)} m`, mc.drop?.pct != null ? `ΔU ${pctOut(f(mc.drop.pct))}` : null, g.sub?.provided ? tOut('alt dizi koruması {In} A', { In: f(g.sub.In, 0) }) : null]);
       }
       // DC SPD dalı
       const sp = cfg.spd?.dc;
@@ -109,7 +113,7 @@ export function buildPvSld(res, o = {}) {
       // DC yük ayırıcı
       ln(x, Y.spd, x, Y.sw + 0.5);
       ins('dcsw', x, Y.sw);
-      lines(x + 0.45, Y.sw + 0.1, [tOut('DC yük ayırıcı{v}', { v: cfg.sw?.integrated !== false ? tOut(' (evirici içi)') : '' }), `Ue ≥ ${f(g.sw?.UeReq, 0)} V, Ie ≥ ${f(g.sw?.IeReq, 1)} A`]);
+      lines(x + 0.2, Y.sw - 0.62, [tOut('DC yük ayırıcı{v}', { v: cfg.sw?.integrated !== false ? tOut(' (evirici içi)') : '' }), `Ue ≥ ${f(g.sw?.UeReq, 0)} V, Ie ≥ ${f(g.sw?.IeReq, 1)} A`]);
       ln(x, Y.sw - 0.5, x, Y.coll);
       ln(x, Y.coll, xInv, Y.coll);
     });
@@ -118,12 +122,13 @@ export function buildPvSld(res, o = {}) {
     lines(xInv + 0.6, Y.inv + 0.2, [tOut('Evirici {v}', { v: drawInv < nInv ? tOut('× {nInv} (özdeş)', { nInv }) : k + 1 }), `${f((inv.Pac_nom_W ?? 0) / 1000, 1)} kW AC, ${inv.nMppt || 1} MPPT`, inv.Vdc_max_V ? `Udc,maks ${f(inv.Vdc_max_V, 0)} V` : null]);
     // AC çıkışı
     ln(xInv, Y.inv - 0.5, xInv, Y.brk + 0.5);
-    lines(xInv + 0.2, (Y.inv - 0.5 + Y.brk + 0.5) / 2 + 0.1, [`${ac.label || 'AC kablosu ?'}${ac.L != null ? `, ${f(ac.L, 0)} m` : ''}`, ac.vd != null ? `ΔU %${f(ac.vd)}` : null]);
+    lines(xInv + 0.2, (Y.inv - 0.5 + Y.brk + 0.5) / 2 + 0.1, [`${ac.label || tOut('AC kablosu ?')}${ac.L != null ? `, ${f(ac.L, 0)} m` : ''}`, ac.vd != null ? `ΔU ${pctOut(f(ac.vd))}` : null]);
     ins('brk', xInv, Y.brk);
     lines(xInv + 0.35, Y.brk + 0.1, [`${ac.In != null ? f(ac.In, 0) + ' A' : '? A'} ${ac.ph === 1 ? '2P' : '4P'}`, ac.Iac != null ? `Ib ${f(ac.Iac, 1)} A` : null]);
     if (cfg.ac?.spdInv || ac.spd?.needInv) {
       ln(xInv, Y.brk - 0.7, xInv - 1.1, Y.brk - 0.7);
       ins('spd', xInv - 1.1, Y.brk - 1.2);
+      ins('earth', xInv - 1.1, Y.brk - 2.1);
       tx(xInv - 2.9, Y.brk - 1.1, tOut('AC SPD Tip {type}{v}', { type: cfg.ac?.spdInv?.type || '2', v: cfg.ac?.spdInv ? '' : tOut(' (öngörülmeli)') }), th);
     }
     ln(xInv, Y.brk - 0.5, xInv, Y.bus);
@@ -132,7 +137,7 @@ export function buildPvSld(res, o = {}) {
   const xs = invCenters;
   const xMid = (xs[0] + xs[xs.length - 1]) / 2;
   ln(Math.min(...xs) - 0.6, Y.bus, Math.max(...xs) + 0.6, Y.bus);
-  tx(Math.max(...xs) + 0.9, Y.bus - 0.05, tOut('FV AC dağıtım panosu · {v}', { v: ac.ph === 1 ? '230 V' : `${f(ac.U ?? 400, 0)} V 3F` }), th);
+  tx(Math.max(...xs) + 0.9, Y.bus - 0.05, tOut('FV AC dağıtım panosu · {v}', { v: ac.ph === 1 ? `${f(ac.U0 ?? 230, 0)} V` : `${f(ac.U ?? 400, 0)} V 3F` }), th);
   ln(xMid, Y.bus, xMid, Y.main + 0.5);
   ins('brk', xMid, Y.main);
   lines(xMid + 0.35, Y.main + 0.1, [tOut('Ana kesici {v}', { v: ac.mainIn != null ? f(ac.mainIn, 0) + ' A' : '? A' }), ac.Itot != null ? `ΣI ${f(ac.Itot, 1)} A` : null]);
@@ -156,7 +161,7 @@ export function buildPvSld(res, o = {}) {
   // not
   lines(0, Y.grid - 1.4, [
     tOut('Kablo kesitleri ve koruma değerleri GESDC hesabından (IEC 62548-1:2023, IEC 60364-7-712, IEC 61643-32 esaslı ön tasarım); madde numaraları ve kablo verisi doğrulanmalıdır.'),
-    tOut('Oluşturan: VoltCAD GESSLD · {v}', { v: res.ok ? tOut('denetimler uygun') : tOut('UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC') }),
+    tOut('Oluşturan: VoltCAD GESSLD · {v}', { v: res.ok ? (elecWorst(res) === 'ok' || elecWorst(res) === 'info' ? tOut('denetimler uygun') : tOut('denetimler uygun — UYARILARLA (GESDC): {v}', { v: [...new Set(res.checks.filter((k) => k.ok === false && k.severity === 'warning').map((k) => k.code))].join(', ') })) : res.ok == null ? tOut('denetim EKSİK — uygunluk kontrol edilemedi (GESDC)') : tOut('UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC') }),
   ]);
   return { ents, blocks: [...blocks], bbox: { x0: bx0, y0: by0, x1: bx1, y1: by1 }, counts };
 }

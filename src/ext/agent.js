@@ -16,6 +16,7 @@ import {
   agentToolRegistry, agentPrivacy, agentProviders, registry, setSysvar, getSysvar, onActiveDoc,
 } from '../ext-api.js';
 import { t, tn, getLang, langInfo, fmtNum, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { createProposalStore } from '../agent/proposals.js';
 import { summarizeDrawing, makeDocView } from '../agent/context.js';
 import { buildSystemPrompt, buildContextText } from '../agent/prompt-tr.js';
@@ -23,6 +24,7 @@ import { makeVarAdapter } from '../ops.js';
 import { tess, newTessPass, primsBBox, I } from '../geometry.js';
 import { createAgentSession, createCostMeter, normalizePricing, normCurrency, isBusy } from '../ui/agent-panel.js';
 import { proposalCard, proposalDiff, previewEntities, unionBounds, formatValue } from '../ui/agent-proposal.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
 const KEY = 'voltcad.agent.ui';
@@ -154,7 +156,7 @@ function overlayData() {
 }
 function strokePrims(ctx, r, prims) {
   const path = new Path2D();
-  for (const p of prims || []) {
+  for (const p of forView(prims, r)) {
     const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
     for (const g of rings) {
       if (!g || g.length < 2) continue;
@@ -252,12 +254,12 @@ function fieldTable(h, fields, more) {
       h('td', { style: cell }, h('code', {}, f.key)),
       h('td', { style: cell + ';color:var(--danger, #e5484d)' }, formatValue(f.before)),
       h('td', { style: cell }, '→'),
-      h('td', { style: cell + ';color:#2fbf71' }, formatValue(f.after)))),
+      h('td', { style: cell + ';color:var(--ok)' }, formatValue(f.after)))),
     more ? h('tr', {}, h('td', { colspan: 4, class: 'muted', style: cell }, tn('… ve {n} alan daha', '… ve {n} alan daha', more))) : null));
 }
 
 const KIND_MARK = { add: '+', mod: '~', del: '−', layer: 'K', block: 'B', setvar: '$', order: '↕' };
-const KIND_COLOR = { add: '#2fbf71', mod: '#ff9f1c', del: '#e5484d' };
+const KIND_COLOR = { add: 'var(--ok)', mod: 'var(--warn)', del: 'var(--danger)' };
 
 function proposalView(h, p) {
   const doc = getDoc();
@@ -295,7 +297,7 @@ function entryView(h, e) {
     case 'tool': return h('div', { class: 'muted', style: 'font-size:11px;margin:2px 0' },
       `${e.status === 'running' ? '⏳' : e.status === 'error' ? '✗' : '✓'} ${t('Araç')}: ${e.name}${e.status === 'error' && e.result ? ' — ' + e.result.slice(0, 160) : ''}`);
     case 'proposal': { const p = proposals.get(e.id); return p ? proposalView(h, p) : null; }
-    case 'notice': return h('div', { style: `font-size:11px;margin:4px 0;${e.level === 'error' ? 'color:var(--danger, #e5484d)' : e.level === 'warn' ? 'color:#c98a00' : ''}` }, e.text);
+    case 'notice': return h('div', { style: `font-size:11px;margin:4px 0;${e.level === 'error' ? 'color:var(--danger, #e5484d)' : e.level === 'warn' ? 'color:var(--warn)' : ''}` }, e.text);
     default: return null;
   }
 }
@@ -409,6 +411,8 @@ function settingsDialog() {
           if (pr.errors.length) { err.textContent = pr.errors.join(' · '); return; }
           const cur = normCurrency(costCur.value);
           if (!cur) { err.textContent = t('Para birimi üç harfli ISO kodu (TRY, USD, EUR…) ya da ₺ $ € £ olmalı'); return; }
+          const bos = [[runTok, t('İstek başına token bütçesi')], [sesTok, t('Oturum token sınırı')], [turns, t('Tur sınırı')], [costAmt, t('Oturum harcama sınırı')]].find(([el]) => sayi(el.value) == null);
+          if (bos) { err.textContent = t('{alan}: değer girin (boş bırakılan sınır "sınırsız" sayılmaz)', { alan: bos[1] }); return; }
           const amt = Number(costAmt.value) || 0;
           saveUiSettings({ pricing: pr.items, maxRunTokens: Number(runTok.value) || 0, maxSessionTokens: Number(sesTok.value) || 0, maxTurns: Number(turns.value) || DEFAULT_SETTINGS.maxTurns, maxCost: { amount: amt, currency: cur } });
           if (amt > 0 && !pr.items.some((r) => r.currency === cur)) toast(t('Harcama sınırının para birimi ({cur}) ücret tablosunda yok; bu sınır işlemez.', { cur }), true);

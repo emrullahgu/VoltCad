@@ -1,7 +1,7 @@
 // Canlı metraj + maliyet: pano bazında miktarlar, eşleştirme, maliyet bağıntıları, dağıtım, CSV, durum ve rapor bölümü
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { projectBoq } from '../src/boq.js';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
@@ -12,8 +12,8 @@ import { registry, setHost } from '../src/ext-api.js';
 const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `beklenen ${b}, bulunan ${a}`);
 
 function project() {
-  const a = newPanel(); a.name = 'ADP';
-  const b = newPanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
+  const a = examplePanel(); a.name = 'ADP';
+  const b = examplePanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
   return [a, b];
 }
 function drawing() {

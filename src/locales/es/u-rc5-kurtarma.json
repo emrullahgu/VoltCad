@@ -1,0 +1,4 @@
+{
+  "Kurtarma kayıtları açılamadı ve otomatik kurtarma bu oturumda kapalı. Önceki oturumdan kaydedilmemiş çiziminiz varsa silinmedi; programı kapatıp yeniden açınca kurtarılabilir. Bu oturumda çizimlerinizi sık sık kaydedin.": "No se pudieron abrir los datos de recuperación y la recuperación automática está desactivada en esta sesión. Los dibujos sin guardar de la sesión anterior no se han eliminado; es posible que se puedan recuperar al cerrar y reiniciar el programa. Guarde sus dibujos con frecuencia en esta sesión.",
+  "Kurtarma kayıtlarına henüz ulaşılamıyor, yeniden deneniyor. Kaydedilmemiş çiziminiz varsa birazdan sorulacak.": "Aún no se puede acceder a los datos de recuperación; se está reintentando. Si hay un dibujo sin guardar, se le preguntará en breve."
+}

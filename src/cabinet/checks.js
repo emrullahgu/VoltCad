@@ -17,7 +17,7 @@ const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return isFinite(x) && x > 0 ? x : null; };
 const r1 = (v) => Math.round(v * 10) / 10;
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /** Varsayılanlar (proje kabulü; arayüzden ve pano ayarlarından değiştirilir) */
 export const CHECK_DEFAULTS = Object.freeze({

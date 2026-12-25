@@ -11,6 +11,7 @@
 // (registerNativeHook); altlık nesneleri çizimdedir, _ifc etiketi DXF 2004'te VOLTCAD XDATA'sında (registerXdataField).
 // 3B referans modeli registerView3dProvider (kernel3d) ile collect3D'ye verilir (seçilemez, düzenlenemez; IFC-3B katmanı
 // kapalıysa gizlenir). Mahaller registerRoomProvider ile getRooms'a verilir (src/light/room.js değişmez).
+import { newItemId } from '../itemid.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerFileImporter, registerNativeHook, registerXdataField, registerSysvar, getSysvar,
   registerView3dProvider, registerRoomProvider, registerIfcSource, getHost,
@@ -21,6 +22,7 @@ import { underlayEntities, underlayLayers, encodeIfcTag, decodeIfcTag, fmtTr } f
 import { roomsFromSummary, areaCheck } from '../ifc/spaces.js';
 import { sampleIfc } from '../ifc/sample.js';
 import { t, tn } from '../i18n.js';
+import { girilen } from '../karar.js';
 
 export const LAYER_3D = 'IFC-3B';
 const CUT_CATS_DEFAULT = Object.entries(CATEGORIES).filter(([, c]) => c.cut).map(([k]) => k);
@@ -41,7 +43,6 @@ let client = null;
 const getClient = () => client || (client = createIfcClient());
 /** Oturum ağları: model kimliği → {meshes, origin} (dosyadan yüklenmişse) */
 const MESH = new Map();
-let seq = 0;
 let idSeq = 0;
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
@@ -150,6 +151,8 @@ export async function loadIfc(name, bytes, { reuse = null, onProgress = null, H 
     S.models.push(m);
   }
   if (!doc.layers?.has?.(LAYER_3D)) doc.addLayer?.(LAYER_3D, '#b0b0b0', { locked: true });
+  doc.dirty = true; // model kaydı çizimle saklanır: kat kesiti alınmasa da kapatırken sorulur
+  H?.updateTitle?.();
   for (const w of res.warnings || []) say(`IFC: ${w}`, true);
   return m;
 }
@@ -188,7 +191,7 @@ export async function cutStorey(m, { storey, z = null, cats = CUT_CATS_DEFAULT, 
   return { ents: ents.length, counts, warnings, z: zc, open: cut.open, storey: st };
 }
 
-function allocId(doc) { let id; do id = 7.3e9 + ++seq; while (doc.items.has(id)); return id; }
+function allocId(doc) { let id; do id = newItemId(); while (doc.items.has(id)); return id; }
 
 /**
  * Modeli ve altlığını kaldırır: altlık silme ve model kaydı tek geri alma adımıdır (commit kancaları kaydı geri koyar /
@@ -214,7 +217,7 @@ export function removeModel(m, { H = getHost() } = {}) {
 
 // ---------------------------------------------------------------- arayüz
 
-const fmtN = (v, d = 0) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 function pickFile() {
   const desk = typeof window !== 'undefined' ? window.desktop : null;
   if (desk?.openFile) return desk.openFile([{ name: t('IFC modeli'), extensions: ['ifc'] }]).then((f) => (f ? { name: f.name, data: new Uint8Array(f.data) } : null));
@@ -273,7 +276,9 @@ export function storeyDialog(m, H = getHost()) {
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
-          resolve({ storey: sel.value, h: +zIn.value, cats: checks.filter((x) => x.cb.checked).map((x) => x.key), onlyStorey: only.checked, labels: labels.checked, rooms: rooms.checked, show3d: show3d.checked, place: place.value });
+          const z = girilen(zIn, getSysvar('IFCKESITKOT', 1.0), H.toast);
+          if (z == null) return;
+          resolve({ storey: sel.value, h: z, cats: checks.filter((x) => x.cb.checked).map((x) => x.key), onlyStorey: only.checked, labels: labels.checked, rooms: rooms.checked, show3d: show3d.checked, place: place.value });
           close();
         } }, t('Kesiti çiz'))));
   });
@@ -314,7 +319,7 @@ function pickModel(H, title) {
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     const sel = h('select', {}, ...S.models.map((m, i) => h('option', { value: m.id, selected: i === 0 }, tn('{name} ({schema}, {n} kat)', m.summary.storeys.length, { name: m.name, schema: m.summary.schema }))));
-    f.append(h('h2', {}, title), h('label', {}, 'Model', sel), h('div', { class: 'actions' },
+    f.append(h('h2', {}, title), h('label', {}, t('Model'), sel), h('div', { class: 'actions' },
       h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
       h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(S.models.find((m) => m.id === sel.value) || null); close(); } }, t('Seç'))));
   });

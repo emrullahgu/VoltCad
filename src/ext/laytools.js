@@ -8,7 +8,8 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerInit, getHost, getSysvar, setSysvar, registerDocState } from '../ext-api.js';
 import { t, tn, tc } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
-import { wcmatch } from '../ops.js';
+import { wcmatch, namesMatching } from '../layerstates.js';
+import { layerNamed } from '../props/current.js';
 import { pickMany, pickPreview, hitAt, rawPoint } from '../props/picker.js';
 import {
   layerEdits, commitLayerEdits, isolateEdits, unisolateEdits, moveToLayer, layerRemovable, removeLayers, countByLayer, walkEdits, walkView, setWalkView, lockFade,
@@ -97,6 +98,7 @@ function setCurrent(ed, name) {
   const L = ed.doc.layers.get(name);
   if (!L) return;
   if (L.frozen) { say(ed, t('Donmuş katman geçerli yapılamaz.'), true); return; }
+  if (name.includes('|')) { say(ed, t('Dış referans katmanı geçerli yapılamaz: {name}', { name }), true); return; }
   if (!commitLayerEdits(env(ed), t('Geçerli katman: {name}', { name }), [], name)) { say(ed, t('"{name}" zaten geçerli katman.', { name })); return; }
   say(ed, t('"{name}" artık geçerli katman.', { name }));
 }
@@ -117,7 +119,7 @@ export function isolate(ed, ids) {
   const e = env(ed), keep = new Set(ids.map((id) => ed.doc.items.get(id)?.e.layer).filter(Boolean));
   if (!keep.size) return false;
   const edits = isolateEdits(ed.doc, keep, prefs.iso);
-  const cur = keep.has(ed.currentLayer) ? ed.currentLayer : [...keep][0]; // geçerli katman yalıtılanlardan biri olur
+  const cur = keep.has(ed.currentLayer) ? ed.currentLayer : [...keep].find((n) => !n.includes('|')) ?? [...keep][0]; // geçerli katman yalıtılanlardan biri olur (varsa dış referansa bağlı olmayan)
   const ok = commitLayerEdits(e, t('Katman yalıt'), edits, cur);
   if (edits.length) saveIso(e.model, edits);
   say(ed, keep.size === 1 ? t('"{name}" katmanı yalıtıldı.', { name: [...keep][0] }) : tn('{n} katman yalıtıldı.', keep.size));
@@ -231,7 +233,7 @@ function askNames(ed, z, o, done) {
   prompt(ed, z, o.multi ? t('Katman adlarını girin (virgülle, * ? joker)') : t('Katman adını girin'), {
     title: o.title, inputKind: 'string', or: false, spaces: true, onEnter: () => { done([]); return true; },
     onValue: (s) => {
-      const v = sorted(ed.doc).filter((n) => (o.multi ? wcmatch(n, s.trim()) : n.toLocaleUpperCase('tr') === s.trim().toLocaleUpperCase('tr')));
+      const one = o.multi ? null : layerNamed(ed.doc, s), v = o.multi ? namesMatching(sorted(ed.doc), s) : one == null ? [] : [one];
       const ok = v.filter((n) => !o.blocked?.(n));
       if (!ok.length) say(ed, v.length ? o.blocked(v[0]) : t('Eşleşen katman yok: {p}', { p: s }), true);
       done(ok); return true;

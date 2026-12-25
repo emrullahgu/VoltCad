@@ -1,12 +1,15 @@
 // Ü3.6 — Özellikler paleti (PROPERTIES, Ctrl+1): AutoCAD kategorileri, tür listesi, *FARKLI*, düzenlenebilir geometri.
 // Saf mantık: src/props/{common,registry,model}.js · denetimler: src/props/ui.js · belge: docs/features/ozellikler.md
-import { registerSysvar, registerPropsPalette, registerXdataField, registerDxfFinalizer, registry, propsSections, getHost } from '../ext-api.js';
+import { registerSysvar, registerPropsPalette, registerXdataField, registerDxfFinalizer, registerDxfHeaderHook, registry, propsSections, getHost } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { propsModel, applyField } from '../props/model.js';
 import { editorCtx } from '../props/registry.js';
-import { fieldControl, numText, VARIES } from '../props/ui.js';
+import { fieldControl, numText, unitText, VARIES } from '../props/ui.js';
+import { unitsOf, areaText, UNIT_NAMES } from '../units.js';
 import { colorText, colorOk, currentVar, parseTrans, transOk, lwFromCel, celFromLw, LW_OPTIONS, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from '../props/common.js';
-import { celFinalize } from '../props/dxfcel.js';
+import '../props/annotprops.js'; // R6: çoklu kılavuz, kılavuz, çoklu çizgi, maske alanları
+import { celFinalize, currentHeaderVars } from '../props/dxfcel.js';
+import { pickCurrent } from '../props/current.js';
 import { SYSVARS, toNumber } from '../sysvars.js';
 import { LW_TABLE } from '../geometry.js';
 
@@ -19,17 +22,20 @@ const cel = (k, spec) => registerSysvar(k, {
 cel('CELTYPE', { type: 'string', desc: t('Yeni nesnelerin çizgi tipi'), normalize: (v) => {
   const s = String(v ?? '').trim().toUpperCase(), d = getHost()?.modelDoc;
   if (!s || (d && ![BYLAYER, BYBLOCK, 'CONTINUOUS'].includes(s) && !d.ltypes.has(s))) throw new Error(t('Çizgi tipi yüklü değil: {lt}', { lt: s }));
+  if (s.includes('|')) throw new Error(t('Dış referansın çizgi tipi geçerli yapılamaz: {lt}', { lt: s }));
   return s;
 } });
 cel('CELTSCALE', { type: 'real', desc: t('Yeni nesnelerin çizgi tipi ölçeği'), normalize: (v) => { const n = toNumber(v); if (!(n > 0 && Number.isFinite(n))) throw new Error(t('CELTSCALE sıfırdan büyük olmalı')); return n; } });
 cel('CELWEIGHT', { type: 'int', desc: t('Yeni nesnelerin çizgi kalınlığı (mm/100; -1 ByLayer, -2 ByBlock, -3 varsayılan)'), normalize: (v) => { const n = toNumber(v); if (![-1, -2, -3, ...LW_TABLE].includes(n)) throw new Error(t('CELWEIGHT: -1, -2, -3 ya da {list}', { list: LW_TABLE.join(', ') })); return n; } });
 cel('CETRANSPARENCY', { type: 'string', desc: t('Yeni nesnelerin saydamlığı (ByLayer, ByBlock ya da 0–90)'), normalize: (v) => { const p = parseTrans(v); if (p == null) throw new Error(t('CETRANSPARENCY: ByLayer, ByBlock ya da 0–90')); return String(p); } });
 registerDxfFinalizer(celFinalize);
-// Nesne saydamlığı DXF'te VOLTCAD XDATA'sıyla gidip gelir (yazıcı 440 grup kodunu henüz yazmıyor)
+registerDxfHeaderHook(currentHeaderVars);
+// Nesne saydamlığı DXF'te VOLTCAD XDATA'sıyla gidip gelir (440'a ek olarak: eski VoltCAD dosyaları)
 registerXdataField({
   key: 'transp', label: t('Saydamlık'),
   get: (e) => (e.transparencyType === 3 && e.transparency < 255 ? String(e.transparency) : e.transparencyType === 1 ? 'B' : ''),
   set: (e, v) => {
+    if (e.transparencyType) return; // r6: kaydın kendi 440 değeri günceldir; XDATA yalnız 440 yazılmamış eski dosya için
     if (v === 'B') { e.transparencyType = 1; e.transparency = 0; return; }
     const n = Number(v);
     if (Number.isInteger(n) && n >= 0 && n <= 255) { e.transparencyType = 3; e.transparency = n; }
@@ -52,10 +58,10 @@ function roText(H, def, f) {
   if (def.kind === 'color') return colorText(v);
   if (def.kind === 'enum' || def.kind === 'lw') return (def.opts?.(null, null) || []).find(([k]) => k === v)?.[1] ?? String(v);
   if (typeof v !== 'number') return String(v ?? '');
-  const u = def.unit === 'A' ? H.editor.unitName() : '';
-  return numText(v) + (u ? ` ${u}²` : '');
+  if (def.unit === 'V') { const u = H.editor.unitName(); return numText(v) + (u ? ` ${u}³` : ''); }
+  return def.unit === 'A' ? areaText(H.editor.doc, v) : unitText(def, v, H.editor.doc);
 }
-const labelOf = (def) => (def.unit === 'deg' ? `${def.label} (°)` : def.label);
+const labelOf = (def) => (def.unit === 'deg' && unitsOf(getHost()?.editor?.doc).aunits === 0 ? `${def.label} (°)` : def.label);
 
 function category(h, key, title, rows) {
   const d = h('details', { class: 'props-cat', open: !pal.closed.has(key) }, h('summary', { class: 'section-title' }, title), h('div', { class: 'prop-grid' }, ...rows.flat()));
@@ -73,6 +79,34 @@ function navControl(H, def, f, ent, redraw) {
   return h('div', { class: 'row props-nav' }, step(-1, '◀', t('Önceki köşe')), inp, step(1, '▶', t('Sonraki köşe')), h('span', { class: 'muted' }, `/ ${n}`));
 }
 
+/**
+ * Çizim boyutu metni. Büyük çizimde sınır hesabı (200 bin nesnede ~200 ms) her düzenlemede ve her Esc'te yapılmaz:
+ * çizim değişmediyse son sonuç, değiştiyse o an eski değer görünür ve düzenleme durunca (400 ms) yenilenir.
+ */
+const SIZE_LAZY = 20000, sizes = new WeakMap(); // belge → {key, text, timer}
+const textOf = (ext, fmt) => (ext ? `${fmt(ext[2] - ext[0], 1)} × ${fmt(ext[3] - ext[1], 1)}` : null);
+function sizeKey(doc) {
+  let s = `${doc.grid?.ver}|${doc.items.size}|${doc.layers.walk ? [...doc.layers.walk].join() : ''}|${JSON.stringify(doc.annoscale ?? null)}|`;
+  for (const [n, L] of doc.layers) if (L.off || L.frozen) s += `${n}\u0001`;
+  return s;
+}
+export function sizeText(doc, fmt) {
+  if (doc.items.size < SIZE_LAZY) return textOf(doc.extents(), fmt);
+  const key = sizeKey(doc), c = sizes.get(doc);
+  if (c && c.grid === doc.grid && c.key === key) return c.text;
+  if (!c || c.grid !== doc.grid) { sizes.set(doc, { grid: doc.grid, key, text: textOf(doc.extents(), fmt), timer: 0 }); return sizes.get(doc).text; } // yeni açılan çizim
+  clearTimeout(c.timer);
+  c.timer = setTimeout(() => {
+    const was = c.text;
+    Object.assign(c, { key: sizeKey(doc), text: textOf(doc.extents(), fmt) });
+    const H = getHost();
+    if (c.text === was || H?.editor.doc !== doc || H.editor.sel.size) return;
+    const el = H.$('#tab-props')?.querySelector('[data-size]');
+    if (el && c.text != null) el.textContent = c.text; else renderPalette(H.$('#tab-props'));
+  }, 400);
+  return c.text;
+}
+
 const UNITS = [[4, 'mm'], [5, 'cm'], [6, 'm'], [1, t('inç')], [0, t('birimsiz')]];
 /** Seçim yokken: yeni nesnelerin özellikleri + görünüm + çizim bilgisi (AutoCAD: "Seçim yok") */
 function emptyPanel(H, redraw) {
@@ -85,8 +119,8 @@ function emptyPanel(H, redraw) {
   } }));
   const sv = (k) => (v) => { SYSVARS.set(k, v, { ctx: { doc: model, editor: ed, app }, source: 'setvar' }); model.dirty = true; };
   const general = [
-    ctl({ key: 'c-color', label: t('Renk'), kind: 'color', valid: colorOk }, ed.currentColor, (v) => { ed.currentColor = v; }),
-    ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Donmuş katman geçerli yapılamaz.')); ed.currentLayer = v; H.renderLayers?.(); }),
+    ctl({ key: 'c-color', label: t('Renk'), kind: 'color', valid: colorOk }, ed.currentColor, (v) => { pickCurrent(ed, 'currentColor', v); }),
+    ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Donmuş katman geçerli yapılamaz.')); pickCurrent(ed, 'currentLayer', v); H.renderLayers?.(); }),
     ctl({ key: 'c-ltype', label: t('Çizgi tipi'), kind: 'ltype' }, String(currentVar(model, 'CELTYPE')).toUpperCase(), sv('CELTYPE')),
     ctl({ key: 'c-ltscale', label: t('Çizgi tipi ölçeği'), kind: 'num', valid: (v) => v > 0 }, +currentVar(model, 'CELTSCALE'), sv('CELTSCALE')),
     ctl({ key: 'c-lw', label: t('Çizgi kalınlığı'), kind: 'lw', opts: LW_OPTIONS }, lwFromCel(+currentVar(model, 'CELWEIGHT')), (v) => sv('CELWEIGHT')(celFromLw(v))),
@@ -94,12 +128,14 @@ function emptyPanel(H, redraw) {
     ctl({ key: 'c-height', label: t('Yazı yüksekliği'), kind: 'num', valid: (v) => v > 0 }, app.textHeight || ed.defaultTextHeight(), (v) => { app.textHeight = v; }),
   ];
   const ro = (label, v) => row(h, label, h('div', { class: 'ro' }, v));
-  const v = r.view, c = ed.ucs ? ed.toU([v.cx, v.cy]) : [v.cx, v.cy], ext = doc.extents();
+  const v = r.view, c = ed.ucs ? ed.toU([v.cx, v.cy]) : [v.cx, v.cy];
   const view = [ro(t('Merkez X'), numText(c[0])), ro(t('Merkez Y'), numText(c[1])), ro(t('Yükseklik'), numText(r.H / v.s)), ro(t('Genişlik'), numText(r.W / v.s))];
-  const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { model.units = doc.units = UNITS[unit.selectedIndex][0]; model.dirty = true; H.toast(t('Ölçüm birimi: {unit}', { unit: ed.unitName() })); redraw(); } },
-    ...UNITS.map(([k, l]) => h('option', { selected: doc.units === k }, l)));
+  const units = UNITS.some(([k]) => k === doc.units) ? UNITS : [...UNITS, [doc.units, UNIT_NAMES[doc.units] || String(doc.units)]];
+  const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { model.units = doc.units = units[unit.selectedIndex][0]; model.dirty = true; H.toast(t('Ölçüm birimi: {unit}', { unit: UNIT_NAMES[doc.units] ?? '' })); redraw(); } },
+    ...units.map(([k, l]) => h('option', { selected: doc.units === k }, l)));
   const drawing = [ro(t('Dosya'), app.fileName || '—'), ro(t('Nesne'), H.fmt(doc.items.size, 0)), row(h, t('Birim'), unit)];
-  if (ext) drawing.push(ro(t('Boyut'), `${H.fmt(ext[2] - ext[0], 1)} × ${H.fmt(ext[3] - ext[1], 1)}`));
+  const size = sizeText(doc, H.fmt);
+  if (size != null) drawing.push(row(h, t('Boyut'), h('div', { class: 'ro', 'data-size': '1' }, size)));
   return [category(h, 'general', t('Genel'), general), category(h, 'view', t('Görünüm'), view), category(h, 'drawing', t('Çizim'), drawing), ...propsSections({ doc, ids: [], ents: [], h, refresh: redraw })];
 }
 

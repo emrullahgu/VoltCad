@@ -1,11 +1,14 @@
 // Kayıp / enerji verimliliği raporu (KAYIPRAPOR), trafo seçimi, TOC/PEI karşılaştırması ve temel jeneratör boyutlandırması.
 // Hesap mantığı DOM'suzdur: src/losses.js (kayıplar, yıllık enerji) ve src/net/sources.js (seçim, TOC, PEI, jeneratör).
 // Durum proje kapsamlı eklenti verisinde (project.ext.losses → .vcad) saklanır. Belge: docs/features/losses.md
+import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost, lossLoadSource } from '../ext-api.js';
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { girilen } from '../karar.js';
+import { toOut, pctOut, pctUi } from '../i18nout.js';
 
 const KEY = 'losses';
 let fallback = null;
@@ -34,18 +37,24 @@ function busbarsFromThermal(P) {
   return out;
 }
 
+/** Pano listesi, cetvel / çizim güç farkında büyük güçle (fark yoksa aynı liste) */
+function largerList(list) {
+  const d = getHost()?.modelDoc || getHost()?.doc;
+  if (!d || typeof d.items !== 'object') return list;
+  try { return withLargerPower(list, powerMismatches(buildNetGraph(d, { list }))); } catch { return list; }
+}
 /**
  * Tüm hesap (test edilebilir): {res, net, sel, cmp, tiers, gen, src}
  * @param {object} ctx isteğe bağlı {list, res, source, st}
  */
 export function computeAll(ctx = {}) {
   const P = project();
-  const list = ctx.list || P.list || [];
+  const list0 = ctx.list || P.list || [], list = largerList(list0);
   const source = ctx.source !== undefined ? ctx.source : P.source;
   const st = fillDefaults(ctx.st || lossState());
-  let res = ctx.res || null;
+  let res = list === list0 ? ctx.res || null : null;
   if (!res) { try { res = computeProject(list, source); } catch { res = new Map(); } }
-  const lsrc = lossLoadSource({ list, res, source });
+  const lsrc = lossLoadSource({ list: list0, res, source });
   const net = networkLosses(list, res, st, { source, currentOf: lsrc?.currentOf, transformerKVA: lsrc?.transformerKVA, busbars: busbarsFromThermal(P) });
   // currentLabel → rapor (çıktı dili), currentLabelUi → diyalog (arayüz dili); not (lsrc.note) bir ileti kimliğidir
   if (lsrc?.label) { net.currentLabel = lsrc.label + (lsrc.note ? tOut(lsrc.note) : ''); net.currentLabelUi = lsrc.label + (lsrc.note ? t(lsrc.note) : ''); }
@@ -75,7 +84,7 @@ export function genLoadsFromPanels(list) {
   for (const pn of list) {
     let other = 0, cosW = 0;
     for (const c of pn.circuits || []) {
-      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || 0.85, eta: +c.eta || 0.9, motor: true, kst: +c.kst || 7, start: 'DOL' });
+      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || '', eta: +c.eta || '', motor: true, kst: +c.kst || '', start: 'DOL' });
       else { other += +c.P || 0; cosW += (+c.P || 0) * (+c.cos || 1); }
     }
     if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks: pn.ks ?? 1 }), kW: +(other * (+pn.ks > 0 ? +pn.ks : 1)).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false });
@@ -86,7 +95,7 @@ export function genLoadsFromPanels(list) {
 // ---------------- Görünüm ----------------
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
 const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 const KIND = { cable: N_('Kablolar'), device: N_('Çıkış cihazları'), feeder: N_('Kök besleme kabloları'), main: N_('Ana şalterler'), bus: N_('Baralar'), trafo: N_('Trafo') };
 
 function view(focus = null) {
@@ -111,8 +120,8 @@ function view(focus = null) {
     add(t('Yöntem'), sel(st, 'mode', [['k', 'LF + k (LLF = k·LF + (1−k)·LF²)'], ['profile', t('Yük profili (saat × oran)')]], true));
     if (st.mode === 'profile') {
       const tb = h('tbody', {}, ...st.profile.map((r, i) => h('tr', {},
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(r.h ?? ''), style: 'width:70px', onchange: (e) => { r.h = +e.target.value || 0; update(); } })),
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(r.f ?? ''), style: 'width:60px', onchange: (e) => { r.f = +e.target.value || 0; update(); } })),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(r.h ?? ''), style: 'width:70px', onchange: (e) => { const v = girilen(e.target, r.h, getHost().toast); if (v != null) { r.h = v; update(); } } })),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(r.f ?? ''), style: 'width:60px', onchange: (e) => { const v = girilen(e.target, r.f, getHost().toast); if (v != null) { r.f = v; update(); } } })),
         h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { st.profile.splice(i, 1); persist(); build(); } }, '×')))));
       full(h('div', {}, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, t('Saat/yıl')), h('th', {}, t('Yük / tepe')), h('th', {}, ''))), tb),
         h('button', { class: 'btn small', type: 'button', onclick: () => { st.profile.push({ h: 1000, f: 0.5 }); persist(); build(); } }, '+ Basamak')));
@@ -161,7 +170,7 @@ function resultNodes(A, { update, build }) {
   out.push(h('div', {}, ...Object.entries(net.byKind).map(([k, v]) => h('span', { style: 'margin-right:12px' }, `${KIND[k] ? t(KIND[k]) : k}: ${fmt(v, 1)} W`))));
   if (net.trafo) {
     const tf = net.trafo;
-    out.push(h('div', {}, t('Trafo {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW, η = %{eta}{betaOpt}; E0 = {E0} kWh, Eyük = {Ek} kWh', { Sr: fmt(tf.Sr, 0), S: fmt(tf.S, 1), beta: fmt(tf.beta * 100, 1), P0: fmt(tf.P0, 3), Pload: fmt(tf.Pload, 3), eta: fmt(tf.eta * 100, 2), betaOpt: tf.betaOpt != null ? `, βopt = √(P0/Pk) = %${fmt(tf.betaOpt * 100, 0)}` : '', E0: fmt(tf.E0, 0), Ek: fmt(tf.Ek, 0) })));
+    out.push(h('div', {}, t('Trafo {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW, η = %{eta}{betaOpt}; E0 = {E0} kWh, Eyük = {Ek} kWh', { Sr: fmt(tf.Sr, 0), S: fmt(tf.S, 1), beta: fmt(tf.beta * 100, 1), P0: fmt(tf.P0, 3), Pload: fmt(tf.Pload, 3), eta: fmt(tf.eta * 100, 2), betaOpt: tf.betaOpt != null ? `, βopt = √(P0/Pk) = ${pctUi(fmt(tf.betaOpt * 100, 0))}` : '', E0: fmt(tf.E0, 0), Ek: fmt(tf.Ek, 0) })));
   }
   for (const w of net.warnings) out.push(h('div', { style: WARN }, '⚠ ' + w));
   const csvBtn = h('button', { class: 'btn small', type: 'button', onclick: async () => { const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, ''); await H.saveBlob(`${name}_kayiplar.csv`, lossCsv(net), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); } }, t('Kayıp listesi CSV'));
@@ -204,7 +213,7 @@ function resultNodes(A, { update, build }) {
   }
   if (A.cur) {
     const c = A.cur;
-    out.push(h('div', {}, t('Mevcut kaynak trafosu {Sr} kVA: ', { Sr: fmt(c.Sr, 0) }), c.pei != null ? `PEI = %${fmt(c.pei * 100, 3)}` : t('PEI için P0 ve Pk gerekli'),
+    out.push(h('div', {}, t('Mevcut kaynak trafosu {Sr} kVA: ', { Sr: fmt(c.Sr, 0) }), c.pei != null ? `PEI = ${pctUi(fmt(c.pei * 100, 3))}` : t('PEI için P0 ve Pk gerekli'),
       c.tier ? h('span', { class: c.tier.ok === false ? 'bad' : c.tier.ok ? 'ok' : '' }, `  ·  kademe: ${tierText(c.tier, fmt)}`) : ''));
   }
   // ---- TOC ----
@@ -229,7 +238,7 @@ function resultNodes(A, { update, build }) {
     out.push(h('div', { class: 'muted', style: 'font-size:11px' }, `PVF = ${fmt(C.pvf, 3)}; A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF`));
     out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', 'data-loss': 'toc', style: 'font-size:11px' },
       h('thead', {}, h('tr', {}, ...['#', t('Ad'), 'β %', 'A /kW', 'B /kW', 'A·P0', 'B·Pk', 'TOC', t('Fark'), 'η %', 'PEI %', tc('trafo verimlilik', 'Kademe')].map((x) => h('th', {}, x)))),
-      h('tbody', {}, ...C.rows.map((r) => (r.ok ? h('tr', { style: r.rank === 1 ? 'font-weight:700' : r.overload ? 'opacity:.55' : '' },
+      h('tbody', {}, ...C.rows.map((r) => (r.ok ? h('tr', { style: r.rank === 1 ? 'font-weight:700' : r.overload ? 'opacity:max(.55, var(--dim-min))' : '' },
         h('td', {}, r.rank ?? (r.overload ? t('aşırı') : '')), h('td', {}, r.name), h('td', {}, fmt(r.beta * 100, 0)), h('td', {}, fmt(r.A, 0)), h('td', {}, fmt(r.B, 0)),
         h('td', {}, fmt(r.capP0, 0)), h('td', {}, fmt(r.capPk, 0)), h('td', {}, fmt(r.TOC, 0)), h('td', {}, r.delta == null ? '' : fmt(r.delta, 0)),
         h('td', {}, fmt(r.eta * 100, 2)), h('td', {}, r.pei == null ? '—' : fmt(r.pei * 100, 3)), h('td', {}, r.tier ? tierText(r.tier, fmt) : '—'))
@@ -260,7 +269,7 @@ function resultNodes(A, { update, build }) {
       h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { gs.loads.splice(i, 1); persist(); build(); } }, '×')));
   });
   out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', 'data-loss': 'gen', style: 'font-size:11px' },
-    h('thead', {}, h('tr', {}, ...[t('Yük'), 'kW', 'cos φ', 'Motor', 'η', 'Ist/In', t('Kalkış'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...gRows))));
+    h('thead', {}, h('tr', {}, ...[t('Yük'), 'kW', 'cos φ', t('Motor'), 'η', 'Ist/In', t('Kalkış'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...gRows))));
   out.push(h('div', { class: 'row', style: 'gap:6px' },
     h('button', { class: 'btn small', type: 'button', onclick: () => { gs.loads.push({ name: t('Yük'), kW: 10, cos: 0.9, motor: false }); persist(); build(); } }, t('+ Yük')),
     h('button', { class: 'btn small', type: 'button', title: t('Motor devreleri ayrı, diğer devreler pano başına ks ile toplam'), onclick: () => { gs.loads = genLoadsFromPanels(A.list); persist(); build(); } }, t('Panolardan doldur'))));
@@ -281,7 +290,7 @@ function tierText(tr, fmt, out = false) {
   const parts = [];
   if (tr.okP0 != null) parts.push(`P0 ≤ ${fmt(tr.lim.P0max, 0)} W ${tr.okP0 ? '✓' : '✗'}`);
   if (tr.okPk != null) parts.push(`Pk ≤ ${fmt(tr.lim.Pkmax, 0)} W ${tr.okPk ? '✓' : '✗'}`);
-  if (tr.okPei != null) parts.push(`PEI ≥ %${fmt(tr.lim.PEImin, 3)} ${tr.okPei ? '✓' : '✗'}`);
+  if (tr.okPei != null) parts.push(`PEI ≥ ${out ? pctOut(fmt(tr.lim.PEImin, 3)) : pctUi(fmt(tr.lim.PEImin, 3))} ${tr.okPei ? '✓' : '✗'}`);
   const interp = tr.interp ? (out ? tOut(' (ara değer)') : t(' (ara değer)')) : '';
   const list = parts.join(', ') || (out ? tOut('sınır yok') : t('sınır yok'));
   return `${tr.lim.label || ''}${interp}: ${list}`;
@@ -318,7 +327,7 @@ const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 export function reportSection(D, ctx = {}) {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw?.report) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const A = computeAll({ list: ctx.list, res: ctx.res, source: ctx.src !== undefined ? ctx.src : undefined, st: raw });
   const { net, st } = A;
   const cur = net.currency || 'TL';
@@ -350,7 +359,7 @@ export function reportSection(D, ctx = {}) {
     D.para(tnOut('TOC = fiyat + A·P0 + B·Pk; PVF = {pvf} ({years} yıl, %{rate}); A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF.', +st.toc.years, { pvf: f(A.cmp.pvf, 3), years: f(st.toc.years, 0), rate: f(st.toc.rate, 1) }), 7.6, { color: '0.3 0.3 0.35' });
   }
   if (A.gen?.ok) D.para(tOut('Jeneratör: sürekli {Scont} kVA{step} → {size} (belirleyici: {governing}).', { Scont: f(A.gen.Scont, 1), step: A.gen.step ? tOut(', en büyük kalkış basamağı {Sstart} kVA (çökme ölçütü ≥ {Sdip} kVA)', { Sstart: f(A.gen.step.Sstart, 1), Sdip: f(A.gen.Sdip, 1) }) : '', size: A.gen.Sgen ? f(A.gen.Sgen, 0) + ' kVA' : tOut('uygun anma yok'), governing: A.gen.governing }), 8.5, { bold: true, color: A.gen.Sgen ? OK : BAD });
-  for (const w of net.warnings) D.para(tOut('Uyarı: {text}', { text: w }), 7.8, { color: WARNC, gap: 0.3 });
+  for (const w of net.warnings) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
   D.para(tOut(NOTE, noteParams()), 7.4, { color: '0.3 0.3 0.35' });
 }
 registerReportSection(reportSection);

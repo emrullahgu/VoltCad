@@ -171,12 +171,15 @@ function scenario(p, I, T_ms, Eb) {
  * Giriş denetimi (madde 4.2 geçerlilik aralığı).
  * @returns {{errors: string[], warnings: string[], inRange: boolean}} errors: hesap yapılamaz; inRange false: etiket üretilmez
  */
+/** Çalışma mesafesi için olabilirlik sınırı [mm] (standart değeri değildir): üstünde olay enerjisi yanıltıcı biçimde sıfıra iner */
+export const D_MAX_MM = 10000;
 export function checkInputs(p) {
   const errors = [], warnings = [];
   const R = C.range;
   const { config, Voc_kV, Ibf_kA, G_mm, D_mm } = p;
   if (!CONFIGS.includes(config)) errors.push(t('Bilinmeyen elektrot düzeni: {config}', { config }));
   for (const [k, v] of [['Voc', Voc_kV], ['Ibf', Ibf_kA], ['G', G_mm], ['D', D_mm]]) if (!fin(v) || v <= 0) errors.push(t('{k} pozitif sayı olmalı', { k }));
+  if (D_mm > D_MAX_MM) errors.push(t('Çalışma mesafesi {v} mm olanaksız büyük — birimi (mm) denetleyin', { v: D_mm }));
   if (!OPEN_AIR.has(config)) for (const [k, v] of [[t('Yükseklik'), p.H_mm], [t('Genişlik'), p.W_mm], [t('Derinlik'), p.Dp_mm]]) if (!fin(v) || v <= 0) errors.push(t('{k} pozitif sayı olmalı (muhafaza ölçüsü, mm)', { k }));
   if (errors.length) return { errors, warnings, inRange: false };
   let inRange = true;

@@ -1,5 +1,6 @@
 // Araç paletleri ("Palet" sekmesi) ve klavye kısayolu özelleştirme.
 // Saf mantık (doğrulama, makro ayrıştırma, blok JSON yükü, kısayol denetimi) src/palettes.js içindedir.
+import { dieselEnv } from '../lispmore.js';
 import { registerTab, registerCommand, registerAction, registerMenuItem, registerTool, registerLispInstaller, registry, getHost, registerDocState } from '../ext-api.js';
 import { COMMANDS, previewEntity, fmt } from '../editor.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS, SYMBOL_LAYERS, symbolSvg } from '../symbols.js';
@@ -7,14 +8,20 @@ import { tess } from '../geometry.js';
 import { isMod } from '../platform.js';
 import { ACI, nearestAci } from '../colors.js';
 import { colorProps } from '../props/common.js'; // Ü3.6: geçerli renk gerçek renk olabilir
+import { pickCurrent } from '../props/current.js';
 import { PAUSE } from '../lisp.js';
 import * as P from '../palettes.js';
+import { annoBlock, annotateInsert, appliedUnit } from '../anno/insert.js';
 import { drawThumb } from '../hatchpalette.js';
 import { LIBRARY_PATTERNS } from '../hatchlib.js';
 import { userPatterns, lookup as patternOf } from './hatch2.js';
 import { showMenu } from './ctxmenu.js';
 import { isReviewActive } from './review.js';
 import { t, tn, N_ } from '../i18n.js';
+import { tName } from '../i18n-data.js';
+import { shownCommand } from '../cmdnames.js';
+import { symText } from '../symtext.js';
+import { uAngleIn } from '../units.js';
 
 const DND_TYPE = 'application/x-voltcad-palette';
 const CAT_NAMES = { priz: t('Prizler'), anahtar: t('Anahtarlar'), aydinlatma: t('Aydınlatma'), pano: t('Pano / dağıtım'), zayif: t('Zayıf akım'), topraklama: t('Topraklama'), tek_hat: t('Tek hat') };
@@ -120,7 +127,8 @@ async function waitIdle(run) {
 async function runMacro(text, label = t('Makro')) {
   const host = H(), ed = host.editor;
   if (!needDrawing()) return false;
-  const { steps, errors } = P.parseMacro(text);
+  const { steps: parsed, errors, repeat } = P.parseMacro(text);
+  let steps = parsed;
   if (errors.length) { host.toast(`${label}: ${errors.map((x) => t('satır {line}: {msg}', { line: x.line, msg: x.msg })).join(' · ')}`, true); return false; }
   if (!steps.length) return false;
   if (host.app.inLayout && steps.some((s) => s.t === 'lisp' || s.t === 'script')) host.toast(t('{label}: pafta sekmesindesiniz — betik / LISP satırlarının çizdiği nesneler model alanına eklenir (paftada Ctrl+Z bunları geri almaz)', { label }), true);
@@ -128,15 +136,22 @@ async function runMacro(text, label = t('Makro')) {
   const run = { aborted: false, cmd: null };
   macroRun = run;
   if (steps[0].t !== 'cancel' && !(steps[0].t === 'word' && P.isValueWord(steps[0].text))) ed.cancel(true);
-  let cur = null;
+  let cur = null, t0 = performance.now();
   try {
-    for (let i = 0; i < steps.length; i++) {
+    for (let i = 0; i < steps.length || repeat; i++) {
+      if (i >= steps.length) { // *^C^C: son komut bitince baştan; Esc ya da başka komut döngüyü bitirir
+        cur = null; if (!(await waitIdle(run))) return true;
+        await sleep(0);
+        if (performance.now() - t0 < 50) { host.toast(t('{label}: kullanıcı girdisi istemeyen makro yinelenmez', { label })); return true; } // sonsuz döngü koruması
+        i = 0; steps = parsed; t0 = performance.now(); run.cmd = null;
+      }
       cur = steps[i];
       if (run.aborted) throw CANCEL;
       if (cur.t === 'cancel') { ed.cancel(true); run.cmd = null; continue; }
       if (cur.t === 'word' && P.isValueWord(cur.text) && ed.tool) { ed.input(cur.text); continue; } // etkin komuta değer
       if (!(await waitIdle(run))) throw CANCEL;
       run.cmd = null;
+      if (cur.t === 'diesel') { steps = [...steps.slice(0, i), ...P.expandDieselStep(cur, dieselEnv(lisp)), ...steps.slice(i + 1)]; i--; continue; }
       if (cur.t === 'lisp') {
         if (!lisp) throw new Error(t('LISP yorumlayıcısı hazır değil'));
         lisp.steps = 0;
@@ -149,6 +164,7 @@ async function runMacro(text, label = t('Makro')) {
     }
     return true;
   } catch (err) {
+    if (repeat && (err === CANCEL || err?.lispCancel)) return true; // Esc: yinelenen makronun olağan bitişi
     if (err === CANCEL || err?.lispCancel) host.toast(t('{label}: iptal edildi', { label }));
     else host.toast(`${label}${cur ? t(' (satır {line})', { line: cur.line }) : ''}: ${err.message}`, true);
     return false;
@@ -166,6 +182,10 @@ async function engine(tokens) {
 // ---------------------------------------------------------------- öğe çalıştırma
 /** İnceleme modunda yerleştirme / ön ayar yok (tanım ve katman da eklenmez); komutları editor.run süzer */
 const readOnly = () => { if (!isReviewActive()) return false; H().toast(t('İnceleme modunda çizime içerik eklenemez'), true); return true; };
+/** Öğenin gösterilen adı: adı değiştirilmemiş sembol öğesi arayüz dilinde; kullanıcının verdiği ad aynen */
+export const itemLabel = (it) => (it.kind === 'symbol' && it.label === P.symbolLabel(it.symbol) ? symText(it.symbol) : it.label);
+/** Makro ipucu: açıklama satırları ("; …") VoltCAD'in kendi metniyse arayüz dilinde (saklanan makro değişmez) */
+const macroTip = (macro) => macro.split('\n').slice(0, 6).map((l) => (l.startsWith('; ') ? '; ' + tName(l.slice(2)) : shownCommand(l))).join('\n');
 function runItem(it) {
   const host = H(), ed = host.editor;
   toolProps?.end(); // önceki aracın katmanı / rengi yeni aracın "eski" değeri sayılmasın
@@ -214,7 +234,7 @@ function applyPreset(it) {
   let made = false;
   if (!doc.layers.has(it.layer)) { doc.addLayer(it.layer, it.layerColor || '#ffffff'); (host.modelDoc || doc).dirty = true; made = true; }
   const L = doc.layers.get(it.layer);
-  ed.currentLayer = it.layer; ed.currentColor = it.color;
+  pickCurrent(ed, 'currentLayer', it.layer); pickCurrent(ed, 'currentColor', it.color);
   host.renderLayers(); ed.selectionChanged();
   const warn = L.off || L.frozen ? t(' — uyarı: katman {v}', { v: L.frozen ? t('dondurulmuş') : t('kapalı') }) : '';
   host.toast(t('Geçerli katman: {layer}{v} · yeni nesne rengi: {color}{warn}', { layer: it.layer, v: made ? t(' (oluşturuldu)') : '', color: colorLabel(it.color), warn }), !!warn);
@@ -226,8 +246,8 @@ function startBlock(it) {
   if (r.added.length || r.layersAdded.length) (host.modelDoc || ed.doc).dirty = true; // paftada da tanımlar model belgesinde (ortak blok/katman tabloları)
   if (r.layersAdded.length) host.renderLayers();
   if (r.conflict) host.toast(t('Çizimde farklı içerikli "{name}" bloğu var; çizimdeki tanım kullanılıyor', { name: r.name }), true);
-  const f = P.unitFactor(it.block.units, ed.doc.units);
-  placing = { name: r.name, label: it.label, scale: it.scale * f, rotation: it.rotation, layer: it.layer,
+  const f = P.unitFactor(it.block.units, annoBlock(ed.doc, ed.doc.blocks.get(r.name)) ? 4 : ed.doc.units);
+  placing = { name: r.name, label: it.label, scale: it.scale * f, rotation: it.rotation, layer: it.layer, unitF: f,
     unitNote: f !== 1 ? ` · birim ${P.UNIT_NAMES[it.block.units]}→${P.UNIT_NAMES[ed.doc.units]} ×${fmt(f, 6)}`
       : P.unitUnconverted(it.block.units, ed.doc.units) ? t(' · birim {v}→{v2} çevrilemedi, ölçek ×1', { v: P.UNIT_NAMES[it.block.units] ?? it.block.units, v2: P.UNIT_NAMES[ed.doc.units] ?? ed.doc.units }) : '' };
   ed.run('palblock');
@@ -249,11 +269,12 @@ registerTool('palblock', (ed) => {
         xScale: sc, yScale: sc, zScale: sc, rotation: rot + (ed.ucs?.a || 0), columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
       const at = P.attribsFor(ed.doc.blocks.get(spec.name), e);
       if (at.length) e.attribs = at;
+      annotateInsert(ed.doc, e, ed.doc.blocks.get(spec.name), appliedUnit(e, spec.unitF)); // açıklayıcı blok geçerli ölçekte
       return e;
     },
     onValue(s) {
       let m;
-      if ((m = s.match(/^[Aa]\s*(-?\d+(?:[.,]\d+)?)$/))) { rot = (+m[1].replace(',', '.') * Math.PI) / 180; ed.setPrompt(prompt()); return true; }
+      if ((m = s.match(/^[Aa]\s*(.*\d.*)$/)) && Number.isFinite(m.deg = uAngleIn(ed, m[1]))) { rot = (m.deg * Math.PI) / 180; ed.setPrompt(prompt()); return true; }
       if ((m = s.match(/^[ÖöSs]\s*(\d*[.,]?\d+)$/)) && +m[1].replace(',', '.') > 0) { sc = +m[1].replace(',', '.'); ed.setPrompt(prompt()); return true; }
       return false;
     },
@@ -316,7 +337,7 @@ function onDrop(e) {
   ed.updateCursor(sx, sy);
   ed.tool.onPoint(ed.cursor);
   drag.dropped = true;
-  ed.finishTool(drag.item.kind === 'symbol' || drag.item.kind === 'block' ? t('{label} yerleştirildi', { label: drag.item.label }) : null);
+  ed.finishTool(drag.item.kind === 'symbol' || drag.item.kind === 'block' ? t('{label} yerleştirildi', { label: itemLabel(drag.item) }) : null);
   focusCanvas();
 }
 function onDragStart(e, item) {
@@ -343,7 +364,7 @@ function injectStyle() {
 .pal-ctl span{padding:0 4px;font-size:11px;line-height:16px;border-radius:4px;border:1px solid var(--line);background:var(--bg3);cursor:pointer}
 .pal-ctl span:hover{border-color:var(--accent)}
 .pal-swatch{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);display:flex;align-items:flex-end;justify-content:flex-end;margin:2px 0}
-.pal-swatch i{width:12px;height:12px;border-radius:50%;border:1px solid #0008;margin:2px}
+.pal-swatch i{width:12px;height:12px;border-radius:50%;border:1px solid var(--control);margin:2px}
 .pal-kv{display:grid;grid-template-columns:110px 1fr;gap:6px 8px;align-items:center}.pal-kv>label{color:var(--muted);font-size:12px}
 .pal-mono{font-family:var(--font-mono);font-size:12px}
 .pal-msg{font-size:12px;color:var(--muted);white-space:pre-wrap}.pal-msg.bad{color:var(--danger)}.pal-msg.ok{color:var(--ok)}
@@ -369,7 +390,7 @@ function itemIcon(it) {
   if (it.kind === 'block') {
     let svg = previewCache.get(it.id);
     if (!svg) { try { svg = P.blockPreviewSvg(it.block, 34); } catch { svg = ''; } previewCache.set(it.id, svg); }
-    return h('span', { html: svg, style: 'color:#9fd0ff' });
+    return h('span', { html: svg, style: 'color:var(--preview)' });
   }
   if (it.kind === 'preset') {
     const dot = it.color >= 1 && it.color <= 255 ? ACI[it.color] : it.color === 0 ? '#888888' : it.layerColor;
@@ -383,20 +404,20 @@ function itemIcon(it) {
   }
   const { steps } = P.parseMacro(it.macro);
   const s0 = steps.find((s) => s.t !== 'cancel');
-  const badge = !s0 ? '…' : s0.t === 'lisp' ? 'λ' : (s0.t === 'word' ? s0.text : String(s0.tokens[0] ?? '')).replace(/^[-_.']+/, '').toUpperCase().slice(0, 7);
+  const badge = !s0 ? '…' : s0.t === 'lisp' ? 'λ' : shownCommand((s0.t === 'word' ? s0.text : String(s0.tokens[0] ?? '')).replace(/^[-_.']+/, '').toUpperCase()).slice(0, 7);
   return h('span', { class: 'pal-badge' }, badge + (steps.length > 1 ? '…' : ''));
 }
-function itemTitle(it) {
+export function itemTitle(it) {
   const b = bindingOf(it.id);
   const kind = P.ITEM_KINDS[it.kind];
   let extra = '';
-  if (it.kind === 'macro') extra = '\n' + it.macro.split('\n').slice(0, 6).join('\n');
+  if (it.kind === 'macro') extra = '\n' + macroTip(it.macro);
   else if (it.kind === 'symbol') extra = '\n' + t('{symbol} — tıkla: yerleştir · sürükle: tuvale bırak', { symbol: it.symbol });
   else if (it.kind === 'block') extra = '\n' + tn('Blok {name} ({n} nesne{v}) — tıkla: yerleştir · sürükle: tuvale bırak', it.block.entities.length, { name: it.block.name, v: it.block.deps.length ? tn(', {n} iç blok', it.block.deps.length) : '' });
   else if (it.kind === 'hatch') extra = '\n' + t('Desen {pattern} · ölçek {scale} · açı {angle}° — tıkla: alan seçerek tara · sürükle: alanın içine bırak', { pattern: it.pattern, scale: fmt(it.scale, 4), angle: fmt(it.angle, 2) });
   else extra = '\n' + t('Katman {layer} · renk {color}', { layer: it.layer, color: colorLabel(it.color) });
   if (it.kind !== 'preset' && it.kind !== 'block' && (it.layer || it.color != null)) extra += '\n' + t('Katman {layer} · renk {color}', { layer: it.layer || t('geçerli'), color: it.color == null ? t('geçerli') : colorLabel(it.color) });
-  return `${it.label} [${kind}]${b ? ` — ${b.combo}` : ''}${extra}`;
+  return `${itemLabel(it)} [${kind}]${b ? ` — ${b.combo}` : ''}${extra}`;
 }
 
 function renderTab(el) {
@@ -425,11 +446,11 @@ function renderTab(el) {
   pal?.items.forEach((it, i) => {
     const b = bindingOf(it.id);
     const btn = h('button', {
-      class: 'sym-btn pal-item', title: itemTitle(it), 'aria-label': it.label, 'data-id': it.id, 'data-name': it.kind === 'symbol' ? it.symbol : null,
+      class: 'sym-btn pal-item', title: itemTitle(it), 'aria-label': itemLabel(it), 'data-id': it.id, 'data-name': it.kind === 'symbol' ? it.symbol : null,
       draggable: 'true', oncontextmenu: (e) => { e.preventDefault(); itemMenu(e.clientX, e.clientY, pal, it); },
       onkeydown: (e) => { if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); e.stopPropagation(); const r = btn.getBoundingClientRect(); itemMenu(r.left + 12, r.bottom - 6, pal, it, true); } },
       onclick: (e) => { if (e.target.closest('.pal-ctl')) return; if (editMode) itemDialog(pal, it, false); else runItem(it); },
-    }, itemIcon(it), h('span', {}, it.label), b ? h('span', { class: 'pal-kbd' }, b.combo) : null);
+    }, itemIcon(it), h('span', {}, itemLabel(it)), b ? h('span', { class: 'pal-kbd' }, b.combo) : null);
     btn.addEventListener('dragstart', (e) => onDragStart(e, it)); btn.addEventListener('dragend', onDragEnd);
     if (editMode) btn.append(h('span', { class: 'pal-ctl' },
       h('span', { title: t('Sola taşı'), onclick: () => moveItem(pal, i, -1) }, '◀'),
@@ -506,7 +527,7 @@ function itemMenu(x, y, pal, it, focus = false) {
     { label: t('Kopyasını oluştur'), disabled: pal.items.length >= P.LIMITS.items, run: () => addItems(pal, [{ ...structuredClone(it), id: P.newId('i') }], pal.items[pal.items.indexOf(it) + 1]?.id ?? null) },
     { label: t('Başka palete taşı'), disabled: !others.length, items: others.map((p) => ({ label: p.name, run: () => { pal.items = pal.items.filter((z) => z !== it); p.items.push(it); persist(); rerender(); } })) },
     '-', { label: t('Sil…'), run: () => deleteItem(pal, it) },
-  ], { title: it.label, focus });
+  ], { title: itemLabel(it), focus });
 }
 async function setGroup() {
   const pal = activePalette(); if (!pal) return;
@@ -524,7 +545,7 @@ async function setGroup() {
 function moveItem(pal, i, d) { pal.items = P.moveInArray(pal.items, i, d); persist(); rerender(); }
 async function deleteItem(pal, it) {
   const b = bindingOf(it.id);
-  if (!(await H().confirm(t('Öğeyi sil'), t('"{label}" paletten silinsin mi?{v}', { label: it.label, v: b ? '\n' + t('{combo} kısayolu da kaldırılacak.', { combo: b.combo }) : '' }), t('Sil')))) return;
+  if (!(await H().confirm(t('Öğeyi sil'), t('"{label}" paletten silinsin mi?{v}', { label: itemLabel(it), v: b ? '\n' + t('{combo} kısayolu da kaldırılacak.', { combo: b.combo }) : '' }), t('Sil')))) return;
   pal.items = pal.items.filter((x) => x !== it);
   if (b) S().shortcuts = S().shortcuts.filter((x) => x !== b);
   previewCache.delete(it.id);
@@ -670,15 +691,15 @@ function comboField(initial, selfIndex, onChange) {
     if (e.key === 'Tab' && !isMod(e) && !e.altKey) return; // odak geçişi
     if (e.key === 'Escape' && !isMod(e) && !e.altKey && !e.shiftKey) return; // diyaloğu kapatır
     e.preventDefault(); e.stopPropagation();
-    if ((e.key === 'Backspace' || e.key === 'Delete') && !isMod(e) && !e.altKey && !e.shiftKey) { set('', 'kısayol kaldırıldı'); return; }
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !isMod(e) && !e.altKey && !e.shiftKey) { set('', t('kısayol kaldırıldı')); return; }
     const c = P.comboFromEvent(e);
     if (!c) return;
-    if (e.getModifierState?.('AltGraph')) { set(value, 'AltGr birleşimleri kullanılamaz', true); return; }
+    if (e.getModifierState?.('AltGraph')) { set(value, t('AltGr birleşimleri kullanılamaz'), true); return; }
     const rs = P.reservedFor(e);
-    if (rs) { set(value, `${c}: ${rs.reason}${rs.combo !== c ? ` (bu klavye yerleşiminde ${rs.combo})` : ''}`, true); return; }
+    if (rs) { set(value, `${c}: ${rs.reason}${rs.combo !== c ? t(' (bu klavye yerleşiminde {combo})', { combo: rs.combo }) : ''}`, true); return; }
     const v = P.validateCombo(c, S().shortcuts, selfIndex);
     if (!v.ok) { set(value, `${v.combo || c}: ${v.reason}`, true); return; }
-    set(v.combo, 'uygun');
+    set(v.combo, t('uygun'));
   });
   const clear = h('button', { class: 'btn small', type: 'button', onclick: () => set('', '') }, t('Temizle'));
   return { el: h('div', {}, h('div', { class: 'row' }, inp, h('span', { style: 'flex:0 0 auto' }, clear)), msg), get: () => value };
@@ -703,7 +724,7 @@ function itemDialog(pal, item, isNew) {
   openDlg((f, resolve, close) => {
     const kv = h('div', { class: 'pal-kv' });
     const row = (label, el) => kv.append(h('label', {}, label), el);
-    const label = h('input', { value: d.label || '', maxLength: P.LIMITS.label, placeholder: t('boş: otomatik') });
+    const label = h('input', { value: d.label ? itemLabel(d) : '', maxLength: P.LIMITS.label, placeholder: t('boş: otomatik') });
     row(t('Etiket'), label);
     const status = h('div', { class: 'pal-msg' });
     let collect = () => ({});
@@ -743,10 +764,10 @@ function itemDialog(pal, item, isNew) {
       const prev = h('span', {});
       const s = h('select', {});
       let cat = null, grp = null;
-      for (const x of SYMBOLS) { if (x.cat !== cat) { cat = x.cat; grp = h('optgroup', { label: CAT_NAMES[cat] || cat }); s.append(grp); } grp.append(h('option', { value: x.name, selected: x.name === d.symbol }, `${x.label} (${x.name})`)); }
-      const dg = h('optgroup', { label: t('Dinamik semboller') }); for (const x of DYNAMIC_SYMBOLS) dg.append(h('option', { value: x.name, selected: x.name === d.symbol }, `${x.label} (${x.name})`)); s.append(dg);
+      for (const x of SYMBOLS) { if (x.cat !== cat) { cat = x.cat; grp = h('optgroup', { label: CAT_NAMES[cat] ? t(CAT_NAMES[cat]) : cat }); s.append(grp); } grp.append(h('option', { value: x.name, selected: x.name === d.symbol }, `${symText(x.name)} (${x.name})`)); }
+      const dg = h('optgroup', { label: t('Dinamik semboller') }); for (const x of DYNAMIC_SYMBOLS) dg.append(h('option', { value: x.name, selected: x.name === d.symbol }, `${symText(x.name)} (${x.name})`)); s.append(dg);
       const upd = () => { const it = { kind: 'symbol', symbol: s.value }; prev.replaceChildren(itemIcon(it)); const sym = SYMBOLS.find((x) => x.name === s.value) || DYNAMIC_SYMBOLS.find((x) => x.name === s.value); status.textContent = t('Katman: {v}', { v: host.app.symbolAutoLayer !== false && SYMBOL_LAYERS[sym?.cat] ? t('{layer} (Sembol sekmesindeki "Oto. katman" ayarı)', { layer: SYMBOL_LAYERS[sym.cat] }) : t('geçerli katman') }); };
-      s.addEventListener('change', () => { if (!label.value.trim() || label.value === P.symbolLabel(d.symbol)) label.value = P.symbolLabel(s.value); d.symbol = s.value; upd(); });
+      s.addEventListener('change', () => { if (!label.value.trim() || label.value === symText(d.symbol)) label.value = symText(s.value); d.symbol = s.value; upd(); });
       row(t('Sembol'), s); row(t('Önizleme'), prev); upd();
       put(f, h('h2', {}, isNew ? t('Yeni sembol öğesi') : t('Sembol öğesi')), kv, status);
       collect = () => ({ symbol: s.value });
@@ -759,7 +780,7 @@ function itemDialog(pal, item, isNew) {
       const size = JSON.stringify(b).length;
       row(t('Blok'), h('span', { class: 'pal-mono' }, b.name));
       row(t('İçerik'), h('span', {}, tn('{n} nesne · {n2} iç blok · {n3} katman · {v} KB · birim: {v2}', b.entities.length, { n2: b.deps.length, n3: b.layers.length, v: (size / 1024).toFixed(1), v2: P.UNIT_NAMES[b.units] ?? b.units })));
-      row(t('Önizleme'), h('span', { html: P.blockPreviewSvg(b, 64), style: 'color:#9fd0ff' }));
+      row(t('Önizleme'), h('span', { html: P.blockPreviewSvg(b, 64), style: 'color:var(--preview)' }));
       row(t('Ölçek'), scale); row(t('Açı (° · UCS)'), rot); row(t('Katman'), layer);
       const refresh = !isNew && doc.blocks.has(b.name) ? h('button', { class: 'btn small', type: 'button', onclick: () => {
         try { d.block = P.serializeBlock(doc, b.name); status.className = 'pal-msg ok'; status.textContent = t('Tanım bu çizimdeki "{name}" bloğundan güncellenecek ({n} nesne). Kaydet ile onaylayın.', { name: b.name, n: d.block.entities.length }); } catch (err) { status.className = 'pal-msg bad'; status.textContent = err.message; }
@@ -784,7 +805,8 @@ function itemDialog(pal, item, isNew) {
     put(f, h('div', { class: 'section-title' }, t('Klavye kısayolu (isteğe bağlı)')), cf.el);
     const save = () => {
       const warns = [];
-      const cand = P.sanitizeItem({ ...d, ...collect(), label: label.value, id: isNew ? P.newId('i') : item.id }, (w) => warns.push(w));
+      const got = collect();
+      const cand = P.sanitizeItem({ ...d, ...got, label: d.kind === 'symbol' && label.value.trim() === symText(got.symbol) ? P.symbolLabel(got.symbol) : label.value, id: isNew ? P.newId('i') : item.id }, (w) => warns.push(w));
       if (!cand) { status.className = 'pal-msg bad'; status.textContent = warns.join('\n') || t('Geçersiz öğe'); return null; }
       if (cand.kind === 'macro') { const pe = P.parseMacro(cand.macro).errors; if (pe.length) { status.className = 'pal-msg bad'; status.textContent = pe.map((x) => t('satır {line}: {msg}', { line: x.line, msg: x.msg })).join('\n'); return null; } }
       if (isNew && pal.items.length >= P.LIMITS.items) { H().toast(t('Palette en çok {items} öğe', { items: P.LIMITS.items }), true); return null; }
@@ -819,7 +841,7 @@ export const shortcutApi = {
   list: () => S().shortcuts.map((b) => ({ ...b })),
   set(list) { ensureInit(); const st = S(); st.shortcuts = P.sanitizeShortcuts(list); const ok = persist(); rerender(); return ok; },
   run: (macro, label) => runMacro(macro, label),
-  itemText: (id) => { const x = findItem(id); return x ? t('Palet öğesi: {name} › {label}', { name: x.pal.name, label: x.item.label }) : t('Palet öğesi bulunamadı'); },
+  itemText: (id) => { const x = findItem(id); return x ? t('Palet öğesi: {name} › {label}', { name: x.pal.name, label: itemLabel(x.item) }) : t('Palet öğesi bulunamadı'); },
 };
 const openShortcuts = () => H()?.app.openCui?.('keys');
 

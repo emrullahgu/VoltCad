@@ -1,0 +1,44 @@
+{
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "dados da fonte / transformador ou Ze válido do quadro não informados",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: Zb = {a} Ω do cálculo de curto-circuito e Ze = {b} Ω informado no quadro não coincidem — para o seccionamento automático foi usado o maior valor, {c} Ω",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e a partir da fonte não verificado: seção do alimentador não informada",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e a partir da fonte não verificado: comprimento e seção do alimentador não informados",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e a partir da fonte não verificado: reatância x′ inválida",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Cabo alimentador {cable}: dados de correção de Iz′ ausentes ou inválidos ({list}), capacidade de condução de corrente não verificada",
+  "Boş bırakılırsa {v} kullanılır": "Se deixado em branco, usa-se {v}",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "Valor padrão usado nos campos em branco: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: seccionamento automático não verificado nos circuitos sem DR ({list}) — adicione um DR ao circuito ou informe o valor medido de Ze",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Seções não alteradas — circuitos cuja seção não pôde ser verificada ou continua insuficiente: {list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "Correntes em kA. Máximo: cmax, 20 °C, S\"kQmax, KT/KG, contribuição de motores e inversores; mínimo: cmin, {thetaE} °C, S\"kQmin, sem KT (coerente com o cálculo existente; como KT > 1 em um transformador típico, a corrente mínima resulta ~1 % maior). Envoltória: pior caso dos modos de operação ativos (com rede infinita a corrente máxima é —); a dica da célula mostra o modo determinante. ip: a partir de R/X em rede com alimentação única, método {method} em redes malhadas / com várias fontes ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
+  "kaynak verisi yok": "sem dados da fonte",
+  "{name}: kaynak verisi yok": "{name}: sem dados da fonte",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: sem dados da fonte — corrente de curto-circuito não verificada; as correntes na extremidade do cabo foram calculadas sem a impedância da fonte (os valores reais são menores)",
+  "Çizim ve pano projesi boş: denetlenecek bir şey yok": "O desenho e o projeto de quadros estão vazios: não há nada a verificar",
+  "Ağ modeli boş: denetim yapılmadı.": "O modelo de rede está vazio: nenhuma verificação foi feita.",
+  "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "Nenhuma ocorrência, mas algumas regras não puderam ser executadas: resultado incompleto.",
+  "Denetim yapılmadı: panoda devre cihazı yok": "Não verificado: o quadro não tem dispositivos de circuito",
+  "Denetlenecek öğe yok": "Nada a verificar",
+  "Kontrol edilemeyen devreler (eksik veri)": "Circuitos não verificados (dados ausentes)",
+  "Otomatik kesme denetlenemedi: {list}": "Seccionamento automático não verificado: {list}",
+  "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "Nenhuma não conformidade encontrada; parte não pôde ser verificada (abaixo)",
+  "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "não verificado (não há dispositivos para comparar no quadro)",
+  "denetlenecek bağlantı yok": "nenhuma conexão a verificar",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: não verificado (dados ausentes)",
+  "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "O desenho não tem símbolos de dispositivo identificados: não há nada a verificar.",
+  "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "Não há símbolos de carga no desenho nem circuitos no projeto de quadros: nenhuma verificação foi feita.",
+  "Pano ısıl hesabı ({name}): {v}": "Cálculo térmico do quadro ({name}): {v}",
+  "cihaz sıcaklık sınırı girilmedi": "limite de temperatura dos dispositivos não informado",
+  "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "perda de potência de 0 W (quadro vazio ou sem dados de perdas)",
+  "{n} satır kontrol edilemedi": {
+    "one": "{n} linha não verificada",
+    "other": "{n} linhas não verificadas"
+  },
+  "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
+    "one": "corrente de {n} circuito desconhecida: a perda é apenas um limite inferior",
+    "other": "corrente de {n} circuitos desconhecida: a perda é apenas um limite inferior"
+  },
+  "{n} madde çalıştırılamadı: kontrol edilemedi.": {
+    "one": "{n} item não pôde ser executado: não verificado.",
+    "other": "{n} itens não puderam ser executados: não verificados."
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "Kablo uzunluğu okunamadı ya da iki anlamlı: \"{text}\". Metre olarak, binlik ayırıcı kullanmadan yazın (ör. 1234,5 ya da 12,5).": "طول الكابل غير صالح أو ملتبس: \"{text}\". أدخله بالمتر دون فاصل آلاف (مثال: 1234.5 أو 12.5).",
+  "Kablo uzunluğu okunamadı (listeye ve toplama katılmadı)": "تعذرت قراءة طول الكابل (لم يُدرج في القائمة ولا في الإجمالي)",
+  "UZUNLUK özniteliğine metre değerini binlik ayırıcı kullanmadan yazın (ör. 1234,5)": "أدخل القيمة بالمتر في السمة UZUNLUK دون فاصل آلاف (مثال: 1234.5)",
+  "{cable}: uzunluk \"{text}\" okunamadı ya da iki anlamlı": "{cable}: الطول \"{text}\" غير صالح أو ملتبس"
+}

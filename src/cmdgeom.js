@@ -1,7 +1,9 @@
 // Ü1.10 — Komut seçeneklerinin saf geometrisi (DOM yok): polyline yayları (bulge), TTR daire, kesin kübik spline,
 // PEDIT Fit/Spline/Decurve, paralel çizgi yuvarlatma, tek nokta kopma, eşdoğrusal/eşmerkezli birleştirme, LENGTHEN açı.
+import { isTiltedOcs, planeCopy } from './ocs.js';
 import { piecesOf, nearestOnPiece, subEntity, filletCurves, joinEntities, joinProps, elevationOf, uprightClone } from './modify.js';
 import { curveOf, nearestParam, nurbsOf } from './curves.js';
+import { isInf, infPiece, infParam } from './infline.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -61,6 +63,7 @@ export function nearestPiece(e, p) {
 }
 /** Parça → LINE / ARC / CIRCLE varlığı (polyline parçasına TTR, açıortay, XLINE Ötele uygulayabilmek için) */
 export function pieceEntity(e, p) {
+  if (isTiltedOcs(e)) return null;
   if (e.type === 'LINE' || e.type === 'ARC' || e.type === 'CIRCLE') return e;
   const n = nearestPiece(e, p);
   if (!n) return null;
@@ -200,7 +203,7 @@ export function biarc(p0, a0, p1, a1) {
 }
 /** Eğri uydur (Fit): her köşeden geçen teğet sürekli yay çiftleri. Teğet: komşu üç noktanın çemberi ya da köşe teğeti (_tan) */
 export function fitCurvePoly(e) {
-  const v = frameVertices(e), closed = isClosed(e), n = v.length;
+  const closed = isClosed(e), all = frameVertices(e), v = all.filter((q, i) => { const o = i || closed ? all.at(i - 1) : null; return !o || o === q || q.x !== o.x || q.y !== o.y; }), n = v.length; // üst üste köşeden yay geçmez
   if (n < 3) return null;
   const P = v.map((q) => [q.x, q.y]);
   const tan = P.map((p, i) => {
@@ -254,6 +257,10 @@ export function polyToSpline(e, type = 6) {
 // ---------------------------------------------------------------- BREAK / JOIN / LENGTHEN
 /** Tek noktadan kopar: iki parça (kapalı polyline o noktadan açılır; tam daire ve elips koparılamaz → null) */
 export function breakAt(e0, p) {
+  if (isInf(e0)) { // XLINE → iki RAY, RAY → LINE + RAY
+    const t = infParam(e0, p[0], p[1]), r = [infPiece(e0, e0.type === 'RAY' ? 0 : -Infinity, t), infPiece(e0, t, Infinity)];
+    return r[0] && r[1] ? r : null;
+  }
   const P = piecesOf(e0);
   if (P) {
     if (P.circle) return null;
@@ -363,7 +370,7 @@ export function joinGroups(ents, tol = 1e-6) {
 
 /** Nesnenin uzunluğu ve (yayda) kapsanan açısı derece: {length, angle} */
 export function lengthOf(e) {
-  const P = piecesOf(e);
+  const P = piecesOf(isTiltedOcs(e) ? planeCopy(e) : e); // eğik düzlemde gerçek uzunluk
   if (P) {
     let L = 0;
     for (const pc of P.pieces) L += pc.k === 'L' ? dist(pc.a, pc.b) : Math.abs(pc.r * pc.sw);
@@ -377,7 +384,7 @@ export function lengthOf(e) {
 }
 /** LENGTHEN Açı: yayın kapsanan açısını değiştirir (mode 'delta' | 'total', derece). Seçime yakın uç oynar */
 export function lengthenArcAngle(e0, mode, deg, p) {
-  if (e0.type !== 'ARC') return null;
+  if (e0.type !== 'ARC' || isTiltedOcs(e0)) return null;
   const e = clone(e0), sw = norm(e.endAngle - e.startAngle) || TAU;
   const ns = mode === 'delta' ? sw + (deg * Math.PI) / 180 : (deg * Math.PI) / 180;
   if (!(ns > 1e-9) || ns >= TAU - 1e-9) return null;
@@ -387,6 +394,7 @@ export function lengthenArcAngle(e0, mode, deg, p) {
 }
 /** LINE / ARC → tek parçalı LWPOLYLINE; SPLINE → LWPOLYLINE: her düğüm aralığı precision + 1 doğru parçası (0–99) */
 export function toPolyline(e, precision = 10) {
+  if (isTiltedOcs(e)) { const x = toPolyline(planeCopy(e), precision); return x && { ...x, extrusionDirection: { ...e.extrusionDirection } }; } // aynı düzlemde kalır
   const base = uprightClone(e); delete base.handle;
   const P = piecesOf(e);
   let vertices = null, flag = 0;
@@ -418,12 +426,12 @@ export function ellipsePoly(c, major, ratio, props = {}) {
   for (let i = 0; i < n; i++) { const j = (i + 1) % n, B = biarc(P[i], T[i], P[j], T[j]); v.push({ x: P[i][0], y: P[i][1], bulge: B.b0 }, { x: B.j[0], y: B.j[1], bulge: B.b1 }); }
   return { type: 'LWPOLYLINE', ...props, flag: 1, constantWidth: 0, vertices: v };
 }
-/** x,y noktalarında üç noktadan daire: [cx, cy, r] | null */
+/** x,y noktalarında üç noktadan daire: [cx, cy, r] | null (doğrusal). Hesap a'ya göredir: harita koordinatının karesi basamak yitirir */
 export function circum(a, b, c) {
-  const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
-  if (Math.abs(d) < 1e-12) return null;
-  const a2 = a[0] ** 2 + a[1] ** 2, b2 = b[0] ** 2 + b[1] ** 2, c2 = c[0] ** 2 + c[1] ** 2;
-  const ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d;
-  const uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
-  return [ux, uy, Math.hypot(a[0] - ux, a[1] - uy)];
+  const bx = b[0] - a[0], by = b[1] - a[1], ex = c[0] - a[0], ey = c[1] - a[1], b2 = bx * bx + by * by, c2 = ex * ex + ey * ey;
+  const d = 2 * (bx * ey - by * ex);
+  // koordinatların yuvarlama payı içinde doğrusal
+  if (Math.abs(d) < Math.max(1e-12, 4 * Number.EPSILON * Math.max(Math.abs(a[0]), Math.abs(a[1])) * Math.sqrt(Math.max(b2, c2)))) return null;
+  const ux = (ey * b2 - by * c2) / d, uy = (bx * c2 - ex * b2) / d;
+  return [a[0] + ux, a[1] + uy, Math.hypot(ux, uy)];
 }

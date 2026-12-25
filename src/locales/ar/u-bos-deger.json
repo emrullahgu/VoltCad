@@ -1,0 +1,65 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "لا يمكن ترك الحقل فارغًا: أدخل قيمة (يُسمح بـ 0). تم الاحتفاظ بالقيمة السابقة.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "أدخل رقم البداية (يُسمح بـ 0)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "لم يُعثر على كائنات هذا السطر في الرسم أو لا يمكن قياسها — لم تتغير الكمية",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "لم تُدخل قيمة: زاوية المصفوفة (يُسمح بـ 0)",
+  "Değer girilmedi: {alanlar}": "لم تُدخل قيمة: {alanlar}",
+  "Eksik ölçüm": "قياس غير مكتمل",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "تعذّر الفحص — أدخل قيمًا في الحقول الفارغة (يُسمح بـ 0)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "لا يوجد في التحديد كائن يمكن قياسه بهذه الطريقة — لم يُضف أي سطر",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "لم يُدخل إجمالي فقد القدرة: أدخل P [W] (يُسمح بـ 0)",
+  "Yine de yaz": "الكتابة على أي حال",
+  "denetlenen öğe yok": "لم يُفحص أي عنصر",
+  "genişlik": "العرض",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: أدخل قيمة (الحد الفارغ لا يعني \"بلا حد\")",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "مقاس الورق المخصص غير مُدخل أو خارج النطاق: {alanlar} ({min}–{max} مم)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "zero": "القدرة أو الكمية غير مُدخلة في {n} صف فقد إضافي: الفقد حد أدنى فقط",
+    "one": "القدرة أو الكمية غير مُدخلة في صف فقد إضافي واحد ({n}): الفقد حد أدنى فقط",
+    "two": "القدرة أو الكمية غير مُدخلة في صفي فقد إضافيين ({n}): الفقد حد أدنى فقط",
+    "few": "القدرة أو الكمية غير مُدخلة في {n} صفوف فقد إضافية: الفقد حد أدنى فقط",
+    "many": "القدرة أو الكمية غير مُدخلة في {n} صف فقد إضافي: الفقد حد أدنى فقط",
+    "other": "القدرة أو الكمية غير مُدخلة في {n} صف فقد إضافي: الفقد حد أدنى فقط"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "zero": "تعذّر قياس {n} كائن أو العثور عليه في الرسم ولم يدخل في المجموع. هل تُكتب الكمية {qty} على أي حال؟",
+    "one": "تعذّر قياس كائن واحد ({n}) أو العثور عليه في الرسم ولم يدخل في المجموع. هل تُكتب الكمية {qty} على أي حال؟",
+    "two": "تعذّر قياس كائنين ({n}) أو العثور عليهما في الرسم ولم يدخلا في المجموع. هل تُكتب الكمية {qty} على أي حال؟",
+    "few": "تعذّر قياس {n} كائنات أو العثور عليها في الرسم ولم تدخل في المجموع. هل تُكتب الكمية {qty} على أي حال؟",
+    "many": "تعذّر قياس {n} كائن أو العثور عليه في الرسم ولم يدخل في المجموع. هل تُكتب الكمية {qty} على أي حال؟",
+    "other": "تعذّر قياس {n} كائن أو العثور عليه في الرسم ولم يدخل في المجموع. هل تُكتب الكمية {qty} على أي حال؟"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "zero": "تعذّر فحص {n} بُعد: لا يحتوي المعيار على تعريف لنمط الأبعاد",
+    "one": "تعذّر فحص بُعد واحد ({n}): لا يحتوي المعيار على تعريف لنمط الأبعاد",
+    "two": "تعذّر فحص بُعدين ({n}): لا يحتوي المعيار على تعريف لنمط الأبعاد",
+    "few": "تعذّر فحص {n} أبعاد: لا يحتوي المعيار على تعريف لنمط الأبعاد",
+    "many": "تعذّر فحص {n} بُعد: لا يحتوي المعيار على تعريف لنمط الأبعاد",
+    "other": "تعذّر فحص {n} بُعد: لا يحتوي المعيار على تعريف لنمط الأبعاد"
+  },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "لا تُكتب بيانات اللوحات والحسابات في ملف DXF / DWG؛ تُحفظ على هذا الحاسوب فقط وتعود عند فتح هذا الملف مجددًا. إذا كنت ستنقل الملف أو تشاركه، فاحفظ الرسم بصيغة ‎.vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "نُقلت إلى الرسم الجديد بيانات اللوحات التي أُدخلت دون رسم مفتوح. للاحتفاظ بها احفظ الرسم بصيغة ‎.vcad.",
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "تعذّر حفظ مشروع اللوحات على هذا الجهاز (مساحة التخزين ممتلئة). احفظ الرسم بصيغة ‎.vcad حتى لا يضيع.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "اللوحة \"{name}\" غير موجودة في المشروع؛ تعذّرت كتابة القسم المطلوب لها",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "تحتوي اللوحة على دوائر احتياطية فقط: لم تُفحص أي دائرة",
+  "Denetim: yapılmadı (yalnız yedek devre)": "الفحص: لم يُجرَ (دوائر احتياطية فقط)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "لوحات لم تُفحص دوائرها لأنها تحتوي على دوائر احتياطية فقط: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — المواصفات الناجحة: {nP}، الفاشلة: {nF}، المتخطاة: {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "zero": "تعذّر قياس {n} كائن",
+    "one": "تعذّر قياس كائن واحد ({n})",
+    "two": "تعذّر قياس كائنين ({n})",
+    "few": "تعذّر قياس {n} كائنات",
+    "many": "تعذّر قياس {n} كائنًا",
+    "other": "تعذّر قياس {n} كائن"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "zero": "تعذّر قياس {n} كائن من التحديد؛ الطول المقيس {m} م والطول المحفوظ {L} م. هل يُستبدل على أي حال؟",
+    "one": "تعذّر قياس كائن واحد ({n}) من التحديد؛ الطول المقيس {m} م والطول المحفوظ {L} م. هل يُستبدل على أي حال؟",
+    "two": "تعذّر قياس كائنين ({n}) من التحديد؛ الطول المقيس {m} م والطول المحفوظ {L} م. هل يُستبدل على أي حال؟",
+    "few": "تعذّر قياس {n} كائنات من التحديد؛ الطول المقيس {m} م والطول المحفوظ {L} م. هل يُستبدل على أي حال؟",
+    "many": "تعذّر قياس {n} كائنًا من التحديد؛ الطول المقيس {m} م والطول المحفوظ {L} م. هل يُستبدل على أي حال؟",
+    "other": "تعذّر قياس {n} كائن من التحديد؛ الطول المقيس {m} م والطول المحفوظ {L} م. هل يُستبدل على أي حال؟"
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: جدول الطيف فارغ. أدخل قيم Ih/I1؛ وإذا كان الحمل لا يولّد توافقيات فأدخل 0 عند h = 3."
+}

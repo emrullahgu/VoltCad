@@ -1,0 +1,15 @@
+{
+  "{n} sembolün gücü (GUC) boş ya da okunamıyor": "мощность (GUC) символов ({n}) не указана или не читается",
+  "{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)": "символов внутри блока или ассоциативного массива: {n} (расчлените командой EXPLODE)",
+  "{field}: okunamayan değer (\"{v}\")": "{field}: нечитаемое значение (\"{v}\")",
+  "Rastgele yük [A]": "Случайная нагрузка [A]",
+  "Paralel dizi": "Параллельные ветви",
+  "{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)": "{no}: символов внутри блока или ассоциативного массива: {n}; их мощность не включена в P (расчлените командой EXPLODE и обновите снова)",
+  "{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir": "{no}: мощность символов ({n}) не указана или не читается; P = {P} кВт может быть занижено",
+  "Gücü tam okunamayan devreler": "Цепи, мощность которых считывается не полностью",
+  "Devrelere atanmış bütün sembollerin gücü okunuyor.": "Мощность всех символов, назначенных цепям, считывается.",
+  "paralel kablo sayısı tam sayı olmalı": "число параллельных кабелей должно быть целым",
+  "çizimdeki sembollerin bir bölümünün gücü": "мощность части символов на чертеже",
+  "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Исправьте отрицательные, дробные или нечисловые значения в полях щита",
+  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Недопустимое значение щита, результат не удалось проверить: {liste}"
+}

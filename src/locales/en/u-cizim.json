@@ -1,0 +1,14 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "one": "{n} hatch was not exploded: the pattern is too dense (at most 200,000 pieces); increase the pattern scale with HATCHEDIT",
+    "other": "{n} hatches were not exploded: the pattern is too dense (at most 200,000 pieces); increase the pattern scale with HATCHEDIT"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "one": "{n} dynamic block reference has modified parameters: not changed",
+    "other": "{n} dynamic block references have modified parameters: not changed"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "SUBTRACT — First select the regions to subtract from (these stay), then press Enter (Esc: cancel)",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "UNION — Select the regions to unite, then press Enter (Esc: cancel)",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "INTERSECT — Select the regions to intersect, then press Enter (Esc: cancel)",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ The named view plot area is not supported (\"{n}\") — the display or the extents are plotted instead."
+}

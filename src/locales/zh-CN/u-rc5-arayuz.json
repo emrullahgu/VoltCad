@@ -1,0 +1,18 @@
+{
+  "AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; program internetsiz de çalışır.": "支持 AutoCAD R14 – 2018+ DWG 和 DXF。文件在您的计算机上处理，不会上传；程序也可离线使用。",
+  "Kopyası bu bilgisayarda saklanır.": "副本保存在本机。",
+  "Geçerli girdiyi favori şablon olarak sakla (bu bilgisayarda)": "将当前输入保存为收藏模板（在本机）",
+  "Bu bilgiler proje verisinde (.vcad ve bu bilgisayar) saklanır; DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesinin kendisi yazılmaz.": "这些信息保存在项目数据中（.vcad 和本机）；DXF 文件中写入字段的值和代码，但不写入特性列表本身。",
+  "Yerel depolama kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.": "本地存储不可用：版本和日志仅在本次会话中保留。",
+  "Yerel depolama kullanılamıyor; paletler bu oturumla sınırlı": "本地存储不可用；选项板仅在本次会话中有效",
+  "Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (uygulama deposunda) saklanır.": "版本是图形的压缩快照，存储在本机（应用存储）中。",
+  "Eklenti ayrı bir iş parçacığında, ağ ve disk erişimi kapalı olarak çalışır; yalnız verdiğiniz izinler kadar işlem yapabilir. Üçüncü taraf kod yine de tümüyle güvenli sayılamaz: yalnız tanıdığınız kaynaklardan eklenti yükleyin.": "插件在独立线程中运行，网络和磁盘访问均被禁用；只能执行您授予的权限范围内的操作。但第三方代码仍不能视为完全安全：请仅从您了解的来源加载插件。",
+  "İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Otomatik kayıt başarısız olabilir — kullanılmayan verileri silin.": "气象序列在项目中占用 {v} M 字符（{n} 个数据集；上限 {v2} M）。自动保存可能失败 — 请删除未使用的数据集。",
+  "Kaydedilemedi (yerel depolama alanı dolu olabilir). Büyük blok öğelerini silip yeniden deneyin.": "无法保存（本地存储空间可能已满）。请删除较大的块项目后重试。",
+  "Yerel depo{v}": "本地存储{v}",
+  "yerel depolama alanı doldu": "本地存储空间已满",
+  "yerel depolama alanı doldu (büyük blok öğelerini silin)": "本地存储已满（请删除较大的块项）",
+  "Özelleştirme kaydedilemedi: yerel depo dolu ya da kapalı": "无法保存自定义设置：本地存储已满或已禁用",
+  "Profil kaydedilemedi: yerel depo dolu ya da kapalı": "无法保存配置文件：本地存储已满或已禁用",
+  "Ekran kartı sürücüsünü güncelleyip programı yeniden başlatın.": "请更新显卡驱动程序并重新启动程序。"
+}

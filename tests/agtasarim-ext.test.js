@@ -145,3 +145,18 @@ test('iletişim kutuları: sihirbaz adımları, AGGORUNUM ve AGBELGE çizilir', 
   assert.match(S.saved.at(-1)[0], /_ag_belgeleri\.zip$/);
   assert.ok(S.saved.at(-1)[1] instanceof Uint8Array);
 });
+
+test('AGTASARIM: favori adında Enter formu göndermez (sihirbaz kapanmaz), şablonu kaydeder', async () => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), store = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } });
+  try {
+    const { dialogs } = setup();
+    registry.actions.agtasarim();
+    await new Promise((r) => setTimeout(r, 20));
+    const inp = find(dialogs[0], (n) => n.tag === 'input' && n.attrs['aria-label'] === 'Favori şablon adı')[0];
+    inp.value = 'Şablonum';
+    let stopped = false;
+    inp.attrs.onkeydown({ key: 'Enter', preventDefault() { stopped = true; } });
+    assert.ok(stopped); assert.ok([...store.values()].some((v) => v.includes('Şablonum')));
+  } finally { if (old) Object.defineProperty(globalThis, 'localStorage', old); else delete globalThis.localStorage; }
+});

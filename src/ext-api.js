@@ -42,14 +42,34 @@ export function extData(key, init = {}) {
   const p = host?.project?.();
   if (!p) return init;
   p.ext = p.ext || {};
-  if (!p.ext[key]) p.ext[key] = init;
+  if (!p.ext[key]) { p.ext[key] = init; noteDefault(init); }
   return p.ext[key];
+}
+// Kendiliğinden oluşan başlangıç verisi değişiklik sayılmaz (src/tabs/projects.js projectSig). Pencereler eksik alanları nesneyi oluşturdukları
+// işin içinde doldurur: o işin sonundaki içerik de başlangıçtır. Kullanıcının değerini o anda yazan yollar projeyi en geç 0,3 sn'de kaydeder; kayıt geldiyse
+// o içerik başlangıç sayılmaz (yanlışlıkla sormak, soru sormadan veri kaybetmekten iyidir).
+const EXT_START = new WeakMap(); // nesne → başlangıç içeriği (JSON)
+let projSaves = 0;
+export const projectSaved = () => { projSaves++; };
+export const isExtStart = (o) => !!o && typeof o === 'object' && EXT_START.has(o) && EXT_START.get(o) === JSON.stringify(o);
+/** Pencere açılırken kendiliğinden kaydediyorsa: fn'in doldurduğu, daha önce olmayan ya da hâlâ başlangıçtaki veri başlangıç sayılır. fn kullanıcı değeri yazmaz. */
+export function extOpen(keys, fn) {
+  const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k))), r = fn();
+  for (const k of blank) if (at(k)) EXT_START.set(at(k), JSON.stringify(at(k)));
+  return r;
+}
+function noteDefault(o) {
+  if (!o || typeof o !== 'object') return;
+  const n = projSaves;
+  EXT_START.set(o, JSON.stringify(o));
+  queueMicrotask(() => { const s = JSON.stringify(o); setTimeout(() => { if (n === projSaves) EXT_START.set(o, s); }, 1000)?.unref?.(); });
 }
 
 // Ek kayıt türü (.vcad v2 / kalıcı UID):
 //   registerXdataField({key, label?, inBlocks?, get(e, doc), set(e, value, doc)})
 //     DXF 2004'te nesnenin VOLTCAD XDATA'sına ek dizgi alanı (get boş dönerse yazılmaz); yüklemede set ile geri yüklenir
 //     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir). geometry: set çizimi değiştirir → nesne yeniden kurulur.
+//     Birden çok parçalı alan (r5/tablo): items(e, doc, w) → [[anahtar, dizgi ≤ 255], …], load(e, Map(anahtar → değer), doc) → nesne değişti mi (get / set yerine)
 registry.xdataFields = [];
 export function registerXdataField(f) { registry.xdataFields.push(f); }
 
@@ -116,7 +136,7 @@ registry.toolOptions = registry.toolOptions || {};
 export function registerToolOption(toolName, opt) { registry.toolOptions[toolName] = opt; }
 
 // ---------------- İç noktadan sınır halkası bulucu ----------------
-// registerRingFinder((ed, p, kind) => number[]|null)   kind: 'hatch' | 'light' | 'area'
+// registerRingFinder((ed, p, kind) => number[]|null)   kind: 'hatch' | 'light' | 'area'; halkada .warn: gösterilecek kuşku iletisi
 // Kayıtlı değilse editor.js boundary.js/findBoundary'yi (yalnız görünür ekran, boşluksuz) kullanır.
 registry.ringFinder = registry.ringFinder || null;
 export function registerRingFinder(fn) { registry.ringFinder = fn; }
@@ -215,7 +235,8 @@ export function registerExploder(type, fn) { registry.exploders[String(type).toU
 // ---- d2/hatch2 ----
 // Tarama (src/ext/hatch2.js) için kancalar:
 //   registerTxHook({before?: (doc, changes) => void, after?: (doc, changes) => change[]|void})
-//       document.commit: before — UID damgasından önce (changes yerinde düzenlenebilir: ör. kopyalanan ilişkili tarama);
+//       document.commit: before — UID damgasından önce (changes yerinde düzenlenebilir: ör. kopyalanan ilişkili tarama;
+//       'veto' döndürürse işlem hiç yapılmaz, nesne dışı durum hooks.undo ile geri çevrilir);
 //       after — değişiklikler uygulanıp kısıtlar çözüldükten sonra; dönen [{id, before, after}] aynı geri alma adımına eklenir
 //       (ilişkili taramanın sınırı değişince yeniden kurulması). Hatalı kanca yok sayılır.
 //   registerHatchBuilder((ed, {paths, ids, rings, res}) => entity[] | null)
@@ -240,7 +261,16 @@ export function registerFileImporter(ext, fn) { registry.fileImporters[String(ex
 //   registerPrimFilter((e, prims, doc) => prims | undefined)
 //       doc._build sonrası nesnenin çizim ilkellerini değiştirir (ör. XCLIP kırpması); yeni dizi dönerse yerine konur
 registry.blockWriteHooks = [];
+//   writeView: (doc, run) => run()   DXF / DWG yazılırken çizimin geçici görünümü (r6-blok: açık BEDIT oturumu kaydedilmiş gibi yazılır)
+registry.writeView = null;
 registry.primFilters = [];
+//   registerDxfPrepare((doc) => geriAl)
+//       DXF 2004 yazımından hemen önce belgeye geçici kayıt ekler; dönen işlev yazım bitince (hata olsa da) çağrılır
+registry.dxfPrepares = [];
+//   registerExtraBlocks((doc) => [blok adı])   hiç eklemesi olmasa da DXF'e yazılacak bloklar
+registry.extraBlocks = [];
+export function registerExtraBlocks(fn) { registry.extraBlocks.push(fn); }
+export function registerDxfPrepare(fn) { registry.dxfPrepares.push(fn); }
 export function registerBlockWriteHook(fn) { registry.blockWriteHooks.push(fn); }
 export function registerPrimFilter(fn) { registry.primFilters.push(fn); }
 /** Kayıtlı kancalardan ilk dolu yanıt (hatalı kanca yok sayılır) */
@@ -255,6 +285,7 @@ registry.boqSections = registry.boqSections || [];
 export function registerBoqSection(fn) { registry.boqSections.push(fn); }
 //   registerHarmonicSource((doc) => [{key, label, I1?, Irms?, THDi, THDi3n?, TDD?, IN?, K?, lossFactor?, spectrum?}])
 //       harmonik (THDi) sonuçlarını sonraki modüllere (N kesiti, kayıplar, VFD yükü) açar; çıkış fonksiyonu döndürür
+//       {key, label, THDi: null, incomplete: true}: girdisi eksik satır — ilgili olabilecek denetim "uygun" sayılmamalı
 //   getHarmonics(doc?) → tüm kaynakların profilleri ({source} alanı eklenir; hatalı kaynak yok sayılır)
 //   getHarmonicThdi(key = 'bus', doc?) → ilk eşleşen profilin THDi'si [%] ya da null
 registry.harmonicSources = registry.harmonicSources || [];
@@ -266,7 +297,7 @@ export function registerHarmonicSource(fn, name = 'harmonics') {
 export function getHarmonics(doc = host?.doc) {
   const out = [];
   for (const { fn, name } of registry.harmonicSources) {
-    try { for (const p of fn(doc) || []) if (p && Number.isFinite(p.THDi)) out.push({ source: name, ...p }); } catch (err) { console.warn('Harmonik kaynağı', err); }
+    try { for (const p of fn(doc) || []) if (p && (Number.isFinite(p.THDi) || p.incomplete)) out.push({ source: name, ...p }); } catch (err) { console.warn('Harmonik kaynağı', err); }
   }
   return out;
 }
@@ -925,6 +956,7 @@ export function registerPropsPalette(fn) { registry.propsPalette = fn; }
 //   holdTabs(iş, {hard})      iş (söz) sürerken sekme değiştirilemez. hard: kayıt gibi; dosya açma bile bitmesini bekler.
 //   tabsHeld()                {soft, hard} süren iş sayıları
 registry.docStates = [];
+registry.templates = null; // src/ext/templates.js kurar: NEW / QNEW şablon akışı ({start, openFile}); yoksa boş çizim
 registry.fileTabs = null; // src/ext/filetabs.js kurar; yoksa (web görüntüleyici) tek belge kipi
 registry.saveAllDrawings = null; // SAVEALL'un bütün sekmeler uygulaması (filetabs.js kurar, filecmds.js çağırır)
 export function onActiveDoc(fn, h = host) {

@@ -1,6 +1,9 @@
 // Çok işlevli tutamaç menüsü (üzerinde bekleyince) ve Ctrl tuşu, Hızlı Özellikler (QPROPS) ve GROUP / UNGROUP.
 // Saf mantık: src/grips.js, src/griptool.js (tutamaçlar, Ü3.3), src/qprops.js, src/groups.js. Bu dosya kayıt yapar; DOM'a yalnız çalışma anında
 // (getHost() hazır olunca) dokunur.
+import { unitsOf, showUnitsOf, isDecimal, isPlainAngle, isFeet, areaText, lenUnitText } from '../units.js';
+import { unitText, parseUnit } from '../props/ui.js';
+import { expandClip } from '../layout/vpitems.js';
 import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, registerSysvar, getHost, onActiveDoc } from '../ext-api.js';
 import { startGrip, optionsOf, ctrlTap } from '../griptool.js';
 import { gripTitle } from '../grips.js';
@@ -72,7 +75,7 @@ function init() {
   loadPrefs();
   injectStyle();
   const ed = H.editor;
-  ed.pickExpand = (ids) => (state.pick ? expandPicks(ed.doc, ids) : null);
+  ed.pickExpand = (ids) => { const a = state.pick ? expandPicks(ed.doc, ids) : null; return expandClip(ed.doc, a || ids) || a; }; // r6-pafta: kırpılmış pencere + sınırı
   gripMenuInit(H);
   qpInit(H);
   // üst çubuk açma/kapama düğmeleri (main.js toggles nesnesine dokunmadan; data-toggle değil data-xtoggle)
@@ -211,7 +214,7 @@ function qpSchedule() {
   if (qp.raf || typeof requestAnimationFrame === 'undefined') return;
   qp.raf = requestAnimationFrame(() => { qp.raf = 0; qpRefresh(); });
 }
-function qpHide() { qp.el?.classList.add('hidden'); }
+function qpHide() { qp.stopDrag?.(); qp.el?.classList.add('hidden'); }
 
 function qpRefresh(force = false) {
   const H = getHost();
@@ -268,15 +271,17 @@ function qpPlace(H, ids, keep = false) {
 
 const R = (v, d = 6) => String(+(+v).toFixed(d));
 function unitTxt(H, f, v) {
-  const u = H.editor.unitName(), F = (x, d = 3) => H.fmt(x, d);
+  const u = H.editor.unitName(), F = (x, d = 3) => H.fmt(x, d), doc = H.editor.doc, U = showUnitsOf(doc);
+  if ((f.unit === 'L' && !isDecimal(U)) || (f.unit === 'deg' && !isPlainAngle(U))) return f.unit === 'L' ? lenUnitText(doc, v) : unitText(f, v, doc);
+  if (f.unit === 'A' && isFeet(U)) return areaText(doc, v);
   if (f.unit === 'deg') return `${F(v, 4)}°`;
   if (f.unit === 'A') return `${F(v)} ${u ? u + '²' : ''}${u === 'mm' ? ` (${F(v / 1e6, 4)} m²)` : u === 'cm' ? ` (${F(v / 1e4, 4)} m²)` : ''}`;
   if (f.unit === 'L') return `${F(v)} ${u}${u === 'mm' ? ` (${F(v / 1000, 3)} m)` : u === 'cm' ? ` (${F(v / 100, 3)} m)` : ''}`;
   return typeof v === 'number' ? F(v) : String(v ?? '');
 }
 function labelTxt(H, f) {
-  const u = H.editor.unitName();
-  if (f.kind === 'ro') return f.label;
+  const u = H.editor.unitName(), U = showUnitsOf(H.editor.doc);
+  if (f.kind === 'ro' || (f.unit === 'deg' && U.aunits) || (f.unit === 'L' && isFeet(U))) return f.label;
   if (f.unit === 'deg') return `${f.label} (°)`;
   if (f.unit === 'L' && u) return `${f.label} (${u})`;
   if (f.unit === 'A' && u) return `${f.label} (${u}²)`;
@@ -310,7 +315,11 @@ function qpRender(H, ids, model) {
         s.style.borderLeft = `6px solid ${f.value >= 1 && f.value <= 255 ? ACI[f.value] : 'transparent'}`;
         return s;
       }
-      case 'num': return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? t('*FARKLI*') : null,
+      case 'num': if ((f.unit === 'L' && !isDecimal(unitsOf(doc))) || (f.unit === 'deg' && !isPlainAngle(unitsOf(doc)))) {
+        return h('input', { ...common, type: 'text', value: vary ? '' : unitText(f, f.value, doc), placeholder: vary ? t('*FARKLI*') : null,
+          onchange: (e) => { const tl = String(e.target.value).trim(); if (tl !== '') apply(f, parseUnit(f, tl, doc)); } });
+      }
+      return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? t('*FARKLI*') : null,
         onchange: (e) => { const tl = String(e.target.value).trim(); if (tl !== '') apply(f, parseNum(tl)); } });
       case 'text': return h('input', { ...common, type: 'text', value: vary ? '' : f.value, placeholder: vary ? t('*FARKLI*') : null, onchange: (e) => apply(f, e.target.value) });
       case 'mtext': { const tl = h('textarea', { ...common, rows: 2, placeholder: vary ? t('*FARKLI*') : null, onchange: (e) => apply(f, e.target.value) }); tl.value = vary ? '' : f.value; return tl; }
@@ -335,17 +344,22 @@ function dragBy(head, H) {
   head.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
     e.preventDefault();
+    qp.stopDrag?.(); // önceki sürükleme bitmeden yeni basış
     const wrap = H.$('#canvasWrap');
     const x0 = e.clientX, y0 = e.clientY, l0 = qp.el.offsetLeft, t0 = qp.el.offsetTop;
     const mv = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
       qp.moved = true;
       qp.el.style.left = Math.max(0, Math.min(wrap.clientWidth - 40, l0 + ev.clientX - x0)) + 'px';
       qp.el.style.top = Math.max(0, Math.min(wrap.clientHeight - 24, t0 + ev.clientY - y0)) + 'px';
     };
-    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+    const ends = ['pointerup', 'pointercancel', 'blur'];
+    const stop = qp.stopDrag = () => { window.removeEventListener('pointermove', mv); for (const k of ends) window.removeEventListener(k, stop); qp.stopDrag = null; };
+    window.addEventListener('pointermove', mv); for (const k of ends) window.addEventListener(k, stop);
   });
 }
+
+export const _test = { qp, dragBy, qpHide };
 
 // ---------------- GROUP / UNGROUP / grup yöneticisi ----------------
 function modelOnly(ed, app) {

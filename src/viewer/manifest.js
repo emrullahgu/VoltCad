@@ -25,7 +25,7 @@ import { REVIEW_PALETTES } from '../review/mode.js';
 /** Görüntüleyici paketine girmeyen eklenti modülleri (src/ext/ altındaki dosya adları, alfabetik). */
 export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // yapay zekâ ajanı ve araçları (çizim verisini sağlayıcıya gönderebilir; görüntüleyicide CSP de engeller)
-  'agent-providers.js', 'agent-settings.js', 'agent-tools-cad.js', 'agent-tools-elec.js', 'agent.js',
+  'agent-help.js', 'agent-providers.js', 'agent-settings.js', 'agent-tools-cad.js', 'agent-tools-elec.js', 'agent.js',
   // hesap, lisans, bulut deposu, uygulama güncellemesi ve bunların veri çıkışı / sözleşme pencereleri: görüntüleyici ağa
   // çıkmaz; gizlilik ve Hakkında pencereleri kendisinindir (src/viewer/dialogs.js; komut adları src/viewer/app.js)
   'appupdate.js', 'cloud.js', 'legal.js', 'license.js', 'privacy.js',
@@ -38,18 +38,36 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
   'precheck.js', 'projpack.js', 'revimpact.js',
   // çizim / düzenleme araçları
-  'arrays.js', 'hatch3.js', 'hygiene.js', 'mleadertools.js', 'offset2d.js', 'smartdim.js', 'textedit.js', 'textltype.js',
+  'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'linetypes.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'propcmds.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
+  // komut satırı sürümleri (-ATTDEF, -HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
+  'attdefcli.js', 'hatchcli.js', 'klasikcli.js', 'mtextcli.js',
   // Tasarım Merkezi (başka çizimden içerik alma) ve araç paletinden tarama (Ü5.3)
   'designcenter.js', 'palhatch.js',
   // menü çubuğu, şerit ve uygulama menüsü: görüntüleyicinin kendi sade kabuğu vardır (src/viewer/app.js)
   'menus.js',
   // yayın listesi: listeyi projeye yazar; görüntüleyicide bütün paftaların PDF'i REVIEWPUBLISH iledir (reviewprint.js)
   'publish.js',
+  // yardım penceresi, örnek çizimler ve hızlı tur: düzenleyiciyi anlatır; görüntüleyicinin kendi yardımı vardır
+  'help.js', 'welcome.js',
   // dışa aktarma ve kayıt (DWG yazıcı, DWG'yi yerinde kaydetme, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı
   'brepruntime.js', 'dimension.js', 'dwginplace.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
   // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
   'savesafe.js',
+  'templates.js', // çizim şablonları (NEW / QNEW)
+  'sampleproject.js', // örnek proje (.vcad açar; görüntüleyici .vcad açmaz)
+  // fotometri, acil aydınlatma, render, ağ modeli, FV yerleşimi ve atmosfer dosyaları: sonuçları .vcad verisindedir (görüntüleyici
+  // .vcad açmaz) ya da hesapla üretilir; DWG / DXF / PDF çizimini etkilemez
+  'agtasarim.js', 'atex.js', 'emergency.js', 'gldf.js', 'lightauto.js', 'lightviz.js', 'materials.js', 'netmodel.js',
+  'photometry.js', 'pvlayout.js', 'pvstrings.js', 'pvweather.js', 'radiosity.js', 'renderscene.js', 'sc2.js', 'scenes.js',
+  // pano, PLC, şema, katalog, cihaz etiketi, makro ve raporlar (yalnız düzenleme / üretim komutları)
+  'cabinet.js', 'cabviews.js', 'catalog.js', 'devices.js', 'eplanrules.js', 'formula.js', 'macros.js', 'messages.js', 'plc.js',
+  'plcpages.js', 'refdes.js', 'reports.js', 'schemgen.js', 'schemnet.js', 'vwire.js',
+  // IFC alma / verme, bloklaştırma, canlı sayım tablosu, katman araçları, dosya kilidi, CAD standart denetimi
+  'blockify.js', 'checkout.js', 'count.js', 'editcmds.js', 'ifc.js', 'ifcout.js', 'laytools.js', 'standards.js',
+  // üçüncü taraf eklenti çalıştırıcısı, LISP uzantısı, eylem kaydı, takma ad düzenleyici: görüntüleyicide kod yüklenmez
+  'actrec.js', 'pgpedit.js', 'pluginhost.js', 'vlisp.js',
+  'recover.js',
   // çizim sekmeleri (Ü5.9): görüntüleyici tek çizim gösterir; kurtarma kaydı ve son oturum listesi de tutulmaz
   'filetabs.js',
 ]);
@@ -59,10 +77,15 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
  * görüntüleme / ölçüm / çıktı OLMAYAN komut eklenir; test, dışlanan bir modüldeki izinli komutun burada olmasını ister.
  */
 export const VIEWER_DROPPED_ALLOWED = Object.freeze([
+  'helpsearch', // tam ürünün yardım dizini yerine görüntüleyiciye özgü yardım (dialogs.js)
+  'help', 'acadguide', // düzenleyici yardımı (help.js)
   'appupdate', // masaüstü güncellemesi (görüntüleyiciyi service worker günceller)
   'licensestatus', 'cloudConfig', 'cloudLock',
   'filetabshow', 'filetabhide', 'filetabnext', 'filetabprev', 'restoresession', // çizim sekmeleri (tek çizimlik görüntüleyicide yok)
-  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES, // menü ve şerit (menus.js)
+  'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'keytips', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES, // menü ve şerit (menus.js)
+  'pluginnetlog', // eklenti çalıştırıcısı yok (pluginhost.js)
+  'crefGo', // yalnız .vcad'de saklanan çapraz referans listesi (devices.js)
+  'checkoutwhohas', // dosya kilidi klasör erişimi ister (checkout.js)
   'precheck', 'precheckpdf', 'revimpact', 'revimpactpdf', 'reactivepenaltypdf', // hesap / denetim raporları
 ]);
 
@@ -70,6 +93,46 @@ export const VIEWER_DROPPED_ALLOWED = Object.freeze([
 export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'cloud.js': ['loadHooks', 'nativeHooks'], // çizimin bulut bağını unutur / .vcad'e yazar
   'dwginplace.js': ['loadHooks'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek)
+  // xdataFields: VoltCAD'in kendi nesne etiketlerini okur / DXF'e yazar (çizim onlarsız aynı görünür); nativeHooks: yalnız .vcad
+  'actrec.js': ['nativeHooks'],
+  'agtasarim.js': ['xdataFields'],
+  'atex.js': ['xdataFields'],
+  'blockify.js': ['nativeHooks'],
+  'autocircuit.js': ['xdataFields'], // etiketteki kablo adını programın yazdığını söyleyen gizli işaret
+  'cabinet.js': ['xdataFields'],
+  'cabviews.js': ['xdataFields', 'view3dProviders'], // 3B pano önizlemesi yalnız .vcad proje panolarından
+  'catalog.js': ['xdataFields'],
+  'checkout.js': ['fileReady', 'changedOnDisk'], // dosya kilidi denetimi; diskte değişti işareti (seçmeli çağrılır)
+  'count.js': ['loadHooks'], // sayım tablosunun canlı güncellenmesi (tablo çizimde olduğu gibi görünür)
+  'devices.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // önceki belgenin durumunu siler
+  'emergency.js': ['xdataFields', 'nativeHooks'],
+  'eplanrules.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // önceki belgenin durumunu siler
+  'gldf.js': ['view3dAddons', 'fileImporters'], // armatür gövdesi .vcad proje kütüphanesinden; .gldf görüntüleyicide açılmaz
+  'ifc.js': ['xdataFields', 'nativeHooks', 'fileImporters', 'roomProviders', 'view3dProviders', 'ifcSources'], // ağ yalnız .ifc alınınca / .vcad
+  'ifcout.js': ['nativeHooks'],
+  'lightauto.js': ['xdataFields', 'nativeHooks'],
+  'lightviz.js': ['view3dAddons'], // hesap sonucu yüzeyleri (hesap görüntüleyicide yok)
+  'macros.js': ['loadHooks', 'xdataFields', 'nativeHooks', 'fileImporters'], // .vmac görüntüleyicide açılmaz
+  'materials.js': ['layerRename'],
+  'netmodel.js': ['nativeHooks'],
+  'photometry.js': ['xdataFields'],
+  'plc.js': ['loadHooks', 'nativeHooks'], // PLC modeli (çizimde görünmez)
+  'plcpages.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
+  'pluginhost.js': ['lispAutoloadGuards', 'lispOpenGuards'], // yerine src/viewer/app.js her LISP / betik yüklemesini reddeder
+  'pvlayout.js': ['xdataFields'],
+  'pvstrings.js': ['fileImporters'],
+  'pvweather.js': ['fileImporters'],
+  'radiosity.js': ['nativeHooks'],
+  'refdes.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // etiket kuralları (etiket yazısı çizimdedir)
+  'renderscene.js': ['nativeHooks'],
+  'sc2.js': ['nativeHooks'],
+  'scenes.js': ['xdataFields', 'nativeHooks'],
+  'schemgen.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
+  'schemnet.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
+  'standards.js': ['loadHooks'], // ölçü stili tablosu yalnız standart denetimi ve PURGE içindir
+  'vlisp.js': ['loadHooks', 'nativeHooks'], // LISP sözlükleri (ldata / dictadd): çizimde görünmez
+  'vwire.js': ['xdataFields'],
+  'recover.js': ['loadHooks', 'nativeHooks', 'fileImporters'], // açılış sayacı; .bak / .sv$ açma (görüntüleyici zaten kabul etmez)
 });
 
 /** Pakete hiç girmemesi gereken kaynak klasörleri (src/ altında): hesap, lisans, bulut, güncelleme, sözleşme metinleri. */
@@ -79,7 +142,9 @@ export const VIEWER_FORBIDDEN_DIRS = Object.freeze(['agent/providers', 'cloud', 
  * public/ altından görüntüleyici çıktısına kopyalanmayan klasörler. legal/: ücretli ürünün satış sözleşmesi ve KVKK
  * metinleri (docs/legal/, taslak); görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir (src/viewer/dialogs.js).
  */
-export const VIEWER_EXCLUDED_PUBLIC = Object.freeze(['legal']);
+export const VIEWER_EXCLUDED_PUBLIC = Object.freeze([
+  'legal', 'ornekler', 'wasm/occt', 'wasm/libredwg-write.mjs', 'wasm/libredwg-write.wasm', 'wasm/libredwg-write.SOURCE.txt',
+]);
 
 /** public/ köküne göreli yol görüntüleyici çıktısının dışında mı. */
 export function isExcludedPublic(rel) {
@@ -100,7 +165,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
   'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
   // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
-  'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings',
+  'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings', 'templates',
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
   // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
   'sysvars',
@@ -169,7 +234,7 @@ export function viewerWebManifest(json) {
   m.short_name = 'VoltCAD Viewer';
   m.description = 'DWG, DXF ve PDF çizimlerini görüntüleyin, ölçün, yazdırın. Dosyalar cihazınızdan çıkmaz. Çevrimdışı çalışır.';
   for (const fh of m.file_handlers || []) fh.accept = { 'application/acad': ['.dwg'], 'application/dxf': ['.dxf'], 'application/pdf': ['.pdf'] };
-  // paylaşım hedefi alıcısı (src/platform/files.js OPEN_EXTS) PDF tanımaz: yalnız DWG / DXF
-  for (const f of m.share_target?.params?.files || []) f.accept = f.accept.filter((a) => a !== '.vcad' && a !== 'application/x-voltcad');
+  // octet-stream: Android'de birçok uygulama .dwg'yi bu türle paylaşır; dosyanın kendisi açılırken yine denetlenir
+  for (const f of m.share_target?.params?.files || []) f.accept = [...f.accept.filter((a) => a !== '.vcad' && a !== 'application/x-voltcad'), '.pdf', 'application/pdf', 'application/octet-stream'];
   return JSON.stringify(m, null, 2);
 }

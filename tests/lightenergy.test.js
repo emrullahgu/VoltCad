@@ -93,7 +93,7 @@ test('FD = 1 − FD,S·FD,C·(A_D/A); saat kaynağı', () => {
   const d = daylightFactor({ daylight: 'otomatik_karartma', FDS: 0.6, A: 100, AD: 40 });
   near(d.FD, 1 - 0.6 * DEFAULTS.FD.kontrol.otomatik_karartma.FDC * 0.4);
   assert.equal(daylightFactor({ daylight: 'yok', FDS: 0.6 }).FD, 1);
-  near(daylightFactor({ daylight: 'elle', FDS: 0.5 }).FD, 1 - 0.5 * 0.2, 1e-12, 'A_D yoksa tüm alan gün ışıklı');
+  near(daylightFactor({ daylight: 'elle', FDS: 0.5 }).FD, 1, 1e-12, 'A_D yoksa tasarruf sayılmaz (güvenli taraf)');
   assert.equal(usageHours({ tD: 100, tN: 10 }).src, 'elle');
   assert.equal(usageHours({}).tD, null);
 });
@@ -106,7 +106,7 @@ test('sahne / kontrol grubu programı: W_L = FC·Σ h·Σ P_g·p(k)/1000, p(k) =
   near(r.E, 1000 * 300 + 500 * 200 * 0.5);
   near(r.perGroup['C:P1/2'], 1000 * 100);
   assert.equal(r.hours, 1500);
-  const z = zoneEnergy({ A: 20, groups, schedule: [{ scene: full, h: 1000 }, { scene: half, h: 500 }], fc: 'elle', FC: 0.9, parasitic: 'guc', Ppc: 2 }, { ...DEFAULTS, karartma: { p0: 0 } });
+  const z = zoneEnergy({ A: 20, groups, schedule: [{ scene: full, h: 1000 }, { scene: half, h: 500 }], fc: 'elle', FC: 0.9, parasitic: 'guc', Ppc: 2, Pem: 0 }, { ...DEFAULTS, karartma: { p0: 0 } });
   assert.equal(z.method, 'program');
   near(z.Pn, 300, 1e-12, 'Pn grup toplamı');
   near(z.WL, 0.9 * (1000 * 300 + 500 * 200 * 0.5) / 1000);

@@ -524,14 +524,13 @@ function circlePts(P, r1, r2, t0, t1, nFull, full) {
   }
   return out;
 }
-/** Üç noktadan geçen yay (2B) */
+/** Üç noktadan geçen yay (2B); çember A'ya göre hesaplanır (harita koordinatının karesi basamak yitirir) */
 function arc3(A, B, C, nFull) {
   const ax = A[0], ay = A[1], bx = B[0], by = B[1], cx = C[0], cy = C[1];
-  const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  const mx = bx - ax, my = by - ay, ex = cx - ax, ey = cy - ay, b2 = mx * mx + my * my, c2 = ex * ex + ey * ey;
+  const d = 2 * (mx * ey - my * ex);
   if (Math.abs(d) < 1e-14) return [A, C];
-  const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d;
-  const uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d;
-  const r = Math.hypot(ax - ux, ay - uy);
+  const vx = (ey * b2 - my * c2) / d, vy = (mx * c2 - ex * b2) / d, ux = ax + vx, uy = ay + vy, r = Math.hypot(vx, vy);
   const a0 = Math.atan2(ay - uy, ax - ux), a1 = Math.atan2(by - uy, bx - ux), a2 = Math.atan2(cy - uy, cx - ux);
   const norm = (x) => { let y = x; while (y < 0) y += 2 * Math.PI; while (y >= 2 * Math.PI) y -= 2 * Math.PI; return y; };
   // yön: B, A→C yayının üzerinde olmalı

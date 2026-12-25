@@ -77,7 +77,7 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
   const N = text.length;
   if (!/ISO-10303-21/.test(text.slice(0, 2048))) throw new Error(N_('IFC/STEP dosyası değil (ISO-10303-21 başlığı yok)'));
   const header = parseHeader(text);
-  let cap = 1024, n = 0;
+  let cap = 1024, n = 0, damaged = 0;
   let ids = new Int32Array(cap), tix = new Uint32Array(cap), // Ü7 fuzz: Uint16 → 65536'dan çok tür adında tür kimliği taşıyordu (yanlış tür)
      st = new Int32Array(cap), en = new Int32Array(cap);
   const typeNames = [], typeIndex = new Map();
@@ -105,13 +105,13 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
       if (pos >= N) break;
       if (c !== 35) { // '#' değil → ENDSEC ya da bozuk satır
         if (text.startsWith('ENDSEC', pos)) { pos += 6; break; }
-        pos = recover(text, pos + 1); continue;
+        damaged++; pos = recover(text, pos + 1); continue;
       }
       pos++;
       let id = 0;
       while (isDigit(c = text.charCodeAt(pos))) { id = id * 10 + (c - 48); pos++; }
       while (isWs(text.charCodeAt(pos))) pos++;
-      if (text.charCodeAt(pos) !== 61) { pos = recover(text, pos); continue; } // '='
+      if (text.charCodeAt(pos) !== 61) { damaged++; pos = recover(text, pos); continue; } // '='
       pos++;
       while (isWs(text.charCodeAt(pos))) pos++;
       let tname;
@@ -122,13 +122,17 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
         tname = text.slice(t0, pos).toUpperCase();
         while (isWs(text.charCodeAt(pos))) pos++;
       }
-      if (text.charCodeAt(pos) !== 40) { pos = recover(text, pos); continue; }
+      if (text.charCodeAt(pos) !== 40) { damaged++; pos = recover(text, pos); continue; }
       const a0 = pos + 1;
       const a1 = matchParen(text, pos);
-      if (a1 < 0) break;
+      if (a1 < 0) { damaged++; break; }
       pos = a1 + 1;
-      const semi = text.indexOf(';', pos);
-      pos = semi < 0 ? N : semi + 1;
+      // Noktalı virgül eksikse sonraki sağlam kayıt da yutulmasın.
+      const separator = { text, p: pos, end: N };
+      skip(separator);
+      pos = separator.p;
+      if (text.charCodeAt(pos) === 59) pos++;
+      else damaged++;
       let ti = typeIndex.get(tname);
       if (ti === undefined) { ti = typeNames.length; typeNames.push(tname); typeIndex.set(tname, ti); }
       if (n >= cap) grow();
@@ -138,7 +142,10 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
   }
   // kimlik → sıra
   const index = new Map();
-  for (let i = 0; i < n; i++) index.set(ids[i], i);
+  for (let i = 0; i < n; i++) {
+    if (index.has(ids[i]) || ids[i] <= 0) damaged++;
+    index.set(ids[i], i);
+  }
   const cache = new Map();
   let byTypeMap = null;
   const buildByType = () => {
@@ -146,7 +153,7 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
     for (let i = 0; i < n; i++) { const t = typeNames[tix[i]]; let a = byTypeMap.get(t); if (!a) byTypeMap.set(t, (a = [])); a.push(ids[i]); }
   };
   const model = {
-    text, header, schema: (header.schemas[0] || '').toUpperCase(), count: n,
+    text, header, schema: (header.schemas[0] || '').toUpperCase(), count: n, damaged,
     has: (id) => index.has(id),
     typeOf(id) { const i = index.get(id); return i === undefined ? null : typeNames[tix[i]]; },
     get(id) {
@@ -157,7 +164,9 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
       if (i === undefined) return null;
       const t = typeNames[tix[i]];
       let args;
-      try { args = parseArgs(text, st[i], en[i]); } catch { args = []; }
+      const status = {};
+      try { args = parseArgs(text, st[i], en[i], status); } catch { args = []; status.bad = true; }
+      if (status.bad && t !== '(COMPLEX)') model.damaged++;
       r = { id, type: t, args };
       cache.set(id, r);
       return r;
@@ -210,7 +219,7 @@ function matchParen(text, p) {
 }
 
 /** Bağımsız değişken listesi metnini (parantezler hariç) çözümler */
-export function parseArgs(text, a, b) {
+export function parseArgs(text, a, b, status = null) {
   const st = { text, p: a, end: b };
   const out = [];
   skip(st);
@@ -222,6 +231,7 @@ export function parseArgs(text, a, b) {
     if (text.charCodeAt(st.p) === 44) { st.p++; skip(st); continue; }
     break;
   }
+  if (status && (st.bad || st.p < b)) status.bad = true;
   return out;
 }
 
@@ -242,6 +252,7 @@ function parseValue(st) {
     let p = st.p + 1, v = 0, d;
     while (isDigit(d = text.charCodeAt(p))) { v = v * 10 + (d - 48); p++; }
     st.p = p;
+    if (v <= 0 || !Number.isSafeInteger(v)) st.bad = true;
     return { ref: v };
   }
   if (c === 39) { // 'dizgi'
@@ -269,7 +280,7 @@ function parseValue(st) {
       if (d === 44) { st.p++; skip(st); continue; }
       if (d === 41) { st.p++; break; }
       if (st.p >= st.end) break;
-      st.p++; // bozuk ayraç: atla
+      st.bad = true; st.p++; // bozuk ayraç: atla
     }
     return arr;
   }
@@ -292,6 +303,7 @@ function parseValue(st) {
     while ((d = text.charCodeAt(p)) && (isDigit(d) || d === 46 || d === 69 || d === 101 || d === 45 || d === 43)) p++;
     const v = +text.slice(st.p, p);
     st.p = p;
+    if (!Number.isFinite(v)) st.bad = true;
     return Number.isFinite(v) ? v : 0;
   }
   if (isUpper(c)) { // türlenmiş değer: IFCLABEL('x')

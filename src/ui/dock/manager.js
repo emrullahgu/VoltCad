@@ -10,7 +10,9 @@ import * as M from './model.js';
 import { t } from '../../i18n.js';
 import { el } from './views.js';
 import { RAIL } from './palettes.js';
+import { alphaOf, setAlpha, paintAlpha } from './alpha.js';
 import { createDrag, trackPointer } from './drag.js';
+import { arrowGroup } from '../focus.js';
 
 const OPEN_DELAY = 180, CLOSE_DELAY = 450;
 const CMD = M.HOME_ID;
@@ -71,6 +73,20 @@ export function createDock(o) {
 
   // Fareyle tıklama odağı çalmasın (Boşluk/Enter komuta gitsin); klavyeyle odaklanan düğmede tuşlar düğmeye gider
   for (const root of [...Object.values(zones), ...Object.values(strips), rail, floats]) quiet(root);
+  // ray ve kenar şeritleri tek Tab durağıdır, ok tuşlarıyla gezilir
+  for (const root of [rail, ...Object.values(strips)]) {
+    const g = arrowGroup({ root, items: () => [...root.querySelectorAll('button')] });
+    root.addEventListener('keydown', (e) => g.key(e));
+  }
+  /** Düğmeleri yeniden kurar; klavye odağı aynı paletin (ya da aynı sıradaki) düğmesinde kalır */
+  function rebuild(root, nodes) {
+    const a = document.activeElement, had = !!a && a !== root && root.contains(a);
+    const i = had ? [...root.querySelectorAll('button')].indexOf(a) : -1, pid = had ? a.getAttribute('data-pid') : null;
+    root.replaceChildren(...nodes);
+    if (!had) return;
+    const L2 = [...root.querySelectorAll('button')];
+    (L2.find((b) => pid && b.getAttribute('data-pid') === pid) || L2[Math.min(Math.max(i, 0), L2.length - 1)])?.focus();
+  }
   function quiet(root) {
     root.addEventListener('mousedown', (e) => { if (e.target.closest('button, .dock-title, .dock-split') && !e.target.closest('.dock-body')) e.preventDefault(); });
     root.addEventListener('keydown', (e) => { if (e.target.matches?.('button, summary, .dock-split') && ['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && !e.ctrlKey) e.stopPropagation(); });
@@ -104,11 +120,11 @@ export function createDock(o) {
     title.addEventListener('contextmenu', (ev) => { ev.preventDefault(); stackMenu(sid, ev.clientX, ev.clientY); });
     tabs.addEventListener('contextmenu', (ev) => { const b = ev.target.closest('.dock-tab'); if (b) { ev.preventDefault(); stackMenu(sid, ev.clientX, ev.clientY, b.dataset.pid); } });
     tabs.addEventListener('keydown', (ev) => {
-      const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], f = get();
-      if (!d || !f) return;
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], f = get(), end = { Home: 0, End: -1 }[ev.key];
+      if ((!d && end == null) || !f) return;
       ev.preventDefault();
       const n = f.stack.tabs.length, i = (f.stack.tabs.indexOf(f.stack.active) + (rtl ? -d : d) + n) % n;
-      activate(sid, f.stack.tabs[i]);
+      activate(sid, d ? f.stack.tabs[i] : f.stack.tabs.at(end));
       tabs.querySelector('.active')?.focus();
     });
     e.addEventListener('pointerdown', () => { if (front !== sid && get()?.zone === null) { front = sid; syncFront(); } });
@@ -126,6 +142,7 @@ export function createDock(o) {
     e.classList.toggle('float', !zone);
     e.classList.toggle('fly', isFly);
     e.classList.toggle('rolled', rolled);
+    paintAlpha(e, L, s.active, !zone || isFly);
     e.setAttribute('aria-label', nameOf(s.active));
     if (!zone) {
       const r = M.clampRect(s.rect, innerWidth, innerHeight);
@@ -141,13 +158,13 @@ export function createDock(o) {
     if (e._.key === key) return e;
     e._.key = key;
     const { title, tabs } = e._, min = s.mode === 'min', auto = s.mode === 'auto';
-    title.replaceChildren(el('span', { icon: s.active, style: 'display:grid' }), el('span', { class: 'dock-name', title: tip(s.active) }, nameOf(s.active)),
+    rebuild(title, [el('span', { icon: s.active, style: 'display:grid' }), el('span', { class: 'dock-name', title: tip(s.active) }, nameOf(s.active)),
       ctl('menu', t('Palet menüsü'), (ev) => { const r = ev.currentTarget.getBoundingClientRect(); stackMenu(s.id, r.left, r.bottom + 2); }),
       ctl(auto ? 'auto' : 'pin', auto ? t('Otomatik gizlemeyi kapat (sabitle)') : t('Otomatik gizle'), () => setMode(s.id, auto ? 'pin' : 'auto'), auto ? 'on' : ''),
       ctl(min ? 'max' : 'min', min ? t('Geri yükle') : t('Küçült'), () => setMode(s.id, min ? 'pin' : 'min')),
-      ctl('close', t('Kapat'), () => close(s.active)));
+      ctl('close', t('Kapat'), () => close(s.active))]);
     tabs.classList.toggle('hidden', s.tabs.length < 2);
-    tabs.replaceChildren(...s.tabs.map((pid) => {
+    rebuild(tabs, s.tabs.map((pid) => {
       const act = pid === s.active;
       const b = el('button', { type: 'button', role: 'tab', class: 'dock-tab' + (act ? ' active' : ''), 'aria-selected': String(act), tabindex: act ? '0' : '-1', 'data-pid': pid, title: tip(pid), icon: pid, onclick: () => activate(s.id, pid) }, el('span', {}, shortOf(pid)));
       b.addEventListener('pointerdown', (ev) => drag.start(ev, { sid: s.id, pids: [pid] }));
@@ -275,7 +292,7 @@ export function createDock(o) {
     if (s._key === key) return;
     s._key = key;
     const isUp = (st, pid) => fly?.sid === st.id && M.findStack(L, st.id)?.stack.active === pid;
-    s.replaceChildren(...list.flatMap((st, i) => [i ? el('i') : null, ...st.tabs.map((pid) => {
+    rebuild(s, list.flatMap((st, i) => [i ? el('i') : null, ...st.tabs.map((pid) => {
       const b = el('button', { type: 'button', class: isUp(st, pid) ? 'on' : '', 'data-pid': pid, title: tip(pid), icon: pid, 'aria-expanded': String(isUp(st, pid)) }, el('span', {}, shortOf(pid)));
       b.addEventListener('click', () => { clearTimeout(flyT); if (isUp(st, pid) && fly.by === 'click') { fly = null; sync(); } else openFly(st.id, pid, 'click'); });
       b.addEventListener('pointerenter', (e) => {
@@ -327,11 +344,11 @@ export function createDock(o) {
     const btn = (ic, label, title, fn, attrs = {}) => el('button', { type: 'button', icon: ic, title, 'aria-label': title, onclick: fn, ...attrs }, el('span', {}, label));
     const pal = (pid) => btn(pid, shortOf(pid), tip(pid), () => toggle(pid), { 'data-pid': pid, class: now.has(pid) ? 'on' : null, 'aria-pressed': String(now.has(pid)) });
     const pins = L.pins.filter((p) => catalog.has(p) && !RAIL.includes(p));
-    rail.replaceChildren(
+    rebuild(rail, [
       ...RAIL.filter((p) => catalog.has(p)).map(pal), btn('history', t('Geçmiş'), t('Komut geçmişi (F2)'), () => o.openHistory()), el('hr'),
       ...pins.map((p) => { const b = pal(p); b.addEventListener('contextmenu', (e) => { e.preventDefault(); o.showMenu(e.clientX, e.clientY, [{ label: t('Raydan kaldır'), run: () => { M.togglePin(L, p); commit(); } }]); }); return b; }),
       ...(pins.length ? [el('hr')] : []), pal('x-modules'), el('div', { class: 'sp' }),
-      btn('menu', t('Yerleşim'), t('Palet düzeni seçenekleri'), (e) => { const r = e.currentTarget.getBoundingClientRect(); railMenu(rtl ? r.right : r.left, r.top); }));
+      btn('menu', t('Yerleşim'), t('Palet düzeni seçenekleri'), (e) => { const r = e.currentTarget.getBoundingClientRect(); railMenu(rtl ? r.right : r.left, r.top); })]);
   }
   function railMenu(x, y) {
     o.showMenu(x, y, [
@@ -367,6 +384,7 @@ export function createDock(o) {
       { label: t('Yapıştırmaya izin ver'), checked: can, run: () => { pids.forEach((p) => M.setDockable(L, p, !can)); commit(); } },
       { label: t('Otomatik gizle'), checked: s.mode === 'auto', run: () => setMode(sid, s.mode === 'auto' ? 'pin' : 'auto') },
       { label: t('Küçült'), checked: s.mode === 'min', run: () => setMode(sid, s.mode === 'min' ? 'pin' : 'min') },
+      { label: t('Saydamlık…'), run: () => transparency(pid ? [pid] : [...s.tabs], one) },
       '-',
       { label: t('Kapat: {name}', { name: shortOf(one) }), run: () => close(one) },
       ...(s.tabs.length > 1 && !pid ? [{ label: t('Yığındaki tüm paletleri kapat'), run: () => { [...s.tabs].forEach((p) => M.closePalette(L, p)); commit(); } }] : []),
@@ -481,9 +499,11 @@ export function createDock(o) {
     return true;
   }
   function close(pid) {
+    const held = !!document.activeElement?.closest?.('.dock-stack');
     if (!M.closePalette(L, pid)) return false;
     shown.delete(pid);
     commit();
+    if (held && !(document.activeElement?.isConnected && document.activeElement.closest('.dock-stack'))) canvasWrap.querySelector('canvas')?.focus(); // kapanan paletle odak kaybolmasın
     if (pid === CMD) o.toast(t('Komut satırı gizlendi. Yeniden göstermek için {key} ya da COMMANDLINE.', { key: M.shortcutLabel(CMD, { web: o.web }) }));
     return true;
   }
@@ -496,6 +516,8 @@ export function createDock(o) {
     if (unrolled === sid) unrolled = null;
     commit();
   }
+  /** Kayarak açılmış paleti kapatır (Esc) */
+  function dismiss() { if (fly || unrolled) { fly = null; unrolled = null; sync(); } }
   function setHideAll(v) { hideAll = !!v; shown.clear(); fly = null; unrolled = null; sync(); }
   /** Dar düzende (sökülüyken) de çağrılır: durum tek yerde tutulur, yeniden takılınca geçerli olur */
   function setClean(v) {
@@ -510,6 +532,24 @@ export function createDock(o) {
     if (!Z.stacks.some((s) => s.mode === 'pin')) { open('layers'); return; }
     Z.hidden = !Z.hidden;
     commit();
+  }
+  /** Saydamlık penceresi; pids null: tüm paletler (komut) */
+  async function transparency(pids = null, one = null) {
+    const old = { alpha: L.alpha, alphaOff: L.alphaOff }, layout = L;
+    const put = (v) => { Object.assign(L, old); L.alphaOff = v.off; if (v.touched !== false || (pids && v.all)) setAlpha(L, v.all || !pids ? [...known] : pids, v); sync(); };
+    const least = [...known].map((p) => alphaOf(L, p)).reduce((x, y) => (y.a < x.a ? y : x)); // komut: en saydam paletin değeri
+    const v = await o.askAlpha?.({ name: one ? shortOf(one) : '', value: one ? alphaOf(L, one) : pids ? alphaOf(L, pids[0]) : least, off: L.alphaOff, all: !pids, preview: put });
+    if (L !== layout) return; // pencere açıkken düzen değişti (çalışma alanı)
+    if (v) put(v); else Object.assign(L, old);
+    commit();
+  }
+  /** Tema değişti: görünen paletler (grafik renkleri) yeniden çizilir; dar çekmecede de. İçine yazılan palete dokunulmaz (tema başka pencerede değişmiş olabilir) */
+  function repaint() {
+    const act = document.activeElement, typing = /^(INPUT|TEXTAREA)$/.test(act?.tagName || '');
+    for (const p of on ? [...visible] : [...known].filter((x) => bodyOf(x)?.classList.contains('hidden') === false)) {
+      if (p === CMD || (typing && bodyOf(p)?.contains(act))) continue;
+      try { o.render(p); } catch (err) { console.warn('Palet çizimi', p, err); } // biri çizilemezse ötekiler ve tema ayarı etkilenmez
+    }
   }
   function reset() { apply(M.defaultLayout({ rtl })); }
   /** Yerleşimi bütünüyle değiştirir (Ü5.2 çalışma alanı); temiz ekran ve "tüm paletleri gizle" kapanır */
@@ -557,8 +597,8 @@ export function createDock(o) {
   window.addEventListener('beforeunload', () => { if (saveT) flush(); });
 
   return {
-    fit, get on() { return on; }, get layout() { return L; }, get hidden() { return hideAll; },
-    open, close, toggle, isOpen, toggleSide, setClean, setHideAll, reset, apply, onCmdLine, rtl,
+    fit, dismiss, get on() { return on; }, get layout() { return L; }, get hidden() { return hideAll; },
+    open, close, toggle, isOpen, toggleSide, setClean, setHideAll, reset, apply, transparency, repaint, onCmdLine, rtl,
     togglePin(pid) { const r = M.togglePin(L, pid); commit(); return r; },
     setGroup(id, op) { if (op === !L.closedGroups.includes(id)) return; L.closedGroups = op ? L.closedGroups.filter((g) => g !== id) : [...L.closedGroups, id]; save(); },
     /** Nesne seçilince Özellikler öne gelir; yalnız sabit yığında Katmanlar / Modüller öndeyken (çalışılan modülü kapatmaz) */

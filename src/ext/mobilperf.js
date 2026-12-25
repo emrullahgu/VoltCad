@@ -12,7 +12,7 @@
 //
 // Komut: BELLEKBUTCE / MEMBUDGET (cihaz bütçesi, son açılışın kararı, ölçüm satırı).
 // Değişken: MOBILBELLEK (0 kapalı, 1 otomatik, 2 her zaman düşük bellek profili; kullanıcı tercihi, tarayıcıda saklanır).
-import { registerCommand, registerAction, registerMenuItem, registerSysvar, getSysvar, registerLoadHook, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerSysvar, getSysvar, registerLoadHook, getHost, registry } from '../ext-api.js';
 import { t, N_, numLocale } from '../i18n.js';
 import { platform } from '../platform.js';
 import {
@@ -83,13 +83,14 @@ async function beforeParse(msg) {
   const params = { name: msg.name, peak: mb(dec.peakMB), budget: mb(dec.budgetMB), n: dec.entities.toLocaleString(numLocale()) };
   if (dec.tier === 'bilgi') host?.toast?.(t('{name}: büyük dosya (≈ {n} nesne, tahmini {peak} / bütçe {budget}). Açılış biraz sürebilir.', params));
   else if (dec.tier === 'uyari') {
-    host?.toast?.(dec.profile.suggestDesktop
+    host?.toast?.(dec.profile.suggestDesktop && !registry.viewerOpen
       ? t('{name}: bu cihaz için büyük dosya (tahmini {peak} / bütçe {budget}). Düşük bellek profiliyle açılıyor; düzenleme için masaüstü önerilir.', params)
       : t('{name}: büyük dosya (tahmini {peak} / bütçe {budget}). Düşük bellek profiliyle açılıyor.', params), true);
   } else if (dec.tier === 'kritik') {
     const body = [
       t('Tahmini bellek gereksinimi {peak}, bu cihazın bütçesi {budget} (≈ {n} nesne, dosya boyutundan tahmin).', params),
-      dec.profile.suggestDesktop ? t('Telefon ya da tablette tarayıcı sekmesi kapanabilir ve kaydedilmemiş değişiklikler kaybolabilir. Bu çizim için masaüstü sürümü önerilir.') : t('Uygulama yanıt vermeyebilir ya da kapanabilir; açmadan önce diğer çizimleri kaydedin.'),
+      registry.viewerOpen ? t('Bu çizim açılırken bellek yetersiz kalabilir ve sekme kapanabilir.')
+        : dec.profile.suggestDesktop ? t('Telefon ya da tablette tarayıcı sekmesi kapanabilir ve kaydedilmemiş değişiklikler kaybolabilir. Bu çizim için masaüstü sürümü önerilir.') : t('Uygulama yanıt vermeyebilir ya da kapanabilir; açmadan önce diğer çizimleri kaydedin.'),
       t('Açarsanız düşük bellek profili uygulanır. Bu denetim MOBILBELLEK değişkeniyle kapatılabilir.'),
     ].join(' ');
     const ok = host?.confirm ? await host.confirm(t('Çok büyük dosya: {name}', params), body, t('Yine de aç')) : true;
@@ -106,6 +107,7 @@ function onReply(d) {
   const P = state.pending.get(d.id);
   if (!P) return;
   if (!d.ok) { state.pending.delete(d.id); return; }
+  if (d.pack) { state.pending.delete(d.id); return; } // .vcad: DWG/DXF yükleme kancası çalışmaz
   P.parseSec = (now() - P.t0) / 1000;
   // zayıf başvuru: yan ayrıştırmanın (yükseltilmeyen aday) çizimi bellekte tutulmaz
   P.db = d.db && typeof d.db === 'object' ? (typeof WeakRef === 'function' ? new WeakRef(d.db) : { deref: () => d.db }) : null;
@@ -162,7 +164,7 @@ registerLoadHook((db, doc) => {
   L.heapMB = typeof heap === 'number' ? heap / 1048576 : null;
   if (escalated(L.before, after)) {
     const params = { name: L.name, n: entities.toLocaleString(numLocale()), peak: mb(after.steadyMB), budget: mb(after.budgetMB), tier: tierLabel(after.tier) };
-    host.toast?.(after.profile.suggestDesktop
+    host.toast?.(after.profile.suggestDesktop && !registry.viewerOpen
       ? t('{name}: {n} nesne — tahminden büyük ({tier}; çalışma belleği ≈ {peak} / bütçe {budget}). Düşük bellek profili açıldı; düzenleme için masaüstü önerilir.', params)
       : t('{name}: {n} nesne — tahminden büyük ({tier}; çalışma belleği ≈ {peak} / bütçe {budget}). Düşük bellek profili açıldı.', params), true);
   }

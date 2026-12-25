@@ -6,6 +6,7 @@
 //   LPD, GUCYOGUNLUGU, GÜÇYOĞUNLUĞU                          hesap sonuçlarının LPD listesi
 // Kalıcılık: proje verisi extData('lightenergy') (.vcad). Armatür gücü GUC, sürücü SURUCU özniteliğinde (DWG/DXF ile taşınır).
 // FOTOMETRİ sonucu registerLightResultHook ile alınır → LPD hesaplanır ve saklanır. Kural paketi 'aydinlatma-enerji'.
+import { kararImi, kararMetni } from '../karar.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerLightResultHook, getHost, extData,
 } from '../ext-api.js';
@@ -21,10 +22,12 @@ import { typesFromLibrary } from '../light/phfile.js';
 import { resolveInstances, lampSetFlux } from '../light/illum.js';
 import { luminairesFromInserts, ringArea } from '../photometry.js';
 import { buildNetGraph } from '../netgraph.js';
-import { getAttr, setAttr, ensureAttdefs, isLoadSymbol } from '../electrical.js';
+import { getAttr, setAttr, parsePowerW, ensureAttdefs, isLoadSymbol } from '../electrical.js';
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, N_, parseNum } from '../i18n.js';
+import { tData } from '../i18n-data.js';
+import { pctOut, toOut, todayIso } from '../i18nout.js';
 
 const KEY = 'lightenergy';
 const DRIVER_TAGS = ['SURUCU', 'SÜRÜCÜ', 'DRIVER'];
@@ -97,7 +100,7 @@ function circuitResolver(doc, G = undefined) {
   for (const n of graph?.nodes?.values?.() || []) if (n.kind === 'load' && n.uid && n.pano && n.devre) byUid.set(n.uid, { pano: n.pano, devre: n.devre });
   return (top) => byUid.get(top?.uid) || { pano: getAttr(top?.e || {}, 'PANO') || '', devre: getAttr(top?.e || {}, 'DEVRE') || '' };
 }
-const numAttr = (e, tag) => { const v = getAttr(e || {}, tag); const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const numAttr = (e, tag) => parsePowerW(getAttr(e || {}, tag));
 
 /**
  * Çizimdeki armatürler: üst düzey ekleme başına {id, uid, e, pano, devre, n, P, unknownP, declared, drivers, noDriver, perLeafP}
@@ -186,7 +189,7 @@ export function lpdFromResult(res, S = store()) {
   const pw = instancesPower(res.instances || [], (i) => typePower(i.type, S));
   const r = lpd({ P: pw.unknown === pw.n ? null : pw.P, A, Eavg: res.stats?.Eavg });
   return {
-    name: String(res.name || res.source || t('Alan')).slice(0, LIMITS.name), source: res.source || '', date: new Date().toISOString().slice(0, 10),
+    name: String(res.name || res.source || t('Alan')).slice(0, LIMITS.name), source: res.source || '', date: todayIso(),
     n: pw.n, unknown: pw.unknown, P: r.P, A, Eavg: r.Eavg, lpd: r.lpd, lpdn: r.lpdn, measure: res.measure || 'Eh',
   };
 }
@@ -201,7 +204,7 @@ registerLightResultHook((res) => {
   if (rec.lpd != null) {
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
     const chk = lpdCheck(rec, prof);
-    H.toast?.(t('{name}: Ptot {P} W · LPD {lpd} W/m²{lpdn}{unknown}{check}', { name: rec.name, P: fmtTr(rec.P, 0), lpd: fmtTr(rec.lpd, 2), lpdn: rec.lpdn != null ? ` · ${fmtTr(rec.lpdn, 2)} W/(m²·100 lx)` : '', unknown: rec.unknown ? tn(' ({n} armatürün gücü bilinmiyor)', rec.unknown) : '', check: chk ? (chk.ok ? ' ✓' : t(' ✗ sınır aşıldı')) : '' }), chk ? !chk.ok : false);
+    H.toast?.(t('{name}: Ptot {P} W · LPD {lpd} W/m²{lpdn}{unknown}{check}', { name: rec.name, P: fmtTr(rec.P, 0), lpd: fmtTr(rec.lpd, 2), lpdn: rec.lpdn != null ? ` · ${fmtTr(rec.lpdn, 2)} W/(m²·100 lx)` : '', unknown: rec.unknown ? tn(' ({n} armatürün gücü bilinmiyor)', rec.unknown) : '', check: chk ? (chk.ok ? ' ✓' : chk.ok === false ? t(' ✗ sınır aşıldı') : t(' ? sınır kontrol edilemedi: {list}', { list: chk.missing.join(', ') })) : '' }), chk ? !chk.ok : false);
   }
 });
 
@@ -215,17 +218,17 @@ export function zonesFromStudies(doc = mdoc()) {
   for (const s of st.studies || []) {
     const A = ringArea(s.ring || []) * (s.toM || 1) * (s.toM || 1);
     const groups = new Map((s.groups || []).map((g) => [g.id, { id: g.id, name: g.name, P: 0, n: 0 }]));
-    let Pn = 0;
+    let Pn = 0, unknown = 0;
     for (const l of s.lums || []) {
       const L = byUid.get(l.uid);
-      if (!L) continue;
-      Pn += L.P || 0;
+      if (!L) { unknown++; continue; } // çalışmadaki armatür çizimde yok: gücü bilinmez, bölge gücü eksik kalır
+      Pn += L.P || 0; unknown += L.unknownP || 0;
       // grup kimliği: elle grup (_lgrp.g) ya da devre — scenes.js controlGroupOf ile aynı kural
       const cg = controlGroupOf({ group: sanitizeLgrp(L.e?._lgrp)?.g, pano: L.pano, devre: L.devre });
       const rec = groups.get(cg.id) || { id: cg.id, name: cg.name, P: 0, n: 0 };
-      rec.P += L.P || 0; rec.n += L.n; groups.set(cg.id, rec);
+      rec.P += L.P || 0; rec.n += L.n; rec.unknown = (rec.unknown || 0) + (L.unknownP || 0); groups.set(cg.id, rec);
     }
-    out.push(normZone({ id: `st:${s.id}`, name: s.name, A, Pn, study: s.id, source: 'sahne', profile: 'buro', control: 'elle', daylight: 'yok', fc: 'yok', parasitic: 'yok', MF: s.params?.MF, groups: [...groups.values()], uids: (s.lums || []).map((l) => l.uid) }));
+    out.push(normZone({ id: `st:${s.id}`, name: s.name, A, Pn: unknown ? undefined : Pn, study: s.id, source: 'sahne', profile: 'buro', control: 'elle', daylight: 'yok', fc: 'yok', parasitic: 'yok', MF: s.params?.MF, groups: [...groups.values()], uids: (s.lums || []).map((l) => l.uid) }));
   }
   return out;
 }
@@ -235,8 +238,10 @@ function resolveZone(z, doc) {
   if (!z.schedule?.length || !z.study) return { ...z, schedule: null };
   const s = (sceneState(doc).studies || []).find((x) => x.id === z.study);
   if (!s) return { ...z, schedule: null, _issue: t('bağlı SAHNE çalışması yok — basit yöntem kullanıldı') };
+  const missingScenes = z.schedule.filter((e) => !(s.scenes || []).some((x) => x.id === e.scene || x.name === e.scene)).map((e) => e.scene);
+  if (missingScenes.length === z.schedule.length) return { ...z, schedule: null, _issue: t('programdaki sahneler SAHNE çalışmasında yok — basit yöntem kullanıldı') };
   const sched = z.schedule.map((e) => ({ scene: (s.scenes || []).find((x) => x.id === e.scene || x.name === e.scene), h: e.h })).filter((e) => e.scene);
-  return { ...z, schedule: sched };
+  return { ...z, schedule: sched, missingScenes };
 }
 /** Projedeki bölgelerin LENI sonucu */
 export function computeLeni(doc = mdoc(), S = store()) {
@@ -328,7 +333,7 @@ registerAction('inrushcheck', () => {
           h('td', {}, x.key), h('td', {}, String(x.n)), h('td', {}, fmtTr(x.P, 1) + (x.unknownP ? ` (+${x.unknownP}?)` : '')), h('td', {}, x.declared == null ? '—' : fmtTr(x.declared, 1)),
           h('td', {}, x.mcb ? `${x.mcb.curve}${fmtTr(x.mcb.In, 1)}` : '?'), h('td', {}, Object.entries(x.drivers).map(([k, v]) => `${v}×${k}`).join(', ') || '—'),
           h('td', {}, fmtTr(x.r.Ipk, 1)), h('td', {}, fmtTr(x.r.Itrip, 1)), h('td', {}, x.r.ratio == null ? '—' : `%${fmtTr(100 * x.r.ratio, 0)}`), h('td', {}, (STATUS_TR[x.r.status] ? t(STATUS_TR[x.r.status]) : x.r.status))))),
-      sum.devresiz ? h('div', { class: 'muted' }, tn('{n} armatür devresiz.', sum.devresiz)) : null,
+      sum.devresiz ? h('div', { class: 'muted' }, tn('{n} armatür devresiz.', sum.devresiz)) : '',
       ...sum.findings.slice(0, 40).map((x) => h('div', { class: x.severity === 'error' ? 'bad' : 'muted' }, `• ${x.message}`)),
       h('p', { class: 'note' }, t(ASSUME)),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(sum); close(); } }, t('Kapat'))));
@@ -350,14 +355,14 @@ registerAction('lpdlist', () => {
 function lpdTableEl(h, results, prof) {
   return h('table', { class: 'tbl', style: 'font-size:12px' },
     h('tr', {}, ...[t('Alan'), t('Armatür'), 'ΣP W', 'A m²', 'Ē lx', 'LPD W/m²', 'W/(m²·100 lx)', t('Sınır')].map((x) => h('th', {}, x))),
-    ...results.map((r) => { const c = lpdCheck(r, prof); return h('tr', { class: c && !c.ok ? 'bad' : '' },
+    ...results.map((r) => { const c = lpdCheck(r, prof); return h('tr', { class: c?.ok === false ? 'bad' : '' },
       h('td', {}, r.name), h('td', {}, `${r.n}${r.unknown ? t(' ({unknown} güç ?)', { unknown: r.unknown }) : ''}`), h('td', {}, fmtTr(r.P, 0)), h('td', {}, fmtTr(r.A, 2)), h('td', {}, fmtTr(r.Eavg, 0)),
-      h('td', {}, fmtTr(r.lpd, 2)), h('td', {}, fmtTr(r.lpdn, 2)), h('td', {}, c ? (c.ok ? '✓' : '✗') : '—')); }));
+      h('td', {}, fmtTr(r.lpd, 2)), h('td', {}, fmtTr(r.lpdn, 2)), h('td', { title: c?.missing?.join(', ') || '' }, c ? kararImi(c.ok) + (c.ok === null ? ` ${t('eksik: {list}', { list: c.missing.join(', ') })}` : '') : '—')); }));
 }
 
 // ---------------- LENI diyaloğu ----------------
 const num = (v) => { const s = String(v ?? '').trim(); const x = parseNum(s); return s === '' ? '' : Number.isFinite(x) ? x : ''; };
-function optionsOf(obj, key) { return Object.entries(obj || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, v?.ad || k, v?.[key]]); }
+function optionsOf(obj, key) { return Object.entries(obj || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, tData(v?.ad || k), v?.[key]]); }
 
 /** Sahne programı metni "Tam ışık=2000; Akşam=500" ↔ [{scene, h}] */
 export function parseSchedule(text) {
@@ -458,7 +463,7 @@ export function openLeniDialog() {
       const ta = h('textarea', { rows: 3, style: 'width:100%', placeholder: t('en15193-defaults.json biçiminde (yalnız değişen alanlar yeterli) ya da lpd-limits.json biçiminde JSON') });
       const msg = h('div', { class: 'muted' });
       tabBox.replaceChildren(h('h3', {}, t('Varsayılan ve sınır tabloları')),
-        h('div', {}, t('EN 15193 varsayılanları: {state}', { state: S.defaultsUser ? t('kullanıcı tablosu (varsayılanın üstüne birleştirildi)') : `${tb.surum} — kullanici_dogruladi: false` })),
+        h('div', {}, t('EN 15193 varsayılanları: {state}', { state: S.defaultsUser ? t('kullanıcı tablosu (varsayılanın üstüne birleştirildi)') : `${tData(tb.surum)} — kullanici_dogruladi: false` })),
         h('div', {}, t('LPD sınırları: {state} · ', { state: S.lpdUser ? t('kullanıcı tablosu') : t('varsayılan BOŞ (VoltCAD sınır değeri dağıtmaz)') }),
           h('select', { onchange: (e) => { S.lpdProfile = e.target.value; save(); } }, h('option', { value: '', selected: !S.lpdProfile }, t('(denetim yok)')),
             ...Object.entries(profs).map(([k, p]) => h('option', { value: k, selected: S.lpdProfile === k }, p.ad || k)))),
@@ -472,6 +477,7 @@ export function openLeniDialog() {
     const calc = () => {
       const r = computeLeni(doc, S);
       out.replaceChildren(leniTableEl(h, r),
+        !r.complete ? h('div', { class: 'bad' }, t('LENI kontrol edilemedi: en az bir bölgenin girdisi eksik ya da geçersiz.')) : '',
         ...r.issues.slice(0, 20).map((x) => h('div', { class: 'bad' }, `⚠ ${x}`)));
       return r;
     };
@@ -490,7 +496,7 @@ function leniTableEl(h, r) {
     ...r.zones.map((z) => h('tr', {}, h('td', {}, z.name), h('td', {}, z.method === 'program' ? t('sahne programı') : t('basit')), h('td', {}, fmtTr(z.A, 1)), h('td', {}, fmtTr(z.Pn, 0)), h('td', {}, fmtTr(z.lpd, 2)),
       h('td', {}, z.method === 'program' ? `Σ ${fmtTr(z.opHours, 0)}` : `${fmtTr(z.tD, 0)}/${fmtTr(z.tN, 0)}`), h('td', {}, fmtTr(z.FO, 3)), h('td', {}, fmtTr(z.FD, 3)), h('td', {}, fmtTr(z.FC, 3)),
       h('td', {}, fmtTr(z.WL, 1)), h('td', {}, fmtTr(z.WP, 1)), h('td', {}, fmtTr(z.LENI, 2)))),
-    h('tr', {}, h('td', {}, h('b', {}, t('Toplam'))), h('td', {}, ''), h('td', {}, fmtTr(r.A, 1)), h('td', {}, fmtTr(r.Pn, 0)), h('td', {}, r.A > 0 ? fmtTr(r.Pn / r.A, 2) : '—'), h('td', {}, ''), h('td', {}, ''), h('td', {}, ''), h('td', {}, ''),
+    h('tr', {}, h('td', {}, h('b', {}, t('Toplam'))), h('td', {}, ''), h('td', {}, fmtTr(r.A, 1)), h('td', {}, fmtTr(r.Pn, 0)), h('td', {}, r.A > 0 && r.Pn != null ? fmtTr(r.Pn / r.A, 2) : '—'), h('td', {}, ''), h('td', {}, ''), h('td', {}, ''), h('td', {}, ''),
       h('td', {}, fmtTr(r.WL, 1)), h('td', {}, fmtTr(r.WP, 1)), h('td', {}, h('b', {}, fmtTr(r.LENI, 2)))));
 }
 
@@ -499,7 +505,7 @@ export function addStudyZones(doc = mdoc(), S = store()) {
   const zs = zonesFromStudies(doc);
   for (const z of zs) {
     const cur = S.zones.find((x) => x.study === z.study);
-    if (cur) { cur.A = z.A; cur.Pn = z.Pn; cur.groups = z.groups; cur.uids = z.uids; if (!cur.MF && z.MF) cur.MF = z.MF; }
+    if (cur) { cur.A = z.A; if (z.Pn != null) cur.Pn = z.Pn; else delete cur.Pn; cur.groups = z.groups; cur.uids = z.uids; if (!cur.MF && z.MF) cur.MF = z.MF; }
     else if (S.zones.length < LIMITS.zones) S.zones.push(z);
   }
   if (zs.length) save();
@@ -511,9 +517,10 @@ export function addResultZones(S = store()) {
   for (const r of S.results) {
     if (!(r.A > 0)) continue;
     const cur = S.zones.find((x) => x.source === 'fotometri' && x.name === r.name);
-    if (cur) { cur.A = r.A; if (r.P != null) cur.Pn = r.P; n++; continue; }
+    const P = r.unknown > 0 ? null : r.P; // gücü bilinmeyen armatür varsa kısmi toplam Pn sayılmaz
+    if (cur) { cur.A = r.A; if (P != null) cur.Pn = P; else delete cur.Pn; n++; continue; }
     if (S.zones.length >= LIMITS.zones) break;
-    S.zones.push(normZone({ name: r.name, A: r.A, Pn: r.P ?? undefined, source: 'fotometri', profile: 'buro', control: 'elle', daylight: 'yok', fc: 'yok', parasitic: 'yok' }, S.zones.length));
+    S.zones.push(normZone({ name: r.name, A: r.A, Pn: P ?? undefined, source: 'fotometri', profile: 'buro', control: 'elle', daylight: 'yok', fc: 'yok', parasitic: 'yok' }, S.zones.length));
     n++;
   }
   if (n) save();
@@ -540,19 +547,22 @@ registerReportSection((D, ctx) => {
       { t: 'FD', w: 6, align: 'right' }, { t: 'FC', w: 6, align: 'right' }, { t: 'W_L kWh/a', w: 10, align: 'right' }, { t: 'W_P kWh/a', w: 9, align: 'right' }, { t: 'LENI', w: 8, align: 'right' }],
     [...r.zones.map((z) => [z.name, z.method === 'program' ? tOut('program') : tOut('basit'), f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),
       [tOut('Toplam'), '', f(r.A, 1), f(r.Pn, 0), '', '', '', '', f(r.WL, 1), f(r.WP, 1), f(r.LENI, 2)]], { pt: 7.5 });
-    if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.slice(0, 10).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
+    if (!r.complete) D.para(tOut('LENI hesaplanamadı: en az bir bölgenin girdisi eksik ya da geçersiz (ayrıntı uyarılarda).'), 9, { color: '0.6 0.2 0.1' });
+    if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.map((x) => toOut(x)).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (hasRes) {
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
     D.para(tOut('Aydınlatma güç yoğunluğu: LPD = ΣP/A [W/m²], normalize LPD = ΣP/(A·Ē/100) [W/(m²·100 lx)]. Sınır: {profile}.', { profile: prof ? `${prof.ad || S.lpdProfile}${prof.kaynak ? ` (${prof.kaynak})` : ''}` : tOut('tanımlanmadı') }), 9);
-    D.table([{ t: tOut('Alan'), w: 20 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'A m²', w: 10, align: 'right' }, { t: 'Ē lx', w: 9, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: 'W/(m²·100 lx)', w: 12, align: 'right' }, { t: tOut('Sınır'), w: 7 }],
-      S.results.map((x) => { const c = lpdCheck(x, prof); return [x.name, `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok ? tOut('uygun') : tOut('AŞIM')) : '—']; }), { pt: 7.5 });
+    D.table([{ t: tOut('Alan'), w: 20 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'A m²', w: 10, align: 'right' }, { t: 'Ē lx', w: 9, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: 'W/(m²·100 lx)', w: 12, align: 'right' }, { t: tOut('Sınır'), w: 11 }],
+      S.results.map((x) => { const c = lpdCheck(x, prof); return [x.name, `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok === false ? tOut('AŞIM') : kararMetni(c.ok, { out: true })) : '—']; }), { pt: 7.5 });
+    const eksik = S.results.map((x) => [x, lpdCheck(x, prof)]).filter(([, c]) => c?.ok === null);
+    if (eksik.length) D.para(tOut('Kontrol edilemeyen LPD sınırları: {list}', { list: eksik.map(([x, c]) => `${x.name} (${c.missing.join(', ')})`).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (sum?.rows?.length) {
     D.para(tOut('Aydınlatma devreleri — bağlı yük ve LED sürücü ani akımı. Açma eşiği Î = √2·m_min·In·k(tw) ({mcb}); ΣÎ: aynı devredeki sürücülerin tepe ani akımları toplamı (aynı anda anahtarlama kabulü).', { mcb: CLAUSE.mcb }), 9);
     D.table([{ t: tOut('Devre'), w: 12 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'P W', w: 9, align: 'right' }, { t: 'GUC W', w: 9, align: 'right' }, { t: 'MCB', w: 8 }, { t: tOut('Sürücü'), w: 18 }, { t: 'ΣÎ A', w: 8, align: 'right' }, { t: tOut('Eşik A'), w: 8, align: 'right' }, { t: tOut('Oran'), w: 7, align: 'right' }, { t: tOut('Durum'), w: 12 }],
       sum.rows.map((x) => [x.key, f(x.n, 0), f(x.P, 1), x.declared == null ? '—' : f(x.declared, 1), x.mcb ? `${x.mcb.curve}${f(x.mcb.In, 1)}` : '?', Object.entries(x.drivers).map(([k, v]) => `${v}×${k}`).join(', ') || '—',
-        f(x.r.Ipk, 1), f(x.r.Itrip, 1), x.r.ratio == null ? '—' : `%${f(100 * x.r.ratio, 0)}`, STATUS_TR[x.r.status] ? tOut(STATUS_TR[x.r.status]) : x.r.status]), { pt: 7.5 });
+        f(x.r.Ipk, 1), f(x.r.Itrip, 1), x.r.ratio == null ? '—' : `${pctOut(f(100 * x.r.ratio, 0))}`, STATUS_TR[x.r.status] ? tOut(STATUS_TR[x.r.status]) : x.r.status]), { pt: 7.5 });
   }
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

@@ -50,11 +50,26 @@ test('makro: AutoCAD CUI biçimi (^C^C, ; = Enter, \\ = duraklama)', () => {
   assert.equal(P.parseMacro('^P^C^C_LINE').steps.length, 2);
 });
 
+test('makro: *^C^C yineleme ve $M= (DIESEL) adımı', () => {
+  let r = P.parseMacro('*^C^C_LINE');
+  assert.equal(r.repeat, true); assert.deepEqual(r.steps.map((x) => x.t), ['cancel', 'word']);
+  assert.equal(P.parseMacro('^C^C_LINE').repeat, false);
+  assert.match(P.describeMacro('*^C^C_LINE').steps.at(-1), /yinele/);
+  r = P.parseMacro("^C^C$M=$(if,$(getvar,orthomode),'_orthomode;0,'_orthomode;1)");
+  assert.deepEqual(r.steps.map((x) => x.t), ['cancel', 'diesel']);
+  const env = { getvar: () => '1' };
+  assert.deepEqual(P.expandDieselStep(r.steps[1], env).map((x) => x.tokens), [["'_orthomode", '0']]);
+  const evil = P.parseMacro('^C^C-LAYER;S;$M=$(getvar,dwgname);;').steps[1];
+  assert.deepEqual(P.expandDieselStep(evil, { getvar: () => 'a;ERASE' })[0].tokens.slice(0, 4), ['-LAYER', 'S', 'a', 'ERASE'], 'boşluk da ayırıcıdır; ayrı komut satırı oluşmaz');
+  assert.throws(() => P.expandDieselStep(P.parseMacro('$M=$(getvar,dwgname)').steps[0], { getvar: () => '(startapp)' }), /LISP/);
+});
+
 test('makro: hatalar satır numarasıyla bildirilir', () => {
   assert.deepEqual(P.parseMacro('L\n(foo').errors, [{ line: 2, msg: 'kapanmamış parantez' }]);
   assert.equal(P.parseMacro('(princ "abc)').errors[0].msg, 'kapanmamış tırnak (")');
-  assert.match(P.parseMacro('*^C^CLINE').errors[0].msg, /yinelenen/);
-  assert.match(P.parseMacro('$M=$(getvar,clayer)').errors[0].msg, /DIESEL/);
+  assert.match(P.parseMacro('LINE\n*^C^CLINE').errors[0].msg, /ilk satırda/);
+  assert.match(P.parseMacro('$P1=*').errors[0].msg, /menü ifadeleri/);
+  assert.match(P.parseMacro('$M=$(getvar,clayer').errors[0].msg, /parantez/);
   assert.match(P.parseMacro('\\').errors[0].msg, /komut adıyla/);
   assert.match(P.parseMacro('TEXT 0,0 1 0 "abc').errors[0].msg, /tırnak/);
   assert.equal(P.describeMacro('PL\n(x').errors[0], 'satır 2: kapanmamış parantez');
@@ -263,8 +278,8 @@ test('kısayol: yazılı biçim ölçünlenir', () => {
 
 test('kısayol: mevcut VoltCAD / tarayıcı kısayolları, AltGr ve değiştiricisiz tuşlar reddedilir', () => {
   const bad = (c, re) => { const v = P.validateCombo(c); assert.equal(v.ok, false, c); assert.match(v.reason, re, c); };
-  for (const c of ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O', 'Ctrl+P', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+F', 'F3', 'F7', 'F8', 'F10', 'F11', 'F12', 'Esc', 'Enter', 'Space', 'Del']) bad(c, /VoltCAD kısayolu/);
-  for (const c of ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Tab', 'F5', 'Ctrl+R', 'Ctrl+C', 'Ctrl+V', 'Alt+F4', 'Alt+Left', 'Ctrl+4', 'Ctrl+Plus', 'Ctrl+-']) bad(c, /Tarayıcı/);
+  for (const c of ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O', 'Ctrl+P', 'Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+Y', 'Ctrl+A', 'Ctrl+F', 'F3', 'F5', 'F7', 'F8', 'F10', 'F11', 'F12', 'Esc', 'Enter', 'Space', 'Del']) bad(c, /VoltCAD kısayolu/);
+  for (const c of ['Ctrl+W', 'Ctrl+T', 'Ctrl+N', 'Ctrl+Tab', 'Ctrl+F5', 'Ctrl+R', 'Ctrl+C', 'Ctrl+V', 'Alt+F4', 'Alt+Left', 'Ctrl+4', 'Ctrl+Plus', 'Ctrl+-']) bad(c, /Tarayıcı/);
   // main.js harfi büyük/küçük ayırmadan denetler; gripsqp Ctrl+Shift+A = grup seçimi
   for (const c of ['Ctrl+Shift+A', 'Ctrl+Shift+O', 'Ctrl+Shift+P', 'Ctrl+Shift+F', 'Ctrl+Shift+Y']) bad(c, /VoltCAD kısayolu/);
   // Ü5.1 palet kısayolları: palet adıyla; Alt+rakam yalnız tarayıcıda ayrılmış (masaüstünde serbest)
@@ -311,7 +326,7 @@ test('kısayol: QWERTY dışı yerleşimde (Türkçe F) yazılan karaktere göre
   const fS = { key: 's', code: 'KeyM', ctrlKey: true };
   assert.equal(P.comboFromEvent(fS), 'Ctrl+M');
   assert.equal(P.typedComboFromEvent(fS), 'Ctrl+S');
-  assert.deepEqual(P.reservedFor(fS), { combo: 'Ctrl+S', reason: 'VoltCAD kısayolu: DXF kaydet' });
+  assert.deepEqual(P.reservedFor(fS), { combo: 'Ctrl+S', reason: 'VoltCAD kısayolu: Kaydet' });
   assert.equal(P.reservedFor({ key: 'A', code: 'KeyU', ctrlKey: true, shiftKey: true }).combo, 'Ctrl+Shift+A');
   assert.equal(P.reservedFor({ key: 'w', code: 'Comma', ctrlKey: true }).combo, 'Ctrl+W');
   assert.equal(P.reservedFor({ key: 'X', code: 'KeyX', ctrlKey: true, shiftKey: true }), null);
@@ -402,8 +417,9 @@ test('birim dönüşümü (INSUNITS): mm→m 0,001; in→mm 25,4; ft→in 12; bi
   close(P.unitFactor(10, 2), 3);                 // yd = 3 ft
   assert.equal(P.unitFactor(0, 4), 1);
   assert.equal(P.unitFactor(4, 4), 1);
-  assert.equal(P.unitFactor(18, 4), 1);          // AU: çarpan tanımlı değil → 1 (uyarıyla)
-  assert.equal(P.unitUnconverted(18, 4), true);
+  close(P.unitFactor(21, 6), 1200 / 3937);       // ABD ölçme fiti (r5-birimler: 1–24 tanımlı)
+  assert.equal(P.unitFactor(99, 4), 1);          // tanımsız kod: çarpan yok → 1 (uyarıyla)
+  assert.equal(P.unitUnconverted(99, 4), true);
   assert.equal(P.unitUnconverted(0, 4), false);  // birimsiz: AutoCAD gibi ölçeklenmez, uyarı yok
   assert.equal(P.unitUnconverted(4, 6), false);
 });

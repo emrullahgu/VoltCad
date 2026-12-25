@@ -27,7 +27,7 @@
 //   Gereksinimler: yakın çevre Em tablodan (görev Em'ine göre), Uo ≥ 0,40; arka plan Em ≥ yakın çevre gereksiniminin 1/3'ü,
 //   Uo ≥ 0,10. Sayılar src/rules/en12464-1.json'dadır (kullanıcı doğrulamalı).
 import { illuminanceAt, measureSpec } from './illum.js';
-import { combineLoops, normalizeLoops, unionAll, loopArea, OPS } from '../region.js';
+import { combineLoops, normalizeLoops, unionAll, loopArea, loopLength, OPS } from '../region.js';
 import { offsetPline } from '../offset2d.js';
 import RULES_JSON from '../rules/en12464-1.json' with { type: 'json' };
 import { N_, t } from '../i18n.js';
@@ -141,12 +141,23 @@ export function gridCounts(Lu, Lv, p, { maxRatio = 2 } = {}) {
 
 // ------------------------------------------------------------------ halka yardımcıları
 
+/** Kiriş–yay sapması sınırı: 2A/P'nin katı. 10°'lik parçalı dairedeki sapma (0,0038·r) sınırın altındadır → daire değişmez; alan kaybı ≲ %0,5 */
+const SAG_TOL = 0.004;
+const SAG_SPLIT = 24;
+function sagTol(loop) {
+  const P = loopLength(loop.map((p) => ({ x: p.x, y: p.y, b: +(p.b ?? p.bulge ?? 0) || 0 })));
+  const A = Math.abs(loopArea(loop.map((p) => ({ x: p.x, y: p.y, b: +(p.b ?? p.bulge ?? 0) || 0 }))));
+  return P > 0 ? (SAG_TOL * 2 * A) / P : 0;
+}
+
 /**
  * Bulge'lı halkayı ({x, y, b|bulge}) düz köşe dizisine çevirir: [x0, y0, x1, y1, …] (yaylar ≤ maxStep açılı parçalara bölünür).
+ * dev: kiriş–yay sapması da sınırlanır (≤ SAG_TOL · 2A/P): az eğik ama uzun yay tek kirişe inmez, alan ve hesap noktası yitirmez.
  */
-export function flattenLoop(loop, maxStep = 10 * D2R) {
+export function flattenLoop(loop, maxStep = 10 * D2R, { dev = false } = {}) {
   const out = [];
   const n = loop.length;
+  const tol = dev ? sagTol(loop) : 0;
   for (let i = 0; i < n; i++) {
     const p = loop[i], q = loop[(i + 1) % n];
     const b = +(p.b ?? p.bulge ?? 0) || 0;
@@ -158,7 +169,8 @@ export function flattenLoop(loop, maxStep = 10 * D2R) {
     const h = c / (2 * Math.tan(th / 2));
     const cx = (p.x + q.x) / 2 - (dy / c) * h, cy = (p.y + q.y) / 2 + (dx / c) * h;
     const r = Math.hypot(p.x - cx, p.y - cy), a0 = Math.atan2(p.y - cy, p.x - cx);
-    const k = Math.max(1, Math.ceil(Math.abs(th) / maxStep));
+    let k = Math.max(1, Math.ceil(Math.abs(th) / maxStep));
+    if (dev) { const s = r * (1 - Math.cos(th / k / 2)); if (s > tol) k *= Math.min(SAG_SPLIT, Math.ceil(Math.sqrt(s / tol))); }
     for (let j = 1; j < k; j++) { const a = a0 + (th * j) / k; out.push(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
   }
   return out;
@@ -167,7 +179,7 @@ export function flattenLoop(loop, maxStep = 10 * D2R) {
 /** Düz halkanın imzalı alanı (CCW > 0) */
 export function flatArea(r) {
   let a = 0;
-  for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += r[i] * r[j + 1] - r[j] * r[i + 1]; }
+  for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += (r[i] - r[0]) * (r[j + 1] - r[1]) - (r[j] - r[0]) * (r[i + 1] - r[1]); } // ilk köşeye göre (harita koordinatı)
   return a / 2;
 }
 
@@ -284,7 +296,14 @@ export function surfaceFromLoops3D(loops3D, { normal = null, uHint = null, ...me
 }
 
 /** Planda halka listesi (bulge'lı {x,y,b} ya da düz [x,y,…]) → düz halkalar */
-const flatLoops = (loops) => (loops || []).map((l) => (Array.isArray(l) && typeof l[0] === 'number' ? l.slice() : flattenLoop(l))).filter((l) => l.length >= 6);
+const flatLoops = (loops, dev = true) => (loops || []).map((l) => (Array.isArray(l) && typeof l[0] === 'number' ? l.slice() : flattenLoop(l, undefined, { dev }))).filter((l) => l.length >= 6);
+/** Izgara hizası: dış halkanın en uzun kenarı. Az eğik yay kirişiyle temsil edilir (ince bölünmüş parçalar hizayı bozmasın) */
+function longestEdge(loops, zf = () => 0) {
+  const r = flatLoops(loops, false)[0] || flatLoops(loops)[0];
+  let best = -1, hint = null;
+  for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; const e = [r[j] - r[i], r[j + 1] - r[i + 1], zf(r[j], r[j + 1]) - zf(r[i], r[i + 1])], l = Math.hypot(...e); if (l > best + 1e-12) { best = l; hint = e; } }
+  return hint;
+}
 
 /**
  * Yatay yüzey (çalışma düzlemi, döşeme, tavan). loops: planda halkalar [m]; z: yükseklik [m];
@@ -295,12 +314,7 @@ export function horizontalSurface({ loops, z = 0, facing = 'up', align = 'auto',
   if (!F.length) throw new Error(t('Yatay yüzey için en az 3 köşeli kapalı halka gerekli'));
   const L3 = F.map((r) => { const o = []; for (let i = 0; i < r.length; i += 2) o.push([r[i], r[i + 1], z]); return o; });
   const uHint = Number.isFinite(align) ? [Math.cos(align), Math.sin(align), 0] : null;
-  let hint = uHint;
-  if (!hint) { // en uzun kenar (plan)
-    const r = F[0]; let best = -1;
-    for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; const l = Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1]); if (l > best + 1e-12) { best = l; hint = [r[j] - r[i], r[j + 1] - r[i + 1], 0]; } }
-  }
-  return surfaceFromLoops3D(L3, { ...meta, normal: [0, 0, facing === 'down' ? -1 : 1], uHint: hint, orient: 'h' });
+  return surfaceFromLoops3D(L3, { ...meta, normal: [0, 0, facing === 'down' ? -1 : 1], uHint: uHint || longestEdge(loops), orient: 'h' });
 }
 
 /**
@@ -331,7 +345,8 @@ export function inclinedSurface({ loops, z0 = 0, slope = 0, az = 0, ref = null, 
   const L3 = F.map((r) => { const o = []; for (let i = 0; i < r.length; i += 2) o.push([r[i], r[i + 1], zf(r[i], r[i + 1])]); return o; });
   const N = [-g * ca, -g * sa, 1];
   if (facing === 'down') { N[0] = -N[0]; N[1] = -N[1]; N[2] = -N[2]; }
-  return surfaceFromLoops3D(L3, { ...meta, normal: N, orient: 'i' });
+  const split = F[0].length !== flatLoops(loops, false)[0]?.length; // yay ek parçalara bölündüyse hiza kirişlerden alınır
+  return surfaceFromLoops3D(L3, { ...meta, normal: N, uHint: split ? longestEdge(loops, zf) : null, orient: 'i' });
 }
 
 /** Yerel (u, v) → dünya [x, y, z] */

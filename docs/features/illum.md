@@ -87,13 +87,13 @@ B çerçevesi şöyledir: ana eksen x_B (H = V = 0), kutup ekseni yanal yatay y_
 
 ### Lamba setleri (EULUMDAT satır 26a–26f)
 
-Ayrıştırıcı şiddetleri 1. setin akısına göre verir (cd/klm · Φ₁/1000). Set k seçilirse ölçek Φ_k/Φ₁, "tüm setler" seçilirse ΣΦ/Φ₁ olur. Kullanıcı Φ girerse bu değer seçilen setin akısının yerine geçer (k = Φ_kullanıcı/Φ₁). Rapordaki güç seçilen setinkidir.
+Ayrıştırıcı şiddetleri 1. setin akısına göre verir (cd/klm · Φ₁/1000). Set k seçilirse ölçek Φ_k/Φ₁, "tüm setler" seçilirse ΣΦ/Φ₁ olur. Kullanıcı Φ girerse bu değer seçilen setin akısının yerine geçer (k = Φ_kullanıcı/Φ₁). Rapordaki güç seçilen setinkidir. Bilgi penceresi, rapor ve IES yazımındaki uyarı seçilen setin numarasını ve akısını yazar.
 
 ## Kabuller ve sınırlar
 
-- Hesap yalnız doğrudan bileşendir: yansımalar ve engeller dahil değildir, sonuç gerçek değerin altında kalır. Radyozite (L9) ve engel/gölge (L5/L9) bu çekirdeği kullanacaktır.
+- Hesap yalnız doğrudan bileşendir: yansımalar ve engeller dahil değildir, sonuç gerçek değerin altında kalır. Yansıyan bileşen için `RADYOZITE` ([radiosity.md](radiosity.md)).
 - Montaj yüksekliği döşemeden ölçülür. Çalışma düzlemi ve ızgara noktaları z = çalışma düzlemi yüksekliğindedir. Ekleme Z yükseltisi döşeme Z = 0 kabulüyle okunur.
-- Işık yayan alan doğrultuları kabuldür. EULUMDAT satır 16 (boy) C0–C180, satır 17 (en) C90–C270 doğrultusunda alınır. IES'te genişlik C0–C180, boy C90–C270 doğrultusundadır. Tip tablosunda elle düzeltilebilir.
+- Işık yayan alan doğrultuları: EULUMDAT'ta C0 düzlemi armatürün kısa eksenine paraleldir, bu yüzden satır 16 (boy) C90–C270, satır 17 (en) C0–C180 doğrultusunda alınır (GLDF ile aynı). IES'te C0 armatür boyunadır: boy C0–C180, genişlik C90–C270 doğrultusundadır. Bazı üretici dosyaları kurala uymaz. Tip tablosunda elle düzeltilebilir.
 - EULUMDAT ölçüm eğimi (satır 25) sıfırdan farklıysa uyarı verilir; dağılım olduğu gibi kullanılır.
 - Dizi/blok içindeki armatürlerin ekleme Z'leri toplanır. Eğik (Z ekseni dışında dönmüş) blok eklemeleri desteklenmez, eğim armatür değeri olarak verilmelidir.
 - Varsayılan değerler (2,8 m, 0,85 m, MF 0,80, 0,5 m) proje kabulüdür, standart değeri değildir.

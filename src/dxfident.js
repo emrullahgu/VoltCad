@@ -12,6 +12,7 @@
 // Bu modül document.js tarafından içe aktarılır: ağır modül içe aktarmayın.
 
 import { newUid } from './uid.js';
+import { underlayIdentity } from './raster/image.js';
 
 const HEX_RE = /^[0-9A-Fa-f]{1,16}$/;
 // Yeni tutamaçların alt sınırı: DXF 2004 şablonunun sabit tutamaçları (tablolar, kök sözlükler; $HANDSEED 32h) bunun altında kalır
@@ -39,11 +40,16 @@ export function handleValue(h) {
   return v > 0 && v < MAX_SAFE ? v : NaN;
 }
 
+/** Köşeleri ayrı DXF kaydı (VERTEX) olan türler: köşenin kendi tutamacı (v.handle) ve verisi (v._pass) vardır; SEQEND: e._seq */
+const POLY_V = new Set(['POLYLINE3D', 'POLYLINE2D']);
+
 /** Belgedeki tüm tutamaçlar: model + paftalar, blok tanımları (öznitelikler dahil), geçiş verisi nesneleri */
 export function* docHandles(doc) {
   const ent = function* (e) {
     if (!e || typeof e !== 'object') return;
     if (e.handle != null) yield e.handle;
+    if (e._seq?.handle) { yield e._seq.handle; if (e._seq._pass?.objs) yield* Object.keys(e._seq._pass.objs); }
+    if (POLY_V.has(e.type)) for (const v of e.vertices || []) { if (v?.handle != null) yield v.handle; if (v?._pass?.objs) yield* Object.keys(v._pass.objs); }
     for (const a of Array.isArray(e.attribs) ? e.attribs : []) { if (a?.handle != null) yield a.handle; if (a?._pass?.objs) for (const h of Object.keys(a._pass.objs)) yield h; }
     const p = e._pass;
     if (p && typeof p === 'object') {
@@ -110,6 +116,8 @@ export function freshIdentity(doc, e, opts = {}) {
   const id = (o, top) => { o.handle = nextHandle(doc); if (opts.uid) o.uid = newUid(); else { if (top && o.uid) o._srcUid = o.uid; delete o.uid; } };
   id(e, true);
   if (e._pass && typeof e._pass === 'object') { e._pass = { ...e._pass }; delete e._pass.sig; }
+  delete e._seq; delete e._bh; // SEQEND ve tarama sınırı bağı özgününündür
+  if (POLY_V.has(e.type)) for (const v of e.vertices || []) if (v?.handle || v?._pass) { delete v.handle; if (v._pass) { v._pass = { ...v._pass }; delete v._pass.sig; } }
   for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') { id(a); if (a._pass && typeof a._pass === 'object') { a._pass = { ...a._pass }; delete a._pass.sig; } }
   return e;
 }
@@ -143,7 +151,13 @@ export function ensureUniqueHandles(doc, changes) {
     const a = c?.after;
     if (!a || typeof a !== 'object') continue;
     const h = normHandle(a.handle);
-    if (doc.items.has(c.id)) { if (h) seen.add(h); continue; } // değişiklik: tutamaç aynen kalır
+    if (doc.items.has(c.id)) { // değişiklik: tutamaç aynen kalır
+      const e0 = doc.items.get(c.id).e, h0 = normHandle(e0?.handle);
+      if (h) seen.add(h);
+      // yeniden kurulan nesne tutamacını düşürmüşse geri alır; türü değiştiyse (BİRLEŞTİR: yay → daire) yenisi verilir — yoksa her kayıtta başka tutamaç yazılırdı
+      else if (h0 && ASSIGN_NEW.enabled) { a.handle = a.type === e0.type ? e0.handle : fresh(); seen.add(normHandle(a.handle)); }
+      continue;
+    }
     if (!h) {
       // tutamaçsız yeni nesne (çizim, kırp/ötele parçası…): AutoCAD gibi oluşturulurken kalıcı tutamaç alır
       if (!ASSIGN_NEW.enabled) continue;
@@ -201,6 +215,8 @@ export function planHandles(doc, P, seed) {
     if (!e || typeof e !== 'object') return;
     claim(e.handle, k);
     for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (a && typeof a === 'object') claim(a.handle, k);
+    if (POLY_V.has(e.type)) for (const v of e.vertices || []) claim(v?.handle, k);
+    claim(e._seq?.handle, k);
   };
   try {
     for (const it of doc?.items?.values?.() || []) walk(it?.e, 's');
@@ -259,15 +275,51 @@ export function planHandles(doc, P, seed) {
 // ---------------------------------------------------------------- normalleştirilmiş içerik özeti
 
 // Kimlik/dosya düzenine ait, içerik sayılmayan alanlar (her düzeyde)
-const VOLATILE = new Set(['handle', 'uid', 'xdata', '_pass', '_vcx', '_dwgRaw', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
+export const VOLATILE = new Set(['handle', 'uid', 'xdata', '_pass', '_seq', '_bh', '_vcx', '_dwgRaw', 'ownerBlockRecordSoftId', 'ownerBlockRecordHardId', 'ownerDictionaryHardId',
   'ownerDictionarySoftId', 'ownerHandle', 'ownerSoftId', 'ownerHardId', 'reactors', 'softPointers', 'hardPointers', 'isInPaperSpace', 'acisSat']);
 // yalnız üst düzeyde atlanan alanlar (libredwg-web'in WASM işaretçisi 'data', VoltCAD öğe kimliği 'id')
-const VOLATILE_TOP = new Set(['data', 'id']);
+export const VOLATILE_TOP = new Set(['data', 'id']);
 
+/**
+ * Sayının en kısa ondalık yazımından 12 anlamlı haneye yuvarlama (String(Number(v.toPrecision(12))) ile aynı dizgi).
+ * Üslü yazım, 12 ve üstü tam hane, yuvarlama sınırına yakınlık (13-14. hane 49 / 50) ve 9'dan elde: null → kesin yol.
+ */
+function round12(s) {
+  const n = s.length;
+  let i = s.charCodeAt(0) === 45 ? 1 : 0, dot = false, digits = 0;
+  for (; i < n; i++) { const c = s.charCodeAt(i); if (c === 46) dot = true; else if (c !== 48) break; } // baştaki 0.00
+  for (; i < n && digits < 12; i++) { const c = s.charCodeAt(i); if (c === 46) dot = true; else if (c === 101) return null; else digits++; }
+  if (!dot) return null;
+  if (i >= n) return s; // zaten en çok 12 hane
+  if (s.charCodeAt(n - 3) === 101 || s.charCodeAt(n - 4) === 101 || s.charCodeAt(n - 5) === 101) return null; // e-7, e-12, e-300
+  const d = (s.charCodeAt(i) - 48) * 10 + (i + 1 < n ? s.charCodeAt(i + 1) - 48 : 0);
+  if (d === 49 || d === 50) return null;
+  const last = s.charCodeAt(i - 1);
+  if (d > 50) return last >= 48 && last < 57 ? s.slice(0, i - 1) + String.fromCharCode(last + 1) : null;
+  let e = i;
+  while (s.charCodeAt(e - 1) === 48) e--;
+  if (s.charCodeAt(e - 1) === 46) e--;
+  return s.slice(0, e);
+}
 function canonNum(v) {
   if (!Number.isFinite(v)) return String(v);
   if (Math.abs(v) < 1e-12) return '0';
-  return String(Number(v.toPrecision(12))); // 12 anlamlı hane: yazım/okuma yuvarlamasından bağımsız
+  const s = String(v);
+  if (s.length <= 12) return s; // en çok 12 anlamlı hane: yuvarlama sayıyı değiştirmez
+  return round12(s) ?? String(Number(v.toPrecision(12))); // 12 anlamlı hane: yazım/okuma yuvarlamasından bağımsız
+}
+
+// Alan adları → sıralı [ad, "ad":] listesi: varlıkların çoğu aynı birkaç biçimdedir (açılış ve kayıt her varlığı özetler)
+const shapes = new Map();
+function shapeOf(names) {
+  const id = names.length + ':' + names.join('\u0000'); // sayı: {} ile {"": …} ayrılır
+  let sh = shapes.get(id);
+  if (!sh) {
+    sh = names.filter((k) => !VOLATILE.has(k)).sort().map((k) => ({ k, q: JSON.stringify(k) + ':', top: !VOLATILE_TOP.has(k) }));
+    if (shapes.size > 5000) shapes.clear();
+    shapes.set(id, sh);
+  }
+  return sh;
 }
 
 function canon(v, top, depth) {
@@ -282,25 +334,32 @@ function canon(v, top, depth) {
     default: return 'n';
   }
   if (ArrayBuffer.isView(v)) v = Array.from(v);
-  if (Array.isArray(v)) return '[' + v.map((x) => canon(x, false, depth + 1)).join(',') + ']';
+  if (Array.isArray(v)) {
+    let s = '[';
+    for (let i = 0; i < v.length; i++) { if (i) s += ','; if (i in v) s += canon(v[i], false, depth + 1); }
+    return s + ']';
+  }
   if (v instanceof Map) v = Object.fromEntries(v);
-  const keys = Object.keys(v).filter((k) => v[k] !== undefined && typeof v[k] !== 'function' && !VOLATILE.has(k) && !(top && VOLATILE_TOP.has(k))).sort();
-  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canon(v[k], false, depth + 1)).join(',') + '}';
+  let s = '{', first = true;
+  for (const f of shapeOf(Object.keys(v))) {
+    if (top && !f.top) continue;
+    const x = v[f.k];
+    if (x === undefined || typeof x === 'function') continue;
+    s += (first ? '' : ',') + f.q + canon(x, false, depth + 1); first = false;
+  }
+  return s + '}';
 }
 
 /** Nesnenin normalleştirilmiş içerik dizgisi: kimlik alanları atılır, anahtarlar sıralanır, sayılar 12 anlamlı haneye yuvarlanır */
-export function canonicalContent(e) { return canon(e, true, 0); }
-
-/** FNV-1a (32 bit) — iki farklı başlangıçla 64 bitlik özet */
-function fnv(s, h) {
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-  return h >>> 0;
-}
+export function canonicalContent(e) { return canon(e?.type === 'PDFUNDERLAY' ? underlayIdentity(e) : e, true, 0); }
 
 /** Normalleştirilmiş içerik özeti (16 onaltılık hane). Aynı içerik → aynı özet; tutamaç/UID/XDATA/sahiplik farkı yok sayılır */
 export function contentHash(e) {
   const s = canonicalContent(e);
-  return fnv(s, 0x811c9dc5).toString(16).padStart(8, '0') + fnv(s, 0x6b43a9b5 ^ s.length).toString(16).padStart(8, '0');
+  // FNV-1a (32 bit) — iki farklı başlangıçla 64 bitlik özet, tek geçişte
+  let a = 0x811c9dc5, b = 0x6b43a9b5 ^ s.length;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x01000193); }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
 }
 
 /** İki nesnenin içeriği (kimlikten bağımsız) aynı mı */

@@ -268,3 +268,47 @@ test('PROJEPAKET penceresi: tercih saklanır; kaydetme iptalinde başarı iletis
     if (old) Object.defineProperty(globalThis, 'localStorage', old); else delete globalThis.localStorage;
   }
 });
+
+test('A0\'dan büyük pafta: proje paketi ve rapor kitabı kırpmaz ve küçültmez: kâğıt pafta boyundadır, ölçek 1:1', async () => {
+  await import('../src/ext/projpack.js');
+  const { makeBook } = await import('../src/ext/reports.js');
+  const { unzlibSync } = await import('three/examples/jsm/libs/fflate.module.js');
+  /** ilk sayfanın kâğıdı ve çizilen noktaların kapsamı (mm) */
+  const box = (bytes) => {
+    const s = Buffer.from(bytes).toString('latin1'), m = /MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(s), pts = [];
+    for (const x of s.matchAll(/stream\r?\n/g)) {
+      if (s.slice(x.index - 3, x.index) === 'end') continue;
+      const a = x.index + x[0].length, raw = Buffer.from(bytes).subarray(a, s.indexOf('endstream', a));
+      let c; try { c = Buffer.from(unzlibSync(new Uint8Array(raw))).toString('latin1'); } catch { c = raw.toString('latin1'); }
+      for (const p of c.matchAll(/(-?[\d.]+) (-?[\d.]+) [ml]\b/g)) pts.push([+p[1], +p[2]]);
+    }
+    const mm = (v) => (v * 25.4) / 72, xs = pts.map((p) => mm(p[0])), ys = pts.map((p) => mm(p[1]));
+    return { W: mm(+m[1]), H: mm(+m[2]), b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  };
+  for (const [w, h, paperW, paperH] of [[900, 1100, 900, 1100], [800, 1300, 800, 1300], [1100, 900, 1100, 900], [841, 1189, 841, 1189], [1189, 841, 1189, 841]]) {
+    const doc = new CadDocument();
+    const L = (a, b, c, d) => ({ type: 'LINE', layer: '0', startPoint: { x: a, y: b, z: 0 }, endPoint: { x: c, y: d, z: 0 } });
+    doc.addEntities('x', [L(0, 0, 1, 1)]);
+    doc.layouts.push({ name: 'P', tab: 1, min: { x: 0, y: 0 }, max: { x: w, y: h }, viewports: [], entities: [L(0, 0, w, 0), L(w, 0, w, h), L(w, h, 0, h), L(0, h, 0, 0)] });
+    setHost({ modelDoc: doc, project: () => null, unitMm: () => 1, app: { fileName: 't.dxf' } });
+    const [pack] = await registry.packParts.find((p) => p.key === 'sheets').build({ doc, meta: {}, base: 't', host: {} });
+    const { bytes } = await makeBook(undefined, { forms: [], toc: false, drawings: true });
+    for (const [name, data] of [['paket', pack.data], ['kitap', bytes]]) {
+      const r = box(data), at = `${name} ${w}×${h}: ${JSON.stringify(r)}`;
+      assert.ok(Math.abs(r.W - paperW) < 0.5 && Math.abs(r.H - paperH) < 0.5, at);
+      assert.ok(r.b[0] > -0.6 && r.b[1] > -0.6 && r.b[2] < r.W + 0.6 && r.b[3] < r.H + 0.6, at);
+      const k = 1; // küçültülmez
+      assert.ok(Math.abs(r.b[2] - r.b[0] - w * k) < 0.6 && Math.abs(r.b[3] - r.b[1] - h * k) < 0.6, at);
+    }
+  }
+});
+
+test('proje paketi: DXF başlığı gerçekten yazılan sürümü söyler (2018 DXF kaynağı kendi sürümünde kalır)', async () => {
+  await import('../src/ext/projpack.js');
+  const { open } = await import('./raster-fixture.js'), { writeDxf2004 } = await import('../src/dxf2004.js');
+  const d = new CadDocument(); d.addEntities('x', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 0, z: 0 } }]);
+  const part = registry.packParts.find((p) => p.key === 'dxf');
+  assert.equal((await part.build({ base: 'a', doc: d }))[0].title, 'Çizim (DXF 2004)');
+  const [f] = await part.build({ base: 'a', doc: open(writeDxf2004(d, { version: 'AC1032' })) });
+  assert.equal(f.title, 'Çizim (DXF 2018)'); assert.ok(f.data.slice(0, 200).includes('AC1032'));
+});

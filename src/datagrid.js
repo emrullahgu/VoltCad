@@ -15,7 +15,7 @@ import { KINDS as PANEL_KINDS, computeProject, computePanel, RCD_TYPES } from '.
 import { validateRecord, KINDS as CAT_KINDS, LAYER_LABEL } from './catalog.js';
 import { fieldValue } from './reports.js';
 import { sameValue } from './ui/grid.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const isObj = (o) => o != null && typeof o === 'object' && !Array.isArray(o);
@@ -237,7 +237,7 @@ export const CIRCUIT_FIELDS = [
   { key: 'cable', label: t('Kablo'), xh: 'Kablo', type: 'text', width: 110 },
   { key: 'S', label: 'S', unit: 'mm²', type: 'num', width: 60, validate: (v) => (v > 0 ? null : t('sıfırdan büyük olmalı')) },
   { key: 'mat', label: t('İletken'), xh: 'İletken', type: 'enum', width: 60, options: ['Cu', 'Al'], nullable: true },
-  { key: 'curve', label: t('Eğri'), xh: 'Eğri', type: 'enum', width: 50, options: CURVE_OPTS },
+  { key: 'curve', label: tc('açma', 'Eğri'), xh: 'Eğri', type: 'enum', width: 50, options: CURVE_OPTS },
   { key: 'In', label: 'In', unit: 'A', type: 'num', width: 55, min: 0, title: t('0: otomatik (sonraki standart değer)') },
   { key: 'rcd', label: t('KAK'), xh: 'KAK', type: 'bool', width: 45 },
   { key: 'rcdIdn', label: 'IΔn', unit: 'mA', type: 'num', width: 55, nullable: true, validate: pos0 },
@@ -268,7 +268,7 @@ export function circuitSource(project, { panels = null } = {}) {
     { key: 'calc:I', label: 'Ib', unit: 'A', xh: 'Ib [A]', type: 'num', digits: 2, readOnly: true, nullable: true, width: 60, get: (r) => r.calc?.I ?? null },
     { key: 'calc:InUsed', label: t('In (seçilen)'), unit: 'A', xh: 'In seçilen [A]', type: 'num', readOnly: true, nullable: true, width: 70, get: (r) => r.calc?.InUsed ?? null },
     { key: 'calc:pct', label: '%e', xh: '%e', type: 'num', digits: 2, readOnly: true, nullable: true, width: 55, get: (r) => r.calc?.pct ?? null },
-    { key: 'calc:okIz', label: 'Iz', xh: 'Iz denetimi', type: 'text', readOnly: true, width: 70, get: (r) => (r.calc?.okIz == null ? '' : r.calc.okIz ? t('uygun') : t('YETERSİZ')) },
+    { key: 'calc:okIz', label: 'Iz', xh: 'Iz denetimi', type: 'text', readOnly: true, width: 70, get: (r) => (!r.calc || (r.calc.okIz == null && r.calc.spare) ? '' : r.calc.okIz == null ? t('kontrol edilemedi') : r.calc.okIz ? t('uygun') : t('YETERSİZ')) },
   ];
   return {
     kind: 'circuits', key: 'circuits', label: t('Pano devreleri'), columns, rows, match: [['panel', 'no']], editable: true,

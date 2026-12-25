@@ -9,18 +9,19 @@
 //      370 kalınlık, 331 çizgi tipi tutamacı, 1 çizim stili, 440 saydamlık). Okurken 8 (katman adı) ve 6 (çizgi tipi adı) de kabul edilir.
 //   - .las (LAYERSTATE dışa/içe aktarma): LAYERSTATEDICTIONARY / LAYERSTATE etiketli metin; katman başına 8 ad, 90, 62, 92, 370, 6, 2, 440.
 // Grup kodlarının anlamı Autodesk'in yayımlanmış belgesinde yer almadığından topluluk gözlemlerine (AutoCAD 2024 çıktısı) dayanır.
-import { ACI, nearestAci, hexToRgb, rgbIntToHex } from './colors.js';
+import { ACI, ACI_TWIN, nearestAci, hexToRgb, rgbIntToHex, setLayerColor } from './colors.js';
 import { t } from './i18n.js';
 
 // ---------------- Maske bitleri (AutoCAD LayerStateMasks) ----------------
 export const LS = { ON: 1, FROZEN: 2, LOCK: 4, PLOT: 8, NEWVPFREEZE: 16, COLOR: 32, LTYPE: 64, LWEIGHT: 128, PLOTSTYLE: 256, TRANSPARENCY: 1024 };
 /** AutoCAD her durumda 512 bitini yazar; geri yükleme 65536 ekleyebilir — okurken yok sayılır */
 const LS_ALWAYS = 512;
-/** VoltCAD'in geri yükleyebildiği özellikler (arayüz sırası). Çizdir (PLOT) bayrağı DXF/.las'ta korunur ama VoltCAD katmanlarında karşılığı olmadığından maskeye girmez. */
+/** VoltCAD'in geri yükleyebildiği özellikler (arayüz sırası) */
 export const LS_PROPS = [
   { bit: LS.ON, key: 'off', label: t('Açık/Kapalı') },
   { bit: LS.FROZEN, key: 'frozen', label: t('Donuk/Çözük') },
   { bit: LS.LOCK, key: 'locked', label: t('Kilitli/Kilitsiz') },
+  { bit: LS.PLOT, key: 'plot', label: t('Çizdir') },
   { bit: LS.COLOR, key: 'color', label: t('Renk') },
   { bit: LS.LTYPE, key: 'lt', label: t('Çizgi tipi') },
   { bit: LS.LWEIGHT, key: 'lw', label: t('Çizgi kalınlığı') },
@@ -40,6 +41,7 @@ export function snapLayer(L) {
     color: typeof L.color === 'string' && /^#[0-9a-f]{6}$/i.test(L.color) ? L.color.toLowerCase() : '#ffffff',
     lt: L.lt ? String(L.lt).toUpperCase() : '', lw: L.lw == null || !(L.lw >= 0) ? null : +L.lw,
     transparency: Math.max(0, Math.min(90, Math.round(+L.transparency || 0))),
+    ...(ACI_TWIN.has(L.aci) && ACI[L.aci].toLowerCase() === String(L.color).toLowerCase() ? { aci: L.aci } : {}), // renkten geri bulunamayan indeks
   };
 }
 
@@ -110,7 +112,7 @@ export function normalizeState(s) {
   const layers = [];
   for (const L of Array.isArray(s?.layers) ? s.layers : []) {
     if (!L || L.name == null || String(L.name) === '') continue;
-    const k = fold(L.name);
+    const k = String(L.name); // birebir ad: KABLO_I ile KABLO_İ iki ayrı katmandır
     if (seen.has(k)) continue;
     seen.add(k);
     layers.push({ name: String(L.name), ...snapLayer(L) });
@@ -130,22 +132,25 @@ const PROP_KEYS = LS_PROPS.map((p) => [p.bit, p.key]);
  * @returns {{edits: Array<{name, before, after}>, current: string|null, missing: string[], keptThawed: string|null}}
  */
 export function computeRestore(doc, state, { mask = state.mask, offMissing = false, setCurrent = true, currentLayer = null } = {}) {
-  const byName = new Map(state.layers.map((L) => [fold(L.name), L]));
   const edits = [];
   const docKeys = new Map([...doc.layers.keys()].map((n) => [fold(n), n]));
-  const missing = state.layers.filter((L) => !docKeys.has(fold(L.name))).map((L) => L.name);
+  const inDoc = (n) => (doc.layers.has(n) ? n : docKeys.get(fold(n))); // birebir ad önceliklidir (KABLO_I ≠ KABLO_İ)
+  const byName = new Map(); // çizimdeki katman → durum girdisi
+  for (const L of state.layers) { const n = inDoc(L.name); if (n != null && (!byName.has(n) || L.name === n)) byName.set(n, L); }
+  const missing = state.layers.filter((L) => inDoc(L.name) == null).map((L) => L.name);
   let current = currentLayer && doc.layers.has(currentLayer) ? currentLayer : null;
   if (setCurrent && state.current) {
-    const hit = docKeys.get(fold(state.current));
-    if (hit) current = hit;
+    const hit = inDoc(state.current);
+    if (hit && !hit.includes('|')) current = hit; // dış referans katmanı geçerli olamaz (AutoCAD)
   }
   let keptThawed = null;
   for (const L of doc.layers.values()) {
     const before = snapLayer(L);
     const after = { ...before };
-    const s = byName.get(fold(L.name));
+    const s = byName.get(L.name);
     if (s) {
       for (const [bit, key] of PROP_KEYS) if (mask & bit) after[key] = s[key];
+      if (mask & LS.COLOR) { if (s.aci) after.aci = s.aci; else delete after.aci; }
     } else if (offMissing) after.off = true;
     // geçerli katman dondurulamaz (AutoCAD kuralı)
     if (current && L.name === current && after.frozen) { after.frozen = false; keptThawed = L.name; }
@@ -155,7 +160,7 @@ export function computeRestore(doc, state, { mask = state.mask, offMissing = fal
 }
 
 function sameSnap(a, b) {
-  return a.off === b.off && a.frozen === b.frozen && a.locked === b.locked && a.plot === b.plot && a.color === b.color && a.lt === b.lt && a.lw === b.lw && a.transparency === b.transparency;
+  return a.off === b.off && a.frozen === b.frozen && a.locked === b.locked && a.plot === b.plot && a.color === b.color && a.aci === b.aci && a.lt === b.lt && a.lw === b.lw && a.transparency === b.transparency;
 }
 
 /** Düzenlemeleri uygular: side = 'after' (ileri) | 'before' (geri al) */
@@ -164,7 +169,7 @@ export function applyEdits(doc, edits, side = 'after') {
     const L = doc.layers.get(ed.name);
     if (!L) continue;
     const v = ed[side];
-    L.off = v.off; L.frozen = v.frozen; L.locked = v.locked; L.color = v.color; L.lt = v.lt; L.lw = v.lw; L.transparency = v.transparency;
+    L.off = v.off; L.frozen = v.frozen; L.locked = v.locked; setLayerColor(L, v.color, v.aci); L.lt = v.lt; L.lw = v.lw; L.transparency = v.transparency;
     if (v.plot === false) L.plot = false; else delete L.plot;
   }
 }
@@ -232,13 +237,28 @@ export function wcmatch(str, pattern) {
   const s = fold(str);
   return alts.some((a) => a.re.test(s) !== a.neg);
 }
+/**
+ * Komut satırında yazılan katman adları / desenleri → listedeki adlar. Birebir ad (sonra harf duyarsız ad) desenden önce gelir:
+ * "KAT.1" yalnız KAT.1'dir (KAT-1 değil), "E#1" de bulunur. Joker içermeyen ve eşleşmeyen ad boş döner.
+ */
+export function namesMatching(names, text) {
+  const all = [...names], one = (p) => (all.includes(p) ? p : all.find((n) => fold(n) === fold(p)));
+  const s = String(text ?? '').trim(), whole = one(s);
+  if (whole !== undefined) return [whole];
+  const hit = new Set();
+  for (const p of splitAlts(s).map((x) => x.trim()).filter(Boolean)) {
+    const n = one(p);
+    if (n !== undefined) hit.add(n); else if (/[*?#@~[`]/.test(p)) for (const k of all) if (wcmatch(k, p)) hit.add(k);
+  }
+  return all.filter((n) => hit.has(n));
+}
 /** Desen geçerli mi (ör. [Z-A] ters aralığı geçersizdir) */
 export function wcValid(pattern) { return compileWc(pattern) !== null; }
 
 // ---------------- Katman filtreleri ----------------
 /**
- * Özellik filtresi: {type:'prop', name, invert?, rules:{name?, color?, on?, frozen?, locked?, lt?, lw?, transparency?, used?}}
- *   name/lt: joker deseni; color: "1,3,#ff8000" (ACI ya da onaltılı, virgülle); on/frozen/locked/used: true|false|null(önemsiz);
+ * Özellik filtresi: {type:'prop', name, invert?, rules:{name?, desc?, color?, on?, frozen?, locked?, plot?, lt?, lw?, transparency?, used?}}
+ *   name/desc/lt: joker deseni; color: "1,3,#ff8000" (ACI ya da onaltılı, virgülle); on/frozen/locked/used: true|false|null(önemsiz);
  *   lw: "0.25" mm, "25" (mm×100) ya da "varsayılan"; transparency: "0", ">=50", "<>0" gibi.
  * Grup filtresi: {type:'group', name, invert?, layers:[katman adları]}
  */
@@ -254,6 +274,8 @@ export function filterMatch(L, f, { counts = null } = {}) {
     if (ok && r.on != null) ok = !L.off === !!r.on;
     if (ok && r.frozen != null) ok = !!L.frozen === !!r.frozen;
     if (ok && r.locked != null) ok = !!L.locked === !!r.locked;
+    if (ok && r.plot != null) ok = (L.plot !== false) === !!r.plot;
+    if (ok && r.desc) ok = wcmatch(L.desc || '', r.desc);
     if (ok && r.used != null && counts) ok = (counts.get(L.name) || 0) > 0 === !!r.used;
     if (ok && r.color) ok = colorMatch(L.color, r.color);
     if (ok && r.lt) ok = wcmatch(L.lt || 'CONTINUOUS', r.lt);
@@ -333,7 +355,7 @@ export function normalizeFilter(f) {
   const r = f.rules || {};
   const tri = (v) => (v === true || v === false ? v : null);
   const str = (v) => (v == null ? '' : String(v));
-  return { type: 'prop', name, invert: !!f.invert, rules: { name: str(r.name), color: str(r.color), on: tri(r.on), frozen: tri(r.frozen), locked: tri(r.locked), used: tri(r.used), lt: str(r.lt), lw: str(r.lw), transparency: str(r.transparency) } };
+  return { type: 'prop', name, invert: !!f.invert, rules: { name: str(r.name), color: str(r.color), on: tri(r.on), frozen: tri(r.frozen), locked: tri(r.locked), used: tri(r.used), lt: str(r.lt), lw: str(r.lw), transparency: str(r.transparency), ...(tri(r.plot) == null ? {} : { plot: r.plot }), ...(r.desc ? { desc: str(r.desc) } : {}) } };
 }
 
 export function saveFilter(doc, f, oldName = null) {
@@ -343,6 +365,7 @@ export function saveFilter(doc, f, oldName = null) {
   if (err) throw new Error(err);
   if (n.type === 'prop') {
     if (n.rules.name && !wcValid(n.rules.name)) throw new Error(t('Geçersiz ad deseni: {pattern}', { pattern: n.rules.name }));
+    if (n.rules.desc && !wcValid(n.rules.desc)) throw new Error(t('Geçersiz açıklama deseni: {pattern}', { pattern: n.rules.desc }));
     if (n.rules.lt && !wcValid(n.rules.lt)) throw new Error(t('Geçersiz çizgi tipi deseni: {pattern}', { pattern: n.rules.lt }));
   }
   const list = filtersOf(doc);
@@ -365,10 +388,11 @@ export function deleteFilter(doc, name) {
 
 /** Grup filtresindeki ve kayıtlı durumlardaki katman adını izler (katman yeniden adlandırılınca; registerLayerRename kancasıyla çağrılır) */
 export function renameLayerRefs(doc, oldName, newName) {
-  for (const f of filtersOf(doc)) if (f.type === 'group') f.layers = f.layers.map((n) => (fold(n) === fold(oldName) ? newName : n));
+  const same = (n) => n === oldName || (fold(n) === fold(oldName) && !doc.layers.has(n)); // yalnız harfi farklı başka katman (KABLO_I / KABLO_İ) izlenmez
+  for (const f of filtersOf(doc)) if (f.type === 'group') f.layers = f.layers.map((n) => (same(n) ? newName : n));
   for (const s of statesOf(doc).values()) {
-    for (const L of s.layers) if (fold(L.name) === fold(oldName)) L.name = newName;
-    if (s.current && fold(s.current) === fold(oldName)) s.current = newName;
+    for (const L of s.layers) if (same(L.name)) L.name = newName;
+    if (s.current && same(s.current)) s.current = newName;
   }
 }
 
@@ -450,7 +474,7 @@ export function exportLas(states) {
   for (const s of states) {
     P.push([0, 'LAYERSTATE'], [1, encDxf(s.name)], [91, String((s.mask & MASK_ALL) | LS_ALWAYS)], [301, encDxf(s.desc || '')], [290, '0'], [302, encDxf(s.current || '0')]);
     for (const L of s.layers) {
-      const { aci, tc } = colorCodes(L.color);
+      const { aci, tc } = L.aci ? { aci: L.aci, tc: null } : colorCodes(L.color);
       P.push([8, encDxf(L.name)], [90, String(flagsOf(L))], [62, String(aci)]);
       if (tc != null) P.push([92, String(tc)]);
       P.push([370, String(L.lw != null ? L.lw : -3)], [6, encDxf(ltDxf(L.lt))], [2, `Color_${aci}`], [440, String(trToCode(L.transparency))]);
@@ -510,7 +534,8 @@ function finishLayers(s) {
   s.layers = s.layers.map((L) => {
     const { _aci, _tc, ...rest } = L;
     const lt = rest.lt === 'CONTINUOUS' || rest.lt === 'BYLAYER' ? '' : rest.lt;
-    return { ...rest, lt: lt || '', color: colorFrom(_aci, _tc) };
+    const a = _tc == null ? Math.abs(parseInt(_aci, 10)) : 0;
+    return { ...rest, lt: lt || '', color: colorFrom(_aci, _tc), ...(ACI_TWIN.has(a) ? { aci: a } : {}) };
   });
   return s;
 }
@@ -553,7 +578,7 @@ export function stateFromXrecord(name, data, { layerByHandle = new Map(), ltByHa
   // çizgi tipi tutamacı okunamadıysa dizin kaydındaki ad; o da yoksa çizgi tipi geri yüklenmez (yanlışlıkla Continuous yapmamak için)
   for (const L of st.layers) {
     if (L._lt) continue;
-    const ix = idx?.find((x) => fold(x.name) === fold(L.name)) ?? null;
+    const ix = idx?.find((x) => x.name === L.name) ?? idx?.find((x) => fold(x.name) === fold(L.name)) ?? null;
     if (ix && ix.lt != null) L.lt = String(ix.lt).toUpperCase(); else st.mask &= ~LS.LTYPE;
   }
   for (const L of st.layers) { delete L._90; delete L._lt; }
@@ -566,7 +591,7 @@ export function xrecordPairs(state, { layerHandle, ltHandle }) {
   for (const L of state.layers) {
     const h = layerHandle(L.name);
     if (!h) continue; // çizimde olmayan katman: AutoCAD biçimi katmanı tutamaçla bağlar
-    const { aci, tc } = colorCodes(L.color);
+    const { aci, tc } = L.aci ? { aci: L.aci, tc: null } : colorCodes(L.color);
     P.push([330, h], [90, String(flagsOf(L))], [62, String(aci)]);
     if (tc != null) P.push([92, String(tc)]);
     P.push([370, String(L.lw != null ? L.lw : -3)]);
@@ -649,7 +674,7 @@ export function layerStatesDxfFinalizer(w) {
       if (P[i][0] !== 0 || P[i][1] !== type) continue;
       let h = null, n = null;
       for (let j = i + 1; j < to && P[j][0] !== 0; j++) { if (P[j][0] === 5 && h == null) h = P[j][1]; else if (P[j][0] === 2 && n == null) n = P[j][1]; }
-      if (h && n != null) m.set(fold(decDxf(n)), h);
+      if (h && n != null) m.set(fold(decDxf(n)), h).set('=' + decDxf(n), h); // '=': birebir ad
     }
     return m;
   };
@@ -661,7 +686,7 @@ export function layerStatesDxfFinalizer(w) {
   // adlandırılmış nesne sözlüğü (OBJECTS'in ilk DICTIONARY'si, sahibi 0)
   const nod = find((p, i) => p[0] === 0 && p[1] === 'DICTIONARY', os);
   const nodH = nod >= 0 && P[nod + 1]?.[0] === 5 ? P[nod + 1][1] : null;
-  const layerHandle = (n) => lyH.get(fold(n)), ltHandle = (n) => ltH.get(fold(n));
+  const layerHandle = (n) => lyH.get('=' + n) ?? lyH.get(fold(n)), ltHandle = (n) => ltH.get(fold(n));
   const xd = H(), lsd = H(), ixd = nodH ? H() : null;
   const recs = states.map((s) => ({ s, h: H(), ih: ixd ? H() : null }));
   const objs = [

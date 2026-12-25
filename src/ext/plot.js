@@ -8,6 +8,8 @@
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
 import { t, tn, getOutLang, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
+import { nothingToPlot } from '../help/advice.js';
 import { plotPdf, plotPage } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
 import { formatN } from '../scalelist.js';
@@ -19,6 +21,7 @@ import {
 import { pageFromRecord } from '../dxf/tableprops.js';
 import { pdfOptions, plotLayout, plotWindow, outputName, layoutLimitsOf, drawingLimits } from '../plot/plotcalc.js';
 import { pageToSvg } from '../plot/svg.js';
+import './plotfont.js'; // Kiril, Arapça, Çince… için yazı tipi (EXT.autoPlotFont)
 import { deviceList, deviceKind, printSvg } from '../plot/devices.js';
 import { plotSteps, initialState, nextStep, stepSpec, applyAnswer } from '../plot/cmdline.js';
 import { scalePicker } from './scalelist.js';
@@ -70,6 +73,10 @@ registerLoadHook((db, doc) => {
     if (!L || !trust) continue;
     if (l.plotFlag === 0 || l.plotFlag === false || l.plot === false) L.plot = false;
   }
+  loadPageSetups(db, doc);
+});
+/** Dosyadaki sayfa ayarları → doc._pageSetups (şablon paftası alınırken de: contentsrc.js) */
+export function loadPageSetups(db, doc) {
   const unitMm = unitToMeter(doc.units) * 1000;
   const st = docPageSetups(doc); // boş depo
   let n = 0;
@@ -86,7 +93,7 @@ registerLoadHook((db, doc) => {
     n++;
   }
   if (n) setDocPageSetups(doc, st);
-});
+}
 
 // ---------------------------------------------------------------- bağlam
 /** Yazdırma bağlamı: layoutName null → model; verilirse o pafta (sekmeye geçmeden) */
@@ -122,7 +129,8 @@ let lastSetup = null; // "<Önceki çizim>"
 /** İstenen alan / stil kullanılamadıysa uyarı metinleri (diyalog, -PLOT, PREVIEW ve app.plotSetup.run aynı metni verir) */
 export function plotNotes(P, s) {
   const out = [];
-  const note = { 'limits-missing': () => t('⚠ Çizimde sınır (LIMITS) yok — tümü yazdırılır.'), 'window-missing': () => t('⚠ Pencere seçilmedi — tümü yazdırılır.'), 'display-missing': () => t('⚠ Bu pafta ekranda değil — tümü yazdırılır.') }[P.note];
+  const note = { 'limits-missing': () => t('⚠ Çizimde sınır (LIMITS) yok — tümü yazdırılır.'), 'window-missing': () => t('⚠ Pencere seçilmedi — tümü yazdırılır.'), 'display-missing': () => t('⚠ Bu pafta ekranda değil — tümü yazdırılır.'),
+    'view-missing': () => t('⚠ Adlandırılmış görünüm alanı desteklenmiyor ("{n}") — onun yerine ekran ya da tümü yazdırılır.', { n: s.view }) }[P.note];
   if (note) out.push(note());
   if (P.styleMissing) out.push(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n: s.styleTable }));
   return out;
@@ -152,13 +160,14 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return false; }
   lastSetup = s;
   for (const m of plotNotes(P, s)) say(m, true);
+  P.opts.onMissing = missingFont;
   const cancelled = () => { say(t('Yazdırma iptal edildi')); return false; };
   const base = s.title.drawing || baseName(H);
   try {
     say(t('Yazdırılıyor…'));
     if (s.device === 'pdf' || (toFile && s.device !== 'svg')) {
-      const { bytes, scaleText } = await plotPdf(P.doc, P.opts);
-      if (!(await savePlotFile(H, outputName(base, s, 'pdf'), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }], file))) return cancelled();
+      const { bytes, scaleText } = await plotPdf(P.doc, { ...P.opts, ocg: s.pdfLayers });
+      if (!(await savePlotFile(H, outputName(base, s, 'pdf', ctx.layoutName), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }], file))) return cancelled();
       say(t('PDF hazır: {paper} {scaleText}', { paper: paperById(s.paper, s.custom)?.label || s.paper, scaleText }));
       return true;
     }
@@ -166,12 +175,13 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
     const wmm = (pg.W * 25.4) / 72, hmm = (pg.H * 25.4) / 72;
     const svg = pageToSvg(pg, { widthMm: wmm, heightMm: hmm, onSkipped: imgSkipped });
     if (s.device === 'svg') {
-      if (!(await savePlotFile(H, outputName(base, s, 'svg'), new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }], file))) return cancelled();
+      if (!(await savePlotFile(H, outputName(base, s, 'svg', ctx.layoutName), new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }], file))) return cancelled();
       say(t('SVG hazır: {scaleText}', { scaleText: pg.scaleText }));
       return true;
     }
     const r = await printSvg(svg, { device: s.device, widthMm: wmm, heightMm: hmm, copies, title: base });
-    say(r.how === 'printer' ? t('Yazıcıya gönderildi: {name}', { name: s.device.slice(8) }) : t('Yazdırma diyaloğu açıldı'));
+    if (!r.ok) return cancelled();
+    say(r.how === 'printer' ? t('Yazıcıya gönderildi: {name}', { name: s.device.slice(8) }) : r.how === 'system' ? t('Yazıcıya gönderildi') : t('Yazdırma diyaloğu açıldı'));
     return true;
   } catch (err) {
     console.error(err);
@@ -204,7 +214,7 @@ export function partialPreviewEl(lay, size = 180) {
 export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = null, title = null, onResult = null } = {}) {
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return Promise.resolve(null); }
-  if (mode === 'plot' && !doc.items?.size && !(doc.layouts || []).length) { say(t('Yazdırılacak çizim yok'), true); return Promise.resolve(null); }
+  if (mode === 'plot' && !doc.items?.size && !(doc.layouts || []).length) { say(nothingToPlot(), true); return Promise.resolve(null); }
   if (readOnly()) return Promise.resolve(null);
   const c = ctx || plotContext(H);
   let s = normalizePageSetup(setup || currentPageSetup(doc, c.layoutName));
@@ -246,7 +256,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const areaOpts = () => [...(c.layout ? [['layout', t('Pafta')]] : []), ['extents', t('Tümü (extents)')], ['display', t('Ekran (display)')], ['limits', c.layout ? t('Sınırlar (kâğıt)') : t('Sınırlar (limits)')], ['window', s.window ? t('Pencere ✓') : t('Pencere')]];
     const area = sel(areaOpts(), s.area);
     const winBtn = h('button', { class: 'btn small', type: 'button', title: t('Çizimde iki köşe seçin') }, t('Pencere <'));
-    winBtn.addEventListener('click', () => { read(); resolve(null); close(); pickWindow(H, { setup: s, mode, title, onResult, layoutName: c.layoutName }); });
+    winBtn.addEventListener('click', () => { if (!oku()) { area.value = s.area; return; } resolve(null); close(); pickWindow(H, { setup: s, mode, title, onResult, layoutName: c.layoutName }); });
     // --- kaydırma
     const center = chk(s.center, t('Çizimi ortala'));
     const ox = numIn(s.offset[0]), oy = numIn(s.offset[1]);
@@ -267,6 +277,8 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const plotLw = chk(s.plotLw, t('Nesne çizgi kalınlıklarıyla yazdır'));
     const lineMm = numIn(s.lineMm, 60, '0.01');
     const psLast = chk(s.paperspaceLast, t('Kâğıt alanını en son çiz'));
+    const transp = chk(s.transparency, t('Saydamlığı çizdir'));
+    const pdfLay = chk(s.pdfLayers, t('PDF katmanları'));
     const hidePs = chk(s.hidePaperspace, t('Kâğıt alanı nesnelerini gizle'));
     const frame = chk(s.frame, t('Çerçeve'));
     const tblock = chk(s.titleBlock, t('Antet'));
@@ -277,17 +289,26 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     // --- bilgi + kısmi önizleme
     const pv = h('div', { style: 'min-width:190px;min-height:140px;display:flex;align-items:center;justify-content:center' });
     const info = h('p', { class: 'muted', style: 'max-width:420px' });
+    const kagitEksik = () => {
+      if (paper.value !== 'CUSTOM') return '';
+      const bos = [[cw, t('genişlik')], [chh, t('yükseklik')]].filter(([el]) => { const v = sayi(el.value); return v == null || v < CUSTOM_MIN || v > CUSTOM_MAX; }).map(([, l]) => l);
+      return bos.length ? t('Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)', { alanlar: bos.join(', '), min: CUSTOM_MIN, max: CUSTOM_MAX }) : '';
+    };
+    /** Alanlar → s. Özel kâğıt ölçüsü eksikse s değişmez ve false döner (başka kâğıda düşülmez) */
     const read = () => {
+      if (kagitEksik()) return false;
       s = normalizePageSetup({
         ...s, device: dev.value || s.device, paper: paper.value, custom: paper.value === 'CUSTOM' ? [+cw.value, +chh.value] : null,
-        area: area.value, center: center.i.checked, offset: [+ox.value || 0, +oy.value || 0],
-        scale: fitC.i.checked ? 'fit' : (picker.read()?.N ?? s.scale), lwScale: lwScale.i.checked, fitPad: (+fitPad.value || 0) / 100,
+        area: area.value, center: center.i.checked, offset: [sayi(ox.value) ?? s.offset[0], sayi(oy.value) ?? s.offset[1]],
+        scale: fitC.i.checked ? 'fit' : (picker.read()?.N ?? s.scale), lwScale: lwScale.i.checked, fitPad: sayi(fitPad.value) == null ? s.fitPad : +fitPad.value / 100,
         styleTable: style.value, plotStyles: plotStyles.i.checked, shade: shade.value, quality: quality.value, dpi: +dpi.value || 300,
-        plotLw: plotLw.i.checked, lineMm: +lineMm.value || 0.18, paperspaceLast: psLast.i.checked, hidePaperspace: hidePs.i.checked,
+        plotLw: plotLw.i.checked, lineMm: +lineMm.value || 0.18, transparency: transp.i.checked, pdfLayers: pdfLay.i.checked, paperspaceLast: psLast.i.checked, hidePaperspace: hidePs.i.checked,
         frame: frame.i.checked, titleBlock: tblock.i.checked, landscape: orient.value === '1', upsideDown: upside.i.checked,
         title: { project: proj.value, drawing: drw.value, author: auth.value },
       });
+      return true;
     };
+    const oku = () => { const ok = read(); if (!ok) H.toast?.(kagitEksik(), true); return ok; };
     const fill = () => {
       paper.value = s.paper; cw.value = String(s.custom?.[0] ?? 500); chh.value = String(s.custom?.[1] ?? 700);
       area.replaceChildren(...areaOpts().map(([v, l]) => h('option', { value: v, selected: v === s.area }, l)));
@@ -296,7 +317,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       lwScale.i.checked = s.lwScale; fitPad.value = String(Math.round(s.fitPad * 1000) / 10);
       if (![...style.options].some((o) => o.value === s.styleTable)) style.append(h('option', { value: s.styleTable }, s.styleTable));
       style.value = s.styleTable; plotStyles.i.checked = s.plotStyles; shade.value = s.shade; quality.value = s.quality; dpi.value = String(s.dpi);
-      plotLw.i.checked = s.plotLw; lineMm.value = String(s.lineMm); psLast.i.checked = s.paperspaceLast; hidePs.i.checked = s.hidePaperspace;
+      plotLw.i.checked = s.plotLw; lineMm.value = String(s.lineMm); transp.i.checked = s.transparency; pdfLay.i.checked = s.pdfLayers; psLast.i.checked = s.paperspaceLast; hidePs.i.checked = s.hidePaperspace;
       frame.i.checked = s.frame; tblock.i.checked = s.titleBlock; orient.value = s.landscape ? '1' : '0'; upside.i.checked = s.upsideDown;
       proj.value = s.title.project; drw.value = s.title.drawing; auth.value = s.title.author;
       if (![...dev.options].some((o) => o.value === s.device)) dev.append(h('option', { value: s.device }, s.device));
@@ -304,7 +325,8 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       upd();
     };
     const upd = () => {
-      read();
+      if (!read()) { customRow.style.display = 'inline-flex'; pv.replaceChildren(); info.textContent = kagitEksik(); return; }
+      for (const [el, v] of [[ox, s.offset[0]], [oy, s.offset[1]], [fitPad, Math.round(s.fitPad * 1000) / 10]]) if (el.value === '') el.value = String(v); // boş alan 0 değildir
       customRow.style.display = s.paper === 'CUSTOM' ? 'inline-flex' : 'none';
       ox.disabled = oy.disabled = s.center;
       picker.el.style.opacity = s.scale === 'fit' ? '0.5' : '1';
@@ -323,25 +345,24 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       if (lay.lwFactor !== 1) lines.push(t('Çizgi kalınlığı çarpanı: {k}', { k: fmtFactor(lay.lwFactor) }));
       info.textContent = lines.join(' · ');
     };
-    for (const el of [paper, cw, chh, area, center.i, ox, oy, fitC.i, lwScale.i, fitPad, style, plotStyles.i, shade, quality, dpi, plotLw.i, lineMm, psLast.i, hidePs.i, frame.i, tblock.i, orient, upside.i])
+    for (const el of [paper, cw, chh, area, center.i, ox, oy, fitC.i, lwScale.i, fitPad, style, plotStyles.i, shade, quality, dpi, plotLw.i, lineMm, transp.i, pdfLay.i, psLast.i, hidePs.i, frame.i, tblock.i, orient, upside.i])
       el.addEventListener('change', upd);
     area.addEventListener('change', () => { if (area.value === 'window' && !s.window) winBtn.click(); });
     const nameIn = h('input', { maxlength: '255', style: 'width:150px;display:none', placeholder: t('Ayar adı') });
     const addNamed = () => {
       if (nameIn.style.display === 'none') { nameIn.value = s.name || t('Ayar{n}', { n: named.length + 1 }); nameIn.style.display = ''; nameIn.focus(); nameIn.select(); return; }
-      read();
       const nm = nameIn.value.trim();
-      if (!nm) return;
+      if (!oku() || !nm) return;
       const rec = putNamedPageSetup(doc, nm, { ...s, model: !c.layoutName });
       named.splice(0, named.length, ...namedPageSetups(doc));
       psSel.append(h('option', { value: 'n:' + nm }, nm)); psSel.value = 'n:' + nm; s = normalizePageSetup({ ...s, name: rec?.name || nm });
       nameIn.style.display = 'none';
       say(t('"{n}" sayfa ayarı eklendi', { n: nm }));
     };
-    const applyLayout = () => { read(); setCurrentPageSetup(doc, c.layoutName, s); say(t('Sayfa ayarı {name} için kaydedildi', { name: c.layoutName || 'Model' })); };
-    const preview = () => { read(); resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult }); };
+    const applyLayout = () => { if (!oku()) return; setCurrentPageSetup(doc, c.layoutName, s); say(t('Sayfa ayarı {name} için kaydedildi', { name: c.layoutName || 'Model' })); };
+    const preview = () => { if (!oku()) return; resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult }); };
     const okBtn = async () => {
-      read();
+      if (!oku()) return;
       if (mode === 'setup') { resolve(s); close(); try { onResult?.(s); } catch (err) { console.warn(err); } return; }
       resolve(s); close();
       await runPlot(s, c, H, { copies: Math.max(1, Math.min(99, Math.round(+copies.value || 1))) });
@@ -361,7 +382,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
           sec(t('Yazdırma ölçeği')), row(fitC.el, picker.el), row(lwScale.el, lab(t('Sığdırma payı (%)'), fitPad)),
           sec(t('Çizim stili tablosu (kalem atamaları)')), row(style, plotStyles.el),
           sec(t('Gölgeli görünüm seçenekleri')), row(lab(t('Gölgeli yazdırma'), shade), lab(t('Kalite'), quality), lab('DPI', dpi)),
-          sec(t('Yazdırma seçenekleri')), row(plotLw.el, lab(t('Varsayılan çizgi kalınlığı (mm)'), lineMm)), row(psLast.el, hidePs.el),
+          sec(t('Yazdırma seçenekleri')), row(plotLw.el, lab(t('Varsayılan çizgi kalınlığı (mm)'), lineMm)), row(transp.el, pdfLay.el), row(psLast.el, hidePs.el),
           row(frame.el, tblock.el), row(proj, drw, auth)),
         h('div', { style: 'width:210px' }, sec(t('Kısmi önizleme')), pv, info)),
       h('div', { class: 'actions' },
@@ -450,6 +471,7 @@ export async function fullPreview(H = getHost(), setup = null, ctx = null, back 
   }
   return res;
 }
+const missingFont = (chars) => say(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...chars].slice(0, 20).join(' ') + ([...chars].length > 20 ? ' …' : '') }), true);
 const imgSkipped = (n) => say(tn('{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın', n), true); // Ü2.4
 async function previewDlg(H, setup, ctx, wait) {
   const c = ctx || plotContext(H);
@@ -464,10 +486,12 @@ async function previewDlg(H, setup, ctx, wait) {
   if (wait) await tick(); // kapanan diyaloğun 'close' olayı yeni diyaloğu çözmesin
   const { h } = H;
   const [Wmm, Hmm] = orientedSize(paperById(s.paper, s.custom) || paperById('A3'), s.landscape);
+  const dlg = document.getElementById('dlg');
+  dlg?.classList.add('wide'); // dar pencerede sayfanın yalnız sol yanı görünüyor, Sığdır görünmeyen genişliğe göre hesaplıyordu
   const res = await H.openDlg((f, resolve, close) => {
     let z = 0; // 0 = sığdır
     const img = h('img', { src: url, alt: t('Yazdırma önizlemesi'), style: 'display:block;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.45);margin:auto' });
-    const pane = h('div', { style: 'width:min(86vw,1100px);height:min(72vh,800px);overflow:auto;background:#5a5f66;padding:16px;box-sizing:border-box' }, img);
+    const pane = h('div', { style: 'width:100%;height:min(72vh,800px);overflow:auto;background:#5a5f66;padding:16px;box-sizing:border-box' }, img);
     const zl = h('span', { class: 'muted' });
     const apply = () => {
       if (!z) { const k = Math.min((pane.clientWidth - 40) / Wmm, (pane.clientHeight - 40) / Hmm) || 1; img.style.width = `${Wmm * k}px`; img.style.height = `${Hmm * k}px`; zl.textContent = t('Sığdır'); }
@@ -479,7 +503,7 @@ async function previewDlg(H, setup, ctx, wait) {
       pane,
       h('div', { class: 'actions' }, b(t('Kapat'), () => { resolve('close'); close(); }, 'btn'), b(t('Yazdır'), () => { resolve('plot'); close(); }, 'btn primary')));
     setTimeout(apply, 0);
-  });
+  }).finally(() => dlg?.classList.remove('wide'));
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   if (res === 'plot') await runPlot(s, c, H);
   return res;
@@ -547,7 +571,7 @@ registerTool('-plot', (ed) => {
   let devices = [{ id: 'pdf' }, { id: 'svg' }, { id: 'system' }];
   deviceList().then((l) => { devices = l; }).catch(() => {});
   const cctx = () => ({ layoutName: ctx.layoutName, layouts: ctx.layouts, devices, styleTables: styleTableNames(), pageSetups: namedPageSetups(doc), unitMm: ctx.unitMm,
-    defaultFile: (s) => outputName(s.title.drawing || baseName(H), s, s.device === 'svg' ? 'svg' : 'pdf') });
+    defaultFile: (s) => outputName(s.title.drawing || baseName(H), s, s.device === 'svg' ? 'svg' : 'pdf', ctx.layoutName) });
   const title = '-PLOT';
   const ask = (tool) => {
     i = nextStep(steps, state, i + 1);

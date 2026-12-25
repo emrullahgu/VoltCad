@@ -69,7 +69,7 @@
   "columns": [
     {
       "field": "alan",
-      "header": "Alan",
+      "header": "Künye alanı",
       "w": 70
     },
     {

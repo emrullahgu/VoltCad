@@ -16,6 +16,8 @@
 // LLF'nin yük profili ile doğrudan hesabı: LF = Σ(h·f)/T, LLF = Σ(h·f²)/T (f: tepe yüke oranla yük).
 
 import { t, tOut, numLocale, getOutLang } from './i18n.js';
+import { rowDeviceText } from './selectivity.js';
+import { csvRow, csvCellQ } from './csvout.js';
 
 // ---------------- İletken sabitleri ----------------
 export const RHO20 = { Cu: 0.017241, Al: 0.028264 }; // Ω·mm²/m (IEC 60028 / IEC 60889 tavlı değerler)
@@ -251,6 +253,11 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
   const byName = new Map(list.map((p) => [p.name, p]));
   const items = [], circuits = [], panels = [], warnings = [];
   let lfSrc = 'Ib';
+  // aralık dışı yük faktörü sessizce kırpılmaz (ör. %60 yerine 60 yazılmış)
+  if (lf.mode === 'k') for (const [k, v] of [['LF', lf.LF], ['k', lf.k]]) {
+    if (st[k] !== '' && st[k] != null && num(st[k]) !== v) warnings.push(t('Yük faktörü {k} = {girilen} 0…1 aralığında değil — {v} ile hesaplandı', { k, girilen: String(st[k]), v: fmtU(v, 2) }));
+  }
+  if (st.mode === 'profile' && lf.mode !== 'profile') warnings.push(t('Yük profilinde geçerli satır yok — LF = {LF}, k = {k} ile hesaplandı', { LF: fmtU(lf.LF, 2), k: fmtU(lf.k, 2) }));
   const cur = (kind, pn, row) => {
     if (typeof opts.currentOf !== 'function') return null;
     try { const v = opts.currentOf(kind, pn, row); if (v != null) lfSrc = 'loadflow'; return v; } catch { return null; }
@@ -273,11 +280,13 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const ov = cur('circuit', pn, row);
       const rf = row.virtual ? 1 : rdf; // tali pano beslemesi: alt panonun talep akımı (ks dahil), RDF yok
       const Ib = Array.isArray(ov) ? Math.max(...ov) : ov != null ? +ov : (+row.I || 0) * rf;
-      const currents = Array.isArray(ov) ? ov : three ? [Ib, Ib, Ib] : [Ib, Ib];
+      // tali pano beslemesi: tek fazlı yüklerin gerçek faz dağılımı ve nötr akımı (panel.js row.phS)
+      const IL3 = ov == null && row.phS ? ['L1', 'L2', 'L3'].map((k) => 3 * Ib * (row.phS[k] || 0)) : null;
+      const currents = Array.isArray(ov) ? ov : IL3 ? [...IL3, neutralCurrent(...IL3)] : three ? [Ib, Ib, Ib] : [Ib, Ib];
       const child = row.virtual ? byName.get(String(row.no).slice(1)) : null;
       const nPar = child ? Math.max(1, Math.round(+child.feeder?.n || 1)) : Math.max(1, Math.round(+row.n || 1));
       const Iz = +row.IzC > 0 ? +row.IzC : null;
-      const t = tempFor(pn, row, Ib, Iz);
+      const t = tempFor(pn, row, IL3 ? Math.max(...IL3) : Ib, Iz);
       if (t.assumed) assumedTheta++;
       const cab = cableLoss({ currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar });
       const no = String(row.no);
@@ -291,9 +300,9 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const In = +row.InUsed || 0;
       if (In > 0) {
         const poles = three ? 3 : row.rcd ? 2 : 1;
-        const devCur = Array.isArray(ov) ? ov.slice(0, poles) : Array(poles).fill(Ib);
+        const devCur = Array.isArray(ov) ? ov.slice(0, poles) : IL3 ? IL3.slice(0, poles) : Array(poles).fill(Ib);
         Pd = breakerLoss({ In, currents: devCur });
-        push({ key: key + ':d', panel: pn.name, kind: 'device', label: `${label} — ${row.curve || 'B'}${In} ${poles}K`, I: Ib, In, poles, Ppole: poleLoss(In), P: Pd });
+        push({ key: key + ':d', panel: pn.name, kind: 'device', label: `${label} — ${rowDeviceText(row)} ${poles}K`, I: Ib, In, poles, Ppole: poleLoss(In), P: Pd });
       }
       const Pel = (+row.Pel || +row.P || 0) * 1000 * (ov != null ? 1 : rf);
       const P = Pc + Pd;
@@ -305,7 +314,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     const cosP = num(res.cos, 1) > 0 ? num(res.cos, 1) : 1;
     const U1 = num(pn.U1, 230) || 230;
     const ovF = cur('feeder', pn, null);
-    let IL = Array.isArray(ovF) ? ovF.slice(0, 3) : ['L1', 'L2', 'L3'].map((k) => ((+res.phases?.[k] || 0) * ks * 1000) / (U1 * cosP));
+    let IL = Array.isArray(ovF) ? ovF.slice(0, 3) : ['L1', 'L2', 'L3'].map((k) => (res.phS && res.Sk > 0 ? ((+res.phS[k] || 0) * ((+res.Pt || 0) / cosP / res.Sk) * 1000) / U1 : ((+res.phases?.[k] || 0) * ks * 1000) / (U1 * cosP))); // panel.js Imax ile aynı: fazın kendi kVA'sı
     if (!Array.isArray(ovF) && ovF != null) IL = [+ovF, +ovF, +ovF];
     const IN = Array.isArray(ovF) && ovF.length > 3 ? +ovF[3] : neutralCurrent(IL[0], IL[1], IL[2]);
     const Imax = Math.max(...IL);
@@ -383,12 +392,11 @@ function fmtU(v, d = 2) { return v == null || !isFinite(v) ? '—' : (+v).toLoca
 
 /** Kayıp listesi CSV (Excel, ';' ayraçlı, UTF-8 BOM) */
 export function lossCsv(r) {
-  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const head = [tOut('Anahtar'), tOut('Pano'), tOut('Tür'), tOut('Kalem'), 'I (A)', 'In (A)', 'S (mm²)', 'L (m)', 'θ (°C)', tOut('P tepe (W)'), tOut('E (kWh/yıl)'), tOut('Maliyet ({currency}/yıl)', { currency: r.currency })];
   const KIND = { cable: tOut('kablo'), device: tOut('cihaz'), feeder: tOut('besleme'), main: tOut('ana şalter'), bus: tOut('bara') };
   const rows = r.items.map((i) => [i.key, i.panel, KIND[i.kind] || i.kind, i.label, fmt(i.I, 2), i.In ?? '', i.S ?? '', i.L ?? '', i.theta != null ? fmt(i.theta, 1) : '', fmt(i.P, 2), fmt(i.E, 1), i.cost == null ? '' : fmt(i.cost, 2)]);
   if (r.trafo) rows.push(['trafo', '', tOut('trafo'), tOut('Trafo {sr} kVA, β = {pct} %', { sr: fmt(r.trafo.Sr, 0), pct: fmt(r.trafo.beta * 100, 1) }), '', '', '', '', '', fmt(r.trafo.P * 1000, 1), fmt(r.trafo.E, 1), r.trafo.cost == null ? '' : fmt(r.trafo.cost, 2)]);
   rows.push([], ['', '', '', tOut('Toplam'), '', '', '', '', '', fmt(r.totalW, 1), fmt(r.E, 1), r.cost == null ? '' : fmt(r.cost, 2)]);
   rows.push(['', '', '', tOut('LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}', { lf: fmt(r.lf.LF, 3), llf: fmt(r.lf.LLF, 3), k: r.lf.k != null ? ` (k = ${fmt(r.lf.k, 2)})` : ' ' + tOut('(yük profili)'), T: fmt(r.lf.T, 0), src: r.currentSrc === 'loadflow' ? tOut('yük akışı') : tOut('devre Ib (panel.js)') })]);
-  return '﻿' + [head, ...rows].map((x) => x.map(q).join(';')).join('\r\n');
+  return '﻿' + [head, ...rows].map((x) => csvRow(x, csvCellQ)).join('\r\n');
 }

@@ -16,12 +16,14 @@ import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
 import {
-  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdStatusOut, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
+  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
 } from '../net/motordyn.js';
 import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_RULES, ALPHAS, REFS as FLK_REFS } from '../net/flicker.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'motordyn', FKEY = 'flicker';
 let fbD = null, fbF = null;
@@ -95,18 +97,25 @@ export function flickerRows(D, fst, mst = mdRead()) {
     const dp = dParams({ t: b.t, U: b.U }, { Uref: b.pre });
     if (dp.dmax == null) continue;
     const dyn = mst.motors[r.key] || {};
-    rows.push({ name: t('{name} (kalkış)', { name: r.name }), outName: tOut('{name} (kalkış)', { name: r.name }), key: r.key, ids: [r.id], origin: `DINAMIKKALKIS @ ${b.name}`, bus: b.id, d: dp.dmax, dc: dp.dc, tmax: dp.tmax, F: dyn.F ?? fst.F, perHour: dyn.perHour ?? r.perHour ?? fst.perHour });
+    rows.push({ name: t('{name} (kalkış)', { name: r.name }), outName: tOut('{name} (kalkış)', { name: r.name }), key: r.key, ids: [r.id], origin: `DINAMIKKALKIS @ ${b.name}`, bus: b.id, missing: [...new Set([...(b.missing || []), ...(r.missing || [])])], d: dp.dmax, dc: dp.dc, tmax: dp.tmax, F: dyn.F ?? fst.F, perHour: dyn.perHour ?? r.perHour ?? fst.perHour });
   }
   fst.sources.forEach((s, i) => rows.push({ ...s, key: `el${i}`, origin: t('el ile'), outOrigin: tOut('el ile') }));
   return rows;
 }
+/** Dinamik kalkışı hesaplanamadığı için flicker satırı olmayan motorlar (sonuç "uygun" sayılamaz) */
+export function flickerGaps(D, fst, rows) {
+  if (!D || !fst.useDyn) return [];
+  const have = new Set(rows.map((x) => x.key));
+  return D.results.filter((r) => !have.has(r.key)).map((r) => r.name);
+}
+const flickerOf = (D, fst, extra = []) => { const rows = flickerRows(D, fst); return runFlicker({ rows, settings: fst, missing: [...extra, ...flickerGaps(D, fst, rows)] }); };
 /** Flicker etüdü (dinamik kalkış sonuçları dahil) */
 export function computeFlicker(ctx = {}) {
   const fst = normalizeFlkSettings(ctx.settings ? { ...flkRead(), ...ctx.settings } : flkRead());
-  let D = null;
-  if (fst.useDyn) { try { D = computeMotorDyn({ list: ctx.list, source: ctx.source })?.D || null; } catch (err) { console.warn('Flicker: dinamik kalkış', err); } }
-  const F = runFlicker({ rows: flickerRows(D, fst), settings: fst });
-  return { F, D };
+  let D = null, dynError = null;
+  if (fst.useDyn) { try { D = computeMotorDyn({ list: ctx.list, source: ctx.source })?.D || null; } catch (err) { dynError = err; console.warn('Flicker: dinamik kalkış', err); } }
+  const F = flickerOf(D, fst, dynError ? [t('dinamik motor kalkışı')] : []);
+  return { F, D, dynError }; // dynError: motor satırları eksik (rapor sonuca yazar)
 }
 
 // ---------------- kayıtlar ----------------
@@ -128,7 +137,7 @@ registerMotorDynProvider((opts = {}) => {
   if (!getHost()?.project?.()) return null;
   const D = computeMotorDyn({ keys: opts.keys, mode: opts.mode, settings: opts.settings })?.D || null;
   const fst = flkRead();
-  return { dyn: D, flicker: runFlicker({ rows: flickerRows(D, fst), settings: fst }) };
+  return { dyn: D, flicker: flickerOf(D, fst) };
 });
 // LISP: (vc:motordyn-time "ADP/1") → hızlanma süresi [s] · (vc:flicker-pst) → toplam Pst · (vc:flicker-plt) → toplam Plt
 registerLispInstaller((lisp) => {
@@ -187,10 +196,12 @@ export const PACK = {
   rules: [
     { code: 'MD.KALKIS', scope: 'project', severity: 'error', title: t('Motor kalkışı tamamlanamıyor (durma / dönmeme / yakınsamama)'), clause: 'J·dω/dt = Tm − TL', fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.KALKIS'], 'D') },
     { code: 'MD.SURE', scope: 'project', severity: 'warning', title: t('Hızlanma süresi (kilitli rotor ısıl süresi / statik tst)'), clause: t('üretici verisi'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.SURE'], 'D') },
+    { code: 'MD.EKSIK', scope: 'project', severity: 'unchecked', title: t('Dinamik kalkış denetlenemedi: dal ya da yük verisi eksik'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.EKSIK'], 'D') },
     { code: 'MD.VERI', scope: 'project', severity: 'info', title: t('Dinamik kalkış verisi kabulleri'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.VERI'], 'D') },
     { code: 'FLK.PST', scope: 'project', severity: 'warning', title: t('Kısa süreli flicker şiddeti Pst'), clause: t('IEC 61000-3-3 (analitik yöntem); IEC TR 61000-3-7'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.PST'], 'F') },
     { code: 'FLK.PLT', scope: 'project', severity: 'warning', title: t('Uzun süreli flicker şiddeti Plt'), clause: 'IEC 61000-3-3; IEC TR 61000-3-7', fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.PLT'], 'F') },
     { code: 'FLK.D', scope: 'project', severity: 'warning', title: t('Gerilim değişimi dmax / dc / Tmax'), clause: t('IEC 61000-3-3 (≤ 16 A sınırları; tesiste kullanıcı eşiği)'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.D'], 'F') },
+    { code: 'FLK.EKSIK', scope: 'project', severity: 'unchecked', title: t('Flicker sınırları denetlenemedi: veri eksik'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.EKSIK'], 'F') },
   ],
 };
 if (!getPack(PACK.id)) registerPack(PACK);
@@ -222,13 +233,13 @@ export function plotSvg(r, { W = 420, Hh = 190 } = {}) {
     + line(S.T.map((x) => x / Tn / 3), '#9467bd', '4,2')
     + line(S.TL.map((x) => x / Tn / 3), '#8c564b', '1,2')
     + `<text x="${L}" y="${Hh - 6}" font-size="8" fill="currentColor">0</text><text x="${L + w}" y="${Hh - 6}" font-size="8" text-anchor="end" fill="currentColor">${f(t1, 2)} s</text>`
-    + `<text x="${L + 30}" y="${Hh - 6}" font-size="8" fill="#1f77b4">n/ns</text><text x="${L + 62}" y="${Hh - 6}" font-size="8" fill="#d62728">I/${f(pk, 0)} A</text>`
-    + `<text x="${L + 122}" y="${Hh - 6}" font-size="8" fill="#2ca02c">U/Un</text><text x="${L + 156}" y="${Hh - 6}" font-size="8" fill="#9467bd">Tm/3Tn</text><text x="${L + 200}" y="${Hh - 6}" font-size="8" fill="#8c564b">TL/3Tn</text>`
+    + `<text x="${L + 30}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#1f77b4">■ </tspan>n/ns</text><text x="${L + 62}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#d62728">■ </tspan>I/${f(pk, 0)} A</text>`
+    + `<text x="${L + 122}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#2ca02c">■ </tspan>U/Un</text><text x="${L + 156}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#9467bd">■ </tspan>Tm/3Tn</text><text x="${L + 200}" y="${Hh - 6}" font-size="8" fill="currentColor"><tspan fill="#8c564b">■ </tspan>TL/3Tn</text>`
     + '</svg>';
 }
 
 // ---------------- sekme: dinamik kalkış ----------------
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
 const NOTE_D = N_('Hareket denklemi J·dω/dt = Tm(s, U) − TL(ω) dördüncü mertebe Runge–Kutta ile çözülür. Motor momenti çift kafes eşdeğer devresinden (etiket verisinden uydurulur; kilitli rotor empedansı statik kalkışla aynıdır, moment etiket noktalarına düzeltilir), üretici eğrisinden ya da kullanıcı devresinden gelir. Ağ, motorun o anki hat empedansıyla her adımda yük akışıyla çözülür (adım içinde Thevenin eşdeğeri). Elektromanyetik geçici olaylar (ilk tepe akımı, geçiş darbesi) modellenmez; jeneratör x′d arkasında sabit E′ ile (AVR yok). Atalet ve yük momenti üretici / proses verisidir; girilmeyenler kabul olarak işaretlenir.');
 
 export function renderDyn(el) {
@@ -285,7 +296,7 @@ export function renderDyn(el) {
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor?.run?.('flicker') }, 'Flicker')),
     title(t('Ayarlar')), g,
     title(t('Motorlar (dinamik veri)')),
-    live.length ? tbl(['', 'Motor', t('Yöntem'), t('Model'), 'J kg·m²', t('nN d/dk'), 'T_LR/Tn', 'Tmax/Tn', t('Yük'), 't0', 'tn', t('tLR izin s'), t('Kalkış/saat'), 'F', ''], live.map(mrow)) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor"; kalkış verisi MOTORKALKIS sekmesinde).')),
+    live.length ? tbl(['', t('Motor'), t('Yöntem'), t('Model'), 'J kg·m²', t('nN d/dk'), 'T_LR/Tn', 'Tmax/Tn', t('Yük'), 't0', 'tn', t('tLR izin s'), t('Kalkış/saat'), 'F', ''], live.map(mrow)) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor"; kalkış verisi MOTORKALKIS sekmesinde).')),
   ];
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
   if (D) kids.push(...dynResultNodes(D, { h, f, tbl, td, title }));
@@ -295,11 +306,11 @@ export function renderDyn(el) {
 
 function dynResultNodes(D, { h, f, tbl, td, title }) {
   const out = [title(t('Sonuç — {mode}', { mode: D.mode?.name || t('normal') }))];
-  for (const i of D.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : 'ℹ'} ${i.text}`));
+  for (const i of D.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   if (!D.results.length) return out;
-  out.push(tbl(['Motor', t('Yöntem'), t('Model'), 'J', t('Hızlanma s'), t('Durum'), t('Uç çökme t=0 %'), t('Uç U min %'), t('I tepe A'), t('Olaylar')], D.results.map((r) => h('tr', { 'data-result': r.key },
+  out.push(tbl([t('Motor'), t('Yöntem'), t('Model'), 'J', t('Hızlanma s'), t('Durum'), t('Uç çökme t=0 %'), t('Uç U min %'), t('I tepe A'), t('Olaylar')], D.results.map((r) => h('tr', { 'data-result': r.key },
     td(r.name, false), td(r.methodLabel, false), td(r.mdl.kind, false), td(f(r.mdl.J, 3)), td(f(r.sim.tAcc, 2), true, { class: r.sim.ok ? '' : 'bad' }),
-    td(MD_STATUS[r.sim.status] || r.sim.status, false, { class: r.sim.ok ? '' : 'bad' }), td(f(r.dip0, 2)), td(f(r.sim.Umin, 2)), td(f(r.sim.peak?.I, 1)),
+    td(r.ok === null ? t('kontrol edilemedi') : MD_STATUS[r.sim.status] || r.sim.status, false, { class: r.sim.ok ? '' : 'bad' }), td(f(r.dip0, 2)), td(f(r.sim.Umin, 2)), td(f(r.sim.peak?.I, 1)),
     td((r.sim.events || []).map((e) => `${f(e.t, 2)} s ${e.text}`).join('; '), false)))));
   const sel = D.results.find((r) => r.key === viewKey) || D.results[0];
   if (sel) {
@@ -359,12 +370,12 @@ export function renderFlicker(el) {
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
   if (F) {
     kids.push(title(t('Sonuç')));
-    for (const i of F.issues) kids.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `⚠ ${i.text}`));
+    for (const i of F.issues) kids.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'unchecked' ? '?' : '⚠'} ${i.text}`));
     kids.push(tbl([t('Kaynak'), t('Köken'), 'd %', 'F', t('1/saat'), 'tf s', 'Pst', t('Pst en kötü'), 'Plt', 'dc %', 'Tmax ms', t('İzin d %'), t('Sonuç')], F.rows.map((x) => h('tr', { 'data-flk': x.key ?? x.name },
       td(x.name, false), td(x.origin || '', false), td(f(x.d, 2), true, { class: x.chk.dmax ? '' : 'bad' }), td(f(x.F, 2)), td(f(x.perHour, 1)), td(f(x.tf, 1)),
       td(f(x.pst, 3), true, { class: x.chk.pst ? '' : 'bad' }), td(f(x.pstWorst, 3)), td(f(x.plt, 3), true, { class: x.chk.plt ? '' : 'bad' }),
-      td(f(x.dc, 2), true, { class: x.chk.dc ? '' : 'bad' }), td(x.tmax == null ? '—' : f(x.tmax * 1000, 0), true, { class: x.chk.tmax ? '' : 'bad' }), td(f(x.dLim, 2)), td(x.ok ? t('uygun') : t('aşıldı'), false, { class: x.ok ? '' : 'bad' })))));
-    kids.push(h('div', { style: 'font-size:11px;margin-top:4px', 'data-flk': 'total' }, t('Toplam (α = {alpha}): Pst = {pst}, Plt = {plt}{plan} — {result}', { alpha: F.settings.alpha, pst: f(F.total.pst, 3), plt: f(F.total.plt, 3), plan: F.plan ? t(' · emisyon payı ({level}): E_Pst = {Epst}, E_Plt = {Eplt} (G = {Gpst} / {Gplt})', { level: F.plan.level, Epst: f(F.plan.Epst, 3), Eplt: f(F.plan.Eplt, 3), Gpst: f(F.plan.Gpst, 3), Gplt: f(F.plan.Gplt, 3) }) : '', result: F.ok ? t('uygun') : t('sınır aşıldı') })));
+      td(f(x.dc, 2), true, { class: x.chk.dc ? '' : 'bad' }), td(x.tmax == null ? '—' : f(x.tmax * 1000, 0), true, { class: x.chk.tmax ? '' : 'bad' }), td(f(x.dLim, 2)), td(x.ok ? t('uygun') : x.ok === null ? t('kontrol edilemedi') : t('aşıldı'), false, { class: x.ok === false ? 'bad' : '' })))));
+    kids.push(h('div', { style: 'font-size:11px;margin-top:4px', 'data-flk': 'total' }, t('Toplam (α = {alpha}): Pst = {pst}, Plt = {plt}{plan} — {result}', { alpha: F.settings.alpha, pst: f(F.total.pst, 3), plt: f(F.total.plt, 3), plan: F.plan ? t(' · emisyon payı ({level}): E_Pst = {Epst}, E_Plt = {Eplt} (G = {Gpst} / {Gplt})', { level: F.plan.level, Epst: f(F.plan.Epst, 3), Eplt: f(F.plan.Eplt, 3), Gpst: f(F.plan.Gpst, 3), Gplt: f(F.plan.Gplt, 3) }) : '', result: F.ok ? t('uygun') : F.ok === null ? t('kontrol edilemedi') : t('sınır aşıldı') })));
   }
   kids.push(h('p', { class: 'note' }, t(NOTE_F)));
   el.replaceChildren(...kids.filter(Boolean));
@@ -374,17 +385,22 @@ export function renderFlicker(el) {
 registerReportSection((Dd, ctx = {}) => {
   const P = getHost()?.project?.();
   const rawD = P?.ext?.[KEY], rawF = P?.ext?.[FKEY];
+  let dynFailed = false;
   if (rawD && rawD.report !== false) {
-    try { const r = computeMotorDyn({ list: ctx.list, source: ctx.src }); if (r?.D) mdReport(Dd, r.D); } catch (err) { Dd.para(tOut('Dinamik kalkış hesaplanamadı: {message}', { message: err.message }), 9); }
+    try { const r = computeMotorDyn({ list: ctx.list, source: ctx.src }); if (r?.D) { mdReport(Dd, r.D); sectionErrors(ctx, tOut('Dinamik kalkış'), r.D.issues, toOut); } } catch (err) { const msg = tOut('Dinamik kalkış hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); dynFailed = true; }
   }
   if (rawF && rawF.report !== false) {
-    try { flkReport(Dd, computeFlicker({ list: ctx.list, source: ctx.src }).F); } catch (err) { Dd.para(tOut('Flicker hesaplanamadı: {message}', { message: err.message }), 9); }
+    try {
+      const r = computeFlicker({ list: ctx.list, source: ctx.src });
+      flkReport(Dd, r.F);
+      if (r.dynError && !dynFailed) { const msg = tOut('Dinamik kalkış hesaplanamadı: {message}', { message: r.dynError.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
+    } catch (err) { const msg = tOut('Flicker hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
   }
 });
 
-const rf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const rf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** Rapor bölümü: dinamik kalkış (PdfDoc) — test edilebilir */
-export function mdReport(Dd, D, { top = 30 } = {}) {
+export function mdReport(Dd, D) {
   const st = D.settings;
   Dd.heading(tOut('Dinamik motor kalkışı (hızlanma)'), 2);
   Dd.kv([
@@ -392,24 +408,24 @@ export function mdReport(Dd, D, { top = 30 } = {}) {
     [tOut('Yöntem'), tOut('J·dω/dt = Tm(s, U) − TL(ω), RK4 (dt = {dt} s); ağ her adımda yük akışıyla çözülür', { dt: rf(st.dt, 4) })],
     [tOut('Hızlanma süresi'), tOut('{pct} % ns hızına ulaşma anı', { pct: rf(st.endFrac * 100, 0) })],
   ], 8.5, 40);
-  if (D.results.length) Dd.table([{ t: 'Motor', w: 30 }, { t: tOut('Yöntem'), w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 10, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
-    D.results.slice(0, top).map((r) => [r.name, r.methodLabel, rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdStatusOut(r.sim.status)]), { pt: 7.3 });
-  for (const i of D.issues.filter((x) => x.severity !== 'info').slice(0, 20)) Dd.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${i.text}`, 7.8);
+  if (D.results.length) Dd.table([{ t: tOut('Motor'), w: 30 }, { t: tOut('Yöntem'), w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 10, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
+    D.results.map((r) => [r.name, toOut(r.methodLabel), rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdResultOut(r)]), { pt: 7.3 });
+  for (const i of D.issues.filter((x) => x.severity !== 'info')) Dd.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   Dd.para(tOut('Kaynaklar: {refs}.', { refs: [MD_REFS.eq, MD_REFS.slr, MD_REFS.guide, MD_REFS.rk4].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }
 /** Çıktı (rapor/CSV) için satır adları çıktı dilinde: name/origin arayüz dilinde, outName/outOrigin çıktı dilinde */
 export const flkOutRows = (F) => ({ ...F, rows: F.rows.map((x) => ({ ...x, name: x.outName ?? x.name, origin: x.outOrigin ?? x.origin })) });
 /** Rapor bölümü: flicker (PdfDoc) — test edilebilir */
-export function flkReport(Dd, F, { top = 30 } = {}) {
+export function flkReport(Dd, F) {
   const L = F.settings.limits;
   Dd.heading(tOut('Gerilim dalgalanması / flicker'), 2);
   Dd.kv([
     [tOut('Yöntem'), tOut('Analitik yöntem: tf = 2,3·(F·dmax)^3,2; Pst = (Σtf/Tp)^(1/3,2); Plt = (ΣPst³/12)^(1/3)')],
     [tOut('Sınırlar'), tOut('Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {tmax} ms (kullanıcı eşiği)', { pst: rf(L.pst), plt: rf(L.plt), dmax: rf(L.dmax, 1), dc: rf(L.dc, 1), tmax: rf(L.tmax * 1000, 0) })],
-    [tOut('Toplam'), `α = ${F.settings.alpha}: Pst = ${rf(F.total.pst, 3)}, Plt = ${rf(F.total.plt, 3)} — ${F.ok ? tOut('uygun') : tOut('sınır aşıldı')}`],
+    [tOut('Toplam'), `α = ${F.settings.alpha}: Pst = ${rf(F.total.pst, 3)}, Plt = ${rf(F.total.plt, 3)} — ${F.ok ? tOut('uygun') : F.ok === null ? tOut('kontrol edilemedi') : tOut('sınır aşıldı')}`],
   ], 8.5, 40);
   if (F.rows.length) Dd.table([{ t: tOut('Kaynak'), w: 34 }, { t: 'd %', w: 9, align: 'right' }, { t: 'F', w: 7, align: 'right' }, { t: tOut('1/saat'), w: 9, align: 'right' }, { t: 'Pst', w: 10, align: 'right' }, { t: 'Plt', w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 12 }],
-    F.rows.slice(0, top).map((x) => [x.outName ?? x.name, rf(x.d, 2), rf(x.F, 2), rf(x.perHour, 1), rf(x.pst, 3), rf(x.plt, 3), x.ok ? tOut('uygun') : tOut('aşıldı')]), { pt: 7.3 });
-  for (const i of F.issues.slice(0, 20)) Dd.para(tOut('Uyarı: {text}', { text: i.text }), 7.8);
+    F.rows.map((x) => [x.outName ?? x.name, rf(x.d, 2), rf(x.F, 2), rf(x.perHour, 1), rf(x.pst, 3), rf(x.plt, 3), x.ok ? tOut('uygun') : x.ok === null ? tOut('kontrol edilemedi') : tOut('aşıldı')]), { pt: 7.3 });
+  for (const i of F.issues) Dd.para(i.severity === 'unchecked' ? `${tOut('Denetlenemedi')}: ${toOut(i.text)}` : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8);
   Dd.para(tOut('Kaynaklar: {refs}.', { refs: [FLK_REFS.m33, FLK_REFS.m37, FLK_REFS.m415].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

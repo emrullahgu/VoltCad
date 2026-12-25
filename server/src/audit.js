@@ -14,7 +14,7 @@ function sanitize(v, depth = 0) {
   return out;
 }
 
-const actorRef = (a) => (a ? sha256Hex('vc-actor:' + a).slice(0, 32) : null);
+export const actorRef = (a) => (a ? sha256Hex('vc-actor:' + a).slice(0, 32) : null);
 const digest = (prev, r) => sha256Hex(prev + JSON.stringify([r.seq, r.at, r.type, r.actorRef, r.ip, r.details]));
 
 export function createAuditLog({ now = () => Date.now(), sink = null, entries = [] } = {}) {

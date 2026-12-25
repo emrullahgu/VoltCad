@@ -51,6 +51,13 @@ registerLispInstaller((lisp) => {
   lisp.def('VC:LAYERSTATE-SAVE', ([a]) => { try { saveCurrent(str(a), { overwrite: true }); return T; } catch (e) { msg(e.message, true); return null; } });
   lisp.def('VC:LAYERSTATE-PRESET', ([a]) => (applyPreset(str(a)) ? T : null));
   lisp.def('VC:LAYERSTATE-LIST', () => listStates(mdoc()).map((s) => s.name));
+  // belgelenmiş AutoLISP adları; özellik maskesi verilmezse hepsi kaydedilir
+  const names = () => listStates(mdoc()).map((s) => s.name);
+  lisp.def('LAYERSTATE-GETNAMES', () => { const l = names(); return l.length ? l : null; });
+  lisp.def('LAYERSTATE-HAS', ([a]) => (getState(mdoc(), str(a)) ? T : null));
+  lisp.def('LAYERSTATE-SAVE', ([a]) => { try { saveCurrent(str(a), { overwrite: true }); return T; } catch { return null; } });
+  lisp.def('LAYERSTATE-RESTORE', ([a]) => (getState(mdoc(), str(a)) && restoreNamed(str(a)) ? T : null));
+  lisp.def('LAYERSTATE-DELETE', ([a]) => { try { return deleteState(mdoc(), str(a)) ? T : null; } catch { return null; } });
 });
 
 // ---------------- Ortak yardımcılar ----------------
@@ -79,7 +86,7 @@ function commitEdits(r, label) {
   return true;
 }
 
-function restoreNamed(name, opts = {}) {
+export function restoreNamed(name, opts = {}) {
   const st = getState(mdoc(), name);
   if (!st) { msg(t('"{name}" katman durumu yok', { name }), true); return false; }
   return restoreState(st, opts);
@@ -101,7 +108,7 @@ function applyPreset(key) {
   if (ok) msg(tn('{name}: {n} katman değişti{note}', r.edits.length, { name: p.name, note: r.keptThawed ? t(' (geçerli katman "{keptThawed}" dondurulmadı)', { keptThawed: r.keptThawed }) : '' }));
   return ok;
 }
-function saveCurrent(name, { desc = '', mask = DEFAULT_MASK, overwrite = false } = {}) {
+export function saveCurrent(name, { desc = '', mask = DEFAULT_MASK, overwrite = false } = {}) {
   const doc = mdoc();
   const st = saveState(doc, captureState(doc, name, { desc, mask, current: H().editor.currentLayer }), { overwrite });
   H().updateTitle?.();
@@ -269,7 +276,7 @@ function stateManager() {
             st.desc ? h('p', { class: 'muted', style: 'margin:0 0 4px' }, st.desc) : null,
             h('p', { class: 'muted vc-ls-note', style: 'margin:0' }, tn('{n} katman ({vis} görünür){current}{missing}', st.layers.length, { vis, current: st.current ? t(' · geçerli: {current}', { current: st.current }) : '', missing: missing.length ? tn(' · {n} katman çizimde yok', missing.length) : '' })),
             h('details', {}, h('summary', { class: 'muted vc-ls-note' }, t('Katmanlar')),
-              h('div', { class: 'vc-ls-lay' }, ...st.layers.map((L) => h('div', { class: 'vc-ls-note', style: present.has(fold(L.name)) ? '' : 'opacity:.5' },
+              h('div', { class: 'vc-ls-lay' }, ...st.layers.map((L) => h('div', { class: 'vc-ls-note', style: present.has(fold(L.name)) ? '' : 'opacity:max(.5, var(--dim-min))' },
                 `${L.name}: ${L.off ? tc('katman', 'kapalı') : tc('katman', 'açık')}${L.frozen ? t(', donuk') : ''}${L.locked ? t(', kilitli') : ''}, ${L.color}, ${L.lt || 'CONTINUOUS'}, ${L.lw == null ? t('varsayılan') : (L.lw / 100).toFixed(2) + ' mm'}${L.transparency ? `, %${L.transparency}` : ''}`))))),
           h('div', { class: 'vc-ls-sec' }, h('h3', {}, t('Geri yüklenecek özellikler')), pc.el,
             h('label', { class: 'chk' }, offMissing, t('Durumda bulunmayan katmanları kapat')),
@@ -377,12 +384,13 @@ function filterManager() {
           const i = (k, ph, title) => h('input', { value: r[k] || '', placeholder: ph, title });
           const fName = i('name', 'E-PANO*,E-PRIZ*', t('Ad deseni (AutoCAD joker: * ? # @ . [..] ~ ,)')), fColor = i('color', '1,3,#ff8000', t('ACI numarası ya da #onaltılı, virgülle'));
           const fLt = i('lt', 'DASHED,HIDDEN*', t('Çizgi tipi deseni')), fLw = i('lw', t('0.25 ya da varsayılan'), t('Çizgi kalınlığı (mm)')), fTr = i('transparency', '>=50', t('Saydamlık %: 0, >=50, <>0…'));
-          const fOn = tri(r.on), fFr = tri(r.frozen), fLk = tri(r.locked), fUs = tri(r.used);
-          collect = () => ({ type: 'prop', name: nm.value, invert: inv.checked, rules: { name: fName.value, color: fColor.value, lt: fLt.value, lw: fLw.value, transparency: fTr.value, on: triVal(fOn), frozen: triVal(fFr), locked: triVal(fLk), used: triVal(fUs) } });
+          const fOn = tri(r.on), fFr = tri(r.frozen), fLk = tri(r.locked), fUs = tri(r.used), fPl = tri(r.plot), fDs = i('desc', '*', t('Açıklama deseni (AutoCAD joker: * ? # @ . [..] ~ ,)'));
+          collect = () => ({ type: 'prop', name: nm.value, invert: inv.checked, rules: { name: fName.value, color: fColor.value, lt: fLt.value, lw: fLw.value, transparency: fTr.value, on: triVal(fOn), frozen: triVal(fFr), locked: triVal(fLk), used: triVal(fUs), plot: triVal(fPl), desc: fDs.value } });
           form = h('div', { class: 'vc-ls-sec' }, h('h3', {}, edit.orig ? t('Özellik filtresi: {orig}', { orig: edit.orig }) : t('Yeni özellik filtresi')), h('label', {}, t('Ad'), nm),
             h('div', { class: 'row' }, h('label', {}, t('Katman adı'), fName), h('label', {}, t('Renk'), fColor)),
             h('div', { class: 'row' }, h('label', {}, t('Çizgi tipi'), fLt), h('label', {}, t('Kalınlık'), fLw), h('label', {}, t('Saydamlık'), fTr)),
-            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, t('Kilitli'), fLk), h('label', {}, t('Kullanılan'), fUs)),
+            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, t('Kilitli'), fLk), h('label', {}, t('Çizdir'), fPl), h('label', {}, t('Kullanılan'), fUs)),
+            h('label', {}, t('Açıklama'), fDs),
             h('p', { class: 'muted vc-ls-note' }, t('Boş alanlar koşul değildir; dolu koşulların hepsi sağlanmalıdır (VE). Ad deseninde virgül VEYA, ~ DEĞİL anlamındadır.')));
         }
         form.append(h('label', { class: 'chk' }, inv, t('Filtreyi ters çevir')),

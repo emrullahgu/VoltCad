@@ -6,6 +6,7 @@ import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
 import { withEarthMethod, METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY } from '../earthing/method.js';
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 
 // Varsayılanlar yalnız örnek amaçlıdır (proje kabulü değildir); kullanıcı kendi proje verisini girer.
 export const DEFAULTS = {
@@ -57,7 +58,7 @@ function formView(st, { lockDims = false, onChange }) {
     add(t('Yüzey özdirenci ρs [Ω·m]'), inp('rhoS'), t('Yüzey tabakası malzemesinin (ör. kırma taş) ıslak özdirenci — ölçüm/üretici verisi (proje kabulü)'));
     add(t('Yüzey kalınlığı hs [m]'), inp('hs', { min: '0' }), t('0: yüzey tabakası yok (Cs = 1, ρs = ρ)'));
     sec(t('Ağ geometrisi (dikdörtgen)'));
-    const lock = lockDims ? { disabled: true, style: 'opacity:.6', title: t('Seçilen dikdörtgenden alındı') } : {};
+    const lock = lockDims ? { disabled: true, style: 'opacity:max(.6, var(--dim-min))', title: t('Seçilen dikdörtgenden alındı') } : {};
     add(t('Ağ boyu Lx [m]'), inp('Lx', lock));
     add(t('Ağ eni Ly [m]'), inp('Ly', lock));
     add(t('İletken düzeni'), sel('mode', [['D', t('Aralık D ile')], ['N', t('İletken sayıları ile')]], true));
@@ -98,7 +99,7 @@ function formView(st, { lockDims = false, onChange }) {
   return wrap;
 }
 
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 /** Ayrıntılı sonuç (Hesap sekmesi) */
 function resultNodes(r, { full = true } = {}) {
   const { h, fmt } = getHost();
@@ -135,6 +136,7 @@ function checkNodes(r) {
     : t('GPR = {GPR} V > Edokunma,{w}: ağ (Em) ve adım (Es) kontrolü belirleyicidir', { GPR: fmt(r.GPR, 0), w })));
   out.push(h('div', { style: 'margin-top:4px' }, h('span', { class: r.safe ? 'ok' : 'bad' }, r.safe
     ? t('Tasarım IEEE 80 adım ve dokunma gerilimi ölçütlerini{v} sağlıyor', { v: r.UTp != null ? t(' ve UTp sınırını ({v})', { v: utpTag(r) }) : '' })
+    : r.undetermined ? t('Karar verilemez: girdiler denklemlerin geçerlilik aralığı dışında (aşağıdaki uyarılar) — sonuç güvenlik kanıtı sayılmaz')
     : t('Tasarım ölçütleri sağlamıyor — aralığı küçültün, çubuk / iletken ekleyin, yüzey tabakası kullanın veya IG\'yi azaltın'))));
   for (const tl of r.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tl));
   return out;
@@ -227,7 +229,7 @@ function openGridDialog(frame) {
       ensureSymbolBlock(doc, ROD_BLOCK);
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#00ff00');
       if (!doc.layers.has(NOTE_LAYER)) doc.addLayer(NOTE_LAYER, '#00ff7f');
-      const out = gridEntities(frame, r, { toM, fmt: (v) => fmt(v, 2) });
+      const out = gridEntities(frame, r, { toM });
       doc.addEntities(t('Topraklama ağı: {lines} iletken, {rods} çubuk', { lines: out.lines, rods: out.rods }), out.ents);
       st.report = true;
       persist();
@@ -252,7 +254,7 @@ const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 registerReportSection((D, ctx = {}) => {
   const st = getHost()?.project?.()?.ext?.[KEY];
   if (!st?.report) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const r = egCalc(st);
   D.heading(tOut('Topraklama ağı — IEEE Std 80-2013 adım ve dokunma gerilimleri'), 2);
   if (!r.ok) {
@@ -280,15 +282,19 @@ registerReportSection((D, ctx = {}) => {
   D.para(tOut('Es = {v} V {v2} Eadım,{w} = {v3} V — {v4}', { v: f(r.Es, 1), v2: r.checks.step ? '≤' : '>', w, v3: f(r.Estep, 1), v4: r.checks.step ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 9, { bold: true, color: r.checks.step ? OK : BAD, gap: 0.6 });
   D.para(tOut('GPR = IG·Rg = {v} V {v2} Edokunma,{w}', { v: f(r.GPR, 0), v2: r.checks.gpr ? '≤' : '>', w }), 8.5, { gap: 1 });
   if (r.UTp != null) {
-    D.para(tOut('UTp kaynağı: {text}', { text: r.utp?.text || '—' }), 8.2, { gap: 0.4 });
+    D.para(tOut('UTp kaynağı: {text}', { text: r.utp?.textOut || '—' }), 8.2, { gap: 0.4 });
     D.para(`${utpTag(r, true)}: Em = ${f(r.Em, 1)} V ${r.checks.etty ? '≤' : '>'} UTp = ${f(r.UTp, 0)} V — ${r.checks.etty ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}; GPR ${r.checks.ettyGpr ? '≤' : '>'} UTp`, 9, { bold: true, color: r.checks.etty ? OK : BAD, gap: 0.6 });
     if (r.UE != null) D.para(`UE = r·IE·ZE = ${f(r.rFactor, 3)}·${f(r.IE, 0)} A·${f(r.Rg, 3)} Ω = ${f(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp (EN 50522)`, 8.5, { gap: 0.6 });
     if (!r.checks.etty) ctx.issues?.push(tOut('Topraklama ağı ({v}): Em = {v2} V > UTp = {v3} V', { v: utpTag(r, true), v2: f(r.Em, 1), v3: f(r.UTp, 0) }));
   } else {
-    D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.text || tOut('girilmedi') }), 8.5, { color: WARNC, gap: 0.6 });
+    D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.textOut || tOut('girilmedi') }), 8.5, { color: WARNC, gap: 0.6 });
   }
-  for (const tl of r.warnings) D.para(tOut('Uyarı: ') + tl, 8, { color: WARNC, gap: 0.4 });
+  for (const tl of r.warningsOut || r.warnings) D.para(tOut('Uyarı: ') + toOut(tl), 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.8, { color: '0.3 0.3 0.35' });
+  if (r.undetermined) {
+    const m = tOut('Topraklama ağı (IEEE 80): girdiler denklemlerin geçerlilik aralığı dışında — sonuç güvenlik kanıtı sayılmaz');
+    D.para(m, 9, { bold: true, color: BAD, gap: 1 }); ctx.issues?.push(m);
+  }
   if (!r.checks.touch) ctx.issues?.push(tOut('Topraklama ağı (IEEE 80): Em = {v} V > Edokunma,{w} = {v2} V', { v: f(r.Em, 1), w, v2: f(r.Etouch, 1) }));
   if (!r.checks.step) ctx.issues?.push(tOut('Topraklama ağı (IEEE 80): Es = {v} V > Eadım,{w} = {v2} V', { v: f(r.Es, 1), w, v2: f(r.Estep, 1) }));
 });

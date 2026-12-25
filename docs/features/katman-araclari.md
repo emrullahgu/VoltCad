@@ -18,6 +18,9 @@ Kod: `src/laytools.js` (saf) · `src/ext/laytools.js` (komutlar) · `src/props/p
 | `LAYMRG` | `KATMANBIRLESTIR` | Katmanları hedef katmana birleştirir ve siler |
 | `LAYDEL` | `KATMANSIL` | Katmanı ve üzerindeki bütün nesneleri siler |
 | `LAYWALK` | `KATMANGEZ` | Katman gezgini |
+| `LAYERP` | `KATMANONCEKI` | Yalnız son katman ayarı değişikliğini geri alır; çizim değişikliklerine dokunmaz |
+| `COPYTOLAYER` | `KATMANAKOPYALA` | Seçilen nesnelerin kopyasını hedef katmanda oluşturur |
+| `LAYVPI` | `PENCEREDEYALIT` | Katmanları tıklanan pencere dışındaki pencerelerde dondurur |
 
 Hepsi **tek geri alma adımıdır**; LAYOFF ve LAYFRZ'de her tık ayrı adımdır ve komut içindeki **Geri al** son tıkı geri alır. LAYISO ve LAYCUR önceden seçim varsa hemen uygulanır (istem çıkmaz); LAYMCH doğrudan hedef katmanı sorar.
 
@@ -49,10 +52,17 @@ Listede seçilen katmanların nesneleri gösterilir, ötekiler kapanır; çizim 
 
 Görünüm geçicidir ve katman kayıtlarına yazılmaz: panel açıkken kaydedilen dosya katmanların özgün durumunu taşır, başka komutla yapılan katman değişikliği kapanışta korunur (etkisi panel kapanınca görünür). Yazdırma ve görüntü dışa aktarma ekrandaki görünümü kullanır.
 
+### LAYERP, COPYTOLAYER, LAYVPI
+
+Kod: `src/ext/laytools2.js` · testler: `tests/r6-katman-ozellik.test.js`.
+
+- **LAYERP** renk, açık/kapalı, donuk, kilitli, çizgi tipi, kalınlık, saydamlık, çizdirme, açıklama ve "yeni pencerelerde donuk" ayarlarını izler (son 200 değişiklik). Ad değişikliği, ekleme ve silme geri alınmaz; adı değişen katmanın önceki ayarları yeni adla geri gelir. Kendisi de `U` ile geri alınır. `LAYERPMODE` 0 izlemeyi kapatır; o sırada yapılan değişiklik sonradan geri alınmaz. Geçmiş oturumluktur; çizim açılınca sıfırlanır.
+- **COPYTOLAYER** hedefi tıklanan nesneden ya da **Ad** seçeneğinden alır; baz nokta isteminde Enter yerinde kopyalar.
+- **LAYVPI** pafta sekmesinde çalışır; **Tüm paftalar** seçeneği öteki paftaların pencerelerini de kapsar. Katman adında `*`, `?` ve virgül geçerlidir.
+
 ## Sınırlamalar
 
 - Paftada katmanı yalnız geçerli pencerede dondurma (Vpfreeze) yoktur; LAYISO, LAYOFF ve LAYFRZ paftada da katmanı bütün çizimde değiştirir.
-- `LAYVPI`, `LAYERP` ve `COPYTOLAYER` yoktur.
 - Katman durumlarında ve filtrelerinde silinen katmanın adı kalır.
 - Birleştirme ve silmenin geri alınması, işlemin çalıştığı alanın (Model ya da pafta) geri alma listesindedir.
 - İnceleme modunda bu komutların hepsi yasaktır.

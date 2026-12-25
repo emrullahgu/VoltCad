@@ -97,6 +97,25 @@ Kötü niyetli blok silindikten sonra çizim yeniden kurulunca (`REGEN`) kalan b
 * `npm audit --omit=dev --audit-level=high`: dağıtılan bağımlılıklardaki yüksek ve kritik açık CI'ı durdurur.
   Derleme zinciri yalnız raporlanır.
 
+## Kötü niyetli dosya
+
+Çizim, proje ya da fotometri dosyası güvenilmeyen girdidir.
+
+| Yol | Önlem |
+|---|---|
+| `.vcad` içindeki renk, ad ve metin → dışa aktarılan SVG (tarayıcıda açılınca betik çalıştırabilir), TCC grafiği (panelde `innerHTML`) | `exportSvg` ve `tccSvg` her değeri kaçışlar; XML'de geçersiz denetim karakterleri boşluk olur |
+| `.vcad` JSON'undaki base64 + deflate alanlar, DXF tablo XDATA'sı, PNG veri akışı: 1 MB → 1 GB | `src/inflatesafe.js`: ağ 512 MB, hesap alanı bildirilen ızgara kadar, fotometri ve tablo 64 MB, armatür 32 MB, PNG görüntünün kendi boyutu; sınırda açma kesilir |
+| Sürüm geçmişi, şifreli bulut zarfı, elle seçilen OCCT paketi (gzip) | 1536 MB (en büyük proje JSON'u ile aynı), OCCT 256 MB |
+| Aynı `media/` girdisine farklı MIME ile binlerce başvuru | Girdi bir kez base64'e çevrilir |
+| `= + - @` ile başlayan metin → CSV (Excel'de formül) | `src/csvout.js` `csvGuard`: bütün CSV yazıcıları ve TABLEEXPORT. Okuyucular öneki geri alır; özgün metin `'=…` ise ona da `'` eklenir (kayıpsız) |
+| Aynı metin → pano (TSV), ATTOUT metni, SCADA etiket CSV'si | `csvGuardData` (dar kural): yalnız `AD(`, `AD ("…"`, ağ işlevleri, DDE ve dış başvuru. `=A1+K1-F2`, `-M1 Pompa (yedek)` aynen kalır; `-` ya da `+` ile başlayan etikette (`-MCB(C16)`, `- DİKKAT! …`) yalnız ağ / komut işlevi, DDE ve gerçek dış başvuru aranır. Nedeni: AutoCAD / SCADA `'` işaretini silmez |
+| CSV Excel'de açılıp XLSX kaydedilirse `'` hücrede metin olarak kalır | İçe aktarma (`diffTable`) öneki kaldırır; çizimdeki değer `'` ile başlıyorsa dokunmaz |
+| Form gönderimi, WebRTC, yazım denetimi sözlüğü (Google CDN), `app://baska/…` | CSP `form-action 'self'`; `disable_non_proxied_udp`; yazım denetimi kapalı; yalnız `app://local` |
+
+Bilinen sınırlar: dar kural listede olmayan bir işlevin boşluklu, tırnaksız biçimini (`=AD (B1)`) korumaz. Açma sınırı alan
+başınadır; çok sayıda büyük ağ taşıyan dosyanın toplamı sınırlanmaz. Electron ayarları sahte nesnelerle ve kaynak denetimiyle
+sınandı; paketli uygulamada ağ trafiği ölçülmedi. Koruma öneki Excel ve LibreOffice'te elle denenmedi.
+
 ## Açık bildirme
 
 `SECURITY.md` bildirim yolunu (GitHub özel güvenlik bildirimi), süreleri ve kapsamı anlatır.

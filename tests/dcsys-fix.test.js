@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { rectifierContribution } from '../src/dc/sc61660.js';
 import { newSource, defaultState, resolveRectifier, resolveBattery, applyCatalogRecord, parseDischargeTable, runBattery } from '../src/dc/study.js';
 
 const GEN = JSON.parse(fs.readFileSync('data/catalog/generic/dc-ornek.json', 'utf8'));
@@ -24,6 +25,11 @@ test('dcsys-fix: doğrultucu kaydı seçilince Sr/uk/RD/LD/Ilim kayıttan gelir 
   const ZT = 0.06 * 400 * 400 / 10e3;
   close(Math.hypot(trafo(z).R, trafo(z).X), ZT, 1e-9);
   assert.equal(z.Ilim_A, 55);
+  assert.equal(s.Pk_W, 0, 'örnek trafonun Pk değeri yeni güce taşınmaz');
+  // çözülemeyen trafo verisi gerekçesiyle görünür, eski doğrudan değerler kullanılmaz
+  const bad = resolveRectifier({ ...s, Pk_W: 5000, RN_ohm: 0.01, XN_ohm: 0.1 }, lookup);
+  assert.equal(bad.XN_ohm, null);
+  assert.ok(rectifierContribution(bad).errors.some((e) => /RT ≥ ZT/.test(e)));
 });
 
 test('dcsys-fix: akü kaynağına Ni-Cd kaydı Ri ve anma gerilimini yazar', () => {

@@ -26,7 +26,7 @@ düzlemi" ve "FLATSHOT / VIEWBASE-lite".
 yöne dik, hedef noktasından geçen düzlem; **Yüzeye** tıklanan yüzün düzlemi. Keyfi düzlemde kaydırıcı düzlemi normali
 boyunca öteler (aralık: model kutusunun normal üzerindeki izdüşümü). "Ters" kesit yönünü çevirir.
 
-Her komut **tek geri alma adımıdır**. Katmanlar yoksa oluşturulur (`VC-KESIT` kırmızımsı, `VC-FLATSHOT` beyaz,
+Her komut **tek geri alma adımıdır**. Hesap sürerken Esc FLATSHOT'ı durdurur, çizime bir şey yazılmaz. Katmanlar yoksa oluşturulur (`VC-KESIT` kırmızımsı, `VC-FLATSHOT` beyaz,
 `VC-GIZLI` gri + `HIDDEN`).
 
 Sistem değişkenleri: `VCFLATHIDDEN` (0/1, gizli kenarlar yazılsın mı; varsayılan 1), `VCHLRANGLE` (özellik kenarı
@@ -105,6 +105,7 @@ derinlik `z = p·w` (büyük z göze yakın).
    aralığı uç sırasından bağımsız sıralanır: düşey parçalar dx ≈ −0 gürültüsünde kaybolmaz); görünür parçayla çakışan gizli kısım atılır (ör.
    küpün arka kenarı ön kenarın üstüne düşer); uçları ortak parçalar `LWPOLYLINE` zincirlerine dönüştürülür.
 
+Hesap modelin ilk köşesine göre yerel koordinatta yapılır, sonuç geri ötelenir: UTM koordinatı görünür / gizli ayrımını değiştirmez.
 Toleranslar (model köşegeni `s` ile): `ε₂ = 1e-7 s`, `ε_z = 1e-6 s`, en kısa parça `1e-6 s`.
 
 Hesap modül işçisinde (`src/hlrworker.js`) çalışır; işçi kurulamazsa ya da çökerse aynı kod satır içinde çalışır.

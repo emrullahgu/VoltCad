@@ -14,11 +14,11 @@ export default {
     },
     {
       code: 'DRW.GUCNUM', scope: 'entity', severity: 'warning',
-      title: t('GUC özniteliği sayı değil'),
+      title: t('GUC özniteliği okunamıyor'),
       applicability: [{ facet: 'entity', value: 'INSERT' }, { facet: 'attr', name: 'GUC', value: { pattern: '.*\\S.*' } }],
-      requirements: [{ facet: 'attr', name: 'GUC', value: { pattern: '\\s*[0-9]+([.,][0-9]+)?\\s*' } }],
-      message: t('{block}: GUC özniteliği yalın sayı değil ("{attr:GUC}") — hesapta yalnız baştaki sayı W olarak alınır (birim / çarpan yok sayılır; sayıyla başlamıyorsa 0 W)'),
-      fix: t('GUC özniteliğine yalnız sayı (W) yazın; birim (W, kW) eklemeyin, kW değerini W\'a çevirin; ondalık ayırıcı virgül ya da nokta olabilir'),
+      requirements: [{ facet: 'attr', name: 'GUC', value: { pattern: '\\s*[0-9.,]*[0-9]\\s*([kK]?[wW])?\\s*' } }],
+      message: t('{block}: GUC özniteliği okunamıyor ("{attr:GUC}") — güç hesaba katılmaz'),
+      fix: t('GUC özniteliğine gücü W olarak ya da birimiyle yazın (ör. 300 veya 1,2 kW)'),
     },
     {
       code: 'DRW.LAYER', scope: 'entity', severity: 'info',

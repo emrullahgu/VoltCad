@@ -39,7 +39,7 @@ AutoCAD'in dinamik girişi. F12 ya da durum çubuğundaki **DYN** düğmesi aça
 | `#10,5` | mutlak | mutlak |
 | `@10,5` | göreli | göreli |
 | `*10,5` | dünya (WCS) mutlak | dünya mutlak |
-| `10` | doğrudan mesafe | doğrudan mesafe |
+| `10`, `-10` | doğrudan mesafe (eksi: ters yönde) | doğrudan mesafe |
 | `<45` | açı geçersiz kılma | açı geçersiz kılma |
 
 - İlk nokta her zaman mutlaktır.
@@ -71,7 +71,7 @@ DSETTINGS › **Dinamik Giriş** sekmesi aynı ayarları gösterir: İşaretçi 
 - Tutamaç düzenlemede boyut alanları (`DYNDIGRIP` yalnız saklanır).
 - Mesafe/yarıçap istemlerinde (ör. DAİRE yarıçapı) ölçü çizgili alan; bu istemler tek alan gösterir.
 - `DYNINFOTIPS`, `DYNTOOLTIPS`, ipucu görünüm ayarları (renk, saydamlık) yok.
-- Sayı alanında birim yazımı (`10'`, `3"`) yok.
+- Fit-inç ve kesir yazımı yalnız çizimin uzunluk birimi buna uygunsa geçer ([birimler.md](birimler.md)).
 
 ## Geliştirici için
 - Alan türü `fieldKind(flags, {pointPrompt, hasBase})`: `xy`, `rxy`, `polar` (boyut girişi, tuvalde), `ppolar` (yalnız işaretçi girişi, imleç kutusunda), `single`. `DynFields` etkin alanın metnini komut satırından alır; `tab()`, `comma()`, `compose()`, `lock()` saf işlevlerdir.

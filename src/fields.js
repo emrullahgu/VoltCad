@@ -8,11 +8,18 @@
 // Varlık üzerinde: _fld (alan şablonu = alan kodlu özgün metin), _fldv (son değerlendirilen metin), _fldc (alan başına önbellek:
 // kayıt/çizdirme tarihi), hedef nesnede _fid (kalıcı alan kimliği). Yazının kendisi (text) her zaman değerlendirilmiş metindir:
 // ekran, PDF ve DXF/DWG okuyucuları değeri görür; şablon DXF'te VOLTCAD_FIELD XDATA'sı ile taşınır.
+import { formatLength, formatAngle, formatDirection, unitsOf } from './units.js';
+import { ocsMatrix, ocsApply } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
+import { fieldEnd } from './text/fieldcode.js';
 import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.js';
 import { unitToMeter } from './calc.js';
+import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { decodeAppName } from './dxfcompat.js';
 import { t, numLocale, getOutLang } from './i18n.js';
+import { formatN } from './scalelist.js';
+import { sheetMeta } from './projstruct.js';
+import { dateOut, todayIso } from './i18nout.js';
 
 export const FIELD_APPID = 'VOLTCAD_FIELD';
 /** Değerlendirilemeyen alan (AutoCAD gösterimi) */
@@ -43,6 +50,7 @@ const KEYS = {
   FILEDIR: { kind: 'file', vc: ['KLASOR'], fmt: '%fn1' },
   SHEETNAME: { kind: 'text', vc: ['PAFTA', 'PAFTAADI', 'SHEET'], acad: ['AcVar CTab', 'AcSm Sheet.Title', 'AcSm Sheet.Name'] },
   SHEETNUM: { kind: 'int', vc: ['PAFTANO', 'SHEETNO'], acad: ['AcSm Sheet.Number'] },
+  PAGENO: { kind: 'int', vc: ['SAYFANO'] },
   SHEETCOUNT: { kind: 'int', vc: ['PAFTASAYISI', 'SHEETCOUNT'], acad: ['AcSm SheetSet.SheetCount', 'AcSm SheetSet.Sheets.Count'] },
   SCALE: { kind: 'scale', vc: ['OLCEK', 'SCALE'], acad: ['AcVar ViewportScale'] },
   PROJECT: { kind: 'text', vc: ['PROJE', 'PROJECT'], acad: ['AcVar Title', 'AcSm SheetSet.ProjectName', 'AcSm SheetSet.Name'] },
@@ -82,15 +90,6 @@ for (const [k, d] of Object.entries(OBJECT_PROPS)) { for (const n of d.vc) PROP_
 
 // ------------------------------------------------------------------ ayrıştırma
 
-/** s[k] = '%<' ise eşleşen '>%' sonrasının indeksi (iç içe alanlar dahil); yoksa -1 */
-function matchEnd(s, k) {
-  let depth = 0;
-  for (let j = k; j < s.length - 1; j++) {
-    if (s[j] === '%' && s[j + 1] === '<') { depth++; j++; } else if (s[j] === '>' && s[j + 1] === '%') { depth--; j++; if (depth === 0) return j + 1; }
-  }
-  return -1;
-}
-
 /** Üst düzeyde (iç içe alanların dışında) ilk ch konumu */
 function topIndex(s, ch, from = 0) {
   let depth = 0;
@@ -109,7 +108,7 @@ export function splitFields(s) {
   let i = 0;
   while (i < s.length) {
     const k = s.indexOf('%<', i);
-    const end = k < 0 ? -1 : matchEnd(s, k);
+    const end = k < 0 ? -1 : fieldEnd(s, k);
     if (k < 0 || end < 0) { out.push({ lit: s.slice(i) }); break; }
     if (k > i) out.push({ lit: s.slice(i, k) });
     const code = s.slice(k, end);
@@ -290,6 +289,7 @@ const UNIT_LABEL = { MM: 'mm', CM: 'cm', DM: 'dm', M: 'm', KM: 'km', MM2: 'mm²'
 /**
  * Sayı biçimi → {prec, dsep, th, pre, suf, factor, sci, pad, zs}.
  * AutoCAD kodları: %luN (1 bilimsel, 2 ondalık), %prN (hane), %ct8[k] (çarpan), %dsNN (ondalık ayırıcı ASCII: 44 ',', 46 '.'),
+ *   %lu3 mühendislik, %lu4 mimari, %lu5 kesirli, %lu6 çizim birimi; %au0–4 açı birimi, %au5 çizim birimi,
  *   %thNN (binlik ayırıcı ASCII), %ps[ön,son] (önek/sonek), %zs8 (sondaki sıfırları at).
  * VoltCAD belirteçleri (; veya boşlukla): hane sayısı (2), dolgu (00 → en az 2 basamak), birim dönüşümü (mm cm m km / mm2 cm2 m2 ha km2),
  *   '+' (birim adını ekle), ',' veya '.' (ondalık ayırıcı), BINLIK (binlik ayırıcı), KISA (sondaki sıfırları at).
@@ -300,7 +300,8 @@ export function parseNumberFormat(fmt, ctx = {}, { syntax = 'vc', prec = 2 } = {
   const f = String(fmt || '');
   if (f.includes('%')) {
     let m;
-    if ((m = /%lu(\d)/.exec(f))) o.sci = m[1] === '1';
+    if ((m = /%lu(\d)/.exec(f))) { const k = m[1] === '6' ? ctx.unitCfg?.lunits ?? 2 : +m[1]; o.sci = k === 1; if (k >= 3 && k <= 5) o.lu = k; }
+    if ((m = /%au(\d)/.exec(f))) o.au = m[1] === '5' ? ctx.unitCfg?.aunits ?? 0 : +m[1];
     if ((m = /%pr(\d+)/.exec(f))) o.prec = Math.min(15, +m[1]);
     if ((m = /%ct\d*\[([^\]]*)\]/.exec(f)) && Number.isFinite(+m[1])) o.factor = +m[1];
     if ((m = /%ds(\d+)/.exec(f))) o.dsep = String.fromCharCode(+m[1]);
@@ -336,7 +337,9 @@ export function formatNumber(v, o) {
   const x = Number(v) * (o.factor ?? 1);
   if (!Number.isFinite(x)) return BAD;
   let s;
-  if (o.sci) s = x.toExponential(o.prec).replace('.', o.dsep);
+  if (o.lu) s = formatLength(x, { lunits: o.lu, luprec: Math.min(8, o.prec) }, { dsep: o.dsep }); // %lu3 mühendislik, %lu4 mimari, %lu5 kesirli
+  else if (o.au >= 1 && o.au <= 4) { const u = { aunits: o.au, auprec: Math.min(8, o.prec), angbase: 0, angdir: 0 }; s = (o.au === 4 ? formatDirection : formatAngle)(x, u, { dsep: o.dsep, fixed: !o.zs }); }
+  else if (o.sci) s = x.toExponential(o.prec).replace('.', o.dsep);
   else {
     s = Math.abs(x) < 1e21 ? x.toFixed(o.prec) : String(x);
     if (/^-0(\.0*)?$/.test(s)) s = s.slice(1);
@@ -357,7 +360,10 @@ export function viewportScales(vps, unitMm) {
 /** Ölçek biçimi: 'N' sayının yerini tutar (varsayılan '1/N'; örn. '1:N', 'Ö 1/N'); birden çok pencere ', ' ile */
 export function formatScale(list, fmt) {
   const f = fmt && fmt.includes('N') ? fmt : '1/N';
-  return (list || []).map((n) => f.replace(/N/g, String(n))).join(', ');
+  return (list || []).map((n) => {
+    if (n > 0 && n < 1 && (f === '1/N' || f === '1:N')) return formatN(n, f[1]);
+    return f.replace(/N/g, String(n));
+  }).join(', ');
 }
 
 // ------------------------------------------------------------------ nesne özellikleri
@@ -372,7 +378,7 @@ export function objectProperty(e, prop, { blocks = new Map(), tag = '' } = {}) {
       if (e.type === 'LINE') return Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y);
       if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') return bulgePolyInfo(e.vertices, (e.flag & 1) === 1).perimeter;
       if (e.type === 'POLYLINE3D') { let s = 0; const v = e.vertices || []; for (let i = 1; i < v.length + ((e.flag & 1) && v.length > 2 ? 1 : 0); i++) { const a = v[i - 1], b = v[i % v.length]; s += Math.hypot(b.x - a.x, b.y - a.y, (b.z || 0) - (a.z || 0)); } return s; }
-      if (e.type === 'ELLIPSE') { const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y); let t0 = e.startAngle || 0, sw = ((e.endAngle ?? TAU) - t0) % TAU; if (sw <= 1e-12) sw += TAU; return ellipseArcLength(a, a * e.axisRatio, t0, t0 + sw); }
+      if (e.type === 'ELLIPSE') { const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.majorAxisEndPoint.z || 0); let t0 = e.startAngle || 0, sw = ((e.endAngle ?? TAU) - t0) % TAU; if (sw <= 1e-12) sw += TAU; return ellipseArcLength(a, a * e.axisRatio, t0, t0 + sw); }
       const r = entityAreaInfo(e, blocks); return r ? r.perimeter : null;
     }
     case 'RADIUS': return e.type === 'CIRCLE' || e.type === 'ARC' ? e.radius : null;
@@ -383,8 +389,8 @@ export function objectProperty(e, prop, { blocks = new Map(), tag = '' } = {}) {
       const r = e.rotation ?? (typeof e.text === 'object' ? e.text?.rotation : null);
       return r != null ? ((r * 180 / Math.PI) % 360 + 360) % 360 : null;
     }
-    case 'X': return ins ? ins.x : null;
-    case 'Y': return ins ? ins.y : null;
+    case 'X': return ins ? ocsApply(ocsMatrix(e), [ins.x, ins.y])[0] : null; // çizildiği yer
+    case 'Y': return ins ? ocsApply(ocsMatrix(e), [ins.x, ins.y])[1] : null;
     case 'LAYER': return e.layer ?? null;
     case 'NAME': return e.type === 'INSERT' ? e.name ?? null : null;
     case 'TEXT': { if (!['TEXT', 'MTEXT', 'ATTRIB', 'ATTDEF'].includes(e.type)) return null; const t = typeof e.text === 'object' ? e.text?.text : e.text; return typeof t === 'string' ? plainText(t) : null; }
@@ -407,7 +413,7 @@ const plainText = (s) => String(s).replace(/\\P/g, ' ').replace(/\\[ACFHQTWfhqtw
 function evalNode(n, ctx, cached) {
   const now = ctx.now instanceof Date ? ctx.now : new Date();
   switch (n.key) {
-    case 'DATE': return { text: formatDate(now, n.fmt), cache: undefined };
+    case 'DATE': return { text: ctx.reportDates && !n.fmt ? dateOut(todayIso(now)) : formatDate(now, n.fmt), cache: undefined };
     case 'SAVEDATE': case 'PLOTDATE': case 'CREATEDATE': {
       const own = (n.key === 'SAVEDATE' && ctx.event === 'save') || (n.key === 'PLOTDATE' && ctx.event === 'plot');
       let t = own ? now.getTime() : Number.isFinite(cached) ? cached : null;
@@ -415,10 +421,15 @@ function evalNode(n, ctx, cached) {
         if (n.key === 'PLOTDATE') return { text: '----', cache: undefined }; // henüz çizdirilmedi (AutoCAD gösterimi)
         t = now.getTime(); // ilk değerlendirme: oluşturma anı
       }
-      return { text: formatDate(new Date(t), n.fmt), cache: t };
+      const date = new Date(t);
+      return { text: ctx.reportDates && !n.fmt ? dateOut(todayIso(date)) : formatDate(date, n.fmt), cache: t };
     }
     case 'FILENAME': case 'FILEBASE': case 'FILEPATH': case 'FILEDIR': return { text: formatFile(ctx.file, n.fmt) };
     case 'SHEETNAME': return { text: formatCase(ctx.sheet?.name ?? 'Model', n.fmt) };
+    case 'PAGENO': {
+      const value = String(ctx.sheet?.pageNo ?? ctx.sheet?.number ?? '');
+      return { text: /^\d+$/.test(value) && /^0+$/.test(n.fmt) ? value.padStart(n.fmt.length, '0') : value };
+    }
     case 'SHEETNUM': case 'SHEETCOUNT': {
       const v = n.key === 'SHEETNUM' ? ctx.sheet?.number : ctx.sheet?.count ?? 0;
       if (v == null || v === '') return { text: '' };
@@ -432,7 +443,7 @@ function evalNode(n, ctx, cached) {
     case 'LOCATION': return { text: formatCase(ctx.project?.location || '', n.fmt) };
     case 'OWNER': return { text: formatCase(ctx.project?.owner || '', n.fmt) };
     case 'AUTHOR': return { text: formatCase(ctx.project?.author || ctx.login || '', n.fmt) };
-    case 'PROJDATE': return { text: formatCase(ctx.project?.date || '', n.fmt) };
+    case 'PROJDATE': return { text: ctx.reportDates && !n.fmt ? dateOut(ctx.project?.date) : formatCase(ctx.project?.date || '', n.fmt) };
     case 'CUSTOM': {
       const c = ctx.custom || {};
       const k = Object.keys(c).find((x) => foldKey(x) === foldKey(n.arg));
@@ -624,9 +635,9 @@ export function contextFor(modelDoc, sp, base = {}, extra = {}) {
   const unitMm = unitToMeter(modelDoc.units) * 1000;
   return {
     now: new Date(), file: { name: modelDoc.name || '', path: null }, project: {}, custom: {}, login: '',
-    ...base, ...extra, units: modelDoc.units ?? 4,
-    sheet: sp.layout ? { name: sp.layout.name, number: sp.index + 1, count: n } : { name: 'Model', number: '', count: n },
-    scales: sp.layout ? viewportScales(sp.layout.viewports, unitMm) : [],
+    ...base, ...extra, units: modelDoc.units ?? 4, unitCfg: unitsOf(modelDoc),
+    sheet: sp.layout ? { name: sp.layout.name, number: sp.index + 1, pageNo: sheetMeta(modelDoc.vcRefdes, sp.layout.name, sp.index).pageNo, count: n } : { name: 'Model', number: '', count: n },
+    scales: sp.layout ? viewportScales(sp.layout.viewports, unitMm / layoutPageUnitMm(modelDoc, sp.layout.name)) : [],
   };
 }
 
@@ -795,17 +806,22 @@ export function usesFileFields(modelDoc) {
 }
 
 const writeState = new WeakMap();
-/**
- * DXF 2004 yazıcısı: (1) her yazımın ilk çağrısında çizimdeki alanlar 'save' olayıyla güncellenir (KAYITTARIHI vb.);
- * (2) alanlı varlık yazıldıktan sonra kendi grup kodlarının sonuna VOLTCAD_FIELD XDATA'sı eklenir (ATTRIB/SEQEND'den önce).
- */
-export function fieldDxfWriter(e, owner, w) {
+/** Yazımın durumu; ilk çağrıda alanlar güncellenir */
+function beginWrite(w) {
   let st = writeState.get(w);
   if (!st) {
     st = { busy: new Set(), n: 0 };
     writeState.set(w, st);
     try { updateAllFields(w.doc, { event: 'save' }); } catch (err) { console.warn('Alan güncellemesi (kayıt) başarısız', err); }
   }
+  return st;
+}
+/**
+ * DXF 2004 yazıcısı: (1) her yazımın ilk çağrısında çizimdeki alanlar 'save' olayıyla güncellenir (KAYITTARIHI vb.);
+ * (2) alanlı varlık yazıldıktan sonra kendi grup kodlarının sonuna VOLTCAD_FIELD XDATA'sı eklenir (ATTRIB/SEQEND'den önce).
+ */
+export function fieldDxfWriter(e, owner, w) {
+  const st = beginWrite(w);
   if (w.inBlockDef || st.busy.has(e)) return false;
   const payload = fieldPayload(e);
   if (!payload) return false;
@@ -819,6 +835,8 @@ export function fieldDxfWriter(e, owner, w) {
   st.n++;
   return true;
 }
+
+fieldDxfWriter.prepare = beginWrite; // değişmeyen varlıklar belirlenmeden önce çağrılır (dxf2004.js): alan güncellemesi varlığı değiştirebilir
 
 /** Yazım sonu: APPID kaydı (yalnız alan yazıldıysa) */
 export function fieldDxfFinalizer(w) {
@@ -839,6 +857,7 @@ export const FIELD_CATALOG = [
   { cat: t('Belge'), key: 'DOSYA', label: t('Dosya adı'), canon: 'FILENAME' },
   { cat: t('Pafta'), key: 'PAFTA', label: t('Pafta adı'), canon: 'SHEETNAME' },
   { cat: t('Pafta'), key: 'PAFTANO', label: t('Pafta no'), canon: 'SHEETNUM' },
+  { cat: t('Pafta'), key: 'SAYFANO', label: t('Sayfa no'), canon: 'PAGENO' },
   { cat: t('Pafta'), key: 'PAFTASAYISI', label: t('Toplam pafta sayısı'), canon: 'SHEETCOUNT' },
   { cat: t('Pafta'), key: 'OLCEK', label: t('Pencere ölçeği (1/N)'), canon: 'SCALE' },
   { cat: t('Proje'), key: 'PROJE', label: t('Proje adı'), canon: 'PROJECT' },

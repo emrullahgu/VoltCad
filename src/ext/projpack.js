@@ -6,21 +6,26 @@
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerPackPart, registry, getHost, getSysvar } from '../ext-api.js';
 import { buildProjectPackage, PACK_SECTIONS, selectedParts, mergePartPref } from '../projpack.js';
 import { writeDxf2004 } from '../dxf2004.js';
+import { acName, dxfVersion } from '../savefmt.js';
 import { encodeVcad } from '../vcadfile.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
-import { PAPERS } from '../pdf.js';
-import { paperFor, layoutWindow } from '../reports.js';
+import { layoutPage } from '../plot/layoutpage.js';
+import { toOut, dateOut, todayIso } from '../i18nout.js';
+import { bindDrawingFont } from '../plot/bookfont.js';
 import { electricalReport } from '../elreport.js';
+import { scheduleDrift } from '../autocircuit.js';
+import { unitToMeter } from '../calc.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { costCsv, COST_NOTES } from '../boqcost.js';
-import { writeXlsx } from '../xlsx.js';
+import { costDocument, costXlsx } from '../costreport.js';
+import { boqXlsx } from '../boqreport.js';
 import { revStateOf, reportEntry, buildRevisionPdf, revisionChangeRows, CHANGE_FIELDS } from '../revisions.js';
 import { toCsv } from '../xlsx.js';
 import { makeBook, selectedForms } from './reports.js';
 import { compute as costCompute } from './boqcost.js';
 import { currentModel as lightModel, makeReport as lightReport } from './lightreport.js';
 import { currentPvDesign, buildTrReport } from './pvelec.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut } from '../i18n.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc || null;
@@ -33,7 +38,7 @@ const hasPanels = (P) => !!P?.list?.some((p) => p?.circuits?.length);
 registerPackPart({
   key: 'dxf', label: t('Çizim — DXF 2004'), section: 'drawing', order: 10, defaultOn: true,
   available: (ctx) => (ctx.doc?.items?.size ? true : t('çizim boş')),
-  build: async (ctx) => [{ name: `${ctx.base}.dxf`, data: writeDxf2004(ctx.doc), mime: 'application/dxf', title: tOut('Çizim (DXF 2004)') }],
+  build: async (ctx) => { const data = writeDxf2004(ctx.doc); return [{ name: `${ctx.base}.dxf`, data, mime: 'application/dxf', title: tOut('Çizim (DXF 2004)').replace('2004', acName(dxfVersion(data))) }]; }, // DXF'ten açılan çizim kendi sürümüyle yazılır
 });
 registerPackPart({
   key: 'vcad', label: t('Çizim — VoltCAD projesi (.vcad, kayıpsız; pano ve hesap verisi dahil)'), section: 'drawing', order: 11, defaultOn: true,
@@ -45,20 +50,16 @@ registerPackPart({
   available: (ctx) => (ctx.doc?.items?.size || ctx.doc?.layouts?.length ? true : t('çizim boş')),
   build: async (ctx) => {
     const md = ctx.doc, ls = md.layouts || [];
-    const unitMm = typeof ctx.host?.unitMm === 'function' ? ctx.host.unitMm() : 1;
     let bytes;
     if (ls.length) {
-      const pages = ls.map((L) => {
-        const pd = md.paperDoc(L);
-        const lim = layoutWindow(L, pd);
-        const pf = paperFor(lim[2] - lim[0], lim[3] - lim[1]);
-        const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
-        return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };
-      });
+      const pages = ls.map((L) => layoutPage(md, L));
+      await bindDrawingFont(pages);
       bytes = await plotPdfMulti(pages, ctx.meta.project || ctx.base);
     } else {
       const ext = md.extents(false) || [0, 0, 420, 297];
-      bytes = (await plotPdf(md, { paper: 'A3', landscape: (ext[2] - ext[0]) >= (ext[3] - ext[1]), window: ext, scaleN: null, margin: 10, mono: false, lineMm: 0.25, useLw: true, title: null })).bytes;
+      const pg = { doc: md, opts: { paper: 'A3', landscape: (ext[2] - ext[0]) >= (ext[3] - ext[1]), window: ext, scaleN: null, margin: 10, mono: false, lineMm: 0.25, useLw: true, title: null } };
+      await bindDrawingFont([pg]);
+      bytes = (await plotPdf(pg.doc, pg.opts)).bytes;
     }
     return [{ name: `${ctx.base}_paftalar.pdf`, data: bytes, mime: 'application/pdf', title: ls.length ? tOut('Paftalar ({n})', { n: ls.length }) : tOut('Model çizimi (sığdırılmış)') }];
   },
@@ -69,7 +70,7 @@ registerPackPart({
   build: async (ctx) => {
     const P = ctx.project;
     const meta = { ...(P.meta || {}), project: ctx.meta.project, location: ctx.meta.location, owner: ctx.meta.owner, author: ctx.meta.author, date: ctx.meta.date };
-    return [{ name: `${ctx.base}_hesap_raporu.pdf`, data: await electricalReport(P.list, meta, P.source), mime: 'application/pdf', title: tOut('Elektrik hesap raporu') }];
+    return [{ name: `${ctx.base}_hesap_raporu.pdf`, data: await electricalReport(P.list, meta, P.source, { drift: ctx.doc ? scheduleDrift(ctx.doc, P.list, { unitM: unitToMeter(ctx.doc.units) }) : [] }), mime: 'application/pdf', title: tOut('Elektrik hesap raporu') }];
   },
 });
 registerPackPart({
@@ -88,7 +89,7 @@ registerPackPart({
   build: async (ctx) => [{ name: `${ctx.base}_raporlar.pdf`, data: (await makeBook(ctx.host, { drawings: false })).bytes, mime: 'application/pdf', title: tOut('Rapor kitabı') }],
 });
 registerPackPart({
-  key: 'boq', label: t('Metraj (CSV + XLSX) ve keşif / maliyet (CSV)'), section: 'boq', order: 50, defaultOn: true,
+  key: 'boq', label: t('Metraj (CSV + XLSX) ve keşif / maliyet (CSV + XLSX + PDF)'), section: 'boq', order: 50, defaultOn: true,
   available: (ctx) => (hasPanels(ctx.project) || ctx.doc?.items?.size ? true : t('metraj kalemi yok')),
   build: async (ctx) => {
     const P = ctx.project || { list: [] };
@@ -96,11 +97,20 @@ registerPackPart({
     const out = [];
     if (b.rows.length) {
       out.push({ name: `${ctx.base}_metraj.csv`, data: boqCsv(b), mime: 'text/csv', title: tOut('Metraj özeti (CSV)') });
-      out.push({ name: `${ctx.base}_metraj.xlsx`, data: writeXlsx([{ name: tOut('Metraj'), rows: [[tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')], ...b.rows.map((r) => [r.grp, r.item, r.qty, r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])], freeze: true, autoFilter: true }], { title: tOut('Metraj') }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
+      try {
+        out.push({ name: `${ctx.base}_metraj.xlsx`, data: boqXlsx(b), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
+      } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Metraj özeti (Excel)'), m: err.message })); }
     }
     try {
-      const { cost } = costCompute();
-      if (cost?.lines?.length) out.push({ name: `${ctx.base}_kesif_maliyet.csv`, data: costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name: ctx.meta.project || ctx.base, v: ctx.meta.date }), notes: COST_NOTES }), mime: 'text/csv', title: tOut('Keşif / maliyet özeti (CSV)') });
+      const { cost, st } = costCompute();
+      if (cost?.lines?.length) out.push({ name: `${ctx.base}_kesif_maliyet.csv`, data: costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name: ctx.meta.project || ctx.base, v: dateOut(ctx.meta.date) }), notes: COST_NOTES }), mime: 'text/csv', title: tOut('Keşif / maliyet özeti (CSV)') });
+      if (cost?.counts?.mapped) {
+        const o = { project: ctx.meta.project || ctx.base, date: ctx.meta.date, author: ctx.meta.author || '' };
+        try {
+          out.push({ name: `${ctx.base}_kesif_maliyet.xlsx`, data: costXlsx(cost, st, { title: `${o.project} — ${tOut('Keşif ve maliyet özeti')}` }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Keşif / maliyet (formüllü Excel)') });
+        } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Keşif / maliyet (formüllü Excel)'), m: err.message })); }
+        out.push({ name: `${ctx.base}_kesif_maliyet.pdf`, data: await costDocument(cost, st, o), mime: 'application/pdf', title: tOut('Keşif ve maliyet özeti') });
+      }
     } catch (err) { ctx.warn(tOut('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
     return out;
   },
@@ -111,9 +121,9 @@ registerPackPart({
   build: async (ctx) => {
     const list = revStateOf(ctx.doc).list;
     const head = [tOut('Rev.'), tOut('Tarih'), tOut('Açıklama'), tOut('Hazırlayan'), tOut('Kontrol'), tOut('Onay')];
-    const out = [{ name: `${ctx.base}_revizyon_listesi.csv`, data: toCsv([head, ...ctx.revisions.map((r) => [r.rev, r.date, r.desc, r.by, r.checked, r.approved])]), mime: 'text/csv', title: tOut('Revizyon listesi (CSV)') }];
+    const out = [{ name: `${ctx.base}_revizyon_listesi.csv`, data: toCsv([head, ...ctx.revisions.map((r) => [r.rev, dateOut(r.date), r.desc, r.by, r.checked, r.approved])]), mime: 'text/csv', title: tOut('Revizyon listesi (CSV)') }];
     const ch = revisionChangeRows(list);
-    if (ch.length) out.push({ name: `${ctx.base}_revizyon_degisiklikleri.csv`, data: toCsv([CHANGE_FIELDS.map(([, l]) => l), ...ch.map((r) => CHANGE_FIELDS.map(([k]) => r[k] ?? ''))]), mime: 'text/csv', title: tOut('Revizyon değişiklikleri (CSV)') });
+    if (ch.length) out.push({ name: `${ctx.base}_revizyon_degisiklikleri.csv`, data: toCsv([CHANGE_FIELDS.map(([, l]) => toOut(l)), ...ch.map((r) => CHANGE_FIELDS.map(([k]) => r[k] ?? ''))]), mime: 'text/csv', title: tOut('Revizyon değişiklikleri (CSV)') });
     const last = list[list.length - 1];
     if (last) out.push({ name: `${ctx.base}_revizyon_${last.rev}.pdf`, data: await buildRevisionPdf(last, { project: ctx.meta.project, file: ctx.host?.app?.fileName || '', history: ctx.revisions }), mime: 'application/pdf', title: tOut('Revizyon {rev} — değişiklik raporu', { rev: last.rev }) });
     return out;
@@ -132,7 +142,7 @@ export function packContext(host = H()) {
   return {
     host, doc, project, revisions, warnings, warn: (s) => warnings.push(s),
     base: baseName(),
-    meta: { project: pm.project || baseName(), location: pm.location || '', owner: pm.owner || '', author: pm.author || getSysvar('LOGINNAME', '') || '', date: pm.date || new Date().toLocaleDateString(numLocale(getOutLang())), revision: last ? `${last.rev}${last.date ? ' — ' + last.date : ''}` : '', note: '' },
+    meta: { project: pm.project || baseName(), location: pm.location || '', owner: pm.owner || '', author: pm.author || getSysvar('LOGINNAME', '') || '', date: pm.date || todayIso(), revision: last ? `${last.rev}${last.date ? ' — ' + dateOut(last.date) : ''}` : '', note: '' },
   };
 }
 /** Kayıtlı bölümler (sıralı) ve uygunluk */
@@ -184,7 +194,7 @@ async function run() {
       h('option', { value: 'zip', selected: pref.out === 'zip' }, t('Yalnız ZIP (klasörlü dosyalar)')),
       h('option', { value: 'pdf', selected: pref.out === 'pdf' }, t('Yalnız birleşik PDF (dizinli, yer imli)')));
     const secLabel = new Map(PACK_SECTIONS.map((s) => [s.key, s.label]));
-    const list = h('div', { style: 'max-height:38vh;overflow:auto' }, ...parts.map((x) => h('label', { class: 'chk', title: x.reason, style: x.ok ? '' : 'opacity:.55' },
+    const list = h('div', { style: 'max-height:38vh;overflow:auto' }, ...parts.map((x) => h('label', { class: 'chk', title: x.reason, style: x.ok ? '' : 'opacity:max(.55, var(--dim-min))' },
       h('input', { type: 'checkbox', checked: sel.has(x.part.key), disabled: !x.ok, onchange: (e) => { if (e.target.checked) sel.add(x.part.key); else sel.delete(x.part.key); } }),
       `${t(secLabel.get(x.part.section) || 'Diğer')} · ${x.part.label}`, x.ok ? null : h('span', { class: 'muted' }, ` — ${x.reason}`))));
     const ok = () => {

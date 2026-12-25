@@ -244,7 +244,7 @@ test('kısa devre: evirici katkısı = artış; Icn yalnız üretimle aşılırs
   const gb = B.sc.buses.find((b) => b.id === 'P:GES-P');
   assert.equal(gb.okBefore, true); assert.equal(gb.okAfter, false);
   assert.ok(B.issues.some((i) => i.code === 'GEN.ICN' && i.ids.includes('P:GES-P')));
-  // ADP: Icn 6 kA (newPanel varsayılanı) trafo tarafında zaten aşılıyor
+  // ADP: Icn 6 kA (examplePanel varsayılanı) trafo tarafında zaten aşılıyor
   assert.ok(B.issues.some((i) => i.code === 'GEN.ICN.PRE' && i.ids.includes('P:ADP')));
   // en küçük akımda evirici katkısı alınmaz (shortcircuit.js kuralı)
   assert.ok(near(g.Ik3minA, B.sc.buses.find((b) => b.id === 'P:GES-P').Ik3minA));
@@ -304,4 +304,15 @@ test('CSV: başlık, BOM, bulgular ve uyarı satırı', () => {
   assert.match(csv, /GEN\.EXPORT/);
   assert.match(csv, /resmî başvuru formu/);
   for (const k of Object.keys(DG_CODES)) assert.match(k, /^GEN\./);
+});
+
+test('evirici: ayarlanan P, Sr·cos φ sınırını aşınca sessizce kırpılmaz (P ≤ Sr olsa da)', () => {
+  const { M } = plantModel({ trafo: false }, { bess: 0 });
+  const Sr = M.nodes.get('SRC:PV1').params.Sr;
+  const run = (o) => assessDg({ M, settings: { sources: { PV1: o } } });
+  const hit = (A) => A.issues.filter((i) => i.code === 'GEN.INPUT' && /ayarlanan P/.test(i.text));
+  const A = run({ P: 0.95 * Sr, pf: 0.9 });
+  assert.equal(hit(A).length, 1); assert.ok(near(A.dg[0].Pmax, 0.9 * Sr));
+  assert.equal(hit(run({ P: 0.9 * Sr, pf: 0.9 })).length, 0); assert.equal(hit(run({ P: 0.95 * Sr })).length, 0);
+  assert.equal(hit(run({ P: 1.1 * Sr })).length, 1);
 });

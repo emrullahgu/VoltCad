@@ -19,11 +19,14 @@
 // Halka gösterimi: [{x, y, b}] — b: köşeden sonraki parçanın bulge değeri (DXF 42, CCW > 0), son köşe ilkine bağlanır.
 // Bölge varlığı (REGION): { type:'REGION', loops: [[{x, y, bulge}]], _xf? } — iç bölge her halkanın solundadır.
 //   _xf: TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA'nın (document.js transformEntity) biriktirdiği afin matris; regionLoops() uygular.
+import { isTiltedOcs } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { _internal as OX, arcGeom } from './offset2d.js';
 import { curveOf } from './curves.js';
+import { curveArcs } from './exactbound.js';
 import { normalizeOcs } from './document.js';
 import { t } from './i18n.js';
+import { visitRingPairs } from './hatchpat.js';
 
 const { mkSeg, intersectSegs, nearestOnSeg, pointAt } = OX;
 const TAU = Math.PI * 2;
@@ -41,11 +44,17 @@ function boxOfLoops(loopsList) {
   }
   return x0 === Infinity ? null : [x0, y0, x1, y1];
 }
-/** Ölçeğe bağlı toleranslar (S: çizim boyutu) — offset2d.js mkSeg/intersectSegs ile aynı alan adları */
-function tolOf(S) {
+/**
+ * Ölçeğe bağlı toleranslar (S: çizim boyutu) — offset2d.js mkSeg/intersectSegs ile aynı alan adları.
+ * M: en büyük mutlak koordinat. Köşeler M·ε adımıyla yuvarlanmıştır; harita koordinatındaki küçük bölgede toleranslar bu payın
+ * altına inmez (yoksa ortak kenarlar eşleşmez ve sonuç kaybolur).
+ */
+function tolOf(S, M = 0) {
   S = Math.max(S, 1e-12);
-  return { S, pos: S * 1e-9, same: S * 1e-8, join: S * 1e-8, dist: S * 1e-8, on: S * 1e-7 };
+  const Q = Math.max(S, ROUND * M);
+  return { S, pos: Q * 1e-9, same: Q * 1e-8, join: Q * 1e-8, dist: Q * 1e-8, on: Q * 1e-7 };
 }
+const ROUND = 4e9 * Number.EPSILON; // pos ≥ 4·ε·M
 
 // ---------------------------------------------------------------- halka yardımcıları
 /** Ardışık çakışık köşeleri temizler (kapalı halka; son = ilk köşe de) */
@@ -165,6 +174,34 @@ export function regionWinding(loops, x, y) {
   if (!box) return 0;
   const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]));
   return windingNumber(loops.flatMap((lp, i) => segsOfLoop(cleanLoop(lp, E.same), E, i)), x, y, E);
+}
+
+/** Tarama yollarının iç içeliği ve kesişimleri. Kutu ve sarım hesabı gerçek yayları kullanır. */
+export function loopRelations(loops) {
+  const boxes = loops.map(loopBox);
+  const depth = loops.map(() => 0);
+  const scales = boxes.map((b) => Math.max(b[2] - b[0], b[3] - b[1]));
+  const segs = loops.map((lp, i) => segsOfLoop(lp, tolOf(scales[i]), i));
+  let crossing = false;
+  visitRingPairs(boxes, (i, j) => {
+    if (!segs[i].length || !segs[j].length) return;
+    const E = tolOf(Math.max(scales[i], scales[j]));
+    const inside = (k, other) => {
+      const a = boxes[k], b = boxes[other];
+      if (a[0] < b[0] || a[1] < b[1] || a[2] > b[2] || a[3] > b[3]) return false;
+      const [x, y] = pointAt(segs[k][0], 0.5);
+      return windingNumber(segs[other], x, y, E) !== 0;
+    };
+    if (inside(i, j)) depth[i]++;
+    if (inside(j, i)) depth[j]++;
+    if (crossing) return;
+    for (const a of segs[i]) for (const b of segs[j]) {
+      const A = a.box, B = b.box;
+      if (A[0] > B[2] || B[0] > A[2] || A[1] > B[3] || B[1] > A[3]) continue;
+      if (intersectSegs(a, b, E).length) { crossing = true; return; }
+    }
+  });
+  return { depth, crossing };
 }
 
 /** Halkanın kendini kesip kesmediği (komşu parçaların ortak köşesi dışında) */
@@ -287,10 +324,27 @@ function pieceDirs(P, nodes) {
  * @returns {Array<Array<{x,y,b}>>} sonuç halkaları (dış CCW, delik CW)
  */
 export function combineLoops(A0, B0, op, info) {
+  const out = combineRaw(A0, B0, op, info);
+  if (info?.check && !areaHolds(A0, B0, op, out)) info.bad = true;
+  return out;
+}
+
+const netArea = (loops) => Math.abs(loops.reduce((s, lp) => s + loopArea(lp), 0));
+/** Sonucun alan denetimi, tamamlayıcı işlemle: |A∪B| + |A∩B| = |A| + |B| ve |A−B| + |A∩B| = |A| */
+function areaHolds(A, B, op, out) {
+  const box = boxOfLoops([A, B]);
+  if (!box) return true;
+  const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]), Math.max(...box.map(Math.abs)));
+  const a = netArea(A), b = netArea(B), rest = netArea(combineRaw(A, B, op === OPS.INTERSECT ? OPS.UNION : OPS.INTERSECT));
+  const len = [...A, ...B].reduce((s, lp) => s + loopLength(lp), 0);
+  return Math.abs(netArea(out) + rest - (op === OPS.SUBTRACT ? a : a + b)) <= 1e-6 * (a + b) + 2 * E.on * len;
+}
+
+function combineRaw(A0, B0, op, info) {
   if (op === OPS.XOR) return combineLoops(combineLoops(A0, B0, OPS.SUBTRACT, info), combineLoops(B0, A0, OPS.SUBTRACT, info), OPS.UNION, info);
   const box = boxOfLoops([A0, B0]);
   if (!box) return [];
-  const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]));
+  const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]), Math.max(...box.map(Math.abs)));
   // yerel orijin: büyük mutlak koordinatlarda (UTM) çarpım sadeleşme hatasını önler
   const ox = box[0], oy = box[1];
   // halkalar kendi boyutlarına göre temizlenir (büyük bölgedeki küçük delik çizim toleransıyla çökmesin)
@@ -304,6 +358,7 @@ export function combineLoops(A0, B0, op, info) {
   const iso = [];
   const isolate = (loops, otherSegs, otherLoops, isA) => {
     const ix = segIndex(otherSegs, E.S), m = E.on * 10, rest = [];
+    let all = null; // öteki halkaların parçaları (kendi toleranslarıyla) bir kez hazırlanır: yüzlerce halkada donmasın
     for (const lp of loops) {
       const b = loopBox(lp);
       const hit = ix.query(b[0] - m, b[1] - m, b[2] + m, b[3] + m).some((k) => {
@@ -313,7 +368,7 @@ export function combineLoops(A0, B0, op, info) {
       if (hit) { rest.push(lp); continue; }
       const E1 = tolOf(Math.max(b[2] - b[0], b[3] - b[1]));
       const [x, y] = pointAt(segsOfLoop(lp, E1)[0], 0.5);
-      const inside = windingNumber(otherLoops.flatMap((l) => segsOfLoop(l, tolOf(loopExtent(l)))), x, y, E1) !== 0;
+      const inside = windingNumber(all ||= otherLoops.flatMap((l) => segsOfLoop(l, tolOf(loopExtent(l)))), x, y, E1) !== 0;
       if (op === OPS.UNION ? !inside : op === OPS.INTERSECT ? inside : isA ? !inside : inside) iso.push(!isA && op === OPS.SUBTRACT ? reverseLoop(lp) : lp);
     }
     return rest;
@@ -454,7 +509,8 @@ export function simplifyLoop(loop0, E) {
 }
 
 /** Birden çok bölgenin birleşimi */
-// info (isteğe bağlı): { tiny } — çizim toleransından küçük olduğu için bozulmuş olabilecek halka sayısı (combineLoops)
+// info (isteğe bağlı): { tiny } — çizim toleransından küçük olduğu için bozulmuş olabilecek halka sayısı (combineLoops);
+//   check: true verilirse her adımın alanı denetlenir, tutmazsa bad: true olur (sonuç kullanılmaz)
 export function unionAll(list, info) {
   let acc = null;
   for (const loops of list) acc = acc ? combineLoops(acc, loops, OPS.UNION, info) : normalizeLoops(loops);
@@ -481,6 +537,7 @@ export function subtractAll(fromList, subList, info) {
  * Yay parçası: kirişin katkısı + bulge işaretiyle daire kesmesi (yarım açı α = |θ|/2, yerel u ekseni açıortay):
  * A = r²(α − sinα·cosα), ∫u = ⅔r³sin³α, ∫u² = r⁴/8·(2α + sin2α) − ½r⁴cos³α·sinα,
  * ∫v² = r⁴/8·(2α − sin2α) − ⅙r⁴sin³α·cosα, ∫uv = ∫v = 0; sonra dönme + ötelemeyle genel eksenlere.
+ * Düze yakın yayda r çok büyüktür ve r⁴'lü terimlerin farkı bütün basamakları yitirir: |bulge| < FLAT_B ise flatSegment kullanılır.
  * @returns {{A, Sx, Sy, Ixx, Iyy, Ixy, L}} Sx = ∫y dA, Sy = ∫x dA, Ixx = ∫y² dA, Iyy = ∫x² dA, Ixy = ∫xy dA (ox, oy'ye göre)
  */
 export function loopIntegrals(loop, ox = 0, oy = 0) {
@@ -495,6 +552,17 @@ export function loopIntegrals(loop, ox = 0, oy = 0) {
     r.Ixy += (2 * x0 * y0 + x0 * y1 + x1 * y0 + 2 * x1 * y1) * c / 24;
     const ch = hyp(x1 - x0, y1 - y0), b = p.b || 0;
     if (!b || !(ch > 0)) { r.L += ch; continue; }
+    if (Math.abs(b) < FLAT_B) {
+      const s = flatSegment(ch, Math.abs(b)), sg = Math.sign(b);
+      const nx = (sg * (y1 - y0)) / ch, ny = (-sg * (x1 - x0)) / ch, mx = (x0 + x1) / 2, my = (y0 + y1) / 2; // kiriş ortası ve yaya bakan birim normal
+      r.L += s.L; r.A += sg * s.A;
+      r.Sy += sg * (mx * s.A + nx * s.Q);
+      r.Sx += sg * (my * s.A + ny * s.Q);
+      r.Iyy += sg * (mx * mx * s.A + 2 * mx * nx * s.Q + nx * nx * s.Iuu + ny * ny * s.Ivv);
+      r.Ixx += sg * (my * my * s.A + 2 * my * ny * s.Q + ny * ny * s.Iuu + nx * nx * s.Ivv);
+      r.Ixy += sg * (mx * my * s.A + (mx * ny + my * nx) * s.Q + nx * ny * (s.Iuu - s.Ivv));
+      continue;
+    }
     const g = arcGeom(x0, y0, x1, y1, b);
     const al = Math.abs(g.sw) / 2, R = g.r, sg = Math.sign(g.sw);
     r.L += R * Math.abs(g.sw);
@@ -512,6 +580,25 @@ export function loopIntegrals(loop, ox = 0, oy = 0) {
     r.Ixy += sg * (cx * cy * As + (cx * sp + cy * cp) * Qu + cp * sp * (Iuu - Ivv));
   }
   return r;
+}
+
+/** Bu bulge'ın altındaki yay "düze yakın" sayılır (merkez açısı ≈ 4,6°; r ≈ 12,5 kiriş) */
+const FLAT_B = 0.02;
+/** Gauss–Legendre, 5 düğüm (−1…1) */
+const GL5 = [[0, 128 / 225], ...[[Math.sqrt(5 - 2 * Math.sqrt(10 / 7)) / 3, (322 + 13 * Math.sqrt(70)) / 900], [Math.sqrt(5 + 2 * Math.sqrt(10 / 7)) / 3, (322 - 13 * Math.sqrt(70)) / 900]].flatMap(([x, w]) => [[x, w], [-x, w]])];
+/**
+ * Düze yakın daire kesmesinin integralleri; orijin kiriş ortası, u yaya doğru, v kiriş boyunca (a = c/2):
+ * h(v) = √(r² − v²) − d = (a² − v²)/(√(r² − v²) + d) — fark alınmadığından basamak yitirmez.
+ * A = ∫h dv, Q = ∫u dA = ½∫h² dv, Iuu = ⅓∫h³ dv, Ivv = ∫v²h dv.
+ */
+function flatSegment(ch, b) {
+  const a = ch / 2, r = (1 + b * b) / (2 * b), d = (1 - b * b) / (2 * b); // r ve d, a cinsinden
+  let A = 0, Q = 0, Iuu = 0, Ivv = 0;
+  for (const [s, w] of GL5) {
+    const h = (1 - s * s) / (Math.sqrt(r * r - s * s) + d);
+    A += w * h; Q += (w * h * h) / 2; Iuu += (w * h ** 3) / 3; Ivv += w * s * s * h;
+  }
+  return { A: A * a * a, Q: Q * a ** 3, Iuu: Iuu * a ** 4, Ivv: Ivv * a ** 4, L: a * r * 4 * Math.atan(b) };
 }
 
 function loopBox(loop) {
@@ -663,6 +750,7 @@ function sampleCurve(ev, t0, t1, tol) {
 
 /** Nesnenin bölge sınırı olarak gösterimi: {v:[{x,y,b}], closed, approx} ya da null */
 export function curveLoopOf(e0, tol) {
+  if (isTiltedOcs(e0)) return null; // eğik düzlemdeki nesneden düz bölge kurulmaz
   const e = structuredClone(e0);
   normalizeOcs(e);
   switch (e.type) {
@@ -688,12 +776,13 @@ export function curveLoopOf(e0, tol) {
     case 'ELLIPSE': case 'SPLINE': {
       const C = curveOf(e);
       if (!C) return null;
-      const pts = sampleCurve(C.ev, C.t0, C.t1, tol);
-      const n = pts.length;
-      const ends = n > 2 && hyp(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) <= Math.max(tol * 1e-3, 1e-9);
+      // yay parçaları (kiriş değil): aynı parça sayısında sapma ~100 kat küçük, alan ≤ 10⁻⁶ bağıl
+      const v = curveArcs(C.ev, C.t0, C.t1, tol * 1e-2).map((p) => ({ x: p.x, y: p.y, b: p.bulge }));
+      const [ex, ey] = C.ev(C.t1);
+      const ends = hyp(v[0].x - ex, v[0].y - ey) <= Math.max(tol * 1e-3, 1e-9);
       const closed = !!(C.closed || ends || (e.type === 'SPLINE' && (e.flag & 1)));
-      if (closed && ends) pts.pop();
-      return { v: pts.map(([x, y]) => ({ x, y, b: 0 })), closed, approx: true };
+      if (!ends) v.push({ x: ex, y: ey, b: 0 });
+      return { v, closed, approx: true };
     }
     default: return null;
   }

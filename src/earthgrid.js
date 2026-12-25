@@ -16,8 +16,11 @@
 //   LM = LC + LR  ya da  LC + [1,55 + 1,22·Lr/√(Lx²+Ly²)]·LR (çubuklar köşe/çevrede),  LS = 0,75·LC + 0,85·LR
 //   IG = Df·Ig, Ig = Sf·If (If = 3I0),  Df = √(1 + Ta/tf·(1 − e^(−2tf/Ta))), Ta = (X/R)/(2πf),  GPR = IG·Rg
 
+import { worldVerts } from './geometry.js';
+import { isTiltedOcs } from './ocs.js';
 import { resolveUTp, earthPotentialRise } from './earthing/method.js';
 import { t, tOut, numLocale, getOutLang, tn, tnOut } from './i18n.js';
+import { tData } from './i18n-data.js';
 
 export const K50 = 0.116; // √s·A — 50 kg vücut ağırlığı için IB = 0,116/√ts
 export const K70 = 0.157; // √s·A — 70 kg
@@ -31,9 +34,9 @@ export const EQ = { Cs: '27', step50: '29', step70: '30', touch50: '32', touch70
 
 const num = (v) => (v === '' || v == null ? NaN : +v);
 /** Türkçe sayı biçimi (virgül) */
-export const fmtN = (v, d = 3) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+export const fmtN = (v, d = 3) => (v == null || v === '' || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 /** Çizime yazılan sayılar: belgenin çıktı dili */
-const fmtNOut = (v, d = 3) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+const fmtNOut = (v, d = 3) => (v == null || v === '' || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 /** Yüzey tabakası düzeltme katsayısı (Denk. 27). hs ≤ 0: yüzey tabakası yok → 1 */
 export function surfaceCs(rho, rhoS, hs) {
@@ -222,6 +225,8 @@ export function ieee80(o) {
 
   // geçerlilik sınırları (IEEE 80 basitleştirilmiş denklemleri) ve uyarılar
   const Dmin = Math.min(g.Dx, g.Dy);
+  // aralık dışında Em/Es (ya da izin verilen gerilim) kanıt sayılmaz: 'safe' verilmez, 'undetermined' döner
+  const rangeTs = ts >= 0.03 && ts <= 3, rangeEm = n <= 25 && h >= 0.25 && h <= 2.5 && d < 0.25 * h && Dmin > 2.5;
   if (ts < 0.03 || ts > 3) warnings.push(t('ts = {ts} s: IB = k/√ts bağıntısı 0,03 s ≤ ts ≤ 3 s aralığı için geçerlidir', { ts: fmtN(ts) }));
   if (n > 25) warnings.push(t('n = {n} > 25: Em/Es basitleştirilmiş denklemlerinin geçerlilik aralığı dışında', { n: fmtN(n, 2) }));
   if (h < 0.25 || h > 2.5) warnings.push(t('h = {h} m: Em/Es ve Sverak denklemleri 0,25 m ≤ h ≤ 2,5 m için geçerlidir', { h: fmtN(h) }));
@@ -248,9 +253,13 @@ export function ieee80(o) {
   const UE = earthPotentialRise({ r: rFactor, IE, ZE: Rg });
   if (rIn > 1) warnings.push(t('Azalma katsayısı r = {r} > 1: r toprağa akan payı gösterir, 0 < r ≤ 1 olmalı', { r: fmtN(rIn) }));
   if (UTp != null && UE != null) checks.ue = UE <= UTp;
+  const warningsOut = [...warnings, ...utp.warningsOut]; // rapor: UTp uyarıları belgenin çıktı dilinde
   for (const w of utp.warnings) warnings.push(w);
+  const pass = checks.touch && checks.step && (UTp == null || checks.etty);
+  // GPR ≤ Edokunma (ve UTp varsa GPR ≤ UTp) ise ağ/adım gerilimi denklemlerine gerek yoktur
+  const valid = rangeTs && (rangeEm || (checks.gpr && (UTp == null || checks.ettyGpr)));
   return {
-    ok: true, errors, warnings, weight,
+    ok: true, errors, warnings, warningsOut, weight,
     rho, rhoS, hs, surface, h, d, ts, tf: tf > 0 ? tf : null,
     Cs, tol, Etouch, Estep,
     g, nR, Lr, LR, LT, rodsPerimeter, rodPlace: nR ? (rodsPerimeter ? 'perimeter' : 'interior') : 'none',
@@ -258,7 +267,7 @@ export function ieee80(o) {
     na, nb, nc, nd, n, Kii, Kh, Ki, LM, LS,
     cases, Km: cm.Km, DEm: cm.D, Em: cm.Em, Ks: cs.Ks, DEs: cs.D, Es: cs.Es,
     checks, UTp, utp, rFactor, IE, UE, tUTp,
-    safe: checks.touch && checks.step && (UTp == null || checks.etty),
+    safe: pass && valid, undetermined: pass && !valid, rangeTs, rangeEm,
   };
 }
 
@@ -302,7 +311,7 @@ export function calcSteps(r, { out = false } = {}) {
   } else R('IG', t('girdi'), r.IG, 'A', 1);
   R('GPR', 'IG·Rg', r.GPR, 'V', 1);
   if (r.UE != null && r.utp?.source !== 'none' && r.utp) R('UE', `r·IE·ZE (EN 50522; r = ${fmtN(r.rFactor, 3)}, IE = ${r.Ig != null ? '3I0 = If' : 'IG'}, ZE ≈ Rg)`, r.UE, 'V', 1);
-  if (r.UTp != null) R('UTp', r.utp?.source === 'curve' ? t('eğri(tf = {tf} s), log-log — {profile}', { tf: fmtN(r.tUTp, 3), profile: r.utp.profile?.ad || '' }) : t('elle girildi'), r.UTp, 'V', 1);
+  if (r.UTp != null) R('UTp', r.utp?.source === 'curve' ? t('eğri(tf = {tf} s), log-log — {profile}', { tf: fmtN(r.tUTp, 3), profile: out ? r.utp.profile?.ad || '' : tData(r.utp.profile?.ad || '') }) : t('elle girildi'), r.UTp, 'V', 1);
   G(t('Geometrik katsayılar'));
   R('na', '2·LC/Lp', r.na, '', 4);
   R('nb', '√(Lp/(4·√A))', r.nb, '', 4);
@@ -363,6 +372,7 @@ export function entityRectFrame(e, ref) {
   if (!e || (e.type !== 'LWPOLYLINE' && e.type !== 'POLYLINE2D')) return null;
   const vs = (e.vertices || []).filter((q) => !(q.flag & 16)); // spline çerçeve noktaları hariç
   if (!((e.flag & 1) || vs.length === 5)) return null;
+  if (isTiltedOcs(e)) return vs.some((q) => q.bulge) ? null : rectFrame(worldVerts(e, vs).map((q) => ({ x: q.x, y: q.y, bulge: 0 })), ref);
   const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
   return rectFrame(vs.map((q) => ({ x: fl * q.x, y: q.y, bulge: q.bulge || 0 })), ref);
 }

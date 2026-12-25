@@ -77,7 +77,8 @@ export function recordRenewalDecision(sub, { decision, now, policy, channel = 'a
   if (now < s.requestAt) throw new BillingError('E_CONSENT_EARLY', 'onay penceresi henüz açılmadı', { status: 409 });
   const r = ensureRenewal(sub, policy);
   if (r.decision === 'expired' || now >= s.deadline) throw new BillingError('E_CONSENT_LATE', 'onay süresi geçti', { status: 409 });
-  if (textVersion && textVersion !== r.textVersion) throw new BillingError('E_CONSENT_TEXT', 'onay metni sürümü güncel değil', { status: 409 });
+  // kanıt "şu metni onayladı" der: onayda sürümü istemci belirtmelidir, sunucu onun adına doldurmaz
+  if (textVersion ? textVersion !== r.textVersion : decision === 'grant') throw new BillingError('E_CONSENT_TEXT', 'onay metni sürümü güncel değil', { status: 409 });
   r.renewalPrice ??= renewalPrice; // istek gönderilmeden verilen kararda da kanıtta gerçek sonraki tahsilat bulunur
   r.decision = decision === 'grant' ? 'granted' : 'declined';
   r.decidedAt = now;

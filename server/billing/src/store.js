@@ -1,9 +1,9 @@
 // Depo arayüzü ve iki uygulama: bellek (testler) ve JSON dosyası (yerel geliştirme). Üretimde aynı arayüzü uygulayan bir
 // veritabanı bağdaştırıcısı (hesap sunucusunun veritabanı) kullanılır. Bütün yöntemler async (ileride DB için).
 // Kayıtlar kopyalanarak verilir/alınır: çağıranın nesnesi depodaki kaydı sessizce değiştiremez.
-import { readFileSync, writeFileSync, renameSync, existsSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync, existsSync } from 'node:fs';
 import { randomId } from './util.js';
+import { writeFileAtomic } from '../../src/atomicfile.js';
 
 const clone = (v) => (v === undefined ? undefined : structuredClone(v));
 
@@ -50,6 +50,8 @@ export class MemoryStore {
   async saveOrder(o) { this.orders.set(o.no, clone(o)); this._changed(); return clone(o); }
   async getOrder(no) { return clone(this.orders.get(no)); }
   async listOrdersByUser(userId) { return [...this.orders.values()].filter((o) => o.userId === userId).sort((a, b) => a.createdAt - b.createdAt).map(clone); }
+  /** Bu andan sonra bu sağlayıcıda ödeme sayfası açılmış siparişler (dönüşü kaybolan ödemeyi arayan iş) */
+  async listCheckouts(provider, since) { return [...this.orders.values()].filter((o) => o.checkout?.provider === provider && o.checkout.ref && o.checkout.at >= since).map(clone); }
   /** Onaylanmamış ve süresi geçmiş siparişler (alıcı adı / adresi gereksiz durmasın) */
   async pruneOrders(before) {
     let n = 0;
@@ -83,9 +85,13 @@ export class MemoryStore {
   }
   async listRefunds(paymentId) { return [...this.refunds.values()].filter((r) => r.paymentId === paymentId).map(clone); }
 
-  /** Olay anahtarını atomik olarak alır; daha önce alınmışsa false (tekrar). */
-  async claimEvent(key, at) {
-    if (this.events.has(key)) return false;
+  /**
+   * Olay anahtarını atomik olarak alır; daha önce alınmışsa false (tekrar). leaseMs verilirse o süreden uzun 'processing' kalmış
+   * kayıt (işlerken ölen süreç) yeniden alınır: olay kaybolmaz.
+   */
+  async claimEvent(key, at, leaseMs = Infinity) {
+    const cur = this.events.get(key);
+    if (cur && (cur.state !== 'processing' || at - cur.at < leaseMs)) return false;
     this.events.set(key, { at, state: 'processing' });
     this._changed();
     return true;
@@ -112,6 +118,10 @@ export class MemoryStore {
 
   async appendOutbox(msg) { this.outbox.push(clone(msg)); this._changed(); }
   async listOutbox() { return this.outbox.map(clone); }
+  /** Teslim denemesinin sonucu (attempts, nextAt, lastError) */
+  async updateOutbox(id, patch) { const m = this.outbox.find((x) => x.id === id); if (m) { Object.assign(m, clone(patch)); this._changed(); } }
+  /** Teslim edilen ileti kutudan çıkar; kanıtı denetim kaydındadır */
+  async removeOutbox(id) { this.outbox = this.outbox.filter((x) => x.id !== id); this._changed(); }
 
   async appendAudit(entry) { this.audit.push(clone(entry)); this._changed(); }
   async listAudit() { return this.audit.map(clone); }
@@ -137,9 +147,6 @@ export class FileStore extends MemoryStore {
       subs: Object.fromEntries(this.subs), payments: Object.fromEntries(this.payments), refunds: Object.fromEntries(this.refunds),
       events: Object.fromEntries(this.events), idem: Object.fromEntries(this.idem), orders: Object.fromEntries(this.orders), outbox: this.outbox, audit: this.audit,
     };
-    mkdirSync(dirname(this.path), { recursive: true });
-    const tmp = `${this.path}.tmp`;
-    writeFileSync(tmp, JSON.stringify(j));
-    renameSync(tmp, this.path);
+    writeFileAtomic(this.path, JSON.stringify(j)); // alıcı adı ve adresi içerir: yalnız sahibi okur
   }
 }

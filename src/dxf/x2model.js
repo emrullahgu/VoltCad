@@ -3,6 +3,7 @@ import { rawToColor, upName } from '../vplayers.js';
 import { codeToTr } from '../layerstates.js';
 import { contentHash, normHandle } from '../dxfident.js';
 import { pagePlotPairs } from './tableprops.js';
+import { norm360 } from '../layout/vp.js';
 
 const up = upName, nH = (h) => normHandle(h);
 const hv = (h) => parseInt(h, 16);
@@ -35,7 +36,7 @@ export function applyX2(db, doc) {
   }
   applySort(doc, x.sort);
   for (const L of doc.layouts || []) L.srcName = up(L.name); // pafta yeniden adlandırılsa da kaynağındaki veri bulunur
-  const { plots, pages, vps, sort, ...keep } = x;
+  const { plots, plotX, pages, vps, sort, ...keep } = x;
   const live = {};
   for (const h of byH.keys()) if (vps[h]) live[h] = vps[h];
   // sayfa ayarlarının ham grupları: VoltCAD'in modellemediği yazıcı / kâğıt / bayrak tam yazımda da korunur
@@ -67,6 +68,15 @@ export function fixViewportIds(lists, vps) {
     const id = parseInt(vps?.[nH(e.handle)]?.body.find((p) => p[0] === 69)?.[1], 10);
     if (id > 0) e.viewportId = id;
   }
+}
+/** r5-plot: burulma açısı (derece, DXF 51). libredwg-web dönüştürücüsü yanlış alan adı okuduğundan vermez: DXF'te ham kayıttan, DWG'de x2.vpTwist'ten (VIEWTWIST) */
+export function fixViewportTwist(lists, x2) {
+  for (const l of lists) for (const e of l || []) {
+    if (e?.type !== 'VIEWPORT') continue;
+    const h = nH(e.handle), a = x2?.vpTwist?.[h] ?? parseFloat(x2?.vps?.[h]?.body.find((p) => p[0] === 51)?.[1]);
+    if (Number.isFinite(a) && a) e.twistAngle = norm360(a);
+  }
+  if (x2) delete x2.vpTwist;
 }
 function applySort(doc, sort) {
   for (const [k, pairs] of Object.entries(sort || {})) {
@@ -103,6 +113,12 @@ export function x2State(doc) {
   for (const L of doc.layouts || []) for (const vp of L.viewports || []) { const h = nH(vp.handle); if (h) vps.set(h, contentHash(vp)); }
   return { order, vps, ovr: ovrState(doc) };
 }
+/** Sıra yüklemedekiyle birebir aynı mı */
+function sameOrder(a, l) {
+  if (l.length !== a.length) return false;
+  for (let i = 0; i < a.length; i++) if (entKey(l[i]) !== a[i]) return false;
+  return true;
+}
 /** Yüklemeden beri değişenler ({order: kapsayıcı, vps, newVps: [[pafta, pencere]], ovr: KATMAN}); hiçbiri değişmediyse null */
 export function x2Diff(doc, was) {
   if (!was) return null;
@@ -110,6 +126,7 @@ export function x2Diff(doc, was) {
   for (const [k, l] of containersOf(doc)) {
     const a = was.order.get(k);
     if (!a) continue;
+    if (sameOrder(a, l)) continue; // olağan durum: sıra yüklemedeki gibi (kümeler kurulmaz)
     const inA = new Set(a), now = l.map(entKey), inB = new Set(now);
     const oldNow = now.filter((x) => inA.has(x)), oldWas = a.filter((x) => inB.has(x));
     let last = -1; now.forEach((x, i) => { if (inA.has(x)) last = i; });

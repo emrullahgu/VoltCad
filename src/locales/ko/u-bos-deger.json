@@ -1,0 +1,45 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "필드를 비워 둘 수 없습니다. 값을 입력하십시오(0 가능). 이전 값을 유지했습니다.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "시작 번호를 입력하십시오(0 가능)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "이 행의 객체를 도면에서 찾을 수 없거나 측정할 수 없습니다 — 수량을 변경하지 않았습니다",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "값이 입력되지 않음: 배열 각도(0 가능)",
+  "Değer girilmedi: {alanlar}": "값이 입력되지 않음: {alanlar}",
+  "Eksik ölçüm": "불완전한 측정",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "확인 불가 — 빈 필드에 값을 입력하십시오(0 가능)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "선택한 객체 중 이 방식으로 측정할 수 있는 객체가 없습니다 — 행을 추가하지 않았습니다",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "총 전력 손실이 입력되지 않음: P [W]를 입력하십시오(0 가능)",
+  "Yine de yaz": "그래도 기록",
+  "denetlenen öğe yok": "검사한 항목이 없음",
+  "genişlik": "너비",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: 값을 입력하십시오(빈 한도는 \"무제한\"을 의미하지 않습니다)",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "사용자 지정 용지 크기가 입력되지 않았거나 범위를 벗어남: {alanlar} ({min}–{max} mm)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "추가 손실 {n}개 행에 전력 또는 수량이 입력되지 않음: 손실은 하한값일 뿐입니다",
+    "other": "추가 손실 {n}개 행에 전력 또는 수량이 입력되지 않음: 손실은 하한값일 뿐입니다"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "{n}개 객체를 측정할 수 없거나 도면에서 찾을 수 없어 합계에 포함되지 않았습니다. 그래도 수량을 {qty}(으)로 기록하시겠습니까?",
+    "other": "{n}개 객체를 측정할 수 없거나 도면에서 찾을 수 없어 합계에 포함되지 않았습니다. 그래도 수량을 {qty}(으)로 기록하시겠습니까?"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "치수 {n}개를 검사할 수 없음: 표준에 치수 스타일 정의가 없습니다",
+    "other": "치수 {n}개를 검사할 수 없음: 표준에 치수 스타일 정의가 없습니다"
+  },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "분전반 및 계산 데이터는 DXF / DWG 파일에 기록되지 않습니다. 이 컴퓨터에만 저장되며 이 파일을 다시 열면 나타납니다. 파일을 옮기거나 공유하려면 도면을 .vcad로 저장하세요.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "도면을 열지 않고 입력한 분전반 데이터를 새 도면으로 옮겼습니다. 보관하려면 도면을 .vcad로 저장하세요.",
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "분전반 프로젝트를 이 기기에 저장하지 못했습니다(저장 공간 부족). 잃지 않도록 도면을 .vcad로 저장하세요.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "분전반 \"{name}\"이(가) 프로젝트에 없어 요청한 섹션을 작성하지 못했습니다",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "분전반에 예비 회로만 있습니다: 회로 검사를 하지 않았습니다",
+  "Denetim: yapılmadı (yalnız yedek devre)": "검사: 수행하지 않음(예비 회로만 있음)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "예비 회로만 있어 회로 검사를 하지 않은 분전반: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — 사양 통과 {nP}, 실패 {nF}, 건너뜀 {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "객체 {n}개를 측정하지 못했습니다",
+    "other": "객체 {n}개를 측정하지 못했습니다"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "선택한 객체 {n}개를 측정하지 못했습니다. 측정 길이 {m} m, 저장된 길이 {L} m. 그래도 바꾸시겠습니까?",
+    "other": "선택한 객체 {n}개를 측정하지 못했습니다. 측정 길이 {m} m, 저장된 길이 {L} m. 그래도 바꾸시겠습니까?"
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: 스펙트럼 표가 비어 있습니다. Ih/I1 값을 입력하세요. 부하가 고조파를 발생시키지 않으면 h = 3에 0을 입력하세요."
+}

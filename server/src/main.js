@@ -23,6 +23,7 @@ import { configFromEnv } from './config.js';
 import { createLegal } from './legal.js';
 import { createBillingBridge } from './billing-bridge.js';
 import { keysetFromEnv, createKeyset, generateKeySpec } from './keys.js';
+import { installShutdown } from './shutdown.js';
 
 const env = process.env;
 const { dev, port, host, mailerModule, config, billing: billingConfig, legalDraftOk, errors } = configFromEnv(env);
@@ -55,4 +56,8 @@ if (billingConfig) {
   console.log('[ödeme] sandbox, sağlayıcılar:', JSON.stringify(billing.ready));
 }
 const { handler } = app;
-http.createServer(handler).listen(port, host, () => console.log(`VoltCAD hesap sunucusu: ${config.issuer} (dinleme ${host}:${port})`));
+// yavaş gönderen istemci bağlantıyı tutamasın
+const server = http.createServer({ requestTimeout: 30_000, headersTimeout: 15_000 }, handler);
+installShutdown({ server, steps: [() => app.stop(), () => app.ctx.outbox.idle(), () => app.ctx.store.flush(app.ctx.audit)] });
+server.on('error', (err) => { console.error('[dinleme]', err.code || err.message, `${host}:${port}`); process.exit(1); });
+server.listen(port, host, () => console.log(`VoltCAD hesap sunucusu: ${config.issuer} (dinleme ${host}:${port})`));

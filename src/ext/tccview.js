@@ -14,9 +14,12 @@ import { tccChartSvg, chartMapping, dragValues, tccPdf, tccEntities, colorOf } f
 import { DEFAULT_STUDY, normalizeStudy, exampleStudy, runStudy, newOverlay } from '../tcc/study.js';
 import { drawChartPdf, PALETTE } from '../mvprot.js';
 import { computeProject, mainDevice } from '../panel.js';
+import { isMccbRow, rowDevice, rowDeviceText } from '../selectivity.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
-import { t, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
+import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
+import { recordText } from '../catalog.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'tcc';
 const W = 760, HH = 520;
@@ -34,10 +37,10 @@ const isDark = () => globalThis.document?.documentElement?.dataset?.theme !== 'l
 const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'tcc';
 const fv = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : String(+(+v).toFixed(d)));
 // out: çıktı (PDF / rapor) dilinde biçimle
-const fA = (I, out = false) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${fmtNum(I / 1000, 2, out ? { lang: getOutLang() } : {})} kA` : `${Math.round(I)} A`);
+const fA = (I, out = false) => (I == null || I === '' || !isFinite(I) ? '—' : I >= 1000 ? `${fmtNum(I / 1000, 2, out ? { lang: getOutLang() } : {})} kA` : `${Math.round(I)} A`);
 const pickFile = (accept) => new Promise((res) => { const i = getHost().h('input', { type: 'file', accept }); i.onchange = () => res(i.files[0] || null); i.click(); });
 async function readText(accept = '.csv,.txt,.tsv') { const f = await pickFile(accept); return f ? { name: f.name, text: await f.text() } : null; }
-const OKS = 'color:#1a7f37', BADS = 'color:var(--danger,#cf222e)', WARNS = 'color:#c98a00';
+const OKS = 'color:var(--ok)', BADS = 'color:var(--danger,#cf222e)', WARNS = 'color:var(--warn)';
 // durum etiketleri: arayüzde t(), PDF / raporda tOut() ile gösterilir
 const STATUS = { ok: [N_('UYGUN'), OKS], bad: [N_('UYGUN DEĞİL'), BADS], unchecked: [N_('DOĞRULANMALI'), WARNS] };
 const statusOut = (s) => (STATUS[s] ? tOut(STATUS[s][0]) : '');
@@ -104,7 +107,7 @@ function deviceCard(st, d, i, onChange) {
   const m = d.parametric.model, dis = d.locked;
   g.append(h('label', {}, t('Model')), h('span', { class: 'muted', style: 'font-size:11.5px' }, MODELS[m].label + (d.device.catalogId ? t(' · katalog: {id}', { id: d.device.catalogId }) : '')));
   g.append(h('label', {}, 'In [A]'), I.num(d.device, 'In', { min: '0', disabled: dis }));
-  if (m === 'MCB-60898') g.append(h('label', {}, t('Eğri')), I.sel(d.device, 'curve', [['B', 'B (3…5·In)'], ['C', 'C (5…10·In)'], ['D', 'D (10…20·In)'], ['K', t('K (tipik 8…14)')], ['Z', t('Z (tipik 2…3)')]], { disabled: dis }));
+  if (m === 'MCB-60898') g.append(h('label', {}, tc('açma', 'Eğri')), I.sel(d.device, 'curve', [['B', 'B (3…5·In)'], ['C', 'C (5…10·In)'], ['D', 'D (10…20·In)'], ['K', t('K (tipik 8…14)')], ['Z', t('Z (tipik 2…3)')]], { disabled: dis }));
   if (m === 'TM-60947') { g.append(...settingRow(d, 'Ir', onChange), ...settingRow(d, 'Ii', onChange)); }
   if (m === 'ETU-LSIG') {
     g.append(...settingRow(d, 'Ir', onChange), ...settingRow(d, 'tr', onChange), ...settingRow(d, 'Isd', onChange, { offable: true }), ...settingRow(d, 'tsd', onChange));
@@ -144,12 +147,12 @@ function pointsEditor(d, onChange) {
   return h('div', { style: 'margin-top:4px' },
     h('div', { class: 'row', style: 'gap:4px;align-items:center;font-size:11.5px' },
       h('span', { style: 'flex:1' }, t('Nokta tablosu (her satır: akım; süre)')),
-      h('span', { style: 'flex:0 0 auto' }, 'birim'), I.sel(d.curves, 'unit', [['A', 'A'], ['xIn', '×In']], { style: 'flex:0 0 auto;width:auto', disabled: d.locked }),
+      h('span', { style: 'flex:0 0 auto' }, t('birim')), I.sel(d.curves, 'unit', [['A', 'A'], ['xIn', '×In']], { style: 'flex:0 0 auto;width:auto', disabled: d.locked }),
       small(t('CSV içe aktar…'), imp, { style: 'flex:0 0 auto', disabled: d.locked, title: t('I;t satırları ya da egri;I;t (egri: min/max). WebPlotDigitizer CSV desteklenir.') })),
     h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px' },
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en erken / erime öncesi (min)')), ta('min', t('boş: en geç eğriden türetilir'))),
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en geç / toplam kesme (max)')), ta('max', t('ör. 160; 7200')))),
-    h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Kaynak: {src}', { src: `${d.source.type}${d.source.ref ? ' — ' + d.source.ref : ''}${d.source.date ? ', ' + d.source.date : ''}` })));
+    h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Kaynak: {src}', { src: `${d.source.type}${d.source.ref ? ' — ' + tData(d.source.ref) : ''}${d.source.date ? ', ' + d.source.date : ''}` })));
 }
 
 // ---------------------------------------------------------------- kaplama kartı
@@ -191,7 +194,7 @@ function catalogPicker(st, onChange) {
   let list = [];
   const fill = () => {
     try { list = CAT.store.search({ text: q.value, kind: ['MCB', 'RCBO', 'MCCB', 'ACB', 'FUSE'], limit: 60 }).map((x) => x.rec); } catch { list = []; }
-    res.replaceChildren(...list.map((r, i) => h('option', { value: String(i) }, `${r.kind} · ${r.description || r.id}`)));
+    res.replaceChildren(...list.map((r, i) => h('option', { value: String(i) }, `${r.kind} · ${recordText(r) || r.id}`)));
     if (!list.length) res.append(h('option', { disabled: true }, t('Kayıt yok — KATALOG ile kütüphaneyi yükleyin')));
     fillIn();
   };
@@ -217,7 +220,7 @@ function panelPicker(st, onChange) {
   const pSel = h('select', { style: 'flex:1' }, ...list.map((p) => h('option', { value: p.name, selected: p.name === st.Ik.panel }, p.name)));
   const rSel = h('select', { style: 'flex:1' });
   let res = null;
-  const calc = () => { try { res = computeProject(list, P.source).get(pSel.value) || null; } catch { res = null; } rSel.replaceChildren(...(res?.rows || []).filter((r) => r.InUsed && !r.virtual).map((r, i) => h('option', { value: String(i) }, `${r.no} ${r.curve || 'B'}${r.InUsed} ${r.desc || ''}`))); };
+  const calc = () => { try { res = computeProject(list, P.source).get(pSel.value) || null; } catch { res = null; } rSel.replaceChildren(...(res?.rows || []).filter((r) => r.InUsed && !r.virtual).map((r, i) => h('option', { value: String(i) }, `${r.no} ${rowDeviceText(r)} ${r.desc || ''}`))); };
   pSel.onchange = calc; calc();
   const takeIk = () => {
     const ik = ikFromPanelResult(res);
@@ -236,7 +239,8 @@ function panelPicker(st, onChange) {
     const rows = (res?.rows || []).filter((r) => r.InUsed && !r.virtual);
     const r = rows[+rSel.value];
     if (!r) return;
-    const d = newTccDevice('MCB-60898', { In: r.InUsed, curve: r.curve || 'B', name: `${pSel.value} / ${r.no} ${r.curve || 'B'}${r.InUsed}` });
+    const d = isMccbRow(r) ? tccFromLegacy(rowDevice(r)) : newTccDevice('MCB-60898', { In: r.InUsed, curve: r.curve || 'B' });
+    d.name = `${pSel.value} / ${r.no} ${rowDeviceText(r)}`;
     st.devices.push(d); onChange(true);
   };
   return h('div', { style: 'margin-top:4px' },

@@ -44,7 +44,7 @@ function listUids() {
         ? h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, ...[t('Nesne'), 'UID', t('Katman / katman UID'), t('Blok UID')].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows)))
         : h('p', { class: 'muted' }, t('Nesne seçilmedi — yalnız belge UID\'si gösteriliyor.')),
-      ids.length > 500 ? h('p', { class: 'muted' }, t('İlk 500 nesne gösteriliyor ({n} seçili).', { n: ids.length })) : null,
+      ids.length > 500 ? h('p', { class: 'muted' }, t('İlk 500 nesne gösteriliyor ({n} seçili).', { n: ids.length })) : '',
       h('p', { class: 'muted' }, t('UID kayıtta (.vcad, DXF 2004) korunur; kopyalanan nesne yeni UID alır, geri al / yinele UID\'yi değiştirmez.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: copy }, t('Panoya kopyala')),

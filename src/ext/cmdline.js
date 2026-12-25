@@ -14,6 +14,7 @@ import { registerCommand, registerAction, registerSysvar, getSysvar, registerIni
 import { SYSVARS } from '../sysvars.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { t } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { currentSpec, answersPrompt } from '../selectobj.js'; // Ü3.2
 import { foldTr } from '../touch/palette.js';
 import { currentEntries } from './touchpalette.js';
@@ -531,7 +532,7 @@ async function optionsDialog() {
     i.value = String(v);
     const l = mk('label', { class: 'isr-row' });
     l.append(document.createTextNode(label + ' '), i);
-    return { el: l, get: () => Number(i.value) };
+    return { el: l, get: () => sayi(i.value) ?? v };
   };
   const res = await H.openDlg((f, resolve, close) => {
     const on = cb(t('Otomatik tamamlamayı etkinleştir'), mode & AC.ON);
@@ -594,13 +595,13 @@ const CSS = `
 .autocomplete { max-height: min(46vh, 380px); overflow-y: auto; max-width: min(620px, calc(100vw - 100px)); }
 .ac-item .ac-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .ac-badge { font-style: normal; font-size: 10.5px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; align-self: center; }
-.ac-badge.ac-sysvar { color: var(--accent2); } .ac-badge.ac-block, .ac-badge.ac-layer { color: var(--accent); }
+.ac-badge.ac-sysvar { color: var(--accent2); } .ac-badge.ac-block, .ac-badge.ac-layer { color: var(--link); }
 .ac-head { padding: 4px 9px 2px; font-size: 11.5px; color: var(--muted); }
 .cmd-recent { position: absolute; bottom: calc(100% + 6px); left: 0; max-width: min(760px, calc(100vw - 24px)); pointer-events: none; z-index: 30;
-  background: color-mix(in srgb, var(--bg2) 82%, transparent); border-radius: 6px; padding: 3px 8px; font: 12px var(--font-mono); transition: opacity .6s; }
+  background: var(--bg2); border-radius: 6px; padding: 3px 8px; font: 12px var(--font-mono); transition: opacity .6s; }
 .cmd-recent.faded { opacity: 0; }
 .cmd-recent .cr-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-.cmd-recent .cr-err, .cmd-hist-win .chw-err { color: #e66; }
+.cmd-recent .cr-err, .cmd-hist-win .chw-err { color: var(--danger); }
 /* Model/pafta sekmelerini ve sol araç çubuğunu örtmesin */
 body:has(#layoutTabs:not(.hidden)) .cmd-recent { bottom: calc(100% + 50px); }
 @media (min-width: 901px) { body:not(.clean-screen) .cmd-recent { left: 92px; max-width: min(760px, calc(100vw - 480px)); } }

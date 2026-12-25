@@ -4,6 +4,8 @@
 import { HttpError, html, requireSameOrigin, escapeHtml as e } from './http.js';
 import * as accounts from './accounts.js';
 import { PASSWORD_MIN } from './passwords.js';
+import { registerEmailPage } from './email-change.js';
+import { registerSubscriptionPage } from './subscription-page.js';
 
 function page(title, body) {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -82,8 +84,8 @@ export function registerPages(r, ctx) {
   const cred = `<label>E-posta<input name="email" type="email" autocomplete="username" required></label>
 <label>Parola<input name="password" type="password" autocomplete="current-password" required></label>
 <label>Doğrulama kodu ya da kurtarma kodu (iki adımlı doğrulama açıksa)<input name="otp" autocomplete="one-time-code"></label>`;
-  async function authed(req) {
-    const r1 = await accounts.authenticate(ctx, { email: req.body.email, password: req.body.password, otp: String(req.body.otp || '').trim(), ip: req.ip });
+  async function authed(req, precheck = null) {
+    const r1 = await accounts.authenticate(ctx, { precheck, email: req.body.email, password: req.body.password, otp: String(req.body.otp || '').trim(), ip: req.ip });
     if (r1.mfaRequired) throw new HttpError(400, 'invalid_otp', 'Bu hesapta iki adımlı doğrulama açık: doğrulama kodunu ya da bir kurtarma kodunu girin.');
     return r1.user;
   }
@@ -96,7 +98,8 @@ export function registerPages(r, ctx) {
   r.get('/account/delete', (req, res) => html(res, 200, deleteForm()));
   r.post('/account/delete', wrapErr(async (req, res) => {
     if (req.body.confirm !== 'DELETE') throw new HttpError(400, 'confirmation_required', 'Silme onay kutusunu işaretleyin.');
-    accounts.eraseAccount(ctx, await authed(req), req.ip);
+    // silinemeyecek hesapta (ekip sahibi) kurtarma kodu boşa harcanmasın
+    accounts.eraseAccount(ctx, await authed(req, (u) => accounts.assertDeletable(ctx, u)), req.ip);
     html(res, 200, page('Hesap silindi', '<p>Hesabınız silindi. VoltCAD uygulamasında HESAP penceresinden çıkış yapabilirsiniz.</p>'));
   }, (m) => deleteForm(m)));
 
@@ -114,6 +117,9 @@ export function registerPages(r, ctx) {
     }
     return html(res, 200, page('Yeni kurtarma kodları', `<p>Bu kodları güvenli bir yere yazın; her biri bir kez kullanılır ve yeniden gösterilmez. Eski kodlar geçersizdir.</p><pre>${accounts.renewRecoveryCodes(ctx, user, req.ip).map(e).join('\n')}</pre>`));
   }, (m) => mfaForm(m)));
+
+  registerEmailPage(r, ctx, { page, cred, errP, authed, wrapErr });
+  registerSubscriptionPage(r, ctx, { page, cred, errP, authed, msgFor });
 
   r.get('/invite', (req, res) => html(res, 200, page('Ekip daveti', `<p>VoltCAD'de davet edilen e-posta adresinizle giriş yapın, ardından <b>EKIPKATIL</b> komutunu çalıştırıp bu sayfanın adresini yapıştırın.</p>
 <p class="muted">Hesabınız yoksa önce <a href="/signup">hesap oluşturun</a>. Davet 7 gün geçerlidir.</p>`)));

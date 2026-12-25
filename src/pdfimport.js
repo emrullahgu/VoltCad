@@ -6,10 +6,14 @@ import { importPdf2 } from './pdfimport2.js';
 let pdfjsPromise = null;
 export function loadPdfjs() {
   if (!pdfjsPromise) {
-    pdfjsPromise = import('pdfjs-dist').then((lib) => {
-      lib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href;
+    pdfjsPromise = import('pdfjs-dist/legacy/build/pdf.mjs').then((lib) => {
+      // legacy: çağdaş derleme yalnız en yeni tarayıcılarda çalışır (Map.getOrInsertComputed, Math.sumPrecise, Uint8Array.fromBase64);
+      // iOS 17 / 18 ve bir önceki Chrome'da hiçbir PDF açılmazdı. Eski derleme eksikleri kendisi tamamlar; Response.bytes dışında:
+      if (typeof Response !== 'undefined') Response.prototype.bytes ??= async function bytes() { return new Uint8Array(await this.arrayBuffer()); };
+      lib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/legacy/build/pdf.worker.min.mjs', import.meta.url).href;
       return lib;
     });
+    pdfjsPromise.catch(() => { pdfjsPromise = null; }); // bağlantı koptuysa sonraki açılış yeniden dener
   }
   return pdfjsPromise;
 }

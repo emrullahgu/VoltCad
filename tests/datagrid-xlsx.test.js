@@ -13,7 +13,7 @@ import {
   BUILTIN_PROFILES, normalizeProfile, exportSheet, exportWorkbook, exportTsv, exportCsv, readTable, readMeta, pickSheet,
   mapHeaders, diffTable, diffSummary, profileColumns, META_SHEET,
 } from '../src/xlsprofile.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { CatalogStore } from '../src/catalog.js';
 import { parseVform, buildReport } from '../src/reports.js';
 
@@ -191,8 +191,8 @@ test('sekmeli metin (ATTOUT .txt) ve CSV dışa / içe aktarma; elle hazırlanm�
 });
 
 test('pano devreleri: hesap sütunları salt okunur, doğrulama, yinelenen no, yamalar ve geri alma', () => {
-  const pn = newPanel();
-  const project = { list: [pn, { ...newPanel(), name: 'TP-2' }] };
+  const pn = examplePanel();
+  const project = { list: [pn, { ...examplePanel(), name: 'TP-2' }] };
   const src = circuitSource(project);
   assert.equal(src.rows.length, 8);
   const m = new GridModel({ columns: src.columns, rows: src.rows });

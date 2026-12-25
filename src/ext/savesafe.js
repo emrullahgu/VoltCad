@@ -8,14 +8,16 @@
 //                 Açılışta kalıntı varsa kendiliğinden açılır.   DRAWINGRECOVERYHIDE  yöneticiyi kapatır.
 // Kayıt her zaman atomiktir (geçici dosya + fsync + yeniden adlandırma) ve AutoCAD'in .dwl/.dwl2 kilitleri okunup yazılır
 // (bkz. src/ext/checkout.js, electron/main.cjs). Ağ erişimi yok.
+import { hasWork } from '../tabs/emptydoc.js';
 import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, getHost, onActiveDoc, registerDocState, registry } from '../ext-api.js';
-import { encodeVcad } from '../vcadfile.js';
+import { encodeVcadIdle } from '../vcadfile.js';
 import { newSessionKey, autosaveDue, recoveryRows, recoveredName, fmtSize, SAVETIME_DEFAULT, SAVETIME_MAX, shouldAutoOpen, seenAfterShow, parseSeen } from '../savesafe.js';
+import { ipcMessage } from '../ipcmsg.js';
 import { t } from '../i18n.js';
 
 const NS = 'savesafe';
 const desktop = () => (typeof window !== 'undefined' && window.desktop && typeof window.desktop.call === 'function' ? window.desktop : null);
-const S = { dir: '', writing: false, shownAtStart: false };
+const S = { dir: '', writing: false, shownAtStart: false, failed: false };
 // Ü5.9: her sekmenin kendi .sv$ oturumu vardır (anahtar, sayaç, dosya)
 const fresh = () => ({ key: newSessionKey(), dirtySince: null, lastWrite: 0, file: '' });
 let cur = fresh();
@@ -49,16 +51,21 @@ async function writeNow() {
   const H = getHost(), D = desktop();
   if (!H || !D || S.writing || typeof H.vcadData !== 'function') return false;
   S.writing = true;
-  const st = cur; // yazım sürerken sekme değişebilir
+  const st = cur, a = { fileName: H.app?.fileName, filePath: H.app?.filePath }; // yazım sürerken sekme değişebilir
   try {
-    const pack = encodeVcad(H.vcadData());
+    const pack = await encodeVcadIdle(H.vcadData());
     const bytes = typeof pack.data === 'string' ? new TextEncoder().encode(pack.data) : pack.data; // JSON ya da zip (Uint8Array)
-    const a = H.app || {};
+    // yazılırken sekme değişebilir: ad ve yol kaydın başındaki çizimindir
     const r = await D.call(NS, 'write', { key: st.key, name: String(a.fileName || 'Drawing1.dwg').slice(0, 260), path: typeof a.filePath === 'string' ? a.filePath.slice(0, 4096) : null, bytes });
-    st.file = r?.file || st.file; st.lastWrite = Date.now();
+    st.file = r?.file || st.file; st.lastWrite = Date.now(); S.failed = false;
     if (st.closed) await removeCurrent(st); // yazarken sekme kapandı
     return true;
-  } catch (err) { console.warn('Otomatik kayıt (.sv$) yazılamadı', err); return false; } finally { S.writing = false; }
+  } catch (err) {
+    console.warn('Otomatik kayıt (.sv$) yazılamadı', err);
+    st.lastWrite = Date.now(); // her 15 sn'de değil, SAVETIME aralığında yeniden denenir
+    if (!S.failed) { S.failed = true; toast(t('Otomatik kayıt yapılamıyor: {msg} Çalışmanızı elle kaydedin.', { msg: ipcMessage(err) }), true); } // r6: sessiz kalırsa kullanıcı korunduğunu sanır
+    return false;
+  } finally { S.writing = false; }
 }
 function tick() {
   const H = getHost();
@@ -66,7 +73,7 @@ function tick() {
   if (!doc) return;
   if (!doc.dirty) { cur.dirtySince = null; if (cur.file) removeCurrent(); return; } // kaydedildi / yeni çizim: .sv$ gereksiz
   if (cur.dirtySince == null) cur.dirtySince = Date.now();
-  if (!doc.items?.size) return;
+  if (!cur.file && !hasWork(doc)) return; // yeni, dokunulmamış çizim. Boşaltılmış model de yazılır
   if (autosaveDue({ dirty: true, dirtySince: cur.dirtySince, lastWrite: cur.lastWrite, minutes: getSysvar('SAVETIME', SAVETIME_DEFAULT) })) writeNow();
 }
 
@@ -80,7 +87,7 @@ registerInit((H) => {
   const D = desktop();
   if (!D || typeof window === 'undefined') return; // tarayıcı: IndexedDB kurtarması (main.js) yeterli
   D.call(NS, 'info', null).then((r) => { S.dir = r?.dir || ''; }).catch(() => {});
-  if (H.modelDoc?.on) onActiveDoc((k, info) => { if (k === 'load' && !info?.switch) { removeCurrent(); cur = fresh(); } }, H);
+  if (H.modelDoc?.on) onActiveDoc((k, info) => { if (k === 'load' && !info?.switch) { cur.closed = true; removeCurrent(); cur = fresh(); } }, H);
   // kayıtta .bak yedeği alınamadı (salt okunur / başka programda açık .bak): çizim kaydedildi, kullanıcı uyarılır
   try {
     D.onExternalChange?.((ev) => {
@@ -144,9 +151,9 @@ async function recover(r) {
     const u8 = got.bytes instanceof Uint8Array ? got.bytes : new Uint8Array(got.bytes);
     const buf = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
     const name = recoveredName(got.name || r.name);
-    await H.openVcad(name, buf, null);
+    if (!(await H.openVcad(name, buf, null))) return;
     const doc = H.modelDoc;
-    if (doc && doc.items?.size && (!registry.fileTabs || H.app.fileName === name)) { // Ü5.9: açılamadıysa önceki sekme "kurtarıldı" sayılmaz
+    if (doc && (!registry.fileTabs || H.app.fileName === name)) { // boş modelde de pafta / pano olabilir
       doc.dirty = true; // kaydedilmemiş sayılır: kapatırken sorulur, yeni .sv$ oturumu başlar
       try { H.app.savePath = null; } catch { /* yok */ }
       toast(t('Kurtarıldı: {name} ({when}). Farklı kaydet ile saklayın{p}.', { name: r.name, when: r.when, p: r.path ? t(' — asıl dosya: {path}', { path: r.path }) : '' }));

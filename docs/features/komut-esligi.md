@@ -4,12 +4,16 @@ Kod: `src/commands/` (`draw.js`, `modify.js`, `corner.js`, `blend.js`, `explode.
 
 Çekirdek çizim, düzenleme ve sorgu komutları AutoCAD'in sorduğu sırayla sorar. Seçenekler, `<varsayılan>` değerler ve hatırlanan ayarlar da AutoCAD'dekiler gibidir.
 
+Bütün 2B komut, takma ad ve değişkenlerin çalıştırılmış durumu: [komut denetimi](../arastirma/2026-12-24-komut-denetimi.md). REVCLOUD, DONUT, SKETCH, VIEW, TIME ve Express araçları: [komut-denetimi.md](komut-denetimi.md).
+
 ## Kullanım
 
 - Seçenekler AutoCAD harfiyle ya da Türkçe karşılığıyla yazılır. Türkçe arayüzde de **AutoCAD harfi her zaman kendi seçeneğini seçer**. Bu yüzden bazı Türkçe seçeneklerin kısaltması ilk harf değildir: PLINE'da `U` Geri al kalsın diye Uzunluk `Z`'dir (`uZunluk`).
 - Kısaltma, istemde büyük yazılan harflerdir. `YArım genişlik` için `YA` yazılır.
 - Enter ya da Boşluk `<…>` içindeki değeri kabul eder.
-- Mesafe ve açı istemlerinde `2,5` bir sayıdır. Bu istemlerde nokta vermek için tıklayın ya da `@dx,dy` yazın.
+- Mesafe ve açı istemlerinde (yarıçap, dönme açısı…) `a,b` ondalık ayırıcısı virgül olan dillerde (Türkçe) sayıdır, ötekilerde AutoCAD'deki gibi noktadır. Türkçede `0,0`, `30.5,40` ve `10,-5` her zaman noktadır; kesin nokta için `#30,40` ya da `@dx,dy` yazın. Virgüllü sayı ilk kez okunduğunda komut satırı bunu bildirir.
+- PLINE iki noktadan sonra **Kapat** sunar. BREAK'te ikinci nokta dairenin üstüne tıklanınca Merkez yakalaması yok sayılır, imlecin yeri alınır.
+- ZOOM ölçeği kesirli yazılabilir: `1/50XP`, `1/2X`. Betikte ve LISP `command` içinde de bütün seçenekler geçerlidir.
 - Çok adımlı komutlarda `U` (Geri al) komuttan çıkmadan son adımı geri alır.
 
 ## Komut tablosu
@@ -35,6 +39,24 @@ Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi v
 | POINT | Specify a point (PDMODE ve PDSIZE bildirilir) | tam |
 | DIVIDE | Select object to divide → Enter the number of segments or [Block] · Block: name → Align block with object? `<Y>` → number of segments | tam |
 | MEASURE | Select object to measure → Specify length of segment or [Block] | tam |
+
+### Komut satırı sürümleri ve özellikler
+
+Kod: `src/ext/klasikcli.js`, `src/ext/propcmds.js`. Sınama: `tests/komut-satiri-surumleri.test.js`. Ayrıca [bloklar](blocks.md), [tarama](hatch3.md), [yazı](text-editor.md), [pafta](pafta.md).
+
+| Komut | AutoCAD istem sırası | Durum |
+|---|---|---|
+| -ARRAY | Select objects → [Rectangular/Polar] `<R>` → rows `<1>` → columns `<1>` → distance between rows or unit cell → distance between columns · polar: center or [Base] → items (Enter: atla) → angle to fill `<360>` → [angle between items] → Rotate? `<Y>` (No: son seçilen nesnenin merkezi, başlangıcı ya da ekleme noktası döner) | tam |
+| SOLID | first → second → third → fourth `<exit>`; Enter: üçgen | tam |
+| COLOR, CECOLOR | 1–255, ByLayer, ByBlock, renk adı, R,G,B, #rrggbb | tam |
+| CHPROP | [Color/LAyer/LType/ltScale/LWeight/Thickness/TRansparency] | kısmi: Material, Plotstyle, Annotative yok |
+| CHANGE | Specify change point or [Properties] | kısmi: değişim noktası yalnız çizgi ve dairede |
+| SETBYLAYER | Select objects → Change ByBlock to ByLayer? `<Y>` | kısmi: Settings yok; blok içine işlemez |
+| SELECT | Select objects (sonraki komutta `P`) | tam |
+| MREDO | Enter number of actions or [All/Last] | tam |
+| OOPS | — (son ERASE ya da -BLOCK nesneleri, aradaki işlemler korunarak döner) | tam |
+
+Nesne seçtiren tekil istemlerde (PEDIT, DIVIDE, BREAK…) `L` son çizilen nesneyi seçer.
 
 ### Düzenleme
 
@@ -62,6 +84,8 @@ Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi v
 | JOIN | Select source object or multiple objects → Select objects to join (yay ve elips yayı kaynakta [cLose]) | tam |
 | EXPLODE | Select objects | tam |
 | PEDIT | Select polyline or [Multiple] → (turn it into one? `<Y>`) → [Close(Open)/Join/Width/Edit vertex/Fit/Spline/Decurve/Ltype gen/Reverse/Undo] · Multiple'da [Close/Open/Join/Width/Fit/Spline/Decurve/Ltype gen/Reverse/Undo], Join: fuzz distance or [Jointype] `<0>` · köşede [Next/Previous/Break/Insert/Move/Regen/Straighten/Tangent/Width/eXit] | kısmi |
+| SPLINEDIT | Select spline → [Close(Open)/Join/Fit data/Edit vertex/convert to Polyline/Reverse/Undo/eXit] · Fit data: [Add/Close(Open)/Delete/Move/Purge/Tangents/eXit] · Edit vertex: [Add/Delete/Elevate order/Move/Weight/eXit] | kısmi (Kink, toLerance yok) |
+| OOPS | — | tam |
 | LENGTHEN | Select an object to measure or [DElta/Percent/Total/DYnamic] `<Total>` → Select an object to change or [Undo] · DElta ve Total'de [Angle] | tam |
 | ALIGN | Select objects → first source/destination → second source/destination → third source point `<continue>` → Scale objects? `<No>` | kısmi |
 | ERASE | Select objects | tam |
@@ -94,18 +118,20 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 
 ## Farklar ve eksikler
 
+- **Ölçü komutları ve yazılan koordinatlar.** Ayrı belgelerde: [olcu-komutlari.md](olcu-komutlari.md), [koordinat-girisi.md](koordinat-girisi.md).
 - **PLINE, PEDIT genişliği.** Parça başına değişen genişlik ekranda çizilir ve `.vcad`'de saklanır. JOIN, BREAK, TRIM, FILLET, CHAMFER ve REVERSE genişlikleri korur; kesilen parçada genişlik orantılı bölünür. Birleşen polyline'ların hepsi aynı sabit genişlikteyse çizgi ve yaylar da o genişliği alır, değilse 0 kalır. DXF yazıcısı yalnız sabit genişliği yazar; değişen genişlik DXF'e aktarılmaz.
 - **RECTANG.** Area'da uzunluk ya da genişlik girilince dikdörtgen hemen çizilir: ilk köşeden +X/+Y yönünde, döndürme açısı varsa döndürülmüş eksenlerde. Köşe noktasını yalnız Dimensions sorar.
 - **ELLIPSE.** [Isocircle] yok. Yazılan yay açıları ilk gösterilen eksen ucundan ölçülür. Bu başlangıç yönü AutoCAD'le karşılaştırılmadı; nokta gösterilirse fark olmaz.
 - **SPLINE.** Teğet verilmeyen uçlar doğal uçtur (ikinci türev sıfır). AutoCAD uçta çok az farklı bir eğri çizebilir. toLerance, eğriyi tolerans içinde tutarak gereksiz ara noktaları atar.
 - **TRIM, EXTEND.** PROJMODE saklanır ama 2B çizimde etkisizdir. İki kipte de öteki kipin seçenekleri istemde görünmese de yazılabilir (Hızlı'da `F` Çit ve `E` kenar uzantısı).
 - **FILLET, CHAMFER, LENGTHEN, JOIN, BLEND, EXPLODE.** Kurallar ve sınırlamalar: [duzenleme-secenekleri.md](duzenleme-secenekleri.md).
-- **MIRROR.** MIRRTEXT 1 (aynadaki gibi ters yazı) desteklenmez. Değer saklanır, komut uyarır ve yazı okunur kalır.
+- **MIRROR.** MIRRTEXT 0 ve 1 desteklenir: [duzenleme-secenekleri.md](duzenleme-secenekleri.md) ("Aynada yazı").
+
 - **ARRAY.** Yol ve polar diziler ayrı nesnelerdir; ilişkili dizi yalnız dikdörtgendir. Levels, Z direction, Axis of rotation ve Expression yok. ARRAYPATH yolun tıklanan uca yakın ucundan başlar. Eski diyalog ARRAYRECTDLG komutunda ve Araçlar menüsündedir.
 - **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
 - **PEDIT.** 3B polyline ve ağ düzenlenmez. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.
 - **ALIGN.** Üçüncü nokta çifti yalnız 3B'de anlamlıdır; istem sorulur, nokta kabul edilmez.
-- **Seçim istemi.** Select objects isteminde W/C/F/ALL/P/L/R/A/U seçenekleri henüz yok (planda ayrı birim).
+- **Seçim istemi.** Select objects isteminin seçenekleri (W, C, F, WP, CP, ALL, P, L, R, A, U) için bkz. [secim.md](secim.md).
 - **Eylem kaydedici.** ESNET ve PEDIT önceden seçili nesnelerle başlatılırsa makro seçimi kaydetmez. Kayıtta önce komutu yazıp sonra seçin.
 
 ## Eski VoltCAD yazımları

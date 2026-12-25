@@ -1,0 +1,45 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "Das Feld darf nicht leer sein: Wert eingeben (0 ist zulässig). Der bisherige Wert wurde beibehalten.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "Startnummer eingeben (0 ist zulässig)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "Die Objekte dieser Zeile wurden in der Zeichnung nicht gefunden oder sind nicht messbar — Menge nicht geändert",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "Kein Wert eingegeben: Winkel der Anordnung (0 ist zulässig)",
+  "Değer girilmedi: {alanlar}": "Kein Wert eingegeben: {alanlar}",
+  "Eksik ölçüm": "Unvollständige Messung",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NICHT GEPRÜFT — Werte in die leeren Felder eingeben (0 ist zulässig)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Kein Objekt der Auswahl ist mit dieser Messart messbar — keine Zeile hinzugefügt",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Gesamtverlustleistung nicht eingegeben: P [W] eingeben (0 ist zulässig)",
+  "Yine de yaz": "Trotzdem schreiben",
+  "denetlenen öğe yok": "keine Elemente geprüft",
+  "genişlik": "Breite",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: Wert eingeben (ein leeres Limit bedeutet nicht „unbegrenzt“)",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "Benutzerdefinierte Papiergröße fehlt oder liegt außerhalb des Bereichs: {alanlar} ({min}–{max} mm)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "Leistung oder Anzahl fehlt in {n} zusätzlichen Verlustzeile: Verlust ist nur eine Untergrenze",
+    "other": "Leistung oder Anzahl fehlt in {n} zusätzlichen Verlustzeilen: Verlust ist nur eine Untergrenze"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "{n} Objekt konnte nicht gemessen werden oder wurde in der Zeichnung nicht gefunden und ist nicht in der Summe enthalten. Menge trotzdem als {qty} schreiben?",
+    "other": "{n} Objekte konnten nicht gemessen werden oder wurden in der Zeichnung nicht gefunden und sind nicht in der Summe enthalten. Menge trotzdem als {qty} schreiben?"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "{n} Bemaßung nicht geprüft: Der Standard enthält keine Bemaßungsstil-Definition",
+    "other": "{n} Bemaßungen nicht geprüft: Der Standard enthält keine Bemaßungsstil-Definition"
+  },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Verteiler- und Berechnungsdaten werden nicht in die DXF-/DWG-Datei geschrieben; sie werden nur auf diesem Computer gespeichert und erscheinen beim erneuten Öffnen dieser Datei. Wenn Sie die Datei verschieben oder weitergeben, speichern Sie die Zeichnung als .vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Ohne geöffnete Zeichnung eingegebene Verteilerdaten wurden in die neue Zeichnung übernommen. Speichern Sie die Zeichnung als .vcad, um sie zu behalten.",
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Das Verteilerprojekt konnte auf diesem Gerät nicht gespeichert werden (Speicher voll). Speichern Sie die Zeichnung als .vcad, damit es nicht verloren geht.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Der Verteiler „{name}“ ist nicht im Projekt; der dafür angeforderte Abschnitt konnte nicht geschrieben werden",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "Der Verteiler enthält nur Reservestromkreise: kein Stromkreis wurde geprüft",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Prüfung: nicht durchgeführt (nur Reservestromkreise)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Verteiler ohne Stromkreisprüfung, weil sie nur Reservestromkreise enthalten: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — Spezifikationen bestanden: {nP}, nicht bestanden: {nF}, übersprungen: {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "{n} Objekt konnte nicht gemessen werden",
+    "other": "{n} Objekte konnten nicht gemessen werden"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "{n} ausgewähltes Objekt konnte nicht gemessen werden; gemessene Länge {m} m, gespeicherte Länge {L} m. Trotzdem ersetzen?",
+    "other": "{n} ausgewählte Objekte konnten nicht gemessen werden; gemessene Länge {m} m, gespeicherte Länge {L} m. Trotzdem ersetzen?"
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: Die Spektrumtabelle ist leer. Geben Sie die Ih/I1-Werte ein; erzeugt die Last keine Oberschwingungen, geben Sie für h = 3 den Wert 0 ein."
+}

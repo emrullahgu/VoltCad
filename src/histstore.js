@@ -8,6 +8,8 @@
 // Anahtarlar dizedir; değerler yapılandırılmış kopyalanabilir olmalıdır (IndexedDB kuralı).
 
 import { t } from './i18n.js';
+import { decompressLimited } from './inflatesafe.js';
+import { needStorage } from './storageready.js';
 
 export const HISTORY_DB = 'voltcad-history';
 export const HISTORY_DB_VERSION = 1;
@@ -38,7 +40,7 @@ export function idbStore(idb = globalThis.indexedDB, name = HISTORY_DB) {
   let dbp = null;
   const open = () => {
     if (dbp) return dbp;
-    dbp = new Promise((res, rej) => {
+    dbp = needStorage().then(() => new Promise((res, rej) => {
       try {
         if (!idb) throw new Error(t('IndexedDB kullanılamıyor'));
         const r = idb.open(name, HISTORY_DB_VERSION);
@@ -47,7 +49,7 @@ export function idbStore(idb = globalThis.indexedDB, name = HISTORY_DB) {
         r.onerror = () => rej(r.error);
         r.onblocked = () => rej(new Error(t('Geçmiş veritabanı başka bir sekmede kilitli')));
       } catch (e) { rej(e); }
-    });
+    }));
     dbp.catch(() => { dbp = null; });
     return dbp;
   };
@@ -112,7 +114,7 @@ export async function decodeText(rec) {
   if (rec.enc === 'gzip') {
     if (!canGzip()) throw new Error(t('Bu ortamda gzip açılamıyor (DecompressionStream yok)'));
     const bytes = rec.data instanceof Uint8Array ? rec.data : new Uint8Array(rec.data);
-    return new TextDecoder().decode(await streamBytes(bytes, globalThis.DecompressionStream));
+    return new TextDecoder().decode(await decompressLimited(bytes, 'gzip'));
   }
   throw new Error(`Bilinmeyen kodlama: ${rec.enc}`);
 }

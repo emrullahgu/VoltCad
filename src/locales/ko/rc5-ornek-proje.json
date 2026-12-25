@@ -1,0 +1,5 @@
+{
+  "Örnek proje": "샘플 프로젝트",
+  "Örnek proje açılamadı: {msg}": "샘플 프로젝트를 열 수 없습니다: {msg}",
+  "Örnek projenin bir kopyası açıldı. Kaydederken yeni dosya adı sorulur; örnek değişmez.": "샘플 프로젝트의 복사본을 열었습니다. 저장할 때 새 파일 이름을 묻습니다. 원본 샘플은 변경되지 않습니다."
+}

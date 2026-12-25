@@ -2,9 +2,11 @@
 // (CIE 117 formülü, Guth konum indeksi); UGRTABLO — armatür tipinin CIE 190 tablo yöntemiyle UGR tablosu ve ortalama
 // parıltı (luminans) sınır tablosu, CSV dışa aktarma; elektrik hesap raporunda "Ek hesaplar" bölümü.
 // Hesap kodu: src/light/glare.js (saf). Armatür tipleri FOTOMETRİ kitaplığından (extData('photometry')) okunur.
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, getHost, extData, ugrBackground } from '../ext-api.js';
+import { flatToWorld } from '../geometry.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, getHost, extData, extOpen, ugrBackground } from '../ext-api.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { prepareScene, resolveInstances } from '../light/illum.js';
+import { axisWarning } from '../light/axischeck.js';
 import { typesFromLibrary, unpackText } from '../light/phfile.js';
 import {
   ugrSweep, backgroundLuminance, ugrTable, luminanceTable, ugrTableCsv, luminanceTableCsv, ldtLuminousHeights, luminousGeometry, fmtUgr, UGR_REFL, UGR_ROOMS,
@@ -14,6 +16,7 @@ import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'ugr';
@@ -51,8 +54,7 @@ function library() {
 const isClosedPoly = (e) => (e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D') && (e.flag & 1) && (e.vertices?.length || 0) >= 3;
 function ringOf(e) {
   const r = bulgePts(e.vertices, true);
-  if (e.extrusionDirection?.z < -0.5) for (let i = 0; i < r.length; i += 2) r[i] = -r[i];
-  return r;
+  return flatToWorld(e, r);
 }
 const isLumSymbol = (name) => symbolInfo(name)?.cat === 'aydinlatma';
 function hasLumSymbol(blocks, name, depth = 0, seen = new Set()) {
@@ -128,7 +130,8 @@ function computePoint(P, ids, ring, eyes) {
   const noArea = types.filter((T) => R.byType.has(T.id)).filter((T) => { const g = luminousGeometry(T); return !(g.L > 0 || g.W > 0 || g.D > 0); });
   if (noArea.length) throw new Error(t('Işık yayan alan boyutu bilinmeyen tip: {v} — FOTOMETRİ tip tablosunda ışık yayan alanı (C0 × C90, m) girin', { v: noArea.map((T) => T.id).join(', ') }));
   // oda kutusu (m)
-  const warnings = [...R.issues.slice(0, 3)];
+  const axis = axisWarning(lums, R.instances, blocks, +PP.c0 || 0);
+  const warnings = [...(axis ? [axis] : []), ...R.issues.slice(0, 3)];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, ringM = null;
   if (ring) {
     ringM = ring.map((v) => v * toM);
@@ -199,7 +202,7 @@ function openPointDialog() {
           h('td', { style: 'font-size:11px' }, E.rows.map((r) => `${fmt(r.az, 0)}°: ${fmtUgr(r.UGR)}`).join(' · '))));
         out.replaceChildren(
           h('div', {}, t('{nLum} armatür ({used}); tavan {zC} m; göz {v} m', { nLum: last.nLum, used: last.used.join(', '), zC: fmt(last.room.zC, 2), v: fmt(+P.eyeH, 2) })),
-          last.bg ? h('div', { class: 'muted' }, t('Kutu oda {x1} × {y1} × {zC} m: doğrudan akı zemin/duvar/tavan {v} lm; E_ind,duvar {Eind} lx → Lb {Lb} cd/m² (yaklaşık)', { x1: fmt(last.room.x1 - last.room.x0, 2), y1: fmt(last.room.y1 - last.room.y0, 2), zC: fmt(last.room.zC, 2), v: last.bg.split.flux.map((v) => fmt(v, 0)).join(' / '), Eind: fmt(last.bg.Eind, 1), Lb: fmt(last.bg.Lb, 1) })) : null,
+          last.bg ? h('div', { class: 'muted' }, t('Kutu oda {x1} × {y1} × {zC} m: doğrudan akı zemin/duvar/tavan {v} lm; E_ind,duvar {Eind} lx → Lb {Lb} cd/m² (yaklaşık)', { x1: fmt(last.room.x1 - last.room.x0, 2), y1: fmt(last.room.y1 - last.room.y0, 2), zC: fmt(last.room.zC, 2), v: last.bg.split.flux.map((v) => fmt(v, 0)).join(' / '), Eind: fmt(last.bg.Eind, 1), Lb: fmt(last.bg.Lb, 1) })) : '',
           h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, h('th', {}, '#'), h('th', {}, t('UGR maks.')), h('th', {}, t('Yön')), h('th', {}, 'Lb cd/m²'), h('th', {}, t('Lb kaynağı')), h('th', {}, t('Yönlere göre'))), ...rows),
           ...last.warnings.slice(0, 6).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
         return true;
@@ -220,7 +223,7 @@ function openPointDialog() {
       doc.addEntities(t('UGR noktası: {name}', { name: P.name || '' }), ents);
       H.renderLayers();
       const run = {
-        name: P.name || 'UGR', date: new Date().toISOString().slice(0, 10), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
+        name: P.name || 'UGR', date: todayIso(), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
         sweep: `${+P.from}–${+P.to}°/${+P.step}°`, eyes: last.eyes.map((E) => ({ x: E.x, y: E.y, UGR: Number.isFinite(E.max.UGR) ? E.max.UGR : null, az: E.max.az, Lb: E.Lb, LbSrc: E.LbSrc })),
       };
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
@@ -248,7 +251,7 @@ registerMenuItem({ label: t('UGR tablosu (CIE 190) ve armatür parıltı tablosu
 const REFL_HEAD = UGR_REFL.map((r) => r.map((v) => Math.round(v * 100)).join('/'));
 function openTableDialog() {
   const H = getHost(), { h, fmt } = H;
-  const S = store(), c = S.tcalc;
+  const S = extOpen([KEY], store), c = S.tcalc;
   let tab = null, lt = null, T = null;
   H.openDlg((f, resolve, close) => {
     const out = h('div', {});
@@ -298,7 +301,7 @@ function openTableDialog() {
     const fileBase = () => `UGR_${String(T?.id || 'tip').replace(/[^\w-]+/g, '_')}`;
     const keep = () => {
       if (!tab || !T) return;
-      const rec = { typeId: T.id, name: T.ph.info?.lumName || T.file, file: T.file, date: new Date().toISOString().slice(0, 10), axis: tab.axis, cross: tab.cross, end: tab.end, correction: tab.correction, actual: tab.actual, fluxKind: tab.fluxKind, Lmax65: lt ? lt.max : null, limit: lt?.limit ?? null, over: lt?.over ?? 0 };
+      const rec = { typeId: T.id, name: T.ph.info?.lumName || T.file, file: T.file, date: todayIso(), axis: tab.axis, cross: tab.cross, end: tab.end, correction: tab.correction, actual: tab.actual, fluxKind: tab.fluxKind, Lmax65: lt ? lt.max : null, limit: lt?.limit ?? null, over: lt?.over ?? 0 };
       S.tables = S.tables.filter((x) => x.typeId !== rec.typeId).concat(rec);
       save();
       H.toast(t('UGR tablosu ({id}) rapora kaydedildi', { id: T.id }));
@@ -317,7 +320,7 @@ function openTableDialog() {
 registerReportSection((D, ctx) => {
   const S = store();
   if (!S.runs.length && !S.tables.length) return;
-  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   D.heading(tOut('Rahatsız edici kamaşma — UGR (CIE 117)'), 2);
   D.para(tOut('UGR = 8 · log10[(0,25 / Lb) · Σ L² · ω / p²]; L = I / A_p ortalama parıltı, ω = A_p / r² katı açı, p Guth konum indeksi, Lb = E_ind / π arka plan parıltısı. Tablo yöntemi: CIE 117 / CIE 190 standart odaları, S = 0,25H, 1000 lm normalize; başka akıda UGR + 8·log10(Φ/1000).'), 9);
   if (S.runs.length) {
@@ -326,7 +329,7 @@ registerReportSection((D, ctx) => {
     D.table([{ t: tOut('Ad'), w: 12 }, { t: tOut('Armatür'), w: 14 }, { t: tOut('Nokta'), w: 6, align: 'right' }, { t: tOut('UGR maks'), w: 8, align: 'right' }, { t: tOut('Yön'), w: 6, align: 'right' }, { t: 'Lb cd/m²', w: 8, align: 'right' }, { t: tOut('Lb kaynağı'), w: 16 }, { t: tOut('Göz / tarama / ρ'), w: 30 }], rows, { pt: 7.5 });
   }
   for (const tt of S.tables) {
-    D.para(tOut('UGR tablosu — {typeId}: {name} ({file}); 1000 lm normalize, bu tip için düzeltme {v}{correction} (Φ {actual} lm){v1}', { typeId: tt.typeId, name: tt.name, file: tt.file, v: tt.correction >= 0 ? '+' : '', correction: f(tt.correction, 2), actual: f(tt.actual, 0), v1: tt.Lmax65 != null ? tOut('; γ ≥ 65° en büyük parıltı {Lmax65} cd/m²{v}', { Lmax65: f(tt.Lmax65, 0), v: tt.limit ? tOut(' (sınır {limit}: {v})', { limit: f(tt.limit, 0), v: tt.over ? tOut('aşılıyor') : 'uygun' }) : '' }) : '' }), 9);
+    D.para(tOut('UGR tablosu — {typeId}: {name} ({file}); 1000 lm normalize, bu tip için düzeltme {v}{correction} (Φ {actual} lm){v1}', { typeId: tt.typeId, name: tt.name, file: tt.file, v: tt.correction >= 0 ? '+' : '', correction: f(tt.correction, 2), actual: f(tt.actual, 0), v1: tt.Lmax65 != null ? tOut('; γ ≥ 65° en büyük parıltı {Lmax65} cd/m²{v}', { Lmax65: f(tt.Lmax65, 0), v: tt.limit ? tOut(' (sınır {limit}: {v})', { limit: f(tt.limit, 0), v: tt.over ? tOut('aşılıyor') : tOut('uygun') }) : '' }) : '' }), 9);
     D.table([{ t: 'X × Y', w: 10 }, ...REFL_HEAD.map((x) => ({ t: tOut('en {x}', { x }), w: 9, align: 'right' })), ...REFL_HEAD.map((x) => ({ t: tOut('boy {x}', { x }), w: 9, align: 'right' }))],
       [[4, 2], [4, 4], [4, 8], [8, 4], [8, 8], [8, 12], [12, 8]].map((rm) => {
         const i = UGR_ROOMS.findIndex((q) => q[0] === rm[0] && q[1] === rm[1]);

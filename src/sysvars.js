@@ -66,6 +66,7 @@ export function normalizeTyped(e, v) {
 /** Kullanıcıya gösterilecek değer metni (Türkçe ondalık virgül) */
 export function formatSysvar(e, v = e?.value) {
   if (v == null) return '';
+  if (e?.format) return e.format(v);
   const n = (x) => (+(+x).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6, useGrouping: false });
   if (Array.isArray(v)) return v.map(n).join('; ');
   if (e?.type === 'string' || typeof v === 'string') return `"${v}"`;
@@ -148,11 +149,12 @@ export class SysvarTable {
     const e = this.entry(n);
     const c = ctx || this.ctx || {};
     const old = this.get(e.name, c);
-    if (e.set) e.set(val, c, e);
+    if (e.set) e.set(val, c, e, source);
     e.value = val; // erişimcili kayıtta yedek değer
     try { e.onChange?.(val); } catch { /* yok say */ }
     if (e.scope === 'registry' && !e.get) this.saveRegistry();
     const now = e.get ? this.get(e.name, c) : val;
+    if ((e.marksDirty || savedWithDrawing(e)) && source !== 'load' && !same(old, now)) { const d = docOf(c), m = d?._model || d; if (m) m.dirty = true; } // çizimle saklanan değer: çizim kaydedilmemiş sayılır
     if (!silent && !same(old, now)) this.emit({ type: 'change', name: e.name, old, value: now, source });
     return val;
   }
@@ -234,6 +236,9 @@ export class SysvarTable {
   }
 }
 
+/** Değeri .vcad'e / DXF'e yazılan değişken mi (src/ext/actrec.js kayıt kancasıyla aynı ölçüt; belge alanı ya da geçerli katman gibi yazılan yerleşikler ayrıca marksDirty) */
+export const savedWithDrawing = (e) => e.scope === 'drawing' && !e.transient && !!(e.dxf || !e.builtin);
+
 /** Uygulamanın tek sistem değişkeni tablosu */
 export const SYSVARS = new SysvarTable();
 
@@ -249,7 +254,7 @@ const dateNum = (t = new Date()) => +`${t.getFullYear()}${String(t.getMonth() + 
 const docVar = (k, desc, scope = 'drawing') => ({
   type: DOC_VARS[k].type, scope, desc,
   get: (c) => { const d = docOf(c); return d ? DOC_VARS[k].get(d) : undefined; },
-  set: (v, c) => { const d = docOf(c); if (d) { DOC_VARS[k].set(d, v); request(c); } },
+  set: (v, c) => { const d = docOf(c); if (d) { const m = d._model || d; for (const q of new Set([m, d, ...(m.layouts || []).map((L) => L._doc).filter(Boolean)])) DOC_VARS[k].set(q, v); request(c); } }, // pafta açıkken de çizimin değeridir: model ve pafta belgeleri birlikte
   normalize: (v) => DOC_VARS[k].normalize(toNumber(v)),
 });
 
@@ -264,13 +269,13 @@ const headerVar = (k, type) => ({
 
 export const BUILTIN_SYSVARS = {
   CLAYER: {
-    type: 'string', scope: 'drawing', desc: t('Geçerli katman'),
+    type: 'string', scope: 'drawing', marksDirty: true, desc: t('Geçerli katman'),
     get: (c) => c.editor?.currentLayer,
-    set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error(t('katman yok: {name}', { name: v })); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
+    set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error(t('katman yok: {name}', { name: v })); if (v.includes('|')) throw new Error(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: v })); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
     normalize: (v) => { const s = String(v ?? ''); if (!s) throw new Error(t('CLAYER: katman adı boş olamaz')); return s; },
   },
   CECOLOR: {
-    type: 'string', scope: 'drawing', desc: t('Yeni nesne rengi (BYLAYER, BYBLOCK ya da ACI 1–255)'),
+    type: 'string', scope: 'drawing', marksDirty: true, desc: t('Yeni nesne rengi (BYLAYER, BYBLOCK ya da ACI 1–255)'),
     get: (c) => { const n = c.editor?.currentColor; if (n == null) return undefined; return n === 256 ? 'BYLAYER' : n === 0 ? 'BYBLOCK' : String(n); },
     set: (v, c) => { if (c.editor) c.editor.currentColor = /bylayer/i.test(v) ? 256 : /byblock/i.test(v) ? 0 : Number(v); },
     normalize: (v) => { const s = String(typeof v === 'bigint' ? Number(v) : v ?? '').trim(); if (/^(bylayer|byblock)$/i.test(s)) return s.toUpperCase(); const n = Number(s); if (!(Number.isInteger(n) && n >= 0 && n <= 256)) throw new Error(t('CECOLOR: BYLAYER, BYBLOCK ya da 1–255')); return String(n); },
@@ -389,9 +394,9 @@ export const BUILTIN_SYSVARS = {
     type: 'int', scope: 'registry', init: 250, min: 100, max: 10000,
     desc: t('Süreye bağlı sağ tıkta menü için basılı tutma süresi (ms)'),
   },
-  INSUNITS: docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')),
-  LTSCALE: docVar('LTSCALE', t('Genel çizgi tipi ölçeği')),
-  PSLTSCALE: docVar('PSLTSCALE', t('Pafta pencerelerinde çizgi tipi ölçeği (0/1)')),
+  INSUNITS: { ...docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')), marksDirty: true },
+  LTSCALE: { ...docVar('LTSCALE', t('Genel çizgi tipi ölçeği')), marksDirty: true },
+  PSLTSCALE: { ...docVar('PSLTSCALE', t('Pafta pencerelerinde çizgi tipi ölçeği (0/1)')), marksDirty: true },
   DWGNAME: { type: 'string', readOnly: true, desc: t('Çizim dosyasının adı'), get: (c) => c.app?.fileName || 'Çizim.dxf' },
   DWGPREFIX: { type: 'string', readOnly: true, desc: t('Çizimin klasörü (tarayıcıda boş)'), get: () => '' },
   ACADVER: { type: 'string', readOnly: true, desc: t('Uygulama sürümü'), get: () => 'VoltCAD' },
@@ -402,8 +407,8 @@ export const BUILTIN_SYSVARS = {
   VIEWCTR: { type: 'point', readOnly: true, desc: t('Görünüm merkezi'), get: (c) => { const v = c.app?.renderer?.view; return v ? [v.cx, v.cy, 0] : undefined; } },
   LASTPOINT: {
     type: 'point', desc: t('Son girilen nokta'), init: [0, 0, 0],
-    get: (c) => c.lastPoint || undefined,
-    set: (v, c) => { if (c && typeof c === 'object') c.lastPoint = v; },
+    get: (c) => { const p = c.lastPoint || c.editor?.lastPoint; return p ? [p[0], p[1], p[2] || 0] : undefined; },
+    set: (v, c) => { if (!c || typeof c !== 'object') return; c.lastPoint = v; if (c.editor) c.editor.lastPoint = v; },
   },
 };
 for (let i = 1; i <= 5; i++) {
@@ -517,6 +522,8 @@ export function dxfHeaderPairs(table = SYSVARS, ctx = null) {
     if (!e.dxf || e.scope !== 'drawing') continue;
     const v = table.get(e.name, ctx);
     if (v == null) continue;
+    if (e.dxfPair) { out.push([`$${e.name}`, [e.dxfPair(v)]]); continue; }
+    if (e.type === 'point') { out.push([`$${e.name}`, v.slice(0, 3).map((x, i) => [10 + i * 10, Number.isInteger(x) ? x.toFixed(1) : String(x)])]); continue; } // $INSBASE
     out.push([`$${e.name}`, [[e.type === 'int' ? 70 : 40, e.type === 'int' ? String(Math.round(Number(v))) : (Number.isInteger(v) ? Number(v).toFixed(1) : String(v))]]]);
   }
   return out;

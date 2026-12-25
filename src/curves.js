@@ -3,6 +3,8 @@
 // öteleme (fit noktalı SPLINE olarak).
 
 import { tameAngle } from './angle.js'; // Ü7
+import { ellipseAxes, isTilted } from './ocs.js';
+import { checkSplineDegree } from './drawinglimits.js';
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
 
@@ -29,6 +31,7 @@ function catmullToNurbs(fp, closed) {
 export function nurbsOf(e) {
   if (e.controlPoints?.length >= 2) {
     const deg = e.degree || 3, n = e.controlPoints.length;
+    checkSplineDegree(deg);
     const knots = e.knots?.length === n + deg + 1 ? [...e.knots] : uniformKnots(n, deg);
     const w = e.weights?.length === n ? [...e.weights] : e.controlPoints.map((p) => p.weight ?? 1);
     return { deg, ctrl: e.controlPoints.map((p) => ({ x: p.x, y: p.y, z: p.z || 0 })), knots, w };
@@ -90,12 +93,10 @@ export function subNurbs(N, ua, ub) {
  */
 export function curveOf(e) {
   if (e.type === 'ELLIPSE') {
-    const c = e.center, M = e.majorAxisEndPoint, r = e.axisRatio;
-    const flip = e.extrusionDirection?.z < -0.5;
-    const s = flip ? -1 : 1;
-    const ev = (t) => [c.x + M.x * Math.cos(t) - s * r * M.y * Math.sin(t), c.y + M.y * Math.cos(t) + s * r * M.x * Math.sin(t)];
+    const c = e.center, { U, V } = ellipseAxes(e); // eğik düzlemde izdüşüm (çizimle aynı)
+    const ev = (t) => [c.x + U[0] * Math.cos(t) + V[0] * Math.sin(t), c.y + U[1] * Math.cos(t) + V[1] * Math.sin(t)];
     let t0 = tameAngle(e.startAngle ?? 0), t1 = tameAngle(e.endAngle ?? TAU);
-    while (t1 <= t0 + 1e-12) t1 += TAU;
+    while (t1 <= t0 + 1e-9) t1 += TAU; // çizimle aynı sınır (geometry.js ellipsePts)
     const full = t1 - t0 >= TAU - 1e-9;
     return { t0, t1, ev, closed: full, periodic: full, make: (ta, tb) => ({ ...e, startAngle: norm(ta), endAngle: norm(tb) === norm(ta) ? norm(ta) + TAU : norm(tb), handle: undefined }) };
   }
@@ -114,14 +115,18 @@ export function curveOf(e) {
 
 /** Eğri üzerinde (x,y)'ye en yakın parametre */
 export function nearestParam(C, x, y, n = 400) {
-  let best = C.t0, bd = Infinity;
-  for (let i = 0; i <= n; i++) { const t = C.t0 + ((C.t1 - C.t0) * i) / n, p = C.ev(t), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = t; } }
-  // altın oran ile iyileştir
-  let a = Math.max(C.t0, best - (C.t1 - C.t0) / n), b = Math.min(C.t1, best + (C.t1 - C.t0) / n);
-  const f = (t) => { const p = C.ev(t); return Math.hypot(p[0] - x, p[1] - y); };
-  for (let k = 0; k < 60; k++) { const m1 = a + (b - a) * 0.382, m2 = a + (b - a) * 0.618; if (f(m1) < f(m2)) b = m2; else a = m1; }
-  const t = (a + b) / 2;
-  return { t, d: f(t) };
+  const at = (i) => C.t0 + ((C.t1 - C.t0) * i) / n, f = (t) => { const p = C.ev(t); return Math.hypot(p[0] - x, p[1] - y); };
+  const D = Array.from({ length: n + 1 }, (_, i) => f(at(i)));
+  // en iyi üç yerel en küçük altın oranla iyileştirilir: eğrinin kendini kestiği yerde örnek uzaklığı yanlış kolu seçtirebilir
+  const low = D.map((d, i) => i).filter((i) => !(D[i - 1] < D[i]) && !(D[i + 1] < D[i])).sort((i, j) => D[i] - D[j]).slice(0, 3);
+  let best = { t: C.t0, d: Infinity };
+  for (const i of low) {
+    let a = at(Math.max(0, i - 1)), b = at(Math.min(n, i + 1));
+    for (let k = 0; k < 60; k++) { const m1 = a + (b - a) * 0.382, m2 = a + (b - a) * 0.618; if (f(m1) < f(m2)) b = m2; else a = m1; }
+    const t = (a + b) / 2, d = f(t);
+    if (d < best.d) best = { t, d };
+  }
+  return best;
 }
 
 /** Eğrinin doğru parçalarıyla kesişim parametreleri */
@@ -149,8 +154,9 @@ export function intersectCurveSegs(C, segs, n = 512) {
   return out;
 }
 
-/** Öteleme: d mesafesinde (sx,sy) tarafına, fit noktalı SPLINE */
+/** Öteleme: d mesafesinde (sx,sy) tarafına, fit noktalı SPLINE. Eğik düzlemdeki elipste null (izdüşümün ötelemesi ötelemenin izdüşümü değildir) */
 export function offsetCurve(e, C, d, sx, sy) {
+  if (e.type === 'ELLIPSE' && isTilted(e.extrusionDirection)) return null;
   const n = Math.max(48, Math.min(400, Math.round((C.t1 - C.t0) / TAU * 96) || 96));
   const h = (C.t1 - C.t0) * 1e-6;
   const nrm = (t) => { const a = C.ev(C.periodic ? t - h : Math.max(C.t0, t - h)), b = C.ev(C.periodic ? t + h : Math.min(C.t1, t + h)); const tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1; return [-ty / L, tx / L]; };

@@ -11,7 +11,10 @@
 //   açısal zincir: merkez c, ok yayı yarıçapı R; taban modunda Rₖ = R₀ + k·DIMDLI, yön (CCW/CW) taban ölçüsünden alınır
 // Kaynak notu: ölçü noktası kabulleri DXF başvurusu (Autodesk, DIMENSION grup kodları 10/13/14/15/50) ve
 // ezdxf `render/dim_linear.py` (MIT) belgelendirmesindeki tanımlarla aynıdır; kod alınmamıştır, burada yazılmıştır.
+import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from './ocs.js';
 import { t } from './i18n.js';
+import { dimString } from './dim/format.js';
+import { rawMeasure, isAngularDim } from './dim/measure.js';
 
 export const TAU = Math.PI * 2;
 /** AutoCAD varsayılanı: DIMDLI 3,75 / DIMTXT 2,5 = 1,5 */
@@ -29,8 +32,9 @@ const angOf = (c, p) => Math.atan2(p[1] - c[1], p[0] - c[0]);
 const EPS = 1e-9;
 
 /** Ölçüye taşınan stil alanları (DIMSTYLE karşılıkları) — DIMCONTINUEMODE=1 gibi taban ölçüsünden kopyalanır */
-export const STYLE_KEYS = ['layer', 'colorIndex', 'lineType', 'lineweight', 'styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix'];
+export const STYLE_KEYS = ['layer', 'colorIndex', 'lineType', 'lineweight', 'styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_dimGap', '_dv'];
 
+const OPTIONAL = new Set(['_dimExo', '_dimExe', '_dimGap', '_dv']);
 /** Taban ölçüsünün stil özellikleri; VoltCAD dışı (DWG'den gelen) ölçüde geçerli stil + taban katmanı/rengi */
 export function styleOf(e, cur = {}) {
   if (!e) return { ...cur };
@@ -41,7 +45,7 @@ export function styleOf(e, cur = {}) {
     return o;
   }
   const o = { ...cur };
-  for (const k of STYLE_KEYS) if (e[k] !== undefined) o[k] = e[k];
+  for (const k of STYLE_KEYS) if (e[k] !== undefined) o[k] = structuredClone(e[k]); else if (OPTIONAL.has(k)) delete o[k]; // taban ölçüsünde yoksa geçerli stilinki de karışmaz
   return o;
 }
 
@@ -179,22 +183,29 @@ export function angularLinesDim(l1, l2, loc, opts = {}) {
 }
 
 /** Koordinat ölçüsü: axis 'X' (X değeri, kılavuz düşey) | 'Y'; leader: kılavuz ucu */
-export function ordinateDim(feature, leader, origin, axis, { props = {}, text = '' } = {}) {
-  return { type: 'DIMENSION', _native: true, _kind: 'ord', _axis: axis === 'Y' ? 'Y' : 'X', ...props, text: text || '', basePoint: P(origin || [0, 0]), firstPoint: P(feature), textPoint: P(leader) };
+export function ordinateDim(feature, leader, origin, axis, { props = {}, text = '', ang = 0 } = {}) {
+  return { type: 'DIMENSION', _native: true, _kind: 'ord', _axis: axis === 'Y' ? 'Y' : 'X', ...props, text: text || '', basePoint: P(origin || [0, 0]), firstPoint: P(feature), textPoint: P(leader), ...(ang ? { _ordA: ang } : {}) };
+}
+/** Koordinat ölçüsünün ölçtüğü X ekseninin açısı: _ordA; dosyadan gelen ölçüde ham kaydın DXF 51 değerinin eksisi */
+export function ordAngle(e) {
+  if (e._kind || e._native) return e._ordA || 0;
+  const r = e._pass?.rec, i = Array.isArray(r) ? r.findIndex(([c]) => c === 51) : -1;
+  return i < 0 ? 0 : -r[i][1] * Math.PI / 180 || 0;
 }
 /** DOR kuralı: kılavuz yatay yönde baskınsa Y, düşey yönde baskınsa X koordinatı */
-export const ordinateAxis = (feature, leader) => (Math.abs(leader[0] - feature[0]) >= Math.abs(leader[1] - feature[1]) ? 'Y' : 'X');
+export const ordinateAxis = (feature, leader, ang = 0) => { const [x, y] = rotV(sub(leader, feature), -ang); return Math.abs(x) >= Math.abs(y) ? 'Y' : 'X'; };
 
 /** Ölçü değeri (çizim birimi; açısal: derece) — iletiler ve testler için */
 export function dimValue(e) {
+  if (e?.type === 'DIMENSION' && !e._native && !e._kind) { const v = rawMeasure(e); return isAngularDim(e) ? (v * 180) / Math.PI : v; } // dosyadan gelen ölçü: bekleyen ölçekle
   const info = dimInfo(e);
-  if (e?._kind === 'rad') return e.radius;
+  if (e?._kind === 'rad' || e?._kind === 'jog') return e.radius;
   if (e?._kind === 'dia') return 2 * e.radius;
   if (e?._kind === 'arclen') { const c = A(e.centerPoint), f = A(e.firstPoint), b = A(e.arcPoint); return len(sub(f, c)) * (norm(angOf(c, b) - angOf(c, f)) || TAU); }
   if (!info) return null;
   if (info.kind === 'linear') { const u = [Math.cos(info.rot), Math.sin(info.rot)]; return Math.abs(dot(sub(info.p2, info.p1), u)); }
   if (info.kind === 'ang') return (info.sweep * 180) / Math.PI;
-  if (info.kind === 'ord') return info.axis === 'X' ? info.f[0] - info.o[0] : info.f[1] - info.o[1];
+  if (info.kind === 'ord') return rotV(sub(info.f, info.o), -info.ang)[info.axis === 'X' ? 0 : 1];
   return null;
 }
 
@@ -209,6 +220,10 @@ export function dimValue(e) {
  */
 export function analyzePick(e, p, segPoly = null) {
   if (!e) return null;
+  if (isTiltedOcs(e)) { // eğik düzlem: yay üstten görünüşte yay değil; daire merkezi ve düz kenar çizildikleri yerde
+    if (e.type === 'CIRCLE') return e.radius > 0 ? { kind: 'circle', center: ocsApply(ocsMatrix(e), [e.center.x, e.center.y]), radius: e.radius } : null;
+    if (e.type === 'ARC' || segPoly?.(e, p)?.kind === 'arc') return null;
+  }
   const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
   switch (e.type) {
     case 'LINE': {
@@ -279,9 +294,9 @@ export function dimInfo(e) {
     return { kind: 'ang', c, f, a, A1, A2, dir, sweep, R: len(sub(t, c)) || len(sub(f, c)) };
   }
   if (k === 'ord') {
-    if (e._kind) return { kind: 'ord', o: A(e.basePoint || { x: 0, y: 0 }), f: A(e.firstPoint), t: A(e.textPoint), axis: e._axis === 'Y' ? 'Y' : 'X' };
+    if (e._kind) return { kind: 'ord', o: A(e.basePoint || { x: 0, y: 0 }), f: A(e.firstPoint), t: A(e.textPoint), axis: e._axis === 'Y' ? 'Y' : 'X', ang: e._ordA || 0 };
     if (!e.subDefinitionPoint1 || !e.subDefinitionPoint2) return null;
-    return { kind: 'ord', o: A(e.definitionPoint || { x: 0, y: 0 }), f: A(e.subDefinitionPoint1), t: A(e.subDefinitionPoint2), axis: (e.dimensionType ?? 0) & 64 ? 'X' : 'Y' };
+    return { kind: 'ord', o: A(e.definitionPoint || { x: 0, y: 0 }), f: A(e.subDefinitionPoint1), t: A(e.subDefinitionPoint2), axis: (e.dimensionType ?? 0) & 64 ? 'X' : 'Y', ang: ordAngle(e) };
   }
   return null;
 }
@@ -317,7 +332,7 @@ export function startChain(e, mode, pick = null, style = {}) {
     return { kind: 'ang', mode, c: info.c, fromA, fromP, dir, R: info.R, n: 0, style };
   }
   // koordinat: aynı orijin ve eksen; kılavuz uçları taban ölçüsününkiyle hizalı
-  return { kind: 'ord', mode, o: info.o, axis: info.axis, t: info.t, n: 0, style };
+  return { kind: 'ord', mode, o: info.o, axis: info.axis, ang: info.ang, t: info.t, n: 0, style };
 }
 
 /**
@@ -350,8 +365,9 @@ export function chainNext(chain, pick, { dli = 0, text = '' } = {}) {
     const next = chain.mode === 'baseline' ? { ...chain, R, n: chain.n + 1 } : { ...chain, fromA: ap, fromP: p, n: chain.n + 1 };
     return { ent, chain: next };
   }
-  const lead = chain.axis === 'X' ? [p[0], chain.t[1]] : [chain.t[0], p[1]];
-  const ent = ordinateDim(p, lead, chain.o, chain.axis, { props, text });
+  const q = rotV(p, -chain.ang), t0 = rotV(chain.t, -chain.ang);
+  const lead = rotV(chain.axis === 'X' ? [q[0], t0[1]] : [t0[0], q[1]], chain.ang);
+  const ent = ordinateDim(p, lead, chain.o, chain.axis, { props, text, ang: chain.ang });
   return { ent, chain: { ...chain, n: chain.n + 1 } };
 }
 
@@ -369,6 +385,12 @@ export function qdimCollect(ents) {
   const add = (x, y) => { if (Number.isFinite(x) && Number.isFinite(y)) points.push([x, y]); };
   for (const e of ents) {
     if (!e) continue;
+    if (isTiltedOcs(e) && e.type !== 'INSERT') {
+      const M = ocsMatrix(e), Q = qdimCollect([planeCopy(e)]);
+      for (const q of Q.points) add(...ocsApply(M, q));
+      for (const c of Q.circles) circles.push({ center: ocsApply(M, c.center), radius: c.radius });
+      continue;
+    }
     const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
     switch (e.type) {
       case 'LINE': add(e.startPoint.x, e.startPoint.y); add(e.endPoint.x, e.endPoint.y); break;
@@ -383,7 +405,7 @@ export function qdimCollect(ents) {
         circles.push({ center: pk.center, radius: pk.radius });
         break;
       }
-      case 'INSERT': if (e.insertionPoint) add(e.insertionPoint.x, e.insertionPoint.y); break;
+      case 'INSERT': if (e.insertionPoint) add(...ocsApply(ocsMatrix(e), [e.insertionPoint.x, e.insertionPoint.y])); break;
       case 'POINT': if (e.position) add(e.position.x, e.position.y); break;
       case 'ELLIPSE': if (e.center) add(e.center.x, e.center.y); break;
       case 'SPLINE': { const cp = e.fitPoints?.length ? e.fitPoints : e.controlPoints || []; if (cp.length) { add(cp[0].x, cp[0].y); add(cp.at(-1).x, cp.at(-1).y); } break; }
@@ -444,13 +466,13 @@ export function qdimBuild(sel, loc, o = {}) {
   }
   const pts = sel.points || [];
   if (mode === 'ordinate') {
-    // dünya eksenleri (DOR gibi): imleç noktaların yalnız üstünde/altında → X koordinatları, yanında → Y koordinatları
-    const rot = qdimRotation(pts, l, 0);
-    const axis = Math.abs(Math.sin(rot)) < 0.5 ? 'X' : 'Y';
+    // KKS eksenleri (DOR gibi; ua = 0: dünya): imleç noktaların yalnız üstünde/altında → X koordinatları, yanında → Y koordinatları
+    const rot = qdimRotation(pts, l, ua);
+    const axis = Math.abs(Math.sin(rot - ua)) < 0.5 ? 'X' : 'Y';
     // ölçü yönü X → normal koordinatı y; Y → n = (−1, 0), normal koordinatı −x (temsilci: kılavuz ucuna en yakın nokta)
-    const st = qdimStations(pts, axis === 'X' ? 0 : Math.PI / 2, axis === 'X' ? l[1] : -l[0]);
+    const lu = rotV(l, -ua), st = qdimStations(pts, ua + (axis === 'X' ? 0 : Math.PI / 2), axis === 'X' ? lu[1] : -lu[0]);
     const og = datum ? A(datum) : A(origin);
-    return st.map(({ p }) => ordinateDim(p, axis === 'X' ? [p[0], l[1]] : [l[0], p[1]], og, axis, { props, text }));
+    return st.map(({ p }) => { const q = rotV(p, -ua); return ordinateDim(p, rotV(axis === 'X' ? [q[0], lu[1]] : [lu[0], q[1]], ua), og, axis, { props, text, ang: ua }); });
   }
   if (pts.length < 2 && !(mode === 'baseline' && datum && pts.length)) return [];
   const rot = qdimRotation(datum ? [...pts, A(datum)] : pts, l, ua);
@@ -477,4 +499,12 @@ export function qdimBuild(sel, loc, o = {}) {
     for (let i = Math.floor(m / 2) - 1, k = 0; i >= 0; i--, k++) out.push(lin(st[i].p, st[m - 1 - i].p, k));
   }
   return out.filter(Boolean);
+}
+
+/** Ölçünün "<>" yerine geçen değeri, komut satırında gösterilecek düz yazıyla (birim, hane, önek / sonek ölçüden) */
+export function dimValueText(e) {
+  const v = dimValue(e);
+  if (v == null) return '';
+  const angular = e._kind === 'ang';
+  return dimString({ ...e, text: '' }, angular ? (v * Math.PI) / 180 : v, { angular }).replace(/\\S\uE000?([^;^/#]*)[/#^]([^;]*);/g, ' $1/$2').replace(/\\X/g, ' ');
 }

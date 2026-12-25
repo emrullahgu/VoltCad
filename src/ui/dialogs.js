@@ -13,14 +13,15 @@ export const abortable = (openDlg) => function openAbortable(build) {
 };
 
 /** @param {Function} h DOM oluşturucu  @param {() => HTMLDialogElement} getDlg */
-export function createDialogs(h, getDlg) {
+/** onFail(err): pencere kurulamadı (sessizce hiçbir şey açılmamasın) */
+export function createDialogs(h, getDlg, onFail = null) {
   /** build(form, resolve, close); pencere yanıtsız kapanırsa (Esc) null */
   function openDlg(build) {
     const dlg = getDlg();
     dlg.replaceChildren();
     return new Promise((resolve) => {
       const form = h('form', { method: 'dialog' });
-      build(form, resolve, () => dlg.close());
+      try { build(form, resolve, () => dlg.close()); } catch (err) { console.error(err); onFail?.(err); throw err; }
       dlg.append(form);
       // 'close' olayı görev olarak kuyruklanır: art arda açılan iki pencerede ilkinin olayı ikinci açıkken gelir;
       // pencere açıksa olay öncekine aittir ve bu pencereyi yanıtlamaz

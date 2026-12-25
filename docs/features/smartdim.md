@@ -3,6 +3,8 @@
 Kod: `src/smartdim.js` (saf hesap) · `src/ext/smartdim.js` (komutlar, önizleme) · test `tests/smartdim.test.js`. Menü: **Araçlar ▾**.
 Üretilen ölçüler VoltCAD'in mevcut ölçüleriyle (DLI, DAL, DRA, DDI, DAN, DAR, DOR) aynı nesnelerdir: geçerli ölçü stili ve geçersiz kılmaları ([DIMSTYLE yöneticisi](dimstyle.md), Ü3.8) uygulanır, ölçü stil adını taşır, DXF 2004'e gerçek `DIMENSION` + anonim `*D` bloğu olarak yazılır, özellik paletinde ve DIMSTYLE yöneticisinde stil değişince (ya da `-DIMSTYLE` Uygula, `DIMOVERRIDE` ile) güncellenir.
 
+Tek tek ölçü komutlarının istem sırası: [olcu-komutlari](olcu-komutlari.md).
+
 ## Komutlar
 
 ### DIM (AKILLIOLCU) — nesneye göre ölçü türü
@@ -89,10 +91,8 @@ Taban çizgisi aralığı (DBA, DIM `B`, QDIM taban/kademeli). `0` → otomatik:
 | yay boyu | — | VoltCAD'in DAR ölçüsü gibi blok geometrisi olarak patlatılır |
 
 ## Kabuller ve sınırlamalar
-- Ölçüler ilişkisel değildir (geometri değişince güncellenmez; AutoCAD DIMASSOC = 0 gibi). DIMREASSOCIATE yoktur.
-- DIM'de AutoCAD'deki `aLign` (G), `Distribute` (D) ve var olan ölçüyü seçip taşıma/üst üste binen ölçüyü bölme/değiştirme seçenekleri yoktur; DIMSPACE ve DIMBREAK ayrı komut olarak yoktur.
+- DIMASSOC = 0 (patlatılmış ölçü) 1 gibi davranır. İlişki: [annot](annot.md).
+- DIM'de AutoCAD'deki `aLign` (G), `Distribute` (D) seçenekleri yoktur; DIMSPACE ve DIMBREAK ayrı komutlardır.
 - QDIM'de AutoCAD'deki `Edit` (nokta ekle/çıkar) ve `seTtings` (uç nokta / kesişim önceliği) seçenekleri yoktur; kesişim noktaları ölçü noktası olarak alınmaz (yalnız nesnelerin kendi uç, köşe, merkez ve yerleştirme noktaları).
-- DIMDLI çizime (DIMSTYLE tablosuna, grup 43) yazılmaz; yalnız VoltCAD tercihlerinde saklanır. Ölçüler DXF'te doğru konumlarıyla yazıldığından bu yalnız sonraki komutların aralığını etkiler.
 - Yay boyu ölçüsü (DAR'daki gibi) DXF'e gerçek ARC_DIMENSION değil, blok geometrisi olarak yazılır.
 - Koordinat ölçüleri (DOR gibi) dünya eksenlerindedir; UCS döndürmesi uygulanmaz.
-- Yeni komut adları komut satırının otomatik tamamlama listesinde görünmez (liste `src/main.js`'te yerleşik komutlardan kurulur); yazılınca ve **Araçlar ▾** menüsünden çalışır.

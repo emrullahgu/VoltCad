@@ -1,0 +1,18 @@
+{
+  "AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; program internetsiz de çalışır.": "Sono supportati DWG e DXF da AutoCAD R14 a 2018+. I file vengono elaborati sul computer e mai caricati; il programma funziona anche offline.",
+  "Kopyası bu bilgisayarda saklanır.": "Una copia viene conservata su questo computer.",
+  "Geçerli girdiyi favori şablon olarak sakla (bu bilgisayarda)": "Salva l'input attuale come modello preferito (su questo computer)",
+  "Bu bilgiler proje verisinde (.vcad ve bu bilgisayar) saklanır; DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesinin kendisi yazılmaz.": "Queste informazioni sono memorizzate nei dati del progetto (.vcad e questo computer); i valori e i codici dei campi vengono scritti nel file DXF, ma non l'elenco delle proprietà.",
+  "Yerel depolama kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.": "Archiviazione locale non disponibile: versioni e registro sono conservati solo per questa sessione.",
+  "Yerel depolama kullanılamıyor; paletler bu oturumla sınırlı": "Archiviazione locale non disponibile; le tavolozze sono limitate a questa sessione",
+  "Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (uygulama deposunda) saklanır.": "Una versione è un'istantanea compressa del disegno ed è memorizzata su questo computer (nell'archiviazione dell'app).",
+  "Eklenti ayrı bir iş parçacığında, ağ ve disk erişimi kapalı olarak çalışır; yalnız verdiğiniz izinler kadar işlem yapabilir. Üçüncü taraf kod yine de tümüyle güvenli sayılamaz: yalnız tanıdığınız kaynaklardan eklenti yükleyin.": "Il plug-in viene eseguito in un thread separato con accesso a rete e disco disattivato; può fare solo ciò che consentono le autorizzazioni concesse. Il codice di terze parti non può comunque essere considerato del tutto sicuro: caricare plug-in solo da fonti conosciute.",
+  "İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Otomatik kayıt başarısız olabilir — kullanılmayan verileri silin.": "Le serie climatiche occupano {v} M caratteri nel progetto ({n} set di dati; limite {v2} M). Il salvataggio automatico potrebbe non riuscire — eliminare i set di dati inutilizzati.",
+  "Kaydedilemedi (yerel depolama alanı dolu olabilir). Büyük blok öğelerini silip yeniden deneyin.": "Impossibile salvare (lo spazio di archiviazione locale potrebbe essere pieno). Eliminare gli elementi blocco di grandi dimensioni e riprovare.",
+  "Yerel depo{v}": "Archiviazione locale{v}",
+  "yerel depolama alanı doldu": "lo spazio di archiviazione locale è pieno",
+  "yerel depolama alanı doldu (büyük blok öğelerini silin)": "spazio di archiviazione locale esaurito (eliminare gli elementi blocco di grandi dimensioni)",
+  "Özelleştirme kaydedilemedi: yerel depo dolu ya da kapalı": "Impossibile salvare la personalizzazione: l'archivio locale è pieno o disattivato",
+  "Profil kaydedilemedi: yerel depo dolu ya da kapalı": "Impossibile salvare il profilo: l'archivio locale è pieno o disattivato",
+  "Ekran kartı sürücüsünü güncelleyip programı yeniden başlatın.": "Aggiornare il driver grafico e riavviare il programma."
+}

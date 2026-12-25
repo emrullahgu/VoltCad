@@ -842,7 +842,7 @@ export function scadaCsv(m, rows, { all = false, prefix = '' } = {}) {
   const body = list.map((r) => [
     `${prefix}${r.symbol}`, r.address, r.dataType, r.comment, r.device, r.station?.name || '', r.dir === 'Q' ? 'RW' : 'R', `${r.station?.name || ''}_${r.kind}`,
   ]);
-  return toCsv([head, ...body], { sep: ',', bom: false });
+  return toCsv([head, ...body], { sep: ',', bom: false, guard: 'data' });
 }
 /** İstasyon adından kaynak (resource) adı */
 const resName = (s) => sanitizeIdent(s?.name || 'PLC') || 'PLC';

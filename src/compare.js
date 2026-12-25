@@ -34,6 +34,7 @@ import { panelDiff } from './autocircuit.js';
 import { parseStyles } from './textltype.js';
 import { migrateVcad } from './vcad-migrate.js';
 import { t, tOut, numLocale, getOutLang, tn, tnOut } from './i18n.js';
+import { csvCell, csvSep } from './csvout.js';
 
 export const COMPARE_VERSION = 1;
 export const KIND = Object.freeze({ ADDED: 'added', DELETED: 'deleted', MODIFIED: 'modified', MOVED: 'moved', PROPS: 'props' });
@@ -269,7 +270,7 @@ export function roughBBox(e) {
   const walk = (o, d) => {
     if (!isObj(o) || d > 8) return;
     if (finPt(o) && !Array.isArray(o)) { x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x); y1 = Math.max(y1, o.y); }
-    for (const k of Object.keys(o)) { if (IDENT.has(k) || k === 'majorAxisEndPoint' || k === 'direction' || k === 'extrusionDirection' || k === 'normal') continue; walk(o[k], d + 1); }
+    for (const k of Object.keys(o)) { if (IDENT.has(k) || k === 'majorAxisEndPoint' || k === 'direction' || k === 'unitDirection' || k === 'extrusionDirection' || k === 'normal') continue; walk(o[k], d + 1); }
   };
   walk(e, 0);
   if (!(x0 <= x1)) return null;
@@ -590,10 +591,10 @@ export function comparePanels(projA, projB) {
     const back = panelDiff(rowsOf(a), rowsOf(b)); // A → B: "eklenen" = A'da olmayan (silinmiş) satırlar
     const props = [];
     for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) {
-      if (PANEL_SKIP.has(k)) continue;
+      if (PANEL_SKIP.has(k) || k.startsWith('_')) continue; // "_": iç kayıt alanı, cetvel verisi değildir
       if (JSON.stringify(b[k] ?? null) !== JSON.stringify(a[k] ?? null)) props.push({ key: k, from: clone(b[k]), to: clone(a[k]) });
     }
-    const rows = { added: fwd.added, deleted: back.added, changed: fwd.changed };
+    const rows = { added: fwd.added, deleted: back.added, changed: fwd.changed.filter((c) => !c.field.startsWith('_')) };
     if (props.length || rows.added.length || rows.deleted.length || rows.changed.length) out.push({ name, kind: KIND.MODIFIED, props, rows });
   }
   return out;
@@ -745,9 +746,8 @@ export const entityLabel = (it) => {
 
 // ---------------------------------------------------------------- CSV
 
-const csvCell = (v, sep) => { const s = String(v ?? ''); return s.includes(sep) || /["\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 /** Karşılaştırma raporu CSV (Türkçe Excel: ';' ayırıcı, ondalık virgül, UTF-8 BOM) */
-export function compareCsv(res, { sep = ';', meta = {} } = {}) {
+export function compareCsv(res, { sep = csvSep(), meta = {} } = {}) {
   const rows = [];
   const KL = kindLabelOut(), ML = matchLabelOut(), O = { out: true };
   const fv = (v) => fmtValue(v, 60, O);

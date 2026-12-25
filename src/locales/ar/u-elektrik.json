@@ -1,0 +1,15 @@
+{
+  "{n} sembolün gücü (GUC) boş ya da okunamıyor": "استطاعة (GUC) {n} رمز فارغة أو غير مقروءة",
+  "{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)": "{n} رمز داخل كتلة أو مصفوفة ترابطية (فككها بالأمر EXPLODE)",
+  "{field}: okunamayan değer (\"{v}\")": "{field}: قيمة غير مقروءة (\"{v}\")",
+  "Rastgele yük [A]": "حمل عشوائي [A]",
+  "Paralel dizi": "سلاسل متوازية",
+  "{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)": "{no}: يوجد {n} رمز داخل كتلة أو مصفوفة ترابطية، ولم تُضف استطاعتها إلى P (فككها بالأمر EXPLODE ثم حدّث من جديد)",
+  "{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir": "{no}: استطاعة {n} رمز فارغة أو غير مقروءة؛ قد تكون القيمة P = {P} kW أقل من الواقع",
+  "Gücü tam okunamayan devreler": "دوائر لا يمكن قراءة استطاعتها كاملة",
+  "Devrelere atanmış bütün sembollerin gücü okunuyor.": "يمكن قراءة استطاعة جميع الرموز المعيّنة للدوائر.",
+  "paralel kablo sayısı tam sayı olmalı": "يجب أن يكون عدد الكابلات المتوازية عددًا صحيحًا",
+  "çizimdeki sembollerin bir bölümünün gücü": "استطاعة بعض الرموز في الرسم",
+  "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "صحّح القيم السالبة أو الكسرية أو غير الرقمية في حقول اللوحة",
+  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "قيمة لوحة غير صالحة، تعذّر التحقق من النتيجة: {liste}"
+}

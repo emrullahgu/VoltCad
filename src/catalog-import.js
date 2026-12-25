@@ -10,7 +10,8 @@ import { strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { unzipLimited, ZipLimitError } from './zipsafe.js';
 import { fold, parseCsv, parseNumber, detectDecimal, decimalHint, detectDelimiter, decodeBytes, toCsv } from './prices.js';
 import { normalizeRecord, validateRecord, toNumList, toNum, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
+import { csvDec } from './csvout.js';
 
 const headKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
 
@@ -31,7 +32,7 @@ export const TARGET_FIELDS = [
   { key: 'eclass', head: 'ECLASS', path: 'classification.eclass', type: 'str', alias: ['eclass', 'eclasskodu', 'eclasscode'] },
   { key: 'In', head: 'In [A]', path: 'electrical.In', type: 'list', alias: ['in', 'ina', 'anmaakimi', 'anmaakimia', 'ratedcurrent', 'akim', 'current', 'nennstrom'] },
   { key: 'poles', head: 'Kutup', label: t('Kutup'), path: 'electrical.poles', type: 'int', alias: ['kutup', 'kutupsayisi', 'poles', 'pole', 'polzahl', 'p'] },
-  { key: 'curve', head: 'Eğri', label: t('Eğri'), path: 'trip.params.curve', type: 'str', alias: ['egri', 'karakteristik', 'curve', 'characteristic', 'kurve', 'acmaegrisi'] },
+  { key: 'curve', head: 'Eğri', label: tc('açma', 'Eğri'), path: 'trip.params.curve', type: 'str', alias: ['egri', 'karakteristik', 'curve', 'characteristic', 'kurve', 'acmaegrisi'] },
   { key: 'Ue', head: 'Ue [V]', path: 'electrical.Ue', type: 'num', alias: ['ue', 'uev', 'gerilim', 'anmagerilimi', 'ratedvoltage', 'voltage', 'calismagerilimi'] },
   { key: 'f', head: 'f [Hz]', path: 'electrical.f', type: 'num', alias: ['f', 'fhz', 'frekans', 'frequency'] },
   { key: 'Icn_kA', head: 'Icn [kA]', path: 'electrical.Icn_kA', type: 'num', alias: ['icn', 'icnka', 'kesmekapasitesi', 'breakingcapacity', 'kesmekapasitesika'] },
@@ -268,7 +269,7 @@ export function completeFromText(rec) {
 // ---------------------------------------------------------------- CSV dışa aktarma (gidiş-dönüş)
 
 const getPath = (o, p) => p.split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
-const cellNum = (n) => String(+(+n).toPrecision(10)).replace('.', ',');
+const cellNum = (n) => String(+(+n).toPrecision(10)).replace('.', csvDec());
 /** Kayıtlar → ';' ayraçlı CSV (UTF-8 BOM); başlıklar TARGET_FIELDS.head (geri okumada aynı eşleme bulunur) */
 export function catalogCsv(records, fields = TARGET_FIELDS) {
   const used = fields.filter((f) => records.some((r) => { const v = getPath(r, f.path); return v != null && v !== '' && !(Array.isArray(v) && !v.length); }));
@@ -441,7 +442,7 @@ export function readXlsx(bytes, o = {}) {
       let val = '';
       if (t === 's') val = shared[+txt(v)] ?? '';
       else if (t === 'inlineStr') val = siText(kid(c, 'is'));
-      else if (t === 'str') val = txt(v);
+      else if (t === 'str') val = decodeXlsxText(txt(v));
       else if (t === 'b') val = txt(v) === '1' ? 'TRUE' : txt(v) ? 'FALSE' : '';
       else if (t === 'e') val = '';
       else { const s = txt(v); val = s === '' ? '' : Number.isFinite(+s) ? +s : s; }
@@ -466,6 +467,8 @@ function percentStyles(xml) {
   kids(xfs, 'xf').forEach((xf, i) => { if (isPct(+(xf.attrs.numFmtId || 0))) out.add(i); });
   return out;
 }
+// Tek geçiş: _x005F_x0041_ metindeki gerçek "_x0041_" dizisidir.
+const decodeXlsxText = (s) => s.replace(/_x([\da-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 function siText(si) {
   if (!si) return '';
   // fonetik okuma (rPh) hariç tüm <t> metinleri
@@ -473,7 +476,7 @@ function siText(si) {
   const st = [];
   for (let i = si.children.length - 1; i >= 0; i--) st.push(si.children[i]);
   while (st.length) { const c = st.pop(); if (c.name === 'rPh') continue; if (c.name === 't') parts.push(c.text); else for (let i = c.children.length - 1; i >= 0; i--) st.push(c.children[i]); } // Ü7: yığınla (özyineleme yok)
-  return parts.join('');
+  return decodeXlsxText(parts.join(''));
 }
 
 // ---------------------------------------------------------------- ETIM özellikleri

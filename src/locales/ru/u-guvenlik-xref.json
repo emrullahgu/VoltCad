@@ -1,0 +1,6 @@
+{
+  "Dış referansın çizgi tipi geçerli yapılamaz: {lt}": "Тип линий внешней ссылки нельзя сделать текущим: {lt}",
+  "XCLIP — Polyline ya da daireyi seçin:": "XCLIP — Выберите полилинию или круг:",
+  "Polyline ya da daire bulunamadı": "Полилиния или круг не найдены",
+  "Sıkıştırılmış veri açılınca çok büyük (> {max} MB)": "Сжатые данные слишком велики после распаковки (> {max} МБ)"
+}

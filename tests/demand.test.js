@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as D from '../src/demand.js';
-import { newPanel, computePanel, computeProject, setPanelDemand, panelCsv } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject, setPanelDemand, panelCsv } from '../src/panel.js';
 import { networkLosses, fillDefaults } from '../src/losses.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
@@ -97,14 +97,14 @@ test('sınıflandırma: tali, satır/pano sınıfı, açıklama, devre türü', 
 });
 
 test('kanca yokken computePanel eski davranış: Pt = Pk·ks, demand alanı yok', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const r = computePanel(pn);
   near(r.Pt, r.Pk * 0.7, 1e-12);
   assert.equal('demand' in r, false);
 });
 
 test('tüm sınıflarda ks ile aynı sabit katsayı → sonuç ks yoluyla aynı (cosφ, It, Imax, ana şalter)', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const ref = computePanel(pn);
   const rules = Object.fromEntries(Object.keys(D.LOAD_CLASSES).map((c) => [c, { method: 'constant', factor: 0.7 }]));
   const prof = D.validateProfile({ id: 'k07', name: 'Sabit 0,7', rules }).profile;
@@ -129,7 +129,7 @@ test('tüm sınıflarda ks ile aynı sabit katsayı → sonuç ks yoluyla aynı 
 });
 
 test('TR profili: daire panosu (sınıf konut) 12 kW kurulu → 6,4 kW, cetvel CSV etkin katsayıyı yazar', () => {
-  const pn = { ...newPanel(), name: 'D1', ks: 0.7, demand: { cls: 'konut' }, circuits: [
+  const pn = { ...examplePanel(), name: 'D1', ks: 0.7, demand: { cls: 'konut' }, circuits: [
     { no: '1', desc: 'Aydınlatma', phase: 'L1', P: 2, cos: 1, L: 10, S: 1.5, curve: 'B' },
     { no: '2', desc: 'Priz', phase: 'L2', P: 4, cos: 1, L: 10, S: 2.5, curve: 'B' },
     { no: '3', desc: 'Fırın', phase: 'L3', P: 6, cos: 1, L: 10, S: 2.5, curve: 'B', loadClass: 'konut' },
@@ -154,9 +154,9 @@ test('TR profili: daire panosu (sınıf konut) 12 kW kurulu → 6,4 kW, cetvel C
 });
 
 test('proje: tali pano adedi (daire sayısı) "adede göre" kuralı, pano bazında "yok" seçimi, yük özeti ve trafo', () => {
-  const flat = (name, P) => ({ ...newPanel(), name, parent: 'KOLON', ks: 1, demand: { units: 2 }, circuits: [{ no: '1', desc: 'Priz', phase: '3F', P, cos: 1, L: 10, S: 4, curve: 'C' }] });
+  const flat = (name, P) => ({ ...examplePanel(), name, parent: 'KOLON', ks: 1, demand: { units: 2 }, circuits: [{ no: '1', desc: 'Priz', phase: '3F', P, cos: 1, L: 10, S: 4, curve: 'C' }] });
   const list = [
-    { ...newPanel(), name: 'KOLON', ks: 0.7, circuits: [] },
+    { ...examplePanel(), name: 'KOLON', ks: 0.7, circuits: [] },
     flat('D1', 6), flat('D2', 6),
   ];
   list[1].demand.profile = 'yok';
@@ -197,13 +197,15 @@ test('proje: tali pano adedi (daire sayısı) "adede göre" kuralı, pano bazın
 });
 
 test('kayıp hesabı pano besleme akımı etkin katsayıyla (k = Pt/Pk) hesaplanır', () => {
-  const pn = { ...newPanel(), name: 'P1', ks: 0.7 };
+  const pn = { ...examplePanel(), name: 'P1', ks: 0.7 };
   const list = [pn];
   const st = fillDefaults({ includeTrafo: false });
   const res0 = computeProject(list, null);
   const base = networkLosses(list, res0, st);
   const I0 = base.items.find((i) => i.kind === 'main').I;
-  near(I0, (Math.max(...Object.values(res0.get('P1').phases)) * 0.7 * 1000) / (230 * res0.get('P1').cos), 1e-9, 'eski yol: ks');
+  // fazın kVA'sı: L1 0,8/0,95 · L2 2/0,9 · L3 2,5/0,85 (en büyük) + üç fazlı motor payı 5,5/0,89/0,85/3
+  const SL3 = 2.5 / 0.85 + 5.5 / 0.89 / 0.85 / 3;
+  near(I0, (SL3 * 0.7 * 1000) / 230, 1e-9, 'eski yol: ks');
   const off = setPanelDemand(D.makePanelDemandHook({ profileFor: () => GEN }));
   try {
     const res = computeProject(list, null);
@@ -212,7 +214,7 @@ test('kayıp hesabı pano besleme akımı etkin katsayıyla (k = Pt/Pk) hesaplan
     assert.notEqual(+r.demand.k.toFixed(6), 0.7);
     const net = networkLosses(list, res, st);
     const I1 = net.items.find((i) => i.kind === 'main').I;
-    near(I1, (Math.max(...Object.values(r.phases)) * r.demand.k * 1000) / (230 * r.cos), 1e-9, 'profil: etkin k');
+    near(I1, (SL3 * (r.Pt / r.cos / r.Sk) * 1000) / 230, 1e-9, 'profil: etkin k');
     near(I1, r.Imax, 1e-9, 'panel.js en yüklü faz akımıyla aynı');
   } finally { off(); }
 });

@@ -1,5 +1,7 @@
 // İç noktadan kapalı sınır bulma (AutoCAD BHATCH "iç nokta seç" benzeri).
 // Görünür çizgi parçaları kesişimlerinden bölünür, düzlemsel graf kurulur ve noktayı içeren yüz izlenir.
+import { clipInfs, infRegion } from './infline.js'; // XLINE / RAY
+import { forSegPairs } from './segpairs.js';
 
 /**
  * @returns {number[]|null} düz halka [x0,y0,x1,y1,...] (CCW) veya bulunamazsa null
@@ -7,16 +9,18 @@
 export function findBoundary(doc, px, py, region, maxSegs = 40000) {
   // 1) parçaları topla
   const segs = [];
+  const wide = infRegion(region);
   const ids = doc.query(region[0], region[1], region[2], region[3]);
   for (const id of ids) {
     const it = doc.items.get(id);
-    if (!it?.bbox || !doc.isVisible(it)) continue;
-    for (const p of it.prims) {
-      if (!doc.primVisible(p) || p.infinite || (p.ph && p.tc)) continue; // u2-2-ole-onizleme-fix: OLE önizleme içeriği sınır değil (yalnız çerçeve)
+    if (!(it?.bbox || it?.inf) || !doc.isVisible(it)) continue;
+    for (const p of clipInfs(it.prims, wide)) {
+      if (!doc.primVisible(p) || (p.ph && p.tc)) continue; // u2-2-ole-onizleme-fix: OLE önizleme içeriği sınır değil (yalnız çerçeve)
       const rings = p.t === 'pl' && !p.point ? [[p.pts, p.closed]] : p.t === 'fill' && !p.hatch ? p.rings.map((r) => [r, true]) : [];
       for (const [r, closed] of rings) {
         const n = r.length;
         for (let i = 0; i + 3 < n; i += 2) segs.push([r[i], r[i + 1], r[i + 2], r[i + 3]]);
+        if (p.art) segs[segs.length - 1].art = p.art; // kırpılmış XLINE / RAY: ızgara hücresini büyütmesin
         if (closed && n >= 6) segs.push([r[n - 2], r[n - 1], r[0], r[1]]);
       }
       if (segs.length > maxSegs) return null;
@@ -27,22 +31,8 @@ export function findBoundary(doc, px, py, region, maxSegs = 40000) {
   const eps = diag * 1e-9;
 
   // 2) kesişimler (ızgara kovaları)
-  const N = segs.length;
-  const cell = diag / Math.max(8, Math.sqrt(N));
-  const grid = new Map();
-  segs.forEach((s, i) => {
-    const i0 = Math.floor(Math.min(s[0], s[2]) / cell), i1 = Math.floor(Math.max(s[0], s[2]) / cell);
-    const j0 = Math.floor(Math.min(s[1], s[3]) / cell), j1 = Math.floor(Math.max(s[1], s[3]) / cell);
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { (grid.get('big') || grid.set('big', []).get('big')).push(i); return; }
-    for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) { const k = a + ',' + b; (grid.get(k) || grid.set(k, []).get(k)).push(i); }
-  });
   const params = segs.map(() => [0, 1]);
-  const done = new Set();
-  const big = grid.get('big') || [];
   const testPair = (i, j) => {
-    if (i === j) return;
-    const key = i < j ? i * N + j : j * N + i;
-    if (done.has(key)) return; done.add(key);
     const a = segs[i], b = segs[j];
     const d1x = a[2] - a[0], d1y = a[3] - a[1], d2x = b[2] - b[0], d2y = b[3] - b[1];
     const den = d1x * d2y - d1y * d2x;
@@ -52,11 +42,7 @@ export function findBoundary(doc, px, py, region, maxSegs = 40000) {
     if (u < -tu || u > 1 + tu || v < -tu || v > 1 + tu) return;
     params[i].push(Math.min(1, Math.max(0, u))); params[j].push(Math.min(1, Math.max(0, v)));
   };
-  for (const [k, list] of grid) {
-    if (k === 'big') continue;
-    for (let x = 0; x < list.length; x++) { for (let y = x + 1; y < list.length; y++) testPair(list[x], list[y]); for (const b of big) testPair(list[x], b); }
-  }
-  for (let x = 0; x < big.length; x++) for (let y = x + 1; y < big.length; y++) testPair(big[x], big[y]);
+  forSegPairs(segs, testPair);
 
   // 3) graf
   const vid = new Map(), V = [];

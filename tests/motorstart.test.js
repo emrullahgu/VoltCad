@@ -148,7 +148,7 @@ test('yaklaşık çökme S/(S + Sk) ve ayar normalizasyonu', () => {
 // ---------------------------------------------------------------- ağ modeli
 function motorProject({ L = 60, gen = false } = {}) {
   const p = newPanel();
-  p.name = 'ADP';
+  p.name = 'ADP'; p.feeder.L = 30; // yeni panonun besleme boyu boştur; tam veri
   p.circuits = [
     { no: '1', desc: 'Pompa', kind: 'motor', phase: '3F', P: 22, eta: 0.92, cos: 0.85, kst: 7, cosst: 0.3, L, cable: 'NYY 4x10', S: 10, curve: 'D', In: 50 },
     { no: '2', desc: 'Fan', kind: 'motor', phase: '3F', P: 11, eta: 0.9, cos: 0.85, kst: 6.5, cosst: 0.35, L, cable: 'NYY 4x4', S: 4, curve: 'D', In: 25, start: 'YD' },

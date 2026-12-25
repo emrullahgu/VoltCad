@@ -50,7 +50,7 @@ const excludedFrom = {};
 const order = [];
 const visitExcluded = (f) => {
   if (order.includes(f) || !EXCLUDED.has(f)) return;
-  for (const m of rd('src/ext/' + f).matchAll(/^\s*(?:import|export)\s[^'";]*from\s*'\.\/([^'\/]+\.js)'/gm)) visitExcluded(m[1]);
+  for (const m of rd('src/ext/' + f).matchAll(/^\s*(?:import|export)\s(?:[^'";]*from\s*)?'\.\/([^'\/]+\.js)'/gm)) visitExcluded(m[1]);
   order.push(f);
 };
 VIEWER_EXCLUDED_EXT.forEach(visitExcluded);
@@ -622,7 +622,7 @@ test('PWA bildirimi görüntüleyiciye uyarlanır: .vcad ve düzenleyici ifadesi
   const m = JSON.parse(out);
   assert.ok(!/vcad"|x-voltcad|Editör|kaydedin/.test(out));
   assert.deepEqual(Object.values(m.file_handlers[0].accept).flat(), ['.dwg', '.dxf', '.pdf']);
-  assert.ok(m.share_target.params.files[0].accept.includes('.dxf'));
+  for (const a of ['.dwg', '.dxf', '.pdf', 'application/pdf', 'application/octet-stream']) assert.ok(m.share_target.params.files[0].accept.includes(a), a);
   assert.equal(m.start_url, './');
 });
 

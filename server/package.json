@@ -10,6 +10,8 @@
     "start": "node src/main.js",
     "dev": "node --env-file-if-exists=.env src/main.js",
     "test": "node --test tests/*.test.js",
+    "dev:all": "node tools/dev.mjs",
+    "dev:plan": "node tools/dev.mjs plan",
     "genkey": "node tools/genkey.mjs"
   },
   "dependencies": {}

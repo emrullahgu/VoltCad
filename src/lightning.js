@@ -14,7 +14,7 @@
 //   iki uç arasında kürenin sehimi (penetrasyon derinliği)  p = R − √(R² − (d/2)²)
 import { pathOf, pointAt } from './modify2.js';
 import { planarGraph, faceCycles } from './boundtools.js';
-import { t, tOut, tnOut } from './i18n.js';
+import { t, tOut, tnOut, getOutLang, numLocale } from './i18n.js';
 
 export const LPS = Object.freeze({
   I: Object.freeze({ R: 20, w: 5, d: 10, ki: 0.08 }),
@@ -42,7 +42,7 @@ export const DOWN_BLOCK = 'VC_YK_INIS';
 const TAU = Math.PI * 2;
 const num = (v) => (v === '' || v == null ? NaN : +String(v).replace(',', '.'));
 /** Türkçe sayı biçimi */
-export const fmtN = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+export const fmtN = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 // ---------------- Tablo değerleri ve temel bağıntılar ----------------
 /** LPS sınıfı değerleri (Tablo 2, Tablo 4, Tablo 10) ya da null */
@@ -663,7 +663,7 @@ export function getAttrText(e, tag) { const a = (e?.attribs || []).find((x) => S
 /** "h=2,5 m" → 2.5 */
 export function parseNum(s) { const m = String(s ?? '').match(/-?\d+(?:[.,]\d+)?/); return m ? +m[0].replace(',', '.') : NaN; }
 /** INSERT ekleme noktası (OCS −Z: x ters) */
-export const insertXY = (e) => [(e.extrusionDirection?.z < -0.5 ? -1 : 1) * e.insertionPoint.x, e.insertionPoint.y];
+export { insXY as insertXY } from './ocs.js';
 
 const hatchOf = (loops, layer, size) => {
   const sc = Math.max(1e-6, size / (60 * 3.175)), d = 3.175 * sc, a = Math.PI / 4;

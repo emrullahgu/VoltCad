@@ -2,16 +2,17 @@
 // Belge: docs/features/pvyield.md
 import { PdfDoc } from '../pdfdoc.js';
 import { toCsv } from '../xlsx.js';
-import { waterfallGroups } from './yield.js';
+import { waterfallGroups, yieldIncomplete } from './yield.js';
 import { tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { pctOut, dateOut } from '../i18nout.js';
 
 const AY = [N_('Oca'), N_('Şub'), N_('Mar'), N_('Nis'), N_('May'), N_('Haz'), N_('Tem'), N_('Ağu'), N_('Eyl'), N_('Eki'), N_('Kas'), N_('Ara')];
 const ayOut = (m) => tOut(AY[m - 1]);
 export const MONTHS_TR = AY;
-const fmtTR = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d }));
+const fmtTR = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d }));
 export { fmtTR };
 /** Rapor (çıktı dili) sayı biçimi */
-const f = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: d, maximumFractionDigits: d }));
+const f = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: d, maximumFractionDigits: d }));
 const MODEL_LABEL = {
   temp: { faiman: N_('Faiman (IEC 61853-2 biçimi)'), pvsyst: N_('PVsyst Uc/Uv ısıl dengesi'), sapm: 'SAPM (Sandia)', noct: N_('NOCT basit') },
   dc: { pvwatts: N_('PVWatts DC (doğrusal + γ)'), desoto: N_('Tek diyot De Soto (5 parametre)') },
@@ -37,13 +38,15 @@ export function yieldReportModel(res, self = null, o = {}) {
     [tOut('DC kurulu güç'), tOut('{v} kWp ({nMod} modül)', { v: f(Z.Pstc_W / 1000, 2), nMod: Z.nMod })], [tOut('AC güç'), tOut('{v} kW ({nInv} evirici)', { v: f(Z.Pac_W / 1000, 2), nInv: Z.nInv })],
     [tOut('DC/AC oranı'), f(Z.dcac, 2)],
   ];
+  const eksik = yieldIncomplete(res, { out: true });
   const summary = [
+    ...(eksik ? [[tOut('Durum'), eksik]] : []),
     [tOut('Yatay ışınım (GHI)'), `${f(A.H_ghi, 0)} kWh/m²`], [tOut('Eğik düzlem ışınımı (POA)'), `${f(A.H_poa, 0)} kWh/m²`],
     [tOut('Etkin ışınım (gölge, IAM, kirlenme sonrası)'), `${f(A.H_eff, 0)} kWh/m²`],
     [tOut('Dizi çıkışı (sıcaklık sonrası)'), `${f(A.E_array / 1000, 2)} MWh`], [tOut('Evirici girişi (DC)'), `${f(A.E_dc / 1000, 2)} MWh`],
     [tOut('Evirici çıkışı (AC)'), `${f(A.E_ac / 1000, 2)} MWh`], [tOut('Şebekeye verilen (net)'), `${f(A.E_grid / 1000, 2)} MWh`],
-    [tOut('Özgül verim Yf'), `${f(A.Yf, 0)} kWh/kWp`], [tOut('Referans verim Yr'), `${f(A.Yr, 0)} h`], [tOut('Performans oranı PR'), `%${f(A.PR * 100, 1)}`],
-    [tOut('Kapasite faktörü (AC)'), `%${f(A.CF * 100, 1)}`], [tOut('AC kırpma saatleri'), `${f(A.clipHours, 0)} h`], [tOut('En yüksek hücre sıcaklığı'), `${f(A.tcMax, 1)} °C`],
+    [tOut('Özgül verim Yf'), `${f(A.Yf, 0)} kWh/kWp`], [tOut('Referans verim Yr'), `${f(A.Yr, 0)} h`], [tOut('Performans oranı PR'), `${pctOut(f(A.PR * 100, 1))}`],
+    [tOut('Kapasite faktörü (AC)'), `${pctOut(f(A.CF * 100, 1))}`], [tOut('AC kırpma saatleri'), `${f(A.clipHours, 0)} h`], [tOut('En yüksek hücre sıcaklığı'), `${f(A.tcMax, 1)} °C`],
     ...(res.sizes && Lo.year > 1 ? [[tOut('Benzetim yılı'), String(Lo.year)]] : []),
   ];
   const models = [
@@ -59,16 +62,16 @@ export function yieldReportModel(res, self = null, o = {}) {
   wfRows.push({ cells: [tOut('Şebekeye verilen'), '', f(res.waterfall[0].kWh - A.E_grid, 0), f(res.waterfall[0].kWh > 0 ? 100 * (1 - A.E_grid / res.waterfall[0].kWh) : 0, 2), f(A.E_grid, 0)], bold: true });
   const groups = waterfallGroups(res.waterfall);
   const lossRows = [
-    [tOut('Kirlenme'), Array.isArray(Lo.soiling_pct) ? tOut('aylık: {v} %', { v: Lo.soiling_pct.map((x) => f(x, 1)).join(' / ') }) : `%${f(Lo.soiling_pct, 2)}`],
-    [tOut('Modül kalitesi'), `%${f(Lo.quality_pct, 2)}`], ['LID', `%${f(Lo.lid_pct, 2)}`], [tOut('Yaşlanma'), tOut('%{degradation_pct_yr}/yıl (yıl {year})', { degradation_pct_yr: f(Lo.degradation_pct_yr, 2), year: Lo.year || 1 })],
-    [tOut('Uyumsuzluk'), `%${f(Lo.mismatch_pct, 2)}`], [tOut('Diğer DC'), `%${f(Lo.otherDc_pct, 2)}`],
-    [tOut('DC kablo (STC)'), `%${f(Lo.dcWiring_pct, 2)}${Lo.dcWiringSource ? ` (${Lo.dcWiringSource})` : ''}`], [tOut('AC kablo (anma)'), `%${f(Lo.acWiring_pct, 2)}${Lo.acWiringSource ? ` (${Lo.acWiringSource})` : ''}`],
+    [tOut('Kirlenme'), Array.isArray(Lo.soiling_pct) ? tOut('aylık: {v} %', { v: Lo.soiling_pct.map((x) => f(x, 1)).join(' / ') }) : `${pctOut(f(Lo.soiling_pct, 2))}`],
+    [tOut('Modül kalitesi'), `${pctOut(f(Lo.quality_pct, 2))}`], ['LID', `${pctOut(f(Lo.lid_pct, 2))}`], [tOut('Yaşlanma'), tOut('%{degradation_pct_yr}/yıl (yıl {year})', { degradation_pct_yr: f(Lo.degradation_pct_yr, 2), year: Lo.year || 1 })],
+    [tOut('Uyumsuzluk'), `${pctOut(f(Lo.mismatch_pct, 2))}`], [tOut('Diğer DC'), `${pctOut(f(Lo.otherDc_pct, 2))}`],
+    [tOut('DC kablo (STC)'), `${pctOut(f(Lo.dcWiring_pct, 2))}${Lo.dcWiringSource ? ` (${Lo.dcWiringSource})` : ''}`], [tOut('AC kablo (anma)'), `${pctOut(f(Lo.acWiring_pct, 2))}${Lo.acWiringSource ? ` (${Lo.acWiringSource})` : ''}`],
     [tOut('Trafo'), Lo.transformer && Lo.transformer.Sn_kVA > 0 ? tOut('{Sn_kVA} kVA, P0 {P0_W} W, Pk {Pk_W} W ({v} enerjili)', { Sn_kVA: f(Lo.transformer.Sn_kVA, 0), P0_W: f(Lo.transformer.P0_W, 0), Pk_W: f(Lo.transformer.Pk_W, 0), v: Lo.transformer.energized === 'production' ? tOut('yalnız üretimde') : tOut('sürekli') }) : tOut('yok')],
-    [tOut('Kullanılamazlık'), `%${f(Lo.availability_pct, 2)}`],
+    [tOut('Kullanılamazlık'), `${pctOut(f(Lo.availability_pct, 2))}`],
     [tOut('Sıra gölgesi'), Lo.shading && Lo.shading.L > 0 ? tOut('L {L} m, adım {pitch} m, {nRows} sıra, {v}', { L: f(Lo.shading.L, 2), pitch: f(Lo.shading.pitch, 2), nRows: Lo.shading.nRows || '∞', v: Lo.shading.mode === 'bypass' ? tOut('baypas ({nBlocks} blok)', { nBlocks: Lo.shading.nBlocks || 1 }) : tOut('doğrusal') }) : tOut('yok')],
   ];
   const sections = [
-    { id: 'ozet', title: tOut('1. Özet'), blocks: [{ t: 'kv', rows: summary }, { t: 'chart', kind: 'monthly' }] },
+    { id: 'ozet', title: tOut('1. Özet'), blocks: [...(eksik ? [{ t: 'para', text: eksik, warn: true }] : []), { t: 'kv', rows: summary }, { t: 'chart', kind: 'monthly' }] },
     { id: 'aylik', title: tOut('2. Aylık değerler'), blocks: [{ t: 'table', cols: monthlyCols, rows: monthlyRows }] },
     { id: 'kayip', title: tOut('3. Kayıp şelalesi'), blocks: [
       { t: 'para', text: tOut('Başlangıç: ufuksuz eğik düzlem ışınımı × DC kurulu güç ({v} MWh). Her kalem, zincirin bir önceki aşamasına göre bağıl kayıptır; kalemlerin toplamı başlangıç ile şebeke enerjisi farkına eşittir. Grup toplamları: {v2}. Evirici kalemleri toplamı = DC − AC = {v3} MWh.', { v: f(res.waterfall[0].kWh / 1000, 2), v2: Object.entries(groups).map(([k, v]) => `${tOut(k)} ${f(v / 1000, 2)} MWh`).join(' · '), v3: f(res.inverterSum / 1000, 3) }) },
@@ -80,7 +83,7 @@ export function yieldReportModel(res, self = null, o = {}) {
       [tOut('Yıllık tüketim'), `${f(self.E_load / 1000, 2)} MWh`], [tOut('Üretim'), `${f(self.E_prod / 1000, 2)} MWh`], [tOut('Öz tüketim (yerinde kullanılan)'), `${f(self.E_self / 1000, 2)} MWh`],
       [tOut('Şebekeye ihracat'), `${f(self.E_export / 1000, 2)} MWh`], [tOut('Şebekeden ithalat'), `${f(self.E_import / 1000, 2)} MWh`],
       ...(self.E_curtailed > 0 ? [[tOut('İhracat sınırı nedeniyle kısılan'), `${f(self.E_curtailed / 1000, 2)} MWh`]] : []),
-      [tOut('Öz tüketim oranı'), `%${f(self.selfConsumption * 100, 1)}`], [tOut('Öz yeterlilik (otarşi)'), `%${f(self.selfSufficiency * 100, 1)}`], [tOut('En yüksek ihracat'), `${f(self.peakExport_kW, 1)} kW`],
+      [tOut('Öz tüketim oranı'), `${pctOut(f(self.selfConsumption * 100, 1))}`], [tOut('Öz yeterlilik (otarşi)'), `${pctOut(f(self.selfSufficiency * 100, 1))}`], [tOut('En yüksek ihracat'), `${f(self.peakExport_kW, 1)} kW`],
     ];
     const blocks = [{ t: 'kv', rows: sRows }];
     if (o.loadName) blocks.unshift({ t: 'para', text: tOut('Yük profili: {loadName}{v}', { loadName: o.loadName, v: o.loadSample ? tOut(' — KURGUSAL örnek profil, gerçek tüketim değildir') : '' }) });
@@ -132,14 +135,14 @@ function waterfallChart(D, res) {
   };
   bar(tOut('Başlangıç (POA × P_STC)'), 0, E0, '0.55 0.7 0.9', `${f(E0 / 1000, 1)} MWh`);
   let cur = E0;
-  for (const s of items) { const nx = cur - s.loss; bar(tOut(s.label), cur, nx, s.loss >= 0 ? '0.86 0.36 0.3' : '0.3 0.7 0.4', `${s.loss >= 0 ? '−' : '+'}%${f(Math.abs(s.pct), 2)}`); cur = nx; }
-  bar(tOut('Şebekeye verilen'), 0, res.annual.E_grid, '0.2 0.6 0.35', `${f(res.annual.E_grid / 1000, 1)} MWh (PR %${f(res.annual.PR * 100, 1)})`);
+  for (const s of items) { const nx = cur - s.loss; bar(tOut(s.label), cur, nx, s.loss >= 0 ? '0.86 0.36 0.3' : '0.3 0.7 0.4', `${s.loss >= 0 ? '−' : '+'}${pctOut(f(Math.abs(s.pct), 2))}`); cur = nx; }
+  bar(tOut('Şebekeye verilen'), 0, res.annual.E_grid, '0.2 0.6 0.35', `${f(res.annual.E_grid / 1000, 1)} MWh (PR ${pctOut(f(res.annual.PR * 100, 1))})`);
   D.y = y - 3;
 }
 
 /** Rapor modelini PDF'e yazar → Promise<Uint8Array> */
 export async function yieldReportPdf(model, res) {
-  const D = new PdfDoc({ header: model.title, footer: tOut('{v}{date} · VoltCAD — ön fizibilite benzetimi', { v: model.author ? model.author + ' · ' : '', date: model.date }), title: model.title });
+  const D = new PdfDoc({ header: model.title, footer: tOut('{v}{date} · VoltCAD — ön fizibilite benzetimi', { v: model.author ? model.author + ' · ' : '', date: dateOut(model.date) }), title: model.title });
   D.space(18);
   D.para(tOut('GES YILLIK ENERJİ VERİMİ'), 18, { bold: true, gap: 6 });
   D.kv(model.meta, 9.5, 52);
@@ -165,7 +168,7 @@ export function yieldXlsxSheets(res, self = null, model = null, { hourlyLoad = n
   const m = model || yieldReportModel(res, self);
   const A = res.annual;
   const sheets = [];
-  sheets.push({ name: tOut('Özet'), rows: [[tOut('Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks[0].rows], widths: [44, 50] });
+  sheets.push({ name: tOut('Özet'), rows: [[tOut('Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks.find((b) => b.t === 'kv').rows, ...res.warnings.map((n) => [tOut('Uyarı: {n}', { n })])], widths: [44, 50] });
   sheets.push({ name: tOut('Aylık'), freeze: true, rows: [[tOut('Ay'), 'GHI kWh/m²', 'POA kWh/m²', tOut('T hava °C'), 'DC kWh', 'AC kWh', tOut('Şebeke kWh'), 'Yf kWh/kWp', 'PR'],
     ...res.monthly.map((x) => [ayOut(x.month), r3(x.H_ghi), r3(x.H_poa), r3(x.tAir), r3(x.E_dc), r3(x.E_ac), r3(x.E_grid), r3(x.Yf), r4(x.PR)]),
     [tOut('Yıl'), r3(A.H_ghi), r3(A.H_poa), '', r3(A.E_dc), r3(A.E_ac), r3(A.E_grid), r3(A.Yf), r4(A.PR)]] });
@@ -191,7 +194,8 @@ export function hourlyRows(res, load = null) {
   for (let i = 0; i < H.t.length; i++) {
     const d = new Date(H.t[i] + tz * 3600000);
     const ts = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-    const r = [ts, r1(H.poa[i]), r1(H.eff[i]), r1(H.tcell[i]), r3(H.pdc[i]), r3(H.pac[i]), r3(H.pgrid[i])];
+    // ışınımı bilinmeyen gündüz adımı: 0 üretim değil, boş hücre
+    const r = H.gap?.[i] ? [ts, '', '', '', '', '', ''] : [ts, r1(H.poa[i]), r1(H.eff[i]), r1(H.tcell[i]), r3(H.pdc[i]), r3(H.pac[i]), r3(H.pgrid[i])];
     if (load) r.push(r3(load[i]));
     rows.push(r);
   }

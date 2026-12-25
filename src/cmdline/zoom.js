@@ -8,6 +8,7 @@
 //   Önceki: görünüm yığını (Model ve her pafta ayrı, en çok 10; tekerlek ve kaydırma da kaydedilir).
 import { t } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
+import { regionOf, regionCenter, centerView, screenQuad, quadView } from '../layout/region.js'; // r6-pafta
 
 /** Eski düz anahtar sözcükler (geri uyum: parseZoomInput) */
 export const ZOOM_KEYWORDS = {
@@ -27,6 +28,8 @@ export function parseZoomInput(s) {
   if (!v) return null;
   if (ZOOM_KEYWORDS[v]) return { opt: ZOOM_KEYWORDS[v] };
   // "1,5" tek başına nokta sözdizimiyle (x,y) karışır: virgüllü ondalık yalnız X sonekiyle ("0,5X") kabul edilir
+  const fr = v.match(/^(\d+)\/(\d+)(XP|X)?$/); // 1/50XP
+  if (fr) return +fr[1] > 0 && +fr[2] > 0 ? { scale: fr[1] / fr[2], rel: !!fr[3] } : null;
   const m = v.match(/^(\d+(?:[.,]\d*)?|[.,]\d+)(XP|X)?$/);
   if (!m || (!m[2] && m[1].includes(','))) return null;
   const f = parseFloat(m[1].replace(',', '.'));
@@ -45,7 +48,7 @@ export const ZOOM_KW = [
   { key: 'Object', tr: 'Nesne', id: 'object' },
 ];
 
-const rectPath = (linePath, ctx, r, a, c) => { ctx.setLineDash([6, 4]); linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); ctx.setLineDash([]); };
+const rectPath = (linePath, ctx, r, a, c) => { ctx.setLineDash([6, 4]); const q = screenQuad(r, a, c)?.pts; linePath(ctx, r, q ? [...q, a] : [a, [c[0], a[1]], c, [a[0], c[1]], a]); ctx.setLineDash([]); };
 const box2 = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
 
 /**
@@ -56,12 +59,14 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
   const T = t('YAKINLAŞTIR');
   let z;
   const done = (fn) => { ed.pushView(); fn(); r.request?.(); ed.finishTool(); };
+  const about = (s) => { r.view = centerView(r, regionCenter(r), s); }; // bölgenin ortası sabit: tuval, etkin bölme (VPORTS) ya da pencere (MSPACE)
   const scaleBy = (o) => done(() => {
-    if (o.rel) r.view = { ...r.view, s: r.view.s * o.scale }; // nX: geçerli görünüme göre
-    else { r.zoomExtents(); r.view = { ...r.view, s: r.view.s * o.scale }; } // n: tam görünüme göre
+    if (o.xp && r.layout?.active) about(r.paperView().s * o.scale); // nXP: kâğıt birimine göre (MSPACE)
+    else if (o.rel) about(r.view.s * o.scale); // nX: geçerli görünüme göre
+    else { r.zoomExtents(); about(r.view.s * o.scale); } // n: tam görünüme göre
   });
   /** sayı ya da nX/nXP metni; değilse false (nokta olabilir) */
-  const scaleText = (s) => { const o = parseZoomInput(s); if (o?.scale) { scaleBy(o); return true; } return false; };
+  const scaleText = (s) => { const o = parseZoomInput(s); if (o?.scale) { scaleBy({ ...o, xp: /xp\s*$/i.test(s) }); return true; } return false; };
 
   const main = () => {
     z.pts = []; z.mode = null; z.realtime = null; delete z.realtimeTool;
@@ -74,7 +79,7 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
     });
   };
   const corner2 = () => prompt(ed, z, t('Karşı köşeyi belirtin'), {
-    title: T, onPoint: (p) => { const a = z.pts[0]; done(() => r.zoomBox(box2(a, p), 0)); },
+    title: T, onPoint: (p) => { const a = z.pts[0]; done(() => { const v = quadView(r, a, p); if (v) r.view = v; else r.zoomBox(box2(a, p), 0); }); },
   });
   const realtime = () => {
     z.realtime = 'zoom'; z.mode = 'realtime';
@@ -116,17 +121,18 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
   const height = () => {
     z.mode = 'height';
     const c = z.pts[0];
-    const h = r.H / r.view.s;
+    const h = regionOf(r)[3] / r.view.s;
     prompt(ed, z, t('Büyütme ya da yükseklik girin'), {
       title: T, default: +h.toPrecision(6),
       onText: (s) => {
         // yükseklik isteminde nokta beklenmez: "2,5" virgüllü ondalıktır (x,y değil)
         const o = parseZoomInput(s) || parseZoomInput(String(s).trim().replace(',', '.'));
         if (!o?.scale) { ed.app.message?.(t('Geçersiz giriş'), true); return true; }
-        done(() => { r.view = o.rel ? { cx: c[0], cy: c[1], s: r.view.s * o.scale } : { cx: c[0], cy: c[1], s: r.H / o.scale }; });
+        const base = /xp\s*$/i.test(s) && r.layout?.active ? r.paperView().s : r.view.s; // nXP: kâğıt birimine göre (MSPACE)
+        done(() => { r.view = centerView(r, c, o.rel ? base * o.scale : regionOf(r)[3] / o.scale); });
         return true;
       },
-      onEnter: () => { done(() => { r.view = { ...r.view, cx: c[0], cy: c[1] }; }); },
+      onEnter: () => { done(() => { r.view = centerView(r, c, r.view.s); }); },
       onPoint: () => { ed.app.message?.(t('Bu istemde nokta kullanılamaz.'), true); },
     });
   };
@@ -135,7 +141,7 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
     z.mode = 'dynamic';
     prompt(ed, z, t('Görünüm kutusunun merkezini belirtin'), {
       title: T, or: false,
-      onPoint: (p) => done(() => { r.view = { ...r.view, cx: p[0], cy: p[1] }; }),
+      onPoint: (p) => done(() => { r.view = centerView(r, p, r.view.s); }),
       onEnter: () => { ed.finishTool(); },
     });
   };
@@ -160,7 +166,7 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
     preview(ctx, rr, c) {
       if (z.pts.length && (z.mode === 'corner' || z.mode === 'window')) rectPath(linePath, ctx, rr, z.pts[0], c);
       if (z.mode === 'dynamic') {
-        const hw = r.W / 2 / r.view.s, hh = r.H / 2 / r.view.s;
+        const g = regionOf(r), hw = g[2] / 2 / r.view.s, hh = g[3] / 2 / r.view.s;
         rectPath(linePath, ctx, rr, [c[0] - hw * 0.98, c[1] - hh * 0.98], [c[0] + hw * 0.98, c[1] + hh * 0.98]);
       }
     },

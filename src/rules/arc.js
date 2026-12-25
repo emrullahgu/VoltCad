@@ -14,11 +14,13 @@ export const ARC_RULES = {
   'ARC.THRESH': { title: t('Olay enerjisi kullanıcı eşiğini aşıyor (yaygın uygulama — standart hükmü değildir)'), clause: '', fix: t('Enerjili çalışmayı önleyin ya da enerjiyi düşürün (bakım anahtarı, ark algılama, hızlı koruma)') },
   'ARC.NOSC': { title: t('Kısa devre sonucu yok'), clause: '', fix: t('KISADEVRE ile hesaplayın ya da baraya elle Ibf girin'), fixCmd: 'KISADEVRE' },
   'ARC.INF': { title: t('Sonsuz kaynak: Ibf belirsiz'), clause: '', fix: t('Kaynağın S"kQ değerini girin (AGMODELI / KISADEVRE)'), fixCmd: 'KISADEVRE' },
+  'ARC.EKSIK': { title: t('Besleme yolunda uzunluğu / kesiti girilmemiş kablo: Ibf belirsiz'), clause: '', fix: t('Pano beslemesinin kablo uzunluğunu ve kesitini girin') },
   'ARC.COEF': { title: t('Elektrot düzeni katsayıları örnekle sınanmadı'), clause: t('IEEE 1584-2018 Tablo 1–5'), fix: t('data/arcflash/ieee1584-2018.json satırlarını standart nüshanızla karşılaştırın') },
   'ARC.DC': { title: t('DC ark hesabı yapılamadı'), clause: 'NFPA 70E Ek D', fix: t('DC gerilimi, Ibf ve ark süresini girin') },
   'ARC.DGUV': { title: t('DGUV-I 203-077: kutu testi sınıfı yetersiz'), clause: 'DGUV-I 203-077', fix: t('Teknik / örgütsel önlem; sınıf değerlerini doğrulayın') },
   'ARC.IAC.IP': { title: t('IEC TR 61641: Ik3max > iç ark test akımı'), clause: 'IEC TR 61641', fix: t('Daha yüksek iç ark beyanlı pano seçin ya da kısa devre akımını sınırlayın') },
   'ARC.IAC.T': { title: t('IEC TR 61641: açma süresi > beyan edilen ark süresi'), clause: 'IEC TR 61641', fix: t('Korumayı hızlandırın ya da beyanı uygun pano seçin') },
+  'ARC.IAC.VERI': { title: t('IEC TR 61641 iç ark beyanı eksik ya da olanaksız'), clause: 'IEC TR 61641', fix: t('Beyanın test akımını kA, süresini s olarak girin'), fixCmd: 'ARKPARLAMA' },
   'ARC.IAC.NODATA': { title: t('IEC TR 61641 iç ark beyanı yok'), clause: 'IEC TR 61641', fix: t('Pano üreticisinin beyanını ARKPARLAMA → bara ayarına ya da katalog kaydına (internalArc) girin'), fixCmd: 'ARKPARLAMA' },
 };
 
@@ -51,10 +53,10 @@ export function arcRulePack(getStudy) {
     id: 'arc', name: t('Ark parlaması'), version: '1', source: 'arcflash',
     desc: t('ARKPARLAMA çalışması: IEEE 1584-2018 model aralığı, ark süresi, kullanıcı enerji eşiği, DGUV-I 203-077, IEC TR 61641 iç ark beyanı'),
     rules: [
-      { code: 'ARC.IEEE', scope: 'project', severity: 'warning', title: t('IEEE 1584-2018 çalışması (aralık, ark süresi, kısa devre)'), clause: 'IEEE 1584-2018', codes: ['ARC.RANGE', 'ARC.NOTIME', 'ARC.NOTRIP', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.COEF', 'ARC.DC'], check: by((c) => ['ARC.RANGE', 'ARC.NOTIME', 'ARC.NOTRIP', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.COEF', 'ARC.DC'].includes(c)) },
+      { code: 'ARC.IEEE', scope: 'project', severity: 'warning', title: t('IEEE 1584-2018 çalışması (aralık, ark süresi, kısa devre)'), clause: 'IEEE 1584-2018', codes: ['ARC.RANGE', 'ARC.NOTIME', 'ARC.NOTRIP', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.EKSIK', 'ARC.COEF', 'ARC.DC'], check: by((c) => ['ARC.RANGE', 'ARC.NOTIME', 'ARC.NOTRIP', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.EKSIK', 'ARC.COEF', 'ARC.DC'].includes(c)) },
       { code: 'ARC.THRESH', scope: 'project', severity: 'warning', title: ARC_RULES['ARC.THRESH'].title, clause: '', check: by((c) => c === 'ARC.THRESH') },
       { code: 'ARC.DGUV', scope: 'project', severity: 'warning', title: ARC_RULES['ARC.DGUV'].title, clause: 'DGUV-I 203-077', check: by((c) => c === 'ARC.DGUV') },
-      { code: 'ARC.IAC', scope: 'project', severity: 'error', title: t('IEC TR 61641 iç ark beyanı denetimi'), clause: 'IEC TR 61641', codes: ['ARC.IAC.IP', 'ARC.IAC.T', 'ARC.IAC.NODATA'], check: by((c) => c.startsWith('ARC.IAC')) },
+      { code: 'ARC.IAC', scope: 'project', severity: 'error', title: t('IEC TR 61641 iç ark beyanı denetimi'), clause: 'IEC TR 61641', codes: ['ARC.IAC.IP', 'ARC.IAC.T', 'ARC.IAC.VERI', 'ARC.IAC.NODATA'], check: by((c) => c.startsWith('ARC.IAC')) },
     ],
   };
 }

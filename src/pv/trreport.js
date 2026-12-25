@@ -5,10 +5,11 @@
 // dayanaklarda yalnız yönetmelik adı / RG / madde atfı; her madde "kullanıcı doğrulamalı". Resmî form ya da mevzuat yorumu değildir.
 import CHECKLIST from '../../data/pv/tr-checklist.json' with { type: 'json' };
 import { PdfDoc } from '../pdfdoc.js';
-import { cableLabel, INSTALL_LABEL, fmtTR as f } from './dccable.js';
+import { cableLabelOut as cableLabel, INSTALL_SRC, fmtOut as f } from './dccable.js';
 import { EARTHING } from './dcprotect.js';
 
 import { tOut, N_ } from '../i18n.js';
+import { pctOut, dateOut } from '../i18nout.js';
 export const TR_CHECKLIST = CHECKLIST;
 export const DISCLAIMER = N_('Bu belge VoltCAD ile hazırlanmış bir proje dosyası ŞABLONUDUR: resmî başvuru formu, mevzuat yorumu ya da onaylı hesap değildir. Hesaplar IEC 62548-1:2023, IEC 60364-7-712:2017 ve IEC 61643-32 esaslı ön tasarım denetimidir; madde numaraları, çarpanlar ve kablo verisi lisanslı metinden / üretici verisinden doğrulanmalıdır. Kontrol listesi maddeleri hatırlatmadır ve "kullanıcı doğrulamalı" durumundadır; yürürlükteki mevzuat, EDAŞ bağlantı görüşü ve onay kurumunun kesin proje kapsamı esas alınır. Proje müellifi tüm değerleri doğrulamakla yükümlüdür.');
 export const META_FIELDS = [
@@ -62,8 +63,8 @@ export function trReportModel(input = {}) {
   sec('genel', tOut('1. Genel bilgiler'), kv([
     [tOut('Tesis türü'), meta.tesis || tOut('çatı uygulaması (lisanssız)')],
     [tOut('Bağlantı'), c.ac.connection === 'OG' ? tOut('OG (dağıtım trafosu üzerinden)') : 'AG'],
-    [tOut('DC kurulu güç'), tOut('{v} kWp ({modules} modül, {strings} string)', { v: f(T.Pdc_W / 1000, 2), modules: T.modules, strings: T.strings })],
-    [tOut('AC kurulu güç'), tOut('{v} kWe ({nInv} evirici)', { v: f(T.Pac_W / 1000, 2), nInv: d.config.nInv })],
+    [tOut('DC kurulu güç'), tOut('{v} kWp ({modules} modül, {strings} string)', { v: T.Pdc_W == null ? '—' : f(T.Pdc_W / 1000, 2), modules: T.modules, strings: T.strings })],
+    [tOut('AC kurulu güç'), tOut('{v} kWe ({nInv} evirici)', { v: T.Pac_W == null ? '—' : f(T.Pac_W / 1000, 2), nInv: d.config.nInv })],
     [tOut('DC/AC oranı'), f(T.ratio, 2)],
     [tOut('Dizi topraklaması'), EARTHING[c.earthing] && tOut(EARTHING[c.earthing])],
     [tOut('Saha sıcaklıkları'), tOut('en düşük {Tmin} °C, en yüksek ortam {TambMax} °C (hücre {Tmin2} … {Tmax} °C, {basis})', { Tmin: f(d.site.Tmin, 1), TambMax: f(d.site.TambMax, 1), Tmin2: f(L.T.Tmin, 1), Tmax: f(L.T.Tmax, 1), basis: L.T.basis })],
@@ -77,7 +78,7 @@ export function trReportModel(input = {}) {
   ]));
   sec('evirici', tOut('3. Evirici bilgileri'), table([{ t: tOut('Özellik'), w: 50 }, { t: tOut('Değer'), w: 50 }], [
     [tOut('Evirici'), d.inverterLabel || d.inverterId || '—'], [tOut('Adet'), String(d.config.nInv)],
-    [tOut('AC anma gücü'), tOut('{v} kW{v2}', { v: f((v.Pac_nom_W ?? 0) / 1000, 2), v2: v.Pac_max_W ? tOut(' (en çok {v} kW)', { v: f(v.Pac_max_W / 1000, 2) }) : '' })],
+    [tOut('AC anma gücü'), tOut('{v} kW{v2}', { v: v.Pac_nom_W > 0 ? f(v.Pac_nom_W / 1000, 2) : '—', v2: v.Pac_max_W ? tOut(' (en çok {v} kW)', { v: f(v.Pac_max_W / 1000, 2) }) : '' })],
     [tOut('DC en yüksek gerilim'), `${f(v.Vdc_max_V, 0)} V`], ['MPPT', tOut('{nMppt} adet, {Vmppt_min_V} – {Vmppt_max_V} V', { nMppt: v.nMppt, Vmppt_min_V: f(v.Vmppt_min_V, 0), Vmppt_max_V: f(v.Vmppt_max_V, 0) })],
     [tOut('MPPT akım sınırları'), tOut('{v} A işletme · {v2} A kısa devre', { v: v.Imax_mppt_A != null ? [].concat(v.Imax_mppt_A).join('/') : '—', v2: v.Isc_max_mppt_A != null ? [].concat(v.Isc_max_mppt_A).join('/') : '—' })],
     ['AC', `${v.phases === 1 ? tOut('1 faz') : tOut('3 faz')}${v.Vac_V ? ` ${f(v.Vac_V, 0)} V` : ''}${ac.Iac != null ? `, Ib ${f(ac.Iac, 1)} A` : ''}`],
@@ -91,18 +92,18 @@ export function trReportModel(input = {}) {
   const dcRows = [];
   for (const g of res.groups) {
     const sc = g.strCable, mc = g.mainCable;
-    dcRows.push([tOut('MPPT {v} string', { v: g.mppt + 1 }), sc?.S ? cableLabel(sc.S) : '—', f(sc?.L, 0), f(sc?.Ireq, 2), sc?.iz ? `${f(sc.iz.IzC, 1)}` : '—', f(sc?.drop?.pct), f((sc?.drop?.P ?? 0) * g.np * d.config.nInv, 0)]);
-    if (mc) dcRows.push([tOut('MPPT {v} ana DC', { v: g.mppt + 1 }), mc.S ? cableLabel(mc.S) : '—', f(mc.L, 0), f(mc.Ireq, 2), mc.iz ? f(mc.iz.IzC, 1) : '—', f(mc.drop?.pct), f((mc.drop?.P ?? 0) * g.layout.boxes * d.config.nInv, 0)]);
+    dcRows.push([tOut('MPPT {v} string', { v: g.mppt + 1 }), sc?.S ? cableLabel(sc.S) : '—', f(sc?.L, 0), f(sc?.Ireq, 2), sc?.iz ? `${f(sc.iz.IzC, 1)}` : '—', f(sc?.drop?.pct), f(sc?.drop?.P == null ? null : sc.drop.P * g.np * d.config.nInv, 0)]);
+    if (mc) dcRows.push([tOut('MPPT {v} ana DC', { v: g.mppt + 1 }), mc.S ? cableLabel(mc.S) : '—', f(mc.L, 0), f(mc.Ireq, 2), mc.iz ? f(mc.iz.IzC, 1) : '—', f(mc.drop?.pct), f(mc.drop?.P == null ? null : mc.drop.P * g.layout.boxes * d.config.nInv, 0)]);
   }
   sec('dckablo', tOut('5. DC kablo hesabı'),
     para(tOut('Iz′ = Iz·kθ·kg ≥ I_gerekli (string: korumasız max(ISC MAX, (Np − 1)·ISC MAX), korumalı max(ISC MAX, In)); ΔU = 2·L·I·R′(θ), R′(θ) = R′20·[1 + 0,00393·(θ − 20)]; kayıp = 2·L·I²·R′(θ) (Imp, STC). Kablo akım taşıma verisi gösterge niteliğindedir (EN 50618 Ek A — doğrulanmalı).'), { pt: 8.5 }),
-    kv([[tOut('Döşeme'), tOut('string: {INSTALL_LABEL}, ortam {Tamb} °C, {group} devre; ana DC: {INSTALL_LABEL2}, ortam {Tamb2} °C', { INSTALL_LABEL: INSTALL_LABEL[c.string.install], Tamb: f(c.string.Tamb, 0), group: c.string.group, INSTALL_LABEL2: INSTALL_LABEL[c.main.install], Tamb2: f(c.main.Tamb, 0) })],
+    kv([[tOut('Döşeme'), tOut('string: {INSTALL_LABEL}, ortam {Tamb} °C, {group} devre; ana DC: {INSTALL_LABEL2}, ortam {Tamb2} °C', { INSTALL_LABEL: tOut(INSTALL_SRC[c.string.install] || c.string.install), Tamb: f(c.string.Tamb, 0), group: c.string.group, INSTALL_LABEL2: tOut(INSTALL_SRC[c.main.install] || c.main.install), Tamb2: f(c.main.Tamb, 0) })],
       [tOut('Gerilim düşümü sınırları'), tOut('string %{string}, ana DC %{main}, toplam %{total}', { string: f(c.vd.string), main: f(c.vd.main), total: f(c.vd.total) })]]),
     table([{ t: tOut('Hat'), w: 16 }, { t: tOut('Kablo'), w: 22 }, { t: 'L m', w: 8, align: 'right' }, { t: tOut('I ger. A'), w: 11, align: 'right' }, { t: "Iz' A", w: 10, align: 'right' }, { t: 'ΔU %', w: 9, align: 'right' }, { t: tOut('Kayıp W'), w: 11, align: 'right' }], dcRows),
-    kv([[tOut('Toplam DC kablo kaybı'), `${f(res.totals.loss_W, 0)} W (%${f(res.totals.loss_pct)} · STC)`], [tOut('Kablo metrajı (gidiş + dönüş)'), tOut('string {strLen_m} m, ana DC {mainLen_m} m', { strLen_m: f(res.totals.strLen_m, 0), mainLen_m: f(res.totals.mainLen_m, 0) })]]));
+    kv([[tOut('Toplam DC kablo kaybı'), `${f(res.totals.loss_W, 0)} W (${pctOut(f(res.totals.loss_pct))} · STC)`], [tOut('Kablo metrajı (gidiş + dönüş)'), tOut('string {strLen_m} m, ana DC {mainLen_m} m', { strLen_m: f(res.totals.strLen_m, 0), mainLen_m: f(res.totals.mainLen_m, 0) })]]));
   sec('ackablo', tOut('6. AC kablo hesabı'), kv([
     [tOut('Evirici çıkış akımı Ib'), ac.Iac != null ? `${f(ac.Iac, 1)} A` : '—'], [tOut('Çıkış kesicisi'), ac.In != null ? `${f(ac.In, 0)} A` : '—'],
-    [tOut('Kablo'), `${ac.label}, ${f(ac.L, 0)} m${ac.iz ? `, Iz′ = ${f(ac.iz.IzC, 1)} A` : ''}`], [tOut('Gerilim düşümü'), ac.vd != null ? `%${f(ac.vd)}` : '—'],
+    [tOut('Kablo'), `${ac.label}, ${f(ac.L, 0)} m${ac.iz ? `, Iz′ = ${f(ac.iz.IzC, 1)} A` : ''}`], [tOut('Gerilim düşümü'), ac.vd != null ? `${pctOut(f(ac.vd))}` : '—'],
     [tOut('Ana kesici (toplam)'), ac.mainIn != null ? `${f(ac.mainIn, 0)} A (ΣIb ${f(ac.Itot, 1)} A)` : '—'],
   ]));
   const protRows = [];
@@ -125,7 +126,9 @@ export function trReportModel(input = {}) {
   sec('kabul', tOut('11. Kabuller ve sorumluluk'), ...(res.notes || []).map((n) => para(tOut('Kabul: {n}', { n }), { pt: 8.5 })), ...(S.notes || []).map((n) => para(tOut('Kabul: {n}', { n }), { pt: 8.5 })), para(tOut(DISCLAIMER), { pt: 8.5 }));
   const metaRows = META_FIELDS.map(([k, l]) => [tOut(l), meta[k] || '—']);
   const warnings = [];
-  if (!res.ok) warnings.push(tOut('Hesapta UYGUN OLMAYAN denetimler var'));
+  if (res.ok === false) warnings.push(tOut('Hesapta UYGUN OLMAYAN denetimler var'));
+  const unchecked = [...new Set((res.checks || []).filter((k) => k.ok == null).map((k) => k.src || k.code))];
+  if (unchecked.length) warnings.push(tOut('Denetim eksik: uygunluk kontrol edilemedi ({v}) — eksik girdileri tamamlayın', { v: unchecked.join(', ') }));
   if (checklist.some((x) => x.status === 'error')) warnings.push(tOut('Kontrol listesinde uygun olmayan madde var'));
   return { title: tOut('{proje} — Lisanssız GES proje dosyası', { proje: meta.proje || d.name || 'GES' }), meta: metaRows, sections, checklist, warnings };
 }
@@ -133,7 +136,7 @@ export function trReportModel(input = {}) {
 const statusColors = () => ({ [tOut('UYGUN DEĞİL')]: '0.78 0.1 0.1', [tOut('uyarı')]: '0.55 0.4 0.05', [tOut('denetlenmedi')]: '0.4 0.35 0.6', [tOut('uygun')]: '0.05 0.5 0.2' });
 /** Modeli PDF'e yazar → Promise<Uint8Array> */
 export async function trReportPdf(model, { author = '', date = '' } = {}) {
-  const D = new PdfDoc({ header: model.title, footer: tOut('{v}{date} · VoltCAD — şablon, kullanıcı doğrulamalı', { v: author ? author + ' · ' : '', date }), title: model.title });
+  const D = new PdfDoc({ header: model.title, footer: tOut('{v}{date} · VoltCAD — şablon, kullanıcı doğrulamalı', { v: author ? author + ' · ' : '', date: dateOut(date) }), title: model.title });
   const COLORS = statusColors();
   D.space(30);
   D.para(tOut('LİSANSSIZ GÜNEŞ ENERJİSİ'), 19, { bold: true, gap: 2 });

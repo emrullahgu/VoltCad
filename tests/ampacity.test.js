@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { izTable, tempFactor, groupFactor, minSectionForIn, loopCheck, insulationOf } from '../src/ampacity.js';
-import { newPanel, computePanel, sizeCircuits } from '../src/panel.js';
+import { examplePanel, computePanel, sizeCircuits } from '../src/panel.js';
 
 test('IEC 60364-5-52 tablo değerleri', () => {
   assert.equal(izTable(2.5, { ins: 'PVC', method: 'C', loaded: 2 }), 27);
@@ -30,7 +30,7 @@ test('TN otomatik kesme', () => {
   assert.ok(Math.abs(r.Lmax - 150.2) < 0.1);
 });
 test('pano: Iz kontrolü ve kesit boyutlandırma', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   let res = computePanel(pn);
   assert.ok(res.rows.every((r) => r.okIz));
   pn.circuits[1].In = 32; // 2,5 mm² NYM (C, 2 yüklü: 27 A) yetersiz

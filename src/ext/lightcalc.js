@@ -6,6 +6,7 @@
 // iki köşeli açık polyline = duvarın plan izi). Böylece yüzey TAŞI / DÖNDÜR / KOPYALA ile birlikte gider, geri alınır;
 // .vcad'de nesneyle, DXF 2004'te VOLTCAD XDATA'sında (_calcsurf) saklanır. Hesap sonuçları belge kapsamlı .vcad verisidir
 // (registerNativeHook 'lightcalc'); kullanıcı kural tablosu proje verisindedir (extData('lightcalc').rules).
+import { worldVerts } from '../geometry.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerNativeHook,
   getHost, extData, mfAssist, indirectFor,
@@ -16,11 +17,14 @@ import {
 } from '../light/calcsurf.js';
 import { prepareScene, resolveInstances, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
 import { typesFromLibrary } from '../light/phfile.js';
+import { axisWarning } from '../light/axischeck.js';
 import { luminairesFromInserts, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
 import { t, tn, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep, parseNum } from '../i18n.js';
+import { tName } from '../i18n-data.js';
+import { todayIso } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -87,10 +91,7 @@ const isPoly = (e) => e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D';
 const isClosedPoly = (e) => isPoly(e) && (e.flag & 1) && (e.vertices?.length || 0) >= 3;
 const isSurf = (e) => isPoly(e) && !!e._calcsurf;
 /** Polyline köşeleri (dünya; OCS Z = −1'de x ve bulge işareti çevrilir) */
-function vertsOf(e) {
-  const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-  return (e.vertices || []).map((v) => ({ x: f * v.x, y: v.y, b: f * (v.bulge || 0) }));
-}
+const vertsOf = (e) => worldVerts(e);
 /** Nesne geometrisi: kapalı → {loops}, açık / doğru → {line} (ilk iki köşe) */
 function geomOf(e) {
   if (e.type === 'LINE') return { line: [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]] };
@@ -98,7 +99,7 @@ function geomOf(e) {
   if (e.flag & 1) return { loops: [v] };
   return { line: v.length >= 2 ? [[v[0].x, v[0].y], [v[1].x, v[1].y]] : null };
 }
-const ringAreaOf = (e) => Math.abs(flatArea(flattenLoop(vertsOf(e))));
+const ringAreaOf = (e) => Math.abs(flatArea(flattenLoop(vertsOf(e), undefined, { dev: true })));
 const lumIn = (doc) => doc.items;
 const isLumSymbol = (name) => symbolInfo(name)?.cat === 'aydinlatma';
 function hasLumSymbol(blocks, name, depth = 0, seen = new Set()) {
@@ -158,7 +159,7 @@ function surfDialog({ title, def = {}, mode = 'closed', multi = false, note = ''
     const txt = (k, ph = '') => h('input', { value: d[k] ?? '', placeholder: multi ? t('değiştirme') : ph, oninput: (e) => { d[k] = e.target.value; } });
     const sel = (k, opts, on) => h('select', { onchange: (e) => { d[k] = e.target.value; on?.(); } }, ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(d[k] ?? '') === v }, l)));
     add(t('Ad'), txt('n', t('ör. Çalışma düzlemi')));
-    if (mode !== 'line') add('Rol', sel('r', { free: ROLES.free, room: ROLES.room }));
+    if (mode !== 'line') add(t('Rol'), sel('r', { free: ROLES.free, room: ROLES.room }));
     const oSel = mode === 'closed' ? add(t('Yön'), sel('o', { h: t('Yatay'), i: t('Eğik (planda çokgen, eğimli düzleme kaldırılır)') }, () => vis()))[1] : null;
     add(mode === 'line' ? t('Alt kot z [m]') : t('Kot z [m] (eğik: ilk köşede)'), txt('z', mode === 'line' ? '0' : '0,85'));
     const rowsV = [add(t('Yükseklik [m]'), txt('h', '3'))];
@@ -184,7 +185,7 @@ function surfDialog({ title, def = {}, mode = 'closed', multi = false, note = ''
       resolve(o); close();
     };
     f.append(h('h2', {}, title), g,
-      note ? h('p', { class: 'note' }, note) : null,
+      note ? h('p', { class: 'note' }, note) : '',
       h('p', { class: 'note' }, t('Yüzey E-AYD-HESAP katmanında polyline olarak tutulur; taşınabilir, kopyalanabilir, geri alınabilir. Izgara aralığı boşsa EN 12464-1 kuralı p = 0,2·5^log10(d) (d: uzun kenar) üst sınırı ve en/boy ≤ 2 kullanılır. Hesap: YUZEYHESAP.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -317,7 +318,7 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
       d.p = p ? p.ref : '';
       if (p) { d.E = String(p.Em); eIn.value = d.E; if (p.Uo != null) { d.U = String(p.Uo); uIn.value = d.U; } }
       upd();
-    } }, h('option', { value: '', selected: !d.p }, t('(elle gir)')), ...R.profiles.map((p) => h('option', { value: p.ref, selected: d.p === p.ref }, `${p.ref} — ${p.name}: ${p.Em} lx${p.Uo != null ? `, Uo ${p.Uo}` : ''}`)));
+    } }, h('option', { value: '', selected: !d.p }, t('(elle gir)')), ...R.profiles.map((p) => h('option', { value: p.ref, selected: d.p === p.ref }, `${p.ref} — ${tName(p.name)}: ${p.Em} lx${p.Uo != null ? `, Uo ${p.Uo}` : ''}`)));
     add(t('Ad'), txt('n', t('ör. Masa 1')));
     add(t('Kot z [m] (çalışma düzlemi)'), txt('z', '0,85'));
     add(t('Etkinlik profili (src/rules/en12464-1.json)'), prof);
@@ -335,8 +336,8 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
         h('div', {}, t('Görev alanı: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.task.Em ?? '—', Uo: req.task.Uo ?? '—' })),
         h('div', {}, t('Yakın çevre: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.surround.Em != null ? fmt(req.surround.Em, 0) : '—', Uo: fmt(req.surround.Uo, 2) })),
         h('div', {}, t('Arka plan: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.background.Em != null ? fmt(req.background.Em, 0) : '—', Uo: fmt(req.background.Uo, 2) })),
-        roomInfo ? h('div', { class: 'muted' }, roomInfo) : null,
-        R.verified ? null : h('div', { class: 'bad' }, t('⚠ Kural tablosu doğrulanmamış ({label}) — değerleri TS EN 12464-1 ile kontrol edin (AYDKURAL)', { label: R.label || t('örnek') })));
+        roomInfo ? h('div', { class: 'muted' }, roomInfo) : '',
+        R.verified ? '' : h('div', { class: 'bad' }, t('⚠ Kural tablosu doğrulanmamış ({label}) — değerleri TS EN 12464-1 ile kontrol edin (AYDKURAL)', { label: R.label || t('örnek') })));
     };
     upd();
     const apply = () => {
@@ -424,7 +425,7 @@ function buildScene(doc, MF) {
   if (!lums.length) throw new Error(t('Çizimde armatür (aydınlatma sembolü / bloğu) yok{note}', { note: ignNote ? ` — ${ignNote}` : '' }));
   const R = resolveInstances(lums, { types, blockMap: C.blockMap, defaultType: C.defType, Hm: C.Hm, toM, useElev: C.useElev });
   if (!R.instances.length) throw new Error(R.issues[0] || t('Armatür çözülemedi'));
-  return { scene: prepareScene(R.instances, types, { MF }), R, toM, skipped: lums.length - R.instances.length, ignNote };
+  return { scene: prepareScene(R.instances, types, { MF }), R, toM, skipped: lums.length - R.instances.length, ignNote, axis: axisWarning(lums, R.instances, doc.blocks, C.c0) };
 }
 
 /** Hesaplanacak yüzeyler: seçimdeki hesap yüzeyleri, yoksa belgedeki tümü */
@@ -444,10 +445,11 @@ function roomLoops(doc, uid) {
 
 /** Tüm yüzeyleri hesaplar. @returns {{rows, scene, toM, warnings}} rows: {e, s, r (evalSurface), checks, parent} */
 function computeAll(doc, list, MF, { indirect = false } = {}) {
-  const { scene, R, toM, skipped, ignNote } = buildScene(doc, MF);
+  const { scene, R, toM, skipped, ignNote, axis } = buildScene(doc, MF);
   const rules = rulesNow();
   const rows = [], warnings = [];
   if (ignNote) warnings.push(ignNote);
+  if (axis) warnings.push(axis);
   if (skipped) warnings.push(tn('{n} armatür hesaba katılmadı: {issues}', skipped, { issues: R.issues.slice(0, 2).join('; ') }));
   else if (R.issues.length) warnings.push(R.issues.slice(0, 3).join('; '));
   if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış ({label})', { label: rules.label || t('örnek') }));
@@ -496,7 +498,7 @@ function resultRecord(row, MF, nLum) {
     uid: row.parent ? `${row.parent}:${s.role}` : row.e.uid, parent: row.parent || null, name: row.name, role: s.role, orient: s.orient, measure: r.measure,
     n: st.n, Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Lm: st.Lm, rho: st.rho, area: r.area,
     p: g.p, pEN: g.pEN, su: g.su, sv: g.sv, nu: g.nu, nv: g.nv, band: g.band, auto: g.auto, exceeds: g.exceeds, shifted: g.shifted,
-    date: new Date().toISOString().slice(0, 10), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null,
+    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null,
   });
 }
 
@@ -641,7 +643,7 @@ registerReportSection((D, ctx) => {
   const doc = H?.modelDoc || H?.doc;
   const res = liveResults(doc);
   if (!res.length) return;
-  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const R = rulesNow();
   D.heading(tOut('Hesap yüzeyleri — EN 12464-1 ızgarası (doğrudan bileşen)'), 2);
   D.para(tOut('Izgara: p = 0,2 x 5^log10(d) (d: hesap alanının uzun kenarı, p <= 10 m; hücre en/boy <= 2; hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı çıkarılır). ')

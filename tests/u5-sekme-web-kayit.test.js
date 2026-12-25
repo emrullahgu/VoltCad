@@ -13,10 +13,14 @@ test('tarayıcı: .vcad "Kaydet" başkasının değiştirdiği dosyayı sormadan
     const { registry, setHost } = await import('../src/ext-api.js');
     await import('../src/ext/pwafiles.js');
     let dialogs = 0;
-    setHost({ toast() {}, h: () => ({}), openDlg: async () => { dialogs++; return null; } });
+    const modelDoc = {};
+    setHost({ modelDoc, toast() {}, h: () => ({}), openDlg: async () => { dialogs++; return null; } });
     const save = (data) => registry.filePlatform.save({ name: 'A.vcad', data, type: 'application/json', key: 'vcad', reuse: true });
     assert.equal((await save('bir')).how, 'fsa'); assert.equal((await save('iki')).how, 'fsa'); assert.equal(dialogs, 0); assert.equal(wrote, 2);
     body = 'BAŞKASI'; t += 10;
     assert.equal(await save('üç'), null); assert.equal(dialogs, 1); assert.equal(body, 'BAŞKASI');
+    modelDoc._damaged = { kind: 'vcad' };
+    assert.equal(await registry.filePlatform.save({ name: 'A_kurtarilan.vcad', data: 'kopya', key: 'vcad', reuse: false }), null);
+    assert.equal(wrote, 2); assert.equal(body, 'BAŞKASI');
   } finally { for (const k of ['window', 'document']) if (old[k] === undefined) delete globalThis[k]; else globalThis[k] = old[k]; }
 });

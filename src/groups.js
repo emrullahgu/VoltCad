@@ -4,6 +4,7 @@
 // DXF 2004: OBJECTS bölümündeki ACAD_GROUP sözlüğüne GROUP nesneleri (AcDbGroup: 300 açıklama, 70 adsız, 71 seçilebilir,
 // 340 üye tutamaçları) ve üyelere {ACAD_REACTORS} kalıcı reaktörü yazılır.
 
+import { insertAll } from './dxf/pushall.js';
 import { t, tn } from './i18n.js';
 
 export const gkey = (name) => String(name ?? '').trim().toUpperCase();
@@ -78,7 +79,10 @@ export function removeGroups(doc, names, label = t('Grubu çöz')) {
   const G = groupsOf(doc);
   const gone = [...new Set(names.map(gkey))].filter((k) => G.has(k)).map((k) => [k, G.get(k)]);
   if (!gone.length) return 0;
-  commitGroups(doc, label, () => { for (const [k] of gone) G.delete(k); }, () => { for (const [k, g] of gone) G.set(k, g); });
+  const order = [...G.keys()];
+  /** Geri alınca grup sırası da döner; bu arada eklenen gruplar (ortak çalışma) sonda kalır */
+  const back = () => { const now = new Map([...G, ...gone]); G.clear(); for (const k of new Set([...order, ...now.keys()])) if (now.has(k)) G.set(k, now.get(k)); };
+  commitGroups(doc, label, () => { for (const [k] of gone) G.delete(k); }, back);
   return gone.length;
 }
 
@@ -257,6 +261,8 @@ export function groupDxfObserver(e, owner, w) {
   return false;
 }
 
+groupDxfObserver.observer = true; // kayıt üretmez: yalnız başlığı yazılan varlıkta da çağrılır (dxf/keepstub.js)
+
 /** registerDxfFinalizer: GROUP nesneleri + ACAD_GROUP sözlük girdileri */
 export function groupDxfFinalizer(w) {
   const s = S && S.w === w ? S : null;
@@ -273,12 +279,12 @@ export function groupDxfFinalizer(w) {
   const di = dh ? find((p, i) => p[0] === 0 && p[1] === 'DICTIONARY' && P[i + 1]?.[0] === 5 && P[i + 1][1] === dh, os) : -1;
   if (di < 0) { console.warn('DXF şablonunda ACAD_GROUP sözlüğü yok — gruplar yazılmadı'); return; }
   let de = di + 1; while (de < P.length && P[de][0] !== 0) de++;
-  P.splice(de, 0, ...written.flatMap((st) => [[3, enc(st.g.name)], [350, st.h]]));
+  insertAll(P, de, written.flatMap((st) => [[3, enc(st.g.name)], [350, st.h]]));
   const objs = written.flatMap((st) => [
     [0, 'GROUP'], [5, st.h], [102, '{ACAD_REACTORS'], [330, dh], [102, '}'], [330, dh], [100, 'AcDbGroup'],
     [300, enc(st.g.desc || '')], [70, st.g.unnamed ? '1' : '0'], [71, st.g.selectable === false ? '0' : '1'],
     ...[...new Set(st.handles)].map((h) => [340, h]),
   ]);
   const oe = find((p) => p[0] === 0 && p[1] === 'ENDSEC', os);
-  P.splice(oe, 0, ...objs);
+  insertAll(P, oe, objs);
 }

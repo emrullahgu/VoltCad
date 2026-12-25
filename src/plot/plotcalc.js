@@ -123,25 +123,28 @@ export function pdfOptions(doc, setup, ctx = {}) {
     scaleN: setup.scale === 'fit' ? null : setup.scale, fitPad: isLay ? 0 : setup.fitPad,
     margins: plotMargins(setup), noFrame: !setup.frame || isLay, center: placed ? false : setup.center, offset: placed ? [lay.rect[0] - lay.area[0], lay.rect[1] - lay.area[1]] : setup.offset,
     mono: st.colorMode === 'mono', colorMode: st.colorMode, plotStyle: st.plotStyle, lineMm: setup.lineMm, useLw: setup.plotLw,
-    lwScale: lay.lwFactor,
+    lwScale: lay.lwFactor, transparency: setup.transparency,
     layout: inLay ? { viewports: ctx.layout.viewports, modelDoc: ctx.modelDoc || doc } : null, paperLast: inLay && setup.paperspaceLast,
+    clipWindow: area === 'window' || area === 'display' || area === 'limits' || area === 'view',
     title: showTitle ? { project: setup.title.project, drawing: setup.title.drawing, author: setup.title.author, date: ctx.title?.date || '' } : null,
   };
   if (isLay && !opts.margins.some((v) => v > 0)) opts.margin = 0;
   return { doc: drawDoc, opts, layout: lay, win, area, note, unitMm, styleMissing: !!st.missing };
 }
 
-/** Çıktı dosyası adı: <çizim>_<kâğıt>_<ölçek>.<uzantı> (dosya sisteminde güvenli) */
-export function outputName(base, setup, ext = 'pdf') {
+/** Çıktı dosyası adı: <çizim>[_<pafta>]_<kâğıt>_<ölçek>.<uzantı> (dosya sisteminde güvenli); pafta adı yoksa aynı çizimin paftaları birbirinin üzerine yazılırdı */
+export function outputName(base, setup, ext = 'pdf', layout = '') {
   const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim().slice(0, 80);
   const sc = setup.scale === 'fit' ? 'sigdir' : (setup.scale >= 1 ? `1-${+(+setup.scale).toPrecision(6)}` : `${+(1 / setup.scale).toPrecision(6)}-1`);
-  return `${safe(base) || 'cizim'}_${safe(setup.paper)}_${sc}.${ext}`;
+  const lay = safe(layout);
+  return `${safe(base) || 'cizim'}${lay && lay !== safe(base) ? `_${lay}` : ''}_${safe(setup.paper)}_${sc}.${ext}`;
 }
 
 /** Pafta içeriğinin kapsamı: kâğıt alanı nesneleri ∪ görünüm pencereleri (yoksa null) */
 export function layoutExtents(pd, viewports, onlyVisible = true) {
   let b = pd?.extents ? pd.extents(onlyVisible) : null;
   for (const vp of viewports || []) {
+    if (!vp.viewportCenter) continue;
     const { x, y } = vp.viewportCenter, w = vp.width / 2, h = vp.height / 2;
     if (![x, y, w, h].every(Number.isFinite)) continue;
     b = b ? [Math.min(b[0], x - w), Math.min(b[1], y - h), Math.max(b[2], x + w), Math.max(b[3], y + h)] : [x - w, y - h, x + w, y + h];
@@ -160,4 +163,9 @@ export function layoutLimitsOf(L, pd) {
     if (!b || (lim[0] <= b[0] + 1e-6 && lim[1] <= b[1] + 1e-6 && lim[2] >= b[2] - 1e-6 && lim[3] >= b[3] - 1e-6)) return lim;
   }
   return b || [0, 0, 420, 297];
+}
+
+/** Paftanın sınırları; açılmamış paftada geçici kopyadan okunur (belge değişmez, layout._doc kurulmaz) */
+export function layoutLimitsIn(doc, L) {
+  return layoutLimitsOf(L, L._doc || doc.paperDoc({ ...L, entities: structuredClone(L.entities || []), viewports: structuredClone(L.viewports || []) }));
 }

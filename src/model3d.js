@@ -1,6 +1,7 @@
 // 3B modelleme yardımcıları (DOM'suz, three.js'siz): yükseklik (elevation) / kalınlık (thickness),
 // EXTRUDE profil ağı, 3DFACE, kulak kırpma (ear clipping) üçgenlemesi ve 3B ölçüm için köşe yakalama.
 // Kalınlık, DXF'te grup kodu 39 ile taşınır; 3DFACE görünmez kenar bayrakları grup kodu 70 (1,2,4,8).
+import { isTiltedOcs, planeCopy, wcsPoint } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, splinePts } from './geometry.js';
 import { t, tn } from './i18n.js';
@@ -104,7 +105,8 @@ export function applyCurrent3D(e, { elevation = 0, thickness = 0 } = {}) {
 /** İşaretli alan (shoelace / Gauss alan formülü): A = ½ Σ (xᵢ·yᵢ₊₁ − xᵢ₊₁·yᵢ); saat yönü tersi (CCW) pozitif */
 export function signedArea(pts) {
   let a = 0;
-  for (let i = 0, n = pts.length; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; }
+  const [ox, oy] = pts[0] || [0, 0]; // ilk köşeye göre: UTM koordinatında küçük profilin alanı ve yönü yuvarlamada kaybolmasın
+  for (let i = 0, n = pts.length; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; a += (p[0] - ox) * (q[1] - oy) - (q[0] - ox) * (p[1] - oy); }
   return a / 2;
 }
 
@@ -259,7 +261,7 @@ export const isProfile = (e) => !!e && ((e.type === 'CIRCLE' && e.radius > 0) ||
  * Daire `segments` (4'ün katına yuvarlanır) kenarlı düzgün çokgen olarak örneklenir; yaylı polyline yayları geometry.bulgePts ile.
  */
 export function profileOf(e, { segments = 64 } = {}) {
-  if (!isProfile(e)) return null;
+  if (!isProfile(e) || isTiltedOcs(e)) return null; // eğik düzlem: Z yönünde profil değildir
   const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5;
   const fx = flip ? -1 : 1;
   let raw = [], corners = new Set();
@@ -530,17 +532,20 @@ function normRing(r, outer) {
   return (a > 0) === outer ? c : c.slice().reverse();
 }
 
-/** Halkalar (dış + delikler) için ağırlık merkezi (alan ağırlıklı) */
+/** Halkaların (ilki dış, sonrakiler delik; yönleri önemsiz) ağırlık merkezi. İlk köşeye göre hesaplanır: UTM koordinatında duyarlık korunur */
 export function ringsCentroid(rings) {
+  const o = rings[0]?.[0] || [0, 0];
   let A = 0, cx = 0, cy = 0;
   rings.forEach((r, k) => {
+    let a = 0, x = 0, y = 0;
     for (let i = 0, n = r.length; i < n; i++) {
-      const p = r[i], q = r[(i + 1) % n], c = p[0] * q[1] - q[0] * p[1];
-      A += c; cx += (p[0] + q[0]) * c; cy += (p[1] + q[1]) * c;
+      const p = r[i], q = r[(i + 1) % n], px = p[0] - o[0], py = p[1] - o[1], qx = q[0] - o[0], qy = q[1] - o[1], c = px * qy - qx * py;
+      a += c; x += (px + qx) * c; y += (py + qy) * c;
     }
-    void k;
+    const s = (a < 0 ? -1 : 1) * (k ? -1 : 1);
+    A += s * a; cx += s * x; cy += s * y;
   });
-  return Math.abs(A) > 0 ? [cx / (3 * A), cy / (3 * A)] : [0, 0];
+  return Math.abs(A) > 0 ? [o[0] + cx / (3 * A), o[1] + cy / (3 * A)] : [0, 0];
 }
 
 /**
@@ -638,16 +643,28 @@ export function sweepProfile(rings, path, o = {}) {
   return { mesh: { pos, tri: Uint32Array.from(tri) }, length: F.L, sections: n, area, frames: F, warnings };
 }
 
+/** SPLINE'ın 3B noktaları: Z, XY ile aynı parametrelerde (örnek sıklığı XY'den) ikinci kez örneklenir */
+export function splinePts3(e) {
+  const xy = splinePts(e), zp = (a) => a?.map((p) => ({ ...p, x: +p.z || 0, y: 0 })), out = [];
+  const z = [...(e.controlPoints || []), ...(e.fitPoints || [])].some((p) => p.z) ? splinePts({ ...e, controlPoints: zp(e.controlPoints), fitPoints: zp(e.fitPoints) }, e.controlPoints) : null;
+  for (let i = 0; i + 1 < xy.length; i += 2) out.push([xy[i], xy[i + 1], z ? z[i] : 0]);
+  return out;
+}
+
 /**
  * Süpürme yolu olarak kullanılabilecek nesnenin 3B noktaları (WCS).
- * LINE, LWPOLYLINE / 2B POLYLINE (yaylı; yükseklik; OCS Z=−1 aynası), POLYLINE3D, ARC, CIRCLE (kapalı), SPLINE (düzlemsel,
- * Z = 0 — kontrol noktası Z'si yok sayılır). segments: tam tur başına yay bölümü.
+ * LINE, LWPOLYLINE / 2B POLYLINE (yaylı; yükseklik; OCS Z=−1 aynası), POLYLINE3D, ARC, CIRCLE (kapalı), SPLINE (nokta
+ * Z dahil). segments: tam tur başına yay bölümü.
  * smooth (yalnız yay içeren nesnelerde): yay örneklemesinden gelen iç nokta sıraları — gerçek köşe değil (tava ağı bunları
  * dirsek saymaz).
  * @returns {{pts: number[][], closed: boolean, smooth?: number[]}|null}
  */
 export function pathOfEntity(e, { segments = 64 } = {}) {
   if (!e) return null;
+  if (isTiltedOcs(e)) { // eğik düzlem: yol 3B konumunda (uzunluk gerçek)
+    const r = pathOfEntity(planeCopy(e), { segments });
+    return r && { ...r, pts: r.pts.map(([x, y, z]) => { const p = wcsPoint(e, { x, y, z }); return [p.x, p.y, p.z]; }) };
+  }
   const fx = ocsSign(e) < 0 ? -1 : 1;
   const arcPts = (cx, cy, r, a0, a1, z) => {
     let sweep = tameAngle(a1 - a0);
@@ -692,10 +709,8 @@ export function pathOfEntity(e, { segments = 64 } = {}) {
       return { pts, closed: true, smooth: pts.map((_, i) => i) };
     }
     case 'SPLINE': {
-      const flat = splinePts(e);
-      if (!flat || flat.length < 4) return null;
-      const pts = [];
-      for (let i = 0; i + 1 < flat.length; i += 2) pts.push([flat[i], flat[i + 1], 0]);
+      const pts = splinePts3(e);
+      if (pts.length < 2) return null;
       return { pts, closed: (e.flag & 1) === 1 };
     }
     default: return null;

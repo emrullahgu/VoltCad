@@ -9,6 +9,7 @@
 // Alüminyum iletken ve 60 °C kauçuk yalıtımlı (H05RN-F / H07RN-F) kablolarda IEC tablosu kullanılmaz: Iz elle girilmelidir.
 // Not: D1/D2 ve F değerleri kullanıma almadan önce standardın geçerli baskısıyla bir kez karşılaştırılmalıdır.
 import { t, tOut } from './i18n.js';
+import { given } from './verdict.js';
 
 export const IZ_SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300];
 
@@ -103,6 +104,12 @@ export function tempFactor(ins, t, ground = false) {
   const k = keys.find((x) => x >= t - 1e-9);
   return k == null ? 0 : tab[k];
 }
+/** Toprak katsayısı için olabilirlik sınırı (standart değeri değildir): üstü, katsayı yerine K·m/W yazılmış sayılır */
+const KSOIL_MAX = 2;
+/** Olanaklı en düşük ortam / toprak sıcaklığı (olabilirlik sınırı, standart değeri değildir); üst uç tabloda zaten 0 katsayı verir */
+const tempOk = (v) => v >= -60;
+/** Demet düzeninde devre sayısı B.52.17'nin son sütununu (20) aşıyor mu: gerçek katsayı tablodaki son değerden küçüktür */
+export const groupBeyondTable = (n, mode = 'bunch') => (!KG[mode] || mode === 'bunch') && Math.round(+n || 1) > 20;
 /** Gruplama katsayısı (aradaki sayılarda bir üst devre sayısının katsayısı; tek sıra düzenlerinde 9'dan sonra azalma yok) */
 export function groupFactor(n, mode = 'bunch') {
   n = Math.max(1, Math.round(+n || 1));
@@ -124,20 +131,30 @@ export function izTable(S, { ins = 'PVC', method = 'C', loaded = 3 } = {}) {
  * o: {ins, method, loaded, ambient (hava °C), ground (toprak °C), group, groupMode, kgBuried, ksoil}
  * Gömülü (D1/D2): kθ toprak tablosundan, kg = kgBuried (B.52.18/19 elle; boşsa 1 — birden fazla devrede kgMissing),
  * kρ = ksoil (B.52.16 elle; boşsa 1 = 2,5 K·m/W).
+ * kgMissing / kgOut (demette 20'den çok devre): gerçek kg bilinmiyor, IzC yalnız üst sınırdır → In ≤ Iz′ "uygun" denemez.
+ * izMiss: silinmiş ya da geçersiz düzeltme girdileri ('ambient' | 'ground' | 'group' | 'kg' | 'ksoil'); izUnk: üçünden biri var.
  */
 export function izCorrected(S, o = {}) {
   const iz = izTable(S, o);
   if (iz == null) return null;
   const buried = isBuried(o.method);
-  const kt = buried ? tempFactor(o.ins || 'PVC', o.ground ?? 20, true) : tempFactor(o.ins || 'PVC', o.ambient ?? 30);
-  let kg, kgMissing = false;
+  // alanı hiç olmayan eski kayıt: tablo referansı (30 / 20 °C, 1 devre; çıktıda yazılır). Silinmiş ya da geçersiz değer: izMiss
+  const izMiss = [];
+  const val = (v, d, key, ok) => (v == null ? d : given(v) && ok(+v) ? +v : (izMiss.push(key), d));
+  const kt = buried ? tempFactor(o.ins || 'PVC', val(o.ground, 20, 'ground', tempOk), true) : tempFactor(o.ins || 'PVC', val(o.ambient, 30, 'ambient', tempOk));
+  let kg, kgMissing = false, kgOut = false;
   if (buried) {
-    kg = +o.kgBuried > 0 ? +o.kgBuried : 1;
-    kgMissing = !(+o.kgBuried > 0) && Math.round(+o.group || 1) > 1;
-  } else kg = groupFactor(o.group ?? 1, o.groupMode);
-  const ksoil = buried && +o.ksoil > 0 ? +o.ksoil : 1;
-  return { Iz: iz, kt, kg, ksoil, kgMissing, IzC: iz * kt * kg * ksoil };
+    if (o.kgBuried != null && o.kgBuried !== '' && !(+o.kgBuried > 0 && +o.kgBuried <= 1)) izMiss.push('kg'); // 1'den büyük gruplama katsayısı olamaz (0,65 yerine 65)
+    kg = +o.kgBuried > 0 && +o.kgBuried <= 1 ? +o.kgBuried : 1;
+    if (o.kgBuried == null || o.kgBuried === '') kgMissing = Math.round(val(o.group, 1, 'group', (n) => n >= 1)) > 1;
+  } else { const g = val(o.group, 1, 'group', (n) => n >= 1); kg = groupFactor(g, o.groupMode); kgOut = groupBeyondTable(g, o.groupMode); }
+  if (buried && o.ksoil != null && o.ksoil !== '' && !(+o.ksoil > 0 && +o.ksoil <= KSOIL_MAX)) izMiss.push('ksoil');
+  const ksoil = buried && +o.ksoil > 0 && +o.ksoil <= KSOIL_MAX ? +o.ksoil : 1;
+  return { Iz: iz, kt, kg, ksoil, kgMissing, kgOut, izMiss, izUnk: kgMissing || kgOut || izMiss.length > 0, IzC: iz * kt * kg * ksoil };
 }
+
+/** izMiss kodlarının adı. T: çevirmen (arayüz: t, çıktı: tOut) */
+export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), kg: () => T('kg (B.52.18/19)'), ksoil: () => 'kρ (B.52.16)' }[k]())).join(', ');
 
 /** In ≤ Iz' sağlayan en küçük kesit */
 export function minSectionForIn(In, o = {}) {
@@ -148,21 +165,29 @@ export function minSectionForIn(In, o = {}) {
 // ---- TN sisteminde otomatik kesme (IEC 60364-4-41, 411.4.4): Zs · Ia ≤ U0 ----
 // MCB ani açma eşiği (IEC 60898-1 üst sınır): B 5·In, C 10·In, D 20·In
 export const MAGNETIC = { B: 5, C: 10, D: 20 };
-export const CMIN = 0.95; // IEC 60909-0 Tablo 1, AG en küçük kısa devre akımı için gerilim faktörü
 /**
- * Arıza döngü empedansı: Zs = Ze + (Rf + Rpe), R = c·L/(k·S); c = 1,2 (iletkenin 20 °C → ~70 °C işletme sıcaklığına çıkışı için kabul)
- * PE kesiti verilmezse faz kesitine eşit kabul edilir (çok damarlı kablo). Reaktans ihmal.
+ * Sıcak iletken payı c (IEC 60909-0: 1 + 0,004·(θ − 20)): PVC ve 60 °C kauçukta ~70 °C → 1,2; XLPE/EPR'de 90 °C → 1,28.
+ * ins: insulationOf sonucu. Bütün döngü empedansı hesapları (pano satırı, besleme, BOYUTLANDIR) bunu kullanır.
+ */
+export const hotFactor = (ins) => (ins === 'XLPE' ? 1.28 : 1.2);
+export const CMIN = 0.9; // IEC 60909-0:2016 Tablo 1, AG +%10 toleranslı sistem (2001 baskısında ve +%6 toleransta 0,95)
+/**
+ * Arıza döngü empedansı: Zs = Ze + √((Rf + Rpe)² + (2·x·L/n)²), R = c·L/(k·S); c: iletkenin işletme sıcaklığına çıkışı (hotFactor: PVC ~70 °C 1,2; XLPE 90 °C 1,28)
+ * PE kesiti verilmezse faz kesitine eşit kabul edilir (çok damarlı kablo). x: Ω/km (iletken başına), n: paralel
+ * kablo sayısı (S ve Spe toplam kesit verilir); büyüklükler aritmetik toplanır (güvenli taraf; src/net/dimension.js ile aynı).
+ * Ia: verilirse eğriden hesaplanmaz (kompakt şalter: 1,2·Ii)
  * rcd: {IdN [mA]} verilirse KAK ile otomatik kesme de değerlendirilir (TN-S, IEC 60364-4-41 411.4.5): Zs · IΔn ≤ U0
  * Ikmin ≈ cmin·U0/Zs (en küçük faz-PE arıza akımı)
+ * Ulim: Zs·Ia'nın sınırı (boşsa U0); IT'de ikinci arıza koşulu 2·Ia·Zs ≤ U için U/2 (411.6.4)
  */
-export function loopCheck({ Ze, L, S, Spe, k = 56, curve = 'B', In, U0 = 230, c = 1.2, rcd = null }) {
-  const R = (c * L) / (k * S) + (c * L) / (k * (Spe || S));
-  const Zs = (+Ze || 0) + R;
-  const Ia = (MAGNETIC[curve] || 5) * In;
+export function loopCheck({ Ze, L, S, Spe, k = 56, curve = 'B', In, Ia: IaIn = null, U0 = 230, c = 1.2, rcd = null, x = 0, n = 1, Ulim = U0 }) {
+  const z1 = Math.hypot(c / (k * S) + c / (k * (Spe || S)), (2 * (x > 0 ? x : 0)) / 1000 / n); // Ω/m
+  const Zs = (+Ze || 0) + z1 * L;
+  const Ia = IaIn > 0 ? +IaIn : (MAGNETIC[curve] || 5) * In;
   const Ik = U0 / Zs;
-  const Lmax = Ia > 0 ? Math.max(0, (U0 / Ia - (+Ze || 0)) / ((c / (k * S)) + (c / (k * (Spe || S))))) : null;
-  const ok = Zs * Ia <= U0 + 1e-9;
+  const Lmax = Ia > 0 ? Math.max(0, (Ulim / Ia - (+Ze || 0)) / z1) : null;
+  const ok = Zs * Ia <= Ulim + 1e-9;
   const IdN = rcd && +rcd.IdN > 0 ? +rcd.IdN / 1000 : null;
   const okRcd = IdN != null ? Zs * IdN <= U0 + 1e-9 : null;
-  return { Zs, Ia, Ik, Ikmin: CMIN * Ik, ok, okRcd, viaRcd: !ok && !!okRcd, okAny: ok || !!okRcd, Lmax };
+  return { Zs, Ia, c, Ik, Ikmin: CMIN * Ik, Ulim, ok, okRcd, viaRcd: !ok && !!okRcd, okAny: ok || !!okRcd, Lmax };
 }

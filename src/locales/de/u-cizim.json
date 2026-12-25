@@ -1,0 +1,14 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "one": "{n} Schraffur wurde nicht aufgelöst: Das Muster ist zu dicht (höchstens 200.000 Teile); vergrößern Sie den Musterfaktor mit HATCHEDIT",
+    "other": "{n} Schraffuren wurden nicht aufgelöst: Das Muster ist zu dicht (höchstens 200.000 Teile); vergrößern Sie den Musterfaktor mit HATCHEDIT"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "one": "{n} dynamische Blockreferenz hat geänderte Parameter: nicht ersetzt",
+    "other": "{n} dynamische Blockreferenzen haben geänderte Parameter: nicht ersetzt"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "SUBTRACT — Zuerst die Regionen auswählen, von denen abgezogen wird (sie bleiben erhalten), dann Eingabe (Esc: Abbrechen)",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "UNION — Zu vereinigende Regionen auswählen, dann Eingabe (Esc: Abbrechen)",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "INTERSECT — Zu schneidende Regionen auswählen, dann Eingabe (Esc: Abbrechen)",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ Der Plotbereich „benannte Ansicht“ wird nicht unterstützt („{n}“) — stattdessen wird die Anzeige oder die Zeichnungsausdehnung geplottet."
+}

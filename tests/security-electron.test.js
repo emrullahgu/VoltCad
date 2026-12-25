@@ -180,8 +180,8 @@ function loadMain(tmp) {
   ses.setDevicePermissionHandler = (f) => { ses.dev = f; };
   function FakeWindow(opts) {
     const wc = fakeWc('app://local/index.html');
-    wc.print = (_o, cb) => { printed.push(w); cb?.(); };
-    const w = { opts, wc, webContents: wc, events: {}, urls: [], loadURL: async (u) => { w.urls.push(u); }, on: (ev, f) => { w.events[ev] = f; }, isDestroyed: () => false, setTitle: (s) => { w.title = s; }, isMinimized: () => false, close() { w.closed = true; } };
+    wc.print = (_o, cb) => { printed.push(w); cb?.(true); };
+    const w = { opts, wc, webContents: wc, events: {}, urls: [], loadURL: async (u) => { w.urls.push(u); }, loadFile: async (f) => { w.urls.push(fs.readFileSync(f, 'utf8')); w.file = f; }, on: (ev, f) => { w.events[ev] = f; }, isDestroyed: () => false, setTitle: (s) => { w.title = s; }, isMinimized: () => false, close() { w.closed = true; } };
     windows.push(w);
     return w;
   }
@@ -274,7 +274,8 @@ test('main.cjs: print-image yalnız resim data adresi kabul eder; yazdırma penc
   assert.equal(pw.opts.webPreferences.javascript, false);
   assert.equal(pw.opts.webPreferences.sandbox, true);
   assert.equal(pw.wc.emit('will-navigate', 'file:///x'), true, 'yazdırma penceresi de kilitli');
-  const html = decodeURIComponent(pw.urls[0].replace(/^data:text\/html;charset=utf-8,/, ''));
+  const html = pw.urls[0];
+  assert.ok(pw.closed && !fs.existsSync(pw.file), 'gizli pencere ve geçici dosya kalmaz');
   assert.match(html, /<title>bPano\/b<\/title>/);
   assert.ok(!/<b>/.test(html));
   assert.deepEqual(M.printed, [pw]);

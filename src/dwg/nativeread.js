@@ -1,6 +1,7 @@
 // DWG okuma eki (Ü2.10b): ölçü, LEADER ve MLINE'ın bütün alanları LibreDWG belleğinden (dynapi) DXF grup çiftlerine çevrilir;
 // libredwg-web dönüştürücüsünün hiç vermediği ARC_DIMENSION / LARGE_RADIAL_DIMENSION için ortak özellikler de okunur.
 // dwg_free'den ÖNCE çağrılmalı. Saf modül: lib dışarıdan verilir. Kullanan: src/parsecore.js → src/dxf/nativerec.js
+import { pdfUnderlayRec, pdfDefinitionRec } from './nativepdf.js'; // r6
 const R2D = 180 / Math.PI;
 const MAX_VERTS = 200000;
 const n2 = (v) => { const x = Number(v); return Number.isFinite(x) ? (Number.isInteger(x) ? x.toFixed(1) : String(+x.toPrecision(15))) : '0.0'; };
@@ -9,33 +10,36 @@ const hexOf = (v) => { if (v == null) return null; try { const s = (typeof v ===
 const TABLES = new Set(['BLOCK_RECORD', 'STYLE', 'LTYPE', 'LAYER', 'DIMSTYLE']);
 const ACIS = [['DWG_TYPE_3DSOLID', '3DSOLID'], ['DWG_TYPE_REGION', 'REGION'], ['DWG_TYPE_BODY', 'BODY']];
 /** libredwg-web'in hiç vermediği, ham DXF gövdesiyle taşınan türler */
-const RAW = new Set(['pface', 'mesh', 'tol', ...ACIS.map((a) => a[1])]);
+const RAW = new Set(['pface', 'mesh', 'tol', 'light', 'pdf', ...ACIS.map((a) => a[1])]);
 const MAX_ACIS = 64 * 1024 * 1024;
 
 /** @returns {{ents: Object, syms: Object, ml: Array, scales: Array, canno: string|null}} */
 export function readDwgNative(lib, ptr, T) {
-  const out = { ents: {}, syms: {}, ds: {}, ml: [], scales: [], canno: null };
+  const out = { ents: {}, syms: {}, ds: {}, ml: [], scales: [], canno: null, objTypes: [], entTypes: [] };
   const N = lib.dwg_get_num_objects(ptr) || 0;
   const TYPES = new Map([[T.DWG_TYPE_DIMENSION_LINEAR, 'lin'], [T.DWG_TYPE_DIMENSION_ALIGNED, 'ali'], [T.DWG_TYPE_DIMENSION_ANG2LN, 'an2'], [T.DWG_TYPE_DIMENSION_ANG3PT, 'an3'],
     [T.DWG_TYPE_DIMENSION_RADIUS, 'rad'], [T.DWG_TYPE_DIMENSION_DIAMETER, 'dia'], [T.DWG_TYPE_DIMENSION_ORDINATE, 'ord'], [T.DWG_TYPE_ARC_DIMENSION, 'arc'],
-    [T.DWG_TYPE_LARGE_RADIAL_DIMENSION, 'jog'], [T.DWG_TYPE_LEADER, 'leader'], [T.DWG_TYPE_MLINE, 'mline'], [T.DWG_TYPE_MLINESTYLE, 'mlstyle'], [T.DWG_TYPE_SCALE, 'scale'],
+    [T.DWG_TYPE_LARGE_RADIAL_DIMENSION, 'jog'], [T.DWG_TYPE_LEADER, 'leader'], [T.DWG_TYPE_MLINE, 'mline'], [T.DWG_TYPE_MLINESTYLE, 'mlstyle'], [T.DWG_TYPE_SCALE, 'scale'], [T.DWG_TYPE_DICTIONARYVAR, 'dvar'],
     [T.DWG_TYPE_POLYLINE_PFACE, 'pface'], [T.DWG_TYPE_POLYLINE_MESH, 'mesh'], [T.DWG_TYPE_VERTEX_PFACE, 'v'], [T.DWG_TYPE_VERTEX_PFACE_FACE, 'vf'], [T.DWG_TYPE_VERTEX_MESH, 'v'],
-    [T.DWG_TYPE_TOLERANCE, 'tol'], ...ACIS.map(([a, b]) => [T[a], b]), [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
+    [T.DWG_TYPE_TOLERANCE, 'tol'], [T.DWG_TYPE_LIGHT, 'light'], [T.DWG_TYPE_PDFUNDERLAY, 'pdf'], [T.DWG_TYPE_PDFDEFINITION, 'pdfdef'], ...ACIS.map(([a, b]) => [T[a], b]), [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
   TYPES.delete(undefined);
   const verts = new Map(); // ağ POLYLINE tutamacı → alt kayıtlar (dosya sırasıyla)
   for (let i = 0; i < N; i++) {
     let o = 0, k = null;
     try { o = lib.dwg_get_object(ptr, i); k = o ? TYPES.get(lib.dwg_object_get_fixedtype(o)) : null; } catch { k = null; }
+    try { if (o) (lib.dwg_object_get_supertype(o) === 1 ? out.objTypes : out.entTypes).push([hexOf(lib.dwg_object_get_handle_object(o).value), String(lib.dwg_object_get_dxfname(o) || '')]); } catch { /* sayılamadı */ } // kayıp raporu: OBJECTS ve varlık türleri
     if (!k) continue;
     try {
       const h = hexOf(lib.dwg_object_get_handle_object(o).value);
       if (!h) continue;
-      const isObj = /^(mlstyle|scale)$/.test(k) || TABLES.has(k);
+      const isObj = /^(mlstyle|scale|dvar|pdfdef)$/.test(k) || TABLES.has(k);
       const tio = isObj ? lib.dwg_object_to_object_tio(o) : lib.dwg_object_to_entity_tio(o);
       if (!tio) continue;
       const g = (f) => { try { return lib.dwg_dynapi_entity_data(tio, f); } catch { return undefined; } };
       const ref = (f) => { const r = g(f); try { return r ? hexOf(lib.dwg_ref_get_absref(r)) : null; } catch { return null; } };
       if (TABLES.has(k)) { const nm = g('name'); if (typeof nm === 'string' && nm) { out.syms[h] = [k, nm]; if (k === 'DIMSTYLE') out.ds[nm.trim().toUpperCase()] = dimStyleVars(g, ref); } continue; }
+      if (k === 'dvar') { const v = g('strvalue'); if (typeof v === 'string' && v) (out.dvars ||= {})[h] = v; continue; }
+      if (k === 'pdfdef') { (out.pdf ||= []).push(pdfDefinitionRec(h, g)); continue; } // r6
       if (k === 'scale') { const nm = g('name'); if (nm) { out.scales.push({ h, name: String(nm), paper: Number(g('paper_units')), drawing: Number(g('drawing_units')), unit: g('is_unit_scale') ? 1 : 0 }); out.syms[h] = ['SCALE', String(nm)]; } continue; }
       if (k === 'mlstyle') { const s = mlStyle(lib, g); if (s) { out.ml.push(s); out.syms[h] = ['MLINESTYLE', s.name]; } continue; }
       const c = commonOf(lib, lib.dwg_object_to_entity(o));
@@ -45,7 +49,7 @@ export function readDwgNative(lib, ptr, T) {
         continue;
       }
       if (RAW.has(k)) {
-        const x = rawRec(lib, g, k, tio);
+        const x = k === 'pdf' ? pdfUnderlayRec(lib, g, ref) : rawRec(lib, g, k, tio);
         if (!x) continue;
         let m = null; try { m = Number(lib.dwg_dynapi_common_data(tio, 'entmode')); } catch { /* yok */ }
         out.ents[h] = { ...x, own: c.own, mode: m, common: c };
@@ -98,7 +102,7 @@ function commonOf(lib, tio) {
     lineweight: tryF(() => lib.dwg_object_entity_get_line_weight(tio), 29), lineTypeScale: tryF(() => lib.dwg_object_entity_get_ltype_scale(tio), 1) || 1,
     isVisible: !tryF(() => lib.dwg_object_entity_get_invisible(tio), false), xdata: tryF(() => lib.dwg_object_entity_get_xdata(tio), undefined),
   };
-  if (color.method === 0xc2 || ((color.rgb >>> 24) & 0xff) === 0xc2) c.color = color.rgb & 0xffffff;
+  if (color.method === 0xc2 || ((color.rgb >>> 24) & 0xff) === 0xc2) { c.color = color.rgb & 0xffffff; c.colorIndex = 257; }
   return c;
 }
 
@@ -110,7 +114,7 @@ function dimRec(lib, g, k, tio) {
   const o = [[0, type], [100, 'AcDbEntity'], [100, 'AcDbDimension']];
   const name = lib.dwg_entity_get_block_name(tio, 'block');
   if (name) o.push([2, String(name)]);
-  const def = g(k === 'an2' ? 'xline2end_pt' : 'def_pt');
+  const def = g('def_pt');
   if (!def) return null;
   pt(o, 10, def); pt(o, 11, g('text_midpt') || { x: 0, y: 0 });
   const ci = g('clone_ins_pt'); if (ci && (ci.x || ci.y)) pt(o, 12, ci);
@@ -132,7 +136,7 @@ function dimRec(lib, g, k, tio) {
     if (k === 'lin' && g('dim_rotation')) o.push([50, n2(g('dim_rotation') * R2D)]);
     if (g('oblique_angle')) o.push([52, n2(g('oblique_angle') * R2D)]);
     if (k === 'lin') o.push([100, 'AcDbRotatedDimension']);
-  } else if (k === 'an2') { o.push([100, 'AcDb2LineAngularDimension']); P(13, 'xline1start_pt'); P(14, 'xline1end_pt'); P(15, 'xline2start_pt'); P(16, 'def_pt'); }
+  } else if (k === 'an2') { o.push([100, 'AcDb2LineAngularDimension']); P(13, 'xline1start_pt'); P(14, 'xline1end_pt'); P(15, 'xline2start_pt'); P(16, 'xline2end_pt'); } // LibreDWG adları: def_pt = DXF 10 (2. kolun ucu), xline2end_pt = DXF 16 (ölçü yayının yeri); aynı çizimin AutoCAD DXF'iyle doğrulandı
   else if (k === 'an3') { o.push([100, 'AcDb3PointAngularDimension']); P(13, 'xline1_pt'); P(14, 'xline2_pt'); P(15, 'center_pt'); }
   else if (k === 'rad' || k === 'dia') { o.push([100, k === 'rad' ? 'AcDbRadialDimension' : 'AcDbDiametricDimension']); P(15, 'first_arc_pt'); o.push([40, n2(g('leader_len') || 0)]); }
   else if (k === 'ord') { o.push([100, 'AcDbOrdinateDimension']); P(13, 'feature_location_pt'); P(14, 'leader_endpt'); }
@@ -232,6 +236,19 @@ function rawRec(lib, g, k, tio) {
     const o = [[0, 'TOLERANCE'], [100, 'AcDbEntity'], [100, 'AcDbFcf'], [3, String(ds || 'Standard')]];
     pt(o, 10, p); o.push([1, txt.replace(/\r?\n/g, '^J')]); ext(o, g('extrusion')); pt(o, 11, x);
     return { t: 'TOLERANCE', raw: o };
+  }
+  if (k === 'light') { // dönüştürücü hiç vermez: ışık, DWG'den açılan çizimin DXF kaydında sessizce kayboluyordu
+    const p = g('position'), q = g('target'), name = g('name');
+    if (!p || !q || typeof name !== 'string') return null;
+    const col = g('light_color') || {}, deg = (f) => n2(+(Number(g(f) || 0) * R2D).toPrecision(12));
+    // DXF 90 (renk): yöntem baytı + değer; R2000 kaydında yalnız ACI sırası vardır
+    const rgb = col.rgb >>> 24 ? col.rgb | 0 : col.index === 256 ? 0xC0000000 | 0 : (0xC3000000 | (col.index & 255)) | 0;
+    const o = [[0, 'LIGHT'], [100, 'AcDbEntity'], [100, 'AcDbLight'], [90, String(Number(g('class_version')) || 1)], [1, name], [70, int(g('type'))], [290, int(g('status'))], [90, String(rgb)],
+      [291, int(g('plot_glyph'))], [40, n2(g('intensity'))]];
+    pt(o, 10, p); pt(o, 11, q);
+    o.push([72, int(g('attenuation_type'))], [292, int(g('use_attenuation_limits'))], [41, n2(g('attenuation_start_limit'))], [42, n2(g('attenuation_end_limit'))], [50, deg('hotspot_angle')], [51, deg('falloff_angle')],
+      [293, int(g('cast_shadows'))], [73, int(g('shadow_type'))], [91, int(g('shadow_map_size'))], [280, int(g('shadow_map_softness'))]);
+    return { t: 'LIGHT', raw: o };
   }
   // ACIS: sürüm 1 SAT metni, sürüm 2 (R2007+) SAB; veri AcDs bölümündeyse burada boştur (src/dwg/acds.js tamamlar)
   const p = Number(g('acis_data')) || 0, v = Number(g('version')), n = Number(g('sab_size')) || 0;

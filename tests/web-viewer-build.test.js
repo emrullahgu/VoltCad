@@ -20,7 +20,7 @@ const ENV = {
 };
 function build(env, out) {
   const vite = path.join(path.dirname(fileURLToPath(import.meta.resolve('vite/package.json'))), 'bin/vite.js');
-  return spawnSync(process.execPath, [vite, 'build', '--config', 'vite.config.viewer.js', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'],
+  return spawnSync(process.execPath, [vite, 'build', '--configLoader', 'native', '--config', 'vite.config.viewer.js', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'],
     { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 1 << 26 });
 }
 
@@ -59,4 +59,29 @@ test('görüntüleyici gerçekten derlenir: giriş, CSP, dışlananlar, kod üre
   for (const f of ['sw.js', 'pwa-plan.json']) assert.ok(!rd(f).includes('legal/'), f);
   for (const f of Object.values(JSON.parse(rd('pwa-plan.json')).groups).flatMap((g) => g.files)) assert.ok(files.includes(f), `önbellek planındaki dosya çıktıda yok: ${f}`);
   assert.ok(!/vcad"/.test(rd('manifest.webmanifest')));
+  const plan = JSON.parse(rd('pwa-plan.json'));
+  assert.deepEqual(files.filter((f) => /libredwg-write|wasm\/occt\/|help-index-|planegcs/.test(f)), []);
+  assert.ok(plan.okGzip && plan.coreBytes < 6_000_000 && plan.core.length < 90, `${plan.coreBytes} bayt, ${plan.core.length} dosya`);
+  for (const f of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) assert.ok(plan.groups.pdf.files.includes('pdfwasm/' + f), f);
+  assert.match(rd('pdfwasm/LICENSE.txt'), /LICENSE_JBIG2[\s\S]*LICENSE_OPENJPEG[\s\S]*LICENSE_QCMS/);
+  // pdf.js eski tarayıcı derlemesinden (core-js tamamlayıcıları içinde); Asya karakter tabloları çıktıda, önbellek planında değil
+  for (const f of plan.groups.pdf.files.filter((x) => /\/pdf[.-]/.test(x))) assert.match(rd(f), /zloirock|core-js/, f);
+  assert.ok(files.includes('pdfcmaps/GBK-EUC-H.bcmap') && files.includes('pdfcmaps/LICENSE.txt') && !rd('pwa-plan.json').includes('bcmap'));
+  // süzülmüş katalog: görüntüleyicinin kendi metni ve tam menü metni çevrili kalır
+  const en = rd(plan.groups['locale:en'].files[0]);
+  for (const s of ['Free viewer', 'Layer']) assert.ok(en.includes(s), s);
+  assert.ok(plan.groups.dwg.files.some((f) => /libredwg-web.*wasm$/.test(f)));
+  assert.ok(plan.groups.dwg.files.some((f) => /parser\.worker-.*\.js$/.test(f)));
+  assert.ok(plan.coreBytes < 5_000_000, 'ilk yükleme okuyucu olmadan 5 MB altında');
+  const main = js.find(([f]) => f.startsWith('main-'))[1];
+  assert.ok(!main.includes('Uzak dosya açılamadı:'), 'görüntüleyicide ?file= ile ağdan çizim açma yok');
+  assert.doesNotMatch(main, /postMessage\(\{id:0\}\)/, 'DWG işçisi önceden başlatılmaz');
+  assert.ok(plan.groups.pdf.files.some((f) => /pdf\.worker/.test(f)));
+  assert.ok(plan.groups['3b'].files.some((f) => /three\.module/.test(f)), '3B motoru ilk yüklemede inmez');
+  assert.doesNotMatch(html, /assets\/(three\.(core|module)|view3d)-/, 'açılış sayfası 3B motorunu önceden istemez');
+  assert.ok(plan.groups['locale:en'] && plan.groups['locale:ru']);
+  for (const [id, group] of Object.entries(plan.groups)) {
+    if (id.startsWith('locale:')) assert.equal(group.files.length, 1, id);
+    for (const f of group.files) assert.ok(!plan.core.includes(f) && !html.includes(f), f);
+  }
 });

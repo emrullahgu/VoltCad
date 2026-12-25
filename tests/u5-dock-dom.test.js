@@ -67,20 +67,20 @@ const { createDock } = await import('../src/ui/dock/manager.js');
 const { renderModules } = await import('../src/ui/dock/views.js');
 const { buildCatalog } = await import('../src/ui/dock/palettes.js');
 
-function setup(layout = null) {
+function setup(layout = null, askAlpha = null) {
   body.replaceChildren(); body.set.clear(); mq.matches = false;
   body.append(
     mk('div', { class: 'workspace' }, mk('div', { id: 'toolbar' }), mk('div', { id: 'canvasWrap' }),
       mk('aside', { id: 'panel' }, ...IDS.map((id) => mk('button', { class: 'tab', 'data-tab': id })), ...IDS.map((id) => mk('div', { id: 'tab-' + id, class: 'tab-body hidden' })))),
     mk('footer', { class: 'bottom' }, mk('form', { id: 'cmdForm' })));
   const catalog = buildCatalog([...IDS, 'cmd'].map((id) => ({ id, label: id })));
-  const narrow = [];
+  const narrow = [], drawn = [], fail = new Set();
   const D = createDock({
-    catalog, showMenu() {}, toast() {}, load: () => layout, save() {}, cmdLines: () => [], openHistory() {}, narrow: (p) => narrow.push(p), web: false,
-    render: (p) => { if (p === 'x-modules') renderModules(body.querySelector('#tab-x-modules'), { catalog, canPin: true, closedGroups: () => [], open: (id) => D.open(id), isOpen: (id) => D.isOpen(id), isPinned: (id) => D.layout.pins.includes(id), togglePin: (id) => D.togglePin(id), setGroup() {} }); },
+    catalog, askAlpha, showMenu() {}, toast() {}, load: () => layout, save() {}, cmdLines: () => [], openHistory() {}, narrow: (p) => narrow.push(p), web: false,
+    render: (p) => { drawn.push(p); if (fail.has(p)) throw new Error(p); if (p === 'x-modules') renderModules(body.querySelector('#tab-x-modules'), { catalog, canPin: true, closedGroups: () => [], open: (id) => D.open(id), isOpen: (id) => D.isOpen(id), isPinned: (id) => D.layout.pins.includes(id), togglePin: (id) => D.togglePin(id), setGroup() {} }); },
   });
   D.fit();
-  return { D, narrow, width: (n) => { mq.matches = n; mq.f(); } };
+  return { D, narrow, drawn, fail, width: (n) => { mq.matches = n; mq.f(); } };
 }
 const seen = (id) => { const b = document.getElementById('tab-' + id); return !b.classList.contains('hidden') && !!b.closest('.dock-stack'); };
 const cmdHome = () => !body.classList.contains('cmd-closed') && document.getElementById('cmdForm').parentNode.classList.contains('bottom');
@@ -163,4 +163,74 @@ test('Ü5.2 apply: çalışma alanı düzeni bütünüyle uygulanır; temiz ekra
   assert.equal(document.getElementById('cmdForm').parentNode.classList.contains('dock-cmd'), true);
   // gövdeler belgede kalır (eklenti sözleşmesi)
   for (const id of IDS) assert.ok(document.getElementById('tab-' + id), id);
+});
+
+test('klavye odağı: ray, sekme ve başlık yeniden çizilince aynı düğmede kalır; son palet kapanınca çizime geçer; Esc kayan paleti kapatır', () => {
+  const { D } = setup(), cv = mk('canvas'); document.getElementById('canvasWrap').append(cv);
+  const rail = body.querySelector('.dock-rail'), pal = () => rail.querySelectorAll('button').find((b) => b.getAttribute('data-pid') === 'props');
+  const was = pal(); was.focus(); D.toggle('props');
+  assert.notEqual(document.activeElement, was); assert.equal(document.activeElement, pal());
+  const s = D.layout.zones.right.stacks.find((x) => x.tabs.includes('props')), box = () => body.querySelectorAll('.dock-stack').find((e) => e.dataset.sid === s.id);
+  assert.ok(s.tabs.length > 1);
+  const pin = box().querySelector('.dock-title').querySelectorAll('.dock-ctl').at(-1); pin.focus(); D.close(s.active);
+  assert.ok(document.activeElement !== pin && document.activeElement.isConnected && document.activeElement.classList.contains('dock-ctl'), 'yığında palet kaldı');
+  while (s.tabs.length > 1) D.close(s.active);
+  box().querySelector('.dock-ctl').focus(); D.close(s.active); assert.equal(document.activeElement, cv);
+  D.open('props'); const st = D.layout.zones.right.stacks.at(-1); st.mode = 'auto'; D.open('props'); assert.ok(body.querySelector('.fly')); D.dismiss(); assert.equal(body.querySelector('.fly'), null);
+});
+
+test('saydamlık penceresi: canlı önizleme, vazgeçince geri alınır, Tamam saklar; Modüller komutu bütün paletlere uygular', async () => {
+  const { D } = setup(null, (x) => ask(x));
+  let ask = (x) => { x.preview({ a: 50, h: 100, all: false, off: false }); return null; };
+  body.querySelector('.dock-title').fire('dblclick'); // yüzdür
+  const fl = () => body.querySelector('.float');
+  const live = [];
+  ask = (x) => { x.preview({ a: 50, h: 100, all: false, off: false }); live.push(fl().classList.contains('see')); return null; };
+  await D.transparency(['layers'], 'layers');
+  assert.deepEqual(live, [true]); assert.ok(!fl().classList.contains('see')); assert.deepEqual(D.layout.alpha, {});
+  ask = () => ({ a: 60, h: 80, all: false, off: false });
+  await D.transparency(['layers'], 'layers');
+  assert.ok(fl().classList.contains('see')); assert.deepEqual(D.layout.alpha, { layers: { a: 60, h: 80 } });
+  await D.transparency();
+  assert.ok(['layers', 'props', 'calc', 'cmd'].every((p) => D.layout.alpha[p].a === 60));
+  ask = () => ({ a: 60, h: 80, all: false, off: true });
+  await D.transparency(); assert.ok(!fl().classList.contains('see')); assert.equal(D.layout.alphaOff, true);
+});
+
+test('saydamlık komutu: sürgüye dokunmadan "tümünü kapat" palet başına ayarları ezmez; başlangıç değeri en saydam palettir', async () => {
+  let ask, seen;
+  const { D } = setup(null, (x) => { seen = x; return ask(x); });
+  ask = () => ({ a: 40, h: 70, all: false, off: false, touched: true });
+  await D.transparency(['layers'], 'layers');
+  ask = (x) => ({ ...x.value, all: true, off: true, touched: false });
+  await D.transparency();
+  assert.deepEqual(seen.value, { a: 40, h: 70 });
+  assert.deepEqual(D.layout.alpha, { layers: { a: 40, h: 70 } }); assert.equal(D.layout.alphaOff, true);
+  ask = (x) => ({ ...x.value, all: false, off: false, touched: false }); // yığın menüsü: öteki sekmeler değişmez
+  await D.transparency(['props', 'layers'], 'layers');
+  assert.deepEqual(D.layout.alpha, { layers: { a: 40, h: 70 } });
+  ask = () => ({ a: 100, h: 100, all: true, off: false, touched: true });
+  await D.transparency(); assert.deepEqual(D.layout.alpha, {});
+});
+
+test('tema değişince: bir palet çizilemezse ötekiler yine çizilir; içine yazılan palete dokunulmaz; dar çekmecede de çizilir', async () => {
+  const M = await import('../src/ui/dock/model.js'), L = M.defaultLayout();
+  M.openPalette(L, 'layers'); M.place(L, ['calc'], { type: 'float', rect: { x: 10, y: 10, w: 300, h: 300 } });
+  const { D, drawn, fail } = setup(L);
+  const input = mk('input');
+  body.querySelector('#tab-layers').append(input);
+  D.open('layers'); D.open('calc');
+  const vis = () => IDS.filter((id) => !body.querySelector('#tab-' + id).classList.contains('hidden'));
+  assert.ok(vis().length >= 2 && vis().includes('layers'), vis().join());
+  const warn = console.warn; console.warn = () => {};
+  try {
+    drawn.length = 0; for (const id of vis()) fail.add(id);
+    assert.doesNotThrow(() => D.repaint());
+    assert.deepEqual([...drawn].sort(), vis().sort());
+  } finally { console.warn = warn; fail.clear(); }
+  input.focus(); drawn.length = 0; D.repaint();
+  assert.deepEqual([...drawn].sort(), vis().filter((x) => x !== 'layers').sort());
+  body.focus(); mq.matches = true; mq.f(); assert.equal(D.on, false);
+  for (const id of IDS) body.querySelector('#tab-' + id).classList.toggle('hidden', id !== 'props');
+  drawn.length = 0; D.repaint(); assert.deepEqual(drawn, ['props']);
 });

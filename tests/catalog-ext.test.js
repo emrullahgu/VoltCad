@@ -8,7 +8,7 @@ import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { memoryLibrary, CATALOG_XKEY } from '../src/catalog.js';
@@ -35,7 +35,7 @@ async function setup() {
   ensureSymbolBlock(doc, 'VC_MCB');
   ensureSymbolBlock(doc, 'VC_TRAFO');
   doc.addEntities('x', [ins('VC_MCB', 0, 0), ins('VC_MCB', 10, 0), ins('VC_TRAFO', 20, 0)]);
-  const project = { list: [newPanel()], cur: 0, source: { SkQ: '', Sr: '', uk: '', Pk: '', Ur: 400, c: 1.1 } };
+  const project = { list: [examplePanel()], cur: 0, source: { SkQ: '', Sr: '', uk: '', Pk: '', Ur: 400, c: 1.1 } };
   const msgs = [], toasts = [], saved = [];
   let saves = 0;
   const h = fakeH();
@@ -98,14 +98,14 @@ test('akıllı nesneler: trafo → kaynak, cihaz/kablo → devre, kayıt projeye
 test('proje değişince (.vcad açıldı) proje katmanı yeniden yüklenir; jenerik kütüphanede olmayan gömülü kayıt kullanılabilir', async () => {
   const { H } = await setup();
   const own = { id: 'proj-kurgusal-trafo', kind: 'TRAFO', description: 'Kurgusal proje trafosu', electrical: { Sr_kVA: 800, uk_pct: 5.5, Pk_W: 9000, P0_W: 700, Ur_lv_V: 400 }, source: { type: 'user', ref: 'etiket (kurgusal)' } };
-  H._project = { list: [newPanel()], cur: 0, source: { catalogId: 'proj-kurgusal-trafo', Sr: 630, uk: 4 }, ext: { catalog: { schema: 'voltcad.catalog/1', items: [own] } } };
+  H._project = { list: [examplePanel()], cur: 0, source: { catalogId: 'proj-kurgusal-trafo', Sr: 630, uk: 4 }, ext: { catalog: { schema: 'voltcad.catalog/1', items: [own] } } };
   assert.equal(lookup('proj-kurgusal-trafo').electrical.uk_pct, 5.5);
   assert.equal(S.store.layerOf('proj-kurgusal-trafo'), 'project');
   const r = syncAll();
   assert.match(r.text, /güncellendi/);
   assert.deepEqual([H._project.source.Sr, H._project.source.uk, H._project.source.Pk], [800, 5.5, 9]);
   // eski projeye dön: proje katmanı boşalır
-  H._project = { list: [newPanel()], cur: 0 };
+  H._project = { list: [examplePanel()], cur: 0 };
   syncProjectLayer();
   assert.equal(S.store.size('project'), 0);
   assert.equal(lookup('proj-kurgusal-trafo'), null);

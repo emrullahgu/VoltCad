@@ -9,6 +9,7 @@
 //   ETKILISTE, IMPACTLIST     şalter ağacı (durum, bağlı yük, etki, aç/kapat) · ETKIKAPAT, IMPACTCLEAR  vurguyu ve simülasyonu kaldırır
 //   NETDENETIM, NETCHECK      bağlantı grafiği bulguları (döngü, enerjisiz yük, sürücü çakışması, sahipsiz sembol…) —
 //                         kural motoru "net" paketinin bulgu görünümü (kod, öneri, yok say; MESAJLAR ile ortak; src/rules/views.js)
+import { insXY } from '../ocs.js';
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, getHost, onActiveDoc } from '../ext-api.js';
 import {
   buildNetGraph, impact, simulateOpen, breakerOf, breakerList, resolveTarget, nodeOfEntity, nodeLabel, impactCsv,
@@ -16,13 +17,15 @@ import {
 } from '../netgraph.js';
 import { netFindings } from '../rules/views.js';
 import { SEVERITY_TR } from '../rules.js';
+import { labelKey } from '../electrical.js';
 import { t, tn, tOut, numLocale } from '../i18n.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 // src/ext/rules.js tembel yüklenir (issuesDialog): statik içe aktarma, ESM bağımlılık sırası nedeniyle onu impact.js'ten önce
 // çalıştırıp Araçlar menüsü ve kanca kayıt sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kw = (v) => `${nf(v, 3)} kW`;
 
 /** Oturum durumu: grafik önbelleği, açık şalterler, etki hedefi (proje / çizim değişmez) */
@@ -106,7 +109,7 @@ function keyOfId(G, id) {
   const k = nodeOfEntity(G, id, curSheet(H));
   if (k) return k;
   const e = H.doc.items.get(id)?.e;
-  if (e?.type === 'TEXT') { const m = /^(\S+\/\S+)/.exec(e.text || ''); if (m) return resolveTarget(G, m[1]); }
+  if (e?.type === 'TEXT') { const k = labelKey(e.text); if (k) return resolveTarget(G, k); }
   return null;
 }
 
@@ -126,6 +129,7 @@ function pickTool(ed, mode) {
     ed.app.message?.(t('{node} {state} — açık {n} şalter, enerjisiz: {off}', { node: nodeLabel(G, b), state: S.open.has(b) ? t('AÇILDI') : t('kapatıldı'), n: S.open.size, off: s ? t('{n} yük sembolü, {circuits} devre, {kW}', { n: s.deenergized.n, circuits: s.deenergized.circuits.length, kW: kw(s.deenergized.kW) }) : t('yok') }));
   };
   const tool = {
+    picking: true,
     prompt: t('{name} — Pano, devre, güzergâh veya yük sembolü seçin ya da ad yazın (TP-1, TP-1/3, ADP/>TP-1, TRAFO) {opts}:', { name, opts }),
     onPoint(p) {
       const G = graph();
@@ -174,11 +178,11 @@ function drawRefs(ctx, r, doc, refs, sheet, { color, width = 3, dash = null, cro
     const it = doc.items.get(ref.id);
     if (!it?.prims) continue;
     if (budget.n-- <= 0) break;
-    for (const p of it.prims) {
+    for (const p of forView(it.prims, r)) {
       const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
       for (const g of rings) { if (!g || g.length < 2) continue; const [a, b] = r.toScreen(g[0], g[1]); path.moveTo(a, b); for (let i = 2; i < g.length; i += 2) { const [x, y] = r.toScreen(g[i], g[i + 1]); path.lineTo(x, y); } }
     }
-    if (cross && it.e?.type === 'INSERT' && it.e.insertionPoint) marks.push(r.toScreen(it.e.insertionPoint.x, it.e.insertionPoint.y));
+    if (cross && it.e?.type === 'INSERT' && it.e.insertionPoint) marks.push(r.toScreen(...insXY(it.e)));
   }
   ctx.save();
   ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round';
@@ -210,7 +214,7 @@ function drawOverlay(ctx, r) {
         if (ref.sheet !== sheet || ref.id == null) continue;
         const e = doc.items.get(ref.id)?.e;
         if (!e?.insertionPoint) continue;
-        const [x, y] = r.toScreen(e.insertionPoint.x, e.insertionPoint.y);
+        const [x, y] = r.toScreen(...insXY(e));
         ctx.save(); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = '#ff4d4f'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(n.breaker === 'main' ? t('AÇIK') : t('AÇIK {circuit}', { circuit: n.devre ?? '→' + n.child }), x + 18, y - 10); ctx.restore();
       }
@@ -268,7 +272,7 @@ async function impactDialog() {
     const end = () => { resolve(null); close(); };
     const td = (v, n = false) => h('td', n ? { class: 'n' } : {}, v);
     const circRows = A.circuits.map((c) => h('tr', { title: t('Devrenin nesnelerini seç'), onclick: () => { end(); selectRefs([...c.refs, ...c.children.flatMap((k) => G.nodes.get(k)?.refs || [])], c.ck); } },
-      td(c.ck), td(c.desc || ''), td(String(c.loads || 0), true), td(nf(c.kW, 3), true), td(c.kWDrawing != null ? t('çizim ΣGUC') : t('cetvel P')), td(c.missingRow ? t('cetvelde yok') : '')));
+      td(c.ck), td(c.desc || ''), td(String(c.loads || 0), true), td(nf(c.kW, 3), true), td(c.kWDrawing != null && c.kW === c.kWDrawing ? t('çizim ΣGUC') : t('cetvel P')), td(c.missingRow ? t('cetvelde yok') : '')));
     const ph = R.path.map((k) => nodeLabel(G, k)).join(' → ');
     f.append(
       h('h2', {}, t('Etki analizi — {label}', { label })),
@@ -344,11 +348,12 @@ async function listDialog() {
 // ---------------- bulgular ----------------
 // Görünüm, kural motorunun "net" paketiyle aynı bulgulardır (src/rules/views.js netFindings): kod, öneri, kararlı kimlik,
 // yok sayma (MESAJLAR ile ortak liste) ve çizim başvuruları paletteki ile aynıdır.
-const SEV_COLOR = { error: 'var(--danger)', dimfail: '#c2410c', warning: '#e0a030', info: 'var(--muted)', unchecked: '#7c6fd0' };
+const SEV_COLOR = { error: 'var(--danger)', dimfail: 'var(--dimfail)', warning: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
 async function issuesDialog() {
   const H = getHost(), { h } = H;
   const G = graph(true);
   const cnt = issueCounts(G);
+  const loads = [...G.nodes.values()].filter((n) => n.kind === 'load' || n.kind === 'circuit').length;
   let RX = null, ign = null;
   try { RX = await import('./rules.js'); } catch { RX = null; }
   try { ign = RX ? RX.ignoreStore(H) : null; } catch { ign = null; }
@@ -361,7 +366,7 @@ async function issuesDialog() {
       const n = liveIds(refs).length;
       const sheets = [...new Set(refs.map((r) => r.sheet))];
       const off = x.state === 'ignored';
-      return h('tr', { title: `${x.code}${x.clause ? ' · ' + x.clause : ''}${x.fix ? t('\nÖneri: {fix}', { fix: x.fix }) : ''}\n${x.id}`, style: off ? 'opacity:.55' : '' },
+      return h('tr', { title: `${x.code}${x.clause ? ' · ' + x.clause : ''}${x.fix ? t('\nÖneri: {fix}', { fix: x.fix }) : ''}\n${x.id}`, style: off ? 'opacity:max(.55, var(--dim-min))' : '' },
         h('td', { style: `color:${SEV_COLOR[x.severity] || 'inherit'};white-space:nowrap;width:1%` }, SEVERITY_TR[x.severity] || x.severity),
         h('td', { style: 'white-space:normal;font-family:inherit' }, x.message, sheets.length && !(sheets.length === 1 && sheets[0] === curSheet(H)) ? h('span', { class: 'muted' }, ` [${sheets.join(', ')}]`) : '',
           h('div', { class: 'muted', style: 'font-size:11px' }, [x.code, x.fix ? t('Öneri: {fix}', { fix: x.fix }) : '', off ? t('yok sayıldı') : ''].filter(Boolean).join(' · '))),
@@ -374,9 +379,9 @@ async function issuesDialog() {
             } }, off ? t('Geri al') : t('Yok say'))));
     });
     f.append(
-      h('h2', {}, t('Bağlantı denetimi — {summary}', { summary: G.issues.length ? [tn('{n} hata', cnt.error), tn('{n} uyarı', cnt.warning), tn('{n} bilgi', cnt.info)].join(', ') : t('sorun yok') })),
+      h('h2', {}, t('Bağlantı denetimi — {summary}', { summary: G.issues.length ? [tn('{n} hata', cnt.error), tn('{n} uyarı', cnt.warning), tn('{n} bilgi', cnt.info), ...(cnt.unchecked ? [tn('{n} denetlenemedi', cnt.unchecked)] : [])].join(', ') : loads ? t('sorun yok') : t('denetlenecek bağlantı yok') })),
       list.length ? h('div', { style: 'max-height:62vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
-        : h('p', { class: 'muted' }, t('Tüm yükler kaynağa bağlı; döngü, sürücü çakışması ve sahipsiz sembol yok.')),
+        : h('p', { class: 'muted' }, !loads ? t('Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.') : t('Tüm yükler kaynağa bağlı; döngü, sürücü çakışması ve sahipsiz sembol yok.')),
       h('p', { class: 'note' }, t('Grafik: {counts} (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre "sürücü çakışması"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun "net" paketiyle aynıdır (MESAJLAR / KURALDENETIM).', { counts: [tn('{n} pano', [...G.nodes.values()].filter((n) => n.kind === 'panel').length), tn('{n} devre', [...G.nodes.values()].filter((n) => n.kind === 'circuit').length), tn('{n} yük sembolü', [...G.nodes.values()].filter((n) => n.kind === 'load').length), tn('{n} linye neti', G.nets.length)].join(', '), tol: nf(G.tol, 6) })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, t('Şalter ağacı')),

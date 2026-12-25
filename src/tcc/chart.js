@@ -1,10 +1,12 @@
 // TCC (zaman–akım) grafiği: model, SVG (sürüklenebilir ayar tutamaklarıyla), PDF ve çizim nesneleri (DOM'suz).
 // Eksen eşlemesi, PDF çizimi ve CAD nesneleri src/mvprot.js ile ortaktır (aynı görünüm).
+import { inkOn } from '../chartink.js';
 import { chartAxes, chartEntities, drawChartPdf, PALETTE, tickA, tickT } from '../mvprot.js';
 import { PdfDoc } from '../pdfdoc.js';
 import { tripModel, deviceBand, deviceLabel } from './devices.js';
 import { cableOverlay, trafoOverlay, motorOverlay, ikLines } from './overlays.js';
 import { tOut } from '../i18n.js';
+import { dateOut, todayIso } from '../i18nout.js';
 
 export const OVERLAY_COLORS = { cable: { hex: '#bf8700', aci: 42 }, trafo: { hex: '#a371f7', aci: 200 }, motor: { hex: '#2da44e', aci: 94 } };
 const IK_COLORS = { max: { hex: '#d29922', aci: 30 }, min: { hex: '#db6d28', aci: 20 }, x: { hex: '#8b949e', aci: 8 } };
@@ -12,11 +14,11 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export const colorOf = (dev, i) => PALETTE[(Number.isInteger(dev?.color) ? dev.color : i) % PALETTE.length];
 
-/** Kaplama tanımı → hesaplanmış kaplama */
-export function overlayOf(o) {
-  if (o.type === 'cable') return cableOverlay(o);
-  if (o.type === 'trafo') return trafoOverlay(o);
-  if (o.type === 'motor') return motorOverlay(o);
+/** Kaplama tanımı → hesaplanmış kaplama. opt.out: etiket grafiğe yazılır (belgenin çıktı dili) */
+export function overlayOf(o, opt) {
+  if (o.type === 'cable') return cableOverlay(o, opt);
+  if (o.type === 'trafo') return trafoOverlay(o, opt);
+  if (o.type === 'motor') return motorOverlay(o, opt);
   return { error: 'bilinmeyen kaplama', pts: [] };
 }
 
@@ -27,7 +29,7 @@ export function overlayOf(o) {
 export function tccChartModel(state, models = null, axes = null) {
   const devs = state.devices || [];
   const M = models || devs.map((d) => tripModel(d));
-  const ovs = (state.overlays || []).filter((o) => o.on !== false).map((o) => ({ def: o, ov: overlayOf(o) })).filter((x) => !x.ov.error);
+  const ovs = (state.overlays || []).filter((o) => o.on !== false).map((o) => ({ def: o, ov: overlayOf(o, { out: true }) })).filter((x) => !x.ov.error);
   const ik = ikLines({ Ikmax: state.Ik?.max, Ikmin: state.Ik?.min });
   // aralık
   const lo = [], hi = [];
@@ -112,15 +114,15 @@ export function tccChartSvg(m, { w = 760, h = 520, dark = false, handles = false
     if (k.shape === 'x') o.push(`<path d="M${x - s} ${y - s}L${x + s} ${y + s}M${x - s} ${y + s}L${x + s} ${y - s}" stroke="${k.color}" stroke-width="2"/>`);
     else if (k.shape === 'd') o.push(`<path d="M${x} ${y - s - 1}L${x + s + 1} ${y}L${x} ${y + s + 1}L${x - s - 1} ${y}Z" fill="${k.color}"/>`);
     else if (k.shape === 'bar') o.push(`<line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y + 10}" stroke="${k.color}" stroke-width="2"/>`);
-    if (k.label) o.push(`<text x="${(x + 7).toFixed(1)}" y="${(y - 6).toFixed(1)}" font-size="10" fill="${k.color}">${esc(k.label)}</text>`);
+    if (k.label) o.push(`<text x="${(x + 7).toFixed(1)}" y="${(y - 6).toFixed(1)}" font-size="10" fill="${inkOn(k.color, bg)}">${esc(k.label)}</text>`);
   }
   o.push('</g>');
-  m.vlines.forEach((v, i) => o.push(`<text x="${(X(v.I) + 3).toFixed(1)}" y="${h - A.mb - 6 - i * 12}" font-size="10" fill="${v.color}">${esc(v.label)}</text>`));
+  m.vlines.forEach((v, i) => o.push(`<text x="${(X(v.I) + 3).toFixed(1)}" y="${h - A.mb - 6 - i * 12}" font-size="10" fill="${inkOn(v.color, bg)}">${esc(v.label)}</text>`));
   if (handles) for (const hd of m.handles) {
     const x = X(hd.I), y = Y(hd.t);
     const cur = hd.axis === 'I' ? 'ew-resize' : 'move';
     o.push(`<g class="tcc-h" data-dev="${esc(hd.devId)}" data-param="${hd.param}" style="cursor:${cur}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="transparent"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${bg}" stroke="${hd.color}" stroke-width="2"/>`
-      + `<text x="${(x + 7).toFixed(1)}" y="${(y + 14).toFixed(1)}" font-size="9" fill="${hd.color}">${esc(hd.ground ? 'G' : hd.param === 'Isd' ? 'S' : hd.param === 'Ii' ? 'I' : 'L')}</text></g>`);
+      + `<text x="${(x + 7).toFixed(1)}" y="${(y + 14).toFixed(1)}" font-size="9" fill="${inkOn(hd.color, bg)}">${esc(hd.ground ? 'G' : hd.param === 'Isd' ? 'S' : hd.param === 'Ii' ? 'I' : 'L')}</text></g>`);
   }
   const lw = Math.min(380, w * 0.5), lx = w - A.mr - lw - 4, ly = A.mt + 4;
   if (m.legend.length) {
@@ -145,7 +147,7 @@ export function dragValues(hd, I, t) {
 
 /** PDF (A4 yatay): grafik + sonuç tablosu satırları ({cols, rows}) + notlar; Uint8Array döner */
 export async function tccPdf(m, { title = tOut('Zaman–akım (TCC) çalışması'), header = 'VoltCAD — TCC', table = null, notes = [] } = {}) {
-  const D = new PdfDoc({ W: 297, H: 210, margin: [14, 12, 14, 14], header, footer: new Date().toISOString().slice(0, 10), title });
+  const D = new PdfDoc({ W: 297, H: 210, margin: [14, 12, 14, 14], header, footer: dateOut(todayIso()), title });
   D.heading(title, 1);
   drawChartPdf(D, { ...m, legend: m.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, tOut('(kilitli)')) })) }, { h: 128 });
   if (table && table.rows.length) D.table(table.cols, table.rows, { pt: 7.5 });

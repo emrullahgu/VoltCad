@@ -10,7 +10,7 @@ import {
 } from '../src/rules.js';
 import { ROW_RULES } from '../src/rules/panel-rows.js';
 import drawingPack from '../src/rules/drawing.js';
-import { newPanel, computePanel, computeProject, rowIssues, rowLimits, kindOf, rcdOf, rcdLabel, KINDS } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject, rowIssues, rowLimits, kindOf, rcdOf, rcdLabel, KINDS } from '../src/panel.js';
 import { buildNetGraph } from '../src/netgraph.js';
 import { CadDocument } from '../src/document.js';
 import { fixture, panel } from './netgraph-fixtures.js';
@@ -22,7 +22,7 @@ function legacyRowIssues(pn, row) {
   const L = row.lim != null || row.limT !== undefined ? { lim: row.lim, limT: row.limT } : rowLimits(pn, row);
   const lim = L.lim ?? +pn.limit, limT = L.limT ?? (+pn.limitTotal > 0 ? +pn.limitTotal : null);
   const EPS = 1e-9;
-  if (row.warnIn) issues.push({ kind: 'In', text: `In ${row.InUsed} A < Ib ${nf(row.I, 1)} A (In ≥ Ib sağlanmıyor)` });
+  if (row.warnIn) issues.push({ kind: 'In', text: `In ${row.InUsed} A < Ib ${nf(Math.max(row.I, row.Imax || 0), 1)} A (In ≥ Ib sağlanmıyor)` });
   if (row.okIz === false) issues.push({ kind: 'Iz', text: `In ${row.InUsed} A > Iz′ ${nf(row.IzC, 1)} A (In ≤ Iz′ sağlanmıyor${row.Sin ? `; en az ${nf(row.Sin, 1)} mm²` : ''})` });
   if (row.needIz) issues.push({ kind: 'IzEl', text: `Iz′ elle girilmeli${row.needIzWhy ? ` (${row.needIzWhy})` : ''}` });
   if (lim > 0 && row.pct > lim + EPS) issues.push({ kind: 'e', text: `%e ${nf(row.pct, 2)} > sınır %${nf(lim, 1)}${row.kind && KINDS[row.kind] ? ` (${KINDS[row.kind].toLocaleLowerCase('tr')})` : ''} (en az ${nf(row.Se, 1)} mm²)` });
@@ -38,7 +38,7 @@ function legacyRowIssues(pn, row) {
     if (!row.motor.ok) issues.push({ kind: 'motor', text: `Kalkışta açma riski: Ist ≈ ${nf(row.motor.kst, 1)} × ${nf(row.I, 1)} = ${nf(row.motor.Ist, 0)} A; ${row.curve || 'B'}${row.InUsed} ani açmama sınırı ${nf(row.motor.noTrip, 0)} A < 1,2·Ist — D eğrisi, daha büyük In veya motor koruma şalteri seçin` });
     if (row.etaAssumed) issues.push({ kind: 'eta', warn: true, text: `Motor verimi girilmedi: η = ${nf(row.eta, 2)} kabul edildi (Pel = P/η)` });
   }
-  if (row.kgMissing) issues.push({ kind: 'kg', warn: true, text: 'Gömülü döşemede gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 alındı' });
+  if (row.kgMissing) issues.push({ kind: 'kg', warn: true, text: 'Gömülü döşemede gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz′ yalnız üst sınırdır, In ≤ Iz′ doğrulanamadı' }); // metin: denetim yapılamadı
   return issues;
 }
 
@@ -50,7 +50,7 @@ function rng(seed) {
 const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
 
 function randomPanel(r, i) {
-  const pn = newPanel();
+  const pn = examplePanel();
   pn.name = `P${i}`;
   pn.Ze = pick(r, ['', 0.2, 0.8, 2.5, 6]);
   pn.limitTotal = pick(r, ['', 2, 4]);
@@ -67,6 +67,10 @@ function randomPanel(r, i) {
   return pn;
 }
 
+// sonradan eklenen satır kuralları (girdi, kablo adı, numara, dengesizlik, boy, kst kabulü) eski kopyada yok
+const NEW_KINDS = new Set(['data', 'cable', 'dup', 'cumUnb', 'len', 'miss', 'kst']);
+const oldIssues = (pn, row) => rowIssues(pn, row).filter((x) => !NEW_KINDS.has(x.kind)).map(({ unk, ...x }) => x); // unk: "kontrol edilemedi" işareti sonradan eklendi
+
 test('panel.js rowIssues bağdaştırıcısı eski çıktıyla birebir aynı (rastgele 240 pano + fikstür projesi)', () => {
   const r = rng(20261130);
   let rows = 0, issues = 0;
@@ -74,19 +78,19 @@ test('panel.js rowIssues bağdaştırıcısı eski çıktıyla birebir aynı (ra
     const pn = randomPanel(r, i);
     for (const row of computePanel(pn).rows) {
       rows++;
-      const a = rowIssues(pn, row), b = legacyRowIssues(pn, row);
+      const a = oldIssues(pn, row), b = legacyRowIssues(pn, row);
       issues += b.length;
       assert.deepEqual(a, b);
       // satırdan sınır alanları silinince rowLimits yolu da aynı
       const bare = { ...row }; delete bare.lim; delete bare.limT;
-      assert.deepEqual(rowIssues(pn, bare), legacyRowIssues(pn, bare));
+      assert.deepEqual(oldIssues(pn, bare), legacyRowIssues(pn, bare));
     }
   }
   const fx = fixture();
   const list = fx.list.filter((p) => p.name !== 'LA' && p.name !== 'LB');
   for (const [name, res] of computeProject(list, fx.project.source)) {
     const pn = list.find((p) => p.name === name);
-    for (const row of res.rows) { rows++; assert.deepEqual(rowIssues(pn, row), legacyRowIssues(pn, row)); }
+    for (const row of res.rows) { rows++; assert.deepEqual(oldIssues(pn, row), legacyRowIssues(pn, row)); }
   }
   assert.ok(rows > 200 && issues > 100, `${rows} satır, ${issues} uygunsuzluk`);
   // tüm satır kuralları en az bir kez tetiklendi
@@ -235,7 +239,7 @@ test('fikstür: netgraph bulguları NET.* olarak, pano satırları rowIssues ile
 });
 
 test('pano düzeyi bildirime dayalı kurallar: ana şalter, besleme Iz, kesme kapasitesi', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   pn.mainIn = 6; pn.Ik3 = 10; pn.Icn = 6;
   pn.feeder = { cable: 'NYY 5x1,5', L: 30, S: 1.5, mat: 'Cu' };
   const res = evaluate({ project: { list: [pn] } }, { packs: ['panel'] });

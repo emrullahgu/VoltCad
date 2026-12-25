@@ -72,7 +72,7 @@ test('hücre sayısı ve sıcaklık çarpanı', () => {
   assert.ok(w.warnings.some((x) => /bitiş gerilimi/.test(x)));
   assert.equal(cellCount({ Umax_V: 100, Umin_V: 120 }).ok, false);
   assert.equal(tempFactor({ T_C: 30 }).Tt, 1);
-  near(tempFactor({ chem: 'PbA-VRLA', T_C: 15 }).Tt, 1 / (1 - 0.008 * 10), 'Tt');
+  near(tempFactor({ chem: 'PbA-VRLA', T_C: 15 }).Tt, 1 / (1 - 0.011 * 10), 'Tt');
   assert.equal(tempFactor({ Tt: 1.19 }).Tt, 1.19);
 });
 

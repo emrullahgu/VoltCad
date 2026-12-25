@@ -1,10 +1,13 @@
 // Pano ısıl hesabı (IEC TR 60890) + bara sıcaklık artışı (DIN 43671): Hesap sekmesi, PANOISI komutu ve
 // elektrik hesap raporu bölümü. Hesap mantığı src/thermal.js içindedir (DOM'suz, test edilir).
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
-import { thermalAnalysis, calcSteps, advice, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
+import { thermalAnalysis, calcSteps, advice, busReason, busFinding, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
 import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { sayi } from '../karar.js';
+import { toOut } from '../i18nout.js';
+import { sectionFailed, reportFinding } from '../rules/calcfind.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
 const thOpts = { lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } } };
 
@@ -42,7 +45,7 @@ function panelResult(pn) {
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 const LEVELS = [['1.0', t('1,0h — üst (en sıcak, güvenli taraf)')], ['0.75', '0,75h'], ['0.5', t('0,5h — yarı yükseklik')]];
 
 // ---------------- Görünüm ----------------
@@ -146,9 +149,9 @@ function lossTable(a, st, update) {
       const c = st.custom[r.idx];
       return h('tr', {},
         h('td', { colspan: '2' }, h('input', { value: c.name || '', style: 'width:100%', onchange: (e) => { c.name = e.target.value; update(); } })),
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.W ?? 0), style: 'width:60px', title: t('Birim kayıp [W]'), onchange: (e) => { c.W = +e.target.value || 0; update(); } })),
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.qty ?? 1), style: 'width:46px', title: t('Adet'), onchange: (e) => { c.qty = +e.target.value || 0; update(); } })),
-        cell(fmt(r.P, 1), 'text-align:right'),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.W ?? ''), style: 'width:60px', title: t('Birim kayıp [W]'), onchange: (e) => { c.W = sayi(e.target.value) ?? ''; update(); } })),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.qty ?? 1), style: 'width:46px', title: t('Adet'), onchange: (e) => { c.qty = sayi(e.target.value) ?? ''; update(); } })),
+        cell(r.eksik ? '—' : fmt(r.P, 1), 'text-align:right'),
         h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Satırı sil'), onclick: () => { st.custom.splice(r.idx, 1); update(); } }, '×')));
     }
     const o = ov[r.key] || {};
@@ -157,7 +160,7 @@ function lossTable(a, st, update) {
       ? h('input', { type: 'number', step: 'any', min: '0', value: o.Ppole ?? '', placeholder: fmt(r.PpoleCat ?? r.PpoleAuto, 1), style: 'width:60px', title: t('Kutup başına anma kaybı In\'de [W] (boş: {PpoleSrc})', { PpoleSrc: r.PpoleSrc }), onchange: (e) => setOv(r.key, 'Ppole', e.target.value === '' ? '' : +e.target.value) })
       : h('span', { class: 'muted' }, '—');
     const pm = h('input', { type: 'number', step: 'any', min: '0', value: o.P ?? '', placeholder: fmt(r.Pcalc ?? 0, 1), style: 'width:60px', title: t('Toplam kayıp elle [W] (boş: hesaplanan)'), onchange: (e) => setOv(r.key, 'P', e.target.value === '' ? '' : +e.target.value) });
-    return h('tr', { style: r.off ? 'opacity:.5' : '' },
+    return h('tr', { style: r.off ? 'opacity:max(.5, var(--dim-min))' : '' },
       h('td', {}, inc), cell(r.label), h('td', {}, pp),
       cell(r.kind === 'device' ? `${fmt(r.Ib, 1)}/${fmt(r.In, 0)}` : fmt(r.Ib, 1), 'text-align:right'),
       h('td', { style: 'text-align:right' }, h('b', {}, fmt(r.P, 1))), h('td', {}, pm));
@@ -202,19 +205,19 @@ function resultNodes(a) {
     out.push(h('div', {}, `${s.sym} = `, h('b', {}, `${fmt(s.v, s.dg)}${s.unit ? ' ' + s.unit : ''}`), h('span', { style: 'color:var(--muted);font-size:11px' }, `   ${s.formula}`)));
   }
   out.push(h('div', { style: 'margin-top:8px;font-weight:700' }, t('Kontrol ve öneriler')));
-  advice(r).forEach((tt, i) => out.push(h('div', {}, i === 0 ? h('span', { class: r.okDev ? 'ok' : 'bad' }, tt) : '• ' + tt)));
-  if (a.bus) out.push(...busNodes(a.bus));
+  advice(r).forEach((tt, i) => out.push(h('div', {}, i === 0 ? h('span', r.okDev == null ? { style: 'color:var(--unchecked)' } : { class: r.okDev ? 'ok' : 'bad' }, tt) : '• ' + tt)));
+  if (a.bus) out.push(...busNodes(a.bus, r));
   for (const tt of a.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tt));
   return out;
 }
-function busNodes(b) {
+function busNodes(b, r) {
   const { h, fmt } = getHost();
   if (!b.ok) return b.errors.map((e) => h('div', { class: 'bad' }, e));
   const out = [h('div', { style: 'margin-top:8px;font-weight:700' }, t('Ana bara — {v}{v1} mm Cu {v2}{v3}', { v: b.n > 1 ? b.n + ' × ' : '', v1: b.size.replace('x', ' × '), v2: b.painted ? t('boyalı') : t('çıplak'), v3: b.flat ? t(', yatık') : '' }))];
   out.push(h('div', {}, `Itab = ${fmt(b.Itab, 0)} A${b.ItabManual ? t(' (elle)') : ' (DIN 43671, 35/65 °C)'} · kn = ${fmt(b.kn, 2)} · kd = ${fmt(b.kd, 2)} → I0 = ${fmt(b.Ibase, 0)} A`));
   out.push(h('div', {}, `k2 = ((θmax − θa)/30)^(1/1,7) = ((${fmt(b.thetaMax, 0)} − ${fmt(b.Ta, 1)})/30)^0,588 = ${fmt(b.k2, 3)} → Iizin = ${fmt(b.Iallow, 0)} A`));
   out.push(h('div', {}, `${b.checkMode === 'load' ? t('Yük akımı') : t('Ana şalter In')} = ${fmt(b.I, 1)} A: Δθ ≈ 30·(I/I0)^1,7 = ${fmt(b.dTheta, 1)} K → θbara ≈ ${fmt(b.theta, 1)} °C  `,
-    h('span', { class: b.pass ? 'ok' : 'bad' }, b.pass ? t('UYGUN (%{v})', { v: fmt(b.util * 100, 0) }) : t('UYGUN DEĞİL — bara kesitini büyütün / paralel bara ekleyin'))));
+    b.pass == null ? h('span', { style: 'color:var(--unchecked)' }, `${tOut('KONTROL EDİLEMEDİ')} — ${busReason(b, r)}`) : h('span', { class: b.pass ? 'ok' : 'bad' }, b.pass ? t('UYGUN (%{v})', { v: fmt(b.util * 100, 0) }) : t('UYGUN DEĞİL — bara kesitini büyütün / paralel bara ekleyin'))));
   if (b.checkMode !== 'load' && b.Iload != null) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Hesaplanan yük akımında ({Iload} A) bara ≈ {thetaLoad} °C (kayıp hesabında kullanılan)', { Iload: fmt(b.Iload, 1), thetaLoad: fmt(b.thetaLoad, 1) })));
   for (const tt of b.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tt));
   return out;
@@ -248,7 +251,7 @@ const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 export function reportSection(D, ctx = {}) {
   const s = getHost()?.project?.()?.ext?.[KEY];
   if (!s?.panels) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const list = ctx.list || panelList();
   const entries = Object.entries(s.panels).filter(([, st]) => st?.report);
   for (const [name, st0] of entries) {
@@ -258,7 +261,7 @@ export function reportSection(D, ctx = {}) {
     const res = pn ? (ctx.res?.get?.(pn.name) || panelResult(pn)) : null;
     const a = thermalAnalysis(pn, res, st, thOpts);
     D.heading(tOut('Pano ısıl hesabı — {v} (IEC TR 60890)', { v: pn ? pn.name : tOut('elle girilen kayıp') }), 2);
-    if (!a.ok) { D.para(tOut('Hesap yapılamadı: {v}', { v: a.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('Pano ısıl hesabı ({name}): girdiler eksik/hatalı', { name })); continue; }
+    if (!a.ok) { D.para(tOut('Hesap yapılamadı: {v}', { v: a.errors.join('; ') }), 9, { color: BAD }); reportFinding(ctx, { code: 'THERM.INPUT', severity: 'unchecked', message: tOut('Pano ısıl hesabı ({name}): girdiler eksik/hatalı', { name }), clause: '', fix: null }); continue; }
     const r = a.r;
     D.kv([
       [tOut('Gövde'), `${f(st.W, 0)} × ${f(st.H, 0)} × ${f(st.D, 0)} mm (G × Y × D); ${ARRANGEMENTS[st.arrangement]?.label || ''}${st.topCovered ? tOut(', üst yüzey kapalı') : ''}`],
@@ -267,7 +270,7 @@ export function reportSection(D, ctx = {}) {
       [tOut('Ortam / sınır'), tOut('Ta = {Ta} °C; cihaz çevre sıcaklığı sınırı {Tlim} °C (kontrol seviyesi {v}h)', { Ta: f(r.Ta, 1), Tlim: f(r.Tlim, 1), v: r.level.replace('.', decimalSep(getOutLang())) })],
     ], 8.5, 40);
     if (a.usePanel) {
-      const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleKind === 'manual' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? tOut('dahil değil') : f(x.P, 2) + (x.Pman != null ? '*' : '')]);
+      const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleKind === 'manual' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? tOut('dahil değil') : x.eksik ? tOut('girilmedi') : f(x.P, 2) + (x.Pman != null ? '*' : '')]);
       rows.push({ cells: [tOut('Toplam'), '', '', '', f(a.losses.total, 1)], bold: true });
       D.table([{ t: tOut('Kalem'), w: 52 }, { t: 'Ppol W', w: 11, align: 'right' }, { t: 'I A', w: 11, align: 'right' }, { t: 'In A', w: 10, align: 'right' }, { t: 'P W', w: 16, align: 'right' }], rows, { pt: 7.2 });
       D.para(tOut('Cihaz kaybı P = n·Ppol·(I/In)², I = RDF·Ib (RDF = {rdf}); ana şalter/bara/besleme akımları ks = {ks} ile. İletken/bara P = Σ I²·ρ20·(1 + α(θ − 20))·L/S. * elle girilmiş değer.', { rdf: f(a.losses.rdf, 2), ks: f(a.losses.ks, 2) }), 7.6, { color: '0.3 0.3 0.35' });
@@ -278,15 +281,21 @@ export function reportSection(D, ctx = {}) {
       rows.push([x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]);
     }
     D.table([{ t: tOut('Büyüklük'), w: 18 }, { t: tOut('Bağıntı / kaynak'), w: 62 }, { t: tOut('Değer'), w: 20, align: 'right' }], rows, { pt: 7.2, zebra: false });
-    advice(r).forEach((tt, i) => D.para(i === 0 ? tt : '• ' + tt, i === 0 ? 9 : 8.2, { bold: i === 0, color: i === 0 ? (r.okDev ? OK : BAD) : null, gap: 0.5 }));
-    if (!r.okDev) ctx.issues?.push(tOut('Pano ısıl hesabı ({v}): iç hava {Tdev} °C > {Tlim} °C', { v: pn ? pn.name : tOut('elle'), Tdev: f(r.Tdev, 1), Tlim: f(r.Tlim, 1) }));
+    advice(r).forEach((tt, i) => D.para(i === 0 ? tt : '• ' + tt, i === 0 ? 9 : 8.2, { bold: i === 0, color: i === 0 ? (r.okDev == null ? WARNC : r.okDev ? OK : BAD) : null, gap: 0.5 }));
+    if (r.okDev == null) reportFinding(ctx, { code: 'THERM.TEMP', severity: 'unchecked', message: tOut('Pano ısıl hesabı ({name}): {v}', { name: pn ? pn.name : tOut('elle'), v: advice(r)[0] }), clause: '', fix: null }); // eksik girdi uygunsuzluk değildir
+    if (r.okDev === false) ctx.issues?.push(tOut('Pano ısıl hesabı ({v}): iç hava {Tdev} °C > {Tlim} °C', { v: pn ? pn.name : tOut('elle'), Tdev: f(r.Tdev, 1), Tlim: f(r.Tlim, 1) }));
     const b = a.bus;
     if (b?.ok) {
-      D.para(tOut('Ana bara {v}{size} mm Cu {v1}: Itab = {Itab} A, kn = {kn}, kd = {kd}, k2 = {k2} (θa = {Ta} °C, θmax = {thetaMax} °C) → Iizin = {Iallow} A; I = {I} A → θbara ≈ {theta} °C — {v2}', { v: b.n > 1 ? b.n + ' × ' : '', size: b.size, v1: b.painted ? tOut('boyalı') : tOut('çıplak'), Itab: f(b.Itab, 0), kn: f(b.kn, 2), kd: f(b.kd, 2), k2: f(b.k2, 3), Ta: f(b.Ta, 1), thetaMax: f(b.thetaMax, 0), Iallow: f(b.Iallow, 0), I: f(b.I, 1), theta: f(b.theta, 1), v2: b.pass ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 8.5, { bold: true, color: b.pass ? OK : BAD, gap: 0.6 });
-      if (!b.pass) ctx.issues?.push(tOut('Ana bara ({v}): I = {I} A > Iizin = {Iallow} A{v1}', { v: pn ? pn.name : '', I: f(b.I, 1), Iallow: f(b.Iallow, 0), v1: b.Iallow > 0 ? '' : ' (θa ≥ θmax)' }));
-      for (const tt of b.warnings) D.para(tOut('Uyarı: {v}', { v: tt }), 7.8, { color: WARNC, gap: 0.3 });
-    } else if (b && !b.ok) D.para(tOut('Bara kontrolü yapılamadı: {v}', { v: b.errors.join('; ') }), 8.5, { color: BAD });
-    for (const tt of a.warnings) D.para(tOut('Uyarı: {v}', { v: tt }), 7.8, { color: WARNC, gap: 0.3 });
+      D.para(tOut('Ana bara {v}{size} mm Cu {v1}: Itab = {Itab} A, kn = {kn}, kd = {kd}, k2 = {k2} (θa = {Ta} °C, θmax = {thetaMax} °C) → Iizin = {Iallow} A; I = {I} A → θbara ≈ {theta} °C — {v2}', { v: b.n > 1 ? b.n + ' × ' : '', size: b.size, v1: b.painted ? tOut('boyalı') : tOut('çıplak'), Itab: f(b.Itab, 0), kn: f(b.kn, 2), kd: f(b.kd, 2), k2: f(b.k2, 3), Ta: f(b.Ta, 1), thetaMax: f(b.thetaMax, 0), Iallow: f(b.Iallow, 0), I: f(b.I, 1), theta: f(b.theta, 1), v2: b.pass == null ? `${tOut('KONTROL EDİLEMEDİ')} — ${busReason(b, r)}` : b.pass ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 8.5, { bold: true, color: b.pass == null ? WARNC : b.pass ? OK : BAD, gap: 0.6 });
+      if (b.pass === false) ctx.issues?.push(busFinding(b, r, pn ? pn.name : ''));
+      else if (b.pass == null && b.why) reportFinding(ctx, { code: 'THERM.BUS', severity: 'unchecked', message: busFinding(b, r, pn ? pn.name : ''), clause: '', fix: null });
+      for (const tt of b.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
+    } else if (b && !b.ok) {
+      const msg = tOut('Bara kontrolü yapılamadı: {v}', { v: b.errors.map((e) => toOut(e)).join('; ') });
+      D.para(msg, 8.5, { color: BAD });
+      sectionFailed(ctx, pn ? `${pn.name}: ${msg}` : msg);
+    }
+    for (const tt of a.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
     D.para(note(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

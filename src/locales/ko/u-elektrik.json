@@ -1,0 +1,15 @@
+{
+  "{n} sembolün gücü (GUC) boş ya da okunamıyor": "심볼 {n}개의 용량(GUC)이 비어 있거나 읽을 수 없음",
+  "{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)": "심볼 {n}개가 블록 또는 연관 배열 안에 있음(EXPLODE로 분해하십시오)",
+  "{field}: okunamayan değer (\"{v}\")": "{field}: 읽을 수 없는 값(\"{v}\")",
+  "Rastgele yük [A]": "임의 부하 [A]",
+  "Paralel dizi": "병렬 스트링",
+  "{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)": "{no}: 심볼 {n}개가 블록 또는 연관 배열 안에 있어 용량이 P에 포함되지 않았습니다(EXPLODE로 분해한 후 다시 업데이트하십시오)",
+  "{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir": "{no}: 심볼 {n}개의 용량이 비어 있거나 읽을 수 없습니다. P = {P} kW가 실제보다 낮을 수 있습니다",
+  "Gücü tam okunamayan devreler": "용량을 완전히 읽을 수 없는 회로",
+  "Devrelere atanmış bütün sembollerin gücü okunuyor.": "회로에 할당된 모든 심볼의 용량을 읽을 수 있습니다.",
+  "paralel kablo sayısı tam sayı olmalı": "병렬 케이블 수는 정수여야 합니다",
+  "çizimdeki sembollerin bir bölümünün gücü": "도면 내 일부 심볼의 용량",
+  "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "분전반 필드의 음수, 소수 또는 숫자가 아닌 값을 수정하십시오",
+  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "잘못된 분전반 값, 결과를 확인할 수 없음: {liste}"
+}

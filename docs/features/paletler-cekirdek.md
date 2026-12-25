@@ -17,6 +17,8 @@ Tarayıcıda Ctrl yerine Alt kullanılır. Ctrl+4 (Pafta seti) yoktur.
 ## Katmanlar
 Sütunlu, sıralanabilir ve süzülebilir tablo; ada çift tık ya da F2 yeniden adlandırır, Alt+N yeni, Alt+D sil, Alt+C geçerli yapar. Çoklu seçimde bir hücreyi değiştirmek seçili bütün katmanları tek geri alma adımında değiştirir. Süzgeç ağacına sürüklenen katmanlar gruba eklenir. Liste sanaldır: 5.000 katmanda yalnız görünen satırlar çizilir.
 
+**Açıklama** sütunu tabloda düzenlenir ve DXF'te AutoCAD'in kullandığı `AcAecLayerStandard` XDATA'sıyla gidip gelir (DWG'de okunmaz ve yazılmaz). **Yeni pencerelerde dondur** sütunu katmanın sonradan açılan pafta pencerelerinde donuk başlamasını sağlar. Etkin pencere kavramı olmadığı için "geçerli pencerede dondur" sütunu yoktur; bunun yerini Pencere katmanları paneli tutar.
+
 ## Bloklar
 Dört sekme: **Geçerli çizim**, **Son kullanılan**, **Sık kullanılan**, **Kitaplıklar** (blokları açılmadan kullanılan başka çizimler). Bloğa tıklamak ya da Enter yerleştirmeyi başlatır; çizime sürükleyip bırakmak doğrudan ekler. Ekleme seçenekleri: nokta, ölçek ve açı ekranda ya da değerle, eşit ölçek, yinele, parçala. Birimler (INSUNITS) farklıysa ölçek otomatik çevrilir.
 

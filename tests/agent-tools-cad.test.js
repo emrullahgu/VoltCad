@@ -12,7 +12,7 @@ import { scanDxfPass } from '../src/dxfpass.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { CadDocument } from '../src/document.js';
 import { entityByUid, wcmatch } from '../src/ops.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { createToolRegistry, checkToolDef } from '../src/agent/registry.js';
 import { createProposalStore, applyProposal } from '../src/agent/proposals.js';
 import { makeDocView, docHash, estimateTokens } from '../src/agent/context.js';
@@ -313,8 +313,8 @@ test('token bütçesi: büyük çizimde bütün okuma araçlarının çıktısı
   for (let i = 0; i < 300; i++) doc.blocks.set(`BLOK-${i}-${'x'.repeat(40)}`, { name: `BLOK-${i}-${'x'.repeat(40)}`, basePoint: P(0, 0), entities: [] });
   doc.addEntities('x', ents);
   // büyük pano projesi: her panonun ayrı kablo tipi (metraj satırı) ve uzun adı
-  const panels = [newPanel()]; panels[0].name = 'ADP';
-  for (let i = 0; i < 300; i++) { const b = newPanel(); b.name = `TP-${i}-${'p'.repeat(30)}`; b.parent = 'ADP'; b.feeder = { cable: `NYY 5x${10 + i}`, L: 10 + i, S: 10, mat: 'Cu' }; panels.push(b); }
+  const panels = [examplePanel()]; panels[0].name = 'ADP';
+  for (let i = 0; i < 300; i++) { const b = examplePanel(); b.name = `TP-${i}-${'p'.repeat(30)}`; b.parent = 'ADP'; b.feeder = { cable: `NYY 5x${10 + i}`, L: 10 + i, S: 10, mat: 'Cu' }; panels.push(b); }
   const { call } = env(doc, { getProject: () => ({ list: panels }) });
   const pl = uidsWhere(doc, (e) => e.type === 'LWPOLYLINE')[0];
   const textUids = uidsWhere(doc, (e) => e.type === 'TEXT').slice(0, 50);
@@ -380,8 +380,8 @@ test('get_boq: çizgisel boylar (yay, daire, bulge) katman gruplarıyla, metre k
 });
 
 test('get_boq: pano projesi metrajı boq.js çıktısını döndürür', async () => {
-  const a = newPanel(); a.name = 'ADP';
-  const b = newPanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
+  const a = examplePanel(); a.name = 'ADP';
+  const b = examplePanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
   const doc = new CadDocument();
   const { call } = env(doc, { getProject: () => ({ list: [a, b] }) });
   const r = parse(await call('get_boq', { source: 'project' }));

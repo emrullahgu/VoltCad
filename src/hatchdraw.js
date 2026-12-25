@@ -14,7 +14,7 @@ function famSegs(p, i, dashed) {
   const key = dashed ? 'd' : 'f';
   if (!e[key]) {
     const r = familySegments(p.rings, p.lines[i], { dashed, maxLines: MAX_LINES, maxSegs: MAX_SEGS });
-    e[key] = r.skipped === 'dense' || r.truncated ? { segs: null, step: r.step, period: r.period } : { segs: r.segs, step: r.step, period: r.period };
+    e[key] = r.skipped || r.truncated ? { segs: null, step: r.step, period: r.period } : { segs: r.segs, step: r.step, period: r.period };
     if (e[key].segs) {
       // aile kutusu (görünüm dışı ailede döngüye girmemek için)
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -23,6 +23,17 @@ function famSegs(p, i, dashed) {
     }
   }
   return e[key];
+}
+
+/** Çizginin tamamı bütçeye sığmıyorsa (çok büyük taramada sık desen): yalnız pencerenin çevresi; pencere içinde kaldıkça önbellekten */
+function viewSegs(p, i, dashed, v) {
+  const e = (p._hpc[i].view ||= {});
+  const c = e.clip;
+  if (e.dashed === dashed && c && c[0] <= v[0] && c[1] <= v[1] && c[2] >= v[2] && c[3] >= v[3] && c[2] - c[0] <= 4 * (v[2] - v[0])) return e.segs;
+  const mx = (v[2] - v[0]) * 0.5, my = (v[3] - v[1]) * 0.5, clip = [v[0] - mx, v[1] - my, v[2] + mx, v[3] + my];
+  const r = familySegments(p.rings, p.lines[i], { dashed, maxLines: MAX_LINES, maxSegs: MAX_SEGS, clip });
+  Object.assign(e, { dashed, clip, segs: r.skipped || r.truncated ? null : r.segs });
+  return e.segs;
 }
 
 /** Ailenin dik adımı ve kesik periyodu (parça üretmeden) */
@@ -37,12 +48,13 @@ function famInfo(L) {
  * Desen çizgilerini çizer. Çok sık aileler atlanır; hiçbir aile çizilemezse false döner (çağıran saydam dolguya düşer).
  * X, Y: dünya → ekran dönüşümü (doğrusal); s: piksel / birim.
  */
-export function drawHatchSegments(ctx, p, col, X, Y, s) {
+export function drawHatchSegments(ctx, p, col, X, Y, s, cull = null) {
   // görünür dünya dikdörtgeni (X/Y doğrusal: ters çevrilir; tuval boyutu cihaz pikseli olduğundan üst küme)
   const ax = X(1) - X(0), bx = X(0), ay = Y(1) - Y(0), by = Y(0);
   const W = ctx.canvas?.width || 1e6, H = ctx.canvas?.height || 1e6;
   let vx0 = -Infinity, vx1 = Infinity, vy0 = -Infinity, vy1 = Infinity;
-  if (ax && ay) {
+  if (cull) [vx0, vy0, vx1, vy1] = cull; // döndürülmüş tuval (burulmuş pencere): model kutusu
+  else if (ax && ay) {
     const xa = (0 - bx) / ax, xb = (W - bx) / ax, ya = (0 - by) / ay, yb = (H - by) / ay;
     vx0 = Math.min(xa, xb); vx1 = Math.max(xa, xb); vy0 = Math.min(ya, yb); vy1 = Math.max(ya, yb);
     const m = (vx1 - vx0) * 0.02; vx0 -= m; vx1 += m; vy0 -= m; vy1 += m;
@@ -55,7 +67,8 @@ export function drawHatchSegments(ctx, p, col, X, Y, s) {
     const inf = famInfo(p.lines[i]);
     if (!(inf.step * s >= MIN_PX)) continue;
     const dashed = inf.dashed && inf.period * s >= DASH_MIN_PX;
-    const f = famSegs(p, i, dashed);
+    let f = famSegs(p, i, dashed);
+    if (!f.segs && Number.isFinite(vx0)) f = { segs: viewSegs(p, i, dashed, [vx0, vy0, vx1, vy1]) };
     if (!f.segs) continue;
     any = true;
     const b = f.box;

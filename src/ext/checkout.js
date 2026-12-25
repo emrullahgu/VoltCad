@@ -7,6 +7,7 @@ import { registerCommand, registerAction, registerMenuItem, getHost, onActiveDoc
 import { CadDocument } from '../document.js';
 import { docPathOf, samePath, baseName, parsePrefs, DEFAULT_PREFS, badgeModel, lockPrompt, changePrompt, diffEntities, diffSummary, fmtTime, fmtBytes } from '../checkout.js';
 import { t } from '../i18n.js';
+import { fileLoss, noticeLoss } from './openguard.js';
 
 const PREF_KEY = 'voltcad.checkout';
 const WEB_MSG = t('Dosya kilidi ve dış değişiklik izleme yalnız masaüstü (Windows) sürümünde çalışır — tarayıcı diskteki dosyaya erişemez.');
@@ -51,8 +52,8 @@ function injectStyle() {
   st.textContent = `
 .status .st-lock { cursor: pointer; padding: 0 6px; border-radius: 3px; font-weight: 600; }
 .status .st-lock.hidden { display: none; }
-.status .st-lock.held { color: var(--accent); }
-.status .st-lock.ro { color: #fff; background: var(--danger, #d64545); }
+.status .st-lock.held { color: var(--link); }
+.status .st-lock.ro { color: #fff; background: #b3261e; }
 .status .st-lock.off { color: var(--accent2); }
 .dlg .co-table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
 .dlg .co-table th, .dlg .co-table td { border-bottom: 1px solid var(--line); padding: 3px 10px 3px 0; text-align: left; }
@@ -84,7 +85,7 @@ async function sync() {
     if (reloaded) S.quiet = null;
     if (!samePath(p, S.path)) {
       await leave();
-      Object.assign(S, { path: p, mode: 'none', info: null, desc: '', error: '' });
+      Object.assign(S, { path: p, mode: 'none', ro: false, info: null, desc: '', error: '' });
       await D.watchFile(p && S.prefs.watch ? p : null);
       if (p && S.prefs.lock) await claim(p, !quiet);
     } else if (p) {
@@ -99,6 +100,10 @@ async function leave() {
 }
 
 function apply(r) {
+  if (r.writable !== undefined) {
+    if (r.writable === false && !S.ro) toast(t('{name} salt okunur işaretli; değişiklikleri kaydetmek için farklı bir ad istenir.', { name: baseName(S.path) }));
+    S.ro = r.writable === false;
+  }
   if (r.status === 'acquired') Object.assign(S, { mode: 'held', info: r.info, desc: r.desc, error: '' });
   else if (r.status === 'locked') Object.assign(S, { mode: 'readonly', info: r.info, desc: r.desc, error: '' });
   else if (r.status === 'error') {
@@ -141,15 +146,16 @@ registerDocState({
   save: () => {
     const D = desktop();
     if (!D) return null;
-    // kilit alınırken çıkıldıysa durum bilinmez: dönüşte yeniden değerlendirilir
-    const st = { path: S.busy ? null : S.path, mode: S.busy ? 'none' : S.mode, info: S.info, desc: S.desc, error: S.error, quiet: S.quiet, stat: null };
-    if (st.path) { parked.add(st); st.ready = Promise.resolve(D.checkFile?.()).then((r) => { if (r && samePath(r.path, st.path)) st.stat = r.known || null; }).catch(() => {}); }
+    // art arda açılan dosyalar: kilit daha alınmadan / alınırken başka sekmeye geçildi → arka planda alınır (claimParked)
+    const real = docPathOf(getHost()?.app), late = !!real && (S.busy || !samePath(real, S.path) || S.loadTick !== S.seenTick);
+    const st = { path: late ? real : S.busy ? null : S.path, late, mode: S.busy || late ? 'none' : S.mode, ro: S.ro && !late, info: S.info, desc: S.desc, error: S.error, quiet: S.quiet, stat: null };
+    if (st.path) { parked.add(st); if (late) claimParked(st); st.ready = Promise.resolve(D.checkFile?.()).then((r) => { if (r && samePath(r.path, st.path)) st.stat = r.known || null; }).catch(() => {}); watchParked(); }
     return st;
   },
   restore: (doc, st) => {
     if (st) parked.delete(st);
-    Object.assign(S, { path: st?.path || null, mode: st?.mode || 'none', info: st?.info || null, desc: st?.desc || '', error: st?.error || '', quiet: st?.quiet || null });
-    S.seenTick = S.loadTick;
+    Object.assign(S, { ro: !!st?.ro, path: st?.path || null, mode: st?.mode || 'none', info: st?.info || null, desc: st?.desc || '', error: st?.error || '', quiet: st?.quiet || null });
+    S.seenTick = st?.late ? S.loadTick - 1 : S.loadTick; // kilidi alınamamış sekme: sync yeniden dener ve gerekirse sorar
     renderBadge();
     const D = desktop(), path = S.path;
     if (!D || !badge) return;
@@ -158,14 +164,37 @@ registerDocState({
       await st?.ready;
       if (!samePath(path, S.path)) return;
       const r = await D.watchFile(path && S.prefs.watch ? path : null);
+      watchParked();
       if (path && samePath(path, S.path) && S.prefs.watch && st?.stat && r?.ok && !sameStat(st.stat, r?.stat)) enqueue('change', { kind: r?.stat ? 'changed' : 'deleted', path, stat: r?.stat || null, known: st.stat });
     })().catch((err) => console.warn('Dosya izleme:', err));
   },
-  forget: (st) => { if (!st) return; parked.delete(st); if (st.path && st.mode === 'held') desktop()?.releaseLock(st.path)?.catch?.(() => {}); },
+  forget: (st) => { if (!st) return; st.gone = true; parked.delete(st); watchParked(); if (st.path && st.mode === 'held') desktop()?.releaseLock(st.path)?.catch?.(() => {}); },
 });
+
+/** Kilidi alınmadan arka plana geçen sekme: süren iş bitince kilidi alınır. Başkasındaysa sekmeye dönünce sorulur. */
+async function claimParked(st) {
+  const D = desktop();
+  for (let i = 0; S.busy && i < 200; i++) await new Promise((r) => setTimeout(r, 50));
+  if (!D || !S.prefs.lock || !parked.has(st)) return;
+  try {
+    const r = await D.acquireLock(st.path);
+    if (r?.status !== 'acquired') return;
+    if (st.gone) { D.releaseLock(st.path)?.catch?.(() => {}); return; } // bu arada kapatıldı
+    if (parked.has(st)) Object.assign(st, { mode: 'held', late: false, info: r.info, desc: r.desc, ro: r.writable === false });
+  } catch (err) { console.warn('Dosya kilidi:', err); }
+}
+/** Arka plandaki sekmelerin dosyaları da izlenir: değişince haber verilir ve sekmesi işaretlenir; soru sekmeye dönünce sorulur */
+function watchParked() { const D = desktop(); if (D && badge) D.watchFile(null, { background: S.prefs.watch ? [...parked].map((x) => x.path).filter(Boolean) : [] })?.catch?.(() => {}); }
+registry.changedOnDisk = (p) => !!p && [...parked].some((x) => x.diskChanged && samePath(x.path, p));
 
 // ---------- Ana süreçten gelen olaylar ----------
 function onFileEvent(ev) {
+  if (ev?.kind === 'unreachable') { toast(t('{name}: dosyaya ulaşılamıyor (ağ bağlantısı kopmuş ya da klasör taşınmış olabilir). Çiziminiz açık; kaydetmeden önce bağlantıyı denetleyin.', { name: baseName(ev.path) }), true); return; }
+  if (ev?.kind === 'changed' || ev?.kind === 'deleted') for (const st of parked) if (samePath(ev.path, st.path) && !samePath(ev.path, S.path)) {
+    st.diskChanged = true; st.stat ||= ev.known || null; // dönüşte sorulacak karşılaştırma için bilinen durum
+    registry.fileTabs?.paint?.();
+    toast(ev.kind === 'deleted' ? t('{name} diskten silindi ya da taşındı. Çizim sekmesinde açık.', { name: baseName(ev.path) }) : t('{name} diskte değişti. Ayrıntı için sekmesine geçin.', { name: baseName(ev.path) }));
+  }
   if (ev?.kind === 'lock-lost') for (const st of parked) if (samePath(ev.path, st.path)) Object.assign(st, { mode: 'readonly', info: ev.info, desc: ev.desc });
   if (!ev || !samePath(ev.path, S.path)) return;
   if (ev.kind === 'lock-lost') { Object.assign(S, { mode: 'readonly', info: ev.info, desc: ev.desc }); renderBadge(); enqueue('lost', ev); return; }
@@ -260,7 +289,7 @@ function parseInWorker(name, buffer) {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('../parser.worker.js', import.meta.url), { type: 'module' });
     const done = (fn, v) => { w.terminate(); fn(v); };
-    w.onmessage = (ev) => (ev.data?.ok ? done(resolve, ev.data.db) : done(reject, new Error(ev.data?.error || t('Ayrıştırılamadı'))));
+    w.onmessage = (ev) => (ev.data?.ok ? done(resolve, ev.data.db) : done(reject, new Error(ev.data?.error ? t(ev.data.error, ev.data.params) : t('Ayrıştırılamadı'))));
     w.onerror = (ev) => done(reject, new Error(ev.message || t('Ayrıştırıcı hatası')));
     w.postMessage({ id: 1, name, buffer }, [buffer]);
   });
@@ -271,7 +300,11 @@ async function loadDiskDoc(name, buffer) {
     const o = JSON.parse(new TextDecoder('utf-8').decode(new Uint8Array(buffer)));
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     d.loadNative(o, name);
-  } else d.load(await parseInWorker(name, buffer), name);
+  } else {
+    const db = await parseInWorker(name, buffer);
+    await noticeLoss(fileLoss(name, db)); // yarım dosyada eksik nesneler "yalnız sizde" görünür
+    d.load(db, name);
+  }
   return d;
 }
 const entitiesOf = (doc) => { const ids = doc.order.filter((id) => doc.items.has(id)); return { ids, list: ids.map((id) => doc.items.get(id).e) }; };
@@ -351,7 +384,7 @@ async function manageDialog() {
   const k = await H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('Dosya kilidi ve dış değişiklikler')),
       p ? h('p', {}, h('b', {}, baseName(p)), h('br'), h('small', { class: 'muted co-path' }, p)) : h('p', { class: 'muted' }, t('Açık çizim diskte kayıtlı bir DWG/DXF/VCAD dosyası değil (yeni çizim) — kilit ve izleme yok.')),
-      p ? h('p', {}, lockLine(q) + (S.mode === 'error' ? t(' (bu oturumda kilit yazılamadı: {error})', { error: S.error }) : '') + (S.mode === 'readonly' ? t(' — çizim salt okunur.') : '')) : null,
+      p ? h('p', {}, lockLine(q) + (S.mode === 'error' ? t(' (bu oturumda kilit yazılamadı: {error})', { error: S.error }) : '') + (S.mode === 'readonly' ? t(' — çizim salt okunur.') : '')) : '',
       h('label', { class: 'chk' }, lockChk, t('Açtığım çizimleri kilitle (yanına <ad>.vclock yazılır)')),
       h('label', { class: 'chk' }, watchChk, t('Dosya diskte dışarıdan değişince haber ver')),
       h('p', { class: 'muted' }, t('Kilit dosyası çizimle aynı klasördedir; aynı dosyayı açan diğer VoltCAD kullanıcıları kimin, hangi bilgisayardan, ne zamandan beri çalıştığını görür ve dosyanın üzerine kaydedemez. Program kapanınca kilit silinir; çökme ya da ağ kopmasında 30 dk sonra bayat sayılır.')),
@@ -371,6 +404,7 @@ async function setPrefs(np) {
   const D = desktop(), old = S.prefs;
   S.prefs = np; savePrefs();
   if (!S.path) return;
+  if (old.watch !== np.watch) watchParked();
   if (old.watch !== np.watch) await D.watchFile(np.watch ? S.path : null);
   if (old.lock && !np.lock && S.mode === 'held') { await D.releaseLock(S.path); apply({ status: 'none' }); }
   if (!old.lock && np.lock && S.mode !== 'held') await claim(S.path, true);
@@ -386,8 +420,8 @@ async function whoHas() {
     const rows = info ? [[t('Kullanıcı'), info.user], [t('Bilgisayar'), info.machine], [t('Açılış'), fmtTime(Date.parse(info.opened))], [t('Son etkinlik'), fmtTime(Date.parse(info.beat))], ['Program', info.app || 'VoltCAD']] : [];
     const k = await H.openDlg((f, resolve, close) => {
       f.append(h('h2', {}, t('Kimde? — {path}', { path: baseName(q.path) })), h('p', { class: 'muted co-path' }, q.path), h('p', {}, lockLine(q)),
-        rows.length ? h('table', { class: 'co-table' }, ...rows.map(([a, b]) => h('tr', {}, h('th', {}, a), h('td', {}, b || '?')))) : null,
-        q.autocad ? h('p', {}, t('AutoCAD (.dwl): {desc}', { desc: q.autocad.desc || '?' })) : null, // Ü2.8: AutoCAD kilidi
+        rows.length ? h('table', { class: 'co-table' }, ...rows.map(([a, b]) => h('tr', {}, h('th', {}, a), h('td', {}, b || '?')))) : '',
+        q.autocad ? h('p', {}, t('AutoCAD (.dwl): {desc}', { desc: q.autocad.desc || '?' })) : '', // Ü2.8: AutoCAD kilidi
         h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve('other'); close(); } }, t('Başka çizim seç…')),
           h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('Kapat'))));
     });

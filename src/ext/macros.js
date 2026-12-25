@@ -15,17 +15,22 @@ import {
 } from '../ext-api.js';
 import {
   captureMacro, parseVmac, serializeVmac, normalizeMacro, normalizeStore, loadLibrary, searchLibrary, planPlacement, addBlocks,
-  instanceSignature, compareSignatures, connectionStatus, collectPlaceholders, resolveValues, previewPaths, placementMatrix, macroSummary,
+  instanceSignature, macroNet, compareSignatures, connectionStatus, collectPlaceholders, resolveValues, previewPaths, placementMatrix, macroSummary,
   nextVariantKey, VMAC_EXT, VMAC_MIME,
 } from '../macros.js';
 import { buildSchemNet } from '../schemnet.js';
 import { newId, linePath } from '../editor.js';
 import { apply } from '../geometry.js';
 import { t, tn, parseNum } from '../i18n.js';
+import { tData, matchesShown } from '../i18n-data.js';
 
 
 // ---------------------------------------------------------------- kütüphane kaynakları
 
+/** VoltCAD ile gelen (jenerik) makronun metni arayüz dilinde; proje / kullanıcı / dosya makrosu aynen. Makro verisi değişmez. */
+const shown = (it, text) => (it?.source === 'generic' ? tData(text) : text);
+/** Yerleştirilmiş örneğin adı: jenerik makronun adıysa arayüz dilinde, kullanıcının makrosuysa aynen */
+const instName = (name) => (genericLibrary().some((it) => it.macro.name === name) ? tData(name) : name);
 let GENERIC_RAW = {};
 try { GENERIC_RAW = import.meta.glob('../../data/macros/generic/*.vmac', { query: '?raw', import: 'default', eager: true }); } catch { GENERIC_RAW = {}; }
 const USER_KEY = 'voltcad.vmac.user';
@@ -194,7 +199,12 @@ export function placeMacro(macro, opt = {}, H = getHost()) {
     const sn = buildSchemNet(md);
     status = connectionStatus(md, sd, plan.inst, sn);
     const ref = m.net?.[plan.variant];
-    if (ref?.length) check = compareSignatures(ref, instanceSignature(md, plan.inst.instance, plan.dtMap, sn), { names: false });
+    if (ref?.length) {
+      const sig = instanceSignature(md, plan.inst.instance, plan.dtMap, sn);
+      check = compareSignatures(ref, sig, { names: false });
+      // eski sürümde kaydedilmiş başvuru ağı (ör. fazları birleşik yıldız / üçgen): makronun kendi çiziminden yeniden kurulan ağ geçerlidir
+      if (!check.same) { const now = compareSignatures(macroNet(m, { variant: plan.variant }), sig, { names: false }); if (now.same) check = now; }
+    }
   } catch (err) { console.warn('Makro denetimi', err); }
   const joined = status.filter((s) => s.joined).length;
   const text = tn('{name}: {n} nesne{dt}{conn}{check}{warn}', ids.length, { name: m.name, dt: dtText ? ` · ${dtText}` : '', conn: status.length ? tn(' · {joined}/{n} bağlantı noktası bağlı', status.length, { joined }) : '', check: check ? (check.same ? t(' · potansiyeller makroyla eş yapıda') : t(' · dış bağlantılar bazı potansiyelleri birleştirdi')) : '', warn: plan.warnings.length ? tn(' · {n} uyarı', plan.warnings.length) : '' });
@@ -299,34 +309,35 @@ async function insertDialog(preset = null) {
     const pickItem = (it) => { cur = it; Object.assign(st, { variant: it.macro.defaultVariant, valueSet: it.macro.defaultValueSet, values: {}, fixed: {}, potMap: {} }); drawList(); drawDetail(); };
     const drawList = () => {
       S.q = q.value;
-      const found = searchLibrary(items, q.value);
+      const hit = new Set(searchLibrary(items, q.value));
+      const found = items.filter((it) => hit.has(it) || matchesShown(q.value.trim(), [it.macro.name, it.macro.category, it.macro.desc].map((x) => shown(it, x)).join(' ')));
       list.replaceChildren(...found.map((it) => h('div', {
         class: 'row', style: `gap:6px;cursor:pointer;padding:2px 4px;${it === cur ? 'background:var(--sel, rgba(80,140,255,.25))' : ''}`, onclick: () => pickItem(it),
-      }, h('span', { style: 'flex:1' }, it.macro.name), h('span', { class: 'muted' }, SRC_LABEL[it.source] || it.source))));
+      }, h('span', { style: 'flex:1' }, shown(it, it.macro.name)), h('span', { class: 'muted' }, SRC_LABEL[it.source] || it.source))));
     };
     q.oninput = drawList;
     const drawDetail = () => {
       const m = cur.macro;
       const s = macroSummary(m);
-      const vsel = h('select', { onchange: () => { st.variant = vsel.value; drawDetail(); } }, ...m.variants.map((v) => h('option', { value: v.key, selected: v.key === st.variant }, `${v.key} — ${v.label}`)));
-      const ssel = h('select', { onchange: () => { st.valueSet = ssel.value; st.values = {}; drawDetail(); } }, h('option', { value: '' }, t('— varsayılanlar —')), ...m.valueSets.map((x) => h('option', { value: x.key, selected: x.key === st.valueSet }, x.label)));
+      const vsel = h('select', { onchange: () => { st.variant = vsel.value; drawDetail(); } }, ...m.variants.map((v) => h('option', { value: v.key, selected: v.key === st.variant }, `${v.key} — ${shown(cur, v.label)}`)));
+      const ssel = h('select', { onchange: () => { st.valueSet = ssel.value; st.values = {}; drawDetail(); } }, h('option', { value: '' }, t('— varsayılanlar —')), ...m.valueSets.map((x) => h('option', { value: x.key, selected: x.key === st.valueSet }, shown(cur, x.label))));
       const vals = resolveValues(m, st.valueSet, st.values);
-      const params = m.params.map((p) => { const i = h('input', { value: String(vals[p.key] ?? ''), style: 'width:120px', oninput: () => { st.values[p.key] = i.value; } }); return [h('label', {}, `${p.label}${p.unit ? ` (${p.unit})` : ''}`), i]; }).flat();
+      const params = m.params.map((p) => { const i = h('input', { value: String(vals[p.key] ?? ''), style: 'width:120px', oninput: () => { st.values[p.key] = i.value; } }); return [h('label', {}, `${shown(cur, p.label)}${p.unit ? ` (${p.unit})` : ''}`), i]; }).flat();
       // DT önizlemesi (elle değiştirilebilir)
       let preview = {};
       try { preview = planPlacement(H.modelDoc, H.doc, m, { at: { x: 0, y: 0 }, variant: st.variant, valueSet: st.valueSet, values: st.values }).dtMap; } catch { preview = {}; }
       const phs = collectPlaceholders(m, st.variant, vals);
       const dts = phs.map((ph) => { const i = h('input', { value: st.fixed[ph] || '', placeholder: preview[ph] || '', style: 'width:90px', oninput: () => { st.fixed[ph] = i.value.trim(); } }); return [h('label', {}, h('code', {}, ph)), i]; }).flat();
-      const pots = m.potentials.map((p) => { const i = h('input', { value: st.potMap[p] || '', placeholder: p, style: 'width:90px', oninput: () => { st.potMap[p] = i.value.trim(); } }); return [h('label', {}, `Potansiyel ${p}`), i]; }).flat();
+      const pots = m.potentials.map((p) => { const i = h('input', { value: st.potMap[p] || '', placeholder: p, style: 'width:90px', oninput: () => { st.potMap[p] = i.value.trim(); } }); return [h('label', {}, t('Potansiyel {p}', { p })), i]; }).flat();
       const rot = h('input', { type: 'number', value: String(st.rotation), step: '90', style: 'width:70px', oninput: () => { st.rotation = +rot.value || 0; } });
       const sc = h('input', { type: 'number', value: String(st.scale), step: '0.5', min: '0.01', style: 'width:70px', oninput: () => { st.scale = +sc.value > 0 ? +sc.value : 1; } });
       const btns = [];
-      if (cur.source !== 'project') btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => { addToProject(m, H); items = library(); H.toast(t('"{name}" proje kütüphanesine kopyalandı', { name: m.name })); drawList(); } }, t('Projeye kopyala')));
+      if (cur.source !== 'project') btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => { addToProject(m, H); items = library(); H.toast(t('"{name}" proje kütüphanesine kopyalandı', { name: shown(cur, m.name) })); drawList(); } }, t('Projeye kopyala')));
       if (cur.source === 'project') btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => { removeFromProject(+cur.id.split(':')[1], H); items = library(); cur = items[0]; drawList(); drawDetail(); } }, t('Projeden sil')));
       btns.push(h('button', { class: 'btn small', type: 'button', onclick: () => H.saveBlob(`${fileName(m.name)}.${VMAC_EXT}`, serializeVmac(m), VMAC_MIME, [{ name: t('VoltCAD şema makrosu'), extensions: [VMAC_EXT] }]) }, t('.vmac kaydet')));
       detail.replaceChildren(
-        h('h3', {}, m.name), h('p', { class: 'muted' }, `${SRC_LABEL[cur.source] || ''}${m.category ? ` · ${m.category}` : ''}${m.source ? ` · ${m.source}` : ''}`),
-        m.desc ? h('p', {}, m.desc) : '',
+        h('h3', {}, shown(cur, m.name)), h('p', { class: 'muted' }, `${SRC_LABEL[cur.source] || ''}${m.category ? ` · ${shown(cur, m.category)}` : ''}${m.source ? ` · ${shown(cur, m.source)}` : ''}`),
+        m.desc ? h('p', {}, shown(cur, m.desc)) : '',
         h('p', { class: 'muted' }, t('{entities} · {devices} · {connections} · {w} × {h} birim', { entities: tn('{n} nesne', s.entities), devices: tn('{n} cihaz', s.devices), connections: tn('{n} bağlantı noktası', s.connections), w: Math.round(s.size[0]), h: Math.round(s.size[1]) })),
         h('div', { class: 'prop-grid' }, h('label', {}, t('Varyant')), vsel,
  h('label', {}, t('Değer seti')), ssel, ...params,
@@ -417,14 +428,14 @@ function renderPalette(el) {
     ...groups.flatMap(([src, list]) => [
       h('h4', { style: 'margin:8px 0 2px' }, `${SRC_LABEL[src]} (${list.length})`),
       ...list.map((it) => h('div', { class: 'row', style: 'gap:6px;align-items:center' },
-        h('span', { style: 'flex:1', title: it.macro.desc || '' }, it.macro.name),
-        h('span', { class: 'muted' }, `${it.macro.variants.length} varyant`),
+        h('span', { style: 'flex:1', title: shown(it, it.macro.desc || '') }, shown(it, it.macro.name)),
+        h('span', { class: 'muted' }, tn('{n} varyant', it.macro.variants.length)),
         btn(t('Yerleştir'), t('Bu makroyu yerleştir'), () => guard(() => insertDialog({ item: it }), 'MAKROYERLES')))),
     ]),
     S.genericErrors.length ? h('p', { class: 'muted' }, tn('{n} jenerik makro okunamadı', S.genericErrors.length)) : '',
     h('h4', { style: 'margin:8px 0 2px' }, t('Yerleştirilmiş örnekler ({inst})', { inst: inst.length })),
     ...inst.slice(-50).reverse().map((r) => h('div', { class: 'row', style: 'gap:6px;align-items:center' },
-      h('span', { style: 'flex:1' }, `${r.name} [${r.variant}]`), h('span', { class: 'muted' }, `${Object.values(r.dts).join(' ')} · ${r.space}`),
+      h('span', { style: 'flex:1' }, `${instName(r.name)} [${r.variant}]`), h('span', { class: 'muted' }, `${Object.values(r.dts).join(' ')} · ${r.space}`),
       btn(t('Seç'), t('Geçerli alandaki nesneleri seç'), () => {
         const ids = instanceIds(r.id);
         if (!ids.length) { H.toast(t('Örneğin nesneleri bu alanda değil (ya da silinmiş)'), true); return; }

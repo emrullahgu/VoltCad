@@ -12,6 +12,7 @@ import {
   sourceEquivalent, modelSummary, natural,
 } from '../net/model.js';
 import { analyze, suggestModes, modeMatrix, modesCsv, switchState, MODE_KINDS, NORMAL_MODE, feedPath } from '../net/opmodes.js';
+import { keepFocus } from '../ui/keepfocus.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 // ---------------- kalıcılık ----------------
@@ -80,8 +81,8 @@ export function commitNet(next, label = t('Ağ modeli')) {
 }
 
 // ---------------- diyalog ----------------
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), '#e0a030'], unchecked: [t('Denetlenemedi'), '#a080e0'], info: [t('Bilgi'), 'var(--muted)'] };
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Denetlenemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
 const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function sized(H, width, build) {
   const dlg = H.$('#dlg');
@@ -114,7 +115,9 @@ export async function netDialog(view = 'modes') {
     const th = (...k) => h('th', {}, ...k);
     const tabBtn = (k, l) => h('button', { class: 'btn small' + (view === k ? ' primary' : ''), type: 'button', onclick: () => { view = k; render(); } }, l);
 
-    function render() {
+    const keep = keepFocus(body);
+    const render = () => keep(draw);
+    function draw() {
       const M = model();
       const A = analyze(M);
       const S = modelSummary(M);
@@ -212,7 +215,7 @@ export async function netDialog(view = 'modes') {
         h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.active, onchange: (e) => edit((D) => { D.modes[mi].active = e.target.checked; }) }), t(' hesaba kat')),
         h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.modes.splice(mi, 1); if (D.activeMode === m.id) D.activeMode = D.modes[0]?.id ?? null; }) }, t('Sil')))));
       const body2 = rows.map((r) => h('tr', {}, td(r.sw.label), td(r.sw.poles ? `${r.sw.poles}P` : '—'), ...r.cells.map((c, mi) => h('td', {
-        style: `cursor:pointer;text-align:center;${c.state === 'open' ? 'color:var(--danger);font-weight:700' : 'color:var(--ok)'}${c.explicit ? '' : ';opacity:.55'}`,
+        style: `cursor:pointer;text-align:center;${c.state === 'open' ? 'color:var(--danger);font-weight:700' : 'color:var(--ok)'}${c.explicit ? '' : ';opacity:max(.55, var(--dim-min))'}`,
         title: t('Tıkla: normal durumdan farklı yap / normale döndür'), onclick: () => cycle(mi, r.sw.id),
       }, c.state === 'open' ? t('AÇIK') : t('kapalı')))));
       const sumRow = (label, fn) => h('tr', {}, td(h('b', {}, label)), td(''), ...modes.map((m) => td(fn(A.topo.get(m.id), m))));
@@ -242,11 +245,11 @@ export async function netDialog(view = 'modes') {
       const T0 = A.topo.get(M.net.activeMode) || A.topo.values().next().value;
       const pathRows = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => {
         const p = feedPath(T0, n.id);
-        return h('tr', {}, td(n.name), td(T0.busSys.get(n.id) || '—'), td(p.length ? p.map((x) => (x.branch ? `${M.branches.get(x.branch).switches.join('+')} → ` : '') + netLabel(M, x.node).replace(/ \(.*\)$/, '')).join(' ') : h('span', { style: 'color:var(--danger)' }, 'enerjisiz')));
+        return h('tr', {}, td(n.name), td(T0.busSys.get(n.id) || '—'), td(p.length ? p.map((x) => (x.branch ? `${M.branches.get(x.branch).switches.join('+')} → ` : '') + netLabel(M, x.node).replace(/ \(.*\)$/, '')).join(' ') : h('span', { style: 'color:var(--danger)' }, t('enerjisiz'))));
       });
       return h('div', { style: 'max-height:62vh;overflow:auto' },
         h('div', { class: 'section-title' }, t('Bulgular — {findings}', { findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked), tn('{n} bilgi', A.counts.info)].join(', ') })),
-        A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, t('Bulgu yok.')),
+        A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, pathRows.length ? t('Bulgu yok.') : t('Ağ modeli boş: denetim yapılmadı.')),
         h('div', { class: 'section-title' }, t('Besleme yolları ve bara sistem tipi — {name}', { name: T0.mode.name })),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, th(t('Bara')), th(t('Sistem')), th(t('Besleme yolu (şalter → düğüm)')))), h('tbody', {}, ...pathRows)),
         h('p', { class: 'note' }, t('Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Denetlenemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.')));

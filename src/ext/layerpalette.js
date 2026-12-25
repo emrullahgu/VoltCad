@@ -14,6 +14,7 @@ import { layerFilterKey, setLayerFilter } from './layerstates.js';
 import { tableTx } from '../tabletx.js';
 import { createVirtList, moveIndex, pickKeys } from '../ui/virtlist.js';
 import { pickColor } from '../props/ui.js';
+import { pickCurrent } from '../props/current.js';
 import { LW_TABLE } from '../geometry.js';
 import { isReviewActive } from './review.js';
 import { showMenu } from './ctxmenu.js';
@@ -42,6 +43,7 @@ const BULB = '<path d="M5.2 9.6a4 4 0 1 1 5.6 0c-.6.6-.8 1.1-.8 1.9H6c0-.8-.2-1.
 const PRINTER = '<path d="M4.5 6V2.5h7V6M4.5 11.5h-2V6h11v5.5h-2"/><rect x="4.5" y="9.5" width="7" height="4"/>';
 const SHEET = '<path d="M2.5 5.5l5.5-3 5.5 3-5.5 3z"/><path d="M2.5 9l4 2.2"/>';
 const PADLOCK = '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/>';
+const FRAME = '<rect x="2" y="3" width="12" height="10" rx="1"/>';
 const SLASH = '<path d="M2.5 2.5l11 11"/>';
 const ICON = {
   on: svg(BULB), off: svg(BULB + SLASH),
@@ -49,6 +51,7 @@ const ICON = {
   freeze: svg('<path d="M8 1.5v13M2.4 4.7l11.2 6.6M13.6 4.7L2.4 11.3M6.2 2.6L8 4.2l1.8-1.6M6.2 13.4L8 11.8l1.8 1.6"/>'),
   unlock: svg(PADLOCK + '<path d="M5.5 7V5a2.5 2.5 0 0 1 4.8-1"/>'), lock: svg(PADLOCK + '<path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>'),
   plot: svg(PRINTER), noplot: svg(PRINTER + SLASH),
+  vpfrz: svg(FRAME + '<path d="M8 5v6M5.4 6.5l5.2 3M10.6 6.5l-5.2 3"/>'), vpthaw: svg(FRAME),
   add: svg(SHEET + '<path d="M11.5 10v4M9.5 12h4"/>'), del: svg(SHEET + '<path d="M9.8 10.5l3.4 3.4M13.2 10.5l-3.4 3.4"/>'),
   cur: svg('<path d="M3 8.5l3.3 3.3L13 4.8"/>'), tree: svg('<path d="M2.5 3h4M4.5 3v10h2M4.5 8h2M9 3h4.5M9 8h4.5M9 13h4.5"/>'),
 };
@@ -57,7 +60,7 @@ const CSS = `
 #tab-layers.lp.hidden { display: none; }
 .lp-bar { display: flex; gap: 4px; margin-bottom: 6px; align-items: center; flex: none; }
 .lp-bar input { flex: 1; min-width: 40px; }
-.lp-bar input[type=search] { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; height: 26px; padding: 0 7px; }
+.lp-bar input[type=search] { background: var(--bg); color: var(--fg); border: 1px solid var(--control); border-radius: 5px; height: 26px; padding: 0 7px; }
 .lp-ib { width: 26px; height: 26px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); background: var(--bg3); color: var(--fg); border-radius: 5px; cursor: pointer; }
 .lp-ib svg, .lp-c svg { width: 15px; height: 15px; }
 .lp-ib:hover, .lp-ib[aria-pressed="true"] { border-color: var(--accent); }
@@ -65,7 +68,7 @@ const CSS = `
 .lp-ext .layer-tools { margin-bottom: 6px; }
 .lp-tree { max-height: 132px; overflow: auto; border: 1px solid var(--line); border-radius: 5px; margin-bottom: 6px; flex: none; }
 .lp-tree button { display: block; width: 100%; text-align: start; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; padding: 3px 8px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lp-tree button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.lp-tree button[aria-pressed="true"] { background: var(--sel); }
 .lp-tree button:hover, .lp-tree button.drop { background: var(--bg3); }
 .lp-tree button.drop { outline: 1px dashed var(--accent); outline-offset: -2px; }
 .lp-list { flex: 1; min-height: 120px; overflow: auto; border: 1px solid var(--line); border-radius: 5px; outline: none; position: relative; }
@@ -77,13 +80,13 @@ const CSS = `
 .lp-head .rz { position: absolute; top: 0; right: 0; width: 7px; height: 100%; cursor: col-resize; touch-action: none; }
 .lp-head .rz:hover { background: var(--accent); opacity: .5; }
 .lp-row:hover { background: var(--bg3); }
-.lp-row.sel { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.lp-row.sel { background: var(--sel); }
 .lp-row.focus { box-shadow: inset 0 0 0 1px var(--accent); }
 .lp-row.cur .lp-n { font-weight: 700; }
 .lp-c { height: 100%; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
 button.lp-c { cursor: pointer; }
 .lp-c.ic { justify-content: center; padding: 0; color: var(--fg); }
-.lp-c.dim { color: var(--muted); opacity: .6; }
+.lp-c.dim { color: var(--muted); }
 .lp-c.num { justify-content: flex-end; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lp-n > span { overflow: hidden; text-overflow: ellipsis; }
 .lp-row.off .lp-n { color: var(--muted); }
@@ -130,7 +133,7 @@ export function setCurrent(name) {
   if (!L) return false;
   if (L.frozen) { say(t('Donuk katman geçerli yapılamaz: {name}', { name }), true); return false; }
   if (name.includes('|')) { say(t('Dış referans katmanı geçerli yapılamaz: {name}', { name }), true); return false; }
-  h.editor.currentLayer = name;
+  if (isReviewActive()) h.editor.currentLayer = name; else pickCurrent(h.editor, 'currentLayer', name); // inceleme modunda kayıt kapalı: görüntüleme seçimi kapanışta sorulmaz
   h.renderLayers?.(); say(t('Geçerli katman: {name}', { name }));
   if (L.off) say(t('Geçerli katman kapalı: çizdikleriniz görünmez.'), true);
   return true;
@@ -211,6 +214,8 @@ function cell(L, c) {
     case 'lt': return text(L.lt || 'Continuous', t('Çizgi tipi'), (b) => inline(b, ltSelect(L), (v) => setLt(targets(name), v)));
     case 'lw': return text(lwText(L), t('Çizgi kalınlığı (mm)'), (b) => inline(b, lwSelect(L), (v) => setProps(targets(name), { lw: v === '' ? null : +v }, t('Çizgi kalınlığı: {name}', { name }))));
     case 'tr': return text(String(+L.transparency || 0), t('Saydamlık (%0–90)'), (b) => inline(b, h('input', { type: 'number', min: '0', max: '90', value: String(+L.transparency || 0) }), (v) => { if (String(v).trim() !== '') setProps(targets(name), { transparency: v }, t('Saydamlık: {name}', { name })); }));
+    case 'vpnew': return flip('edit', 'vpnew', L.vpFrozenNew ? t('Yeni pencerelerde donuk: çöz') : t('Yeni pencerelerde görünür: dondur'), L.vpFrozenNew ? ICON.vpfrz : ICON.vpthaw, !L.vpFrozenNew, { vpFrozenNew: !L.vpFrozenNew });
+    case 'desc': return text(L.desc || '', L.desc || t('Açıklama'), (b) => inline(b, h('input', { value: L.desc || '', maxlength: '255' }), (v) => setProps(targets(name), { desc: v }, t('Açıklama: {name}', { name }))));
     default: return h('span', { class: 'lp-c num' }, counts.get(name) ? fmtNum(counts.get(name), 0) : '');
   }
 }
@@ -242,7 +247,7 @@ function inline(btn, ctl, apply) {
   if (isSel) try { ctl.showPicker?.(); } catch { /* kullanıcı hareketi gerekir */ }
 }
 const LOAD = '#load';
-function ltypeNames() { return ['CONTINUOUS', ...[...mdoc().ltypes.keys()].filter((k) => !['CONTINUOUS', 'BYLAYER', 'BYBLOCK'].includes(k)).sort()]; }
+function ltypeNames() { return ['CONTINUOUS', ...[...mdoc().ltypes.keys()].filter((k) => !k.includes('|') && !['CONTINUOUS', 'BYLAYER', 'BYBLOCK'].includes(k)).sort()]; }
 function ltSelect(L) {
   const { h } = H(), cur = L.lt || 'CONTINUOUS', all = ltypeNames();
   if (!all.includes(cur)) all.push(cur);
@@ -415,7 +420,7 @@ function drawExt() {
 }
 function headCell(c) {
   const { h } = H(), on = prefs.sort.key === c.key, mark = on ? (prefs.sort.dir > 0 ? '▲' : '▼') : '';
-  const flag = { on: ICON.on, frozen: ICON.freeze, locked: ICON.lock, plot: ICON.plot }[c.key], label = t(c.label);
+  const flag = { on: ICON.on, frozen: ICON.freeze, locked: ICON.lock, plot: ICON.plot, vpnew: ICON.vpfrz }[c.key], label = t(c.label);
   const b = h('button', { type: 'button', role: 'columnheader', 'data-lprole': 'select', 'data-col': c.key, title: label, 'aria-label': label, 'aria-sort': !on ? 'none' : prefs.sort.dir > 0 ? 'ascending' : 'descending',
     onclick: () => { setPrefs({ sort: { key: c.key, dir: on ? -prefs.sort.dir : 1 } }); build(); } }, flag ? h('span', { html: flag }) : c.key === 'status' ? '' : label, flag ? '' : ` ${mark}`);
   if (c.min) {

@@ -1,0 +1,145 @@
+// Pano düzeyi ek denetimler (besleme kablosu ve ana şalter): kural motoru (src/rules/panel.js) ve PDF hesap raporu
+// (src/elreport.js) aynı tanımı kullanır. Saf mantık, DOM yok. Belge: docs/features/pano-tutarlilik.md
+// Tali panonun besleme kablosu üst panonun "→" satırında denetlenir; burada yalnız kök panonun beslemesi bakılır.
+import { cableConflicts } from '../cabletext.js';
+import { wrongCount } from './panel-rows.js';
+import { given, posOf, wrong } from '../verdict.js';
+import { buswayXKnown } from '../net/busway.js';
+import { izMissText } from '../ampacity.js';
+
+/** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
+export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder.busway) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
+
+/** Beslemenin düşümünü bilinmez kılan girdi: 'feedL' | 'feedS' | 'feedLS' | 'feedX' | 'feedBW' ya da null */
+export function feedDropMiss(pn) {
+  if (feedDropKnown(pn)) return null;
+  const f = pn.feeder || {};
+  if (f.busway) return 'feedBW';
+  const L = !(given(f.L) && +f.L >= 0), S = posOf(f.S) == null;
+  return L && S ? 'feedLS' : L ? 'feedL' : S ? 'feedS' : 'feedX';
+}
+export const feedMissText = (miss, t) => ({
+  feedBW: () => t('Kaynaktan Σ%e denetlenemedi: besleme bara kanalının X′ değeri girilmedi'),
+  feedS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi'),
+  feedLS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi'),
+  feedX: () => t('Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz'),
+}[miss] || (() => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu girilmedi')))();
+
+export const PANEL_LEVEL = {
+  'PNL.PDATA': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1' },
+  'PNL.MAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
+  'PNL.MAINCB': { severity: 'warning', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
+  'PNL.NOMAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
+  'PNL.FEEDUNK': { severity: 'unchecked', clause: 'IEC 60364-5-52 523' },
+  'PNL.FEEDCABLE': { severity: 'error', clause: 'IEC 60364-5-52 523' },
+  'PNL.ICNMOT': { severity: 'warning', clause: 'IEC 60909-0 (6.10)' },
+  'PNL.FEEDVD': { severity: 'error', clause: 'IEC 60364-5-52 525' },
+  'PNL.LOADUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
+  'PNL.LOOPUNK': { severity: 'unchecked', clause: 'IEC 60364-4-41 411.3.2' },
+  'PNL.ICNUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 434.5.1' },
+  'PNL.SUMUNK': { severity: 'unchecked', clause: 'IEC 60364-5-52 525' },
+};
+
+/**
+ * Hesabın sessizce varsayılanla (ks = 1, otomatik ana şalter, besleme şeklinin sınırı, yuvarlanmış kablo sayısı) değiştirdiği
+ * geçersiz pano değerleri: "ks = -0,5; n = 2,6" ya da ''. Boş alan varsayılan demektir. U, Ze, x′, Ik3, sıcaklık, gruplama ve
+ * besleme L / S kendi "denetlenemedi" kurallarında yazılır.
+ */
+export function panelDataProblem(pn, root = true, demand = false) {
+  const f = pn.feeder || {}, out = [];
+  const chk = (v, name, bad) => { if (v !== '' && v != null && bad(v)) out.push(`${name} = ${String(v).replace('.', ',')}`); };
+  if (!demand) chk(pn.ks, 'ks', (v) => posOf(v) == null);
+  chk(pn.mainIn, 'In', wrong);
+  for (const [k, n] of [['limitLight', '%e (1)'], ['limitSocket', '%e (2)'], ['limitMotor', '%e (3)'], ['limit', '%e'], ['limitTotal', 'Σ%e']]) chk(pn[k], n, wrong);
+  if (root) chk(f.n, 'n', wrongCount); // tali panonun beslemesi üst panonun "→" satırında denetlenir
+  return out.join('; ');
+}
+
+/** kA olarak girilen alanda bu değerin üstü A ile karıştırılmış sayılır (AG panoda 200 kA üstü Icn / Ik3 yoktur) */
+const KA_MAX = 200;
+/**
+ * Kesme kapasitesi: Icn ≥ Ik3. Ze'den bulunan U0/Ze (res.IkLow, A) yalnız alt sınırdır: Icn'i aşıyorsa kesin uygunsuz, aşmıyorsa kanıt değildir. Rapor, pano penceresi, kural motoru ve asistan aynı sonucu kullanır.
+ * @returns {{ok: boolean|null, why: null|'Ik3'|'Icn'|'unit', low?: number}} ok null: denetlenemedi (why); low: uygunsuzluk U0/Ze'den (kA)
+ */
+export function icnStatus(pn, res) {
+  const ik = posOf(res?.Ik3), icn = posOf(pn?.Icn);
+  const low = res?.IkLow > 0 ? res.IkLow / 1000 : 0;
+  if (icn != null && icn <= KA_MAX && low <= KA_MAX && !(ik >= low) && low > icn + 1e-9) return { ok: false, why: null, low };
+  if (ik == null) return { ok: null, why: 'Ik3' };
+  if (icn == null) return { ok: null, why: 'Icn' };
+  if (ik > KA_MAX || icn > KA_MAX) return { ok: null, why: 'unit' };
+  return { ok: icn >= ik, why: null };
+}
+/** Kesme kapasitesi uygunsuzluğunun metni (t: arayüz ya da rapor çevirmeni) */
+export function icnBadText(pn, res, nf, t, src = '') {
+  const { low } = icnStatus(pn, res);
+  return low ? t('Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA', { ik: nf(low, 2), icn: nf(+pn.Icn || 0, 1) })
+    : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(+pn.Icn || 0, 1), v1: src });
+}
+export const icnWhy = (why, t) => (why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
+/** Otomatik kesmenin denetlenemediği nedenler (panel.js loopMiss; hat boyu "len" satır kuralında) */
+export const loopMissText = (miss, t) => ({
+  Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, "Koruma" bölümü, RA alanı)'), In: () => t('koruma anma akımı bilinmiyor'), II: () => t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
+  bwX: () => t('bara kanalı X′ değeri girilmedi'),
+  TTZ: () => t('TT: KAK yok ve döngü empedansı ölçülmedi (türetilen Ze topraklayıcı dirençlerini içermez)'), IDN: () => t('KAK IΔn (mA) girilmedi ya da geçersiz'), CURVE: () => t('açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)'), Z: () => t('reaktans x′ ya da PE kesiti geçersiz'), ITKAK: () => t('IT: ikinci arızada KAK ile kesme elle doğrulanmalı'),
+}[miss] || (() => ''))();
+
+/** Ana şalter tek bir devrenin akımından küçük (talep akımından değil) */
+export const mainCircuitText = (res, nf, t) => t('Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})', { main: res.main, I: nf(res.IbMax.I, 1), no: res.IbMax.no });
+/** Ana şalter en büyük çıkış korumasından küçük: o devre tam yüklenince önce ana şalter açar */
+export const mainCbText = (res, t) => t('Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir', { main: res.main, In: res.warnMainCb.In, no: res.warnMainCb.no });
+/** Kullanılan topraklama sistemlerinin otomatik kesme kuralları (rapor ve pano penceresi) */
+export function loopRules(systems, t, cmin) {
+  const out = [], has = (re) => systems.some((s) => re.test(s || 'TN-S'));
+  if (has(/^TN/)) out.push(t('TN: IEC 60364-4-41 411.4.4, Zs · Ia ≤ U0. Sağlanmayan devrede KAK varsa TN-S bölümünde Zs · IΔn ≤ U0 ile (411.4.5) değerlendirilir.'));
+  if (has(/^TT/)) out.push(t('TT: KAK ile RA·IΔn ≤ 50 V (411.5.3), KAK yoksa Zs·Ia ≤ U0.'));
+  if (has(/^IT/)) out.push(t('IT: ikinci arızada 2·Ia·Zs ≤ U, nötr dağıtılıyorsa U0 (411.6.4).'));
+  out.push(t('Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).'));
+  if (has(/^(TN|IT)/)) out.push(t('Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I"k1min = cmin·U0/Ze, cmin = {cmin}.', { cmin }));
+  return out.join(' ');
+}
+
+/**
+ * @param {object} pn pano
+ * @param {object} res computeProject sonucu
+ * @param {(v: number, d?: number) => string} nf sayı biçimi
+ * @param {Function} t çeviri (arayüz: t, rapor: tOut)
+ * @param {(c: object) => string} conflictText kablo uyuşmazlığı metni
+ * @returns {{code: string, text: string}[]}
+ */
+export function panelLevelIssues(pn, res, nf, t, conflictText) {
+  const out = [], f = pn.feeder || {};
+  const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0);
+  const root = !pn.parent || res.rootFeed !== false;
+  const veri = panelDataProblem(pn, root, !!res.demand);
+  if (veri) out.push({ code: 'PNL.PDATA', text: t('Geçersiz pano değeri, sonuç denetlenemedi: {liste}', { liste: veri }) });
+  if (Id > 0 && !res.main) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
+  if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
+  if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
+  const icn = icnStatus(pn, res);
+  if (res.IkMotor > 0 && icn.ok && +pn.Icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(+pn.Icn, 1) }) });
+  const rows = res.rows || [], add = (code, text) => out.push({ code, text });
+  if (rows.length) {
+    if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü denetlenemedi', { list: res.incomplete.join(', ') }));
+    else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi'));
+    const by = new Map();
+    for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);
+    if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme denetlenemedi: {list}', { list: [...by].map(([k, nos]) => `${loopMissText(k, t)}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
+    if (icn.ok == null) add('PNL.ICNUNK', icnWhy(icn.why, t));
+  }
+  if (!root) return out;
+  if (rows.length) {
+    if (!(+pn.limitTotal > 0) && !['sayac', 'trafo'].includes(res.supply ?? pn.supply)) add('PNL.SUMUNK', t('Kaynaktan Σ%e sınırı denetlenmedi: besleme şekli seçilmedi'));
+    else if (!feedDropKnown(pn)) add('PNL.SUMUNK', feedMissText(feedDropMiss(pn), t));
+  }
+  if (!f.busway && cableConflicts(f).length) out.push({ code: 'PNL.FEEDCABLE', text: t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: f.cable, fark: conflictText(f) }) });
+  if (res.main && res.feedAmp?.needIz) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: Iz′ bilinmiyor, akım taşıma denetlenmedi', { cable: f.cable || '—' }) });
+  const amp = res.feedAmp || {}, kgUnk = amp.kgMissing || amp.kgOut;
+  if (res.main && !amp.needIz && (kgUnk || amp.izMiss?.length) && amp.okIz !== false) {
+    out.push({ code: 'PNL.FEEDUNK', text: !amp.izMiss?.length ? t('Besleme kablosu {cable}: gruplama katsayısı bilinmiyor, akım taşıma denetlenemedi', { cable: f.cable || '—' })
+      : t('Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi', { cable: f.cable || '—', list: izMissText(kgUnk ? [...amp.izMiss, 'kg'] : amp.izMiss, t) }) });
+  }
+  const lim = given(pn.limit) ? +pn.limit : 3; // boş: rowLimits ile aynı varsayılan (panel.js VD_DEFAULTS.limit)
+  if (lim > 0 && res.feed?.pct > lim + 1e-9) out.push({ code: 'PNL.FEEDVD', text: t('Besleme gerilim düşümü %{pct} > sınır %{lim}', { pct: nf(res.feed.pct, 2), lim: nf(lim, 1) }) });
+  return out;
+}

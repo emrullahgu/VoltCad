@@ -10,6 +10,7 @@
 // e._vwire alanı .vcad'de nesnenin içinde, DXF'te VOLTCAD XDATA "vwire" alanında.
 // Rapor kaynağı: registerReportSource('wirelist') — RAPORLAR'da .vform şablonlarıyla da kullanılabilir (reports.js'e dokunulmaz).
 // Bulgular: MESAJLAR'da "vwire" paketi (TEL.YOL, TEL.YERSIZ).
+import { insXY } from '../ocs.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSource, registerXdataField, extData, getHost, registry,
 } from '../ext-api.js';
@@ -73,6 +74,9 @@ export function computeFor(pn, doc = modelDoc(), settings = stateOf(pn)?.setting
   const M = cabinetModel(A, { lookup });
   let conns = [];
   try { conns = doc ? connectionsFromSchemNet(buildSchemNet(doc)) : []; } catch (err) { console.warn('Şema ağı kurulamadı', err); }
+  // saha cihazlarına (motor) giden bağlantı pano içi tel değildir: dış kablo — "yerleşimde yok" bulgusu verilmez
+  const field = new Set((A?.schem?.field || []).map((x) => x.tag));
+  if (field.size) conns = conns.filter((c) => !field.has(c.from.tag) && !field.has(c.to.tag));
   const R = routeAll(M, conns, settings || {});
   return { A, M, conns, R };
 }
@@ -157,7 +161,7 @@ export function overlayIds(doc, name) {
 export function drawOverlay(doc, pn, R, A, at = null) {
   const ins = at ? null : frontInsertOf(doc, pn.name);
   if (!at && !ins) return null;
-  const origin = at || [ins.insertionPoint?.x || 0, ins.insertionPoint?.y || 0];
+  const origin = at || insXY(ins);
   const plate = { x: A.layout.plate.x0, y: A.layout.plate.y0 };
   // INSERT'in tam dönüşümü (döndürme, aynalama, x/y ölçeği, blok taban noktası) — src/devices.js insertMatrix
   const matrix = ins ? insertMatrix(ins, doc.blocks?.get?.(ins.name)?.basePoint) : null;
@@ -214,7 +218,7 @@ function guard(fn, name) {
   const H = getHost();
   return Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(`${name}: ${err.message}`, true); });
 }
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 
 let pendingPlace = null;
@@ -253,14 +257,14 @@ async function openDialog() {
         add(t('Pabuç kesitinden (mm²)'), numIn('lugFrom'));
         add(t('Konum süzgeci (+)'), h('input', { value: s.location, 'data-k': 'location', placeholder: t('boş: tüm şema'), onchange: (e) => { st.settings = normalizeSettings({ ...s, location: e.target.value }); persist(); build(); } }));
         let C;
-        try { C = computeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, t('Hesap yapılamadı: {message}', { message: err.message }))); C = null; }
+        try { C = computeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:var(--danger)' }, t('Hesap yapılamadı: {message}', { message: err.message }))); C = null; }
         if (C) {
           const { R } = C;
           for (const tt of summaryText(R)) res.append(h('div', {}, tt));
           if (!C.conns.length) res.append(h('p', { class: 'note' }, t('Şemada uç → uç bağlantı bulunamadı (tel katmanları: POTANSIYEL → ayarlar).')));
           if (R.findings.length) {
             const ul = h('ul', { style: 'margin:6px 0;padding-left:18px;font-size:12px' });
-            for (const x of R.findings.slice(0, 40)) ul.append(h('li', { style: x.severity === 'warning' ? 'color:#c98a00' : 'color:var(--muted)' }, `${x.code}: ${x.message}`));
+            for (const x of R.findings.slice(0, 40)) ul.append(h('li', { style: x.severity === 'warning' ? 'color:var(--warn)' : 'color:var(--muted)' }, `${x.code}: ${x.message}`));
             if (R.findings.length > 40) ul.append(h('li', {}, tn('… {n} bulgu daha', R.findings.length - 40)));
             res.append(ul);
           }

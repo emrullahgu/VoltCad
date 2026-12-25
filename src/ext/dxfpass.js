@@ -4,14 +4,16 @@
 // Sistem değişkeni: DXFPASS (1: bilinmeyen veri DXF 2004 kaydına yazılır, 0: yazılmaz — .vcad etkilenmez).
 import {
   registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook,
-  registerSysvar, getHost, registry, registerDocState,
+  registerSysvar, getSysvar, getHost, registry, registerDocState,
 } from '../ext-api.js';
 import { applyPassthrough, writePassEntity, passFinalize, passOptions, passSummary, tagsToXdataValues, lastWriteStats, passUnmodified, resolvePtr } from '../dxfpass.js';
 import { writeNativeRec, nativeFinalize } from '../dxf/nativerec.js';
 import { resetHandleSeed, contentHash, normHandle } from '../dxfident.js';
+import { pickHeader } from '../dxf/headerkeep.js';
 import { parseXdataValues } from '../dxfcompat.js';
 import { t, tn } from '../i18n.js';
 
+passOptions.mleader = () => getSysvar('MLEADERDXF', 1) === 1;
 const PREF = 'voltcad.dxfpass';
 try { if (globalThis.localStorage?.getItem(PREF) === '0') passOptions.enabled = false; } catch { /* depolama yok */ }
 
@@ -37,6 +39,10 @@ function applyVoltcad(doc) {
     for (const k of ['_circuit', '_circuitLabel', '_autoScale', '_state']) if (typeof d.get(k) === 'string') e[k] = d.get(k);
   };
 }
+
+// dosya uyumu: kaynağın başlık değişkenleri (tam yazımda ve .vcad'de korunur; src/dxf/headerkeep.js)
+registerLoadHook((db, doc) => { if (db?.srcHeader) doc._srcHdr = db.srcHeader; else delete doc._srcHdr; });
+registerNativeHook({ key: 'srcHdr', save: (doc) => doc._srcHdr || undefined, load: (doc, v) => { const h = v && typeof v === 'object' ? pickHeader(v) : null; if (h) doc._srcHdr = h; else delete doc._srcHdr; } });
 
 let lastLoad = null;
 registerDocState({ key: 'dxfpass', save: () => lastLoad, restore: (doc, st) => { lastLoad = st || null; } }); // Ü5.9
@@ -90,10 +96,10 @@ function showPass(ed) {
         row(t('Ham varlık{v}', { v: Object.keys(s.types).length ? ` (${Object.entries(s.types).map(([tl, n]) => `${tl}×${n}`).join(', ')})` : '' }), s.raw),
         row(t('Verisi okunamayan ham varlık (yazılmaz)'), s.noData),
         row(t('Yüklemeden sonra değişen nesne'), s.modified))),
-      Object.keys(s.apps).length ? h('p', {}, t('Uygulamalar (APPID): '), Object.entries(s.apps).map(([a, n]) => `${a} (${n})`).join(', ')) : null,
+      Object.keys(s.apps).length ? h('p', {}, t('Uygulamalar (APPID): '), Object.entries(s.apps).map(([a, n]) => `${a} (${n})`).join(', ')) : '',
       w ? h('p', { class: 'muted' }, t('Son DXF 2004 kaydı: {entities} nesne, {raw} ham, {wrapped} blokla taşınan, {xdata} XDATA, {xdict} sözlük ({objects} nesne), {skipped} atlanan', { entities: w.entities, raw: w.raw, wrapped: w.wrapped, xdata: w.xdata, xdict: w.xdict, objects: w.objects, skipped: w.skipped })
-        + (w.handles ? t(' · tutamaç: {kept} korundu, {fresh} yeni', { kept: w.handles.kept, fresh: w.handles.fresh }) : '')) : null,
-      lastLoad ? h('p', { class: 'muted' }, tn('Yükleme ({name}): {created} ham varlık eklendi{v}', lastLoad.created, { name: lastLoad.name, created: lastLoad.created, v: lastLoad.sat ? t(', {sat} DWG 3DSOLID SAT okundu', { sat: lastLoad.sat }) : '' })) : null,
+        + (w.handles ? t(' · tutamaç: {kept} korundu, {fresh} yeni', { kept: w.handles.kept, fresh: w.handles.fresh }) : '')) : '',
+      lastLoad ? h('p', { class: 'muted' }, tn('Yükleme ({name}): {created} ham varlık eklendi{v}', lastLoad.created, { name: lastLoad.name, created: lastLoad.created, v: lastLoad.sat ? t(', {sat} DWG 3DSOLID SAT okundu', { sat: lastLoad.sat }) : '' })) : '',
       ids.length ? h('div', { style: 'overflow:auto;max-height:40vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Nesne'), t('Tutamaç (5)'), 'UID', t('İçerik özeti'), t('Geçiş verisi')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...sel)))
         : h('p', { class: 'muted' }, t('Nesne seçilmedi — seçili nesnelerin tutamaç / UID / içerik özeti burada listelenir.')),

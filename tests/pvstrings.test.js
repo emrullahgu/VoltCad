@@ -200,9 +200,9 @@ test('ters akım: (Np − 1)·ISC MAX ile (Ns DEĞİL); k = 1 ve 1,35 ölçütle
   // ortak bara, 3 paralel string: (3 − 1) · 12,8125 = 25,625 A > 20 A → gerekli
   const r = checkDesign(design({ parallelGroup: 3 }));
   const rev = byCode(r, 'PV.REV')[0];
-  assert.deepEqual([rev.ok, rev.severity], [false, 'warning']);
+  assert.deepEqual([rev.ok, rev.severity], [false, 'error']);
   close(rev.value, 25.625);
-  assert.equal(r.ok, true); // uyarı, hata değil
+  assert.equal(r.ok, false); // gerekli koruma tasarımda yok: "uygun (uyarılarla)" denmez
   const rc = reverseCurrent(MOD, 3, 12.8125, 1);
   assert.equal(rc.required, true);
   close(rc.fuseLo, 15.375); // 1,5 · 10,25

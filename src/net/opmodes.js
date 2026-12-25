@@ -18,6 +18,8 @@
 //     IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors" (543.4.3).
 import { natural, resolveBus, switchList, incomerSwitches, netLabel, sourceKindOut } from './model.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { csvRow, csvCellQ } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 export const MODE_KINDS = { normal: t('Normal'), emergency: t('Acil / jeneratör'), coupling: t('Kuplaj'), parallel: t('Paralel'), other: t('Diğer') };
 /** İşletme modu türü adı — çizime / CSV'ye yazılan biçim (çıktı dili). Bilinmeyen tür olduğu gibi döner. */
@@ -39,9 +41,9 @@ export const CLAUSE = {
 };
 const TN_RANK = { 'TN-C': 0, 'TN-C-S': 1, 'TN-S': 2 };
 const isTN = (s) => s in TN_RANK;
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** CSV'ye yazılan sayı: çıktı dili (sayı biçimi başlıklarla aynı dilde) */
-const nfOut = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfOut = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 
 /** Kayıtlı modu yoksa örtük normal mod */
 export const NORMAL_MODE = Object.freeze({ id: '_normal', name: t('Normal (şalterlerin normal durumu)'), kind: 'normal', sw: Object.freeze({}), allowParallel: false, active: true, implicit: true });
@@ -355,7 +357,6 @@ export function modeMatrix(M, modes = modesOf(M, { all: true }), { circuits = fa
   return switchList(M, { circuits }).map((sw) => ({ sw, cells: modes.map((m) => ({ state: switchState(M, m, sw.id), explicit: m.sw?.[sw.id] != null })) }));
 }
 
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
 /** İşletme modları raporu (';' ayraçlı, UTF-8 BOM) */
 export function modesCsv(M, A = analyze(M)) {
@@ -379,8 +380,8 @@ export function modesCsv(M, A = analyze(M)) {
     rows.push([m.name, modeKindOut(m.kind), [...new Set(srcs)].join(', '), nfOut(T.kWOn, 3), nfOut(T.kWOff, 3), T.loadsOff.length, T.islands.some((I) => I.parallel) ? tOut('evet') : tOut('hayır'), T.islands.filter((I) => I.energized).length]);
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Önem'), tOut('Kod'), tOut('Mod'), tOut('Açıklama')]);
-  for (const i of A.issues) rows.push([SEV_TR()[i.severity] || i.severity, i.code, i.mode ? modes.find((m) => m.id === i.mode)?.name || i.mode : '', i.text]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  for (const i of A.issues) rows.push([SEV_TR()[i.severity] || i.severity, i.code, i.mode ? modes.find((m) => m.id === i.mode)?.name || i.mode : '', toOut(i.text)]);
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Kaynak / bara / şalter sıralı adları (arayüz seçimleri için) */

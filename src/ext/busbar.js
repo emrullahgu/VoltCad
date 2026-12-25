@@ -15,7 +15,10 @@ import { FIRE_KEY, SAFETY_CATS, SAFETY_IDS, normalizeFireRule, defaultFireRule, 
 import { BUSBAR_KEY, registerBusbarPack, BUSBAR_PACK } from '../rules/busbar.js';
 import { computeProject, computePanel } from '../panel.js';
 import { calcInputChanged } from './findings.js';
-import { t, tOut } from '../i18n.js';
+import { uncheckedText } from '../verdict.js';
+import { t, tOut, getOutLang, numLocale } from '../i18n.js';
+import { toOut } from '../i18nout.js';
+import { reportFinding, sectionFailed } from '../rules/calcfind.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı anahtarları
 
 registerFirePack();
@@ -25,7 +28,7 @@ export { FIRE_PACK, BUSBAR_PACK };
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const WARN = 'color:#c98a00', BADC = 'color:#c0392b', OKC = 'color:#1e8449';
+const WARN = 'color:var(--warn)', BADC = 'color:var(--danger)', OKC = 'color:var(--ok)';
 const project = () => getHost()?.project?.() || null;
 const panelList = () => project()?.list || [];
 function panelsResult() {
@@ -119,10 +122,15 @@ function busbarView() {
     const pSel = h('select', { 'data-bb': 'panel', onchange: (e) => { curPanel = e.target.value; build(); } },
       ...(list.length ? list.map((p) => h('option', { value: p.name, selected: p.name === name }, p.name)) : [h('option', { value: '*' }, t('(pano yok — elle)'))]));
     add(t('Pano'), pSel);
+    for (const ad of Object.keys(project()?.ext?.[BUSBAR_KEY]?.panels || {})) {
+      if (ad === '*' || list.some((p) => p.name === ad) || !busbarState(ad).report) continue;
+      g.append(h('div', { style: 'grid-column:1/-1;color:var(--unchecked)' }, t('"{name}" panosu projede yok; bu ad için istenen bölüm yazılamadı', { name: ad }), ' ',
+        h('button', { class: 'btn small', type: 'button', onclick: () => { delete project().ext[BUSBAR_KEY].panels[ad]; persist(); build(); } }, t('Sil'))));
+    }
     sec(t('Kısa devre'));
     add(t('Arıza türü'), sel('phases', [[3, t('Üç fazlı (orta iletken)')], [2, t('İki fazlı')]]));
     add(t('ip kaynağı'), sel('ipFrom', [['cabinet', t('Pano Ik3 / Ipk / Icw (salt okuma)')], ['manual', t('Elle')]], true));
-    if ((st.ipFrom ?? 'cabinet') === 'cabinet') add('Esas', sel('ipBasis', [['auto', t('Hesaplanan ip, yoksa Ipk')], ['fault', t('Hesaplanan ip = n·Ik3')], ['rated', t('Anma Ipk')]]));
+    if ((st.ipFrom ?? 'cabinet') === 'cabinet') add(t('Esas'), sel('ipBasis', [['auto', t('Hesaplanan ip, yoksa Ipk')], ['fault', t('Hesaplanan ip = n·Ik3')], ['rated', t('Anma Ipk')]]));
     else add(+st.phases === 2 ? 'ip2 (kA)' : 'ip3 (kA)', numIn(+st.phases === 2 ? 'ip2' : 'ip'));
     add(t('κ (boş: pano / 1,8)'), numIn('kappa', t('Darbe katsayısı; ip/(√2·Ik)')));
     add('f (Hz)', numIn('f'));
@@ -135,7 +143,7 @@ function busbarView() {
       add(t('d (mm) — kuvvet yönünde'), numIn('d'));
       add(t('Alt iletken sayısı n'), numIn('n'));
       add(t('Alt iletken dizilişi'), sel('subAxis', [['x', t('Yüz yüze (fazlar doğrultusunda)')], ['y', t('Üst üste (kuvvete dik)')]]));
-      add('Malzeme', sel('mat', Object.entries(MATERIALS).map(([k, m]) => [k, m.label])));
+      add(t('Malzeme'), sel('mat', Object.entries(MATERIALS).map(([k, m]) => [k, m.label])));
     }
     add(t('Alt iletken açıklığı (mm)'), numIn('gap', t('Boş: kalınlık kadar')));
     add(t('Faz aralığı a (m)'), numIn('a'));
@@ -143,9 +151,9 @@ function busbarView() {
     add(t('Bağlantı parçası aralığı ls (m)'), numIn('ls', t('Boş: l')));
     add(t('Bağlantı (alt iletkenler)'), sel('stiff', [['none', t('Bağımsız (güvenli taraf)')], ['full', t('Rijit (bileşik kesit)')]]));
     add(t('Mesnet türü'), sel('support', Object.entries(SUPPORTS).map(([k, s]) => [k, s.label])));
-    add(t('β / σs esası'), sel('basis', [['elastic', t('Elastik (güvenli taraf)')], ['plastic', t('Plastik göçme')]]));
+    add(t('β / σs esası'), sel('basis', [['elastic', t('Elastik (yalnız eğilme gerilmesi için güvenli taraf)')], ['plastic', t('Plastik göçme')]]));
     sec(t('Malzeme ve elle katsayılar (boş: varsayılan)'));
-    add('Rp0,2 (N/mm²)', numIn('Rp02'));
+    add(t('Rp0,2 (N/mm²)'), numIn('Rp02'));
     add(t('R′p0,2 üst (N/mm²)'), numIn('Rp02max'));
     add('E (Pa)', numIn('E'));
     add(t('Ek kütle (kg/m)'), numIn('mExtra'));
@@ -177,7 +185,7 @@ function busbarView() {
   build();
   return wrap;
 }
-const NOTE_BB = `Kuvvet: ${BB_REFS.force}; gerilme: ${BB_REFS.stress}; mesnet: ${BB_REFS.support}; frekans: ${BB_REFS.freq}. `
+const NOTE_BB = t('Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ', { force: BB_REFS.force, stress: BB_REFS.stress, support: BB_REFS.support, freq: BB_REFS.freq })
   + t('Etkin aralık dikdörtgen kesitte akımın düzgün dağıldığı kabulüyle tam integralden; α, β, γ kiriş teorisinden; Vσ / VF tek serbestlik dereceli modelden (program hesabı). ')
   + t('Standart tablo / eğri değerleri lisanslı metinden elle girilebilir. Rp0,2 tipik değerdir — malzeme sertifikasından girin.');
 
@@ -188,7 +196,7 @@ function busbarResultNodes(r, notes = []) {
   if (!r.ok) { out.push(h('div', { style: BADC }, t('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }))); return out; }
   out.push(h('table', { class: 'count-table', 'data-bb': 'steps' }, h('tr', {}, h('th', {}, t('Büyüklük')), h('th', {}, t('Bağıntı')), h('th', {}, t('Değer'))),
     ...r.steps.map((x) => h('tr', {}, h('td', {}, x.sym), h('td', { style: 'font-size:11px' }, x.formula), h('td', { class: 'n' }, `${fmt(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`)))));
-  out.push(h('div', { style: `font-weight:700;margin-top:4px;${r.pass ? OKC : BADC}`, 'data-bb': 'verdict' }, (r.pass ? t('UYGUN — {summary}', { summary: summaryText(r) }) : t('UYGUN DEĞİL — {summary}', { summary: summaryText(r) }))));
+  out.push(h('div', { style: `font-weight:700;margin-top:4px;${r.pass ? OKC : r.pass === false ? BADC : 'color:var(--unchecked)'}`, 'data-bb': 'verdict' }, (r.pass == null ? `${uncheckedText(r.missing)} · ${summaryText(r)}` : r.pass ? t('UYGUN — {summary}', { summary: summaryText(r) }) : t('UYGUN DEĞİL — {summary}', { summary: summaryText(r) }))));
   for (const w of r.warnings) out.push(h('div', { style: `${WARN};font-size:11px` }, t('Uyarı: {warning}', { warning: w })));
   return out;
 }
@@ -252,9 +260,9 @@ async function buswayDialog() {
         const tv = types.find((x) => x.id === tSel.value) || null;
         if (assignBusway(pn, cSel.value === '' ? null : cSel.value, tv, { dist: dSel.value })) { H.saveProject?.(); calcInputChanged(); build(); H.toast?.(tv ? t('{name} atandı', { name: tv.name }) : t('Bara kanalı kaldırıldı')); }
       };
-      const assign = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, pSel, cSel, tSel, dSel, h('button', { class: 'btn', type: 'button', 'data-bw': 'apply', onclick: apply }, 'Uygula'));
+      const assign = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, pSel, cSel, tSel, dSel, h('button', { class: 'btn', type: 'button', 'data-bw': 'apply', onclick: apply }, t('Uygula')));
       // sonuç tablosu
-      const okTxt = (v) => (v == null ? '—' : v ? 'uygun' : t('UYGUN DEĞİL'));
+      const okTxt = (v) => (v == null ? '—' : v ? t('uygun') : t('UYGUN DEĞİL'));
       const tbl = h('table', { class: 'count-table', 'data-bw': 'table' },
         h('tr', {}, ...[t('Yer'), t('Tip'), 'L m', 'Ib A', 'Iz A', 'ΔU %', t('Ik baş kA'), t('Ik uç kA'), 'Icw', 'Ipk'].map((x) => h('th', {}, x))),
         ...rows.map((u) => {
@@ -279,7 +287,7 @@ async function buswayDialog() {
       };
       body.replaceChildren(
         h('div', { style: 'font-weight:700;font-size:12px' }, t('Denetim ayarları')), settings,
-        h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, 'Atama'), assign,
+        h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Atama')), assign,
         h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Projedeki bara kanalları')), rows.length ? tbl : h('p', { class: 'muted' }, t('Projede bara kanalı yok — yukarıdan pano beslemesine ya da devreye atayın.')),
         h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Proje tip tablosu (kullanıcı verisi; R20, X, Rpe mΩ/m · Icw, Ipk kA)')), ta,
         h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn', type: 'button', 'data-bw': 'save-types', onclick: saveTypes }, t('Tipleri kaydet'))), msg,
@@ -341,13 +349,13 @@ function fireDialog() {
       const found = fireFindings(project() || { list: [] }, P);
       const fmap = new Map();
       for (const x of found) { const k = `${x.refs.panel}|${x.refs.circuit ?? ''}`; (fmap.get(k) || fmap.set(k, []).get(k)).push(x); }
-      const tbl = h('table', { class: 'count-table', 'data-fr': 'table' }, h('tr', {}, h('th', {}, t('Yer')), h('th', {}, t('Kategori')), h('th', {}, t('Ortam')), h('th', {}, t('Sınıf')), h('th', {}, 'Durum')),
+      const tbl = h('table', { class: 'count-table', 'data-fr': 'table' }, h('tr', {}, h('th', {}, t('Yer')), h('th', {}, t('Kategori')), h('th', {}, t('Ortam')), h('th', {}, t('Sınıf')), h('th', {}, t('Durum'))),
         ...items.map((it) => {
           const k = `${it.pn.name}|${it.isFeeder ? '' : String(it.row.no ?? '')}`;
           const fs = fmap.get(k) || [];
           const pc = parseFireClass(mediaClass(it.row).text);
           return h('tr', {}, h('td', {}, it.label), h('td', {}, catSel(it)), h('td', {}, mediaClass(it.row).media === 'busway' ? t('bara kanalı') : t('kablo')), h('td', {}, clsIn(it)),
-            h('td', { style: fs.length ? BADC : OKC, title: fs.map((x) => x.message).join('\n') }, fs.length ? fs.map((x) => x.code).join(', ') : pc.recognized ? 'uygun' : '—'));
+            h('td', { style: fs.length ? BADC : OKC, title: fs.map((x) => x.message).join('\n') }, fs.length ? fs.map((x) => x.code).join(', ') : pc.recognized ? t('uygun') : '—'));
         }));
       body.replaceChildren(top, h('div', { style: 'margin-top:6px' }, cats),
         h('p', { class: 'note', style: 'font-size:11px' }, t('Süre ve sistem gereksinimleri yürürlükteki yangın yönetmeliğinden proje sahibince girilir; program değer dağıtmaz. Kural boşsa yalnız güvenlik devrelerinde bir sınıfın tanımlı olması denetlenir (YANGIN.KABLO).')),
@@ -367,23 +375,29 @@ const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNP = '0.55 0.4 0.05';
 export function reportSection(D, ctx = {}) {
   const p = project();
   if (!p) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const list = ctx.list || panelList();
   const P = ctx.res || panelsResult();
   const st = p.ext?.[BUSBAR_KEY]?.panels || {};
   for (const [name, s] of Object.entries(st)) {
     if (!s?.report) continue;
     const pn = list.find((x) => x.name === name);
-    if (!pn) continue;
+    if (!pn && name === '*') continue;
+    if (!pn) { // eski sürümde pano yeniden adlandırılınca ayar eski adda kalırdı
+      const msg = tOut('"{name}" panosu projede yok; bu ad için istenen bölüm yazılamadı', { name });
+      D.para(`${tOut('Bara kısa devre kuvvetleri — {name} (IEC 60865-1)', { name })}: ${msg}`, 8.5, { color: BAD }); sectionFailed(ctx, msg); continue;
+    }
     const { input, notes } = panelBusbarInput(pn, P?.get?.(name) || null, s, own(p.ext?.thermal?.panels, name) || null);
     const r = busbarForces(input);
     D.heading(tOut('Bara kısa devre kuvvetleri — {name} (IEC 60865-1)', { name }), 2);
-    for (const n of notes) D.para(n, 7.8, { color: '0.3 0.3 0.35', gap: 0.3 });
+    for (const n of notes) D.para(toOut(n), 7.8, { color: '0.3 0.3 0.35', gap: 0.3 });
     if (!r.ok) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('Bara kuvvet hesabı ({name}): girdiler eksik', { name })); continue; }
     D.table([{ t: tOut('Büyüklük'), w: 16 }, { t: tOut('Bağıntı / kaynak'), w: 62 }, { t: tOut('Değer'), w: 22, align: 'right' }], r.steps.map((x) => [x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]), { pt: 7.2, zebra: false });
-    D.para(r.pass ? tOut('UYGUN — {summary}', { summary: summaryText(r) }) : tOut('UYGUN DEĞİL — {summary}', { summary: summaryText(r) }), 8.6, { bold: true, color: r.pass ? OK : BAD, gap: 0.6 });
-    if (!r.pass) ctx.issues?.push(tOut('Bara ({name}): {summary}', { name, summary: summaryText(r) }));
-    for (const w of r.warnings) D.para(tOut('Uyarı: {warning}', { warning: w }), 7.6, { color: WARNP, gap: 0.3 });
+    const summary = summaryText(r, tOut), unk = r.pass == null ? uncheckedText(r.missing.map((x) => toOut(x)), tOut) : '';
+    D.para(unk ? `${unk} · ${summary}` : r.pass ? tOut('UYGUN — {summary}', { summary }) : tOut('UYGUN DEĞİL — {summary}', { summary }), 8.6, { bold: true, color: unk ? WARNP : r.pass ? OK : BAD, gap: 0.6 });
+    if (unk) reportFinding(ctx, { code: 'BARA.VERI', severity: 'unchecked', message: tOut('Bara ({name}): {summary}', { name, summary: unk }), clause: '', fix: null });
+    else if (!r.pass) ctx.issues?.push(tOut('Bara ({name}): {summary}', { name, summary }));
+    for (const w of r.warnings) D.para(tOut('Uyarı: {warning}', { warning: toOut(w) }), 7.6, { color: WARNP, gap: 0.3 });
   }
   const bs = normalizeBuswayStore(p.ext?.[BUSWAY_KEY]);
   if (bs.report) {
@@ -391,9 +405,11 @@ export function reportSection(D, ctx = {}) {
     if (rows.length) {
       D.heading(tOut('Bara kanalları (IEC 61439-6)'), 2);
       D.table([{ t: tOut('Yer'), w: 22 }, { t: tOut('Tip'), w: 26 }, { t: 'L m', w: 7, align: 'right' }, { t: 'Ib / Iz A', w: 13, align: 'right' }, { t: 'ΔU %', w: 8, align: 'right' }, { t: tOut('Ik baş/uç kA'), w: 13, align: 'right' }, { t: tOut('Durum'), w: 11 }],
-        rows.map((u) => { const c = u.check; return c.ok ? [u.label, u.bw.name, f(u.L, 1), `${f(c.rating.Ib, 0)} / ${f(c.rating.Iz, 0)}`, f(c.drop?.pct, 2), `${f(c.sc.IkStart, 1)} / ${f(c.sc.IkEnd, 1)}`, c.pass ? tOut('uygun') : tOut('UYGUN DEĞİL')] : [u.label, u.bw.name, '', '', '', '', c.errors.join('; ')]; }), { pt: 7.2 });
+        rows.map((u) => { const c = u.check; return c.ok ? [u.label, u.bw.name, f(u.L, 1), `${f(c.rating.Ib, 0)} / ${f(c.rating.Iz, 0)}`, f(c.drop?.pct, 2), `${f(c.sc.IkStart, 1)} / ${f(c.sc.IkEnd, 1)}`, c.pass ? tOut('uygun') : c.pass === false ? tOut('UYGUN DEĞİL') : uncheckedText(c.missing, tOut)] : [u.label, u.bw.name, '', '', '', '', c.errors.join('; ')]; }), { pt: 7.2 });
       D.para(tOut('ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.'), 7.6, { color: '0.3 0.3 0.35' });
-      for (const u of rows) if (u.check.ok && !u.check.pass) ctx.issues?.push(tOut('Bara kanalı ({label}): denetim başarısız', { label: u.label }));
+      for (const u of rows) if (u.check.ok && u.check.pass == null) reportFinding(ctx, { code: 'BUSWAY.UNCHECKED', severity: 'unchecked', message: tOut('Bara kanalı ({label}): kontrol edilemedi — eksik: {list}', { label: u.label, list: u.check.missing.map((x) => toOut(x)).join(', ') }), clause: '', fix: null });
+      for (const u of rows) if (!u.check.ok) sectionFailed(ctx, `${tOut('Bara kanalları (IEC 61439-6)')} — ${u.label}: ${u.check.errors.map((e) => toOut(e)).join('; ')}`);
+      for (const u of rows) if (u.check.ok && u.check.pass === false) ctx.issues?.push(tOut('Bara kanalı ({label}): denetim başarısız', { label: u.label }));
     }
   }
 }

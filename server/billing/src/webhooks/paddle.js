@@ -87,9 +87,13 @@ export function lookupPlanByRef(refs, ref) {
   return null;
 }
 
+const grandTotal = (d) => Number.parseInt(d.details?.totals?.grand_total ?? d.details?.totals?.total ?? '0', 10);
+/** Müşterinin kart değiştirirken açılan tutarsız işlem: ne ödeme ne de ödeme hatasıdır (iadede "son ödeme" sanılmasın, abonelik gecikmeye düşmesin) */
+const isCardChange = (d) => d.origin === 'subscription_payment_method_change' && !(grandTotal(d) > 0);
+
 /**
  * Paddle olayı → ortak olay listesi.
- * Ortak olaylar: subscription.sync | payment.succeeded | payment.failed | refund.updated | ignored
+ * Ortak olaylar: subscription.sync | payment.succeeded | payment.failed | refund.updated | chargeback | ignored
  */
 export function normalizePaddleEvent(evt, planRefs = {}) {
   if (!evt || typeof evt !== 'object' || typeof evt.event_id !== 'string' || typeof evt.event_type !== 'string' || !evt.data) {
@@ -104,6 +108,7 @@ export function normalizePaddleEvent(evt, planRefs = {}) {
   if (type === 'transaction.completed' || type === 'transaction.paid') {
     if (!d.subscription_id) return [{ ...base, type: 'ignored', reason: 'abonelik dışı işlem' }];
     if (type === 'transaction.paid') return [{ ...base, type: 'ignored', reason: 'transaction.completed beklenir' }];
+    if (isCardChange(d)) return [{ ...base, type: 'ignored', reason: 'kart değişikliği' }];
     const totals = d.details?.totals || {};
     const line = d.details?.line_items?.[0];
     return [{
@@ -112,7 +117,7 @@ export function normalizePaddleEvent(evt, planRefs = {}) {
       providerSubscriptionId: d.subscription_id,
       providerPaymentId: d.id,
       providerItemId: line?.id || null,
-      amount: Number.parseInt(totals.grand_total ?? totals.total ?? '0', 10),
+      amount: grandTotal(d),
       tax: Number.parseInt(totals.tax ?? '0', 10),
       currency: d.currency_code,
       periodStart: toMs(d.billing_period?.starts_at),
@@ -122,9 +127,18 @@ export function normalizePaddleEvent(evt, planRefs = {}) {
   }
   if (type === 'transaction.payment_failed' || type === 'transaction.past_due') {
     if (!d.subscription_id) return [{ ...base, type: 'ignored', reason: 'abonelik dışı işlem' }];
+    if (isCardChange(d)) return [{ ...base, type: 'ignored', reason: 'kart değişikliği' }];
     return [{ ...base, type: 'payment.failed', providerSubscriptionId: d.subscription_id, providerPaymentId: d.id }];
   }
   if (type === 'adjustment.created' || type === 'adjustment.updated') {
+    if (d.action === 'chargeback') {
+      return [{
+        ...base, type: 'chargeback', providerRefundId: d.id, providerPaymentId: d.transaction_id, providerSubscriptionId: d.subscription_id || null,
+        // reddedildi / geri çevrildi: para satıcıda kaldı ya da geri geldi
+        status: d.status === 'rejected' || d.status === 'reversed' ? 'rejected' : 'completed',
+        amount: Number.parseInt(d.totals?.total ?? '0', 10), currency: d.currency_code || d.totals?.currency_code || null,
+      }];
+    }
     if (d.action !== 'refund') return [{ ...base, type: 'ignored', reason: `düzeltme: ${d.action}` }];
     return [{
       ...base,

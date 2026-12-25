@@ -6,6 +6,26 @@ import { SYSVARS } from '../src/sysvars.js';
 import * as API from '../src/ext-api.js';
 import { pathKey, neighbor, afterClose, moveTab, uniqueName, tabLabels, memoryPressure, tabShortcut } from '../src/tabs/model.js';
 import { orphanRecords, parseSession, recKey, LEGACY } from '../src/tabs/session.js';
+
+test('kurtarma kopyası ancak işlem tamamlanınca geçerli, kota hatasında önceki kopya korunur', async () => {
+  const w = world();
+  await w.open('A.vcad', null);
+  const tab = w.tabs.active, key = recKey(w.tabs.sid, tab.id);
+  tab.doc.dirty = true;
+  const put = w.idb.put;
+  w.idb.put = async () => { throw new Error('QuotaExceededError'); };
+  assert.equal(await w.tabs.writeRec(tab), false);
+  assert.equal(tab.rec, false);
+  assert.ok(w.said.includes('recfail'));
+  w.idb.put = put;
+  assert.equal(await w.tabs.writeRec(tab), true);
+  const saved = w.idb.m.get(key);
+  tab.doc.addEntities('çiz', [line(4)]);
+  w.idb.put = async () => { throw new Error('QuotaExceededError'); };
+  assert.equal(await w.tabs.writeRec(tab), false);
+  assert.equal(w.idb.m.get(key), saved);
+  assert.equal(tab.rec, true);
+});
 import { projectKeys, projectFor, storeProject, readProjects, PROJECTS_KEY } from '../src/tabs/projects.js';
 import { world, sleep, memStore, memIdb, line } from './_sekme-world.js';
 import { APP_FIELDS } from '../src/tabs/state.js';
@@ -45,7 +65,7 @@ test('kurtarma: yalnız sahipsiz kayıtlar; canlı pencerenin ve kendi oturumun 
   assert.deepEqual(parseSession('{"files":[{"path":"a"},{"x":1},null],"active":"a"}'), { files: [{ path: 'a', name: '' }], active: 'a' });
 });
 
-test('pano projesi dosya başına: iki yol, boş proje yazılmaz, yer kalmayınca en eskisi düşer, .vcad saklanmaz', () => {
+test('pano projesi dosya başına: iki yol, boş proje yazılmaz, yer kalmayınca hiçbir kayıt silinmez ve yazılmadığı söylenir, .vcad saklanmaz', () => {
   const s = memStore(), P = (n) => ({ list: [{ name: n }], cur: 0 });
   assert.deepEqual(projectKeys({ fileName: 'a.vcad', filePath: 'C:/a.vcad' }), []);
   const k = projectKeys({ fileName: 'a.dwg', filePath: 'C:/a.dwg', savePath: 'C:/a_rev.dxf' });
@@ -55,8 +75,11 @@ test('pano projesi dosya başına: iki yol, boş proje yazılmaz, yer kalmayınc
   assert.equal(projectFor(s, [pathKey('c:\\A_REV.dxf')]).list[0].name, 'A');
   assert.equal(projectFor(s, [pathKey('C:/b.dwg')]), null); assert.equal(readProjects(s).owner, pathKey('C:/b.dwg'));
   const small = memStore(230);
-  for (let i = 0; i < 8; i++) assert.equal(storeProject(small, ['k' + i], P('p' + i), { now: i }), true);
-  assert.equal(projectFor(small, ['k7']).list[0].name, 'p7'); assert.equal(projectFor(small, ['k0']), null); assert.ok(small.getItem(PROJECTS_KEY).length <= 230);
+  const yazildi = []; for (let i = 0; i < 8; i++) yazildi.push(storeProject(small, ['k' + i], P('p' + i), { now: i }));
+  assert.equal(yazildi[0], true); assert.equal(yazildi[7], false, 'yazılamayan kayıt bildirilir');
+  yazildi.forEach((ok, i) => assert.equal(projectFor(small, ['k' + i])?.list[0].name ?? null, ok ? 'p' + i : null)); assert.ok(small.getItem(PROJECTS_KEY).length <= 230);
+  for (let i = 0; i < 80; i++) assert.equal(storeProject(s, ['d' + i], P('d' + i), { now: i }), true);
+  assert.equal(projectFor(s, ['d0']).list[0].name, 'd0', '60 dosyadan sonra da ilk kayıt durur');
 });
 
 // ---------------- yönetici ----------------
@@ -192,4 +215,21 @@ test('kaynak bağları: yenileme / dil değişimi bütün sekmelere bakar; kurul
   const m = JSON.parse(rd('public/manifest.webmanifest'));
   assert.ok(m.file_handlers.every((f) => f.launch_type === 'single-client')); assert.ok(m.launch_handler.client_mode.includes('focus-existing'));
   assert.match(rd('electron/main.cjs'), /multi \? \['openFile', 'multiSelections'\]/); assert.match(rd('src/main.js'), /openFile\(undefined, \{ multi: !!EXT\.fileTabs \}\)/);
+});
+
+test('NEW: yüklenemeyen şablon yarım sekme bırakmaz; başlangıç sekmesi boş belgeyle yenilenir, diğer sekmeler kalır', async () => {
+  const w = world(), first = w.doc;
+  assert.equal(w.tabs.enterNew(), true); w.doc.addLayer('YARIM'); w.tabs.openFailed();
+  assert.equal(w.tabs.tabs.length, 1); assert.notEqual(w.doc, first); assert.ok(!w.doc.layers.has('YARIM'));
+  await w.open('A.dwg', 'C:/A.dwg'); const A = w.tabs.active;
+  assert.equal(w.tabs.enterNew(), true); w.tabs.openFailed();
+  assert.equal(w.tabs.tabs.length, 1); assert.equal(w.tabs.active, A); assert.equal(w.doc.items.size, 1);
+});
+
+test('kurtarma kaydının zamanı içeriğin alındığı andır (büyük çizimde metin üretimi uzun sürer)', async () => {
+  let clock = 1000;
+  const w = world({ over: { now: () => clock } });
+  await w.open('A.dwg', 'C:/a.dwg', 900); w.doc.addEntities('y', [line(9)]);
+  const p = w.tabs.writeRec(w.tabs.active); clock = 9000; await p;
+  assert.equal(w.idb.m.get(recKey(w.tabs.sid, w.tabs.active.id)).time, 1000);
 });

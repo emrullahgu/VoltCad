@@ -35,6 +35,8 @@ const TERMINAL_RE = /^[A-Za-z0-9._/]+$/;
 const CLASS = new Map();
 for (const c of TABLE.siniflar || []) CLASS.set(c.kod, { ...c, level: 1 });
 for (const c of TABLE.altSiniflar || []) CLASS.set(c.kod, { ...c, level: 2 });
+/** Sınıf adları; çeviri anahtarları src/i18n-data.js'te kayıtlıdır (rapor tOut, arayüz tData ile çevirir) */
+export const CLASS_NAMES = [...new Set([...CLASS.values()].map((c) => c.ad))];
 const UNUSED = new Set(TABLE.kullanilmaz || []);
 const RESERVED = new Set(TABLE.ayrilmis || []);
 

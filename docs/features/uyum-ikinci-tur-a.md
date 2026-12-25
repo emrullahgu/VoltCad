@@ -39,7 +39,7 @@ tablo güncellenir. Sıra değişmediyse kaynak kayıt aynen kalır.
 `LAYOUT` ve adlı `PLOTSETTINGS` kayıtlarının bütün alanları tutulur; yalnız düzenlenen alan değişir. Bilgisayarda bulunmayan yazıcı,
 kâğıt ve stil tablosu adı silinmez.
 
-Sınır: nesnesi ve penceresi olmayan boş paftalar VoltCad'de açılmaz. DXF yamasında dosyada kalırlar; tam yeniden yazımda ve DWG
+Sınır: içi boş ve varsayılan adlı (Layout1…) paftalar VoltCad'de gösterilmez. DXF yamasında dosyada kalırlar; tam yeniden yazımda ve DWG
 dönüştürmesinde sayfa ayarlarıyla birlikte düşerler.
 
 ## Dinamik bloklar

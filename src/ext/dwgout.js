@@ -2,7 +2,7 @@
 // Akış: DXF 2004 (writeDxf2004, değişmeden) → işçi (src/dwgwriter.worker.js) → DWG + öz denetim raporu → kullanıcı onayıyla kayıt.
 // "Deneysel" uyarısı her seferinde gösterilir; varsayılan kayıt biçimi DXF 2004 kalır (Ctrl+S davranışı değişmez).
 // Saf mantık: src/dwg/*.js (tests/dwgwrite*.test.js). Ayrıntı: docs/features/dwgwrite.md
-import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, extData, getHost, holdTabs } from '../ext-api.js';
+import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, extData, getHost, holdTabs, registry } from '../ext-api.js';
 import { abortable } from '../ui/dialogs.js';
 import { writeDxf2004 } from '../dxf2004.js';
 import { checkText } from '../dwg/selfcheck.js';
@@ -45,18 +45,18 @@ function reportView(h, res) {
   const tbl = h('table', { class: 'grid', style: 'width:100%;border-collapse:collapse;font-size:12px' },
     h('thead', {}, h('tr', {}, ...[t('Tür'), t('Kaynak'), t('Atlanan'), t('Beklenen'), t('Okunan'), t('Durum')].map((tl) => h('th', { style: 'text-align:left;border-bottom:1px solid #888;padding:2px 6px' }, tl)))),
     h('tbody', {}, ...c.rows.map((r) => h('tr', {}, ...[r.type, r.source, r.skipped, r.expected, r.actual].map((v) => h('td', { style: 'padding:2px 6px' }, String(v))),
-      h('td', { style: `padding:2px 6px;color:${r.ok ? '#2a8a2a' : (r.soft ? '#a06800' : '#c03030')}` }, r.ok ? t('tamam') : (r.unsupported ? t('yazılmadı') : (r.soft ? t('fark (uyarı)') : t('FARK'))))))));
+      h('td', { style: `padding:2px 6px;color:${r.ok ? 'var(--ok)' : (r.soft ? 'var(--warn)' : 'var(--danger)')}` }, r.ok ? t('tamam') : (r.unsupported ? t('yazılmadı') : (r.soft ? t('fark (uyarı)') : t('FARK'))))))));
   const list = (title, items, color) => (items.length ? h('div', { style: `margin-top:6px;color:${color}` }, h('b', {}, title), h('ul', { style: 'margin:2px 0 0 18px;padding:0' }, ...items.map((x) => h('li', {}, trMsg(x))))) : null);
   return h('div', {},
-    h('p', {}, h('b', { style: `color:${c.ok ? '#2a8a2a' : '#c03030'}` }, c.ok ? t('Öz denetim geçti') : (c.fatal ? t('Öz denetim başarısız — dosya yeniden okunamadı') : t('Öz denetim farklar buldu'))),
+    h('p', {}, h('b', { style: `color:${c.ok ? 'var(--ok)' : 'var(--danger)'}` }, c.ok ? t('Öz denetim geçti') : (c.fatal ? t('Öz denetim başarısız — dosya yeniden okunamadı') : t('Öz denetim farklar buldu'))),
       t(' — {version}, {kb} KB, yazıcı: {writer}, {ms} ms', { version: res.version, kb: (res.bytes?.length / 1024 || 0).toFixed(1), writer: res.writer === 'libredwg-wasm' ? t('{writerVersion} WASM (çatal)', { writerVersion: res.writerVersion || 'LibreDWG' }) : t('yerleşik JS R2000'), ms: res.ms })),
     h('p', { class: 'muted' }, t('Katman {layers}/{layersExp} · Blok {blocks}/{blocksExp} · Tutamaç korunan {kept}/{handlesExp}', { layers: c.layers.actual, layersExp: c.layers.expected, blocks: c.blocks.actual, blocksExp: c.blocks.expected, kept: c.handles.kept, handlesExp: c.handles.expected })),
     h('div', { style: 'max-height:40vh;overflow:auto' }, tbl),
-    list(t('Hatalar'), c.errors, '#c03030'), list(t('Uyarılar'), [...c.warnings, ...(res.notes || [])], '#a06800'), list(t('Dönüşüm notları'), res.report?.notes || [], 'inherit'));
+    list(t('Hatalar'), c.errors, 'var(--danger)'), list(t('Uyarılar'), [...c.warnings, ...(res.notes || [])], 'var(--warn)'), list(t('Dönüşüm notları'), res.report?.notes || [], 'inherit'));
 }
 
 /** Kopya yazar; sürerken sekme değişmez (Ü5.9: ad ve içerik aynı çizimin) */
-export const runDwgOut = () => holdTabs(dwgOut(), { hard: true });
+export const runDwgOut = () => registry.saveBlocked?.() ? Promise.resolve() : holdTabs(dwgOut(), { hard: true });
 async function dwgOut() {
   const H = getHost(); if (!H) return;
   const { h } = H;

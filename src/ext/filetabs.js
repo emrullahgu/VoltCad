@@ -10,8 +10,11 @@ import { SYSVARS } from '../sysvars.js';
 import { t, tn, numLocale } from '../i18n.js';
 import { isMac } from '../platform.js';
 import { showMenu } from './ctxmenu.js';
+import { recoveredName } from '../savesafe.js';
 import { createTabs } from '../tabs/manager.js';
+import { recordBytes } from '../bigjson.js';
 import { tabLabels, tabShortcut, shortcutLabels } from '../tabs/model.js';
+import { idbReady, storageState } from '../storageready.js';
 import { holdSession, orphanRecords, parseSession, PATHS_KEY, HANDLES } from '../tabs/session.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -73,7 +76,7 @@ function paint() { if (queued || !HAS_DOM) return; queued = true; setTimeout(() 
 function render() {
   if (!strip || drag?.on) return;
   const list = M.visible(), L = labels();
-  const s = JSON.stringify([shown, list.map((x) => [x.id, L.get(x), !!x.doc.dirty, x === M.active, M.info(x).path])]);
+  const s = JSON.stringify([shown, list.map((x) => [x.id, L.get(x), !!x.doc.dirty, x === M.active, M.info(x).path, !!registry.changedOnDisk?.(M.info(x).path)])]);
   if (s === sig) return;
   sig = s;
   hidePreview();
@@ -85,6 +88,7 @@ function render() {
     const el = h('div', { class: 'ft-tab' + (on ? ' on' : ''), role: 'tab', 'aria-selected': on ? 'true' : 'false', tabindex: on ? '0' : '-1', 'data-tab-id': String(x.id),
       'aria-label': dirty ? t('{name} — kaydedilmemiş değişiklik var', { name }) : name, title: getSysvar('FILETABPREVIEW', 1) ? null : M.info(x).path || name },
     h('span', { class: 'n', dir: 'auto' }, name), dirty ? h('span', { class: 'd', 'aria-hidden': 'true' }, '*') : null,
+    registry.changedOnDisk?.(M.info(x).path) ? h('span', { class: 'd', role: 'img', title: t('Dosya diskte değişti'), 'aria-label': t('Dosya diskte değişti') }, '⟳') : null,
     h('button', { class: 'ft-x', type: 'button', tabindex: '-1', title: t('Kapat') + (on ? ` (${k.close})` : ''), 'aria-label': t('{name} çizimini kapat', { name }) }, '×'));
     return el;
   }));
@@ -104,7 +108,7 @@ function openMenu(tab, x, y, focus = false) {
   const core = host.tabCore, list = M.visible(), i = list.indexOf(tab), k = shortcutLabels(!desktop(), isMac());
   hidePreview();
   showMenu(x, y, [
-    { label: t('Yeni çizim'), kbd: k.new, run: () => core.newDrawing() },
+    { label: t('Yeni çizim'), kbd: k.new, run: () => host.editor.run('QNEW') },
     { label: t('Aç…'), kbd: 'Ctrl+O', run: () => host.app.fileOps.open() },
     '-',
     { label: t('Kaydet'), disabled: !tab, run: () => go(M.saveTab(tab)) },
@@ -181,7 +185,7 @@ function buildStrip() {
   const k = shortcutLabels(!desktop(), isMac());
   strip = h('div', { class: 'ft-strip hidden' },
     h('div', { class: 'ft-list', role: 'tablist', 'aria-label': t('Açık çizimler') }),
-    h('button', { class: 'ft-btn', type: 'button', title: `${t('Yeni çizim')} (${k.new})`, 'aria-label': t('Yeni çizim'), onclick: () => host.tabCore.newDrawing() }, '+'),
+    h('button', { class: 'ft-btn', type: 'button', title: `${t('Yeni çizim')} (${k.new})`, 'aria-label': t('Yeni çizim'), onclick: () => host.editor.run('QNEW') }, '+'),
     h('button', { class: 'ft-btn', type: 'button', style: 'margin-inline-start:auto', title: t('Açık çizimler'), 'aria-label': t('Açık çizimler'), 'aria-haspopup': 'menu', onclick: openList }, '▾'));
   // body ızgarasının satır sayısı değişmesin: çubuk + çalışma alanı tek satırdaki sarmalayıcıda
   const wrap = h('div', { class: 'ft-host' });
@@ -195,7 +199,7 @@ function buildStrip() {
   strip.addEventListener('click', (e) => { const x = tabOf(e); if (!x) return; if (e.target.closest('.ft-x')) go(M.closeTab(x)); else activate(x); });
   strip.addEventListener('auxclick', (e) => { if (e.button !== 1) return; const x = tabOf(e); if (x) { e.preventDefault(); go(M.closeTab(x)); } });
   strip.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
-  strip.addEventListener('dblclick', (e) => { if (!e.target.closest('.ft-tab, .ft-btn')) host.tabCore.newDrawing(); });
+  strip.addEventListener('dblclick', (e) => { if (!e.target.closest('.ft-tab, .ft-btn')) host.editor.run('QNEW'); });
   strip.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); openMenu(tabOf(e), e.clientX, e.clientY); });
   strip.addEventListener('wheel', (e) => { const b = strip.querySelector('.ft-list'); if (e.deltaY && b.scrollWidth > b.clientWidth) { b.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   strip.addEventListener('pointerover', (e) => { const el = e.target.closest?.('.ft-tab'); clearTimeout(prevTimer); if (!el || drag || e.pointerType === 'touch') { hidePreview(); return; } prevTimer = setTimeout(() => { const x = tabOf({ target: el }); if (x) showPreview(x, el); }, 500); });
@@ -247,6 +251,9 @@ const SAY = {
   modal: () => toast(t('Dosya, açık pencere kapanınca açılacak.')),
   already: (name) => toast(t('{name} zaten açık; sekmesine geçildi.', { name })),
   project: () => toast(t('Pano projesi DXF dosyasına yazılmaz. Kaybolmaması için çizimi .vcad olarak kaydedin.'), true),
+  projlocal: () => toast(t('Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.'), true),
+  projcarry: () => toast(t('Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.')),
+  projfull: () => toast(t('Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.'), true),
   recfail: () => toast(t('Kurtarma kaydı yazılamadı (depolama dolu olabilir). Çizimlerinizi kaydedin.'), true),
   memory: (why) => toast(MEM[why](), true),
 };
@@ -263,29 +270,60 @@ function askRecover(rows) {
         h('button', { class: 'btn', type: 'button', onclick: done(null) }, t('Sonra sor')), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: done('open') }, t('Kurtar'))));
   });
 }
+/** Depo durumu: 'wait' deneniyor · 'off' bu oturumda açılamadı (kalıcı uyarı; yalnız kullanıcı kapatır) · 'ready' uyarı kalkar */
+function storageNotice(state) {
+  if (!HAS_DOM) return;
+  document.getElementById('recNotice')?.remove();
+  if (state === 'ready') return;
+  const { h } = host, off = state === 'off';
+  document.body.append(h('div', { id: 'recNotice', class: 'rec-notice' + (off ? ' off' : ''), role: off ? 'alert' : 'status' },
+    h('span', {}, off ? t('Kurtarma kayıtları açılamadı ve otomatik kurtarma bu oturumda kapalı. Önceki oturumdan kaydedilmemiş çiziminiz varsa silinmedi; programı kapatıp yeniden açınca kurtarılabilir. Bu oturumda çizimlerinizi sık sık kaydedin.')
+      : t('Kurtarma kayıtlarına henüz ulaşılamıyor, yeniden deneniyor. Kaydedilmemiş çiziminiz varsa birazdan sorulacak.')),
+    off ? h('button', { class: 'btn small', type: 'button', onclick: () => storageNotice('ready') }, t('Kapat')) : ''));
+}
+/** Depo açılana dek bekler; 1,5 sn'yi aşarsa kullanıcıya söylenir → açıldı mı */
+async function storageOpen() {
+  const slow = setTimeout(() => storageNotice('wait'), 1500);
+  const ok = await idbReady();
+  clearTimeout(slow);
+  storageNotice(ok ? 'ready' : 'off');
+  return ok;
+}
+/** Çöken süreç dosyaları birkaç saniye tutabilir: hemen yeniden açılışta depo ilk denemede açılmayabilir */
+async function readOrphans(idb, tries = 5, pause = 1500) {
+  for (let i = 1; ; i++) {
+    try { return await orphanRecords(idb, { sid: M?.sid, locks: globalThis.navigator?.locks }); } catch (err) {
+      if (i >= tries) { toast(t('Kurtarma kayıtları okunamadı ({msg}). Programı kapatıp yeniden açın.', { msg: err?.message || err }), true); throw err; }
+      await new Promise((r) => setTimeout(r, pause));
+    }
+  }
+}
 async function recover() {
-  const idb = host.tabCore.idb();
+  if (storageState() === 'wait') offerSession(); // dosya yolları depoya bağlı değil
+  if (await storageOpen()) await recoverAll(host.tabCore.idb()); // depo kapalıysa hiçbir kayda dokunulmaz
+  if (!restored && getSysvar('TABRESTORE', 0) && M.isBlank()) await restoreSession(false);
+  offerSession();
+}
+async function recoverAll(idb) {
   try {
-    const rows = await orphanRecords(idb, { sid: M.sid, locks: navigator.locks });
+    const rows = await readOrphans(idb);
     if (rows.length) {
       while (modalOpen()) await new Promise((r) => setTimeout(r, 300));
       const a = await askRecover(rows);
       for (const r of a?.k ? a.list : []) {
         if (a.k === 'delete') { await idb.del(r.key); continue; }
-        const name = `${String(r.name || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '')}_kurtarilan.${r.vcad ? 'vcad' : 'dxf'}`;
+        const name = recoveredName(r.name || 'cizim', r.vcad ? 'vcad' : 'dxf');
         const before = M.active, had = M.info(before).name;
-        await host.tabCore.openAny(name, new TextEncoder().encode(r.vcad || r.dxf).buffer);
+        await host.tabCore.openAny(name, recordBytes(r.vcad || r.dxf));
         const tab = M.active;
         if (M.info(tab).name !== name || (tab === before && had)) continue; // açılamadı: kayıt durur
         tab.doc.dirty = true; tab.rev++;
         host.tabCore.titleChanged();
-        await M.writeRec(tab); // yeni kayıt yazıldıktan sonra eskisi silinir
-        if (tab.rec) await idb.del(r.key);
+        // Hasarlı kaydın okunamayan bölümleri yeni kopyada yoktur. Eski kayıt yalnız eksiksiz aktarımda silinir.
+        if (await M.writeRec(tab) && !tab.doc._damaged) await idb.del(r.key);
       }
     }
   } catch (err) { console.warn('Kurtarma', err); }
-  if (!restored && getSysvar('TABRESTORE', 0) && M.isBlank()) await restoreSession(false);
-  offerSession();
 }
 
 // ---------------------------------------------------------------- son oturum
@@ -313,7 +351,7 @@ async function restoreSession(manual) {
   const miss = [];
   for (const f of files) {
     try {
-      if (D) { const r = await D.openPath(f.path); if (r) await core.openAny(r.name, r.data, r.path); else miss.push(f.name || f.path); continue; }
+      if (D) { const r = await D.openPath(f.path); if (r?.data) await core.openAny(r.name, r.data, r.path); else miss.push(f.name || f.path); continue; }
       if ((await f.handle.queryPermission?.({ mode: 'read' })) !== 'granted' && (await f.handle.requestPermission?.({ mode: 'read' })) !== 'granted') { miss.push(f.name); continue; }
       await core.openFile(await f.handle.getFile(), f.handle);
     } catch { miss.push(f.name || f.path); }
@@ -334,7 +372,7 @@ export function init(H) {
   if (!H?.tabCore || !H.modelDoc?.on) return null; // görüntüleyici / testler: tek belge
   host = H;
   M = createTabs({
-    H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null,
+    H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null, storageOk: () => storageState() === 'ready',
     newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), thumb, commitEdits,
     changed: (why) => { paint(); if (why !== 'mark') persist(); },
   });
@@ -348,12 +386,18 @@ if (HAS_DOM) {
     if (!init(H)) return;
     last = desktop() ? parseSession(store?.getItem(PATHS_KEY)) : last;
     if (!desktop() && globalThis.indexedDB) setTimeout(() => H.tabCore.idb().get(HANDLES).then((l) => { if (!restored && Array.isArray(l)) { last = { files: l.filter((f) => f?.handle), active: null }; } }).catch(() => {}), 0); // main.js henüz çalışıyor: IDB sonra tanımlanır
-    holdSession(navigator.locks, M.sid);
+    idbReady().then((ok) => { if (ok) holdSession(navigator.locks, M.sid); }); // Web Locks da kota veritabanını açar: depo serbest kalmadan dokunulmaz (src/storageready.js)
     buildStrip();
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('pagehide', () => M.keepProject());
-    setInterval(() => { try { M.tick(); } catch (err) { console.warn('Kurtarma kaydı', err); } }, 15000);
+    desktop()?.onExternalChange?.((ev) => { // ana süreç: oturum kapanıyor / yavaş ağdan dosya okunuyor
+      if (ev?.kind === 'flush') M.flush().catch((err) => console.warn('Kurtarma kaydı', err));
+      else if (ev?.kind === 'opening') toast(t('{name} okunuyor…', { name: String(ev.path).split(/[\\/]/).pop() }));
+    });
+    const every = (ms, fn) => setInterval(() => { try { fn(); } catch (err) { console.warn('Kurtarma kaydı', err); } }, ms);
+    every(1000, () => M.recTick()); // kurtarma kaydı: ne zaman yazılacağına src/tabs/manager.js karar verir
+    every(15000, () => M.keepProject());
     paint();
   });
 }
-export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, recover, restoreSession };
+export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, recover, storageNotice, readOrphans, restoreSession };

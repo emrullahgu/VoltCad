@@ -16,7 +16,7 @@ Tarayıcıda, Windows'ta, macOS'ta ve Linux'ta çalışan, elektrik projelerine 
 | Seçim | Tık, pencere (sol→sağ), kesişen (sağ→sol), Shift ile ekle/çıkar, **seçim döngüsü** (üst üste nesnelerde aynı yere tekrar tık), **QSELECT**, [tutamaçlar](docs/features/tutamac.md) (ESNET/TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA kipleri, Kopya, Referans) |
 | Çizim | Çizgi, polyline, dikdörtgen, çokgen (iç/dış), daire, yay (3 nokta), elips, spline (uydurma noktaları), yazı, tablo (Excel'den yapıştır) |
 | Ölçülendirme | Doğrusal, hizalı, yarıçap, çap, açısal (iç/dış açı), **yay uzunluğu (DAR)**, **koordinat (DOR, X/Y)**; DIMSTYLE: yazı/ok boyu, hane, ondalık ayırıcı, eğik çizgi, ölçek katsayısı (DIMLFAC), sonek; mevcut ölçülere toplu uygulama |
-| Dış referans | XATTACH: DWG/DXF dosyasını `dosya|katman` önekli katmanlarla referans blok olarak bağlama |
+| Dış referans | XREF / XATTACH: DWG/DXF dosyasını `dosya|katman` önekli katmanlarla bağlı referans olarak ekleme, yenileme, kırpma (XCLIP), gömme (XBIND) — [ayrıntı](docs/features/xref.md) |
 | Revizyon | Revizyon bulutu, oklu revizyon notu (otomatik `REVİZYON` katmanı, kırmızı) |
 | Düzenleme | **ROTATE / SCALE: Kopya ve Referans seçenekleri**, **AutoCAD istem sırası ve seçenekleri** ([tablo](docs/features/komut-esligi.md)), **LENGTHEN** (Fark/Yüzde/Toplam/Dinamik), **DIVIDE / MEASURE** (nokta veya blok/sembol, yola hizalı — örn. hat boyunca armatür dizme), **ALIGN** (1 veya 2 nokta çifti, isteğe bağlı ölçek), **PEDIT** (kapat/aç/birleştir/genişlik/köşe düzenle/yay uydur/spline/ters; çizgi-yay → polyline), **REVERSE**, **XLINE / RAY**, **DONUT**, **ID**, **LIST**, **QSELECT** (tür/katman/renk/blok/içerik ölçütleri), **LAYMRG**; CHAMFER (pah) ve FILLET (yuvarla) — **P: polyline'ın tüm köşeleri**, STRETCH, BREAK, JOIN, OVERKILL (çift/sıfır nesneler), PURGE (kullanılmayan katman/blok); taşı, kopyala, döndür, ölçekle, aynala, ötele (offset), kırp (trim), uzat (extend) — **elips ve spline dahil; kırpılan spline düğüm ekleme ile kesin NURBS olarak kalır**, yuvarla/köşe (fillet), parçala (explode), dizi (array), **polar dizi (AP)**, özellik eşle; özellik paneli (katman, renk, çizgi tipi/kalınlığı, koordinat, yarıçap, yazı, blok öznitelikleri), benzerlerini seç, metin bul/değiştir, geri al/yinele (bellek bütçeli, UNDOMEM) |
 | **AutoLISP** | Korumalı alanda çalışan, AutoLISP gibi **dinamik kapsamlı** yorumlayıcı: `defun c:` komutları komut satırından çağrılır; `command`, `entget/entmod/entmake/entdel/entlast/entnext`, `ssget` ("X", "W", "C", "I", "L", "P" + grup kodu filtreleri), `getpoint/getreal/getint/getstring/getkword/getdist/getangle/entsel` + `initget`, `getvar/setvar`, `tblsearch`, `wcmatch`, liste/dize/matematik fonksiyonları, `vl-sort`, `vl-remove-if`, `vl-string-*`, `vl-catch-all-apply`. Komut satırında `(ifade)` ve `!değişken`. LISP kütüphanesi (açılışta otomatik yükleme), konsol, örnek elektrik araçları (KABLOBOY, NUMARALA, BLOKSAY, GUCTOPLA, KATMANA). **DCL diyalogları** (dialog, row/column/boxed, edit_box, button, toggle, radio, popup_list, list_box, text, slider, ok_cancel; load_dialog/new_dialog/action_tile/set_tile/get_tile/start_list/add_list/start_dialog/done_dialog). Dosya G/Ç (`open`, `read-line`, `write-line`, `getfiled`…) yalnız korumalı sanal klasörde; gerçek disk/ağ/sistem erişimi yoktur → `acad.lsp` türü LISP virüsleri çalışamaz |
@@ -26,7 +26,7 @@ Tarayıcıda, Windows'ta, macOS'ta ve Linux'ta çalışan, elektrik projelerine 
 | PUBLISH | Tüm paftalar tek, çok sayfalı vektörel PDF (her pafta uygun ISO kâğıtta) |
 | Elektrik | 36 tesisat / tek hat sembolü (priz, anahtar, armatür, pano, zayıf akım, topraklama, MCB, KAK, kontaktör, trafo, AT, kondansatör, SPD) — kategoriye göre otomatik `E-…` katmanı; blok metrajı (CSV/Excel); gerilim düşümü (1F/3F, R+X, paralel kablo, seçili güzergâhtan uzunluk, en küçük uygun kesit, sonucu çizime not) |
 | Akıcılık | Uzamsal indeks, statik katman önbelleği, kaydırma/yakınlaştırmada bitmap dönüşümü, küçük nesnelerde ayrıntı seviyesi (100.000 nesne tam çizim ≈ 50 ms) |
-| Güvence | 15 sn'de bir otomatik kurtarma kaydı (IndexedDB), açılışta kurtarma önerisi |
+| Güvence | Otomatik kurtarma kaydı (IndexedDB): değişiklikten yaklaşık 3 sn sonra, çalışma sürerken 15 sn'de bir (yazması 0,5 sn'yi aşan çok büyük çizimlerde en çok 60 sn'de bir); açılışta kurtarma önerisi |
 | Ölçüm | Mesafe (ΔX, ΔY, açı), alan/çevre (nokta ile veya seçili kapalı polyline/daire), m² dönüşümü |
 | Yakalama | Uç, orta, merkez, çeyrek, kesişim, ekleme noktası; OSNAP (F3), ızgara (F7), ORTHO (F8), **POLAR izleme (F10, artım 5–90°)**, **dinamik giriş (F12)**, **OTRACK nesne izleme (F11)**; **UCS** (orijin + X yönü, Z<açı>, nesneye hizala, önceki, dünya; `*x,y` ile dünya koordinatı; ORTHO/POLAR/ızgara/dikdörtgen UCS'ye hizalı, .vcad'de saklanır) |
 | Görüntü | Çizgi tipleri (DASHED, HIDDEN, CENTER… dosyadaki tanımlar + LTSCALE), çizgi kalınlıkları (LWT), blok tanımı olmayan ölçülerin doğrudan çizimi |
@@ -42,7 +42,7 @@ Tarayıcıda, Windows'ta, macOS'ta ve Linux'ta çalışan, elektrik projelerine 
 | **Hesap raporu (PDF)** | `RAPOR`: kapak (proje, yer, yapı sahibi, hazırlayan), genel kabuller ve bağıntılar (standart tablo kaynaklarıyla), proje özeti, her pano için cetvel ve her devre için Ib, In, Iz′ = Iz·kθ·kg, R, X, %e, Σ%e, Zs·Ia ≤ U0 bağıntılarının sayısal açılımı, uygunsuzluk listesi; sayfa üst/alt bilgisi ve numarası |
 | **Tesisat → devre → pano** | `DEVRE`: seçili priz/armatür sembollerine PANO / DEVRE / GUC öznitelikleri (DWG/DXF ile taşınır; devre no sembol yanında görünür), panodan en yakın komşu sırasıyla dik açılı **linye güzergâhı** ve etiketi, sonuçların pano cetveline otomatik aktarımı (P = ΣGUC, L = güzergâh × (1+pay) + düşey pay, içerik özeti); cetvelde "Çizimden güncelle"; DXF'ten açılan çizimde güzergâh–devre ilişkisi etiketten yeniden kurulur |
 | Pano / tek hat | **Çok panolu proje** (ana pano → tali panolar; tali talep üst panoya çıkış devresi olarak yansır, kaynaktan devre sonuna **Σ%e** ve Σ sınırı denetimi, tali panoda **Ze'nin üst panodan türetilmesi**, **kolon şeması** çizimi); **METRAJ**: tüm panolardan tip bazında kablo boyları, MCB/RCD/ana şalter adetleri ve çizimdeki sembol adetleri (CSV + çizime tablo); devre tablosu (faz, güç, cos φ, uzunluk, kesit, kablo, eğri, In, RCD) → devre akımı, otomatik koruma önerisi (In ≥ Ib), %e, faz yükleri ve dengesizlik, eşzamanlılıkla talep gücü/akımı, ana şalter önerisi, besleme %e; **faz dengeleme**; **akım taşıma kapasitesi Ib ≤ In ≤ Iz′** (IEC 60364-5-52 B.52.2–B.52.5, B.52.10, B.52.12; döşeme A1/B1/B2/C/E/F/D1/D2, hava B.52.14 ve toprak B.52.15 sıcaklığı, gruplama B.52.17 — demet, tek sıra, delikli tava, merdiven tava; gömülüde kg ve kρ elle; Al ve 60 °C kauçuk kablolarda Iz elle zorunlu); **devre türüne göre %e sınırı** (aydınlatma, priz, motor, diğer) ve **besleme şekline göre Σ%e** (sayaçtan / kendi trafosundan); **motor devreleri** (Pel = P/η, kalkış akımına göre eğri kontrolü); **KAK** anma kaçak akımı ve tipi (AC/A/F/B), ana / yangın KAK, priz ek koruma denetimi; **TN otomatik kesme** Zs·Ia ≤ U0 (Ze girişi; kök panoda IEC 60909 faz-PE döngüsünden türetme, I"k1min, KAK ile kesme, en büyük hat boyu); **kesitleri otomatik boyutlandır** (Iz + %e); **kesme kapasitesi** Ik3 ≤ Icn; tek hat şeması + hesap cetvelinin çizime yerleştirilmesi; CSV |
-| Çıktı (eski) | DXF (AutoCAD R12 — tüm CAD yazılımları açar; taramalar çizgi/SOLID olarak korunur), SVG, PNG, **ölçekli vektörel PDF** (A4–A0, 1:1–1:2000 veya sığdır, tüm çizim / görünüm / pencere, siyah-beyaz, çizgi kalınlıkları ve tipleri, Türkçe karakterli antet) |
+| Diğer çıktılar | İsteğe bağlı DXF R12 (taramalar çizgi/SOLID olur), SVG, PNG, **ölçekli vektörel PDF** (A4–A0, 1:1–1:2000 veya sığdır, tüm çizim / görünüm / pencere, siyah-beyaz, çizgi kalınlıkları ve tipleri, Türkçe karakterli antet) |
 | Parametrik | Geometrik kısıtlamalar (yatay, düşey, paralel, dik, eşit, çakışık, sabit, eşmerkezli) ve boyutsal (uzunluk, yarıçap); tutamaçla düzenlemede ilişkiler korunur; CSHOW/DELCON |
 | Dinamik blok | Görünürlük durumlu bloklar (DYNBLOCK); hazır dinamik elektrik sembolleri (priz: normal/etanj/topraklı/çift, anahtar, armatür, koruma) — durum özellik panelinden değişir, DXF'e o durumun bloğu yazılır |
 | **3B görünüm** | `3B` / `3DORBIT`: three.js ile döndür/kaydır/yakınlaştır, izometrik ve ana görünümler; 3DFACE, POLYLINE3D, kalınlık (thickness) ile yükseltilmiş polyline/daire/SOLID, yükseklik (elevation), bloklarda Z |
@@ -50,17 +50,17 @@ Tarayıcıda, Windows'ta, macOS'ta ve Linux'ta çalışan, elektrik projelerine 
 
 ### Bilinen sınırlamalar
 
-- **DWG olarak kaydetme yoktur.** Düzeltilen çizim DXF olarak kaydedilir; AutoCAD'de açıp `SAVEAS` ile DWG yapılabilir.
-- R12 DXF'te karşılığı olmayan nesneler (MTEXT, DIMENSION, HATCH, SPLINE, ELLIPSE, MLEADER, TABLE) kayıtta **çizgi + yazıya dönüştürülür** (tarama desenleri LINE, dolu taramalar SOLID üçgenleri). Görüntülemede bu nesneler tam çizilir.
-- İç noktadan sınır bulma (`BO`) ekranda görünen ve tamamen kapalı bölgeyle çalışır (boşluk toleransı yok); adalar `A` seçeneğiyle ayrı polyline olarak çıkarılır.
-- Pano modülü Iz'yi IEC 60364-5-52 tablolarından yalnız bakır ve A1/B1/B2/C döşeme için hesaplar; toprak altı (D), alüminyum veya üretici tablosu için Iz elle girilir. Seçicilik, IEC 60898-1 (MCB) ve IEC 60947-2 (MCCB, Ii ±%20) standart noktalarından türetilen zaman–akım bantlarıyla kontrol edilir; kesin değerlendirme için üretici eğrisi/seçicilik tablosu gerekir.
-- PDF'te yazılar Helvetica ile basılır (SHX değil); genişlik faktörü ve eğiklik uygulanır, yazı tipi ailesi uygulanmaz.
+- **DWG yazma deneyseldir.** Çizim varsayılan olarak DXF 2004 biçiminde kaydedilir. `DWGSAVEBACK` DWG'yi kendi sürümünde, `DWGOUT` R2000 biçiminde yazar; çıktı AutoCAD'de denetlenmemiştir ([yerinde kayıt](docs/features/dwg-yerinde.md), [R2000 yazıcı](docs/features/dwgwrite.md)).
+- **Yalnız R12 DXF kaydında** karşılığı olmayan nesneler (MTEXT, DIMENSION, HATCH, SPLINE, ELLIPSE, MLEADER, TABLE) **çizgi + yazıya dönüştürülür** (tarama desenleri LINE, dolu taramalar SOLID üçgenleri). Varsayılan DXF 2004 kaydı bunları kendi türünde yazar; TABLE çizgi ve yazıya dönüşür.
+- İç noktadan sınır bulma (`BO`) ekranda görünen kapalı bölgeyle çalışır; küçük boşluklar `HPGAPTOL` ile köprülenir ([ayrıntı](docs/features/gaptol.md)). Adalar `A` seçeneğiyle ayrı polyline olarak çıkarılır.
+- Pano modülü Iz'yi IEC 60364-5-52 tablolarından yalnız bakır için hesaplar (döşeme A1, B1, B2, C, E, F, D1, D2); alüminyum veya üretici tablosu için Iz elle girilir. Seçicilik, IEC 60898-1 (MCB) ve IEC 60947-2 (MCCB, Ii ±%20) standart noktalarından türetilen zaman–akım bantlarıyla kontrol edilir; kesin değerlendirme için üretici eğrisi/seçicilik tablosu gerekir.
+- PDF'te Latin ve Türkçe yazılar Helvetica ile basılır; Helvetica'da olmayan karakterler için TrueType yazı tipi gömülür ([ayrıntı](docs/features/publish.md)). SHX yazı tipleri PDF'e gömülmez; genişlik faktörü ve eğiklik uygulanır.
 - Karmaşık çizgi tiplerinin yazı öğeleri (`GAS_LINE` vb.) ekranda ve PDF'te çizilir; şekil (SHX shape) öğeleri çizilmez, boşluk kalır.
 - SPLINE uzatma desteklenmez; ELLIPSE/SPLINE ötelemesi uydurma noktalı SPLINE olarak üretilir (AutoCAD de ötelenmiş elipsi spline yapar). Yuvarla: doğru–doğru, doğru–yay/daire, yay–yay (daireler kırpılmaz); pah: iki LINE; ikisi de polyline'ın tüm doğru–doğru köşelerine (P seçeneği) uygulanabilir.
-- Yazılar Arial ile çizilir; SHX yazı tiplerinin genişlikleri birebir aynı olmayabilir.
-- 3B katılar (3DSOLID/REGION/BODY) DWG içinde ACIS (SAT) verisi olarak tutulur; okunamaz, 3B görünümde yalnız sayıları bildirilir. LibreDWG, DXF'ten okunan LINE/CIRCLE kalınlığını aktarmaz (LWPOLYLINE kalınlığı gelir).
-- Kısıtlamalar yalnız LINE ve CIRCLE/ARC için.
-- TOLERANCE ve ACAD_TABLE (blok karşılığı yoksa) gösterilmez.
+- SHX stilleri ekranda tek çizgili gliflerle çizilir. Autodesk SHX dosyaları programla gelmez: kendi dosyanızı yüklemezseniz yerleşik yazı tipi kullanılır ve genişlikler birebir aynı olmayabilir ([ayrıntı](docs/features/shx-fonts.md)).
+- AutoCAD 3B katıları (3DSOLID/REGION/BODY): düzlem, silindir, koni, küre ve tor yüzleri gösterilir; spline yüzeyleri gösterilmez, yalnız sayıları bildirilir. ACIS yazılmaz, veri DXF'e olduğu gibi taşınır ([ayrıntı](docs/features/acis3d.md)). LibreDWG, DXF'ten okunan LINE/CIRCLE kalınlığını aktarmaz (LWPOLYLINE kalınlığı gelir).
+- Kısıtlamalar çizgi, daire, yay, polyline köşe ve düz kenarları, nokta ve bloklarla çalışır ([ayrıntı](docs/features/constraints2.md)); spline ve elips kısıtlanmaz.
+- TOLERANCE nesneleri okunur ve korunur, ama oluşturma komutu yoktur. Blok karşılığı olmayan ACAD_TABLE (DXF) gösterilmez.
 
 ## Gelişmiş modüller (eklentiler)
 
@@ -68,6 +68,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 
 | Modül | Komutlar | Belge |
 |---|---|---|
+| Tablolar: hücre düzenleme, formül, stil, Excel yapıştırma, CSV | `TABLE`, `TABLEDIT`, `TABLESTYLE`, `TABLEEXPORT` | [tablo](docs/features/tablo.md) |
 | Otomatik devre oluşturma ve tesisat denetimi | `AUTODEVRE`, `TESISATDENETIM` | [autocircuit](docs/features/autocircuit.md) |
 | Fotometri (EULUMDAT .ldt / IES LM-63) ve noktasal aydınlık düzeyi | `FOTOMETRI`, Hesap → fotometri | [photometry](docs/features/photometry.md) |
 | Topraklama ağı — IEEE Std 80-2013 adım/dokunma gerilimleri | `TOPRAKAG`, Hesap → IEEE 80 | [earthgrid](docs/features/earthgrid.md) |
@@ -141,6 +142,9 @@ Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mant
 | Cihaz / işlev modeli, elektriksel çapraz referans, kontak görüntüsü, kesinti noktaları ve IEC 60617 şema sembolleri | [devices](docs/features/devices.md) |
 | Boyutlandırma motoru — 4 ölçüt, I²t, PE/N, paralel kablo, kilit, kapsam; koruma kural paketi (Dalga 2c-8) | [dimension](docs/features/dimension.md) |
 | DXF kayıpsızlığı — inceleme düzeltmeleri (d2/dxfpass-fix) | [dxfpass-fix](docs/features/dxfpass-fix.md) |
+| DXF 2007, 2010, 2013 ve 2018 yazımı (SAVEAS, SAVEFORMAT) | [dxf-surumleri](docs/features/dxf-surumleri.md) |
+| Çizim şablonları: NEW, QNEW, SAVETEMPLATE, TEMPLATES (.dwt / .dxf / .vcad) | [sablonlar](docs/features/sablonlar.md) |
+| Örnek proje (ORNEKPROJE): 3+1 daire elektrik planı, kopya olarak açılır | [ornek-proje](docs/features/ornek-proje.md) |
 | DXF kayıpsızlığı (passthrough) ve DXF'te kimlik kalıcılığı (tutamaç + UID) | [dxfpass](docs/features/dxfpass.md) |
 | EN 1838 acil aydınlatma paketi (Dalga 2d — L5) | [emergency](docs/features/emergency.md) |
 | Bulguların kural motoruna taşınması (Dalga 2c-14b) | [findings](docs/features/findings.md) |
@@ -169,6 +173,7 @@ Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mant
 | Elektrik bağlantı grafiği (netgraph), etki analizi (ETKI) ve "şalteri aç" simülasyonu | [netgraph](docs/features/netgraph.md) |
 | Ağ modeli, işletme modları ve sistem topraklama tipi (Dalga 2c-4) | [netmodel](docs/features/netmodel.md) |
 | Seyrek karmaşık çözücü, çözücü işçisi, ağ dışa aktarımı ve doğrulama koşumu (Dalga 2e-3) | [netsolver](docs/features/netsolver.md) |
+| PDF altlığı (PDFUNDERLAY: çok sayfa, kırpma, karşıtlık / soldurma / tek renk, PDF katmanları), iki noktayla ölçekleme, resimden çizgi (r6) | [pdf-altlik](docs/features/pdf-altlik.md) |
 | PDFIMPORT iyileştirmeleri — inceleme düzeltmeleri | [pdfimport2-fix](docs/features/pdfimport2-fix.md) |
 | PDFIMPORT — PDF katmanları, yay/daire tanıma, çizgi kalınlığı ve yazı | [pdfimport2](docs/features/pdfimport2.md) |
 | İşçide geometri (GEOMWORKER) — inceleme düzeltmeleri | [perfworker-fix](docs/features/perfworker-fix.md) |
@@ -357,7 +362,7 @@ src/lighting.js        Aydınlatma (lümen yöntemi) ve ızgara yerleşimi
 src/dcl.js             DCL ayrıştırıcı ve AutoLISP diyalog fonksiyonları
 src/dxfwriter.js       AutoCAD R12 DXF yazıcı (Türkçe karakterler \U+ kaçışı ile korunur)
 src/exporters.js       SVG / PNG / yazdırma
-electron/              Windows masaüstü kabuğu (app:// protokolü, dosya ilişkilendirme, IPC; diske yazma yalnız kullanıcının seçtiği / açtığı yollara)
+electron/              Masaüstü kabuğu (Windows, macOS, Linux) (app:// protokolü, dosya ilişkilendirme, IPC; diske yazma yalnız kullanıcının seçtiği / açtığı yollara)
 ```
 
 ## Lisans
@@ -374,11 +379,11 @@ GPL-3.0-or-later. DWG okuma için kullanılan [LibreDWG](https://www.gnu.org/sof
 | Katman, çizgi tipi/kalınlığı, MATCHPROP, özellikler paleti | ✔ | |
 | Ölçüler (doğrusal, hizalı, açısal, yarıçap, çap, yay, koordinat) + DIMSTYLE | ✔ | |
 | TEXT, MTEXT, MLEADER (not), REVCLOUD, TABLE | ✔ | Tablo veri bağlantısı yok (Excel'den yapıştırma var) |
-| Layout + VIEWPORT, PDF çıktı, PUBLISH | ✔ | Dikdörtgen olmayan viewport yok; DWF yok |
-| BLOCK, INSERT, öznitelikler | ✔ | Dinamik blok: yalnız görünürlük durumları (esnetme/dizi parametresi yok); kısıtlamalar LINE/CIRCLE |
-| XREF, IMAGEATTACH, PDF altlık | ✔ | DGN ve nokta bulutu yok; XREF gömülü (bind) olarak eklenir |
-| 3B görüntüleme | ✔ | 3DFACE, 3B polyline, kalınlık/yükseklik (ELEV), EXTRUDE (kalınlık + kapaklı 3DFACE ağı), görsel stiller, Z kesit, 3B ölçüm; ACIS katılar, render ve katı modelleme yok |
+| Layout + VIEWPORT, PDF çıktı, PUBLISH | ✔ | Dikdörtgen olmayan pencere oluşturulamaz (VPCLIP yok); DWF yok |
+| BLOCK, INSERT, öznitelikler | ✔ | Dinamik blok: yalnız görünürlük durumları (esnetme/dizi parametresi yok); kısıtlamalar çizgi, daire, yay, polyline, nokta ve blokta |
+| XREF, IMAGEATTACH, PDF altlık | ✔ | DGN ve nokta bulutu yok; XREF bağlı kalır, XCLIP ve XBIND vardır ([ayrıntı](docs/features/xref.md)) |
+| 3B görüntüleme | ✔ | 3DFACE, 3B polyline, kalınlık/yükseklik (ELEV), EXTRUDE (kalınlık + kapaklı 3DFACE ağı), görsel stiller, Z kesit, 3B ölçüm; ACIS katıların düzlem, silindir, koni, küre ve tor yüzleri gösterilir, spline yüzeyleri gösterilmez; ACIS yazılmaz, RENDER yok |
 | Script (.scr), AutoLISP, DCL, Visual LISP | ✔ | `vlax-curve-*`, `vla-get/put-*` ve `vlax-*` yardımcıları var; tam ActiveX nesne modeli, VBA, .NET, ObjectARX yok |
-| PGP takma adları, araç paletleri, CUI makroları, kısayollar | ✔ | Palet sekmesi (komut dizisi / sembol / blok / katman ön ayarı), CUI makro sözdizimi, klavye kısayolu atama; Ribbon düzenleyici yok |
-| DWG okuma / DXF yazma | ✔ | DWG yazma yok (DXF 2004 kayıpsıza yakın) |
+| PGP takma adları, araç paletleri, CUI makroları, kısayollar | ✔ | Palet sekmesi (komut dizisi / sembol / blok / katman ön ayarı), CUI makro sözdizimi, klavye, fare ve sağ tık özelleştirme (`CUI`); şerit düzenleyici yok |
+| DWG okuma / DXF yazma | ✔ | DWG yazma deneysel (`DWGSAVEBACK`, `DWGOUT`); varsayılan kayıt DXF 2004 |
 | Elektrik (pano cetveli, tek hat, gerilim düşümü, aydınlatma, topraklama, kompanzasyon, kısa devre) | ✔ yerleşik | AutoCAD'de yalnız Electrical araç setiyle |

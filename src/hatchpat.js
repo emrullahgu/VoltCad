@@ -286,11 +286,31 @@ function ringInside(ri, rj, bi, bj) {
   return yes > no;
 }
 
+/** X boyunca süpürme: yalnız kutuları çakışan halka çiftlerini incele. */
+export function visitRingPairs(boxes, visit) {
+  const order = boxes.map((_, i) => i).sort((a, b) => boxes[a][0] - boxes[b][0]);
+  const active = [];
+  for (const i of order) {
+    const b = boxes[i];
+    let n = 0;
+    for (const j of active) {
+      const a = boxes[j];
+      if (a[2] < b[0]) continue;
+      active[n++] = j;
+      if (a[1] <= b[3] && a[3] >= b[1]) visit(i, j);
+    }
+    active.length = n;
+    active.push(i);
+  }
+}
+
 /** Halkaların iç içelik derinliği (0 = en dış; 1 = ada; 2 = adanın içindeki ada …) */
 export function ringDepths(rings) {
   const n = rings.length, boxes = rings.map(ringBox), d = new Array(n).fill(0);
-  if (n < 2 || n > 400) return d;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && ringInside(rings[i], rings[j], boxes[i], boxes[j])) d[i]++;
+  visitRingPairs(boxes, (i, j) => {
+    if (ringInside(rings[i], rings[j], boxes[i], boxes[j])) d[i]++;
+    if (ringInside(rings[j], rings[i], boxes[j], boxes[i])) d[j]++;
+  });
   return d;
 }
 
@@ -308,18 +328,20 @@ export function selectRingsByStyle(rings, style) {
  * "Ayrı taramalar" (HATCHEDIT): her çift derinlikli halka, kendi içindeki doğrudan (bir derin) adalarıyla bir grup.
  * @returns {number[][]} halka sıra numarası grupları
  */
-export function separateRingGroups(rings) {
+export function separateRingGroups(rings, style = 0) {
   const n = rings.length;
   if (n < 2) return n ? [[0]] : [];
   const boxes = rings.map(ringBox), d = ringDepths(rings);
   const groups = [];
   const owner = new Map();
-  rings.forEach((_, i) => { if (d[i] % 2 === 0) { owner.set(i, groups.length); groups.push([i]); } });
+  // Dış/Yok say kipinde gizlenen yollar da kendi dış sınırında kalır (sonraki HATCHEDIT için).
+  const root = (i) => d[i] === 0 || (!style && d[i] % 2 === 0);
+  rings.forEach((_, i) => { if (root(i)) { owner.set(i, groups.length); groups.push([i]); } });
   rings.forEach((_, i) => {
-    if (d[i] % 2 === 0) return;
-    // doğrudan kapsayan (derinliği bir eksik) çift halka
+    if (root(i)) return;
     let best = -1;
-    for (let j = 0; j < n; j++) if (d[j] === d[i] - 1 && ringInside(rings[i], rings[j], boxes[i], boxes[j])) { best = j; break; }
+    const parentDepth = style ? 0 : d[i] - 1;
+    for (let j = 0; j < n; j++) if (d[j] === parentDepth && ringInside(rings[i], rings[j], boxes[i], boxes[j])) { best = j; break; }
     if (best >= 0) groups[owner.get(best)].push(i); else groups.push([i]);
   });
   return groups;
@@ -355,11 +377,12 @@ export function interiorPoint(rings) {
  * sıralanıp (t0,t1), (t2,t3) … iç parçalar olarak eşlenir.
  * @param {number[][]} rings düz halkalar [x0,y0,x1,y1,…]
  * @param {{angle:number, base:{x,y}, offset:{x,y}, dashes?:number[], dashLengths?:number[]}} L
- * @param {{dashed?:boolean, maxLines?:number, maxSegs?:number, out?:number[][]}} o
+ * @param {{dashed?:boolean, maxLines?:number, maxSegs?:number, out?:number[][], clip?:number[]|null}} o
+ *   clip: [x0,y0,x1,y1] — yalnız bu pencereye düşen çizgiler üretilir (sınırlar pencere içindeki çizgi sayısına uygulanır)
  * @returns {{segs:number[][], lines:number, step:number, period:number, skipped?:string, truncated?:boolean}}
  *   segs: [ax, ay, bx, by] (nokta için a = b)
  */
-export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxSegs = 500000, out = [] } = {}) {
+export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxSegs = 500000, out = [], view = null, clip = view } = {}) {
   const a = L.angle || 0, dx = Math.cos(a), dy = Math.sin(a);
   let nx = -dy, ny = dx;
   const ox = L.offset?.x || 0, oy = L.offset?.y || 0;
@@ -367,9 +390,8 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
   const dashes = L.dashes || L.dashLengths || [];
   const period = dashes.reduce((s, v) => s + Math.abs(v), 0);
   const res = { segs: out, lines: 0, step: Math.abs(step), period };
-  if (!(Math.abs(step) > 1e-12) || !rings?.length) { res.skipped = 'spacing'; return res; }
-  let sgn = 1;
-  if (step < 0) { nx = -nx; ny = -ny; step = -step; sgn = -1; }
+  if (!(Math.abs(step) > 0) || !Number.isFinite(step) || !rings?.length) { res.skipped = 'spacing'; return res; }
+  if (step < 0) { nx = -nx; ny = -ny; step = -step; }
   const along = ox * dx + oy * dy; // komşu çizginin evre kayması (dx)
   const bx = L.base?.x || 0, by = L.base?.y || 0;
   // köşe uzaklıkları (her köşe için bir kez: ortak köşeyi paylaşan iki kenar aynı değeri görür)
@@ -379,12 +401,21 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
     for (let i = 0, k = 0; i < r.length; i += 2, k++) { const v = (r[i] - bx) * nx + (r[i + 1] - by) * ny; d[k] = v; if (v < dmin) dmin = v; if (v > dmax) dmax = v; }
     return d;
   });
+  if (clip) { // pencerenin çizgi normali boyunca aralığı
+    const q = [0, 2].flatMap((i) => [1, 3].map((j) => (clip[i] - bx) * nx + (clip[j] - by) * ny));
+    dmin = Math.max(dmin, Math.min(...q)); dmax = Math.min(dmax, Math.max(...q));
+  }
   const k0 = Math.ceil(dmin / step), k1 = Math.ceil(dmax / step) - 1;
+  if (dmin > dmax) return res;
+  if (!Number.isFinite(k0) || !Number.isFinite(k1)) { res.skipped = 'precision'; return res; }
   if (!(k1 >= k0)) return res;
   res.lines = k1 - k0 + 1;
   if (res.lines > maxLines) { res.skipped = 'dense'; return res; }
+  // k++ güvenli tamsayı aralığının dışında ilerlemeyebilir (uzak orijin, çok küçük adım).
+  if (!Number.isSafeInteger(k0) || !Number.isSafeInteger(k1)) { res.skipped = 'precision'; return res; }
   const buckets = new Array(res.lines);
-  rings.forEach((r, ri) => {
+  let crossings = 0;
+  for (const [ri, r] of rings.entries()) {
     const d = D[ri], m = d.length;
     for (let i = 0; i < m; i++) {
       const j = i + 1 === m ? 0 : i + 1;
@@ -393,6 +424,9 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
       const lo = da < db ? da : db, hi = da < db ? db : da;
       const ka = Math.max(k0, Math.ceil(lo / step)), kb = Math.min(k1, Math.ceil(hi / step) - 1);
       if (kb < ka) continue;
+      // Çok adalı bir taramada parça bütçesi aşılmadan önce kesişim listeleri belleği tüketebilir.
+      crossings += kb - ka + 1;
+      if (crossings > 2 * maxSegs + 2 * maxLines) { res.truncated = true; return res; }
       const ax = r[2 * i], ay = r[2 * i + 1], ex = r[2 * j] - ax, ey = r[2 * j + 1] - ay, dd = db - da;
       for (let k = ka; k <= kb; k++) {
         const lam = (k * step - da) / dd;
@@ -401,8 +435,11 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
         (buckets[k - k0] ||= []).push(t);
       }
     }
-  });
-  const useDash = dashed && dashes.length > 0 && period > 0 && dashes.some((v) => v < 0);
+  }
+  const dashRequested = dashed && period > 0 && dashes.some((v) => v < 0);
+  const coord = Math.max(Math.abs(rings[0][0]), Math.abs(rings[0][1]));
+  const useDash = dashRequested && period > Number.EPSILON * coord;
+  if (dashRequested && !useDash) res.simplified = true;
   let budget = maxSegs - out.length;
   for (let q = 0; q < buckets.length; q++) {
     const ts = buckets[q];
@@ -412,8 +449,12 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
     // çizginin kendi orijini: base + k·offset (normal çevrilse de adım = offset·n > 0 olduğundan k. çizgi budur)
     const lx = bx + k * ox, ly = by + k * oy;
     for (let i = 0; i + 1 < ts.length; i += 2) {
-      const t0 = ts[i], t1 = ts[i + 1];
-      if (!(t1 - t0 > 1e-12 * (1 + Math.abs(t0)))) continue;
+      let t0 = ts[i], t1 = ts[i + 1];
+      if (clip) { // çizginin pencere içindeki aralığı
+        if (Math.abs(dx) > 1e-12) { const u = (clip[0] - lx) / dx, v = (clip[2] - lx) / dx; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+        if (Math.abs(dy) > 1e-12) { const u = (clip[1] - ly) / dy, v = (clip[3] - ly) / dy; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+      }
+      if (!(t1 > t0)) continue;
       if (!useDash) {
         if (budget-- <= 0) { res.truncated = true; return res; }
         out.push([lx + dx * t0, ly + dy * t0, lx + dx * t1, ly + dy * t1]);
@@ -422,13 +463,23 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
       // kesik desen: evre çizgi orijininden (t = 0) başlar
       if (((t1 - t0) / period) * dashes.length > budget) { res.truncated = true; return res; }
       let c = Math.floor(t0 / period) * period;
+      if (!Number.isFinite(c)) { res.truncated = true; return res; }
       while (c < t1) {
         for (let e = 0; e < dashes.length; e++) {
           const v = dashes[e], len = Math.abs(v);
+          // Büyük boyuna kayma (k·offset) yüzünden kesik boyu bu noktada temsil edilemeyebilir.
+          if (len && c + len === c) { res.truncated = true; return res; }
           if (v > 0) {
             const u0 = c > t0 ? c : t0, u1 = c + len < t1 ? c + len : t1;
-            if (u1 > u0) { out.push([lx + dx * u0, ly + dy * u0, lx + dx * u1, ly + dy * u1]); budget--; }
-          } else if (v === 0 && c >= t0 && c <= t1) { const x = lx + dx * c, y = ly + dy * c; out.push([x, y, x, y]); budget--; }
+            if (u1 > u0) {
+              if (budget-- <= 0) { res.truncated = true; return res; }
+              out.push([lx + dx * u0, ly + dy * u0, lx + dx * u1, ly + dy * u1]);
+            }
+          } else if (v === 0 && c >= t0 && c <= t1) {
+            if (budget-- <= 0) { res.truncated = true; return res; }
+            const x = lx + dx * c, y = ly + dy * c;
+            out.push([x, y, x, y]);
+          }
           c += len;
           if (c >= t1) break;
         }
@@ -443,13 +494,13 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
  * @param {{minStep?:number, k?:number, dashed?:boolean, maxLines?:number, maxSegs?:number}} o
  *   k·adım < minStep olan (kâğıtta/ekranda ayırt edilemeyecek kadar sık) aileler atlanır
  */
-export function patternSegments(rings, lines, { k = 1, minStep = 0, dashed = true, maxLines = 20000, maxSegs = 500000 } = {}) {
+export function patternSegments(rings, lines, { k = 1, minStep = 0, dashed = true, maxLines = 20000, maxSegs = 500000, view = null } = {}) {
   const out = [];
   for (const L of lines || []) {
     const ox = L.offset?.x || 0, oy = L.offset?.y || 0, a = L.angle || 0;
     const step = Math.abs(-Math.sin(a) * ox + Math.cos(a) * oy);
     if (!(step > 0) || step * k < minStep) continue;
-    const r = familySegments(rings, L, { dashed, maxLines, maxSegs, out });
+    const r = familySegments(rings, L, { dashed, maxLines, maxSegs, out, view });
     if (r.truncated) break;
   }
   return out;
@@ -657,10 +708,30 @@ export function hatchFields(o) {
   return f;
 }
 
+/**
+ * Desen orijini. Başka programdan gelen taramada orijin yalnız çizgi tabanlarına işlenmiştir: desen (kullanıcı tanımlı ya da
+ * kütüphanedeki tanımın aynısı) bütün çizgilerde aynı kadar kaymışsa o kayma orijindir; bilinemiyorsa null.
+ */
+export function hatchOriginOf(e, libs = []) {
+  if (e?._hatchOrigin) return e._hatchOrigin;
+  const D = e?.definitionLines;
+  if (!D?.length || e.solidFill === 1) return null;
+  const user = e.patternType === 0 || /^_USER$/i.test(e.patternName || ''), scale = +e.patternScale > 0 ? +e.patternScale : 1, angle = +e.patternAngle || 0;
+  const R = user ? userDefLines({ spacing: scale, angle, double: D.length === 2 }) : patternToDefLines(findPattern(e.patternName, ...libs), { scale, angle });
+  if (R.length !== D.length) return null;
+  const o = { x: (D[0].base?.x || 0) - R[0].base.x, y: (D[0].base?.y || 0) - R[0].base.y };
+  const tol = 1e-5 * Math.max(...R.map((L) => Math.hypot(L.offset.x, L.offset.y))) + 1e-12 * (Math.abs(o.x) + Math.abs(o.y));
+  const far = (p, q, x = 0, y = 0) => !(Math.hypot((p?.x || 0) - q.x - x, (p?.y || 0) - q.y - y) <= tol);
+  // eşit aralıklı kullanıcı çizgilerinde adımın yönü fark etmez (aynalanmış tarama)
+  const farStep = (p, q) => far(p, q) && !(user && !far({ x: -(p?.x || 0), y: -(p?.y || 0) }, q));
+  if (D.some((L, i) => farStep(L.offset, R[i].offset) || far(L.base, R[i].base, o.x, o.y))) return null;
+  return Math.hypot(o.x, o.y) <= tol ? null : o;
+}
+
 /** Varlıktan tarama ayarları (HATCHEDIT diyaloğunun başlangıç değerleri) */
 export function hatchSettingsOf(e, libs = []) {
-  const g = gradientSpec(e);
-  const base = { style: +e.hatchStyle || 0, assoc: !!e._hassoc, origin: e._hatchOrigin || null };
+  const g = gradientSpec(e), origin = g ? e._hatchOrigin || null : hatchOriginOf(e, libs);
+  const base = { style: +e.hatchStyle || 0, assoc: !!(e._hassoc || e._hsrc), origin };
   if (g) return { ...base, kind: 'gradient', gradient: { name: g.name, angle: +(g.angle * R2D).toFixed(6), centered: g.shift < 0.5, one: g.one, tint: g.tint, color1: rgbArrToHex(g.c1), color2: rgbArrToHex(g.c2) } };
   if (e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '')) return { ...base, kind: 'solid' };
   const angle = +((+e.patternAngle || 0) * R2D).toFixed(6), scale = +e.patternScale > 0 ? +e.patternScale : 1;
@@ -669,6 +740,6 @@ export function hatchSettingsOf(e, libs = []) {
   }
   // çizimdeki tanım çizgileri esas alınır (ör. inç tabanlı acad.pat deseni aynı adlı mm deseniyle karıştırılmaz)
   const lib = findPattern(e.patternName, ...libs);
-  const drawn = e.definitionLines?.length ? patternFromDefLines(e.definitionLines, { name: e.patternName || 'DESEN', scale, angle: (+e.patternAngle || 0), origin: e._hatchOrigin }) : null;
+  const drawn = e.definitionLines?.length ? patternFromDefLines(e.definitionLines, { name: e.patternName || 'DESEN', scale, angle: (+e.patternAngle || 0), origin }) : null;
   return { ...base, kind: 'pattern', patternName: String(e.patternName || 'ANSI31').toUpperCase(), pattern: drawn || lib, drawn, known: !!lib, scale, angle };
 }

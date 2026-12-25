@@ -9,7 +9,7 @@
 Kod:
 - `src/light/glare.js`: saf hesap (DOM yok). Guth konum indeksi, izdüşüm alan, parıltı, nokta UGR, bakış taraması, biçim çarpanı, karşılıklı yansıma, akı paylaşımı, tablo yöntemi, parıltı tablosu, CSV.
 - `src/ext/ugr.js`: arayüz. UGRNOKTA, UGRTABLO komutları, diyaloglar, çizime yazma ve rapor bölümü.
-- `src/ext-api.js` (`// ---- d2y/ugr ----` bloğu): `registerUgrBackground` / `ugrBackground` kancası. Radyozite (L9) geldiğinde gözdeki dolaylı aydınlık düzeyini buradan verir.
+- `src/ext-api.js` (`// ---- d2y/ugr ----` bloğu): `registerUgrBackground` / `ugrBackground` kancası. Geçerli `RADYOZITE` çözümü varsa gözdeki dolaylı aydınlık düzeyini buradan verir.
 - `tests/ugr.test.js`: analitik ve yapısal testler.
 
 Armatür tipleri FOTOMETRİ kitaplığından (`extData('photometry')`, bkz. `illum.md`) okunur. Yeni dosya yükleme UGR diyaloglarında yoktur; tipler FOTOMETRİ diyaloğunda eklenir.
@@ -66,7 +66,7 @@ UGR = 8 · log10[(0,25 / Lb) · Σ L² · ω / p²]
 
 ### Arka plan parıltısı Lb (radyozite yokken: "yaklaşık")
 
-Lb = E_ind / π. E_ind gözdeki dolaylı aydınlık düzeyidir. Radyozite (L9) yokken aşağıdaki kutu oda yaklaşımı kullanılır. Bu yaklaşım, kullanım (yararlanma) oranı yöntemlerinin üç yüzeyli bir biçimidir:
+Lb = E_ind / π. E_ind gözdeki dolaylı aydınlık düzeyidir. Radyozite çözümü yokken aşağıdaki kutu oda yaklaşımı kullanılır. Bu yaklaşım, kullanım (yararlanma) oranı yöntemlerinin üç yüzeyli bir biçimidir:
 
 1. **Oda kutusu:**
    - UGRNOKTA: seçilen kapalı polyline'ın çevreleyen dikdörtgeni. Polyline seçilmemişse armatürlerin ve gözlemcilerin çevresi + 0,5 m alınır ve uyarı verilir.
@@ -91,7 +91,7 @@ Lb = E_ind / π. E_ind gözdeki dolaylı aydınlık düzeyidir. Radyozite (L9) y
 - **Yansıtma birleşimleri** (tavan/duvar/zemin): 70/50/20, 70/30/20, 50/50/20, 50/30/20, 30/30/20.
 - **Armatür düzeni:** armatürler göz düzleminin H üstünde, S = 0,25·H aralıklı düzenli ızgaradadır. Hücre merkezleri: (i + ½)·S.
 - **Gözlemci:** arka duvarın ortasında, göz düzleminde, görüş çizgisi Y boyunca yatay.
-- **Enine / boyuna (CIE 117 crosswise / endwise):** enine görünüşte armatür ekseni görüş çizgisine dik, boyunada paraleldir. **Armatür ekseni ışık yayan alanın uzun kenarından türetilir** (`tableAxis`): `emitDims` kabulüne göre L yerel X (C0–C180), W yerel Y (C90–C270) doğrultusundadır; L > W ise eksen C0–C180, aksi halde (kare ve yuvarlak dahil) C90–C270 alınır. Böylece EULUMDAT satır 16'daki boy (örn. 1200 × 100 mm) her zaman armatür ekseni sayılır ve PHFILE boyut kabulüyle çelişki olmaz. Kare / yuvarlak alanda eksen C90–C270 kabulüdür (doğrusal armatür alışkanlığı). Seçilen eksen diyalogda ve CSV'de yazılır; üretici belgesiyle doğrulanmalıdır.
+- **Enine / boyuna (CIE 117 crosswise / endwise):** enine görünüşte armatür ekseni görüş çizgisine dik, boyunada paraleldir. **Armatür ekseni ışık yayan alanın uzun kenarından türetilir** (`tableAxis`): L yerel X (C0–C180), W yerel Y (C90–C270) ölçüsüdür; L > W ise eksen C0–C180, aksi halde (kare ve yuvarlak dahil) C90–C270 alınır. Doğrusal armatürde EULUMDAT dosyasının ekseni C90–C270, IES dosyasınınki C0–C180 çıkar (`emitDims`). Kare / yuvarlak alanda eksen C90–C270 kabulüdür (doğrusal armatür alışkanlığı). Seçilen eksen diyalogda ve CSV'de yazılır; üretici belgesiyle doğrulanmalıdır.
 - **Normalizasyon:** 1000 lm. Göreli fotometride referans lamba akısı (EULUMDAT 1. set / IES lamba akısı), mutlak fotometride dağılımdan bulunan armatür akısıdır. Başka akı için UGR = UGR_tablo + 8·log10(Φ/1000). Düzeltme, tipin gerçek akısı için diyalogda ve CSV'de verilir.
 - **H'den bağımsızlık:** Σ L²ω/p² ∝ Φ/A_p ve Lb ∝ N·Φ/(X·Y·H²) olduğundan tablo H'ye bağlı değildir (test vardır). ω geçerlilik uyarıları tabloda gösterilmez.
 - **Hesap kolaylığı:** akı paylaşımında eksen başına en çok 16 temsilî armatür ağırlıklı olarak kullanılır. Kamaşma toplamında ise tüm armatürler hesaba girer.

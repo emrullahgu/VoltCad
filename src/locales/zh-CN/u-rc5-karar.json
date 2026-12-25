@@ -1,0 +1,44 @@
+{
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "未输入电源 / 变压器数据或有效的配电箱 Ze",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}：短路计算得出的 Zb = {a} Ω 与输入的配电箱 Ze = {b} Ω 不一致 — 自动切断采用较大值 {c} Ω",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "无法校验从电源起算的 Σ%e: 未输入馈线截面积",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "无法校验从电源起算的 Σ%e: 未输入馈线长度和截面积",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "无法校验从电源起算的 Σ%e: 电抗 x′ 无效",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "馈电电缆 {cable}: Iz′ 校正参数缺失或无效（{list}），无法校验载流量",
+  "Boş bırakılırsa {v} kullanılır": "留空时使用 {v}",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "空白字段已使用默认值：{list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT：无 RCD 的回路（{list}）无法校验自动切断 — 请为回路添加 RCD 或输入实测 Ze 值",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "未更改截面积 — 截面积无法校验或仍不足的回路：{list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "电流单位 kA。最大值：cmax、20 °C、S\"kQmax、KT/KG、电动机和逆变器贡献；最小值：cmin、{thetaE} °C、S\"kQmin、不计 KT（与现有计算一致；由于典型变压器的 KT > 1，最小电流约高 1 %）。包络：各有效运行方式中的最不利情况（无穷大电网时最大电流为 —）；单元格提示显示控制性运行方式。ip：单电源网络按 R/X 计算，环网 / 多电源网络采用方法 {method}（{ip}）。Ith：Tk = {Tk} s，n = 1（{ith}）。",
+  "kaynak verisi yok": "无电源数据",
+  "{name}: kaynak verisi yok": "{name}：无电源数据",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}：无电源数据 — 无法校验短路电流；电缆末端电流按无电源阻抗计算（实际值更小）",
+  "Çizim ve pano projesi boş: denetlenecek bir şey yok": "图纸和配电箱项目为空：没有可检查的内容",
+  "Ağ modeli boş: denetim yapılmadı.": "网络模型为空：未进行检查。",
+  "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "没有发现项，但部分规则无法运行：结果不完整。",
+  "Denetim yapılmadı: panoda devre cihazı yok": "未检查：配电箱中没有回路设备",
+  "Denetlenecek öğe yok": "没有可检查的项目",
+  "Kontrol edilemeyen devreler (eksik veri)": "无法检查的回路（缺少数据）",
+  "Otomatik kesme denetlenemedi: {list}": "无法检查自动切断：{list}",
+  "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "未发现不符合项；部分无法检查（见下）",
+  "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "未检查（配电箱中没有可比较的设备）",
+  "denetlenecek bağlantı yok": "没有可检查的连接",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}：无法检查（缺少数据）",
+  "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "图纸中没有带标识的设备符号：没有可检查的内容。",
+  "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "图纸中没有负载符号，配电箱项目中没有回路：未进行检查。",
+  "Pano ısıl hesabı ({name}): {v}": "配电箱热计算（{name}）：{v}",
+  "cihaz sıcaklık sınırı girilmedi": "未输入设备温度限值",
+  "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "功率损耗为 0 W（配电箱为空或没有损耗数据）",
+  "{n} satır kontrol edilemedi": {
+    "one": "{n} 行无法检查",
+    "other": "{n} 行无法检查"
+  },
+  "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
+    "one": "{n} 个回路的电流未知：损耗仅为下限",
+    "other": "{n} 个回路的电流未知：损耗仅为下限"
+  },
+  "{n} madde çalıştırılamadı: kontrol edilemedi.": {
+    "one": "{n} 个项目无法运行：未检查。",
+    "other": "{n} 个项目无法运行：未检查。"
+  }
+}

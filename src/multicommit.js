@@ -8,7 +8,7 @@
  * @param {Map<object, object[]>} per  belge → [{id, before, after}]
  * @param {string} label
  * @param {{undo?: Function, redo?: Function, journal?: object}} hooks  öncü adımın nesne dışı durum kancaları
- * @returns {{linked: number}}  öteki belgelerde açılan adım sayısı
+ * @returns {{linked: number, op: object|undefined}}  öteki belgelerde açılan adım sayısı; geçerli belgenin adımı
  */
 export function commitAcross(cur, per, label, hooks = {}) {
   const linked = []; // [{doc, op, undone}]
@@ -19,7 +19,7 @@ export function commitAcross(cur, per, label, hooks = {}) {
     if (op && op.label === label) linked.push({ doc: d, op, undone: false });
   }
   const own = per.get(cur) || [];
-  cur.commit(label, own, {
+  const op = cur.commit(label, own, {
     ...(hooks.journal ? { journal: hooks.journal } : {}),
     undo: () => {
       for (const l of [...linked].reverse()) {
@@ -35,5 +35,5 @@ export function commitAcross(cur, per, label, hooks = {}) {
       hooks.redo?.();
     },
   });
-  return { linked: linked.length };
+  return { linked: linked.length, op };
 }

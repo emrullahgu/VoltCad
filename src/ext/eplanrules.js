@@ -42,7 +42,9 @@ import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
 import { S as CAT, loadGeneric, applyToProject, syncProjectLayer } from './catalog.js';
 import { updateFieldsNow } from './fields.js';
-import { t, tn, numLocale, getOutLang } from '../i18n.js';
+import { t, tc, tn, numLocale } from '../i18n.js';
+import { recordText } from '../catalog.js';
+import { todayIso } from '../i18nout.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -220,7 +222,7 @@ async function devSelectDialog() {
       const btn = (label, title, onclick) => h('button', { class: 'btn small', type: 'button', title, onclick }, label);
       const rows = r.results.slice(0, 200).map((x, i) => h('tr', {},
         h('td', { style: 'text-align:right' }, String(i + 1)),
-        h('td', { title: x.rec.id }, x.rec.description),
+        h('td', { title: x.rec.id }, recordText(x.rec)),
         h('td', {}, KINDS[x.rec.kind] || x.rec.kind),
         h('td', { style: 'text-align:right' }, x.In != null ? `${x.In} A` : '—'),
         h('td', { style: 'text-align:right' }, x.Icap != null ? `${x.Icap} kA` : '—'),
@@ -229,7 +231,7 @@ async function devSelectDialog() {
           btn(t('Ata'), st.target ? t('{label} ana işlevine ata', { label: st.target.label }) : t('Seçili sembollere ata'), () => { try { const n = assignToTarget(x.rec, st.target, h0.editor); msg(tn('{id} atandı ({n} sembol)', n, { id: x.rec.id })); } catch (err) { msg(err.message, true); } }),
           st.circuit && canApplyToCircuit(x.rec) ? btn(t('Devreye'), t('{label} devresine uygula', { label: st.circuit.label }), () => { try { const ch = applyToProject(x.rec.id, { type: 'circuit', panel: st.circuit.panel, index: st.circuit.index, part: 'device' }); msg(tn('{label}: {n} alan güncellendi{v}', ch.length, { label: st.circuit.label, v: ch.warnings?.length ? ' — ' + ch.warnings.map((w) => w.msg).join('; ') : '' })); } catch (err) { msg(err.message, true); } }) : null)));
       const fs = failStats(r.rejected);
-      const rejRows = st.showRejected ? r.rejected.map((x) => h('tr', { class: 'muted' }, h('td', {}, '✕'), h('td', {}, x.rec.description), h('td', {}, KINDS[x.rec.kind] || x.rec.kind), h('td', { colspan: 4, style: 'white-space:normal' }, x.fails.map((c) => c.text).join(' · ')))) : [];
+      const rejRows = st.showRejected ? r.rejected.map((x) => h('tr', { class: 'muted' }, h('td', {}, '✕'), h('td', {}, recordText(x.rec)), h('td', {}, KINDS[x.rec.kind] || x.rec.kind), h('td', { colspan: 4, style: 'white-space:normal' }, x.fails.map((c) => c.text).join(' · ')))) : [];
       out.replaceChildren(
         h('p', {}, h('b', {}, tn('{n} uygun kayıt', r.results.length)), ` — ${requirementText(st.req)}${r.rejected.length ? t(' · elenen {n}{v}', { n: r.rejected.length, v: fs.length ? t(' (en sık: {v})', { v: fs.slice(0, 3).map((x) => `${x.key} ${x.n}`).join(', ') }) : '' }) : ''}`),
         h('table', { class: 'grid' }, h('tr', {}, ...['#', t('Kayıt'), t('Tür'), 'In', t('Kesme'), t('Özet / sıralama nedeni'), ''].map((tl) => h('th', {}, tl))), ...rows, ...rejRows));
@@ -239,7 +241,7 @@ async function devSelectDialog() {
       h('p', { class: 'muted' }, sel.req ? t('Gereksinim seçili şema cihazından alındı: {label}.', { label: sel.label }) : t('{reason}. Gereksinimi elle girin ya da bir pano devresi seçin.', { reason: sel.reason })),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, h('label', {}, t('Rol'), roleSel), circSel),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
-        fld('In', 'In [A]'), fld('Ib', 'Ib [A]'), fld('Ik_kA', 'Ik [kA]'), fld('poles', t('Kutup'), { title: t('3 ya da 1/2') }), fld('curve', t('Eğri')), fld('Ue', 'Ue [V]')),
+        fld('In', 'In [A]'), fld('Ib', 'Ib [A]'), fld('Ik_kA', 'Ik [kA]'), fld('poles', t('Kutup'), { title: t('3 ya da 1/2') }), fld('curve', tc('açma', 'Eğri')), fld('Ue', 'Ue [V]')),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
         fld('Uc', t('Bobin Uc [V]')), h('label', {}, t('Uc türü'), ucType), fld('NO', t('Yrd. NO')), fld('NC', t('Yrd. NC')), fld('IdN', 'IΔn [mA]'), fld('rcdType', t('KAK tipi')),
         h('button', { class: 'btn', type: 'button', onclick: draw }, t('Süz')), h('label', { class: 'chk' }, rej, t('Elenenleri göster'))),
@@ -340,7 +342,7 @@ async function schemRulesDialog(tab = 'findings') {
         h('table', { class: 'grid' }, head, ...rows),
         h('h3', {}, t('Blok uç tipi eşlemesi')),
         h('p', { class: 'muted' }, t('Bir bloğun tüm eklemeleri için uç tipi (UCTUR özniteliği eklemede önceliklidir).')),
-        blocks.length ? h('table', { class: 'grid' }, ...blocks.map(([b, sp]) => h('tr', {}, h('td', {}, b), h('td', {}, typeof sp === 'string' ? sp : Object.entries(sp).map(([p, tl]) => `${p}=${tl}`).join(' ')), h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { setErcBlock(b, null); drawMatrix(); } }, '✕'))))) : null,
+        blocks.length ? h('table', { class: 'grid' }, ...blocks.map(([b, sp]) => h('tr', {}, h('td', {}, b), h('td', {}, typeof sp === 'string' ? sp : Object.entries(sp).map(([p, tl]) => `${p}=${tl}`).join(' ')), h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { setErcBlock(b, null); drawMatrix(); } }, '✕'))))) : '',
         h('div', { class: 'row', style: 'gap:6px' }, bName, bSpec, h('button', { class: 'btn small', type: 'button', onclick: () => {
           const nm = bName.value.trim();
           if (!nm) return;
@@ -497,7 +499,7 @@ async function revisionDialog() {
     const baseSel = h('select', {}, h('option', { value: '' }, t('(taban sürüm yok — yalnız antet satırı)')),
       ...versions.map((m, i) => h('option', { value: m.id, selected: i === 0 }, `${m.name} — ${new Date(m.t).toLocaleString(numLocale())}${m.user ? ' · ' + m.user : ''}`)));
     const revIn = h('input', { value: nextRevIndex(st.list, currentAntetRev(md), st.scheme), style: 'width:70px' });
-    const dateIn = h('input', { value: new Date().toLocaleDateString(numLocale(getOutLang())), style: 'width:100px' });
+    const dateIn = h('input', { value: todayIso(), style: 'width:100px' });
     const descIn = h('input', { value: '', style: 'width:100%', placeholder: t('Revizyon açıklaması (antet satırına yazılır)') });
     const byIn = h('input', { value: getSysvar('LOGINNAME', '') || '', style: 'width:120px' });
     const chkIn = h('input', { value: '', style: 'width:120px' });
@@ -532,7 +534,7 @@ async function revisionDialog() {
     f.append(h('h2', {}, t('Revizyon tamamla (REVIZYON)')),
       h('p', { class: 'muted' }, t('Geçerli çizim, seçilen adlandırılmış sürümle (SURUM) karşılaştırılır; farklar değişiklik listesi olur, değişiklik kümelerine revizyon bulutu ({REV_LAYER} katmanı) ve antetli paftalara revizyon satırı eklenir. Tek geri alma adımıdır.{v}', { REV_LAYER, v: st.list.length ? t(' Önceki revizyonlar: {v}.', { v: st.list.map((x) => x.rev).join(', ') }) : '' })),
       h('label', {}, t('Taban sürüm'), baseSel),
-      versions.length ? null : h('p', { class: 'note' }, t('Bu çizimin kayıtlı sürümü yok: önce SURUM ile bir sürüm kaydedin (ör. "Rev 0 — onaylı").')),
+      versions.length ? '' : h('p', { class: 'note' }, t('Bu çizimin kayıtlı sürümü yok: önce SURUM ile bir sürüm kaydedin (ör. "Rev 0 — onaylı").')),
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, h('label', {}, t('Rev.'), revIn), h('label', {}, t('Tarih'), dateIn), h('label', {}, t('Hazırlayan'), byIn), h('label', {}, t('Kontrol'), chkIn), h('label', {}, t('Onay'), apIn)),
       h('label', {}, t('Açıklama'), descIn),
       h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap' }, h('label', { class: 'chk' }, clouds, t('Revizyon bulutu')), h('label', { class: 'chk' }, saveVer, t('Sonra sürüm kaydet ("Rev …")')), h('label', { class: 'chk' }, pdf, t('Değişiklik listesi PDF'))),

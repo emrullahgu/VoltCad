@@ -1,0 +1,37 @@
+{
+  "Yeni taramaların desen başlangıç noktası (X,Y)": "Pattern origin for new hatches (X,Y)",
+  "X,Y biçiminde iki sayı girin": "Enter two numbers as X,Y",
+  "{title} — Tarama nesnesini seçin": "{title} — Select a hatch object",
+  "Tarama sınırı oluştur": "Generate hatch boundary",
+  "{n} sınır nesnesi oluşturuldu": {
+    "one": "{n} boundary object created",
+    "other": "{n} boundary objects created"
+  },
+  "TARAMA SINIRI OLUŞTUR": "GENERATE HATCH BOUNDARY",
+  "TARAMA ORİJİNİ — Yeni desen başlangıç noktasını belirtin": "HATCH ORIGIN — Specify the new pattern origin",
+  "TARAMA ORİJİNİ": "HATCH ORIGIN",
+  "{n} taramanın orijini değişti": {
+    "one": "Origin of {n} hatch changed",
+    "other": "Origin of {n} hatches changed"
+  },
+  "Dolu ve gradyan taramada desen orijini yoktur": "Solid and gradient hatches have no pattern origin",
+  "TARAMA SINIRI DEĞİŞTİR — Yeni sınır: kapalı nesne seçin ya da iç noktaya tıklayın ({n} sınır) · Enter: uygula": {
+    "one": "SET HATCH BOUNDARY — New boundary: select a closed object or pick an internal point ({n} boundary) · Enter: apply",
+    "other": "SET HATCH BOUNDARY — New boundary: select a closed object or pick an internal point ({n} boundaries) · Enter: apply"
+  },
+  "TARAMA SINIRI DEĞİŞTİR": "SET HATCH BOUNDARY",
+  "Aynalanmış düzlemdeki taramanın sınırı değiştirilemez": "The boundary of a hatch on a mirrored plane cannot be changed",
+  "Tarama sınırı değiştir": "Set hatch boundary",
+  "Tarama yeni sınıra geçirildi": "Hatch moved to the new boundary",
+  "Tarama sınırını yeniden oluştur": "Recreate hatch boundary",
+  "Tarama sınırını değiştir": "Set hatch boundary",
+  "Tarama orijinini taşı": "Move hatch origin",
+  "Taranan alanın içine tıklayın": "Click inside the hatched area",
+  "Kesici kenarlar taramayı bölmüyor": "The cutting edges do not divide the hatch",
+  "Tarama kırp": "Trim hatch",
+  "Seçimde çok fazla nesne var — daha az nesne seçin ya da iç noktaya tıklayın": "Too many objects in the selection — select fewer objects or pick an internal point",
+  "Seçilen nesneler kapalı bir alan oluşturmuyor": "The selected objects do not enclose an area",
+  "TARAMA — Sınır nesnelerini seçin, ardından Enter (Esc: vazgeç)": "HATCH — Select the boundary objects, then press Enter (Esc: cancel)",
+  " · S=Nesne seç": " · S=Select objects",
+  "Taramada çok fazla nesne var — yalnız kesici kenarları seçip tekrar deneyin": "Too many objects in the hatch — select only the cutting edges and try again"
+}

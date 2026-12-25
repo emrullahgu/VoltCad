@@ -229,9 +229,17 @@ export function parseSnapGridOpt(s, cmd = 'SNAP') {
   if (['A', 'ASPECT', 'E', 'ENBOY', 'EN-BOY'].includes(k)) return { kind: 'aspect' };
   if (cmd === 'SNAP' && ['T', 'TYPE', 'TUR'].includes(k)) return { kind: 'type' };
   if (cmd === 'GRID' && ['S', 'SNAP', 'Y', 'YAKALAMA'].includes(k)) return { kind: 'snap' };
-  if (cmd === 'SNAP' && ['S', 'STYLE', 'STIL', 'L', 'LEGACY', 'ESKI'].includes(k)) return { kind: 'unsupported' };
+  if (cmd === 'SNAP' && ['S', 'STYLE', 'STIL'].includes(k)) return { kind: 'style' };
+  if (cmd === 'SNAP' && ['L', 'LEGACY', 'ESKI'].includes(k)) return { kind: 'unsupported' };
   if (cmd === 'GRID' && ['M', 'MAJOR', 'ANA', 'D', 'ADAPTIVE', 'UYARLAMALI', 'L', 'LIMITS', 'SINIRLAR', 'F', 'FOLLOW', 'IZLE'].includes(k)) return { kind: 'unsupported' };
   return { kind: 'bad' };
+}
+/** SNAP Stil seçeneği: Standard (S/DIKDORTGEN) → 0, Isometric (I/IZOMETRIK) → 1, tanınmazsa null */
+export function parseSnapStyle(s) {
+  const k = fold(s);
+  if (['I', 'ISOMETRIC', 'IZOMETRIK', 'ISO', 'IZO'].includes(k)) return 1;
+  if (['S', 'STANDARD', 'STANDART', 'D', 'DIKDORTGEN'].includes(k)) return 0;
+  return null;
 }
 /** SNAP Tür seçeneği: Polar (P/KUTUPSAL) → 1, Grid (G/IZGARA) → 0, tanınmazsa null */
 export function parseSnapType(s) {

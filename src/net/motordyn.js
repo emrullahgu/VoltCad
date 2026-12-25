@@ -26,14 +26,17 @@
 import * as X from './cmatrix.js';
 import { msPrepare, motorsOf, transientSources, theveninZ } from './motorstart.js';
 import { busSk } from './loadflow.js';
+import { judge } from '../verdict.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const S_MIN = 1e-6;
 const ETA_DRIVE = 0.97; // frekans çevirici verimi (kabul)
 
@@ -149,14 +152,21 @@ export function interp(xs, ys, x) {
   const t = (x - xs[i - 1]) / ((xs[i] - xs[i - 1]) || 1);
   return ys[i - 1] + t * (ys[i] - ys[i - 1]);
 }
+/** Etiket hızından kabul edilen en büyük anma kayması (yüksek kaymalı kafesli motorlar dahil) */
+const SN_MAX = 0.2;
+/**
+ * Hızlanmanın bitti sayıldığı hız [p.u. ns]: endFrac; anma kayması büyük (küçük) motorda 1 − 1,5·sN ile sınırlanır —
+ * motor anma yükünde 0,95·ns'ye hiç çıkamayabilir (ör. 1390 d/dk = 0,927·ns). VFD'de rampa sonu 1 − sN.
+ */
+export const endSpeed = (endFrac, sN, method = 'DOL') => Math.min(endFrac, method === 'VFD' ? 1 - sN : 1 - 1.5 * sN);
 const par = (a, b) => X.div(X.mul(a, b), X.add(a, b));
 /** Senkron hız [rad/s] (mekanik) — f [Hz], kutup sayısı 2p */
 export const syncSpeed = (f, poles) => (2 * Math.PI * f) / (poles / 2);
-/** Anma hızından kutup sayısı (ns > nN olan en büyük senkron hız) */
+/** Anma hızından kutup sayısı (nN'nin hemen üstündeki senkron hız; %0,5 pay: senkron hızın kendisi yazılmışsa aynı kutup sayısı) */
 export function polesFromSpeed(nN, f = 50) {
   const n = pos(nN);
   if (!n) return null;
-  const p = Math.max(1, Math.floor((60 * f) / n - 1e-9));
+  const p = Math.max(1, Math.floor(((60 * f) / n) * 1.005));
   return 2 * p;
 }
 
@@ -344,7 +354,8 @@ export function buildMotorModel(md, dyn = {}, st = normalizeMdSettings()) {
     poles = poles ?? polesFromSpeed(dyn.nN, f);
     const ns = (60 * f) / (poles / 2);
     const s = 1 - dyn.nN / ns;
-    if (s > 0 && s < 0.5) sN = s;
+    if (s > 1e-6 && s <= SN_MAX) sN = s;
+    else assumed.push(t('nN = {n} d/dk, {poles} kutuplu motorun senkron hızı {ns} d/dk ile bağdaşmıyor (kayma %{s}) — nN kullanılmadı', { n: nf(dyn.nN, 0), poles, ns: nf(ns, 0), s: nf(s * 100, 1) }));
   }
   if (!poles) { poles = st.poles; assumed.push(t('kutup sayısı {poles}', { poles })); }
   if (sN == null) { sN = st.sN; assumed.push(`sN = %${nf(sN * 100, 1)}`); }
@@ -490,7 +501,7 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     method, phase: method === 'DOL' ? 'run' : method === 'VFD' ? 'vfd' : (method === 'YD' && !mdl.three) ? 'run' : 'start',
     a: opts.a ?? 0.65, Ilim: opts.Ilim ?? 0, u0: st.ssU0, tr: st.ssRamp, vfdT: st.vfdT, vfdRamp: st.vfdRamp, vfdCos: opts.vfdCos ?? 0.95, TL, J,
   };
-  const wEnd = (method === 'VFD' ? Math.min(st.endFrac, 1 - mdl.sN) : st.endFrac) * mdl.ws;
+  const nEnd = endSpeed(st.endFrac, mdl.sN, method), wEnd = nEnd * mdl.ws;
   const samples = { t: [], n: [], s: [], T: [], TL: [], I: [], U: [], Um: [], k: [] };
   const solves = [], events = [];
   const toPct = (Uph) => (100 * Uph * (mdl.three ? SQ3 : 1)) / mdl.Unom;
@@ -540,7 +551,7 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     wn = Math.min(Math.max(0, wn), mdl.ws * (1 - S_MIN));
     if (tAcc == null && wn >= wEnd && w < wEnd) {
       tAcc = t + (dt * (wEnd - w)) / ((wn - w) || 1e-12);
-      events.push({ t: tAcc, kind: 'end', text: i18n.t('{v1} % ns hızına ulaşıldı', { v1: nf(st.endFrac * 100, 0) }) });
+      events.push({ t: tAcc, kind: 'end', text: i18n.t('{v1} % ns hızına ulaşıldı', { v1: nf(nEnd * 100, 0) }) });
       tStop = tAcc + st.tAfter;
     }
     w = wn; t += dt;
@@ -677,7 +688,7 @@ export function runDynamicStart({ M, mode = null, lfSettings = {}, msSettings = 
       },
     }) : { status: 'notConverged', ok: false, samples: { t: [] }, solves: [], events: [] };
     // bara gerilim zaman serisi (çözüm anlarında)
-    const busSeries = busIds.map((id, i) => ({ id, name: M.nodes.get(id)?.name || id, Sk: busSk(Rp, id), pre: pre.buses[id], t: sim.solves.map((x) => x.t), U: sim.solves.map((x) => x.snap?.buses?.[i] ?? null) }));
+    const busSeries = busIds.map((id, i) => ({ id, name: M.nodes.get(id)?.name || id, missing: B.missing.get(id) || [], Sk: busSk(Rp, id), pre: pre.buses[id], t: sim.solves.map((x) => x.t), U: sim.solves.map((x) => x.snap?.buses?.[i] ?? null) }));
     for (const b of busSeries) {
       const vals = b.U.filter((v) => v != null);
       b.min = vals.length ? Math.min(...vals) : null;
@@ -685,19 +696,22 @@ export function runDynamicStart({ M, mode = null, lfSettings = {}, msSettings = 
       b.dipMax = b.pre != null && b.min != null ? (100 * (b.pre - b.min)) / b.pre : null;
       b.end = b.U.length ? b.U[b.U.length - 1] : null;
     }
+    // besleme yolunda empedansı bilinmeyen dal: uç gerilimi yalnız üst sınır, hızlanma süresi alt sınırdır; durma kesin, "tamamlandı" denemez
+    const missing = B.missing.get(m.node) || [];
     const term0 = sim.solves[0]?.snap?.Umin ?? null;
     const dip0 = pre.U && term0 != null ? (100 * (pre.U.pct - term0)) / pre.U.pct : null;
     const r = {
       key: m.key, id: m.id, name: m.name, node: m.node, method: md.method, methodLabel: md.methodLabel, md, mdl: { kind: mdl.kind, ws: mdl.ws, wn: mdl.wn, Tn: mdl.Tn, sN: mdl.sN, poles: mdl.poles, J: mdl.J, tlr: mdl.tlr, tk: mdl.tk, fit: mdl.fit ? { err: mdl.fit.err, ok: mdl.fit.ok, par: mdl.fit.par, res: mdl.fit.res } : null, ns: mdl.info.ns, nN: mdl.info.nN },
-      load, pre, sim, buses: busSeries, dip0, term0, tlrMax: dyn.tlrMax ?? null, perHour: dyn.perHour ?? null, tst: md.tst,
+      load, pre, sim, missing, ok: judge(sim.ok, missing.length > 0), buses: busSeries, dip0, term0, tlrMax: dyn.tlrMax ?? null, perHour: dyn.perHour ?? null, tst: md.tst,
     };
     results.push(r);
     // bulgular
     const nm = m.name;
     if (sim.status === 'notConverged') issue('mdNotConverged', 'error', t('{nm}: dinamik kalkışta yük akışı yakınsamadı — gerilim çökmesi ya da veri hatası', { nm }), [m.id], { key: m.key });
     else if (sim.status === 'noStart') issue('mdNoStart', 'error', t('{nm}: kalkış momenti yük momentinden küçük — motor dönmeye başlamıyor', { nm }), [m.id], { key: m.key });
-    else if (sim.status === 'stall') issue('mdStall', 'error', t('{nm}: hızlanma {n} d/dk\'da durdu (motor momenti ≤ yük momenti) — {v1} % ns\'ye ulaşılamadı', { nm, n: nf(sim.last?.n, 0), v1: nf((dyn.endFrac ?? st.endFrac) * 100, 0) }), [m.id], { key: m.key });
+    else if (sim.status === 'stall') issue('mdStall', 'error', t('{nm}: hızlanma {n} d/dk\'da durdu (motor momenti ≤ yük momenti) — {v1} % ns\'ye ulaşılamadı', { nm, n: nf(sim.last?.n, 0), v1: nf(endSpeed(dyn.endFrac ?? st.endFrac, mdl.sN, md.method) * 100, 0) }), [m.id], { key: m.key });
     else if (sim.status === 'timeout') issue('mdTimeout', 'warn', t('{nm}: {tMax} s içinde kalkış tamamlanmadı', { nm, tMax: nf(st.tMax, 0) }), [m.id], { key: m.key });
+    if (r.ok === null) issue('cableMissing', 'unchecked', t('{nm}: kalkışın tamamlanması ve hızlanma süresi kontrol edilemedi — eksik veri: {list}', { nm, list: missing.join(', ') }), [m.id], { key: m.key });
     if (sim.tAcc != null && r.tlrMax != null && sim.tAcc >= r.tlrMax) issue('mdThermal', 'warn', t('{nm}: hızlanma süresi {tAcc} s ≥ izin verilen kilitli rotor süresi {tlrMax} s (üretici verisi)', { nm, tAcc: nf(sim.tAcc, 2), tlrMax: nf(r.tlrMax, 1) }), [m.id], { key: m.key });
     if (sim.tAcc != null && md.tst > 0 && sim.tAcc > md.tst * 1.2) issue('mdLongStart', 'info', t('{nm}: dinamik hızlanma süresi {tAcc} s, statik etütteki tst = {tst} s\'den uzun — sıralı kalkış adımlarını gözden geçirin', { nm, tAcc: nf(sim.tAcc, 2), tst: nf(md.tst, 1) }), [m.id], { key: m.key });
   }
@@ -721,8 +735,7 @@ export function decimate(samples, n = 400) {
   for (const k of Object.keys(samples)) out[k] = ids.map((i) => samples[k][i]);
   return out;
 }
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 export const MD_STATUS = { ok: t('tamamlandı'), stall: t('DURDU'), noStart: t('DÖNMÜYOR'), timeout: t('ZAMAN AŞIMI'), notConverged: t('YAKINSAMADI') };
 /** MD_STATUS — CSV / PDF'e yazılan biçim (çıktı dili) */
 export function mdStatusOut(k) {
@@ -735,11 +748,13 @@ export function mdStatusOut(k) {
     default: return k;
   }
 }
+/** Sonuç durumu (çıktı dili): eksik dal verisinde "tamamlandı" yazılmaz */
+export const mdResultOut = (r) => (r.ok === null ? tOut('kontrol edilemedi') : mdStatusOut(r.sim.status));
 /** Sonuç CSV (noktalı virgül, ondalık virgül); her motor için özet + zaman serisi (seyreltilmiş) */
 export function motorDynCsv(D, { points = 500 } = {}) {
   const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${D.settings.dt} s`, tOut('son hız = {v1} % ns', { v1: D.settings.endFrac * 100 })], []];
   rows.push([tOut('Motor'), tOut('Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', tOut('ns d/dk'), tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A']);
-  for (const r of D.results) rows.push([r.name, r.key, r.methodLabel, r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdStatusOut(r.sim.status), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1)]);
+  for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdResultOut(r), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1)]);
   for (const r of D.results) {
     if (!r.sim.samples?.t?.length) continue;
     rows.push([]);
@@ -749,13 +764,14 @@ export function motorDynCsv(D, { points = 500 } = {}) {
     for (let i = 0; i < S.t.length; i++) rows.push([fx(S.t[i], 4), fx(S.n[i], 1), fx(S.s[i], 4), fx(S.T[i], 2), fx(S.TL[i], 2), fx(S.I[i], 2), fx(S.U[i], 3), fx(S.Um[i], 3)]);
   }
   rows.push([]);
-  for (const i of D.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  for (const i of D.issues) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 
 export const MD_RULES = {
   'MD.KALKIS': ['mdStall', 'mdNoStart', 'mdTimeout', 'mdNotConverged', 'mdNoSource'],
   'MD.SURE': ['mdThermal', 'mdLongStart'],
+  'MD.EKSIK': ['cableMissing'],
   'MD.VERI': ['mdAssumed', 'mdFit', 'mdUnknown', 'mdLimit', 'msGenXd', 'msGenData', 'msInverter'],
 };
 export const REFS = {

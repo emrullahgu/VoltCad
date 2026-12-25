@@ -7,13 +7,16 @@
 //     satırı (electron/ipc/clipboard.cjs) ve özel MIME'ı taşımayan programlar içindir.
 //   * Menü ve komut satırı: yazma execCommand('copy') ile aynı olaydan; okuma masaüstünde IPC, web'de
 //     navigator.clipboard.readText (tarayıcı izin sorabilir). İzin yoksa bu penceredeki son içerik kullanılır.
+import { currentTextStyle } from '../text/curstyle.js';
 import { registerCommand, registerAction, registerTool, registerInit, registerPointerFilter, registerMenuItem, getHost, getSysvar, registerDocState } from '../ext-api.js';
 import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from '../cmdkeys.js';
 import { promptTool, prompt } from '../prompt.js';
 import { translate, apply, tess } from '../geometry.js';
 import { isMod, isModClick, isSecondaryClick } from '../platform.js';
 import { t, tn } from '../i18n.js';
+import { vpBox } from '../layout/vp.js'; // r6-pafta
 import { CLIP_MIME, buildClip, encodeClip, decodeClip, isClipText, planPaste, commitPaste, commitPasteBlock, plainToMText } from '../clipboard/clip.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 const S = {
@@ -74,7 +77,7 @@ function copyIds(ed, ids, base = null) {
   const { text, full } = encodeClip(clip);
   S.mem = clip;
   if (!writeSystem(text)) { if (HAS_DOM) warnLocal(); } else if (!full) ed.app.message(t('Seçim çok büyük: yalnız bu pencerede yapıştırılabilir'), true);
-  return clip.entities.length;
+  return clip.entities.length + (clip.viewports?.length || 0);
 }
 const copiedMsg = (n) => tn('{n} nesne panoya kopyalandı', n);
 
@@ -111,14 +114,14 @@ registerTool('copybase', (ed) => promptTool(ed, {
 /** Nesnelerin çizim ilkelleri (önizleme; belgeye eklenmeden) */
 function primsOf(doc, ents, extraBlocks = null) {
   const blocks = extraBlocks?.size ? new Map([...doc.blocks, ...extraBlocks]) : doc.blocks, out = [];
-  for (const e of ents.slice(0, 3000)) { try { tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks, depth: 0, styles: doc.textStyles }, out); } catch { /* çizilemeyen nesne önizlenmez */ } }
+  for (const e of ents.slice(0, 3000)) { if (e.type === 'VIEWPORT') { const [a, b, c, d] = vpBox(e); out.push({ t: 'pl', pts: [a, b, c, b, c, d, a, d], closed: true }); continue; } try { tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks, depth: 0, styles: doc.textStyles }, out); } catch { /* çizilemeyen nesne önizlenmez */ } }
   return out;
 }
 function drawPrims(ctx, r, prims, m) {
   if (typeof Path2D === 'undefined') return;
   const path = new Path2D();
   let budget = 200000;
-  for (const p of prims) {
+  for (const p of forView(prims, r, m)) {
     if (budget <= 0) break;
     for (const rg of p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : []) {
       for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) { const [x, y] = r.toScreen(...apply(m, rg[i], rg[i + 1])); if (i) path.lineTo(x, y); else path.moveTo(x, y); }
@@ -151,6 +154,7 @@ function notes(plan) {
   if (plan.factor !== 1) s += t(' · birim ölçeği ×{f}', { f: String(+plan.factor.toPrecision(6)) });
   if (plan.unconverted) s += t(' · birim çevrilemedi (×1)');
   if (plan.kept.length) s += t(' · çizimdeki blok tanımı kullanıldı: {names}', { names: plan.kept.slice(0, 5).join(', ') });
+  if (plan.vpSkipped) s += t(' · pafta pencereleri model alanına yapıştırılmadı');
   return s;
 }
 
@@ -163,7 +167,7 @@ function pasteTool(ed, kind) {
   function prepare() {
     planDoc = ed.doc;
     if (got.clip) { plan = planPaste(planDoc, got.clip); base = plan.base; prims = kind === 'orig' ? null : primsOf(planDoc, plan.ents, plan.blocks); return; }
-    plan = { ents: [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: ed.defaultTextHeight(), rectWidth: 0, attachmentPoint: 1, text: plainToMText(got.text), rotation: ed.ucs?.a || 0, styleName: 'Standard', lineSpacing: 1 }] };
+    plan = { ents: [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: ed.defaultTextHeight(), rectWidth: 0, attachmentPoint: 1, text: plainToMText(got.text), rotation: ed.ucs?.a || 0, styleName: currentTextStyle(planDoc), lineSpacing: 1 }] };
     prims = primsOf(planDoc, plan.ents);
   }
   function place(p) {
@@ -177,10 +181,11 @@ function pasteTool(ed, kind) {
       return;
     }
     const n = plan.ents.length, tail = notes(plan);
+    if (!n || (kind === 'block' && plan.ents.every((e) => e.type === 'VIEWPORT'))) { ed.finishTool(); ed.app.message(t('Pafta penceresi yalnız paftaya, blok olmadan yapıştırılabilir'), true); return; }
     if (kind === 'block') {
       const r = commitPasteBlock(doc, plan, p, ed.newEntityProps(), t('Blok olarak yapıştır'), pasteOpts(ed));
       afterPaste(ed, plan);
-      ed.finishTool(tn('{n} nesne "{name}" bloğu olarak yapıştırıldı', n, { name: r.name }) + tail);
+      ed.finishTool(tn('{n} nesne "{name}" bloğu olarak yapıştırıldı', plan.ents.length, { name: r.name }) + tail);
       return;
     }
     commitPaste(doc, plan, kind === 'orig' ? [0, 0] : [p[0] - base[0], p[1] - base[1]], t('Yapıştır'), pasteOpts(ed));
@@ -191,6 +196,7 @@ function pasteTool(ed, kind) {
     tool.busy = false;
     if (ed.tool !== tool) return; // bu arada iptal edildi
     got = v;
+    if (kind === 'clip' && !v?.clip && /\S[^\n]*\t/.test(v?.text || '') && ed.app.pasteTable) { ed.finishTool(); ed.app.pasteTable(v.text, early[0]); return; } // r5/tablo: Excel hücreleri tablo olur
     const text = kind === 'clip' && v?.text && plainToMText(v.text);
     if (!v?.clip && !text) { ed.finishTool(); ed.app.message(t('Panoda VoltCAD nesnesi yok'), true); return; }
     prepare();
@@ -286,7 +292,10 @@ function endDrag(ed) {
 }
 /** Bırakma eylemleri (sol düğme ve sağ tık menüsü) */
 export function dropAt(ed, ids, from, to, how) {
-  ids = ids.filter((id) => ed.doc.items.has(id));
+  ids = ids.filter((id) => {
+    const it = ed.doc.items.get(id);
+    return it && ed.doc.isVisible(it) && (how !== 'move' || !ed.doc.isLocked(it));
+  });
   if (!ids.length) return;
   const m = translate(to[0] - from[0], to[1] - from[1]);
   if (how === 'move') { ed.doc.transformIds(t('Sürükleyerek taşı'), ids, m); ed.app.message(tn('{n} nesne taşındı', ids.length)); }
@@ -294,6 +303,7 @@ export function dropAt(ed, ids, from, to, how) {
   else if (how === 'block') { // sistem panosuna dokunulmaz
     const clip = buildClip(ed.doc, ids, { base: from });
     const r = commitPasteBlock(ed.doc, planPaste(ed.doc, clip), to, ed.newEntityProps(), t('Blok olarak yapıştır'), pasteOpts(ed));
+    if (!r) { ed.app.message(t('Pafta penceresi yalnız paftaya, blok olmadan yapıştırılabilir'), true); return; }
     ed.app.message(tn('{n} nesne "{name}" bloğu olarak yapıştırıldı', clip.entities.length, { name: r.name }));
   }
   ed.selectionChanged();

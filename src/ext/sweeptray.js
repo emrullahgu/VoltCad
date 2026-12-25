@@ -9,7 +9,8 @@
 // hesabı varsa renk: sınır aşıldı kırmızı, uyarı sarı. Kalıcılık: _tray nesnede (.vcad) ve DXF 2004 VOLTCAD XDATA'sında;
 // ayarlar ve kablo seçimi .vcad belge verisi 'tray3d' (registerNativeHook). Kural paketi: src/rules/tray3d.js.
 // Saf mantık: src/model3d.js (sweepProfile, pathOfEntity), src/tray3d.js. Belge: docs/features/sweeptray.md
-import { ShapeUtils, Vector2 } from 'three';
+import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'; // yalnız üçgenleyici: three.js'in tamamı ilk yüklemeye girmez
+import { Vector2 } from 'three/src/math/Vector2.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerView3dProvider, getSysvar, getHost,
 } from '../ext-api.js';
@@ -23,13 +24,14 @@ import {
   analyzeTrays, listRuns, applyLengths, replayLengths, feederKey,
 } from '../tray3d.js';
 import { registerTray3dPack, TRAY3D_PACK } from '../rules/tray3d.js';
+import { runSolidJob, cancelled, isAborted, checkedResult } from '../solidjob.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 registerTray3dPack();
 export { TRAY3D_PACK };
 
 const clone = (o) => structuredClone(o);
-const f1 = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const f1 = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
 const mmPerUnit = (H = getHost()) => { const u = +H?.unitMm?.(); return u > 0 ? u : 1; };
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
@@ -112,7 +114,7 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
     for (const g of pr.groups) {
       const c = ringsCentroid(g);
       let a = 0;
-      g.forEach((r, i) => { let s = 0; for (let k = 0; k < r.length; k++) { const p = r[k], q = r[(k + 1) % r.length]; s += p[0] * q[1] - q[0] * p[1]; } a += (i ? -1 : 1) * Math.abs(s / 2); });
+      g.forEach((r, i) => { let s = 0; for (let k = 0; k < r.length; k++) { const p = r[k], q = r[(k + 1) % r.length], o = r[0]; s += (p[0] - o[0]) * (q[1] - o[1]) - (q[0] - o[0]) * (p[1] - o[1]); } a += (i ? -1 : 1) * Math.abs(s / 2); });
       A += a; cx += c[0] * a; cy += c[1] * a;
     }
     base = A > 0 ? [cx / A, cy / A] : [0, 0];
@@ -120,7 +122,7 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
   const parts = [], warnings = [];
   let length = 0, area = 0;
   for (const g of pr.groups) {
-    const r = sweepProfile(g, pa.pts, { closed: pa.closed, base, twist: (+twist || 0) * Math.PI / 180, scale: +scale || 1, capTris: g.length > 1 ? earcutCaps : null });
+    const r = sweepProfile(g, pa.pts, { closed: pa.closed, base, twist: (+twist || 0) * Math.PI / 180, scale: Number.isFinite(+scale) ? +scale : 1, capTris: g.length > 1 ? earcutCaps : null });
     parts.push(r.mesh); warnings.push(...r.warnings); length = r.length; area += r.area;
   }
   return { mesh: parts.length === 1 ? parts[0] : concatMeshes(parts), length, area, warnings: [...new Set(warnings)] };
@@ -132,7 +134,7 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
  * @returns {Promise<{ok, msg, ids}>}
  */
 export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
-  const { delobj = getSysvar('DELOBJ', 3), segments = getSysvar('VCSOLIDSEG', 64), kernel = sharedKernel(), ...o } = opts;
+  const { signal = null, delobj = getSysvar('DELOBJ', 3), segments = getSysvar('VCSOLIDSEG', 64), kernel = sharedKernel(), ...o } = opts;
   const path = doc.items.get(pathId)?.e;
   if (!isSweepPath(path)) return { ok: false, msg: t('SUPUR: yol seçilmedi (çizgi, polyline, 3B polyline, yay, daire, spline)'), ids: [] };
   const prof = profileIds.filter((id) => id !== pathId && isSolidProfile(doc.items.get(id)?.e));
@@ -140,14 +142,16 @@ export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
   const snap = [pathId, ...prof].map((id) => [id, doc.items.get(id)?.e]);
   const made = [], errs = [], warns = [];
   for (const id of prof) {
-    const e = doc.items.get(id).e;
+    if (isAborted(signal)) return cancelled('SUPUR');
+    const e = doc.items.get(id)?.e;
     try {
       const s = sweepEntities(e, path, { ...o, segments });
-      const r = await kernel.run('heal', { mesh: s.mesh });
+      const r = checkedResult(await kernel.run('heal', { mesh: s.mesh }));
       made.push({ id, e, r, s });
       warns.push(...s.warnings);
     } catch (err) { errs.push(String(err?.message || err)); }
   }
+  if (isAborted(signal)) return cancelled('SUPUR');
   if (snap.some(([id, e]) => doc.items.get(id)?.e !== e)) return { ok: false, msg: t('SUPUR: işlem sırasında çizim değişti — yeniden deneyin'), ids: [] };
   if (!made.length) return { ok: false, msg: t('SUPUR: katı oluşturulamadı ({v})', { v: [...new Set(errs)].join('; ') }), ids: [] };
   const changes = [], ids = [];
@@ -160,12 +164,10 @@ export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
   }
   doc.commit('SUPUR', changes);
   const vol = made.reduce((s, x) => s + x.r.volume, 0);
-  const open = made.find((x) => !x.r.closed);
   return {
     ok: true, ids,
     msg: t('SUPUR: {n} katı, yol boyu {n2}, toplam hacim {vol}', { n: made.length, n2: f1(made[0].s.length, 3), vol: f1(vol, 3) })
-      + `${warns.length ? t(' — Uyarı: {v}', { v: [...new Set(warns)].join('; ') }) : ''}${errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : ''}`
-      + `${open ? t(' — Uyarı: sonuç su geçirmez değil') : ''}`,
+      + `${warns.length ? t(' — Uyarı: {v}', { v: [...new Set(warns)].join('; ') }) : ''}${errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : ''}`,
   };
 }
 
@@ -202,10 +204,10 @@ async function sweepAction(ed) {
     });
     if (!o) { say(t('SUPUR iptal edildi')); return; }
   }
-  say(t('SUPUR — hesaplanıyor…'));
-  const r = await sweepCommand(doc, prof, pathId, o);
-  if (r.ok) { ed.sel.clear(); for (const id of r.ids) ed.sel.add(id); ed.selectionChanged?.(); }
-  say(r.msg, !r.ok);
+  await runSolidJob(ed, null, 'SUPUR', (signal) => sweepCommand(doc, prof, pathId, { ...o, signal }), (_ed, r) => {
+    if (r.ok) { ed.sel.clear(); for (const id of r.ids) ed.sel.add(id); ed.selectionChanged?.(); }
+    say(r.msg, !r.ok);
+  });
 }
 
 // ---------------------------------------------------------------- TAVATANIM
@@ -313,7 +315,7 @@ function tray3dAction(ed) {
     const wrap = h('div', { style: 'max-height:72vh;overflow:auto;min-width:720px' });
     const persist = () => { doc.dirty = true; findingsChanged(); };
     const render = () => {
-      try { A = analyze(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:#c0392b' }, 'TAVA3B: ' + (err?.message || err))); return; }
+      try { A = analyze(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:var(--danger)' }, 'TAVA3B: ' + (err?.message || err))); return; }
       const S = A.summary, u = A.unitMm / 1000;
       const fit = Object.entries(S.fittings).map(([k, n]) => `${FITTING_TR[k] || k}: ${n}`).join(' · ') || '—';
       const setNum = (k, el) => { const v = num(el.value); st.settings = normSettings({ ...st.settings, [k]: v }); persist(); render(); };
@@ -327,17 +329,17 @@ function tray3dAction(ed) {
         const s = st.sel[r0.key] || {};
         const r = byKey.get(r0.key);
         const chk = h('input', { type: 'checkbox', checked: !!s.on, onchange: (e) => { (st.sel[r0.key] ||= {}).on = e.target.checked; persist(); render(); } });
-        const od = h('input', { type: 'text', value: s.od ? String(s.od) : '', placeholder: r?.cable?.od ? `≈${f1(r.cable.od)}` : 'tahmin', style: 'width:64px', onchange: (e) => { const v = num(e.target.value); const x = (st.sel[r0.key] ||= {}); if (v > 0) x.od = v; else delete x.od; persist(); render(); } });
+        const od = h('input', { type: 'text', value: s.od ? String(s.od) : '', placeholder: r?.cable?.od ? `≈${f1(r.cable.od)}` : t('tahmin'), style: 'width:64px', onchange: (e) => { const v = num(e.target.value); const x = (st.sel[r0.key] ||= {}); if (v > 0) x.od = v; else delete x.od; persist(); render(); } });
         const status = !s.on ? '' : r?.ok ? (r.failed ? t('{failed} yük bağlanamadı', { failed: r.failed }) : t('güzergâh var')) : r?.reason || '';
         return h('tr', {}, h('td', {}, chk), h('td', {}, r0.kind === 'feeder' ? t('{panel} beslemesi', { panel: r0.panel }) : `${r0.panel}/${r0.no}`), h('td', {}, r0.run.cable || '—'), h('td', {}, od),
           h('td', { style: 'text-align:right' }, f1(r0.oldL)), h('td', { style: 'text-align:right;font-weight:600' }, s.on && r?.ok ? f1(r.Lm) : ''),
-          h('td', { style: 'text-align:right' }, s.on && r?.ok ? f1(r.route.trayLength * u) : ''), h('td', { style: `font-size:11px;${s.on && !r?.ok ? 'color:#c0392b' : ''}` }, status));
+          h('td', { style: 'text-align:right' }, s.on && r?.ok ? f1(r.route.trayLength * u) : ''), h('td', { style: `font-size:11px;${s.on && !r?.ok ? 'color:var(--danger)' : ''}` }, status));
       });
       const ok = A.results.filter((r) => r.ok);
       wrap.replaceChildren(
         h('h3', {}, t('TAVA3B — 3B kablo tavası güzergâhı')),
         h('p', {}, t('Tava ağı: {segments} parça, {edges} kenar, toplam {total} m · {fit} · bağlantısız grup: {components}{v}', { segments: S.segments, edges: S.edges, total: f1(S.total * u, 1), fit, components: S.components, v: S.reducers ? t(' · boyut değişen düğüm: {reducers}', { reducers: S.reducers }) : '' })),
-        S.segments ? '' : h('p', { style: 'color:#c98a00' }, t('Çizimde tava yok: önce TAVATANIM ile çizgi / polyline nesnelerine tava etiketi verin.')),
+        S.segments ? '' : h('p', { style: 'color:var(--warn)' }, t('Çizimde tava yok: önce TAVATANIM ile çizgi / polyline nesnelerine tava etiketi verin.')),
         h('div', { class: 'prop-grid', style: 'grid-template-columns:repeat(4,minmax(120px,auto));gap:4px 10px' },
           h('label', { title: t('Güzergâh boyuna yüzde pay') }, t('Rezerv (%)')), inp('reserve'), h('label', { title: t('Her kabloya eklenen sabit boy (bağlantı payı)') }, t('Ek boy (m)')), inp('extra'),
           h('label', {}, t('İniş ölçüsü')), mode, h('label', { title: t('Bundan uzak pano / yük tavaya bağlanmaz (0: sınırsız)') }, t('En çok iniş (m)')), inp('maxDrop'),
@@ -381,10 +383,10 @@ function tray3dFillAction(ed) {
     const wrap = h('div', { style: 'max-height:72vh;overflow:auto;min-width:680px' });
     const render = () => {
       let A;
-      try { A = computeFill(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:#c0392b' }, 'TAVADOLULUK: ' + (err?.message || err))); return; }
+      try { A = computeFill(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:var(--danger)' }, 'TAVADOLULUK: ' + (err?.message || err))); return; }
       H.renderer?.requestRender?.();
       const inp = (k, scale = 100) => h('input', { type: 'text', value: String(+(st.settings[k] * scale).toFixed(2)), style: 'width:70px', onchange: (e) => { const v = num(e.target.value); st.settings = normSettings({ ...st.settings, [k]: v == null ? null : v / scale }); doc.dirty = true; findingsChanged(); render(); } });
-      const col = { ok: '#1e8449', warn: '#c98a00', over: '#c0392b' };
+      const col = { ok: 'var(--ok)', warn: 'var(--warn)', over: 'var(--danger)' };
       const rows = A.fills.map((f) => h('tr', {},
         h('td', {}, f.tray.name || '—'), h('td', {}, `${f.tray.w}×${f.tray.h}`), h('td', { style: 'text-align:right' }, String(f.edge + 1)),
         h('td', { style: 'text-align:right' }, String(f.keys.length)), h('td', { style: 'text-align:right' }, f1(f.area, 0)), h('td', { style: 'text-align:right' }, f1(f.usableArea, 0)),
@@ -397,7 +399,7 @@ function tray3dFillAction(ed) {
         h('div', { class: 'prop-grid', style: 'grid-template-columns:repeat(6,auto);gap:4px 10px;align-items:center' },
           h('label', {}, t('Uyarı eşiği (%)')), inp('fillWarn'), h('label', {}, t('Proje sınırı (%)')), inp('fillMax'), h('label', { title: t('Faydalı alan = w × h × oran') }, t('Faydalı oran')), inp('usable', 1)),
         h('p', { class: 'muted', style: 'font-size:11px' }, t('Doluluk = Σ π·d²/4 / (w · h · faydalı oran). Sınır proje girdisidir: yaygın uygulama %40–50 — şartnameye göre DOĞRULANMALI. Tavaya özel sınır TAVATANIM ile verilir.')),
-        A.results.length ? '' : h('p', { style: 'color:#c98a00' }, t('Seçili kablo yok: TAVA3B penceresinde tavadan geçecek devre / beslemeleri işaretleyin.')),
+        A.results.length ? '' : h('p', { style: 'color:var(--warn)' }, t('Seçili kablo yok: TAVA3B penceresinde tavadan geçecek devre / beslemeleri işaretleyin.')),
         h('p', {}, t('{n} kenarda kablo var · sınır aşan: {over} · uyarı: {warn}{v}', { n: A.fills.length, over, warn, v: est ? t(' · {est} kablonun çapı tahmini', { est }) : '' })),
         h('table', { class: 'tbl', style: 'width:100%;font-size:12px' },
           h('thead', {}, h('tr', {}, ...[t('Tava'), 'w×h (mm)', t('Kenar'), t('Kablo'), t('Σ alan (mm²)'), t('Faydalı (mm²)'), t('Doluluk'), t('Sınır'), ''].map((tt) => h('th', {}, tt)))),

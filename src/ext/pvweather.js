@@ -8,7 +8,8 @@ import { registerCommand, registerAction, registerMenuItem, registerFileImporter
 import { parseWeather, weatherSummary, packWeather, unpackWeather } from '../pv/weather.js';
 import { parseHorizon, manualHorizon, packHorizon, unpackHorizon, skyViewFactor } from '../pv/horizon.js';
 import { poaSeries } from '../pv/transpose.js';
-import { t } from '../i18n.js';
+import { t, fmtNum } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'pvweather';
 let fallback = null;
@@ -54,7 +55,7 @@ export const storeSize = (s = pvwStore()) => s.sets.reduce((a, x) => a + setSize
 export function storageWarning(s = pvwStore()) {
   const tot = storeSize(s);
   if (tot <= PVW_STORE_BUDGET) return null;
-  return t('İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Tarayıcı otomatik kaydı başarısız olabilir — kullanılmayan verileri silin.', { v: (tot / 1e6).toFixed(1), n: s.sets.length, v2: (PVW_STORE_BUDGET / 1e6).toFixed(1) });
+  return t('İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Tarayıcı otomatik kaydı başarısız olabilir — kullanılmayan verileri silin.', { v: fmtNum(tot / 1e6, 1), n: s.sets.length, v2: fmtNum(PVW_STORE_BUDGET / 1e6, 1) });
 }
 /** Aynı dosyanın yeniden yüklenmesini tanımak için parmak izi */
 const fingerprint = (d) => (d ? [d.source, d.meta?.file || '', d.meta?.name || '', d.n, d.stepMin, d.t0].join('|') : '');
@@ -68,10 +69,10 @@ export function addWeatherText(text, name = '', opts = {}) {
   const s = pvwStore();
   const data = packWeather(w), fp = fingerprint(data);
   let set = s.sets.find((x) => fingerprint(x.data) === fp);
-  if (set) { set.data = data; set.name = w.meta.name || name || set.id; set.added = new Date().toISOString().slice(0, 10); }
+  if (set) { set.data = data; set.name = w.meta.name || name || set.id; set.added = todayIso(); }
   else {
     const id = `iv-${(s.seq = (+s.seq || 0) + 1)}`;
-    set = { id, name: w.meta.name || name || id, data, horizon: null, added: new Date().toISOString().slice(0, 10) };
+    set = { id, name: w.meta.name || name || id, data, horizon: null, added: todayIso() };
     s.sets.push(set);
   }
   s.cur = set.id;

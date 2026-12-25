@@ -8,8 +8,8 @@ import {
   registerLispInstaller, extData, getHost, getShortCircuit, loadFlowResult, getHarmonics,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
-import { setSizingEngine } from '../panel.js';
-import { buildNetGraph } from '../netgraph.js';
+import { setSizingEngine, setPanelNet } from '../panel.js';
+import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
 import { scAnalyze, normalizeSc } from '../net/shortcircuit.js';
@@ -19,7 +19,11 @@ import {
 } from '../net/dimension.js';
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
-import { t, tOut } from '../i18n.js';
+import { commitCables } from '../autocircuit.js';
+import { labelReport } from '../routelabel.js';
+import { reportFinding } from '../rules/calcfind.js';
+import { t, tOut, getLang, getOutLang, numLocale } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 
 const KEY = 'dimension';
 let fallback = null;
@@ -79,22 +83,44 @@ function ibProvider() {
   if (!map.size) return null;
   return (pn, row) => map.get(`B:${pn.name}/${row.no}`) ?? null;
 }
-/** Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" */
+/**
+ * Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" (birden çoksa en büyüğü);
+ * etiket yalnız tek bir devrenin açıklamasıyla birebir aynıysa o devre.
+ * thd.missing(pn, row): bu devreyi ilgilendirebilecek eksik satırların adları — adı başka bir devreyi göstermeyen her eksik satır.
+ * thd.unassigned: tam girilmiş ama hiçbir devreye bağlanamayan, harmonikli HARMONIK satırları (saf doğrusal satır sayılmaz).
+ */
 function thdProvider() {
   let prof = [];
   try { prof = getHarmonics() || []; } catch { prof = []; }
   if (!prof.length) return null;
-  return (pn, row) => {
-    const k = `${pn.name}/${row.no}`;
-    const p = prof.find((x) => x.key === `circuit:${k}` || x.label === k);
-    return p && Number.isFinite(p.THDi3n) ? p.THDi3n : null;
+  const named = (x, k) => x.key === `circuit:${k}` || x.label === k;
+  const list = project()?.list || [];
+  const known = list.flatMap((p) => [...(p.circuits || []).map((c) => `${p.name}/${c.no}`), ...(p.parent ? [`${p.parent}/→${p.name}`] : [])]);
+  const byDesc = new Map(); // açıklama → devre; aynı açıklama birden çok devredeyse null
+  for (const p of list) for (const c of p.circuits || []) { const d = String(c.desc || '').trim(); if (d) byDesc.set(d, byDesc.has(d) ? null : `${p.name}/${c.no}`); }
+  const isLoad = (x) => /^load:/.test(String(x.key)); // HARMONIK penceresinin satırı
+  const via = new Map(prof.filter((x) => isLoad(x) && !known.some((k) => named(x, k))).map((x) => [x, byDesc.get(String(x.label || '').trim()) ?? null]));
+  const mine = (x, k) => named(x, k) || via.get(x) === k;
+  const thd = (pn, row) => {
+    const v = prof.filter((x) => mine(x, `${pn.name}/${row.no}`) && Number.isFinite(x.THDi3n)).map((x) => x.THDi3n);
+    return v.length ? Math.max(...v) : null;
   };
+  const gaps = prof.filter((x) => x.incomplete);
+  thd.missing = (pn, row) => gaps.filter((x) => mine(x, `${pn.name}/${row.no}`) || !known.some((k) => mine(x, k))).map((x) => x.label);
+  thd.unassigned = [...via].filter(([x, k]) => k == null && !x.incomplete && (x.THDi > 0 || x.THDi3n > 0)).map(([x]) => ({ label: String(x.label || '').trim() || '—', THDi: x.THDi, THDi3n: x.THDi3n }));
+  return thd;
+}
+/** Cetvel ile çizimdeki gücü farklı devreler */
+function powerProvider() {
+  const d = mdoc();
+  if (!d || typeof d.items !== 'object') return [];
+  try { return powerMismatches(buildNetGraph(d, project())); } catch { return []; }
 }
 function providers(st = dimState()) {
   let hasSc = false;
   try { hasSc = !!getShortCircuit(); } catch { hasSc = false; }
   const sc = hasSc ? (proj) => { try { return scProvider(proj); } catch { return null; } } : null;
-  return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(), thd: thdProvider(), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
+  return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(), thd: thdProvider(), power: powerProvider(), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
 }
 
 /** Geçerli projede boyutlandırma (uygulamadan) */
@@ -107,6 +133,7 @@ export function runDimension(over = {}) {
 }
 
 // ---------------- pano cetveli düğmesinin devri ----------------
+setPanelNet(() => mdoc()?.net ?? null); // pano denetimleri topraklama sistemini (TN / TT / IT) ağdan okur
 setSizingEngine((pn, onlyIncrease) => {
   const st = dimState();
   if (!st.dim.engine) return null; // eski yol
@@ -126,6 +153,11 @@ function syncPacks() { const p = getPack('dimension'); if (p) p.enabled = dimSta
 try { if (!getPack(PROT_PACK.id)) registerPack(PROT_PACK); } catch (err) { console.warn('Koruma kural paketi', err); }
 try { if (!getPack(DIM_PACK.id)) registerPack(DIM_PACK); } catch (err) { console.warn('Boyutlandırma kural paketi', err); }
 registerInit(() => syncPacks());
+
+/** Sonucu projeye uygular: cetvel, tali pano beslemesi ve linye etiketleri tek geri alma adımında */
+function applyToProject(R) {
+  return commitCables({ project, saveProject: () => getHost()?.saveProject?.() }, mdoc(), t('Kablo boyutlandırması'), (list) => applyDimension({ list }, R));
+}
 
 // ---------------- komutlar ----------------
 registerCommand(['BOYUTLANDIR', 'KABLOBOYUTLANDIR', 'OTOBOYUT', 'AUTOSIZE', 'CABLESIZING'], 'dimdialog');
@@ -149,13 +181,13 @@ async function exportCsv(R = null) {
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
   lisp.def('VC:BOYUT-OZET', () => summaryText(runDimension()));
-  lisp.def('VC:BOYUT-UYGULA', () => { const R = runDimension(); const n = applyDimension(project(), R).length; if (n) getHost()?.saveProject?.(); return n; });
+  lisp.def('VC:BOYUT-UYGULA', () => { return applyToProject(runDimension()).done.length; });
 });
 
 // ---------------- diyalog ----------------
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const cfg = (o) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1)}${o.Spe !== o.S ? `/${nf(o.Spe, 1)}` : ''}` : '—');
-const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: '#7c6fd0', na: 'var(--muted, #888)' };
+const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(loc), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const cfg = (o, loc) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
+const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: 'var(--unchecked)', na: 'var(--muted, #888)' };
 
 async function dialog() {
   const H = getHost();
@@ -235,9 +267,8 @@ async function dialog() {
           saveState({ dim: D, prot: PR });
           if (!R) run();
           if (!R) return;
-          const done = applyDimension(P, R);
-          H.saveProject?.();
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) : t('Değişiklik yok — tüm kesitler uygun'));
+          const { done, labels } = applyToProject(R), note = done.length && mdoc()?.order ? labelReport(mdoc(), labels) : '';
+          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));
   });
@@ -259,30 +290,34 @@ registerReportSection((D, ctx = {}) => {
     [tOut('Ölçüt 1 — aşırı yük'), `Ib ≤ In ≤ Iz, I2 ≤ 1,45·Iz (${DIM_CLAUSE.overload}); Iz = n·Iz0·kθ·kg (${DIM_CLAUSE.iz}); I2: ${DIM_CLAUSE.i2}`],
     [tOut('Ölçüt 2 — kısa devre ısıl'), tOut('I²t ≤ k²·(n·S)² ({thermal}); k: {k}; t ≥ 0,1 s: I²t = Ik²·t (TCC en geç açma), t < 0,1 s: cihaz I²t verisi (yoksa DENETLENEMEDİ)', { thermal: DIM_CLAUSE.thermal, k: DIM_CLAUSE.k })],
     [tOut('Ölçüt 3 — otomatik kesme'), tOut('Ik1 min ≥ Ia(t), t: {table411} (son devre: {v}), dağıtım TN 5 s / TT 1 s; KAK: Zs·IΔn ≤ U0, TT RA·IΔn ≤ 50 V', { table411: PROT_CLAUSE.table411, v: DISCONNECT_TIMES.map((r) => `U0 ≤ ${r.maxU0 === Infinity ? '∞' : r.maxU0} V TN ${nf(r.TN)} / TT ${nf(r.TT)} s`).join('; ') })],
-    ['Ik1 min', 'Ik1 = cmin·U0/(Zb + Zkablo), Zb = cmin·U0/Ik1min,bara; Zkablo = 1,2·L/(k·n)·(1/S + 1/S_PE)'],
+    ['Ik1 min', 'Ik1 = cmin·U0/(Zb + Zkablo), Zb = cmin·U0/Ik1min,bara; Zkablo = c·L/(k·n)·(1/S + 1/S_PE), c = 1,2 (PVC) / 1,28 (XLPE)'],
     [tOut('Ölçüt 4 — gerilim düşümü'), tOut('%e = 100·c·I·(R cosφ + X sinφ)/U; sınırlar: {v}', { v: NORM_PROFILES[st.dim.normProfile] })],
     ['PE / N', tOut('{pe}; {n}; harmonik: {annexE} ({annexE2})', { pe: DIM_CLAUSE.pe, n: DIM_CLAUSE.n, annexE: DIM_CLAUSE.annexE, annexE2: st.dim.annexE })],
-    [tOut('Sonuç'), summaryText(R)],
+    [tOut('Sonuç'), toOut(summaryText(R))],
   ], 8.2, 38);
-  const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned'].includes(i.code)) D.para(tOut('Not: {n}', { n: toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
+  const ol = getOutLang();
+  const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],
     R.rows.map((r) => {
       const c = r.criteria, iz = c.c1.iz;
       const sh = (s) => ({ ok: 'U', bad: 'Y', unchecked: 'D', na: '—' }[s] || s);
-      return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to), f(c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), governingText(r.governing)];
+      return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to, ol), f(c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), toOut(governingText(r.governing))];
     }), { pt: 7 });
   D.para(tOut('U: uygun, Y: yetersiz, D: denetlenemedi (veri yok). Kesit: n×S/S_PE (mm²).'), 7.5, { color: '0.3 0.3 0.35' });
-  // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar; en çok 40)
-  const det = R.rows.filter((r) => r.changed || !r.ok).slice(0, 40);
+  // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar)
+  const det = R.rows.filter((r) => r.changed || !r.ok);
   for (const r of det) {
-    D.para(`${r.pano}/${r.no}${r.desc ? ' — ' + r.desc : ''}: ${cfg(r.from)} → ${cfg(r.to)} mm², ${r.device}, ${r.sys.sys}${r.sys.assumed ? ' (kabul)' : ''}`, 8, { bold: true, gap: 0.6 });
-    for (const k of ['c1', 'c2', 'c3', 'c4']) for (const l of r.criteria[k].lines) D.para(`${CRITERIA[k]} [${statusText(r.criteria[k].status)}]: ${l}`, 7.2, { indent: 4, gap: 0.3 });
-    for (const n of r.notes) D.para(tOut('Not: {n}', { n }), 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
-    if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => CRITERIA[k]).join(', ') }));
+    D.para(`${r.pano}/${r.no}${r.desc ? ' — ' + r.desc : ''}: ${cfg(r.from, ol)} → ${cfg(r.to, ol)} mm², ${r.device}, ${r.sys.sys}${r.sys.assumed ? ` ${tOut('(kabul)')}` : ''}`, 8, { bold: true, gap: 0.6 });
+    for (const k of ['c1', 'c2', 'c3', 'c4']) for (const l of r.criteria[k].lines) D.para(`${toOut(CRITERIA[k])} [${toOut(statusText(r.criteria[k].status))}]: ${toOut(l)}`, 7.2, { indent: 4, gap: 0.3 });
+    for (const n of r.notes) D.para(tOut('Not: {n}', { n: toOut(n) }), 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
+    if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => toOut(CRITERIA[k])).join(', ') }));
   }
+  const unk = R.rows.filter((r) => r.ok && r.status === 'unchecked');
+  if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: denetlenemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });
-    D.table([{ t: tOut('Üst'), w: 38 }, { t: tOut('Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, s.text]), { pt: 6.8 });
+    D.table([{ t: tOut('Üst'), w: 38 }, { t: tOut('Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, toOut(s.text)]), { pt: 6.8 });
   }
 });
 void DIM_DEFAULTS;

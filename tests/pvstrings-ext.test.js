@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { memoryLibrary } from '../src/catalog.js';
 import { getPack } from '../src/rules.js';
 import { S as CAT, loadGeneric, initLibrary } from '../src/ext/catalog.js';
@@ -26,7 +26,7 @@ const textOf = (n) => (n == null ? '' : typeof n === 'string' ? n : (n.kids || [
 
 async function setup() {
   const doc = new CadDocument();
-  const project = { list: [newPanel()], cur: 0, source: { SkQ: '', Sr: '', uk: '', Pk: '', Ur: 400, c: 1.1 } };
+  const project = { list: [examplePanel()], cur: 0, source: { SkQ: '', Sr: '', uk: '', Pk: '', Ur: 400, c: 1.1 } };
   const toasts = [];
   let saves = 0;
   const ed = { doc, sel: new Set(), app: { message() {} }, run(name) { const n = registry.commands[String(name).toUpperCase()] || name; return registry.actions[n]?.(this, {}); } };

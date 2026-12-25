@@ -3,7 +3,8 @@
 //
 // Saf kısımlar (cellsToRuns, clampBox) DOM'suz sınanır; open* işlevleri tarayıcıda çalışır.
 // Biçim modeli: src/text/mtext.js, arabellek: src/text/buffer.js. Ayrıntı: docs/features/text-editor.md
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { isMod } from '../platform.js';
 import { ACI, rgbIntToHex } from '../colors.js';
 import { MTextBuffer, parseFontSpec } from './buffer.js';
@@ -61,18 +62,19 @@ const CSS = `
 .vc-mte{position:fixed;z-index:60;background:var(--bg2,#1b1f26);color:var(--fg,#e6e9ef);border:1px solid var(--accent,#2f7cf6);border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:6px;display:flex;flex-direction:column;gap:6px;min-width:320px;max-width:min(720px,calc(100vw - 16px))}
 .vc-mte-bar{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
 .vc-mte-bar button{min-width:28px;height:28px;border:1px solid var(--line,#2e3542);background:var(--bg3,#232833);border-radius:5px;cursor:pointer;padding:0 6px}
-.vc-mte-bar button.on{background:var(--accent,#2f7cf6);color:#fff}
+.vc-mte-bar button.on{background:var(--primary);color:var(--on-primary)}
 .vc-mte-bar input,.vc-mte-bar select{width:auto;padding:0 6px;font-size:12px;height:28px;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:5px}
 .vc-mte-bar .sep{width:1px;height:22px;background:var(--line,#2e3542);margin:0 3px}
 .vc-mte textarea{width:100%;min-height:90px;resize:vertical;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:6px;padding:6px;font:inherit;line-height:1.35}
 .vc-mte-prev{max-height:160px;overflow:auto;background:#fff;color:#000;border-radius:6px;padding:6px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
-.vc-mte-prev .col{display:block;border-top:1px dashed #999;margin:4px 0;font-size:10px;color:#777}
+.vc-mte-prev .col{display:block;border-top:1px dashed #999;margin:4px 0;font-size:10px;color:#666}
 .vc-mte-prev .stk{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.7em;line-height:1}
 .vc-mte-prev .stk.frac>span:first-child{border-bottom:1px solid currentColor}
 .vc-mte-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:12px}
 .vc-mte-foot label{display:flex;gap:4px;align-items:center}
+.vc-mte-foot select{height:26px;width:auto;padding:0 4px;font-size:12px;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:5px}
 .vc-mte-foot input{width:64px;height:26px;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:5px}
-.vc-dt{position:fixed;z-index:60;transform-origin:0 100%;background:rgba(20,23,28,.85);color:#ffb020;border:1px dashed #ffb020;border-radius:3px;padding:0 3px;font:inherit;outline:none;min-width:4em}
+.vc-dt{position:fixed;z-index:60;transform-origin:0 100%;background:var(--overlay);color:var(--accent2);border:1px dashed var(--accent2);border-radius:3px;padding:0 3px;font:inherit;outline:none;min-width:4em}
 `;
 let cssDone = false;
 export function ensureCss() {
@@ -118,15 +120,17 @@ const COLORS = [[null, 'ByLayer'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'
 /**
  * Yerinde MTEXT düzenleyicisi.
  * opts: { src, height, screen: [x, y] (istemci koordinatı, yazının sol üstü), pxPerUnit, baseFont, fonts: [ad],
- *         columns: { count, gutter } | null, title }
- * @returns Promise<{ text, height, columns, changed } | null>  (null: vazgeçildi)
+ *         columns: { type: 1 durağan | 2 devingen, count, gutter, width, height } | null, mask, title,
+ *         style, styles: [ad], attachmentPoint, lineSpacing, lineSpacingStyle: 1 en az | 2 tam, fields: [[kod, etiket]],
+ *         only: 'text' (MLEADER, ölçü: sütun, satır aralığı ve yaslama gösterilmez) }
+ * @returns Promise<{ text, height, columns, columnsChanged, mask, style, attachmentPoint, lineSpacing, lineSpacingStyle, changed } | null>
  */
 export function openMTextEditor(opts = {}) {
   ensureCss();
   const buf = new MTextBuffer(opts.src || '', { attachmentPoint: opts.attachmentPoint });
   const baseH = opts.height > 0 ? opts.height : 2.5;
   const basePx = Math.max(12, Math.min(28, baseH * (opts.pxPerUnit || 4)));
-  const baseFont = opts.baseFont || 'Arial';
+  const baseFont = opts.baseFont || 'Arial', only = opts.only === 'text';
   return new Promise((resolve) => {
     let done = false;
     const ta = h('textarea', { spellcheck: false, 'aria-label': t('Metin') });
@@ -163,12 +167,30 @@ export function openMTextEditor(opts = {}) {
     const al = (x, label, title) => btn(label, title, (a) => buf.paraAlign(a, buf.paraAlignAt(a) === x ? null : x), 'al-' + x);
     const bL = al('l', '⯇', t('Paragrafı sola hizala')), bC = al('c', '≡', t('Paragrafı ortala')), bR = al('r', '⯈', t('Paragrafı sağa hizala'));
     const bCol = btn('⫼', t('Sütun sonu ekle (\\N)'), (a) => { buf.insertColumnBreak(a); });
+    const list = (kind, label, title) => { const b = h('button', { type: 'button', title, onmousedown: (e) => e.preventDefault(), onclick: () => { const [x, y] = sel(); const d = buf.toggleList(x, y, kind); ta.value = buf.plain(); ta.focus(); const p = Math.max(0, x + d); ta.setSelectionRange(p, x === y ? p : Math.max(p, Math.min(ta.value.length, y + d))); refresh(); } }, label); return b; };
+    const bBul = list('•', '•≡', t('Madde imleri')), bNum = list('1.', '1.≡', t('Numaralandırma'));
+    const mask = h('input', { type: 'checkbox', style: 'width:auto', checked: !!opts.mask, title: t('Yazının arkasındaki çizimi örter') });
+    const colH = h('input', { type: 'number', min: '0', step: 'any', value: String(opts.columns?.height || 0), title: t('Sütun yüksekliği (0: yalnız sütun sonu ile geçilir)') });
+    const opt = (list, v) => list.map(([k, l]) => h('option', { value: String(k), selected: String(k) === String(v) }, l));
+    const colT = h('select', { title: t('Sütun türü') }, opt([[0, t('Sütunsuz')], [1, t('Durağan')], [2, t('Devingen')]], opts.columns ? opts.columns.type || 1 : 0));
+    const colW = h('input', { type: 'number', min: '0', step: 'any', value: String(opts.columns?.width || 0), title: t('Sütun genişliği (0: yazı kutusu genişliği)') });
+    const styleSel = h('select', { title: t('Yazı stili') }, opt((opts.styles?.length ? opts.styles : [opts.style || 'Standard']).map((n) => [n, n]), opts.style || 'Standard'));
+    const AP = [[1, t('Üst sol')], [2, t('Üst orta')], [3, t('Üst sağ')], [4, t('Orta sol')], [5, t('Tam orta')], [6, t('Orta sağ')], [7, t('Alt sol')], [8, t('Alt orta')], [9, t('Alt sağ')]];
+    const apSel = h('select', { title: t('Yazı yaslaması') }, opt(AP, opts.attachmentPoint || 1));
+    const ls = h('input', { type: 'number', min: '0.25', max: '4', step: 'any', value: String(opts.lineSpacing || 1), title: t('Satır aralığı çarpanı (0,25–4)') });
+    const lsT = h('select', { title: t('Satır aralığı türü') }, opt([[1, t('En az')], [2, t('Tam')]], opts.lineSpacingStyle === 2 ? 2 : 1));
+    colT.value = String(opts.columns ? opts.columns.type || 1 : 0); styleSel.value = opts.style || 'Standard'; apSel.value = String(opts.attachmentPoint || 1); lsT.value = opts.lineSpacingStyle === 2 ? '2' : '1';
+    const caseSel = h('select', { title: t('Harf düzeni (seçim; seçim yoksa bütün metin)') }, opt([['', 'Aa'], ['upper', t('BÜYÜK HARF')], ['lower', t('küçük harf')], ['title', t('Başlık Biçimi')], ['sentence', t('Cümle biçimi')], ['toggle', t('Tersine çevir')]], ''));
+    caseSel.addEventListener('change', () => { const [a, b] = lastSel, m = caseSel.value; caseSel.value = ''; if (!m) return; buf.setPlain(ta.value); buf.changeCase(a, b, m, numLocale()); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a, b); refresh(); });
+    const insert = (s) => { const [a, b] = lastSel; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); };
+    const fldSel = opts.fields?.length ? h('select', { title: t('Alan ekle (kapanınca değeri hesaplanır)') }, opt([['', t('Alan')], ...opts.fields], '')) : null;
+    fldSel?.addEventListener('change', () => { const s = fldSel.value; fldSel.value = ''; if (s) insert(s); });
     const sym = h('select', { title: t('Simge ekle') }, h('option', { value: '' }, t('Simge')), ...['Ø', '°', '±', '≈', '≤', '≥', '²', '³', 'Ω', 'µ', '∆', '√'].map((s) => h('option', { value: s }, s)));
     sym.addEventListener('change', () => { const [a, b] = lastSel; const s = sym.value; sym.value = ''; if (!s) return; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); });
-    const info = h('span', { class: 'muted', style: 'font-size:11px;opacity:.8' });
+    const info = h('span', { class: 'muted', style: 'font-size:11px' });
     const msg = (s) => { info.textContent = s; };
     const sep = () => h('span', { class: 'sep' });
-    const bar = h('div', { class: 'vc-mte-bar' }, bB, bI, bU, bO, bK, sep(), fontIn, fontList, hIn, colSel, sep(), bStack, bUnstack, sep(), bL, bC, bR, sep(), bCol, sym);
+    const bar = h('div', { class: 'vc-mte-bar' }, bB, bI, bU, bO, bK, sep(), fontIn, fontList, hIn, colSel, sep(), bStack, bUnstack, sep(), bL, bC, bR, sep(), bBul, bNum, only ? null : bCol, sym, caseSel, fldSel);
     let lastSel = [0, 0];
     const syncBar = () => {
       const [a, b] = sel(); lastSel = [a, b];
@@ -187,20 +209,27 @@ export function openMTextEditor(opts = {}) {
     const hgt = h('input', { type: 'number', step: 'any', min: '0', value: String(baseH) });
     const cc = h('input', { type: 'number', min: '1', max: '20', step: '1', value: String(opts.columns?.count || 1), title: t('Sütun sayısı (1: sütunsuz)') });
     const cg = h('input', { type: 'number', min: '0', step: 'any', value: String(opts.columns?.gutter ?? +(baseH * 1.25).toFixed(3)), title: t('Sütun aralığı') });
+    const state = () => {
+      const count = Math.max(1, Math.round(+cc.value || 1)), type = +colT.value || (count > 1 ? 1 : 0);
+      const columns = type && (type === 2 || count > 1) ? { type, count, gutter: Math.max(0, sayi(cg.value) ?? opts.columns?.gutter ?? +(baseH * 1.25).toFixed(3)), ...(+colW.value > 0 ? { width: +colW.value } : {}), ...(+colH.value > 0 ? { height: +colH.value } : {}) } : null;
+      const sp = +ls.value;
+      return { columns, mask: !!mask.checked, style: styleSel.value, attachmentPoint: +apSel.value, lineSpacing: sp >= 0.25 && sp <= 4 ? sp : 1, lineSpacingStyle: +lsT.value };
+    };
+    const st0 = state();
+    cc.addEventListener('change', () => { if (+cc.value > 1 && colT.value === '0') colT.value = '1'; });
+    colT.addEventListener('change', () => { if (colT.value === '0') cc.value = '1'; else if (colT.value === '1' && !(+cc.value > 1)) cc.value = '2'; });
     const finish = (ok) => {
       if (done) return; done = true;
       document.removeEventListener('pointerdown', outside, true);
       box.remove();
       if (!ok) { resolve(null); return; }
       buf.setPlain(ta.value);
-      const count = Math.max(1, Math.round(+cc.value || 1));
-      const columns = count > 1 ? { count, gutter: Math.max(0, +cg.value || 0) } : null;
       const height = +hgt.value > 0 ? +hgt.value : baseH;
-      const text = buf.toMText();
-      resolve({ text, height, columns, changed: text !== (opts.src || '') || height !== baseH || JSON.stringify(columns) !== JSON.stringify(opts.columns?.count > 1 ? { count: opts.columns.count, gutter: opts.columns.gutter } : null) });
+      const text = buf.toMText(), now = state(), columnsChanged = JSON.stringify(now.columns) !== JSON.stringify(st0.columns);
+      resolve({ text, height, ...now, columnsChanged, changed: text !== (opts.src || '') || height !== baseH || JSON.stringify(now) !== JSON.stringify(st0) });
     };
     const foot = h('div', { class: 'vc-mte-foot' },
-      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('label', {}, t('Yükseklik'), hgt), h('label', {}, t('Sütun'), cc), h('label', {}, t('Aralık'), cg)),
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('label', {}, t('Stil'), styleSel), h('label', {}, t('Yükseklik'), hgt), ...(only ? [] : [h('label', {}, t('Sütun'), colT, cc), h('label', {}, t('Aralık'), cg), h('label', {}, t('Sütun genişliği'), colW), h('label', {}, t('Sütun yüksekliği'), colH), h('label', {}, t('Yaslama'), apSel), h('label', {}, t('Satır aralığı'), ls, lsT)]), h('label', {}, mask, t('Zemin maskesi'))),
       info,
       h('div', { style: 'display:flex;gap:6px' },
         h('button', { type: 'button', class: 'btn', onclick: () => finish(false) }, t('İptal')),
@@ -211,6 +240,12 @@ export function openMTextEditor(opts = {}) {
     box.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); return; }
       if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); e.stopPropagation(); finish(true); return; }
+      if (e.target === ta && e.key === 'Tab' && !isMod(e) && !e.altKey && !e.shiftKey) { // sekme durağı (AutoCAD); odağı ilerletmek için Shift+Tab
+        e.preventDefault(); const [x, y] = sel(); ta.value = `${ta.value.slice(0, x)}\t${ta.value.slice(y)}`; ta.setSelectionRange(x + 1, x + 1); buf.setPlain(ta.value); refresh();
+      } else if (e.target === ta && e.key === 'Enter' && !e.shiftKey && !isMod(e)) {
+        const [x, y] = sel(); buf.setPlain(ta.value); const p = x === y ? buf.listEnter(x) : null;
+        if (p != null) { e.preventDefault(); ta.value = buf.plain(); ta.setSelectionRange(p, p); refresh(); }
+      }
       if (isMod(e) && !e.altKey && e.target === ta) {
         const k = e.key.toLowerCase();
         if (k === 'b') { e.preventDefault(); keepSel((a, b) => buf.toggleFontFlag(a, b, 'b', baseFont))(); }

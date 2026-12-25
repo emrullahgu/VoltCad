@@ -172,7 +172,7 @@ sözleşmesi).
 ## Kabuller ve sınırlar
 
 - SWEEP yaklaşık bir çokgen-zincir süpürmesidir; B-rep değildir, kesin SWEEP OCCT'ye bırakılmıştır (Dalga 4+). Yay ve spline
-  örneklenir. Spline yolunda Z yok sayılır (düzlemsel).
+  örneklenir. Spline yolunda Z de örneklenir. Açık sonuçta ilgili profil korunur.
 - Dar bükümde katı kendini kesebilir; yalnız uyarı verilir, onarılmaz.
 - Tava ağı yalnız model alanındaki etiketli nesnelerden kurulur. Blok içindeki tava parçaları ağa girmez (3B'de çizilir).
 - Kablo doğrudan en yakın tavaya iner. Engel, duvar ve geçit modellenmez. Tava kapasitesi güzergâh seçimini etkilemez

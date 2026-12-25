@@ -12,7 +12,7 @@
 //   SCHEMCHECK, SEMADENETIM             bulgular → MESAJLAR (paket "schemnet")
 // Raporlar (src/reports.js kaynakları): terminals (klemens planı), cables (kablo listesi), cablecores (damar planı), wires (tel listesi).
 import {
-  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, registerXdataField, registerReportSource, getHost,
+  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, registerXdataField, registerReportSource, registerTxHook, getHost,
 } from '../ext-api.js';
 import { registerPack } from '../rules.js';
 import {
@@ -20,15 +20,19 @@ import {
   POT_TYPES, POT_TYPE_KEYS, COLORS, normColor,
 } from '../schemnet.js';
 import { collectStrips, terminalRows, stripSummary, planTerminalNumbers, terminalAttrChanges, TERMINAL_KINDS, GENDER_TR } from '../terminals.js';
-import { collectCables, cableUsage, autoAssign, wireCableChanges, ensureCableBlock, cableDefEntity, coresText } from '../cables.js';
+import { collectCables, cableUsage, autoAssign, wireCableChanges, ensureCableBlock, cableDefEntity, coresText, lengthInput } from '../cables.js';
 import { planWireNumbers, wireNumberChanges, normalizeOptions, SCHEMES, WNO_LAYER, defaultHeight } from '../wirenum.js';
 import { schemModel, schemRows, SCHEMNET_PACK, setCatalogLookup } from '../schemrules.js';
 import { setAttr, pinChanges, symbolSize } from '../devices.js';
 import { commitAcross } from '../multicommit.js';
+import { schemBomRows, plcBomRows } from '../schembom.js';
+import { labelFollowChanges } from '../wirelabels.js';
+import { setBomProvider } from '../reports.js';
 import { newUid } from '../uid.js';
 import { newId } from '../editor.js';
 import { lookup as catalogLookup } from './catalog.js';
 import { t, tn, tOut, parseNum } from '../i18n.js';
+import { sayi } from '../karar.js';
 
 // ---------------------------------------------------------------- kalıcılık, kurallar, raporlar (DOM'suz)
 
@@ -75,6 +79,17 @@ const rowsFor = (ctx) => {
   return rowCache.get(key);
 };
 const F = (list) => list.map(([key, label]) => ({ key, label }));
+// Malzeme listesi: klemens, fiş ve kablolar (sembol cihazlarının yanında; src/reports.js "bom")
+setBomProvider((ctx, form) => [...schemBomRows(schemModel(ctx.doc, { lookup }), form?.options || {}), ...plcBomRows(ctx.doc.vcPlc, form?.options || {})]);
+// Tel numarası etiketleri teli izler (taşıma, silme, kopyalama, bölme) — aynı geri alma adımında
+registerTxHook({
+  after: (doc, changes) => {
+    const md = getHost()?.modelDoc;
+    if (!md) return undefined;
+    const ch = labelFollowChanges(doc, changes, { match: layerMatcher(settingsOf(md).wireLayers), newId });
+    return ch.length ? ch : undefined;
+  },
+});
 registerReportSource('terminals', {
   get label() { return tOut('Klemens planı'); }, rows: (ctx) => rowsFor(ctx).terminals,
   get fields() { return F([['strip', tOut('Klemens dizisi')], ['no', tOut('Klemens')], ['level', tOut('Seviye')], ['kind', tOut('Tür')], ['bridge', tOut('Köprü')], ['inner', tOut('İç bağlantı')], ['outer', tOut('Dış bağlantı')], ['cable', tOut('Kablo')], ['core', tOut('Damar')], ['potential', tOut('Potansiyel')], ['plug', tOut('Fiş')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
@@ -199,7 +214,7 @@ export function assignCable(o, H = getHost()) {
   const cur = o.cable ? (M.idx.resolve(o.cable.uid) || M.idx.resolve(o.cable.full) || M.idx.resolve(o.cable.dt) || o.cable) : null;
   let cable = cur, ref;
   if (!cable) {
-    const spec = o.spec || {};
+    const spec = { ...o.spec, length: lengthInput(o.spec?.length) };
     if (!String(spec.dt || '').trim()) throw new Error(t('Kablo DT\'si gerekli (ör. -W1)'));
     ensureCableBlock(H.doc);
     const xs = ws.map((w) => wireMid(w.pts));
@@ -368,7 +383,7 @@ async function termDialog() {
       h('p', { class: 'muted' }, t('{n} dizi · {n2} klemens · seçili {n3}', { n: strips.length, n2: strips.reduce((s, x) => s + x.terminals.length, 0), n3: selFns.length })),
       h('div', { class: 'row', style: 'gap:6px;align-items:center' }, t('Dizi'), pick), box,
       h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:6px' }, t('Numarala: başlangıç'), start, h('label', { class: 'row', style: 'gap:4px' }, missing, t('yalnız boşlar')),
-        h('button', { class: 'btn', type: 'button', disabled: !strips.length, onclick: () => { resolve({ act: 'num', strip: +pick.value, start: +start.value, mode: missing.checked ? 'missing' : 'all' }); close(); } }, t('Diziyi numarala'))),
+        h('button', { class: 'btn', type: 'button', disabled: !strips.length, onclick: () => { if (sayi(start.value) == null) { H.toast(t('Başlangıç numarasını girin (0 yazılabilir)'), true); return; } resolve({ act: 'num', strip: +pick.value, start: +start.value, mode: missing.checked ? 'missing' : 'all' }); close(); } }, t('Diziyi numarala'))),
       h('h3', {}, t('Seçili klemenslere uygula ({n})', { n: selFns.length })),
       h('p', { class: 'muted' }, t('Boş alan değiştirilmez; "-" yazılırsa öznitelik silinir. Köprü: aynı dizide aynı değer = köprülü.')),
       h('div', { class: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap' }, 'DT', dt, t('Seviye'), level, t('Köprü'), bridge, t('Tür'), kind, plug, t('Pin sayısı'), pins,
@@ -430,6 +445,7 @@ async function cableDialog() {
         h('button', { class: 'btn', type: 'button', disabled: !ws.some((w) => w.data?.cable), onclick: () => { resolve({ act: 'remove' }); close(); } }, t('Atamayı kaldır')),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', disabled: !ws.length, onclick: () => {
+          if (target.value === 'new') { try { lengthInput(len.value); } catch (err) { H.toast(err.message, true); len.focus?.(); return; } }
           resolve(target.value === 'new' ? { act: 'assign', spec: { dt: dt.value.trim(), type: type.value.trim(), partId: part.value.trim(), length: len.value.trim(), cores: cores.value.trim(), shield: shield.checked } } : { act: 'assign', cable: M.cables[+target.value] });
           close();
         } }, t('Ata'))));
@@ -461,6 +477,7 @@ async function wireNumDialog() {
     const read = () => ({ scheme: scheme.value, format: fmt.value.trim(), unnamed: unnamed.value.trim(), start: +start.value, keep: keep.checked, place: place.value, height: +height.value || 0 });
     const upd = () => {
       fmt.placeholder = SCHEMES[scheme.value].format;
+      if (sayi(start.value) == null) { preview.replaceChildren(h('div', { style: 'color:var(--warn,#c80)' }, t('Başlangıç numarasını girin (0 yazılabilir)'))); return; }
       const plan = planWireNumbers(sn, read());
       const list = [...plan.numbers].filter(([s]) => s.wires.length).slice(0, 60);
       preview.replaceChildren(...(plan.warnings || []).map((tt) => h('div', { style: 'color:var(--warn,#c80)' }, t('Uyarı: {msg}', { msg: tt }))),
@@ -477,7 +494,7 @@ async function wireNumDialog() {
       preview,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ ...read(), selection: onlySel.checked }); close(); } }, t('Numarala'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (sayi(start.value) == null) { H.toast(t('Başlangıç numarasını girin (0 yazılabilir)'), true); return; } resolve({ ...read(), selection: onlySel.checked }); close(); } }, t('Numarala'))));
   });
   if (!res) return;
   const r = runWireNumbering(res);

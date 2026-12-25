@@ -145,8 +145,8 @@ test('PDF: eğiklik Tm matrisinde, PSLTSCALE pafta penceresinde, gömülü GAS y
   doc.addEntities('y', [{ type: 'TEXT', layer: '0', text: 'EGIK', startPoint: { x: 10, y: 10 }, textHeight: 5, rotation: 0, xScale: 0.8, obliqueAngle: 15 * D2R }]);
   const base = { paper: 'A3', landscape: true, scaleN: 1, margin: 0, noFrame: true, mono: true, lineMm: 0.2, useLw: false, title: null };
   const raw = await pdfRaw(doc, { ...base, window: [0, 0, 420, 297] });
-  // Tm = [cos·wf, sin·wf, cos·tan(15°) − sin, sin·tan(15°) + cos] = [0.8, 0, 0.268, 1]
-  assert.match(raw, /BT 0\.8 0 0\.268 1 [\d.]+ [\d.]+ Tm/);
+  // Tm = [cos·wf, sin·wf, cos·tan(15°) − sin, sin·tan(15°) + cos] = [0.8, 0, 0.26795, 1]
+  assert.match(raw, /BT 0\.8 0 0\.26795 1 [\d.]+ [\d.]+ Tm/);
 
   const md = new CadDocument(); md.units = 4; md.ltscale = 10;
   md.ltypes.set('DASHED2', { name: 'DASHED2', pattern: [0.5, -0.25], total: 0.75 });

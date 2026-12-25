@@ -23,6 +23,9 @@ import { compute, costState, refreshCostView } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
 import { state as reportsState } from './reports.js';
 import { t, tOut } from '../i18n.js';
+import { girilen } from '../karar.js';
+import { itemOut, todayIso } from '../i18nout.js';
+import { DocxDoc, DOCX_MIME } from '../docx.js';
 
 const KEY = 'budget';
 
@@ -95,7 +98,7 @@ export function makeSpec(id = null, { spec = null, form = null } = {}) {
   const res = buildSpec({
     lines: cost.lines, state: st, spec: tpl.spec, links: catalogLinks(P.list || [], modelInserts(), P.source || null, lookup),
     lookup, records,
-    meta: { project: baseName(H), date: new Date().toLocaleDateString('tr-TR'), author: st2.author || '', title: tpl.form?.title || '', currency: st.currency },
+    meta: { project: baseName(H), date: todayIso(), author: st2.author || '', title: tpl.form?.title || '', currency: st.currency },
   });
   res.form = tpl.form || null;
   return res;
@@ -120,8 +123,9 @@ registerReportSource(SPEC_SOURCE, {
 });
 
 // ---------------- çıktılar ----------------
-async function saveSpecPdf(res) {
+async function saveSpecPdf(res, word = false) {
   const H = getHost();
+  if (word) { await H.saveBlob(`${baseName(H)}_sartname.docx`, new Blob([await specPdf(res, { Doc: DocxDoc })], { type: DOCX_MIME }), DOCX_MIME, [{ name: t('Word belgesi'), extensions: ['docx'] }]); return; }
   const bytes = await specPdf(res);
   await H.saveBlob(`${baseName(H)}_sartname.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
 }
@@ -132,7 +136,7 @@ async function saveSpecText(res) {
 async function saveSpecXlsx(res) {
   const H = getHost();
   const bytes = writeXlsx([{ name: tOut('Şartname'), rows: specTableRows(res), freeze: true, autoFilter: true, widths: [8, 14, 30, 34, 10, 8, 24, 10, 50, 90, 16, 50] },
-    { name: tOut('Uyarılar'), rows: [[tOut('Madde'), tOut('Kalem'), tOut('Uyarı')], ...res.warnings.map((w) => [w.no, w.item, w.text])] }], { title: res.title });
+    { name: tOut('Uyarılar'), rows: [[tOut('Madde'), tOut('Kalem'), tOut('Uyarı')], ...res.warnings.map((w) => [w.no, itemOut(w), w.text])] }], { title: res.title });
   await H.saveBlob(`${baseName(H)}_sartname.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
 }
 /** Seçili şablonu rapor yöneticisine (RAPORLAR) projeye özel şablon olarak ekler ve seçer */
@@ -173,7 +177,7 @@ export async function specFlow() {
       const c = res.counts;
       sum.replaceChildren(h('p', {}, t('{items} kalem · {mapped} pozlu ({complete} tam) · {unmapped} poz eşlenmemiş · {missing} poz listede yok · {nocatalog} katalogsuz · katalog: {linked} bağlı, {guessed} tahmin{v}', { items: c.items, mapped: c.mapped, complete: c.complete, unmapped: c.unmapped, missing: c.missing, nocatalog: c.nocatalog, linked: c.linked, guessed: c.guessed, v: c.skipped ? t(' · {skipped} hariç', { skipped: c.skipped }) : '' })));
       warnBox.replaceChildren(...res.warnings.slice(0, 80).map((w) => h('div', { class: 'note', style: 'margin-top:2px' }, `${w.no}: ${w.text}`)),
-        res.warnings.length > 80 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: res.warnings.length - 80 })) : null);
+        res.warnings.length > 80 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: res.warnings.length - 80 })) : '');
       prev.textContent = specText(res).split('\n').slice(0, 120).join('\n');
     };
     const loadTpl = () => guard(async () => {
@@ -196,6 +200,7 @@ export async function specFlow() {
         h('button', { class: 'btn', type: 'button', onclick: () => guard(() => { const id = addToReports(); H.toast(t('"{id}" rapor yöneticisine eklendi (RAPORLAR)', { id })); }, t('Rapor')) }, t('Rapor kitabına ekle')),
         h('button', { class: 'btn', type: 'button', onclick: () => guard(() => saveSpecXlsx(res), 'XLSX') }, 'XLSX'),
         h('button', { class: 'btn', type: 'button', onclick: () => guard(() => saveSpecText(res), t('Metin')) }, t('Metin')),
+        h('button', { class: 'btn', type: 'button', onclick: () => guard(() => saveSpecPdf(res, true), 'Word') }, 'Word'),
         h('button', { class: 'btn primary', type: 'button', onclick: () => guard(() => saveSpecPdf(res), 'PDF') }, 'PDF'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(res); close(); } }, t('Kapat'))));
     draw();
@@ -312,7 +317,9 @@ function wizard(H, f, src, sheets, st) {
     const dec = h('select', { onchange: (e) => { cfg.decimal = e.target.value || null; run(); } },
       h('option', { value: '' }, t('kendiliğinden')), h('option', { value: ',' }, t('1.234,56 (virgül)')), h('option', { value: '.' }, t('1,234.56 (nokta)')));
     const hdr = h('input', { type: 'number', min: '0', style: 'width:5em', title: t('Başlık satırı (1\'den; 0: başlık yok)'), onchange: (e) => {
-      const n = Math.min(sheets[si].rows.length, Math.max(0, Math.round(+e.target.value || 0)));
+      const v = girilen(e.target, cfg.headerRow + 1, H.toast);
+      if (v == null) return;
+      const n = Math.min(sheets[si].rows.length, Math.max(0, Math.round(v)));
       cfg = { ...suggestMapping(sheets[si].rows, { headerRow: n - 1 }), decimal: cfg.decimal, remembered: false, sig: cfg.sig };
       draw();
     } });
@@ -325,7 +332,7 @@ function wizard(H, f, src, sheets, st) {
       sum.replaceChildren(
         parsed.errors.length ? h('p', { style: 'color:var(--danger)' }, parsed.errors.join('; ')) : h('p', {}, t('{n} poz okunacak{v}{v2}', { n, v: cfg.remembered ? t(' (hatırlanan eşleme)') : '', v2: sheets[si].info ? ` — ${sheets[si].info}` : '' })),
         ...parsed.warnings.slice(0, 12).map((tv) => h('div', { class: 'note' }, tv)),
-        parsed.warnings.length > 12 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: parsed.warnings.length - 12 })) : null);
+        parsed.warnings.length > 12 ? h('div', { class: 'note' }, t('… {v} uyarı daha', { v: parsed.warnings.length - 12 })) : '');
     };
     const draw = () => {
       const s = sheets[si];

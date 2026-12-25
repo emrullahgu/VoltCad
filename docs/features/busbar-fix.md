@@ -15,7 +15,7 @@ değişmedi (BARAKUVVET, BARAKANALI, YANGINDAYANIM).
 ## Bağıntılar
 
 - Bara kanalı besleme empedansı (20 °C, en büyük akım): R = R′20·L, X = X′·L (R′, X′ mΩ/m).
-- Faz-PE döngüsü (sıcak iletken, `cableLoopZ` ile aynı kabul): R = 1,2·(R′20 + R′pe)·L, X = 2·X′·L; R′pe yoksa R′20.
+- Faz-PE döngüsü (sıcak iletken, `cableLoopZ` ile aynı kabul): R = 1,2·(R′20 + R′pe)·L, X = 2·X′·L; R′pe yoksa R′20. (Kabloda katsayı yalıtıma göredir: PVC 1,2, XLPE/EPR 1,28.)
 - γ = λ1²/(2π); λ1 simetrik modun öz değeri (IEC 60865-1 madde 5.4.5, eş. 12; Tablo 3 mesnet türleri).
 
 ## Sınırlar

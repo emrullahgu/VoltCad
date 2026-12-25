@@ -5,8 +5,9 @@
 // Bulge (DXF grup kodu 42): b = tan(θ/4); θ, i. köşeden (i+1). köşeye giden parçanın işaretli kapsam açısıdır
 // (+: saat yönü tersi). Kiriş c, sehim (sagitta) s = b·c/2, yarıçap r = c / (2·sin(θ/2)).
 
+import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
-import { mleaderGrips as mlGrips, moveMLeaderGrip, isNativeML } from './mleader.js'; // d3b/annot
+import { mleaderGrips as mlGrips, moveMLeaderGrip, isNativeML, canNativize, nativizeMLeader } from './mleader.js'; // d3b/annot
 
 const TAU = Math.PI * 2;
 const TINY = 1e-12;
@@ -78,9 +79,10 @@ export function polyArea(e) {
   const v = e.vertices || [], n = v.length;
   if (n < 2) return 0;
   let A = 0;
+  const ox = v[0].x, oy = v[0].y; // ilk köşeye göre: harita koordinatında çarpımlar basamak yitirmez
   for (let i = 0; i < n; i++) {
     const p = v[i], q = v[(i + 1) % n];
-    A += (p.x * q.y - q.x * p.y) / 2;
+    A += ((p.x - ox) * (q.y - oy) - (q.x - ox) * (p.y - oy)) / 2;
     const g = arcOf(p, q, +p.bulge || 0);
     if (g) A += (g.r * g.r / 2) * (g.theta - Math.sin(g.theta));
   }
@@ -262,16 +264,17 @@ export function gripModeMatrix(mode, base, p, opts = {}) {
 /** Tek tutamaçla esnetme (editor.applyGrip ile aynı kurallar; 'move' tutamacı için false — çağıran öteler).
  *  p dünya koordinatıdır; aynalı (extrusion z<0) varlıkta x işareti burada çevrilir. */
 export function stretchGripEntity(e, k, p) {
+  if (isTiltedOcs(e)) { const V = ocsInverse(ocsMatrix(e)), n = e.extrusionDirection; if (!V) return false; e.extrusionDirection = { x: 0, y: 0, z: 1 }; try { return stretchGripEntity(e, k, ocsApply(V, p)); } finally { e.extrusionDirection = n; } }
   const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
   if (k === 'start' && e.startPoint) { e.startPoint.x = p[0]; e.startPoint.y = p[1]; return true; }
   if (k === 'end' && e.endPoint) { e.endPoint.x = p[0]; e.endPoint.y = p[1]; return true; }
   if (k === 'radius' && e.center) { const r = Math.hypot(p[0] - e.center.x * flip, p[1] - e.center.y); if (!(r > 0)) return false; e.radius = r; return true; }
   if (/^m\d+$/.test(k)) return stretchPolyGrip(e, k, [p[0] * flip, p[1]]);
-  if (/^ml[vlt]/.test(k) && isNativeML(e)) return moveMLeaderGrip(e, k, p); // d3b/annot: yerel MLEADER
+  if (/^ml[vlt]/.test(k) && nativizeMLeader(e)) return moveMLeaderGrip(e, k, p); // d3b/annot: yerel MLEADER
   if (/^v\d+$/.test(k)) { const v = e.vertices?.[+k.slice(1)]; if (!v) return false; v.x = p[0] * flip; v.y = p[1]; return true; }
   return false;
 }
 
 // ---- d3b/annot: yerel MLEADER tutamaçları (kılavuz köşeleri, iniş noktası, içerik; mantık src/mleader.js) ----
 /** Yerel MLEADER tutamaçları (editor.gripsOf biçiminde); yerel değilse boş */
-export function mleaderGrips(id, e) { return isNativeML(e) ? mlGrips(e).map((g) => ({ id, ...g })) : []; }
+export function mleaderGrips(id, e) { return isNativeML(e) || (canNativize(e) && !e._xf) ? mlGrips(e).map((g) => ({ id, ...g })) : []; }

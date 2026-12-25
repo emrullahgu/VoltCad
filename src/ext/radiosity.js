@@ -11,6 +11,7 @@
 // ayarlar extData('radiosity').params. "Çizime yaz" özet yazıları E-AYD-HESAP katmanına (DXF'e gider) eklenir.
 // Bayatlama: oda (geometri, ρ, açıklık, engel) parmak izi ve armatür imzası (konum, duruş, tip); yalnız akı çarpanları aynı
 // oranda değişmişse (ör. MF) sonuç ölçeklenir, aksi hâlde çözüm kullanılmaz ("bayat").
+import { insXY } from '../ocs.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerIndirectSource, registerUgrBackground, registerLightReportPart,
   registerReportSection, getHost, extData, getRooms, getSysvar,
@@ -141,7 +142,9 @@ function hostInsert(doc, inst) {
   let best = null, ba = Infinity;
   for (const it of doc.items.values()) {
     const e = it.e;
-    if (e?.type === 'INSERT' && e.insertionPoint && Math.abs(e.insertionPoint.x - inst.dx) < 1e-6 && Math.abs(e.insertionPoint.y - inst.dy) < 1e-6) return e;
+    if (e?.type !== 'INSERT' || !e.insertionPoint) continue;
+    const [x, y] = insXY(e);
+    if (Math.abs(x - inst.dx) < 1e-6 && Math.abs(y - inst.dy) < 1e-6) return e;
   }
   for (const it of doc.items.values()) {
     const e = it.e, b = it.bbox;
@@ -155,7 +158,7 @@ function hostInsert(doc, inst) {
 
 /** Sahneyi kontrol gruplarına böler (armatürün _lgrp grubu, yoksa PANO/DEVRE öznitelikleri; yoksa "Devresiz") */
 export function groupScene(doc, scene, { byGroup = true } = {}) {
-  if (!byGroup) return [{ id: 'all', name: 'Tümü', scene }];
+  if (!byGroup) return [{ id: 'all', name: t('Tümü'), scene }];
   const parts = new Map();
   const tags = [];
   for (const L of scene) {
@@ -181,7 +184,7 @@ export async function solveRoomAsync(doc, room, scene, { params = store().params
   const inRoom = scene.filter((L) => inRoomPlan(room.ring, L.x, L.y));
   const groups = groupScene(doc, inRoom, { byGroup: params.groups !== false });
   const opts = { maxSize: num(params.maxSize, 0), eps: Math.min(0.1, Math.max(1e-6, num(params.eps, RADIOSITY_DEFAULTS.eps))), rays: Math.max(16, Math.round(num(params.rays, 256))), bvh: getSysvar('RADBVH', 0) ? 'shared' : 'own' };
-  const job = getSolver().solve(room, groups.length ? groups : [{ id: 'all', name: 'Tümü', scene: [] }], opts, { onProgress });
+  const job = getSolver().solve(room, groups.length ? groups : [{ id: 'all', name: t('Tümü'), scene: [] }], opts, { onProgress });
   onJob?.(job);
   const sol = await job.promise;
   sol.roomFp = roomFingerprint(room);
@@ -284,7 +287,7 @@ registerReportSection((D, ctx) => {
     }
   }
   D.table([{ t: tOut('Oda'), w: 18 }, { t: tOut('Yüzey'), w: 18 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'ρ', w: 7, align: 'right' }, { t: 'Edir lx', w: 10, align: 'right' },
-    { t: 'Eind lx', w: 10, align: 'right' }, { t: 'E lx', w: 10, align: 'right' }, { t: 'L cd/m²', w: 10, align: 'right' }], rows.slice(0, 400), { pt: 7.5 });
+    { t: 'Eind lx', w: 10, align: 'right' }, { t: 'E lx', w: 10, align: 'right' }, { t: 'L cd/m²', w: 10, align: 'right' }], rows, { pt: 7.5 });
   D.para(tOut('Kabuller: {text}', { text: ASSUME.map((a) => tOut(a)).join(' ') }), 8.5, { color: '0.3 0.3 0.35' });
 });
 

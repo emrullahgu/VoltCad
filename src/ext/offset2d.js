@@ -42,6 +42,7 @@ export function offsetTool(ed) {
   const S = offsetSettings;
   const msg = (s, err = false) => ed.app.message?.(s, err);
   const tt = {
+    picking: () => tt.phase === 'pick', // r6: nesne seçerken yakalama yok
     phase: 'dist', // 'dist' | 'dist2' | 'erase' | 'layer' | 'pick' | 'side'
     d: null,       // sayısal mesafe (Noktadan geçende null)
     p1: null,      // iki noktayla mesafe: ilk nokta
@@ -137,7 +138,7 @@ export function offsetTool(ed) {
       case 'dist2': return prompt(ed, tt, t('İkinci noktayı belirtin'), { title: t('ÖTELE') });
       case 'erase': return prompt(ed, tt, t('Öteledikten sonra kaynak nesne silinsin mi?'), { title: t('ÖTELE'), keywords: kw, default: S.erase ? 'yes' : 'no', inputKind: 'keyword' });
       case 'layer': return prompt(ed, tt, t('Ötelenen nesnelerin katman seçeneğini girin'), { title: t('ÖTELE'), keywords: kw, or: false, default: S.layer === 'current' ? 'current' : 'source', inputKind: 'keyword' });
-      case 'pick': return prompt(ed, tt, t('Ötelenecek nesneyi seçin'), { title: t('ÖTELE ({v})', { v: distText() }), keywords: kw, default: 'exit' });
+      case 'pick': return prompt(ed, tt, t('Ötelenecek nesneyi seçin'), { title: t('ÖTELE ({v})', { v: distText() }), keywords: kw, default: 'exit', inputKind: 'pick' });
       default: {
         const what = S.through ? t('Geçiş noktasını belirtin') : t('Ötelenecek tarafta bir nokta belirtin');
         return prompt(ed, tt, what, { title: t('ÖTELE ({v}{v2})', { v: distText(), v2: tt.multiple ? t(', Çoklu') : '' }), keywords: kw, ...(tt.multiple ? { defaultText: t('sonraki nesne') } : { default: 'exit' }) });
@@ -150,7 +151,7 @@ export function offsetTool(ed) {
     const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => OFFSET_TYPES.includes(it.e.type));
     if (id == null) {
       const any = ed.hitTest(p[0], p[1], ed.tol(8));
-      if (any != null) msg(t('{v} ötelenemez (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE desteklenir)', { v: ed.doc.items.get(any).e.type }), true);
+      if (any != null) msg(t('{v} ötelenemez (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE desteklenir)', { v: ed.doc.items.get(any).e.type }), true);
       else msg(t('Nesne bulunamadı'));
       return;
     }

@@ -7,6 +7,7 @@
 // Saf modül: LibreDWG örneği (lib) ve dosya türü sabitleri dışarıdan verilir; DOM yok.
 import { dxfNameOf, decodeDxfText } from '../../src/dwg/selfcheck.js';
 import { decodeAppName } from '../../src/dxfpass.js';
+import { dxfForLibredwg } from '../../src/dxf/utf8in.js';
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const isAnon = (b) => /^\*/.test(b) && !/^\*(MODEL|PAPER)_SPACE/.test(b);
@@ -38,7 +39,8 @@ export function openWithLibredwg(lib, bytes, kind, fileType) {
       const fn = '/vc_roundtrip.dwg';
       try { wi.FS.writeFile(fn, u8); const r = wi.dwg_read_file(fn); ptr = r?.data || null; error = r?.error | 0; } finally { try { if (wi.FS.analyzePath(fn, false).exists) wi.FS.unlink(fn); } catch { /* yok say */ } }
     } else {
-      ptr = lib.dwg_read_data(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength), kind === 'dxf' ? fileType.DXF : fileType.DWG);
+      const src = kind === 'dxf' ? dxfForLibredwg(u8) : u8; // DXF 2007+: UTF-8 → \U+XXXX (uygulamadaki okuma yolu)
+      ptr = lib.dwg_read_data(src.buffer.slice(src.byteOffset, src.byteOffset + src.byteLength), kind === 'dxf' ? fileType.DXF : fileType.DWG);
     }
   } catch { ptr = null; }
   return { ptr: ptr || null, error };

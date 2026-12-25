@@ -73,7 +73,7 @@ function curPanel() {
 }
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 
 function ensureLayers(doc, list) {
   for (const [name, color] of list) if (name && !doc.layers.has(name)) doc.addLayer(name, color || '#ffffff');
@@ -327,7 +327,7 @@ async function openDialog(mode) {
           for (const p of N.parts) res.append(h('div', {}, t('{name} {W} × {H} mm: {length} delik, {length2} kesim', { name: p.name, W: fmt(p.W, 0), H: fmt(p.H, 0), length: p.holes.length, length2: p.cuts.length })));
           if (N.warnings.length) {
             const ul = h('ul', { style: 'margin:6px 0;padding-left:18px;font-size:12px' });
-            for (const w of N.warnings.slice(0, 40)) ul.append(h('li', { style: 'color:#c98a00' }, `${w.code}: ${w.message}`));
+            for (const w of N.warnings.slice(0, 40)) ul.append(h('li', { style: 'color:var(--warn)' }, `${w.code}: ${w.message}`));
             if (N.warnings.length > 40) ul.append(h('li', {}, t('… {v} uyarı daha', { v: N.warnings.length - 40 })));
             res.append(ul);
           }
@@ -337,7 +337,7 @@ async function openDialog(mode) {
           if (m) btns.append(h('button', { class: 'btn small', type: 'button', onclick: () => finish({ kind: 'clear', field: 'cabnc', pn }) }, t('NC çizimini sil ({m})', { m })));
           note = t('{safety} Katmanlar: {cut} (kesim), {v} … (delik Ø), {part} (parça konturu), {info} (yazı). Kapı kesimleri: katalog mech.cutout; yoksa {iec61554} ve {push}. Tespit deliği: {tap}. Delik aralıkları proje kabulüdür.', { safety: NC_REFS.safety, cut: NC_LAYERS.cut, v: drillLayer(4.2), part: NC_LAYERS.part, info: NC_LAYERS.info, iec61554: NC_REFS.iec61554, push: NC_REFS.push, tap: NC_REFS.tap });
         }
-      } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, t('Hesap yapılamadı: {message}', { message: err.message }))); }
+      } catch (err) { res.append(h('p', { class: 'note', style: 'color:var(--danger)' }, t('Hesap yapılamadı: {message}', { message: err.message }))); }
       body.replaceChildren(g, res, btns, h('p', { class: 'note' }, note));
     };
     build();

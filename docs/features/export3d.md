@@ -28,6 +28,7 @@ Kayıt, uygulamanın ortak kaydetme yardımcısıyla yapılır (masaüstünde Ka
 - Birim: `ölçek = INSUNITS_metre / çıktı_birimi_metre` (INSUNITS tablosu: AutoCAD DXF Reference, `$INSUNITS` 1–21; 0/tanımsız → mm kabul edilir ve uyarı verilir). Örnek: metre çizim → STL mm: ×1000.
 - Eksen: Y-yukarı biçimlerde (x, y, z) → (x, z, −y) (sağ el sistemi korunur).
 - glTF konumu: köşeler modelin merkezine göre float32 yazılır, merkez kök düğümün `translation` değerinde (JSON, float64) tutulur → büyük koordinatlı çizimlerde hassasiyet kaybı olmadan WCS konumu korunur. *Model merkezi* seçilirse öteleme yoktur.
+- **GLB / glTF:** MALZEME ataması varsa yüzler nesne, blok, katman ve proje önceliğine göre PBR malzemesi alır. Aynı renkte farklı malzemeler ayrı ilkel olarak yazılır. Geçirgenlik, kırılma indisi, vernik ve ışımada gereken `KHR_materials_*` uzantıları bildirilir. Doku başvurusu varsa uyarı verilir. Atamasız yüzler ve çizgiler çizim rengini kullanır.
 - Renk uzayı: glTF `baseColorFactor` doğrusal (linear) olduğundan sRGB → doğrusal dönüşüm: c ≤ 0,04045 ise c/12,92, değilse ((c + 0,055)/1,055)^2,4. MTL `Kd` sRGB/255 yazılır.
 - Normaller: STL'de her üçgen için n = (B − A) × (C − A) / |…|. glTF'de normal yazılmaz; glTF 2.0 gereği istemci düz (flat) normal hesaplar (CAD yüzleri için doğru görünüm).
 
@@ -48,7 +49,7 @@ Kayıt, uygulamanın ortak kaydetme yardımcısıyla yapılır (masaüstünde Ka
 `tests/export3d.test.js` çıktıları geri okur: STL ikili üçgen sayısı ve dosya boyu (84 + 50n), birim normaller, metre → mm ölçeği; STL ASCII facet/vertex sayısı; OBJ köşe/yüz/çizgi sayısı, indeks sınırları, MTL malzemeleri, Y/Z-yukarı; 3MF ZIP içeriği (`3D/3dmodel.model`), üçgen/nesne/malzeme sayısı, XML kaçışları; glTF JSON geçerliliği (başvurular, accessor min/max, indeks sınırları, hizalama), kök öteleme, metre ve Y-yukarı, doğrusal renk; GLB başlık/parça yapısı, 32 bit indeks; yalnız seçim, kapalı katman, ByBlock rengi, bozuk üçgen, 3DSOLID uyarısı; ayrıca three.js `GLTFLoader`, `STLLoader`, `OBJLoader` ile geri yükleme.
 
 ## Sınırlamalar
-- 3DSOLID/REGION/BODY (ACIS) geometrisi okunamadığından aktarılmaz; sayısı uyarıda bildirilir.
+- 3DSOLID/REGION/BODY (ACIS) yüzleri 3B görünümdeki ağıyla aktarılır ([acis3d.md](acis3d.md)). ACIS verisi hiç okunamayan nesne ve çözülemeyen (spline / NURBS) yüz sayısı uyarıda bildirilir; eksik yüzün yeri dosyada açık kalır. Yüzler arasında tam su geçirmez ağ gerekiyorsa (3B baskı) önce CONVTOSOLID.
 - Yüz yönü (normal yönü) çizimdeki köşe sırasına bağlıdır, tutarlı dışa bakan yön ve su geçirmezlik (manifold) garanti edilmez: 3DFACE/kalınlık ağları açık kabuk olabilir. glTF malzemeleri bu nedenle çift yüzlüdür; dilimleyiciler (PrusaSlicer, Cura, Bambu Studio) genellikle onarır. Su geçirmezlik onarımı (manifold) ileriki dalgada.
 - Kalınlıksız 2B nesneler (yazı, tarama sınırı, ölçü) yalnız çizgi olarak (glTF/OBJ) aktarılır; dolu tarama ve yazı yüzeyi üretilmez. Daire/yay 3B görünümdeki gibi çokgenle yaklaşık alınır.
 - STL ve 3MF'e renk/katman bilgisi STL'de hiç, 3MF'te yalnız temel malzeme olarak gider; dokular, ışıklar ve kameralar aktarılmaz.

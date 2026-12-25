@@ -41,7 +41,7 @@ Bu birim hesap sonucu yazmaz; yalnız diğer birimlerin sakladığı sonuçları
    kuralı (kural tablosundaki katsayı / taban / üst sınır / madde metni), FOTOMETRİ ızgara aralığı ve çalışma düzlemi, kural
    tablosu etiketi ve doğrulanma durumu, kabuller listesi, profil tablosu, uyarılar.
 3. **Armatür listesi ve veri sayfaları** — kod, ad, adet, Φ lamba, Φ armatür, P, η, CCT, Ra; tip başına sayfa: dosya / biçim,
-   akılar, LOR, güç / etkinlik, Imax, ışık yayan alan ve vektörel **polar LVK** (C0–C180 / C90–C270, cd/klm;
+   akılar, LOR, güç / etkinlik, Imax (akı, etkinlik ve Imax seçili lamba setine ve kullanıcı Φ ölçeğine göre), ışık yayan alan ve vektörel **polar LVK** (C0–C180 / C90–C270, cd/klm;
    `src/light/photometry-plot.js` `polarData`).
 4. **Mahaller** — özet tablo (alan, Em, Uo, UGR, Ra, LPD, profil, sonuç) ve mahal başına sayfa: kaynak, alan, çalışma
    düzlemi, MF, armatür adedi (tip kırılımı), ızgara, profil; **plan** (mahal sınırı, armatürler ve tip kodları, ölçek

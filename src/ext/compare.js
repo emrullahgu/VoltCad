@@ -22,11 +22,13 @@ import {
 import { buildComparePdf } from '../comparereport.js';
 import { CadDocument } from '../document.js';
 import { applyOps, makeVarAdapter, describe } from '../ops.js';
-import { decodeVcad, isZip } from '../vcadfile.js';
+import { decodeVcad, vcadInput } from '../vcadfile.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { ensureUid } from '../uid.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
+import { fileLoss, noticeLoss } from './openguard.js';
+import { forView, isInf } from '../infline.js'; // XLINE / RAY
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -169,7 +171,7 @@ async function otherFromFile(f) {
   const buf = f.data instanceof ArrayBuffer ? f.data : f.data?.buffer ? f.data.buffer.slice(f.data.byteOffset, f.data.byteOffset + f.data.byteLength) : f.data;
   if (ext === 'vcad') {
     const u8 = new Uint8Array(buf);
-    const pack = decodeVcad(isZip(u8) ? u8 : decodeText(u8));
+    const pack = decodeVcad(vcadInput(u8, decodeText));
     const o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     return { doc: docFromNative(o, f.name), panels: panelsOfNative(o) };
@@ -180,18 +182,21 @@ async function otherFromFile(f) {
   const res = await app.parseCad(f.name, buf.slice(0));
   const d = new CadDocument();
   loadQuiet(d, res.db, f.name, await contentLoadSteps()); // genel yükleme kancaları çalışmaz (src/quietload.js)
-  return { doc: d, panels: null };
+  return { doc: d, panels: null, loss: fileLoss(f.name, res.db) };
 }
 async function compareFile(f) {
   if (!f) return;
   if (H()?.app?.inLayout) { msg(t('Karşılaştırma model alanında yapılır — Model sekmesine geçin'), true); return; }
   busy(true, t('{name} karşılaştırma için okunuyor…', { name: f.name }));
+  let loss = null;
   try {
-    const { doc, panels } = await otherFromFile(f);
+    const o = await otherFromFile(f), { doc, panels } = o;
+    loss = o.loss;
     busy(true, t('Karşılaştırılıyor…'));
     await new Promise((r) => setTimeout(r, 16));
     await startWith({ kind: 'file', name: f.name, path: f.path || null }, doc, panels);
   } catch (err) { console.error(err); msg(t('Karşılaştırılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
+  await noticeLoss(loss); // yarım dosyada eksik nesneler "silinmiş" görünür
 }
 
 let storeP = null;
@@ -253,7 +258,7 @@ async function compareDialog() {
       h('p', { class: 'muted' }, t('Geçerli çizimin model alanı başka bir DWG/DXF/.vcad dosyası ya da bu çizimin adlandırılmış bir sürümüyle karşılaştırılır. Eşleme sırası: UID → tutamaç → içerik özeti → geometri / konum. Çizim değişmez; "Al" ile tek tek ya da toplu alınır (U ile geri alınır).')),
       h('label', { class: 'chk' }, srcFile, t('Dosya (DWG / DXF / .vcad) — tamam deyince seçilir')),
       h('label', { class: 'chk' }, srcVer, versions.length ? t('Adlandırılmış sürüm') : t('Adlandırılmış sürüm (bu çizimin kayıtlı sürümü yok — SURUM)')),
-      versions.length ? sel : null,
+      versions.length ? sel : '',
       h('label', {}, t('Yön'), dir),
       h('div', { class: 'row' }, h('label', {}, t('Tolerans (0 = otomatik)'), tol)),
       h('label', { class: 'chk', title: t('Kimliği eşleşmeyen nesneleri aynı şekil (taşınmış) ya da yakın konum ile eşle') }, prox, t('Geometrik yakınlıkla eşle (taşındı / değişti)')),
@@ -276,7 +281,7 @@ const MAX_DRAW = 20000;
 function strokePrims(ctx, r, prims) {
   const path = new Path2D();
   const texts = [];
-  for (const p of prims || []) {
+  for (const p of forView(prims, r)) {
     const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
     for (const g of rings) {
       if (!g || g.length < 2) continue;
@@ -307,7 +312,7 @@ function drawOverlay(ctx, r) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   let n = 0;
   for (const it of res.items) {
-    if (!S.filter.has(it.kind) || !inView(it.bbox)) continue;
+    if (!S.filter.has(it.kind) || !(inView(it.bbox) || isInf(it.a?.e || it.b?.e))) continue;
     if (++n > MAX_DRAW) break;
     const col = KIND_COLOR[it.kind];
     ctx.strokeStyle = col; ctx.fillStyle = col;
@@ -468,7 +473,7 @@ function renderPalette(el) {
     el.append(
       h('p', { class: 'muted' }, t('Geçerli çizimi başka bir DWG/DXF/.vcad dosyası ya da adlandırılmış sürümüyle karşılaştırın. Farklar renkli kaplamayla gösterilir; her fark tek tıkla karşı çizimden alınabilir.')),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, btn(t('Karşılaştır…'), 'KARSILASTIR / DWGCOMPARE', () => h0.editor.run('COMPARE'), 'btn small primary')),
-      S.saved?.last ? h('p', { class: 'muted' }, t('Son karşılaştırma: {source} ({time}) — {summary}', { source: S.saved.last.source || '—', time: S.saved.last.t ? new Date(S.saved.last.t).toLocaleString(numLocale()) : '', summary: S.saved.last.summary || '' })) : null);
+      S.saved?.last ? h('p', { class: 'muted' }, t('Son karşılaştırma: {source} ({time}) — {summary}', { source: S.saved.last.source || '—', time: S.saved.last.t ? new Date(S.saved.last.t).toLocaleString(numLocale()) : '', summary: S.saved.last.summary || '' })) : '');
     return;
   }
   const s = res.stats;

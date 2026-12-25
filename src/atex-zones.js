@@ -5,6 +5,8 @@
 //   zonesFromEntities  çizimden bölgeler: EX-BOLGE-(0|1|2|20|21|22) katmanındaki kapalı sınırlar (DXF'ten de okunur)
 //   auditDrawing    bölge içindeki ekipman (INSERT) → gerekli EPL / grup / sıcaklık denetimi + Ex ekipman listesi satırları
 // Çekirdek kurallar: src/atex.js · Belge: docs/features/atex.md
+import { worldVerts } from './geometry.js';
+import { ocsMatrix, ocsApply, insXY } from './ocs.js';
 import { offsetPline } from './offset2d.js';
 import { unionAll, regionWinding, loopArea } from './region.js';
 import { parsePat, hatchFields } from './hatchpat.js';
@@ -172,7 +174,7 @@ export function sourceAnchor(src) {
   return [pts.reduce((a, p) => a + +p[0], 0) / n, pts.reduce((a, p) => a + +p[1], 0) / n];
 }
 
-const fmtTr = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+const fmtTr = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 /**
  * Kaynağın çizim nesneleri: her bölge için EX-BOLGE-n katmanında kapalı sınır (LWPOLYLINE) + tarama (HATCH, kendi deseni,
@@ -227,12 +229,10 @@ export function zoneEntities(src, o = {}) {
 const isClosedPoly = (e) => (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && (e.flag & 1) && (e.vertices || []).length >= 2 && ((e.vertices.length >= 3) || e.vertices.some((v) => v.bulge));
 function entityLoop(e) {
   if (e.type === 'CIRCLE' && e.radius > 0 && e.center) {
-    const m = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-    return circleLoop(m * e.center.x, e.center.y, e.radius);
+    return circleLoop(...ocsApply(ocsMatrix(e), [e.center.x, e.center.y]), e.radius); // eğik düzlemde de tam daire (güvenli taraf)
   }
   if (isClosedPoly(e)) {
-    const m = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-    return e.vertices.filter((v) => !(v.flag & 16)).map((v) => ({ x: m * v.x, y: v.y, b: m * (v.bulge || 0) }));
+    return worldVerts(e, e.vertices.filter((v) => !(v.flag & 16)));
   }
   return null;
 }
@@ -349,7 +349,7 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
     const p = e.insertionPoint;
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     const sheet = it.sheet ?? 'Model';
-    const zs = pointZones(zones, p.x, p.y, sheet);
+    const zs = pointZones(zones, ...insXY(e), sheet);
     if (!zs.length) continue;
     const req = combineRequirement(zs.map((z) => ({ zone: z.zone, substance: z.substance })));
     const x = exOf(e, lookup);

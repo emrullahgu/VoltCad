@@ -22,6 +22,9 @@
 //      topoloji yeniden kurulmaz: enerjisiz kalanlar mod ağacında açılan dalın alt ağacıdır (aynı sonuç, ağ taramasında O(N)).
 //      Açmalardan sonra arıza noktası başka bir yoldan (paralel kaynak, kapalı kuplaj, gözlü işletme) hâlâ enerjiliyse o yolun
 //      cihazları da değerlendirilir; açan yoksa arıza temizlenmez (ARIZA.ACMAYOK), açan varsa seçicilik 'belirsiz' (null) olur.
+//      Besleme yolunda boyu / kesiti (bara kanalında X′ değeri) girilmemiş dal varsa kısa devre sonucu yalnız üst sınırdır
+//      (cableMissing): daha küçük akımda açma süreleri uzar, sıra değişebilir → seçicilik ve temizleme null (kontrol edilemedi);
+//      "hiçbir koruma açmıyor" ise üst sınırda bile geçerliyse kesindir.
 //   7. Zaman çizelgesi: arıza (t = 0), açma bandı başlangıçları, açmalar, temizleme, açmayan cihazların geri dönmesi.
 //
 // Kabuller (belgede ayrıntılı): radyal akım kabulü — yol üzerindeki her cihazdan arıza akımının tamamı geçer (paralel kaynak
@@ -36,8 +39,20 @@ import { tripModel, normalizeTccDevice, tccFromLegacy, tccFromCatalog, deviceLab
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { deviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { tOut, numLocale, getOutLang, N_ } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { csvRow, csvCellQ } from '../csvout.js';
+
+// Simülasyon iletileri (zaman çizelgesi, notlar, bulgular) hem diyalogda hem CSV'de görünür: varsayılan arayüz dili;
+// CSV için simülasyon inOutLang(() => simulateFault(…)) ile belgenin çıktı dilinde üretilir.
+let T_ = i18n.t;
+const t = (msg, params) => T_(msg, params);
+const nloc = () => numLocale(T_ === tOut ? getOutLang() : undefined);
+export function inOutLang(fn) {
+  const prev = T_;
+  T_ = tOut;
+  try { return fn(); } finally { T_ = prev; }
+}
 
 export const FAULTSIM_VERSION = 1;
 export const FAULTSIM_KEY = 'faultsim';
@@ -48,6 +63,7 @@ export const FAULT_CASES = {
   Ik1max: { label: t('Ik1 maks (faz-toprak, cmax)'), q: 'Ik1', kase: 'max' },
   Ik1min: { label: t('Ik1 min (faz-toprak, cmin)'), q: 'Ik1', kase: 'min' },
 };
+const CASE_LABEL = { Ik3max: N_('Ik3 maks (3 faz, cmax)'), Ik3min: N_('Ik3 min (3 faz, cmin)'), Ik1max: N_('Ik1 maks (faz-toprak, cmax)'), Ik1min: N_('Ik1 min (faz-toprak, cmin)') };
 export const FAULT_CASE_KEYS = Object.keys(FAULT_CASES);
 export const DEFAULT_CASES = ['Ik3max', 'Ik1min'];
 /** Bulgu kodları (src/rules/faultsim.js aynı kodları kullanır) */
@@ -66,9 +82,9 @@ const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
 const pos = (v) => (num(v) > 0 ? +v : null);
 const fin = (v) => typeof v === 'number' && isFinite(v);
 const EPS = 1e-9;
-const nfx = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfx = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(nloc(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** CSV'ye yazılan sayı: çıktı dili */
-const nfxOut = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfxOut = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 // Çevirmen seçimi: aşağıdaki işlevler `const i18n = out ? I18N_OUT : I18N_UI` ile yerel `i18n` tanımlar; çıkarıcı `i18n.t('…')`
 // çağrılarını anahtar olarak toplar, çalışma anında arayüz (t) ya da çıktı dili (tOut) seçilir.
 const I18N_UI = i18n;
@@ -91,8 +107,8 @@ export function devStatusText(code, p = {}, out = false) {
   }
 }
 const setSt = (d, code, p) => { d.st = code; d.stP = p; d.status = devStatusText(code, p); };
-export const fmtA = (I) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${(+(I / 1000).toFixed(2)).toLocaleString(numLocale())} kA` : `${Math.round(I).toLocaleString(numLocale())} A`);
-export const fmtT = (t) => (t == null ? '—' : !isFinite(t) ? i18n.t('açmaz') : t < 1 ? `${Math.round(t * 1000).toLocaleString(numLocale())} ms` : `${(+t.toPrecision(3)).toLocaleString(numLocale())} s`);
+export const fmtA = (I) => (I == null || I === '' || !isFinite(I) ? '—' : I >= 1000 ? `${(+(I / 1000).toFixed(2)).toLocaleString(nloc())} kA` : `${Math.round(I).toLocaleString(nloc())} A`);
+export const fmtT = (s) => (s == null ? '—' : !isFinite(s) ? t('açmaz') : s < 1 ? `${Math.round(s * 1000).toLocaleString(nloc())} ms` : `${(+s.toPrecision(3)).toLocaleString(nloc())} s`);
 
 // ---------------------------------------------------------------- ayarlar (project.ext.faultsim)
 /** Boş / eksik ayarı tamamlar; bilinmeyen alanları atar. Girdi değişmez. */
@@ -341,14 +357,14 @@ export function simulateCase(ctx, node, kase, o = {}) {
   const { M, T } = ctx;
   const n = M.nodes.get(node);
   const out = {
-    node, kase, label: kase === 'elle' ? t('Elle girilen akım') : FAULT_CASES[kase]?.label || kase, I: null, reason: null, skip: false,
+    node, kase, label: kase === 'elle' ? t('Elle girilen akım') : CASE_LABEL[kase] ? t(CASE_LABEL[kase]) : kase, I: null, reason: null, skip: false,
     devices: [], first: null, trips: [], clearTime: null, cleared: null, feeds: 0, selective: null, nearest: null, timeline: [], deenergized: { loads: [], buses: [], kW: 0 },
-    findings: [], notes: [], missing: [],
+    findings: [], notes: [], missing: [], cableMissing: [],
   };
   if (!n) { out.reason = t('düğüm modelde yok'); return out; }
   if (!T.energized.has(node)) { out.reason = t('düğüm bu işletme modunda enerjisiz'); return out; }
   if (kase === 'elle') { out.I = pos(o.I); if (!out.I) out.reason = t('elle akım girilmedi'); }
-  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; }
+  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; out.cableMissing = [...(fc.r?.noSource ? [t('kaynak verisi yok')] : []), ...(fc.r?.missing || [])]; }
   const { switches } = pathSwitches(M, T, node);
   const I = out.I;
   // cihazlar
@@ -366,6 +382,8 @@ export function simulateCase(ctx, node, kase, o = {}) {
     out.findings.push(finding('ARIZA.VERI', M, node, kase, t('{v1}: besleme yolunda açma modeli olan koruma cihazı yok', { v1: netLabel(M, node) })));
     return out;
   }
+  const bound = out.cableMissing.length > 0; // akım yalnız üst sınır
+  if (bound) out.findings.push(finding('ARIZA.VERI', M, node, kase, t('{v1} ({label}): besleme yolunda eksik veri ({list}) — {v2} yalnız üst sınır; açma süresi, seçicilik ve arızanın temizlenmesi kontrol edilemedi', { v1: netLabel(M, node), label: out.label, list: out.cableMissing.join(', '), v2: fmtA(I) }), { missing: out.cableMissing }));
   const nearest = modeled[modeled.length - 1];
   out.nearest = nearest.id;
   const last = out.devices[out.devices.length - 1];
@@ -394,7 +412,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
     const up = d.index < first.index ? d : first, dn = d.index < first.index ? first : d;
     let pair = null;
     try { pair = evaluatePair(up.model, dn.model, { Ikmax: I, dt, table: ctx.table, n: 200 }); } catch { pair = null; }
-    d.pair = pair ? { level: pair.level, Is: pair.Is, basis: pair.basis, text: pairText(pair), below80: pair.below80 } : null;
+    d.pair = pair ? { level: pair.level, Is: pair.Is, basis: pair.basis, text: pairText(pair, { out: T_ === tOut }), below80: pair.below80 } : null;
     if (pair?.basis === 'tablo' && pair.table && (pair.table.total || (fin(pair.Is) && pair.Is >= I))) { setSt(d, 'tableSel'); continue; }
     d.trips = true;
     setSt(d, d.index < nearest.index ? 'mayLoss' : 'may');
@@ -434,6 +452,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
   }
   out.cleared = !E.fed(node);
   out.deenergized = { loads: E.loads, buses: E.buses, kW: E.kW };
+  if (bound) out.selective = null;
   if (out.selective === false) {
     // yalnız en yakın cihaz açsaydı (seçici durum) enerjisiz kalacaklar → seçicilik kaybının ek etkisi
     const S = energize(M, ctx.mode, [nearest.id, ...out.devices.filter((d) => d.feedTrip).map((d) => d.id)], T, { cache: ec });
@@ -452,6 +471,9 @@ export function simulateCase(ctx, node, kase, o = {}) {
     out.clearTime = null;
     const rest = (unclearedOn || []).map((d) => d.label);
     out.findings.push(finding('ARIZA.ACMAYOK', M, node, kase, t('{v1}: {label} = {v2} — {label2} açtıktan sonra arıza noktası {feeds}. besleme yolundan hâlâ besleniyor; bu yolda arızayı kesin açan koruma yok ({v3}) — arıza temizlenmiyor', { v1: netLabel(M, node), label: out.label, v2: fmtA(I), label2: first.label, feeds: out.feeds, v3: rest.length ? rest.join(', ') : t('yol üzerinde şalter yok') }), { I, trips: out.trips, feeds: out.feeds }));
+  } else if (bound) {
+    out.cleared = null;
+    out.notes.push(t('Kısa devre akımı yalnız üst sınırdır ({list}): gerçek akım daha küçük, açma süreleri burada görünenden uzun olabilir', { list: out.cableMissing.join(', ') }));
   } else if (out.feeds > 1) {
     if (out.selective) out.selective = null; // akım yollara bölünür: radyal kabul altında seçicilik belirsiz
     out.notes.push(t('Arıza {feeds} besleme yolundan besleniyor: her yolda açan koruma değerlendirildi ({v1}); akımın yollara dağılımı hesaplanmadı (her yoldan arıza akımının tamamı geçtiği varsayıldı) — seçicilik sonucu belirsiz, temizleme süresi en geç açan yola göre', { feeds: out.feeds, v1: out.devices.filter((d) => d.trips).map((d) => d.label).join(', ') }));
@@ -473,6 +495,7 @@ function deviceRow(ctx, s, index, I, feed) {
 
 /** Zaman çizelgesi olayları (zaman sıralı): fault, band, trip, clear, fed (temizlenmedi), reset */
 function timeline(out, tc) {
+  const i18n = T_ === tOut ? I18N_OUT : I18N_UI;
   const ev = [{ t: 0, kind: 'fault', text: t('Arıza: {label} = {v1}', { label: out.label, v1: fmtA(out.I) }) }];
   let lastTrip = 0;
   for (const d of out.devices) {
@@ -551,6 +574,7 @@ export function scanFaults(M, o = {}) {
   const counts = {
     nodes: rows.length,
     nonSelective: rows.filter((r) => r.cases.some((c) => c.selective === false)).length,
+    unchecked: rows.filter((r) => r.cases.some((c) => !c.skip && c.selective == null && (!c.I || c.first) && c.cleared !== false)).length,
     noTrip: findings.filter((f) => f.code === 'ARIZA.ACMAYOK').length,
     noData: findings.filter((f) => f.code === 'ARIZA.VERI').length,
   };
@@ -558,12 +582,11 @@ export function scanFaults(M, o = {}) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Simülasyon raporu (';' ayraçlı, UTF-8 BOM) */
 export function faultCsv(M, R) {
   const rows = [[tOut('Arıza simülasyonu ve seçicilik')], [tOut('Arıza noktası'), R.label], [tOut('İşletme modu'), R.mode?.name || ''], []];
   for (const c of R.cases) {
-    rows.push([c.label, c.I ? `${nfxOut(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? '—' : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? '—' : c.cleared ? tOut('evet') : tOut('HAYIR')], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : nfxOut(c.clearTime, 4)]);
+    rows.push([c.label, c.I ? `${c.cableMissing.length ? '≤ ' : ''}${nfxOut(c.I / 1000)} kA` : c.reason || '—'], [tOut('Seçici'), c.selective == null ? (c.cableMissing.length ? tOut('kontrol edilemedi') : '—') : c.selective ? tOut('evet') : tOut('HAYIR')], [tOut('Arıza temizlendi'), c.cleared == null ? (c.cableMissing.length ? tOut('kontrol edilemedi') : '—') : c.cleared ? tOut('evet') : tOut('HAYIR')], [tOut('Temizleme süresi (s)'), c.clearTime == null ? '' : `${c.cableMissing.length ? '≥ ' : ''}${nfxOut(c.clearTime, 4)}`]);
     rows.push([tOut('Şalter'), tOut('Rol'), tOut('Cihaz'), tOut('Cihaz kaynağı'), 'tmin (s)', 'tmax (s)', tOut('Durum')]);
     for (const d of c.devices) rows.push([d.label, d.role, d.devLabel || d.devNote || '', d.source, fin(d.tmin) ? nfxOut(d.tmin, 4) : d.tmin == null ? '' : tOut('açmaz'), fin(d.tmax) ? nfxOut(d.tmax, 4) : d.tmax == null ? '' : tOut('açmaz'), devStatusText(d.st, d.stP, true)]);
     rows.push([tOut('Zaman (s)'), tOut('Olay')]);
@@ -573,20 +596,20 @@ export function faultCsv(M, R) {
     rows.push([]);
   }
   if (R.findings.length) { rows.push([tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]); for (const f of R.findings) rows.push([f.code, f.message]); }
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Tarama raporu (';' ayraçlı, UTF-8 BOM) */
 export function scanCsv(M, S) {
-  const rows = [[tOut('Ağ çapında arıza / seçicilik taraması')], [tOut('İşletme modu'), S.mode?.name || ''], [tOut('Düğüm'), S.counts.nodes], [tOut('Seçici olmayan düğüm'), S.counts.nonSelective], []];
+  const rows = [[tOut('Ağ çapında arıza / seçicilik taraması')], [tOut('İşletme modu'), S.mode?.name || ''], [tOut('Düğüm'), S.counts.nodes], [tOut('Seçici olmayan düğüm'), S.counts.nonSelective], [tOut('Seçiciliği kontrol edilemeyen düğüm'), S.counts.unchecked], []];
   rows.push([tOut('Düğüm'), tOut('Durum'), tOut('Akım (kA)'), tOut('İlk açan'), tOut('Açanlar'), tOut('Temizleme (s)'), tOut('Seçici'), tOut('Enerjisiz devre')]);
   for (const r of S.rows) for (const c of r.cases) {
     const lab = (id) => M.switches.get(id)?.label || id;
-    rows.push([r.label, c.label, c.I ? nfxOut(c.I / 1000) : c.reason || '', c.first ? lab(c.first) : '', c.trips.map(lab).join('; '), c.clearTime == null ? '' : nfxOut(c.clearTime, 4), c.selective == null ? '' : c.selective ? tOut('evet') : tOut('HAYIR'), c.deenergized.loads.length]);
+    rows.push([r.label, c.label, c.I ? `${c.cableMissing.length ? '≤ ' : ''}${nfxOut(c.I / 1000)}` : c.reason || '', c.first ? lab(c.first) : '', c.trips.map(lab).join('; '), c.clearTime == null ? '' : `${c.cableMissing.length ? '≥ ' : ''}${nfxOut(c.clearTime, 4)}`, c.selective == null ? (c.cableMissing.length ? tOut('kontrol edilemedi') : '') : c.selective ? tOut('evet') : tOut('HAYIR'), c.deenergized.loads.length]);
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]);
   for (const f of S.findings) rows.push([f.code, f.message]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Ön ayar notu (belge / arayüz) */

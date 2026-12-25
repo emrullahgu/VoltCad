@@ -1,0 +1,45 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "Le champ ne peut pas être vide : saisissez une valeur (0 est accepté). L'ancienne valeur a été conservée.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "Saisissez le numéro de départ (0 est accepté)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "Les objets de cette ligne sont introuvables dans le dessin ou non mesurables — quantité non modifiée",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "Valeur non saisie : angle du réseau (0 est accepté)",
+  "Değer girilmedi: {alanlar}": "Valeur non saisie : {alanlar}",
+  "Eksik ölçüm": "Mesure incomplète",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NON VÉRIFIÉ — saisissez des valeurs dans les champs vides (0 est accepté)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Aucun objet de la sélection n'est mesurable de cette façon — aucune ligne ajoutée",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Pertes totales non saisies : saisissez P [W] (0 est accepté)",
+  "Yine de yaz": "Écrire quand même",
+  "denetlenen öğe yok": "aucun élément vérifié",
+  "genişlik": "largeur",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan} : saisissez une valeur (une limite vide ne signifie pas « illimité »)",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "Format de papier personnalisé non saisi ou hors limites : {alanlar} ({min}–{max} mm)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "puissance ou quantité non saisie dans {n} ligne de pertes supplémentaires : les pertes ne sont qu'une borne inférieure",
+    "other": "puissance ou quantité non saisie dans {n} lignes de pertes supplémentaires : les pertes ne sont qu'une borne inférieure"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "{n} objet n'a pas pu être mesuré ou est introuvable dans le dessin et n'est pas compris dans le total. Écrire quand même la quantité {qty} ?",
+    "other": "{n} objets n'ont pas pu être mesurés ou sont introuvables dans le dessin et ne sont pas compris dans le total. Écrire quand même la quantité {qty} ?"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "{n} cote n'a pas pu être vérifiée : la norme ne définit aucun style de cote",
+    "other": "{n} cotes n'ont pas pu être vérifiées : la norme ne définit aucun style de cote"
+  },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Les données de tableaux et de calcul ne sont pas écrites dans le fichier DXF / DWG ; elles sont conservées uniquement sur cet ordinateur et reviennent à la réouverture de ce fichier. Si vous devez déplacer ou partager le fichier, enregistrez le dessin en .vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Les données de tableaux saisies sans dessin ouvert ont été reprises dans le nouveau dessin. Enregistrez le dessin en .vcad pour les conserver.",
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Le projet de tableaux n'a pas pu être conservé sur cet appareil (stockage plein). Enregistrez le dessin en .vcad pour ne pas le perdre.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Le tableau « {name} » n'est pas dans le projet ; la section demandée pour lui n'a pas pu être écrite",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "Le tableau ne contient que des circuits de réserve : aucun circuit n'a été vérifié",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Vérification : non effectuée (circuits de réserve uniquement)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Tableaux dont les circuits n'ont pas été vérifiés car ils ne contiennent que des circuits de réserve : {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v} : {v2} — spécifications réussies : {nP}, échouées : {nF}, ignorées : {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "{n} objet n'a pas pu être mesuré",
+    "other": "{n} objets n'ont pas pu être mesurés"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "{n} objet sélectionné n'a pas pu être mesuré ; longueur mesurée {m} m, longueur enregistrée {L} m. La remplacer quand même ?",
+    "other": "{n} objets sélectionnés n'ont pas pu être mesurés ; longueur mesurée {m} m, longueur enregistrée {L} m. La remplacer quand même ?"
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name} : le tableau du spectre est vide. Saisissez les valeurs Ih/I1 ; si la charge ne produit pas d’harmoniques, saisissez 0 pour h = 3."
+}

@@ -1,6 +1,7 @@
 // Ü5.5 — Tuval imleci (AutoCAD): nokta isteminde artı, nesne seçiminde seçim kutusu, boşta ikisi birden.
 // CURSORSIZE (ekranın yüzdesi), PICKBOX (yarı boy, piksel), CURSORTYPE 1: işletim sistemi oku. Çizim kaplamasında çalışır.
 import { SYSVARS } from '../sysvars.js';
+import { aidAxes } from '../draftframe.js';
 import './sysvars.js';
 
 /**
@@ -23,7 +24,7 @@ export function drawCursor(ctx, r, ed, selecting) {
     mouse: ed.pointerKind === 'mouse' || ed.pointerKind === 'pen', arrow: SYSVARS.get('CURSORTYPE') === 1,
   });
   if (!parts.cross && !parts.box) return;
-  const [x0, y0] = parts.cross && ed.tool ? r.toScreen(ed.cursor[0], ed.cursor[1]) : ed.cursorScreen;
+  const [x0, y0] = parts.cross && ed.tool && !ed.snap?.far ? r.toScreen(ed.cursor[0], ed.cursor[1]) : ed.cursorScreen;
   const x = Math.round(x0) + 0.5, y = Math.round(y0) + 0.5;
   const b = SYSVARS.get('PICKBOX') ?? 3;
   ctx.save();
@@ -32,8 +33,8 @@ export function drawCursor(ctx, r, ed, selecting) {
   ctx.beginPath();
   if (parts.box && b > 0) ctx.rect(x - b, y - b, 2 * b, 2 * b);
   if (parts.cross) {
-    const L = crossHalf(SYSVARS.get('CURSORSIZE') ?? 5, r.W, r.H), g = parts.box ? b : 0, a = r.ucs?.a || 0;
-    for (const q of [a, a + Math.PI / 2, a + Math.PI, a + 1.5 * Math.PI]) { // UCS dönükse artı da döner
+    const L = crossHalf(SYSVARS.get('CURSORSIZE') ?? 5, r.W, r.H), g = parts.box ? b : 0, [a, b2] = aidAxes({ ucs: r.ucs, snapStyl: ed.snapStyl, isoPair: ed.isoPair, snapAng: ed.snapAng }); // r6: izometrik düzlem / SNAPANG
+    for (const q of [a, b2, a + Math.PI, b2 + Math.PI]) { // UCS dönükse artı da döner
       const c = Math.cos(q), s = -Math.sin(q);
       ctx.moveTo(x + c * g, y + s * g); ctx.lineTo(x + c * L, y + s * L);
     }

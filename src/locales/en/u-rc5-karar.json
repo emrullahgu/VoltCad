@@ -1,0 +1,44 @@
+{
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "no source / transformer data or valid panel Ze entered",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: Zb = {a} Ω from the short-circuit calculation and the entered panel Ze = {b} Ω do not agree — the larger value, {c} Ω, was used for automatic disconnection",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e from source not checked: feeder cross-section not entered",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e from source not checked: feeder length and cross-section not entered",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e from source not checked: reactance x′ invalid",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Feeder cable {cable}: Iz′ correction input missing or invalid ({list}), current-carrying capacity not checked",
+  "Boş bırakılırsa {v} kullanılır": "If left blank, {v} is used",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "Default value used for blank fields: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: automatic disconnection not checked for circuits without an RCD ({list}) — add an RCD to the circuit or enter the measured Ze",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Cross-sections not changed — circuits whose cross-section could not be checked or is still insufficient: {list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "Currents in kA. Maximum: cmax, 20 °C, S\"kQmax, KT/KG, motor and inverter contribution; minimum: cmin, {thetaE} °C, S\"kQmin, no KT (consistent with the existing calculation; since KT > 1 for a typical transformer, the minimum current comes out ~1 % higher). Envelope: worst case of the active operating modes (with an infinite grid the maximum current is —); the cell tooltip shows the governing mode. ip: from R/X in a single-fed network, method {method} in meshed / multi-source networks ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
+  "kaynak verisi yok": "no source data",
+  "{name}: kaynak verisi yok": "{name}: no source data",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: no source data — short-circuit current could not be checked; currents at cable ends were calculated without source impedance (actual values are lower)",
+  "Çizim ve pano projesi boş: denetlenecek bir şey yok": "The drawing and the panel project are empty: there is nothing to check",
+  "Ağ modeli boş: denetim yapılmadı.": "The network model is empty: no check was made.",
+  "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "No findings, but some rules could not be run: the result is incomplete.",
+  "Denetim yapılmadı: panoda devre cihazı yok": "Not checked: the panel has no circuit devices",
+  "Denetlenecek öğe yok": "Nothing to check",
+  "Kontrol edilemeyen devreler (eksik veri)": "Circuits not checked (missing data)",
+  "Otomatik kesme denetlenemedi: {list}": "Automatic disconnection could not be checked: {list}",
+  "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "No nonconformity found; some could not be checked (below)",
+  "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "not checked (no devices to compare in the panel)",
+  "denetlenecek bağlantı yok": "no connections to check",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: could not be checked (missing data)",
+  "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "The drawing has no tagged device symbols: there is nothing to check.",
+  "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "There are no load symbols in the drawing and no circuits in the panel project: no check was made.",
+  "Pano ısıl hesabı ({name}): {v}": "Panel thermal calculation ({name}): {v}",
+  "cihaz sıcaklık sınırı girilmedi": "device temperature limit not entered",
+  "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "power loss is 0 W (the panel is empty or has no loss data)",
+  "{n} satır kontrol edilemedi": {
+    "one": "{n} row could not be checked",
+    "other": "{n} rows could not be checked"
+  },
+  "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
+    "one": "the current of {n} circuit is unknown: the loss is only a lower bound",
+    "other": "the current of {n} circuits is unknown: the loss is only a lower bound"
+  },
+  "{n} madde çalıştırılamadı: kontrol edilemedi.": {
+    "one": "{n} item could not be run: not checked.",
+    "other": "{n} items could not be run: not checked."
+  }
+}

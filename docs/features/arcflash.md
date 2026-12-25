@@ -90,7 +90,7 @@ bulgusu üretilir. Kaynak: katsayı tabloları, MIT lisanslı `arcflash` Python 
 ### Çalışma (bara × işletme modu)
 
 - Kısa devre: `getShortCircuit()` (KISADEVRE, IEC 60909-0) → her etkin işletme modunda bara başına I"k3 max ve min
-  (Ibf olarak simetrik üç faz akım). "Ibf min durumu da" kapalıysa yalnız max. Sonsuz kaynakta (S"kQ yok) hesap yapılmaz
+  (Ibf olarak simetrik üç faz akım). "Ibf min durumu da" kapalıysa yalnız max. Sonsuz kaynakta (S"kQ yok; besleme kablosunun sonundaki baralar dahil) hesap yapılmaz
   (`ARC.INF`); bara o modda enerjili ama Ibf belirsiz olduğundan en kötü durum bilinemez — diğer modlar hesaplansa da
   etiket üretilmez ve LISP değeri `nil` olur. Bara bir modda hiç beslenmiyorsa (I"k3 = 0) bu belirsizlik sayılmaz. Kısa devre sonucu yoksa baraya elle Ibf ve Un girilebilir (ya da "Elle bara ekle").
 - Bara gerilimi: ağ modelindeki Un (elle değiştirilebilir); Voc = Un.
@@ -135,8 +135,9 @@ belirtilir. DC kısa devre akımı (IEC 61660-1) bu birimde hesaplanmaz; Ibf ve 
 
 - Beklenen ark enerjisi: `W_LB = kP · √3·Un·I"k3 · tk` (kP: normalleştirilmiş ark gücü; varsayılan üst sınır yaklaşımı
   `kP ≈ a / (R/X)^b`, R/X kısa devre sonucundan, ya da kP elle).
-- Kutu testi sınıfı (APC 1 / APC 2, IEC 61482-1-2) eşdeğer dayanımı: `W_LBäq = W_LP · (a / a_test)^k / kT`
-  (k: mesafe üssü, kutu / açık; kT: cihaz geometrisi katsayısı).
+- Kutu testi sınıfı (APC 1 / APC 2, IEC 61482-1-2) eşdeğer dayanımı: `W_LBäq = W_LP · (a / a_test)^k · kT` (a ≥ 300 mm)
+  (k = 2; kT: iletim katsayısı — 1,0 küçük kapalı hacim, varsayılan ve en olumsuz; 1,5–1,9 daha büyük hacim ya da yalnız arka duvar;
+  2,4 açık ark). OG rölesinde kesici açma süresi girilmemişse ark süresi belirsizdir: hesap ve etiket üretilmez.
 - `W_LB ≤ W_LBäq` olan ilk sınıf yeterlidir; hiçbiri yetmiyorsa `ARC.DGUV` uyarısı.
 - **Tüm sınıf değerleri ve katsayılar `data/arcflash/dguv-203-077.json` içinde "DOĞRULANACAK VARSAYILAN"** olarak
   işaretlidir; sonuçlarda bu uyarı her zaman görünür. DGUV Excel aracı kopyalanmamıştır. Yöntem yalnız AG içindir ve

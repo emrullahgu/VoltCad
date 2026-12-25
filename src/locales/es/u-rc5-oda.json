@@ -1,0 +1,16 @@
+{
+  "Esas": "Base",
+  "klemens": "borne",
+  "ray": "carril",
+  "kısayol kaldırıldı": "atajo eliminado",
+  "Karakteristik": "Característica",
+  "Gerilim U [kV]": "Tensión U [kV]",
+  "Rp0,2 (N/mm²)": "Rp0,2 (N/mm²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "Fuerza: {force}; esfuerzo: {stress}; apoyo: {support}; frecuencia: {freq}. ",
+  "duvar olmayabilecek katman: {names}": "capa que quizá no sea una pared: {names}",
+  "kapı kanadı ya da yayı: {names}": "hoja o arco de puerta: {names}",
+  "blok: {names}": "bloque: {names}",
+  "elektrik katmanındaki çizgi: {names}": "línea en una capa eléctrica: {names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Advertencia: parte del contorno encontrado quizá no sea una pared ({list}). Compruebe el área; si es incorrecta, seleccione una polilínea cerrada",
+  " (bu klavye yerleşiminde {combo})": " ({combo} en esta distribución de teclado)"
+}

@@ -1,0 +1,12 @@
+{
+  "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "aucun symbole dans le dessin ; supprimez la ligne si elle est inutile",
+  "ve {n} devre daha": "et {n} autres circuits",
+  "ve {n} pano daha": "et {n} autres tableaux",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "La nomenclature ne correspond pas au dessin, le résultat global n’a pas pu être vérifié. Ouvrez ces tableaux dans la fenêtre PANO et cliquez sur \"{button}\" :",
+  "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "la nomenclature ne correspond pas au dessin ({list}) ; cliquez sur \"{button}\" dans la fenêtre PANO",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "La nomenclature ne correspond pas au dessin, les calculs n’ont pas pu être vérifiés — {list}",
+  "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Ouvrez ce tableau dans la fenêtre PANO et cliquez sur \"{button}\"",
+  "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "La valeur P des circuits dont la puissance n’est pas entièrement lisible n’a pas pu être comparée au dessin : {list}",
+  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "Aucune non-conformité trouvée ; cependant la nomenclature ne correspond pas au dessin, le résultat n’est pas valable pour l’installation dessinée",
+  "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Sections non modifiées — la nomenclature ne correspond pas au dessin, cliquez d’abord sur \"{button}\""
+}

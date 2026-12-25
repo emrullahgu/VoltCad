@@ -51,7 +51,7 @@ test('komut adları, menü, sekmeler, dışa aktarma, sağlayıcı ve kural pake
   assert.ok(registry.exportItems.some((m) => /Dinamik/.test(m.label)) && registry.exportItems.some((m) => /Flicker/.test(m.label)));
   assert.ok(registry.motorDynProviders.length >= 1);
   assert.equal(getPack('motordyn'), PACK);
-  assert.deepEqual(PACK.rules.map((r) => r.code), ['MD.KALKIS', 'MD.SURE', 'MD.VERI', 'FLK.PST', 'FLK.PLT', 'FLK.D']);
+  assert.deepEqual(PACK.rules.map((r) => r.code), ['MD.KALKIS', 'MD.SURE', 'MD.EKSIK', 'MD.VERI', 'FLK.PST', 'FLK.PLT', 'FLK.D', 'FLK.EKSIK']);
 });
 
 test('ayarlar project.ext.motordyn / project.ext.flicker; okuma veriyi oluşturmaz', () => {

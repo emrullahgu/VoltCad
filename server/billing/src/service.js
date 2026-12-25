@@ -19,6 +19,13 @@ const REFUND_DOC_PENDING = Object.freeze(['pending_provider', 'no_original', 'fa
 const REFUND_VOID = Object.freeze(['rejected', 'failed']);
 /** iyzico ve Paddle takvimleri birkaç saat/gün kayabilir: kurucu süresinin sonu bu payla karşılaştırılır */
 const FOUNDER_SLACK_MS = 3 * DAY_MS;
+/** Bu süreden uzun 'işleniyor' kalan webhook kaydı yarıda ölmüş sürecindir: sağlayıcının yeniden denemesi onu devralır */
+const EVENT_LEASE_MS = 10 * 60_000;
+/** Tarayıcı ödeme formundan dönmediyse sonuç bu süre boyunca iyzico'ya sorulur; ilk dakikalarda kullanıcı hâlâ formdadır */
+const LOST_CALLBACK_MS = 3 * DAY_MS;
+const LOST_CALLBACK_WAIT_MS = 5 * 60_000;
+/** Sonuçlanmış iade, geciken 'pending' bildirimiyle geri açılmaz */
+const REFUND_FINAL = Object.freeze(['completed', 'rejected', 'failed']);
 
 /** Sağlayıcı isteği kesin reddetti mi. Zaman aşımı, 5xx ve okunamayan yanıtta işlem yapılmış olabilir → false. */
 function definitelyRejected(err) {
@@ -29,6 +36,9 @@ function definitelyRejected(err) {
 }
 
 const lockKeyOf = (sub) => (sub.providerSubscriptionId ? `sub:${sub.provider}:${sub.providerSubscriptionId}` : `sub:${sub.id}`);
+
+/** En yeni dönemin ödemesi. paidAt bildirimin geldiği andır: geciken eski dönem bildirimi sona düşebilir */
+const latestPeriod = (payments) => payments.reduce((a, p) => (a && (p.periodStart ?? p.paidAt) < (a.periodStart ?? a.paidAt) ? a : p), null);
 
 const refundView = (r) => ({ status: r.status, amount: r.amount, rule: r.rule, refundId: r.id, paymentId: r.paymentId, currency: r.currency });
 
@@ -324,9 +334,11 @@ export class BillingService {
   async exportUser(userId) {
     const subs = await this.store.findSubscriptionsByUser(userId);
     const payments = (await Promise.all(subs.map((s) => this.store.listPayments(s.id)))).flat();
+    const refunds = (await Promise.all(payments.map((p) => this.store.listRefunds(p.id)))).flat();
     return {
-      subscriptions: subs.map((s) => ({ id: s.id, plan: s.plan, interval: s.interval, currency: s.currency, seats: s.seats, status: s.status, provider: s.provider, period_end: s.periodEnd, created_at: s.createdAt })),
+      subscriptions: subs.map((s) => ({ id: s.id, plan: s.plan, interval: s.interval, currency: s.currency, seats: s.seats, status: s.status, provider: s.provider, period_end: s.periodEnd, created_at: s.createdAt, renewal: s.renewal ? { period_end: s.renewal.periodEnd, decision: s.renewal.decision, evidence: s.renewal.evidence } : null })),
       payments: payments.map((p) => ({ amount: p.amount, currency: p.currency, paid_at: p.paidAt, invoice: p.invoice?.number || null })),
+      refunds: refunds.map((r) => ({ amount: r.amount, currency: r.currency, status: r.status, created_at: r.createdAt, document: r.invoice?.number || null })),
       orders: (await this.store.listOrdersByUser(userId)).map((o) => ({ no: o.no, status: o.status, created_at: o.createdAt, fields: o.fields, acceptance: o.acceptance })),
     };
   }
@@ -339,7 +351,31 @@ export class BillingService {
     const result = await p.getCheckoutResult(token);
     if (!result?.referenceCode) throw new BillingError('E_PROVIDER', 'abonelik referansı yok', { status: 502 });
     await this.store.putIdempotent(`iyzico-sub:${result.referenceCode}`, pending);
-    return this.#withLock(await this.#lockKeyFor('iyzico', result.referenceCode), () => this.#syncIyzico(result.referenceCode, { eventId: `checkout:${token}` }));
+    const sub = await this.#withLock(await this.#lockKeyFor('iyzico', result.referenceCode), () => this.#syncIyzico(result.referenceCode, { eventId: `checkout:${token}` }));
+    if (sub) await this.store.putIdempotent(`iyzico-token:${token}`, { ...pending, doneAt: this.now() });
+    return sub;
+  }
+
+  /**
+   * Kullanıcı ödedi ama tarayıcı geri dönmedi (sekme kapandı, bağlantı koptu, o an iyzico'ya ulaşılamadı). Webhook aboneliğin
+   * kime ait olduğunu taşımaz; bağ yalnız ödeme formunun belirtecindedir. Sonuçlanmamış formlar burada yeniden sorulur.
+   */
+  async #recoverIyzicoCheckouts(now, summary) {
+    if (!this.providers.iyzico) return;
+    for (const o of await this.store.listCheckouts('iyzico', now - LOST_CALLBACK_MS)) {
+      const token = o.checkout.ref;
+      const pending = await this.store.getIdempotent(`iyzico-token:${token}`);
+      if (!pending || pending.doneAt || now - o.checkout.at < LOST_CALLBACK_WAIT_MS) continue;
+      try {
+        const sub = await this.completeIyzicoCheckout(token);
+        if (!sub) continue;
+        summary.checkoutsRecovered++;
+        await this.#audit('checkout_recovered', { subscriptionId: sub.id, orderNo: o.no });
+      } catch (err) {
+        // ödenmemiş form olağandır; yalnız ulaşılamama dışındaki beklenmeyen hata kayda geçer
+        if (!(err instanceof BillingError)) await this.#audit('checkout_recover_failed', { orderNo: o.no, error: err.message });
+      }
+    }
   }
 
   // ───────────────────────── webhook ─────────────────────────
@@ -367,7 +403,9 @@ export class BillingService {
     } else {
       throw new BillingError('E_NOT_FOUND', 'bilinmeyen sağlayıcı', { status: 404 });
     }
-    if (!(await this.store.claimEvent(key, nowMs))) {
+    if (!(await this.store.claimEvent(key, nowMs, EVENT_LEASE_MS))) {
+      // Başka istek hâlâ işliyor: 200 dönülürse ve o istek düşerse olay kaybolurdu; sağlayıcı yeniden denesin
+      if ((await this.store.getEvent(key))?.state === 'processing') throw new BillingError('E_RETRY', 'olay işleniyor; sağlayıcı yeniden denesin', { status: 503 });
       await this.#audit('webhook_duplicate', { provider, key });
       return { status: 200, body: { ok: true, duplicate: true } };
     }
@@ -406,10 +444,17 @@ export class BillingService {
       case 'ignored': return { type: e.type, reason: e.reason };
       case 'subscription.sync':
         if (e.provider === 'paddle') {
-          let snap = e.snapshot;
-          if (this.policy.resyncFromApi && this.providers.paddle) snap = paddleSubscriptionSnapshot(await this.providers.paddle.getSubscription(snap.providerSubscriptionId), this.config.planRefs.paddle);
+          const live = await this.#readPaddle(e.snapshot.providerSubscriptionId), snap = live || e.snapshot;
           if (!snap.userId) snap.userId = e.snapshot.userId;
+          const before = await this.store.findSubscriptionByProviderId('paddle', snap.providerSubscriptionId);
+          // API'den okunmayan gecikmiş "past_due": sonradan içinde bulunulan dönem ödenmiş; eski durum ve dönem uygulanmaz, müşteri uyarılmaz
+          if (!live && before?.status === 'active' && snap.status === 'past_due' && snap.providerStatus !== 'paused' && e.occurredAt != null && e.occurredAt < (before.lastPaidAt ?? 0) && before.periodEnd > this.now()) {
+            await this.#audit('past_due_stale', { subscriptionId: before.id, eventId: e.eventId });
+            return { type: e.type, subscriptionId: before.id, status: before.status, ignored: 'stale' };
+          }
           const sub = await this.#upsertFromSnapshot('paddle', snap, e);
+          // "past_due" olayı ödeme hatasından önce gelebilir: müşteri yine uyarılır (sonraki payment.failed ikinci kez uyarmaz)
+          if (before && before.status !== 'past_due' && sub.status === 'past_due' && snap.providerStatus !== 'paused') await this.#notify('payment_failed', sub, { graceDays: this.policy.pastDueGraceDays });
           return { type: e.type, subscriptionId: sub?.id || null, status: sub?.status || null };
         } else {
           const sub = await this.#syncIyzico(e.providerSubscriptionId, e);
@@ -418,8 +463,15 @@ export class BillingService {
       case 'payment.succeeded': return this.#onPaymentSucceeded(e);
       case 'payment.failed': return this.#onPaymentFailed(e);
       case 'refund.updated': return this.#onRefundUpdated(e);
+      case 'chargeback': return this.#onChargeback(e);
       default: return { type: 'ignored', reason: e.type };
     }
+  }
+
+  /** Paddle aboneliğinin API'deki şimdiki hâli; yeniden okuma kapalıysa null */
+  async #readPaddle(id) {
+    if (!this.policy.resyncFromApi || !this.providers.paddle) return null;
+    return paddleSubscriptionSnapshot(await this.providers.paddle.getSubscription(id), this.config.planRefs.paddle);
   }
 
   /**
@@ -479,6 +531,7 @@ export class BillingService {
         sub = newSubscription({ userId: snap.userId, provider, plan: snap.plan, interval: snap.interval, currency: snap.currency, seats: snap.seats, status: snap.status === 'trialing' ? 'trialing' : 'active', at, founder: snap.founder });
       }
       sub.providerSubscriptionId = snap.providerSubscriptionId;
+      await this.#warnDuplicate(sub, snap);
     }
     // İlk ödemesi görülmemiş yeni abonelik yetki vermez. Bir kez ödenen kayıt bir daha bu duruma dönmez.
     const awaiting = snap.awaitingPayment ?? snap.status == null;
@@ -493,6 +546,15 @@ export class BillingService {
     if (!r.applied) await this.#audit('snapshot_skipped', { subscriptionId: sub.id, reason: r.reason, eventId: e.eventId });
     await this.#save(sub);
     return sub;
+  }
+
+  /** İki ödeme sayfası açılıp ikisi de ödenmiş: ikisi de tahsil edilir. Kendiliğinden iptal ya da iade yapılmaz; kullanıcı ve yönetici uyarılır */
+  async #warnDuplicate(sub, snap) {
+    if (snap.status === 'canceled') return;
+    const other = (await this.store.findSubscriptionsByUser(sub.userId)).find((s) => s.id !== sub.id && s.provider !== 'none' && s.status !== 'canceled' && !s.cancelAtPeriodEnd);
+    if (!other) return;
+    await this.#audit('duplicate_subscription', { subscriptionId: sub.id, otherId: other.id });
+    await this.#notify('duplicate_subscription', sub, { otherPlan: other.plan, otherInterval: other.interval });
   }
 
   async #recordPayment(sub, p) {
@@ -510,6 +572,10 @@ export class BillingService {
     };
     // Ödeme belgeden ÖNCE yazılır: süreç arada ölürse belge aynı ödeme kimliğiyle (aynı draftId) yeniden denenir
     await this.store.savePayment(payment);
+    // İptal istendi ama sağlayıcı kabul etmedi (Paddle yenilemeden önceki 30 dakikada kilitlidir) ve yeni dönem çekildi: müşteriye
+    // "yeniden ücret alınmaz" denmişti. Ödenen dönemin erişimi kalır; iade yönetici kararıdır. (Biten Paddle aboneliği: #onPaymentSucceeded)
+    const asked = sub.providerCancelPending ? sub.cancelRequestedAt ?? sub.canceledAt : null;
+    if (asked != null && payment.periodStart >= asked && !(p.provider === 'paddle' && sub.status === 'canceled')) await this.#audit('payment_after_cancel', { subscriptionId: sub.id, paymentId: payment.id, amount: payment.amount });
     await this.#issueInvoice(payment, sub);
     await this.#notify('payment_receipt', sub, { paymentId: payment.id, amount: payment.amount, currency: payment.currency, invoice: payment.invoice ? { status: payment.invoice.status, number: payment.invoice.number || null } : null });
     return { payment, created: true };
@@ -588,13 +654,27 @@ export class BillingService {
     if (!sub) throw new BillingError('E_RETRY', 'abonelik henüz bilinmiyor; sağlayıcı yeniden denesin', { status: 503 });
     const { payment, created } = await this.#recordPayment(sub, e);
     sub = await this.store.getSubscription(sub.id);
+    if (e.occurredAt != null) sub.lastPaidAt = Math.max(sub.lastPaidAt ?? 0, e.occurredAt);
+    if (sub.status === 'canceled') {
+      // Yerelde bitmiş abonelikten para çekilmiş: sağlayıcıdaki iptal işlememiş. Yeniden iptal edilir; iade yönetici kararıdır
+      if (created && (e.occurredAt ?? this.now()) > (sub.canceledAt ?? 0)) {
+        await this.#audit('payment_after_cancel', { subscriptionId: sub.id, paymentId: payment.id, amount: payment.amount });
+        await this.#providerCancel(sub, 'now');
+      }
+      await this.#save(sub);
+      return { type: e.type, subscriptionId: sub.id, paymentId: payment.id, created };
+    }
     sub.pendingPayment = false;
     if (e.periodEnd != null && (sub.periodEnd == null || e.periodEnd > sub.periodEnd)) {
       sub.renewal = sub.periodEnd != null && e.periodEnd > sub.periodEnd ? null : sub.renewal;
       sub.periodStart = e.periodStart ?? sub.periodStart;
       sub.periodEnd = e.periodEnd;
     }
-    if (sub.status === 'past_due' || sub.status === 'trialing') transition(sub, 'active', { at: this.now(), reason: 'payment_succeeded', eventId: e.eventId });
+    // Geciken eski ödeme bildirimi sonraki başarısızlığı silmez; içinde bulunulan dönemi karşılayan ödeme her durumda düzeltir
+    const now = this.now();
+    const covers = e.periodEnd != null && e.periodEnd > now && (e.periodStart ?? 0) <= now;
+    const stale = e.occurredAt != null && sub.lastFailedAt != null && e.occurredAt < sub.lastFailedAt && !covers;
+    if (sub.status === 'trialing' || (sub.status === 'past_due' && !stale)) transition(sub, 'active', { at: now, reason: 'payment_succeeded', eventId: e.eventId });
     await this.#save(sub);
     return { type: e.type, subscriptionId: sub.id, paymentId: payment.id, created };
   }
@@ -609,12 +689,33 @@ export class BillingService {
     }
     const sub = await this.store.findSubscriptionByProviderId(e.provider, e.providerSubscriptionId);
     if (!sub) return { type: e.type, ignored: 'orphan' };
+    // Sırasız gelen bildirim: bu başarısızlıktan SONRA ödeme alınmış ya da sağlayıcı aboneliği etkin göstermiş
+    const known = Math.max(sub.lastPaidAt ?? 0, sub.status === 'active' ? sub.lastEventAt ?? 0 : 0);
+    if (e.occurredAt != null && e.occurredAt < known) {
+      await this.#audit('payment_failed_stale', { subscriptionId: sub.id, eventId: e.eventId });
+      return { type: e.type, subscriptionId: sub.id, status: sub.status, ignored: 'stale' };
+    }
+    // Her başarısız işlem yenileme değildir (kart değiştirme, ek ücret): sağlayıcı aboneliği etkin gösteriyorsa gecikme sayılmaz.
+    // Yenileme gerçekten başarısızsa Paddle ayrıca subscription.past_due gönderir.
+    const live = sub.status === 'active' ? await this.#readPaddle(e.providerSubscriptionId) : null;
+    if (live?.status === 'active') {
+      await this.#audit('payment_failed_unconfirmed', { subscriptionId: sub.id, status: sub.status, eventId: e.eventId });
+      return { type: e.type, subscriptionId: sub.id, status: sub.status, ignored: 'unconfirmed' };
+    }
+    const later = e.occurredAt != null && e.occurredAt > (sub.lastFailedAt ?? 0);
+    if (later) sub.lastFailedAt = e.occurredAt;
     if (canTransition(sub.status, 'past_due') && sub.status !== 'past_due') {
       transition(sub, 'past_due', { at: this.now(), reason: 'payment_failed', eventId: e.eventId });
       await this.#save(sub);
       await this.#notify('payment_failed', sub, { graceDays: this.policy.pastDueGraceDays });
-    }
+    } else if (later) await this.#save(sub);
     return { type: e.type, subscriptionId: sub.id, status: sub.status };
+  }
+
+  /** İade / ters ibraz, ait olduğu ödemenin bildiriminden önce geldi: atlanırsa kaybolur (çift iade, bitmeyen erişim); sağlayıcı yeniden denesin */
+  async #awaitPayment(e) {
+    if (e.provider !== 'paddle' || !e.providerSubscriptionId || !e.providerPaymentId || (await this.store.findPaymentByProviderId('paddle', e.providerPaymentId))) return;
+    throw new BillingError('E_RETRY', 'ödeme henüz bilinmiyor; sağlayıcı yeniden denesin', { status: 503 });
   }
 
   async #onRefundUpdated(e) {
@@ -626,20 +727,67 @@ export class BillingService {
     if (!r && e.provider === 'paddle' && e.providerPaymentId && e.providerRefundId) {
       // Yanıtı kaybolmuş iade: aynı işlemde aynı tutarlı, sonucu bilinmeyen tek kayıt bu olayla eşleşir
       const pay = await this.store.findPaymentByProviderId('paddle', e.providerPaymentId);
-      const cand = pay ? (await this.store.listRefunds(pay.id)).filter((x) => !x.providerRefundId && x.status === 'unknown' && x.amount === e.amount) : [];
+      const cand = pay ? (await this.store.listRefunds(pay.id)).filter((x) => !x.providerRefundId && ['unknown', 'processing'].includes(x.status) && x.amount === e.amount) : [];
       if (cand.length === 1) {
         r = cand[0];
         r.providerRefundId = e.providerRefundId;
         await this.store.putIdempotent(r.idemKey, refundView({ ...r, status: e.status }));
       }
     }
+    if (!r && e.provider === 'paddle' && e.providerRefundId && e.amount > 0) {
+      // Sağlayıcının panelinden yapılmış iade: kaydedilir ki sonraki iade hesabı ödenen tutarı aşmasın
+      const pay = e.providerPaymentId ? await this.store.findPaymentByProviderId('paddle', e.providerPaymentId) : null;
+      if (pay) {
+        r = await this.store.saveRefund({
+          id: randomId('ref_'), subscriptionId: pay.subscriptionId, paymentId: pay.id, provider: 'paddle', providerRefundId: e.providerRefundId, amount: e.amount, currency: e.currency || pay.currency,
+          status: e.status, reason: 'provider_panel', rule: 'provider_panel', idemKey: `refund:panel:${e.providerRefundId}`, createdAt: this.now(), updatedAt: this.now(), invoice: null,
+        });
+        await this.#audit('refund_external', { subscriptionId: pay.subscriptionId, refundId: r.id, amount: r.amount, status: r.status });
+        return { type: e.type, refundId: r.id, status: r.status };
+      }
+    }
+    if (!r) await this.#awaitPayment(e);
     if (!r) return { type: e.type, ignored: 'unknown_refund' };
-    if (r.status === e.status) return { type: e.type, refundId: r.id, status: r.status };
+    if (r.status === e.status || (e.status === 'pending' && REFUND_FINAL.includes(r.status))) return { type: e.type, refundId: r.id, status: r.status };
     r.status = e.status;
     r.updatedAt = this.now();
     await this.store.saveRefund(r);
+    if (r.idemKey) await this.store.putIdempotent(r.idemKey, refundView(r)); // aynı anahtarla yineleyen yönetici güncel sonucu görür
     if (r.status === 'completed') { await this.#issueRefundDocument(r); await this.store.saveRefund(r); }
+    // müşteriye "işleme alındı" denmişti ama para dönmedi: yönetici görmeli
+    if (r.status === 'rejected') await this.#audit('refund_rejected', { subscriptionId: r.subscriptionId, refundId: r.id, amount: r.amount });
     return { type: e.type, refundId: r.id, status: r.status };
+  }
+
+  /** Ters ibraz iade kaydına yazılır (aynı para ikinci kez iade edilmesin). Reddedilmiş kayıt geciken bildirimle açılmaz. Dönüş: son durum */
+  async #recordChargeback(pay, e) {
+    if (!e.providerRefundId) return e.status;
+    const r = await this.store.findRefundByProviderId(e.provider, e.providerRefundId);
+    if (r && (r.status === e.status || r.status === 'rejected')) return r.status;
+    const at = this.now();
+    await this.store.saveRefund(r ? { ...r, status: e.status, updatedAt: at } : {
+      id: randomId('ref_'), subscriptionId: pay.subscriptionId, paymentId: pay.id, provider: e.provider, providerRefundId: e.providerRefundId, amount: e.amount, currency: e.currency || pay.currency,
+      status: e.status, reason: 'chargeback', rule: 'chargeback', idemKey: `refund:chargeback:${e.providerRefundId}`, createdAt: at, updatedAt: at, invoice: null,
+    });
+    return e.status;
+  }
+
+  /** Kart sahibinin bankası parayı geri aldı: o ödemenin dönemi sürüyorsa erişim biter ve sağlayıcıda yenileme durur */
+  async #onChargeback(e) {
+    const pay = e.providerPaymentId ? await this.store.findPaymentByProviderId(e.provider, e.providerPaymentId) : null;
+    const sub = pay ? await this.store.getSubscription(pay.subscriptionId) : null;
+    if (!sub) await this.#awaitPayment(e);
+    if (!sub) return { type: e.type, ignored: 'orphan' };
+    const status = await this.#recordChargeback(pay, e);
+    await this.#audit(status === 'rejected' ? 'chargeback_rejected' : 'chargeback', { subscriptionId: sub.id, paymentId: pay.id, amount: e.amount, eventId: e.eventId });
+    // itiraz reddedildi: abonelik sürer. Daha önce bittiyse kendiliğinden açılmaz (sağlayıcıda da iptal edildi); yönetici denetimde görür
+    if (status === 'rejected') return { type: e.type, subscriptionId: sub.id, status: sub.status };
+    if (sub.status === 'canceled' || (pay.periodEnd != null && pay.periodEnd <= this.now())) return { type: e.type, subscriptionId: sub.id, status: sub.status };
+    await this.#providerCancel(sub, 'now');
+    transition(sub, 'canceled', { at: this.now(), reason: 'chargeback', eventId: e.eventId });
+    await this.#save(sub);
+    await this.#notify('subscription_ended_chargeback', sub);
+    return { type: e.type, subscriptionId: sub.id, status: sub.status };
   }
 
   async #issueRefundDocument(refund) {
@@ -668,10 +816,20 @@ export class BillingService {
       sub.providerCancelPending = null;
       return 'done';
     } catch (err) {
+      // Önceki denemenin yanıtı kaybolmuş ya da sağlayıcı aboneliği kendisi bitirmiş olabilir: zaten iptalse iş bitmiştir
+      if (err.code !== 'E_PROVIDER_UNREACHABLE' && (await this.#canceledAtProvider(sub, mode))) { sub.providerCancelPending = null; return 'done'; }
       sub.providerCancelPending = mode;
       await this.#audit('provider_cancel_failed', { subscriptionId: sub.id, error: err.code || err.message });
       return 'pending';
     }
+  }
+
+  async #canceledAtProvider(sub, mode) {
+    try {
+      const d = await this.#provider(sub.provider).getSubscription(sub.providerSubscriptionId);
+      const s = sub.provider === 'paddle' ? paddleSubscriptionSnapshot(d, this.config.planRefs.paddle) : iyzicoSubscriptionSnapshot(d, { nowMs: this.now(), planRefs: this.config.planRefs.iyzico });
+      return s.status === 'canceled' || (mode === 'period_end' && s.cancelAt != null);
+    } catch { return false; }
   }
 
   /**
@@ -760,6 +918,14 @@ export class BillingService {
 
   // ───────────────────────── yenileme onayı (md. 13) ─────────────────────────
 
+  /** Hesap sayfası için: onay penceresi, sonraki tahsilat tutarı ve metin sürümü. Yıllık olmayan ya da bitmiş abonelikte null */
+  renewalInfo(sub) {
+    if (sub.interval !== 'yearly' || sub.periodEnd == null || sub.status === 'canceled' || sub.provider === 'none') return null;
+    const now = this.now(), w = renewalSchedule(sub, this.policy), cur = sub.renewal?.periodEnd === sub.periodEnd ? sub.renewal : null;
+    const closed = now >= w.deadline || cur?.decision === 'expired';
+    return { open: now >= w.requestAt && !closed, closed, deadline: w.deadline, periodEnd: sub.periodEnd, price: cur?.renewalPrice ?? this.#nextCharge(sub), textVersion: cur?.textVersion ?? this.policy.consentTextVersion, decision: cur?.decision ?? null };
+  }
+
   /** Yıllık yenileme kararı. Ret dönem sonu iptalini ister; sonradan (son günden önce) verilen onay o iptali geri alır. */
   async renewalDecision({ actor, subscriptionId, decision, textVersion, channel = 'account' }) {
     const key = lockKeyOf(await this.#ownedSub(subscriptionId, actor));
@@ -815,7 +981,7 @@ export class BillingService {
     if (prior) return { ...prior, replayed: true };
     const sub = await this.#ownedSub(subscriptionId, actor);
     const payments = await this.store.listPayments(sub.id);
-    const pay = paymentId ? payments.find((p) => p.id === paymentId) : payments[payments.length - 1];
+    const pay = paymentId ? payments.find((p) => p.id === paymentId) : latestPeriod(payments);
     if (!pay) throw new BillingError('E_REFUND', 'iade edilecek ödeme yok', { status: 409 });
     const prev = (await this.store.listRefunds(pay.id)).filter((r) => !REFUND_VOID.includes(r.status)).reduce((a, r) => a + r.amount, 0);
     let amt;
@@ -904,10 +1070,11 @@ export class BillingService {
     const now = this.now();
     const summary = {
       trialExpired: 0, periodEnded: 0, dunningCanceled: 0, consentRequested: 0, consentReminded: 0, consentExpired: 0, providerCancelRetried: 0,
-      founderEnded: 0, resynced: 0, invoicesIssued: 0, invoiceWarnings: 0, refundDocsIssued: 0,
+      founderEnded: 0, resynced: 0, invoicesIssued: 0, invoiceWarnings: 0, refundDocsIssued: 0, checkoutsRecovered: 0,
     };
+    await this.#recoverIyzicoCheckouts(now, summary);
     for (const s of await this.store.listSubscriptions()) {
-      if (s.status === 'canceled') continue;
+      if (s.status === 'canceled' && !s.providerCancelPending) continue;
       // O an başka işlem sürüyorsa bu abonelik sonraki turda işlenir
       await this.#withLock(lockKeyOf(s), () => this.#runSubscriptionJobs(s.id, now, summary), { onBusy: 'skip' });
     }
@@ -919,7 +1086,12 @@ export class BillingService {
 
   async #runSubscriptionJobs(id, now, summary) {
     let sub = await this.store.getSubscription(id);
-    if (!sub || sub.status === 'canceled') return;
+    if (!sub) return;
+    if (sub.status === 'canceled') {
+      // Yerelde bitti ama sağlayıcıya iletilemedi: iletilene kadar yinelenir, yoksa kart çekilmeye devam eder
+      if (sub.providerCancelPending && (await this.#providerCancel(sub, 'now')) === 'done') { summary.providerCancelRetried++; await this.#save(sub); }
+      return;
+    }
     let changed = false;
     let resyncFailed = false;
     // iyzico durumu yalnız API'den alınır; webhook kaçtıysa ya da API o an geriden geldiyse burada düzelir
@@ -934,6 +1106,23 @@ export class BillingService {
       }
       if (sub.status === 'canceled') return;
     }
+    const unpaidTooLong = () => sub.status === 'past_due' && sub.pastDueSince != null && now - sub.pastDueSince >= this.policy.pastDueCancelDays * DAY_MS;
+    if (sub.provider === 'paddle' && sub.providerSubscriptionId && !sub.cancelAtPeriodEnd && unpaidTooLong()) {
+      // Ödenmiş aboneliği kaçırılmış bildirim yüzünden iptal etme: son karardan önce sağlayıcının şimdiki durumu okunur
+      try {
+        const snap = await this.#readPaddle(sub.providerSubscriptionId);
+        if (snap?.status && snap.status !== 'past_due') { sub = await this.#upsertFromSnapshot('paddle', snap, { eventId: 'job:resync', occurredAt: now }); summary.resynced++; }
+      } catch (err) {
+        resyncFailed = true;
+        await this.#audit('resync_failed', { subscriptionId: sub.id, error: err.code || err.message });
+      }
+      if (sub.status === 'canceled') {
+        // Sağlayıcı ödenmeyen aboneliği kendisi bitirmiş, bildirimi kaçmış: müşteri yine haber alır
+        await this.#notify('subscription_ended_unpaid', sub);
+        summary.dunningCanceled++;
+        return;
+      }
+    }
     if (sub.providerCancelPending) {
       const r = await this.#providerCancel(sub, sub.providerCancelPending);
       if (r === 'done') { summary.providerCancelRetried++; changed = true; }
@@ -947,7 +1136,7 @@ export class BillingService {
       transition(sub, 'canceled', { at: now, reason: sub.cancelReason || 'period_end' });
       summary.periodEnded++;
       changed = true;
-    } else if (sub.status === 'past_due' && !resyncFailed && sub.pastDueSince != null && now - sub.pastDueSince >= this.policy.pastDueCancelDays * DAY_MS) {
+    } else if (!resyncFailed && unpaidTooLong()) {
       await this.#providerCancel(sub, 'now');
       transition(sub, 'canceled', { at: now, reason: 'dunning_exhausted' });
       await this.#notify('subscription_ended_unpaid', sub);

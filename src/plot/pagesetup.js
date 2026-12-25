@@ -9,7 +9,8 @@
 //                                                                                {pageName, printer, plotFlags, mLeft, plotOrigin …} de olur)
 //   docPageSetups(doc) / setDocPageSetups(doc, veri)                            belge kapsamı (yükleme / yazma)
 
-import { paperById, canonicalMediaName, paperFromMediaName, orientedSize } from './papers.js';
+import { paperById, canonicalMediaName, paperFromMediaName, orientedSize, sheetForSize } from './papers.js';
+import { layoutLimitsIn } from './plotcalc.js';
 
 export const AREAS = Object.freeze(['display', 'extents', 'limits', 'window', 'layout', 'view']);
 export const SHADE = Object.freeze(['asDisplayed', 'wireframe', 'hidden', 'rendered']);
@@ -53,7 +54,7 @@ export function normalizePageSetup(s) {
     scale, lwScale: !!o.lwScale, center: o.center !== false, offset: off,
     styleTable: str(o.styleTable ?? '', 255), plotStyles: o.plotStyles !== false, plotLw: o.plotLw !== false,
     lineMm: Math.max(0.01, Math.min(5, num(o.lineMm, 0.18))),
-    paperspaceLast: !!o.paperspaceLast, hidePaperspace: !!o.hidePaperspace,
+    transparency: !!o.transparency, pdfLayers: o.pdfLayers !== false, paperspaceLast: !!o.paperspaceLast, hidePaperspace: !!o.hidePaperspace,
     shade: pick(o.shade, SHADE, 'asDisplayed'), quality: pick(o.quality, QUALITY, 'normal'), dpi: Math.max(50, Math.min(2400, Math.round(num(o.dpi, 300)))),
     frame: o.frame !== false, titleBlock: o.titleBlock !== false, fitPad: Math.max(0, Math.min(0.25, num(o.fitPad, 0.04))), margins,
     title: { project: str(t.project, 120), drawing: str(t.drawing, 120), author: str(t.author, 120) },
@@ -79,9 +80,22 @@ export function layoutUnitsOf(doc, layoutName) {
   return m > 0 && m <= 70 ? 'in' : 'mm';
 }
 
+/**
+ * Paftada 1 kâğıt biriminin mm karşılığı (sayfa ayarı; yoksa sınırlardan tahmin). INSUNITS yalnız modeli ilgilendirir.
+ * Kayıtlı ayar inç dese de sınırlar 70'ten büyükse pafta mm'dir (dosyada unutulmuş 72 = 0 kodu).
+ * lim: basılacak pencere [x0, y0, x1, y1]. Kayıtlı ayar yokken pafta sınırları güncellenmemişse (ör. 12 × 9) ama içerik mm kâğıt boyundaysa mm.
+ */
+export function layoutUnitMm(doc, layoutName, lim = null) {
+  const stored = docPageSetups(doc).current[layoutName]?.units, u = stored || layoutUnitsOf(doc, layoutName);
+  if (!stored && lim && Math.max(lim[2] - lim[0], lim[3] - lim[1]) >= 200) return 1;
+  if (u !== 'in') return 1;
+  const L = (doc?.layouts || []).find((x) => x.name === layoutName);
+  return L?.min && L?.max && Math.max(L.max.x - L.min.x, L.max.y - L.min.y) > 70 ? 1 : 25.4;
+}
+
 /** Pafta (layout) için varsayılan: 1:1, alan = pafta, çerçeve/antet yok, pay yok */
 export function layoutDefault(over = {}) {
-  return defaultPageSetup({ area: 'layout', scale: 1, frame: false, titleBlock: false, fitPad: 0, ...over });
+  return defaultPageSetup({ area: 'layout', scale: 1, frame: false, titleBlock: false, fitPad: 0, paperspaceLast: true, ...over }); // AutoCAD: yeni paftada pencereler önce, kâğıt alanı en son (bayrak 512; ekrandaki sıra)
 }
 
 // ---------------------------------------------------------------- belge kapsamı
@@ -117,7 +131,21 @@ export function currentPageSetup(doc, layoutName) {
   const st = docPageSetups(doc);
   const cur = st.current[key];
   if (cur) return normalizePageSetup(cur);
-  return key === MODEL ? defaultPageSetup() : layoutDefault({ units: layoutUnitsOf(doc, layoutName) });
+  return key === MODEL ? defaultPageSetup() : layoutDefault(sheetOf(doc, layoutName));
+}
+/**
+ * Kayıtlı ayarı olmayan paftanın kâğıdı ve birimi: paftanın kendi boyutu (L.min/max); A1 pafta A3'e 1:1 kırpılarak basılmaz. Kâğıt
+ * içeriği izlemez (AutoCAD): dışarı taşan pencere ya da kenarda unutulmuş nesne kâğıdı değiştirmez. Dosyada güvenilir boyut yoksa
+ * (sınır yok, en küçük kâğıttan küçük ya da hiç ayarlanmamış 12 × 9) varsayılan A3 kalır.
+ */
+function sheetOf(doc, layoutName) {
+  const L = (doc?.layouts || []).find((x) => x.name === layoutName);
+  if (!L || typeof doc.paperDoc !== 'function') return { units: layoutUnitsOf(doc, layoutName) };
+  const b = layoutLimitsIn(doc, L), mm = layoutUnitMm(doc, layoutName, b);
+  const units = mm === 1 ? 'mm' : 'in', w = L.min && L.max ? L.max.x - L.min.x : 0, h = L.min && L.max ? L.max.y - L.min.y : 0;
+  const unset = w === 12 && h === 9 && (b[2] - b[0] > w || b[3] - b[1] > h);
+  if (!(w > 0 && h > 0) || unset || Math.max(w, h) * mm < 209.5) return { units };
+  return { units, ...sheetForSize(w * mm, h * mm) };
 }
 
 /** Geçerli sayfa ayarını yazar (belge kirli işaretlenir) */
@@ -241,7 +269,7 @@ export function pageSetupFromPlotSettings(src, { unitMm = 1, paperSpace = false 
     paperspaceLast: !!(flags & PS_FLAGS.PS_LAST), hidePaperspace: !!(flags & PS_FLAGS.HIDDEN),
     shade, quality: QUALITY[num(g[77], 2)] || 'normal', dpi: num(g[78], 300),
     margins: m.some((v) => v > 0) ? m : null,
-    frame: false, titleBlock: false, fitPad: 0, // dosyadan gelen ayar: AutoCAD gibi yalnız çizim
+    frame: false, titleBlock: false, fitPad: 0, lineMm: 0.25, // dosyadan gelen ayar: AutoCAD gibi yalnız çizim; "Varsayılan" kalınlık LWDEFAULT'un ilk değeri
   });
 }
 

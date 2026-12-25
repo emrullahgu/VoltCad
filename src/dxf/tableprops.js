@@ -30,6 +30,13 @@ export const TR_APP = 'AcCmTransparency';
 /** Katman saydamlığı XDATA'sı (AutoCAD: 1001 AcCmTransparency / 1071 0x02000000 | alfa); saydam değilse [] */
 export function layerTrPairs(L) { const c = trToCode(L?.transparency); return c ? [[1001, TR_APP], [1071, String(c)]] : []; }
 
+export const DESC_APP = 'AcAecLayerStandard';
+export const layerDesc = (L) => String(L?.desc ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 255);
+/** XDATA dizgisi en çok 255 bayttır; ASCII dışı karakter \U+XXXX (7 bayt) sayılır. Uzun açıklamanın sonu kesilir (.vcad'de tamdır) */
+const fitXstr = (s) => { let n = 0, o = ''; for (const c of s) { for (let i = 0; i < c.length; i++) n += c.charCodeAt(i) > 126 ? 7 : 1; if (n > 255) break; o += c; } return o; };
+/** Katman açıklaması XDATA'sı (AutoCAD: 1001 AcAecLayerStandard / 1000 '' / 1000 açıklama); yoksa [] */
+export function layerDescPairs(L, enc = (s) => s) { const d = fitXstr(layerDesc(L)); return d ? [[1001, DESC_APP], [1000, ''], [1000, enc(d)]] : []; }
+
 /**
  * Nesne saydamlığının DXF 440 değeri ya da null (katmandan). Açık alfa paketli (0x02000000 | alfa) ya da libredwg'nin DWG
  * biçiminde (transparencyType 2/3 + alfa baytı) gelir; paketsiz küçük değer alfa değildir (bkz. src/pdf.js primAlpha).
@@ -49,7 +56,7 @@ export const BLOCK_X = '_block';
 /** Bloğun taşınan özellikleri (karşılaştırma ve yazım için normalleştirilmiş) */
 export function blockProps(b) {
   const u = Number(b?.units);
-  return { u: Number.isInteger(u) && u > 0 && u <= 20 ? u : 0, x: b?.explodable === false ? 0 : 1, s: b?.scaleUniform ? 1 : 0, d: String(b?.description ?? '').replace(/[\r\n]+/g, ' ').trim() };
+  return { u: Number.isInteger(u) && u > 0 && u <= 24 ? u : 0, x: b?.explodable === false ? 0 : 1, s: b?.scaleUniform ? 1 : 0, a: b?.annotative ? 1 : b?._acAnno ? 0 : null, d: String(b?.description ?? '').replace(/[\r\n]+/g, ' ').trim() };
 }
 /** R2007+ BLOCK_RECORD grupları */
 export const blockGroups = (p) => [[70, String(p.u)], [280, String(p.x)], [281, String(p.s)]];
@@ -57,11 +64,22 @@ export const blockGroups = (p) => [[70, String(p.u)], [280, String(p.x)], [281, 
 export const designCenterItems = (u) => [[1000, 'DesignCenter Data'], [1002, '{'], [1070, '1'], [1070, String(u)], [1002, '}']];
 /** R2007 öncesinde karşılığı olmayan parçalanamaz / eşit ölçek özellikleri VOLTCAD XDATA'sında (AutoCAD aynen saklar; 1001 hariç) */
 export const blockXItems = (p) => (p.x && !p.s ? [] : [[1000, BLOCK_X], [1070, String(p.x)], [1070, String(p.s)]]);
+/**
+ * Açıklayıcı (annotative) işareti: bütün sürümlerde VOLTCAD XDATA'sında (_blockanno=1; AutoCAD'in işaretlediği blokta kaldırıldıysa =0).
+ * AutoCAD'in kendi işareti (AcadAnnotative) yalnız okunur: başvuruların bağlam verisi yazılmadan konursa AutoCAD boyutları kendi hesaplar.
+ */
+export const blockAnnoItems = (p) => (p.a == null ? [] : [[1000, `_blockanno=${p.a}`]]);
+export const isBlockAnno = (v) => /^_blockanno=[01]$/.test(String(v));
+/** XDATA çiftleri AutoCAD'in açıklayıcı işaretini taşıyor mu (AcadAnnotative: AnnotativeData { 1070 sürüm, 1070 1 }) */
+export function acadAnnoFlag(pairs) {
+  const i = (pairs || []).findIndex((p) => p[0] === 1000 && String(p[1]).trim() === 'AnnotativeData');
+  return i >= 0 && pairs.slice(i, i + 6).filter((p) => p[0] === 1070).map((p) => parseInt(p[1], 10))[1] === 1;
+}
 /** R2004 (AC1018) BLOCK_RECORD kaydının sonuna eklenecek XDATA */
 export function blockXdataPairs(p) {
   const out = [];
   if (p.u) out.push([1001, 'ACAD'], ...designCenterItems(p.u));
-  const x = blockXItems(p);
+  const x = [...blockXItems(p), ...blockAnnoItems(p)];
   if (x.length) out.push([1001, 'VOLTCAD'], ...x);
   return out;
 }
@@ -82,6 +100,8 @@ export function pageXItems(setup) {
   const s = normalizePageSetup(setup);
   const o = { f: s.frame ? 1 : 0, b: s.titleBlock ? 1 : 0, p: s.fitPad, w: s.lineMm };
   if (s.device === 'svg' || s.device === 'system') o.d = s.device;
+  if (s.transparency) o.a = 1; // saydamlığı çizdir
+  if (!s.pdfLayers) o.l = 0;
   if (s.title.project || s.title.drawing || s.title.author) o.t = [s.title.project, s.title.drawing, s.title.author];
   const js = asciiJson(o), out = [[1000, PAGE_X]];
   for (let i = 0; i < js.length; i += 240) out.push([1000, js.slice(i, i + 240)]);
@@ -95,7 +115,7 @@ export function pageFromRecord(rec, { unitMm = 1, isModel = false } = {}) {
   try { o = JSON.parse(rec.x); } catch { return s; }
   if (!o || typeof o !== 'object') return s;
   const t = Array.isArray(o.t) ? o.t : [];
-  return normalizePageSetup({ ...s, frame: !!o.f, titleBlock: !!o.b, fitPad: o.p, lineMm: o.w, ...(o.d === 'svg' || o.d === 'system' ? { device: o.d } : {}), title: { project: t[0], drawing: t[1], author: t[2] } });
+  return normalizePageSetup({ ...s, frame: !!o.f, titleBlock: !!o.b, fitPad: o.p, lineMm: o.w, transparency: !!o.a, pdfLayers: o.l !== 0, ...(o.d === 'svg' || o.d === 'system' ? { device: o.d } : {}), title: { project: t[0], drawing: t[1], author: t[2] } });
 }
 /**
  * Hiç ayarlanmamış sayfa ayarı mı: yazıcı adı boş (VoltCAD / ezdxf şablonu) ya da modelde AutoCAD'in 'none_device' varsayılanı.
@@ -190,9 +210,12 @@ export function scanDxfTableProps(text) {
     const vx = xd.get('VOLTCAD') || [], i = vx.findIndex((p) => p[0] === 1000 && p[1] === BLOCK_X);
     const flags = i >= 0 ? vx.slice(i + 1, i + 3).map((p) => parseInt(p[1], 10)) : [];
     const u = parseInt(g.get(70), 10) || designCenterUnits(xd.get('ACAD')) || 0;
-    if (u > 0 && u <= 20) o.units = u;
+    if (u > 0 && u <= 24) o.units = u;
     if (g.has(280) ? parseInt(g.get(280), 10) === 0 : flags[0] === 0) o.explodable = false;
     if (g.has(281) ? parseInt(g.get(281), 10) === 1 : flags[1] === 1) o.scaleUniform = true;
+    const ba = vx.find((p) => p[0] === 1000 && isBlockAnno(p[1]))?.[1];
+    if (acadAnnoFlag(xd.get('AcadAnnotative'))) o._acAnno = o.annotative = true;
+    if (ba) { if (ba.endsWith('1')) o.annotative = true; else delete o.annotative; }
   }
   if (B) for (const r of recordsOf(text, 'BLOCK', B[0], B[1])) {
     const nm = r.find((p) => p[0] === 2)?.[1], d = r.find((p) => p[0] === 4)?.[1];

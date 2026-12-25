@@ -21,6 +21,7 @@
 import { SOURCE_KINDS, branchType, natural } from '../../net/model.js';
 import { deviceLabel, MODELS } from '../../tcc/devices.js';
 import { N_, t, tOut, tcOut, numLocale, getOutLang } from '../../i18n.js';
+import { csvRow, csvCellQ } from '../../csvout.js';
 // CSV dosyaya yazılır: başlık ve hücre metinleri tOut (belgenin çıktı dili). Şemadaki Türkçe etiketler ileti kimliğidir
 // (N_ ile işaretli); başlık satırı docHeaders/docCsv'de çevrilir, şema dondurulmuş veri olarak kalır.
 
@@ -72,7 +73,6 @@ export const docHeaders = (kind) => (DOC_CSV_SCHEMA[kind]?.columns || []).map((c
 
 const nf = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 const kA = (v) => (v == null ? '' : nf(v / 1000, 3));
-const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 /**
  * Satır nesnelerinden CSV (şema sütun sırası; şemada olmayan alanlar yazılmaz).
@@ -82,8 +82,8 @@ export function docCsv(kind, rows, { header = true } = {}) {
   const S = DOC_CSV_SCHEMA[kind];
   if (!S) throw new Error(t('Bilinmeyen belge listesi: {kind}', { kind }));
   const lines = [];
-  if (header) lines.push(S.columns.map((c) => cell(tOut(c[1]))).join(';'));
-  for (const r of rows || []) lines.push(S.columns.map((c) => cell(r[c[0]])).join(';'));
+  if (header) lines.push(csvRow(S.columns.map((c) => tOut(c[1])), csvCellQ));
+  for (const r of rows || []) lines.push(csvRow(S.columns.map((c) => r[c[0]]), csvCellQ));
   return '﻿' + lines.join('\r\n');
 }
 
@@ -167,16 +167,16 @@ export function settingsRows(M, { resolver = null, circuits = true } = {}) {
 /** Kısa devre listesi (düz) satırları — scAnalyze sonucundan */
 export function scRows(R) {
   const mn = (id) => (id == null ? '' : R.modes?.find((m) => m.id === id)?.name || id);
-  const kAi = (inf, v) => (inf && v == null ? '∞' : kA(v));
+  const noSrc = (inf, v) => (inf && v == null ? tOut('kaynak verisi yok') : kA(v));
   const rows = [];
   for (const b of R?.buses || []) {
     if (!b.energizedIn?.length) { rows.push({ node: b.name, kind: tOut('bara'), bus: b.name, note: tOut('hiçbir modda enerjili değil') }); continue; }
-    rows.push({ node: b.name, kind: tOut('bara'), bus: b.name, Ik3max: kAi(b.infinite, b.Ik3max), ipmax: kAi(b.infinite, b.ipmax), Ik2max: kAi(b.infinite, b.Ik2max), Ik1max: kA(b.Ik1max), Ik3min: kA(b.Ik3min), Ik1min: kA(b.Ik1min), modeMax: mn(b.Ik3maxMode), modeMin: mn(b.Ik1minMode ?? b.Ik3minMode), note: b.infinite ? tOut('sonsuz şebeke (S"kQ yok): en büyük akımlar ∞') : b.atMin?.ik1Reason || '' });
+    rows.push({ node: b.name, kind: tOut('bara'), bus: b.name, Ik3max: noSrc(b.infinite, b.Ik3max), ipmax: kA(b.ipmax), Ik2max: kA(b.Ik2max), Ik1max: kA(b.Ik1max), Ik3min: kA(b.Ik3min), Ik1min: kA(b.Ik1min), modeMax: mn(b.Ik3maxMode), modeMin: mn(b.Ik1minMode ?? b.Ik3minMode), note: b.infinite ? `${tOut('kaynak verisi yok')} — ${tOut('kontrol edilemedi')}` : b.atMin?.ik1Reason || '' });
   }
   for (const c of R?.circuits || []) {
     const name = `${c.name}${c.desc ? ' ' + c.desc : ''}`;
     if (!c.energizedIn?.length) { rows.push({ node: name, kind: tOut('devre ucu'), bus: c.pano, note: tOut('enerjisiz') }); continue; }
-    rows.push({ node: name, kind: tOut('devre ucu'), bus: c.pano, Ik3max: kAi(c.infinite, c.Ik3max), ipmax: kAi(c.infinite, c.ipmax), Ik2max: kAi(c.infinite, c.Ik2max), Ik1max: kA(c.Ik1max), Ik3min: kA(c.Ik3min), Ik1min: kA(c.Ik1min), modeMax: mn(c.Ik3maxMode), modeMin: mn(c.Ik1minMode ?? c.Ik3minMode), note: c.phases !== 3 ? tOut('tek fazlı devre') : '' });
+    rows.push({ node: name, kind: tOut('devre ucu'), bus: c.pano, Ik3max: noSrc(c.infinite, c.Ik3max), ipmax: kA(c.ipmax), Ik2max: kA(c.Ik2max), Ik1max: kA(c.Ik1max), Ik3min: kA(c.Ik3min), Ik1min: kA(c.Ik1min), modeMax: mn(c.Ik3maxMode), modeMin: mn(c.Ik1minMode ?? c.Ik3minMode), note: c.phases !== 3 ? tOut('tek fazlı devre') : '' });
   }
   return rows;
 }
@@ -196,8 +196,8 @@ export function cableRows(M, { panelRes = null, resolver = null } = {}) {
     let Ib = null, In = null;
     if (panelRes) {
       if (b.kind === 'circuit') { const n = M.nodes.get(b.b); const r = panelRes.get(n?.pano)?.rows?.find((x) => !x.virtual && String(x.no) === String(n?.devre)); Ib = r?.I ?? null; In = r?.InUsed ?? r?.In ?? null; }
-      else if (b.kind === 'feeder') { const child = M.nodes.get(b.b)?.panel, par = M.nodes.get(b.a)?.panel; const pr = panelRes.get(child); Ib = pr?.It ?? null; const v = panelRes.get(par)?.rows?.find((x) => x.virtual && x.no === '→' + child); In = v?.InUsed ?? v?.In ?? null; }
-      else if (b.kind === 'incomer') { const pr = panelRes.get(M.nodes.get(b.b)?.panel); Ib = pr?.It ?? null; In = pr?.main ?? null; }
+      else if (b.kind === 'feeder') { const child = M.nodes.get(b.b)?.panel, par = M.nodes.get(b.a)?.panel; const pr = panelRes.get(child); Ib = pr ? Math.max(pr.It || 0, pr.Imax || 0) : null; const v = panelRes.get(par)?.rows?.find((x) => x.virtual && x.no === '→' + child); In = v?.InUsed ?? v?.In ?? null; }
+      else if (b.kind === 'incomer') { const pr = panelRes.get(M.nodes.get(b.b)?.panel); Ib = pr ? Math.max(pr.It || 0, pr.Imax || 0) : null; In = pr?.main ?? null; }
     }
     if (In == null && resolver && b.switches[0]) { const d = safeResolve(resolver, b.switches[0]).dev; if (d) In = d.device.In; }
     const bw = busway ? b.busway || {} : null;

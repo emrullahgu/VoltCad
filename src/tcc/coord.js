@@ -11,11 +11,11 @@ import { tripModel, normalizeTccDevice, applySetting, stepsOf, SETTING_KEYS } fr
 import { scanSelectivity } from './envelope.js';
 import { lookupSelectivity } from './tables.js';
 import { fuseFuseI2t } from './fuse.js';
-import { fmtNum, t, tOut } from '../i18n.js';
+import { fmtNum, fmtNumOut, t, tOut } from '../i18n.js';
 
 export const LEVELS = ['tam', 'kısmi', 'yok', 'bilinmiyor'];
 const RANK = { tam: 3, kısmi: 2, yok: 1, bilinmiyor: 0 };
-const fmtA = (I) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
+const fmtA = (I, f = fmtNum) => (I == null || I === '' || !isFinite(I) ? '—' : I >= 1000 ? `${f(I / 1000, 2)} kA` : `${Math.round(I)} A`);
 
 const modelOf = (d) => (d && d.tmin && d.tmax && d.dev ? d : tripModel(d));
 
@@ -31,9 +31,14 @@ export function evaluatePair(up, down, o = {}) {
   const res = { up: U.dev, down: D.dev, Ikmax, Ikmin, level: 'bilinmiyor', Is: null, IsCurve: null, basis: 'eğri', notes: [], warnings: [], intervals: [], overloadOverlap: false, below80: false, table: null, ground: null };
   if (!U.ok || !D.ok) { res.notes.push(...(U.ok ? [] : [t('Üst cihaz: {errors}', { errors: U.errors.join('; ') })]), ...(D.ok ? [] : [t('Alt cihaz: {errors}', { errors: D.errors.join('; ') })])); return res; }
   if (U.pickLo < D.pickLo) res.warnings.push(t('Üst cihazın alma akımı alt cihazınkinden küçük — sıralamayı denetleyin'));
+  // Ik maks alt cihazın kesin alma akımına ulaşmıyorsa taranacak bölge yoktur: boş tarama "tam seçici" kanıtı sayılmaz (çoğunlukla A/kA karışıklığı)
+  if (Ikmax && isFinite(D.pickHi) && Ikmax <= D.pickHi) {
+    res.notes.push(t('Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin', { I: fmtA(Ikmax), pick: fmtA(D.pickHi) }));
+    return res;
+  }
   const Ia = Math.min(D.pickLo, U.pickLo) * 0.98;
   const Ib = Ikmax || Math.max(D.instI, U.instI, D.pickHi * 50) * 20;
-  const scan = scanSelectivity(U.tmin, D.tmax, Ia, Ib, { n: o.n || 400, dt });
+  const scan = scanSelectivity(U.tmin, D.tmax, Ia, Ib, { n: o.n || 400, dt, breaks: [U, D].flatMap((m) => [...(m.breaks || []), m.pickLo, m.pickHi]) });
   res.intervals = scan.intervals;
   res.IsCurve = scan.first;
   res.Is = scan.first;
@@ -66,7 +71,7 @@ export function evaluatePair(up, down, o = {}) {
     else if (Ikmax) res.level = Ikmax <= IsT ? 'tam' : 'kısmi';
     else res.level = 'kısmi';
     if (res.overloadOverlap && res.level === 'tam' && scan.first != null && scan.first < fast) { res.level = 'kısmi'; res.reason = 'gecikmeli'; res.fastI = fast; }
-    res.notes.push(t('Üretici tablosu: {value}{source}{date}', { value: row.total ? t('tam seçici (T)') : `Is = ${row.Is_kA} kA`, source: row.source ? ` — ${row.source}` : '', date: row.date ? `, ${row.date}` : '' }));
+    res.notes.push(t('Üretici tablosu: {value}{source}{date}', { value: row.total ? t('tam seçici (T)') : `Is = ${fmtNum(row.Is_kA)} kA`, source: row.source ? ` — ${row.source}` : '', date: row.date ? `, ${row.date}` : '' }));
   } else if (Ikmax && res.level === 'tam' && scan.first == null) res.notes.push(t('Ik maks = {I}\'e kadar bantlar ayrık', { I: fmtA(Ikmax) }));
   // Ik min'de alt cihaz açıyor mu (koruma yeterliliği; ayrıntılı kontrol boyutlandırma motorundadır)
   if (Ikmin) {
@@ -76,8 +81,10 @@ export function evaluatePair(up, down, o = {}) {
   }
   // toprak arızası (G) — iki cihazda da varsa
   if (U.ground && D.ground) {
-    const g = scanSelectivity(U.ground.tmin, D.ground.tmax, Math.min(U.ground.pickLo, D.ground.pickLo) * 0.98, Ikmin || Ikmax || D.ground.pickHi * 100, { n: 200, dt });
-    res.ground = { level: g.first == null ? 'tam' : 'kısmi', Is: g.first };
+    const Ig = Ikmin || Ikmax || D.ground.pickHi * 100;
+    const g = scanSelectivity(U.ground.tmin, D.ground.tmax, Math.min(U.ground.pickLo, D.ground.pickLo) * 0.98, Ig, { n: 200, dt, breaks: [...(U.ground.breaks || []), ...(D.ground.breaks || [])] });
+    // arıza akımı alt cihazın G alma akımına ulaşmıyorsa seçicilik değerlendirilemez
+    res.ground = { level: Ig <= D.ground.pickHi ? 'bilinmiyor' : g.first == null ? 'tam' : 'kısmi', Is: g.first };
   }
   if (res.overloadOverlap && res.level !== 'yok') res.warnings.push(t('Alt cihazın gecikmeli (ısıl / L) bölgesinde bantlar örtüşüyor ({from} – {to})', { from: fmtA(res.IsCurve), to: fmtA(fast) }));
   return res;
@@ -85,11 +92,11 @@ export function evaluatePair(up, down, o = {}) {
 
 /** Sonucun özeti. out: rapora yazılır (belgenin çıktı dili) — varsayılan arayüz dili */
 export function pairText(r, { out = false } = {}) {
-  const T = out ? tOut : t;
+  const T = out ? tOut : t, A = (I) => fmtA(I, out ? fmtNumOut : fmtNum);
   const b = r.basis === 'tablo' ? T(' (üretici tablosu)') : r.basis === 'I²t' ? ' (I²t)' : T(' (eğri)');
-  if (r.level === 'tam') return T('tam seçici{ik}{is}{basis}', { ik: r.Ikmax ? T(' — Ik maks {I}', { I: fmtA(r.Ikmax) }) : '', is: isFinite(r.Is) && r.Is ? `, Is = ${fmtA(r.Is)}` : '', basis: b });
-  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? T('kısmi seçici: Is = {Is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ {fast}) ayrık{basis}', { Is: fmtA(r.IsCurve), fast: fmtA(r.fastI), basis: b }) : T('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}', { Is: fmtA(r.Is), ik: r.Ikmax ? T(' (Ik maks {I})', { I: fmtA(r.Ikmax) }) : '', basis: b });
-  if (r.level === 'yok') return T('seçici değil — bantlar {I}\'den itibaren örtüşüyor{basis}', { I: fmtA(r.Is), basis: b });
+  if (r.level === 'tam') return T('tam seçici{ik}{is}{basis}', { ik: r.Ikmax ? T(' — Ik maks {I}', { I: A(r.Ikmax) }) : '', is: isFinite(r.Is) && r.Is ? `, Is = ${A(r.Is)}` : '', basis: b });
+  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? T('kısmi seçici: Is = {Is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ {fast}) ayrık{basis}', { Is: A(r.IsCurve), fast: A(r.fastI), basis: b }) : T('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}', { Is: A(r.Is), ik: r.Ikmax ? T(' (Ik maks {I})', { I: A(r.Ikmax) }) : '', basis: b });
+  if (r.level === 'yok') return T('seçici değil — bantlar {I}\'den itibaren örtüşüyor{basis}', { I: A(r.Is), basis: b });
   return r.notes.length ? T('değerlendirilemedi: {note}', { note: r.notes[0] }) : T('değerlendirilemedi');
 }
 

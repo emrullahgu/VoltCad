@@ -102,6 +102,7 @@ export function recodeBody(type, body, ver) {
   for (let i = 0; i < body.length; i++) {
     const [c, v] = body[i];
     if (c === 100) sub = String(v).trim();
+    if (c === 280 && !r2010 && sub === 'AcDbDimension' && body[i - 1][0] === 100) { push(i); continue; } // ölçünün sürüm numarası yalnız R2010+ (geri koyan: src/dxf/upgrade.js)
     const inP = proxy && /^AcDbProxy/i.test(sub), next = body[i + 1]?.[0];
     if (i && map[c] && ((inP) || (sub === 'AcDbEntity' && (c === 92 || c === 160) && (next === 310)))) { push(i, [map[c], v]); continue; }
     if (inP && r2018 && c === 95) { const x = parseInt(v, 10) >>> 0; push(i, [71, String(x & 0xFFFF)], [97, String(x >>> 16)]); continue; }

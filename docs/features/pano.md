@@ -18,9 +18,10 @@ Komutlar sağ tık menüsündeki **Pano** alt menüsünde de vardır. macOS'ta C
 - Pano başka çizim açılınca silinmez. Nesneler başka bir VoltCAD penceresine ya da tarayıcı sekmesine de yapıştırılabilir.
 - Nesnelerin kullandığı katman, çizgi tipi, yazı stili ve bloklar da gelir. Çizimde aynı adlı tanım varsa **çizimdeki** kullanılır; blok içeriği farklıysa ileti bunu söyler.
 - Çizim birimleri (INSUNITS) farklıysa nesneler ölçeklenir (ör. metreden milimetreye ×1000). Biri birimsizse ölçeklenmez.
+- Bütün üyeleri kopyalanan grup, yapıştırınca adsız grup (`*A1`…) olur (blok olarak yapıştırmada olmaz).
 - Yapıştırma tek geri alma adımıdır. Geri alınca yapıştırmayla gelen katman, blok, çizgi tipi ve yazı stili tanımları da silinir; bu arada başka yerde (ör. bir paftada) kullanılan tanım kalır. Yineleme tanımları geri koyar.
 - Betikte, makroda ve LISP `(command …)` içinde sonraki komut, pano okunup yapıştırma bitince çalışır.
-- Panoda düz metin varken çizimde Ctrl+V çok satırlı yazı (MTEXT) ekler. İmleç komut satırındaysa ya da bir komut sürüyorsa metin çizime eklenmez.
+- Panoda düz metin varken çizimde Ctrl+V çok satırlı yazı (MTEXT) ekler. Metin sekme içeriyorsa (Excel hücreleri) [tablo](tablo.md) eklenir. İmleç komut satırındaysa ya da bir komut sürüyorsa metin çizime eklenmez.
 - Komut satırında, bir panelde ya da pencerede yazı seçiliyse Ctrl+C o yazıyı kopyalar.
 - İnceleme modunda kopyalama çalışır, kesme ve yapıştırma çalışmaz.
 
@@ -39,7 +40,8 @@ Seçili olmayan nesneden ya da boş yerden başlayan sürükleme eskisi gibi se�
 
 - VoltCAD'in panosu AutoCAD ile ortak değildir: AutoCAD'den kopyalanan nesne yapıştırılamaz. Başka programa yapıştırılınca VoltCAD'in metin verisi görünür (resim olarak yapıştırma yok).
 - Nesneler pencereler arasında **sürüklenemez**; Ctrl+C / Ctrl+V kullanın.
-- Gruplar ve geometrik kısıtlamalar kopyalanmaz (KOPYALA komutunda olduğu gibi).
+- Geometrik kısıtlamalar kopyalanmaz. KES ve sürükleyerek taşıma sırasında kilitli ve donuk katmanlardaki nesneler atlanır.
+- Pafta penceresi yalnız paftaya yapıştırılır (`pafta.md`); modele ve bloğa girmez.
 - Web'de menüden ya da komut satırından yapıştırınca tarayıcı pano izni sorabilir. İzin verilmezse bu pencerede son kopyalanan nesneler yapıştırılır. Ctrl+V izin istemez.
 - 128 milyon karakteri aşan seçim yalnız kopyalandığı pencerede yapıştırılabilir.
 - Sürüklemede nesne yakalama (OSNAP) çalışmaz. Kesin konum için TAŞI ya da KOPYALA kullanın.

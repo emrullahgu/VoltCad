@@ -62,10 +62,20 @@ export function planWireNumbers(sn, opt = {}) {
   const sigs = sn.signals.filter((s) => s.wires.length);
   const numbers = new Map();
   const used = new Set();
-  let kept = 0;
+  let kept = 0, renewed = 0;
+  const owner = new Map(); // korunan numara → potansiyel
+  const isNamed = (s) => o.scheme === 'potential' && !!(s.potential?.named && s.potential.name && !s.potential.conflict);
+  const hasN = (f) => /\{[Nn]\}/.test(f);
+  const counted = (s) => o.keep && hasN(o.scheme === 'potential' && !isNamed(s) ? unnamedFmt : fmt); // sinyalin biçimi sayaçlı mı
+  if (o.keep) { // numaranın sahibi en eski tel (kopyalar sonra eklenmiştir)
+    const first = (s) => Math.min(...s.wires.map((w) => w.id));
+    for (const s of [...sigs].sort((a, b) => first(a) - first(b))) { const cur = signalNo(s); if (cur && !owner.has(cur)) owner.set(cur, s.potential); }
+  }
   // korunanlar (keep ya da kapsam dışı sinyaller)
   for (const s of sigs) {
-    const cur = signalNo(s);
+    let cur = signalNo(s);
+    // kopyalanmış devre: aynı numara başka bir potansiyelde zaten tutulduysa korunmaz, yeni numara alır
+    if (cur && counted(s) && (!only || only.has(s)) && owner.get(cur) !== s.potential) { cur = ''; renewed++; }
     if (cur && (o.keep || (only && !only.has(s)))) { numbers.set(s, cur); used.add(cur); kept++; }
     else if (only && !only.has(s)) numbers.set(s, '');
   }
@@ -93,10 +103,11 @@ export function planWireNumbers(sn, opt = {}) {
     const loc = s.loc || {};
     const tok = { S: loc.page?.no ?? '', C: loc.cell?.col ?? '', R: loc.cell?.rowLabel ?? '' };
     let no;
-    if (o.scheme === 'potential' && s.potential?.named && s.potential.name && !s.potential.conflict) {
+    if (isNamed(s)) {
       const p = s.potential;
-      const k = (sub.get(p) || 0) + 1; sub.set(p, k);
-      no = formatNo(fmt, { ...tok, POT: p.name, n: k, N: k });
+      let k = sub.get(p) || 0;
+      do { k++; no = formatNo(fmt, { ...tok, POT: p.name, n: k, N: k }); } while (o.keep && hasN(fmt) && used.has(no)); // korunan "L1.1" ikinci kez verilmez
+      sub.set(p, k);
       used.add(no);
     } else if (o.scheme === 'potential') {
       no = next('*', (n) => formatNo(unnamedFmt, { ...tok, POT: '', n: 1, N: n }));
@@ -109,7 +120,7 @@ export function planWireNumbers(sn, opt = {}) {
   }
   const wires = new Map();
   for (const s of sigs) { const no = numbers.get(s); for (const w of s.wires) wires.set(w, only && !only.has(s) ? String(w.data?.no ?? '') : no); }
-  return { numbers, wires, kept, options: o, warnings };
+  return { numbers, wires, kept, renewed, options: o, warnings };
 }
 
 /** Tel etiketi (TEXT) — en uzun parçanın ortasında; dikey parçada 90° döndürülmüş, telin solunda */

@@ -16,8 +16,9 @@ const msg = (tpl, p) => interpolate(tpl, p);
 
 /** Tutamaç başvurularını sırayla kaydeden okuma bağdaştırıcısı */
 class RefDec extends Dec {
-  constructor(r, hr, own) { super(r, hr); this.own = own; this.refs = []; this.nolinksPos = -1; }
+  constructor(r, hr, own) { super(r, hr); this.own = own; this.refs = []; this.nolinksPos = -1; this.colorBits = null; }
   B(o, k) { if (k === 'nolinks') this.nolinksPos = this.r.pos; return super.B(o, k); }
+  CMC(o, k) { const s = this.r.pos, v = super.CMC(o, k); if (k === 'color' && !this.colorBits) this.colorBits = [s, this.r.pos]; return v; }
   H(code, o, k) {
     const start = this.hr.pos; const h = this.hr.H();
     const abs = absRef(h.code, h.value, this.own);
@@ -55,6 +56,7 @@ export function openRecord(rec, key, handle, { isEntity } = {}) {
   } catch (err) { return { ...info, spec: null, error: String(err?.message || err) }; }
   info.o = o; info.refs = io.refs; info.handleEnd = hr.pos - base;
   if (io.nolinksPos >= 0) info.nolinksBit = io.nolinksPos - base;
+  if (io.colorBits) info.colorBits = io.colorBits.map((b) => b - base);
   if (!spec) { info.partial = true; info.complete = false; return info; }
   // tanım tüm veri bitlerini ve tutamaç akışını (son bayt dolgusu hariç) tüketmeli
   info.complete = info.dataEnd === p.bitsize && info.handleEnd <= p.size * 8 && info.handleEnd > p.size * 8 - 8;
@@ -114,8 +116,8 @@ function rebuildHandlesOnly(info, refs, flips = []) {
  * Yerinde düzenleme oturumu (R13–R2000). Değişiklikler bellekte birikir; save() kabı yeniden yazar.
  */
 export class InplaceR2000 {
-  constructor(bytes) {
-    this.doc = parseR2000(bytes);
+  constructor(bytes, doc = null) {
+    this.doc = doc || parseR2000(bytes);
     if (!this.doc.handseed) throw new Error(N_('Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır'));
     this.replace = new Map(); this.add = []; this.remove = new Set();
     this.handseed = this.doc.handseed.value;
@@ -175,6 +177,21 @@ export class InplaceR2000 {
     this.put(h, finishRecord(w, rlPos, encodeRefs(info, info.refs)));
     this.log.push({ op: 'modify', h });
     return o;
+  }
+  /**
+   * Varlığın ACI rengini değiştir: yalnız renk alanının bitleri değişir, öteki veri bitleri ham kopyalanır. Tanımın birebir üretmediği
+   * (farklı DD kodlaması) ya da türe özgü tanımı olmayan varlıkta (DIMENSION) da güvenlidir: renk ortak veridedir, tanımdan bağımsızdır.
+   */
+  setColor(h, color) {
+    const info = this.open(h);
+    if (info.kind !== 'entity' || !info.colorBits || (!info.complete && !info.partial)) throw new Error(msg(N_('Varlık çözülemedi: {h}'), { h: hex(h) }));
+    const [a, b] = info.colorBits, w = new BitWriter(info.size + 16);
+    copyBits(w, info.rec, info.base, info.base + a);
+    w.CMC(color);
+    copyBits(w, info.rec, info.base + b, info.base + info.bitsize);
+    const r = new BitReader(info.rec, info.base); r.BS(); // tür BS'den sonraki RL: veri bit boyu
+    this.put(h, finishRecord(w, r.pos - info.base, encodeRefs(info, info.refs)));
+    this.log.push({ op: 'color', h });
   }
   /** Blok kaydının (model uzayı = $MODEL_SPACE) varlık zinciri: [tutamaç…] */
   chain(blockHeader) {

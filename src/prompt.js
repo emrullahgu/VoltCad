@@ -16,7 +16,9 @@
 //
 // Anahtar sözcük metinleri (Kapat, Geri al…) t() ile SARILMAZ: kullanıcı onları yazar; çevirileri eşleşmeyi bozar.
 // Türkçe arayüzde Türkçe karşılık, öteki dillerde AutoCAD'in İngilizce (evrensel) anahtar sözcüğü gösterilir.
-import { getLang, t, parseNum } from './i18n.js';
+import { getLang, t, parseNum, decimalSep } from './i18n.js';
+import { fractionNum } from './cmdline/coord.js'; // 1/2, 1-3/4
+import { unitsOf, isDecimal, isPlainAngle, convertInput, formatLength, formatDirection, formatAngle } from './units.js';
 
 const NFC = (s) => String(s ?? '').normalize('NFC');
 /** Karşılaştırma için katlama: Türkçe büyük harf, İ → I, boşluksuz */
@@ -57,7 +59,7 @@ export function normKw(k) {
   if (n) return n;
   const key = NFC(k.key);
   n = {
-    src: k, id: k.id || key.toLowerCase().replace(/\s+/g, ''), key, en: k.en || key, tr: k.tr ? NFC(k.tr) : null,
+    src: k, id: k.id ?? key.toLowerCase().replace(/\s+/g, ''), key, en: k.en || key, tr: k.tr ? NFC(k.tr) : null,
     alias: (k.alias || []).map(foldKw),
     enF: foldKw(key), enA: kwAbbr(key), enMin: minLen(key),
     trF: k.tr ? foldKw(k.tr) : null, trAs: k.tr ? asciiKw(k.tr) : null, trA: k.tr ? kwAbbr(k.tr) : null, trMin: k.tr ? minLen(k.tr) : 0,
@@ -113,10 +115,15 @@ export function keywordConflicts(keywords) {
 }
 
 // ------------------------------------------------------------------ sayı girdisi
-/** Tek ayırıcılı sayı ('2', '2,5', '-0.5'); '1,2' gibi nokta sözdizimi sayıdır (AutoCAD'de mesafe isteminde de öyle) */
-const numOf = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
+/**
+ * Nokta da kabul eden sayı isteminde (yarıçap, açı, ölçek…) 'a,b' nokta mı? AutoCAD'de her zaman noktadır. Ondalık ayırıcısı
+ * virgül olmayan dillerde burada da öyle; virgüllü dillerde (Türkçe) '2,5' sayıdır, yalnız '0,0' (başlangıç noktası) noktadır.
+ */
+const pointLike = (s) => { const m = /^([-+]?\d*\.?\d+),([-+]?\d*\.?\d+)$/.exec(s); return !!m && (decimalSep() !== ',' || /[.+-]/.test(m[2]) || m[1].includes('.') || (!+m[1] && !+m[2])); };
+/** Tek ayırıcılı sayı ('2', '2,5', '-0.5'); virgüllü dilde '1,2' sayıdır (nokta isteyen '#1,2' ya da '@1,2' yazar) */
+const numOf = (s) => { const v = String(s ?? '').trim(); const f = fractionNum(v); if (f != null) return f; return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 /** Sayı biçimi (editor.js fmt ile aynı) */
-export const fmtNum = (v, d = 4) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+export const fmtNum = (v, d = 4) => (v == null || v === '' || Number.isNaN(+v) ? '—' : Math.abs(v) >= 1e6 ? (+v).toExponential(4) : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 
 /**
  * Girdi ayrıştırıcı. Dönüş:
@@ -134,6 +141,7 @@ export function readInput(spec, input) {
   const kind = spec?.inputKind || 'point';
   if (kind === 'string') return { type: 'value', value: s };
   if (kind === 'int' || kind === 'real' || kind === 'distance' || kind === 'angle') {
+    if (spec.points && pointLike(s)) return { type: 'other', text: s };
     const n = numOf(s);
     if (Number.isFinite(n)) {
       if (kind === 'int' && !Number.isInteger(n)) return { type: 'invalid', message: t('Tam sayı gerekli.') };
@@ -178,8 +186,15 @@ export function makeSpec(text, opts = {}) {
   return spec;
 }
 
+/** <varsayılan> metni: ondalık birim ve derecede null (makeSpec yazar) */
+function unitDefault(u, o) {
+  if (o.inputKind === 'distance' && !isDecimal(u)) return formatLength(o.default, u);
+  if (o.inputKind === 'angle' && !isPlainAngle(u)) return o.angle && o.angle !== 'dir' ? formatAngle(o.angle === 'rot' && u.angdir ? -o.default : o.default, u) : formatDirection(o.default, u);
+  return null;
+}
 /** Araç istemi: tool.spec ve tool.prompt'u kurar, komut satırını günceller */
 export function prompt(ed, tool, text, opts = {}) {
+  if (typeof opts.default === 'number' && opts.defaultText == null) { const d = unitDefault(unitsOf(ed?.doc), opts); if (d != null) opts = { ...opts, defaultText: d }; }
   const spec = makeSpec(text, opts);
   tool.spec = spec;
   tool.prompt = spec.text;
@@ -195,6 +210,7 @@ export function prompt(ed, tool, text, opts = {}) {
 export function activeSpec(tool) { return tool?.spec && tool.spec.text === tool.prompt ? tool.spec : null; }
 
 // ------------------------------------------------------------------ dağıtıcılar (araç onValue/onPoint/finish içinden)
+let commaTold = false;
 /**
  * Metin girdisini geçerli isteme dağıtır. Dönüş true: işlendi (geçersiz girdi iletisi dahil); false: araç/editor
  * kendi ayrıştırsın (ör. nokta).
@@ -202,14 +218,25 @@ export function activeSpec(tool) { return tool?.spec && tool.spec.text === tool.
 export function dispatchValue(ed, tool, input) {
   const spec = activeSpec(tool);
   if (!spec) return false;
-  const r = readInput(spec, input);
+  let r = readInput(spec, input);
+  // UNITS: 1'6", 1/2, 45d30', 0.5r … iç birime çevrilir; nokta ('other') çevrilmez, Editor.parsePoint çevirir
+  if ((r.type === 'value' || r.type === 'other' || r.type === 'invalid') && (spec.inputKind === 'distance' || spec.inputKind === 'angle')) {
+    const src = NFC(input).trim(), cv = convertInput(src, unitsOf(ed?.doc), { kind: spec.inputKind, angle: spec.angle });
+    if (cv === null && r.type === 'value') r = { type: 'invalid', message: t('Sayı gerekli.') }; // 1'6 (kesirli birimde fit yok): 16 sayılmaz
+    if (cv != null && cv !== src && !/[,;<]/.test(cv)) r = readInput({ ...spec, keywords: [] }, cv);
+  }
   if (r.type === 'enter') return dispatchEnter(ed, tool);
   if (r.type === 'keyword') {
     if (spec.onKeyword) { const res = spec.onKeyword(r.id, r.kw); return res !== false; }
     return false;
   }
+  if (r.type === 'value' && spec.points && !commaTold && /^[-+]?\d+,\d+$/.test(NFC(input).trim())) {
+    commaTold = true; // oturumda bir kez: AutoCAD'e alışkın kullanıcı nokta yazdığını sanabilir
+    ed.app?.message?.(t('{input} sayı olarak okundu ({value}). Nokta için #{input} yazın.', { input: NFC(input).trim(), value: fmtNum(r.value) }));
+  }
   if (r.type === 'value' && spec.onValue) { const res = spec.onValue(r.value); return res !== false; }
   if (r.type === 'invalid') { ed.app?.message?.(r.message, true); return true; }
+  if (r.type === 'other' && spec.inputKind === 'pick' && spec.onPoint && ed.pickLast && /^_?(L|LAST|SON)$/i.test(r.text)) { ed.pickLast((p) => dispatchPoint(ed, tool, p)); return true; } // entsel: Last
   if (r.type === 'other' && spec.onText) { const res = spec.onText(r.text); return res !== false; }
   return false;
 }
@@ -228,6 +255,7 @@ export function dispatchEnter(ed, tool) {
 export function dispatchPoint(ed, tool, p, ev) {
   const spec = activeSpec(tool);
   if (!spec?.onPoint) return false;
+  if (spec.inputKind !== 'pick' && p) ed.lastPoint = p; // LASTPOINT
   return spec.onPoint(p, ev) !== false;
 }
 

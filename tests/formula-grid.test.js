@@ -15,7 +15,7 @@ import { writeXlsx } from '../src/xlsx.js';
 import { readXlsx } from '../src/catalog-import.js';
 import { exportWorkbook, exportCsv, exportTsv } from '../src/xlsprofile.js';
 import { circuitSource } from '../src/datagrid.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { registry, setHost, registerFormulaFunction, formulaFunctionDefs } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
 import { calcFormula, functionCatalog, searchFunctions, displayValue, VC_FUNCTIONS } from '../src/ext/formula.js';
@@ -202,7 +202,7 @@ test('writeXlsx formül hücresi: <f>, önbellek türleri, fullCalcOnLoad; okuma
 });
 
 test('VERITABLO: devre kaynağında [Devre.Ib] / [TP-1/3.Ib], profil dışa aktarma formülleri, CSV değer', () => {
-  const project = { list: [newPanel()], cur: 0 };
+  const project = { list: [examplePanel()], cur: 0 };
   const H = { doc: new CadDocument(), project: () => project, saveProject: () => { H.saves = (H.saves || 0) + 1; }, toast: () => {} };
   setHost(H);
   const src = circuitSource(project);

@@ -19,13 +19,15 @@ import {
   layoutRect, gridRect, gridEntities, GRID_LAYER, DEFAULT_GRID, GRID_LIMITS, cellAddress,
 } from '../projstruct.js';
 import {
-  collectDevices, planNumbering, assignmentChanges, checkDevices, applyDeviceTag, renameChanges, deviceClass, getTag, effectiveBlockName,
+  collectDevices, planNumbering, assignmentChanges, followerAssign, checkDevices, applyDeviceTag, renameChanges, deviceClass, getTag, effectiveBlockName,
   FORMATS, DEFAULT_OPTIONS, DT_TAG, FN_TAG, LOC_TAG, SYMBOL_CLASS,
 } from '../devtag.js';
 import { writeRefdesXrecord } from '../refdesdxf.js';
 import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
 import { t, tn } from '../i18n.js';
+import { sayi } from '../karar.js';
+import { tData } from '../i18n-data.js';
 
 // ---------------------------------------------------------------- kalıcılık (DOM'suz kayıtlar)
 
@@ -154,7 +156,7 @@ function renderPalette(el) {
     const walk = (n, depth) => {
       const info = [n.desc, n.sheets.length ? tn('{n} sayfa', n.sheets.length) : '', subtreeDevices(n) ? tn('{n} cihaz', subtreeDevices(n)) : ''].filter(Boolean).join(' · ');
       const row = h('div', { class: 'row', style: `margin-left:${12 + depth * 14}px;align-items:center;gap:6px;cursor:pointer`, title: t('Düzenle'), onclick: () => nodeDialog(pre, n) },
-        h('code', {}, `${pre}${n.code}`), h('span', { class: 'muted' }, info), n.declared ? null : h('span', { style: 'color:#ef6c00', title: t('Sayfa ya da cihazda kullanılıyor, yapı listesinde tanımlı değil') }, t('tanımsız')));
+        h('code', {}, `${pre}${n.code}`), h('span', { class: 'muted' }, info), n.declared ? null : h('span', { style: 'color:var(--warn)', title: t('Sayfa ya da cihazda kullanılıyor, yapı listesinde tanımlı değil') }, t('tanımsız')));
       treeBox.append(row);
       for (const s of n.sheets) treeBox.append(h('div', { style: `margin-left:${26 + depth * 14}px;cursor:pointer`, class: 'muted', title: t('Paftaya git'), onclick: () => gotoSheet(s) }, `▸ ${s}`));
       for (const c of n.children) walk(c, depth + 1);
@@ -174,8 +176,8 @@ function renderPalette(el) {
   const sortSel = h('select', { onchange: () => mutateData(t('Sayfa sırası'), (w) => { w.dt = { ...w.dt, pageSort: sortSel.value }; }) },
     h('option', { value: 'tab', selected: d.dt?.pageSort !== 'structure' }, t('Sekme sırası')), h('option', { value: 'structure', selected: d.dt?.pageSort === 'structure' }, t('Yapı + sayfa no')));
   const warn = [];
-  for (const c of conflicts) warn.push(h('div', { style: 'color:#d32f2f' }, t('Aynı sayfa tanımı {key}: {names}', { key: c.key, names: c.names.join(', ') })));
-  if (orphans.length) warn.push(h('div', { style: 'color:#ef6c00' }, t('Paftası olmayan sayfa kaydı: {list}', { list: orphans.join(', ') }) + ' ',
+  for (const c of conflicts) warn.push(h('div', { style: 'color:var(--danger)' }, t('Aynı sayfa tanımı {key}: {names}', { key: c.key, names: c.names.join(', ') })));
+  if (orphans.length) warn.push(h('div', { style: 'color:var(--warn)' }, t('Paftası olmayan sayfa kaydı: {list}', { list: orphans.join(', ') }) + ' ',
     btn(t('Temizle'), t('Paftası silinmiş sayfa kayıtlarını sil'), () => mutateData(t('Sayfa kaydı temizle'), (w) => { for (const o of orphans) renameSheet(w, o, null); }))));
 
   // cihaz özeti
@@ -205,6 +207,12 @@ function renderPalette(el) {
   );
 }
 
+/** Sınıf adı: IEC 81346-2 tablosundan gelen ad arayüz dilinde, projede tanımlanan sınıf adı aynen */
+function classText(code, own) {
+  const ad = classInfo(code, own)?.ad || '';
+  return (own || []).some((c) => c.kod === code) ? ad : tData(ad);
+}
+
 /** Çizimdeki blok türleri ve sınıf eşlemesi (proje eşlemesi → varsayılan) */
 function renderClassMap(h, md, d) {
   const counts = new Map();
@@ -215,7 +223,7 @@ function renderClassMap(h, md, d) {
   const codes = [...tbl.classes.map((c) => c.kod), ...tbl.subclasses.map((c) => c.kod), ...(d.classes || []).map((c) => c.kod)];
   const box = h('div', {});
   const names = [...counts.keys()].sort((a, b) => a.localeCompare(b, 'tr'));
-  if (!names.length) { box.append(h('div', { class: 'muted' }, t('Çizimde blok yok'))); return box; }
+  if (!names.length) { box.append(h('div', { class: 'muted' }, t('Çizimde sembol ya da blok yok. Sembol sekmesinden ya da I komutuyla ekleyin.'))); return box; }
   for (const n of names) {
     const own = Object.prototype.hasOwnProperty.call(d.classMap, n) ? d.classMap[n] : null;
     const def = SYMBOL_CLASS[effectiveBlockName({ type: 'INSERT', name: n })] || SYMBOL_CLASS[n] || '';
@@ -223,7 +231,7 @@ function renderClassMap(h, md, d) {
       onchange: () => mutateData(t('Sınıf eşlemesi: {name}', { name: n }), (w) => { if (sel.value === '*') delete w.classMap[n]; else w.classMap[n] = sel.value === '-' ? '' : sel.value; }),
     }, h('option', { value: '*', selected: own == null }, def ? t('Varsayılan ({cls})', { cls: def }) : t('Varsayılan (cihaz değil)')),
     h('option', { value: '-', selected: own === '' }, t('Cihaz değil')),
-    ...codes.map((c) => h('option', { value: c, selected: own === c }, `${c} — ${classInfo(c, d.classes)?.ad || ''}`)));
+    ...codes.map((c) => h('option', { value: c, selected: own === c }, `${c} — ${classText(c, d.classes)}`)));
     box.append(h('div', { class: 'row', style: 'gap:6px;align-items:center;justify-content:space-between' }, h('span', { title: n }, `${n} × ${counts.get(n)}`), sel));
   }
   return box;
@@ -239,11 +247,11 @@ function nodeDialog(pre, node) {
     const ok = () => {
       const c = code.value.trim();
       const p = parseRefdes(pre + c.replace(/^[=+&]+/, ''));
-      if (!c || !p.ok) { msg.textContent = p.errors.map((x) => x.text).join('; ') || t('Kod girin'); msg.style.color = '#d32f2f'; return; }
+      if (!c || !p.ok) { msg.textContent = p.errors.map((x) => x.text).join('; ') || t('Kod girin'); msg.style.color = 'var(--danger)'; return; }
       const done = mutateData(node ? t('Yapı: {code}', { code: pre + node.code }) : t('Yapı: {code} ekle', { code: pre + c }), (w) => {
         if (node && node.code !== (p.aspects[pre] || []).join('.')) {
           const r = renameNode(w, pre, node.code, c);
-          if (!r.ok) { msg.textContent = r.error; msg.style.color = '#d32f2f'; return false; }
+          if (!r.ok) { msg.textContent = r.error; msg.style.color = 'var(--danger)'; return false; }
           // cihaz öznitelikleri de yeni kodu izler
           const devs = collectDevices(H.modelDoc, w);
           const nc = (p.aspects[pre] || []).join('.');
@@ -253,7 +261,7 @@ function nodeDialog(pre, node) {
           return per;
         }
         const u = upsertNode(w, pre, c, desc.value);
-        if (!u.ok) { msg.textContent = u.error; msg.style.color = '#d32f2f'; return false; }
+        if (!u.ok) { msg.textContent = u.error; msg.style.color = 'var(--danger)'; return false; }
         if (u.node) u.node.desc = desc.value;
         return undefined;
       });
@@ -262,7 +270,7 @@ function nodeDialog(pre, node) {
     const del = () => { mutateData(t('Yapı: {code} sil', { code: pre + node.code }), (w) => { removeNode(w, pre, node.code, true); }); resolve(true); close(); };
     f.append(h('h2', {}, `${ASPECT_NAMES[pre]} (${pre})`),
       h('div', { class: 'prop-grid' }, h('label', {}, t('Kod')), code, h('label', {}, t('Açıklama')), desc), msg,
-      node ? h('p', { class: 'muted' }, t('Kodu değiştirirseniz alt düğümler, sayfa kayıtları ve cihaz öznitelikleri (ISLEV / KONUM) de güncellenir. Silmek yalnız yapı listesinden çıkarır.')) : null,
+      node ? h('p', { class: 'muted' }, t('Kodu değiştirirseniz alt düğümler, sayfa kayıtları ve cihaz öznitelikleri (ISLEV / KONUM) de güncellenir. Silmek yalnız yapı listesinden çıkarır.')) : '',
       h('div', { class: 'actions' },
         node && node.declared ? h('button', { class: 'btn', type: 'button', onclick: del }, t('Sil')) : null,
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -317,7 +325,7 @@ async function sheetDialog() {
       for (const [k, inp] of Object.entries(fields)) st[k] = inp.value;
       const p = parseRefdes(Object.values(fields).map((i) => i.value.trim()).join(''));
       preview.textContent = p.ok || !Object.values(fields).some((i) => i.value.trim()) ? t('Sayfa tanımı: {page}', { page: pageDesignation(st, { style: d.style }) }) : t('Hata: {message}', { message: p.errors.map((x) => x.text).join('; ') });
-      preview.style.color = p.ok ? '' : '#d32f2f';
+      preview.style.color = p.ok ? '' : 'var(--danger)';
     };
     for (const i of [no, ...Object.values(fields)]) i.addEventListener('input', upd);
     upd();
@@ -327,7 +335,7 @@ async function sheetDialog() {
         if (!v) continue;
         const pre = Object.keys(ASPECT_KEYS).find((p) => ASPECT_KEYS[p] === k);
         const p = parseRefdes(v.startsWith(pre) ? v : pre + v.replace(/^[=+&-]+/, ''));
-        if (!p.ok || Object.keys(p.aspects).some((x) => x !== pre)) { preview.textContent = t('{aspect}: geçersiz "{value}"', { aspect: ASPECT_NAMES[pre], value: v }); preview.style.color = '#d32f2f'; return; }
+        if (!p.ok || Object.keys(p.aspects).some((x) => x !== pre)) { preview.textContent = t('{aspect}: geçersiz "{value}"', { aspect: ASPECT_NAMES[pre], value: v }); preview.style.color = 'var(--danger)'; return; }
       }
       const out = { pageNo: no.value.trim(), desc: desc.value, type: type.value, rev: rev.value.trim(), useGrid: useGrid.checked, area: area.value, draw: draw.checked, cols: +cols.value, rows: +rows.value, margin: +margin.value || 0 };
       for (const [k, inp] of Object.entries(fields)) out[k] = inp.value.trim();
@@ -340,7 +348,7 @@ async function sheetDialog() {
       h('label', { class: 'row', style: 'gap:6px' }, useGrid, t('Izgara kullan')),
       h('div', { class: 'row', style: 'gap:8px;align-items:center;flex-wrap:wrap' }, t('Sütun (1…n)'), cols, t('Satır (A…)'), rows, t('Kenar payı'), margin),
       h('div', { class: 'row', style: 'gap:6px;align-items:center' }, t('Izgara alanı'), area),
-      L ? h('label', { class: 'row', style: 'gap:6px' }, draw, t('Kenar etiketlerini paftaya çiz ({layer} katmanı yeniden kurulur)', { layer: GRID_LAYER })) : null,
+      L ? h('label', { class: 'row', style: 'gap:6px' }, draw, t('Kenar etiketlerini paftaya çiz ({layer} katmanı yeniden kurulur)', { layer: GRID_LAYER })) : '',
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
   });
   if (!res) return;
@@ -402,6 +410,7 @@ async function numberDialog(preset = {}) {
     let plan = null;
     const opts = () => ({ mode: mode.value, tpl: tpl.value.trim() || FORMATS.counter.tpl, scope: scope.value, start: +start.value, step: +step.value || 1, direction: dir.value, fillGaps: gaps.checked, codeLevel: +level.value });
     const upd = () => {
+      if (sayi(start.value) == null) { plan = null; tbody.replaceChildren(); info.textContent = t('Başlangıç numarasını girin (0 yazılabilir)'); return; }
       const o = opts();
       const devs = collectDevices(md, d, { codeLevel: o.codeLevel });
       // kimlikler belgeye özgüdür: süzgeç belge + kimlik ile
@@ -423,7 +432,7 @@ async function numberDialog(preset = {}) {
       h('label', { class: 'row', style: 'gap:6px' }, gaps, t('Boşlukları doldur (kapalıysa grubun en büyük numarasından devam)')),
       info, h('div', { style: 'max-height:42vh;overflow:auto' }, table),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ plan, opts: opts() }); close(); } }, t('Uygula'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (sayi(start.value) == null) { H.toast(t('Başlangıç numarasını girin (0 yazılabilir)'), true); return; } resolve({ plan, opts: opts() }); close(); } }, t('Uygula'))));
   });
   if (!res || !res.plan) return;
   if (!res.plan.assign.length) { H.toast(t('Değişecek etiket yok')); mutateData(t('DTNUM ayarları'), (w) => { w.dt = { ...w.dt, ...res.opts }; }, 'DTNUM'); return; }
@@ -462,7 +471,7 @@ async function tagDialog() {
       const v = { dt: dt.value, fn: fnI.inp.value, loc: locI.inp.value };
       const tmp = structuredClone(one);
       const r = applyDeviceTag(tmp, v);
-      if (!r.ok) { msg.textContent = r.errors.join(' · '); msg.style.color = '#d32f2f'; return; }
+      if (!r.ok) { msg.textContent = r.errors.join(' · '); msg.style.color = 'var(--danger)'; return; }
       const own = parseRefdes(`${getTag(tmp, FN_TAG) || ''}${getTag(tmp, LOC_TAG) || ''}`);
       const st = inherit(pageMeta ? sheetStructure(pageMeta) : null, own);
       const prod = getTag(tmp, DT_TAG);
@@ -472,7 +481,7 @@ async function tagDialog() {
       const clash = !!key && devs.some((x) => x.full === key && !(x.doc === doc && x.id === ids[0]));
       const cell = mine[0]?.cell ? cellAddress(mine[0].page.meta, mine[0].cell) : '';
       msg.textContent = full ? t('Tam tanım: {full}', { full }) + (cell ? t('   ·   adres {cell}', { cell }) : '') + (clash ? t('   ·   UYARI: bu tanım başka bir sembolde de var') : '') : t('DT boş: etiket kaldırılır');
-      msg.style.color = clash ? '#ef6c00' : '';
+      msg.style.color = clash ? 'var(--warn)' : '';
     };
     for (const i of [dt, fnI.inp, locI.inp]) i.addEventListener('input', upd);
     upd();
@@ -484,7 +493,7 @@ async function tagDialog() {
       if (!lock.indeterminate) v.lock = lock.checked;
       v.cls = cls.value;
       const r = applyDeviceTag(structuredClone(ents[0]), v);
-      if (!r.ok) { msg.textContent = r.errors.join(' · '); msg.style.color = '#d32f2f'; return; }
+      if (!r.ok) { msg.textContent = r.errors.join(' · '); msg.style.color = 'var(--danger)'; return; }
       resolve(v); close();
     };
     f.append(h('h2', {}, one ? t('Cihaz etiketi — {name}', { name: one.name }) : tn('Cihaz etiketi — {n} sembol', ents.length)),
@@ -502,7 +511,14 @@ async function tagDialog() {
     applyDeviceTag(after, res, { block: blockOf(after) });
     changes.push({ id, before, after });
   }
-  commitMulti(tn('DTATA: {n} sembol', changes.length), new Map([[doc, changes]]), { cmd: 'DTATA' });
+  const per = new Map([[doc, changes]]);
+  // bobin / ana işlev yeniden adlandırılınca kontakları ve öteki öğeleri (başka sayfalardakiler dahil) yeni DT'yi alır
+  if (one && mine[0] && res.fn === (getTag(one, FN_TAG) || '') && res.loc === (getTag(one, LOC_TAG) || '')) {
+    const dt = getTag(changes[0]?.after, DT_TAG);
+    const follow = assignmentChanges(followerAssign(devs, collectDevices(md, d, { subordinates: true }), mine[0], dt), blockOf);
+    for (const [fd, ch] of follow) per.set(fd, [...(per.get(fd) || []), ...ch]);
+  }
+  commitMulti(tn('DTATA: {n} sembol', changes.length), per, { cmd: 'DTATA' });
   H.toast(one ? t('Etiket: {dt}', { dt: getTag(doc.items.get(ids[0]).e, DT_TAG) || t('(yok)') }) : tn('{n} sembol güncellendi', changes.length));
 }
 
@@ -527,7 +543,7 @@ async function checkDialog() {
     sec(t('Geçersiz ({n})', { n: r.invalid.length }), r.invalid.map((x) => h('div', { class: 'row', style: 'gap:6px' }, h('span', {}, x.text), h('span', { class: 'muted' }, where(x.dev)), h('button', { class: 'btn', type: 'button', onclick: () => sel([x.dev]) }, t('Seç')))));
     sec(t('Sınıf uyuşmazlığı ({n})', { n: r.mismatch.length }), r.mismatch.map((x) => h('div', { class: 'row', style: 'gap:6px' }, h('span', {}, t('{dt}: sembol sınıfı {cls}', { dt: x.dev.dt, cls: x.expected })), h('span', { class: 'muted' }, where(x.dev)), h('button', { class: 'btn', type: 'button', onclick: () => sel([x.dev]) }, t('Seç')))));
     if (r.missing.length) list.append(h('h3', {}, t('Etiketsiz cihaz ({n})', { n: r.missing.length })), h('button', { class: 'btn', type: 'button', onclick: () => sel(r.missing) }, t('Bu alandakileri seç')));
-    if (!r.duplicates.length && !r.invalid.length && !r.mismatch.length && !r.missing.length) list.append(h('p', {}, tn('{n} cihaz denetlendi: sorun yok.', devs.length)));
+    if (!r.duplicates.length && !r.invalid.length && !r.mismatch.length && !r.missing.length) list.append(h('p', {}, devs.length ? tn('{n} cihaz denetlendi: sorun yok.', devs.length) : t('Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.')));
     const pc = pageConflicts(md, d);
     if (pc.length) sec(t('Aynı sayfa tanımı ({n})', { n: pc.length }), pc.map((c) => h('div', {}, `${c.key}: ${c.names.join(', ')}`)));
     f.append(h('h2', {}, t('Cihaz etiketi denetimi (DTDENETIM)')), h('p', { class: 'muted' }, tn('{n} cihaz · {ok} tekil etiket', devs.length, { ok: r.ok })), list,

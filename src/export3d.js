@@ -14,7 +14,8 @@
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { collect3D } from './view3d.js';
 import { cutNote3D } from './model3d.js';
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
+import { materialFor, toGltfMaterial } from './render/materials.js';
 
 /** DXF $INSUNITS → metre (AutoCAD DXF Reference, HEADER $INSUNITS). 0 (birimsiz) → null */
 export const INSUNITS_M = {
@@ -58,22 +59,33 @@ const normHex = (c) => {
  * @param opts.ids  yalnız bu nesneler (seçim); null/undefined: tümü (kapalı/donuk katmanlar zaten atlanır)
  * @returns {groups: [{layer, color, faces: number[], lines: number[]}], stats}
  */
-export function gather3D(doc, { ids = null } = {}) {
+export function gather3D(doc, { ids = null, materials = null } = {}) {
   let src = doc;
   if (ids) {
     const want = new Set(ids);
     src = Object.create(doc, { order: { value: doc.order.filter((id) => want.has(id)), enumerable: true } });
   }
+  const assigned = new Map();
   const colorOf = (p) => {
     const layer = p.layer ?? '0';
-    const col = p.color || doc.layers.get(layer)?.color;
-    return layer + SEP + normHex(col);
+    const col = p.color || doc.layers.get(p.cl ?? layer)?.color;
+    const key = layer + SEP + normHex(col);
+    if (!materials || !p.e) return key;
+    const r = materialFor(p.e, materials, { block: p.block, insertUid: p.insertUid, insertLayer: layer });
+    if (r.source === 'fallback') return key;
+    assigned.set(r.id, r.material);
+    return key + SEP + r.id;
   };
-  const data = collect3D(src, colorOf);
+  const data = collect3D(src, colorOf, { infinite: false }); // yapı çizgileri 3B dosyaya yazılmaz
   const byKey = new Map();
   const grp = (key) => {
     let g = byKey.get(key);
-    if (!g) { const [layer, color] = key.split(SEP); byKey.set(key, (g = { layer, color: normHex(color), faces: [], lines: [] })); }
+    if (!g) {
+      const [layer, color, id] = key.split(SEP);
+      g = { layer, color: normHex(color), faces: [], lines: [] };
+      if (assigned.has(id)) g.material = assigned.get(id);
+      byKey.set(key, g);
+    }
     return g;
   };
   for (const [k, arr] of data.faces) { const g = grp(k); for (let i = 0; i < arr.length; i++) g.faces.push(arr[i]); }
@@ -134,7 +146,7 @@ export function buildMeshes(groups, { scale = 1, origin = [0, 0, 0], yUp = false
     const t2 = new Uint32Array(tris.length), s2 = new Uint32Array(segs.length);
     for (let i = 0; i < tris.length; i++) t2[i] = re(tris[i]);
     for (let i = 0; i < segs.length; i++) s2[i] = re(segs[i]);
-    meshes.push({ layer: g.layer, color: g.color, pos: Float64Array.from(out), tris: t2, segs: s2 });
+    meshes.push({ layer: g.layer, color: g.color, ...(g.material && { material: g.material }), pos: Float64Array.from(out), tris: t2, segs: s2 });
     nT += t2.length / 3; nS += s2.length / 2;
   }
   return { meshes, tris: nT, segs: nS, dropped };
@@ -325,7 +337,17 @@ export function toGltf(meshes, { binary = true, name = 'VoltCAD', translation = 
     chunks.push(u8); byteLen += u8.byteLength;
     return bufferViews.length - 1;
   };
-  const materials = [], matIdx = new Map();
+  const materials = [], matIdx = new Map(), extensions = new Set();
+  const surface = (m) => {
+    if (!m.material) return mat(m.color);
+    const key = m.material;
+    if (!matIdx.has(key)) {
+      const { material, extensionsUsed } = toGltfMaterial(key);
+      for (const ext of extensionsUsed) extensions.add(ext);
+      matIdx.set(key, materials.push({ ...material, doubleSided: true }) - 1);
+    }
+    return matIdx.get(key);
+  };
   const mat = (hex) => {
     let k = matIdx.get(hex);
     if (k === undefined) {
@@ -350,7 +372,7 @@ export function toGltf(meshes, { binary = true, name = 'VoltCAD', translation = 
         const data = small ? Uint16Array.from(arr) : Uint32Array.from(arr);
         return accessors.push({ bufferView: view(new Uint8Array(data.buffer), 34963), componentType: small ? 5123 : 5125, count: arr.length, type: 'SCALAR' }) - 1;
       };
-      if (m.tris.length) prims.push({ attributes: { POSITION: posAcc }, indices: idx(m.tris), material: mat(m.color), mode: 4 });
+      if (m.tris.length) prims.push({ attributes: { POSITION: posAcc }, indices: idx(m.tris), material: surface(m), mode: 4 });
       if (m.segs.length) prims.push({ attributes: { POSITION: posAcc }, indices: idx(m.segs), material: mat(m.color), mode: 1 });
     }
     if (!prims.length) continue;
@@ -366,6 +388,7 @@ export function toGltf(meshes, { binary = true, name = 'VoltCAD', translation = 
     scene: 0, scenes: [{ name, nodes: [0] }], nodes,
     ...(gmeshes.length ? { meshes: gmeshes } : {}),
     ...(materials.length ? { materials } : {}),
+    ...(extensions.size ? { extensionsUsed: [...extensions] } : {}),
     ...(accessors.length ? { accessors, bufferViews, buffers: [{ byteLength: bin.byteLength }] } : {}),
   };
   if (!binary) {
@@ -408,11 +431,13 @@ export function export3D(doc, format, opts = {}) {
   if (!INSUNITS_M[doc.units]) warnings.push(t('Çizim birimi (INSUNITS) tanımsız — milimetre kabul edildi'));
   const scale = unitMeters(doc.units) / U.m;
   const withLines = F.lines && opts.lines !== false;
-  const { groups, stats: cs } = gather3D(doc, { ids: opts.ids || null });
+  const gl = format === 'glb' || format === 'gltf';
+  const { groups, stats: cs } = gather3D(doc, { ids: opts.ids || null, materials: gl ? opts.materials : null });
   const boxAll = groupsBox(groups, { lines: true });
   const box = withLines ? boxAll : groupsBox(groups, { lines: false });
   const stats = { tris: 0, segs: 0, layers: 0, colors: 0, dropped: 0, solids: cs.solids || 0, unit: U.label, scale, box: null };
   if (cs.solids) warnings.push(t('{n} 3DSOLID/REGION/BODY atlandı (ACIS verisi okunamıyor)', { n: cs.solids }));
+  if (cs.acisUnsupported) warnings.push(tn('{n} ACIS yüzü çözülemedi (spline / NURBS): dosyada bu yüzlerin yeri açık kalır (ACISRAPOR)', cs.acisUnsupported));
   if (cs.truncated) warnings.push(cutNote3D(cs)); // Ü7
   const noFaces = () => ({ error: opts.ids ? t('{fmt} yalnız yüz (üçgen) taşır; seçimde yüz yok (3DFACE, kalınlık veya EXTRUDE gerekir)', { fmt: F.label }) : t('{fmt} yalnız yüz (üçgen) taşır; çizimde yüz yok (3DFACE, kalınlık veya EXTRUDE gerekir)', { fmt: F.label }), stats, warnings });
   if (!boxAll || (!box && F.lines)) return { error: opts.ids ? t('Seçimde dışa aktarılabilir 3B geometri yok') : t('Dışa aktarılabilir 3B geometri yok'), stats, warnings };
@@ -422,7 +447,6 @@ export function export3D(doc, format, opts = {}) {
   const center = [(box[0] + box[3]) / 2, (box[1] + box[4]) / 2, box[2]];
   const useCenter = opts.origin === 'center';
   // glTF: WCS konumu korunurken köşeler float32 hassasiyeti için merkeze göre yazılır, kayma kök düğümde (float64) tutulur
-  const gl = format === 'glb' || format === 'gltf';
   const origin = useCenter || gl ? center : [0, 0, 0];
   const built = buildMeshes(groups, { scale, origin, yUp, lines: withLines, tol: 1e-6 });
   stats.tris = built.tris; stats.segs = built.segs; stats.dropped = built.dropped;
@@ -438,6 +462,9 @@ export function export3D(doc, format, opts = {}) {
   let files;
   switch (format) {
     case 'glb': case 'gltf': {
+      if (built.meshes.some((m) => m.tris.length && Object.keys(m.material?.maps || {}).length)) {
+        warnings.push(t('Malzeme dokuları aktarılmadı. Renk ve yüzey özellikleri yazıldı.'));
+      }
       let tr = null;
       if (!useCenter) { const c = center.map((v) => v * scale); tr = [c[0], c[2], -c[1]]; } // Y-yukarı
       const data = toGltf(built.meshes, { binary: format === 'glb', name, translation: tr, extras });

@@ -39,7 +39,7 @@ function parse(b) {
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 const pause = () => new Promise((r) => { setTimeout(r, 0); });
-/** Arayüzü dondurmamak için ~30 ms'de bir ara verir. @returns {Promise<{w,h,rgba,srcW,srcH}|null>} */
+/** Arayüzü dondurmamak için ~30 ms'de bir ara verir. lost: okunamayan / eksik şerit sayısı (beyaz kalır). @returns {Promise<{w,h,rgba,srcW,srcH,lost}|null>} */
 export async function decodeTiff(b, { maxOut = MAX_OUT } = {}) {
   const d = parse(b);
   if (!d) return null;
@@ -77,14 +77,15 @@ export async function decodeTiff(b, { maxOut = MAX_OUT } = {}) {
     if (y % k === k - 1) { for (let i = 0; i < W * 4; i++) rgba[Y * W * 4 + i] = acc[i] / (k * k); acc.fill(0); }
   };
   const strips = Math.min(offs.length, Math.ceil(h / rps));
-  let got = 0, tick = now();
+  let got = 0, lost = Math.ceil(h / rps) - strips, tick = now();
   for (let q = 0; q < strips; q++) {
     const rows = Math.min(rps, h - q * rps), need = row * rows, a = offs[q], n = Math.min(cnts?.[q] ?? b.length - a, b.length - a);
-    if (!(a > 0) || !(n > 0)) continue;
+    if (!(a > 0) || !(n > 0)) { lost++; continue; }
     const z = b.subarray(a, a + n);
     let r = null;
     try { r = comp === 1 ? (pred === 2 ? z.slice() : z) : comp === 32773 ? packBits(z, need) : comp === 5 ? lzw(z, need) : comp === 4 ? decodeG4(z, w, rows, fill === 2) : unzlibSync(z, { out: new Uint8Array(need) }); } catch { r = null; }
-    if (!r) continue;
+    if (!r) { lost++; continue; }
+    if (a + (cnts?.[q] ?? 0) > b.length || r.length < need) lost++;
     if (r.length < need) { const f = new Uint8Array(need); f.set(r); r = f; }
     for (let y = 0; y < rows; y++) {
       if (!(y & 31) && now() - tick > 30) { await pause(); tick = now(); }
@@ -93,7 +94,7 @@ export async function decodeTiff(b, { maxOut = MAX_OUT } = {}) {
     }
     got++;
   }
-  return got ? { w: W, h: H, rgba, srcW: w, srcH: h } : null;
+  return got ? { w: W, h: H, rgba, srcW: w, srcH: h, lost } : null;
 }
 
 function packBits(z, need) {

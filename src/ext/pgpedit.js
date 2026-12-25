@@ -14,7 +14,7 @@ export function targetStatus(cmd) {
   const name = resolveCommand(c);
   if (isKnownCommand(name)) return 'ok';
   if (SYSVARS.has(c)) return 'sysvar';
-  if (['APPLOAD', 'SCRIPT', 'SCR', 'VLIDE', 'LISP', 'PUBLISH', 'PDFIMPORT'].includes(c)) return 'ok';
+  if (['APPLOAD', 'SCRIPT', 'SCR', 'RSCRIPT', 'RESUME', 'VLIDE', 'LISP', 'PUBLISH', 'PDFIMPORT'].includes(c)) return 'ok';
   return 'missing';
 }
 

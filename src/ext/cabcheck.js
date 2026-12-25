@@ -19,7 +19,7 @@ import { t, tOut } from '../i18n.js';
 let curName = null;
 const panelList = () => getHost()?.project?.()?.list || [];
 const num = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
@@ -71,8 +71,8 @@ function curPanel() {
   return pn;
 }
 
-const SEV_STYLE = { error: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
-const ST_STYLE = { over: 'color:#c0392b', warn: 'color:#c98a00', info: 'color:#c98a00', ok: '', unchecked: 'color:var(--muted)' };
+const SEV_STYLE = { error: 'color:var(--danger)', warning: 'color:var(--warn)', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
+const ST_STYLE = { over: 'color:var(--danger)', warn: 'color:var(--warn)', info: 'color:var(--warn)', ok: '', unchecked: 'color:var(--muted)' };
 
 async function openDialog() {
   const H = getHost(), { h } = H;
@@ -107,12 +107,12 @@ async function openDialog() {
         // hesap
         const res = h('div', { class: 'result' });
         let A = null;
-        try { A = analyzeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:#c0392b' }, t('Yerleşim hesaplanamadı: {message}', { message: err.message }))); }
+        try { A = analyzeFor(pn); } catch (err) { res.append(h('p', { class: 'note', style: 'color:var(--danger)' }, t('Yerleşim hesaplanamadı: {message}', { message: err.message }))); }
         if (A) {
           res.append(h('div', { style: 'font-weight:700;margin-top:6px' }, t('Muhafaza {W} × {H} × {D} mm — kapı iç yüzü plakadan {zDoor} mm', { W: fmt(A.enc.W, 0), H: fmt(A.enc.H, 0), D: fmt(A.enc.D, 0), zDoor: fmt(A.model25.zDoor, 1) })));
           // 2,5B çakışma
           const cl = A.clashes25;
-          res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, t('2,5B çakışma: {v}', { v: cl.length ? t('{n} bulgu', { n: cl.length }) : t('yok') })));
+          res.append(h('div', { style: 'font-weight:700;margin-top:8px' }, t('2,5B çakışma: {v}', { v: cl.length ? t('{n} bulgu', { n: cl.length }) : A.pack.placed.length + cab.door.length > 1 ? t('yok') : t('denetim yapılmadı (panoda karşılaştırılacak cihaz yok)') })));
           if (cl.length) {
             const ul = h('ul', { style: 'margin:4px 0;padding-left:18px;font-size:12px' });
             for (const c of cl.slice(0, 60)) ul.append(h('li', { style: c.code === 'PANO.CAKISMA' ? SEV_STYLE.error : SEV_STYLE.warning }, `${c.code}: ${c.msg}`));
@@ -130,7 +130,7 @@ async function openDialog() {
             const e = est.get(d.id);
             ft.append(h('tr', {}, h('td', {}, d.id), h('td', { style: 'text-align:right' }, e ? fmt(e.fill * 100, 0) : '—'), h('td', { style: 'text-align:right' }, d.fill == null ? '—' : fmt(d.fill * 100, 1)),
               h('td', { style: 'text-align:right' }, d.n == null ? '—' : String(d.n)), h('td', { style: 'text-align:right' }, fmt(d.at, 0)),
-              h('td', { style: ST_STYLE[d.status] || '' }, { over: t('sınır aşıldı'), info: t('yüksek'), ok: t('uygun'), unchecked: '—' }[d.status] || d.status)));
+              h('td', { style: (RF.wires || d.status === 'over') && ST_STYLE[d.status] || '' }, !RF.wires && d.status === 'ok' ? t('kontrol edilemedi') : { over: t('sınır aşıldı'), info: t('yüksek'), ok: t('uygun'), unchecked: '—' }[d.status] || d.status)));
           }
           res.append(ft);
           // ısıl: katalog Pv ve cihaz yükseklikleri
@@ -143,12 +143,12 @@ async function openDialog() {
             tt.append(h('tr', {}, ...[t('Cihaz'), t('Üst kenar mm'), 'z/H', 'Δt K', 'T °C', ''].map((tv) => h('th', {}, tv))));
             const devs = [...(T.devices || [])].sort((a, b) => b.T - a.T).slice(0, 40);
             for (const d of devs) tt.append(h('tr', {}, h('td', {}, d.tag || d.key), h('td', { style: 'text-align:right' }, fmt(d.zTop, 0)), h('td', { style: 'text-align:right' }, fmt(d.z, 2)),
-              h('td', { style: 'text-align:right' }, fmt(d.dt, 1)), h('td', { style: 'text-align:right' }, fmt(d.T, 1)), h('td', { style: d.ok === false ? SEV_STYLE.error : '' }, d.ok === false ? t('sınır aşıldı') : t('uygun'))));
+              h('td', { style: 'text-align:right' }, fmt(d.dt, 1)), h('td', { style: 'text-align:right' }, fmt(d.T, 1)), h('td', { style: d.ok === false ? SEV_STYLE.error : d.ok == null ? 'color:var(--unchecked)' : '' }, d.ok === false ? t('sınır aşıldı') : d.ok ? t('uygun') : t('kontrol edilemedi'))));
             res.append(tt);
             if (A.heat) {
               const ht = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:4px' });
               ht.append(h('tr', {}, ...[t('Sıra'), t('Tür'), 'Σ P W', t('Alan dm²'), 'W/dm²'].map((tv) => h('th', {}, tv))));
-              for (const r of A.heat.rows) ht.append(h('tr', {}, h('td', {}, String(r.rail + 1)), h('td', {}, r.kind === 'plate' ? 'plaka' : r.role === 'X' ? 'klemens' : 'ray'), h('td', { style: 'text-align:right' }, fmt(r.P, 1)), h('td', { style: 'text-align:right' }, fmt(r.area, 2)), h('td', { style: 'text-align:right' }, fmt(r.density, 2))));
+              for (const r of A.heat.rows) ht.append(h('tr', {}, h('td', {}, String(r.rail + 1)), h('td', {}, r.kind === 'plate' ? t('plaka') : r.role === 'X' ? t('klemens') : t('ray')), h('td', { style: 'text-align:right' }, fmt(r.P, 1)), h('td', { style: 'text-align:right' }, fmt(r.area, 2)), h('td', { style: 'text-align:right' }, fmt(r.density, 2))));
               res.append(h('div', { style: 'margin-top:6px' }, t('Isı yoğunluğu (cihaz kayıpları; dağıtılmamış iletken/bara/elle kayıp {unassigned} W)', { unassigned: fmt(A.heat.unassigned, 1) })), ht);
             }
           } else if (T) res.append(h('p', { class: 'note' }, t('Isıl hesap yapılamadı: {errors}', { errors: (T.errors || []).join('; ') })));

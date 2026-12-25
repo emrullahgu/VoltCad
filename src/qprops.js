@@ -4,6 +4,7 @@
 //   value: tüm seçimde ortaksa değer, farklıysa undefined ("*Farklı*")
 //   unit: 'L' (uzunluk), 'A' (alan), 'deg' (açı, °) — biçimlendirme arayüzde
 //   set(e, v): varlığı yerinde değiştirir (doc.modifyIds içinde çağrılır → geri alınabilir)
+import { entityAreaInfo } from './measuregeom.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { polyLength, polyArea, isClosed } from './gripedit.js';
 import { cleanMText, mul, rotate, translate, scale, apply } from './geometry.js';
@@ -38,6 +39,7 @@ export function entLength(e) {
 export function entArea(e) {
   if (e.type === 'CIRCLE') return Math.PI * e.radius ** 2;
   if (POLY.has(e.type) && isClosed(e) && e.vertices?.length >= 2) return Math.abs(polyArea(drawnPoly(e)));
+  if (e.type === 'HATCH' || e.type === 'REGION') { try { return entityAreaInfo(e)?.area ?? null; } catch { return null; } }
   return null;
 }
 
@@ -141,7 +143,7 @@ export function qpModel(ents) {
   switch (one) {
     case 'LINE':
       F.push({ key: 'len', label: t('Uzunluk'), kind: 'num', unit: 'L', value: same(ents, lineLen), set: setLineLength, valid: pos });
-      F.push({ key: 'ang', label: t('Açı'), kind: 'num', unit: 'deg', value: same(ents, lineAng), set: setLineAngle, valid: fin });
+      F.push({ key: 'ang', label: t('Açı'), kind: 'num', unit: 'deg', dir: true, value: same(ents, lineAng), set: setLineAngle, valid: fin });
       if (multi) F.push({ key: 'tlen', label: t('Toplam uzunluk'), kind: 'ro', unit: 'L', value: sum(ents, lineLen) });
       break;
     case 'ARC':
@@ -168,7 +170,7 @@ export function qpModel(ents) {
     case 'TEXT':
       F.push({ key: 'text', label: t('Metin'), kind: 'text', value: same(ents, (e) => e.text ?? ''), set: (e, v) => { e.text = v; } });
       F.push({ key: 'h', label: t('Yükseklik'), kind: 'num', unit: 'L', value: same(ents, (e) => e.textHeight), set: (e, v) => { e.textHeight = v; }, valid: pos });
-      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: (e, v) => { e.rotation = v / R2D; }, valid: fin });
+      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', dir: true, value: same(ents, (e) => (e.rotation || 0) * R2D), set: (e, v) => { e.rotation = v / R2D; }, valid: fin });
       break;
     case 'MTEXT': {
       const plain = ents.every((e) => mtextPlain(e.text));
@@ -179,14 +181,15 @@ export function qpModel(ents) {
     }
     case 'INSERT':
       F.push({ key: 'name', label: t('Blok'), kind: 'ro', value: same(ents, (e) => e.name) });
-      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: setInsertRotation, valid: fin });
+      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', dir: true, value: same(ents, (e) => (e.rotation || 0) * R2D), set: setInsertRotation, valid: fin });
       F.push({ key: 'sc', label: t('Ölçek'), kind: 'num', value: same(ents, (e) => { const x = Math.abs(e.xScale ?? 1), y = Math.abs(e.yScale ?? 1); return Math.abs(x - y) < 1e-12 * Math.max(1, x) ? x : NaN; }), set: setInsertScale, valid: pos });
       break;
     default: {
       // karma seçim: kablo/hat metrajı için doğrusal nesnelerin toplam boyu
       const lin = ents.filter((e) => entLength(e) != null);
       if (lin.length) F.push({ key: 'tlen', label: t('Toplam uzunluk ({n})', { n: lin.length }), kind: 'ro', unit: 'L', value: sum(lin, entLength) });
-      const ar = ents.filter((e) => entArea(e) != null);
+      // sınır nesnesi de seçiliyse tarama toplanmaz (aynı alan iki kez sayılmasın)
+      const ar0 = ents.filter((e) => entArea(e) != null), nh = ar0.filter((e) => e.type !== 'HATCH'), ar = nh.length ? nh : ar0;
       if (ar.length) F.push({ key: 'ta', label: t('Toplam alan ({n})', { n: ar.length }), kind: 'ro', unit: 'A', value: sum(ar, entArea) });
     }
   }

@@ -53,7 +53,7 @@ test('düzeltme: Ik1 min kablo döngü reaktansını içerir (|Zb| + |Rk + jXk|)
   // inceleme yeniden üretimi: 2×120 mm², TM 315 A, 250 m — R ile 3380 A ≥ Ia(5 s) ≈ 3274 A, X ile < Ia → YETERSİZ
   const lock = panel({ P: 200, L: 250, In: 315, method: 'E', cable: 'NYY 5x120 (2 paralel)', S: 120, n: 2, sizeLock: true }, { Ze: 0.02, x: 0.08, method: 'E' });
   const r = row0(run([lock]));
-  near(r.criteria.c3.Ik1, (0.95 * 230) / (0.02 + z.Zc), 1e-9);
+  near(r.criteria.c3.Ik1, (0.9 * 230) / (0.02 + z.Zc), 1e-9);
   assert.ok(r.criteria.c3.Ik1 < r.Ia, `${r.criteria.c3.Ik1} < ${r.Ia}`);
   assert.equal(r.criteria.c3.status, 'bad');
   assert.ok(r.criteria.c3.lines.some((l) => /X = 2·x·L\/n = 0,02 Ω/.test(l)));
@@ -132,16 +132,16 @@ test('düzeltme: paralel kablo sayısı n metraj, maliyet ve ağ modelinde', () 
   assert.equal(pn.circuits[0].n, 2);
   assert.equal(pn.circuits[0].cable, 'NYY 5x185 (2 paralel)');
   const boq = projectBoq(P.list, null);
-  const row = boq.rows.find((r) => r.item === 'NYY 5x185 (2 paralel)');
+  const row = boq.rows.find((r) => r.item === 'NYY 5x185');
   assert.equal(row.qty, 40);
   // besleme hattı
   const sub = panel({ P: 1, L: 5 }, { name: 'TP', parent: 'ADP', Ze: '' });
   sub.feeder = { cable: 'NYY 5x150 (3 paralel)', L: 12, S: 150, n: 3, mat: 'Cu' };
   const q = projectBoq([pn, sub], null);
-  assert.equal(q.rows.find((r) => r.item === 'NYY 5x150 (3 paralel)').qty, 36);
+  assert.equal(q.rows.find((r) => r.item === 'NYY 5x150').qty, 36);
   const c = costQuantities([pn, sub], null, null, { linear: false });
-  assert.equal(c.rows.find((r) => r.item === 'NYY 5x185 (2 paralel)').qty, 40);
-  assert.equal(c.rows.find((r) => r.item === 'NYY 5x150 (3 paralel)').qty, 36);
+  assert.equal(c.rows.find((r) => r.item === 'NYY 5x185').qty, 40);
+  assert.equal(c.rows.find((r) => r.item === 'NYY 5x150').qty, 36);
   // n yoksa önceki davranış (L)
   assert.equal(projectBoq([panel({ L: 17, cable: 'NYY 5x4' })], null).rows.find((r) => r.item === 'NYY 5x4').qty, 17);
   // ağ modeli: devre dalı n'i taşır

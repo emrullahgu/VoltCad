@@ -25,11 +25,13 @@
 //   id = kod + başvuruların kararlı özeti → aynı sorun yeniden değerlendirmede aynı kimliği alır (yok sayma listesi bununla tutulur).
 
 import { computeProject } from './panel.js';
-import { buildNetGraph, sheetEntities, panelTopology } from './netgraph.js';
+import { buildNetGraph, sheetEntities, panelTopology, powerMismatches, withLargerPower } from './netgraph.js';
 import { getAttr, circuitKey } from './electrical.js';
 import { validUid } from './uid.js';
 import { BUILTIN_PACKS } from './rules/index.js';
 import { t, tOut, N_, numLocale } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
+import { toOut, clauseOut } from './i18nout.js';
 
 // ---------------------------------------------------------------- sabitler
 
@@ -70,7 +72,7 @@ export function hash36(s) {
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36).padStart(7, '0');
 }
-const nfTr = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfTr = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** Sayı okuma ('1,5' → 1.5); sayı değilse NaN */
 export function toNum(v) {
   if (typeof v === 'number') return v;
@@ -346,7 +348,7 @@ export function createContext(input = {}) {
   };
   ctx.list = () => (Array.isArray(ctx.project?.list) ? ctx.project.list : []);
   /**
-   * computeProject sonucu. Hata olursa (ör. besleme döngüsü) ctx.panelError atanır ve döngüdeki panolar dışarıda
+   * computeProject sonucu. Hata olursa (ör. besleme döngüsü, aynı adlı panolar) ctx.panelError atanır ve bu panolar dışarıda
    * bırakılarak yeniden denenir (ctx.panelSkipped); o da olmazsa null.
    */
   ctx.panels = () => {
@@ -357,7 +359,7 @@ export function createContext(input = {}) {
     catch (err) {
       ctx.panelError = err; ctx._panels = null;
       try {
-        const skip = new Set(panelTopology(list).cycles.flat());
+        const topo = panelTopology(list), skip = new Set([...topo.cycles.flat(), ...topo.duplicates]);
         if (skip.size) {
           const rest = list.filter((p) => !skip.has(p?.name) && !skip.has(p?.parent));
           ctx._panels = computeProject(rest, src);
@@ -366,6 +368,12 @@ export function createContext(input = {}) {
       } catch { ctx._panels = null; }
     }
     return ctx._panels;
+  };
+  /** Ağ hesapları için pano sonuçları: cetvel / çizim güç farkında büyük güçle (pencerelerle aynı); fark yoksa ctx.panels() */
+  ctx.netPanels = () => {
+    const G = ctx.doc ? ctx.net() : null, list = ctx.list(), up = G?.nodes ? withLargerPower(list, powerMismatches(G)) : list;
+    if (up === list) return ctx.panels();
+    try { return computeProject(up, ctx.project?.source || null); } catch { return ctx.panels(); }
   };
   /** Bağlantı grafiği (çizim yoksa yalnız proje) */
   ctx.net = () => {
@@ -644,13 +652,12 @@ export function filterFindings(list, flt = {}) {
 
 // ---------------------------------------------------------------- CSV
 
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Bulgular → CSV (';' ayraçlı, UTF-8 BOM; Excel Türkçe yerel ayarı) */
 export function findingsCsv(list, { title = tOut('VoltCAD kural denetimi'), date = null } = {}) {
   const rows = [[title], ...(date ? [[tOut('Tarih'), date]] : []), [],
     [tOut('Şiddet'), tOut('Durum'), tOut('Kod'), tOut('Paket'), tOut('İleti'), tOut('Pano'), tOut('Devre'), tOut('Madde'), tOut('Öneri'), tOut('Nesne UID'), tOut('Kimlik')]];
-  for (const f of list) rows.push([SEVERITY_SRC[f.severity] ? tOut(SEVERITY_SRC[f.severity]) : f.severity, STATE_SRC[f.state] ? tOut(STATE_SRC[f.state]) : f.state, f.code, f.pack || '', f.message, f.refs.panel ?? '', f.refs.circuit ?? '', f.clause || '', f.fix || '', f.refs.uids.join(' '), f.id]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  for (const f of list) rows.push([SEVERITY_SRC[f.severity] ? tOut(SEVERITY_SRC[f.severity]) : f.severity, STATE_SRC[f.state] ? tOut(STATE_SRC[f.state]) : f.state, f.code, f.pack || '', toOut(f.message), f.refs.panel ?? '', f.refs.circuit ?? '', clauseOut(f.clause), toOut(f.fix || ''), f.refs.uids.join(' '), f.id]);
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 // ---------------------------------------------------------------- yok sayma listesi (kalıcı)

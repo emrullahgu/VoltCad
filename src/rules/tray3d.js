@@ -16,7 +16,7 @@ export const TRAY_CODES = {
   'TAVA.CAP': { severity: 'info', title: t('Doluluk hesabında kablo dış çapı tahmini'), clause: t('Tahmin: src/tray3d.js estimateCableOd (kabul) — üretici kataloğundaki dış çap girilmeli'), fix: t('TAVA3B penceresinde kablonun dış çapını (mm) girin') },
 };
 
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const pct = (v) => `%${fmt(v * 100, 1)}`;
 
 /**

@@ -6,6 +6,7 @@
 - **200 adım sınırı kalktı.** Geri alma geçmişi artık adım sayısıyla değil, **bellek bütçesiyle** sınırlıdır (varsayılan **256 MB**). Bütçe aşılmadıkça hiçbir adım atılmaz; 650 adımlık bir oturum baştan sona geri alınır ve yinelenir (test edildi).
 - Bütçe aşıldığında yalnız **en eski** adımlar atılır. **En yeni adım her zaman tutulur** — tek başına bütçeden büyük olsa bile (ör. 300 bin nesnelik bir SİL).
 - Geri al / yinele anlamı değişmedi: aynı adım nesneleri, aynı sıra; yeni bir işlem yinele yığınını boşaltır.
+- **Bir komut = bir adım** (`src/cmdundo.js`): on parçalı ÇİZGİ, yinelenen ÖTELE / KOPYALA / KIRP tek `U` ile geri alınır; betikte ve LISP `command` çağrısında da öyledir. Komut sürerken adımlar ayrıdır: komutun **Geri al** seçeneği ve **Ctrl+Z** yalnız son adımı alır. Esc ile kesilen komut da tek adımdır. Komut sürerken pafta/çizim değişirse yalnız başladığı belgedeki adımlar birleşir.
 - `UNDO` komutu AutoCAD'deki gibi seçenek sorar; `U`, **Ctrl+Z** ve araç çubuğundaki düğme tek adım geri alır (eskisi gibi).
 
 ## Komutlar
@@ -14,7 +15,10 @@
 | `U`, **Ctrl+Z** | Son işlemi geri alır |
 | `REDO`, **Ctrl+Y**, Ctrl+Shift+Z | Son geri alınanı yineler |
 | `UNDO`, `GERIAL` | Seçenekli geri alma (aşağıda) |
+| `OOPS`, `SILINENIGETIR` | Son SİL'in (betikteki SİL dahil; ya da BLOCK, BLOCKDLG, WBLOCK'un) sildiği nesneleri geri getirir. Aradaki işlemler kalır. Geometrik kısıtları geri getirmez (`src/oops.js`) |
 | `UNDOMEM`, `GERIALBELLEK` | Geri alma bellek bütçesini gösterir / ayarlar (Araçlar menüsünde de var) |
+
+OOPS, UNDO kapalıyken de çalışır. Yeni çizim yüklenince son silme kaydı temizlenir. Arada yeniden adlandırılan katmandaki nesne yeni ada döner; katmanı ya da blok tanımı temizlenen (PURGE) nesne geri gelmez, sayısı bildirilir. Sınırı sonradan silinen tarama biçimini korur ve ilişkisiz döner. UNDO açıkken OOPS tek adımdır. UNDO grubu, LISP ya da çok parçalı komut içindeki SİL de aynı kurala uyar: grup geri alınınca OOPS gruptan önceki silmeye döner. SİL işlemini U ile geri almak geometrik kısıtları da özgün sıralarıyla geri getirir.
 
 ### UNDO seçenekleri
 İstem: `UNDO — Geri alınacak işlem sayısı veya [Otomatik(A)/Denetim(C)/Başla(BE)/Bitir(E)/İşaret(M)/Geri(B)] <1>:` — istemin sonunda adım sayısı, kestirilen bellek / bütçe ve (varsa) açık grup gösterilir.
@@ -27,7 +31,7 @@
 | `M`, `ISARET` | Mark | Geçerli konuma işaret koyar |
 | `B`, `GERI` | Back | Son işarete kadar geri alır (işaret tüketilir). İşaret yoksa "HER ŞEY geri alınacak. Tamam mı?" diye sorar (`E`/Enter evet, `H` hayır) |
 | `C`, `DENETIM` → `A` / `N` / `O` | Control All / None / One | **Tümü**: normal. **Hiçbiri**: geri alma kapalı, geçmiş silinir. **Bir**: yalnız son adım tutulur. `Combine`/`Layer` karşılığı yoktur (bildirilir) |
-| `A`, `OTOMATIK` → `ON`/`OFF` | Auto | Kabul edilir; VoltCAD'de her komut zaten tek geri alma adımıdır |
+| `A`, `OTOMATIK` → `ON`/`OFF` | Auto | Kabul edilir, etkisi yok. Sürekli komutlarda (ÇİZGİ, KOPYALA, KIRP, ÖTELE, YUVARLA Çoklu) her tıklama ayrı adımdır; AutoCAD'de `U` komutun tümünü geri alır. Tek adım için `BE` … `E` kullanın |
 
 Türkçe karakterli yazımlar da (`BAŞLA`, `İŞARET`, `GERİ`, `HİÇBİRİ`) ve `_`/`.` önekleri (`_BE`, `_.UNDO`) kabul edilir.
 

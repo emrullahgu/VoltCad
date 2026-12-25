@@ -72,6 +72,7 @@ export function langInfo(code = lang) {
 export function addCatalog(code, obj) {
   if (!code || !obj || typeof obj !== 'object') return;
   const c = catalogs[code] || (catalogs[code] = Object.create(null));
+  catalogRev++;
   for (const [k, v] of Object.entries(obj)) if (!k.startsWith('//')) c[k] = v;
 }
 
@@ -218,8 +219,30 @@ function pluralIn(code, singular, plural, n, params) {
   return interpolate(src, p);
 }
 
+/** Dilin yüklü kataloğu (anahtar: Türkçe kaynak); yalnız okunur — src/i18nout.js */
+export function catalogOf(code) { return catalogs[code] || null; }
+let catalogRev = 0;
+/** Katalog eklendikçe artar (türetilmiş dizinlerin tazeliği) */
+export function catalogRevision() { return catalogRev; }
 /** Arayüz metni */
-export function t(msg, params) { return translateIn(lang, msg, params); }
+/** Ortama göre değişen metinler (masaüstü): Map(kaynak metin → yerine geçen kaynak metin). Yalnız arayüz metni t(); null kaldırır */
+let variants = null;
+export function setTextVariants(map) { variants = map || null; }
+export function t(msg, params) { const s = translateIn(lang, variants?.get(msg) ?? msg, params); if (trace && params) trace.set(s, [msg, params]); return s; }
+/**
+ * İşçide (katalog yok) t() ile üretilmiş, değerleri yerine konmuş ileti ana iş parçacığında çevrilebilsin: fn çalışırken t() çağrıları
+ * izlenir; pack(metin) → {msg, params} (params'taki iletiler de), izlenmemiş metin → {msg: metin}. Ana tarafta unpackMessage çevirir.
+ */
+let trace = null;
+export function withMessageTrace(fn) {
+  const own = trace = new Map();
+  const pack = (v, depth = 0) => { const k = own.get(v); return !k || depth > 4 ? { msg: v } : { msg: k[0], params: Object.fromEntries(Object.entries(k[1]).map(([n, x]) => [n, own.has(x) ? pack(x, depth + 1) : x])) }; };
+  try { return fn(pack); } finally { trace = null; }
+}
+export function unpackMessage(m) {
+  if (!m || typeof m !== 'object') return t(String(m ?? ''));
+  return t(m.msg, m.params && Object.fromEntries(Object.entries(m.params).map(([n, x]) => [n, x && typeof x === 'object' ? unpackMessage(x) : x])));
+}
 /**
  * "Burada çevirme, yalnız işaretle" (gettext N_). Web worker'lar ve ana iş parçacığında çevrilecek veri tabloları için:
  * worker kendi i18n örneğine sahiptir, katalog orada YÜKLENMEZ, t() orada hep Türkçe döner. Worker iletisi
@@ -238,6 +261,12 @@ export function tn(singular, plural, n, params) { return pluralIn(lang, singular
 
 export function setOutLangResolver(fn) { outLangResolver = typeof fn === 'function' ? fn : null; }
 export function setOutLang(code) { outLangFixed = code || null; if (code) ensureLanguage(code); }
+/** fn'i (eşzamanlı) verilen çıktı diliyle çalıştırır: belge için üretilen grafik pencerede arayüz dilinde gösterilirken */
+export function withOutLang(code, fn) {
+  const prev = outLangFixed;
+  outLangFixed = code;
+  try { return fn(); } finally { outLangFixed = prev; }
+}
 /** Belgeye yazılan metinlerin dili: sabitlenmiş > belge ayarı > 'tr' (eski çizimler Türkçe kalır) */
 export function getOutLang() {
   if (outLangFixed) return outLangFixed;
@@ -267,13 +296,27 @@ export function decimalSep(code = lang) {
  * tr "1.234,5", en "1,234.5" (= fmt). tr'de gruplu "1.234" geri okununca 1.234 olur (bkz. parseNum) — girdiye yazmayın.
  */
 export function fmtNum(v, digits = 3, { lang: code = lang, group = false } = {}) {
+  if (v == null || v === '') return ''; // boş alan 0 değildir
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
   if (Math.abs(n) >= 1e6) return n.toExponential(4);
   return (+n.toFixed(digits)).toLocaleString(numLocale(code), { maximumFractionDigits: digits, useGrouping: group });
 }
+/**
+ * Cümle içinde geçen ad: yalnız ilk harf küçülür ("Etanj priz (IP44)" → "etanj priz (IP44)"); kısaltma (LED, AG) ve
+ * Almanca ad olduğu gibi kalır. Çevrilmiş metnin tümüne toLowerCase uygulamayın.
+ */
+export function lowerFirst(s, code = lang) {
+  const x = String(s ?? '');
+  return /^de/.test(code) || !/^\p{Lu}\p{Ll}/u.test(x) ? x : x.charAt(0).toLocaleLowerCase(numLocale(code)) + x.slice(1);
+}
 /** Çıktı dilinde sayı (rapor/çizim metni) */
-export function fmtNumOut(v, digits = 3, opts = {}) { return fmtNum(v, digits, { ...opts, lang: getOutLang() }); }
+export function fmtNumOut(v, digits = 3, { group = false } = {}) {
+  const n = Number(v), a = Math.abs(n), code = getOutLang();
+  // belgede tutar ve miktar üslü yazılmaz ("1.2346e+6" değil "1.234.567,8")
+  if (a >= 1e6 && a < 1e15) return (+n.toFixed(digits)).toLocaleString(numLocale(code), { maximumFractionDigits: digits, useGrouping: group });
+  return fmtNum(v, digits, { group, lang: code });
+}
 
 /** Dilin binlik ayırıcısı (tr '.', en ',') */
 export function groupSep(code = lang) {

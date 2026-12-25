@@ -63,7 +63,7 @@ export function makeWipeout(points, props = {}, { frame = true } = {}) {
   };
 }
 
-// ---------------- DXF 2004 yazımı (eklenti kancaları: registerDxfWriter / registerDxfFinalizer) ----------------
+// ---------------- DXF 2004 yazımı (src/dxf2004.js, ölçü blokları dahil) ----------------
 const dxfState = new WeakMap(); // yazım bağlamı (w) → {count, frame}
 
 /** WIPEOUT → DXF AcDbWipeout (ezdxf 1.x çıktısıyla aynı grup kodları) */

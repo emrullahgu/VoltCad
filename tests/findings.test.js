@@ -11,7 +11,7 @@ import { registerCalcPacks, CALC_PACKS, lpsSepInputs, layerRefs } from '../src/r
 import { rowFindings, rowReportFinding, textFinding, issueFindings, findingLine, PANEL_CODES } from '../src/rules/report.js';
 import { netFindings, findingSummary } from '../src/rules/views.js';
 import { buildNetGraph } from '../src/netgraph.js';
-import { newPanel, computePanel, rowIssues } from '../src/panel.js';
+import { examplePanel, computePanel, rowIssues } from '../src/panel.js';
 import { CadDocument } from '../src/document.js';
 import { PdfDoc } from '../src/pdfdoc.js';
 import { electricalReport } from '../src/elreport.js';
@@ -169,7 +169,7 @@ test('layerRefs: büyük/küçük harf duyarsız, üst sınır', () => {
 });
 
 test('pano satırı: rowFindings = rowIssues (metin, sıra, uyarı); rapor satırı eski biçimde, maddeli', () => {
-  const pn = newPanel(); pn.name = 'TP-1';
+  const pn = examplePanel(); pn.name = 'TP-1';
   pn.circuits[1].In = 32; // 2,5 mm² için Iz′ yetersiz
   const res = computePanel(pn);
   let n = 0;
@@ -216,8 +216,8 @@ test('elektrik hesap raporu: Sonuç listesi bulgulardan (metin aynı + madde), e
   const orig = PdfDoc.prototype.para;
   PdfDoc.prototype.para = function (t, ...a) { lines.push(String(t)); return orig.call(this, t, ...a); };
   try {
-    const a = newPanel(); a.name = 'ADP'; a.Ze = 0.2; a.Ik3 = 8; a.Icn = 6;
-    const b = newPanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
+    const a = examplePanel(); a.name = 'ADP'; a.Ze = 0.2; a.Ik3 = 8; a.Icn = 6;
+    const b = examplePanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
     b.circuits[1].In = 32;
     const bytes = await electricalReport([a, b], { project: 'Bulgu' });
     assert.equal(String.fromCharCode(...bytes.slice(0, 5)), '%PDF-');

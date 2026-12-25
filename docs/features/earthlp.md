@@ -43,11 +43,11 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 - **Toplama alanları:** AD = L·W + 2·(3H)·(L + W) + π·(3H)² (çıkıntı Hp varsa AD′ = π·(3Hp)², büyük olan); AM = 2·500·(L + W) + π·500²; AL = 40·LL; AI = 4000·LL (LL bilinmiyorsa 1000 m); ADJ: hat ucundaki bitişik yapının AD'si.
 - **Olay sayıları [1/yıl]:** ND = NG·AD·CD·10⁻⁶; NM = NG·AM·10⁻⁶; NL = NG·AL·CI·CE·CT·10⁻⁶; NI = NG·AI·CI·CE·CT·10⁻⁶; NDJ = NG·ADJ·CDJ·CT·10⁻⁶.
 - **Olasılıklar:** PA = PTA·PB; PC = 1 − Π(1 − PSPD·CLD); PM = PSPD·PMS, PMS = (KS1·KS2·KS3·KS4)², KS1 = 0,12·wm1, KS2 = 0,12·wm2 (ekran yoksa 1), KS4 = 1/UW; PU = PTU·PEB·PLD·CLD; PV = PEB·PLD·CLD; PW = PSPD·PLD·CLD; PZ = PSPD·PLI·CLI. PLD/PLI için UW, tablodaki **UW'yi aşmayan en büyük sütun** alınır (güvenli taraf).
-- **Kayıplar (bölge z):** LA = LU = rt·LT·(nz/nt)·(tz/8760); LB = LV = rp·rf·hz·LF·(nz/nt)·(tz/8760); LC = LM = LW = LZ = LO·(nz/nt)·(tz/8760).
+- **Kayıplar (bölge z):** LA = LU = rt·LT·(nz/nt)·(tz/8760); LB = LV = rp·rf·hz·LF·(nz/nt)·(tz/8760); LC = LM = LW = LZ = LO·(nz/nt)·(tz/8760). rf bir patlama bölgesiyse rp = 1 alınır (yangın önlemi azaltması uygulanmaz) ve uyarı yazılır.
 - **Bileşenler:** RA = ND·PA·LA; RB = ND·PB·LB; RC = ND·PC·LC; RM = NM·PM·LM; RU = (NL + NDJ)·PU·LU; RV = (NL + NDJ)·PV·LV; RW = (NL + NDJ)·PW·LW; RZ = NI·PZ·LZ (her hat ayrı, toplanır).
 - **R1 = RA + RB + RC + RM + RU + RV + RW + RZ** — RC, RM, RW, RZ yalnız "patlama riski / hastane" (iç sistem arızası hayatı doğrudan tehlikeye atar) işaretliyse katılır; değilse LO > 0 girilmişse uyarı verilir.
 - **Kabul edilebilir risk:** RT = 10⁻⁵ 1/yıl (L1 tipik değeri; proje girdisiyle değiştirilebilir).
-- **Önlem seçimi:** R1 > RT ise YKS sınıfı **IV → III → II → I** sırasıyla denenir: PB sınıf değeri, PEB eşleşen LPL (IV/III → LPL III–IV, II → LPL II, I → LPL I); "special" ise koordineli SPD PSPD de aynı LPL. Kullanıcının mevcut daha iyi önlemleri kötüleştirilmez (olasılıkların küçüğü). İlk R1 ≤ RT sağlayan sınıf önerilir; sınıf I bile yetmiyorsa "ek önlem gerekir" yazılır (PTA/PTU, rp, ekranlama, hat ekranı).
+- **Önlem seçimi:** R1 > RT ise YKS sınıfı **IV → III → II → I** sırasıyla denenir (mevcut YKS sınıfından başlayarak; daha zayıf sınıf önerilmez): PB sınıf değeri, PEB eşleşen LPL (IV/III → LPL III–IV, II → LPL II, I → LPL I); "special" ise koordineli SPD PSPD de aynı LPL. Kullanıcının mevcut daha iyi önlemleri kötüleştirilmez (olasılıkların küçüğü). İlk R1 ≤ RT sağlayan sınıf önerilir; sınıf I bile yetmiyorsa "ek önlem gerekir" yazılır (PTA/PTU, rp, ekranlama, hat ekranı).
 
 ## YKS sınıfının aktarımı
 

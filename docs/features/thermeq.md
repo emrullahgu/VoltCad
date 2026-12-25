@@ -49,8 +49,8 @@ katmanlar yalıtım sayılır), metal ekran (tel/şerit/boru; kesit `A` ya da `R
 | λ1′ üçgen | (Rs/R)/[1 + (Rs/X)²], X = 2ω·10⁻⁷·ln(2s/d) | §2.3.1 |
 | λ1′ düz | P = X + Xm, Q = X − Xm/3, Xm = 2ω·10⁻⁷·ln2; dış kablolar (Rs/R)·[¾·P²/(Rs²+P²) + ¼·Q²/(Rs²+Q²) ± 2RsPQXm/(√3(Rs²+P²)(Rs²+Q²))], orta (Rs/R)·Q²/(Rs²+Q²); en büyüğü alınır | §2.3.1 c) |
 | λ1″ | Rs/R·[gs·λ0(1 + Δ1 + Δ2) + (β1ts)⁴/12·10¹²] — yalnız boru kılıf, tek nokta / çapraz bağlı | §2.3.6 |
-| T1, T2, T3 | ρT/2π·ln(1 + 2t/D) | 60287-2-1 §4.1 |
-| T4 toprak | tek: ρ/2π·ln(u + √(u²−1)); üçgen bitişik: 1,5ρ/π·[ln(2u) − 0,630]; düz bitişik: ρ·[0,475·ln(2u) − 0,346]; aralıklı: Kennelly Π d′/d | §4.2.2, §4.2.3 |
+| T1, T2, T3 | ρT/2π·ln(1 + 2t/D); toprağa gömülü bitişik üçgende (metal ekranlı) T3 × 1,6 | 60287-2-1 §4.1 |
+| T4 toprak | tek: ρ/2π·ln(u + √(u²−1)); üçgen bitişik: 1,5ρ/π·[ln(2u) − 0,630]; düz bitişik: ρ·[0,475·ln(2u) − 0,346]; aralıklı ve bitişik **metal olmayan** borular: Kennelly Π d′/d (bitişik bağıntılar yalnız metal yüzey içindir) | §4.2.2, §4.2.3 |
 | T4 boru | T4′ = U/[1 + 0,1(V + Yθm)De] + T4″ = ρd/2π·ln(Do/Di) + T4‴ (toprak, De → Do) | §4.2.7 (Tablo 4 sabitleri) |
 | T4 hava | 1/[πDe*·h·(Δθs)^¼], h = Z/(De*)^g + E; güneş: σ·De*·H terimi | §4.2.1 (Tablo 2), 60287-1-1 §1.4.1.2 |
 
@@ -101,6 +101,11 @@ Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO 
 
 ## Kabuller ve sınırlar
 
+- Boru çapı girilmezse Di = 1,5·De, Do = 1,15·Di kabul edilir; kablo eksen aralığı (λ1, yakınlık etkisi, T4) bu durumda da en az boru dış
+  çapıdır. Kullanılamayan boru çapı ya da dış çaptan küçük s girdisi uyarıyla bildirilir.
+- Bitişik dizilişin T4 bağıntıları üçgende u ≥ 4, düzde u ≥ 5 için geçerlidir (u = 2L/De); daha sığ gömmede uyarı verilir.
+- Üçgen dizilişte L grup ekseninin derinliğidir; tepe kablo (s/√3 yukarıda) toprak yüzeyini aşıyorsa hesap gerekçeyle reddedilir.
+- Yalnız tel ekranlı (ekranı çevreyi kısmen örten) bitişik üçgende T1 için standarttaki küçük artış uygulanmaz (etkisi akımda ~%1).
 - Üç damarlı kablolar: ayrı ekranlı damarlar üçgen bitişik kabul edilir (SL tipi yaklaşımı); dolgu/yatak ısıl direnci T2
   silindirik kabuk yaklaşımıyla hesaplanır (IEC 60287-2-1 geometrik çarpanı yerine) — üretici değeri `Tover` ile girilebilir.
 - Gömme derinliği L, kablo (boruda boru) dış yarıçapından büyük olmalıdır (u = 2L/De > 1); aksi hâlde hesap hata verir

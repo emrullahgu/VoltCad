@@ -1,0 +1,18 @@
+{
+  "AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; program internetsiz de çalışır.": "Obsługiwane są pliki DWG i DXF z AutoCAD R14 – 2018+. Pliki są przetwarzane na Twoim komputerze i nigdy nie są wysyłane; program działa również offline.",
+  "Kopyası bu bilgisayarda saklanır.": "Kopia jest przechowywana na tym komputerze.",
+  "Geçerli girdiyi favori şablon olarak sakla (bu bilgisayarda)": "Zapisz bieżące dane jako ulubiony szablon (na tym komputerze)",
+  "Bu bilgiler proje verisinde (.vcad ve bu bilgisayar) saklanır; DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesinin kendisi yazılmaz.": "Te informacje są przechowywane w danych projektu (.vcad i ten komputer); wartości i kody pól są zapisywane w pliku DXF, ale sama lista właściwości – nie.",
+  "Yerel depolama kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.": "Pamięć lokalna jest niedostępna: wersje i dziennik są przechowywane tylko w tej sesji.",
+  "Yerel depolama kullanılamıyor; paletler bu oturumla sınırlı": "Magazyn lokalny jest niedostępny; palety są ograniczone do tej sesji",
+  "Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (uygulama deposunda) saklanır.": "Wersja to skompresowana migawka rysunku przechowywana na tym komputerze (w pamięci aplikacji).",
+  "Eklenti ayrı bir iş parçacığında, ağ ve disk erişimi kapalı olarak çalışır; yalnız verdiğiniz izinler kadar işlem yapabilir. Üçüncü taraf kod yine de tümüyle güvenli sayılamaz: yalnız tanıdığınız kaynaklardan eklenti yükleyin.": "Wtyczka działa w osobnym wątku z wyłączonym dostępem do sieci i dysku; może robić tylko to, na co pozwalają przyznane uprawnienia. Kodu innych firm nadal nie można uznać za w pełni bezpieczny: wczytuj wtyczki tylko ze znanych źródeł.",
+  "İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Otomatik kayıt başarısız olabilir — kullanılmayan verileri silin.": "Serie klimatyczne zajmują w projekcie {v} mln znaków (zestawy danych: {n}; limit {v2} mln). Autozapis może się nie powieść — usuń nieużywane zestawy danych.",
+  "Kaydedilemedi (yerel depolama alanı dolu olabilir). Büyük blok öğelerini silip yeniden deneyin.": "Nie można zapisać (magazyn lokalny może być pełny). Usuń duże elementy blokowe i spróbuj ponownie.",
+  "Yerel depo{v}": "Magazyn lokalny{v}",
+  "yerel depolama alanı doldu": "pamięć lokalna jest pełna",
+  "yerel depolama alanı doldu (büyük blok öğelerini silin)": "pamięć lokalna jest pełna (usuń duże elementy bloków)",
+  "Özelleştirme kaydedilemedi: yerel depo dolu ya da kapalı": "Nie można zapisać dostosowania: pamięć lokalna jest pełna lub wyłączona",
+  "Profil kaydedilemedi: yerel depo dolu ya da kapalı": "Nie można zapisać profilu: pamięć lokalna jest pełna lub wyłączona",
+  "Ekran kartı sürücüsünü güncelleyip programı yeniden başlatın.": "Zaktualizuj sterownik karty graficznej i uruchom program ponownie."
+}

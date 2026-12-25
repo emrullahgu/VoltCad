@@ -1,0 +1,45 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "该字段不能为空：请输入数值（可输入 0）。已保留原值。",
+  "Başlangıç numarasını girin (0 yazılabilir)": "请输入起始编号（可输入 0）",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "此行的对象在图形中未找到或无法测量 — 数量未更改",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "未输入数值：阵列角度（可输入 0）",
+  "Değer girilmedi: {alanlar}": "未输入数值：{alanlar}",
+  "Eksik ölçüm": "测量不完整",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "无法检查 — 请在空白字段中输入数值（可输入 0）",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "所选对象均无法以此方式测量 — 未添加行",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "未输入总功率损耗：请输入 P [W]（可输入 0）",
+  "Yine de yaz": "仍然写入",
+  "denetlenen öğe yok": "未检查任何项目",
+  "genişlik": "宽度",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}：请输入数值（留空的上限不表示“无限制”）",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "未输入自定义纸张尺寸或超出范围：{alanlar}（{min}–{max} mm）",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "{n} 个附加损耗行未输入功率或数量：损耗仅为下限",
+    "other": "{n} 个附加损耗行未输入功率或数量：损耗仅为下限"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "{n} 个对象无法测量或在图形中未找到，未计入总量。仍要将数量写为 {qty} 吗？",
+    "other": "{n} 个对象无法测量或在图形中未找到，未计入总量。仍要将数量写为 {qty} 吗？"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "{n} 个标注无法检查：标准中没有标注样式定义",
+    "other": "{n} 个标注无法检查：标准中没有标注样式定义"
+  },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "配电箱和计算数据不会写入 DXF / DWG 文件；仅保存在本计算机上，重新打开此文件时会恢复。如需移动或共享该文件，请将图纸另存为 .vcad。",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "未打开图纸时输入的配电箱数据已转入新图纸。如需保留，请将图纸另存为 .vcad。",
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "无法在此设备上保存配电箱项目（存储空间已满）。请将图纸另存为 .vcad，以免丢失。",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "项目中没有配电箱“{name}”；无法写入为其请求的章节",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "配电箱中只有备用回路：未检查任何回路",
+  "Denetim: yapılmadı (yalnız yedek devre)": "检查：未执行（仅有备用回路）",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "因仅含备用回路而未检查回路的配电箱：{list}。",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}：{v2} — 规范通过 {nP}，未通过 {nF}，跳过 {nS}（{ifcName}）",
+  "{n} nesne ölçülemedi": {
+    "one": "{n} 个对象无法测量",
+    "other": "{n} 个对象无法测量"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "所选的 {n} 个对象无法测量；测得长度 {m} m，已保存长度 {L} m。仍要替换吗？",
+    "other": "所选的 {n} 个对象无法测量；测得长度 {m} m，已保存长度 {L} m。仍要替换吗？"
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}：频谱表为空。请输入 Ih/I1 值；如果负载不产生谐波，请在 h = 3 处输入 0。"
+}

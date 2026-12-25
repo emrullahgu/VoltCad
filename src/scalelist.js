@@ -43,6 +43,9 @@ export function formatN(N, sep = ':') {
   return Math.abs(K - Math.round(K)) < 1e-6 ? `${Math.round(K)}${sep}1` : `1${sep}${fmtNum(N)}`;
 }
 
+/** Sığdırılmış çıktının yaklaşık ölçeği: "~1:0,72", "~1:33,4", "~1:250" (küçük değer tam sayıya yuvarlanırsa ölçek yanlış yazılır: 0,72 → "~1:1") */
+export const fitScaleText = (N) => `~${formatN(N >= 100 ? Math.round(N) : +N.toPrecision(N >= 10 ? 3 : 2))}`;
+
 /** Tek kaydı doğrular/temizler; geçersizse null */
 export function sanitizeEntry(e) {
   if (!e || typeof e !== 'object') return null;

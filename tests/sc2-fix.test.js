@@ -81,17 +81,17 @@ test('OG şebeke + trafo: ZQ OG cQ ile (min 1,00, max 1,10 — AG toleransından
   const T = transformerZ({ Sr: 1000, uk: 6, Pk: 10, Ur: 400, cmax: 1.1 });
   const mn = sourceModel(n, normalizeSc({}), 'min');
   assert.ok(near(mn.Z1.X, gridZ({ SkQ: 250, Un: 400, c: 1.0 }).X + T.XT, 1e-12), 'en küçük: cQmin = 1,00');
-  assert.ok(!near(mn.Z1.X, gridZ({ SkQ: 250, Un: 400, c: 0.95 }).X + T.XT, 1e-6), 'AG cmin 0,95 kullanılmamalı');
+  assert.ok(!near(mn.Z1.X, gridZ({ SkQ: 250, Un: 400, c: 0.9 }).X + T.XT, 1e-6), 'AG cmin 0,90 kullanılmamalı');
   // +%6 toleranslı AG sistemi: KT için AG cmax 1,05, OG besleyici için cQmax 1,10
   const S6 = normalizeSc({ tol: 6 });
   const mx6 = sourceModel(n, S6, 'max');
   const T6 = transformerZ({ Sr: 1000, uk: 6, Pk: 10, Ur: 400, cmax: 1.05 });
   assert.ok(near(mx6.Z1.X, gridZ({ SkQ: 500, Un: 400, c: 1.1 }).X + T6.KT * T6.XT, 1e-12));
-  // AG şebeke bağlantısı (trafosuz): besleme AG'de, c = AG cmin 0,95
+  // AG şebeke bağlantısı (trafosuz): besleme AG'de, c = AG cmin 0,90
   const L = buildNetModel({ project: { list, source: { SkQ: 20 } }, net: { system: 'TN-S' } });
   const g = [...L.sources].map((s) => L.nodes.get(s)).find((x) => x.srcKind === 'grid');
   assert.ok(g);
-  assert.ok(near(sourceModel(g, normalizeSc({}), 'min').Z1.X, gridZ({ SkQ: 20, Un: 400, c: 0.95 }).X, 1e-12));
+  assert.ok(near(sourceModel(g, normalizeSc({}), 'min').Z1.X, gridZ({ SkQ: 20, Un: 400, c: 0.9 }).X, 1e-12));
 });
 
 test('KT notu: tipik trafoda KT > 1, en küçük durumda K = 1 akımı büyütür; belge "güvenli taraf" demez', () => {
@@ -108,7 +108,7 @@ test('KT notu: tipik trafoda KT > 1, en küçük durumda K = 1 akımı büyütü
   assert.ok(!/KT uygulanmaz \(güvenli taraf/.test(src));
 });
 
-test('zarf: sonsuz şebekeli mod + jeneratörlü mod → en büyük akımlar ∞ (null), belirleyici mod sonsuz mod', () => {
+test('zarf: sonsuz şebekeli mod + jeneratörlü mod → en büyük akımlar "kaynak verisi yok" (null), belirleyici mod sonsuz mod', () => {
   const project = { list: [pnl('ADP', null, { L: 0, S: 16, mat: 'Cu' }, [{ no: '1', desc: 'D1', kind: 'priz', phase: '3F', P: 3, cos: 0.9, L: 25, S: 4, cable: 'NYY 4', curve: 'B', In: 16 }])], source: {} };
   const net = {
     system: 'TN-S',
@@ -132,5 +132,5 @@ test('zarf: sonsuz şebekeli mod + jeneratörlü mod → en büyük akımlar ∞
   const c = R.circuits.find((x) => x.name === 'ADP/1');
   assert.ok(c.atBreaker.infinite); assert.equal(c.atBreaker.Ik3max, null);
   const csv = scCsv(M, R);
-  assert.ok(csv.includes('"∞"'));
+  assert.ok(csv.includes('kaynak verisi yok')); assert.ok(!csv.includes('∞'));
 });

@@ -1,0 +1,6 @@
+{
+  "Kablo uzunluğu okunamadı ya da iki anlamlı: \"{text}\". Metre olarak, binlik ayırıcı kullanmadan yazın (ör. 1234,5 ya da 12,5).": "Длина кабеля недопустима или неоднозначна: «{text}». Введите её в метрах без разделителя тысяч (например, 1234,5 или 12,5).",
+  "Kablo uzunluğu okunamadı (listeye ve toplama katılmadı)": "Не удалось прочитать длину кабеля (не включена в список и итог)",
+  "UZUNLUK özniteliğine metre değerini binlik ayırıcı kullanmadan yazın (ör. 1234,5)": "Введите значение в метрах в атрибут UZUNLUK без разделителя тысяч (например, 1234,5)",
+  "{cable}: uzunluk \"{text}\" okunamadı ya da iki anlamlı": "{cable}: длина «{text}» недопустима или неоднозначна"
+}

@@ -20,6 +20,7 @@
 //     geçici tabloya yazılır (uygulama ayarı değişmez).
 // Fark → işlem: kopyada silinen UID → del; içeriği değişen → mod (entity, UID aynı); yeni nesne → add; yeni katman →
 // layer; belge değişkeni → setvar. Çizim sırası ve bloklar öneriye girmez (LISP alt kümesi blok tanımı oluşturamaz).
+import { itemMiss } from '../../infline.js'; // XLINE / RAY
 import { CadDocument } from '../../document.js';
 import { Lisp, LispError, Sym, Cons, show, sym } from '../../lisp.js';
 import { DOC_VARS } from '../../ops.js';
@@ -64,10 +65,10 @@ function altStars(alt) {
   return k;
 }
 /**
- * Kalıbın seçenekleri. src/lisp.js wcmatch kalıbı ` kaçışına bakmadan her virgülde böler; kestirim de aynı bölmeyi
+ * Kalıbın seçenekleri. src/lisp.js wcmatch kalıbı ` ile kaçırılmamış her virgülde böler; kestirim de aynı bölmeyi
  * kullanır (yorumlayıcının gerçekte derleyip denediği seçenekler).
  */
-const wcAlts = (pattern) => String(pattern).split(',');
+const wcAlts = (pattern) => String(pattern).split(/(?<!`),/);
 /** Kalıbın seçenekleri içindeki en büyük yıldız sayısı */
 export function wcStars(pattern) {
   let max = 0;
@@ -92,8 +93,12 @@ export function wcCost(n, pattern) {
 const WC_FIELDS = {
   0: (e) => String(e.type || ''),
   8: (e) => String(e.layer || '0'),
-  2: (e) => (e.type === 'INSERT' ? String(e.name || '') : null),
-  1: (e) => (typeof e.text === 'string' ? e.text : null),
+  2: (e) => (e.type === 'INSERT' ? String(e.name || '') : e.type === 'HATCH' ? String(e.patternName || '') : e.type === 'ATTDEF' ? String(e.tag || '') : null),
+  1: (e) => (typeof e.text === 'string' ? e.text : typeof e.text?.text === 'string' ? e.text.text : null),
+  3: (e) => String(e.styleName || (typeof e.text === 'string' ? e.text : '') || e.prompt || ''),
+  6: (e) => String(e.lineType || 'BYLAYER'),
+  7: (e) => String(e.styleName || e.text?.styleName || 'Standard'),
+  410: () => 'Model',
 };
 
 /**
@@ -226,15 +231,17 @@ export function makeSandbox(src, opts = {}) {
   const editor = {
     currentLayer: opts.currentLayer && doc.layers.has(opts.currentLayer) ? opts.currentLayer : '0',
     currentColor: 256, sel: new Set(selIds), selectionChanged() {}, tol: () => 0.5,
-    hitTest(x, y, tol) { for (const [id, it] of doc.items) { const b = it.bbox; if (b && x >= b[0] - tol && x <= b[2] + tol && y >= b[1] - tol && y <= b[3] + tol) return id; } return null; },
+    hitTest(x, y, tol) { for (const [id, it] of doc.items) if (!itemMiss(it, x - tol, y - tol, x + tol, y + tol)) return id; return null; },
     boxSelect([x0, y0, x1, y1], crossing) {
-      return [...doc.items.values()].filter((it) => it.bbox && (crossing
-        ? it.bbox[0] <= x1 && it.bbox[2] >= x0 && it.bbox[1] <= y1 && it.bbox[3] >= y0
-        : it.bbox[0] >= x0 && it.bbox[2] <= x1 && it.bbox[1] >= y0 && it.bbox[3] <= y1)).map((it) => it.id);
+      return [...doc.items.values()].filter((it) => (crossing
+        ? !itemMiss(it, x0, y0, x1, y1)
+        : it.bbox && !it.inf && it.bbox[0] >= x0 && it.bbox[2] <= x1 && it.bbox[1] >= y0 && it.bbox[3] <= y1)).map((it) => it.id);
     },
   };
   const host = {
     doc, editor,
+    bigInts: true, // tam sayı LISP_MAX_INT_BITS sınırına kadar tam değerdir
+    noTableWrites: true, // öneri yalnız nesne / katman / belge değişkeni taşır: blok ve yazı stili tablosu yazılmaz
     print: (s) => { const x = String(s); if (outLen < 16000) { out.push(x); outLen += x.length; } },
     getPoint: async () => noInteract(), getString: async () => noInteract(), getSelection: async () => noInteract(),
     command: async () => { throw new LispError(t('Korumalı LISP: COMMAND kapalı; ENTMAKE / ENTMOD / ENTDEL kullanın')); },

@@ -8,16 +8,17 @@
 // Şablon dili bilinçli olarak küçüktür (eval yok): {ad} ya da {ad|varsayılan} yer tutucu; [[ … ]] isteğe bağlı parça —
 // içindeki yer tutuculardan biri boşsa parça tümüyle düşer.
 // Arayüz: src/ext/budget.js (SARTNAME) · Belge: docs/features/budget.md
-import { computeCost, resolvePrice, CATS } from '../boqcost.js';
-import { normCable } from '../boq.js';
+import { computeCost, resolvePrice, CATS, deviceName } from '../boqcost.js';
+import { normCable, lineName } from '../boq.js';
 import { computeProject, rcdOf } from '../panel.js';
 import { KINDS, rangeText } from '../catalog.js';
 import { blockLabel } from '../count.js';
-import { fold } from '../prices.js';
+import { fold, unitLabelOut } from '../prices.js';
 import { parseVform } from '../reports.js';
 import { PdfDoc, wrap } from '../pdfdoc.js';
 
 import { numLocale, getOutLang, tOut, t, N_ } from '../i18n.js';
+import { pctOut, srcOut, itemOut, dateOut } from '../i18nout.js';
 export const SPEC_SCHEMA = 'voltcad.sartname/1';
 /** Rapor kaynağı adı (registerReportSource) */
 export const SPEC_SOURCE = 'sartname';
@@ -27,7 +28,7 @@ export const SPEC_STATUS = { ok: N_('tam'), nopoz: N_('poz eşlenmedi'), missing
 const str = (v) => (v == null ? '' : String(v));
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const arr = (v) => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]);
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 // ---------------------------------------------------------------- şablon dili
 
@@ -156,13 +157,13 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
   if (list.length) { try { res = computeProject(list, src); } catch { res = new Map(); } }
   for (const pn of list) {
     const r = res.get(pn.name);
-    for (const c of pn.circuits || []) {
-      if (c.cableCatalogId) add(`Kablolar|${normCable(c.cable)}`, c.cableCatalogId);
-      const row = r?.rows?.find((x) => x.no === c.no && !x.virtual);
+    for (const [ci, c] of (pn.circuits || []).entries()) {
+      if (c.cableCatalogId) add(`Kablolar|${normCable(lineName(c))}`, c.cableCatalogId);
+      const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       const k = rcdOf(c);
-      if (c.catalogId) add(`Şalt|Otomatik sigorta (MCB) ${c.curve || 'B'}${In ?? '?'} A ${three ? '3P' : '1P'}`, c.catalogId);
+      if (c.catalogId) add(`Şalt|${deviceName(c.curve || 'B', In, three)}`, c.catalogId);
       // KAK kaydı: rcdCatalogId (catalog.js applyDevice RCD/RCBO için yazar); yoksa koruma kaydı yalnız RCBO/RCD ise
       let rid = c.rcdCatalogId || null;
       if (!rid && c.catalogId && typeof lookup === 'function') {
@@ -172,7 +173,7 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
       }
       if (k && rid) add(`Şalt|Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, rid);
     }
-    if (pn.feeder?.cable && pn.feeder.cableCatalogId) add(`Kablolar|${normCable(pn.feeder.cable)}`, pn.feeder.cableCatalogId);
+    if (pn.feeder?.cable && pn.feeder.cableCatalogId) add(`Kablolar|${normCable(lineName(pn.feeder))}`, pn.feeder.cableCatalogId);
     if (r?.main && pn.mainCatalogId) add(`Şalt|Pano ana şalteri 3x${r.main} A`, pn.mainCatalogId);
     if (pn.enclosureCatalogId) add('Pano|Dağıtım panosu', pn.enclosureCatalogId);
   }
@@ -231,7 +232,7 @@ const ATTRS = [
   ['cls', N_('İletken sınıfı'), (r) => (r?.electrical?.conductorClass ? tOut('sınıf {v}', { v: r.electrical.conductorClass }) : '')],
   ['Tmax', N_('En yüksek iletken sıcaklığı'), (r) => (r?.electrical?.Tmax_C ? `${nf(r.electrical.Tmax_C, 0)} °C` : '')],
   ['Sr', N_('Anma gücü'), (r) => (r?.electrical?.Sr_kVA ? `${nf(r.electrical.Sr_kVA, 0)} kVA` : '')],
-  ['uk', N_('Kısa devre gerilimi (uk)'), (r) => (r?.electrical?.uk_pct ? `%${nf(r.electrical.uk_pct, 1)}` : '')],
+  ['uk', N_('Kısa devre gerilimi (uk)'), (r) => (r?.electrical?.uk_pct ? `${pctOut(nf(r.electrical.uk_pct, 1))}` : '')],
   ['P', N_('Güç'), (r) => (r?.electrical?.P_W ? `${nf(r.electrical.P_W, 1)} W` : '')],
   ['dims', N_('Boyutlar (G×Y×D)'), (r) => { const m = r?.mech; return m && (m.W || m.H) ? `${[m.W, m.H, m.D].filter((x) => x != null).map((x) => nf(x, 0)).join(' × ')} mm` : ''; }],
   ['std', N_('Standart'), (r) => r?.electrical?.std || ''],
@@ -287,7 +288,7 @@ export function buildSpec(p = {}) {
   const lists = p.state?.lists || [];
   const links = p.links || new Map();
   const lookup = typeof p.lookup === 'function' ? p.lookup : () => null;
-  const mvars = { PROJE: meta.project || '—', TARIH: meta.date || '', HAZIRLAYAN: meta.author || '', BASLIK: meta.title || '', PARA: meta.currency || '' };
+  const mvars = { PROJE: meta.project || '—', TARIH: dateOut(meta.date), HAZIRLAYAN: meta.author || '', BASLIK: meta.title || '', PARA: meta.currency || '' };
   const fillMeta = (t) => fillTemplate(t, mvars);
   const secMap = new Map();
   const other = { id: 'diger', title: tOut('Diğer kalemler'), cats: [], kinds: [], match: '', intro: [], clauses: [], items: {} };
@@ -330,7 +331,7 @@ export function buildSpec(p = {}) {
     const sec = sectionOf(spec, L, hint) || other;
     if (!secMap.has(sec.id)) secMap.set(sec.id, { sec, items: [] });
     const vars = {
-      ...mvars, item: L.item, cat: L.cat, qty: nf(L.qty, 3), unit: L.unit, poz: poz || (status === 'missing' ? str(L.ref?.poz) : ''), pozDesc, list: listName, panels: Object.keys(L.byPanel || {}).join(', '),
+      ...mvars, item: itemOut(L), cat: srcOut(L.cat), qty: nf(L.qty, 3), unit: unitLabelOut(L.unit), poz: poz || (status === 'missing' ? str(L.ref?.poz) : ''), pozDesc, list: listName, panels: Object.keys(L.byPanel || {}).join(', '),
       catId: rec?.id || '', catDesc: rec?.description || '', catFrom: recFrom || '', attrs: attrs.slice(0, spec.attrsLimit).map((a) => `${a.label}: ${a.value}`).join('; '),
     };
     for (const a of attrs) vars[`attr.${a.key}`] = a.value;
@@ -358,8 +359,8 @@ export function buildSpec(p = {}) {
     const no = String(genN + n);
     g.items.forEach((it, j) => {
       it.no = `${no}.${j + 1}`;
-      if (it.warn) warnings.push({ no: it.no, key: it.key, item: it.item, kind: it.status, text: it.warn });
-      if (it.warn2) warnings.push({ no: it.no, key: it.key, item: it.item, kind: 'nocatalog', text: it.warn2 });
+      if (it.warn) warnings.push({ no: it.no, key: it.key, cat: it.cat, item: it.item, kind: it.status, text: it.warn });
+      if (it.warn2) warnings.push({ no: it.no, key: it.key, cat: it.cat, item: it.item, kind: 'nocatalog', text: it.warn2 });
     });
     sections.push({ no, id, title: g.sec.title, intro: g.sec.intro.map(fillMeta), clauses: g.sec.clauses.map(fillMeta), items: g.items });
   }
@@ -375,8 +376,8 @@ export function buildSpec(p = {}) {
 /** Düz metin (UTF-8; numaralı maddeler) */
 export function specText(res) {
   const out = [res.title, ''];
-  if (res.meta.project) out.push(`Proje: ${res.meta.project}`);
-  if (res.meta.date) out.push(`Tarih: ${res.meta.date}`);
+  if (res.meta.project) out.push(`${tOut('Proje')}: ${res.meta.project}`);
+  if (res.meta.date) out.push(`${tOut('Tarih')}: ${dateOut(res.meta.date)}`);
   if (res.meta.project || res.meta.date) out.push('');
   for (const t of res.intro) out.push(t, '');
   const block = (b) => { out.push(`${b.no}. ${b.title}`); b.text.forEach((t, i) => out.push(`${b.no}.${i + 1}. ${t}`)); out.push(''); };
@@ -393,7 +394,7 @@ export function specText(res) {
     out.push('');
   }
   res.closing.forEach(block);
-  if (res.warnings.length) { out.push('UYARILAR'); for (const w of res.warnings) out.push(`${w.no}: ${w.text}`); out.push(''); }
+  if (res.warnings.length) { out.push(tOut('UYARILAR')); for (const w of res.warnings) out.push(`${w.no}: ${w.text}`); out.push(''); }
   return out.join('\n');
 }
 
@@ -418,7 +419,7 @@ export function specReportRows(res, { width = 150, pt = 7 } = {}) {
     head(s.no, s.title);
     for (const t of [...s.intro, ...s.clauses]) push({ no: '', poz: '', title: '', qty: '', unit: '', status: '', kind: 'clause', catalogId: '' }, t);
     for (const it of s.items) {
-      push({ no: it.no, poz: it.poz || '—', title: it.item, qty: it.qty, unit: it.unit, status: it.status === 'ok' ? '' : '⚠', kind: 'item', catalogId: it.catalog?.id || '' }, it.text);
+      push({ no: it.no, poz: it.poz || '—', title: itemOut(it), qty: it.qty, unit: unitLabelOut(it.unit), status: it.status === 'ok' ? '' : '⚠', kind: 'item', catalogId: it.catalog?.id || '' }, it.text);
       for (const w of [it.warn, it.warn2].filter(Boolean)) push({ no: '', poz: '', title: '', qty: '', unit: '', status: '⚠', kind: 'warning', catalogId: '' }, w);
     }
   }
@@ -430,7 +431,7 @@ export function specReportRows(res, { width = 150, pt = 7 } = {}) {
 export function specTableRows(res) {
   const out = [[tOut('Madde'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Katalog kimliği'), tOut('Katalog kaynağı'), tOut('Teknik nitelikler'), tOut('Şartname metni'), tOut('Durum'), tOut('Uyarı')]];
   for (const it of res.items) {
-    out.push([it.no, it.poz, it.pozDesc, it.item, it.qty, it.unit, it.catalog?.id || '', it.catalog?.from || '', it.attrs.map((a) => `${a.label}: ${a.value}`).join('; '), it.text, SPEC_STATUS[it.status] || it.status, [it.warn, it.warn2].filter(Boolean).join(' ')]);
+    out.push([it.no, it.poz, it.pozDesc, itemOut(it), it.qty, unitLabelOut(it.unit), it.catalog?.id || '', it.catalog?.from || '', it.attrs.map((a) => `${a.label}: ${a.value}`).join('; '), it.text, SPEC_STATUS[it.status] ? tOut(SPEC_STATUS[it.status]) : it.status, [it.warn, it.warn2].filter(Boolean).join(' ')]);
   }
   return out;
 }
@@ -439,11 +440,11 @@ export function specTableRows(res) {
  * Şartname PDF'i (A4 dikey; bölüm yer imleri, kalem metinleri, uyarılar, ekte poz listesi).
  * @returns {Promise<Uint8Array>}
  */
-export async function specPdf(res) {
-  const D = new PdfDoc({ header: `${res.meta.project ? res.meta.project + ' — ' : ''}${res.title}`, footer: tOut('VoltCAD teknik şartname{v}', { v: res.meta.date ? ' · ' + res.meta.date : '' }), title: res.title });
+export async function specPdf(res, { Doc = PdfDoc } = {}) {
+  const D = new Doc({ header: `${res.meta.project ? res.meta.project + ' — ' : ''}${res.title}`, footer: tOut('VoltCAD teknik şartname{v}', { v: res.meta.date ? ' · ' + dateOut(res.meta.date) : '' }), title: res.title });
   D.bookmark(res.title, 0);
   D.heading(res.title, 1);
-  const kv = [[tOut('Proje'), res.meta.project], [tOut('Tarih'), res.meta.date], [tOut('Hazırlayan'), res.meta.author]].filter(([, v]) => v);
+  const kv = [[tOut('Proje'), res.meta.project], [tOut('Tarih'), dateOut(res.meta.date)], [tOut('Hazırlayan'), res.meta.author]].filter(([, v]) => v);
   if (kv.length) D.kv(kv, 9, 30);
   for (const t of res.intro) D.para(t, 9);
   const block = (b) => { D.bookmark(`${b.no}. ${b.title}`, 1); D.heading(`${b.no}. ${b.title}`, 2); b.text.forEach((t, i) => D.para(`${b.no}.${i + 1}. ${t}`, 9)); };
@@ -454,7 +455,7 @@ export async function specPdf(res) {
     for (const t of s.intro) D.para(t, 9);
     for (const t of s.clauses) D.para(`– ${t}`, 9, { indent: 3 });
     for (const it of s.items) {
-      D.para(`${it.no}. ${it.poz ? tOut('[Poz {poz}] ', { poz: it.poz }) : tOut('[Poz yok] ')}${it.item}`, 9, { bold: true, gap: 0.6 });
+      D.para(`${it.no}. ${it.poz ? tOut('[Poz {poz}] ', { poz: it.poz }) : tOut('[Poz yok] ')}${itemOut(it)}`, 9, { bold: true, gap: 0.6 });
       D.para(it.text, 9, { indent: 4, gap: it.warn ? 0.6 : 1.6 });
       for (const w of [it.warn, it.warn2].filter(Boolean)) D.para(w, 8.5, { indent: 4, color: '0.75 0.2 0.1' });
     }
@@ -465,9 +466,9 @@ export async function specPdf(res) {
     D.heading(tOut('Uyarılar'), 2);
     for (const w of res.warnings) D.para(`${w.no}: ${w.text}`, 8.5, { color: '0.75 0.2 0.1' });
   }
-  D.bookmark('Ek: poz listesi', 1);
-  D.heading('Ek: poz listesi', 2);
+  D.bookmark(tOut('Ek: poz listesi'), 1);
+  D.heading(tOut('Ek: poz listesi'), 2);
   D.table([{ t: tOut('Madde'), w: 12 }, { t: tOut('Poz No'), w: 24 }, { t: tOut('Kalem'), w: 70 }, { t: tOut('Miktar'), w: 16, align: 'right' }, { t: tOut('Birim'), w: 12 }, { t: tOut('Durum'), w: 26 }],
-    res.items.map((it) => [it.no, it.poz || '—', it.item, nf(it.qty, 3), it.unit, it.status === 'ok' ? '' : tOut(SPEC_STATUS[it.status])]), { pt: 7.5 });
+    res.items.map((it) => [it.no, it.poz || '—', itemOut(it), nf(it.qty, 3), unitLabelOut(it.unit), it.status === 'ok' ? '' : tOut(SPEC_STATUS[it.status])]), { pt: 7.5 });
   return D.build();
 }

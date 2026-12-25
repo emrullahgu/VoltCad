@@ -35,7 +35,7 @@ test('literatür örneği (elle türetilmiş IEC 60287 hesabı, 12/20 kV 1x240 C
   const Rs = (1.7241e-8 / 25e-6); // 20 °C'de (θs yinelemesiz ilk yaklaşım için aşağıda düzeltilir)
   const X = 2 * w * 1e-7 * Math.log(2 * s / d);
   const T1 = 3.5 / (2 * Math.PI) * Math.log(1 + 2 * 6.9 / 18.4);
-  const T3 = 3.5 / (2 * Math.PI) * Math.log(1 + 2 * 2.5 / Dsc);
+  const T3 = 1.6 * 3.5 / (2 * Math.PI) * Math.log(1 + 2 * 2.5 / Dsc); // toprakta bitişik üçgen: dış kılıf × 1,6
   const u = 2 * 1000 / De;
   const T4 = 1.5 / Math.PI * 1.0 * (Math.log(2 * u) - 0.630);
   // θs yinelemesi (elle 3 adım)

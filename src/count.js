@@ -9,10 +9,13 @@
 //   3) Gruplama anahtarı: blok adı (+ dinamik görünürlük durumu) (+ seçilen öznitelik değerleri, ör. PANO/DEVRE) (+ katman).
 //   4) Olası hatalar: üst üste binen kopyalar (aynı ad/durum/konum/açı/ölçek), patlatılmış semboller
 //      (blok geometrisinin INSERT olmadan, benzerlik dönüşümüyle çizimde bulunması), tanımsız blok başvuruları.
-import { I, mul, translate, rotate, scale, apply, FLIP_OCS, textWidth } from './geometry.js';
+import { ocsMatrix, planMul } from './ocs.js';
+import { I, mul, translate, rotate, scale, apply, textWidth } from './geometry.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
+import { srcOut } from './i18nout.js';
 
 const TAU = Math.PI * 2;
 /** MINSERT hücreleri bu sayıdan fazlaysa tek tek açılmaz (ekleme noktasında ağırlıklı tek örnek) */
@@ -51,7 +54,7 @@ export function cellMatrices(e, blk, limit = MAX_CELLS) {
   const bp = blk?.basePoint || { x: 0, y: 0 };
   const ip = e.insertionPoint || { x: 0, y: 0 };
   const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
-  const pre = e.extrusionDirection && e.extrusionDirection.z < -0.5 ? FLIP_OCS : I;
+  const pre = ocsMatrix(e) || I;
   const base = mul(pre, mul(translate(+ip.x || 0, +ip.y || 0), rotate(e.rotation || 0)));
   const tail = mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-(bp.x || 0), -(bp.y || 0)));
   if (cols * rows > limit) return { cells: [mul(base, tail)], weight: cols * rows };
@@ -72,6 +75,12 @@ export function attrValue(e, tag) {
 const LABELS = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, s.label.replace(' (dinamik)', '')]));
 /** Görünen ad: VoltCAD sembolünde açıklama, diğer bloklarda blok adı */
 export const blockLabel = (name) => LABELS.get(name) || String(name ?? '');
+/** Sayım satırının belge dilindeki [adı, durumu]: standart sembol çevrilir (ad — durum birlikte, yoksa yalnız ad); kullanıcının bloğu çevrilmez */
+function outNames(r) {
+  if (!LABELS.has(r.name)) return [r.name, r.state];
+  const whole = r.state ? srcOut(r.label) : r.label;
+  return whole !== r.label ? whole.split(' — ') : [srcOut(blockLabel(r.name)), r.state];
+}
 
 /** Sayıma girmeyen bloklar: anonim (*U, *D, *T…) ve sayım tablosunun kendisi */
 const countable = (name, blk) => !!name && !String(name).startsWith('*') && !blk?._countTable;
@@ -89,7 +98,7 @@ export function normalizeOptions(o = {}) {
   return {
     _norm: true, scope, ids: scope === 'ids' ? [...o.ids] : null, window: w, polygon: scope === 'polygon' ? polygon : null,
     nested: o.nested !== false, states: o.states !== false, byLayer: !!o.byLayer, attrs: [...new Set(attrs)],
-    names: o.names ? new Set([].concat(o.names)) : null,
+    names: o.names ? new Set([].concat(o.names)) : null, skip: typeof o.skip === 'function' ? o.skip : null,
     duplicates: o.duplicates !== false, exploded: o.exploded !== false, tol: +o.tol > 0 ? +o.tol : null,
   };
 }
@@ -134,7 +143,8 @@ export function collectInstances(doc, opts = {}, tol = 0) {
   const o = opts._norm ? opts : normalizeOptions(opts);
   const instances = [], missing = new Map();
   const ids = o.ids || doc.order;
-  const walk = (e, parentM, id, depth, parentLayer, stack, wParent) => {
+  const walk = (e, parentM, id, depth, parentLayer, stack, wParent, box = null) => {
+    if (o.skip?.(e, box)) return; // MALIYET: tek hat şemasının sembolleri (src/diagsym.js); box: içinde durduğu bloğun nesneleri
     const name = e.name;
     const blk = doc.blocks.get(name);
     if (blk?._countTable || stack.includes(name)) return; // döngüsel blok başvurusu yeniden sayılmaz
@@ -163,7 +173,7 @@ export function collectInstances(doc, opts = {}, tol = 0) {
           instances.push({ id, name: shown, state, attrs, layer, pt: [x, y], depth, rot: Math.atan2(M[1], M[0]), sc: Math.sqrt(Math.abs(det)), mir: det < 0, w });
         }
       }
-      for (const k of kids) walk(k, M, id, depth + 1, layer, sub, w);
+      for (const k of kids) walk(k, M, id, depth + 1, layer, sub, w, blk.entities);
     }
   };
   for (const id of ids) {
@@ -287,8 +297,7 @@ export function findDuplicates(instances, tol) {
 export function entityFeatures(e, M = I) {
   const F = [];
   if (!e) return F;
-  const ocs = e.extrusionDirection && e.extrusionDirection.z < -0.5;
-  const m = ocs && e.type !== 'LINE' ? mul(M, FLIP_OCS) : M;
+  const m = planMul(M, ocsMatrix(e) || I);
   const P = (p) => apply(m, +p.x || 0, +p.y || 0);
   const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
   const seg = (a, b) => { if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0) F.push({ k: 's', a, b }); };
@@ -482,7 +491,7 @@ export function tableColumns(o) {
 /** Tablo verisi (başlık hariç satırlar) */
 export function tableData(res) {
   const o = res.options;
-  return res.rows.map((r, i) => [String(i + 1), r.label, ...o.attrs.map((t) => r.attrs[t] || '—'), ...(o.byLayer ? [r.layer] : []), fmtCount(r.count)]);
+  return res.rows.map((r, i) => [String(i + 1), outNames(r).filter(Boolean).join(' — '), ...o.attrs.map((t) => r.attrs[t] || '—'), ...(o.byLayer ? [r.layer] : []), fmtCount(r.count)]);
 }
 export const fmtCount = (n) => Number(n).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 0 });
 
@@ -507,7 +516,7 @@ export function countTableEntities(res, { h = 2.5, title = tOut('BLOK SAYIM TABL
   const text = (s, x, y, th, ha = 0) => E.push({ type: 'TEXT', ...P, text: String(s), startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: ha, valign: 2 });
   const head = tableColumns(o);
   const data = tableData(res);
-  const foot = ['', 'TOPLAM', ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), fmtCount(res.total)];
+  const foot = ['', tOut('TOPLAM'), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), fmtCount(res.total)];
   const grid = [head, ...data, foot];
   const th = h * 0.85, pad = h * 0.6;
   const widths = head.map((_, j) => Math.max(h * 3, ...grid.map((r) => textWidth(String(r[j] ?? ''), th) * 1.05 + 2 * pad)));
@@ -695,7 +704,7 @@ export function restoreCountTables(doc, readXdata) {
 export function countCsv(res) {
   const o = res.options;
   const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Patlatılmış?')];
-  const lines = [head, ...res.rows.map((r) => [r.name, blockLabel(r.name), ...(o.states ? [r.state] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
+  const lines = [head, ...res.rows.map((r) => [r.name, outNames(r)[0], ...(o.states ? [outNames(r)[1]] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
     [tOut('TOPLAM'), '', ...(o.states ? [''] : []), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), res.total, res.top, res.nested, '', '']];
-  return '﻿' + lines.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }

@@ -41,7 +41,7 @@ export const CSP_CONNECT = Object.freeze([
   'https://registry.npmjs.org', 'https://cdn.jsdelivr.net', 'https://unpkg.com',
 ]);
 /** Tam CSP ilkesi (index.html <meta> içeriği ve Electron app:// başlığı) */
-export const CSP_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src " + CSP_CONNECT.join(' ') + "; object-src 'none'; base-uri 'self'";
+export const CSP_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src " + CSP_CONNECT.join(' ') + "; object-src 'none'; base-uri 'self'; form-action 'self'";
 
 // ---------------------------------------------------------------- köken / desen
 const DEFAULT_PORT = { 'https:': '443', 'http:': '80', 'wss:': '443', 'ws:': '80' };
@@ -419,7 +419,7 @@ export function fileParamDecision(search, selfOrigin) {
 const TEXT_TYPES = new Set(['TEXT', 'MTEXT', 'ATTRIB', 'ATTDEF', 'TABLE', 'MLEADER', 'MULTILEADER', 'TOLERANCE', 'RTEXT', 'ARCALIGNEDTEXT']);
 const TEXT_KEYS = ['text', 'textOverride', 'attribs', 'attributes', 'contents', 'value', 'prompt', 'tag', 'label', 'title', 'description', 'note', 'notes'];
 // Göreli vektörler (nokta DEĞİL): orijine taşımada kaydırılmaz
-const VECTOR_KEYS = new Set(['normal', 'extrusionDirection', 'extrusion', 'direction', 'majorAxisEndPoint', 'majorAxis', 'xAxisDirection', 'xAxis', 'yAxis', 'uDirection', 'vDirection', 'scale', 'scales', 'startTangent', 'endTangent', 'tangent', 'offset', 'textDirection', 'patternBase', 'patternOffset', 'size', 'delta']);
+const VECTOR_KEYS = new Set(['normal', 'extrusionDirection', 'extrusion', 'direction', 'majorAxisEndPoint', 'majorAxis', 'xAxisDirection', 'xAxis', 'yAxis', 'uDirection', 'vDirection', 'scale', 'scales', 'startTangent', 'endTangent', 'tangent', 'offset', 'textDirection', 'unitDirection', 'horizontalDirection', 'uPixel', 'vPixel', 'patternBase', 'patternOffset', 'size', 'delta']);
 const META_KEY_RE = /^(author|authors|creator|createdBy|modifiedBy|lastSavedBy|lastModifiedBy|user|userName|username|owner|company|organization|email|phone|comment|comments|hyperlink|hyperlinks|keywords|subject|title|revisionBy|checkedBy|approvedBy|drawnBy|designer)$/i;
 const HEADER_KEEP_RE = /^\$?(INSUNITS|MEASUREMENT|LUNITS|LUPREC|AUNITS|AUPREC|ANGBASE|ANGDIR|LTSCALE|PSLTSCALE|TEXTSIZE|ACADVER|DIM[A-Z0-9]+)$/;
 const HEADER_GEO_RE = /^\$?(EXTMIN|EXTMAX|LIMMIN|LIMMAX|INSBASE|PEXTMIN|PEXTMAX|PINSBASE|PLIMMIN|PLIMMAX|UCSORG|UCSORIGIN|UCSORG\w*|PUCSORG\w*|UCSBASE|PUCSBASE|VIEWCTR|TARGET|LATITUDE|LONGITUDE|NORTHDIRECTION|GEODATA)$/i;

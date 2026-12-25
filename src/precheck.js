@@ -11,14 +11,19 @@
 // Profil adları kontrol masasının kendi listesi DEĞİLDİR: VoltCAD'in önerdiği başlangıç listesidir ("EDAŞ onaylı" denmez).
 // Ek madde: registerPrecheckCheck({code, cat, title, run(ctx) → ham bulgu dizisi | null}).
 import { makeFinding, evaluate, createContext, sortFindings, countFindings, severityRank } from './rules.js';
-import { auditInstallation } from './autocircuit.js';
+import { labelText } from './routelabel.js';
+import { auditInstallation, powerGapText, driftLines } from './autocircuit.js';
 import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
 import { TB_NAME, TB_TAGS, TB_LAYER, scaleText } from './titleblock.js';
 import { revStateOf } from './revisions.js';
 import { unitToMeter } from './calc.js';
+import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { scaleN, DEFAULT_SCALES } from './scalelist.js';
 import { validUid } from './uid.js';
-import { tOut, N_ } from './i18n.js';
+import { tOut, tnOut, N_, fmtNumOut } from './i18n.js';
+import { nothingToCheck, emptyText } from './verdict.js';
+import { csvRow } from './csvout.js';
+import { toOut } from './i18nout.js';
 
 export const PRECHECK_VERSION = 1;
 export const PACK_ID = 'precheck';
@@ -79,7 +84,7 @@ export function customizeProfile(base, over = {}) {
   if (!over || typeof over !== 'object') return p;
   const strs = (a, max = 60) => (Array.isArray(a) ? [...new Set(a.map((x) => String(x ?? '').trim()).filter(Boolean).map((x) => x.slice(0, 255)))].slice(0, max) : null);
   for (const k of ['titleRequired', 'titleRecommended', 'layers', 'layersIfElec']) { const v = strs(over[k]); if (v) p[k] = v; }
-  if (Array.isArray(over.units)) p.units = over.units.map(Number).filter((u) => Number.isInteger(u) && u >= 0 && u <= 20);
+  if (Array.isArray(over.units)) p.units = over.units.map(Number).filter((u) => Number.isInteger(u) && u >= 0 && u <= 24);
   if (Array.isArray(over.scales)) p.scales = over.scales.map(Number).filter((n) => Number.isFinite(n) && n > 0 && n < 1e7);
   for (const k of ['requireLayouts', 'requireTitle', 'calcWarnings']) if (typeof over[k] === 'boolean') p[k] = over[k];
   if (over.sev && typeof over.sev === 'object') for (const [c, s] of Object.entries(over.sev)) if (/^PRE\.[A-Z.]+$/.test(c) && ['error', 'warning', 'info', 'off'].includes(s)) p.sev[c] = s;
@@ -286,6 +291,8 @@ export const CHECKS = [
         const why = u.missing ? tOut('cetvelde satırı yok') : (u.diffs || []).map((d) => `${d.field}: ${tOut('çizim')} ${d.drawing} ≠ ${tOut('cetvel')} ${d.panel ?? '—'}`).join(', ');
         out.push({ key: `unsynced|${u.pano}|${u.devre}`, message: tOut('{panel}/{no}: cetvel çizimle uyumsuz ({why})', { panel: u.pano, no: u.devre, why }), refs: { panel: u.pano, circuit: u.devre, ents: ents(u.ids || []) } });
       }
+      A.labels.forEach((d, i) => out.push({ key: `label|${d.key}|${d.id ?? d.block}|${d.id == null ? i : 0}`, message: labelText(d, tOut), refs: { panel: d.pano, circuit: d.no, ents: d.id == null ? [] : ents([d.id]) } }));
+      for (const g of A.powerGaps || []) out.push({ key: `guc|${g.key}`, message: `${g.key}: ${powerGapText(g, tOut)}`, refs: { panel: g.pano, circuit: g.devre, ents: ents(g.ids) } });
       for (const s of A.staleRows) out.push({ key: `stale|${s.pano}|${s.no}`, message: tOut('{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})', { panel: s.pano, no: s.no, desc: s.desc || '—' }), refs: { panel: s.pano, circuit: s.no } });
       return out;
     },
@@ -305,6 +312,9 @@ export const CHECKS = [
         if (!sev) continue;
         out.push({ severity: sev, key: f.id, message: `${f.code}: ${f.message}`, clause: f.clause, fix: f.fix || undefined, refs: f.refs, data: { rule: f.code, pack: f.pack } });
       }
+      // cetvel çizimle uyumlu değilse hesap sonucu çizim için geçerli değildir: madde "uygun" olamaz
+      const drift = ctx.audit()?.drift || [];
+      for (const pano of new Set(drift.map((d) => d.pano))) out.push({ severity: 'warning', key: `drift|${pano}`, message: tOut('Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}', { list: driftLines(drift.filter((d) => d.pano === pano), tOut).join('; ') }), fix: tOut('PANO penceresinde bu panoyu açıp "{button}" düğmesine basın', { button: tOut('Çizimden güncelle') }), refs: { panel: pano } });
       for (const e of ev.errors.slice(0, 5)) out.push({ severity: 'warning', key: `err|${e.rule}`, message: tOut('Kural çalıştırılamadı ({rule}): {msg}', { rule: e.rule || e.pack || '?', msg: e.message }) });
       return out;
     },
@@ -413,13 +423,14 @@ export const CHECKS = [
       const isStd = (N) => allowed.some((a) => Math.abs(a - N) <= 1e-3 * Math.max(1, a));
       const out = [];
       for (const lay of lays) {
-        const Ns = [...new Set(lay.viewports.filter((v) => v.viewHeight > 0 && v.height > 0).map((v) => Math.round((v.viewHeight * ctx.unitMm) / v.height * 100) / 100))];
-        for (const N of Ns) if (!isStd(N)) out.push({ key: `${lay.name}|${N}`, message: tOut('Pafta "{s}": pencere ölçeği 1:{N} standart değil', { s: lay.name, N: String(N).replace('.', ',') }) });
+        const um = ctx.unitMm / layoutPageUnitMm(ctx.doc, lay.name); // inç kâğıtlı paftada pencere yüksekliği inçtir
+        const Ns = [...new Set(lay.viewports.filter((v) => v.viewHeight > 0 && v.height > 0).map((v) => Math.round((v.viewHeight * um) / v.height * 100) / 100))];
+        for (const N of Ns) if (!isStd(N)) out.push({ key: `${lay.name}|${N}`, message: tOut('Pafta "{s}": pencere ölçeği 1:{N} standart değil', { s: lay.name, N: fmtNumOut(N, 6) }) });
         const ant = ctx.antets().find((a) => a.sheet === lay.name);
         const ol = ant ? getAttr(ant.e, 'OLCEK') : null;
         if (ant && ol && Ns.length) {
           // antette yazan her ölçek paftadaki bir pencerede bulunmalı
-          if (statedScales(ol).some((N) => !Ns.some((v) => Math.abs(N - v) <= 1e-3 * Math.max(1, N)))) out.push({ key: `${lay.name}|tb`, message: tOut('Pafta "{s}": antette ölçek {tb}, pencere {vp}', { s: lay.name, tb: String(ol), vp: scaleText(lay.viewports, ctx.unitMm) }), refs: { ents: [ref(lay.name, ant)] } });
+          if (statedScales(ol).some((N) => !Ns.some((v) => Math.abs(N - v) <= 1e-3 * Math.max(1, N)))) out.push({ key: `${lay.name}|tb`, message: tOut('Pafta "{s}": antette ölçek {tb}, pencere {vp}', { s: lay.name, tb: String(ol), vp: scaleText(lay.viewports, um) }), refs: { ents: [ref(lay.name, ant)] } });
         }
       }
       return out;
@@ -461,7 +472,7 @@ export const allChecks = () => [...CHECKS, ...EXTRA];
 /**
  * Ön kontrolü çalıştırır.
  * @returns {{version, profile: {id, name}, at, items: bulgu[], checks: [{code, cat, title, status: 'pass'|'fail'|'warn'|'info'|'skip'|'off', count, severity}],
- *   counts, status: 'ready'|'warnings'|'blocked', errors: [{code, message}], ms}}
+ *   counts, status: 'ready'|'warnings'|'blocked'|'empty', errors: [{code, message}], ms}}
  */
 export function runPrecheck(input = {}, opts = {}) {
   const t0 = Date.now();
@@ -493,22 +504,26 @@ export function runPrecheck(input = {}, opts = {}) {
   sortFindings(items);
   items.sort((a, b) => CATEGORIES.findIndex((c) => c.id === a.cat) - CATEGORIES.findIndex((c) => c.id === b.cat) || severityRank(a.severity) - severityRank(b.severity));
   const counts = countFindings(items);
-  const status = counts.error + (counts.dimfail || 0) > 0 ? 'blocked' : counts.warning + (counts.unchecked || 0) > 0 ? 'warnings' : 'ready';
-  return { version: PRECHECK_VERSION, profile: { id: P.id, name: tOut(P.name) }, at: new Date().toISOString(), items, checks, counts, status, errors, ms: Date.now() - t0, ctx: opts.keepCtx ? ctx : undefined };
+  const status = counts.error + (counts.dimfail || 0) > 0 ? 'blocked' : counts.warning + (counts.unchecked || 0) + errors.length > 0 ? 'warnings' : 'ready';
+  // boş çizim + boş proje: denetlenecek bir şey yok; bulgular (ör. antet) yine listelenir
+  const empty = nothingToCheck(ctx.doc, ctx.project);
+  return { version: PRECHECK_VERSION, profile: { id: P.id, name: tOut(P.name) }, at: new Date().toISOString(), items, checks, counts, status: empty ? 'empty' : status, errors, ms: Date.now() - t0, ctx: opts.keepCtx ? ctx : undefined };
 }
 
 /** Durum metni (rapor dili) */
 export function statusText(res) {
   const c = res.counts;
+  if (res.status === 'empty') return emptyText(tOut);
+  const err = res.errors?.length ? ` ${tnOut('{n} madde çalıştırılamadı: kontrol edilemedi.', res.errors.length)}` : '';
+  if (err && res.status === 'warnings' && !(c.warning + (c.unchecked || 0))) return err.trim();
   if (res.status === 'ready') return tOut('Ön kontrol temiz: gönderime hazır görünüyor (son kararı müellif verir).');
-  if (res.status === 'warnings') return tOut('Hata yok, {w} uyarı var: uyarıları gözden geçirip gönderin.', { w: c.warning + (c.unchecked || 0) });
-  return tOut('{e} hata, {w} uyarı: hatalar giderilmeden gönderilmesi önerilmez.', { e: c.error + (c.dimfail || 0), w: c.warning + (c.unchecked || 0) });
+  if (res.status === 'warnings') return tOut('Hata yok, {w} uyarı var: uyarıları gözden geçirip gönderin.', { w: c.warning + (c.unchecked || 0) }) + err;
+  return tOut('{e} hata, {w} uyarı: hatalar giderilmeden gönderilmesi önerilmez.', { e: c.error + (c.dimfail || 0), w: c.warning + (c.unchecked || 0) }) + err;
 }
 
 /** CSV (; ayraçlı, rapor dili) */
 export function precheckCsv(res) {
-  const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const R = [[tOut('Kategori'), tOut('Kod'), tOut('Şiddet'), tOut('Açıklama'), tOut('Pano'), tOut('Devre'), tOut('Öneri')]];
-  for (const f of res.items) R.push([catLabel(f.cat), f.code, f.severity, f.message, f.refs.panel ?? '', f.refs.circuit ?? '', f.fix ?? '']);
-  return '\ufeff' + R.map((r) => r.map(q).join(';')).join('\r\n') + '\r\n';
+  for (const f of res.items) R.push([catLabel(f.cat), f.code, f.severity, toOut(f.message), f.refs.panel ?? '', f.refs.circuit ?? '', toOut(f.fix ?? '')]);
+  return '\ufeff' + R.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }

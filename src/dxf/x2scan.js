@@ -8,6 +8,7 @@
 //   eff                 : anonim blok adı → kaynak dinamik blok adı · dyn: dinamik blok tanımlarının adları
 // DXF'te src/dxfpass.js taraması kayıtları buraya verir; DWG'de libredwg nesnelerinden (dwg_free öncesi) okunur.
 
+import { viewFromPairs, sanitizeView } from '../views.js';
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const normH = (h) => { const s = up(h).replace(/^0+/, ''); return /^[0-9A-F]{1,16}$/.test(s) ? s : null; };
 const decU = (s) => { const v = String(s ?? ''); return v.includes('\\U+') ? v.replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : v; };
@@ -24,7 +25,7 @@ export const OVR = {
 const OVR_KIND = new Map(Object.entries(OVR).map(([k, o]) => [o.key, k]));
 export const SORT_KEY = 'ACAD_SORTENTS';
 /** VoltCAD'in kendi yazdığı XDATA uygulamaları: kaynaktan taşınmaz (güncel değerle yeniden üretilir) */
-const OWN_APPS = { layer: new Set(['VOLTCAD', 'ACCMTRANSPARENCY']), br: new Set(['VOLTCAD']), lay: new Set(['VOLTCAD']), vp: new Set(['VOLTCAD']) };
+const OWN_APPS = { layer: new Set(['VOLTCAD', 'ACCMTRANSPARENCY', 'ACAECLAYERSTANDARD']), br: new Set(['VOLTCAD']), lay: new Set(['VOLTCAD']), vp: new Set(['VOLTCAD']) };
 
 /** Geçersiz kılma XRECORD'unun grupları → [{vp, value}] (335 pencere tutamacı, ardından değer; tutamaç değer: 343) */
 export function ovrGroups(kind, pairs) {
@@ -82,6 +83,7 @@ export class X2Collector {
   rec(sec, t, r) {
     const { o } = this;
     if (sec === 'TABLES') {
+      if (t === 'VIEW') { const v = viewFromPairs(this.split(r).body, decU); if (v) (o.views ||= []).push(v); return; } // adlandırılmış görünümler (src/ext/views.js)
       if (t !== 'LAYER' && t !== 'LTYPE' && t !== 'BLOCK_RECORD') return;
       const s = this.split(r), name = s.body.find((p) => p[0] === 2)?.[1];
       if (!s.handle || name == null) return;
@@ -254,10 +256,10 @@ const DYN_TYPE = /^DWG_TYPE_(DYNAMICBLOCK|BLOCK(VISIBILITY|LINEAR|POLAR|XY|ROTAT
 
 /**
  * libredwg örneğinden x2 yapısı. db: convert() çıktısı. Her nesne ayrı ayrı korunur: okunamayan atlanır.
- * Dönüş: {layers…} + plots: AD → çiftler, pages: [{name, pairs, x}], dynObjs: sayı
+ * Dönüş: {layers…} + plots: AD → çiftler, plotX: AD → VoltCAD alanları (JSON), pages: [{name, pairs, x}], dynObjs: sayı
  */
 export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
-  const o = { layers: {}, brs: {}, lays: {}, vps: {}, lh: {}, lt: {}, bh: {}, objs: {}, cls: {}, ovr: [], sort: {}, eff: {}, dyn: [], plots: {}, pages: [], dynObjs: 0, dwg: true };
+  const o = { layers: {}, brs: {}, lays: {}, vps: {}, lh: {}, lt: {}, bh: {}, objs: {}, cls: {}, ovr: [], sort: {}, eff: {}, dyn: [], plots: {}, plotX: {}, pages: [], dynObjs: 0, dwg: true };
   const ent = (n) => db?.tables?.[n]?.entries || [];
   for (const [n, k] of [['LAYER', 'lh'], ['LTYPE', 'lt'], ['BLOCK_RECORD', 'bh']]) for (const l of ent(n)) { const h = normH(l?.handle); if (h && l.name != null) o[k][h] = String(l.name); }
   const dicts = new Map(), xrecs = new Map();
@@ -291,6 +293,8 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
     if (!h) return;
     const nm = kind === 'layer' ? o.lh[h] : kind === 'br' ? o.bh[h] : (db?.objects?.LAYOUT || []).find((l) => normH(l.handle) === h)?.layoutName;
     let f = X.foreign(tags, kind);
+    const ds = kind === 'layer' && xd.groups(tags).find((g) => up(g[0][1]) === 'ACAECLAYERSTANDARD')?.filter((p) => p[0] === 1000); // katman açıklaması: ikinci dizgi
+    if (ds?.length > 1) { const L = (db?.tables?.LAYER?.entries || []).find((l) => normH(l.handle) === h), d = decU(ds.at(-1)[1]).trim(); if (d && L) L.layerDescription = d; else if (wide) o.dwgLost++; }
     if (wide) f = xd.groups(f).filter((g) => { const bad = g.some((p) => p[0] === 1000 && p[1] === ''); if (bad) o.dwgLost++; return !bad; }).flat(); // R2007+: libredwg metni boş döndürebiliyor; bozuk veri yazılmaz
     if (nm == null || !f.length) return;
     const m = kind === 'layer' ? o.layers : kind === 'br' ? o.brs : o.lays;
@@ -300,6 +304,7 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
   const tn = Object.fromEntries(Object.entries(T).filter(([, v]) => typeof v === 'number').map(([k, v]) => [v, k]));
   const n = lib.dwg_get_num_objects(ptr);
   const refs = (tio, f, c) => { const p = lib.dwg_dynapi_entity_data(tio, f); return p ? (lib.dwg_ptr_to_object_ref_ptr_array(p, c) || []).map((q) => (q ? normH(lib.dwg_ref_get_id(q)) : null)) : []; };
+  const pageX = (obj) => { try { const q = xd?.page && lib.dwg_object_to_object(obj); return q ? xd.page(lib.dwg_object_entity_get_xdata(q)) : ''; } catch { return ''; } }; // VoltCAD'in kendi sayfa ayarı alanları
   for (let i = 0; i < n; i++) {
     try {
       const obj = lib.dwg_get_object(ptr, i);
@@ -307,7 +312,10 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
       const nm = tn[lib.dwg_object_get_fixedtype(obj)] || '';
       const xk = nm === 'DWG_TYPE_LAYER' ? 'layer' : nm === 'DWG_TYPE_BLOCK_HEADER' ? 'br' : nm === 'DWG_TYPE_LAYOUT' ? 'lay' : null;
       if (xk) { try { seeXd(obj, xk); } catch { /* XDATA okunamadı */ } }
-      if (nm === 'DWG_TYPE_SORTENTSTABLE') {
+      if (nm === 'DWG_TYPE_VIEWPORT') { // r5-plot: burulma açısı (rad → derece)
+        const a = Number(lib.dwg_dynapi_entity_data(lib.dwg_object_to_entity_tio(obj), 'VIEWTWIST'));
+        if (Number.isFinite(a) && a) (o.vpTwist ||= {})[hex(lib.dwg_object_get_handle_object(obj))] = +((a * 180) / Math.PI).toFixed(9);
+      } else if (nm === 'DWG_TYPE_SORTENTSTABLE') {
         const tio = lib.dwg_object_to_object_tio(obj), c = Number(lib.dwg_dynapi_entity_data(tio, 'num_ents')) || 0;
         const brName = o.bh[normH(lib.dwg_ref_get_id(lib.dwg_dynapi_entity_data(tio, 'block_owner')))];
         if (!(c > 0 && c <= MAX_SORT) || brName == null) continue;
@@ -319,10 +327,15 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
         if (lib.dwg_dynapi_entity_field_offset(tio, 'plotsettings') !== 8 || lib.dwg_dynapi_entity_field_offset(tio, 'layout_name') !== 208) continue; // başka derleme: yapı bilinmiyor
         const h = hex(lib.dwg_object_get_handle_object(obj)), lay = (db?.objects?.LAYOUT || []).find((l) => normH(l.handle) === h);
         const ps = lay && plotStruct(lib, tio + 8, wide);
-        if (ps) o.plots[up(lay.layoutName)] = ps;
+        if (ps) { o.plots[up(lay.layoutName)] = ps; o.plotX[up(lay.layoutName)] = pageX(obj); }
+      } else if (nm === 'DWG_TYPE_VIEW') { // adlandırılmış görünüm (src/ext/views.js)
+        const tio = lib.dwg_object_to_object_tio(obj), g = (f) => { const r = lib.dwg_dynapi_entity_value(tio, f); return r?.success ? r.data : undefined; };
+        const h = g('VIEWSIZE'), c = g('VIEWCTR'), v3 = (p) => (p ? [p.x, p.y, p.z] : undefined);
+        const v = sanitizeView({ name: g('name'), paper: !!g('is_pspace'), cx: c?.x, cy: c?.y, h, w: h * g('aspect_ratio'), dir: v3(g('VIEWDIR')), target: v3(g('view_target')), lens: g('LENSLENGTH'), twist: g('VIEWTWIST') });
+        if (v) (o.views ||= []).push(v);
       } else if (nm === 'DWG_TYPE_PLOTSETTINGS') {
         const tio = lib.dwg_object_to_object_tio(obj), ps = plotStruct(lib, tio, wide), name = ps?.find((p) => p[0] === 1)?.[1];
-        if (name?.trim()) o.pages.push({ name, pairs: ps, x: '' });
+        if (name?.trim()) o.pages.push({ name, pairs: ps, x: pageX(obj) });
       } else if (DYN_TYPE.test(nm)) {
         o.dynObjs++;
         if (nm !== 'DWG_TYPE_BLOCKREPRESENTATION') continue;

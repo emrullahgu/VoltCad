@@ -19,7 +19,10 @@
 //  - Uygulama TEK geri alma adımıdır (document.commit); katman / değişken / blok / sıra değişiklikleri kancalarla aynı adımdadır.
 //  - dryRun: belge değişmez; özet ve ters işlemler yine üretilir (önizleme / AI ajanı onayı için).
 //  - Ters işlemler (inverse): uygulanınca belge önceki durumuna döner (geri al ile aynı sonuç, fakat yeni bir adım olarak).
+import { newItemId } from './itemid.js';
 import { validUid, newUid } from './uid.js';
+import { mlBlockRefs } from './mleaderrefs.js';
+import { itemMiss } from './infline.js'; // XLINE / RAY
 import { safeJson } from './histstore.js';
 import { t, tn } from './i18n.js';
 
@@ -42,11 +45,10 @@ export const layerNameOk = (n) => nameOk(n) || xrefNameOk(n);
 /** Blok adı: nameOk, dış başvuruya bağımlı ad ya da anonim blok (*D1 ölçü, *U12, *X3 tarama, *T5 tablo, *E, *A) */
 export const blockNameOk = (n) => nameOk(n) || xrefNameOk(n) || (typeof n === 'string' && /^\*[A-Za-z][0-9]{0,9}$/.test(n));
 
-let seq = 0;
-/** Belgede kullanılmayan yeni nesne kimliği (iç sayısal id; editor/arrays aralıklarından ayrı) */
+/** Belgede kullanılmayan yeni nesne kimliği (iç sayısal id) */
 function allocId(doc) {
   let id;
-  do id = 3e9 + ++seq; while (doc.items.has(id));
+  do id = newItemId(); while (doc.items.has(id));
   return id;
 }
 
@@ -66,7 +68,7 @@ export const DOC_VARS = {
   INSUNITS: {
     type: 'int', desc: t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)'), get: (d) => d.units ?? 4,
     normalize: (v) => { const n = Number(v); if (!(Number.isInteger(n) && n >= 0 && n <= 24)) throw new Error(t('INSUNITS 0–24 arası tamsayı olmalı')); return n; },
-    set: (d, v) => { d.units = v; if (d.header) d.header.INSUNITS = v; },
+    set: (d, v) => { const m = d._model || d; for (const x of new Set([d, m, ...(m.layouts || []).map((l) => l._doc)])) if (x) x.units = v; if (d.header) d.header.INSUNITS = v; }, // paftada da model birimi değişir
   },
 };
 
@@ -138,8 +140,7 @@ export function queryEntities(doc, filter = {}) {
     const x0 = Math.min(a, c), x1 = Math.max(a, c), y0 = Math.min(b, d), y1 = Math.max(b, d);
     cand = new Set();
     for (const id of doc.query(x0, y0, x1, y1)) {
-      const bb = doc.items.get(id)?.bbox;
-      if (bb && bb[0] <= x1 && bb[2] >= x0 && bb[1] <= y1 && bb[3] >= y0) cand.add(id);
+      if (!itemMiss(doc.items.get(id), x0, y0, x1, y1)) cand.add(id);
     }
   }
   const out = [];
@@ -183,7 +184,7 @@ const defaultLayer = (name) => ({ name, color: '#ffffff', off: false, frozen: fa
 const BLOCK_REF_TYPES = new Set(['INSERT', 'MINSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
 /** Bir nesnenin başvurduğu bloklar (name / blockName; DIMENSION için eski block alanı da) */
 const blockRefs = (e) => (e && BLOCK_REF_TYPES.has(e.type) ? [e.name, e.blockName, e.type === 'DIMENSION' ? e.block : null].filter((x) => typeof x === 'string' && x)
-  : (e?.type === 'MULTILEADER' || e?.type === 'MLEADER') && e._ml ? [e._ml.ins?.name, e._ml.block].filter((x) => typeof x === 'string' && x) : []); // d3b/annot: yerel MLEADER içerik bloğu
+  : mlBlockRefs(e)); // d3b/annot: yerel MLEADER içerik bloğu
 
 // ---------------------------------------------------------------- applyOps
 /**

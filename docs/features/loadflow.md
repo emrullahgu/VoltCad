@@ -87,7 +87,7 @@ girilmemişse RT = 0, Pk tutarsızsa (RT > ZT) RT = ZT alınır ve bilgi bulgusu
 
 ### Yükler
 
-- Güç: devre gücü (çizimde yük sembolü varsa ΣGUC, yoksa cetvel P); motorlarda Pel = P/η (`panel.js electricalP`).
+- Güç: devre gücü (çizimde yük sembolü varsa ΣGUC, yoksa cetvel P; ikisi farklıysa büyüğü ve bir uyarı); motorlarda Pel = P/η (`panel.js electricalP`).
   Q = P·tan φ (endüktif).
 - Bağlantı: 1F devre faz-nötr (L1/L2/L3; faz atanmamışsa L1 kabulü ve bilgi bulgusu), 3F devre **üçgen eşdeğeri**
   (faz çiftleri başına S/3; nötr akımı çekmez, dengesiz gerilimde ΣI = 0 korunur).
@@ -148,6 +148,11 @@ toplamdır (KCL tam).
 `underVoltage` / `overVoltage` (bara bandı, varsayılan %90…%110), `vdLimit`, `sourceOverload` (S > Sr), `inverterLimit`,
 `compBus`, `compResonance`, `noImpedance`, `phaseAssumed`, `sourceData`; ayrıca modun paralel / kilit hataları.
 
+Boyu ya da kesiti girilmemiş kablo (`noImpedance`, önem derecesi `unchecked`) çözümde sıfır empedans alınır; arkasındaki yüklerde
+`missing` eksik dalları sayar, ΔU "≥" ile gösterilir ve `okVd` aşım yoksa `null` (denetlenemedi) olur. Yazılmış 0 m bilinen değerdir.
+Aynı kural kısa devrede (`cableMissing`, `circuitCableMissing`), BOYUTLANDIR ölçüt 3'te, motor kalkışında ve GESBAGLANTI'da geçerlidir
+(`src/net/eksikboy.js`).
+
 ## KAYIPRAPOR bağlantısı
 
 `registerLossLoadSource` ile kayıtlıdır ("KAYIPRAPOR akımlarını yük akışından al" açıkken ve yük akışı yakınsadığında):
@@ -204,7 +209,7 @@ bir sağlayıcı kaydeder; boyutlandırma (2c-8) ve ağ şeması etiketleri sonu
 - Jeneratör / evirici gerilim ayarlı ideal kaynaktır; reaktif güç sınırı ve PV-bara davranışı modellenmez.
 - Faz iletkenleri arası karşılıklı empedans, PE / toprak dönüş yolu, CEP dışındaki nötr-PE bağlantıları ve kablo kapasitansı
   ihmal edilir. Çok kaynaklı ağlarda nötrler kaynakta topraklı (Vn = 0) kabul edilir.
-- Bara kanalı (dağıtık yük) ve segment ks henüz yoktur (S12 birimi).
+- Bara kanalı ([busbar.md](busbar.md)) tek dal olarak hesaba girer; kanal boyunca dağıtık yük ve segment ks yoktur.
 - 3F yükler üçgen eşdeğeridir; yıldız bağlı nötrlü 3F yük (ör. faz başına farklı 1F yük grubu) ayrı 1F devreler olarak girilmelidir.
 - Eşzamanlılık KCL'yi bilinçli olarak bozar; kayıplar tasarım tepe yükündedir (yıllık enerji için KAYIPRAPOR LLF kullanır).
 - Kompanzasyon kademe seçimi Qgerek'i aşmayan en büyük birim kattır; gerçek reaktif güç rölesi davranışı (gecikme, histerezis,

@@ -22,7 +22,7 @@ import { t, tn, tOut } from '../i18n.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
-const fmtN = (v, d = 0) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 const num = (s, d) => { const tl = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(tl) ? +tl : d; };
 
 /**
@@ -178,7 +178,7 @@ export function exportDialog(H = getHost()) {
     f.append(h('h2', {}, t('IFC4 dışa aktarma (elektrik nesneleri + mahaller)')),
       h('div', { class: 'row' }, h('label', {}, t('Kat adı'), nameIn), h('label', {}, t('Kat kotu (m)'), elevIn)),
       h('div', { class: 'row' }, h('label', {}, t('Proje'), projIn), h('label', {}, t('Bina'), bldIn), h('label', {}, t('Arsa'), siteIn)),
-      h('label', {}, t('Koordinat'), align), models.length ? h('label', {}, t('Hizalanan kat (içe aktarılan modelden ad ve kot)'), stSel) : null,
+      h('label', {}, t('Koordinat'), align), models.length ? h('label', {}, t('Hizalanan kat (içe aktarılan modelden ad ve kot)'), stSel) : '',
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...Object.values(inc).map((x) => x.el)),
       h('p', { class: 'muted' }, t('Montaj yükseklikleri (m, kat döşemesinden; nesnede yükselti / ARMATURTIPI kotu varsa o kullanılır; odadaki armatür varsayılan olarak tavana asılır):')),
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...Object.entries(hIn).map(([k, el]) => h('label', {}, H_LABEL[k] || k, el))),
@@ -244,6 +244,7 @@ function pickTextFile(exts, label) {
   });
 }
 
+const idsVerdict = (rep) => (rep.verdict === 'pass' ? t('GEÇTİ') : rep.verdict === 'fail' ? t('KALDI') : t('KONTROL EDİLEMEDİ'));
 /** Rapor diyaloğu */
 export function idsReportDialog(rep, H = getHost(), { idsName = '', ifcName = '' } = {}) {
   const { h } = H;
@@ -251,9 +252,9 @@ export function idsReportDialog(rep, H = getHost(), { idsName = '', ifcName = ''
     const rows = rep.specs.map((s) => h('details', { open: s.status === 'fail' },
       h('summary', {}, `${s.status === 'pass' ? '✔' : s.status === 'skip' ? '–' : '✘'} ${s.identifier ? `${s.identifier} ` : ''}${s.name} — ${s.status === 'pass' ? t('GEÇTİ') : s.status === 'skip' ? t('ATLANDI') : t('KALDI')} (${s.passed}/${s.applicable})`),
       s.note ? h('p', { class: 'muted' }, s.note) : null,
-      s.failures.length ? h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Sınıf')), h('th', {}, 'Ad'), h('th', {}, 'GlobalId'), h('th', {}, t('Neden'))),
+      s.failures.length ? h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Sınıf')), h('th', {}, t('Ad')), h('th', {}, 'GlobalId'), h('th', {}, t('Neden'))),
         ...s.failures.slice(0, 100).map((x) => h('tr', {}, h('td', {}, x.type), h('td', {}, x.name), h('td', {}, x.guid), h('td', {}, x.reasons.join(' · '))))) : null));
-    f.append(h('h2', {}, t('IDS doğrulama — {v}', { v: rep.ok ? t('GEÇTİ') : t('KALDI') })),
+    f.append(h('h2', {}, t('IDS doğrulama — {v}', { v: idsVerdict(rep) })),
       h('p', { class: 'muted' }, t('{v} · {ifcName} ({schema}) · {n} geçti, {n2} kaldı, {n3} atlandı', { v: rep.title || idsName, ifcName, schema: rep.schema, n: rep.specs.filter((s) => s.status === 'pass').length, n2: rep.specs.filter((s) => s.status === 'fail').length, n3: rep.specs.filter((s) => s.status === 'skip').length })),
       h('div', { style: 'max-height:460px;overflow:auto' }, ...rows),
       h('p', { class: 'note' }, t('Yerleşik doğrulayıcı IDS 1.0 yüzeylerinin alt kümesidir; resmî denetim için IfcOpenShell ifctester kullanın (tools/validate/ids/).')),
@@ -296,8 +297,8 @@ export async function runIds({ H = getHost(), idsText = null, idsName = '', ifcT
   }
   let rep;
   try { rep = validateIds(ids, ifcText); } catch (err) { say(t('IDS doğrulaması yapılamadı: {message}', { message: err.message }), true); return null; }
-  const nP = rep.specs.filter((s) => s.status === 'pass').length, nF = rep.specs.filter((s) => s.status === 'fail').length;
-  say(t('IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı ({ifcName})', { v: rep.ok ? t('GEÇTİ') : t('KALDI'), v2: ids.title || idsName, nP, nF, ifcName }), !rep.ok);
+  const nP = rep.specs.filter((s) => s.status === 'pass').length, nF = rep.specs.filter((s) => s.status === 'fail').length, nS = rep.specs.filter((s) => s.status === 'skip').length;
+  say(t('IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})', { v: idsVerdict(rep), v2: ids.title || idsName, nP, nF, nS, ifcName }), !rep.ok);
   if (dialog) idsReportDialog(rep, H, { idsName, ifcName });
   return rep;
 }

@@ -5,6 +5,7 @@
 // Renk değişkenleri '#rrggbb' ya da '' (otomatik: açık / koyu temaya göre) değerini alır.
 import { SYSVARS } from '../sysvars.js';
 import { t } from '../i18n.js';
+import { isLightTheme, setLightTheme } from '../ui/theme.js';
 
 const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...extra, desc });
 const onoff = (init, desc) => int(init, { values: [0, 1] }, desc);
@@ -38,8 +39,8 @@ export const OPTION_SYSVARS = {
   TRACKPATH: int(0, { min: 0, max: 3 }, t('Hizalama yolları: 0 tam ekran, 1 nesne izleme yolu yalnız imlece kadar, 2 polar yolu gizli, 3 ikisi')),
   LWDEFAULT: int(25, { values: [...LINEWEIGHTS] }, t('Varsayılan çizgi kalınlığı (1/100 mm)')),
   VCLWSCALE: int(100, { min: 25, max: 400 }, t('Çizgi kalınlığının ekrandaki ölçeği (%)')),
-  INSUNITSDEFSOURCE: int(0, { min: 0, max: 20 }, t('Birimsiz blok ve kaynak çizim için varsayılan birim (INSUNITS kodu; 0: birimsiz)')),
-  INSUNITSDEFTARGET: int(0, { min: 0, max: 20 }, t('Birimsiz hedef çizim için varsayılan birim (INSUNITS kodu; 0: birimsiz)')),
+  INSUNITSDEFSOURCE: int(0, { min: 0, max: 24 }, t('Birimsiz blok ve kaynak çizim için varsayılan birim (INSUNITS kodu; 0: birimsiz)')),
+  INSUNITSDEFTARGET: int(0, { min: 0, max: 24 }, t('Birimsiz hedef çizim için varsayılan birim (INSUNITS kodu; 0: birimsiz)')),
   STARTMODE: onoff(1, t('Açılışta başlangıç ekranını göster (0: boş çizimle başla)')),
   SELECTIONEFFECTCOLOR: int(0, { min: 0, max: 255 }, t('Seçim vurgusunun rengi (ACI; 0: varsayılan)')),
   VCMODELBG: color('VCMODELBG', t('Model alanı arka plan rengi (#RRGGBB; boş: temaya göre)')),
@@ -60,10 +61,14 @@ if (!SYSVARS.has('LWDISPLAY')) {
   });
 }
 if (!SYSVARS.has('COLORTHEME')) {
-  SYSVARS.define('COLORTHEME', { // kalıcılık: main.js voltcad.prefs.dark
+  SYSVARS.define('COLORTHEME', { // yalnız arayüz (AutoCAD); kalıcılık: src/ui/theme.js
     type: 'int', scope: 'registry', values: [0, 1], default: 0, desc: t('Arayüz teması (0 koyu, 1 açık)'),
-    get: (c) => (c.app?.theme ? (c.app.theme.light ? 1 : 0) : undefined),
-    set: (v, c) => { c.app?.theme?.set(!!v); },
+    get: () => (isLightTheme() ? 1 : 0), set: (v) => setLightTheme(v),
+  });
+  SYSVARS.define('VCLIGHTBG', { // kalıcılık: main.js voltcad.prefs.dark
+    type: 'int', scope: 'registry', values: [0, 1], default: 0, desc: t('Çizim alanı zemini (0 koyu, 1 beyaz)'),
+    get: (c) => (c.app?.canvasBg ? (c.app.canvasBg.light ? 1 : 0) : undefined),
+    set: (v, c) => { c.app?.canvasBg?.set(!!v); },
   });
 }
 

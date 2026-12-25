@@ -1,0 +1,4 @@
+{
+  "Kurtarma kayıtları açılamadı ve otomatik kurtarma bu oturumda kapalı. Önceki oturumdan kaydedilmemiş çiziminiz varsa silinmedi; programı kapatıp yeniden açınca kurtarılabilir. Bu oturumda çizimlerinizi sık sık kaydedin.": "復旧データを開けなかったため、このセッションでは自動復旧がオフになっています。前回のセッションの未保存の図面は削除されていません。プログラムを終了して再起動すると復旧できる可能性があります。このセッションでは図面をこまめに保存してください。",
+  "Kurtarma kayıtlarına henüz ulaşılamıyor, yeniden deneniyor. Kaydedilmemiş çiziminiz varsa birazdan sorulacak.": "復旧データにまだアクセスできないため、再試行しています。未保存の図面がある場合は、まもなく確認が表示されます。"
+}

@@ -5,9 +5,10 @@
 //       JSON'daki data URL'ler "vcad-media:media/1.png#image/png" başvurusuyla değiştirilir; resimler ikili ve
 //       sıkıştırmasız saklanır (PNG/JPEG zaten sıkıştırılmış; base64'ün %33 şişmesi ortadan kalkar), aynı resim bir kez yazılır.
 // Zip okuma/yazma: fflate 0.8 (MIT, three/examples/jsm/libs/fflate.module.js — three.js ile gelir, ek bağımlılık yok).
-import { zipSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { unzipLimited, ZipLimitError } from './zipsafe.js';
 import { t } from './i18n.js';
+import { jsonParts, packParts, bytesOfParts, parseBigJson, stringifyIdle, MAX_TEXT } from './bigjson.js'; // dizgi sınırını aşan proje
 import { protoSafeReviver, mayHoldProtoKey } from './safeobj.js'; // Ü7 O-1: .vcad JSON'unda "__proto__" anahtarı atılır
 
 // d3a/kernel3d: katı (VSOLID) ağları varlıkta "mesh": "vcm1:<base64(deflate)>" olarak durur (kernel3d/mesh.js). Toplam ağ
@@ -88,11 +89,16 @@ export function parseDataUrl(s) {
  * @returns {{data: string|Uint8Array, zip: boolean, media: number, mime: string}}
  */
 export function encodeVcad(obj, { zip = 'auto', meshZipMin = MESH_ZIP_MIN } = {}) {
-  if (zip === false) return { data: JSON.stringify(obj), zip: false, media: 0, mime: 'application/json' };
+  if (zip === false) return { data: packParts([...jsonParts(obj)]), zip: false, media: 0, mime: 'application/json' };
   const byUrl = new Map(), files = {};
   let n = 0, nm = 0, nb = 0;
   const meshZip = zip === true || meshPayload(obj) >= meshZipMin; // d3a/kernel3d
-  const json = JSON.stringify(obj, (k, v) => {
+  // Ayıklanacak veri (gömülü resim, ağ, B-rep) yoksa dönüştürücüsüz yazılır: her alan için JS çağrısı yapılmaz (aynı metin)
+  if (!meshZip) {
+    const plain = [...jsonParts(obj)];
+    if (!plain.some((s) => s.includes('"_src":"data:'))) return { data: packParts(plain), zip: false, media: 0, mime: 'application/json' };
+  }
+  const parts = [...jsonParts(obj, (k, v) => {
     if (meshZip && k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_DATA_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi
       let bytes;
       try { bytes = base64ToBytes(v.slice(MESH_DATA_PREFIX.length)); } catch { return v; }
@@ -119,35 +125,53 @@ export function encodeVcad(obj, { zip = 'auto', meshZipMin = MESH_ZIP_MIN } = {}
       byUrl.set(v, ref);
     }
     return ref;
-  });
-  if (!n && !nm && !nb && zip !== true) return { data: json, zip: false, media: 0, mime: 'application/json' }; // resim yok: çıktı düz JSON ile aynı
-  files[VCAD_ZIP_JSON] = [strToU8(json), { level: 6 }];
+  })];
+  if (!n && !nm && !nb && zip !== true) return { data: packParts(parts), zip: false, media: 0, mime: 'application/json' }; // resim yok: çıktı düz JSON ile aynı
+  files[VCAD_ZIP_JSON] = [bytesOfParts(parts), { level: 6 }];
   // project.json ilk girdi olsun (zip okuyucuların içeriği hızlı tanıması için)
   const ordered = { [VCAD_ZIP_JSON]: files[VCAD_ZIP_JSON] };
   for (const [p, f] of Object.entries(files)) if (p !== VCAD_ZIP_JSON) ordered[p] = f;
   return { data: zipSync(ordered), zip: true, media: n, meshes: nm, breps: nb, mime: 'application/zip' };
 }
 
+/** encodeVcad'in ana iş parçacığını kilitlemeyen hali (otomatik kayıt): gömülü resim ya da büyük katı ağı varsa eşzamanlı yola düşer */
+export async function encodeVcadIdle(obj, opt = {}) {
+  if (meshPayload(obj) < MESH_ZIP_MIN) {
+    const data = await stringifyIdle(obj, opt);
+    if (typeof data !== 'string' || !data.includes('"_src":"data:')) return { data, zip: false, media: 0, mime: 'application/json' };
+  }
+  return encodeVcad(obj);
+}
+
 /**
  * Dosya içeriği (ArrayBuffer / Uint8Array / string) → proje nesnesi. Göç yapılmaz (bkz. vcad-migrate.js).
  * @returns {{obj: object, zip: boolean, media: number, warnings: string[]}}
  */
-export function decodeVcad(input) {
+export function decodeVcad(input, { onBadCrc } = {}) {
   const warnings = [];
   if (typeof input === 'string') return { obj: parseJson(input), zip: false, media: 0, warnings };
   const bytes = toBytes(input);
   if (!bytes) throw new Error(t('Proje dosyası okunamadı'));
-  if (!isZip(bytes)) return { obj: parseJson(decodeUtf8(bytes)), zip: false, media: 0, warnings };
+  if (!isZip(bytes)) return { obj: parseBytes(bytes), zip: false, media: 0, warnings };
   let files;
-  try { files = unzipLimited(bytes, { what: t('Proje arşivi') }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error(t('Proje arşivi (zip) bozuk: {err}', { err: err?.message || err })); } // zip bombasına karşı sınırlı (zipsafe.js)
+  try { files = unzipLimited(bytes, { what: t('Proje arşivi'), onBadCrc, big: BIG_JSON }); } catch (err) { throw err instanceof ZipLimitError ? err : new Error(t('Proje arşivi (zip) bozuk: {err}', { err: err?.message || err })); } // zip bombasına karşı sınırlı (zipsafe.js)
+  return decodeVcadEntries(files);
+}
+
+/** Açılmış girdiler: yarım arşiv kurtarılırken ikinci kez sıkıştırıp açmaya gerek yok. */
+export function decodeVcadEntries(files) {
+  const warnings = [];
   const main = files[VCAD_ZIP_JSON] ? VCAD_ZIP_JSON : Object.keys(files).find((p) => !p.includes('/') && /\.json$/i.test(p));
   if (!main) throw new Error(t('Proje arşivinde {name} yok', { name: VCAD_ZIP_JSON }));
-  const cache = new Map();
+  // girdi başına tek base64 dizgisi: aynı girdiye farklı MIME / tür ekiyle binlerce başvuru belleği çoğaltmaz
+  const cache = new Map(), b64s = new Map();
+  const b64Of = (path) => { let s = b64s.get(path); if (s === undefined) { s = bytesToBase64(files[path]); b64s.set(path, s); } return s; };
   let media = 0;
-  const obj = parseJson(strFromU8(files[main]), (k, v) => {
+  const obj = parseBytes(files[main], (k, v) => {
     if (k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_REF_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi → 'vcm1:' dizgisi
       const path = v.slice(MESH_REF_PREFIX.length), f = files[path];
-      if (f) return MESH_DATA_PREFIX + bytesToBase64(f);
+      if (cache.has(v)) return cache.get(v);
+      if (f) { const mesh = MESH_DATA_PREFIX + b64Of(path); cache.set(v, mesh); return mesh; }
       warnings.push(t('Katı ağı bulunamadı: {path}', { path }));
       return v;
     }
@@ -155,7 +179,8 @@ export function decodeVcad(input) {
       const body = v.slice(BREP_REF_PREFIX.length), hash = body.indexOf('#');
       const path = hash >= 0 ? body.slice(0, hash) : body, kind = hash >= 0 ? body.slice(hash + 1) : 'bin';
       const f = files[path];
-      if (f && BREP_PREFIX_OF[kind]) return BREP_PREFIX_OF[kind] + bytesToBase64(f);
+      if (cache.has(v)) return cache.get(v);
+      if (f && BREP_PREFIX_OF[kind]) { const brep = BREP_PREFIX_OF[kind] + b64Of(path); cache.set(v, brep); return brep; }
       warnings.push(t('Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}', { path }));
       return v;
     }
@@ -166,13 +191,22 @@ export function decodeVcad(input) {
     const mime = (hash >= 0 ? body.slice(hash + 1) : '') || MIME[path.split('.').pop().toLowerCase()] || 'application/octet-stream';
     const f = files[path];
     let url;
-    if (f) { url = `data:${mime};base64,${bytesToBase64(f)}`; media++; } else warnings.push(t('Gömülü resim bulunamadı: {path}', { path }));
+    if (f) { url = `data:${mime};base64,${b64Of(path)}`; media++; } else warnings.push(t('Gömülü resim bulunamadı: {path}', { path }));
     cache.set(v, url);
     return url;
   });
   return { obj, zip: true, media, warnings };
 }
 
+// çok büyük çizimin project.json'u olağan girdi sınırını (512 MB) aşabilir (parseBigJson okur); öteki girdilerin sınırları değişmez.
+// Gerçek proje JSON'u 5–20 kat sıkışır; zip bombası ~1000 kat
+const BIG_JSON = { name: VCAD_ZIP_JSON, maxBytes: 1536 * 1024 * 1024, maxRatio: 100 };
+/** Çağıranın elindeki dosya içeriği → decodeVcad girdisi: zip ve dizgiye sığmayan JSON bayt olarak, ötekiler decodeText ile dizgi */
+export function vcadInput(buf, decodeText) { return isZip(buf) || buf.byteLength > MAX_TEXT ? buf : decodeText(buf); }
+const parseBytes = (bytes, reviver) => (bytes.length <= MAX_TEXT ? parseJson(decodeUtf8(bytes), reviver) : bigObject(bytes, reviver));
+function bigObject(bytes, reviver) {
+  try { return parseBigJson(bytes, (s) => JSON.parse(s, mayHoldProtoKey(s) ? protoSafeReviver(reviver) : reviver)); } catch (err) { throw new Error(t('Proje dosyası JSON değil ya da bozuk: {err}', { err: err?.message || err })); }
+}
 function decodeUtf8(bytes) {
   let s = new TextDecoder('utf-8').decode(bytes);
   if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);

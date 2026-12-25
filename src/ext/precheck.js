@@ -104,9 +104,9 @@ function showTab() {
   const b = typeof document !== 'undefined' && document.querySelector(`.tab[data-tab="x-${KEY}"]`);
   if (b) b.click(); else refresh();
 }
-const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: '#c2410c', warning: '#e0a030', info: 'var(--muted, #888)', unchecked: '#7c6fd0' };
+const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: 'var(--dimfail)', warning: 'var(--warn)', info: 'var(--muted, #888)', unchecked: 'var(--unchecked)' };
 const ST_TXT = () => ({ pass: t('uygun'), fail: t('hata'), warn: t('uyarı'), info: t('bilgi'), skip: t('uygulanmadı'), off: t('kapalı') });
-const ST_COLOR = { pass: '#2e9d4f', fail: 'var(--danger, #d32f2f)', warn: '#e0a030', info: 'var(--muted, #888)', skip: 'var(--muted, #888)', off: 'var(--muted, #888)' };
+const ST_COLOR = { pass: 'var(--ok)', fail: 'var(--danger, #d32f2f)', warn: 'var(--warn)', info: 'var(--muted, #888)', skip: 'var(--muted, #888)', off: 'var(--muted, #888)' };
 
 function render(el) {
   panelEl = el;

@@ -6,7 +6,7 @@ import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { writeXlsx, readWorkbook, toCsv, parseCsv, colName, cellRef, sheetName, xmlEscape, autoWidths, LIMITS } from '../src/xlsx.js';
 import { readXlsx, parseXml } from '../src/catalog-import.js';
 import { parseVform, buildReport, reportsXlsx, SOURCES } from '../src/reports.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 
 test('sütun adları ve hücre başvuruları', () => {
   assert.deepEqual([0, 25, 26, 51, 52, 701, 702, 16383].map(colName), ['A', 'Z', 'AA', 'AZ', 'BA', 'ZZ', 'AAA', 'XFD']);
@@ -87,18 +87,18 @@ test('CSV: Türkçe Excel (; ve ondalık virgül, BOM), tırnaklama ve geri okum
 
 test('rapor XLSX: rapor başına sayfa, grup satırı stili, sayılar sayı, notlar', () => {
   const vf = (id) => parseVform(fs.readFileSync(new URL(`../forms/${id}.vform`, import.meta.url), 'utf8'), { sources: SOURCES }).form;
-  const ctx = { project: { list: [newPanel()] }, revisions: [{ rev: 'A', date: '01.10.2026', desc: 'İlk' }] };
+  const ctx = { project: { list: [examplePanel()] }, revisions: [{ rev: 'A', date: '01.10.2026', desc: 'İlk' }] };
   const reps = [buildReport(vf('pano-cetveli'), ctx), buildReport(vf('revizyon-listesi'), ctx), buildReport(vf('kablo-listesi'), ctx)];
   const bytes = reportsXlsx(reps, { title: 'Proje' });
   const wb = readWorkbook(bytes);
   assert.deepEqual(wb.sheets.map((s) => s.name), ['PANO CETVELLERİ', 'REVİZYON LİSTESİ', 'KABLO LİSTESİ']);
   const p = wb.sheets[0].rows;
-  assert.equal(p[0][4], 'P (kW)');
+  assert.equal(p[0][4], 'Pel (kW)');
   assert.equal(p[1][0], 'Pano TP-1 (4)');
   assert.equal(p[2][4], 0.8);
   assert.equal(p[2][6], 3.7, 'görünen hassasiyete yuvarlanır');
   assert.equal(p[6][1], 'Ara toplam');
-  assert.equal(p[6][4], 10.8);
+  assert.equal(p[6][4], 11.48);
   assert.match(p.at(-1)[0], /^Not: Değerler pano cetveli/);
   assert.deepEqual(wb.sheets[1].rows[1].slice(0, 3), ['A', '01.10.2026', 'İlk']);
   assert.match(wb.sheets[2].rows.at(-1)[0], /2c-11/, 'yer tutucu notu');

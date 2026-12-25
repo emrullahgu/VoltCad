@@ -10,7 +10,7 @@ import { readXlsx } from '../src/catalog-import.js';
 import { readWorkbook } from '../src/xlsx.js';
 import { catalogLinks, buildSpec, parseSpecForm } from '../src/spec/sartname.js';
 import { CatalogStore } from '../src/catalog.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { costQuantities } from '../src/boqcost.js';
 import { registry, setHost } from '../src/ext-api.js';
 import { readPriceSource, initialMapping, parseWithMapping, importParsedList } from '../src/ext/budget.js';
@@ -89,7 +89,7 @@ function genericStore() {
 test('düzeltme: KAK kalemi devrenin MCB kaydına bağlanmaz; RCBO kaydına bağlanır', () => {
   const store = genericStore();
   const lookup = (id) => store.get(id);
-  const list = [newPanel()];
+  const list = [examplePanel()];
   const c = list[0].circuits.find((x) => x.rcd);
   assert.ok(c, 'varsayılan panoda KAK\'lı devre');
   c.catalogId = 'gen-mcb-1p-c-6ka';
@@ -159,7 +159,7 @@ test('düzeltme: XLSX yüzde biçimli Fire % hücresi gösterilen değerle okunu
 });
 
 test('düzeltme: FIYATAL içe aktarma açık MALIYET sekmesini yeniler', async () => {
-  const project = { list: [newPanel()], cur: 0 };
+  const project = { list: [examplePanel()], cur: 0 };
   const mk = (tag, attrs, ...kids) => ({ tag, attrs, kids, value: '', classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, appendChild() {}, append() {}, replaceChildren() {}, addEventListener() {}, setAttribute() {}, style: {} });
   setHost({ app: { fileName: 'd.vcad' }, editor: { run() {} }, modelDoc: null, h: mk, toast() {}, project: () => project, saveProject() {} });
   const tab = registry.tabs.find((t) => t.key === 'boqcost' || t.label === 'Maliyet');

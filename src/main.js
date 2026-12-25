@@ -1,4 +1,7 @@
+import { uL, UNIT_NAMES } from './units.js';
+import { insXY } from './ocs.js';
 import { CadDocument, transformEntity } from './document.js';
+
 import { Renderer } from './renderer.js';
 import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
@@ -13,10 +16,13 @@ import { unitToMeter } from './calc.js';
 import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
+import { layoutPage } from './plot/layoutpage.js';
+import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
-import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
+import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, panelNames, routeLabels, labelKey } from './electrical.js';
+import { commitWithPanels, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -25,20 +31,36 @@ import { CommandEngine, parseScript } from './cmdengine.js';
 import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
-import { estimateBytes } from './undomem.js';
-import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
+import { installStaleGuard } from './ui/stale.js';
+import { hasWork } from './tabs/emptydoc.js';
+import { renderCalc, routeLength } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
-import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
-import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
+import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
+import { encodeVcad } from './vcadfile.js';
+import { fileHead, failAdvice, unsupportedAdvice } from './help/openerror.js';
+import { noLoadSymbol, nothingToPlot, view3dAdvice } from './help/advice.js';
+import { VCAD_VERSION } from './vcad-migrate.js';
+import { newUid } from './uid.js';
+import { undoBegin, undoEnd, isGroupOpen } from './undomem.js';
+import { offerCancel } from './ui/busycancel.js';
+import { imageCut, pdfCut } from './raster/cut.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar, holdTabs } from './ext-api.js';
 import { createSaver } from './savedrawing.js'; // Ü2.5
+import { recoveredName } from './savesafe.js';
 import { editMTextPlain, mtextPlain } from './text/mtext.js';
 import { libUpsert } from './lispguard.js';
 import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled } from './perfworker.js'; // d2/perfworker
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
 import { scalePicker } from './ext/scalelist.js';
+import { followUiLang } from './ext/language.js';
+import { outLangRow } from './ui/outlang-row.js';
+import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
+import { undoKey } from './cmdundo.js';
+import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
+import { addLayout } from './layout/list.js';
+import { leaveSpace, recallView, packView, applyView, openedView } from './layout/spaceview.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { previousIds, savePrevious, isSelecting } from './selectobj.js'; // Ü3.2
 import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
@@ -46,10 +68,22 @@ import { POLAR_INCS, parseAddAng } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { loadPgp } from './cmdline/pgp.js'; // Ü1.3: acad.pgp takma adları (ALIASEDIT: src/ext/pgpedit.js)
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
+import { pathKey as fileKey } from './tabs/model.js';
+import { serialQueue } from './openqueue.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
+import { ownsActivation } from './ui/focus.js';
+import { adoptCurrent, vcadCurrent } from './props/current.js';
 import * as i18n from './i18n.js';
-import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { shownCommand } from './cmdnames.js';
+import { createDropQueue } from './dropqueue.js';
+import { symText, blockText, stateText } from './symtext.js';
+import { needStorage, storageState } from './storageready.js';
+import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, ensureLanguage, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { blockNameError } from './block/core.js';
+import { girilen, sayi } from './karar.js';
+import { csvRow, csvCellQ } from './csvout.js';
+import { srcOut, todayIso } from './i18nout.js';
 applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
@@ -69,7 +103,8 @@ function h(tag, attrs = {}, ...kids) {
   for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
   return el;
 }
-const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'));
+const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı: {msg}', { msg: err.message }), true));
+installStaleGuard(h);
 
 // ---------- İkonlar (sabit SVG) ----------
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -128,25 +163,12 @@ const ICON = {
   symbol: I('<path d="M5 13a7 7 0 0 1 14 0z"/><path d="M5 13h14M12 13v6M8 6h8"/>'),
   areapick: I('<path d="M3 3h18v18H3z"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 5v3M12 16v3M5 12h3M16 12h3"/>'),
   hatch: I('<rect x="3" y="3" width="18" height="18"/><path d="M3 11 11 3M3 19 19 3M11 21 21 11"/>'),
-  light: I('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'),
-  dimarc: I('<path d="M5 17a9 9 0 0 1 14 0"/><path d="M3 12a11 11 0 0 1 18 0" stroke-dasharray="2 2"/>'),
-  dimord: I('<path d="M4 20V4M4 20h16"/><path d="M10 14h6M10 14l-2 2" /><circle cx="16" cy="14" r="1.2"/>'),
-  arraypolar: I('<circle cx="12" cy="12" r="2"/><circle cx="12" cy="4" r="1.6"/><circle cx="19" cy="9" r="1.6"/><circle cx="17" cy="18" r="1.6"/><circle cx="7" cy="18" r="1.6"/><circle cx="5" cy="9" r="1.6"/>'),
-  cube: I('<path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M12 12 21 7M12 12 3 7M12 12v10"/>'),
-  ellipse: I('<ellipse cx="12" cy="12" rx="9" ry="5.5"/>'),
-  spline: I('<path d="M3 17c3-9 6-9 9 0s6 9 9 0"/>'),
-  polygon: I('<path d="M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z"/>'),
-  chamfer: I('<path d="M4 4v10l6 6h10"/>'),
-  dimrad: I('<circle cx="10" cy="12" r="7"/><path d="M10 12l6-5"/><path d="M16 7l-3 .3 1.4 2z" fill="currentColor"/>'),
-  dimang: I('<path d="M4 20 20 20M4 20 15 6"/><path d="M12 20a8 8 0 0 0-2.6-6"/>'),
-  table: I('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/>'),
-  xref: I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
-  panel: I('<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 8h16M8 8v10M12 8v10M16 8v10"/>'),
   calc: I('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/>'),
 };
 
 // ---------- Uygulama ----------
 let doc = new CadDocument(); // Ü5.9: etkin sekmenin belgesi (docs/features/dosya-sekmeleri.md)
+followUiLang(doc); // açılıştaki boş çizim de yenidir; dosya açılınca yükleme kancası sıfırlar
 const docSubs = new Set();
 /** Belgenin olayları yalnız etkinken abonelere gider; arka plandaki sekme değişirse sekme çubuğu bilgilenir */
 function watchDoc(d) { d.on((k) => { if (d === doc) for (const f of [...docSubs]) f(k, undefined, d); else EXT.fileTabs?.background?.(d, k); }); return d; }
@@ -164,13 +186,14 @@ const app = {
   spaceDown: false,
   prompt(msg, spec) { renderPrompt($('#cmdPrompt'), msg, spec); }, // Ü1.2: spec varsa seçenekler tıklanabilir
   message: toast,
-  onSelection: () => { updateStatus(); renderProps(); onSlChange?.(); },
+  onSelection: () => { updateStatus(); renderProps(); onSlChange?.(); app.on3DSelection?.(); },
   onCursor: (c, snap) => {
     const u = editor.ucs ? editor.toU(c) : c;
-    $('#stCoords').textContent = `${editor.ucs ? 'UCS ' : ''}X ${fmt(u[0], 3)}  Y ${fmt(u[1], 3)}`;
+    $('#stCoords').textContent = `${editor.ucs ? 'UCS ' : ''}X ${uL(editor, u[0])}  Y ${uL(editor, u[1])}`;
     $('#stSnap').textContent = snap ? { end: t('Uç nokta'), mid: t('Orta nokta'), center: t('Merkez'), ins: t('Ekleme noktası'), node: t('Nokta'), int: t('Kesişim'), quad: t('Çeyrek') }[snap.k] || '' : '';
   },
   onTool: (name) => {
+    if (app.in3D) v3?.render();
     document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('active', (b.dataset.cmd === (name || 'select'))));
     document.querySelectorAll('.sym-btn').forEach((b) => b.classList.toggle('active', name === 'symbol' && b.dataset.name === app.activeSymbol));
     $('#canvasWrap').classList.toggle('drawing', !!name && name !== 'pan');
@@ -185,7 +208,7 @@ const app = {
   plotDialog: () => plotDialog(),
   panelDialog: () => panelDialog(),
   boqDialog: () => boqDialog(),
-  placePanel: (p) => placePanel(p),
+  placePanel: (p, mode) => placePanel(p, mode),
   setPlotWindow: (w) => { plotState.window = w; plotState.area = 'window'; },
   selBox: () => selBox(),
   symbolSize: null,
@@ -200,7 +223,7 @@ setHost({
   onActiveDoc: onDoc,
   // Ü5.9: sekme değişimi (src/ext/filetabs.js). swap yalnız başvuruları değiştirir; görünüm / seçim / proje src/tabs/state.js'te
   tabCore: {
-    newDoc: () => { const d = watchDoc(new CadDocument()); saver.watch(d); return d; },
+    newDoc: () => { const d = watchDoc(new CadDocument()); followUiLang(d); saver.watch(d); return d; },
     swap: (d) => { doc = d; app.doc = d; renderer.doc = d; },
     notifySwitch: () => { for (const f of [...docSubs]) { try { f('load', { switch: true }, doc); } catch (err) { console.warn('Sekme değişimi dinleyicisi', err); } } },
     newProject: () => ({ list: [newPanel()], cur: 0 }), plotState: () => plotState,
@@ -244,12 +267,13 @@ async function importDialog(accept, filters) {
 $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('VoltCAD projesi aç (.vcad)…'), run: () => importDialog('.vcad', [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]) },
   { label: t('PDF içe aktar (vektörel → çizgi)…'), run: () => importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]) },
-  { label: t('Resim / taranmış PDF altlık…'), kbd: 'IMAGE', run: () => imageDialog() },
+  { label: t('Resim / PDF altlığı ekle…'), kbd: 'IMAGE', run: () => editor.run('IMAGE') },
   { label: t('Koordinat dosyası (CSV / TXT)…'), run: () => importDialog('.csv,.txt', [{ name: t('Koordinat'), extensions: ['csv', 'txt'] }]) },
   { label: t('LISP / DCL yükle (.lsp, .dcl)…'), kbd: 'APPLOAD', run: () => importDialog('.lsp,.dcl', [{ name: 'AutoLISP / DCL', extensions: ['lsp', 'dcl'] }]) },
   { label: t('Script çalıştır (.scr)…'), kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]) },
 ]), btnSave, menu(btnExport, [
   { label: t('Farklı kaydet (biçim seç)…'), kbd: 'Ctrl+Shift+S', run: () => saveDxf(true) },
+  { label: t('DXF 2018 olarak kaydet…'), run: () => saveDxf(true, 'dxf2018') },
   { label: t('DXF 2004 olarak kaydet…'), run: () => saveDxf(true, 'dxf2004') },
   { label: t('VoltCAD projesi (.vcad) — kayıpsız…'), run: () => saveDxf(true, 'vcad') },
   { label: t('DXF R12 (eski yazılımlar için)…'), run: () => saveDxf(true, 'dxfr12') },
@@ -274,7 +298,7 @@ $('#fileGroup').append(menu(btnParam, [
 if (EXT.menu.length) {
   const btnExt = setLbl(tbtn('matchprop', t('Araçlar'), t('Ek araçlar')), t('Araçlar ▾'));
   btnExt.classList.add('tb-tools');
-  $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: it.kbd, run: () => { it.run(); canvas.focus(); } }))));
+  $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: shownCommand(it.kbd), run: () => { it.run(); canvas.focus(); } }))));
 }
 const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => editor.run('U'));
 const btnRedo = tbtn('redo', '', t('Yinele (Ctrl+Y)'), () => editor.run('redo'));
@@ -299,6 +323,7 @@ for (const [k, t] of Object.entries(toggles)) {
 // Ü1.8: durum düğmesi sağ tık menüleri (AutoCAD): POLAR artım listesi + ek açılar, SNAP türü, ızgara/izleme ayarları
 function popMenu(x, y, items) {
   document.querySelector('.vc-pop')?.remove();
+  if (app.showMenu?.(x, y, items.map((it) => (it === '-' ? it : { label: it.label, checked: 'on' in it ? !!it.on : undefined, run: () => { it.run(); refreshToggles(); savePrefs(); } })), { above: true })) return; // klavye ve ekran okuyucu: src/ext/ctxmenu.js
   const list = h('div', { class: 'menu-list vc-pop', role: 'menu' });
   for (const it of items) {
     if (it === '-') { list.append(h('div', { class: 'menu-sep' })); continue; }
@@ -331,21 +356,22 @@ document.addEventListener('contextmenu', (e) => {
   } else if (k === 'snap') {
     items = [
       { label: t('Polar yakalama (PolarSnap)'), on: editor.snapType === 1, run: () => { setSv('SNAPTYPE', 1); if (!editor.snapMode) setSv('SNAPMODE', 1); } },
-      { label: t('Izgara yakalaması'), on: editor.snapType !== 1, run: () => { setSv('SNAPTYPE', 0); if (!editor.snapMode) setSv('SNAPMODE', 1); } },
+      { label: t('Izgara yakalaması'), on: editor.snapType !== 1 && editor.snapStyl !== 1, run: () => { setSv('SNAPSTYL', 0); setSv('SNAPTYPE', 0); if (!editor.snapMode) setSv('SNAPMODE', 1); } },
+      ...isoMenuItems(editor), // r6
       '-', { label: t('Yakalama ayarları…'), run: () => draftingSettings('snap') },
     ];
   } else if (k === 'grid') items = [{ label: t('Izgara ayarları…'), run: () => draftingSettings('snap') }];
   else items = [{ label: t('Nesne izleme ayarları…'), run: () => draftingSettings('polar') }];
   popMenu(e.clientX, e.clientY, items);
 });
-app.theme = { get light() { return toggles.bg.get(); }, set: (v) => { toggles.bg.set(v); refreshToggles(); } }; // Ü5.5: COLORTHEME
+app.canvasBg = { get light() { return toggles.bg.get(); }, set: (v) => { toggles.bg.set(v); refreshToggles(); } }; // VCLIGHTBG; arayüz teması (COLORTHEME): src/ui/theme.js
 function refreshToggles() { document.querySelectorAll('[data-toggle]').forEach((b) => b.classList.toggle('on', toggles[b.dataset.toggle].get())); }
 const panelBtn = h('button', { class: 'tbtn', title: t('Paneli aç/kapat'), html: ICON.panel, onclick: () => { if (app.dock?.on) app.dock.toggleSide(); else $('#panel').classList.toggle('open'); } });
 $('#toggleGroup').append(panelBtn);
 
 // İndirme düğmesi: masaüstü uygulamasında gizlenir
 if (desktop) $('#downloadBtn').remove();
-else $('#downloadBtn').href = DOWNLOAD_URL;
+else { $('#downloadBtn').href = DOWNLOAD_URL; $('#downloadBtn').hidden = false; }
 
 // ---------- Sol araç çubuğu ----------
 const TOOLBAR = [
@@ -378,11 +404,11 @@ $('#cmdForm').addEventListener('submit', async (e) => {
   if (s.startsWith('(') || /^![^\s]+$/.test(s)) {
     // AutoCAD gibi: komut satırında LISP ifadesi; etkin araç nokta bekliyorsa sonuç nokta olarak verilir
     try {
-      const r = await lisp.evalString(s.startsWith('!') ? s.slice(1) : s);
+      const r = await oneUndo('LISP', () => lisp.evalString(s.startsWith('!') ? s.slice(1) : s));
       if (editor.tool && Array.isArray(r) && r.length >= 2 && r.every((x) => typeof x === 'number' || typeof x === 'bigint')) editor.tool.onPoint?.([Number(r[0]), Number(r[1])]);
       else if (editor.tool?.name === 'lispask' && r != null) editor.tool.onValue?.(lispShow(r, true));
       else lispPrint('\n' + lispShow(r));
-    } catch (err) { lispPrint('\n; hata: ' + err.message); toast(t('LISP hatası: {msg}', { msg: err.message }), true); }
+    } catch (err) { if (err.lispUser || err.lispCancel) return; lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(t('LISP hatası: {msg}', { msg: err.message }), true); }
     return;
   }
   editor.input(v);
@@ -428,6 +454,7 @@ function acceptTyped() { return app.cmdline ? app.cmdline.accept() !== false : t
 function escapeAll() {
   try { cmdEngine.abort(); } catch { /* yok say (betik motoru henüz yok) */ }
   if (editor.cancel() === true) { $('#cmdInput').value = ''; app.cmdline?.hide(); return; } // Ü1.3: şeffaf komut iptal, dış komut sürer
+  try { lisp.abort(); } catch { /* yok say */ } // istem beklemeyen uzun LISP döngüsü
   $('#cmdInput').value = ''; app.cmdline?.hide();
   document.querySelectorAll('.menu.open').forEach((m) => m.classList.remove('open'));
   if (document.activeElement && document.activeElement !== canvas && !$('#dlg').open) document.activeElement.blur?.();
@@ -443,20 +470,22 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); openDialog(); return; }
   if (desktop && ctrl && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); editor.run('NEW'); return; } // Ü2.5 (tarayıcıda Ctrl+N tarayıcınındır)
   if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); saveDxf(e.shiftKey); return; }
-  if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); plotDialog(); return; }
+  if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); if (EXT.viewerOpen) editor.run('reviewprint'); else plotDialog(); return; }
   // Ü1.1: çizim yardımcısı F tuşları odak nerede olursa olsun çalışır (komut satırı, panel alanı)
   if (F_KEYS[e.key] && !ctrl && !e.altKey && !e.shiftKey) { e.preventDefault(); toggleAid(F_KEYS[e.key]); return; }
   // Esc: panel/alan odağındayken etkin komut varsa onu da iptal eder (alanın kendi Esc'i komut yokken korunur)
   if (e.key === 'Escape' && typing() && document.activeElement?.id !== 'cmdInput' && (editor.tool || editor.pendingCommand || editor.lispSelect || scriptRunning())) { escapeAll(); return; }
+  if (document.querySelector('dialog[open]')) return; // #dlg dışındaki pencereler (güncelleme, bakım faktörü): Enter düğmenindir, Delete çizimi silmez. Odağa bakılmaz: basılan düğme kapanınca (Denetle) ya da boş yere tıklanınca odak gövdeye düşer
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a', 'f'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
-  if (ur) { e.preventDefault(); editor.run(ur === 'redo' ? 'redo' : 'U'); return; }
+  if (ur) { e.preventDefault(); if (ur === 'redo') editor.run('redo'); else undoKey(editor); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); editor.run('FIND'); return; }
   if (e.key === 'Escape') { escapeAll(); return; }
-  if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size && !isSelecting(editor)) editor.run('erase'); e.preventDefault(); return; }
-  if (e.key === 'Enter') { editor.enter(); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size && !isSelecting(editor) && !document.querySelector('.topbar .menu.open')) editor.run('erase'); e.preventDefault(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && ownsActivation(document.activeElement)) return; // klavyeyle gelinen düğme
+  if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; } // fareyle tıklanmış düğme (OSNAP, Geri al) ayrıca basılmasın
   if (e.key === ' ') { e.preventDefault(); if (!app.spaceDown) { app.spaceDown = true; spaceUsedForPan = false; $('#canvasWrap').classList.add('panning'); } return; }
   if (!ctrl && !e.altKey && e.key.length === 1 && /[\p{L}\d@.,<\-]/u.test(e.key)) {
     $('#cmdInput').focus(); // yazmaya başlayınca komut satırına yönlendir
@@ -501,18 +530,31 @@ const pending = new Map();
 function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(new Error(t(ev.data.error, ev.data.params))); } }; // worker iletisi N_ ile işaretli: burada çevrilir
+  worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(Object.assign(new Error(unpackMessage({ msg: ev.data.error, params: ev.data.params })), { code: ev.data.code })); } }; // worker iletisi N_ ile işaretli: burada çevrilir
   worker.onerror = (ev) => { failGeometry(); for (const p of pending.values()) p.rej(new Error(ev.message || t('Ayrıştırıcı hatası'))); pending.clear(); worker = null; };
   return worker;
 }
 function parse(name, buffer, geom = 0) { // geom: işçide geometri (yalnız openBuffer ister; XATTACH vb. istemez — d2/perfworker-fix)
+  return requestParse(name, buffer, geom, false);
+}
+function requestParse(name, buffer, geom, project) {
   const id = ++reqId;
   return new Promise((res, rej) => {
     pending.set(id, { res, rej });
-    getWorker().postMessage({ id, name, buffer, geom }, [buffer]);
+    if (ArrayBuffer.isView(buffer)) buffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    if (project) getWorker().postMessage({ id, name, buffer, project }, [buffer]);
+    else if (EXT.viewerOpen) getWorker().postMessage({ id, name, buffer, geom, viewer: true }, [buffer]);
+    else getWorker().postMessage({ id, name, buffer, geom }, [buffer]);
   });
 }
 
+/** Açılıştan vazgeç: işçi sonlandırılır (WASM okuması başka türlü durdurulamaz), bekleyen okumalar reddedilir */
+function cancelParse() {
+  const w = worker; worker = null; failGeometry();
+  try { w?.terminate(); } catch { /* yok say */ }
+  for (const p of [...pending.values()]) p.rej(Object.assign(new Error(t('Açılıştan vazgeçildi')), { cancelled: true }));
+  pending.clear();
+}
 function busy(on, text = t('Yükleniyor…')) { $('#busy').classList.toggle('on', on); $('#busyText').textContent = text; }
 
 /** Ü2.5: Kaydet / Kaydetme / Vazgeç. nextPath: açılacak dosya (aynı dosya yeniden açılıyorsa üzerine yazılmaz) */
@@ -521,17 +563,21 @@ const confirmDiscard = (nextPath = null) => saver.confirmUnsaved({ nextPath });
 /** Ü5.9: çizim yeni sekmede açılır (açıksa o sekmeye geçilir → false); sekme yoksa (görüntüleyici) değişiklikler sorulur */
 async function openTarget(path) { return EXT.fileTabs ? EXT.fileTabs.beforeOpen(path) : confirmDiscard(path); }
 
-async function openBuffer(name, buffer, path = null) {
+const inOpenQueue = serialQueue(); // art arda gelen dosyalar geliş sırasıyla açılır
+const openBuffer = (name, buffer, path = null) => inOpenQueue(() => loadBuffer(name, buffer, path));
+async function loadBuffer(name, buffer, path = null) {
   if (!/\.(dwg|dxf)$/i.test(name)) { toast(t('Yalnızca .dwg ve .dxf dosyaları desteklenir'), true); return; }
   if (!(await openTarget(path))) return;
-  const disk = saver.readDisk(path, buffer); // Ü2.5: arabellek işçiye aktarılmadan önce; özet çizim yüklenince KENDİ sekmesine yazılır (Ü5.9)
+  const disk = saver.readDisk(path, buffer), head = fileHead(buffer); // Ü2.5: işçiye aktarılmadan önce; özet çizim yüklenince KENDİ sekmesine yazılır (Ü5.9)
   busy(true, t('{name} açılıyor… ({mb} MB)', { name, mb: (buffer.byteLength / 1048576).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
   const t0 = performance.now();
   try {
-    const res = await parse(name, buffer, geomWorkerEnabled());
+    const calm = offerCancel(cancelParse);
+    let res; try { res = await parse(name, buffer, geomWorkerEnabled()); } finally { calm(); }
     busy(true, t('Çizim hazırlanıyor…'));
     await new Promise((r) => setTimeout(r, 16));
     await adoptWorkerGeometry(res, (m) => worker?.postMessage(m)); // d2/perfworker: işçide hazırlanan geometri (GEOMWORKER=0 ya da hata: ana iş parçacığı)
+    if (EXT.fileTabs?.startTyped()) newDrawing(); // çizimsiz girilen panolar kendi sekmesine
     await EXT.fileTabs?.enter({ name, path }); // buradan yüklemenin sonuna kadar bekleme yok: araya başka sekme giremez
     editor.cancel(true);
     editor.sel.clear();
@@ -540,9 +586,9 @@ async function openBuffer(name, buffer, path = null) {
     app.version = res.db.version || '';
     app.fileName = name; app.filePath = path; app.savePath = null;
     pushRecent(path);
-    editor.currentLayer = doc.layers.has('0') ? '0' : [...doc.layers.keys()][0];
+    adoptCurrent(editor, doc, doc.header); // $CLAYER, $CECOLOR
     $('#empty').classList.add('hidden');
-    renderer.zoomExtents();
+    openedView(renderer); // r6-pafta: VPORTS bölmeleri ya da tümü
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne, {layers} katman ({sec} sn)', { name, n: doc.items.size.toLocaleString(numLocale()), layers: doc.layers.size, sec: ((performance.now() - t0) / 1000).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
     const cyc = (res.db.warnings || []).filter((w) => w?.code === 'blockCycle'); // src/parsecore.js blockCycles
@@ -554,11 +600,13 @@ async function openBuffer(name, buffer, path = null) {
   } catch (err) {
     console.error(err);
     EXT.fileTabs?.openFailed();
-    toast(t('Dosya açılamadı: {message}', { message: err.message }), true);
+    if (err.cancelled) toast(t('Açılıştan vazgeçildi'));
+    else toast(`${t('Dosya açılamadı: {message}', { message: err.message })} ${failAdvice(name, head, err)}`.trim(), true);
   } finally { busy(false); }
 }
 
 async function openFile(file, handle = null) {
+  if (EXT.viewerOpen) return EXT.viewerOpen(file, openByType);
   const buf = await file.arrayBuffer();
   EXT.filePlatform?.opened?.({ name: file.name, data: buf, handle, file }); // pwa-dosya (yalnız web): tutamak + rızalı son dosya kopyası
   if (handle && EXT.fileTabs && await EXT.fileTabs.activateHandle(handle)) { EXT.filePlatform?.notOpened?.(); return; } // Ü5.7: aynı dosya zaten bir sekmede
@@ -568,14 +616,16 @@ async function openFile(file, handle = null) {
 
 /** Uzantıya göre yönlendirme: DWG/DXF aç, PDF/CSV içe aktar, LSP yükle, SCR çalıştır */
 async function openAny(name, buffer, path = null) {
+  if (EXT.viewerOpen) return EXT.viewerOpen({ name, buffer }, openByType);
   const work = openByType(name, buffer, path);
-  return /\.(dwg|dxf|vcad|lsp|scr|dcl)$/i.test(name) ? work : holdTabs(work); // Ü5.9: içe aktarma sürerken sekme değişmez
+  return /\.(dwg|dxf|dwt|vcad|lsp|scr|dcl|bak|sv\$)$/i.test(name) ? work : holdTabs(work); // Ü5.9: içe aktarma sürerken sekme değişmez
 }
 async function openByType(name, buffer, path = null) {
   name = nfc(name); // macOS dosya seçici / sürükle-bırak adları NFD (ayrışık) gelir: görüntü, karşılaştırma ve uzantı için NFC
   const ext = extOf(name); // büyük/küçük harf duyarsız (.DXF = .dxf)
   if (ext === 'dwg' || ext === 'dxf') return openBuffer(name, buffer, path);
-  if (ext === 'vcad') return openVcad(name, buffer, path);
+  if (ext === 'vcad') return inOpenQueue(() => openVcad(name, buffer, path));
+  if (ext === 'dwt' && EXT.templates) return EXT.templates.openFile(name, buffer); // şablon: yeni çizim (src/ext/templates.js)
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return attachImage(name, buffer, ext);
   const text = () => normalizeEol(decodeText(buffer)); // \r\n, \n ve tek \r (eski Mac) satır sonları
   // Ü0 Y-3: .lsp / .scr onaysız çalışmaz (SECURELOAD + LISPTRUST; src/lispguard.js, src/ext/pluginhost.js lispOpenGuard)
@@ -585,7 +635,8 @@ async function openByType(name, buffer, path = null) {
   if (ext === 'csv' || ext === 'txt') return importCoords(name, text());
   if (EXT.fileImporters?.[ext]) return EXT.fileImporters[ext](name, buffer, { path, ensureDrawing, busy }); // d2/pdfimport2
   if (ext === 'pdf') return importPdfFile(name, buffer);
-  toast(t('Desteklenmeyen dosya: {name}', { name }), true);
+  const advice = unsupportedAdvice(name, fileHead(buffer)); // .bak, .sv$, .dwt …
+  toast(t('Desteklenmeyen dosya: {name}. Açılabilen türler: DWG, DXF, VCAD, PDF, PNG, JPG, CSV, TXT, LSP, SCR.', { name }) + (advice ? ` ${advice}` : ''), true);
 }
 function decodeText(buffer) {
   const u8 = new Uint8Array(buffer);
@@ -656,33 +707,62 @@ async function openDialog() {
 }
 $('#fileInput').addEventListener('change', async (e) => { const fs = [...e.target.files]; e.target.value = ''; for (const f of EXT.fileTabs ? fs : fs.slice(0, 1)) await openFile(f); });
 $('#emptyOpen').onclick = $('#emptyOpen2').onclick = () => openDialog();
-$('#emptyNew').onclick = () => newDrawing();
+$('#emptyNew').onclick = () => (EXT.templates ? editor.run('QNEW') : newDrawing()); // varsayılan şablon (src/ext/templates.js)
 
-function newDrawing() {
-  if (EXT.fileTabs && !EXT.fileTabs.enterNew()) return; // Ü5.9: yeni sekme (boş başlangıç belgesi varsa o kullanılır)
+/** tpl: şablon içeriği {db} | {native} (src/templates.js); yoksa boş metrik çizim. Çizim şablon dosyasına bağlanmaz. keep: açık pano projesi yeni çizime geçer. @returns {boolean} */
+function newDrawing(tpl = null, keep = false) {
+  if (EXT.fileTabs && !EXT.fileTabs.enterNew(keep)) return false; // Ü5.9: yeni sekme (boş başlangıç belgesi varsa o kullanılır)
   const name = EXT.fileTabs?.newName() ?? t('Yeni çizim.dxf');
-  doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
+  try {
+  if (tpl?.native) { doc.loadNative(tpl.native, name); editor.setUcs(tpl.native.ucs || null); if (EXT.fileTabs?.active?.carried) { /* çizimsiz girilen panolar tek kopyadır: şablonunkiler onları ezmez */ } else if (tpl.native.panels?.list?.length) setPanelProject(tpl.native.panels); else if (tpl.native.panel) setPanelProject({ list: [tpl.native.panel], cur: 0 }); }
+  else doc.load(tpl?.db || { layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
+  } catch (err) { EXT.fileTabs?.openFailed(); throw err; } // yarım yüklenen şablon sekmesi açık kalmaz
+  followUiLang(doc, tpl?.native);
+  if (tpl) { doc._dwgSrc = doc._dwgInplace = null; doc.uid = newUid(); doc._tplDxf = doc._srcDxf?.text || null; doc.dirty = false; if (doc._srcDxf?.acadver < 'AC1018') doc._srcDxf = doc._srcSnap = null; } // şablonun yerine kaydedilmez, kimliğini paylaşmaz; DXF 2000 şablonu yeni çizimi 2000 sürümünde tutmaz
+  adoptCurrent(editor, doc, tpl?.native ? tpl.native.current ?? doc._srcHdr : tpl ? doc.header : null);
   saver.markNew(); // adı kullanıcı vermedi: ilk kayıtta sorulur (sekmelerde "Yeni çizim (2)" de)
   app.fileName = name; app.filePath = null; app.savePath = null;
+  app.version = '';
   renderer.view = { cx: 0, cy: 0, s: 1 };
-  renderer.zoomBox([0, 0, 420, 297]);
+  if (tpl && doc.items.size) renderer.zoomExtents(); else renderer.zoomBox(tpl?.view || [0, 0, 420, 297]);
   $('#empty').classList.add('hidden');
   renderLayers(); renderProps(); updateStatus(); updateTitle();
+  return true;
 }
 
 // Sürükle-bırak
 const wrap = $('#canvasWrap');
 ['dragenter', 'dragover'].forEach((ev) => wrap.addEventListener(ev, (e) => { e.preventDefault(); wrap.classList.add('dragover'); }));
 ['dragleave', 'drop'].forEach((ev) => wrap.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'dragleave' && wrap.contains(e.relatedTarget)) return; wrap.classList.remove('dragover'); }));
-wrap.addEventListener('drop', async (e) => {
+const onDropFiles = async (e) => {
   // Ü5.7: dosya tutamağı (Chromium) bırakma olayı içinde istenir → Kaydet aynı dosyaya yazabilir; yoksa düz File
   const items = [...(e.dataTransfer.items || [])].filter((i) => i.kind === 'file'), files = [...e.dataTransfer.files];
   const got = !desktop && items.length && items[0].getAsFileSystemHandle ? items.map((i) => ({ f: i.getAsFile(), h: i.getAsFileSystemHandle().catch(() => null) })) : files.map((f) => ({ f, h: null }));
-  for (const { f, h } of got) { const fh = await h; if (f && fh?.kind !== 'directory') await openFile(f, fh || null); }
+  await dropFiles(got);
+};
+const dropFiles = createDropQueue({
+  idle: () => editor.idle(), target: () => doc,
+  waiting: (n) => toast(tn('{n} dosya sırada — önce yerleştirmeyi bitirin.', n)),
+  stopped: () => toast(t('Başka çizime geçildi; içe aktarma durduruldu.'), true),
+  async handle({ f, h }) {
+    const fh = await h, pic = f && fh?.kind !== 'directory' ? app.dropImage?.(f) : null; // r6: resim → başvuru / gömme penceresi
+    const r = !pic && desktop?.openDropped ? await desktop.openDropped(f).catch(() => null) : null; // masaüstü: diskteki yoluyla açılır → Ctrl+S aynı dosyaya
+    if (pic) await pic.catch((err) => toast(t('Dosya açılamadı: {message}', { message: `${f.name} — ${err.message}` }), true));
+    else if (r?.error) toast(t('Dosya açılamadı: {message}', { message: `${r.name} — ${r.error}` }), true);
+    else if (r) await openAny(r.name, r.data, r.path);
+    else if (f && fh?.kind !== 'directory') await openFile(f, fh || null).catch((err) => toast(t('Dosya açılamadı: {message}', { message: `${f.name} — ${err.message}` }), true));
+  },
+});
+wrap.addEventListener('drop', onDropFiles);
+// Tuvalin dışına (şerit, sekme çubuğu, paletler) bırakılan dosya da açılır; kendi bırakma alanı olan paletler ve pencereler etkilenmez
+for (const ev of ['dragenter', 'dragover', 'drop']) document.addEventListener(ev, (e) => {
+  if (e.defaultPrevented || !e.dataTransfer?.types?.includes('Files') || e.target?.closest?.('dialog, input[type=file]')) return;
+  e.preventDefault();
+  if (ev === 'drop') onDropFiles(e);
 });
 
 // ?file=https://... ile uzak dosya açma (CORS izin veriyorsa)
-const qFile = new URLSearchParams(location.search).get('file');
+const qFile = import.meta.env.VOLTCAD_VIEWER ? null : new URLSearchParams(location.search).get('file');
 if (qFile && /^https:\/\//i.test(qFile)) {
   busy(true, t('Dosya indiriliyor…'));
   fetch(qFile).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
@@ -708,6 +788,7 @@ async function platformSave(opts) {
   catch (err) { console.error(err); toast(t('Dosya kaydedilemedi: {msg}', { msg: err.message }), true); return null; }
 }
 function downloadRaw(name, data, type) {
+  if (EXT.viewerOpen) return;
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   const a = h('a', { href: URL.createObjectURL(blob), download: safeFileName(name) }); // her işletim sisteminde geçerli ad
   document.body.append(a); a.click(); a.remove();
@@ -716,10 +797,11 @@ function downloadRaw(name, data, type) {
 async function saveBlob(name, data, type, filters) {
   if (desktop) {
     const bytes = typeof data === 'string' ? data : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
-    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: EXT.fileTabs?.pathsElsewhere() }); // Ü2.8: .bak
+    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: EXT.fileTabs?.pathsElsewhere(), ...(doc._damaged && app.filePath ? { keep: app.filePath } : {}) }); // Ü2.8: .bak
     if (p) toast(t('Kaydedildi: {path}', { path: p }));
     return p;
   }
+  if (EXT.viewerOpen) return null;
   if (EXT.filePlatform?.save) { const r = await platformSave({ name, data, type, filters }); return r ? r.name : null; } // pwa-dosya
   download(name, data, type);
   return name;
@@ -730,7 +812,7 @@ const saver = createSaver({ get doc() { return doc; }, app, desktop, EXT, h, ope
   updateTitle: () => updateTitle(), pushRecent: (p) => pushRecent(p),
   hold: (work) => holdTabs(work, { hard: true }), // kayıt sürerken sekme değişmez (yarıda kalan kayıt başka çizimin yolunu / durumunu yazmasın)
   saved: (o) => EXT.fileTabs?.saved?.(o) });
-const saveDxf = (saveAs = false, format = null) => saver.save({ saveAs, format });
+const saveDxf = (saveAs = false, format = null) => EXT.viewerOpen ? Promise.resolve(false) : saver.save({ saveAs, format });
 async function exportSvgFile() {
   const svg = exportSvg(doc, { darkBg: renderer.darkBg });
   if (desktop) { const p = await desktop.saveFile({ defaultName: baseName() + '.svg', data: svg, filters: [{ name: 'SVG', extensions: ['svg'] }] }); if (p) toast(t('Kaydedildi: {path}', { path: p })); }
@@ -746,9 +828,12 @@ async function exportPng(currentView) {
   else download(baseName() + '.png', blob);
 }
 function printDrawing() {
-  if (!doc.items.size) { toast(t('Yazdırılacak çizim yok'), true); return; }
+  if (!doc.items.size) { toast(nothingToPlot(), true); return; }
   const c = renderImage(renderer, { maxPx: 5000, darkBg: false });
-  if (desktop?.printImage) { desktop.printImage(c.toDataURL('image/png'), baseName()); return; }
+  if (desktop?.printImage) {
+    desktop.printImage(c.toDataURL('image/png'), baseName()).then((r) => toast(r?.canceled ? t('Yazdırma iptal edildi') : t('Yazıcıya gönderildi')), (err) => toast(t('Yazdırma başarısız: {msg}', { msg: err?.message || err }), true));
+    return;
+  }
   if (!printCanvas(c, baseName())) toast(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);
 }
 
@@ -757,7 +842,8 @@ function updateStatus() {
   const n = editor.sel.size;
   $('#stSel').textContent = n ? t('{n} seçili', { n }) : t('{n} nesne', { n: doc.items.size.toLocaleString(numLocale()) });
   $('#stFile').textContent = (app.fileName || '') + (doc.dirty ? ' •' : '');
-  btnUndo.disabled = !doc.undoStack.length; btnRedo.disabled = !doc.redoStack.length;
+  btnUndo.disabled = !editor.doc.undoStack.length; btnRedo.disabled = !editor.doc.redoStack.length; // etkin alanın yığını (pafta ya da model)
+  app.onStatus?.(); // r6-pafta: pencere ölçeği ve kilidi
 }
 function updateTitle() {
   if (typeof renderLayoutTabs === 'function' && layoutBar && layoutBar.classList.contains('hidden') === !!app.fileName) renderLayoutTabs();
@@ -777,9 +863,11 @@ function refreshAll() {
   for (const b of document.querySelectorAll('.tab-body:not(.hidden)')) { try { renderTab(b.id.replace(/^tab-/, '')); } catch (err) { console.warn('Palet çizimi', b.id, err); } }
   updateTitle(); renderer._full = true; renderer.request();
 }
+let shownLayouts = null;
 onDoc((kind) => {
   if (kind === 'change') {
     for (const id of [...editor.sel]) if (!doc.items.has(id)) editor.sel.delete(id);
+    if (doc.layouts !== shownLayouts) { shownLayouts = doc.layouts; layoutsChanged(); } // r6-pafta: liste başka eşten ya da geri almayla değişti
     renderer.request(); updateTitle(); renderLayerCounts(); renderProps();
     if (!$('#tab-symbols').classList.contains('hidden')) onSlChange?.();
   }
@@ -801,7 +889,7 @@ function askText({ title, text, height, rotation }) {
     ta.value = text || '';
     const hi = h('input', { type: 'number', step: 'any', min: '0', value: String(height) });
     const ro = h('input', { type: 'number', step: 'any', value: String(rotation || 0) });
-    const ok = () => { resolve({ text: ta.value.replace(/\s+$/, ''), height: +hi.value || height, rotation: +ro.value || 0 }); close(); };
+    const ok = () => { resolve({ text: ta.value.replace(/\s+$/, ''), height: +hi.value || height, rotation: sayi(ro.value) ?? (rotation || 0) }); close(); };
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); ok(); } });
     f.append(h('h2', {}, title), ta,
       h('div', { class: 'row' }, h('label', {}, t('Yükseklik'), hi), h('label', {}, t('Açı (°)'), ro)),
@@ -820,39 +908,49 @@ function askName(title, value) {
 
 function askHatch({ scale }) {
   return openDlg((f, resolve, close) => {
-    const pat = h('select', {}, ...Object.entries(HATCH_PATTERNS).map(([k, v]) => h('option', { value: k, selected: k === (app.hatchPattern || 'ANSI31') }, v.label)));
+    const pat = h('select', {}, ...Object.entries(HATCH_PATTERNS).map(([k, v]) => h('option', { value: k, selected: k === (app.hatchPattern || 'ANSI31') }, t(v.label))));
     const sc = h('input', { type: 'number', step: 'any', min: '0', value: String(scale) });
     const an = h('input', { type: 'number', step: 'any', value: '0' });
     const ok = () => { app.hatchPattern = pat.value; resolve({ pattern: pat.value, scale: +sc.value || scale, angle: +an.value || 0 }); close(); };
     f.append(h('h2', {}, t('Tarama')), h('label', {}, t('Desen'), pat), h('div', { class: 'row' }, h('label', {}, t('Ölçek (çizgi aralığı = 3,175 × ölçek)'), sc), h('label', {}, t('Açı (°)'), an)),
-      h('p', { class: 'muted' }, t('DXF kaydında desen çizgileri LINE, dolu tarama SOLID üçgenleri olarak yazılır (R12 biçiminde HATCH nesnesi yoktur).')),
+      h('p', { class: 'muted' }, t('Tarama, DXF 2004 kaydında HATCH nesnesi olarak yazılır. Yalnız DXF R12 kaydında çizgilere ve dolu üçgenlere dönüşür.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tara'))));
   });
 }
 
 // ---------- VoltCAD projesi (.vcad) ----------
-function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() }); }
-function vcadJson() { return JSON.stringify(vcadData()); }
+function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.modelUcs(), view: packView(doc, null, renderer), current: vcadCurrent(editor), app: 'VoltCAD', saved: new Date().toISOString() }); }
 async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
-  const disk = saver.readDisk(path, buffer);
+  const disk = saver.readDisk(path, buffer), head = fileHead(buffer); // işçiye aktarılmadan önce
   try {
-    const pack = decodeVcad(isZip(buffer) ? buffer : decodeText(buffer)), o = pack.obj;
+    busy(true, t('Yükleniyor…'));
+    const calm = offerCancel(cancelParse);
+    let pack;
+    try { pack = (await requestParse(name, buffer, 0, true)).pack; } finally { calm(); busy(false); }
+    const o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
-    const fromVer = vcadVersionOf(o);
+    const fromVer = pack.fromVer;
+    if (EXT.fileTabs?.startTyped()) newDrawing(); // çizimsiz girilen panolar kendi sekmesine
     await EXT.fileTabs?.enter({ name, path });
     editor.cancel(true); editor.sel.clear();
-    doc.loadNative(o, name);
+    doc.loadNative(o, name, { migrated: true });
     saver.adoptDisk(disk);
-    editor.setUcs(o.ucs || null);
-    if (o.panels?.list?.length) setPanelProject(o.panels); else if (o.panel) setPanelProject({ list: [o.panel], cur: 0 });
+    editor.setUcs(o.ucs || null); adoptCurrent(editor, doc, o.current ?? doc._srcHdr);
+    if (o.panels?.list?.length) setPanelProject(o.panels); else setPanelProject({ list: [o.panel || newPanel()], cur: 0 }); // projesiz dosyada önceki çizimin panoları kalmaz
     app.fileName = name; app.filePath = path; app.savePath = null; pushRecent(path);
     $('#empty').classList.add('hidden');
-    if (o.view) { renderer.view = o.view; renderer.request(); } else renderer.zoomExtents();
+    applyView(renderer, o.view); // r6-pafta: model görünümü ve VPORTS bölmeleri
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne', { name, n: doc.items.size }) + (fromVer < VCAD_VERSION ? t(' (.vcad v{fromVer} → v{VCAD_VERSION} yükseltildi; kaydedince yeni sürümde yazılır)', { fromVer, VCAD_VERSION }) : ''));
-    if (pack.warnings.length) toast(pack.warnings.join(' · '), true);
-  } catch (err) { EXT.fileTabs?.openFailed(); toast(t('Proje açılamadı: {msg}', { msg: err.message }), true); }
+    if (pack.warnings.length) toast(pack.warnings.map(unpackMessage).join(' · '), true);
+    if (pack.damage) EXT.vcadDamaged?.(doc, pack.damage);
+    return true;
+  } catch (err) {
+    EXT.fileTabs?.openFailed();
+    if (err.cancelled) toast(t('Açılıştan vazgeçildi'));
+    else toast(`${t('Proje açılamadı: {msg}', { msg: err.message })} ${failAdvice(name, head, err)}`.trim(), true);
+  }
 }
 
 // ---------- Resim / taranmış PDF altlık ----------
@@ -864,7 +962,7 @@ async function imageDialog() {
 async function attachImage(name, buffer, ext) {
   ensureDrawing();
   const target = doc; // Ü5.9: dönüştürürken başka çizim açılabilir
-  let src, w, hh, pxWorld = null;
+  let src, w, hh, pxWorld = null, cut = ext === 'pdf' && pdfCut(buffer); // r6: sonu eksik dosya
   const unitMm = unitToMeter(doc.units) * 1000;
   if (ext === 'pdf') {
     const opt = await openDlg((f, resolve, close) => {
@@ -896,17 +994,19 @@ async function attachImage(name, buffer, ext) {
   } else {
     const blob = new Blob([buffer], { type: ext === 'jpg' ? 'image/jpeg' : 'image/' + ext });
     src = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
-    const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
-    w = img.naturalWidth; hh = img.naturalHeight;
+    const img = new Image();
+    if (!(await new Promise((res) => { img.onload = () => res(true); img.onerror = () => res(false); img.src = src; }))) { toast(t('{name} açılamadı: resim dosyası bozuk ya da eksik.', { name }), true); return; }
+    w = img.naturalWidth; hh = img.naturalHeight; cut = imageCut(new Uint8Array(buffer));
   }
   if (doc !== target) { toast(t('Başka çizime geçildi; içe aktarma durduruldu.'), true); return; }
   app.pendingImage = { src, w, h: hh, name, pxWorld };
   if (!doc.layers.has('ALTLIK')) { doc.addLayer('ALTLIK', '#808080'); renderLayers(); }
   editor.currentLayer = 'ALTLIK';
   editor.run('imageplace');
-  toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }));
+  const cutNote = ' — ' + t('Dosyanın sonu eksik (yarım kopyalanmış olabilir): resmin bir bölümü boş görünebilir.');
+  toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) + (cut ? cutNote : '') : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }) + (cut ? cutNote : ''), cut);
 }
-app.imageDialog = imageDialog;
+app.imageDialog = imageDialog; app.attachImage = attachImage; app.ensureDrawing = ensureDrawing; // r6
 app.drawOrder = (where) => { if (!editor.sel.size) { toast(t('Önce nesne seçin'), true); return; } doc.reorder([...editor.sel], where); toast(where === 'back' ? t('En alta gönderildi') : t('En üste getirildi')); };
 
 // ---------- Aydınlatma (lümen yöntemi) ----------
@@ -917,10 +1017,10 @@ app.lightDialog = (ring) => {
   let res = null;
   openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' });
-    const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
+    const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; upd(); } });
     const preset = h('select', { onchange: (e) => { const v = +e.target.value; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v]) => h('option', { value: String(v), selected: v === st.E }, v ? `${l} — ${v} lx` : l)));
     const eIn = inp('E');
-    const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, SYMBOLS.find((s) => s.name === n)?.label || n)));
+    const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, symText(n))));
     const g = h('div', { class: 'prop-grid' });
     const add = (l, el) => g.append(h('label', {}, l), el);
     add(t('Mahal türü'), preset); add(t('Hedef Ē [lx]'), eIn);
@@ -932,14 +1032,16 @@ app.lightDialog = (ring) => {
     function upd() {
       try { localStorage.setItem('voltcad.light', JSON.stringify(st)); } catch { /* yok say */ }
       res = lumenCalc({ ring, toM, ...st });
+      if (res.errors.length) { out.replaceChildren(...res.errors.map((x) => h('div', { class: 'bad' }, `⚠ ${x}`)), h('div', { class: 'muted' }, t('Hesap yapılamadı — armatür yerleştirilemez.'))); return; }
       out.replaceChildren(
         h('div', {}, t('A = {A} m²   ({Lm} × {Wm} m dış ölçü)   hm = {hm} m   k = {k}', { A: fmt(res.A, 2), Lm: fmt(res.Lm, 2), Wm: fmt(res.Wm, 2), hm: fmt(res.hm, 2), k: fmt(res.k, 2) })),
         h('div', {}, `N = E·A/(Φ·UF·MF) = ${fmt(res.Nreq, 2)} → `, h('b', {}, t('{N} armatür', { N: res.N })), t('   yerleşim {nx}×{ny} → {n} adet', { nx: res.nx, ny: res.ny, n: res.n })),
         h('div', {}, 'Ē = ', h('span', { class: res.Eavg >= st.E ? 'ok' : 'bad' }, `${fmt(res.Eavg, 0)} lx`), t('   aralık {sxm} × {sym} m (aralık/hm = {max})', { sxm: fmt(res.sxm, 2), sym: fmt(res.sym, 2), max: fmt(Math.max(res.sxm, res.sym) / res.hm, 2) })),
-        h('div', {}, t('Toplam güç {Ptot} W   {wpm2} W/m²   {wpm2_100lx} W/m²/100 lx', { Ptot: fmt(res.Ptot, 0), wpm2: fmt(res.wpm2, 2), wpm2_100lx: fmt(res.wpm2_100lx, 2) })));
+        h('div', {}, t('Toplam güç {Ptot} W   {wpm2} W/m²   {wpm2_100lx} W/m²/100 lx', { Ptot: res.Ptot == null ? '—' : fmt(res.Ptot, 0), wpm2: res.wpm2 == null ? '—' : fmt(res.wpm2, 2), wpm2_100lx: res.wpm2_100lx == null ? '—' : fmt(res.wpm2_100lx, 2) })));
     }
     const place = () => {
-      if (!res?.points.length) return;
+      if (!res?.points.length) { toast(res?.errors?.[0] || t('Hesap yapılamadı — armatür yerleştirilemez.'), true); return; }
+      if (!(st.size > 0)) { toast(t('Sembol boyu > 0 olmalı'), true); return; }
       ensureSymbolBlock(doc, st.sym);
       const L = 'E-AYDINLATMA';
       if (!doc.layers.has(L)) doc.addLayer(L, '#ffff00');
@@ -950,13 +1052,13 @@ app.lightDialog = (ring) => {
       const th = 0.18 / toM;
       const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
       ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1,
-        text: [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${fo(st.P, 0)} W  UF=${st.UF} MF=${st.MF}`, `${fo(res.wpm2, 1)} W/m²`].join('\\P') });
+        text: [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P') });
       doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
       renderLayers();
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));
       resolve(true); close();
     };
-    f.append(h('h2', {}, t('Aydınlatma hesabı (lümen yöntemi)')), g, out,
+    f.append(h('h2', {}, t('Aydınlatma hesabı (lümen yöntemi)')), ring.warn ? h('p', { class: 'bad' }, ring.warn) : '', g, out,
       h('p', { class: 'note' }, t('UF; armatürün fotometrik verisi, oda indeksi (k) ve tavan/duvar/zemin yansıtmalarına göre üretici UF tablosundan alınmalıdır. Hedef değerler tipiktir; TS EN 12464-1 ve proje şartnamesiyle doğrulayın. Yöntem ortalama aydınlık düzeyi verir; düzgünlük ve kamaşma (UGR) için fotometrik hesap (ör. DIALux/Relux) gerekir.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')), h('button', { class: 'btn primary', type: 'button', onclick: place }, t('Armatürleri yerleştir'))));
     upd();
@@ -970,7 +1072,7 @@ app.inLayout = false;
 function layoutLimits(L, pd) {
   let b = pd.extents(false);
   const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
-  for (const vp of L.viewports) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
+  for (const vp of L.viewports) if (vp.viewportCenter) add(vp.viewportCenter.x - vp.width / 2, vp.viewportCenter.y - vp.height / 2, vp.viewportCenter.x + vp.width / 2, vp.viewportCenter.y + vp.height / 2);
   if (L.min && L.max && L.max.x > L.min.x && L.max.y > L.min.y) {
     const lim = [L.min.x, L.min.y, L.max.x, L.max.y];
     // sınırlar içeriği kapsıyorsa kâğıt olarak sınırları kullan
@@ -978,67 +1080,70 @@ function layoutLimits(L, pd) {
   }
   return b || [0, 0, 420, 297];
 }
+if (EXT.viewerOpen) app.layoutLimits = layoutLimits;
 function setLayout(i) {
+  app.leaveMspace?.(); // r6-pafta: etkin pencere görünümü kaydedilir
+  if (doc.layouts[i] || i < 0) leaveSpace(app, renderer); // r6-pafta: her alan görünümünü korur
   editor.cancel(true); // Ü1.1: etkin komut, alan değişmeden önce kendi alanında biter (PLINE Esc'i parçaları paftaya yazmasın)
-  if (i < 0) { app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; }
+  if (i < 0) { if (app.inLayout) editor.sel.clear(); app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; } // r6: pafta nesnelerinin seçimi modele taşınmaz
   else {
     const L = doc.layouts[i];
     const pd = doc.paperDoc(L);
-    if (!pd._voltSub) { pd._voltSub = true; const owner = doc; pd.on((k) => { if (k === 'change') { owner.dirty = true; if (owner !== doc) return; for (const id of [...editor.sel]) if (!pd.items.has(id)) editor.sel.delete(id); renderer.request(); updateTitle(); renderProps(); } }); }
+    if (!pd._voltSub) { pd._voltSub = true; const owner = doc; pd.on((k) => { if (k === 'change') { owner.dirty = true; if (owner !== doc) return; syncTitleScale(L); if (editor.doc === pd) for (const id of [...editor.sel]) if (!pd.items.has(id)) editor.sel.delete(id); renderer.request(); updateTitle(); renderProps(); } }); }
     app.inLayout = true; app.layoutIndex = i;
-    renderer.layout = { name: L.name, paperDoc: pd, viewports: L.viewports, limits: layoutLimits(L, pd) };
+    renderer.layout = { L, name: L.name, paperDoc: pd, get viewports() { return L.viewports; }, limits: layoutLimits(L, pd) };
+    titleScales.set(L, scaleText(L.viewports, unitMmModel()));
     editor.sel.clear();
   }
+  editor.restoreUcs(); // r6: her alanın kendi UCS'si
   renderLayoutTabs();
-  renderer.zoomExtents();
-  app.prompt(app.inLayout ? t('Pafta: {name} — {n} pencere (MV: yeni pencere, pencereye çift tık: ölçek/merkez)', { name: doc.layouts[i].name, n: doc.layouts[i].viewports.length }) : t('Komut:'));
+  if (!recallView(renderer)) renderer.zoomExtents();
+  app.prompt(app.inLayout ? t('Pafta: {name} — {n} pencere (MV: yeni pencere; pencerenin içine çift tık: modeli düzenle, kenarına çift tık: ölçek)', { name: doc.layouts[i].name, n: doc.layouts[i].viewports.length }) : t('Komut:'));
   renderProps(); updateStatus();
 }
 function renderLayoutTabs() {
   const ls = doc.layouts || [];
   layoutBar.classList.toggle('hidden', !app.fileName);
-  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!app.inLayout ? ' active' : ''), onclick: () => setLayout(-1) }, t('Model')),
-    ...ls.map((L, i) => h('button', { class: 'ltab' + (app.inLayout && app.layoutIndex === i ? ' active' : ''), title: `${L.viewports.length} pencere`, onclick: () => setLayout(i) }, L.name)),
+  const on = !!renderer.layout;
+  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!on ? ' active' : ''), 'data-i': -1, onclick: () => { if (renderer.layout) setLayout(-1); } }, t('Model')),
+    ...ls.map((L, i) => h('button', { class: 'ltab' + (on && app.layoutIndex === i ? ' active' : ''), 'data-i': i, draggable: 'true', title: tn('{n} pencere', L.viewports.length), onclick: () => { if (renderer.layout?.L === L) app.leaveMspace?.(); else setLayout(i); } }, L.name)),
     h('button', { class: 'ltab', title: t('Yeni pafta (LAYOUTNEW)'), onclick: () => app.layoutNew() }, '+'));
 }
-onDoc((k, info) => { if (k === 'load' && !info?.switch) { renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
+/** Pafta listesi değişti (ad, sıra, silme, geri alma): etkin pafta izlenir, artık yoksa Model'e geçilir */
+function layoutsChanged() {
+  const cur = renderer.layout?.L, ls = doc.layouts || [];
+  let i = cur ? ls.indexOf(cur) : -1;
+  if (cur && i < 0) { i = findLayout(ls, cur.name); setLayout(i); return; }
+  if (cur) { app.layoutIndex = i; renderer.layout.name = cur.name; }
+  renderLayoutTabs();
+}
+onDoc((k, info) => { if (k === 'load' && !info?.switch) { const lay = app.inLayout; renderer.layout = renderer.maxView = null; app.mspace = null; app.vpMaxed = null; app.inLayout = false; app.layoutIndex = -1; if (lay) editor.restoreUcs(); renderLayoutTabs(); } });
 
 // ---------- PUBLISH: tüm paftalar tek PDF ----------
-function paperFor(w, h) {
-  const land = w >= h;
-  const [W, H] = land ? [Math.max(w, h), Math.min(w, h)] : [Math.min(w, h), Math.max(w, h)];
-  for (const k of ['A4', 'A3', 'A2', 'A1', 'A0']) { const [a, b] = PAPERS[k]; if (a >= Math.max(W, H) - 0.5 && b >= Math.min(W, H) - 0.5) return { paper: k, landscape: land }; }
-  return { paper: 'A0', landscape: land };
-}
 async function publishLayouts() {
   const ls = doc.layouts || [];
   if (!ls.length) { toast(t('Çizimde pafta (layout) yok — model için Ctrl+P kullanın'), true); return; }
   busy(true, t('{length} pafta PDF\'e aktarılıyor…', { length: ls.length }));
   try {
-    const pages = ls.map((L) => {
-      const pd = doc.paperDoc(L);
-      const lim = layoutLimits(L, pd);
-      const pf = paperFor(lim[2] - lim[0], lim[3] - lim[1]);
-      const unitMm = unitToMeter(doc.units) * 1000;
-      const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
-      return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
-    });
+    const pages = ls.map((L) => layoutPage(doc, L, { base: { mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw } })); // PAGESETUP varsa o
     const bytes = await plotPdfMulti(pages, baseName());
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
     toast(t('{length} sayfalık PDF hazır', { length: ls.length }));
   } catch (err) { console.error(err); toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
 app.publish = publishLayouts;
-app.setLayout = (i) => setLayout(i); app.renderLayoutTabs = () => renderLayoutTabs(); // eklentiler (RAPORLAR: rapor paftaları)
+app.setLayout = (i) => setLayout(i); app.renderLayoutTabs = () => layoutsChanged(); // eklentiler (RAPORLAR: rapor paftaları)
 
 // ---------- DIMSTYLE ----------
 app.dimStyleDialog = () => openDlg((f, resolve, close) => {
   const s = { txt: 0, asz: 0, prec: doc.units === 4 ? 0 : 2, aprec: 0, dsep: ',', tick: false, lfac: 1, suffix: '', ...(app.dimStyle || {}) };
-  const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(s[k] ?? ''), ...a, oninput: (e) => { s[k] = +e.target.value; } });
+  const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(s[k] ?? ''), ...a, oninput: (e) => { s[k] = sayi(e.target.value) ?? ''; } });
   const dsep = h('select', { onchange: (e) => { s.dsep = e.target.value; } }, h('option', { value: ',', selected: s.dsep === ',' }, t('Virgül (12,5)')), h('option', { value: '.', selected: s.dsep === '.' }, t('Nokta (12.5)')));
   const tick = h('input', { type: 'checkbox', checked: s.tick, onchange: (e) => { s.tick = e.target.checked; } });
   const suf = h('input', { value: s.suffix, placeholder: t('örn. " mm" veya " m"'), oninput: (e) => { s.suffix = e.target.value; } });
   const save = (applyAll) => {
+    const bos = [['prec', t('Ondalık hane (doğrusal)')], ['aprec', t('Ondalık hane (açısal)')], ['lfac', t('Ölçek katsayısı (DIMLFAC)')]].filter(([k]) => sayi(s[k]) == null).map(([, l]) => l);
+    if (bos.length) { toast(t('Değer girilmedi: {alanlar}', { alanlar: bos.join(', ') }), true); return; }
     app.dimStyle = { ...s, txt: s.txt > 0 ? s.txt : 0, asz: s.asz > 0 ? s.asz : 0 };
     savePrefs();
     if (applyAll) {
@@ -1058,48 +1163,6 @@ app.dimStyleDialog = () => openDlg((f, resolve, close) => {
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
       h('button', { class: 'btn', type: 'button', onclick: () => save(true) }, t('Kaydet + mevcut ölçülere uygula')), h('button', { class: 'btn primary', type: 'button', onclick: () => save(false) }, t('Kaydet'))));
 });
-
-// ---------- TABLE ----------
-app.tableDialog = () => openDlg((f, resolve, close) => {
-  const rows = h('input', { type: 'number', min: '1', step: '1', value: '4' }), cols = h('input', { type: 'number', min: '1', step: '1', value: '3' });
-  const th = editor.defaultTextHeight();
-  const tH = h('input', { type: 'number', step: 'any', value: String(+(app.textHeight || th).toPrecision(3)) });
-  const cw = h('input', { type: 'number', step: 'any', value: String(+((app.textHeight || th) * 12).toPrecision(3)) });
-  const data = h('textarea', { rows: 6, placeholder: t('Excel\'den kopyalayıp yapıştırın (sekme veya ; ile ayrılmış). Boş bırakılırsa satır × sütun boş tablo.') });
-  const go = () => {
-    const txt = data.value.replace(/\r\n?/g, '\n').trim(); // Excel (macOS) panosu tek \r kullanabilir
-    let grid = txt ? txt.split('\n').map((l) => l.split(/\t|;/)) : Array.from({ length: Math.max(1, +rows.value) }, () => Array(Math.max(1, +cols.value)).fill(''));
-    const nc = Math.max(...grid.map((r) => r.length));
-    grid = grid.map((r) => [...r, ...Array(nc - r.length).fill('')]);
-    resolve(true); close();
-    app.pendingTable = { grid, h: +tH.value || th, w: +cw.value || th * 12 };
-    editor.run('tableplace');
-  };
-  f.append(h('h2', {}, t('Tablo')), h('div', { class: 'row' }, h('label', {}, t('Satır'), rows), h('label', {}, t('Sütun'), cols)),
-    h('div', { class: 'row' }, h('label', {}, t('Yazı yüksekliği'), tH), h('label', {}, t('Sütun genişliği (en az)'), cw)), data,
-    h('p', { class: 'muted' }, t('Sütun genişlikleri içeriğe göre büyütülür; ilk satır başlık kabul edilir. Tablo blok olarak eklenir (düzenlemek için X ile parçalayın).')),
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: go }, t('Yerleştir'))));
-});
-app.placeTable = (p) => {
-  const T = app.pendingTable; if (!T) return;
-  const { grid, h: th } = T;
-  const nc = grid[0].length;
-  const widths = Array.from({ length: nc }, (_, j) => Math.max(T.w * 0.5, ...grid.map((r) => textWidthApprox(r[j], th) + th * 1.2)));
-  const rh = th * 2;
-  const ents = [];
-  const L = (x1, y1, x2, y2) => ents.push({ type: 'LINE', layer: '0', colorIndex: 0, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
-  const W = widths.reduce((s, v) => s + v, 0), H = rh * grid.length;
-  for (let i = 0; i <= grid.length; i++) L(0, -i * rh, W, -i * rh);
-  let x = 0; for (let j = 0; j <= nc; j++) { L(x, 0, x, -H); if (j < nc) x += widths[j]; }
-  L(0, -rh + rh * 0.06, W, -rh + rh * 0.06);
-  grid.forEach((r, i) => { let cx = 0; r.forEach((s, j) => { if (s) ents.push({ type: 'TEXT', layer: '0', colorIndex: 0, text: String(s).trim(), startPoint: { x: cx + th * 0.5, y: -i * rh - rh / 2 }, endPoint: { x: cx + th * 0.5, y: -i * rh - rh / 2 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 2 }); cx += widths[j]; }); });
-  let k = 1; while (doc.blocks.has('TABLO_' + k)) k++;
-  const name = 'TABLO_' + k;
-  doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
-  doc.addEntities(t('Tablo'), [{ type: 'INSERT', ...editor.newEntityProps(), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1 }]);
-  toast(t('{length} × {nc} tablo eklendi ({name})', { length: grid.length, nc, name }));
-};
-function textWidthApprox(s, h) { return String(s ?? '').length * h * 0.85; }
 
 // ---------- XATTACH (dış referans) ----------
 app.xattach = async () => {
@@ -1142,13 +1205,13 @@ app.xattach = async () => {
     toast(t('{name}: {length} nesne referans blok "{name2}" olarak hazır — ekleme noktasını seçin (orijine koymak için 0,0)', { name: f.name, length: ents.length, name2: name }));
   } catch (err) { toast(t('Referans okunamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
 };
-app.parseCad = (name, buffer) => parse(name, buffer); // gerçek XREF (src/ext/xref.js) aynı ayrıştırma işçisini kullanır
+app.parseCad = (name, buffer) => parse(name, buffer); // hasar bildirimi: src/ext/openguard.js fileLoss · gerçek XREF (src/ext/xref.js) aynı ayrıştırma işçisini kullanır
 
 // ---------- Komut takma adları (Ü1.3: acad.pgp — src/cmdline/pgp.js; ALIASEDIT diyaloğu src/ext/pgpedit.js) ----------
 app.aliases = loadPgp().user; // kullanıcı takma adları (varsayılan tabloyu örter); pgpState.user ile aynı nesne
 // Ü1.3 sarmalayıcı komutlar (src/ext/cmdwrap.js): LAYER, PROPERTIES, OPEN/NEW/QSAVE/SAVEAS/CLOSE, ADCENTER
 app.showTab = (name) => showTab(name);
-app.fileOps = { open: () => openDialog(), new: () => newDrawing(), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => (EXT.fileTabs ? EXT.fileTabs.closeActive() : closeDrawing()),
+app.fileOps = { open: () => openDialog(), new: (tpl) => newDrawing(tpl), qsave: () => saveDxf(false), saveas: () => saveDxf(true), close: () => (EXT.fileTabs ? EXT.fileTabs.closeActive() : closeDrawing()),
   // Ü5.4: komutu olmayan dosya işleri (src/ext/menus.js komutları) ve son açılanlar
   importDialog: (...a) => importDialog(...a), saveVcad: () => saveDxf(true, 'vcad'), saveR12: () => saveDxf(true, 'dxfr12'), svg: () => exportSvgFile(), png: (view) => exportPng(!!view), print: () => printDrawing(), info: () => showInfo(),
   recent: () => (desktop ? recentFiles() : []), openRecent: (p) => openRecent(p),
@@ -1157,18 +1220,18 @@ app.icons = ICON; // şerit ve menü simgeleri (Ü5.4)
 function closeDrawing() {
   doc.load({ layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, '');
   app.fileName = null; app.filePath = null; app.savePath = null;
-  editor.selWin = null; editor.cancel(); editor.currentLayer = '0';
+  editor.selWin = null; editor.cancel(); adoptCurrent(editor, doc, null);
   $('#empty').classList.remove('hidden');
   renderLayers(); renderProps(); updateStatus(); updateTitle(); renderer.request();
 }
 
 // ---------- Görünüm pencereleri ve yeni pafta ----------
-const unitMmModel = () => unitToMeter(doc.units) * 1000;
+const unitMmModel = (L = doc.layouts?.[app.layoutIndex]) => (unitToMeter(doc.units) * 1000) / (L ? layoutPageUnitMm(doc, L.name) : 1); // 1 model birimi kaç kâğıt birimi (paftada mm ya da inç)
 /** Paftadaki antetin ÖLÇEK alanını pencere ölçeklerinden günceller (alan boşsa ya da önceden otomatik yazıldıysa) */
 function updateTitleScale(L) {
   const pd = L._doc || (L === doc.layouts[app.layoutIndex] ? editor.doc : null);
   const list = pd ? pd.order.map((id) => ({ it: pd.items.get(id), e: pd.items.get(id).e })) : L.entities.map((e) => ({ e }));
-  const txt = scaleText(L.viewports, unitMmModel());
+  const txt = scaleText(L.viewports, unitMmModel(L));
   for (const { e, it } of list) {
     const a = autoScaleAttrib(e); // boş/otomatik ÖLÇEK; canlı alan (FIELD) taşıyan atlanır
     if (!a) continue;
@@ -1178,77 +1241,53 @@ function updateTitleScale(L) {
   }
   renderer.request();
 }
-/** Pafta pencerelerinde değişikliği geri alınabilir yap: mutate() öncesi/sonrası anlık görüntü */
-function vpChange(label, mutate) {
-  const L = doc.layouts[app.layoutIndex];
-  if (!L) { mutate(); return; }
-  const snap = () => L.viewports.map((v) => ({ ref: v, st: structuredClone(v) }));
-  const restore = (sn) => { L.viewports.length = 0; for (const { ref, st } of sn) { for (const k of Object.keys(ref)) delete ref[k]; Object.assign(ref, structuredClone(st)); L.viewports.push(ref); } renderer.request(); };
-  const before = snap();
-  mutate();
-  const after = snap();
-  editor.doc.commit(label, [], { undo: () => restore(before), redo: () => restore(after), bytes: estimateBytes([before.map((s) => s.st), after.map((s) => s.st)]) }); // UNDOMEM: anlık görüntüler bütçeye sayılır
+const titleScales = new WeakMap(); // pafta → son yazılan ölçek metni
+/** Pencere ölçeği (tutamaç, özellik, geri alma dâhil hangi yolla olursa olsun) değiştiyse antet ölçeği güncellenir */
+function syncTitleScale(L) {
+  const s = scaleText(L.viewports, unitMmModel());
+  if (titleScales.get(L) === s) return;
+  titleScales.set(L, s);
   updateTitleScale(L);
-  doc.dirty = true; renderer.request(); updateTitle();
 }
-app.addViewport = async (vp) => {
-  const ext = doc.extents() || [0, 0, 1000, 1000];
-  const fitN = Math.max(((ext[2] - ext[0]) * unitMmModel()) / vp.width, ((ext[3] - ext[1]) * unitMmModel()) / vp.height);
-  const std = [1, 2, 5, 10, 20, 25, 50, 75, 100, 200, 250, 500, 1000, 2000, 5000];
-  const N = std.find((s) => s >= fitN) || Math.ceil(fitN);
-  vp.displayCenter = { x: (ext[0] + ext[2]) / 2, y: (ext[1] + ext[3]) / 2 };
-  vp.viewHeight = (vp.height * N) / unitMmModel();
-  vp.targetPoint = { x: 0, y: 0, z: 0 };
-  vpChange(t('Görünüm penceresi'), () => doc.layouts[app.layoutIndex].viewports.push(vp));
-  doc.dirty = true; renderer.request(); updateTitle();
-  toast(t('Pencere eklendi — ölçek 1:{N} (çift tıklayarak değiştirin)', { N }));
-};
-app.viewportDialog = (vp) => openDlg((f, resolve, close) => {
-  const N0 = (vp.viewHeight * unitMmModel()) / vp.height;
-  const sc = scalePicker(getHost(), { N: +N0.toPrecision(9) });
-  const cx = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.x.toFixed(3)) }), cy = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.y.toFixed(3)) });
-  const apply = () => { const r = sc.read(); if (!r) { toast(t('Geçerli bir ölçek yazın (ör. 1:75 ya da 2:1)'), true); return; } const N = r.N; vpChange(t('Pencere ölçeği'), () => { if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = { x: +cx.value, y: +cy.value }; }); renderer.request(); updateTitle(); resolve(true); close(); };
-  const del = () => { const L = doc.layouts[app.layoutIndex]; vpChange(t('Pencere sil'), () => { const i = L.viewports.indexOf(vp); if (i >= 0) L.viewports.splice(i, 1); }); renderer.request(); resolve(true); close(); toast(t('Pencere silindi')); };
-  const fit = () => { const ext = doc.extents(); if (!ext) return; cx.value = String(+((ext[0] + ext[2]) / 2).toFixed(3)); cy.value = String(+((ext[1] + ext[3]) / 2).toFixed(3)); };
-  f.append(h('h2', {}, t('Görünüm penceresi')), h('p', { class: 'muted' }, t('Boyut: {width} × {height} (kâğıt birimi, mm)', { width: fmt(vp.width, 1), height: fmt(vp.height, 1) })),
-    h('label', {}, t('Ölçek'), sc.el), h('p', { class: 'muted' }, t('Listede olmayan ölçek için "Özel…" seçip 1:75 ya da 2:1 yazın; listeyi SCALELISTEDIT ile düzenleyin.')), h('div', { class: 'row' }, h('label', {}, t('Model merkezi X'), cx), h('label', {}, t('Model merkezi Y'), cy)),
-    h('button', { class: 'btn small', type: 'button', onclick: fit }, t('Merkezi model sınırlarına al')),
-    h('div', { class: 'actions' }, h('button', { class: 'btn danger', type: 'button', onclick: del }, t('Pencereyi sil')), h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: apply }, t('Uygula'))));
-});
+// Görünüm pencereleri (MVIEW, pencere penceresi, MSPACE…): src/ext/paper.js
 app.insertTitleBlock = () => {
   if (!app.inLayout) { toast(t('ANTET pafta sekmesinde çalışır (LAYOUTNEW ile yeni pafta da oluşturabilirsiniz)'), true); return; }
   const L = doc.layouts[app.layoutIndex], pd = editor.doc;
   const [x0, y0, x1, y1] = layoutLimits(L, pd);
   const meta = panelProject.meta || {};
-  const ents = frameEntities(doc, x1 - x0, y1 - y0, { PROJE: meta.project || baseName(), YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: L.name, PAFTA_NO: String(app.layoutIndex + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), OLCEK: scaleText(L.viewports, unitMmModel()), REV: '0' }, { meta, fileBase: baseName() });
+  const ents = layoutFrame(doc, x1 - x0, y1 - y0, { PROJE: meta.project || baseName(), YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: L.name, TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), OLCEK: scaleText(L.viewports, unitMmModel()), REV: '0' }, { meta, fileBase: baseName() });
   for (const e of ents) transformEntity(e, translate(x0, y0));
   pd.addEntities(t('Antet'), ents);
   toast(t('Çerçeve ve antet eklendi — alanları Özellik panelinden düzenleyin'));
 };
 app.layoutNew = () => openDlg((f, resolve, close) => {
-  const nm = h('input', { value: `PAFTA-${String((doc.layouts?.length || 0) + 1).padStart(2, '0')}` });
+  const nm = h('input', { value: nextLayoutName(doc.layouts) }), err = h('p', { class: 'muted', style: 'color:var(--danger)' });
+  const vpOn = h('input', { type: 'checkbox', checked: true });
   const paper = h('select', {}, ...Object.keys(PAPERS).map((k) => h('option', { value: k, selected: k === 'A3' }, `${k} (${PAPERS[k][0]}×${PAPERS[k][1]} mm)`)));
   const orient = h('select', {}, h('option', { value: '1', selected: true }, tc('kağıt yönü', 'Yatay')), h('option', { value: '0' }, tc('kağıt yönü', 'Dikey')));
   const title = h('input', { value: baseName() });
   const ok = () => {
+    const bad = layoutNameError(nm.value, doc.layouts || []);
+    if (bad) { err.textContent = bad; nm.focus(); return; }
+    app.leaveMspace?.();
     let [W, H] = PAPERS[paper.value]; if (orient.value === '0') [W, H] = [H, W];
     const meta = panelProject.meta || {};
-    const ents = frameEntities(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value, PAFTA_NO: String((doc.layouts?.length || 0) + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), KAGIT: `${paper.value} ${orient.value === '0' ? tOut('dikey') : tOut('yatay')}`, REV: '0' }, { meta, fileBase: baseName() });
-    doc.layouts = doc.layouts || [];
-    doc.layouts.push({ name: nm.value || 'PAFTA', tab: doc.layouts.length + 1, min: { x: 0, y: 0 }, max: { x: W, y: H }, entities: ents, viewports: [] });
-    doc.dirty = true;
+    const vps = vpOn.checked && app.makeViewport ? [app.makeViewport([25, 71, W - 15, H - 15])] : []; // antetin üstündeki alan
+    const ents = layoutFrame(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value.trim(), OLCEK: vps.length ? scaleText(vps, unitMmModel(null)) : '', TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), KAGIT: `${paper.value} ${orient.value === '0' ? tOut('dikey') : tOut('yatay')}`, REV: '0' }, { meta, fileBase: baseName() });
+    addLayout(doc, { name: nm.value.trim(), min: { x: 0, y: 0 }, max: { x: W, y: H }, entities: ents, viewports: vps }, { lead: editor.doc, refresh: layoutsChanged });
     resolve(true); close();
     setLayout(doc.layouts.length - 1);
-    toast(t('Yeni pafta oluşturuldu — MV ile görünüm penceresi ekleyin'));
+    toast(vps.length ? t('Yeni pafta oluşturuldu — pencere ölçeği {s}', { s: scaleText(vps, unitMmModel(null)) }) : t('Yeni pafta oluşturuldu — MV ile görünüm penceresi ekleyin'));
   };
   f.append(h('h2', {}, t('Yeni pafta')), h('label', {}, t('Ad'), nm), h('div', { class: 'row' }, h('label', {}, t('Kâğıt'), paper), h('label', {}, t('Yön'), orient)), h('label', {}, t('Antet başlığı'), title),
+    h('label', { class: 'chk' }, vpOn, t('Modeli gösteren görünüm penceresi ekle')), err,
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Oluştur'))));
 });
 
 // ---------- Sayı sorma + dinamik blok oluşturma ----------
 app.askNumber = (title, value) => openDlg((f, resolve, close) => {
   const inp = h('input', { type: 'number', step: 'any', value: String(value), autofocus: true });
-  const ok = () => { resolve(+inp.value); close(); };
+  const ok = () => { const v = girilen(inp, value, toast); if (v == null) return; resolve(v); close(); };
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
   f.append(h('h2', {}, title), inp, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
 });
@@ -1259,14 +1298,15 @@ app.dynBlockDialog = () => openDlg((f, resolve, close) => {
   const ok = () => {
     const st = rows.filter((r) => r.cb.checked).map((r) => [r.lbl.value || r.n, r.n]);
     if (st.length < 2) { toast(t('En az iki blok seçin'), true); return; }
-    if (doc.blocks.has(nm.value)) { toast(t('Bu adda blok var'), true); return; }
-    makeVisibilityBlock(doc, nm.value, st);
+    const ad = nm.value.trim(), hata = blockNameError(doc, ad);
+    if (hata) { toast(hata, true); return; }
+    makeVisibilityBlock(doc, ad, st);
     resolve(true); close();
-    app.activeSymbol = nm.value; app.blockScale = 1; editor.run('symbol:' + nm.value);
-    toast(t('"{value}" dinamik bloğu: {length} görünürlük durumu — yerleştirin, durumu Özellik panelinden seçin', { value: nm.value, length: st.length }));
+    app.activeSymbol = ad; app.blockScale = 1; editor.run('symbol:' + ad);
+    toast(t('"{value}" dinamik bloğu: {length} görünürlük durumu — yerleştirin, durumu Özellik panelinden seçin', { value: ad, length: st.length }));
   };
   f.append(h('h2', {}, t('Dinamik blok (görünürlük durumları)')), h('label', {}, t('Blok adı'), nm), h('p', { class: 'muted' }, t('Her seçilen blok bir görünürlük durumu olur (ad değiştirilebilir). Sembol kütüphanesi bloklarını kullanmak için önce çizime bir kez ekleyin.')),
-    h('div', { style: 'max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:4px' }, ...(rows.length ? rows.map((r) => r.el) : [h('div', { class: 'muted' }, t('Çizimde blok yok.'))])),
+    h('div', { style: 'max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:4px' }, ...(rows.length ? rows.map((r) => r.el) : [h('div', { class: 'muted' }, t('Tanımlı blok yok. Seçili nesnelerden blok için B komutu.'))])),
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Oluştur'))));
 });
 
@@ -1275,7 +1315,7 @@ let v3 = null, v3wrap = null;
 app.toggle3D = async (force) => {
   const on = force ?? !(v3wrap && !v3wrap.classList.contains('hidden'));
   if (!on) { v3wrap?.classList.add('hidden'); app.in3D = false; toast(t('2B görünüm')); return; }
-  if (app.inLayout) setLayout(-1);
+  if (renderer.layout) setLayout(-1);
   busy(true, t('3B görünüm hazırlanıyor…'));
   try {
     const { Viewer3D } = await import('./view3d.js');
@@ -1283,24 +1323,26 @@ app.toggle3D = async (force) => {
       v3wrap = h('div', { class: 'view3d-wrap' });
       const bar = h('div', { class: 'view3d-bar' },
         ...[['iso', t('İzometrik')], ['isoNE', t('İzo KD')], ['top', t('Üst')], ['front', t('Ön')], ['back', t('Arka')], ['right', t('Sağ')], ['left', t('Sol')]].map(([k, l]) => h('button', { class: 'btn small', onclick: () => v3.view(k) }, l)),
-        h('button', { class: 'btn small', onclick: () => { v3.build(doc); } }, t('Yenile')),
+        h('button', { class: 'btn small', onclick: () => { v3.refresh(doc); } }, t('Yenile')),
         h('button', { class: 'btn small primary', onclick: () => app.toggle3D(false) }, '2B'));
       v3wrap.append(bar);
       $('#canvasWrap').append(v3wrap);
       v3 = new Viewer3D(v3wrap, renderer);
     }
+    const keep = app.in3D === true; // 3B zaten açık: kamera korunur (VSCURRENT, HIDE, görünüm komutları)
     v3wrap.classList.remove('hidden');
     app.in3D = true;
     v3.resize();
-    const st = v3.build(doc);
+    const st = v3.build(doc, { keep });
+    if (keep) return;
     toast(t('3B: {faces} yüz, {segs} çizgi parçası{solidsNote}. Döndür: sol tık, kaydır: sağ tık, yakınlaştır: teker', { faces: st.faces, segs: st.segs, solidsNote: st.solids ? t(' — {solids} 3DSOLID/REGION gösterilemedi (ACIS verisi okunamıyor)', { solids: st.solids }) : '' }));
-  } catch (err) { console.error(err); toast(t('3B görünüm açılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
+  } catch (err) { console.error(err); toast(t('3B görünüm açılamadı: {msg}', { msg: err.message }) + view3dAdvice(err), true); } finally { busy(false); }
 };
 
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
 function plotDialog() {
-  if (!doc.items.size) { toast(t('Yazdırılacak çizim yok'), true); return; }
+  if (!doc.items.size) { toast(nothingToPlot(), true); return; }
   const st = plotState;
   if (!st.drawing) st.drawing = baseName();
   openDlg((f, resolve, close) => {
@@ -1343,7 +1385,7 @@ function plotDialog() {
         const lay = st.area === 'layout' && renderer.layout;
         const { bytes, scaleText } = await plotPdf(lay ? renderer.layout.paperDoc : doc, { layout: lay ? { viewports: renderer.layout.viewports, modelDoc: doc } : null, margin: lay ? 0 : undefined, noFrame: !!lay, window: win, paper: st.paper, landscape: st.landscape, scaleN: st.scale === 'fit' ? null : st.scale, mono: st.mono, lineMm: st.lineMm, useLw: st.useLw,
           title: lay ? null : { project: st.project, drawing: st.drawing, author: st.author, date: new Date().toLocaleDateString(numLocale(getOutLang())) } });
-        const name = `${st.drawing || baseName()}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : formatN(st.scale, '-')}.pdf`;
+        const name = `${st.drawing || baseName()}${lay ? `_${renderer.layout.name}` : ''}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : formatN(st.scale, '-')}.pdf`;
         await saveBlob(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
         toast(t('PDF hazır: {paper} {scaleText}', { paper: st.paper, scaleText }));
       } catch (err) { console.error(err); toast(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
@@ -1354,7 +1396,7 @@ function plotDialog() {
       h('div', { class: 'row' }, h('label', {}, t('Çizgi kalınlığı (mm)'), lw), h('div', {}, h('label', { class: 'chk' }, mono, t('Siyah-beyaz (monochrome)')), h('label', { class: 'chk' }, uselw, t('Nesne kalınlıklarını kullan')))),
       h('div', { class: 'section-title' }, t('Antet')),
       h('div', { class: 'row' }, proj, drw), auth, info,
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')), h('button', { class: 'btn primary', type: 'button', onclick: go }, t('PDF oluştur'))));
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')), h('button', { class: 'btn primary', type: 'button', onclick: () => go() }, t('PDF oluştur'))));
     upd();
   });
 }
@@ -1375,7 +1417,7 @@ initPanelUI({
   get project() { return panelProject; },
   get current() { return panelData; }, set current(v) { panelData = v; },
   save: () => savePanel(), setProject: (p) => setPanelProject(p), projectResult: (pn) => projectResult(pn), descendants: (n) => panelDescendants(n),
-  pickRoute: (i) => pickRoute(i), newDrawing: () => newDrawing(), confirm: (...a) => confirmDialog(...a), saveBlob: (...a) => saveBlob(...a), renderLayers: () => renderLayers(),
+  pickRoute: (i) => pickRoute(i), newDrawing: () => newDrawing(null, true), confirm: (...a) => confirmDialog(...a), saveBlob: (...a) => saveBlob(...a), renderLayers: () => renderLayers(),
 });
 // ---------- Elektrik tesisat: devre (linye) atama ----------
 const symPower = (() => { try { return JSON.parse(localStorage.getItem('voltcad.symPower')) || {}; } catch { return {}; } })();
@@ -1388,7 +1430,7 @@ app.circuitAssign = async () => {
     if (!got) return; // Esc ile iptal
     ids = got.filter((id) => isLoadSymbol(doc.items.get(id)?.e));
   }
-  if (!ids.length) { toast(t('Seçimde yük sembolü (priz, armatür) yok'), true); return; }
+  if (!ids.length) { toast(noLoadSymbol(), true); return; }
   const ents = ids.map((id) => doc.items.get(id).e);
   const types = new Map();
   for (const e of ents) { const t = typeKey(e); const r = types.get(t.key) || { ...t, n: 0 }; r.n++; types.set(t.key, r); }
@@ -1404,12 +1446,12 @@ app.circuitAssign = async () => {
     fillExist();
     const pw = new Map();
     const grid = h('div', { class: 'prop-grid' });
-    for (const t of types.values()) {
-      const cur = new Set(ents.filter((e) => typeKey(e).key === t.key).map((e) => getAttr(e, 'GUC') || ''));
-      const v = cur.size === 1 && [...cur][0] ? [...cur][0] : symPower[t.key] ?? DEFAULT_POWER[t.cat] ?? '';
+    for (const ty of types.values()) { // t değil: çeviri işlevi gölgelenirse pencere açılmaz
+      const cur = new Set(ents.filter((e) => typeKey(e).key === ty.key).map((e) => parsePowerW(getAttr(e, 'GUC')))); // "1.200" → 1200, "1,2 kW" → 1200
+      const v = cur.size === 1 && [...cur][0] != null ? [...cur][0] : symPower[ty.key] ?? DEFAULT_POWER[ty.cat] ?? '';
       const inp = h('input', { type: 'number', step: 'any', min: '0', value: String(v), placeholder: t('W girin') });
-      pw.set(t.key, inp);
-      grid.append(h('label', {}, i18n.t('{label} × {n} — güç [W/adet]', { label: t.label, n: t.n })), inp);
+      pw.set(ty.key, inp);
+      grid.append(h('label', {}, i18n.t('{label} × {n} — güç [W/adet]', { label: ty.label, n: ty.n })), inp);
     }
     const route = h('input', { type: 'checkbox', checked: true }), ortho = h('input', { type: 'checkbox', checked: true }), label = h('input', { type: 'checkbox', checked: true });
     const ok = () => {
@@ -1435,7 +1477,7 @@ app.circuitAssign = async () => {
   for (const id of ids) {
     const before = doc.items.get(id).e, e = structuredClone(before);
     ensureAttdefs(doc, e.name);
-    setAttr(doc, e, 'PANO', res.pano); setAttr(doc, e, 'DEVRE', res.devre); setAttr(doc, e, 'GUC', res.power.get(typeKey(e).key));
+    setAttr(doc, e, 'PANO', res.pano); setAttr(doc, e, 'DEVRE', res.devre); setAttr(doc, e, 'GUC', powerText(res.power.get(typeKey(e).key)));
     ch.push({ id, before: structuredClone(before), after: e });
   }
   const key = circuitKey(res.pano, res.devre);
@@ -1449,37 +1491,31 @@ app.circuitAssign = async () => {
         const pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
         if (pid != null) {
           const pb = doc.items.get(pid).e, pe = structuredClone(pb);
-          ensureAttdefs(doc, pe.name); setAttr(doc, pe, 'PANO', res.pano);
+          tagPanel(doc, pe, res.pano);
           // pano sembolünde devre numarası gösterilmez
           ch.push({ id: pid, before: structuredClone(pb), after: pe });
-          start = [pe.insertionPoint.x, pe.insertionPoint.y];
+          start = insXY(pe);
         }
       } catch { return; }
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
-    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && (e.text || '').split(/\s/)[0] === key))) ch.push({ id, before: structuredClone(e), after: null }); }
+    const pnames = panelNames(doc, [res.pano, ...panelProject.list.map((p) => p.name)]), labels = routeLabels(doc, pnames);
+    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) ch.push({ id, before: structuredClone(e), after: null }); }
     const all = collectCircuits(doc).circuits.get(key);
-    const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => { const e = doc.items.get(id).e; return [e.insertionPoint.x, e.insertionPoint.y]; })].map((p) => [p.join(','), p])).values()];
+    const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => insXY(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);
     if (!doc.layers.has(LINYE_LAYER)) doc.addLayer(LINYE_LAYER, '#ff5050');
-    ch.push({ id: newEntityId(), before: null, after: { type: 'LWPOLYLINE', layer: LINYE_LAYER, colorIndex: 256, flag: 0, _circuit: key, vertices: rp.map(([x, y]) => ({ x, y, bulge: 0 })) } });
-    if (res.label) {
-      let bi = 1, bl = 0;
-      for (let i = 1; i < rp.length; i++) { const L = Math.hypot(rp[i][0] - rp[i - 1][0], rp[i][1] - rp[i - 1][1]); if (L > bl) { bl = L; bi = i; } }
-      const a = rp[bi - 1], b = rp[bi];
-      let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
-      const hgt = app.textHeight || editor.defaultTextHeight();
-      const pn = panelByName(res.pano), row = pn?.circuits.find((c) => String(c.no) === res.devre) || newCircuitDefaults(new Set([...types.values()].map((t) => t.cat)));
-      ch.push({ id: newEntityId(), before: null, after: { type: 'TEXT', layer: LINYE_LAYER, colorIndex: 256, _circuitLabel: key, text: `${key}${row?.cable ? '  ' + row.cable : ''}`, startPoint: { x: (a[0] + b[0]) / 2 - Math.sin(ang) * hgt * -0.4, y: (a[1] + b[1]) / 2 + Math.cos(ang) * hgt * 0.4 }, endPoint: { x: (a[0] + b[0]) / 2 - Math.sin(ang) * hgt * -0.4, y: (a[1] + b[1]) / 2 + Math.cos(ang) * hgt * 0.4 }, textHeight: hgt, rotation: ang, xScale: 1, halign: 1, valign: 0 } });
-    }
+    const pr = panelByName(res.pano), row = pr?.circuits.find((c) => String(c.no) === res.devre) || newCircuitDefaults(new Set([...types.values()].map((t) => t.cat)));
+    for (const after of routeEntities(key, rp, { label: res.label, cable: row?.cable, textHeight: app.textHeight || editor.defaultTextHeight() })) ch.push({ id: newEntityId(), before: null, after });
     toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
   }
-  doc.commit(t('Devre ataması {key}', { key }), ch);
-  // pano cetveline aktar
+  // çizim + pano cetveli (eski panolar dahil) tek geri alma adımında
   const pn = panelByName(res.pano);
+  const names = [...new Set([res.pano, ...ents.map((e) => getAttr(e, 'PANO') || '')])].filter((n) => panelByName(n));
+  const synced = commitWithPanels({ project: () => panelProject, saveProject: savePanel }, doc, t('Devre ataması {key}', { key }), ch, names,
+    (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, panels: panelProject.list.map((q) => q.name) })]));
   if (pn) {
-    const r = syncPanel(pn, doc, unitToMeter(doc.units), { extraPct: +pn.routeExtra || 0, vertical: +pn.vertical || 0 });
-    savePanel();
+    const r = synced.find(([p]) => p === pn)[1];
     toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} nolu devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }));
   }
   renderLayers();
@@ -1487,22 +1523,26 @@ app.circuitAssign = async () => {
 
 app.reportDialog = () => openDlg((f, resolve, close) => {
   const meta = panelProject.meta = panelProject.meta || {};
-  if (!meta.date) meta.date = new Date().toLocaleDateString(numLocale(getOutLang()));
+  if (!meta.date) { const d = new Date().toLocaleDateString(numLocale(getOutLang())); meta.date = /^\d+\.\d+\.\d{4}$/.test(d) ? d : todayIso(); } // "12/24/2026" saklanırsa belge dili değişince çevrilemez
   const inp = (k, ph = '') => h('input', { value: meta[k] || '', placeholder: ph, oninput: (e) => { meta[k] = e.target.value; savePanel(); } });
   const note = h('textarea', { rows: 3, placeholder: t('İsteğe bağlı açıklama (kapakta yer alır)'), oninput: (e) => { meta.note = e.target.value; savePanel(); } }, meta.note || '');
-  const go = async () => {
+  const go = async (word = false) => {
     try {
-      const bytes = await electricalReport(panelProject.list, meta, panelProject.source);
+      const W = word ? await import('./docx.js') : null;
+      await ensureLanguage(getOutLang()); // rapor dili pencerede yeni seçilmiş olabilir
+      const bytes = await electricalReport(panelProject.list, meta, panelProject.source, { Doc: W?.DocxDoc, drift: scheduleDrift(doc, panelProject.list, { unitM: unitToMeter(doc.units) }) });
       resolve(true); close();
-      await saveBlob(t('{project}_hesap_raporu.pdf', { project: (meta.project || 'proje').replace(/[\\/:*?"<>|]+/g, '_') }), bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+      const file = t('{project}_hesap_raporu.pdf', { project: (meta.project || 'proje').replace(/[\\/:*?"<>|]+/g, '_') });
+      if (W) await saveBlob(file.replace(/\.pdf$/, '.docx'), new Blob([bytes], { type: W.DOCX_MIME }), W.DOCX_MIME, [{ name: t('Word belgesi'), extensions: ['docx'] }]);
+      else await saveBlob(file, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
       toast(t('Hesap raporu oluşturuldu'));
     } catch (err) { toast(t('Rapor oluşturulamadı: {msg}', { msg: err.message }), true); }
   };
   f.append(h('h2', {}, t('Elektrik hesap raporu (PDF)')),
     h('p', { class: 'muted' }, tn('{n} pano: {names}. Rapor; genel kabuller, proje özeti, her pano için cetvel ve her devre için Ib, In, Iz′, %e, Zs bağıntılarının sayısal açılımını ve uygunsuzluk listesini içerir.', panelProject.list.length, { names: panelProject.list.map((p) => p.name).join(', ') })),
-    h('div', { class: 'prop-grid' }, h('label', {}, t('Proje adı')), inp('project', t('örn. Yılmaz Konutu')), h('label', {}, t('Yer / ada-parsel')), inp('location'), h('label', {}, t('Yapı sahibi')), inp('owner'), h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date')),
+    h('div', { class: 'prop-grid' }, h('label', {}, t('Proje adı')), inp('project', t('örn. Yılmaz Konutu')), h('label', {}, t('Yer / ada-parsel')), inp('location'), h('label', {}, t('Yapı sahibi')), inp('owner'), h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date'), ...outLangRow(h, doc)),
     note,
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: go }, t('PDF oluştur'))));
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn', type: 'button', onclick: () => go(true) }, t('Word oluştur')), h('button', { class: 'btn primary', type: 'button', onclick: () => go(false) }, t('PDF oluştur'))));
 });
 
 
@@ -1517,7 +1557,7 @@ async function pickRoute(i) {
   editor.sel.clear(); editor.selectionChanged();
   const ids = await editor.askSelection(t('{name}/{no} {desc}: kablo güzergâhını seçin (çizgi/polyline/yay), Enter: bitir', { name: panelData.name, no: c.no, desc: c.desc }));
   if (ids && ids.length) {
-    const r = selectionLengthM(ids);
+    const r = await routeLength(ids, c.L, (m) => confirmDialog(t('Eksik ölçüm'), m, t('Yine de yaz')));
     if (r) {
       const extra = +panelData.routeExtra || 0;
       c.L = +(r.m * (1 + extra / 100)).toFixed(1);
@@ -1539,29 +1579,30 @@ async function pickRoute(i) {
         doc.addEntities(t('Güzergâh etiketi'), [{ type: 'TEXT', layer: 'E-KABLO-ETIKET', colorIndex: 256, text: txt, startPoint: { x: mx, y: my }, endPoint: { x: mx, y: my }, textHeight: th, rotation: ang, xScale: 1, halign: 1, valign: 1 }]);
         renderLayers();
       }
-      toast(t('Devre {no}: L = {L} m ({n} nesne{extra})', { no: c.no, L: fmt(c.L, 1), n: r.n, extra: extra ? t(', +%{pct} pay', { pct: extra }) : '' }));
+      toast(t('Devre {no}: L = {L} m ({n} nesne{extra})', { no: c.no, L: fmt(c.L, 1), n: r.n, extra: extra ? t(', +%{pct} pay', { pct: extra }) : '' }) + (r.skipped ? ' — ' + tn('{n} nesne ölçülemedi', r.skipped) : ''), !!r.skipped);
     }
   }
   editor.sel.clear(); editor.selectionChanged();
   panelDialog();
 }
-function placePanel(p) {
+function placePanel(p, mode = null) {
   const hgt = app.textHeight || editor.defaultTextHeight();
-  if (app.panelPlaceMode === 'boq') {
-    app.panelPlaceMode = null;
-    const ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt);
+  if (mode === 'boq') {
+    let ents;
+    try { ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length })); renderer.zoomExtents();
     return;
   }
-  if (app.panelPlaceMode === 'riser') {
-    app.panelPlaceMode = null;
+  if (mode === 'riser') {
     let out;
     try { out = riserEntities(doc, panelProject.list, p, hgt, panelProject.source); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Kolon şeması'), out.entities);
     renderLayers(); toast(t('Kolon şeması: {length} pano, {length2} nesne', { length: panelProject.list.length, length2: out.entities.length })); renderer.zoomExtents();
     return;
   }
-  const { entities, res } = panelEntities(doc, panelData, p, hgt, panelProject.list, panelProject.source);
+  let pe;
+  try { pe = panelEntities(doc, panelData, p, hgt, panelProject.list, panelProject.source, { drift: driftNote(driftFor(scheduleDrift(doc, panelProject.list, { unitM: unitToMeter(doc.units) }), panelProject.list, panelData)) }); } catch (err) { toast(err.message, true); return; }
+  const { entities, res } = pe;
   doc.addEntities(t('{name} tek hat şeması', { name: panelData.name }), entities);
   renderLayers();
   toast(t('{name}: {length} nesne eklendi — talep {Pt} kW, ana şalter 3x{main} A', { name: panelData.name, length: entities.length, Pt: fmt(res.Pt, 2), main: res.main }));
@@ -1577,32 +1618,17 @@ function showInfo() {
     const row = (a, b) => tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b)));
     row(t('Dosya'), app.fileName || '-');
     row(t('Sürüm'), app.version || '-');
-    row(t('Birim'), editor.unitName() || t('birimsiz'));
+    row(t('Birim'), UNIT_NAMES[doc.units] || t('birimsiz'));
     row(t('Nesne'), doc.items.size.toLocaleString(numLocale()));
     row(t('Katman'), String(doc.layers.size));
     row(t('Blok tanımı'), String([...doc.blocks.keys()].filter((n) => !n.startsWith('*')).length));
-    if (ext) row(t('Sınırlar'), `${fmt(ext[0])}, ${fmt(ext[1])} → ${fmt(ext[2])}, ${fmt(ext[3])}\n(${fmt(ext[2] - ext[0])} × ${fmt(ext[3] - ext[1])})`);
+    if (ext) row(t('Sınırlar'), ((L) => `${L(ext[0])}, ${L(ext[1])} → ${L(ext[2])}, ${L(ext[3])}\n(${L(ext[2] - ext[0])} × ${L(ext[3] - ext[1])})`)((v) => uL({ doc }, v)));
     row(t('Türler'), Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${v}`).join(', '));
     f.append(h('h2', {}, t('Çizim bilgileri')), tb, h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: close }, t('Kapat'))));
   });
 }
 
-$('#helpBtn').onclick = () => openDlg((f, resolve, close) => {
-  const rows = [
-    [t('Fare tekeri'), t('Yakınlaştır / uzaklaştır (imleç noktasına)')], [t('Orta tuş sürükle / Boşluk+sürükle'), t('Kaydır')], [t('Orta tuş çift tık, Z'), t('Tümünü göster')],
-    [t('Sol→sağ pencere'), t('Tamamen içeride kalanları seç')], [t('Sağ→sol pencere'), t('Kesişenleri seç')], [t('Shift+tık'), t('Seçime ekle / çıkar')], [t('Çift tık'), t('Yazı, öznitelik veya özellik düzenle')],
-    ['L, PL, REC, C, A, T', t('Çizgi, polyline, dikdörtgen, daire, yay (3 nokta), yazı')], ['DLI, DAL', t('Doğrusal / hizalı ölçü')], ['RC, N', t('Revizyon bulutu, revizyon notu (REVİZYON katmanına)')],
-    ['M, CO, RO, SC, MI', t('Taşı, kopyala, döndür, ölçekle, aynala')], ['O, TR, EX, F', t('Ötele, kırp (tıkla-sil), uzat, yuvarla/köşe (R5 ile yarıçap)')],
-    ['X, AR, MA, E / Del', t('Parçala, dizi, özellik eşle, sil')], ['S, BR, J', t('Uzat-taşı (kesişen pencere), kopar (2 nokta), birleştir (polyline)')], ['OVERKILL, PU', t('Çift/sıfır uzunluklu nesneleri sil, kullanılmayan katman/blokları temizle')], ['H, B, I', t('Tarama, blok oluştur, blok ekle')], ['Ctrl+P / PLOT', t('Ölçekli PDF (kâğıt, ölçek, pencere, antet)')], ['DI, AA', t('Mesafe, alan/çevre (seçili kapalı nesne varsa doğrudan)')],
-    [t('Sembol sekmesi'), t('Elektrik sembolleri (otomatik E-… katmanı), blok metrajı → CSV')], [t('Hesap sekmesi'), t('Seçili güzergâhtan gerilim düşümü, en küçük uygun kesit, çizime not')],
-    [t('@dx,dy · @L<açı · x,y · sayı'), t('Koordinat girişi (sayı: imleç yönünde mesafe)')], [t('Enter / Boşluk / sağ tık'), t('Komutu bitir veya son komutu tekrarla')],
-    ['F3 · F7 · F8', t('Nesne yakalama (uç, orta, merkez, çeyrek, kesişim) · ızgara · ORTHO')], ['Ctrl+Z / Ctrl+Y', t('Geri al / yinele')], ['Ctrl+C · Ctrl+X · Ctrl+V', t('Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)')], [t('Seçili nesneyi sürükle'), t('Taşı (Ctrl: kopyala; sağ tuş: menü)')], ['Ctrl+S · Ctrl+P · Ctrl+F', t('DXF kaydet · yazdır/PDF · yazı bul')],
-  ];
-  const tb = h('table'); for (const [a, b] of rows) tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b)));
-  f.append(h('h2', {}, t('Kısayollar')), tb,
-    h('p', { class: 'muted' }, t('DWG dosyaları LibreDWG (GPLv3) ile okunur. Kayıt AutoCAD R12 DXF biçimindedir; tüm CAD yazılımları açar. Ölçü, tarama, MTEXT gibi karmaşık nesneler kayıtta çizgi/yazıya dönüştürülür.')),
-    h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: close }, t('Kapat'))));
-});
+$('#helpBtn').onclick = () => app.openHelp?.(); // src/ext/help.js
 
 // ---------- Sağ panel ----------
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
@@ -1731,16 +1757,16 @@ function renderSymbols() {
   for (const s of SYMBOLS) {
     if (s.cat !== cat) { cat = s.cat; grid.append(h('div', { class: 'cat-title' }, `${CAT_NAMES[cat] ? t(CAT_NAMES[cat]) : cat} → ${SYMBOL_LAYERS[cat] || ''}`)); }
     grid.append(h('button', {
-      class: 'sym-btn' + (app.activeSymbol === s.name ? ' active' : ''), 'data-name': s.name, title: `${s.label} (${s.name})`, html: symbolSvg(s, tess, 40),
+      class: 'sym-btn' + (app.activeSymbol === s.name ? ' active' : ''), 'data-name': s.name, title: `${symText(s.name)} (${s.name})`, 'aria-label': symText(s.name), html: symbolSvg(s, tess, 40),
       onclick: () => { app.activeSymbol = s.name; editor.run('symbol:' + s.name); canvas.focus(); },
     }));
-    grid.lastChild.append(h('span', {}, s.label));
+    grid.lastChild.append(h('span', {}, symText(s.name)));
   }
   const dynGrid = h('div', { class: 'sym-grid' }, h('div', { class: 'cat-title' }, t('Dinamik semboller (görünürlük durumu: Özellik panelinden)')),
     ...DYNAMIC_SYMBOLS.map((d) => {
       const first = SYMBOLS.find((s) => s.name === d.states[0][1]);
-      const b = h('button', { class: 'sym-btn', 'data-name': d.name, title: `${d.label}: ${d.states.map((s) => s[0]).join(' / ')}`, html: first ? symbolSvg(first, tess, 40) : '', onclick: () => { app.activeSymbol = d.name; editor.run('symbol:' + d.name); canvas.focus(); } });
-      b.append(h('span', {}, d.label)); return b;
+      const b = h('button', { class: 'sym-btn', 'data-name': d.name, title: `${symText(d.name)}: ${d.states.map((s) => stateText(d.name, s[0])).join(' / ')}`, 'aria-label': symText(d.name), html: first ? symbolSvg(first, tess, 40) : '', onclick: () => { app.activeSymbol = d.name; editor.run('symbol:' + d.name); canvas.focus(); } });
+      b.append(h('span', {}, symText(d.name))); return b;
     }));
   box.replaceChildren(
     dynGrid,
@@ -1772,16 +1798,15 @@ function renderCounts() {
   const fill = () => {
     const rows = countBlocks(doc, onlySel.checked && editor.sel.size ? [...editor.sel] : null);
     table.replaceChildren(h('tr', {}, h('th', {}, t('Blok / sembol')), h('th', {}, t('Katman')), h('th', { style: 'text-align:right' }, t('Adet'))));
-    const lbl = (n) => SYMBOLS.find((s) => s.name === n)?.label || n;
     for (const r of rows) table.append(h('tr', { title: t('Tıkla: bu bloğun tüm eklemelerini seç'), onclick: () => { editor.sel.clear(); for (const [id, it] of doc.items) if (it.e.type === 'INSERT' && it.e.name === r.name) editor.sel.add(id); editor.selectionChanged(); } },
-      h('td', {}, lbl(r.name)), h('td', {}, [...r.layers].join(', ')), h('td', { class: 'n' }, String(r.count))));
-    if (!rows.length) table.append(h('tr', {}, h('td', { colspan: '3', class: 'muted' }, t('Çizimde blok ekleme yok'))));
+      h('td', {}, blockText(r.name)), h('td', {}, [...r.layers].join(', ')), h('td', { class: 'n' }, String(r.count))));
+    if (!rows.length) table.append(h('tr', {}, h('td', { colspan: '3', class: 'muted' }, t('Çizimde sembol ya da blok yok. Sembol sekmesinden ya da I komutuyla ekleyin.'))));
     return rows;
   };
   const csv = h('button', { class: 'btn small', onclick: () => {
     const rows = fill();
-    const lbl = (n) => SYMBOLS.find((s) => s.name === n)?.label || n;
-    const txt = '﻿' + tOut('Blok;Açıklama;Katman;Adet') + '\r\n' + rows.map((r) => [r.name, lbl(r.name), [...r.layers].join(' '), r.count].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const lbl = (n) => { const s = SYMBOLS.find((x) => x.name === n); return s ? srcOut(s.label) : n; }; // sembol adı Türkçe saklanır
+    const txt = '﻿' + csvRow(tOut('Blok;Açıklama;Katman;Adet').split(';')) + '\r\n' + rows.map((r) => csvRow([r.name, lbl(r.name), [...r.layers].join(' '), r.count], csvCellQ)).join('\r\n');
     saveBlob(baseName() + '_metraj.csv', txt, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
   } }, t('CSV (Excel) indir'));
   onSlChange = fill;
@@ -1795,26 +1820,27 @@ let onSlChange = null;
 // ---------- Otomatik kurtarma (IndexedDB) ----------
 const IDB = {
   db: null,
-  open() {
-    if (this.db) return Promise.resolve(this.db);
+  async open() {
+    if (this.db) return this.db;
+    await needStorage(); // masaüstü: depo açılana dek beklenir, bu oturumda kapalıysa hata (src/storageready.js)
     return new Promise((res, rej) => {
       try {
         const r = indexedDB.open('voltcad', 1);
         r.onupgradeneeded = () => r.result.createObjectStore('kv');
-        r.onsuccess = () => { this.db = r.result; res(this.db); };
+        r.onsuccess = () => { const db = r.result; this.db = db; db.onclose = () => { if (this.db === db) this.db = null; }; res(db); }; // depo zorla kapandıysa sonraki yazım yeniden açar
         r.onerror = () => rej(r.error);
       } catch (e) { rej(e); }
     });
   },
-  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
+  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite', { durability: 'strict' }); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); },
   async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
   async del(k) { const db = await this.open(); return new Promise((res) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = res; tx.onerror = res; }); },
 };
 let lastAutosave = 0;
 setInterval(async () => { // Ü5.9: sekmeler etkinken kurtarma kaydı bütün çizimler için src/ext/filetabs.js'tedir
   if (EXT.fileTabs) return;
-  if (!doc.dirty || !doc.items.size || Date.now() - lastAutosave < 60000) return;
-  try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), vcad: vcadJson() }); lastAutosave = Date.now(); } catch { /* yok say */ }
+  if (!doc.dirty || Date.now() - lastAutosave < 60000 || !hasWork(doc)) return;
+  try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), vcad: await stringifyIdle(vcadData()) }); lastAutosave = Date.now(); } catch { /* yok say */ }
 }, 15000);
 onDoc((k, info) => { if (k === 'load' && !info?.switch && !EXT.fileTabs) IDB.del('recovery').catch(() => {}); });
 async function checkRecovery() {
@@ -1825,9 +1851,8 @@ async function checkRecovery() {
     const when = new Date(r.time).toLocaleString(numLocale());
     const ok = await confirmDialog(t('Kurtarılabilir çizim bulundu'), t('"{name}" için {when} tarihli otomatik kayıt var (kaydedilmemiş değişiklikler). Açılsın mı?', { name: r.name, when }), t('Kurtar'));
     if (ok) {
-      const base0 = (r.name || 'kurtarilan').replace(/\.(dwg|dxf|vcad)$/i, '');
-      if (r.vcad) await openVcad(base0 + '_kurtarilan.vcad', new TextEncoder().encode(r.vcad).buffer);
-      else await openBuffer(base0 + '_kurtarilan.dxf', new TextEncoder().encode(r.dxf).buffer);
+      if (r.vcad) await inOpenQueue(() => openVcad(recoveredName(r.name), recordBytes(r.vcad)));
+      else await openBuffer(recoveredName(r.name, 'dxf'), new TextEncoder().encode(r.dxf).buffer);
       doc.dirty = true; updateTitle();
     } else await IDB.del('recovery');
   } catch { /* yok say */ }
@@ -1837,18 +1862,19 @@ async function checkRecovery() {
 function recentFiles() { try { return JSON.parse(localStorage.getItem('voltcad.recent') || '[]'); } catch { return []; } }
 function pushRecent(path) {
   if (!path) return;
-  const list = [path, ...recentFiles().filter((p) => p !== path)].slice(0, 10);
+  const list = [path, ...recentFiles().filter((p) => fileKey(p) !== fileKey(path))].slice(0, 10); // c:\A.dwg = C:\a.dwg (Windows)
   try { localStorage.setItem('voltcad.recent', JSON.stringify(list)); } catch { /* yok say */ }
   renderRecent();
 }
 /** Son dosyayı aç (.vcad dahil); açılamazsa false */
 async function openRecent(p) {
-  const f = await desktop?.openPath?.(p);
+  const f = await desktop?.openPath?.(p, { why: true });
+  if (f?.error) { toast(t('Dosya açılamadı: {message}', { message: `${p} — ${f.error}` }), true); return false; }
   if (!f) { toast(t('Dosya bulunamadı veya erişim izni yok (bir kez "Aç" penceresinden açın): ') + p, true); return false; }
   await openAny(f.name, f.data, f.path);
   return true;
 }
-app.recentFiles = { list: recentFiles, open: (p) => openRecent(p), set: (l) => { try { localStorage.setItem('voltcad.recent', JSON.stringify(l)); } catch { /* yok say */ } renderRecent(); } }; // SONDOSYALAR (src/ui/recentdlg.js)
+app.recentFiles = { list: recentFiles, open: (p) => openRecent(p), set: (l) => { if (!l.length) desktop?.clearRecent?.(); try { localStorage.setItem('voltcad.recent', JSON.stringify(l)); } catch { /* yok say */ } renderRecent(); } }; // SONDOSYALAR (src/ui/recentdlg.js)
 function renderRecent() {
   const box = $('#recentList');
   if (!box) return;
@@ -1871,6 +1897,7 @@ EXT.filePlatform?.attach?.({ openAny: (name, buffer) => openAny(name, buffer), d
 
 // ---------- AutoLISP ----------
 const lispLog = [];
+let vfsLoaded = Promise.resolve(true);
 function lispPrint(s) {
   lispLog.push(s);
   if (lispLog.length > 2000) lispLog.splice(0, 500);
@@ -1884,38 +1911,45 @@ const lispHost = {
   get doc() { return doc; }, editor, app, // etkin sekmenin belgesi
   print: lispPrint,
   alert: (s) => confirmDialog('LISP', s, t('Tamam')),
-  getPoint: (prompt, base, ig, allowText) => editor.ask('point', prompt.replace(/^\n+/, ''), base, { allowText: allowText || !!ig?.kw?.length }),
+  getPoint: (prompt, base, ig, allowText, picking) => editor.ask('point', prompt.replace(/^\n+/, ''), base, { picking, allowText: allowText || !!ig?.kw?.length }),
   getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
   getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
+  get lastPoint() { return editor.lastPoint; }, set lastPoint(v) { editor.lastPoint = v; }, // LASTPOINT: komut satırı, LISP ve betik ortak
   get prevSelection() { return previousIds(editor); }, set prevSelection(v) { savePrevious(editor, v); }, // Ü3.2: komutlarla ortak "Önceki" küme
-  command: (args) => cmdEngine.run(args),
+  breathe: true, // uzun LISP döngüsünde Esc işlenir
+  command: (args) => cmdEngine.run(args), lispCommand: (args) => cmdEngine.lispCommand(args), endCommand: () => cmdEngine.endCommand(), cancelCommand: () => cmdEngine.cancelCommand(),
+  commandActive: () => cmdEngine.commandActive(), commandName: () => cmdEngine.commandName(),
   vfs: new Map(),
-  onVfsChange: () => { clearTimeout(lispHost._vt); lispHost._vt = setTimeout(async () => { try { await IDB.put('lisp-vfs', [...lispHost.vfs.entries()]); } catch { /* yok say */ } if (!$('#tab-lisp').classList.contains('hidden')) renderLisp(); }, 200); },
+  onVfsChange: () => { clearTimeout(lispHost._vt); lispHost._vt = setTimeout(() => { vfsLoaded.then((ok) => (ok ? IDB.put('lisp-vfs', [...lispHost.vfs.entries()]) : null)).catch(() => {}); if (!$('#tab-lisp').classList.contains('hidden')) renderLisp(); }, 200); },
   pickFile: async (accept) => {
     let f;
     if (desktop) { const r = await desktop.openFile(accept ? [{ name: accept, extensions: [accept.replace('.', '')] }] : undefined); if (!r) return null; f = { name: nfc(r.name), text: decodeText(r.data) }; }
     else { const x = await pickFile(accept || ''); if (!x) return null; f = { name: nfc(x.name), text: decodeText(await x.arrayBuffer()) }; }
     lispHost.vfs.set(f.name, f.text); lispHost.onVfsChange(); return f.name;
   },
-  loadSource: async (name) => { const lib = await getLispLib(); const f = lib.find((x) => nameKey(x.name) === nameKey(name) || nameKey(x.name) === nameKey(name + '.lsp')); return f?.code ?? null; },
+  loadSource: async (name) => { const lib = await getLispLib(true); const f = lib.find((x) => nameKey(x.name) === nameKey(name) || nameKey(x.name) === nameKey(name + '.lsp')); return f?.code ?? null; },
 };
 const lisp = new Lisp(lispHost);
-const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection,
+const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection, lisp, print: lispPrint, onCommand: (phase, name) => lispHost.onCommand?.(phase, name),
   evalLisp: (s) => lisp.evalString(s), runLispCommand: (n) => runLispCmd(n),
   get lastPoint() { return lispHost.lastPoint; }, set lastPoint(v) { lispHost.lastPoint = v; },
   get prevSelection() { return lispHost.prevSelection; }, set prevSelection(v) { lispHost.prevSelection = v; } });
+Object.assign(lispHost, cmdEngine.feeds({ getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection })); // betikten başlatılan LISP'in girdisi sıradaki belirteçlerdir
 const runLispCmd = (name) => holdTabs(callLispCmd(name));
+/** Bir LISP komutu tek geri alma adımıdır (AutoCAD); rutin kendi UNDO Begin/End grubunu açtıysa o geçerlidir */
+async function oneUndo(label, fn) { const d = doc, own = !isGroupOpen(d); if (own) undoBegin(d, label); try { return await fn(); } finally { if (own) undoEnd(d); } }
 async function callLispCmd(name) {
   if (!lisp.commandFn(name)) return false;
   lispPrint('\n' + t('Komut: {name}', { name: name.toUpperCase() }));
   lisp.steps = 0;
-  try { await lisp.runCommand(name); }
-  catch (err) { if (!err.lispCancel) { lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(`${name}: ${err.message}`, true); } else lispPrint('\n*' + t('İptal') + '*'); }
+  try { await oneUndo(name.toUpperCase(), () => lisp.runCommand(name)); }
+  catch (err) { if (err.lispUser || err.lispExit) { /* rutin kendi iletisini yazdı */ } else if (!err.lispCancel) { lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(`${name}: ${err.message}`, true); } else lispPrint('\n*' + t('İptal') + '*'); }
   finally { if (editor.tool?.name === 'lispask') editor.cancel(true); app.prompt(t('Komut:')); renderer.request(); }
   return true;
 }
 app.lispCommand = (name) => {
   const n = name.toUpperCase();
+  if (n === 'RESUME' || n === 'RSCRIPT') { ensureDrawing(); holdTabs(scriptRun(n, () => (n === 'RESUME' ? cmdEngine.resumeScript() : cmdEngine.restartScript()))); return true; }
   if (n === 'APPLOAD' || n === 'VLIDE' || n === 'LISP') { showTab('lisp'); return true; }
   if (n === 'SCRIPT' || n === 'SCR') { importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]); return true; }
   if (n === 'PUBLISH') { publishLayouts(); return true; }
@@ -1925,6 +1959,7 @@ app.lispCommand = (name) => {
   return true;
 };
 app.focusCommand = () => $('#cmdInput').focus();
+app.onUnitsChange = () => { updateStatus(); renderProps(); }; // LUNITS, LUPREC, AUNITS, AUPREC, ANGBASE, ANGDIR
 app.onDraftingChange = () => { refreshToggles(); savePrefs(); }; // Ü1.6: POLARANG, AUTOSNAP, DYNMODE, GRIDMODE, ORTHOMODE (SETVAR / ad yazma)
 app.cmdText = () => $('#cmdInput').value;
 $('#cmdInput').addEventListener('input', () => { if (editor.dyn) renderer.requestOverlay(); });
@@ -1943,7 +1978,7 @@ installDcl(lisp, {
   dclSource: async (n) => {
     const low = nameKey(n); // NFC + küçük harf (macOS NFD adları)
     for (const [k, v] of lispHost.vfs) if (nameKey(k) === low) return v;
-    const lib = await getLispLib();
+    const lib = await getLispLib(true);
     return lib.find((f) => nameKey(f.name) === low)?.code ?? null;
   },
   showDialog: (tree, c, run) => new Promise((resolve) => {
@@ -2043,7 +2078,8 @@ installDcl(lisp, {
   }),
 });
 
-async function getLispLib() { try { return (await IDB.get('lisp-lib')) || []; } catch { return []; } }
+/** peek: depo henüz açılmadıysa beklemez (kitaplık boş görünür); üzerine yazacak çağıran bekler */
+async function getLispLib(peek = false) { if (peek && storageState() === 'wait') return []; try { return (await IDB.get('lisp-lib')) || []; } catch { return []; } }
 async function setLispLib(lib) { try { await IDB.put('lisp-lib', lib); } catch { /* yok say */ } }
 const loadLispFile = (name, code, store = false) => holdTabs(evalLispFile(name, code, store));
 async function evalLispFile(name, code, store) {
@@ -2051,9 +2087,10 @@ async function evalLispFile(name, code, store) {
   try {
     const r = await lisp.evalString(code);
     lispPrint('\n' + t('{name} yüklendi.', { name }));
-    if (store) await setLispLib(libUpsert(await getLispLib(), name, code)); // Ü0 Y-3: yeni kayıt otomatik yüklemeye eklenmez (autoload:false)
+    const keep = async () => setLispLib(libUpsert(await getLispLib(), name, code));
+    if (store && storageState() === 'wait') keep(); else if (store) await keep(); // Ü0 Y-3: yeni kayıt otomatik yüklemeye eklenmez (autoload:false)
     toast(t('{name} yüklendi', { name }));
-  } catch (err) { lispPrint('\n; ' + t('{name}: hata: {msg}', { name, msg: err.message })); toast(`${name}: ${err.message}`, true); }
+  } catch (err) { if (err.lispExit) return; lispPrint('\n; ' + t('{name}: hata: {msg}', { name, msg: err.message })); toast(`${name}: ${err.message}`, true); }
   if (!$('#tab-lisp').classList.contains('hidden')) renderLisp();
 }
 const runScript = (name, text) => holdTabs(playScript(name, text));
@@ -2061,8 +2098,11 @@ async function playScript(name, text) {
   ensureDrawing();
   lispPrint('\n' + t('Betik: {name}', { name }));
   lisp.steps = 0;
-  try { await cmdEngine.run(parseScript(text)); toast(t('{name} çalıştırıldı ({size} nesne)', { name, size: doc.items.size })); renderLayers(); renderer.zoomExtents(); }
-  catch (err) { lispPrint('\n; ' + t('betik hatası: {msg}', { msg: err.message })); toast(t('Betik hatası: {msg}', { msg: err.message }), true); }
+  await scriptRun(name, () => cmdEngine.runScript(parseScript(text), name));
+}
+async function scriptRun(name, fn) {
+  try { await fn(); toast(t('{name} çalıştırıldı ({size} nesne)', { name, size: doc.items.size })); renderLayers(); renderer.zoomExtents(); }
+  catch (err) { if (cmdEngine.suspended) lispPrint('\n' + t('Betik askıda; sürdürmek için RESUME yazın.')); if (err.lispCancel) { app.prompt(t('Komut:')); return; } lispPrint('\n; ' + t('betik hatası: {msg}', { msg: err.message })); toast(t('Betik hatası: {msg}', { msg: err.message }), true); }
 }
 async function renderLisp() {
   const box = $('#tab-lisp');
@@ -2101,9 +2141,10 @@ async function renderLisp() {
     h('button', { class: 'btn small', style: 'margin-top:4px', onclick: async () => { const n = await lispHost.pickFile(''); if (n) toast(t('{name} sanal klasöre eklendi', { name: n })); } }, t('Dosya ekle…')),
     h('p', { class: 'note' }, t('Desteklenenler: defun, setq, if/cond/while/repeat/foreach, lambda, mapcar, liste/dize/matematik fonksiyonları, command, entget/entmod/entmake/entdel, ssget ("X", "W", "C", filtre), getpoint/getreal/getint/getstring/getkword/entsel, getvar/setvar, tblsearch, wcmatch, vl-* yardımcıları. Dosya G/Ç yalnız bu sanal klasörde çalışır (yollar yok sayılır). DCL: dialog, row/column/boxed, edit_box, button, toggle, radio, popup_list, list_box, text, slider, ok_cancel; .dcl dosyalarını sanal klasöre ekleyin. Desteklenmeyen: vlax-*/ActiveX. LISP korumalı alanda çalışır; diske, ağa veya sisteme erişemez.')));
 }
-async function loadVfs() { try { const v = await IDB.get('lisp-vfs'); if (Array.isArray(v)) for (const [k, t] of v) lispHost.vfs.set(k, t); } catch { /* yok say */ } }
+/** Sanal klasör okundu mu; okunamadıysa ya da okunana dek üzerine yazılmaz. Beklerken eklenen dosya eskisini korur */
+async function loadVfs() { try { const v = await IDB.get('lisp-vfs'); if (Array.isArray(v)) for (const [k, t] of v) if (!lispHost.vfs.has(k)) lispHost.vfs.set(k, t); return true; } catch { return false; } }
 async function autoloadLisp() {
-  await loadVfs();
+  await (vfsLoaded = loadVfs());
   const lib = await getLispLib();
   for (const f of lib) if (f.autoload && await EXT.lispAutoloadAllowed(f.name, f.code)) await loadLispFile(f.name, f.code); // d2x/pluginhost: SECURELOAD güven sorusu
 }
@@ -2152,10 +2193,10 @@ renderLayers(); renderProps(); renderFind(); updateStatus(); renderRecent();
 app.prompt(t('Komut:'));
 app.menus?.mount(); // Ü5.4: menü çubuğu ve şerit (src/ext/menus.js); dock ölçüleri bundan sonra alınır
 app.dock?.mount({ render: renderTab }); // Ü5.1: paletler (src/ext/dock.js)
-if (!qFile) setTimeout(checkRecovery, 600);
+if (!EXT.viewerOpen && !qFile) setTimeout(checkRecovery, 600);
 autoloadLisp();
 // macOS: "Ctrl+S" gibi kısayol etiketleri "⌘S" olarak gösterilir (eklentilerin sonradan eklediği öğeler dahil; diğer platformlarda no-op)
 setTimeout(() => installShortcutLabels(document.body), 0);
 // WASM'ı arka planda önceden yükle (ilk dosya açılışını hızlandırır)
-setTimeout(() => { try { getWorker().postMessage({ id: 0 }); } catch { /* yok say */ } }, 1500);
+if (!import.meta.env.VOLTCAD_VIEWER) setTimeout(() => { try { getWorker().postMessage({ id: 0 }); } catch { /* yok say */ } }, 1500);
 window.voltcad = { app, get doc() { return doc; }, renderer, editor, openBuffer };

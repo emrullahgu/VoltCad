@@ -3,9 +3,10 @@
 // Emin / Eort / Emax / U0 / g2, çizime ızgara değerleri ve eş aydınlık eğrileri, Hesap sekmesinde tek nokta kontrolü,
 // elektrik hesap raporunda "Ek hesaplar" bölümü. ARMATURTIPI: seçili armatürlere tip / yükseklik / eğim atama.
 // Hesap kodu: src/light/illum.js (çekirdek), src/light/phfile.js (dosya, TILT, tip B → C, saklama), src/photometry.js.
+import { flatToWorld } from '../geometry.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField, getHost, extData, mfAssist } from '../ext-api.js';
 import { gridField, isolines, niceLevels, parseLevels, photometryEntities, luminairesFromInserts, luminousFlux, ringArea, SYMMETRY_LABELS, fmtLux } from '../photometry.js';
-import { prepareInstance, prepareScene, contribution, measureSpec, evalGrid, gridStats, resolveInstances, lampSets, lampSetFlux, sanitizeOverride, MEASURE_LABELS } from '../light/illum.js';
+import { prepareInstance, prepareScene, contribution, measureSpec, evalGrid, gridStats, resolveInstances, lampSets, lampSetFlux, lampSetScale, lampSetWarnings, sanitizeOverride, MEASURE_LABELS } from '../light/illum.js';
 import { parsePhotometryEx, addFile, pruneFiles, typesFromLibrary } from '../light/phfile.js';
 import { symbolInfo } from '../electrical.js';
 import { bulgePts, rotate } from '../geometry.js';
@@ -13,7 +14,10 @@ import { linePath } from '../editor.js';
 import { transformEntity } from '../document.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
-import { t, tOut, tn, N_, numLocale, getOutLang, parseNum } from '../i18n.js';
+import { t, tOut, tn, N_, numLocale, getLang, getOutLang, parseNum, fmtNumOut } from '../i18n.js';
+import { blockText } from '../symtext.js';
+import { axisWarning } from '../light/axischeck.js';
+import { todayIso, pctUi } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -95,18 +99,19 @@ function fileButton(id, onLoaded, label = t('Armatür tipi ekle — fotometri do
 }
 
 /** Tek tipin fotometri bilgisi */
-function typeInfo(T) {
+export function typeInfo(T) {
   const H = getHost(), { h, fmt } = H;
   const ph = T.ph, i = ph.info;
-  const fl = lampSetFlux(ph, T.lampSet);
+  const fl = lampSetFlux(ph, T.lampSet), k = lampSetScale(ph, T.lampSet ?? 0) * (T.fluxScale ?? 1); // şiddetler 1. sete göredir; seçili set ve kullanıcı Φ ölçeği (rapordaki typeRecord ile aynı)
   const rows = [
     h('div', {}, h('b', {}, `${T.id} — ${ph.format}: ${i.lumName || '—'}`), ` (${T.file})`),
-    h('div', {}, t('{v} · {n} C düzlemi × {n2} γ açısı · Imax {Imax} cd{v2}{v3}', { v: SYMMETRY_LABELS[ph.sym], n: ph.planes.length, n2: ph.gAngles.length, Imax: fmt(ph.Imax, 0), v2: i.converted ? t(' · {converted} çevrildi', { converted: i.converted }) : '', v3: ph.tilt ? ` · TILT ${i.tilt}` : '' })),
+    h('div', {}, t('{v} · {n} C düzlemi × {n2} γ açısı · Imax {Imax} cd{v2}{v3}', { v: SYMMETRY_LABELS[ph.sym], n: ph.planes.length, n2: ph.gAngles.length, Imax: fmt(ph.Imax * k, 0), v2: i.converted ? t(' · {converted} çevrildi', { converted: i.converted }) : '', v3: ph.tilt ? ` · TILT ${i.tilt}` : '' })),
     h('div', {}, ph.absolute ? t('Mutlak fotometri (IES lamba akısı −1): ışık şiddetleri dosyadaki gibi kullanılır.')
-      : t('Lamba akısı Φ = {flux} lm{v}{v2}', { flux: fmt(fl.flux, 0), v: T.fluxScale !== 1 ? t(' (kullanıcı Φ ile ölçek {fluxScale})', { fluxScale: fmt(T.fluxScale, 4) }) : '', v2: ph.format === 'EULUMDAT' ? ` · LORL %${fmt(i.LORL, 1)}` : '' })),
-    h('div', {}, t('Dağılımdan armatür akısı ≈ {v} lm{v2}{v3}', { v: fmt((T._flux ??= luminousFlux(ph)), 0), v2: fl.watt ? t(' · güç {watt} W', { watt: fmt(fl.watt, 1) }) : '', v3: T.emitL || T.emitW ? t(' · ışık yayan alan {emitL} × {emitW} m', { emitL: fmt(T.emitL, 3), emitW: fmt(T.emitW, 3) }) : '' })),
+      : t('Lamba akısı Φ = {flux} lm{v}{v2}', { flux: fmt(fl.flux, 0), v: T.fluxScale !== 1 ? t(' (kullanıcı Φ ile ölçek {fluxScale})', { fluxScale: fmt(T.fluxScale, 4) }) : '', v2: ph.format === 'EULUMDAT' ? ` · LORL ${pctUi(fmt(i.LORL, 1))}` : '' })),
+    h('div', {}, t('Dağılımdan armatür akısı ≈ {v} lm{v2}{v3}', { v: fmt((T._flux ??= luminousFlux(ph)) * k, 0), v2: fl.watt ? t(' · güç {watt} W', { watt: fmt(fl.watt, 1) }) : '', v3: T.emitL || T.emitW ? t(' · ışık yayan alan {emitL} × {emitW} m', { emitL: fmt(T.emitL, 3), emitW: fmt(T.emitW, 3) }) : '' })),
   ];
-  for (const w of ph.warnings) rows.push(h('div', { class: 'bad' }, '⚠ ' + w));
+  for (const w of lampSetWarnings(ph, T.lampSet)) rows.push(h('div', { class: 'bad' }, '⚠ ' + w));
+  if (ph.sym !== 'rot' && T.emitW > 1.5 * T.emitL && !(+T.c0)) rows.push(h('div', { class: 'bad' }, '⚠ ' + t('Armatür boyu C90–C270 doğrultusunda. Çizim sembolünün uzun kenarı yerel X ekseninde ise (ör. Lineer sembolü) tip tablosunda C0 ofsetine 90 girin; yoksa dağılım 90° dönük hesaplanır.')));
   return h('div', { class: 'result', style: 'margin:4px 0' }, ...rows);
 }
 
@@ -181,8 +186,7 @@ const isClosedPoly = (e) => (e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D
 /** Kapalı polyline köşeleri (dünya); OCS Z = −1 (aynalı) polyline'da x işareti çevrilir */
 function ringOf(e) {
   const r = bulgePts(e.vertices, true);
-  if (e.extrusionDirection?.z < -0.5) for (let i = 0; i < r.length; i += 2) r[i] = -r[i];
-  return r;
+  return flatToWorld(e, r);
 }
 const isLumSymbol = (name) => symbolInfo(name)?.cat === 'aydinlatma';
 /** Blok (iç içe) VoltCAD aydınlatma sembolü içeriyor mu */
@@ -205,7 +209,7 @@ function lumKind(e, blocks) {
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 const lumsOf = (ents, blocks, c0 = 0) => luminairesFromInserts(ents, c0, { blocks, classify: (e) => lumKind(e, blocks) });
-const blockLabel = (n) => symbolInfo(n)?.label || n;
+const blockLabel = (n) => blockText(n);
 /** "LED panel armatür ×4, ARM60 ×2" */
 function lumBreakdown(lums) {
   const by = new Map();
@@ -296,7 +300,8 @@ function compute(P, ring, ids) {
   let zMin = Infinity, zMax = -Infinity, below = 0;
   for (const i of R.instances) { zMin = Math.min(zMin, i.z); zMax = Math.max(zMax, i.z); if (i.z <= wp) below++; }
   const used = types.filter((tt) => R.byType.has(tt.id)).map((tt) => ({ id: tt.id, name: tt.ph.info?.lumName || '', file: tt.file, n: R.byType.get(tt.id), phi: tt.ph.absolute ? null : lampSetFlux(tt.ph, tt.lampSet).flux * tt.fluxScale }));
-  return { res, opts: { ring: ringL, scene, m, toM, wp, spacing: sp / toM }, R, used, zMin, zMax, below, ua, skipped: lums.length - R.instances.length };
+  const axis = axisWarning(lums, R.instances, blocks, +P.c0 || 0);
+  return { axis, res, opts: { ring: ringL, scene, m, toM, wp, spacing: sp / toM }, R, used, zMin, zMax, below, ua, skipped: lums.length - R.instances.length };
 }
 
 /** Seçimdeki blok adları için tip ve yükseklik eşlemesi (proje verisi blockMap) */
@@ -313,7 +318,7 @@ function blockMapEditor(names, onChange) {
         h('td', {}, `${blockLabel(n)} ×${k}`),
         h('td', {}, h('select', { onchange: (e) => set('type', e.target.value) },
           h('option', { value: '', selected: !m.type }, t('(öznitelik / varsayılan)')), ...types.map((tt) => h('option', { value: tt.id, selected: m.type === tt.id }, `${tt.id} — ${tt.ph.info?.lumName || tt.file}`)))),
-        h('td', {}, h('input', { type: 'number', step: 'any', style: 'width:70px', value: m.z ?? '', placeholder: 'tip / genel', onchange: (e) => set('z', e.target.value === '' ? '' : +e.target.value) })));
+        h('td', {}, h('input', { type: 'number', step: 'any', style: 'width:70px', value: m.z ?? '', placeholder: t('tip / genel'), onchange: (e) => set('z', e.target.value === '' ? '' : +e.target.value) })));
     });
     box.replaceChildren(h('h3', {}, t('Seçimdeki armatürler (blok adına göre)')),
       h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, h('th', {}, t('Blok')), h('th', {}, t('Tip')), h('th', {}, t('Montaj Z [m]'))), ...rows),
@@ -361,10 +366,11 @@ function openDialog() {
           h('div', {}, t('Montaj Z = {zMin} m · çalışma düzlemi {v} m · MF = {v2} · ölçü {v3}', { zMin: fmtRange(last.zMin, last.zMax, fmt), v: fmt(+P.wp, 3), v2: fmt(+P.MF, 3), v3: MEASURE_LABELS[P.measure] || m.label })),
           h('div', {}, 'Emin = ', h('b', {}, `${fmt(r.Emin, 1)} lx`), '   Eort = ', h('b', {}, `${fmt(r.Eavg, 1)} lx`), '   Emax = ', h('b', {}, `${fmt(r.Emax, 1)} lx`)),
           h('div', {}, 'U0 = Emin / Eort = ', h('b', {}, fmt(r.U0, 3)), '   g2 = Emin / Emax = ', h('b', {}, fmt(r.g2, 3))),
-          last.below ? h('div', { class: 'bad' }, t('⚠ {below} armatür çalışma düzleminde ya da altında', { below: last.below })) : null,
+          last.below ? h('div', { class: 'bad' }, t('⚠ {below} armatür çalışma düzleminde ya da altında', { below: last.below })) : '',
           last.skipped ? h('div', { class: 'bad' }, t('⚠ {skipped} armatür hesaba katılmadı: {v}', { skipped: last.skipped, v: last.R.issues.slice(0, 3).join('; ') }))
-            : last.R.issues.length ? h('div', { class: 'bad' }, `⚠ ${last.R.issues.slice(0, 3).join('; ')}${last.R.issues.length > 3 ? ` (+${last.R.issues.length - 3})` : ''}`) : null,
-          last.skipped && last.R.stale ? h('div', { class: 'bad' }, t('⚠ {stale} armatürün ARMATURTIPI ile atanmış tipi tanımlı değil — yedek tiple hesaplandı', { stale: last.R.stale })) : null,
+            : last.R.issues.length ? h('div', { class: 'bad' }, `⚠ ${last.R.issues.slice(0, 3).join('; ')}${last.R.issues.length > 3 ? ` (+${last.R.issues.length - 3})` : ''}`) : '',
+          last.axis ? h('div', { class: 'bad' }, `⚠ ${last.axis}`) : '',
+          last.skipped && last.R.stale ? h('div', { class: 'bad' }, t('⚠ {stale} armatürün ARMATURTIPI ile atanmış tipi tanımlı değil — yedek tiple hesaplandı', { stale: last.R.stale })) : '',
           h('div', { class: 'muted' }, t('E = MF · Σ k·I(C,γ)·f(ölçü) / d²  — 3B nokta kaynak, yalnız doğrudan bileşen')));
         return true;
       } catch (err) { last = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }
@@ -394,7 +400,7 @@ function openDialog() {
       const ml = opts.m.label;
       const summary = [
         tOut('{name} — fotometri {ml} (yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}', { name: clean(P.name), ml, Emin: fmtLux(res.Emin), Eavg: fmtLux(res.Eavg), Emax: fmtLux(res.Emax), v: res.U0.toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }),
-        tOut('{v}; montaj Z {zMin} m; çalışma düzlemi {v2} m; MF {v3}; ızgara {v4} × {v5} m, {n} nokta', { v: last.used.map((u) => `${u.n} × ${u.id} ${clean(u.name || u.file)}${u.phi ? ` (${Math.round(u.phi)} lm)` : ''}`).join('; '), zMin: fmtRange(last.zMin, last.zMax, fmt), v2: fmt(+P.wp, 2), v3: fmt(+P.MF, 2), v4: fmt(res.field.sx * toM, 2), v5: fmt(res.field.sy * toM, 2), n: res.n }),
+        tOut('{v}; montaj Z {zMin} m; çalışma düzlemi {v2} m; MF {v3}; ızgara {v4} × {v5} m, {n} nokta', { v: last.used.map((u) => `${u.n} × ${u.id} ${clean(u.name || u.file)}${u.phi ? ` (${Math.round(u.phi)} lm)` : ''}`).join('; '), zMin: fmtRange(last.zMin, last.zMax, fmtNumOut), v2: fmtNumOut(+P.wp, 2), v3: fmtNumOut(+P.MF, 2), v4: fmtNumOut(res.field.sx * toM, 2), v5: fmtNumOut(res.field.sy * toM, 2), n: res.n }),
       ];
       const ents = photometryEntities(res, { layer: LAYER, textHeight: th, values: !!P.values, contours, summary, summaryAt: [x0, y1 + th * 0.8] });
       if (last.ua) { const m = rotate(last.ua); for (const e of ents) transformEntity(e, m); }
@@ -404,17 +410,17 @@ function openDialog() {
       const single = last.used.length === 1 ? last.used[0] : null;
       const hU = Math.abs(last.zMax - last.zMin) < 1e-9 ? last.zMin - +P.wp : null;
       const run = {
-        name: P.name || tOut('Alan'), date: new Date().toISOString().slice(0, 10),
+        name: P.name || tOut('Alan'), date: todayIso(),
         file: last.used.map((u) => u.file).join(', '), lum: last.used.map((u) => `${last.used.length > 1 ? `${u.id}: ` : ''}${u.name || '—'}${last.used.length > 1 ? ` ×${u.n}` : ''}`).join('; '),
         format: [...new Set(last.R.instances.map((i) => i.type.ph.format))].join('/'),
-        phi: single ? single.phi : null, nLum: last.R.instances.length, Hm: hU != null ? last.zMin : null, wp: +P.wp, h: hU, hText: hU != null ? null : `${fmtRange(last.zMin - +P.wp, last.zMax - +P.wp, fmt)}`,
+        phi: single ? single.phi : null, nLum: last.R.instances.length, Hm: hU != null ? last.zMin : null, wp: +P.wp, h: hU, hText: hU != null ? null : fmtRange(last.zMin - +P.wp, last.zMax - +P.wp, getOutLang() === getLang() ? fmt : (v, d) => fmtNumOut(v, d, { group: true })) /* rapora çıktı diliyle yazılır */,
         MF: +P.MF, sx: res.field.sx * toM, sy: res.field.sy * toM, n: res.n, area: res.areaM2, measure: P.measure || 'Eh',
         Emin: res.Emin, Eavg: res.Eavg, Emax: res.Emax, U0: res.U0, g2: res.g2, contours: contours.reduce((s, c) => s + c.lines.length, 0), types: last.used,
       };
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
       P.name = '';
       save();
-      H.toast(t('Fotometri: Eort {Eavg} lx, U0 {U0} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', { Eavg: fmtLux(res.Eavg), U0: res.U0.toFixed(2), n: ents.length, LAYER }));
+      H.toast(t('Fotometri: Eort {Eavg} lx, U0 {U0} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', { Eavg: fmtLux(res.Eavg), U0: fmt(res.U0, 2), n: ents.length, LAYER }));
       resolve(run); close();
     };
     f.append(h('h2', {}, t('Fotometrik hesap — 3B noktasal aydınlık düzeyi')), types, bm.box, g, out,
@@ -572,7 +578,7 @@ registerCalc({ key: 'photometry', label: t('Noktasal aydınlık düzeyi (fotomet
 registerReportSection((D, ctx) => {
   const runs = store().runs;
   if (!runs.length) return;
-  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   D.heading(tOut('Fotometrik hesap — noktasal aydınlık düzeyi (doğrudan bileşen)'), 2);
   D.para(tOut('Bağıntı: E = MF · Σ k_i · I_i(C_i, γ_i) · cos ε_i / d_i²  (nokta kaynak; ters kare ve kosinüs kanunları, 3B armatür konumu ve duruşu). Yatay çalışma düzleminde eğimsiz armatürde E = I · cos³γ / h². I(C, γ): armatürün EULUMDAT / IES LM-63 ışık dağılımından C ve γ açılarında çift doğrusal enterpolasyonla, simetri açılımıyla; k: akı ölçeği, lamba seti ve TILT çarpanı; h: armatür ışık merkezi ile çalışma düzlemi arası düşey mesafe. Ez, Esz, Ehs ölçülerinde silindirik / yarı silindirik / yarı küresel bağıntılar kullanılır (bkz. illum.md). Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort (TS EN 12464-1 tanımı). Izgara noktaları hücre merkezleridir.'), 9);
   D.table([{ t: tOut('Alan'), w: 14 }, { t: tOut('Armatür (dosya)'), w: 24 }, { t: tOut('Adet'), w: 6, align: 'right' }, { t: 'Φ lm', w: 8, align: 'right' }, { t: 'h m', w: 7, align: 'right' }, { t: 'MF', w: 6, align: 'right' },

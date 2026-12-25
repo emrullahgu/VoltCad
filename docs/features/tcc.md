@@ -58,12 +58,13 @@ Açık eğri biçimi `voltcad.tcc/1` (araştırma belgesi §4.5) — uygulama al
 
 ## Seçicilik değerlendirmesi (`src/tcc/coord.js`)
 
-- Ölçüt: alt cihazın alma akımından Ik maks'a kadar her akımda **t_en geç(alt) + Δt < t_en erken(üst)** (bantlar toleransları içerdiğinden Δt varsayılanı 0). Üst cihaz hiç açmıyorsa seçicidir; alt cihaz kesin açmıyorsa ve üst açabiliyorsa değildir. Log ızgarada 400 örnek + ikiye bölme ile ilk ihlal akımı = **Is** (seçicilik sınır akımı, IEC 60947-2 Ek A kavramı).
+- Ölçüt: alt cihazın alma akımından Ik maks'a kadar her akımda **t_en geç(alt) + Δt < t_en erken(üst)** (bantlar toleransları içerdiğinden Δt varsayılanı 0). Tarama, alma ve ani açma eşiklerinin iki yanını da örnekler (dar örtüşme atlanmaz). Üst cihaz hiç açmıyorsa seçicidir; alt cihaz kesin açmıyorsa ve üst açabiliyorsa değildir. Log ızgarada 400 örnek + ikiye bölme ile ilk ihlal akımı = **Is** (seçicilik sınır akımı, IEC 60947-2 Ek A kavramı).
 - Düzey: ihlal yok ya da Is > Ik maks → **tam**; Is ≥ alt cihazın "hızlı" bölgesi başı → **kısmi** (Is'e kadar); ihlal yalnız alt cihazın gecikmeli (ısıl / L) bölgesindeyse ve ani bölgesi ayrıksa → **kısmi** (gecikmeli bölge çakışması); aksi halde **yok**. Ik maks bilinmiyorsa eski arayüzde "kısmi?" döner.
+- Ik maks alt cihazın kesin alma akımına ulaşmıyorsa (çoğunlukla A / kA karışıklığı) düzey **bilinmiyor** olur ve nedeni not edilir; toprak arızası (G) seçiciliğinde de aynı koşul geçerlidir.
 - **80 ms kuralı:** çakışma 0,08 s altındaysa eğri karşılaştırması geçerli sayılmaz (akım sınırlayıcı kesicilerin dinamik davranışı eğride görünmez) — not düşülür; **üretici seçicilik tablosu** satırı varsa sonuç tablodan alınır (T = tam; Is_kA ile Ik maks karşılaştırılır).
 - Ik min'de alt cihaz kesin açmıyor ya da 5 s'den uzun sürüyorsa uyarı (ayrıntılı kesme süresi kontrolü boyutlandırma motorunun — 2c-8 — işidir).
 - **Ayar önerileri:** kilitsiz cihazların adım listelerinde tek parametre ve çift (Isd+tsd, Ir+tr) değişiklikleri denenir; üst cihazda yalnız artış (Ii için "kapalı" dahil), alt cihazda yalnız azaltma. Sıralama: düzey, Is, değişiklik sayısı ve büyüklüğü. Her öneri koruma koşullarının (kablo I²t, Ik min, Icw, yol alma) yeniden denetlenmesi gerektiğini belirtir; **kilitli** cihaz değiştirilmez.
-- **`src/selectivity.js` uyarlaması:** `selectivity(up, down, Ik, opts)` eski MCB/MCCB çağrılarında aynı sonucu verir (yedek yol, mevcut testler). Cihazlardan biri MCB/MCCB değilse (ETU, FUSE, TCC kaydı) ya da `opts.table` / `opts.tcc` verilirse TCC paketine devreder; sonuç aynı alanlara ek olarak `{tcc: true, text, basis, notes}` taşır ve `levelText` bunu kullanır.
+- **`src/selectivity.js` uyarlaması:** `selectivity(up, down, Ik, opts)` eski MCB/MCCB çağrılarında standart noktalarla çalışır (yedek yol). İki MCB'de sonuç bu sayfadaki taramayla doğrulanır: gecikmeli bölgede bantlar örtüşüyorsa "tam" yerine **kısmi** denir ve Is, Ik'den bağımsız olarak ilk örtüşme akımıdır (ör. D100 / D40, Ik 900 A, 6 kA ya da bilinmiyor: Is = 186 A). MCCB'li çiftlerde bu doğrulama yapılmaz. Cihazlardan biri MCB/MCCB değilse (ETU, FUSE, TCC kaydı) ya da `opts.table` / `opts.tcc` verilirse TCC paketine devreder; sonuç aynı alanlara ek olarak `{tcc: true, text, basis, notes}` taşır ve `levelText` bunu kullanır.
 
 ## Tablo içe aktarma (`src/tcc/tables.js`)
 
@@ -99,5 +100,5 @@ Açık eğri biçimi `voltcad.tcc/1` (araştırma belgesi §4.5) — uygulama al
 - `src/tcc/chart.js` — grafik modeli, SVG (tutamaklı), ters eşleme, PDF, çizim nesneleri (eksenler / PDF / CAD çizimi `src/mvprot.js` ile ortak).
 - `src/tcc/study.js` — çalışma durumu, kurgusal örnek, toplu değerlendirme.
 - `src/ext/tccview.js` — TCC penceresi, sürükleme, içe/dışa aktarma, yerleştirme aracı, Hesap sekmesi, rapor bölümü.
-- `src/selectivity.js` — TCC devri (`tccSelectivity`), eski yol değişmedi.
+- `src/selectivity.js` — TCC devri (`tccSelectivity`); eski yolda MCB–MCB sonucu taramayla doğrulanır.
 - Testler: `tests/tcc-devices.test.js`, `tests/tcc-coord.test.js`, `tests/tcc-study.test.js` (mevcut `tests/selectivity.test.js` değişmeden geçer).

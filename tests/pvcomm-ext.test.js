@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { getPack } from '../src/rules.js';
 import {
   commStore, earthCfg, commCfg, commData, earthResult, currentDesign, makeCommBook, makeCommXlsx, installForms, setForms, FORMS, SOURCES,
@@ -28,7 +28,7 @@ setForms(Object.fromEntries(fs.readdirSync(FORM_DIR).filter((n) => n.endsWith('.
 function setup() {
   const doc = new CadDocument();
   const design = { id: 'fv-1', name: 'Çatı A', module: { ...MOD, cellsSeries: 108 }, inverter: { ...INV }, site: { ...SITE }, config: { ns: 18, np: 2, nInv: 1, mpptsUsed: 1 } };
-  const project = { list: [newPanel()], cur: 0, ext: { pvstrings: { v: 1, designs: [design], cur: 'fv-1' } } };
+  const project = { list: [examplePanel()], cur: 0, ext: { pvstrings: { v: 1, designs: [design], cur: 'fv-1' } } };
   const toasts = [], blobs = [];
   const ed = { doc, sel: new Set(), app: { message(m, bad) { toasts.push([m, !!bad]); } }, run(name) { const n = registry.commands[String(name).toUpperCase()] || name; return registry.actions[n]?.(this, {}); } };
   const H = {

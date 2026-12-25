@@ -15,6 +15,7 @@
 import { parseMText, cellsPlain, spliceCells, serializeMText, editMTextPlain } from './mtext.js';
 import { parseText, serializeText, spliceTextCells, editTextPlain } from './textcodes.js';
 import { refitText } from './dtext.js';
+import { cellRef } from '../table/model.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { textWidth, cleanText } from '../geometry.js';
 
@@ -101,6 +102,10 @@ export function collectEntries(doc, { kinds = KINDS, ids = null, includeEmpty = 
         break;
       case 'INSERT':
         if (want.has('ATTRIB')) (e.attribs || []).forEach((a, i) => add(id, 'ATTRIB', { attr: i }, 'text', includeEmpty ? attrText(a) ?? '' : attrText(a), `${e.name}/${a.tag ?? i}`));
+        if (want.has('TABLE') && e._tbl) { // r5/tablo: modelli tablo — formül hücresinin sonucu aranmaz (değiştirilemez), kilitli hücre atlanır
+          e._tbl.cells.forEach((row, r) => row.forEach((x, c) => { if (x?.t && !x.f && !x.lk) add(id, 'TABLE', { tr: r, tc: c }, 'mtext', x.t, cellRef(r, c)); }));
+          break;
+        }
         if (want.has('TABLE') && !seenBlocks.has(e.name) && isTableInsert(doc, e)) {
           seenBlocks.add(e.name); // aynı tablo bloğu birden çok kez eklenmişse bir kez listelenir
           const b = doc.blocks?.get(e.name);
@@ -200,7 +205,8 @@ function replacementFor(m, replacement, opts, matcher) {
  * Kilitli katmandaki ve aramadan sonra silinmiş nesneler atlanır (locked: kilit yüzünden atlanan eşleşme sayısı).
  * Bloktan çizilen ölçüde bloktaki yazı bulunamazsa ölçü de değiştirilmez (skipped: bu yüzden atlanan eşleşme sayısı);
  * aksi halde nesne ile çizim ayrışırdı. addBlocks: değişen ölçülerin yeni *D blokları.
- * @returns {{ entities: Map<id, newEntity>, blocks: Map<name, newEntities[]>, addBlocks: Map<name, block>, count, locked, skipped }}
+ * tables: hücrelerine ayrılamayan (_tlost) tabloda atlanan eşleşme sayısı.
+ * @returns {{ entities: Map<id, newEntity>, blocks: Map<name, newEntities[]>, addBlocks: Map<name, block>, count, locked, skipped, tables }}
  *   Giriş belgesi değişmez; dönen nesneler kopyadır.
  */
 export function buildReplacePatch(doc, matches, replacement, opts = {}) {
@@ -213,13 +219,14 @@ export function buildReplacePatch(doc, matches, replacement, opts = {}) {
   }
   const entities = new Map(), blocks = new Map();
   const addBlocks = new Map();
-  let count = 0, locked = 0, skipped = 0;
+  let count = 0, locked = 0, skipped = 0, tables = 0;
   const entOf = (id) => { if (!entities.has(id)) entities.set(id, structuredClone(doc.items.get(id).e)); return entities.get(id); };
   const blkOf = (name) => { if (!blocks.has(name)) blocks.set(name, structuredClone(doc.blocks.get(name).entities || [])); return blocks.get(name); };
   for (const { entry, list } of byEntry.values()) {
     const item = doc.items.get(entry.id);
     if (!item || (entry.path.block && !doc.blocks?.has(entry.path.block))) continue; // arama sonrası silinmiş
     if (doc.isLocked?.(item)) { locked += list.length; continue; }
+    if (entry.path.block && item.e._tlost) { tables += list.length; continue; } // DXF'e kaynaktaki ACAD_TABLE yazılır: yalnız çizimi değiştirmek kayıtta kaybolurdu
     const codec = codecs[entry.codec];
     // güncel ham metin (aynı girdide önceki yamalar varsa onların üstüne)
     const cur = readRaw(entry, entOf, blkOf);
@@ -233,7 +240,7 @@ export function buildReplacePatch(doc, matches, replacement, opts = {}) {
     let lastStart = Infinity;
     for (const m of sorted) {
       if (m.end > lastStart) continue; // çakışan eşleşme
-      const rep = replacementFor(m, String(replacement ?? ''), opts, matcher || /(?:)/g);
+      const rep = typeof replacement === 'function' ? replacement(m) : replacementFor(m, String(replacement ?? ''), opts, matcher || /(?:)/g);
       st = codec.splice(st, m.start, m.end, rep);
       if (bt) bt.st = bt.codec.splice(bt.st, bt.at(m.start), bt.at(m.end), rep);
       lastStart = m.start; count++;
@@ -249,8 +256,8 @@ export function buildReplacePatch(doc, matches, replacement, opts = {}) {
       entOf(entry.id).name = name;
     }
   }
-  if (!count) return { entities: new Map(), blocks: new Map(), addBlocks: new Map(), count: 0, locked, skipped }; // boş geri alma adımı oluşmasın
-  return { entities, blocks, addBlocks, count, locked, skipped };
+  if (!count) return { entities: new Map(), blocks: new Map(), addBlocks: new Map(), count: 0, locked, skipped, tables }; // boş geri alma adımı oluşmasın
+  return { entities, blocks, addBlocks, count, locked, skipped, tables };
 }
 
 function freshDimBlock(doc, taken) {
@@ -282,6 +289,7 @@ function readRaw(entry, entOf, blkOf) {
   if (p.field) return e[p.field] ?? null;
   if (p.attr != null) { const a = e.attribs?.[p.attr]; return a ? attrText(a) ?? '' : null; }
   if (p.cell != null) return e.cells?.[p.cell]?.text ?? null;
+  if (p.tr != null) return e._tbl?.cells[p.tr]?.[p.tc]?.t ?? null;
   return null;
 }
 function writeRaw(entry, raw, entOf, blkOf) {
@@ -291,6 +299,7 @@ function writeRaw(entry, raw, entOf, blkOf) {
   if (p.field) { e[p.field] = raw; if (e.type === 'TEXT') refitText(e, measureText); }
   else if (p.attr != null) { const a = e.attribs?.[p.attr]; if (a) { const t = a.text && typeof a.text === 'object' ? a.text : a; t.text = raw; refitText(t, measureText); } }
   else if (p.cell != null) { const c = e.cells?.[p.cell]; if (c) c.text = raw; }
+  else if (p.tr != null) { const c = e._tbl?.cells[p.tr]?.[p.tc]; if (c) { c.t = raw; delete c.fd; } } // blok: src/table/hooks.js işlem kancası
 }
 
 /**

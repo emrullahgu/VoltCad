@@ -29,11 +29,15 @@
 import * as X from './cmatrix.js';
 import { buildLfNetwork, solveLoadFlow, summarize, normalizeLfSettings, pickMode, LF_SOLVERS, cableImpedance, X_DEFAULT } from './loadflow.js';
 import { topology } from './opmodes.js';
+import { powerMismatchText } from '../netgraph.js';
 import { incomerSwitches, resolveBus, natural, SOURCE_KINDS } from './model.js';
 import { solveMode, normalizeSc } from './shortcircuit.js';
 import { converterSource } from '../sc60909.js';
 import { DEFAULT_REGS, applyRegOverrides, normalizeRegOverrides, normalizeRegs, regClause, DURUM_TR } from './dgregs.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { tName } from '../i18n-data.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 export const DG_VERSION = 1;
 export const DG_KINDS = new Set(['pv', 'storage']);
@@ -79,7 +83,7 @@ const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 const clamp = (v, a, b, d) => { const n = num(v); return n == null ? d : Math.min(b, Math.max(a, n)); };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const EPS_P = 0.01; // kW — ters güç algılama eşiği
 
 // ---------------------------------------------------------------- ayarlar (project.ext.gridconn)
@@ -165,7 +169,7 @@ export function invSC(src, cfg = null) {
 
 /**
  * Durum için evirici enjeksiyonu (şebekeye doğru +): {P kW, Q kVAr}.
- *   FV: maxgen'de P = ayar P ?? Sr·cos φ (Sr ile sınırlı), diğer durumlarda 0.
+ *   FV: maxgen'de P = ayar P ?? Sr·cos φ (S = P/cos φ ≤ Sr olacak biçimde sınırlı), diğer durumlarda 0.
  *   Depolama: maxgen'de kipine göre (+P deşarj, −Pch şarj, 0 boşta); charge durumunda −Pch; diğerlerinde 0.
  *   Q = P·tan(acos cos φ); 'cap' +, 'ind' − (şarjda cos φ = 1 kabul).
  */
@@ -174,8 +178,8 @@ export function injection(src, cfg, kase) {
   const Sr = pos(p.Sr);
   if (!cfg?.on || !Sr) return { P: 0, Q: 0 };
   const pf = clamp(cfg.pf, 0.1, 1, 1);
-  const Pmax = Math.min(pos(cfg.P) ?? Sr * pf, Sr);
-  const Pch = Math.min(pos(cfg.Pch) ?? Pmax, Sr);
+  const Pmax = Math.min(pos(cfg.P) ?? Sr * pf, Sr * pf); // görünür güç S = P/cos φ ≤ Sr (P = Sr alınsa Q fazladan sayılır, endüktif ayarda yükselme düşük çıkardı)
+  const Pch = Math.min(pos(cfg.Pch) ?? pos(cfg.P) ?? Sr * pf, Sr); // şarjda cos φ = 1 → Sr'ye kadar
   const qOf = (P) => { const q = P * Math.tan(Math.acos(pf)); return cfg.q === 'cap' ? q : -q; };
   if (src.srcKind === 'pv') return kase === 'maxgen' ? { P: Pmax, Q: qOf(Pmax) } : { P: 0, Q: 0 };
   if (kase === 'maxgen') {
@@ -206,12 +210,14 @@ export function runCase(M, mode, kase, { st = normalizeDg({}), lf = normalizeLfS
   const Tp = T || topology(M, mode);
   const B = buildLfNetwork(M, Tp, lf, { lookup, panelRes });
   const dgIds = new Set(dgSources(M).map((n) => n.id));
-  const loadPct = (kase === 'ref' || kase === 'maxgen' ? st.minLoad : st.maxLoad) / 100;
+  const lowCase = kase === 'ref' || kase === 'maxgen';
+  const loadPct = (lowCase ? st.minLoad : st.maxLoad) / 100;
   const net = {
     nodes: B.net.nodes,
     sources: B.net.sources.filter((s) => !dgIds.has(s.id)),
     branches: B.net.branches.map((b) => b),
-    loads: B.net.loads.map((l) => ({ ...l, P: l.P * loadPct, Q: l.Q * loadPct })),
+    // en düşük yük durumunda cetvel / çizim farkının KÜÇÜK gücü elverişsizdir (gerilim yükselmesi, ters güç)
+    loads: B.net.loads.map((l) => { const q = lowCase && l.meta?.low != null ? loadPct * l.meta.low : loadPct; return { ...l, P: l.P * q, Q: l.Q * q }; }),
   };
   const zc = { theta: lf.thetaVd, rMode: lf.rMode, lookup };
   const inj = new Map();
@@ -234,7 +240,9 @@ export function runCase(M, mode, kase, { st = normalizeDg({}), lf = normalizeLfS
   const R = (LF_SOLVERS[lf.solver] || solveLoadFlow)(net, { maxIt: lf.maxIt, tol: lf.tol, diversity: lf.diversity });
   const u1 = new Map(net.loads.filter((l) => l.conn !== '3F' && !l.meta?.gen).map((l) => [l.node, l.Unom]));
   const S = summarize(R, { vdRef: 'nominal', U0: (k) => u1.get(k) ?? null });
-  return { kase, T: Tp, net, R, S, inj, converged: R.converged, issues: R.issues };
+  // devre (yük) kabloları bara gerilimini etkilemez; giriş / besleme kablosunun boyu yoksa bara sonuçları yalnız sınırdır
+  const unknown = B.unknown.filter((u) => M.branches.get(u.id)?.kind !== 'circuit');
+  return { kase, T: Tp, net, R, S, inj, converged: R.converged, issues: R.issues, unknown, cableIssues: B.issues.filter((i) => i.code === 'noImpedance' && unknown.some((u) => i.ids.includes(u.id))) };
 }
 
 /** Düğümden kaynağa Thevenin empedansı (kaynak iç Z + ağaç yolu; faz) */
@@ -285,10 +293,11 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
     const bus = dgBus(M, n.id);
     const Sr = pos(n.params?.Sr);
     const pf = clamp(cfg.pf, 0.1, 1, 1);
-    const row = { id: n.id, name: n.name, kind: n.srcKind, kindLabel: SOURCE_KINDS[n.srcKind], on: cfg.on, Sr, U: sc?.U ?? pos(n.params?.Ur) ?? 400, conn: cfg.conn, pf, q: cfg.q, bess: n.srcKind === 'storage' ? cfg.bess : null, bus, busName: bus ? M.nodes.get(bus)?.name : null, Pmax: Sr ? Math.min(pos(cfg.P) ?? Sr * pf, Sr) : null, Ir: sc?.Ir ?? null, k: sc?.k ?? null, Ilim: sc?.Ilim ?? null, single: !!sc?.single, U0: sc?.U0 ?? null, scNote: sc?.note || '' };
+    const row = { id: n.id, name: n.name, kind: n.srcKind, kindLabel: SOURCE_KINDS[n.srcKind], on: cfg.on, Sr, U: sc?.U ?? pos(n.params?.Ur) ?? 400, conn: cfg.conn, pf, q: cfg.q, bess: n.srcKind === 'storage' ? cfg.bess : null, bus, busName: bus ? M.nodes.get(bus)?.name : null, Pmax: Sr ? Math.min(pos(cfg.P) ?? Sr * pf, Sr * pf) : null, Ir: sc?.Ir ?? null, k: sc?.k ?? null, Ilim: sc?.Ilim ?? null, single: !!sc?.single, U0: sc?.U0 ?? null, scNote: sc?.note || '' };
     A.dg.push(row);
     if (!Sr) issue('GEN.INPUT', t('{name}: Sr (kVA) girilmemiş — üretim ve kısa devre katkısı hesaplanamadı', { name: n.name }), [n.id]);
-    else if (pos(cfg.P) && cfg.P > Sr + 1e-9) issue('GEN.INPUT', t('{name}: ayarlanan P = {P} kW > Sr = {Sr} kVA — Sr ile sınırlandı', { name: n.name, P: nf(cfg.P, 1), Sr: nf(Sr, 1) }), [n.id], { severity: 'warning' });
+    else if (pos(cfg.P) && cfg.P > Sr + 1e-9 && pf === 1) issue('GEN.INPUT', t('{name}: ayarlanan P = {P} kW > Sr = {Sr} kVA — Sr ile sınırlandı', { name: n.name, P: nf(cfg.P, 1), Sr: nf(Sr, 1) }), [n.id], { severity: 'warning' });
+    else if (pos(cfg.P) && cfg.P > Sr * pf + 1e-9) issue('GEN.INPUT', t('{name}: ayarlanan P = {P} kW, Sr·cos φ = {Pmax} kW sınırını aşıyor (Sr = {Sr} kVA) — {Pmax} kW ile hesaplandı', { name: n.name, P: nf(cfg.P, 1), Sr: nf(Sr, 1), Pmax: nf(Sr * pf, 1) }), [n.id], { severity: 'warning' });
     if (!bus) issue('GEN.INPUT', t('{name}: bağlandığı bara modelde yok', { name: n.name }), [n.id]);
   }
   const on = A.dg.filter((d) => d.on && d.Sr);
@@ -410,7 +419,12 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   A.sc = shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue });
 
   // ---- bulgular (hesap)
+  const differ = [...M.nodes.values()].filter((n) => n.powerMismatch).map((n) => ({ ck: n.name, ...n.powerMismatch }));
+  if (differ.length) issue('GEN.INPUT', t('{text} (en düşük yükte küçük olan güç alındı)', { text: powerMismatchText(differ) }), [], { severity: 'warning' });
   for (const c of Object.values(A.cases)) for (const i of c.issues || []) if (i.code === 'lfSingular') issue('GEN.LF', i.text, i.ids);
+  const cab = Object.values(A.cases).find((c) => c.unknown?.length);
+  A.unknown = cab ? cab.unknown.map((u) => u.label) : [];
+  for (const i of cab?.cableIssues || []) issue('GEN.INPUT', i.text, i.ids);
   for (const s of A.reverse.sources) if (s.reverse) issue('GEN.REV.TRAFO', t('{name}: en yüksek üretim / en düşük yükte ters güç akışı P = {v1} kW şebekeye{v2}', { name: s.name, v1: nf(-s.P, 1), v2: s.loading != null ? t(' (yüklenme %{loading})', { loading: nf(s.loading, 0) }) : '' }), [s.id], { data: { P: s.P, loading: s.loading } });
   for (const b of A.reverse.branches) if (b.reverse) issue('GEN.REV.FEEDER', t('{name}: güç yönü dönüyor (normal {Pnormal} kW → üretimde {Pgen} kW)', { name: b.name, Pnormal: nf(b.Pnormal, 1), Pgen: nf(b.Pgen, 1) }), [b.id], { data: { Pgen: b.Pgen, Pnormal: b.Pnormal } });
   for (const p of A.protection) if (p.risk) issue('GEN.SYMP', t('{name}: aşağıdaki eviricilerin ({down}) Σ Ik sınırı {sumIlim} A > besleme korumasının ani açma eşiği {Ipick} A ({pickFrom}) — başka fiderde arızada ters yönde ani açma olabilir', { name: p.name, down: p.down.join(', '), sumIlim: nf(p.sumIlim, 0), Ipick: nf(p.Ipick, 0), pickFrom: p.pickFrom }), [p.id], { data: { sumIlim: p.sumIlim, In: p.In, Ipick: p.Ipick } });
@@ -497,7 +511,9 @@ function shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue
 }
 
 // ---------------------------------------------------------------- kural kümesi denetimleri
-function finish(A, regs, issue) {
+/** Sonucu kablo empedansına bağlı denetimler */
+const CABLE_KINDS = new Set(['voltageRise', 'busUmax', 'busUmin', 'scRatio', 'skShare']);
+function finish(A, regs, addIssue) {
   // Bağlantı noktası S"k,min [MVA]: OG'de S"kQ (min, yoksa max); AG'de baranın üretimsiz en küçük I"k3'ü (yoksa en büyük) → √3·Un·I"k
   const pccSk = () => {
     const p = A.pcc;
@@ -515,12 +531,15 @@ function finish(A, regs, issue) {
     return s?.Sr ?? null;
   };
   for (const c of regs.checks) {
-    const out = { id: c.id, kind: c.kind, label: c.label, unit: c.unit, value: c.value, enabled: c.enabled, severity: c.severity, durum: c.durum, overridden: !!c.overridden, clause: regClause(c), level: c.level, actual: null, ok: null, note: '' };
+    const out = { id: c.id, kind: c.kind, label: c.label, unit: c.unit, value: c.value, enabled: c.enabled, severity: c.severity, durum: c.durum, overridden: !!c.overridden, clause: regClause(c), clauseOut: regClause(c, { out: true }), level: c.level, actual: null, ok: null, note: '' };
+    // CSV ve rapor kural kümesinin kendi metnini taşır; arayüz diline çevrilmiş ad / dayanak yalnız ekrandadır (textOut)
+    const label = tName(c.label);
+    const issue = (code, text, ids, extra) => addIssue(code, text, ids, { ...extra, textOut: text.replace(`${c.id} ${label}`, () => `${c.id} ${c.label}`).replace(out.clause, () => out.clauseOut) });
     A.checks.push(out);
     if (!c.enabled) { out.note = t('kapalı'); continue; }
     const needValue = c.kind !== 'exportLimit';
-    if (needValue && c.value == null) { out.note = t('değer girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş ({v1}) — denetlenmedi', { id: c.id, label: c.label, v1: DURUM_TR[c.durum] || c.durum }), [], { rule: c.id }); continue; }
-    const fail = (text, ids = []) => { out.ok = false; issue('GEN.REG', `${c.id} ${c.label}: ${text} [${out.clause}]`, ids, { severity: c.severity, rule: c.id, clause: out.clause }); };
+    if (needValue && c.value == null) { out.note = t('değer girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş ({v1}) — denetlenmedi', { id: c.id, label: label, v1: DURUM_TR[c.durum] || c.durum }), [], { rule: c.id }); continue; }
+    const fail = (text, ids = []) => { out.ok = false; issue('GEN.REG', `${c.id} ${label}: ${text} [${out.clause}]`, ids, { severity: c.severity, rule: c.id, clause: out.clause }); };
     switch (c.kind) {
       // kurulu güç eşikleri evirici anma gücü Sr ile karşılaştırılır (ayarlanan P ya da Sr·cos φ değil: cos φ düşürmek ya da
       // P'yi kısmak büyük eviriciyi eşiğin altına indirmez)
@@ -582,7 +601,7 @@ function finish(A, regs, issue) {
         const lim = A.export?.limit;
         out.value = lim;
         out.actual = A.export?.P ?? null;
-        if (lim == null) { out.note = t('ihracat sınırı girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş — denetlenmedi', { id: c.id, label: c.label }), [], { rule: c.id }); break; }
+        if (lim == null) { out.note = t('ihracat sınırı girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş — denetlenmedi', { id: c.id, label: label }), [], { rule: c.id }); break; }
         out.ok = (A.export.P ?? 0) <= lim + 1e-9;
         A.export.ok = out.ok; A.export.checkedBy = c.id;
         if (!out.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW ({v1})', { P: nf(A.export.P, 1), lim: nf(lim, 1), v1: A.export.from === 'ayar' ? t('GESBAGLANTI ayarı') : out.clause }), A.pcc?.id ? [A.pcc.id] : [], { severity: c.severity, rule: c.id });
@@ -606,6 +625,8 @@ function finish(A, regs, issue) {
       }
       default: break;
     }
+    // boyu / kesiti girilmemiş giriş ya da besleme kablosu 0 Ω alındı: gerilim sapması ve S"k olduğundan iyi çıkar
+    if (out.ok === true && A.unknown?.length && CABLE_KINDS.has(c.kind)) { out.ok = null; out.note = t('kablo uzunluğu / kesiti girilmemiş: {list}', { list: A.unknown.join(', ') }); }
   }
   // GESBAGLANTI ihracat sınırı ayarı kural satırından bağımsızdır: satır kapalıysa ya da kullanıcı kümesinde exportLimit
   // satırı yoksa da denetlenir (ayar sessizce yok sayılmaz)
@@ -614,7 +635,7 @@ function finish(A, regs, issue) {
     A.export.limit = lim; A.export.from = 'ayar';
     A.export.ok = (A.export.P ?? 0) <= lim + 1e-9;
     A.export.checkedBy = 'ayar';
-    if (!A.export.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW (GESBAGLANTI ayarı)', { P: nf(A.export.P, 1), lim: nf(lim, 1) }), A.pcc?.id ? [A.pcc.id] : []);
+    if (!A.export.ok) addIssue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW (GESBAGLANTI ayarı)', { P: nf(A.export.P, 1), lim: nf(lim, 1) }), A.pcc?.id ? [A.pcc.id] : []);
   }
   const sev ={ error: 0, warning: 1, unchecked: 2, info: 3 };
   A.issues.sort((a, b) => (sev[a.severity] ?? 9) - (sev[b.severity] ?? 9));
@@ -623,8 +644,7 @@ function finish(A, regs, issue) {
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 const SEV_TR = () => ({ error: tOut('Hata'), warning: tOut('Uyarı'), unchecked: tOut('Denetlenmedi'), info: tOut('Bilgi') });
 /** Sonuç CSV (noktalı virgül, ondalık virgül; UTF-8 BOM) */
 export function dgCsv(A) {
@@ -633,7 +653,7 @@ export function dgCsv(A) {
   rows.push([REFS_LINE]);
   rows.push([]);
   rows.push([tOut('Üretim kaynakları'), tOut('Tür'), tOut('Bara'), 'Sr kVA', 'Pmax kW', 'cos φ', 'Q', tOut('Bağlantı'), tOut('BESS kipi'), 'Ir A', 'k', tOut('Ik sınırı A')]);
-  for (const d of A.dg) rows.push([d.name, d.kindLabel || d.kind, d.busName || '', fx(d.Sr, 1), fx(d.Pmax, 1), fx(d.pf, 3), d.q, d.conn, d.bess || '', fx(d.Ir, 1), fx(d.k, 2), fx(d.Ilim, 1)]);
+  for (const d of A.dg) rows.push([d.name, toOut(d.kindLabel) || d.kind, d.busName || '', fx(d.Sr, 1), fx(d.Pmax, 1), fx(d.pf, 3), d.q, d.conn, d.bess || '', fx(d.Ir, 1), fx(d.k, 2), fx(d.Ilim, 1)]);
   rows.push([]);
   const p = A.pcc;
   if (p) {
@@ -656,10 +676,10 @@ export function dgCsv(A) {
   }
   rows.push([tOut('Kural kümesi'), A.regs?.name || '', A.regs?.date || '', A.regs?.status || '']);
   rows.push([tOut('Denetim'), tOut('Açıklama'), tOut('Sınır'), tOut('Birim'), tOut('Bulunan'), tOut('Sonuç'), tOut('Durum'), tOut('Dayanak')]);
-  for (const c of A.checks) rows.push([c.id, c.label, fx(c.value, 3), c.unit, fx(c.actual, 3), !c.enabled ? tOut('kapalı') : c.ok == null ? (c.note || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL'), DURUM_TR[c.durum] || c.durum, c.clause]);
+  for (const c of A.checks) rows.push([c.id, toOut(c.label), fx(c.value, 3), c.unit, fx(c.actual, 3), !c.enabled ? tOut('kapalı') : c.ok == null ? (toOut(c.note) || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL'), DURUM_TR[c.durum] || c.durum, c.clauseOut ?? c.clause]);
   rows.push([]);
-  for (const i of A.issues) rows.push([tOut('Bulgu'), SEV_TR()[i.severity] || i.severity, i.code, i.text]);
+  for (const i of A.issues) rows.push([tOut('Bulgu'), SEV_TR()[i.severity] || i.severity, i.code, toOut(i.textOut ?? i.text)]);
   rows.push([DG_REFS.disclaimer]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 const REFS_LINE = `${DG_REFS.rise}; ${DG_REFS.inv}; ${DG_REFS.sc}`;

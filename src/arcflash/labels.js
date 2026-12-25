@@ -9,9 +9,10 @@
 // Zorunlu alanlar: hesap tarihi, VoltCAD sürümü, işletme modu, açma süresi kaynağı, sorumlu mühendis.
 import { PdfDoc, wrap } from '../pdfdoc.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
-const f = (v, d = 1) => (fin(v) ? (+v).toFixed(d).replace('.', decimalSep(getOutLang())) : '—');
+const f = (v, d = 1) => (v != null && v !== '' && fin(v) ? (+v).toFixed(d).replace('.', decimalSep(getOutLang())) : '—');
 /** Basit kelime kaydırma (çizim yazısı; karakter genişliği ≈ 0,6·yükseklik) */
 export function wrapChars(s, maxChars) {
   const out = [];
@@ -36,6 +37,7 @@ export function worstCaseBlock(ent) {
   const w = ent?.worst;
   if (!w) return t('Hesap sonucu yok (açma süresi ya da kısa devre eksik)');
   const un = (ent.unresolved || [])[0];
+  if (un?.reason === 'missing') return t('Kısa devre akımı belirsiz: kablo uzunluğu / kesiti girilmemiş ({list}) — etiket üretilmez', { list: un.list });
   if (un) return t('Kısa devre akımı belirsiz ({modeName}, {kase}: sonsuz kaynak) — en kötü durum belirlenemedi, etiket üretilmez', { modeName: un.modeName, kase: un.kase });
   if (!w.inRange || (ent.rows || []).some((r) => r.res.ok && !r.inRange)) return t('IEEE 1584-2018 model aralığı dışında — etiket üretilmez');
   // Bir mod / Ibf durumu ya da senaryo açma süresiz kaldıysa en kötü durum bilinmiyor: diğer satırlardan etiket basılmaz
@@ -67,7 +69,7 @@ export function labelData(ent, settings = {}, meta = {}) {
   const missing = [];
   if (!String(S.engineer || '').trim()) missing.push(t('sorumlu mühendis'));
   if (!meta.version) missing.push(t('VoltCAD sürümü'));
-  const date = meta.date || new Date().toISOString().slice(0, 10);
+  const date = meta.date || todayIso();
   const D = +cfg.D;
   let fields;
   if (ent?.dc) {

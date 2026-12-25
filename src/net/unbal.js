@@ -15,16 +15,19 @@
 //   Bağlantı grupları: YNyn0 (n = U_YG/U_AG), Dyn1 (AG fazı a ← A−C; ANSI "30° geri"), Dyn11 (a ← A−B; AG 30° ileri), n = U_YG,hat / U_AG,faz.
 //   Simetrili bileşenler: V0, V1, V2 = A⁻¹·V_abc; gerilim dengesizliği VUF = |V2|/|V1| (faz-faz gerilimlerinden; sıfır bileşenden bağımsız).
 //   Gözlü ağlar ve birden fazla kaynak bu aşamada kapsam dışıdır (Dalga 4: NR + π hat + OLTC) — ağaç dışı dal bulgu olarak raporlanır.
+import { transformerIssue } from '../sc60909.js';
 import * as X from './cmatrix.js';
 import { lineFromSpec, phaseIdx, scaleMat, seqMatrix } from './linecalc.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 export const UB_VERSION = 1;
 /** Faz bağlantıları (src/net/model.js PHASE_CONNS ile aynı) */
@@ -122,6 +125,7 @@ export function xfModel(t = {}) {
   if (!Sn || !Uh || !Ul) throw new Error(i18n.t('Transformatör Sn / Uh / Ul eksik'));
   const Zb = (Ul * Ul) / (Sn * 1e3);
   let R = num(t.R), Xp = num(t.X);
+  if ((R == null || Xp == null) && transformerIssue({ Sr: Sn, uk: pos(t.uk) ?? 6, Pk: t.Pk })) throw new Error(i18n.t('trafo Pk ile uk bağdaşmıyor (RT ≥ ZT) — birimleri kontrol edin (Pk kW, uk %)'));
   if (R == null || Xp == null) {
     const uk = pos(t.uk) ?? 6;
     R = pos(t.Pk) ? (100 * t.Pk) / Sn : 0;
@@ -436,7 +440,8 @@ export function fromLfNetwork(lfNet, { lines = null, conns = null, phases = null
         const xf = xfModel({ ...spec.xf, Uh: spec.xf.Uh ?? nA?.Un, Ul: spec.xf.Ul ?? nB?.Un });
         net.branches.push({ id: b.id, from: b.a, to: b.b, kind: 'xf', xf, name: b.name, meta: { ...(b.meta || {}), lineType: 'xf', conn: xf.conn } });
         continue;
-      } catch (err) { issues.push({ code: 'lineSpec', severity: 'warn', text: t('{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı', { v1: b.name || b.id, message: err.message }), ids: [b.id], source: 'unbal' }); }
+      } catch (err) { issues.push({ code: 'lineSpec', severity: 'error', text: t('{v1}: transformatör tanımı kullanılamadı ({message}) — dal açık kabul edildi, beslediği kısım hesaplanmadı', { v1: b.name || b.id, message: err.message }), ids: [b.id], source: 'unbal' }); }
+      continue; // kablo modeli oran, bağlantı grubu ve uk içermez: yanlış gerilim vermek yerine dal açık bırakılır
     }
     if (spec && spec.type && spec.type !== 'cable') {
       try {
@@ -510,6 +515,7 @@ export const UB_RULES = {
   'UB.YAKINSAMA': ['notConverged'],
   'UB.TOPOLOJI': ['mesh', 'multiSource', 'reversed', 'xfPhases', 'noSource'],
   'UB.VERI': ['loadPhase', 'phaseMissing', 'lineSpec', 'badBranch', 'badLoad'],
+  'UB.EKSIK': ['cableMissing'],
 };
 
 /**
@@ -528,6 +534,9 @@ export function ubFindings(S, st = normalizeUbSettings(), { isBus = null } = {})
     if (lo < st.Umin) add('underVoltage', 'warn', t('{name}: en düşük faz gerilimi %{lo} < %{Umin}', { name: n.name, lo: nf(lo, 1), Umin: nf(st.Umin, 0) }), [n.id]);
     if (hi > st.Umax) add('overVoltage', 'warn', t('{name}: en yüksek faz gerilimi %{hi} > %{Umax} (dengesiz yükte nötr kayması)', { name: n.name, hi: nf(hi, 1), Umax: nf(st.Umax, 0) }), [n.id]);
   }
+  // empedansı bilinmeyen dalın beslediği baralar: aşım yukarıda bildirilir, aşmayanlar "uygun" sayılamaz
+  const unk = [...S.nodes.values()].filter((n) => n.energized && n.missing?.length && (!isBus || isBus(n.id)));
+  if (unk.length) add('cableMissing', 'unchecked', t('VUF ve faz gerilimi sınırları kontrol edilemedi — eksik veri: {list}; etkilenen: {names}', { list: [...new Set(unk.flatMap((n) => n.missing))].join(', '), names: unk.map((n) => n.name).join(', ') }), [unk[0].id]);
   for (const b of S.branches.values()) {
     if (b.deenergized || b.In == null || b.phases?.length !== 3) continue;
     const Im = Math.max(...b.mag);
@@ -537,8 +546,7 @@ export function ubFindings(S, st = normalizeUbSettings(), { isBus = null } = {})
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül) */
 export function unbalCsv(U) {
   const S = U.S;
@@ -546,7 +554,7 @@ export function unbalCsv(U) {
   rows.push([tOut('Düğüm'), tOut('Fazlar'), 'Ua V', '∠a °', 'Ub V', '∠b °', 'Uc V', '∠c °', 'Ua pu', 'Ub pu', 'Uc pu', 'Uab V', 'Ubc V', 'Uca V', 'VUF %', 'V0 V', 'Vn V']);
   for (const n of S.nodes.values()) {
     if (!n.energized) { rows.push([n.name, tOut('enerjisiz')]); continue; }
-    rows.push([n.name, n.phases, fx(n.mag[0], 2), fx(n.ang[0], 2), fx(n.mag[1], 2), fx(n.ang[1], 2), fx(n.mag[2], 2), fx(n.ang[2], 2), fx(n.pu[0], 4), fx(n.pu[1], 4), fx(n.pu[2], 4), fx(n.ll[0], 1), fx(n.ll[1], 1), fx(n.ll[2], 1), fx(n.vuf, 3), fx(n.seq?.V0, 2), fx(n.VnMag, 2)]);
+    rows.push([n.name, n.phases, fx(n.mag[0], 2), fx(n.ang[0], 2), fx(n.mag[1], 2), fx(n.ang[1], 2), fx(n.mag[2], 2), fx(n.ang[2], 2), fx(n.pu[0], 4), fx(n.pu[1], 4), fx(n.pu[2], 4), fx(n.ll[0], 1), fx(n.ll[1], 1), fx(n.ll[2], 1), fx(n.vuf, 3) + (n.missing?.length ? ` (${tOut('kontrol edilemedi')})` : ''), fx(n.seq?.V0, 2), fx(n.VnMag, 2)]);
   }
   rows.push([]);
   rows.push([tOut('Dal'), tOut('Tür'), tOut('Fazlar'), 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kVAr', tOut('Kayıp kW')]);
@@ -557,8 +565,8 @@ export function unbalCsv(U) {
   rows.push([]);
   const t = S.totals;
   rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kVAr', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
-  for (const i of U.issues || []) rows.push([tOut('Bulgu'), i.severity, i.text]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  for (const i of U.issues || []) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 
 export { seqMatrix, scaleMat };

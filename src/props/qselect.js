@@ -45,7 +45,7 @@ export function matches(e, def, op, value, c) {
     return op === '>' ? v > value && !numEq(v, value) : v < value && !numEq(v, value);
   }
   if (op === '*') return wcmatch(v, value);
-  const eq = typeof v === 'string' && typeof value === 'string' ? v.toLocaleUpperCase('tr') === value.toLocaleUpperCase('tr') : v === value;
+  const eq = typeof v === 'string' && typeof value === 'string' ? (v.toLocaleUpperCase('tr') === value.toLocaleUpperCase('tr') || v.toUpperCase() === value.toUpperCase()) : v === value;
   return op === '<>' ? !eq : eq;
 }
 

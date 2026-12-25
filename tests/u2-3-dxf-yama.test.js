@@ -325,7 +325,7 @@ test('bilinmeyen nesneler: değiştirmeden kaydet aynen; düzenlemede özel varl
 
 // ---------------------------------------------------------------- eski yol (geri dönüş)
 
-test('geri dönüş: DXFPATCH=0, DXFPASS=0, kaynaksız belge, pafta değişikliği ve DWG yolu tam yeniden yazar', () => {
+test('geri dönüş: DXFPATCH=0, DXFPASS=0, kaynaksız belge ve DWG yolu tam yeniden yazar; pafta değişikliği yamalanır', () => {
   const src = readSample('layout_test.dxf');
   const doc = openDxf(src);
   try {
@@ -338,11 +338,10 @@ test('geri dönüş: DXFPATCH=0, DXFPASS=0, kaynaksız belge, pafta değişikli�
   } finally { passOptions.enabled = true; }
   assert.ok(!PW.patchActive(doc, { patch: false }), 'DWG yolu (patch: false) yama kullanmaz');
   assert.ok(!PW.patchActive(new CadDocument()));
-  // pafta adı değişti → neden kaydedilir, tam yeniden yazım
   doc.layouts[0].name = 'YENI-PAFTA';
   const out = writeDxf2004(doc);
-  assert.equal(PW.lastPatchReport.mode, 'fallback');
-  assert.equal(PW.lastPatchReport.reason, 'layouts');
+  assert.equal(PW.lastPatchReport.mode, 'patch');
+  assert.equal(PW.lastPatchReport.layoutsRenamed, 1);
   assert.ok(out.includes('YENI-PAFTA'));
 });
 
@@ -377,7 +376,7 @@ test('kayıp raporu: yama yolunda değişmeyen nesne korunmuş sayılır (ör. A
 });
 
 test('yazılamayan değişiklik kaynağı korur ve raporlanır (notWritten)', () => {
-  const doc = openDxf(readSample('example_2000.dxf'));
+  const doc = openDxf(readSample('example_2000.dxf').replace(/(AcDbBlockReference\r?\n\s*2\r?\n\*T)13/, '$199')); // grafik bloğu olmayan tablo
   const tbl = itemByHandle(doc, '4F2');
   assert.equal(tbl.e.type, 'ACAD_TABLE');
   const a = structuredClone(tbl.e); a.startPoint.x += 5;
@@ -461,7 +460,7 @@ test('yazı stili: düzenlenen kayıt yerinde yenilenir, kullanılmayan yeni sti
   assert.ok(!openDxf(o3).textStyles.has('YENISTIL'));
 });
 
-test('çizgi tipi: düzenlenen tanım yazılır; kullanılmayanın değişikliği raporlanır', () => {
+test('çizgi tipi: düzenlenen tanım yazılır; kullanılmayan yeni tanım da yazılır', () => {
   const src = fixture((d) => { d.ltypes.set('DASHED', { ...DASH }); d.addEntities('x', [line('0', 0, { lineType: 'DASHED' })]); });
   const doc = openDxf(src);
   doc.ltypes.set('DASHED', { ...doc.ltypes.get('DASHED'), pattern: [2, -1], total: 3 });
@@ -471,6 +470,11 @@ test('çizgi tipi: düzenlenen tanım yazılır; kullanılmayanın değişikliğ
   assert.deepEqual(openDxf(out).ltypes.get('DASHED').pattern.map(Number), [2, -1]);
   const d3 = openDxf(src);
   d3.ltypes.set('OZELTIP', { name: 'OZELTIP', pattern: [1, -1], total: 2 });
+  const o3 = writeDxf2004(d3); // kullanılmayan yeni tip de yazılır
+  clean(o3);
+  assert.equal(PW.lastPatchReport.tabNotWritten, 0);
+  assert.deepEqual(openDxf(o3).ltypes.get('OZELTIP').pattern.map(Number), [1, -1]);
+  d3.ltypes.set('DESENSIZ', { name: 'DESENSIZ', total: 2 }); // yazılamayan tanım raporlanır
   writeDxf2004(d3);
   assert.equal(PW.lastPatchReport.tabNotWritten, 1);
   assert.match(patchMessage(), /1 tanımın/);

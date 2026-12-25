@@ -15,15 +15,16 @@ import {
 } from '../ext-api.js';
 import { previewSegments, patternDesc } from '../hatchlib.js';
 import { reorderIds, mergeOrder, sameOrder, hatchInsertIndex, TEXT_FRONT_TYPES, idsOfTypes } from '../draworder.js';
-import { boundaryPathOf, ringPath, pathRings, findRegionAt, objectsOnRings, assocUids } from '../hatchassoc.js';
+import { boundaryPathOf, ringPath, pathRings, findRegionAt, objectsOnRings, assocUids, builderRing } from '../hatchassoc.js';
 import { pointInRing, selectRingsByStyle } from '../hatchpat.js';
 import { currentHatchSettings, fieldsFor, lookup, userPatterns, editedHatch, takePendingKind } from './hatch2.js';
 import { buildPalette } from '../hatchpalette.js';
-import { sysvarTool } from './gaptol.js';
+import { sysvarTool, reportRegion } from './gaptol.js';
+import { regionsOfObjects } from '../hatchselect.js';
 import { newId, resolveCommand } from '../editor.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
-const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
+const fmtNum = (v) => v && Math.abs(v) < 1e-6 ? Number(v).toExponential(5) : (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
 const msg = (ed, s, err = false) => (ed?.app || getHost()?.app)?.message?.(s, err);
 const up = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => ({ İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' })[c]);
 
@@ -51,7 +52,7 @@ for (const [name, init, desc, normalize] of SV) {
 export function boundaryPaths(doc, ids, rings) {
   const paths = [];
   for (const id of ids) { const e = doc.items.get(id)?.e; const p = e && boundaryPathOf(e); if (p) paths.push(p); }
-  for (const r of rings) { paths.push(ringPath(Array.from(r.outer || r))); for (const isl of r.islands || []) paths.push(ringPath(isl)); }
+  for (const r of rings) { paths.push(ringPath(r.outer || r)); for (const isl of r.islands || []) paths.push(ringPath(isl)); }
   return paths;
 }
 
@@ -68,6 +69,7 @@ export function hatchPreview(paths, S, pxPerUnit) {
   return { ...r, rings: selectRingsByStyle(rings, +f.hatchStyle || 0), color: S.kind === 'gradient' ? S.gradient?.color1 : null };
 }
 
+const settingsRes = (S) => ({ ...S, pattern: S.kind === 'gradient' ? S.gradient.name : S.kind === 'solid' ? 'SOLID' : S.kind === 'user' ? '_USER' : S.patternName });
 const settingsKey = (S) => JSON.stringify([S.kind, S.patternName, S.scale, S.angle, S.double, S.style, S.gradient?.name, S.gradient?.color1, S.originMode]);
 
 function drawPreview(ctx, r, pv, { color = '#ffb020', alpha = 0.18, dash = null } = {}) {
@@ -99,7 +101,14 @@ function drawPreview(ctx, r, pv, { color = '#ffb020', alpha = 0.18, dash = null 
 }
 
 // ================================================================ TARA aracı (canlı önizlemeli)
-const boundaryOk = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE' || !!registry.hatchBoundaryOk?.(it.e));
+export const boundaryOk = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE' || !!registry.hatchBoundaryOk?.(it.e));
+
+/** Aynı yüz iki kez eklenirse çift-tek dolgu birbirini götürür. Ada içindeki ayrı bir yüz seçilebilir. */
+export function alreadyPicked(regions, reg) {
+  const contains = (r, [x, y]) => pointInRing(x, y, r.outer)
+    && !r.islands.some((island) => island.sources && island.depth === 1 && pointInRing(x, y, island));
+  return regions.some((r) => contains(r, reg.seed) && contains(reg, r.seed));
+}
 
 /** Taramanın sınır nesnelerinin kimlikleri (HPDRAWORDER 3/4): seçilen nesneler + bölge sınırına oturan nesneler */
 export function boundaryIdsFor(doc, ents, pickedIds = []) {
@@ -117,7 +126,22 @@ export function boundaryIdsFor(doc, ents, pickedIds = []) {
 export function addHatchesOrdered(doc, label, ents, boundaryIds, mode = getSysvar('HPDRAWORDER', 3)) {
   const at = hatchInsertIndex(doc.order, boundaryIds, mode);
   const ids = ents.map(() => newId());
-  doc.commit(label, ents.map((e, i) => ({ id: ids[i], before: null, after: e, ...(at >= 0 ? { index: at + i } : {}) })));
+  const changes = ents.map((e, i) => ({ id: ids[i], before: null, after: e, ...(at >= 0 ? { index: at + i } : {}) }));
+  // HPSEPARATE: her taramayı kendi sınırına göre yerleştir. Aradaki nesnelerin örtülme sırası korunur.
+  if (ents.length > 1 && (mode === 3 || mode === 4) && ents.every((e) => e._hassoc)) {
+    const positions = new Map(doc.order.map((id, i) => [doc.items.get(id)?.e?.uid, i]));
+    for (const change of changes) {
+      let index = mode === 3 ? doc.order.length : 0;
+      for (const uid of assocUids(change.after._hassoc)) {
+        const pos = positions.get(uid);
+        if (pos != null) index = mode === 3 ? Math.min(index, pos) : Math.max(index, pos + 1);
+      }
+      change.index = mode === 4 && index === 0 ? doc.order.length : index;
+    }
+    changes.sort((a, b) => a.index - b.index);
+    changes.forEach((c, i) => { c.index += i; });
+  }
+  doc.commit(label, changes);
   return ids;
 }
 
@@ -128,12 +152,19 @@ export function addHatchesOrdered(doc, label, ents, boundaryIds, mode = getSysva
 export const HOVER_MAX_SEGS = 4000, HOVER_SLOW_MS = 80;
 export const nextHoverBudget = (budget, ms) => (ms > HOVER_SLOW_MS ? Math.max(100, Math.floor(budget / 2)) : budget);
 
-export function hatchTool(ed) {
-  let kind = takePendingKind(); // 'gradient': GRADIENT komutuyla başladı
+export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog false: -HATCH (geçerli ayarlarla, iletişim kutusuz) · keep: S (Nesne seç) öncesi seçimler
+  let kind = keep ? keep.kind : takePendingKind(); // 'gradient': GRADIENT komutuyla başladı
   // hiç saklı ölçek yoksa görünüme göre öneri — önizleme, istem ve iletişim kutusu aynı değeri kullanır
   const scale0 = ed.app?.hatchScale || +((12 / (ed.r?.view?.s || 1)) / 3.175).toPrecision(2);
   const picked = new Set([...ed.sel].filter((id) => boundaryOk(ed.doc.items.get(id))));
   const rings = []; // {outer, islands, seed} — findRegionAt sonucu (adalar önizlemede de görünür)
+  // önceden (ya da S ile) seçilmiş çizgi, yay, bölge, blok …: kapattıkları alanlar iç nokta seçilmiş gibi eklenir
+  const open = [...ed.sel].filter((id) => !picked.has(id) && ed.doc.items.get(id) && ed.doc.items.get(id).e.type !== 'HATCH');
+  const closedBy = open.length ? regionsOfObjects(open.map((id) => ed.doc.items.get(id)), { gapTol: getSysvar('HPGAPTOL', 0) || 0 }) : { regions: [] };
+  if (keep) { for (const id of keep.picked) picked.add(id); rings.push(...keep.rings); }
+  for (const r of closedBy.regions) if (!alreadyPicked(rings, r)) rings.push(r);
+  if (closedBy.tooMany) msg(ed, t('Seçimde çok fazla nesne var — daha az nesne seçin ya da iç noktaya tıklayın'), true);
+  else if (keep?.asked && !closedBy.regions.length && picked.size === keep.picked.length) msg(ed, t('Seçilen nesneler kapalı bir alan oluşturmuyor'), true);
   ed.sel.clear(); for (const id of picked) ed.sel.add(id); ed.selectionChanged?.();
   const hover = { key: null, timer: null, pv: null, at: null, reg: null, budget: HOVER_MAX_SEGS };
   let cache = { key: null, pv: null };
@@ -149,28 +180,34 @@ export function hatchTool(ed) {
   const clearHover = () => { if (hover.timer) clearTimeout(hover.timer); hover.timer = null; hover.pv = null; hover.key = null; hover.reg = null; };
   const insidePicked = (x, y) => rings.some((rg) => pointInRing(x, y, rg.outer)) || [...picked].some((id) => { const e = ed.doc.items.get(id)?.e; const rr = e && pathRings([boundaryPathOf(e)].filter(Boolean)); return rr?.some((r) => pointInRing(x, y, r)); });
   // adalar her zaman bulunur; hangilerinin boş kalacağını önizlemede ada algılama biçimi belirler (AD sonradan değişebilir)
-  const regionAt = (x, y, maxSegs) => findRegionAt(ed.doc, x, y, { gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: true, view: ed.r?.viewRect?.() || null, maxSegs });
+  const regionAt = (x, y, maxSegs, info) => findRegionAt(ed.doc, x, y, { info, gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: true, nested: true, view: ed.r?.viewRect?.() || null, maxSegs });
   const inHoverRegion = (x, y) => !!hover.reg && pointInRing(x, y, hover.reg.outer) && !(hover.reg.islands || []).some((r) => pointInRing(x, y, r));
   const hoverPreview = () => { try { return hatchPreview(boundaryPaths(ed.doc, [], [hover.reg]), S0(), ed.r?.view?.s || 1); } catch { return null; } };
   // Desen adı olduğu gibi aranır (.PAT adlarındaki Türkçe harfler korunur); bulunamazsa Türkçe büyük harfle, sonra harfler sadeleştirilerek
   const patternNameOf = (s) => { const raw = String(s).trim(); return [raw, raw.toLocaleUpperCase('tr-TR'), up(raw)].find((k) => k.toUpperCase() === '_USER' || lookup(k)) || raw; };
   const tool = {
+    picking: true, // r6: iç nokta yakalanmaz
     prompt: '',
+    refresh, // T / AS / AD seçenekleri istemi baştan kurar (eski ipucu metni kalmaz)
     onPoint(p) {
       if (phase) return;
       clearHover();
-      const id = ed.hitTest(p[0], p[1], ed.tol(5), boundaryOk);
-      if (id != null) {
+      const pickObj = (px) => {
+        const id = ed.hitTest(p[0], p[1], ed.tol(px), boundaryOk);
+        if (id == null) return false;
         if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
-        ed.selectionChanged?.(); refresh(); return;
+        ed.selectionChanged?.(); refresh(); return true;
+      };
+      if (pickObj(2)) return; // tam çizginin üstü: nesne; yakını iç noktadır (ekranda ince duvar bandı nesne sayılıp bütün evi doldurmasın)
+      const info = {}, reg = regionAt(p[0], p[1], undefined, info);
+      if (!reg?.outer) {
+        if (pickObj(5)) return;
+        msg(ed, info.tooMany ? t('Ekranda çok fazla nesne var — bölgeye yakınlaştırıp tekrar deneyin') : t('Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)'), true); return;
       }
-      const ring = registry.ringFinder ? registry.ringFinder(ed, p, 'hatch') : null;
-      const reg = ring ? null : regionAt(p[0], p[1]);
-      const outer = ring || reg?.outer;
-      if (!outer) { msg(ed, t('Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)'), true); return; }
-      let islands = reg?.islands || [];
-      if (ring) { const rr = regionAt(p[0], p[1]); if (rr?.islands?.length && rr.outer?.length === ring.length) islands = rr.islands; }
-      rings.push({ outer: Array.from(outer), islands, seed: [p[0], p[1]] });
+      reg.seed = [p[0], p[1]];
+      if (alreadyPicked(rings, reg)) return;
+      reportRegion(ed, reg, 'hatch', getSysvar('HPGAPTOL', 0));
+      rings.push(reg);
       refresh();
     },
     onValue(s) {
@@ -188,6 +225,15 @@ export function hatchTool(ed) {
       if (v === 'OL' || v === 'OLCEK' || v === 'SC' || v === 'SCALE') { if (kind === 'gradient') { msg(ed, t('Gradyan dolguda ölçek kullanılmaz'), true); return true; } phase = 'scale'; refresh(); return true; }
       if (v === 'AC' || v === 'ACI' || v === 'AN' || v === 'ANGLE') { phase = 'angle'; refresh(); return true; }
       if (v === 'PL' || v === 'PALET' || v === 'PALETTE') { openPalette(ed, { thenHatch: false }).then((name) => { if (name) kind = null; refresh(); }); return true; }
+      if (v === 'S' || v === 'NESNE' || v === 'SELECT') { // AutoCAD "Select objects"
+        const was = { picked: [...picked], rings: [...rings], kind };
+        clearHover();
+        Promise.resolve(ed.askSelection?.(t('TARAMA — Sınır nesnelerini seçin, ardından Enter (Esc: vazgeç)'))).then((got) => {
+          ed.sel.clear(); for (const id of got || []) ed.sel.add(id);
+          startTool(ed, 'hatch', (x) => hatchTool(x, { dialog, keep: { ...was, asked: !!got?.length } }));
+        });
+        return true;
+      }
       if (v === 'G' || v === 'GERI' || v === 'U' || v === 'UNDO') {
         if (rings.length) rings.pop(); else if (picked.size) { const last = [...picked].pop(); picked.delete(last); ed.sel.delete(last); ed.selectionChanged?.(); }
         refresh(); return true;
@@ -201,13 +247,13 @@ export function hatchTool(ed) {
       if (tool.busy) return;
       tool.busy = true;
       let res;
-      try { res = await ed.app.askHatch?.({ scale: scale0, kind }); } finally { tool.busy = false; }
+      try { res = dialog ? await ed.app.askHatch?.({ scale: scale0, kind }) : settingsRes(S0()); } finally { tool.busy = false; }
       if (!res) { ed.finishTool(); return; }
       if (!res.kind || res.kind === 'pattern') ed.app.hatchScale = res.scale; // _USER aralığı / gradyan desen ölçeği sayılmaz
       const doc = ed.doc;
       const paths = boundaryPaths(doc, [...picked], []);
       for (const r of rings) paths.push(ringPath(r.outer));
-      const ringArg = rings.map((r) => Object.assign(Array.from(r.outer), { seed: r.seed }));
+      const ringArg = rings.map((r) => builderRing(r));
       const ents = registry.hatchBuilder?.(ed, { paths, ids: [...picked], rings: ringArg, res });
       if (!ents?.length) { msg(ed, t('Tarama oluşturulamadı'), true); ed.finishTool(); return; }
       const mode = getSysvar('HPDRAWORDER', 3);
@@ -259,7 +305,7 @@ export function hatchTool(ed) {
 }
 
 /** Aracı run() dışından başlatır (paftada çekirdek "hatch"ı reddettiği için) */
-function startTool(ed, name, factory) {
+export function startTool(ed, name, factory) {
   ed.cancel?.(true);
   ed.lastCommand = name;
   ed.tool = factory(ed);
@@ -314,7 +360,7 @@ export function applyPatternTo(ed, ids, name) {
     if (it?.e?.type !== 'HATCH') continue;
     const e = it.e;
     const S = { ...currentHatchSettings(), kind: k === 'SOLID' ? 'solid' : 'pattern', patternName: k, patternObj: null, scale: +e.patternScale > 0 ? +e.patternScale : 1,
-      angle: (+e.patternAngle || 0) * 180 / Math.PI, style: +e.hatchStyle || 0, assoc: !!e._hassoc, originMode: 'current' };
+      angle: (+e.patternAngle || 0) * 180 / Math.PI, style: +e.hatchStyle || 0, assoc: !!(e._hassoc || e._hsrc), originMode: 'current' };
     if (k === '_USER') S.kind = 'user';
     changes.push({ id, before: structuredClone(e), after: editedHatch(e, S) });
   }
@@ -360,6 +406,7 @@ export function drawOrderTool(ed) {
     ed.finishTool(ok ? tn('{n} nesne {v}', moving.length, { v: DO_LABEL[w] }) : t('Çizim sırası değişmedi'));
   };
   const tool = {
+    picking: true,
     prompt: t('ÇİZİM SIRASI — {n} nesne. Seçenek [Nesnelerin üstüne (Ü) / Nesnelerin altına (AL) / En üste (ÖN) / En alta (AR)] <En alta>:', { n: moving.length }),
     onValue(s) {
       if (where) return false;

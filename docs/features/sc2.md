@@ -2,7 +2,8 @@
 
 Mevcut tek kaynaklı zincir hesabı (`src/sc60909.js` → `projectShortCircuit`, pano cetvelinde Ik3 ve Ik1min) aynen
 korunur. Bu birim, ağ modeli (`src/net/model.js`) ve işletme modları (`src/net/opmodes.js`) üzerinde **her etkin işletme
-modu için** IEC 60909-0:2016'ya göre ayrıntılı kısa devre hesabı ekler ve en kötü durum zarfını çıkarır.
+modu için** IEC 60909-0:2016'ya göre ayrıntılı kısa devre hesabı ekler ve en kötü durum zarfını çıkarır. Zincir hesabında da OG besleyicisinin
+empedansı OG şebekesinin katsayısıyla bulunur: ZQ = cQ·Un²/S"kQ, cQ = 1,10.
 
 ## Komutlar ve arayüz
 
@@ -62,14 +63,15 @@ Sonuçlar bara ve devre (cihaz yeri) başınadır:
 - **Kablo sonunda**: I"k3 min, I"k2 min (3 fazlı devrede), I"k1 min, Zloop — otomatik kesme ve kablo koruması için.
 - Zarf: en büyük akımlar etkin modların en büyüğü, en küçük akımlar en küçüğü; **belirleyici mod** saklanır
   (`envelope`, `src/net/opmodes.js`). Bir modda kaynak sonsuzsa (S"kQ yok, trafosuz şebeke) o yerde en büyük akımlar
-  **∞** gösterilir (değer null, belirleyici mod o mod); başka modların sonlu değeri en kötü durumu temsil etmez.
+  **kaynak verisi yok** yazılır ve denetim yapılmaz (değer null, belirleyici mod o mod); başka modların sonlu değeri en kötü durumu temsil etmez.
+  Kablo sonundaki baralarda kaynak empedansı olmadan bulunan akımlar tablolarda `≤` ile ve **üst sınır (kaynak verisi yok)** notuyla yazılır.
 - Mod bazında kaynak katkıları: Ij = |Zki·I"k / Zkaynak| (motorlar toplu; evirici sınır akımıyla).
 
 ## Bağıntılar (IEC 60909-0:2016 madde numaralarıyla)
 
 | Büyüklük | Bağıntı | Madde |
 |---|---|---|
-| Gerilim katsayısı | AG: cmax 1,10 (+%10 tolerans) ya da 1,05 (+%6), cmin 0,95; 1 kV üstü 1,10 / 1,00 | Tablo 1 |
+| Gerilim katsayısı | AG: +%10 tolerans cmax 1,10 / cmin 0,90; +%6 tolerans 1,05 / 0,95 (2001 baskısında cmin iki durumda da 0,95'ti); 1 kV üstü 1,10 / 1,00 | Tablo 1 |
 | Üç faz | I"k3 = c·Un / (√3·\|Z(1)\|) | 7.2 |
 | Faz-faz | I"k2 = c·Un / \|Z(1) + Z(2)\|, Z(2) = Z(1) → (√3/2)·I"k3 | 7.3 |
 | Faz-toprak | I"k1 = √3·c·Un / \|Z(1) + Z(2) + Z(0)\|; Zloop = \|2Z(1) + Z(0)\|/3 | 7.5 |
@@ -90,13 +92,16 @@ Standart metni kopyalanmamıştır; bağıntılar kendi ifademizle yeniden yazı
 | | En büyük (max) | En küçük (min) |
 |---|---|---|
 | c | cmax | cmin |
-| İletken | 20 °C | θe (varsayılan 80 °C) |
+| İletken | 20 °C | θe (varsayılan 80 °C; XLPE/EPR kabloda 90 °C, başka değer girilirse o değer) |
 | Şebeke | S"kQ max | S"kQ min (yoksa S"kQ max; bilgi bulgusu) |
-| OG şebeke (OG + trafo) | cQmax 1,10 | cQmin 1,00 (AG cmin 0,95 DEĞİL) |
+| OG şebeke (OG + trafo) | cQmax 1,10 | cQmin 1,00 (AG cmin 0,90 DEĞİL) |
 | Trafo | KT ile | KT yok — mevcut `sourceLoopZ` kabulüyle tutarlılık için (aşağıdaki nota bakın) |
 | Jeneratör | KG ile | KG ile |
 | Motor | ayara göre (otomatik: %1 ölçütü) | yok |
 | Evirici | sınır akımı (ayarla kapatılabilir) | yalnız gerilim kaynağı olmayan adada |
+
+Trafo verisi: Pk'nın verdiği RT ≥ ZT ise (çoğunlukla Pk kW yerine W yazılmıştır) ya da uk ≥ %100 ise trafo hesaba alınmaz,
+gerekçe yazılır (eskiden XT sessizce 0 alınıyordu).
 
 Not (KT, en küçük akım): KT = 0,95·cmax/(1 + 0,6·xT) tipik dağıtım trafolarında 1'den BÜYÜKTÜR (ör. 1000 kVA, uk %6:
 KT = 1,0092). KT'nin en küçük akımda uygulanmaması empedansı küçültür, Ik3min / Ik1min'i ~%1 BÜYÜK verir — yani
@@ -130,7 +135,7 @@ bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırak
 - Motor katkısında ip için ayrı κM kullanılmaz; ağ yöntemiyle (B / C) birlikte hesaplanır. Statik dönüştürücülü sürücüler
   (6.11) ve kondansatörler katkı vermez.
 - Evirici katkısı genlik olarak toplanır (en kötü durum); faz açısı ve gerilim desteği (FRT) modellenmez.
-- Bara kanalı, ayrık empedans (reaktör) dalları henüz ağ modelinde yok.
+- Bara kanalı dalı hesaba girer ([busbar.md](busbar.md)); ayrık empedans (reaktör) dalı ağ modelinde yoktur.
 - Sonuçlar mühendis denetimi gerektirir; yazılım uygunluk beyanı değildir.
 
 ## Doğrulama

@@ -9,7 +9,7 @@
 | Yeni çizim | Ad sorulur; biçim `SAVEFORMAT` (varsayılan DXF 2004) |
 | DWG'den açıldı, `DWGCTRLS` = 0 (varsayılan) | Ayrı DXF dosyası (`pano_rev.dxf` önerilir). **Kaynak DWG'ye dokunulmaz.** İlk kayıtta bu açıkça anlatılır |
 | DWG'den açıldı, `DWGCTRLS` = 1 | DWG'nin kendisi, özgün sürümüyle ([dwg-yerinde](dwg-yerinde.md)) |
-| DXF'ten açıldı | Aynı DXF. Sürüm değişecekse, nesne kaybı varsa ya da yedek kapalıysa (`ISAVEBAK` = 0) önce sorulur |
+| DXF'ten açıldı | Aynı DXF, kendi sürümüyle. Sürüm değişecekse (ör. R12, R14), nesne kaybı varsa ya da yedek kapalıysa (`ISAVEBAK` = 0) önce sorulur |
 | .vcad açıldı | Aynı .vcad (kayıpsız) |
 | Daha önce kaydedildi | Son kaydedilen dosya, **aynı biçimde** (R12 kaydedilen çizim R12 kalır) |
 
@@ -21,8 +21,9 @@ Kaydet düğmesinin ipucu hedef dosyayı ve biçimi gösterir. Kayıttan sonra i
 
 | Seçenek | Not |
 |---|---|
-| DXF 2004 | Önerilen değişim biçimi. DXF 2000 ve sonrasından açılan çizimde kaynak yaması özgün sürümü korur (ör. DXF 2018) |
-| DXF R12 | Yalnız model uzayı. Yazı, tarama, ölçü, eğri dönüştürülür; XLINE, RAY, katılar ve resimler yazılmaz (yazmadan önce sorulur) |
+| DXF 2018, 2013, 2010, 2007 | Yeni çizimden de yazılır; yazılar UTF-8. AutoCAD'de henüz denetlenmedi: [dxf-surumleri](dxf-surumleri.md) |
+| DXF 2004 | Önerilen değişim biçimi ve varsayılan. DXF 2000 ya da 2004'ten açılan çizimde özgün sürüm korunur; daha yenisinden açılan çizim 2004'e çevrilir |
+| DXF R12 | Yalnız model uzayı. Çizgi tipleri (nesnenin ölçeği ayrı bir tip olarak), `$LTSCALE`, yazı stilleri, öznitelik hizalaması, kotlar, çokgen ağları ve LIMITS yazılır. XDATA ve uzantı sözlükleri taşınmaz; sayıları sorulurken gösterilir. Yazı, tarama, ölçü, eğri dönüştürülür; XLINE, RAY, katılar ve resimler yazılmaz (yazmadan önce sorulur) |
 | VoltCAD projesi (.vcad) | Kayıpsız |
 | DWG (özgün sürüm) | Yalnız DWG'den açılan ve yerinde kaydedilebilen çizimde. AutoCAD'de henüz denetlenmedi |
 | DWG R2000 (deneysel) | Kopya yazar; çizim kaydedilmiş sayılmaz. AutoCAD'de henüz denetlenmedi |
@@ -32,6 +33,8 @@ Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılm
 ## Kaydedilmemiş değişiklikler
 CLOSE, CLOSEALL, QUIT ve pencere kapatma üç seçenek sunar: **Kaydet**, **Kaydetme**, **Vazgeç**. NEW, OPEN ve son dosyalar yeni sekme açtığı için sormaz; sekmesiz sürümde (web görüntüleyici) onlar da sorar. Kaydetmekten vazgeçilir ya da kayıt başarısız olursa çizim açık kalır. Diskte değişen dosya yeniden açılıyorsa üzerine yazma yerine "Farklı kaydet" sunulur. Tarayıcı sekmesi kapanırken yalnız tarayıcının kendi uyarısı gösterilebilir.
 
+Çizimle birlikte saklanan bir ayar değişince de sorulur: LTSCALE, PSLTSCALE, CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY, CLAYER, CECOLOR, USERI1–5, USERR1–5, INSBASE, DIMASSOC, CMLEADERSTYLE, ACISTESS ve INSUNITS gibi. `.vcad` çiziminde model alanının UCS'si de saklanır ve UCS komutuyla değişince sorulur; DXF ve DWG çizimde saklanmadığı için sorulmaz. İnceleme modunda geçerli katman seçimi sorulmaz. Aynı değeri yeniden vermek soru açmaz. Çizime yazılmayan ayarlar (TEXTSIZE, ORTHOMODE, GRIDMODE, SNAPMODE, SNAPSTYL, SNAPANG…) sorulmaz.
+
 Masaüstünde aynı dosyaya yazmadan önce diskteki içerik denetlenir: dosya açıldıktan ya da son kaydedildikten sonra başkası tarafından değiştirildiyse Vazgeç / Üzerine yaz / Farklı kaydet sorulur. Kayıt sürerken başka bir çizim açılırsa yazılan dosya önceki çizimindir; yeni çizim o dosyaya bağlanmaz. `doc.dirty` izlenir (`watchDirty`): eklenti yalnız `doc.dirty = true` yazsa da başlık işareti ve kapanış sorusu güncellenir.
 
 ## Komutlar
@@ -39,23 +42,24 @@ Masaüstünde aynı dosyaya yazmadan önce diskteki içerik denetlenir: dosya a�
 |---|---|---|
 | EXPORT | `EXP`, `DIŞAAKTAR` | Kopya yazar (DXF, .vcad, DWG R2000, PDF, SVG, PNG ve eklenti biçimleri). Açık çizimin adı ve kayıt durumu değişmez |
 | SAVEALL | `TÜMÜNÜKAYDET` | Bütün sekmelerdeki değişen çizimleri sırayla kaydeder; birinde vazgeçilirse o çizimde durur |
-| QNEW | `HIZLIYENİ` | NEW ile aynı |
+| NEW, QNEW | `YENİ`, `HIZLIYENİ` | NEW şablon sorar, QNEW varsayılan şablonu sormadan kullanır: [sablonlar](sablonlar.md) |
+| SAVETEMPLATE | `ŞABLONKAYDET` | Çizimi şablon olarak kaydeder |
 | QUIT, EXIT | `ÇIKIŞ` | Pencereyi kapatır (kaydedilmemiş her çizim için sorar) |
-| -SAVEAS, -OPEN | `-FARKLIKAYDET`, `-DOSYAAÇ` | Komut satırı biçimi; `FILEDIA` = 0 iken SAVEAS ve OPEN bunları çalıştırır. `~` pencereyi açar |
+| -SAVEAS, -OPEN | `-FARKLIKAYDET`, `-DOSYAAÇ` | Komut satırı biçimi; `FILEDIA` = 0 iken SAVEAS ve OPEN bunları çalıştırır. `~` pencereyi açar. DWG R2000 seçeneği `DWG2000` adıyla listelenir (`2000` ve `DWG` de geçerlidir); DXF 2000 yazılmaz |
 | RECENTFILES | `SONDOSYALAR` | Son dosyalar; listeden çıkarma ve temizleme |
 
-LISP / betik: `(command "SAVEAS" "2004" "C:/is/pano.dxf")`. Biçim `2004`, `R12` ya da `VCAD`; yazma izni sorulur. Betikten QSAVE bilgi pencerelerini atlar, ama açılan DXF'in sürümü ya da içeriği değişecekse yine sorar.
+LISP / betik: `(command "SAVEAS" "2004" "C:/is/pano.dxf")`. Biçim `2018`, `2013`, `2010`, `2007`, `2004`, `R12` ya da `VCAD`; yazma izni sorulur. Betikten QSAVE bilgi pencerelerini atlar, ama açılan DXF'in sürümü ya da içeriği değişecekse yine sorar.
 
 ## Sistem değişkenleri
 | Ad | Varsayılan | Anlamı |
 |---|---|---|
 | `FILEDIA` | 1 | 0: dosya adı ve biçim komut satırından sorulur |
-| `SAVEFORMAT` | DXF2004 | Yeni çizimlerin biçimi: DXF2004, DXFR12, VCAD (DWG seçilemez) |
+| `SAVEFORMAT` | DXF2004 | Yeni çizimlerin biçimi: DXF2018, DXF2013, DXF2010, DXF2007, DXF2004, DXFR12, VCAD (DWG seçilemez). Seçenekler > Aç ve kaydet'te de vardır |
 | `DWGSAVENOTICE` | 1 | DWG çizimin ilk kaydındaki açıklama |
 | `DBMOD` | salt okunur | 0: kaydedilmemiş değişiklik yok; 1: var (AutoCAD'in bit ayrımı yok) |
 | `DWGTITLED`, `DWGPREFIX`, `SAVENAME` | salt okunur | Adlandırılmış mı, klasör, son kaydedilen dosya |
 
 ## Sınırlar
 - Masaüstünde komut satırından yazılan yol, daha önce pencereden seçilmemişse kayıt penceresi yine açılır (ana süreç yalnız güvenilir yollara doğrudan yazar). -OPEN da yalnız bilinen dosyaları yoldan açar.
-- NEW şablon (.dwt) sormaz. DXF 2007–2018 yeni çizimden üretilmez; yalnız kaynaktan korunur.
+- DXF 2007–2018 yazımının sınırları: [dxf-surumleri](dxf-surumleri.md). Şablonların sınırları: [sablonlar](sablonlar.md).
 - SAVEFORMAT DWG olamaz: saklanan DWG'ler AutoCAD'de henüz doğrulanmadı.

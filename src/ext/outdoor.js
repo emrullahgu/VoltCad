@@ -16,8 +16,12 @@ import {
 } from '../light/outdoor.js';
 import { computeObtrusive, normalizeObtrusiveRules, validateObtrusiveRules, DEFAULT_OBTRUSIVE, ZONES, PERIODS } from '../light/obtrusive.js';
 import { _internal as LC } from './lightcalc.js';
+import { uncheckedOf } from '../light/outdoor.js';
+import { kararImi } from '../karar.js';
 import { linePath } from '../editor.js';
-import { t, tOut, N_, numLocale, getOutLang, tn } from '../i18n.js';
+import { t, tOut, N_, numLocale, getLang, getOutLang, tn } from '../i18n.js';
+import { tData, tName } from '../i18n-data.js';
+import { pctOut, todayIso } from '../i18nout.js';
 
 export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
@@ -54,8 +58,9 @@ export function obtrusiveRulesNow() {
   return j ? normalizeObtrusiveRules(j) : DEFAULT_OBTRUSIVE;
 }
 const numOr = (v, d) => (v !== '' && v != null && Number.isFinite(+v) ? +v : d);
-const fx = (v, d = 1) => (Number.isFinite(+v) && v != null ? (+v).toFixed(d).replace('.', ',') : '—');
-const today = () => new Date().toISOString().slice(0, 10);
+const fx = (v, d = 1, lang = getLang()) => (Number.isFinite(+v) && v != null ? (+v).toLocaleString(numLocale(lang), { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }) : '—');
+const fo = (v, d) => fx(v, d, getOutLang()); // çizime yazılan değer: belge dili
+const today = () => todayIso();
 const modelDoc = (H = getHost()) => H?.modelDoc || H?.doc || null;
 const ensureLayer = (doc) => { if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#66ccff'); };
 const textEnt = (text, x, y, th) => ({ type: 'TEXT', layer: LAYER, colorIndex: 256, text, startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' });
@@ -131,14 +136,14 @@ function writeOutdoor(doc, rows, toM, P, MF, nLum) {
     const [cx, cy] = centroidOf(row.e);
     const lines = [
       row.name,
-      `Em ${fx(st.Em, 1)} lx  Emin ${fx(st.Emin, 1)} lx  Uo ${fx(st.Uo, 2)}`,
-      r.gr ? `GR ${fmtGr(r.gr.max.GR)}${row.req.GRL != null ? ` (GRL ${fx(row.req.GRL, 0)})` : ''}` : 'GR —',
-      r.ok == null ? tOut('Denetim: —') : r.ok ? tOut('EN 12464-2 profili: uygun') : tOut('EN 12464-2 profili: UYGUN DEĞİL'),
+      `Em ${fo(st.Em, 1)} lx  Emin ${fo(st.Emin, 1)} lx  Uo ${fo(st.Uo, 2)}`,
+      r.gr ? `GR ${fmtGr(r.gr.max.GR)}${row.req.GRL != null ? ` (GRL ${fo(row.req.GRL, 0)})` : ''}` : 'GR —',
+      r.ok == null ? (r.checks.length ? tOut('EN 12464-2 profili: kontrol edilemedi (eksik: {list})', { list: uncheckedOf(r.checks).join(', ') }) : tOut('Denetim: —')) : r.ok ? tOut('EN 12464-2 profili: uygun') : tOut('EN 12464-2 profili: UYGUN DEĞİL'),
     ];
     lines.forEach((tt, k) => ents.push(textEnt(tt, cx, cy - k * th * 1.6, th)));
     if (P.values) {
       const vh = th * 0.6;
-      r.grid.pts.forEach((p, k) => ents.push(textEnt(fx(r.values[k], 0), p.x / toM, p.y / toM, vh)));
+      r.grid.pts.forEach((p, k) => ents.push(textEnt(fo(r.values[k], 0), p.x / toM, p.y / toM, vh)));
     }
     if (r.gr) {
       const o = r.gr.max.obs, a = (r.gr.max.az * Math.PI) / 180, x = o.x / toM, y = o.y / toM;
@@ -213,12 +218,12 @@ function writeObtrusive(doc, out, P) {
     const [a, b] = out.lines[i];
     ents.push({ type: 'LINE', layer: LAYER, colorIndex: 256, startPoint: { x: a[0], y: a[1], z: 0 }, endPoint: { x: b[0], y: b[1], z: 0 } });
     const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    ents.push(textEnt(`${w.name}: Ev ${fx(w.EvMax, 2)} lx · I ${fx(w.Imax, 0)} cd`, mx + th, my + th, th));
+    ents.push(textEnt(`${w.name}: Ev ${fo(w.EvMax, 2)} lx · I ${fo(w.Imax, 0)} cd`, mx + th, my + th, th));
   });
   const rec = obtrRecord(out, P);
   if (out.lines.length) {
     const [a] = out.lines[0];
-    ents.push(textEnt(`${rec.zone} (${PERIODS[rec.period]}) · ULR ${fx(rec.ULR * 100, 2)} %${rec.ok == null ? '' : rec.ok ? tOut(' · uygun') : tOut(' · UYGUN DEĞİL')}`, a[0] + th, a[1] - th * 2, th));
+    ents.push(textEnt(`${rec.zone} (${PERIODS[rec.period]}) · ULR ${pctOut(fo(rec.ULR * 100, 2))}${rec.ok == null ? (rec.checks.some((c) => c.limit != null) ? tOut(' · kontrol edilemedi') : '') : rec.ok ? tOut(' · uygun') : tOut(' · UYGUN DEĞİL')}`, a[0] + th, a[1] - th * 2, th));
   }
   if (ents.length) {
     ensureLayer(doc);
@@ -256,9 +261,9 @@ function openAreaDialog(ed, ids) {
     add(t('Ad (rapor)'), h('input', { value: P.name, oninput: (e) => { P.name = e.target.value; } }));
     add(t('Görev profili (DISKURAL tablosu)'), h('select', { onchange: (e) => { P.ref = e.target.value; last = null; } },
       h('option', { value: '', selected: !P.ref }, t('— elle gereksinim —')),
-      ...rules.profiles.map((p) => h('option', { value: p.ref, selected: P.ref === p.ref }, `${p.ref} — ${p.name}${p.sample ? t(' (KURGUSAL)') : ''}`))));
+      ...rules.profiles.map((p) => h('option', { value: p.ref, selected: P.ref === p.ref }, `${p.ref} — ${tName(p.name)}${p.sample ? t(' (KURGUSAL)') : ''}`))));
     add(t('Gereksinim Em [lx] / Uo / GRL / Ra (boş: profilden)'), h('span', { style: 'display:flex;gap:4px' }, num('Em', { style: 'width:70px', placeholder: 'Em' }), num('Uo', { style: 'width:60px', placeholder: 'Uo' }), num('GRL', { style: 'width:60px', placeholder: 'GRL' }), num('Ra', { style: 'width:60px', placeholder: 'Ra' })));
-    add(t('Kurulu armatür Ra (boş: Ra denetlenmez)'), num('RaInst', { min: '0', max: '100', style: 'width:70px', placeholder: 'Ra' }));
+    add(t('Kurulu armatür Ra (boş: Ra gereksinimi kontrol edilemez)'), num('RaInst', { min: '0', max: '100', style: 'width:70px', placeholder: 'Ra' }));
     add(t('Yüzey kotu z [m] / eğim [°] / yükselen yön [°]'), h('span', { style: 'display:flex;gap:4px' }, num('z', { style: 'width:70px' }), num('slope', { style: 'width:60px' }), num('az', { style: 'width:60px' })));
     add(t('Izgara aralığı [m] (0: EN 12464-2 bağıntısı)'), num('spacing', { min: '0' }));
     add(t('Alan yansıtması ρ (GR için Lve; proje kabulü)'), num('rho', { min: '0', max: '1', step: '0.05' }));
@@ -277,8 +282,8 @@ function openAreaDialog(ed, ids) {
             h('tr', {}, ...[t('Alan'), 'A m²', t('Izgara'), 'Em lx', 'Emin', 'Uo', t('GR maks'), t('Sonuç')].map((tt) => h('th', {}, tt))),
             ...last.rows.map((row) => { const r = row.res, st = r.stats; return h('tr', {}, h('td', {}, row.name), h('td', {}, fx(r.area, 1)), h('td', {}, `${r.grid.nu}×${r.grid.nv} (${fx(r.grid.su, 2)}×${fx(r.grid.sv, 2)} m)`),
               h('td', {}, fx(st.Em, 1)), h('td', {}, fx(st.Emin, 1)), h('td', {}, fx(st.Uo, 2)), h('td', {}, r.gr ? `${fmtGr(r.gr.max.GR)} (${fx(r.gr.max.az, 0)}°)` : '—'),
-              h('td', { class: r.ok === false ? 'bad' : '' }, r.ok == null ? '—' : r.ok ? '✓ uygun' : t('✗ uygun değil'))); })),
-          ...last.rows.flatMap((row) => row.res.checks.map((c) => h('div', { class: c.ok === false ? 'bad' : 'muted' }, `${row.name}: ${c.label} ${c.value == null ? '—' : fx(c.value, c.key === 'Uo' ? 2 : 1)} ${c.op} ${fx(c.limit, c.key === 'Uo' ? 2 : 0)} ${c.ok == null ? '' : c.ok ? '✓' : '✗'}`))),
+              h('td', { class: r.ok === false ? 'bad' : '' }, r.ok == null ? (r.checks.length ? t('? kontrol edilemedi (eksik: {list})', { list: uncheckedOf(r.checks).join(', ') }) : '—') : r.ok ? `✓ ${t('uygun')}` : t('✗ uygun değil'))); })),
+          ...last.rows.flatMap((row) => row.res.checks.map((c) => h('div', { class: c.ok === false ? 'bad' : 'muted' }, `${row.name}: ${c.label} ${c.value == null ? '—' : fx(c.value, c.key === 'Uo' ? 2 : 1)} ${c.op} ${fx(c.limit, c.key === 'Uo' ? 2 : 0)} ${kararImi(c.ok)}`))),
           ...[...new Set([...last.warnings, ...last.rows.flatMap((r) => r.res.warnings)])].slice(0, 8).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
         return true;
       } catch (err) { last = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }
@@ -350,7 +355,7 @@ function openObtrusiveDialog(ed, lines) {
     const add = (l, el) => g.append(h('label', {}, l), el);
     add(t('Ad (rapor)'), h('input', { value: P.name, oninput: (e) => { P.name = e.target.value; } }));
     add(t('Çevre bölgesi (kullanıcı seçer)'), h('select', { onchange: (e) => { P.zone = e.target.value; } },
-      ...ZONES.map((z) => h('option', { value: z, selected: P.zone === z }, `${z} — ${rules.zones.get(z)?.name || z}`))));
+      ...ZONES.map((z) => h('option', { value: z, selected: P.zone === z }, `${z} — ${tData(rules.zones.get(z)?.name) || z}`))));
     add(t('Dönem'), h('select', { onchange: (e) => { P.period = e.target.value; } },
       ...Object.entries(PERIODS).map(([k, l]) => h('option', { value: k, selected: P.period === k }, l))));
     add(t('Pencere alt / üst kotu [m]'), h('span', { style: 'display:flex;gap:4px' }, num('z0', { style: 'width:70px' }), num('z1', { style: 'width:70px' })));
@@ -364,12 +369,12 @@ function openObtrusiveDialog(ed, lines) {
         const r = cmdObtrusive(ed, lines, {});
         const z = r.res.zone;
         out.replaceChildren(
-          h('div', {}, t('{nLum} armatür (MF = 1); bölge {code} — {name}, {v}', { nLum: r.nLum, code: z.code, name: z.name, v: PERIODS[z.period] })),
+          h('div', {}, t('{nLum} armatür (MF = 1); bölge {code} — {name}, {v}', { nLum: r.nLum, code: z.code, name: tData(z.name), v: PERIODS[z.period] })),
           h('table', { class: 'tbl', style: 'font-size:12px' },
             h('tr', {}, ...[t('Pencere'), t('Ev maks lx'), t('Ev ort lx'), t('I maks cd'), t('Armatür')].map((tt) => h('th', {}, tt))),
             ...r.res.windows.map((w) => h('tr', {}, h('td', {}, w.name), h('td', {}, fx(w.EvMax, 2)), h('td', {}, fx(w.EvAvg, 2)), h('td', {}, fx(w.Imax, 0)), h('td', {}, w.Ilum?.name || w.Ilum?.typeId || '—')))),
           h('div', {}, t('ULR {v} % (yukarı {up} / toplam {total} lm)', { v: fx(r.res.ulr.ULR * 100, 2), up: fx(r.res.ulr.up, 0), total: fx(r.res.ulr.total, 0) })),
-          ...r.res.checks.map((c) => h('div', { class: c.ok === false ? 'bad' : 'muted' }, `${c.label}: ${c.value == null ? '—' : fx(c.key === 'ULR' ? c.value * 100 : c.value, 2)}${c.key === 'ULR' ? ' %' : ''} ≤ ${c.limit == null ? t('sınır yok') : fx(c.key === 'ULR' ? c.limit * 100 : c.limit, 2)} ${c.ok == null ? '' : c.ok ? '✓' : '✗'}`)),
+          ...r.res.checks.map((c) => h('div', { class: c.ok === false ? 'bad' : 'muted' }, `${c.label}: ${c.value == null ? '—' : fx(c.key === 'ULR' ? c.value * 100 : c.value, 2)}${c.key === 'ULR' ? ' %' : ''} ≤ ${c.limit == null ? t('sınır yok') : fx(c.key === 'ULR' ? c.limit * 100 : c.limit, 2)} ${kararImi(c.ok)}`)),
           ...r.warnings.slice(0, 6).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
         return true;
       } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }
@@ -441,8 +446,15 @@ registerMenuItem({ label: t('EN 12464-2 / CIE 150 kural tablosu (JSON)…'), kbd
 
 // ---------------------------------------------------------------- rapor
 
-const fr = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
-const verdict = (ok) => (ok == null ? '—' : ok ? tOut('uygun') : tOut('UYGUN DEĞİL'));
+const fr = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+/** Karar, kayıttaki denetim satırlarından yeniden kurulur (eski kayıtlarda denetlenmemiş Ra ile "uygun" yazılmış olabilir) */
+const verdict = (r) => {
+  const cs = Array.isArray(r.checks) ? r.checks : [];
+  if (r.ok === false || cs.some((c) => c.ok === false)) return tOut('UYGUN DEĞİL');
+  if (!cs.some((c) => c.limit != null)) return r.ok ? tOut('uygun') : '—';
+  const open = cs.filter((c) => c.ok !== true).map((c) => c.key);
+  return open.length ? tOut('kontrol edilemedi (eksik: {list})', { list: open.join(', ') }) : tOut('uygun');
+};
 const limTxt = (v, d = 1) => (v == null ? tOut('sınır yok') : fr(v, d));
 
 /** Rapor satırları (testler ve iki rapor da kullanır) */
@@ -450,9 +462,9 @@ export function reportRows(data = projData()) {
   const runs = Array.isArray(data?.runs) ? data.runs : [], obtr = Array.isArray(data?.obtr) ? data.obtr : [];
   return {
     areas: runs.map((r) => [r.name, r.ref || '—', fr(r.area, 1), fr(r.Em, 1), fr(r.Emin, 1), fr(r.Uo, 2), r.GR == null ? '—' : fmtGr(r.GR),
-      `${fr(r.req?.Em, 0)} / ${fr(r.req?.Uo, 2)} / ${fr(r.req?.GRL, 0)}`, verdict(r.ok)]),
+      `${fr(r.req?.Em, 0)} / ${fr(r.req?.Uo, 2)} / ${fr(r.req?.GRL, 0)}${r.req?.Ra != null ? ` / Ra ${fr(r.req.Ra, 0)}` : ''}`, verdict(r)]),
     obtr: obtr.map((o) => [o.name, `${o.zone} ${o.period === 'sonra' ? tOut('(sonra)') : tOut('(önce)')}`, fr(o.Ev, 2), limTxt(o.limits?.Ev, 2), fr(o.I, 0), limTxt(o.limits?.I, 0),
-      `${fr(o.ULR * 100, 2)} %`, o.limits?.ULR == null ? tOut('sınır yok') : `${fr(o.limits.ULR * 100, 2)} %`, verdict(o.ok)]),
+      `${fr(o.ULR * 100, 2)} %`, o.limits?.ULR == null ? tOut('sınır yok') : `${fr(o.limits.ULR * 100, 2)} %`, verdict(o)]),
   };
 }
 const AREA_COLS = () => [{ t: tOut('Alan'), w: 18 }, { t: tOut('Profil'), w: 11 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: tOut('Emin'), w: 8, align: 'right' },

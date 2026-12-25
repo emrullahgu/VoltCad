@@ -15,6 +15,7 @@ import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
 import { docState as emState, analyze as emAnalyze } from './emergency.js';
 import { t, tn, tnOut, tOut } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'lightreport';
 const OPT_DEFAULTS = { typePages: true, roomPages: true, images: true, emergency: true, energy: true, palette: 'viridis', elreport: true };
@@ -77,9 +78,9 @@ function emergencyData(doc) {
   }
   if (!last?.results) return null;
   const lines = [];
-  for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.unchecked ? null : !!r.ok }); }
-  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: !!r.ok });
-  for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tnOut('Güvenlik işareti kapsamı {label}: {covered}/{n} yol noktası görüş mesafesinde', r.total, { label: r.label || '', covered: r.covered }), ok: !!r.ok });
+  for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.ok ?? null }); }
+  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: r.ok ?? null });
+  for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tnOut('Güvenlik işareti kapsamı {label}: {covered}/{n} yol noktası görüş mesafesinde', r.total, { label: r.label || '', covered: r.covered }), ok: r.ok ?? null });
   for (const r of last.results.filter((x) => x.kind === 'duration')) lines.push({ text: tOut('Tip {typeId}: anma süresi {value} dk (gerekli ≥ {required} dk)', { typeId: r.typeId, value: r.value ?? '—', required: r.required }), ok: r.missing ? null : !!r.ok });
   // rapora yazılır: bulgular ve dipnot belgenin çıktı dilinde (son analiz arayüz dilinde üretilmiş olabilir)
   return { ...last, findings: toFindings(last.results, { out: true }), lines, disclaimer: disclaimerOut() };
@@ -105,7 +106,7 @@ export function currentModel(H = getHost(), over = {}) {
   });
   let calcResults = [];
   try { calcResults = LC.liveResults(doc); } catch { calcResults = []; }
-  const meta = { name: baseName(H), date: new Date().toISOString().slice(0, 10), ...S.meta };
+  const meta = { name: baseName(H), date: todayIso(), ...S.meta };
   return assembleModel({
     project: meta, photometry: ext.photometry || {}, viz: vizData(ext), calcResults, surfDefs: surfaceDefs(doc, toM), lums: drawingLums(doc), toM,
     ugr: ext.ugr || null, maint: maintData(ext), rulesJson: ext.lightcalc?.rules || DEFAULT_RULES_JSON,
@@ -133,7 +134,7 @@ registerAction('lightreport', (ed, app) => {
   const ext = projExt(H);
   const profiles = [...profileTable(ext.lightcalc?.rules || DEFAULT_RULES_JSON).values()];
   H.openDlg((f, resolve, close) => {
-    const meta = { name: baseName(H), date: new Date().toISOString().slice(0, 10), ...S.meta };
+    const meta = { name: baseName(H), date: todayIso(), ...S.meta };
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns: 170px 1fr' });
     const field = (k, label, ph = '') => g.append(h('label', {}, label), h('input', { value: meta[k] || '', placeholder: ph, oninput: (e) => { S.meta[k] = e.target.value; } }));
     field('name', t('Proje')); field('location', t('Yer')); field('owner', t('Yapı sahibi / işveren')); field('author', t('Hazırlayan')); field('date', t('Tarih')); field('ref', t('Rapor no'));

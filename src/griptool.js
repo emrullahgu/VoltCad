@@ -7,6 +7,7 @@
 //   toggleHot(ed, g)                 Shift+tık: birden çok sıcak tutamaç (ed.hotGrips: 'kimlik:anahtar')
 //   escape(ed)                       Esc: önce tutamaç kipini, sonra sıcak tutamaçları bırakır; seçim kalır
 //   drawGrips(ctx, r, ed)            tutamaçları çizer (GRIPCOLOR / GRIPHOT / GRIPHOVER / GRIPCONTOUR)
+import { uR, uLU, unDeg } from './units.js';
 import { t, tn } from './i18n.js';
 import { SYSVARS } from './sysvars.js';
 import { ACI } from './colors.js';
@@ -14,11 +15,15 @@ import { prompt, promptTool } from './prompt.js';
 import { freshIdentity } from './dxfident.js';
 import { nextGripMode, gripModeOf, gripModeMatrix } from './gripedit.js';
 import { entityGrips, stretchByGrips, gripOptions, applyGripOption, gripCenter } from './grips.js';
+import { noteRepMove } from './anno/reps.js'; // ek açıklama: ölçek başına konum
+import { kOfN, nOfName } from './annoscale.js';
 import { isSelecting } from './selectobj.js';
 import { CLICK_PX } from './selection.js';
+import { softRequest } from './render/surface.js';
 import { previewEntity, previewPrims, linePath, drawLabel, fmt } from './editor.js'; // döngüsel içe aktarma: yalnız çalışma anında kullanılır
 
 const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...extra, desc });
+import { gv } from './cmdvars.js';
 export const GRIP_SYSVARS = {
   GRIPS: int(2, { values: [0, 1, 2] }, t('Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da')),
   GRIPSIZE: int(5, { min: 1, max: 255 }, t('Tutamaç kutusunun boyu (piksel, merkezden kenara)')),
@@ -83,7 +88,7 @@ export function gripAt(ed, sx, sy, touch = false) {
 const key = (g) => g.id + ':' + g.k;
 /** Aynı noktadaki tutamaçlar birlikte ısınır (AutoCAD: iki çizginin ortak ucu birlikte esner) */
 function coincident(ed, g) {
-  const eps = 1e-9 * Math.max(1, Math.abs(g.x), Math.abs(g.y));
+  const eps = 1e-9 + 32 * Number.EPSILON * Math.max(Math.abs(g.x), Math.abs(g.y)); // yalnız yuvarlama payı: metre çizimde 4 mm aralıklı uçlar birlikte esnemez
   const out = allGrips(ed).filter((q) => Math.abs(q.x - g.x) <= eps && Math.abs(q.y - g.y) <= eps);
   return out.some((q) => key(q) === key(g)) ? out : [g, ...out];
 }
@@ -130,6 +135,7 @@ function commitStretch(ed, grips, dx, dy, copy = false) {
   const res = stretched(ed, grips, dx, dy);
   if (!res?.length) return false;
   if (copy) { for (const r of res) freshIdentity(ed.doc, r.e); ed.doc.addEntities(t('Tutamaç: esnet (kopya)'), res.map((r) => r.e)); return true; }
+  if (!ed.doc.isPaper) for (const r of res) noteRepMove(r.e0, r.e, (nm) => kOfN(ed.doc, nOfName(ed.doc, nm))); // ek açıklama: yalnız geçerli ölçeğin temsili taşınır
   ed.doc.commit(t('Tutamaç: esnet'), res.map((r) => ({ id: r.id, before: structuredClone(r.e0), after: r.e })));
   ed.selectionChanged();
   return true;
@@ -244,7 +250,7 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
       const M = matrix(p, val), free = ids.filter((id) => { const it = doc.items.get(id); return it && !doc.isLocked(it); }); // katman bu arada kilitlenmiş olabilir
       if (!free.length) { lockedGrip(ed, g); return; }
       if (!M) { ed.app.message(t('Geçersiz nokta/değer (sıfır çarpan veya çakışık ayna ekseni)'), true); return; }
-      doc.transformIds(gs.copy ? t('{label} (kopya)', { label: opLabel(gs.mode) }) : opLabel(gs.mode), free, M, gs.copy);
+      doc.transformIds(gs.copy ? t('{label} (kopya)', { label: opLabel(gs.mode) }) : opLabel(gs.mode), free, M, gs.copy); // yazılar MIRRTEXT'e göre: document.js transformIds
     }
     applied(doc.undoStack.at(-1));
   };
@@ -267,7 +273,7 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
   const askRef = () => {
     const rot = gs.mode === 'rotate', set = (v) => { gs.ref = v; ask(); };
     subAsk('ref', rot ? t('Referans açısını belirtin') : t('Referans uzunluğunu belirtin'), {
-      inputKind: rot ? 'angle' : 'distance', points: true, positive: !rot, default: rot ? 0 : 1,
+      inputKind: rot ? 'angle' : 'distance', angle: 'dir', points: true, positive: !rot, default: rot ? 0 : 1,
       onValue: (v) => set(rot ? v * D2R : v),
       onPoint: (p) => {
         gs.refPt = [p[0], p[1]];
@@ -290,7 +296,7 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
     prompt(ed, tool, text, {
       title: title(),
       keywords: [KW.base, opt ? null : KW.copy, KW.undo, rs ? KW.ref : null, KW.exit],
-      inputKind: m === 'rotate' ? 'angle' : m === 'scale' ? 'distance' : 'point', points: true, positive: m === 'scale',
+      inputKind: m === 'rotate' ? 'angle' : m === 'scale' ? 'real' : 'point', angle: 'rot', points: true, positive: m === 'scale',
       onPoint: (p, ev) => {
         if (ev && (ev.ctrlKey || ev.metaKey) && !opt) gs.copy = true; // Ctrl basılı tık: çoklu kopya
         apply(ev ? settle(p, ev.pointerType === 'touch') : p);
@@ -354,15 +360,15 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
       const M = matrix(c);
       if (!M) return;
       previewPrims(ctx, r, ed, ids, M);
-      if (gs.mode === 'rotate') drawLabel(ctx, r, c, `${fmt((((angleTo(c) - (gs.ref ?? 0)) / D2R) % 360 + 360) % 360, 2)}°`);
+      if (gs.mode === 'rotate') drawLabel(ctx, r, c, unDeg(`${uR(ed, (((angleTo(c) - (gs.ref ?? 0)) / D2R) % 360 + 360) % 360)}°`));
       else if (gs.mode === 'scale') drawLabel(ctx, r, c, `×${fmt(M[0], 4)}`);
-      else if (gs.mode === 'move') drawLabel(ctx, r, c, `${fmt(Math.hypot(...delta(c)))} ${ed.unitName()}`);
+      else if (gs.mode === 'move') drawLabel(ctx, r, c, uLU(ed, Math.hypot(...delta(c))));
     },
   });
   ed.tool = tool;
   ask();
   ed.app.onTool?.('gripmode');
-  ed.r.request();
+  softRequest(ed.r);
   return true;
 }
 

@@ -13,6 +13,11 @@ import { appIpc } from './_ipc-event.js';
 
 const require = createRequire(import.meta.url);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Dosya eşzamansız okunur: beklenen sonuç gelene dek (en çok 5 sn) yoklar */
+async function same(get, want, msg) {
+  for (let i = 0; i < 250; i++) { try { assert.deepEqual(get(), want); return; } catch { await wait(20); } }
+  assert.deepEqual(get(), want, msg);
+}
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vc-cli-'));
 const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
 async function withPlatform(name, fn) {
@@ -82,11 +87,11 @@ test('Windows soğuk başlangıç: "VoltCAD Viewer.exe" dosya.dwg — sayfa yük
   await wait(5); // boot.js: dil kataloğu + main.js içe aktarımı
   w.subscribe();
   w.ready();
-  assert.deepEqual(w.shown, [f], 'çizim gösterilir');
+  await same(() => w.shown, [f], 'çizim gösterilir');
   assert.deepEqual(w.lost, []);
   assert.ok(M.trusted().includes(f), 'yol güvenilir listede');
   w.ready(); // ikinci sinyal aynı dosyayı yeniden açmaz
-  assert.deepEqual(w.shown, [f]);
+  await same(() => w.shown, [f]);
 }));
 
 test('İkinci örnek: başlangıç sürerken gelen dosya bekletilir; hazırken gelen hemen gösterilir', () => withPlatform('win32', async () => {
@@ -100,9 +105,9 @@ test('İkinci örnek: başlangıç sürerken gelen dosya bekletilir; hazırken g
   M.appEvents['second-instance']({}, [exe, a], tmp); // dosya ilişkilendirmesiyle çift tık, pencere henüz hazır değil
   assert.deepEqual(w.lost, []);
   w.subscribe(); w.ready();
-  assert.deepEqual(w.shown, [a]);
+  await same(() => w.shown, [a]);
   M.appEvents['second-instance']({}, [exe, 'b.dwg'], tmp); // göreli yol: ikinci örneğin çalışma dizinine göre
-  assert.deepEqual(w.shown, [a, b]);
+  await same(() => w.shown, [a, b]);
 }));
 
 test('Yeniden yükleme: yeni sayfa hazır olana kadar dosya bekletilir; yabancı göndericinin hazır sinyali yok sayılır', () => withPlatform('win32', async () => {
@@ -120,7 +125,7 @@ test('Yeniden yükleme: yeni sayfa hazır olana kadar dosya bekletilir; yabancı
   w.ready({ other: true }); // başka bir webContents (ör. yardım penceresi) ana pencere adına hazır diyemez
   assert.deepEqual(w.shown, []);
   w.ready();
-  assert.deepEqual(w.shown, [a]);
+  await same(() => w.shown, [a]);
 }));
 
 test('macOS: hazır olmadan gelen open-file ve argv yok — hazır sinyalinde gösterilir', () => withPlatform('darwin', async () => {
@@ -134,7 +139,7 @@ test('macOS: hazır olmadan gelen open-file ve argv yok — hazır sinyalinde g�
   w.startLoad(); w.finishLoad();
   assert.deepEqual(w.lost, []);
   w.subscribe(); w.ready();
-  assert.deepEqual(w.shown, [f]);
+  await same(() => w.shown, [f]);
 }));
 
 test('Köprü ve oluşturucu: preload rendererReady açar, src/main.js aboneliğin ardından çağırır', () => {

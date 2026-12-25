@@ -1,7 +1,7 @@
 // Ü2.5 — Dosya komutları ve kayıt ayarları. Akış: src/savedrawing.js · biçimler: src/savefmt.js · docs/features/kayit-akisi.md
 //   SAVEASCL (-SAVEAS)   FILEDIA = 0 iken SAVE / SAVEAS'ın komut satırı biçimi: biçim → dosya adı → üzerine yazma sorusu
 //   OPENCL (-OPEN)       FILEDIA = 0 iken OPEN'ın komut satırı biçimi
-//   EXPORT (EXP)         açık çizimi değiştirmeden başka biçimde yaz · QNEW · SAVEALL · QUIT (EXIT)
+//   EXPORT (EXP)         açık çizimi değiştirmeden başka biçimde yaz · SAVEALL · QUIT (EXIT)
 //   FILEDIA, SAVEFORMAT, DWGSAVENOTICE, DBMOD, DWGTITLED, DWGPREFIX, SAVENAME sistem değişkenleri
 // Pencere kapatma: ana süreç "Kaydet" yanıtında 'save-close' olayı gönderir; kayıt başarılıysa pencere kapatılır.
 import { registerCommand, registerAction, registerSysvar, registerInit, getHost, registry } from '../ext-api.js';
@@ -20,7 +20,7 @@ const NOFILE = () => t('Bu ortamda dosya işlemi yok.');
 // ---------------------------------------------------------------- sistem değişkenleri
 registerSysvar('FILEDIA', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: t('Dosya komutları pencere açar (1); 0: ad ve biçim komut satırından sorulur') });
 registerSysvar('SAVEFORMAT', { type: 'string', init: 'DXF2004', scope: 'registry', normalize: normSaveFormat, onChange: () => H()?.app?.fileOps?.refreshTitle?.(),
-  desc: t('Yeni çizimlerin varsayılan kayıt biçimi: DXF2004, DXFR12 ya da VCAD') });
+  desc: t('Yeni çizimlerin varsayılan kayıt biçimi: DXF2018, DXF2013, DXF2010, DXF2007, DXF2004, DXFR12 ya da VCAD') });
 registerSysvar('DWGSAVENOTICE', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: t('DWG çizimin ilk kaydında DXF kopyası yazılacağını açıkla (1 açık)') });
 const docOf = (c) => H()?.modelDoc || c?.doc;
 registerSysvar('DBMOD', { type: 'int', readOnly: true, desc: t('Çizim son kayıttan beri değişti mi (0: hayır)'), get: (c) => (docOf(c)?.dirty ? 1 : 0) });
@@ -84,7 +84,7 @@ async function saveAsScript(fmt, file) {
   if (!sv) { msg(NOFILE(), true); return false; }
   const kw = String(fmt ?? '').trim() ? matchKeyword(String(fmt), FORMATS.map((f) => f.kw)) : null;
   const id = kw ? kw.id : String(fmt ?? '').trim() ? null : sv.target().fmt;
-  if (!id || formatOf(id).ext === 'dwg') { msg(t('SAVEAS: bu biçim betikten yazılamaz: {fmt}. Kullanılabilenler: 2004, R12, VCAD', { fmt }), true); return false; }
+  if (!id || formatOf(id).ext === 'dwg') { msg(t('SAVEAS: bu biçim betikten yazılamaz: {fmt}. Kullanılabilenler: {list}', { fmt, list: FORMATS.filter((f) => f.ext !== 'dwg').map((f) => f.kw.key).join(', ') }), true); return false; }
   const r = await sv.resolveTyped(file, id);
   if (!r) { msg(t('Dosya adı geçersiz.'), true); return false; }
   if (!(await registry.lispOpenAllowed({ kind: 'save', name: r.name, path: r.path }))) { msg(t('Kaydetme reddedildi.'), true); return false; }
@@ -92,7 +92,7 @@ async function saveAsScript(fmt, file) {
   return sv.save({ saveAs: true, format: id, path: r.path, name: r.name, quiet: true });
 }
 
-// ---------------------------------------------------------------- EXPORT, SAVEALL, QNEW, QUIT
+// ---------------------------------------------------------------- EXPORT, SAVEALL, QUIT
 registerCommand(['EXPORT', 'DISAAKTAR', 'DIŞAAKTAR', 'DİŞAAKTAR'], 'export');
 registerAction('export', (ed, app) => exportDialog(ed, appOf(app)));
 /** EXPORT listesi: [{label, run}] — çizimin adı ve kayıt durumu değişmez */
@@ -125,7 +125,6 @@ async function exportDialog(ed, app) {
   if (i != null && items[i]) await items[i].run();
 }
 
-registerCommand(['QNEW', 'HIZLIYENI', 'HIZLIYENİ'], 'filenew');
 registerCommand(['SAVEALL', 'TUMUNUKAYDET', 'TÜMÜNÜKAYDET'], 'saveall');
 const failed = (err) => { console.error(err); msg(String(err?.message || err), true); };
 registerAction('saveall', (ed, app) => {
@@ -152,6 +151,11 @@ registerInit((host) => {
   host.app.saveAsScript = saveAsScript;
   const D = desktop();
   D?.onExternalChange?.(async (ev) => {
+    if (ev?.kind === 'discard-close') { // "Kaydetmeden çık": vazgeçilen çizimin kurtarma kaydı silinir, pencere kapanır (gecikirse ana süreç kapatır)
+      try { await registry.fileTabs?.discardActive(); } catch (err) { console.warn('Kurtarma kaydı silinemedi', err); }
+      await D.call('savesafe', 'closeWindow').catch(() => {});
+      return;
+    }
     if (ev?.kind !== 'save-close') return;
     const dlg = document.getElementById('dlg');
     if (dlg?.open) { msg(t('Açık pencereyi kapatıp yeniden deneyin; çizim kaydedilmedi.'), true); return; }

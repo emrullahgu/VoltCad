@@ -9,6 +9,8 @@
 //
 // İşlevler yerleşimi yerinde değiştirir; kalıcılık ve çizim src/ui/dock/manager.js'tedir.
 
+import { normAlpha } from './alpha.js';
+
 export const LAYOUT_VERSION = 1;
 export const ZONES = Object.freeze(['left', 'right', 'top', 'bottom']);
 export const MODES = Object.freeze(['pin', 'auto', 'min']);
@@ -39,7 +41,7 @@ const mkStack = (L, tabs, extra = {}) => ({ id: newStackId(L), tabs: [...tabs], 
 export function defaultLayout({ rtl = false } = {}) {
   const L = {
     v: LAYOUT_VERSION, zones: emptyZones(), floats: [], home: [HOME_ID], last: {}, noDock: [],
-    pins: [...DEFAULT_PINS], railLabels: true, selProps: true, closedGroups: [],
+    pins: [...DEFAULT_PINS], railLabels: true, selProps: true, closedGroups: [], alpha: {}, alphaOff: false,
   };
   const z = rtl ? 'left' : 'right';
   L.zones[z].size = DEFAULT_SIZE.right;
@@ -107,6 +109,8 @@ export function normalizeLayout(raw, { known = null, rtl = false } = {}) {
   L.railLabels = raw.railLabels !== false;
   L.selProps = raw.selProps !== false;
   L.closedGroups = strs(raw.closedGroups);
+  L.alpha = normAlpha(raw.alpha, ok);
+  L.alphaOff = raw.alphaOff === true;
   return L;
 }
 function normRect(r) {

@@ -64,15 +64,15 @@ Bir komut çalışırken `'` önekli komut yazılabilir. Dış komut askıya al�
 | Komut | Takma ad | Ne yapar |
 |---|---|---|
 | LAYER, KATMAN | `LA` | Katman panelini açar. |
-| -LAYER, -KATMAN | `-LA` | Komut satırı: `[?/Yap/Geçerli/yeNi/Ad değiştir/aÇ/Kapat/rEnk/çİzgi tipi/Hat kalınlığı/Şeffaflık/Baskı/Dondur/çÖz/KİLitle/Kilidi Kaldır]`. AutoCAD harfleri (M, S, N, R, ON, OFF, C, L, LW, TR, P, F, T, LO, U) de çalışır. Katman adlarında `*` ve `?` jokeri, virgülle birden çok ad. Ad istemlerinde Boşluk adın parçasıdır (Enter gönderir). Enter komutu bitirir. |
+| -LAYER, -KATMAN | `-LA` | Komut satırı: `[?/Yap/Geçerli/yeNi/Ad değiştir/aÇ/Kapat/rEnk/çİzgi tipi/Hat kalınlığı/Şeffaflık/Baskı/Dondur/çÖz/KİLitle/Kilidi Kaldır/MALzeme/DURum/AÇIKlama/UZlaştır]`. AutoCAD harfleri (M, S, N, R, ON, OFF, C, L, LW, TR, P, F, T, LO, U) de çalışır. Katman adlarında `*` ve `?` jokeri, virgülle birden çok ad. Ad istemlerinde Boşluk adın parçasıdır (Enter gönderir). Enter komutu bitirir. |
 | PROPERTIES | `PR`, `CH`, `MO`, `PROPS` | Özellikler paletini açar (Ctrl+1; ayrıntı [ozellikler](ozellikler.md)). |
 | ADCENTER | `ADC`, `DC` | Tasarım Merkezi'ni açar. |
 | ZOOM | `Z` | Seçenekli istem, Önceki yığını, gerçek zamanlı (bkz. [komut satırı](komutsatiri.md)). |
 | -PAN | `-P` | Baz noktası ya da yer değiştirme, ikinci nokta. Enter: ilk nokta yer değiştirmedir. |
 | OPEN, NEW, CLOSE | — | Dosya aç, yeni çizim, çizimi kapat. Kaydedilmemiş değişiklik varsa bir kez Kaydet / Kaydetme / Vazgeç sorulur (OPEN'da dosya seçildikten sonra). |
 | QSAVE, SAVE, SAVEAS | — | QSAVE kayıtlı yola yazar (Ctrl+S). SAVE ve SAVEAS AutoCAD'deki gibi farklı kaydet sorar. Ayrıntı ve biçimler: [kayıt akışı](kayit-akisi.md). |
-| UNITS, BİRİMLER | `UN` | Birim diyaloğu (ekleme ölçeği birimi). |
-| -UNITS | `-UN` | Komut satırı: `[Birimsiz/İnç/Fit/Milimetre/Santimetre/meTre/Kilometre]`. |
+| UNITS, BİRİMLER | `UN` | Çizim birimleri: uzunluk ve açı biçimi, duyarlık, 0 yönü, ekleme birimi. Bkz. [birimler.md](birimler.md). |
+| -UNITS | `-UN` | Komut satırı sürümü (AutoCAD istem sırası); ilk istemde `[Birimsiz/İnç/Fit/Milimetre/Santimetre/meTre/Kilometre]` ekleme birimini seçip bitirir. |
 | CAL, HESAPLA | — | Komut satırı hesaplayıcısı. |
 | QUICKCALC | `QC` | Hesap penceresi. Şeffaf açılınca "Komuta uygula" sonucu dış komuta verir. |
 | REDRAW, REDRAWALL | `R`, `RA` | Ekranı yeniden çizer. |
@@ -97,7 +97,10 @@ Sayılar (`1.5`), `+ - * / ^`, parantez, noktalar `[x,y]` ya da `[x,y,z]`. Nokta
 ## Sınırlar
 
 - acad.pgp dış komut satırları (işletim sistemi programı çalıştırma) desteklenmez; yalnız okunup yok sayılır.
-- UNITS diyaloğunda yalnız ekleme birimi değişir. Uzunluk/açı türü ve duyarlığı ayrı değişken olarak henüz yok.
-- NEW şablon seçmez; boş bir mm çizimi açar. CLOSE tek belgeyi kapatır (VoltCAD tek belge düzenler).
+- NEW şablon seçmez; boş bir mm çizimi açar. CLOSE etkin sekmedeki çizimi kapatır ([dosya-sekmeleri.md](dosya-sekmeleri.md)).
 - Şeffaf komut sırasında PAN ve ZOOM dışındaki fare sürükleme işlemleri dış komutun önizlemesini göstermez.
-- -LAYER'da `stAte`, `Description`, `rEconcile` ve `MATerial` seçenekleri yok.
+- -LAYER seçeneklerinde Türkçe kısaltma önce gelir: Türkçe arayüzde `D` Dondur, `A` Ad değiştir, `E` rEnk demektir. AutoCAD'in Description, stAte ve rEconcile harfleri için `_D`, `_A`, `_E` yazın.
+- `MATerial` VoltCAD render malzemesini katman kuralı olarak atar (MALZEME); DXF'teki AutoCAD malzeme nesnesine yazılmaz.
+- `Description` .vcad'e ve DXF'e (AutoCAD'in kullandığı `AcAecLayerStandard` verisi) yazılır, katman paletinde sütun olarak görünür. DWG'den okunmaz; DWG kaynağındaki veri kaydederken korunur.
+- `rEconcile` LAYEREVAL 1 ya da 2 iken çalışır. Taban, LAYEREVAL açıldığı andaki katmanlardır ve yalnız .vcad'de saklanır; yeni katman bildirimi (LAYERNOTIFY) yok.
+- `stAte` alt seçenekleri: `?`, Save, Restore, Name, Delete. Edit, Import ve EXport için LAYERSTATE kutusunu kullanın.

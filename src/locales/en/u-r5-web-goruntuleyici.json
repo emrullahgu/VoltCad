@@ -1,0 +1,50 @@
+{
+  "PDF sayfası boş ya da içindeki resim çözülemedi": "The PDF page is empty or its image could not be decoded",
+  "{name} açıldı — bellek sınırı nedeniyle {n} taranmış sayfa gösterilmedi; sayfaları azar azar açın": {
+    "one": "{name} opened — {n} scanned page was not shown because of the memory limit; open fewer pages at a time",
+    "other": "{name} opened — {n} scanned pages were not shown because of the memory limit; open fewer pages at a time"
+  },
+  "{name} açıldı — sayfa {page}, taranmış PDF resim olarak gösteriliyor (nesne yakalama ve katman yok)": "{name} opened — page {page}, scanned PDF shown as an image (no object snap or layers)",
+  "PDF parola korumalı: {name}. Parolasız bir kopyasını açın.": "The PDF is password protected: {name}. Open a copy without a password.",
+  "Dosya boş": "The file is empty",
+  "Önceki dosyanın açılması sürüyor. Bitince tekrar deneyin.": "The previous file is still opening. Try again when it finishes.",
+  "Bu PDF açılırken bellek yetersiz kalabilir ve sekme kapanabilir.": "Opening this PDF may exhaust available memory and close the tab.",
+  "Bu çizim açılırken bellek yetersiz kalabilir ve sekme kapanabilir.": "Opening this drawing may exhaust available memory and close the tab.",
+  "Bellek sınırı nedeniyle en fazla {n} sayfa seçin.": "Select up to {n} pages to stay within the memory limit.",
+  "PDF nesne sınırı aşıldı. Daha az sayfa seçin.": "The PDF entity limit was exceeded. Select fewer pages.",
+  "{name} açıldı — sayfa resimleri gösterilemedi.": "{name} opened — page images could not be displayed.",
+  "Bellek sınırı nedeniyle paftaları tek tek yazdırın.": "Print layouts one at a time to stay within the memory limit.",
+  "Yazdırma başlatılamadı.": "Could not start printing.",
+  "Tarayıcının yazdırma penceresini aç": "Open the browser print dialog",
+  "Model görünümünü veya açık paftayı yazdır": "Print the model view or current layout",
+  "Bütün paftaları yazdır": "Print all layouts",
+  "DWG ve DXF açma": "Open DWG and DXF",
+  "PDF açma": "Open PDF",
+  "Yeni sürüm hazır. Yenileyince açık çizimi tekrar seçmeniz gerekecek.": "A new version is ready. Select the drawing again after reloading.",
+  "Yeni sürüm etkinleşti. Yenileyince açık çizimi tekrar seçmeniz gerekecek.": "The new version is active. Select the drawing again after reloading.",
+  "Tarayıcı görünüm tercihlerinizi ve çevrimdışı kullanım için uygulama dosyalarını bu cihazda tutabilir. Tarayıcı verilerini silerek bunları kaldırabilirsiniz.": "Your browser may store display preferences and offline application files on this device. Clear browser data to remove them.",
+  "Çizimdeki {n} resim gösterilemedi; çıktıda yeri boş olabilir.": {
+    "one": "{n} image in the drawing could not be displayed; its place may be blank in the output.",
+    "other": "{n} images in the drawing could not be displayed; their places may be blank in the output."
+  },
+  "PDF parola korumalı": "The PDF is password protected",
+  "Parola yanlış. Tekrar deneyin.": "Wrong password. Try again.",
+  "{name} açıldı — dosya hasarlı, bazı öğeler eksik olabilir.": "{name} opened — the file is damaged, some items may be missing.",
+  "Paylaşılan dosya açılamadı: DWG, DXF ya da PDF bekleniyordu": "The shared file could not be opened: DWG, DXF or PDF was expected",
+  "PDF ölçeği": "PDF scale",
+  "PDF ölçeği 1:{n}. Ölçümler gerçek boyuttadır (mm).": "PDF scale 1:{n}. Measurements are in real size (mm).",
+  "PDF kâğıt boyutunda açılır. Gerçek uzunluk ölçmek için paftada yazan ölçeği girin.": "The PDF opens at paper size. To measure real lengths, enter the scale printed on the sheet.",
+  "Ölçek 1:N": "Scale 1:N",
+  "Ölçek yazmıyorsa: son ölçtüğünüz {d} mm gerçekte ne kadar?": "If no scale is printed: how long is your last measurement of {d} mm in reality?",
+  "Ölçek yazmıyorsa: önce boyunu bildiğiniz bir çizgiyi Ölç ile ölçün, sonra bu pencereyi yeniden açın.": "If no scale is printed: first use Measure on a line whose length you know, then open this window again.",
+  "Geçerli bir sayı yazın (örn. 50 ya da 12,5).": "Enter a valid number (e.g. 50 or 12.5).",
+  "Ölçek uygulanamadı: {message}": "The scale could not be applied: {message}",
+  "PDF açıkken: çizimi 1:N ölçeğine getirir; ölçümler gerçek uzunluğu verir": "With a PDF open: sets the drawing to scale 1:N, so measurements give real lengths",
+  "{name} açıldı — nesne sayısı sınırı aştığı için resim olarak gösteriliyor (nesne yakalama ve katman yok)": "{name} opened — it exceeds the object limit, so it is shown as an image (no object snap or layers)",
+  "Dosya yarım: sonu eksik (EOF kaydı yok). İndirme ya da kopyalama tamamlanmamış olabilir; çizimin bir bölümü eksik. Dosyayı yeniden edinin ve bu kopyayı özgün dosyanın üzerine kaydetmeyin.": "The file is incomplete: its end is missing (no EOF record). The download or copy may not have finished, and part of the drawing is missing. Get the file again, and do not save this copy over the original.",
+  "{name} açıldı — sayfa {page}, {n} nesne. Sayfadaki resimler gösterilmiyor.": {
+    "one": "{name} opened — page {page}, {n} object. Images on the page are not shown.",
+    "other": "{name} opened — page {page}, {n} objects. Images on the page are not shown."
+  },
+  "Dosya için bellek yetmedi ya da dosya bozuk. Diğer sekmeleri kapatıp yeniden deneyin.": "Not enough memory for this file, or the file is corrupt. Close other tabs and try again."
+}

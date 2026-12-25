@@ -7,6 +7,7 @@ import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHyg
 import { activeStandard } from './standards.js';
 import { lastId } from '../selectobj.js'; // Ü3.2
 import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerAction('overkilldlg', (ed) => overkillDialog(ed)); // editor.js kancası
@@ -28,7 +29,7 @@ export const hygienePrefs = () => normalizeHygieneOptions(loadPref(HY_KEY, HYGIE
 
 // ---------------- Yardımcılar ----------------
 const msg = (s, err = false) => { const H = getHost(); if (H?.app?.message) H.app.message(s, err); else H?.toast?.(s, err); };
-const stamp = () => new Date().toISOString().slice(0, 10);
+const stamp = () => todayIso();
 const baseName = (doc) => String(doc?.name || 'cizim').replace(/\.[^.]+$/, '');
 const fmtN = (v) => (Number(v) || 0).toLocaleString(numLocale());
 function stdIgnored(doc) { try { return extData('standards', {})?.ignored?.[String(doc?.name || '')] || []; } catch { return []; } }
@@ -81,7 +82,7 @@ async function overkillDialog(ed) {
       h('div', { style: 'margin-left:20px' }, box('ignoreWidths', t('Polyline parça genişliklerini yok say')), box('noBreak', t('Polyline\'ları bölme (polyline\'lar değişmez)'))),
       box('overlap', t('Kısmen örtüşen eş doğrultulu nesneleri birleştir')),
       box('endToEnd', t('Uç uca eklenmiş eş doğrultulu nesneleri birleştir')),
-      inPaper ? null : box('blocks', t('Blok tanımlarının içini de temizle (blokları değiştirir)'), t('Varsayılan kapalı: blok tanımlarına dokunulmaz')),
+      inPaper ? '' : box('blocks', t('Blok tanımlarının içini de temizle (blokları değiştirir)'), t('Varsayılan kapalı: blok tanımlarına dokunulmaz')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', onclick: go }, t('Tamam'))));
@@ -219,7 +220,7 @@ async function hygieneDialog(ed) {
           : h('p', { class: 'muted' }, t('Ne yapılacağını görmek için "Önizle"ye basın (çizim değişmez).'));
         const ok = o.overkillOpts;
         f.replaceChildren(
-          h('h2', {}, 'Proje hijyeni (HIJYEN / CLEANUP)'),
+          h('h2', {}, t('Proje hijyeni (HIJYEN / CLEANUP)')),
           h('p', { class: 'muted' }, tn('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', doc.items.size, { name: doc.name, size: fmtN(doc.items.size) })),
           h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 24px' },
             h('div', {},
@@ -228,7 +229,7 @@ async function hygieneDialog(ed) {
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[1].label)), box(o, 'degenerate', t('Sıfır uzunluklu / bozuk geometriyi sil')), box(o, 'emptyText', t('Boş yazıları sil')),
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[2].label)), box(o, 'overkill', t('OVERKILL çalıştır')),
               h('div', { style: 'margin-left:20px' },
-                h('label', { class: 'chk' }, 'Tolerans ', numIn(ok, 'tol')),
+                h('label', { class: 'chk' }, t('Tolerans') + ' ', numIn(ok, 'tol')),
                 box(ok, 'plines', t('Polyline parçalarını iyileştir')), box(ok, 'overlap', t('Örtüşenleri birleştir')), box(ok, 'endToEnd', t('Uç uca olanları birleştir')),
                 box(ok, 'ignoreWidths', t('Parça genişliklerini yok say')),
                 h('div', { class: 'chk', style: 'flex-wrap:wrap' }, t('Yok say: '), ...IGNORE_PROPS.map((p) => h('label', { style: 'margin-right:6px' }, h('input', { type: 'checkbox', checked: ok.ignore.includes(p.key), onchange: (e) => { ok.ignore = e.target.checked ? [...new Set([...ok.ignore, p.key])] : ok.ignore.filter((k) => k !== p.key); res = null; render(); } }), ' ', p.label.toLowerCase()))),
@@ -243,7 +244,7 @@ async function hygieneDialog(ed) {
               hasStd ? box(o, 'standards', t('Bağlı CAD standardına göre katmanları düzelt (CHECKSTANDARDS önerileri)')) : h('p', { class: 'muted' }, t('Bağlı standart yok (STANDARDS).')))),
           h('h3', { style: 'margin:10px 0 4px' }, t('Önizleme raporu')),
           table,
-          res?.report.locked ? h('p', { class: 'muted' }, `Kilitli katmanlardaki ${fmtN(res.report.locked)} nesneye dokunulmaz.`) : null,
+          res?.report.locked ? h('p', { class: 'muted' }, `Kilitli katmanlardaki ${fmtN(res.report.locked)} nesneye dokunulmaz.`) : '',
           h('div', { class: 'actions' },
             h('button', { class: 'btn', type: 'button', onclick: preview }, t('Önizle')),
             h('button', { class: 'btn', type: 'button', disabled: !res, onclick: () => res && H.saveBlob(`${baseName(doc)}_hijyen_${stamp()}.csv`, hygieneCsv(res.report, { drawing: doc.name }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV rapor')),

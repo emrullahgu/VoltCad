@@ -9,6 +9,7 @@
 // Göç fonksiyonu nesneyi yerinde günceller (ya da yenisini döner); sürüm numarasını zincir kendisi yazar.
 // Zincir her açılışta eskiden yeniye adım adım çalışır: v1 → v2 → v3 …
 import { newUid, validUid, uniqueUids } from './uid.js';
+import { normalizeHatchEdges } from './normalize.js';
 import { t } from './i18n.js';
 
 export const VCAD_FORMAT = 'voltcad';
@@ -50,7 +51,7 @@ export function migrateVcad(o, info = null) {
   if (!o || typeof o !== 'object' || Array.isArray(o) || o.format !== VCAD_FORMAT) throw new Error(t('VoltCAD proje dosyası değil'));
   const from = vcadVersionOf(o);
   if (!Number.isInteger(from) || from < 1) throw new Error(t('Geçersiz .vcad sürümü: {v}', { v: String(o.version) }));
-  if (from > VCAD_VERSION) throw new Error(t('Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir', { from, max: VCAD_VERSION }));
+  if (from > VCAD_VERSION) throw Object.assign(new Error(t('Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir', { from, max: VCAD_VERSION })), { code: 'newer' });
   let v = from;
   const rep = { assigned: 0, duplicates: 0 };
   while (v < VCAD_VERSION) {
@@ -62,6 +63,7 @@ export function migrateVcad(o, info = null) {
   }
   // güncel sürümde de değişmez denetlenir (elle düzenlenmiş / bozuk dosya: eksik ya da yinelenen UID onarılır)
   repairUids(o, rep);
+  for (const l of [o.entities, ...list(o.layouts).map((x) => x?.entities), ...list(o.blocks).map((x) => x?.entities)]) for (const e of list(l)) if (e?.type === 'HATCH') normalizeHatchEdges(e); // eski sürümde ham okunmuş kenarlar
   if (info && typeof info === 'object') Object.assign(info, { from, to: VCAD_VERSION, migrated: from !== VCAD_VERSION, ...rep });
   return o;
 }

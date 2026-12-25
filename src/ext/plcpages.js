@@ -246,7 +246,7 @@ async function reconcileDialog() {
   const ok = await sized(H, '900px', (f, resolve, close) => {
     const rows = pre.diffs.flatMap((d) => Object.entries(d.fields).map(([k, [a, b]]) => h('tr', {},
       h('td', {}, String(d.line)), h('td', {}, d.label), h('td', {}, d.address || ''), h('td', {}, d.kind === 'add' ? t('yeni') : d.kind === 'del' ? t('boşalt') : t('değiş')),
-      h('td', {}, label(k)), h('td', { style: 'color:#e57373' }, fmtV(k, a)), h('td', { style: 'color:#81c784' }, fmtV(k, b)))));
+      h('td', {}, label(k)), h('td', { style: 'color:var(--danger)' }, fmtV(k, a)), h('td', { style: 'color:var(--ok)' }, fmtV(k, b)))));
     f.append(h('h2', {}, t('Tablodan geri okuma — {name}', { name: file.name })),
       h('p', {}, t('{matched} satır eşlendi{v} · {n} kanalda fark · {summary}', { matched: pre.matched, v: pre.byAddress ? t(' ({byAddress} satır kimliksiz, adresle)', { byAddress: pre.byAddress }) : '', n: pre.diffs.length, summary: describeSummary(pre.dry.summary) })),
       h('p', { class: 'muted' }, t('Üretilmiş PLC sayfalarında {texts} metin güncellenecek (belge işlemleri doğrulandı){v}', { texts: pre.pages.texts, v: pre.pages.stale.length ? t(' · yeniden üretilmesi gereken sayfalar: {stale}', { stale: pre.pages.stale.join(', ') }) : '' })),

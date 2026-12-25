@@ -20,6 +20,7 @@ import { findByUid } from '../uid.js';
 import { newId, itemAmount, keepIdentity } from './contract.js';
 import { unitFactor, unitLabel } from '../prices.js';
 import { t } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 
@@ -111,7 +112,7 @@ export function normalizePeriods(list) {
 }
 
 /** Yeni dönem (bir sonraki numara) */
-export function newPeriod(periods = [], date = new Date().toISOString().slice(0, 10)) {
+export function newPeriod(periods = [], date = todayIso()) {
   const no = periods.reduce((m, p) => Math.max(m, p.no || 0), 0) + 1;
   const prev = periods.find((p) => p.no === no - 1);
   return normalizePeriod({ id: newId('D'), no, date, start: prev?.date || '', title: t('{no} No\'lu hak ediş', { no }) });
@@ -199,7 +200,7 @@ export function measureEntities(doc, ents, mode = 'length') {
   for (const e of ents || []) {
     if (!e) continue;
     if (mode === 'count') { const w = e.type === 'INSERT' ? Math.max(1, e.columnCount | 0 || 1) * Math.max(1, e.rowCount | 0 || 1) : 1; v += w; n++; continue; }
-    const x = mode === 'area' ? entArea(e) : entLength(e);
+    const x = mode === 'area' ? (e.type === 'HATCH' ? null : entArea(e)) : entLength(e); // tarama, sınır nesnesiyle iki kez sayılmasın
     if (x == null || !(x > 0)) { skipped++; continue; }
     v += mode === 'area' ? x * um * um : x * um; n++;
   }

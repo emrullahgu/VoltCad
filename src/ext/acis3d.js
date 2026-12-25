@@ -37,7 +37,7 @@ registerView3DAddon((viewer) => ({
 // ---------------------------------------------------------------- plan görünüşü
 const PLAN_TYPES = [...ACIS_TYPES].filter((tv) => tv !== 'REGION');
 for (const tv of PLAN_TYPES) registerEntityTess(tv, (e, api) => { planTess(e, api); });
-registerEntityTess('POLYLINE', (e, api) => { planTess(e, api); });
+for (const tv of ['POLYLINE', 'MESH']) registerEntityTess(tv, (e, api) => { planTess(e, api); });
 /** Yerel REGION çizimini (src/ext/region.js) koruyarak ACIS REGION'larını ekler (yükleme sırasından bağımsız) */
 function wrapRegionTess() {
   const T = registry.entityTess;
@@ -86,7 +86,7 @@ function showReport() {
   const cols = ['where', 'type', 'handle', 'layer', 'format', 'faces', 'drawn', 'unsupported', 'unsupportedKinds', 'failed', 'approxEdges', 'tris', 'status'];
   const lab = Object.fromEntries(FIELDS.map((f) => [f.key, f.label]));
   H.openDlg((f, resolve, close) => {
-    const td = (x, bad) => h('td', { style: `padding:2px 5px;white-space:nowrap${bad ? ';color:#e0a030' : ''}` }, String(x ?? ''));
+    const td = (x, bad) => h('td', { style: `padding:2px 5px;white-space:nowrap${bad ? ';color:var(--warn)' : ''}` }, String(x ?? ''));
     const table = h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' },
       h('thead', {}, h('tr', {}, ...cols.map((c) => h('th', { style: 'text-align:left;padding:2px 5px' }, lab[c])))),
       h('tbody', {}, ...rows.map((r) => h('tr', {}, ...cols.map((c) => td(r[c], (c === 'unsupported' || c === 'failed') && r[c] > 0))))));

@@ -10,6 +10,8 @@
 //   FHL = Σ(Ih/I1)²h² / Σ(Ih/I1)²  (h = 1…50);  Imax(pu) = √(PLL-R(pu) / (1 + FHL·PEC-R(pu)))
 import { harmFindings, reportFinding } from './rules/calcfind.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { pctOut } from './i18nout.js';
+import { csvRow, csvDec } from './csvout.js';
 
 // analyze() iletileri (errors / warnings, yük ve kablo devresi adları) hem diyalogda hem PDF raporunda gösterilir:
 // N_ ile işaretlenir, tl() o anki dilde çevirir — varsayılan arayüz dili (t, sayılar fmtUI); harmonicsReport
@@ -52,6 +54,9 @@ export function ieee519Voltage(UnV) {
   if (!(U > 0)) return null;
   return IEEE519_VOLTAGE.find((r) => U <= r.maxV) || null;
 }
+
+/** Gerilim sınıfı etiketi: "1,0" istenen dilin sayı biçiminde (varsayılan arayüz dili) */
+export const voltLabel = (row, code = undefined) => row.label.replace('1,0', (1).toLocaleString(numLocale(code), { minimumFractionDigits: 1 }));
 
 /** Tablo 2 — akım bozulma sınırları, 120 V – 69 kV (% IL). Harmonik aralıkları: 2≤h<11, 11≤h<17, 17≤h<23, 23≤h<35, 35≤h≤50 */
 export const IEEE519_BANDS = [[2, 11], [11, 17], [17, 23], [23, 35], [35, 51]];
@@ -115,23 +120,47 @@ export function loadFundamental(L, Un) {
   return I > 0 ? I : NaN;
 }
 
+/** Boş alan "girilmedi" demektir; dolu ama okunamayan ya da aralık dışı değer sessizce varsayılana çevrilmez */
+const blank = (v) => v == null || (typeof v === 'string' && v.trim() === '');
+const badField = (v, ok) => { if (blank(v)) return false; const x = num(v); return !(Number.isFinite(x) && ok(x)); };
+const nonNeg = (x) => x >= 0, positive = (x) => x > 0;
+/** İsteğe bağlı ağ / trafo alanlarının girdi hataları (ileti dizisi) */
+export function fieldErrors(st) {
+  const out = [];
+  const chk = (key, field) => { if (badField(st?.[key], nonNeg)) out.push(tl(N_('{field}: okunamayan ya da negatif değer ("{v}")'), { field, v: String(st[key]) })); };
+  if (st?.src !== 'sk') chk('SkQ', 'S"kQ [MVA]');
+  chk('RX', 'R/X'); chk('Qc', 'Qc [kVAr]'); chk('p', 'p [%]'); chk('PECR', 'PEC-R');
+  // sıfırın anlamı olmayan alanlar: 0 da sessizce 50 Hz / I1 / 1 + PEC-R sayılmaz
+  for (const [key, field] of [['IL', 'IL [A]'], ['f', 'f [Hz]'], ['PLLR', 'PLL-R']]) if (badField(st?.[key], positive)) out.push(tl(N_('{field}: 0\'dan büyük bir sayı olmalı (girilen "{v}")'), { field, v: String(st[key]) }));
+  return out;
+}
+
 /**
  * Yüklerin harmonik akımlarını toplar.
  * Temel bileşen: fazör toplamı Σ n·I1·(cosφ − j·sinφ) (cosφ girilmezse 1 → aritmetik toplam).
  * Harmonikler: 'arith' → Σ n·Ih (faz açıları aynı: en kötü durum); 'iec' → (Σ n·Ih^α)^(1/α).
  */
 export function aggregate(loads, Un, law = 'arith') {
-  const errors = [], parts = [];
+  const errors = [], parts = [], names = [];
   let re = 0, im = 0;
   (loads || []).forEach((L, i) => {
     const name = String(L?.name || tl(N_('Yük {n}'), { n: i + 1 }));
+    names.push(name);
     const I1 = loadFundamental(L, Un);
     if (!(I1 > 0)) { errors.push(tl(N_('{name}: {field} > 0 girilmeli'), { name, field: L?.mode === 'P' ? 'P [kW]' : 'I1 [A]' })); return; }
+    if (badField(L.cos, (x) => x > 0 && x <= 1)) { errors.push(tl(N_('{name}: cos φ 0 ile 1 arasında olmalı (girilen "{v}")'), { name, v: String(L.cos) })); return; }
+    if (badField(L.n, (x) => Math.round(x) >= 1)) { errors.push(tl(N_('{name}: adet en az 1 olmalı (girilen "{v}")'), { name, v: String(L.n) })); return; }
+    if (L.spec !== '6p' && L.spec !== '12p') {
+      const bad = Object.entries(L.pct || {}).filter(([h, v]) => +h >= 2 && +h <= H_MAX && badField(v, nonNeg)).map(([h]) => h);
+      if (bad.length) { errors.push(tl(N_('{name}: h = {list} için okunamayan ya da negatif Ih/I1 değeri'), { name, list: bad.join(', ') })); return; }
+      // boş tablo "harmonik yok" demek değildir; doğrusal yük açıkça yazılan 0 ile bildirilir
+      if (!Object.entries(L.pct || {}).some(([h, v]) => +h >= 2 && +h <= H_MAX && !blank(v))) { errors.push(tl(N_('{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.'), { name })); return; }
+    }
     const nn = Math.round(num(L.n));
     const n = nn >= 1 ? nn : 1;
     const c = num(L.cos), cos = c > 0 && c <= 1 ? c : 1;
     re += n * I1 * cos; im -= n * I1 * Math.sqrt(1 - cos * cos);
-    parts.push({ name, n, I1, cos, spec: loadSpectrum(L), kind: L?.spec || 'table' });
+    parts.push({ i, name, n, I1, cos, spec: loadSpectrum(L), kind: L?.spec || 'table' });
   });
   const Ih = new Array(H_MAX + 1).fill(0);
   for (let h = 2; h <= H_MAX; h++) {
@@ -144,7 +173,7 @@ export function aggregate(loads, Un, law = 'arith') {
       for (const p of parts) { const v = p.spec[h]; if (v > 0) Ih[h] += p.n * p.I1 * v / 100; }
     }
   }
-  return { I1: Math.hypot(re, im), Ih, parts, errors };
+  return { I1: Math.hypot(re, im), Ih, parts, names, errors };
 }
 
 // ---------------- Şebeke empedansı ----------------
@@ -272,7 +301,7 @@ export const DEFAULTS = {
 /** Varsayılanları tamamlar (aynı nesne korunur) */
 export function normalizeState(st) {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in st)) st[k] = structuredClone(v);
-  if (!Array.isArray(st.loads)) st.loads = [];
+  st.loads = Array.isArray(st.loads) ? (st.loads.every((L) => L && typeof L === 'object') ? st.loads : st.loads.filter((L) => L && typeof L === 'object')) : [];
   for (const L of st.loads) { L.pct = L.pct && typeof L.pct === 'object' ? L.pct : {}; if (!L.spec) L.spec = 'table'; if (!L.mode) L.mode = 'I'; }
   return st;
 }
@@ -286,6 +315,7 @@ export function analyze(st) {
   const fv = num(st?.f), f = fv > 0 ? fv : 50;
   const cap = net.error ? null : capacitorBank(st, Un);
   if (cap?.error) errors.push(cap.error);
+  errors.push(...fieldErrors(st));
   const loads = st?.loads || [];
   if (!loads.length) errors.push(tl(N_('En az bir yük girilmeli')));
   const law = st?.sum === 'iec' ? 'iec' : 'arith';
@@ -422,24 +452,28 @@ export function harmonicProfile(spec, I1 = NaN) {
 }
 
 /**
- * Proje harmonik durumundan (extData('harmonics')) profiller: bara toplamı ve her yük. Hesap yapılamazsa boş dizi.
+ * Proje harmonik durumundan (extData('harmonics')) profiller: bara toplamı ve her yük. Eksik bir satır ya da ağ verisi yalnız
+ * bara toplamını düşürür: geçerli satırların profili yine verilir, eksik satır {key, label, THDi: null, incomplete: true} olur.
  * Biçim: [{key: 'bus' | 'load:<i>', label, I1, Irms, THDi, THDi3n, TDD?, IN, K, lossFactor, spectrum}]
  */
 export function projectHarmonicProfiles(st) {
   if (!st || typeof st !== 'object') return [];
   const s = normalizeState(structuredClone(st));
   const r = analyze(s);
-  if (!r.ok) return [];
+  if (!r.ok) {
+    const Un = num(s.Un), agg = aggregate(s.loads, Un > 0 ? Un : NaN);
+    return agg.names.map((label, i) => { const p = agg.parts.find((x) => x.i === i); return p ? loadProfile(p) : { key: `load:${i}`, label, THDi: null, THDi3n: null, incomplete: true }; });
+  }
   const busSpec = {};
   for (const x of r.rows) if (x.I > 0) busSpec[x.h] = x.pctI1;
   const bus = harmonicProfile(busSpec, r.I1);
   const out = [{ key: 'bus', label: t('Bara (PCC) toplamı'), I1: r.I1, Irms: r.Irms, THDi: r.THDi, THDi3n: bus.THDi3n, TDD: r.TDD, IN: r.neutral.IN,
     K: r.tr.FHL, lossFactor: bus.lossFactor, spectrum: busSpec }];
-  r.parts.forEach((p, i) => {
-    const pr = harmonicProfile(p.spec, p.n * p.I1);
-    out.push({ key: `load:${i}`, label: p.name, I1: pr.I1, Irms: pr.Irms, THDi: pr.THDi, THDi3n: pr.THDi3n, IN: pr.IN, K: pr.K, lossFactor: pr.lossFactor, spectrum: { ...p.spec } });
-  });
-  return out;
+  return [...out, ...r.parts.map(loadProfile)];
+}
+function loadProfile(p) {
+  const pr = harmonicProfile(p.spec, p.n * p.I1);
+  return { key: `load:${p.i}`, label: p.name, I1: pr.I1, Irms: pr.Irms, THDi: pr.THDi, THDi3n: pr.THDi3n, IN: pr.IN, K: pr.K, lossFactor: pr.lossFactor, spectrum: { ...p.spec } };
 }
 
 // ---------------- CSV ----------------
@@ -481,10 +515,10 @@ export function parseSpectrumCsv(text) {
 
 /** Sonuç tablosu CSV (; ayırıcı, ondalık virgül) */
 export function resultsCsv(r) {
-  const n = (v, d) => (v == null || !Number.isFinite(v) ? (v === Infinity ? '∞' : '') : v.toFixed(d).replace('.', ','));
-  const out = [tOut('h;f [Hz];Ih [A];Ih/I1 [%];Ih/IL [%];IEEE 519 sınırı [% IL];|Z(h)| [Ω];Büyütme |Z|/|Zs|;Vh [V];Vh/U1 [%];IEEE 519 sınırı [%]')];
-  for (const x of r.rows) out.push([x.h, n(x.h * r.f, 0), n(x.I, 3), n(x.pctI1, 3), n(x.pctIL, 3), n(x.lim, 2), n(x.Z, 6), n(x.amp, 3), n(x.V, 3), n(x.pctV, 3), n(x.vlim, 1)].join(';'));
-  out.push(`THDi [%];${n(r.THDi, 3)}`, `TDD [%];${n(r.TDD, 3)}`, `THDv [%];${n(r.THDv, 3)}`);
+  const n = (v, d) => (v == null || !Number.isFinite(v) ? (v === Infinity ? '∞' : '') : v.toFixed(d).replace('.', csvDec()));
+  const out = [csvRow(tOut('h;f [Hz];Ih [A];Ih/I1 [%];Ih/IL [%];IEEE 519 sınırı [% IL];|Z(h)| [Ω];Büyütme |Z|/|Zs|;Vh [V];Vh/U1 [%];IEEE 519 sınırı [%]').split(';'))];
+  for (const x of r.rows) out.push(csvRow([x.h, n(x.h * r.f, 0), n(x.I, 3), n(x.pctI1, 3), n(x.pctIL, 3), n(x.lim, 2), n(x.Z, 6), n(x.amp, 3), n(x.V, 3), n(x.pctV, 3), n(x.vlim, 1)]));
+  out.push(csvRow(['THDi [%]', n(r.THDi, 3)]), csvRow(['TDD [%]', n(r.TDD, 3)]), csvRow(['THDv [%]', n(r.THDv, 3)]));
   return out.join('\r\n') + '\r\n';
 }
 
@@ -532,7 +566,7 @@ export function spectrumSvg(r, { theme = 'dark', width = 640, height = 260 } = {
   }
   for (const x of bars) {
     const x0 = r2(X(x.h) - bw / 2), y0 = r2(Y(0)), yt = r2(Y(x.pctI1)), hgt = y0 - yt, rr = Math.min(2, bw / 2, hgt);
-    const tip = `h = ${x.h} (${fmtTR(x.h * r.f, 0)} Hz): Ih = ${fmtTR(x.I, 2)} A, %${fmtTR(x.pctI1, 2)} I1, %${fmtTR(x.pctIL, 2)} IL${x.lim != null ? (x.okI ? tOut(', IEEE 519 sınırı %{lim} IL', { lim: fmtTR(x.lim, 2) }) : tOut(', IEEE 519 sınırı %{lim} IL — AŞILDI', { lim: fmtTR(x.lim, 2) })) : ''}`;
+    const tip = `h = ${x.h} (${fmtTR(x.h * r.f, 0)} Hz): Ih = ${fmtTR(x.I, 2)} A, ${pctOut(fmtTR(x.pctI1, 2))} I1, ${pctOut(fmtTR(x.pctIL, 2))} IL${x.lim != null ? (x.okI ? tOut(', IEEE 519 sınırı %{lim} IL', { lim: fmtTR(x.lim, 2) }) : tOut(', IEEE 519 sınırı %{lim} IL — AŞILDI', { lim: fmtTR(x.lim, 2) })) : ''}`;
     o.push(`<path d="M${x0},${y0}V${r2(yt + rr)}Q${x0},${yt} ${r2(x0 + rr)},${yt}H${r2(x0 + bw - rr)}Q${r2(x0 + bw)},${yt} ${r2(x0 + bw)},${r2(yt + rr)}V${y0}Z" fill="${T.series}"><title>${esc(tip)}</title></path>`);
   }
   for (const l of lims) {
@@ -597,7 +631,7 @@ export function impedanceSvg(r, { theme = 'dark', width = 640, height = 260 } = 
   if (r.cap) o.push(`<path d="${path(0)}" fill="none" stroke="${T.series}" stroke-width="2" stroke-linejoin="round"/>`);
   for (const x of r.rows) {
     if (!(x.I > 0)) continue;
-    o.push(`<circle cx="${r2(X(x.h))}" cy="${r2(Y(Number.isFinite(x.Z) ? x.Z : top))}" r="4" fill="${T.series}" stroke="${theme === 'light' ? '#ffffff' : '#1b1f26'}" stroke-width="2"><title>${esc(`h = ${x.h}: |Z| = ${fmtTR(x.Z, 5)} Ω, |Zs| = ${fmtTR(x.Zs, 5)} Ω, Vh = %${fmtTR(x.pctV, 2)}`)}</title></circle>`);
+    o.push(`<circle cx="${r2(X(x.h))}" cy="${r2(Y(Number.isFinite(x.Z) ? x.Z : top))}" r="4" fill="${T.series}" stroke="${theme === 'light' ? '#ffffff' : '#1b1f26'}" stroke-width="2"><title>${esc(`h = ${x.h}: |Z| = ${fmtTR(x.Z, 5)} Ω, |Zs| = ${fmtTR(x.Zs, 5)} Ω, Vh = ${pctOut(fmtTR(x.pctV, 2))}`)}</title></circle>`);
   }
   if (r.res && r.res.hr <= H_MAX) {
     const x = r2(X(r.res.hr));
@@ -684,7 +718,7 @@ export function harmonicEntities(r, { at = [0, 0], th = 2.5, layer = LAYER, titl
   const rowH = th * 1.6;
   const tRows = [cols.map((c) => c[0]), ...bars.map((b) => [b.h, f(b.I, 2), f(b.pctI1, 2), f(b.pctIL, 2), b.lim != null ? f(b.lim, 2) + (b.okI ? '' : ' !') : '—',
     f(b.Z, 5), f(b.pctV, 2) + (b.okV ? '' : ' !'), b.vlim != null ? f(b.vlim, 1) : '—'])];
-  tRows.push(['', `THDi %${f(r.THDi, 2)}`, '', `TDD %${f(r.TDD, 2)}`, '', `THDv %${f(r.THDv, 2)}`, '', '']);
+  tRows.push(['', `THDi ${pctOut(f(r.THDi, 2))}`, '', `TDD ${pctOut(f(r.TDD, 2))}`, '', `THDv ${pctOut(f(r.THDv, 2))}`, '', '']);
   const tTop = ty;
   for (const row of tRows) {
     let cx = tx;
@@ -705,9 +739,9 @@ export function summaryLines(r) {
   const n = r.net;
   const out = [];
   out.push(`Un = ${f(r.Un, 0)} V, Sk = ${f(n.Sk, 2)} MVA (X1 = ${f(n.X1 * 1000, 3)} mΩ, R/X = ${f(n.RX, 3)}), Isc = ${f(n.Isc / 1000, 2)} kA`
-    + (r.cap ? `, Qc = ${f(r.cap.Qc, 1)} kVAr${r.cap.p ? `, p = %${f(r.cap.p * 100, 2)}` : ''}` : ''));
+    + (r.cap ? `, Qc = ${f(r.cap.Qc, 1)} kVAr${r.cap.p ? `, p = ${pctOut(f(r.cap.p * 100, 2))}` : ''}` : ''));
   out.push(`I1 = ${f(r.I1, 1)} A, IL = ${f(r.IL, 1)} A${r.ILassumed ? tOut(' (kabul: IL = I1)') : ''}, Irms = ${f(r.Irms, 1)} A — ${tOut('toplama: {law}', { law: r.law === 'iec' ? 'IEC 61000-3-6 (α)' : tOut('aritmetik') })}`);
-  out.push(`THDi = %${f(r.THDi, 2)}, TDD = %${f(r.TDD, 2)}${r.ieee.cls ? tOut(' (sınır %{lim}, Isc/IL = {ratio} → {cls})', { lim: f(r.ieee.cls.tdd, 1), ratio: f(r.ieee.ratio, 1), cls: r.ieee.cls.label }) : ''}, THDv = %${f(r.THDv, 2)}${r.ieee.vlim ? tOut(' (sınır %{lim})', { lim: f(r.ieee.vlim.thd, 1) }) : ''}`);
+  out.push(`THDi = ${pctOut(f(r.THDi, 2))}, TDD = ${pctOut(f(r.TDD, 2))}${r.ieee.cls ? tOut(' (sınır %{lim}, Isc/IL = {ratio} → {cls})', { lim: f(r.ieee.cls.tdd, 1), ratio: f(r.ieee.ratio, 1), cls: r.ieee.cls.label }) : ''}, THDv = ${pctOut(f(r.THDv, 2))}${r.ieee.vlim ? tOut(' (sınır %{lim})', { lim: f(r.ieee.vlim.thd, 1) }) : ''}`);
   if (r.res) out.push(tOut('Paralel rezonans h_r = {hr} (fr = {fr} Hz)', { hr: f(r.res.hr, 2), fr: f(r.res.fr, 0) }) + (r.res.hs ? tOut(', filtre seri rezonansı h_s = {hs}', { hs: f(r.res.hs, 2) }) : ''));
   out.push(`K = FHL = ${f(r.tr.FHL, 3)}${r.tr.Imax != null && Number.isFinite(r.tr.Imax) ? `, Imax = ${f(r.tr.Imax, 3)} pu (PEC-R = ${f(r.tr.PECR, 3)})` : ''}; ${tOut('nötr IN = {IN} A (IN/Ifaz = {ratio})', { IN: f(r.neutral.IN, 1), ratio: f(r.neutral.ratio, 2) })}`);
   return out;
@@ -803,7 +837,7 @@ export function harmonicsReport(D, st, ctx = {}) {
     line(ie.indIok ? tOut('Bireysel akım harmonikleri: tümü sınır içinde — UYGUN') : tOut('Bireysel akım harmonikleri: {list}. harmonik(ler) sınırı aşıyor — UYGUN DEĞİL', { list: ie.badI.join(', ') }), ie.indIok);
   } else D.para(tOut('IEEE 519 akım sınırları uygulanmadı (gerilim 120 V – 69 kV aralığı dışında).'), 8.5, { color: RC.warn });
   if (ie.vlim) {
-    line(`THDv = √ΣVh²/U1 = ${f(r.THDv, 2)} % ${ie.thdvOk ? '≤' : '>'} ${f(ie.vlim.thd, 1)} % (${tOut('IEEE 519 Tablo 1')}, ${ie.vlim.label}) — ${ie.thdvOk ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}`, ie.thdvOk);
+    line(`THDv = √ΣVh²/U1 = ${f(r.THDv, 2)} % ${ie.thdvOk ? '≤' : '>'} ${f(ie.vlim.thd, 1)} % (${tOut('IEEE 519 Tablo 1')}, ${voltLabel(ie.vlim, getOutLang())}) — ${ie.thdvOk ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}`, ie.thdvOk);
     line(ie.indVok ? tOut('Bireysel gerilim harmonikleri (≤ {lim} %): UYGUN', { lim: f(ie.vlim.ind, 1) }) : tOut('Bireysel gerilim harmonikleri (≤ {lim} %): {list}. harmonik(ler) — UYGUN DEĞİL', { lim: f(ie.vlim.ind, 1), list: ie.badV.join(', ') }), ie.indVok);
   }
   if (r.Un <= 1000) D.para(tOut('Bilgi: EN 50160 AG şebeke gerilim karakteristiği THDv ≤ %8 (bir haftanın 10 dakikalık ortalamalarının %95\'i) — ölçümle değerlendirilir; hesaplanan THDv = %{thdv}.', { thdv: f(r.THDv, 2) }), 8, { color: RC.note });
@@ -823,7 +857,7 @@ export function harmonicsReport(D, st, ctx = {}) {
   if (c) {
     const a = c.e2024, b = c.e2009;
     const aTxt = a ? (a.outOfTable ? tOut('THDi3n = %{x} > %50: Tablo E.52.1 dışı — 523.6.3\'e göre ayrıca değerlendirin', { x: f(a.x, 1) })
-      : `THDi3n = √ΣI3n²/I1 = %${f(a.x, 1)}${a.row ? tOut(' → satır %{row}', { row: a.row }) : ''}: ${tOut('k = {k} (nötr = faz kesiti) → IzB ≥ IL/k = {iz} A; nötr yarı kesit: {half}', { k: f(a.kEq, 2), iz: f(a.IzEq, 1), half: a.kHalf ? `k = ${f(a.kHalf, 2)} → IzB ≥ ${f(a.IzHalf, 1)} A` : tOut('uygulanamaz (NA)') })}`) : '—';
+      : `THDi3n = √ΣI3n²/I1 = ${pctOut(f(a.x, 1))}${a.row ? tOut(' → satır %{row}', { row: a.row }) : ''}: ${tOut('k = {k} (nötr = faz kesiti) → IzB ≥ IL/k = {iz} A; nötr yarı kesit: {half}', { k: f(a.kEq, 2), iz: f(a.IzEq, 1), half: a.kHalf ? `k = ${f(a.kHalf, 2)} → IzB ≥ ${f(a.IzHalf, 1)} A` : tOut('uygulanamaz (NA)') })}`) : '—';
     D.para(tOut('Kablo — {name} (I1 = {i1} A, Irms = {irms} A, IN = {IN} A):', { name: c.name, i1: f(c.I1, 1), irms: f(c.Irms, 1), IN: f(c.IN, 1) }), 8.8, { bold: true, gap: 0.3 });
     D.para(tOut('IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: IL ≤ k·IzB): {txt}.', { txt: aTxt }), 8.5, { indent: 3, gap: 0.3 });
     if (b) D.para(b.basis === 'phase' ? tOut('AMD1 öncesi Ek E tablosu (bilgi): h3 = I3n/Ifaz = %{h3} → faz akımına göre, k = {k} → boyutlandırma akımı {i} A.', { h3: f(b.h3, 1), k: f(b.k, 2), i: f(b.Isize, 1) }) : tOut('AMD1 öncesi Ek E tablosu (bilgi): h3 = I3n/Ifaz = %{h3} → nötr akımına göre, k = {k} → boyutlandırma akımı {i} A.', { h3: f(b.h3, 1), k: f(b.k, 2), i: f(b.Isize, 1) }), 8.5, { indent: 3, gap: 0.8 });

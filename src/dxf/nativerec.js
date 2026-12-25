@@ -9,8 +9,14 @@ import { transformEntity } from '../document.js';
 import { contentHash } from '../dxfident.js';
 import { recodeBody } from '../proxy/data.js';
 import { STANDARD_MLSTYLE, mlineVertexPairs, mlineStyleOf, mlineStylePairs, mlineStyleFromPairs } from '../mline.js';
-import { retextDim, isAngularDim } from '../dimblock.js';
-import { dimStyleRecords, dimStylePairs, DXF_CODES } from '../dimstyle.js';
+import { cannoOut, writeCanno } from './canno.js'; // CANNOSCALE
+import { scaleListOf } from '../scalelist.js';
+import { dimIsUnit } from '../units.js';
+import { stylePtr } from './styledicts.js'; // dosya uyumu: stil sözlükleri
+import { retextDim } from '../dimblock.js';
+import { shownMeasures } from '../dim/measure.js';
+import { dimStyleRecords, dimStylePairs, DXF_CODES, LATE_CODES } from '../dimstyle.js';
+import { lateOf, LATE_PAIR, LATE_KEY } from '../dim/dxfref.js';
 
 const R2D = 180 / Math.PI, D2R = Math.PI / 180;
 export const NATIVE_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'LEADER', 'MLINE']);
@@ -116,6 +122,8 @@ function dimVars(e, styles) {
   const ch = Number.isFinite(sep) && sep > 0 ? String.fromCharCode(sep) : typeof raw === 'string' ? raw : Number(raw) > 0 ? String.fromCharCode(Number(raw)) : '';
   const o = { dec: v(271, 'DIMDEC', -1), lfac: Math.abs(v(144, 'DIMLFAC', 1)) || 1, scale: v(40, 'DIMSCALE', 1), asz: v(41, 'DIMASZ', 2.5) };
   if (ch === ',' || ch === '.') o.sep = ch;
+  const lu = v(277, 'DIMLUNIT', 2);
+  if (dimIsUnit(lu)) { o.lunit = lu; o.zin = v(78, 'DIMZIN', 0); }
   return o;
 }
 
@@ -184,8 +192,10 @@ export function transformDimPairs(type, pairs, M) {
   const phi = (a) => Math.atan2(O[1] * Math.cos(a) + O[3] * Math.sin(a), O[0] * Math.cos(a) + O[2] * Math.sin(a));
   const base = subRange(pairs, 'AcDbDimension'), kind = (parseInt(first(pairs, 70, ...(base || [])), 10) || 0) & 15;
   const angular = type === 'DIMENSION' && (kind === 2 || kind === 5), ord = type === 'DIMENSION' && kind === 6;
-  // 51: OCS X eksenine göre yatay yön (açı işareti ters). Koordinat ölçüsünde ölçülen eksen bununla belirlenir
-  const hdir = (v) => norm360(-phi(-v * D2R) * R2D);
+  // 51: OCS X eksenine göre yatay yön (açı işareti ters). Koordinat ölçüsünde ölçülen eksen bununla belirlenir. Ayna iki ekseni
+  // birlikte sağ elli tutamaz: Y ölçüsünde (70'te 64 yok) Y ekseni izlenir, yoksa değer işaret değiştirir (document.js transformEntity ile aynı)
+  const ax = ord && !((parseInt(first(pairs, 70, ...(base || [])), 10) || 0) & 64) ? Math.PI / 2 : 0;
+  const hdir = (v) => norm360(-(phi(-v * D2R + ax) - ax) * R2D);
   let sub = '', saw51 = false;
   for (let i = 0; i < pairs.length; i++) {
     const [c, v] = pairs[i];
@@ -250,8 +260,8 @@ function dimBlockFor(e, w, st, { M, sc, retext, prefix = null }) {
   }
   const ents = structuredClone(b.entities.filter(Boolean).map(plain));
   for (const x of ents) { delete x.handle; delete x.uid; for (const a of x.attribs || []) if (a) { delete a.handle; delete a.uid; } }
-  const p = e._pass, sn = p?.snap || {}, m0 = (Number(sn.measurement ?? e.measurement) || 0) * (p?.dd?.lfac || 1);
-  if (retext || (M && !near(sc, 1))) retextDim(ents, { text: sn.text ?? '', m: m0 }, { text: typeof e.text === 'string' ? e.text : '', m: isAngularDim(e) ? m0 : m0 * sc }, p?.dd);
+  const p = e._pass, sn = p?.snap || {}, { m0, m } = shownMeasures(e);
+  if (retext || (M && !near(sc, 1))) retextDim(ents, { text: sn.text ?? '', m: m0 }, { text: typeof e.text === 'string' ? e.text : '', m }, p?.dd);
   if (M) for (const x of ents) transformEntity(x, M);
   const name = w.dimName(prefix || 'D');
   w.addBlock(name, ents);
@@ -259,7 +269,7 @@ function dimBlockFor(e, w, st, { M, sc, retext, prefix = null }) {
   return name;
 }
 
-const COMMON = new Set([5, 6, 8, 48, 62, 67, 100, 330, 370, 420, 440]);
+const COMMON = new Set([5, 6, 8, 48, 62, 67, 100, 330, 370, 420, 430, 440]);
 const PROXY = new Set([92, 160, 310]); // vekil grafik: nesne değişince geçersiz
 
 /**
@@ -424,6 +434,7 @@ export function symbolHandle(h, w) {
   const [tab, name] = s, nu = up(name), eu = up(w.enc ? w.enc(name) : name);
   if (tab === 'MLINESTYLE') return mlineStyles(w).get(nu) ?? null;
   if (tab === 'SCALE') return scaleHandles(w).get(nu) ?? null;
+  if (tab[0] === '*') return stylePtr(h, w);
   const c = (w._symCache ||= new Map()), key = tab + '|' + nu;
   if (c.has(key)) return c.get(key);
   const { s: a, e: b } = w.tableRange(tab);
@@ -443,7 +454,9 @@ export function scaleHandles(w) {
   if (w._scaleH) return w._scaleH;
   const m = (w._scaleH = new Map()), doc = w.doc, src = doc?._nat?.scales || [];
   w._scalePend = [];
-  const list = Array.isArray(doc?._scaleList) && doc._scaleList.length ? doc._scaleList : src;
+  const cn = w.opts?.dwg ? null : cannoOut(doc); // CANNOSCALE'in adı listede bulunmalı
+  const own = Array.isArray(doc?._scaleList) && doc._scaleList.length && JSON.stringify(doc._scaleList) !== doc?._nat?.autoList; // autoList: açılışta kurulan liste (annoctx.js addFileScale)
+  const list = [...(own ? doc._scaleList : src.length || !cn ? src : scaleListOf(doc)), ...(cn ? [cn] : [])];
   const usedN = new Set(doc?._nat?.usedScales || []);
   const keys = new Set(src.map((s) => up(s.key)));
   let n = 0;
@@ -462,21 +475,25 @@ export function scaleHandles(w) {
 /** registerDxfFinalizer (passFinalize'dan ÖNCE): ölçek listesi, MLINESTYLE kayıtları, ölçü stili değişkenleri (en son) */
 export function nativeFinalize(w) {
   const doc = w.doc, nat = doc?._nat, st = stateOf(w);
-  if (nat?.scales?.length || (Array.isArray(doc?._scaleList) && doc._scaleList.length)) scaleHandles(w);
+  const canno = !w.opts?.dwg && !!cannoOut(doc);
+  if (canno || nat?.scales?.length || (Array.isArray(doc?._scaleList) && doc._scaleList.length)) scaleHandles(w);
   for (const [key, h, pairs] of w._scalePend || []) addToDict(w, 'ACAD_SCALELIST', key, 'SCALE', pairs, h);
   for (const s of nat?.ml || []) { syncMlineStyle(w, s); mlineStyleHandle(w, st, s); }
   for (const [h, s] of st.mlPend) addToDict(w, 'ACAD_MLINESTYLE', s.name, 'MLINESTYLE', mlineStylePairs(s, { num: fnum, enc: w.enc }), h);
   st.mlPend = [];
+  if (canno) (w.late ||= []).push(() => w.late.push(() => writeCanno(w, { nodDict, addToDict, scaleHandles }))); // kaynağın değişken sözlüğü (writeNod) yerleştikten sonra
   if (nat?.ds || st.ds.size) (w.last ||= []).push(() => { addMissingStyles(w, nat, st); if (nat?.ds) mergeDimStyles(w, nat); });
 }
 
 // ---------------------------------------------------------------- DIMSTYLE: VoltCAD'in yorumlamadığı değişkenler
 
-const OWN_DS = Object.values(DXF_CODES);
+const OWN_DS = [...Object.values(DXF_CODES), ...Object.values(LATE_CODES).filter((c) => c !== 70)];
 const dsVal = (v) => { const s = String(v).trim(); return s !== '' && Number.isFinite(Number(s)) ? fnum(s) : s; };
+/** R2007+ değişkeninin DXF yazımı: DIMJOGANG radyan, DIMFXL gerçel, ötekiler tamsayı (DIMTFILLCLR kaydın ikinci 70'idir) */
+const CLR = 'DIMTFILLCLR', lateVal = (c, v) => (c === LATE_CODES.DIMJOGANG ? fnum((Number(v) * Math.PI) / 180) : c === LATE_CODES.DIMFXL ? v : String(Math.round(Number(v))));
 const dsValues = (pairs) => { const o = {}; for (const [c, v] of pairs) if (OWN_DS.includes(c) && o[c] === undefined) o[c] = dsVal(v); return o; };
 /** Belgedeki stil kayıtlarının VoltCAD değerleri: {AD: {kod: değer}} — yüklemedeki hâl doc._nat.dsRec'te; fark = kullanıcı değiştirdi */
-export const dimStyleValues = (doc) => Object.fromEntries(dimStyleRecords(doc).map((r) => [up(r.name), dsValues(dimStylePairs(r, [[2, '']]))]));
+export const dimStyleValues = (doc) => Object.fromEntries(dimStyleRecords(doc).map((r) => [up(r.name), { ...(r[CLR] !== undefined ? { [CLR]: String(r[CLR]) } : {}), ...dsValues([...dimStylePairs(r, [[2, '']], { ref: (k, n) => n }), ...Object.entries(LATE_CODES).filter(([k]) => r[k] !== undefined && k !== 'DIMTFILLCLR').map(([k, c]) => [c, String(r[k])])]) }]));
 
 /** Yerel ölçülerin adını verdiği ama tabloda olmayan stiller (ör. yazıcının eski VOLTCAD_n kaydı): Standard kopyasıyla eklenir, değerler birleştirmede gelir */
 function addMissingStyles(w, nat, st) {
@@ -490,32 +507,41 @@ function addMissingStyles(w, nat, st) {
     const k = up(decU(n));
     if (!tpl || !k || have.has(k)) continue;
     have.add(k);
-    recs.push(tpl.map(([c, v]) => [c, c === 105 ? w.H() : c === 2 ? w.enc(decU(n)) : v]));
+    recs.push(tpl.filter((p) => p[0] < 1000).map(([c, v]) => [c, c === 105 ? w.H() : c === 2 ? w.enc(decU(n)) : v]));
   }
   if (recs.length) w.addRecords('DIMSTYLE', recs);
 }
 
 /** Dosyadaki DIMSTYLE kayıtlarının değişkenleri (tolerans, birim biçimi, ok blokları, yazı konumu …) geri konur; VoltCAD'de değiştirilen değişken kazanır */
 function mergeDimStyles(w, nat) {
+  const vals = dimStyleValues(w.doc), late = (n) => (vals[n] || n === 'STANDARD' ? null : nat.ds[n]?.find((p) => p[0] === LATE_PAIR)); // stil tablosunda olmayan (VOLTCAD_n) kaydın R2007+ değerleri
+  if (Object.keys(nat.ds).some(late)) w.ensureApp?.('VOLTCAD'); // tablo dizinlerinden önce
   const { P } = w, { s, e } = w.tableRange('DIMSTYLE');
   if (s < 0) return;
   const spots = [];
   for (let i = s + 1; i < e; i++) if (P[i][0] === 0 && P[i][1] === 'DIMSTYLE') { let j = i + 1; while (j < P.length && P[j][0] !== 0) j++; spots.push([i, j]); }
-  const vals = dimStyleValues(w.doc);
   for (const [i, j] of spots.reverse()) {
     const cur = P.slice(i, j), nm = up(decU(first(cur, 2))), src = nat.ds[nm];
     if (!src) continue;
     const base = nat.dsRec?.[nm], now = vals[nm], dirty = (c) => !!now && now[c] !== undefined && now[c] !== base?.[c] && cur.some((p) => p[0] === c);
     const out = cur.filter((p) => p[0] === 0 || p[0] === 105 || p[0] === 330 || p[0] === 100 || p[0] === 2);
     const seen = new Set();
+    let n70 = 0;
     for (const [c, v] of src) {
+      if (c === 70 && ++n70 === 2) { out.push([70, now?.[CLR] !== undefined && base?.[CLR] !== undefined && now[CLR] !== base[CLR] ? lateVal(70, now[CLR]) : v]); continue; }
       if (seen.has(c)) continue;
       seen.add(c);
+      if (c >= 1000) continue; // LATE_PAIR: kaydın kendi XDATA'sında
+      if (c >= 340 && c <= 344 && now && base && now[c] !== base[c]) { const own = cur.find((p) => p[0] === c); if (own && now[c]) out.push(own); continue; } // ok bloğu / yazı stili VoltCAD'de değişti
+      if (!cur.some((p) => p[0] === c) && now?.[c] !== undefined && base?.[c] !== undefined && now[c] !== base[c]) { out.push([c, lateVal(c, now[c])]); continue; } // R2007+ değişkeni
       if (c >= 340 && c <= 347) { const h = symbolHandle(hx(v), w); if (h) out.push([c, h]); continue; }
       const own = dirty(c) ? cur.find((p) => p[0] === c) : null;
       out.push(own || [c, w.enc(v)]);
     }
     for (const c of OWN_DS) if (!seen.has(c) && dirty(c)) out.push(cur.find((p) => p[0] === c));
+    const xi = cur.findIndex((p) => p[0] >= 1000);
+    if (late(nm)) out.push([1001, 'VOLTCAD'], [1000, LATE_KEY], [1000, late(nm)[1]]);
+    else if (xi >= 0) out.push(...cur.slice(xi));
     P.splice(i, j - i, ...out);
   }
 }
@@ -566,7 +592,7 @@ export function dimStyleBody(rec) {
   let grp = false;
   for (let i = 1; i < rec.length; i++) {
     const [c, v] = rec[i];
-    if (c >= 1000) break;
+    if (c >= 1000) { const v2 = lateOf(rec); if (v2) o.push([LATE_PAIR, v2]); break; }
     if (c === 102) { grp = String(v).trim().startsWith('{'); continue; }
     if (grp || c === 2 || c === 5 || c === 100 || c === 105 || c === 330 || c === 360) continue;
     o.push([c, String(v)]);

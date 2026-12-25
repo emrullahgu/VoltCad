@@ -50,7 +50,7 @@ registerSysvar('CONSTRAINTNAMEFORMAT', {
 let epoch = 0; // çözücü durumu değişince teşhis önbelleği geçersizleşir
 onGcsState(() => { epoch++; overlay(); });
 async function startGcs() {
-  if (!getSysvar('GCSOLVER', 1)) return false;
+  if (!getSysvar('GCSOLVER', 1) || globalThis.__VOLTCAD_VIEWER__) return false; // web görüntüleyicide düzenleme yok: çözücü pakete de girmez
   let wasmUrl;
   try { wasmUrl = (await import('@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url')).default; } catch { /* Node: paket kendi yolunu bulur */ }
   const ok = await loadGcs({ wasmUrl });
@@ -91,7 +91,8 @@ export function diagFor(doc) {
   return c.diag;
 }
 
-const COLORS = { full: '#2e7d32', conflict: '#d32f2f', redundant: '#ef6c00', broken: '#757575' };
+const COLORS = { full: '#2e7d32', conflict: '#d32f2f', redundant: '#ef6c00', broken: '#757575' }; // tuval
+const TEXT_COLORS = { full: 'var(--ok)', conflict: 'var(--danger)', redundant: 'var(--dimfail)', broken: 'var(--muted)' };
 const STATUS_TR = { full: t('tam kısıtlı'), under: t('eksik kısıtlı'), conflict: t('çelişkili'), redundant: t('gereksiz kısıt var'), broken: t('geçersiz başvuru') };
 
 /** Teşhisin tek satır özeti */
@@ -355,6 +356,7 @@ function constraintTool(ed, type) {
     finishWith(r.message, !r.ok);
   };
   Object.assign(tv, {
+    picking: () => tv.stage === 'pick',
     prompt: promptNow(),
     onPoint(p) {
       if (tv.stage !== 'pick') return;
@@ -467,7 +469,7 @@ function statusDialog() {
       h('td', {}, CONSTRAINT_LABEL[c.type] || c.type, c.name ? ` (${c.name})` : ''),
       h('td', {}, DIMENSIONAL.has(c.type) ? dimText(c) : ''),
       h('td', {}, constraintDesc(doc, c)),
-      h('td', { style: `color:${COLORS[st] || 'inherit'};font-weight:600` }, STATUS_TR[st] || st),
+      h('td', { style: `color:${TEXT_COLORS[st] || 'inherit'};font-weight:600` }, STATUS_TR[st] || st),
       h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Nesneleri seç'), onclick: () => { host.editor.sel.clear(); consIds(c).forEach((id) => host.editor.sel.add(id)); host.editor.selectionChanged?.(); host.editor.r.request?.(); } }, t('Seç'))));
   });
   host.openDlg((f, resolve, close) => {
@@ -475,7 +477,7 @@ function statusDialog() {
     f.append(h('h2', {}, t('Kısıt durumu')),
       h('p', {}, diagSummary(d)),
       h('p', { class: 'muted' }, t('Çözücü: {solver}', { solver: gcsReady() ? 'PlaneGCS (FreeCAD Sketcher, WASM)' : t('yedek Gauss–Seidel{extra}', { extra: st.error ? t(' — PlaneGCS yüklenemedi: {error}', { error: st.error }) : getSysvar('GCSOLVER', 1) ? t(' (PlaneGCS yükleniyor)') : ' (GCSOLVER=0)' }) })),
-      d?.components.length ? h('p', { class: 'muted' }, d.components.map((q, i) => t('Grup {i}: {n} nesne, {c} kısıt, SD {dof} — {status}', { i: i + 1, n: q.ids.length, c: q.cons.length, dof: q.dof, status: STATUS_TR[q.status] })).join(' · ')) : null,
+      d?.components.length ? h('p', { class: 'muted' }, d.components.map((q, i) => t('Grup {i}: {n} nesne, {c} kısıt, SD {dof} — {status}', { i: i + 1, n: q.ids.length, c: q.cons.length, dof: q.dof, status: STATUS_TR[q.status] })).join(' · ')) : '',
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...['#', t('Kısıt'), t('Değer'), t('Nesneler'), t('Durum'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
       h('p', { class: 'muted' }, t('Renkler: yeşil tam kısıtlı (SD 0), kırmızı çelişkili, turuncu gereksiz, mavi/gri eksik kısıtlı. Çelişkili kısıtı DELCONSTRAINT ile kaldırın.')),
@@ -497,7 +499,7 @@ function paramsDialog() {
   const dlg = host.$?.('#dlg'), prevW = dlg?.style.width;
   if (dlg) dlg.style.width = 'min(860px, calc(100vw - 24px))';
   return host.openDlg((f, resolve, close) => {
-    const err = h('p', { style: 'color:#d32f2f;min-height:1.2em;margin:4px 0' });
+    const err = h('p', { style: 'color:var(--danger);min-height:1.2em;margin:4px 0' });
     const vals = () => { try { return evaluateDoc(doc).values; } catch { return new Map(); } };
     const body = h('tbody');
     const inp = (obj, key, attrs = {}) => h('input', { type: 'text', value: obj[key], style: 'width:100%;box-sizing:border-box', oninput: (ev) => { obj[key] = ev.target.value; }, ...attrs });

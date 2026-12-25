@@ -5,9 +5,11 @@
 import { registerCommand, registerAction, registerMenuItem, registerLoadHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   parseStandard, serializeStandard, mergeStandards, builtinStandard, standardFromDb, standardFromDoc, checkStandards, fixProblems, commitFix,
-  problemIds, reportCsv, reportHtml, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
+  problemIds, reportCsv, reportHtml, uncheckedNote, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
 } from '../standards.js';
 import { t, tn, getLang } from '../i18n.js';
+import { fileLoss, noticeLoss } from './openguard.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'standards';
 const store = () => {
@@ -48,7 +50,7 @@ const pending = new Map();
 function parseCad(name, buffer) {
   if (!worker) {
     worker = new Worker(new URL('../parser.worker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = (ev) => { const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data.db) : p.rej(new Error(ev.data.error)); } };
+    worker.onmessage = (ev) => { const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data.db) : p.rej(new Error(t(ev.data.error, ev.data.params))); } };
     worker.onerror = (ev) => { for (const p of pending.values()) p.rej(new Error(ev.message || t('Ayrıştırıcı hatası'))); pending.clear(); worker = null; };
   }
   const id = ++reqId;
@@ -74,6 +76,7 @@ async function loadStandardFile() {
   if (ext === FILE_EXT || ext === 'json') return { name: f.name, source: ext, std: parseStandard(decode(f.data), base) };
   if (!['dwg', 'dxf', 'dws'].includes(ext)) throw new Error(t('Desteklenmeyen dosya: {name}', { name: f.name }));
   const db = await parseCad(ext === 'dws' ? base + '.dwg' : f.name, f.data);
+  await noticeLoss(fileLoss(f.name, db));
   return { name: f.name, source: ext, std: standardFromDb(db, base) };
 }
 function attach(entry) {
@@ -148,7 +151,7 @@ function applyFix(std, items) {
   msg(tn('{n} sorun düzeltildi{v} (Ctrl+Z ile geri alınır)', plan.fixed.length, { v: plan.skipped.length ? t(', {n} atlandı', { n: plan.skipped.length }) : '' }));
   return plan;
 }
-const stamp = () => new Date().toISOString().slice(0, 10);
+const stamp = () => todayIso();
 const baseName = (doc) => String(doc?.name || 'cizim').replace(/\.[^.]+$/, '');
 
 // ---------------------------------------------------------------- CHECKSTANDARDS
@@ -195,7 +198,7 @@ async function checkDialog() {
           msg(tn('{n} nesne seçildi ({v} {v1})', ids.length, { v: KIND_LABEL[p.kind], v1: p.kind === 'dimension' ? '' : p.name }));
           done();
         }, 'btn small', { title: t('Bu sorunu taşıyan model nesnelerini seç') });
-        return h('tr', { style: p.ignored ? 'opacity:.55' : '' },
+        return h('tr', { style: p.ignored ? 'opacity:max(.55, var(--dim-min))' : '' },
           h('td', {}, KIND_LABEL[p.kind]),
           h('td', {}, p.kind === 'dimension' ? t('{count} ölçü', { count: p.count }) : p.name),
           h('td', {}, p.code === 'name' ? h('span', {}, t('Standart dışı ad'), p.reason ? h('div', { class: 'muted' }, t('öneri: {reason}', { reason: p.reason })) : null)
@@ -204,11 +207,11 @@ async function checkDialog() {
           h('td', {}, sel),
           h('td', { style: 'white-space:nowrap' }, fix, ' ', ign, ' ', pick));
       });
-      const ignCount = result.problems.length - open.length;
+      const ignCount = result.problems.length - open.length, note = uncheckedNote(result);
       f.replaceChildren(...[
         h('h2', {}, t('Standartları denetle (CHECKSTANDARDS)')),
         h('p', { class: 'muted' }, t('Standart: {name} · Çizim: {name2} · {stats}', { name: std.name, name2: md.name, stats })),
-        h('p', {}, open.length ? h('b', {}, tn('{n} sorun', '{n} sorun', open.length)) : h('b', {}, t('Standart ihlali yok ✓')), ignCount ? t(' · {ignCount} yok sayılan', { ignCount }) : '',
+        h('p', {}, open.length ? h('b', {}, tn('{n} sorun', '{n} sorun', open.length)) : h('b', note ? { style: 'color:var(--unchecked)' } : {}, note || t('Standart ihlali yok ✓')), open.length && note ? ` · ${note}` : '', ignCount ? t(' · {ignCount} yok sayılan', { ignCount }) : '',
           ' ', h('label', { class: 'chk', style: 'display:inline-flex;margin-left:12px' }, h('input', { type: 'checkbox', checked: showIgnored, onchange: (e) => { showIgnored = e.target.checked; render(); } }), t(' Yok sayılanları göster'))),
         list.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, ...[t('Tür'), t('Ad'), t('Sorun (çizimde → standartta)'), t('Kullanım'), t('Değiştir'), ''].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))) : null,

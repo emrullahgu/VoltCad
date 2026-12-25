@@ -192,7 +192,7 @@ test('Verilerim: onay geri alınır / verilir, döküm iner, hesap silme tarayı
   await openFromAccount(/Verilerim/);
   await approveUntil(/Verilerim/);
   assert.equal(dlg.all('input').length, 0);
-  assert.equal(dlg.all('a')[0].attrs.href, s.base + '/account/delete');
+  assert.deepEqual(dlg.all('a').map((a) => a.attrs.href), [s.base + '/account/email', s.base + '/account/delete']);
   const granted = () => s.ctx.store.userByEmail(EMAIL).consents.marketing.granted;
   assert.equal(granted(), false);
   await click(/^Onay ver$/);

@@ -15,12 +15,14 @@
 // Uygulama: commitHygiene() modeli belgeyle karşılaştırıp tek commit (+ tablo kancaları) yapar; standart düzeltmesi ayrı
 // commit olur ve ikisi undomem.js combineOps ile TEK geri alma adımında birleştirilir.
 import { overkillEntities, isDegenerate, propKey, normalizeOverkillOptions, simplifyPolyline, OVERKILL_COUNT_LABELS } from './overkill.js';
+import { mlBlockRefs } from './mleaderrefs.js';
 import { normalizeOcs, DEFAULT_LTYPES } from './document.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
 import { effectiveBlockName } from './dxf/effname.js'; // u2-10a
 import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './standards.js';
 import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ, csvDec } from './csvout.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -122,7 +124,7 @@ function rec(R, step, fix, info = {}) {
   S.items.push({ fix, id: info.id ?? null, uid: e?.uid || '', type: info.type || e?.type || '', layer: info.layer ?? e?.layer ?? '', name: info.name || '', x, y, desc: info.desc || '' });
 }
 function anyPoint(e) {
-  for (const k of ['startPoint', 'center', 'insertionPoint', 'position', 'definitionPoint', 'corner1']) { const p = e[k]; if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return [p.x, p.y]; }
+  for (const k of ['startPoint', 'center', 'insertionPoint', 'position', 'definitionPoint', 'corner1', 'firstPoint']) { const p = e[k]; if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return [p.x, p.y]; }
   const v = e.vertices?.find((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
   return v ? [v.x, v.y] : null;
 }
@@ -140,15 +142,14 @@ export function hygieneSummary(R) {
   if (!rows.length) return t('Temizlenecek bir şey bulunamadı');
   return rows.map((r) => `${r.fixLabel}: ${r.count}`).join(' · ');
 }
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-const num = (v) => (Number.isFinite(v) ? String(+v.toFixed(6)).replace('.', ',') : '');
+const num = (v) => (Number.isFinite(v) ? String(+v.toFixed(6)).replace('.', csvDec()) : '');
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç): özet sayaçlar + nesne listesi */
 export function hygieneCsv(R, { drawing = '', date = new Date() } = {}) {
   const lines = [[tOut('Çizim'), drawing], [tOut('Tarih'), date.toLocaleString(numLocale(getOutLang()))], [tOut('Toplam düzeltme'), reportTotal(R)], [], [tOut('Adım'), tOut('Düzeltme'), tOut('Sayı')]];
   for (const r of reportRows(R, tOut)) lines.push([r.label, r.fixLabel, r.count]);
   lines.push([], [tOut('Adım'), tOut('Düzeltme'), tOut('Nesne türü'), tOut('Katman'), tOut('Ad'), 'UID', 'X', 'Y', tOut('Açıklama')]);
   for (const S of R.steps) for (const it of S.items) lines.push([tOut(S.label), fixLabel(it.fix, tOut), it.type, it.layer, it.name, it.uid, num(it.x), num(it.y), it.desc]);
-  return '﻿' + lines.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n') + '\r\n';
 }
 
 // ---------------------------------------------------------------- 1) AUDIT
@@ -186,7 +187,7 @@ export function auditEntity(e0, ctx = {}) {
   if (e0.type === 'INSERT' && ctx.blocks && e0.name && !hasBlockCI(ctx.blocks, e0.name)) return { e: null, fixes: ['missingBlock'], desc: [tOut('blok "{name}" tanımlı değil', { name: e0.name })] };
   // köşeler
   if (Array.isArray(e0.vertices)) {
-    const badV = (v) => !v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || (v.z !== undefined && !Number.isFinite(v.z));
+    const badV = (q) => { const v = q?.vertex || q; return !v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || (v.z !== undefined && !Number.isFinite(v.z)); }; // MLINE köşesi {vertex, …}
     const nBad = e0.vertices.filter(badV).length;
     if (nBad) { w().vertices = e.vertices.filter((v) => !badV(v)); fixes.push('nanVert'); desc.push(tOut('{n} geçersiz köşe', { n: nBad })); }
     if (e.vertices.some((v) => v.bulge !== undefined && !Number.isFinite(v.bulge))) { w().vertices = e.vertices.map((v) => (Number.isFinite(v.bulge) || v.bulge === undefined ? v : { ...v, bulge: 0 })); fixes.push('badValue'); desc.push(tOut('geçersiz bulge → 0')); }
@@ -359,13 +360,13 @@ export function moveArcEnd(e, end, p) {
   const c = e.center, r = e.radius, a0 = e.startAngle, sw = norm(e.endAngle - a0);
   const at = (a) => [c.x + r * Math.cos(a), c.y + r * Math.sin(a)];
   const S = end ? at(a0) : p, E = end ? p : at(a0 + sw), Mid = at(a0 + sw / 2);
-  // çevrel çember (S, Mid, E)
+  // çevrel çember (S, Mid, E), S'ye göre (harita koordinatının karesi basamak yitirir)
   const ax = S[0], ay = S[1], bx = Mid[0], by = Mid[1], cx = E[0], cy = E[1];
-  const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  const mx = bx - ax, my = by - ay, ex = cx - ax, ey = cy - ay;
+  const d = 2 * (mx * ey - my * ex);
   if (!Number.isFinite(d) || Math.abs(d) < 1e-300) return false;
-  const a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy;
-  const ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d, uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
-  const nr = Math.hypot(ax - ux, ay - uy);
+  const b2 = mx * mx + my * my, c2 = ex * ex + ey * ey, vx = (ey * b2 - my * c2) / d, vy = (mx * c2 - ex * b2) / d;
+  const ux = ax + vx, uy = ay + vy, nr = Math.hypot(vx, vy);
   if (!Number.isFinite(nr) || nr <= 0) return false;
   const s = norm(Math.atan2(ay - uy, ax - ux)), m = norm(Math.atan2(by - uy, bx - ux) - s), en = norm(Math.atan2(cy - uy, cx - ux) - s);
   if (!(m > 0 && m < en)) return false; // orta nokta S→E saat yönü tersi yolunda değil: yön ters dönerdi
@@ -541,6 +542,7 @@ function joinStage(M, ids, o, R, eps) {
 export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
   const usedL = new Set(['0', 'DEFPOINTS', ...keepLayers.map(U)]);
   const usedB = new Set(), usedLt = new Set(), usedSt = new Set(['STANDARD', ...keepStyles.map(U)]);
+  for (const S of Object.values((M.tableStyles || M.src?.tableStyles)?.tbl || {})) for (const k of ['title', 'header', 'data']) if (S?.[k]?.st) usedSt.add(U(S[k].st)); // r5/tablo: tablo stilinin yazı stili
   const byUpper = new Map();
   for (const n of M.blocks.keys()) { const k = U(n); if (!byUpper.has(k)) byUpper.set(k, []); byUpper.get(k).push(n); }
   const x2 = M._x2 || M.src?._x2;
@@ -549,12 +551,14 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
     if (!e || typeof e !== 'object') return;
     usedL.add(U(e.layer || '0'));
     if (e.lineType) usedLt.add(U(e.lineType));
+    for (const x of e._mls?.els || []) if (x?.lt) usedLt.add(U(x.lt)); // r6: çoklu çizgi stilinin öğeleri
     if (TEXTY.has(e.type)) { const t = textObj(e); if (t.styleName) usedSt.add(U(t.styleName)); }
     for (const o of Object.values(e.layerOvr || {})) if (o?.lt) usedLt.add(U(o.lt)); // u2-10a: pencereye özgü çizgi tipi
+    if (e._mlr?.tstyle) usedSt.add(U(e._mlr.tstyle)); // r5: MLEADER yazı stili
     if (e.styleName && (e.type === 'DIMENSION' || e.type === 'LEADER' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) usedSt.add(U(e.styleName));
     for (const a of e.attribs || []) visit(a);
     const refs = [e.name];
-    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e._ml) refs.push(e._ml.ins?.name, e._ml.block); // d3b/annot: yerel MLEADER içerik bloğu
+    refs.push(...mlBlockRefs(e)); // r5: MLEADER içerik ve ok bloğu, LEADER oku
     for (const rn of refs) if (rn && typeof rn === 'string') {
       // birebir ad; yoksa büyük-küçük harf duyarsız eşleşen tüm tanımlar kullanılmış sayılır
       const names = M.blocks.has(rn) ? [rn] : (byUpper.get(U(rn)) || []);
@@ -568,10 +572,20 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
     for (const v of l.viewports || []) visit(v);
   }
   for (const [n, b] of M.blocks) if (/^\*(model|paper)_space/i.test(n) || isXrefBlock(b) || b._countTable) { if (!usedB.has(n)) { usedB.add(n); for (const x of b.entities || []) visit(x); } }
+  // ölçü stilinin yazı stili ve ok blokları, kılavuz stilinin içerik bloğu: nesne olmasa da kullanılmış sayılır (AutoCAD)
+  const ds = M._dimStyles || M.src?._dimStyles, ml = M._mlStyles || M.src?._mlStyles;
+  for (const st of [...Object.values(ds?.tbl || {}), ds?.ovr]) {
+    if (st?.DIMTXSTY) usedSt.add(U(st.DIMTXSTY));
+    for (const k of ['DIMBLK', 'DIMBLK1', 'DIMBLK2', 'DIMLDRBLK']) if (st?.[k] && typeof st[k] === 'string') for (const n of [st[k], '_' + st[k]]) if (byUpper.has(U(n))) visit({ name: n });
+  }
+  for (const [k, st] of Object.entries(ml || {})) if (st?.block && k !== 'DEVREBALON' && byUpper.has(U(st.block))) visit({ name: st.block });
   const layers = [...M.layers.keys()].filter((n) => !usedL.has(U(n)) && !String(n).includes('|'));
   const blocks = [...M.blocks.keys()].filter((n) => !usedB.has(n));
   const goneL = new Set(layers);
   for (const [n, L] of M.layers) if (!goneL.has(n) && L.lt) usedLt.add(U(L.lt));
+  const D = M.src || M; // r6: geçerli çizgi tipi (CELTYPE) ve katman durumlarının çizgi tipleri de kullanılıyor (ltypelib.js ltypeUsage ile aynı)
+  if (D.header?.CELTYPE) usedLt.add(U(D.header.CELTYPE));
+  if (D.layerStates instanceof Map) for (const s of D.layerStates.values()) for (const L of s.layers || []) if (L.lt) usedLt.add(U(L.lt));
   // yerleşik çizgi tipleri (DEFAULT_LTYPES: her yeni çizimde hazır gelir, özellik panelinde listelenir) silinmez
   const linetypes = [...M.ltypes.keys()].filter((n) => !usedLt.has(U(n)) && !['CONTINUOUS', 'BYLAYER', 'BYBLOCK'].includes(U(n)) && !DEFAULT_LTYPES[U(n)] && !String(n).includes('|'));
   const goneLt = new Set(linetypes);
@@ -583,6 +597,9 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
 function purgeStage(M, o, R, ctx) {
   const dimStyles = [];
   try { for (const r of getDimStyleTable(M.src).values()) for (const v of Object.values(r)) if (typeof v === 'string') dimStyles.push(v); } catch { /* yok say */ }
+  if (M.src?.header?.TEXTSTYLE) dimStyles.push(M.src.header.TEXTSTYLE); // r5: geçerli yazı stili ve MLEADER stillerinin yazı stili silinmez
+  for (const m of Object.values(M.src?._mlStyles || {})) if (m?.tstyle) dimStyles.push(m.tstyle);
+  for (const m of Object.values(M.src?._dimStyles?.tbl || {})) if (typeof m?.DIMTXSTY === 'string') dimStyles.push(m.DIMTXSTY);
   const s = purgeScan(M, { keepLayers: ctx.keepLayers || [], keepStyles: dimStyles });
   if (o.purgeLayers) for (const n of s.layers) { M.layers.delete(n); rec(R, 'purge', 'layer', { type: 'LAYER', name: n, layer: n }); }
   if (o.purgeBlocks) for (const n of s.blocks) { M.blocks.delete(n); rec(R, 'purge', 'block', { type: 'BLOCK', name: n, layer: '' }); }

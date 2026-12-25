@@ -19,6 +19,7 @@ import {
 import { validUid } from '../uid.js';
 import { dxfUidOptions } from '../uiddxf.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { nothingToCheck, emptyText } from '../verdict.js';
 
 const DEBOUNCE_MS = 600;
 
@@ -226,6 +227,7 @@ export function runCheck({ quiet = false } = {}) {
     const ctx = createContext({ doc: modelDoc(H), project: H.project?.() || null });
     const res = evaluate(ctx, evalOptions(H));
     R.findings = res.findings; R.counts = res.counts; R.errors = res.errors; R.stats = res.stats; R.ctx = ctx;
+    R.empty = nothingToCheck(modelDoc(H), H.project?.() || null);
     R.at = new Date(); R.everRun = true;
   } catch (err) {
     console.error(err);
@@ -247,7 +249,7 @@ const sevLabel = (k) => (SEV_LABEL[k] ? t(SEV_LABEL[k]) : k || '');
 export function summaryText(c = R.counts) {
   const parts = [];
   for (const k of ['error', 'dimfail', 'warning', 'info', 'unchecked']) if (c[k]) parts.push(tn(SEV_COUNT[k], c[k]));
-  return parts.length ? parts.join(', ') : t('açık bulgu yok');
+  return parts.length ? parts.join(', ') : R.empty ? emptyText() : t('açık bulgu yok');
 }
 
 /** Mesajlar sekmesi düğmesinde açık hata/uyarı sayısı */

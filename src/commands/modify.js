@@ -1,5 +1,6 @@
 // Ü1.10 — Düzenleme komutları (AutoCAD istem sırası ve seçenekleri). Tablo: docs/features/komut-esligi.md
 // MOVE, COPY, STRETCH, BREAK, JOIN, LENGTHEN, ALIGN (PEDIT: pedit.js)
+import { uL, uA, unDeg } from '../units.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
@@ -9,6 +10,8 @@ import { linePath, previewEntity, previewPrims, drawLabel, lenLabel, fmt, newId,
 import { translate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
+import { transform3Command } from '../xform3d.js';
+import { translate3 } from '../kernel3d/solids.js';
 import { breakEntity } from '../modify.js';
 import { alignMatrix } from '../modify2.js';
 import { dist, breakAt, breakCurve, joinSmart, joinGroups, lengthOf, lengthenArcAngle } from '../cmdgeom.js';
@@ -38,9 +41,20 @@ export function transformTool(ed, copy) {
   const single = () => copy && !many && gv(ed, 'COPYMODE') === 1;
   // u: UCS'teki yer değiştirme vektörü (AutoCAD gibi geçerli UCS'te yorumlanır; lastDisp de UCS'te saklanır)
   // end: kopyadan sonra komut biter (Yer değiştirme ve "ilk noktayı yer değiştirme olarak kullan")
-  function applyU(u, end = false) { ed.app.lastDisp = [u[0], u[1]]; const [dx, dy] = ed.rotU(u); apply([translate(dx, dy)], end); }
+  // u[2]: yazılan Z (x,y,z · @dx,dy,dz) — yükseklik saklayan nesneler Z yönünde de taşınır (src/xform3d.js)
+  function applyU(u, end = false) {
+    ed.app.lastDisp = [u[0], u[1], ...(u[2] ? [u[2]] : [])];
+    const [dx, dy] = ed.rotU(u);
+    if (!u[2]) { apply([translate(dx, dy)], end); return; }
+    const r = transform3Command(ed.doc, copy ? t('Kopyala') : t('Taşı'), ids, translate3(dx, dy, u[2]), { copy });
+    if (r.note) queueMicrotask(() => msg(ed, r.note.replace(/^ — /, '')));
+    if (!copy) { ed.selectionChanged(); ed.finishTool(t('{length} nesne taşındı', { length: r.n })); return; }
+    hist.push(markOp(ed.doc, r.ids));
+    msg(ed, t('{length} nesne kopyalandı', { length: r.n }));
+    if (end || single()) ed.finishTool(); else second(false);
+  }
   /** WCS noktası → UCS vektörü (orijine göre konum) */
-  const vecU = (p) => ed.toU(p);
+  const vecU = (p) => [...ed.toU(p), p[2] || 0];
   function apply(mats, end = false) {
     const label = copy ? t('Kopyala') : t('Taşı');
     if (!copy) { ed.doc.transformIds(label, ids, mats[0], false); ed.selectionChanged(); ed.finishTool(t('{length} nesne taşındı', { length: ids.length })); return; }
@@ -65,7 +79,7 @@ export function transformTool(ed, copy) {
         }
         const d = ed.app.lastDisp || [0, 0];
         prompt(ed, tl, t('Yer değiştirmeyi belirtin'), {
-          title: name, defaultText: `${fmt(d[0])}; ${fmt(d[1])}`,
+          title: name, defaultText: d.slice(0, 3).map((v) => fmt(v)).join('; '),
           onPoint: (p) => applyU(vecU(p), true), // yazılan "dx,dy" ya da tıklanan noktanın UCS koordinatları yer değiştirmedir (AutoCAD)
           onEnter: () => applyU(d, true),
         });
@@ -73,7 +87,7 @@ export function transformTool(ed, copy) {
     });
   };
   function second(firstTime) {
-    const opts = { title: name, onPoint: (p) => { const a = ed.toU(tl.pts[0]), b = ed.toU(p); applyU([b[0] - a[0], b[1] - a[1]]); } };
+    const opts = { title: name, onPoint: (p) => { const a = ed.toU(tl.pts[0]), b = ed.toU(p); applyU([b[0] - a[0], b[1] - a[1], p.length > 2 ? p[2] - (tl.pts[0][2] || 0) : 0]); } };
     if (firstTime) {
       // Enter: baz noktası yer değiştirme olarak kullanılır (AutoCAD)
       prompt(ed, tl, t('İkinci noktayı belirtin'), {
@@ -118,7 +132,7 @@ export function transformTool(ed, copy) {
   });
 }
 /** Aynı nesnelerin birden çok matrisle kopyası — tek geri alma adımı */
-function copyMany(doc, label, ids, mats) {
+export function copyMany(doc, label, ids, mats) {
   const src = ids.map((id) => doc.items.get(id)?.e).filter(Boolean);
   return doc.addEntities(label, mats.flatMap((m) => src.map((e0) => { const e = clone(e0); transformEntity(e, m); freshIdentity(doc, e); return e; })));
 }
@@ -133,7 +147,7 @@ export function stretchTool(ed) {
   let tl;
   const { ids: picked, winOf } = stretchPickset(ed) || { ids: [], winOf: () => null }; // editor.run seçimi hazırlar (yoksa "Nesneleri seçin" motoru: selectobj.js)
   let ids = picked;
-  const move = (e, id, dx, dy) => stretchEntity(e, winOf(id), dx, dy);
+  const move = (e, id, dx, dy) => stretchEntity(e, winOf(id), dx, dy, ed.doc.items.get(id)?.bbox);
   function apply(dx, dy) {
     ids = ids.filter((id) => ed.doc.items.has(id)); // ortak çalışmada bu arada silinmiş olabilir
     if (!ids.length) { ed.finishTool(t('Değişiklik yok')); return; }
@@ -164,11 +178,12 @@ export function stretchTool(ed) {
 /** at: BREAKATPOINT — nesne, sonra tek kopma noktası (parça silinmez) */
 export function breakTool(ed, at = false) {
   const title = at ? t('NOKTADAN KOPAR') : t('KOPAR');
-  const TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
+  const TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE', 'XLINE', 'RAY'];
   let tl;
   const second = (withFirst) => prompt(ed, tl, t('İkinci kopma noktasını belirtin'), {
     title, keywords: withFirst ? [KW.firstPoint] : [],
-    onPoint: (q) => cut(q),
+    // eğrinin üstüne tıklanınca Merkez yakalaması noktayı merkeze çeker; merkezden kopma yeri çıkmaz: imlecin gerçek yeri alınır
+    onPoint: (q) => cut(ed.snap?.k === 'center' && ed.cursorScreen && dist(q, [ed.snap.x, ed.snap.y]) < 1e-9 ? ed.r.toWorld(...ed.cursorScreen) : q),
     onText: (s) => { if (s !== '@') return false; cut(null); return true; }, // "@": ilk nokta (tek noktadan kopar)
     onKeyword: () => prompt(ed, tl, t('İlk kopma noktasını belirtin'), { title, onPoint: (p) => { tl.pts = [p]; second(false); } }),
   });
@@ -179,7 +194,7 @@ export function breakTool(ed, at = false) {
     const parts = same ? breakAt(e, p) : ['ELLIPSE', 'SPLINE'].includes(e.type) ? breakCurve(e, p, q) : breakEntity(e, p, q);
     clearSel(ed);
     if (!parts) { msg(ed, same && e.type === 'CIRCLE' ? t('Daire tek noktadan koparılamaz') : same && lengthOf(e)?.closed ? t('Tam elips ve kapalı spline tek noktadan koparılamaz') : t('Kopma yapılamadı'), true); ed.finishTool(); return; }
-    ed.doc.commit(t('Kopar'), [{ id: tl.id, before: clone(e), after: null }, ...parts.map((x) => ({ id: newId(), before: null, after: x }))]);
+    ed.doc.commit(t('Kopar'), [{ id: tl.id, before: clone(e), after: null }, ...parts.map((x) => ({ id: newId(), before: null, after: x, splitFrom: tl.id }))]);
     ed.finishTool(t('Koparıldı → {length} parça', { length: parts.length }));
   }
   return promptTool(ed, {
@@ -264,7 +279,7 @@ export function lengthenTool(ed) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => !!lengthOf(it.e));
       if (id == null) { msg(ed, t('Çizgi, yay, elips yayı, spline ya da açık polyline seçin')); return; }
       const m = len(ed.doc.items.get(id).e);
-      msg(ed, m.angle == null ? t('Geçerli uzunluk: {len}', { len: fmt(m.length, 4) }) : t('Geçerli uzunluk: {len}, kapsanan açı: {a}°', { len: fmt(m.length, 4), a: fmt(m.angle, 4) }));
+      msg(ed, m.angle == null ? t('Geçerli uzunluk: {len}', { len: uL(ed, m.length) }) : unDeg(t('Geçerli uzunluk: {len}, kapsanan açı: {a}°', { len: uL(ed, m.length), a: uA(ed, m.angle) })));
       measure();
     },
   });
@@ -279,10 +294,10 @@ export function lengthenTool(ed) {
   function option(id) {
     st.mode = id;
     if (id === 'delta') ask(t('Fark uzunluğunu girin'), { ...distOpts(ed, tl, { title, default: st.delta, onValue: (v) => { st.delta = v; change('delta'); return true; } }), keywords: [KW.angle],
-      onKeyword: () => ask(t('Fark açısını girin'), { inputKind: 'angle', default: st.deltaA, onValue: (v) => { st.deltaA = v; change('deltaA'); return true; } }) });
+      onKeyword: () => ask(t('Fark açısını girin'), { inputKind: 'angle', angle: 'size', default: st.deltaA, onValue: (v) => { st.deltaA = v; change('deltaA'); return true; } }) });
     else if (id === 'percent') ask(t('Yüzde uzunluğu girin'), { inputKind: 'real', positive: true, default: st.percent, onValue: (v) => { st.percent = v; change('percent'); return true; } });
     else if (id === 'total') ask(t('Toplam uzunluğu belirtin'), { ...distOpts(ed, tl, { title, positive: true, default: st.total, onValue: (v) => { st.total = v; change('total'); return true; } }), keywords: [KW.angle],
-      onKeyword: () => ask(t('Toplam açıyı belirtin'), { inputKind: 'angle', positive: true, default: st.totalA, onValue: (v) => { st.totalA = v; change('totalA'); return true; } }) });
+      onKeyword: () => ask(t('Toplam açıyı belirtin'), { inputKind: 'angle', angle: 'size', positive: true, default: st.totalA, onValue: (v) => { st.totalA = v; change('totalA'); return true; } }) });
     else change('dynamic');
   }
   const after = (kind, e, p) => (kind === 'deltaA' ? lengthenArcAngle(e, 'delta', st.deltaA, p) : kind === 'totalA' ? lengthenArcAngle(e, 'total', st.totalA, p) : lengthenCurve(e, kind, st[kind], p));
@@ -318,7 +333,7 @@ export function lengthenTool(ed) {
     preview(ctx, r, c) {
       const id = tl.dyn ? tl.dyn.id : tl.kind && tl.kind !== 'dynamic' && c ? pickType(ed, c, TYPES) : null, e = id != null && ed.doc.items.get(id)?.e;
       const n = e && (tl.dyn ? lengthenTo(e, tl.dyn.p, c) : after(tl.kind, e, c));
-      if (n) { previewEntity(ctx, r, ed, n); drawLabel(ctx, r, c, fmt(len(n).length)); }
+      if (n) { previewEntity(ctx, r, ed, n); const L = len(n); if (L) drawLabel(ctx, r, c, fmt(L.length)); }
     },
   });
 }

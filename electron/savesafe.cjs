@@ -61,6 +61,22 @@ function renameRetry(fsx, from, to, tries = 5) {
   }
 }
 
+const LOST = ['ENOSPC', 'EIO', 'EDQUOT', 'EFBIG', 'ENXIO', 'ENODEV'];
+/** G/Ç hata kodu → kullanıcıya açıklama (t: ana süreç çevirisi); bilinmeyen kodda özgün ileti */
+function ioMessage(t, err) {
+  if (err && err.voltcadMessage) return err.voltcadMessage(t);
+  switch (err && err.code) {
+    case 'ENOSPC': case 'EDQUOT': return t('Diskte yer kalmadı ya da kotanız doldu. Dosyanın önceki hali duruyor; yer açıp yeniden kaydedin ya da başka bir sürücü seçin.');
+    case 'EROFS': return t('Sürücü salt okunur; başka bir klasöre kaydedin.');
+    case 'EPERM': case 'EACCES': case 'EBUSY': return t('Dosyaya yazılamadı: salt okunur, başka bir programda açık ya da yazma izniniz yok. Dosyanın önceki hali duruyor.');
+    case 'ENOENT': case 'ENOTDIR': return t('Klasör bulunamadı (taşınmış ya da ağ sürücüsü kopmuş olabilir).');
+    case 'EIO': case 'ENXIO': case 'ENODEV': case 'ECONNRESET': case 'ETIMEDOUT': case 'EHOSTUNREACH': case 'ENETUNREACH':
+      return t('Sürücüye yazılırken hata oluştu (bağlantı kopmuş ya da disk arızalı olabilir). Dosyanın önceki hali duruyor; başka bir sürücüye kaydedin.');
+    case 'EFBIG': return t('Dosya bu sürücünün izin verdiği boyutu aşıyor; başka bir sürücü seçin.');
+    default: return err && err.code ? require('./fileio.cjs').explain(err, { write: true }) : String((err && err.message) || err);
+  }
+}
+
 /** Geçici dosyaya yaz + fsync (fd ile; Buffer ya da metin) */
 function writeSynced(fsx, file, data) {
   const fd = fsx.openSync(file, 'wx');
@@ -68,9 +84,37 @@ function writeSynced(fsx, file, data) {
     const buf = typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.isBuffer(data) ? data
       : ArrayBuffer.isView(data) ? Buffer.from(data.buffer, data.byteOffset, data.byteLength) : Buffer.from(data);
     let off = 0;
-    while (off < buf.length) off += fsx.writeSync(fd, buf, off, buf.length - off);
-    try { fsx.fsyncSync(fd); } catch { /* bazı ağ sürücüleri fsync desteklemez */ }
+    while (off < buf.length) {
+      const n = fsx.writeSync(fd, buf, off, buf.length - off);
+      if (!(n > 0)) throw Object.assign(new Error('ENOSPC: yazılamadı'), { code: 'ENOSPC' });
+      off += n;
+    }
+    // bazı ağ sürücüleri fsync desteklemez; ama gecikmeli yazımın "disk dolu / G-Ç hatası" sonucu da burada gelir ve yutulmaz
+    try { fsx.fsyncSync(fd); } catch (e) { if (e && LOST.includes(e.code)) throw e; }
   } finally { fsx.closeSync(fd); }
+}
+
+/**
+ * Atomik olmayan son çare: dolu geçici dosyayı hedefin üzerine kopyala. Yarıda kalırsa (disk doldu, bağlantı koptu) eski içerik geri
+ * konur; o da olmazsa eski içeriğin kopyası silinmez ve yeri hatada söylenir. Yani hiçbir durumda tek kopya yok olmaz.
+ */
+function copyOver(fsx, tmp, target, dir, base) {
+  const old = path.join(dir, `.${base}.${process.pid}.${rnd()}.vctmp`);
+  let keep = false;
+  try {
+    fsx.copyFileSync(target, old); // yer yoksa burada durur: hedefe hiç dokunulmaz
+    try { fsx.copyFileSync(tmp, target); } catch (e) {
+      try { fsx.copyFileSync(old, target); } catch {
+        const saved = path.join(dir, base.slice(0, base.length - path.extname(base).length) + '_onceki' + path.extname(base));
+        keep = true;
+        let at = old;
+        try { if (!fsx.existsSync(saved)) { fsx.renameSync(old, saved); at = saved; } } catch { /* gizli adıyla kalır */ }
+        e.kept = at;
+        e.voltcadMessage = (t) => t('Kayıt yarıda kesildi ve dosya bozuldu. Önceki sağlam hali şurada: {path}', { path: at });
+      }
+      throw e;
+    }
+  } finally { if (!keep) { try { if (fsx.existsSync(old)) fsx.unlinkSync(old); } catch { /* yok */ } } }
 }
 
 /**
@@ -80,7 +124,9 @@ function writeSynced(fsx, file, data) {
  *   çabadır. backup:null, backupError:'EPERM' gibi döner; çağıran kullanıcıyı uyarır.
  * Hedef bir sembolik bağlantıysa bağlantının gösterdiği dosyaya yazılır (bağlantı korunur).
  * Yeniden adlandırma kalıcı olarak başarısız olursa (ör. dosya başka programda açık ve paylaşım silmeye kapalı)
- * .bak alındıktan sonra geçici dosyanın içeriği hedefe kopyalanır (atomic:false); geçici dosya her durumda silinir.
+ * .bak alındıktan sonra geçici dosyanın içeriği hedefe kopyalanır (atomic:false, bkz. copyOver); geçici dosya her durumda silinir.
+ * Bu kopyalama yarıda kalırsa (dolu disk, ağ) eski içerik .bak'tan ya da kopyalamadan önce alınan geçici yedekten geri konur.
+ * Salt okunur işaretli dosyanın üzerine yazılmaz (kod READONLY): POSIX'te yeniden adlandırma bu işareti aşardı.
  */
 function safeWrite(fsx, file, data, { backup = true } = {}) {
   let target = path.resolve(file);
@@ -88,6 +134,9 @@ function safeWrite(fsx, file, data, { backup = true } = {}) {
   const dir = path.dirname(target), base = path.basename(target);
   let st = null;
   try { st = fsx.statSync(target); } catch { /* yeni dosya */ }
+  if (st && st.isFile()) {
+    try { fsx.accessSync(target, fsx.constants.W_OK); } catch (e) { if (e && ['EPERM', 'EACCES', 'EROFS'].includes(e.code)) throw Object.assign(new Error('salt okunur'), { code: e.code === 'EROFS' ? 'EROFS' : 'READONLY' }); }
+  }
   const tmp = path.join(dir, `.${base}.${process.pid}.${rnd()}.vctmp`);
   let bak = null, atomic = true, backupError = null;
   try {
@@ -105,7 +154,7 @@ function safeWrite(fsx, file, data, { backup = true } = {}) {
     }
     try { renameRetry(fsx, tmp, target); } catch (e) {
       if (!st || !e || !BUSY.includes(e.code)) throw e;
-      fsx.copyFileSync(tmp, target); // atomik değil; ama .bak alındıysa eski sürüm orada ve veri fsync'li geçici dosyadan gelir
+      copyOver(fsx, tmp, target, dir, base);
       atomic = false;
     }
   } finally { try { if (fsx.existsSync(tmp)) fsx.unlinkSync(tmp); } catch { /* yok */ } }
@@ -252,7 +301,7 @@ function dwlDrop(fsx, h) {
 }
 
 module.exports = {
-  isDrawing, isDwgData, typeMatches, diskState, bakPathFor, safeWrite, writeSynced, renameRetry,
+  isDrawing, isDwgData, typeMatches, diskState, bakPathFor, safeWrite, ioMessage, writeSynced, renameRetry,
   dwlPathFor, dwl2PathFor, formatDwl, formatDwl2, parseDwl, parseDwl2, dwlDate, encodeAnsi, decodeText,
   probeHeld, dwlStatus, dwlAsLockInfo, dwlHold, dwlDrop, UV_FS_O_EXLOCK,
 };

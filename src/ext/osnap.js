@@ -8,9 +8,12 @@ import { linePath } from '../editor.js';
 import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
 import { t } from '../i18n.js';
+import { uiHasKeys } from '../ui/focus.js';
+import { isLightTheme } from '../ui/theme.js';
 import { SYSVARS } from '../sysvars.js';
 import { parseColor } from '../options/sysvars.js'; // Ü5.5
 import { POLAR_INCS, POLARMODE_BITS, parseAddAng, formatAddAng, MAX_ADDANG } from '../tracking.js'; // Ü1.8
+import { softRequest } from '../render/surface.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerCommand(['OSNAP', 'OS', 'DDOSNAP', 'NESNEYAKALAMA', 'YAKALAMA'], 'osnapdlg');
@@ -96,6 +99,7 @@ function init() {
   const prevDraft = H.app.onDraftingChange;
   H.app.onDraftingChange = (...a) => { prevDraft?.(...a); savePrefs(ed); };
   ed.inputHook = (s) => inputHook(ed, s);
+  ed.osnapAt = (p, modes) => osnapAt(ed, p, modes);
   H.app.openDraftingSettings = (tab) => openSettings(tab); // Ü1.8: durum düğmesi sağ tık menüsü
   // durum çubuğu + ertelenmiş noktanın canlı çözümü
   const prevCur = H.app.onCursor;
@@ -122,7 +126,7 @@ function init() {
   // Ü1.7: Tab — imleç altındaki yakalama adayları arasında dolaşır (Shift+Tab geri); aday yoksa Tab olağan işini yapar
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || document.getElementById('dlg')?.open) return;
-    if (!ed.tool || !ed.cursorScreen || (ed.snapCands?.length || 0) < 2) return;
+    if (uiHasKeys() || !ed.tool || !ed.cursorScreen || (ed.snapCands?.length || 0) < 2) return;
     const a = document.activeElement;
     const typingEl = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
     if (typingEl && !(a.id === 'cmdInput' && !a.value)) return;
@@ -200,6 +204,20 @@ function toggleExt(a) {
   else st.extAcq = [...st.extAcq, a].slice(-5);
 }
 
+/** r6: LISP (osnap nokta "_end,_mid") — verilen türlerin en iyisi [x, y] ya da null; süren yakalama durumuna dokunmaz */
+export function osnapAt(ed, p, modes) {
+  const mask = S.parseModeList(modes);
+  if (!mask) return null;
+  const keep = { mask: st.mask, ov: st.ov, deferred: st.deferred, extAcq: st.extAcq, parAcq: st.parAcq, hov: st.hov, dwell: st.dwell };
+  const f = ed.snapFilter, cands = ed.snapCands, cyc = ed.snapCycle;
+  try {
+    Object.assign(st, { mask, ov: null, deferred: null, extAcq: [], parAcq: [], hov: [] });
+    ed.snapFilter = (k) => !!(mask & (S.OSMODE_BITS[k] || 0)); ed.snapCycle = null;
+    const s = ed.findSnap(p[0], p[1], ed.tol(ed.aperture || 10));
+    return s && !s.deferred ? [s.x, s.y] : null;
+  } finally { Object.assign(st, keep); ed.snapFilter = f; ed.snapCands = cands; ed.snapCycle = cyc; }
+}
+
 function liveDeferred(ed) {
   const d = st.deferred;
   if (!d || st.tool !== ed.tool || st.chain) return;
@@ -213,9 +231,11 @@ function hookTool(ed, tt) {
   const op = tt.onPoint, ob = tt.base;
   tt.__osnap = true;
   tt.onPoint = function (p, e) { return onToolPoint(ed, tt, op, p, e); };
-  tt.base = function () { if (st.tool === tt && st.chain?.type === 'from' && st.chain.stage === 1) return st.chain.base; return ob ? ob.call(tt) : undefined; };
+  tt.base = function () { for (let c = st.tool === tt ? st.chain : null; c; c = c.up) if (c.type === 'from' && c.stage === 1) return c.base; return ob ? ob.call(tt) : undefined; };
 }
 
+/** Dünya noktası → UCS (Z korunur) */
+const uPt = (ed, p) => [...ed.toU(p), ...(p.length > 2 ? [p[2]] : [])];
 function onToolPoint(ed, tt, op, p, e) {
   if (st.tool !== tt || !p) return op.call(tt, p, e);
   const sp = ed.snap; // mıknatıs kapalıyken tıklanan nokta imleç değil yakalanan noktadır (editor.point)
@@ -232,28 +252,28 @@ function onToolPoint(ed, tt, op, p, e) {
     }
     if (snap?.deferred && !st.chain) { st.deferred = { k: snap.k, sh: snap.def, pick: [p[0], p[1]], ref: p }; newDeferred = true; }
   }
-  if (st.chain) {
+  while (st.chain) { // r6: iç içe zincir — biten zincirin noktası dıştakine gider (FROM içinde M2P, M2P içinde .X …)
     const c = st.chain;
     if (c.type === 'tt') { // Ü1.7: geçici iz noktası — araca nokta verilmez, OTRACK hizası için edinilir
-      st.chain = null;
+      st.chain = c.up || null;
       ed.tracks = [...(ed.tracks || []).filter((q) => !(q.tmp && q.x === p[0] && q.y === p[1])), { k: `tt${p[0]},${p[1]}`, x: p[0], y: p[1], tmp: true }];
-      ed.app.prompt(tt.prompt);
+      ed.app.prompt(chainPrompt(tt));
       ed.app.message(t('Geçici iz noktası edinildi — yatay/düşey hizada ilerleyin'));
-      ed.r.request();
+      softRequest(ed.r);
       return undefined;
     }
     if (c.type === 'filter') { // Ü1.7: .X/.Y/… — koordinatlar ayrı noktalardan toplanır
-      c.acc = S.filterTake(c.acc, c.f || S.filterNeed(c.acc).toLowerCase(), p);
+      c.acc = S.filterTake(c.acc, c.f || S.filterNeed(c.acc).toLowerCase(), uPt(ed, p)); // r6: süzgeç UCS koordinatıdır (AutoCAD)
       c.f = null;
-      if (S.filterNeed(c.acc)) { ed.app.prompt(chainPrompt(tt)); ed.r.request(); return undefined; }
-      st.chain = null;
-      p = S.filterPoint(c.acc);
+      if (S.filterNeed(c.acc)) { ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
+      st.chain = c.up || null;
+      p = ed.toW(S.filterPoint(c.acc));
     } else if (c.type === 'from') {
-      if (c.stage === 0) { c.base = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); ed.r.request(); return undefined; }
-      st.chain = null;
+      if (c.stage === 0) { c.base = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
+      st.chain = c.up || null;
     } else {
-      if (c.stage === 0) { c.p1 = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); ed.r.request(); return undefined; }
-      st.chain = null;
+      if (c.stage === 0) { c.p1 = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
+      st.chain = c.up || null;
       const m = S.midBetween(c.p1, p);
       p = [m[0], m[1]];
     }
@@ -285,12 +305,12 @@ function startOverride(ed, o) {
   sync(ed);
   const tt = ed.tool;
   if (!tt?.onPoint) return false;
+  if (!st.chain && tt.onSnapOverride?.(o)) { setOv(ed, null); return true; } // CIRCLE 2N/3N + TAN
   hookTool(ed, tt);
   if (o.filter) {
-    if (st.chain && st.chain.type !== 'filter') { ed.app.message(t('Nokta süzgeci FROM, M2P ya da TT sürerken kullanılamaz'), true); return true; }
-    if (st.chain) st.chain.f = o.filter; else st.chain = { type: 'filter', f: o.filter, acc: {} };
+    if (st.chain?.type === 'filter') st.chain.f = o.filter; else st.chain = { type: 'filter', f: o.filter, acc: {}, up: st.chain };
     setOv(ed, null); ed.app.prompt(chainPrompt(tt));
-  } else if (o.chain) { st.chain = { type: o.chain, stage: 0 }; setOv(ed, null); ed.app.prompt(chainPrompt(tt)); }
+  } else if (o.chain) { st.chain = { type: o.chain, stage: 0, up: st.chain }; setOv(ed, null); ed.app.prompt(chainPrompt(tt)); }
   else {
     setOv(ed, o.none ? 'none' : o.kind);
     ed.app.prompt(`[${o.none ? t('NONE — yakalama yok') : `${S.SNAP_ABBR[o.kind]} — ${S.SNAP_NAMES[o.kind]}`}] ${st.chain ? chainPrompt(tt) : tt.prompt}`);
@@ -390,8 +410,9 @@ function drawExtras(ctx, r, ed) {
   if (st.deferred) { const [x, y] = r.toScreen(st.deferred.ref[0], st.deferred.ref[1]); ctx.beginPath(); S.glyphPath(ctx, st.deferred.k, x, y, 5); ctx.stroke(); ctx.fillText('…', x + 7, y - 6); }
   if (c?.type === 'filter') { // Ü1.7: alınmış koordinat kılavuzu (.X → düşey, .Y → yatay çizgi)
     ctx.setLineDash([2, 5]); ctx.strokeStyle = 'rgba(0,230,118,.6)';
-    if (c.acc.x !== undefined) { const [x] = r.toScreen(c.acc.x, 0); ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, r.H || 1e4); ctx.stroke(); }
-    if (c.acc.y !== undefined) { const [, y] = r.toScreen(0, c.acc.y); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(r.W || 1e4, y); ctx.stroke(); }
+    const cu = ed.toU(ed.cursor || [0, 0]), len = 2 * Math.hypot(r.W || 1e4, r.H || 1e4) / r.view.s, line = (a, b) => linePath(ctx, r, [ed.toW(a), ed.toW(b)]);
+    if (c.acc.x !== undefined) line([c.acc.x, cu[1] - len], [c.acc.x, cu[1] + len]);
+    if (c.acc.y !== undefined) line([cu[0] - len, c.acc.y], [cu[0] + len, c.acc.y]);
     ctx.setLineDash([]);
     if (ed.cursorScreen) ctx.fillText(c.f ? '.' + c.f.toUpperCase() : `(${S.filterNeed(c.acc)})`, ed.cursorScreen[0] + 12, ed.cursorScreen[1] - 10);
   }
@@ -433,7 +454,7 @@ function glyphCanvas(k) {
   const dpr = window.devicePixelRatio || 1;
   c.width = 18 * dpr; c.height = 18 * dpr;
   const ctx = c.getContext('2d');
-  if (ctx) { ctx.scale(dpr, dpr); ctx.strokeStyle = '#1fbf6a'; ctx.lineWidth = 1.6; ctx.beginPath(); S.glyphPath(ctx, k, 9, 9, 5.5); ctx.stroke(); }
+  if (ctx) { ctx.scale(dpr, dpr); ctx.strokeStyle = isLightTheme() ? '#116531' : '#1fbf6a'; ctx.lineWidth = 1.6; ctx.beginPath(); S.glyphPath(ctx, k, 9, 9, 5.5); ctx.stroke(); }
   return c;
 }
 
@@ -518,8 +539,10 @@ function openSettings(tab) {
     const su = ed.snapUnit || [10, 10], gu = H.renderer?.gridUnit || [10, 10];
     const snapX = numIn(su[0], 'SNAPUNIT X'), snapY = numIn(su[1], 'SNAPUNIT Y');
     const gridX = numIn(gu[0], 'GRIDUNIT X'), gridY = numIn(gu[1], 'GRIDUNIT Y');
+    const snapAng = numIn(((ed.snapAng || 0) * 180) / Math.PI, 'SNAPANG');
     const pdist = numIn(ed.polarDist || 0, 'POLARDIST');
-    const [, stGridRow] = radio('vc-snaptype', ed.snapType !== 1, t('Izgara yakalaması (dikdörtgen)'), 'SNAPTYPE 0');
+    const [, stGridRow] = radio('vc-snaptype', ed.snapType !== 1 && ed.snapStyl !== 1, t('Izgara yakalaması (dikdörtgen)'), 'SNAPTYPE 0');
+    const [stIso, stIsoRow] = radio('vc-snaptype', ed.snapType !== 1 && ed.snapStyl === 1, t('İzometrik yakalama (düzlem: F5; yalnız Y aralığı)'), 'SNAPSTYL 1');
     const [stPolar, stPolarRow] = radio('vc-snaptype', ed.snapType === 1, t('Polar yakalama (PolarSnap)'), 'SNAPTYPE 1');
     // --- Kutupsal izleme (Ü1.8: POLARANG listesi/yazma, POLARADDANG, POLARMODE)
     const [polarOn, polarRow] = cb(AIDS.polar.get(H), t('Kutupsal izleme açık (F10)'));
@@ -572,7 +595,8 @@ function openSettings(tab) {
             h('label', { class: 'vc-osn-row' }, t('X aralığı'), snapX), h('label', { class: 'vc-osn-row' }, t('Y aralığı'), snapY)),
           h('fieldset', {}, h('legend', {}, t('Izgara aralığı')),
             h('label', { class: 'vc-osn-row' }, t('X aralığı'), gridX), h('label', { class: 'vc-osn-row' }, t('Y aralığı'), gridY))),
-        h('fieldset', {}, h('legend', {}, t('Yakalama türü')), stGridRow, stPolarRow,
+        h('fieldset', {}, h('legend', {}, t('Yakalama türü')), stGridRow, stIsoRow, stPolarRow,
+          h('label', { class: 'vc-osn-row' }, t('Izgara açısı (SNAPANG, derece)'), snapAng),
           h('label', { class: 'vc-osn-row' }, t('Polar uzaklık (POLARDIST; 0: X aralığı)'), pdist)),
         h('p', { class: 'muted' }, t('F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.'))),
       polar: h('div', {}, polarRow, incList,
@@ -620,6 +644,8 @@ function openSettings(tab) {
         sv('GRIDUNIT', `${gridX.value.replace(',', '.')},${gridY.value.replace(',', '.')}`);
         sv('POLARDIST', pdist.value);
         sv('SNAPTYPE', stPolar.checked ? 1 : 0);
+        if (!stPolar.checked) sv('SNAPSTYL', stIso.checked ? 1 : 0);
+        sv('SNAPANG', snapAng.value);
         dynRes = dynMore?.apply(sv) || null;
       } catch (err) { H.toast(err.message, true); return; }
       setAid(H, 'osnap', osOn.checked); setAid(H, 'otrack', otOn.checked); setAid(H, 'grid', gridOn.checked); setAid(H, 'dyn', dynOn.checked && dynRes?.dyn !== false);
@@ -664,4 +690,4 @@ async function osnapCmd(ed) {
 }
 
 /** Sınama erişimi (DOM'suz akışlar: geçersiz kılma, TT, nokta süzgeçleri, FROM/M2P) — uygulama kullanmaz */
-export const __osnap = { st, inputHook, startOverride, reset, snapExtra };
+export const __osnap = { st, inputHook, startOverride, reset, sync, snapExtra };

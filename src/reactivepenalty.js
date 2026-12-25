@@ -11,6 +11,8 @@
 import { tanOf, requiredQc, stepPlan, cosForRatio, REACTIVE_LIMITS } from './compensation.js';
 import { PdfDoc } from './pdfdoc.js';
 import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang } from './i18n.js';
+import { pctOut, dateOut, todayIso } from './i18nout.js';
+import { csvRow, csvDec } from './csvout.js';
 
 export const TABLE_SCHEMA = 'voltcad.reaktifceza/1';
 export const BILLING = ['all', 'excess'];
@@ -237,12 +239,11 @@ export const ADVICE_TEXT = {
 
 /** CSV (; ayraçlı, BOM'lu) */
 export function reactiveCsv(A) {
-  const f = (v, d = 2) => (v == null ? '' : String(+(+v).toFixed(d)).replace('.', ','));
+  const f = (v, d = 2) => (v == null ? '' : String(+(+v).toFixed(d)).replace('.', csvDec()));
   const head = [tOut('Dönem'), tOut('Aktif (kWh)'), tOut('Endüktif (kVArh)'), tOut('Kapasitif (kVArh)'), tOut('Endüktif oran (%)'), tOut('Kapasitif oran (%)'), tOut('Bedellenen endüktif (kVArh)'), tOut('Bedellenen kapasitif (kVArh)'), tOut('Reaktif bedel')];
   const rows = A.periods.map((p) => [p.period, f(p.Wa, 0), f(p.Wri, 0), f(p.Wrc, 0), f(p.ri), f(p.rc), f(p.billInd, 0), f(p.billCap, 0), p.cost == null ? (p.valid ? '?' : '') : f(p.cost)]);
   rows.push([tOut('Toplam'), f(A.totals.Wa, 0), f(A.totals.Wri, 0), f(A.totals.Wrc, 0), f(A.totals.ri), f(A.totals.rc), f(A.totals.billInd, 0), f(A.totals.billCap, 0), f(A.totals.penalty)]);
-  const esc = (c) => (/[;"\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : String(c));
-  return '\ufeff' + [head, ...rows].map((r) => r.map(esc).join(';')).join('\r\n') + '\r\n';
+  return '\ufeff' + [head, ...rows].map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 
 /**
@@ -251,7 +252,7 @@ export function reactiveCsv(A) {
  */
 export async function buildReactivePdf(A, meta = {}) {
   const cur = meta.currency || 'TL';
-  const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : fmtNumOut(+v, d, { group: true }));
+  const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : fmtNumOut(+v, d, { group: true }));
   const money = (v) => (v == null ? '—' : `${(+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`);
   const D = new PdfDoc({ title: tOut('Reaktif enerji ceza analizi'), header: (tOut('VoltCAD — Reaktif enerji ceza analizi') + (meta.project ? ' — ' + meta.project : '')).slice(0, 120), footer: tOut('Tahmini hesaptır; fatura ve yürürlükteki tarife esas alınır.') });
   const T = A.totals;
@@ -259,7 +260,7 @@ export async function buildReactivePdf(A, meta = {}) {
   D.heading(tOut('Reaktif enerji ceza analizi — yönetici özeti'), 1);
   D.kv([
     [tOut('Proje / tesis'), meta.project || '—'], [tOut('Yer'), meta.site || '—'], [tOut('Abone grubu'), tOut(A.group.label || '—')],
-    [tOut('Hazırlayan'), meta.author || '—'], [tOut('Tarih'), meta.date || new Date().toISOString().slice(0, 10)],
+    [tOut('Hazırlayan'), meta.author || '—'], [tOut('Tarih'), dateOut(meta.date || todayIso())],
     [tOut('Analiz edilen dönem'), tnOut('{n} dönem', '{n} dönem', T.n, { n: T.n })],
   ]);
   const head = T.exInd || T.exCap
@@ -269,8 +270,8 @@ export async function buildReactivePdf(A, meta = {}) {
   if (!T.penaltyComplete) D.para(tOut('Uyarı: {n} dönemde birim fiyat girilmediği için tutar eksiktir.', { n: T.missingPricePeriods }), 9, { color: '0.75 0.1 0.1' });
   D.kv([
     [tOut('Toplam aktif enerji'), `${nf(T.Wa, 0)} kWh`],
-    [tOut('Endüktif oran (ortalama)'), `%${nf(T.ri)}  (${tOut('sınır')} %${nf(A.limits.ind)})`],
-    [tOut('Kapasitif oran (ortalama)'), `%${nf(T.rc)}  (${tOut('sınır')} %${nf(A.limits.cap)})`],
+    [tOut('Endüktif oran (ortalama)'), `${pctOut(nf(T.ri))}  (${tOut('sınır')} ${pctOut(nf(A.limits.ind))})`],
+    [tOut('Kapasitif oran (ortalama)'), `${pctOut(nf(T.rc))}  (${tOut('sınır')} ${pctOut(nf(A.limits.cap))})`],
     [tOut('Sınırı aşan dönem (endüktif / kapasitif)'), `${T.exInd} / ${T.exCap}`],
     [tOut('Bedellenen reaktif enerji'), `${nf(T.billInd, 0)} / ${nf(T.billCap, 0)} kVArh`],
   ]);
@@ -283,7 +284,7 @@ export async function buildReactivePdf(A, meta = {}) {
     D.kv([
       [tOut('Belirleyici dönem'), I.period],
       [tOut('Hesap gücü P'), `${nf(I.P, 1)} kW ${I.fromPeak ? tOut('(faturadaki demant)') : tOut('(ortalama {p} kW × pay)', { p: nf(I.Pavg, 1) })}`],
-      [tOut('Mevcut cos φ₁ → hedef cos φ₂'), `${nf(I.c1, 3)} → ${nf(I.c2, 3)}  (${tOut('hedef endüktif oran')} %${nf(I.ratioTarget)})`],
+      [tOut('Mevcut cos φ₁ → hedef cos φ₂'), `${nf(I.c1, 3)} → ${nf(I.c2, 3)}  (${tOut('hedef endüktif oran')} ${pctOut(nf(I.ratioTarget))})`],
       [tOut('Gerekli güç Qc = P·(tanφ₁ − tanφ₂)'), `${nf(I.Qc, 1)} kVAr`],
       [tOut('Önerilen kademe planı'), `${I.plan.steps.map((q) => nf(q, 1)).join(' + ')} = ${nf(I.plan.total, 1)} kVAr`],
       ...(I.invest != null ? [[tOut('Tahmini yatırım'), money(I.invest)], [tOut('Geri ödeme süresi'), I.paybackMonths != null ? tOut('≈ {m} ay', { m: nf(I.paybackMonths, 1) }) : '—']] : []),

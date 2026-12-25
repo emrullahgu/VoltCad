@@ -17,6 +17,7 @@ import { unitToMeter } from './calc.js';
 import { LW_TABLE } from './geometry.js';
 import { ACI } from './colors.js';
 import { tOut } from './i18n.js';
+import { meet, relate, boxOf, clipStroke, clipFill } from './pdfclip.js'; // r6
 
 const TAU = Math.PI * 2;
 const PT_MM = 25.4 / 72; // 1 punto = 0,3528 mm
@@ -66,20 +67,21 @@ export function optionsToFilter(o) {
 }
 
 /** "1-3, 5, 8-" / "*" / "tümü" biçimli sayfa aralığı → artan, tekrarsız sayfa numaraları (1..n) */
-export function parsePageRange(s, n) {
+export function parsePageRange(s, n, limit = Infinity) {
   if (Array.isArray(s)) return [...new Set(s.map((v) => v | 0).filter((v) => v >= 1 && v <= n))].sort((a, b) => a - b);
   if (typeof s === 'number') return [Math.min(Math.max(1, s | 0), n)];
   const str = String(s ?? '').trim().toLowerCase();
   if (!str) return [1];
-  if (str === '*' || str === 'all' || str === 'tümü' || str === 'tumu' || str === 'hepsi') return Array.from({ length: n }, (_, i) => i + 1);
+  if (str === '*' || str === 'all' || str === 'tümü' || str === 'tumu' || str === 'hepsi') return Array.from({ length: Math.min(n, limit + 1) }, (_, i) => i + 1);
   const out = new Set();
   for (const part of str.split(/[,;\s]+/).filter(Boolean)) {
     const m = part.match(/^(\d*)\s*-\s*(\d*)$/);
     if (m) {
       let a = m[1] ? +m[1] : 1, b = m[2] ? +m[2] : n;
       if (a > b) [a, b] = [b, a];
-      for (let i = Math.max(1, a); i <= Math.min(n, b); i++) out.add(i);
+      for (let i = Math.max(1, a); i <= Math.min(n, b) && out.size <= limit; i++) out.add(i);
     } else if (/^\d+$/.test(part)) { const v = +part; if (v >= 1 && v <= n) out.add(v); }
+    if (out.size > limit) break;
   }
   const arr = [...out].sort((a, b) => a - b);
   return arr.length ? arr : [1];
@@ -580,14 +582,22 @@ const ocIds = (oc) => {
   return [];
 };
 
-/** pdf.js belgesini açar (ArrayBuffer kopyalanır: pdf.js aktarımı kaynağı ayırmasın) */
 /** pdf.js belgesini kapatır (sürüme göre loadingTask.destroy / destroy) */
 export async function closePdf(pdf) {
   try { if (pdf?.loadingTask?.destroy) await pdf.loadingTask.destroy(); else await pdf?.destroy?.(); } catch { /* yok say */ }
 }
-export async function openPdf(data, pdfjs) {
-  const u8 = data instanceof Uint8Array ? data.slice() : new Uint8Array(data).slice();
-  return pdfjs.getDocument({ data: u8, isEvalSupported: false, disableFontFace: true, useSystemFonts: false }).promise;
+/** Varsayılan olarak kaynağı koru. Görüntüleyici tek kullanımlık tamponu doğrudan işçiye aktarır. */
+export async function openPdf(data, pdfjs, extra = {}, { transfer = false, onPassword = null } = {}) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const task = pdfjs.getDocument({ data: transfer ? bytes : bytes.slice(), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, ...extra, onPassword: undefined });
+  // onPassword(yanlışMı) → parola | null (vazgeç: PasswordException ile biter)
+  if (onPassword) task.onPassword = (update, reason) => { Promise.resolve(onPassword(reason === 2)).then((p) => update(p ?? new Error('cancelled')), update); };
+  try {
+    return await task.promise;
+  } catch (err) {
+    await closePdf(task);
+    throw err;
+  }
 }
 
 /** İletişim kutusu için ön bilgi: sayfa sayısı, ilk sayfa boyutu (mm), OCG listesi */
@@ -616,10 +626,14 @@ export async function inspectPdf(pdf) {
  *   layers ('ocg'|'type'|'current'|'color'|'single'), layer (önek / tek katman adı), currentLayer ('current' kipinde
  *   hedef katman), ocgPrefix (OCG katman adı öneki, varsayılan 'PDF_'), vectors, text, solidFills (false: düz dolgular
  *   hiç alınmaz), fills (false: dolgu → kapalı çizgi), lineweights, linetypes,
- *   arcs, tessArcs, join, arcTol (kâğıtta mm, varsayılan 0,05), joinTol (kâğıtta mm, 0,02), ocgSkip [id],
+ *   arcs, tessArcs, join, arcTol (kâğıtta mm, varsayılan 0,05), joinTol (kâğıtta mm, 0,02), ocgSkip [id], ocgShow [ad] (PDF'te gizli olsa da açık katman),
+ *   clip (true: W kırpma yolları, form ve sayfa kutusu uygulanır), clipBox [x0,y0,x1,y1] (sayfa puntosu, sol alttan: yalnız bu bölge),
  *   annotations (true), skipPageBackground (true), ltscale (çizim LTSCALE), maxEntities
  * @param {object} pdfjs pdf.js modülü (OPS için)
  */
+const rectBox = (b, m) => { const p = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => ap(m, x, y)), X = p.map((q) => q[0]), Y = p.map((q) => q[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
+/** Açık alt yolu kapatır (closeStroke: kapanış çizgisi de çizilir) */
+const shut = (s) => { const a = s.segs[0].p0, z = s.segs[s.segs.length - 1].p3; return s.closed || (a[0] === z[0] && a[1] === z[1]) ? { ...s, closed: true } : { ...s, closed: true, segs: [...s.segs, { t: 'L', p0: z, p3: a }] }; };
 export async function importPdfDoc(pdf, o = {}, pdfjs) {
   const OPS = pdfjs.OPS;
   const unitMm = unitToMeter(o.units ?? 4) * 1000;
@@ -651,7 +665,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
     return name;
   };
   const ocLayer = (ids) => {
-    for (const id of ids) { const g = ocg.get(id); if (g) return useLayer(sanitizeLayerName(ocgPrefix + g.name), '#ffffff', !g.visible); }
+    for (const id of ids) { const g = ocg.get(id); if (g) return useLayer(sanitizeLayerName(ocgPrefix + g.name), '#ffffff', !g.visible && !o.ocgShow?.includes(g.name)); }
     return null;
   };
   /** kind: 'geom' | 'fill' | 'text' */
@@ -673,14 +687,14 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
   };
 
   const ents = [];
-  const stats = { lines: 0, arcs: 0, circles: 0, ellipses: 0, polylines: 0, hatches: 0, texts: 0, skipped: 0 };
+  const stats = { lines: 0, arcs: 0, circles: 0, ellipses: 0, polylines: 0, hatches: 0, texts: 0, skipped: 0, clipped: 0 };
   const total = pdf.numPages;
   const list = o.pages != null ? parsePageRange(o.pages, total) : [Math.min(Math.max(1, o.page || 1), total)];
   let offX = 0;
   const gapPt = 10 / PT_MM; // sayfalar arası 10 mm (kâğıtta)
 
   for (const pageNo of list) {
-    if (ents.length >= maxEnts) break;
+    if (ents.length >= maxEnts) { stats.truncated = true; break; }
     const page = await pdf.getPage(pageNo);
     const vp = page.getViewport({ scale: 1 });
     // kullanıcı uzayı → sayfa uzayı (punto, alt-sol orijin, y yukarı; /Rotate ve kırpma kutusu dahil)
@@ -697,6 +711,9 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
     const strokes = []; // {key, piece, props}
     const ops = await page.getOperatorList();
     let st = { m: [1, 0, 0, 1, 0, 0], stroke: 0, fill: 0, lw: 1, dash: null, fs: 0, cs: 0, ws: 0, hs: 1, lead: 0, rise: 0, mode: 0 };
+    const pageClip = o.clip !== false ? meet([0, 0, vp.width, vp.height], o.clipBox || null) : null; // r6: sayfa kutusu ve (altlıktan) istenen bölge
+    if (pageClip) st.clip = pageClip;
+    let pendClip = false;
     const stack = [];
     const ocStack = [];
     let tm = [1, 0, 0, 1, 0, 0], tlm = [1, 0, 0, 1, 0, 0];
@@ -785,7 +802,9 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         case OPS.save: stack.push({ ...st }); break;
         case OPS.restore: st = stack.pop() || st; break;
         case OPS.transform: st.m = mulM(st.m, args); break;
-        case OPS.paintFormXObjectBegin: stack.push({ ...st }); if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) st.m = mulM(st.m, [...args[0]]); break;
+        case OPS.paintFormXObjectBegin: stack.push({ ...st }); if (Array.isArray(args[0]) || ArrayBuffer.isView(args[0])) st.m = mulM(st.m, [...args[0]]);
+          if (st.clip && args[1]?.length === 4) st.clip = meet(st.clip, rectBox(args[1], mulM(Dm, st.m)));
+          break;
         case OPS.paintFormXObjectEnd: st = stack.pop() || st; break;
         case OPS.beginAnnotation: {
           stack.push({ ...st });
@@ -793,7 +812,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
           ocStack.push(null);
           // görünüm akışı sayfa uzayına göre: (pdf.js canvas.js beginAnnotation) taban dönüşüm · transform · matrix, varsayılan durum
           const t = args[2], mm = args[3];
-          st = { ...st, m: [1, 0, 0, 1, 0, 0], stroke: 0, fill: 0, lw: 1, dash: null, mode: 0 };
+          st = { ...st, m: [1, 0, 0, 1, 0, 0], stroke: 0, fill: 0, lw: 1, dash: null, mode: 0, clip: pageClip }; // sayfa içeriğinin kapatılmamış kırpması ek açıklamayı kesmez
           if (t?.length === 6) st.m = mulM(st.m, [...t]);
           if (mm?.length === 6) st.m = mulM(st.m, [...mm]);
           break;
@@ -831,31 +850,41 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         case OPS.showText: case OPS.showSpacedText: {
           const m = mulM(Dm, mulM(st.m, tm));
           const p = ap(m, 0, st.rise);
-          textRecs.push({ x: p[0], y: p[1], color: st.fill, oc: curOc(), mode: st.mode });
-          tm = mulM(tm, [1, 0, 0, 1, textAdvance(args[0]), 0]);
+          const adv = textAdvance(args[0]), q = ap(m, adv, st.rise), h = ap(m, 0, st.rise + st.fs), r = Math.hypot(h[0] - p[0], h[1] - p[1]);
+          const hid = relate([Math.min(p[0], q[0]) - r * 0.3, Math.min(p[1], q[1]) - r * 0.3, Math.max(p[0], q[0]) + r * 0.3, Math.max(p[1], q[1]) + r * 0.3], st.clip) === 'out'; // r6: kırpma dışında
+          textRecs.push({ x: p[0], y: p[1], color: st.fill, oc: curOc(), mode: st.mode, hid });
+          tm = mulM(tm, [1, 0, 0, 1, adv, 0]);
           break;
         }
+        case OPS.clip: case OPS.eoClip: pendClip = true; break;
         case OPS.constructPath: {
-          if (!opt.vectors) break;
-          const op = args[0];
+          const op = args[0], isClip = pendClip;
+          pendClip = false;
+          if (!opt.vectors && !isClip) break;
           const data = args[1]?.[0] ?? (typeof args[1]?.length === 'number' && typeof args[1][0] === 'number' ? args[1] : null);
           if (!data || typeof data.length !== 'number') break;
           const oc = curOc();
-          if (skipped(oc)) break;
-          const m = mulM(Dm, st.m);
-          const subs = toSubpaths(data, m);
-          if (!subs.length) break;
-          if (op === OPS.stroke || op === OPS.closeStroke) emitStroke(subs, m, oc, op === OPS.closeStroke);
-          else if (op === OPS.fill || op === OPS.eoFill) emitFill(subs, m, oc);
+          if (skipped(oc) && !isClip) break;
+          const m = mulM(Dm, st.m), box = st.clip;
+          let subs = toSubpaths(data, m);
+          if (isClip && st.clip) st.clip = meet(st.clip, boxOf(subs, true) || [0, 0, -1, -1]); // boyama önceki bölgeyle, sonrası yenisiyle
+          if (!subs.length || !opt.vectors || skipped(oc)) break;
+          const rel = relate(boxOf(subs), box);
+          if (rel === 'out') { if (op !== OPS.endPath) stats.clipped++; break; }
+          const paint = subs;
+          if (rel === 'cross') { subs = clipStroke(op === OPS.closeStroke || op === OPS.closeFillStroke || op === OPS.closeEOFillStroke ? subs.map(shut) : subs, box); }
+          const cf = rel === 'cross' ? clipFill(paint, box) : paint;
+          if (op === OPS.stroke || op === OPS.closeStroke) emitStroke(subs, m, oc, rel === 'in' && op === OPS.closeStroke);
+          else if (op === OPS.fill || op === OPS.eoFill) emitFill(cf, m, oc);
           else if (op === OPS.fillStroke || op === OPS.eoFillStroke || op === OPS.closeFillStroke || op === OPS.closeEOFillStroke) {
-            emitFill(subs.map((s) => ({ ...s, segs: s.segs.slice() })), m, oc);
-            emitStroke(subs, m, oc, true);
+            emitFill(cf.map((s) => ({ ...s, segs: s.segs.slice() })), m, oc);
+            emitStroke(subs, m, oc, rel === 'in' && (op === OPS.closeFillStroke || op === OPS.closeEOFillStroke)); // B / B*: açık yolun kapanış çizgisi çizilmez
           }
           break;
         }
         default: break;
       }
-      if (ents.length + strokes.length > maxEnts) break;
+      if (ents.length + strokes.length > maxEnts) { stats.truncated = true; break; }
     }
 
     // birleştirme → nesneler
@@ -879,6 +908,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
       textRecs.forEach((r, idx) => { const key = `${Math.floor(r.x / G)},${Math.floor(r.y / G)}`; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(idx); });
       let last = null; // son doğrudan eşlenen görünür kayıt (eşleşmeyen yazıya yalnız renk/katman ödünç verir)
       for (const it of tc.items) {
+        if (o.strictLimit && ents.length >= maxEnts) { stats.truncated = true; break; }
         if (!it.str || !it.str.trim()) continue;
         const t = it.transform; // kullanıcı uzayı (CTM dahil)
         const p = ap(Dm, t[4], t[5]);
@@ -898,7 +928,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         // doğrudan eşleşen kayda uygulanır (görünür bir yazı, önceki görünmez OCR yazısı yüzünden düşürülmez).
         const direct = best && bd <= tol ? best : null;
         if (direct && (direct.mode === 3 || direct.mode === 7)) continue; // görünmez yazı (OCR katmanı vb.)
-        if (direct && skipped(direct.oc)) continue;
+        if (direct && (skipped(direct.oc) || direct.hid)) { if (direct.hid) stats.clipped++; continue; }
         if (direct) last = direct;
         const rec = direct || last;
         const oc = rec?.oc || [];
@@ -913,6 +943,8 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         stats.texts++;
       }
     }
+    if (o.strictLimit && stats.truncated) break;
+    if (o.cleanupPages) page.cleanup?.();
   }
   return {
     entities: ents, pages: total, page: list[0], pageList: list, texts: stats.texts, stats,

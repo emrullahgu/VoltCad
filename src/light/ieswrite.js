@@ -20,7 +20,7 @@
 // DOĞRULANMALI (LM-63-2019 metni elde yok, değerler yaygın uygulamadan): dosya üretim türü kodu 1.00001 ("tanımsız"),
 // satır uzunluğu sınırı (burada güvenli taraf: 132 karakter), [ISSUEDATE] biçimi (burada ISO 8601 YYYY-AA-GG),
 // satır sonu CR LF ve karakter kümesi (burada ASCII'ye indirgenir).
-import { intensityC, lampSets, lampSetScale } from './illum.js';
+import { intensityC, lampSets, lampSetScale, lampSetWarnings } from './illum.js';
 import { parsePhotometryEx } from './phfile.js';
 import { t } from '../i18n.js';
 
@@ -116,7 +116,7 @@ const isoDate = (d) => {
  * @param {Record<string, string>} [o.keywords] anahtar sözcük üzerine yazma / ekleme (anahtar büyük harfe çevrilir)
  * @param {Date|string} [o.date] [ISSUEDATE] (yoksa dosyadaki tarih, o da yoksa bugün)
  * @param {string} [o.fileGenType] dosya üretim türü (varsayılan 1.00001 tanımsız)
- * @param {{width:number, length:number, height?:number}} [o.opening] ışık yayan açıklık [m] (C0–C180 en, C90–C270 boy;
+ * @param {{width:number, length:number, height?:number}} [o.opening] ışık yayan açıklık [m] (LM-63: en C90–C270, boy C0–C180;
  *   negatif en ve boy = yuvarlak); yoksa dosyadan
  * @param {boolean} [o.tilt=true] okunan TILT tablosunu TILT=INCLUDE olarak yaz
  * @param {number} [o.maxLine=132] @param {string} [o.eol='\r\n'] @param {number} [o.sig=10] anlamlı hane
@@ -162,8 +162,8 @@ export function writeIes(ph, o = {}) {
     utype = info.utype === 1 ? 1 : 2;
     width = +info.dims.width || 0; length = +info.dims.length || 0; height = +info.dims.height || 0;
   } else if (ph.format === 'EULUMDAT' && (info.emitL > 0)) {
-    // EULUMDAT satır 16–17: ışık yayan alanın boyu (çap) ve eni (mm; en 0 → yuvarlak). Boy C0–C180 doğrultusunda kabul
-    // edilir (src/light/phfile.js emitDims ile aynı kabul — üretici belgesiyle doğrulanmalı).
+    // EULUMDAT satır 16–17: ışık yayan alanın boyu (çap) ve eni (mm; en 0 → yuvarlak). EULUMDAT boyu C90–C270
+    // doğrultusundadır; LM-63'te bu doğrultunun ölçüsü "genişlik"tir (src/light/phfile.js emitDims ile aynı kural).
     if (info.emitW > 0) { width = info.emitL / 1000; length = info.emitW / 1000; } else { width = length = -info.emitL / 1000; }
   } else if (ph.format === 'EULUMDAT') warnings.push(t('IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı'));
 
@@ -215,7 +215,7 @@ export function writeIes(ph, o = {}) {
     const row = vAngles.map((g) => fmt(intensityC(ph, h, g) * k));
     lines.push(...wrapTokens(row, maxLine));
   }
-  if (Array.isArray(ph.warnings) && ph.warnings.length) for (const w of ph.warnings) warnings.push(t('Kaynak dosya: {w}', { w }));
+  if (Array.isArray(ph.warnings) && ph.warnings.length) for (const w of lampSetWarnings(ph, sel)) warnings.push(t('Kaynak dosya: {w}', { w }));
   return { text: lines.join(eol) + eol, warnings, hAngles, vAngles };
 }
 

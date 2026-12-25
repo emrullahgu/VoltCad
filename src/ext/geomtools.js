@@ -4,18 +4,21 @@
 //   WIPEOUT  noktalar (Enter: oluştur) | P = kapalı polyline'dan | Ç = çerçeveler AÇIK/KAPALI (çizimdeki tüm maskeler)
 //   MEA  M = mesafe (Ç: çoklu nokta) | Y = yarıçap | A = açı (yay, daire, iki çizgi veya Enter: köşe) | L = alan (N nesne, E ekle, Ç çıkar)
 //   MA   kaynak nesne (önceden tek nesne seçiliyse o) → hedefler (tıklama veya boş alanda pencere); Ayarlar = temel + özel özellikler
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, getHost, getSysvar } from '../ext-api.js';
+import { uL, uA, uD, uLU, unDeg, spaceUnits, showUnitsOf, isFeet, areaText as unitArea } from '../units.js';
+import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from '../ocs.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, getHost, getSysvar } from '../ext-api.js';
 import { linePath, previewEntity, drawLabel, newId } from '../editor.js';
 import { bulgePts } from '../geometry.js';
 import { regionPolylines, ringArea } from '../boundtools.js';
 import { pickRegion } from '../gaptol.js';
 import { gapTolOption, gapTolEnter } from './gaptol.js';
 import '../raster/register.js'; // Ü2.4: IMAGE + IMAGEDEF okuma / DXF yazımı (docs/features/resimler.md)
-import { makeWipeout, wipeoutDxfWriter, wipeoutDxfFinalizer } from '../wipeout.js';
+import { makeWipeout } from '../wipeout.js';
 import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
 import { colorValue, colorText, lwIndex, LW_OPTIONS, transValue } from '../props/common.js';
 import { prompt } from '../prompt.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 import { t, tn, numLocale } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -36,7 +39,7 @@ function saveMatchSettings(s) { try { globalThis.localStorage?.setItem(PREF_KEY,
 /** Oturum ayarları (komutlar arasında korunur) */
 export const geomSettings = { islands: true, arcs: true, wipeFrame: true, matchprop: loadMatchSettings() };
 
-registerCommand(['BO', 'BOUNDARY', 'BPOLY', 'SINIR', 'SINIROLUSTUR'], 'boundary');
+registerCommand(['BO', 'BOUNDARY', '-BOUNDARY', 'BPOLY', 'SINIR', 'SINIROLUSTUR'], 'boundary');
 registerCommand(['WIPEOUT', 'MASKE', 'ORTU'], 'wipeout');
 registerCommand(['MEA', 'MEASUREGEOM', 'GEOOLC', 'OLCGEO'], 'measuregeom');
 registerCommand(['MATCHPROPAYAR', 'OZELLIKAYAR'], 'matchpropset');
@@ -49,8 +52,6 @@ registerMenuItem({ label: t('Sınır oluştur — iç noktadan polyline (BOUNDAR
 registerMenuItem({ label: t('Maske / Wipeout'), kbd: 'WIPEOUT', run: () => getHost().editor.run('wipeout') });
 registerMenuItem({ label: t('Geometri ölç — mesafe, yarıçap, açı, alan (MEASUREGEOM)'), kbd: 'MEA', run: () => getHost().editor.run('measuregeom') });
 registerMenuItem({ label: t('Özellik eşle ayarları…'), kbd: 'MA → A', cmd: 'MATCHPROPAYAR', run: () => openMatchSettings() });
-registerDxfWriter(wipeoutDxfWriter);
-registerDxfFinalizer(wipeoutDxfFinalizer);
 
 // ---------------- ortak yardımcılar ----------------
 const msg = (ed, s, err = false) => ed.app.message?.(s, err);
@@ -59,18 +60,19 @@ const centroid = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.r
 
 /** Alan metni: "12,5 mm² = 0,0000125 m²" (birim biliniyorsa m² karşılığı) */
 export function areaText(ed, A) {
+  if (isFeet(showUnitsOf(ed.doc))) return unitArea(ed.doc, A);
   const u = ed.unitName?.() || '';
-  const m2 = toSquareMeters(A, ed.doc.units);
-  return `${fmt(A)}${u ? ' ' + u + '²' : ''}${m2 != null && ed.doc.units !== 6 ? ` = ${fmt(m2, Math.abs(m2) < 1 ? 6 : 3)} m²` : ''}`;
+  const su = spaceUnits(ed.doc), m2 = toSquareMeters(A, su);
+  return `${fmt(A)}${u ? ' ' + u + '²' : ''}${m2 != null && su !== 6 ? ` = ${fmt(m2, Math.abs(m2) < 1 ? 6 : 3)} m²` : ''}`;
 }
-const lenText = (ed, d) => `${fmt(d)}${ed.unitName?.() ? ' ' + ed.unitName() : ''}`;
+const lenText = uLU;
 /** Etkin UCS: X ekseni açısı (rad) ve dünya → UCS nokta dönüşümü (UCS yoksa dünya) */
 const ucsRot = (ed) => +ed.ucs?.a || 0;
 const toUcs = (ed, p) => (ed.ucs && ed.toU ? ed.toU(p) : p);
 const ucsTag = (ed) => (ed.ucs ? ' (UCS)' : '');
 
-function ringPath(ctx, r, ring) {
-  ctx.beginPath();
+function ringPath(ctx, r, ring, append = false) {
+  if (!append) ctx.beginPath();
   for (let i = 0; i < ring.length; i += 2) { const [x, y] = r.toScreen(ring[i], ring[i + 1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
   ctx.closePath();
 }
@@ -91,7 +93,7 @@ function highlightItem(ctx, r, ed, it) {
   if (it.prims.some((p) => p.t === 'text') && it.prims.length < 50) { previewEntity(ctx, r, ed, it.e); return; }
   const path = new Path2D();
   let budget = 100000;
-  for (const p of it.prims) {
+  for (const p of forView(it.prims, r)) {
     const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' || p.t === 'wipe' ? p.rings : [];
     for (const rg of rings) for (let i = 0; i < rg.length && budget-- > 0; i += 2) { const [x, y] = r.toScreen(rg[i], rg[i + 1]); i ? path.lineTo(x, y) : path.moveTo(x, y); }
   }
@@ -109,6 +111,7 @@ export function boundaryTool(ed) {
   // HPGAPTOL > 0: tolerans içindeki açıklıklar düz köprüyle kapatılır; bölge ekrana sığmıyorsa arama büyütülür (src/gaptol.js)
   const compute = (p) => pickRegion(ed.doc, p[0], p[1], ed.r?.viewRect?.() || ed.doc.extents?.(false) || [-1e9, -1e9, 1e9, 1e9], { islands: geomSettings.islands, gapTol: getSysvar('HPGAPTOL', 0) });
   const tool = {
+    picking: true, // r6: iç nokta yakalanmaz
     prompt: '',
     refresh() {
       tool.prompt = tn('SINIR (BO) [ada algılama: {v}] — İç noktaya tıklayın ({n} bölge) · A=Ada algılama G=Geri al T=Boşluk toleransı ({v2}) · Enter: oluştur', picks.length, { v: geomSettings.islands ? t('AÇIK') : t('KAPALI'), v2: fmt(getSysvar('HPGAPTOL', 0), 6) });
@@ -182,7 +185,7 @@ export function boundaryTool(ed) {
 
 // ==================== WIPEOUT ====================
 /** Yeni maskelerin çerçeve durumu: çizimdeki mevcut maskelerle aynı (AutoCAD'de çizim geneli ayardır) */
-function frameDefault(doc) {
+export function frameDefault(doc) {
   for (const it of doc.items.values()) if (it.e.type === 'WIPEOUT') return it.e._frame !== false;
   return geomSettings.wipeFrame;
 }
@@ -209,6 +212,7 @@ export function setWipeoutFrames(doc, on) {
 
 /** Kapalı polyline köşelerinden (yaylar parçalanarak) dünya noktaları */
 export function polylinePoints(e) {
+  if (isTiltedOcs(e)) { const M = ocsMatrix(e); return polylinePoints(planeCopy(e)).map((p) => ocsApply(M, p)); }
   const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
   const v = (e.vertices || []).filter((q) => !(q.flag & 16)).map((q) => ({ x: q.x * f, y: q.y, bulge: (q.bulge || 0) * f }));
   return ptsOf(bulgePts(v, true));
@@ -217,6 +221,7 @@ export function polylinePoints(e) {
 export function wipeoutTool(ed) {
   const isClosedPl = (it) => (it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1) === 1;
   const tool = {
+    picking: () => tool.phase === 'pline', // r6: nesne seçerken yakalama yok
     phase: 'pts', // 'pts' | 'pline' | 'erase' | 'frames'
     pts: [], plId: null,
     prompt: '',
@@ -304,6 +309,7 @@ const RX = {
 export function measureGeomTool(ed) {
   const total = new AreaTotal();
   const tool = {
+    picking: () => tool.mode === 'rad' || (tool.mode === 'ang' && (tool.phase === 0 || tool.phase === 'line2')) || (tool.mode === 'area' && tool.phase === 'obj'), // r6
     mode: 'dist', phase: 0, pts: [], multi: false,
     areaMode: 0,     // 0: tek ölçüm, +1: ekle, −1: çıkar
     areaRings: [],   // [{ring, sign}] kaplamada gösterilen alanlar
@@ -339,11 +345,11 @@ export function measureGeomTool(ed) {
       if (tool.pts.length < 2) { tool.refresh(); return; }
       if (tool.multi) {
         const L = pathLength(tool.pts), di = distanceInfo(tool.pts[tool.pts.length - 2], p, ucsRot(ed));
-        tool.show([tn('Toplam uzunluk: {value} ({v} parça)', tool.pts.length - 1, { value: lenText(ed, L), v: tool.pts.length - 1 }), t('Son parça: {value}  ∠{angle}°', { value: lenText(ed, di.d), angle: fmt(di.angle, 2) })], { pts: [...tool.pts], at: p });
+        tool.show([tn('Toplam uzunluk: {value} ({v} parça)', tool.pts.length - 1, { value: lenText(ed, L), v: tool.pts.length - 1 }), unDeg(t('Son parça: {value}  ∠{angle}°', { value: lenText(ed, di.d), angle: uD(ed, di.angle) }))], { pts: [...tool.pts], at: p });
         tool.refresh(); return;
       }
       const a = tool.pts[0], di = distanceInfo(a, p, ucsRot(ed));
-      tool.show([t('Mesafe: {value}', { value: lenText(ed, di.d) }), t('XY düzlemindeki açı{ucs}: {angle}°', { ucs: ucsTag(ed), angle: fmt(di.angle, 2) }), `ΔX: ${fmt(di.dx)}  ΔY: ${fmt(di.dy)}`], { pts: [a, p], at: p });
+      tool.show([t('Mesafe: {value}', { value: lenText(ed, di.d) }), unDeg(t('XY düzlemindeki açı{ucs}: {angle}°', { ucs: ucsTag(ed), angle: uD(ed, di.angle) })), `ΔX: ${uL(ed, di.dx)}  ΔY: ${uL(ed, di.dy)}`], { pts: [a, p], at: p });
       tool.pts = []; tool.refresh();
     },
 
@@ -366,7 +372,7 @@ export function measureGeomTool(ed) {
         const [v, p1] = tool.phase === 'v2' ? [tool.pts[0], tool.pts[1]] : [tool.angRef.center, tool.angRef.p1];
         const a = angleAtVertex(v, p1, p);
         if (a == null) { msg(ed, t('Uç nokta köşeyle çakışamaz'), true); return; }
-        tool.show([t('Açı: {a}°', { a: fmt(a, 3) })], { pts: [p1, v, p], at: v });
+        tool.show([unDeg(t('Açı: {a}°', { a: uA(ed, a) }))], { pts: [p1, v, p], at: v });
         tool.phase = 0; tool.pts = []; tool.angRef = null; tool.refresh(); return;
       }
       const id = pick(ed, p, (it) => ['ARC', 'CIRCLE', 'LINE', 'LWPOLYLINE', 'POLYLINE2D'].includes(it.e.type));
@@ -377,24 +383,22 @@ export function measureGeomTool(ed) {
         const r = angleBetweenLines(tool.angRef.seg, tool.angRef.p1, seg, p);
         if (!r) return;
         if (r.parallel) tool.show([t('Açı: 0° (çizgiler paralel)')], { pts: [...tool.angRef.seg, ...seg], at: p });
-        else tool.show([t('Açı: {angle}°', { angle: fmt(r.angle, 3) }), t('Bütünler açı: {v}°', { v: fmt(180 - r.angle, 3) })], { pts: [tool.angRef.p1, r.vertex, p], at: r.vertex });
+        else tool.show([unDeg(t('Açı: {angle}°', { angle: uA(ed, r.angle) })), unDeg(t('Bütünler açı: {v}°', { v: uA(ed, 180 - r.angle) }))], { pts: [tool.angRef.p1, r.vertex, p], at: r.vertex });
         tool.phase = 0; tool.angRef = null; tool.refresh(); return;
       }
       if (id == null) { msg(ed, t('Yay, daire veya çizgi seçin (köşe yöntemi için Enter)')); return; }
       const e = ed.doc.items.get(id).e;
       if (e.type === 'ARC') {
-        const f = e.extrusionDirection?.z < -0.5 ? -1 : 1, c = [e.center.x * f, e.center.y];
-        const end = (a) => [c[0] + e.radius * Math.cos(a) * f, c[1] + e.radius * Math.sin(a)];
-        tool.show([t('Yay açısı: {v}°', { v: fmt(arcAngle(e), 3) }), t('Yay uzunluğu: {value}', { value: lenText(ed, (e.radius * arcAngle(e) * Math.PI) / 180) })], { pts: [end(e.startAngle), c, end(e.endAngle)], at: c });
+        const M = ocsMatrix(e), end = (a, r = e.radius) => ocsApply(M, [e.center.x + r * Math.cos(a), e.center.y + r * Math.sin(a)]), c = end(0, 0);
+        tool.show([unDeg(t('Yay açısı: {v}°', { v: uA(ed, arcAngle(e)) })), t('Yay uzunluğu: {value}', { value: lenText(ed, (e.radius * arcAngle(e) * Math.PI) / 180) })], { pts: [end(e.startAngle), c, end(e.endAngle)], at: c });
         return;
       }
       if (e.type === 'CIRCLE') {
-        const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-        tool.angRef = { center: [e.center.x * f, e.center.y], p1: p }; tool.pts = [tool.angRef.center]; tool.phase = 'circle2'; tool.refresh(); return;
+        tool.angRef = { center: ocsApply(ocsMatrix(e), [e.center.x, e.center.y]), p1: p }; tool.pts = [tool.angRef.center]; tool.phase = 'circle2'; tool.refresh(); return;
       }
       if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
         const s = polySegmentAt(e, p);
-        if (s?.kind === 'arc') { const a = Math.abs((s.theta * 180) / Math.PI); tool.show([t('Yay açısı: {a}°', { a: fmt(a, 3) }), t('Yay uzunluğu: {value}', { value: lenText(ed, s.r * Math.abs(s.theta)) })], { pts: [s.a, s.center, s.b], at: s.center }); return; }
+        if (s?.kind === 'arc') { const a = Math.abs((s.theta * 180) / Math.PI); tool.show([unDeg(t('Yay açısı: {a}°', { a: uA(ed, a) })), t('Yay uzunluğu: {value}', { value: lenText(ed, s.r * Math.abs(s.theta)) })], { pts: [s.a, s.center, s.b], at: s.center }); return; }
       }
       const seg = lineSegmentAt(e, p);
       if (!seg) { msg(ed, t('Bu nesnede açı ölçülemez'), true); return; }
@@ -402,14 +406,14 @@ export function measureGeomTool(ed) {
     },
 
     // ---- alan ----
-    areaResult(A, P, label, ring, closed = true) {
+    areaResult(A, P, label, ring, closed = true, islands = []) {
       // açık nesne (yay, açık polyline/spline): alan uçları birleştiren kirişle; boy kirişi içermez (AutoCAD "Length")
       const lines = [`${label}`, t('Alan: {value}', { value: areaText(ed, A) }), closed ? t('Çevre: {value}', { value: lenText(ed, P) }) : t('Uzunluk (kiriş hariç): {value}', { value: lenText(ed, P) })];
       if (tool.areaMode) {
         total.add(A, P, tool.areaMode, label);
-        tool.areaRings.push({ ring, sign: tool.areaMode });
+        tool.areaRings.push({ ring, islands, sign: tool.areaMode });
         lines.push(tn('{v} → Toplam alan: {value} ({n} ölçüm)', total.items.length, { v: tool.areaMode > 0 ? t('Eklendi') : t('Çıkarıldı'), value: areaText(ed, total.total) }));
-      } else tool.areaRings = [{ ring, sign: 0 }];
+      } else tool.areaRings = [{ ring, islands, sign: 0 }];
       const pts = ptsOf(ring);
       tool.show(lines, { pts, closed: true, at: centroid(pts) });
     },
@@ -427,7 +431,8 @@ export function measureGeomTool(ed) {
       const it = ed.doc.items.get(id);
       const pl = it.prims.find((q) => q.t === 'pl' && q.pts.length >= 4) || it.prims.find((q) => q.t === 'fill');
       const ring = pl ? (pl.t === 'pl' ? pl.pts : pl.rings[0]) : [];
-      tool.areaResult(info.area, info.perimeter, `${info.kind}${info.exact ? '' : t(' (çizim çokgeninden, yaklaşık)')}`, ring, info.closed !== false);
+      const islands = pl?.t === 'fill' ? pl.rings.slice(1) : [];
+      tool.areaResult(info.area, info.perimeter, `${info.kind}${info.exact ? '' : t(' (çizim çokgeninden, yaklaşık)')}`, ring, info.closed !== false, islands);
       if (!tool.areaMode) { tool.phase = 'start'; tool.refresh(); } else tool.refresh();
     },
 
@@ -476,17 +481,19 @@ export function measureGeomTool(ed) {
     },
     preview(ctx, r, c) {
       ctx.save();
-      for (const { ring, sign } of tool.areaRings) {
+      for (const { ring, islands, sign } of tool.areaRings) {
         if (!ring.length) continue;
         ctx.fillStyle = sign < 0 ? 'rgba(229,83,75,.22)' : sign > 0 ? 'rgba(0,200,120,.20)' : 'rgba(255,79,216,.12)';
         ctx.strokeStyle = sign < 0 ? '#e5534b' : sign > 0 ? '#00c878' : '#ff4fd8';
-        ringPath(ctx, r, ring); ctx.fill(); ctx.stroke();
+        ringPath(ctx, r, ring);
+        for (const island of islands) ringPath(ctx, r, island, true);
+        ctx.fill('evenodd'); ctx.stroke();
       }
       ctx.restore();
       if (tool.mode === 'dist' && tool.pts.length) {
         linePath(ctx, r, [...tool.pts, c]);
         const di = distanceInfo(tool.pts[tool.pts.length - 1], c, ucsRot(ed));
-        drawLabel(ctx, r, c, tool.multi ? `Σ ${lenText(ed, pathLength([...tool.pts, c]))}` : `${lenText(ed, di.d)}  ∠${fmt(di.angle, 1)}°`);
+        drawLabel(ctx, r, c, tool.multi ? `Σ ${lenText(ed, pathLength([...tool.pts, c]))}` : unDeg(`${lenText(ed, di.d)}  ∠${uD(ed, di.angle)}°`));
       } else if (tool.mode === 'area' && tool.phase === 'pts' && tool.pts.length) {
         const pts = [...tool.pts, c];
         ctx.save(); ctx.fillStyle = tool.areaMode < 0 ? 'rgba(229,83,75,.15)' : 'rgba(255,176,32,.15)'; ringPath(ctx, r, pts.flat()); ctx.fill(); ctx.stroke(); ctx.restore();
@@ -495,7 +502,7 @@ export function measureGeomTool(ed) {
         const [v, p1] = tool.phase === 'v2' ? [tool.pts[0], tool.pts[1]] : [tool.angRef.center, tool.angRef.p1];
         linePath(ctx, r, [p1, v, c]);
         const a = angleAtVertex(v, p1, c);
-        if (a != null) drawLabel(ctx, r, c, `${fmt(a, 2)}°`);
+        if (a != null) drawLabel(ctx, r, c, unDeg(`${uA(ed, a)}°`));
       } else if (tool.mode === 'ang' && tool.phase === 'v1') linePath(ctx, r, [tool.pts[0], c]);
       if (tool.mode === 'area' && tool.areaMode) tag(ctx, r, c, [t('Toplam: {value}', { value: areaText(ed, total.total) })], '#9be9a8', 36);
     },
@@ -552,6 +559,7 @@ const SETTINGS_KW = { key: 'Settings', tr: 'Ayarlar', id: 'settings' };
 export function matchPropTool(ed) {
   const st = geomSettings.matchprop;
   const tool = {
+    picking: true, // r6: seçim ve seçim penceresi yakalamadan etkilenmez
     src: null, srcId: null, win: null, applied: 0,
     prompt: '',
     base: () => tool.win,

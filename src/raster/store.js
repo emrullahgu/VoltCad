@@ -1,10 +1,13 @@
 // Resim dosyası yükleyicisi (Ü2.4): eşzamansız, boyut sınırlı. Dosya erişimi `io` ile verilir (masaüstü: electron/ipc/images.cjs,
 // web: kullanıcının seçtiği dosyalar); burada ağ erişimi yoktur. Belge: docs/features/resimler.md
 //   io.read({paths, host, name}) → {path, bytes} | {path?, why: 'blocked' | 'big' | 'bad'} | null
-import { rasterState, resetState, release, setWantHandler, BLOBS } from './state.js';
+import { rasterState, resetState, release, setWantHandler, setReleaseHandler, BLOBS } from './state.js';
 import { imageCandidates } from './paths.js';
-import { adjustLut, rasterEntities, isSpaceBlock } from './image.js';
+import { adjustPixels, needsAdjust, rasterEntities, isRaster, isSpaceBlock } from './image.js';
+import { isPdfUnderlay, underKey, pageOf } from './pdfunder.js';
+import { env, BASE_MAX, PLOT_MAX, fitK, withPdf, dropPdfs, pageInfo, pdfLayers, renderPart, registerTiles, dropTiles, underRec } from './pdfrender.js';
 import { tiffInfo, decodeTiff } from './tiff.js';
+import { imageCut } from './cut.js';
 import { decodePng, jpegSize } from '../plot/publish.js';
 import { rebuildRefs } from '../xref.js';
 
@@ -12,6 +15,7 @@ export const MAX_FILE = 64 << 20;       // tek dosya
 export const MAX_TOTAL = 768 << 20;     // bir çizimin resimleri (dosya baytı)
 export const MAX_PIXELS = 120e6;        // tarayıcının açacağı piksel (çözülmüş ≈ 480 MB)
 const PARALLEL = 3;
+let idSeq = 0;
 
 /** İçerikten tür ve piksel boyutu: {type, mime, w, h} | null. Uzantıya güvenilmez. */
 export function sniffImage(b) {
@@ -61,6 +65,23 @@ export function neutralJpeg(b) {
   return b;
 }
 
+setReleaseHandler(dropTiles);
+/** PDF altlığı sayfası → kayıt (w × h: punto; k: punto başına piksel). read: baytları yeniden getirir (yakınlaşınca, çıktı alırken) */
+async function pdfRecord(bytes, want, id, read) {
+  if (!isPdfBytes(bytes)) return { st: 'bad' };
+  let first = bytes;
+  const run = (fn) => withPdf(id, async () => { const b = first || await read(); first = null; return b; }, fn);
+  return run(async (pdf) => {
+    first = null;
+    const s = await pageInfo(pdf, want.page);
+    if (!s) return { st: 'bad', why: 'page', type: 'pdf', size: bytes.length };
+    const k = fitK(s.w, s.h, 200 / 72, BASE_MAX), blob = await env.blob(await renderPart(pdf, want, k)), src = URL.createObjectURL(blob);
+    BLOBS.set(src, blob);
+    return { st: 'ok', type: 'pdf', w: s.w, h: s.h, size: bytes.length, pages: s.pages, layers: await pdfLayers(pdf), k, src, with: run };
+  }).catch((err) => ({ st: 'bad', why: err?.name === 'PasswordException' ? 'password' : 'pdf' }));
+}
+export const isPdfBytes = (b) => { for (let i = 0; i < Math.min(1024, (b?.length || 0) - 5); i++) if (b[i] === 0x25 && b[i + 1] === 0x50 && b[i + 2] === 0x44 && b[i + 3] === 0x46 && b[i + 4] === 0x2d) return true; return false; };
+
 async function toRecord(bytes) {
   const s = sniffImage(bytes);
   if (!s) return { st: 'bad' };
@@ -69,9 +90,11 @@ async function toRecord(bytes) {
   if (s.type === 'tif') {
     const d = await decodeTiff(bytes);
     if (!d) return { ...out, st: 'bad', why: 'tif' };
+    if (d.lost) out.cut = true;
     blob = new Blob([bmpOf(d)], { type: 'image/bmp' });
   } else {
     if (s.w * s.h > MAX_PIXELS) return { ...out, st: 'big' };
+    if (imageCut(bytes)) out.cut = true; // tarayıcı yarım resmi hatasız açar
     blob = new Blob([s.type === 'jpg' ? neutralJpeg(bytes) : bytes], { type: s.mime });
   }
   const src = URL.createObjectURL(blob);
@@ -94,8 +117,8 @@ export function rebuildImages(doc, extra = []) {
   if (!doc) return 0;
   const dirty = doc.dirty, names = new Set(extra);
   let n = 0;
-  for (const [k, b] of doc.blocks || []) if (!isSpaceBlock(k) && (b?.entities || []).some((e) => e?.type === 'IMAGE' && !e._src)) names.add(k);
-  const run = (d) => { let k = 0; for (const it of d.items.values()) if (it.e?.type === 'IMAGE' && !it.e._src) { d._build(it); k++; } if (k) d.emit?.('change'); n += k; };
+  for (const [k, b] of doc.blocks || []) if (!isSpaceBlock(k) && (b?.entities || []).some(isRaster)) names.add(k);
+  const run = (d) => { let k = 0; for (const it of d.items.values()) if (isRaster(it.e)) { d._build(it); k++; } if (k) d.emit?.('change'); n += k; };
   run(doc);
   for (const L of doc.layouts || []) if (L?._doc) run(L._doc);
   if (names.size) n += rebuildRefs(doc, names);
@@ -115,6 +138,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
     return job;
   };
   /** Dış referans bloğundaki resimler o dosyanın klasöründe de aranır */
+  const ids = new WeakMap(), docId = (b) => { if (!ids.has(b)) ids.set(b, ++idSeq); return ids.get(b); };
   const xrefDirs = (blocks, path) => {
     const out = [];
     for (const b of blocks.values()) if (b?._xref?.found && (b.entities || []).some((e) => e?._idef?.path === path)) out.push(b._xref.found.replace(/[\\/][^\\/]*$/, ''));
@@ -129,24 +153,34 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
     for (let round = 0; round < 8; round++) {
       const st = rasterState(blocks), gen = st.gen, todo = [...st.files.values()].filter((r) => r.st === 'want');
       if (!todo.length) break;
-      let total = 0; for (const r of st.files.values()) if (r.st === 'ok') total += r.size || 0;
+      const seen = new Set(), sizeOf = (p, n) => (seen.has(p) ? 0 : (seen.add(p), n || 0)); // aynı PDF'in sayfaları bir kez sayılır
+      let total = 0; for (const r of st.files.values()) if (r.st === 'ok') total += sizeOf(r.path, r.size);
+      const reads = new Map(), left = new Map(); // çok sayfalı PDF diskten bir kez okunur
+      for (const r of todo) if (r.pdf) left.set(r.path, (left.get(r.path) || 0) + 1);
+      const readFor = (rec, q) => { if (!rec.pdf) return io.read(q); if (!reads.has(rec.path)) reads.set(rec.path, Promise.resolve().then(() => io.read(q))); return reads.get(rec.path); };
+      const done = (rec) => { if (!rec.pdf) return; const n = left.get(rec.path) - 1; left.set(rec.path, n); if (!n) reads.delete(rec.path); };
       const one = async (rec) => {
         const c = imageCandidates(rec.path, { host, dirs: [...xrefDirs(blocks, rec.path), ...sup] });
         let res = null, got = null;
-        try { got = await io.read({ paths: c.paths, host, name: rec.path }); } catch (err) { got = { why: 'bad' }; console.warn('Resim okunamadı', err?.message || err); }
+        try { got = await readFor(rec, { paths: c.paths, host, name: rec.path }); } catch (err) { got = { why: 'bad' }; console.warn('Resim okunamadı', err?.message || err); }
         if (got?.bytes) {
           const b = got.bytes instanceof Uint8Array ? got.bytes : new Uint8Array(got.bytes);
-          if (b.length > MAX_FILE || total + b.length > MAX_TOTAL) res = { st: 'big' };
-          else { total += b.length; try { res = await toRecord(b); } catch { res = { st: 'bad' }; } }
+          if (b.length > MAX_FILE || total + (seen.has(rec.path) ? 0 : b.length) > MAX_TOTAL) res = { st: 'big' };
+          else {
+            total += sizeOf(rec.path, b.length);
+            const read = async () => { const g = await io.read({ paths: got.path ? [got.path, ...c.paths] : c.paths, host, name: rec.path }).catch(() => null); return g?.bytes ? new Uint8Array(g.bytes) : null; };
+            try { res = rec.pdf ? await pdfRecord(b, rec.pdf, `${docId(blocks)}|${gen}|${got.path || rec.path}`, read) : await toRecord(b); } catch { res = { st: 'bad' }; }
+          }
           res.found = got.path || null;
         } else res = { st: got?.why === 'big' ? 'big' : got?.why === 'bad' ? 'bad' : got?.why === 'blocked' || c.blocked ? 'blocked' : 'missing', why: c.blocked || got?.why || null, found: got?.path || null };
         if (st.gen !== gen) { release(res); return; } // bu arada başka çizim açıldı
         release(rec);
-        delete rec.src; Object.assign(rec, res);
+        delete rec.src; delete rec.cut; Object.assign(rec, res);
+        if (rec.with && rec.src) registerTiles(rec.src, rec);
         sum[res.st === 'ok' ? 'ok' : 'fail']++;
       };
       let i = 0;
-      await Promise.all(Array.from({ length: PARALLEL }, async () => { while (i < todo.length && st.gen === gen) await one(todo[i++]); }));
+      await Promise.all(Array.from({ length: PARALLEL }, async () => { while (i < todo.length && st.gen === gen) { const rec = todo[i++]; await one(rec); done(rec); } }));
       rebuildImages(doc);
     }
     if (sum.ok || sum.fail) onSettled?.(doc, sum);
@@ -157,16 +191,18 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
     /** Kayıtları yeniden iste: paths verilmezse hepsi */
     reload(blocks, paths = null) {
       const st = rasterState(blocks);
-      for (const [p, r] of st.files) if (!paths || paths.includes(p)) r.st = 'want';
-      for (const p of paths || []) if (!st.files.has(p)) st.files.set(p, { path: p, st: 'want' });
+      dropPdfs((k) => k.startsWith(`${docId(blocks)}|`)); // değişmiş PDF yeniden okunsun
+      const known = new Set();
+      for (const r of st.files.values()) if (!paths || paths.includes(r.path)) { r.st = 'want'; known.add(r.path); }
+      for (const p of paths || []) if (!known.has(p) && !/\.pdf$/i.test(p)) st.files.set(p, { path: p, st: 'want' });
       return kick(blocks);
     },
     /** Sekmeye dönüldü (Ü5.9): bakılamamış kayıtlar aranır */
     resume(doc) { return [...rasterState(doc.blocks).files.values()].some((r) => r.st === 'want') ? kick(doc.blocks) : null; },
     /** Sekme kapandı: çözülmüş kopyalar bırakılır */
-    forget(doc) { resetState(doc.blocks); },
+    forget(doc) { resetState(doc.blocks); dropPdfs((k) => k.startsWith(`${docId(doc.blocks)}|`)); },
     /** Yeni çizim açıldı */
-    reset(doc) { resetState(doc.blocks); rebuildImages(doc); return busy.get(doc.blocks) || null; },
+    reset(doc) { resetState(doc.blocks); dropPdfs((k) => k.startsWith(`${docId(doc.blocks)}|`)); rebuildImages(doc); return busy.get(doc.blocks) || null; },
     idle: (blocks) => busy.get(blocks) || Promise.resolve(),
     dispose() { setWantHandler(null); },
   };
@@ -179,9 +215,9 @@ export function imageList(doc) {
   for (const e of rasterEntities(doc)) {
     const d = e._idef;
     if (!d) continue;
-    const id = `${String(d.key || '').toUpperCase()}\n${d.path}`;
+    const pdf = isPdfUnderlay(e), id = `${String(d.key || '').toUpperCase()}\n${d.path}`;
     let r = m.get(id);
-    if (!r) { const f = st.files.get(d.path) || {}; m.set(id, (r = { id, key: d.key || '', path: d.path || '', w: d.w, h: d.h, count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
+    if (!r) { const f = st.files.get(pdf ? underKey(e) : d.path) || {}; m.set(id, (r = { id, key: d.key || '', path: d.path || '', w: pdf ? e.imageSize.x : d.w, h: pdf ? e.imageSize.y : d.h, ...(pdf ? { pdf: true, page: pageOf(e), pages: f.pages || 0, sized: !!e._und?.sz } : {}), count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, cut: !!f.cut, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
     r.count++;
     r.xref = r.xref !== false && foreign.has(e);
   }
@@ -194,16 +230,28 @@ export async function resolveRasterPdf(src, prim) {
   if (!prim?.raster || !/^blob:/.test(src)) return null;
   const rec = BLOBS.get(src);
   if (!rec) return null;
-  const bytes = new Uint8Array(await rec.arrayBuffer()), lut = adjustLut(prim.adj?.b, prim.adj?.c), f = (prim.adj?.f || 0) / 100;
-  if (rec.type === 'image/jpeg' && !lut && !f) { const s = jpegSize(bytes); if (s) return { ...s, jpeg: bytes }; }
+  const und = underRec(src);
+  if (und) { // r6: PDF altlığı çıktıda daha keskin yeniden çizilir (≤ 300 dpi, ≤ PLOT_MAX piksel); koyu zemin uydurması yapılmaz
+    try {
+      const k = fitK(und.w, und.h, 300 / 72, PLOT_MAX), c = await und.with((pdf) => renderPart(pdf, und.pdf, Math.max(k, und.k)));
+      return finish({ w: c.width, h: c.height, rgba: new Uint8Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer) }, prim.adj);
+    } catch (err) { console.warn('PDF altlığı çıktısı', err?.message || err); }
+  }
+  const bytes = new Uint8Array(await rec.arrayBuffer()), f = (prim.adj?.f || 0) / 100;
+  if (rec.type === 'image/jpeg' && !needsAdjust(prim.adj) && !f) { const s = jpegSize(bytes); if (s) return { ...s, jpeg: bytes }; }
   let img = rec.type === 'image/bmp' ? fromBmpOf(bytes) : rec.type === 'image/png' ? decodePng(bytes) : null;
   if (!img) img = await canvasPixels(src);
-  if (!img || (!lut && !f)) return img;
+  return finish(img, prim.adj);
+}
+function finish(img, adj) {
+  const f = (adj?.f || 0) / 100;
+  if (!img || (!needsAdjust(adj) && !f)) return img;
   const a = img.rgba;
-  for (let i = 0; i < a.length; i += 4) for (let k = 0; k < 3; k++) { const x = lut ? lut[a[i + k]] : a[i + k]; a[i + k] = Math.round(x + (255 - x) * f); } // kâğıt beyazına soldurma
+  if (needsAdjust(adj)) adjustPixels(a, adj);
+  if (f) for (let i = 0; i < a.length; i += 4) for (let k = 0; k < 3; k++) a[i + k] = Math.round(a[i + k] + (255 - a[i + k]) * f); // kâğıt beyazına soldurma
   return img;
 }
-async function canvasPixels(src) {
+export async function canvasPixels(src) {
   if (typeof Image === 'undefined' || typeof document === 'undefined') return null;
   const im = await new Promise((res) => { const q = new Image(); q.onload = () => res(q); q.onerror = () => res(null); q.src = src; });
   if (!im?.naturalWidth) return null;

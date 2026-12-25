@@ -20,7 +20,7 @@
 //     "options": { "check": { "layers": true, "linetypes": true, "textStyles": true, "dimStyles": true } } }
 import { ACI, rgbIntToHex } from './colors.js';
 import { LW_TABLE, lwValue } from './geometry.js';
-import { parseStyles, ltypeDef, withFont } from './textltype.js';
+import { parseStyles, ltypeDef, withFont, DEFAULT_STYLE_FONT } from './textltype.js';
 import { wcmatch } from './lisp.js';
 import { DEFAULT_LTYPES } from './document.js';
 import { SYMBOL_LAYERS } from './symbols.js';
@@ -29,6 +29,7 @@ import { LINYE_LAYER } from './electrical.js';
 import { LAYER as EARTH_LAYER, NOTE_LAYER } from './earthgrid.js';
 import { TB_LAYER } from './titleblock.js';
 import { t, tn, tOut, tnOut, tcOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
 
 export const FORMAT = 'voltcad-standards';
 export const FILE_EXT = 'vcstd';
@@ -302,8 +303,8 @@ export function standardFromDoc(doc, name = t('Çizim standardı')) {
     linetype: ltNorm(L.lt), lineweight: L.lw == null ? 'default' : L.lw / 100, ...(L.transparency ? { transparency: L.transparency } : {}),
   }));
   const linetypes = [{ name: 'CONTINUOUS' }];
-  for (const u of lt.keys()) if (!ALWAYS.linetype.has(u)) { const d = doc.ltypes.get(u); linetypes.push(d ? { name: d.name || u, pattern: d.pattern } : { name: u }); }
-  const textStyles = [...doc.textStyles.values()].map((s) => ({ name: s.name, font: s.font, bigFont: s.bigFont || '', widthFactor: s.widthFactor, obliqueAngle: +((s.obliqueAngle || 0) * R2D).toFixed(6), height: s.fixedHeight || 0 }));
+  for (const u of lt.keys()) if (!ALWAYS.linetype.has(u) && !u.includes('|')) { const d = doc.ltypes.get(u); linetypes.push(d ? { name: d.name || u, pattern: d.pattern } : { name: u }); }
+  const textStyles = [...doc.textStyles.values()].filter((s) => !String(s.name).includes('|')).map((s) => ({ name: s.name, font: s.font, bigFont: s.bigFont || '', widthFactor: s.widthFactor, obliqueAngle: +((s.obliqueAngle || 0) * R2D).toFixed(6), height: s.fixedHeight || 0 }));
   const dimStyles = [...getDimStyleTable(doc).values()].map((d) => ({ name: d.name, ...dimRec(d) }));
   return parseStandard({ name, layers, linetypes, textStyles, dimStyles });
 }
@@ -458,8 +459,7 @@ function layerDiffs(L, d) {
   if (d.color && !sameColor(L.color, d.color.hex)) out.push({ ...diff('color', t('Renk'), hexNorm(L.color), d.color.hex), actualText: layerColorText(L.color), expectedText: colorText(d.color) });
   if (d.linetype && ltNorm(L.lt) !== d.linetype) out.push(diff('linetype', t('Çizgi tipi'), ltNorm(L.lt), d.linetype));
   if (d.lineweight !== undefined && (L.lw ?? null) !== d.lineweight) out.push(diff('lineweight', t('Çizgi kalınlığı'), L.lw ?? null, d.lineweight, lwText));
-  // Saydamlık DWG/DXF'ten okunmaz ve DXF'e yazılmaz: katmanda değer yoksa (undefined) bilinmiyor sayılır, denetlenmez.
-  // Değer yalnız Katman diyaloğu, .vcad ya da standart düzeltmesiyle atanır (o zaman sayıdır ve denetlenir).
+  // Saydamlık DWG'den okunamaz: katmanda değer yoksa (undefined) bilinmiyor sayılır, denetlenmez.
   if (d.transparency !== undefined && typeof L.transparency === 'number' && L.transparency !== d.transparency) out.push(diff('transparency', t('Saydamlık'), L.transparency || 0, d.transparency, (v) => `%${v}`));
   return out;
 }
@@ -572,7 +572,7 @@ export function checkStandards(doc, std, opts = {}) {
         if (g) { g.ids.push(id); g.count++; } else groups.set(sig, { kind: 'dimension', code: 'props', name: sig, count: 1, ids: [id], def: dd.name, diffs, recommended: dd.name, reason: t('varsayılan ölçü stili "{name}"', { name: dd.name }), candidates: [dd.name] });
       }
       for (const g of groups.values()) push(g);
-    } else stats.dimension.ok = use.native.length;
+    } else stats.dimension = { checked: 0, ok: 0, skipped: 0, unchecked: use.native.length }; // standartta ölçü stili yok: ölçüler denetlenmedi
   }
   return { problems, stats, standard: std.name };
 }
@@ -596,7 +596,7 @@ function layerPropsFrom(def, L) {
   return L;
 }
 function styleFrom(def, s = null) {
-  let o = s ? { ...s } : { name: def.name, font: 'txt', bigFont: '', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0, lastHeight: 2.5, generation: 0, shape: false, vertical: false };
+  let o = s ? { ...s } : { name: def.name, font: DEFAULT_STYLE_FONT, bigFont: '', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0, lastHeight: 2.5, generation: 0, shape: false, vertical: false };
   if (def.font != null) o = withFont(o, def.font); // eski TrueType aile adı (XDATA) yeni dosyaya taşınmaz
   if (def.bigFont != null) o.bigFont = def.bigFont;
   if (def.widthFactor != null) o.widthFactor = def.widthFactor;
@@ -785,7 +785,12 @@ export function problemIds(doc, p) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+/** Denetlenemeyen kısım: '' ya da "KONTROL EDİLEMEDİ — …" (out: belge dili). Boş değilken sonuç "ihlal yok" sayılmaz */
+export function uncheckedNote(result, { out = false } = {}) {
+  const S = Object.values(result.stats), n = S.reduce((a, s) => a + (s.unchecked || 0), 0), T = out ? tOut : t;
+  if (n) return `${T('KONTROL EDİLEMEDİ')} — ${(out ? tnOut : tn)(N_('{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok'), n)}`;
+  return result.problems.length || S.some((s) => s.checked > 0) ? '' : `${T('KONTROL EDİLEMEDİ')} — ${T(N_('denetlenen öğe yok'))}`;
+}
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç) */
 export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
   const head = [tOut('Tür'), tOut('Sorun'), tOut('Ad'), tOut('Kullanım'), tcOut('rapor sütunu', 'Özellik'), tOut('Çizimde'), tOut('Standartta'), tOut('Öneri'), tOut('Durum')];
@@ -796,21 +801,22 @@ export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
     if (!p.diffs.length) rows.push([...base, '', '', '', p.recommended || '', st]);
     for (const d of p.diffs) rows.push([...base, d.label, d.actualText, d.expectedText, p.recommended || '', st]);
   }
-  const meta = [[tOut('Çizim'), drawing], [tOut('Standart'), result.standard], [tOut('Tarih'), date.toLocaleString(numLocale(getOutLang()))], [tOut('Sorun'), result.problems.filter((p) => !p.ignored).length], []];
-  return '\ufeff' + [...meta, head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  const note = uncheckedNote(result, { out: true });
+  const meta = [[tOut('Çizim'), drawing], [tOut('Standart'), result.standard], [tOut('Tarih'), date.toLocaleString(numLocale(getOutLang()))], [tOut('Sorun'), result.problems.filter((p) => !p.ignored).length], ...(note ? [[tOut('Durum'), note]] : []), []];
+  return '\ufeff' + [...meta, head, ...rows].map((r) => csvRow(r, csvCellQ)).join('\r\n') + '\r\n';
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Bağımsız HTML rapor (yazdırılabilir) */
 export function reportHtml(result, { drawing = '', date = new Date() } = {}) {
-  const open = result.problems.filter((p) => !p.ignored), ign = result.problems.length - open.length;
+  const open = result.problems.filter((p) => !p.ignored), ign = result.problems.length - open.length, note = uncheckedNote(result, { out: true });
   const stat = Object.entries(result.stats).map(([k, s]) => `<tr><td>${esc(kindOut(k))}</td><td>${s.checked}</td><td>${s.ok}</td><td>${s.checked - s.ok}</td><td>${s.skipped || 0}</td></tr>`).join('');
   const rows = result.problems.map((p) => `<tr class="${p.ignored ? 'ign' : ''}"><td>${esc(kindOut(p.kind))}</td><td>${esc(p.kind === 'dimension' ? tnOut('{n} ölçü', p.count) : p.name)}</td><td>${p.code === 'name' ? esc(tOut('Standart dışı ad')) : esc(tOut('Özellik uyumsuz'))}</td><td>${p.diffs.length ? p.diffs.map((d) => `${esc(d.label)}: <b>${esc(d.actualText)}</b> → ${esc(d.expectedText)}`).join('<br>') : ''}</td><td>${p.count}</td><td>${esc(p.recommended || '—')}${p.reason ? `<br><small>${esc(p.reason)}</small>` : ''}</td><td>${p.ignored ? esc(tOut('Yok sayıldı')) : esc(tOut('Açık'))}</td></tr>`).join('');
   const th = (...cols) => cols.map((c) => `<th>${esc(tOut(c))}</th>`).join('');
   return `<!doctype html><html lang="${esc(getOutLang())}"><head><meta charset="utf-8"><title>${esc(tOut('Standart denetimi — {drawing}', { drawing }))}</title>
-<style>body{font:13px/1.45 system-ui,Segoe UI,Arial,sans-serif;margin:24px;color:#222}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}th{background:#f0f0f0}tr.ign{color:#888}.ok{color:#1a7f37}.bad{color:#b42318}small{color:#666}</style></head><body>
+<style>body{font:13px/1.45 system-ui,Segoe UI,Arial,sans-serif;margin:24px;color:#222}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}th{background:#f0f0f0}tr.ign{color:#888}.ok{color:#1a7f37}.bad{color:#b42318}.unk{color:#9a6700}small{color:#666}</style></head><body>
 <h1>${esc(tOut('CAD standartları denetimi (CHECKSTANDARDS)'))}</h1>
 <p>${esc(tOut('Çizim:'))} <b>${esc(drawing)}</b><br>${esc(tOut('Standart:'))} <b>${esc(result.standard)}</b><br>${esc(tOut('Tarih:'))} ${esc(date.toLocaleString(numLocale(getOutLang())))}</p>
-<p class="${open.length ? 'bad' : 'ok'}"><b>${esc(open.length ? tnOut('{n} sorun', open.length) : tOut('Standart ihlali yok'))}</b>${ign ? ' · ' + esc(tnOut('{n} yok sayılan', ign)) : ''}</p>
+<p class="${open.length ? 'bad' : note ? 'unk' : 'ok'}"><b>${esc(open.length ? tnOut('{n} sorun', open.length) : note || tOut('Standart ihlali yok'))}</b>${open.length && note ? ' · ' + esc(note) : ''}${ign ? ' · ' + esc(tnOut('{n} yok sayılan', ign)) : ''}</p>
 <table><thead><tr>${th(N_('Tür'), N_('Denetlenen'), N_('Uygun'), N_('Sorunlu'), N_('Atlanan (XREF)'))}</tr></thead><tbody>${stat}</tbody></table>
 ${result.problems.length ? `<table><thead><tr>${th(N_('Tür'), N_('Ad'), N_('Sorun'), N_('Özellik: çizimde → standartta'), N_('Kullanım'), N_('Öneri'), N_('Durum'))}</tr></thead><tbody>${rows}</tbody></table>` : ''}
 <p><small>${esc(tOut('VoltCAD — {format} sürüm 1', { format: FORMAT }))}</small></p></body></html>`;

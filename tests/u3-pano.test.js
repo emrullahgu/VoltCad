@@ -340,13 +340,13 @@ test('süreye bağlı sağ tık (SHORTCUTMENU 16): seçili nesne üstünde menü
 });
 
 // ------------------------------------------------------------------ Electron
-test('electron/ipc/clipboard.cjs: yalnız VoltCAD pano biçimini döndürür', () => {
+test('electron/ipc/clipboard.cjs: yalnız VoltCAD pano biçimini döndürür (Electron 45: readText Promise)', async () => {
   const M = require('../electron/ipc/clipboard.cjs');
   const doc = new CadDocument(), ids = doc.addEntities('x', [line(0, 0, 1, 1)]);
   const { text } = encodeClip(buildClip(doc, ids));
-  const read = (s) => M.readClip({ readText: () => s }).text;
-  assert.equal(read(text), text);
-  for (const s of ['parola123', '', 'x' + text, 'VOLTCAD-CLIP/1 kisa 1\nx']) assert.equal(read(s), null);
-  let h; M.register({ handle: (m, schema, fn) => { h = [m, schema, fn]; } }, { clipboard: { readText: () => text } });
-  assert.equal(h[0], 'read'); assert.equal(h[2]().text, text);
+  const read = async (s) => (await M.readClip({ readText: async () => s })).text;
+  assert.equal(await read(text), text);
+  for (const s of ['parola123', '', 'x' + text, 'VOLTCAD-CLIP/1 kisa 1\nx']) assert.equal(await read(s), null);
+  let h; M.register({ handle: (m, schema, fn) => { h = [m, schema, fn]; } }, { clipboard: { readText: async () => text } });
+  assert.equal(h[0], 'read'); assert.equal((await h[2]()).text, text);
 });

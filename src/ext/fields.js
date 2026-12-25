@@ -8,6 +8,8 @@
 //   FIELDTOTEXT (ALANIMETNECEVIR)     seçili nesnelerdeki alanları düz metne çevir
 //   REGEN (RE)                        çizimi yeniden oluştur (alanlar FIELDEVAL'e göre güncellenir)
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
+import { eachChange } from '../undomem.js';
+import { textFromStyle } from '../text/curstyle.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   fieldEnv, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
@@ -48,7 +50,12 @@ fieldEnv.base = () => {
 
 /** Alan içeren öğeler (doküman → kimlikler) — FIELDDISPLAY kaplaması ve UPDATEFIELD için */
 const fieldItems = new WeakMap();
+const fieldModels = new WeakSet();
 fieldEnv.after = (rep) => {
+  // Açılmamış paftada da alan olabilir. Sekme sırası değişince o antet de güncellenir.
+  const model = rep.items.keys().next().value;
+  if (model && rep.fields) fieldModels.add(model);
+  else fieldModels.delete(model);
   for (const [d, ids] of rep.items) fieldItems.set(d, ids);
   if (rep.changed || rep.dropped) getHost()?.renderer?.request?.();
 };
@@ -87,11 +94,12 @@ function runUpdate(event, opts = {}) {
 /** Son işlemde alan kodu geçen yazı var mı (alan yokken her değişiklikte tüm çizimi taramamak için) */
 function lastOpTouchesFields(doc) {
   const ops = [doc.undoStack?.at(-1), doc.redoStack?.at(-1)].filter(Boolean);
-  for (const op of ops) for (const c of op.changes || []) for (const e of [c.before, c.after]) for (const { h } of holdersOf(e)) if (typeof h._fld === 'string' || holderText(h).includes('%<')) return true;
+  for (const op of ops) for (const c of eachChange(op)) for (const e of [c.before, c.after]) for (const { h } of holdersOf(e)) if (typeof h._fld === 'string' || holderText(h).includes('%<')) return true;
   return false;
 }
 function anyFields() {
   const H = getHost();
+  if (fieldModels.has(H.modelDoc)) return true;
   for (const d of [H.modelDoc, ...(H.modelDoc.layouts || []).map((L) => L._doc).filter(Boolean)]) if (fieldItems.get(d)?.size) return true;
   return false;
 }
@@ -146,8 +154,8 @@ function polysOf(it, doc) {
   return out;
 }
 function drawFieldMarks(ctx, r) {
-  const doc = r.layout?.paperDoc || r.doc;
-  if (r.layout?.paperDoc && !watched.has(doc)) { watch(doc); schedule('open', 0); } // pafta ilk kez açıldı: alanları değerlendir
+  const doc = (!r.layout?.active && r.layout?.paperDoc) || r.doc; // r6-pafta: MSPACE'te görünüm modeldir
+  if (doc.isPaper && !watched.has(doc)) { watch(doc); schedule('open', 0); } // pafta ilk kez açıldı: alanları değerlendir
   if (!fieldPrefs.display) return;
   const ids = fieldItems.get(doc);
   if (!ids?.size) return;
@@ -184,7 +192,7 @@ function ensureFid(doc, id) {
   if (typeof it.e._fid === 'string') return it.e._fid;
   const fid = makeFid(takenFids(getHost().modelDoc));
   it.e._fid = fid;
-  for (const op of [...doc.undoStack, ...doc.redoStack]) for (const c of op.changes || []) if (c.id === id) { if (c.before) c.before._fid = fid; if (c.after) c.after._fid = fid; }
+  for (const op of [...doc.undoStack, ...doc.redoStack]) for (const c of eachChange(op)) if (c.id === id) { if (c.before) c.before._fid = fid; if (c.after) c.after._fid = fid; }
   doc.dirty = true;
   return fid;
 }
@@ -488,6 +496,7 @@ registerMenuItem({ label: t('Alan ayarları (FIELDEVAL / FIELDDISPLAY)'), kbd: '
 
 // nesne seçimi (nesne özelliği alanı): seçilen nesneye kalıcı kimlik verilir, iletişim kutusu yeniden açılır
 registerTool('fieldpick', (ed) => ({
+  picking: true,
   prompt: t('ALAN — özelliği alınacak nesneyi seçin (Esc: geri dön):'),
   onPoint(p) {
     const id = ed.hitTest(p[0], p[1], ed.tol(8));
@@ -505,7 +514,7 @@ registerTool('fieldpick', (ed) => ({
 registerTool('fieldplace', (ed) => {
   const P = ui.pending || { template: '%<TARIH>%', height: ed.defaultTextHeight() };
   const make = (p) => {
-    const e = { type: 'TEXT', ...ed.newEntityProps(), text: '', startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: P.height, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' };
+    const e = { type: 'TEXT', ...ed.newEntityProps(), text: '', startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: P.height, rotation: 0, halign: 0, valign: 0, ...textFromStyle(ed.doc) };
     applyTemplate(e, P.template, currentContext(ed.doc, 'create'));
     return e;
   };

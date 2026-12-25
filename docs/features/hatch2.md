@@ -24,9 +24,9 @@ Kod: `src/hatchpat.js` (saf: .PAT ayrıştırma/yazma, yerleşik desenler, desen
 Tür (Desen / Kullanıcı tanımlı / Dolu / Gradyan), desen listesi (yerleşik, yüklenen `.PAT`, HATCHEDIT'te "çizimdeki tanım"), `.PAT yükle…`, ölçek (kullanıcı tanımlıda çizgi aralığı), açı, **Çift** (kullanıcı tanımlı: +90° ikinci aile), gradyan adı/açısı/1.–2. renk/**Tek renk** + ton kaydırıcısı/**Ortalanmış**, **desen orijini** (geçerli 0,0 · sınır sol alt/sağ alt/sol üst/sağ üst/merkez · belirtilen X,Y), ada algılama, **İlişkili**, **Ayrı taramalar**, canlı önizleme.
 
 HATCHEDIT ayrıca:
-- Birden çok tarama seçiliyse ilki ile açılır, sonuç hepsine uygulanır.
+- Birden çok tarama seçiliyse ilk düzenlenebilir taramanın ayarlarıyla açılır. Uygulama anında görünür ve kilitsiz olan taramalar düzenlenir.
 - Kütüphanede olmayan (ör. DWG'den gelen) desen "çizimdeki tanım" olarak listelenir; ölçek/açı değişimi bu tanımın birim desenine ters dönüşümle (aşağıda) uygulanır; **Kütüphaneye ekle** ile kalıcılaşır.
-- **Ayrı taramalar**: her dış halka kendi doğrudan adalarıyla ayrı HATCH olur; ilişki kaydı parçalara bölünür.
+- **Ayrı taramalar**: her dış halka kendi doğrudan adalarıyla ayrı HATCH olur. İlişki kaydı bölünür, parçalar aynı gruplarda kalır. İlk parça özgün tutamacı ve çizim sırasındaki yeri korur.
 - İlişkisiz taramada **İlişkili** işaretlenirse sınır yolu başına aynı biçimli (kutu ve alan eşleşen) kapalı nesne aranır; hepsi bulunursa yeniden ilişkilendirilir.
 
 ## Sistem değişkenleri (SETVAR, `(getvar)`/`(setvar)`, komut satırında adı)
@@ -71,10 +71,10 @@ Aile için d(p) = (p − taban)·n̂; k. çizgi d = k·adım (adım = |kayma·n�
 3. Kesik: evre her çizginin kendi orijininden (taban + k·kayma) başlar; parçalar [t₀,t₁] aralığına kırpılır, 0 uzunluk nokta olur.
 4. Yoğunluk koruması: aile başına > 20 000 çizgi ya da > 500 000 parça üretilmez (ekran/PDF: atlanır).
 
-Ekranda: aralık < 2,5 piksel olan aile çizilmez; kesik periyodu < 3 piksel ise sürekli çizilir; parçalar ilkel başına önbelleklenir ve görünüm dışındakiler atlanır. Hiçbir aile çizilemiyorsa eskisi gibi saydam dolguya düşülür. PDF'te k·adım < 0,05 mm aileler atlanır.
+Ekranda aralık < 2,5 piksel olan aile çizilmez. Kesik periyodu < 3 piksel ise sürekli çizilir. Parçalar önbelleklenir, büyük taramalarda görünür pencere için yeniden hesaplanır. Hiçbir aile çizilemiyorsa saydam dolgu gösterilir. PDF'te k·adım < 0,05 mm olan aileler 0,2 mm aralığa seyreltilir.
 
 ### Ada algılama (DXF 75)
-Halkaların iç içelik derinliği (köşe çoğunluk oylamasıyla nokta-içinde testi) hesaplanır: **0 Normal** tüm halkalar (çift-tek), **1 Dış** derinlik ≤ 1, **2 Yok say** yalnız derinlik 0. Ekran, PDF ve DXF aynı kuralı kullanır. İç nokta ile taramada adalar `gaptol.pickRegion` bölge kipinden alınır (dış sınır halka kipiyle aynıysa).
+Halkaların iç içelik derinliği hesaplanır. **0 Normal** tüm halkalar (çift-tek), **1 Dış** derinlik ≤ 1, **2 Yok say** yalnız derinlik 0. İç nokta ile taramada sınır ve adalar tek aramada bulunur. Alan hesabı yayları ve kesişimleri doğrudan kullanır ([tarama-sinir](tarama-sinir.md)).
 
 ### Gradyan (ezdxf `entities/gradient.py`, MIT — ad listesi ve grup kodları; boya modeli VoltCAD)
 Gradyan çerçevesi u = (cos θ, sin θ), v = (−sin θ, cos θ); sınırın u/v kutusu [u₀,u₁]×[v₀,v₁]. Kaydırılmış (DXF 461 = 1) odak u yönünde −¼, v yönünde +¼ genişlik kayar.
@@ -100,7 +100,7 @@ Kayıt `e._hassoc` (kalıcı UID'lerle, `src/uid.js`):
 - Tarama, sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar (AutoCAD gibi).
 - **Önce**: tarama sınırlarıyla birlikte kopyalanırsa kopya, sınırların kopyalarına bağlanır (kesin UID'ler damgadan sonra çözülür); yalnız tarama kopyalanırsa kopya ilişkisizdir.
 
-Saklama: `.vcad`'de varlıkla birlikte; DXF 2004'te VOLTCAD XDATA'sında (JSON ≤ 8 × 240 karakter parça; `_hatchOpt` alanında desen orijini ve çift bayrağı). AutoCAD için DXF 71 = 0 yazılır (330 sınır başvuruları yazılmaz), yani AutoCAD'de tarama ilişkisiz görünür; VoltCAD'e geri açılınca ilişki geri gelir.
+Saklama: `.vcad`'de varlıkla birlikte; DXF 2004'te VOLTCAD XDATA'sında (JSON ≤ 8 × 240 karakter parça; `_hatchOpt` alanında desen orijini ve çift bayrağı). AutoCAD ilişkisi (71, 97/330) de okunur ve yazılır: [tarama-sinir.md](tarama-sinir.md).
 
 ### Yol boyunca tarama
 Yolun iki yanına `src/offset2d.js` (CavalierContours yöntemi) ile ötelenmiş eğriler kurulur, açık yolda uçlardan kapatılır (yaylar bulge olarak korunur); kapalı yolda iki halka (çift-tek: şerit) olur. Hizalama: O ±w/2, S 0…+w, SA −w…0. Öteleme başarısız olursa (kendini kesen dar köşe) yay çokgenleştirilip köşe başına açıortay (gönye ≤ 4w) ötelemesine düşülür. HPASSOC açıksa şerit yola ilişkilidir: yol düzenlenince yeniden kurulur.
@@ -113,9 +113,8 @@ Yolun iki yanına `src/offset2d.js` (CavalierContours yöntemi) ile ötelenmiş 
 Paylaşılan dosyalardaki dokunuşlar: `document.js` (iki kanca döngüsü), `editor.js` (sınır süzgeci, tohum, kurucu çağrısı), `geometry.js` (tanım çizgilerinin dünya dönüşümü, ada biçimi, gradyan), `renderer.js` (gradyan + parça çizimi), `pdf.js` (gölgeleme, ortak kırpıcı), `dxf2004.js` (76/77, tanım çizgisi yedeği, 450–470).
 
 ## Sınırlamalar
-- AutoCAD ilişkisi (DXF 330 sınır başvuruları, 97 sayısı) yazılmaz/okunmaz: AutoCAD'den gelen ilişkili taramalar VoltCAD'de ilişkisizdir; gerekirse HATCHEDIT → İlişkili ile (aynı biçimli kapalı nesneler varsa) yeniden ilişkilendirilebilir.
-- İç nokta ilişkisinde bölge yeniden **aranır**: sınır, iç noktayı başka bir odaya düşürecek kadar değişirse ilişki kalkar.
+- AutoCAD ilişkisi ve ilişkili taramanın yeniden kurulması: [tarama-sinir](tarama-sinir.md).
 - Gradyan renkleri AutoCAD'e yakındır, birebir değildir (ton ve kaydırma modeli varsayımlıdır). PDF'te gölgeleme desteklemeyen görüntüleyiciler düz renk gösterebilir; R12 DXF (eski yazıcı) gradyanı düz dolgu olarak yazar.
-- Ölçek < ~1/1000 gibi aşırı sık desenler yoğunluk korumasıyla çizilmez (ekranda saydam dolgu).
+- Ekranda 2,5 pikselden sık desen saydam dolgu görünür; yakınlaşınca ya da çıktıda çizgiler çizilir.
 - `.PAT` kütüphanesi tarayıcıda (localStorage) saklanır; çizime gömülmez — çizimdeki desen tanımı HATCH varlığında (DXF 53…49) zaten taşınır.
 - Yol boyunca taramada kendini kesen yol/çok dar yaylar için şerit sınırı kendini kesebilir (çift-tek kural yine uygulanır).

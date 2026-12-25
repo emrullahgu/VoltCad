@@ -155,3 +155,13 @@ test('proje dosyası PDF: geçerli PDF baytları, yer imleri', async () => {
   assert.equal(new TextDecoder().decode(bytes.slice(0, 5)), '%PDF-');
   assert.match(new TextDecoder('latin1').decode(bytes), /\/Outlines/);
 });
+
+test('tek hat: her parafudrun toprağı var; evirici SPD toprağı ortak baraya değmez', () => {
+  const r = res({}, { ac: { connection: 'AG', spdInv: { type: '2' } } });
+  const out = buildPvSld(r, { s: 10 }), n = out.counts.byBlock;
+  assert.equal(n.VC_TOPRAKLAMA, n.VC_PARAFUDR);
+  const bus = out.ents.find((e) => e.type === 'LINE' && e.startPoint.y === e.endPoint.y && e.startPoint.y < -135 && e.startPoint.y > -150); // ortak AC bara
+  const earth = out.ents.filter((e) => e.name === 'VC_TOPRAKLAMA').map((e) => e.insertionPoint.y).filter((y) => y > -150 && y < -100);
+  assert.ok(bus && earth.length === 2);
+  for (const y of earth) assert.ok(y - 3 > bus.startPoint.y, `${y} ${bus.startPoint.y}`);
+});

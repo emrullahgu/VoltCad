@@ -1,4 +1,5 @@
 // Ek düzenleme işlemleri: LENGTHEN, DIVIDE/MEASURE (yol boyunca noktalar), ALIGN, REVERSE, PEDIT, DONUT, LIST
+import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply, planeCopy } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { tess, I, mul, translate, rotate, scale } from './geometry.js';
 import { normalizeOcs } from './document.js';
@@ -36,6 +37,9 @@ export function pointAt(pts, s) {
   return null;
 }
 
+/** ÖLÇÜYLE BÖL'ün üretebileceği en çok nokta */
+export const MEASURE_MAX = 32767;
+
 /**
  * DIVIDE: n eşit parçaya böler (açık yolda n−1, kapalı yolda n nokta);
  * MEASURE: başlangıçtan (from: 'start'|'end') her d mesafede nokta.
@@ -52,6 +56,7 @@ export function divideMeasure(e, { n = null, d = null, fromEnd = false, blocks }
     const cnt = P.closed ? k : k - 1;
     for (let i = P.closed ? 0 : 1; i <= (P.closed ? k - 1 : cnt); i++) out.push(pointAt(pts, (L * i) / k));
   } else if (d > 0) {
+    if (L / d > MEASURE_MAX) return { points: [], length: L, tooMany: true }; // çok küçük aralık belleği tüketirdi
     for (let s = d; s < L - 1e-9 || (P.closed ? false : Math.abs(s - L) < 1e-9); s += d) out.push(pointAt(pts, s));
   }
   return { points: out.filter(Boolean), length: L };
@@ -62,6 +67,10 @@ export function divideMeasure(e, { n = null, d = null, fromEnd = false, blocks }
  * mode: 'DE' (fark, ± uzunluk ya da ARC için açı 'A' değil), 'P' (yüzde), 'T' (toplam)
  */
 export function lengthenEntity(e0, mode, value, px, py) {
+  if (isTiltedOcs(e0)) { // eğik düzlem: uzunluk ve seçim ucu nesnenin düzleminde
+    const V = ocsInverse(ocsMatrix(e0)), r = V && lengthenEntity(planeCopy(e0), mode, value, ...ocsApply(V, [px, py]));
+    return r && { ...r, extrusionDirection: { ...e0.extrusionDirection } };
+  }
   const e = clone(e0); normalizeOcs(e);
   const target = (L) => (mode === 'DE' ? L + value : mode === 'P' ? (L * value) / 100 : value);
   if (e.type === 'LINE') {
@@ -119,6 +128,7 @@ export function reverseEntity(e0) {
         const q = { ...v[n - 1 - i], bulge: 0 };
         delete q.startWidth; delete q.endWidth;
         if (q._tan != null) q._tan += Math.PI; // köşe teğeti (PEDIT) yönle birlikte döner
+        if (q.flag & 2 && q.tangentDirection != null) q.tangentDirection += Math.PI; // dosyadaki uydurma teğeti de
         if (!closed && i === n - 1) return q;
         const o = v[(n - 2 - i + n) % n];
         q.bulge = -(o.bulge || 0);
@@ -152,24 +162,24 @@ export function donut(cx, cy, din, dout, props = {}) {
 }
 
 /** LIST: nesne bilgisi satırları */
-export function entityInfo(e, f = (v) => (+v).toFixed(3)) {
+export function entityInfo(e, f = (v) => (+v).toFixed(3), { ang = f, dir = f, area = f, num = f, txt = (s) => s } = {}) {
   const L = [t('{type}  katman: {layer}', { type: e.type, layer: e.layer || '0' }) + (e.colorIndex != null && e.colorIndex !== 256 ? '  ' + t('renk: {c}', { c: e.colorIndex }) : '') + (e.lineType ? '  ' + t('çizgi tipi: {lt}', { lt: e.lineType }) : '')];
   const P = (p) => `${f(p.x)}, ${f(p.y)}`;
   switch (e.type) {
-    case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(t('başlangıç {a}   bitiş {b}', { a: P(e.startPoint), b: P(e.endPoint) }), t('uzunluk {len}   açı {ang}°   ΔX {dx}   ΔY {dy}', { len: f(Math.hypot(dx, dy)), ang: f((norm(Math.atan2(dy, dx)) * 180) / Math.PI), dx: f(dx), dy: f(dy) })); break; }
-    case 'CIRCLE': L.push(t('merkez {c}   yarıçap {r}   çevre {per}   alan {area}', { c: P(e.center), r: f(e.radius), per: f(TAU * e.radius), area: f(Math.PI * e.radius ** 2) })); break;
-    case 'ARC': { let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 0) sw += TAU; L.push(t('merkez {c}   yarıçap {r}   başlangıç açısı {a0}°   bitiş {a1}°', { c: P(e.center), r: f(e.radius), a0: f((e.startAngle * 180) / Math.PI), a1: f((e.endAngle * 180) / Math.PI) }), t('yay uzunluğu {len}   merkez açı {ang}°', { len: f(sw * e.radius), ang: f((sw * 180) / Math.PI) })); break; }
+    case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(t('başlangıç {a}   bitiş {b}', { a: P(e.startPoint), b: P(e.endPoint) }), t('uzunluk {len}   açı {ang}°   ΔX {dx}   ΔY {dy}', { len: f(Math.hypot(dx, dy)), ang: dir((norm(Math.atan2(dy, dx)) * 180) / Math.PI), dx: f(dx), dy: f(dy) })); break; }
+    case 'CIRCLE': L.push(t('merkez {c}   yarıçap {r}   çevre {per}   alan {area}', { c: P(e.center), r: f(e.radius), per: f(TAU * e.radius), area: area(Math.PI * e.radius ** 2) })); break;
+    case 'ARC': { let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 0) sw += TAU; L.push(t('merkez {c}   yarıçap {r}   başlangıç açısı {a0}°   bitiş {a1}°', { c: P(e.center), r: f(e.radius), a0: dir((e.startAngle * 180) / Math.PI), a1: dir((e.endAngle * 180) / Math.PI) }), t('yay uzunluğu {len}   merkez açı {ang}°', { len: f(sw * e.radius), ang: ang((sw * 180) / Math.PI) })); break; }
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'SPLINE': case 'ELLIPSE': {
       const p = pathOf(e);
       if (p) {
         let A = 0; if (p.closed) for (let i = 0; i + 1 < p.pts.length; i++) A += p.pts[i][0] * p.pts[i + 1][1] - p.pts[i + 1][0] * p.pts[i][1];
-        L.push((p.closed ? t('kapalı   uzunluk/çevre {len}', { len: f(pathLength(p.pts)) }) + '   ' + t('alan {area}', { area: f(Math.abs(A) / 2) }) : t('açık   uzunluk/çevre {len}', { len: f(pathLength(p.pts)) })) + (e.vertices ? '   ' + t('{n} köşe', { n: e.vertices.length }) : ''));
+        L.push((p.closed ? t('kapalı   uzunluk/çevre {len}', { len: f(pathLength(p.pts)) }) + '   ' + t('alan {area}', { area: area(Math.abs(A) / 2) }) : t('açık   uzunluk/çevre {len}', { len: f(pathLength(p.pts)) })) + (e.vertices ? '   ' + t('{n} köşe', { n: e.vertices.length }) : ''));
       }
       break;
     }
     case 'TEXT': case 'MTEXT': L.push(t('yazı "{text}"   yükseklik {h}   konum {p}', { text: (e.text || '').slice(0, 80), h: f(e.textHeight || 0), p: P(e.startPoint || e.insertionPoint) })); break;
-    case 'INSERT': L.push(t('blok {name}   ekleme {p}   ölçek {sx} × {sy}   dönüş {rot}°', { name: e.name, p: P(e.insertionPoint), sx: f(e.xScale ?? 1), sy: f(e.yScale ?? 1), rot: f(((e.rotation || 0) * 180) / Math.PI) })); for (const a of e.attribs || []) L.push(`  ${a.tag} = ${typeof a.text === 'object' ? a.text.text : a.text}`); break;
+    case 'INSERT': L.push(t('blok {name}   ekleme {p}   ölçek {sx} × {sy}   dönüş {rot}°', { name: e.name, p: P(e.insertionPoint), sx: num(e.xScale ?? 1), sy: num(e.yScale ?? 1), rot: dir(((e.rotation || 0) * 180) / Math.PI) })); for (const a of e.attribs || []) L.push(`  ${a.tag} = ${typeof a.text === 'object' ? a.text.text : a.text}`); break;
     default: break;
   }
-  return L;
+  return L.map(txt);
 }

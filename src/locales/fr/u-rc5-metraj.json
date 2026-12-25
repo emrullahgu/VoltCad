@@ -1,0 +1,5 @@
+{
+  "KOLON ŞEMASI — Sol üst köşeyi seçin": "SCHÉMA DE COLONNE MONTANTE — Choisissez le coin supérieur gauche",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "Symboles du schéma unifilaire non comptés comme matériel : {n}. Ces appareils sont comptés à partir du tableau.",
+  "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "ATTENTION : impossible de déterminer si {n} symboles du calque unifilaire appartiennent à un schéma dessiné par le programme ; ils ont été comptés dans le métré. Vérifiez le double comptage avec les lignes du tableau."
+}

@@ -1,0 +1,18 @@
+{
+  "AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; program internetsiz de çalışır.": "Поддерживаются DWG и DXF AutoCAD R14–2018+. Файлы обрабатываются на вашем компьютере и никуда не загружаются; программа работает и без интернета.",
+  "Kopyası bu bilgisayarda saklanır.": "Копия хранится на этом компьютере.",
+  "Geçerli girdiyi favori şablon olarak sakla (bu bilgisayarda)": "Сохранить текущие данные как избранный шаблон (на этом компьютере)",
+  "Bu bilgiler proje verisinde (.vcad ve bu bilgisayar) saklanır; DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesinin kendisi yazılmaz.": "Эти сведения хранятся в данных проекта (.vcad и этот компьютер); значения и коды полей записываются в файл DXF, но сам список свойств — нет.",
+  "Yerel depolama kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.": "Локальное хранилище недоступно: версии и журнал хранятся только в течение этого сеанса.",
+  "Yerel depolama kullanılamıyor; paletler bu oturumla sınırlı": "Локальное хранилище недоступно; палитры действуют только в этом сеансе",
+  "Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (uygulama deposunda) saklanır.": "Версия — это сжатый снимок чертежа, который хранится на этом компьютере (в хранилище приложения).",
+  "Eklenti ayrı bir iş parçacığında, ağ ve disk erişimi kapalı olarak çalışır; yalnız verdiğiniz izinler kadar işlem yapabilir. Üçüncü taraf kod yine de tümüyle güvenli sayılamaz: yalnız tanıdığınız kaynaklardan eklenti yükleyin.": "Подключаемый модуль работает в отдельном потоке без доступа к сети и диску; он может выполнять только то, что разрешено выданными вами разрешениями. Сторонний код всё же нельзя считать полностью безопасным: загружайте подключаемые модули только из известных вам источников.",
+  "İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Otomatik kayıt başarısız olabilir — kullanılmayan verileri silin.": "Климатические ряды занимают в проекте {v} млн символов (наборов данных: {n}; предел {v2} млн). Автосохранение может не сработать — удалите неиспользуемые наборы данных.",
+  "Kaydedilemedi (yerel depolama alanı dolu olabilir). Büyük blok öğelerini silip yeniden deneyin.": "Не удалось сохранить (возможно, локальное хранилище заполнено). Удалите большие элементы-блоки и повторите попытку.",
+  "Yerel depo{v}": "Локальное хранилище{v}",
+  "yerel depolama alanı doldu": "локальное хранилище заполнено",
+  "yerel depolama alanı doldu (büyük blok öğelerini silin)": "локальное хранилище заполнено (удалите большие элементы блоков)",
+  "Özelleştirme kaydedilemedi: yerel depo dolu ya da kapalı": "Не удалось сохранить адаптацию: локальное хранилище заполнено или отключено",
+  "Profil kaydedilemedi: yerel depo dolu ya da kapalı": "Не удалось сохранить профиль: локальное хранилище заполнено или отключено",
+  "Ekran kartı sürücüsünü güncelleyip programı yeniden başlatın.": "Обновите драйвер видеокарты и перезапустите программу."
+}

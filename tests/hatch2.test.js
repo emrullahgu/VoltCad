@@ -195,7 +195,7 @@ test('yoğunluk koruması ve PDF ortak kırpıcısı', () => {
   const segs = hatchSegments({ rings: [sqRing(0, 0, 100)], lines: [{ angle: 0, base: { x: 0, y: 5 }, offset: { x: 0, y: 10 } }] }, 1);
   assert.equal(segs.length, 10);
   // k·adım < 0,05 mm → atlanır
-  assert.equal(hatchSegments({ rings: [sqRing(0, 0, 100)], lines: [{ angle: 0, base: { x: 0, y: 5 }, offset: { x: 0, y: 10 } }] }, 0.001).length, 0);
+  assert.equal(hatchSegments({ rings: [sqRing(0, 0, 100)], lines: [{ angle: 0, base: { x: 0, y: 5 }, offset: { x: 0, y: 10 } }] }, 0.001).length, 1); // sık desen kaybolmaz, seyreltilir (r6)
   // çok aileli desen (NET): iki aile
   const net = patternToDefLines(BUILTIN_PATTERNS.get('VC_KARE10'), {}).map((x) => ({ ...x, dashes: x.dashLengths }));
   const n = patternSegments([sqRing(1, 1, 100)], net);

@@ -37,11 +37,36 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
 | Ölçek | Kâğıda sığdır ya da çizimin ölçek listesi (`SCALELISTEDIT`) / özel 1:N; çizgi kalınlıklarını ölçekle |
 | Çizim stili tablosu | Yok (renkli), `monochrome.ctb`, `grayscale.ctb` ve `registerPlotStyleTable` ile eklenen tablolar |
 | Gölgeli görünüm | Görüntülendiği gibi, tel kafes, gizli çizgi, tarama; kalite ve DPI (ayar saklanır; bkz. sınırlar) |
-| Seçenekler | Nesne çizgi kalınlıkları, varsayılan kalınlık, kâğıt alanını en son çiz, kâğıt alanı nesnelerini gizle, çerçeve, antet (proje / pafta / çizen) |
+| Seçenekler | Saydamlığı çizdir (varsayılan kapalı, AutoCAD gibi), PDF katmanları (varsayılan açık), Nesne çizgi kalınlıkları, varsayılan kalınlık, kâğıt alanını en son çiz, kâğıt alanı nesnelerini gizle, çerçeve, antet (proje / pafta / çizen) |
 | Kısmi önizleme | Kâğıt, yazdırılabilir alan (kesikli) ve çizimin yeri (mavi; sığmıyorsa kırmızı); alan, kâğıt, ölçek ve uyarılar |
 
 "Sayfa ayarına kaydet" ayarları geçerli paftanın (ya da modelin) sayfa ayarı yapar. "Önizleme…" tam önizlemeyi açar ve
 kapatınca diyaloğa döner.
+
+### Görünüm pencereleri
+
+`src/plot/vpview.js` (ekran ve çizdirme ortak): bakış hedefi, görünüm burulması (DXF 51, derece), dikdörtgen olmayan kırpma
+sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçevesi (kendi katmanında; NoPlot ise basılmaz).
+
+### Yazılar, çizgiler, noktalar
+
+- Alan Ekran, Sınırlar ya da Pencere ise kâğıtta yer kalsa da alanın dışı basılmaz (AutoCAD gibi).
+- Paftada kâğıt alanı varsayılan olarak pencerelerden sonra basılır (AutoCAD ve ekrandaki sıra).
+- Altlık resimler (`IMAGE`, sahte renk haritası) PLOT, önizleme ve proje paketinde de basılır; kendi soluklaştırmaları her zaman geçerlidir.
+- Yazılar PDF'te aranabilir ve kullanılan her karakter gömülüdür: Latin, Türkçe, Kiril, Yunan ve simgeler Liberation Sans 2.1.5 (SIL OFL 1.1) alt kümesiyle
+  (`src/plot/basefont.js`; genişlikleri Helvetica ile aynı, büyük harf yüksekliği yazı yüksekliğine eşitlenir). Onda olmayan
+  karakterler (çizimde ve antette) için masaüstünde sistem yazı tipi seçilir (`src/ext/plotfont.js`, PUBLISH ile ortak; gerekirse en çok
+  4 yazı tipi); web'de karakter tuvalde çizilip Type 3 yazı tipi olarak gömülür (`src/plot/canvasfont.js`). Arapça harfler birleşik
+  biçimde, Arapça ve İbranice sağdan sola basılır (`src/plot/bidi.js`). Bulunamayan karakterler "?" olur ve uyarı verilir.
+  Kalın Liberation Sans Bold ile, italik 12° eğimle basılır (gömülü sistem yazı tipinde yalnız italik).
+- SHX stilli yazı ekrandaki gibi tek çizgili, nesnenin çizgi kalınlığıyla basılır; üstünde görünmez, aranabilir yazı bulunur.
+- Tarama çizgileri nesne / katman kalınlığıyla basılır. Kâğıtta 0,05 mm'den sık tarama dolu alan olur; çok büyük taramanın yalnız
+  görünen çizgileri üretilir. Genişlikli polyline düz uçlu ve gönyeli köşelidir; blok ölçeği genişliği
+  de ölçekler. Nokta işaretleri PDMODE / PDSIZE'a uyar.
+- Çizilecek nesne yoksa PUBLISH boş sayfa üretir. LTSCALE ve PSLTSCALE pafta açıkken de çizimin tümünü etkiler.
+- İnç kâğıtlı paftada pencere ölçeği, antet ölçeği ve ek açıklama boyu ekranda da kâğıt birimine göre hesaplanır.
+- Tasarım merkezinden alınan pafta sayfa ayarını ve kırpma sınırını (VPCLIP) korur.
+- 5080 mm'den uzun sayfalarda PDF `/UserUnit` kullanır (PDF 1.6): ölçü gerçek kalır.
 
 ### Vektörel yazdırma
 
@@ -96,7 +121,7 @@ Yazdırma kaydırması (x,y mm) [Ortala] <Ortala>:
 Çizgi kalınlıklarıyla yazdır? [Evet/Hayır] <Evet>:
 Gölgeli yazdırma ayarı [Ekrandaki gibi/Tel kafes/Gizli çizgi/Render] <Ekrandaki gibi>:   (yalnız modelde)
 Çizgi kalınlıklarını ölçekle? [Evet/Hayır] <Hayır>:                                      (yalnız paftada)
-Önce kâğıt alanı yazdırılsın mı? [Evet/Hayır] <Evet>:                                    (yalnız paftada)
+Önce kâğıt alanı yazdırılsın mı? [Evet/Hayır] <Hayır>:                                   (yalnız paftada)
 Kâğıt alanı nesneleri gizlensin mi? [Evet/Hayır] <Hayır>:                                (yalnız paftada)
 Çıktı dosyaya yazılsın mı? / Dosya adını girin / Sayfa ayarı kaydedilsin mi? / Yazdırma yapılsın mı?   (kısa yoldaki gibi)
 ```
@@ -126,13 +151,14 @@ AutoCAD'in ON/OFF (LIMCHECK) seçeneği yoktur. Sınır yoksa tümü yazdırıl�
 
 `name, device ('pdf' | 'svg' | 'system' | 'printer:<ad>'), paper, custom [w, h] mm, units ('mm' | 'in'), landscape,
 upsideDown, area ('display' | 'extents' | 'limits' | 'window' | 'layout' | 'view'), window, view, scale ('fit' | N),
-lwScale, center, offset [x, y] mm, styleTable, plotStyles, plotLw, lineMm, paperspaceLast, hidePaperspace, shade,
+lwScale, transparency, pdfLayers, center, offset [x, y] mm, styleTable, plotStyles, plotLw, lineMm, paperspaceLast, hidePaperspace, shade,
 quality, dpi, frame, titleBlock, fitPad, margins, title {project, drawing, author}`
 
 Adlandırılmış ayarda ayrıca `model` (true: model ayarı, false: pafta ayarı) bulunur. Dosyadan grup 70'in 1024 bitinden okunur, "Ekle…"
 ve "Yeni…" açık sekmenin türünü yazar, düzenleme türü değiştirmez. Alanı olmayan eski .vcad ayarında tür çizim alanından tahmin edilir.
 
-Paftanın kaydı yoksa varsayılan: alan = pafta, ölçek 1:1, çerçeve/antet/pay yok. Modelin varsayılanı eski çıktıdır.
+AutoCAD dosyasından okunan ayarda "Varsayılan" kalınlık 0,25 mm'dir (LWDEFAULT'un ilk değeri; VoltCAD'in kendi ayarı kaydın XDATA'sından gelir).
+Paftanın kaydı yoksa varsayılan: kâğıt = paftanın kendi boyutu (katalogda birebir yoksa sığan en küçük A, A0'dan büyükse özel), alan = pafta, ölçek 1:1, çerçeve/antet/pay yok. Modelin varsayılanı eski çıktıdır.
 
 Paftada ölçü birimi çizimin INSUNITS değeri değil, sayfa ayarının kâğıt birimidir (`units`: mm → 1, inç → 25,4): 1:1, bir
 kâğıt birimini bir mm (ya da inç) basar. Alan "Pafta" ve "Ortala" kapalıyken kâğıt alanının (0,0) noktası yazdırılabilir
@@ -167,7 +193,7 @@ metinleri, SVG çıktısı, çizgi kalınlığı) kaydın `VOLTCAD` XDATA'sında
 registerPlotStyleTable({ name: 'acad.ctb', kind: 'ctb', colorMode: 'color', styleFor: (p, { doc, layer }) => ({ color: '#000000', lw: 0.35 }) })
 ```
 
-Ü4.4 (CTB/STB okuma) birimi tablolarını bununla ekler. `pdf.js` seçenekleri: `paperSize, margins, fitPad, center,
+CTB/STB birimi ([plotstyles.md](plotstyles.md)) tablolarını bununla ekler. `pdf.js` seçenekleri: `paperSize, margins, fitPad, center,
 offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p, ctx), plotHidden`; hepsi isteğe bağlı.
 `plotPage(doc, opts)` sayfayı çözülmemiş içerik akışıyla (`content`) döndürür.
 
@@ -179,11 +205,15 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
   adlandırılmış ayarlar). DWG R2000 kaydında yalnız LAYOUT içindeki ayar yazılır; libredwg-web bu alanları vermediğinden DWG'den
   geri okunmaz.
 - Hiç ayarlanmamış sayfa ayarı (yazıcı adı boş ya da modelde `none_device`) okunmaz: VoltCAD'in varsayılanı geçerli kalır.
-- PUBLISH (tüm paftalar) çekirdekteki eski hesabı kullanır: pafta ölçülerini mm sayar, inç paftayı A4'e sığdırır (Ü4.6 birimi).
 - Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).
-- `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü kullanılır.
-- CTB/STB dosyası okuma Ü4.4'te; şimdilik yalnız `monochrome.ctb` ve `grayscale.ctb` yerleşik.
+- TrueType stillerinin ailesi PDF'e geçmez: yazı Liberation Sans ya da kapsayan sistem yazı tipiyle basılır.
+- Arapça, Çince… için sistem yazı tipi yalnız masaüstünde okunur; web'de bu karakterler PDF'e ince noktalı resim olarak gömülür
+  (aranır, çok büyütülünce kenarı pürüzlenir). Arapça'da yalnız Unicode sunum biçimleri kullanılır (OpenType kuralları, hareke
+  yerleşimi ve kaşida yok); satır yönü soldan sağadır.
+- Üstten bakmayan (3B yönlü) görünüm pencereleri üstten görünüşle çizdirilir. XLINE / RAY basılmaz.
+- `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü (yoksa tümü) kullanılır ve uyarı verilir.
+- `monochrome.ctb` ve `grayscale.ctb` yerleşiktir; kendi CTB/STB dosyalarınız için: [plotstyles.md](plotstyles.md).
+- `PLOT` çıktısında saydamlık uygulanmaz (nesneler opak basılır); saydam PDF için `PUBLISH` kullanın.
 - Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur).
 - Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
-- Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT` komutu ve Ctrl+P bu birime yönlenir.
-  "Araçlar ▾" menüsündeki eski "Ölçekli PDF / yazdır…" öğesi hâlâ eski diyaloğu açar (komut satırı birimi kaldıracak).
+- Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT`, Ctrl+P ve menüdeki "Ölçekli PDF / yazdır…" bu birimi açar.

@@ -6,7 +6,7 @@
   <title data-i18n="VoltCad 2026 — Online DWG / DXF Görüntüleyici ve Editör">VoltCad 2026 — Online DWG / DXF Görüntüleyici ve Editör</title>
   <meta name="description" content="Tarayıcıda DWG ve DXF projelerini açın, inceleyin, ölçün, revizyon bulutu ve not ekleyin, düzeltip DXF olarak kaydedin. Dosyalar bilgisayarınızdan çıkmaz." />
   <meta name="theme-color" content="#14171c" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: http://127.0.0.1:* http://localhost:* ws: https://api.anthropic.com https://api.openai.com https://*.openai.azure.com https://*.github.io https://raw.githubusercontent.com https://registry.npmjs.org https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob: http://127.0.0.1:* http://localhost:* ws: https://api.anthropic.com https://api.openai.com https://*.openai.azure.com https://*.github.io https://raw.githubusercontent.com https://registry.npmjs.org https://cdn.jsdelivr.net https://unpkg.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
@@ -50,7 +50,7 @@
     <div class="tb-group" id="editGroup"></div>
     <div class="tb-group toggles" id="toggleGroup"></div>
     <div class="spacer"></div>
-    <a class="download-btn" id="downloadBtn" target="_blank" rel="noopener">
+    <a class="download-btn" id="downloadBtn" target="_blank" rel="noopener" hidden>
       <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5.5 10.5 4.4v7.1H3zm0 13L10.5 19.6v-7H3zm8.4 1.2L21 21v-8.4h-9.6zm0-15.4v7.2H21V3z"/></svg>
       <span data-i18n="Windows uygulamasını indir">Windows uygulamasını indir</span>
     </a>
@@ -70,6 +70,7 @@
           <div class="empty-actions">
             <button class="btn primary" id="emptyOpen2" data-i18n="Dosya aç">Dosya aç</button>
             <button class="btn" id="emptyNew" data-i18n="Boş çizim">Boş çizim</button>
+            <button class="btn" id="emptySample" data-i18n="Örnek proje">Örnek proje</button>
           </div>
           <div id="recentList" class="recent-list"></div>
         </div>
@@ -109,7 +110,7 @@
     </div>
   </footer>
 
-  <input type="file" id="fileInput" accept=".dwg,.dxf,.vcad,.pdf,.lsp,.dcl,.scr,.csv,.txt,.png,.jpg,.jpeg,.webp" multiple hidden />
+  <input type="file" id="fileInput" accept=".dwg,.dxf,.dwt,.vcad,.pdf,.lsp,.dcl,.scr,.csv,.txt,.png,.jpg,.jpeg,.webp" multiple hidden />
 
   <dialog id="dlg" class="dlg"></dialog>
 

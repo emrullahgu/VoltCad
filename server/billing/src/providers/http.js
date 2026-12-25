@@ -5,7 +5,7 @@ export async function requestJson(fetchImpl, { method, url, headers = {}, body, 
   if (typeof fetchImpl !== 'function') throw new BillingError('E_CONFIG', 'fetch yok', { status: 500 });
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
-  let res;
+  let res, text;
   try {
     res = await fetchImpl(url, {
       method,
@@ -14,12 +14,12 @@ export async function requestJson(fetchImpl, { method, url, headers = {}, body, 
       signal: ac.signal,
       redirect: 'error',
     });
+    text = await res.text(); // süre sınırı gövdeyi de kapsar: yarıda duran yanıt abonelik kilidini tutmasın
   } catch (e) {
     throw new BillingError('E_PROVIDER_UNREACHABLE', 'sağlayıcıya ulaşılamadı', { status: 502, cause: e });
   } finally {
     clearTimeout(timer);
   }
-  const text = await res.text();
   let json = null;
   if (text) {
     try { json = JSON.parse(text); } catch { throw new BillingError('E_PROVIDER', `sağlayıcı yanıtı JSON değil (HTTP ${res.status})`, { status: 502 }); }

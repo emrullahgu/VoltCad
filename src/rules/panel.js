@@ -1,15 +1,14 @@
 // Kural paketi "panel": pano cetveli denetimleri (boyutlandırma, koruma, gerilim düşümü) — saf mantık, DOM yok.
 // Satır kuralları src/rules/panel-rows.js'teki tek tanımdan gelir (panel.js rowIssues ile ortak); pano düzeyi
 // kurallarının bir kısmı bildirime dayalıdır (facet), bir kısmı küçük check işlevidir. Belge: docs/features/rules.md
-import { ROW_RULES } from './panel-rows.js';
+import { ROW_RULES, cableConflictText } from './panel-rows.js';
+import { PANEL_LEVEL, panelLevelIssues, icnStatus, icnBadText, mainCircuitText } from './panel-level.js';
 import { rowRuleContext } from '../panel.js';
 import { levelText } from '../selectivity.js';
 import { t, numLocale } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-/** "Iz′ elle girilmeli" denetlenemeyen durumdur (§4.3 'unchecked'); diğer satır kuralları tablodaki şiddeti korur */
-const SEVERITY = { IzEl: 'unchecked' };
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const SEL_CLAUSE = t('IEC 60364-5-53 koruma cihazları arası seçicilik; IEC 60898-1 / IEC 60947-2 açma bantları');
 
 export default {
@@ -17,19 +16,22 @@ export default {
   desc: t('Devre ve pano denetimleri: Ib ≤ In ≤ Iz′, gerilim düşümü, otomatik kesme (Zs·Ia), KAK, motor kalkışı, kesme kapasitesi, seçicilik'),
   rules: [
     ...ROW_RULES.map((r) => ({
-      code: r.code, scope: 'circuit', severity: SEVERITY[r.kind] || r.severity, clause: r.clause, fix: r.fix,
+      code: r.code, scope: 'circuit', severity: r.severity, clause: r.clause, fix: r.fix,
       check: (t) => {
         const x = rowRuleContext(t.pn, t.row);
         return r.when(x) ? { message: r.text(x), data: { kind: r.kind } } : null;
       },
     })),
     {
-      // bildirime dayalı: warnMain = true olmamalı (IDS "prohibited" kardinalitesi)
       code: 'PNL.MAIN', scope: 'panel', severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)',
       fix: t('Ana şalter anma akımını talep akımının üstüne çıkarın'),
-      requirements: [{ facet: 'prop', name: 'warnMain', value: true, cardinality: 'prohibited' }],
-      message: t('Ana şalter {main} A < talep akımı (Ib = {It:1} A, en yüklü faz {Imax:1} A)'),
+      check: (x) => (!x.res.warnMain ? null : { message: x.res.warnMainBy === 'circuit' ? mainCircuitText(x.res, nf, i18n.t) : i18n.t('Ana şalter {main} A < talep akımı (Ib = {It:1} A, en yüklü faz {Imax:1} A)').replace('{main}', x.res.main).replace('{It:1}', nf(x.res.It, 1)).replace('{Imax:1}', nf(x.res.Imax, 1)) }),
     },
+    ...[['PNL.PDATA', t('Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin')], ['PNL.MAINCB', t('Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin')], ['PNL.NOMAIN', t('Yükü birden çok panoya bölün ya da ana şalteri elle girin')], ['PNL.FEEDUNK', t('Besleme kablosunun Iz′ değerini elle girin')], ['PNL.FEEDCABLE', t('Kablo adını ya da hesap kesitini düzeltin: metraj ve tek hat adı, hesap kesiti kullanır')], ['PNL.FEEDVD', t('Besleme kablosu kesitini büyütün')], ['PNL.ICNMOT', t('Kısa devre akımını motor katkısıyla hesaplayın (KISADEVRE) ya da kesme kapasitesini büyütün')],
+      ['PNL.LOADUNK', t('Devrelerin güç ve cos φ değerlerini girin')], ['PNL.LOOPUNK', t('Ze (TT\'de RA) değerini girin ya da kaynak / trafo verilerini tanımlayın')], ['PNL.ICNUNK', t('Ik3 ve Icn değerlerini kA olarak girin')], ['PNL.SUMUNK', t('Besleme şeklini seçin ve besleme hattının boyunu girin')]].map(([code, fix]) => ({
+      code, scope: 'panel', severity: PANEL_LEVEL[code].severity, clause: PANEL_LEVEL[code].clause, fix,
+      check: (x) => { const q = panelLevelIssues(x.pn, x.res, nf, i18n.t, cableConflictText).find((y) => y.code === code); return q ? { message: q.text } : null; },
+    })),
     {
       code: 'PNL.FEEDIZ', scope: 'panel', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
       fix: t('Besleme kablosu kesitini büyütün'),
@@ -39,8 +41,8 @@ export default {
     {
       code: 'PNL.ICN', scope: 'panel', severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'),
       fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın'),
-      check: (t) => (t.res.Ik3 > 0 && !(+t.pn.Icn >= t.res.Ik3)
-        ? { message: i18n.t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(t.res.Ik3, 2), Icn: nf(t.pn.Icn || 0, 1), v1: t.res.ik3Auto ? i18n.t(' (Ik3 IEC 60909 zincirinden)') : '' }) } : null),
+      check: (t) => (icnStatus(t.pn, t.res).ok === false
+        ? { message: icnBadText(t.pn, t.res, nf, i18n.t, t.res.ik3Auto ? i18n.t(' (Ik3 IEC 60909 zincirinden)') : '') } : null),
     },
     {
       code: 'PNL.MAINSEL', scope: 'panel', severity: 'info', clause: SEL_CLAUSE,
@@ -54,7 +56,7 @@ export default {
     },
     {
       code: 'PNL.CALC', scope: 'project', severity: 'error', clause: '',
-      fix: t('Pano projesinde üst pano (besleme) ilişkilerini düzeltin'),
+      fix: t('Pano projesinde üst pano (besleme) ilişkilerini ve yinelenen pano adlarını düzeltin'),
       check: (t, ctx) => {
         ctx.panels();
         if (!ctx.panelError) return null;

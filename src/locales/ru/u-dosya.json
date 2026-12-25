@@ -1,0 +1,5 @@
+{
+  "DWG sürümü tanınmıyor: çizim daha yeni bir programla kaydedilmiş ya da dosyanın başı bozulmuş olabilir. Çizimi AutoCAD 2018 ya da daha eski bir biçimde kaydettirip yeniden açın.": "Версия DWG не распознана: возможно, чертёж сохранён в более новой программе или повреждено начало файла. Попросите сохранить чертёж в формате AutoCAD 2018 или более раннем и откройте его снова.",
+  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "В файле не найдено читаемых данных чертежа (файл повреждён или это не DWG / DXF). Если есть резервная копия .bak, откройте её командой RECOVER.",
+  "Kurtarılacak çizimin yolu (pencere için ~):": "Путь к восстанавливаемому чертежу (~ — открыть окно):"
+}

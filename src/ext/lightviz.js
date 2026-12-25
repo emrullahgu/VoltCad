@@ -23,6 +23,7 @@ import { rotate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { linePath } from '../editor.js';
 import { t, tn, tc, tOut, parseNum } from '../i18n.js';
+import { todayIso, pctUi } from '../i18nout.js';
 /** fmtVal arayüz metninde: arayüz dilinin ondalık ayırıcısı (lejant / çizim etiketleri çıktı dilinde kalır) */
 const UI = Object.freeze({ ui: true });
 
@@ -57,7 +58,7 @@ registerLightResultHook((res) => {
   let packed = null;
   try {
     packed = {
-      source: res.source || '', name: res.name || '', measure: res.measure || 'Eh', mSpec: res.mSpec || null, date: new Date().toISOString().slice(0, 10),
+      source: res.source || '', name: res.name || '', measure: res.measure || 'Eh', mSpec: res.mSpec || null, date: todayIso(),
       stats: { Emin: res.stats.Emin, Eavg: res.stats.Eavg, Emax: res.stats.Emax, U0: res.stats.U0, g2: res.stats.g2 },
       toM: res.toM, wp: res.wp, ua: res.ua || 0, MF: res.MF, ring: [...(res.ring || [])], spacing: res.spacing,
       field: packField(res.field),
@@ -233,7 +234,7 @@ function isoluxDialog(res) {
           : autoLevels(s, { withAvg: !!st.isoAuto, ratio: num(st.isoRatio, 0.6) });
         out.replaceChildren(h('div', {}, `Emin ${fmtVal(s.Emin, UI)} · Eort ${fmtVal(s.Eavg, UI)} · Emax ${fmtVal(s.Emax, UI)} lx`),
           h('div', {}, levels.length ? t('Düzeyler: {levels} lx', { levels: levels.map((l) => `${fmtVal(l.level, UI)}${l.kind === 'avg' ? ' (Ē)' : l.kind === 'uni' ? ` (${fmtVal(num(st.isoRatio, 0.6), UI)}·Ē)` : ''}`).join(', ') }) : t('Aralıkta düzey yok (Emin = Emax?)')),
-          res.scene ? null : h('div', { class: 'muted' }, t('Armatür sahnesi yeniden kurulamadı — eğriler hesap ızgarasından çizilir.')));
+          res.scene ? '' : h('div', { class: 'muted' }, t('Armatür sahnesi yeniden kurulamadı — eğriler hesap ızgarasından çizilir.')));
       } catch (err) { levels = []; out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
     const write = () => {
@@ -330,7 +331,7 @@ function lvkDialog() {
         if (!T) throw new Error(t('Armatür tipi yok — FOTOMETRİ diyaloğunda fotometri dosyası yükleyin ya da “Dosyadan önizle” ile bir dosya seçin'));
         const ph = T.ph, pairs = parsePairs(st.lvkPairs);
         const title = `${T.id === '(dosya)' ? '' : `${T.id} — `}${ph.info?.lumName || T.file || ''}`;
-        const sub = [ph.format, T.file, ph.format === 'EULUMDAT' && Number.isFinite(ph.info?.LORL) ? `η (LORL) %${fmt(ph.info.LORL, 1)}` : ''].filter(Boolean).join(' · ');
+        const sub = [ph.format, T.file, ph.format === 'EULUMDAT' && Number.isFinite(ph.info?.LORL) ? `η (LORL) ${pctUi(fmt(ph.info.LORL, 1))}` : ''].filter(Boolean).join(' · ');
         if (st.lvkKind === 'cone') {
           const U = unitFactor(ph, { unit: 'cd', type: T });
           const hs = parseLevels(st.coneH); const cd = coneDiagram(ph, { heights: hs.length ? hs : [1, 2, 3, 4, 5], pairs, f: U.f });

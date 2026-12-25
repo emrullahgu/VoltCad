@@ -8,9 +8,10 @@ import {
   DEFAULT_INPUT, ENV_LABELS, DIST_LABELS, SAMPLE_LABEL, LIMITS,
 } from '../light/maintenance.js';
 import { t, tn, tOut } from '../i18n.js';
+import { todayIso, dateOut } from '../i18nout.js';
 
 const KEY = 'maint';
-const f3 = (v, d = 3) => (Number.isFinite(+v) ? (+v).toFixed(d).replace('.', ',') : '—');
+const f3 = (v, d = 3) => (v != null && v !== '' && Number.isFinite(+v) ? (+v).toFixed(d).replace('.', ',') : '—');
 
 /** Proje verisi: {tables: kullanıcı tablosu | null, input, last, report} */
 function store() {
@@ -172,7 +173,7 @@ export function openMfDialog(ctx = {}) {
     const record = () => {
       if (!res) return;
       S.input = { ...inp }; S.last = { ...res, FC: fc?.FC ?? 1, FClinear: fc?.FClinear, FCapprox: fc?.FCapprox, cic: !!fc?.cic, p0: fc?.p0 ?? 0,
-        lines: explainLines(res, fc, f3), tablesLabel: T.label || '', verified: !!T.verified, date: new Date().toISOString().slice(0, 10), source: ctx.source || '' };
+        lines: explainLines(res, fc, f3), tablesLabel: T.label || '', verified: !!T.verified, date: todayIso(), source: ctx.source || '' };
       save();
     };
     const applyBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => { if (!res) return; record(); finish(res.MFdesign); } }, t('Uygula'));
@@ -237,6 +238,9 @@ registerReportSection((D) => {
   if (!L || s.report === false) return;
   D.heading(tOut('Bakım faktörü (CIE 97:2005 yöntemi) ve sabit aydınlık düzeyi kontrolü'), 2);
   D.para(reportFormula(), 9);
-  for (const l of L.lines || []) D.para(l, 9);
-  D.para(tOut('Tablolar: {label}{verified}. Hesap tarihi {date}.', { label: L.tablesLabel || '—', verified: L.verified ? tOut(' (kullanıcı doğruladı)') : tOut(' — DOĞRULANMAMIŞ ÖRNEK DEĞERLER; proje değeri olarak kullanılmadan önce yürürlükteki yayın ve üretici verisiyle değiştirilmelidir'), date: L.date }), 8.5, { color: '0.3 0.3 0.35' });
+  // saklanan satırlar hesap günündeki belge dilindedir; dil sonradan değişmişse saklanan sayılardan yeniden yazılır
+  let lines = L.lines || [];
+  try { if (L.input && L.MF != null) lines = explainLines(L, L.FClinear != null ? L : null); } catch { /* eski kayıt: saklanan satırlar */ }
+  for (const l of lines) D.para(l, 9);
+  D.para(tOut('Tablolar: {label}{verified}. Hesap tarihi {date}.', { label: L.tablesLabel || '—', verified: L.verified ? tOut(' (kullanıcı doğruladı)') : tOut(' — DOĞRULANMAMIŞ ÖRNEK DEĞERLER; proje değeri olarak kullanılmadan önce yürürlükteki yayın ve üretici verisiyle değiştirilmelidir'), date: dateOut(L.date) }), 8.5, { color: '0.3 0.3 0.35' });
 });
