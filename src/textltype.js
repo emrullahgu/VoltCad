@@ -12,6 +12,11 @@
 //    sol-taban hizalı yerleştirilir; yükseklik = S × (stil sabit yüksekliği, 0 ise 1) × çizgi tipi ölçeği.
 
 export const DEFAULT_FONT = 'Arial, "Segoe UI", sans-serif';
+/**
+ * Yazı tipi seçilmemiş stilin (yeni çizimdeki Standard) dosya adı. Stil kaydı yokken yazı DEFAULT_FONT ile çizilir;
+ * kayda 'txt' yazılsaydı aynı yazı dosya yeniden açılınca tek çizgili SHX olurdu. Dosyada adı 'txt' olan stiller değişmez.
+ */
+export const DEFAULT_STYLE_FONT = 'arial.ttf';
 const SERIF = '"Times New Roman", Times, serif';
 const MONO = '"Courier New", Courier, monospace';
 const SCRIPT = '"Segoe Script", "Brush Script MT", cursive';
@@ -299,7 +304,7 @@ export function styleTableSetup(doc, w) {
       const set = (code, v) => { for (let k = i + 1; k < j; k++) if (P[k][0] === code) { P[k][1] = v; return; } };
       set(70, String((st.shape ? 1 : 0) | (st.vertical ? 4 : 0))); set(40, num(st.fixedHeight || 0)); set(41, num(st.widthFactor || 1));
       set(50, num((st.obliqueAngle || 0) * R2D)); set(71, String(st.generation | 0)); set(42, num(st.lastHeight || 2.5));
-      set(3, enc(st.font || 'txt')); set(4, enc(st.bigFont || ''));
+      set(3, enc(st.font || DEFAULT_STYLE_FONT)); set(4, enc(st.bigFont || ''));
       let hasX = false;
       for (let k = i + 1; k < j; k++) if (P[k][0] === 1001) hasX = true;
       if (!hasX && ttfFamilyOf(st)) splices.push([j, ttfX(st)]);
@@ -314,7 +319,7 @@ export function styleTableSetup(doc, w) {
     recs.push([[0, 'STYLE'], [5, h], [330, T.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbTextStyleTableRecord'], [2, enc(st.name)],
       [70, String((st.shape ? 1 : 0) | (st.vertical ? 4 : 0))], [40, num(st.fixedHeight || 0)], [41, num(st.widthFactor || 1)],
       [50, num((st.obliqueAngle || 0) * R2D)], [71, String(st.generation | 0)], [42, num(st.lastHeight || 2.5)],
-      [3, enc(st.font || (st.shape ? '' : 'txt'))], [4, enc(st.bigFont || '')], ...ttfX(st)]);
+      [3, enc(st.font || (st.shape ? '' : DEFAULT_STYLE_FONT))], [4, enc(st.bigFont || '')], ...ttfX(st)]);
   }
   addRecords('STYLE', recs);
   const std = handles.get('STANDARD');

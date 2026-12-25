@@ -406,7 +406,7 @@ test('TrueType aile adı yazı tipi dosyasına bağlı: yazı tipi değişince e
     const doc2 = new CadDocument();
     doc2.load({ header: {}, layers: [], ltypes: [], styles: [{ name: 'AR', font: 'arial.ttf', ttfFamily: 'Arial', ttfFlags: 0 }], blocks: [], entities: [] }, 'a.dxf');
     const l2 = new TextDecoder().decode(typeof writeDxf2004(doc2) === 'string' ? new TextEncoder().encode(writeDxf2004(doc2)) : writeDxf2004(doc2)).split(/\r?\n/).map((x) => x.trim());
-    const j = l2.indexOf('arial.ttf');
+    const j = l2.lastIndexOf('arial.ttf'); // AR kaydı (ilk 'arial.ttf' Standard stilinin)
     assert.ok(l2.slice(j, j + 10).includes('Arial'));
   }
 });
