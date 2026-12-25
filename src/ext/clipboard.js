@@ -136,6 +136,7 @@ function drawPrims(ctx, r, prims, m) {
 function pasteOpts(ed) {
   const doc = ed.doc, model = getHost()?.modelDoc || doc;
   return {
+    dimLegacy: getHost()?.app?.dimStyle,
     docs: () => [model, ...(model.layouts || []).map((l) => l._doc || l)],
     onTables: () => { // geri al / yinele
       if (model !== doc) model.dirty = true;

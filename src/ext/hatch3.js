@@ -357,7 +357,7 @@ export function applyPatternTo(ed, ids, name) {
   const k = String(name).toUpperCase();
   for (const id of ids) {
     const it = doc.items.get(id);
-    if (it?.e?.type !== 'HATCH') continue;
+    if (it?.e?.type !== 'HATCH' || !doc.isVisible(it) || doc.isLocked(it)) continue; // HATCHEDIT ile aynı kural
     const e = it.e;
     const S = { ...currentHatchSettings(), kind: k === 'SOLID' ? 'solid' : 'pattern', patternName: k, patternObj: null, scale: +e.patternScale > 0 ? +e.patternScale : 1,
       angle: (+e.patternAngle || 0) * 180 / Math.PI, style: +e.hatchStyle || 0, assoc: !!(e._hassoc || e._hsrc), originMode: 'current' };

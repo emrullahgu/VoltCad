@@ -421,7 +421,9 @@ export function prunePickWindow(ed) {
   if (!pw.boxes.size) ed.pickWindow = null;
 }
 const CHANGES_PICKSET = new Set(['move', 'rotate', 'scale', 'stretch', 'mirror', 'erase', 'explode', 'burst', 'join', 'align', 'reverse', 'array', 'arraypolar', 'pedit', 'lengthen',
-  'arrayrect', 'arraypath', 'arrayrectdlg', 'arrayedit', 'splinedit', 'cutclip', 'block', 'mocoro', 'tcount', 'flatten']);
+  'arrayrect', 'arraypath', 'arrayrectdlg', 'arrayedit', 'splinedit', 'cutclip', 'block', 'mocoro', 'tcount', 'flatten',
+  '-block', 'blockdlg', 'move3d', 'rotate3d', 'scale3d', 'align3d', 'mirror3d', 'array3d', 'change', 'xplode', 'region', 'solidExtrude', 'solidRevolve', 'm3dExtrude', 'autoconstrain', 'annotative',
+  'justifytext', 'scaletext', 'tcase', 'txt2mtxt', 'textmask', 'textunmask', 'TORIENT', 'dimedit', 'dimtedit', 'diminspect', 'dimbreak', 'dimspace', 'dimoverride', 'dimjogline', 'dimreassoc', 'dimdisassoc', 'hatchsetorigin', 'hatchsetboundary']);
 /** Komut başlarken ön seçimi uygular. needsSel: komut nesne ister. fromEnter: seçim isteminden geliyor */
 export function preparePickset(ed, name, needsSel, fromEnter = false) {
   if (CHANGES_PICKSET.has(name) && ed.sel.size) { // seçildikten sonra katmanı kilitlenen nesne değiştirilmez (AutoCAD)

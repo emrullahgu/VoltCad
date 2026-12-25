@@ -19,6 +19,9 @@ import { blockDeps } from './core.js';
 import { purgeScan } from '../hygiene.js';
 import { dimStyleNames } from './purge.js';
 import { stylesOf } from '../table/transfer.js';
+import { dimStylesOf, dimRefs, mlStylesOf, mlRefs } from '../dim/transfer.js';
+import { load as loadDimStyles, STANDARD } from '../dimstyle.js';
+import { loadStyles as loadMlStyles } from '../mleader.js';
 import { newUid } from '../uid.js';
 import { registry } from '../ext-api.js';
 import { annoExt, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
@@ -101,7 +104,9 @@ export function wblockNative(doc, o) {
   if (o.source === 'block') deps.delete(o.name); // tanımın kendisi dosyanın modelidir
   const blocks = [...deps].map((n) => { const b = clone(doc.blocks.get(n)); for (const e of b.entities || []) strip(e); delete b.handle; return b; });
   const all = [...ents, ...blocks.flatMap((b) => b.entities || [])];
-  const layerNames = new Set(['0']), ltNames = new Set(), styleNames = new Set();
+  const dimTbl = dimStylesOf(doc, all), mlTbl = mlStylesOf(doc, all), R = [dimRefs(doc, all, dimTbl), mlRefs(doc, all, mlTbl)];
+  for (const n of blockDeps(doc.blocks, R.flatMap((r) => [...r.blocks]))) if (!deps.has(n) && !(o.source === 'block' && n === o.name)) { const b = clone(doc.blocks.get(n)); for (const e of b.entities || []) strip(e); delete b.handle; blocks.push(b); all.push(...(b.entities || [])); } // ok ve içerik blokları
+  const layerNames = new Set(['0']), ltNames = new Set(), styleNames = new Set(R.flatMap((r) => [...r.text]).map(U));
   const visit = (e) => {
     if (!e || typeof e !== 'object') return;
     layerNames.add(e.layer || '0');
@@ -129,7 +134,9 @@ export function wblockNative(doc, o) {
     blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(), ...(ext ? { docExt: ext } : {}),
   };
   const tbl = stylesOf(doc, all), names = Object.keys(tbl); // r5/tablo
-  if (names.length) native.docExt = { tablestyles: { cur: names[0], tbl } };
+  if (names.length) native.docExt = { ...native.docExt, tablestyles: { cur: names[0], tbl } };
+  if (Object.keys(dimTbl).length) native.docExt = { ...native.docExt, dimstyle: { v: 1, tbl: dimTbl, cur: dimTbl[(doc._model || doc)._dimStyles.cur] ? (doc._model || doc)._dimStyles.cur : STANDARD, ovr: {} } };
+  if (Object.keys(mlTbl).length) native.docExt = { ...native.docExt, mleader: mlTbl };
   return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length, layouts: 0 } };
 }
 
@@ -142,6 +149,8 @@ export function docFromNative(native, name = 'wblock.dxf') {
   try { d.loadNative(clone(native), name); } finally { registry.nativeHooks = hooks; }
   if (native.docExt?.scalelist) d._scaleList = clone(native.docExt.scalelist.list);
   if (native.docExt?.annoscale) d.annoscale = sanitizeCfg(native.docExt.annoscale, d);
+  if (native.docExt?.dimstyle) loadDimStyles(d, native.docExt.dimstyle);
+  if (native.docExt?.mleader) loadMlStyles(d, native.docExt.mleader);
   if (native.docExt?.tablestyles?.tbl) d.tableStyles = clone(native.docExt.tablestyles);
   return d;
 }

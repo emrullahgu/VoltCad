@@ -19,6 +19,7 @@ import { jsonSafe, unitFactor, unitUnconverted } from '../palettes.js';
 import { estimateBytes } from '../undomem.js';
 import { customScales, adoptNames, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
 import { stylesOf, cleanTables, cleanStyles, missingStyles, bakeScale, installStyles, redrawOnPaste, redrawPasted } from '../table/transfer.js'; // r5/tablo
+import { dimStylesOf, dimRefs, cleanDimStyles, missingDimStyles, installDimStyles, mlStylesOf, mlRefs, cleanMlStyles, missingMlStyles, installMlStyles } from '../dim/transfer.js';
 
 export const CLIP_MIME = 'application/x-voltcad-clip';
 export const CLIP_PREFIX = 'VOLTCAD-CLIP/1 ';
@@ -79,18 +80,21 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
       if (L && !layers.has(o.layer)) { layers.set(o.layer, L); addLtype(L.lt); }
       addLtype(o.lineType); addStyle(o.styleName); addStyle(o.textStyle); if (isObj(o.text)) addStyle(o.text.styleName);
     });
-    eachBlockRef(e, (n) => {
-      const b = blocks.has(n) ? null : doc.blocks.get(n);
-      if (!b) return;
-      const def = { ...jsonSafe({ ...b, entities: [] }), name: n, entities: (b.entities || []).map(cleanEnt).filter(Boolean) };
-      delete def.handle; delete def.uid; delete def._pass;
-      blocks.set(n, def); // önce kaydedilir: döngüsel başvuruda sonsuz yineleme olmaz
-      def.entities.forEach(need);
-    });
+    eachBlockRef(e, needBlock);
+  };
+  const needBlock = (n) => {
+    const b = blocks.has(n) ? null : doc.blocks.get(n);
+    if (!b) return;
+    const def = { ...jsonSafe({ ...b, entities: [] }), name: n, entities: (b.entities || []).map(cleanEnt).filter(Boolean) };
+    delete def.handle; delete def.uid; delete def._pass;
+    blocks.set(n, def); // önce kaydedilir: döngüsel başvuruda sonsuz yineleme olmaz
+    def.entities.forEach(need);
   };
   entities.forEach(need);
   viewports.forEach(need);
   const tableStyles = stylesOf(doc, [...entities, ...[...blocks.values()].flatMap((b) => b.entities)]);
+  const every = [...entities, ...[...blocks.values()].flatMap((b) => b.entities)], dimStyles = dimStylesOf(doc, every), mlStyles = mlStylesOf(doc, every);
+  for (const r of [dimRefs(doc, every, dimStyles), mlRefs(doc, every, mlStyles)]) { r.text.forEach(addStyle); r.blocks.forEach(needBlock); }
   for (const s of Object.values(tableStyles)) for (const k of ['title', 'header', 'data']) addStyle(s[k].st);
   for (const v of viewports) for (const o of Object.values(v.layerOvr || {})) addLtype(o?.lt);
   const bbox = boxOf([...items, ...vpItems.map((it) => (it.bbox ? it : { bbox: vpBox(it.e) }))]);
@@ -100,7 +104,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
     format: 'voltcad-clip', version: 1, id: newUid(), name: String(name || ''), units: Number.isInteger(doc.units) ? doc.units : 0,
     base: [b[0], b[1]], entities, ...(groups.length ? { groups } : {}), ...(viewports.length ? { viewports } : {}), ...(doc.isPaper ? { paper: true } : {}), blocks: [...blocks.values()],
     layers: [...layers.values()].map((L) => { const o = jsonSafe(L); delete o.uid; delete o.handle; delete o._pass; return o; }),
-    ltypes: [...ltypes].map(([key, def]) => ({ key, def: jsonSafe(def) })), textStyles: [...styles.values()].map((s) => jsonSafe(s)), ...(Object.keys(tableStyles).length ? { tableStyles } : {}),
+    ltypes: [...ltypes].map(([key, def]) => ({ key, def: jsonSafe(def) })), textStyles: [...styles.values()].map((s) => jsonSafe(s)), ...(Object.keys(tableStyles).length ? { tableStyles } : {}), ...(Object.keys(dimStyles).length ? { dimStyles } : {}), ...(Object.keys(mlStyles).length ? { mlStyles } : {}),
     ...(annoN.length ? { annoN } : {}),
   };
 }
@@ -145,7 +149,7 @@ export function decodeClip(text, mem = null) {
     blocks: arr(o.blocks).filter((b) => isObj(b) && nameOk(b.name)).map((b) => ({ ...b, entities: cleanTables(arr(b.entities).filter(entOk).map(trimSrc)) })),
     layers: arr(o.layers).filter((L) => isObj(L) && nameOk(L.name)).map((L) => ({ ...L, color: /^#[0-9a-f]{6}$/i.test(L.color) ? L.color : '#ffffff' })),
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
-    textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)), ...(isObj(o.tableStyles) ? { tableStyles: cleanStyles(o.tableStyles) } : {}),
+    textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)), ...(isObj(o.tableStyles) ? { tableStyles: cleanStyles(o.tableStyles) } : {}), ...(isObj(o.dimStyles) ? { dimStyles: cleanDimStyles(o.dimStyles) } : {}), ...(isObj(o.mlStyles) ? { mlStyles: cleanMlStyles(o.mlStyles) } : {}),
     ...(arr(o.annoN).length ? { annoN: arr(o.annoN).slice(0, 1000) } : {}),
     groups: whole ? arr(o.groups).filter((g) => isObj(g) && Array.isArray(g.i) && g.i.every((k) => Number.isInteger(k) && k >= 0 && k < entities.length)).map((g) => ({ desc: String(g.desc || ''), selectable: g.selectable !== false, i: [...new Set(g.i)] })) : [],
   };
@@ -284,6 +288,8 @@ export function planPaste(doc, clip) {
     e._srcUid = olds[i] || e.uid; // "kopya" işareti (annoscale.js); commit sonunda silinir
     plan.ents.push(e);
   });
+  plan.dimStyles = missingDimStyles(doc, clip.dimStyles, factor); plan.mlStyles = missingMlStyles(doc, clip.mlStyles, factor);
+  for (const r of [dimRefs({ blocks: srcBlocks }, src.entities, clip.dimStyles || {}), mlRefs({ blocks: srcBlocks }, src.entities, clip.mlStyles || {})]) r.blocks.forEach((n) => mapBlock(n)); // ok ve içerik blokları
   plan.groups = clip.groups || [];
   plan.vpSkipped = doc._vps ? 0 : src.viewports.length; // pencere yalnız paftada olur
   if (doc._vps) for (const v of src.viewports) {
@@ -334,15 +340,16 @@ function usedNames(doc, docs, added) {
  * Geri alınca yalnız bu adımın eklediği ve başka yerde (ör. sonradan paftada) kullanılmayan kayıtlar silinir.
  * opts.docs(): tabloları paylaşan öteki belgeler / paftalar ({items} ya da {entities}); opts.onTables(): kancadan sonra.
  */
-function installTables(doc, plan, ids, { docs = () => [], onTables = () => {} } = {}) {
+function installTables(doc, plan, ids, { docs = () => [], onTables = () => {}, dimLegacy = null } = {}) {
   const added = {};
   let n = 0;
   for (const T of TABLES) { added[T] = new Map(); for (const [k, v] of plan[T]) if (!doc[T].has(k)) { doc[T].set(k, v); added[T].set(k, v); n++; } }
   const ts = plan.tableStyles?.size ? installStyles(doc, plan.tableStyles) : null; // r5/tablo
-  if (!n && !ts) return null;
+  const ds = plan.dimStyles?.size ? installDimStyles(doc, plan.dimStyles, dimLegacy) : null, ms = plan.mlStyles?.size ? installMlStyles(doc, plan.mlStyles) : null;
+  if (!n && !ts && !ds && !ms) return null;
   return {
     undo: () => {
-      ts?.undo();
+      ts?.undo(); ds?.undo(); ms?.undo();
       const used = usedNames(doc, docs(), added);
       for (const T of TABLES) {
         for (const [k, v] of added[T]) {
@@ -354,7 +361,7 @@ function installTables(doc, plan, ids, { docs = () => [], onTables = () => {} } 
       }
       onTables();
     },
-    redo: () => { ts?.redo(); // nesneler bu noktada eklenmiştir, ama tanımlar yokken çizildi
+    redo: () => { ts?.redo(); ds?.redo(); ms?.redo(); // nesneler bu noktada eklenmiştir, ama tanımlar yokken çizildi
       for (const T of TABLES) for (const [k, v] of added[T]) if (!doc[T].has(k) || (T === 'layers' && isBareLayer(doc.layers.get(k)))) doc[T].set(k, v);
       for (const id of ids) { const it = doc.items.get(id); if (it) doc._build(it); }
       onTables();

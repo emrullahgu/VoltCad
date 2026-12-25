@@ -10,7 +10,7 @@ function snap(doc) {
   const s = snapshot(doc);
   s.maps = MAPS.map((k) => (doc[k] instanceof Map ? new Map(doc[k]) : null));
   s.lays = [...(doc.layouts || [])];
-  s.dim = copy(doc._dimStyles);
+  s.dim = copy(doc._dimStyles); s.ml = copy(doc._mlStyles);
   s.filters = copy(doc.layerFilters);
   return s;
 }
@@ -19,6 +19,7 @@ function restore(doc, s) {
   MAPS.forEach((k, i) => { if (s.maps[i]) { doc[k].clear(); for (const [a, b] of s.maps[i]) doc[k].set(a, b); } });
   doc.layouts = s.lays;
   if (s.dim === undefined) delete doc._dimStyles; else doc._dimStyles = s.dim;
+  if (s.ml === undefined) delete doc._mlStyles; else doc._mlStyles = s.ml;
   if (s.filters === undefined) delete doc.layerFilters; else doc.layerFilters = s.filters;
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -35,8 +36,9 @@ function diff(a, b) {
   });
   d.laysAdded = b.lays.filter((L) => !a.lays.includes(L));
   if (!same(a.dim, b.dim)) d.dim = { rows: rows(dimTable(a.dim), dimTable(b.dim)), fresh: !a.dim };
+  if (!same(a.ml, b.ml)) d.ml = rows(new Map(Object.entries(a.ml || {})), new Map(Object.entries(b.ml || {})));
   if (!same(a.filters, b.filters)) d.filters = rows(byName(a.filters), byName(b.filters));
-  d.empty = !d.blocks.length && !d.layers.length && !d.layouts.length && !d.maps.some((m) => m.length) && !d.laysAdded.length && !d.dim && !d.filters;
+  d.empty = !d.blocks.length && !d.layers.length && !d.layouts.length && !d.maps.some((m) => m.length) && !d.laysAdded.length && !d.dim && !d.ml && !d.filters;
   return d;
 }
 function apply(doc, d, side) {
@@ -49,6 +51,7 @@ function apply(doc, d, side) {
     for (const r of d.dim.rows) { if (r[i] === undefined) delete s.tbl[r[0]]; else s.tbl[r[0]] = copy(r[i]); }
     if (side === 'before' && d.dim.fresh && !Object.keys(s.tbl).length) delete doc._dimStyles; else dsState(doc); // geçerli stil silindiyse Standard'a döner
   }
+  if (d.ml) for (const r of d.ml) { if (r[i] === undefined) delete doc._mlStyles?.[r[0]]; else (doc._mlStyles ||= {})[r[0]] = copy(r[i]); } // çoklu kılavuz stilleri
   if (d.filters) {
     const l = (doc.layerFilters ||= []);
     for (const r of d.filters) { const k = l.findIndex((f) => f.name === r[0]), v = copy(r[i]); if (v === undefined) { if (k >= 0) l.splice(k, 1); } else if (k >= 0) l[k] = v; else l.push(v); }
