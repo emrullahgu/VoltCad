@@ -3,7 +3,7 @@
   "Cetveldeki güç çizimdekinden farklı ({list}) — büyük olan güçle hesaplandı; cetveli ya da çizimi düzeltin": "リストの電力が図面と異なります（{list}）— 大きい方の電力で計算しました。リストまたは図面を修正してください",
   "Cetveldeki P ile sembollerin GUC değerlerini eşitleyin (PANO: \"Çizimden güncelle\" ya da sembollerde GUC)": "リストの P とシンボルの GUC 値を一致させてください（PANO:「図面から更新」またはシンボルの GUC）",
   "{text} (en düşük yükte küçük olan güç alındı)": "{text}（最小負荷では小さい方の電力を使用）",
-  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi3 = %{thd3} ile Ö1 sağlanmaz — denetlenemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "HARMONIK の行をどの回路にも割り当てられませんでした（{list}）。この回路の行である場合、THDi3 = {thd3}% では基準1を満たしません — 未確認。行の名前を「盤/回路番号」の形式で入力してください（例: {example}）",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi3 = %{thd3} ile Ö1 sağlanmaz — denetlenemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "HARMONIK の行をどの回路にも割り当てられませんでした（{list}）。この回路の行である場合、THDi3 = {thd3}% では基準1を満たしません — 確認できません。行の名前を「盤/回路番号」の形式で入力してください（例: {example}）",
   "HARMONIK satırı hiçbir devreye bağlanamadı: {list} — satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "どの回路にも割り当てられていない HARMONIK の行: {list} — 行の名前を「盤/回路番号」の形式で入力してください（例: {example}）",
   "HARMONIK penceresinde satırın adını düzeltin": "HARMONIK ウィンドウで行の名前を修正してください",
   "BOYUTLANDIR satırı adıyla devreye bağlar: adı \"pano/devre no\" biçiminde yazın (ör. ADP/1). Açıklaması bu adla birebir aynı olan tek bir devre varsa o da tanınır.": "BOYUTLANDIR は名前で行を回路に割り当てます。名前は「盤/回路番号」の形式で入力してください（例: ADP/1）。説明がこの名前と完全に一致する回路が1つだけある場合は、その回路も認識されます。",

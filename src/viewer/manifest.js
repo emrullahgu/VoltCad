@@ -144,6 +144,7 @@ export const VIEWER_FORBIDDEN_DIRS = Object.freeze(['agent/providers', 'cloud', 
  */
 export const VIEWER_EXCLUDED_PUBLIC = Object.freeze([
   'legal', 'ornekler', 'wasm/occt', 'wasm/libredwg-write.mjs', 'wasm/libredwg-write.wasm', 'wasm/libredwg-write.SOURCE.txt',
+  'icon-512.png', // Linux masaüstü penceresinin simgesi (electron/platform.cjs); web bildirimi aynı resmi icons/ altından kullanır
 ]);
 
 /** public/ köküne göreli yol görüntüleyici çıktısının dışında mı. */
