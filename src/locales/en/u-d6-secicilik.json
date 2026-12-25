@@ -20,5 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}: instantaneous trip range is a typical manufacturer value",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Instantaneous trip range is a typical manufacturer value ({curve}: {m1}…{m2}·In); other points per IEC 60898-1 clause 8.6.1",
   "tipik aralık": "typical range",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "; for selectivity as upstream device, lowest {a} A"
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; for selectivity as upstream device, lowest {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "settings of {dev} not entered, least favourable values assumed ({list})"
 }

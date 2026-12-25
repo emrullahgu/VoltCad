@@ -20,5 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}: نطاق الفصل اللحظي قيمة نموذجية للشركة المصنعة",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "نطاق الفصل اللحظي قيمة نموذجية للشركة المصنعة ({curve}: {m1}…{m2}·In)؛ النقاط الأخرى وفق IEC 60898-1 البند 8.6.1",
   "tipik aralık": "نطاق نموذجي",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "؛ في الانتقائية كجهاز أعلى، الحد الأدنى {a} A"
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "؛ في الانتقائية كجهاز أعلى، الحد الأدنى {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "لم تُدخل إعدادات {dev}، وافتُرضت القيم الأقل ملاءمة ({list})"
 }

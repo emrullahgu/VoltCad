@@ -20,5 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}: il campo di intervento istantaneo è un valore tipico del costruttore",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Il campo di intervento istantaneo è un valore tipico del costruttore ({curve}: {m1}…{m2}·In); gli altri punti secondo IEC 60898-1, punto 8.6.1",
   "tipik aralık": "campo tipico",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "; per la selettività come dispositivo a monte, minimo {a} A"
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; per la selettività come dispositivo a monte, minimo {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "regolazioni di {dev} non inserite, assunti i valori più sfavorevoli ({list})"
 }

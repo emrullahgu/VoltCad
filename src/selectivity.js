@@ -13,8 +13,8 @@
 import { inkOn } from './chartink.js';
 import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { evaluatePair, confirmText, instantText } from './tcc/coord.js';
-import { tccFromLegacy, tccFromCatalog, normalizeTccDevice, applySetting, assumedIi, recordIiX, iiLowX, deviceBand, deviceLabel } from './tcc/devices.js';
-import { t, tOut, N_, fmtNum, fmtNumOut } from './i18n.js';
+import { tccFromLegacy, tccFromCatalog, normalizeTccDevice, applySetting, assumedIi, recordIiX, recordEtuRanges, iiLowX, deviceBand, deviceLabel } from './tcc/devices.js';
+import { t, tOut, N_, fmtNum, fmtNumOut, getLang } from './i18n.js';
 
 /** Ani açma bölgesi (×In). K ve Z standart dışıdır: tipik üretici aralığı (tek kaynak: data/tcc/tolerance-presets.json) */
 export const MAG = P.mcb.mag;
@@ -56,17 +56,23 @@ export function recordDevice(rec, { In, Ii = null, curve = '', kind = '' } = {})
   if (!d) return null;
   const m = d.parametric.model, mcb = m === 'MCB-60898', brk = m === 'TM-60947' || m === 'ETU-LSIG';
   if ((mcb && (kind === 'MCCB' || (curve && curve !== d.device.curve))) || (brk && kind === 'MCB')) return null;
+  if (m === 'ETU-LSIG') { const a = recordEtuRanges(rec); if (Object.keys(a).length) d.parametric.assumedSet = a; } // tek değeri olmayan ayar: üstte en küçük, altta en büyük
   if (brk && +Ii > 0) applySetting(d, 'Ii', +Ii / d.device.In);
   else if (m === 'TM-60947' && assumedIi(d) && rec.trip?.params?.Ii == null) d.parametric.assumedIi[0] = iiLowX(curve || 'C');
   return d;
 }
 /**
  * Ana şalterin girilen Ii ayarı (A); yoksa null. rec: ana şalterin katalog kaydı — kayıt Ii vermiyorsa, eski sürümün kayıtla birlikte
- * yazdığı mainIix = 10 (ve mainIi = 10·In) girilmiş ayar değil kabuldür.
+ * yazdığı mainIix = 10 (ve mainIi = 10·In) girilmiş ayar değil kabuldür. Eski sürüm Ii'yi yalnız Ii_x alanından okurdu: kayıtta Ii varsa o geçerlidir.
  */
 export function mainIiOf(pn, In, rec = null) {
-  const made = !!rec && recordIiX(rec) == null && +pn.mainIix === 10, x = !made && +pn.mainIix > 0 ? +pn.mainIix * In : null;
-  return +pn.mainIi > 0 && !(made && Math.abs(+pn.mainIi - 10 * In) < 1e-6) ? +pn.mainIi : x;
+  const made = !!rec && !(+rec.trip?.params?.Ii_x > 0) && +pn.mainIix === 10, k = made ? recordIiX(rec) : +pn.mainIix, x = k > 0 ? k * In : null;
+  return +pn.mainIi > 0 && +pn.mainIi >= +(In || 0) /* In'den küçükse A yerine kat yazılmıştır: rowIi gibi girilmemiş sayılır */ && !(made && Math.abs(+pn.mainIi - 10 * In) < 1e-6) ? +pn.mainIi : x;
+}
+/** Ana şalterin katalog kaydından cihazı (yoksa ya da pano alanlarıyla çelişiyorsa null) */
+export function mainOwnDevice(pn, In, catalog = null) {
+  const rec = catalogRecord(pn.mainCatalogId, catalog);
+  return rec && In > 0 ? recordDevice(rec, { In, Ii: mainIiOf(pn, In, rec), curve: pn.mainCurve, kind: isMccbMain(pn, In) ? 'MCCB' : pn.mainKind }) : null;
 }
 /** Satırın kendi cihaz kaydı: açık eğri (row.tcc) > katalog kaydı (row.catalogId); yoksa null */
 export function rowOwnDevice(r, catalog = null, In = rowIn(r)) {
@@ -161,6 +167,8 @@ export const levelText = (s) => levelTextIn(s, t) + devsText(s, t);
 export const levelTextOut = (s) => levelTextIn(s, tOut) + devsText(s, tOut);
 
 const LEGACY = new Set(['MCB', 'MCCB']);
+/** Kayıtlı cihaz çiftinin sonucu: panoda aynı çift her satırda yinelenir (metinler dile bağlı olduğundan anahtarda dil de var) */
+const PAIR_CACHE = new Map();
 /**
  * src/tcc paketiyle seçicilik (aynı sonuç biçimi + {tcc: true, text, basis, notes}). Cihazlar eski biçim
  * ({kind:'MCB'|'MCCB'|'ETU'|'FUSE', …}) ya da TCC kaydı olabilir; dönüştürülemezse null (eski yol).
@@ -169,6 +177,12 @@ const LEGACY = new Set(['MCB', 'MCCB']);
 export function tccSelectivity(up, down, Ik = null, opts = {}) {
   const u = tccFromLegacy(up), d = tccFromLegacy(down);
   if (!u || !d) return null;
+  if (opts.table?.length) return tccResult(u, d, Ik, opts);
+  const key = JSON.stringify([u, d].map((x) => ({ ...x, id: 0, name: 0, color: 0 })).concat(Ik, opts.Ikmin, opts.dt, getLang()));
+  if (!PAIR_CACHE.has(key)) { if (PAIR_CACHE.size > 500) PAIR_CACHE.clear(); PAIR_CACHE.set(key, tccResult(u, d, Ik, opts)); }
+  return { ...PAIR_CACHE.get(key) };
+}
+function tccResult(u, d, Ik, opts) {
   const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt });
   const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'kısmi?' : r.level;
   const Is = r.Is == null ? Infinity : r.Is;

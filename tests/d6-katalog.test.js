@@ -6,7 +6,7 @@ import { setup, openDialog } from './_diyalog.js';
 import { newPanel, computeProject, panelCsv, rowStatus, rowIssues } from '../src/panel.js';
 import * as SEL from '../src/selectivity.js';
 import { CatalogStore, applyMainDevice, MCB_MAG } from '../src/catalog.js';
-import { newTccDevice, tripModel, tccFromCatalog, deviceLabel } from '../src/tcc/devices.js';
+import { newTccDevice, tripModel, tccFromCatalog, deviceLabel, applySetting, toOpenJson, fromOpenJson } from '../src/tcc/devices.js';
 import { evaluatePair, pairText } from '../src/tcc/coord.js';
 import { ikFromPanelResult } from '../src/tcc/overlays.js';
 import { deviceResolver } from '../src/net/faultsim.js';
@@ -163,4 +163,59 @@ test('pano penceresi: katalogdan / veri tablosundan gelen K ve Z eğrisi listede
   assert.ok(opts.some((o) => o.includes('K')), 'devre K'); assert.ok(opts.some((o) => o.includes('Z')), 'ana şalter Z');
   assert.ok(opts.every((o) => !(o.includes('K') && o.includes('Z'))), 'elle seçimde önerilmez');
   assert.equal(p.circuits[0].curve, 'K'); assert.equal(p.mainCurve, 'Z');
+});
+
+test('elektronik birim (ETU) kaydında ayar aralığı en olumsuz uçla alınır; girilen ayar kabulü bitirir', async () => {
+  // Elle: Isd 2…10, Ii 2…12, In 250 → en erken ani açma 0,85 · 2 · 250 = 425 A (S: 0,9 · 2 · 250 = 450 A, en az 0,09 s). Ik = 2500 A → kısmi, Is = 425 A
+  recs.etu = { id: 'etu', kind: 'ACB', electrical: { In: [250] }, trip: { kind: 'ETU', params: { Ir: [0.4, 1], tr: 10, Isd: [2, 10], tsd: [0.1, 0.4], Ii: [2, 12] } } };
+  const p = pano({ mainIn: 250, mainKind: 'MCCB', mainCatalogId: 'etu', Ik3: 2.5 }, row({}));
+  const off = SEL.setDeviceCatalog(lookup);
+  try {
+    const v = await views(p);
+    for (const k of ['pano', 'boyut', 'sim']) { assert.equal(lv(v[k].level), 'kısmi', k); assert.ok(Math.abs(v[k].Is - 425) < 1, `${k} ${v[k].Is}`); }
+    assert.match(SEL.levelText(v.pano), /ETU 250 A ayarları girilmemiş.*Isd 2…10/);
+    assert.doesNotMatch(panelCsv(p, [p], null), /10·In kabul edildi/);
+    // kayıt açık JSON'a yazılıp okunsa da kabul kalır; ayar girilince biter
+    const d = fromOpenJson(JSON.parse(JSON.stringify(toOpenJson(v.up)))).devices[0];
+    assert.deepEqual(d.parametric.assumedSet, { Isd: [2, 10], tsd: [0.1, 0.4], Ii: [2, 12] });
+    for (const [k, x] of [['Isd', 10], ['tsd', 0.4], ['Ii', 12]]) applySetting(d, k, x);
+    assert.equal(d.parametric.assumedSet, undefined);
+    assert.equal(evaluatePair(d, newTccDevice('MCB-60898', { In: 16, curve: 'C' }), { Ikmax: 2500 }).level, 'tam'); // 0,9 · 10 · 250 = 2250 A'de ≥ 0,36 s
+    // alt cihaz olarak en geç uç: 2500 A'de (S: 1,1 · 10 · 250 = 2750 A) hâlâ L bölgesinde
+    assert.ok(tripModel(v.up).tmax(2500) > 1);
+  } finally { off(); delete recs.etu; }
+});
+
+test('eski sürümün 10·In yazdığı kayıtta Ii varsa kaydın ayarı geçerlidir', async () => {
+  // Elle: kayıt Ii = 7·In → 0,8 · 7 · 250 = 1400 A < Ik 1800 A → kısmi (10·In: 2000 A → yanlış "tam")
+  recs['test-mccb'] = mccbRec({ Ii: 7 });
+  const p = pano({ mainIn: 250, mainKind: 'MCCB', mainCatalogId: 'test-mccb', mainIix: 10, mainIi: 2500, Ik3: 1.8 }, row({}));
+  const off = SEL.setDeviceCatalog(lookup);
+  try {
+    const v = await views(p);
+    for (const k of ['pano', 'boyut', 'sim']) { assert.equal(lv(v[k].level), 'kısmi', k); assert.ok(Math.abs(v[k].Is - 1400) < 1, `${k} ${v[k].Is}`); }
+    delete p.mainIix; assert.equal((await views(p)).pano.level, 'tam'); // pencerede yazılan 2500 A girilmiş ayardır
+  } finally { off(); }
+});
+
+test('kayıtlı cihazlı büyük panoda aynı çift bir kez değerlendirilir', () => {
+  const up = newTccDevice('TM-60947', { In: 250 }), s = (id, Ik) => SEL.selectivity(up, newTccDevice('MCB-60898', { id, In: 16 }), Ik);
+  assert.equal(s('a', 1234).detail, s('b', 1234).detail); assert.notEqual(s('a', 1234).detail, s('a', 1235).detail);
+});
+
+test('TT: metal döngüden türetilen Ze ile PANO da "uygun" demez; öbür yöntem notu yazılmaz', () => {
+  // C16, Zs·Ia 207 V ile 230 V arasında; TT, KAK yok
+  const p = pano({ mainIn: 63, Ze: 1.34, sys: 'TT', Ra: 5 }, row({ kind: 'motor', rcd: false }));
+  const r = computeProject([p]).get('ADP').rows[0]; assert.notEqual(r.loop?.ok, true);
+  const R = dimensionProject({ list: [p], cur: 0, ext: {} }).rows[0].criteria.c3;
+  assert.doesNotMatch(R.lines.join('\n'), /PANO yöntemi/);
+});
+
+test('ana şalterin Ii kutusuna A yerine kat yazılırsa girilmiş ayar sayılmaz', () => {
+  // Elle: çıkış Ii 1500 A → en erken 0,8 · 1500 = 1200 A; tali ana şalter 250 A, "8" yazılmış. Kabul 10·In → en geç 1,2 · 2500 = 3000 A ≥ 1200 A → yok (8 A sayılsaydı 9,6 A → yanlış "tam")
+  const ana = pano({ mainIn: 400, mainKind: 'MCCB', Ik3: 1.2 }), tali = pano({ name: 'TP', parent: 'ADP', mainIn: 250, mainKind: 'MCCB', mainIi: 8, Ik3: 1.1 }, row({}));
+  Object.assign(tali.feeder, { In: 400, Ii: 1500 });
+  const r = computeProject([ana, tali]).get('TP');
+  assert.equal(r.mainSel.level, 'yok');
+  assert.match(panelCsv(tali, [ana, tali], null), /10·In kabul edildi/);
 });

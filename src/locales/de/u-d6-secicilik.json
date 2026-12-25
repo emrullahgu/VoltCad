@@ -20,5 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}: Bereich der unverzögerten Auslösung ist ein typischer Herstellerwert",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Bereich der unverzögerten Auslösung ist ein typischer Herstellerwert ({curve}: {m1}…{m2}·In); übrige Punkte nach IEC 60898-1 Abschnitt 8.6.1",
   "tipik aralık": "typischer Bereich",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "; für die Selektivität als vorgeschaltetes Gerät mindestens {a} A"
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; für die Selektivität als vorgeschaltetes Gerät mindestens {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "Einstellungen von {dev} nicht eingegeben, ungünstigste Werte angenommen ({list})"
 }

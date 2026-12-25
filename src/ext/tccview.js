@@ -4,7 +4,7 @@
 // Hesap çekirdeği: src/tcc/*.js (DOM'suz, tests/tcc*.test.js). Ayrıntı: docs/features/tcc.md
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
-  MODELS, SETTING_LABEL, newId, assumedIi, newTccDevice, tripModel, stepsOf, applySetting, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
+  MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, tripModel, stepsOf, applySetting, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
 } from '../tcc/devices.js';
 import { snap } from '../tcc/envelope.js';
 import { K_TABLE, INS_KEYS, ikFromPanelResult } from '../tcc/overlays.js';
@@ -71,9 +71,9 @@ function settingRow(dev, key, onChange, { offable = false } = {}) {
   const { h } = getHost();
   const s = dev.device.settings, steps = stepsOf(dev, key), dis = dev.locked;
   const on = s[key] != null;
-  // girilmemiş Ii: kutu boştur, kabul silik yazılır — aynı değer de yazılıp onaylanabilsin (değişmeyen kutu "change" olayı vermez)
-  const as = key === 'Ii' ? assumedIi(dev) : null, asText = as && `${as[0] === as[1] ? '' : `${fv(as[0])}…`}${fv(as[1])} ${t('(kabul)')}`;
-  const val = h('input', { type: 'number', step: 'any', value: as ? '' : fv(s[key]), ...(as ? { placeholder: asText, title: t('Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir', { kabul: asText }) } : {}), disabled: dis || !on, 'data-set': key, style: 'width:80px;flex:0 0 auto',
+  // girilmemiş ayar: kutu boştur, kabul silik yazılır — aynı değer de yazılıp onaylanabilsin (değişmeyen kutu "change" olayı vermez)
+  const as = assumedOf(dev, key), asText = as && `${as[0] === as[1] ? '' : `${fv(as[0])}…`}${fv(as[1])} ${t('(kabul)')}`;
+  const val = h('input', { type: 'number', step: 'any', value: as ? '' : fv(s[key]), ...(as ? { placeholder: asText, title: key !== 'Ii' ? asText : t('Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir', { kabul: asText }) } : {}), disabled: dis || !on, 'data-set': key, style: 'width:80px;flex:0 0 auto',
     onchange: (e) => { if (!(as && e.target.value === '')) applySetting(dev, key, e.target.value === '' ? null : +e.target.value); onChange(true); } });
   const parts = [val];
   if (steps.length > 1) {

@@ -66,6 +66,8 @@ export function newTccDevice(model = 'MCB-60898', o = {}) {
   });
 }
 
+/** ETU'nun girilmemiş ayarları {anahtar: [en az, en çok]}; geçersiz olanlar atılır */
+const normAssumed = (o) => { const L = o && typeof o === 'object' ? ['tr', 'Isd', 'tsd', 'Ii'].filter((k) => Array.isArray(o[k]) && o[k].length === 2 && o[k].every((v) => +v > 0)) : []; return L.length ? { assumedSet: Object.fromEntries(L.map((k) => [k, o[k].map(Number)])) } : {}; };
 /** Eksik alanları tamamlar, türleri düzeltir (eski / elle düzenlenmiş / içe aktarılmış kayıt) */
 export function normalizeTccDevice(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -100,6 +102,7 @@ export function normalizeTccDevice(raw) {
       t6: Array.isArray(pm.t6) && pm.t6.length === 2 ? pm.t6.map(Number) : null,
       steps: pm.steps && typeof pm.steps === 'object' ? { ...pm.steps } : {},
       ...(Array.isArray(pm.assumedIi) && pm.assumedIi.length === 2 && pm.assumedIi.every((v) => +v > 0) ? { assumedIi: pm.assumedIi.map(Number) } : {}),
+      ...(normAssumed(pm.assumedSet)),
     },
     curves: { min: pts(cv.min), max: pts(cv.max), unit: cv.unit === 'xIn' ? 'xIn' : 'A' },
     letThrough: { i2t: pts(lt.i2t), i2tPre: pts(lt.i2tPre), ipeak: pts(lt.ipeak) },
@@ -113,7 +116,7 @@ export function toOpenJson(dev) {
   return {
     schema: TCC_SCHEMA,
     device: { catalogId: d.device.catalogId, type: d.device.type, In: d.device.In, curve: d.parametric.model === 'MCB-60898' ? d.device.curve : undefined, fuseClass: d.parametric.model === 'FUSE' ? d.device.fuseClass : undefined, settings: d.device.settings },
-    parametric: { model: d.parametric.model, tol: d.parametric.tol, tolT: d.parametric.tolT, ...(d.parametric.t6 ? { t6: d.parametric.t6 } : {}), ...(Object.keys(d.parametric.steps).length ? { steps: d.parametric.steps } : {}), ...(d.parametric.assumedIi ? { assumedIi: d.parametric.assumedIi } : {}) },
+    parametric: { model: d.parametric.model, tol: d.parametric.tol, tolT: d.parametric.tolT, ...(d.parametric.t6 ? { t6: d.parametric.t6 } : {}), ...(Object.keys(d.parametric.steps).length ? { steps: d.parametric.steps } : {}), ...(d.parametric.assumedIi ? { assumedIi: d.parametric.assumedIi } : {}), ...(d.parametric.assumedSet ? { assumedSet: d.parametric.assumedSet } : {}) },
     curves: d.curves,
     letThrough: d.letThrough,
     source: d.source,
@@ -160,6 +163,8 @@ export function validateTccDevice(d) {
 
 /** Girilmemiş (kabul edilen) Ii aralığı [en az, en çok] ×In; kullanıcı Ii'yi değiştirdiyse null */
 export const assumedIi = (d) => { const a = d?.parametric?.assumedIi; return a && Math.abs(a[1] - d.device.settings.Ii) < 1e-9 ? a : null; };
+/** Herhangi bir ayarın girilmemiş (kabul edilen) aralığı [en az, en çok]; girildiyse null */
+export const assumedOf = (d, key) => (key === 'Ii' && assumedIi(d)) || (d?.device?.settings?.[key] != null && d.parametric?.assumedSet?.[key]) || null;
 
 const tolOf = (d, key, def) => { const v = d.parametric.tol?.[key]; return Array.isArray(v) && v.length === 2 ? v.map(Number) : def; };
 const tolTOf = (d, key, def) => { const v = d.parametric.tolT?.[key]; return Array.isArray(v) && v.length === 2 ? v.map(Number) : def; };
@@ -264,27 +269,29 @@ function tmModel(d) {
 
 function etuModel(d) {
   const In = d.device.In, s = d.device.settings, E = P.etu;
+  // girilmemiş ayarlar: en erken açma aralığın en küçük, en geç açma en büyük değerleriyle
+  const side = (i) => ({ ...s, ...Object.fromEntries(Object.keys(d.parametric.assumedSet || {}).filter((k) => assumedOf(d, k)).map((k) => [k, assumedOf(d, k)[i]])) }), sLo = side(0), sHi = side(1);
   const IrA = s.Ir * In;
   const tL = tolOf(d, 'L', E.tol.L), tS = tolOf(d, 'S', E.tol.S), tI = tolOf(d, 'I', E.tol.I), tG = tolOf(d, 'G', E.tol.G);
   const ttS = tolTOf(d, 'S', E.tolT.S), ttG = tolTOf(d, 'G', E.tolT.G);
   const [pL0, pL1] = Array.isArray(d.parametric.tol?.pickupL) ? d.parametric.tol.pickupL : E.pickupL;
-  const fL = (I) => s.tr * (6 * IrA / I) ** 2;
-  const lo = [(I) => (I > pL0 * IrA ? fL(I / (1 + tL[0])) : Infinity)];
-  const hi = [(I) => (I >= pL1 * IrA ? fL(I / (1 + tL[1])) : Infinity)];
+  const fL = (I, q) => q.tr * (6 * IrA / I) ** 2;
+  const lo = [(I) => (I > pL0 * IrA ? fL(I / (1 + tL[0]), sLo) : Infinity)];
+  const hi = [(I) => (I >= pL1 * IrA ? fL(I / (1 + tL[1]), sHi) : Infinity)];
   const breaks = [], handles = [{ param: 'Ir', param2: 'tr', I: 6 * IrA, t: s.tr, axis: 'both', scale: 1 / (6 * In) }];
   const notes = [];
   if (s.Isd != null) {
     const IsdA = s.Isd * IrA, Iref = E.i2tRef * IrA;
-    const g = (I) => (s.i2tS ? Math.max(s.tsd, s.tsd * (Iref / I) ** 2) : s.tsd);
-    const a = IsdA * (1 + tS[0]), b = IsdA * (1 + tS[1]);
-    lo.push((I) => (I > a ? g(I / (1 + tS[0])) * (1 + ttS[0]) : Infinity));
-    hi.push((I) => (I >= b ? g(I / (1 + tS[1])) * (1 + ttS[1]) : Infinity));
+    const g = (I, q) => (s.i2tS ? Math.max(q.tsd, q.tsd * (Iref / I) ** 2) : q.tsd);
+    const a = sLo.Isd * IrA * (1 + tS[0]), b = sHi.Isd * IrA * (1 + tS[1]);
+    lo.push((I) => (I > a ? g(I / (1 + tS[0]), sLo) * (1 + ttS[0]) : Infinity));
+    hi.push((I) => (I >= b ? g(I / (1 + tS[1]), sHi) * (1 + ttS[1]) : Infinity));
     breaks.push(a, b);
     handles.push({ param: 'Isd', param2: 'tsd', I: IsdA, t: Math.max(s.tsd, 1e-3), axis: 'both', scale: 1 / IrA });
     if (s.i2tS) notes.push(t('S bölgesi I²t açık: t = tsd·({ref}·Ir/I)², en az tsd (referans akım proje kabulü)', { ref: E.i2tRef }));
   }
   if (s.Ii != null) {
-    const IiA = s.Ii * In, a = IiA * (1 + tI[0]), b = IiA * (1 + tI[1]);
+    const IiA = s.Ii * In, a = sLo.Ii * In * (1 + tI[0]), b = sHi.Ii * In * (1 + tI[1]);
     lo.push((I) => (I > a ? E.tInstMin : Infinity));
     hi.push((I) => (I >= b ? E.tInstMax : Infinity));
     breaks.push(a, b);
@@ -317,7 +324,7 @@ export function deviceLabel(d, { out = false } = {}) {
   const f = (v) => (v == null ? T('kapalı') : String(+(+v).toFixed(3)).replace('.', ds));
   if (m === 'MCB-60898') return `${d.device.curve}${In} (${isTyp(d) ? T(N_('tipik aralık')) : 'IEC 60898-1'})`;
   if (m === 'TM-60947') { const a = assumedIi(d); return `TM In ${In} A, Ir ${f(s.Ir)}, Ii ${a && a[0] !== a[1] ? `${f(a[0])}…` : ''}${f(s.Ii)}${a ? ` ${T('(kabul)')}` : ''}`; }
-  if (m === 'ETU-LSIG') return `ETU In ${In} A — L ${f(s.Ir)}/${f(s.tr)} s, S ${f(s.Isd)}/${f(s.tsd)} s${s.i2tS ? ' I²t' : ''}, I ${f(s.Ii)}${s.Ig != null ? `, G ${f(s.Ig)}/${f(s.tg)} s` : ''}`;
+  if (m === 'ETU-LSIG') { const r = (k) => { const a = assumedOf(d, k); return a ? `${f(a[0])}…${f(a[1])}` : f(s[k]); }; return `ETU In ${In} A — L ${f(s.Ir)}/${r('tr')} s, S ${r('Isd')}/${r('tsd')} s${s.i2tS ? ' I²t' : ''}, I ${r('Ii')}${s.Ig != null ? `, G ${f(s.Ig)}/${f(s.tg)} s` : ''}${['tr', 'Isd', 'tsd', 'Ii'].some((k) => assumedOf(d, k)) ? ` ${T('(kabul)')}` : ''}`; }
   if (m === 'FUSE') return `${d.device.fuseClass} ${In} A`;
   return In ? T('Eğri {In} A', { In }) : (out ? tcOut : tc)('açma', 'Eğri');
 }
@@ -343,6 +350,7 @@ export function deviceBand(dev, o = {}) {
 export function applySetting(dev, key, value) {
   if (!(key in SETTING_LABEL)) return dev;
   if (key === 'Ii') delete dev.parametric.assumedIi; // girilen ayar artık kabul değildir
+  if (dev.parametric.assumedSet) { const { [key]: _, ...rest } = dev.parametric.assumedSet; if (Object.keys(rest).length) dev.parametric.assumedSet = rest; else delete dev.parametric.assumedSet; }
   dev.device.settings[key] = key === 'i2tS' || key === 'i2tG' ? !!value : value == null || value === '' ? null : +value;
   return dev;
 }
@@ -369,6 +377,17 @@ export const iiLowX = (curve) => Math.min((P.mcb.mag[curve] || P.mcb.mag.B)[0], 
 export function recordIiX(rec) {
   const p = rec?.trip?.params || {};
   return num(p.Ii_x, null) ?? (pick(p.Ii, 'min') === pick(p.Ii, 'max') ? pick(p.Ii, 'max') : null);
+}
+
+/** ETU kaydında tek değeri olmayan ayarların aralığı: kaydın aralığı, hiç yazılmamışsa ön ayar adımlarının uçları (null: bölge kapalı) */
+export function recordEtuRanges(rec) {
+  const p = rec?.trip?.params || {}, out = {};
+  for (const k of ['tr', 'Isd', 'tsd', 'Ii']) {
+    if (p[k] === null || (k === 'tsd' && p.Isd === null)) continue;
+    const v = pick(p[k], 'min') == null ? P.etu.steps[k] : p[k], a = [pick(v, 'min'), pick(v, 'max')];
+    if (a[0] > 0 && a[1] > a[0]) out[k] = a;
+  }
+  return out;
 }
 
 /**

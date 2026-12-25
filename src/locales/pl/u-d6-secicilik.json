@@ -20,5 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}: zakres wyzwalania bezzwłocznego to typowa wartość producenta",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Zakres wyzwalania bezzwłocznego to typowa wartość producenta ({curve}: {m1}…{m2}·In); pozostałe punkty wg IEC 60898-1 p. 8.6.1",
   "tipik aralık": "typowy zakres",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "; dla selektywności jako aparat nadrzędny co najmniej {a} A"
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; dla selektywności jako aparat nadrzędny co najmniej {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "nie wprowadzono nastaw {dev}, przyjęto wartości najmniej korzystne ({list})"
 }

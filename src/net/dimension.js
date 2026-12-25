@@ -487,7 +487,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
       c3.status = 'bad';
       hot(c3, i18n.t('TT: KAK yok ve aşırı akım cihazıyla kesme sağlanmıyor (411.5.4) — KAK ekleyin'));
     } else c3.status = 'bad';
-    if (c3.status === 'bad' && isFinite(X.Ia) && X.Ia > 0 && end.Zs * X.Ia <= X.U0 + 1e-9) c3.lines.push(i18n.t('Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin\'siz) otomatik kesmeyi "uygun" gösterir', { v1: nf(end.Zs * X.Ia, 1), u0: nf(X.U0, 0) }));
+    if (c3.status === 'bad' && !(sys === 'TT' && X.metalLoop) && isFinite(X.Ia) && X.Ia > 0 && end.Zs * X.Ia <= X.U0 + 1e-9) c3.lines.push(i18n.t('Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin\'siz) otomatik kesmeyi "uygun" gösterir', { v1: nf(end.Zs * X.Ia, 1), u0: nf(X.U0, 0) }));
   }
   if (X.noL && c3.status === 'ok' && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Hat boyu girilmedi: otomatik kesme denetlenemedi')); }
   if (X.In == null && X.miss.length && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, missLine(X)); }

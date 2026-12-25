@@ -20,5 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}: a faixa de disparo instantâneo é um valor típico do fabricante",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "A faixa de disparo instantâneo é um valor típico do fabricante ({curve}: {m1}…{m2}·In); os demais pontos conforme IEC 60898-1, seção 8.6.1",
   "tipik aralık": "faixa típica",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "; para a seletividade como dispositivo a montante, mínimo {a} A"
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; para a seletividade como dispositivo a montante, mínimo {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "ajustes de {dev} não informados, adotados os valores mais desfavoráveis ({list})"
 }

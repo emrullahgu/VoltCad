@@ -2,7 +2,8 @@
 import { markDiagram } from './diagsym.js';
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, MAGNETIC, groupModesOut } from './ampacity.js';
-import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowDeviceLow, rowDeviceText, recordDevice, catalogRecord, selDeviceText, mainIiOf } from './selectivity.js';
+import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice } from './selectivity.js';
+export { mainOwnDevice };
 import { iiLowX } from './tcc/devices.js';
 import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
@@ -427,11 +428,6 @@ function sameFeederIz(p, rc, v) {
 
 /** Tali pano çıkışının satırı, besleme kaydının katalog ve TCC alanlarıyla (metraj satırlarında iki kez sayılmasın diye cetvel satırına yazılmaz) */
 export const feederRow = (v, pn) => ({ ...v, catalogId: pn.feeder?.catalogId, tcc: pn.feeder?.tcc });
-/** Ana şalterin katalog kaydından cihazı (yoksa ya da pano alanlarıyla çelişiyorsa null) */
-export function mainOwnDevice(pn, In, catalog = null) {
-  const rec = catalogRecord(pn.mainCatalogId, catalog);
-  return rec && In > 0 ? recordDevice(rec, { In, Ii: mainIiOf(pn, In, rec), curve: pn.mainCurve, kind: isMccbMain(pn, In) ? 'MCCB' : pn.mainKind }) : null;
-}
 /** Seçicilik görünümlerinin (PANO, BOYUTLANDIR, TCC, ARIZASIM) ortak ana şalter cihazı: katalog kaydı, yoksa mainDeviceSel */
 export const mainSelDevice = (pn, In, catalog = null) => mainOwnDevice(pn, In, catalog) || mainDeviceSel(pn, In);
 /** Ana şalter cihaz tanımı */

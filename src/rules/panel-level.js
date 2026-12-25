@@ -6,8 +6,8 @@ import { wrongCount } from './panel-rows.js';
 import { given, posOf, wrong } from '../verdict.js';
 import { buswayXKnown } from '../net/busway.js';
 import { izMissText } from '../ampacity.js';
-import { isMccbMain, mainIiOf, catalogRecord } from '../selectivity.js';
-import { iiLowX } from '../tcc/devices.js';
+import { isMccbMain, mainIiOf, mainOwnDevice, catalogRecord } from '../selectivity.js';
+import { iiLowX, assumedIi } from '../tcc/devices.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
 export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder.busway) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
@@ -109,7 +109,11 @@ export function zeMismatchText(pn, res, nf, t) {
 /** Ii girilmemiş kompakt şalterler (devre, tali pano çıkışı, ana şalter): hesap 10·In kabul eder; yoksa '' */
 export function iiAssumedText(pn, res, nf, t) {
   const L = (res?.rows || []).filter((r) => r.mccb && r.IiAssumed && r.IiUsed > 0).map((r) => `${r.no} (Ii = ${nf(r.IiUsed, 0)} A)`);
-  if (isMccbMain(pn, res?.main) && res?.main > 0 && mainIiOf(pn, res.main, catalogRecord(pn.mainCatalogId)) == null) L.push(`${t('Ana şalter')} (Ii = ${nf(10 * res.main, 0)} A)${t('; seçicilikte üst cihaz olarak en düşük {a} A', { a: nf(iiLowX(pn.mainCurve || 'C') * res.main, 0) })}`);
+  if (isMccbMain(pn, res?.main) && res?.main > 0 && mainIiOf(pn, res.main, catalogRecord(pn.mainCatalogId)) == null) {
+    // kaydın cihazı (elektronik birim, ayar aralığı) 10·In kabulüne dayanmıyorsa kabul seçicilik metninde yazılır
+    const own = mainOwnDevice(pn, res.main), a = own ? assumedIi(own) : [iiLowX(pn.mainCurve || 'C'), 10];
+    if (a?.[1] === 10) L.push(`${t('Ana şalter')} (Ii = ${nf(10 * res.main, 0)} A)${t('; seçicilikte üst cihaz olarak en düşük {a} A', { a: nf(a[0] * res.main, 0) })}`);
+  }
   return L.length ? t('Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}', { list: L.join(', ') }) : '';
 }
 /**

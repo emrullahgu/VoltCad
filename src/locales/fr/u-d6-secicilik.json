@@ -20,5 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c} : la plage de déclenchement instantané est une valeur typique du fabricant",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "La plage de déclenchement instantané est une valeur typique du fabricant ({curve} : {m1}…{m2}·In) ; autres points selon l’IEC 60898-1, article 8.6.1",
   "tipik aralık": "plage typique",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": " ; pour la sélectivité en tant qu’appareil amont, minimum {a} A"
+  "; seçicilikte üst cihaz olarak en düşük {a} A": " ; pour la sélectivité en tant qu’appareil amont, minimum {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "réglages de {dev} non saisis, valeurs les plus défavorables supposées ({list})"
 }

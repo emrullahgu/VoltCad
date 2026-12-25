@@ -20,5 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}: диапазон мгновенного срабатывания — типовое значение производителя",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Диапазон мгновенного срабатывания — типовое значение производителя ({curve}: {m1}…{m2}·In); остальные точки по IEC 60898-1, пункт 8.6.1",
   "tipik aralık": "типовой диапазон",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "; для селективности в качестве вышестоящего аппарата не менее {a} А"
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; для селективности в качестве вышестоящего аппарата не менее {a} А",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "уставки {dev} не введены, приняты наиболее неблагоприятные значения ({list})"
 }

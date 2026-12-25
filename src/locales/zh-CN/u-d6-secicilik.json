@@ -20,5 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}：瞬时脱扣范围为制造商典型值",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "瞬时脱扣范围为制造商典型值（{curve}：{m1}…{m2}·In）；其余点按 IEC 60898-1 第 8.6.1 条",
   "tipik aralık": "典型范围",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "；选择性中作为上级设备时最低 {a} A"
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "；选择性中作为上级设备时最低 {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "未输入 {dev} 的整定值，按最不利值假定（{list}）"
 }
