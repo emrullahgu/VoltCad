@@ -13,12 +13,13 @@ import { LIBRARY_PATTERNS } from '../hatchlib.js';
 import { userPatterns } from './hatch2.js';
 import { alreadyPicked } from './hatch3.js';
 import { sysvarTool } from './gaptol.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, parseNum } from '../i18n.js';
+import { sayi } from '../karar.js';
 
 const clone = (o) => structuredClone(o);
 const isHatch = (it) => it?.e?.type === 'HATCH';
 
-registerSysvar('HPORIGIN', { init: [0, 0], type: 'point', desc: t('Yeni taramaların desen başlangıç noktası (X,Y)'), normalize: (v) => { const p = (Array.isArray(v) ? v : String(v).split(/[;,\s]+/)).map(Number); if (p.length < 2 || !p.slice(0, 2).every(Number.isFinite)) throw new Error(t('X,Y biçiminde iki sayı girin')); return [p[0], p[1]]; } });
+registerSysvar('HPORIGIN', { init: [0, 0], type: 'point', desc: t('Yeni taramaların desen başlangıç noktası (X,Y)'), normalize: (v) => { const s = String(v).trim(), p = Array.isArray(v) ? v.map(Number) : s.includes(';') ? s.split(';').map((x) => parseNum(x)) : s.split(/\s*,\s*|\s+/).map((x) => sayi(x) ?? NaN); if (p.length < 2 || p.length > 3 || !p.every(Number.isFinite)) throw new Error(t('X,Y biçiminde iki sayı girin')); return [p[0], p[1]]; } });
 registerCommand(['HPORIGIN'], 'sv_hporigin');
 registerTool('sv_hporigin', (ed) => sysvarTool(ed, 'HPORIGIN'));
 
@@ -35,9 +36,19 @@ export function boundaryEntities(e, props = {}) {
   });
 }
 
-/** Önce tarama(lar) seçilir: ön seçim varsa doğrudan, yoksa tıklanarak; sonra next(ids) */
-function withHatches(ed, title, tool, next) {
-  const pre = [...ed.sel].filter((id) => isHatch(ed.doc.items.get(id)));
+/**
+ * Önce tarama(lar) seçilir: ön seçim varsa doğrudan, yoksa tıklanarak; sonra next(ids).
+ * edit: tarama değişecek (kilitli katmandaki atlanır, bildirilir) · single: komut tek tarama değiştirir (çoklu ön seçimde sorulur)
+ */
+function withHatches(ed, title, tool, next, { edit = false, single = false } = {}) {
+  let pre = [...ed.sel].filter((id) => isHatch(ed.doc.items.get(id)));
+  if (edit) {
+    const n = pre.length;
+    pre = pre.filter((id) => !ed.doc.isLocked(ed.doc.items.get(id)));
+    tool.locked = n - pre.length;
+    if (tool.locked) ed.app.message(tn('{n} nesne kilitli katmanda', tool.locked), true);
+  }
+  if (single && pre.length > 1) pre = [];
   tool.prompt = t('{title} — Tarama nesnesini seçin', { title });
   if (pre.length) { tool.ids = pre; next(pre); }
   return (p) => {
@@ -83,12 +94,13 @@ export function hatchWithOrigin(e, [wx, y]) {
 registerTool('hatchsetorigin', (ed) => {
   const tool = { prompt: '', finish() { ed.finishTool(); } };
   const ask = () => { tool.prompt = t('TARAMA ORİJİNİ — Yeni desen başlangıç noktasını belirtin'); ed.setPrompt(tool.prompt); };
-  const pick = withHatches(ed, t('TARAMA ORİJİNİ'), tool, () => ask());
+  const pick = withHatches(ed, t('TARAMA ORİJİNİ'), tool, () => ask(), { edit: true });
   tool.onPoint = (p) => {
     if (!tool.ids) { pick(p); return; }
     const ch = tool.ids.map((id) => { const e = ed.doc.items.get(id)?.e, after = e && hatchWithOrigin(e, p); return after && { id, before: clone(e), after }; }).filter(Boolean);
     if (ch.length) ed.doc.commit(t('Tarama orijini'), ch);
-    ed.finishTool(ch.length ? tn('{n} taramanın orijini değişti', ch.length) : t('Dolu ve gradyan taramada desen orijini yoktur'));
+    const skip = [ch.length < tool.ids.length && t('Dolu ve gradyan taramada desen orijini yoktur'), tool.locked && tn('{n} nesne kilitli katmanda', tool.locked)];
+    ed.finishTool([ch.length && tn('{n} taramanın orijini değişti', ch.length), ...skip].filter(Boolean).join(' · '));
   };
   return tool;
 });
@@ -98,7 +110,7 @@ registerTool('hatchsetboundary', (ed) => {
   const ids = new Set(), regions = [];
   const tool = { prompt: '' };
   const ask = () => { tool.prompt = tn('TARAMA SINIRI DEĞİŞTİR — Yeni sınır: kapalı nesne seçin ya da iç noktaya tıklayın ({n} sınır) · Enter: uygula', ids.size + regions.length); ed.setPrompt(tool.prompt); };
-  const pick = withHatches(ed, t('TARAMA SINIRI DEĞİŞTİR'), tool, () => ask());
+  const pick = withHatches(ed, t('TARAMA SINIRI DEĞİŞTİR'), tool, () => ask(), { edit: true, single: true });
   tool.onPoint = (p) => {
     if (!tool.ids) { pick(p); return; }
     const id = ed.hitTest(p[0], p[1], ed.tol(5), (it) => isClosedBoundary(it?.e));

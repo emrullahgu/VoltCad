@@ -355,18 +355,21 @@ export function openPalette(ed, { thenHatch = true } = {}) {
 export function applyPatternTo(ed, ids, name) {
   const doc = ed.doc, changes = [];
   const k = String(name).toUpperCase();
+  let locked = 0;
   for (const id of ids) {
     const it = doc.items.get(id);
     if (it?.e?.type !== 'HATCH') continue;
+    if (doc.isLocked?.(it)) { locked++; continue; }
     const e = it.e;
     const S = { ...currentHatchSettings(), kind: k === 'SOLID' ? 'solid' : 'pattern', patternName: k, patternObj: null, scale: +e.patternScale > 0 ? +e.patternScale : 1,
       angle: (+e.patternAngle || 0) * 180 / Math.PI, style: +e.hatchStyle || 0, assoc: !!(e._hassoc || e._hsrc), originMode: 'current' };
     if (k === '_USER') S.kind = 'user';
     changes.push({ id, before: structuredClone(e), after: editedHatch(e, S) });
   }
-  if (!changes.length) return 0;
+  const skip = locked ? tn('{n} nesne kilitli katmanda', locked) : '';
+  if (!changes.length) { if (skip) msg(ed, skip, true); return 0; }
   doc.commit(t('Tarama deseni: {name}', { name: k }), changes);
-  msg(ed, tn('{n} taramaya {name} deseni uygulandı', changes.length, { name: k }));
+  msg(ed, tn('{n} taramaya {name} deseni uygulandı', changes.length, { name: k }) + (skip && ' · ' + skip));
   return changes.length;
 }
 

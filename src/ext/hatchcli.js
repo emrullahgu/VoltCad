@@ -5,6 +5,7 @@ import { askObjects } from '../commands/util.js';
 import { currentHatchSettings, lookup } from './hatch2.js';
 import { alreadyPicked, boundaryOk, boundaryIdsFor, addHatchesOrdered } from './hatch3.js';
 import { reportRegion } from './gaptol.js';
+import { regionsOfObjects } from '../hatchselect.js';
 import { builderRing, findRegionAt } from '../hatchassoc.js';
 import { t } from '../i18n.js';
 
@@ -29,6 +30,17 @@ registerTool('hatchcl', (ed) => {
   const setv = (k, v) => { try { setSysvar(k, v); return true; } catch (err) { say(err.message, true); return false; } };
   const show = () => { ed.sel.clear(); for (const id of s.ids) ed.sel.add(id); ed.selectionChanged(); };
 
+  /** Seçilen nesneler (HATCH ile aynı kural): kapalı nesne sınırdır; çizgi, yay, bölge, blok … kapattıkları alanla katılır */
+  function addObjects(list) {
+    const its = list.map((id) => doc.items.get(id)).filter((it) => it && it.e.type !== 'HATCH'), open = its.filter((it) => !boundaryOk(it));
+    const n = s.hist.length;
+    for (const it of its) if (boundaryOk(it) && !s.ids.includes(it.id)) { s.ids.push(it.id); s.hist.push('id'); }
+    if (!open.length) return;
+    const r = regionsOfObjects(open, { gapTol: getSysvar('HPGAPTOL', 0) || 0 });
+    for (const reg of r.regions) if (!alreadyPicked(s.rings, reg)) { s.rings.push(reg); s.hist.push('ring'); }
+    if (r.tooMany) say(t('Seçimde çok fazla nesne var — daha az nesne seçin ya da iç noktaya tıklayın'), true);
+    else if (!r.regions.length && s.hist.length === n) say(t('Seçilen nesneler kapalı bir alan oluşturmuyor'), true);
+  }
   function main() {
     ask(t('İç noktayı belirtin ({p}, {n} sınır)', { p: name(), n: s.ids.length + s.rings.length }), {
       keywords: MAIN, onKeyword: (id) => opt[id](),
@@ -61,7 +73,7 @@ registerTool('hatchcl', (ed) => {
       ask(t('Desen adını girin'), { inputKind: 'string', defaultText: name(), keywords: [{ key: 'Solid', tr: 'Dolu', id: 'solid' }, { key: 'User defined', tr: 'Kullanıcı tanımlı', id: 'user' }],
         onValue: take, onEnter: () => { if (S.kind === 'pattern') return take(S.patternName); if (S.kind === 'user') user(); else main(); return true; }, onKeyword: (id) => { if (id === 'solid') take('SOLID'); else user(); } });
     },
-    select: () => { show(); askObjects(ed, tl, { title, filter: boundaryOk, onDone: (ids) => { for (const id of ids) if (!s.ids.includes(id)) { s.ids.push(id); s.hist.push('id'); } show(); main(); } }); },
+    select: () => { show(); askObjects(ed, tl, { title, filter: (it) => it && it.e.type !== 'HATCH', onDone: (ids) => { addObjects(ids); show(); main(); } }); },
     undo: () => { const h = s.hist.pop(); if (h === 'ring') s.rings.pop(); else if (h) s.ids.pop(); else say(t('Geri alınacak işlem yok')); show(); main(); },
     order: () => pickKw(t('Çizim sırasını girin'), ORDER, getSysvar('HPDRAWORDER', 3), (v) => { setv('HPDRAWORDER', v); main(); }),
     origin: () => ask(t('Tarama orijinini belirtin'), { defaultText: t('Geçerli'), onPoint: (p) => { s.origin = { x: p[0], y: p[1] }; main(); }, onEnter: () => { main(); return true; } }),
@@ -90,5 +102,5 @@ registerTool('hatchcl', (ed) => {
     ed.sel.clear(); ed.selectionChanged();
     ed.finishTool(t('Tarama eklendi: {pattern}', { pattern: `${name()} ${S.kind === 'solid' ? '' : fmtNum(S.scale)}`.trim() }));
   }
-  return promptTool(ed, { start(tt) { tl = tt; for (const id of ed.sel) if (boundaryOk(doc.items.get(id))) { s.ids.push(id); s.hist.push('id'); } main(); } });
+  return promptTool(ed, { start(tt) { tl = tt; addObjects([...ed.sel]); main(); } });
 });

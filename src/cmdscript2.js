@@ -12,6 +12,8 @@ import { donut } from './modify2.js';
 import { matchProps, defaultMatchSettings } from './matchprop.js';
 import { reorderIds, mergeOrder, sameOrder } from './draworder.js';
 import { hatchFields, findPattern } from './hatchpat.js';
+import { regionsOfObjects } from './hatchselect.js';
+import { SYSVARS } from './sysvars.js';
 import { boundaryPathOf, findRegionAt, ringPath, builderRing } from './hatchassoc.js';
 import { pickRegion } from './gaptol.js';
 import { regionPolylines } from './boundtools.js';
@@ -264,18 +266,25 @@ async function dimedit(eng) {
 // ------------------------------------------------------------------ TARAMA / SINIR
 const viewOf = (eng) => eng.doc.extents?.(false) || eng.ed.r?.viewRect?.() || null;
 async function hatch(eng) {
-  const D = eng.doc, ed = eng.ed, S = { name: String(eng.getVar('HPNAME') || 'ANSI31').replace(/^\*/, '').toUpperCase(), scale: Number(eng.getVar('HPSCALE')) || 1, angle: (Number(eng.getVar('HPANG')) || 0) / D2R, space: 1, dbl: false, assoc: true, layer: null, color: null, style: 0, origin: null };
+  const hp = (n, d) => { const v = eng.getVar(n); return v == null ? d : Number(v); }, hpAng = SYSVARS.has('HPANG') ? 1 : D2R; // kayıtlı HPANG derecedir, LISP yedeği radyan
+  const D = eng.doc, ed = eng.ed, S = { name: String(eng.getVar('HPNAME') || 'ANSI31').replace(/^\*/, '').toUpperCase(), scale: Number(eng.getVar('HPSCALE')) || 1, angle: (Number(eng.getVar('HPANG')) || 0) / hpAng, space: hp('HPSPACE', 1) || 1, dbl: !!hp('HPDOUBLE', 0), assoc: !!hp('HPASSOC', 1), separate: !!hp('HPSEPARATE', 0), layer: null, color: null, style: hp('HPISLANDDETECTION', 0), origin: null };
   const ids = [], rings = [], seeds = [];
   const props = async () => {
     const nm = await eng.str(t('Desen adı <{v}>: ', { v: S.name }), { def: S.name }), u = eng.opt(nm);
-    if (u === 'U' || u === 'USER') { S.name = '_USER'; S.angle = await eng.val(t('Açı: '), { def: S.angle, angle: 'size' }); S.space = await eng.val(t('Aralık: '), { def: 1 }); S.dbl = YES.test((await eng.trailing(t('Çift tarama [Y/N] <N>: '), YN)) || ''); return; }
+    if (u === 'U' || u === 'USER') { S.name = '_USER'; S.angle = await eng.val(t('Açı: '), { def: S.angle, angle: 'size' }); S.space = await eng.val(t('Aralık: '), { def: S.space }); S.dbl = YES.test((await eng.trailing(t('Çift tarama [Y/N] <N>: '), YN)) || (S.dbl ? 'Y' : '')); return; }
     if (u === 'S' || u === 'SOLID') { S.name = 'SOLID'; return; }
     S.name = nm.replace(/^[*_.]+/, '').toUpperCase();
     if (!patOf(S.name)) throw new LispError(t('tarama deseni yok: {name}', { name: nm }));
     S.scale = await eng.val(t('Ölçek: '), { def: S.scale }); S.angle = await eng.val(t('Açı: '), { def: S.angle, angle: 'size' });
     if (!(S.scale > 0)) throw new LispError(t('ölçek sıfırdan büyük olmalı'));
   };
-  const objects = (list) => { for (const id of list) if (boundaryPathOf(D.items.get(id)?.e)) ids.push(id); else eng.say(t('Nesne kapalı bir sınır değil; atlandı.')); };
+  const objects = (list) => { // kapalı nesne sınırdır; çizgi, yay … kapattıkları alanla katılır (HATCH "Nesne seç" ile aynı)
+    const open = [];
+    for (const id of list) { const it = D.items.get(id); if (boundaryPathOf(it?.e)) ids.push(id); else if (it && it.e.type !== 'HATCH') open.push(it); else eng.say(t('Nesne kapalı bir sınır değil; atlandı.')); }
+    const r = open.length ? regionsOfObjects(open, { gapTol: Number(eng.getVar('HPGAPTOL')) || 0 }).regions : [];
+    for (const g of r) { rings.push(g); seeds.push(g.seed); }
+    if (!r.length) for (let k = 0; k < open.length; k++) eng.say(t('Nesne kapalı bir sınır değil; atlandı.'));
+  };
   for (;;) {
     if ((ids.length || rings.length) && await eng.scriptEnd()) break;
     const r = await eng.ask(t('İç nokta ya da seçenek: '), { kws: ['Properties', 'Select objects', 'draw Boundary', 'remove Boundaries', 'Advanced', 'DRaw order', 'Origin', 'ANnotative', 'hatch COlor', 'LAyer', 'Transparency', 'Undo'] });
@@ -286,18 +295,18 @@ async function hatch(eng) {
     else if (r.kw === 'Origin') { const q = await eng.ask(t('Başlangıç noktası: '), { kws: ['Use current origin', 'Set to new', 'Default to boundary extents'] }), p = q.kw === 'Set to new' ? await eng.point() : q.p; if (p) S.origin = xyz(p); }
     else if (r.kw === 'LAyer') { const v = await eng.str(t('Katman: '), { def: '.' }); if (v !== '.') { S.layer = findKey(D.layers, v); if (!S.layer) throw new LispError(t('katman yok: {name}', { name: v })); } }
     else if (r.kw === 'hatch COlor') { const v = await eng.str(t('Renk: '), { def: '.' }), n = Number(v); if (Number.isInteger(n) && n >= 0 && n <= 256) S.color = n; if (await eng.trailing('', /^[_.]*(N|NONE|T)$/i) == null) { /* arka plan rengi istemi yanıtsız */ } }
-    else if (r.kw === 'Advanced') { for (;;) { const a = eng.opt(await eng.str(t('Gelişmiş seçenek [Style/Associativity]: '), { def: '' })); if (!a) break; if (/^A/.test(a)) S.assoc = !/^[_.]*(N|H)/i.test(await eng.str(t('İlişkili olsun mu [Y/N]: '), { def: 'Y' })); else if (/^S/.test(a)) { const v = eng.opt(await eng.str(t('Ada algılama [Ignore/Outer/Normal]: '), { def: 'N' })); S.style = /^I/.test(v) ? 2 : /^O/.test(v) ? 1 : 0; } else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: a })); } }
+    else if (r.kw === 'Advanced') { for (;;) { const a = eng.opt(await eng.str(t('Gelişmiş seçenek [Style/Associativity]: '), { def: '' })); if (!a) break; if (/^A/.test(a)) S.assoc = !/^[_.]*(N|H)/i.test(await eng.str(t('İlişkili olsun mu [Y/N]: '), { def: S.assoc ? 'Y' : 'N' })); else if (/^S/.test(a)) { const v = eng.opt(await eng.str(t('Ada algılama [Ignore/Outer/Normal]: '), { def: 'NOI'[S.style] || 'N' })); S.style = /^I/.test(v) ? 2 : /^O/.test(v) ? 1 : 0; } else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: a })); } }
     else if (r.kw === 'DRaw order' || r.kw === 'Transparency' || r.kw === 'ANnotative') await eng.str('', { def: '' });
     else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: r.kw }));
   }
   if (!ids.length && !rings.length) { eng.say(t('Taranacak sınır seçilmedi.')); return; }
   const kind = S.name === 'SOLID' ? 'solid' : S.name === '_USER' ? 'user' : 'pattern', scale = kind === 'user' ? S.space : S.scale;
-  const res = { kind, pattern: S.name, patternName: S.name, patternObj: kind === 'pattern' ? patOf(S.name) : null, scale, angle: S.angle, double: S.dbl, style: S.style, assoc: S.assoc, separate: false, originMode: S.origin ? 'xy' : 'current', origin: S.origin };
+  const res = { kind, pattern: S.name, patternName: S.name, patternObj: kind === 'pattern' ? patOf(S.name) : null, scale, angle: S.angle, double: S.dbl, style: S.style, assoc: S.assoc, separate: S.separate, originMode: S.origin ? 'xy' : 'current', origin: S.origin };
   const paths = [...ids.map((id) => boundaryPathOf(D.items.get(id).e)), ...rings.flatMap((g) => [ringPath(g.outer), ...(S.style === 2 ? [] : g.islands.map(ringPath))])];
   const made = EXT.hatchBuilder?.(ed, { paths, ids, rings: rings.map((g, k) => builderRing(g, seeds[k])), res }) || [{ ...eng.props(), ...hatchFields({ paths, kind, pattern: res.patternObj, scale, angle: S.angle, double: S.dbl, style: S.style, origin: S.origin }) }];
   for (const e of made) { if (S.layer) e.layer = S.layer; if (S.color != null) { e.colorIndex = S.color; delete e.color; } }
   const added = eng.add(t('Tarama {pattern}', { pattern: S.name }), made);
-  if (kind === 'pattern') { eng.setVar('HPNAME', S.name); eng.setVar('HPSCALE', S.scale); eng.setVar('HPANG', S.angle * D2R); }
+  if (kind === 'pattern') { eng.setVar('HPNAME', S.name); eng.setVar('HPSCALE', S.scale); eng.setVar('HPANG', S.angle * hpAng); }
   return added;
 }
 const patOf = (name) => { try { return EXT.hatchLookup?.(name) || findPattern(name, LIBRARY_PATTERNS); } catch { return null; } };

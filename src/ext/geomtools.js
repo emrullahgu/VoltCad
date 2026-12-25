@@ -110,6 +110,8 @@ export function boundaryTool(ed) {
   const picks = []; // {p, region}
   // HPGAPTOL > 0: tolerans içindeki açıklıklar düz köprüyle kapatılır; bölge ekrana sığmıyorsa arama büyütülür (src/gaptol.js)
   const compute = (p) => pickRegion(ed.doc, p[0], p[1], ed.r?.viewRect?.() || ed.doc.extents?.(false) || [-1e9, -1e9, 1e9, 1e9], { islands: geomSettings.islands, gapTol: getSysvar('HPGAPTOL', 0) });
+  /** Seçilmiş bölgeler yeni ayarla yeniden hesaplanır; bulunamayan ya da çözülemeyen (tooMany) bölge eskisi gibi kalır */
+  const redo = () => { for (const q of picks) { const g = compute(q.p); if (g?.outer) q.region = g; } };
   const tool = {
     picking: true, // r6: iç nokta yakalanmaz
     prompt: '',
@@ -128,11 +130,11 @@ export function boundaryTool(ed) {
     },
     onValue(s) {
       // T: boşluk toleransı (HPGAPTOL); seçilmiş bölgeler yeni değerle yeniden hesaplanır
-      if (gapTolOption(ed, s, tool, () => { for (const q of picks) q.region = compute(q.p) || q.region; tool.refresh(); })) return true;
+      if (gapTolOption(ed, s, tool, () => { redo(); tool.refresh(); })) return true;
       const v = up(s);
       if (/^(A|ADA|I|ISLAND)$/.test(v)) {
         geomSettings.islands = !geomSettings.islands;
-        for (const q of picks) q.region = compute(q.p) || q.region; // seçilmiş bölgeler yeni ayarla yeniden hesaplanır
+        redo();
         msg(ed, t('Ada algılama {v}', { v: geomSettings.islands ? t('AÇIK — iç kapalı halkalar ayrı sınır olur') : t('KAPALI — yalnız dış sınır') }));
         tool.refresh(); return true;
       }

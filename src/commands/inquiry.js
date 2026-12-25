@@ -106,7 +106,7 @@ export function areaTool(ed) {
       tl = tt;
       // önceden seçili nesneler: toplam alan doğrudan hesaplanır
       const L = [...(ed.sel || [])].map((id) => entityAreaInfo(ed.doc.items.get(id)?.e, ed.doc.blocks)).filter(Boolean);
-      if (L.length) { const A = L.reduce((s, x) => s + x.area, 0), P = L.reduce((s, x) => s + x.perimeter, 0); remember(A, P); tl.pre = t('{n} nesne — Alan: {A} | Çevre: {P} {u}', { n: L.length, A: areaStr(ed, A), P: uL(ed, P), u: uU(ed) }); }
+      if (L.length) { const A = L.reduce((s, x) => s + x.area, 0), P = L.reduce((s, x) => s + x.perimeter, 0); remember(A, P); tl.pre = t('{n} nesne — Alan: {A} | Çevre: {P} {u}', { n: L.length, A: areaStr(ed, A), P: uL(ed, P), u: uU(ed) }); if (ed.sel.size > L.length) tl.pre += t(', {n} atlandı', { n: ed.sel.size - L.length }); }
       first();
     },
     autoRun() { if (tl.pre) ed.finishTool(tl.pre); },

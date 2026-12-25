@@ -23,6 +23,7 @@ import {
   isNativeRegion, regionLoops, regionToPolylines, makeRegion, buildRegions, normalizeLoops, unionAll, intersectAll, subtractAll,
   massProps, massPropsReport,
 } from '../region.js';
+import { sayi } from '../karar.js';
 import { t, tn, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -34,12 +35,12 @@ export const REGION_XKEY = '_region';
 if (!registry.sysvars?.DELOBJ) {
   registerSysvar('DELOBJ', {
     init: 3, type: 'int', desc: t('REGION: kaynak nesneler silinsin mi (0: korunur, 1–3: silinir; AutoCAD varsayılanı 3)'),
-    normalize: (v) => { const n = Math.round(+v); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error(t('DELOBJ −3…3 arası tamsayı olmalı')); return n; },
+    normalize: (v) => { const n = Math.round(sayi(typeof v === 'bigint' ? Number(v) : v) ?? NaN); if (!Number.isFinite(n) || n < -3 || n > 3) throw new Error(t('DELOBJ −3…3 arası tamsayı olmalı')); return n; },
   });
 }
 registerSysvar('VCREGIONTOL', {
   init: 0, type: 'real', desc: t('REGION: elips/spline sınırlarının kiriş yaklaşım toleransı (çizim birimi; 0 = otomatik)'),
-  normalize: (v) => { const n = +v; if (!Number.isFinite(n) || n < 0) throw new Error(t('VCREGIONTOL ≥ 0 olmalı')); return n; },
+  normalize: (v) => { const n = sayi(typeof v === 'bigint' ? Number(v) : v); if (n == null || n < 0) throw new Error(t('VCREGIONTOL ≥ 0 olmalı')); return n; },
 });
 
 // ---------------------------------------------------------------- çizim ve parçalama
