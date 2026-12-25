@@ -10,7 +10,7 @@
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, routeLabels, labelKey, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, LINYE_LAYER, LOAD_CATS,
+  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues } from './panel.js';
 import { panelTopology } from './netgraph.js';
@@ -169,16 +169,16 @@ export function suggestStartNo(doc, pn, pano) {
 }
 
 /** Çizimdeki linye güzergâhları ve etiketleri: 'PANO/DEVRE' → {routes: ids, labels: ids} (DEVRE komutunun tanıdığı biçimler) */
-export function routeIndex(doc) {
+export function routeIndex(doc, panels = []) {
   const m = new Map();
   const get = (k) => { let r = m.get(k); if (!r) m.set(k, (r = { routes: [], labels: [] })); return r; };
-  const labels = routeLabels(doc);
+  const labels = routeLabels(doc, panels), names = panelNames(doc, panels);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (!e) continue;
     if (e.type === 'LWPOLYLINE') { const k = circuitOfRoute(doc, e, labels); if (k) get(k).routes.push(id); }
     else if (e._circuitLabel) get(e._circuitLabel).labels.push(id);
-    else if (e.type === 'TEXT' && e.layer === LINYE_LAYER) { const k = labelKey(e.text); if (k) get(k).labels.push(id); }
+    else if (e.type === 'TEXT' && e.layer === LINYE_LAYER) { const k = labelKey(e.text, names); if (k) get(k).labels.push(id); }
   }
   return m;
 }
@@ -235,7 +235,7 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
   if (typeof newId !== 'function') throw new Error('newId gerekli');
   const changes = [], deleted = new Set();
   const planIds = new Set(circuits.flatMap((c) => c.ids));
-  const idx = routeIndex(doc);
+  const idx = routeIndex(doc, [pano]);
   const existing = collectCircuits(doc).circuits;
   const newKeys = new Set();
   for (const c of circuits) {
@@ -448,9 +448,9 @@ export { rowIssues };
  * çizimden hesaplanan değerden farklı olan satırlar (syncPanel ile aynı hesap: P = ΣGUC/1000 kW;
  * L = güzergâh × m/birim × (1 + güzergâh payı/100) + düşey pay — unitM verilmezse L karşılaştırılmaz).
  */
-export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCircuits(doc).circuits, idx = routeIndex(doc), nested = nestedCircuits(doc) } = {}) {
+export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCircuits(doc).circuits, idx = routeIndex(doc, list.map((p) => p.name)), nested = nestedCircuits(doc) } = {}) {
   const out = [];
-  const routes = unitM > 0 ? routeLengths(doc) : null;
+  const routes = unitM > 0 ? routeLengths(doc, list.map((p) => p.name)) : null;
   for (const [key, c] of circuits) {
     const pn = list.find((p) => p.name === c.pano);
     if (!pn) continue; // projede olmayan pano ayrıca raporlanır
@@ -481,7 +481,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
   const list = project?.list || [];
   const names = panelTopology(list).names; // pano adları: src/netgraph.js besleme ağacı
   const { circuits, unassigned } = collectCircuits(doc);
-  const idx = routeIndex(doc), nested = nestedCircuits(doc);
+  const idx = routeIndex(doc, names), nested = nestedCircuits(doc);
   const count = (ids) => ids.reduce((s, id) => s + symbolCount(doc.items.get(id).e), 0);
   const out = { unassigned: { ids: unassigned, count: count(unassigned) }, unknownPanels: [], noRoute: [], orphanRoutes: [], unsynced: [], staleRows: [], powerGaps: [], badRows: [], error: null, total: 0 };
 

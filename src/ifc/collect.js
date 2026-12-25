@@ -349,7 +349,7 @@ export function collectExport(doc, o = {}) {
 
   // ---- kablolar (linye güzergâhları)
   if (inc.cables) {
-    const labels = routeLabels(doc);
+    const labels = routeLabels(doc, (project?.list || []).map((p) => p.name));
     for (const id of order) {
       const e = doc.items.get(id)?.e;
       if (!e || !(e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'LINE')) continue;

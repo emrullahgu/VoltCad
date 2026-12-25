@@ -21,7 +21,7 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, routeLabels, labelKey } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, routeEntities } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
@@ -1499,8 +1499,8 @@ app.circuitAssign = async () => {
       } catch { return; }
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
-    const labels = routeLabels(doc);
-    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text) === key))) ch.push({ id, before: structuredClone(e), after: null }); }
+    const pnames = panelNames(doc, [res.pano, ...panelProject.list.map((p) => p.name)]), labels = routeLabels(doc, pnames);
+    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) ch.push({ id, before: structuredClone(e), after: null }); }
     const all = collectCircuits(doc).circuits.get(key);
     const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => insXY(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);
@@ -1513,7 +1513,7 @@ app.circuitAssign = async () => {
   const pn = panelByName(res.pano);
   const names = [...new Set([res.pano, ...ents.map((e) => getAttr(e, 'PANO') || '')])].filter((n) => panelByName(n));
   const synced = commitWithPanels({ project: () => panelProject, saveProject: savePanel }, doc, t('Devre ataması {key}', { key }), ch, names,
-    (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true })]));
+    (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, panels: panelProject.list.map((q) => q.name) })]));
   if (pn) {
     const r = synced.find(([p]) => p === pn)[1];
     toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} nolu devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }));

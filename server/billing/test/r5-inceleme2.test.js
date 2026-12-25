@@ -102,3 +102,36 @@ test('sağlayıcının reddettiği iade denetime yazılır ve aynı anahtarla yi
   assert.deepEqual([again.status, again.replayed], ['rejected', true]);
   assert.equal(c.fetch.calls.filter((x) => x.key === 'POST /adjustments').length, 1);
 });
+
+test('ödenmeyen aboneliği Paddle kendisi bitirmiş ve bildirimi kaçmışsa müşteri "sona erdi" iletisini bir kez alır', async () => {
+  const c = await paidSub({ resync: true });
+  c.live.status = 'past_due';
+  await c.send('subscription.created', pastDue);
+  c.clock.t += 15 * DAY;
+  c.live.status = 'canceled';
+  const s = await c.service.runDueJobs();
+  await c.service.runDueJobs();
+  await c.send('subscription.created', (o) => { o.event_type = 'subscription.canceled'; o.data.status = 'canceled'; });
+  assert.deepEqual([(await c.sub()).status, s.dunningCanceled, await c.kinds('payment_failed'), await c.kinds('subscription_ended_unpaid'), c.cancels()], ['canceled', 1, 1, 1, 0]);
+});
+
+test('yeniden okuma kapalı: yenileme ödendikten sonra gelen eski "past_due" durumu bozmaz, ikinci uyarı göndermez', async () => {
+  const c = await paidSub(), end = (await c.sub()).periodEnd;
+  c.clock.t = end + 60000;
+  await c.send('transaction.payment_failed', (o) => { o.occurred_at = iso(end + 1000); });
+  await c.send('transaction.completed', (o) => { o.occurred_at = iso(end + 30000); o.data.id = 'txn_yeni'; o.data.billing_period = { starts_at: iso(end), ends_at: iso(end + 365 * DAY) }; });
+  await c.send('subscription.created', (o) => { pastDue(o); o.occurred_at = iso(end + 1500); });
+  let s = await c.sub();
+  assert.deepEqual([s.status, s.periodEnd, await c.kinds('payment_failed'), await c.audits('past_due_stale')], ['active', end + 365 * DAY, 1, 1]);
+  // ödemeden SONRAKİ gerçek gecikme uygulanır ve müşteri uyarılır
+  c.clock.t += DAY;
+  await c.send('subscription.created', pastDue);
+  s = await c.sub();
+  assert.deepEqual([s.status, await c.kinds('payment_failed')], ['past_due', 2]);
+  // dönemi karşılamayan ödeme (ek ücret) gecikmeyi örtmez
+  const d = await paidSub(), bitis = (await d.sub()).periodEnd;
+  d.clock.t = bitis + 60000;
+  await d.send('transaction.completed', (o) => { o.occurred_at = iso(bitis + 30000); Object.assign(o.data, { id: 'txn_ek', origin: 'subscription_charge', billing_period: null }); });
+  await d.send('subscription.created', (o) => { pastDue(o); o.occurred_at = iso(bitis + 1500); });
+  assert.deepEqual([(await d.sub()).status, await d.kinds('payment_failed')], ['past_due', 1]);
+});

@@ -67,3 +67,39 @@ test('ilişkili dizi ve blok içindeki yükler: P sessizce küçülmez, devre de
   doc.commit('y', [{ id: 'z', before: null, after: { type: 'INSERT', layer: '0', name: 'ALT', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, rotation: 0 } }]);
   assert.equal(nestedCircuits(doc).size, 0);
 });
+
+test('eksiğin nedeni olan semboller silinince, taşınınca ya da blok kaldırılınca "denetlenemedi" işareti kalkar', () => {
+  const kur = () => { const doc = new CadDocument(), pn = panel([priz({ P: 1.5 })]); doc.commit('x', [add(doc, 'a', 0, '1', '300'), add(doc, 'b', 1, '1', '')]); syncPanel(pn, doc, 0.001); assert.deepEqual(st(pn), ['unchecked', 'unchecked']); return { doc, pn }; };
+  { const { doc, pn } = kur(); doc.commit('sil', ['a', 'b'].map((id) => ({ id, before: doc.items.get(id).e, after: null })));
+    const r = syncPanel(pn, doc, 0.001); assert.deepEqual(r.stale, ['1']); assert.deepEqual(st(pn), ['ok', 'ok']); assert.ok(!Object.keys(pn.circuits[0]).some((k) => k.startsWith('_guc'))); }
+  { const { doc, pn } = kur(); doc.commit('taşı', ['a', 'b'].map((id) => ({ id, before: doc.items.get(id).e, after: ins(doc, 5, '2', id === 'a' ? '300' : '') })));
+    syncPanel(pn, doc, 0.001); const r = computeProject([pn]).get('D1'); assert.deepEqual(r.rows.map((x) => x.missing.includes('guc')), [false, true], 'işaret sembolle birlikte 2. devreye geçer'); }
+  // elle açılmış satır, yük yalnız blok içinde
+  const doc = new CadDocument(), pn = panel([priz({ P: 2 })]);
+  doc.blocks.set('KAT', { name: 'KAT', basePoint: { x: 0, y: 0 }, entities: [ins(doc, 0, '1', '300')] });
+  doc.commit('x', [{ id: 'k', before: null, after: { type: 'INSERT', layer: '0', name: 'KAT', insertionPoint: { x: 0, y: 0 }, xScale: 1, yScale: 1, rotation: 0 } }]);
+  syncPanel(pn, doc, 0.001); assert.equal(st(pn)[0], 'unchecked');
+  doc.commit('sil', [{ id: 'k', before: doc.items.get('k').e, after: null }]);
+  syncPanel(pn, doc, 0.001); assert.deepEqual([st(pn)[0], pn.circuits[0].P], ['ok', 2]);
+});
+
+test('elle yazılan P aynı eksikte sonraki aktarımlarda geçerli kalır; eksik değişirse yeniden denetlenemez olur', () => {
+  const doc = new CadDocument(); let pn = panel([priz({ P: 1.5 })]);
+  doc.commit('x', [add(doc, 'a', 0, '1', '300'), add(doc, 'b', 1, '1', '')]);
+  syncPanel(pn, doc, 0.001); syncPanel(pn, doc, 0.001); assert.equal(st(pn)[0], 'unchecked', 'elle yazılmadıkça kalır');
+  pn.circuits[0].P = 2; assert.equal(st(pn)[0], 'ok');
+  doc.commit('y', [add(doc, 'c', 9, '2', '300')]);
+  for (let i = 0; i < 2; i++) { const r = syncPanel(pn, doc, 0.001); assert.deepEqual([st(pn)[0], pn.circuits[0].P], ['ok', 2]); assert.ok(!r.changes.some((s) => /^1:/.test(s)), r.changes.join()); pn = JSON.parse(JSON.stringify(pn)); }
+  // aynı devreye gücü bilinmeyen bir sembol daha
+  doc.commit('z', [add(doc, 'd', 2, '1', '')]); syncPanel(pn, doc, 0.001); assert.equal(st(pn)[0], 'unchecked');
+  // bilinen toplamdan (0,3 kW) küçük değer onay değildir
+  pn.circuits[0].P = 0.1; syncPanel(pn, doc, 0.001); assert.deepEqual([pn.circuits[0].P, st(pn)[0]], [0.3, 'unchecked']);
+  // bilinen güç değişirse onay düşer
+  pn.circuits[0].P = 1; syncPanel(pn, doc, 0.001); assert.equal(st(pn)[0], 'ok');
+  doc.commit('w', [{ id: 'a', before: doc.items.get('a').e, after: ins(doc, 0, '1', '500') }]); syncPanel(pn, doc, 0.001); assert.deepEqual([pn.circuits[0].P, st(pn)[0]], [1, 'unchecked']);
+  // yalnız blok içinde kalan yük
+  const d2 = new CadDocument(), p2 = panel([priz({ P: 2 })]); d2.blocks.set('KAT', { name: 'KAT', basePoint: { x: 0, y: 0 }, entities: [ins(d2, 0, '1', '300')] });
+  const kat = (id) => ({ id, before: null, after: { type: 'INSERT', layer: '0', name: 'KAT', insertionPoint: { x: 0, y: 0 }, xScale: 1, yScale: 1, rotation: 0 } });
+  d2.commit('x', [kat('k')]); syncPanel(p2, d2, 0.001); p2.circuits[0].P = 1; syncPanel(p2, d2, 0.001); assert.equal(st(p2)[0], 'ok');
+  d2.commit('y', [kat('m')]); syncPanel(p2, d2, 0.001); assert.equal(st(p2)[0], 'unchecked');
+});

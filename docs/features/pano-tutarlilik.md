@@ -42,11 +42,11 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 ## Çizimden aktarım (DEVRE ve "Çizimden güncelle")
 
-- GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Boş ya da okunamayan güç 0 sayılmaz: P küçültülmez (bilinen toplam daha büyükse ona çıkar), devre "kontrol edilemedi" olur. Bütün güçler girilip yeniden aktarılınca ya da P elle değiştirilince kalkar.
+- GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Boş ya da okunamayan güç 0 sayılmaz: P küçültülmez (bilinen toplam daha büyükse ona çıkar), devre "kontrol edilemedi" olur. Bütün güçler girilip ya da o semboller kaldırılıp yeniden aktarılınca kalkar. P cetvelde elle yazılınca da kalkar (aynı değer yeniden yazılabilir) ve sonraki aktarımlarda geri gelmez; devrenin sembolleri ya da güçleri değişirse yeniden denetlenemez olur. Elle yazılan P çizimdeki bilinen toplamdan küçükse geçerli sayılmaz.
 - Blok ya da ilişkili dizi içindeki sembollerin gücü toplanmaz; devre aynı biçimde "kontrol edilemedi" olur. EXPLODE ile parçalayıp yeniden aktarın. TESISATDENETIM iki durumu da "Gücü tam okunamayan devreler" bölümünde listeler. Dış referanstaki semboller sayılmaz.
 - Güzergâh boyuna yay parçaları gerçek uzunluğuyla girer.
 - Üç fazlı priz içeren yeni devre 3F ve 5 damarlı açılır. Yeni tek fazlı devre en az yüklü faza yazılır.
-- Başka programda kaydedilmiş çizimde güzergâh, üzerindeki etiketten tanınır. Pano adında boşluk olabilir: `Zemin Kat/3  NYM 3x2,5` (kablo adından önce iki boşluk).
+- Başka programda kaydedilmiş çizimde güzergâh, üzerindeki etiketten tanınır. Pano adında boşluk olabilir: `Zemin Kat/3  NYM 3x2,5`; bu ad yalnız o pano projede ya da çizimde varsa tanınır. Katmandaki kablo yazıları (`NYY 3x25/16`) ve notlar (`kesit 3/4`) devre etiketi sayılmaz.
 - Sembolü silinen ya da başka devreye taşınan satır silinmez, bildirilir.
 - Sembol güçleri DEVRE ve AUTODEVRE pencerelerine aynı okumayla gelir; GUC en çok iki ondalıkla yazılır.
 - DEVRE ataması ile pano cetveli tek geri alma adımıdır. Sembolün eski panosu da güncellenir.

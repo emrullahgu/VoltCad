@@ -205,19 +205,38 @@ export const polyLength = (pts) => { let L = 0; for (let i = 1; i < pts.length; 
 /**
  * Etiket yazısındaki 'PANO/DEVRE' anahtarı ya da null. Etiketi yazan kod (autocircuit.js routeEntities) kablo adını iki
  * boşlukla ayırır; pano adında boşluk olabilir ("Zemin Kat/3  NYM 3x2,5").
+ * names (panelNames) verilirse boşluklu ad yalnız gerçekten var olan panoda kabul edilir: katmandaki kablo yazısı
+ * ("NYY 3x25/16") ya da not ("kesit 3/4") devre sayılıp güzergâhı asıl etiketinden almaz. Verilmezse yalnız yazım biçimine bakılır.
  */
-export function labelKey(text) {
-  const s = String(text ?? '').trim(), head = s.split(/\s{2,}/)[0];
+export function labelKey(text, names = null) {
+  const s = String(text ?? '').trim();
+  if (names) {
+    let best = null;
+    for (const n of names) if (/\s/.test(n) && s.startsWith(`${n}/`) && n.length > (best?.length ?? 0) && /^\S/.test(s.slice(n.length + 1))) best = n;
+    if (best) return circuitKey(best, /^\S+/.exec(s.slice(best.length + 1))[0]);
+    const k = /^(\S+\/\S+)/.exec(s)?.[1] ?? null;
+    return k && /^\d+x\d/i.test(k) && !names.has(k.slice(0, k.lastIndexOf('/'))) ? null : k; // "3x25/16" kablo kesitidir
+  }
+  const head = s.split(/\s{2,}/)[0];
   if (head !== s && /\/\S+$/.test(head) && !head.startsWith('/')) return head;
   return (/^(\S+\/\S+)/.exec(s) || /^(\S.*?\/\S+)$/.exec(s))?.[1] ?? null;
 }
-/** Devre etiketleri: çok güzergâhlı taramada bir kez toplanır, circuitOfRoute'a verilir (yoksa her güzergâh bütün çizimi tarar) */
-export function routeLabels(doc) {
-  const out = [];
+/** Var olan pano adları: çizimdeki sembollerin PANO özniteliği + extra (projedeki panolar) */
+export function panelNames(doc, extra = []) {
+  const out = new Set(Array.isArray(extra) || extra instanceof Set ? extra : []); // routeLengths(doc, 0.001) gibi eski çağrılar bozulmaz
+  for (const id of doc.order) { const e = doc.items.get(id)?.e, p = e?.type === 'INSERT' ? getAttr(e, 'PANO') : null; if (p) out.add(p); }
+  return out;
+}
+/**
+ * Devre etiketleri: çok güzergâhlı taramada bir kez toplanır, circuitOfRoute'a verilir (yoksa her güzergâh bütün çizimi tarar).
+ * panels: projedeki pano adları (çizimdekiler kendiliğinden katılır)
+ */
+export function routeLabels(doc, panels = []) {
+  const out = [], names = panelNames(doc, panels);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'TEXT' || e.layer !== LINYE_LAYER) continue;
-    const key = labelKey(e.text), p = e.halign || e.valign ? e.endPoint : e.startPoint;
+    const key = labelKey(e.text, names), p = e.halign || e.valign ? e.endPoint : e.startPoint;
     if (!key || !p) continue;
     const [x, y] = ocsApply(ocsMatrix(e), [p.x, p.y]);
     out.push({ key, x, y, h: e.textHeight || 1 });
@@ -246,8 +265,8 @@ export function circuitOfRoute(doc, e, labels = null) {
 }
 
 /** Çizimdeki linye güzergâh uzunlukları (çizim birimi): 'PANO/DEVRE' → uzunluk */
-export function routeLengths(doc) {
-  const m = new Map(), labels = routeLabels(doc);
+export function routeLengths(doc, panels = []) {
+  const m = new Map(), labels = routeLabels(doc, panels);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (!e || e.type !== 'LWPOLYLINE') continue;
@@ -278,18 +297,32 @@ export function lightestPhase(pn) {
 export const nestedText = (no, n) => t('{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)', { no, n });
 
 /**
+ * Gücü tam bilinmeyen devrede kullanıcının elle yazdığı P (cetvel penceresi _gucEksik'i -1 yapar; başka yoldan değişen P işaretten
+ * farklıdır) aynı eksik sürdükçe geçerlidir: _gucIz eksiğin izidir; sembol, güç ya da sayı değişince P yeniden denetlenemez olur.
+ * W: bilinen toplam (kW); P bundan küçükse onay sayılmaz (P yükseltilmeden ÖNCE çağrılır). Dönüş: P onaylı mı.
+ */
+function markPowerGap(row, W, iz) {
+  const P = +row.P || 0, ok = row._gucIz === iz && P > 0 && P >= W && +(row._gucEksik ?? -1) !== P;
+  if (ok) delete row._gucEksik; else row._gucEksik = Math.max(P, W);
+  row._gucIz = iz;
+  return ok;
+}
+const clearPowerGap = (row) => { delete row._gucEksik; delete row._gucIz; };
+
+/**
  * Çizimden pano cetveline aktarım.
  * - Sembolü olan her devre için P = ΣGUC, açıklama = içerik özeti (elle değiştirilmişse korunur), faz/kablo korunur
  * - Gücü boş / okunamayan ya da blok / dizi içinde kalan sembolü olan devrede P yalnız alt sınırdır: küçültülmez, satıra
- *   _gucEksik = P yazılır ve devre "denetlenemedi" sayılır (panel.js); P elle değiştirilince ya da eksik giderilince kalkar
+ *   _gucEksik = P yazılır ve devre "denetlenemedi" sayılır (panel.js); P elle yazılınca ya da eksik giderilince kalkar
  * - Güzergâhı olan devrelerde L = güzergâh × m/birim × (1 + pay%) + düşey pay (m)
  * - Cetvelde olmayan devre numaraları yeni satır olarak eklenir (kategoriye göre varsayılan kesit)
+ * panels: projedeki pano adları (güzergâh etiketinde boşluklu pano adı için).
  * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
  * @returns {{changes: string[], added: string[], stale: string[]}}
  */
-export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false } = {}) {
+export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [] } = {}) {
   const { circuits } = collectCircuits(doc);
-  const routes = routeLengths(doc), nested = nestedCircuits(doc);
+  const routes = routeLengths(doc, [pn.name, ...panels]), nested = nestedCircuits(doc);
   const changes = [], added = [];
   const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
   for (const c of circuits.values()) {
@@ -303,12 +336,13 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     }
     const summary = [...c.types].map(([k, n]) => `${n} ${lowerFirst(k)}`).join(', ');
     const P = +(c.W / 1000).toFixed(3);
-    const inBlk = nested.get(circuitKey(pn.name, c.devre))?.n || 0, gap = c.badPower || inBlk;
+    const key = circuitKey(pn.name, c.devre), inBlk = nested.get(key)?.n || 0, gap = c.badPower || inBlk;
+    const known = gap ? markPowerGap(row, P, JSON.stringify([key, c.badPower, inBlk, c.W, [...c.keys].sort(), [...c.types.values()].reduce((s, n) => s + n, 0)])) : false;
+    if (!gap) clearPowerGap(row);
     const Pn = gap ? Math.max(+row.P || 0, P) : P; // eksikte bilinen toplam alt sınırdır
     if (+row.P !== Pn) { changes.push(`${row.no}: P ${num(row.P)} → ${num(Pn)} kW`); row.P = Pn; }
-    if (inBlk) changes.push(nestedText(row.no, inBlk));
-    if (c.badPower) changes.push(t('{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir', { no: row.no, n: c.badPower, P: num(row.P) }));
-    if (gap) row._gucEksik = Pn; else delete row._gucEksik;
+    if (inBlk && !known) changes.push(nestedText(row.no, inBlk));
+    if (c.badPower && !known) changes.push(t('{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir', { no: row.no, n: c.badPower, P: num(row.P) }));
     if (!row.desc || row.desc === row._autoDesc) { row.desc = summary; }
     row._autoDesc = summary;
     const r = routes.get(circuitKey(pn.name, c.devre));
@@ -321,9 +355,10 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   for (const [k, q] of nested) {
     if (q.pano !== pn.name || circuits.has(k)) continue;
     const row = pn.circuits.find((x) => String(x.no) === String(q.devre));
-    if (row) row._gucEksik = +row.P || 0;
-    changes.push(nestedText(q.devre, q.n));
+    if (!row || !markPowerGap(row, 0, JSON.stringify([k, 0, q.n]))) changes.push(nestedText(q.devre, q.n));
   }
+  // eksiğin nedeni olan semboller silinmiş ya da başka devreye taşınmış
+  for (const r of pn.circuits) { const k = circuitKey(pn.name, r.no); if (!circuits.has(k) && !nested.has(k)) clearPowerGap(r); }
   const stale = pn.circuits.filter((r) => r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no)) && !nested.has(circuitKey(pn.name, r.no))).map((r) => String(r.no));
   if (stale.length) changes.push(t('Çizimde sembolü kalmayan devreler: {list}', { list: stale.join(', ') }));
   pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
