@@ -24,5 +24,19 @@
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} cota não pôde ser verificada: a norma não define estilo de cota",
     "other": "{n} cotas não puderam ser verificadas: a norma não define estilo de cota"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Não foi possível guardar o projeto de quadros neste dispositivo (armazenamento cheio). Salve o desenho como .vcad para não perdê-lo.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "O quadro \"{name}\" não está no projeto; a seção solicitada para ele não pôde ser escrita",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "O quadro tem apenas circuitos reserva: nenhum circuito foi verificado",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Verificação: não realizada (apenas circuitos reserva)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Quadros cujos circuitos não foram verificados porque contêm apenas circuitos reserva: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — especificações aprovadas: {nP}, reprovadas: {nF}, ignoradas: {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "não foi possível medir {n} objeto",
+    "other": "não foi possível medir {n} objetos"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "Não foi possível medir {n} objeto selecionado; comprimento medido {m} m, comprimento salvo {L} m. Substituir mesmo assim?",
+    "other": "Não foi possível medir {n} objetos selecionados; comprimento medido {m} m, comprimento salvo {L} m. Substituir mesmo assim?"
   }
 }

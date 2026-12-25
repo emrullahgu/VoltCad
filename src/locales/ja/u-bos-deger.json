@@ -21,5 +21,17 @@
   },
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
     "other": "寸法 {n} 個を確認できません: 標準に寸法スタイルの定義がありません"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "盤プロジェクトをこの端末に保存できませんでした（ストレージ不足）。失われないよう、図面を .vcad で保存してください。",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "盤「{name}」はプロジェクトにありません。要求されたセクションは出力できませんでした",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "盤には予備回路しかありません：回路は検査されていません",
+  "Denetim: yapılmadı (yalnız yedek devre)": "検査：未実施（予備回路のみ）",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "予備回路のみのため回路検査を行っていない盤：{list}。",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — 仕様 合格 {nP}、不合格 {nF}、スキップ {nS}（{ifcName}）",
+  "{n} nesne ölçülemedi": {
+    "other": "{n} 個のオブジェクトを測定できませんでした"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "other": "選択した {n} 個のオブジェクトを測定できませんでした。測定長 {m} m、保存済みの長さ {L} m。それでも置き換えますか？"
   }
 }

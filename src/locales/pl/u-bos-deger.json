@@ -30,5 +30,23 @@
     "few": "nie sprawdzono {n} wymiarów: standard nie definiuje stylu wymiarowania",
     "many": "nie sprawdzono {n} wymiarów: standard nie definiuje stylu wymiarowania",
     "other": "nie sprawdzono {n} wymiaru: standard nie definiuje stylu wymiarowania"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Nie udało się zapisać projektu rozdzielnic na tym urządzeniu (pamięć pełna). Zapisz rysunek jako .vcad, aby go nie utracić.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Rozdzielnicy „{name}” nie ma w projekcie; nie można było zapisać żądanej dla niej sekcji",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "Rozdzielnica zawiera tylko obwody rezerwowe: nie sprawdzono żadnego obwodu",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Sprawdzenie: nie wykonano (tylko obwody rezerwowe)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Rozdzielnice, których obwodów nie sprawdzono, ponieważ zawierają tylko obwody rezerwowe: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — specyfikacje spełnione: {nP}, niespełnione: {nF}, pominięte: {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "nie udało się zmierzyć {n} obiektu",
+    "few": "nie udało się zmierzyć {n} obiektów",
+    "many": "nie udało się zmierzyć {n} obiektów",
+    "other": "nie udało się zmierzyć {n} obiektów"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "Nie udało się zmierzyć {n} zaznaczonego obiektu; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?",
+    "few": "Nie udało się zmierzyć {n} zaznaczonych obiektów; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?",
+    "many": "Nie udało się zmierzyć {n} zaznaczonych obiektów; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?",
+    "other": "Nie udało się zmierzyć {n} zaznaczonych obiektów; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?"
   }
 }

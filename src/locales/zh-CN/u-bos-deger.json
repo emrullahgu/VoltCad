@@ -24,5 +24,19 @@
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} 个标注无法检查：标准中没有标注样式定义",
     "other": "{n} 个标注无法检查：标准中没有标注样式定义"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "无法在此设备上保存配电箱项目（存储空间已满）。请将图纸另存为 .vcad，以免丢失。",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "项目中没有配电箱“{name}”；无法写入为其请求的章节",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "配电箱中只有备用回路：未检查任何回路",
+  "Denetim: yapılmadı (yalnız yedek devre)": "检查：未执行（仅有备用回路）",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "因仅含备用回路而未检查回路的配电箱：{list}。",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}：{v2} — 规范通过 {nP}，未通过 {nF}，跳过 {nS}（{ifcName}）",
+  "{n} nesne ölçülemedi": {
+    "one": "{n} 个对象无法测量",
+    "other": "{n} 个对象无法测量"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "所选的 {n} 个对象无法测量；测得长度 {m} m，已保存长度 {L} m。仍要替换吗？",
+    "other": "所选的 {n} 个对象无法测量；测得长度 {m} m，已保存长度 {L} m。仍要替换吗？"
   }
 }

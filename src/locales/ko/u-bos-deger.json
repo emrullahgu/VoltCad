@@ -24,5 +24,19 @@
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
     "one": "치수 {n}개를 검사할 수 없음: 표준에 치수 스타일 정의가 없습니다",
     "other": "치수 {n}개를 검사할 수 없음: 표준에 치수 스타일 정의가 없습니다"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "분전반 프로젝트를 이 기기에 저장하지 못했습니다(저장 공간 부족). 잃지 않도록 도면을 .vcad로 저장하세요.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "분전반 \"{name}\"이(가) 프로젝트에 없어 요청한 섹션을 작성하지 못했습니다",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "분전반에 예비 회로만 있습니다: 회로 검사를 하지 않았습니다",
+  "Denetim: yapılmadı (yalnız yedek devre)": "검사: 수행하지 않음(예비 회로만 있음)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "예비 회로만 있어 회로 검사를 하지 않은 분전반: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — 사양 통과 {nP}, 실패 {nF}, 건너뜀 {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "객체 {n}개를 측정하지 못했습니다",
+    "other": "객체 {n}개를 측정하지 못했습니다"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "선택한 객체 {n}개를 측정하지 못했습니다. 측정 길이 {m} m, 저장된 길이 {L} m. 그래도 바꾸시겠습니까?",
+    "other": "선택한 객체 {n}개를 측정하지 못했습니다. 측정 길이 {m} m, 저장된 길이 {L} m. 그래도 바꾸시겠습니까?"
   }
 }

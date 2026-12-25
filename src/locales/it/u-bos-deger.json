@@ -24,5 +24,19 @@
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} quota non verificata: lo standard non definisce uno stile di quota",
     "other": "{n} quote non verificate: lo standard non definisce uno stile di quota"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Impossibile conservare il progetto dei quadri su questo dispositivo (memoria piena). Salvare il disegno come .vcad per non perderlo.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Il quadro \"{name}\" non è nel progetto; la sezione richiesta non è stata scritta",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "Il quadro contiene solo circuiti di riserva: nessun circuito è stato verificato",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Verifica: non eseguita (solo circuiti di riserva)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Quadri i cui circuiti non sono stati verificati perché contengono solo circuiti di riserva: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — specifiche superate: {nP}, non superate: {nF}, saltate: {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "{n} oggetto non misurabile",
+    "other": "{n} oggetti non misurabili"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "{n} oggetto selezionato non è misurabile; lunghezza misurata {m} m, lunghezza salvata {L} m. Sostituirla comunque?",
+    "other": "{n} oggetti selezionati non sono misurabili; lunghezza misurata {m} m, lunghezza salvata {L} m. Sostituirla comunque?"
   }
 }

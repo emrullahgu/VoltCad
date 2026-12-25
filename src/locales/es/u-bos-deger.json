@@ -24,5 +24,19 @@
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} cota no se pudo verificar: la norma no define ningún estilo de cota",
     "other": "{n} cotas no se pudieron verificar: la norma no define ningún estilo de cota"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "No se pudo guardar el proyecto de cuadros en este dispositivo (almacenamiento lleno). Guarde el dibujo como .vcad para no perderlo.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "El cuadro «{name}» no está en el proyecto; no se pudo escribir la sección solicitada para él",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "El cuadro solo tiene circuitos de reserva: no se comprobó ningún circuito",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Comprobación: no realizada (solo circuitos de reserva)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Cuadros cuyos circuitos no se comprobaron porque solo contienen circuitos de reserva: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — especificaciones superadas: {nP}, no superadas: {nF}, omitidas: {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "no se pudo medir {n} objeto",
+    "other": "no se pudieron medir {n} objetos"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "No se pudo medir {n} objeto seleccionado; longitud medida {m} m, longitud guardada {L} m. ¿Reemplazarla de todos modos?",
+    "other": "No se pudieron medir {n} objetos seleccionados; longitud medida {m} m, longitud guardada {L} m. ¿Reemplazarla de todos modos?"
   }
 }

@@ -24,5 +24,19 @@
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} cote n'a pas pu être vérifiée : la norme ne définit aucun style de cote",
     "other": "{n} cotes n'ont pas pu être vérifiées : la norme ne définit aucun style de cote"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Le projet de tableaux n'a pas pu être conservé sur cet appareil (stockage plein). Enregistrez le dessin en .vcad pour ne pas le perdre.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Le tableau « {name} » n'est pas dans le projet ; la section demandée pour lui n'a pas pu être écrite",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "Le tableau ne contient que des circuits de réserve : aucun circuit n'a été vérifié",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Vérification : non effectuée (circuits de réserve uniquement)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Tableaux dont les circuits n'ont pas été vérifiés car ils ne contiennent que des circuits de réserve : {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v} : {v2} — spécifications réussies : {nP}, échouées : {nF}, ignorées : {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "{n} objet n'a pas pu être mesuré",
+    "other": "{n} objets n'ont pas pu être mesurés"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "{n} objet sélectionné n'a pas pu être mesuré ; longueur mesurée {m} m, longueur enregistrée {L} m. La remplacer quand même ?",
+    "other": "{n} objets sélectionnés n'ont pas pu être mesurés ; longueur mesurée {m} m, longueur enregistrée {L} m. La remplacer quand même ?"
   }
 }

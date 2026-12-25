@@ -24,5 +24,19 @@
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} dimension could not be checked: the standard has no dimension style definition",
     "other": "{n} dimensions could not be checked: the standard has no dimension style definition"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "The panel project could not be stored on this device (storage is full). Save the drawing as .vcad so it is not lost.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Panel \"{name}\" is not in the project; the section requested for it could not be written",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "The panel has only spare circuits: no circuit was checked",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Check: not performed (spare circuits only)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Panels whose circuits were not checked because they contain only spare circuits: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — specifications passed: {nP}, failed: {nF}, skipped: {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "{n} object could not be measured",
+    "other": "{n} objects could not be measured"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "{n} selected object could not be measured; measured length {m} m, stored length {L} m. Replace it anyway?",
+    "other": "{n} selected objects could not be measured; measured length {m} m, stored length {L} m. Replace it anyway?"
   }
 }
