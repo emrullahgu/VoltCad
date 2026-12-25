@@ -9,6 +9,9 @@ import { levelText } from '../src/selectivity.js';
 import { icnStatus } from '../src/rules/panel-level.js';
 import { analyzeCabinet, ratingCheck, panelRating } from '../src/cabinet.js';
 import { scheduleRow, panelTotals } from '../src/agent/tools/elec-panel.js';
+import { projectShortCircuit } from '../src/sc60909.js';
+import { buildNetModel } from '../src/net/model.js';
+import { scAnalyze } from '../src/net/shortcircuit.js';
 import { annexE2024 } from '../src/harmonics.js';
 import { dimensionProject } from '../src/net/dimension.js';
 import { shortCircuitCalc } from '../src/agent/tools/elec-sc.js';
@@ -117,4 +120,35 @@ test('BOYUTLANDIR, 3. harmonik: In ve 1,45 koşulu Ek E ile düzeltilmiş kapasi
   }
   for (const thd of [20, 33, 40]) { const c = kos(thd, '2024', 6), a = annexE2024(33, 0.33 * thd); yakin(c.IzH, 41 * a.kEq, 1e-3); assert.equal(c.status, 41 * a.kEq < 40 ? 'bad' : 'ok'); }
   for (const thd of [0, 15]) { const c = kos(thd, '2009', 6); assert.equal(c.IzH, undefined); assert.equal(c.status, 'ok'); }
+});
+
+test('faz başına besleme düşümü: aynı fazda farklı cosφ → P ve Q ayrı toplanır; aynı cosφ değişmez', () => {
+  const tek = (no, phase, P, cos) => devre({ no, phase, P, cos, L: 1, S: 10, cable: 'NYY 3x10', In: 63 });
+  const kur = (c) => computeProject([pano({ ks: 1, feeder: { cable: 'NYY 5x10', L: 50, S: 10 } }, c)]).get('TP-1');
+  const a = kur([tek('1', 'L1', 10, 1), tek('2', 'L2', 5, 1), tek('3', 'L2', 5, 0.6)]).feed.ph;
+  // elle: SL2 = √(10² + 6,667²) = 12,02 kVA (aritmetik 5 + 8,33 = 13,33 değil)
+  const Q = 5 * (0.8 / 0.6), I = [[10, 0], [10, -Q], [0, 0]].map((v) => v.map((x) => (x * 1000) / (400 / Math.sqrt(3))));
+  const [R, X] = [50 / 560, 0.004], h = Math.sqrt(3) / 2;
+  const du = (i) => { const [p, q, r] = [I[i], I[(i + 1) % 3], I[(i + 2) % 3]]; const re = 2 * p[0] - (q[0] + r[0]) / 2 + h * (q[1] - r[1]), im = 2 * p[1] - (q[1] + r[1]) / 2 + h * (r[0] - q[0]); return (100 * (re * R - im * X)) / (400 / Math.sqrt(3)); };
+  yakin(a.L1, du(0), 1e-3); yakin(a.L2, du(1), 1e-3); yakin(a.L1, 1.585, 2e-3); yakin(a.L2, 2.546, 2e-3);
+  // tali pano üzerinden de aynı faz yükü
+  const alt = [tek('1', 'L1', 10, 1), tek('2', 'L2', 5, 1), tek('3', 'L2', 5, 0.6)];
+  const ust = computeProject([pano({ ks: 1, feeder: { cable: 'NYY 5x10', L: 50, S: 10 } }), pano({ ks: 1, name: 'TP-2', parent: 'TP-1', Ze: '', feeder: { cable: 'NYY 5x10', L: 5, S: 10 } }, alt)]).get('TP-1').feed.ph;
+  yakin(ust.L2, a.L2, 1e-3); yakin(ust.L1, a.L1, 1e-3);
+});
+
+test('OG şebeke besleyicisi: cQ = 1,10, AG tarafındaki c = 1,05 olsa da', () => {
+  const src = { Sr: 1000, uk: 6, Pk: 10, SkQ: 50, Ur: 400 };
+  const Ik = (c) => projectShortCircuit({ ...src, c }, []).source.bus.Ik3;
+  yakin(Ik(1.05), 19000, 1e-3); // eskiden 19,24 kA
+  yakin(shortCircuitCalc(null, { mode: 'chain', source: { Sr_kVA: 1000, uk_pct: 6, Pk_kW: 10, SkQ_MVA: 50, c: 1.05 }, cables: [] }).nodes[0].Ik3_kA, 19, 1e-3);
+});
+
+test('KISADEVRE: XLPE kabloda en küçük akım en az 90 °C iletkenle; PVC ve elle girilen θe değişmez', () => {
+  const src = { Sr: 630, uk: 4, Pk: 6.5, SkQ: 500, c: 1.1, Ur: 400 };
+  const kur = (cable, ins, settings = {}) => { const list = [pano({ Ze: '' }), pano({ name: 'TP-2', parent: 'TP-1', Ze: '', feeder: { cable, L: 80, S: 16, ...(ins ? { ins } : {}) } }, [devre()])]; return scAnalyze(buildNetModel({ project: { list, source: src }, net: { system: 'TN-S' } }), { settings }).buses.find((b) => b.name === 'TP-2').Ik1min; };
+  const at = (th) => kur('NYY 5x16', null, { thetaE: th });
+  yakin(kur('N2XH 5x16'), at(90), 1e-9); yakin(kur('NYY 5x16', 'XLPE'), at(90), 1e-9);
+  assert.ok(kur('N2XH 5x16') < at(80)); yakin(kur('NYY 5x16'), at(80), 1e-9);
+  yakin(kur('N2XH 5x16', null, { thetaE: 70 }), at(70), 1e-9);
 });
