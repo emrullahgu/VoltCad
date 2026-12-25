@@ -301,6 +301,9 @@ function renderThermal() {
   return h('div', {}, g, res, h('p', { class: 'note' }, t('Adyabatik bağıntı 0,1 s ≤ t ≤ 5 s için geçerlidir; daha kısa sürede cihazın geçirdiği I²t üretici verisinden alınır. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir, PVC\'de 300 mm² üstünde 103 (Cu) / 68 (Al) kullanılır; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.')));
 }
 
+/** n satırlık notun üst kenarı: son satırın tabanı y'nin 2 yazı boyu üstünde kalır (y'deki ölçü çizgisinin yazısına değmez). Satır aralığı 5/3 boy */
+export const calcNoteTop = (y, n, hgt) => y + hgt * (3 + (n - 1) * 5 / 3);
+
 function insertCalcNote() {
   const st = calcState, r = st.last?.r;
   if (!r) return;
@@ -317,7 +320,7 @@ function insertCalcNote() {
     `L=${fo(st.L, 1)} m  P=${fo(r.P, 2)} kW  I=${fo(r.I, 1)} A  cosφ=${fo(st.cosphi, 2)}`,
     tOut('ΔU={dU} V  %e={pct} (sınır %{limit}) {verdict}', { dU: fo(r.dU, 2), pct: fo(r.pct, 2), limit: fo(st.limit, 2), verdict: st.last.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }),
   ];
-  doc.addEntities(t('Gerilim düşümü notu'), [{ type: 'MTEXT', layer: name, colorIndex: 256, insertionPoint: { x: at[0] + hgt, y: at[1] + hgt * 4 }, textHeight: hgt, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: 0, lineSpacing: 1 }]);
+  doc.addEntities(t('Gerilim düşümü notu'), [{ type: 'MTEXT', layer: name, colorIndex: 256, insertionPoint: { x: at[0] + hgt, y: calcNoteTop(at[1], lines.length, hgt) }, textHeight: hgt, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: 0, lineSpacing: 1 }]);
   toast(t('Hesap notu {layer} katmanına eklendi', { layer: name }));
 }
 

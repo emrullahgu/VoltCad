@@ -107,3 +107,10 @@ test('hesap notu, güzergâh etiketi, harmonik ve sayım tablosu: aynı kural (k
   const m = RFS(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(m, /textHeight: app\.textHeight \|\| oldH \|\| noteHeight\(editor, doc\)/); assert.match(m, /const th = noteHeight\(editor, doc\);/);
 });
+
+test('gerilim düşümü notu: son satır çizimin üst kenarındaki ölçü yazısının üstünde kalır', async () => {
+  const { calcNoteTop } = await import('../src/ui/calc-panel.js');
+  // 3 satır, 100 boy: taban = üst − 100 − 2·(5/3·100) = üst − 433,3; üst kenar 1000 → 1200 (eskiden 966,7: kenarın altında)
+  assert.ok(Math.abs(calcNoteTop(1000, 3, 100) - 433.3333 - 1200) < 0.01);
+  assert.equal(calcNoteTop(0, 1, 100), 300);
+});
