@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const LIBERATION = path.join(root, 'node_modules', 'pdfjs-dist', 'standard_fonts', 'LiberationSans-Regular.ttf'); // src/plot/fonts/ altındakiyle aynı dosya
+export const LIBERATION = path.join(root, 'src', 'plot', 'fonts', 'LiberationSans-Regular.ttf');
 
 /** → {pages: [{w, h, text, items: [{s, x, y, w, size}]}], outline, title} */
 export async function readPdf(bytes) {

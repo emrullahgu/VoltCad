@@ -30,9 +30,10 @@ lib0 (yjs dependency) - MIT - https://github.com/dmonad/lib0
 occt-wasm 5.27.0 - (MIT OR Apache-2.0) AND LGPL-2.1-only WITH OCCT-exception-1.0 - https://github.com/andymai/occt-wasm
   Open CASCADE Technology compiled to WebAssembly; downloaded on first use after confirmation, not bundled.
 
-Liberation Sans 1.07.4 (src/plot/fonts, unmodified) - GPL-2.0 with the font embedding exception - Copyright (C) 2007-2011
-  Red Hat, Inc. - https://github.com/liberationfonts - full license text: public/legal/LICENSE_LIBERATION.txt
-  A subset of the glyphs used is embedded in the PDF files that VoltCAD writes; the exception allows this.
+Liberation Sans 2.1.5 (src/plot/fonts, unmodified) - OFL-1.1 (SIL Open Font License 1.1) - Digitized data copyright (c) 2010
+  Google Corporation with Reserved Font Arimo, Tinos and Cousine; Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name
+  Liberation - https://github.com/liberationfonts - full license text: public/legal/LICENSE_LIBERATION.txt
+  A subset of the glyphs used is embedded in the PDF files that VoltCAD writes; the license does not apply to those documents.
 
 electron - MIT - https://github.com/electron/electron (desktop builds only; Chromium and other bundled licenses are
   shipped as LICENSES.chromium.html next to the desktop executable)

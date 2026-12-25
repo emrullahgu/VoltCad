@@ -53,7 +53,7 @@ sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçeve
 - Alan Ekran, Sınırlar ya da Pencere ise kâğıtta yer kalsa da alanın dışı basılmaz (AutoCAD gibi).
 - Paftada kâğıt alanı varsayılan olarak pencerelerden sonra basılır (AutoCAD ve ekrandaki sıra).
 - Altlık resimler (`IMAGE`, sahte renk haritası) PLOT, önizleme ve proje paketinde de basılır; kendi soluklaştırmaları her zaman geçerlidir.
-- Yazılar PDF'te aranabilir ve kullanılan her karakter gömülüdür: Latin, Türkçe, Kiril, Yunan ve simgeler Liberation Sans alt kümesiyle
+- Yazılar PDF'te aranabilir ve kullanılan her karakter gömülüdür: Latin, Türkçe, Kiril, Yunan ve simgeler Liberation Sans 2.1.5 (SIL OFL 1.1) alt kümesiyle
   (`src/plot/basefont.js`; genişlikleri Helvetica ile aynı, büyük harf yüksekliği yazı yüksekliğine eşitlenir). Onda olmayan
   karakterler (çizimde ve antette) için masaüstünde sistem yazı tipi seçilir (`src/ext/plotfont.js`, PUBLISH ile ortak; gerekirse en çok
   4 yazı tipi); web'de karakter tuvalde çizilip Type 3 yazı tipi olarak gömülür (`src/plot/canvasfont.js`). Arapça harfler birleşik
