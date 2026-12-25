@@ -311,12 +311,13 @@ paperTool('chspace', (ed, z) => {
     say(ms ? tn('{n} nesne kâğıt alanına taşındı', n) : tn('{n} nesne model alanına taşındı', n));
   };
   const chosen = (ids) => {
-    const ok = ids.filter((id) => { const e = ed.doc.items.get(id)?.e; return e && !isVp(e) && !(e.uid && clips.has(e.uid)) && !md().layers.get(e.layer)?.locked; });
-    if (ok.length < ids.length) say(t('{n} nesne uygun türde değil, atlandı', { n: ids.length - ok.length }));
+    const fit = ids.filter((id) => { const e = ed.doc.items.get(id)?.e; return e && !isVp(e) && !(e.uid && clips.has(e.uid)); }), ok = fit.filter((id) => !md().layers.get(ed.doc.items.get(id).e.layer)?.locked);
+    if (fit.length < ids.length) say(t('{n} nesne uygun türde değil, atlandı', { n: ids.length - fit.length }), !ok.length);
+    if (ok.length < fit.length) say(tn('{n} nesne kilitli katmanda', fit.length - ok.length), !ok.length);
     if (!ok.length) { ed.finishTool(); return; }
     if (ms) { go(ok, ms); return; }
     ed.sel.clear();
-    pickOne(ed, z, title, (vp) => go(ok, vp), t('Nesnelerin taşınacağı pencereye tıklayın'));
+    pickOne(ed, z, title, (vp) => { if (vpOff(vp)) { say(t('Pencere kapalı — önce açın (MVIEW › Aç)'), true); ed.finishTool(); } else go(ok, vp); }, t('Nesnelerin taşınacağı pencereye tıklayın'));
   };
   if (ed.sel.size) chosen([...ed.sel]); else askObjects(ed, z, { title, onDone: chosen });
 });

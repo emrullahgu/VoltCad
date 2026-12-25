@@ -337,6 +337,15 @@ async function sheetDialog() {
         const p = parseRefdes(v.startsWith(pre) ? v : pre + v.replace(/^[=+&-]+/, ''));
         if (!p.ok || Object.keys(p.aspects).some((x) => x !== pre)) { preview.textContent = t('{aspect}: geçersiz "{value}"', { aspect: ASPECT_NAMES[pre], value: v }); preview.style.color = 'var(--danger)'; return; }
       }
+      if (useGrid.checked) { // r6-pafta: boş alan 1 diye saklanıp 8 diye çizilmesin; kaydedilen ızgara çizilenle aynı olmalı
+        const bad = (m, el) => { preview.textContent = m; preview.style.color = 'var(--danger)'; el.focus?.(); };
+        for (const [el, what, [lo, hi]] of [[cols, t('Sütun (1…n)'), GRID_LIMITS.cols], [rows, t('Satır (A…)'), GRID_LIMITS.rows]]) {
+          const v = +el.value;
+          if (!String(el.value).trim() || !Number.isInteger(v) || v < lo || v > hi) { bad(t('{what} {lo}–{hi} arasında tam sayı olmalı', { what, lo, hi }), el); return; }
+        }
+        const m = +margin.value;
+        if (!(m >= 0) || (area.value === 'limits' && 2 * m >= Math.min(fb[2] - fb[0], fb[3] - fb[1]))) { bad(t('Geçersiz sayı: {text}', { text: margin.value }), margin); return; }
+      }
       const out = { pageNo: no.value.trim(), desc: desc.value, type: type.value, rev: rev.value.trim(), useGrid: useGrid.checked, area: area.value, draw: draw.checked, cols: +cols.value, rows: +rows.value, margin: +margin.value || 0 };
       for (const [k, inp] of Object.entries(fields)) out[k] = inp.value.trim();
       resolve(out); close();

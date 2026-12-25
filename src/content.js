@@ -5,7 +5,8 @@ import { buildClip, planPaste } from './clipboard/clip.js';
 import { userBlocks, blockDeps } from './block/core.js';
 import { dsState } from './dimstyle.js';
 import { isXrefBlock } from './xref.js';
-import { docPageSetups, setCurrentPageSetup } from './plot/pagesetup.js';
+import { docPageSetups, setCurrentPageSetup, currentPageSetup } from './plot/pagesetup.js';
+import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { ensureUid } from './uid.js';
 import { unitFactor } from './palettes.js';
 import { t, N_ } from './i18n.js';
@@ -105,7 +106,7 @@ export function importDefs(dst, src, kind, names) {
       if (s && findCi(Object.keys(D.tbl), n) == null) { D.tbl[n] = structuredClone(s); if (s.DIMTXSTY) addStyle(dst, src, s.DIMTXSTY); ok = true; }
     } else if (kind === 'layouts') {
       const L = (src.layouts || []).find((x) => x.name === n);
-      if (L) { as = layoutName(dst, n); copyLayout(dst, src, L, as); ok = true; importDefs(dst, src, 'dimStyles', dimStylesOf(dst.layouts.at(-1).entities)); const p = src._pageSetups?.current?.[n]; if (p) pages.push([as, structuredClone(p)]); }
+      if (L) { as = layoutName(dst, n); copyLayout(dst, src, L, as); ok = true; importDefs(dst, src, 'dimStyles', dimStylesOf(dst.layouts.at(-1).entities)); const p = dst._pageSetups?.current?.[as]; if (p) pages.push([as, structuredClone(p)]); }
     }
     (ok ? added : kept).push(as);
   }
@@ -148,6 +149,7 @@ export function copyLayout(dst, src, L, name) {
   dst.layouts = [...(dst.layouts || []), { ...extra, name, tab: (dst.layouts || []).length + 1, entities: list, viewports: vps }];
   const ps = docPageSetups(src).current[L.name];
   if (ps) setCurrentPageSetup(dst, name, ps); // sayfa ayarı paftayla gelir (kâğıt, ölçek, stil tablosu)
+  else if (dst !== src && layoutPageUnitMm(dst, name) !== layoutPageUnitMm(src, L.name)) setCurrentPageSetup(dst, name, currentPageSetup(src, L.name)); // kayıtlı ayar yoksa kâğıt birimi çizim biriminden tahmin edilir: inç pafta mm çizimde 25,4 kat küçülmesin
   for (const v of vps) {
     if (!v.layer) continue;
     const existing = findCi(dst.layers.keys(), v.layer);

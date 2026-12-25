@@ -95,3 +95,15 @@ test('pencere iletişim kutusu: inç kâğıtlı paftada boyut mm diye yazılmaz
   assert.match(open('mm'), /8\.1 × 6\.3 \(kâğıt birimi, mm\)/);
   const s = open('in'); assert.match(s, /8\.125 × 6\.250 \(kâğıt birimi, inç\)/); assert.ok(!/NaN|undefined|null/.test(s), s);
 });
+
+test('CHSPACE: kapalı pencereye taşınmaz (nesne gözden kaybolurdu); kilitli katman nedeni söylenir', () => {
+  const { doc, vp, pd, ed, msgs, cmd } = world();
+  pd.addEntities('q', [line(30, 30, 60, 60), line(30, 40, 60, 70, 'A')]);
+  const at = (layer) => [...pd.items.values()].filter((it) => it.e.type === 'LINE' && it.e.layer === layer).at(-1).id;
+  const n = doc.items.size, go = (id) => { ed.sel.clear(); ed.sel.add(id); cmd('CHSPACE'); assert.equal(ed.tool, null); return msgs.at(-1); };
+  vp.off = true;
+  assert.match(go(at('0')), /^!Pencere kapalı/); assert.equal(doc.items.size, n);
+  delete vp.off; doc.layers.get('A').locked = true;
+  assert.match(go(at('A')), /^!1 nesne kilitli katmanda/); assert.equal(doc.items.size, n);
+  assert.match(go(at('0')), /^1 nesne model alanına taşındı/); assert.equal(doc.items.size, n + 1);
+});
