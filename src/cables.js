@@ -14,7 +14,8 @@ import { schemSpaces, makeLocator, locAddress, normColor, potKey, COLORS } from 
 import { getTag, DT_TAG, productLevels, ownStructure } from './devtag.js';
 import { sheetStructure } from './projstruct.js';
 import { inherit, formatRefdes, natural } from './refdes.js';
-import { t, tOut } from './i18n.js';
+import { t, tOut, parseNum } from './i18n.js';
+import { unitFactor } from './prices.js';
 
 export const CABLE_BLOCK = 'VC_KABLO';
 export const CABLE_LAYER = 'E-KUMANDA';
@@ -35,6 +36,28 @@ export const SEQ_PE = { 1: ['GNYE'], 3: ['GNYE', 'BU', 'BN'], 4: ['GNYE', 'BN', 
 export const SEQ_NOPE = { 1: ['BK'], 2: ['BU', 'BN'], 3: ['BN', 'BK', 'GY'], 4: ['BU', 'BN', 'BK', 'GY'], 5: ['BU', 'BN', 'BK', 'GY', 'BK'] };
 
 const num = (s) => { const v = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(v) ? v : null; };
+/**
+ * Kablo uzunluğu metni → metre. Metnin tümü okunur ("1.234,5", "1,234.5", "12,5 m", "1,2 km"); boş → null; geçersiz, eksi ya da
+ * iki anlamlı (tek ayırıcı + üç hane: "1,234" 1234 de 1,234 de olabilir) → NaN. Sonuç arayüz diline bağlı değildir.
+ */
+export function parseLength(v) {
+  if (typeof v === 'number') return v >= 0 && Number.isFinite(v) ? v : NaN;
+  const s = String(v ?? '').trim();
+  if (!s) return null;
+  const m = /^([^a-zçğıöşü]*(?:\de[+-]?\d+)?)\s*([a-zçğıöşü.]*)$/i.exec(s), num1 = m?.[1].replace(/\s/g, '');
+  if (!m || /^\+?[1-9]\d{0,2}[.,]\d{3}$/.test(num1)) return NaN;
+  const u = m[2] ? unitFactor(m[2], 'm') : { factor: 1, ok: true };
+  const n = parseNum(num1, { lang: 'tr' });
+  return u.ok && n >= 0 && Number.isFinite(n) ? +(n * u.factor).toFixed(6) : NaN;
+}
+/** Metre → UZUNLUK özniteliği metni; "1.234" iki anlamlı okunacağından "1.2340" yazılır */
+export const lengthText = (n) => { const s = String(n); return /^[1-9]\d{0,2}\.\d{3}$/.test(s) ? `${s}0` : s; };
+/** Elle girilen uzunluk: null (boş) ya da metre; okunamıyorsa kabul edilen yazımı söyleyen hata */
+export function lengthInput(v) {
+  const n = parseLength(v);
+  if (Number.isNaN(n)) throw new Error(t('Kablo uzunluğu okunamadı ya da iki anlamlı: "{text}". Metre olarak, binlik ayırıcı kullanmadan yazın (ör. 1234,5 ya da 12,5).', { text: String(v).trim() }));
+  return n;
+}
 const yes = (s) => /^(1|E|EVET|Y|YES|TRUE|VAR)$/i.test(String(s ?? '').trim());
 
 /**
@@ -145,9 +168,10 @@ export function collectCables(doc, opt = {}) {
       const manual = (getTag(e, CORES_TAG) || '').trim();
       const cores = manual ? parseCoreList(manual, spec?.cs ?? null) : spec ? defaultCores({ ...spec, shield }) : [];
       if (manual && shield && !cores.some((c) => c.role === 'SH')) cores.push({ id: 'SH', color: '', cs: null, role: 'SH', no: cores.length + 1 });
+      const len = parseLength(getTag(e, LEN_TAG));
       out.push({
         uid: e.uid || null, key: full || dt || `#${e.uid || `${sp.sheet}#${id}`}`, dt, full, e, doc: sp.doc, id, sheet: sp.sheet, type, partId, rec,
-        length: num(getTag(e, LEN_TAG)), from: (getTag(e, FROM_TAG) || '').trim(), to: (getTag(e, TO_TAG) || '').trim(), shield, spec, cores,
+        length: Number.isNaN(len) ? null : len, badLength: Number.isNaN(len) ? String(getTag(e, LEN_TAG)).trim() : '', from: (getTag(e, FROM_TAG) || '').trim(), to: (getTag(e, TO_TAG) || '').trim(), shield, spec, cores,
         page: loc.page, cell: loc.cell, pt: loc.pt, loc,
       });
     }
@@ -292,6 +316,7 @@ export function coreRows(sn, cables, usage = cableUsage(sn, cables)) {
 const CLAUSE = t('IEC 81346-2 (W kablo); damar renkleri HD 308 S2, IEC 60445 Madde 6.2, IEC 60204-1 Madde 13.2.2');
 export const CODES = {
   NOTYPE: { code: 'KBL.TIPYOK', severity: 'warning', title: t('Kablonun damarları belirlenemedi (tip / katalog yok)'), fix: t('KABLOTIP özniteliğine "5G1,5" gibi tip yazın ya da DAMARLAR listesini girin'), fixCmd: 'KABLO' },
+  LENGTH: { code: 'KBL.UZUNLUK', severity: 'warning', title: t('Kablo uzunluğu okunamadı (listeye ve toplama katılmadı)'), fix: t('UZUNLUK özniteliğine metre değerini binlik ayırıcı kullanmadan yazın (ör. 1234,5)') },
   NOCABLE: { code: 'KBL.KABLOYOK', severity: 'error', title: t('Tel, tanımı olmayan bir kabloya atanmış'), fix: t('Kablo tanımını geri getirin ya da atamayı kaldırın'), fixCmd: 'KABLO' },
   NOCORE: { code: 'KBL.DAMARYOK', severity: 'error', title: t('Tel, kabloda olmayan bir damara atanmış'), fix: t('KABLO ile damarı yeniden atayın'), fixCmd: 'KABLO' },
   DOUBLE: { code: 'KBL.DAMARCIFT', severity: 'error', title: t('Bir damar birden çok bağlantıda (farklı sinyaller)'), fix: t('Damarları yeniden atayın (otomatik atama)'), fixCmd: 'KABLO' },
@@ -313,6 +338,7 @@ export function cableFindings(sn, cables, usage = cableUsage(sn, cables)) {
     if (k) { if (seen.has(k)) F(CODES.DUP, [cref(seen.get(k)), cref(c)], t('{cable}: iki kablo tanımı', { cable: c.full || c.dt }), k); else seen.set(k, c); }
     const u = usage.get(c);
     if (!c.cores.length) F(CODES.NOTYPE, [cref(c)], `${c.key}: damarlar belirlenemedi (tip "${c.type || ''}")`);
+    if (c.badLength) F(CODES.LENGTH, [cref(c)], t('{cable}: uzunluk "{text}" okunamadı ya da iki anlamlı', { cable: c.key, text: c.badLength }));
     if (!u.wires.length) { F(CODES.EMPTY, [cref(c)], t('{cable}: atanmış bağlantı yok', { cable: c.key })); continue; }
     for (const w of u.unknown) F(CODES.NOCORE, [wref(w), cref(c)], t('{cable}: "{core}" damarı yok (tel {wire})', { cable: c.key, core: w.data.core ?? '', wire: w.data.no || '' }), w.key);
     for (const [id, ws] of u.cores) {
@@ -360,7 +386,7 @@ export function cableDefEntity(x, y, spec, size, setAttr, layer = CABLE_LAYER) {
   setAttr(e, DT_TAG, spec.dt, { local: [0.55, 0.2], halign: 0, valign: 2, height: 0.18 });
   if (spec.type) setAttr(e, TYPE_TAG, spec.type, { local: [0.55, -0.05], halign: 0, valign: 2, height: 0.14 });
   if (spec.partId) setAttr(e, CAT_TAG, spec.partId, { hidden: true });
-  if (spec.length != null && spec.length !== '') setAttr(e, LEN_TAG, String(spec.length), { hidden: true });
+  if (spec.length != null && spec.length !== '') setAttr(e, LEN_TAG, typeof spec.length === 'number' ? lengthText(spec.length) : String(spec.length), { hidden: true });
   if (spec.from) setAttr(e, FROM_TAG, spec.from, { hidden: true });
   if (spec.to) setAttr(e, TO_TAG, spec.to, { hidden: true });
   if (spec.shield) setAttr(e, SHIELD_TAG, '1', { hidden: true });

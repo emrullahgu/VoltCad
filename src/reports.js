@@ -411,7 +411,7 @@ export const SOURCES = {
   },
   panels: {
     label: t('Pano cetvelleri'), rows: panelRows,
-    fields: [['panel', t('Pano')], ['no', t('Devre')], ['desc', t('Açıklama')], ['kind', t('Tür')], ['phase', t('Faz')], ['P', 'P (kW)'], ['I', 'I (A)'], ['protection', t('Koruma')], ['rcd', t('KAK')], ['cable', t('Kablo')], ['L', 'L (m)'], ['pct', '%e'], ['okIz', t('Iz denetimi')]],
+    fields: [['panel', t('Pano')], ['no', t('Devre')], ['desc', t('Açıklama')], ['kind', t('Tür')], ['phase', t('Faz')], ['P', 'P (kW)'], ['Pel', 'Pel (kW)'], ['I', 'I (A)'], ['protection', t('Koruma')], ['rcd', t('KAK')], ['cable', t('Kablo')], ['L', 'L (m)'], ['pct', '%e'], ['okIz', t('Iz denetimi')]],
   },
   revisions: {
     label: t('Revizyon listesi'), rows: revisionRows,

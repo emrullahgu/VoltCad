@@ -1,0 +1,6 @@
+{
+  "Kablo uzunluğu okunamadı ya da iki anlamlı: \"{text}\". Metre olarak, binlik ayırıcı kullanmadan yazın (ör. 1234,5 ya da 12,5).": "케이블 길이가 잘못되었거나 모호합니다: \"{text}\". 천 단위 구분 기호 없이 미터 단위로 입력하십시오(예: 1234.5 또는 12.5).",
+  "Kablo uzunluğu okunamadı (listeye ve toplama katılmadı)": "케이블 길이를 읽을 수 없습니다(목록과 합계에서 제외됨)",
+  "UZUNLUK özniteliğine metre değerini binlik ayırıcı kullanmadan yazın (ör. 1234,5)": "UZUNLUK 속성에 천 단위 구분 기호 없이 미터 단위 값을 입력하십시오(예: 1234.5)",
+  "{cable}: uzunluk \"{text}\" okunamadı ya da iki anlamlı": "{cable}: 길이 \"{text}\"이(가) 잘못되었거나 모호합니다"
+}
