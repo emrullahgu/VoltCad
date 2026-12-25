@@ -15,6 +15,7 @@ import {
   registerSysvar, getSysvar, getHost, registry,
 } from '../ext-api.js';
 import { bulgePts } from '../geometry.js';
+import * as SEL from '../selection.js';
 import { newId } from '../editor.js';
 import { voltcadXdata, entityXdataItems, dynamicIndex } from '../dxfcompat.js';
 import { TYPE_TR } from '../qprops.js';
@@ -263,11 +264,11 @@ registerCommand(['MASSPROP', 'KUTLEOZ', 'KÜTLEÖZ'], 'massprop');
 
 /**
  * Bölge komutunun sonucu seçili bırakılır (MASSPROP, TAŞI …) ama kullanıcının seçimi değildir: ardından çalışan FARK bütün
- * sonuçları "çıkarılacağı bölge" saymaz, AutoCAD gibi önce onları sorar. Kullanıcı seçimi değiştirirse ön seçimdir.
+ * sonuçları "çıkarılacağı bölge" saymaz, AutoCAD gibi önce onları sorar. Kullanıcı seçimi değiştirir ya da aynı nesneleri kendisi
+ * seçerse işaret düşer (selection.js dropAuto) ve ön seçimdir.
  */
-let autoSel = null;
-const markAuto = (ed) => { autoSel = { doc: ed.doc, ids: [...ed.sel] }; };
-const isAuto = (ed) => autoSel?.doc === ed.doc && autoSel.ids.length === ed.sel.size && autoSel.ids.every((id) => ed.sel.has(id));
+const markAuto = (ed) => { ed.autoSel = { doc: ed.doc, ids: [...ed.sel] }; };
+const isAuto = (ed) => SEL.sameAuto(ed);
 /** Seçimi baştan sorar (null: vazgeçildi) */
 async function reselect(ed, text) {
   ed.sel.clear(); ed.selectionChanged();

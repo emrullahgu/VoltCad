@@ -109,6 +109,7 @@ export function commitPick(ed, picked, { shift = false, pickadd = sv('PICKADD'),
     if (ed.pickWindow?.doc !== ed.doc) setPickWindow(ed, new Map());
     for (const id of ids) addArea(ed.pickWindow.boxes, id, area);
   }
+  dropAuto(ed, ids);
   ed.selectionChanged();
   done();
   return added;
@@ -391,6 +392,10 @@ const DROPS_PICKSET = new Set([
 ]);
 const dropsPickset = (name) => DROPS_PICKSET.has(name) || name.startsWith('gc:') || name.startsWith('symbol:');
 
+/** Komutun kendi bıraktığı seçim (ed.autoSel, ör. REGION sonucu) hâlâ aynen duruyor mu */
+export const sameAuto = (ed) => { const a = ed.autoSel; return !!a && a.doc === ed.doc && a.ids.length === ed.sel.size && a.ids.every((id) => ed.sel.has(id)); };
+/** Kullanıcı seçimin tamamını kendisi seçtiyse (ids) seçim artık onundur; birkaç sonuçtan birine tıklamak yetmez */
+const dropAuto = (ed, ids) => { if (ed.autoSel && ids.length && ids.length >= ed.sel.size) ed.autoSel = null; };
 export function clearSelection(ed) { if (ed.sel.size) { ed.sel.clear(); ed.selectionChanged(); } }
 
 /** Komut başladı: seçimi kullanıyorsa işaretle (şeffaf komut dış komutun işaretine dokunmaz) */

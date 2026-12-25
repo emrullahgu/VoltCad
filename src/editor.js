@@ -815,6 +815,7 @@ export class Editor {
   }
 
   selectionChanged() {
+    if (this.autoSel && !SEL.sameAuto(this)) this.autoSel = null; // komutun bıraktığı seçim değişti: artık kullanıcının seçimi
     SEL.prunePickWindow(this);
     GT.prune(this);
     this.app.onSelection?.();
