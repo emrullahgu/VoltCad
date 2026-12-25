@@ -1675,7 +1675,8 @@ const TOOLS = {
       make(p0, widthWorld) {
         const im = t.img;
         const k = widthWorld / im.w;
-        return { type: 'IMAGE', ...ed.newEntityProps(), _src: im.src, position: { x: p0[0], y: p0[1], z: 0 }, uPixel: { x: k, y: 0, z: 0 }, vPixel: { x: 0, y: k, z: 0 }, imageSize: { x: im.w, y: im.h }, _opacity: 0.6, _name: im.name };
+        if (!ed.doc.layers.has('ALTLIK')) { ed.doc.addLayer('ALTLIK', '#808080'); ed.app.onLayers?.(); }
+        return { type: 'IMAGE', ...ed.newEntityProps(), layer: 'ALTLIK', _src: im.src, position: { x: p0[0], y: p0[1], z: 0 }, uPixel: { x: k, y: 0, z: 0 }, vPixel: { x: 0, y: k, z: 0 }, imageSize: { x: im.w, y: im.h }, _opacity: 0.6, _name: im.name };
       },
       onPoint(p) {
         if (!t.pts.length) {
@@ -1685,7 +1686,8 @@ const TOOLS = {
           return;
         }
         const w = Math.hypot(p[0] - t.pts[0][0], p[1] - t.pts[0][1]);
-        if (w > 0) ed.doc.addEntities(i18n.t('Resim ekle'), [t.make(t.pts[0], w)]);
+        if (!(w > 0)) { ed.app.message(i18n.t('Değer sıfırdan büyük olmalı.'), true); return; }
+        ed.doc.addEntities(i18n.t('Resim ekle'), [t.make(t.pts[0], w)]);
         ed.finishTool(i18n.t('{name} eklendi — ölçek için SC (referans uzunluk) kullanabilirsiniz', { name: t.img.name }));
       },
       onValue(s) { const v = parseVal(s); if (t.pts.length && v > 0) { ed.doc.addEntities(i18n.t('Resim ekle'), [t.make(t.pts[0], v)]); ed.finishTool(i18n.t("{name} eklendi", { name: t.img.name })); return true; } return false; },
