@@ -426,12 +426,12 @@ export function ellipsePoly(c, major, ratio, props = {}) {
   for (let i = 0; i < n; i++) { const j = (i + 1) % n, B = biarc(P[i], T[i], P[j], T[j]); v.push({ x: P[i][0], y: P[i][1], bulge: B.b0 }, { x: B.j[0], y: B.j[1], bulge: B.b1 }); }
   return { type: 'LWPOLYLINE', ...props, flag: 1, constantWidth: 0, vertices: v };
 }
-/** x,y noktalarında üç noktadan daire: [cx, cy, r] | null */
+/** x,y noktalarında üç noktadan daire: [cx, cy, r] | null (doğrusal). Hesap a'ya göredir: harita koordinatının karesi basamak yitirir */
 export function circum(a, b, c) {
-  const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
-  if (Math.abs(d) < 1e-12) return null;
-  const a2 = a[0] ** 2 + a[1] ** 2, b2 = b[0] ** 2 + b[1] ** 2, c2 = c[0] ** 2 + c[1] ** 2;
-  const ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d;
-  const uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
-  return [ux, uy, Math.hypot(a[0] - ux, a[1] - uy)];
+  const bx = b[0] - a[0], by = b[1] - a[1], ex = c[0] - a[0], ey = c[1] - a[1], b2 = bx * bx + by * by, c2 = ex * ex + ey * ey;
+  const d = 2 * (bx * ey - by * ex);
+  // koordinatların yuvarlama payı içinde doğrusal
+  if (Math.abs(d) < Math.max(1e-12, 4 * Number.EPSILON * Math.max(Math.abs(a[0]), Math.abs(a[1])) * Math.sqrt(Math.max(b2, c2)))) return null;
+  const ux = (ey * b2 - by * c2) / d, uy = (bx * c2 - ex * b2) / d;
+  return [a[0] + ux, a[1] + uy, Math.hypot(ux, uy)];
 }
