@@ -49,10 +49,10 @@ export function buildPvSld(res, o = {}) {
     ents.push({ type: 'LINE', layer: SLD_LAYERS.wire, colorIndex: 256, startPoint: a, endPoint: b });
     counts.lines++; grow(a.x, a.y); grow(b.x, b.y);
   };
-  const tx = (x, y, s, h = th) => {
+  const tx = (x, y, s, h = th, right = false) => { // right: yazı bu noktada biter (sağa dayalı)
     const p = P(x, y);
-    ents.push({ type: 'TEXT', layer: SLD_LAYERS.text, colorIndex: 256, text: String(s), startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: h, rotation: 0, xScale: 1, halign: 0, valign: 0 });
-    counts.texts++; grow(p.x, p.y); grow(p.x + String(s).length * h * 0.6, p.y + h);
+    ents.push({ type: 'TEXT', layer: SLD_LAYERS.text, colorIndex: 256, text: String(s), startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: h, rotation: 0, xScale: 1, halign: right ? 2 : 0, valign: 0 });
+    counts.texts++; grow(p.x, p.y); grow(p.x + String(s).length * h * 0.6 * (right ? -1 : 1), p.y + h);
   };
   const lines = (x, y, arr) => arr.filter(Boolean).forEach((s, i) => tx(x, y - (i * th * 1.45) / u, s, th));
 
@@ -81,7 +81,7 @@ export function buildPvSld(res, o = {}) {
       const x = xb + j * colW;
         // string
       ins('string', x, Y.str);
-      lines(x + 0.75, Y.str + 0.25, [`${g.np} × string (${g.ns} × ${f(mod.Pmax_W, 0)} Wp)`, `Voc,maks ${f(g.vocMax, 0)} V · ISC MAX ${f(g.iscMax)} A`, groups.length > 1 || (inv.nMppt || 1) > 1 ? `MPPT ${g.mppt + 1}` : null]);
+      lines(x + 0.75, Y.str + 0.25, [`${g.np} × string (${g.ns} × ${f(mod.Pmax_W, 0)} Wp)`, `Voc,maks ${f(g.vocMax, 0)} V`, `ISC MAX ${f(g.iscMax)} A`, groups.length > 1 || (inv.nMppt || 1) > 1 ? `MPPT ${g.mppt + 1}` : null]);
       // string kablosu
       const sc = g.strCable;
       let y = Y.str - 0.5;
@@ -129,7 +129,7 @@ export function buildPvSld(res, o = {}) {
       ln(xInv, Y.brk - 0.7, xInv - 1.1, Y.brk - 0.7);
       ins('spd', xInv - 1.1, Y.brk - 1.2);
       ins('earth', xInv - 1.1, Y.brk - 2.1);
-      tx(xInv - 2.9, Y.brk - 1.1, tOut('AC SPD Tip {type}{v}', { type: cfg.ac?.spdInv?.type || '2', v: cfg.ac?.spdInv ? '' : tOut(' (öngörülmeli)') }), th);
+      tx(xInv - 1.4, Y.brk - 1.1, tOut('AC SPD Tip {type}{v}', { type: cfg.ac?.spdInv?.type || '2', v: cfg.ac?.spdInv ? '' : tOut(' (öngörülmeli)') }), th, true);
     }
     ln(xInv, Y.brk - 0.5, xInv, Y.bus);
   }
@@ -147,7 +147,7 @@ export function buildPvSld(res, o = {}) {
   ln(xMid, Y.main - 0.9, xMid - 1.1, Y.main - 0.9);
   ins('spd', xMid - 1.1, Y.main - 1.4);
   ins('earth', xMid - 1.1, Y.main - 2.3);
-  tx(xMid - 3.2, Y.main - 1.3, tOut('AC SPD Tip {type}{v}', { type: msp?.type || ac.spd?.reqType || '2', v: msp ? '' : tOut(' (öngörülmeli)') }), th);
+  tx(xMid - 1.4, Y.main - 1.3, tOut('AC SPD Tip {type}{v}', { type: msp?.type || ac.spd?.reqType || '2', v: msp ? '' : tOut(' (öngörülmeli)') }), th, true);
   ins('meter', xMid, Y.meter);
   lines(xMid + 0.45, Y.meter + 0.1, [tOut('Çift yönlü sayaç'), tOut('üretim / tüketim (mahsuplaşma)')]);
   if (hasTrafo) {
