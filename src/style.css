@@ -32,6 +32,7 @@ button { font: inherit; color: inherit; }
 .toggle.on { color: var(--on-primary); background: var(--active); border-color: var(--active-line); }
 .icon-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg3); cursor: pointer; font-weight: 700; flex: none; }
 .download-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 6px; background: var(--primary); color: var(--on-primary); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.download-btn[hidden] { display: none; } /* masaüstünde hiç görünmez; web'de main.js açar */
 .download-btn:hover { background: var(--primary-hover); }
 .menu { position: relative; }
 .menu-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 220px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.45); display: none; }
@@ -80,6 +81,8 @@ button { font: inherit; color: inherit; }
 .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--overlay); border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; max-width: calc(100% - 32px); opacity: 0; transition: opacity .2s; pointer-events: none; white-space: pre-wrap; }
 .toast.on { opacity: 1; }
 .toast.err { border-color: var(--danger); color: var(--toast-error); }
+.rec-notice { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 12px; max-width: min(760px, calc(100% - 32px)); padding: 8px 14px; background: var(--overlay); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; }
+.rec-notice.off { border-color: var(--danger); }
 
 /* Sağ panel */
 .panel { background: var(--bg2); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }

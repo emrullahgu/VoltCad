@@ -7,6 +7,7 @@
 //   createShxLoader({stores, register}) → {refresh(), available(), ensure(keys) → yüklenen adlar}
 // Yükleme yalnız GEREKEN yazı tipleri içindir (belge stilleri, FONTALT, eşleme hedefleri): büyük klasörler belleği doldurmaz.
 import { shxKey } from './registry.js';
+import { needStorage } from '../storageready.js';
 
 const MAX_BYTES = 16 << 20;
 const NAME_RE = /^[^\\/:*?"<>|\u0000-\u001f]{1,128}\.shx$/i;
@@ -27,12 +28,12 @@ export function memoryShxStore() {
 export function idbShxStore(idb = globalThis.indexedDB, dbName = 'voltcad-shx') {
   if (!idb) return null;
   let dbp = null;
-  const open = () => (dbp ||= new Promise((res, rej) => {
+  const open = () => (dbp ||= needStorage().then(() => new Promise((res, rej) => {
     const r = idb.open(dbName, 1);
     r.onupgradeneeded = () => { const db = r.result; if (!db.objectStoreNames.contains('fonts')) db.createObjectStore('fonts', { keyPath: 'key' }); };
     r.onsuccess = () => res(r.result);
     r.onerror = () => { dbp = null; rej(r.error); };
-  }));
+  })));
   const tx = async (mode, fn) => {
     const db = await open();
     return new Promise((res, rej) => {

@@ -14,6 +14,7 @@ import { recoveredName } from '../savesafe.js';
 import { createTabs } from '../tabs/manager.js';
 import { recordBytes } from '../bigjson.js';
 import { tabLabels, tabShortcut, shortcutLabels } from '../tabs/model.js';
+import { idbReady, storageState } from '../storageready.js';
 import { holdSession, orphanRecords, parseSession, PATHS_KEY, HANDLES } from '../tabs/session.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -266,6 +267,25 @@ function askRecover(rows) {
         h('button', { class: 'btn', type: 'button', onclick: done(null) }, t('Sonra sor')), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: done('open') }, t('Kurtar'))));
   });
 }
+/** Depo durumu: 'wait' deneniyor · 'off' bu oturumda açılamadı (kalıcı uyarı; yalnız kullanıcı kapatır) · 'ready' uyarı kalkar */
+function storageNotice(state) {
+  if (!HAS_DOM) return;
+  document.getElementById('recNotice')?.remove();
+  if (state === 'ready') return;
+  const { h } = host, off = state === 'off';
+  document.body.append(h('div', { id: 'recNotice', class: 'rec-notice' + (off ? ' off' : ''), role: off ? 'alert' : 'status' },
+    h('span', {}, off ? t('Kurtarma kayıtları açılamadı ve otomatik kurtarma bu oturumda kapalı. Önceki oturumdan kaydedilmemiş çiziminiz varsa silinmedi; programı kapatıp yeniden açınca kurtarılabilir. Bu oturumda çizimlerinizi sık sık kaydedin.')
+      : t('Kurtarma kayıtlarına henüz ulaşılamıyor, yeniden deneniyor. Kaydedilmemiş çiziminiz varsa birazdan sorulacak.')),
+    off ? h('button', { class: 'btn small', type: 'button', onclick: () => storageNotice('ready') }, t('Kapat')) : ''));
+}
+/** Depo açılana dek bekler; 1,5 sn'yi aşarsa kullanıcıya söylenir → açıldı mı */
+async function storageOpen() {
+  const slow = setTimeout(() => storageNotice('wait'), 1500);
+  const ok = await idbReady();
+  clearTimeout(slow);
+  storageNotice(ok ? 'ready' : 'off');
+  return ok;
+}
 /** Çöken süreç dosyaları birkaç saniye tutabilir: hemen yeniden açılışta depo ilk denemede açılmayabilir */
 async function readOrphans(idb, tries = 5, pause = 1500) {
   for (let i = 1; ; i++) {
@@ -276,7 +296,12 @@ async function readOrphans(idb, tries = 5, pause = 1500) {
   }
 }
 async function recover() {
-  const idb = host.tabCore.idb();
+  if (storageState() === 'wait') offerSession(); // dosya yolları depoya bağlı değil
+  if (await storageOpen()) await recoverAll(host.tabCore.idb()); // depo kapalıysa hiçbir kayda dokunulmaz
+  if (!restored && getSysvar('TABRESTORE', 0) && M.isBlank()) await restoreSession(false);
+  offerSession();
+}
+async function recoverAll(idb) {
   try {
     const rows = await readOrphans(idb);
     if (rows.length) {
@@ -296,8 +321,6 @@ async function recover() {
       }
     }
   } catch (err) { console.warn('Kurtarma', err); }
-  if (!restored && getSysvar('TABRESTORE', 0) && M.isBlank()) await restoreSession(false);
-  offerSession();
 }
 
 // ---------------------------------------------------------------- son oturum
@@ -346,7 +369,7 @@ export function init(H) {
   if (!H?.tabCore || !H.modelDoc?.on) return null; // görüntüleyici / testler: tek belge
   host = H;
   M = createTabs({
-    H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null,
+    H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null, storageOk: () => storageState() === 'ready',
     newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), thumb, commitEdits,
     changed: (why) => { paint(); if (why !== 'mark') persist(); },
   });
@@ -360,7 +383,7 @@ if (HAS_DOM) {
     if (!init(H)) return;
     last = desktop() ? parseSession(store?.getItem(PATHS_KEY)) : last;
     if (!desktop() && globalThis.indexedDB) setTimeout(() => H.tabCore.idb().get(HANDLES).then((l) => { if (!restored && Array.isArray(l)) { last = { files: l.filter((f) => f?.handle), active: null }; } }).catch(() => {}), 0); // main.js henüz çalışıyor: IDB sonra tanımlanır
-    holdSession(navigator.locks, M.sid);
+    idbReady().then((ok) => { if (ok) holdSession(navigator.locks, M.sid); }); // Web Locks da kota veritabanını açar: depo serbest kalmadan dokunulmaz (src/storageready.js)
     buildStrip();
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('pagehide', () => M.keepProject());
@@ -368,8 +391,10 @@ if (HAS_DOM) {
       if (ev?.kind === 'flush') M.flush().catch((err) => console.warn('Kurtarma kaydı', err));
       else if (ev?.kind === 'opening') toast(t('{name} okunuyor…', { name: String(ev.path).split(/[\\/]/).pop() }));
     });
-    setInterval(() => { try { M.tick(); } catch (err) { console.warn('Kurtarma kaydı', err); } }, 15000);
+    const every = (ms, fn) => setInterval(() => { try { fn(); } catch (err) { console.warn('Kurtarma kaydı', err); } }, ms);
+    every(1000, () => M.recTick()); // kurtarma kaydı: ne zaman yazılacağına src/tabs/manager.js karar verir
+    every(15000, () => M.keepProject());
     paint();
   });
 }
-export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, recover, readOrphans, restoreSession };
+export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, recover, storageNotice, readOrphans, restoreSession };

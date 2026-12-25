@@ -217,6 +217,18 @@ function focusWin() {
 const { createHangGuard, createErrorSink } = require('./hang.cjs');
 let hang = null, restarting = false;
 
+/** Kapanmakta olan önceki süreç profil kilitlerini tutuyorsa sayfa kısa bir süre bekletilir (pencere görünür); aksi hâlde yerel ayarlar bu oturumda boş gelirdi */
+let storageFree = false, localLoaded = false;
+const profileBusy = (local) => { try { return process.versions.electron ? profileGuard.storageBusy(fs, app.getPath('userData'), { local }) : false; } catch { return false; } };
+function loadWhenFree(w, left = 20) {
+  if (w !== win || !hasWin()) return;
+  if (!localLoaded && left && profileBusy(true)) { setTimeout(() => loadWhenFree(w, left - 1), 50); return; }
+  localLoaded = true;
+  w.loadURL('app://local/index.html')?.catch?.(() => {}); // hata 'did-fail-load'da ele alınır
+}
+// Oluşturucu IndexedDB'yi açmadan önce sorar. Bir kez serbest görüldükten sonra kilidi tutan bu süreçtir: artık bakılmaz
+ipcMain.handle('storage-free', () => (storageFree ||= !profileBusy(false)));
+
 function createWindow() {
   const screen = require('electron').screen, dataDir = app.getPath('userData'); // screen yalnız 'ready'den sonra kullanılabilir
   const place = winstate.placeWindow(winstate.read(fs, dataDir), winstate.displaysOf(screen));
@@ -242,7 +254,7 @@ function createWindow() {
     console.error('[pencere] sayfa yüklenemedi:', code, desc);
     if (failed++ < 3) setTimeout(() => { if (hasWin()) win.loadURL('app://local/index.html')?.catch?.(() => {}); }, 1000);
   });
-  win.loadURL('app://local/index.html')?.catch?.(() => {}); // hata yukarıda ele alınır
+  loadWhenFree(win);
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
   require('./crashguard.cjs').guardWindow({ win, dialog, t, // r6: pencere çöktü / yanıt vermiyor

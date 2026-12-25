@@ -33,7 +33,7 @@ Masaüstünde her kayıt (`save-file`) şöyle yapılır (`safeWrite`):
 ## SAVETIME ve .sv$ dosyaları
 - 15 saniyede bir denetlenir. Belge kirliyse ve son değişiklikten (ya da son otomatik kayıttan) bu yana `SAVETIME` dakika geçtiyse `.sv$` yazılır. Belge kaydedilince ya da yeni çizim açılınca o belgenin `.sv$` dosyası silinir.
 - Program normal kapanınca (çıkış) bu oturumun `.sv$` dosyaları silinir (AutoCAD gibi). Program çöker, donar ya da elektrik kesilirse dosyalar kalır.
-- Tarayıcıdaki **IndexedDB otomatik kurtarması** (`src/main.js`, dakikada bir, açılışta "Kurtarılabilir çizim bulundu" sorusu) değişmeden sürer; masaüstünde iki yöntem birlikte çalışır.
+- Tarayıcıdaki **IndexedDB otomatik kurtarması** (`src/tabs/manager.js`, 15 saniyede bir, açılışta "Kurtarılabilir çizim bulundu" sorusu) ayrıca sürer; masaüstünde iki yöntem birlikte çalışır.
 - Yanında `<…>.sv$.json` üst bilgisi durur: asıl dosya adı, asıl yol (varsa), zaman, boyut.
 
 ## Çizim Kurtarma Yöneticisi

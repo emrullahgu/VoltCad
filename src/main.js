@@ -75,6 +75,7 @@ import * as i18n from './i18n.js';
 import { shownCommand } from './cmdnames.js';
 import { createDropQueue } from './dropqueue.js';
 import { symText, blockText, stateText } from './symtext.js';
+import { needStorage, storageState } from './storageready.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 import { csvRow, csvCellQ } from './csvout.js';
 import { srcOut, todayIso } from './i18nout.js';
@@ -378,7 +379,7 @@ $('#toggleGroup').append(panelBtn);
 
 // İndirme düğmesi: masaüstü uygulamasında gizlenir
 if (desktop) $('#downloadBtn').remove();
-else $('#downloadBtn').href = DOWNLOAD_URL;
+else { $('#downloadBtn').href = DOWNLOAD_URL; $('#downloadBtn').hidden = false; }
 
 // ---------- Sol araç çubuğu ----------
 const TOOLBAR = [
@@ -1821,8 +1822,9 @@ let onSlChange = null;
 // ---------- Otomatik kurtarma (IndexedDB) ----------
 const IDB = {
   db: null,
-  open() {
-    if (this.db) return Promise.resolve(this.db);
+  async open() {
+    if (this.db) return this.db;
+    await needStorage(); // masaüstü: depo açılana dek beklenir, bu oturumda kapalıysa hata (src/storageready.js)
     return new Promise((res, rej) => {
       try {
         const r = indexedDB.open('voltcad', 1);
@@ -1832,7 +1834,7 @@ const IDB = {
       } catch (e) { rej(e); }
     });
   },
-  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite', { durability: 'strict' }); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onabort = tx.onabort = () => rej(tx.error); }); },
+  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite', { durability: 'strict' }); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); },
   async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
   async del(k) { const db = await this.open(); return new Promise((res) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = res; tx.onerror = res; }); },
 };
@@ -1897,6 +1899,7 @@ EXT.filePlatform?.attach?.({ openAny: (name, buffer) => openAny(name, buffer), d
 
 // ---------- AutoLISP ----------
 const lispLog = [];
+let vfsLoaded = Promise.resolve(true);
 function lispPrint(s) {
   lispLog.push(s);
   if (lispLog.length > 2000) lispLog.splice(0, 500);
@@ -1919,14 +1922,14 @@ const lispHost = {
   command: (args) => cmdEngine.run(args), lispCommand: (args) => cmdEngine.lispCommand(args), endCommand: () => cmdEngine.endCommand(), cancelCommand: () => cmdEngine.cancelCommand(),
   commandActive: () => cmdEngine.commandActive(), commandName: () => cmdEngine.commandName(),
   vfs: new Map(),
-  onVfsChange: () => { clearTimeout(lispHost._vt); lispHost._vt = setTimeout(async () => { try { await IDB.put('lisp-vfs', [...lispHost.vfs.entries()]); } catch { /* yok say */ } if (!$('#tab-lisp').classList.contains('hidden')) renderLisp(); }, 200); },
+  onVfsChange: () => { clearTimeout(lispHost._vt); lispHost._vt = setTimeout(() => { vfsLoaded.then((ok) => (ok ? IDB.put('lisp-vfs', [...lispHost.vfs.entries()]) : null)).catch(() => {}); if (!$('#tab-lisp').classList.contains('hidden')) renderLisp(); }, 200); },
   pickFile: async (accept) => {
     let f;
     if (desktop) { const r = await desktop.openFile(accept ? [{ name: accept, extensions: [accept.replace('.', '')] }] : undefined); if (!r) return null; f = { name: nfc(r.name), text: decodeText(r.data) }; }
     else { const x = await pickFile(accept || ''); if (!x) return null; f = { name: nfc(x.name), text: decodeText(await x.arrayBuffer()) }; }
     lispHost.vfs.set(f.name, f.text); lispHost.onVfsChange(); return f.name;
   },
-  loadSource: async (name) => { const lib = await getLispLib(); const f = lib.find((x) => nameKey(x.name) === nameKey(name) || nameKey(x.name) === nameKey(name + '.lsp')); return f?.code ?? null; },
+  loadSource: async (name) => { const lib = await getLispLib(true); const f = lib.find((x) => nameKey(x.name) === nameKey(name) || nameKey(x.name) === nameKey(name + '.lsp')); return f?.code ?? null; },
 };
 const lisp = new Lisp(lispHost);
 const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection, lisp, print: lispPrint, onCommand: (phase, name) => lispHost.onCommand?.(phase, name),
@@ -1977,7 +1980,7 @@ installDcl(lisp, {
   dclSource: async (n) => {
     const low = nameKey(n); // NFC + küçük harf (macOS NFD adları)
     for (const [k, v] of lispHost.vfs) if (nameKey(k) === low) return v;
-    const lib = await getLispLib();
+    const lib = await getLispLib(true);
     return lib.find((f) => nameKey(f.name) === low)?.code ?? null;
   },
   showDialog: (tree, c, run) => new Promise((resolve) => {
@@ -2077,7 +2080,8 @@ installDcl(lisp, {
   }),
 });
 
-async function getLispLib() { try { return (await IDB.get('lisp-lib')) || []; } catch { return []; } }
+/** peek: depo henüz açılmadıysa beklemez (kitaplık boş görünür); üzerine yazacak çağıran bekler */
+async function getLispLib(peek = false) { if (peek && storageState() === 'wait') return []; try { return (await IDB.get('lisp-lib')) || []; } catch { return []; } }
 async function setLispLib(lib) { try { await IDB.put('lisp-lib', lib); } catch { /* yok say */ } }
 const loadLispFile = (name, code, store = false) => holdTabs(evalLispFile(name, code, store));
 async function evalLispFile(name, code, store) {
@@ -2085,7 +2089,8 @@ async function evalLispFile(name, code, store) {
   try {
     const r = await lisp.evalString(code);
     lispPrint('\n' + t('{name} yüklendi.', { name }));
-    if (store) await setLispLib(libUpsert(await getLispLib(), name, code)); // Ü0 Y-3: yeni kayıt otomatik yüklemeye eklenmez (autoload:false)
+    const keep = async () => setLispLib(libUpsert(await getLispLib(), name, code));
+    if (store && storageState() === 'wait') keep(); else if (store) await keep(); // Ü0 Y-3: yeni kayıt otomatik yüklemeye eklenmez (autoload:false)
     toast(t('{name} yüklendi', { name }));
   } catch (err) { if (err.lispExit) return; lispPrint('\n; ' + t('{name}: hata: {msg}', { name, msg: err.message })); toast(`${name}: ${err.message}`, true); }
   if (!$('#tab-lisp').classList.contains('hidden')) renderLisp();
@@ -2138,9 +2143,10 @@ async function renderLisp() {
     h('button', { class: 'btn small', style: 'margin-top:4px', onclick: async () => { const n = await lispHost.pickFile(''); if (n) toast(t('{name} sanal klasöre eklendi', { name: n })); } }, t('Dosya ekle…')),
     h('p', { class: 'note' }, t('Desteklenenler: defun, setq, if/cond/while/repeat/foreach, lambda, mapcar, liste/dize/matematik fonksiyonları, command, entget/entmod/entmake/entdel, ssget ("X", "W", "C", filtre), getpoint/getreal/getint/getstring/getkword/entsel, getvar/setvar, tblsearch, wcmatch, vl-* yardımcıları. Dosya G/Ç yalnız bu sanal klasörde çalışır (yollar yok sayılır). DCL: dialog, row/column/boxed, edit_box, button, toggle, radio, popup_list, list_box, text, slider, ok_cancel; .dcl dosyalarını sanal klasöre ekleyin. Desteklenmeyen: vlax-*/ActiveX. LISP korumalı alanda çalışır; diske, ağa veya sisteme erişemez.')));
 }
-async function loadVfs() { try { const v = await IDB.get('lisp-vfs'); if (Array.isArray(v)) for (const [k, t] of v) lispHost.vfs.set(k, t); } catch { /* yok say */ } }
+/** Sanal klasör okundu mu; okunamadıysa ya da okunana dek üzerine yazılmaz. Beklerken eklenen dosya eskisini korur */
+async function loadVfs() { try { const v = await IDB.get('lisp-vfs'); if (Array.isArray(v)) for (const [k, t] of v) if (!lispHost.vfs.has(k)) lispHost.vfs.set(k, t); return true; } catch { return false; } }
 async function autoloadLisp() {
-  await loadVfs();
+  await (vfsLoaded = loadVfs());
   const lib = await getLispLib();
   for (const f of lib) if (f.autoload && await EXT.lispAutoloadAllowed(f.name, f.code)) await loadLispFile(f.name, f.code); // d2x/pluginhost: SECURELOAD güven sorusu
 }

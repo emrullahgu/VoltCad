@@ -57,11 +57,12 @@ let libTimer = 0;
 /** Kütüphane deposunu bağlar ve yükler (varsayılan IndexedDB; yoksa bellek) */
 export async function initLibrary(lib = null) {
   S.lib = lib || (typeof indexedDB !== 'undefined' ? idbLibrary() : memoryLibrary());
-  S.libUnread = false;
+  S.libUnread = true; // okunana dek (masaüstünde depo gecikebilir) üzerine yazılmaz
   try {
     const pkg = await S.lib.load();
     if (pkg) { S.loading = true; try { S.store.load('user', pkg, { replace: true }); } finally { S.loading = false; } }
-  } catch (err) { S.libUnread = true; console.warn('Katalog kütüphanesi okunamadı', err); } // okunamayan kütüphanenin üzerine yazılmaz
+    S.libUnread = false;
+  } catch (err) { console.warn('Katalog kütüphanesi okunamadı', err); } // okunamayan kütüphanenin üzerine yazılmaz
   rerender();
 }
 function saveLibrary() {

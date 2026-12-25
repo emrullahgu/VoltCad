@@ -71,6 +71,25 @@ function hasStorage(fsx, userData) {
   return STORAGE_DIRS.some((d) => { try { return fsx.statSync(path.join(userData, d)).isDirectory(); } catch { return false; } });
 }
 
+/**
+ * Depo dosyalarını başka bir süreç (kapanmakta olan önceki örnek, güvenlik yazılımı) tutuyor mu? Chromium depoya
+ * dokunmadan önce sorulur: kota veritabanı kilitliyken açılırsa Chromium IndexedDB'yi süreç boyunca kapatır.
+ * Yalnız açıp kapatır, hiçbir şey yazmaz; olmayan dosya serbest sayılır. local: yalnız Local Storage (sayfa yüklenmeden önce
+ * sorulur; sonra kilidi bu sürecin kendisi tutar).
+ */
+function storageBusy(fsx, userData, { local = false } = {}) {
+  const files = local ? [['Local Storage', 'leveldb', 'LOCK']] : [['WebStorage', 'QuotaManager'], ['WebStorage', 'QuotaManager-journal']];
+  if (!local) try { for (const n of fsx.readdirSync(path.join(userData, 'IndexedDB'))) if (/\.leveldb$/.test(n)) files.push(['IndexedDB', n, 'LOCK']); } catch { /* henüz yok */ }
+  for (const f of files) {
+    let h = null;
+    try {
+      h = fsx.openSync(path.join(userData, ...f), 'r+');
+      if (f[1] === 'QuotaManager') fsx.readSync(h, Buffer.alloc(512), 0, 512, 0x40000000); // SQLite kilit baytları: başka süreçte işlem açıksa okuma EBUSY verir
+    } catch (e) { if (e && /^(EBUSY|EPERM|EACCES)$/.test(e.code)) return true; } finally { if (h != null) { try { fsx.closeSync(h); } catch { /* yok say */ } } }
+  }
+  return false;
+}
+
 /** Klasör boyutu (bayt); limit aşılınca erken durur (limit+1 döner). Okunamayan girdiler atlanır. */
 function dirSize(fsx, dir, limit = Infinity) {
   let total = 0;
@@ -215,6 +234,6 @@ function runBackup(fsx, d, { now = new Date(), log = console } = {}) {
 
 module.exports = {
   MARKER, SCHEMA, BACKUP_DIR, BACKUP_KEEP, BACKUP_MAX_BYTES, STORAGE_DIRS,
-  major, runningInfo, readMarker, compare, siblingPath, hasStorage, dirSize, stamp, pruneBackups, backupStorage, writeMarker,
+  major, runningInfo, readMarker, compare, siblingPath, hasStorage, storageBusy, dirSize, stamp, pruneBackups, backupStorage, writeMarker,
   decide, newerProfileDialog, prepare, runBackup,
 };

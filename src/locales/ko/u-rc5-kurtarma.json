@@ -1,0 +1,4 @@
+{
+  "Kurtarma kayıtları açılamadı ve otomatik kurtarma bu oturumda kapalı. Önceki oturumdan kaydedilmemiş çiziminiz varsa silinmedi; programı kapatıp yeniden açınca kurtarılabilir. Bu oturumda çizimlerinizi sık sık kaydedin.": "복구 기록을 열 수 없어 이 세션에서는 자동 복구가 꺼져 있습니다. 이전 세션의 저장되지 않은 도면은 삭제되지 않았으며, 프로그램을 종료했다가 다시 시작하면 복구할 수 있을 수도 있습니다. 이 세션에서는 도면을 자주 저장하세요.",
+  "Kurtarma kayıtlarına henüz ulaşılamıyor, yeniden deneniyor. Kaydedilmemiş çiziminiz varsa birazdan sorulacak.": "아직 복구 기록에 접근할 수 없어 다시 시도하는 중입니다. 저장되지 않은 도면이 있으면 곧 묻습니다."
+}
