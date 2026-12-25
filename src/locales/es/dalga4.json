@@ -3271,7 +3271,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "No se ha indicado la curva de disparo: no se pudo verificar la desconexión automática",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "IΔn (mA) del dispositivo diferencial residual ausente o no válida",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "Reactancia x′ o sección del conductor PE no válida — no se pudo verificar",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "se desconoce el límite superior de disparo instantáneo de la curva (solo B, C, D, Z)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "se desconoce el límite superior de disparo instantáneo de la curva (solo B, C, D, K, Z)",
   "reaktans x′ ya da PE kesiti geçersiz": "reactancia x′ o sección del conductor PE no válida",
   "reaktans x′ geçersiz": "reactancia x′ no válida",
   "PE kesiti geçersiz": "sección del conductor PE no válida",

@@ -68,7 +68,7 @@ function randomPanel(r, i) {
 }
 
 // sonradan eklenen satır kuralları (girdi, kablo adı, numara, dengesizlik, boy, kst kabulü) eski kopyada yok
-const NEW_KINDS = new Set(['data', 'cable', 'dup', 'cumUnb', 'len', 'miss', 'kst']);
+const NEW_KINDS = new Set(['data', 'cable', 'dup', 'cumUnb', 'len', 'miss', 'kst', 'loopCmin', 'curveTyp']);
 const oldIssues = (pn, row) => rowIssues(pn, row).filter((x) => !NEW_KINDS.has(x.kind)).map(({ unk, ...x }) => x); // unk: "kontrol edilemedi" işareti sonradan eklendi
 
 test('panel.js rowIssues bağdaştırıcısı eski çıktıyla birebir aynı (rastgele 240 pano + fikstür projesi)', () => {

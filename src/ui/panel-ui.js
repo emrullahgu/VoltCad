@@ -3,8 +3,8 @@
 import { getHost } from '../ext-api.js';
 import { unitToMeter } from '../calc.js';
 import { GROUP_MODES } from '../ampacity.js';
-import { MAIN_CURVE, sysText, mainDeviceSel, newPanel, exampleCircuits, panelStatus, rowStatus, rowStatusText, isBadIssue, computeProject, balancePhases, panelCsv, sizeCircuits, cableName, METHODS, KINDS, SUPPLY, VD_DEFAULTS, X_DEFAULT, RCD_TYPES, rowIssues, rcdLabel, kindOf } from '../panel.js';
-import { levelText, tccSvg, rowDeviceSel, rowDeviceText, isMccbMain } from '../selectivity.js';
+import { MAIN_CURVE, sysText, mainSelDevice, newPanel, exampleCircuits, panelStatus, rowStatus, rowStatusText, isBadIssue, computeProject, balancePhases, panelCsv, sizeCircuits, cableName, METHODS, KINDS, SUPPLY, VD_DEFAULTS, X_DEFAULT, RCD_TYPES, rowIssues, rcdLabel, kindOf } from '../panel.js';
+import { levelText, tccSvg, rowSelDevice, selDeviceText, rowDeviceText, isMccbMain } from '../selectivity.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { syncPanel, collectCircuits, lightestPhase, getAttr } from '../electrical.js';
 import { scheduleDrift, drawingCircuits, driftFor, driftHead, driftLines, driftNote } from '../autocircuit.js';
@@ -93,10 +93,13 @@ export function sourceDialog() {
   }).then(() => { dlg.classList.remove('wide'); setTimeout(panelDialog, 0); });
 }
 
+/** Açma eğrisi seçenekleri: katalogdan ya da veri tablosundan gelen K / Z (veya tanınmayan) değer de listede kalır, sessizce B görünmez */
+const curveOpts = (cur) => ['B', 'C', 'D', ...(cur && !['B', 'C', 'D'].includes(cur) ? [cur] : [])];
+
 export function tccDialog(pn, r, row) {
-  const up = mainDeviceSel(pn, r.main), dn = rowDeviceSel(row);
+  const up = mainSelDevice(pn, r.main), dn = rowSelDevice(row);
   const dark = document.documentElement.dataset.theme !== 'light';
-  const svg = tccSvg([{ dev: up, label: tOut('Ana şalter {dev}', { dev: up.kind === 'MCCB' ? 'MCCB ' + up.In + ' A' : up.curve + up.In }), color: '#58a6ff' }, { dev: dn, label: `${row.no} ${rowDeviceText(row)}`, color: '#f78166' }], { Ik: r.Ik ?? row.sel?.Ik ?? null, dark });
+  const svg = tccSvg([{ dev: up, label: tOut('Ana şalter {dev}', { dev: selDeviceText(up, true) }), color: '#58a6ff' }, { dev: dn, label: `${row.no} ${dn.parametric ? selDeviceText(dn, true) : rowDeviceText(row)}`, color: '#f78166' }], { Ik: r.Ik ?? row.sel?.Ik ?? null, dark });
   const dlg = $('#dlg'); dlg.classList.add('wide');
   openDlg((f, resolve, close) => {
     const box = h('div', { style: 'overflow:auto' }); box.innerHTML = svg;
@@ -205,7 +208,7 @@ export function panelDialog({ focusPick = false } = {}) {
         body.append(h('tr', {},
           h('td', {}, txt(c, 'no', 36)), h('td', {}, txt(c, 'desc', 150)), h('td', {}, kSel), h('td', {}, (() => { const s = selc(c, 'phase', ['L1', 'L2', 'L3', '3F']); s.addEventListener('change', () => { cableFromS(c); rows(); }); return s; })()),
           h('td', {}, num(c, 'P', 62)), h('td', { style: 'white-space:nowrap' }, etaIn, kstIn), h('td', {}, num(c, 'cos', 52, '0.01')), h('td', {}, num(c, 'L', 56)),
-          h('td', {}, sIn), h('td', {}, cableIn(c, 110, rowsAgain)), h('td', { style: 'white-space:nowrap' }, selc(c, 'curve', ['B', 'C', 'D'], 46), iiIn), h('td', {}, inSel),
+          h('td', {}, sIn), h('td', {}, cableIn(c, 110, rowsAgain)), h('td', { style: 'white-space:nowrap' }, selc(c, 'curve', curveOpts(c.curve), 46), iiIn), h('td', {}, inSel),
           h('td', { style: 'white-space:nowrap' }, h('input', { type: 'checkbox', checked: !!c.rcd, onchange: (e) => { c.rcd = e.target.checked; if (c.rcd) { c.rcdIdn = +c.rcdIdn || 30; c.rcdType = c.rcdType || 'A'; } rows(); } }), idnSel, typSel),
           h('td', {}, mSel), h('td', {}, h('input', { type: 'number', step: 'any', value: c.Iz ? String(c.Iz) : '', placeholder: t('tablo'), title: t("Düzeltilmiş Iz' (A) — üretici tablosu, Al iletken veya 60 °C kauçuk (H05RN/H07RN) kablo için zorunlu. Boş: IEC tablosu"), style: 'width:54px', oninput: (e) => { c.Iz = e.target.value === '' ? '' : +e.target.value; refresh(); } })), Icell, eCell, cumCell, zCell, lCell, sCell,
           h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Çizimden kablo güzergâhını seç: uzunluk L alanına yazılır, güzergâha etiket eklenir'), onclick: () => { resolve(null); close(); C.pickRoute(i); } }, '⌖'),
@@ -351,9 +354,9 @@ export function panelDialog({ focusPick = false } = {}) {
       h('label', { title: t('Devre kesicilerin anma kısa devre kesme kapasitesi (IEC 60898-1 Icn / IEC 60947-2 Icu)') }, 'Icn kA', num(pn, 'Icn', 44, '0.5')),
       h('label', { title: t('Panoya kadar faz-PE döngü empedansı (ölçüm veya hesap). Boş: tali panoda üst panodan türetilir (Ze üst + kablo döngü empedansı); kök panoda kaynak/trafo tanımlıysa IEC 60909 faz-PE döngüsünden (Dyn, Z(0)T = Z(1)T) türetilir') }, 'Ze Ω', zeIn = num(pn, 'Ze', 60, '0.01')),
       h('label', { title: t('Pano girişindeki ana / yangın KAK (4P). Boş: yok') }, t('Ana KAK mA / tip'), h('span', { class: 'row', style: 'gap:2px' }, (() => { const sl = h('select', { style: 'width:62px', onchange: (e) => { pn.mainRcd = e.target.value === '' ? '' : +e.target.value; refresh(); } }, h('option', { value: '', selected: !(+pn.mainRcd > 0) }, t('yok'))); for (const v of [30, 100, 300, 500]) sl.append(h('option', { value: String(v), selected: +pn.mainRcd === v }, String(v))); return sl; })(), selc(pn, 'mainRcdType', RCD_TYPES, 44, 'A'))),
-      h('label', { title: t('Ana şalter tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2); altında MCB (IEC 60898-1) veya MCCB seçilir') }, t('Ana şalter'), selc(pn, 'mainKind', ['MCB', 'MCCB'], 64)), h('label', {}, tc('açma', 'Eğri'), selc(pn, 'mainCurve', ['B', 'C', 'D'], 44, MAIN_CURVE)),
-      h('label', { title: t('Boş/0: talep akımından otomatik') }, 'In A', num(pn, 'mainIn', 54, '1')), h('label', { title: t('MCCB ani açma ayarı (A), ±%20 tolerans kabul edilir') }, 'Ii A', num(pn, 'mainIi', 60, '1')),
-      h('label', { title: t('Bu panoyu besleyen, üst panodaki çıkış koruması (seçicilik için). Boş: ana şalter anma akımı') }, t('Besleme koruması'), selc(pn.feeder, 'curve', ['B', 'C', 'D'], 44, MAIN_CURVE)), h('label', {}, 'In A', num(pn.feeder, 'In', 54, '1')),
+      h('label', { title: t('Ana şalter tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2); altında MCB (IEC 60898-1) veya MCCB seçilir') }, t('Ana şalter'), selc(pn, 'mainKind', ['MCB', 'MCCB'], 64)), h('label', {}, tc('açma', 'Eğri'), selc(pn, 'mainCurve', curveOpts(pn.mainCurve), 44, MAIN_CURVE)),
+      h('label', { title: t('Boş/0: talep akımından otomatik') }, 'In A', num(pn, 'mainIn', 54, '1')), h('label', { title: t('MCCB ani açma ayarı (A), ±%20 tolerans kabul edilir') }, 'Ii A', (() => { const s = num(pn, 'mainIi', 60, '1'); s.addEventListener('input', () => { delete pn.mainIix; refresh(); }); return s; })()),
+      h('label', { title: t('Bu panoyu besleyen, üst panodaki çıkış koruması (seçicilik için). Boş: ana şalter anma akımı') }, t('Besleme koruması'), selc(pn.feeder, 'curve', curveOpts(pn.feeder.curve), 44, MAIN_CURVE)), h('label', {}, 'In A', num(pn.feeder, 'In', 54, '1')),
       h('label', { title: t('Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)') }, t('Tip'), selc(pn.feeder, 'devKind', ['MCB', 'MCCB'], 64)), h('label', { title: t('Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir') }, 'Ii A', num(pn.feeder, 'Ii', 60, '1')),
       h('label', {}, t('Besleme kablosu'), feedCable), h('label', {}, 'L (m)', num(pn.feeder, 'L', 60)), h('label', {}, 'S (mm²)', feedS), h('label', { title: t('Paralel kablo sayısı') }, 'n', feedN), h('label', { title: t("Düzeltilmiş Iz' (A) — üretici tablosu, Al iletken veya 60 °C kauçuk (H05RN/H07RN) kablo için zorunlu. Boş: IEC tablosu") }, t('Iz elle'), num(pn.feeder, 'Iz', 54)), h('label', { title: t('Besleme kablosunun PE (koruma) iletkeni kesiti; boş: faz kesitine eşit') }, 'S_PE', feedPe));
     const table = h('table', { class: 'count-table panel-table' },

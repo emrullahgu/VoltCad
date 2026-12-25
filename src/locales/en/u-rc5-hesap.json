@@ -28,6 +28,6 @@
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Instantaneous trip setting Ii (A) of the moulded-case circuit breaker (IEC 60947-2, above 125 A), ±20% tolerance; blank: 10·In assumed",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Feeder protection type: above 125 A it is always a moulded-case circuit breaker (IEC 60947-2)",
   "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}": "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}",
-  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: upper limit of instantaneous tripping of the circuit breaker (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); above 125 A moulded-case circuit breaker, 1.2·Ii (IEC 60947-2, 20% tolerance; 10·In if Ii is not entered).",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: upper limit of instantaneous tripping of the circuit breaker (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, typical manufacturer values); above 125 A moulded-case circuit breaker, 1.2·Ii (IEC 60947-2, 20% tolerance; 10·In if Ii is not entered).",
   "Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA": "Breaking capacity: from Ze, Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA"
 }

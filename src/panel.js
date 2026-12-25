@@ -1,8 +1,10 @@
 // Pano hesap cetveli ve tek hat şeması üretimi
 import { markDiagram } from './diagsym.js';
 import { voltageDrop, minSection } from './calc.js';
-import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, groupModesOut } from './ampacity.js';
-import { selectivity, band, MAG, isMccbRow, isMccbMain, rowIi, rowDevice, rowDeviceSel, rowDeviceLow, rowDeviceText } from './selectivity.js';
+import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, MAGNETIC, groupModesOut } from './ampacity.js';
+import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice } from './selectivity.js';
+export { mainOwnDevice };
+import { iiLowX } from './tcc/devices.js';
 import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
 import { panelTopology } from './netgraph.js';
@@ -145,8 +147,6 @@ export function panelNet() { try { return panelNetFn?.() || null; } catch { retu
 /** Yedek devre (yük beklenmez): c.spare ya da açıklaması yalnız "Yedek", "Yedek 3", "Yedek devre" olan yüksüz satır */
 export const isSpare = (c) => !c.virtual && !(+c.P > 0) && (c.spare === true || /^\s*(yedek|spare)(\s+(devre|circuit))?(\s*\d+)?\s*$/i.test(String(c.desc || '')) || isSpareText(c.desc));
 
-/** Ani açma üst sınırı bilinen eğriler (Z ≤ 5·In, B gibi alınır). K eğrisinin üst sınırı üreticiye bağlıdır: B sayılmaz, denetlenmez */
-const LOOP_CURVE = { B: 1, C: 1, D: 1, Z: 1 };
 /** Satırın / beslemenin yalıtımı ve sıcak iletken payı (döngü empedansı) */
 const hotOf = (f) => hotFactor(f?.ins || insulationOf(f?.cable));
 /** Besleme / devre kablosunun kesit, boy, PE ve reaktans girdisi empedans hesabına uygun mu */
@@ -177,7 +177,7 @@ function rowLoop(pn, c, In, np) {
   if (U0 == null) return { loop: null, miss: 'U' };
   const mccb = isMccbRow({ ...c, InUsed: In });
   if (mccb && given(c.Ii) && rowIi({ ...c, InUsed: In }) == null) return { loop: null, miss: 'II' };
-  if (!mccb && c.curve !== undefined && !(c.curve in LOOP_CURVE)) return { loop: null, miss: 'CURVE' };
+  if (!mccb && c.curve !== undefined && !Object.hasOwn(MAGNETIC, c.curve) /* üst sınırı bilinmeyen eğri B sayılmaz */) return { loop: null, miss: 'CURVE' };
   const L = posOf(c.L);
   const bw = feederBuswayZ(c, { loop: true }); // bara kanalı: döngü direnci k·S = 2,4·L/R eşdeğeriyle
   if (!(bw?.R > 0) && posOf(c.S) == null) return { loop: null, miss: 'S' };
@@ -409,9 +409,9 @@ export function computeProject(list, src = null) {
     const v = rp.rows.find((x) => x.virtual && x.no === '→' + p.name);
     if (v) sameFeederIz(p, rc, v);
     if (!v?.InUsed || !rc.main) continue;
-    const up = rowDeviceSel(v, 'C');
-    rc.mainSel = selAt(up, mainDeviceSel(p, rc.main), panelIk(rc.ik3Auto ? { ...p, Ik3: rc.Ik3 } : p, rc.Ze), panelIkLow(p, rc.Ze));
-    rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: rowDeviceText(v, 'C') });
+    const up = rowSelDevice(feederRow(v, p), 'C');
+    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), panelIk(rc.ik3Auto ? { ...p, Ik3: rc.Ik3 } : p, rc.Ze), panelIkLow(p, rc.Ze));
+    rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: up.parametric ? selDeviceText(up) : rowDeviceText(v, 'C') });
   }
   return memo;
 }
@@ -426,12 +426,16 @@ function sameFeederIz(p, rc, v) {
   }
 }
 
+/** Tali pano çıkışının satırı, besleme kaydının katalog ve TCC alanlarıyla (metraj satırlarında iki kez sayılmasın diye cetvel satırına yazılmaz) */
+export const feederRow = (v, pn) => ({ ...v, catalogId: pn.feeder?.catalogId, tcc: pn.feeder?.tcc });
+/** Seçicilik görünümlerinin (PANO, BOYUTLANDIR, TCC, ARIZASIM) ortak ana şalter cihazı: katalog kaydı, yoksa mainDeviceSel */
+export const mainSelDevice = (pn, In, catalog = null) => mainOwnDevice(pn, In, catalog) || mainDeviceSel(pn, In);
 /** Ana şalter cihaz tanımı */
-export const mainDevice = (pn, In) => (isMccbMain(pn, In) ? { kind: 'MCCB', In, Ii: +pn.mainIi || (+pn.mainIix > 0 ? +pn.mainIix : 10) * In } : { kind: 'MCB', curve: pn.mainCurve || MAIN_CURVE, In });
-/** Üst cihaz olarak seçicilik: türü MCB seçili kalmış 125 A üstü şalterde Ii girilmemişse güvenli taraf (rowDeviceLow ile aynı kural) */
-export const mainDeviceLow = (pn, In) => { const d = mainDevice(pn, In); return d.kind === 'MCB' || pn.mainKind === 'MCCB' || +pn.mainIi > 0 || +pn.mainIix > 0 ? d : { ...d, Ii: (Math.min((MAG[pn.mainCurve || MAIN_CURVE] || MAG.B)[0], 8) / 0.8) * In }; };
+export const mainDevice = (pn, In) => (isMccbMain(pn, In) ? { kind: 'MCCB', In, Ii: mainIiOf(pn, In) ?? 10 * In } : { kind: 'MCB', curve: pn.mainCurve || MAIN_CURVE, In });
+/** Üst cihaz olarak seçicilik: kompakt şalterde (elle seçilmiş ya da 125 A üstü) Ii girilmemişse güvenli taraf (rowDeviceLow ile aynı kural) */
+export const mainDeviceLow = (pn, In) => { const d = mainDevice(pn, In); return d.kind === 'MCB' || mainIiOf(pn, In) != null ? d : { ...d, Ii: iiLowX(pn.mainCurve || MAIN_CURVE) * In }; };
 /** Seçicilik görünümlerinin ortak ana şalter cihazı (rowDeviceSel ile aynı kural): Ii girilmemişse IiLo…Ii kabul aralığıyla */
-export const mainDeviceSel = (pn, In) => { const d = mainDevice(pn, In); return d.kind === 'MCB' || +pn.mainIi > 0 || +pn.mainIix > 0 ? d : { ...d, IiLo: mainDeviceLow(pn, In).Ii }; };
+export const mainDeviceSel = (pn, In) => { const d = mainDevice(pn, In); return d.kind === 'MCB' || mainIiOf(pn, In) != null ? d : { ...d, IiLo: mainDeviceLow(pn, In).Ii }; };
 /** Yalnız Ze'den bulunan Ik1 = U0/Ze (A): en büyük kısa devre akımının alt sınırıdır; "uygun" kanıtı olamaz, yalnız uygunsuzluğu gösterir */
 export const panelIkLow = (pn, Ze) => (Ze != null && +Ze > 0 ? (pn.U1 || 230) / +Ze : null);
 /** Pano baralarındaki en büyük kısa devre akımı (A): Ik3 biliniyorsa o ile U0/Ze'nin büyüğü; Ik3 bilinmiyorsa null (panelIkLow yalnız alt sınır) */
@@ -441,17 +445,20 @@ export function panelIk(pn, Ze) {
 /** Panonun Ik'siyle seçicilik; Ik3 bilinmiyorsa "tam" denmez, alt sınır Is'yi aşıyorsa kısmi olduğu kesindir */
 function selAt(up, dn, Ik, low) {
   const s = selectivity(up, dn, Ik);
-  return Ik == null && low > s.Is && s.level === 'kısmi?' ? { ...s, level: 'kısmi', Ik: low, ikLow: true } : s;
+  return Ik == null && low > s.Is && s.level === 'kısmi?' && s.reason !== 'Ik' ? { ...s, level: 'kısmi', Ik: low, ikLow: true } : s;
 }
 /** Her devre için ana şaltere göre seçicilik */
 function applySelectivity(pn, res) {
   const Z = pn.ZeIk ?? pn.Ze, Ze = Z === '' || Z == null ? null : +Z;
   res.IkLow = panelIkLow(pn, Ze);
   if (!res.main) return;
-  const up = mainDeviceSel(pn, res.main);
+  const up = mainSelDevice(pn, res.main);
   const Ik = panelIk(pn, Ze);
   res.Ik = Ik;
-  for (const r of res.rows) if (r.InUsed) r.sel = selAt(up, rowDeviceSel(r), Ik, res.IkLow);
+  for (const r of res.rows) if (r.InUsed) {
+    const dn = rowSelDevice(r), s = selAt(up, dn, Ik, res.IkLow);
+    r.sel = up.parametric || dn.parametric ? { ...s, devs: [up, dn] } : s; // kendi kaydı kullanılan cihaz metinde adıyla yazılır
+  }
 }
 
 /** Iz′ neden hesaplanamadı (t: arayüz çevirmeni, raporda tOut) */

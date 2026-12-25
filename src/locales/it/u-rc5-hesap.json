@@ -28,6 +28,6 @@
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Regolazione di intervento istantaneo Ii (A) dell'interruttore scatolato (IEC 60947-2, oltre 125 A), tolleranza ±20%; vuoto: assunto 10·In",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Tipo di protezione della linea: oltre 125 A è sempre un interruttore scatolato (IEC 60947-2)",
   "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}": "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}",
-  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: limite superiore di intervento istantaneo dell'interruttore automatico (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); oltre 125 A interruttore scatolato, 1,2·Ii (IEC 60947-2, tolleranza 20%; 10·In se Ii non è inserita).",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: limite superiore di intervento istantaneo dell'interruttore automatico (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, valori tipici del costruttore); oltre 125 A interruttore scatolato, 1,2·Ii (IEC 60947-2, tolleranza 20%; 10·In se Ii non è inserita).",
   "Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA": "Potere di interruzione: da Ze, Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA"
 }

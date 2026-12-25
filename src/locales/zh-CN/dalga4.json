@@ -3085,7 +3085,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "未输入脱扣曲线: 无法校验自动切断电源条件",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "剩余电流动作保护器 IΔn (mA) 缺失或无效",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "电抗 x′ 或 PE 导体截面积无效 — 无法校验",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "该曲线的瞬时脱扣电流上限未知 (仅支持 B, C, D, Z)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "该曲线的瞬时脱扣电流上限未知 (仅支持 B, C, D, K, Z)",
   "reaktans x′ ya da PE kesiti geçersiz": "电抗 x′ 或 PE 导体截面积无效",
   "reaktans x′ geçersiz": "电抗 x′ 无效",
   "PE kesiti geçersiz": "PE 导体截面积无效",

@@ -3364,7 +3364,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "Nie podano charakterystyki wyzwalania: nie można było sprawdzić warunku samoczynnego wyłączenia zasilania",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "Nie podano wartości IΔn (mA) wyłącznika różnicowoprądowego lub jest ona nieprawidłowa",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "Nieprawidłowa reaktancja x′ lub nieprawidłowy przekrój przewodu PE — nie można zweryfikować",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "nieznana górna granica prądu wyzwalania bezzwłocznego dla tej charakterystyki (tylko B, C, D, Z)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "nieznana górna granica prądu wyzwalania bezzwłocznego dla tej charakterystyki (tylko B, C, D, K, Z)",
   "reaktans x′ ya da PE kesiti geçersiz": "nieprawidłowa reaktancja x′ lub nieprawidłowy przekrój przewodu PE",
   "reaktans x′ geçersiz": "nieprawidłowa reaktancja x′",
   "PE kesiti geçersiz": "nieprawidłowy przekrój przewodu PE",

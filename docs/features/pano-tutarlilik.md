@@ -42,6 +42,11 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Yalnız yedek devresi olan pano (P = 0, açıklama "Yedek"), hat boyu girilmiş olsa da "tümü sağlanıyor" sonucunu almaz: pencere, CSV ve rapor denetimin yapılmadığını yazar; TESISATDENETIM bu satırları denetlenen satır saymaz. Yedek devrenin kendi satırında sonuç "—"dir; eksik ya da uygunsuz değeri varsa o yazılır.
 - Cetvel çizimle uyumsuzsa CSV'nin devre satırlarında da "Uygun" yazılmaz, "Kontrol edilemedi" yazılır; uygunsuz satır uygunsuz kalır.
 - Kompakt şalterde Ii girilmemişse 10·In kabul edilir. Bu kabul PANO sonucunda, CSV'de, çizilen cetvelde ve BOYUTLANDIR'ın 3. ölçütünde ilgili devrelerle yazılır.
+- Seçicilikte üst cihaz olan kompakt şalterin Ii değeri girilmemişse en düşük ayar (C eğrisi alanında 6,25·In, −%20 ile 5·In) esas alınır. Tipi elle MCCB seçilen ana şalter için de geçerlidir. Kabul, tam ve kısmi seçicilik metninde yazılır.
+- Seçicilik PANO, BOYUTLANDIR, TCC ve ARIZASIM'de aynı cihazla değerlendirilir: satırın TCC eğrisi, yoksa katalog kaydı, yoksa pano alanları. Panoya girilen Ii kaydın ayarının yerine geçer. Kayıt uygulandıktan sonra tür ya da eğri değiştirilirse kayıt kullanılmaz, pano alanları geçerlidir. PANO, kaydı kullanılan cihazı metinde adıyla yazar.
+- Elektronik açma birimi (ETU) kaydında tek değeri olmayan ayar (`tr`, `Isd`, `tsd`, `Ii`) için en olumsuz uç alınır: üst cihazda en küçük, alt cihazda en büyük değer. Kayıtta hiç yazılmamışsa ön ayar adımlarının uçları kullanılır; `null` yazılan bölge kapalıdır. Kabul edilen aralık seçicilik metninde yazılır; TCC penceresinde ayar girilince kabul biter.
+- Otomatik kesmedeki Ia, eğri ve Ii alanlarından alınır; satırın katalog kaydı ve TCC eğrisi bu ölçütte PANO'da kullanılmaz.
+- K ve Z eğrisinde ani açma üst sınırı (14·In ve 3·In) tipik üretici değeridir; satırda `PNL.CURVETYP` uyarısı verilir.
 - BOYUTLANDIR otomatik kesmede panonun Ze değerinden küçük bir empedans kullanmaz; kaynak verisi de Ze de yoksa "denetlenemedi" yazar (ayrıntı: [dimension](dimension.md)).
 - Panoya girilen Ze ağdan hesaplanan değerden %5'ten fazla küçükse PANO da otomatik kesmede hesaplanan (büyük) değeri kullanır ve uyuşmazlığı yazar (`PNL.ZENET`). Tali panolar kullanılan değerden türetilir. IT sistemde karşılaştırma yapılmaz. ARIZASIM Ik1 min'de aynı kuralı uygular. Kesme kapasitesi ve seçicilik ise en büyük akımla, yani girilen küçük Ze ile (U0/Ze) denetlenir. Panonun Ik1 min değeri (rapor, TCC) büyük empedanstan bulunur.
 
@@ -73,6 +78,6 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 ## Sınırlar
 
 - Pano cetvelindeki Ik3 zinciri motor katkısını içermez. Cetvel, motorların en büyük katkısını (Σ c·kst·IrM) ayrıca yazar; kesme kapasitesi bu katkıyla aşılabiliyorsa `PNL.ICNMOT` uyarısı verilir. Kesin değer KISADEVRE'dedir.
-- Pano cetvelindeki Zs·Ia ≤ U0 ölçütü cmin kullanmaz; boyutlandırma cmin·U0 kullanır ve daha sıkıdır.
+- Pano cetvelindeki Zs·Ia ≤ U0 ölçütü cmin kullanmaz; boyutlandırma cmin·U0 kullanır ve daha sıkıdır. Sonuç bu iki sınırın arasına düşerse PANO `PNL.LOOPCMIN` uyarısıyla, BOYUTLANDIR 3. ölçütün satırında öbür yöntemin farklı sonuç verdiğini yazar.
 - Ze, üst panonun Ze değeri ile kablo döngü empedansının büyüklükleri toplanarak bulunur (güvenli taraf).
 - %e hesabı 20 °C iletkenlik (Cu 56, Al 35) ile yapılır; işletme sıcaklığında düşüm daha büyüktür. YUKAKISI sıcak iletkenle çözdüğü için senaryolarda 1,1–1,25 kat değer verir; sınıra yakın hatta onu esas alın.

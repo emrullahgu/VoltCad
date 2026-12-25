@@ -4,7 +4,7 @@
 // Hesap çekirdeği: src/tcc/*.js (DOM'suz, tests/tcc*.test.js). Ayrıntı: docs/features/tcc.md
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
-  MODELS, SETTING_LABEL, newTccDevice, tripModel, stepsOf, applySetting, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
+  MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, tripModel, stepsOf, applySetting, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
 } from '../tcc/devices.js';
 import { snap } from '../tcc/envelope.js';
 import { K_TABLE, INS_KEYS, ikFromPanelResult } from '../tcc/overlays.js';
@@ -13,8 +13,8 @@ import { applySuggestion, pairText } from '../tcc/coord.js';
 import { tccChartSvg, chartMapping, dragValues, tccPdf, tccEntities, colorOf } from '../tcc/chart.js';
 import { DEFAULT_STUDY, normalizeStudy, exampleStudy, runStudy, newOverlay } from '../tcc/study.js';
 import { drawChartPdf, PALETTE } from '../mvprot.js';
-import { computeProject, mainDeviceSel } from '../panel.js';
-import { isMccbRow, rowDeviceSel, rowDeviceText } from '../selectivity.js';
+import { computeProject, mainSelDevice } from '../panel.js';
+import { rowSelDevice, rowDeviceText } from '../selectivity.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
@@ -71,8 +71,10 @@ function settingRow(dev, key, onChange, { offable = false } = {}) {
   const { h } = getHost();
   const s = dev.device.settings, steps = stepsOf(dev, key), dis = dev.locked;
   const on = s[key] != null;
-  const val = h('input', { type: 'number', step: 'any', value: fv(s[key]), disabled: dis || !on, 'data-set': key, style: 'width:80px;flex:0 0 auto',
-    onchange: (e) => { applySetting(dev, key, e.target.value === '' ? null : +e.target.value); onChange(true); } });
+  // girilmemiş ayar: kutu boştur, kabul silik yazılır — aynı değer de yazılıp onaylanabilsin (değişmeyen kutu "change" olayı vermez)
+  const as = assumedOf(dev, key), asText = as && `${as[0] === as[1] ? '' : `${fv(as[0])}…`}${fv(as[1])} ${t('(kabul)')}`;
+  const val = h('input', { type: 'number', step: 'any', value: as ? '' : fv(s[key]), ...(as ? { placeholder: asText, title: key !== 'Ii' ? asText : t('Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir', { kabul: asText }) } : {}), disabled: dis || !on, 'data-set': key, style: 'width:80px;flex:0 0 auto',
+    onchange: (e) => { if (!(as && e.target.value === '')) applySetting(dev, key, e.target.value === '' ? null : +e.target.value); onChange(true); } });
   const parts = [val];
   if (steps.length > 1) {
     const idx = on ? steps.indexOf(snap(+s[key], steps)) : 0;
@@ -231,7 +233,7 @@ function panelPicker(st, onChange) {
   const takeMain = () => {
     const pn = list.find((p) => p.name === pSel.value);
     if (!pn || !res?.main) { H.toast(t('Ana şalter akımı hesaplanamadı'), true); return; }
-    const d = tccFromLegacy(mainDeviceSel(pn, res.main));
+    const d = tccFromLegacy(mainSelDevice(pn, res.main));
     d.name = tOut('{name} ana şalter', { name: pn.name });
     st.devices.push(d); onChange(true);
   };
@@ -239,7 +241,8 @@ function panelPicker(st, onChange) {
     const rows = (res?.rows || []).filter((r) => r.InUsed && !r.virtual);
     const r = rows[+rSel.value];
     if (!r) return;
-    const d = isMccbRow(r) ? tccFromLegacy(rowDeviceSel(r)) : newTccDevice('MCB-60898', { In: r.InUsed, curve: r.curve || 'B' });
+    const d = tccFromLegacy(rowSelDevice(r));
+    d.id = newId(); // satırın kendi TCC kaydı iki kez eklenebilir
     d.name = `${pSel.value} / ${r.no} ${rowDeviceText(r)}`;
     st.devices.push(d); onChange(true);
   };

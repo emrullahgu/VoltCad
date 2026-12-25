@@ -88,7 +88,7 @@ test('ısıl dayanım kartı ve asistan: t < 0,1 s denetlenemez; k kesite göre 
 });
 
 test('yalnız Ze: U0/Ze en büyük kısa devre akımı değildir — uygun kanıtı olmaz, uygunsuzluğu gösterebilir', () => {
-  const kur = (Ze, o = {}, c = {}) => { const p = pano({ Ze, mainIn: 160, mainKind: 'MCCB', ...o }, [devre({ In: 16, curve: 'B', ...c })]); return { p, r: computeProject([p]).get('TP-1') }; };
+  const kur = (Ze, o = {}, c = {}) => { const p = pano({ Ze, mainIn: 160, mainKind: 'MCCB', mainIi: 1600, ...o }, [devre({ In: 16, curve: 'B', ...c })]); return { p, r: computeProject([p]).get('TP-1') }; };
   // seçicilik: Ik = 230/0,2 = 1150 A ≤ Is = 1280 A → eskiden "tam"
   const a = kur(0.2);
   assert.equal(a.r.Ik, null); yakin(a.r.IkLow, 1150); assert.equal(a.r.rows[0].sel.level, 'kısmi?');

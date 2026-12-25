@@ -28,6 +28,6 @@
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "ضبط الفصل اللحظي Ii (A) لقاطع الدارة بغلاف مقولب (IEC 60947-2، فوق 125 A)، تفاوت ±20%؛ فارغ: يُفترض 10·In",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "نوع حماية المغذي: فوق 125 A يكون دائمًا قاطع دارة بغلاف مقولب (IEC 60947-2)",
   "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}": "c: PVC ~70 °C {a}، XLPE/EPR 90 °C {b}",
-  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: الحد الأعلى للفصل اللحظي لقاطع الدارة (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1)؛ فوق 125 A قاطع دارة بغلاف مقولب، 1.2·Ii (IEC 60947-2، تفاوت 20%؛ 10·In إذا لم يُدخل Ii).",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: الحد الأعلى للفصل اللحظي لقاطع الدارة (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1؛ K: 14·In, Z: 3·In، قيم نموذجية للشركة المصنعة)؛ فوق 125 A قاطع دارة بغلاف مقولب، 1.2·Ii (IEC 60947-2، تفاوت 20%؛ 10·In إذا لم يُدخل Ii).",
   "Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA": "سعة القطع: من Ze ينتج Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA"
 }

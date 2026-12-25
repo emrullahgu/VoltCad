@@ -189,6 +189,8 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 | `PNL.VDSUM` | error | kaynaktan Σ%e > sınır | IEC 60364-5-52 525 |
 | `PNL.LOOP` | error | Zs·Ia > U0 (MCB ile otomatik kesme yok, KAK da yok) | IEC 60364-4-41 411.4.4 |
 | `PNL.LOOPRCD` | warning | MCB ile sağlanmıyor, KAK ile sağlanıyor (yalnız TN-S) | IEC 60364-4-41 411.4.5 |
+| `PNL.LOOPCMIN` | warning | Zs·Ia ≤ U0, ama cmin·U0'dan büyük: BOYUTLANDIR farklı sonuç verebilir | IEC 60364-4-41 411.4.4 |
+| `PNL.CURVETYP` | warning | K / Z eğrisi: ani açma sınırı tipik üretici değeri | IEC 60898-1 |
 | `PNL.RCD` / `PNL.RCD30` | error | priz devresinde KAK yok / IΔn > 30 mA | IEC 60364-4-41 411.3.3 |
 | `PNL.MOTOR` | error | ani açmama sınırı < 1,2·Ist | IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In); 125 A üstünde kompakt şalter: 0,8·Ii (IEC 60947-2) |
 | `PNL.ETA` | warning | motor verimi girilmedi (η kabul) | — |

@@ -3271,7 +3271,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "Curva de disparo não informada: não foi possível verificar o seccionamento automático",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "IΔn (mA) do dispositivo DR ausente ou inválida",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "Reatância x′ ou seção do condutor PE inválida — verificação não realizada",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "limite superior de disparo instantâneo da curva desconhecido (apenas B, C, D, Z)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "limite superior de disparo instantâneo da curva desconhecido (apenas B, C, D, K, Z)",
   "reaktans x′ ya da PE kesiti geçersiz": "reatância x′ ou seção do condutor PE inválida",
   "reaktans x′ geçersiz": "reatância x′ inválida",
   "PE kesiti geçersiz": "seção do condutor PE inválida",

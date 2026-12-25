@@ -4,7 +4,8 @@ import { PdfDoc } from './pdfdoc.js';
 import { known, computeProject, rowStatus, rowStatusText, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
 import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.js';
-import { levelTextOut as levelText, rowDeviceText, isMccbMain } from './selectivity.js';
+import { levelTextOut as levelText, rowDeviceText, isMccbMain, mainIiOf, mainOwnDevice, selDeviceText, catalogRecord } from './selectivity.js';
+import { assumedIi } from './tcc/devices.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine, protectionErrors } from './rules/report.js';
 import { cableShown } from './cabletext.js';
@@ -133,7 +134,9 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const envText = isBuried(p.method)
       ? tOut('toprak {t} °C', { t: f(p.groundTemp ?? 20, 0) }) + (+p.ksoil > 0 ? `, kρ ${f(p.ksoil, 2)}` : '') + (+p.kgBuried > 0 ? `, kg ${f(p.kgBuried, 2)}` : '')
       : `${f(p.ambient ?? 30, 0)} °C`;
-    const mainText = (isMccbMain(p, r.main) ? `MCCB ${r.main ?? '?'} A, Ii = ${+p.mainIi > 0 || r.main > 0 ? f(+p.mainIi || (+p.mainIix > 0 ? +p.mainIix : 10) * r.main, 0) : '?'} A${r.main > 0 && !(+p.mainIi > 0) && !(+p.mainIix > 0) ? ' ' + tOut('(girilmedi: 10·In kabul)') : ''}` : `MCB ${p.mainCurve || 'C'}${r.main ?? '?'} A`)
+    const mainIi = mainIiOf(p, r.main, catalogRecord(p.mainCatalogId));
+    const mainOwn = mainIi == null && isMccbMain(p, r.main) ? mainOwnDevice(p, r.main) : null; // kaydın ayarı 10·In kabulü değilse cihaz kendi ayarlarıyla yazılır
+    const mainText = (mainOwn && assumedIi(mainOwn)?.[1] !== 10 ? selDeviceText(mainOwn, true) : isMccbMain(p, r.main) ? `MCCB ${r.main ?? '?'} A, Ii = ${+p.mainIi > 0 || r.main > 0 ? f(mainIi ?? 10 * r.main, 0) : '?'} A${r.main > 0 && mainIi == null ? ' ' + tOut('(girilmedi: 10·In kabul)') : ''}` : `MCB ${p.mainCurve || 'C'}${r.main ?? '?'} A`)
       + (mainRcdLabel(p) ? ' + ' + tOut('KAK {rcd}', { rcd: mainRcdLabel(p) }) : '')
       + (r.mainSel ? '; ' + tOut('{up} ile {sel}', { up: toOut(r.mainSelUp), sel: levelText(r.mainSel) }) : '');
     const zeText = r.Ze != null

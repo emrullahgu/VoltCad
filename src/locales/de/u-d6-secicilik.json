@@ -8,5 +8,18 @@
   "Seçici olmayan çiftler": "Nicht selektive Paare",
   "Kısmen seçici çiftler": "Teilselektive Paare",
   "Seçiciliği değerlendirilemeyen çiftler": "Paare mit nicht bewertbarer Selektivität",
-  "Tam seçici, ama kabuller doğrulanacak": "Vollselektiv, aber Annahmen sind zu bestätigen"
+  "Tam seçici, ama kabuller doğrulanacak": "Vollselektiv, aber Annahmen sind zu bestätigen",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Ii-Einstellung nicht eingegeben: {kabul}. Geben Sie die tatsächliche Einstellung des Schalters ein; sie darf dem angenommenen Wert entsprechen",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (Kennlinie {curve}: typische Hersteller-Obergrenze {m}·In, mit Herstellerdaten bestätigen)",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "Nahe am Grenzwert: ohne cmin gilt Zs·Ia = {v1} V ≤ U0 = {u0} V — das Verfahren von PANO (ohne cmin) zeigt die automatische Abschaltung als \"erfüllt\" an",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "Mit BOYUTLANDIR prüfen; Leitung verkürzen oder PE- / Außenleiterquerschnitt vergrößern",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "Automatische Abschaltung nahe am Grenzwert: Zs·Ia = {v1} V ≤ U0 = {u0} V, aber größer als cmin·U0 = {v2} V — BOYUTLANDIR prüft mit cmin und kann für diesen Stromkreis ein anderes Ergebnis (nicht erfüllt) liefern",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "Grenzen der unverzögerten Auslösung anhand der Herstellerdaten bestätigen",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "Kennlinie {curve} ist in IEC 60898-1 nicht definiert: die Obergrenze der unverzögerten Auslösung {m}·In ist ein typischer Herstellerwert, mit Herstellerdaten bestätigen",
+  " — katalog / TCC kaydıyla: {list}": " — mit Katalog- / TCC-Datensatz: {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}: Bereich der unverzögerten Auslösung ist ein typischer Herstellerwert",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Bereich der unverzögerten Auslösung ist ein typischer Herstellerwert ({curve}: {m1}…{m2}·In); übrige Punkte nach IEC 60898-1 Abschnitt 8.6.1",
+  "tipik aralık": "typischer Bereich",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; für die Selektivität als vorgeschaltetes Gerät mindestens {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "Einstellungen von {dev} nicht eingegeben, ungünstigste Werte angenommen ({list})"
 }

@@ -8,5 +8,18 @@
   "Seçici olmayan çiftler": "Pary nieselektywne",
   "Kısmen seçici çiftler": "Pary częściowo selektywne",
   "Seçiciliği değerlendirilemeyen çiftler": "Pary, których selektywności nie można ocenić",
-  "Tam seçici, ama kabuller doğrulanacak": "Selektywność całkowita, ale założenia wymagają potwierdzenia"
+  "Tam seçici, ama kabuller doğrulanacak": "Selektywność całkowita, ale założenia wymagają potwierdzenia",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Nie wprowadzono nastawy Ii: {kabul}. Wpisz rzeczywistą nastawę wyłącznika; może być równa wartości przyjętej",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (charakterystyka {curve}: typowa górna granica producenta {m}·In, potwierdź danymi producenta)",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "Blisko granicy: bez cmin Zs·Ia = {v1} V ≤ U0 = {u0} V — metoda PANO (bez cmin) pokazuje samoczynne wyłączenie jako \"zgodne\"",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "Sprawdź w BOYUTLANDIR; skróć linię lub zwiększ przekrój PE / fazy",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "Samoczynne wyłączenie blisko granicy: Zs·Ia = {v1} V ≤ U0 = {u0} V, ale przekracza cmin·U0 = {v2} V — BOYUTLANDIR, który sprawdza z cmin, może dać dla tego obwodu inny wynik (niezgodne)",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "Potwierdź granice wyzwalania bezzwłocznego danymi producenta",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "Charakterystyka {curve} nie jest zdefiniowana w IEC 60898-1: górna granica wyzwalania bezzwłocznego {m}·In to typowa wartość producenta, potwierdź jego danymi",
+  " — katalog / TCC kaydıyla: {list}": " — według rekordu katalogu / TCC: {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}: zakres wyzwalania bezzwłocznego to typowa wartość producenta",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Zakres wyzwalania bezzwłocznego to typowa wartość producenta ({curve}: {m1}…{m2}·In); pozostałe punkty wg IEC 60898-1 p. 8.6.1",
+  "tipik aralık": "typowy zakres",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; dla selektywności jako aparat nadrzędny co najmniej {a} A",
+  "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "nie wprowadzono nastaw {dev}, przyjęto wartości najmniej korzystne ({list})"
 }

@@ -28,6 +28,6 @@
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Уставка мгновенного срабатывания Ii (А) выключателя в литом корпусе (IEC 60947-2, свыше 125 А), допуск ±20 %; пусто: принимается 10·In",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Тип защиты питающей линии: свыше 125 А — всегда выключатель в литом корпусе (IEC 60947-2)",
   "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}": "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}",
-  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: верхний предел мгновенного срабатывания автоматического выключателя (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); свыше 125 А — выключатель в литом корпусе, 1,2·Ii (IEC 60947-2, допуск 20 %; 10·In, если Ii не введено).",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: верхний предел мгновенного срабатывания автоматического выключателя (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, типовые значения производителя); свыше 125 А — выключатель в литом корпусе, 1,2·Ii (IEC 60947-2, допуск 20 %; 10·In, если Ii не введено).",
   "Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA": "Отключающая способность: из Ze следует Ik ≥ U0/Ze = {ik} кА > Icn {icn} кА"
 }

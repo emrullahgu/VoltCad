@@ -3550,7 +3550,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "لم يُدخَل منحنى الفصل: تعذّر التحقق من الفصل التلقائي",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "قيمة IΔn (mA) لجهاز التيار المتبقي مفقودة أو غير صالحة",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "المفاعلة x′ أو مساحة مقطع موصل PE غير صالحة — تعذّر التحقق",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "الحد الأعلى للفصل اللحظي لهذا المنحنى غير معروف (B, C, D, Z فقط)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "الحد الأعلى للفصل اللحظي لهذا المنحنى غير معروف (B, C, D, K, Z فقط)",
   "reaktans x′ ya da PE kesiti geçersiz": "المفاعلة x′ أو مساحة مقطع موصل PE غير صالحة",
   "reaktans x′ geçersiz": "المفاعلة x′ غير صالحة",
   "PE kesiti geçersiz": "مساحة مقطع موصل PE غير صالحة",

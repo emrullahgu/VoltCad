@@ -104,7 +104,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "Trip curve not entered: automatic disconnection could not be checked",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "RCD IΔn (mA) missing or invalid",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "Reactance x′ or PE cross-section invalid — could not be checked",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "the upper instantaneous trip limit of this curve is unknown (B, C, D, Z only)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "the upper instantaneous trip limit of this curve is unknown (B, C, D, K, Z only)",
   "reaktans x′ ya da PE kesiti geçersiz": "reactance x′ or PE cross-section invalid",
   "reaktans x′ geçersiz": "reactance x′ invalid",
   "PE kesiti geçersiz": "PE cross-section invalid"

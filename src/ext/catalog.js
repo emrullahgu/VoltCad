@@ -22,6 +22,7 @@ import {
   idbLibrary, memoryLibrary, makePackage, rangeText, poleLossOf,
 } from '../catalog.js';
 import { readCatalogFile, readXlsx, mapRows, guessMapping, catalogCsv, TARGET_FIELDS } from '../catalog-import.js';
+import { setDeviceCatalog } from '../selectivity.js';
 import { t, tc, numLocale, tOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 
@@ -105,6 +106,7 @@ S.store.onChange((layer) => {
 
 /** Kimlikten kayıt (proje > kullanıcı > jenerik) */
 export function lookup(id) { syncProjectLayer(); return S.store.get(id); }
+setDeviceCatalog(lookup); // pano cetveli, BOYUTLANDIR, TCC ve ARIZASIM seçicilikte aynı kaydı kullanır
 
 // ---------------- kayıtlar ----------------
 registerCommand(['CATALOG', 'KATALOG'], 'catalog');
