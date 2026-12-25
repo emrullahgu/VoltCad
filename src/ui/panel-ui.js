@@ -93,7 +93,7 @@ export function tccDialog(pn, r, row) {
   openDlg((f, resolve, close) => {
     const box = h('div', { style: 'overflow:auto' }); box.innerHTML = svg;
     f.append(h('h2', {}, t('Zaman–akım: {name} ana şalter ↔ devre {no} ({desc})', { name: pn.name, no: row.no, desc: row.desc || '' })), box,
-      h('p', {}, (row.sel.overload ? t('{level}. Aşırı yük bölgesinde bantlar ayrık (1,45·In alt ≤ 1,13·In üst).', { level: levelText(row.sel) }) : t('{level}. Aşırı yük bölgesinde bantlar örtüşüyor.', { level: levelText(row.sel) }))),
+      h('p', {}, (row.sel.reason === 'gecikmeli' ? levelText(row.sel) : row.sel.overload ? t('{level}. Aşırı yük bölgesinde bantlar ayrık (1,45·In alt ≤ 1,13·In üst).', { level: levelText(row.sel) }) : t('{level}. Aşırı yük bölgesinde bantlar örtüşüyor.', { level: levelText(row.sel) }))),
       h('p', { class: 'note' }, t('Bantlar IEC 60898-1 / 60947-2 standart noktalarından oluşturulmuştur: düz çizgi en geç açma, kesikli çizgi en erken açma sınırı; noktalar arası log-log doğrusal birleştirilmiştir. Gerçek eğriler üreticiye özgüdür; kısmi seçicilikte Is üzerindeki akımlar için üretici seçicilik tablosu esas alınmalıdır.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => C.saveBlob(`TCC_${pn.name}_${row.no}.svg`, svg, 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }]) }, t('SVG kaydet')), h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   }).then(() => { dlg.classList.remove('wide'); setTimeout(panelDialog, 0); });

@@ -5,7 +5,7 @@
 // Standart metni ve tabloları GÖMÜLMEZ. Aşağıdaki bağıntılar elektromanyetik kuvvet ve kiriş teorisinden yeniden türetilmiştir;
 // madde numaraları yalnız başvuru içindir. Katsayı tablolarının (Tablo 3 α/β/γ, Şekil 4 Vσ/Vr/VF eğrileri) yerine:
 //   - α (mesnet tepki payı) ve γ (doğal frekans katsayısı) kiriş teorisinden hesaplanır (kendi türetmemiz, aşağıda),
-//   - β (eğilme momenti oranı) "elastik" (güvenli taraf) ya da "plastik göçme" esasına göre kiriş teorisinden verilir,
+//   - β (eğilme momenti oranı) "elastik" (eğilme gerilmesi için güvenli taraf) ya da "plastik göçme" esasına göre verilir; mesnet kuvveti sınırında hep plastik,
 //   - Vσ, VF tek serbestlik dereceli (SDOF) dinamik modelin sayısal çözümünden bulunur (program hesabı).
 // Kullanıcı lisanslı standarttaki değerleri elle girebilir (alpha/beta/gamma/Vsigma/VF alanları) — elle değer her zaman önceliklidir.
 //
@@ -17,7 +17,7 @@
 // (rectForceX). am = 1/Fx; Fx = birim akım çarpımı ve birim boy başına kuvvet katsayısı [1/m]. İnce iletken sınırında am → a.
 // Gerilmeler:
 //   Ana iletken:  σm = Vσ·Vr·β·Fm·l/(8·Z)                                            (IEC 60865-1 eş. 6; plan formülünde l eksikti)
-//   Alt iletken:  σs = Vσs·Vrs·Fs·ls/(c·Zs)  c = 16 (plastik göçme, standarttaki değer) ya da 12 (elastik, güvenli taraf)
+//   Alt iletken:  σs = Vσs·Vrs·Fs·ls/(c·Zs)  c = 16 (plastik göçme, standarttaki değer) ya da 12 (elastik, gerilme için güvenli taraf)
 //   Toplam:       σtot = σm + σs ≤ q·Rp0,2   ve   σs ≤ Rp0,2                             (IEC 60865-1 eş. 8–10)
 //   q (plastiklik katsayısı) = Zplastik / Zelastik: dikdörtgen 1,5; dolu daire 16/(3π) ≈ 1,70; boru 16D(D³−d³)/(3π(D⁴−d⁴)).
 // Mesnet kuvveti:    Fd = VF·Vr·α·Fm                                                   (IEC 60865-1 eş. 11)
@@ -298,7 +298,7 @@ function dynamicResponseRaw({ fc, f = 50, kappa = 1.8, phases = 3, Tk = 0.1, zet
 
 /**
  * Mesnet kuvveti çarpanı VF·Vr için plastik sınır (iletken akarsa mesnede aktarılan kuvvet sınırlanır):
- *   σtot ≥ 0,8·R′p0,2 → 1 ; 0,8·R′p0,2 > σtot ≥ 0,8·R′p0,2/2,7 → 0,8·R′p0,2/σtot ; daha küçük → 2,7.
+ *   σ ≥ 0,8·R′p0,2 → 1 ; 0,8·R′p0,2 > σ ≥ 0,8·R′p0,2/2,7 → 0,8·R′p0,2/σ ; daha küçük → 2,7. σ plastik esasla (σF) verilmelidir.
  * Program uygulamasıdır; lisanslı standarttaki tabloyla doğrulayın (elle VF girilebilir).
  */
 export function vfBound(sigmaTot, Rp02max) {
@@ -442,8 +442,11 @@ export function busbarForces(p0 = {}) {
   const limMain = q * M.Rp02;
   const okMain = sigmaTot <= limMain + 1e-9;
   const okSub = L.n > 1 ? sigmaS <= M.Rp02 + 1e-9 : null;
-  // mesnet kuvvetleri
-  const bound = vfBound(sigmaTot, M.Rp02max);
+  // mesnet kuvvetleri: plastik sınır ayrı gerilmeyle (plastik β, alt iletkende 16). Büyük tutulan (elastik) gerilme sınırı ve
+  // mesnet kuvvetini küçültürdü; bu yüzden seçili esas yalnız eğilme gerilmesi denetiminde kullanılır.
+  const betaF = pos(p.beta, sup.betaPl);
+  const sigmaF = ((Vsigma * Vr * betaF * Fm * l) / (8 * S.Z) + (L.n > 1 ? (Vsigmas * Vr * Fs * lsU) / (16 * S.Zs) : 0)) / 1e6;
+  const bound = vfBound(sigmaF, M.Rp02max);
   let VFVr = p.method === 'dynamic' ? Math.min(bound, VFdyn * Vr) : bound;
   if (pos(p.VF)) VFVr = +p.VF * Vr;
   const alphaA = pos(p.alpha, sup.alphaA), alphaB = sup.alphaB;
@@ -460,7 +463,7 @@ export function busbarForces(p0 = {}) {
   if (M0.typical && !pos(p.Rp02)) warnings.push(t('Rp0,2 = {v} N/mm² tipik değerdir — bara malzeme sertifikasındaki değeri girin', { v: fmt(M.Rp02, 0) }));
   if (p.method === 'dynamic' && dyn && !dyn.quasiStatic && dyn.ratio > 0.5 && dyn.ratio < 3) warnings.push(t('fc/f = {r}: rezonans bölgesine yakın (f ve 2f) — mesnet aralığını değiştirmeyi düşünün', { r: fmt(dyn.ratio, 2) }));
   if (p.method === 'dynamic') warnings.push(t('Vσ ve VF tek serbestlik dereceli modelin sayısal çözümüdür (program hesabı); lisanslı standarttaki eğri değerleri elle girilebilir'));
-  if (!pos(p.beta) && !pos(p.gamma)) warnings.push(t('β ve γ kiriş teorisinden ({basis}) alındı; standart Tablo 3 değerleri elle girilebilir', { basis: p.basis === 'plastic' ? t('plastik göçme') : t('elastik, güvenli taraf') }));
+  if (!pos(p.beta) && !pos(p.gamma)) warnings.push(t('β ve γ kiriş teorisinden ({basis}) alındı; standart Tablo 3 değerleri elle girilebilir', { basis: p.basis === 'plastic' ? t('plastik göçme') : t('elastik; yalnız eğilme gerilmesi için güvenli taraf') }));
   if (L.n > 1 && p.stiff === 'full') warnings.push(t('Tam bileşik kesit (rijit bağlantı) seçildi — Z yalnız gerçekten rijit bağlantı parçalarıyla geçerlidir'));
   const steps = [
     { sym: 'am', formula: t('etkin aralık (dikdörtgen kesit tam integral), a = {a} mm, k12 = a/am', { a: fmt(a * 1000, 0) }), v: D.am * 1000, unit: 'mm', dg: 1 },
@@ -480,13 +483,14 @@ export function busbarForces(p0 = {}) {
   steps.push(
     { sym: 'σtot', formula: 'σm + σs', v: sigmaTot, unit: 'N/mm²', dg: 1 },
     { sym: 'q·Rp0,2', formula: `q = ${fmt(q, 3)}, Rp0,2 = ${fmt(M.Rp02, 0)} N/mm²`, v: limMain, unit: 'N/mm²', dg: 1 },
-    { sym: 'VF·Vr', formula: pos(p.VF) ? t('elle') : p.method === 'dynamic' ? t('min(SDOF·Vr, plastik sınır)') : t('plastik sınır (σtot, R′p0,2)'), v: VFVr, unit: '', dg: 3 },
+    { sym: 'σF', formula: `${t('mesnet kuvveti sınırı için')}: Vσ·Vr·βF·Fm·l/(8·Z)${L.n > 1 ? ' + Vσs·Vrs·Fs·ls/(16·Zs)' : ''}, βF = ${fmt(betaF, 3)} (${pos(p.beta) ? t('elle') : t('plastik')})`, v: sigmaF, unit: 'N/mm²', dg: 1 },
+    { sym: 'VF·Vr', formula: pos(p.VF) ? t('elle') : p.method === 'dynamic' ? t('min(SDOF·Vr, plastik sınır)') : t('plastik sınır (σF, R′p0,2)'), v: VFVr, unit: '', dg: 3 },
     { sym: 'Fd,A / Fd,B', formula: `VF·Vr·α·Fm (αA = ${fmt(alphaA, 3)}, αB = ${fmt(alphaB, 3)})`, v: Math.max(FdA, FdB), unit: 'N', dg: 0 },
   );
   return {
     ok: true, errors, warnings, phases, ip: ipkA, l, a, ls: lsU, layout: L, section: S, mat: M, support: sup, supportKey: SUPPORTS[p.support] ? p.support : 'ss',
     am: D.am, as: D.as, k12: D.k12, Fm, Fs, fc, fcs, ratio: fc / f, gamma, kappa, dyn, dyns,
-    Vsigma, Vsigmas, Vr, beta, sigmaM, sigmaS, sigmaTot, q, limMain, okMain, okSub,
+    Vsigma, Vsigmas, Vr, beta, betaF, sigmaM, sigmaS, sigmaTot, sigmaF, q, limMain, okMain, okSub,
     VFVr, FdA, FdB, alphaA, alphaB, Fsupport: Fsup, okSupport, thermal: th, pass: okMain && okSub !== false && okSupport !== false && th?.ok !== false, steps, method: p.method === 'dynamic' ? 'dynamic' : 'simple',
   };
 }
