@@ -1,3 +1,4 @@
 {
-  "Komut sürerken yinelenemez. Önce komutu bitirin.": "명령 실행 중에는 다시 실행할 수 없습니다. 먼저 명령을 완료하십시오."
+  "Komut sürerken yinelenemez. Önce komutu bitirin.": "명령 실행 중에는 다시 실행할 수 없습니다. 먼저 명령을 완료하십시오.",
+  "Yazı yüksekliği {h} (çizim ölçeğine göre); başka boy için geri alıp TEXTSIZE girin.": "문자 높이 {h}(도면 축척 기준). 다른 크기를 원하면 실행 취소한 뒤 TEXTSIZE를 설정하십시오."
 }

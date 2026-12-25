@@ -59,6 +59,7 @@ import { outLangRow } from './ui/outlang-row.js';
 import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
 import { undoKey, redoKey } from './cmdundo.js';
+import { planTextHeight } from './schemsize.js';
 import { isLispLine, giveLispPoint } from './cmdline/lispline.js';
 import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
 import { addLayout } from './layout/list.js';
@@ -1595,18 +1596,19 @@ async function pickRoute(i) {
   panelDialog();
 }
 function placePanel(p, mode = null) {
-  const hgt = app.textHeight || editor.defaultTextHeight();
+  const auto = app.textHeight ? null : planTextHeight(doc), hgt = app.textHeight || auto || editor.defaultTextHeight();
+  const sized = auto ? ' ' + t('Yazı yüksekliği {h} (çizim ölçeğine göre); başka boy için geri alıp TEXTSIZE girin.', { h: uL({ doc }, auto) }) : '';
   if (mode === 'boq') {
     let ents;
     try { ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt); } catch (err) { toast(err.message, true); return; }
-    doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length })); renderer.zoomExtents();
+    doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length }) + (sized && '.' + sized)); renderer.zoomExtents();
     return;
   }
   if (mode === 'riser') {
     let out;
     try { out = riserEntities(doc, panelProject.list, p, hgt, panelProject.source); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Kolon şeması'), out.entities);
-    renderLayers(); toast(t('Kolon şeması: {length} pano, {length2} nesne', { length: panelProject.list.length, length2: out.entities.length })); renderer.zoomExtents();
+    renderLayers(); toast(t('Kolon şeması: {length} pano, {length2} nesne', { length: panelProject.list.length, length2: out.entities.length }) + (sized && '.' + sized)); renderer.zoomExtents();
     return;
   }
   let pe;
@@ -1614,7 +1616,7 @@ function placePanel(p, mode = null) {
   const { entities, res } = pe;
   doc.addEntities(t('{name} tek hat şeması', { name: panelData.name }), entities);
   renderLayers();
-  toast(t('{name}: {length} nesne eklendi — talep {Pt} kW, ana şalter 3x{main} A', { name: panelData.name, length: entities.length, Pt: fmt(res.Pt, 2), main: res.main }));
+  toast(t('{name}: {length} nesne eklendi — talep {Pt} kW, ana şalter 3x{main} A', { name: panelData.name, length: entities.length, Pt: fmt(res.Pt, 2), main: res.main }) + (sized && '.' + sized));
   renderer.zoomExtents();
 }
 

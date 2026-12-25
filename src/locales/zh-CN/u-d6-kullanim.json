@@ -1,3 +1,4 @@
 {
-  "Komut sürerken yinelenemez. Önce komutu bitirin.": "命令执行期间无法重做。请先结束命令。"
+  "Komut sürerken yinelenemez. Önce komutu bitirin.": "命令执行期间无法重做。请先结束命令。",
+  "Yazı yüksekliği {h} (çizim ölçeğine göre); başka boy için geri alıp TEXTSIZE girin.": "文字高度 {h}（按图形比例确定）；如需其他大小，请撤销后设置 TEXTSIZE。"
 }
