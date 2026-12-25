@@ -9,6 +9,7 @@ import { DEFAULT_STYLE_FONT } from './textltype.js';
 import { layerEdits, commitLayerEdits } from './laytools.js';
 import { planInsert, planBlock, attdefList, blockNameError } from './block/core.js';
 import { SYSVARS } from './sysvars.js';
+import { circum } from './cmdgeom.js';
 import { LISP_VARS } from './lispvars.js';
 import { findKey, newLayer } from './lispent.js';
 import { t } from './i18n.js';
@@ -50,13 +51,6 @@ const applyColor = (e, col) => { delete e._hex; if (col.rgb != null) { e.colorIn
 export function wc(name, pat) {
   const re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.') + '$', 'is');
   return re.test(name);
-}
-function circum(a, b, c) {
-  const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
-  if (Math.abs(d) < 1e-12) return null;
-  const a2 = a[0] ** 2 + a[1] ** 2, b2 = b[0] ** 2 + b[1] ** 2, c2 = c[0] ** 2 + c[1] ** 2;
-  const ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d, uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
-  return [ux, uy, Math.hypot(a[0] - ux, a[1] - uy)];
 }
 /** Çizgi tipi yüklü mü (ByLayer / ByBlock / Continuous her zaman) → kayıtlı ad */
 function ltypeOf(doc, v) {
