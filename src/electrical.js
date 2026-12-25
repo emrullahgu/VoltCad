@@ -223,7 +223,7 @@ export function labelKey(text, names = null) {
 }
 /** Var olan pano adları: çizimdeki sembollerin PANO özniteliği + extra (projedeki panolar) */
 export function panelNames(doc, extra = []) {
-  const out = new Set(extra);
+  const out = new Set(Array.isArray(extra) || extra instanceof Set ? extra : []); // routeLengths(doc, 0.001) gibi eski çağrılar bozulmaz
   for (const id of doc.order) { const e = doc.items.get(id)?.e, p = e?.type === 'INSERT' ? getAttr(e, 'PANO') : null; if (p) out.add(p); }
   return out;
 }
