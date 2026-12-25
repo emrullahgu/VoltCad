@@ -165,6 +165,8 @@ export function mapHeaders(source, header) {
   return { map, unknown };
 }
 
+/** Excel hata değeri (formül sonucu); veri değildir. İngilizce adlar XLSX'te, Türkçe adlar yapıştırılan metinde */
+const XL_ERROR = /^#(?:DIV\/0!|N\/A|NAME\?|NULL!|NUM!|REF!|VALUE!|SPILL!|CALC!|SAYI\/0!|YOK|AD\?|BOŞ!|SAYI!|BAŞV!|DEĞER!)$/;
 const cellStr = (v) => (v == null ? '' : typeof v === 'number' ? String(v) : String(v));
 
 /**
@@ -225,6 +227,8 @@ export function diffTable(source, rows) {
       const ro = typeof col.readOnly === 'function' ? (() => { try { return !!col.readOnly(row); } catch { return true; } })() : !!col.readOnly;
       // boş hücre + belgede de boş görünen değer (ör. eşit olmayan X/Y ölçeğinde NaN "Ölçek"): değişiklik yok, hata değil
       if (cellStr(text).trim() === '' && formatCell(col, cur, { decimalComma: false }) === '') return;
+      // hata hücresi veri değildir: çizimdeki değerin üzerine ne boş ne "#BAŞV!" yazılır
+      if (!ro && XL_ERROR.test(cellStr(text).trim()) && cellStr(text).trim() !== cellStr(cur).trim()) { out.errors.push({ row: rn, col: col.key, message: t('Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu', { v: cellStr(text).trim() }) }); return; }
       const p = parseCell(col, text, row);
       if (ro) {
         const shown = formatCell(col, cur, { decimalComma: false });

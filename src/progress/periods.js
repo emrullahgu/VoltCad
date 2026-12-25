@@ -27,7 +27,7 @@ const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d 
 /**
  * Miktar ifadesi (ataşman): "12,5*3", "2 x 4,20 x 3", "(10+2,5)*2", "1.250,50", "3 x -2". Türkçe ondalık virgül kabul edilir:
  * rakamlar arasındaki virgül ondalık sayılır; binlik ayracı nokta, ardından ondalık virgül geldiğinde ("1.250,50") ya da iki ve
- * daha çok üçlü grupta ("1.250.000") atılır (tek grup "1.250" belirsizdir, ondalık nokta sayılır); işlev bağımsız
+ * daha çok üçlü grupta ("1.250.000") atılır; Excel'den gelen boşluklu binlik ("1 250,50") de okunur (tek grup "1.250" belirsizdir, ondalık nokta sayılır); işlev bağımsız
  * değişkenleri ';' ile ayrılmalıdır (max(1;2)). 'x' / '×' çarpmadır; ardından işaretli sayı gelebilir ("3 x -2").
  * Değerlendirme params.js güvenli ayrıştırıcısıyla yapılır (eval yok).
  * @returns {{value: number|null, error: string|null}}
@@ -42,6 +42,7 @@ export function evalQtyExpr(expr) {
 /** Türkçe yazımı ayrıştırıcı sözdizimine çevirir (binlik nokta, ondalık virgül, x / × çarpımı); ';' dokunulmaz */
 export function qtyExprSyntax(expr) {
   return String(expr ?? '').trim()
+    .replace(/(?<![\d.,])(?<![\d.,]\s+)\d{1,3}(?:\s\d{3})+(?!\d)(?!\s+[\d.,])/g, (m) => m.replace(/\s/g, '')) // 1 250,50 → 1250,50 ("1 2" hatadır)
     .replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?=,\d)/g, (m) => m.replace(/\./g, '')) // 1.250,50 → 1250,50
     .replace(/(?<![\d.,])\d{1,3}(?:\.\d{3}){2,}(?![\d.,])/g, (m) => m.replace(/\./g, '')) // 1.250.000 → 1250000
     .replace(/(\d),(\d)/g, '$1.$2').replace(/(\d|\))\s*[x×X]\s*(?=-?\s*[\d(.])/g, '$1*');

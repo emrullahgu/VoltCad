@@ -156,8 +156,8 @@ export const currentLoad = (s = yieldStore()) => (s.self?.load ? unpackLoad(s.se
 /** Hesabın bütün girdilerinin parmak izi (sistem, düzlem, modeller, kayıplar, iklim serisi, ufuk, yük profili) */
 function inputsFp(I, s) {
   const sum = (a) => { let x = 0; for (let i = 0; i < (a?.length || 0); i++) if (Number.isFinite(a[i])) x += a[i] * (1 + (i % 97)); return +x.toPrecision(10); };
-  const w = I.w;
-  return hashStr(JSON.stringify([I.system, I.cfg, w.n, w.stepMin, w.meta?.lat, w.meta?.lon, w.meta?.tz, ...[w.ghi, w.dni, w.dhi, w.tAir, w.ws].map(sum), I.horizon, s.self?.load, numv(s.self?.exportLimit_kW)]));
+  const w = I.w, { dcWiringSource, acWiringSource, ...losses } = I.cfg.losses; // kaynak adları belge dilindedir; dil değişince sonuç bayatlamaz
+  return hashStr(JSON.stringify([I.system, { ...I.cfg, losses }, w.n, w.stepMin, w.meta?.lat, w.meta?.lon, w.meta?.tz, ...[w.ghi, w.dni, w.dhi, w.tAir, w.ws].map(sum), I.horizon, s.self?.load, numv(s.self?.exportLimit_kW)]));
 }
 /** Sonuç (fp) güncel girdilerle aynı hesaba mı ait? Girdi kurulamıyorsa (tasarım / iklim silindi) da bayattır */
 export function yieldStale(fp, s = yieldStore()) { try { return inputsFp(buildInputs(s), s) !== fp; } catch { return true; } }

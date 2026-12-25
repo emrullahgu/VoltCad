@@ -32,7 +32,8 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
  */
 export function parseNumber(text) {
   if (isNum(text)) return text;
-  if (brokenDigits(String(text ?? ''))) return NaN;
+  text = String(text ?? '').replace(/\p{Cf}/gu, ''); // yön imleri (Arapça gösterim)
+  if (brokenDigits(text)) return NaN;
   let s = String(text ?? '').replace(/[\s  ]/g, '');
   if (!s) return null;
   if (/^[+-]?\d+(?:[.,]\d+)?e[+-]?\d+$/i.test(s)) return Number(s.replace(',', '.'));

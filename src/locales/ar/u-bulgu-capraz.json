@@ -1,0 +1,8 @@
+{
+  "{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın": "{name}: نتيجة FOTOMETRI قديمة ({why}) — أعد الحساب بالأمر FOTOMETRI",
+  "{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın": "{name}: نتيجة UGR قديمة ({why}) — أعد الحساب بالأمر UGRNOKTA",
+  "Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}": "نتيجة محفوظة بإصدار أقدم؛ تعذّر التحقق من توافقها مع الرسم الحالي — أعد الحساب: {list}",
+  "BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}": "نتيجة قديمة: تغيّر الرسم بعد الحساب والقيم تخص الحالة السابقة — أعد الحساب: {list}",
+  "hesap alanı değişti": "تغيّرت منطقة الحساب",
+  "Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu": "تحتوي الخلية على خطأ Excel ({v}): لم تُستورد القيمة وبقيت القيمة الموجودة في الرسم"
+}

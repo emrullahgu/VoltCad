@@ -114,7 +114,7 @@ export function progressSheets(st, res, o = {}) {
       const rows = [hdr(tOut('{no} No\'lu hak ediş — ataşman (ölçüm satırları)', { no: p.no })), [], [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Açıklama'), tOut('Ölçü ifadesi'), tOut('Miktar'), tOut('Birim'), tOut('Kaynak')].map(head)];
       let k = 0;
       for (const L of p.lines) {
-        const it = byId.get(L.itemId);
+        const it = P.items.get(L.itemId)?.it || byId.get(L.itemId); // onaylı dönemde onay anındaki poz / tanım / birim
         const r = rows.length;
         const ev = L.expr ? evalQtyExpr(L.expr) : { value: L.value, error: null };
         const fx = L.expr ? exprFormula(L.expr) : null;

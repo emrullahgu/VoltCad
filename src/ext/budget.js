@@ -21,7 +21,7 @@ import { readWorkbook, writeXlsx, XLSX_MIME } from '../xlsx.js';
 import { autoMatch } from '../boqcost.js';
 import { compute, costState, refreshCostView } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
-import { state as reportsState } from './reports.js';
+import { state as reportsState, selectedForms } from './reports.js';
 import { t, tOut } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { itemOut, todayIso } from '../i18nout.js';
@@ -145,6 +145,7 @@ export function addToReports(id = null) {
   if (!tpl?.form) return null;
   const rs = reportsState();
   const { project, ...form } = tpl.form;
+  if (!rs.selected.length && !rs.picked) rs.selected = selectedForms().map((x) => x.id); // seçim yapılmamışsa varsayılan raporlar kitapta kalır
   rs.forms[form.id] = JSON.parse(JSON.stringify(form));
   if (!rs.selected.includes(form.id)) rs.selected.push(form.id);
   persist();

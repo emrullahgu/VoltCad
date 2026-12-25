@@ -332,7 +332,9 @@ export const brokenDigits = (s) => /[\d.,]\s+[\d.,]/.test(s) && !/^\s*[-+\u2212]
  */
 export function parseNum(str, { lang: code = lang } = {}) {
   if (typeof str === 'number') return str;
-  if (str == null || brokenDigits(String(str))) return NaN;
+  if (str == null) return NaN;
+  str = String(str).replace(/\p{Cf}/gu, ''); // yön imleri: Arapça gösterim eksi sayının önüne koyar
+  if (brokenDigits(str)) return NaN;
   let s = String(str).trim().replace(/[\s  '_]/g, '').replace(/^−/, '-');
   if (!s) return NaN;
   const lastC = s.lastIndexOf(','), lastD = s.lastIndexOf('.');

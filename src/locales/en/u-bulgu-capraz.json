@@ -1,0 +1,8 @@
+{
+  "{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın": "{name}: the FOTOMETRI result is OUTDATED ({why}) — recalculate with FOTOMETRI",
+  "{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın": "{name}: the UGR result is OUTDATED ({why}) — recalculate with UGRNOKTA",
+  "Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}": "Result saved by an older version; it could not be checked whether it still matches the drawing — recalculate: {list}",
+  "BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}": "OUTDATED result: the drawing changed after the calculation, the values belong to the old state — recalculate: {list}",
+  "hesap alanı değişti": "calculation area changed",
+  "Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu": "The cell contains an Excel error ({v}): value not imported, the value in the drawing was kept"
+}

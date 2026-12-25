@@ -67,6 +67,7 @@ PDF'te yer imleri (ana hat) bölüm ve mahal / armatür düzeyindedir.
 - **UGR:** UGRNOKTA koşusunun adı mahal adıyla eşleşirse (büyük / küçük harf ve Türkçe i/ı farkı yok sayılır) en büyük UGR
   mahale yazılır; "< 10" sonuçlar 10 kabul edilir.
 - **Ra:** mahaldeki tiplerin en küçük Ra değeri (EULUMDAT lamba seti); herhangi bir tipte yoksa "hesaplanmadı".
+- **Güncellik:** FOTOMETRİ ve UGRNOKTA koşuları, hesaba giren armatürlerin (konum, duruş, tip, akı), alandaki armatürlerin ve hesap alanının parmak iziyle saklanır. Rapor üretilirken güncel çizimle karşılaştırılır. Fark varsa sonuç "BAYAT" sayılır: FOTOMETRİ'de mahalin bütün ölçütleri, UGRNOKTA'da yalnız UGR ölçütü "kontrol edilemedi" olur ve uyarı yazılır. Parmak izi taşımayan eski kayıtların kararı korunur, güncelliğinin denetlenemediği uyarı olarak yazılır. Acil aydınlatma denetimi rapor üretilirken güncel çizimde yeniden çalıştırılır.
 - **Gereksinim:** mahal ayarı (açık değer) → mahal ayarındaki profil → hesap yüzeyi tanımındaki profil (`_calcsurf.p`) ve
   görev gereksinimi (`E`, `U`). Profiller `src/rules/en12464-1.json` (ya da AYDKURAL ile projeye kaydedilen kullanıcı
   tablosu) `profiller` dizisinden okunur. Calcsurf yalnız `Em` / `Uo`'yu kullanır; rapor ek olarak şu isteğe bağlı alanları

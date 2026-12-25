@@ -304,9 +304,15 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
     }
   }
   const findings = toFindings(results);
-  const res = { results, findings, instances, issues: [...errors, ...issues], types, rules, at: new Date().toISOString(), nLum: instances.length };
+  const res = { results, findings, instances, issues: [...errors, ...issues], types, rules, only, at: new Date().toISOString(), nLum: instances.length };
   st.last = res;
   return res;
+}
+
+/** Rapora girecek sonuç: son denetim aynı kapsamla GÜNCEL çizimde yeniden çalıştırılır (silinen armatürle eski "uygun" yazılmaz) */
+export function currentLast(doc = modelDoc()) {
+  const last = docState(doc).last;
+  return last?.results ? analyze(doc, { only: last.only || null }) : null;
 }
 
 /** Güvenlik işaretleri: _acil.k = 'sign' etiketli ya da adı işaret kalıbına uyan eklemeler */
@@ -690,7 +696,7 @@ export function setUserRules(doc, text) {
 // ---------------------------------------------------------------- rapor
 
 registerReportSection((D) => {
-  const last = docState(modelDoc()).last;
+  const last = currentLast();
   if (!last?.results?.length) return;
   D.heading(tOut('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)'), 2);
   D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ') + last.rules.surum + '.', 9);

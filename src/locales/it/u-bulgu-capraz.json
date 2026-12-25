@@ -1,0 +1,8 @@
+{
+  "{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın": "{name}: il risultato FOTOMETRI NON È AGGIORNATO ({why}) — ricalcolare con FOTOMETRI",
+  "{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın": "{name}: il risultato UGR NON È AGGIORNATO ({why}) — ricalcolare con UGRNOKTA",
+  "Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}": "Risultato salvato con una versione precedente; impossibile verificare se corrisponde ancora al disegno — ricalcolare: {list}",
+  "BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}": "Risultato NON AGGIORNATO: il disegno è cambiato dopo il calcolo, i valori si riferiscono allo stato precedente — ricalcolare: {list}",
+  "hesap alanı değişti": "area di calcolo modificata",
+  "Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu": "La cella contiene un errore di Excel ({v}): valore non importato, il valore nel disegno è stato mantenuto"
+}

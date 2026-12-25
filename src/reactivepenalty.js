@@ -10,7 +10,7 @@
 
 import { tanOf, requiredQc, stepPlan, cosForRatio, REACTIVE_LIMITS } from './compensation.js';
 import { PdfDoc } from './pdfdoc.js';
-import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang } from './i18n.js';
+import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang, brokenDigits } from './i18n.js';
 import { pctOut, dateOut, todayIso } from './i18nout.js';
 import { csvRow, csvDec } from './csvout.js';
 
@@ -94,7 +94,7 @@ export function normalizeInvoice(r, i = 0) {
  */
 export function parseLooseNum(s, { loneDot = 'thousands' } = {}) {
   let x = String(s ?? '').trim().replace(/\s|\u00a0/g, '');
-  if (!x) return null;
+  if (!x || brokenDigits(String(s))) return null; // "1 2" 12 değildir
   if (/^-?[1-9]\d{0,2}\.\d{3}$/.test(x)) { if (loneDot !== 'decimal') x = x.replace('.', ''); }
   else if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(x)) x = x.replace(/\./g, '').replace(',', '.');
   else if (/^-?[1-9]\d{0,2}(,\d{3}){2,}$/.test(x) || /^-?[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(x)) x = x.replace(/,/g, '');

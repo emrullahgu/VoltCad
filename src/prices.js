@@ -166,9 +166,9 @@ export function decodeBytes(u8) {
 
 /** İlk n kaydın tırnak dışı metni (tırnaklı hücredeki satır sonu kaydı bölmez); tırnak kapanmıyorsa null */
 function bareRecords(text, n) {
-  const out = [];
+  const out = [], notes = []; // '#' ile başlayan satır açıklamadır; başka kayıt yoksa ("#1,Lamba") veri sayılır
   let cur = '', q = false, start = true;
-  const push = () => { if (cur.trim() && !cur.trim().startsWith('#')) out.push(cur); cur = ''; start = true; };
+  const push = () => { if (cur.trim()) (cur.trim().startsWith('#') ? notes : out).push(cur); cur = ''; start = true; };
   for (let i = 0; i < text.length && out.length < n; i++) {
     const ch = text[i];
     if (q) { if (ch === '"') { if (text[i + 1] === '"') i++; else q = false; } continue; }
@@ -178,7 +178,7 @@ function bareRecords(text, n) {
   }
   if (q) return null;
   if (out.length < n) push();
-  return out;
+  return out.length ? out : notes.slice(0, n);
 }
 /** Ayraç kestirimi: ilk anlamlı kayıtlarda tırnak dışı ; \t , sayısı (Excel "sep=;" satırı önceliklidir) */
 export function detectDelimiter(text, delims = [';', '\t', ',', '|']) {
@@ -191,6 +191,8 @@ export function detectDelimiter(text, delims = [';', '\t', ',', '|']) {
     const counts = lines.map((l) => { let n = 0, q = false; for (const ch of l) { if (ch === '"' && !recs) q = !q; else if (ch === d && !q) n++; } return n; });
     const nz = counts.filter((c) => c > 0);
     if (!nz.length) continue;
+    // tek sütunlu liste ("Boy" / "1,5" / "2,5"): başlıkta hiç yok, satırlarda yalnız rakamlar arasında bir virgül → ondalık
+    if (d === ',' && !counts[0] && lines.every((l, i) => !counts[i] || (counts[i] === 1 && /\d,\d/.test(l)))) continue;
     // tutarlılık: satırların çoğunda aynı sayıda ayraç
     const mode = nz.sort((a, b) => nz.filter((x) => x === b).length - nz.filter((x) => x === a).length)[0];
     const same = counts.filter((c) => c === mode).length, score = same * 10 + mode;

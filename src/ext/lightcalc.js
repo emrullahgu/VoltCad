@@ -441,7 +441,7 @@ function photometryCtx() {
   const PS = extData('photometry', { params: {}, runs: [], calc: {} });
   const P = PS.params || {};
   const pick = (k, d) => (P[k] !== '' && P[k] != null && Number.isFinite(+P[k]) ? +P[k] : d);
-  return { PS, Hm: pick('Hm', 2.8), c0: pick('c0', 0), useElev: P.useElev !== false, defType: P.defType || '', blockMap: PS.blockMap || {}, MF: pick('MF', 0.8) };
+  return { PS, Hm: P.Hm === '' ? NaN : pick('Hm', 2.8), c0: pick('c0', 0), useElev: P.useElev !== false, defType: P.defType || '', blockMap: PS.blockMap || {}, MF: pick('MF', 0.8) };
 }
 
 /** Belgedeki tüm armatürler → hazırlanmış sahne */
