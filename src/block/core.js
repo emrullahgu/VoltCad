@@ -412,13 +412,22 @@ export function trackTag(renames, from, to) {
 export function syncChanges(doc, name, o = {}) {
   const blk = o.blk || doc.blocks.get(name);
   if (!blk) return [];
-  const ren = new Map(Object.entries(o.renames || {}).map(([a, b]) => [U(a), b == null ? null : U(b)]));
-  const taken = new Set([...ren.values()].filter(Boolean));
+  const sync = insertSyncer(doc, blk, o);
   const only = o.ids ? new Set(o.ids) : null;
   const out = [];
   for (const [id, it] of doc.items) {
     const e = it.e;
     if (e?.type !== 'INSERT' || e.name !== name || (only && !only.has(id))) continue;
+    const after = sync(e);
+    if (after) out.push({ id, before: clone(e), after });
+  }
+  return out;
+}
+/** Tek eklemeyi blk tanımıyla eşitleyen işlev: e → yeni ekleme ya da null (değişmez) */
+function insertSyncer(doc, blk, o) {
+  const ren = new Map(Object.entries(o.renames || {}).map(([a, b]) => [U(a), b == null ? null : U(b)]));
+  const taken = new Set([...ren.values()].filter(Boolean));
+  return (e) => {
     const vals = new Map();
     // yeniden adlandırılan etiketin değeri önceliklidir: A kaldırılıp B → A yapılınca yeni A, eski A'nın değerini almaz
     const own = (e.attribs || []).filter((a) => a && a.type !== 'ATTDEF');
@@ -433,10 +442,24 @@ export function syncChanges(doc, name, o = {}) {
     const after = { ...clone(e), attribs: fresh };
     if (!fresh.length) delete after.attribs;
     syncAnnoAttribs(after, blk, blk.units ? unitFactor(blk.units, dstUnits(doc.units)) : 1);
-    if (JSON.stringify(after.attribs || []) === JSON.stringify(e.attribs || [])) continue;
-    out.push({ id, before: clone(e), after });
+    return JSON.stringify(after.attribs || []) === JSON.stringify(e.attribs || []) ? null : after;
+  };
+}
+/**
+ * Başka blok TANIMLARININ içindeki eklemeleri eşitler (A bloğu B'nin içindeyse yalnız çizimdeki A'lar değil B'deki de güncellenir).
+ * @returns {{blocks: {name, before, after}[], n: number}} commitBlocks blok değişiklikleri ve eşitlenen ekleme sayısı
+ */
+export function syncBlockDefs(doc, names, o = {}) {
+  const by = new Map(), blocks = [];
+  for (const nm of [].concat(names)) { const blk = o.blk || doc.blocks.get(nm); if (blk) by.set(nm, insertSyncer(doc, blk, o)); }
+  let n = 0;
+  for (const [name, b] of doc.blocks) {
+    if (/^\*(model|paper)_space/i.test(name)) continue;
+    let k = 0;
+    const entities = (b.entities || []).map((e) => { const x = e?.type === 'INSERT' && by.get(e.name)?.(e); if (x) k++; return x || e; });
+    if (k) { blocks.push({ name, before: b, after: { ...b, entities } }); n += k; }
   }
-  return out;
+  return { blocks, n };
 }
 
 /**

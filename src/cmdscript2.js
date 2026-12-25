@@ -20,7 +20,7 @@ import { purgePreview, purgeApply } from './block/purge.js';
 import { createGroup, removeGroups, renameGroup, groupsOf, gkey, ungroupIds } from './groups.js';
 import { renameLayer, layerRenamable } from './laytools.js';
 import { dsState, findName, setCurrent, effectiveStyle, nameError, normalizeStyle, applyCurrentChanges, renameDimsChanges, renameStyle, errorText } from './dimstyle.js';
-import { syncAllChanges, commitBlocks, attdefList, makeAttdef } from './block/core.js';
+import { syncAllChanges, syncBlockDefs, changeCount, commitBlocks, attdefList, makeAttdef } from './block/core.js';
 import { buildMLeader } from './mleader.js';
 import { translate, rotate, mul } from './geometry.js';
 import { trimSettings } from './cmdvars.js';
@@ -442,8 +442,8 @@ async function attsync(eng) {
   if (r.kw === '?') { eng.say([...M.blocks.keys()].filter((n) => attdefList(M.blocks.get(n)).length).join(', ')); return; }
   if (r.kw === 'Name') { const nm = await eng.str(t('Blok adı: ')); names = [...M.blocks.keys()].filter((n) => nm.split(',').some((p) => glob(p.trim(), n))); if (!names.length) throw new LispError(t('blok bulunamadı: {name}', { name: nm })); }
   else { const s = await pick(eng, t('Blok seçin: '), { types: ['INSERT'] }), e = s.id != null && D.items.get(s.id).e; if (e?.type !== 'INSERT') { eng.say(t('Seçilen noktada nesne yok.')); return; } if (/^[_.]*(N|H)/i.test((await eng.trailing(t('"{name}" eşitlensin mi [Y/N] <Y>: ', { name: e.name }), YN)) || 'Y')) return; names = [e.name]; }
-  const per = syncAllChanges(M, names); if (!per.size) return;
-  commitBlocks(D, t('Öznitelikleri eşitle'), [], per.get(D) || [], { model: M, linked: per }); eng.say(tn('ATTSYNC: {n} ekleme eşitlendi', [...per.values()].reduce((s, c) => s + c.length, 0)));
+  const per = syncAllChanges(M, names), defs = syncBlockDefs(D, names); if (!per.size && !defs.n) return; // defs: başka blokların içindeki eklemeler
+  commitBlocks(D, t('Öznitelikleri eşitle'), defs.blocks, per.get(D) || [], { model: M, linked: per }); eng.say(tn('ATTSYNC: {n} ekleme eşitlendi', changeCount(per) + defs.n));
 }
 async function attdef(eng) {
   let fl = Number(eng.getVar('AFLAGS')) || 0; const M = { I: 1, C: 2, V: 4, P: 8, L: 16, M: 32 };
