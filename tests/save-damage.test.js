@@ -43,6 +43,12 @@ test('eski içerik geri de konamazsa kopyası silinmez ve yeri söylenir', () =>
   assert.match(SS.ioMessage(t, e), /a_onceki\.dxf/);
 });
 
+test('açma hatasında ileti Türkçe ve okumaya özgü', () => {
+  for (const c of ['EPERM', 'EACCES', 'EBUSY', 'ENOENT', 'EIO', 'UNKNOWN', 'ETIMEDOUT', 'ERR_FS_FILE_TOO_LARGE']) assert.match(SS.readMessage(t, err(c)), /^Dosya /);
+  assert.doesNotMatch(SS.readMessage(t, err('EBUSY')), /önceki hali|EBUSY/);
+  assert.match(fs.readFileSync(new URL('../electron/main.cjs', import.meta.url), 'utf8'), /readFileSync\(p\); \} catch .*savesafe\.readMessage\(t, e\)/);
+});
+
 test('hata iletileri Türkçe; IPC öneki atılır', () => {
   for (const c of ['ENOSPC', 'EDQUOT', 'EROFS', 'EPERM', 'EACCES', 'EBUSY', 'ENOENT', 'EIO', 'EFBIG']) assert.doesNotMatch(SS.ioMessage(t, err(c)), /: x|^E[A-Z]+/);
   assert.equal(SS.ioMessage(t, new Error('başka')), 'başka');

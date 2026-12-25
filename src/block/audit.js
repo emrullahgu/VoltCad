@@ -30,16 +30,19 @@ export const AUDIT_OPTS = Object.freeze({ audit: true, degenerate: false, emptyT
 function cycleEdges(blocks) {
   const state = new Map(); // 1: yolda, 2: bitti
   const edges = [];
-  const visit = (n) => {
-    state.set(n, 1);
-    const ents = blocks.get(n)?.entities || [];
-    ents.forEach((e, index) => {
-      if (e?.type !== 'INSERT' || typeof e.name !== 'string' || !blocks.has(e.name)) return;
+  // Yinelemeli: binlerce düzey iç içe blokta (bozuk / kasıtlı dosya) özyineleme yığını taşırıp KURTAR ve DENETLE'yi düşürüyordu
+  const visit = (root) => {
+    const open = (n) => { state.set(n, 1); return { n, ents: blocks.get(n)?.entities || [], i: 0 }; };
+    const stack = [open(root)];
+    while (stack.length) {
+      const f = stack[stack.length - 1];
+      if (f.i >= f.ents.length) { state.set(f.n, 2); stack.pop(); continue; }
+      const index = f.i++, e = f.ents[index];
+      if (e?.type !== 'INSERT' || typeof e.name !== 'string' || !blocks.has(e.name)) continue;
       const s = state.get(e.name);
-      if (s === 1) edges.push({ block: n, index, target: e.name });
-      else if (!s) visit(e.name);
-    });
-    state.set(n, 2);
+      if (s === 1) edges.push({ block: f.n, index, target: e.name });
+      else if (!s) stack.push(open(e.name));
+    }
   };
   for (const n of blocks.keys()) if (!state.has(n)) visit(n);
   return edges;

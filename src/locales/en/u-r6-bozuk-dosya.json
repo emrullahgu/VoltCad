@@ -1,4 +1,11 @@
 {
+  "Dosya okunamadı: başka bir programda kilitli ya da okuma izniniz yok.": "The file could not be read: it is locked by another program or you do not have read permission.",
+  "Dosya bulunamadı (taşınmış, silinmiş ya da ağ sürücüsü kopmuş olabilir).": "The file was not found (it may have been moved or deleted, or the network drive may be disconnected).",
+  "Dosya açılamayacak kadar büyük (en çok 2 GB).": "The file is too large to open (2 GB maximum).",
+  "Dosya sürücüden okunamadı (bağlantı kopmuş, bulut kopyası indirilmemiş ya da disk arızalı olabilir).": "The file could not be read from the drive (the connection may be lost, the cloud copy may not be downloaded, or the disk may be failing).",
+  "DWG sürümü tanınmıyor: çizim daha yeni bir programla kaydedilmiş ya da dosyanın başı bozulmuş olabilir. Çizimi AutoCAD 2018 ya da daha eski bir biçimde kaydettirip yeniden açın.": "The DWG version is not recognized: the drawing may have been saved by a newer program, or the start of the file may be damaged. Have the drawing saved in AutoCAD 2018 format or earlier and open it again.",
+  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "No readable drawing data was found in the file (it is damaged, or not a DWG / DXF file). If you have a .bak backup, open it with the RECOVER command.",
+  "Kurtarılacak çizimin yolu (pencere için ~):": "Path of the drawing to recover (~ for dialog):",
   "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "The file contains characters that could not be decoded. Some texts or names may be wrong.",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "The curve degree is invalid or too large. The drawing was not opened.",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "The IFC file contains {n} damaged records. The model may be incomplete.",

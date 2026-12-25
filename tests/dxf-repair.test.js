@@ -287,3 +287,15 @@ test('katman tablosu olmayan / eksik DXF: nesneler kendi katmanında kalır, "0"
   const d = open(new Uint8Array(fs.readFileSync(new URL('../samples/layout_test.dxf', import.meta.url)))); // örnekte tabloda olmayan katmanlar
   assert.equal(d.entities.find((e) => e.text === 'OFIS 1').layer, 'YAZI'); assert.ok(d.layers.some((l) => l.name === 'YAZI'));
 });
+
+test('UTF-8 imzalı (BOM) DXF hasarsız ve eksiksiz açılır', () => {
+  for (const b of [enc(FULL), new Uint8Array(fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url)))]) {
+    const d = open(new Uint8Array([0xEF, 0xBB, 0xBF, ...b]));
+    assert.equal(d.damage, undefined); assert.equal(d.entities.length, open(b).entities.length);
+  }
+});
+
+test('hiçbir şey okunamayan dosya boş çizim olarak açılmaz, neden söylenir', () => {
+  for (const s of ['merhaba\n'.repeat(30), FULL.slice(0, 200)]) assert.throws(() => open(enc(s)), /okunabilen çizim verisi bulunamadı/);
+  assert.throws(() => open(new Uint8Array(Buffer.from('\ufeff' + FULL, 'utf16le'))), /okunabilen çizim verisi/);
+});

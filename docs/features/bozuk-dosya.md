@@ -55,11 +55,14 @@ Kap hiç çözülemediği halde bir şeyler okunabildiyse ya da katı cisim veri
 * Tür uzantıdan değil içerikten anlaşılır (`src/drawingkind.js`): adı `.dxf` olan DWG ve adı `.dwg` olan DXF doğrudan açılır.
 * Boş dosya (0 bayt), yalnız sıfırlardan oluşan dosya, çizim olmayan içerik (PDF, zip, indirme sayfası) ve parola korumalı DWG ayrı
   iletiyle bildirilir. Parola sorulup dosya çözülmez.
+* 2018'den (AC1032) yeni DWG sürümü tanınmaz ve bu söylenir. Hiçbir nesne ve katman okunamayan dosya boş çizim olarak açılmaz.
+* Kilitli, silinmiş, 2 GB'tan büyük ya da sürücüsü kopmuş dosyada neden Türkçe yazılır.
+* Başında UTF-8 imzası (BOM) olan DXF (Not Defteri'nde kaydedilmiş) hasarsız açılır.
 
 ## KURTAR (RECOVER)
 
 Dosya seçtirir, onararak açar, denetim onarımını (AUDIT) çalıştırır ve sonucu gösterir. Tür içerikten anlaşılır: `.bak`, `.sv$` ve
-yanlış uzantılı çizimler de açılır. Yedekten açılan çizim yeni belgedir; yedeğin üzerine kaydedilmez.
+yanlış uzantılı çizimler de açılır. İçerik tanınmazsa (dosyanın başı bozuk) uzantıya göre onarılır. `FILEDIA` = 0 iken yol komut satırından sorulur. Yedekten açılan çizim yeni belgedir; yedeğin üzerine kaydedilmez.
 
 ## Uzun süren açılış
 
@@ -105,6 +108,6 @@ bozuk derece değerinin milyarlarca düğüm ayırmasına ve karesel hesap yük�
 * .vcad doğrulaması bütün nesne ve eklenti alanlarını kapsamaz. Büyük çizimlerde ana iş parçacığındaki geometri ve belge yükleme sürebilir.
 * Çökme, yanıt vermeme ve Vazgeç pencereleri birim sınamalarıyla denendi; gerçek Electron penceresinde denenmedi.
 
-Sınamalar: `tests/dwg-repair.test.js`, `tests/dxf-repair.test.js`, `tests/drawing-kind.test.js`, `tests/vcad-recover.test.js`, `tests/save-damage.test.js`,
+Sınamalar: `tests/dwg-repair.test.js`, `tests/dxf-repair.test.js`, `tests/drawing-kind.test.js`, `tests/vcad-recover.test.js`, `tests/recover-akis.test.js`, `tests/save-damage.test.js`,
 `tests/crashguard.test.js`, `tests/raster-cut.test.js`, `tests/fuzz-regress.test.js`, `tests/mobile-budget.test.js`,
 `tests/u5-sekme.test.js`, `tests/u5-sekme-web-kayit.test.js`, `tests/ifcin-worker.test.js`.

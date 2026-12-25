@@ -178,7 +178,8 @@ function dwlRelease(t) { const k = keyOf(t); savesafe.dwlDrop(fs, heldDwl.get(k)
 function releaseAllDwl() { for (const h of heldDwl.values()) savesafe.dwlDrop(fs, h); heldDwl.clear(); }
 
 function readForRenderer(p) {
-  const buf = fs.readFileSync(p);
+  let buf;
+  try { buf = fs.readFileSync(p); } catch (e) { console.error('Okuma', e); throw new Error(savesafe.readMessage(t, e)); } // r6: kilitli dosya, kopuk ağ… Türkçe
   return { name: path.basename(p), path: p, data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
 }
 

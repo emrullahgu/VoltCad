@@ -20,5 +20,6 @@ export function notDrawingReason(bytes) {
   if (i === bytes.length) return N_('Dosyanın içi boş (yalnız sıfırlardan oluşuyor): kayıt ya da kopyalama yarıda kalmış. Varsa .bak yedeğini KURTAR komutuyla açın.');
   const h = headOf(bytes, 256);
   if (/^(%PDF|PK\x03\x04|Rar!|7z\xBC\xAF|\x89PNG|\xFF\xD8\xFF|\xD0\xCF\x11\xE0|MZ)/.test(h) || /^(\xEF\xBB\xBF)?\s*<(!doctype|html|\?xml)/i.test(h)) return N_('Dosyanın içeriği DWG ya da DXF çizimi değil (başka bir dosyanın uzantısı değiştirilmiş ya da indirme sayfası kaydedilmiş olabilir).');
+  if (/^AC10(3[3-9]|[4-9]\d)/.test(h)) return N_('DWG sürümü tanınmıyor: çizim daha yeni bir programla kaydedilmiş ya da dosyanın başı bozulmuş olabilir. Çizimi AutoCAD 2018 ya da daha eski bir biçimde kaydettirip yeniden açın.');
   return '';
 }

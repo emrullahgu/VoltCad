@@ -77,6 +77,18 @@ function ioMessage(t, err) {
   }
 }
 
+/** Açarken okuma hatası → kullanıcıya açıklama (ioMessage yazma içindir: "önceki hali duruyor" okurken anlamsız) */
+function readMessage(t, err) {
+  switch (err && err.code) {
+    case 'EPERM': case 'EACCES': case 'EBUSY': return t('Dosya okunamadı: başka bir programda kilitli ya da okuma izniniz yok.');
+    case 'ENOENT': case 'ENOTDIR': return t('Dosya bulunamadı (taşınmış, silinmiş ya da ağ sürücüsü kopmuş olabilir).');
+    case 'ERR_FS_FILE_TOO_LARGE': case 'ENOMEM': return t('Dosya açılamayacak kadar büyük (en çok 2 GB).');
+    case 'EIO': case 'ENXIO': case 'ENODEV': case 'UNKNOWN': case 'ECONNRESET': case 'ETIMEDOUT': case 'EHOSTUNREACH': case 'ENETUNREACH':
+      return t('Dosya sürücüden okunamadı (bağlantı kopmuş, bulut kopyası indirilmemiş ya da disk arızalı olabilir).');
+    default: return String((err && err.message) || err);
+  }
+}
+
 /** Geçici dosyaya yaz + fsync (fd ile; Buffer ya da metin) */
 function writeSynced(fsx, file, data) {
   const fd = fsx.openSync(file, 'wx');
@@ -295,7 +307,7 @@ function dwlDrop(fsx, h) {
 }
 
 module.exports = {
-  isDrawing, isDwgData, typeMatches, diskState, bakPathFor, safeWrite, ioMessage, writeSynced, renameRetry,
+  isDrawing, isDwgData, typeMatches, diskState, bakPathFor, safeWrite, ioMessage, readMessage, writeSynced, renameRetry,
   dwlPathFor, dwl2PathFor, formatDwl, formatDwl2, parseDwl, parseDwl2, dwlDate, encodeAnsi, decodeText,
   probeHeld, dwlStatus, dwlAsLockInfo, dwlHold, dwlDrop, UV_FS_O_EXLOCK,
 };
