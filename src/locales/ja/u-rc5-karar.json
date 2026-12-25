@@ -36,6 +36,6 @@
     "other": "{n} 回路の電流が不明: 損失は下限値にすぎません"
   },
   "{n} madde çalıştırılamadı: kontrol edilemedi.": {
-    "other": "{n} 項目を実行できませんでした: 未検査。"
+    "other": "{n} 項目を実行できませんでした: 確認不可。"
   }
 }

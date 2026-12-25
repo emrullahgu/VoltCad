@@ -41,9 +41,9 @@
   "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "نُقلت إلى الرسم الجديد بيانات اللوحات التي أُدخلت دون رسم مفتوح. للاحتفاظ بها احفظ الرسم بصيغة ‎.vcad.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "تعذّر حفظ مشروع اللوحات على هذا الجهاز (مساحة التخزين ممتلئة). احفظ الرسم بصيغة ‎.vcad حتى لا يضيع.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "اللوحة \"{name}\" غير موجودة في المشروع؛ تعذّرت كتابة القسم المطلوب لها",
-  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "تحتوي اللوحة على دوائر احتياطية فقط: لم تُفحص أي دائرة",
-  "Denetim: yapılmadı (yalnız yedek devre)": "الفحص: لم يُجرَ (دوائر احتياطية فقط)",
-  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "لوحات لم تُفحص دوائرها لأنها تحتوي على دوائر احتياطية فقط: {list}.",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "تحتوي اللوحة على دارات احتياطية فقط: لم تُفحص أي دارة",
+  "Denetim: yapılmadı (yalnız yedek devre)": "الفحص: لم يُجرَ (دارات احتياطية فقط)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "لوحات لم تُفحص داراتها لأنها تحتوي على دارات احتياطية فقط: {list}.",
   "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — المواصفات الناجحة: {nP}، الفاشلة: {nF}، المتخطاة: {nS} ({ifcName})",
   "{n} nesne ölçülemedi": {
     "zero": "تعذّر قياس {n} كائن",

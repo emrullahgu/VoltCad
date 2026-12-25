@@ -705,7 +705,7 @@
   "Sonuç: {v}": "결과: {v}",
   "UYGUN ✓": "적합 ✓",
   "UYGUN DEĞİL ✗": "부적합 ✗",
-  "karar verilemedi –": "판정 없음 –",
+  "karar verilemedi –": "판정 불가 –",
   "Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.": "이 실에 정의된 요구사항이 없습니다(프로파일 미지정) — 적합성이 검사되지 않았습니다. AYDRAPOR 대화상자에서 실에 프로파일 또는 값을 지정하십시오.",
   "UGR noktaları: {v}": "UGR 점: {v}",
   "{name} ({n} nokta, en büyük {v}{v2})": "{name}(점 {n}개, 최대 {v}{v2})",

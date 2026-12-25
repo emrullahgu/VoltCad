@@ -996,7 +996,7 @@
   "1,0h (üst)": "1.0h (الأعلى)",
   "Cihaz seviyesinde ({level}) iç hava {t} °C ≤ {lim} °C — UYGUN": "الهواء الداخلي عند مستوى الجهاز ({level}) {t} °C ≤ {lim} °C — مناسب",
   "Pasif soğutmayla bu seviyede izin verilen en büyük kayıp ≈ {p} W (yedek: {spare} W)": "أقصى فقد مسموح به عند هذا المستوى مع التبريد السلبي ≈ {p} W (الاحتياطي: {spare} W)",
-  "Cihaz seviyesinde ({level}) iç hava {t} °C > {lim} °C — UYGUN DEĞİL": "الهواء الداخلي عند مستوى الجهاز ({level}) {t} °C > {lim} °C — غير مناسب",
+  "Cihaz seviyesinde ({level}) iç hava {t} °C > {lim} °C — UYGUN DEĞİL": "الهواء الداخلي عند مستوى الجهاز ({level}) {t} °C > {lim} °C — غير مطابق",
   "Ortam sıcaklığı cihaz sınırına ulaşmış: iklimlendirme (soğutma cihazı) gerekir": "بلغت درجة الحرارة المحيطة حد الجهاز: يلزم تكييف (وحدة تبريد)",
   "İzin verilen en büyük kayıp ≈ {p} W; fazla ≈ {excess} W": "أقصى فقد مسموح به ≈ {p} W؛ الزيادة ≈ {excess} W",
   "Yük azaltma: akımlar ≈ %{pct} düzeyine düşürülürse (kayıplar ∝ I²) sınır sağlanır": "تخفيض الحمل: يتحقق الحد إذا خُفّضت التيارات إلى ≈ {pct} % (المفاقيد ∝ I²)",

@@ -1181,7 +1181,7 @@
   "Iz′ = {izc} A (elle) {op} In": "Iz′ = {izc} A（手動）{op} In",
   "Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}, {method}, {n} yüklü iletken]": "Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}、{method}、負荷導体 {n} 本]",
   "besleme": "幹線",
-  "Seçicilik (ana şalter ile): {sel}": "保護協調（主開閉器との）: {sel}",
+  "Seçicilik (ana şalter ile): {sel}": "選択性（主開閉器との）: {sel}",
   "aşırı yük bantları örtüşüyor": "過負荷領域が重なっています",
   "Zs = {zs} Ω, Ia = {mag} · {In} = {ia} A, Zs·Ia = {zsia} V {op} {u0} V{rcd}, I\"k1min ≈ cmin·U0/Zs = {ik} A, en büyük hat boyu (MCB) {lmax} m": "Zs = {zs} Ω、Ia = {mag} · {In} = {ia} A、Zs·Ia = {zsia} V {op} {u0} V{rcd}、I\"k1min ≈ cmin·U0/Zs = {ik} A、最大線路長（MCB）{lmax} m",
   "KAK {rcd} ile: Zs·IΔn = {v} V ≤ U0 (TN-S, 411.4.5)": "RCD {rcd} による: Zs·IΔn = {v} V ≤ U0（TN-S、411.4.5）",
@@ -1196,7 +1196,7 @@
     "other": "{n}件の不適合が見つかりました:"
   },
   "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "Ze が未入力のため自動遮断のチェックを行っていない分電盤: {list}。",
-  "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "保護協調は IEC 60898-1／60947-2 の標準引外し点で評価しています（電流協調: Is = 上位機器の最小瞬時引外し電流）。部分協調の場合、Is を超える電流についてはメーカーの協調表に基づく必要があります。",
+  "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "選択性は IEC 60898-1／60947-2 の標準引外し点で評価しています（電流選択性: Is = 上位機器の最小瞬時引外し電流）。部分選択性の場合、Is を超える電流についてはメーカーの選択性表に基づく必要があります。",
   "IIC (hidrojen / asetilen tipi)": "IIC（水素／アセチレン類）",
   "IIIB iletken olmayan toz": "IIIB 非導電性粉じん",
   "IIIC iletken toz": "IIIC 導電性粉じん",

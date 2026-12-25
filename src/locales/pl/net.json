@@ -1022,7 +1022,7 @@
   "{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı": "{v1}: przyłączona faza {v2} nie istnieje w węźle – odbiór nie został uwzględniony w rozwiązaniu",
   "Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir": "Brak zbieżności niesymetrycznego rozpływu mocy w {maxIt} iteracjach (największa zmiana napięcia {dVmax} V) – obciążenie może być zbyt duże lub impedancja błędna",
   "{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı": "{v1}: nie udało się użyć definicji transformatora ({message}) – użyto modelu kabla",
-  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: przerwę w przewodzie neutralnym (4×4) można zbudować tylko dla geometrii linii napowietrznej z jednym przewodem neutralnym – w modelu {type} użyto uziemionego przewodu neutralnego (3×3)",
+  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: jawny przewód neutralny (4×4) można zbudować tylko dla geometrii linii napowietrznej z jednym przewodem neutralnym – w modelu {type} użyto uziemionego przewodu neutralnego (3×3)",
   "{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı": "{v1}: nie udało się użyć definicji linii ({message}) – użyto modelu R/X kabla",
   "{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)": "{name}: asymetria napięcia VUF = {vuf}% > {vufMax}% (|V2|/|V1|)",
   "{name}: en düşük faz gerilimi %{lo} < %{Umin}": "{name}: najniższe napięcie fazowe {lo}% < {Umin}%",

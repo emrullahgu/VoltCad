@@ -705,7 +705,7 @@
   "Sonuç: {v}": "Resultado: {v}",
   "UYGUN ✓": "CUMPLE ✓",
   "UYGUN DEĞİL ✗": "NO CUMPLE ✗",
-  "karar verilemedi –": "sin decisión –",
+  "karar verilemedi –": "no se pudo determinar –",
   "Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.": "No hay requisito definido para este local (sin perfil asignado) — cumplimiento no comprobado. Asigne un perfil o valores al local en el cuadro de diálogo de AYDRAPOR.",
   "UGR noktaları: {v}": "Puntos UGR: {v}",
   "{name} ({n} nokta, en büyük {v}{v2})": "{name} ({n} puntos, máximo {v}{v2})",

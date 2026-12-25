@@ -1,4 +1,4 @@
 {
-  "Ana şalter tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2); altında MCB (IEC 60898-1) veya MCCB seçilir": "主开关类型：125 A 以上始终为塑壳断路器（IEC 60947-2）；以下可选 MCB（IEC 60898-1）或 MCCB",
+  "Ana şalter tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2); altında MCB (IEC 60898-1) veya MCCB seçilir": "主开关类型：超过 125 A 时始终为塑壳断路器（IEC 60947-2）；125 A 及以下可选 MCB（IEC 60898-1）或 MCCB",
   "Seçimde boyu ölçülebilen nesne yok; kablo güzergâhı olarak çizgi, polyline, yay ya da daire seçin": "所选内容中没有可测量长度的对象；请选择直线、多段线、圆弧或圆作为电缆路径"
 }

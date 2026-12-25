@@ -4,7 +4,7 @@
   "ve {n} pano daha": "e altri {n} quadri",
   "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "Lo schema quadro non corrisponde al disegno, il risultato complessivo non è verificabile. Aprire questi quadri nella finestra PANO e premere \"{button}\":",
   "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "lo schema quadro non corrisponde al disegno ({list}); premere \"{button}\" nella finestra PANO",
-  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "Lo schema quadro non corrisponde al disegno, i calcoli non sono stati verificati — {list}",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "Lo schema quadro non corrisponde al disegno, impossibile verificare i calcoli — {list}",
   "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Aprire questo quadro nella finestra PANO e premere \"{button}\"",
   "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "Il valore P dei circuiti la cui potenza non è completamente leggibile non è stato confrontato con il disegno: {list}",
   "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "Nessuna non conformità trovata; tuttavia lo schema quadro non corrisponde al disegno, il risultato non è valido per l’impianto disegnato",

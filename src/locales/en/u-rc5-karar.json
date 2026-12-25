@@ -18,7 +18,7 @@
   "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "No findings, but some rules could not be run: the result is incomplete.",
   "Denetim yapılmadı: panoda devre cihazı yok": "Not checked: the panel has no circuit devices",
   "Denetlenecek öğe yok": "Nothing to check",
-  "Kontrol edilemeyen devreler (eksik veri)": "Circuits not checked (missing data)",
+  "Kontrol edilemeyen devreler (eksik veri)": "Circuits that could not be checked (missing data)",
   "Otomatik kesme denetlenemedi: {list}": "Automatic disconnection could not be checked: {list}",
   "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "No nonconformity found; some could not be checked (below)",
   "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "not checked (no devices to compare in the panel)",

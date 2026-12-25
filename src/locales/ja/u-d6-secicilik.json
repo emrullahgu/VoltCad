@@ -20,6 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}: 瞬時引外し範囲はメーカーの代表値",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "瞬時引外し範囲はメーカーの代表値（{curve}: {m1}…{m2}·In）、その他の点は IEC 60898-1 8.6.1 項",
   "tipik aralık": "代表的な範囲",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "、選択協調で上位機器とする場合は最小 {a} A",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "、選択性の検討で上位機器とする場合は最小 {a} A",
   "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "{dev} の設定が未入力のため、最も不利な値を仮定しました ({list})"
 }

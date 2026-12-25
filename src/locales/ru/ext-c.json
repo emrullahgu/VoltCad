@@ -2389,10 +2389,10 @@
     "other": "{n} выключателя"
   },
   "{n} denetlenemedi": {
-    "one": "{n} не проверяется",
-    "few": "{n} не проверяются",
-    "many": "{n} не проверяются",
-    "other": "{n} не проверяются"
+    "one": "нельзя проверить: {n}",
+    "few": "нельзя проверить: {n}",
+    "many": "нельзя проверить: {n}",
+    "other": "нельзя проверить: {n}"
   },
   "{buses} ({energized} enerjili), {lines}{zero}, {loads} — {P} kW / {Q} kVAr, {sources}": "{buses} ({energized} под напряжением), {lines}{zero}, {loads} — {P} kW / {Q} kvar, {sources}",
   "{n} kapalı dal": {

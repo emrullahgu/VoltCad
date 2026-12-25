@@ -1084,7 +1084,7 @@
   "Ik baş/uç kA": "首/末端 Ik kA",
   "uygun": "合格",
   "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.": "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k（与电缆相同的公式；k = 0.5 为均匀分布负荷）。Icw：Ik²·tk ≤ Icw²·tcw；Ipk：ip ≤ Ipk。型号数据为用户 / 产品目录数据。",
-  "Bara kanalı ({label}): denetim başarısız": "母线槽（{label}）：校验失败",
+  "Bara kanalı ({label}): denetim başarısız": "母线槽（{label}）：校核不合格",
   "Radyozite görünürlük BVH'si: 0 yerleşik, 1 ortak BVH (aynı sonuç, büyük sahnede hızlı)": "辐射度可见性 BVH：0 内置，1 共享 BVH（结果相同，大场景中更快）",
   "BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200": "BVH（{v}）：{triangles} 个三角形，{nodes} 个节点，构建 {v2} ms；2000 条光线 {v3} ms；与暴力法差异 {bad}/200",
   "arka plan işlemi": "工作线程",

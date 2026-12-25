@@ -1022,7 +1022,7 @@
   "{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı": "{v1}: connected phase {v2} does not exist at the node — load not included in the solution",
   "Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir": "Unbalanced load flow did not converge in {maxIt} iterations (largest voltage change {dVmax} V) — load may be too large or impedance incorrect",
   "{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı": "{v1}: transformer definition could not be used ({message}) — cable model used",
-  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: open neutral (4×4) can only be built with overhead line geometry with a single neutral conductor — earthed neutral (3×3) used in model {type}",
+  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: explicit neutral (4×4) can only be built with overhead line geometry with a single neutral conductor — earthed neutral (3×3) used in model {type}",
   "{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı": "{v1}: line definition could not be used ({message}) — cable R/X model used",
   "{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)": "{name}: voltage unbalance VUF = {vuf}% > {vufMax}% (|V2|/|V1|)",
   "{name}: en düşük faz gerilimi %{lo} < %{Umin}": "{name}: lowest phase voltage {lo}% < {Umin}%",
