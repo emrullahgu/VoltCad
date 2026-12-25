@@ -12,9 +12,9 @@ export const LUX_PRESETS = [
   [t('WC / lavabo'), 200], [t('Kapalı otopark (araç yolu)'), 75], [t('Endüstriyel mutfak'), 500], [t('Elektrik / pano odası'), 200], [t('Özel değer'), 0],
 ];
 
-/** Mahal türü listesinde seçili satır: son seçilen tür (hedefi değiştirilmediyse), yoksa o hedefin ilk satırı, o da yoksa 0'lı (elle) satır. Aynı lx'te birçok tür vardır */
+/** Mahal türü listesinde seçili satır: son seçilen tür (hedefi değiştirilmediyse; "Özel değer" her hedefe uyar), yoksa o hedefin ilk satırı, o da yoksa 0'lı (elle) satır. Aynı lx'te birçok tür vardır */
 export function luxPresetIndex(E, room) {
-  const at = LUX_PRESETS.findIndex(([l, v]) => l === room && v === E), hit = at >= 0 ? at : LUX_PRESETS.findIndex(([, v]) => v === E);
+  const at = LUX_PRESETS.findIndex(([l, v]) => l === room && (v === E || !v)), hit = at >= 0 ? at : LUX_PRESETS.findIndex(([, v]) => v === E);
   return hit >= 0 ? hit : Math.max(0, LUX_PRESETS.findIndex(([, v]) => !v));
 }
 

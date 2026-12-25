@@ -375,7 +375,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     const count = pos(x.modules);
     const g = rec || (count ? dinDev(count) : { w: pos(x.W) ?? 35, h: pos(x.H) ?? DIN_H, d: pos(x.D) ?? DIN_D, modules: null, mount: x.mount === 'plate' ? 'plate' : 'rail', src: 'elle' });
     const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1))));
-    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || 'Ek cihaz', group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
+    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || tOut('Ek cihaz'), group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
   });
   return out;
 }

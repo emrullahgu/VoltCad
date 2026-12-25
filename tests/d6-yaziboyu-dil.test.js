@@ -27,7 +27,7 @@ test('hesap makinesi, katalog, bölge, yapı düğümü ve Ex denetimi iletileri
 });
 
 test('pencerelerde doğrudan Türkçe yazılmış metin kalmadı (elle doğrulanan liste)', () => {
-  const L = { 'ext/hygiene.js': ['`Kilitli katmanlardaki', '`Tolerans <', "label: 'Proje hijyeni'"], 'ext/mvprot.js': ['`Koordinasyon (', ", '+ AG kesici'"], 'ext/netmodel.js': ["' kilitli'"], 'ext/tccview.js': [", 'kilit')"],
+  const L = { 'cabinet.js': ["|| 'Ek cihaz'"], 'cabinet/checks.js': ["|| 'Ek cihaz'"], 'hygiene.js': ["['sonlu olmayan"], 'ext/hygiene.js': ['`Kilitli katmanlardaki', '`Tolerans <', "label: 'Proje hijyeni'"], 'ext/mvprot.js': ['`Koordinasyon (', ", '+ AG kesici'"], 'ext/netmodel.js': ["' kilitli'"], 'ext/tccview.js': [", 'kilit')"],
     'ext/plc.js': ['} cihaz`'], 'ext/plcpages.js': ['} makrosu`', '} kural`'], 'ext/pluginhost.js': ['} kuruldu`', "btn('Anahtarlar"], 'ext/losses.js': ["' besleme'", ", '+ Basamak')", 'kademe: ${'], 'ext/datagrid.js': ["message: 'Bu kaynak", "'Rapor sorgusu' }"],
     'ext/checkout.js': ["}), 'Devral'"], 'ext/dwgout.js': ["label: 'DWG (deneysel)"], 'ext/palettes.js': ['`Palet: ', "' kopya'", '` · birim'], 'main.js': ['`Koordinat: '], 'ui/calc-panel.js': ["[2, '2 (1 faz)'"], 'export3d.js': ["label: 'glTF ikili", "label: 'STL ikili"] };
   for (const [f, a] of Object.entries(L)) { const s = oku(f); for (const x of a) assert.ok(!s.includes(x), `${f}: ${x}`); }

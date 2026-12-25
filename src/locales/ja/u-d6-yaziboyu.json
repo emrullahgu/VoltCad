@@ -42,5 +42,6 @@
   "sonuç sayı değil": "結果が数値ではありません",
   "Baş aşağı devre numarası okunur yapıldı": "上下逆の回路番号を読める向きに修正",
   "Baş aşağı devre numaralarını okunur yap": "上下逆の回路番号を読める向きにする",
-  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "旧バージョンでは、回転したシンボルの回路番号が上下逆に書かれることがありました。文字は同じ位置で向きが直されます。"
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "旧バージョンでは、回転したシンボルの回路番号が上下逆に書かれることがありました。文字は同じ位置で向きが直されます。",
+  "sonlu olmayan koordinat": "有限でない座標"
 }

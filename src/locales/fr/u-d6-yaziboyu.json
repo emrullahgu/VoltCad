@@ -42,5 +42,6 @@
   "sonuç sayı değil": "le résultat n’est pas un nombre",
   "Baş aşağı devre numarası okunur yapıldı": "Numéro de circuit à l'envers rendu lisible",
   "Baş aşağı devre numaralarını okunur yap": "Rendre lisibles les numéros de circuit à l'envers",
-  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Les anciennes versions pouvaient écrire à l'envers le numéro de circuit d'un symbole tourné. Le texte est retourné au même endroit."
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Les anciennes versions pouvaient écrire à l'envers le numéro de circuit d'un symbole tourné. Le texte est retourné au même endroit.",
+  "sonlu olmayan koordinat": "coordonnée non finie"
 }

@@ -6,6 +6,15 @@ import { CadDocument } from '../src/document.js';
 import { runHygiene, commitHygiene, reportRows, HYGIENE_DEFAULTS } from '../src/hygiene.js';
 import { ensureAttdefs, setAttr, uprightAttr } from '../src/electrical.js';
 import { LUX_PRESETS, luxPresetIndex } from '../src/lighting.js';
+import { fileURLToPath } from 'node:url';
+import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
+import { parseDrawing } from '../src/parsecore.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import { dxfToDwgR2000 } from '../src/dwg/r2000.js';
+import { hygieneCsv } from '../src/hygiene.js';
+import { addCatalog, setOutLang, getOutLang, setLang } from '../src/i18n.js';
+import '../src/ext/dxfcompat.js';
+import '../src/ext/dxfpass.js';
 
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m}: ${a} / ${b}`);
 const KAPALI = { audit: false, degenerate: false, emptyText: false, overkill: false, gaps: false, joinPlines: false, purge: false };
@@ -55,6 +64,43 @@ test('AYD: 500 lx hedefte listenin ilk 500 lx türü seçili gelir; seçilen tü
   assert.equal(luxPresetIndex(500, LUX_PRESETS[at.at(-1)][0]), at.at(-1));
   assert.equal(LUX_PRESETS[luxPresetIndex(100, LUX_PRESETS[at[0]][0])][1], 100, 'hedef değiştiyse tür hedefe uyar');
   assert.equal(LUX_PRESETS[luxPresetIndex(437)][1], 0, 'listede olmayan hedef: özel değer');
+  const ozel = LUX_PRESETS.findIndex(([, v]) => !v); assert.equal(luxPresetIndex(500, LUX_PRESETS[ozel][0]), ozel, 'seçilen özel değer de hatırlanır');
   const s = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(s, /selected: i === luxPresetIndex\(st\.E, st\.room\)/); assert.doesNotMatch(s, /selected: v === st\.E/);
+});
+
+test('HIJYEN: DXF ve DWG dosyasından açılan eski çizimde de düzeltilir, yeniden kaydedilip açılınca kalır', async () => {
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)));
+  const ac = (b, n) => { const d = new CadDocument(); d.load(parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, n, new Uint8Array(b).slice().buffer), n); return d; };
+  const yazi = (d) => [...d.items.values()].filter((i) => i.e.type === 'INSERT').map((i) => i.e.attribs[0].text), s = writeDxf2004(eski(Math.PI).doc), enc = (x) => new TextEncoder().encode(x);
+  for (const [n, b] of [['a.dxf', enc(s)], ['a.dwg', dxfToDwgR2000(s).bytes]]) {
+    const d = ac(b, n), once = structuredClone(yazi(d)); assert.equal(typeof once[0], 'object');
+    assert.ok(commitHygiene(d, runHygiene(d, { ...KAPALI, uprightAttrs: true })), n);
+    for (const a of [yazi(d)[0], yazi(ac(enc(writeDxf2004(d)), 'b.dxf'))[0]]) { // elle hesap: yukarıdaki kutu
+      near(a.rotation, 0, n); assert.equal(a.text, '12'); assert.deepEqual([a.halign, a.valign], [2, 3]);
+      near(a.endPoint.x, 99.1, n); near(a.endPoint.y, 49.3, n); near(a.startPoint.x, 99.1 - 0.896, n); near(a.startPoint.y, 49.3 - 0.56, n);
+    }
+    near(yazi(d)[1].rotation, Math.PI, 'kilitli katman');
+    assert.equal(commitHygiene(d, runHygiene(d, { ...KAPALI, uprightAttrs: true })), null, 'ikinci kez değişmez');
+    d.undo(); assert.deepEqual(yazi(d), once); d.redo(); near(yazi(d)[0].rotation, 0, 'yinele');
+  }
+});
+
+test('HIJYEN: sembolü açık, yazısı kilitli katmandaysa ya da yazı görünmezse dokunulmaz', () => {
+  for (const ek of [{ layer: 'KILIT' }, { isVisible: false }]) {
+    const { doc, ids } = eski(Math.PI); Object.assign(doc.items.get(ids[0]).e.attribs[0], ek);
+    assert.equal(commitHygiene(doc, runHygiene(doc, { ...KAPALI, uprightAttrs: true })), null, JSON.stringify(ek));
+  }
+});
+
+test('HIJYEN CSV açıklamaları çıktı dilinde (arayüz dilinde değil)', () => {
+  const R = new URL('../src/locales/en/', import.meta.url), eskiDil = getOutLang();
+  for (const f of fs.readdirSync(R)) addCatalog('en', JSON.parse(fs.readFileSync(new URL(f, R), 'utf8')));
+  const doc = new CadDocument(), L = (a, b) => ({ type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: a[0], y: a[1], z: 0 }, endPoint: { x: b[0], y: b[1], z: 0 } });
+  doc.addEntities('x', [L([0, 0], [10, 0]), L([10.001, 0], [10.001, 5]), L([NaN, 0], [1, 1])]);
+  setLang('tr', { persist: false }); setOutLang('en', { persist: false });
+  try {
+    const csv = hygieneCsv(runHygiene(doc, { ...KAPALI, audit: true, gaps: true }).report);
+    assert.doesNotMatch(csv, /birim|sonlu/); assert.match(csv, / units/); assert.match(csv, /coordinate/);
+  } finally { setOutLang(eskiDil, { persist: false }); }
 });

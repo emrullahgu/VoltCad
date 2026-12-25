@@ -42,5 +42,6 @@
   "sonuç sayı değil": "النتيجة ليست رقمًا",
   "Baş aşağı devre numarası okunur yapıldı": "تم تعديل رقم دائرة مقلوب ليصبح مقروءًا",
   "Baş aşağı devre numaralarını okunur yap": "جعل أرقام الدوائر المقلوبة مقروءة",
-  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "كانت الإصدارات القديمة قد تكتب رقم الدائرة مقلوبًا عند الرمز المُدوَّر. يُقلب النص في مكانه نفسه."
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "كانت الإصدارات القديمة قد تكتب رقم الدائرة مقلوبًا عند الرمز المُدوَّر. يُقلب النص في مكانه نفسه.",
+  "sonlu olmayan koordinat": "إحداثية غير منتهية"
 }

@@ -185,7 +185,7 @@ export function auditEntity(e0, ctx = {}) {
   if (!e0 || typeof e0 !== 'object') return { e: null, fixes: ['nan'], desc: [tOut('geçersiz nesne')] };
   let e = e0;
   const w = () => { if (e === e0) e = clone(e0); return e; };
-  if (hasBadPoint(e0)) return { e: null, fixes: ['nan'], desc: ['sonlu olmayan koordinat'] };
+  if (hasBadPoint(e0)) return { e: null, fixes: ['nan'], desc: [tOut('sonlu olmayan koordinat')] };
   for (const k of SCALAR_DELETE[e0.type] || []) if (typeof e0[k] !== 'number' || !Number.isFinite(e0[k])) return { e: null, fixes: ['nan'], desc: [tOut('geçersiz {k}', { k })] };
   if (e0.type === 'INSERT' && ctx.blocks && e0.name && !hasBlockCI(ctx.blocks, e0.name)) return { e: null, fixes: ['missingBlock'], desc: [tOut('blok "{name}" tanımlı değil', { name: e0.name })] };
   // köşeler
@@ -273,7 +273,7 @@ function uprightStage(M, ids, R) {
   for (const id of ids) {
     const e = getE(M, id);
     if (e?.type !== 'INSERT' || !e.attribs?.length) continue;
-    const at = e.attribs.map((a) => uprightAttr(a) || a), n = at.filter((a, i) => a !== e.attribs[i]).length;
+    const at = e.attribs.map((a) => (M.layers.get(a.layer)?.locked ? a : uprightAttr(a) || a)), n = at.filter((a, i) => a !== e.attribs[i]).length;
     if (n) { setE(M, id, { ...e, attribs: at }); rec(R, 'audit', 'upright', { id, e, name: e.name, n }); }
   }
 }
@@ -438,7 +438,7 @@ function gapStage(M, ids, o, R) {
         const fresh = !work.has(m.id);
         if (!setEndpoint(W(m.id), m.end, target.p)) { if (fresh) work.delete(m.id); failed++; continue; }
         moved++;
-        rec(R, 'gaps', 'snap', { id: m.id, e: getE(M, m.id), x: target.p[0], y: target.p[1], desc: t('{v} birim', { v: Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]).toExponential(2) }) });
+        rec(R, 'gaps', 'snap', { id: m.id, e: getE(M, m.id), x: target.p[0], y: target.p[1], desc: tOut('{v} birim', { v: Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]).toExponential(2) }) });
       }
       if (moved && !failed) rec(R, 'gaps', 'gap', { x: target.p[0], y: target.p[1], type: 'GAP', layer: getE(M, target.id)?.layer, desc: tOut('{n} uç', { n: mem.length }) });
     }

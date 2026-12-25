@@ -242,7 +242,7 @@ export function extraLossRows(extra, lookup = () => null) {
     const src = isFinite(man) && man >= 0 ? 'elle' : `katalog ${rec.id} (${fromRec.basis})`;
     for (let q = 0; q < qty; q++) {
       const tag = x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `-K${i + 1}${qty > 1 ? '.' + (q + 1) : ''}`;
-      out.push({ key: `e:${i}:${q}`, label: `${tag} ${x.name || 'Ek cihaz'}`, P, src });
+      out.push({ key: `e:${i}:${q}`, label: `${tag} ${x.name || t('Ek cihaz')}`, P, src });
     }
   });
   return out;
