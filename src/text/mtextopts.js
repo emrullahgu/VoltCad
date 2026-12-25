@@ -2,6 +2,7 @@
 import { prompt, kwLabel } from '../prompt.js';
 import { distOpts, angOpts } from '../commands/util.js';
 import { t } from '../i18n.js';
+import { currentTextStyle } from './curstyle.js';
 
 const KW = [
   { key: 'Height', tr: 'Yükseklik', id: 'height' }, { key: 'Justify', tr: 'yAsla', id: 'just' }, { key: 'Line spacing', tr: 'satır aralığI', id: 'line' },
@@ -42,7 +43,7 @@ export function askMtextCorner(ed, tl, title, c1, o, done) {
       onValue: (v) => { const a = ATTACH[v.toUpperCase()]; if (a) { o.attach = a; main(); } else { say(t('Geçersiz yaslama: {v}', { v })); sub.just(); } return true; } }),
     line: () => ask(t('Satır aralığı türünü girin'), { inputKind: 'keyword', keywords: EXACT, defaultText: kwLabel(EXACT[(o.spacingStyle || 1) - 1]), onEnter: () => { factor(); return true; }, onKeyword: (id) => { o.spacingStyle = id; factor(); } }),
     rot: () => ask(t('Dönme açısını belirtin'), angOpts(ed, tl, { title, default: 0, onValue: (rad) => { o.rotation = rad; main(); } })),
-    style: () => ask(t('Yazı stili adını girin'), { inputKind: 'string', spaces: true, defaultText: o.style || 'Standard', onEnter: () => { main(); return true; }, onValue: (v) => {
+    style: () => ask(t('Yazı stili adını girin'), { inputKind: 'string', spaces: true, defaultText: o.style || currentTextStyle(ed.doc), onEnter: () => { main(); return true; }, onValue: (v) => {
       const s = [...(ed.doc.textStyles?.values?.() || [])].find((x) => String(x?.name).toLocaleLowerCase('tr') === v.toLocaleLowerCase('tr'));
       if (s) o.style = s.name; else if (v.toUpperCase() === 'STANDARD') o.style = 'Standard'; else say(t('Yazı stili yok: {v}', { v }));
       main(); return true;

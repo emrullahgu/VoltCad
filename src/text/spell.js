@@ -28,13 +28,19 @@ function matchCase(word, suggestion, locale) {
   return suggestion;
 }
 
+const KINDS = ['TEXT', 'MTEXT', 'ATTRIB', 'DIM', 'MLEADER'];
+/** Denetlenemeyen girdi: kilitli katman ya da alan değeri */
+function unchecked(doc, entry) {
+  const it = doc.items.get(entry.id), attr = it.e.attribs?.[entry.path.attr];
+  return !!(doc.isLocked?.(it) || it.e._fld || attr?._fld || attr?.text?._fld || entry.raw.includes('%<'));
+}
+export const spellSkipped = (doc, ids = null) => collectEntries(doc, { ids, kinds: KINDS }).filter((x) => unchecked(doc, x)).length;
+
 /** Sözcük konumları BUL'un düz metnindeki UTF-16 konumlarıdır. Yığınlar ve alan değerleri değiştirilemez. */
 export function spellIssues(doc, ids = null) {
   const issues = [];
-  for (const entry of collectEntries(doc, { ids, kinds: ['TEXT', 'MTEXT', 'ATTRIB'] })) {
-    const it = doc.items.get(entry.id), e = it.e;
-    const attr = e.attribs?.[entry.path.attr];
-    if (doc.isLocked?.(it) || e._fld || attr?._fld || attr?.text?._fld || entry.raw.includes('%<')) continue;
+  for (const entry of collectEntries(doc, { ids, kinds: KINDS })) {
+    if (unchecked(doc, entry)) continue;
     let plain = entry.plain;
     if (entry.codec === 'mtext') plain = parseMText(entry.raw).cells.map((c) => c.stack ? ' '.repeat(c.ch.length) : c.ch).join('');
     for (const m of plain.matchAll(/[\p{L}\p{N}_]+/gu)) {

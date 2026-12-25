@@ -60,14 +60,14 @@ export function mleaderAlignTool(ed) {
       if (tv.st === 'opt') {
         if (v === 'D') { tv.mode = 'distribute'; tv.st = 'd1'; tv.refresh(); return true; }
         if (v === 'P') { tv.mode = 'parallel'; tv.st = 'ref'; tv.refresh(); return true; }
-        if (v === 'S') { tv.mode = 'spacing'; tv.st = 'sp'; tv.refresh(); return true; }
+        if (v === 'S') { tv.st = 'sp'; tv.refresh(); return true; }
         if (v === 'U' || v === '') { tv.mode = 'align'; tv.st = 'ref'; tv.refresh(); return true; }
         msg(ed, t('Geçersiz seçenek: {s}', { s: String(raw).trim() })); return true;
       }
       if (tv.st === 'sp') {
         const x = parseNum(raw);
         if (!(x > 0)) { msg(ed, t('Pozitif bir aralık girin'), true); return true; }
-        tv.spacing = x; tv.st = 'ref'; tv.refresh(); return true;
+        tv.spacing = x; tv.mode = 'spacing'; tv.st = 'ref'; tv.refresh(); return true;
       }
       return false;
     },
@@ -164,7 +164,8 @@ export function collectAt(ed, ids, ents0, o, p = null) {
   if (r.error) return r;
   if (r.blockDef) doc.blocks.set(r.blockDef.name, r.blockDef);
   if (p) moveMLeaderGrip(r.entity, 'mlt', p, doc.blocks); // içerik tıklanan noktaya (ok uçları yerinde)
-  const changes = [{ id: ids[0], before: clone(ents0[0]), after: r.entity }, ...ids.slice(1).map((id, i) => ({ id, before: clone(ents0[i + 1]), after: null }))];
+  const was = (id) => clone(doc.items.get(id).e); // ents0 çevrilmiş kopyalardır: geri alma özgün nesneyi getirmeli
+  const changes = [{ id: ids[0], before: was(ids[0]), after: r.entity }, ...ids.slice(1).map((id) => ({ id, before: was(id), after: null }))];
   doc.commit(t('MLEADERCOLLECT'), changes);
   return r;
 }
@@ -180,7 +181,7 @@ registerTool('mleaderremove', (ed) => {
       if (tv.id == null) { const id = pickML(ed, p); if (id == null) { msg(ed, t('Yerel MLEADER bulunamadı'), true); return; } tv.id = id; tv.refresh(); return; }
       const it = ed.doc.items.get(tv.id);
       if (!it) { tv.id = null; tv.refresh(); return; }
-      const x = clone(it.e);
+      const x = native(it.e);
       if (removeLeaderNear(x, p, ed.doc.blocks)) ed.doc.commit(t('MLEADER: kılavuz kaldır'), [{ id: tv.id, before: clone(it.e), after: x }]);
       else msg(ed, t('Son kılavuz kaldırılamaz'), true);
     },

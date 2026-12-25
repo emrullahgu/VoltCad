@@ -33,6 +33,7 @@ function basicVars(m, out) {
 }
 /** Ölçünün etkin stil değişkenleri: tablo kaydı + kendi DSTYLE geçersiz kılmaları → {style, ovr} */
 export function dimVarsOf(doc, e) {
+  doc = doc._model || doc; // paftadaki ölçünün stil kaydı ve sembol adları modeldedir
   const s = dsState(doc), name = findName(s.tbl, e.styleName) || findName(s.tbl, 'Standard'), ovr = {};
   // VoltCAD'in stilsiz / adı tabloda olmayan ölçüsü: yazı boyu, renk, ok vb. dosyadaki VOLTCAD_n kaydındadır (Standard'ın değil)
   const own = [e._dsrec, e.styleName].find((n) => RESERVED_RE.test(n || '')), rec = own && doc._nat?.ds?.[String(own).toUpperCase()];

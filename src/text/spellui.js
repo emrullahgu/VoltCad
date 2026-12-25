@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { t } from '../i18n.js';
-import { spellIssues, applySpelling } from './spell.js';
+import { spellIssues, spellSkipped, applySpelling } from './spell.js';
 
 /** SPELL: önerileri tek tek incele. İptal, henüz onaylanmamış değişikliklerin tümünü bırakır. */
 export async function spellDialog(H, ed) {
   const { doc } = ed, { h } = H;
   const ids = ed.sel.size ? [...ed.sel] : null;
   const issues = spellIssues(doc, ids);
+  const skip = spellSkipped(doc, ids), note = skip ? ' ' + t('{n} yazı denetlenmedi (kilitli katman ya da alan).', { n: skip }) : '';
   if (!issues.length) {
-    ed.app.message(t('Bilinen yazım hatası bulunamadı.'));
+    ed.app.message(t('Bilinen yazım hatası bulunamadı.') + note);
     return;
   }
   const changes = await H.openDlg((f, resolve, close) => {
@@ -50,5 +51,5 @@ export async function spellDialog(H, ed) {
   });
   if (!changes || ed.doc !== doc) return;
   const n = applySpelling(doc, changes, t('Yazım denetimi'));
-  ed.app.message(t('{n} sözcük düzeltildi', { n }));
+  ed.app.message(t('{n} sözcük düzeltildi', { n }) + (note && '.' + note));
 }

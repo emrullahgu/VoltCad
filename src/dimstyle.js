@@ -119,6 +119,7 @@ export function normalizeOverrides(o) {
 // ================================================================ belge durumu
 /** Belgenin stil durumu (yoksa kurulur; Standard her zaman vardır) */
 export function dsState(doc) {
+  doc = doc._model || doc; // pafta belgesi modelin tablosunu kullanır
   const s = (doc._dimStyles ||= { tbl: {}, cur: STANDARD, ovr: {} });
   if (!s.tbl || typeof s.tbl !== 'object') s.tbl = {};
   if (!findName(s.tbl, STANDARD)) s.tbl[STANDARD] = defaultStyle();

@@ -16,6 +16,7 @@ import { parseMText, cellsPlain, spliceCells, serializeMText, editMTextPlain } f
 import { parseText, serializeText, spliceTextCells, editTextPlain } from './textcodes.js';
 import { refitText } from './dtext.js';
 import { cellRef } from '../table/model.js';
+import { nativizeMLeader, layoutMLeader } from '../mleader.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { textWidth, cleanText } from '../geometry.js';
 
@@ -296,7 +297,7 @@ function writeRaw(entry, raw, entOf, blkOf) {
   const p = entry.path;
   if (p.block) { const be = blkOf(p.block)[p.index]; if (be) { be.text = raw; if (be.type === 'TEXT') refitText(be, measureText); } return; }
   const e = entOf(entry.id);
-  if (p.field) { e[p.field] = raw; if (e.type === 'TEXT') refitText(e, measureText); }
+  if (p.field) { e[p.field] = raw; if (e.type === 'TEXT') refitText(e, measureText); else if (p.field === 'textContent' && nativizeMLeader(e)) layoutMLeader(e); } // sola bakan kılavuzun yazısı iniş çizgisine göre yeniden yerleşir
   else if (p.attr != null) { const a = e.attribs?.[p.attr]; if (a) { const t = a.text && typeof a.text === 'object' ? a.text : a; t.text = raw; refitText(t, measureText); } }
   else if (p.cell != null) { const c = e.cells?.[p.cell]; if (c) c.text = raw; }
   else if (p.tr != null) { const c = e._tbl?.cells[p.tr]?.[p.tc]; if (c) { c.t = raw; delete c.fd; } } // blok: src/table/hooks.js işlem kancası

@@ -67,7 +67,7 @@ export function getDli(ed) {
 }
 function setDli(ed, v) {
   const md = getHost()?.modelDoc || ed.doc;
-  if (md?._dimStyles) setOverride(md, 'DIMDLI', v / (effectiveStyle(md).DIMSCALE || 1));
+  if (md?._dimStyles) { setOverride(md, 'DIMDLI', v / (effectiveStyle(md).DIMSCALE || 1)); md.dirty = true; }
   ed.app.dimStyle = { ...(ed.app.dimStyle || {}), dli: v };
   try { globalThis.localStorage?.setItem(DLI_KEY, String(v)); } catch { /* yok say */ }
 }
@@ -157,7 +157,7 @@ export function smartDimTool(ed) {
   const tt = {
     prompt: DIM_MAIN, st: 'main', pts: [], made: [], text: '', lock: null, kind: null, src: null, rmode: null, count: 0,
     base: () => tt.pts.at(-1) ?? null,
-    reset(m) { tt.st = 'main'; tt.pts = []; tt.kind = null; tt.src = null; tt.lock = null; tt.text = ''; tt.rmode = null; tt.l1 = null; tt.mk = null; tt.pending = null; ed.setPrompt(DIM_MAIN); if (m) msg(ed, m); },
+    reset(m) { tt.st = 'main'; tt.pts = []; tt.kind = null; tt.src = null; tt.lock = null; tt.text = ''; tt.rmode = null; tt.l1 = null; tt.mk = null; tt.pending = null; tt.askRot = false; ed.setPrompt(DIM_MAIN); if (m) msg(ed, m); },
     /** Konum bekleyen durum için ölçü */
     make(c) {
       const o = { props: tt.props || (tt.props = curProps(ed)), text: tt.text };
@@ -199,7 +199,7 @@ export function smartDimTool(ed) {
     },
     startChain(mode) {
       const L = lastDim(ed);
-      const sub = chainTool(ed, mode, { back: () => { ed.tool = tt; tt.reset(); }, onMade: (ids) => { tt.made.push(ids); tt.count++; } });
+      const sub = chainTool(ed, mode, { back: () => { ed.tool = tt; tt.reset(); }, onMade: (ids) => { tt.made.push(ids); tt.count++; }, onUndo: (ids) => { const i = tt.made.indexOf(ids); if (i >= 0) { tt.made.splice(i, 1); tt.count--; } } });
       sub.name = tt.name;
       ed.tool = sub;
       ed.setPrompt(sub.prompt);
@@ -410,7 +410,7 @@ export function chainTool(ed, mode, opts = {}) {
       if (v === 'U') {
         const ids = tt.made.pop();
         if (!ids) { msg(ed, t('Geri alınacak ölçü yok')); return true; }
-        undoDims(ed, ids); tt.count = Math.max(0, tt.count - 1);
+        undoDims(ed, ids); tt.count = Math.max(0, tt.count - 1); opts.onUndo?.(ids);
         if (tt.hist.length) tt.chain = tt.hist.pop();
         msg(ed, t('Son ölçü geri alındı'));
         return true;

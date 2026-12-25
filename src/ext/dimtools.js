@@ -81,8 +81,9 @@ export function dimSpaceTool(ed) {
         if (!ids.length) { ed.finishTool(); return; }
         const go = (v) => {
           const b = nativizeDim(ed.doc, ed.doc.items.get(base).e), { changes } = dimChanges(ed.doc, ids, () => true);
+          const was = changes.map((c) => JSON.stringify(c.after)); // atlanan dosya ölçüsü çevrilmiş hâliyle yazılmaz
           const n = b ? spaceDims(b, changes.map((c) => c.after), v) : 0;
-          if (n) ed.doc.commit(t('Ölçüleri arala'), changes.filter((c) => JSON.stringify(c.before) !== JSON.stringify(c.after)));
+          if (n) ed.doc.commit(t('Ölçüleri arala'), changes.filter((c, i) => JSON.stringify(c.after) !== was[i]));
           if (n < ids.length) msg(ed, t('{n} ölçü tabana paralel değil, atlandı', { n: ids.length - n }));
           done(ed, n);
         };

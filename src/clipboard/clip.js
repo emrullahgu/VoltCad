@@ -35,11 +35,15 @@ const ML_TYPES = new Set(['MULTILEADER', 'MLEADER']);
 function eachBlockRef(e, fn) {
   const visit = (o, k) => { const n = o[k]; if (typeof n !== 'string' || !n) return; const r = fn(n); if (typeof r === 'string' && r !== n) o[k] = r; };
   for (const k of ['name', 'blockName', 'block']) visit(e, k);
+  for (const o of [e._dv, e._dovr]) if (isObj(o)) for (const k of ['DIMBLK', 'DIMBLK1', 'DIMBLK2', 'DIMLDRBLK']) visit(o, k); // ölçü okları
+  if (isObj(e._mlr)) visit(e._mlr, 'arrow');
   if (ML_TYPES.has(e.type)) { // blok içerikli çoklu kılavuz: ad iç içe nesnededir
     const walk = (o, d) => { if (d > 6 || !isObj(o)) return; for (const [k, v] of Object.entries(o)) { if ((k === 'name' || k === 'blockName' || k === 'block') && typeof v === 'string') visit(o, k); else if (isObj(v)) walk(v, d + 1); } };
     for (const v of Object.values(e)) if (isObj(v)) walk(v, 0);
   }
 }
+/** Nesnenin başvurduğu yazı stili adları (ölçü ve çoklu kılavuzunkiler dahil) */
+const textStylesOf = (o) => [o.styleName, o.textStyle, o.text?.styleName, o._dv?.DIMTXSTY, o._dovr?.DIMTXSTY, o._mlr?.tstyle];
 /** Katman taşıyan nesneler: varlık ve öznitelikleri */
 function eachLayered(e, fn) { fn(e); for (const a of Array.isArray(e.attribs) ? e.attribs : []) if (isObj(a)) fn(a); }
 const cleanEnt = (e) => { const c = jsonSafe(e); if (!isObj(c)) return null; for (const k of OWNER_KEYS) delete c[k]; if (isObj(c._idef)) delete c._idef.h0; return c; }; // h0: resim tanımının kaynak dosyadaki tutamacı (Ü2.4)
@@ -77,7 +81,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
     eachLayered(e, (o) => {
       const L = o.layer != null ? doc.layers.get(o.layer) : null;
       if (L && !layers.has(o.layer)) { layers.set(o.layer, L); addLtype(L.lt); }
-      addLtype(o.lineType); addStyle(o.styleName); addStyle(o.textStyle); if (isObj(o.text)) addStyle(o.text.styleName);
+      addLtype(o.lineType); textStylesOf(o).forEach(addStyle);
     });
     eachBlockRef(e, (n) => {
       const b = blocks.has(n) ? null : doc.blocks.get(n);
@@ -315,7 +319,7 @@ function usedNames(doc, docs, added) {
     if (!isObj(e)) return;
     eachLayered(e, (o) => {
       used.layers.add(upper(o.layer)); used.ltypes.add(upper(o.lineType));
-      for (const s of [o.styleName, o.textStyle, o.text?.styleName]) used.textStyles.add(upper(s));
+      for (const s of textStylesOf(o)) used.textStyles.add(upper(s));
     });
     eachBlockRef(e, (n) => { const k = upper(n); if (!used.blocks.has(k)) { used.blocks.add(k); cand.get(k)?.entities?.forEach(visit); } });
   };

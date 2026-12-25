@@ -143,9 +143,10 @@ export function mleaderStyleDialog(ed) {
   const H = getHost(), h = H.h, doc = ed.doc, tab = styleTable(doc), work = clone(tab);
   let cur = getSysvar('CMLEADERSTYLE', 'Standard');
   if (!work[cur]) cur = 'Standard';
+  let now = cur; // geçerli stil Tamam ile değişir (İptal'de kopyalanan stil tabloya girmez)
   return H.openDlg((f, resolve, close) => {
     const list = h('select', { size: 8, style: 'min-width:160px' });
-    const fill = () => list.replaceChildren(...Object.keys(work).map((k) => h('option', { value: k, selected: k === cur }, k + (k === getSysvar('CMLEADERSTYLE', 'Standard') ? t(' (geçerli)') : ''))));
+    const fill = () => list.replaceChildren(...Object.keys(work).map((k) => h('option', { value: k, selected: k === cur }, k + (k === now ? t(' (geçerli)') : ''))));
     const num = () => h('input', { type: 'number', step: 'any', min: '0', style: 'width:7em' }), chk = () => h('input', { type: 'checkbox', style: 'width:auto' });
     const sel = (opts) => h('select', {}, ...opts.map(([k, l]) => h('option', { value: String(k) }, l)));
     const used = (k) => Object.values(work).map((s) => s[k]);
@@ -158,7 +159,8 @@ export function mleaderStyleDialog(ed) {
       block: sel([[BALLOON_BLOCK, t('Devre balonu')], ...extra([...doc.blocks.keys()].filter((n) => !n.startsWith('*') && n !== BALLOON_BLOCK).map((n) => [n, n]), used('block').filter((n) => n && n !== BALLOON_BLOCK))]), bs: num(),
     };
     const show = () => { const s = work[cur]; for (const [k, el] of Object.entries(E)) if (typeof s[k] === 'boolean') el.checked = s[k]; else el.value = String(k === 'block' ? s[k] || BALLOON_BLOCK : s[k] ?? ''); };
-    const read = () => { const o = { lw: work[cur].lw }; for (const [k, el] of Object.entries(E)) o[k] = typeof work[cur][k] === 'boolean' ? !!el.checked : el.value; if (o.kind !== 'block') o.block = work[cur].kind === 'block' ? '' : work[cur].block; work[cur] = normalizeStyle(o, cur); };
+    const read = () => { for (const k of ['asz', 'maxPts', 'dogleg', 'h', 'gap', 'bs']) if (String(E[k].value).trim() === '' || !(+E[k].value >= 0)) E[k].value = String(work[cur][k]); // boş / geçersiz alan 0 sayılmaz
+      const o = { lw: work[cur].lw }; for (const [k, el] of Object.entries(E)) o[k] = typeof work[cur][k] === 'boolean' ? !!el.checked : el.value; if (o.kind !== 'block') o.block = work[cur].kind === 'block' ? '' : work[cur].block; work[cur] = normalizeStyle(o, cur); };
     for (const el of Object.values(E)) el.addEventListener('change', read);
     list.addEventListener('change', () => { read(); cur = list.value; show(); });
     const btn = (label, fn) => h('button', { class: 'btn small', type: 'button', onclick: fn }, label);
@@ -166,16 +168,16 @@ export function mleaderStyleDialog(ed) {
     const add = btn(t('Kopyala'), () => {
       read();
       const n = cleanStyleName(newName.value || `${cur}_KOPYA`);
-      if (!n || work[n]) { if (n) H.toast?.(t('Bu adda stil var'), true); return; }
+      if (!n || Object.keys(work).some((k) => k.toUpperCase() === n.toUpperCase())) { if (n) H.toast?.(t('Bu adda stil var'), true); return; }
       work[n] = normalizeStyle({ ...work[cur] }, n); cur = n; fill(); show();
     });
     const del = btn(t('Sil'), () => {
       if (BUILTIN_STYLES[cur]) { H.toast?.(t('Yerleşik stil silinemez'), true); return; }
       if (mlStyleUsed(doc, cur)) { H.toast?.(t('Stil çizimde kullanılıyor'), true); return; }
-      delete work[cur]; if (getSysvar('CMLEADERSTYLE', 'Standard') === cur) setSysvar('CMLEADERSTYLE', 'Standard'); cur = 'Standard'; fill(); show();
+      delete work[cur]; if (now === cur) now = 'Standard'; cur = 'Standard'; fill(); show();
     });
 
-    const setCur = btn(t('Geçerli yap'), () => { read(); setSysvar('CMLEADERSTYLE', cur); fill(); });
+    const setCur = btn(t('Geçerli yap'), () => { read(); now = cur; fill(); });
     const row = (label, el, hint) => h('label', { title: hint || '' }, label, el), box = (title, ...els) => h('fieldset', {}, h('legend', {}, title), ...els), R = (...els) => h('div', { class: 'row' }, ...els);
     f.append(h('h2', {}, t('MLEADER stilleri')),
       h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;max-height:65vh;overflow:auto' },
@@ -190,7 +192,7 @@ export function mleaderStyleDialog(ed) {
           h('p', { class: 'muted', style: 'font-size:11px;max-width:420px' }, t('Stil değişince bu stildeki MLEADER\'lar da güncellenir; nesnede ayrıca değiştirilmiş özellikler korunur.')))),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { read(); const skip = mlSkipped(doc, work); commitStyles(ed, work); resolve(work); close(); ed.app?.message?.(t('MLEADER stilleri kaydedildi ({v})', { v: Object.keys(work).length }) + (skip ? '. ' + t('{n} MLEADER bu biçimde düzenlenemediği için güncellenmedi', { n: skip }) : ''), !!skip); } }, t('Tamam'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { read(); const skip = mlSkipped(doc, work); commitStyles(ed, work); if (getSysvar('CMLEADERSTYLE', 'Standard') !== now) setSysvar('CMLEADERSTYLE', now); resolve(work); close(); ed.app?.message?.(t('MLEADER stilleri kaydedildi ({v})', { v: Object.keys(work).length }) + (skip ? '. ' + t('{n} MLEADER bu biçimde düzenlenemediği için güncellenmedi', { n: skip }) : ''), !!skip); } }, t('Tamam'))));
     fill(); show();
   });
 }

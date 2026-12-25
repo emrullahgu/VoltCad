@@ -19,6 +19,9 @@ import { dimRefHandle, latePairs, varsFromPairs } from '../dim/dxfref.js';
 import { LATE_VARS } from '../dim/vars.js';
 import { fmtLength } from '../dim/format.js';
 import { nativizeDim } from '../dim/nativize.js';
+import { ARROWS, arrowKey } from '../dim/vars.js';
+import { findTextStyle } from '../text/curstyle.js';
+import { forEachEntity } from '../standards.js';
 import { dimStyleTabs, drawPreview } from '../ui/dimstyletabs.js';
 import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
@@ -43,7 +46,16 @@ const propOpts = (doc, H) => ({ h0: autoH(H), units: doc?.units ?? 4 });
 function view(ed, H = getHost()) {
   const md = styleDoc(H) || ed.doc;
   dsState(md);
-  return { items: ed.doc.items, units: md.units, _dimStyles: md._dimStyles };
+  return { items: ed.doc.items, units: md.units, _dimStyles: md._dimStyles, _nat: md._nat };
+}
+/** Çevrilemediği için atlanan ölçülerin bildirimi (yoksa boş) */
+const skipNote = (n) => (n > 0 ? '. ' + t('{n} ölçü bu işleme uygun değil, atlandı', { n }) : '');
+/** Değişen stilleri kullandığı halde VoltCAD ölçüsüne çevrilemediği için güncellenemeyen ölçü sayısı */
+export function dimSkipped(doc, names, renames = []) {
+  const hot = new Set(names.map((x) => x.toUpperCase()));
+  let n = 0;
+  forEachEntity(doc, (e) => { if (isAnyDim(e) && !e._native && hot.has(String(renamedTo(e.styleName, renames) || '').toUpperCase()) && !nativeDim(doc, e)) n++; });
+  return n;
 }
 /** Tablo ilk kez kurulurken eski tek stil (app.dimStyle tercihi) Standard'a taşınır */
 export function ensureTable(doc, H = getHost()) {
@@ -323,7 +335,7 @@ export function dimStyleManager(ed) {
       h('p', { class: 'muted', style: 'font-size:11px;max-width:560px' }, t('Stiller çizimde saklanır (.vcad, DXF DIMSTYLE tablosu). Geçersiz kılmalar yalnız yeni ölçülere uygulanır; DIMOVERRIDE seçili ölçülere uygular.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { const n = commitStyles(ed, doc, work._dimStyles, { renames, touched: [...touched], update: updDims.checked }); if (asDef.checked) saveAsDefault(H); resolve(work._dimStyles); close(); msg(n ? t('Ölçü stilleri kaydedildi · {n} ölçü güncellendi', { n }) : t('Ölçü stilleri kaydedildi')); } }, t('Tamam'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { const n = commitStyles(ed, doc, work._dimStyles, { renames, touched: [...touched], update: updDims.checked }); const skip = updDims.checked ? dimSkipped(doc, [...touched], renames) : 0; if (asDef.checked) saveAsDefault(H); resolve(work._dimStyles); close(); msg((n ? t('Ölçü stilleri kaydedildi · {n} ölçü güncellendi', { n }) : t('Ölçü stilleri kaydedildi')) + skipNote(skip), !!skip); } }, t('Tamam'))));
     fill(); show();
   });
 }
@@ -371,7 +383,7 @@ export function dimStyleCl(ed) {
         S.tbl[name] = normalizeStyle({ ...effectiveStyle(doc), desc: S.tbl[exist]?.desc || '' }, name);
         S.cur = name; S.ovr = {};
         const n = commitStyles(ed, doc, S, { label: t('Ölçü stilini kaydet'), touched: [name] }); // yeniden tanımlanan stilin ölçüleri güncellenir
-        ed.finishTool(exist ? t('Stil yeniden tanımlandı: {name} (geçerli) · {n} ölçü güncellendi', { name, n }) : t('Stil kaydedildi: {name} (geçerli)', { name }));
+        ed.finishTool(exist ? t('Stil yeniden tanımlandı: {name} (geçerli) · {n} ölçü güncellendi', { name, n }) + skipNote(dimSkipped(doc, [name])) : t('Stil kaydedildi: {name} (geçerli)', { name }));
         return true;
       }
       if (tv.st === 'restore') {
@@ -421,7 +433,7 @@ export function dimStyleCl(ed) {
     ensureTable(doc, H);
     const ch = applyCurrentChanges(view(ed, H), ids, propOpts(doc, H));
     if (ch.length) ed.doc.commit(t('Ölçü stilini uygula'), ch);
-    ed.finishTool(t('{n} ölçüye {cur} uygulandı', { n: ch.length, cur: dsState(doc).cur }));
+    ed.finishTool(t('{n} ölçüye {cur} uygulandı', { n: ch.length, cur: dsState(doc).cur }) + skipNote(ids.length - ch.length));
   }
   tv.prompt = main();
   return tv;
@@ -451,7 +463,9 @@ export function dimOverrideTool(ed) {
         return true;
       }
       if (tv.st === 'val') {
-        const val = ['str', 'sep', 'blk', 'sty', 'color'].includes(DS_VARS[tv.key].kind) ? (s === '.' && DS_VARS[tv.key].kind !== 'sep' ? '' : s) : /^(on|off|a[cç]ık|kapal[ıi])$/i.test(s) ? (/^(on|a)/i.test(s) ? 1 : 0) : parseNum(s);
+        let val = ['str', 'sep', 'blk', 'sty', 'color'].includes(DS_VARS[tv.key].kind) ? (s === '.' && DS_VARS[tv.key].kind !== 'sep' ? '' : s) : /^(on|off|a[cç]ık|kapal[ıi])$/i.test(s) ? (/^(on|a)/i.test(s) ? 1 : 0) : parseNum(s);
+        if (val && DS_VARS[tv.key].kind === 'sty') val = findTextStyle(doc, val) ?? undefined; // tabloda olmayan ad kayıtta sessizce düşerdi
+        else if (val && DS_VARS[tv.key].kind === 'blk') { const k = arrowKey(val); val = !k || k in ARROWS ? k : [...doc.blocks.keys()].find((b) => b.toUpperCase() === k.toUpperCase()); }
         if (normalizeOverrides({ [tv.key]: val })[tv.key] === undefined) { msg(t('Geçersiz değer: {s}', { s }), true); return true; }
         vars[tv.key] = val; tv.st = 'var';
         ed.setPrompt(t('DIMOVERRIDE — Başka değişken adı (Enter: uygula)'));
@@ -468,7 +482,7 @@ export function dimOverrideTool(ed) {
       ensureTable(doc, H);
       const ch = overrideDimsChanges(view(ed, H), tv.picked, vars, { clear: tv.clear, ...propOpts(doc, H) });
       if (ch.length) ed.doc.commit(tv.clear ? t('Ölçü geçersiz kılmalarını temizle') : t('Ölçü geçersiz kıl'), ch);
-      ed.finishTool(tv.clear ? t('{n} ölçünün geçersiz kılmaları temizlendi', { n: ch.length }) : t('{n} ölçüde {k} geçersiz kılındı', { n: ch.length, k: Object.keys(vars).join(', ') }));
+      ed.finishTool((tv.clear ? t('{n} ölçünün geçersiz kılmaları temizlendi', { n: ch.length }) : t('{n} ölçüde {k} geçersiz kılındı', { n: ch.length, k: Object.keys(vars).join(', ') })) + skipNote(tv.picked.length - ch.length));
     },
     onPoint(p) {
       if (tv.st !== 'pick') return;

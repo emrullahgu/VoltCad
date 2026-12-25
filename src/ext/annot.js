@@ -301,11 +301,11 @@ function mleaderTool(ed, mode = 'auto') {
       return true;
     },
     async finish() {
-      if (tv.phase === 'npts' || tv.phase === 'ltype') { tv.phase = 'tip'; tv.refresh(); return; }
+      if (tv.phase === 'npts' || tv.phase === 'ltype' || tv.phase === 'style') { tv.phase = 'tip'; tv.refresh(); return; }
       if (tv.phase === 'att') { tv.nextAtt(); return; }
       if (tv.phase === 'land0' || tv.phase === 'text') { ed.finishTool(); return; }
       if (tv.phase === 'land' && tv.pts.length > 1) { tv.landing = tv.pts.pop(); tv.leaders = [tv.pts.slice()]; tv.phase = 'more'; tv.refresh(); return; }
-      if (tv.phase === 'tip' || tv.phase === 'style') { ed.finishTool(); return; }
+      if (tv.phase === 'tip') { ed.finishTool(); return; }
       if (tv.phase === 'land') { ed.finishTool(); return; }
       if (tv.phase === 'more') {
         if (custom()) { tv.vals = Object.fromEntries(tags().map((a) => [a.tag, a.def])); if (!tags().length) { tv.make(); return; } tv.phase = 'att'; tv.refresh(); return; }
