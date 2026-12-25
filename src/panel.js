@@ -637,7 +637,7 @@ export function panelCsv(pn, list = null, src = null) {
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
   rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), f(res.It, 1)], [tOut('Ana şalter (A)'), res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],
-    [tOut('Döşeme / ortam / gruplama'), `${pn.method || 'C'} / ${isBuried(pn.method) ? tOut('toprak {t}', { t: pn.groundTemp ?? 20 }) : pn.ambient ?? 30} °C / ${tOut('{n} devre ({mode})', { n: pn.group || 1, mode: groupModesOut()[pn.groupMode] || groupModesOut().bunch })}`], [tOut('Ik3 panoda / Icn (kA)'), `${pn.Ik3 || '-'} / ${pn.Icn || '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom === 'üst pano' ? tOut('Üst pano') : res.zeFrom})` : ''}` : pn.Ze === '' || pn.Ze == null ? tOut('girilmedi') : f(pn.Ze, 3)], [tOut('I"k1min panoda (kA)'), res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], [tOut('Ana KAK'), mainRcdLabel(pn) || '—'], [tOut('Besleme şekli'), (SUPPLY_SRC[res.supply || pn.supply] ? tOut(SUPPLY_SRC[res.supply || pn.supply]) : tOut('belirtilmedi'))],
+    [tOut('Döşeme / ortam / gruplama'), `${pn.method || 'C'} / ${isBuried(pn.method) ? tOut('toprak {t}', { t: pn.groundTemp ?? 20 }) : pn.ambient ?? 30} °C / ${tOut('{n} devre ({mode})', { n: pn.group || 1, mode: groupModesOut()[pn.groupMode] || groupModesOut().bunch })}`], [tOut('Ik3 panoda / Icn (kA)'), `${res.ik3Auto && res.Ik3 > 0 ? `${f(res.Ik3, 3)} (IEC 60909)` : pn.Ik3 || '-'} / ${pn.Icn || '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom === 'üst pano' ? tOut('Üst pano') : res.zeFrom})` : ''}` : pn.Ze === '' || pn.Ze == null ? tOut('girilmedi') : f(pn.Ze, 3)], [tOut('I"k1min panoda (kA)'), res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], [tOut('Ana KAK'), mainRcdLabel(pn) || '—'], [tOut('Besleme şekli'), (SUPPLY_SRC[res.supply || pn.supply] ? tOut(SUPPLY_SRC[res.supply || pn.supply]) : tOut('belirtilmedi'))],
     [tOut('Iz kaynağı'), tOut('IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1–D2), B.52.10 / B.52.12 (E, F), Cu; kθ B.52.14 (hava) / B.52.15 (toprak), kg B.52.17')]);
   return '﻿' + [head, ...rows].map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
@@ -719,7 +719,7 @@ export function rowStatus(pn, row, issues = rowIssues(pn, row)) {
   return 'ok';
 }
 /**
- * Panonun genel sonucu (çizim, CSV ve pano penceresi ortak). status: 'bad' | 'unchecked' | 'ok' | 'empty' (devre yok).
+ * Panonun genel sonucu (çizim, CSV ve pano penceresi ortak). status: 'bad' | 'unchecked' | 'ok' | 'empty' (devre yok) | 'spare' (yalnız yüksüz yedek devre: denetlenen devre yok).
  * "ok" yalnız her satır denetimi ve pano düzeyi denetimi yapılıp sağlandıysa döner.
  * @returns {{status, bad: string[], unk: string[], level: {code, text, bad: boolean}[]}} bad / unk: devre numaraları
  */
@@ -732,13 +732,14 @@ export function panelStatus(pn, res, out = false) {
   if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: T(N_('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}'), { Ik3: n(res.Ik3, 2), Icn: n(pn.Icn, 1), v1: '' }) });
   if (res.feedAmp?.okIz === false && res.rootFeed !== false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: res.main }) });
   const bad = pick('bad'), unk = pick('unchecked');
-  const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : 'ok';
+  const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : st.every((x) => x[1] === 'na') ? 'spare' : 'ok';
   return { status, bad, unk, level };
 }
 /** Çizim ve CSV için tek satırlık sonuç (çıktı dili) */
 function panelStatusLine(pn, res) {
   const q = panelStatus(pn, res, true);
   if (q.status === 'empty') return tOut('Denetim: yapılmadı (devre yok)');
+  if (q.status === 'spare') return tOut('Denetim: yapılmadı (yalnız yedek devre)');
   if (q.status === 'ok') return tOut('Denetim: UYGUN');
   const part = (label, nos, bad) => { const w = [...(nos.length ? [tOut('devre {no}', { no: nos.join(', ') })] : []), ...q.level.filter((x) => x.bad === bad).map((x) => x.text)]; return w.length ? `${label} — ${w.join('; ')}` : ''; };
   return tOut('Denetim: {v}', { v: [part(tOut('UYGUN DEĞİL'), q.bad, true), part(tOut('KONTROL EDİLEMEDİ'), q.unk, false)].filter(Boolean).join('.  ') });
