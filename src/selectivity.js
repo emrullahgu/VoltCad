@@ -11,7 +11,7 @@
 // MCCB (IEC 60947-2): ani açma ayarı Ii için ±%20 tolerans kabulüyle en erken açma 0,8·Ii, en geç 1,2·Ii.
 
 import { inkOn } from './chartink.js';
-import { evaluatePair } from './tcc/coord.js';
+import { evaluatePair, confirmText, instantText } from './tcc/coord.js';
 import { tccFromLegacy } from './tcc/devices.js';
 import { t, tOut, N_, fmtNum, fmtNumOut } from './i18n.js';
 
@@ -31,6 +31,8 @@ export const rowIi = (r) => (+r?.Ii > 0 && +r.Ii >= rowIn(r) ? +r.Ii : null);
 export const rowDevice = (r, curve = 'B') => (isMccbRow(r) ? { kind: 'MCCB', In: rowIn(r), Ii: rowIi(r) ?? 10 * rowIn(r) } : { kind: 'MCB', curve: r.curve || curve, In: r.InUsed });
 /** Ani açmama sınırının (kalkış, üst cihaz olarak seçicilik) cihazı: Ii girilmemişse güvenli taraf — seçili eğrinin alt sınırı, en çok 8·In */
 export const rowDeviceLow = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, Ii: (Math.min((MAG[r.curve || curve] || MAG.B)[0], 8) / 0.8) * d.In }; };
+/** Seçicilik görünümlerinin ortak cihazı (pano, BOYUTLANDIR, TCC, ARIZASIM): Ii girilmemişse üst cihaz olarak en küçük (IiLo), alt cihaz olarak en büyük (Ii) kabul */
+export const rowDeviceSel = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, IiLo: rowDeviceLow(r, curve).Ii }; };
 /** Satır cihazının kısa adı: "C16" ya da "MCCB 250" */
 export const rowDeviceText = (r, curve = 'B') => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`);
 
@@ -44,7 +46,7 @@ export function band(dev) {
     // IEC 60947-2: geleneksel açmama 1,05·In, açma 1,30·In (In ≤ 63 A: 1 saat, In > 63 A: 2 saat); ani açma Ii ± %20.
     // Isıl bölgenin ara noktaları üreticiye özgüdür: yalnız tanımlı noktalar verilir (grafikte işaret + ani açma bandı).
     const Ii = +dev.Ii || 10 * In, tc = In <= 63 ? 3600 : 7200;
-    return { mccb: true, tc, magLo: 0.8 * Ii, magHi: 1.2 * Ii, thLo: 1.05 * In, thHi: 1.3 * In, lo: [], hi: [] };
+    return { mccb: true, tc, magLo: 0.8 * (+dev.IiLo || Ii), magHi: 1.2 * Ii, thLo: 1.05 * In, thHi: 1.3 * In, lo: [], hi: [] };
   }
   const [m1, m2] = MAG[dev.curve] || MAG.B;
   const t255 = In <= 32 ? 60 : 120;
@@ -53,14 +55,14 @@ export function band(dev) {
   return { lo, hi, magLo: m1 * In, magHi: m2 * In, thLo: 1.13 * In, thHi: 1.45 * In };
 }
 
-/** Bantların alt cihazın gecikmeli bölgesinde örtüşmesi (TCC taraması, evaluatePair): {level, first} ya da null; panoda aynı çift çok yinelendiğinden önbellekli */
+/** Aynı çiftin TCC taraması (evaluatePair): {level, first (yalnız gecikmeli bölgede örtüşüyorsa), confirm}; panoda aynı çift çok yinelendiğinden önbellekli */
 const DELAY_CACHE = new Map();
-function delayedOverlap(up, down, Ik) {
-  const key = [up, down].flatMap((d) => [d.kind, d.curve, d.In, d.Ii]).concat(Ik).join('|');
+function tccScan(up, down, Ik) {
+  const key = [up, down].flatMap((d) => [d.kind, d.curve, d.In, d.Ii, d.IiLo]).concat(Ik).join('|');
   if (!DELAY_CACHE.has(key)) {
     if (DELAY_CACHE.size > 500) DELAY_CACHE.clear();
     const r = evaluatePair(tccFromLegacy(up), tccFromLegacy(down), { Ikmax: Ik });
-    DELAY_CACHE.set(key, r.overloadOverlap ? { level: r.level, first: r.Is } : null);
+    DELAY_CACHE.set(key, { level: r.level, first: r.overloadOverlap && r.reason !== 'ani' ? r.Is : null, confirm: r.confirm });
   }
   return DELAY_CACHE.get(key);
 }
@@ -89,22 +91,20 @@ export function selectivity(up, down, Ik = null, opts = null) {
   else level = 'kısmi?';
   // Uç noktalar yetmez: Is'e kadarki gecikmeli bölge zaman–akım taramasıyla da ayrık olmalı. Örtüşüyorsa ilk örtüşme akımından sonra
   // seçicilik güvencesi yoktur; sonuç BOYUTLANDIR ve TCC penceresiyle aynıdır (Ik ani açma bölgesindeyse ya da bilinmiyorsa "yok")
-  const q = level === 'yok' ? null : delayedOverlap(up, down, Ik > 0 ? Ik : null);
-  if (q) { Is = q.first; level = q.level; reason = level === 'kısmi' ? 'gecikmeli' : 'bantlar'; }
-  else if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; } // Ik alt cihazın alma akımına ulaşmıyor: tarama yapılamaz
-  return { overload, Is, magOk, level, reason, ...(q ? { first: q.first } : {}), downMagHi: D.magHi, upMagLo: U.magLo, Ik };
+  const q = level === 'yok' ? null : tccScan(up, down, Ik > 0 ? Ik : null);
+  if (q?.first) { Is = q.first; level = q.level; reason = level === 'kısmi' ? 'gecikmeli' : 'bantlar'; }
+  else if (q?.level === 'bilinmiyor') { level = 'kısmi?'; reason = 'Ik'; } // Ik alt cihazın alma akımına ulaşmıyor: tarama yapılamaz, çoğunlukla A / kA karışıklığı
+  return { overload, Is, magOk, level, reason, ...(q?.first ? { first: q.first } : {}), ...((level === 'tam' || level === 'kısmi?') && q?.confirm?.length ? { confirm: q.confirm } : {}), downPick: D.thHi, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }
 
 // tr: çeviri işlevi (t = arayüz, tOut = belge çıktı dili); anahtarlar N_ ile işaretli (çıkarıcı toplar)
 const levelTextIn = (s, tr) => (s.tcc ? (tr === t || typeof s.textFor !== 'function' ? s.text : s.textFor(tr)) : {
-  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }),
-  kısmi: s.reason === 'aşırı yük'
-    ? tr(N_('kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = {is} A\'e kadar seçici'), { is: Math.round(s.Is) })
-    : s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) })
+  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }) + confirmText(s.confirm, tr),
+  kısmi: s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) })
     : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })
     : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
-  'kısmi?': tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }),
-  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) }) : tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),
+  'kısmi?': s.reason === 'Ik' ? tr(N_('değerlendirilemedi: {note}'), { note: tr(N_('Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin'), { I: `${Math.round(s.Ik)} A`, pick: `${Math.round(s.downPick)} A` }) }) : tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }) + confirmText(s.confirm, tr),
+  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) }) : instantText(s.downMagHi, s.upMagLo, tr),
 }[s.level]);
 /** Seçicilik metni (arayüz dili). Rapora/belgeye yazılan metin için levelTextOut. */
 export const levelText = (s) => levelTextIn(s, t);
@@ -130,8 +130,9 @@ export function tccSelectivity(up, down, Ik = null, opts = {}) {
 }
 function levelTextTcc(r, fa, tr) {
   const src = r.basis === 'tablo' ? tr(N_('üretici tablosu')) : r.basis === 'I²t' ? tr(N_('I²t verisi')) : tr(N_('zaman–akım bantları'));
-  if (r.level === 'tam') return isFinite(r.Is) && r.Is ? tr(N_('tam seçici ({src}: Is = {is})'), { src, is: fa(r.Is) }) : tr(N_('tam seçici ({src})'), { src });
+  if (r.level === 'tam') return (isFinite(r.Is) && r.Is ? tr(N_('tam seçici ({src}: Is = {is})'), { src, is: fa(r.Is) }) : tr(N_('tam seçici ({src})'), { src })) + confirmText(r.confirm, tr);
   if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: fa(r.IsCurve), src }) : tr(N_('kısmi seçici: Is = {is}\'e kadar (Ik = {ik}; {src})'), { is: fa(r.Is), ik: fa(r.Ikmax), src }) + (r.below80 && r.basis !== 'tablo' ? ' — ' + tr(N_('< 80 ms bölgesi: üretici seçicilik tablosuyla doğrulayın')) : '');
+  if (r.reason === 'ani') return instantText(r.downMagHi, r.upMagLo, tr);
   return tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: fa(r.Is), src });
 }
 

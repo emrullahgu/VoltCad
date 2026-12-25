@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* A seletividade se baseia em dados adotados do disjuntor que não foram informados; o que deve ser confirmado está nos detalhes dos circuitos.",
+  " — doğrulayın: {list}": " — confirme: {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "ajuste Ii do dispositivo a montante não informado, adotado {I} A",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "ajuste Ii do dispositivo a jusante não informado, adotado {I} A",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "curva térmica do disjuntor em caixa moldada adotada (curva do fabricante)",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "tolerâncias da unidade de disparo eletrônica adotadas (dados do fabricante)",
+  "Seçici olmayan çiftler": "Pares não seletivos",
+  "Kısmen seçici çiftler": "Pares parcialmente seletivos",
+  "Seçiciliği değerlendirilemeyen çiftler": "Pares cuja seletividade não pôde ser avaliada",
+  "Tam seçici, ama kabuller doğrulanacak": "Seletividade total, mas as hipóteses devem ser confirmadas"
+}

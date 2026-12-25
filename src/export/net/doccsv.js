@@ -213,7 +213,7 @@ export function cableRows(M, { panelRes = null, resolver = null } = {}) {
 
 /** Seçicilik çifti satırları (dimension.selectivitySummary çıktısı) */
 export function selectivityRows(pairs = []) {
-  return (pairs || []).map((p) => ({ bus: p.pano, up: p.up, down: p.down, level: p.level, Is: p.Is == null ? '' : Number.isFinite(p.Is) ? kA(p.Is) : '∞', Ikmax: kA(p.Ikmax), text: p.text || '' }));
+  return (pairs || []).map((p) => ({ bus: p.pano, up: p.up, down: p.down, level: p.level, Is: p.Is == null ? '' : Number.isFinite(p.Is) ? kA(p.Is) : '∞', Ikmax: kA(p.Ikmax), text: p.textOut || p.text || '' }));
 }
 
 /** Seçicilik çiftlerinin kapsadığı şalter kimlikleri */

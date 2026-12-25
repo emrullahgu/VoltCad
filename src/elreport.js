@@ -158,12 +158,13 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       const fl = rowFindings(p, c);
       const s0 = rowStatus(p, c), st = stale && s0 === 'ok' ? 'unchecked' : s0, rf = rowReportFinding(p, c, fl);
       if (rf) reportFinding(RC, rf);
-      return { cells: [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos === '' ? null : c.cos), f(c.I == null ? null : Math.max(c.I, c.Imax || 0), 1), rowDeviceText(c), c.rcd ? rcdLabel(c) : '—', cableShown(c, tOut), f(c.L, 1), f(c.pct), f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: tOut('tam'), kısmi: tOut('kısmi'), 'kısmi?': tOut('kısmi'), yok: tOut('yok') }[c.sel.level] : '—', rowStatusText(st, tOut)],
+      return { cells: [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos === '' ? null : c.cos), f(c.I == null ? null : Math.max(c.I, c.Imax || 0), 1), rowDeviceText(c), c.rcd ? rcdLabel(c) : '—', cableShown(c, tOut), f(c.L, 1), f(c.pct), f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: tOut('tam') + (c.sel.confirm ? '*' : ''), kısmi: tOut('kısmi'), 'kısmi?': tOut('kısmi'), yok: tOut('yok') }[c.sel.level] : '—', rowStatusText(st, tOut)],
         colors: { 14: c.sel?.level === 'tam' ? OK : c.sel?.level === 'yok' ? BAD : '0.6 0.45 0.05', 15: st === 'bad' ? BAD : st === 'ok' ? OK : UNK } };
     });
     D.table([{ t: tOut('No'), w: 5 }, { t: tOut('Açıklama'), w: 19 }, { t: tOut('Faz'), w: 5 }, { t: 'Pel kW', w: 7, align: 'right' }, { t: 'cosφ', w: 6, align: 'right' }, { t: 'Ib A', w: 7, align: 'right' },
       { t: tOut('Koruma'), w: 8 }, { t: tOut('KAK'), w: 7 }, { t: tOut('Kablo'), w: 15 }, { t: 'L m', w: 6, align: 'right' }, { t: '%e', w: 6, align: 'right' }, { t: 'Σ%e', w: 6, align: 'right' },
       { t: 'Iz′ A', w: 7, align: 'right' }, { t: 'Zs Ω', w: 7, align: 'right' }, { t: tOut('Seç.'), w: 6 }, { t: tOut('Sonuç'), w: 14 }], rows, { pt: 7 });
+    if (r.rows.some((c) => c.sel?.level === 'tam' && c.sel.confirm)) D.para(tOut('* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.'), 7.2, { gap: 0.6 });
 
     // devre ayrıntıları
     D.para(tOut('Devre hesap ayrıntıları'), 9, { bold: true, gap: 0.8 });

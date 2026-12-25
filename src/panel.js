@@ -2,7 +2,7 @@
 import { markDiagram } from './diagsym.js';
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, groupModesOut } from './ampacity.js';
-import { selectivity, band, MAG, isMccbRow, isMccbMain, rowIi, rowDevice, rowDeviceLow, rowDeviceText } from './selectivity.js';
+import { selectivity, band, MAG, isMccbRow, isMccbMain, rowIi, rowDevice, rowDeviceSel, rowDeviceLow, rowDeviceText } from './selectivity.js';
 import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
 import { panelTopology } from './netgraph.js';
@@ -409,8 +409,8 @@ export function computeProject(list, src = null) {
     const v = rp.rows.find((x) => x.virtual && x.no === '→' + p.name);
     if (v) sameFeederIz(p, rc, v);
     if (!v?.InUsed || !rc.main) continue;
-    const up = rowDeviceLow(v, 'C');
-    rc.mainSel = selAt(up, mainDevice(p, rc.main), panelIk(rc.ik3Auto ? { ...p, Ik3: rc.Ik3 } : p, rc.Ze), panelIkLow(p, rc.Ze));
+    const up = rowDeviceSel(v, 'C');
+    rc.mainSel = selAt(up, mainDeviceSel(p, rc.main), panelIk(rc.ik3Auto ? { ...p, Ik3: rc.Ik3 } : p, rc.Ze), panelIkLow(p, rc.Ze));
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: rowDeviceText(v, 'C') });
   }
   return memo;
@@ -430,6 +430,8 @@ function sameFeederIz(p, rc, v) {
 export const mainDevice = (pn, In) => (isMccbMain(pn, In) ? { kind: 'MCCB', In, Ii: +pn.mainIi || (+pn.mainIix > 0 ? +pn.mainIix : 10) * In } : { kind: 'MCB', curve: pn.mainCurve || MAIN_CURVE, In });
 /** Üst cihaz olarak seçicilik: türü MCB seçili kalmış 125 A üstü şalterde Ii girilmemişse güvenli taraf (rowDeviceLow ile aynı kural) */
 export const mainDeviceLow = (pn, In) => { const d = mainDevice(pn, In); return d.kind === 'MCB' || pn.mainKind === 'MCCB' || +pn.mainIi > 0 || +pn.mainIix > 0 ? d : { ...d, Ii: (Math.min((MAG[pn.mainCurve || MAIN_CURVE] || MAG.B)[0], 8) / 0.8) * In }; };
+/** Seçicilik görünümlerinin ortak ana şalter cihazı (rowDeviceSel ile aynı kural): Ii girilmemişse IiLo…Ii kabul aralığıyla */
+export const mainDeviceSel = (pn, In) => { const d = mainDevice(pn, In); return d.kind === 'MCB' || +pn.mainIi > 0 || +pn.mainIix > 0 ? d : { ...d, IiLo: mainDeviceLow(pn, In).Ii }; };
 /** Yalnız Ze'den bulunan Ik1 = U0/Ze (A): en büyük kısa devre akımının alt sınırıdır; "uygun" kanıtı olamaz, yalnız uygunsuzluğu gösterir */
 export const panelIkLow = (pn, Ze) => (Ze != null && +Ze > 0 ? (pn.U1 || 230) / +Ze : null);
 /** Pano baralarındaki en büyük kısa devre akımı (A): Ik3 biliniyorsa o ile U0/Ze'nin büyüğü; Ik3 bilinmiyorsa null (panelIkLow yalnız alt sınır) */
@@ -446,10 +448,10 @@ function applySelectivity(pn, res) {
   const Z = pn.ZeIk ?? pn.Ze, Ze = Z === '' || Z == null ? null : +Z;
   res.IkLow = panelIkLow(pn, Ze);
   if (!res.main) return;
-  const up = mainDeviceLow(pn, res.main);
+  const up = mainDeviceSel(pn, res.main);
   const Ik = panelIk(pn, Ze);
   res.Ik = Ik;
-  for (const r of res.rows) if (r.InUsed) r.sel = selAt(up, rowDevice(r), Ik, res.IkLow);
+  for (const r of res.rows) if (r.InUsed) r.sel = selAt(up, rowDeviceSel(r), Ik, res.IkLow);
 }
 
 /** Iz′ neden hesaplanamadı (t: arayüz çevirmeni, raporda tOut) */

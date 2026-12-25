@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* Die Selektivität beruht auf angenommenen, nicht eingegebenen Schalterdaten; was zu bestätigen ist, steht in den Stromkreisdetails.",
+  " — doğrulayın: {list}": " — zu bestätigen: {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "Ii-Einstellung des vorgeschalteten Geräts nicht eingegeben, {I} A angenommen",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "Ii-Einstellung des nachgeschalteten Geräts nicht eingegeben, {I} A angenommen",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "thermische Kennlinie des MCCB angenommen (Herstellerkennlinie)",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "Toleranzen des elektronischen Auslösers angenommen (Herstellerangabe)",
+  "Seçici olmayan çiftler": "Nicht selektive Paare",
+  "Kısmen seçici çiftler": "Teilselektive Paare",
+  "Seçiciliği değerlendirilemeyen çiftler": "Paare mit nicht bewertbarer Selektivität",
+  "Tam seçici, ama kabuller doğrulanacak": "Vollselektiv, aber Annahmen sind zu bestätigen"
+}

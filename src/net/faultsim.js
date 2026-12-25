@@ -34,11 +34,11 @@ import { topology, feedPath, NORMAL_MODE } from './opmodes.js';
 import { solveMode, normalizeSc } from './shortcircuit.js';
 import { netLabel } from './model.js';
 import { panelTopology } from '../netgraph.js';
-import { computeProject, mainDevice } from '../panel.js';
+import { computeProject, mainDeviceSel } from '../panel.js';
 import { CMIN } from '../ampacity.js';
 import { tripModel, normalizeTccDevice, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
-import { deviceOf } from './dimension.js';
+import { selDeviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { tOut, numLocale, getOutLang, N_ } from '../i18n.js';
 import * as i18n from '../i18n.js';
@@ -171,7 +171,7 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
       const rec = cat(pn.mainCatalogId);
       const d = rec ? tccFromCatalog(rec, In) : null;
       if (d) return { dev: d, source: t('katalog') };
-      return { dev: tccFromLegacy(mainDevice(pn, In)), source: t('standart model') };
+      return { dev: tccFromLegacy(mainDeviceSel(pn, In)), source: t('standart model') };
     }
     m = /^B:(.+?)\/→(.+)$/.exec(id);
     if (m) {
@@ -181,7 +181,7 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
       const row = v ? { ...v, devKind: f.devKind, Ii: f.Ii, catalogId: f.catalogId, tcc: f.tcc } : null;
       const In = pos(row?.InUsed) ?? pos(row?.In);
       if (!row || !In) return { dev: null, source: t('yok'), note: t('besleme şalteri anma akımı yok') };
-      const d = deviceOf(row, { catalog, In });
+      const d = selDeviceOf(row, { catalog, In });
       return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? t('katalog') : t('standart model') } : { dev: null, source: t('yok') };
     }
     m = /^B:(.+)\/([^/]+)$/.exec(id);
@@ -189,7 +189,7 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
       const row = res?.get(m[1])?.rows?.find((r) => !r.virtual && String(r.no) === m[2]);
       const In = pos(row?.InUsed) ?? pos(row?.In);
       if (!row || !In) return { dev: null, source: t('yok'), note: t('devre şalteri anma akımı yok') };
-      const d = deviceOf(row, { catalog, In });
+      const d = selDeviceOf(row, { catalog, In });
       return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? t('katalog') : t('standart model') } : { dev: null, source: t('yok') };
     }
     return { dev: null, source: t('yok'), note: t('cihaz atanmamış (kaynak giriş / kuplaj şalteri)') };

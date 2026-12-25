@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* La sélectivité repose sur des données de disjoncteur supposées, non saisies ; les points à confirmer figurent dans le détail des circuits.",
+  " — doğrulayın: {list}": " — à confirmer : {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "réglage Ii de l’appareil amont non saisi, {I} A retenus par hypothèse",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "réglage Ii de l’appareil aval non saisi, {I} A retenus par hypothèse",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "courbe thermique du MCCB supposée (courbe du fabricant)",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "tolérances du déclencheur électronique supposées (données du fabricant)",
+  "Seçici olmayan çiftler": "Paires non sélectives",
+  "Kısmen seçici çiftler": "Paires partiellement sélectives",
+  "Seçiciliği değerlendirilemeyen çiftler": "Paires dont la sélectivité n’a pas pu être évaluée",
+  "Tam seçici, ama kabuller doğrulanacak": "Sélectivité totale, mais hypothèses à confirmer"
+}

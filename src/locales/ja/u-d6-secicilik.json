@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* 選択性は、未入力の遮断器データの仮定に基づきます。確認すべき項目は回路の詳細に記載しています。",
+  " — doğrulayın: {list}": " — 要確認: {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "上位機器の Ii 設定が未入力、{I} A と仮定",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "下位機器の Ii 設定が未入力、{I} A と仮定",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "MCCB の熱動特性は仮定値（メーカー曲線）",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "電子式引外し装置の許容差は仮定値（メーカー公表値）",
+  "Seçici olmayan çiftler": "選択性のない組合せ",
+  "Kısmen seçici çiftler": "部分選択性の組合せ",
+  "Seçiciliği değerlendirilemeyen çiftler": "選択性を評価できない組合せ",
+  "Tam seçici, ama kabuller doğrulanacak": "完全選択性、ただし仮定の確認が必要"
+}

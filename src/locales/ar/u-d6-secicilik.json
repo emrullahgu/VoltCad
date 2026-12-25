@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* تستند الانتقائية إلى بيانات مفترضة للقاطع لم تُدخل؛ ما يجب تأكيده مذكور في تفاصيل الدوائر.",
+  " — doğrulayın: {list}": " — يجب التأكد من: {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "لم يُدخل ضبط Ii للجهاز الأعلى، افتُرض {I} A",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "لم يُدخل ضبط Ii للجهاز الأدنى، افتُرض {I} A",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "المنحنى الحراري لقاطع MCCB مفترض (منحنى الشركة المصنعة)",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "تفاوتات وحدة الفصل الإلكترونية مفترضة (بيانات الشركة المصنعة)",
+  "Seçici olmayan çiftler": "أزواج غير انتقائية",
+  "Kısmen seçici çiftler": "أزواج انتقائية جزئيًا",
+  "Seçiciliği değerlendirilemeyen çiftler": "أزواج تعذّر تقييم انتقائيتها",
+  "Tam seçici, ama kabuller doğrulanacak": "انتقائية كاملة، لكن يجب تأكيد الافتراضات"
+}

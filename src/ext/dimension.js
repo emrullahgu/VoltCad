@@ -16,6 +16,7 @@ import { scAnalyze, normalizeSc } from '../net/shortcircuit.js';
 import {
   dimensionProject, applyDimension, sizePanelCircuits, dimensionCsv, dimensionPack, normalizeDimSettings, serializeDimSettings,
   summaryText, statusText, governingText, CRITERIA, DIM_CLAUSE, NORM_PROFILES, DIM_DEFAULTS,
+  selectivityNames,
 } from '../net/dimension.js';
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
@@ -223,13 +224,14 @@ async function dialog() {
           h('td', { style: 'white-space:nowrap' }, cfg(r.from)), h('td', { style: `white-space:nowrap;${r.changed ? 'font-weight:bold' : ''}` }, cfg(r.to)),
           ...st4, h('td', {}, governingText(r.governing)));
       });
+      const selN = selectivityNames(R.selectivity).map((x) => h('div', { class: x.level === 'yok' ? 'bad' : '', style: `font-size:11.5px${x.level === 'yok' ? '' : ';color:var(--warn)'}` }, `${x.label}: ${x.list.join('; ')}`));
       const sel2 = R.selectivity.length ? h('details', {}, h('summary', {}, t('Seçicilik özeti (TCC): {v}', { v: ['tam', 'kısmi', 'yok', 'bilinmiyor'].map((l) => `${({ tam: t('tam'), kısmi: t('kısmi'), yok: t('yok'), bilinmiyor: t('bilinmiyor') })[l]} ${R.selectivity.filter((s) => s.level === l).length}`).join(', ') })),
         h('table', { class: 'count-table' }, h('tbody', {}, ...R.selectivity.map((s) => h('tr', {}, h('td', {}, s.up), h('td', {}, s.down), h('td', {}, s.text)))))) : null;
       out.replaceChildren(
         h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, ...[t('Kilit'), t('Pano'), t('Devre'), t('Açıklama'), 'Ib A', 'In A', t('Önce'), t('Sonra'), t('Ö1'), t('Ö2'), t('Ö3'), t('Ö4'), t('Belirleyici')].map((tl) => h('th', {}, tl)))),
           h('tbody', {}, ...rows)),
-        ...(sel2 ? [sel2] : []),
+        ...(sel2 ? [sel2, ...selN] : []),
         h('p', { class: 'muted', style: 'font-size:10.5px' }, t('Ö1 aşırı yük, Ö2 kısa devre ısıl (I²t), Ö3 otomatik kesme, Ö4 gerilim düşümü. Hücrenin üstüne gelince bağıntının sayısal açılımı görünür. Kesit gösterimi: n×S/S_PE.')));
     };
     const protRows = () => P.list.map((pn) => {
@@ -320,7 +322,8 @@ registerReportSection((D, ctx = {}) => {
   if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: denetlenemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });
-    D.table([{ t: tcOut('koruma', 'Üst'), w: 38 }, { t: tcOut('koruma', 'Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, toOut(s.text)]), { pt: 6.8 });
+    D.table([{ t: tcOut('koruma', 'Üst'), w: 38 }, { t: tcOut('koruma', 'Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, s.textOut ?? toOut(s.text)]), { pt: 6.8 });
+    for (const x of selectivityNames(R.selectivity, { out: true })) D.para(`${x.label}: ${x.list.join('; ')}`, 7.2, { gap: 0.3 });
   }
 });
 void DIM_DEFAULTS;
