@@ -1,0 +1,18 @@
+{
+  "{key}: çizimdeki etikette {label}, cetvelde {panel}": "{key}: {label} na etykiecie rysunku, {panel} w zestawieniu",
+  "blok içinde": "w bloku",
+  "kilitli katman": "zablokowana warstwa",
+  "elle yazılmış": "zmieniona ręcznie",
+  "Linye etiketi cetveldeki kablodan farklı": "Etykieta obwodu różni się od kabla w zestawieniu",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "Naciśnij \"{button}\" w oknie PANO; etykiety w blokach, na zablokowanych warstwach i zmienione ręcznie popraw samodzielnie",
+  "Güncellenen linye etiketi: {n}": "Zaktualizowane etykiety obwodów: {n}",
+  "Güncellenmeyen etiketler: {list}": "Etykiety niezaktualizowane: {list}",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "Schemat jednokreskowy, zestawienie, schemat pionu lub tabela przedmiaru wstawione do rysunku nadal pokazują stare wartości: usuń je i wstaw ponownie",
+  "Kablo boyutlandırması": "Dobór kabli",
+  "Linye etiketleri güncellendi": "Zaktualizowano etykiety obwodów",
+  "Etiketleri güncelle": "Aktualizuj etykiety",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "Kable na etykietach obwodów są zgodne z zestawieniem.",
+  "mesnet uygun": "podpora wystarczająca",
+  "mesnet yetersiz": "podpora niewystarczająca",
+  "hesaplanan ip = n·Ik3 (n = {n})": "obliczony ip = n·Ik3 (n = {n})"
+}

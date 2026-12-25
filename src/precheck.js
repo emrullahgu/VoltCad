@@ -11,6 +11,7 @@
 // Profil adları kontrol masasının kendi listesi DEĞİLDİR: VoltCAD'in önerdiği başlangıç listesidir ("EDAŞ onaylı" denmez).
 // Ek madde: registerPrecheckCheck({code, cat, title, run(ctx) → ham bulgu dizisi | null}).
 import { makeFinding, evaluate, createContext, sortFindings, countFindings, severityRank } from './rules.js';
+import { labelText } from './routelabel.js';
 import { auditInstallation, powerGapText, driftLines } from './autocircuit.js';
 import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
 import { TB_NAME, TB_TAGS, TB_LAYER, scaleText } from './titleblock.js';
@@ -290,6 +291,7 @@ export const CHECKS = [
         const why = u.missing ? tOut('cetvelde satırı yok') : (u.diffs || []).map((d) => `${d.field}: ${tOut('çizim')} ${d.drawing} ≠ ${tOut('cetvel')} ${d.panel ?? '—'}`).join(', ');
         out.push({ key: `unsynced|${u.pano}|${u.devre}`, message: tOut('{panel}/{no}: cetvel çizimle uyumsuz ({why})', { panel: u.pano, no: u.devre, why }), refs: { panel: u.pano, circuit: u.devre, ents: ents(u.ids || []) } });
       }
+      A.labels.forEach((d, i) => out.push({ key: `label|${d.key}|${d.id ?? d.block}|${d.id == null ? i : 0}`, message: labelText(d, tOut), refs: { panel: d.pano, circuit: d.no, ents: d.id == null ? [] : ents([d.id]) } }));
       for (const g of A.powerGaps || []) out.push({ key: `guc|${g.key}`, message: `${g.key}: ${powerGapText(g, tOut)}`, refs: { panel: g.pano, circuit: g.devre, ents: ents(g.ids) } });
       for (const s of A.staleRows) out.push({ key: `stale|${s.pano}|${s.no}`, message: tOut('{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})', { panel: s.pano, no: s.no, desc: s.desc || '—' }), refs: { panel: s.pano, circuit: s.no } });
       return out;

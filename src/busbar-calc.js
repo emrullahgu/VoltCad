@@ -31,7 +31,7 @@ import { RHO20, ALPHA20 } from './losses.js';
 import { barGeometry } from './thermal.js';
 import { overall } from './verdict.js';
 import { ratingCheck } from './cabinet.js';
-import { t, N_, numLocale } from './i18n.js';
+import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const MU0 = 4e-7 * Math.PI;
 export const SQ3 = Math.sqrt(3);
@@ -353,7 +353,7 @@ export function ipFromCabinet(pn, res, { basis = 'auto' } = {}) {
   let R;
   try { R = ratingCheck(pn, res, rating); } catch { R = null; }
   if (!R) return { ip: null, src: null, IkA: null, Icw: null, tcw: null, Ipk: null, kappa: null };
-  const fault = R.ip ? { ip: R.ip, src: `hesaplanan ip = n·Ik3 (n = ${fmt(R.n, 2)})` } : null;
+  const fault = R.ip ? { ip: R.ip, src: t('hesaplanan ip = n·Ik3 (n = {n})', { n: fmt(R.n, 2) }) } : null;
   const rated = R.Ipk ? { ip: R.Ipk, src: t('pano anma Ipk ({src})', { src: R.IpkSrc || t('elle') }) } : null;
   const pick = basis === 'rated' ? rated || null : basis === 'fault' ? fault || null : fault || rated;
   const kappa = R.ip && R.IkA ? R.ip / (Math.SQRT2 * R.IkA) : R.Ipk && R.Icw ? R.Ipk / (Math.SQRT2 * R.Icw) : null;
@@ -506,10 +506,11 @@ export function busbarForces(p0 = {}) {
 
 /** Kısa sonuç metni (rapor / bulgu). T: denetlenmeyenlerin dili (arayüz t, çıktı tOut) */
 export function summaryText(r, T = t) {
-  if (!r?.ok) return t('Hesap yapılamadı: {err}', { err: (r?.errors || []).join('; ') });
+  const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(T === tOut ? numLocale(getOutLang()) : numLocale(), { maximumFractionDigits: d }));
+  if (!r?.ok) return T(N_('Hesap yapılamadı: {err}'), { err: (r?.errors || []).join('; ') });
   const parts = [`Fm = ${fmt(r.Fm, 0)} N`, `σtot = ${fmt(r.sigmaTot, 1)} N/mm² ${r.okMain ? '≤' : '>'} q·Rp0,2 = ${fmt(r.limMain, 1)} N/mm²`];
   if (r.okSub != null) parts.push(`σs = ${fmt(r.sigmaS, 1)} N/mm² ${r.okSub ? '≤' : '>'} Rp0,2`);
-  parts.push(`Fd = ${fmt(Math.max(r.FdA, r.FdB), 0)} N${r.okSupport == null ? '' : r.okSupport ? ' (mesnet uygun)' : ` > ${fmt(r.Fsupport, 0)} N (mesnet yetersiz)`}`);
+  parts.push(`Fd = ${fmt(Math.max(r.FdA, r.FdB), 0)} N${r.okSupport == null ? '' : r.okSupport ? ` (${T(N_('mesnet uygun'))})` : ` > ${fmt(r.Fsupport, 0)} N (${T(N_('mesnet yetersiz'))})`}`);
   if (r.okSupport == null) parts.push(T(N_('mesnet denetlenmedi (dayanım girilmedi ya da geçersiz)')));
   if (r.thermal?.ok != null) parts.push(`Sth = ${fmt(r.thermal.Sth, 1)} A/mm² ${r.thermal.ok ? '≤' : '>'} Sthr = ${fmt(r.thermal.SthrTk, 1)} A/mm²`);
   else if (r.thermal) parts.push(T(N_('ısıl kontrol yapılamadı')));

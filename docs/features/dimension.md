@@ -73,7 +73,7 @@ Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo
 - Standart dizide olmayan mevcut kesit (ör. elle yazılmış 1 ya da 0,75 mm²) boyutlandırılır: tüm ölçütleri sağlasa bile standart dizideki bir kesite (yalnız büyüt kipinde mevcuttan küçük olmayan) getirilir.
 - Performans: gerilim düşümü (Σ%e — üst panoda sınır zaten aşılmışsa) ve otomatik kesme kesit büyüdükçe iyileşir; en büyük adayla (en çok paralel × en büyük kesit) sağlanmıyorsa bu ölçütler baştan "sağlanamaz" sayılır ve arama diğer ölçütler sağlanınca durur. Yalnız denetim çalışmasında (kural paketi) seçicilik özeti hesaplanmaz.
 
-**Seçicilik özeti (TCC, `src/tcc/coord.js evaluatePair`):** pano ana şalteri ↔ her devre cihazı ve üst panodaki çıkış ↔ tali pano ana şalteri; Ik maks = bara Ik3 maks (ya da pano Ik). Tam / kısmi / yok; 80 ms altı çakışmalarda üretici seçicilik tablosu gerekir (bkz. [tcc](tcc.md)).
+**Seçicilik özeti (TCC, `src/tcc/coord.js evaluatePair`):** pano ana şalteri ↔ her devre cihazı ve üst panodaki çıkış ↔ tali pano ana şalteri; Ik maks = bara Ik3 maks (ya da pano Ik). Tam / kısmi / yok; 80 ms altı çakışmalarda üretici seçicilik tablosu gerekir (bkz. [tcc](tcc.md)). PANO, hesap raporu ve BOYUTLANDIR aynı çifte aynı yargıyı verir: gecikmeli bölgede bantlar örtüşüyorsa o akımdan sonra seçicilik güvencesi yoktur; iki hesap ayrılırsa temkinli olan yazılır.
 
 ## Koruma kural paketi (`src/net/protection.js`)
 

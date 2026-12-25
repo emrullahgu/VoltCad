@@ -157,8 +157,8 @@ test('7 — seçicilik: aşırı yük bantları örtüşürse tam değil kısmi'
   // C20 üstte, B16 altta: 1,45·16 = 23,2 > 1,13·20 = 22,6 (örtüşme); ani bölge: 80 < 100
   const s = selectivity({ kind: 'MCB', curve: 'C', In: 20 }, { kind: 'MCB', curve: 'B', In: 16 }, 90);
   assert.equal(s.overload, false);
-  assert.equal(s.level, 'kısmi'); assert.equal(s.reason, 'aşırı yük');
-  assert.match(levelText(s), /aşırı yük bölgesinde bantlar örtüşüyor/);
+  assert.equal(s.level, 'kısmi'); assert.equal(s.reason, 'gecikmeli'); assert.ok(s.Is > 22.6 && s.Is < 23.2); // Is, ani açma sınırı (100 A) değil ilk örtüşmedir
+  assert.match(levelText(s), /gecikmeli bölgesinde bantlar örtüşüyor/);
   assert.equal(selectivity({ kind: 'MCB', curve: 'C', In: 63 }, { kind: 'MCB', curve: 'B', In: 16 }, 250).level, 'tam');
 });
 

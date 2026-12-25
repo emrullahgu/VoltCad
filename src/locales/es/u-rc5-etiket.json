@@ -1,0 +1,18 @@
+{
+  "{key}: çizimdeki etikette {label}, cetvelde {panel}": "{key}: {label} en la etiqueta del dibujo, {panel} en el cuadro",
+  "blok içinde": "dentro de un bloque",
+  "kilitli katman": "capa bloqueada",
+  "elle yazılmış": "editada a mano",
+  "Linye etiketi cetveldeki kablodan farklı": "La etiqueta de circuito no coincide con el cable del cuadro",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "Pulse \"{button}\" en la ventana PANO; corrija usted las etiquetas dentro de bloques, en capas bloqueadas y editadas a mano",
+  "Güncellenen linye etiketi: {n}": "Etiquetas de circuito actualizadas: {n}",
+  "Güncellenmeyen etiketler: {list}": "Etiquetas no actualizadas: {list}",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "Un esquema unifilar, cuadro, esquema de montante o tabla de mediciones colocado en el dibujo aún muestra los valores antiguos: bórrelo y colóquelo de nuevo",
+  "Kablo boyutlandırması": "Dimensionado de cables",
+  "Linye etiketleri güncellendi": "Etiquetas de circuito actualizadas",
+  "Etiketleri güncelle": "Actualizar etiquetas",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "Los cables de las etiquetas de circuito coinciden con el cuadro.",
+  "mesnet uygun": "soporte suficiente",
+  "mesnet yetersiz": "soporte insuficiente",
+  "hesaplanan ip = n·Ik3 (n = {n})": "ip calculada = n·Ik3 (n = {n})"
+}

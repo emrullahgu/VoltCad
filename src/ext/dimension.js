@@ -19,6 +19,8 @@ import {
 } from '../net/dimension.js';
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
+import { commitCables } from '../autocircuit.js';
+import { labelReport } from '../routelabel.js';
 import { reportFinding } from '../rules/calcfind.js';
 import { t, tOut, getLang, getOutLang, numLocale } from '../i18n.js';
 import { toOut } from '../i18nout.js';
@@ -152,6 +154,11 @@ try { if (!getPack(PROT_PACK.id)) registerPack(PROT_PACK); } catch (err) { conso
 try { if (!getPack(DIM_PACK.id)) registerPack(DIM_PACK); } catch (err) { console.warn('Boyutlandırma kural paketi', err); }
 registerInit(() => syncPacks());
 
+/** Sonucu projeye uygular: cetvel, tali pano beslemesi ve linye etiketleri tek geri alma adımında */
+function applyToProject(R) {
+  return commitCables({ project, saveProject: () => getHost()?.saveProject?.() }, mdoc(), t('Kablo boyutlandırması'), (list) => applyDimension({ list }, R));
+}
+
 // ---------------- komutlar ----------------
 registerCommand(['BOYUTLANDIR', 'KABLOBOYUTLANDIR', 'OTOBOYUT', 'AUTOSIZE', 'CABLESIZING'], 'dimdialog');
 registerCommand(['BOYUTLANDIRCSV', 'KABLOCETVELI', 'SIZINGCSV'], 'dimcsv');
@@ -174,7 +181,7 @@ async function exportCsv(R = null) {
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
   lisp.def('VC:BOYUT-OZET', () => summaryText(runDimension()));
-  lisp.def('VC:BOYUT-UYGULA', () => { const R = runDimension(); const n = applyDimension(project(), R).length; if (n) getHost()?.saveProject?.(); return n; });
+  lisp.def('VC:BOYUT-UYGULA', () => { return applyToProject(runDimension()).done.length; });
 });
 
 // ---------------- diyalog ----------------
@@ -260,9 +267,8 @@ async function dialog() {
           saveState({ dim: D, prot: PR });
           if (!R) run();
           if (!R) return;
-          const done = applyDimension(P, R);
-          H.saveProject?.();
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
+          const { done, labels } = applyToProject(R), note = done.length && mdoc()?.order ? labelReport(mdoc(), labels) : '';
+          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));
   });

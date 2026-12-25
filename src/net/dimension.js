@@ -39,7 +39,7 @@ import { feedMissText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN } from '../ampacity.js';
 import { computeProject, RATINGS, mainDevice, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
-import { isMccbRow, rowIi, rowDeviceLow } from '../selectivity.js';
+import { isMccbRow, rowIi, rowDevice, rowDeviceLow, selectivity, levelText } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { powerMismatchText, withLargerPower } from '../netgraph.js';
@@ -753,6 +753,12 @@ export function dimensionProject(project, opts = {}) {
 function noSourceData(B) { return !!(B?.noSource || B?.mvOnly); }
 /** Baradaki en büyük kısa devre akımı: ağ hesabı (kaynak verisi varsa) ile pano değerinin büyüğü */
 const ikMaxOf = (B, r) => Math.max((noSourceData(B) ? null : pos(B?.Ik3max)) ?? 0, pos(r.Ik) ?? 0) || null;
+/** Pano cetvelinin yargısı (selectivity.js) daha temkinliyse o yazılır: aynı çift her pencerede aynı sonucu verir */
+const SEL_RANK = { yok: 0, 'kısmi?': 1, kısmi: 1, tam: 2 };
+function sameVerdict(e, up, down, Ikmax) {
+  const s = e.level === 'bilinmiyor' ? null : selectivity(up, down, Ikmax);
+  return s && SEL_RANK[s.level] < SEL_RANK[e.level] ? { level: s.level === 'kısmi?' ? 'kısmi' : s.level, Is: s.Is, text: levelText(s) } : { level: e.level, Is: e.Is, text: pairText(e) };
+}
 /** Seçicilik özeti (TCC bantları, IEC 60898-1 / 60947-2 modelleri): ana şalter ↔ devre, üst çıkış ↔ tali ana şalter */
 export function selectivitySummary(list, res, sc, rows, opts = {}) {
   const out = [];
@@ -771,7 +777,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
       if (!down) continue;
       let e;
       try { e = evaluatePair(upDev, down, { Ikmax, n: 200 }); } catch { continue; }
-      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), down: `${row.no} ${deviceLabel(down)}`, no: String(row.no), level: e.level, Is: e.Is, Ikmax, text: pairText(e) });
+      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), down: `${row.no} ${deviceLabel(down)}`, no: String(row.no), Ikmax, ...(row.tcc || row.catalogId ? { level: e.level, Is: e.Is, text: pairText(e) } : sameVerdict(e, mainDevice(p, r.main), rowDevice({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }), Ikmax)) });
     }
     // tali pano ana şalteri ↔ üst panodaki çıkış
     const par = p.parent && byName.get(p.parent);
@@ -783,7 +789,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
         const down = tccFromLegacy(mainDevice(p, r.main));
         const Bp = scBus.get(`P:${p.name}`);
         const Ikc = ikMaxOf(Bp, r);
-        try { const e = evaluatePair(up, down, { Ikmax: Ikc, n: 200 }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), no: '→' + p.name, level: e.level, Is: e.Is, Ikmax: Ikc, text: pairText(e) }); } catch { /* yok say */ }
+        try { const e = evaluatePair(up, down, { Ikmax: Ikc, n: 200 }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), no: '→' + p.name, Ikmax: Ikc, ...(v.tcc || v.catalogId ? { level: e.level, Is: e.Is, text: pairText(e) } : sameVerdict(e, rowDeviceLow(v, 'C'), mainDevice(p, r.main), Ikc)) }); } catch { /* yok say */ }
       }
     }
   }
