@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 import { zipSync, deflateSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { decodeVcad } from '../src/vcadfile.js';
+import { InflateLimitError } from '../src/inflatesafe.js';
 
 const MB = 1024 * 1024;
 const bomb = (mb) => zlib.deflateRawSync(Buffer.alloc(mb * MB), { level: 9 }).toString('base64');
 test('Sınırlı deflate: sınırın üstü açılırken kesilir, altı aynen açılır', async () => {
-  const { inflateLimited, unzlibLimited, InflateLimitError } = await import('../src/inflatesafe.js');
+  const { inflateLimited, unzlibLimited } = await import('../src/inflatesafe.js');
   assert.throws(() => inflateLimited(deflateSync(new Uint8Array(40 * MB)), MB), InflateLimitError);
   const src = new Uint8Array(3e6).map((_, i) => (i * 31) ^ (i >> 7)), z = deflateSync(src);
   assert.equal(Buffer.compare(Buffer.from(inflateLimited(z, src.length)), Buffer.from(src)), 0);
