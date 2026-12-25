@@ -80,6 +80,7 @@ Resim, proxy, dinamik blok, sıra tablosu, pencere katmanı, sayfa düzeni ve a�
 - Değişen INSERT / POLYLINE'ın öznitelik ve köşeleri yamada tutamacını, uzantı sözlüğünü ve XDATA'sını yitiriyordu; tam yazımda özniteliğin sözlüğü ve XDATA'sı hiç yazılmıyordu.
 - Tam yazımda uzantı sözlüklü nesneler çizim sırasına katılmıyor, sıra bozuluyordu.
 - ARC_DIMENSION ve LARGE_RADIAL_DIMENSION tam yazımda CLASS kaydı olmadan yazılıyordu.
+- DWG açılınca yay uzunluğu ve kırıklı yarıçap ölçüleri, ağlar, ışıklar ve PDF altlıkları çizim sırasının sonuna eklenip her şeyin üstüne çıkıyordu. Artık dosyadaki yerlerinde açılır (`src/dwg/nativeread.js`).
 - Geçerli ölçeği desteklemeyen açıklamalı yazı, kaydedilip açılınca boy değiştiriyordu.
 - Bozuk kaynak: tanımsız grup kodları ve sayı olmayan sayılar yeniden yazılıp çıktıyı okunmaz yapıyordu; değersiz başlık değişkeni yamayı saniyelerce kilitliyordu; bozuk tablo aynı kaydı iki kez yazdırıyordu.
 - Kayıp raporu, yamada korunan uzantı sözlüğünü kayıp sayıyor, bloğu olmayan INSERT'i saymıyordu.

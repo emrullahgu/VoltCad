@@ -812,7 +812,8 @@ function addDwgNative(db, doc, nat) {
   const miss = Object.entries(nat?.ents || {}).filter(([, x]) => x?.common && isNativeDim(x.t));
   const added = [], raws = Object.entries(nat?.ents || {}).filter(([, x]) => x?.common && !isNativeDim(x.t));
   if (!miss.length && !raws.length) return added;
-  const idx = handleIndex(doc);
+  const idx = handleIndex(doc), made = new Map(); // kapsayıcı (belge / pafta / blok) → {own, items}: listenin sonuna eklenenler
+  const note = (c, own, item, h) => { if (!made.has(c)) made.set(c, { own, items: new Map() }); made.get(c).items.set(item, h); };
   for (const [h, x] of [...miss, ...raws]) {
     const old = idx.get(h);
     if (old && x.t === 'TOLERANCE' && old.type === x.t && !old._pass) { old._pass = { raw: x.raw }; added.push(old); continue; } // dönüştürücü yazılamayan bir özet verir
@@ -830,11 +831,22 @@ function addDwgNative(db, doc, nat) {
       Object.assign(e, x.common, { handle: h, _pass: p });
     }
     const own = nat.syms?.[x.own], br = own?.[0] === 'BLOCK_RECORD' ? own[1] : null;
-    if (x.mode === 2 || /^\*model_space$/i.test(br || '')) { doc._insert(e); if (e._pass) added.push(e); continue; }
+    if (x.mode === 2 || /^\*model_space$/i.test(br || '')) { note(doc, '', doc._insert(e).id, h); if (e._pass) added.push(e); continue; }
     const L = (db.layouts || []).find((l) => normH(l?.br) === x.own), dl = L && doc.layouts.find((l) => l.name === L.name);
-    if (dl || x.mode === 1) { const t = dl || doc.layouts[0]; if (t) { t.entities.push(e); if (e._pass) added.push(e); } continue; }
+    if (dl || x.mode === 1) { const t = dl || doc.layouts[0]; if (t) { t.entities.push(e); note(t, x.own, e, h); if (e._pass) added.push(e); } continue; }
     const b = br && doc.blocks.get(br);
-    if (b) { (b.entities ||= []).push(e); if (e._pass) added.push(e); }
+    if (b) { (b.entities ||= []).push(e); note(b, x.own, e, h); if (e._pass) added.push(e); }
+  }
+  // çizim sırası: her nesne dosyadaki yerine, listede bulunan önceki varlığın ardına (öncesinde hepsi en üste çıkıyordu)
+  for (const [c, { own, items }] of made) {
+    const seq = nat.order?.[own];
+    if (!seq?.length) continue;
+    const list = c === doc ? doc.order : c.entities, hOf = c === doc ? (id) => normH(doc.items.get(id)?.e?.handle) : (e) => normH(e?.handle);
+    const have = new Set(list.map(hOf)), info = new Map();
+    let prev = null;
+    seq.forEach((q, n) => { info.set(q, { n, prev }); if (have.has(q)) prev = q; });
+    const at = new Map([...items].filter(([, h]) => info.has(h)).map(([it, h]) => [it, info.get(h)]));
+    if (c === doc) doc.order = placeRaw(list, at, hOf); else c.entities = placeRaw(list, at, hOf);
   }
   return added;
 }

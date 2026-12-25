@@ -23,6 +23,7 @@ export function readDwgNative(lib, ptr, T) {
     [T.DWG_TYPE_POLYLINE_PFACE, 'pface'], [T.DWG_TYPE_POLYLINE_MESH, 'mesh'], [T.DWG_TYPE_VERTEX_PFACE, 'v'], [T.DWG_TYPE_VERTEX_PFACE_FACE, 'vf'], [T.DWG_TYPE_VERTEX_MESH, 'v'],
     [T.DWG_TYPE_TOLERANCE, 'tol'], [T.DWG_TYPE_LIGHT, 'light'], [T.DWG_TYPE_PDFUNDERLAY, 'pdf'], [T.DWG_TYPE_PDFDEFINITION, 'pdfdef'], ...ACIS.map(([a, b]) => [T[a], b]), [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
   TYPES.delete(undefined);
+  const heads = new Map(); // blok kaydı tutamacı → nesne
   const verts = new Map(); // ağ POLYLINE tutamacı → alt kayıtlar (dosya sırasıyla)
   for (let i = 0; i < N; i++) {
     let o = 0, k = null;
@@ -37,7 +38,7 @@ export function readDwgNative(lib, ptr, T) {
       if (!tio) continue;
       const g = (f) => { try { return lib.dwg_dynapi_entity_data(tio, f); } catch { return undefined; } };
       const ref = (f) => { const r = g(f); try { return r ? hexOf(lib.dwg_ref_get_absref(r)) : null; } catch { return null; } };
-      if (TABLES.has(k)) { const nm = g('name'); if (typeof nm === 'string' && nm) { out.syms[h] = [k, nm]; if (k === 'DIMSTYLE') out.ds[nm.trim().toUpperCase()] = dimStyleVars(g, ref); } continue; }
+      if (TABLES.has(k)) { const nm = g('name'); if (typeof nm === 'string' && nm) { out.syms[h] = [k, nm]; if (k === 'BLOCK_RECORD') heads.set(h, o); if (k === 'DIMSTYLE') out.ds[nm.trim().toUpperCase()] = dimStyleVars(g, ref); } continue; }
       if (k === 'dvar') { const v = g('strvalue'); if (typeof v === 'string' && v) (out.dvars ||= {})[h] = v; continue; }
       if (k === 'pdfdef') { (out.pdf ||= []).push(pdfDefinitionRec(h, g)); continue; } // r6
       if (k === 'scale') { const nm = g('name'); if (nm) { out.scales.push({ h, name: String(nm), paper: Number(g('paper_units')), drawing: Number(g('drawing_units')), unit: g('is_unit_scale') ? 1 : 0 }); out.syms[h] = ['SCALE', String(nm)]; } continue; }
@@ -66,12 +67,30 @@ export function readDwgNative(lib, ptr, T) {
     if (!v || v.length < x.mesh) { delete out.ents[h]; continue; }
     x.sub = [...v, [[0, 'SEQEND'], [100, 'AcDbEntity']]]; delete x.mesh;
   }
+  out.order = ownerOrder(lib, out, heads, N);
   for (const x of Object.values(out.ents)) if (x.common) { // tablo adları bütün nesneler gezildikten sonra çözülür
     const c = x.common;
     c.layer = out.syms[c.layerH]?.[1] || '0'; c.lineType = out.syms[c.ltH]?.[1] || '';
     delete c.layerH; delete c.ltH; delete c.own;
   }
   return out;
+}
+
+/** Dönüştürücünün vermediği nesne içeren kapsayıcıların varlık sırası: {blok kaydı tutamacı → [tutamaç]} (model uzayı ayrıca ''); addDwgNative nesneyi dosyadaki yerine koyar */
+function ownerOrder(lib, out, heads, N) {
+  const ms = Object.keys(out.syms).find((h) => out.syms[h][0] === 'BLOCK_RECORD' && /^\*model_space$/i.test(out.syms[h][1])), res = {};
+  for (const x of Object.values(out.ents)) {
+    const h = !x.common ? null : x.mode === 2 ? ms : x.own;
+    if (!h || res[h] || !heads.has(h)) continue;
+    const l = [];
+    try {
+      const b = heads.get(h);
+      for (let o = lib.get_first_owned_entity(b); o && l.length <= N; o = lib.get_next_owned_entity(b, o)) { const q = hexOf(lib.dwg_object_get_handle_object(o).value); if (q) l.push(q); }
+    } catch { /* sıra okunamadı: okunan kadarı geçerli, kalanı sonda */ }
+    res[h] = l;
+  }
+  if (res[ms]) res[''] = res[ms];
+  return res;
 }
 
 // DIMSTYLE değişkenleri → DXF grup kodları (AutoCAD DXF başvurusu, DIMSTYLE bölümü)
