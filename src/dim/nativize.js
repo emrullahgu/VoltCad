@@ -5,13 +5,29 @@ import { dsState, findName, normalizeStyle, propsFromStyle, DXF_CODES, DS_VARS, 
 import { dstyleOverrides } from '../dxf/nativerec.js';
 import { varsFromPairs } from './dxfref.js';
 import { LATE_VARS } from './vars.js';
-import { rawOf } from './raw.js';
 import { transformEntity } from '../document.js';
 import { restoreNative } from '../dimassoc.js';
 
 const R2D = 180 / Math.PI;
 const P = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y, z: 0 } : null);
+const near = (p, q) => p && q && Math.hypot(p.x - q.x, p.y - q.y) <= 1e-6 * Math.max(1, Math.abs(p.x), Math.abs(p.y));
 
+/** Ham kayıttan ölçü alanları (alt sınıf başına ilk değer) — nokta uyuşmuyorsa (nesne düzenlendi) null */
+function rawOf(e) {
+  const rec = e._pass?.rec;
+  if (!Array.isArray(rec)) return null;
+  const v = {};
+  let sub = '';
+  for (const [c, x] of rec) {
+    if (c === 100) { sub = String(x).trim(); continue; }
+    if (c >= 1000) break;
+    if (!/^AcDb.*Dimension/.test(sub)) continue;
+    if (v[c] === undefined) v[c] = x;
+  }
+  const pt = (c) => (v[c] !== undefined && v[c + 10] !== undefined ? { x: +v[c], y: +v[c + 10], z: 0 } : null);
+  if (e.definitionPoint && !near(pt(10), e.definitionPoint)) return null;
+  return { v, pt, sub };
+}
 const cross = (a, b, c, d) => {
   const ux = b.x - a.x, uy = b.y - a.y, wx = d.x - c.x, wy = d.y - c.y, den = ux * wy - uy * wx;
   if (Math.abs(den) < 1e-12 * (Math.hypot(ux, uy) * Math.hypot(wx, wy) || 1)) return null;

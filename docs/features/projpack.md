@@ -38,7 +38,7 @@ Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. D
 | `07_Diger/` | Eklentilerin eklediği diğer dosyalar |
 | `<proje>_proje_dosyasi.pdf` | Birleşik PDF: kapak + dizin + bütün PDF'ler |
 
-Klasör adları çıktı dilindedir. Dosya adları ASCII'ye çevrilir; aynı ad ikinci kez gelirse `_2` eklenir. Birleşik PDF'te dizin
+Klasör adları çıktı dilindedir. Dosya adlarında Türkçe ve aksanlı Latin harfler ASCII'ye çevrilir, Kiril, Arapça, Çince gibi yazılar korunur; aynı ad ikinci kez gelirse `_2` eklenir. Birleşik PDF'te dizin
 satırına tıklayınca ilgili dosyanın ilk sayfasına gidilir. Başlıklar dizinde ve manifestte tam olarak saklanır. Dizin satırı birden fazla sayfaya yayılırsa her parça aynı dosyaya bağlanır.
 
 Bir bölüm üretilemezse paket yine yazılır ve uyarı gösterilir. PDF okunamazsa (şifreli, nesne akışlı, akış uzunluğu yanlış) dosya yalnız ZIP'te kalır.

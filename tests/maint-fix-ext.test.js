@@ -75,3 +75,24 @@ test('rapor: bağıntı ve açıklama satırları PDF yazı tipinde basılabilir
   assert.ok(out.some((t) => /^Not: temizlik aralıkları/.test(t)));
   for (const t of out) assert.equal(unprintable(t), 0, t);
 });
+
+test('rapor: belge dili hesaptan sonra değişirse açıklama satırları ve tarih yeni belge dilinde', async () => {
+  const { setOutLang, addCatalog } = await import('../src/i18n.js');
+  const fs = await import('node:fs');
+  for (const f of fs.readdirSync(new URL('../src/locales/en/', import.meta.url))) if (f.endsWith('.json') && !f.startsWith('_')) addCatalog('en', JSON.parse(fs.readFileSync(new URL(`../src/locales/en/${f}`, import.meta.url), 'utf8')));
+  const run = () => { const out = []; for (const fn of registry.reportSections) fn({ heading: (t) => out.push(t), para: (t) => out.push(t), table() {} }, {}); return out; };
+  project.ext.maint = JSON.parse(JSON.stringify(project.ext.maint)); // kaydet / aç
+  project.ext.maint.last.date = '2026-05-01';
+  const L = project.ext.maint.last, tr = run();
+  assert.deepEqual(tr.filter((x) => L.lines.includes(x)), L.lines, 'dil değişmediyse satırlar aynı');
+  assert.ok(tr.some((x) => /01\.05\.2026/.test(x)));
+  setOutLang('en');
+  try {
+    const en = run();
+    // lamba ve tablo adı kullanıcının tablosundandır, çevrilmez
+    assert.ok(!en.some((x) => /Lamba:|Çalışma:|temizlik|Hesap tarihi/.test(x)), en.join(' | '));
+    const mf = en.find((x) => x.startsWith('MF = LLMF'));
+    assert.ok(mf.includes(L.MF.toFixed(3)), mf);
+    assert.ok(en.some((x) => /May 1, 2026/.test(x)));
+  } finally { setOutLang(''); }
+});

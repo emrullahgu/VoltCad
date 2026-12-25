@@ -18,6 +18,17 @@ export function vpPrims(e, pd) {
   return [{ t: 'pl', pts: [x0, y0, x1, y0, x1, y1, x0, y1], closed: true, layer: e.layer || '0', color: null, noplot: true, vp: true }];
 }
 
+/**
+ * Pencere katman ayarları (VPLAYER) modelin yığınına da yazılabilir ve katman adı değişince yerinde güncellenir. Onları değiştirmeyen
+ * pencere adımı geri alınırken ya da yinelenirken adımdaki eski kopya geri gelmez, bugünkü ayar kalır.
+ */
+function keepLayers(ref, src, c) {
+  if (ref === src || !c.before || !c.after) return;
+  for (const k of ['frozenLayers', 'layerOvr']) {
+    if (JSON.stringify(c.before[k]) !== JSON.stringify(c.after[k])) continue;
+    if (ref[k] === undefined) delete src[k]; else src[k] = ref[k];
+  }
+}
 function mirrorInto(ref, src) {
   if (ref === src) return;
   for (const k of Object.keys(ref)) delete ref[k];
@@ -57,7 +68,7 @@ export function syncVpItems(pd, changes) {
     const it = pd.items.get(c.id);
     if (!isVp(it?.e)) { const ref = S.refs.get(c.id), i = ref ? list.indexOf(ref) : -1; if (i >= 0) { c.vpAt = i; list.splice(i, 1); } continue; }
     const ref = S.refs.get(c.id);
-    if (ref) { mirrorInto(ref, it.e); it.e = ref; } else S.refs.set(c.id, it.e);
+    if (ref) { keepLayers(ref, it.e, c); mirrorInto(ref, it.e); it.e = ref; } else S.refs.set(c.id, it.e);
     if (!list.includes(it.e)) list.splice(c.vpAt >= 0 ? Math.min(c.vpAt, list.length) : list.length, 0, it.e);
   }
   relinkCopies(pd, changes, list);

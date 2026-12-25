@@ -9,6 +9,7 @@ import { tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
 import { srcOut } from './i18nout.js';
 import { round } from './report-round.js';
+import { textUnits } from './pdftext.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
 export const DYN_ITEMS = [
@@ -114,7 +115,8 @@ export function boqEntities(doc, b, at, h) {
   if (!doc.layers.has(LY)) doc.addLayer(LY, '#00ffff');
   const E = [];
   const line = (x1, y1, x2, y2) => E.push({ type: 'LINE', layer: LY, colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
-  const text = (s, x, y, th = h, ha = 0) => E.push({ type: 'TEXT', layer: LY, colorIndex: 256, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: 0, xScale: 1, halign: ha, valign: 0 });
+  // maxW: hücreye sığmayan metin (uzun blok adı, Almanca / Rusça kalem) komşu sütuna taşmasın, yatayda daralsın
+  const text = (s, x, y, th = h, ha = 0, maxW = 0) => E.push({ type: 'TEXT', layer: LY, colorIndex: 256, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: 0, xScale: maxW ? +Math.min(1, maxW / Math.max(1e-9, (textUnits(s) / 1000) * (th / 0.718))).toFixed(4) : 1, halign: ha, valign: 0 });
   const cols = [4, 34, 9, 6];
   const tw = cols.reduce((a, c) => a + c, 0) * h, rowH = h * 1.8;
   const [x0] = at; let y = at[1];
@@ -123,14 +125,14 @@ export function boqEntities(doc, b, at, h) {
   let grp = null, n = 0;
   const grpRows = [];
   for (const r of b.rows) {
-    if (r.grp !== grp) { grp = r.grp; grpRows.push(data.length); data.push(['', grp.toUpperCase(), '', '']); }
+    if (r.grp !== grp) { grp = r.grp; grpRows.push(data.length); data.push(['', grp.toLocaleUpperCase(numLocale(getOutLang())), '', '']); }
     data.push([String(++n), r.item, r.qty.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 }), r.unit]);
   }
   const top = y;
   line(x0, y, x0 + tw, y);
   data.forEach((r) => {
     let cx = x0;
-    r.forEach((s, k) => { const right = k === 2; text(s, right ? cx + cols[k] * h - h * 0.4 : cx + h * 0.4, y - rowH + h * 0.5, h * 0.85, right ? 2 : 0); cx += cols[k] * h; });
+    r.forEach((s, k) => { const right = k === 2; text(s, right ? cx + cols[k] * h - h * 0.4 : cx + h * 0.4, y - rowH + h * 0.5, h * 0.85, right ? 2 : 0, (cols[k] - 0.8) * h); cx += cols[k] * h; });
     y -= rowH; line(x0, y, x0 + tw, y);
   });
   let cx = x0;
