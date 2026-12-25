@@ -205,3 +205,20 @@ test('WBLOCK penceresi, "Çizimden sil": dosyaya yazılmayan pafta penceresi paf
   assert.equal(saved.length, 1); assert.ok(pd.items.has(vp), 'pencere silinmez'); assert.ok(!pd.items.has(ln));
   assert.deepEqual(restoreErased(pd).ids, [ln]);
 });
+
+test('WBLOCK "Tüm çizim": pencere ve ileti gerçekten yazılan sürümü söyler (DXF\'ten açılan çizim kendi sürümünde kalır)', async () => {
+  await import('../src/ext/filecmds.js');
+  const { setSysvar } = await import('../src/ext-api.js'), { open } = await import('./raster-fixture.js'), { writeDxf2004 } = await import('../src/dxf2004.js');
+  const n = new CadDocument(); n.loadNative(native(), 'a.vcad');
+  const d = open(writeDxf2004(n, { version: 'AC1024' })), labels = [], saved = [];
+  const { ed, msgs } = host(d, d, (f) => {
+    const opt = find(f, (x) => x.tag === 'option' && x.attrs.value === 'dxf')[0], src = find(f, (x) => x.attrs?.name === 'vcwsrc');
+    labels.push(text(opt)); src.at(-1).attrs.onchange(); labels.push(opt.textContent); button(f, 'Kaydet…').attrs.onclick();
+  });
+  getHost().saveBlob = async (name, data) => { saved.push(data); return name; };
+  try {
+    setSysvar('SAVEFORMAT', 'DXF2018'); ed.sel = new Set(d.items.keys());
+    registry.actions.wblock(ed); await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(labels, ['DXF 2018 (.dxf)', 'DXF 2010 (.dxf)']); assert.ok(saved[0].slice(0, 200).includes('AC1024')); assert.match(msgs.at(-1), /^WBLOCK: .* · DXF 2010$/);
+  } finally { setSysvar('SAVEFORMAT', 'DXF2004'); }
+});

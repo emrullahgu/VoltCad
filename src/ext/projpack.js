@@ -6,6 +6,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, registerPackPart, registry, getHost, getSysvar } from '../ext-api.js';
 import { buildProjectPackage, PACK_SECTIONS, selectedParts, mergePartPref } from '../projpack.js';
 import { writeDxf2004 } from '../dxf2004.js';
+import { acName, dxfVersion } from '../savefmt.js';
 import { encodeVcad } from '../vcadfile.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
 import { layoutPage } from '../plot/layoutpage.js';
@@ -35,7 +36,7 @@ const hasPanels = (P) => !!P?.list?.some((p) => p?.circuits?.length);
 registerPackPart({
   key: 'dxf', label: t('Çizim — DXF 2004'), section: 'drawing', order: 10, defaultOn: true,
   available: (ctx) => (ctx.doc?.items?.size ? true : t('çizim boş')),
-  build: async (ctx) => [{ name: `${ctx.base}.dxf`, data: writeDxf2004(ctx.doc), mime: 'application/dxf', title: tOut('Çizim (DXF 2004)') }],
+  build: async (ctx) => { const data = writeDxf2004(ctx.doc); return [{ name: `${ctx.base}.dxf`, data, mime: 'application/dxf', title: tOut('Çizim (DXF 2004)').replace('2004', acName(dxfVersion(data))) }]; }, // DXF'ten açılan çizim kendi sürümüyle yazılır
 });
 registerPackPart({
   key: 'vcad', label: t('Çizim — VoltCAD projesi (.vcad, kayıpsız; pano ve hesap verisi dahil)'), section: 'drawing', order: 11, defaultOn: true,
