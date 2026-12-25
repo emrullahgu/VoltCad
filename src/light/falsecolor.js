@@ -10,7 +10,7 @@
 // sRGB'de doğrusal enterpolasyonla elde edilir; "gri" ve "gökkuşağı" genel amaçlıdır. Gökkuşağı algısal olarak düzgün
 // değildir; renk körlüğüne duyarlı sunumda viridis / cividis önerilir.
 import { zlibSync, deflateSync } from 'three/examples/jsm/libs/fflate.module.js';
-import { inflateLimited, INFLATE_LIMITS } from '../inflatesafe.js';
+import { inflateLimited, INFLATE_LIMITS, InflateLimitError } from '../inflatesafe.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 // ------------------------------------------------------------------ paletler
@@ -430,7 +430,11 @@ export function packField(field) {
 export function unpackField(o) {
   if (!o || !(o.nx > 0 && o.ny > 0) || typeof o.v !== 'string') throw new Error(t('Saklanan hesap alanı geçersiz'));
   const n = o.nx * o.ny;
-  const raw = inflateLimited(fromBase64(o.v), Math.min(n * 4, INFLATE_LIMITS.field)); // bildirilen ızgaradan fazlası açılmaz
+  let raw;
+  try { raw = inflateLimited(fromBase64(o.v), Math.min(n * 4, INFLATE_LIMITS.field)); } catch (err) { // bildirilen ızgaradan fazlası açılmaz
+    if (err instanceof InflateLimitError && n * 4 <= INFLATE_LIMITS.field) throw new Error(t('Saklanan hesap alanı boyutu tutarsız'));
+    throw err;
+  }
   if (raw.length !== n * 4) throw new Error(t('Saklanan hesap alanı boyutu tutarsız'));
   const f32 = new Float32Array(raw.slice().buffer, 0, n); // kopya: hizalama güvencesi
   const values = new Float64Array(n), mask = new Uint8Array(n);
