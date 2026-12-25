@@ -9,8 +9,19 @@ test('ARRAYPOLAR: baz noktası merkezdeyken ikinci satır yine 10 birim dışar�
   const c = cizim();
   c.go('C', '0,0', '1'); c.ed.sel.add(c.doc.order[0]);
   c.go('ARRAYPOLAR', '0,0', '_Rows', '2', '10', '');
-  const P = ctr(c).map(([x, y]) => Math.hypot(x, y)); console.log(c.prompt, c.msg, ctr(c));
+  const P = ctr(c).map(([x, y]) => Math.hypot(x, y));
   assert.equal(P.length, 12); assert.equal(P.filter((r) => Math.abs(r - 10) < 1e-5).length, 6);
+  const A = ctr(c).filter(([x, y]) => Math.hypot(x, y) > 5).map(([x, y]) => (Math.round(Math.atan2(y, x) * 180 / Math.PI) + 360) % 360).sort((a, b) => a - b);
+  assert.deepEqual(A, [0, 60, 120, 180, 240, 300]);
+});
+
+test('ARRAYPOLAR: döndürmesiz dizide baz noktası merkezdeyse üst üste kopya üretilmez', () => {
+  const c = cizim();
+  c.go('C', '0,0', '1'); c.ed.sel.add(c.doc.order[0]);
+  c.go('ARRAYPOLAR', '0,0', '_ROTate', '_No', '');
+  assert.match(c.msg, /üst üste/); assert.equal(ctr(c).length, 1);
+  c.go('_Base', '5,0', ''); // baz 5 birim uzakta: kopyalar 5 yarıçaplı çember boyunca taşınır
+  assert.equal(ctr(c).length, 6); assert.equal(new Set(ctr(c).map(String)).size, 6);
 });
 
 test('ARRAYRECT Aralık: birden çok sütunda 0 kabul edilmez, yeniden sorulur', () => {
