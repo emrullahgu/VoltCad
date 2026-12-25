@@ -296,7 +296,7 @@ export function renderDyn(el) {
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor?.run?.('flicker') }, 'Flicker')),
     title(t('Ayarlar')), g,
     title(t('Motorlar (dinamik veri)')),
-    live.length ? tbl(['', 'Motor', t('Yöntem'), t('Model'), 'J kg·m²', t('nN d/dk'), 'T_LR/Tn', 'Tmax/Tn', t('Yük'), 't0', 'tn', t('tLR izin s'), t('Kalkış/saat'), 'F', ''], live.map(mrow)) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor"; kalkış verisi MOTORKALKIS sekmesinde).')),
+    live.length ? tbl(['', t('Motor'), t('Yöntem'), t('Model'), 'J kg·m²', t('nN d/dk'), 'T_LR/Tn', 'Tmax/Tn', t('Yük'), 't0', 'tn', t('tLR izin s'), t('Kalkış/saat'), 'F', ''], live.map(mrow)) : h('div', { class: 'muted' }, t('Motor devresi yok (devre türü "Motor"; kalkış verisi MOTORKALKIS sekmesinde).')),
   ];
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
   if (D) kids.push(...dynResultNodes(D, { h, f, tbl, td, title }));
@@ -308,7 +308,7 @@ function dynResultNodes(D, { h, f, tbl, td, title }) {
   const out = [title(t('Sonuç — {mode}', { mode: D.mode?.name || t('normal') }))];
   for (const i of D.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   if (!D.results.length) return out;
-  out.push(tbl(['Motor', t('Yöntem'), t('Model'), 'J', t('Hızlanma s'), t('Durum'), t('Uç çökme t=0 %'), t('Uç U min %'), t('I tepe A'), t('Olaylar')], D.results.map((r) => h('tr', { 'data-result': r.key },
+  out.push(tbl([t('Motor'), t('Yöntem'), t('Model'), 'J', t('Hızlanma s'), t('Durum'), t('Uç çökme t=0 %'), t('Uç U min %'), t('I tepe A'), t('Olaylar')], D.results.map((r) => h('tr', { 'data-result': r.key },
     td(r.name, false), td(r.methodLabel, false), td(r.mdl.kind, false), td(f(r.mdl.J, 3)), td(f(r.sim.tAcc, 2), true, { class: r.sim.ok ? '' : 'bad' }),
     td(r.ok === null ? t('kontrol edilemedi') : MD_STATUS[r.sim.status] || r.sim.status, false, { class: r.sim.ok ? '' : 'bad' }), td(f(r.dip0, 2)), td(f(r.sim.Umin, 2)), td(f(r.sim.peak?.I, 1)),
     td((r.sim.events || []).map((e) => `${f(e.t, 2)} s ${e.text}`).join('; '), false)))));
@@ -408,7 +408,7 @@ export function mdReport(Dd, D) {
     [tOut('Yöntem'), tOut('J·dω/dt = Tm(s, U) − TL(ω), RK4 (dt = {dt} s); ağ her adımda yük akışıyla çözülür', { dt: rf(st.dt, 4) })],
     [tOut('Hızlanma süresi'), tOut('{pct} % ns hızına ulaşma anı', { pct: rf(st.endFrac * 100, 0) })],
   ], 8.5, 40);
-  if (D.results.length) Dd.table([{ t: 'Motor', w: 30 }, { t: tOut('Yöntem'), w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 10, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
+  if (D.results.length) Dd.table([{ t: tOut('Motor'), w: 30 }, { t: tOut('Yöntem'), w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 10, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
     D.results.map((r) => [r.name, toOut(r.methodLabel), rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdResultOut(r)]), { pt: 7.3 });
   for (const i of D.issues.filter((x) => x.severity !== 'info')) Dd.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   Dd.para(tOut('Kaynaklar: {refs}.', { refs: [MD_REFS.eq, MD_REFS.slr, MD_REFS.guide, MD_REFS.rk4].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });

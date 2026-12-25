@@ -319,7 +319,7 @@ function pickModel(H, title) {
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     const sel = h('select', {}, ...S.models.map((m, i) => h('option', { value: m.id, selected: i === 0 }, tn('{name} ({schema}, {n} kat)', m.summary.storeys.length, { name: m.name, schema: m.summary.schema }))));
-    f.append(h('h2', {}, title), h('label', {}, 'Model', sel), h('div', { class: 'actions' },
+    f.append(h('h2', {}, title), h('label', {}, t('Model'), sel), h('div', { class: 'actions' },
       h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
       h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(S.models.find((m) => m.id === sel.value) || null); close(); } }, t('Seç'))));
   });

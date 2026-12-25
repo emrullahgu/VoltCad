@@ -130,7 +130,7 @@ function busbarView() {
     sec(t('Kısa devre'));
     add(t('Arıza türü'), sel('phases', [[3, t('Üç fazlı (orta iletken)')], [2, t('İki fazlı')]]));
     add(t('ip kaynağı'), sel('ipFrom', [['cabinet', t('Pano Ik3 / Ipk / Icw (salt okuma)')], ['manual', t('Elle')]], true));
-    if ((st.ipFrom ?? 'cabinet') === 'cabinet') add('Esas', sel('ipBasis', [['auto', t('Hesaplanan ip, yoksa Ipk')], ['fault', t('Hesaplanan ip = n·Ik3')], ['rated', t('Anma Ipk')]]));
+    if ((st.ipFrom ?? 'cabinet') === 'cabinet') add(t('Esas'), sel('ipBasis', [['auto', t('Hesaplanan ip, yoksa Ipk')], ['fault', t('Hesaplanan ip = n·Ik3')], ['rated', t('Anma Ipk')]]));
     else add(+st.phases === 2 ? 'ip2 (kA)' : 'ip3 (kA)', numIn(+st.phases === 2 ? 'ip2' : 'ip'));
     add(t('κ (boş: pano / 1,8)'), numIn('kappa', t('Darbe katsayısı; ip/(√2·Ik)')));
     add('f (Hz)', numIn('f'));
@@ -143,7 +143,7 @@ function busbarView() {
       add(t('d (mm) — kuvvet yönünde'), numIn('d'));
       add(t('Alt iletken sayısı n'), numIn('n'));
       add(t('Alt iletken dizilişi'), sel('subAxis', [['x', t('Yüz yüze (fazlar doğrultusunda)')], ['y', t('Üst üste (kuvvete dik)')]]));
-      add('Malzeme', sel('mat', Object.entries(MATERIALS).map(([k, m]) => [k, m.label])));
+      add(t('Malzeme'), sel('mat', Object.entries(MATERIALS).map(([k, m]) => [k, m.label])));
     }
     add(t('Alt iletken açıklığı (mm)'), numIn('gap', t('Boş: kalınlık kadar')));
     add(t('Faz aralığı a (m)'), numIn('a'));
@@ -153,7 +153,7 @@ function busbarView() {
     add(t('Mesnet türü'), sel('support', Object.entries(SUPPORTS).map(([k, s]) => [k, s.label])));
     add(t('β / σs esası'), sel('basis', [['elastic', t('Elastik (yalnız eğilme gerilmesi için güvenli taraf)')], ['plastic', t('Plastik göçme')]]));
     sec(t('Malzeme ve elle katsayılar (boş: varsayılan)'));
-    add('Rp0,2 (N/mm²)', numIn('Rp02'));
+    add(t('Rp0,2 (N/mm²)'), numIn('Rp02'));
     add(t('R′p0,2 üst (N/mm²)'), numIn('Rp02max'));
     add('E (Pa)', numIn('E'));
     add(t('Ek kütle (kg/m)'), numIn('mExtra'));
@@ -185,7 +185,7 @@ function busbarView() {
   build();
   return wrap;
 }
-const NOTE_BB = `Kuvvet: ${BB_REFS.force}; gerilme: ${BB_REFS.stress}; mesnet: ${BB_REFS.support}; frekans: ${BB_REFS.freq}. `
+const NOTE_BB = t('Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ', { force: BB_REFS.force, stress: BB_REFS.stress, support: BB_REFS.support, freq: BB_REFS.freq })
   + t('Etkin aralık dikdörtgen kesitte akımın düzgün dağıldığı kabulüyle tam integralden; α, β, γ kiriş teorisinden; Vσ / VF tek serbestlik dereceli modelden (program hesabı). ')
   + t('Standart tablo / eğri değerleri lisanslı metinden elle girilebilir. Rp0,2 tipik değerdir — malzeme sertifikasından girin.');
 
@@ -260,9 +260,9 @@ async function buswayDialog() {
         const tv = types.find((x) => x.id === tSel.value) || null;
         if (assignBusway(pn, cSel.value === '' ? null : cSel.value, tv, { dist: dSel.value })) { H.saveProject?.(); calcInputChanged(); build(); H.toast?.(tv ? t('{name} atandı', { name: tv.name }) : t('Bara kanalı kaldırıldı')); }
       };
-      const assign = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, pSel, cSel, tSel, dSel, h('button', { class: 'btn', type: 'button', 'data-bw': 'apply', onclick: apply }, 'Uygula'));
+      const assign = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;margin-top:6px' }, pSel, cSel, tSel, dSel, h('button', { class: 'btn', type: 'button', 'data-bw': 'apply', onclick: apply }, t('Uygula')));
       // sonuç tablosu
-      const okTxt = (v) => (v == null ? '—' : v ? 'uygun' : t('UYGUN DEĞİL'));
+      const okTxt = (v) => (v == null ? '—' : v ? t('uygun') : t('UYGUN DEĞİL'));
       const tbl = h('table', { class: 'count-table', 'data-bw': 'table' },
         h('tr', {}, ...[t('Yer'), t('Tip'), 'L m', 'Ib A', 'Iz A', 'ΔU %', t('Ik baş kA'), t('Ik uç kA'), 'Icw', 'Ipk'].map((x) => h('th', {}, x))),
         ...rows.map((u) => {
@@ -349,13 +349,13 @@ function fireDialog() {
       const found = fireFindings(project() || { list: [] }, P);
       const fmap = new Map();
       for (const x of found) { const k = `${x.refs.panel}|${x.refs.circuit ?? ''}`; (fmap.get(k) || fmap.set(k, []).get(k)).push(x); }
-      const tbl = h('table', { class: 'count-table', 'data-fr': 'table' }, h('tr', {}, h('th', {}, t('Yer')), h('th', {}, t('Kategori')), h('th', {}, t('Ortam')), h('th', {}, t('Sınıf')), h('th', {}, 'Durum')),
+      const tbl = h('table', { class: 'count-table', 'data-fr': 'table' }, h('tr', {}, h('th', {}, t('Yer')), h('th', {}, t('Kategori')), h('th', {}, t('Ortam')), h('th', {}, t('Sınıf')), h('th', {}, t('Durum'))),
         ...items.map((it) => {
           const k = `${it.pn.name}|${it.isFeeder ? '' : String(it.row.no ?? '')}`;
           const fs = fmap.get(k) || [];
           const pc = parseFireClass(mediaClass(it.row).text);
           return h('tr', {}, h('td', {}, it.label), h('td', {}, catSel(it)), h('td', {}, mediaClass(it.row).media === 'busway' ? t('bara kanalı') : t('kablo')), h('td', {}, clsIn(it)),
-            h('td', { style: fs.length ? BADC : OKC, title: fs.map((x) => x.message).join('\n') }, fs.length ? fs.map((x) => x.code).join(', ') : pc.recognized ? 'uygun' : '—'));
+            h('td', { style: fs.length ? BADC : OKC, title: fs.map((x) => x.message).join('\n') }, fs.length ? fs.map((x) => x.code).join(', ') : pc.recognized ? t('uygun') : '—'));
         }));
       body.replaceChildren(top, h('div', { style: 'margin-top:6px' }, cats),
         h('p', { class: 'note', style: 'font-size:11px' }, t('Süre ve sistem gereksinimleri yürürlükteki yangın yönetmeliğinden proje sahibince girilir; program değer dağıtmaz. Kural boşsa yalnız güvenlik devrelerinde bir sınıfın tanımlı olması denetlenir (YANGIN.KABLO).')),

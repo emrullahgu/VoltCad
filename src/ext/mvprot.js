@@ -62,7 +62,7 @@ function stageI1(g, s, unit, I, title) {
   const add = (l, el, tip = null) => g.append(h('label', { title: tip }, l), el);
   g.append(h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px;margin-top:4px' }, I.chk(s, 'on', title)));
   if (!s.on) return;
-  add('Karakteristik', I.sel(s, 'mode', [['idmt', t('Ters zamanlı (IDMT)')], ['dt', t('Sabit zaman (DT)')]]));
+  add(t('Karakteristik'), I.sel(s, 'mode', [['idmt', t('Ters zamanlı (IDMT)')], ['dt', t('Sabit zaman (DT)')]]));
   add(t('Ayar Is [{unit}]', { unit }), I.num(s, 'Is', { min: '0' }));
   if (s.mode !== 'idmt') { add(t('Süre t [s]'), I.num(s, 't', { min: '0' })); return; }
   add(tc('açma', 'Eğri'), I.sel(s, 'curve', CURVE_KEYS.map((k) => [k, t(CURVES[k].label)])), CURVES[s.curve] ? t(CURVES[s.curve].src) : undefined);
@@ -103,7 +103,7 @@ function deviceCard(st, d, i, onChange) {
   const g = grid();
   const add = (l, el, tip = null) => g.append(h('label', { title: tip }, l), el);
   if (d.kind === 'relay') {
-    add('Gerilim U [kV]', I.num(d, 'U', { min: '0' }), t('Rölenin ölçtüğü akımın bulunduğu gerilim seviyesi'));
+    add(t('Gerilim U [kV]'), I.num(d, 'U', { min: '0' }), t('Rölenin ölçtüğü akımın bulunduğu gerilim seviyesi'));
     add(t('Ayar girişi'), I.sel(d, 'setMode', [['prim', t('Birincil akım [A]')], ['sec', t('Sekonder akım [A] + AT oranı')]]));
     if (d.setMode === 'sec') {
       add(t('Faz AT oranı [A/A]'), h('div', { class: 'row' }, I.num(d.ct, 'p', { min: '0', placeholder: t('birincil') }), h('span', { style: 'flex:0 0 auto' }, '/'), I.num(d.ct, 's', { min: '0', placeholder: t('sekonder') })));
@@ -136,7 +136,7 @@ function deviceCard(st, d, i, onChange) {
       + `I = U1/(√3·(Zt+Zs)) = ${fmt(c.Ith1, 1)} A (AG: ${fmt(c.Ith2 / 1000, 2)} kA), ${fmt(c.tk, 2)} s${c.inrush ? t(' · ani akım {I} A / {t} s', { I: fmt(c.inrush.I, 1), t: fmt(c.inrush.t, 2) }) : ''}`)
       : h('div', { class: 'bad', style: 'font-size:11px;color:var(--danger)' }, t('Sr, U1, U2 ve uk girilmeli')));
   } else if (d.kind === 'lvcb') {
-    add('Gerilim U [kV]', I.num(d, 'U', { min: '0' }));
+    add(t('Gerilim U [kV]'), I.num(d, 'U', { min: '0' }));
     add(t('Tür'), I.sel(d, 'type', [['MCB', 'MCB — IEC 60898-1'], ['MCCB', t('MCCB — IEC 60947-2 (ani açma)')]]));
     if (d.type === 'MCCB') {
       add('In [A]', I.num(d, 'In', { min: '0' }));
@@ -148,7 +148,7 @@ function deviceCard(st, d, i, onChange) {
     }
     body.append(g);
   } else {
-    add('Gerilim U [kV]', I.num(d, 'U', { min: '0' }));
+    add(t('Gerilim U [kV]'), I.num(d, 'U', { min: '0' }));
     const ta = (k, ph) => h('textarea', { rows: 5, 'data-k': k, placeholder: ph, style: 'width:100%;font-family:ui-monospace,monospace;font-size:12px', oninput: (e) => { d[k] = e.target.value; onChange(false); } }, d[k] || '');
     add(t('Toplam açma / en geç (I; t)'), ta('ptsMax', t('her satıra: akım [A]; süre [s]\nör. üretici kataloğundan')), t('Alt cihaz olarak kullanılır (sigortada toplam açma eğrisi)'));
     add(t('En erken / en küçük erime (isteğe bağlı)'), ta('ptsMin', t('boşsa toplam açma eğrisi kullanılır')), t('Üst cihaz olarak kullanılır (sigortada en küçük erime eğrisi)'));

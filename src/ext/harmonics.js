@@ -3,11 +3,12 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerHarmonicSource, extData, getHost } from '../ext-api.js';
 import {
   analyze, normalizeState, DEFAULTS, SPECTRUM_KINDS, H_MAX, idealSpectrum, parseSpectrumCsv, resultsCsv, spectrumSvg, impedanceSvg,
-  harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtUI, projectHarmonicProfiles,
+  harmonicEntities, harmonicsReport, ASSUMPTIONS, LAYER, fmtUI, voltLabel, projectHarmonicProfiles,
 } from '../harmonics.js';
 import { linePath } from '../editor.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn } from '../i18n.js';
+import { pctUi } from '../i18nout.js';
 import { isLightTheme } from '../ui/theme.js';
 
 const KEY = 'harmonics';
@@ -154,7 +155,7 @@ function formView(st, { onChange, labelW = '45%' }) {
 
 // ---------------- Sonuçlar ----------------
 const okSpan = (h, ok, yes = t('UYGUN'), no = t('UYGUN DEĞİL')) => h('span', { class: ok ? 'ok' : 'bad' }, ok ? yes : no);
-function resultNodes(r) {
+export function resultNodes(r) {
   const { h } = getHost();
   const f = fmtUI;
   if (!r.ok) return r.errors.map((e) => h('div', { class: 'bad' }, e));
@@ -162,13 +163,13 @@ function resultNodes(r) {
   const n = r.net, ie = r.ieee;
   out.push(h('div', {}, `Sk = ${f(n.Sk, 2)} MVA, X1 = ${f(n.X1 * 1000, 3)} mΩ, R/X = ${f(n.RX, 3)}, Isc = ${f(n.Isc / 1000, 2)} kA`));
   out.push(h('div', {}, `I1 = ${f(r.I1, 1)} A   IL = ${f(r.IL, 1)} A${r.ILassumed ? t(' (kabul)') : ''}   Irms = ${f(r.Irms, 1)} A`));
-  out.push(h('div', {}, 'THDi = ', h('b', {}, `%${f(r.THDi, 2)}`)));
+  out.push(h('div', {}, 'THDi = ', h('b', {}, pctUi(f(r.THDi, 2)))));
   if (ie.cls) {
-    out.push(h('div', {}, `TDD = %${f(r.TDD, 2)} ${ie.tddOk ? '≤' : '>'} %${f(ie.cls.tdd, 1)} (Isc/IL = ${f(ie.ratio, 1)} → ${ie.cls.label})  `, okSpan(h, ie.tddOk)));
+    out.push(h('div', {}, `TDD = ${pctUi(f(r.TDD, 2))} ${ie.tddOk ? '≤' : '>'} ${pctUi(f(ie.cls.tdd, 1))} (Isc/IL = ${f(ie.ratio, 1)} → ${ie.cls.label})  `, okSpan(h, ie.tddOk)));
     out.push(h('div', {}, t('Bireysel akım: '), ie.indIok ? okSpan(h, true) : h('span', { class: 'bad' }, t('{v}. harmonik sınırı aşıyor', { v: ie.badI.join(', ') }))));
   }
   if (ie.vlim) {
-    out.push(h('div', {}, `THDv = %${f(r.THDv, 2)} ${ie.thdvOk ? '≤' : '>'} %${f(ie.vlim.thd, 1)} (${ie.vlim.label})  `, Number.isFinite(r.THDv) ? okSpan(h, ie.thdvOk) : h('span', { class: 'bad' }, t('TAM REZONANS'))));
+    out.push(h('div', {}, `THDv = ${pctUi(f(r.THDv, 2))} ${ie.thdvOk ? '≤' : '>'} ${pctUi(f(ie.vlim.thd, 1))} (${voltLabel(ie.vlim)})  `, Number.isFinite(r.THDv) ? okSpan(h, ie.thdvOk) : h('span', { class: 'bad' }, t('TAM REZONANS'))));
     out.push(h('div', {}, t('Bireysel gerilim (≤ %{ind}): ', { ind: f(ie.vlim.ind, 1) }), ie.indVok ? okSpan(h, true) : h('span', { class: 'bad' }, t('{v}. harmonik sınırı aşıyor', { v: ie.badV.join(', ') }))));
   }
   if (r.res) out.push(h('div', {}, t('Paralel rezonans h_r = {hr} (fr = {fr} Hz){v}  ', { hr: f(r.res.hr, 2), fr: f(r.res.fr, 0), v: r.res.hs ? t(', filtre h_s = {hs}', { hs: f(r.res.hs, 2) }) : '' }),

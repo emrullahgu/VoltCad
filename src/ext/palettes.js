@@ -691,15 +691,15 @@ function comboField(initial, selfIndex, onChange) {
     if (e.key === 'Tab' && !isMod(e) && !e.altKey) return; // odak geçişi
     if (e.key === 'Escape' && !isMod(e) && !e.altKey && !e.shiftKey) return; // diyaloğu kapatır
     e.preventDefault(); e.stopPropagation();
-    if ((e.key === 'Backspace' || e.key === 'Delete') && !isMod(e) && !e.altKey && !e.shiftKey) { set('', 'kısayol kaldırıldı'); return; }
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !isMod(e) && !e.altKey && !e.shiftKey) { set('', t('kısayol kaldırıldı')); return; }
     const c = P.comboFromEvent(e);
     if (!c) return;
-    if (e.getModifierState?.('AltGraph')) { set(value, 'AltGr birleşimleri kullanılamaz', true); return; }
+    if (e.getModifierState?.('AltGraph')) { set(value, t('AltGr birleşimleri kullanılamaz'), true); return; }
     const rs = P.reservedFor(e);
     if (rs) { set(value, `${c}: ${rs.reason}${rs.combo !== c ? ` (bu klavye yerleşiminde ${rs.combo})` : ''}`, true); return; }
     const v = P.validateCombo(c, S().shortcuts, selfIndex);
     if (!v.ok) { set(value, `${v.combo || c}: ${v.reason}`, true); return; }
-    set(v.combo, 'uygun');
+    set(v.combo, t('uygun'));
   });
   const clear = h('button', { class: 'btn small', type: 'button', onclick: () => set('', '') }, t('Temizle'));
   return { el: h('div', {}, h('div', { class: 'row' }, inp, h('span', { style: 'flex:0 0 auto' }, clear)), msg), get: () => value };
