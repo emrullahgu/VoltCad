@@ -10,6 +10,8 @@
 const LEAD = /^[\s\u0000-\u001f\u00a0]*[=+\-@\uff0b\uff0d\uff1d\uff20]/;
 // harf / _ ile başlayan, rakam içermeyen ad + "(" (HYPERLINK( , WEBSERVICE (); "Q1(", "24V (" işlev değildir
 const CALL = /(?:^|[^\p{L}\p{N}_.])[\p{L}_][\p{L}_.]*\s*[(\uff08]/u;
+// csvSafeData: ada bitişik "AD(" ya da tırnaklı bağımsız değişkenli "AD (…"" (iç içe parantez dışlanır: doğrusal süre)
+const TIGHT = /(?:^|[^\p{L}\p{N}_.])[\p{L}_][\p{L}_.]*(?:[(（]|\s+[(（][^()（）"]*")/u;
 const REF = /\||!\s*[$A-Za-z#'"\p{L}]|'\s*#|:\/\//u;
 
 /** Tablo programı bu metni zararlı olabilecek formül sayar mı? */
@@ -24,6 +26,17 @@ export function csvSafe(v) {
   if (v == null) return '';
   const s = String(v);
   return typeof v !== 'number' && guarded(s) ? `'${s}` : s;
+}
+
+/**
+ * Başka programın okuyacağı değişim dosyaları (ATTOUT metni, SCADA etiket CSV'si) için dar koruma: o programlar ' önekini
+ * silmez, çizime / etikete yazar. "=A1-M1 Pompa (yedek)" gibi açıklama aynen kalır; ada bitişik çağrı "AD(", tırnaklı
+ * bağımsız değişken, DDE ve dış başvuru yine korunur. csvUnguard bunun da tersidir (' ile başlayan metin geniş kuralla).
+ */
+export function csvSafeData(v) {
+  if (v == null || typeof v === 'number') return csvSafe(v);
+  const s = String(v);
+  return s[0] === "'" || REF.test(s) || TIGHT.test(s) ? csvSafe(s) : s;
 }
 
 /** csvSafe'in tersi: yalnız kendi koyduğu ' önekini kaldırır */

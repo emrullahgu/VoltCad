@@ -53,7 +53,7 @@ export function viewScope(doc, sessionToken = '') {
   return sessionToken ? `session:${sessionToken}` : '';
 }
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, ' ').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Beyaz ve çok açık renkler beyaz zeminde siyaha çevrilir */
 function ink(c) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(c || ''));

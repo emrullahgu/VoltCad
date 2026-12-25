@@ -25,6 +25,7 @@ import { collectFunctions } from './devices.js';
 import { newUid, validUid } from './uid.js';
 import { natural } from './refdes.js';
 import { toCsv } from './xlsx.js';
+import { csvSafeData } from './csvsafe.js';
 import { t, tOut, N_, numLocale } from './i18n.js';
 
 export const PLC_VERSION = 1;
@@ -842,7 +843,7 @@ export function scadaCsv(m, rows, { all = false, prefix = '' } = {}) {
   const body = list.map((r) => [
     `${prefix}${r.symbol}`, r.address, r.dataType, r.comment, r.device, r.station?.name || '', r.dir === 'Q' ? 'RW' : 'R', `${r.station?.name || ''}_${r.kind}`,
   ]);
-  return toCsv([head, ...body], { sep: ',', bom: false });
+  return toCsv([head, ...body], { sep: ',', bom: false, safe: csvSafeData });
 }
 /** İstasyon adından kaynak (resource) adı */
 const resName = (s) => sanitizeIdent(s?.name || 'PLC') || 'PLC';

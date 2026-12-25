@@ -195,9 +195,9 @@ export function parseTsv(text) {
 }
 
 /** Satırlar → Excel TSV (sekme / satır sonu / tırnak içeren hücreler tırnaklanır; satırlar CRLF ile ayrılır) */
-export function toTsv(rows) {
+export function toTsv(rows, safe = csvSafe) {
   const q = (v) => {
-    const s = csvSafe(v);
+    const s = safe(v);
     return /[\t\r\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return (rows || []).map((r) => (r || []).map(q).join('\t')).join('\r\n');

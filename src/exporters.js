@@ -3,7 +3,8 @@ import { displayColor } from './colors.js';
 import { CAD_SANS } from './fontstack.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// XML 1.0'da geçersiz denetim karakterleri boşluk olur (yoksa SVG hiç açılmaz)
+const esc = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, ' ').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function exportSvg(doc, { darkBg = false } = {}) {
   const ext = doc.extents() || [0, 0, 100, 100];

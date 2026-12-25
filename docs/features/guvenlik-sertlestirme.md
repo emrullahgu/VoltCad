@@ -113,14 +113,18 @@ Gerileme sınamaları: `tests/r6-guvenlik.test.js`.
 | Chromium yazım denetimi sözlüğü Google CDN'inden rızasız indirebiliyordu | Pencerelerde ve oturumda yazım denetimi kapalı |
 | CSP'de `form-action` yoktu; form gönderimi `default-src` kapsamında değildir | `form-action 'self'` (meta ve Electron başlığı) |
 | WebRTC, CSP'den ve `webRequest` süzgecinden geçmez | `disable_non_proxied_udp`; TCP üzerinden bağlantıyı tümüyle kapatmaz (uygulama WebRTC kullanmaz, eklentide sınıf kapalıdır) |
+| Harmonik ağ (HARMONIKAG) CSV'si bara / dal adını kaçışsız yazıyordu: `;` içeren ad sütunları kaydırıyor, `=…` formül oluyordu | Hücreler korunur ve tırnaklanır |
+| Metindeki denetim karakteri dışa aktarılan SVG'yi geçersiz XML yapıyordu (dosya hiç açılmıyordu) | `exportSvg` ve ajan görünümü bu karakterleri boşluğa çevirir |
 | `app://baska/…` de uygulama dosyası döndürüyordu | Yalnız `app://local`; HTML ve WASM yanıtında `nosniff` |
 
 **CSV kuralı.** Yalnız `= + - @` ile başlayan VE işlev çağrısı `AD(`, DDE `|` ya da dış dosya / sayfa başvurusu (`!`, LibreOffice `'dosya'#`, `://`) içeren metin
 değişir. `-5,2`, `+24V`, `-Q1`, `=A1+B2-K1` aynen kalır. Excel böyle bir etiketi yine formül sanıp `#AD?` gösterebilir;
 etiket listeleri için XLSX çıktısını kullanın (metin hücresi yazar). VoltCAD'in fiyat, katalog, tablo ve pano okuyucuları
 `'` önekini geri alır; özgün metin zaten `'=AD(…` ise ona da `'` eklenir, böylece gidiş dönüş kayıpsızdır.
-`-` / `+` ile başlayıp `ad (` içeren açıklama (ör. `-M1 Pompa (yedek)`) da kural kapsamındadır: `'` dosyada görünür. Bu, ATTOUT
-metnini AutoCAD'e, SCADA etiket CSV'sini başka bir programa verirken de geçerlidir; o programlar öneki silmez.
+`-` / `+` ile başlayıp `ad (` içeren açıklama (ör. `-M1 Pompa (yedek)`) da kural kapsamındadır: `'` dosyada görünür.
+**Değişim dosyaları.** ATTOUT metni ve SCADA etiket CSV'si AutoCAD'e / SCADA'ya verilir; o programlar `'` önekini silmez, çizime yazar.
+Bu ikisinde dar kural (`csvSafeData`) geçerlidir: `=A1-M1 Pompa (yedek)` aynen yazılır; `AD(…` (parantez ada bitişik), `AD ("…"`,
+DDE ve dış başvuru yine korunur. Bilinen sınır: bu iki dosyada `=AD (B1)` (boşluklu, tırnaksız) korunmaz.
 
 Doğrulanmadı: Electron ayarları (yazım denetimi, WebRTC, CSP başlığı) yalnız sahte nesnelerle ve kaynak denetimiyle
 sınandı; paketli uygulamada ağ trafiği ölçülmedi. Koruma öneki Excel ve LibreOffice'te elle denenmedi.

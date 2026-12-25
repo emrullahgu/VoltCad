@@ -163,19 +163,19 @@ export function readWorkbook(bytes, o = {}) {
 
 // ---------------------------------------------------------------- CSV (RFC 4180 benzeri; Excel Türkçe yerel ayarı için ';')
 
-const csvCell = (v, sep) => {
+const csvCell = (v, sep, safe = csvSafe) => {
   if (v == null) return '';
   let s = isNum(v) ? String(v).replace('.', sep === ';' ? ',' : '.') : String(typeof v === 'object' && 'v' in v ? v.v ?? '' : v);
   if (isNum(v)) return s;
-  s = csvSafe(s);
+  s = safe(s);
   if (s.includes('"') || s.includes(sep) || /[\r\n]/.test(s) || /^\s|\s$/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
   return s;
 };
 /**
  * Satırlar → CSV metni. sep ';' iken ondalık ayırıcı virgüldür (Excel Türkçe). bom: UTF-8 BOM (Excel Türkçe karakterleri tanısın).
  */
-export function toCsv(rows, { sep = ';', bom = true, eol = '\r\n' } = {}) {
-  return (bom ? '﻿' : '') + (rows || []).map((r) => (r || []).map((v) => csvCell(v, sep)).join(sep)).join(eol);
+export function toCsv(rows, { sep = ';', bom = true, eol = '\r\n', safe = csvSafe } = {}) {
+  return (bom ? '﻿' : '') + (rows || []).map((r) => (r || []).map((v) => csvCell(v, sep, safe)).join(sep)).join(eol);
 }
 
 /** CSV metni → satırlar (tırnaklı alanlar, kaçışlı tırnak, CRLF). sep verilmezse ilk satırdan ; , ya da sekme seçilir */

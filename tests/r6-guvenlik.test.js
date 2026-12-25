@@ -168,3 +168,67 @@ test('gzip akışı sınırlı: sürüm geçmişi, bulut zarfı ve OCCT paketi s
   assert.ok(STREAM_LIMITS.data >= 512 * 1024 * 1024);
   for (const f of ['src/histstore.js', 'src/cloud/crypto.js', 'src/brep/fetcher.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /(?:streamBytes\([^)]*|pipeThrough\(new )(?:globalThis\.)?(?:DecompressionStream|DS)/, f);
 });
+
+// ---------------------------------------------------------------- ikinci bağımsız inceleme (r6)
+test('Değişim dosyaları (ATTOUT, SCADA): cihaz açıklaması değişmeden yazılır, formül / DDE yine etkisizleşir, gidiş dönüş kayıpsız', async () => {
+  const { csvSafeData } = await import('../src/csvsafe.js');
+  const { scadaCsv } = await import('../src/plc.js');
+  const { exportTsv, BUILTIN_PROFILES } = await import('../src/xlsprofile.js');
+  const label = ['-M1 Pompa (yedek)', '=A1+B2-K1 Kontaktör (24V DC)', '-M1 - Fan (2. kademe)', '+24V besleme (S7)'];
+  for (const s of label) { assert.equal(csvSafeData(s), s); assert.notEqual(csvSafe(s), s, 'Excel CSV kuralı geniş kalır'); }
+  const evil = ['=HYPERLINK("http://x";"a")', '=WEBSERVICE(B1&C1)', '=1+WEBSERVICE ("x")', "=cmd|'/C calc'!A0", "='a.ods'#S.A1", '@SUM(1)', '=A1 INDIRECT(B1)', '=F (G(1))'];
+  for (const s of evil) assert.equal(csvSafeData(s), "'" + s, s);
+  for (const s of [...label, ...evil, ...RISKY, ...LEGIT, "'=A1 Pompa (x)", "''-M1 Pompa (x)", "'"]) assert.deepEqual(parseTsv(toTsv([['a', s]], csvSafeData)), [['a', s]], s);
+  const t0 = Date.now();
+  for (const s of ['=' + 'a ('.repeat(1e5), '=' + 'a'.repeat(3e5), '=a' + ' '.repeat(3e5)]) csvSafeData(s);
+  assert.ok(Date.now() - t0 < 2000, 'karesel süre yok');
+  // gerçek yazıcılar
+  const row = { symbol: 'M1', address: '%I0.0', dataType: 'BOOL', comment: label[0], device: '-M1', dir: 'I', kind: 'DI' };
+  const sc = scadaCsv({ stations: [] }, [row, { ...row, comment: evil[0] }], { all: true });
+  assert.ok(sc.includes(',-M1 Pompa (yedek),'), sc);
+  assert.ok(sc.includes(',"\'=HYPERLINK('), sc);
+  const col = { key: 'ACIKLAMA', label: 'ACIKLAMA', xh: 'ACIKLAMA', type: 'text' };
+  const src = { columns: [col], rows: [{ key: 'k', cells: { ACIKLAMA: label[1] } }], get: (r, c) => r.cells[c.key ?? c], value: (r, c) => r.cells[c.key ?? c] };
+  const tsv = exportTsv(src, { ...BUILTIN_PROFILES[0], columns: null }, { value: (r) => r.cells.ACIKLAMA });
+  assert.ok(tsv.includes('=A1+B2-K1') && !tsv.includes("'=A1"), tsv);
+});
+test('Harmonik ağ CSV: bara / dal adı sütunları bölmez ve formül olmaz', async () => {
+  const { harmflowCsv } = await import('../src/net/harmreport.js');
+  const nm = '=HYPERLINK("http://x";"a")', nm2 = 'ADP; "zemin"';
+  const bus = { id: 'P:1', name: nm, Un: 400, THDv: 2, worst: { h: 5, pct: 1 }, lim: { thd: 8 }, okThd: true, badV: [], pct: { 5: 1 } };
+  const S = { buses: [bus], branches: [{ id: 'L1', name: nm2, I1: 10, Ihrms: 1, Irms: 10, THDi: 10, K: 1, IN: 0, Ih: { 5: 1 } }], orders: [5] };
+  const csv = harmflowCsv(S), rows = xParseCsv(csv, ';');
+  assert.ok(csv.includes('"\'=HYPERLINK('));
+  assert.equal(rows[1][2], nm);
+  assert.equal(rows[1].length, 9);
+  assert.equal(rows[3][2], nm2);
+  assert.equal(rows[3].length, 9);
+  assert.deepEqual(rows[4], ['h', nm + ' Vh %', nm2 + ' Ih A']);
+});
+test('SVG dışa aktarma: metindeki denetim karakteri SVG dosyasını geçersiz XML yapmaz', () => {
+  const doc = new CadDocument();
+  doc.loadNative({ format: 'voltcad', version: 2, units: 4, layers: [{ name: 'A\u0001' }], entities: [{ type: 'TEXT', layer: 'A\u0001', text: 'Q1\u0002 \u000bana', startPoint: { x: 0, y: 0 }, textHeight: 2 }] });
+  const svg = exportSvg(doc);
+  assert.match(svg, /<text /);
+  assert.doesNotMatch(svg, /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/);
+});
+test('CSV Excel\'de açılıp XLSX kaydedilince koruma öneki çizime yazılmaz; gerçek kesme işareti korunur', async () => {
+  const { diffTable } = await import('../src/xlsprofile.js');
+  const { writeXlsx, readWorkbook } = await import('../src/xlsx.js');
+  const vals = ['-M1 Pompa (yedek)', "'=F(1)", '-Q1 Fan (ana)'];
+  const src = { editable: true, match: [['ad']], columns: [{ key: 'ad', label: 'ad', readOnly: true }, { key: 'acik', label: 'acik' }], rows: vals.map((v, i) => ({ key: i, ad: `-P${i} Pano (ana)`, acik: v })) };
+  const cells = [['ad', 'acik'], ...src.rows.map((r) => [csvSafe(r.ad), r.acik === "'=F(1)" ? r.acik : csvSafe(r.acik)])]; // Excel CSV'deki ' işaretini metin sayar
+  cells[3][1] = "'-Q1 Fan (yeni)";
+  const d = diffTable(src, readWorkbook(writeXlsx([{ name: 'V', rows: cells }])).sheets[0].rows);
+  assert.equal(d.matched, 3);
+  assert.equal(d.readOnlyChanged, 0);
+  assert.deepEqual(d.edits.map((e) => [e.key, e.value]), [[2, '-Q1 Fan (yeni)']]);
+});
+test('XLSX içe aktarma: koruma önekli hücre birden çok sütunlu eşleme anahtarında da bulunur', async () => {
+  const { diffTable } = await import('../src/xlsprofile.js');
+  const src = { editable: true, match: [['pano', 'devre']], columns: [{ key: 'pano', label: 'pano', readOnly: true }, { key: 'devre', label: 'devre', readOnly: true }, { key: 'a', label: 'a' }],
+    rows: [{ key: 1, pano: '-P1 Pano (ana)', devre: 'F1', a: 'x' }, { key: 2, pano: '-P1 Pano (ana)', devre: 'F2', a: 'y' }] };
+  const d = diffTable(src, [['pano', 'devre', 'a'], [csvSafe('-P1 Pano (ana)'), 'F2', 'z'], [csvSafe('-P1 Pano (ana)'), 'F1', 'x']]);
+  assert.equal(d.matched, 2);
+  assert.deepEqual(d.edits.map((e) => [e.key, e.value]), [[2, 'z']]);
+});

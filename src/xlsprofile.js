@@ -10,6 +10,7 @@
 // yoksa (ör. elle hazırlanmış tablo) profil kullanıcıdan seçilir ve başlıklar sütun anahtarı / XLSX başlığı / etiketle eşlenir.
 import { writeXlsx, readWorkbook, parseCsv, toCsv } from './xlsx.js';
 import { parseCell, formatCell, sameValue, parseTsv, toTsv } from './ui/grid.js';
+import { csvSafeData, csvUnguard } from './csvsafe.js';
 import { MISSING } from './datagrid.js';
 import { decodeBytes } from './prices.js';
 import { t, tn, tOut, tcOut, N_ } from './i18n.js';
@@ -118,7 +119,7 @@ const flat = (v) => (v != null && typeof v === 'object' ? v.error ?? '' : typeof
 /** Sekmeli metin (ATTOUT .txt benzeri; Excel doğrudan açar) */
 export function exportTsv(source, profile, opt = {}) {
   const sh = exportSheet(source, profile, opt);
-  return toTsv(sh.rows.map((r) => r.map((v) => (typeof v === 'boolean' ? (v ? tOut('evet') : tOut('hayır')) : v != null && typeof v === 'object' && 'f' in v ? flat(v.v) : v))));
+  return toTsv(sh.rows.map((r) => r.map((v) => (typeof v === 'boolean' ? (v ? tOut('evet') : tOut('hayır')) : v != null && typeof v === 'object' && 'f' in v ? flat(v.v) : v))), csvSafeData);
 }
 /** CSV (Excel Türkçe: ';' ve ondalık virgül, BOM) */
 export function exportCsv(source, profile, opt = {}) {
@@ -204,7 +205,8 @@ export function diffTable(source, rows) {
       const kt = alts[a].map((k) => fold(cellStr(cells[colIdx.get(k)]))).join('\u0001');
       if (!kt.replace(/\u0001/g, '')) continue;
       keyShown = keyShown || alts[a].map((k) => cellStr(cells[colIdx.get(k)])).join(' / ');
-      const hit = indexes[a].get(kt);
+      let hit = indexes[a].get(kt);
+      if (hit === undefined) hit = indexes[a].get(alts[a].map((k) => fold(csvUnguard(cellStr(cells[colIdx.get(k)])))).join('\u0001'));
       if (hit === null) { out.errors.push({ row: rn, col: null, message: t('Eşleme değeri belgede birden çok satıra uyuyor: {key}', { key: keyShown }) }); return; }
       if (hit) row = hit;
     }
@@ -216,9 +218,10 @@ export function diffTable(source, rows) {
       if (!col) return;
       const raw = cells[i];
       if (raw === undefined) return; // kısa satır: hücre yok
-      const text = raw;
-      if (text === MISSING) return;
+      if (raw === MISSING) return;
       const cur = val(row, col);
+      // CSV'miz Excel'de açılıp XLSX olarak kaydedildiyse koruma öneki (') hücrede metin olarak durur: çizime yazılmaz
+      const text = String(cur ?? '')[0] === "'" ? raw : csvUnguard(raw);
       const ro = typeof col.readOnly === 'function' ? (() => { try { return !!col.readOnly(row); } catch { return true; } })() : !!col.readOnly;
       // boş hücre + belgede de boş görünen değer (ör. eşit olmayan X/Y ölçeğinde NaN "Ölçek"): değişiklik yok, hata değil
       if (cellStr(text).trim() === '' && formatCell(col, cur, { decimalComma: false }) === '') return;

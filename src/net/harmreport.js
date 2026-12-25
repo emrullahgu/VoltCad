@@ -2,6 +2,7 @@
 // Kullanan: src/ext/harmflow.js · Belge: docs/features/harmflow.md
 import { LAWS, SKIN, TRIPLEN, HF_REFS } from './harmflow.js';
 import { FILTER_TYPES } from './filters.js';
+import { csvSafe } from '../csvsafe.js';
 import { limitsCitation } from './harmlimits.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 
@@ -24,14 +25,15 @@ export const HF_ASSUMPTIONS = [
 /** Çalışma sonucu CSV (; ayırıcı, ondalık virgül) */
 export function harmflowCsv(S) {
   const n = (v, d = 4) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+  const q = (v) => { const s = csvSafe(v); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }; // bara / dal adı serbest metindir
   const L = [];
   L.push(tOut('Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum'));
-  for (const b of S.buses) L.push([tOut('Bara'), b.id, b.name, n(b.Un, 0), n(b.THDv), b.worst?.h ?? '', n(b.worst?.pct), n(b.lim?.thd, 1), b.okThd === false || b.badV.length ? tOut('AŞIM') : tOut('uygun')].join(';'));
+  for (const b of S.buses) L.push([tOut('Bara'), q(b.id), q(b.name), n(b.Un, 0), n(b.THDv), b.worst?.h ?? '', n(b.worst?.pct), n(b.lim?.thd, 1), b.okThd === false || b.badV.length ? tOut('AŞIM') : tOut('uygun')].join(';'));
   L.push('');
   L.push(tOut('Bölüm;Kimlik;Ad;I1 A;Ih,rms A;Irms A;THDi %;K;IN A'));
-  for (const b of S.branches) L.push([tOut('Dal'), b.id, b.name, n(b.I1, 3), n(b.Ihrms, 3), n(b.Irms, 3), n(b.THDi, 3), n(b.K, 3), n(b.IN, 3)].join(';'));
+  for (const b of S.branches) L.push([tOut('Dal'), q(b.id), q(b.name), n(b.I1, 3), n(b.Ihrms, 3), n(b.Irms, 3), n(b.THDi, 3), n(b.K, 3), n(b.IN, 3)].join(';'));
   L.push('');
-  L.push(['h', ...S.buses.map((b) => `${b.name} Vh %`), ...S.branches.map((b) => `${b.name} Ih A`)].join(';'));
+  L.push(['h', ...S.buses.map((b) => q(`${b.name} Vh %`)), ...S.branches.map((b) => q(`${b.name} Ih A`))].join(';'));
   for (const h of S.orders) L.push([h, ...S.buses.map((b) => n(b.pct[h])), ...S.branches.map((b) => n(b.Ih[h], 4))].join(';'));
   return L.join('\r\n');
 }
