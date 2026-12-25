@@ -444,9 +444,14 @@ export class BillingService {
       case 'ignored': return { type: e.type, reason: e.reason };
       case 'subscription.sync':
         if (e.provider === 'paddle') {
-          const snap = (await this.#readPaddle(e.snapshot.providerSubscriptionId)) || e.snapshot;
+          const live = await this.#readPaddle(e.snapshot.providerSubscriptionId), snap = live || e.snapshot;
           if (!snap.userId) snap.userId = e.snapshot.userId;
           const before = await this.store.findSubscriptionByProviderId('paddle', snap.providerSubscriptionId);
+          // API'den okunmayan gecikmiş "past_due": sonradan içinde bulunulan dönem ödenmiş; eski durum ve dönem uygulanmaz, müşteri uyarılmaz
+          if (!live && before?.status === 'active' && snap.status === 'past_due' && snap.providerStatus !== 'paused' && e.occurredAt != null && e.occurredAt < (before.lastPaidAt ?? 0) && before.periodEnd > this.now()) {
+            await this.#audit('past_due_stale', { subscriptionId: before.id, eventId: e.eventId });
+            return { type: e.type, subscriptionId: before.id, status: before.status, ignored: 'stale' };
+          }
           const sub = await this.#upsertFromSnapshot('paddle', snap, e);
           // "past_due" olayı ödeme hatasından önce gelebilir: müşteri yine uyarılır (sonraki payment.failed ikinci kez uyarmaz)
           if (before && before.status !== 'past_due' && sub.status === 'past_due' && snap.providerStatus !== 'paused') await this.#notify('payment_failed', sub, { graceDays: this.policy.pastDueGraceDays });
@@ -1111,7 +1116,12 @@ export class BillingService {
         resyncFailed = true;
         await this.#audit('resync_failed', { subscriptionId: sub.id, error: err.code || err.message });
       }
-      if (sub.status === 'canceled') return;
+      if (sub.status === 'canceled') {
+        // Sağlayıcı ödenmeyen aboneliği kendisi bitirmiş, bildirimi kaçmış: müşteri yine haber alır
+        await this.#notify('subscription_ended_unpaid', sub);
+        summary.dunningCanceled++;
+        return;
+      }
     }
     if (sub.providerCancelPending) {
       const r = await this.#providerCancel(sub, sub.providerCancelPending);
