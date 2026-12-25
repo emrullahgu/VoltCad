@@ -25,6 +25,7 @@ import { loadVpItems, syncVpItems, vpPrims } from './layout/vpitems.js';
 import { keepEmptyLayout } from './layout/names.js';
 import { editingFrozen } from './vplayers.js';
 import { t } from './i18n.js';
+import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { OCS_TYPES, isTilted, normalOf, ocsTransform, turnNormal } from './ocs.js';
 import { scaleDv, swapEnds } from './dim/vars.js';
 
@@ -222,6 +223,7 @@ export class CadDocument {
     pd.header = this.header; // çizim değişkenleri (FILLETRAD, PDMODE…) model ve paftalarda ortaktır
     Object.defineProperty(pd, '_model', { value: this }); // Ü2.10a: dinamik blok adı (src/dxf/effname.js); döngü kopya/JSON'a girmez
     pd.isPaper = true; // anno/annoscale: kâğıt alanında ek açıklama ölçeği uygulanmaz
+    Object.defineProperty(pd, 'paperUnits', { get: () => (layoutPageUnitMm(this, layout.name) === 1 ? 4 : 1) }); // kâğıt birimi (INSUNITS kodu: mm / inç) PLOT ile aynı; pd.units modelin birimidir (src/units.js spaceUnits)
     for (const e of layout.entities) pd._insert(e);
     loadVpItems(pd, layout); // r6-pafta: pencereler seçilebilir öğedir (src/layout/vpitems.js)
     pd.reindex();

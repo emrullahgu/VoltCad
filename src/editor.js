@@ -55,7 +55,7 @@ import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
 import { erasing, noteErased } from './oops.js';
 import { softRequest } from './render/surface.js'; // yalnız seçim/kaplama değişti
-import { unitsOf, convertInput, isDecimal, isFeet, areaText, uL, uU, uD, uA, uR, uAngleIn, unDeg, UNIT_NAMES } from './units.js'; // UNITS
+import { unitsOf, convertInput, isDecimal, isFeet, areaText, spaceUnits, showUnitsOf, uL, uU, uD, uA, uR, uAngleIn, unDeg, UNIT_NAMES } from './units.js'; // UNITS
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { infDist, itemMiss, forView } from './infline.js'; // XLINE / RAY
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
@@ -241,7 +241,8 @@ export class Editor {
   onToolPrompt(tool, spec) { SO.onPrompt(this, tool, spec); }
   /** Etkin doküman: modelde model, paftada kâğıt alanı */
   get doc() { return this.app.inLayout && this.r.layout?.paperDoc ? this.r.layout.paperDoc : this.app.doc; }
-  unitName() { return UNIT_NAMES[this.doc.units] ?? ''; }
+  /** Etkin alanın birim adı (paftada kâğıt birimi) */
+  unitName() { return UNIT_NAMES[spaceUnits(this.doc)] ?? ''; }
   tol(px = 7) { return px / this.r.view.s; }
 
   // ---------------- Olaylar ----------------
@@ -924,7 +925,7 @@ export class Editor {
       case 'list': {
         if (EXT.actions.listinfo) { const ids = [...this.sel]; SEL.endCommand(this); EXT.actions.listinfo(this, app, ids); return; } // bütün türler: src/ext/listcmd.js
         const lines = [];
-        for (const id of [...this.sel].slice(0, 50)) { const e = this.doc.items.get(id)?.e; if (e) lines.push(...entityInfo(e, (v) => uL(this, v), { ang: (d) => uA(this, d), dir: (d) => uD(this, d), area: (v) => (isFeet(unitsOf(this.doc)) ? areaText(this.doc, v) : uL(this, v)), num: (v) => fmt(v, 4), txt: unDeg }), ''); }
+        for (const id of [...this.sel].slice(0, 50)) { const e = this.doc.items.get(id)?.e; if (e) lines.push(...entityInfo(e, (v) => uL(this, v), { ang: (d) => uA(this, d), dir: (d) => uD(this, d), area: (v) => (isFeet(showUnitsOf(this.doc)) ? areaText(this.doc, v) : uL(this, v)), num: (v) => fmt(v, 4), txt: unDeg }), ''); }
         SEL.endCommand(this);
         app.showText?.(t('LIST — nesne bilgisi'), lines.join('\n')) ?? app.message(lines.join(' | '));
         return;
@@ -1745,7 +1746,7 @@ const TOOLS = {
         t.rings.push(ring);
         const u = ed.unitName(), toM2 = u === 'mm' ? 1e-6 : u === 'cm' ? 1e-4 : u === 'm' ? 1 : null;
         const pts = []; for (let i = 0; i < ring.length; i += 2) pts.push([ring[i], ring[i + 1]]);
-        const uf = isFeet(unitsOf(ed.doc)), lbl = (uf ? `${i18n.t('Alan: {A}', { A: areaText(ed.doc, A) })}\n${i18n.t('Çevre: {P} {u}', { P: uL(ed, P), u: '' }).trim()}` : i18n.t('Alan: {A} {u}²{m2}\nÇevre: {P} {u}', { A: uL(ed, A), u, m2: toM2 && u !== 'm' ? ` = ${fmt(A * toM2, 3)} m²` : '', P: uL(ed, P) })) + (n > 1 ? '\n' + i18n.t('Toplam ({n}): {total}', { n, total: toM2 ? fmt(total * toM2, 3) + ' m²' : fmt(total) }) : '');
+        const uf = isFeet(showUnitsOf(ed.doc)), lbl = (uf ? `${i18n.t('Alan: {A}', { A: areaText(ed.doc, A) })}\n${i18n.t('Çevre: {P} {u}', { P: uL(ed, P), u: '' }).trim()}` : i18n.t('Alan: {A} {u}²{m2}\nÇevre: {P} {u}', { A: uL(ed, A), u, m2: toM2 && u !== 'm' ? ` = ${fmt(A * toM2, 3)} m²` : '', P: uL(ed, P) })) + (n > 1 ? '\n' + i18n.t('Toplam ({n}): {total}', { n, total: toM2 ? fmt(total * toM2, 3) + ' m²' : fmt(total) }) : '');
         ed.measure = { pts, closed: true, label: lbl, at: p };
         ed.app.message(lbl.replace(/\n/g, '  |  '));
       },

@@ -1,7 +1,7 @@
 // Çok işlevli tutamaç menüsü (üzerinde bekleyince) ve Ctrl tuşu, Hızlı Özellikler (QPROPS) ve GROUP / UNGROUP.
 // Saf mantık: src/grips.js, src/griptool.js (tutamaçlar, Ü3.3), src/qprops.js, src/groups.js. Bu dosya kayıt yapar; DOM'a yalnız çalışma anında
 // (getHost() hazır olunca) dokunur.
-import { unitsOf, isDecimal, isPlainAngle, isFeet, areaText, lenUnitText } from '../units.js';
+import { unitsOf, showUnitsOf, isDecimal, isPlainAngle, isFeet, areaText, lenUnitText } from '../units.js';
 import { unitText, parseUnit } from '../props/ui.js';
 import { expandClip } from '../layout/vpitems.js';
 import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, registerSysvar, getHost, onActiveDoc } from '../ext-api.js';
@@ -271,7 +271,7 @@ function qpPlace(H, ids, keep = false) {
 
 const R = (v, d = 6) => String(+(+v).toFixed(d));
 function unitTxt(H, f, v) {
-  const u = H.editor.unitName(), F = (x, d = 3) => H.fmt(x, d), doc = H.editor.doc, U = unitsOf(doc);
+  const u = H.editor.unitName(), F = (x, d = 3) => H.fmt(x, d), doc = H.editor.doc, U = showUnitsOf(doc);
   if ((f.unit === 'L' && !isDecimal(U)) || (f.unit === 'deg' && !isPlainAngle(U))) return f.unit === 'L' ? lenUnitText(doc, v) : unitText(f, v, doc);
   if (f.unit === 'A' && isFeet(U)) return areaText(doc, v);
   if (f.unit === 'deg') return `${F(v, 4)}°`;
@@ -280,7 +280,7 @@ function unitTxt(H, f, v) {
   return typeof v === 'number' ? F(v) : String(v ?? '');
 }
 function labelTxt(H, f) {
-  const u = H.editor.unitName(), U = unitsOf(H.editor.doc);
+  const u = H.editor.unitName(), U = showUnitsOf(H.editor.doc);
   if (f.kind === 'ro' || (f.unit === 'deg' && U.aunits) || (f.unit === 'L' && isFeet(U))) return f.label;
   if (f.unit === 'deg') return `${f.label} (°)`;
   if (f.unit === 'L' && u) return `${f.label} (${u})`;

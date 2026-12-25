@@ -44,6 +44,8 @@ Birimler durum çubuğu koordinatlarında, dinamik girdide, izleme ipucunda, DIS
 
 INSUNITS blok ve dış referans eklemede ölçek çarpanını verir. Bilinen bütün kodlar (1–24) çevrilir; taraflardan biri birimsizse INSUNITSDEFSOURCE / INSUNITSDEFTARGET kullanılır. Birim değişikliği çizimi kaydedilmemiş sayar; paftada yapılsa da modele yazılır.
 
+Paftada ölçülen uzunluk ve alan (DIST, AREA, MEASUREGEOM, LIST, özellikler) kâğıt birimiyle (mm ya da inç; sayfa ayarı, PLOT ile aynı) yazılır, çizim birimiyle değil. mm paftada fit-inç yazımı kullanılmaz. Model sekmesinde ve etkin pencerenin içinde çizim birimi geçerlidir.
+
 ## LISP ve alanlar
 
 `rtos`, `angtos`, `distof`, `angtof` kip bağımsız değişkenini destekler; verilmezse çizimin birim ayarı kullanılır. `getdist`, `getangle` ve `getorient` yazılan birimli değeri okur; `getangle` sonucu ANGBASE yönünden, `getorient` sonucu doğudan ölçer, ikisi de saat yönünün tersinedir. `(command …)` ve .scr betiğindeki nokta, uzunluk ve açılar komut satırındaki gibi çizimin birimiyle okunur (açıya verilen sayı da AUNITS birimindedir). Alan biçimlerinde `%lu1`–`%lu6` ve `%au0`–`%au5` geçerlidir ([fields.md](fields.md)).
