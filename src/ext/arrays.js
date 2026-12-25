@@ -8,6 +8,7 @@ import {
   rectParams, rectOffsets, createRectArray, editRectArray, isArrayInsert, arrayParamsOf, canDirectMinsert, MAX_ARRAY_ENTITIES,
 } from '../arrays.js';
 import { t, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
 
 const R2D = 180 / Math.PI;
 const PREVIEW_ITEMS = 400; // önizlemede çizilen en çok öğe
@@ -110,8 +111,8 @@ async function rectDialog(ed, { ids = null, editId = null }) {
     const assoc = h('input', { type: 'checkbox', checked: !!init.assoc, disabled: !!editIns });
     const info = h('p', { class: 'muted vc-arr-info' });
     const ang0 = ang.value; // düzenlemede açı alanı değişmediyse INSERT açısı tam korunur (yuvarlama blok kopyası doğurmasın)
-    const read = () => rectParams({ rows: num(rows.value), cols: num(cols.value), rowSpacing: num(rsp.value), colSpacing: num(csp.value),
-      angle: editIns && ang.value === ang0 ? editIns.rotation || 0 : ucsA + num(ang.value) / R2D });
+    const read = () => (sayi(ang.value) == null ? { error: t('Değer girilmedi: dizi açısı (0 yazılabilir)') } : rectParams({ rows: num(rows.value), cols: num(cols.value), rowSpacing: num(rsp.value), colSpacing: num(csp.value),
+      angle: editIns && ang.value === ang0 ? editIns.rotation || 0 : ucsA + num(ang.value) / R2D }));
     const nSrc = editIns ? editBlockN : srcIds.length;
     const update = () => {
       const p = read();

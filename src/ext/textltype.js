@@ -6,6 +6,7 @@ import { styleUsage } from '../text/styleuse.js';
 import { sysvarTool } from './gaptol.js';
 import { fontFor, DEFAULT_FONT, DEFAULT_STYLE_FONT, withFont } from '../textltype.js';
 import { t } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { shxEnabled, resolveShx, mappedTtf, BUILTIN_KEY } from '../shx/registry.js'; // Ü2.9
 
 const R2D = 180 / Math.PI;
@@ -95,7 +96,7 @@ registerAction('textstyle', async () => {
     const nm = (r.name ? r.name.value : r.st.name).trim();
     if (!nm || nm.includes('|') || seen.has(nm.toUpperCase())) continue;
     seen.add(nm.toUpperCase());
-    const wf = +r.wf.value, ob = +r.ob.value, fh = +r.fh.value;
+    const wf = sayi(r.wf.value) ?? r.st.widthFactor, ob = sayi(r.ob.value) ?? (r.st.obliqueAngle || 0) * R2D, fh = sayi(r.fh.value) ?? r.st.fixedHeight; // boş alan: stilin değeri
     // u2-9-shx-font: withFont — yazı tipi değiştiyse eski TrueType aile adı (XDATA) atılır
     after.set(nm.toUpperCase(), { ...withFont(r.st, r.font.value.trim() || r.st.font || ''), name: nm, widthFactor: wf > 0 ? wf : 1,
       obliqueAngle: Math.abs(ob) <= 85 ? ob / R2D : (r.st.obliqueAngle || 0), fixedHeight: fh > 0 ? fh : 0, vertical: !!r.ver.checked });

@@ -27,6 +27,7 @@ import { buildPalette } from '../hatchpalette.js';
 import { newId } from '../editor.js';
 import { sysvarTool } from './gaptol.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { sayi } from '../karar.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
@@ -467,6 +468,10 @@ export function hatchDialog(init, o = {}) {
     for (const el of [kind, pat, scale, angle, dbl, gname, c1, c2, one, tint, gang, cent, om, ox, oy, style, assoc, sep]) { el.addEventListener('input', upd); el.addEventListener('change', upd); }
     const ok = () => {
       read();
+      const pu = S.kind === 'pattern' || S.kind === 'user';
+      const bos = [[scale, scaleLbl.textContent, pu], [angle, t('Açı (°)'), pu], [gang, t('Açı (°)'), S.kind === 'gradient'], [ox, t('Orijin X'), pu && om.value === 'xy'], [oy, t('Orijin Y'), pu && om.value === 'xy']]
+        .filter(([el, , gor]) => gor && sayi(el.value) == null).map(([, l]) => l);
+      if (bos.length) { H.toast?.(t('Değer girilmedi: {alanlar}', { alanlar: bos.join(', ') }), true); return; }
       if (S.kind === 'pattern' && !S.patternObj && !lookup(S.patternName)) { H.toast?.(t('Desen bulunamadı'), true); return; }
       const out = { ...S, pattern: S.kind === 'gradient' ? S.gradient.name : S.kind === 'solid' ? 'SOLID' : S.kind === 'user' ? '_USER' : S.patternName };
       resolve(out); close();

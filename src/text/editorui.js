@@ -4,6 +4,7 @@
 // Saf kısımlar (cellsToRuns, clampBox) DOM'suz sınanır; open* işlevleri tarayıcıda çalışır.
 // Biçim modeli: src/text/mtext.js, arabellek: src/text/buffer.js. Ayrıntı: docs/features/text-editor.md
 import { t, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { isMod } from '../platform.js';
 import { ACI, rgbIntToHex } from '../colors.js';
 import { MTextBuffer, parseFontSpec } from './buffer.js';
@@ -210,7 +211,7 @@ export function openMTextEditor(opts = {}) {
     const cg = h('input', { type: 'number', min: '0', step: 'any', value: String(opts.columns?.gutter ?? +(baseH * 1.25).toFixed(3)), title: t('Sütun aralığı') });
     const state = () => {
       const count = Math.max(1, Math.round(+cc.value || 1)), type = +colT.value || (count > 1 ? 1 : 0);
-      const columns = type && (type === 2 || count > 1) ? { type, count, gutter: Math.max(0, +cg.value || 0), ...(+colW.value > 0 ? { width: +colW.value } : {}), ...(+colH.value > 0 ? { height: +colH.value } : {}) } : null;
+      const columns = type && (type === 2 || count > 1) ? { type, count, gutter: Math.max(0, sayi(cg.value) ?? opts.columns?.gutter ?? +(baseH * 1.25).toFixed(3)), ...(+colW.value > 0 ? { width: +colW.value } : {}), ...(+colH.value > 0 ? { height: +colH.value } : {}) } : null;
       const sp = +ls.value;
       return { columns, mask: !!mask.checked, style: styleSel.value, attachmentPoint: +apSel.value, lineSpacing: sp >= 0.25 && sp <= 4 ? sp : 1, lineSpacingStyle: +lsT.value };
     };

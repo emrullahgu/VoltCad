@@ -22,6 +22,7 @@ import { underlayEntities, underlayLayers, encodeIfcTag, decodeIfcTag, fmtTr } f
 import { roomsFromSummary, areaCheck } from '../ifc/spaces.js';
 import { sampleIfc } from '../ifc/sample.js';
 import { t, tn } from '../i18n.js';
+import { girilen } from '../karar.js';
 
 export const LAYER_3D = 'IFC-3B';
 const CUT_CATS_DEFAULT = Object.entries(CATEGORIES).filter(([, c]) => c.cut).map(([k]) => k);
@@ -273,7 +274,9 @@ export function storeyDialog(m, H = getHost()) {
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
-          resolve({ storey: sel.value, h: +zIn.value, cats: checks.filter((x) => x.cb.checked).map((x) => x.key), onlyStorey: only.checked, labels: labels.checked, rooms: rooms.checked, show3d: show3d.checked, place: place.value });
+          const z = girilen(zIn, getSysvar('IFCKESITKOT', 1.0), H.toast);
+          if (z == null) return;
+          resolve({ storey: sel.value, h: z, cats: checks.filter((x) => x.cb.checked).map((x) => x.key), onlyStorey: only.checked, labels: labels.checked, rooms: rooms.checked, show3d: show3d.checked, place: place.value });
           close();
         } }, t('Kesiti çiz'))));
   });

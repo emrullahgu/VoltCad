@@ -79,6 +79,8 @@ import { createDropQueue } from './dropqueue.js';
 import { symText, blockText, stateText } from './symtext.js';
 import { needStorage, storageState } from './storageready.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, ensureLanguage, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { blockNameError } from './block/core.js';
+import { girilen, sayi } from './karar.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { srcOut, todayIso } from './i18nout.js';
 applyDom(document.documentElement); // <head><title> da çevrilir
@@ -898,7 +900,7 @@ function askText({ title, text, height, rotation }) {
     ta.value = text || '';
     const hi = h('input', { type: 'number', step: 'any', min: '0', value: String(height) });
     const ro = h('input', { type: 'number', step: 'any', value: String(rotation || 0) });
-    const ok = () => { resolve({ text: ta.value.replace(/\s+$/, ''), height: +hi.value || height, rotation: +ro.value || 0 }); close(); };
+    const ok = () => { resolve({ text: ta.value.replace(/\s+$/, ''), height: +hi.value || height, rotation: sayi(ro.value) ?? (rotation || 0) }); close(); };
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); ok(); } });
     f.append(h('h2', {}, title), ta,
       h('div', { class: 'row' }, h('label', {}, t('Yükseklik'), hi), h('label', {}, t('Açı (°)'), ro)),
@@ -1145,11 +1147,13 @@ app.setLayout = (i) => setLayout(i); app.renderLayoutTabs = () => layoutsChanged
 // ---------- DIMSTYLE ----------
 app.dimStyleDialog = () => openDlg((f, resolve, close) => {
   const s = { txt: 0, asz: 0, prec: doc.units === 4 ? 0 : 2, aprec: 0, dsep: ',', tick: false, lfac: 1, suffix: '', ...(app.dimStyle || {}) };
-  const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(s[k] ?? ''), ...a, oninput: (e) => { s[k] = +e.target.value; } });
+  const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(s[k] ?? ''), ...a, oninput: (e) => { s[k] = sayi(e.target.value) ?? ''; } });
   const dsep = h('select', { onchange: (e) => { s.dsep = e.target.value; } }, h('option', { value: ',', selected: s.dsep === ',' }, t('Virgül (12,5)')), h('option', { value: '.', selected: s.dsep === '.' }, t('Nokta (12.5)')));
   const tick = h('input', { type: 'checkbox', checked: s.tick, onchange: (e) => { s.tick = e.target.checked; } });
   const suf = h('input', { value: s.suffix, placeholder: t('örn. " mm" veya " m"'), oninput: (e) => { s.suffix = e.target.value; } });
   const save = (applyAll) => {
+    const bos = [['prec', t('Ondalık hane (doğrusal)')], ['aprec', t('Ondalık hane (açısal)')], ['lfac', t('Ölçek katsayısı (DIMLFAC)')]].filter(([k]) => sayi(s[k]) == null).map(([, l]) => l);
+    if (bos.length) { toast(t('Değer girilmedi: {alanlar}', { alanlar: bos.join(', ') }), true); return; }
     app.dimStyle = { ...s, txt: s.txt > 0 ? s.txt : 0, asz: s.asz > 0 ? s.asz : 0 };
     savePrefs();
     if (applyAll) {
@@ -1293,7 +1297,7 @@ app.layoutNew = () => openDlg((f, resolve, close) => {
 // ---------- Sayı sorma + dinamik blok oluşturma ----------
 app.askNumber = (title, value) => openDlg((f, resolve, close) => {
   const inp = h('input', { type: 'number', step: 'any', value: String(value), autofocus: true });
-  const ok = () => { resolve(+inp.value); close(); };
+  const ok = () => { const v = girilen(inp, value, toast); if (v == null) return; resolve(v); close(); };
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
   f.append(h('h2', {}, title), inp, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
 });
@@ -1304,11 +1308,12 @@ app.dynBlockDialog = () => openDlg((f, resolve, close) => {
   const ok = () => {
     const st = rows.filter((r) => r.cb.checked).map((r) => [r.lbl.value || r.n, r.n]);
     if (st.length < 2) { toast(t('En az iki blok seçin'), true); return; }
-    if (doc.blocks.has(nm.value)) { toast(t('Bu adda blok var'), true); return; }
-    makeVisibilityBlock(doc, nm.value, st);
+    const ad = nm.value.trim(), hata = blockNameError(doc, ad);
+    if (hata) { toast(hata, true); return; }
+    makeVisibilityBlock(doc, ad, st);
     resolve(true); close();
-    app.activeSymbol = nm.value; app.blockScale = 1; editor.run('symbol:' + nm.value);
-    toast(t('"{value}" dinamik bloğu: {length} görünürlük durumu — yerleştirin, durumu Özellik panelinden seçin', { value: nm.value, length: st.length }));
+    app.activeSymbol = ad; app.blockScale = 1; editor.run('symbol:' + ad);
+    toast(t('"{value}" dinamik bloğu: {length} görünürlük durumu — yerleştirin, durumu Özellik panelinden seçin', { value: ad, length: st.length }));
   };
   f.append(h('h2', {}, t('Dinamik blok (görünürlük durumları)')), h('label', {}, t('Blok adı'), nm), h('p', { class: 'muted' }, t('Her seçilen blok bir görünürlük durumu olur (ad değiştirilebilir). Sembol kütüphanesi bloklarını kullanmak için önce çizime bir kez ekleyin.')),
     h('div', { style: 'max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:4px' }, ...(rows.length ? rows.map((r) => r.el) : [h('div', { class: 'muted' }, t('Tanımlı blok yok. Seçili nesnelerden blok için B komutu.'))])),

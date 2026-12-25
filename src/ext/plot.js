@@ -8,6 +8,7 @@
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
 import { t, tn, getOutLang, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { nothingToPlot } from '../help/advice.js';
 import { plotPdf, plotPage } from '../pdf.js';
 import { unitToMeter } from '../calc.js';
@@ -255,7 +256,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const areaOpts = () => [...(c.layout ? [['layout', t('Pafta')]] : []), ['extents', t('Tümü (extents)')], ['display', t('Ekran (display)')], ['limits', c.layout ? t('Sınırlar (kâğıt)') : t('Sınırlar (limits)')], ['window', s.window ? t('Pencere ✓') : t('Pencere')]];
     const area = sel(areaOpts(), s.area);
     const winBtn = h('button', { class: 'btn small', type: 'button', title: t('Çizimde iki köşe seçin') }, t('Pencere <'));
-    winBtn.addEventListener('click', () => { read(); resolve(null); close(); pickWindow(H, { setup: s, mode, title, onResult, layoutName: c.layoutName }); });
+    winBtn.addEventListener('click', () => { if (!oku()) { area.value = s.area; return; } resolve(null); close(); pickWindow(H, { setup: s, mode, title, onResult, layoutName: c.layoutName }); });
     // --- kaydırma
     const center = chk(s.center, t('Çizimi ortala'));
     const ox = numIn(s.offset[0]), oy = numIn(s.offset[1]);
@@ -288,17 +289,26 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     // --- bilgi + kısmi önizleme
     const pv = h('div', { style: 'min-width:190px;min-height:140px;display:flex;align-items:center;justify-content:center' });
     const info = h('p', { class: 'muted', style: 'max-width:420px' });
+    const kagitEksik = () => {
+      if (paper.value !== 'CUSTOM') return '';
+      const bos = [[cw, t('genişlik')], [chh, t('yükseklik')]].filter(([el]) => { const v = sayi(el.value); return v == null || v < CUSTOM_MIN || v > CUSTOM_MAX; }).map(([, l]) => l);
+      return bos.length ? t('Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)', { alanlar: bos.join(', '), min: CUSTOM_MIN, max: CUSTOM_MAX }) : '';
+    };
+    /** Alanlar → s. Özel kâğıt ölçüsü eksikse s değişmez ve false döner (başka kâğıda düşülmez) */
     const read = () => {
+      if (kagitEksik()) return false;
       s = normalizePageSetup({
         ...s, device: dev.value || s.device, paper: paper.value, custom: paper.value === 'CUSTOM' ? [+cw.value, +chh.value] : null,
-        area: area.value, center: center.i.checked, offset: [+ox.value || 0, +oy.value || 0],
-        scale: fitC.i.checked ? 'fit' : (picker.read()?.N ?? s.scale), lwScale: lwScale.i.checked, fitPad: (+fitPad.value || 0) / 100,
+        area: area.value, center: center.i.checked, offset: [sayi(ox.value) ?? s.offset[0], sayi(oy.value) ?? s.offset[1]],
+        scale: fitC.i.checked ? 'fit' : (picker.read()?.N ?? s.scale), lwScale: lwScale.i.checked, fitPad: sayi(fitPad.value) == null ? s.fitPad : +fitPad.value / 100,
         styleTable: style.value, plotStyles: plotStyles.i.checked, shade: shade.value, quality: quality.value, dpi: +dpi.value || 300,
         plotLw: plotLw.i.checked, lineMm: +lineMm.value || 0.18, transparency: transp.i.checked, pdfLayers: pdfLay.i.checked, paperspaceLast: psLast.i.checked, hidePaperspace: hidePs.i.checked,
         frame: frame.i.checked, titleBlock: tblock.i.checked, landscape: orient.value === '1', upsideDown: upside.i.checked,
         title: { project: proj.value, drawing: drw.value, author: auth.value },
       });
+      return true;
     };
+    const oku = () => { const ok = read(); if (!ok) H.toast?.(kagitEksik(), true); return ok; };
     const fill = () => {
       paper.value = s.paper; cw.value = String(s.custom?.[0] ?? 500); chh.value = String(s.custom?.[1] ?? 700);
       area.replaceChildren(...areaOpts().map(([v, l]) => h('option', { value: v, selected: v === s.area }, l)));
@@ -315,7 +325,8 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       upd();
     };
     const upd = () => {
-      read();
+      if (!read()) { customRow.style.display = 'inline-flex'; pv.replaceChildren(); info.textContent = kagitEksik(); return; }
+      for (const [el, v] of [[ox, s.offset[0]], [oy, s.offset[1]], [fitPad, Math.round(s.fitPad * 1000) / 10]]) if (el.value === '') el.value = String(v); // boş alan 0 değildir
       customRow.style.display = s.paper === 'CUSTOM' ? 'inline-flex' : 'none';
       ox.disabled = oy.disabled = s.center;
       picker.el.style.opacity = s.scale === 'fit' ? '0.5' : '1';
@@ -340,19 +351,18 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const nameIn = h('input', { maxlength: '255', style: 'width:150px;display:none', placeholder: t('Ayar adı') });
     const addNamed = () => {
       if (nameIn.style.display === 'none') { nameIn.value = s.name || t('Ayar{n}', { n: named.length + 1 }); nameIn.style.display = ''; nameIn.focus(); nameIn.select(); return; }
-      read();
       const nm = nameIn.value.trim();
-      if (!nm) return;
+      if (!oku() || !nm) return;
       const rec = putNamedPageSetup(doc, nm, { ...s, model: !c.layoutName });
       named.splice(0, named.length, ...namedPageSetups(doc));
       psSel.append(h('option', { value: 'n:' + nm }, nm)); psSel.value = 'n:' + nm; s = normalizePageSetup({ ...s, name: rec?.name || nm });
       nameIn.style.display = 'none';
       say(t('"{n}" sayfa ayarı eklendi', { n: nm }));
     };
-    const applyLayout = () => { read(); setCurrentPageSetup(doc, c.layoutName, s); say(t('Sayfa ayarı {name} için kaydedildi', { name: c.layoutName || 'Model' })); };
-    const preview = () => { read(); resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult }); };
+    const applyLayout = () => { if (!oku()) return; setCurrentPageSetup(doc, c.layoutName, s); say(t('Sayfa ayarı {name} için kaydedildi', { name: c.layoutName || 'Model' })); };
+    const preview = () => { if (!oku()) return; resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult }); };
     const okBtn = async () => {
-      read();
+      if (!oku()) return;
       if (mode === 'setup') { resolve(s); close(); try { onResult?.(s); } catch (err) { console.warn(err); } return; }
       resolve(s); close();
       await runPlot(s, c, H, { copies: Math.max(1, Math.min(99, Math.round(+copies.value || 1))) });
