@@ -513,6 +513,7 @@ export function subtractAll(fromList, subList, info) {
  * Yay parçası: kirişin katkısı + bulge işaretiyle daire kesmesi (yarım açı α = |θ|/2, yerel u ekseni açıortay):
  * A = r²(α − sinα·cosα), ∫u = ⅔r³sin³α, ∫u² = r⁴/8·(2α + sin2α) − ½r⁴cos³α·sinα,
  * ∫v² = r⁴/8·(2α − sin2α) − ⅙r⁴sin³α·cosα, ∫uv = ∫v = 0; sonra dönme + ötelemeyle genel eksenlere.
+ * Düze yakın yayda r çok büyüktür ve r⁴'lü terimlerin farkı bütün basamakları yitirir: |bulge| < FLAT_B ise flatSegment kullanılır.
  * @returns {{A, Sx, Sy, Ixx, Iyy, Ixy, L}} Sx = ∫y dA, Sy = ∫x dA, Ixx = ∫y² dA, Iyy = ∫x² dA, Ixy = ∫xy dA (ox, oy'ye göre)
  */
 export function loopIntegrals(loop, ox = 0, oy = 0) {
@@ -527,6 +528,17 @@ export function loopIntegrals(loop, ox = 0, oy = 0) {
     r.Ixy += (2 * x0 * y0 + x0 * y1 + x1 * y0 + 2 * x1 * y1) * c / 24;
     const ch = hyp(x1 - x0, y1 - y0), b = p.b || 0;
     if (!b || !(ch > 0)) { r.L += ch; continue; }
+    if (Math.abs(b) < FLAT_B) {
+      const s = flatSegment(ch, Math.abs(b)), sg = Math.sign(b);
+      const nx = (sg * (y1 - y0)) / ch, ny = (-sg * (x1 - x0)) / ch, mx = (x0 + x1) / 2, my = (y0 + y1) / 2; // kiriş ortası ve yaya bakan birim normal
+      r.L += s.L; r.A += sg * s.A;
+      r.Sy += sg * (mx * s.A + nx * s.Q);
+      r.Sx += sg * (my * s.A + ny * s.Q);
+      r.Iyy += sg * (mx * mx * s.A + 2 * mx * nx * s.Q + nx * nx * s.Iuu + ny * ny * s.Ivv);
+      r.Ixx += sg * (my * my * s.A + 2 * my * ny * s.Q + ny * ny * s.Iuu + nx * nx * s.Ivv);
+      r.Ixy += sg * (mx * my * s.A + (mx * ny + my * nx) * s.Q + nx * ny * (s.Iuu - s.Ivv));
+      continue;
+    }
     const g = arcGeom(x0, y0, x1, y1, b);
     const al = Math.abs(g.sw) / 2, R = g.r, sg = Math.sign(g.sw);
     r.L += R * Math.abs(g.sw);
@@ -544,6 +556,25 @@ export function loopIntegrals(loop, ox = 0, oy = 0) {
     r.Ixy += sg * (cx * cy * As + (cx * sp + cy * cp) * Qu + cp * sp * (Iuu - Ivv));
   }
   return r;
+}
+
+/** Bu bulge'ın altındaki yay "düze yakın" sayılır (merkez açısı ≈ 4,6°; r ≈ 12,5 kiriş) */
+const FLAT_B = 0.02;
+/** Gauss–Legendre, 5 düğüm (−1…1) */
+const GL5 = [[0, 128 / 225], ...[[Math.sqrt(5 - 2 * Math.sqrt(10 / 7)) / 3, (322 + 13 * Math.sqrt(70)) / 900], [Math.sqrt(5 + 2 * Math.sqrt(10 / 7)) / 3, (322 - 13 * Math.sqrt(70)) / 900]].flatMap(([x, w]) => [[x, w], [-x, w]])];
+/**
+ * Düze yakın daire kesmesinin integralleri; orijin kiriş ortası, u yaya doğru, v kiriş boyunca (a = c/2):
+ * h(v) = √(r² − v²) − d = (a² − v²)/(√(r² − v²) + d) — fark alınmadığından basamak yitirmez.
+ * A = ∫h dv, Q = ∫u dA = ½∫h² dv, Iuu = ⅓∫h³ dv, Ivv = ∫v²h dv.
+ */
+function flatSegment(ch, b) {
+  const a = ch / 2, r = (1 + b * b) / (2 * b), d = (1 - b * b) / (2 * b); // r ve d, a cinsinden
+  let A = 0, Q = 0, Iuu = 0, Ivv = 0;
+  for (const [s, w] of GL5) {
+    const h = (1 - s * s) / (Math.sqrt(r * r - s * s) + d);
+    A += w * h; Q += (w * h * h) / 2; Iuu += (w * h ** 3) / 3; Ivv += w * s * s * h;
+  }
+  return { A: A * a * a, Q: Q * a ** 3, Iuu: Iuu * a ** 4, Ivv: Ivv * a ** 4, L: a * r * 4 * Math.atan(b) };
 }
 
 function loopBox(loop) {
