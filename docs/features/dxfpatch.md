@@ -20,7 +20,7 @@ Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §4.2.
 
 ## Nasıl çalışır
 
-1. **Açılış:** Kaynak metin belgeye bağlanır. Tüm yükleme kancalarından sonra her nesnenin içerik özeti alınır (`dxfident.contentHash`). Katman durumları, blok taban noktaları ve pafta adları da saklanır. Yeni tutamaçlar kaynağın `$HANDSEED` değerinden başlar.
+1. **Açılış:** Kaynak metin belgeye bağlanır. Tüm yükleme kancalarından sonra her nesnenin içerik özeti alınır (`dxfident.contentHash`). Katman durumları, blok taban noktaları ve pafta adları da saklanır. Yeni tutamaçlar kaynağın `$HANDSEED` değerinden başlar. Tutamacı (5 grubu) olmayan ya da başka nesnenin tutamacını taşıyan varlık kaydına açılışta yeni tutamaç verilir; böyle nesne kayıtta çoğalmaz, silinince geri gelmez (`src/dxf/givehandles.js`).
 2. **Kayıt:** `writeDxf2004` önce tam çıktıyı üretir. Ardından kaynak, kayıt sırasıyla yazılır:
    - **Değişmeyen nesne:** kaynak satırları aynen yazılır.
    - **Değişen nesne:** yazıcının kaydı özgün tutamaçla yazılır. Kaynaktaki uzantı sözlüğü ve reaktör grubu kayda taşınır. Başka uygulamaların XDATA'sını zaten `dxfpass` yazar.

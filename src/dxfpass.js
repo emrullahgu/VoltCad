@@ -35,6 +35,7 @@ import { proxyEntities } from './proxy/display.js';
 import { customInfo } from './proxy/custom.js';
 import { scanExtra, ExtraSeq } from './dxf/entextra.js';
 import { NeedCollector } from './dxf/completedxf.js';
+import { HandleCheck } from './dxf/givehandles.js';
 import { decodeU, nameKey } from './dxf/sourcedoc.js';
 import { RawTypes, DWG_RAW } from './dxf/stripunknown.js'; // dosya uyumu
 import { OrderScan, placeRaw } from './dxf/raworder.js'; // dosya uyumu: ham varlığın dosyadaki sırası
@@ -204,6 +205,7 @@ export function scanDxfPass(text) {
   const need = new NeedCollector(); // tanımı olmayan katman / çizgi tipi / yazı stili
   const x2 = new X2Collector(splitRecord, xdataGroups, objectSubtree), x2ins = [], tabRecs = [];
 
+  const hc = new HandleCheck(); // tutamaçsız / yinelenen tutamaçlı varlık: src/dxf/givehandles.js
   const ord = new OrderScan(), rawT = new RawTypes(), seq = new ExtraSeq();
   const closeParent = () => { parent = null; };
   /** Özniteliğin kendi uzantı sözlüğü ve yabancı XDATA'sı */
@@ -228,6 +230,7 @@ export function scanDxfPass(text) {
     const t = up(r[0][1]);
     rawT.embedded(r);
     need.entity(r);
+    hc.entity(normH(val(r, 5)));
     if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(parent.old ? markMeshSub(r, parent.old) : r); else if (t === 'ATTRIB') attrib(r); else if (parent.x) vertex(r, t); if (t === 'SEQEND') closeParent(); return; }
     closeParent();
     const old = isOldMesh(t, r) ? parseInt(val(r, 70), 10) : 0;
@@ -363,6 +366,7 @@ export function scanDxfPass(text) {
   out.need = need.finish(out.acadver);
   out.rawT = rawT.finish(); out.rawT.lay = 0; for (const r of allObjs.values()) if (up(r[0][1]) === 'LAYOUT') out.rawT.lay++;
   if (seq.any) out.extSeq = seq;
+  if (hc.bad) out.noHandle = hc.bad;
   if (!any) return { ...out, ents: {}, objs: {} };
   attachProxyMeta(out, classIds, layNames, ltypeOrder(ltNames), cpName); // Ü2.7
   return out;
