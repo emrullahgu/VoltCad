@@ -33,7 +33,7 @@ import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
 import { installStaleGuard } from './ui/stale.js';
 import { hasWork } from './tabs/emptydoc.js';
-import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
+import { renderCalc, routeLength } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
 import { encodeVcad } from './vcadfile.js';
@@ -1568,7 +1568,7 @@ async function pickRoute(i) {
   editor.sel.clear(); editor.selectionChanged();
   const ids = await editor.askSelection(t('{name}/{no} {desc}: kablo güzergâhını seçin (çizgi/polyline/yay), Enter: bitir', { name: panelData.name, no: c.no, desc: c.desc }));
   if (ids && ids.length) {
-    const r = selectionLengthM(ids);
+    const r = await routeLength(ids, c.L, (m) => confirmDialog(t('Eksik ölçüm'), m, t('Yine de yaz')));
     if (r) {
       const extra = +panelData.routeExtra || 0;
       c.L = +(r.m * (1 + extra / 100)).toFixed(1);
@@ -1590,7 +1590,7 @@ async function pickRoute(i) {
         doc.addEntities(t('Güzergâh etiketi'), [{ type: 'TEXT', layer: 'E-KABLO-ETIKET', colorIndex: 256, text: txt, startPoint: { x: mx, y: my }, endPoint: { x: mx, y: my }, textHeight: th, rotation: ang, xScale: 1, halign: 1, valign: 1 }]);
         renderLayers();
       }
-      toast(t('Devre {no}: L = {L} m ({n} nesne{extra})', { no: c.no, L: fmt(c.L, 1), n: r.n, extra: extra ? t(', +%{pct} pay', { pct: extra }) : '' }));
+      toast(t('Devre {no}: L = {L} m ({n} nesne{extra})', { no: c.no, L: fmt(c.L, 1), n: r.n, extra: extra ? t(', +%{pct} pay', { pct: extra }) : '' }) + (r.skipped ? ' — ' + tn('{n} nesne ölçülemedi', r.skipped) : ''), !!r.skipped);
     }
   }
   editor.sel.clear(); editor.selectionChanged();
