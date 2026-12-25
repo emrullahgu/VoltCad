@@ -77,6 +77,7 @@ export function createTabs(o) {
     try { from.thumb = o.thumb?.() ?? null; } catch { from.thumb = null; }
     keepProject();
     from.projSig ??= projSigNow(); // açılışın hemen ardından geçildi (onDoc'taki ertelenmiş okuma bu sekmeye bakamaz): .vcad pano değişikliği yine izlenir
+    if (!entering || entering.tab !== from) markCarried(from);
     if (from.doc.dirty) { from.rev++; from.recT = 0; } // arka plana geçen çizim aralık beklemeden yazılır; olay yayımlamayan değişiklikler de (pafta, ölçek listesi…) kurtarma kaydına girsin
     from.modules = saveModules(docStates(), from.doc);
     from.state = captureState(H, sysvars);
@@ -302,6 +303,8 @@ export function createTabs(o) {
     markProject(x);
   }
   function tellLocal(x, wait = 0) { if (!x.told) { x.told = true; tellAt = now() + wait; } }
+  /** Çizimsiz girilip yeni çizime alınan panolar: tek kopya, değişiklik sayılır. Hemen ardından dosya açılırsa sekme artık etkin değildir; geçişte de çağrılır */
+  function markCarried(x) { if (x.carried && x.carried === x.projSig) markProject(x); x.carried = null; }
   function markProject(x) {
     x.projDirty = true; x.rev++; undrop([x]);
     const was = x.doc.dirty;
@@ -381,7 +384,7 @@ export function createTabs(o) {
   function onDoc(kind, inf) {
     if (inf?.switch) return;
     active.rev++; undrop([active]);
-    if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = projSigNow(); if (!x.doc.dirty) rememberStart(x.doc); if (x === active && x.carried && x.carried === x.projSig) markProject(x); x.carried = null; keepProject(); checkMemory(); changed('open'); }, 0); }
+    if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = projSigNow(); if (!x.doc.dirty) rememberStart(x.doc); markCarried(x); keepProject(); checkMemory(); changed('open'); }, 0); }
   }
   function background(doc, kind) {
     const x = tabs.find((q) => q.doc === doc);

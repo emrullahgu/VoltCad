@@ -40,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "所选的 {n} 个对象无法测量；测得长度 {m} m，已保存长度 {L} m。仍要替换吗？",
     "other": "所选的 {n} 个对象无法测量；测得长度 {m} m，已保存长度 {L} m。仍要替换吗？"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}：频谱表为空。请输入 Ih/I1 值；如果负载不产生谐波，请在 h = 3 处输入 0。"
 }

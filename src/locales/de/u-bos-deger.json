@@ -40,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "{n} ausgewähltes Objekt konnte nicht gemessen werden; gemessene Länge {m} m, gespeicherte Länge {L} m. Trotzdem ersetzen?",
     "other": "{n} ausgewählte Objekte konnten nicht gemessen werden; gemessene Länge {m} m, gespeicherte Länge {L} m. Trotzdem ersetzen?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: Die Spektrumtabelle ist leer. Geben Sie die Ih/I1-Werte ein; erzeugt die Last keine Oberschwingungen, geben Sie für h = 3 den Wert 0 ein."
 }

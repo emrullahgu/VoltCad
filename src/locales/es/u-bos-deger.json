@@ -40,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "No se pudo medir {n} objeto seleccionado; longitud medida {m} m, longitud guardada {L} m. ¿Reemplazarla de todos modos?",
     "other": "No se pudieron medir {n} objetos seleccionados; longitud medida {m} m, longitud guardada {L} m. ¿Reemplazarla de todos modos?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: la tabla del espectro está vacía. Introduzca los valores Ih/I1; si la carga no produce armónicos, introduzca 0 para h = 3."
 }

@@ -40,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "{n} selected object could not be measured; measured length {m} m, stored length {L} m. Replace it anyway?",
     "other": "{n} selected objects could not be measured; measured length {m} m, stored length {L} m. Replace it anyway?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: the spectrum table is empty. Enter the Ih/I1 values; if the load produces no harmonics, enter 0 for h = 3."
 }

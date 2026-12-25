@@ -35,5 +35,6 @@
   },
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "other": "選択した {n} 個のオブジェクトを測定できませんでした。測定長 {m} m、保存済みの長さ {L} m。それでも置き換えますか？"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: スペクトル表が空です。Ih/I1 の値を入力してください。負荷が高調波を発生しない場合は h = 3 に 0 を入力してください。"
 }

@@ -50,5 +50,6 @@
     "few": "Nie udało się zmierzyć {n} zaznaczonych obiektów; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?",
     "many": "Nie udało się zmierzyć {n} zaznaczonych obiektów; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?",
     "other": "Nie udało się zmierzyć {n} zaznaczonych obiektów; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: tabela widma jest pusta. Wprowadź wartości Ih/I1; jeśli odbiornik nie wytwarza harmonicznych, wpisz 0 dla h = 3."
 }

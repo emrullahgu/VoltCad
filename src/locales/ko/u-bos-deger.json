@@ -40,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "선택한 객체 {n}개를 측정하지 못했습니다. 측정 길이 {m} m, 저장된 길이 {L} m. 그래도 바꾸시겠습니까?",
     "other": "선택한 객체 {n}개를 측정하지 못했습니다. 측정 길이 {m} m, 저장된 길이 {L} m. 그래도 바꾸시겠습니까?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: 스펙트럼 표가 비어 있습니다. Ih/I1 값을 입력하세요. 부하가 고조파를 발생시키지 않으면 h = 3에 0을 입력하세요."
 }

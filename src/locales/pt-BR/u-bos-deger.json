@@ -40,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "Não foi possível medir {n} objeto selecionado; comprimento medido {m} m, comprimento salvo {L} m. Substituir mesmo assim?",
     "other": "Não foi possível medir {n} objetos selecionados; comprimento medido {m} m, comprimento salvo {L} m. Substituir mesmo assim?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: a tabela do espectro está vazia. Insira os valores Ih/I1; se a carga não produzir harmônicos, insira 0 para h = 3."
 }

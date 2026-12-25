@@ -204,3 +204,10 @@ test('Çizimsiz girilen panolar, ardından dosya açılınca kaybolmaz: kendi se
   const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.equal(src.match(/if \(EXT\.fileTabs\?\.startTyped\(\)\) newDrawing\(\);[^\n]*\n\s*await EXT\.fileTabs\?\.enter\(/g)?.length, 2);
 });
+
+test('Çizimsiz girilen panolar: dosya hemen ardından açılsa da (main.js beklemez) sekme değişmiş sayılır, kapanışta sorulur', async () => {
+  const w = world(); await sleep(2); dev(w);
+  w.neu(); const A = w.tabs.active; await w.open('a.dxf', 'C:/a.dxf'); await sleep(5);
+  assert.notEqual(w.tabs.active, A); assert.equal(A.doc.dirty, true); assert.equal(w.tabs.active.doc.dirty, false);
+  assert.equal(w.tabs.asksOnClose(), true); assert.equal(await w.tabs.closeTab(A), false);
+});

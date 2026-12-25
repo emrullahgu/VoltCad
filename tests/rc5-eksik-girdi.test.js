@@ -166,3 +166,13 @@ test('rapor: cetvel çizimle uyumlu değilse devre satırı "Uygun" yazmaz', asy
   assert.deepEqual(await say([pn('TP-1')], d), [0, 1]);
   assert.deepEqual(await say([pn('TP-1'), pn('TP-9')], d), [1, 1], 'ayrı beslenen pano etkilenmez');
 });
+
+test('harmonik: boş spektrum tablosu "harmonik yok" sayılmaz, açıkça yazılan 0 sayılır', () => {
+  const b = [devre('1', { P: 5, In: 10 })];
+  for (const pct of [{}, { 3: '' }, undefined]) {
+    const r = boyut([yuk({ name: 'TP-1/1', pct })], structuredClone(b), { onlyIncrease: false })['1'];
+    assert.equal(r.criteria.c1.status, 'unchecked'); assert.equal(r.to.S, 50);
+  }
+  assert.equal(boyut([yuk({ name: 'TP-1/1', pct: { 3: 0 } })])['1'].criteria.c1.status, 'ok');
+  assert.equal(boyut([yuk({ name: 'TP-1/1', spec: '6p', pct: {} })])['1'].criteria.c1.status, 'ok');
+});

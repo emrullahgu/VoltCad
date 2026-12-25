@@ -150,6 +150,8 @@ export function aggregate(loads, Un, law = 'arith') {
     if (L.spec !== '6p' && L.spec !== '12p') {
       const bad = Object.entries(L.pct || {}).filter(([h, v]) => +h >= 2 && +h <= H_MAX && badField(v, nonNeg)).map(([h]) => h);
       if (bad.length) { errors.push(tl(N_('{name}: h = {list} için okunamayan ya da negatif Ih/I1 değeri'), { name, list: bad.join(', ') })); return; }
+      // boş tablo "harmonik yok" demek değildir; doğrusal yük açıkça yazılan 0 ile bildirilir
+      if (!Object.entries(L.pct || {}).some(([h, v]) => +h >= 2 && +h <= H_MAX && !blank(v))) { errors.push(tl(N_('{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.'), { name })); return; }
     }
     const nn = Math.round(num(L.n));
     const n = nn >= 1 ? nn : 1;
