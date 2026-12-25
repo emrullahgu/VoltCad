@@ -67,7 +67,7 @@ function simplifyLine(r) {
  * @param {object} doc
  * @param {{id:number, e:object, bbox:number[]}} it tarama öğesi
  * @param {{ids?:Set<number>|null}} o ids: seçili kesici kenarlar (null: tüm görünür nesneler)
- * @returns {{after:object, removed:number}|{none:'outside'|'nocut'|'all'}} after: budanmış, ilişkisiz tarama
+ * @returns {{after:object, removed:number}|{none:'outside'|'nocut'|'all'|'many'}} after: budanmış, ilişkisiz tarama
  */
 export function trimHatchAt(doc, it, x, y, { ids = null } = {}) {
   const e = it.e;
@@ -91,7 +91,8 @@ export function trimHatchAt(doc, it, x, y, { ids = null } = {}) {
   let r = g && !g.tooMany ? trimInGraph(L, segs, g, g.G.eps) : null;
   if (!r) { // çok kalabalık: bölge yerel aranır, boolean fark
     const reg = pickRegion(proxy, x, y, R, { islands: true });
-    if (!reg || reg.tooMany) return { none: 'nocut' };
+    if (reg?.tooMany) return { none: 'many' }; // çözülemedi: "kesici yok" denmez
+    if (!reg) return { none: 'nocut' };
     r = subtractRegion(e, reg);
   }
   if (!r.paths) return { none: 'all' };

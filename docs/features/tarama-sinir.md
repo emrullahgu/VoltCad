@@ -13,6 +13,7 @@ Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yayl�
 - **HPSEPARATE ve seçilen çizgiler**: çizgi ve yayların çevirdiği alanın içinde seçilen kapalı nesne ada kalır. Yalnız kapalı nesneler seçilirse her nesne kendi taramasını alır.
 - **İlişki**: sınır uzun bir çizginin yalnız bir bölümünü kullansa da o çizgi taşınınca tarama güncellenir. Sınırda olmayan nesnenin silinmesi ilişkiyi kaldırmaz.
 - **Yalnız kendi sınırı**: ilişkili tarama kendi kaynak nesnelerinden yeniden kurulur. Sonradan çizilen çizgi ya da nesne, duvar esnetilince taramayı bölmez. Ada iç noktanın üstüne gelirse ya da ara duvar iç noktayı geçerse tarama kendi yüzünde kalır. Odadan çıkarılıp geri getirilen ada yeniden boş bırakılır. Sınırın katmanı kapatılınca ilişki bozulmaz.
+- **Bitişik odalar**: komşu odanın dolu taraması ortak duvarla aynı kenarda olsa da kaynak duvardır; duvar taşınınca iki tarama da güncellenir. Üst üste çizilmiş sınırların hepsi kaynaktır: biri silinince öbürü bölgeyi kapalı tutuyorsa ilişki sürer.
 - **Toplu taşıma**: sınırlarıyla birlikte taşınan taramalar yeniden aranmaz, kaydırılır (1000 ilişkili tarama ~1,2 sn; eskiden ~48 sn).
 - **Döndürme, ölçek, aynalama**: sınırın tümü tarama seçilmeden döndürülür, ölçeklenir ya da aynalanırsa tarama aynı odada kalır.
 - **Nesne seç**: HATCH'ten önce ya da komut içinde `S` ile seçilen çizgi, yay, bölge ve blokların kapattığı alanlar taranır; seçilmeyen nesneler yok sayılır, içteki seçili nesneler ve yazılar adadır. Alan oluşmuyorsa bildirilir. En çok 2000 ayrı yüz.
@@ -52,6 +53,8 @@ Doğrulama: daire dilimi, halka dilimi, elips, parabol, iki daire merceği ve da
 ## Düzeltilen dosya/düzen hataları
 - DXF kaydı: kenar tipli yolları olan taramada (başka programdan gelen) ada biçimi Dış/Yok say iken yollar birbirine karışabiliyordu; artık her yol kendi yaylı köşeleriyle yazılır.
 - Aynalama: elips yayı kenarı ters açıyla kalıyordu. Taşınan taramanın özel desen orijini de taşınır.
+- AutoCAD'in kenar tipli sınırları (DXF ve DWG): saat yönündeki yaylar ters yönde, elipsler küçük eksen oranı uzunluk sanıldığından yassı okunuyordu; rasyonel spline ağırlıkları da okunur. Eski .vcad dosyasındaki ham kenarlar açılışta düzelir.
+- Döndürme, ölçekleme ve aynalama: kesik boyları, desen açısı (DXF 52) ve gradyan açısı da dönüşür; sonraki HATCHEDIT deseni eski yönüne çevirmez. Aynalanmış düzlemdeki (Z = −1) tarama HATCHEDIT ile yer değiştirmez.
 - Çok uzak orijin veya büyük boyuna kayma yüzünden çizgi ya da kesik sayacı ilerleyemezse hesap durur. Çıktıda desen seyreltilir veya kesikler düz çizgiye çevrilir. Bu durumda EXPLODE taramayı korur.
 
 ## Sınırlar

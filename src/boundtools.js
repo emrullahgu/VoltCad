@@ -143,7 +143,7 @@ export function planarGraph(segs, minEps = 0, maxCross = Infinity, trackId = und
   const edgeKey = (p, q) => p < q ? `${p},${q}` : `${q},${p}`;
   const addEdge = (p, q, id) => {
     if (p === q) return;
-    if (id != null) sources.set(edgeKey(p, q), id);
+    if (id != null) { const k = edgeKey(p, q), l = sources.get(k); if (!l) sources.set(k, [id]); else if (!l.includes(id)) l.push(id); } // üst üste binen duvarlar: hepsi kaynaktır
     (nb.get(p) || nb.set(p, new Set()).get(p)).add(q);
     (nb.get(q) || nb.set(q, new Set()).get(q)).add(p);
   };
@@ -174,7 +174,7 @@ export function planarGraph(segs, minEps = 0, maxCross = Infinity, trackId = und
     const [vx, vy] = V[v];
     adj.set(v, [...set].map((w) => ({ w, a: Math.atan2(V[w][1] - vy, V[w][0] - vx) })).sort((p, q) => p.a - q.a).map((o) => o.w));
   }
-  return { V, adj, eps, raw, segV, track, sourceOf: (p, q) => sources.get(edgeKey(p, q)) };
+  return { V, adj, eps, raw, segV, track, sourceOf: (p, q) => sources.get(edgeKey(p, q)) || [] };
 }
 
 /** Komşuluk → köşe başına bağlı bileşen numarası */
@@ -208,8 +208,7 @@ export function faceCycles(G, maxSteps = 2e6) {
       let u = s, v = t;
       while (!isUsed(u, v)) {
         mark(u, v);
-        const id = G.sourceOf?.(u, v);
-        if (id != null) sources.add(id);
+        if (G.sourceOf) for (const id of G.sourceOf(u, v)) sources.add(id);
         ring.push(V[u][0], V[u][1]);
         const l = adj.get(v);
         const next = l[(l.indexOf(u) - 1 + l.length) % l.length];

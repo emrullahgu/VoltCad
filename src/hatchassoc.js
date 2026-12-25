@@ -269,12 +269,12 @@ export const builderRing = (reg, seed = reg.seed) => Object.assign(Array.from(re
 function regionSources(doc, reg, exclude) {
   const rings = [reg.outer, ...(reg.islands || [])];
   if (!reg.outer.sources?.size) return objectsOnRings(doc, rings, { exclude });
-  const uids = new Set();
+  const uids = new Set(), fills = new Set(); // komşu odanın dolu taraması duvarla aynı kenardadır: kaynak duvardır, tarama değil
   for (const ring of rings) for (const id of ring.sources || []) {
-    const uid = doc.items.get(id)?.e?.uid;
-    if (validUid(uid) && !exclude?.has(id)) uids.add(uid);
+    const e = doc.items.get(id)?.e;
+    if (validUid(e?.uid) && !exclude?.has(id)) (e.type === 'HATCH' ? fills : uids).add(e.uid);
   }
-  return [...uids];
+  return [...(uids.size ? uids : fills)];
 }
 
 function uidIndex(doc) {
@@ -333,7 +333,8 @@ export function regenHatch(doc, it, ctx = {}) {
       const oldPaths = e.boundaryPaths || [];
       let k = (a.o || []).length;
       const newSeeds = [], counts = [], bset = new Set(a.b || []), texts = new Set(), sources = new Set(), done = [];
-      const src = [...bset].map((u) => byUid.get(u)).filter(Boolean), txt = (a.t || []).map((u) => byUid.get(u)).filter(Boolean);
+      const src0 = [...bset].map((u) => byUid.get(u)).filter(Boolean), walls = src0.filter((x) => x.e.type !== 'HATCH'), src = walls.length ? walls : src0; // eski kayıttaki komşu taramanın güncellenmemiş kenarı bölgeyi bölmesin
+      const txt = (a.t || []).map((u) => byUid.get(u)).filter(Boolean);
       const allMoved = ctx.moved && bset.size && [...bset].every((u) => ctx.moved.has(u));
       let tr = null;
       if (allMoved) {
@@ -380,8 +381,8 @@ export function regenHatch(doc, it, ctx = {}) {
             () => { const p = scatter(regionRings); return ctx.selfChanged ? p : [...p.map((q) => mapPoint(q, b0, b1)), ...p]; });
           if (got) got.on = regionSources(own, got.reg);
         }
-        if (!got) for (const c of cands) {
-          const reg = find(doc, c[0], c[1], { ...opts, exclude: [it.id, ...objIds], view: ctx.view || null });
+        if (!got && !ctx.ownOnly) for (const c of cands) {
+          const reg = find(doc, c[0], c[1], { ...opts, exclude: [it.id, ...objIds, ...(ctx.siblings || [])], view: ctx.view || null });
           if (!reg?.outer) continue;
           // geçerlilik: yeni sınır eski sınır nesnelerinden en az birine dayanmalı (başka odaya atlamasın)
           const on = regionSources(doc, reg, new Set([it.id]));
@@ -611,13 +612,21 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   const added = changes.filter((c) => c && c.before == null && c.after && c.after.type !== 'HATCH').map((c) => doc.items.get(c.id)).filter(Boolean);
   const out = [...pre], reasons = [...pre.map(() => SEP), ...LOST];
   let lostN = pre.length + srcLost, regenN = 0;
+  const siblings = hits.map((x) => x.id); // aynı adımda yenilenecek taramaların eski dolgu kenarları sınır değildir
   for (const it of hits) {
     const a = it.e._hassoc;
     let r;
-    const del = assocUids(a).some((u) => touched.get(u)?.deleted && (a.p === u || a.o?.includes(u) || onBoundary(it.e, gone.get(u))));
+    const cut = assocUids(a).filter((u) => touched.get(u)?.deleted && (a.p === u || a.o?.includes(u) || onBoundary(it.e, gone.get(u))));
+    let del = cut.length > 0;
+    if (del && !a.p && !cut.some((u) => a.o?.includes(u))) { // silinen kenarın üstünde aynı duvarın eşi (bitişik odanın sınırı) duruyorsa bölge kapalıdır, ilişki sürer
+      let q = null;
+      try { q = regenHatch(doc, it, { byUid, ownOnly: true }); } catch { /* ilişki kalkar */ }
+      const A = pathRings(it.e.boundaryPaths).reduce((s, x) => s + Math.abs(ringArea(x)), 0);
+      if (q?.after && q.after.boundaryPaths.length === it.e.boundaryPaths.length && Math.abs(pathRings(q.after.boundaryPaths).reduce((s, x) => s + Math.abs(ringArea(x)), 0) - A) <= 1e-6 * A) del = false;
+    }
     if (del) r = { lost: true, reason: t('sınır nesnesi silindi') };
     else {
-      try { r = regenHatch(doc, it, { byUid, find: ctx.find, moved, prev, pairs, added: near(added, it), selfChanged: selfIds.has(it.id), selfMove: selfMove.get(it.id), view: ctx.view }); } catch (err) { r = { lost: true, reason: String(err?.message || err) }; }
+      try { r = regenHatch(doc, it, { byUid, find: ctx.find, moved, prev, pairs, added: near(added, it), siblings, selfChanged: selfIds.has(it.id), selfMove: selfMove.get(it.id), view: ctx.view }); } catch (err) { r = { lost: true, reason: String(err?.message || err) }; }
     }
     if (!r) continue;
     const before = clone(it.e);

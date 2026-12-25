@@ -156,10 +156,7 @@ export function applyExtra(db, map, seq = null) {
     if (Array.isArray(e.attribs)) e.attribs.forEach(one);
     // dönüştürücü color'ı yalnız gerçek renkte (420) verir; yanındaki 62 (en yakın ACI, 0 ya da hiç yok = 256) geçersizdir
     if (e.color != null && e.color >= 0) e.colorIndex = 257;
-    if (e.type === 'HATCH') for (const bp of e.boundaryPaths || []) for (const ed of bp.edges || []) {
-      if (typeof ed.isCCW === 'number') ed.isCCW = ed.isCCW !== 0; // 0/1 sayı gelir: saat yönü kenarlar ters çiziliyordu
-      if (ed.type === 3 && ed.end) ed.lengthOfMinorAxis = (ed.lengthOfMinorAxis || 0) * Math.hypot(ed.end.x, ed.end.y); // gelen değer orandır
-    }
+    // HATCH kenarları (yön, elips oranı): normalize.js normalizeHatchEdges — iki yerde çevrilirse oran iki kez çarpılır
     // çoklu kılavuzun ok boyu genel ölçekten (45) önceki değerdir; yazı ve kırılma boyları ölçekli gelir: 1:50 kılavuzda ok 50 kat küçük kalıyordu
     // (nesnede ok boyu (42) yoksa gelen değer bağlam verisinin ölçekli 140'ıdır: x.ca)
     const x = bySeq?.get(e) || map?.[normHandle(e.handle)] || {};

@@ -4,6 +4,37 @@ import { normHandle } from '../dxfident.js';
 
 const MAX_HANDLES = 100000;
 
+/**
+ * DXF'teki rasyonel spline kenarının ağırlıkları (42): libredwg bunları 0 verir, eğri çokgen denetim noktalarına göre şişerdi.
+ * Yalnız böyle bir kenar varsa dosya metni taranır. normalizeLibredwg'den ÖNCE çağrılır (kenar.controlPoints[k].w yazılır).
+ */
+export function readDxfEdgeWeights(text, db) {
+  const want = new Map();
+  for (const l of [db?.entities, ...(db?.tables?.BLOCK_RECORD?.entries || []).map((b) => b.entities)]) for (const e of l || []) {
+    if (e?.type !== 'HATCH') continue;
+    const s = (e.boundaryPaths || []).flatMap((p) => p.edges || []).filter((q) => q.type === 4);
+    if (s.some((q) => q.isRational && q.controlPoints?.length && !q.controlPoints.some((c) => c.w > 0))) want.set(normHandle(e.handle), s);
+  }
+  if (!want.size) return 0;
+  const l = text.split(/\r?\n/);
+  let n = 0;
+  for (let i = 0; i + 1 < l.length && want.size; i += 2) {
+    if (l[i + 1] !== 'HATCH' || +l[i] !== 0) continue;
+    let k = i + 2, h = null, si = -1, left = 0, w = [], edges = null, body = false;
+    const flush = () => { const q = edges?.[si]; if (q && w.length === q.controlPoints.length && w.every((v) => v > 0)) { q.controlPoints.forEach((c, j) => { c.w = w[j]; }); n++; } w = []; };
+    for (; k + 1 < l.length && +l[k] !== 0; k += 2) {
+      const c = +l[k], v = l[k + 1];
+      if (c === 5 && h == null) { h = normHandle(v.trim()); edges = want.get(h); if (!edges) break; want.delete(h); }
+      if (c === 91) body = true;
+      if (!body) continue;
+      if (c === 94) { flush(); si++; } else if (c === 96) left = +v; else if (c === 42 && left > 0) { w.push(+v); left--; } else if (c === 75) break;
+    }
+    flush();
+    i = k - 2; // sonraki kayıt (ya da bu kaydın kalanı)
+  }
+  return n;
+}
+
 /** libredwg belleğinden taramaların sınır nesneleri. dwg_free'den ÖNCE çağrılır. */
 export function readHatchSources(lib, ptr, T, db) {
   const want = new Map();

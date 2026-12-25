@@ -13,7 +13,7 @@ import { dwgLostObjects } from './dxf/styledicts.js';
 import { readDxfText, scanDxfPass, extractDwgAcis, xdataTagsFromLibredwg, xdataGroups } from './dxfpass.js';
 import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf-yama
 import { readDwgNative, hexBytes } from './dwg/nativeread.js';
-import { readHatchSources } from './dwg/hatchread.js'; // r6: AutoCAD ilişkili tarama (97 / 330)
+import { readHatchSources, readDxfEdgeWeights } from './dwg/hatchread.js'; // r6: AutoCAD ilişkili tarama (97 / 330)
 import { readAcdsSab } from './dwg/acds.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
@@ -220,6 +220,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (lines) restoreLines(db, lines.long);
   if (text) { try { fillTables(db, text); } catch { /* tablo verisi okunamadı */ } } // önizlemeli ACAD_TABLE: konum ve grafik bloğu
   if (isDxf) applyDxfPlotProps(db, buffer, tinfo.label); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
+  if (text) { try { readDxfEdgeWeights(text, db); } catch { /* ağırlıklar okunamadı */ } }
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
   let tprops = null;
