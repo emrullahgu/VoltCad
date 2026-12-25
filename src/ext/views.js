@@ -6,6 +6,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { linePath } from '../editor.js';
 import { viewsOf, viewKey, sanitizeView, validViewName, isPlanView, viewBox, viewRecord } from '../views.js';
 import { keptViews } from '../dxf/styledicts.js';
+import { enterRuns } from '../ui/dialogs.js';
 
 export const VW = {
   list: { key: '?', tr: '?', id: 'list' }, delete: { key: 'Delete', tr: 'siL' }, restore: { key: 'Restore', tr: 'Geri çağır' },
@@ -114,6 +115,7 @@ export function viewDialog(ed, H = getHost()) {
       if (viewsOf(doc).has(viewKey(n))) { say(t('"{name}" adlı görünüm zaten var', { name: n })); return; }
       if (saveCurrentView(ed, n)) render(viewKey(n));
     };
+    enterRuns(add, nameIn);
     const ren = () => {
       const v = cur(), n = validViewName(nameIn.value);
       if (!v || !n || n === v.name) return;

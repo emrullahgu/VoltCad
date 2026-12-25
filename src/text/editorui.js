@@ -115,6 +115,10 @@ function renderPreview(box, cells, baseH, basePx) {
   }
 }
 
+const openEditors = new Set();
+/** Açık yazı kutularını Tamam gibi bitirir (sekme değişirken yazı kendi çizimine işlenir) → bitirilen kutu sayısı */
+export function finishTextEditors() { const l = [...openEditors]; for (const f of l) f(); return l.length; }
+
 const COLORS = [[null, 'ByLayer'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['7', '7'], ['8', '8'], ['9', '9']];
 
 /**
@@ -219,7 +223,11 @@ export function openMTextEditor(opts = {}) {
     cc.addEventListener('change', () => { if (+cc.value > 1 && colT.value === '0') colT.value = '1'; });
     colT.addEventListener('change', () => { if (colT.value === '0') cc.value = '1'; else if (colT.value === '1' && !(+cc.value > 1)) cc.value = '2'; });
     const finish = (ok) => {
-      if (done) return; done = true;
+      if (done) return;
+      const a = document.activeElement;
+      if (ok && a !== ta && box.contains(a)) a.blur(); // araç çubuğuna yazılıp onaylanmamış değer ('change') kaybolmasın
+      done = true;
+      openEditors.delete(save);
       document.removeEventListener('pointerdown', outside, true);
       box.remove();
       if (!ok) { resolve(null); return; }
@@ -228,6 +236,9 @@ export function openMTextEditor(opts = {}) {
       const text = buf.toMText(), now = state(), columnsChanged = JSON.stringify(now.columns) !== JSON.stringify(st0.columns);
       resolve({ text, height, ...now, columnsChanged, changed: text !== (opts.src || '') || height !== baseH || JSON.stringify(now) !== JSON.stringify(st0) });
     };
+    let was = null;
+    const save = () => finish(true);
+    openEditors.add(save);
     const foot = h('div', { class: 'vc-mte-foot' },
       h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('label', {}, t('Stil'), styleSel), h('label', {}, t('Yükseklik'), hgt), ...(only ? [] : [h('label', {}, t('Sütun'), colT, cc), h('label', {}, tc('sütun', 'Aralık'), cg), h('label', {}, t('Sütun genişliği'), colW), h('label', {}, t('Sütun yüksekliği'), colH), h('label', {}, t('Yaslama'), apSel), h('label', {}, t('Satır aralığı'), ls, lsT)]), h('label', {}, mask, t('Zemin maskesi'))),
       info,
@@ -237,8 +248,15 @@ export function openMTextEditor(opts = {}) {
     const box = h('div', { class: 'vc-mte', role: 'dialog', 'aria-label': opts.title || t('Çok satırlı yazı düzenleyicisi') }, bar, ta, prev, foot);
     ta.addEventListener('input', () => { buf.setPlain(ta.value); refresh(); });
     for (const ev of ['keyup', 'mouseup', 'select', 'focus']) ta.addEventListener(ev, syncBar);
+    for (const ev of ['focusin', 'change']) box.addEventListener(ev, (e) => { if (e.target === document.activeElement) was = e.target.value; });
     box.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); return; }
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        const f = e.target;
+        if (f === ta || !/^(INPUT|SELECT)$/.test(f.tagName)) { finish(false); return; }
+        if (f.type !== 'checkbox' && was != null) f.value = was; // alanda Esc: eski değer, imleç yazıya döner
+        ta.focus(); return;
+      }
       if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); e.stopPropagation(); finish(true); return; }
       if (e.target === ta && e.key === 'Tab' && !isMod(e) && !e.altKey && !e.shiftKey) { // sekme durağı (AutoCAD); odağı ilerletmek için Shift+Tab
         e.preventDefault(); const [x, y] = sel(); ta.value = `${ta.value.slice(0, x)}\t${ta.value.slice(y)}`; ta.setSelectionRange(x + 1, x + 1); buf.setPlain(ta.value); refresh();
@@ -270,9 +288,10 @@ export function openMTextEditor(opts = {}) {
 
 /**
  * DTEXT satır kutusu: yazının taban çizgisi başında, döndürülmüş. Enter → onEnter(text); Esc → onEscape(text).
+ * onFinish(text): kutu dışarıdan bitirilir (finishTextEditors).
  * @returns { el, place(x, y, px, deg), get value, set value, focus(), close() }
  */
-export function openLineInput({ screen = [100, 100], px = 14, deg = 0, onEnter, onEscape } = {}) {
+export function openLineInput({ screen = [100, 100], px = 14, deg = 0, onEnter, onEscape, onFinish } = {}) {
   ensureCss();
   const el = h('input', { class: 'vc-dt', spellcheck: false, 'aria-label': t('Yazı satırı') });
   const api = {
@@ -286,8 +305,10 @@ export function openLineInput({ screen = [100, 100], px = 14, deg = 0, onEnter, 
     get value() { return el.value; },
     set value(v) { el.value = v; },
     focus() { el.focus(); },
-    close() { el.remove(); },
+    close() { openEditors.delete(done); el.remove(); },
   };
+  const done = () => onFinish(el.value);
+  if (onFinish) openEditors.add(done);
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onEnter?.(el.value); return; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onEscape?.(el.value); return; }

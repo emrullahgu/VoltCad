@@ -16,6 +16,7 @@ import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { CMIN } from '../ampacity.js';
 import { isolateLtr } from './bidi.js';
+import { keepFocus } from './keepfocus.js';
 import { transformerIssue } from '../sc60909.js';
 import { todayIso, pctUi } from '../i18nout.js';
 
@@ -160,12 +161,12 @@ export function panelDialog() {
     const cableFromS = (c) => { c.cable = cableName(c); };
     /** Kablo adı: yazarken yalnız metin; bitince kesit / PE / paralel sayısı / malzeme addan alınır */
     const cableIn = (obj, w, after) => { let old = obj.cable; return h('input', { value: obj.cable ?? '', style: `width:${w}px`, title: t('Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)'), onfocus: () => { old = obj.cable; }, oninput: (e) => { obj.cable = e.target.value; }, onchange: () => { applyCableText(obj, old); old = obj.cable; refresh(); after(); } }); };
-    const cells = [];
+    const cells = [], keep = keepFocus(f, 'input,select'); // satır düğmelerinin sayısı sonuca göre değişir
     function rows() {
       body.replaceChildren();
       cells.length = 0;
       pn.circuits.forEach((c, i) => {
-        const sIn = h('select', { style: 'width:70px', onchange: (e) => { setSection(c, +e.target.value); cableFromS(c); applyCableText(c); rows(); refresh(); } });
+        const sIn = h('select', { style: 'width:70px', onchange: (e) => { setSection(c, +e.target.value); cableFromS(c); applyCableText(c); rowsAgain(); } });
         const extra = (sl, v) => { if (+v > 0 && ![...sl.options].some((o) => +o.value === +v)) sl.append(h('option', { value: String(v), selected: true }, fmtNum(+v))); }; // listede olmayan değer gizlenmez
         for (const s of [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240]) sIn.append(h('option', { value: String(s), selected: +c.S === s }, fmtNum(s)));
         extra(sIn, c.S);
@@ -174,7 +175,7 @@ export function panelDialog() {
         extra(inSel, c.In);
         const Icell = h('td', { class: 'n' }), eCell = h('td', { class: 'n' }), cumCell = h('td', { class: 'n' }), zCell = h('td', { class: 'n' }), lCell = h('td', { class: 'n' }), sCell = h('td', { class: 'n' });
         const mSel = h('select', { style: 'width:52px', title: t('Döşeme şekli (boş: pano varsayılanı)'), onchange: (e) => { c.method = e.target.value; refresh(); } }, h('option', { value: '', selected: !c.method }, '—'));
-        const kSel = h('select', { style: 'width:86px', title: t('Devre türü: %e sınırını belirler; motorda P mil gücüdür (Pel = P/η). Boş: açıklamadan tahmin'), onchange: (e) => { c.kind = e.target.value; rows(); refresh(); } }, h('option', { value: '', selected: !c.kind }, t('oto')));
+        const kSel = h('select', { style: 'width:86px', title: t('Devre türü: %e sınırını belirler; motorda P mil gücüdür (Pel = P/η). Boş: açıklamadan tahmin'), onchange: (e) => { c.kind = e.target.value; rowsAgain(); } }, h('option', { value: '', selected: !c.kind }, t('oto')));
         for (const [k, v] of Object.entries(KINDS)) kSel.append(h('option', { value: k, selected: c.kind === k }, v));
         const isMotor = (c.kind || '') === 'motor' || (!c.kind && /motor|pompa|fan|kompres|asans|vantilat|aspirat/i.test(c.desc || ''));
         const etaIn = h('input', { type: 'number', step: '0.01', min: '0.3', max: '1', value: c.eta ? String(c.eta) : '', placeholder: isMotor ? fmtNum(0.85) : '—', disabled: !isMotor, title: t('Motor verimi η (etiket / IE sınıfı). Boş: 0,85 kabul'), style: 'width:44px', oninput: (e) => { c.eta = e.target.value === '' ? '' : +e.target.value; refresh(); } });
@@ -187,16 +188,17 @@ export function panelDialog() {
         const iiIn = num(c, 'Ii', 50, '1'); iiIn.style.display = 'none'; iiIn.placeholder = 'Ii A'; iiIn.title = t('Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir');
         cells.push({ c, iiIn, Icell, eCell, cumCell, inSel, zCell, lCell, sCell });
         body.append(h('tr', {},
-          h('td', {}, txt(c, 'no', 36)), h('td', {}, txt(c, 'desc', 150)), h('td', {}, kSel), h('td', {}, (() => { const s = selc(c, 'phase', ['L1', 'L2', 'L3', '3F']); s.addEventListener('change', () => { cableFromS(c); rows(); refresh(); }); return s; })()),
+          h('td', {}, txt(c, 'no', 36)), h('td', {}, txt(c, 'desc', 150)), h('td', {}, kSel), h('td', {}, (() => { const s = selc(c, 'phase', ['L1', 'L2', 'L3', '3F']); s.addEventListener('change', () => { cableFromS(c); rowsAgain(); }); return s; })()),
           h('td', {}, num(c, 'P', 62)), h('td', { style: 'white-space:nowrap' }, etaIn, kstIn), h('td', {}, num(c, 'cos', 52, '0.01')), h('td', {}, num(c, 'L', 56)),
           h('td', {}, sIn), h('td', {}, cableIn(c, 110, rowsAgain)), h('td', { style: 'white-space:nowrap' }, selc(c, 'curve', ['B', 'C', 'D'], 46), iiIn), h('td', {}, inSel),
-          h('td', { style: 'white-space:nowrap' }, h('input', { type: 'checkbox', checked: !!c.rcd, onchange: (e) => { c.rcd = e.target.checked; if (c.rcd) { c.rcdIdn = +c.rcdIdn || 30; c.rcdType = c.rcdType || 'A'; } rows(); refresh(); } }), idnSel, typSel),
+          h('td', { style: 'white-space:nowrap' }, h('input', { type: 'checkbox', checked: !!c.rcd, onchange: (e) => { c.rcd = e.target.checked; if (c.rcd) { c.rcdIdn = +c.rcdIdn || 30; c.rcdType = c.rcdType || 'A'; } rowsAgain(); } }), idnSel, typSel),
           h('td', {}, mSel), h('td', {}, h('input', { type: 'number', step: 'any', value: c.Iz ? String(c.Iz) : '', placeholder: t('tablo'), title: t("Düzeltilmiş Iz' (A) — üretici tablosu, Al iletken veya 60 °C kauçuk (H05RN/H07RN) kablo için zorunlu. Boş: IEC tablosu"), style: 'width:54px', oninput: (e) => { c.Iz = e.target.value === '' ? '' : +e.target.value; refresh(); } })), Icell, eCell, cumCell, zCell, lCell, sCell,
           h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Çizimden kablo güzergâhını seç: uzunluk L alanına yazılır, güzergâha etiket eklenir'), onclick: () => { resolve(null); close(); C.pickRoute(i); } }, '⌖'),
             h('button', { class: 'btn small danger', type: 'button', title: t('Sil'), onclick: () => { pn.circuits.splice(i, 1); rows(); refresh(); } }, '×'))));
       });
     }
-    function rowsAgain() { rows(); refresh(); }
+    /** Satırdaki bir alan değişti: satırlar yeniden kurulur, klavye odağı gidilen alanda kalır */
+    function rowsAgain() { keep(() => { rows(); refresh(); }); }
     function refresh() {
       try { draw(); isolateLtr(sumBox); } catch (err) { // eski sonuç geçerliymiş gibi ekranda kalmaz
         console.error(err);
@@ -353,7 +355,7 @@ export function panelDialog() {
         rows(); refresh(); toast(moved ? t('Fazlar dengelendi') : t('Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi'));
       } }, t('Fazları dengele')),
       h('button', { class: 'btn', type: 'button', onclick: () => C.saveBlob(`${pn.name}_cetvel.csv`, panelCsv(pn, C.project.list, C.project.source, { drift: driftNote(drift()) }), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'CSV (Excel)'),
-      h('button', { class: 'btn', type: 'button', onclick: async () => { if (await C.confirm(t('Projeyi sıfırla'), t('Tüm panolar silinip boş pano açılsın mı?'), t('Evet'))) { C.setProject({ list: [newPanel()], cur: 0 }); panelDialog(); } } }, t('Sıfırla')),
+      h('button', { class: 'btn', type: 'button', onclick: async () => { resolve(null); close(); if (await C.confirm(t('Projeyi sıfırla'), t('Tüm panolar silinip boş pano açılsın mı?'), t('Evet'))) C.setProject({ list: [newPanel()], cur: 0 }); panelDialog(); } }, t('Sıfırla')),
       h('span', { style: 'flex:1' }),
       h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
       h('button', { class: 'btn', type: 'button', title: t('DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır'), onclick: () => {

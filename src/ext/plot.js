@@ -26,6 +26,7 @@ import { deviceList, deviceKind, printSvg } from '../plot/devices.js';
 import { plotSteps, initialState, nextStep, stepSpec, applyAnswer } from '../plot/cmdline.js';
 import { scalePicker } from './scalelist.js';
 import { isMod } from '../platform.js';
+import { enterRuns } from '../ui/dialogs.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
@@ -359,6 +360,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       nameIn.style.display = 'none';
       say(t('"{n}" sayfa ayarı eklendi', { n: nm }));
     };
+    enterRuns(addNamed, nameIn);
     const applyLayout = () => { if (!oku()) return; setCurrentPageSetup(doc, c.layoutName, s); say(t('Sayfa ayarı {name} için kaydedildi', { name: c.layoutName || 'Model' })); };
     const preview = () => { if (!oku()) return; resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult }); };
     const okBtn = async () => {

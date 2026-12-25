@@ -3,6 +3,8 @@ import { t } from '../i18n.js';
 import { defaultTableStyle, normalizeTableStyle, STYLE_BORDERS, newTable, setText, edgeStyle, cellFormat, nRows, nCols, covered, cellPlain, cellAt } from '../table/model.js';
 import { cellRect, tableWidth, tableHeight } from '../table/geom.js';
 import { alignNames, colorSelect, option, LWS, lwLabel } from './tableeditor.js';
+import { enterRuns } from './dialogs.js';
+import { keepFocus } from './keepfocus.js';
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const NS = 'http://www.w3.org/2000/svg';
@@ -41,8 +43,8 @@ export function openTableStyles(H, src, { textStyles = ['Standard'], used = new 
     const name = h('input', { type: 'text', maxlength: '255', 'aria-label': t('Stil adı') });
     const newName = () => { const n = name.value.trim(); if (!n) say(t('Stil adı yazın')); else if (/[<>/\\":;?*|,=`]/.test(n)) say(t('Ad şu karakterleri içeremez: < > / \\ " : ; ? * | , = `')); else if (Object.keys(D.tbl).some((x) => up(x) === up(n))) say(t('Bu adda stil var')); else return n; name.focus(); return null; };
     list.onchange = () => { sel = list.value; say(); draw(); };
-    const S = () => D.tbl[sel], set = (fn) => { fn(S()); draw(); };
-    const num = (label, v, run) => { const i = h('input', { type: 'number', step: 'any', min: '0', value: fmt(v) }); i.onchange = () => { if (i.value !== '' && +i.value >= 0) run(+i.value); else draw(); }; return h('label', {}, label, i); };
+    const S = () => D.tbl[sel], keep = keepFocus(f), redraw = () => keep(draw), set = (fn) => { fn(S()); redraw(); };
+    const num = (label, v, run) => { const i = h('input', { type: 'number', step: 'any', min: '0', value: fmt(v) }); i.onchange = () => { if (i.value !== '' && +i.value >= 0) run(+i.value); else redraw(); }; return h('label', {}, label, i); };
     const pick = (label, opts, cur, run) => { const s = h('select', {}, ...opts.map(([v, l]) => option(h, v, l, cur))); s.onchange = () => run(s.value); return h('label', {}, label, s); };
     const check = (label, v, run) => { const i = h('input', { type: 'checkbox', ...(v ? { checked: true } : {}) }); i.onchange = () => run(i.checked); return h('label', { class: 'chk' }, i, label); };
     const BN = { top: t('Üst'), inH: t('Yatay iç'), bottom: t('Alt'), left: t('Sol'), inV: t('Dikey iç'), right: t('Sağ') };
@@ -53,22 +55,24 @@ export function openTableStyles(H, src, { textStyles = ['Standard'], used = new 
       side.replaceChildren(stylePreview(s),
         h('div', { class: 'cls' }, num(t('Yatay hücre boşluğu'), s.hm, (v) => set((z) => { z.hm = v; })), num(t('Dikey hücre boşluğu'), s.vm, (v) => set((z) => { z.vm = v; })), pick(t('Tablo yönü'), [[0, t('Aşağı')], [1, t('Yukarı')]], s.up, (v) => set((z) => { z.up = +v; })),
           check(t('Üst başlık satırı yok'), s.nt, (v) => set((z) => { z.nt = v ? 1 : 0; })), check(t('Sütun başlıkları yok'), s.nh, (v) => set((z) => { z.nh = v ? 1 : 0; }))),
-        h('div', { class: 'cls' }, pick(t('Hücre türü'), [['data', t('Veri')], ['header', t('Sütun başlığı')], ['title', t('Başlık')]], cls, (v) => { cls = v; draw(); }),
-          pick(t('Yazı stili'), [...new Set([...textStyles, c.st])].map((n) => [n, n]), c.st, (v) => set((z) => { z[cls].st = v; })), num(t('Yazı yüksekliği'), c.h, (v) => { if (v > 0) set((z) => { z[cls].h = v; }); else draw(); }),
+        h('div', { class: 'cls' }, pick(t('Hücre türü'), [['data', t('Veri')], ['header', t('Sütun başlığı')], ['title', t('Başlık')]], cls, (v) => { cls = v; redraw(); }),
+          pick(t('Yazı stili'), [...new Set([...textStyles, c.st])].map((n) => [n, n]), c.st, (v) => set((z) => { z[cls].st = v; })), num(t('Yazı yüksekliği'), c.h, (v) => { if (v > 0) set((z) => { z[cls].h = v; }); else redraw(); }),
           pick(t('Hizalama'), alignNames().map((a, i) => [i + 1, a]), c.al, (v) => set((z) => { z[cls].al = +v; })),
           h('label', {}, t('Yazı rengi'), colorSelect(h, c.c, (v) => set((z) => { z[cls].c = v; }))), h('label', {}, t('Zemin rengi'), colorSelect(h, c.bg, (v) => set((z) => { z[cls].bg = v; }), { none: [0, t('Yok')] }))),
         h('div', { class: 'cls' }, ...STYLE_BORDERS.map((b) => { const q = c.b[b]; return h('div', { class: 'tbl-bar' }, check(BN[b], q.v, (v) => set((z) => { z[cls].b[b].v = v ? 1 : 0; })), pick('', LWS.map((w) => [w, lwLabel(w)]), q.w, (v) => set((z) => { z[cls].b[b].w = +v; })), colorSelect(h, q.c, (v) => set((z) => { z[cls].b[b].c = v; }))); })));
     }
+    let bNew = null;
     const B = (l, run) => h('button', { class: 'btn', type: 'button', onclick: () => { say(); run(); } }, l);
     f.classList.add('tbl-form');
     f.addEventListener('submit', (e) => e.preventDefault());
     f.append(h('h2', {}, t('Tablo stilleri')), h('div', { class: 'tbl-sty' }, h('div', { class: 'list' }, list, h('label', {}, t('Stil adı'), name),
-      B(t('Yeni'), () => { const n = newName(); if (!n) return; D.tbl[n] = normalizeTableStyle(S() || defaultTableStyle(n, k), n); sel = n; draw(); }),
+      bNew = B(t('Yeni'), () => { const n = newName(); if (!n) return; D.tbl[n] = normalizeTableStyle(S() || defaultTableStyle(n, k), n); sel = n; draw(); }),
       B(t('Yeniden adlandır'), () => { if (up(name.value) === up(sel) && name.value.trim() !== sel && name.value.trim()) { /* yalnız harf büyüklüğü */ } else if (!newName()) return; const n = name.value.trim(), o = from.get(sel); D.tbl[n] = { ...S(), name: n }; delete D.tbl[sel]; from.delete(sel); if (o) from.set(n, o); if (D.cur === sel) D.cur = n; sel = n; draw(); }),
       B(t('Geçerli yap'), () => { D.cur = sel; draw(); }),
       B(t('Sil'), () => { if (Object.keys(D.tbl).length < 2) { say(t('Son stil silinemez')); return; } if (used.has(up(from.get(sel)))) { say(t('Stil bir tabloda kullanılıyor; silinemez')); return; } if (D.cur === sel) { say(t('Geçerli stil silinemez')); return; } delete D.tbl[sel]; from.delete(sel); sel = D.cur; draw(); })), side), msg,
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
       h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ cur: D.cur, tbl: D.tbl, ren: new Map([...from].filter(([n, o]) => n !== o).map(([n, o]) => [o, n])) }); close(); } }, t('Tamam'))));
+    enterRuns(() => bNew.click(), name);
     draw();
   });
 }

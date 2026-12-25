@@ -7,6 +7,7 @@ import { t, tn } from '../i18n.js';
 import { pgpState, effectiveAliases, applyTable, savePgp, parsePgp, formatPgp, isDefaultAlias, defaultTarget, upName } from '../cmdline/pgp.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { SYSVARS } from '../sysvars.js';
+import { enterRuns } from '../ui/dialogs.js';
 
 /** Hedef komut VoltCAD'de çalışır mı (komut, LISP/betik komutu ya da sistem değişkeni) */
 export function targetStatus(cmd) {
@@ -56,6 +57,7 @@ function aliasDialog(H) {
       table = Object.fromEntries(Object.entries(table).sort(([x], [y]) => x.localeCompare(y, 'en')));
       na.value = ''; nc.value = ''; render();
     };
+    enterRuns(add, na, nc);
     const importPgp = () => {
       const inp = h('input', { type: 'file', accept: '.pgp,.txt' });
       inp.onchange = async () => {

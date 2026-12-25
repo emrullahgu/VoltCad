@@ -28,7 +28,7 @@ export function createVirtList(scroller, o) {
   pane.style.position = 'relative';
   scroller.append(pane);
   const live = new Map(); // dizin → öğe
-  let count = 0, cols = 1, raf = 0;
+  let count = 0, cols = 1, raf = 0, dead = false;
   const viewH = () => Math.max(0, (scroller.clientHeight || 0) - (o.head || 0));
   const place = (el, i) => {
     const s = el.style;
@@ -37,6 +37,7 @@ export function createVirtList(scroller, o) {
   };
   function draw() {
     raf = 0;
+    if (dead) return;
     const c = o.tileW ? Math.max(1, Math.floor((pane.clientWidth || scroller.clientWidth || o.tileW) / o.tileW)) : 1;
     if (c !== cols) { cols = c; clear(); }
     pane.style.height = `${Math.ceil(count / cols) * o.rowH}px`;
@@ -67,7 +68,7 @@ export function createVirtList(scroller, o) {
       if (y !== scroller.scrollTop) scroller.scrollTop = y;
       draw();
     },
-    destroy() { ro?.disconnect(); clear(); pane.remove(); },
+    destroy() { dead = true; scroller.removeEventListener('scroll', later); ro?.disconnect(); clear(); pane.remove(); },
   };
 }
 
