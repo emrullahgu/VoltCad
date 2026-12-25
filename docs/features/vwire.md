@@ -97,7 +97,7 @@ Her tel `E-PANO-TEL` katmanında bir LWPOLYLINE'dır (renk: telin rengi; siyah k
 `tests/vwire.test.js`: 40 telli jenerik örnek panoda (600×800×250, 3 ray, 22 cihaz/klemens) her telin boyu, uç koordinatlarından ve kanal eksenlerinden bağımsız kapalı biçimle hesaplanan "elle ölçülen" yolla ±1 mm karşılaştırılır (kabul ölçütü); dört tel adım adım elle hesaplanmıştır (ör. -Q1:2 → -F1:1 = 412 plan + 39 derinlik + 30 giriş + 20 kıvrım + 4 geçiş + 40 uç = 545 mm). Ayrıca grafik kavşakları, erişim kuralları, pay ağırlıklı yol seçimi, TEL.YOL / TEL.YERSIZ, nitelikler, şema fikstüründen bağlantılar, tel listesi raporu (XLSX + PDF) ve kaplama sınanır. `tests/vwire-ext.test.js`: kayıtlar, kural paketi, kaplamanın geri alınması ve DXF XDATA gidiş-dönüşü, pencere ve çıktılar.
 
 ## Sınırlar
-- Kanal doluluğu bu birimde hesaplanmaz (pano doluluk tahmini `src/cabinet.js ductFill`; güzergâhlardan doluluk Dalga 3 "cabcheck" birimindedir — `routeAll` sonucu `ducts` listesi bunun girdisidir).
+- Kanal doluluğu bu birimde hesaplanmaz (pano doluluk tahmini `src/cabinet.js ductFill`; güzergâhlardan doluluğu `PANODENETIM` hesaplar, [cabcheck.md](cabcheck.md) — `routeAll` sonucu `ducts` listesi bunun girdisidir).
 - Kanal içinde tellerin yan yana dizilişi ve demet kalınlığı modellenmez; tel kanal orta çizgisinden gider (fark kanal genişliğinin yarısını aşmaz, "giriş/çıkış payı" ile karşılanır).
 - Erişim bacağı diktir; cihaz gövdesi, kapak ya da başka cihaz engel sayılmaz (2,5B çakışma denetimi cabcheck birimindedir).
 - Uç konumu kuralı tipik modüler cihaz içindir; PLC, güç kaynağı, ölçü aleti gibi cihazlarda katalog uç tablosu (`mech.terminals`) girilmelidir.

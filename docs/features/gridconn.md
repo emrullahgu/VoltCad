@@ -200,8 +200,8 @@ checks[], issues[], counts, totals}`.
 
 ## Varsayımlar ve sınırlar
 
-- Kararlı hal, temel frekans; evirici kontrol dinamiği, Q(U) / P(U) eğrileri, aktif güç azaltma ve flicker (Dalga 3)
-  modellenmez. Q(U) etkisi sabit cos φ ile yaklaşık denenebilir.
+- Kararlı hal, temel frekans; evirici kontrol dinamiği, Q(U) / P(U) eğrileri, aktif güç azaltma ve flicker bu
+  hesapta modellenmez. Q(U) etkisi sabit cos φ ile yaklaşık denenebilir.
 - Kompanzasyon kondansatörleri (YUKAKISI kompanzasyon kayıtları) bu çalışmaya katılmaz; en düşük yükte kondansatör
   gerilimi ayrıca yükseltebilir.
 - OG ağı modellenmez; OG bağlantı noktası yükselmesi tek empedanslı (S"kQ) doğrusal yaklaşımdır. OG dağıtım fiderindeki

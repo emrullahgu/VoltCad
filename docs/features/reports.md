@@ -31,7 +31,7 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §4.6 (rapor şablonları), §5.2 sat�
 | `REPORTLAYOUT` | `RAPORPAFTA` | Seçili raporlar çizim paftası olarak (`RAPOR <KİMLİK>[ n]`); yeniden üretimde aynı raporun eski paftaları değişir |
 | `XLSXIMPORT` | `XLSXAL`, `TABLOAL` | XLSX/CSV tablosu → revizyon listesine ekle ya da rapor paftası olarak ekle |
 
-`RAPOR` (elektrik hesap raporu) değişmedi. Menü: **Hesap → Raporlar** altında "Raporlar…", "Rapor kitabı (PDF, yer imli)" ve
+`RAPOR` (elektrik hesap raporu) değişmedi. Menü: **Hesap → Raporlar** altında "Raporlar (cihaz/malzeme listesi, içindekiler, pano cetveli…)", "Rapor kitabı (PDF, yer imli)" ve
 "Raporlar (XLSX)", **Dosya → İçe aktar** altında "Tablo içe aktar (XLSX/CSV)". Kitap ve XLSX üst çubuktaki **Dışa aktar ▾** listesinde de vardır.
 
 ## Saklama
@@ -118,8 +118,8 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
 | `table` | İçe aktarılan tablo (`tableReport`) | `c0`, `c1`, … |
 | `terminals` | Şema ağındaki klemensler (`src/ext/schemnet.js`); çizimde klemens yoksa boş + not | `strip`, `no`, `level`, `kind`, `bridge`, `inner`, `outer`, `cable`, `core`, `potential`, `plug`, `page`, `address` |
 | `cables` | `KABLO` ile tanımlanan kablolar; yoksa boş + not | `dt`, `type`, `from`, `to`, `length`, `cores`, `used`, `free`, `shield`, `partId`, `page`, `address` |
-| `cablecores` | Her kablonun damarları | `cable`, `type`, `core`, `color`, `roleLabel`, `potential`, `wire`, `from`, `to`, `used` |
-| `wires` | Şemadaki teller | `no`, `from`, `to`, `potential`, `color`, `cs`, `cable`, `core`, `page`, `address` |
+| `cablecores` | Her kablonun damarları; kablo yoksa boş + not | `cable`, `type`, `core`, `color`, `roleLabel`, `potential`, `wire`, `from`, `to`, `used` |
+| `wires` | Şemadaki teller; tel katmanlarında tel yoksa boş + not | `no`, `from`, `to`, `potential`, `color`, `cs`, `cable`, `core`, `page`, `address` |
 
 Katalog verisi `src/ext/catalog.js` `lookup` ile okunur (proje > kullanıcı > jenerik katman). Jenerik katalog yalnız
 standart nokta tanımlarıdır; üretici ve sipariş no kullanıcı/içe aktarma verisidir.
@@ -210,7 +210,7 @@ yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içerme
   kimliği taşıyorsa eksik sayar — bu durumda `panelMerge: sum` kullanılmalıdır).
 - Pano cetveli değerleri pano hesabının kendisidir (Iz: IEC 60364-5-52 Ek B tabloları; gerilim düşümü sınırları:
   IEC 60364-5-52 Madde 525 / proje sınırları); rapor yeniden hesaplamaz.
-- Klemens planı çizimde klemens, kablo listesi ve kablo damar planı `KABLO` tanımı yoksa boş çıkar.
+- Klemens planı çizimde klemens, kablo listesi ve kablo damar planı `KABLO` tanımı, tel listesi tel katmanlarında tel yoksa boş çıkar.
 
 ## Word (.docx) çıktısı
 
