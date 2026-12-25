@@ -46,7 +46,7 @@ const curPanel = (proj) => proj.list[Math.max(0, Math.min(proj.cur || 0, proj.li
 /** Öznitelikteki güç metni ("1,5" de olabilir) → sayı alanı değeri */
 const numText = (v) => { const W = parsePowerW(v); return W == null ? '' : String(W); };
 /** syncPanel seçenekleri (pano cetvelindeki güzergâh payı / düşey pay) */
-const syncOpt = (p) => ({ extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0 });
+const syncOpt = (p) => ({ extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, panels: getHost().project().list.map((q) => q.name) });
 
 // ---------------- AUTODEVRE ----------------
 async function autoCircuit() {

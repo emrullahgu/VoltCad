@@ -205,19 +205,38 @@ export const polyLength = (pts) => { let L = 0; for (let i = 1; i < pts.length; 
 /**
  * Etiket yazısındaki 'PANO/DEVRE' anahtarı ya da null. Etiketi yazan kod (autocircuit.js routeEntities) kablo adını iki
  * boşlukla ayırır; pano adında boşluk olabilir ("Zemin Kat/3  NYM 3x2,5").
+ * names (panelNames) verilirse boşluklu ad yalnız gerçekten var olan panoda kabul edilir: katmandaki kablo yazısı
+ * ("NYY 3x25/16") ya da not ("kesit 3/4") devre sayılıp güzergâhı asıl etiketinden almaz. Verilmezse yalnız yazım biçimine bakılır.
  */
-export function labelKey(text) {
-  const s = String(text ?? '').trim(), head = s.split(/\s{2,}/)[0];
+export function labelKey(text, names = null) {
+  const s = String(text ?? '').trim();
+  if (names) {
+    let best = null;
+    for (const n of names) if (/\s/.test(n) && s.startsWith(`${n}/`) && n.length > (best?.length ?? 0) && /^\S/.test(s.slice(n.length + 1))) best = n;
+    if (best) return circuitKey(best, /^\S+/.exec(s.slice(best.length + 1))[0]);
+    const k = /^(\S+\/\S+)/.exec(s)?.[1] ?? null;
+    return k && /^\d+x\d/i.test(k) && !names.has(k.slice(0, k.lastIndexOf('/'))) ? null : k; // "3x25/16" kablo kesitidir
+  }
+  const head = s.split(/\s{2,}/)[0];
   if (head !== s && /\/\S+$/.test(head) && !head.startsWith('/')) return head;
   return (/^(\S+\/\S+)/.exec(s) || /^(\S.*?\/\S+)$/.exec(s))?.[1] ?? null;
 }
-/** Devre etiketleri: çok güzergâhlı taramada bir kez toplanır, circuitOfRoute'a verilir (yoksa her güzergâh bütün çizimi tarar) */
-export function routeLabels(doc) {
-  const out = [];
+/** Var olan pano adları: çizimdeki sembollerin PANO özniteliği + extra (projedeki panolar) */
+export function panelNames(doc, extra = []) {
+  const out = new Set(extra);
+  for (const id of doc.order) { const e = doc.items.get(id)?.e, p = e?.type === 'INSERT' ? getAttr(e, 'PANO') : null; if (p) out.add(p); }
+  return out;
+}
+/**
+ * Devre etiketleri: çok güzergâhlı taramada bir kez toplanır, circuitOfRoute'a verilir (yoksa her güzergâh bütün çizimi tarar).
+ * panels: projedeki pano adları (çizimdekiler kendiliğinden katılır)
+ */
+export function routeLabels(doc, panels = []) {
+  const out = [], names = panelNames(doc, panels);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'TEXT' || e.layer !== LINYE_LAYER) continue;
-    const key = labelKey(e.text), p = e.halign || e.valign ? e.endPoint : e.startPoint;
+    const key = labelKey(e.text, names), p = e.halign || e.valign ? e.endPoint : e.startPoint;
     if (!key || !p) continue;
     const [x, y] = ocsApply(ocsMatrix(e), [p.x, p.y]);
     out.push({ key, x, y, h: e.textHeight || 1 });
@@ -246,8 +265,8 @@ export function circuitOfRoute(doc, e, labels = null) {
 }
 
 /** Çizimdeki linye güzergâh uzunlukları (çizim birimi): 'PANO/DEVRE' → uzunluk */
-export function routeLengths(doc) {
-  const m = new Map(), labels = routeLabels(doc);
+export function routeLengths(doc, panels = []) {
+  const m = new Map(), labels = routeLabels(doc, panels);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (!e || e.type !== 'LWPOLYLINE') continue;
@@ -284,12 +303,13 @@ export const nestedText = (no, n) => t('{no}: {n} sembol blok ya da ilişkili di
  *   _gucEksik = P yazılır ve devre "denetlenemedi" sayılır (panel.js); P elle değiştirilince ya da eksik giderilince kalkar
  * - Güzergâhı olan devrelerde L = güzergâh × m/birim × (1 + pay%) + düşey pay (m)
  * - Cetvelde olmayan devre numaraları yeni satır olarak eklenir (kategoriye göre varsayılan kesit)
+ * panels: projedeki pano adları (güzergâh etiketinde boşluklu pano adı için).
  * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
  * @returns {{changes: string[], added: string[], stale: string[]}}
  */
-export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false } = {}) {
+export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [] } = {}) {
   const { circuits } = collectCircuits(doc);
-  const routes = routeLengths(doc), nested = nestedCircuits(doc);
+  const routes = routeLengths(doc, [pn.name, ...panels]), nested = nestedCircuits(doc);
   const changes = [], added = [];
   const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
   for (const c of circuits.values()) {

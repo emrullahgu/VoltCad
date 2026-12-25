@@ -250,6 +250,8 @@ export function buildNetGraph(doc, project = null, opt = {}) {
 
   // ---- çizim taraması
   const ents = sheetEntities(doc);
+  const names = new Set(topo.names);
+  for (const { e } of ents) { const p = e.type === 'INSERT' ? getAttr(e, 'PANO') : null; if (p) names.add(p); }
   const sheets = new Set();
   const routes = [], loads = [], panelSyms = [], labels = new Map();
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -257,7 +259,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
   for (const it of ents) {
     const e = it.e, r = { id: it.id, idx: it.idx, sheet: it.sheet, uid: e.uid };
     if (e.type === 'TEXT' && e.layer === LINYE_LAYER) {
-      const key = labelKey(e.text), p = e.halign || e.valign ? e.endPoint : e.startPoint;
+      const key = labelKey(e.text, names), p = e.halign || e.valign ? e.endPoint : e.startPoint;
       if (key && p) { const [px, py] = ocsApply(ocsMatrix(e), [p.x, p.y]); let a = labels.get(it.sheet); if (!a) labels.set(it.sheet, (a = [])); a.push({ key, x: px, y: py, h: +e.textHeight || 1 }); }
       continue;
     }
