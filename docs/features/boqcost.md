@@ -77,7 +77,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Sayım `src/count.js` `collectInstances` ile yapılır (Dalga 1 COUNT modeli).
   - MINSERT `sütun × satır` sayılır.
   - Anonim bloklar ve sayım tabloları sayılmaz.
-  - Pano penceresinden çizime yerleştirilen tek hat şemasının sigorta ve KAK sembolleri sayılmaz: bu cihazlar pano cetvelinden sayılır. METRAJ ve Maliyet sekmesi sayılmayan sembol adedini notta yazar (`src/diagsym.js`).
+  - Pano penceresinden çizime yerleştirilen tek hat şemasının sigorta ve KAK sembolleri sayılmaz: bu cihazlar pano cetvelinden sayılır. METRAJ ve Maliyet sekmesi sayılmayan sembol adedini notta yazar (`src/diagsym.js`). Aynı not maliyetin CSV, XLSX, PDF ve Word çıktısında da vardır.
   - Şema sembolü `_sema` işaretini taşır; işaret `.vcad` ve DXF'te saklanır, kopyalanan şemada da kalır. Şemadan tek başına plana kopyalanan sembol çizgiye bağlı olmadığından malzeme sayılır.
   - İşaretsiz eski çizimde şema katmanından (`E-TEK-HAT`), bağlı çizgilerden ve etiketin tam yerinden tanınır. Emin olunamayan sembol sayılır ve notla bildirilir.
   - Hiçbir panoda devre yoksa (ör. pano verisi olmayan DXF) şema sembolleri sayılır ve notla bildirilir: cihazlar başka satırda yoktur.

@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* Селективность основана на принятых, а не введённых данных выключателя; что нужно подтвердить, указано в подробностях линий.",
+  " — doğrulayın: {list}": " — подтвердите: {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "уставка Ii вышестоящего аппарата не введена, принято {I} А",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "уставка Ii нижестоящего аппарата не введена, принято {I} А",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "тепловая характеристика MCCB принята (нужна кривая изготовителя)",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "допуски электронного расцепителя приняты (нужны данные изготовителя)",
+  "Seçici olmayan çiftler": "Неселективные пары",
+  "Kısmen seçici çiftler": "Частично селективные пары",
+  "Seçiciliği değerlendirilemeyen çiftler": "Пары, селективность которых не удалось оценить",
+  "Tam seçici, ama kabuller doğrulanacak": "Полная селективность, но допущения нужно подтвердить"
+}

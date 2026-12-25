@@ -37,9 +37,9 @@ import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
 import { feedMissText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN } from '../ampacity.js';
-import { computeProject, RATINGS, mainDevice, mainDeviceLow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
+import { computeProject, RATINGS, mainDeviceSel, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
-import { isMccbRow, rowIi, rowDevice, rowDeviceLow, selectivity, levelText } from '../selectivity.js';
+import { isMccbRow, rowIi, rowDeviceSel, selectivity, levelText, levelTextOut } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { powerMismatchText, withLargerPower } from '../netgraph.js';
@@ -48,7 +48,7 @@ import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
 import { withSection, stripParallel } from '../cabletext.js';
-import { lowerFirst, t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { lowerFirst, t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 // Çevirmen seçimi: işlev içinde `const i18n = out ? I18N_OUT : I18N_UI` — çıkarıcı `i18n.t('…')` anahtarlarını toplar,
@@ -171,6 +171,11 @@ export function deviceOf(row, { catalog = null, In = null } = {}) {
   const mccb = isMccbRow({ ...row, InUsed: I }), Ii = rowIi({ ...row, InUsed: I }) ?? 10 * I;
   if (!mccb) return newTccDevice('MCB-60898', { id: `dim-mcb-${curve}${I}`, In: I, curve });
   return newTccDevice('TM-60947', { id: `dim-tm-${I}-${Ii}`, In: I, settings: { Ir: 1, Ii: Ii / I } });
+}
+/** Seçicilik için satır cihazı: kendi TCC / katalog kaydı yoksa pano cetvelinin cihazı (Ii girilmemişse kabul aralığıyla) */
+export function selDeviceOf(row, o = {}) {
+  const d = deviceOf(row, o), I = pos(o.In) ?? pos(row?.InUsed) ?? pos(row?.In);
+  return d?.id?.startsWith('dim-tm-') && !rowIi({ ...row, InUsed: I }) ? tccFromLegacy(rowDeviceSel({ ...row, InUsed: I })) : d;
 }
 /** tripModel (parametrik standart cihazlarda önbellekli) */
 export function modelOf(dev) {
@@ -755,10 +760,12 @@ function noSourceData(B) { return !!(B?.noSource || B?.mvOnly); }
 /** Baradaki en büyük kısa devre akımı: ağ hesabı (kaynak verisi varsa) ile pano değerinin büyüğü */
 const ikMaxOf = (B, r) => Math.max((noSourceData(B) ? null : pos(B?.Ik3max)) ?? 0, pos(r.Ik) ?? 0) || null;
 /** Pano cetvelinin yargısı (selectivity.js) daha temkinliyse o yazılır: aynı çift her pencerede aynı sonucu verir */
+const OUT = { out: true }; // cihaz etiketi belge dilinde
 const SEL_RANK = { yok: 0, 'kısmi?': 1, kısmi: 1, tam: 2 };
+const pairVerdict = (e) => ({ level: e.level, Is: e.Is, text: pairText(e), textOut: pairText(e, { out: true }), ...(e.confirm?.length ? { confirm: true } : {}) });
 function sameVerdict(e, up, down, Ikmax) {
   const s = e.level === 'bilinmiyor' ? null : selectivity(up, down, Ikmax);
-  return s && SEL_RANK[s.level] < SEL_RANK[e.level] ? { level: s.level === 'kısmi?' ? 'kısmi' : s.level, Is: s.Is, text: levelText(s) } : { level: e.level, Is: e.Is, text: pairText(e) };
+  return s && SEL_RANK[s.level] < SEL_RANK[e.level] ? { level: s.level === 'kısmi?' ? 'kısmi' : s.level, Is: s.Is, text: levelText(s), textOut: levelTextOut(s) } : pairVerdict(e);
 }
 /** Seçicilik özeti (TCC bantları, IEC 60898-1 / 60947-2 modelleri): ana şalter ↔ devre, üst çıkış ↔ tali ana şalter */
 export function selectivitySummary(list, res, sc, rows, opts = {}) {
@@ -768,17 +775,17 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
   for (const p of list) {
     const r = res.get(p.name);
     if (!r?.main) continue;
-    const upDev = tccFromLegacy(mainDeviceLow(p, r.main));
+    const upDev = tccFromLegacy(mainDeviceSel(p, r.main));
     const B = scBus.get(`P:${p.name}`);
     const Ikmax = ikMaxOf(B, r);
     for (const row of r.rows) {
       if (!row.InUsed) continue;
       const dr = rows.find((x) => x.pano === p.name && x.no === String(row.no));
-      const down = deviceOf({ ...row, In: dr?.In ?? row.InUsed }, { catalog: opts.catalog, In: dr?.In ?? row.InUsed });
+      const down = selDeviceOf({ ...row, In: dr?.In ?? row.InUsed }, { catalog: opts.catalog, In: dr?.In ?? row.InUsed });
       if (!down) continue;
       let e;
       try { e = evaluatePair(upDev, down, { Ikmax, n: 200 }); } catch { continue; }
-      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), down: `${row.no} ${deviceLabel(down)}`, no: String(row.no), Ikmax, ...(row.tcc || row.catalogId ? { level: e.level, Is: e.Is, text: pairText(e) } : sameVerdict(e, mainDeviceLow(p, r.main), rowDevice({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }), Ikmax)) });
+      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), upOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev, OUT) }), down: `${row.no} ${deviceLabel(down)}`, downOut: `${row.no} ${deviceLabel(down, OUT)}`, no: String(row.no), Ikmax, ...(row.tcc || row.catalogId ? pairVerdict(e) : sameVerdict(e, mainDeviceSel(p, r.main), rowDeviceSel({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }), Ikmax)) });
     }
     // tali pano ana şalteri ↔ üst panodaki çıkış
     const par = p.parent && byName.get(p.parent);
@@ -786,15 +793,22 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
       const rp = res.get(par.name);
       const v = rp?.rows.find((x) => x.virtual && x.no === '→' + p.name);
       if (v?.InUsed) {
-        const up = deviceOf(isMccbRow(v) && !rowIi(v) ? { ...v, Ii: rowDeviceLow(v, 'C').Ii } : v, { catalog: opts.catalog, In: v.InUsed });
-        const down = tccFromLegacy(mainDevice(p, r.main));
+        const up = selDeviceOf(v, { catalog: opts.catalog, In: v.InUsed });
+        const down = tccFromLegacy(mainDeviceSel(p, r.main));
         const Bp = scBus.get(`P:${p.name}`);
         const Ikc = ikMaxOf(Bp, r);
-        try { const e = evaluatePair(up, down, { Ikmax: Ikc, n: 200 }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), no: '→' + p.name, Ikmax: Ikc, ...(v.tcc || v.catalogId ? { level: e.level, Is: e.Is, text: pairText(e) } : sameVerdict(e, rowDeviceLow(v, 'C'), mainDevice(p, r.main), Ikc)) }); } catch { /* yok say */ }
+        try { const e = evaluatePair(up, down, { Ikmax: Ikc, n: 200 }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), upOut: tOut('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up, OUT) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), downOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down, OUT) }), no: '→' + p.name, Ikmax: Ikc, ...(v.tcc || v.catalogId ? pairVerdict(e) : sameVerdict(e, rowDeviceSel(v, 'C'), mainDeviceSel(p, r.main), Ikc)) }); } catch { /* yok say */ }
       }
     }
   }
   return out;
+}
+
+/** Seçici olmayan / kısmen seçici / değerlendirilemeyen ve kabulle "tam" çiftlerin adları: [{label, list}] (özet satırları). out: belge dili */
+export function selectivityNames(pairs, { out = false } = {}) {
+  const T = out ? tOut : t;
+  const L = [['yok', T(N_('Seçici olmayan çiftler'))], ['kısmi', T(N_('Kısmen seçici çiftler'))], ['bilinmiyor', T(N_('Seçiciliği değerlendirilemeyen çiftler'))], ['tam', T(N_('Tam seçici, ama kabuller doğrulanacak'))]];
+  return L.map(([l, label]) => ({ level: l, label, list: (pairs || []).filter((p) => p.level === l && (l !== 'tam' || p.confirm)).map((p) => (out ? `${p.upOut ?? p.up} → ${p.downOut ?? p.down}` : `${p.up} → ${p.down}`)) })).filter((x) => x.list.length);
 }
 
 /**

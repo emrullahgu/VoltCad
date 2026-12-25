@@ -99,6 +99,7 @@ export function normalizeTccDevice(raw) {
       tolT: pm.tolT && typeof pm.tolT === 'object' ? { ...pm.tolT } : {},
       t6: Array.isArray(pm.t6) && pm.t6.length === 2 ? pm.t6.map(Number) : null,
       steps: pm.steps && typeof pm.steps === 'object' ? { ...pm.steps } : {},
+      ...(Array.isArray(pm.assumedIi) && pm.assumedIi.length === 2 && pm.assumedIi.every((v) => +v > 0) ? { assumedIi: pm.assumedIi.map(Number) } : {}),
     },
     curves: { min: pts(cv.min), max: pts(cv.max), unit: cv.unit === 'xIn' ? 'xIn' : 'A' },
     letThrough: { i2t: pts(lt.i2t), i2tPre: pts(lt.i2tPre), ipeak: pts(lt.ipeak) },
@@ -112,7 +113,7 @@ export function toOpenJson(dev) {
   return {
     schema: TCC_SCHEMA,
     device: { catalogId: d.device.catalogId, type: d.device.type, In: d.device.In, curve: d.parametric.model === 'MCB-60898' ? d.device.curve : undefined, fuseClass: d.parametric.model === 'FUSE' ? d.device.fuseClass : undefined, settings: d.device.settings },
-    parametric: { model: d.parametric.model, tol: d.parametric.tol, tolT: d.parametric.tolT, ...(d.parametric.t6 ? { t6: d.parametric.t6 } : {}), ...(Object.keys(d.parametric.steps).length ? { steps: d.parametric.steps } : {}) },
+    parametric: { model: d.parametric.model, tol: d.parametric.tol, tolT: d.parametric.tolT, ...(d.parametric.t6 ? { t6: d.parametric.t6 } : {}), ...(Object.keys(d.parametric.steps).length ? { steps: d.parametric.steps } : {}), ...(d.parametric.assumedIi ? { assumedIi: d.parametric.assumedIi } : {}) },
     curves: d.curves,
     letThrough: d.letThrough,
     source: d.source,
@@ -156,6 +157,9 @@ export function validateTccDevice(d) {
   }
   return { errors, warnings };
 }
+
+/** Girilmemiş (kabul edilen) Ii aralığı [en az, en çok] ×In; kullanıcı Ii'yi değiştirdiyse null */
+export const assumedIi = (d) => { const a = d?.parametric?.assumedIi; return a && Math.abs(a[1] - d.device.settings.Ii) < 1e-9 ? a : null; };
 
 const tolOf = (d, key, def) => { const v = d.parametric.tol?.[key]; return Array.isArray(v) && v.length === 2 ? v.map(Number) : def; };
 const tolTOf = (d, key, def) => { const v = d.parametric.tolT?.[key]; return Array.isArray(v) && v.length === 2 ? v.map(Number) : def; };
@@ -225,7 +229,9 @@ function mcbModel(d) {
   const fHi = curveFn([[c.It * In, c.t], [c.I255 * In, In > 32 ? c.t255maxGt32 : c.t255maxLe32], [m2 * In, tMag]], { beyond: 'inf' });
   return {
     basis: t('IEC 60898-1 madde 8.6.1 noktaları ({curve}: {m1}…{m2}·In)', { curve: d.device.curve, m1, m2 }),
-    tmin: (I) => (I >= m1 * In ? tMin : I > c.Int * In ? fLo(I) : Infinity),
+    std: { magLo: m1 * In, magHi: m2 * In },
+    // alt sınırın kendisinde cihaz açmaz (IEC 60898-1 Tablo 7; kompakt şalterde IEC 60947-2 8.3.3.1.2): açma onun üstünde başlar
+    tmin: (I) => (I > m1 * In * (1 + 1e-9) ? tMin : I > c.Int * In ? fLo(I) : Infinity),
     tmax: (I) => (I >= m2 * In ? tMax : I >= c.It * In ? fHi(I) : Infinity),
     pickLo: c.Int * In, pickHi: c.It * In, breaks: [m1 * In, m2 * In], handles: [],
     marks: [{ I: c.Int * In, t: c.t, label: '1,13·In' }, { I: c.It * In, t: c.t, label: '1,45·In' }],
@@ -240,10 +246,11 @@ function tmModel(d) {
   const tolI = tolOf(d, 'I', P.tm.tol.I);
   const th = (Ip, t6) => { const f = curveFn([[Ip, Tc], [6 * IrA, t6]], { beyond: 'inf' }); return (I) => (I < Ip * (1 + 1e-12) ? Infinity : I <= 6 * IrA ? f(I) : t6 * (6 * IrA / I) ** 2); };
   const thLo = th(c.Int * IrA, t6lo), thHi = th(c.It * IrA, t6hi);
-  const iLo = IiA * (1 + tolI[0]), iHi = IiA * (1 + tolI[1]);
+  const as = assumedIi(d), iLo = (as ? as[0] * In : IiA) * (1 + tolI[0]), iHi = IiA * (1 + tolI[1]);
   return {
     basis: t('IEC 60947-2 geleneksel akımlar (1,05 / 1,30·Ir, {hours} sa) + Ii ±%{tol}; ısıl bölge biçimi proje kabulü (6·Ir\'de {t6lo}…{t6hi} s)', { hours: Tc / 3600, tol: Math.round(tolI[1] * 100), t6lo, t6hi }),
-    tmin: (I) => (I >= iLo ? Math.min(P.tm.tInstMin, thLo(I)) : thLo(I)),
+    std: { magLo: iLo, magHi: iHi },
+    tmin: (I) => (I > iLo * (1 + 1e-9) ? Math.min(P.tm.tInstMin, thLo(I)) : thLo(I)),
     tmax: (I) => (I >= iHi ? P.tm.tInstMax : thHi(I)),
     pickLo: c.Int * IrA, pickHi: c.It * IrA, breaks: [iLo, iHi],
     handles: [{ param: 'Ir', I: 6 * IrA, t: Math.sqrt(t6lo * t6hi), axis: 'I', scale: 1 / (6 * In) }, { param: 'Ii', I: IiA, t: 0.05, axis: 'I', scale: 1 / In }],
@@ -306,7 +313,7 @@ export function deviceLabel(d, { out = false } = {}) {
   const m = d.parametric?.model, In = d.device?.In, s = d.device?.settings || {};
   const f = (v) => (v == null ? T('kapalı') : String(+(+v).toFixed(3)).replace('.', ds));
   if (m === 'MCB-60898') return `${d.device.curve}${In} (IEC 60898-1)`;
-  if (m === 'TM-60947') return `TM In ${In} A, Ir ${f(s.Ir)}, Ii ${f(s.Ii)}`;
+  if (m === 'TM-60947') { const a = assumedIi(d); return `TM In ${In} A, Ir ${f(s.Ir)}, Ii ${a && a[0] !== a[1] ? `${f(a[0])}…` : ''}${f(s.Ii)}${a ? ` ${T('(kabul)')}` : ''}`; }
   if (m === 'ETU-LSIG') return `ETU In ${In} A — L ${f(s.Ir)}/${f(s.tr)} s, S ${f(s.Isd)}/${f(s.tsd)} s${s.i2tS ? ' I²t' : ''}, I ${f(s.Ii)}${s.Ig != null ? `, G ${f(s.Ig)}/${f(s.tg)} s` : ''}`;
   if (m === 'FUSE') return `${d.device.fuseClass} ${In} A`;
   return In ? T('Eğri {In} A', { In }) : (out ? tcOut : tc)('açma', 'Eğri');
@@ -332,6 +339,7 @@ export function deviceBand(dev, o = {}) {
 /** Ayarı uygular (adımlara oturtmaz); bilinmeyen anahtar yok sayılır. Kopya döndürmez, cihazı değiştirir. */
 export function applySetting(dev, key, value) {
   if (!(key in SETTING_LABEL)) return dev;
+  if (key === 'Ii') delete dev.parametric.assumedIi; // girilen ayar artık kabul değildir
   dev.device.settings[key] = key === 'i2tS' || key === 'i2tG' ? !!value : value == null || value === '' ? null : +value;
   return dev;
 }
@@ -375,6 +383,7 @@ export function tccFromCatalog(rec, In = null) {
     d.parametric.steps = steps;
   } else if (rec.kind === 'MCCB' || rec.kind === 'ACB' || tk === 'TM') {
     d = newTccDevice('TM-60947', { ...base, settings: { Ir: pick(p.Ir, 'max') ?? 1, Ii: num(p.Ii_x, null) ?? pick(p.Ii, 'max') ?? 10 } });
+    if (num(p.Ii_x, null) == null && pick(p.Ii, 'max') == null) d.parametric.assumedIi = [10, 10];
     if (Array.isArray(p.Ir) && p.Ir.length > 2) d.parametric.steps.Ir = p.Ir.map(Number);
   } else if (rec.kind === 'MCB' || rec.kind === 'RCBO' || tk === 'MCB') {
     d = newTccDevice('MCB-60898', { ...base, curve: p.curve || 'C' });
@@ -386,13 +395,17 @@ export function tccFromCatalog(rec, In = null) {
   return normalizeTccDevice(d);
 }
 
-/** Eski seçicilik biçimi ({kind:'MCB', curve, In} | {kind:'MCCB', In, Ii}) ya da TCC kaydı → TCC kaydı */
+/** Eski seçicilik biçimi ({kind:'MCB', curve, In} | {kind:'MCCB', In, Ii, IiLo?}) ya da TCC kaydı → TCC kaydı. IiLo: Ii girilmemiş, IiLo…Ii kabul edilmiş */
 export function tccFromLegacy(x) {
   if (!x) return null;
   if (x.schema === TCC_SCHEMA || x.parametric) return normalizeTccDevice(x);
   const k = String(x.kind || '').toUpperCase();
   if (k === 'MCB') return newTccDevice('MCB-60898', { In: x.In, curve: x.curve || 'C', catalogId: x.catalogId });
-  if (k === 'MCCB') return newTccDevice('TM-60947', { In: x.In, catalogId: x.catalogId, settings: { Ir: x.Ir ? x.Ir / x.In : 1, Ii: (+x.Ii || 10 * x.In) / x.In } });
+  if (k === 'MCCB') {
+    const d = newTccDevice('TM-60947', { In: x.In, catalogId: x.catalogId, settings: { Ir: x.Ir ? x.Ir / x.In : 1, Ii: (+x.Ii || 10 * x.In) / x.In } });
+    if (+x.IiLo > 0) d.parametric.assumedIi = [x.IiLo / x.In, d.device.settings.Ii];
+    return d;
+  }
   if (k === 'ETU') return newTccDevice('ETU-LSIG', { In: x.In, catalogId: x.catalogId, settings: x.settings || {} });
   if (k === 'FUSE') return newTccDevice('FUSE', { In: x.In, catalogId: x.catalogId, curves: x.curves, fuseClass: x.fuseClass });
   return null;

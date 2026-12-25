@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* Selectivity rests on assumed breaker data that was not entered; what to confirm is listed in the circuit details.",
+  " — doğrulayın: {list}": " — confirm: {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "Ii setting of the upstream device not entered, {I} A assumed",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "Ii setting of the downstream device not entered, {I} A assumed",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "thermal curve of the MCCB is assumed (manufacturer curve)",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "tolerances of the electronic trip unit are assumed (manufacturer data)",
+  "Seçici olmayan çiftler": "Non-selective pairs",
+  "Kısmen seçici çiftler": "Partially selective pairs",
+  "Seçiciliği değerlendirilemeyen çiftler": "Pairs whose selectivity could not be assessed",
+  "Tam seçici, ama kabuller doğrulanacak": "Fully selective, but assumptions must be confirmed"
+}

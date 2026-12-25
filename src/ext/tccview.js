@@ -13,8 +13,8 @@ import { applySuggestion, pairText } from '../tcc/coord.js';
 import { tccChartSvg, chartMapping, dragValues, tccPdf, tccEntities, colorOf } from '../tcc/chart.js';
 import { DEFAULT_STUDY, normalizeStudy, exampleStudy, runStudy, newOverlay } from '../tcc/study.js';
 import { drawChartPdf, PALETTE } from '../mvprot.js';
-import { computeProject, mainDevice } from '../panel.js';
-import { isMccbRow, rowDevice, rowDeviceText } from '../selectivity.js';
+import { computeProject, mainDeviceSel } from '../panel.js';
+import { isMccbRow, rowDeviceSel, rowDeviceText } from '../selectivity.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
@@ -231,7 +231,7 @@ function panelPicker(st, onChange) {
   const takeMain = () => {
     const pn = list.find((p) => p.name === pSel.value);
     if (!pn || !res?.main) { H.toast(t('Ana şalter akımı hesaplanamadı'), true); return; }
-    const d = tccFromLegacy(mainDevice(pn, res.main));
+    const d = tccFromLegacy(mainDeviceSel(pn, res.main));
     d.name = tOut('{name} ana şalter', { name: pn.name });
     st.devices.push(d); onChange(true);
   };
@@ -239,7 +239,7 @@ function panelPicker(st, onChange) {
     const rows = (res?.rows || []).filter((r) => r.InUsed && !r.virtual);
     const r = rows[+rSel.value];
     if (!r) return;
-    const d = isMccbRow(r) ? tccFromLegacy(rowDevice(r)) : newTccDevice('MCB-60898', { In: r.InUsed, curve: r.curve || 'B' });
+    const d = isMccbRow(r) ? tccFromLegacy(rowDeviceSel(r)) : newTccDevice('MCB-60898', { In: r.InUsed, curve: r.curve || 'B' });
     d.name = `${pSel.value} / ${r.no} ${rowDeviceText(r)}`;
     st.devices.push(d); onChange(true);
   };

@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* La selettività si basa su dati dell’interruttore assunti e non inseriti; ciò che va confermato è riportato nei dettagli dei circuiti.",
+  " — doğrulayın: {list}": " — da confermare: {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "regolazione Ii del dispositivo a monte non inserita, assunti {I} A",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "regolazione Ii del dispositivo a valle non inserita, assunti {I} A",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "curva termica dell’MCCB assunta (curva del produttore)",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "tolleranze dello sganciatore elettronico assunte (dati del produttore)",
+  "Seçici olmayan çiftler": "Coppie non selettive",
+  "Kısmen seçici çiftler": "Coppie parzialmente selettive",
+  "Seçiciliği değerlendirilemeyen çiftler": "Coppie la cui selettività non è valutabile",
+  "Tam seçici, ama kabuller doğrulanacak": "Selettività totale, ma ipotesi da confermare"
+}

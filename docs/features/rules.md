@@ -213,7 +213,7 @@ Kullanılan formüller (ayrıntı `src/panel.js`, `src/ampacity.js`):
 - **Ib ≤ In ≤ Iz′:** Iz′ = Iz · kθ · kg (· kρ gömülüde). MCB ve kompakt şalterde I2 ≤ 1,45·In olduğundan I2 ≤ 1,45·Iz koşulu da sağlanmış olur.
 - **Otomatik kesme (TN):**
   - Zs = Ze + √(R² + X²); R = c·L/(k·n·S) + c·L/(k·n·S_PE), X = 2·x′·L/n; c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C).
-  - Ia = 5/10/20·In (B/C/D eğrisi, IEC 60898-1). 125 A üstünde ve tipi MCCB seçilen besleme satırında cihaz kompakt şalterdir (IEC 60947-2): Ia = 1,2·Ii; Ii girilmemişse 10·In kabul edilir ve satırda belirtilir.
+  - Ia = 5/10/20·In (B/C/D eğrisi, IEC 60898-1); K ve Z eğrisinde tipik üretici üst sınırı 14/3·In. 125 A üstünde ve tipi MCCB seçilen besleme satırında cihaz kompakt şalterdir (IEC 60947-2): Ia = 1,2·Ii; Ii girilmemişse 10·In kabul edilir ve satırda belirtilir.
   - Koşul: Zs·Ia ≤ U0.
 - **Seçicilik:** alt cihazın ani açma üst sınırı, üst cihazın ani açma alt sınırından küçük olmalıdır. Kesin karar için üretici seçicilik tablosu gerekir; bulgu bu nedenle `info` düzeyindedir.
 

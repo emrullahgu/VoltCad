@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* 선택차단 결과는 입력되지 않은 차단기 데이터의 가정에 근거합니다. 확인할 항목은 회로 상세에 있습니다.",
+  " — doğrulayın: {list}": " — 확인 필요: {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "상위 기기의 Ii 설정이 입력되지 않아 {I} A로 가정",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "하위 기기의 Ii 설정이 입력되지 않아 {I} A로 가정",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "MCCB 열동 곡선은 가정값(제조사 곡선)",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "전자식 트립 장치의 허용오차는 가정값(제조사 자료)",
+  "Seçici olmayan çiftler": "선택차단이 되지 않는 쌍",
+  "Kısmen seçici çiftler": "부분 선택차단 쌍",
+  "Seçiciliği değerlendirilemeyen çiftler": "선택차단을 평가할 수 없는 쌍",
+  "Tam seçici, ama kabuller doğrulanacak": "완전 선택차단이나 가정 확인 필요"
+}

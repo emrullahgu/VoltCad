@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* Selektywność opiera się na przyjętych, niewprowadzonych danych wyłącznika; co należy potwierdzić, podano w szczegółach obwodów.",
+  " — doğrulayın: {list}": " — do potwierdzenia: {list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "nie wprowadzono nastawy Ii aparatu nadrzędnego, przyjęto {I} A",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "nie wprowadzono nastawy Ii aparatu podrzędnego, przyjęto {I} A",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "przyjęta charakterystyka cieplna MCCB (charakterystyka producenta)",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "przyjęte tolerancje wyzwalacza elektronicznego (dane producenta)",
+  "Seçici olmayan çiftler": "Pary nieselektywne",
+  "Kısmen seçici çiftler": "Pary częściowo selektywne",
+  "Seçiciliği değerlendirilemeyen çiftler": "Pary, których selektywności nie można ocenić",
+  "Tam seçici, ama kabuller doğrulanacak": "Selektywność całkowita, ale założenia wymagają potwierdzenia"
+}

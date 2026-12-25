@@ -1,0 +1,12 @@
+{
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* 选择性基于未输入的断路器数据的假定；需要确认的内容见回路详情。",
+  " — doğrulayın: {list}": " — 请确认：{list}",
+  "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "上级设备的 Ii 整定值未输入，假定为 {I} A",
+  "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "下级设备的 Ii 整定值未输入，假定为 {I} A",
+  "kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)": "MCCB 热脱扣曲线为假定（制造商曲线）",
+  "elektronik açma biriminin toleransları kabul (üretici beyanı)": "电子脱扣器的公差为假定（制造商数据）",
+  "Seçici olmayan çiftler": "无选择性的组合",
+  "Kısmen seçici çiftler": "部分选择性的组合",
+  "Seçiciliği değerlendirilemeyen çiftler": "无法评估选择性的组合",
+  "Tam seçici, ama kabuller doğrulanacak": "完全选择性，但需确认假定"
+}
