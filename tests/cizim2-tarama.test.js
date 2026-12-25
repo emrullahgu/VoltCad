@@ -57,7 +57,24 @@ test('HATCHSETBOUNDARY: birden çok tarama seçiliyse sınır sorulmadan uyarır
   const X = () => c.all('HATCH').map((e) => (box(e)[0] + box(e)[2]) / 2);
   X().forEach((x, i) => near(x, [0, 20][i], 1e-3));
   for (const id of c.doc.order) if (c.doc.items.get(id).e.type === 'HATCH') c.ed.sel.add(id);
-  c.go('HATCHSETBOUNDARY'); assert.match(c.msg, /tek/i);
-  c.go([23, 0]); // şimdi hangi taramanın değişeceği tıklanır… (çember/tarama)
-  c.ed.cancel(true); X().forEach((x, i) => near(x, [0, 20][i], 1e-3));
+  c.go('HATCHSETBOUNDARY'); assert.match(c.msg, /tek taramanın/i);
+  const hid = c.doc.order.filter((id) => c.doc.items.get(id).e.type === 'HATCH')[1];
+  c.ed.hitTest = ((f) => (x, y, tol, ok) => (Math.hypot(x - 20, y) < 1 ? hid : f.call(c.ed, x, y, tol, ok)))(c.ed.hitTest);
+  c.go([20, 0], [43, 0], ''); // değişecek tarama tıklanır, sonra yeni sınır
+  X().forEach((x, i) => near(x, [0, 40][i], 1e-3));
+});
+
+test('HATCHSETBOUNDARY: aynı sınır hem nesne hem iç nokta olarak verilirse alan bir kez alınır', () => {
+  const c = cizim(); c.go('C', '0,0', '3', 'REC', '100,0', '200,100', '-HATCH', '_Properties', '_Solid', '0,0', '');
+  c.ed.sel.clear(); c.ed.sel.add(c.doc.order.find((id) => c.doc.items.get(id).e.type === 'HATCH'));
+  c.go('HATCHSETBOUNDARY', [200, 40], [150, 50], ''); near(area(c.last('HATCH')), 1e4);
+});
+
+test('yay yolunda tek yana hizalı şerit aynadan sonra yine yayın iç yanındadır', () => {
+  const c = cizim(); c.doc.addEntities('a', [{ type: 'ARC', layer: '0', center: { x: 0, y: 0, z: 0 }, radius: 10, startAngle: 0, endAngle: Math.PI / 2 }]);
+  const src = c.last('ARC'), S = { ...currentHatchSettings(), kind: 'solid', assoc: true };
+  c.doc.addEntities('h', [{ layer: '0', ...fieldsFor(S, stripPaths(src, 2, 'L')), _hassoc: { v: 1, p: src.uid, w: 2, j: 'L' } }]);
+  const A = Math.PI * (100 - 64) / 4; near(area(c.last('HATCH')), A, 0.05);
+  c.go('MIRROR', 'ALL', '', '0,0', '0,1', '_Yes');
+  near(area(c.last('HATCH')), A, 0.05); assert.ok(box(c.last('HATCH'))[0] >= -10.001);
 });
