@@ -833,7 +833,7 @@ function printDrawing() {
   if (!doc.items.size) { toast(nothingToPlot(), true); return; }
   const c = renderImage(renderer, { maxPx: 5000, darkBg: false });
   if (desktop?.printImage) {
-    desktop.printImage(c.toDataURL('image/png'), baseName()).then((r) => toast(r?.canceled ? t('Yazdırma iptal edildi') : t('Yazıcıya gönderildi')), (err) => toast(t('Yazdırma başarısız: {msg}', { msg: err?.message || err }), true));
+    desktop.printImage(c.toDataURL('image/png'), baseName(), c.width >= c.height).then((r) => toast(r?.busy ? t('Önceki yazdırma bitmedi: açık yazdırma penceresini kapatıp yeniden deneyin') : r?.canceled ? t('Yazdırma iptal edildi') : t('Yazıcıya gönderildi'), !!r?.busy), (err) => toast(t('Yazdırma başarısız: {msg}', { msg: err?.message || err }), true));
     return;
   }
   if (!printCanvas(c, baseName())) toast(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);

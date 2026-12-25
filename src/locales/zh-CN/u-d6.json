@@ -1,5 +1,6 @@
 {
   "Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}": "未输入塑壳断路器的 Ii，按 10·In 假定：{list}",
   "Kompakt şalterin Ii ayarı girilmedi: 10·In = {ii} A kabul edildi": "未输入塑壳断路器的 Ii 整定值：按 10·In = {ii} A 假定",
-  "Panodaki Ze değerini ölçümle doğrulayın ya da alanı boşaltın (ağdan hesaplanır)": "请通过测量核实配电箱的 Ze，或清空该字段（将由网络计算）"
+  "Panodaki Ze değerini ölçümle doğrulayın ya da alanı boşaltın (ağdan hesaplanır)": "请通过测量核实配电箱的 Ze，或清空该字段（将由网络计算）",
+  "Önceki yazdırma bitmedi: açık yazdırma penceresini kapatıp yeniden deneyin": "上一次打印尚未完成：请关闭已打开的打印窗口后重试"
 }

@@ -1,5 +1,6 @@
 {
   "Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}": "Ii non saisi pour le disjoncteur à boîtier moulé, 10·In supposé : {list}",
   "Kompakt şalterin Ii ayarı girilmedi: 10·In = {ii} A kabul edildi": "Réglage Ii du disjoncteur à boîtier moulé non saisi : 10·In = {ii} A supposé",
-  "Panodaki Ze değerini ölçümle doğrulayın ya da alanı boşaltın (ağdan hesaplanır)": "Vérifiez le Ze du tableau par une mesure ou videz le champ (il est alors calculé à partir du réseau)"
+  "Panodaki Ze değerini ölçümle doğrulayın ya da alanı boşaltın (ağdan hesaplanır)": "Vérifiez le Ze du tableau par une mesure ou videz le champ (il est alors calculé à partir du réseau)",
+  "Önceki yazdırma bitmedi: açık yazdırma penceresini kapatıp yeniden deneyin": "L'impression précédente n'est pas terminée : fermez la fenêtre d'impression ouverte et réessayez"
 }

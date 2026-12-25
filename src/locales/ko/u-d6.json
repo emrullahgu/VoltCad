@@ -1,5 +1,6 @@
 {
   "Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}": "배선용 차단기의 Ii 미입력, 10·In으로 가정: {list}",
   "Kompakt şalterin Ii ayarı girilmedi: 10·In = {ii} A kabul edildi": "배선용 차단기의 Ii 설정 미입력: 10·In = {ii} A로 가정",
-  "Panodaki Ze değerini ölçümle doğrulayın ya da alanı boşaltın (ağdan hesaplanır)": "분전반 Ze를 측정으로 확인하거나 칸을 비우십시오(계통에서 계산됨)"
+  "Panodaki Ze değerini ölçümle doğrulayın ya da alanı boşaltın (ağdan hesaplanır)": "분전반 Ze를 측정으로 확인하거나 칸을 비우십시오(계통에서 계산됨)",
+  "Önceki yazdırma bitmedi: açık yazdırma penceresini kapatıp yeniden deneyin": "이전 인쇄가 끝나지 않았습니다. 열려 있는 인쇄 창을 닫고 다시 시도하십시오"
 }

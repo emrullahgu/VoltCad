@@ -564,11 +564,14 @@ ipcMain.on('i18n:set', (_e, code) => { i18n.setLang(code); });
 
 ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); asking = false; state = { ...state, ...s }; if (win && s.title) win.setTitle(s.title); if (PLATFORM === 'darwin' && win && s.dirty !== undefined) win.setDocumentEdited?.(s.dirty); });
 
+let printing = false; // aynı anda tek hızlı yazdırma: açık yazdırma penceresinin arkasında ikinci gizli iş kalmasın
 ipcMain.handle('print-image', async (_e, req) => {
   const pl = sec.printPayload(req); // Y-2: yalnız data:image/(png|jpeg|webp);base64, boyut sınırlı
   if (!pl) throw new Error(t('Yazdırma verisi geçersiz'));
   // Geçici dosyadan yüklenir: Chromium 2 MB'tan uzun data: adresini açmaz (büyük çizimin görüntüsü basılmıyordu)
-  return printHtmlFile({ BrowserWindow, fs, os: require('node:os'), lock: sec.lockWebContents }, sec.printHtml(pl), { printBackground: true });
+  if (printing) return { ok: false, busy: true };
+  printing = true;
+  try { return await printHtmlFile({ BrowserWindow, fs, os: require('node:os'), lock: sec.lockWebContents }, sec.printHtml(pl), { printBackground: true, landscape: pl.landscape !== false }); } finally { printing = false; }
 });
 
 // ---------- Dosya kilidi / dış değişiklik IPC ----------

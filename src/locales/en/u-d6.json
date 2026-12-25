@@ -1,5 +1,6 @@
 {
   "Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}": "Ii not entered for the moulded-case breaker, 10·In assumed: {list}",
   "Kompakt şalterin Ii ayarı girilmedi: 10·In = {ii} A kabul edildi": "Ii setting of the moulded-case breaker not entered: 10·In = {ii} A assumed",
-  "Panodaki Ze değerini ölçümle doğrulayın ya da alanı boşaltın (ağdan hesaplanır)": "Verify the panel Ze by measurement or clear the field (it is then calculated from the network)"
+  "Panodaki Ze değerini ölçümle doğrulayın ya da alanı boşaltın (ağdan hesaplanır)": "Verify the panel Ze by measurement or clear the field (it is then calculated from the network)",
+  "Önceki yazdırma bitmedi: açık yazdırma penceresini kapatıp yeniden deneyin": "The previous print job has not finished: close the open print window and try again"
 }

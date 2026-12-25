@@ -91,6 +91,7 @@ async function printHtmlFile({ BrowserWindow, fs, os, lock = () => {} }, html, o
     try { lock(pw.webContents); } catch { /* yok */ }
     await pw.loadFile(file);
     return await new Promise((resolve, reject) => {
+      pw.once?.('closed', () => resolve({ ok: false, canceled: true })); // pencere yanıtsız kapandıysa iş asılı kalmaz
       pw.webContents.print(options, (ok, reason) => {
         if (ok) resolve({ ok: true });
         else if (/cancel/i.test(String(reason || ''))) resolve({ ok: false, canceled: true });
