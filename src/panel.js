@@ -502,6 +502,18 @@ export function feederPhases(res) {
   return base;
 }
 
+/** Panonun tali panolarının faz yükü; proje hesaplanamıyorsa (yinelenen ad, döngü) boş */
+export const childPhases = (project, pn) => { try { return feederPhases(computeProject(project.list, project.source || null).get(pn.name)); } catch { return {}; } };
+/** Yeni tek fazlı devrenin fazını seçen işlev (syncPanel autoPhase): tali pano yükü ve motorun elektriksel gücüyle en az yüklü faz; AUTODEVRE ile aynı kural */
+export const phasePicker = (project, pn) => {
+  const base = childPhases(project, pn);
+  return (p = pn) => {
+    const s = { L1: +base.L1 || 0, L2: +base.L2 || 0, L3: +base.L3 || 0 };
+    for (const c of p.circuits) if (s[c.phase] != null) s[c.phase] += Math.max(electricalP(c).Pel, 1e-6); // gücü yazılmamış satır da yer tutar
+    return Object.keys(s).sort((a, b) => s[a] - s[b])[0];
+  };
+};
+
 /**
  * Tek fazlı devreleri en az yüklü faza dağıtır (büyükten küçüğe). Dengesizlik azalmıyorsa hiçbir devrenin fazı değişmez.
  * @param {{L1, L2, L3}} base devre satırı olmayan yükler (tali panolar), kW

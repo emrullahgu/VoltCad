@@ -12,7 +12,8 @@ import { selectTransformer } from './net/sources.js';
 import TR_PROFILE from '../data/demand/tr-ic-tesisler.json' with { type: 'json' };
 import GENERIC_PROFILE from '../data/demand/genel-sabit.json' with { type: 'json' };
 import SAMPLE_PROFILE from '../data/demand/ornek-kullanici.json' with { type: 'json' };
-import { t, tOut, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { posOf } from './verdict.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
 export const PROFILE_FORMAT = 'voltcad-demand-profile';
@@ -295,7 +296,7 @@ export function panelDemand(pn, rows, profile, opts = {}) {
     Pk += a.P; Pd += a.Pd; Qd += a.Qd; Sd += a.Sd;
   }
   const useKs = opts.useKs ?? !!profile?.useKs;
-  const ks = useKs ? (num(pn?.ks, 1) > 0 ? +pn.ks : 1) : 1;
+  const ks = useKs ? posOf(pn?.ks) ?? 1 : 1; // boş ks 0 değil 1'dir (panel.js ile aynı, güvenli taraf)
   const Pt = Pd * ks, St = Sd * ks, Qt = Qd * ks;
   return {
     profileId: profile?.id ?? null, profileName: profile?.name ?? '', verify: profile?.verify !== false, useKs, ks,
@@ -377,32 +378,42 @@ export function loadSummary(list, resMap, opts = {}) {
   const walk = (p) => { if (seen.has(p.name)) return; seen.add(p.name); order.push(p); for (const c of kids(p)) walk(c); };
   for (const r of roots) walk(r);
   for (const p of L) walk(p);
+  const incomplete = [];
   const panels = order.map((p) => {
     const r = resMap?.get?.(p.name) || null;
-    const cos = num(r?.cos, 1) > 0 ? +r.cos : 1;
+    const cos = posOf(r?.cos) ?? 1;
+    const own = (r?.rows || []).filter((x) => !x.virtual).map((x) => String(x.no));
+    for (const no of r?.incomplete || []) if (own.includes(no)) incomplete.push(`${p.name}/${no}`); // tali panonun eksiği kendi satırında yazılır
     const Pt = num(r?.Pt, 0) || 0;
     const S = Pt / cos;
     return {
-      name: p.name, parent: p.parent || '', depth: depthOf(p), U: num(p.U, 400) || 400,
-      installedOwn: ownInst.get(p.name) || 0, installed: subtree(p), Pk: num(r?.Pk, 0) || 0, Pt, S, cos, I: num(r?.It, 0) || 0,
-      k: r?.demand ? r.demand.k : (num(p.ks, 1) > 0 ? +p.ks : 1), method: r?.demand ? 'profil' : 'ks',
+      name: p.name, parent: p.parent || '', depth: depthOf(p), U: posOf(p.U),
+      installedOwn: ownInst.get(p.name) || 0, installed: subtree(p), Pk: num(r?.Pk, 0) || 0, Pt, S, cos, I: num(r?.It, null), // null: gerilim girilmemiş, akım bilinmiyor
+      k: r?.demand ? r.demand.k : posOf(p.ks) ?? 1, method: r?.demand ? 'profil' : 'ks',
       profileId: r?.demand?.profileId ?? null, profileName: r?.demand?.profileName ?? '', verify: !!r?.demand?.verify,
       classes: r?.demand?.classes || null, main: r?.main ?? null,
     };
   });
-  const bf = num(opts.buildingFactor, 1) > 0 ? +opts.buildingFactor : 1;
+  const bf = posOf(opts.buildingFactor) ?? 1;
   const rootRows = panels.filter((x) => roots.some((r) => r.name === x.name));
   const installed = rootRows.reduce((s, x) => s + x.installed, 0);
   const Psum = rootRows.reduce((s, x) => s + x.Pt, 0), Ssum = rootRows.reduce((s, x) => s + x.S, 0);
-  const U = rootRows.length ? rootRows[0].U : 400;
+  const U = rootRows.length ? rootRows[0].U : 400, noU = rootRows.some((x) => x.I == null);
   const Pd = Psum * bf, Sd = Ssum * bf;
   const building = {
     roots: rootRows.map((x) => x.name), installed, Pd, Sd, cos: Sd > 1e-12 ? Pd / Sd : 1, buildingFactor: bf, U,
-    I: Sd > 0 ? (Sd * 1000) / (SQ3 * U) : 0, k: installed > 1e-12 ? Pd / installed : 1,
+    I: noU || !U ? null : Sd > 0 ? (Sd * 1000) / (SQ3 * U) : 0, k: installed > 1e-12 ? Pd / installed : 1,
     anyProfile: panels.some((x) => x.method === 'profil'), anyVerify: panels.some((x) => x.verify),
   };
   const byClass = Object.keys(LOAD_CLASSES).filter((c) => clsInst.has(c)).map((c) => ({ cls: c, label: LOAD_CLASSES[c], installed: clsInst.get(c) }));
-  return { panels, building, byClass };
+  return { panels, building, byClass, incomplete };
+}
+
+/** Yük verisi eksik devreler uyarısı (T: arayüz t, çıktı tOut); eksik yoksa '' */
+export function incompleteText(sum, T = t) {
+  const l = sum?.incomplete || [], rest = l.length - 12;
+  if (!l.length) return '';
+  return T(N_('Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır'), { list: [...l.slice(0, 12), ...(rest > 0 ? [T(N_('ve {n} devre daha'), { n: rest })] : [])].join(', ') });
 }
 
 /**
@@ -424,6 +435,7 @@ export function summaryCsv(sum) {
   rows.push([]);
   const b = sum.building;
   rows.push([tOut('Bina'), '', '', f(b.installed), '', '', '', f(b.k, 3), f(b.Pd), f(b.Sd), f(b.cos, 3), f(b.I, 1), '']);
+  if (incompleteText(sum, tOut)) rows.push([tOut('Not'), incompleteText(sum, tOut)]);
   rows.push([tOut('Kök panolar arası eşzamanlılık'), f(b.buildingFactor, 3)]);
   rows.push([]);
   rows.push([tOut('Sınıf'), tOut('Kurulu kW')]);

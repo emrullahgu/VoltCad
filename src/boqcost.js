@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, parallelCount, lineName, isMccbSize, noLengthLines } from './boq.js';
+import { normCable, parallelCount, lineName, isMccbSize, noLengthLines, arrayNote } from './boq.js';
 
 export const deviceName = (curve, In, three) => (isMccbSize(In) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
 import { entLength } from './qprops.js';
@@ -124,6 +124,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
     try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
+    if (!o.nested && arrayNote(doc, t)) issues.push(arrayNote(doc, t));
     for (const x of inst) {
       const d = dyn.get(x.name);
       const item = d ? `${blockLabel(x.name)} — ${x.state || d.states[0][0]}` : blockLabel(x.name);

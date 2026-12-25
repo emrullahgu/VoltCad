@@ -87,6 +87,8 @@ kendi devrelerine uygulanır; üst düzeyde tekrar uygulanmaz (çift indirgeme y
 
 - Proje varsayılanı: `project.ext.demand.profile` (boş = yok).
 - Pano başına: `pn.demand.profile` — boş/yok alan → proje varsayılanı; `"yok"` → profil yok.
+- Boş `ks` 0 değil 1 sayılır. Gücü, cos φ'si ya da gerilimi girilmemiş devreler sekmede, CSV'de ve raporda adıyla yazılır: talep ve trafo önerisi yalnız alt sınırdır. Gerilim boşsa akım yazılmaz.
+- Pano projesi hesaplanamıyorsa (ör. aynı adlı iki pano) neden yazılır, CSV oluşturulmaz.
 - Profil çözülemeyen panoda kanca `null` döner ve `panel.js` eski yolu (`Pt = Pk · ks`) kullanır; sonuç nesnesine
   `demand` alanı eklenmez. Proje TALEP ile hiç yapılandırılmamışsa (eklenti verisi yok, pano seçimi yok) hiçbir
   çıktı değişmez.

@@ -2,7 +2,7 @@
 import { computeProject, rcdOf, mainRcdLabel, isSpare } from './panel.js';
 import { given } from './verdict.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
-import { insertCount } from './count.js';
+import { insertCount, blockEntities } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { registry as EXT } from './ext-api.js';
 import { cableConflicts, stripParallel } from './cabletext.js';
@@ -39,6 +39,13 @@ export const noLengthLines = (list) => list.flatMap((pn) => [
   ...(lineName(pn.feeder) && !(given(pn.feeder.L) && +pn.feeder.L >= 0) ? [tOut('{no} beslemesi', { no: pn.name })] : []),
   ...(pn.circuits || []).filter((c) => !(+c.L > 0) && !isSpare(c)).map((c) => `${pn.name}/${c.no}`),
 ]);
+
+/** İlişkili diziler: metraj satırı dizi bloğudur, içindeki semboller tek tek sayılmaz → uyarı metni (T: arayüz t, çıktı tOut) ya da '' */
+export function arrayNote(doc, T = tOut) {
+  const names = new Set();
+  for (const id of doc?.order || []) { const e = doc.items.get(id)?.e; if (e?.type === 'INSERT' && /^VC_ARRAY_/i.test(e.name) && blockEntities(doc.blocks.get(e.name), e).some((x) => x.type === 'INSERT')) names.add(e.name); }
+  return names.size ? T(N_('DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).'), { list: [...names].join(', ') }) : '';
+}
 
 /**
  * @param {object[]} list pano listesi
@@ -100,6 +107,7 @@ export function projectBoq(list, doc = null, src = null) {
   }
   const notes = [
     ...(diff.length ? [tOut('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.', { list: diff.join(', ') })] : []),
+    ...(arrayNote(doc) ? [arrayNote(doc)] : []),
     ...(noLen.length ? [tOut('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.', { list: noLen.join(', ') })] : []),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),

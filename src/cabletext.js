@@ -98,7 +98,7 @@ export function setSection(c, S) {
 /** Çizim ve raporda gösterilen ad: hesaptaki paralel sayısı adda yazmıyorsa eklenir (tr: çıktı çevirmeni) */
 export function cableShown(c, tr) {
   const n = Math.max(1, Math.round(+c?.n || 1)), s = c?.cable;
-  if (!s || n < 2 || c.busway || parseCableText(s)?.n > 1 || PARALLEL.test(s)) return s;
+  if (!s || n < 2 || c.busway || parseCableText(s)?.n > 1 || PARALLEL.test(s)) return s ?? '';
   return `${s}${tr(' ({n} paralel)', { n })}`;
 }
 

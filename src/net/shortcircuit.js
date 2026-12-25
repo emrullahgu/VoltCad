@@ -301,7 +301,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
           let minIk = Infinity;
           if (Z1) for (let g = 0; g < net.groups.length; g++) { const z = cabs(Z1.get(g, g)); if (z > ZERO_EPS) minIk = Math.min(minIk, E / z); }
           useMotors = sumIr > 0.01 * minIk;
-          if (!useMotors) issue('motorsNeglected', 'info', t('Motor katkısı ihmal edildi: ΣIrM = {sumIr} A ≤ %1·I"k ({v1} kA) ({motor})', { sumIr: sumIr.toFixed(1), v1: (minIk / 1000).toFixed(2), motor: SC_CLAUSE.motor }), net.motors.map((m) => m.id));
+          if (!useMotors) issue('motorsNeglected', 'info', t('Motor katkısı ihmal edildi: ΣIrM = {sumIr} A ≤ %1·I"k ({v1} kA) ({motor})', { sumIr: sumIr.toFixed(1), v1: isFinite(minIk) ? (minIk / 1000).toFixed(2) : '—', motor: SC_CLAUSE.motor }), net.motors.map((m) => m.id));
         }
         if (useMotors) {
           Z1 = zbus1(net, S, kase, { withMotors: true });

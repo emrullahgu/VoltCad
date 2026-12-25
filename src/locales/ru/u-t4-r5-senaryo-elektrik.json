@@ -2,5 +2,9 @@
   "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "PkrT не введено: принято RT = 0, наибольшие токи короткого замыкания получены с запасом; Ze найдено сложением модулей сопротивлений (верхняя граница)",
   "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: Pk не введено, принято сопротивление трансформатора RT = 0 — наименьшие токи короткого замыкания завышены",
   "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "Потери линий с неизвестным током или длиной не учтены: {list}",
-  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk или цена не введены: не участвует в сравнении"
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk или цена не введены: не участвует в сравнении",
+  "{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)": "Символов розеток / светильников в ассоциативном массиве, не назначенных цепи: {n} (расчлените командой EXPLODE и назначьте)",
+  "Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)": "Непроверенных символов розеток / светильников внутри блоков: {n} (если это не легенда, расчлените командой EXPLODE и назначьте цепи)",
+  "DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).": "ВНИМАНИЕ: блоки внутри ассоциативных массивов не подсчитаны по отдельности: {list} (расчлените командой EXPLODE).",
+  "Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır": "Цепи с неполными данными нагрузки (P, cos φ, U): {list} — расчётная мощность занижена, результаты — лишь нижняя граница"
 }

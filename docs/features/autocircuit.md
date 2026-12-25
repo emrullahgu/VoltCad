@@ -12,11 +12,13 @@
 - **Numaralama:** Başlangıç numarasının son rakam grubu artırılır (5, 6…; L08, L09, L10; en büyük 10⁹). Çizimde dağıtılmayan sembolü olan devre numaraları hiç kullanılmaz; cetvelde dolu numaralar seçeneğe göre atlanır ya da o satır güncellenir.
 - **Güzergâh / etiket:** E-LINYE katmanı; güzergâh `_circuit`, etiket `_circuitLabel` taşır, metin "PANO/DEVRE  kablo". Etiket en uzun parçanın ortasına, yazının üst yönünde 0,4·h kaydırılarak konur; başka linye etiketine binecekse sıradaki parçalar ve ¼, ¾ konumları denenir (sıfır boylu parçalar atlanır).
 - **Yeniden dağıtma (isteğe bağlı):** Atanmış semboller de dağıtılabilir. Eski devrede sembol kalırsa güzergâhı eski başlangıç noktasından kalanlarla yeniden çizilir; boşalan devrenin güzergâhı silinir, cetvel satırı bildirilir.
-- **Faz dağıtımı:** dağıtma; yalnız yeni devreler (mevcut faz yükleri sabit, büyükten küçüğe en az yüklü faza, eşitlikte L1 < L2 < L3); panodaki tüm tek fazlı devreler (`panel.js balancePhases`).
+- **Faz dağıtımı:** dağıtma; yalnız yeni devreler (mevcut faz yükleri sabit, büyükten küçüğe en az yüklü faza, eşitlikte L1 < L2 < L3); panodaki tüm tek fazlı devreler (`panel.js balancePhases`). Yeni devrenin fazını DEVRE, "Çizimden güncelle" ve "+ Devre" de aynı kuralla seçer (`panel.js phasePicker`): tali pano yükleri ve motorun elektriksel gücü sayılır.
 - **Geri alma:** Semboller, güzergâhlar ve cetvel değişikliği tek geri alma adımıdır; cetvelde yalnız AUTODEVRE'nin bıraktığı değerde duran alanlar geri alınır, aradaki elle düzenlemeler korunur.
 
 ## TESISATDENETIM
 Ayrı ayrı listelenir (her satırda ilgili nesneleri seçen "Seç" düğmesi): atanmamış yük sembolleri; projede olmayan PANO adları; güzergâhı olmayan devreler; sembolü olmayan güzergâh / etiketler; cetvele aktarılmamış veya P / L değeri çizimden farklı devreler ("Cetvelleri çizimden güncelle" düğmesi, geri alınabilir); çizimden aktarılmış ama sembolü kalmamış satırlar; cetvelde uygunsuz devreler. Cetvel ölçütleri pano cetveliyle aynıdır (`computeProject`) ve cetveldeki değerlerle hesaplanır:
+
+İlişkili dizi içindeki atanmamış semboller ayrı bir bulgudur. Sıradan blok içindekiler (lejant olabilir) bulgu sayılmaz; kaçının denetlenmediği yazılır.
 - Ib ≤ In ≤ Iz′ — IEC 60364-4-43, 433.1 (Ib < In ise "In ≥ Ib sağlanmıyor").
 - Iz′ = Iz · kθ · kg — Iz: IEC 60364-5-52 Tablo B.52.2–B.52.5 (PVC/XLPE; yüklü iletken 1F: 2, 3F: 3), kθ: Tablo B.52.14, kg: Tablo B.52.17.
 - %e ≤ pano %e sınırı; kaynaktan Σ%e ≤ proje Σ sınırı (girilmişse).

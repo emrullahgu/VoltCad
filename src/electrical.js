@@ -9,7 +9,7 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { polyLength as polyLen } from './gripedit.js';
 import { withSection } from './cabletext.js';
 import { blockEntities, insertCount, visState } from './count.js';
-import { lowerFirst, fmtNum, t } from './i18n.js';
+import { lowerFirst, fmtNum, t, N_ } from './i18n.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 
 export const ATTR_TAGS = ['PANO', 'DEVRE', 'GUC'];
@@ -119,7 +119,13 @@ export const circuitKey = (pano, devre) => `${pano}/${devre}`;
  * Devrenin yükü bunlarla daha büyüktür; bloğun kaç kez eklendiği devre sayısını da değiştirebileceğinden güçleri toplanmaz,
  * devre "denetlenemedi" sayılır (EXPLODE sonrası toplanır); W ve bad yalnız değişikliği görmek içindir (powerGapTrace). Dış referanslar başka çizimdir, bakılmaz.
  */
-export function nestedCircuits(doc) {
+export const nestedCircuits = (doc) => nestedLoads(doc).circuits;
+/**
+ * nestedCircuits + PANO ya da DEVRE'si boş yük sembolleri {n: adet, ids: üst eklemeler}: loose ilişkili dizidekiler (tesisatın parçasıdır),
+ * other sıradan blok içindekiler (lejant da olabilir: eksik sayılmaz, denetlenmediği söylenir)
+ */
+export function nestedLoads(doc) {
+  const LOOSE = '', loose = { n: 0, ids: [] }, other = { n: 0, ids: [] };
   const out = new Map(), memo = new Map(), none = new Map();
   const inside = (e, stack) => { // bir eklemenin içindekiler: anahtar → [adet, W, gücü okunamayan adet]
     const b = doc.blocks.get(e.name);
@@ -130,7 +136,7 @@ export function nestedCircuits(doc) {
     for (const x of blockEntities(b, e)) {
       if (x?.type !== 'INSERT') continue;
       const n = insertCount(x);
-      if (isLoadSymbol(x)) { const p = getAttr(x, 'PANO'), d = getAttr(x, 'DEVRE'); if (p && d) { const W = parsePowerW(getAttr(x, 'GUC')); put(JSON.stringify([p, d]), [1, W ?? 0, W == null ? 1 : 0], n); } } else for (const [k, v] of inside(x, [...stack, e.name])) put(k, v, n);
+      if (isLoadSymbol(x)) { const p = getAttr(x, 'PANO'), d = getAttr(x, 'DEVRE'); if (p && d) { const W = parsePowerW(getAttr(x, 'GUC')); put(JSON.stringify([p, d]), [1, W ?? 0, W == null ? 1 : 0], n); } else put(LOOSE, [1, 0, 0], n); } else for (const [k, v] of inside(x, [...stack, e.name])) put(k, v, n);
     }
     memo.set(mk, m);
     return m;
@@ -139,11 +145,12 @@ export function nestedCircuits(doc) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'INSERT' || isLoadSymbol(e)) continue;
     for (const [k, v] of inside(e, [])) {
+      if (k === LOOSE) { const q = insertCount(e) > 1 || /^(VC_ARRAY_|[*]U)/i.test(e.name) ? loose : other; q.n += v[0] * insertCount(e); q.ids.push(id); continue; }
       const [pano, devre] = JSON.parse(k), key = circuitKey(pano, devre), r = out.get(key) || { key, pano, devre, n: 0, W: 0, bad: 0, ids: [] }, n = insertCount(e);
       r.n += v[0] * n; r.W += v[1] * n; r.bad += v[2] * n; r.ids.push(id); out.set(key, r);
     }
   }
-  return out;
+  return { circuits: out, loose, other };
 }
 
 /** Çizimdeki atanmış yük sembolleri: 'PANO/DEVRE' → {pano, devre, ids, W, badPower: gücü boş / okunamayan adet, types: Map(label → adet), pts} */
@@ -286,13 +293,16 @@ export function panelLocation(doc, name) {
   return null;
 }
 
-/** En az yüklü faz (yeni tek fazlı devre için) */
+/** En az yüklü faz, yalnız satırların P değeriyle (motor verimi ve tali panolar için panel.js phasePicker) */
 export function lightestPhase(pn) {
   const s = { L1: 0, L2: 0, L3: 0 };
   for (const c of pn.circuits) if (s[c.phase] != null) s[c.phase] += Math.max(+c.P || 0, 1e-6);
   return Object.keys(s).sort((a, b) => s[a] - s[b])[0];
 }
 
+/** nestedLoads other ve loose bildirimleri (T: arayüz t, çıktı tOut) */
+export const inBlockText = (n, T = t) => T(N_('Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)'), { n });
+export const looseText = (n, T = t) => T(N_('{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)'), { n });
 /** Blok / dizi içindeki semboller bildirimi */
 export const nestedText = (no, n) => t('{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)', { no, n });
 
@@ -319,7 +329,7 @@ const clearPowerGap = (row) => { delete row._gucEksik; delete row._gucIz; };
  * - Güzergâhı olan devrelerde L = güzergâh × m/birim × (1 + pay%) + düşey pay (m)
  * - Cetvelde olmayan devre numaraları yeni satır olarak eklenir (kategoriye göre varsayılan kesit)
  * panels: projedeki pano adları (güzergâh etiketinde boşluklu pano adı için).
- * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
+ * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1); işlev verilirse fazı o seçer (panel.js phasePicker).
  * @returns {{changes: string[], added: string[], stale: string[]}}
  */
 export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [] } = {}) {
@@ -339,7 +349,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     if (!row) {
       row = { no: String(c.devre), desc: '', phase: 'L1', P: 0, L: 0, curve: 'B', In: 0, ...newCircuitDefaults(c.cats) };
       if ([...c.keys].some((k) => THREE_PHASE_KEYS.has(k))) { row.phase = '3F'; row.cable = withSection(row.cable, { S: row.S, three: true }); }
-      else if (autoPhase) row.phase = lightestPhase(pn);
+      else if (autoPhase) row.phase = typeof autoPhase === 'function' ? autoPhase(pn) : lightestPhase(pn);
       pn.circuits.push(row); added.push(row.no);
     }
     const summary = [...c.types].map(([k, n]) => `${n} ${lowerFirst(k)}`).join(', ');

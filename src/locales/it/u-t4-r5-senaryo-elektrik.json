@@ -2,5 +2,9 @@
   "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "PkrT non inserito: assunto RT = 0, le correnti di cortocircuito massime sono a favore di sicurezza; Ze è stata ottenuta sommando i moduli delle impedenze (limite superiore)",
   "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: Pk non inserito, assunta resistenza del trasformatore RT = 0 — le correnti di cortocircuito minime risultano troppo alte",
   "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "Perdite delle linee con corrente o lunghezza sconosciuta non incluse: {list}",
-  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk o prezzo non inserito: escluso dal confronto"
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk o prezzo non inserito: escluso dal confronto",
+  "{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)": "{n} simboli di presa / apparecchio sono in una serie associativa e non assegnati a un circuito (esplodere con EXPLODE e assegnarli)",
+  "Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)": "{n} simboli di presa / apparecchio dentro blocchi non sono stati verificati (se non è una legenda, esplodere con EXPLODE e assegnarli a un circuito)",
+  "DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).": "ATTENZIONE: i blocchi nelle serie associative non sono stati contati singolarmente: {list} (esplodere con EXPLODE).",
+  "Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır": "Circuiti con dati di carico mancanti (P, cos φ, U): {list} — la domanda è sottostimata, i risultati sono solo un limite inferiore"
 }

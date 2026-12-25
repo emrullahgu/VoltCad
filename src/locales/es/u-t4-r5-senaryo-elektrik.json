@@ -2,5 +2,9 @@
   "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "PkrT no introducido: se supone RT = 0, las corrientes de cortocircuito máximas quedan del lado seguro; Ze se obtuvo sumando los módulos de las impedancias (límite superior)",
   "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: Pk no introducido, se supone resistencia del transformador RT = 0 — las corrientes de cortocircuito mínimas resultan demasiado altas",
   "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "No se incluyen las pérdidas de las líneas con corriente o longitud desconocida: {list}",
-  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk o precio no introducido: no se incluye en la comparación"
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk o precio no introducido: no se incluye en la comparación",
+  "{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)": "{n} símbolos de toma / luminaria están dentro de una matriz asociativa y sin asignar a un circuito (descompóngala con EXPLODE y asígnelos)",
+  "Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)": "{n} símbolos de toma / luminaria dentro de bloques no se comprobaron (si no es una leyenda, descomponga con EXPLODE y asígnelos a un circuito)",
+  "DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).": "ATENCIÓN: los bloques dentro de matrices asociativas no se contaron uno a uno: {list} (descompóngalas con EXPLODE).",
+  "Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır": "Circuitos con datos de carga incompletos (P, cos φ, U): {list} — la demanda está subestimada, los resultados son solo un límite inferior"
 }

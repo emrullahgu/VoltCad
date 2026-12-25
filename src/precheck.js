@@ -12,7 +12,7 @@
 // Ek madde: registerPrecheckCheck({code, cat, title, run(ctx) → ham bulgu dizisi | null}).
 import { makeFinding, evaluate, createContext, sortFindings, countFindings, severityRank } from './rules.js';
 import { auditInstallation, powerGapText, driftLines } from './autocircuit.js';
-import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
+import { getAttr, symbolInfo, looseText, inBlockText, LINYE_LAYER } from './electrical.js';
 import { TB_NAME, TB_TAGS, TB_LAYER, scaleText } from './titleblock.js';
 import { revStateOf } from './revisions.js';
 import { unitToMeter } from './calc.js';
@@ -284,6 +284,8 @@ export const CHECKS = [
       const out = [];
       const ents = (ids) => ids.slice(0, 200).map((id) => ref('Model', { id, e: ctx.doc.items.get(id)?.e }));
       if (A.unassigned.ids.length) out.push({ key: 'unassigned', message: tOut('{n} yük sembolü hiçbir devreye atanmamış', { n: A.unassigned.count }), refs: { ents: ents(A.unassigned.ids) } });
+      if (A.unassigned.nested.n) out.push({ key: 'unassigned-nested', message: looseText(A.unassigned.nested.n, tOut), refs: { ents: ents(A.unassigned.nested.ids) } });
+      if (A.unassigned.inBlock.n) out.push({ key: 'in-block', severity: 'info', message: inBlockText(A.unassigned.inBlock.n, tOut), refs: { ents: ents(A.unassigned.inBlock.ids) } });
       for (const r of A.noRoute) out.push({ key: `noroute|${r.key}`, message: tOut('{panel}/{no}: devrenin linye güzergâhı yok ({n} sembol)', { panel: r.pano, no: r.devre, n: r.n }), refs: { panel: r.pano, circuit: r.devre, ents: ents(r.ids) } });
       for (const r of A.orphanRoutes) out.push({ key: `orphan|${r.key}`, severity: 'info', message: tOut('{key}: sembolü olmayan güzergâh / etiket', { key: r.key }), refs: { ents: ents(r.ids) } });
       for (const u of A.unsynced) {

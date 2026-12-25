@@ -2,5 +2,9 @@
   "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "未输入 PkrT：假设 RT = 0，最大短路电流偏于安全；Ze 由各阻抗模值相加得出（上限）",
   "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}：未输入 Pk，假设变压器电阻 RT = 0 — 最小短路电流计算值偏大",
   "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "电流或长度未知的线路损耗未计入：{list}",
-  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "未输入 P0、Pk 或价格：未参与比较"
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "未输入 P0、Pk 或价格：未参与比较",
+  "{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)": "{n} 个插座 / 灯具符号位于关联阵列内且未分配回路（请用 EXPLODE 分解后分配）",
+  "Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)": "块内的 {n} 个插座 / 灯具符号未检查（若非图例，请用 EXPLODE 分解并分配回路）",
+  "DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).": "注意：关联阵列内的块未逐个计数：{list}（请用 EXPLODE 分解）。",
+  "Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır": "缺少负荷数据（P、cos φ、U）的回路：{list} — 需求偏小，结果仅为下限"
 }

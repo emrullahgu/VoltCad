@@ -2,5 +2,9 @@
   "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "Nie podano PkrT: przyjęto RT = 0, największe prądy zwarciowe są po stronie bezpiecznej; Ze wyznaczono przez dodanie modułów impedancji (górna granica)",
   "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: nie podano Pk, przyjęto rezystancję transformatora RT = 0 — najmniejsze prądy zwarciowe są zawyżone",
   "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "Nie uwzględniono strat linii o nieznanym prądzie lub długości: {list}",
-  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "Nie podano P0, Pk lub ceny: nie uwzględniono w porównaniu"
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "Nie podano P0, Pk lub ceny: nie uwzględniono w porównaniu",
+  "{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)": "Symbole gniazd / opraw w szyku zespolonym nieprzypisane do obwodu: {n} (rozbij poleceniem EXPLODE i przypisz)",
+  "Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)": "Niesprawdzone symbole gniazd / opraw wewnątrz bloków: {n} (jeśli to nie legenda, rozbij poleceniem EXPLODE i przypisz do obwodu)",
+  "DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).": "UWAGA: bloki w szykach zespolonych nie zostały policzone pojedynczo: {list} (rozbij poleceniem EXPLODE).",
+  "Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır": "Obwody z brakującymi danymi obciążenia (P, cos φ, U): {list} — zapotrzebowanie jest zaniżone, wyniki są tylko dolną granicą"
 }

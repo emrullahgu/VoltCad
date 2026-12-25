@@ -2,5 +2,9 @@
   "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "PkrT nicht eingegeben: RT = 0 angenommen, die größten Kurzschlussströme liegen auf der sicheren Seite; Ze wurde durch Addition der Impedanzbeträge (Obergrenze) ermittelt",
   "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: Pk nicht eingegeben, Transformatorwiderstand RT = 0 angenommen — die kleinsten Kurzschlussströme fallen zu groß aus",
   "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "Verluste von Leitungen mit unbekanntem Strom oder unbekannter Länge sind nicht enthalten: {list}",
-  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk oder Preis nicht eingegeben: nicht in den Vergleich einbezogen"
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk oder Preis nicht eingegeben: nicht in den Vergleich einbezogen",
+  "{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)": "{n} Steckdosen-/Leuchtensymbole liegen in einer assoziativen Anordnung und sind keinem Stromkreis zugeordnet (mit EXPLODE auflösen und zuordnen)",
+  "Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)": "{n} Steckdosen-/Leuchtensymbole in Blöcken wurden nicht geprüft (falls keine Legende: mit EXPLODE auflösen und einem Stromkreis zuordnen)",
+  "DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).": "ACHTUNG: Blöcke in assoziativen Anordnungen wurden nicht einzeln gezählt: {list} (mit EXPLODE auflösen).",
+  "Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır": "Stromkreise mit fehlenden Lastdaten (P, cos φ, U): {list} — der Bedarf ist zu klein, die Ergebnisse sind nur eine untere Grenze"
 }

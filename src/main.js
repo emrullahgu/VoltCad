@@ -24,7 +24,7 @@ import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.j
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
-import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
+import { newPanel, computePanel, computeProject, phasePicker, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
 import { installDcl } from './dcl.js';
 import { CommandEngine, parseScript } from './cmdengine.js';
@@ -1524,7 +1524,7 @@ app.circuitAssign = async () => {
   const pn = panelByName(res.pano);
   const names = [...new Set([res.pano, ...ents.map((e) => getAttr(e, 'PANO') || '')])].filter((n) => panelByName(n));
   const synced = commitWithPanels({ project: () => panelProject, saveProject: savePanel }, doc, t('Devre ataması {key}', { key }), ch, names,
-    (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, panels: panelProject.list.map((q) => q.name) })]));
+    (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: phasePicker(panelProject, p), panels: panelProject.list.map((q) => q.name) })]));
   if (pn) {
     const r = synced.find(([p]) => p === pn)[1];
     toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} nolu devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }));

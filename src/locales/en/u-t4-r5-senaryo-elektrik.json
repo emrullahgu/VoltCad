@@ -2,5 +2,9 @@
   "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "PkrT not entered: RT = 0 assumed, the maximum short-circuit currents are on the safe side; Ze was found by adding the impedance magnitudes (upper limit)",
   "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: Pk not entered, transformer resistance RT = 0 assumed — the minimum short-circuit currents come out too high",
   "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "Losses of lines with unknown current or length are not included: {list}",
-  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk or price not entered: not included in the comparison"
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk or price not entered: not included in the comparison",
+  "{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)": "{n} socket / luminaire symbols are inside an associative array and not assigned to a circuit (explode with EXPLODE and assign them)",
+  "Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)": "{n} socket / luminaire symbols inside blocks were not checked (unless this is a legend, explode with EXPLODE and assign them to a circuit)",
+  "DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).": "WARNING: blocks inside associative arrays were not counted individually: {list} (explode them with EXPLODE).",
+  "Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır": "Circuits with missing load data (P, cos φ, U): {list} — the demand is underestimated, the results are only a lower limit"
 }

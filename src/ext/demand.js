@@ -12,7 +12,7 @@ import {
 } from '../ext-api.js';
 import { computeProject, setPanelDemand } from '../panel.js';
 import {
-  LOAD_CLASSES, METHODS, BUILTIN_PROFILES, findProfile, validateProfile, makePanelDemandHook, hookOptions, loadSummary,
+  LOAD_CLASSES, METHODS, BUILTIN_PROFILES, findProfile, validateProfile, makePanelDemandHook, hookOptions, loadSummary, incompleteText,
   transformerForDemand, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
 } from '../demand.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
@@ -125,13 +125,14 @@ export function sendToTransformerSelection() {
   ls.sel.loadKVA = +S.toFixed(1);
   ls.sel.diversity = 1;
   persist();
-  H?.toast?.(t('KAYIPRAPOR trafo seçimi: yük {loadKVA} kVA (elle, eşzamanlılık 1) olarak ayarlandı', { loadKVA: ls.sel.loadKVA }));
+  H?.toast?.(t('KAYIPRAPOR trafo seçimi: yük {loadKVA} kVA (elle, eşzamanlılık 1) olarak ayarlandı', { loadKVA: ls.sel.loadKVA }) + (incompleteText(sum) ? ` — ${incompleteText(sum)}` : ''), !!incompleteText(sum));
   return ls.sel.loadKVA;
 }
 
 export async function exportCsv() {
   const H = getHost();
-  const { sum } = computeDemand();
+  const { sum, error } = computeDemand();
+  if (error) throw new Error(t('Pano hesabı yapılamadı: {error}', { error })); // 0 kW'lık özet yazılmaz
   const name = String(H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
   await H.saveBlob(`${name}_yukozeti.csv`, summaryCsv(sum), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
@@ -239,6 +240,7 @@ export function render(el) {
   const out = [h('h3', { style: 'margin:4px 0' }, t('Talep katsayıları ve yük özeti')), g];
   const usedVerify = sum.panels.filter((p) => p.method === 'profil' && p.verify);
   if (usedVerify.length) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0` }, t('⚠ Kullanılan profil(ler) "kullanıcı doğrulamalı": {v} — katsayıları yürürlükteki yönetmelik/şartname ve EDAŞ koşullarıyla doğrulayın.', { v: [...new Set(usedVerify.map((p) => tName(p.profileName)))].join(', ') })));
+  if (incompleteText(sum)) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0`, 'data-demand': 'incomplete' }, '⚠ ' + incompleteText(sum)));
   if (A.error) out.push(h('div', { class: 'bad' }, t('Pano hesabı yapılamadı: {error}', { error: A.error })));
   for (const w of profileWarnings(st, P.list || [])) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0`, 'data-demand': 'warn' }, '⚠ ' + w));
   for (const ip of st.invalidProfiles || []) {
@@ -391,6 +393,7 @@ export function reportSection(D, ctx = {}) {
   }
   const b = sum.building;
   D.para(tOut('Bina: kurulu {v} kW, talep {v2} kW / {v3} kVA, cos φ {v4}, I = {v5} A{v6}.', { v: f(b.installed), v2: f(b.Pd), v3: f(b.Sd), v4: f(b.cos, 3), v5: f(b.I, 1), v6: b.buildingFactor !== 1 ? tOut(' (kök panolar arası eşzamanlılık {v})', { v: f(b.buildingFactor, 3) }) : '' }), 8.5, { bold: true });
+  if (incompleteText(sum)) { D.para(incompleteText(sum, tOut), 8.5, { bold: true, color: '0.6 0.45 0.05' }); ctx.issues?.push?.(incompleteText(sum, tOut)); }
   if (trafo?.ok && trafo.Sr) D.para(tOut('Trafo önerisi: {v} kVA × (1 + {v2}) / {v3} → {v4}{v5} kVA.', { v: f(trafo.load, 1), v2: f(trafo.reserve, 2), v3: f(trafo.bmax, 2), v4: trafo.n > 1 ? trafo.n + ' × ' : '', v5: f(trafo.Sr, 0) }), 8.5);
   const ver = [...new Set(sum.panels.filter((p) => p.method === 'profil' && p.verify).map((p) => p.profileName))];
   if (ver.length) { D.para(tOut('Uyarı: {ver} kullanıcı doğrulamalı profildir; katsayılar yürürlükteki mevzuat ve EDAŞ koşullarıyla doğrulanmalıdır.', { ver: ver.join(', ') }), 7.8, { color: '0.55 0.4 0.05' }); ctx.issues?.push?.(tOut('Talep profili doğrulanmalı: {ver}', { ver: ver.join(', ') })); }
@@ -412,7 +415,8 @@ registerTab({ key: KEY, label: t('Talep'), render: (el) => { panelEl = el; try {
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
   lisp.def('VC:DEMAND', ([name]) => {
-    const { sum } = computeDemand();
+    const { sum, error } = computeDemand();
+    if (error) return null;
     if (name == null) return +sum.building.Pd.toFixed(3);
     const p = sum.panels.find((x) => x.name === String(name));
     return p ? +p.Pt.toFixed(3) : null;

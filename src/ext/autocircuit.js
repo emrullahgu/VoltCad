@@ -4,8 +4,8 @@
 import { insXY } from '../ocs.js';
 import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
-import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, DEFAULT_POWER } from '../electrical.js';
-import { balancePhases, computeProject, feederPhases } from '../panel.js';
+import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, nestedLoads, looseText, inBlockText, DEFAULT_POWER } from '../electrical.js';
+import { balancePhases, childPhases, phasePicker } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
@@ -48,9 +48,6 @@ const curPanel = (proj) => proj.list[Math.max(0, Math.min(proj.cur || 0, proj.li
 const numText = (v) => { const W = parsePowerW(v); return W == null ? '' : String(W); };
 /** syncPanel seçenekleri (pano cetvelindeki güzergâh payı / düşey pay) */
 const syncOpt = (p) => ({ extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, panels: getHost().project().list.map((q) => q.name) });
-
-/** Tali panoların faz yükü (pano penceresindeki "Fazları dengele" ile aynı); proje hesaplanamıyorsa 0 */
-const childLoads = (proj, pn) => { try { return feederPhases(computeProject(proj.list, proj.source || null).get(pn.name)); } catch { return {}; } };
 
 // ---------------- AUTODEVRE ----------------
 async function autoCircuit() {
@@ -111,8 +108,8 @@ async function autoCircuit() {
       if (p === pn) { addedNos = r.added; fixes = applyCircuitKinds(p, plan, r.added); }
     }
     // "yalnız yeni devreler": cetvele yeni eklenen satırlar (dolu numara güncellendiyse o satırın fazına dokunulmaz)
-    if (pn && res.phase === 'new') balanceNewPhases(pn, addedNos, childLoads(proj, pn));
-    else if (pn && res.phase === 'all') balancePhases(pn, childLoads(proj, pn));
+    if (pn && res.phase === 'new') balanceNewPhases(pn, addedNos, childPhases(proj, pn));
+    else if (pn && res.phase === 'all') balancePhases(pn, childPhases(proj, pn));
     return fixes;
   });
   H.renderLayers();
@@ -286,6 +283,8 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
     if (out.redrawn.length) notes.push(t('Sembolü azalan devrelerin güzergâhı yeniden çizildi: {v}.', { v: out.redrawn.join(', ') }));
     if (out.emptied.length) notes.push(t('Tüm sembolleri taşınan devreler cetvelde duruyor (güç değerleri eski): {v} — pano cetvelinden silin veya düzenleyin.', { v: out.emptied.join(', ') }));
     if (plan.some((c) => c.over)) notes.push(t('Tek başına sınırı aşan sembol (ör. dizi ekleme) kendi devresine konuldu.'));
+    const loose = nestedLoads(H.doc).loose.n; // ilişkili dizidekiler dağıtılmaz
+    if (loose) notes.push(looseText(loose));
     if (kindFixes.length) notes.push(t('Dolu numarası kullanılan cetvel satırlarının faz türü devreye uyduruldu: {v} — kesit ve korumayı cetvelde gözden geçirin.', { v: kindFixes.map((k) => `${k.no} (${k.from} → ${k.to})`).join(', ') }));
     f.append(h('h2', {}, t('AUTODEVRE — {pano}: {planCount} devre oluşturuldu', { pano: res.pano, planCount: plan.length })),
       h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Devre'), t('Tür'), t('Sembol'), t('Güç W'), t('Güzergâh m'), t('Faz'), t('Kablo'), ''].map((tv) => h('th', {}, tv)))), h('tbody', {}, ...rows)),
@@ -301,7 +300,7 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
 /** Panoların cetvellerini çizimden günceller (syncPanel) — tek geri alma adımı */
 function syncFromDrawing(H, names) {
   const doc = H.doc, toM = unitToMeter(doc.units);
-  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true }) })));
+  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: phasePicker(H.project(), p) }) })));
   const msg = r.map((x) => `${x.name}: ${x.added.length ? t('eklenen {v}', { v: x.added.join(', ') }) : ''}${x.added.length && x.changes.length ? '; ' : ''}${x.changes.join('; ')}`).filter((tv) => !/: $/.test(tv));
   H.toast(msg.length ? msg.join(' — ') : t('Cetvel zaten güncel'));
 }
@@ -340,9 +339,10 @@ async function auditDialog() {
     const verdict = [A.total ? t('{total} bulgu', { total: A.total }) : '', nUnk ? tn('{n} satır kontrol edilemedi', nUnk) : ''].filter(Boolean).join(', ') || (A.empty ? emptyText() : t('sorun bulunmadı'));
     const un = A.unassigned;
     const sections = [
-      ...section(t('Devreye atanmamış yük sembolleri'), un.ids.length ? 1 : 0,
-        [row(t('{length} priz / armatür sembolü{v} bir devreye atanmamış (PANO veya DEVRE özniteliği boş)', { length: un.ids.length, v: un.count !== un.ids.length ? t(' (dizilerle {count} adet)', { count: un.count }) : '' }), un.ids, t('atanmamış semboller'))],
+      ...section(t('Devreye atanmamış yük sembolleri'), (un.ids.length ? 1 : 0) + (un.nested.n ? 1 : 0),
+        [un.ids.length ? row(t('{length} priz / armatür sembolü{v} bir devreye atanmamış (PANO veya DEVRE özniteliği boş)', { length: un.ids.length, v: un.count !== un.ids.length ? t(' (dizilerle {count} adet)', { count: un.count }) : '' }), un.ids, t('atanmamış semboller')) : '', un.nested.n ? row(looseText(un.nested.n), un.nested.ids, t('atanmamış semboller')) : ''],
         t('Tüm priz ve armatür sembolleri bir devreye atanmış.'), A.scope.loads),
+      ...(un.inBlock.n ? [h('table', { class: 'count-table' }, h('tbody', {}, row(inBlockText(un.inBlock.n), un.inBlock.ids, t('atanmamış semboller'))))] : []),
       ...section(t('Projede olmayan PANO adları'), A.unknownPanels.length,
         A.unknownPanels.map((u) => row(t('"{pano}" — {v}{v2}{v3}; pano cetvelinde bu adda pano yok', { pano: u.pano, v: u.loads ? t('{loads} yük sembolü{v}', { loads: u.loads, v: u.devre.length ? t(' (devre {v})', { v: u.devre.join(', ') }) : '' }) : '', v2: u.loads && u.panels ? ', ' : '', v3: u.panels ? t('{panels} pano sembolü', { panels: u.panels }) : '' }), u.ids, t('{pano} panosuna bağlı semboller', { pano: u.pano }))),
         t('Çizimdeki tüm PANO adları projede tanımlı.'), A.scope.panos),

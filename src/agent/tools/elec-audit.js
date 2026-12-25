@@ -6,6 +6,7 @@
 //                      devreler (computeProject + src/rules/panel-rows.js: In ≥ Ib, In ≤ Iz′, %e, Σ%e, otomatik kesme).
 //                      Nesneler UID ile döner (belge kimliği dışarı verilmez); çizimi değiştirmez.
 import { auditInstallation, powerGapText } from '../../autocircuit.js';
+import { looseText, inBlockText } from '../../electrical.js';
 import { unitToMeter } from '../../calc.js';
 import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, checkInput, fitElec, uidsOfIds } from './elec-size.js';
 import { t, tn } from '../../i18n.js';
@@ -34,6 +35,8 @@ export function electricalAudit(doc, project, input = {}) {
   if (!(project?.list || []).length) warnings.push(t('Pano projesi yok: cetvel denetimleri yapılamadı'));
   if (a.error) warnings.push(t('Pano hesabı yapılamadı: {msg}', { msg: a.error }));
   if (want.has('unassigned') && a.unassigned.ids.length) rows.push({ section: 'unassigned', count: a.unassigned.count, text: t('{n} yük sembolü bir devreye atanmamış', { n: a.unassigned.count }), ...U(a.unassigned.ids) });
+  const loose = a.unassigned.nested;
+  if (want.has('unassigned') && loose.n) rows.push({ section: 'unassigned', count: loose.n, nested: true, text: looseText(loose.n), ...U(loose.ids) });
   if (want.has('unknown_panels')) for (const p of a.unknownPanels) rows.push({ section: 'unknown_panels', panel: p.pano, text: t('"{name}" pano projesinde yok ({loads} yük, {panels} pano sembolü)', { name: p.pano, loads: p.loads, panels: p.panels }), circuits: p.devre.slice(0, 50), ...U(p.ids) });
   if (want.has('no_route')) for (const c of a.noRoute) rows.push({ section: 'no_route', circuit: c.key, text: t('{key}: linye güzergâhı yok ({n} sembol)', { key: c.key, n: c.n }), ...U(c.ids) });
   if (want.has('orphan_routes')) for (const r of a.orphanRoutes) rows.push({ section: 'orphan_routes', circuit: r.key, text: t('{key}: sembolü olmayan güzergâh / etiket', { key: r.key }), ...U(r.ids) });
@@ -43,11 +46,12 @@ export function electricalAudit(doc, project, input = {}) {
   if (want.has('bad_rows')) for (const b of a.badRows) rows.push({ section: 'bad_rows', panel: b.pano, no: b.no, virtual: b.virtual, issues: b.issues.map((i) => i.text), text: t('{panel}/{no}: cetvelde uygunsuzluk', { panel: b.pano, no: b.no || '-' }), ...U(b.ids || []) });
   if (want.has('unchecked_rows')) for (const b of a.uncheckedRows) rows.push({ section: 'unchecked_rows', panel: b.pano, no: b.no, virtual: b.virtual, issues: b.issues.map((i) => i.text), text: t('{panel}/{no}: kontrol edilemedi (eksik veri)', { panel: b.pano, no: b.no || '-' }), ...U(b.ids || []) });
   const counts = {
-    unassigned: a.unassigned.count, unknown_panels: a.unknownPanels.length, no_route: a.noRoute.length, orphan_routes: a.orphanRoutes.length,
+    unassigned: a.unassigned.count + loose.n, unknown_panels: a.unknownPanels.length, no_route: a.noRoute.length, orphan_routes: a.orphanRoutes.length,
     unsynced: a.unsynced.length, stale_rows: a.staleRows.length, power_gaps: a.powerGaps.length, bad_rows: a.badRows.length, unchecked_rows: a.uncheckedRows.length,
   };
   if (a.total) warnings.push(t('{n} bulgu: TESISATDENETIM komutu aynı listeyi gösterir ve bulgulara yakınlaştırır', { n: a.total }));
   if (a.uncheckedRows.length) warnings.push(tn('{n} satır kontrol edilemedi', a.uncheckedRows.length));
+  if (a.unassigned.inBlock.n) warnings.push(inBlockText(a.unassigned.inBlock.n));
   if (a.empty) warnings.push(emptyText());
   const head = {
     total: a.total, counts, ...elecMeta({

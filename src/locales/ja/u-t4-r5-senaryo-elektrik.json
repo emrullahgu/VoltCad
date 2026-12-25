@@ -2,5 +2,9 @@
   "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "PkrT が未入力: RT = 0 と仮定しました。最大短絡電流は安全側です。Ze はインピーダンスの大きさを加算して求めました（上限値）",
   "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: Pk が未入力のため変圧器抵抗 RT = 0 と仮定しました — 最小短絡電流は実際より大きくなります",
   "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "電流または長さが不明な線路の損失は含まれていません: {list}",
-  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0、Pk または価格が未入力: 比較に含まれていません"
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0、Pk または価格が未入力: 比較に含まれていません",
+  "{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)": "コンセント／照明器具シンボル {n} 個が自動調整配列内にあり、回路に割り当てられていません（EXPLODE で分解して割り当ててください）",
+  "Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)": "ブロック内のコンセント／照明器具シンボル {n} 個は確認していません（凡例でなければ EXPLODE で分解して回路に割り当ててください）",
+  "DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).": "注意：自動調整配列内のブロックは個別に数えられていません：{list}（EXPLODE で分解してください）。",
+  "Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır": "負荷データ（P、cos φ、U）が不足している回路：{list} — 需要は実際より小さく、結果は下限値にすぎません"
 }

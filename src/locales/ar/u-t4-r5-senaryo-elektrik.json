@@ -2,5 +2,9 @@
   "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "لم تُدخَل PkrT: افتُرض RT = 0، وتيارات القصر العظمى في الجانب الآمن؛ وحُسبت Ze بجمع مقادير الممانعات (حد أعلى)",
   "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: لم تُدخَل Pk، وافتُرضت مقاومة المحوّل RT = 0 — تظهر تيارات القصر الصغرى أكبر من حقيقتها",
   "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "لم تُحتسب مفاقيد الخطوط ذات التيار أو الطول غير المعروف: {list}",
-  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "لم تُدخَل P0 أو Pk أو السعر: لم يُدرج في المقارنة"
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "لم تُدخَل P0 أو Pk أو السعر: لم يُدرج في المقارنة",
+  "{n} priz / armatür sembolü ilişkili dizi içinde ve bir devreye atanmamış (EXPLODE ile parçalayıp atayın)": "رموز المقابس / وحدات الإنارة داخل مصفوفة ترابطية وغير المسندة إلى دائرة: {n} (فكّكها بالأمر EXPLODE ثم أسندها)",
+  "Blok içindeki {n} priz / armatür sembolü denetlenmedi (lejant değilse EXPLODE ile parçalayıp bir devreye atayın)": "رموز المقابس / وحدات الإنارة داخل البلوكات التي لم تُفحص: {n} (إن لم تكن وسيلة إيضاح ففكّكها بالأمر EXPLODE وأسندها إلى دائرة)",
+  "DİKKAT: ilişkili dizi içindeki bloklar tek tek sayılmadı: {list} (EXPLODE ile parçalayın).": "تنبيه: لم تُحسب البلوكات داخل المصفوفات الترابطية كلٌّ على حدة: {list} (فكّكها بالأمر EXPLODE).",
+  "Yük verisi (P, cos φ, U) eksik devreler: {list} — talep olduğundan küçük, sonuçlar yalnız alt sınırdır": "دوائر تنقصها بيانات الحمل (P، cos φ، U): {list} — الطلب أقل من الحقيقي، والنتائج حدّ أدنى فقط"
 }

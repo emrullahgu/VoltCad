@@ -136,7 +136,8 @@ test('AUTODEVRE "tüm devreleri dengele" pano penceresindeki dengelemeyle aynı 
   const doc = new CadDocument(), sym = (name, x) => { ensureSymbolBlock(doc, name); ensureAttdefs(doc, name); return { type: 'INSERT', layer: '0', name, insertionPoint: { x, y: 0, z: 0 }, xScale: 1, yScale: 1, rotation: 0 }; };
   doc.units = 4;
   const panoSym = sym('VC_ANA_PANO', 0); setAttr(doc, panoSym, 'PANO', 'A');
-  doc.commit('ekle', [{ id: 'p', before: null, after: panoSym }, { id: 'a', before: null, after: sym('VC_PRIZ_TOPRAKLI', 1000) }, { id: 'b', before: null, after: sym('VC_PRIZ_TOPRAKLI', 2000) }]);
+  doc.commit('ekle', [{ id: 'p', before: null, after: panoSym }, { id: 'a', before: null, after: sym('VC_PRIZ_TOPRAKLI', 1000) }, { id: 'b', before: null, after: sym('VC_PRIZ_TOPRAKLI', 2000) }, { id: 'c', before: null, after: sym('VC_PRIZ_TOPRAKLI', 5000) }, { id: 'd', before: null, after: sym('VC_PRIZ_TOPRAKLI', 5500) }]);
+  (await import('../src/arrays.js')).createRectArray(doc, ['c', 'd'], { rows: 1, cols: 2, rowSpacing: 0, colSpacing: 3000, angle: 0 }, { assoc: true });
   const alt = pano('B', { parent: 'A', ks: 1, circuits: [dev('1', { P: 6, S: 10, cable: 'NYM 3x10' })] }), ust = pano('A', { circuits: [] });
   const H = setup([ust, alt], doc);
   H.editor.sel = new Set(['a', 'b']);
@@ -150,6 +151,7 @@ test('AUTODEVRE "tüm devreleri dengele" pano penceresindeki dengelemeyle aynı 
     assert.deepEqual(H.bad, []);
     assert.deepEqual(ust.circuits.map((c) => c.phase).sort(), ['L2', 'L3'], 'B panosunun 6 kW yükü L1’dedir');
     assert.ok(H.open.querySelectorAll('th').some((x) => x.textContent === 'Phase'));
+    assert.match(H.open.textContent, /4 priz . armatür sembolü ilişkili dizi içinde/, 'dağıtılmayan semboller söylenir');
   } finally { setLang(eski); }
 });
 
@@ -160,4 +162,93 @@ test('asistan faz dengeleme önerisi tali pano yükünü sayar', async () => {
   assert.deepEqual(b.changes.map((x) => x.to).sort(), ['L2', 'L3']);
   // fazlar 6 / 2 / 2 kW: (6 − 2) / (10/3) = %120
   assert.equal(b.unbalance_after_pct, 120);
+});
+
+test('TESISATDENETIM: ilişkili dizi ve blok içindeki atanmamış semboller varken "tümü atanmış" denmez', async () => {
+  const { setup, openDialog, registry } = await import('./_diyalog.js');
+  await import('../src/ext/autocircuit.js');
+  const { ensureSymbolBlock } = await import('../src/symbols.js');
+  const { ensureAttdefs, setAttr } = await import('../src/electrical.js');
+  const { createRectArray } = await import('../src/arrays.js');
+  const { auditInstallation } = await import('../src/autocircuit.js');
+  const { electricalAudit } = await import('../src/agent/tools/elec-audit.js');
+  const doc = new CadDocument(); doc.units = 4;
+  const sym = (x, o = {}) => { ensureSymbolBlock(doc, 'VC_PRIZ_TOPRAKLI'); ensureAttdefs(doc, 'VC_PRIZ_TOPRAKLI'); const e = { type: 'INSERT', layer: '0', name: 'VC_PRIZ_TOPRAKLI', insertionPoint: { x, y: 0, z: 0 }, xScale: 1, yScale: 1, rotation: 0 }; for (const [k, v] of Object.entries(o)) setAttr(doc, e, k, v); return e; };
+  doc.commit('a', [{ id: 'a', before: null, after: sym(0, { PANO: 'A', DEVRE: '1', GUC: '1000' }) }, { id: 'b', before: null, after: sym(1000) }, { id: 'c', before: null, after: sym(1500) }]);
+  createRectArray(doc, ['b', 'c'], { rows: 2, cols: 3, rowSpacing: 1000, colSpacing: 3000, angle: 0 }, { assoc: true });
+  const project = { list: [pano('A')], source: null }, A = auditInstallation(doc, project, { unitM: 0.001 });
+  assert.deepEqual([A.unassigned.count, A.unassigned.nested.n, A.unassigned.inBlock.n], [0, 12, 0]);
+  const g = electricalAudit(doc, project);
+  assert.equal(g.counts.unassigned, 12); assert.ok(g.findings.some((q) => q.section === 'unassigned' && q.nested && q.count === 12));
+  const f = await openDialog(setup(project.list, doc), registry.actions.installaudit);
+  assert.match(f.textContent, /12 priz \/ armatür sembolü ilişkili dizi içinde/); assert.doesNotMatch(f.textContent, /sembolleri bir devreye atanmış/);
+  // sıradan blok (lejant olabilir): bulgu değildir, denetlenmediği yazılır
+  const L = new CadDocument(); L.units = 4; ensureSymbolBlock(L, 'VC_PRIZ_TOPRAKLI');
+  L.blocks.set('LEJANT', { name: 'LEJANT', basePoint: { x: 0, y: 0 }, entities: [sym(0), sym(100)] });
+  L.commit('l', [{ id: 'l', before: null, after: { type: 'INSERT', layer: '0', name: 'LEJANT', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, rotation: 0 } }]);
+  const B = auditInstallation(L, { list: [] }); assert.deepEqual([B.total, B.unassigned.nested.n, B.unassigned.inBlock.n], [0, 0, 2]);
+  assert.match((await openDialog(setup([], L), registry.actions.installaudit)).textContent, /Blok içindeki 2 priz/);
+});
+
+test('yeni devrenin fazı: çizimden güncelleme, "+ Devre" ve AUTODEVRE aynı fazı seçer (motor η, tali pano yükü)', async () => {
+  const { setup, openDialog, settle } = await import('./_diyalog.js');
+  const { phasePicker } = await import('../src/panel.js');
+  // Pel: L1 = 1/0,5 = 2 kW, L2 = 1,5 kW, L3 = 1,8 kW → L2 (mil gücüyle bakılsaydı L1)
+  const m = () => pano('A', { circuits: [dev('1', { kind: 'motor', P: 1, eta: 0.5 }), dev('2', { P: 1.5, phase: 'L2' }), dev('3', { P: 1.8, phase: 'L3' })] });
+  assert.equal(phasePicker({ list: [m()] }, m())(), 'L2');
+  // tali panonun 6 kW yükü L1'de: yeni devreler L2, L3
+  const alt = pano('B', { parent: 'A', ks: 1, circuits: [dev('1', { P: 6, S: 10, cable: 'NYM 3x10' })] }), ust = pano('A', { circuits: [] });
+  const f = await openDialog(setup([ust, alt]), panelDialog), ekle = f.querySelectorAll('button').find((b) => b.textContent === '+ Devre');
+  ekle.fire('click'); ekle.fire('click'); await settle();
+  assert.deepEqual(ust.circuits.map((c) => c.phase), ['L2', 'L3']);
+  const { syncPanel, ensureAttdefs, setAttr } = await import('../src/electrical.js'), { ensureSymbolBlock } = await import('../src/symbols.js');
+  const doc = new CadDocument(), N = 'VC_PRIZ_TOPRAKLI'; ensureSymbolBlock(doc, N); ensureAttdefs(doc, N);
+  doc.commit('x', ['1', '2'].map((no, i) => { const e = { type: 'INSERT', layer: '0', name: N, insertionPoint: { x: i * 1000, y: 0, z: 0 }, xScale: 1, yScale: 1, rotation: 0 }; for (const [k, v] of [['PANO', 'A'], ['DEVRE', no], ['GUC', '1000']]) setAttr(doc, e, k, v); return { id: no, before: null, after: e }; }));
+  ust.circuits = []; syncPanel(ust, doc, 0.001, { autoPhase: phasePicker({ list: [ust, alt] }, ust) });
+  assert.deepEqual(ust.circuits.map((c) => c.phase), ['L2', 'L3']);
+});
+
+test('kablo adı olmayan hat çizimde null yazmaz', () => {
+  const p = pano('A', { circuits: [dev('1', { cable: null })], feeder: { L: 10, S: 16 } });
+  const e = panelEntities(new CadDocument(), p, [0, 0], 2.5, [p]).entities.filter((x) => x.type === 'TEXT');
+  assert.ok(e.every((x) => typeof x.text === 'string' && !/null|undefined/.test(x.text)), JSON.stringify(e.map((x) => x.text)));
+});
+
+test('metraj ve maliyet: ilişkili dizi içindeki sembollerin tek tek sayılmadığı söylenir', async () => {
+  const { ensureSymbolBlock } = await import('../src/symbols.js'), { createRectArray } = await import('../src/arrays.js');
+  const doc = new CadDocument(); ensureSymbolBlock(doc, 'VC_PRIZ_TOPRAKLI');
+  doc.commit('a', ['a', 'b'].map((id, i) => ({ id, before: null, after: { type: 'INSERT', layer: '0', name: 'VC_PRIZ_TOPRAKLI', insertionPoint: { x: i * 1000, y: 0, z: 0 }, xScale: 1, yScale: 1, rotation: 0 } })));
+  const var_ = () => [projectBoq([], doc).notes, costQuantities([], doc).issues].map((l) => l.some((n) => /ilişkili dizi.*VC_ARRAY_1/.test(n)));
+  assert.deepEqual(var_(), [false, false]);
+  createRectArray(doc, ['a', 'b'], { rows: 2, cols: 3, rowSpacing: 1000, colSpacing: 3000, angle: 0 }, { assoc: true });
+  assert.deepEqual(var_(), [true, true]);
+  assert.ok(!costQuantities([], doc, null, { nested: true }).issues.some((n) => /ilişkili dizi/.test(n)), 'iç içe sayımda uyarı gerekmez');
+  assert.equal(costQuantities([], doc, null, { nested: true }).rows.find((r) => /priz/i.test(r.item)).qty, 12);
+});
+
+test('TALEP: boş ks 0 sayılmaz, eksik yük ve bilinmeyen akım söylenir, yinelenen pano adında sekme boş kalmaz', async () => {
+  const { setup, openTab, registry } = await import('./_diyalog.js');
+  const D = await import('../src/demand.js');
+  const { setPanelDemand } = await import('../src/panel.js');
+  await import('../src/ext/demand.js');
+  // el hesabı: kural k = 0,5; 2 kW → Pt = 2·0,5·ks; boş ks = 1
+  const prof = { id: 'x', name: 'x', rules: {}, default: { method: 'constant', factor: 0.5 } };
+  const geri = setPanelDemand(D.makePanelDemandHook({ profileFor: () => prof, useKs: () => true }));
+  try { for (const [ks, Pt] of [['', 1], [null, 1], [1, 1], [0.7, 0.7]]) near(computeProject([pano('A', { ks, circuits: [dev('1', { P: 2 })] })]).get('A').Pt, Pt, `ks=${ks}`); } finally { geri(); }
+  const oz = (l) => D.loadSummary(l, computeProject(l), {});
+  assert.deepEqual([oz([pano('A', { ks: '' })]).panels[0].k, oz([pano('A')]).building.buildingFactor], [1, 1]);
+  const u = oz([pano('A', { U: '' })]); assert.deepEqual([u.panels[0].I, u.building.I], [null, null]);
+  const eksik = [pano('A', { circuits: [dev('1'), dev('2', { P: '' }), dev('3', { desc: 'Yedek', P: 0 })] }), pano('B', { parent: 'A', circuits: [dev('7', { cos: '' })] })];
+  assert.deepEqual(oz(eksik).incomplete, ['A/2', 'B/7']); assert.match(D.summaryCsv(oz(eksik)), /A.2, B.7/); assert.equal(D.incompleteText(oz([pano('A')])), '');
+  setup(eksik); assert.match((await openTab('demand')).textContent, /eksik devreler: A.2, B.7/);
+  const H = setup([pano('A'), pano('A')]); let yazildi = 0; H.saveBlob = async () => { yazildi++; };
+  assert.match((await openTab('demand')).textContent, /Pano hesabı yapılamadı/);
+  const { exportCsv } = await import('../src/ext/demand.js'); await assert.rejects(exportCsv(), /Pano hesabı yapılamadı/); assert.equal(yazildi, 0);
+  assert.ok(registry.tabs.some((x) => x.key === 'demand'));
+});
+
+test('KISADEVRE: kaynağı girilmemiş yeni panoda motor notu "Infinity" yazmaz', () => {
+  const p = pano('A', { feeder: { cable: 'NYY 5x16', S: 16, L: '', mat: 'Cu' }, circuits: [dev('1', { kind: 'motor', phase: '3F', P: 5.5 })] });
+  const tx = scAnalyze(buildNetModel({ project: { list: [p], source: null } }), {}).issues.map((i) => i.text).join('|');
+  assert.match(tx, /Motor katkısı ihmal edildi.*— kA/); assert.doesNotMatch(tx, /Infinity|NaN|∞/);
 });
