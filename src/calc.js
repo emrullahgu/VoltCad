@@ -73,5 +73,21 @@ export function meshResistance(rho, A, Ltot) { return (rho / 4) * Math.sqrt(Math
 // ---------- Kısa devre ısıl dayanımı (adyabatik): S ≥ I·√t / k ----------
 /** k değerleri (A·√s/mm²) — IEC 60364-4-43, faz iletkenleri, başlangıç/son sıcaklıklara göre */
 export const K_THERMAL = { 'Cu-PVC': 115, 'Cu-XLPE': 143, 'Al-PVC': 76, 'Al-XLPE': 94 };
+/** 300 mm² üstü iletkende k (PVC); XLPE'de değişmez */
+const K_THERMAL_GT300 = { 'Cu-PVC': 103, 'Al-PVC': 68 };
+export const kThermal = (key, S = 0) => (+S > 300 && K_THERMAL_GT300[key]) || K_THERMAL[key];
+/** Bu sürenin altında yalnız Ik²·t ile yargı verilmez: üreticinin geçirilen enerji (I²t) verisi gerekir (IEC 60364-4-43 434.5.2) */
+export const THERMAL_TMIN = 0.1;
+/**
+ * Isıl dayanım denetimi. key: K_THERMAL anahtarı, S: bir kablonun kesiti, n: paralel kablo.
+ * @returns {{k, kMin, Smin, Imax, ok: boolean|null}} k: S'nin, kMin: Smin'in k değeri; ok null: t < 0,1 s, denetlenemedi
+ */
+export function thermalCheck({ Ika, t, key, S, n = 1 }) {
+  const np = Math.max(1, Math.round(+n || 1)), k = kThermal(key, S);
+  let kMin = K_THERMAL[key];
+  if (thermalMinSection(Ika, t, kMin) / np > 300 + 1e-9) kMin = kThermal(key, 301);
+  const Imax = thermalMaxCurrent(S * np, t, k);
+  return { k, kMin, Smin: thermalMinSection(Ika, t, kMin), Imax, ok: +t < THERMAL_TMIN - 1e-12 ? null : Imax >= Ika * (1 - 1e-12) };
+}
 export function thermalMinSection(Ika, t, k) { return (Ika * 1000 * Math.sqrt(t)) / k; }
 export function thermalMaxCurrent(S, t, k) { return (k * S) / Math.sqrt(t) / 1000; } // kA

@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newPanel, computeProject, panelCsv, panelEntities } from '../src/panel.js';
+import { setup, change, settle } from './_diyalog.js';
+import { showCalcKind } from '../src/ui/calc-panel.js';
 import { CadDocument } from '../src/document.js';
 import { scheduleRow } from '../src/agent/tools/elec-panel.js';
 import { dimensionProject } from '../src/net/dimension.js';
@@ -57,4 +59,23 @@ test('125 A üstü koruma: kompakt şalter, Ia = 1,2·Ii (Ii yoksa 1,2·10·In);
 test('125 A üstü motor devresi: ani açmama 0,8·Ii; Ii girilmeden sonuç eskisinden iyi olamaz', () => {
   const m = (o) => computeProject([pano({}, [devre({ kind: 'motor', desc: 'Pompa', P: 75, eta: 0.95, kst: 6, cos: 0.87, S: 95, cable: 'NYY 5x95', In: 160, ...o })])]).get('TP-1').rows[0].motor;
   yakin(m({}).noTrip, 800); yakin(m({ curve: 'D' }).noTrip, 1280); yakin(m({ Ii: 1600 }).noTrip, 1280); yakin(m({ In: 125 }).noTrip, 625);
+});
+
+test('ısıl dayanım kartı ve asistan: t < 0,1 s denetlenemez; k kesite göre (PVC > 300 mm²: 103 / 68)', async () => {
+  setup([]);
+  showCalcKind('therm'); await settle();
+  const box = document.querySelector('#tab-calc'), [I, s, S] = box.querySelectorAll('input'), k = box.querySelectorAll('select')[1];
+  const kart = async (o) => { for (const [el, v] of [[I, o.I], [s, o.t], [S, o.S]]) await change(el, String(v)); k.value = o.k || 'Cu-PVC'; k.fire('change'); await settle(); return box.textContent; };
+  const kisa = await kart({ I: 20, t: 0.02, S: 25 }); // Ik²·t = 8·10⁶ < (115·25)²: eskiden UYGUN
+  assert.doesNotMatch(kisa, /UYGUN/); assert.match(kisa, /434\.5\.2/);
+  assert.doesNotMatch(await kart({ I: 20, t: 0.02, S: 16 }), /UYGUN/);
+  assert.match(await kart({ I: 5, t: 0.1, S: 16 }), /UYGUN/);
+  const b = await kart({ I: 44, t: 1, S: 400 }); // 115·400 = 46 kA, doğrusu 103·400 = 41,2 kA
+  assert.match(b, /41,2 kA/); assert.match(b, /UYGUN DEĞİL/); assert.match(b, /427,18/);
+  assert.match(await kart({ I: 44, t: 1, S: 400, k: 'Cu-XLPE' }), /57,2 kA/);
+  const arac = (t_s, S_mm2 = 25) => shortCircuitCalc(null, { mode: 'chain', source: { Sr_kVA: 630, uk_pct: 4 }, t_s, cables: [{ L_m: 10, S_mm2 }] });
+  const a = arac(0.02), t = a.nodes[1].thermal;
+  assert.equal(t.ok, null); assert.ok(a.uyarilar.some((w) => /434\.5\.2/.test(w)));
+  assert.equal(arac(0.02, 1.5).nodes[1].thermal.ok, null);
+  assert.equal(arac(0.2, 1.5).nodes[1].thermal.ok, false); assert.equal(arac(0.2, 240).nodes[1].thermal.ok, true);
 });
