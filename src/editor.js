@@ -1514,17 +1514,18 @@ const TOOLS = {
         refAngle();
       },
     }); };
+    const apart = (p, q) => { const ok = Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-9; if (!ok) ed.app.message(i18n.t('Noktalar çakışık'), true); return ok; }; // yön vermez: ikinci nokta yeniden sorulur
     const refAngle = () => { t.ref = 'ref'; askPrompt(ed, t, i18n.t('Referans açıyı belirtin'), {
       title: ttl(), inputKind: 'angle', points: true, default: 0,
       onValue: (d) => { t.refAng = (d * Math.PI) / 180; newAngle(); },
-      onPoint: (p) => { t.refPts = [p]; t.ref = 'pick2'; askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { title: ttl(), onPoint: (q) => { t.refAng = ang(p, q); newAngle(); } }); },
+      onPoint: (p) => { t.refPts = [p]; t.ref = 'pick2'; askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { title: ttl(), onPoint: (q) => { if (apart(p, q)) { t.refAng = ang(p, q); newAngle(); } } }); },
     }); };
     const newAngle = () => { t.ref = 'new'; askPrompt(ed, t, i18n.t('Yeni açıyı belirtin'), {
       title: ttl(), keywords: [KW.points], inputKind: 'angle', points: true, default: 0,
       onValue: (d) => apply((d * Math.PI) / 180 - t.refAng),
       onPoint: (p) => apply(ang(t.pts[0], p) - t.refAng),
       onKeyword: () => { t.ref = 'pts1'; askPrompt(ed, t, i18n.t('İlk noktayı belirtin'), { title: ttl(), onPoint: (p) => {
-        t.newPts = [p]; t.ref = 'pts2'; askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { title: ttl(), onPoint: (q) => apply(ang(p, q) - t.refAng) });
+        t.newPts = [p]; t.ref = 'pts2'; askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { title: ttl(), onPoint: (q) => { if (apart(p, q)) apply(ang(p, q) - t.refAng); } });
       } }); },
     }); };
     return promptTool(ed, {
