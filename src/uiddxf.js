@@ -5,6 +5,7 @@
 //    Kayıt başına: 70 tür (0 katman, 1 blok, 2 belge) · 2 ad · 320 tablo kaydı tutamacı (varsa) · 1 UID.
 //    Geri okumada önce tutamaçla eşlenir (AutoCAD'de yeniden adlandırılan katman/blok da UID'sini korur), yoksa adla.
 // Bu modül parser.worker.js'ten de içe aktarılır (uidTableFromLibredwg): ağır modül içe aktarmayın.
+import { insertAll } from './dxf/pushall.js';
 import { newUid, validUid, ensureDocUids } from './uid.js';
 import { N_ } from './i18n.js';
 
@@ -154,7 +155,7 @@ export function writeUidXrecord(w) {
   const data = uidRecordPairs(doc, w.enc, tableHandles(w, 'LAYER', 'LAYER'), tableHandles(w, 'BLOCK_RECORD', 'BLOCK_RECORD'));
   P.splice(re, 0, [3, UID_XRECORD], [350, h]);
   const oe = find((p) => p[0] === 0 && p[1] === 'ENDSEC', os);
-  P.splice(oe, 0, [0, 'XRECORD'], [5, h], [102, '{ACAD_REACTORS'], [330, rootH], [102, '}'], [330, rootH], [100, 'AcDbXrecord'], [280, '1'], ...data);
+  insertAll(P, oe, [[0, 'XRECORD'], [5, h], [102, '{ACAD_REACTORS'], [330, rootH], [102, '}'], [330, rootH], [100, 'AcDbXrecord'], [280, '1']].concat(data));
   return true;
 }
 
