@@ -225,7 +225,14 @@ export function createTabs(o) {
   // ---------------- dosya başına pano projesi ----------------
   function keepProject() {
     if (!store || !H.project) return;
-    try { if (!storeProject(store, projectKeys(info(active)), H.project(), { blank: blankProject(), now: now() })) console.warn('Pano projesi saklanamadı (depo dolu)'); } catch (err) { console.warn('Pano projesi', err); }
+    const x = active, p = H.project();
+    let ok = false;
+    try { ok = storeProject(store, projectKeys(info(x)), p, { blank: blankProject(), now: now() }); } catch (err) { console.warn('Pano projesi', err); }
+    if (ok) { x.projFull = false; return; }
+    if (x.projSafe && x.projSafe === safeJson(p)) return; // aynı içerik .vcad olarak kaydedildi
+    // depo dolu: pano projesi yalnız bellekte. Kapanışta sorulsun diye çizim kaydedilmemiş sayılır
+    if (!x.doc.dirty) { x.doc.dirty = true; core.titleChanged?.(); changed('mark'); }
+    if (!x.projFull) { x.projFull = true; say('projfull'); }
   }
   function openProject(f) {
     if (!store || !H.setProject) return;
@@ -252,6 +259,7 @@ export function createTabs(o) {
     if (edited) { active.rev++; keepProject(); changed('saved'); return; }
     if (active.projDirty && !native && !projectKeys(info(active)).length) { active.doc.dirty = true; core.titleChanged?.(); say('project'); } else { active.projDirty = false; delRec(active); }
     active.projSig = projSigNow();
+    if (native) active.projSafe = safeJson(H.project?.());
     keepProject(); changed('saved');
   }
 
@@ -295,6 +303,7 @@ export function createTabs(o) {
       if (!unsaved(x)) return false;
       if (x === active && x.rec && at - x.recT >= REC_MAX) return true; // her değişiklik iz bırakmaz
       if (x.rec && sigOf(x) === x.recRev) return false;
+      if (!x.rec && !x.projDirty && !hasWork(x.doc)) return false; // yeni, dokunulmamış çizim
       x.chgT ??= at;
       return at - x.chgT >= settle && (!x.recT || at - x.recT >= recGap(x.recCost));
     });
@@ -303,7 +312,6 @@ export function createTabs(o) {
   }
   function tick() { keepProject(); return recTick(0); }
 
-      if (!x.rec && !x.projDirty && !hasWork(x.doc)) return false; // yeni, dokunulmamış çizim
   /** İşletim sistemi oturumu kapanıyor: kaydedilmemiş bütün çizimlerin kurtarma kaydı hemen yazılır */
   async function flush() { for (const x of [...tabs]) if (unsaved(x) && (x.rec || x.projDirty || hasWork(x.doc))) await writeRec(x); }
 

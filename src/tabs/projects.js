@@ -6,7 +6,7 @@ import { nameKey } from '../filename.js';
 import { pathKey } from './model.js';
 
 export const PROJECTS_KEY = 'voltcad.panels.byfile';
-export const MAX_PROJECTS = 60;
+export const MAX_CHARS = 3e6; // bütün kayıtlar için üst sınır: aynı depodaki uygulama ayarlarına yer kalır
 const isDrawing = (n) => /\.(dwg|dxf)$/i.test(String(n || ''));
 
 /** Çizimin proje anahtarları (açıldığı ve kaydedildiği dosya; ikisi de yoksa adı). .vcad ya da adsız çizim: boş */
@@ -25,27 +25,22 @@ export function projectFor(store, keys) {
 }
 /**
  * Projeyi saklar ve "voltcad.panels" kaydının sahibini yazar. blank: boş proje JSON'u — hiç kaydı olmayan çizim için yazılmaz.
- * Yer kalmazsa en eski kayıtlar düşer. Yazıldıysa / gerek yoksa true
+ * Başka çizimin kaydı hiçbir zaman silinmez (tek kopyadır). Yer yoksa yazılmaz → false: çağıran kullanıcıyı uyarır. Yazıldıysa / gerek yoksa true
  */
 export function storeProject(store, keys, project, { blank = '', now = Date.now() } = {}) {
   const st = readProjects(store), json = JSON.stringify(project), owner = keys[0] || null;
-  let dirty = st.owner !== owner;
+  let dirty = false;
+  const moved = st.owner !== owner;
   st.owner = owner;
   for (const k of keys) {
     const old = Object.hasOwn(st.map, k) ? JSON.stringify(st.map[k].p) : null;
     if (old === json || (old == null && json === blank)) continue;
     st.map[k] = { t: now, p: JSON.parse(json) }; dirty = true;
   }
-  if (!dirty) return true;
-  const order = Object.keys(st.map).sort((a, b) => st.map[a].t - st.map[b].t);
-  while (order.length > MAX_PROJECTS) delete st.map[order.shift()];
-  for (;;) {
-    try { store.setItem(PROJECTS_KEY, JSON.stringify(st)); return true; } catch {
-      const k = order.find((x) => !keys.includes(x));
-      if (!k) return false;
-      order.splice(order.indexOf(k), 1); delete st.map[k];
-    }
-  }
+  if (!dirty && !moved) return true;
+  const out = JSON.stringify(st);
+  if (dirty && out.length > MAX_CHARS && out.length > (store.getItem(PROJECTS_KEY) || '').length) return false;
+  try { store.setItem(PROJECTS_KEY, out); return true; } catch { return !dirty; }
 }
 
 /** Boş alanlar atılmış kopya: pencere açılınca oluşan boş ayarlar değişiklik sayılmaz; açıkça yazılan 0 ve false sayılır */

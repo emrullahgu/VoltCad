@@ -65,7 +65,7 @@ test('kurtarma: yalnız sahipsiz kayıtlar; canlı pencerenin ve kendi oturumun 
   assert.deepEqual(parseSession('{"files":[{"path":"a"},{"x":1},null],"active":"a"}'), { files: [{ path: 'a', name: '' }], active: 'a' });
 });
 
-test('pano projesi dosya başına: iki yol, boş proje yazılmaz, yer kalmayınca en eskisi düşer, .vcad saklanmaz', () => {
+test('pano projesi dosya başına: iki yol, boş proje yazılmaz, yer kalmayınca hiçbir kayıt silinmez ve yazılmadığı söylenir, .vcad saklanmaz', () => {
   const s = memStore(), P = (n) => ({ list: [{ name: n }], cur: 0 });
   assert.deepEqual(projectKeys({ fileName: 'a.vcad', filePath: 'C:/a.vcad' }), []);
   const k = projectKeys({ fileName: 'a.dwg', filePath: 'C:/a.dwg', savePath: 'C:/a_rev.dxf' });
@@ -75,8 +75,11 @@ test('pano projesi dosya başına: iki yol, boş proje yazılmaz, yer kalmayınc
   assert.equal(projectFor(s, [pathKey('c:\\A_REV.dxf')]).list[0].name, 'A');
   assert.equal(projectFor(s, [pathKey('C:/b.dwg')]), null); assert.equal(readProjects(s).owner, pathKey('C:/b.dwg'));
   const small = memStore(230);
-  for (let i = 0; i < 8; i++) assert.equal(storeProject(small, ['k' + i], P('p' + i), { now: i }), true);
-  assert.equal(projectFor(small, ['k7']).list[0].name, 'p7'); assert.equal(projectFor(small, ['k0']), null); assert.ok(small.getItem(PROJECTS_KEY).length <= 230);
+  const yazildi = []; for (let i = 0; i < 8; i++) yazildi.push(storeProject(small, ['k' + i], P('p' + i), { now: i }));
+  assert.equal(yazildi[0], true); assert.equal(yazildi[7], false, 'yazılamayan kayıt bildirilir');
+  yazildi.forEach((ok, i) => assert.equal(projectFor(small, ['k' + i])?.list[0].name ?? null, ok ? 'p' + i : null)); assert.ok(small.getItem(PROJECTS_KEY).length <= 230);
+  for (let i = 0; i < 80; i++) assert.equal(storeProject(s, ['d' + i], P('d' + i), { now: i }), true);
+  assert.equal(projectFor(s, ['d0']).list[0].name, 'd0', '60 dosyadan sonra da ilk kayıt durur');
 });
 
 // ---------------- yönetici ----------------
