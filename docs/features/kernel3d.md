@@ -30,10 +30,10 @@ Sıcak dosyalardaki küçük eklemeler: `src/document.js` (VSOLID dönüşümü 
 | Komut (takma adlar) | İşlev |
 |---|---|
 | **EXTRUDE** (`EXT`, `KATIEXTRUDE`, `KATIEXT`, `KEXT`, `EXTRUDESOLID`, `KATIYUKSELT`) | Seçili kapalı profilleri Z yönünde yükselterek katı yapar. Yükseklik yazılır (eksi: aşağı) ya da iki nokta gösterilir (yükseklik = iki nokta arası mesafe; yön Z farkının işaretinden, Z farkı yoksa — plan görünüşü — ikinci nokta birincinin altındaysa (Y azalıyorsa) aşağı, değilse yukarı). `kOniklik` (T): açı pozitifse uç daralır. `Kalınlık` (H) ve `yüz Ağı` (M) katı yerine DXF kalınlığı / 3DFACE üretir (EXTRUDEAG, bkz. model3d.md). |
-| **DONDUR3B** (`REVOLVE`, `REV`) | Seçili profilleri XY düzlemindeki bir eksen etrafında döndürür. Eksen iki noktayla ya da `X` / `Y` (dünya ekseni) ile verilir; açı derece, Enter = 360. Pozitif açı eksen yönüne göre sağ el kuralıyla döner. |
+| **DONDUR3B** (`REVOLVE`, `REV`) | Seçili profilleri XY düzlemindeki bir eksen etrafında döndürür. Eksen iki noktayla, `X` / `Y` (etkin UCS'in ekseni) ile ya da `Nesne` (N / O; Enter: çizgi ya da polyline'ın düz parçası, yön tıklanan uca yakın uçtan öteki uca) ile verilir; açı derece, Enter = 360. Pozitif açı eksen yönüne göre sağ el kuralıyla döner. |
 | **BIRLESIM** (`UNION`, `UNI`) | Seçili katıların birleşimi. |
 | **CIKAR** (`SUBTRACT`, `SU`) | Önce çıkarılacağı katılar seçilir (birden çoksa önce birleştirilir), komut ardından çıkarılacak katıları sorar. |
-| **BOX** (`KUTU`), **WEDGE** (`WE`, `KAMA`) | İki köşe + yükseklik (UCS eksenlerine göre). Köşe başka kotta yazılırsa (`x,y,z`) yükseklik sorulmaz. BOX: `Merkez`, `Küp`. |
+| **BOX** (`KUTU`), **WEDGE** (`WE`, `KAMA`) | İki köşe + yükseklik (UCS eksenlerine göre). Köşe başka kotta yazılırsa (`x,y,z`) yükseklik sorulmaz. `Merkez`, `Küp`, `Uzunluk` (UCS X boyunca uzunluk, Y boyunca genişlik, sonra yükseklik). |
 | **CYLINDER** (`CYL`, `SILINDIR`), **CONE** (`KONI`), **PYRAMID** (`PYR`, `PIRAMIT`) | Taban merkezi, yarıçap (`Çap`), yükseklik; koni ve piramitte `üst Yarıçap` (kesik). Piramitte `Kenar sayısı` ve `köşeden Geçen`. |
 | **SPHERE** (`KURE`), **TORUS** (`TOR`, `SIMIT`) | Merkez ve yarıçap(lar). |
 | **SLICE** (`SL`, `DILIMLE`) | Seçili katıları düzlemle böler: iki nokta (düşey düzlem), `XY` / `YZ` / `ZX` + nokta ya da `3 nokta`; kalacak taraf gösterilir ya da `İki taraf`. |
@@ -41,9 +41,9 @@ Sıcak dosyalardaki küçük eklemeler: `src/document.js` (VSOLID dönüşümü 
 | **INTERFERE** (`INF`, `GIRISIM`) | Seçili katıları ikişer ikişer denetler, çakışma hacmini bildirir, istenirse katı olarak oluşturur. Yalnız değen yüzler çakışma sayılmaz. |
 | **PRESSPULL** (`YUZCEK`) | Katının düz bir yüzünü dışa çeker (+) ya da içe iter (−). Yüz 3B görünümde tıklanır; planda tıklanan nokta en üstteki yüzü bulur; `x,y,z` yazılabilir. Yüzdeki delikler korunur, nesnenin kimliği değişmez. Kapalı 2B sınır için EXTRUDE kullanılır. |
 | **CONVTOSOLID** (`KATIYACEVIR`) | Seçili 3DFACE'leri birlikte, her POLYFACE ağını ve kalınlıklı her kapalı nesneyi ayrı ayrı katıya çevirir. Kapalı hacim oluşturmayan yüzler çevrilmez (açık kenar sayısı bildirilir). DELOBJ geçerlidir. |
-| **3DMOVE**, **3DROTATE** (`ROTATE3D`), **3DSCALE**, **3DALIGN**, **MIRROR3D** (`3DMIRROR`) | 3B dönüşümler. 3DROTATE ekseni iki nokta ya da `X` / `Y` / `Z` (UCS). 3DALIGN 1–3 nokta çiftiyle çalışır, ölçeklemez. Noktalar `x,y,z` yazılabilir; **MOVE / COPY** da yazılan Z'yi uygular. |
+| **3DMOVE**, **3DROTATE** (`ROTATE3D`), **3DSCALE**, **3DALIGN**, **MIRROR3D** (`3DMIRROR`) | 3B dönüşümler. 3DROTATE ekseni iki nokta ya da `X` / `Y` / `Z` (UCS). 3DMOVE'da ikinci noktada Enter, ilk noktayı yer değiştirme olarak kullanır. MIRROR3D'de ilk istemde verilen nokta, düzlemi tanımlayan üç noktanın ilkidir. 3DALIGN AutoCAD sırasıyla sorar: önce kaynağın 1–3 noktası (Enter: `Devam`), sonra hedefin 1–3 noktası (Enter: `Çıkış`); verilmeyen yönler etkin UCS eksenlerinden alınır, `Kopya` kaynağı korur, ölçeklemez. Noktalar `x,y,z` yazılabilir; **MOVE / COPY / ALIGN** da yazılan Z'yi uygular. |
 | **3DARRAY** (`3A`, `3BDIZI`) | 3B dizi: dikdörtgen (satır = UCS Y, sütun = UCS X, kat = Z) ya da dairesel (eleman sayısı kaynak dahil, dolgu açısı, herhangi yönde eksen, nesneler dönerek ya da dönmeden). Tek geri alma adımı; en çok 20 000 kopya |
-| **POLYSOLID** (`PSOLID`, `COKLUKATI`) | Yatay yol boyunca duvar: `Genişlik`, `Yükseklik`, `Hizalama` (yol duvarın solunda / ortasında / sağında), noktalarla ya da `Nesne` (çizgi, polyline, yay, daire); `Kapat` (başlangıç noktasına dönen yol da kapalı sayılır). Köşeler gönyelidir. Kendini kesen ya da genişliğe dar gelen yol reddedilir. Çizerken yay parçası yoktur (yaylı polyline çizip `Nesne` kullanın) |
+| **POLYSOLID** (`PSOLID`, `COKLUKATI`) | Yatay yol boyunca duvar: `Genişlik`, `Yükseklik`, `Hizalama` (yol duvarın solunda / ortasında / sağında), noktalarla ya da `Nesne` (Enter; çizgi, polyline, yay, daire); `Kapat` (başlangıç noktasına dönen yol da kapalı sayılır). Köşeler gönyelidir. Kendini kesen ya da genişliğe dar gelen yol reddedilir. Çizerken yay parçası yoktur (yaylı polyline çizip `Nesne` kullanın) |
 | **KESISIM** (`INTERSECT`, `IN`) | Seçili katıların ortak hacmi. |
 | **KATIBIRLESIM**, **KATICIKAR**, **KATIKESISIM** (`SOLIDUNION`, `SOLIDSUBTRACT`, `SOLIDINTERSECT`) | Yalnız katılar için aynı işlemler (bölge işlemine düşmez). |
 | **MASSPROP** (`KUTLEOZ`) | Seçimde katı varsa: hacim, yüzey alanı, sınır kutusu, kütle merkezi (birim yoğunluk), üçgen / köşe sayısı, su geçirmezlik. |
@@ -64,7 +64,7 @@ Sistem değişkenleri:
 | `VCSOLIDSEG` | 64 | Daire / yay / elips profillerinin ve döndürmenin tam tur bölüm sayısı (8–512) |
 | `VCSOLIDKERNEL` | `auto` | Boolean çekirdeği: `auto` (Manifold yüklüyse o, değilse `js`), `manifold`, `js` |
 
-Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCLE, tam ELLIPSE, yerel REGION (delikli ve çok parçalı; iç içelik derinliği çift olan halka dış sınır, tek olan deliktir). Döndürmede bölgenin tüm parçaları ve delikleri kullanılır.
+Kendini kesen polyline profil olamaz (EXTRUDE, REVOLVE, SWEEP ve LOFT nedenini yazar). Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCLE, tam ELLIPSE, yerel REGION (delikli ve çok parçalı; iç içelik derinliği çift olan halka dış sınır, tek olan deliktir). Döndürmede bölgenin tüm parçaları ve delikleri kullanılır.
 
 ## Veri modeli
 

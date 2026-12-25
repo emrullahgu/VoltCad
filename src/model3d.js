@@ -244,10 +244,11 @@ export function faceEdges(e) {
 
 const isClosedPoly = (e) => {
   const v = (e.vertices || []).filter((q) => !(q.flag & 16));
-  if (v.length < 3) return false;
+  const arc = v.some((q) => Math.abs(q.bulge || 0) > 1e-9); // iki köşeli yaylı polyline da alan çevirir (DONUT, polyline'a çevrilmiş daire)
+  if (v.length < (arc ? 2 : 3)) return false;
   if (e.flag & 1) return true;
   const a = v[0], b = v[v.length - 1];
-  return Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && v.length > 3;
+  return Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && v.length > (arc ? 2 : 3);
 };
 
 /** EXTRUDE için uygun profil mi: kapalı LWPOLYLINE / 2B polyline veya daire */

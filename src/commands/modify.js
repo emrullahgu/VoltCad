@@ -10,7 +10,7 @@ import { translate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
 import { transform3Command } from '../xform3d.js';
-import { translate3 } from '../kernel3d/solids.js';
+import { translate3, align3, scale3, mul3 } from '../kernel3d/solids.js';
 import { breakEntity } from '../modify.js';
 import { alignMatrix } from '../modify2.js';
 import { dist, breakAt, breakCurve, joinSmart, joinGroups, lengthOf, lengthenArcAngle } from '../cmdgeom.js';
@@ -341,20 +341,32 @@ export function alignTool(ed) {
   const ids = [...ed.sel], title = t('HİZALA');
   let tl;
   const ask = (text, onPoint, opts = {}) => prompt(ed, tl, text, { title, onPoint: (p) => { tl.pts.push(p); onPoint(); }, ...opts });
+  // Z'li (x,y,z) yazılan noktalar: 3B hizalama (src/xform3d.js); atlanan nesneler bildirilir
+  const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], (a[2] || 0) - (b[2] || 0));
+  function align3d(scale) {
+    if (!tl.pts.some((p) => p[2])) return false;
+    const [s1, d1, s2, d2] = tl.pts.map((p) => [p[0], p[1], p[2] || 0]), M = align3(s2 ? [s1, s2] : [s1], s2 ? [d1, d2] : [d1]);
+    const r = transform3Command(ed.doc, scale ? t('Hizala (ölçekli)') : t('Hizala'), ids, scale ? mul3(scale3(d1, d3(d1, d2) / d3(s1, s2)), M) : M);
+    if (r.note) queueMicrotask(() => msg(ed, r.note.replace(/^ — /, '')));
+    ed.selectionChanged();
+    ed.finishTool(scale ? t('{n} nesne hizalandı ve ölçeklendi', { n: r.n }) : t('{n} nesne hizalandı', { n: r.n }));
+    return true;
+  }
   function apply(scale) {
+    if (align3d(scale)) return;
     const [s1, d1, s2, d2] = tl.pts;
     ed.doc.transformIds(scale ? t('Hizala (ölçekli)') : t('Hizala'), ids, alignMatrix(s1, d1, s2, d2, scale), false);
     ed.selectionChanged();
     ed.finishTool(scale ? t('{n} nesne hizalandı ve ölçeklendi', { n: ids.length }) : t('{n} nesne hizalandı', { n: ids.length }));
   }
-  const one = () => { ed.doc.transformIds(t('Hizala'), ids, alignMatrix(tl.pts[0], tl.pts[1]), false); ed.selectionChanged(); ed.finishTool(t('Taşındı')); };
+  const one = () => { if (tl.pts.length > 2) tl.pts.length = 2; if (align3d(false)) return; ed.doc.transformIds(t('Hizala'), ids, alignMatrix(tl.pts[0], tl.pts[1]), false); ed.selectionChanged(); ed.finishTool(t('Taşındı')); };
   const scale = () => prompt(ed, tl, t('Nesneler hizalama noktalarına göre ölçeklensin mi?'), { title, inputKind: 'keyword', keywords: [KW.yes, KW.no], default: 'no', onKeyword: (id) => apply(id === 'yes') });
   const steps = [
     () => ask(t('İlk kaynak noktayı belirtin'), steps[1]),
     () => ask(t('İlk hedef noktayı belirtin'), steps[2]),
     () => ask(t('İkinci kaynak noktayı belirtin'), steps[3], { onEnter: one }), // Enter: yalnız taşı
     () => ask(t('İkinci hedef noktayı belirtin'), () => {
-      if (dist(tl.pts[0], tl.pts[2]) < 1e-12 || dist(tl.pts[1], tl.pts[3]) < 1e-12) { msg(ed, t('Noktalar çakışık'), true); tl.pts.splice(2); steps[2](); return; }
+      if (d3(tl.pts[0], tl.pts[2]) < 1e-12 || d3(tl.pts[1], tl.pts[3]) < 1e-12) { msg(ed, t('Noktalar çakışık'), true); tl.pts.splice(2); steps[2](); return; }
       steps[4]();
     }),
     () => prompt(ed, tl, t('Üçüncü kaynak noktayı belirtin'), { title, defaultText: t('devam'), onEnter: scale, onPoint: () => msg(ed, t('Üçüncü nokta çifti yalnız 3B hizalamada kullanılır; 2B çizimde Enter ile devam edin'), true) }),

@@ -291,7 +291,7 @@ registerTool('flatshot', (ed) => {
       if ((u === 'G' || u === 'GECERLI') && cur) { o.view = cur; askInsert(); return true; }
       const k = VIEW_KEYS[u];
       if (!k) return false;
-      import('../hlr.js').then((H) => { o.view = H.NAMED_VIEWS[k]; askInsert(); });
+      o.view = k; askInsert(); // hazır görünüşün adı: hemen yazılan yerleştirme noktası beklenen görünüşe gider
       return true;
     },
     onPoint(p) {
@@ -306,7 +306,7 @@ registerTool('flatshot', (ed) => {
     },
     run(ins) {
       o.busy = true;
-      runSolidJob(ed, tt, 'FLATSHOT', (signal) => flatshotCommand(doc, o.view, { insert: ins, signal }), report, { stop: () => { hlrClient?.terminate(); hlrClient = null; } });
+      runSolidJob(ed, tt, 'FLATSHOT', async (signal) => flatshotCommand(doc, typeof o.view === 'string' ? (await import('../hlr.js')).NAMED_VIEWS[o.view] : o.view, { insert: ins, signal }), report, { stop: () => { hlrClient?.terminate(); hlrClient = null; } });
     },
   };
   return tt;

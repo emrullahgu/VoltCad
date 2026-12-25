@@ -58,7 +58,7 @@ registerTool('polysolid', (ed) => {
     start(tl) {
       const num = (text, key) => prompt(ed, tl, text, distOpts(ed, tl, { title, positive: true, default: PS[key], onValue: (v) => { PS[key] = v; first(); return true; } }));
       const first = () => prompt(ed, tl, t('Başlangıç noktasını belirtin (genişlik {w}, yükseklik {h})', { w: f3(PS.width), h: f3(PS.height) }), {
-        title, keywords: [KWM.object, KWM.height, KWM.width, KWM.justify],
+        title, keywords: [KWM.object, KWM.height, KWM.width, KWM.justify], default: 'object',
         onPoint: (p) => { pts.push(P3(p)); next(); },
         onKeyword: (k) => {
           if (k === 'height') num(t('Yüksekliği belirtin'), 'height');
@@ -66,7 +66,6 @@ registerTool('polysolid', (ed) => {
           else if (k === 'justify') prompt(ed, tl, t('Yol duvarın neresinde (gidiş yönüne göre)'), { title, inputKind: 'keyword', keywords: [KWM.left, KWM.center, KWM.right], default: PS.justify, onKeyword: (j) => { PS.justify = j; first(); } });
           else object();
         },
-        onEnter: () => ed.finishTool(),
       });
       const object = () => prompt(ed, tl, t('Yol nesnesini seçin (çizgi, polyline, yay, daire)'), {
         title, onPoint: (p) => {

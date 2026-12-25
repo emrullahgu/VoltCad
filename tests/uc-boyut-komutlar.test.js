@@ -122,7 +122,7 @@ test('3DMOVE, 3DROTATE, 3DSCALE, 3DALIGN, MIRROR3D, MOVE Z; geri al/yinele', () 
   R.sel(id).go('MIRROR3D', 'XY', '0,0,0', 'Y'); chk(S(), 384, [4, 2, 6], 'MIRROR3D');
   const n = R.all().length; R.sel(id).go('MIRROR3D', 'YZ', '0,0,0', 'N'); assert.equal(R.all().length, n + 1); chk(R.solid, 384, [-4, 2, 6], 'ayna kopyası');
   for (let i = 0; i < 8; i++) R.doc.undo(); chk(S(), 48, [1, 2, 3], 'hepsi geri');
-  R.sel(id).go('3DALIGN', '0,0,0', '10,10,10', '2,0,0', '10,12,10', '0,4,0', '10,10,14'); chk(S(), 48, null, '3DALIGN');
+  R.sel(id).go('3DALIGN', '0,0,0', '2,0,0', '0,4,0', '10,10,10', '10,12,10', '10,10,14'); chk(S(), 48, null, '3DALIGN');
   nv(meshBBox(solidWorldMesh(S())), [10, 10, 10, 16, 12, 14], '3DALIGN kutu');
 });
 

@@ -96,9 +96,7 @@
   "Ölçek katsayısını belirtin": "Specify scale factor",
   "3B hizala": "3D align",
   "3DALIGN: noktalar çakışık ya da doğrusal": "3DALIGN: points are coincident or collinear",
-  "{n}. kaynak noktayı belirtin (x,y,z)": "Specify source point {n} (x,y,z)",
   "uygula": "apply",
-  "{n}. hedef noktayı belirtin (x,y,z)": "Specify destination point {n} (x,y,z)",
   "3B aynala": "3D mirror",
   "Ayna düzleminin ilk noktasını belirtin": "Specify first point of mirror plane",
   "3DPOLY: {n} köşeli 3B polyline": "3DPOLY: 3D polyline, vertices: {n}",
@@ -206,5 +204,17 @@
   "{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı": {
     "one": "{n} block could not be exploded: the ACIS solid inside cannot be converted to a mesh or the block is too large; left as it is",
     "other": "{n} blocks could not be exploded: the ACIS solids inside cannot be converted to a mesh or the blocks are too large; left as they are"
-  }
+  },
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "Source plane: specify base point (x,y,z)",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "Source plane: specify second point (X direction)",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "Source plane: specify third point (Y direction)",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "Destination plane: specify first point (x,y,z)",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "Destination plane: specify second point (X direction)",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "Destination plane: specify third point (Y direction)",
+  "DONDUR3B ({n} profil) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "one": "DONDUR3B ({n} profile) — Specify axis start point [Object / X / Y: current UCS axis] <Object>",
+    "other": "DONDUR3B ({n} profiles) — Specify axis start point [Object / X / Y: current UCS axis] <Object>"
+  },
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B — Select a line or a straight polyline segment to use as the axis",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "The profile intersects itself: fix the crossing edges"
 }
