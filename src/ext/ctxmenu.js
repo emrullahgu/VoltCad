@@ -5,6 +5,7 @@
 // kurar: boşta varsayılan menü, seçimde düzenleme menüsü, komut içinde istem seçenekleri + Enter/İptal.
 // showMenu() alt menülü, klavyeyle gezilebilen genel menüdür; durum çubuğu (src/ext/statusbar.js) da kullanır.
 import { registerCommand, registerAction, registerInit, getHost, registry } from '../ext-api.js';
+import { runButton } from '../cmdundo.js';
 import { resolveCommand, isKnownCommand, COMMANDS } from '../editor.js';
 import { SYSVARS } from '../sysvars.js';
 import { t } from '../i18n.js';
@@ -266,7 +267,7 @@ export function runAct(act, H = getHost()) {
   if (!HAS_DOM && (act.type === 'fill' || act.name === 'find' || act.name === 'properties')) return; // panel / komut satırı yok
   const ed = H.editor;
   switch (act.type) {
-    case 'run': ed.run(act.cmd); break;
+    case 'run': runButton(ed, act.cmd); break;
     case 'input': submitText(act.text); break;
     case 'keyword': ed.chooseKeyword?.(act.submit); break;
     case 'fill': { const inp = document.getElementById('cmdInput'); if (inp) { inp.value = act.text; inp.focus(); } return; }

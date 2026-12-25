@@ -10,6 +10,7 @@ import {
   registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerInit, registerPointerFilter, getHost,
 } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
+import { runButton } from '../cmdundo.js';
 import { regionOf } from '../layout/region.js'; // r6-pafta
 import { createGestureRecognizer, toGestureEvent, gestureAction, pointerKind } from '../touch/gestures.js';
 import { createLoupeSession, loupePlacement, loupeSource, LOUPE_DEFAULTS } from '../touch/loupe.js';
@@ -102,7 +103,7 @@ function act(a, g, ed) {
     case 'edit': { const id = hitAt(ed, g.x, g.y); if (id != null) app.editEntity?.(id); return; }
     case 'fit': ed.r.zoomExtents(); return;
     case 'zoomin': ed.r.zoomAt(g.x, g.y, 2); return;
-    case 'undo': ed.run('U'); return;
+    case 'undo': runButton(ed, 'U'); return;
     case 'redo': ed.run('REDO'); return;
     default:
   }
@@ -368,7 +369,7 @@ registerInit((host) => {
   nav.setAttribute('role', 'toolbar');
   nav.setAttribute('aria-label', t('Dokunmatik gezinme'));
   // Gezinme düğmeleri etkin aracı iptal etmez (renderer doğrudan); geri al / yinele komut yolundan gider.
-  const run = (cmd) => () => { const ed = host.editor; if (ed) ed.run(cmd); };
+  const run = (cmd) => () => { const ed = host.editor; if (ed) runButton(ed, cmd); };
   const btn = (glyph, label, fn) => {
     const b = document.createElement('button');
     b.type = 'button';

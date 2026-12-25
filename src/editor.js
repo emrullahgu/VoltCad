@@ -46,6 +46,7 @@ import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
 import * as CD from './commands/dims.js';
 import { peditTool } from './commands/pedit.js';
+import { markOp, undoLast } from './commands/util.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
@@ -1933,7 +1934,7 @@ function symbolTool(ed, name) {
   const sym = SYMBOLS.find((s) => s.name === name) || DYNAMIC_SYMBOLS.find((s) => s.name === name);
   if (DYNAMIC_SYMBOLS.some((s) => s.name === name)) ensureDynamicSymbol(ed.doc, name); else ensureSymbolBlock(ed.doc, name);
   let rot = 0;
-  const label0 = sym?.label || name;
+  const label0 = sym?.label || name, hist = [];
   const t = {
     prompt: (sym ? i18n.t('SEMBOL: {name} — Yerleştirme noktası [A=açı, şu an 0°] (Esc: bitir)', { name: label0 }) : i18n.t('BLOK: {name} — Yerleştirme noktası [A=açı, şu an 0°] (Esc: bitir)', { name: label0 })),
     ent(p) {
@@ -1949,8 +1950,9 @@ function symbolTool(ed, name) {
     onPoint(p) {
       const e = t.ent(p);
       if (!ed.doc.layers.has(e.layer)) { ed.doc.addLayer(e.layer, { 'E-PRIZ': '#ff7f00', 'E-AYDINLATMA': '#ffff00', 'E-PANO': '#ff00ff', 'E-ZAYIF-AKIM': '#00ffff', 'E-TEK-HAT': '#ffffff', 'E-TOPRAKLAMA': '#00ff00' }[e.layer] || '#ffffff'); ed.app.onLayers?.(); }
-      ed.doc.addEntities(i18n.t('Sembol: {name}', { name: label0 }), [e]);
+      hist.push(markOp(ed.doc, ed.doc.addEntities(i18n.t('Sembol: {name}', { name: label0 }), [e])));
     },
+    undoStep() { undoLast(ed, hist, i18n.t('Geri al')); }, // Ctrl+Z: son yerleştirilen sembol
     finish() { ed.finishTool(); },
     preview(ctx, r, c) { previewEntity(ctx, r, ed, t.ent(c)); },
   };

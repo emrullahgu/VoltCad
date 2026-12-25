@@ -240,6 +240,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
       }
       return false;
     },
+    undoStep() { if (!phase) return tool.onValue('U'); phase = null; refresh(); return true; }, // Ctrl+Z / Geri al düğmesi
     async finish() {
       if (phase) { phase = null; refresh(); return; }
       clearHover();

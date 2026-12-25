@@ -314,7 +314,7 @@ if (EXT.menu.length) {
   btnExt.classList.add('tb-tools');
   $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: shownCommand(it.kbd), run: () => { it.run(); canvas.focus(); } }))));
 }
-const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => editor.run('U'));
+const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => undoKey(editor));
 const btnRedo = tbtn('redo', '', t('Yinele (Ctrl+Y)'), () => editor.run('redo'));
 $('#editGroup').append(btnUndo, btnRedo);
 
