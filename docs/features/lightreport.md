@@ -18,7 +18,7 @@ toplar ve her mahali gereksinim tablosuyla karşılaştırır (✓ / ✗ / –).
 |---|---|---|
 | `AYDRAPOR` | `AYDINLATMARAPORU`, `AYDINLATMARAPOR`, `ISIKRAPOR`, `IŞIKRAPOR`, `LIGHTREPORT`, `LIGHTINGREPORT` | Rapor iletişim kutusu: proje bilgisi, seçenekler, mahal → profil / gereksinim ataması, "PDF oluştur" |
 
-Menü: *Araçlar ▾ → Aydınlatma tasarım raporu (PDF, uygunluk ✓/✗)…*
+Menü: `Elektrik → Aydınlatma` ve `Hesap → Raporlar` altında *Aydınlatma tasarım raporu (PDF, uygunluk ✓/✗)…*
 
 İletişim kutusu:
 
