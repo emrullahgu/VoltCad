@@ -74,7 +74,8 @@ import { serialQueue } from './openqueue.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
 import { ownsActivation } from './ui/focus.js';
-import { adoptCurrent, vcadCurrent } from './props/current.js';
+import { adoptCurrent, vcadCurrent, bindTextSize } from './props/current.js';
+import { textSpot, textBox } from './light/textspot.js';
 import * as i18n from './i18n.js';
 import { shownCommand } from './cmdnames.js';
 import { createDropQueue } from './dropqueue.js';
@@ -216,6 +217,7 @@ const app = {
   symbolAutoLayer: true,
   activeSymbol: null,
 };
+bindTextSize(app); // TEXTSIZE çizimle saklanır
 const editor = new Editor(app);
 setHost({
   app, editor, renderer, get doc() { return editor.doc; }, get modelDoc() { return doc; }, h, $, openDlg, toast, fmt,
@@ -1048,11 +1050,10 @@ app.lightDialog = (ring) => {
       if (!doc.layers.has('E-HESAP')) doc.addLayer('E-HESAP', '#00ff7f');
       const sz = st.size / toM;
       const ents = res.points.map(([x, y]) => ({ type: 'INSERT', layer: L, colorIndex: 256, name: st.sym, insertionPoint: { x, y, z: 0 }, xScale: sz, yScale: sz, zScale: sz, rotation: 0, columnCount: 1, rowCount: 1 }));
-      let cx = 0, cy = 0; for (let i = 0; i < ring.length; i += 2) { cx += ring[i]; cy += ring[i + 1]; } cx /= ring.length / 2; cy /= ring.length / 2;
       const th = 0.18 / toM;
       const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
-      ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1,
-        text: [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P') });
+      const text = [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P'), [cx, cy] = textSpot(ring, ...textBox(text, th)); // L biçimli odada da odanın içinde
+      ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, text });
       doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
       renderLayers();
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));

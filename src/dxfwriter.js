@@ -1,6 +1,7 @@
 // AutoCAD R12 (AC1009) ASCII DXF yazıcı — tüm AutoCAD / BricsCAD / ZWCAD / DraftSight sürümleri açar.
 // Doğal yazılan: LINE, CIRCLE, ARC, POLYLINE (bulge), TEXT, POINT, SOLID, 3DFACE, INSERT(+ATTRIB), ATTDEF
 // Patlatılarak (çizgi + yazı) yazılan: MTEXT, ELLIPSE, SPLINE, HATCH sınırı, DIMENSION, LEADER, MLEADER, TABLE
+import { textSizeOf } from './props/current.js';
 import { polyWidths } from './dxf/polywidth.js';
 import { nearestAci } from './colors.js';
 import { layerAci } from './dxf/tableprops.js';
@@ -274,6 +275,7 @@ export function writeDxf(doc, view = false) {
   if (doc.ltscale > 0) { w.g(9, '$LTSCALE'); w.g(40, doc.ltscale); }
   const ib = doc.header?.INSBASE; // BASE: R12 dosyası blok / dış başvuru olarak eklenince taban noktası
   w.g(9, '$INSBASE'); w.g(10, +ib?.x || 0); w.g(20, +ib?.y || 0); w.g(30, +ib?.z || 0);
+  const ts = textSizeOf(doc) ?? doc._srcHdr?.TEXTSIZE; if (ts > 0) { w.g(9, '$TEXTSIZE'); w.g(40, ts); }
   if ([0, 2].includes(doc.header?.ATTMODE)) { w.g(9, '$ATTMODE'); w.i(70, doc.header.ATTMODE); } // 1: varsayılan
   w.g(9, '$EXTMIN'); w.g(10, ext[0]); w.g(20, ext[1]); w.g(30, 0);
   w.g(9, '$EXTMAX'); w.g(10, ext[2]); w.g(20, ext[3]); w.g(30, 0);

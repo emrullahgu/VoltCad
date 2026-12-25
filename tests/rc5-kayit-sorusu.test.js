@@ -9,7 +9,7 @@ import '../src/cmdvars.js';
 import { Editor } from '../src/editor.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { adoptCurrent, vcadCurrent } from '../src/props/current.js';
+import { adoptCurrent, vcadCurrent, bindTextSize } from '../src/props/current.js';
 import { world } from './_sekme-world.js';
 import { world as lispWorld } from './r5-lisp-host.mjs';
 
@@ -17,7 +17,7 @@ const EXT_DIR = new URL('../src/ext/', import.meta.url);
 let w, H;
 before(async () => {
   for (const f of fs.readdirSync(EXT_DIR).filter((x) => x.endsWith('.js')).sort()) await import(new URL(f, EXT_DIR));
-  w = world(); H = w.H;
+  w = world(); H = w.H; bindTextSize(H.app);
   for (const k of ['currentLayer', 'currentColor']) Object.defineProperty(H.editor, k, Object.getOwnPropertyDescriptor(Editor.prototype, k));
   Object.assign(H.editor, { currentLayer: '0', currentColor: 256, snapUnit: [10, 10], defaultTextHeight: () => 2.5, run() {}, selectionChanged() {} });
   Object.assign(H.app.renderer, { showGrid: true, gridUnit: [10, 10], resize() {} });
@@ -55,8 +55,8 @@ test('çizimle saklanan her değişken değişince çizim kaydedilmemiş sayıl�
   }
   assert.deepEqual(silent, [], 'saklanıyor ama sorulmuyor');
   assert.deepEqual(extra, [], 'saklanmıyor ama soruluyor');
-  for (const k of ['LTSCALE', 'PSLTSCALE', 'CELTSCALE', 'CELWEIGHT', 'CELTYPE', 'USERI1', 'USERR5', 'CLAYER', 'CECOLOR', 'INSBASE', 'DIMASSOC', 'PDMODE', 'INSUNITS']) assert.ok(seen.includes(k), k + ' tarandı');
-  for (const k of ['TEXTSIZE', 'ORTHOMODE', 'GRIDMODE', 'SNAPMODE']) assert.ok(!seen.includes(k), k + ' dosyaya yazılmaz');
+  for (const k of ['LTSCALE', 'PSLTSCALE', 'CELTSCALE', 'CELWEIGHT', 'CELTYPE', 'USERI1', 'USERR5', 'CLAYER', 'CECOLOR', 'INSBASE', 'DIMASSOC', 'PDMODE', 'INSUNITS', 'TEXTSIZE']) assert.ok(seen.includes(k), k + ' tarandı');
+  for (const k of ['ORTHOMODE', 'GRIDMODE', 'SNAPMODE']) assert.ok(!seen.includes(k), k + ' dosyaya yazılmaz');
 });
 
 test('aynı değer, dosyadan yükleme ve sekme / çizim açılışı çizimi kaydedilmemiş saymaz', () => {

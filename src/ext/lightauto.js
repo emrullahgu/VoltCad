@@ -22,6 +22,7 @@ import * as EMX from './emergency.js';
 import { reportContext, state as reportsState } from './reports.js';
 import { typesFromLibrary } from '../light/phfile.js';
 import { buildRoom, cleanRingInfo, walls, ringCentroid } from '../light/room.js';
+import { textSpot, textBox } from '../light/textspot.js';
 import { autoLayout, sampleGeneralType, layoutSummary, AUTO_DEFAULTS, SAMPLE_LABEL } from '../light/autolayout.js';
 import { placeEmergency, placementSummary, project, routeFrame, REASONS } from '../light/emerg-auto.js';
 import { tOut, t, tn, decimalSep, getOutLang, parseNum } from '../i18n.js';
@@ -249,11 +250,11 @@ export function cmdLayout(ed, ids, o = {}) {
         changes.push({ id: allocId(doc), before: null, after: ins });
         placed++;
       }
-      const [cx, cy] = ringCentroid(r.room.ring);
       const v = r.res.verify;
+      const text = [`ARMYERLES ${r.res.n} × ${r.res.typeId}${r.res.sample ? tOut(' (örnek)') : ''}`, tOut('Em={Em} lx (hedef {E})  U0={U0}  UF={UF}  MF={MF}', { Em: fmtO(v.Em, 0), E: fmtO(r.res.E, 0), U0: fmtO(v.U0), UF: fmtO(r.res.UF, 2), MF: fmtO(r.res.MF) }), `SHR=${fmtO(r.res.shr)} ≤ ${fmtO(r.res.shrMax)}  ${fmtO(r.res.LPD, 1)} W/m²`].join('\\P');
+      const [cx, cy] = textSpot(r.room.ring, ...textBox(text, 0.18)); // L biçimli odada da odanın içinde
       changes.push({ id: allocId(doc), before: null, after: {
-        type: 'MTEXT', layer: HESAP_LAYER, colorIndex: 256, insertionPoint: { x: cx / toM, y: cy / toM, z: 0 }, textHeight: 0.18 / toM, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, [FLAG]: 'g',
-        text: [`ARMYERLES ${r.res.n} × ${r.res.typeId}${r.res.sample ? tOut(' (örnek)') : ''}`, tOut('Em={Em} lx (hedef {E})  U0={U0}  UF={UF}  MF={MF}', { Em: fmtO(v.Em, 0), E: fmtO(r.res.E, 0), U0: fmtO(v.U0), UF: fmtO(r.res.UF, 2), MF: fmtO(r.res.MF) }), `SHR=${fmtO(r.res.shr)} ≤ ${fmtO(r.res.shrMax)}  ${fmtO(r.res.LPD, 1)} W/m²`].join('\\P'),
+        type: 'MTEXT', layer: HESAP_LAYER, colorIndex: 256, insertionPoint: { x: cx / toM, y: cy / toM, z: 0 }, textHeight: 0.18 / toM, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, [FLAG]: 'g', text,
       } });
       if (P.replace) for (const [id, e] of modelEnts(doc)) if (e[FLAG] === 'g' && e.type === 'MTEXT' && insideRingFlat(e.insertionPoint.x * toM, e.insertionPoint.y * toM, r.room.ring) && !changes.some((c) => c.id === id)) changes.push({ id, before: structuredClone(e), after: null });
     }

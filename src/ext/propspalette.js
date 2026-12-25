@@ -125,7 +125,7 @@ function emptyPanel(H, redraw) {
     ctl({ key: 'c-ltscale', label: t('Çizgi tipi ölçeği'), kind: 'num', valid: (v) => v > 0 }, +currentVar(model, 'CELTSCALE'), sv('CELTSCALE')),
     ctl({ key: 'c-lw', label: t('Çizgi kalınlığı'), kind: 'lw', opts: LW_OPTIONS }, lwFromCel(+currentVar(model, 'CELWEIGHT')), (v) => sv('CELWEIGHT')(celFromLw(v))),
     ctl({ key: 'c-transp', label: t('Saydamlık'), kind: 'transp', valid: transOk }, parseTrans(currentVar(model, 'CETRANSPARENCY')) ?? BYLAYER, sv('CETRANSPARENCY')),
-    ctl({ key: 'c-height', label: t('Yazı yüksekliği'), kind: 'num', valid: (v) => v > 0 }, app.textHeight || ed.defaultTextHeight(), (v) => { app.textHeight = v; }),
+    ctl({ key: 'c-height', label: t('Yazı yüksekliği'), kind: 'num', valid: (v) => v > 0 }, app.textHeight || ed.defaultTextHeight(), (v) => { const d = app.doc || doc; if (app.textHeight !== v && d) d.dirty = true; app.textHeight = v; }),
   ];
   const ro = (label, v) => row(h, label, h('div', { class: 'ro' }, v));
   const v = r.view, c = ed.ucs ? ed.toU([v.cx, v.cy]) : [v.cx, v.cy];

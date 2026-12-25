@@ -1,4 +1,4 @@
-// Ü3.6 — Geçerli özelliklerin (CLAYER, CECOLOR, CELTYPE, CELTSCALE, CELWEIGHT) DXF gidiş-dönüşü. DOM yok. Ayrıntı: docs/features/ozellikler.md
+// Ü3.6 — Geçerli özelliklerin (CLAYER, CECOLOR, CELTYPE, CELTSCALE, CELWEIGHT, TEXTSIZE) DXF gidiş-dönüşü. DOM yok. Ayrıntı: docs/features/ozellikler.md
 //   yama    currentChanged(doc, ad, çiftler)   kaynağı yamalayan kayıt (dxf/patchwriter.js) yalnız değişen değeri yazar
 //   okuma  dxfCurrentProps(tampon)   HEADER metninden (LibreDWG başlıkta bu değerleri vermiyor) → src/parsecore.js
 //   yazma  celFinalize(w)            registerDxfFinalizer: başlık değerleri + kullanılmayan geçerli çizgi tipinin LTYPE kaydı
@@ -6,7 +6,7 @@ import { LW_TABLE } from '../geometry.js';
 import { readDxfText } from '../dxfpass.js';
 import { ltypeDxfRecord } from '../textltype.js';
 import { currentVar, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from './common.js';
-import { currentLayerOf, currentColorOf, layerNamed } from './current.js';
+import { currentLayerOf, currentColorOf, layerNamed, textSizeOf } from './current.js';
 import { nearestAci } from '../colors.js';
 
 /** İlk ENDSEC'e kadarki baytlar (başlık bölümü); en çok 4 MB */
@@ -25,7 +25,7 @@ export function dxfCurrentProps(buf) {
   }
   return out;
 }
-const CODES = { CLAYER: 8, CECOLOR: 62, CELTYPE: 6, CELTSCALE: 40, CELWEIGHT: 370, TEXTSTYLE: 7 }; // TEXTSTYLE: geçerli yazı stili
+const CODES = { CLAYER: 8, CECOLOR: 62, CELTYPE: 6, CELTSCALE: 40, CELWEIGHT: 370, TEXTSTYLE: 7, TEXTSIZE: 40 }; // TEXTSTYLE: geçerli yazı stili
 const unesc = (s) => s.replace(/\\U\+([0-9A-Fa-f]{4})/g, (m, x) => String.fromCharCode(parseInt(x, 16)));
 /** Başlık değeri (ham metin) → doğrulanmış değer | undefined */
 function parseVar(name, raw) {
@@ -34,7 +34,7 @@ function parseVar(name, raw) {
   if (name === 'CLAYER' || name === 'TEXTSTYLE') return unesc(s);
   if (name === 'CELTYPE') return unesc(s).toUpperCase();
   if (name === 'CECOLOR') return Number.isInteger(n) && n >= 0 && n <= 256 ? n : undefined;
-  if (name === 'CELTSCALE') return Number.isFinite(n) && n > 0 ? n : undefined;
+  if (name === 'CELTSCALE' || name === 'TEXTSIZE') return Number.isFinite(n) && n > 0 ? n : undefined;
   return [-1, -2, -3, ...LW_TABLE].includes(n) ? n : undefined;
 }
 
@@ -58,7 +58,7 @@ export function dwgCurrentProps(lib, ptr, db) {
 }
 
 /** Başlık değişkenlerinin adları: yazıcıya (setHeader) ve yamaya bildirilir; asıl değerleri celFinalize yazar */
-export const currentHeaderVars = () => [['$CLAYER', [[8, '0']]], ['$CECOLOR', [[62, '256']]], ['$CELTYPE', [[6, 'ByLayer']]], ['$CELTSCALE', [[40, '1.0']]], ['$CELWEIGHT', [[370, '-1']]]];
+export const currentHeaderVars = () => [['$CLAYER', [[8, '0']]], ['$CECOLOR', [[62, '256']]], ['$CELTYPE', [[6, 'ByLayer']]], ['$CELTSCALE', [[40, '1.0']]], ['$CELWEIGHT', [[370, '-1']]], ['$TEXTSIZE', [[40, '2.5']]]];
 const colorAci = (c) => (typeof c === 'string' ? nearestAci(c) : c); // başlıkta yalnız ACI yazılır
 /** Kaynak DXF'teki değer (pairs: [[kod, metin]]) belgedekinden farklı mı. Bu değişkenlerden değilse null */
 export function currentChanged(doc, name, pairs) {
@@ -67,6 +67,7 @@ export function currentChanged(doc, name, pairs) {
   const src = parseVar(k, (pairs || []).find((p) => +p[0] === code)?.[1]);
   if (k === 'CLAYER') { const now = currentLayerOf(doc), was = layerNamed(doc, src ?? '0'); return now == null ? was == null : now !== was; } // was null: kaynaktaki geçerli katman silinmiş
   if (k === 'CECOLOR') { const now = currentColorOf(doc); return now != null && colorAci(now) !== (src ?? 256); }
+  if (k === 'TEXTSIZE') { const now = textSizeOf(doc); return now != null && now !== src; }
   const now = currentVar(doc, k), was = src ?? CURRENT_DEFAULTS[k];
   return typeof was === 'number' ? +now !== was : String(now).toUpperCase() !== was;
 }
@@ -79,6 +80,8 @@ export function celFinalize(w) {
   const la = currentLayerOf(doc), col = currentColorOf(doc);
   if (la != null) put('$CLAYER', 8, w.enc(la));
   if (col != null) put('$CECOLOR', 62, String(colorAci(col)));
+  const th = textSizeOf(doc) ?? (doc._srcHdr?.TEXTSIZE > 0 ? doc._srcHdr.TEXTSIZE : null); // verilmemişse kaynaktaki değer kalır
+  if (th) put('$TEXTSIZE', 40, w.num ? w.num(th) : String(th));
   if (s > 0 && s !== 1) put('$CELTSCALE', 40, String(s));
   if (lw !== -1) put('$CELWEIGHT', 370, String(lw));
   if (lt === BYLAYER) return;

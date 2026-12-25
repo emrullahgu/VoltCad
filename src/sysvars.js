@@ -281,7 +281,7 @@ export const BUILTIN_SYSVARS = {
     normalize: (v) => { const s = String(typeof v === 'bigint' ? Number(v) : v ?? '').trim(); if (/^(bylayer|byblock)$/i.test(s)) return s.toUpperCase(); const n = Number(s); if (!(Number.isInteger(n) && n >= 0 && n <= 256)) throw new Error(t('CECOLOR: BYLAYER, BYBLOCK ya da 1–255')); return String(n); },
   },
   TEXTSIZE: {
-    type: 'real', scope: 'drawing', desc: t('Varsayılan yazı yüksekliği'),
+    type: 'real', scope: 'drawing', marksDirty: true, desc: t('Varsayılan yazı yüksekliği'),
     get: (c) => c.app?.textHeight || c.editor?.defaultTextHeight?.(),
     set: (v, c) => { if (c.app) c.app.textHeight = v; },
     normalize: (v) => { const n = toNumber(v); if (!(n > 0)) throw new Error(t('TEXTSIZE sıfırdan büyük olmalı')); return n; },
