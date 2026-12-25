@@ -1,0 +1,10 @@
+{
+  "{n} satır atlandı (rev. kodu boş)": {
+    "other": "{n}개 행을 건너뜀(개정 코드가 비어 있음)"
+  },
+  "{n} dosya birleşik PDF'te yok (ZIP çıktısını seçin): {list}": {
+    "other": "{n}개 파일이 통합 PDF에 없습니다(ZIP 출력을 선택하세요): {list}"
+  },
+  "Seçimde ölçülebilir nesne yok": "선택에 측정할 수 있는 객체가 없습니다",
+  "tarihsiz": "날짜 없음"
+}

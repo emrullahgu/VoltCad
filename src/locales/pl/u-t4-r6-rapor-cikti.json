@@ -1,0 +1,16 @@
+{
+  "{n} satır atlandı (rev. kodu boş)": {
+    "one": "Pominięto {n} wiersz (pusty kod rewizji)",
+    "few": "Pominięto {n} wiersze (pusty kod rewizji)",
+    "many": "Pominięto {n} wierszy (pusty kod rewizji)",
+    "other": "Pominięto {n} wiersza (pusty kod rewizji)"
+  },
+  "{n} dosya birleşik PDF'te yok (ZIP çıktısını seçin): {list}": {
+    "one": "{n} pliku nie ma w połączonym PDF (wybierz wyjście ZIP): {list}",
+    "few": "{n} plików nie ma w połączonym PDF (wybierz wyjście ZIP): {list}",
+    "many": "{n} plików nie ma w połączonym PDF (wybierz wyjście ZIP): {list}",
+    "other": "{n} pliku nie ma w połączonym PDF (wybierz wyjście ZIP): {list}"
+  },
+  "Seçimde ölçülebilir nesne yok": "Brak mierzalnych obiektów w zaznaczeniu",
+  "tarihsiz": "bez daty"
+}

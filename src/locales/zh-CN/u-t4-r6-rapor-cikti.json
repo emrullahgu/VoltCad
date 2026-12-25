@@ -1,0 +1,10 @@
+{
+  "{n} satır atlandı (rev. kodu boş)": {
+    "other": "已跳过 {n} 行（版次代码为空）"
+  },
+  "{n} dosya birleşik PDF'te yok (ZIP çıktısını seçin): {list}": {
+    "other": "{n} 个文件不在合并 PDF 中（请选择 ZIP 输出）：{list}"
+  },
+  "Seçimde ölçülebilir nesne yok": "所选内容中没有可测量的对象",
+  "tarihsiz": "无日期"
+}

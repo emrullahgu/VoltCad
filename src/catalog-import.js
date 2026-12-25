@@ -391,9 +391,10 @@ export function unzipXlsx(bytes) {
 /**
  * XLSX (OOXML) okuyucu: sayfa adları ve seçilen sayfanın satırları. Sayısal hücreler sayı (number) döner.
  * Biçimlendirme, formül (yalnız önbellek değeri okunur) ve tarih biçimi yorumlanmaz; percentScale: true iken yüzde
- * biçimli sayısal hücreler 100 ile çarpılır (gösterilen değer: 0,05 → 5).
+ * biçimli sayısal hücreler 100 ile çarpılır (gösterilen değer: 0,05 → 5); isoDates: true iken tarih biçimli hücreler
+ * (seri gün sayısı) ISO metne çevrilir (46027 → "2026-01-05"; 1900 ve 1904 tarih düzeni).
  * @param {Uint8Array|ArrayBuffer} bytes
- * @param {{sheet?: number|string, percentScale?: boolean, files?: object}} o  files: unzipXlsx() sonucu (birden çok sayfa
+ * @param {{sheet?: number|string, percentScale?: boolean, isoDates?: boolean, files?: object}} o  files: unzipXlsx() sonucu (birden çok sayfa
  *   okunurken arşiv bir kez açılır; bytes yok sayılır)
  * @returns {{sheets: string[], sheet: string, rows: (string|number)[][]}}
  */
@@ -424,6 +425,8 @@ export function readXlsx(bytes, o = {}) {
   const shared = st.shared;
   // isteğe bağlı: yüzde biçimli sayısal hücre (Excel 0,05 saklar, "%5" gösterir) gösterilen değere (5) çevrilir
   const pctXf = o.percentScale ? percentStyles(get('xl/styles.xml')) : null;
+  const dateXf = o.isoDates ? dateStyles(get('xl/styles.xml')) : null;
+  const d1904 = !!dateXf && /^(1|true)$/i.test(findAll(wbx, 'workbookPr')[0]?.attrs.date1904 || '');
   const byRow = new Map(); // Ü7 fuzz: satır numarası dosyadan gelir; r="1e9" boş satır doldururken belleği tüketiyordu (OOM)
   const sx = parseXml(sheetXml);
   let rAuto = 0;
@@ -447,6 +450,7 @@ export function readXlsx(bytes, o = {}) {
       else if (t === 'e') val = '';
       else { const s = txt(v); val = s === '' ? '' : Number.isFinite(+s) ? +s : s; }
       if (pctXf && typeof val === 'number' && pctXf.has(+(c.attrs.s || 0))) val = Math.round(val * 100 * 1e9) / 1e9;
+      if (dateXf && typeof val === 'number' && dateXf.has(+(c.attrs.s || 0))) val = serialDate(val, d1904);
       if (ci > cells.length && (st.pad += ci - cells.length) > XLSX_BUDGET.pad) throw tooBig();
       while (cells.length < ci) cells.push('');
       cells[ci] = val;
@@ -456,15 +460,27 @@ export function readXlsx(bytes, o = {}) {
   const rows = [...byRow.keys()].sort((a, b) => a - b).map((k) => byRow.get(k)); // boş satırlar zaten süzülüyordu: konum dolgusu gereksiz
   return { sheets: sheets.map((s) => s.name), sheet: sheets[si]?.name || '', rows: rows.filter((r) => r.some((c) => c !== '' && c != null)) };
 }
+/**
+ * Excel seri gün sayısı → "2026-01-05" (saat varsa "2026-01-05 18:00"). Aralık dışındaki sayı olduğu gibi kalır.
+ * 1900 düzeninde Excel 1900'ü artık yıl sayar: 60'tan küçük seri numaraları bir gün kayıktır.
+ */
+export function serialDate(n, d1904 = false) {
+  if (!(n >= (d1904 ? 0 : 1) && n < 2958466)) return n;
+  const min = Math.round((n + (d1904 ? 1462 : n < 60 ? 1 : 0) - 25569) * 1440), s = new Date(min * 60000).toISOString();
+  return min % 1440 ? `${s.slice(0, 10)} ${s.slice(11, 16)}` : s.slice(0, 10);
+}
 /** styles.xml → yüzde sayı biçimli hücre stili (cellXfs) indeksleri: yerleşik 9/10 ya da tırnak/kaçış dışında % içeren biçim kodu */
-function percentStyles(xml) {
+const percentStyles = (xml) => numFmtStyles(xml, (id) => id === 9 || id === 10, /%/);
+/** Tarih biçimli stiller: yerleşik 14–17, 22, Doğu Asya 27–31, 36, 50–54, 57, 58 ya da biçim kodunda gün / yıl (yalnız saat biçimi tarih değildir) */
+const dateStyles = (xml) => numFmtStyles(xml, (id) => (id >= 14 && id <= 17) || id === 22 || (id >= 27 && id <= 31) || id === 36 || (id >= 50 && id <= 54) || id === 57 || id === 58, /[dy]/i);
+function numFmtStyles(xml, builtin, rx) {
   const out = new Set();
   if (!xml) return out;
   const sx = parseXml(xml);
   const custom = new Map(findAll(sx, 'numFmt').map((f) => [+f.attrs.numFmtId, String(f.attrs.formatCode || '')]));
-  const isPct = (id) => id === 9 || id === 10 || (custom.has(id) && /%/.test(custom.get(id).replace(/"[^"]*"|\\./g, '')));
+  const hit = (id) => (custom.has(id) ? rx.test(custom.get(id).replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '')) : builtin(id));
   const xfs = findAll(sx, 'cellXfs')[0] || null;
-  kids(xfs, 'xf').forEach((xf, i) => { if (isPct(+(xf.attrs.numFmtId || 0))) out.add(i); });
+  kids(xfs, 'xf').forEach((xf, i) => { if (hit(+(xf.attrs.numFmtId || 0))) out.add(i); });
   return out;
 }
 // Tek geçiş: _x005F_x0041_ metindeki gerçek "_x0041_" dizisidir.

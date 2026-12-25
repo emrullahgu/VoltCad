@@ -29,7 +29,7 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §4.6 (rapor şablonları), §5.2 sat�
 | `REPORTBOOK` | `RAPORKITABI`, `RAPORPDF` | Seçili raporlar tek PDF'te: [içindekiler] + raporlar + [paftalar] |
 | `REPORTXLSX` | `RAPORXLSX` | Seçili raporlar tek XLSX'te (rapor başına bir sayfa) |
 | `REPORTLAYOUT` | `RAPORPAFTA` | Seçili raporlar çizim paftası olarak (`RAPOR <KİMLİK>[ n]`); yeniden üretimde aynı raporun eski paftaları değişir |
-| `XLSXIMPORT` | `XLSXAL`, `TABLOAL` | XLSX/CSV tablosu → revizyon listesine ekle ya da rapor paftası olarak ekle |
+| `XLSXIMPORT` | `XLSXAL`, `TABLOAL` | XLSX/CSV tablosu → revizyon listesine ekle ya da rapor paftası olarak ekle. Tarih biçimli hücre `2026-01-05` olarak okunur. Aynı rev. kodu güncellenir, tabloda sütunu olmayan alan korunur, rev. kodu boş satır atlanır ve sayısı söylenir. Aynı dosyanın aynı sayfası yeniden alınınca kendi paftası yenilenir |
 
 `RAPOR` (elektrik hesap raporu) değişmedi. Araçlar menüsünde "Raporlar…" ve "Tablo içe aktar…", Dışa aktar menüsünde
 "Rapor kitabı (PDF, yer imli)" ve "Raporlar (XLSX)" öğeleri vardır.

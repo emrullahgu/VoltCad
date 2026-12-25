@@ -275,7 +275,7 @@ registerAction('pvtrreport', () => {
     const make = async () => {
       try {
         const { bytes } = await buildTrReport(d, st.meta, st.checklist);
-        await H.saveBlob(`${(st.meta.proje || d.name || 'ges').replace(/[^\wçğıöşüÇĞİÖŞÜ-]+/g, '_')}_lisanssiz_ges_proje.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+        if ((await H.saveBlob(`${(st.meta.proje || d.name || 'ges').replace(/[^\wçğıöşüÇĞİÖŞÜ-]+/g, '_')}_lisanssiz_ges_proje.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }])) === null) return;
         H.toast?.(t('Lisanssız GES proje dosyası oluşturuldu (şablon — kullanıcı doğrulamalı)'));
       } catch (err) { msg.replaceChildren(h('div', { class: 'bad' }, t('Rapor oluşturulamadı: {message}', { message: err.message }))); }
     };

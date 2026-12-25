@@ -176,7 +176,7 @@ registerAction('lightreport', (ed, app) => {
       save();
       try {
         const { bytes } = await makeReport(H);
-        await H.saveBlob(`${baseName(H)}_aydinlatma_raporu.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+        if ((await H.saveBlob(`${baseName(H)}_aydinlatma_raporu.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }])) === null) return;
         H.toast?.(t('Aydınlatma raporu oluşturuldu'));
       } catch (err) { console.error(err); msg.replaceChildren(h('div', { class: 'bad' }, t('Rapor oluşturulamadı: {message}', { message: err.message }))); }
     };

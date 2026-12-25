@@ -11,7 +11,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerExportItem, extData, getHost, registry } from '../ext-api.js';
 import {
   parseVform, vformText, buildReport, composeBook, bookPdf, reportsXlsx, reportCsv, reportLayouts, isReportLayoutName, isGeneratedReportLayout,
-  revisionsFromTable, normalizeRevision, tableReport, SOURCES, reportTable,
+  revisionTable, normalizeRevision, tableReport, SOURCES, reportTable,
 } from '../reports.js';
 import { readWorkbook, parseCsv, XLSX_MIME } from '../xlsx.js';
 import { fieldEnv } from '../fields.js';
@@ -121,7 +121,7 @@ export async function exportBook(H = getHost()) {
   H.busy?.(true, t('Rapor kitabı hazırlanıyor…'));
   try {
     const { bytes, book } = await makeBook(H);
-    await H.saveBlob(`${baseName(H)}_raporlar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+    if ((await H.saveBlob(`${baseName(H)}_raporlar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }])) === null) return; // kaydetme iptal edildi: "hazır" denmez
     H.toast(t('Rapor kitabı: {pages} sayfa, {parts} bölüm (yer imleri ve iç bağlantılarla)', { pages: book.pageCount, parts: book.parts.length }));
   } finally { H.busy?.(false); }
 }
@@ -132,7 +132,7 @@ export function makeXlsx(H = getHost(), forms = selectedForms()) {
 }
 export async function exportXlsx(H = getHost(), forms = selectedForms()) {
   const bytes = makeXlsx(H, forms);
-  await H.saveBlob(`${baseName(H)}_raporlar.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
+  if ((await H.saveBlob(`${baseName(H)}_raporlar.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }])) === null) return;
   H.toast(tn('XLSX: {n} rapor (her biri ayrı sayfa)', forms.length));
 }
 export async function exportCsv(H, form) {
@@ -190,17 +190,31 @@ async function pickFile(accept, filters) {
 /** XLSX/CSV dosyası → {sheets: [{name, rows}]} */
 export function readTableFile(name, data) {
   const ext = String(name).split('.').pop().toLowerCase();
-  if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(new Uint8Array(data));
+  if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(new Uint8Array(data), { isoDates: true });
   const text = typeof data === 'string' ? data : decodeBytes(new Uint8Array(data)); // UTF-8 (BOM/UTF-16) geçersizse Windows-1254
   return { sheets: [{ name: String(name).replace(/\.[^.]+$/, ''), rows: parseCsv(text) }] };
 }
-/** Revizyonları tablodan ekler (aynı rev. kodu güncellenir) */
+/** Revizyonları tablodan ekler (aynı rev. kodu güncellenir; tabloda sütunu olmayan alan eski değerini korur) */
 export function importRevisions(rows) {
   const st = state();
-  const list = revisionsFromTable(rows);
-  for (const r of list) { const i = st.revisions.findIndex((x) => x.rev === r.rev); if (i >= 0) st.revisions[i] = r; else st.revisions.push(r); }
+  const { list, cols } = revisionTable(rows);
+  for (const r of list) { const i = st.revisions.findIndex((x) => x.rev === r.rev); if (i >= 0) st.revisions[i] = { ...st.revisions[i], ...Object.fromEntries(cols.map((k) => [k, r[k]])) }; else st.revisions.push(r); }
   getHost()?.saveProject?.();
   return list.length;
+}
+/** Revizyon aktarımının ileti metni ve durumu: atlanan satır söylenir, hiç kayıt yoksa hata gösterilir */
+function toastImported(H, rows) {
+  const n = importRevisions(rows), { skipped } = revisionTable(rows);
+  H.toast(tn('{n} revizyon kaydı alındı', n) + (skipped ? ' · ' + tn('{n} satır atlandı (rev. kodu boş)', skipped) : ''), !n || skipped > 0);
+}
+/** İçe aktarılan tablonun şablon kimliği: aynı dosyanın aynı sayfası eski paftasını yeniler, başka dosyanınki ona dokunmaz */
+export function tableFormId(file, sheet) {
+  const src = [...new Set([String(sheet), String(file).replace(/\.[^.]+$/, '')])].join(' ');
+  const s = src.toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, (c) => 'cgiosu'['çğıöşü'.indexOf(c)]);
+  const slug = s.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!/[^\x00-\x7f]/.test(s) && slug.length <= 40) return `tablo-${slug}`;
+  let k = 5381; for (const c of src) k = (k * 33 + c.codePointAt(0)) >>> 0; // kısalan ya da Latin dışı ad: ayırt edici ek
+  return `tablo-${slug.slice(0, 32)}-${k.toString(36)}`.replace('--', '-');
 }
 
 // ---------------- arayüz ----------------
@@ -236,8 +250,7 @@ function revisionEditor(H, onChange) {
         h('button', { class: 'btn small', type: 'button', onclick: () => guard(async () => {
           const f = await pickFile('.xlsx,.csv,.txt', [{ name: t('Tablo (XLSX, CSV)'), extensions: ['xlsx', 'csv', 'txt'] }]);
           if (!f) return;
-          const n = importRevisions(readTableFile(f.name, f.data).sheets[0]?.rows || []);
-          H.toast(tn('{n} revizyon kaydı alındı', n)); draw(); onChange?.();
+          toastImported(H, readTableFile(f.name, f.data).sheets[0]?.rows || []); draw(); onChange?.();
         }, t('Revizyon içe aktarma')) }, t('XLSX/CSV\'den al'))));
   };
   draw();
@@ -342,12 +355,12 @@ export async function importTableFlow(file = null) {
     const asLayout = () => guard(() => {
       const s = wb.sheets[si];
       const { form, table } = tableReport(s.rows, { title: s.name.toLocaleUpperCase('tr-TR'), name: s.name });
-      form.id = `tablo-${s.name}`.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9]+/g, '-').slice(0, 40);
+      form.id = tableFormId(f.name, s.name);
       const rep = buildReport(form, { table });
       const r = makeLayouts(H, [form], { rep });
-      H.toast(t('Tablo paftası: {list}', { list: r.added.join(', ') })); resolve(true); close();
+      H.toast(t('Tablo paftası: {list}', { list: r.added.join(', ') }) + (r.removed.length ? tn(' ({n} eski pafta değişti)', r.removed.length) : '')); resolve(true); close();
     }, t('Tablo paftası'));
-    const asRev = () => { const n = importRevisions(wb.sheets[si].rows); H.toast(tn('{n} revizyon kaydı alındı', n)); resolve(true); close(); };
+    const asRev = () => { toastImported(H, wb.sheets[si].rows); resolve(true); close(); };
     dlg.append(h('h2', {}, t('Tablo içe aktar — {name}', { name: f.name })), h('label', {}, t('Sayfa') + ' ', sel), prev,
       h('p', { class: 'muted' }, t('XLSX okuma: paylaşılan dizgiler ve sayfa XML\'i (biçim, birleştirilmiş hücre ve formül yorumlanmaz; formülün son değeri okunur). İlk satır başlık sayılır.')),
       h('div', { class: 'actions' },

@@ -1,0 +1,12 @@
+{
+  "{n} satır atlandı (rev. kodu boş)": {
+    "one": "{n} linha ignorada (código de revisão vazio)",
+    "other": "{n} linhas ignoradas (código de revisão vazio)"
+  },
+  "{n} dosya birleşik PDF'te yok (ZIP çıktısını seçin): {list}": {
+    "one": "{n} arquivo não está no PDF combinado (escolha a saída ZIP): {list}",
+    "other": "{n} arquivos não estão no PDF combinado (escolha a saída ZIP): {list}"
+  },
+  "Seçimde ölçülebilir nesne yok": "Nenhum objeto mensurável na seleção",
+  "tarihsiz": "sem data"
+}

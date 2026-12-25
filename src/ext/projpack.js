@@ -23,7 +23,7 @@ import { makeBook, selectedForms } from './reports.js';
 import { compute as costCompute } from './boqcost.js';
 import { currentModel as lightModel, makeReport as lightReport } from './lightreport.js';
 import { currentPvDesign, buildTrReport } from './pvelec.js';
-import { t, tOut } from '../i18n.js';
+import { t, tn, tOut } from '../i18n.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc || null;
@@ -97,7 +97,7 @@ registerPackPart({
       out.push({ name: `${ctx.base}_metraj.csv`, data: boqCsv(b), mime: 'text/csv', title: tOut('Metraj özeti (CSV)') });
       try {
         out.push({ name: `${ctx.base}_metraj.xlsx`, data: boqXlsx(b), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
-      } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Metraj özeti (Excel)'), m: err.message })); }
+      } catch (err) { ctx.warn(t('{p}: üretilemedi ({m})', { p: t('Metraj özeti (Excel)'), m: err.message })); }
     }
     try {
       const { cost, st } = costCompute();
@@ -106,10 +106,10 @@ registerPackPart({
         const o = { project: ctx.meta.project || ctx.base, date: ctx.meta.date, author: ctx.meta.author || '' };
         try {
           out.push({ name: `${ctx.base}_kesif_maliyet.xlsx`, data: costXlsx(cost, st, { title: `${o.project} — ${tOut('Keşif ve maliyet özeti')}` }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Keşif / maliyet (formüllü Excel)') });
-        } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Keşif / maliyet (formüllü Excel)'), m: err.message })); }
+        } catch (err) { ctx.warn(t('{p}: üretilemedi ({m})', { p: t('Keşif / maliyet (formüllü Excel)'), m: err.message })); }
         out.push({ name: `${ctx.base}_kesif_maliyet.pdf`, data: await costDocument(cost, st, o), mime: 'application/pdf', title: tOut('Keşif ve maliyet özeti') });
       }
-    } catch (err) { ctx.warn(tOut('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
+    } catch (err) { ctx.warn(t('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
     return out;
   },
 });
@@ -165,7 +165,7 @@ export async function makePackage(o = {}, host = H()) {
     try {
       const fs = await part.build(ctx);
       for (const f of fs || []) files.push({ ...f, section: part.section || f.section || 'other' });
-    } catch (err) { console.error(err); ctx.warn(tOut('{p}: üretilemedi ({m})', { p: part.label || part.key, m: err.message })); }
+    } catch (err) { console.error(err); ctx.warn(t('{p}: üretilemedi ({m})', { p: part.label || part.key, m: err.message })); }
   }
   const r = await buildProjectPackage({ meta: ctx.meta, files, revisions: ctx.revisions, zip: o.zip !== false, combined: o.combined !== false });
   r.warnings = [...ctx.warnings, ...r.warnings];
@@ -221,12 +221,15 @@ async function run() {
   let saved;
   try {
     if (choice.out === 'pdf') {
-      if (!r.pdf) { msg(t('Birleştirilecek PDF yok'), true); return; }
+      if (!r.pdf) { msg([t('Birleştirilecek PDF yok'), ...r.warnings].join(' · '), true); return; }
       saved = await h0.saveBlob(r.pdfName, r.pdf, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
     } else saved = await h0.saveBlob(r.zipName, r.zip, 'application/zip', [{ name: 'ZIP', extensions: ['zip'] }]);
   } catch (err) { msg(t('Dosya yazılamadı: {msg}', { msg: err.message }), true); return; }
   if (!saved) return; // kaydetme penceresi iptal edildi: dosya yazılmadı
-  msg(t('Proje dosyası hazır: {n} dosya{p}', { n: r.rows.length, p: r.pdf ? t(', birleşik PDF {pages} sayfa', { pages: r.manifest.combinedPdf?.pages ?? '?' }) : '' }));
+  // yalnız birleşik PDF: çizim, tablo gibi PDF olmayan dosyalar içinde değildir; hazır sayılmaz, adıyla söylenir
+  const left = choice.out === 'pdf' ? r.rows.filter((x) => !x.from) : [];
+  if (left.length) r.warnings.unshift(tn('{n} dosya birleşik PDF\'te yok (ZIP çıktısını seçin): {list}', left.length, { list: left.map((x) => x.path).join(', ') }));
+  msg(t('Proje dosyası hazır: {n} dosya{p}', { n: r.rows.length - left.length, p: r.pdf ? t(', birleşik PDF {pages} sayfa', { pages: r.manifest.combinedPdf?.pages ?? '?' }) : '' }));
   if (r.warnings.length) msg(r.warnings.join(' · '), true);
 }
 

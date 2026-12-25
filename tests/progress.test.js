@@ -76,7 +76,7 @@ test('ölçüm satırları artıştır; kümülatif girdisi önceliklidir; negat
   assert.ok(q.periods[1].warnings.some((w) => /negatif/.test(w)));
   near(q.periods[2].items.get(a.id).cum, 1100); // kümülatif girildi, satır yok sayıldı
   const w3 = q.periods[2].warnings.join('\n');
-  assert.match(w3, /aşıldı \(%110\.0\)/);
+  assert.match(w3, /aşıldı \(%110,0\)/);
   assert.match(w3, /yok sayıldı/);
   assert.match(w3, /sözleşmede olmayan/);
   assert.match(w3, /İfade hatası/);

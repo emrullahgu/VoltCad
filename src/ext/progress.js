@@ -33,6 +33,7 @@ import { decodeVcad, vcadInput } from '../vcadfile.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { t, tOut, tn, tnOut, numLocale } from '../i18n.js';
+import { pctUi } from '../i18nout.js';
 import { itemText, unitText } from '../symtext.js';
 
 /** Birimin ekranda gösterimi (saklanan, CSV ve rapordaki birim değişmez) */
@@ -54,6 +55,9 @@ const UI = { open: new Set(), filter: '', diff: null, tab: 'items', onlyActive: 
 registerDocState({ key: 'progress', save: () => ({ open: UI.open, diff: UI.diff }), restore: (doc, st) => { UI.open = st?.open || new Set(); UI.diff = st?.diff || null; } }); // Ü5.9
 const money = (v, cur) => `${(+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ' ' + cur : ''}`;
 const qf = (v) => (+v || 0).toLocaleString(numLocale(), { maximumFractionDigits: 3 });
+const num2 = (v) => (+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pctF = (v) => pctUi((+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+const skippedText = (m) => (m.skipped ? t(' ({skipped} nesne ölçülemedi)', { skipped: m.skipped }) : '');
 const toast = (tt, bad = false) => getHost()?.toast?.(tt, bad);
 const baseName = () => (getHost()?.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
 
@@ -178,10 +182,11 @@ async function measureSelectionDialog(ed) {
   if (!r) return;
   const it = st.contract.items.find((x) => x.id === r.itemId);
   const m = measureEntities(ed.doc, ents, r.mode);
+  if (!m.n) { toast(t('Seçimde ölçülebilir nesne yok'), true); return; } // 0 miktarlı ölçüm satırı yazılmaz
   p.lines.push({ id: newId('S'), itemId: it.id, desc: r.desc || tnOut('Seçimden ölçüm ({n} nesne)', m.n), expr: '', value: Math.round(measureToPoz(it, m.value, r.mode) * 1000) / 1000, src: 'sel', uids: ents.map((e) => ensureUid(e)), measure: r.mode });
   UI.open.add(it.id);
   persist();
-  toast(t('{item}: +{qty} {unit} eklendi', { item: it.poz || it.desc, qty: qf(measureToPoz(it, m.value, r.mode)), unit: unitShown(it.unit) }));
+  toast(t('{item}: +{qty} {unit} eklendi', { item: it.poz || it.desc, qty: qf(measureToPoz(it, m.value, r.mode)), unit: unitShown(it.unit) }) + skippedText(m), m.skipped > 0);
   refresh();
 }
 
@@ -279,7 +284,7 @@ async function runDiff(src) {
   UI.diff = { d, label, t: new Date().toISOString() };
   st.lastDiff = { label, t: UI.diff.t, d };
   persist();
-  toast(t('Metraj farkı: {added} eklendi, {changed} değişti, {removed} kalktı{v}', { added: d.counts.added, changed: d.counts.changed, removed: d.counts.removed, v: d.totals.pct != null ? t(' — keşif artışı %{pct}', { pct: d.totals.pct.toFixed(2) }) : '' }));
+  toast(t('Metraj farkı: {added} eklendi, {changed} değişti, {removed} kalktı{v}', { added: d.counts.added, changed: d.counts.changed, removed: d.counts.removed, v: d.totals.pct != null ? t(' — keşif artışı %{pct}', { pct: num2(d.totals.pct) }) : '' }));
   refresh();
 }
 
@@ -304,7 +309,7 @@ function render(el) {
   // özet
   const sum = h('div', { class: 'result', style: 'margin-top:0' },
     h('div', {}, t('Sözleşme bedeli: '), h('b', {}, money(res.total, cur)), h('span', { class: 'muted' }, t(' · {n} kalem{v}', { n: C.items.length, v: C.frozenAt ? t(' · dondurulma {frozenAt}', { frozenAt: C.frozenAt }) : '' }))),
-    p ? h('div', {}, t('{no} No\'lu hak ediş ({date}){v}: bu dönem iş ', { no: p.no, date: p.date || '—', v: locked ? t(' — onaylı') : '' }), h('b', {}, money(I.now.work, cur)), t(' · kümülatif {work}{v}', { work: money(I.cum.work, cur), v: res.total > 0 ? ` (%${(I.cum.work / res.total * 100).toFixed(1)})` : '' })) : h('div', { class: 'muted' }, t('Dönem yok')),
+    p ? h('div', {}, t('{no} No\'lu hak ediş ({date}){v}: bu dönem iş ', { no: p.no, date: p.date || '—', v: locked ? t(' — onaylı') : '' }), h('b', {}, money(I.now.work, cur)), t(' · kümülatif {work}{v}', { work: money(I.cum.work, cur), v: res.total > 0 ? ` (${pctF((I.cum.work / res.total) * 100)})` : '' })) : h('div', { class: 'muted' }, t('Dönem yok')),
     p ? h('div', {}, t('Ödenecek (bu dönem): '), h('b', { class: 'ok' }, money(I.now.pay, cur))) : null,
     st.template.fictional ? h('div', { class: 'bad' }, t('KURGUSAL örnek şablon etkin — oranlar gerçek değildir')) : null);
 
@@ -320,7 +325,7 @@ function render(el) {
   // dönem seçici
   const per = h('div', { class: 'row', style: 'gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:4px' },
     h('select', { onchange: (e) => set(() => { st.cur = e.target.value; }), disabled: !st.periods.length },
-      ...st.periods.map((x) => h('option', { value: x.id, selected: x === p }, `${x.no} No'lu — ${x.date || 'tarihsiz'}${x.locked ? t(' (onaylı)') : ''}`))),
+      ...st.periods.map((x) => h('option', { value: x.id, selected: x === p }, `${t('{no} No\'lu hak ediş', { no: x.no })} — ${x.date || t('tarihsiz')}${x.locked ? t(' (onaylı)') : ''}`))),
     p ? h('input', { type: 'date', value: p.date, disabled: locked, title: t('Dönem sonu (hak ediş) tarihi'), onchange: (e) => set(() => { p.date = e.target.value; }) }) : null,
     p ? h('label', { class: 'chk', title: t('Onaylı hak ediş: ölçümler kilitlenir ve miktar / tutar / icmal o anki değerleriyle dondurulur (şablon, fiyat ya da önceki dönem sonradan değişse de değişmez). Onayı kaldırmak dondurulmuş değerleri siler.') }, h('input', { type: 'checkbox', checked: locked, onchange: (e) => set(() => { setLocked(st, p, e.target.checked); }) }), t('Onaylı')) : null,
     p && !locked && idx === st.periods.length - 1 ? btn(t('Sil'), t('Son dönemi siler'), async () => {
@@ -365,7 +370,7 @@ function render(el) {
         tb.append(h('tr', { onclick: () => { if (open) UI.open.delete(it.id); else UI.open.add(it.id); draw(); }, title: `${it.poz}: ${it.desc}` },
           h('td', {}, h('span', { style: bad ? 'color:var(--danger)' : '' }, `${bad ? '⚠ ' : ''}${it.poz || it.no}`), h('div', { class: 'muted', style: 'font-size:11px' }, it.desc)),
           h('td', { class: 'n' }, `${qf(x.now)}`, h('div', { class: 'muted', style: 'font-size:11px' }, `Σ ${qf(x.cum)} / ${qf(it.qty)} ${unitShown(it.unit)}`)),
-          h('td', { class: 'n' }, money(x.amtNow), h('div', { class: 'muted', style: 'font-size:11px' }, x.pct == null ? '' : `%${x.pct.toFixed(1)}`))));
+          h('td', { class: 'n' }, money(x.amtNow), h('div', { class: 'muted', style: 'font-size:11px' }, x.pct == null ? '' : pctF(x.pct)))));
         if (open) tb.append(h('tr', {}, h('td', { colspan: '3', style: 'cursor:default' }, editor(it, x))));
       }
       box.replaceChildren(h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Poz / tanım')), h('th', {}, t('Bu dönem')), h('th', {}, t('Tutar ({cur})', { cur })))), tb));
@@ -397,7 +402,7 @@ function render(el) {
           const m = measureLayers(doc, pat.split(','), mode);
           if (!m.n) { toast(t('Katmanda ölçülebilir nesne yok'), true); return; }
           set(() => { p.cum[it.id] = Math.round(measureToPoz(it, m.value, mode) * 1000) / 1000; });
-          toast(tn('{n} nesne → {v} {unit}', m.n, { v: qf(measureToPoz(it, m.value, mode)), unit: unitShown(it.unit) }));
+          toast(tn('{n} nesne → {v} {unit}', m.n, { v: qf(measureToPoz(it, m.value, mode)), unit: unitShown(it.unit) }) + skippedText(m), m.skipped > 0);
         }),
         btn(t('Seçimden'), t('Seçili nesnelerden ölçüm satırı — HAKEDISOLC'), () => { UI.open.add(it.id); measureSelectionDialog(H.editor).catch((err) => toast(err.message, true)); })),
       h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px;margin-top:4px' }, tn('Ölçüm satırları (ataşman) — {n}', lines.length), hasCum && lines.length ? h('span', { class: 'bad' }, t(' (kümülatif girildiği için yok sayılıyor)')) : null),
@@ -494,7 +499,7 @@ function render(el) {
         h('td', {}, itemText(r.item), h('div', { class: 'muted', style: 'font-size:11px' }, `${qf(r.qOld)} → ${qf(r.qNew)} ${unitShown(r.unit)}`)),
         h('td', { class: 'n', style: r.dQty < 0 ? 'color:var(--danger)' : '' }, `${r.dQty > 0 ? '+' : ''}${qf(r.dQty)}`),
         h('td', { class: 'n' }, r.dAmt == null ? '—' : money(r.dAmt))));
-      box.append(h('div', { class: 'result' }, h('div', {}, d.label), h('div', {}, t('Tutar: {old} → {new} (', { old: money(D.totals.old, cur), new: money(D.totals.new, cur) }), h('b', {}, `${D.totals.d >= 0 ? '+' : ''}${money(D.totals.d, cur)}`), D.totals.pct != null ? t('; keşif artışı %{pct})', { pct: D.totals.pct.toFixed(2) }) : ')'),
+      box.append(h('div', { class: 'result' }, h('div', {}, d.label), h('div', {}, t('Tutar: {old} → {new} (', { old: money(D.totals.old, cur), new: money(D.totals.new, cur) }), h('b', {}, `${D.totals.d >= 0 ? '+' : ''}${money(D.totals.d, cur)}`), D.totals.pct != null ? t('; keşif artışı %{pct})', { pct: num2(D.totals.pct) }) : ')'),
         h('div', { class: 'muted' }, t('{added} eklendi, {changed} değişti, {removed} kalktı{v}', { added: D.counts.added, changed: D.counts.changed, removed: D.counts.removed, v: D.counts.unpriced ? t('; {unpriced} fiyatsız', { unpriced: D.counts.unpriced }) : '' }))),
       h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Kalem')), h('th', {}, t('Δ miktar')), h('th', {}, t('Δ tutar')))), tb),
       h('p', { class: 'note' }, t('Son metraj farkı projede saklanır ve XLSX / PDF çıktısına "Metraj farkı" olarak eklenir.')));
@@ -525,7 +530,7 @@ function render(el) {
         btn(t('Ekle'), '', () => {
           const q = +xin.qty.value, pr = +xin.price.value;
           if (!xin.desc.value.trim() && !xin.poz.value.trim()) { toast(t('Poz ya da tanım girin'), true); return; }
-          if (!(q >= 0) || !(pr >= 0) || xin.price.value === '') { toast(t('Miktar ve birim fiyat girin'), true); return; }
+          if (!(q >= 0) || !(pr >= 0) || xin.qty.value === '' || xin.price.value === '') { toast(t('Miktar ve birim fiyat girin'), true); return; }
           set(() => { C.items.push(manualItem({ poz: xin.poz.value.trim(), desc: xin.desc.value.trim(), unit: unitStored(xin.unit.value), qty: q, price: pr })); C.items.forEach((it, i) => { it.no = String(i + 1); }); });
         })));
   }

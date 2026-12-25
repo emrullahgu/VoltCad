@@ -1,0 +1,12 @@
+{
+  "{n} satır atlandı (rev. kodu boş)": {
+    "one": "{n} row skipped (empty revision code)",
+    "other": "{n} rows skipped (empty revision code)"
+  },
+  "{n} dosya birleşik PDF'te yok (ZIP çıktısını seçin): {list}": {
+    "one": "{n} file is not in the combined PDF (choose the ZIP output): {list}",
+    "other": "{n} files are not in the combined PDF (choose the ZIP output): {list}"
+  },
+  "Seçimde ölçülebilir nesne yok": "No measurable objects in the selection",
+  "tarihsiz": "undated"
+}

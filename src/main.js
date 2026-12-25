@@ -1135,7 +1135,7 @@ async function publishLayouts() {
   try {
     const pages = ls.map((L) => layoutPage(doc, L, { base: { mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw } })); // PAGESETUP varsa o
     const bytes = await plotPdfMulti(pages, baseName());
-    await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+    if (!(await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]))) return; // kaydetme iptal edildi
     toast(t('{length} sayfalık PDF hazır', { length: ls.length }));
   } catch (err) { console.error(err); toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
@@ -1391,7 +1391,7 @@ function plotDialog() {
         const { bytes, scaleText } = await plotPdf(lay ? renderer.layout.paperDoc : doc, { layout: lay ? { viewports: renderer.layout.viewports, modelDoc: doc } : null, margin: lay ? 0 : undefined, noFrame: !!lay, window: win, paper: st.paper, landscape: st.landscape, scaleN: st.scale === 'fit' ? null : st.scale, mono: st.mono, lineMm: st.lineMm, useLw: st.useLw,
           title: lay ? null : { project: st.project, drawing: st.drawing, author: st.author, date: new Date().toLocaleDateString(numLocale(getOutLang())) } });
         const name = `${st.drawing || baseName()}${lay ? `_${renderer.layout.name}` : ''}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : formatN(st.scale, '-')}.pdf`;
-        await saveBlob(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+        if (!(await saveBlob(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]))) return;
         toast(t('PDF hazır: {paper} {scaleText}', { paper: st.paper, scaleText }));
       } catch (err) { console.error(err); toast(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
     };
@@ -1538,9 +1538,9 @@ app.reportDialog = () => openDlg((f, resolve, close) => {
       const bytes = await electricalReport(panelProject.list, meta, panelProject.source, { Doc: W?.DocxDoc });
       resolve(true); close();
       const file = t('{project}_hesap_raporu.pdf', { project: (meta.project || 'proje').replace(/[\\/:*?"<>|]+/g, '_') });
-      if (W) await saveBlob(file.replace(/\.pdf$/, '.docx'), new Blob([bytes], { type: W.DOCX_MIME }), W.DOCX_MIME, [{ name: t('Word belgesi'), extensions: ['docx'] }]);
-      else await saveBlob(file, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-      toast(t('Hesap raporu oluşturuldu'));
+      const saved = W ? await saveBlob(file.replace(/\.pdf$/, '.docx'), new Blob([bytes], { type: W.DOCX_MIME }), W.DOCX_MIME, [{ name: t('Word belgesi'), extensions: ['docx'] }])
+        : await saveBlob(file, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+      if (saved) toast(t('Hesap raporu oluşturuldu'));
     } catch (err) { toast(t('Rapor oluşturulamadı: {msg}', { msg: err.message }), true); }
   };
   f.append(h('h2', {}, t('Elektrik hesap raporu (PDF)')),

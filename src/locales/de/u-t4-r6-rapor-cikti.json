@@ -1,0 +1,12 @@
+{
+  "{n} satır atlandı (rev. kodu boş)": {
+    "one": "{n} Zeile übersprungen (Revisionscode leer)",
+    "other": "{n} Zeilen übersprungen (Revisionscode leer)"
+  },
+  "{n} dosya birleşik PDF'te yok (ZIP çıktısını seçin): {list}": {
+    "one": "{n} Datei fehlt in der Gesamt-PDF (ZIP-Ausgabe wählen): {list}",
+    "other": "{n} Dateien fehlen in der Gesamt-PDF (ZIP-Ausgabe wählen): {list}"
+  },
+  "Seçimde ölçülebilir nesne yok": "Keine messbaren Objekte in der Auswahl",
+  "tarihsiz": "ohne Datum"
+}

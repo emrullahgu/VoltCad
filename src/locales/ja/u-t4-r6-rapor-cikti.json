@@ -1,0 +1,10 @@
+{
+  "{n} satır atlandı (rev. kodu boş)": {
+    "other": "{n} 行をスキップしました（改訂コードが空）"
+  },
+  "{n} dosya birleşik PDF'te yok (ZIP çıktısını seçin): {list}": {
+    "other": "{n} 個のファイルは結合 PDF に含まれていません（ZIP 出力を選択してください）: {list}"
+  },
+  "Seçimde ölçülebilir nesne yok": "選択内に計測できるオブジェクトがありません",
+  "tarihsiz": "日付なし"
+}

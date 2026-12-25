@@ -184,13 +184,13 @@ export function installForms() {
 const safeName = (s) => String(s || 'fv').replace(/[^\wçğıöşüÇĞİÖŞÜ-]+/g, '_');
 async function savePdf(H, design, blank) {
   const { bytes } = await makeCommBook(H, { design, blank });
-  await H.saveBlob(`${safeName(design.name || design.id)}_devreye_alma${blank ? '_bos' : ''}.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+  if ((await H.saveBlob(`${safeName(design.name || design.id)}_devreye_alma${blank ? '_bos' : ''}.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }])) === null) return;
   H.toast?.(t('FV devreye alma formları ({v}) PDF oluşturuldu', { v: blank ? t('boş') : t('dolu') }));
 }
 async function saveXlsx(H, design, blank) {
   const { bytes } = makeCommXlsx(H, { design, blank });
   const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-  await H.saveBlob(`${safeName(design.name || design.id)}_devreye_alma${blank ? '_bos' : ''}.xlsx`, new Blob([bytes], { type: mime }), mime, [{ name: 'Excel', extensions: ['xlsx'] }]);
+  if ((await H.saveBlob(`${safeName(design.name || design.id)}_devreye_alma${blank ? '_bos' : ''}.xlsx`, new Blob([bytes], { type: mime }), mime, [{ name: 'Excel', extensions: ['xlsx'] }])) === null) return;
   H.toast?.(t('FV devreye alma formları ({v}) XLSX oluşturuldu', { v: blank ? t('boş') : t('dolu') }));
 }
 

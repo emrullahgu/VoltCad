@@ -184,14 +184,16 @@ export function autoWidths(rows, max = 60) {
 
 /**
  * Çalışma kitabının tüm sayfaları (basit tablolar: paylaşılan dizgiler + sayfa XML'i). Biçim ve formül yorumlanmaz;
- * formüllü hücrede önbellek değeri okunur. o.percentScale: yüzde biçimli sayısal hücreler gösterilen değere (×100) çevrilir.
+ * formüllü hücrede önbellek değeri okunur. o.percentScale: yüzde biçimli sayısal hücreler gösterilen değere (×100) çevrilir;
+ * o.isoDates: tarih biçimli hücreler ISO metne çevrilir.
  * @returns {{sheets: {name: string, rows: (string|number)[][]}[]}}
  */
 export function readWorkbook(bytes, o = {}) {
   const files = unzipXlsx(bytes); // arşiv bir kez (sınırlı) açılır, tüm sayfalarda yeniden kullanılır
-  const first = readXlsx(null, { sheet: 0, percentScale: !!o.percentScale, files });
+  const opt = { percentScale: !!o.percentScale, isoDates: !!o.isoDates, files };
+  const first = readXlsx(null, { sheet: 0, ...opt });
   const out = [{ name: first.sheet, rows: first.rows }];
-  for (let i = 1; i < first.sheets.length; i++) { const s = readXlsx(null, { sheet: i, percentScale: !!o.percentScale, files }); out.push({ name: s.sheet, rows: s.rows }); }
+  for (let i = 1; i < first.sheets.length; i++) { const s = readXlsx(null, { sheet: i, ...opt }); out.push({ name: s.sheet, rows: s.rows }); }
   return { sheets: out };
 }
 

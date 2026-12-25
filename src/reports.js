@@ -24,6 +24,7 @@ import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './
 import { parallelCount } from './boq.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
+import { serialDate } from './catalog-import.js';
 import { SYMBOLS } from './symbols.js';
 import { parseMarker } from './schemgen.js';
 import { isCableDef } from './cables.js';
@@ -1013,16 +1014,30 @@ export function normalizeRevision(r) {
   if (!rev) return null;
   return { rev, date: str(r.date).trim().slice(0, 32), desc: str(r.desc), by: str(r.by), checked: str(r.checked), approved: str(r.approved) };
 }
+/** Revizyon tarihi: biçimsiz Excel seri gün sayısı da tarihtir (46027 → 2026-01-05), 2026 gibi yıl olduğu gibi kalır; saat atılır */
+const revDate = (v) => str(typeof v === 'number' && v >= 20000 && v < 73051 ? serialDate(v) : v).replace(/^(\d{4}-\d\d-\d\d)[ T]\d\d:\d\d(:\d\d(\.\d+)?)?$/, '$1');
+const REV_HEADS = { rev: N_('Rev.'), date: N_('Tarih'), desc: N_('Açıklama'), by: N_('Hazırlayan'), checked: N_('Kontrol'), approved: N_('Onay') };
 /** Tablo satırları (XLSX/CSV içe aktarma) → revizyon kayıtları. Başlık satırı tanınırsa sütunlar eşlenir. */
-export function revisionsFromTable(rows) {
+export const revisionsFromTable = (rows) => revisionTable(rows).list;
+/**
+ * revisionsFromTable'ın ayrıntılısı. skipped: rev. kodu boş olduğu için alınmayan satır sayısı; cols: tabloda bulunan alanlar.
+ * @returns {{list: object[], skipped: number, cols: string[]}}
+ */
+export function revisionTable(rows) {
   const list = (rows || []).filter((r) => Array.isArray(r) && r.some((c) => str(c).trim()));
-  if (!list.length) return [];
+  if (!list.length) return { list: [], skipped: 0, cols: [] };
   const keys = { rev: /^rev/i, date: /tarih|date/i, desc: /a[cç][ıi]klama|desc|konu/i, by: /haz[ıi]rlayan|by|[çc]izen/i, checked: /kontrol|check/i, approved: /onay|appr/i };
-  const head = list[0].map((c) => str(c));
-  const map = {};
-  for (const [k, rx] of Object.entries(keys)) { const i = head.findIndex((h) => rx.test(h)); if (i >= 0) map[k] = i; }
+  const head = list[0].map((c) => str(c).trim());
+  const map = {}, taken = new Set();
+  const put = (k, test) => { if (map[k] != null) return; const i = head.findIndex((h, j) => h && !taken.has(j) && test(h)); if (i >= 0) { map[k] = i; taken.add(i); } };
+  // önce programın kendi listesindeki başlıklar (arayüz ve belge dilinde: "Datum", "Beschreibung"…), sonra yaygın adlar
+  const low = (s) => s.toLowerCase();
+  for (const [k, s] of Object.entries(REV_HEADS)) { const own = new Set([s, t(s), tOut(s)].map(low)); put(k, (h) => own.has(low(h))); }
+  for (const k of ['date', 'desc', 'checked', 'approved', 'by', 'rev']) put(k, (h) => keys[k].test(h)); // "Revizyon tarihi" rev. kodu, "Checked by" hazırlayan değildir
   const hasHead = map.rev != null;
   const order = ['rev', 'date', 'desc', 'by', 'checked', 'approved'];
   const body = hasHead ? list.slice(1) : list;
-  return body.map((r) => normalizeRevision(Object.fromEntries(order.map((k, i) => [k, r[hasHead ? map[k] ?? -1 : i] ?? ''])))).filter(Boolean);
+  const width = body.reduce((m, r) => Math.max(m, r.length), 0);
+  const out = body.map((r) => normalizeRevision(Object.fromEntries(order.map((k, i) => { const v = r[hasHead ? map[k] ?? -1 : i] ?? ''; return [k, k === 'date' ? revDate(v) : v]; })))).filter(Boolean);
+  return { list: out, skipped: body.length - out.length, cols: order.filter((k, i) => (hasHead ? map[k] != null : i < width)) };
 }
