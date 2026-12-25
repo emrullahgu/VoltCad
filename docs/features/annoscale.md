@@ -70,6 +70,7 @@ SELECTIONANNODISPLAY bu cihazda, ötekiler çizimle (`.vcad`) saklanır. AutoCAD
 **Model PDF çıktısı.** Model alanı çıktısı nesneleri geçerli CANNOSCALE boyutunda basar. Çıktı ölçeği (ör. 1:50) CANNOSCALE'den (ör. 1:100) farklıysa yazılar kâğıtta 2 kat büyük çıkar — AutoCAD'de de böyledir; çıktıdan önce CANNOSCALE'i çıktı ölçeğine getirin. ANNOALLVISIBLE = 0 iken gizli nesneler basılmaz.
 
 **Yeni nesneler (VCANNONEW = 1).** YAZI (T), NOT, MLEADER, DEVREBALON ve ölçü araçları (DIMLIN, DIMAL, DIMRAD, DIMDIA, DIMANG, DIMARC, DIMORD, akıllı ölçü, DIMBASELINE, DIMCONTINUE, QDIM) ek açıklamalı nesne oluşturur; ölçek listesi `[CANNOSCALE]` olur.
+- DTEXT "Kâğıt yazı yüksekliği (mm)" sorar (AutoCAD gibi); hizalı (A) ve sabit yükseklikli stilde yazı kurulduğu model boyunda kalır. MTEXT düzenleyicisi model yüksekliğini gösterir (başlangıç: son kâğıt yüksekliği × ölçek); girilen yükseklik ve çizilen sütun genişliği aynen korunur.
 - YAZI, NOT (yerel MLEADER kurarken, NOTEMLEADER = 1) ve MLEADER yazı isteminde başlık "ek açıklamalı (Yükseklik = kâğıt yüksekliği, mm)" der: girilen değer **kâğıt yüksekliğidir**, model yüksekliği = kâğıt × N / birim mm. Varsayılan değer son kullanılan kâğıt yüksekliğidir (2,5 mm).
 - Ölçüler ayardaki "yeni ölçü yazısı kâğıt yüksekliği" ile (varsayılan 2,5 mm), devre balonu "yeni yazı kâğıt yüksekliği" ile kurulur; ok boyu ve diğer boyutlar ölçü stilindeki oranlarını korur.
 - Kopyalanan / yapıştırılan nesneler yeni nesne sayılmaz. Komut dosyaları, LISP ve diğer modüllerin ürettiği yazılar ek açıklamalı yapılmaz.
@@ -91,7 +92,7 @@ SELECTIONANNODISPLAY bu cihazda, ötekiler çizimle (`.vcad`) saklanır. AutoCAD
 
 - MTEXT içindeki mutlak yükseklik kodları (`\H5;`) ve sabit yükseklikli yazı stilleri ölçeklenmez; göreli kodlar (`\H2x;`) ölçeklenir.
 - Blok içindeki ek açıklamalı nesneler ölçek değişiminde yeniden boyutlanmaz. EXPLODE ile patlatılınca göründükleri boyutta (INSERT ölçeği dahil) kalır; kâğıt boyutu bu boyuttan geçerli ölçekte yeniden türetilir.
-- DXF / DWG gidiş-dönüşünde VoltCAD'de oluşturulanlardan ölçü ve MLEADER dışındakiler ek açıklamalı kalır. VoltCAD ölçüleri DXF'ten düz (blok tabanlı) DIMENSION olarak, yerel MLEADER'lar LEADER + MTEXT olarak geri okunur (mevcut DXF yazıcısının sınırı); bu nesnelerin ek açıklama verisi açılışta düşer. Ek açıklamayı korumak için `.vcad` kullanın.
+- DXF / DWG gidiş-dönüşünde VoltCAD'de oluşturulanlardan ölçü ve MLEADER dışındakiler ek açıklamalı kalır. VoltCAD ölçüleri DXF'ten düz (blok tabanlı) DIMENSION olarak, yerel MLEADER'lar LEADER + MTEXT olarak geri okunur (mevcut DXF yazıcısının sınırı); bu nesnelerin ek açıklama verisi açılışta düşer (kayıtta kayıp raporu sayısını bildirir). Ek açıklamayı korumak için `.vcad` kullanın.
 - VoltCAD'de ek açıklamalı yapılan nesneye AutoCAD bağlam verisi ve bloğa `AcadAnnotative` işareti **yazılmaz**: kayıt düzeni gerçek dosyayla doğrulanamadı, hatalı kayıt dosyanın AutoCAD'de açılmasını engelleyebilir. AutoCAD bu nesneleri geçerli ölçekteki boyutunda, ek açıklamasız görür.
 - Tarama bağlam verisi (`ACDB_HATCHSCALECONTEXTDATA`) okunmaz; böyle tarama ek açıklamasız kalır ve verisi korunur.
 - Pafta başına ANNOALLVISIBLE yalnız `.vcad`'de saklanır; DXF / DWG'ye yazılmaz, dosyadan okunmaz.
@@ -103,4 +104,4 @@ SELECTIONANNODISPLAY bu cihazda, ötekiler çizimle (`.vcad`) saklanır. AutoCAD
 - Dosyanın ACAD_SCALELIST'indeki ölçeklerden yalnız kullanılanlar (geçerli ölçek, bağlam verisi) çizimin listesine alınır; ötekiler dosyada korunur.
 - CANNOSCALE kaydı denetimlerden (tutamaç, sahiplik, HANDSEED) geçer; gerçek AutoCAD'de açılıp denenmedi.
 
-Saf mantık: `src/annoscale.js`. Türler, konumlar, blok, ölçek listesi, seçim gösterimi: `src/anno/`. CANNOSCALE kaydı: `src/dxf/canno.js`. Arayüz: `src/ext/annoscale.js`. Çizim kancaları: `src/renderer.js` (drawTo / drawLayout), `src/pdf.js` (drawDoc), `src/document.js` (isVisible, paperDoc). Testler: `tests/annoscale.test.js`, `tests/annoscale-ext.test.js`, `tests/annoscale-fix.test.js`, `tests/r5-annotative.test.js`.
+Saf mantık: `src/annoscale.js`. Türler, konumlar, blok, ölçek listesi, seçim gösterimi: `src/anno/`. CANNOSCALE kaydı: `src/dxf/canno.js`. Arayüz: `src/ext/annoscale.js`. Çizim kancaları: `src/renderer.js` (drawTo / drawLayout), `src/pdf.js` (drawDoc), `src/document.js` (isVisible, paperDoc). Testler: `tests/annoscale.test.js`, `tests/annoscale-ext.test.js`, `tests/annoscale-fix.test.js`, `tests/r5-annotative.test.js`, `tests/r5-annotative-4.test.js`.

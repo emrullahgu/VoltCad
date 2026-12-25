@@ -1391,7 +1391,7 @@ const TOOLS = {
         if (!res || !res.text) { ed.finishTool(); return; }
         const L = ed.markupLayer();
         const nb = EXT.noteBuilder?.(ed, { tip, elbow, text: res.text, height: res.height, props: L }); // d3b/annot: yerel MLEADER (NOTEMLEADER)
-        if (nb?.length) { ed.doc.addEntities(i18n.t('Revizyon notu'), nb); ed.app.textHeight = res.height; ed.finishTool(i18n.t('Not eklendi')); return; }
+        if (nb?.length) { ed.app.textHeight = res.height; ed.doc.addEntities(i18n.t('Revizyon notu'), nb); ed.finishTool(i18n.t('Not eklendi')); return; }
         const dir = elbow[0] >= tip[0] ? 1 : -1;
         const land = [elbow[0] + dir * res.height * 1.5, elbow[1]];
         const a = Math.atan2(elbow[1] - tip[1], elbow[0] - tip[0]);

@@ -15,6 +15,7 @@ import { createDtextSession, parseJustify, needsTwoPoints, refitText } from '../
 import { collectEntries, buildEditsPatch, applyTextPatch, isTableInsert, isBlockDim } from '../text/findreplace.js';
 import { editTextPlain, textPlain } from '../text/textcodes.js';
 import { mtextPlain, editMTextPlain } from '../text/mtext.js';
+import { newTextPaper, keepTextPaper } from '../annoscale.js'; // VCANNONEW: yükseklik kâğıt mm
 
 const R2D = 180 / Math.PI;
 const DIM_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
@@ -166,6 +167,8 @@ let lastJust = 'L';
 registerTool('dtext', (ed) => {
   const H = getHost();
   const st = { phase: 'start', just: lastJust, height: ed.defaultTextHeight(), deg: +(((ed.ucs?.a || 0) * R2D).toFixed(6)), style: 'Standard', fixed: 0, wf: 1, obl: 0, p: null, p2: null, session: null, box: null, raf: 0 };
+  const pa = newTextPaper(ed.doc); // ek açıklamalı yazı: girilen yükseklik kâğıt mm
+  if (pa) st.height = pa.h * pa.k;
   const setPrompt = (s) => { tool.prompt = s; ed.app.prompt(s); };
   const promptStart = () => setPrompt(needsTwoPoints(st.just)
     ? t('DTEXT — Satırın ilk ucu ya da [Yasla (J) / Stil (S)] — yaslama {j}:', { j: st.just })
@@ -183,7 +186,7 @@ registerTool('dtext', (ed) => {
     if (st.just !== 'A' && !st.fixed) { promptHeight(); return; }
     if (st.p2) startLines(); else promptRot();
   };
-  const promptHeight = () => { st.phase = 'height'; setPrompt(t('Yükseklik <{h}>:', { h: +st.height.toPrecision(6) })); };
+  const promptHeight = () => { st.phase = 'height'; setPrompt(pa ? t('Kâğıt yazı yüksekliği (mm) <{h}>:', { h: +(st.height / pa.k).toPrecision(6) }) : t('Yükseklik <{h}>:', { h: +st.height.toPrecision(6) })); };
   const promptRot = () => { st.phase = 'rot'; setPrompt(t('Yazı açısı <{a}>:', { a: +st.deg.toFixed(4) })); };
   const place = () => {
     if (!st.box || !st.session) return;
@@ -200,7 +203,7 @@ registerTool('dtext', (ed) => {
     if (st.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(st.raf);
     st.raf = 0;
     if (st.box) { const v = st.box.value; st.box.close(); st.box = null; if (v && v.trim() && st.session) commit(v); }
-    if (st.session) { if (st.just !== 'A' && !st.fixed) ed.app.textHeight = st.height; lastJust = st.just; }
+    if (st.session) { if (st.just !== 'A' && !st.fixed) { if (pa) keepTextPaper(ed.doc, st.height / pa.k); else ed.app.textHeight = st.height; } lastJust = st.just; }
   };
   const end = () => { close(); st.phase = 'done'; ed.finishTool(st.session?.lines.length ? t('{n} satır yazı eklendi', { n: st.session.lines.length }) : undefined); };
   const startLines = () => {
@@ -242,7 +245,7 @@ registerTool('dtext', (ed) => {
       if (st.phase === 'height') {
         const n = Number(v.replace(',', '.'));
         if (!(n > 0)) { ed.app.message(t('Yükseklik pozitif bir sayı olmalı'), true); return true; }
-        st.height = n; if (st.p2) startLines(); else promptRot(); return true;
+        st.height = pa ? n * pa.k : n; if (st.p2) startLines(); else promptRot(); return true;
       }
       if (st.phase === 'rot') {
         const n = Number(v.replace(',', '.'));
@@ -319,12 +322,12 @@ registerTool('mtextnew', (ed) => {
     },
   };
   async function create(x, y, width) {
-    const h0 = ed.defaultTextHeight();
+    const pa = newTextPaper(ed.doc), h0 = pa ? pa.h * pa.k : ed.defaultTextHeight(); // düzenleyicide yükseklik model boyutundadır
     const res = await openMTextEditor({ src: '', height: h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, baseFont: styleFont(ed.doc, 'Standard'), fonts: fontNames(ed.doc), title: t('Yeni çok satırlı yazı') });
     if (res && mtextPlain(res.text).trim()) {
       const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: 'Standard', lineSpacing: 1 };
       applyColumns(e, res.columns);
-      ed.app.textHeight = res.height;
+      if (pa) keepTextPaper(ed.doc, res.height / pa.k); else ed.app.textHeight = res.height;
       ed.doc.addEntities(t('Çok satırlı yazı'), [e]);
     }
     if (ed.tool === tool) ed.finishTool();

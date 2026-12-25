@@ -105,5 +105,6 @@ export function lossLines(rep = {}) {
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
   if (rep.xdict) changed.push(t('Atılan uzantı sözlüğü: {n}', { n: rep.xdict }));
   if (rep.xdata) changed.push(t('Yazılmayan XDATA: {n} nesne', { n: rep.xdata }));
+  if (rep.anno) changed.push(t('ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)', { n: rep.anno }));
   return { lost, changed };
 }

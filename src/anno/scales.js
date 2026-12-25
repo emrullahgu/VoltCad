@@ -1,7 +1,7 @@
 // Ölçek listesinin (SCALELISTEDIT) ek açıklamalı nesnelere yansıması — saf mantık, DOM yok.
 // Nesneler ölçekleri ad olarak tutar: listede adı / değeri değişen ya da silinen ölçek nesne listelerinde de güncellenir (AutoCAD'de ölçek
 // nesne başvurusudur). Liste ve nesneler TEK geri alma adımındadır. Belge: docs/features/annoscale.md · testler: tests/r5-annotative.test.js
-import { isAnno, nOfName, nameOfN, kOfN, cfgOf, curN, setCurRaw } from '../annoscale.js';
+import { isAnno, nOfName, nameOfN, kOfN, cfgOf, curN, setCurRaw, cfgRef } from '../annoscale.js';
 import { sanitizeList, isCustomList, scaleListOf } from '../scalelist.js';
 import { offOf } from './reps.js';
 import { t } from '../i18n.js';
@@ -22,6 +22,7 @@ export function applyScaleList(doc, list, renames = []) {
   const ren = new Map(renames.map(([a, b]) => [U(a), b])), names = new Set((now || scaleListOf({})).map((s) => U(s.name)));
   const N0 = new Map(), used = [];
   for (const [id, it] of doc.items) if (isAnno(it.e)) { used.push([id, it.e]); for (const nm of it.e._anno.scales || []) if (!N0.has(nm)) N0.set(nm, nOfName(doc, nm)); }
+  if (used.length) cfgRef(doc); // ayarı yazılmamış çizimde varsayılan ölçek (1:100) listeden silinince geçerli ölçek değişmesin
   const cfg0 = doc.annoscale ? { ...doc.annoscale } : null, cur0 = cfgOf(doc).cur, curN0 = curN(doc);
   const set = (v) => { if (v) doc._scaleList = v; else delete doc._scaleList; doc.dirty = true; };
   const setCfg = (c) => { if (c && doc.annoscale) for (const x of ['cur', 'n', 'nFor']) { if (c[x] === undefined) delete doc.annoscale[x]; else doc.annoscale[x] = c[x]; } };

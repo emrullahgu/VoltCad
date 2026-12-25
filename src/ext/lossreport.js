@@ -55,6 +55,7 @@ registerDxfFinalizer((w) => {
       if (r.xdata) bits.push(tn('{n} nesnenin XDATA\'sı yazılmadı (DXFPASS = 0)', r.xdata, { n: r.xdata }));
       if (r.dyn) bits.push(tn('{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)', r.dyn, { n: r.dyn })); // u2-10a
       if (r.tblLost) bits.push(tn('{n} katman, blok ya da pafta eklenti verisi yazılamadı', r.tblLost, { n: r.tblLost }));
+      if (r.anno) bits.push(t('ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)', { n: r.anno }));
       H.app.message(t('DXF kayıp raporu — {parts}. Ayrıntı: DOSYARAPORU', { parts: bits.join('; ') }));
     }, 0);
   } catch (err) { console.warn('Kayıt raporu', err); }
@@ -86,6 +87,7 @@ function showReport() {
       s.xdict ? h('p', {}, tn('{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', s.xdict, { n: s.xdict })) : null,
       s.xdata ? h('p', {}, tn('{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', s.xdata, { n: s.xdata })) : null,
       s.dyn ? h('p', {}, tn('{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD\'de statik olur. Dinamik blokları korumak için çizimi AutoCAD\'de DXF olarak kaydedip VoltCad\'de o DXF ile çalışın.', s.dyn, { n: s.dyn })) : null,
+      s.anno ? h('p', {}, t('ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)', { n: s.anno })) : null,
       s.tblLost ? h('p', {}, tn('{n} katman, blok ya da pafta eklenti verisi DWG\'den okunamadığı için yazılamaz.', s.tblLost, { n: s.tblLost })) : null,
       h('p', { class: 'muted' }, t('OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD\'e DXF ile dönmek daha güvenlidir.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
