@@ -126,7 +126,7 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
   const notes = [];
   let bytes = null, writer = '', report = { written: {}, skipped: {}, notes: [], remapped: 0 };
   let scan = scanDxf(dxfText);
-  let native = false, writerVersion = '';
+  let native = false, writerVersion = '', rgbLeft = 0;
   if (backend !== 'js' && fork) {
     try {
       const fw = forkWrite(fork, dxfText);
@@ -137,6 +137,7 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
       // çatalın yitirdiği katman bayrağı / ikiz ACI indeksleri; düzeltme yapılamazsa çatal çıktısı olduğu gibi kalır
       let fx = null;
       try { fx = fixForkColors(bytes, scan); bytes = fx.bytes; } catch { /* kap çözülemedi */ }
+      rgbLeft = fx ? fx.rgbLeft : Infinity;
       if (!fx || fx.left) notes.push(N_('Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG\'ye yazılamadı'));
       if (fw.rc) notes.push(dwgMsg(N_('LibreDWG yazma uyarı kodu {code} ({names}; kritik değil)'), { code: fw.rc, names: dwgErrorNames(fw.rc).join(', ') }));
     } catch (err) {
@@ -145,7 +146,7 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
     }
   } else if (backend === 'wasm') throw new Error(N_('Çatal LibreDWG yazma WASM\'ı (public/wasm/libredwg-write.*) bulunamadı'));
   if (!bytes) { const P = parseDxfPairs(dxfText); if (fixChains(P)) scan = scanDxf(serializeDxfPairs(P)); const r = dxfToDwgR2000(scan); bytes = r.bytes; report = r.report; writer = 'js-r2000'; }
-  try { notes.push(...r2000LossNotes(dxfText, { native })); } catch { /* sayım yapılamadı: kayıt sürer */ }
+  try { notes.push(...r2000LossNotes(dxfText, { native, rgbLeft: native ? rgbLeft : 0 })); } catch { /* sayım yapılamadı: kayıt sürer */ }
   const exp = expectedFromDxf(scan, { native });
   let check;
   const got = lib ? rereadDwg(lib, bytes, dwgType) : null;

@@ -166,8 +166,9 @@ Ayrıca aynı DXF'in LibreDWG DXF okuması ile DWG okuması varlık varlık (geo
 
 ## Varsayımlar ve sınırlar
 
-- Çatal LibreDWG'nin yitirdiği katman çizdirme bayrağı, kapalı katman rengi ve ikiz ACI indeksleri (10, 50, … 255) yazımdan sonra DWG
-  baytlarında düzeltilir (`src/dwg/forkfix.js`).
+- Çatal LibreDWG'nin yitirdiği katman çizdirme bayrağı, kapalı katman rengi ve ikiz ACI indeksleri (10, 50, … 255) ile
+  ByLayer'a çevirdiği gerçek renkli nesnelerin (öznitelik ve ölçü dahil) en yakın ACI indeksi yazımdan sonra DWG baytlarında
+  düzeltilir (`src/dwg/forkfix.js`). Varlıkta yalnız renk bitleri değişir. İndeksi yazılamayan nesne ayrıca not edilir.
 - Yalnız **R2000** yazılır. R2000 kapsamı dışındaki bilgiler kaybolur: gerçek renk (420) ve saydamlık (yalnız ACI
   `62` yazılır), gradyan tarama (desen/dolgu olarak kalır), MATERIAL / MLEADERSTYLE / MLINESTYLE nesneleri, VIEW/UCS
   tablo kayıtları, ilişkisellik, dinamik bloklar, ACAD_TABLE ve native MLEADER (DWGOUT, DXF 2004'ü `mleaderNative: false` ile üretir: MLEADER,

@@ -4,8 +4,8 @@ import { N_ } from '../i18n.js';
 import { dwgMsg } from './r2000.js';
 import { parseDxfPairs, dxfRecords } from './forkprep.js';
 
-/** @param {string} text VoltCAD DXF 2004 çıktısı; native: çatal LibreDWG yazıcısı (3DFACE gizli kenarını yitirir) @returns {string[]} */
-export function r2000LossNotes(text, { native = false } = {}) {
+/** @param {string} text VoltCAD DXF 2004 çıktısı; native: çatal LibreDWG yazıcısı (3DFACE gizli kenarını yitirir); rgbLeft: indeksi yazılamayan gerçek renkli nesne sayısı (ayrıca not edilir) @returns {string[]} */
+export function r2000LossNotes(text, { native = false, rgbLeft = 0 } = {}) {
   let rgb = 0, alpha = 0, bg = 0, edge = 0;
   const P = parseDxfPairs(text);
   for (const r of dxfRecords(P)) {
@@ -21,6 +21,7 @@ export function r2000LossNotes(text, { native = false } = {}) {
     }
     rgb += a; alpha += b; bg += c;
   }
+  rgb = Math.max(0, rgb - rgbLeft);
   const n = [];
   if (rgb) n.push(dwgMsg(N_('{n} nesne ya da katmanın gerçek rengi R2000\'de yok; en yakın renk indeksi yazıldı'), { n: rgb }));
   if (alpha) n.push(dwgMsg(N_('{n} nesnenin saydamlığı R2000\'de yok; yazılmadı'), { n: alpha }));
