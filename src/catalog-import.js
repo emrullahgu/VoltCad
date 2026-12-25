@@ -10,7 +10,7 @@ import { strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { unzipLimited, ZipLimitError } from './zipsafe.js';
 import { fold, parseCsv, parseNumber, detectDecimal, decimalHint, detectDelimiter, decodeBytes, toCsv } from './prices.js';
 import { normalizeRecord, validateRecord, toNumList, toNum, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
 import { csvDec } from './csvout.js';
 
 const headKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
@@ -32,7 +32,7 @@ export const TARGET_FIELDS = [
   { key: 'eclass', head: 'ECLASS', path: 'classification.eclass', type: 'str', alias: ['eclass', 'eclasskodu', 'eclasscode'] },
   { key: 'In', head: 'In [A]', path: 'electrical.In', type: 'list', alias: ['in', 'ina', 'anmaakimi', 'anmaakimia', 'ratedcurrent', 'akim', 'current', 'nennstrom'] },
   { key: 'poles', head: 'Kutup', label: t('Kutup'), path: 'electrical.poles', type: 'int', alias: ['kutup', 'kutupsayisi', 'poles', 'pole', 'polzahl', 'p'] },
-  { key: 'curve', head: 'Eğri', label: t('Eğri'), path: 'trip.params.curve', type: 'str', alias: ['egri', 'karakteristik', 'curve', 'characteristic', 'kurve', 'acmaegrisi'] },
+  { key: 'curve', head: 'Eğri', label: tc('açma', 'Eğri'), path: 'trip.params.curve', type: 'str', alias: ['egri', 'karakteristik', 'curve', 'characteristic', 'kurve', 'acmaegrisi'] },
   { key: 'Ue', head: 'Ue [V]', path: 'electrical.Ue', type: 'num', alias: ['ue', 'uev', 'gerilim', 'anmagerilimi', 'ratedvoltage', 'voltage', 'calismagerilimi'] },
   { key: 'f', head: 'f [Hz]', path: 'electrical.f', type: 'num', alias: ['f', 'fhz', 'frekans', 'frequency'] },
   { key: 'Icn_kA', head: 'Icn [kA]', path: 'electrical.Icn_kA', type: 'num', alias: ['icn', 'icnka', 'kesmekapasitesi', 'breakingcapacity', 'kesmekapasitesika'] },

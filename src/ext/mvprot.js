@@ -9,7 +9,7 @@ import { projectShortCircuit } from '../sc60909.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
-import { t, tnOut, tn, tOut, N_, numLocale, getLang, getOutLang, parseNum } from '../i18n.js';
+import { t, tc, tnOut, tn, tOut, N_, numLocale, getLang, getOutLang, parseNum } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
 
 const KEY = 'mvprot';
@@ -65,7 +65,7 @@ function stageI1(g, s, unit, I, title) {
   add('Karakteristik', I.sel(s, 'mode', [['idmt', t('Ters zamanlı (IDMT)')], ['dt', t('Sabit zaman (DT)')]]));
   add(t('Ayar Is [{unit}]', { unit }), I.num(s, 'Is', { min: '0' }));
   if (s.mode !== 'idmt') { add(t('Süre t [s]'), I.num(s, 't', { min: '0' })); return; }
-  add(t('Eğri'), I.sel(s, 'curve', CURVE_KEYS.map((k) => [k, t(CURVES[k].label)])), CURVES[s.curve] ? t(CURVES[s.curve].src) : undefined);
+  add(tc('açma', 'Eğri'), I.sel(s, 'curve', CURVE_KEYS.map((k) => [k, t(CURVES[k].label)])), CURVES[s.curve] ? t(CURVES[s.curve].src) : undefined);
   const cv = CURVES[s.curve] || CURVES['IEC-SI'];
   if (cv.user) {
     add('k [s]', I.num(s, 'k'), t('Üretici kılavuzundaki sabit (A)'));
@@ -143,7 +143,7 @@ function deviceCard(st, d, i, onChange) {
       add(t('Ani açma Ii [A] (±%20)'), I.num(d, 'Ii', { min: '0' }));
       add(t('Ani bölge en büyük açma süresi [s] (üretici)'), I.num(d, 'tb', { min: '0' }), t('Alt cihaz olarak değerlendirme için üretici kataloğundan; boşsa değerlendirilmez'));
     } else {
-      add(t('Eğri'), I.sel(d, 'curve', [['B', 'B (3–5·In)'], ['C', 'C (5–10·In)'], ['D', 'D (10–20·In)']]));
+      add(tc('açma', 'Eğri'), I.sel(d, 'curve', [['B', 'B (3–5·In)'], ['C', 'C (5–10·In)'], ['D', 'D (10–20·In)']]));
       add('In [A]', I.num(d, 'In', { min: '0' }));
     }
     body.append(g);
@@ -468,7 +468,7 @@ function curveCalc(st) {
     const I = inputs(upd);
     const g = h('div', { class: 'prop-grid' });
     const add = (l, el, tip) => g.append(h('label', { title: tip || null }, l), el);
-    add(t('Eğri'), I.sel(c, 'curve', CURVE_KEYS.map((k) => [k, t(CURVES[k].label)])));
+    add(tc('açma', 'Eğri'), I.sel(c, 'curve', CURVE_KEYS.map((k) => [k, t(CURVES[k].label)])));
     if (CURVES[c.curve]?.user) { add('k [s]', I.num(c, 'k')); add('α', I.num(c, 'a')); add('c [s]', I.num(c, 'c')); }
     if (CURVES[c.curve]?.fam === 'IEEE') add(t('Çarpan'), I.sel(c, 'mul', [['TMS', 'TMS'], ['TD', 'TD (C37.112)']]));
     add(c.mul === 'TD' && CURVES[c.curve]?.fam === 'IEEE' ? 'TD' : 'TMS', I.num(c, 'tms', { min: '0' }));
@@ -514,7 +514,7 @@ function stageText(s, f) {
 registerReportSection((D, ctx = {}) => {
   const st = getHost()?.project?.()?.ext?.[KEY];
   if (!st?.report) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   // hesap iletileri (hata/uyarı, kademe, neden, trafo kontrol etiketi) belge çıktı dilinde
   const coord = inOutLang(() => coordinate(st));
   D.heading(tOut('OG/AG koruma koordinasyonu — IEC 60255-151 / IEEE C37.112'), 2);

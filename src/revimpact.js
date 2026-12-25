@@ -19,7 +19,7 @@ import { quantityDiff, pricesFromCost } from './progress/revdiff.js';
 import { evaluate } from './rules.js';
 import { LINYE_LAYER } from './electrical.js';
 import { TB_LAYER } from './titleblock.js';
-import { tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { tOut, tcOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow } from './csvout.js';
 import { srcOut, itemOut } from './i18nout.js';
 import { unitLabelOut } from './prices.js';
@@ -110,7 +110,7 @@ const FIELD_LABELS = {
   U: N_('Gerilim U (V)'), U1: N_('Faz gerilimi U₀ (V)'), ks: N_('Eşzamanlılık katsayısı'), feeder: N_('Besleme hattı'), Ze: 'Ze (Ω)', Ik3: 'Ik3 (kA)', Icn: 'Icn (kA)',
   mainIn: N_('Ana şalter In (A)'), mainKind: N_('Ana şalter tipi'), mainRcd: N_('Giriş KAK (mA)'), parent: N_('Üst pano'), supply: N_('Besleme şekli'),
 };
-export const fieldLabelOut = (k) => (FIELD_LABELS[k] ? tOut(FIELD_LABELS[k]) : String(k));
+export const fieldLabelOut = (k) => (k === 'curve' ? tcOut('açma', 'Eğri') : FIELD_LABELS[k] ? tOut(FIELD_LABELS[k]) : String(k));
 
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
 const fin = (v) => (Number.isFinite(+v) && v !== '' && v != null ? +v : null);
