@@ -1217,7 +1217,7 @@
   "Miktar": "Quantity",
   "Birim": "Unit",
   "Not": "Note",
-  "Bu satırlar genel \"Metraj / keşif özeti\" penceresinde de yer alır.": "These rows also appear in the general \"Bill of quantities / estimate summary\" window.",
+  "Bu satırlar genel \"Metraj / keşif özeti\" penceresinde de yer alır.": "These rows also appear in the general \"Quantity / bill of materials summary\" window.",
   "Yıldırımdan korunma (IEC 62305-3)": "Lightning protection (IEC 62305-3)",
   "p ≤ h UYGUN": "p ≤ h COMPLIANT",
   "p > h UYGUN DEĞİL": "p > h NOT COMPLIANT",

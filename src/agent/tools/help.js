@@ -18,6 +18,7 @@
 // Dizin biçimi (voltcad-help-index, sürüm 1):
 //   {format, version, note, sources: [yol], avgLen, files: [{file, title}],
 //    docs: [{f (files sırası), section, anchor, excerpt, len, commands?}], postings: {kök: kodlanmış dizgi}}
+//   '!ad' anahtarı komut adının kendisidir (kökü değil): tek komut adı aranınca o bölümler önde gelir.
 //   Kodlanmış dizgi: boşlukla ayrılmış "fark[.tf]" öğeleri; fark = önceki belge numarasından fark (ilk öğede numara),
 //   tf = ağırlıklı sıklık (1 ise yazılmaz); ikisi de 36 tabanında. Ör. [[3,1],[10,4]] → "3 7.4".
 import { t } from '../../i18n.js';
@@ -55,6 +56,11 @@ export function foldText(s) {
 export function stem(tok) {
   return /^[0-9]+$/.test(tok) ? tok : tok.slice(0, STEM_LEN);
 }
+
+/** Komut adının dizindeki tam anahtarı ('!dist'): kök kesmesinden bağımsızdır, tokenize bu anahtarı üretmez */
+export const COMMAND_TOPIC = 8; // bölüm o komutu anlatıyorsa dizindeki sıklığı en az budur
+export const commandKey = (name) => '!' + foldText(name);
+const COMMAND_QUERY = /^[\p{Lu}0-9_]{2,}$/u;
 
 /** Metni kök listesine çevirir (sıra korunur, yineleme kalır) */
 export function tokenize(text) {
@@ -148,8 +154,13 @@ export function createHelpSearcher(idx) {
   function search(query, opts = {}) {
     const limit = Math.max(1, Math.min(MAX_LIMIT, Math.floor(Number(opts.limit) || DEFAULT_LIMIT)));
     const maxPerFile = Math.max(1, Math.floor(Number(opts.maxPerFile) || MAX_PER_FILE));
-    const qterms = [...new Set(tokenize(String(query ?? '').slice(0, MAX_QUERY_CHARS)))];
+    const text = String(query ?? '').slice(0, MAX_QUERY_CHARS).trim();
+    // büyük harfle yazılmış tek komut adı (F1, ajan): önce komutun adıyla geçtiği bölümler. Kök araması DIST'i "dist-electron" ile karıştırır
+    const cmdList = COMMAND_QUERY.test(text) ? listOf(commandKey(text)) : null;
+    const qterms = [...new Set([...tokenize(text), ...(cmdList ? [commandKey(text)] : [])])];
     if (!qterms.length) return [];
+    const named = new Map(); // bölüm → 3 komut listesinde anlatır, 2 anlatır, 1 yalnız anar
+    for (let i = 0; cmdList && i < cmdList.length; i += 2) named.set(cmdList[i], cmdList[i + 1] >= COMMAND_TOPIC ? (/komut/i.test(docs[cmdList[i]].section || '') ? 3 : 2) : 1);
     const score = new Float64Array(N);
     const hits = new Uint16Array(N);
     let known = 0;
@@ -171,10 +182,10 @@ export function createHelpSearcher(idx) {
       if (!hits[d]) continue;
       // kapsama: sorgu sözcüklerinin hepsini içeren bölüm öne geçer (çok sözcüklü sorguda tek sözcüğe boğulmayı önler)
       const cover = hits[d] / qterms.length;
-      cand.push({ d, s: score[d] * (0.5 + 0.5 * cover * cover) * fileWeight(files[docs[d].f].file) });
+      cand.push({ d, n: named.get(d) || 0, s: score[d] * (0.5 + 0.5 * cover * cover) * fileWeight(files[docs[d].f].file) });
     }
     // belirlenimci sıra: puan, eşitlikte belge sırası
-    cand.sort((a, b) => (b.s - a.s) || (a.d - b.d));
+    cand.sort((a, b) => (b.n - a.n) || (b.s - a.s) || (a.d - b.d));
     const perFile = new Map();
     const out = [];
     for (const c of cand) {
@@ -192,7 +203,7 @@ export function createHelpSearcher(idx) {
     }
     return out;
   }
-  return { search, size: N, sources: Array.isArray(idx.sources) ? idx.sources.slice() : [] };
+  return { search, hasCommand: (name) => !!listOf(commandKey(name)), size: N, sources: Array.isArray(idx.sources) ? idx.sources.slice() : [] };
 }
 
 export const SEARCH_HELP_SCHEMA = Object.freeze({

@@ -691,7 +691,7 @@
   "Diskte: {disk} — sizin bildiğiniz: {known}.": "Na dysku: {disk} — Twoja wersja: {known}.",
   "Dosya şu anda {desc} tarafından düzenleniyor.": "Plik jest obecnie edytowany przez: {desc}.",
   "Sizde kaydedilmemiş değişiklikler var: yeniden yüklerseniz kaybolur (ayrıca onay istenir). \"Benimkini koru\" derseniz kaydettiğinizde diskteki değişikliklerin üzerine yazılır.": "Masz niezapisane zmiany: zostaną utracone po ponownym wczytaniu (pojawi się prośba o potwierdzenie). Jeśli wybierzesz „Zachowaj moje”, zapis nadpisze zmiany na dysku.",
-  "\"Yeniden yükle\" diskteki son sürümü açar. \"Benimkini koru\" derseniz kaydettiğinizde diskteki değişikliklerin üzerine yazılır.": "„Wczytaj ponownie” otwiera najnowszą wersję z dysku. Jeśli wybierzesz „Zachowaj moje”, zapis nadpisze zmiany na dysku.",
+  "\"Yeniden yükle\" diskteki son sürümü açar. \"Benimkini koru\" derseniz kaydettiğinizde diskteki değişikliklerin üzerine yazılır.": "„Załaduj ponownie” otwiera najnowszą wersję z dysku. Jeśli wybierzesz „Zachowaj moje”, zapis nadpisze zmiany na dysku.",
   "Dosya dışarıda değiştirildi": "Plik zmieniono poza VoltCAD",
   "Karşılaştır…": "Porównaj…",
   "Bellekte {mine} nesne, diskte {disk} nesne; {same} nesne aynı.": "Obiekty w pamięci: {mine}, na dysku: {disk}; identyczne: {same}.",

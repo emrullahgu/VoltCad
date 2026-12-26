@@ -16,10 +16,11 @@ registerAction('helpsearch', () => openHelpSearch());
 
 let lastQuery = '';
 
-/** query verilirse pencere o sorguyla açılır (F1: etkin komut) */
+/** query verilirse pencere o sorguyla açılır; ad listesiyse (F1: etkin komutun adları) belgede geçen ilk adla */
 export function openHelpSearch(query = null) {
   const H = getHost();
-  if (query != null) lastQuery = String(query);
+  let names = Array.isArray(query) ? query.map(String) : null;
+  if (query != null) lastQuery = String(names ? names[0] ?? '' : query);
   const { h } = H;
   return H.openDlg((f, _resolve, close) => {
     const input = h('input', { type: 'search', autofocus: true, maxlength: String(MAX_QUERY_CHARS), placeholder: t('ör. armatür yerleştir, kablo kesiti'), style: 'flex:1' });
@@ -37,6 +38,9 @@ export function openHelpSearch(query = null) {
       let results;
       try {
         const s = await tool.getSearcher();
+        const known = names?.find((c) => s.hasCommand(c)); // menüdeki ad belgede geçmeyebilir: öteki adı aranır
+        if (known && known !== q && my === seq && input.value.trim() === q) { names = null; input.value = known; return run(); }
+        names = null;
         results = s.search(q, { limit: MAX_LIMIT });
       } catch (err) {
         if (my !== seq) return; // eski aramanın geç gelen hatası yeni sonucun durumunu ezmesin

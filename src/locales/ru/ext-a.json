@@ -1328,7 +1328,7 @@
   "{insCount} sembole katalog kaydı atandı: {description}": "Запись каталога назначена обозначениям ({insCount}): {description}",
   "Seçimde katalog kimliği taşıyan sembol yok": "В наборе нет обозначений с идентификатором каталога",
   "{id}: katalogda yok": "{id}: нет в каталоге",
-  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "Для {v} не задано обозначение; выберите блок и используйте «Назначить выбранным обозначениям»",
+  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "Для {v} не задано обозначение; выберите блок и используйте «Назначить выбранным символам»",
   "Pano projesi yok": "Нет проекта щитов",
   "Pano yok: {panel}": "Нет щита: {panel}",
   "Pano {name} besleme": "Питание щита {name}",

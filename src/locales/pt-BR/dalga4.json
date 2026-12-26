@@ -2740,7 +2740,7 @@
   "TESISATDENETIM atanmamış sembolleri ve cetvelle uyuşmayan devreleri listeler.": "TESISATDENETIM lista os símbolos sem atribuição e os circuitos que divergem da tabela do quadro.",
   "Pano cetveli ve tek hat şeması": "Tabela do quadro e diagrama unifilar",
   "PANO yazın, panonun ve devrelerin verisini girin. Uygun olmayan değerler satırında gösterilir.": "Digite PANO e informe os dados do quadro e dos circuitos. Os valores fora dos limites são indicados na respectiva linha.",
-  "\"Tek hat + cetveli çizime yerleştir\" düğmesine basın ve çizimde yerini gösterin.": "Clique em \"Inserir diagrama unifilar + tabela no desenho\" e indique a posição no desenho.",
+  "\"Tek hat + cetveli çizime yerleştir\" düğmesine basın ve çizimde yerini gösterin.": "Clique em \"Posicionar unifilar + quadro de cargas no desenho\" e indique a posição no desenho.",
   "Gerilim düşümü ve kablo kesiti": "Queda de tensão e seção do cabo",
   "Kablo güzergâhını (çizgi ya da polyline) seçin ve GERILIMDUSUMU yazın.": "Selecione o traçado do cabo (linha ou polilinha) e digite VOLTAGEDROP.",
   "\"Seçimden al\" uzunluğu doldurur. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"Obter da seleção\" preenche o campo de comprimento. Informe a potência e a tensão para ver a queda de tensão e a menor seção adequada.",

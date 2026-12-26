@@ -48,7 +48,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | `NCOPY` | Bloktaki ya da dış referanstaki (iç içe dahil) tek nesneleri kopyalar; dış referansın `XR\|KATMAN` adı `KATMAN` olarak bağlanır |
 | `-ATTEDIT`, `-WBLOCK` | Komut satırı biçimleri. `-ATTEDIT` tek tek (değer, konum, yükseklik, açı, stil, katman, renk) ya da toplu metin değiştirir; blok, etiket ve değer kalıbı joker alır |
 | `GATTE` | Bir bloğun bütün eklemelerinde bir etikete aynı değeri yazar. `GATTE` ve `-ATTEDIT` parametresi değişmiş dinamik blok örneklerini kaynak bloğun adıyla bulur; kilitli katmandakiler atlanır ve sayısı bildirilir |
-| `REFEDIT` / `REFCLOSE` | BEDIT'i seçilen eklemede yerinde açar (dış referansta dosyasını açar) / kaydederek ya da vazgeçerek kapatır |
+| `REFEDIT` (`YERINDEBLOK`) / `REFCLOSE` | BEDIT'i seçilen eklemede yerinde açar (dış referansta dosyasını açar) / kaydederek ya da vazgeçerek kapatır |
 | `REFSET` | Var olan çizim nesnelerini açık bloğa katar ya da bloktan çıkarır. Vazgeçilirse katılan nesneler çizimde, çıkarılanlar tanımda kalır |
 
 Özniteliksiz bloğa **çift tık** BEDIT blok listesini o blok seçili açar; onaylanınca blok yerinde açılır. Öznitelikli blokta öznitelik penceresi açılır.

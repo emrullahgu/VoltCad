@@ -248,7 +248,7 @@
   "{label} yerleştirildi": "{label}: вставлено",
   "{label}: iptal edildi": "{label}: отменено",
   "{label}: pafta sekmesindesiniz — betik / LISP satırlarının çizdiği nesneler model alanına eklenir (paftada Ctrl+Z bunları geri almaz)": "{label}: вы на вкладке листа — объекты, построенные строками сценария / LISP, добавляются в пространство модели (Ctrl+Z на листе их не отменяет)",
-  "{layer} (Sembol sekmesindeki \"Oto. katman\" ayarı)": "{layer} (параметр «Авто слой» на вкладке «Символ»)",
+  "{layer} (Sembol sekmesindeki \"Oto. katman\" ayarı)": "{layer} (параметр «Автослой» на вкладке «Символ»)",
   "{matched} satır eşlendi{v} · {n} kanalda fark · {summary}": "Сопоставлено строк: {matched}{v} · различия в каналах: {n} · {summary}",
   "{modules} modül · {tables} masa · {rows} sıra{v}": "Модулей: {modules} · столов: {tables} · рядов: {rows}{v}",
   "{modules} modül, {tables} masa, {rows} sıra{v}": "Модулей: {modules}, столов: {tables}, рядов: {rows}{v}",

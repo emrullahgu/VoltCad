@@ -7,7 +7,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 - **kısmi** yargıları elle verilmiştir; "çalışıyor" ya da "tanınıyor" yazan bir komutun ele alınmamış bir seçeneği yine de eksik olabilir.
 - "İş kolu": eksiği üstlenen paralel çalışma. Boşsa bu denetimin açık işidir.
 
-**Komutlar**: 396 ad — 181 çalışıyor, 81 tanınıyor (sonuç burada doğrulanmadı), 13 kısmi, 121 yok. **Takma adlar**: 120 — 13 çalışmıyor. **Sistem değişkenleri**: 238 — 151 çalışıyor, 28 yalnız değer, 58 yok, 1 hata.
+**Komutlar**: 396 ad — 233 çalışıyor, 92 tanınıyor (sonuç burada doğrulanmadı), 13 kısmi, 58 yok. **Takma adlar**: 120 — 5 çalışmıyor. **Sistem değişkenleri**: 238 — 166 çalışıyor, 27 yalnız değer, 44 yok, 1 hata.
 
 ## Çizim
 
@@ -40,7 +40,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | TRACE | yok | — |  |
 | HELIX | yok | — | 3B |
 | TABLE | tanınıyor | pencere |  |
-| 3DPOLY | yok | — | r6-uc-boyut dalında yapıldı, birleştirme bekliyor |
+| 3DPOLY | çalışıyor | istem: 3DPOLY — İlk noktayı belirtin (x,y,z): |  |
 
 ## Değiştirme
 
@@ -57,7 +57,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | ARRAYPOLAR | çalışıyor | istem: Nesneleri seçin: |  |
 | ARRAYEDIT | çalışıyor | istem: DİZİ DÜZENLE — İlişkili diziyi seçin (VC_ARRAY bloğu ya da MINSERT) |  |
 | ARRAYCLOSE | yok | — |  |
-| -ARRAY | çalışıyor | istem: -ARRAY — Nesneleri seçin: |  |
+| -ARRAY | çalışıyor | istem: DİZİ — Nesneleri seçin: |  |
 | MOVE | çalışıyor | istem: TAŞI — Nesneleri seçin: |  |
 | ROTATE | çalışıyor | istem: DÖNDÜR — Nesneleri seçin: |  |
 | SCALE | çalışıyor | istem: ÖLÇEKLE — Nesneleri seçin: |  |
@@ -80,31 +80,31 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | -OVERKILL | çalışıyor | istem: -OVERKILL — Nesneleri seçin [Tümü(ALL)/Önceki(P)/Son(L)] (Enter: seçim yoksa tüm çizim): |  |
 | MATCHPROP | çalışıyor | istem: ÖZELLİK EŞLE — Kaynak nesneyi seçin: |  |
 | DRAWORDER | çalışıyor | istem: Nesneleri seçin: |  |
-| TEXTTOFRONT | çalışıyor | istem: YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>: |  |
+| TEXTTOFRONT | çalışıyor | istem: YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>: |  |
 | HATCHTOBACK | çalışıyor | eylem: Arkaya gönderilecek tarama yok |  |
 | HATCHEDIT | çalışıyor | istem: TARAMA DÜZENLE — Tarama nesnesini seçin |  |
 | DDEDIT | çalışıyor | istem: TEXTEDIT — Düzenlenecek yazı, öznitelikli blok, tablo ya da ölçü seçin (Enter: bitir): |  |
 | TEXTEDIT | çalışıyor | istem: TEXTEDIT — Düzenlenecek yazı, öznitelikli blok, tablo ya da ölçü seçin (Enter: bitir): |  |
-| CHANGE | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
-| CHPROP | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
+| CHANGE | çalışıyor | istem: CHANGE — Nesneleri seçin: |  |
+| CHPROP | çalışıyor | istem: CHPROP — Nesneleri seçin: |  |
 | PROPERTIES | tanınıyor | pencere |  |
 | PROPERTIESCLOSE | tanınıyor | eylem: Paletler dar ekranda taşınamaz; Panel düğmesini kullanın. |  |
 | QUICKPROPERTIES | çalışıyor | eylem: Hızlı özellikler kapalı (QPROPS) |  |
 | U | çalışıyor | eylem: Geri alındı: x |  |
 | UNDO | çalışıyor | istem: UNDO — Geri alınacak işlem sayısı veya [Otomatik(A)/Denetim(C)/Başla(BE)/Bitir(E)/İşaret(M |  |
 | REDO | çalışıyor | eylem: Yinelenecek işlem yok |  |
-| MREDO | çalışıyor | istem: MREDO — Yinelenecek işlem sayısını girin veya [Tümü/Son]: |  |
+| MREDO | çalışıyor | istem: MREDO — İşlem sayısını girin veya [Tümü/Son]: |  |
 | MULTIPLE | çalışıyor | istem: MULTIPLE — Yinelenecek komutun adını girin: |  |
 
 ## Seçim ve gruplar
 
 | Komut | Durum | Ölçüm | Not / iş kolu |
 |---|---|---|---|
-| SELECT | yok | — | r6-secim-yakalama dalında yapıldı, birleştirme bekliyor |
+| SELECT | çalışıyor | istem: Nesneleri seçin: |  |
 | QSELECT | tanınıyor | pencere |  |
 | SELECTSIMILAR | çalışıyor | istem: SELECTSIMILAR — Nesneleri seçin veya [Ayarlar]: |  |
 | AI_DESELECT | tanınıyor | eylem |  |
-| FILTER | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
+| FILTER | tanınıyor | pencere |  |
 | GROUP | çalışıyor | istem: Nesneleri seçin: |  |
 | -GROUP | yok | — | seçim ve yakalama |
 | UNGROUP | çalışıyor | eylem: Çizimde grup yok |  |
@@ -120,9 +120,9 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | PASTEBLOCK | çalışıyor | eylem: Panoda VoltCAD nesnesi yok |  |
 | PASTEORIG | çalışıyor | eylem: Panoda VoltCAD nesnesi yok |  |
 | PASTESPEC | yok | — |  |
-| MINSERT | yok | — |  |
-| DDINSERT | çalışıyor | eylem: Çizimde blok tanımı yok — önce BLOCKDLG ile blok tanımlayın |  |
-| DDATTE | çalışıyor | istem: EATTEDIT — Öznitelikli blok seçin (Enter: bitir): |  |
+| MINSERT | çalışıyor | istem: MINSERT — Blok adını (ya da dosya yolunu) girin veya [?]: |  |
+| DDINSERT | tanınıyor | pencere |  |
+| DDATTE | çalışıyor | istem: EATTEDIT — öznitelikli bloğu seçin |  |
 
 ## Yazı ve ölçü
 
@@ -131,37 +131,37 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | TEXT | çalışıyor | istem: DTEXT — Başlangıç noktası ya da [Yasla (J) / Stil (S)]: |  |
 | DTEXT | çalışıyor | istem: DTEXT — Başlangıç noktası ya da [Yasla (J) / Stil (S)]: |  |
 | MTEXT | çalışıyor | istem: MTEXT — İlk köşe: |  |
-| -MTEXT | yok | — | ölçü ve yazı |
+| -MTEXT | çalışıyor | istem: ÇOK SATIRLI YAZI — İlk köşeyi belirtin: |  |
 | STYLE | tanınıyor | pencere |  |
 | -STYLE | yok | — | ölçü ve yazı |
 | FIND | tanınıyor | pencere |  |
-| SPELL | yok | — | ölçü ve yazı |
-| SCALETEXT | yok | — | ölçü ve yazı |
-| JUSTIFYTEXT | yok | — | ölçü ve yazı |
+| SPELL | çalışıyor | eylem: Bilinen yazım hatası bulunamadı. |  |
+| SCALETEXT | çalışıyor | istem: YAZI ÖLÇEKLE — Nesneleri seçin: |  |
+| JUSTIFYTEXT | çalışıyor | istem: YASLAMA DEĞİŞTİR — Nesneleri seçin: |  |
 | TEXTALIGN | yok | — | ölçü ve yazı |
 | FIELD | tanınıyor | pencere |  |
 | UPDATEFIELD | çalışıyor | eylem: Güncellenecek alan yok |  |
 | DIM | çalışıyor | istem: DIM — Nesne seçin veya 1. uzatma çizgisi başlangıcı [Açısal(A)/Taban(B)/Sürekli(C)/Koordin |  |
 | QDIM | çalışıyor | istem: Nesneleri seçin: |  |
-| DIMLINEAR | çalışıyor | istem: DOĞRUSAL ÖLÇÜ — 1. uzatma çizgisi başlangıcı |  |
-| DIMALIGNED | çalışıyor | istem: HİZALI ÖLÇÜ — 1. uzatma çizgisi başlangıcı |  |
-| DIMANGULAR | çalışıyor | istem: AÇISAL ÖLÇÜ — 1. çizgiyi seçin |  |
-| DIMRADIUS | çalışıyor | istem: YARIÇAP ÖLÇÜSÜ — Daire veya yay seçin |  |
-| DIMDIAMETER | çalışıyor | istem: ÇAP ÖLÇÜSÜ — Daire veya yay seçin |  |
-| DIMARC | çalışıyor | istem: YAY UZUNLUĞU ÖLÇÜSÜ — Yay seçin |  |
-| DIMORDINATE | çalışıyor | istem: KOORDİNAT ÖLÇÜSÜ — Özellik noktası [O=orijin, şu an 0,0] |  |
+| DIMLINEAR | çalışıyor | istem: DOĞRUSAL ÖLÇÜ — İlk uzatma çizgisinin başlangıcını belirtin <nesne seç>: |  |
+| DIMALIGNED | çalışıyor | istem: HİZALI ÖLÇÜ — İlk uzatma çizgisinin başlangıcını belirtin <nesne seç>: |  |
+| DIMANGULAR | çalışıyor | istem: AÇISAL ÖLÇÜ — Yay, daire veya çizgi seçin <köşe belirt>: |  |
+| DIMRADIUS | çalışıyor | istem: YARIÇAP ÖLÇÜSÜ — Yay veya daire seçin: |  |
+| DIMDIAMETER | çalışıyor | istem: ÇAP ÖLÇÜSÜ — Yay veya daire seçin: |  |
+| DIMARC | çalışıyor | istem: YAY UZUNLUĞU ÖLÇÜSÜ — Yay veya polyline yay parçası seçin: |  |
+| DIMORDINATE | çalışıyor | istem: KOORDİNAT ÖLÇÜSÜ — Özellik noktasını belirtin veya [Orijin]: |  |
 | DIMBASELINE | çalışıyor | istem: TABAN ÖLÇÜ (DIMBASELINE) — Taban ölçüsünü seçin (doğrusal, hizalı, açısal, koordinat) (Ent |  |
 | DIMCONTINUE | çalışıyor | istem: SÜREKLİ ÖLÇÜ (DIMCONTINUE) — Taban ölçüsünü seçin (doğrusal, hizalı, açısal, koordinat) (E |  |
-| DIMSPACE | yok | — | ölçü ve yazı |
-| DIMBREAK | yok | — | ölçü ve yazı |
-| DIMEDIT | yok | — | ölçü ve yazı |
-| DIMTEDIT | yok | — | ölçü ve yazı |
-| DIMCENTER | yok | — | ölçü ve yazı |
+| DIMSPACE | çalışıyor | istem: ÖLÇÜ ARALIĞI — Taban ölçüsünü seçin: |  |
+| DIMBREAK | çalışıyor | istem: ÖLÇÜ KIRMA — Kırılacak ölçüleri seçin: |  |
+| DIMEDIT | çalışıyor | istem: ÖLÇÜ DÜZENLE — Ölçü düzenleme türünü girin veya [Varsayılan/Yeni/Döndür/Eğik] <Varsayılan> |  |
+| DIMTEDIT | çalışıyor | istem: ÖLÇÜ YAZISI — Ölçü seçin: |  |
+| DIMCENTER | çalışıyor | istem: MERKEZ İŞARETİ — Yay veya daire seçin: |  |
 | CENTERMARK | yok | — | ölçü ve yazı |
 | CENTERLINE | yok | — | ölçü ve yazı |
-| DIMJOGGED | yok | — | ölçü ve yazı |
-| DIMJOGLINE | yok | — | ölçü ve yazı |
-| DIMINSPECT | yok | — | ölçü ve yazı |
+| DIMJOGGED | çalışıyor | istem: KIRIKLI YARIÇAP ÖLÇÜSÜ — Yay veya daire seçin: |  |
+| DIMJOGLINE | çalışıyor | istem: ÖLÇÜ ÇİZGİSİ KIRIĞI — Kırık eklenecek ölçüyü seçin veya [Kaldır]: |  |
+| DIMINSPECT | çalışıyor | istem: DENETİM ÖLÇÜSÜ — Çerçeve biçimini girin veya [Yuvarlak/Açılı/çerçeveSiz/Kaldır] <Yuvarlak> |  |
 | DIMSTYLE | tanınıyor | pencere |  |
 | -DIMSTYLE | çalışıyor | istem: -DIMSTYLE — Geçerli: Standard [Kaydet(S)/Geri yükle(R)/Durum(ST)/Uygula(A)/Liste(?)] <Geri |  |
 | DIMOVERRIDE | çalışıyor | istem: DIMOVERRIDE — Değişken adı (örn. DIMTXT) veya [Temizle(C)] (Enter: ölçü seç) |  |
@@ -171,13 +171,13 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | TOLERANCE | yok | — | ölçü ve yazı |
 | LEADER | yok | — | ölçü ve yazı |
 | QLEADER | çalışıyor | istem: NOT — Ok ucu noktası |  |
-| MLEADER | çalışıyor | istem: MLEADER (stil Standard) — Ok ucu noktası · ST=stil seç |  |
+| MLEADER | çalışıyor | istem: MLEADER (stil Standard) — Ok ucu noktası · İ=iniş önce · Y=içerik önce · N=nokta sayısı ·  |  |
 | MLEADEREDIT | çalışıyor | istem: MLEADEREDIT — MLEADER seçin |  |
 | MLEADERALIGN | çalışıyor | istem: Nesneleri seçin: |  |
 | MLEADERCOLLECT | çalışıyor | istem: Nesneleri seçin: |  |
 | MLEADERSTYLE | tanınıyor | pencere |  |
-| TABLESTYLE | yok | — | r5-tablo dalında yapıldı, birleştirme bekliyor |
-| TABLEDIT | yok | — | r5-tablo dalında yapıldı, birleştirme bekliyor |
+| TABLESTYLE | tanınıyor | pencere |  |
+| TABLEDIT | çalışıyor | istem: TABLEDIT — Bir tablo hücresi seçin: |  |
 
 ## Katman ve özellik
 
@@ -199,42 +199,42 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | LAYMRG | çalışıyor | istem: LAYMRG — Birleştirilecek katmandaki nesneyi seçin veya [Ad]: |  |
 | LAYDEL | çalışıyor | istem: LAYDEL — Silinecek katmandaki nesneyi seçin veya [Ad]: |  |
 | LAYWALK | tanınıyor | eylem |  |
-| LAYVPI | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
-| COPYTOLAYER | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
-| LAYERP | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
-| LAYERPMODE | yok | — | katman ve özellik |
+| LAYVPI | çalışıyor | eylem: LAYVPI pafta sekmesinde çalışır. |  |
+| COPYTOLAYER | çalışıyor | istem: COPYTOLAYER — Kopyalanacak nesneleri seçin: |  |
+| LAYERP | çalışıyor | eylem: Geri alınacak katman değişikliği yok. |  |
+| LAYERPMODE | çalışıyor | istem: LAYERPMODE için yeni değer girin <1>: |  |
 | LAYERSTATE | tanınıyor | pencere |  |
 | LAYTRANS | tanınıyor | pencere |  |
-| SETBYLAYER | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
-| COLOR | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
+| SETBYLAYER | çalışıyor | istem: SETBYLAYER — Nesneleri seçin: |  |
+| COLOR | tanınıyor | pencere |  |
 | LINETYPE | tanınıyor | eylem |  |
-| -LINETYPE | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
+| -LINETYPE | çalışıyor | istem: LINETYPE — Seçenek girin [?/Oluştur/Yükle/Ayarla]: |  |
 | LTSCALE | çalışıyor | istem: LTSCALE için yeni değer girin <1>: |  |
-| LWEIGHT | yok | — | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
+| LWEIGHT | tanınıyor | pencere |  |
 | TRANSPARENCY | yok | — | katman ve özellik |
-| RENAME | yok | — | r6-blok dalında yapıldı, birleştirme bekliyor |
-| -RENAME | yok | — | r6-blok dalında yapıldı, birleştirme bekliyor |
+| RENAME | tanınıyor | pencere |  |
+| -RENAME | çalışıyor | istem: -RENAME — Yeniden adlandırılacak nesne türünü girin [Blok/Ölçü stili/Katman/Çizgi tipi/Yaz |  |
 
 ## Blok, dış başvuru, veri
 
 | Komut | Durum | Ölçüm | Not / iş kolu |
 |---|---|---|---|
 | BLOCK | tanınıyor | pencere |  |
-| -BLOCK | yok | — | r6-blok dalında yapıldı, birleştirme bekliyor |
-| INSERT | çalışıyor | eylem: Çizimde blok tanımı yok — önce BLOCKDLG ile blok tanımlayın |  |
-| -INSERT | yok | — | r6-blok dalında yapıldı, birleştirme bekliyor |
+| -BLOCK | çalışıyor | istem: -BLOCK — Blok adını girin veya [?]: |  |
+| INSERT | tanınıyor | pencere |  |
+| -INSERT | çalışıyor | istem: -INSERT — Blok adını (ya da dosya yolunu) girin veya [?]: |  |
 | WBLOCK | tanınıyor | pencere |  |
-| -WBLOCK | yok | — | blok |
+| -WBLOCK | çalışıyor | istem: -WBLOCK — Çıktı dosyasının adını girin <Yeni çizim_secim>: |  |
 | BEDIT | çalışıyor | eylem: Çizimde blok tanımı yok |  |
 | BSAVE | çalışıyor | eylem: Blok düzenleyici açık değil (BEDIT) |  |
 | BCLOSE | çalışıyor | eylem: Blok düzenleyici açık değil (BEDIT) |  |
-| REFEDIT | yok | — | r5-xref dalında yapıldı, birleştirme bekliyor |
-| REFCLOSE | yok | — | r5-xref dalında yapıldı, birleştirme bekliyor |
+| REFEDIT | çalışıyor | istem: REFEDIT — Düzenlenecek blok eklemesini seçin: |  |
+| REFCLOSE | çalışıyor | eylem: Blok düzenleyici açık değil (BEDIT) |  |
 | ATTDEF | tanınıyor | pencere |  |
-| -ATTDEF | yok | — | blok |
-| ATTEDIT | çalışıyor | istem: EATTEDIT — Öznitelikli blok seçin (Enter: bitir): |  |
-| EATTEDIT | çalışıyor | istem: EATTEDIT — Öznitelikli blok seçin (Enter: bitir): |  |
-| ATTDISP | yok | — | r6-blok dalında yapıldı, birleştirme bekliyor |
+| -ATTDEF | çalışıyor | istem: ÖZNİTELİK TANIMI — Kipler: Görünmez=Hayır Sabit=Hayır Doğrula=Hayır Ön ayarlı=Hayır Konumu |  |
+| ATTEDIT | çalışıyor | istem: ATTEDIT — Öznitelikli blok seçin (Enter: bitir): |  |
+| EATTEDIT | çalışıyor | istem: EATTEDIT — öznitelikli bloğu seçin |  |
+| ATTDISP | çalışıyor | istem: ATTDISP — Öznitelik görünürlüğünü seçin [Normal/Açık/Kapalı] <Normal>: |  |
 | ATTSYNC | çalışıyor | eylem: ATTSYNC: eklemeler zaten tanımlarla aynı |  |
 | BATTMAN | çalışıyor | eylem: Çizimde blok tanımı yok |  |
 | ATTEXT | yok | — | blok |
@@ -246,21 +246,21 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | XREF | tanınıyor | eylem |  |
 | XATTACH | tanınıyor | pencere |  |
 | ATTACH | yok | — | blok |
-| XBIND | çalışıyor | eylem: Çizimde dış referans yok |  |
+| XBIND | çalışıyor | eylem: Bağlanacak bağımlı sembol yok (yüklü dış referans bulunmuyor) |  |
 | XCLIP | çalışıyor | istem: XCLIP — Kırpılacak blok / dış referans eklemesine tıklayın (birden çok seçim için önce seç |  |
-| XOPEN | yok | — | r5-xref dalında yapıldı, birleştirme bekliyor |
-| IMAGEATTACH | tanınıyor | pencere |  |
-| IMAGE | tanınıyor | pencere |  |
+| XOPEN | çalışıyor | eylem: Çizimde dış referans yok |  |
+| IMAGEATTACH | tanınıyor | eylem |  |
+| IMAGE | tanınıyor | eylem |  |
 | IMAGECLIP | çalışıyor | istem: IMAGECLIP — kırpılacak resmin çerçevesine tıklayın: |  |
-| IMAGEADJUST | çalışıyor | eylem: Önce dosya başvurulu bir resim seçin (IMAGEADJUST) |  |
+| IMAGEADJUST | çalışıyor | eylem: Önce dosya referanslı bir resim seçin (IMAGEADJUST) |  |
 | IMAGEFRAME | çalışıyor | istem: IMAGEFRAME için yeni değer girin <1>: |  |
-| PDFATTACH | yok | — | r6-pdf-altlik dalında yapıldı, birleştirme bekliyor |
+| PDFATTACH | tanınıyor | eylem |  |
 | PDFIMPORT | tanınıyor | pencere |  |
 | CLIP | yok | — | dış başvuru / altlık |
 | ADCENTER | tanınıyor | pencere |  |
 | TOOLPALETTES | tanınıyor | pencere |  |
-| BASE | yok | — | r6-blok dalında yapıldı, birleştirme bekliyor |
-| BLOCKREPLACE | yok | — | blok |
+| BASE | çalışıyor | istem: BASE — Taban noktasını girin <0,0,0>: |  |
+| BLOCKREPLACE | çalışıyor | eylem: Çizimde blok tanımı yok |  |
 
 ## Sorgu ve yardımcılar
 
@@ -278,12 +278,12 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | QUICKCALC | tanınıyor | pencere |  |
 | DWGPROPS | tanınıyor | pencere |  |
 | UNITS | tanınıyor | pencere |  |
-| -UNITS | çalışıyor | istem: BİRİMLER — Ekleme ölçeği birimini girin veya [Birimsiz/İnç/Fit/Milimetre/Santimetre/meTre/ |  |
+| -UNITS | çalışıyor | istem: BİRİMLER — Uzunluk biçimini (1 bilimsel, 2 ondalık, 3 mühendislik, 4 mimari, 5 kesirli) ya |  |
 | LIMITS | çalışıyor | istem: ÇİZİM SINIRLARI — Sol alt köşeyi belirtin <0,0>: |  |
 | PURGE | tanınıyor | pencere |  |
-| -PURGE | yok | — | r6-blok dalında yapıldı, birleştirme bekliyor |
+| -PURGE | çalışıyor | istem: -PURGE — Temizlenecek kullanılmayan nesnelerin türünü girin [Bloklar/Katmanlar/Çizgi tiple |  |
 | AUDIT | tanınıyor | pencere |  |
-| RECOVER | yok | — | r6-bozuk-dosya dalında yapıldı, birleştirme bekliyor |
+| RECOVER | çalışıyor | eylem: Kurtarılamadı: document is not defined |  |
 | RECOVERALL | yok | — |  |
 | DRAWINGRECOVERY | çalışıyor | eylem: Çizim kurtarma (.sv$) yalnız masaüstü sürümünde; tarayıcıda otomatik kurtarma açılışta sor |  |
 | HYPERLINK | yok | — |  |
@@ -302,11 +302,11 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | DSETTINGS | tanınıyor | pencere |  |
 | OSNAP | tanınıyor | pencere |  |
 | -OSNAP | çalışıyor | istem: -OSNAP — Yakalama türleri (ör. END,MID,INT,PER) veya NONE <END,CEN,INT,EXT> |  |
-| SNAP | çalışıyor | istem: SNAP — Yakalama aralığını belirtin veya [AÇ (ON) / KAPAT (OFF) / En-boy (A) / Tür (T)] <10 |  |
+| SNAP | çalışıyor | istem: SNAP — Yakalama aralığını belirtin veya [AÇ (ON) / KAPAT (OFF) / En-boy (A) / Stil (S) / T |  |
 | GRID | çalışıyor | istem: GRID — Izgara aralığını (X) belirtin veya [AÇ (ON) / KAPAT (OFF) / Yakalama (S) / En-boy ( |  |
 | ORTHO | çalışıyor | istem: ORTHO — Kip girin [AÇ (ON) / KAPAT (OFF)] <KAPAT>: |  |
-| ISODRAFT | yok | — | r6-secim-yakalama (birleştirilmeyi bekliyor) |
-| ISOPLANE | yok | — | r6-secim-yakalama (birleştirilmeyi bekliyor) |
+| ISODRAFT | çalışıyor | istem: ISODRAFT — Seçenek girin [Dik izdüşüm (O) / Sol (L) / Üst (T) / Sağ (R)] <Dik izdüşüm>: |  |
+| ISOPLANE | çalışıyor | istem: ISOPLANE — İzometrik düzlemi girin [Sol (L) / Üst (T) / Sağ (R)] <Üst>: |  |
 | UCS | çalışıyor | istem: UCS — Orijin noktası veya [D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=Z ekseni etrafında döndür] ( |  |
 | UCSICON | çalışıyor | istem: UCSICON — Bir seçenek girin [AÇ/KAPAT/Köşede/ORijinde] <AÇ>: |  |
 | UCSMAN | yok | — | 3B |
@@ -341,18 +341,18 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | VIEWGO | çalışıyor | istem: VIEWGO — Geri çağrılacak görünümün adı |  |
 | VIEWRES | yok | — |  |
 | DSVIEWER | yok | — |  |
-| VPORTS | yok | — | r6-pafta dalında yapıldı, birleştirme bekliyor |
-| -VPORTS | yok | — | r6-pafta dalında yapıldı, birleştirme bekliyor |
+| VPORTS | çalışıyor | istem: VPORTS — Model alanı bölmeleri [2/3/4/TEk/Birleştir/Geçiş/Kaydet/geri Yükle/siL/?] <3>: |  |
+| -VPORTS | çalışıyor | istem: VPORTS — Model alanı bölmeleri [2/3/4/TEk/Birleştir/Geçiş/Kaydet/geri Yükle/siL/?] <3>: |  |
 | CLEANSCREENON | çalışıyor | eylem: Temiz ekran açık. Çıkmak için Ctrl+0 ya da CLEANSCREENOFF. |  |
 | CLEANSCREENOFF | tanınıyor | eylem |  |
 | TEXTSCR | tanınıyor | eylem |  |
 | GRAPHSCR | tanınıyor | eylem |  |
 | COMMANDLINE | tanınıyor | eylem: Paletler dar ekranda taşınamaz; Panel düğmesini kullanın. |  |
 | COMMANDLINEHIDE | tanınıyor | eylem: Paletler dar ekranda taşınamaz; Panel düğmesini kullanın. |  |
-| HIDE | yok | — | r6-uc-boyut dalında yapıldı, birleştirme bekliyor |
-| VISUALSTYLES | yok | — | r6-uc-boyut dalında yapıldı, birleştirme bekliyor |
+| HIDE | tanınıyor | pencere |  |
+| VISUALSTYLES | çalışıyor | istem: GÖRSEL STİL — T=Tel kafes / G=Gölgeli / K=Gölgeli + kenar / S=Gizli çizgi [D=Dik / P=Persp |  |
 | VSCURRENT | çalışıyor | istem: GÖRSEL STİL — T=Tel kafes / G=Gölgeli / K=Gölgeli + kenar / S=Gizli çizgi [D=Dik / P=Persp |  |
-| VPOINT | yok | — | r6-uc-boyut dalında yapıldı, birleştirme bekliyor |
+| VPOINT | çalışıyor | istem: VPOINT — Bakış doğrultusunu belirtin (x,y,z) veya [Üst/Alt/ÖN/ARka/SOl/SAğ/GB/GD/KD/KB] <G |  |
 | 3DORBIT | tanınıyor | pencere |  |
 | NAVVCUBE | çalışıyor | istem: NAVVCUBE — Görünüm küpü AÇIK: A=Aç (ON) / K=Kapat (OFF) / P=Pusula: Açık / B=Boyut: Orta / |  |
 
@@ -372,7 +372,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | EXIT | çalışıyor | eylem: Çıkmak için tarayıcı sekmesini kapatın. |  |
 | PLOT | tanınıyor | pencere |  |
 | -PLOT | çalışıyor | istem: -PLOT — Ayrıntılı yazdırma yapılandırması? [Evet/Hayır] <Hayır>: |  |
-| PREVIEW | tanınıyor | pencere |  |
+| PREVIEW | tanınıyor | eylem |  |
 | PAGESETUP | tanınıyor | pencere |  |
 | PUBLISH | tanınıyor | pencere |  |
 | PLOTSTYLE | yok | — | çizdirme / çıktı |
@@ -387,19 +387,19 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | PNGOUT | tanınıyor | eylem: Bu ortamda dosya işlemi yok. |  |
 | JPGOUT | yok | — | çizdirme / çıktı |
 | WMFOUT | yok | — | çizdirme / çıktı |
-| LAYOUT | yok | — | katman ve özellik |
+| LAYOUT | çalışıyor | istem: LAYOUT — Pafta seçeneği girin [Kopyala/siL/Yeni/şaBlon/Farklı kaydet/yeniden Adlandır/Taşı |  |
 | LAYOUTWIZARD | yok | — | katman ve özellik |
-| MODEL | yok | — | r6-pafta dalında yapıldı, birleştirme bekliyor |
-| MSPACE | yok | — | r6-pafta dalında yapıldı, birleştirme bekliyor |
-| PSPACE | yok | — | r6-pafta dalında yapıldı, birleştirme bekliyor |
+| MODEL | tanınıyor | eylem |  |
+| MSPACE | çalışıyor | eylem: MSPACE pafta sekmesinde çalışır |  |
+| PSPACE | çalışıyor | eylem: PSPACE pafta sekmesinde çalışır |  |
 | MVIEW | çalışıyor | eylem: Görünüm penceresi komutları pafta sekmesinde çalışır |  |
 | VPLAYER | çalışıyor | istem: VPLAYER — Seçenek girin [?/Dondur/Çöz/Sıfırla/Renk/çizgiTipi/Kalınlık/sAydamlık/teMizle/Ye |  |
-| VPCLIP | yok | — | r6-pafta dalında yapıldı, birleştirme bekliyor |
-| VPMAX | yok | — | r6-pafta dalında yapıldı, birleştirme bekliyor |
-| VPMIN | yok | — | r6-pafta dalında yapıldı, birleştirme bekliyor |
+| VPCLIP | çalışıyor | eylem: Görünüm penceresi komutları pafta sekmesinde çalışır |  |
+| VPMAX | çalışıyor | eylem: VPMAX pafta sekmesinde çalışır |  |
+| VPMIN | çalışıyor | eylem: Büyütülmüş pencere yok |  |
 | PSETUPIN | yok | — | pafta |
 | SHEETSET | yok | — | pafta |
-| CHSPACE | yok | — | r6-pafta dalında yapıldı, birleştirme bekliyor |
+| CHSPACE | çalışıyor | eylem: CHSPACE pafta sekmesinde çalışır |  |
 | EXPORTLAYOUT | yok | — | pafta |
 
 ## Otomasyon ve ek açıklama ölçeği
@@ -417,8 +417,8 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | OBJECTSCALE | çalışıyor | istem: Nesneleri seçin: |  |
 | SCALELISTEDIT | tanınıyor | pencere |  |
 | ANNOUPDATE | çalışıyor | eylem: Güncellenecek ek açıklamalı nesne yok |  |
-| ANNORESET | yok | — | ek açıklama ölçeği |
-| HELP | yok | — | r6-yardim-ornek dalında yapıldı, birleştirme bekliyor |
+| ANNORESET | çalışıyor | istem: Nesneleri seçin: |  |
+| HELP | tanınıyor | pencere |  |
 | ABOUT | tanınıyor | pencere |  |
 
 ## Express araçları
@@ -433,12 +433,12 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | COPYM | çalışıyor | istem: COPYM — Nesneleri seçin: |  |
 | MOCORO | çalışıyor | istem: MOCORO — Nesneleri seçin: |  |
 | EXTRIM | çalışıyor | istem: EXTRIM — Kesici kenar olacak çizgi, polyline, daire, yay, elips ya da spline’ı seçin: |  |
-| NCOPY | yok | — | blok |
+| NCOPY | çalışıyor | istem: NCOPY — Kopyalanacak iç nesneleri seçin: |  |
 | FLATTEN | kısmi | istem: FLATTEN — Nesneleri seçin: | blok içeriği ve eğik düzlemdeki nesneler atlanır |
-| TXT2MTXT | yok | — | ölçü ve yazı |
+| TXT2MTXT | çalışıyor | istem: YAZIDAN ÇOK SATIRLIYA — Nesneleri seçin: |  |
 | TORIENT | yok | — | ölçü ve yazı |
 | TEXTFIT | yok | — | ölçü ve yazı |
-| TEXTMASK | yok | — | ölçü ve yazı |
+| TEXTMASK | çalışıyor | istem: YAZI MASKESİ — Nesneleri seçin: |  |
 | SUPERHATCH | yok | — | tarama |
 | CLIPIT | yok | — | dış başvuru / altlık |
 | XLIST | yok | — | dış başvuru / altlık |
@@ -466,27 +466,19 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 
 | Kısa ad | Hedef | İş kolu |
 |---|---|---|
-| DCE | DIMCENTER | ölçü ve yazı |
-| LW | LWEIGHT | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
-| COL | COLOR | r6-katman-ozellik dalında yapıldı, birleştirme bekliyor |
-| REN | RENAME | r6-blok dalında yapıldı, birleştirme bekliyor |
 | UC | UCSMAN | 3B |
-| MS | MSPACE | r6-pafta dalında yapıldı, birleştirme bekliyor |
-| PS | PSPACE | r6-pafta dalında yapıldı, birleştirme bekliyor |
 | TOL | TOLERANCE | ölçü ve yazı |
-| HI | HIDE | r6-uc-boyut dalında yapıldı, birleştirme bekliyor |
 | RR | RENDER | LISP ve betik |
 | IO | INSERTOBJ |  |
 | GR |  |  |
-| VP | DDVPOINT | r6-uc-boyut dalında yapıldı, birleştirme bekliyor |
 
-Çalışanlar: L, PL, C, A, EL, REC, POL, SPL, XL, PO, DIV, ME, DO, H, BH, BO, REG, E, CO, CP, M, MI, O, AR, RO, SC, S, LEN, TR, EX, BR, J, CHA, F, X, AL, PE, SPE, MA, DR, HE, ED, CH, MO, PR, OP, DS, OS, SN, UN, T, MT, DT, ST, D, DLI, DAL, DAN, DRA, DDI, DOR, DBA, DCO, MLD, LE, LA, LT, LTS, I, B, W, ATT, ATE, XA, XR, IM, IAT, XB, XC, DC, TP, DI, AA, LI, LS, PU, Z, P, R, RA, RE, REA, V, PRINT, MV, G, ADC, TB, TO, SO, CLI, SCR, AP, EXP, IMP, GD, VS
+Çalışanlar: L, PL, C, A, EL, REC, POL, SPL, XL, PO, DIV, ME, DO, H, BH, BO, REG, E, CO, CP, M, MI, O, AR, RO, SC, S, LEN, TR, EX, BR, J, CHA, F, X, AL, PE, SPE, MA, DR, HE, ED, CH, MO, PR, OP, DS, OS, SN, UN, T, MT, DT, ST, D, DLI, DAL, DAN, DRA, DDI, DOR, DBA, DCO, DCE, MLD, LE, LA, LT, LTS, LW, COL, REN, I, B, W, ATT, ATE, XA, XR, IM, IAT, XB, XC, DC, TP, DI, AA, LI, LS, PU, Z, P, R, RA, RE, REA, V, PRINT, MS, PS, MV, G, ADC, TB, TO, SO, HI, CLI, SCR, AP, EXP, IMP, GD, VP, VS
 
 ## Sistem değişkenleri
 
-**Çalışıyor** (okundu ve kendi değeri geri atandı; etkisi tek tek ölçülmedi): ACADVER, ACISTESS, ANNOALLVISIBLE, ANNOAUTOSCALE, APBOX, APERTURE, AREA, AUTOSNAP, CANNOSCALE, CDATE, CECOLOR, CELTSCALE, CELTYPE, CELWEIGHT, CETRANSPARENCY, CHAMFERA, CHAMFERB, CHAMFERC, CHAMFERD, CHAMMODE, CIRCLERAD, CLAYER, CLIPROMPTLINES, CMDACTIVE, CMDNAMES, COPYMODE, CURSORSIZE, CURSORTYPE, DATE, DBLCLKEDIT, DBMOD, DELOBJ, DIMASSOC, DISTANCE, DONUTID, DONUTOD, DWGNAME, DWGPREFIX, DWGTITLED, DYNMODE, DYNPROMPT, EDGEMODE, ELEVATION, EXTMAX, EXTMIN, FILEDIA, FILLETRAD, FILLMODE, FONTALT, GRIDMODE, GRIDUNIT, GRIPS, GRIPSIZE, HANDLES, HPANG, HPASSOC, HPDRAWORDER, HPGAPTOL, HPISLANDDETECTION, HPNAME, HPSCALE, HPSEPARATE, IMAGEFRAME, INSUNITS, INSUNITSDEFSOURCE, INSUNITSDEFTARGET, ISAVEBAK, LASTPOINT, LAYLOCKFADECTL, LIMMAX, LIMMIN, LOCALE, LOGFILEMODE, LTSCALE, LWDEFAULT, LWDISPLAY, MBUTTONPAN, MENUBAR, MIRRTEXT, OFFSETDIST, OFFSETGAPTYPE, ORTHOMODE, OSMODE, PDMODE, PDSIZE, PEDITACCEPT, PELLIPSE, PERIMETER, PICKADD, PICKAUTO, PICKBOX, PICKDRAG, PICKFIRST, PICKSTYLE, PLATFORM, PLINEGEN, PLINEWID, POLARADDANG, POLARANG, POLARDIST, POLARMODE, POLYSIDES, PRODUCT, PROJMODE, PSLTSCALE, QPMODE, QTEXTMODE, REVCLOUDAPPROXARCLEN, REVCLOUDCREATEMODE, RIBBONSTATE, SAVEFILE, SAVEFILEPATH, SAVENAME, SAVETIME, SCREENSIZE, SELECTIONAREA, SELECTIONCYCLING, SELECTIONPREVIEW, SHORTCUTMENU, SKETCHINC, SKPOLY, SKTOLERANCE, SNAPMODE, SNAPTYPE, SNAPUNIT, SPLINESEGS, SPLINETYPE, TDCREATE, TDINDWG, TDUPDATE, TDUSRTIMER, TEXTSIZE, THICKNESS, TOOLTIPS, TRACKPATH, TRIMMODE, TRIMEXTENDMODE, UCSICON, UCSORG, USERI1, USERR1, USERS1, VIEWCTR, VIEWSIZE, VISRETAIN, WIPEOUTFRAME, WORLDUCS, XCLIPFRAME, FSMODE, ZOOMFACTOR, ZOOMWHEEL
+**Çalışıyor** (okundu ve kendi değeri geri atandı; etkisi tek tek ölçülmedi): ACADVER, ACISTESS, ANGBASE, ANGDIR, ANNOALLVISIBLE, ANNOAUTOSCALE, APBOX, APERTURE, AREA, ATTMODE, ATTREQ, AUNITS, AUPREC, AUTOSNAP, CANNOSCALE, CDATE, CECOLOR, CELTSCALE, CELTYPE, CELWEIGHT, CETRANSPARENCY, CHAMFERA, CHAMFERB, CHAMFERC, CHAMFERD, CHAMMODE, CIRCLERAD, CLAYER, CLIPROMPTLINES, CMDACTIVE, CMDNAMES, COPYMODE, CURSORSIZE, CURSORTYPE, DATE, DBLCLKEDIT, DBMOD, DELOBJ, DIMASSOC, DISTANCE, DONUTID, DONUTOD, DWGNAME, DWGPREFIX, DWGTITLED, DYNMODE, DYNPROMPT, EDGEMODE, ELEVATION, EXTMAX, EXTMIN, FILEDIA, FILLETRAD, FILLMODE, FONTALT, GRIDMODE, GRIDUNIT, GRIPS, GRIPSIZE, HANDLES, HPANG, HPASSOC, HPDRAWORDER, HPGAPTOL, HPISLANDDETECTION, HPNAME, HPSCALE, HPSEPARATE, IMAGEFRAME, INSBASE, INSUNITS, INSUNITSDEFSOURCE, INSUNITSDEFTARGET, ISAVEBAK, LASTPOINT, LAYLOCKFADECTL, LIMMAX, LIMMIN, LOCALE, LOGFILEMODE, LTSCALE, LUNITS, LUPREC, LWDEFAULT, LWDISPLAY, MBUTTONPAN, MENUBAR, MIRRTEXT, OFFSETDIST, OFFSETGAPTYPE, ORTHOMODE, OSMODE, PDFFRAME, PDMODE, PDSIZE, PEDITACCEPT, PELLIPSE, PERIMETER, PICKADD, PICKAUTO, PICKBOX, PICKDRAG, PICKFIRST, PICKSTYLE, PLATFORM, PLINEGEN, PLINEWID, POLARADDANG, POLARANG, POLARDIST, POLARMODE, POLYSIDES, PRODUCT, PROJMODE, PSLTSCALE, QPMODE, QTEXTMODE, REVCLOUDAPPROXARCLEN, REVCLOUDCREATEMODE, RIBBONSTATE, SAVEFILE, SAVEFILEPATH, SAVENAME, SAVETIME, SCREENSIZE, SELECTIONAREA, SELECTIONCYCLING, SELECTIONPREVIEW, SHORTCUTMENU, SKETCHINC, SKPOLY, SKTOLERANCE, SNAPANG, SNAPBASE, SNAPISOPAIR, SNAPMODE, SNAPSTYL, SNAPTYPE, SNAPUNIT, SPLINESEGS, SPLINETYPE, TDCREATE, TDINDWG, TDUPDATE, TDUSRTIMER, TEXTSIZE, TEXTSTYLE, THICKNESS, TOOLTIPS, TRACKPATH, TRIMMODE, TRIMEXTENDMODE, UCSICON, UCSORG, USERI1, USERR1, USERS1, VIEWCTR, VIEWSIZE, VISRETAIN, WIPEOUTFRAME, WORLDUCS, XCLIPFRAME, FSMODE, ZOOMFACTOR, ZOOMWHEEL
 
-**Yalnız değer** (LISP / betik uyumluluğu için saklanır, davranışı değiştirmez): ATTDIA, ATTREQ, AUDITCTL, BLIPMODE, CMDDIA, CMDECHO, DRAGMODE, DWGCHECK, EXPERT, HIGHLIGHT, ISAVEPERCENT, MENUECHO, NOMUTT, OBJECTISOLATIONMODE, PLINETYPE, REGENMODE, SPLFRAME, UCSFOLLOW, WHIPARC, TEXTEVAL, SORTENTS, INDEXCTL, TREEDEPTH, RASTERPREVIEW, DEMANDLOAD, XLOADCTL, COORDS, ACADLSPASDOC
+**Yalnız değer** (LISP / betik uyumluluğu için saklanır, davranışı değiştirmez): ATTDIA, AUDITCTL, BLIPMODE, CMDDIA, CMDECHO, DRAGMODE, DWGCHECK, EXPERT, HIGHLIGHT, ISAVEPERCENT, MENUECHO, NOMUTT, OBJECTISOLATIONMODE, PLINETYPE, REGENMODE, SPLFRAME, UCSFOLLOW, WHIPARC, TEXTEVAL, SORTENTS, INDEXCTL, TREEDEPTH, RASTERPREVIEW, DEMANDLOAD, XLOADCTL, COORDS, ACADLSPASDOC
 
 **Hata**: WSCURRENT (Arayüz henüz hazır değil.)
 
@@ -494,11 +486,6 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 
 | Değişken | İş kolu |
 |---|---|
-| ANGBASE | r5-birimler dalında yapıldı, birleştirme bekliyor |
-| ANGDIR | birimler |
-| ATTMODE | r6-blok dalında yapıldı, birleştirme bekliyor |
-| AUNITS | birimler |
-| AUPREC | birimler |
 | CTAB | pafta |
 | CVPORT | pafta |
 | DCTCUST |  |
@@ -523,29 +510,20 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | FRAME | dış başvuru / altlık |
 | GROUPDISPLAYMODE | seçim ve yakalama |
 | HPTRANSPARENCY | tarama |
-| INSBASE | r6-blok dalında yapıldı, birleştirme bekliyor |
 | INSNAME | blok |
 | LASTANGLE |  |
 | LAYOUTTAB | katman ve özellik |
 | LIMCHECK |  |
-| LUNITS | birimler |
-| LUPREC | birimler |
 | MAXACTVP | pafta |
 | MEASUREMENT | birimler |
 | MIRRHATCH | tarama |
 | MLEADERSCALE |  |
 | MSLTSCALE | ek açıklama ölçeği |
 | OSNAPCOORD |  |
-| PDFFRAME | dış başvuru / altlık |
 | PSTYLEMODE | çizdirme / çıktı |
-| SNAPANG | r6-secim-yakalama dalında yapıldı, birleştirme bekliyor |
-| SNAPBASE | r6-secim-yakalama dalında yapıldı, birleştirme bekliyor |
-| SNAPISOPAIR | r6-secim-yakalama dalında yapıldı, birleştirme bekliyor |
-| SNAPSTYL | r6-secim-yakalama dalında yapıldı, birleştirme bekliyor |
 | SURFTAB1 | 3B |
 | TABLETOOLBAR | tablo |
 | TEXTFILL | tarama |
-| TEXTSTYLE | ölçü ve yazı |
 | TILEMODE | pafta |
 | UCSNAME |  |
 | UNITMODE | birimler |

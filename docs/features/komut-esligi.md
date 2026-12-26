@@ -100,6 +100,8 @@ Nesne seçtiren tekil istemlerde (PEDIT, DIVIDE, BREAK…) `L` son çizilen nesn
 | AREA | Specify first corner point or [Object/Add area/Subtract area] `<Object>` → next point or [Arc/Length/Undo/Total] `<Total>` | tam |
 | ID | Specify point | tam |
 
+Yalnız VoltCAD'de: `ALANIC` (`AN`) tıklanan iç noktayı çevreleyen kapalı bölgenin alanını verir, `ZE` tüm çizimi ekrana sığdırır.
+
 ## Hatırlanan değerler
 
 Hepsi komut satırına adı yazılarak ya da SETVAR ile okunur ve değiştirilir.
@@ -119,9 +121,9 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 ## Farklar ve eksikler
 
 - **Ölçü komutları ve yazılan koordinatlar.** Ayrı belgelerde: [olcu-komutlari.md](olcu-komutlari.md), [koordinat-girisi.md](koordinat-girisi.md).
-- **PLINE, PEDIT genişliği.** Parça başına değişen genişlik ekranda çizilir ve `.vcad`'de saklanır. JOIN, BREAK, TRIM, FILLET, CHAMFER ve REVERSE genişlikleri korur; kesilen parçada genişlik orantılı bölünür. Birleşen polyline'ların hepsi aynı sabit genişlikteyse çizgi ve yaylar da o genişliği alır, değilse 0 kalır. DXF yazıcısı yalnız sabit genişliği yazar; değişen genişlik DXF'e aktarılmaz.
+- **PLINE, PEDIT genişliği.** Parça başına değişen genişlik ekranda çizilir ve `.vcad`'de saklanır. JOIN, BREAK, TRIM, FILLET, CHAMFER ve REVERSE genişlikleri korur; kesilen parçada genişlik orantılı bölünür. Birleşen polyline'ların hepsi aynı sabit genişlikteyse çizgi ve yaylar da o genişliği alır, değilse 0 kalır. Sabit ve değişen genişlik DXF'e yazılır.
 - **RECTANG.** Area'da uzunluk ya da genişlik girilince dikdörtgen hemen çizilir: ilk köşeden +X/+Y yönünde, döndürme açısı varsa döndürülmüş eksenlerde. Köşe noktasını yalnız Dimensions sorar.
-- **ELLIPSE.** [Isocircle] yok. Yazılan yay açıları ilk gösterilen eksen ucundan ölçülür. Bu başlangıç yönü AutoCAD'le karşılaştırılmadı; nokta gösterilirse fark olmaz.
+- **ELLIPSE.** [Isocircle] (İzodaire) yalnız izometrik kipte (`ISODRAFT`) sorulur, bkz. [polar-otrack.md](polar-otrack.md). Yazılan yay açıları ilk gösterilen eksen ucundan ölçülür. Bu başlangıç yönü AutoCAD'le karşılaştırılmadı; nokta gösterilirse fark olmaz.
 - **SPLINE.** Teğet verilmeyen uçlar doğal uçtur (ikinci türev sıfır). AutoCAD uçta çok az farklı bir eğri çizebilir. toLerance, eğriyi tolerans içinde tutarak gereksiz ara noktaları atar.
 - **TRIM, EXTEND.** PROJMODE saklanır ama 2B çizimde etkisizdir. İki kipte de öteki kipin seçenekleri istemde görünmese de yazılabilir (Hızlı'da `F` Çit ve `E` kenar uzantısı).
 - **FILLET, CHAMFER, LENGTHEN, JOIN, BLEND, EXPLODE.** Kurallar ve sınırlamalar: [duzenleme-secenekleri.md](duzenleme-secenekleri.md).

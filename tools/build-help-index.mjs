@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { tokenize, encodePostings, HELP_INDEX_FORMAT, HELP_INDEX_VERSION, TITLE_WEIGHT, HEADING_WEIGHT } from '../src/agent/tools/help.js';
+import { tokenize, commandKey, COMMAND_TOPIC, encodePostings, HELP_INDEX_FORMAT, HELP_INDEX_VERSION, TITLE_WEIGHT, HEADING_WEIGHT } from '../src/agent/tools/help.js';
 import { howtoDoc } from '../src/help/howto.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -182,6 +182,16 @@ const commandsIn = (raw, cmdSet) => {
   return found;
 };
 
+/** Metinde geçen bütün komut adları → ağırlık: satırın konusuysa (madde ya da tablo satırının başı, "Komutlar:") COMMAND_TOPIC, düz geçişte 1 */
+const commandWeights = (raw, cmdSet) => {
+  const out = new Map();
+  for (const line of String(raw).split('\n')) {
+    const head = /^\s*(?:[-*|]\s*)?(?:\*\*Komut(?:lar)?:?\*\*:?\s*)?/.exec(line)[0].length, topic = /^\s*(?:[-|]|\*\*)/.test(line);
+    for (const m of line.matchAll(/[A-Z0-9_ÇĞİÖŞÜ]+/g)) if (cmdSet.has(m[0])) out.set(m[0], (out.get(m[0]) || 0) + (topic && m.index <= head + 4 ? COMMAND_TOPIC : 1));
+  }
+  return out;
+};
+
 /**
  * Dizini kurar. Dönüş: {format, version, note, sources, avgLen, files, docs, postings}
  *   files[i] = {file, title}; docs[i] = {f (files sırası), section, anchor, excerpt, len, commands?}
@@ -255,8 +265,10 @@ export function buildHelpIndex({ root = DEFAULT_ROOT } = {}) {
     add(tokenize(e.headingText), HEADING_WEIGHT);
     add(tokenize(body), 1);
     if (!tf.size) return;
+    const names = commandWeights([e.titleInTf ? e.title : '', e.headingText, e.raw, ...e.extra].join('\n'), cmdSet);
     const len = [...tf.values()].reduce((s, x) => s + x, 0);
     total += len;
+    for (const [c, w] of names) tf.set(commandKey(c), (tf.get(commandKey(c)) || 0) + w); // uzunluğa sayılmaz
     const key = e.file + '\u0000' + e.title;
     if (!fileNo.has(key)) { fileNo.set(key, files.length); files.push({ file: e.file, title: e.title }); }
     const di = docs.length;

@@ -13,7 +13,7 @@ türünde, ELLIPSE ve SPLINE önceki gibi uydurma SPLINE olarak ötelenir.
 | Mesafe | iki nokta | İki tıklama arasındaki uzaklık mesafe olur (ikinci noktada sayı yazmak da mesafedir). |
 | Mesafe | Enter | Varsayılan (`<…>` içinde yazan) mesafe ya da Noktadan geçen. |
 | Mesafe | `T` (ya da `N`) **Noktadan geçen** (Through) | Her ötelemenin mesafesi tıklanan geçiş noktasından ölçülür: LINE, XLINE ve RAY için sonsuz doğruya dik uzaklık (AutoCAD gibi), ARC/CIRCLE için merkeze göre radyal fark, polyline/elips/spline için en kısa uzaklık. Sonraki komutta varsayılan "Noktadan geçen" olur (OFFSETDIST = −1; oturumun ilk varsayılanı da budur). |
-| Mesafe | `E` (ya da `S`) **Sil** (Erase) | "Öteledikten sonra kaynak silinsin mi?" — `E`/`Y` Evet, `H`/`N` Hayır (AutoCAD OFFSETERASE). Kaynak, ötelemeyle aynı geri alma adımında silinir. |
+| Mesafe | `E` (ya da `S`) **Sil** (Erase) | "Öteledikten sonra kaynak nesne silinsin mi?" — `E`/`Y` Evet, `H`/`N` Hayır (AutoCAD OFFSETERASE). Kaynak, ötelemeyle aynı geri alma adımında silinir. |
 | Mesafe | `L` (ya da `K`) **Katman** (Layer) | `G`/`C` **Geçerli**: sonuç geçerli katmana konur (renk, çizgi tipi gibi diğer özellikler kaynaktan gelir); `K`/`S` **Kaynak** (varsayılan): kaynağın katmanı. |
 | Nesne | tıklama | Ötelenecek nesne (kilitli/kapalı katmandakiler seçilemez). |
 | Nesne | `E`/`B` Bitir, Enter | Komuttan çıkar. |
