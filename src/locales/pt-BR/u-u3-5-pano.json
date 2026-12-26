@@ -18,7 +18,7 @@
   },
   "BAZ NOKTASIYLA KOPYALA": "COPIAR COM PONTO BASE",
   " · birim ölçeği ×{f}": " · escala de unidade ×{f}",
-  " · birim çevrilemedi (×1)": " · unidades não convertidas (×1)",
+  " · birim çevrilemedi (×1)": " · não foi possível converter as unidades (×1)",
   " · çizimdeki blok tanımı kullanıldı: {names}": " · usada a definição de bloco existente: {names}",
   "YAPIŞTIR": "COLAR",
   "BLOK OLARAK YAPIŞTIR": "COLAR COMO BLOCO",

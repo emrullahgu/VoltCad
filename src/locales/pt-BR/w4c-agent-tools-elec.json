@@ -24,7 +24,7 @@
   "\"{name}\" pano projesinde yok: öneriden sonra PANO ile cetvel açılmalı": "\"{name}\" não está no projeto de quadros: abra um quadro de cargas com PANO após a proposta",
   "İlk devre numarası {no} (panonun ilk boş numarası)": "Primeiro número de circuito {no} (primeiro número livre do quadro)",
   "Devre {no}: tek sembol (dizi ekleme) sınırı aşıyor; kendi devresine kondu": "Circuito {no}: um único símbolo (inserção em matriz) excede o limite; colocado em um circuito próprio",
-  "Dik açılı güzergâh, dünya eksenlerine paralel (UCS açısı kullanılmadı)": "Percurso ortogonal, paralelo aos eixos universais (ângulo do SCU não utilizado)",
+  "Dik açılı güzergâh, dünya eksenlerine paralel (UCS açısı kullanılmadı)": "Percurso ortogonal, paralelo aos eixos universais (ângulo do UCS não utilizado)",
   "Doğrudan (kuş uçuşu) güzergâh": "Percurso direto (em linha reta)",
   "Devre sınırları ve sembol güçleri proje kabulüdür (yönetmelik sınırı varsayılmaz); Elektrik İç Tesisleri Yönetmeliği ve proje şartnamesiyle doğrulanmalı": "Os limites de circuito e as potências dos símbolos são premissas do projeto (nenhum limite regulamentar é assumido); devem ser verificados conforme o regulamento turco de instalações elétricas internas e a especificação do projeto",
   "Güzergâh boyu çizim biriminden metreye {k} çarpanıyla (INSUNITS)": "Comprimento do percurso convertido de unidades do desenho para metros com um fator de {k} (INSUNITS)",

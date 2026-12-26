@@ -93,7 +93,7 @@
   "Eski parola": "Senha antiga",
   "Geçerlilik süresi": "Validade",
   "Geçersiz adres: https://… biçiminde girin.": "Endereço inválido: digite no formato https://…",
-  "Gizlilik çıkış kapısı kurulmamış; bulut depo kullanılamıyor.": "O portão de saída de privacidade não está configurado; não é possível usar o armazenamento em nuvem.",
+  "Gizlilik çıkış kapısı kurulmamış; bulut depo kullanılamıyor.": "O controle de saída de dados não está configurado; não é possível usar o armazenamento em nuvem.",
   "Gönderim iptal edildi; buluta bir şey gönderilmedi.": "Envio cancelado; nada foi enviado para a nuvem.",
   "Güncelleme": "Atualização",
   "Güvenlik uyarısı: bu kişinin anahtarı daha önce doğruladığınızdan farklı. Kişiyle görüşmeden devam etmeyin.": "Aviso de segurança: a chave desta pessoa é diferente da que você verificou antes. Não continue sem falar com ela.",
