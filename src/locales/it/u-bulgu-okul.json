@@ -1,5 +1,5 @@
 {
-  "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "ATTENZIONE: {note}. Le quantità di cavi, apparecchiature e quadri sono i vecchi valori dello schema quadro.",
+  "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "ATTENZIONE: {note}. Le quantità di cavi, apparecchiature e quadri sono i vecchi valori della tabella del quadro.",
   "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "I simboli di quadro sulla pianta non sono stati contati a parte: {n}. Questi quadri sono nella riga \"Quadro di distribuzione\".",
   "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "Gli apparecchi dello studio SAHNE sono cambiati; la zona è stata calcolata con la vecchia potenza ({P} W): eseguire SAHNEHESAP e premere \"{button}\" nella finestra LENI",
   "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "Il computo è in {yeni} ma gli stati di avanzamento approvati sono in {eski}: gli importi si mescolerebbero. Impostare la valuta di MALIYET su {eski} o togliere l'approvazione dei periodi.",
@@ -14,8 +14,8 @@
     "other": "ARMYERLES: nel locale restano altri {n} apparecchi; il computo e la potenza del circuito contano entrambi. Eliminare i vecchi se non servono."
   },
   "ARMYERLES: kaldırılan {n} armatür devreye atanmıştı; yenilerini AUTODEVRE ile atayın ve pano cetvelini çizimden güncelleyin.": {
-    "one": "ARMYERLES: {n} apparecchio rimosso era assegnato a un circuito; assegnare i nuovi con AUTODEVRE e aggiornare lo schema quadro dal disegno.",
-    "many": "ARMYERLES: {n} apparecchi rimossi erano assegnati a circuiti; assegnare i nuovi con AUTODEVRE e aggiornare lo schema quadro dal disegno.",
-    "other": "ARMYERLES: {n} apparecchi rimossi erano assegnati a circuiti; assegnare i nuovi con AUTODEVRE e aggiornare lo schema quadro dal disegno."
+    "one": "ARMYERLES: {n} apparecchio rimosso era assegnato a un circuito; assegnare i nuovi con AUTODEVRE e aggiornare la tabella del quadro dal disegno.",
+    "many": "ARMYERLES: {n} apparecchi rimossi erano assegnati a circuiti; assegnare i nuovi con AUTODEVRE e aggiornare la tabella del quadro dal disegno.",
+    "other": "ARMYERLES: {n} apparecchi rimossi erano assegnati a circuiti; assegnare i nuovi con AUTODEVRE e aggiornare la tabella del quadro dal disegno."
   }
 }

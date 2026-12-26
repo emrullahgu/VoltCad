@@ -192,7 +192,7 @@
   "Seçileni temizle ({n})": "Elimina selezionati ({n})",
   "PURGE: temizlenecek bir şey yok": "PURGE: niente da eliminare",
   "PURGE: {b} blok, {l} katman, {lt} çizgi tipi, {s} yazı stili, {g} nesne temizlendi": "PURGE: eliminati {b} blocchi, {l} layer, {lt} tipi di linea, {s} stili di testo, {g} oggetti",
-  "onarılır": "riparato",
+  "onarılır": "da riparare",
   "yalnız rapor": "solo report",
   "Çizim denetimi (AUDIT)": "Controllo del disegno (AUDIT)",
   "{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.": "{name}: {n} problemi, {f} riparabili. La riparazione si annulla in un solo passaggio.",
