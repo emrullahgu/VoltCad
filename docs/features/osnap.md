@@ -48,7 +48,7 @@ Bir komut nokta isterken:
 Geçersiz kılma yalnız bir sonraki nokta için geçerlidir ve F3 kapalıyken de çalışır. Seçilen türde nokta bulunamazsa nokta reddedilir ("… noktası bulunamadı") ve geçersiz kılma düşer. Yazılan koordinatlar her zaman olduğu gibi kabul edilir. `NONE` bir sonraki noktada yakalamayı kapatır.
 
 ### Ertelenmiş dik / teğet (AutoCAD "deferred")
-Henüz son nokta yokken (`ÇİZGİ`'nin ilk noktası gibi) `TAN` veya `PER` ile bir nesne seçilirse nokta ertelenir: ikinci nokta belirlenince ilk nokta yeniden hesaplanır ve önizleme canlı güncellenir.
+Henüz son nokta yokken (`ÇİZGİ`'nin ilk noktası gibi) `TAN` veya `PER` ile bir nesne seçilirse nokta ertelenir: ikinci nokta belirlenince ilk nokta yeniden hesaplanır ve önizleme canlı güncellenir. İkinci noktadan teğet ya da dik çizilemiyorsa (ör. nokta dairenin içinde) nokta kabul edilmez, istem sürer.
 - `TAN` + `TAN`: iki daire/yay arasındaki ortak teğet (dış veya iç; seçtiğiniz taraflara en yakın olan).
 - `TAN` + `PER`: daireye teğet, doğruya dik çizgi. `PER` + `TAN`: doğruya dik, daireye teğet.
 - `TAN`/`PER` + herhangi bir nokta: o noktadan teğet / dik.

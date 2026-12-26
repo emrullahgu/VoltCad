@@ -116,14 +116,23 @@ export function nativeFields(type, rec, blocks) {
 
 /** Ölçü değişkenleri (DSTYLE > stil): bloktaki değer yazısı ve LEADER oku için */
 function dimVars(e, styles) {
-  const st = styles?.get(up(e.styleName)) || {}, ov = dstyleOverrides(e._pass?.xd);
+  // VoltCAD'in kendi ölçüsünde stil adı geri konmuştur; değerler dosyadaki kayıttadır (VOLTCAD_n, _dsrec)
+  const st = styles?.get(up(e._dsrec)) || styles?.get(up(e.styleName)) || {}, ov = dstyleOverrides(e._pass?.xd);
   const v = (code, k, d) => { const x = Number(ov.get(code) ?? st[k]); return Number.isFinite(x) ? x : d; };
   const sep = Number(ov.get(278) ?? NaN), raw = st.DIMDSEP;
   const ch = Number.isFinite(sep) && sep > 0 ? String.fromCharCode(sep) : typeof raw === 'string' ? raw : Number(raw) > 0 ? String.fromCharCode(Number(raw)) : '';
   const o = { dec: v(271, 'DIMDEC', -1), lfac: Math.abs(v(144, 'DIMLFAC', 1)) || 1, scale: v(40, 'DIMSCALE', 1), asz: v(41, 'DIMASZ', 2.5) };
   if (ch === ',' || ch === '.') o.sep = ch;
   const lu = v(277, 'DIMLUNIT', 2);
-  if (dimIsUnit(lu)) { o.lunit = lu; o.zin = v(78, 'DIMZIN', 0); }
+  const D = (k, d) => v(DXF_CODES[k], k, d), zin = D('DIMZIN', 0), rnd = D('DIMRND', 0);
+  if (dimIsUnit(lu)) o.lunit = lu;
+  if (o.lunit || zin & 4) o.zin = zin;
+  if (rnd > 0) o.rnd = rnd;
+  if (D('DIMLIM', 0)) o.lim = [D('DIMTP', 0), D('DIMTM', 0)];
+  if (D('DIMALT', 0)) {
+    const u = D('DIMALTU', 2);
+    o.alt = { k: D('DIMALTF', 1 / 25.4), dec: D('DIMALTD', 3), rnd: D('DIMALTRND', 0), zin: D('DIMALTZ', 0), lunit: { 6: 4, 7: 5, 8: 2 }[u] || u };
+  }
   return o;
 }
 

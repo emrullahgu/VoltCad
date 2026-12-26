@@ -408,10 +408,11 @@ export const dirOf = (sh) => (sh.t === 'seg' ? unit(sub(sh.b, sh.a)) : null);
 // ---------------- Ertelenmiş dik / teğet ----------------
 const nearestTo = (pts, ref) => { let b = null, bd = Infinity; for (const p of pts) { const d = dist(p, ref); if (d < bd) { bd = d; b = p; } } return b; };
 
-/** Ertelenmiş ilk noktayı (def = {k:'tan'|'per', sh, pick}) ikinci nokta Q'ya göre çözer */
+/** Ertelenmiş ilk noktayı (def = {k:'tan'|'per', sh, pick}) ikinci nokta Q'ya göre çözer; çözüm yoksa (ör. Q dairenin içinde) null */
 export function resolveDeferred(def, q) {
   const pts = def.k === 'tan' ? tangentPts(def.sh, q) : perpFeet(def.sh, q);
-  return nearestTo(pts, def.pick) || [...def.pick];
+  if (!pts.length && def.k === 'per' && def.sh.t === 'arc' && dist(q, def.sh.c) <= 1e-9 * def.sh.r) return [...def.pick]; // merkezden her yarıçap diktir
+  return nearestTo(pts, def.pick);
 }
 
 /**

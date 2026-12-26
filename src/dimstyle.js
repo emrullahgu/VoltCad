@@ -277,11 +277,33 @@ export function setNativizer(fn) { toNative = fn; }
 /** Stil uygulanabilir ölçü (gerekirse çevrilmiş kopya) ya da null */
 const styled = (doc, e) => (isStyledDim(e) ? e : e?.type === 'DIMENSION' && !e._native ? toNative?.(doc, e) || null : null);
 export const isAnyDim = (e) => isStyledDim(e) || (/DIMENSION$/.test(e?.type || '') && !e._native);
-/** Ölçüye stil (ve geçersiz kılmaları) uygular; e değiştirilir */
-export function applyStyleToDim(e, st, ovr = e._dovr, o = {}) {
-  const o2 = normalizeOverrides(ovr);
+const SIZE_PROPS = { DIMTXT: '_dimTxt', DIMASZ: '_dimAsz', DIMEXO: '_dimExo', DIMEXE: '_dimExe', DIMGAP: '_dimGap' };
+/**
+ * Ek açıklamalı ölçünün (_anno) boyları: stildeki boy kâğıt boyudur, modele k ile geçer; DIMSCALE uygulanmaz (AutoCAD gibi). Yoksa hane
+ * sayısı gibi ilgisiz bir değişiklik 1:100'deki yazıyı 100 kat küçültürdü. Açıkça verilen boy (vars) yazılır; stilde değişen boy aynı
+ * oranda değişir; gerisi kalır. Eski stil (old) bilinmiyorsa yazı boyu korunur, öteki boylar yeni stilin oranlarını alır.
+ */
+function annoSizes(e, src, st, old, vars) {
+  const k = src._anno.k, txt = +src._dimTxt || 2.5;
+  const get = (x, v) => (SIZE_PROPS[v] ? x[SIZE_PROPS[v]] : x._dv?.[v]);
+  const size = (v) => {
+    const n = st[v] || 0, a = old ? old[v] || 0 : null, cur = get(src, v);
+    if (n && vars?.[v] !== undefined) return n * k;
+    if (a === null) return n ? (st.DIMTXT > 0 ? (n * txt) / st.DIMTXT : n * k) : undefined;
+    if (n === a) return cur;
+    return n ? (a && cur !== undefined ? (cur * n) / a : n * k) : undefined;
+  };
+  e._dimTxt = size('DIMTXT') ?? txt;
+  e._dimAsz = st.DIMASZ > 0 ? size('DIMASZ') ?? e._dimTxt : old && !old.DIMASZ ? ((+src._dimAsz || txt) * e._dimTxt) / txt : e._dimTxt;
+  for (const v of ['DIMEXO', 'DIMEXE', 'DIMGAP']) { const x = size(v); if (x === undefined) delete e[SIZE_PROPS[v]]; else e[SIZE_PROPS[v]] = x; }
+  if (e._dv) { e._dv = { ...e._dv }; for (const v of LEN_VARS) if (e._dv[v] !== undefined) e._dv[v] = size(v) ?? st[v] * k; if (e._dv.DIMFXLON && e._dv.DIMFXL === undefined) e._dv.DIMFXL = size('DIMFXL') ?? st.DIMFXL * k; }
+}
+/** Ölçüye stil (ve geçersiz kılmaları) uygular; e değiştirilir. o.old: önceki stil (geçersiz kılmalar katılmış), o.vars: açıkça verilen değişkenler */
+export function applyStyleToDim(e, st, ovr = e._dovr, { old = null, vars = null, ...o } = {}) {
+  const o2 = normalizeOverrides(ovr), src = e._anno?.k > 0 ? { ...e } : null;
   for (const k of PROP_KEYS) delete e[k];
   Object.assign(e, propsFromStyle({ ...st, ...o2 }, o));
+  if (src) annoSizes(e, src, normalizeStyle({ ...st, ...o2 }), old && normalizeStyle(old), vars);
   if (Object.keys(o2).length) e._dovr = o2; else delete e._dovr;
   return e;
 }
@@ -326,7 +348,7 @@ export function restyleChanges(doc, tbl, { renames = [], touched = [], update = 
       return name !== e.styleName ? { ...clone(e), styleName: name } : null;
     }
     const x = { ...clone(e), styleName: name };
-    if (k && hot.has(k.toUpperCase())) applyStyleToDim(x, tbl[k], e._dovr, o);
+    if (k && hot.has(k.toUpperCase())) { const was = doc._dimStyles?.tbl, w = was && was[findName(was, e.styleName)]; applyStyleToDim(x, tbl[k], e._dovr, { ...o, old: w ? { ...w, ...normalizeOverrides(e._dovr) } : null }); }
     return x.styleName !== e.styleName || !sameProps(x, e) ? x : null;
   };
   const per = new Map(), blocks = [];
@@ -378,6 +400,7 @@ export function applyCurrentChanges(doc, ids, o = {}) {
 }
 /** Gösterilen metni belirleyen özellikler → stil değişkeni */
 const VALUE_PROPS = { _lfac: 'DIMLFAC', _prec: 'DIMDEC', _aprec: 'DIMADEC', _dsep: 'DIMDSEP', _suffix: 'DIMPOST' };
+const VALUE_DV = Object.keys(EXT_VARS).filter((k) => /^DIM(LUNIT|FRAC|RND|ZIN|AUNIT|AZIN|ALT.*|APOST|TOL|LIM|TP|TM|TDEC|TZIN|TFAC)$/.test(k));
 const sameVal = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b)) : a === b);
 /**
  * Ölçünün üstünde duran ama stilinden de _dovr'undan da gelmeyen değerler (eski dosya, stil güncellenmeden değişmiş) → geçersiz
@@ -390,6 +413,9 @@ function strayValues(e, st, o) {
     if (k === '_lfac' && e._dassoc?.r?.some((r) => r?.f != null)) continue; // pencere oranı: src/layout/transdim.js kendisi uygular
     out[v] = k === '_suffix' ? postOf(e[k]) : e[k];
   }
+  // sınır, tolerans, ikinci birim, birim biçimi (varsayılan değer ölçüde yazılı değildir)
+  for (const k of VALUE_DV) { const a = e._dv?.[k] ?? EXT_VARS[k].def; if (!sameVal(a, p._dv?.[k] ?? EXT_VARS[k].def)) out[k] = a; }
+  if (e._dv?.DIMPOST && e._dv.DIMPOST !== p._dv?.DIMPOST) out.DIMPOST = e._dv.DIMPOST;
   return out;
 }
 /** Seçili ölçülerde geçersiz kılma (DIMOVERRIDE): vars = {DIMTXT: 5} ya da clear → değişiklikler */
@@ -400,7 +426,7 @@ export function overrideDimsChanges(doc, ids, vars, { clear = false, ...o } = {}
     if (!e) continue;
     const base = tbl[findName(tbl, e.styleName)] || styleFromDim(e, e.styleName || STANDARD);
     const ovr = clear ? {} : { ...(e._dovr || {}), ...strayValues(e, base, o), ...normalizeOverrides(vars) };
-    const x = applyStyleToDim(clone(e), base, ovr, o);
+    const x = applyStyleToDim(clone(e), base, ovr, { ...o, old: clear ? null : { ...base, ...normalizeOverrides(e._dovr) }, vars: clear ? null : normalizeOverrides(vars) });
     if (!tbl[findName(tbl, e.styleName)]) x.styleName = e.styleName; // tabloda olmayan (eski) stil adı korunur
     out.push({ id, before: clone(e0), after: x });
   }

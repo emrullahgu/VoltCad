@@ -367,7 +367,7 @@ function writeDxf(doc, opts) {
       // DXF: 50 (döndürme açısı) AcDbAlignedDimension altında, ardından AcDbRotatedDimension işareti
       sub = [['AcDbAlignedDimension', [[13, e.subDefinitionPoint1], [14, e.subDefinitionPoint2]], aligned ? null : (e.rotationAngle || 0) * R2D, null, e._obl != null ? (e._obl + Math.atan2(g.uy, g.ux)) * R2D : null]];
       if (!aligned) sub.push(['AcDbRotatedDimension', []]);
-      e = { ...e, _meas: g.meas * (e._lfac || 1) };
+      e = { ...e, _meas: g.meas }; // 42: ham ölçü, DIMLFAC'sız (AutoCAD gibi)
     } else if (k === 'rad' || k === 'dia' || k === 'jog') {
       const c = e.centerPoint, a = e.arcPoint, L = Math.hypot(a.x - c.x, a.y - c.y) || 1, r = e.radius;
       const on = { x: c.x + (a.x - c.x) / L * r, y: c.y + (a.y - c.y) / L * r }, opp = { x: c.x - (a.x - c.x) / L * r, y: c.y - (a.y - c.y) / L * r };

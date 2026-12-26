@@ -44,7 +44,7 @@ const propOpts = (doc, H) => ({ h0: autoH(H), units: doc?.units ?? 4 });
 function view(ed, H = getHost()) {
   const md = styleDoc(H) || ed.doc;
   dsState(md);
-  return { items: ed.doc.items, units: md.units, _dimStyles: md._dimStyles };
+  return { items: ed.doc.items, units: md.units, _dimStyles: md._dimStyles, _nat: md._nat }; // _nat: dosyadaki VOLTCAD_n kayıtları (nativizeDim)
 }
 /** Tablo ilk kez kurulurken eski tek stil (app.dimStyle tercihi) Standard'a taşınır */
 export function ensureTable(doc, H = getHost()) {

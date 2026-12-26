@@ -13,6 +13,8 @@ import { circum } from './cmdgeom.js';
 import { LISP_VARS } from './lispvars.js';
 import { findKey, newLayer } from './lispent.js';
 import { t } from './i18n.js';
+import { leaderWidthChanges } from './mleader.js';
+import { commitAcross } from './multicommit.js';
 import { applyValues } from './props/chprop.js';
 import { parseTrans } from './props/common.js';
 import { pickCurrent } from './props/current.js';
@@ -369,8 +371,9 @@ async function style(eng) {
   let vert = false; if (/\.shx(,|$)|^[^.]+$/i.test(font)) vert = isY(await eng.trailing(t('Dikey [Y/N] <N>: '), yes));
   const [f, big = ''] = font.split(',').map((s) => s.trim());
   const st = { ...(old || {}), name: old?.name || name, font: /\.\w+$/.test(f) ? f : `${f}.shx`, bigFont: big, fixedHeight: Math.max(0, h), widthFactor: w || 1, obliqueAngle: ob * D2R, lastHeight: old?.lastHeight || h || 2.5, generation: (isY(back) ? 2 : 0) | (isY(upd) ? 4 : 0), shape: false, vertical: vert };
-  const put = (v) => { if (v) D.textStyles.set(k, v); else D.textStyles.delete(k); D.rebuildAll?.(); };
-  put(st); D.commit(t('Yazı stili'), [], { undo: () => put(old), redo: () => put(st) }); eng.setVar('TEXTSTYLE', st.name);
+  const ml = leaderWidthChanges(D._model || D, D.textStyles, new Map([[k, st]]));
+  const put = (v, side) => { if (v) D.textStyles.set(k, v); else D.textStyles.delete(k); ml.side(side); D.rebuildAll?.(); };
+  put(st, 'after'); commitAcross(D, ml.per, t('Yazı stili'), { undo: () => put(old, 'before'), redo: () => put(st, 'after') }); eng.setVar('TEXTSTYLE', st.name);
 }
 
 /** LINETYPE: Load (yerleşik kitaplık; .lin dosyası diskten okunamaz, adı yalnız okunur), Create, Set */

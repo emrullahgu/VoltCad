@@ -13,7 +13,7 @@
 import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply, planeCopy } from './ocs.js';
 import { validUid } from './uid.js';
 import { replacedPairs } from './replaced.js';
-import { entityShapes, extIntersections } from './snaps.js';
+import { entityShapes, extIntersectionsAll, onShape } from './snaps.js';
 import { t, tc } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -185,11 +185,16 @@ function pointAtParam(e, t) {
 }
 
 // ---------------------------------------------------------------- kesişim
-function intersections(e1, e2) {
+/** Nesnelerin gerçek (uzatılmamış) kesişimleri. prev: her parça ikilisinde önceki konuma yakın kök izlenir; o kök kalktıysa ötekine sıçranmaz */
+function intersections(e1, e2, prev = null) {
   const s1 = entityShapes(e1), s2 = entityShapes(e2);
   if (!s1?.length || !s2?.length) return [];
   const out = [];
-  for (const a of s1) for (const b of s2) for (const p of extIntersections(a, b)) out.push(p);
+  for (const a of s1) for (const b of s2) {
+    let r = extIntersectionsAll(a, b);
+    if (prev && r.length > 1) r = [r.reduce((p, q) => (dist(q, prev) < dist(p, prev) ? q : p))];
+    for (const p of r) if (onShape(a, p) && onShape(b, p)) out.push(p);
+  }
   return out;
 }
 
@@ -218,7 +223,7 @@ export function resolveRef(ref, byUid, prev = null) {
   if (ref.s === 'int') {
     const o = byUid.get(ref.u2);
     if (!o?.e) return null;
-    const pts = intersections(e, o.e);
+    const pts = intersections(e, o.e, prev);
     if (!pts.length) return null;
     if (!prev) return { p: pts[0] };
     let best = pts[0];
@@ -342,6 +347,7 @@ export function recomputeDim(e, byUid, o = {}) {
     newP[i] = res.p;
     if (sl.obj && res.r != null) radius = res.r;
   });
+  if (broken && dimKind(e) === 'arclen') oldP.forEach((p, i) => { newP[i] = p; }); // üç nokta tek yayı tanımlar: biri kopunca son geçerli uzunluk kalır
   after._dassoc = na;
   const tol = Math.max(1e-9, ...oldP.filter(Boolean).map((p) => pointTol(p, 1e-9)));
   const kind = dimKind(e);
@@ -478,6 +484,21 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
   };
   if (!touched.size && !selfDims.size) return [];
   const deleted = new Set([...touched].filter(([, del]) => del).map(([u]) => u));
+  // dönen yay (açıklığı aynı): üzerindeki 'nea' noktası dünya açısında değil yayla birlikte kalır
+  const spun = new Map(); // uid → dönme açısı
+  const arcOf = (e) => entityShapes(isTiltedOcs(e) ? planeCopy(e) : e)?.[0];
+  for (const c of changes) if (c?.before?.type === 'ARC' && c.after?.type === 'ARC') {
+    const a = arcOf(c.before), b = arcOf(c.after);
+    if (a && b && Math.abs(a.a1 - a.a0 - b.a1 + b.a0) < 1e-9 && Math.abs(Math.sin((b.a0 - a.a0) / 2)) > 1e-12) spun.set(c.after.uid, b.a0 - a.a0);
+  }
+  const spin = (e, self) => {
+    const slots = dimSlots(e), r = e._dassoc.r.map((ref, i) => {
+      if (ref?.s !== 'nea' || ref.k || ref.v || !spun.has(ref.u)) return ref;
+      const p = self && xy(e[slots[i]?.key]), now = p && resolveRef(ref, idx());
+      return now && dist(now.p, p) <= pointTol(p) ? ref : { ...ref, t: normA(ref.t + spun.get(ref.u)) }; // ölçü de döndü ve zaten yerinde
+    });
+    return { ...e, _dassoc: { ...e._dassoc, r } };
+  };
   const out = [];
   let brokenN = 0, regenN = 0, droppedN = 0;
   const visit = (it) => {
@@ -508,10 +529,11 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
       return;
     }
     if (born.length) base = rebind(base);
+    if (spun.size) base = spin(base, !!self);
     const r = recomputeDim(base, idx(), { deleted });
     if (!r) return;
     const newly = r.broken - brokenCount(a);
-    if (!r.changed && base === it.e) return;
+    if (!r.changed && (base === it.e || JSON.stringify(r.after) === JSON.stringify(it.e))) return;
     out.push({ id: it.id, before: clone(it.e), after: r.after });
     if (newly > 0) brokenN++; else regenN++;
   };
