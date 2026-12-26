@@ -55,3 +55,21 @@ test('birden çok aralık kesilmez: panoya alınmayan hücre boşalmaz', () => {
   assert.deepEqual(cut(kb), []); assert.deepEqual([val('a', 'ad'), val('c', 'ad')], ['a', 'c']); assert.match(status(), /tek aralık/);
   m.select(2, 0); assert.deepEqual(cut(kb).map((x) => x.trim()), ['c']); assert.equal(val('c', 'ad'), '');
 });
+
+test('seçenekli hücrede yazılan harf seçeneği seçer: K + Enter eski değerde kalmaz, art arda yazılan "16" 16 olur', () => {
+  installDom();
+  const dlg = new El('dialog'); document.body.append(dlg);
+  const m = new GridModel({ columns: [{ key: 'egri', label: 'Eğri', type: 'enum', options: ['B', 'C', 'D', 'K', 'Z'] }, { key: 'In', label: 'In', type: 'enum', nullable: true, options: [6, 10, 16, 100].map((v) => ({ value: v, label: `${v} A` })) }, { key: 'tur', label: 'Tür', type: 'enum', options: [{ value: 'x', label: 'Diğer' }, { value: 'isi', label: 'Isıtma' }, { value: 'mil', label: 'İletken' }] }],
+    rows: [{ key: 'a', egri: 'B', In: 6, tur: 'x' }] });
+  const g = createGrid(dlg, m), kb = g.el.querySelector('.vg-kb'), edit = () => g.el.querySelector('.vg-edit');
+  const yaz = (c, s) => {
+    m.select(0, c); g.focus(); kb.fire('keydown', { key: s[0] });
+    let durdu = 0; for (const k of s.slice(1)) edit().fire('keydown', { key: k, preventDefault: () => { durdu++; } });
+    assert.equal(durdu, s.length - 1, 'tarayıcının kendi araması karışmaz');
+    edit().fire('keydown', { key: 'Enter' }); return m.rowValue(m.rows[0], m.columns[c]);
+  };
+  assert.equal(yaz(0, 'K'), 'K'); assert.equal(yaz(0, 'z'), 'Z');
+  assert.equal(yaz(1, '16'), 16); assert.equal(yaz(1, '100'), 100);
+  assert.equal(yaz(2, 'i'), 'mil'); assert.equal(yaz(2, 'ı'), 'isi');
+  m.select(0, 0); g.openEditor(); edit().value = 'Z'; edit().fire('keydown', { key: 'q' }); assert.match(g.el.querySelector('.vg-status').innerHTML, /geçerli değil/); edit().fire('keydown', { key: 'Enter' }); assert.equal(m.rowValue(m.rows[0], m.columns[0]), 'Z', 'eşleşmeyen harf değeri değiştirmez');
+});

@@ -640,4 +640,4 @@ export function scanCsv(M, S) {
 }
 
 /** Ön ayar notu (belge / arayüz) */
-export const PRESET_NOTE = t('Cihaz modelleri: MCB ani açma {tInstMin}…{tInstMax} s, kompakt şalter ani açma {tInstMin2}…{tInstMax2} s (düzenlenebilir proje kabulü)', { tInstMin: P.mcb.tInstMin, tInstMax: P.mcb.tInstMax, tInstMin2: P.tm.tInstMin, tInstMax2: P.tm.tInstMax });
+export const PRESET_NOTE = t('Cihaz modelleri: MCB ani açma {tInstMin}…{tInstMax} s, kompakt şalter ani açma {tInstMin2}…{tInstMax2} s (düzenlenebilir proje kabulü)', { tInstMin: i18n.fmtNum(P.mcb.tInstMin), tInstMax: i18n.fmtNum(P.mcb.tInstMax), tInstMin2: i18n.fmtNum(P.tm.tInstMin), tInstMax2: i18n.fmtNum(P.tm.tInstMax) });

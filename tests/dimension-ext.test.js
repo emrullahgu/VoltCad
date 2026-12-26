@@ -110,3 +110,22 @@ test('rapor bölümü (ayarla), CSV ve LISP', async () => {
   const s = await L.evalString('(vc:boyut-ozet)');
   assert.match(String(s), /satır/);
 });
+
+test('BOYUTLANDIR penceresi: geniş açılır; ayar değişmeden Hesapla projeyi değiştirmez, değişince yazar', async () => {
+  const { project, H } = setup();
+  const sinif = new Set(), dlg = { style: {}, classList: { add: (c) => sinif.add(c), remove: (c) => sinif.delete(c) } };
+  let saves = 0, hesapla = null, kapat = null, buyut = null, genis = false;
+  const el = (tag, a, ...k) => { const e = { tag, ...(a || {}), kids: k.flat(), style: {}, append(...x) { e.kids.push(...x); }, replaceChildren(...x) { e.kids = x; }, querySelectorAll: () => [], setAttribute() {}, classList: { add() {} } };
+    const yazi = e.kids.filter((x) => typeof x === 'string').join('');
+    if (tag === 'button' && yazi === 'Hesapla') hesapla = e; if (tag === 'button' && yazi === 'Kapat') kapat = e; if (tag === 'label' && yazi.includes('Yalnız büyüt')) buyut = e.kids[0]; return e; };
+  Object.assign(H, { h: el, $: () => dlg, saveProject: () => { saves++; }, openDlg: (b) => new Promise((ok) => { genis = sinif.has('wide'); b(el('form'), ok, () => {}); }) });
+  const once = JSON.stringify(project.ext || null);
+  registry.actions.dimdialog(); await new Promise((r) => setTimeout(r, 0));
+  assert.ok(genis, 'pencere geniş'); assert.ok(hesapla && kapat && buyut);
+  hesapla.onclick();
+  assert.equal(saves, 0, 'yalnız hesaplamak kaydetmez'); assert.equal(JSON.stringify(project.ext || null), once);
+  buyut.checked = !buyut.checked; buyut.onchange(); hesapla.onclick();
+  assert.equal(saves, 1, 'değişen ayar yazılır'); assert.equal(dimState().dim.onlyIncrease, buyut.checked);
+  kapat.onclick(); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(sinif.has('wide'), false, 'sonraki pencere eski genişlikte');
+});

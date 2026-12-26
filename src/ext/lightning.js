@@ -24,7 +24,7 @@ import { linePath, newId } from '../editor.js';
 import { riskOutcome, fmtE } from '../lightning/risk.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, parseNum as parseNumUI, tc } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
-import { noteHeight } from '../schemsize.js';
+import { noteHeight, planTextHeight } from '../schemsize.js';
 
 const KEY = 'lightning';
 /** Başlangıç değerleri: LPS sınıfı ve çubuk yüksekliği yalnız ÖRNEKTİR (proje girdisi); diğerleri boş başlar */
@@ -132,10 +132,12 @@ const checkbox = (checked, label, onChange, attrs = {}) => {
 };
 const numInput = (st, k, attrs = {}, onChange) => getHost().h('input', { type: 'number', step: 'any', value: st[k] === '' || st[k] == null ? '' : String(st[k]), 'data-yk': k, ...attrs,
   oninput: (e) => { st[k] = e.target.value === '' ? '' : +e.target.value; persist(); onChange?.(); } });
-/** Not yazı yüksekliği: kullanıcının yazı yüksekliği, yoksa geometri boyutunun 1/60'ı (yakınlaştırmadan bağımsız, notlar üst üste binmez) */
+/** Not yazı yüksekliği: kullanıcının yazı yüksekliği, yoksa öteki notlar gibi çizim ölçeğine göre (kâğıtta 2,5 mm); çizimde plan yoksa geometri boyutunun 1/60'ı */
 function noteH(pts) {
   const t = getHost()?.app?.textHeight;
   if (t > 0) return t;
+  const plan = getHost()?.doc && planTextHeight(getHost().doc);
+  if (plan > 0) return plan;
   const b = boxOf(pts);
   return Math.max(1e-9, Math.hypot(b[2] - b[0], b[3] - b[1]) / 60);
 }

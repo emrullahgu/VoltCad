@@ -107,3 +107,27 @@ test('hesap notu, güzergâh etiketi, harmonik ve sayım tablosu: aynı kural (k
   const m = RFS(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(m, /textHeight: app\.textHeight \|\| oldH \|\| noteHeight\(editor, doc\)/); assert.match(m, /const th = noteHeight\(editor, doc\);/);
 });
+
+test('gerilim düşümü notu: son satır çizimin üst kenarındaki ölçü yazısının üstünde kalır', async () => {
+  const { calcNoteTop } = await import('../src/ui/calc-panel.js');
+  // 3 satır, 100 boy: taban = üst − 100 − 2·(5/3·100) = üst − 433,3; üst kenar 1000 → 1200 (eskiden 966,7: kenarın altında)
+  assert.ok(Math.abs(calcNoteTop(1000, 3, 100) - 433.3333 - 1200) < 0.01);
+  assert.equal(calcNoteTop(0, 1, 100), 300);
+});
+
+test('yıldırım plan notu öteki notlarla aynı boyda; koruma dairesi sonraki notların boyunu büyütmez', async () => {
+  const { planTextHeight } = await import('../src/schemsize.js');
+  const d = planDoc(), ed = edOf(d, 5);
+  const [ring] = d.addEntities('çatı', [{ type: 'LWPOLYLINE', layer: 'DUVAR', colorIndex: 256, flag: 1, vertices: [[0, 0], [12000, 0], [12000, 10000], [0, 10000]].map(([x, y]) => ({ x, y, bulge: 0 })) }]);
+  const rod = REG.tools.lps_rodplace(ed); rod.onValue('3'); rod.onPoint([6000, 5000]);
+  ed.sel = new Set([ring, ...[...d.items.values()].filter((i) => i.e.type === 'INSERT').map((i) => i.id)]);
+  let place = null;
+  const h = (tag, a, ...k) => { const el = { tag, a: a || {}, k: k.flat(), style: {}, classList: { add() {}, remove() {}, toggle() {} }, append() {}, replaceChildren() {}, querySelectorAll: () => [], setAttribute() {} }; if (tag === 'button' && /Çizime işle/.test(el.k.join(''))) place = el.a.onclick; return el; };
+  SETH({ app: ed.app, editor: ed, doc: d, modelDoc: d, h, $: () => null, fmt: String, unitMm: () => 1, project: () => ed.P, saveProject() {}, renderLayers() {}, toast() {}, openDlg: (b) => new Promise((ok) => b(h('form'), ok, () => {})) });
+  const bitti = REG.actions.lps_plan(ed, ed.app);
+  assert.ok(place, 'pencere açıldı'); place(); await bitti;
+  const not = [...d.items.values()].map((i) => i.e).find((e) => e.layer === 'YK-NOT');
+  assert.equal(not.textHeight, 125); // 1:50 → 2,5 mm × 50 (eskiden köşegen / 60 = 260)
+  assert.ok([...d.items.values()].some((i) => i.e.layer === 'YK-KORUMA'), 'koruma dairesi çizildi');
+  assert.equal(planTextHeight(d), 125, 'daire (yarıçap 16 m) planı 32 m gibi göstermez');
+});

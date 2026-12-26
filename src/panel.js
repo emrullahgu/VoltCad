@@ -634,7 +634,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
     const x = busX0 + sp * (i + 0.75);
     let y = busY;
     line(x, y, x, y - topDrop); y -= topDrop;
-    if (c.rcd) { sym('VC_KAK', x, y - sz / 2, sz); text(rcdLabel(c), x + h * 1.7, y - sz / 2, h * 0.75, 0, 0, 2); y -= sz; line(x, y, x, y - h); y -= h; }
+    if (c.rcd) { sym('VC_KAK', x, y - sz / 2, sz); text(rcdLabel(c), x + h * 2.1, y - sz / 2, h * 0.75, 0, 0, 2); y -= sz; line(x, y, x, y - h); y -= h; }
     else { line(x, y, x, y - rcdH); y -= rcdH; }
     sym('VC_MCB', x, y - sz / 2, sz); y -= sz;
     line(x, y, x, yEnd);

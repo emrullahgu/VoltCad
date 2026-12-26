@@ -81,3 +81,10 @@ test('ARIZASIM Ik1 min: girilen büyük Ze akımı düşürür, küçük Ze ağ 
   const d = sim(pano({ Ze: 2 }), null); assert.ok(Math.abs(I(d, bara) - 103.5) < 0.5); assert.deepEqual(simulateCase(d, bara, 'Ik1min').cableMissing, []);
 });
 void electricalReport;
+
+test('PANO: güzergâh ve sil düğmeleri alt alta kaymaz (satır iki kat yükselip cetvelin yarısı kaydırmada kalmaz)', async () => {
+  const p = pano(), host = setup([p]); host.project().source = SRC;
+  const f = await openDialog(host, panelDialog), b = f.querySelectorAll('button').filter((x) => x.textContent === '⌖');
+  assert.equal(b.length, p.circuits.length);
+  for (const x of b) { const td = x.parentElement || x.parentNode; assert.match(String(td.attrs?.style ?? td.getAttribute?.('style') ?? td.style?.cssText ?? ''), /white-space:\s*nowrap/); assert.equal(td.querySelectorAll('button').length, 2); }
+});
