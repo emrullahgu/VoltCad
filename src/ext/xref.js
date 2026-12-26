@@ -27,6 +27,7 @@ import { tess, newTessPass, fullTessPass, primsBBox, I, apply } from '../geometr
 import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';
 import { newId } from '../editor.js';
 import { adoptXrefUnderlays } from '../raster/pdfxref.js';
+import { completeXrefDb } from '../xrefpass.js';
 import { IMAGE_STATUS, onImages, browseImage, pathDialogImage, reloadImages, searchFolder, detachImage, selectImages } from './images.js'; // Ü2.4
 import { imageList } from '../raster/store.js';
 import { t, tn, N_, numLocale, fmtNum } from '../i18n.js';
@@ -323,9 +324,10 @@ async function parseFile(f, doc = model()) {
  * chain: döngüsel başvuru denetimi için okunan dosya yolları.
  */
 async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, taken = new Set(), shared = [], done = new Set(), host = hostPath(), fresh = false } = {}) {
-  const { db, hash, size, loss } = parsed || (await parseFile(f, doc));
+  const { db: read, hash, size, loss } = parsed || (await parseFile(f, doc));
   if (!depth) { taken.add(name.toUpperCase()); if (host && desk()) chain = [host]; } // ana çizimin kendisi de zincirdedir
   done.add(name);
+  const db = await completeXrefDb(read, f.name); // REGION, ağ, yay uzunluğu ölçüsü: dosya normal açılınca ham kayıttan kurulanlar
   applyFileClips(db, [db.entities, ...(db.blocks || []).map((b) => b.entities)]); // dosyanın kendi içindeki kırpılmış eklemeler
   adoptXrefUnderlays(db); // r6: referanstaki PDF altlıkları
   if (!parsed && loss.length) showOpenGuard(loss, H()); // eksik okunan referans sessiz kalmasın
