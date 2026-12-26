@@ -11,6 +11,7 @@ import { withSection } from './cabletext.js';
 import { blockEntities, insertCount, visState } from './count.js';
 import { lowerFirst, fmtNum, t } from './i18n.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
+import { UNIT_METERS } from './units.js';
 
 export const ATTR_TAGS = ['PANO', 'DEVRE', 'GUC'];
 export const LINYE_LAYER = 'E-LINYE';
@@ -279,12 +280,15 @@ export function circuitOfRoute(doc, e, labels = null) {
   return best && bd <= best.h * 1.5 ? best.key : null;
 }
 
+/** Güzergâh nesnesi: R12 dosyasında (ve başka programların kaydında) aynı çizgi eski POLYLINE nesnesidir */
+export const isRoutePoly = (e) => e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D';
+
 /** Çizimdeki linye güzergâh uzunlukları (çizim birimi): 'PANO/DEVRE' → uzunluk */
 export function routeLengths(doc, panels = []) {
   const m = new Map(), labels = routeLabels(doc, panels);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
-    if (!e || e.type !== 'LWPOLYLINE') continue;
+    if (!isRoutePoly(e)) continue;
     const key = circuitOfRoute(doc, e, labels);
     if (!key) continue;
     m.set(key, (m.get(key) || 0) + polyLen(e)); // yay parçaları (bulge) gerçek uzunluğuyla
@@ -326,12 +330,16 @@ function markPowerGap(row, W, iz) {
 export const powerGapTrace = (key, c, q) => JSON.stringify([...(c ? [key, c.badPower, q?.n || 0, c.W, [...c.keys].sort(), [...c.types.values()].reduce((s, n) => s + n, 0)] : [key, 0, q?.n || 0]), ...(q ? [{ W: +q.W.toFixed(3), bad: q.bad }] : [])]);
 const clearPowerGap = (row) => { delete row._gucEksik; delete row._gucIz; };
 
+/** Çizim birimi metreye çevrilemiyor (birimsiz çizim): güzergâh boyu bilinmez. mm varsayılsaydı metre çiziminde 60 m'lik hat 0,1 m olur, %e "uygun" çıkardı */
+export const lengthUnknown = (doc) => !UNIT_METERS[doc?.units ?? 4];
+export const lengthUnknownText = () => t('çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin');
+
 /**
  * Çizimden pano cetveline aktarım.
  * - Sembolü olan her devre için P = ΣGUC, açıklama = içerik özeti (elle değiştirilmişse korunur), faz/kablo korunur
  * - Gücü boş / okunamayan ya da blok / dizi içinde kalan sembolü olan devrede P yalnız alt sınırdır: küçültülmez, satıra
  *   _gucEksik = P yazılır ve devre "kontrol edilemedi" sayılır (panel.js); P elle yazılınca ya da eksik giderilince kalkar
- * - Güzergâhı olan devrelerde L = güzergâh × m/birim × (1 + pay%) + düşey pay (m)
+ * - Güzergâhı olan devrelerde L = güzergâh × m/birim × (1 + pay%) + düşey pay (m); birimsiz çizimde L'ye dokunulmaz, bildirilir
  * - Cetvelde olmayan devre numaraları yeni satır olarak eklenir (kategoriye göre varsayılan kesit)
  * panels: projedeki pano adları (güzergâh etiketinde boşluklu pano adı için).
  * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
@@ -340,11 +348,13 @@ const clearPowerGap = (row) => { delete row._gucEksik; delete row._gucIz; };
 export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [] } = {}) {
   const { circuits } = collectCircuits(doc);
   const routes = routeLengths(doc, [pn.name, ...panels]), nested = nestedCircuits(doc);
-  const changes = [], added = [];
+  const changes = [], added = [], noUnit = lengthUnknown(doc);
+  let skippedL = false;
   const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
   const syncL = (row, key) => {
     const r = routes.get(key);
     if (!r) return;
+    if (noUnit) { skippedL = true; return; }
     const L = +((r * unitM) * (1 + extraPct / 100) + vertical).toFixed(1);
     if (+row.L !== L) { changes.push(`${row.no}: L ${num(row.L)} → ${num(L)} m`); row.L = L; }
   };
@@ -380,6 +390,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   // eksiğin nedeni olan semboller silinmiş ya da başka devreye taşınmış
   for (const r of pn.circuits) { const k = circuitKey(pn.name, r.no); if (!circuits.has(k) && !nested.has(k)) clearPowerGap(r); }
   const stale = pn.circuits.filter((r) => r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no)) && !nested.has(circuitKey(pn.name, r.no))).map((r) => String(r.no));
+  if (skippedL) changes.push(lengthUnknownText());
   if (stale.length) changes.push(t('Çizimde sembolü kalmayan devreler: {list}', { list: stale.join(', ') }));
   pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
   return { changes, added, stale };

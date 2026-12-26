@@ -11,7 +11,7 @@ import { labelDrift, labelUpdates } from './routelabel.js';
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, powerGapTrace, LINYE_LAYER, LOAD_CATS,
+  circuitOfRoute, isRoutePoly, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, powerGapTrace, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
 import { loopMissText } from './rules/panel-level.js';
@@ -153,12 +153,14 @@ export function circuitNumbers(startNo, count, isUsed = () => false) {
 
 /**
  * Panoda kullanılmış devre numaraları.
- * hard: çizimde (dağıtılacak semboller dışında) sembolü bulunan devreler — asla yeniden kullanılmaz (karışma olur);
+ * hard: çizimde (dağıtılacak semboller dışında) sembolü ya da yalnız güzergâhı / etiketi bulunan devreler (başka programın çiziminde
+ *   üzerinden geçilmiş mevcut linye) — asla yeniden kullanılmaz: karışma olur, yeni devre eski güzergâhı silerdi;
  * soft: cetvelde satırı olan devreler — kullanıcı seçimine göre atlanır.
  */
 export function usedNumbers(doc, pn, pano, planIds = new Set()) {
-  const hard = new Set(), soft = new Set();
-  for (const c of collectCircuits(doc).circuits.values()) if (c.pano === pano && c.ids.some((id) => !planIds.has(id))) hard.add(String(c.devre));
+  const hard = new Set(), soft = new Set(), { circuits } = collectCircuits(doc);
+  for (const k of routeIndex(doc, [pano]).keys()) if (!circuits.has(k) && k.startsWith(`${pano}/`)) hard.add(k.slice(pano.length + 1));
+  for (const c of circuits.values()) if (c.pano === pano && c.ids.some((id) => !planIds.has(id))) hard.add(String(c.devre));
   for (const c of nestedCircuits(doc).values()) if (c.pano === pano) hard.add(String(c.devre)); // blok / dizi içindeki yükler de devreyi kullanır
   for (const r of pn?.circuits || []) soft.add(String(r.no));
   return { hard, soft };
@@ -178,7 +180,7 @@ export function routeIndex(doc, panels = []) {
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (!e) continue;
-    if (e.type === 'LWPOLYLINE') { const k = circuitOfRoute(doc, e, labels); if (k) get(k).routes.push(id); }
+    if (isRoutePoly(e)) { const k = circuitOfRoute(doc, e, labels); if (k) get(k).routes.push(id); }
     else if (e._circuitLabel) get(e._circuitLabel).labels.push(id);
     else if (e.type === 'TEXT' && e.layer === LINYE_LAYER) { const k = labelKey(e.text, names); if (k) get(k).labels.push(id); }
   }
@@ -489,9 +491,9 @@ export { rowIssues };
  * L = güzergâh × m/birim × (1 + güzergâh payı/100) + düşey pay — unitM verilmezse L karşılaştırılmaz).
  */
 export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCircuits(doc).circuits, idx = routeIndex(doc, list.map((p) => p.name)), nested = nestedCircuits(doc), routes = unitM > 0 ? routeLengths(doc, list.map((p) => p.name)) : null } = {}) {
-  const out = [];
+  const out = [], noUnit = lengthUnknown(doc); // birimsiz çizimde boy karşılaştırılamaz
   const diffL = (pn, row, key) => {
-    const r = routes?.get(key), L = r ? +((r * unitM) * (1 + (+pn.routeExtra || 0) / 100) + (+pn.vertical || 0)).toFixed(1) : null;
+    const r = noUnit ? 0 : routes?.get(key), L = r ? +((r * unitM) * (1 + (+pn.routeExtra || 0) / 100) + (+pn.vertical || 0)).toFixed(1) : null;
     return L != null && +row.L !== L ? [{ field: 'L', drawing: L, panel: +row.L || 0 }] : [];
   };
   for (const [key, c] of circuits) {
@@ -518,8 +520,37 @@ export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCi
 
 // ---- Cetvel çizimle uyumlu mu: cetvelden genel sonuç yazan her yer (PANO, rapor, CSV, çizilen cetvel, ONKONTROL, TESISATDENETIM) bunu kullanır ----
 
+/**
+ * Güzergâhından uzak düşen semboller (duvarla taşınan priz, güzergâhı eski yerinde kalmış): L artık bu tesisatın boyu değildir.
+ * Pay: sembol boyunun 3 katı (elle çizilen güzergâh sembolün yanından geçebilir). @returns {Map<string, any[]>} 'PANO/DEVRE' → sembol kimlikleri
+ */
+export function offRoute(doc, circuits, idx) {
+  const out = new Map();
+  for (const [key, c] of circuits) {
+    const segs = [];
+    for (const id of idx.get(key)?.routes || []) {
+      const e = doc.items.get(id).e, M = ocsMatrix(e), v = (e.vertices || []).map((p) => [...ocsApply(M, [p.x, p.y]), p.bulge || 0]);
+      if (e.flag & 1 && v.length > 2) v.push(v[0]);
+      for (let i = 1; i < v.length; i++) segs.push([v[i - 1], v[i], (Math.abs(v[i - 1][2]) * Math.hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1])) / 2]); // yay: kirişten en çok ok yüksekliği kadar ayrılır
+    }
+    if (!segs.length) continue;
+    const far = c.ids.filter((id, k) => {
+      const e = doc.items.get(id).e, [x, y] = c.pts[k], tol = 3 * Math.max(Math.abs(e.xScale ?? 1), Math.abs(e.yScale ?? 1));
+      return !segs.some(([a, b, h]) => {
+        const dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, u = q ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / q)) : 0;
+        return Math.hypot(a[0] + dx * u - x, a[1] + dy * u - y) <= tol + h;
+      });
+    });
+    if (far.length) out.set(key, far);
+  }
+  return out;
+}
+
 /** Karşılaştırmanın çizim tarafı (pahalı bölüm); pencere yenilenirken bir kez alınıp scheduleDrift'e verilir */
-export const drawingCircuits = (doc, list) => ({ circuits: collectCircuits(doc).circuits, nested: nestedCircuits(doc), routes: routeLengths(doc, list.map((p) => p.name)) });
+export const drawingCircuits = (doc, list) => {
+  const { circuits } = collectCircuits(doc), names = list.map((p) => p.name);
+  return { circuits, nested: nestedCircuits(doc), routes: routeLengths(doc, names), off: offRoute(doc, circuits, routeIndex(doc, names)) };
+};
 /** Çizimden aktarılmış olup çizimde sembolü kalmamış satırlar */
 const staleRowsOf = (list, circuits, nested) => list.flatMap((pn) => (pn.circuits || []).filter((r) => { const k = circuitKey(pn.name, r.no); return r._autoDesc != null && !circuits.has(k) && !nested.has(k); })
   .map((r) => ({ pano: pn.name, no: String(r.no), desc: r.desc || '', P: +r.P || 0 })));
@@ -528,7 +559,7 @@ const staleRowsOf = (list, circuits, nested) => list.flatMap((pn) => (pn.circuit
  * Cetvelin çizimden farklı olduğu devreler ("Çizimden güncelle" yapılmamış). Boş dizi: genel sonuç çizim için de geçerlidir.
  * Fark sayılmaz: çizimde sembolü olmayan elle yazılmış satır, tali pano satırı, projede olmayan pano, güzergâhı olmayan devrenin
  * boyu, aynı eksik için onaylanmış ya da zaten "kontrol edilemedi" işaretli P (electrical.js markPowerGap).
- * @returns {{pano, no: string, diffs: {field: 'P'|'L', drawing: number, panel: number}[], missing?: true, stale?: true, gap?: {bad: number, nested: number}}[]}
+ * @returns {{pano, no: string, diffs: {field: 'P'|'L', drawing: number, panel: number}[], missing?: true, stale?: true, off?: number, gap?: {bad: number, nested: number}}[]}
  */
 export function scheduleDrift(doc, list = [], { unitM = null, snap = drawingCircuits(doc, list), unsynced = null } = {}) {
   const { circuits, nested } = snap, out = new Map();
@@ -541,6 +572,10 @@ export function scheduleDrift(doc, list = [], { unitM = null, snap = drawingCirc
     const row = (pn.circuits || []).find((r) => String(r.no) === String(devre));
     if (row && row._gucIz === powerGapTrace(key, c, q)) continue; // eksik cetvele işlenmiş: satır kendisi denetlenemez ya da P onaylı
     out.set(key, { pano, no: String(devre), diffs: [], ...out.get(key), ...(row ? {} : { missing: true }), gap: { bad: c?.badPower || 0, nested: q?.n || 0 } });
+  }
+  for (const [key, ids] of snap.off || []) { // güzergâh eski yerinde kalmış: L çizimle aynı görünse de geçerli değil
+    const { pano, devre } = circuits.get(key);
+    if (list.some((p) => p.name === pano)) out.set(key, { pano, no: String(devre), diffs: [], ...out.get(key), off: ids.length });
   }
   for (const s of staleRowsOf(list, circuits, nested)) out.set(circuitKey(s.pano, s.no), { pano: s.pano, no: s.no, diffs: [], stale: true });
   return [...out.values()].sort((a, b) => natural(a.pano, b.pano) || natural(a.no, b.no));
@@ -559,7 +594,7 @@ export function driftLines(drift, T = t, { brief = false } = {}) {
   const why = (d) => [
     d.missing ? T(N_('cetvelde satırı yok')) : '', d.stale ? T(N_('çizimde sembolü yok; gerekmiyorsa cetvelden silin')) : '',
     ...d.diffs.map((x) => (x.field === 'P' ? T(N_('P cetvelde {panel} kW, çizimde {drawing} kW'), { panel: f(x.panel, 3), drawing: f(x.drawing, 3) }) : T(N_('L cetvelde {panel} m, çizimde {drawing} m'), { panel: f(x.panel, 1), drawing: f(x.drawing, 1) }))),
-    d.gap ? powerGapText(d.gap, T) : '',
+    d.gap ? powerGapText(d.gap, T) : '', d.off ? T(N_('{n} sembol güzergâhından uzakta, L geçersiz: güzergâhı DEVRE ile yeniden çizin'), { n: d.off }) : '',
   ].filter(Boolean).join('; ');
   const out = [...by].slice(0, DRIFT_PANELS).map(([pano, ds]) => `${pano}: ${[...ds.slice(0, DRIFT_ROWS).map((d) => (brief ? d.no : `${d.no} (${why(d)})`)), ...(ds.length > DRIFT_ROWS ? [T(N_('ve {n} devre daha'), { n: ds.length - DRIFT_ROWS })] : [])].join(', ')}`);
   if (by.size > DRIFT_PANELS) out.push(T(N_('ve {n} pano daha'), { n: by.size - DRIFT_PANELS }));
@@ -568,7 +603,13 @@ export function driftLines(drift, T = t, { brief = false } = {}) {
 /** Listenin başlığı: genel sonucun yerine yazılır */
 export const driftHead = (T = t) => T(N_('Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp "{button}" düğmesine basın:'), { button: T(N_('Çizimden güncelle')) });
 /** Tek satırlık not (CSV ve çizilen cetvel; çıktı dili); fark yoksa '' */
-export const driftNote = (drift) => (drift.length ? tOut('cetvel çizimle uyumlu değil ({list}); PANO penceresinde "{button}" düğmesine basın', { list: driftLines(drift, tOut, { brief: true }).join('; '), button: tOut('Çizimden güncelle') }) : '');
+export const driftNote = (drift) => {
+  const off = drift.filter((d) => d.off), rest = drift.filter((d) => !d.off || d.diffs.length || d.missing || d.gap), list = (x) => driftLines(x, tOut, { brief: true }).join('; ');
+  return [
+    rest.length ? tOut('cetvel çizimle uyumlu değil ({list}); PANO penceresinde "{button}" düğmesine basın', { list: list(rest), button: tOut('Çizimden güncelle') }) : '',
+    off.length ? tOut('sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin', { list: list(off) }) : '',
+  ].filter(Boolean).join('; ');
+};
 
 /**
  * Tesisat denetimi.
@@ -582,7 +623,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
   const { circuits, unassigned } = collectCircuits(doc);
   const idx = routeIndex(doc, names), nested = nestedCircuits(doc), routes = unitM > 0 ? routeLengths(doc, list.map((p) => p.name)) : null;
   const count = (ids) => ids.reduce((s, id) => s + symbolCount(doc.items.get(id).e), 0);
-  const out = { unassigned: { ids: unassigned, count: count(unassigned) }, unknownPanels: [], noRoute: [], orphanRoutes: [], unsynced: [], labels: [], staleRows: [], drift: [], powerGaps: [], badRows: [], uncheckedRows: [], error: null, total: 0, scope: null };
+  const out = { unassigned: { ids: unassigned, count: count(unassigned) }, unknownPanels: [], noRoute: [], offRoute: [], orphanRoutes: [], unsynced: [], labels: [], staleRows: [], drift: [], powerGaps: [], badRows: [], uncheckedRows: [], error: null, total: 0, scope: null };
 
   // projede olmayan PANO adları (yük ve pano sembolleri)
   const unk = new Map();
@@ -602,6 +643,9 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
 
   // güzergâhı olmayan devreler / sembolü olmayan güzergâhlar
   for (const [key, c] of circuits) if (!idx.get(key)?.routes.length) out.noRoute.push({ key, pano: c.pano, devre: c.devre, ids: c.ids, n: count(c.ids) });
+  const off = offRoute(doc, circuits, idx);
+  for (const [key, ids] of off) { const c = circuits.get(key); out.offRoute.push({ key, pano: c.pano, devre: c.devre, ids, n: count(ids) }); }
+  out.offRoute.sort((a, b) => natural(a.pano, b.pano) || natural(a.devre, b.devre));
   out.noRoute.sort((a, b) => natural(a.pano, b.pano) || natural(a.devre, b.devre));
   for (const [key, r] of idx) if (!circuits.has(key) && !nested.has(key)) out.orphanRoutes.push({ key, ids: [...r.routes, ...r.labels], routes: r.routes.length, labels: r.labels.length });
   out.orphanRoutes.sort((a, b) => natural(a.key, b.key));
@@ -609,7 +653,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
   // çizimde olup cetvele aktarılmamış / cetveli güncel olmayan devreler
   out.unsynced = unsyncedCircuits(doc, list, { unitM, circuits, idx, nested, routes });
   out.labels = labelDrift(doc, list);
-  out.drift = scheduleDrift(doc, list, { unitM, snap: { circuits, nested, routes }, unsynced: out.unsynced });
+  out.drift = scheduleDrift(doc, list, { unitM, snap: { circuits, nested, routes, off }, unsynced: out.unsynced });
 
   // gücü boş / okunamayan ya da blok / dizi içinde kalan sembolü olan devreler: P yalnız alt sınırdır
   for (const key of new Set([...circuits.keys(), ...nested.keys()])) {
@@ -646,6 +690,6 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
   const keys = new Set([...circuits.keys(), ...nested.keys()]);
   out.scope = { loads: unassigned.length + keys.size, panos: keys.size + unassigned.length + out.unknownPanels.length, circuits: keys.size, routes: idx.size, synced: list.reduce((n, p) => n + (p.circuits || []).filter((r) => r._autoDesc != null).length, 0), rows: res ? [...res.values()].reduce((n, r) => n + (r?.rows || []).filter((x) => !x.spare).length, 0) : 0 };
   out.empty = !Object.values(out.scope).some((n) => n > 0) && !out.error;
-  out.total = (unassigned.length ? 1 : 0) + out.unknownPanels.length + out.noRoute.length + out.orphanRoutes.length + out.unsynced.length + out.labels.length + out.staleRows.length + out.powerGaps.length + out.badRows.length + (out.error ? 1 : 0);
+  out.total = (unassigned.length ? 1 : 0) + out.unknownPanels.length + out.noRoute.length + out.offRoute.length + out.orphanRoutes.length + out.unsynced.length + out.labels.length + out.staleRows.length + out.powerGaps.length + out.badRows.length + (out.error ? 1 : 0);
   return out;
 }

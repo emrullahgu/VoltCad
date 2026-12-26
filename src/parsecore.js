@@ -17,6 +17,7 @@ import { readHatchSources, readDxfEdgeWeights } from './dwg/hatchread.js'; // r6
 import { readAcdsSab } from './dwg/acds.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
+import { VP_OFF } from './layout/vp.js';
 import { namePdfDefs } from './dwg/nativepdf.js'; // r6: DWG'deki PDF altlığı tanımları
 import { scanDxfImages, readDwgImages, applyImages } from './raster/read.js'; // Ü2.4: IMAGE / IMAGEDEF
 import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
@@ -243,6 +244,9 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (isDxf) applyDxfPlotProps(db, buffer, tinfo.label); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   if (text) { try { readDxfEdgeWeights(text, db); } catch { /* ağırlıklar okunamadı */ } }
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
+  // R2000+ DWG'de pencerenin açık / kapalı alanı (DXF 68) yoktur, yalnız bayrak biti (0x20000) vardır. LibreDWG geçerli olmayan paftaların
+  // pencerelerine 0 yazar: birden çok paftalı her çizimde öteki paftalar boş görünür ve boş basılırdı
+  if (!isDxf && dwgVer >= 'AC1015') for (const list of [db.entities, ...db.tables.BLOCK_RECORD.entries.map((b) => b.entities)]) for (const e of list || []) if (e?.type === 'VIEWPORT' && e.status === 0 && !(e.statusBitFlags & VP_OFF)) e.status = 1;
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
   let tprops = null;
   if (text) { try { tprops = scanDxfTableProps(text); } catch { tprops = null; } }
@@ -251,7 +255,13 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     // birimler bindirme / bağımlı görünürdü. Gerçek bayrak BLOCK kaydının 70 grubudur.
     const fl = (n) => tprops.blockFlags.get(nameKey(n));
     for (const b of db.tables.BLOCK_RECORD.entries) { const f = fl(b.name); if (f !== undefined) b.flags = f; }
-    if (xref?.table) xref.table = xref.table.filter((x) => { const f = fl(x.name); if (f === undefined) return true; x.overlay = !!(f & 8); return f & 4; });
+    if (xref?.table) {
+      xref.table = xref.table.filter((x) => { const f = fl(x.name); if (f === undefined) return true; x.overlay = !!(f & 8); return f & 4; });
+      for (const b of db.tables.BLOCK_RECORD.entries) { // LibreDWG R12 dosyasında dış referansı tabloya koymaz, yolunu vermez
+        const path = tprops.xrefPaths.get(nameKey(b.name)), x = xref.table.find((q) => nameKey(q.name) === nameKey(b.name));
+        if (path && !x) xref.table.push({ name: b.name, path, overlay: !!(b.flags & 8) }); else if (path && !x.path) x.path = path;
+      }
+    }
   }
   const dwgBlk = !isDxf && dwgVer >= 'AC1021';
   const blockX = (b) => {

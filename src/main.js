@@ -22,8 +22,8 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, panelNames, routeLabels, labelKey } from './electrical.js';
-import { commitWithPanels, leftCircuitChanges, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, lengthUnknown, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
+import { commitWithPanels, leftCircuitChanges, suggestStartNo, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -1442,7 +1442,7 @@ app.circuitAssign = async () => {
   for (const e of ents) { const t = typeKey(e); const r = types.get(t.key) || { ...t, n: 0 }; r.n++; types.set(t.key, r); }
   // önerilen devre no: seçimdeki ortak değer ya da panonun bir sonraki boş numarası
   const common = (tag) => { const v = new Set(ents.map((e) => getAttr(e, tag) || '')); return v.size === 1 ? [...v][0] : ''; };
-  const nextNo = (pn) => { const used = new Set([...pn.circuits.map((c) => String(c.no)), ...[...collectCircuits(doc).circuits.values()].filter((c) => c.pano === pn.name).map((c) => String(c.devre))]); let k = 1; while (used.has(String(k))) k++; return String(k); };
+  const nextNo = (pn) => suggestStartNo(doc, pn, pn.name);
   const res = await openDlg((f, resolve, close) => {
     const pSel = h('select', {}, ...panelProject.list.map((p) => h('option', { value: p.name, selected: p.name === (common('PANO') || panelData.name) }, p.name)));
     const noIn = h('input', { value: common('DEVRE') || nextNo(panelByName(pSel.value) || panelData), style: 'width:80px' });
@@ -1499,7 +1499,7 @@ app.circuitAssign = async () => {
     setAttr(doc, e, 'PANO', res.pano); setAttr(doc, e, 'DEVRE', res.devre); setAttr(doc, e, 'GUC', powerText(res.power.get(typeKey(e).key)));
     ch.push({ id, before: structuredClone(before), after: e });
   }
-  const key = circuitKey(res.pano, res.devre);
+  const key = circuitKey(res.pano, res.devre); let lone = false;
   if (res.route) {
     let oldH = 0;
     if (pid != null) {
@@ -1511,14 +1511,15 @@ app.circuitAssign = async () => {
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
     const pnames = panelNames(doc, [res.pano, ...panelProject.list.map((p) => p.name)]), labels = routeLabels(doc, pnames);
-    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) { ch.push({ id, before: structuredClone(e), after: null }); if (e.type === 'TEXT') oldH ||= e.textHeight; } } // yenilenen etiket boyunu korur
+    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((isRoutePoly(e) && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) { ch.push({ id, before: structuredClone(e), after: null }); if (e.type === 'TEXT') oldH ||= e.textHeight; } } // yenilenen etiket boyunu korur
     const all = collectCircuits(doc).circuits.get(key);
+    lone = !all && ch.some((c) => isRoutePoly(c.before) && !c.after); // elle geçilmiş mevcut linye: silindiği söylenir
     const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => insXY(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);
     if (!doc.layers.has(LINYE_LAYER)) doc.addLayer(LINYE_LAYER, '#ff5050');
     const pr = panelByName(res.pano), row = pr?.circuits.find((c) => String(c.no) === res.devre) || newCircuitDefaults(new Set([...types.values()].map((t) => t.cat)));
     for (const after of routeEntities(key, rp, { label: res.label, cable: row?.cable, textHeight: app.textHeight || oldH || noteHeight(editor, doc) })) ch.push({ id: newEntityId(), before: null, after });
-    toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
+    if (!lengthUnknown(doc)) toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
   }
   ch.push(...leftCircuitChanges(doc, ids, key, { newId: newEntityId, ortho: res.ortho, textHeight: noteHeight(editor, doc), keepHeight: !app.textHeight, rowOf: (p, n) => panelByName(p)?.circuits.find((c) => String(c.no) === String(n)), panels: panelProject.list.map((p) => p.name) }));
   // çizim + pano cetveli (eski panolar dahil) tek geri alma adımında
@@ -1528,7 +1529,7 @@ app.circuitAssign = async () => {
     (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, panels: panelProject.list.map((q) => q.name) })]));
   if (pn) {
     const r = synced.find(([p]) => p === pn)[1];
-    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} numaralı devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }));
+    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} numaralı devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }) + (lone ? ` — ${t('sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)')}` : ''));
   }
   renderLayers();
 };

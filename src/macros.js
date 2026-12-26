@@ -346,7 +346,7 @@ export function previewPaths(m, variant = null, max = 4000) {
     if (variant && it.variants && !it.variants.includes(variant)) continue;
     const e = it.e;
     if (e.type === 'LINE' && e.startPoint && e.endPoint) out.push([[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]]);
-    else if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) out.push(e.vertices.filter((v) => Number.isFinite(v?.x)).map((v) => [v.x, v.y]));
+    else if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) out.push(e.vertices.filter((v) => Number.isFinite(v?.x)).map((v) => [v.x, v.y]));
     else if (e.type === 'INSERT' && e.insertionPoint) {
       const s = Math.max(Math.abs(e.xScale ?? 1), Math.abs(e.yScale ?? 1)) * 0.35, { x, y } = e.insertionPoint;
       out.push([[x - s, y - s], [x + s, y - s], [x + s, y + s], [x - s, y + s], [x - s, y - s]]);

@@ -286,6 +286,7 @@ export const CHECKS = [
       const ents = (ids) => ids.slice(0, 200).map((id) => ref('Model', { id, e: ctx.doc.items.get(id)?.e }));
       if (A.unassigned.ids.length) out.push({ key: 'unassigned', message: tOut('{n} yük sembolü hiçbir devreye atanmamış', { n: A.unassigned.count }), refs: { ents: ents(A.unassigned.ids) } });
       for (const r of A.noRoute) out.push({ key: `noroute|${r.key}`, message: tOut('{panel}/{no}: devrenin linye güzergâhı yok ({n} sembol)', { panel: r.pano, no: r.devre, n: r.n }), refs: { panel: r.pano, circuit: r.devre, ents: ents(r.ids) } });
+      for (const r of A.offRoute) out.push({ key: `offroute|${r.key}`, message: `${r.key}: ${driftLines([{ pano: r.pano, no: r.devre, diffs: [], off: r.n }], tOut)}`, refs: { panel: r.pano, circuit: r.devre, ents: ents(r.ids) } });
       for (const r of A.orphanRoutes) out.push({ key: `orphan|${r.key}`, severity: 'info', message: tOut('{key}: sembolü olmayan güzergâh / etiket', { key: r.key }), refs: { ents: ents(r.ids) } });
       for (const u of A.unsynced) {
         const why = u.missing ? tOut('cetvelde satırı yok') : (u.diffs || []).map((d) => `${d.field}: ${tOut('çizim')} ${d.drawing} ≠ ${tOut('cetvel')} ${d.panel ?? '—'}`).join(', ');

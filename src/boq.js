@@ -12,6 +12,7 @@ import { srcOut } from './i18nout.js';
 import { round } from './report-round.js';
 import { textUnits } from './pdftext.js';
 import { diagramClassifier } from './diagsym.js';
+import { fold } from './prices.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
 export const DYN_ITEMS = [
@@ -33,25 +34,32 @@ function perCable(c) {
 }
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
+/** Tadilat projesi: "mevcut" / "sökülecek" adlı katman (yalnız uyarı için; katman adı sayımı değiştirmez) */
+const OLD_LAYER = /mevcu[td]|sokul|sokum|exist|demol|demont|abbruch|bestand|демонт|существ/;
+
 /**
  * Şema ve pafta öğelerinin süzgeci (METRAJ ve MALIYET ortak; kural src/diagsym.js): skip(e, kap) doğruysa sembol sayılmaz.
- * diag: {n, sld} cetvelden sayılan tek hat sembolleri, drawn: öbür şema öğeleri, unsure: sayılan ama emin olunamayan adet
+ * diag: {n, sld} cetvelden sayılan tek hat sembolleri, drawn: öbür şema öğeleri, unsure: sayılan ama emin olunamayan adet,
+ * xref: sayılmayan dış referans çizimleri, old: katmanı mevcut / sökülecek adlı olup sayılan semboller {katman → adet}
  */
 export function diagramFilter(doc, list) {
-  const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, sld: new Map(), drawn: new Map() };
+  const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, sld: new Map(), drawn: new Map(), xref: new Set(), old: new Map() };
   const skip = (e, box = null) => {
     const k = kindOf(e, box), n = insertCount(e), add = (m) => { const b = effectiveBlockName(doc, e.name); m.set(b, (m.get(b) || 0) + n); };
     if (k === 'diagram') { diag.n += n; add(diag.sld); } else if (k === 'drawn') add(diag.drawn); else if (k === 'unsure' && list.length) diag.unsure += n;
+    if (k === 'xref') diag.xref.add(e.name); else if ((!k || k === 'unsure') && !/^\*/.test(e.name) && OLD_LAYER.test(fold(e.layer))) diag.old.set(e.layer, (diag.old.get(e.layer) || 0) + n);
     return !!k && k !== 'unsure';
   };
   return { diag, skip };
 }
 const symList = (m, T) => [...m].map(([k, n]) => `${n} × ${T(blockLabel(k))}`).join(', ');
 /** Şema sembolü notları (METRAJ ve MALIYET ortak). T: tOut / t; diag: diagramFilter */
-export const diagramNotes = ({ n, unsure, sld, drawn }, T = tOut) => [
+export const diagramNotes = ({ n, unsure, sld, drawn, xref, old }, T = tOut) => [
   ...(n ? [T(N_('Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.'), { n, list: symList(sld, T) })] : []),
   ...(drawn.size ? [T(N_('Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.'), { list: symList(drawn, T) })] : []),
   ...(unsure ? [T(N_('DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.'), { n: unsure })] : []),
+  ...(xref?.size ? [T(N_('Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.'), { list: [...xref].join(', ') })] : []),
+  ...(old?.size ? [T(N_('DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.'), { list: [...old].map(([k, m]) => `${k} (${m})`).join(', ') })] : []),
 ];
 
 /**

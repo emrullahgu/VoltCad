@@ -154,14 +154,14 @@ export function sheetEntities(doc) {
 
 const routePts = (e) => {
   if (e.type === 'LINE' && e.startPoint && e.endPoint) return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
-  if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) {
+  if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) {
     const M = ocsMatrix(e), v = e.vertices.filter((p) => p && isFinite(p.x) && isFinite(p.y)).map((p) => ocsApply(M, [p.x, p.y]));
     if ((e.flag & 1 || e.closed) && v.length > 2) v.push(v[0]);
     return v;
   }
   return null;
 };
-const isRoute = (e) => (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE' || e.type === 'LINE') && (!!e._circuit || e.layer === LINYE_LAYER);
+const isRoute = (e) => (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE' || e.type === 'LINE') && (!!e._circuit || e.layer === LINYE_LAYER);
 const isPanelSym = (e) => e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano';
 /** 'pano' kategorisindeki ek / geçiş sembolleri: güzergâhların eklendiği nokta (bara değil) */
 const JOINT_SYMS = new Set(['VC_BUAT', 'VC_SAYAC']);

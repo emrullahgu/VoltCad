@@ -174,7 +174,7 @@ const finite = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
 /** Tel mi: tel katmanında (ya da _wire alanlı) LINE / LWPOLYLINE / POLYLINE; rapor, çapraz referans ve tel no nesneleri hariç */
 export function isWire(e, match) {
-  if (!e || !(e.type === 'LINE' || e.type === 'LWPOLYLINE' || e.type === 'POLYLINE')) return false;
+  if (!e || !(e.type === 'LINE' || e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE')) return false; // POLYLINE2D: R12 dosyasının çoklu çizgisi
   if (e._cref || e._wno != null || e._vcReport) return false;
   return !!e._wire || !!match?.(e.layer);
 }

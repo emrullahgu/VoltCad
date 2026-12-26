@@ -129,6 +129,7 @@ export function lossLines(rep = {}) {
   if (R?.rgbLayers || R?.rgbEnts) lost.push(t('Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne', { n: R.rgbLayers, m: R.rgbEnts }));
   if (R?.alpha) lost.push(t('Saydamlık yazılmaz: {n} katman ya da nesne', { n: R.alpha }));
   if (R?.groups.length) lost.push(t('Nesne grupları yazılmaz: {list}', { list: names(R.groups) }));
+  if (R?.xrefs?.length) changed.push(t('Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).', { list: names(R.xrefs) }));
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
   if (rep.xdict) changed.push(t('Atılan uzantı sözlüğü: {n}', { n: rep.xdict }));
   if (rep.xdata) changed.push(t('Yazılmayan XDATA: {n} nesne', { n: rep.xdata }));
