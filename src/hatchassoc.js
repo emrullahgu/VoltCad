@@ -103,6 +103,7 @@ export function pathRings(paths) {
 /**
  * Seçilen nesnelerden, iç noktayla bulunmuş bir bölgenin dış ya da ada halkasıyla aynı sınırı verenleri ayıklar: aynı halka iki
  * kez yazılırsa çift-tek dolgu birbirini götürür (alan 0 olur). Bölge kalır; adaları ve iç noktası ilişki kaydına girer.
+ * Üst üste duran eş nesnelerden de ilki kalır.
  * @param {object[]} objs [{id, path}]  @param {number[][]} rings bölge halkaları (bv: yaylı köşeler)
  */
 export function dropPickedTwice(objs, rings) {
@@ -124,11 +125,13 @@ export function dropPickedTwice(objs, rings) {
     }
     return true;
   };
-  if (!objs.length || !rings.length) return objs;
+  if (objs.length + rings.length < 2) return objs;
   const R = rings.map((r) => sig(ringPath(r), r.bv?.length >= 2));
   return objs.filter((o) => {
     const s = sig(o.path, true), S = Math.max(s.b[2] - s.b[0], s.b[3] - s.b[1]);
-    return !R.some((r) => r.b.every((x, i) => Math.abs(x - s.b[i]) <= 2e-3 * S) && Math.abs(r.A - s.A) <= (r.exact ? 1e-6 : 5e-3) * s.A && onRing(r.pts, s.pts, 5e-3 * S));
+    if (R.some((r) => r.b.every((x, i) => Math.abs(x - s.b[i]) <= (r.obj ? 1e-6 : 2e-3) * S) && Math.abs(r.A - s.A) <= (r.exact ? 1e-6 : 5e-3) * s.A && onRing(r.pts, s.pts, (r.obj ? 1e-3 : 5e-3) * S))) return false;
+    s.obj = true; R.push(s);
+    return true;
   });
 }
 

@@ -122,7 +122,7 @@ Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, she
   tür alanlarının başlığı sabit anahtarı da taşır (`Radius [qp:r]`), dosya başka arayüz dilinde de içe aktarılır
   (Türkçe büyük harfe katlanarak). Satır, ilk kullanılabilir eşleme seçeneğiyle bulunur (UID → HANDLE; PANO+Devre; ID).
   Yalnız **değişen ve düzenlenebilir** hücreler bekleyen düzenleme olur. Raporlanır: eşleşen satır, değişecek hücre,
-  belgede olmayan satır, tanınmayan sütun, yok sayılan salt okunur fark, hatalı hücre (satır numarasıyla), tabloda
+  belgede olmayan satır, tanınmayan sütun, yok sayılan salt okunur fark, hatalı hücre (satır numarasıyla; Excel hata hücresi `#REF!`, `#DIV/0!` da böyledir, çizimdeki değer korunur), tabloda
   yinelenen satır (ilki kullanılır), belgede birden çok satıra uyan eşleme değeri (atlanır). Üst veri sayfası varsa kaynak
   türü ve parametreler oradan alınır (seçimden yapılan dışa aktarma aynı alt kümeyle karşılaştırılır).
 - Excel'de satır sırası değiştirilebilir, satır silinebilir (silinen satır belgede değişmez — nesne silinmez), sütun

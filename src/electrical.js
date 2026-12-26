@@ -9,7 +9,7 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { polyLength as polyLen } from './gripedit.js';
 import { withSection } from './cabletext.js';
 import { blockEntities, insertCount, visState } from './count.js';
-import { lowerFirst, fmtNum, t } from './i18n.js';
+import { lowerFirst, fmtNum, t, brokenDigits } from './i18n.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 
 export const ATTR_TAGS = ['PANO', 'DEVRE', 'GUC'];
@@ -113,7 +113,7 @@ export const THREE_PHASE_KEYS = new Set(['VC_PRIZ_TRIFAZE', 'VC_DIN_PRIZ|Trifaze
  */
 export function parsePowerW(text) {
   const m = /^([\d.,\s]*\d)\s*(k?w)?$/i.exec(String(text ?? '').trim());
-  if (!m) return null;
+  if (!m || brokenDigits(m[1])) return null; // "1 2" 12 W değildir
   let s = m[1].replace(/\s/g, '');
   const kw = /^k/i.test(m[2] || '');
   const dot = s.lastIndexOf('.'), com = s.lastIndexOf(',');

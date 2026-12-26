@@ -1,0 +1,9 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "第 {no} 期进度款：货币与上一期不同（{a} → {b}）— 累计金额混合了不同货币",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "未选择报告 — 请在 RAPORLAR 窗口中至少勾选一个报告",
+  "rapor seçilmedi (RAPORLAR)": "未选择报告（RAPORLAR）",
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}：无法确定线芯（型号“{type}”）",
+  "Malzeme listesi (katalog + DT)": "材料清单（产品目录 + DT）",
+  "{no} No'lu — {date}": "第 {no} 期 — {date}",
+  "tarihsiz": "无日期"
+}

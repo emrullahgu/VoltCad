@@ -230,7 +230,7 @@ export function assembleModel(I = {}) {
 
   const ugrRuns = (I.ugr?.runs || []).slice(0, LIMITS.ugr).map((r) => {
     const vals = (r.eyes || []).map((e) => e?.UGR).filter(fin).map(Number);
-    return { name: str(r.name, 80), max: vals.length ? Math.max(...vals) : null, below10: (r.eyes || []).length > 0 && !vals.length, n: (r.eyes || []).length, eyeH: r.eyeH, LbSrc: [...new Set((r.eyes || []).map((e) => e?.LbSrc).filter(Boolean))].join(', '), used: str(r.used, 80) };
+    return { stale: str(r.stale || '', 200), name: str(r.name, 80), max: vals.length ? Math.max(...vals) : null, below10: (r.eyes || []).length > 0 && !vals.length, n: (r.eyes || []).length, eyeH: r.eyeH, LbSrc: [...new Set((r.eyes || []).map((e) => e?.LbSrc).filter(Boolean))].join(', '), used: str(r.used, 80) };
   });
   const ugrUsed = new Set();
   const ugrFor = (name) => {
@@ -239,7 +239,7 @@ export function assembleModel(I = {}) {
     hit.forEach((u) => ugrUsed.add(u));
     if (!hit.length) return null;
     const vals = hit.map((u) => u.max).filter(fin);
-    return { value: vals.length ? Math.max(...vals) : hit.some((u) => u.below10) ? 10 : null, runs: hit, below10: !vals.length && hit.some((u) => u.below10) };
+    return { value: vals.length ? Math.max(...vals) : hit.some((u) => u.below10) ? 10 : null, runs: hit, stale: hit.find((u) => u.stale)?.stale || '', below10: !vals.length && hit.some((u) => u.below10) };
   };
 
   const rooms = [], skipped = []; // skipped: ayarla rapora alınmayan mahaller
@@ -277,9 +277,19 @@ export function assembleModel(I = {}) {
     R.lpdNorm = R.lpdBasis === 'task' ? null : lpdNorm(R.P, R.area, R.stats?.Em);
     R.req = req;
     R.checks = checkRoom({ Em: R.stats?.Em, Uo: R.stats?.Uo, UGR: u?.value ?? null, Ra: R.Ra, Ez: R.Ez ?? null }, req);
+    if (u?.stale) {
+      R.checks = R.checks.map((c) => (c.key === 'UGR' ? { ...c, ok: null } : c));
+      warnings.push(tOut('{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın', { name: R.name, why: u.stale }));
+    }
     // gereksinimi olup denetlenmemiş çevre yüzeyi ve kural tablosunda bulunmayan profil de "kontrol edilemedi" sayılır
     const others = (R.surfaces || []).filter((s) => !s.main && (s.ok != null || s.reqEm != null || s.reqUo != null)).map((s) => ({ ok: s.ok }));
     if (req.missingProfile) others.push({ ok: null });
+    if (R.checks.length && !fin(req.Em)) { others.push({ ok: null }); warnings.push(tOut('{name}: gerekli Em girilmemiş — uygunluk kontrol edilemedi', { name: R.name })); }
+    if (R.stale) {
+      R.checks = R.checks.map((c) => ({ ...c, ok: null })); others.push({ ok: null });
+      warnings.push(R.src === 'FOTOMETRİ' ? tOut('{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın', { name: R.name, why: R.stale })
+        : tOut('{name}: hesap yüzeyi sonucu BAYAT ({why}) — YUZEYHESAP ile yeniden hesaplayın', { name: R.name, why: R.stale }));
+    }
     R.ok = verdict([...R.checks, ...others]);
     rooms.push(R);
   };
@@ -293,7 +303,7 @@ export function assembleModel(I = {}) {
       nLum: +r.nLum || 0, measure: str(r.measure || 'Eh', 8), h: fin(r.h) ? +r.h : null, hText: str(r.hText || '', 30), grid: fin(r.sx) ? tOut('{sx} × {sy} m, {n} nokta', { sx: fmt(r.sx, 2), sy: fmt(r.sy, 2), n: fmt(r.n, 0) }) : '',
       stats: { Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2 },
       surfaces: [{ name: str(r.name || 'Alan', 80), role: tOut('Mahal (FOTOMETRİ ızgarası)'), measure: str(r.measure || 'Eh', 8), n: r.n, Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2, reqEm: null, reqUo: null, ok: null, main: true }],
-      plan, counts, typesText: str(r.lum || '', 160),
+      plan, counts, typesText: str(r.lum || '', 160), stale: str(r.stale || '', 200),
     });
   }
   // 2) hesap yüzeyleri: görev alanı + çevresi bir mahal; diğer yatay/düşey yüzeyler kendi başına
@@ -313,16 +323,19 @@ export function assembleModel(I = {}) {
     const plan = planFromViz(name, 'YUZEYHESAP', { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax }, fin(main.MF) ? +main.MF : null) || (ring.length >= 6 ? { ring, field: null, lums: lums.filter((L) => inRing(ring, L.x, L.y)), measure: main.measure } : null);
     const surfaces = list.slice(0, LIMITS.surfaces).sort((a, b) => (a.parent ? 1 : 0) - (b.parent ? 1 : 0)).map((x) => ({
       name: str(x.name, 80), role: ROLE_TR[x.role] || str(x.role, 30), measure: str(x.measure, 8), n: x.n, Em: x.Em, Emin: x.Emin, Emax: x.Emax, Uo: x.Uo, g2: x.g2,
-      reqEm: fin(x.reqEm) ? +x.reqEm : null, reqUo: fin(x.reqUo) ? +x.reqUo : null, ok: x.ok == null ? null : !!x.ok, main: x === main, cell: fin(x.su) ? `${fmt(x.su, 2)} × ${fmt(x.sv, 2)}` : '',
+      reqEm: fin(x.reqEm) ? +x.reqEm : null, reqUo: fin(x.reqUo) ? +x.reqUo : null, ok: x.ok == null || x.stale ? null : !!x.ok, main: x === main, cell: fin(x.su) ? `${fmt(x.su, 2)} × ${fmt(x.sv, 2)}` : '',
     }));
     finishRoom({
       key: `uid:${k}`, name, src: 'YÜZEYHESAP', date: str(main.date, 20), area: fin(main.area) ? +main.area : ring.length ? ringAreaFlat(ring) : null, wp: sd?.def?.z ?? null, MF: fin(main.MF) ? +main.MF : null,
       nLum: plan?.lums?.length || 0, measure: str(main.measure, 8), grid: fin(main.su) ? tOut('{su} × {sv} m, {n} nokta', { su: fmt(main.su, 2), sv: fmt(main.sv, 2), n: fmt(main.n, 0) }) : '',
       stats: { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax, Uo: +main.Uo, g2: +main.g2 }, surfaces, plan,
       profile: sd?.def?.p || '', reqEm: fin(main.reqEm) ? +main.reqEm : undefined, reqUo: fin(main.reqUo) ? +main.reqUo : undefined,
-      counts: plan?.lums ? countIn(plan.lums, ring.length ? ring : null) : new Map(), role: main.role,
+      counts: plan?.lums ? countIn(plan.lums, ring.length ? ring : null) : new Map(), role: main.role, stale: str(main.stale || '', 200),
     });
   }
+  // parmak izi taşımayan eski kayıtlar: karar korunur ama güncelliği bilinmediği söylenir
+  const eski = [['FOTOMETRİ', I.photometry?.runs], ['YUZEYHESAP', res], ['UGRNOKTA', I.ugr?.runs]].flatMap(([src, l]) => (l || []).filter((r) => r?.unverified && !r.parent).map((r) => `${str(r.name || '—', 80)} (${src})`));
+  if (eski.length) warnings.push(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}', { list: eski.join('; ') }));
   // enerji
   let energy = null;
   if (opts.energy) {

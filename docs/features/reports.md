@@ -25,11 +25,11 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §4.6 (rapor şablonları), §5.2 sat�
 
 | Komut | Diğer adlar | İşlev |
 |---|---|---|
-| `REPORTS` | `RAPORLAR`, `RAPORYONETICI` | Rapor yöneticisi: rapor seçimi, önizleme (ilk 60 satır), revizyon tablosu, şablon ekleme/kaydetme, tek rapor PDF/XLSX/CSV/pafta |
+| `REPORTS` | `RAPORLAR`, `RAPORYONETICI` | Rapor yöneticisi: rapor seçimi (hiçbiri işaretli değilse toplu çıktı alınmaz), önizleme (ilk 60 satır), revizyon tablosu, şablon ekleme/kaydetme, tek rapor PDF/XLSX/CSV/pafta |
 | `REPORTBOOK` | `RAPORKITABI`, `RAPORPDF` | Seçili raporlar tek PDF'te: [içindekiler] + raporlar + [paftalar] |
 | `REPORTXLSX` | `RAPORXLSX` | Seçili raporlar tek XLSX'te (rapor başına bir sayfa) |
 | `REPORTLAYOUT` | `RAPORPAFTA` | Seçili raporlar çizim paftası olarak (`RAPOR <KİMLİK>[ n]`); yeniden üretimde aynı raporun eski paftaları değişir |
-| `XLSXIMPORT` | `XLSXAL`, `TABLOAL` | XLSX/CSV tablosu → revizyon listesine ekle ya da rapor paftası olarak ekle |
+| `XLSXIMPORT` | `XLSXAL`, `TABLOAL` | XLSX/CSV tablosu → revizyon listesine ekle ya da rapor paftası olarak ekle. Pafta adı sayfa adı + dosya ve sayfaya özgü kısa ektir; yalnız aynı adlı dosyanın aynı sayfası yeniden alınınca eski pafta değişir. Excel hata hücreleri metniyle (`#DIV/0!`) alınır |
 
 `RAPOR` (elektrik hesap raporu) değişmedi. Menü: **Hesap → Raporlar** altında "Raporlar (cihaz/malzeme listesi, içindekiler, pano cetveli…)", "Rapor kitabı (PDF, yer imli)" ve
 "Raporlar (XLSX)", **Dosya → İçe aktar** altında "Tablo içe aktar (XLSX/CSV)". Kitap ve XLSX üst çubuktaki **Dışa aktar ▾** listesinde de vardır.

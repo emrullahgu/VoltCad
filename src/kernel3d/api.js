@@ -216,6 +216,10 @@ export async function extrudeSolid(e, h, { segments = 64, taper = 0, kernel = sh
   }
   const ex = (r) => { const x = taper ? null : agrees(extrudeProps(e, h), r.volume); return x ? { ...r, exact: x } : r; }; // yaylı kenarlar: kesin değerler
   if (parts.length === 1) return ex(parts[0]);
+  if (taper < 0) { // dışa açılan komşu parçalar birbirine girebilir: ortak hacim iki kez sayılmasın
+    const u = await kernel.run('boolean', { kind: 'union', meshes: parts.map((p) => p.mesh) }), sum = parts.reduce((s, p) => s + p.volume, 0);
+    if (sum - u.volume > 1e-9 * sum) return u;
+  }
   const mesh = concatMeshes(parts.map((p) => p.mesh));
   const c = checkClosed(mesh);
   return ex({ mesh, volume: meshVolume(mesh), closed: c.closed, check: c, backend: parts[0].backend });

@@ -9,7 +9,7 @@
 import { worldVerts } from '../geometry.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerNativeHook,
-  getHost, extData, mfAssist, indirectFor,
+  getHost, extData, mfAssist, indirectFor, getRooms,
 } from '../ext-api.js';
 import {
   DEFAULT_RULES, DEFAULT_RULES_JSON, validateRules, sanitizeSurfDef, encodeSurfDef, decodeSurfDef, surfaceFromDef, taskSurfaces,
@@ -18,6 +18,9 @@ import {
 import { prepareScene, resolveInstances, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
 import { typesFromLibrary } from '../light/phfile.js';
 import { axisWarning } from '../light/axischeck.js';
+import { sceneSignature, roomFingerprint } from '../light/radiosity.js';
+import { hashStr } from '../light/scenes.js';
+import { birlesik, kararImi, kararMetni } from '../karar.js';
 import { luminairesFromInserts, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
@@ -56,7 +59,7 @@ registerXdataField({
 
 /** Belge kapsamlı sonuçlar (yüzey UID'sine göre); .vcad'de saklanır */
 function results(doc) { doc._lightcalc = doc._lightcalc || { results: [] }; return doc._lightcalc; }
-const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no'];
+const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no', 'fp'];
 function cleanResult(r) {
   if (!r || typeof r !== 'object') return null;
   const o = {};
@@ -85,6 +88,43 @@ function liveResults(doc) {
     if (r.parent) { const d = live.get(String(r.parent)); return !!d && d.r === 'task' && (d.o || 'h') === 'h'; }
     return live.has(String(r.uid));
   }).map((r) => { const name = outName(r); return name === r.name ? r : { ...r, name }; });
+}
+// Bayatlama: sonuç, hesaplandığı yüzey (tanım, geometri, mahal sınırı, kural bantları), armatürler (konum, duruş, tip, akı) ve
+// radyozite bileşeni varsa odaların parmak iziyle saklanır (fp = "yüzey.armatürler.odalar"); rapor güncel çizimle karşılaştırır.
+const r6 = (v) => (Number.isFinite(+v) ? Math.round(+v * 1e6) / 1e6 : null);
+function surfFp(doc, e, toM, rules) {
+  const { n, p, ...def } = e._calcsurf;
+  const pts = (l) => l.map((q) => [r6(q.x * toM), r6(q.y * toM), r6(q.b ?? q.bulge ?? 0)]);
+  return hashStr(JSON.stringify([Object.entries(def).sort(([a], [b]) => (a < b ? -1 : 1)), pts(vertsOf(e)), e.flag & 1, (roomLoops(doc, def.rm) || []).map(pts), rules.grid, rules.surround, rules.background]));
+}
+/** Armatür parmak izi MF'den bağımsızdır (MF sonuçta ayrıca saklanır) */
+function sceneFp(scene, MF) { const s = sceneSignature(scene); return hashStr(JSON.stringify([s.hash, s.k.map((k) => +(k / MF).toPrecision(9))])); }
+function roomsFp(doc) { return hashStr(getRooms({ doc }).map((r) => `${r.id}:${roomFingerprint(r)}`).sort().join(';')); }
+/**
+ * Rapora girecek sonuçlar: liveResults + stale (bayatlık nedeni) / unverified (parmak izi taşımayan eski kayıt). Bayat sonucun
+ * ve gerekli Em'i girilmemiş yüzeyin kararı "kontrol edilemedi"dir (ok null).
+ */
+function currentResults(doc) {
+  const live = liveResults(doc);
+  if (!live.length) return [];
+  const rules = rulesNow(), MF = +store().params.MF, ents = new Map();
+  for (const it of doc.items?.values?.() || []) if (isSurf(it.e) && it.e.uid) ents.set(String(it.e.uid), it.e);
+  const memo = {};
+  const once = (k, fn) => { if (!(k in memo)) { try { memo[k] = fn(); } catch { memo[k] = ''; } } return memo[k]; };
+  return live.map((r) => {
+    const o = { ...r };
+    if (o.ok === true && o.reqEm == null) o.ok = null;
+    if (!r.fp) { o.unverified = true; return o; }
+    const [a, b, c] = String(r.fp).split('.'), u = String(r.parent || r.uid);
+    const why = [
+      a !== once(`s${u}`, () => surfFp(doc, ents.get(u), getHost().unitMm() / 1000, rules)) && tOut('hesap yüzeyi değişti'),
+      b !== once('l', () => sceneFp(buildScene(doc, 1).scene, 1)) && tOut('armatürler değişti'),
+      c && c !== once('r', () => roomsFp(doc)) && tOut('oda değişti'),
+      MF > 0 && r.MF > 0 && Math.abs(MF - r.MF) > 1e-9 && tOut('bakım faktörü değişti'),
+    ].filter(Boolean);
+    if (why.length) { o.stale = why.join(', '); o.ok = null; }
+    return o;
+  });
 }
 registerNativeHook({
   key: KEY,
@@ -408,7 +448,7 @@ function photometryCtx() {
   const PS = extData('photometry', { params: {}, runs: [], calc: {} });
   const P = PS.params || {};
   const pick = (k, d) => (P[k] !== '' && P[k] != null && Number.isFinite(+P[k]) ? +P[k] : d);
-  return { PS, Hm: pick('Hm', 2.8), c0: pick('c0', 0), useElev: P.useElev !== false, defType: P.defType || '', blockMap: PS.blockMap || {}, MF: pick('MF', 0.8) };
+  return { PS, Hm: P.Hm === '' ? NaN : pick('Hm', 2.8), c0: pick('c0', 0), useElev: P.useElev !== false, defType: P.defType || '', blockMap: PS.blockMap || {}, MF: pick('MF', 0.8) };
 }
 
 /** Belgedeki tüm armatürler → hazırlanmış sahne */
@@ -461,6 +501,7 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
   else if (R.issues.length) warnings.push(R.issues.slice(0, 3).join('; '));
   if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış ({label})', { label: rules.label || t('örnek') }));
   let nInd = 0;
+  const fpL = sceneFp(scene, MF);
   for (const [, e] of list) {
     const def = e._calcsurf;
     const no = def.n ? null : rows.length + 1, name = def.n || `${ROLES[def.r] || t('Yüzey')} ${no}`;
@@ -477,7 +518,7 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
         try {
           const r = evalSurface(s, scene, { rules });
           if (indirect && addIndirect(doc, s, r, scene)) nInd++;
-          rows.push({ e, s, r, checks: checkStats(r.stats, s.req), parent: k ? e.uid : null, name: s.name || name, nameOut: outName({ role: s.role, base: def.n, no, name: s.name || name }), base: def.n || null, no });
+          rows.push({ e, s, r, fp: `${surfFp(doc, e, toM, rules)}.${fpL}${r.engine ? `.${roomsFp(doc)}` : ''}`, checks: checkStats(r.stats, s.req), parent: k ? e.uid : null, name: s.name || name, nameOut: outName({ role: s.role, base: def.n, no, name: s.name || name }), base: def.n || null, no });
         } catch (err) { rows.push({ e, s, err: err.message, name: s.name || name, parent: k ? e.uid : null }); }
       });
     } catch (err) { rows.push({ e, err: err.message, name }); }
@@ -500,12 +541,12 @@ function addIndirect(doc, s, r, scene) {
 function resultRecord(row, MF, nLum) {
   const { s, r } = row;
   const st = r.stats, g = r.grid;
-  const ok = row.checks.length ? row.checks.every((c) => c.ok) : null;
+  const ok = birlesik(row.checks);
   return cleanResult({
     uid: row.parent ? `${row.parent}:${s.role}` : row.e.uid, parent: row.parent || null, name: row.nameOut ?? row.name, base: row.base, no: row.no, role: s.role, orient: s.orient, measure: r.measure,
     n: st.n, Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Lm: st.Lm, rho: st.rho, area: r.area,
     p: g.p, pEN: g.pEN, su: g.su, sv: g.sv, nu: g.nu, nv: g.nv, band: g.band, auto: g.auto, exceeds: g.exceeds, shifted: g.shifted,
-    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null,
+    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null, fp: row.fp || null,
   });
 }
 
@@ -522,7 +563,8 @@ function resultEntities(rows, toM, P) {
     let x0 = Infinity, y1 = -Infinity;
     for (const l of s.loops) for (let i = 0; i < l.length; i += 2) { const w = toWorldPlan(s, l[i], l[i + 1]); x0 = Math.min(x0, w[0]); y1 = Math.max(y1, w[1]); }
     const st = r.stats;
-    const chk = row.checks.length ? ` ${row.checks.every((c) => c.ok) ? tOut('uygun') : tOut('UYGUN DEĞİL')}` : '';
+    const ok = birlesik(row.checks);
+    const chk = !row.checks.length ? '' : ` ${ok === true ? tOut('uygun') : ok === false ? tOut('UYGUN DEĞİL') : tOut('kontrol edilemedi: gerekli Em girilmemiş')}`;
     const dsep = decimalSep(getOutLang());
     const text = `${clean(row.nameOut ?? row.name)} (${r.measure}): Em ${fmtLux(st.Em)} lx, Emin ${fmtLux(st.Emin)}, Emax ${fmtLux(st.Emax)}, Uo ${st.Uo.toFixed(2).replace('.', dsep)}, g2 ${st.g2.toFixed(2).replace('.', dsep)}${chk}`;
     if (s.role === 'surround' || s.role === 'background') {
@@ -572,12 +614,12 @@ registerAction('calcsurfrun', (ed, app) => {
         const trs = last.rows.map((row) => {
           if (!row.r) return h('tr', {}, cell(row.name), h('td', { colspan: '10', class: 'bad' }, row.err));
           const st = row.r.stats, gr = row.r.grid;
-          const ok = row.checks.length ? row.checks.every((c) => c.ok) : null;
+          const ok = birlesik(row.checks);
           return h('tr', {},
             cell(row.name), cell(`${ROLES[row.s.role] || row.s.role} · ${ORIENTS[row.s.orient] || ''}`), cell(row.r.measure),
             cell(`${fmt(gr.su, 2)}×${fmt(gr.sv, 2)} (p ${fmt(gr.pEN, 2)})${gr.exceeds ? ' ⚠' : ''}${gr.shifted ? ' ↔' : ''}`), cell(String(st.n)),
             cell(fmt(st.Em, 1)), cell(fmt(st.Emin, 1)), cell(fmt(st.Emax, 1)), cell(fmt(st.Uo, 2)), cell(fmt(st.g2, 2)),
-            cell(row.checks.length ? row.checks.map((c) => `${c.key} ${c.ok ? '✓' : '✗'} (${fmt(c.req, c.key === 'Em' ? 0 : 2)})`).join(' ') : st.Lm != null ? `L ${fmt(st.Lm, 1)} cd/m²` : '—', ok === false ? 'bad' : ''));
+            cell(row.checks.length ? row.checks.map((c) => `${c.key} ${kararImi(c.ok)} (${c.req == null ? t('gerekli Em girilmemiş') : fmt(c.req, c.key === 'Em' ? 0 : 2)})`).join(' ') : st.Lm != null ? `L ${fmt(st.Lm, 1)} cd/m²` : '—', ok === false ? 'bad' : ''));
         });
         out.replaceChildren(
           h('div', {}, tn('{n} armatür · MF {MF} · {mode}', last.nLum, { MF: fmt(MF, 2), mode: last.nInd ? tn('doğrudan + dolaylı bileşen (radyozite; {n} yüzey)', last.nInd) : t('yalnız doğrudan bileşen') })),
@@ -648,7 +690,7 @@ registerMenuItem({ label: t('EN 12464-1 kural tablosu (JSON)…'), kbd: 'AYDKURA
 registerReportSection((D, ctx) => {
   const H = getHost();
   const doc = H?.modelDoc || H?.doc;
-  const res = liveResults(doc);
+  const res = currentResults(doc);
   if (!res.length) return;
   const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const R = rulesNow();
@@ -660,9 +702,12 @@ registerReportSection((D, ctx) => {
   D.table([{ t: tOut('Yüzey'), w: 22 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Hücre m'), w: 11, align: 'right' }, { t: 'n', w: 6, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Emin', w: 8, align: 'right' },
     { t: 'Emax', w: 8, align: 'right' }, { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 13, align: 'right' }, { t: tOut('Sonuç'), w: 9 }],
   rows.map((r) => [r.name || '—', r.measure || '', `${f(r.su, 2)}x${f(r.sv, 2)}`, f(r.n, 0), f(r.Em, 1), f(r.Emin, 1), f(r.Emax, 1), f(r.Uo, 2), f(r.g2, 2),
-    r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.ok == null ? '—' : r.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
+    r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.stale ? tOut('BAYAT') : r.ok === true ? tOut('uygun') : r.ok === false ? tOut('UYGUN DEĞİL') : r.reqEm != null || r.reqUo != null ? kararMetni(null, { out: true }) : '—']), { pt: 7.5 });
+  const bayat = res.filter((r) => r.stale), eski = res.filter((r) => r.unverified);
+  if (bayat.length) D.para(tOut('BAYAT sonuç, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: bayat.map((r) => `${r.name || '—'} (${r.stale})`).join('; ') }), 9, { bold: true });
+  if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: eski.map((r) => r.name || '—').join('; ') }), 9, { bold: true });
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });
 
 // test / iç kullanım
-export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow, calcLumKind, liveResults };
+export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow, calcLumKind, liveResults, currentResults };

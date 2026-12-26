@@ -1,6 +1,7 @@
 // Ü1.10 — Çizim komutları (AutoCAD istem sırası ve seçenekleri). Tablo: docs/features/komut-esligi.md
 // LINE, PLINE, CIRCLE, ARC, ELLIPSE, RECTANG, POLYGON, SPLINE, XLINE, RAY, POINT, DIVIDE, MEASURE
-import { ocsMatrix, ocsApply } from '../ocs.js';
+import { ocsMatrix, ocsApply, isTiltedOcs } from '../ocs.js';
+import { getElevation } from '../model3d.js';
 import { t, tc } from '../i18n.js';
 import { uL, uU } from '../units.js';
 import { prompt, promptTool } from '../prompt.js';
@@ -597,7 +598,7 @@ export function splineTool(ed) {
       onPoint: (p) => { if (dist(p, tl.pts.at(-1)) > 1e-12) tl.pts.push(p); next(); },
       onEnter: () => done(),
       onKeyword: (id) => {
-        if (id === 'undo') { tl.pts.pop(); next(); } else if (id === 'close') done(true);
+        if (id === 'undo') { tl.pts.pop(); ed.lastPoint = tl.pts.at(-1); next(); } else if (id === 'close') done(true);
         else if (id === 'tolerance') ask(t('Uydurma toleransını belirtin'), distOpts(ed, tl, { title, default: S.tol, onValue: nonNeg(ed, (v) => { S.tol = v; next(); }) }));
         else if (n === 1) askTan(t('Başlangıç teğetini belirtin'), (v) => { S.t0 = v; next(); });
         else askTan(t('Bitiş teğetini belirtin'), (v) => { S.t1 = v; done(); });
@@ -708,6 +709,15 @@ export function pointTool(ed) {
 }
 
 // ==================== DIVIDE / MEASURE ====================
+/** Eğri üzerindeki noktanın kotu: eğimli çizgide ara değer; eğik düzlemde ve düz olmayan spline'da 0 */
+function zOn(e) {
+  if (e.type === 'LINE') {
+    const a = e.startPoint, b = e.endPoint, dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, z = a.z || 0, dz = (b.z || 0) - z;
+    return (q) => (L > 0 ? z + (dz * ((q.x - a.x) * dx + (q.y - a.y) * dy)) / L : z);
+  }
+  const z = getElevation(e) || 0, flat = !isTiltedOcs(e) && [...(e.controlPoints || []), ...(e.fitPoints || [])].every((p) => (p.z || 0) === z);
+  return () => (flat ? z : 0);
+}
 export function divideTool(ed, isMeasure) {
   const title = isMeasure ? t('ÖLÇÜYLE BÖL') : t('BÖL');
   const S = { id: null, pick: null, block: null, align: true };
@@ -748,11 +758,12 @@ export function divideTool(ed, isMeasure) {
     const r = divideMeasure(e, isMeasure ? { d: v, fromEnd, blocks: ed.doc.blocks } : { n: v, blocks: ed.doc.blocks });
     if (r?.tooMany) { msg(ed, t('Parça sayısı 2 ile 32767 arasında olmalı'), true); return true; }
     if (!r || !r.points.length) { msg(ed, t('Nokta üretilemedi'), true); return true; }
-    const props = ed.newEntityProps(), sym = S.block && SYMBOLS.find((x) => x.name === S.block);
+    // nokta ve blok nesnenin üstündedir: kot ondan gelir, işaretsiz özelliklere geçerli ELEVATION ayrıca eklenmez
+    const zAt = zOn(e), props = structuredClone(ed.newEntityProps()), sym = S.block && SYMBOLS.find((x) => x.name === S.block);
     const size = sym ? ed.app.symbolSize || +(ed.defaultTextHeight() * 3).toPrecision(2) : 1;
     const ents = r.points.map((q) => (S.block
-      ? annoIns(ed.doc, { type: 'INSERT', ...props, layer: sym ? SYMBOL_LAYERS[sym.cat] || props.layer : props.layer, name: S.block, insertionPoint: { x: q.x, y: q.y, z: 0 }, xScale: size, yScale: size, zScale: 1, rotation: S.align ? q.angle : 0 })
-      : { type: 'POINT', ...props, position: { x: q.x, y: q.y, z: 0 } }));
+      ? annoIns(ed.doc, { type: 'INSERT', ...props, layer: sym ? SYMBOL_LAYERS[sym.cat] || props.layer : props.layer, name: S.block, insertionPoint: { x: q.x, y: q.y, z: zAt(q) }, xScale: size, yScale: size, zScale: 1, rotation: S.align ? q.angle : 0 })
+      : { type: 'POINT', ...props, position: { x: q.x, y: q.y, z: zAt(q) } }));
     ed.doc.addEntities(title, ents);
     ed.finishTool(S.block ? t('{n} blok yerleştirildi (yol {len})', { n: ents.length, len: fmt(r.length, 2) }) : t('{n} nokta yerleştirildi (yol {len})', { n: ents.length, len: fmt(r.length, 2) }));
     return true;

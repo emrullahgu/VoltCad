@@ -18,7 +18,7 @@ import { t, tn, tOut, tcOut, N_ } from './i18n.js';
 export const PROFILE_SCHEMA = 'voltcad.xlsprofile/1';
 export const META_SHEET = '_VoltCAD';
 // Kaynak türü adları (Türkçe kaynak = anahtar); arayüzde t(), varsayılan XLSX sayfa adında tOut() ile çevrilir
-const SOURCE_KIND_KEYS = { attributes: N_('Blok öznitelikleri'), entities: N_('Nesneler'), circuits: N_('Pano devreleri'), catalog: N_('Katalog kayıtları') };
+const SOURCE_KIND_KEYS = { attributes: N_('Blok öznitelikleri'), entities: N_('Nesneler'), circuits: N_('Pano devreleri'), catalog: N_('Katalog kayıtları'), report: N_('Rapor sorgusu') };
 export const SOURCE_KINDS = Object.fromEntries(Object.entries(SOURCE_KIND_KEYS).map(([k, v]) => [k, t(v)]));
 
 /** Yerleşik profiller (jenerik; proje profilleri extData('datagrid').profiles içinde) */
@@ -133,7 +133,7 @@ export function exportCsv(source, profile, opt = {}) {
  */
 export function readTable(name, data) {
   const ext = String(name || '').split('.').pop().toLowerCase();
-  if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(data instanceof Uint8Array ? data : new Uint8Array(data));
+  if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(data instanceof Uint8Array ? data : new Uint8Array(data), { errorText: true }); // hata hücresi boş okunursa çizimdeki değer silinirdi
   const text = typeof data === 'string' ? data : decodeBytes(data instanceof Uint8Array ? data : new Uint8Array(data)); // UTF-8 / UTF-16 BOM; UTF-8 geçersizse Windows-1254 (Excel "Metin (Sekmeyle ayrılmış)" / "CSV" kaydı ANSI kod sayfasıdır)
   const base = String(name || 'Tablo').replace(/\.[^.]+$/, '');
   const rows = ext === 'csv' ? parseCsv(text) : (ext === 'txt' || ext === 'tsv' || text.includes('\t')) ? parseTsv(text) : parseCsv(text);
@@ -166,6 +166,8 @@ export function mapHeaders(source, header) {
   return { map, unknown };
 }
 
+/** Excel hata değeri (formül sonucu); veri değildir. İngilizce adlar XLSX'te, Türkçe adlar yapıştırılan metinde */
+const XL_ERROR = /^#(?:DIV\/0!|N\/A|NAME\?|NULL!|NUM!|REF!|VALUE!|SPILL!|CALC!|SAYI\/0!|YOK|AD\?|BOŞ!|SAYI!|BAŞV!|DEĞER!)$/;
 const cellStr = (v) => (v == null ? '' : typeof v === 'number' ? String(v) : String(v));
 
 /**
@@ -226,6 +228,8 @@ export function diffTable(source, rows) {
       const ro = typeof col.readOnly === 'function' ? (() => { try { return !!col.readOnly(row); } catch { return true; } })() : !!col.readOnly;
       // boş hücre + belgede de boş görünen değer (ör. eşit olmayan X/Y ölçeğinde NaN "Ölçek"): değişiklik yok, hata değil
       if (cellStr(text).trim() === '' && formatCell(col, cur, { decimalComma: false }) === '') return;
+      // hata hücresi veri değildir: çizimdeki değerin üzerine ne boş ne "#BAŞV!" yazılır
+      if (!ro && XL_ERROR.test(cellStr(text).trim()) && cellStr(text).trim() !== cellStr(cur).trim()) { out.errors.push({ row: rn, col: col.key, message: t('Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu', { v: cellStr(text).trim() }) }); return; }
       const p = parseCell(col, text, row);
       if (ro) {
         const shown = formatCell(col, cur, { decimalComma: false });

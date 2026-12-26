@@ -16,6 +16,7 @@ import { luminairesFromInserts } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tc, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
 
 const KEY = 'gldf';
 /** Projede saklanan geometri verisinin toplam sınırı (karakter; .vcad ve tarayıcı yerel deposu birlikte düşünülür) */
@@ -154,7 +155,7 @@ export function gldfPlacements(doc, toM) {
   const ents = [];
   for (const id of doc.order || doc.items.keys()) { const e = doc.items.get(id)?.e; if (e?.type === 'INSERT' && e.isVisible !== false) ents.push(e); }
   const lums = luminairesFromInserts(ents, +S.params?.c0 || 0, { blocks: doc.blocks, classify: classifyFor(doc, S) });
-  const R = resolveInstances(lums, { types, blockMap: S.blockMap, defaultType: S.params?.defType, Hm: +(S.params?.Hm ?? 2.8), toM, useElev: S.params?.useElev !== false });
+  const R = resolveInstances(lums, { types, blockMap: S.blockMap, defaultType: S.params?.defType, Hm: sayi(S.params?.Hm ?? 2.8) ?? NaN, toM, useElev: S.params?.useElev !== false });
   const recById = new Map(withGeo.map((tl) => [String(tl.id), tl]));
   const out = [];
   for (const inst of R.instances) {

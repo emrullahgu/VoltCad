@@ -1,0 +1,9 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "Rozliczenie częściowe nr {no}: waluta różni się od waluty poprzedniego okresu ({a} → {b}) — kwoty narastająco sumują różne waluty",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "Nie wybrano raportu — zaznacz co najmniej jeden raport w oknie RAPORLAR",
+  "rapor seçilmedi (RAPORLAR)": "nie wybrano raportu (RAPORLAR)",
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}: nie można ustalić żył (typ „{type}”)",
+  "Malzeme listesi (katalog + DT)": "Zestawienie materiałów (katalog + DT)",
+  "{no} No'lu — {date}": "Nr {no} — {date}",
+  "tarihsiz": "bez daty"
+}

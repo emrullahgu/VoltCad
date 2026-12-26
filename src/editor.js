@@ -1520,7 +1520,7 @@ const TOOLS = {
     const angle = () => { t.ref = null; askPrompt(ed, t, i18n.t('Dönme açısını belirtin'), {
       title: ttl(), keywords: [KW.copy, KW.reference], inputKind: 'angle', angle: 'rot', points: true, default: ed.app.rotAngle ?? 0,
       onValue: (d) => apply((d * Math.PI) / 180),
-      onPoint: (p) => apply(ang(t.pts[0], p)),
+      onPoint: (p) => { if (apart(t.pts[0], p)) apply(ang(t.pts[0], p)); },
       onKeyword: (id) => {
         if (id === 'copy') { t.copy = !t.copy; ed.app.message(t.copy ? i18n.t('Seçili nesnelerin kopyası döndürülüyor.') : i18n.t('Seçili nesnelerin kendisi döndürülüyor.')); angle(); return; }
         refAngle();
@@ -1535,7 +1535,7 @@ const TOOLS = {
     const newAngle = () => { t.ref = 'new'; askPrompt(ed, t, i18n.t('Yeni açıyı belirtin'), {
       title: ttl(), keywords: [KW.points], inputKind: 'angle', points: true, default: 0,
       onValue: (d) => apply((d * Math.PI) / 180 - t.refAng),
-      onPoint: (p) => apply(ang(t.pts[0], p) - t.refAng),
+      onPoint: (p) => { if (apart(t.pts[0], p)) apply(ang(t.pts[0], p) - t.refAng); },
       onKeyword: () => { t.ref = 'pts1'; askPrompt(ed, t, i18n.t('İlk noktayı belirtin'), { title: ttl(), onPoint: (p) => {
         t.newPts = [p]; t.ref = 'pts2'; askPrompt(ed, t, i18n.t('İkinci noktayı belirtin'), { title: ttl(), onPoint: (q) => { if (apart(p, q)) apply(ang(p, q) - t.refAng); } });
       } }); },

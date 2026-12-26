@@ -7,7 +7,7 @@ import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
 import { _internal as LC } from '../src/ext/lightcalc.js';
 import { currentModel, _internal as LR } from '../src/ext/lightreport.js';
-import { markerEntities, docState } from '../src/ext/emergency.js';
+import { markerEntities, docState, analyze } from '../src/ext/emergency.js';
 import { toFindings } from '../src/light/emergency.js';
 
 const en = Object.assign({}, ...fs.readdirSync('src/locales/en').filter((f) => f.endsWith('.json') && f[0] !== '_').map((f) => JSON.parse(fs.readFileSync(`src/locales/en/${f}`, 'utf8'))));
@@ -67,13 +67,18 @@ test('EN 1838 işaretleyicisi ve elektrik raporu bölümü çıktı dilinde', ()
   issues: ['Kural tablosu doğrulanmamış (X)'], rules: { surum: 'EN 1838:2013 değerleri (2024 farkları doğrulanmalı)' } };
   const txt = dilde('tr', 'en', () => markerEntities(res, 1)).filter((e) => e.type === 'TEXT')[0].text;
   assert.equal(txt, 'Emin in the core area: 0.32');
-  docState(doc).last = res;
+  // rapor bölümü güncel çizimi yeniden denetler: 2,5 m yükseklikte bir acil armatür, bir kaçış yolu
+  docState(doc).params.Hm = 2.5;
+  doc.addEntities('acil', [{ type: 'INSERT', layer: '0', colorIndex: 256, name: 'VC_ACIL_AYD', insertionPoint: { x: 1, y: 1, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, _acil: { k: 'lum' } },
+    { type: 'LWPOLYLINE', layer: '0', flag: 0, vertices: [{ x: 0, y: 1 }, { x: 2, y: 1 }], _acil: { k: 'route', w: 1 } }]);
+  dilde('tr', 'en', () => analyze(doc));
+  assert.ok(docState(doc).last.results.some((r) => r.kind === 'glare'), 'ön koşul: kamaşma satırı var');
   const lines = [];
   const D = { heading() {}, para: (s) => lines.push(s), table() {} };
   dilde('tr', 'en', () => { for (const fn of registry.reportSections) { const n = lines.length; try { fn(D, {}); } catch { lines.length = n; } } });
   const i = lines.findIndex((s) => /EN 1838:2013/.test(s));
   assert.ok(i >= 0);
-  const all = lines.slice(i, i + 5).join('\n');
+  const all = lines.slice(i, i + 12).join('\n');
   assert.match(all, /2\.50/); assert.doesNotMatch(all, /2,50/);
   assert.doesNotMatch(all, /doğrulanmamış|doğrulanmalı|Tasarım yardımıdır/);
   assert.match(dilde('tr', 'en', () => toFindings(res.results, { out: true })).map((f) => f.message).join('\n'), /Fire #1/);

@@ -323,6 +323,9 @@ export function groupSep(code = lang) {
   try { return (1234567).toLocaleString(numLocale(code), { useGrouping: true }).replace(/\d/g, '').charAt(0) || ','; } catch { return ','; }
 }
 
+/** Boşlukla ayrılmış rakamlar üçlü binlik grup değil mi ("1 2", "1 2,5")? Boşluk atılınca başka bir sayı okunurdu */
+export const brokenDigits = (s) => /[\d.,]\s+[\d.,]/.test(s) && !/^\s*[-+\u2212]?\s*\d{1,3}(?:\s\d{3})+(?:[.,]\d*)?(?:e[-+]?\d+)?\s*$/i.test(s);
+
 /**
  * Kullanıcı girdisinden sayı: ',' ve '.' ikisi de ondalık ayırıcı olabilir (Türk kullanıcı "1,5" yazar).
  *  - ikisi birden varsa SONUNCUSU ondalık, diğeri binlik ("1.234,5" ve "1,234.5" → 1234.5)
@@ -330,12 +333,14 @@ export function groupSep(code = lang) {
  *  - tek ayırıcı bir kez → ondalık ("1,5" = "1.5" = 1.5; "1,234" tr'de 1.234). TEK İSTİSNA: ondalığı '.' olan dilde
  *    (en) ',' + tam 3 hane ve 0 ile başlamayan 1–3 haneli tam kısım binliktir ("1,234" → 1234, "12,500" → 12500;
  *    "0,125" ve "1,5" yine ondalık). tr'de "1.234" ondalık kalır: CAD kullanıcısı noktayı ondalık için de yazar.
- *  - boşluk / NBSP / ' / _ binlik olarak atılır; üstel gösterim (1.5e3) desteklenir. Geçersiz → NaN
+ *  - boşluk / NBSP / ' / _ binlik olarak atılır; boşluk yalnız üçlü gruplarda ("1 234,5"), "1 2" 12 değildir → NaN; üstel gösterim (1.5e3) desteklenir. Geçersiz → NaN
  *  opts.lang: kuralın dili (varsayılan arayüz dili). fmtNum(x) (gruplamasız) çıktısı her dilde birebir geri okunur.
  */
 export function parseNum(str, { lang: code = lang } = {}) {
   if (typeof str === 'number') return str;
   if (str == null) return NaN;
+  str = String(str).replace(/\p{Cf}/gu, ''); // yön imleri: Arapça gösterim eksi sayının önüne koyar
+  if (brokenDigits(str)) return NaN;
   let s = String(str).trim().replace(/[\s  '_]/g, '').replace(/^−/, '-');
   if (!s) return NaN;
   const lastC = s.lastIndexOf(','), lastD = s.lastIndexOf('.');

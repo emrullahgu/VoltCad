@@ -1,0 +1,9 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "Progress payment No. {no}: the currency differs from the previous period ({a} → {b}) — cumulative amounts add up different currencies",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "No report selected — tick at least one report in the RAPORLAR window",
+  "rapor seçilmedi (RAPORLAR)": "no report selected (RAPORLAR)",
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}: cores could not be determined (type \"{type}\")",
+  "Malzeme listesi (katalog + DT)": "Bill of materials (catalog + DT)",
+  "{no} No'lu — {date}": "No. {no} — {date}",
+  "tarihsiz": "no date"
+}

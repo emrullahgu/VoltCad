@@ -28,6 +28,8 @@ const pct = (v, d = 0) => (numv(v) ?? d) / 100;
 
 /** PVWatts v5 varsayılan kayıp kalemleri [%] (Dobos 2014, tablo 3) — toplam 1 − Π(1 − li) = %14,08 */
 export const PVWATTS_LOSSES = Object.freeze({ soiling: 2, shading: 3, snow: 0, mismatch: 2, wiring: 2, connections: 0.5, lid: 1.5, nameplate: 1, age: 0, availability: 3 });
+/** Modül kalitesi kazancının (eksi kayıp) kabul edilen en büyük değeri [%] */
+const QUALITY_GAIN_MAX = 5;
 /** Kayıp kalemlerinin bileşik toplamı [%]: 100·[1 − Π(1 − li/100)] */
 export function combinedLossPct(list) {
   let k = 1;
@@ -180,6 +182,10 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   const LOSS_NAMES = { soiling_pct: t('Kirlenme'), quality_pct: t('Modül kalitesi'), lid_pct: 'LID', degradation_pct_yr: t('Yaşlanma'), mismatch_pct: t('Uyumsuzluk'), otherDc_pct: t('Diğer DC'), dcWiring_pct: t('DC kablo (STC)'), acWiring_pct: t('AC kablo (anma)'), availability_pct: t('Kullanılamazlık') };
   const noLoss = Object.keys(LOSS_NAMES).filter((k) => !Array.isArray(L[k]) && numv(L[k]) == null);
   if (noLoss.length) warnings.push(t('Boş bırakılan kayıplar %0 alındı (varsayım): {list}', { list: noLoss.map((k) => LOSS_NAMES[k]).join(', ') }));
+  // eksi kayıp üretimi artırır, %100 üstü eksiye çevirir: yalnız modül kalitesi küçük bir kazanç (− işaret) olabilir
+  const badLoss = Object.keys(LOSS_NAMES).filter((k) => [].concat(L[k]).some((v) => numv(v) != null && (numv(v) < (k === 'quality_pct' ? -QUALITY_GAIN_MAX : 0) || numv(v) > 100)));
+  if (badLoss.length) throw new Error(t('Kayıp oranı geçersiz: {list} — %0 ile %100 arasında girin (yalnız modül kalitesi −%{q} değerine kadar eksi olabilir)', { list: badLoss.map((k) => `${LOSS_NAMES[k]} ${[].concat(L[k]).join('; ')}`).join(', '), q: QUALITY_GAIN_MAX }));
+  const lack = []; // açılmış ama girdisi eksik kayıplar: hesaba katılamaz, sonuç tamamlanmış sayılmaz
   const soilOf = monthlyFrac(L.soiling_pct, 0);
   const fQual = 1 - pct(L.quality_pct), fLid = 1 - pct(L.lid_pct);
   const year = Math.max(1, Math.round(numv(L.year) ?? 1));
@@ -188,10 +194,19 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   const kDc = pct(L.dcWiring_pct); // STC'de DC omik kayıp oranı; adımda oran ∝ P/P_STC
   const kAc = pct(L.acWiring_pct); // AC anma gücünde omik kayıp oranı; adımda oran ∝ P/P_AC,nom
   const fAvail = 1 - pct(L.availability_pct);
-  const T = L.transformer && numv(L.transformer.Sn_kVA) > 0 ? {
+  if (L.transformer) {
+    const x = L.transformer, cos = x.cosphi === undefined ? 1 : numv(x.cosphi);
+    const bad = [!(numv(x.Sn_kVA) > 0) && 'Sn', !(numv(x.P0_W) != null && numv(x.P0_W) >= 0) && 'P0', !(numv(x.Pk_W) != null && numv(x.Pk_W) >= 0) && 'Pk', !(cos > 0 && cos <= 1) && 'cos φ'].filter(Boolean);
+    if (bad.length) lack.push(t('trafo kaybı ({list})', { list: bad.join(', ') }));
+  }
+  const T = L.transformer && numv(L.transformer.Sn_kVA) > 0 && !lack.length ? {
     Sn: numv(L.transformer.Sn_kVA) * 1000, P0: numv(L.transformer.P0_W) ?? 0, Pk: numv(L.transformer.Pk_W) ?? 0,
     cos: numv(L.transformer.cosphi) ?? 1, always: L.transformer.energized !== 'production',
   } : null;
+  if (L.shading) {
+    const bad = [!(numv(L.shading.L) > 0) && t('masa derinliği L'), !(numv(L.shading.pitch) > 0) && t('sıra adımı')].filter(Boolean);
+    if (bad.length) lack.push(t('sıra gölgesi ({list})', { list: bad.join(', ') }));
+  }
   const SH = L.shading && numv(L.shading.L) > 0 && numv(L.shading.pitch) > 0 ? {
     L: numv(L.shading.L), pitch: numv(L.shading.pitch), az: numv(L.shading.azimuth) ?? surfAz,
     frac: numv(L.shading.nRows) >= 1 ? (Math.round(numv(L.shading.nRows)) - 1) / Math.round(numv(L.shading.nRows)) : 1,
@@ -379,7 +394,8 @@ export function runYield(w, system, cfg = {}, opt = {}) {
       tAir: x.tN ? x.tSum / x.tN : null, tcMax: Number.isFinite(x.tcMax) ? x.tcMax : null,
     }));
     // yıllık değeri geçersiz kılan eksikler (missing) → complete = false; ekran, rapor ve dışa aktarım "eksik veri" yazar
-    const missing = [];
+    const missing = [...lack];
+    if (lack.length) warnings.push(t('Açık olan kayıp hesaba katılamadı, enerji olduğundan büyük görünür — eksik ya da geçersiz: {list}', { list: lack.join('; ') }));
     if (ann.missing) {
       missing.push(t('ışınım ({n} gündüz adımı, %{pct})', { n: ann.missing, pct: ((100 * ann.missing) / ann.sunSteps).toFixed(1) }));
       warnings.push(t('{missing} adımda ışınım bileşeni eksik — üretim 0 alındı', { missing: ann.missing }));

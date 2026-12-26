@@ -27,7 +27,7 @@ import { EARTHING } from './dcprotect.js';
 import { projectEarthing, evaluateEarthing, verifyFinding, methodLabel, DEFAULT_METHOD } from '../earthing/method.js';
 
 import { lowerFirst, t, getLang, numLocale, tc } from '../i18n.js';
-import { birlesik } from '../karar.js';
+import { birlesik, pozitif } from '../karar.js';
 export const EARTH_VERSION = 1;
 
 export const EARTH_REFS = {
@@ -190,8 +190,11 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
     const { RA, IdN, UL } = c.tt;
     if (RA == null || IdN == null) add('FV.TOPRAK.TT', null, 'unchecked', t('TT sistemi: topraklama direnci RA ve KAK anma farkı akımı IΔn girilmedi'), EARTH_REFS.tt);
     else {
-      const U = RA * IdN;
-      add('FV.TOPRAK.TT', U <= UL + EPS, 'error', `TT: RA · IΔn = ${f(RA, 2)} Ω × ${f(IdN, 3)} A = ${f(U, 1)} V ${U <= UL + EPS ? '≤' : '>'} ${f(UL, 0)} V`, EARTH_REFS.tt);
+      // 0 / eksi RA ve IΔn olanaksızdır; dokunma gerilimi sınırı 50 V'u aşamaz (411.5.3), daha küçüğü (ör. 25 V) girilebilir
+      const U = RA * IdN, ulOk = UL > 0 && UL <= 50;
+      if (pozitif(RA) == null || pozitif(IdN) == null || (!ulOk && U <= 50 + EPS)) add('FV.TOPRAK.TT', null, 'unchecked', t('TT sistemi kontrol edilemedi: RA ve IΔn sıfırdan büyük, UL 0 ile 50 V arasında olmalı (girilen RA = {RA} Ω, IΔn = {IdN} A, UL = {UL} V)', { RA: f(RA, 2), IdN: f(IdN, 3), UL: f(UL, 0) }), EARTH_REFS.tt);
+      else if (!ulOk) add('FV.TOPRAK.TT', false, 'error', `TT: RA · IΔn = ${f(RA, 2)} Ω × ${f(IdN, 3)} A = ${f(U, 1)} V > 50 V`, EARTH_REFS.tt);
+      else add('FV.TOPRAK.TT', U <= UL + EPS, 'error', `TT: RA · IΔn = ${f(RA, 2)} Ω × ${f(IdN, 3)} A = ${f(U, 1)} V ${U <= UL + EPS ? '≤' : '>'} ${f(UL, 0)} V`, EARTH_REFS.tt);
     }
   }
 

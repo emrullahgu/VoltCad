@@ -13,7 +13,9 @@ import { DEFAULT_RULES_JSON } from '../light/calcsurf.js';
 import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
 import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
-import { docState as emState, analyze as emAnalyze } from './emergency.js';
+import { docState as emState, analyze as emAnalyze, currentLast as emLast } from './emergency.js';
+import { currentRuns as photRuns } from './photometry.js';
+import { currentRuns as ugrRuns } from './ugr.js';
 import { t, tn, tnOut, tOut, tc } from '../i18n.js';
 import { todayIso, toOut } from '../i18nout.js';
 
@@ -67,10 +69,10 @@ function drawingLums(doc) {
     return R.instances.map((i) => ({ x: i.x, y: i.y, z: i.z, typeId: i.typeId, rotZ: i.rotZ }));
   } catch { return []; }
 }
-/** Acil aydınlatma denetimi: son sonuç; yoksa etiketli nesne varsa yeniden çalıştırılır */
+/** Acil aydınlatma denetimi: güncel çizimle yeniden çalıştırılmış son sonuç; yoksa etiketli nesne varsa ilk kez çalıştırılır */
 function emergencyData(doc) {
   let last = null;
-  try { last = emState(doc).last; } catch { last = null; }
+  try { last = emLast(doc); } catch { last = null; }
   if (!last) {
     let tagged = false;
     for (const it of doc?.items?.values?.() || []) if (it?.e?._acil) { tagged = true; break; }
@@ -105,11 +107,14 @@ export function currentModel(H = getHost(), over = {}) {
     return { key: p.key, label: p.label, engine: p.engine, assume };
   });
   let calcResults = [];
-  try { calcResults = LC.liveResults(doc); } catch { calcResults = []; }
+  try { calcResults = LC.currentResults(doc); } catch { calcResults = []; }
   const meta = { name: baseName(H), date: todayIso(), ...S.meta };
+  // kayıtlı koşular güncel çizimle karşılaştırılır (stale / unverified)
+  const photometry = ext.photometry?.runs?.length ? { ...ext.photometry, runs: photRuns() } : ext.photometry || {};
+  const ugr = ext.ugr?.runs?.length ? { ...ext.ugr, runs: ugrRuns() } : ext.ugr || null;
   const M = assembleModel({
-    project: meta, photometry: ext.photometry || {}, viz: vizData(ext), calcResults, surfDefs: surfaceDefs(doc, toM), lums: drawingLums(doc), toM,
-    ugr: ext.ugr || null, maint: maintData(ext), rulesJson: ext.lightcalc?.rules || DEFAULT_RULES_JSON,
+    project: meta, photometry, viz: vizData(ext), calcResults, surfDefs: surfaceDefs(doc, toM), lums: drawingLums(doc), toM,
+    ugr, maint: maintData(ext), rulesJson: ext.lightcalc?.rules || DEFAULT_RULES_JSON,
     emergency: S.options.emergency ? emergencyData(doc) : null, energy: S.options.energy ? lightEnergy(ctx) : null,
     rooms: S.rooms, parts, options: S.options, ...over,
   });

@@ -1,0 +1,8 @@
+{
+  "{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın": "{name}: FOTOMETRI-Ergebnis ist VERALTET ({why}) — mit FOTOMETRI neu berechnen",
+  "{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın": "{name}: UGR-Ergebnis ist VERALTET ({why}) — mit UGRNOKTA neu berechnen",
+  "Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}": "Mit einer älteren Version gespeichertes Ergebnis; ob es noch zur Zeichnung passt, konnte nicht geprüft werden — neu berechnen: {list}",
+  "BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}": "VERALTETES Ergebnis: Die Zeichnung wurde nach der Berechnung geändert, die Werte gehören zum alten Stand — neu berechnen: {list}",
+  "hesap alanı değişti": "Berechnungsbereich geändert",
+  "Hücrede Excel hatası var ({v}): değer alınmadı, çizimdeki değer korundu": "Die Zelle enthält einen Excel-Fehler ({v}): Wert nicht übernommen, der Wert in der Zeichnung bleibt erhalten"
+}

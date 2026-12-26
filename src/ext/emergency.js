@@ -220,7 +220,7 @@ export function emergencyInstances(doc, types, P, toM, ents = modelEnts(doc)) {
     if (!kind) continue;
     const lums = luminairesFromInserts([e], 0, { blocks, classify: (x) => emKind(x, blocks) });
     for (const L of lums) {
-      const R = resolveInstances([L], { types, blockMap: {}, defaultType: P.defType || SAMPLE_ID, Hm: +P.Hm, toM, useElev: true });
+      const R = resolveInstances([L], { types, blockMap: {}, defaultType: P.defType || SAMPLE_ID, Hm: sayi(P.Hm) ?? NaN, toM, useElev: true });
       issues.push(...R.issues);
       for (const inst of R.instances) out.push({ ...inst, uid: validUid(e.uid) ? e.uid : null });
     }
@@ -305,9 +305,18 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
     }
   }
   const findings = toFindings(results);
-  const res = { results, findings, instances, issues: [...errors, ...issues], types, rules, at: new Date().toISOString(), nLum: instances.length };
+  const res = { results, findings, instances, issues: [...errors, ...issues], types, rules, only, at: new Date().toISOString(), nLum: instances.length };
   st.last = res;
   return res;
+}
+
+/** Rapora girecek sonuç: son denetim aynı kapsamla GÜNCEL çizimde yeniden çalıştırılır (silinen armatürle eski "uygun" yazılmaz) */
+export function currentLast(doc = modelDoc()) {
+  const last = docState(doc).last;
+  if (!last?.results) return null;
+  const now = analyze(doc, { only: last.only || null });
+  if (!now.results.length && last.results.length) docState(doc).last = last; // denetlenen nesneler silindi: bölüm rapordan sessizce düşmez
+  return now;
 }
 
 /** Güvenlik işaretleri: _acil.k = 'sign' etiketli ya da adı işaret kalıbına uyan eklemeler */
@@ -691,9 +700,10 @@ export function setUserRules(doc, text) {
 // ---------------------------------------------------------------- rapor
 
 registerReportSection((D) => {
-  const last = docState(modelDoc()).last;
-  if (!last?.results?.length) return;
+  const last = currentLast(), old = docState(modelDoc()).last;
+  if (!last?.results?.length && !old?.results?.length) return;
   D.heading(tOut('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)'), 2);
+  if (!last?.results?.length) { D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: 'ACILDENETIM' }), 9, { bold: true }); return; }
   D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ') + tOut(last.rules.surum) + '.', 9);
   for (const r of last.results) { const tl = summaryLine(r); if (tl) D.para(tl, 8.5); }
   for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(tOut('Kamaşma: tip {typeId}, h {h} m — Imax {Imax} cd / sınır {limit} cd {v}', { typeId: g.typeId, h: fmtO(g.h), Imax: fmtO(g.Imax, 0), limit: fmtO(g.limit, 0), v: kararImi(g.ok) }), 8.5);

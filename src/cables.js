@@ -339,7 +339,7 @@ export function cableFindings(sn, cables, usage = cableUsage(sn, cables)) {
     const k = potKey(c.full || c.dt);
     if (k) { if (seen.has(k)) F(CODES.DUP, [cref(seen.get(k)), cref(c)], t('{cable}: iki kablo tanımı', { cable: c.full || c.dt }), k); else seen.set(k, c); }
     const u = usage.get(c);
-    if (!c.cores.length) F(CODES.NOTYPE, [cref(c)], `${c.key}: damarlar belirlenemedi (tip "${c.type || ''}")`);
+    if (!c.cores.length) F(CODES.NOTYPE, [cref(c)], t('{cable}: damarlar belirlenemedi (tip "{type}")', { cable: c.key, type: c.type || '' }));
     if (c.badLength) F(CODES.LENGTH, [cref(c)], t('{cable}: uzunluk "{text}" okunamadı ya da iki anlamlı', { cable: c.key, text: c.badLength }));
     if (!u.wires.length) { F(CODES.EMPTY, [cref(c)], t('{cable}: atanmış bağlantı yok', { cable: c.key })); continue; }
     for (const w of u.unknown) F(CODES.NOCORE, [wref(w), cref(c)], t('{cable}: "{core}" damarı yok (tel {wire})', { cable: c.key, core: w.data.core ?? '', wire: w.data.no || '' }), w.key);

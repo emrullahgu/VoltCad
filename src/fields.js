@@ -16,7 +16,7 @@ import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.j
 import { unitToMeter } from './calc.js';
 import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { decodeAppName } from './dxfcompat.js';
-import { t, numLocale, getOutLang } from './i18n.js';
+import { t, numLocale, getOutLang, brokenDigits } from './i18n.js';
 import { formatN } from './scalelist.js';
 import { sheetMeta } from './projstruct.js';
 import { dateOut, todayIso } from './i18nout.js';
@@ -477,7 +477,7 @@ function rawNumber(n, ctx, depth) {
   if (n.key === 'SHEETCOUNT') return num(ctx.sheet?.count);
   return num(evalNode(n, ctx, undefined).text);
 }
-const num = (v) => { if (typeof v === 'number') return Number.isFinite(v) ? v : null; const s = String(v ?? '').trim().replace(/\s/g, ''); if (!s) return null; const x = Number(/,\d*$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(x) ? x : null; };
+const num = (v) => { if (typeof v === 'number') return Number.isFinite(v) ? v : null; if (brokenDigits(String(v ?? ''))) return null; const s = String(v ?? '').trim().replace(/\s/g, ''); if (!s) return null; const x = Number(/,\d*$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(x) ? x : null; };
 
 function exprValue(n, ctx, depth) {
   if (depth > 8) return null;
@@ -493,6 +493,7 @@ function exprValue(n, ctx, depth) {
 
 /** Güvenli dört işlem: sayılar, + − * / ^ ( ), tekli eksi; sqrt/abs/round/min/max/pi. Hatalıysa null */
 export function evalArithmetic(src) {
+  if (String(src).split(/[^\d.\s]+/).some(brokenDigits)) return null; // "10 20" 1020 değildir
   const s = String(src).replace(/\s+/g, '');
   let i = 0;
   const peek = () => s[i];

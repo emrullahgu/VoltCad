@@ -23,6 +23,7 @@ import { dsState, findName, setCurrent, effectiveStyle, nameError, normalizeStyl
 import { syncAllChanges, syncBlockDefs, changeCount, commitBlocks, attdefList, makeAttdef } from './block/core.js';
 import { buildMLeader } from './mleader.js';
 import { translate, rotate, mul } from './geometry.js';
+import { undoOwn } from './undomem.js';
 import { trimSettings } from './cmdvars.js';
 import { findKey } from './lispent.js';
 import { registry as EXT, getHost } from './ext-api.js';
@@ -90,7 +91,7 @@ async function trimExtend(eng) {
     if (r.kw === 'Edge') { ext = /^[_.]*E/i.test(await eng.str(t('Kenar uzantısı [Extend/No extend]: '), { def: 'N' })); trimSettings.edgeExtend = ext; continue; }
     if (r.kw === 'Project') { await eng.str(t('İzdüşüm [None/Ucs/View]: '), { def: '' }); continue; }
     if (r.kw === 'eRase') { const ids = eng.unlocked(await eng.selection()); if (ids.length) { D.deleteIds(t('Sil'), ids); hist.push(1); } continue; }
-    if (r.kw === 'Undo') { if (hist.pop()) D.undo(); continue; }
+    if (r.kw === 'Undo') { if (hist.length) { const no = undoOwn(D, D.undoStack.at(-1)); if (no) eng.say(no); else hist.pop(); } continue; }
     if (r.miss) { eng.say(isTrim ? t('Kırpılabilir nesne yok (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)') : t('Uzatılabilir nesne yok (LINE, RAY, ARC, açık POLYLINE, elips yayı)')); continue; }
     const it = D.items.get(r.id);
     if (D.isLocked(it)) { eng.say(t('Kilitli katmandaki nesne değiştirilemez.')); continue; }
@@ -125,7 +126,7 @@ async function offset(eng) {
   eng.setVar('OFFSETDIST', d > 0 ? d : -1);
   const hist = [], gap = { gapType: Number(eng.getVar('OFFSETGAPTYPE')) || 0 };
   /** Son ötelemeyi geri alır → ötelemeden önceki {src, cur, multi} (geri alınacak yoksa null) */
-  const undo = () => { const h = hist.pop(); if (h) D.undo(); else eng.say(t('Geri alınacak öteleme yok')); return h || null; };
+  const undo = () => { const no = hist.length ? undoOwn(D, D.undoStack.at(-1)) : t('Geri alınacak öteleme yok'); if (no) { eng.say(no); return null; } return hist.pop(); };
   const over = (re) => hist.length && eng.q.length && !more(eng.q[0]) && !re.test(String(eng.q[0]));
   for (;;) {
     if (over(/^[_.]*(E|EXIT|U|UNDO)$/i)) return;

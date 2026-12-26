@@ -408,7 +408,7 @@ xfTool('mirror3d', ['MIRROR3D', '3DMIRROR', '3BAYNALA'], t('3B aynala'), (ed, tl
 // ---------------------------------------------------------------- 3DPOLY
 registerCommand(['3DPOLY', '3BPOLY', '3BCOKLUCIZGI'], 'poly3d');
 registerTool('poly3d', (ed) => {
-  const pts = [];
+  const pts = [], last0 = ed.lastPoint || [0, 0];
   const make = (closed) => {
     if (pts.length < 2) { ed.finishTool(); return; }
     const { layer, colorIndex, color, lineType, lineweight, lineTypeScale, transparency, isVisible } = ed.newEntityProps();
@@ -423,7 +423,7 @@ registerTool('poly3d', (ed) => {
       const next = () => prompt(ed, tl, pts.length ? t('Sonraki noktayı belirtin') : t('İlk noktayı belirtin (x,y,z)'), {
         title: '3DPOLY', keywords: pts.length > 2 ? [KW3.close, KW3.undo] : pts.length ? [KW3.undo] : [],
         onPoint: (p) => { pts.push(P3at(p, pts.length ? pts.at(-1)[2] : currentElevation())); next(); },
-        onKeyword: (k) => { if (k === 'close') make(true); else { pts.pop(); next(); } },
+        onKeyword: (k) => { if (k === 'close') make(true); else { pts.pop(); ed.lastPoint = pts.at(-1) || last0; next(); } },
         onEnter: () => make(false),
       });
       next();

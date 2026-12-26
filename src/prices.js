@@ -6,7 +6,7 @@
 //
 // Veri modeli fikri IfcOpenShell ifc5d (LGPL-3.0-or-later) maliyet çizelgelerinden alınmıştır (yalnız fikir, kod yok):
 // IfcCostSchedule (fiyat listesi) → IfcCostItem (poz) → IfcCostValue (birim fiyat, alt bileşen: işçilik payı).
-import { t, tn, tOut, N_ } from './i18n.js';
+import { t, tn, tOut, N_, brokenDigits } from './i18n.js';
 import { csvCell, csvSep, csvDec, csvUnguard } from './csvout.js';
 import { todayIso } from './i18nout.js';
 import { round } from './report-round.js';
@@ -98,6 +98,7 @@ function parseNum(s, dec) {
   if (!t) return null;
   let neg = false;
   if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+  if (brokenDigits(t.replace(CUR_SYM, '').replace('%', ''))) return null; // "1 2" 12 değildir
   t = t.replace(CUR_SYM, '').replace(/[%\s  ']/g, '');
   if (t.startsWith('-')) { neg = !neg; t = t.slice(1); } else if (t.startsWith('+')) t = t.slice(1);
   if (!t || !/^[\d.,]+$/.test(t) || !/\d/.test(t)) return null;
@@ -163,20 +164,41 @@ export function decodeBytes(u8) {
   try { return new TextDecoder('windows-1254').decode(b); } catch { return new TextDecoder('latin1').decode(b); }
 }
 
-/** Ayraç kestirimi: ilk anlamlı satırlarda tırnak dışı ; \t , sayısı (Excel "sep=;" satırı önceliklidir) */
-export function detectDelimiter(text) {
+/** İlk n kaydın tırnak dışı metni (tırnaklı hücredeki satır sonu kaydı bölmez); tırnak kapanmıyorsa null */
+function bareRecords(text, n) {
+  const out = [], notes = []; // '#' ile başlayan satır açıklamadır; başka kayıt yoksa ("#1,Lamba") veri sayılır
+  let cur = '', q = false, start = true;
+  const push = () => { if (cur.trim()) (cur.trim().startsWith('#') ? notes : out).push(cur); cur = ''; start = true; };
+  for (let i = 0; i < text.length && out.length < n; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') i++; else q = false; } continue; }
+    if (ch === '"' && start) { q = true; start = false; continue; }
+    if (ch === '\n' || ch === '\r') { push(); continue; }
+    cur += ch; start = /[;\t,|]/.test(ch) || (start && ch === ' ');
+  }
+  if (q) return null;
+  if (out.length < n) push();
+  return out.length ? out : notes.slice(0, n);
+}
+/** Ayraç kestirimi: ilk anlamlı kayıtlarda tırnak dışı ; \t , sayısı (Excel "sep=;" satırı önceliklidir) */
+export function detectDelimiter(text, delims = [';', '\t', ',', '|']) {
   const m = /^\ufeff?sep=(.)\s*$/im.exec(text.split(/\r\n|\r|\n/, 1)[0] || '');
   if (m) return m[1];
-  const lines = text.split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).slice(0, 20);
-  let best = ';', bestScore = -1;
-  for (const d of [';', '\t', ',', '|']) {
-    const counts = lines.map((l) => { let n = 0, q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === d && !q) n++; } return n; });
+  const recs = bareRecords(text, 20);
+  const lines = recs || text.split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#')).slice(0, 20);
+  let best = ';', bestScore = -1, bestSame = 0;
+  for (const d of delims) {
+    const counts = lines.map((l) => { let n = 0, q = false; for (const ch of l) { if (ch === '"' && !recs) q = !q; else if (ch === d && !q) n++; } return n; });
     const nz = counts.filter((c) => c > 0);
     if (!nz.length) continue;
+    // tek sütunlu liste ("Boy" / "1,5" / "2,5"): başlıkta hiç yok, satırlarda yalnız rakamlar arasında bir virgül → ondalık
+    if (d === ',' && !counts[0] && lines.every((l, i) => !counts[i] || (counts[i] === 1 && /\d,\d/.test(l)))) continue;
     // tutarlılık: satırların çoğunda aynı sayıda ayraç
     const mode = nz.sort((a, b) => nz.filter((x) => x === b).length - nz.filter((x) => x === a).length)[0];
-    const score = counts.filter((c) => c === mode).length * 10 + mode;
-    if (score > bestScore) { bestScore = score; best = d; }
+    const same = counts.filter((c) => c === mode).length, score = same * 10 + mode;
+    // birden çok kayıtta eşit tutarlılıkta ; ve sekme virgüle yeğlenir: "Ad, tip;1,25" satırlarında virgül ondalık ya da metindir
+    if (d === ',' && best !== ',' && (bestSame > 1 || best === ';') && bestSame >= same) continue;
+    if (score > bestScore) { bestScore = score; bestSame = same; best = d; }
   }
   return best;
 }

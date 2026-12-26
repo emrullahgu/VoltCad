@@ -45,7 +45,7 @@ export function polysolidCommand(doc, pts, { width = PS.width, height = PS.heigh
 const PATHS = ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'ARC', 'CIRCLE'];
 registerCommand(['POLYSOLID', 'COKLUKATI', 'ÇOKLUKATI', 'DUVARKATI'], 'polysolid');
 registerTool('polysolid', (ed) => {
-  const title = 'POLYSOLID', pts = [];
+  const title = 'POLYSOLID', pts = [], last0 = ed.lastPoint || [0, 0];
   const props = () => { const { isVisible: _v, ...p } = ed.newEntityProps(); return styleProps(p); };
   const make = (path, closed) => { const r = polysolidCommand(ed.doc, path, { ...PS, closed, props: props() }); if (r.ok) { ed.finishTool(); select(ed, r.ids); } msg(ed, r.msg, !r.ok); return r.ok; };
   return promptTool(ed, {
@@ -78,7 +78,7 @@ registerTool('polysolid', (ed) => {
       const next = () => prompt(ed, tl, t('Sonraki noktayı belirtin'), {
         title, keywords: pts.length > 2 ? [KWM.close, KWM.undo] : [KWM.undo],
         onPoint: (p) => { pts.push(P3(p, pts[0][2])); next(); },
-        onKeyword: (k) => { if (k === 'close') { make(pts, true); return; } pts.pop(); if (pts.length) next(); else first(); },
+        onKeyword: (k) => { if (k === 'close') { make(pts, true); return; } pts.pop(); ed.lastPoint = pts.at(-1) || last0; if (pts.length) next(); else first(); },
         onEnter: () => { if (pts.length < 2) ed.finishTool(); else make(pts, false); },
       });
       first();
@@ -120,6 +120,8 @@ export function middle(doc, ids) {
 }
 export function array3Command(doc, ids, Ms) {
   if (!Ms.length) return { ok: false, ids: [], msg: t('3DARRAY: tek elemanlı dizi — değişiklik yok') };
+  const o = middle(doc, ids), tol = 1e-9 * Math.max(1, ...o.map(Math.abs)); // birim matris: kopya kaynağın tam üstüne gelir
+  if (Ms.some((M) => M.every((v, i) => Math.abs(v - (i % 5 ? 0 : 1)) <= tol))) return { ok: false, ids: [], msg: t('3DARRAY: nesnelerin ortası eksende ve nesneler döndürülmüyor: kopyalar üst üste binerdi') };
   if (Ms.length * ids.length > MAX_COPIES) return { ok: false, ids: [], msg: t('3DARRAY: {n} kopya sınırı aşılıyor', { n: MAX_COPIES }) };
   const r = transformMany3Command(doc, '3DARRAY', ids, Ms);
   return { ...r, msg: (r.ok ? tn('{title}: {n} nesne kopyalandı', r.n, { title: '3DARRAY' }) : t('{title}: değişiklik yok', { title: '3DARRAY' })) + r.note };

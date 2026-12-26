@@ -78,7 +78,7 @@ export function progressSheets(st, res, o = {}) {
   let prevSheet = null, firstRow = 0;
   const periodRefs = [];
   for (let n = 0; n <= upTo; n++) {
-    const P = res.q[n], p = P.p, name = pSheet(p);
+    const P = res.q[n], p = P.p, name = pSheet(p), cur = P.contract.currency;
     const rows = [hdr(tOut('{no} No\'lu hak ediş — yeşil defter / metraj icmali', { no: p.no })), ...metaRows,
       [tOut('Dönem'), `${p.start ? dateOut(p.start) + ' – ' : ''}${dateOut(p.date)}`, tOut('Durum'), p.locked ? tOut('onaylı (kilitli){frozen}', { frozen: P.frozen ? tOut(' — onay anındaki değerler') : '' }) : tOut('taslak')], [],
       [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Birim'), tOut('Sözleşme miktarı'), tOut('Birim fiyat ({cur})', { cur }), tOut('Önceki kümülatif miktar'), tOut('Bu dönem miktar'), tOut('Kümülatif miktar'),
@@ -87,11 +87,12 @@ export function progressSheets(st, res, o = {}) {
     items.forEach((it, k) => {
       const r = r0 + k, x = P.items.get(it.id), xp = n > 0 ? res.q[n - 1].items.get(it.id) : null;
       const G = prevSheet ? Fx(`${sheetRef(prevSheet)}${A1(firstRow + k, 8)}`, x.prev, xp?.cum ?? 0, ST.qty, 1e-9) : qty(x.prev);
-      const J = prevSheet ? Fx(`${sheetRef(prevSheet)}${A1(firstRow + k, 10)}`, x.amtPrev, xp?.amtCum ?? 0) : Fx(`ROUND(${A1(r, 6)}*${A1(r, 5)},2)`, x.amtPrev, round(x.prev * it.price, 2));
-      rows.push([it.no, it.poz, wrap(it.desc), unitLabelOut(it.unit), qty(it.qty), price(it.price), G,
+      const v = x.it, noPrice = v.price == null; // onaylı dönemde onay anındaki miktar / birim fiyat (bilinmiyorsa —)
+      const J = prevSheet ? Fx(`${sheetRef(prevSheet)}${A1(firstRow + k, 10)}`, x.amtPrev, xp?.amtCum ?? 0) : noPrice ? money(x.amtPrev) : Fx(`ROUND(${A1(r, 6)}*${A1(r, 5)},2)`, x.amtPrev, round(x.prev * v.price, 2));
+      rows.push([it.no, v.poz, wrap(v.desc), unitLabelOut(v.unit), v.qty == null ? '—' : qty(v.qty), noPrice ? '—' : price(v.price), G,
         F(`${A1(r, 8)}-${A1(r, 6)}`, x.now, ST.qty), qty(x.cum),
-        J, Fx(`ROUND(${A1(r, 8)}*${A1(r, 5)},2)`, x.amtCum, round(x.cum * it.price, 2)), F(`${A1(r, 10)}-${A1(r, 9)}`, x.amtNow),
-        it.qty > 0 ? F(`${A1(r, 8)}/${A1(r, 4)}`, x.cum / it.qty, ST.pct) : '']);
+        J, noPrice ? money(x.amtCum) : Fx(`ROUND(${A1(r, 8)}*${A1(r, 5)},2)`, x.amtCum, round(x.cum * v.price, 2)), F(`${A1(r, 10)}-${A1(r, 9)}`, x.amtNow),
+        v.qty > 0 ? F(`${A1(r, 8)}/${A1(r, 4)}`, x.cum / v.qty, ST.pct) : '']);
     });
     const rt = rows.length, last = rt - 1;
     const sum = (c, v) => (items.length ? F(`SUM(${A1(r0, c)}:${A1(last, c)})`, v, ST.totalMoney) : { v: 0, s: ST.totalMoney });
@@ -105,7 +106,7 @@ export function progressSheets(st, res, o = {}) {
   // ---- seçili dönemin ataşmanı, fiyat farkı ve icmali
   const N = upTo;
   if (N >= 0) {
-    const P = res.q[N], I = res.icmal[N], p = P.p, ref = periodRefs[N];
+    const P = res.q[N], I = res.icmal[N], p = P.p, ref = periodRefs[N], cur = P.contract.currency;
     const tot = (c) => `${sheetRef(ref.name)}${A1(ref.totalRow, c)}`;
     // ataşman
     {
@@ -113,7 +114,7 @@ export function progressSheets(st, res, o = {}) {
       const rows = [hdr(tOut('{no} No\'lu hak ediş — ataşman (ölçüm satırları)', { no: p.no })), [], [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Açıklama'), tOut('Ölçü ifadesi'), tOut('Miktar'), tOut('Birim'), tOut('Kaynak')].map(head)];
       let k = 0;
       for (const L of p.lines) {
-        const it = byId.get(L.itemId);
+        const it = P.items.get(L.itemId)?.it || byId.get(L.itemId); // onaylı dönemde onay anındaki poz / tanım / birim
         const r = rows.length;
         const ev = L.expr ? evalQtyExpr(L.expr) : { value: L.value, error: null };
         const fx = L.expr ? exprFormula(L.expr) : null;
@@ -215,9 +216,13 @@ export function progressSheets(st, res, o = {}) {
     const total = contractTotal(C);
     const n = Math.min(upTo, res.icmal.length - 1);
     for (let k = 0; k <= n; k++) {
-      const I = res.icmal[k], r = rows.length;
+      const I = res.icmal[k], r = rows.length, T = res.q[k].contract.total;
+      // yürüyen toplam onaylı kümülatifi vermiyorsa (önceki dönem onaydan sonra değişti) dönem sayfasının toplamı kullanılır
+      const run = round((k ? res.icmal[k - 1].cum.work : 0) + I.now.work, 2);
+      const cumCell = Math.abs(run - I.cum.work) <= 0.005 ? F(k === 0 ? A1(r, 2) : `${A1(r - 1, 8)}+${A1(r, 2)}`, I.cum.work)
+        : Fx(`${sheetRef(periodRefs[k].name)}${A1(periodRefs[k].totalRow, 10)}`, I.cum.work, res.q[k].work.cum);
       rows.push([I.p.no, dateCell(I.p.date), money(I.now.work), money(I.now.esc), money(I.now.vat), money(I.now.gross), money(I.now.dedTotal), money(I.now.pay),
-        k === 0 ? F(A1(r, 2), I.cum.work) : F(`${A1(r - 1, 8)}+${A1(r, 2)}`, I.cum.work), total > 0 ? F(`${A1(r, 8)}/${total}`, I.cum.work / total, ST.pct) : '']);
+        cumCell, T > 0 ? F(`${A1(r, 8)}/${T}`, I.cum.work / T, ST.pct) : '']);
     }
     if (n >= 0) {
       const last = rows.length - 1;

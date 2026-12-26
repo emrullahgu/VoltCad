@@ -364,11 +364,19 @@ function lpdTableEl(h, results, prof) {
 const num = (v) => { const s = String(v ?? '').trim(); const x = parseNum(s); return s === '' ? '' : Number.isFinite(x) ? x : ''; };
 function optionsOf(obj, key) { return Object.entries(obj || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, tData(v?.ad || k), v?.[key]]); }
 
-/** Sahne programı metni "Tam ışık=2000; Akşam=500" ↔ [{scene, h}] */
-export function parseSchedule(text) {
-  return String(text ?? '').split(/[;\n]+/).map((p) => p.split('=')).filter((p) => p.length === 2)
-    .map(([a, b]) => ({ scene: a.trim(), h: parseNum(String(b)) })).filter((x) => x.scene && x.h > 0);
+/** Sahne programı metni "Tam ışık=2000; Akşam=500" → {list: [{scene, h}], bad: okunamayan parçalar} */
+function readSchedule(text) {
+  const list = [], bad = [];
+  for (const p of String(text ?? '').split(/[;\n]+/)) {
+    if (!p.trim()) continue;
+    const [a, b, ...more] = p.split('=');
+    const x = { scene: a.trim(), h: parseNum(String(b ?? '')) };
+    if (x.scene && x.h > 0 && !more.length) list.push(x); else bad.push(p.trim());
+  }
+  return { list, bad };
 }
+/** Sahne programı metni "Tam ışık=2000; Akşam=500" ↔ [{scene, h}] (yalnız okunabilen parçalar) */
+export function parseSchedule(text) { return readSchedule(text).list; }
 const scheduleText = (sch, study) => (sch || []).map((e) => `${(study?.scenes || []).find((s) => s.id === e.scene)?.name || e.scene}=${e.h}`).join('; ');
 
 registerAction('lightenergy', () => openLeniDialog());
@@ -386,7 +394,7 @@ export function openLeniDialog() {
       const prof = optionsOf(tb.bina_tipleri, 'tD'), ctrl = optionsOf(tb.FO?.secenekler, 'FOC'), dl = optionsOf(tb.FD?.kontrol, 'FDC'), fcm = optionsOf(tb.FC?.yontemler);
       const studies = sceneState(doc).studies || [];
       const sel = (z, k, opts, def) => h('select', { onchange: (e) => { z[k] = e.target.value; save(); } }, ...opts.map(([v, lbl]) => h('option', { value: v, selected: (z[k] || def) === v }, lbl)));
-      const inp = (z, k, w = 60, ph = '') => h('input', { value: z[k] ?? '', placeholder: ph, style: `width:${w}px`, onchange: (e) => { const v = num(e.target.value); if (v === '') delete z[k]; else z[k] = v; save(); } });
+      const inp = (z, k, w = 60, ph = '') => h('input', { value: z[k] ?? '', placeholder: ph, style: `width:${w}px`, onchange: (e) => { const v = num(e.target.value); if (v === '' && String(e.target.value).trim()) { H.toast?.(t('Sayı değil: {sv}', { sv: e.target.value }), true); e.target.value = z[k] ?? ''; return; } if (v === '') delete z[k]; else z[k] = v; save(); } });
       const rows = S.zones.map((z, i) => h('tr', {},
         h('td', {}, h('input', { value: z.name, style: 'width:110px', onchange: (e) => { z.name = e.target.value.trim() || z.name; save(); } })),
         h('td', {}, inp(z, 'A', 60)), h('td', {}, inp(z, 'Pn', 60, z.groups ? t('grup Σ') : '')),
@@ -396,7 +404,9 @@ export function openLeniDialog() {
         h('td', {}, sel(z, 'fc', fcm, 'yok')), h('td', {}, inp(z, 'MF', 40)), h('td', {}, inp(z, 'FC', 40, t('elle'))),
         h('td', {}, sel(z, 'parasitic', [['yok', t('yok')], ['guc', t('güç (Ppc, Pem)')], ['varsayilan', t('varsayılan kWh/m²')]], 'yok')), h('td', {}, inp(z, 'Ppc', 40)), h('td', {}, inp(z, 'Pem', 40)),
         h('td', {}, z.study ? h('input', { value: scheduleText(z.schedule, studies.find((s) => s.id === z.study)), placeholder: t('Sahne=saat; …'), style: 'width:140px',
-          onchange: (e) => { const st = studies.find((s) => s.id === z.study); z.schedule = parseSchedule(e.target.value).map((x) => ({ scene: st?.scenes?.find((s) => s.name === x.scene)?.id || x.scene, h: x.h })); save(); } }) : '—'),
+          onchange: (e) => { const st = studies.find((s) => s.id === z.study), p = readSchedule(e.target.value);
+            if (p.bad.length) { e.target.value = scheduleText(z.schedule, st); H.toast?.(t('Sahne programı okunamadı: {list} — "Sahne=saat" biçiminde, saati 0\'dan büyük yazın. Eski program korundu.', { list: p.bad.join('; ') }), true); return; }
+            z.schedule = p.list.map((x) => ({ scene: st?.scenes?.find((s) => s.name === x.scene)?.id || x.scene, h: x.h })); save(); } }) : '—'),
         h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { S.zones.splice(i, 1); save(); renderZones(); } }, t('Sil')))));
       zonesBox.replaceChildren(h('h3', {}, t('Bölgeler (LENI)')),
         h('table', { class: 'tbl', style: 'font-size:11px' },

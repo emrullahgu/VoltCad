@@ -102,6 +102,8 @@ export function assignStrings(layout, plan, opts = {}) {
   const o = { ...CABLING_DEFAULTS, ...opts };
   const errors = [], notes = [];
   if (!layout?.ok) return { ok: false, errors: [t('Geçerli yerleşim yok')], notes, strings: [], unassigned: [], totals: null, byInverter: [] };
+  const bos = [['leadReach', t('Modül kablosu erişimi [m]')], ['riser', t('Uç başına iniş payı [m]')]].filter(([k]) => fin(o[k]) == null).map((x) => x[1]);
+  if (bos.length) return { ok: false, missing: true, errors: [t('Kablolama yapılamaz, girilmemiş: {list} (0 yazılabilir)', { list: bos.join(', ') })], notes, strings: [], unassigned: layout.modules.map((m) => m.id), totals: null, byInverter: [] };
   const S = stringSlots(plan);
   if (!S.nStrings) return { ok: false, errors: [t('String düzeni boş (Ns ≥ 1 ve MPPT başına en az bir string gerekir)')], notes, strings: [], unassigned: layout.modules.map((m) => m.id), totals: null, byInverter: [] };
   const pattern = PATTERNS.includes(o.pattern) ? o.pattern : 'serpentine';

@@ -270,7 +270,7 @@ export function luminaireRows(instances = [], { reasons = null, requiredMin = nu
 }
 
 /** Özerklik ve profil tablosu satırları (parametre, değer, kaynak madde, doğrulandı) */
-export function profileRows({ en = DEFAULT_EN50172, tr = DEFAULT_TR, use = 'genel', rules = null, battery = null, central = false } = {}) {
+export function profileRows({ en = DEFAULT_EN50172, tr = DEFAULT_TR, use = 'genel', rules = null, battery = null, batteryErr = '', central = false } = {}) {
   const req = requiredDuration({ en, tr, use, rules });
   const yes = (b) => (b ? tOut('evet') : tOut('HAYIR — doğrulanmalı'));
   const rows = [];
@@ -286,6 +286,7 @@ export function profileRows({ en = DEFAULT_EN50172, tr = DEFAULT_TR, use = 'gene
     push(tOut('Merkezi akü'), tOut('Acil yük ΣP'), `${r2(battery.P, 1)} W`, en?.aku?.kaynak_madde, en?.aku?.kullanici_dogruladi);
     push(tOut('Merkezi akü'), 'C = ΣP·t/(U·η·DoD)·k', `${r2(battery.Ah, 1)} Ah (U ${battery.U} V, t ${r2(battery.t_h, 2)} h, η ${battery.eta}, DoD ${battery.DoD}, k ${battery.aging})`, en?.aku?.kaynak_madde, en?.aku?.kullanici_dogruladi);
   }
+  if (!battery && batteryErr) push(tOut('Merkezi akü'), tOut('Kapasite'), tOut('boyutlandırılamadı — {why}', { why: batteryErr }), en?.aku?.kaynak_madde, false);
   return rows.map((r, i) => ({ no: i + 1, ...r }));
 }
 
@@ -314,7 +315,7 @@ export function reportSources(data) {
     acil_ozerklik: {
       get label() { return tOut('Acil aydınlatma çalışma süresi ve test profili (EN 50172 / TR)'); },
       get fields() { return F([['no', tOut('No')], ['group', tOut('Grup')], ['param', tOut('Parametre')], ['value', tOut('Değer')], ['madde', tOut('Kaynak madde')], ['verified', tOut('Kullanıcı doğruladı')]]); },
-      rows: (ctx) => { const d = get(ctx); return profileRows({ en: d.en, tr: d.tr, use: d.use, rules: d.rules, battery: d.battery, central: d.central }); },
+      rows: (ctx) => { const d = get(ctx); return profileRows({ en: d.en, tr: d.tr, use: d.use, rules: d.rules, battery: d.battery, batteryErr: d.batteryErr, central: d.central }); },
     },
   };
 }

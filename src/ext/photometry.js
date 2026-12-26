@@ -15,8 +15,11 @@ import { transformEntity } from '../document.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
 import { t, tOut, tn, N_, numLocale, getLang, getOutLang, parseNum, fmtNumOut } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { blockText } from '../symtext.js';
 import { axisWarning } from '../light/axischeck.js';
+import { runSource, runFingerprint, checkRun, runNotes } from '../light/runfp.js';
+import { ensureUid } from '../uid.js';
 import { todayIso, pctUi } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
@@ -209,6 +212,17 @@ function lumKind(e, blocks) {
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 const lumsOf = (ents, blocks, c0 = 0) => luminairesFromInserts(ents, c0, { blocks, classify: (e) => lumKind(e, blocks) });
+/** Koşu parmak izinin çizim bağlamı (src/light/runfp.js) */
+function runCtx(S = store()) {
+  const H = getHost(), doc = H.modelDoc || H.doc, blockMap = S.blockMap || {};
+  return { doc, blockMap, types: typesFromLibrary(S).types, toM: H.unitMm() / 1000, classify: (e) => lumKind(e, doc.blocks), ringOf: (e) => (isClosedPoly(e) ? ringOf(e) : null),
+    isLum: (e) => isLumSymbol(e.name) || hasLumSymbol(doc.blocks, e.name) || !!sanitizeOverride(e._illum)?.t || !!blockMap[e.name]?.type };
+}
+/** Kayıtlı koşular + stale / unverified: çizim, tip kitaplığı ya da alan hesaptan sonra değişmişse sonuç bayattır */
+export function currentRuns(S = store()) {
+  let ctx = null;
+  return (S.runs || []).map((r) => checkRun(r, () => (ctx ||= runCtx(S))));
+}
 const blockLabel = (n) => blockText(n);
 /** "LED panel armatür ×4, ARM60 ×2" */
 function lumBreakdown(lums) {
@@ -226,10 +240,10 @@ registerAction('photometry', (ed, app) => {
   const lums = lumsOf(ids.map((id) => ed.doc.items.get(id).e), ed.doc.blocks);
   if (!lums.length) { app.message(t('Seçimde armatür yok — aydınlatma sembollerini/bloklarını (isteğe bağlı olarak alanı veren kapalı polyline ile) seçip FOTOMETRİ yazın'), true); return; }
   // seçimde birden çok kapalı polyline varsa en büyük alanlısı hesap alanıdır
-  const ring = items.filter(([, e]) => isClosedPoly(e)).map(([, e]) => ringOf(e)).sort((a, b) => ringArea(b) - ringArea(a))[0] || null;
+  const [ring, ringUid] = items.filter(([, e]) => isClosedPoly(e)).map(([, e]) => [ringOf(e), ensureUid(e)]).sort((a, b) => ringArea(b[0]) - ringArea(a[0]))[0] || [null, null];
   const names = new Map();
   for (const l of lums) names.set(l.name, (names.get(l.name) || 0) + 1);
-  pending = { ids, ring, nLum: lums.length, breakdown: lumBreakdown(lums), names };
+  pending = { ids, ring, ringUid, nLum: lums.length, breakdown: lumBreakdown(lums), names };
   if (pending.ring) openDialog();
   else ed.run('photometry_area');
 }, { needsSel: true });
@@ -243,14 +257,14 @@ registerTool('photometry_area', (ed) => {
       if (!pending) { ed.finishTool(t('Önce armatürleri seçip FOTOMETRİ komutunu çalıştırın')); return; }
       if (!tt.pts.length) {
         const id = ed.hitTest(p[0], p[1], ed.tol(4), (it) => isClosedPoly(it.e));
-        if (id != null) { pending.ring = ringOf(ed.doc.items.get(id).e); ed.finishTool(); openDialog(); return; }
+        if (id != null) { const e = ed.doc.items.get(id).e; pending.ring = ringOf(e); pending.ringUid = ensureUid(e); ed.finishTool(); openDialog(); return; }
         tt.pts.push(p); ed.setPrompt(t('FOTOMETRİ — Dikdörtgen alanın karşı köşesi'));
         return;
       }
       const [a] = tt.pts;
       const ua = ed.toU(a), up = ed.toU(p);
       if (Math.abs(up[0] - ua[0]) < 1e-9 || Math.abs(up[1] - ua[1]) < 1e-9) { ed.app.message(t('Alan sıfır — karşı köşeyi farklı seçin'), true); return; }
-      pending.ring = tt.corners(a, p).flat();
+      pending.ring = tt.corners(a, p).flat(); pending.ringUid = null;
       ed.finishTool(); openDialog();
     },
     /** UCS eksenlerine hizalı köşeler (DİKDÖRTGEN komutu gibi) */
@@ -276,8 +290,8 @@ function compute(P, ring, ids) {
   const ents = ids.map((id) => H.doc.items.get(id)?.e).filter((e) => lumKind(e, blocks));
   let lums = lumsOf(ents, blocks, +P.c0 || 0);
   if (!lums.length) throw new Error(t('Seçilen armatürler çizimde bulunamadı'));
-  const wp = +P.wp, MF = +P.MF, sp = +P.spacing;
-  if (!Number.isFinite(wp)) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
+  const wp = sayi(P.wp), MF = +P.MF, sp = +P.spacing; // boş alan 0 m (döşeme) sayılmaz
+  if (wp == null) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   // UCS döndürülmüşse ızgara UCS eksenlerine hizalanır: hesap −a döndürülmüş çerçevede yapılır, çizim nesneleri +a ile geri döndürülür
@@ -290,7 +304,7 @@ function compute(P, ring, ids) {
     for (let i = 0; i < ring.length; i += 2) ringL.push(...rp(ring[i], ring[i + 1]));
     lums = lums.map((l) => { const [x, y] = rp(l.x, l.y); return { ...l, x, y, a0: l.a0 - ua }; });
   }
-  const R = resolveInstances(lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: +P.Hm, toM, useElev: !!P.useElev });
+  const R = resolveInstances(lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: sayi(P.Hm) ?? NaN, toM, useElev: !!P.useElev });
   if (!R.instances.length) throw new Error(R.issues[0] || t('Armatür çözülemedi'));
   const scene = prepareScene(R.instances, types, { MF });
   const m = measureSpec(P.measure || 'Eh', { az: +P.az || 0 });
@@ -331,7 +345,7 @@ function blockMapEditor(names, onChange) {
 function openDialog() {
   const H = getHost(), { h, fmt } = H;
   const S = store(), P = S.params;
-  const ring = pending.ring, ids = pending.ids, nLum = pending.nLum, breakdown = pending.breakdown;
+  const ring = pending.ring, ringUid = pending.ringUid, ids = pending.ids, nLum = pending.nLum, breakdown = pending.breakdown;
   if (!P.name) P.name = tOut('Alan {v}', { v: S.runs.length + 1 });
   let last = null;
   H.openDlg((f, resolve, close) => {
@@ -417,6 +431,10 @@ function openDialog() {
         MF: +P.MF, sx: res.field.sx * toM, sy: res.field.sy * toM, n: res.n, area: res.areaM2, measure: P.measure || 'Eh',
         Emin: res.Emin, Eavg: res.Eavg, Emax: res.Emax, U0: res.U0, g2: res.g2, contours: contours.reduce((s, c) => s + c.lines.length, 0), types: last.used,
       };
+      const kul = ids.map((id) => doc.items.get(id)?.e).filter((e) => lumKind(e, doc.blocks));
+      kul.forEach(ensureUid);
+      run.src = runSource({ ents: kul, ring, ringUid, params: P, toM });
+      run.fp = runFingerprint(run.src, runCtx(S));
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
       P.name = '';
       save();
@@ -576,7 +594,7 @@ registerCalc({ key: 'photometry', label: t('Noktasal aydınlık düzeyi (fotomet
 
 // ---------- Rapor bölümü ----------
 registerReportSection((D, ctx) => {
-  const runs = store().runs;
+  const runs = currentRuns();
   if (!runs.length) return;
   const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   D.heading(tOut('Fotometrik hesap — noktasal aydınlık düzeyi (doğrudan bileşen)'), 2);
@@ -584,5 +602,6 @@ registerReportSection((D, ctx) => {
   D.table([{ t: tOut('Alan'), w: 14 }, { t: tOut('Armatür (dosya)'), w: 24 }, { t: tOut('Adet'), w: 6, align: 'right' }, { t: 'Φ lm', w: 8, align: 'right' }, { t: 'h m', w: 7, align: 'right' }, { t: 'MF', w: 6, align: 'right' },
     { t: tOut('Izgara m'), w: 11, align: 'right' }, { t: tOut('Nokta'), w: 7, align: 'right' }, { t: tOut('Emin lx'), w: 9, align: 'right' }, { t: tOut('Eort lx'), w: 9, align: 'right' }, { t: tOut('Emax lx'), w: 9, align: 'right' }, { t: 'U0', w: 6, align: 'right' }],
   runs.map((r) => [`${r.name}${r.measure && r.measure !== 'Eh' ? ` (${r.measure})` : ''}`, `${r.lum || '—'} (${r.file})`, f(r.nLum, 0), r.phi ? f(r.phi, 0) : (r.types?.length > 1 ? tOut('çeşitli') : tOut('mutlak')), r.hText || f(r.h, 2), f(r.MF, 2), `${f(r.sx, 2)}×${f(r.sy, 2)}`, f(r.n, 0), f(r.Emin, 1), f(r.Eavg, 1), f(r.Emax, 1), f(r.U0, 2)]), { pt: 7.5 });
+  runNotes(D, runs);
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

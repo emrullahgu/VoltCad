@@ -120,7 +120,7 @@ function askPoly(ed, z, title, done, first = null) {
   const finish = () => { if (pts.length < 3) { say(t('En az 3 nokta gerekli'), true); return; } z.base = z.preview = undefined; done(pts); };
   const next = () => prompt(ed, z, pts.length ? t('Sonraki noktayı belirtin') : t('Başlangıç noktasını belirtin'), { title, keywords: pts.length > 1 ? [PLINE_KEYS.close, PLINE_KEYS.undo] : [],
     onPoint: (p) => { pts.push([p[0], p[1]]); next(); }, onEnter: () => { if (pts.length) finish(); else ed.finishTool(); return true; },
-    onKeyword: (id) => { if (id === 'close') finish(); else { pts.pop(); next(); } return true; } });
+    onKeyword: (id) => { if (id === 'close') finish(); else { pts.pop(); ed.lastPoint = pts.at(-1); next(); } return true; } });
   next();
 }
 /** n pencere: düzen, sonra alan (Sığdır ya da iki köşe) */
