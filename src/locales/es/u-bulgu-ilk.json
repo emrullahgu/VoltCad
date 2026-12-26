@@ -1,0 +1,12 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "otra fuente del modelo de red también alimenta este cuadro [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "el valor {list} de la fuente falta o no es válido: AGMODELI, pestaña «{tab}», tabla «{group}»",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "falta la longitud o la sección del cable de alimentación: {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "el modo «{mode}», en que solo alimenta esta fuente, no se incluye en el cálculo: marque «{box}» en ese modo en la ventana ISLETMEMODU",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "no hay ningún modo de funcionamiento en que solo alimente esta fuente: en la ventana ISLETMEMODU pulse «{button}» y guarde, o abra en un modo los interruptores de acometida de las demás fuentes",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "en un sistema IT la corriente de segundo defecto no se calcula para esta fuente y debe verificarse manualmente",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Introduzca los datos que faltan o el modo de funcionamiento de la fuente indicada en el mensaje; en sistemas TN-S y TN-C-S esta comprobación no depende de la fuente en los circuitos protegidos por diferencial",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Comando desconocido: «{cmd}». Para esto use: {list}",
+  "Devre silindi: {no}": "Circuito eliminado: {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Circuito {no} eliminado. Para deshacer, cierre la ventana y pulse Ctrl+Z"
+}

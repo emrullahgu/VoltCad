@@ -1,0 +1,12 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "网络模型中还有其他电源为该配电箱供电 [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "电源的 {list} 未输入或无效：AGMODELI，“{tab}”选项卡，“{group}”表",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "供电电缆的长度或截面积缺失：{list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "仅由该电源供电的运行方式“{mode}”未纳入计算：请在 ISLETMEMODU 窗口中勾选该方式的“{box}”",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "没有仅由该电源供电的运行方式：请在 ISLETMEMODU 窗口中单击“{button}”并保存，或在某一方式中断开其他电源的进线开关",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "IT 系统中不计算该电源的第二次故障电流，须手动验证",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "请输入消息中所列电源缺失的数据或运行方式；在 TN-S 和 TN-C-S 系统中，对于由 RCD 保护的回路，此项检查与电源无关",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "未知命令：“{cmd}”。请改用：{list}",
+  "Devre silindi: {no}": "已删除回路：{no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "回路 {no} 已删除。要撤消，请关闭窗口并按 Ctrl+Z"
+}

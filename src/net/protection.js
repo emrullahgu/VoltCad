@@ -142,8 +142,9 @@ export const altSourcePanels = (list, net = null) => new Set(altSourceMap(list, 
 /**
  * Ek kaynaklardan, otomatik kesmesi KISADEVRE zarfıyla (srcOk: shortcircuit.js) hesaplanmamış olanlar. Boş değilse aşırı akım cihazıyla kesme
  * yalnız proje kaynağı için kanıtlanmıştır: "uygun" verilmez (PANO ve BOYUTLANDIR ortak kuralı). IT'de zarf ikinci arızayı içermez.
+ * why: kaynağın neden sayılmadığı (shortcircuit.js srcWhy; IT'de 'IT'), ileti eksik veriyi onunla söyler (panel-level.js loopMissText).
  */
-export const altUnproven = (alts, srcOk, sys) => (alts || []).filter((s) => sys === 'IT' || !srcOk?.has(s.id));
+export const altUnproven = (alts, srcOk, sys, srcWhy = null) => (alts || []).filter((s) => sys === 'IT' || !srcOk?.has(s.id)).map((s) => ({ ...s, why: sys === 'IT' ? { k: 'IT' } : srcWhy?.get(s.id) || null }));
 
 // ---------------------------------------------------------------- KAK tipi
 export const RCD_RANK = { AC: 0, A: 1, F: 2, B: 3 };

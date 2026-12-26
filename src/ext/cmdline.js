@@ -18,6 +18,8 @@ import { sayi } from '../karar.js';
 import { currentSpec, answersPrompt } from '../selectobj.js'; // Ü3.2
 import { foldTr } from '../touch/palette.js';
 import { currentEntries } from './touchpalette.js';
+import { hintWords, wordHint } from '../cmdline/wordhints.js';
+import { shownCommand } from '../cmdnames.js';
 import {
   AC, AUTOCOMPLETEMODE_DEFAULT, AUTOCOMPLETEDELAY_DEFAULT, CMDINPUTHISTORYMAX_DEFAULT, CLIPROMPTLINES_DEFAULT, COMMAND_HISTORY_MAX, TIER,
   normalizeSearchOptions, buildIndex, suggest, preferLearned, typedPart, isKnownInput, corrections, parseCorrections, learnCorrection, autoCorrected,
@@ -101,7 +103,7 @@ function index() {
   const now = Date.now();
   if (S.index && S.indexDoc === doc && now - S.indexAt < 2000) return S.index;
   let commands = [];
-  try { commands = currentEntries(); } catch { commands = []; }
+  try { const w = hintWords(resolveCommand); commands = currentEntries().map((e) => (w.has(e.name) ? { ...e, words: w.get(e.name) } : e)); } catch { commands = []; }
   const sysvars = SYSVARS.list().map((e) => ({ name: e.name, desc: e.desc, readOnly: !!e.readOnly }));
   const blocks = doc?.blocks ? [...doc.blocks.keys()].filter((n) => n && !n.startsWith('*') && !/^VC_/.test(n)) : [];
   const layers = doc?.layers ? [...doc.layers.keys()] : [];
@@ -394,6 +396,8 @@ function wrapRun(ed) {
       const up = String(raw ?? '').trim().toUpperCase();
       const shown = String(app?.aliases?.[up] || up).toUpperCase();
       if (last.m === t('Bilinmeyen komut: "{cmd}"', { cmd: shown })) {
+        const hint = wordHint(shown);
+        if (hint.length) { toast(t('Bilinmeyen komut: "{cmd}". Bu iş için: {list}', { cmd: shown, list: hint.map(shownCommand).join(', ') }), true); return r; }
         const c = corrections(index(), shown, { options: acMode() & AC.NOSYSVARS ? { ...S.opts, sysvars: false } : S.opts, usage: S.usage, limit: 3 });
         if (c.length) toast(t('Bilinmeyen komut: "{cmd}". Bunu mu demek istediniz: {list}?', { cmd: shown, list: c.map((x) => x.text).join(', ') }), true);
       }

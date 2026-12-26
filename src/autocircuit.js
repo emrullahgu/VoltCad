@@ -681,7 +681,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
         if (st !== 'bad' && st !== 'unchecked') continue;
         const key = row.virtual ? null : circuitKey(pn.name, row.no);
         // eksik veri uygunsuzluk değildir ama "sorun yok" da denmez: ayrı listelenir
-        const list = st === 'bad' ? issues.filter((i) => isBadIssue(i) || i.unk) : [...issues.filter((i) => i.unk), ...(row.loopMiss && row.loopMiss !== 'L' ? [{ kind: 'loop', unk: true, text: t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText(row.loopMiss, t) }) }] : [])];
+        const list = st === 'bad' ? issues.filter((i) => isBadIssue(i) || i.unk) : [...issues.filter((i) => i.unk), ...(row.loopMiss && row.loopMiss !== 'L' ? [{ kind: 'loop', unk: true, text: t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText(row.loopMiss, t, row.altMiss) }) }] : [])];
         (st === 'bad' ? out.badRows : out.uncheckedRows).push({ pano: pn.name, no: String(row.no), desc: row.desc || '', virtual: !!row.virtual, issues: list, key, ids: row.virtual ? panelSymbolIds(doc, String(row.no).slice(1)) : circuitObjectIds(key, circuits, idx) });
       }
       // pano düzeyi (kesme kapasitesi, besleme kablosu …); satırlarda zaten söylenen otomatik kesme yinelenmez

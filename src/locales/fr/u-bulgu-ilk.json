@@ -1,0 +1,12 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "une autre source du modèle de réseau alimente aussi ce tableau [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "valeur {list} de la source non renseignée ou non valide : AGMODELI, onglet « {tab} », tableau « {group} »",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "longueur ou section du câble d’alimentation manquante : {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "le mode « {mode} », où seule cette source alimente, n’est pas pris en compte : cochez « {box} » pour ce mode dans la fenêtre ISLETMEMODU",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "aucun mode d’exploitation n’est alimenté par cette seule source : dans la fenêtre ISLETMEMODU, cliquez sur « {button} » et enregistrez, ou ouvrez dans un mode les interrupteurs d’arrivée des autres sources",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "en schéma IT, le courant de deuxième défaut n’est pas calculé pour cette source et doit être vérifié manuellement",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Saisissez les données manquantes ou le mode d’exploitation de la source citée dans le message ; en schémas TN-S et TN-C-S, ce contrôle ne dépend pas de la source pour les circuits protégés par DDR",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Commande inconnue : « {cmd} ». Pour cela, utilisez : {list}",
+  "Devre silindi: {no}": "Circuit supprimé : {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Circuit {no} supprimé. Pour annuler, fermez la fenêtre et appuyez sur Ctrl+Z"
+}

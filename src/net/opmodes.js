@@ -334,7 +334,8 @@ function closeCouplings(M, mode) {
 }
 /**
  * Önerilen modlar: normal; her asıl kaynak devre dışı (kuplajla aktarma); her yedek kaynak için acil mod
- * (asıl kaynaklar açık, yedek kapalı, kuplajlar gerektiği kadar kapalı).
+ * (asıl kaynaklar açık, yedek kapalı, kuplajlar gerektiği kadar kapalı). Yedek kaynak tali panodaysa o panonun ana şalteri de
+ * açılır: tali panonun KGK'sı ya da jeneratörü üst panoyu geri beslemez.
  */
 export function suggestModes(M) {
   const out = [{ id: 'NORMAL', name: t('Normal işletme'), kind: 'normal', sw: {}, allowParallel: false, active: true }];
@@ -353,6 +354,8 @@ export function suggestModes(M) {
   for (const g of backup) {
     const m = { id: `EM-${sid(g)}`, name: t('{v1} ile acil besleme', { v1: M.nodes.get(g).name }), kind: 'emergency', sw: {}, allowParallel: false, active: true };
     for (const s of M.sources) for (const sw of incomerSwitches(M, s)) m.sw[sw] = s === g ? 'closed' : 'open';
+    const fed = (M.adj.get(g) || []).map((x) => M.branches.get(x).b);
+    for (const b of M.branches.values()) if (b.kind === 'feeder' && fed.includes(b.b)) for (const sw of b.switches) { const w = M.switches.get(sw); if (w?.role === 'main' && !w.locked) m.sw[sw] = 'open'; }
     out.push(closeCouplings(M, m));
   }
   return out;

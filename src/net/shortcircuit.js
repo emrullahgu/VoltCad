@@ -30,7 +30,7 @@ import {
 import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
 import { topology, modesOf, envelope, modeKindOut } from './opmodes.js';
-import { natural, sourceKindOut, buildNetModel } from './model.js';
+import { natural, sourceKindOut, buildNetModel, PARAM_LABELS } from './model.js';
 import { t, tOut, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
@@ -139,6 +139,12 @@ export function sourceModel(node, S, kase = 'max', { xs = 1 } = {}) {
     return { type: 'i', Ilim: C.Ilim, Ilim1: C.Ilim1, U, Ir: C.Ir, note: t('akım sınırlı {v1}·Ir (ürün / kullanıcı verisi)', { v1: (C.Ilim / C.Ir).toLocaleString(numLocale(), { maximumFractionDigits: 2 }) }) };
   }
   return { type: null, error: t('bilinmeyen kaynak türü {kind}', { kind }) };
+}
+
+/** Kısa devresi hesaplanamayan ek kaynağın AGMODELI'nde eksik alanları (etiketleriyle); eksik yoksa [] */
+export function sourceLack(node, S) {
+  const need = { grid: ['SkQmax'], mvtrafo: ['Sr', 'uk', 'SkQmax'], trafo: ['Sr', 'uk'], gen: ['Sr', 'xd2'] }[node?.srcKind] || ['Sr'], L = need.filter((k) => pos(node?.params?.[k]) == null);
+  return (L.length || sourceModel(node, S, 'min').type ? L : ['Pk', 'uk']).map((k) => PARAM_LABELS[k]);
 }
 
 // ---------------------------------------------------------------- yardımcılar
@@ -446,14 +452,25 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   const pick = (where, kase, id, q) => (r) => r[kase][where].get(id)?.[q] ?? null;
   // Ik1min'i bir modda kaynak verisiyle bulunmuş kaynaklar (protection.js altUnproven): jeneratör, KGK ve depolama yalnız şebekesiz (ada) modda
   // sayılır; şebekeyle paralel modun akımı onların tek başına verdiği akım değildir
+  // verisi eksik kaynak (sourceLack) başka kaynakla aynı adada olsa da sayılmaz
+  const lack = new Map(M.sources.map((s) => [s, sourceLack(M.nodes.get(s), S)])), weak = (s) => ['gen', ...CONV].includes(M.nodes.get(s)?.srcKind);
   const coveredSources = (id) => {
-    const ok = new Set(), weak = (s) => ['gen', ...CONV].includes(M.nodes.get(s)?.srcKind);
+    const ok = new Set();
     for (const r of perMode.values()) {
       const b = r.min.buses.get(id), sup = r.T.supply.get(id) || [];
-      if (b?.Ik1 > 0 && !b.noSource && !b.mvOnly && !b.missing.length) for (const s of sup) if (!weak(s) || sup.every(weak)) ok.add(s.replace(/^SRC:/, ''));
+      if (b?.Ik1 > 0 && !b.noSource && !b.mvOnly && !b.missing.length) for (const s of sup) if (!(M.nodes.get(s)?.rec && lack.get(s)?.length) && (!weak(s) || sup.every(weak))) ok.add(s.replace(/^SRC:/, ''));
     }
     return ok;
   };
+  // sayılmayan kaynağın nedeni: 'data' (alanlar) | 'cable' (boyu / kesiti eksik kablolar) | 'off' (modu var, hesaba katılmıyor) | 'mode' (modu yok)
+  const alone = (T, id, s) => { const sup = T.supply.get(id) || []; return sup.includes(s) && (!weak(s) || sup.every(weak)); };
+  const uncoveredWhy = (id, ok) => new Map((M.net?.sources || []).filter((s) => !ok.has(s.id)).map((s) => {
+    const k = `SRC:${s.id}`, on = [...perMode.values()].filter((r) => alone(r.T, id, k)), miss = [...new Set(on.flatMap((r) => r.min.buses.get(id)?.missing || []))];
+    if (lack.get(k)?.length) return [s.id, { k: 'data', list: lack.get(k) }];
+    if (miss.length) return [s.id, { k: 'cable', list: miss }];
+    const off = on.length ? null : (M.net.modes || []).find((m) => m.active === false && alone(topology(M, m), id, k));
+    return [s.id, on.length ? null : off ? { k: 'off', mode: off.name } : { k: 'mode' }];
+  }));
   const env = (where, id) => {
     const o = {};
     // sonsuz kaynaklı (sonuç verilmeyen) bir mod varsa en büyük akım o moddadır: sonlu değer zarfa yazılmaz (null)
@@ -473,7 +490,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     // kaynak verisi (S"kQ) girilmemiş mod: akımlar kaynak empedansı olmadan bulunur, yalnız üst sınırdır
     o.noSource = [...perMode.values()].some((r) => r.max[where].get(id)?.noSource);
     o.mvOnly = [...perMode.values()].some((r) => r.max[where].get(id)?.mvOnly);
-    if (where === 'buses') o.srcOk = coveredSources(id);
+    if (where === 'buses') { o.srcOk = coveredSources(id); o.srcWhy = uncoveredWhy(id, o.srcOk); }
     return o;
   };
   const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => ({ id: n.id, name: n.name, ...env('buses', n.id) }));
@@ -501,7 +518,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 /**
  * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
  * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
- * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, conv: number|null, convIsl: number|null}>|null}
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, srcWhy: Map<string, object>, conv: number|null, convIsl: number|null}>|null}
  */
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
@@ -520,7 +537,7 @@ export function panelNetSc(list, source, net, sc = null) {
     }
     return { conv, convIsl };
   };
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, ...convOf(b.id) }]));
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, srcWhy: b.srcWhy, ...convOf(b.id) }]));
 }
 
 // ---------------------------------------------------------------- CSV
