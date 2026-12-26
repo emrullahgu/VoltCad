@@ -27,6 +27,8 @@ export const DYN_ITEMS = [
 export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
 /** Metraj hat adı: bara kanalı atanmış satırda tip adı, değilse kablo adı */
 export const lineName = (c) => (c?.busway?.name || c?.busway?.type ? String(c.busway.name || c.busway.type) : perCable(c));
+/** Devrenin koruması tek cihaz mı (katalogdan atanmış RCBO: src/catalog.js applyDevice iki alana aynı kaydı yazar); In: kullanılan anma akımı */
+export const isRcbo = (c, In = c.In) => !!(c.rcd && c.catalogId && c.rcdCatalogId === c.catalogId) && !isMccbRow({ ...c, InUsed: In });
 /** Paralel hatta metraj n·L olduğundan addaki paralel sayısı atılır: "2x(5x120)", "NYY 5x120 (2 paralel)" → "NYY 5x120" (tek damarlı takım "4x(1x240)" kalır) */
 function perCable(c) {
   const s = c?.cable;
@@ -88,7 +90,7 @@ export function lineNotes(list, T = tOut) {
 export function projectBoq(list, doc = null, src = null) {
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
-  const cables = new Map(), mcb = new Map(), rcd = new Map(), mains = new Map();
+  const cables = new Map(), mcb = new Map(), rcd = new Map(), rcbo = new Map(), mains = new Map();
   const device = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? tOut('Kompakt şalter (MCCB) {In} A {poles}', { In, poles: three ? '3P' : '1P' }) : tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve, In: In ?? '?', poles: three ? '3P' : '1P' }));
   const res = list.length ? computeProject(list, src) : new Map();
   for (const pn of list) {
@@ -98,8 +100,9 @@ export function projectBoq(list, doc = null, src = null) {
       const row = r?.rows[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
-      add(mcb, device(c.curve || 'B', In, three, c), 1);
       const k = rcdOf(c);
+      if (isRcbo(c, In)) { add(rcbo, tOut('Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}', { c: `${c.curve || 'B'}${In ?? '?'}`, i: k.IdN, x: k.type, p: three ? '4P' : '2P' }), 1); return; }
+      add(mcb, device(c.curve || 'B', In, three, c), 1);
       if (k) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi {poles}', { idn: k.IdN, type: k.type, poles: three ? '4P' : '2P' }), 1);
     });
     for (const v of r?.rows || []) if (v.virtual) add(mcb, device(v.curve || 'C', v.InUsed, true, v), 1); // tali pano çıkış koruması
@@ -112,6 +115,7 @@ export function projectBoq(list, doc = null, src = null) {
   for (const [k, v] of [...mains].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...mcb].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
+  for (const [k, v] of [...rcbo].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   if (list.length) rows.push({ grp: tOut('Pano'), item: tOut('Dağıtım panosu'), qty: list.length, unit: tOut('adet'), note: list.map((p) => p.name).join(', ') });
   // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez
   const skip = new Set(), extNotes = [], D = doc && diagramFilter(doc, list);
@@ -123,7 +127,7 @@ export function projectBoq(list, doc = null, src = null) {
       const e = doc.items.get(id)?.e;
       if (!e || e.type !== 'INSERT') continue;
       const bn = effectiveBlockName(doc, e.name); // Ü2.10a: dinamik blok örneği kaynak adıyla
-      if (bn.startsWith('*') || skip.has(bn)) continue;
+      if (bn.startsWith('*') || skip.has(bn) || doc.blocks.get(e.name)?._countTable) continue; // sayım tablosu malzeme değildir (count.js)
       const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
       if (D.skip(e)) continue;
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
@@ -136,6 +140,7 @@ export function projectBoq(list, doc = null, src = null) {
     ...driftNotes(list, doc), ...lineNotes(list),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
+    ...(rcbo.size ? [tOut('Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.')] : []),
     ...(D ? diagramNotes(D.diag) : []),
     ...extNotes,
   ];

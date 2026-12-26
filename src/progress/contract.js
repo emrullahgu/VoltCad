@@ -10,7 +10,7 @@
 //   q_poz = q_metraj × k          (k = prices.js unitFactor(metraj birimi, poz birimi).factor)
 // Tutar: T = round₂(q_poz × P)    (P: sözleşme birim fiyatı; kuruşa yuvarlanır, yarım değer sıfırdan uzağa — Excel ROUND)
 import { round, rowKey } from '../boqcost.js';
-import { unitFactor, unitLabel, currencyCode, fold } from '../prices.js';
+import { unitFactor, unitLabel, currencyCode, fold, isRowPoz } from '../prices.js';
 import { t } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
@@ -170,7 +170,8 @@ export function mergeContract(oldC, newC, measured = new Set(), periods = []) {
   const keys = new Set((newC.items || []).map((x) => x.key));
   for (const it of newC.items || []) {
     if (prevOf.has(it) || !it.poz) continue;
-    const o = olds.find((x) => !used.has(x.id) && x.src !== 'manual' && !(x.key && keys.has(x.key)) && x.poz && pozKey(x.poz) === pozKey(it.poz));
+    const o = olds.find((x) => !used.has(x.id) && x.src !== 'manual' && !(x.key && keys.has(x.key)) && x.poz && pozKey(x.poz) === pozKey(it.poz)
+      && (!isRowPoz(it.poz) || fold(x.desc) === fold(it.desc))); // "#12" yalnız satır numarasıdır: tanım da aynı olmalı
     if (o) link(it, o);
   }
   for (const it of newC.items || []) {

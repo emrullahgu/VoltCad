@@ -246,7 +246,13 @@ export function toCsv(rows, { sep = csvSep() } = {}) {
 /** Sayıyı çıktı dilindeki Excel'in okuyacağı biçimde yazar (binlik ayraçsız) */
 export const csvNum = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (round(+v, d) + 0).toString().replace('.', csvDec()));
 
+/** Sayıyı saklandığı duyarlıkta yazar (yuvarlanmaz; üstel yazım kullanılmaz) */
+export const csvFull = (v) => (v == null || !Number.isFinite(+v) ? '' : Math.abs(+v) < 1e-6 ? csvNum(v, 12) : String(+v).replace('.', csvDec()));
+
 // ---------------------------------------------------------------- fiyat listesi
+
+/** Pozu olmayan satıra verilen numara ("#12"): malzemeyi değil satırı gösterir, dosyanın sırası değişince kayar */
+export const isRowPoz = (p) => /^#/.test(String(p ?? '').trim());
 
 let seq = 0;
 /** Kısa, çakışmasız liste kimliği */
@@ -506,9 +512,9 @@ export function priceListRows(list) {
   return [COLUMNS.map((c) => c.head), ...(list?.items || []).map((x) => [x.poz, x.desc, x.unit, n(x.price), x.currency, n(x.waste), n(x.labor), x.cat || '', x.match || '', x.note || ''])];
 }
 
-/** Fiyat listesini şablon biçiminde CSV'ye yazar (düzenleyip yeniden yüklemek için) */
+/** Fiyat listesini şablon biçiminde CSV'ye yazar (düzenleyip yeniden yüklemek için; sayılar saklandığı duyarlıkta) */
 export function priceListCsv(list) {
-  return toCsv([COLUMNS.map((c) => c.head), ...list.items.map((x) => [x.poz, x.desc, x.unit, csvNum(x.price, 4), x.currency, csvNum(x.waste, 2), csvNum(x.labor, 2), x.cat || '', x.match || '', x.note || ''])]);
+  return toCsv([COLUMNS.map((c) => c.head), ...list.items.map((x) => [x.poz, x.desc, x.unit, csvFull(x.price), x.currency, csvFull(x.waste), csvFull(x.labor), x.cat || '', x.match || '', x.note || ''])]);
 }
 
 /** Boş şablon: başlık + açıklama satırları ('#' ile başlayanlar yüklemede yok sayılır) */

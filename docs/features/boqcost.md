@@ -44,12 +44,12 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
   - Birim fiyat ve kur, fire dahil miktar ve birim çarpanı, pano dağılımı ve uyarılar gösterilir.
   - *Hariç tut* (ör. antet bloğu) ve *Eşlemeyi kaldır*.
 - **Fiyat listeleri**:
-  - Yüklü listeler sıralıdır. Aynı poz birden çok listede varsa, eşlemede liste belirtilmemişse üstteki kullanılır; `↑` ile öncelik değiştirilir.
+  - Yüklü listeler sıralıdır. Aynı poz birden çok listede varsa, eşlemede liste belirtilmemişse üstteki kullanılır; `↑` ile öncelik değiştirilir. Üste alınan liste, geçtiği listeye bağlı eşlemelerden aynı pozu fiyatlı olarak içerenleri de devralır.
   - Her liste şablon biçiminde CSV olarak kaydedilebilir ya da kaldırılabilir. Kaldırılınca eşlemeler korunur; poz bulunamazsa ⚠ gösterilir.
   - *Şablon CSV* ve *Kurgusal örnek* düğmeleri vardır.
-  - Aynı adlı liste yeniden yüklenince yerine konur. Eşlemeler poz numarasıyla korunur.
+  - Aynı adlı liste yeniden yüklenince yerine konur. Eşlemeler poz numarasıyla korunur. Poz numarası olmayan satıra verilen `#12` gibi numara yalnız satırı gösterir: eşleme aynı tanım ve birimdeki satıra taşınır, böyle tek bir satır yoksa kaldırılır ve bildirilir. `#12` başka listede aranmaz.
 - **Ayarlar**:
-  - Toplam para birimi (varsayılan TRY).
+  - Toplam para birimi (varsayılan TRY). Kurlar her toplam para birimi için ayrı saklanır: birim değişince eski kurlar kullanılmaz, geri dönülünce yerindedir.
   - KDV aç/kapa ve oranı.
   - Listelerde geçen her yabancı para birimi için kur (`1 EUR = … TRY`).
   - Kategori başına varsayılan fire %.
@@ -70,7 +70,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Kablo adı `normCable` ile normalleştirilir (`3X2.5` → `3x2,5`).
 - **Şalt**:
   - Her devre için MCB (eğri, `In`, 1P/3P).
-  - İşaretli devrede KAK (IΔn, tip, 2P/4P).
+  - İşaretli devrede KAK (IΔn, tip, 2P/4P). Katalogdan RCBO atanmış devre tek kalemdir; ayrıca sigorta ve KAK yazılmaz (METRAJ ve şartname de böyle).
   - Pano ana şalteri ve pano girişi KAK'ı.
 - **Pano**: her pano için bir "Dağıtım panosu". Plandaki tali / ana pano sembolü, `PANO` adı cetveldeki bir panoysa ayrıca sayılmaz; adet notta yazılır. Aynı adı taşıyan ikinci sembol sembol satırında görünür.
 - **Eksik ya da eski veri**: boyu girilmemiş devre ve beslemeler, kablo adı kesitiyle uyuşmayan hatlar ve çizimden aktarılmamış değişiklikler METRAJ ile maliyet çıktılarının notunda "DİKKAT" ile listelenir.

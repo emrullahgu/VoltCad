@@ -1,0 +1,13 @@
+{
+  "Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.": "Nenhum dos itens mapeados pôde ser precificado (sem preço unitário ou taxa de câmbio, ou código de item não encontrado nas tabelas); o contrato não foi alterado. Resolva os avisos na guia MALIYET.",
+  "{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.": {
+    "one": "{n} item não tem preço e não será incluído no novo contrato: {list}.",
+    "other": "{n} itens não têm preço e não serão incluídos no novo contrato: {list}."
+  },
+  "{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.": {
+    "one": "O mapeamento de {n} item foi removido: a tabela não tem códigos de item e a linha deste material não foi encontrada no novo arquivo. Selecione o código novamente.",
+    "other": "Os mapeamentos de {n} itens foram removidos: a tabela não tem códigos de item e as linhas destes materiais não foram encontradas no novo arquivo. Selecione os códigos novamente."
+  },
+  "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "Disjuntor com DR incorporado (RCBO) {c} A {i} mA tipo {x} {p}",
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "Circuitos com RCBO atribuído pelo catálogo são contados como um único dispositivo; disjuntor e DR separados não são listados para eles."
+}

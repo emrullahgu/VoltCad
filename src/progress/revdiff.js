@@ -21,10 +21,11 @@ export function pricesFromContract(contract) {
   for (const it of contract?.items || []) if (it.key && !m.has(it.key)) m.set(it.key, { price: (+it.price || 0) * (it.factor > 0 ? it.factor : 1) * (1 + (+it.waste || 0) / 100), poz: it.poz, src: 'sözleşme', unit: it.qtyUnit || it.unit });
   return m;
 }
-/** Maliyet satırlarından etkin fiyat (fire, birim çarpanı ve kur dahil): anahtar → {price, poz} */
-export function pricesFromCost(cost) {
+/** Maliyet satırlarından etkin fiyat (fire, birim çarpanı ve kur dahil): anahtar → {price, poz}. k: 1 keşif para birimi kaç karşılaştırma
+ *  para birimi eder (boqcost.js rateTo); null ise (kur yok) fiyat verilmez */
+export function pricesFromCost(cost, k = 1) {
   const m = new Map();
-  for (const L of cost?.lines || []) if ((L.status === 'ok' || L.status === 'warn') && L.qty > 0) m.set(L.key, { price: L.amount / L.qty, poz: L.poz, src: 'maliyet', unit: L.unit });
+  if (k > 0) for (const L of cost?.lines || []) if ((L.status === 'ok' || L.status === 'warn') && L.qty > 0) m.set(L.key, { price: L.amount / L.qty * k, poz: L.poz, src: 'maliyet', unit: L.unit });
   return m;
 }
 /** Aynı ölçü mü (m ↔ km ↔ 100 m çevrilir): a birimindeki miktarın b birimindeki çarpanı ya da null. Birimi yazılmamış satır aynı sayılır */
@@ -114,8 +115,9 @@ export function contractRows(contract) {
   return rows;
 }
 
-/** Fark tablosu CSV satırları (; ayraçlı; prices.js toCsv ile yazılır) */
+/** Fark tablosu CSV satırları (; ayraçlı; prices.js toCsv ile yazılır). diff.currency: tutarların para birimi (yoksa currency) */
 export function diffTableRows(diff, { currency = '' } = {}) {
+  currency = diff.currency || currency;
   const R = [[tOut('Kategori'), tOut('Kalem'), tOut('Poz'), tOut('Birim'), tOut('Eski miktar'), tOut('Yeni miktar'), tOut('Δ miktar'), 'Δ %', tOut('Birim fiyat ({currency})', { currency }), tOut('Eski tutar ({currency})', { currency }), tOut('Yeni tutar ({currency})', { currency }), tOut('Δ tutar ({currency})', { currency }), tOut('Durum')]];
   for (const r of diff.rows) R.push([srcOut(r.cat), itemOut(r), r.poz, unitLabelOut(r.unit), r.qOld, r.qNew, r.dQty, r.pct == null ? '' : round(r.pct, 2), r.price == null ? '' : round(r.price, 4), r.aOld ?? '', r.aNew ?? '', r.dAmt ?? '', tOut(DIFF_STATUS[r.status])]);
   R.push([tOut('Toplam'), '', '', '', '', '', '', '', '', diff.totals.old, diff.totals.new, diff.totals.d, diff.totals.pct == null ? '' : `${tOut('Keşif artışı')} ${pctOut(diff.totals.pct)}`]);
