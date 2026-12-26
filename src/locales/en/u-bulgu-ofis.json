@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode})": " (from the network model, operating mode: {mode})",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "Breaking capacity could not be checked: the Ik3 entered for the board is lower than the short-circuit calculation result, and Icn is not sufficient for the calculated value",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "The generator loads have changed since they were taken from the boards: {list}. The result is based on the old loads; refresh with \"Fill from boards\"."
+}

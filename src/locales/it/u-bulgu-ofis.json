@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode})": " (dal modello di rete, modalità di esercizio: {mode})",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "Potere di interruzione non verificabile: la Ik3 inserita per il quadro è inferiore al risultato del calcolo di cortocircuito e Icn non è sufficiente per il valore calcolato",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "I carichi del generatore sono cambiati dopo essere stati ripresi dai quadri: {list}. Il risultato è calcolato con i carichi precedenti; aggiornare con \"Compila dai quadri\"."
+}

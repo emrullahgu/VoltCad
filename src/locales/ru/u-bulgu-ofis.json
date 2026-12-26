@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode})": " (по модели сети, режим работы: {mode})",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "Отключающую способность не удалось проверить: введённый для щита Ik3 меньше результата расчёта КЗ, а Icn недостаточна для расчётного значения",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "Нагрузки генератора изменились после их взятия из щитов: {list}. Результат рассчитан по старым нагрузкам; обновите командой \"Заполнить по щитам\"."
+}

@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode})": " (من نموذج الشبكة، وضع التشغيل: {mode})",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "تعذّر التحقق من قدرة القطع: قيمة Ik3 المُدخلة للوحة أصغر من نتيجة حساب قِصَر الدارة، وقيمة Icn لا تكفي للقيمة المحسوبة",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "تغيّرت أحمال المولّد بعد أخذها من اللوحات: {list}. حُسبت النتيجة بالأحمال القديمة؛ حدّثها بواسطة \"تعبئة من اللوحات\"."
+}

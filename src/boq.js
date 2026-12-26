@@ -31,7 +31,10 @@ function perCable(c) {
   if (!(parallelCount(c) > 1) || !s) return s;
   return stripParallel(s);
 }
+/** Kablo kalem anahtarı: yazım farkları aynı kalemde toplanır (kayıtlı fiyat eşlemeleri bu anahtarla tutulur, biçimi değişmez) */
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
+/** Kalemin yazılan adı: yalnız damar × kesit çarpısı küçülür, tip kodundaki X kalır ("N2XH 5X16" → "N2XH 5x16") */
+export const cableTitle = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/(\d ?)[xX×](?= ?[\d(])/g, '$1x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
 /**
  * Şema ve pafta öğelerinin süzgeci (METRAJ ve MALIYET ortak; kural src/diagsym.js): skip(e, kap) doğruysa sembol sayılmaz.
@@ -54,6 +57,26 @@ export const diagramNotes = ({ n, unsure, sld, drawn }, T = tOut) => [
   ...(unsure ? [T(N_('DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.'), { n: unsure })] : []),
 ];
 
+/** Kablo miktarı uyarıları (METRAJ ve MALIYET ortak): addan farklı kesit, boyu girilmemiş devre ve besleme (0 m yazılmışsa kablosuz bağlantıdır) */
+export function lineNotes(list, T = tOut) {
+  const diff = [], noLen = [];
+  for (const pn of list) {
+    for (const c of pn.circuits || []) {
+      if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
+      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
+    }
+    const f = pn.feeder;
+    if (f && !f.busway && cableConflicts(f).length) diff.push(T(N_('{no} beslemesi'), { no: pn.name }));
+    if (f && !(+f.L > 0) && String(f.L ?? '').trim() !== '0') noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
+  }
+  return [
+    ...(diff.length ? [T(N_('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.'), { list: diff.join(', ') })] : []),
+    ...(noLen.length ? [T(N_('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.'), { list: noLen.join(', ') })] : []),
+  ];
+}
+/** Beslemenin miktar satırı var mı: adı yazılmamış ama boyu olan hat "(tanımsız)" adıyla sayılır (devrelerle aynı) */
+export const hasLine = (f) => !!(lineName(f) || +f?.L > 0);
+
 /**
  * @param {object[]} list pano listesi
  * @param {CadDocument|null} doc sembol sayımı için
@@ -62,13 +85,14 @@ export const diagramNotes = ({ n, unsure, sld, drawn }, T = tOut) => [
 export function projectBoq(list, doc = null, src = null) {
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
-  const cables = new Map(), mcb = new Map(), rcd = new Map(), mains = new Map();
+  const cables = new Map(), titles = new Map(), mcb = new Map(), rcd = new Map(), mains = new Map();
+  const addCable = (c) => { const k = normCable(lineName(c)); if (!titles.has(k)) titles.set(k, cableTitle(lineName(c))); add(cables, k, (+c.L || 0) * parallelCount(c)); };
   const device = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? tOut('Kompakt şalter (MCCB) {In} A {poles}', { In, poles: three ? '3P' : '1P' }) : tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve, In: In ?? '?', poles: three ? '3P' : '1P' }));
   const res = list.length ? computeProject(list, src) : new Map();
   for (const pn of list) {
     const r = res.get(pn.name);
     pn.circuits.forEach((c, ci) => {
-      add(cables, normCable(lineName(c)), (+c.L || 0) * parallelCount(c));
+      addCable(c);
       const row = r?.rows[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
@@ -77,12 +101,12 @@ export function projectBoq(list, doc = null, src = null) {
       if (k) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi {poles}', { idn: k.IdN, type: k.type, poles: three ? '4P' : '2P' }), 1);
     });
     for (const v of r?.rows || []) if (v.virtual) add(mcb, device(v.curve || 'C', v.InUsed, true, v), 1); // tali pano çıkış koruması
-    if (lineName(pn.feeder)) add(cables, normCable(lineName(pn.feeder)), (+pn.feeder.L || 0) * parallelCount(pn.feeder));
+    if (hasLine(pn.feeder)) addCable(pn.feeder);
     if (r?.main) add(mains, tOut('Pano ana şalteri 3x{In} A', { In: r.main }), 1);
     if (mainRcdLabel(pn)) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi 4P (pano girişi)', { idn: +pn.mainRcd, type: pn.mainRcdType || 'A' }), 1);
   }
   const sortTr = (a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true });
-  for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: tOut('Kablolar'), item: k, qty: +v.toFixed(1), unit: 'm' });
+  for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: tOut('Kablolar'), item: titles.get(k), qty: +v.toFixed(1), unit: 'm' });
   for (const [k, v] of [...mains].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...mcb].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
@@ -106,17 +130,8 @@ export function projectBoq(list, doc = null, src = null) {
     }
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
   }
-  const diff = [], noLen = [];
-  for (const pn of list) {
-    for (const c of pn.circuits) {
-      if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
-      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
-    }
-    if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(tOut('{no} beslemesi', { no: pn.name }));
-  }
   const notes = [
-    ...(diff.length ? [tOut('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.', { list: diff.join(', ') })] : []),
-    ...(noLen.length ? [tOut('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.', { list: noLen.join(', ') })] : []),
+    ...lineNotes(list),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
     ...(D ? diagramNotes(D.diag) : []),

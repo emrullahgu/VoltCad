@@ -44,6 +44,7 @@ import { i2tAt, ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { powerMismatchText, withLargerPower } from '../netgraph.js';
 import { vfdOfRow } from './model.js';
+import { feederBuswayZ } from '../sc60909.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
@@ -224,6 +225,7 @@ export function izOf(pn, row, S, n = 1, loaded = 3, user = row) {
   const method = row.method || pn.method || 'C';
   const gRaw = row.group || pn.group, g0 = given(gRaw) || gRaw == null ? (+gRaw || 1) + n - 1 : gRaw;
   const o = { ins, method, loaded, ambient: pn.ambient, ground: row.groundTemp ?? pn.groundTemp, group: g0, groupMode: pn.groupMode, kgBuried: row.kgBuried || pn.kgBuried, ksoil: row.ksoil || pn.ksoil };
+  if (feederBuswayZ(row)) return { manual: true, busway: true, ins, method, Iz0: +row.busway.In, IzTot: +row.busway.In, why: t('Bara kanalı') };
   const uIz = pos(user?.Iz);
   if ((row.mat || 'Cu') !== 'Cu' || uIz || !hasTable(ins)) return { manual: true, ins, method, Iz0: uIz, IzTot: uIz, why: (row.mat || 'Cu') !== 'Cu' ? t('Al iletken') : !hasTable(ins) ? t('60 °C kauçuk yalıtım') : t('Iz elle girilmiş') };
   const r = izCorrected(S, o);
@@ -310,7 +312,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
-    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
+    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !(pos(row.busway?.L) && feederBuswayZ(row)) && !row.spare, bw: feederBuswayZ(row) ? row.busway : null, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list,
     ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback }), Ik: IkmaxStart || IkLowStart } : null,
   };
@@ -326,6 +328,10 @@ export function loopImpedance({ L = 0, S, Spe = S, n = 1, mat = 'Cu', loopC = 1.
 }
 function ik1End(X, S, n, Spe) {
   if (!X.Zb) return null;
+  if (X.bw) { // bara kanalı: tipin birim boy değerleri (pano cetveliyle aynı döngü), kablo kesiti kullanılmaz
+    const z = feederBuswayZ(X.row, { loop: true }), Zc = Math.hypot(z.R, z.X);
+    return { Ik: (CMIN * X.U0) / (X.Zb + Zc), Zs: X.Zb + Zc, Rc: z.R, Xc: z.X, Zc };
+  }
   const { Rc, Xc, Zc } = loopImpedance({ L: X.L, S, Spe, n, mat: X.mat, loopC: X.loopC, x: X.x });
   return { Ik: (CMIN * X.U0) / (X.Zb + Zc), Zs: X.Zb + Zc, Rc, Xc, Zc };
 }
@@ -359,7 +365,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   const c1 = { key: 'c1', lines: [], status: 'ok', Iz: iz.IzTot, iz };
   if (iz.IzTot == null) { c1.status = 'unchecked'; c1.lines.push(t('Iz bulunamadı: {why} — Iz elle girilmeli', { why: iz.why })); }
   else {
-    const IzTxt = iz.manual ? t('{Iz0} A (elle girilen toplam)', { Iz0: nf(iz.Iz0, 1) }) : `${n > 1 ? `${n} × ` : ''}${nf(iz.Iz0, 1)} × ${nf(iz.kt, 2)} × ${nf(iz.kg, 2)}${iz.ksoil && iz.ksoil !== 1 ? ` × ${nf(iz.ksoil, 2)}` : ''} = ${nf(iz.IzTot, 1)} A`;
+    const IzTxt = iz.busway ? `${nf(iz.Iz0, 1)} A (${t('Bara kanalı')} In)` : iz.manual ? t('{Iz0} A (elle girilen toplam)', { Iz0: nf(iz.Iz0, 1) }) : `${n > 1 ? `${n} × ` : ''}${nf(iz.Iz0, 1)} × ${nf(iz.kt, 2)} × ${nf(iz.kg, 2)}${iz.ksoil && iz.ksoil !== 1 ? ` × ${nf(iz.ksoil, 2)}` : ''} = ${nf(iz.IzTot, 1)} A`;
     const okA = X.In != null && X.Ib <= X.In + 1e-9;
     // Ek E: harmonik nötr akımı kablonun gerçek kapasitesini düşürür; In ve 1,45 koşulu da bu kapasiteyle (faz akımı cinsinden) denetlenir
     const kH = X.annex && !X.annex.outOfTable ? Math.min(1, X.Ib / X.annex.Isize) : 1, red = kH < 1 - 1e-9;
@@ -404,7 +410,9 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   }
   // ---- ölçüt 2
   const c2 = { key: 'c2', lines: [], status: 'na', checks: [] };
-  const kS2 = (X.k * S * n) ** 2, kpe2 = (X.kpe * pe * n) ** 2;
+  // bara kanalında ısıl dayanım tipin Icw²·tcw değeridir (IEC 61439-6); tipte Icw yoksa denetlenemez
+  const icw2 = X.bw && pos(X.bw.Icw) ? (X.bw.Icw * 1000) ** 2 * (pos(X.bw.tcw) ?? 1) : null;
+  const kS2 = X.bw ? icw2 : (X.k * S * n) ** 2, kpe2 = X.bw ? icw2 : (X.kpe * pe * n) ** 2;
   const end = ik1End(X, S, n, pe);
   const pts = [];
   if (X.IkmaxStart) pts.push([t('Ik maks (devre başı)'), X.IkmaxStart, 'start']);
@@ -417,13 +425,16 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     if (!lt || lt.basis === undefined) { s = 'unchecked'; hot(c2, t('{lbl}: koruyucu modeli yok', { lbl })); }
     else if (lt.basis === 'açmıyor') { s = where === 'start' ? 'bad' : 'na'; hot(c2, t('{lbl} = {v1} kA: koruyucu açmıyor{v2}', { lbl, v1: nf(Ik / 1000, 3), v2: where === 'end' ? t(' (ölçüt 3)') : '' })); }
     else if (!lt.adiabatic) { s = 'na'; c2.lines.push(t('{lbl} = {v1} kA: t = {v2} > 5 s — adyabatik bağıntı geçerli değil (aşırı yük koşulu, ölçüt 1)', { lbl, v1: nf(Ik / 1000, 3), v2: tS(lt.t) })); }
+    else if (X.bw && icw2 == null) { s = 'unchecked'; hot(c2, t('Tipte Icw yok — ısıl kısa devre dayanımı denetlenemedi')); }
+    else if (X.bw && lt.i2t == null && Ik * Ik * 0.2 <= icw2) { s = 'ok'; c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t < ${nf(0.1, 1)} s: I²t ≤ 2·Ik²·${nf(0.1, 1)} = ${nf(Ik * Ik * 0.2, 0)} A²s ≤ Icw²·tcw = ${nf(icw2, 0)} A²s`); }
     else if (lt.i2t == null) { s = 'unchecked'; hot(c2, t('{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; k²S² = {kS2} A²s üretici verisiyle doğrulanmalı (kaba tahmin Ik²·t = {estimate} A²s)', { lbl, v1: nf(Ik / 1000, 3), v2: tS(lt.t), kS2: nf(kS2, 0), estimate: nf(lt.estimate, 0) })); }
     else {
       const okP = lt.i2t <= kS2 * (1 + 1e-9), okE = lt.i2t <= kpe2 * (1 + 1e-9);
       s = okP && okE ? 'ok' : 'bad';
       const how = lt.basis === 'süre' ? `Ik²·t = ${nf(Ik, 0)}² × ${nf(lt.t, 3)}` : lt.basis === 'veri' ? t('cihaz verisi (letThrough)') : lt.basis === 'elle' ? t('elle girilen I²t') : t('kabul Ik²·{t}', { t: nf(Math.max(lt.t, 0.01), 3) });
-      c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t = ${tS(lt.t)}: I²t = ${how} = ${nf(lt.i2t, 0)} A²s ${okP ? '≤' : '>'} k²·(n·S)² = ${X.k}² × ${n > 1 ? `(${n}×${sec(S)})` : sec(S)}² = ${nf(kS2, 0)} A²s; Smin = √(I²t)/k = ${nf(Math.sqrt(lt.i2t) / X.k / n, 2)} mm²`);
-      if (pe !== S || X.kpe !== X.k) c2.lines.push(`  PE: I²t ${okE ? '≤' : '>'} kPE²·(n·SPE)² = ${X.kpe}² × ${n > 1 ? `(${n}×${sec(pe)})` : sec(pe)}² = ${nf(kpe2, 0)} A²s (${X.peBasis})`);
+      if (X.bw) c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t = ${tS(lt.t)}: I²t = ${how} = ${nf(lt.i2t, 0)} A²s ${okP ? '≤' : '>'} Icw²·tcw = ${nf(icw2, 0)} A²s`);
+      else c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t = ${tS(lt.t)}: I²t = ${how} = ${nf(lt.i2t, 0)} A²s ${okP ? '≤' : '>'} k²·(n·S)² = ${X.k}² × ${n > 1 ? `(${n}×${sec(S)})` : sec(S)}² = ${nf(kS2, 0)} A²s; Smin = √(I²t)/k = ${nf(Math.sqrt(lt.i2t) / X.k / n, 2)} mm²`);
+      if (!X.bw && (pe !== S || X.kpe !== X.k)) c2.lines.push(`  PE: I²t ${okE ? '≤' : '>'} kPE²·(n·SPE)² = ${X.kpe}² × ${n > 1 ? `(${n}×${sec(pe)})` : sec(pe)}² = ${nf(kpe2, 0)} A²s (${X.peBasis})`);
     }
     if (where === 'start' && !X.IkmaxStart && s !== 'bad' && s !== 'unchecked') { s = 'unchecked'; hot(c2, t('En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli')); }
     c2.checks.push({ where, Ik, lt, status: s });
@@ -439,7 +450,8 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const Ze = pos(X.pn.Ze);
     if (Ze == null) hot(c3, t('IT ikinci arıza: pano Ze (açık iletken bölümler arası döngü) girilmemiş — denetlenemedi'));
     else {
-      const Zs = Ze + loopImpedance({ L: X.L, S, Spe: pe, n, mat: X.mat, loopC: X.loopC, x: X.x }).Zc;
+      const zl = X.bw ? feederBuswayZ(X.row, { loop: true }) : null;
+      const Zs = Ze + (zl ? Math.hypot(zl.R, zl.X) : loopImpedance({ L: X.L, S, Spe: pe, n, mat: X.mat, loopC: X.loopC, x: X.x }).Zc);
       const Ux = X.pn.itNeutral ? X.U0 : X.U0 * Math.sqrt(3);
       const ok = X.Ia != null && isFinite(X.Ia) && 2 * X.Ia * Zs <= Ux + 1e-9;
       c3.status = ok ? 'ok' : 'bad';
@@ -456,7 +468,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const t = X.model?.ok ? X.model.tmax(end.Ik) : Infinity;
     c3.t = t;
     const okO = X.Ia != null && isFinite(X.Ia) && end.Ik >= X.Ia * (1 - 1e-9) && (X.model?.model === 'MCB-60898' || t <= X.tA.t + 1e-9);
-    c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
+    c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${X.bw ? `${nf(1.2, 1)}·(R′20 + R′PE)·L` : `${nf(X.loopC, 2)}·L/(k·n)·(1/S + 1/SPE)`} = ${nf(end.Rc, 4)} Ω, X = ${X.bw ? '2·X′·L' : '2·x·L/n'} = ${nf(end.Xc, 4)} Ω`);
     const mcb = X.model?.model === 'MCB-60898';
     c3.lines.push(i18n.t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: !mcb ? '' : typicalCurve(X.dev?.device?.curve) ? i18n.t(' ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)', { curve: X.dev.device.curve, m: nf(MAGNETIC[X.dev.device.curve], 1) }) : i18n.t(' (MCB ani açma üst sınırı, IEC 60898-1)'), v3: okO ? '≥' : '<', v4: mcb ? '' : i18n.t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
     if (okO && sys === 'TT' && X.metalLoop) { c3.status = 'unchecked'; hot(c3, i18n.t('TT: döngü empedansı kaynak verisinden türetildi, topraklayıcı dirençlerini içermez — Ze ölçülmeden denetlenemez')); }
@@ -483,10 +495,11 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   if (X.noIdn && c3.status !== 'bad' && (sys === 'TT' || c3.viaRcd)) { c3.status = 'unchecked'; hot(c3, t('KAK IΔn (mA) girilmedi ya da geçersiz')); }
   // ---- ölçüt 4
   const c4 = { key: 'c4', lines: [], status: 'ok' };
-  const vd = voltageDrop({ phase: X.three ? 3 : 1, U: X.U, I: X.Ivd, cosphi: X.cos, L: X.L, S, mat: X.mat, x: X.x, parallel: n });
+  let vd = voltageDrop({ phase: X.three ? 3 : 1, U: X.U, I: X.Ivd, cosphi: X.cos, L: X.L, S, mat: X.mat, x: X.x, parallel: n });
+  if (X.bw && X.row.R != null) vd = { ...vd, R: X.row.R, X: X.row.X, pct: (100 * (X.three ? Math.sqrt(3) : 2) * X.Ivd * (X.row.R * X.cos + X.row.X * Math.sqrt(1 - X.cos * X.cos))) / X.U }; // PANO satırının R, X değeri
   c4.pct = vd.pct; c4.cum = X.cumBase + vd.pct;
   const f3 = X.three ? '√3' : '2';
-  c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ivd, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; R = L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`);
+  c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ivd, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; R = ${X.bw ? 'R′20·L' : `L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`}`);
   const okL = X.lim == null || vd.pct <= X.lim + 1e-9, okT = X.limT == null || c4.cum <= X.limT + 1e-9;
   if (X.lim != null) c4.lines.push(t('Devre: %{pct} {v1} %{lim}', { pct: nf(vd.pct, 2), v1: okL ? '≤' : '>', lim: nf(X.lim, 2) }));
   if (X.limT != null) c4.lines.push(i18n.t('Kaynaktan Σ%e = {base} + {pct} = %{cum} {op} %{limT} ({clause})', { base: nf(X.cumBase, 2), pct: nf(vd.pct, 2), cum: nf(c4.cum, 2), op: okT ? '≤' : '>', limT: nf(X.limT, 2), clause: X.st.normProfile === 'IEC' ? DIM_CLAUSE.vd : DIM_CLAUSE.vdTR }));

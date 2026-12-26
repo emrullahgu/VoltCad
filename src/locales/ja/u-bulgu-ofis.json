@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode})": "（系統モデルによる、運用モード: {mode}）",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "遮断容量を検証できませんでした: 分電盤に入力されたIk3が短絡計算の結果より小さく、Icnが計算値に対して不足しています",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "発電機の負荷は分電盤から取り込んだ後に変更されています: {list}。結果は古い負荷で計算されています。「分電盤から入力」で更新してください。"
+}

@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, parallelCount, lineName, diagramFilter, diagramNotes } from './boq.js';
+import { normCable, cableTitle, parallelCount, lineName, hasLine, lineNotes, diagramFilter, diagramNotes } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 
 export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
@@ -83,15 +83,15 @@ function compileRules(rules, issues) {
  * @param {CadDocument|null} doc
  * @param {object|null} src kaynak (trafo) verisi
  * @param {{nested?:boolean, linear?:boolean, linearRules?:object[], extra?:object[]}} o
- * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[], notes: string[], notesOut: string[]}} notes: bilgi (şema sembolleri; notesOut: belge dilinde)
+ * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[], notes: string[], notesOut: string[]}} notes: bilgi (boyu girilmemiş hatlar, şema sembolleri; notesOut: belge dilinde)
  */
 export function costQuantities(list = [], doc = null, src = null, o = {}) {
   const rows = new Map(), issues = [], notes = [], notesOut = [], fine = new Set(); // fine: birimi çevrilen satırlar (km'de 3 ondalık metreyi yutar)
-  const add = (cat, item, unit, qty, panel, note) => {
+  const add = (cat, item, unit, qty, panel, note, id = item) => { // id: anahtardaki ad (kabloda normCable; kayıtlı eşlemeler korunur)
     if (!(qty > 0)) return;
     // aynı kalem başka birimle: uzunluklar (m / km / 100 m) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
     // İlk birim eski anahtarı korur (kayıtlı eşlemeler), sonraki birimlerin anahtarına birim eklenir (bütün uzunluklar: m).
-    const base = rowKey(cat, item), joins = (x) => { const u = unitFactor(unit, x.unit); return u.ok && !u.warn; };
+    const base = rowKey(cat, id), joins = (x) => { const u = unitFactor(unit, x.unit); return u.ok && !u.warn; };
     let key = base, r = rows.get(key);
     if (r && !joins(r)) { key = `${base}|${unitFactor(unit, 'm').ok ? 'm' : unitKey(unit)}`; r = rows.get(key); }
     if (!r) rows.set(key, (r = { key, cat, item, unit, qty: 0, byPanel: {} }));
@@ -108,7 +108,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
   for (const pn of list) {
     const r = res.get(pn.name);
     for (const [ci, c] of (pn.circuits || []).entries()) {
-      add('Kablolar', normCable(lineName(c)), 'm', (+c.L || 0) * parallelCount(c), pn.name);
+      add('Kablolar', cableTitle(lineName(c)), 'm', (+c.L || 0) * parallelCount(c), pn.name, undefined, normCable(lineName(c)));
       const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
@@ -117,7 +117,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
       if (k) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
     }
     for (const v of r?.rows || []) if (v.virtual) add('Şalt', deviceName(v.curve || 'C', v.InUsed, true, v), 'adet', 1, pn.name);
-    if (lineName(pn.feeder)) add('Kablolar', normCable(lineName(pn.feeder)), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, t('pano besleme hatları dahil'));
+    if (hasLine(pn.feeder)) add('Kablolar', cableTitle(lineName(pn.feeder)), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, t('pano besleme hatları dahil'), normCable(lineName(pn.feeder)));
     if (r?.main) add('Şalt', `Pano ana şalteri 3x${r.main} A`, 'adet', 1, pn.name);
     if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
@@ -155,6 +155,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     }
   }
   for (const x of o.extra || []) if (x.item) add(x.cat || 'Ek kalemler', x.item, String(x.unit ?? '').trim() || 'adet', +x.qty || 0, x.panel || '', t('elle eklendi'));
+  notes.unshift(...lineNotes(list, t)); notesOut.unshift(...lineNotes(list));
   const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
   const out = [...rows.values()].sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr') || a.item.localeCompare(b.item, 'tr', { numeric: true }));
   for (const r of out) { const d = fine.has(r) ? 6 : 3; r.qty = round(r.qty, d); for (const k of Object.keys(r.byPanel)) r.byPanel[k] = round(r.byPanel[k], d); }

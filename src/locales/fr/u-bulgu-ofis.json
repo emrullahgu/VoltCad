@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode})": " (d’après le modèle de réseau, mode d’exploitation : {mode})",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "Pouvoir de coupure non vérifiable : l’Ik3 saisi pour le tableau est inférieur au résultat du calcul de court-circuit et Icn est insuffisant pour la valeur calculée",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "Les charges du groupe électrogène ont changé depuis leur reprise des tableaux : {list}. Le résultat est calculé avec les anciennes charges ; actualisez avec \"Remplir depuis les tableaux\"."
+}

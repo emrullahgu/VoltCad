@@ -17,6 +17,7 @@
 
 import { t, tOut, numLocale, getOutLang, tcOut } from './i18n.js';
 import { rowDeviceText } from './selectivity.js';
+import { feederBuswayZ } from './sc60909.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
 // ---------------- İletken sabitleri ----------------
@@ -104,12 +105,12 @@ export function conductorTemp({ I, Iz, thetaAmb = 30, thetaMax = 70 }) {
  * @param {object} p {I: A (yüklü iletken akımı) | currents: A[], S: mm² (bir iletken), L: m, mat, theta: °C, nLoaded: yüklü iletken sayısı, nPar: paralel kablo}
  */
 export function cableLoss(p) {
-  const S = pos(p.S), L = pos(p.L);
+  const S = pos(p.S), L = pos(p.L), bw = feederBuswayZ(p); // bara kanalı: R′20·L (20 °C), kablo kesiti kullanılmaz
   const nPar = Math.max(1, Math.round(num(p.nPar, 1)));
   const theta = num(p.theta, 70);
-  if (!S || !L) return { P: 0, Rph: 0, theta };
+  if (!(S || bw?.R > 0) || !L) return { P: 0, Rph: 0, theta };
   const currents = Array.isArray(p.currents) ? p.currents : Array(Math.max(1, Math.round(num(p.nLoaded, 3)))).fill(num(p.I, 0));
-  const Rph = conductorR(S * nPar, theta, p.mat || 'Cu', pos(p.kac) ?? 1) * L; // Ω (paralel iletkenler birleşik)
+  const Rph = bw?.R > 0 ? bw.R * (1 + (ALPHA20[p.busway.mat] ?? ALPHA20.Al) * (theta - 20)) : conductorR(S * nPar, theta, p.mat || 'Cu', pos(p.kac) ?? 1) * L; // Ω (paralel iletkenler birleşik)
   return { P: currents.reduce((s, I) => s + (I || 0) * (I || 0) * Rph, 0), Rph, theta, currents };
 }
 
@@ -288,13 +289,13 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const Iz = +row.IzC > 0 ? +row.IzC : null;
       const t = tempFor(pn, row, IL3 ? Math.max(...IL3) : Ib, Iz);
       if (t.assumed) assumedTheta++;
-      const cab = cableLoss({ currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar });
+      const cab = cableLoss({ currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar, busway: row.busway });
       const no = String(row.no);
       const label = row.virtual ? tOut('{panel} → {child} besleme', { panel: pn.name, child: no.slice(1) }) : `${pn.name} / ${no} ${row.desc || ''}`.trim();
       const key = `c:${pn.name}:${no}`;
       let Pc = 0, Pd = 0;
       if (cab.P > 0) {
-        push({ key: key + ':k', panel: pn.name, kind: 'cable', label: tOut('{label} — kablo {cable} {L} m', { label, cable: `${nPar > 1 ? nPar + '×' : ''}${row.cable || ''}`, L: row.L }), I: Ib, S: +row.S, L: +row.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
+        push({ key: key + ':k', panel: pn.name, kind: 'cable', label: tOut('{label} — kablo {cable} {L} m', { label, cable: `${nPar > 1 ? nPar + '×' : ''}${row.busway?.name || row.busway?.type || row.cable || ''}`, L: row.L }), I: Ib, S: +row.S, L: +row.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
         Pc = cab.P;
       }
       const In = +row.InUsed || 0;
@@ -326,9 +327,9 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const Iz = +res.feedAmp?.IzC > 0 ? +res.feedAmp.IzC : null;
       const t = tempFor(pn, { cable: f.cable, method: f.method || pn.method }, Imax, Iz);
       if (t.assumed) assumedTheta++;
-      const cab = cableLoss({ currents: [...IL, IN], S: +f.S || 0, L: +f.L || 0, mat: f.mat || 'Cu', theta: t.theta, nPar });
+      const cab = cableLoss({ currents: [...IL, IN], S: +f.S || 0, L: +f.L || 0, mat: f.mat || 'Cu', theta: t.theta, nPar, busway: f.busway });
       if (cab.P > 0) {
-        push({ key: `f:${pn.name}`, panel: pn.name, kind: 'feeder', label: tOut('{panel} besleme kablosu {cable} {L} m (kaynaktan)', { panel: pn.name, cable: `${nPar > 1 ? nPar + '×' : ''}${f.cable || ''}`, L: f.L }), I: Imax, S: +f.S, L: +f.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
+        push({ key: `f:${pn.name}`, panel: pn.name, kind: 'feeder', label: tOut('{panel} besleme kablosu {cable} {L} m (kaynaktan)', { panel: pn.name, cable: `${nPar > 1 ? nPar + '×' : ''}${f.busway?.name || f.busway?.type || f.cable || ''}`, L: f.L }), I: Imax, S: +f.S, L: +f.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
         pTot.feeder = cab.P;
       }
     }

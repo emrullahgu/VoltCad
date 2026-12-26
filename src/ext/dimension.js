@@ -8,7 +8,8 @@ import {
   registerLispInstaller, extData, getHost, drawingName, getShortCircuit, loadFlowResult, getHarmonics,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
-import { setSizingEngine, setPanelNet } from '../panel.js';
+import { setSizingEngine, setPanelNet, setPanelSc } from '../panel.js';
+import { panelNetSc } from '../net/panelsc.js';
 import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
@@ -142,6 +143,7 @@ export function runDimension(over = {}) {
 
 // ---------------- pano cetveli düğmesinin devri ----------------
 setPanelNet(() => mdoc()?.net ?? null); // pano denetimleri topraklama sistemini (TN / TT / IT) ağdan okur
+setPanelSc((proj) => panelNetSc(proj, mdoc()?.net ?? null, mdoc()?.sc2 ?? null)); // ikinci trafo, jeneratör, kuplaj: PANO KISADEVRE ile aynı akımı kullanır
 setSizingEngine((pn, onlyIncrease) => {
   const st = dimState();
   if (!st.dim.engine) return null; // eski yol

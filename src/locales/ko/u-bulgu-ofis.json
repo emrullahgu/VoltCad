@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode})": " (계통 모델 기준, 운전 모드: {mode})",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "차단용량 검증 불가: 분전반에 입력한 Ik3이 단락 계산 결과보다 작고, Icn이 계산값에 미치지 못합니다",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "발전기 부하가 분전반에서 가져온 뒤 변경되었습니다: {list}. 결과는 이전 부하로 계산되었습니다. \"분전반에서 채우기\"로 갱신하십시오."
+}

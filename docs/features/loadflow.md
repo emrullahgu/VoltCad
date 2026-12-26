@@ -100,6 +100,8 @@ girilmemişse RT = 0, Pk tutarsızsa (RT > ZT) RT = ZT alınır ve bilgi bulgusu
 panel.js ile aynı tasarım kabulü: devreler tam yükte hesaplanır; pano eşzamanlılık katsayısı ks o panonun **giriş dalı**
 akımına (yük kaynaklı kısmına) uygulanır ve iç içe panolarda çarpılarak yukarı taşınır. Bu kabul Kirchhoff akım yasasını
 bilinçli olarak bozar (giriş akımı devre akımlarının toplamından küçüktür); sonuç her elemanın tasarım tepe akımıdır.
+Kapalı kuplajdan karşı baraya geçen akım, besleyen panonun devresi sayılmaz: karşı panonun kendi ks'si uygulanmıştır,
+besleyen panonun ks'siyle ikinci kez çarpılmaz (bir trafo devre dışıyken öbürünün yükü az görünmez).
 Kondansatör akımları ve göz dalı düzeltme akımları ks ile çarpılmaz. "Eşzamanlılık" ayarı kapatılırsa tüm akımlar gerçek
 toplamdır (KCL tam).
 

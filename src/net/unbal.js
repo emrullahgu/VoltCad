@@ -304,6 +304,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
         if (b.kind === 'reg') { const o = [0, 1, 2].map((c) => X.scale(I[c], b.r[c])); o.push(X.sub(I[3], [0, 1, 2].reduce((s, c) => X.add(s, X.scale(I[c], b.r[c] - 1)), C()))); return o; }
         return I;
       };
+      if (b.coupling) { F.set(p.from, add4(F.get(p.from), up(Ibr.get(k)))); continue; } // kuplaj akımı besleyen panonun ks'siyle küçültülmez (loadflow.js ile aynı)
       D.set(p.from, add4(D.get(p.from), up(Dk))); F.set(p.from, add4(F.get(p.from), up(Fk)));
     }
     Isrc = add4(D.get(root), F.get(root));
@@ -433,7 +434,7 @@ export function fromLfNetwork(lfNet, { lines = null, conns = null, phases = null
   for (const b of lfNet.branches) {
     const spec = get(lines, b.id);
     const ph = (spec?.phases && normPhases(spec.phases)) || (typeof phases === 'function' ? phases(b.id) : null) || 'abc';
-    const o = { id: b.id, from: b.a, to: b.b, kind: 'line', phases: ph, name: b.name, meta: { ...(b.meta || {}), lineType: 'cable' } };
+    const o = { id: b.id, from: b.a, to: b.b, kind: 'line', phases: ph, name: b.name, ...(b.kind === 'coupling' ? { coupling: true } : {}), meta: { ...(b.meta || {}), lineType: 'cable' } };
     if (spec?.xf) {
       const nA = lfNet.nodes.find((n) => n.id === b.a), nB = lfNet.nodes.find((n) => n.id === b.b);
       try {
