@@ -6,7 +6,7 @@ import { buildNetModel } from '../src/net/model.js';
 import { runMotorStart, motorStartCsv } from '../src/net/motorstart.js';
 import { runDynamicStart } from '../src/net/motordyn.js';
 import { runUnbalanced } from '../src/net/unbalrun.js';
-import { runHarmonicStudy } from '../src/net/harmflow.js';
+import { runHarmonicStudy, dropSpectrum } from '../src/net/harmflow.js';
 
 const kos = (s) => {
   const p = { list: [{ ...newPanel(), name: 'AP', supply: 'trafo', mainIn: 160, feeder: { cable: 'NYY', L: 10, S: 95, mat: 'Cu' }, circuits: [
@@ -53,7 +53,10 @@ test('harmonik akış: hiç kaynak atanmamışsa ya da atanan spektrum silinmiş
   const s = { spectra: [{ id: 'olcum', name: 'Ölçüm', pct: { 5: 40, 7: 20 } }], loads: { 'C:AP/1': { spec: 'olcum' } } };
   assert.equal(bak(s).ok, false);
   const silik = bak({ ...s, spectra: [] }); assert.equal(silik.ok, null); assert.ok(silik.kod.includes('spectrumLost'));
-  assert.equal(bak({ byKind: { diger: 'olcum' } }).ok, null, 'türe atanan spektrum silinmiş');
+  const tur = { spectra: s.spectra, byKind: { diger: 'olcum' } }; assert.equal(bak(tur).ok, false);
+  dropSpectrum(tur, 'olcum'); const t = bak(JSON.parse(JSON.stringify(tur)));
+  assert.equal(t.ok, null, 'türe atanan spektrum silinmiş'); assert.ok(t.kod.includes('spectrumLost'));
+  assert.equal(bak({ ...tur, byKind: { diger: '6p' } }).ok, false, 'yeni seçim işareti kaldırır');
   assert.equal(bak({ loads: { 'C:AP/1': { spec: 'ext' } } }).ok, null, 'HARMONIK satırı silinmiş');
   assert.equal(bak({ loads: { 'C:AP/1': { spec: 'none' } } }).ok, true);
 });

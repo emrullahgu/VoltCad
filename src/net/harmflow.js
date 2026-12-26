@@ -126,7 +126,7 @@ export function normalizeHfSettings(raw) {
   // tanımı silinmiş spektrum: yük sessizce doğrusal sayılmasın (hesapta bildirilir)
   const lost = Object.entries({ ...(o.lostLoads || {}), ...Object.fromEntries(Object.entries(o.loads || {}).map(([k, v]) => [k, str(v?.spec)])) }).filter(([k, s]) => str(s) && !r.loads[k] && !specOk(s));
   if (lost.length) r.lostLoads = Object.fromEntries(lost);
-  const lostK = Object.entries({ ...(o.lostKind || {}), ...(o.byKind || {}) }).filter(([k, s]) => typeof s === 'string' && str(s) && !r.byKind[k] && !specOk(s));
+  const lostK = Object.entries(o.lostKind || {}).filter(([k, s]) => str(s) && !Object.hasOwn(o.byKind || {}, k)); // dropSpectrum yazar; türe yeni seçim yapılınca düşer
   if (lostK.length) r.lostKind = Object.fromEntries(lostK);
   for (const j of Array.isArray(o.inj) ? o.inj : []) {
     if (!j || !str(j.bus)) continue;
@@ -138,6 +138,12 @@ export function normalizeHfSettings(raw) {
     r.filters.push({ bus: str(f.bus), name: str(f.name) || '', type, Qeff: pos(f.Qeff), p: pos(f.p), hn: pos(f.hn), q: pos(f.q), Ur: pos(f.Ur), on: f.on !== false });
   }
   return r;
+}
+
+/** Kullanıcı spektrumunu siler; onu kullanan yük türleri "bulunamadı" olarak işaretlenir (yükler sessizce doğrusal sayılmasın) */
+export function dropSpectrum(st, id) {
+  st.spectra = (st.spectra || []).filter((s) => s.id !== id);
+  for (const [k, v] of Object.entries(st.byKind || {})) if (v === id) { delete st.byKind[k]; (st.lostKind ||= {})[k] = id; }
 }
 
 /** Spektrum çözümleme: yerleşik / kullanıcı / dış kaynak (getHarmonics profili) → {pct, ang, name} | null */
