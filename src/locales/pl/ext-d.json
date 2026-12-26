@@ -248,7 +248,7 @@
   "{label} yerleştirildi": "Wstawiono {label}",
   "{label}: iptal edildi": "{label}: anulowano",
   "{label}: pafta sekmesindesiniz — betik / LISP satırlarının çizdiği nesneler model alanına eklenir (paftada Ctrl+Z bunları geri almaz)": "{label}: jesteś na karcie arkusza — obiekty rysowane przez skrypt / wiersze LISP są dodawane do obszaru modelu (Ctrl+Z na arkuszu ich nie cofa)",
-  "{layer} (Sembol sekmesindeki \"Oto. katman\" ayarı)": "{layer} (ustawienie „Warstwa automatyczna” na karcie Symbol)",
+  "{layer} (Sembol sekmesindeki \"Oto. katman\" ayarı)": "{layer} (ustawienie „Autom. warstwa” na karcie Symbol)",
   "{matched} satır eşlendi{v} · {n} kanalda fark · {summary}": "dopasowano wiersze: {matched}{v} · różnice na kanałach: {n} · {summary}",
   "{modules} modül · {tables} masa · {rows} sıra{v}": "moduły: {modules} · stoły: {tables} · rzędy: {rows}{v}",
   "{modules} modül, {tables} masa, {rows} sıra{v}": "moduły: {modules}, stoły: {tables}, rzędy: {rows}{v}",

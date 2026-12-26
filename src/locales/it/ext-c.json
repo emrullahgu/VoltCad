@@ -50,7 +50,7 @@
   "Ağ kurulamadı": "Impossibile costruire la rete",
   "Ağ kurulamadı: {message}": "Impossibile costruire la rete: {message}",
   "Ağ dışa aktarımı (AGEXPORT)": "Esportazione rete (AGEXPORT)",
-  "Yük akışının çözdüğü ağın aynısı (seçilen işletme modu, YUKAKISI kablo sıcaklığı ve yük modelleri) dış araçlarla doğrulama için yazılır. Pano eşzamanlılık katsayıları (ks) yazılmaz: yükler anma değerleriyle gider ve gömülü sonuçlar aynı ağın ks'siz çözümüdür. OpenDSS 4 iletkenli dengesiz, MATPOWER pozitif bileşen (dengeli) eşdeğeridir.": "Viene scritta esattamente la rete risolta dal flusso di potenza (modalità di esercizio selezionata, temperatura cavi e modelli di carico YUKAKISI) per la verifica con strumenti esterni. I fattori di utilizzazione dei quadri (ks) non vengono scritti: i carichi sono esportati ai valori nominali e i risultati incorporati sono la soluzione della stessa rete senza ks. OpenDSS è il modello squilibrato a 4 fili, MATPOWER l'equivalente alla sequenza diretta (equilibrato).",
+  "Yük akışının çözdüğü ağın aynısı (seçilen işletme modu, YUKAKISI kablo sıcaklığı ve yük modelleri) dış araçlarla doğrulama için yazılır. Pano eşzamanlılık katsayıları (ks) yazılmaz: yükler anma değerleriyle gider ve gömülü sonuçlar aynı ağın ks'siz çözümüdür. OpenDSS 4 iletkenli dengesiz, MATPOWER pozitif bileşen (dengeli) eşdeğeridir.": "Viene scritta esattamente la rete risolta dal flusso di potenza (modalità di esercizio selezionata, temperatura cavi e modelli di carico YUKAKISI) per la verifica con strumenti esterni. I fattori di contemporaneità dei quadri (ks) non vengono scritti: i carichi sono esportati ai valori nominali e i risultati incorporati sono la soluzione della stessa rete senza ks. OpenDSS è il modello squilibrato a 4 fili, MATPOWER l'equivalente alla sequenza diretta (equilibrato).",
   "Biçim": "Formato",
   "İşletme modu": "Modalità di esercizio",
   " VoltCAD sonuçlarını göm (doğrulama koşumu karşılaştırır)": " Incorpora i risultati VoltCAD (l'esecuzione di verifica li confronta)",
@@ -305,7 +305,7 @@
   " — RDF ve trafo eşzamanlılık katsayısı uygulanmaz": " — RDF e fattore di contemporaneità del trasformatore non applicati",
   " — RDF uygulanmaz": " — RDF non applicato",
   "Yük akışı hesaplanamadı": "Impossibile calcolare il flusso di potenza",
-  "Yük akışı geri/ileri süpürme ile faz bazında (L1, L2, L3, N) karmaşık olarak çözülür. Pano eşzamanlılık katsayısı ks, PANO ile aynı kabulle baranın giriş dalına uygulanır (devreler tam yükte). 3F yükler üçgen eşdeğeriyle (nötr akımı çekmez), 1F yükler faz-nötr bağlanır. Kablo direnci R(θ) = R20·[1 + α(θ − 20)] (R20: IEC 60228 ya da katalog), reaktans katalogdan ya da pano x alanından alınır; karşılıklı endüktans ve PE/toprak dönüş yolu ihmal edilir. Trafo ve şebeke empedansı c = 1 ile (K düzeltmesiz) alınır; jeneratör ve eviriciler uç gerilimi ayarlı ideal kaynaktır. \"ΔU yaklaşık\" aynı akım, R ve X ile GERILIMDUSUMU biçimindeki doğrusal formüldür; \"Σ%e PANO\" pano cetvelindeki (k = 56, ks dahil) değerdir. Sonuçlar tasarım kontrolüdür; ölçüm ve üretici verisi esastır.": "Il flusso di potenza è risolto per fase (L1, L2, L3, N) in forma complessa mediante backward/forward sweep. Il fattore di utilizzazione del quadro ks è applicato al ramo di arrivo della sbarra con la stessa ipotesi di PANO (circuiti a pieno carico). I carichi trifase sono collegati tramite il loro equivalente a triangolo (non assorbono corrente di neutro), quelli monofase tra fase e neutro. Resistenza del cavo R(θ) = R20·[1 + α(θ − 20)] (R20: IEC 60228 o catalogo), reattanza dal catalogo o dal campo x del quadro; mutua induttanza e percorso di ritorno PE/terra sono trascurati. Le impedenze di trasformatore e rete sono considerate con c = 1 (senza correzione K); gruppi elettrogeni e inverter sono sorgenti ideali con tensione ai morsetti regolata. \"ΔU approx.\" è la formula lineare in stile GERILIMDUSUMU con stessa corrente, R e X; \"Σ%e PANO\" è il valore dallo schema quadro (k = 56, ks incluso). I risultati sono una verifica di progetto; prevalgono misure e dati del produttore.",
+  "Yük akışı geri/ileri süpürme ile faz bazında (L1, L2, L3, N) karmaşık olarak çözülür. Pano eşzamanlılık katsayısı ks, PANO ile aynı kabulle baranın giriş dalına uygulanır (devreler tam yükte). 3F yükler üçgen eşdeğeriyle (nötr akımı çekmez), 1F yükler faz-nötr bağlanır. Kablo direnci R(θ) = R20·[1 + α(θ − 20)] (R20: IEC 60228 ya da katalog), reaktans katalogdan ya da pano x alanından alınır; karşılıklı endüktans ve PE/toprak dönüş yolu ihmal edilir. Trafo ve şebeke empedansı c = 1 ile (K düzeltmesiz) alınır; jeneratör ve eviriciler uç gerilimi ayarlı ideal kaynaktır. \"ΔU yaklaşık\" aynı akım, R ve X ile GERILIMDUSUMU biçimindeki doğrusal formüldür; \"Σ%e PANO\" pano cetvelindeki (k = 56, ks dahil) değerdir. Sonuçlar tasarım kontrolüdür; ölçüm ve üretici verisi esastır.": "Il flusso di potenza è risolto per fase (L1, L2, L3, N) in forma complessa mediante backward/forward sweep. Il fattore di contemporaneità del quadro ks è applicato al ramo di arrivo della sbarra con la stessa ipotesi di PANO (circuiti a pieno carico). I carichi trifase sono collegati tramite il loro equivalente a triangolo (non assorbono corrente di neutro), quelli monofase tra fase e neutro. Resistenza del cavo R(θ) = R20·[1 + α(θ − 20)] (R20: IEC 60228 o catalogo), reattanza dal catalogo o dal campo x del quadro; mutua induttanza e percorso di ritorno PE/terra sono trascurati. Le impedenze di trasformatore e rete sono considerate con c = 1 (senza correzione K); gruppi elettrogeni e inverter sono sorgenti ideali con tensione ai morsetti regolata. \"ΔU approx.\" è la formula lineare in stile GERILIMDUSUMU con stessa corrente, R e X; \"Σ%e PANO\" è il valore dalla tabella del quadro (k = 56, ks incluso). I risultati sono una verifica di progetto; prevalgono misure e dati del produttore.",
   "Etkin mod ({mode})": "Modalità attiva ({mode})",
   "Modlar ISLETMEMODU ile tanımlanır": "Le modalità si definiscono con ISLETMEMODU",
   "İletken sıcaklığı θ [°C]": "Temperatura del conduttore θ [°C]",
@@ -321,7 +321,7 @@
   "Trafo kademesi [%]": "Presa del trasformatore [%]",
   "+: AG boşta gerilimi yükselir": "+: aumenta la tensione a vuoto BT",
   "Bara gerilim bandı [%]": "Banda di tensione della sbarra [%]",
-  "Pano eşzamanlılık katsayısını (ks) bara girişine uygula": "Applica il fattore di utilizzazione del quadro (ks) all'arrivo della sbarra",
+  "Pano eşzamanlılık katsayısını (ks) bara girişine uygula": "Applica il fattore di contemporaneità del quadro (ks) all'arrivo della sbarra",
   "KAYIPRAPOR akımlarını yük akışından al": "Prendi le correnti KAYIPRAPOR dal flusso di potenza",
   "Elektrik hesap raporuna ekle": "Aggiungi alla relazione di calcolo elettrica",
   "Otomatik (hedef cos φ)": "Automatico (cos φ obiettivo)",
@@ -490,7 +490,7 @@
   "Hızlanma zaman serisi (DINAMIKKALKIS)": "Serie temporale di accelerazione (DINAMIKKALKIS)",
   "Dinamik kalkış": "Avviamento dinamico",
   "Jeneratör": "Gruppo elettrogeno",
-  "Motorlar (pano cetveli satırı)": "Motori (riga dello schema quadro)",
+  "Motorlar (pano cetveli satırı)": "Motori (riga della tabella del quadro)",
   "Motor devresi yok (devre türü \"Motor\").": "Nessun circuito motore (tipo circuito \"Motore\").",
   "Sıralı kalkış": "Avviamento sequenziale",
   "Sıralı kalkış senaryosunu hesapla": "Calcola lo scenario di avviamento sequenziale",
@@ -552,8 +552,8 @@
   " — pafta: {sheets}": " — tavola: {sheets}",
   "Devrenin nesnelerini seç": "Seleziona gli oggetti del circuito",
   "çizim ΣGUC": "ΣGUC del disegno",
-  "cetvel P": "P dello schema",
-  "cetvelde yok": "non nello schema",
+  "cetvel P": "P della tabella",
+  "cetvelde yok": "non nella tabella",
   "Etki analizi — {label}": "Analisi d'impatto — {label}",
   "Besleme yolu: {ph}": "Percorso di alimentazione: {ph}",
   "Kaynağa bağlı değil: {ph}": "Non collegato a una sorgente: {ph}",
@@ -568,7 +568,7 @@
   "Pafta": "Tavola",
   "Etkilenen devreler": "Circuiti interessati",
   "Etkilenen devre yok.": "Nessun circuito interessato.",
-  "kW: bağlı (kurulu) güç; devrenin çizimde sembolü varsa ΣGUC × adet, yoksa pano cetvelindeki P. Eşzamanlılık uygulanmaz. Turuncu: enerjisi kesilecek nesneler, mavi: seçilen eleman. Çizim değişmez.": "kW: potenza collegata (installata); ΣGUC × quantità se il circuito ha simboli nel disegno, altrimenti P dallo schema quadro. Nessun fattore di contemporaneità applicato. Arancione: oggetti da disalimentare, blu: elemento selezionato. Il disegno non viene modificato.",
+  "kW: bağlı (kurulu) güç; devrenin çizimde sembolü varsa ΣGUC × adet, yoksa pano cetvelindeki P. Eşzamanlılık uygulanmaz. Turuncu: enerjisi kesilecek nesneler, mavi: seçilen eleman. Çizim değişmez.": "kW: potenza collegata (installata); ΣGUC × quantità se il circuito ha simboli nel disegno, altrimenti P dalla tabella del quadro. Nessun fattore di contemporaneità applicato. Arancione: oggetti da disalimentare, blu: elemento selezionato. Il disegno non viene modificato.",
   "Simülasyonda bu şalteri aç / kapat (yalnız kaplama)": "Apri / chiudi questo interruttore nella simulazione (solo sovrapposizione)",
   "{node} {state} (simülasyon)": "{node} {state} (simulazione)",
   "açıldı": "aperto",
@@ -580,14 +580,14 @@
   "Şalter listesi": "Elenco interruttori",
   "Vurguyu kaldır": "Cancella evidenziazione",
   "kapalı · enerjili": "chiuso · alimentato",
-  " (cetvelde yok)": " (non nello schema)",
+  " (cetvelde yok)": " (non nella tabella)",
   "Etki": "Impatto",
   "Şalter ağacı — etki ve \"şalteri aç\" simülasyonu": "Albero interruttori — impatto e simulazione \"apri interruttore\"",
   "Açık şalter: {n} — enerjisiz kalan: {loads} yük sembolü, {circuits} devre, {kW}{sheets}. Çizimde kırmızı kesikli gösterilir; çizim değişmez.": "Interruttori aperti: {n} — non alimentati: {loads} simboli di carico, {circuits} circuiti, {kW}{sheets}. Mostrati tratteggiati in rosso nel disegno; il disegno non viene modificato.",
   " (pafta: {sheets})": " (tavola: {sheets})",
   "Tüm şalterler kapalı. \"Aç\" ile bir şalteri simülasyonda açın; enerjisiz kalan yükler çizimde kırmızı gösterilir.": "Tutti gli interruttori sono chiusi. Usare \"Apri\" per aprire un interruttore nella simulazione; i carichi non alimentati sono mostrati in rosso nel disegno.",
   "Bağlı yük kW": "kW carico collegato",
-  "Bağlı yük: şalterin altındaki devrelerin kurulu gücü (çizim ΣGUC, sembolü olmayan devrede cetvel P); eşzamanlılık uygulanmaz. Enerjisiz: kaynaktan kapalı şalterler üzerinden erişilemeyen elemanlar (pandapower unsupplied_buses yöntemi).": "Carico collegato: potenza installata dei circuiti a valle dell'interruttore (ΣGUC del disegno, o P dello schema per circuiti senza simboli); nessun fattore di contemporaneità applicato. Non alimentati: elementi non raggiungibili dalla sorgente attraverso interruttori chiusi (metodo unsupplied_buses di pandapower).",
+  "Bağlı yük: şalterin altındaki devrelerin kurulu gücü (çizim ΣGUC, sembolü olmayan devrede cetvel P); eşzamanlılık uygulanmaz. Enerjisiz: kaynaktan kapalı şalterler üzerinden erişilemeyen elemanlar (pandapower unsupplied_buses yöntemi).": "Carico collegato: potenza installata dei circuiti a valle dell'interruttore (ΣGUC del disegno, o P della tabella per circuiti senza simboli); nessun fattore di contemporaneità applicato. Non alimentati: elementi non raggiungibili dalla sorgente attraverso interruttori chiusi (metodo unsupplied_buses di pandapower).",
   "Şalteri aç simülasyonu — enerjisiz kalanlar": "Simulazione apertura interruttore — elementi non alimentati",
   "Simülasyon CSV": "CSV simulazione",
   "enerjisiz kalanlar": "elementi non alimentati",
@@ -1217,7 +1217,7 @@
   "Miktar": "Quantità",
   "Birim": "Unità",
   "Not": "Nota",
-  "Bu satırlar genel \"Metraj / keşif özeti\" penceresinde de yer alır.": "Queste righe compaiono anche nella finestra generale \"Computo metrico / riepilogo stima\".",
+  "Bu satırlar genel \"Metraj / keşif özeti\" penceresinde de yer alır.": "Queste righe compaiono anche nella finestra generale \"Riepilogo computo / distinta materiali\".",
   "Yıldırımdan korunma (IEC 62305-3)": "Protezione contro i fulmini (IEC 62305-3)",
   "p ≤ h UYGUN": "p ≤ h CONFORME",
   "p > h UYGUN DEĞİL": "p > h NON CONFORME",
@@ -1880,8 +1880,8 @@
     "other": "{n} apparecchi · MF {MF} · {mode}"
   },
   "doğrudan + dolaylı bileşen (radyozite; {n} yüzey)": {
-    "one": "componente diretta + indiretta (radiosity; {n} superficie)",
-    "other": "componente diretta + indiretta (radiosity; {n} superfici)"
+    "one": "componente diretta + indiretta (radiosità; {n} superficie)",
+    "other": "componente diretta + indiretta (radiosità; {n} superfici)"
   },
   "{n} nesne {LAYER} katmanına yazıldı; sonuçlar rapora kaydedildi": {
     "one": "{n} oggetto scritto nel layer {LAYER}; risultati salvati nel report",
@@ -1896,8 +1896,8 @@
     "other": " (potenza di {n} apparecchi sconosciuta)"
   },
   "{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown} — pano cetvelini çizimden güncelleyin": {
-    "one": "Attributo GUC di {n} apparecchio aggiornato con la potenza dell'apparecchio{unknown} — aggiornare lo schema quadro dal disegno",
-    "other": "Attributo GUC di {n} apparecchi aggiornato con la potenza degli apparecchi{unknown} — aggiornare lo schema quadro dal disegno"
+    "one": "Attributo GUC di {n} apparecchio aggiornato con la potenza dell'apparecchio{unknown} — aggiornare la tabella del quadro dal disegno",
+    "other": "Attributo GUC di {n} apparecchi aggiornato con la potenza degli apparecchi{unknown} — aggiornare la tabella del quadro dal disegno"
   },
   "; {n} armatürün gücü bilinmiyor": {
     "one": "; potenza di {n} apparecchio sconosciuta",

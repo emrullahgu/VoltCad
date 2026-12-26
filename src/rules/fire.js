@@ -19,7 +19,7 @@ import { findingId, registerPack, getPack } from '../rules.js';
 import { voltageDrop, K } from '../calc.js';
 import { ALPHA20 } from '../losses.js';
 import { dropSegment } from '../net/busway.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, localeNum } from '../i18n.js';
 
 export const FIRE_KEY = 'fire';
 
@@ -45,7 +45,7 @@ export const SAFETY_NONE = ['yok', 'none', '-'];
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+String(v).replace(',', '.')) ? d : +String(v).replace(',', '.'));
 const pos = (v, d = null) => { const x = num(v, null); return x != null && x > 0 ? x : d; };
-const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 /** Türkçe katlama: küçük harf + ı/ş/ğ/ü/ö/ç → i/s/g/u/o/c */
 export const fold = (s) => String(s ?? '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/â/g, 'a').replace(/î/g, 'i');
 

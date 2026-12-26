@@ -7,9 +7,10 @@
 
 /**
  * @param {{win, dialog, t: Function, onLost: () => void, reload: () => void, close: () => void}} o
+ *   quiet: yalnız onLost çağrılır; soruları çağıran sorar (electron/main.cjs rendererGone, electron/hang.cjs)
  *   onLost: çizim artık açık değil (kilitler, izleme, "kaydedilmedi" durumu, .sv$ sahipliği)
  */
-function guardWindow({ win, dialog, t, onLost, reload, close }) {
+function guardWindow({ win, dialog, t, onLost, reload, close, quiet = false }) {
   let asking = null, forced = false;
   win.webContents.on('render-process-gone', async (_e, d) => {
     const reason = (d && d.reason) || '';
@@ -17,7 +18,7 @@ function guardWindow({ win, dialog, t, onLost, reload, close }) {
     console.error('Çizim penceresi kapandı', reason, d && d.exitCode);
     if (asking) asking.abort();
     onLost();
-    if (win.isDestroyed()) return;
+    if (quiet || win.isDestroyed()) return;
     if (forced) { forced = false; reload(); return; }
     const r = await dialog.showMessageBox(win, {
       type: 'error', buttons: [t('Yeniden aç'), t('Kapat')], defaultId: 0, cancelId: 1, noLink: true, title: 'VoltCad 2026',
@@ -27,6 +28,7 @@ function guardWindow({ win, dialog, t, onLost, reload, close }) {
     if (win.isDestroyed()) return;
     if (r.response === 0) reload(); else close();
   });
+  if (quiet) return;
   win.on('unresponsive', async () => {
     if (asking || win.isDestroyed()) return;
     const mine = asking = new AbortController();

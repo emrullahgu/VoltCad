@@ -2562,7 +2562,7 @@
   "TESISATDENETIM atanmamış sembolleri ve cetvelle uyuşmayan devreleri listeler.": "TESISATDENETIM은 미할당 기호와 회로표와 일치하지 않는 회로를 나열합니다.",
   "Pano cetveli ve tek hat şeması": "분전반 회로표 및 단선결선도",
   "PANO yazın, panonun ve devrelerin verisini girin. Uygun olmayan değerler satırında gösterilir.": "PANO를 입력하고 분전반 및 회로 데이터를 입력하십시오. 기준에 맞지 않는 값은 해당 행에 표시됩니다.",
-  "\"Tek hat + cetveli çizime yerleştir\" düğmesine basın ve çizimde yerini gösterin.": "\"단선결선도 + 회로표를 도면에 배치\" 버튼을 누르고 도면에서 위치를 지정하십시오.",
+  "\"Tek hat + cetveli çizime yerleştir\" düğmesine basın ve çizimde yerini gösterin.": "\"단선결선도 + 결선표를 도면에 배치\" 버튼을 누르고 도면에서 위치를 지정하십시오.",
   "Gerilim düşümü ve kablo kesiti": "전압강하 및 케이블 단면적",
   "Kablo güzergâhını (çizgi ya da polyline) seçin ve GERILIMDUSUMU yazın.": "케이블 경로 (선 또는 폴리선)를 선택하고 VOLTAGEDROP를 입력하십시오.",
   "\"Seçimden al\" uzunluğu doldurur. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"선택 항목에서 가져오기\"를 누르면 길이가 자동으로 입력됩니다. 전력과 전압을 입력하면 전압강하와 적합한 최소 단면적이 표시됩니다.",

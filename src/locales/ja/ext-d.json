@@ -1472,7 +1472,7 @@
   "Ön tasarım: sıra adımı sonsuz uzun sıralar ve düz, aynı kotta zemin varsayımıyla 2B profil geometrisinden (kış gündönümü, seçilen saatler) hesaplanır; eğimli arazi, engel gölgesi (3B yakın gölge) ve yıllık gölge kaybı bu hesabın dışındadır. Kenar payı, yangın/bakım geçitleri ve itfaiye erişimi yerel yönetmelik ve idarenin şartına göre proje girdisidir; VoltCAD bir değer dayatmaz. Kablo boyları dik açılı güzergâh tahminidir; kesit ve gerilim düşümü DC kablo hesabında yapılır. Örnek modül ölçüleri kurgusaldır.": "基本設計: 列ピッチは、無限に長い列と平坦で高さの一定な地盤を仮定し、2Dプロファイル形状（冬至、選択した時刻）から計算されます。傾斜地、障害物による影（3D近接影）、年間の影損失はこの計算の対象外です。端部の後退距離、防火／保守用通路、消防のアクセスは、地域の規則および所轄官庁の要件に基づくプロジェクト入力です。VoltCADが値を強制することはありません。ケーブル長は直角ルートによる推定値です。導体断面積と電圧降下はDCケーブル計算で扱います。サンプル モジュールの寸法は架空のものです。",
   "Önce armatürleri seçip FOTOMETRİ komutunu çalıştırın": "先に照明器具を選択してから、PHOTOMETRYコマンドを実行してください",
   "Önce bir çizim açın": "先に図面を開いてください",
-  "Önce bir çizim açın ya da \"Boş çizim\" oluşturun": "先に図面を開くか、「空白の図面」を作成してください",
+  "Önce bir çizim açın ya da \"Boş çizim\" oluşturun": "先に図面を開くか、「新規図面」を作成してください",
   "Önce en az bir armatür tipi (fotometri dosyası .ldt / .ies) yükleyin": "先に照明器具タイプ（測光ファイル .ldt / .ies）を1つ以上読み込んでください",
   "Önce ölçülecek nesneleri seçin": "先に計測するオブジェクトを選択してください",
   "Önce sözleşme keşfini dondurun (HAKEDISKESIF) ya da elle kalem ekleyin": "先に契約数量内訳書を凍結する（HAKEDISKESIF）か、項目を手動で追加してください",

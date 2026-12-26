@@ -26,9 +26,11 @@ import { computeProject, KINDS } from '../panel.js';
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { sharedSolver } from '../net/solver.js';
 import { calcInputChanged } from './findings.js';
+import * as CAT from './catalog.js';
 import { t, tn, tc, tOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
+import { releaseOnLoad, studyStamp } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'harmflow';
@@ -64,8 +66,9 @@ let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 300); };
 
 // ---------------- hesap (önbellekli) ----------------
-let memo = { key: null, val: null };
-registerDocState({ key: 'harmflowMemo', restore: () => { memo = { key: null, val: null }; } }); // Ü5.9: önbellek başka çizimin sonucunu vermesin
+const MEMO_MAX = 2; // frekans taramalı ve taramasız sonuç birbirini silmesin
+const memo = new Map(); // girdi anahtarı → {S, M, res}
+registerDocState({ key: 'harmflowMemo', restore: () => { memo.clear(); } }); // Ü5.9: önbellek başka çizimin sonucunu vermesin
 /** HARMONIK (tek PCC) profilleri: anahtarı ağ yük kimliğine eşit olanlar 'ext' spektrumu olur */
 function extProfiles() {
   const m = new Map();
@@ -85,9 +88,12 @@ export function computeHarmFlow(ctx = {}) {
   const mdoc = ctx.doc !== undefined ? ctx.doc : H?.modelDoc || H?.doc || null;
   const st = normalizeHfSettings(ctx.settings ? { ...hfRead(), ...ctx.settings } : hfRead());
   const mode = ctx.mode ?? st.mode;
-  let key = null;
-  try { key = JSON.stringify([list, source, mdoc?.net ?? null, st, mode, mdoc?.items?.size ?? 0, P.ext?.loadflow ?? null, P.ext?.demand ?? null, ctx.scan ?? null]); } catch { key = null; }
-  if (key && memo.key === key && memo.val) return memo.val;
+  // sonuç saklanırken yeniden kurulur: hesap, projenin kataloğunu depoya ilk kez yükleyebilir
+  const keyOf = () => { try { return JSON.stringify([list, source, mdoc?.net ?? null, st, mode, mdoc?.items?.size ?? 0, P.ext?.loadflow ?? null, P.ext?.demand ?? null, P.ext?.harmonics ?? null, studyStamp(mdoc, P, CAT.S.store.version)]); } catch { return null; } };
+  const base = keyOf();
+  const key = base && `${base}|${ctx.scan ?? null}`, full = base && `${base}|null`; // tarama yalnız S.scan / S.risks ekler: tarama istemeyen çağrı hazır tam sonucu kullanır
+  if (key && memo.has(key)) return memo.get(key);
+  if (key && ctx.scan === false && memo.has(full)) return memo.get(full);
   busy = true;
   try {
     const project = { list, source };
@@ -101,11 +107,12 @@ export function computeHarmFlow(ctx = {}) {
     if (st.useLf || st.useLfComp) { try { lf = computeLoadFlow({ list, source, mode })?.L || null; } catch { lf = null; } }
     const S = runHarmonicStudy({ M, mode, settings: st, lfSettings: lfs, lookup: cableLookup, panelRes: res, lf: lf || false, profiles: extProfiles(), scan: ctx.scan });
     const val = { S, M, res };
-    if (key) memo = { key, val };
+    if (key) { while (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value); memo.set(`${keyOf()}|${ctx.scan ?? null}`, val); }
     return val;
   } finally { busy = false; }
 }
-registerCommitHook(() => { memo = { key: null, val: null }; });
+registerCommitHook(() => { memo.clear(); });
+releaseOnLoad({ key: KEY, panel: () => panelEl, clear: () => memo.clear(), render: (el) => render(el) });
 // kural paketi (KURALDENETIM / MESAJLAR) sekmeyle aynı girdiler ve önbellekle hesaplar: kablo kataloğu (cableLookup),
 // HARMONIK 'ext' spektrumları, YUKAKISI sonucu (computeLoadFlow); bağlamlar arasında tek hesap (memo)
 setHarmflowStudyProvider((o) => computeHarmFlow({ project: o.project, list: o.list, source: o.source, doc: o.doc, settings: o.settings })?.S || null);
@@ -259,7 +266,7 @@ export function render(el) {
 
   const kids = [
     h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px;flex-wrap:wrap' },
-      btn(t('Yeniden hesapla'), () => { memo = { key: null, val: null }; render(el); }, true),
+      btn(t('Yeniden hesapla'), () => { memo.clear(); render(el); }, true),
       btn(t('Frekans taraması (tüm baralar)'), () => runScan(el)),
       btn('CSV', () => exportCsv().catch((e) => H.toast(e.message, true))),
       btn(t('Varsayılanlar'), () => { const keep = { spectra: st.spectra, loads: st.loads, byKind: st.byKind, inj: st.inj, filters: st.filters }; Object.assign(st, normalizeHfSettings({ ...HF_DEFAULTS, ...keep })); rerender(); })),

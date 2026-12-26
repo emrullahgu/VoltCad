@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
 import { makeAttdef } from '../src/block/core.js';
 import { needsEditorCommand } from '../src/cmdline/scriptroute.js';
+import { SYSVARS } from '../src/sysvars.js';
+import '../src/ext/cmdparity4.js'; // FILLMODE
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, `${a} ≈ ${b}`);
 const run = async (s) => { const c = cizim(); await c.script(s); return c; };
@@ -67,4 +69,13 @@ test('ZOOM betikte / LISP içinde seçenekleriyle çalışır (nX, Merkez, köş
   await c.lsp('(command "_.ZOOM" (list 0 0) (list 50 50))'); assert.deepEqual(v(c), [12, 25, 25]);
   const p = cizim(); await p.script('RECTANG 0,0 100,50\n-LAYOUT N PL1\n-LAYOUT S PL1\nMSPACE\nZOOM 1/50XP\nPSPACE\n');
   const vp = p.doc.layouts[0].viewports[0]; assert.ok(Math.abs(vp.viewHeight / vp.height - 50) < 1e-9);
+});
+
+test('betikte FILL, yazılan komut gibi FILLMODE değerini değiştirir', async () => {
+  const c = cizim();
+  for (const [s, v] of [['FILL OFF\n', 0], ['_.FILL _ON\n', 1], ['FILL 0\n', 0], ['FILL \nLINE 0,0 1,1 \n', 0]]) { // Enter geçerli değeri korur
+    await c.script(s);
+    assert.equal(SYSVARS.get('FILLMODE'), v, s);
+  }
+  SYSVARS.set('FILLMODE', 1);
 });

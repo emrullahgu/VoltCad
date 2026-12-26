@@ -9,7 +9,7 @@ Araştırma dayanağı: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "plcp
 ## Komutlar
 | Komut | İş |
 |---|---|
-| `PLCPAGES`, `PLCSAYFA`, `PLCKARTSAYFA` | Kart / kanal şema sayfalarını üretir ya da yeniden üretir. Pencerede kartlar, sayfa başına kanal (4–32, varsayılan 16), pafta öneki / ilk sayfa no, açıklama ve G/Ç türü başına kanal makrosu (yerleşik ya da `.vmac` kütüphanesinden) seçilir. "Elle değiştirilmiş sayfaları da yenile" isteğe bağlıdır |
+| `PLCPAGES`, `PLCSAYFA`, `PLCKARTSAYFA` | Kart / kanal şema sayfalarını üretir ya da yeniden üretir. Pencerede kartlar, sayfa başına kanal (4–32, varsayılan 16), pafta öneki / ilk sayfa no, açıklama ve G/Ç türü başına kanal makrosu (yerleşik ya da `.vmac` kütüphanesinden) seçilir. "Elle değiştirilmiş (kilitsiz) sayfaları da yenile" isteğe bağlıdır |
 | `PLCPAGELOCK`, `PLCSAYFAKILIT` | Etkin PLC sayfasını kilitler / kilidini açar (kilitli sayfa yeniden üretimde, "yenile" seçiliyken de korunur) |
 | `PLCRECONCILE`, `PLCGERIOKU`, `PLCGERİOKU` | Düzenlenmiş atama listesini (XLSX ya da CSV) okur, satırları **UID** ile modele eşler, farkları tabloda gösterir (satır, kanal, adres, işlem, alan, modeldeki / tablodaki değer); **Uygula** ile model ve üretilmiş sayfa metinleri tek geri alma adımıyla güncellenir |
 | `PLCALARM`, `ALARMLISTE`, `PLCALARMLIST` | Kural tablosundan alarm listesi; öncelik dağılımı, kuralsız etiketler, uyarılar; XLSX / CSV kaydı; kural tablosu (JSON) düzenlenip projeye kaydedilebilir |

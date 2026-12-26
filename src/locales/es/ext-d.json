@@ -1876,7 +1876,7 @@
   "Sola taşı": "Mover a la izquierda",
   "Son açılışta arka plan geometrisi kullanılmadı (GEOMWORKER=0, küçük/yerel dosya ya da arka plan yanıtı yok).": "La geometría del proceso de trabajo no se usó en la última apertura (GEOMWORKER=0, archivo pequeño/local o sin respuesta del proceso de trabajo).",
   "Son dönemi siler": "Elimina el último periodo",
-  "Son metraj farkı projede saklanır ve XLSX / PDF çıktısına \"Metraj farkı\" olarak eklenir.": "La última diferencia de cantidades se almacena en el proyecto y se añade a la salida XLSX / PDF como \"Diferencia de cantidades\".",
+  "Son metraj farkı projede saklanır ve XLSX / PDF çıktısına \"Metraj farkı\" olarak eklenir.": "La última diferencia de cantidades se almacena en el proyecto y se añade a la salida XLSX / PDF como \"Diferencia de mediciones\".",
   "Son öteleme geri alındı": "Último desfase deshecho",
   "Sonra kWh": "kWh después",
   "sonraki nesne": "objeto siguiente",

@@ -192,7 +192,7 @@
   "Seçileni temizle ({n})": "Limpar marcados ({n})",
   "PURGE: temizlenecek bir şey yok": "PURGE: nada para limpar",
   "PURGE: {b} blok, {l} katman, {lt} çizgi tipi, {s} yazı stili, {g} nesne temizlendi": "PURGE: {b} bloco(s), {l} camada(s), {lt} tipo(s) de linha, {s} estilo(s) de texto, {g} objeto(s) limpos",
-  "onarılır": "reparado",
+  "onarılır": "será reparado",
   "yalnız rapor": "somente relatório",
   "Çizim denetimi (AUDIT)": "Auditoria do desenho (AUDIT)",
   "{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.": "{name}: {n} problema(s), {f} reparável(is). O reparo é desfeito em uma etapa.",

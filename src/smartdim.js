@@ -192,6 +192,12 @@ export function ordAngle(e) {
   const r = e._pass?.rec, i = Array.isArray(r) ? r.findIndex(([c]) => c === 51) : -1;
   return i < 0 ? 0 : -r[i][1] * Math.PI / 180 || 0;
 }
+/** Koordinat ölçüsünün orijini: DOR'un Orijin seçeneğiyle verilen nokta; UCS ya da alan (model / pafta) değiştiyse UCS orijini */
+export function ordDatum(ed) {
+  const g = ed.app?.ordOrigin, o = ed.ucs?.o;
+  return g && g.doc === ed.doc && g.ucs === (ed.ucs || null) ? [g[0], g[1]] : o ? [o[0], o[1]] : [0, 0];
+}
+export const setOrdDatum = (ed, p) => { ed.app.ordOrigin = Object.assign([p[0], p[1]], { doc: ed.doc, ucs: ed.ucs || null }); };
 /** DOR kuralı: kılavuz yatay yönde baskınsa Y, düşey yönde baskınsa X koordinatı */
 export const ordinateAxis = (feature, leader, ang = 0) => { const [x, y] = rotV(sub(leader, feature), -ang); return Math.abs(x) >= Math.abs(y) ? 'Y' : 'X'; };
 

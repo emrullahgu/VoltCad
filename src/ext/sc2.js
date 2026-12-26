@@ -11,7 +11,7 @@ import { analyze } from '../net/opmodes.js';
 import { scAnalyze, scCsv, thetaText, normalizeSc, serializeSc, SC_DEFAULTS, TMIN_VALUES, VECTOR_GROUPS, SC_CLAUSE } from '../net/shortcircuit.js';
 import { VG_Z0 } from '../sc60909.js';
 import { SOURCE_KINDS } from '../net/model.js';
-import { t, tn, tOut, numLocale, getOutLang, tc } from '../i18n.js';
+import { t, tn, tOut, numLocale, localeNum, getOutLang, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 
 const KEY = 'sc2';
@@ -84,7 +84,7 @@ async function exportCsv() {
 }
 
 // ---------------- biçimleme ----------------
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 const kA = (v, d = 2) => (v == null ? '—' : nf(v / 1000, d));
 const noSrc = (inf, v, d = 2) => (inf && v == null ? t('kaynak verisi yok') : kA(v, d)); // S"kQ yok: en büyük akım hesaplanamaz
 // kaynak empedansı olmadan bulunan akımlar yalnız üst sınırdır (Bulgular sekmesiyle aynı yargı)

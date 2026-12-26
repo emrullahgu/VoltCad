@@ -24,9 +24,13 @@ import { nothingToCheck, emptyText } from '../verdict.js';
 const DEBOUNCE_MS = 600;
 
 /** Oturum durumu (bulgular, son çalıştırma) — palet bunu okur */
-export const R = { findings: [], counts: countFindings([]), errors: [], stats: null, at: null, ctx: null, everRun: false, running: false, listeners: new Set() };
+export const R = { findings: [], counts: countFindings([]), errors: [], stats: null, at: null, ctx: null, everRun: false, stale: false, running: false, listeners: new Set() };
 /** Bulgular değişince çağrılacak işlev (palet) → aboneliği kaldıran işlev */
 export function onFindings(fn) { R.listeners.add(fn); return () => R.listeners.delete(fn); }
+/** Çizim ya da proje girdisi denetimden sonra değişti: bulgular yeniden denetime dek işaretli gösterilir (denetim ertelenmiş ya da canlı kip kapalı olabilir) */
+function markStale() { if (!R.everRun || R.stale) return; R.stale = true; updateBadge(); emit(); }
+/** Eski bulguların yanına yazılan uyarı ('' : bulgular güncel) */
+export const staleText = () => (R.stale ? t('Çizim ya da proje bu denetimden sonra değişti; bulgular eski') : '');
 function emit() { for (const fn of [...R.listeners]) { try { fn(R); } catch (err) { console.warn('Mesaj paleti', err); } } }
 
 // ---------------- belge kapsamlı ayarlar (yok sayma, kapalı paket / kural, kullanıcı paketleri) ----------------
@@ -228,7 +232,7 @@ export function runCheck({ quiet = false } = {}) {
     const res = evaluate(ctx, evalOptions(H));
     R.findings = res.findings; R.counts = res.counts; R.errors = res.errors; R.stats = res.stats; R.ctx = ctx;
     R.empty = nothingToCheck(modelDoc(H), H.project?.() || null);
-    R.at = new Date(); R.everRun = true;
+    R.at = new Date(); R.everRun = true; R.stale = false;
   } catch (err) {
     console.error(err);
     R.errors = [{ pack: null, rule: null, message: String(err?.message || err) }];
@@ -246,10 +250,12 @@ const SEV_LABEL = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N
 const SEV_COUNT = { error: N_('{n} hata'), dimfail: N_('{n} boyut yetersiz'), warning: N_('{n} uyarı'), info: N_('{n} bilgi'), unchecked: N_('{n} denetlenmedi') };
 const sevLabel = (k) => (SEV_LABEL[k] ? t(SEV_LABEL[k]) : k || '');
 
-export function summaryText(c = R.counts) {
+export function summaryText(c = R.counts, { stale = true } = {}) {
   const parts = [];
   for (const k of ['error', 'dimfail', 'warning', 'info', 'unchecked']) if (c[k]) parts.push(tn(SEV_COUNT[k], c[k]));
-  return parts.length ? parts.join(', ') : R.empty ? emptyText() : t('açık bulgu yok');
+  if (R.everRun && !R.at) return t('Henüz denetlenmedi');
+  const s = parts.length ? parts.join(', ') : R.empty ? emptyText() : t('açık bulgu yok');
+  return stale && R.stale ? `${s} — ${staleText()}` : s;
 }
 
 /** Mesajlar sekmesi düğmesinde açık hata/uyarı sayısı */
@@ -258,7 +264,7 @@ function updateBadge() {
   const b = document.querySelector('.tab[data-tab="x-messages"]');
   if (!b) return;
   const n = (R.counts.error || 0) + (R.counts.dimfail || 0) + (R.counts.warning || 0);
-  b.textContent = n ? t('Mesajlar ({n})', { n }) : t('Mesajlar');
+  b.textContent = (n ? t('Mesajlar ({n})', { n }) : t('Mesajlar')) + (R.stale ? ' …' : '');
   b.title = summaryText();
 }
 
@@ -272,8 +278,11 @@ try { const v = globalThis.localStorage?.getItem('voltcad.rulelive'); if (v === 
 export const isLive = () => getSysvar('RULELIVE', 1) === 1;
 
 let timer = 0;
+/** Denetim ana iş parçacığını tutar: son denetim uzun sürdüyse art arda düzenlemenin arasına girmemesi için daha uzun ara beklenir (süresinin 4 katı, en çok 15 sn) */
+export const liveDelay = (last = R.stats?.ms) => (last > 300 ? Math.min(15000, Math.max(DEBOUNCE_MS, 4 * last)) : DEBOUNCE_MS);
 /** Gecikmeli yeniden denetim (canlı kip; yalnız denetim en az bir kez çalıştıysa) */
-export function schedule(ms = DEBOUNCE_MS) {
+export function schedule(ms = liveDelay()) {
+  markStale();
   if (!isLive() || !R.everRun) return false;
   clearTimeout(timer);
   timer = setTimeout(() => { timer = 0; try { runCheck({ quiet: true }); } catch (err) { console.warn('Canlı kural denetimi', err); } }, ms);
@@ -289,7 +298,7 @@ registerInit((H) => {
       if (k !== 'load') return;
       // yeni çizim: önceki bulgular "düzeldi" sayılmamalı
       cancelSchedule();
-      R.findings = []; R.counts = countFindings([]); R.ctx = null;
+      R.findings = []; R.counts = countFindings([]); R.ctx = null; R.at = null; R.stale = R.everRun;
       // .vcad yerel kancası ya da DXF XDATA bu yüklemede durumu kurmadıysa önceki çizimin ayarları temizlenir
       if (!info?.switch) { freshState(m).fresh = false; installUserPacks(m); }
       ignoreVer++;
@@ -345,7 +354,7 @@ const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') 
 /** Bulguları CSV olarak kaydeder (list verilmezse tümü) */
 export function exportCsv(list = null) {
   const H = getHost();
-  if (!R.everRun) runCheck();
+  if (!R.everRun || (R.stale && !list)) runCheck();
   const rows = list || R.findings;
   const text = findingsCsv(rows, { title: tOut('VoltCAD kural denetimi — {name}', { name: fileBase() }), date: new Date().toLocaleString(numLocale(getOutLang())) });
   H.saveBlob(`${fileBase()}-mesajlar.csv`, text, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);

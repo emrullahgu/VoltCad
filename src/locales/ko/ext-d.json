@@ -1876,7 +1876,7 @@
   "Sola taşı": "왼쪽으로 이동",
   "Son açılışta arka plan geometrisi kullanılmadı (GEOMWORKER=0, küçük/yerel dosya ya da arka plan yanıtı yok).": "마지막으로 열 때 워커 형상이 사용되지 않았습니다(GEOMWORKER=0, 작은/로컬 파일 또는 워커 응답 없음).",
   "Son dönemi siler": "마지막 기간을 삭제합니다",
-  "Son metraj farkı projede saklanır ve XLSX / PDF çıktısına \"Metraj farkı\" olarak eklenir.": "마지막 물량 차이는 프로젝트에 저장되며 XLSX / PDF 출력에 \"물량 차이\"로 추가됩니다.",
+  "Son metraj farkı projede saklanır ve XLSX / PDF çıktısına \"Metraj farkı\" olarak eklenir.": "마지막 물량 차이는 프로젝트에 저장되며 XLSX / PDF 출력에 \"수량 차이\"로 추가됩니다.",
   "Son öteleme geri alındı": "마지막 간격띄우기가 취소됨",
   "Sonra kWh": "이후 kWh",
   "sonraki nesne": "다음 객체",

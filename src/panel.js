@@ -16,7 +16,7 @@ import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCircuit } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
 import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ownDevText, recordNote } from './rules/panel-level.js';
-import { t, tOut, N_, numLocale, getOutLang, getLang, tcOut } from './i18n.js';
+import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { kindFromText, isSpareText } from './loadwords.js';
 
@@ -618,7 +618,7 @@ export function balancePhases(pn, base = {}) {
 const rowIb = (c) => (c.I == null ? null : Math.max(c.I, c.Imax || 0));
 /** Besleme %e / Σ%e yalnız hesaplanabildiyse; eksik boyda 0 yazılmaz ('—') */
 export const known = (res, v) => (res?.cumUnk ? null : v);
-const f = (v, d = 2) => (given(v) ? (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }) : '—');
+const f = (v, d = 2) => (given(v) ? localeNum(+v, numLocale(getOutLang()), d) : '—');
 
 const FIT_MIN = 0.5, WRAP_AT = 0.65; // en küçük genişlik çarpanı; bundan çok daralacak hücre yazısı iki satıra bölünür
 /** Yazı eni, güvenli tarafta (Arial / Helvetica harf enleri ÷ 0,716 em büyük harf yüksekliği; harf sınıfına göre üst değer) */
@@ -732,7 +732,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
 
 export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   // CSV sayısı: çıktı dilinin ondalığı, binliksiz (öbür dışa aktarımlarla aynı)
-  const f = (v, d = 2) => (given(v) ? (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }) : '—');
+  const f = (v, d = 2) => (given(v) ? localeNum(+v, numLocale(getOutLang()), d, false) : '—');
   const res = list ? computeProject(list, src).get(pn.name) : computePanel(pn);
   const head = [tOut('No'), tOut('Açıklama'), tOut('Tür'), tOut('Faz'), 'P (kW)', 'η', 'Pel (kW)', 'cos φ', 'I (A)', tOut('Koruma'), tOut('KAK'), tOut('Kablo'), tOut('Kesit (mm²)'), 'L (m)', '%e', tOut('%e sınırı'), "Iz' (A)", 'In ≤ Iz\'', 'Zs (Ω)', tOut('Otomatik kesme'), tOut('Σ%e kaynaktan'), tOut('Σ%e sınırı'), tOut('Sonuç'), tOut('Notlar')];
   // cetvel çizimle uyumsuzsa sağlanan koşul da denetlenmiş sayılmaz; yedek devrede sonuç yazılmaz
@@ -804,7 +804,7 @@ export function riserEntities(doc, list, at, h, src = null) {
 }
 
 // ---- Satır uygunsuzlukları (cetvel, rapor, tesisat denetimi ortak) ----
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '?' : localeNum(+v, numLocale(), d));
 /**
  * @returns {{kind:string, text:string, warn?:boolean, unk?:boolean}[]} warn: true olanlar uyarıdır (uygunsuzluk sayılmaz); unk: true olanlar denetlenemeyen koşuldur
  */

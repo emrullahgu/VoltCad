@@ -715,7 +715,7 @@
   "Pencere sil": "뷰포트 삭제",
   "Pencere silindi": "뷰포트 삭제됨",
   "Boyut: {width} × {height} (kâğıt birimi, mm)": "크기: {width} × {height}(용지 단위, mm)",
-  "Listede olmayan ölçek için \"Özel…\" seçip 1:75 ya da 2:1 yazın; listeyi SCALELISTEDIT ile düzenleyin.": "목록에 없는 축척은 \"사용자 정의…\"를 선택하고 1:75 또는 2:1을 입력하십시오. 목록은 SCALELISTEDIT로 편집합니다.",
+  "Listede olmayan ölçek için \"Özel…\" seçip 1:75 ya da 2:1 yazın; listeyi SCALELISTEDIT ile düzenleyin.": "목록에 없는 축척은 \"사용자 지정…\"을 선택하고 1:75 또는 2:1을 입력하십시오. 목록은 SCALELISTEDIT로 편집합니다.",
   "Model merkezi X": "모형 중심 X",
   "Model merkezi Y": "모형 중심 Y",
   "Merkezi model sınırlarına al": "모형 범위에 중심 맞추기",

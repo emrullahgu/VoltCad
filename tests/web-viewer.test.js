@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_DROPPED_ALLOWED, EXCLUDED_SAFE_HOOKS, VIEWER_FORBIDDEN_DIRS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
-  bundleViolations, viewerWebManifest, isExcludedPublic,
+  bundleViolations, viewerWebManifest, isExcludedPublic, dropCalcPacks, orphanWorkers,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
 import { safeHttpsUrl, safeDomain, safeSourceUrl, makeViewerConfig, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER, SOURCE_URL_PLACEHOLDER } from '../src/viewer/config.js';
@@ -210,6 +210,28 @@ test('vite.config.viewer.js eklentisi: glob dönüşümü, CSP + alan adı, pake
   // npm betiği
   const pkg = JSON.parse(rd('package.json'));
   assert.equal(pkg.scripts['build:viewer'], 'vite build --config vite.config.viewer.js');
+});
+
+test('hesap kuralı paketleri ve başvurulmayan işçi görüntüleyici çıktısına girmez', async () => {
+  const { viewerSource, noOrphanWorkers } = await import('../vite.config.viewer.js');
+  const src = rd('src/ext/findings.js');
+  const out = viewerSource(src, path.join(EXT_DIR, 'findings.js').replace(/\\/g, '/'));
+  assert.ok(src.includes('rules/calc.js') && !out.includes("from '../rules/calc.js'"));
+  assert.match(out, /CALC_PACK_IDS = registerCalcPacks\(\);/);
+  const m = await import('data:text/javascript,' + encodeURIComponent(out));
+  assert.deepEqual([m.CALC_PACK_IDS, m.CALC_PACKS], [[], []]);
+  assert.throws(() => dropCalcPacks('const x = 1;'), /bulunamadı/);
+  // paketleri çalıştıran her komut görüntüleyicide yasak: eksiklik hiçbir hükümde görünmez
+  for (const n of ['rulecheck', 'messages', 'ruleslive', 'rulepacks', 'ruleload', 'messagescsv', 'ruleignorereset']) assert.equal(classifyCommand(n), 'deny', n);
+  const bundle = {
+    'assets/main-A1.js': { type: 'chunk', code: 'new Worker(new URL("bvhworker-B2.js",import.meta.url))' },
+    'assets/bvhworker-B2.js': { type: 'asset', source: 'import("./worker-D4.js")' }, 'assets/worker-D4.js': { type: 'asset', source: 'self' },
+    'assets/radiosity.worker-C3.js': { type: 'asset', source: 'self // radiosity.worker-C3.js' },
+    'index.html': { type: 'asset', source: '<script src="./assets/main-A1.js">' },
+  };
+  assert.deepEqual(orphanWorkers(bundle), ['assets/radiosity.worker-C3.js']);
+  noOrphanWorkers().generateBundle.handler({}, bundle);
+  assert.deepEqual(Object.keys(bundle), ['assets/main-A1.js', 'assets/bvhworker-B2.js', 'assets/worker-D4.js', 'index.html']);
 });
 
 test('CSP dar: dış adres, yerel ağ, eval yok; meta sürümü yalnız meta-geçerli yönergeleri taşır', () => {

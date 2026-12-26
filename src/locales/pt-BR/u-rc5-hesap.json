@@ -23,7 +23,7 @@
   "Ik alt sınırı U0/Ze (devre başı)": "Limite inferior de Ik: U0/Ze (início do circuito)",
   "En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli": "Corrente máxima de curto-circuito desconhecida (apenas Ze informado): informe Ik3 ou os dados da fonte / transformador no quadro",
   "Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)": "O ajuste Ii do disjuntor em caixa moldada é menor que a corrente nominal: informe em A (não como múltiplo)",
-  "UYGUN (MCCB)": "OK (caixa moldada)",
+  "UYGUN (MCCB)": "CONFORME (caixa moldada)",
   "kaba değer": "valor aproximado",
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Ajuste de disparo instantâneo Ii (A) do disjuntor em caixa moldada (IEC 60947-2, acima de 125 A), tolerância de ±20%; vazio: adotado 10·In",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Tipo de proteção do alimentador: acima de 125 A é sempre um disjuntor em caixa moldada (IEC 60947-2)",

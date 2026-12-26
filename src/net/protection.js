@@ -18,7 +18,7 @@
 //     Uc ≥ 1,1·U0 (TN/TT), IT'de ≥ U (hat gerilimi).
 // Madde numaraları standardın baskısına göre değişebilir; "(doğrulanmalı)" ile işaretli olanlar kullanılan baskıda kontrol edilmelidir.
 // Standart metni kopyalanmamıştır; tablolar sayısal değer olarak yeniden yazılmıştır.
-import { lowerFirst, t, numLocale, getLang, decimalSep } from '../i18n.js';
+import { lowerFirst, t, numLocale, localeNum, getLang, decimalSep } from '../i18n.js';
 import { foldDesc, isLightText, loadTypeText, mentionsSocket, LED_RX } from '../loadwords.js';
 
 export const PROT_VERSION = 1;
@@ -219,7 +219,7 @@ export function normalizeProtSettings(raw) {
   return { lps: !!o.lps, spdRequired: !!o.spdRequired || !!o.lps, finalLimit: o.finalLimit === '2005' ? '2005' : '2017', uwCat: UW_KV[o.uwCat] ? o.uwCat : 'II' };
 }
 
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 const circuitRcd = (c) => (c?.rcd ? { IdN: +c.rcdIdn > 0 ? +c.rcdIdn : 30, type: rcdTypeOf(c.rcdType), S: !!c.rcdS } : null);
 const mainRcd = (pn) => (+pn?.mainRcd > 0 ? { IdN: +pn.mainRcd, type: rcdTypeOf(pn.mainRcdType), S: !!pn.mainRcdS } : null);
 

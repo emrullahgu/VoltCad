@@ -1328,7 +1328,7 @@
   "{insCount} sembole katalog kaydı atandı: {description}": "Catalogue record assigned to {insCount} symbols: {description}",
   "Seçimde katalog kimliği taşıyan sembol yok": "No symbols with a catalogue ID in the selection",
   "{id}: katalogda yok": "{id}: not in catalogue",
-  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "No symbol defined for {v}; select a block and use \"Assign to selected symbols\"",
+  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "No symbol defined for {v}; select a block and use \"Assign to the selected symbols\"",
   "Pano projesi yok": "No panel project",
   "Pano yok: {panel}": "No panel: {panel}",
   "Pano {name} besleme": "Panel {name} feeder",

@@ -20,7 +20,7 @@ import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, labelKey, isRoutePoly, routeVerts, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
 import { isMccbRow, isMccbMain } from './selectivity.js';
-import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, N_, numLocale, localeNum, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
 // Düğüm adı: label arayüz dilinde (t); labelSrc [Türkçe kaynak, parametreler] çıktıya (CSV) yazarken
@@ -33,8 +33,8 @@ export const SRC = 'SRC';
 export const TR = 'TR';
 const COLL = new Intl.Collator('tr', { numeric: true });
 const natural = (a, b) => COLL.compare(String(a), String(b));
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const nfOut = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(), d));
+const nfOut = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 const symCount = (e) => Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
 const gucW = (e) => parsePowerW(getAttr(e, 'GUC')) || 0;
 

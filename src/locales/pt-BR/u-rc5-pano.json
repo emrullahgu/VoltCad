@@ -9,11 +9,11 @@
   "açma\u0004Eğri": "Curva de disparo",
   "Pencere açılamadı: {msg}": "Não foi possível abrir a janela: {msg}",
   "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "Potência Sr ou uk do transformador não informada: não foi possível verificar a corrente de curto-circuito",
-  "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Escolha um interruptor geral com corrente nominal igual ou superior à da maior proteção de saída",
+  "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "Escolha um disjuntor geral com corrente nominal igual ou superior à da maior proteção de saída",
   "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "As fases não podem ser mais bem balanceadas: a fase de nenhum circuito foi alterada",
   "Hesap yenilenemedi, önceki sonuçlar gizlendi: {msg}": "Não foi possível atualizar o cálculo; os resultados anteriores estão ocultos: {msg}",
-  "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Interruptor geral {main} A < maior corrente de circuito {I} A (circuito {no})",
-  "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "O interruptor geral {main} A é menor que a maior proteção de saída ({In} A, circuito {no}): ele pode atuar primeiro",
+  "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Disjuntor geral {main} A < maior corrente de circuito {I} A (circuito {no})",
+  "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "O disjuntor geral {main} A é menor que a maior proteção de saída ({In} A, circuito {no}): ele pode atuar primeiro",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: resistência do eletrodo de aterramento RA não informada (comando BOYUTLANDIR, seção \"Proteção\", campo RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Tensão do quadro não informada: não foi possível verificar a corrente de demanda, o interruptor geral e a queda de tensão"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Tensão do quadro não informada: não foi possível verificar a corrente de demanda, o disjuntor geral e a queda de tensão"
 }

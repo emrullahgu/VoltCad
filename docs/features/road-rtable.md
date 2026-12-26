@@ -32,7 +32,7 @@ CIE / EN 13201-3 ızgarası (yalnız eksen tanımı):
 - β: 0, 2, 5, 10, 15, 20, 25, 30, 35, 40, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180 (20 değer);
 - tanγ: 0…2 arasında 0,25 adımla, 2…12 arasında 0,5 adımla (29 değer).
 
-Başka ızgaralar da kabul edilir. Özet bu durumda "Eksenler standart ızgaradan farklı" uyarısı verir.
+Başka ızgaralar da kabul edilir. Özet bu durumda "Eksenler CIE/EN 13201-3 standart ızgarasından farklı" uyarısı verir.
 
 **Eksik satır/sütun kuralı:** Eksen standart eksenin *kesin alt kümesiyse* ve standart eksenin en az yarısı kadar değer içeriyorsa tablo bozuk sayılır (`E_MISSING_ROW` / `E_MISSING_COL`). Bu kural iç satırların düşmesini, son satırın (tanγ = 12) ve son sütunun (β = 180) düşmesini de yakalar. Hata iletisi eksik değerleri, uç değerler dahil, listeler (`RtableError.missing`). Daha seyrek, kendi ızgarası olan tablolar (ör. tanγ = 0, 1, 3, 6, 12) kabul edilir. Bilerek kesilmiş bir tablo `allowSubsetAxes: true` seçeneğiyle içe aktarılabilir. Bu denetim içe aktarma kapısıdır: `summarize`, `toCSV` ve `scaleToQ0` modele girmiş tabloyu yeniden denetlemez.
 
