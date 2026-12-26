@@ -7,7 +7,7 @@
   "EPW aydınlık alanları gündüz saatlerinde hep 0 — eksik sayıldı, Perez modeli kullanılacak": "Поля освещённости EPW в дневные часы всегда равны 0 — считаются отсутствующими, будет использована модель Perez",
   "EPW dosyasında yaygın aydınlık alanı yok — Perez modeli kullanılacak": "В файле EPW нет поля рассеянной освещённости — будет использована модель Perez",
   "EPW: aydınlık alanları için satır sayısı uyuşmuyor ({r} / {n})": "EPW: число строк для полей освещённости не совпадает ({r} / {n})",
-  "Elle girilen Ev,d,med pozitif bir sayı olmalı (lx): {value}": "Введённое вручную Ev,d,med должно быть положительным числом (lx): {value}",
+  "Elle girilen Ev,d,med pozitif bir sayı olmalı (lx): {value}": "Введённое вручную Ev,d,med должно быть положительным числом (лк): {value}",
   "Ev,d,med için EPW dosyası ya da elle girilen değer gerekli": "Для Ev,d,med требуется файл EPW или значение, введённое вручную",
   "Ev,d,med kaynağı elle seçildi ama değer girilmedi": "Выбран ручной источник Ev,d,med, но значение не введено",
   "Gün numarası 1 (pazartesi) – 7 (pazar) olmalı: {day}": "Номер дня должен быть от 1 (понедельник) до 7 (воскресенье): {day}",

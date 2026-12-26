@@ -35,9 +35,9 @@
   "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Данные щитов, введённые без открытого чертежа, перенесены в новый чертёж. Чтобы сохранить их, сохраните чертёж как .vcad.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Не удалось сохранить проект щитов на этом устройстве (хранилище заполнено). Сохраните чертёж как .vcad, чтобы не потерять его.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Щита «{name}» нет в проекте; запрошенный для него раздел не записан",
-  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "В щите только резервные цепи: ни одна цепь не проверена",
-  "Denetim: yapılmadı (yalnız yedek devre)": "Проверка: не выполнена (только резервные цепи)",
-  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Щиты, цепи которых не проверены, поскольку в них только резервные цепи: {list}.",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "В щите только резервные группы: ни одна группа не проверена",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Проверка: не выполнена (только резервные группы)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Щиты, группы которых не проверены, поскольку в них только резервные группы: {list}.",
   "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — спецификаций пройдено: {nP}, не пройдено: {nF}, пропущено: {nS} ({ifcName})",
   "{n} nesne ölçülemedi": {
     "one": "не удалось измерить {n} объект",

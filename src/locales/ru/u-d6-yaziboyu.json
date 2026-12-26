@@ -3,7 +3,7 @@
   "$TEXTSIZE beklenen değerde değil: {got} (beklenen {exp})": "$TEXTSIZE имеет неожиданное значение: {got} (ожидалось {exp})",
   "Kilitli katmanlardaki {n} nesneye dokunulmaz.": "Объекты на заблокированных слоях не изменяются: {n}.",
   "Tolerans <{tol}>:": "Допуск <{tol}>:",
-  "Koordinasyon (CTI = {v} s)": "Координация (CTI = {v} s)",
+  "Koordinasyon (CTI = {v} s)": "Координация (CTI = {v} с)",
   "+ AG kesici": "+ Выключатель НН",
   "I> (faz, 51)": "I> (фаза, 51)",
   "I0> (toprak, 51N)": "I0> (земля, 51N)",
@@ -40,8 +40,8 @@
   "ifadenin sonunda fazlalık var": "лишний текст в конце выражения",
   "noktalarla bu işlem yapılamaz": "эта операция недоступна для точек",
   "sonuç sayı değil": "результат не является числом",
-  "Baş aşağı devre numarası okunur yapıldı": "Перевёрнутый номер цепи сделан читаемым",
-  "Baş aşağı devre numaralarını okunur yap": "Сделать перевёрнутые номера цепей читаемыми",
-  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Старые версии могли записать номер цепи повёрнутого символа вверх ногами. Текст переворачивается на том же месте.",
+  "Baş aşağı devre numarası okunur yapıldı": "Перевёрнутый номер группы сделан читаемым",
+  "Baş aşağı devre numaralarını okunur yap": "Сделать перевёрнутые номера групп читаемыми",
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "Старые версии могли записать номер группы повёрнутого символа вверх ногами. Текст переворачивается на том же месте.",
   "sonlu olmayan koordinat": "неконечная координата"
 }

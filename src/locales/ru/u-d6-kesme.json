@@ -3,7 +3,7 @@
   " (katalog kaydı: {dev})": " (запись каталога: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "в записи аппарата нет действительной характеристики расцепления",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Для автоматического отключения использована запись аппарата (каталог / TCC): {list}",
-  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (запись аппарата) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, наибольшая длина линии {lmax} m",
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ом, {dev} (запись аппарата) Ia = {ia} А, Zs·Ia = {zsia} В {op} {u0} В, I\"k1min = {ik} А, наибольшая длина линии {lmax} м",
   "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "Характеристика {curve} не определена в IEC 60898-1: верхний предел мгновенного срабатывания принят равным {m}·In (наибольшее значение в документах производителей), подтвердите по данным производителя",
   "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: верхний предел мгновенного срабатывания автоматического выключателя (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, типовые значения производителя); свыше 125 А — выключатель в литом корпусе, 1,2·Ii (IEC 60947-2, допуск 20 %; 10·In, если Ii не введено).",
   "K (tipik 8…14,4)": "K (типично 8…14,4)",

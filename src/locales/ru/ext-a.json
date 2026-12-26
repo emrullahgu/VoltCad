@@ -619,7 +619,7 @@
   "Yalnız yeni devreleri en az yüklü faza dağıt": "Распределять только новые группы на наименее нагруженную фазу",
   "Panodaki tüm tek fazlı devreleri yeniden dengele (Fazları dengele)": "Перебалансировать все однофазные группы щита (Балансировка фаз)",
   "girin / boş": "введите / пусто",
-  "W girin": "введите Вт",
+  "W girin": "Введите мощность, Вт",
   "öznitelik": "атрибут",
   "hatırlanan": "запомненное",
   "proje kabulü": "допущение проекта",

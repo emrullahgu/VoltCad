@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "Непрерывность = {v}",
   "Yumuşak": "Плавная",
   "İki ayrı nesne seçin": "Выберите два разных объекта",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Невозможно построить угол между замкнутой полилинией и отдельным объектом (в режиме обрезки «No trim» добавляется только дуга или фаска)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Невозможно построить угол между замкнутой полилинией и отдельным объектом (в режиме обрезки «Без обрезки» добавляется только дуга или фаска)",
   "Çizgiler aynı doğru üzerinde": "Отрезки лежат на одной прямой",
   "Pah yalnız doğru parçalar arasında yapılır": "Фаска строится только между прямолинейными сегментами",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Выберите отрезок, дугу, круг, эллипс, сплайн или полилинию",
