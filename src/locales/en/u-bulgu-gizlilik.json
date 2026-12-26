@@ -1,0 +1,5 @@
+{
+  "(uygulamanın anahtarı; gösterilmez)": "(the application's key; not shown)",
+  "Başlık: {name}": "Header: {name}",
+  "Gövde yok: yalnız adres ve yukarıdaki başlıklar gönderilir.": "No body: only the address and the headers above are sent."
+}
