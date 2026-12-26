@@ -1,0 +1,10 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "one": "File of {n} external reference not found: {v}. The last loaded content stays on screen.",
+    "other": "Files of {n} external references not found: {v}. The last loaded content stays on screen."
+  },
+  "Öteki durumların öznitelik değerleri": "Attribute values of the other states",
+  "Kırpılmış altlık": "Clipped underlay",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "An inverted or non-rectangular clip of the underlay cannot be applied on import: lines and text that are currently hidden will be imported too. If you do not want this, first draw a rectangular boundary with PDFCLIP.",
+  "Yine de içe aktar": "Import anyway"
+}

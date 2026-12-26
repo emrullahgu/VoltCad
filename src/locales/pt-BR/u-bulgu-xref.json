@@ -1,0 +1,10 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "one": "Arquivo de {n} referência externa não encontrado: {v}. O último conteúdo carregado permanece na tela.",
+    "other": "Arquivos de {n} referências externas não encontrados: {v}. O último conteúdo carregado permanece na tela."
+  },
+  "Öteki durumların öznitelik değerleri": "Valores dos atributos dos outros estados",
+  "Kırpılmış altlık": "Subjacência recortada",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "O recorte invertido ou não retangular da subjacência não pode ser aplicado na importação: as linhas e os textos ocultos no momento também serão importados. Se não quiser isso, desenhe antes um contorno retangular com PDFCLIP.",
+  "Yine de içe aktar": "Importar mesmo assim"
+}

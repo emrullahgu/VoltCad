@@ -32,7 +32,7 @@ DXF ve DWG çizimlerindeki dosya başvurulu resimler (vaziyet planı, taranmış
 
 Yol değişikliği ve ayırma, aynı tanımı kullanan bütün resimlerde (model, paftalar, bloklar) tek adımda geri alınır.
 
-Arama sırası: çizimin yanındaki göreli yol → çizimin klasöründe aynı ad → kayıtlı tam yol → dış referansın klasörü ve arama klasörleri.
+Arama sırası: çizimin yanındaki göreli yol → çizimin klasöründe aynı ad → kayıtlı tam yol → dış referansın klasörü ve arama klasörleri. Dış referansın içindeki göreli yollu resim önce o referansın klasöründe aranır; aynı göreli yolu kullanan iki referans kendi resimlerini gösterir.
 
 Web sürümünde dosya sistemi okunamaz; resimler **Gözat…** ile seçilir ve yalnız o oturumda gösterilir.
 

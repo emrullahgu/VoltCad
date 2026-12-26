@@ -1,0 +1,10 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "one": "외부 참조 {n}개의 파일을 찾을 수 없습니다: {v}. 화면에는 마지막으로 로드한 내용이 그대로 표시됩니다.",
+    "other": "외부 참조 {n}개의 파일을 찾을 수 없습니다: {v}. 화면에는 마지막으로 로드한 내용이 그대로 표시됩니다."
+  },
+  "Öteki durumların öznitelik değerleri": "다른 상태의 속성 값",
+  "Kırpılmış altlık": "잘린 언더레이",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "언더레이의 반전된 자르기 또는 직사각형이 아닌 자르기는 가져올 때 적용할 수 없습니다. 현재 숨겨진 선과 문자도 함께 가져옵니다. 원하지 않으면 먼저 PDFCLIP으로 직사각형 경계를 그리십시오.",
+  "Yine de içe aktar": "그래도 가져오기"
+}

@@ -104,7 +104,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 - İçerik dosyanın model alanıdır. Kâğıt alanı ve VIEWPORT alınmaz.
 - Taban noktası dosyanın `$INSBASE` değeridir; iç içe referansta ve yeniden yüklemede de dosyadan alınır. Okunamazsa önceki değer, o da yoksa 0,0 kullanılır.
 - Yeniden yüklemede eski bağımlı bloklar atılır, yenileri kurulur. Dosyadan kalkan bağımlı katmanlar ana çizimde kullanılmıyorsa silinir.
-- Üst referans yeniden yüklenince iç içe dosyaları da yeniden okunur; okunamayan iç içe dosyanın bellekteki içeriği kalır. Üst dosyadan çıkarılmış iç içe referans çizimden de kalkar.
+- Üst referans yeniden yüklenince iç içe dosyaları da yeniden okunur; okunamayan iç içe dosyanın bellekteki içeriği kalır. Üst dosyadan çıkarılmış iç içe referans çizimden de kalkar. Üst dosyada iç içe referansın yolu değişmişse yeni yoldaki dosya yüklenir; o dosya bulunamazsa eskisi yerine geçmez, durum "Bulunamadı" olur.
 - `VISRETAIN`:
   - 1 (varsayılan): önceden var olan bağımlı katmanların ana çizimdeki renk, açık/kapalı, dondurma, kilit, çizgi tipi, kalınlık ve saydamlık ayarları korunur.
   - 0: bu ayarlar dosyadaki değerlere döner.
@@ -118,7 +118,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 
 Yollar tam bu sırayla denenir: ana çizim klasöründe aynı adlı başka bir dosya olsa da kayıtlı yoldaki dosya yüklenir. Dosya var ama okunamıyorsa (ağ izni, boyut, biçim) neden, paletin **Not** satırında yazar.
 
-İç içe referanslar (açılış, durum denetimi, yeniden yükleme, XOPEN) üst referans dosyasının klasörüne göre aranır. Döngüsel başvuru (A → B → A) kırılır: döngüyü kuran ekleme çizilmez ve bildirilir, dosyaların kendisi yüklenir. Karşılıklı başvuran iki dosya birlikte bağlıyken yeniden yükleme de döngü kurmaz; üst dosyayla aynı adlı ama başka klasördeki dosya döngü sayılmaz. Çizim kendisine bağlanamaz. 8'den derin iç içelik yüklenmez.
+İç içe referanslar (açılış, durum denetimi, yeniden yükleme, XOPEN) üst referans dosyasının klasörüne göre aranır. Durum denetimi bulunamayan dosyaları da bildirir ("Bulunamadı"); son yüklenen içerik ekranda kalır. Döngüsel başvuru (A → B → A) kırılır: döngüyü kuran ekleme çizilmez ve bildirilir, dosyaların kendisi yüklenir. Karşılıklı başvuran iki dosya birlikte bağlıyken yeniden yükleme de döngü kurmaz; üst dosyayla aynı adlı ama başka klasördeki dosya döngü sayılmaz. Çizim kendisine bağlanamaz. 8'den derin iç içelik yüklenmez.
 
 ### Masaüstü (Electron) güvenlik modeli
 Her yol için önce `open-path` köprüsü denenir (yalnız kullanıcının seçtiği, açtığı ya da kaydettiği **güvenilir** yollar). Olmazsa `xrefs` köprüsü (`electron/ipc/xrefs.cjs`) **yalnız okur** ve resim köprüsünün kurallarını kullanır:
@@ -174,7 +174,7 @@ Ana çizimde bağımlı katmanda kalmış nesneler de (ör. patlatılmış refer
 Tüm işlemler (XATTACH, yeniden yükleme, boşaltma, ayırma, bağlama, yol ve tür değişikliği) **tek geri al adımıdır**. İşlemden önceki ve sonraki tablo kopyaları karşılaştırılır; geri al / yinele kancası **yalnız işlemin dokunduğu** blokları, katmanları ve pafta listelerini geri yazar, etkilenen eklemeler yeniden çizilir. Böylece işlemden sonra geri al kaydı olmadan yapılan blok değişiklikleri (BLOCK komutu, sembol ekleme) ve katman özellik değişiklikleri (renk, aç/kapa, dondur) geri al / yinele sırasında silinmez. Yeniden eklenen blok/katmanların tablodaki sırası korunur.
 
 ### Kayıt yolu
-Masaüstünde DXF farklı bir klasöre kaydedilince göreli yollar (boşaltılmış referanslarınki dahil) yeni konuma göre yeniden hesaplanır ve dosya yeniden yazılır (`registerSavePathHook`).
+Masaüstünde DXF farklı bir klasöre kaydedilince göreli yollar (boşaltılmış referanslarınki dahil) yeni konuma göre yeniden hesaplanır ve dosya yeniden yazılır (`registerSavePathHook`). R12 ve `.vcad` kaydında da böyledir. **Dışa aktar** ile başka klasöre yazılan kopyada göreli yollar değişmez.
 
 ## XCLIP (kırpma sınırı)
 

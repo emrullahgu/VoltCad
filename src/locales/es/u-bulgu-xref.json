@@ -1,0 +1,10 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "one": "No se ha encontrado el archivo de {n} referencia externa: {v}. En pantalla se mantiene el último contenido cargado.",
+    "other": "No se han encontrado los archivos de {n} referencias externas: {v}. En pantalla se mantiene el último contenido cargado."
+  },
+  "Öteki durumların öznitelik değerleri": "Valores de atributos de los demás estados",
+  "Kırpılmış altlık": "Calco subyacente delimitado",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "La delimitación invertida o no rectangular del calco subyacente no se puede aplicar al importar: también se importarán las líneas y los textos que ahora están ocultos. Si no lo desea, dibuje primero un contorno rectangular con PDFCLIP.",
+  "Yine de içe aktar": "Importar de todos modos"
+}

@@ -13,7 +13,7 @@ PDF sayfası çizimin altına **dosya başvurusu** olarak konur (AutoCAD `PDFATT
 | `PDFCLIP` | `PDFKIRP` | Kırpma: aç, kapat, sil, dikdörtgen, çokgen, ters |
 | `PDFADJUST` | `PDFAYAR` | Karşıtlık (20–100), soldurma (0–80), tek renk, zemine uydurma |
 | `PDFLAYERS` | `ULAYERS`, `PDFKATMAN` | PDF içindeki katmanları açar / kapatır (aynı PDF'in seçili altlıklarında) |
-| `PDFALTLIKAL` | `PDFIMPORTUNDERLAY` | Seçili altlığın vektörlerini aynı yer, ölçek, dönüklük, katman ve kırpma dikdörtgeniyle nesneye çevirir ([pdfimport2](pdfimport2.md)) |
+| `PDFALTLIKAL` | `PDFIMPORTUNDERLAY` | Seçili altlığın vektörlerini aynı yer, ölçek, dönüklük, katman ve kırpma dikdörtgeniyle nesneye çevirir ([pdfimport2](pdfimport2.md)). Ters ya da dikdörtgen olmayan kırpma uygulanamaz; gizli bölümün de alınacağı önce sorulur |
 | `ALTLIKOLCEK` | `UNDERLAYSCALE`, `RESIMOLCEK` | İki nokta + gerçek uzunluk → altlık ilk nokta çevresinde ölçeklenir. `Hizala`: ölçü doğrusu yatay / düşeye oturur. PDF, resim ve gömülü altlıkta çalışır |
 | `RESIMCIZGI` | `IMAGEVECTORIZE` | Taranmış resmin koyu çizgilerinin orta hattını çizgi / polyline yapar |
 | `PDFFRAME` | – | Sistem değişkeni: 0 çerçeve yok, 1 ekranda ve çıktıda, 2 yalnız ekranda |

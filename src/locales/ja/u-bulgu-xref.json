@@ -1,0 +1,9 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "other": "{n}個の外部参照のファイルが見つかりません: {v}。画面には最後にロードした内容が表示されたままです。"
+  },
+  "Öteki durumların öznitelik değerleri": "他の状態の属性値",
+  "Kırpılmış altlık": "クリップされたアンダーレイ",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "アンダーレイの反転クリップや矩形以外のクリップは、読み込み時に適用できません。現在非表示の線分や文字も読み込まれます。これを避けるには、先に PDFCLIP で矩形の境界を作成してください。",
+  "Yine de içe aktar": "このまま読み込む"
+}
