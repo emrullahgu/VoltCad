@@ -709,6 +709,9 @@ export function transformEntity(e, m, opts) {
       } else if (!hasDir) e.rotation = (e.rotation || 0) + ang;
       break;
     }
+    case 'LEADER':
+      if (e._lar?.s > 0 && sc !== 1) e._lar = { ...e._lar, s: e._lar.s * sc }; // ok boyu: DXF yazıcısı da DIMSCALE'i aynı oranla büyütür (dxf/nativerec.js)
+      break;
     case 'DIMENSION':
       if (e.rotationAngle != null) e.rotationAngle = phi(e.rotationAngle);
       // yay uzunluğu: firstPoint → arcPoint CCW ölçülür; aynada dönüş yönü tersine döner, uçlar yer değiştirmezse tümler yay ölçülür
