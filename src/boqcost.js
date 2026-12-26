@@ -172,7 +172,6 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     }
   }
   for (const x of o.extra || []) if (x.item) add(x.cat || 'Ek kalemler', x.item, String(x.unit ?? '').trim() || 'adet', +x.qty || 0, x.panel || '', t('elle eklendi'));
-  notes.unshift(...lineNotes(list, t)); notesOut.unshift(...lineNotes(list));
   const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
   const out = [...rows.values()].sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr') || a.item.localeCompare(b.item, 'tr', { numeric: true }));
   for (const r of out) { const d = fine.has(r) ? 6 : 3; r.qty = round(r.qty, d); for (const k of Object.keys(r.byPanel)) r.byPanel[k] = round(r.byPanel[k], d); }
