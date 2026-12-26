@@ -72,7 +72,8 @@ test('görüntüleyici gerçekten derlenir: giriş, CSP, dışlananlar, kod üre
   for (const s of ['Free viewer', 'Layer']) assert.ok(en.includes(s), s);
   assert.ok(plan.groups.dwg.files.some((f) => /libredwg-web.*wasm$/.test(f)));
   assert.ok(plan.groups.dwg.files.some((f) => /parser\.worker-.*\.js$/.test(f)));
-  assert.ok(plan.coreBytes < 5_000_000, 'ilk yükleme okuyucu olmadan 5 MB altında');
+  assert.ok(!files.some((f) => /radiosity\.worker/.test(f)), 'başvurulmayan ışınırlık işçisi'); tc.diagnostic(`çekirdek ${plan.coreBytes} bayt`);
+  assert.ok(plan.coreBytes < 5_000_000, `ilk yükleme okuyucu olmadan 5 MB altında: ${plan.coreBytes}`);
   const main = js.find(([f]) => f.startsWith('main-'))[1];
   assert.ok(!main.includes('Uzak dosya açılamadı:'), 'görüntüleyicide ?file= ile ağdan çizim açma yok');
   assert.doesNotMatch(main, /postMessage\(\{id:0\}\)/, 'DWG işçisi önceden başlatılmaz');

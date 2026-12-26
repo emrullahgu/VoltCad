@@ -200,6 +200,33 @@ export function rewriteExtGlob(code, excluded = VIEWER_EXCLUDED_EXT) {
   return src.slice(0, first) + repl + src.slice(first + EXT_GLOB_SOURCE.length);
 }
 
+/** src/ext/findings.js içindeki hesap kuralı paketi içe aktarması (birebir). */
+export const CALC_PACKS_IMPORT = "import { registerCalcPacks, CALC_PACKS } from '../rules/calc.js';";
+
+/**
+ * Harmonik / koruma / yıldırım kural paketleri yalnız KURALDENETIM ile çalışır; o komut ve MESAJLAR görüntüleyicide
+ * yasaktır, bu yüzden paketler ve arkalarındaki hesap kodu alınmaz. Satır bulunamazsa derleme durur.
+ * @param {string} code src/ext/findings.js kaynağı
+ */
+export function dropCalcPacks(code) {
+  const parts = String(code ?? '').split(CALC_PACKS_IMPORT);
+  if (parts.length !== 2) throw new Error('web görüntüleyici: hesap kuralı paketi içe aktarması bulunamadı (src/ext/findings.js)');
+  return parts.join('const CALC_PACKS = [], registerCalcPacks = () => [];');
+}
+
+/**
+ * Hiçbir parçanın ve sayfanın başvurmadığı işçi dosyaları. Vite, `new Worker(new URL(…))` satırı taşıyan modülü görünce
+ * işçiyi yayar; o satır sonradan ağaç budamayla atılsa bile dosya kalır ve çevrimdışı çekirdeğe girerdi.
+ * @param {Record<string, {type: string, code?: string, source?: any}>} bundle
+ * @returns {string[]} silinecek dosya adları
+ */
+export function orphanWorkers(bundle) {
+  const text = Object.entries(bundle).filter(([f, o]) => o.type === 'chunk' || /\.(?:m?js|html)$/.test(f))
+    .map(([f, o]) => [f, o.type === 'chunk' ? o.code : typeof o.source === 'string' ? o.source : Buffer.from(o.source || []).toString('utf8')]);
+  return Object.keys(bundle).filter((f) => /worker-[\w-]+\.js$/.test(f)
+    && !text.some(([g, s]) => g !== f && s.includes(f.split('/').pop())));
+}
+
 /** Modül kimliği (mutlak yol, ?sorgu olabilir) src/ext/<dosya> ise dosya adını döndürür. */
 export function extFileOf(id) {
   const s = String(id ?? '').replace(/\\/g, '/').replace(/[?#].*$/, '');

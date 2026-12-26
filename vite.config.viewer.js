@@ -22,7 +22,7 @@ import { defineConfig, loadEnv } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
 import { viewerLocales } from './tools/viewer-locales.mjs';
-import { rewriteExtGlob, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
+import { rewriteExtGlob, dropCalcPacks, orphanWorkers, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
 import { removeEmbindCodegen, removeGlobalFallback, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
 import { makeViewerConfig, placeholdersInUse } from './src/viewer/config.js';
@@ -64,6 +64,21 @@ function noSolver() {
   };
 }
 
+const FINDINGS = path.resolve('src/ext/findings.js').replace(/\\/g, '/');
+
+/** Derlemedeki kaynak değişiklikleri (dil süzgeci de aynısını görür): eklenti glob'u ve hesap kuralı paketleri. */
+export function viewerSource(code, file) {
+  return file === MAIN ? rewriteExtGlob(code) : file === FINDINGS ? dropCalcPacks(code) : code;
+}
+
+/** Başvurulmayan işçi dosyaları çevrimdışı plandan ÖNCE silinir (ör. ışınırlık işçisi: hesap görüntüleyicide yok). */
+export function noOrphanWorkers() {
+  return {
+    name: 'voltcad-viewer-noorphan',
+    generateBundle: { order: 'post', handler(_o, bundle) { for (const f of orphanWorkers(bundle)) delete bundle[f]; } },
+  };
+}
+
 /** pdf.js'in taranmış resim çözücüleri (JBIG2, JPEG 2000, ICC) ve lisansları: yalnız öyle bir PDF açılınca kendi kökenimizden iner. */
 export function pdfWasm(dir = path.resolve('node_modules/pdfjs-dist/wasm')) {
   return {
@@ -95,8 +110,8 @@ export function viewerPlugin({ env = process.env } = {}) {
     name: 'voltcad-viewer',
     enforce: 'pre',
     transform(code, id) {
-      if (String(id).replace(/\\/g, '/').replace(/[?#].*$/, '') !== MAIN) return null;
-      return { code: rewriteExtGlob(code), map: null };
+      const out = viewerSource(code, String(id).replace(/\\/g, '/').replace(/[?#].*$/, ''));
+      return out === code ? null : { code: out, map: null };
     },
     transformIndexHtml: {
       order: 'pre',
@@ -151,8 +166,8 @@ export default defineConfig(({ mode }) => {
     },
     optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
     // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir
-    plugins: [noSolver(), noEvalPlugin(), pdfWasm(), viewerPlugin({ env }),
-      viewerLocales({ entries: ['src/viewer/boot.js', 'viewer.html'], transform: (code, f) => (f === MAIN ? rewriteExtGlob(code) : code) }),
+    plugins: [noSolver(), noEvalPlugin(), pdfWasm(), viewerPlugin({ env }), noOrphanWorkers(),
+      viewerLocales({ entries: ['src/viewer/boot.js', 'viewer.html'], transform: viewerSource }),
       serviceWorker({ skipPublic: isExcludedPublic, viewer: true }), preloadMain()],
   };
 });
