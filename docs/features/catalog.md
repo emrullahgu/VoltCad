@@ -115,7 +115,7 @@ Yeni kanca eklenmedi. Kullanılanlar: `registerCommand`, `registerAction`, `regi
 ## Kabuller ve sınırlar
 
 - Jenerik değerlerin bir kısmı **tipiktir** (MCCB Icu/Ics/Ii/kayıp, kablo X, trafo uk/Pk/P0, cihaz gövde ölçüleri) ve kayıtta `source.typical = true` ile işaretlidir. Kesin hesap için üretici verisi içe aktarılmalıdır.
-- Devre `Icn` alanı bilgi amaçlıdır; pano kesme kapasitesi kontrolü mevcut pano alanı (`pn.Icn`) ile yapılır.
+- Pano kesme kapasitesi denetimi pano alanı (`pn.Icn`) ile yapılır; devrenin, tali pano çıkışının ya da ana şalterin kaydındaki değer daha küçükse o kullanılır. Kaydı bu bilgisayarda olmayan devrede, kayıttan yazılmış `Icn` alanı aynı işi görür.
 - Aynı devreye cihaz kaydı uygulanırken devrede In elle girilmemişse (0 = otomatik seçim) In yazılmaz; otomatik seçim korunur.
 - `trip.curve_points` yalnız standart noktalarını içerir; tam TCC eğrileri (`voltcad.tcc/1`, §4.5) `TCC` komutundadır (bkz. [tcc](tcc.md)). TCC penceresindeki "Katalogdan ekle…" cihaz modelini bu kayıttan kurar. `trip.tccRef` alanı şemada ayrılmıştır, henüz kullanılmaz.
 - Seçicilik/back-up sonuçları üretici test verisi olmadan "standart noktalarla tahmin" olarak kalır.

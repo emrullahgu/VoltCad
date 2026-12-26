@@ -2,9 +2,10 @@
 import { markDiagram } from './diagsym.js';
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, MAGNETIC, groupModesOut } from './ampacity.js';
-import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice } from './selectivity.js';
+import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowRecordState, mainRecordState, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice } from './selectivity.js';
 export { mainOwnDevice };
-import { iiLowX } from './tcc/devices.js';
+import { iiLowX, assumedIi, tripModel, tripIa, noTripI } from './tcc/devices.js';
+import { breakingCapacity } from './catalog.js';
 import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
 import { panelTopology } from './netgraph.js';
@@ -12,9 +13,9 @@ import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js
 import { withSection, setSection, cableShown } from './cabletext.js';
 import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
-import { earthingResolver } from './net/protection.js';
+import { earthingResolver, disconnectTime, isFinalCircuit } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ownDevText, recordNote } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang, tcOut } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { kindFromText, isSpareText } from './loadwords.js';
@@ -79,14 +80,15 @@ export function electricalP(c, kind = kindOf(c)) {
  * Motor devresi kalkış kontrolü (doğrudan yol verme): Ist = kst · Ib.
  * MCB ani açmama sınırı (IEC 60898-1: B 3·In, C 5·In, D 10·In) kalkış akımının en az 1,2 katı olmalı (asimetrik ilk tepe payı, kabul).
  * Kompakt şalterde (125 A üstü) sınır 0,8·Ii'dir; Ii girilmemişse rowDeviceLow.
+ * Satırın kendi kaydı (row.ownDev: katalog / TCC) varsa sınır ondan okunur; kayıtta geçerli eğri yoksa sınır bilinmez: noTrip ve ok null.
  * MCB motoru aşırı yüke karşı korumaz: termik röle veya motor koruma şalteri (IEC 60947-4-1) gerekir.
  */
 export function motorCheck(row) {
   const kst = +row.kst > 0 ? +row.kst : KST_DEFAULT;
   if (row.I == null) return null; // Ib bilinmiyor
   const Ist = kst * row.I;
-  const noTrip = row.InUsed ? band(rowDeviceLow(row)).magLo : 0;
-  const ok = noTrip >= 1.2 * Ist - 1e-9;
+  const noTrip = !row.InUsed ? 0 : row.ownDev ? noTripI(tripModel(row.ownDev)) : band(rowDeviceLow(row)).magLo;
+  const ok = noTrip == null ? null : noTrip >= 1.2 * Ist - 1e-9;
   return { kst, Ist, noTrip, ok, kstAssumed: !(+row.kst > 0) };
 }
 
@@ -153,10 +155,11 @@ const hotOf = (f) => hotFactor(f?.ins || insulationOf(f?.cable));
 const zInputs = (f, x) => (f?.busway ? buswayXKnown(f.busway) : given(f?.L) && +f.L >= 0 && posOf(f?.S) != null && !wrong(f?.Spe) && !wrong(x));
 
 /**
- * Otomatik kesme denetimi. Dönüş {loop, miss}: miss, denetimin neden yapılamadığı ('L' | 'Ze' | 'RA' | 'In' | 'II' | 'S' | 'U' | 'TTZ' | 'ITKAK') ya da null.
+ * Otomatik kesme denetimi. Dönüş {loop, miss}: miss, denetimin neden yapılamadığı ('DEV' | 'L' | 'Ze' | 'RA' | 'In' | 'II' | 'S' | 'U' | 'TTZ' | 'ITKAK') ya da null.
  * Eksik hat boyuyla (L = 0 alt sınırı) bile sağlanmıyorsa sonuç kesindir ve loop döner.
+ * dev: satırın kendi cihaz kaydı (katalog / TCC); Ia o zaman BOYUTLANDIR ile aynı kuralla ondan bulunur (tripIa).
  */
-function rowLoop(pn, c, In, np) {
+function rowLoop(pn, c, In, np, dev = null) {
   const sys = pn.sys || 'TN-S';
   const own = rcdOf(c);
   if (sys === 'TT') {
@@ -176,8 +179,8 @@ function rowLoop(pn, c, In, np) {
   const U0 = lvVolt(pn.U1) ? +pn.U1 : null;
   if (U0 == null) return { loop: null, miss: 'U' };
   const mccb = isMccbRow({ ...c, InUsed: In });
-  if (mccb && given(c.Ii) && rowIi({ ...c, InUsed: In }) == null) return { loop: null, miss: 'II' };
-  if (!mccb && c.curve !== undefined && !Object.hasOwn(MAGNETIC, c.curve) /* üst sınırı bilinmeyen eğri B sayılmaz */) return { loop: null, miss: 'CURVE' };
+  if (mccb && !c.tcc && given(c.Ii) && rowIi({ ...c, InUsed: In }) == null) return { loop: null, miss: 'II' };
+  if (!dev && !mccb && c.curve !== undefined && !Object.hasOwn(MAGNETIC, c.curve) /* üst sınırı bilinmeyen eğri B sayılmaz */) return { loop: null, miss: 'CURVE' };
   const L = posOf(c.L);
   const bw = feederBuswayZ(c, { loop: true }); // bara kanalı: döngü direnci k·S = 2,4·L/R eşdeğeriyle
   if (!(bw?.R > 0) && posOf(c.S) == null) return { loop: null, miss: 'S' };
@@ -186,10 +189,13 @@ function rowLoop(pn, c, In, np) {
   // TT'de kaynağın metal döngüsünden türetilen Ze, topraklayıcı dirençlerini içermez: yalnız alt sınırdır
   // (elle girilen Ze, RA'dan küçükse de aynı: TT döngüsü RA'yı içermek zorundadır)
   const ttLow = sys === 'TT' && (!!pn.zeMetal || Ze < (posOf(pn.Ra) ?? 0));
-  const base = { Ze: Ze + (ttLow ? posOf(pn.Ra) ?? 0 : 0), curve: c.curve || 'B', In, U0, rcd, Ulim, ...(mccb ? { Ia: band(rowDevice({ ...c, InUsed: In })).magHi } : {}) };
+  const tMax = dev ? disconnectTime(sys, U0, { final: isFinalCircuit(c, In), itSeparate: !!pn.itSeparate }).t : null, Ia = dev ? tripIa(tripModel(dev), tMax) ?? Infinity : null; // eğrisi olmayan cihaz kesmez sayılır; KAK da kesmiyorsa sonuç bilinmez (DEV)
+  const base = { Ze: Ze + (ttLow ? posOf(pn.Ra) ?? 0 : 0), curve: c.curve || 'B', In, U0, rcd, Ulim, ...(dev ? { Ia } : mccb ? { Ia: band(rowDevice({ ...c, InUsed: In })).magHi } : {}) };
   const loop = bw?.R > 0 && L ? loopCheck({ ...base, L, S: (2.4 * L) / bw.R, k: 1, x: (bw.X * 500) / L })
     : loopCheck({ ...base, L: L ?? 0, S: (posOf(c.S) ?? 1.5) * np, Spe: +c.Spe ? +c.Spe * np : undefined, k: (c.mat || 'Cu') === 'Al' ? 35 : 56, x: numOr(c.x ?? pn.x, 0.08), n: np, c: hotOf(c) });
   loop.sys = sys;
+  if (dev) loop.t = tMax;
+  if (dev && !loop.okAny && !tripModel(dev).ok) return { loop: null, miss: 'DEV' };
   if (loop.okAny && L == null) return { loop: null, miss: 'L' };
   if (loop.okAny && bw?.R > 0 && !buswayXKnown(c.busway)) return { loop: null, miss: 'bwX' };
   if (loop.okAny && ttLow) return { loop: null, miss: 'TTZ' };
@@ -206,7 +212,7 @@ const LOAD_MISS = ['U', 'P', 'load', 'guc', 'cos'];
 /** Çizimdeki sembollerin gücü tam okunamadı (electrical.js syncPanel): P alt sınırdır; P sonradan elle değiştirildiyse geçersizdir */
 const powerGap = (c) => c._gucEksik != null && +c._gucEksik === (+c.P || 0);
 export function computePanel(pn, virtual = []) {
-  const rows = [...pn.circuits, ...virtual].map((c) => {
+  const rows = [...pn.circuits, ...virtual].map(({ devRec = null, ...c }) => { // devRec: tali pano çıkışının {catalogId, tcc} kaydı (metraj iki kez saymasın diye satıra yazılmaz)
     const three = c.phase === '3F';
     const { kind, lim, limT } = rowLimits(pn, c);
     const pe = electricalP(c, kind);
@@ -233,13 +239,22 @@ export function computePanel(pn, virtual = []) {
     const sug = loadUnk ? null : nextRating(r.I);
     const In = +c.In || sug;
     const amp = ampCheck(pn, c, three ? 3 : 2, In);
-    let { loop, miss } = rowLoop(pn, c, In, np);
+    const dc = { ...c, ...devRec, kind, InUsed: In }, ownDev = rowOwnDevice(dc), rs = rowRecordState(dc, null, In || 1); // In henüz bilinmese de kaydın Icn'i geçerlidir
+    let { loop, miss } = rowLoop(pn, dc, In, np, ownDev);
     if (zBad && loop && !loop.tt) { loop = null; miss = 'Z'; }
     const warnIn = !!In && In < Math.max(r.I, +c.Imax || 0) - 1e-9;
     const pctBad = !zBad && !missing.includes('U') && !missing.includes('load') && lim > 0 && (c.busway || +c.S > 0) && r.pct > lim + 1e-9;
     const Se = minSection(vdIn, lim);
     const row = { ...c, kind, lim, limT, spare, missing, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: loadUnk && !warnIn ? null : r.I, pct: pctBad || !vdUnk ? r.pct : null, dU: pctBad || !vdUnk ? r.dU : null, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, warnIn, ...amp, loop, loopMiss: spare && !(+c.L > 0) ? null : miss, sys: pn.sys || 'TN-S', Se: loadUnk && !pctBad ? null : Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
     if (In && isMccbRow(row)) { row.mccb = true; row.IiUsed = rowDevice(row).Ii; row.IiAssumed = rowIi(row) == null; }
+    if (ownDev) {
+      row.ownDev = ownDev;
+      const x = ownDev.device.settings?.Ii;
+      row.IiUsed = x > 0 ? x * ownDev.device.In : null; row.IiAssumed = assumedIi(ownDev)?.[1] === 10;
+    }
+    if (rs && rs.state !== 'ok' && !dc.tcc) row.recIssue = { id: rs.id, state: rs.state };
+    const icn = rs?.state === 'ok' ? breakingCapacity(rs.rec) : rs?.state === 'missing' ? posOf(c.Icn) : null; // kayıt bulunamıyorsa devreye kayıttan yazılmış değer
+    if (icn > 0) row.icnRec = icn;
     if (kind === 'motor' && !c.virtual && In && row.I != null) row.motor = motorCheck(row);
     return row;
   });
@@ -290,6 +305,10 @@ export function computePanel(pn, virtual = []) {
   const incomplete = rows.filter((r) => r.missing.some((m) => LOAD_MISS.includes(m))).map((r) => String(r.no));
   const res = { rows, incomplete, ...(noU ? { noU } : {}), ks, phases, phS, phQ, Sk: S, Pk, Pt, cos, It, Imax, unbalance, feed, main, mainAuto, feedAmp, IbMax: big, warnMain: !!main && main < Ineed - 1e-9, warnMainBy: main && main >= Iload - 1e-9 && main < Ineed - 1e-9 ? 'circuit' : null, warnMainCb: main && bigCb && main < bigCb.In ? bigCb : null };
   if (dm) res.demand = dm;
+  const ms = mainRecordState(pn, main), mi = ms?.state === 'ok' ? breakingCapacity(ms.rec) : null;
+  if (ms && ms.state !== 'ok') res.mainRecIssue = { id: ms.id, state: ms.state };
+  // kesme kapasitesi kaydında en düşük olan cihaz (kA); pano Icn değerinden küçükse denetim onunla yapılır (icnStatus)
+  for (const q of [...(mi > 0 ? [{ icn: mi, no: null }] : []), ...rows.filter((r) => r.icnRec > 0).map((r) => ({ icn: r.icnRec, no: String(r.no) }))]) if (!(res.icnDev?.icn <= q.icn)) res.icnDev = q;
   if (posOf(pn.Ze) != null) res.Ik1min = (CMIN * (+pn.U1 || 230)) / +pn.Ze;
   applySelectivity(pn, res);
   return res;
@@ -352,7 +371,7 @@ export function computeProject(list, src = null) {
     if (busy.has(pn.name)) throw new Error(t('Pano besleme döngüsü: {name}', { name: pn.name }));
     busy.add(pn.name);
     const kids = topo.kids(pn);
-    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, ...(r.Sk > 0 ? { phQ: Object.fromEntries(Object.entries(r.phQ).map(([k, v]) => [k, v / r.Sk])) } : {}), Imax: Math.max(r.It, r.Imax), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, ...(c.feeder.devKind ? { devKind: c.feeder.devKind } : {}), ...(given(c.feeder.Ii) ? { Ii: c.feeder.Ii } : {}), rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
+    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, ...(r.Sk > 0 ? { phQ: Object.fromEntries(Object.entries(r.phQ).map(([k, v]) => [k, v / r.Sk])) } : {}), Imax: Math.max(r.It, r.Imax), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, ...(c.feeder.devKind ? { devKind: c.feeder.devKind } : {}), ...(given(c.feeder.Ii) ? { Ii: c.feeder.Ii } : {}), ...(c.feeder.catalogId || c.feeder.tcc ? { devRec: { catalogId: c.feeder.catalogId, tcc: c.feeder.tcc } } : {}), rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
     const ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
     // beslemenin kesiti ya da empedans girdisi geçersizse zincirden gelen Ik3 küçük kalabilir: kullanılmaz (boy eksikse Ik3 büyük çıkar, güvenli taraf)
@@ -654,7 +673,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
     tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
   ];
   sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
-  const iiNote = iiAssumedText(pn, res, f, tOut); if (iiNote) sum.push(iiNote);
+  for (const s of [recordNote(res, tOut), iiAssumedText(pn, res, f, tOut)]) if (s) sum.push(s);
   sum.forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
   return { entities: markDiagram(E), res };
 }
@@ -669,11 +688,11 @@ export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? yes(c, tOut('UYGUN')) : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? c.loop.ok ? yes(c, `${tOut('UYGUN (KAK)')} (TT)`) : `${tOut('YETERSİZ')} (TT)` : c.loop.ok ? yes(c, c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? yes(c, tOut('UYGUN (KAK)')) : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(drift && rowStatus(pn, c) === 'ok' ? 'unchecked' : rowStatus(pn, c), tOut), rowWhy(pn, c)]);
   rows.push([]);
   rows.push([panelStatusLine(pn, res, drift)]);
-  for (const s of [iiAssumedText(pn, res, f, tOut), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
+  for (const s of [ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
   rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), f(res.It, 1)], [tOut('Ana şalter (A)'), res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],
-    [tOut('Döşeme / ortam / gruplama'), `${pn.method || 'C'} / ${isBuried(pn.method) ? tOut('toprak {t}', { t: f(pn.groundTemp ?? 20) }) : f(pn.ambient ?? 30)} °C / ${tOut('{n} devre ({mode})', { n: pn.group || 1, mode: groupModesOut()[pn.groupMode] || groupModesOut().bunch })}`], [tOut('Ik3 panoda / Icn (kA)'), `${res.ik3Auto && res.Ik3 > 0 ? `${f(res.Ik3, 3)} (IEC 60909)` : pn.Ik3 ? f(pn.Ik3, 3) : '-'} / ${pn.Icn ? f(pn.Icn, 3) : '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom === 'üst pano' ? tOut('Üst pano') : res.zeFrom})` : ''}` : pn.Ze === '' || pn.Ze == null ? tOut('girilmedi') : f(pn.Ze, 3)], [tOut('I"k1min panoda (kA)'), res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], [tOut('Ana KAK'), mainRcdLabel(pn) || '—'], [tOut('Besleme şekli'), (SUPPLY_SRC[res.supply || pn.supply] ? tOut(SUPPLY_SRC[res.supply || pn.supply]) : tOut('belirtilmedi'))],
+    [tOut('Döşeme / ortam / gruplama'), `${pn.method || 'C'} / ${isBuried(pn.method) ? tOut('toprak {t}', { t: f(pn.groundTemp ?? 20) }) : f(pn.ambient ?? 30)} °C / ${tOut('{n} devre ({mode})', { n: pn.group || 1, mode: groupModesOut()[pn.groupMode] || groupModesOut().bunch })}`], [tOut('Ik3 panoda / Icn (kA)'), `${res.ik3Auto && res.Ik3 > 0 ? `${f(res.Ik3, 3)} (IEC 60909)` : pn.Ik3 ? f(pn.Ik3, 3) : '-'} / ${pn.Icn ? f(icnStatus(pn, res).icn ?? pn.Icn, 3) + icnDevText(pn, res, tOut) : '-'}`], ['Ze (Ω)', res.Ze != null ? `${f(res.Ze, 3)}${res.zeDerived ? ` (${res.zeFrom === 'üst pano' ? tOut('Üst pano') : res.zeFrom})` : ''}` : pn.Ze === '' || pn.Ze == null ? tOut('girilmedi') : f(pn.Ze, 3)], [tOut('I"k1min panoda (kA)'), res.Ik1min ? f(res.Ik1min / 1000, 3) : ''], [tOut('Ana KAK'), mainRcdLabel(pn) || '—'], [tOut('Besleme şekli'), (SUPPLY_SRC[res.supply || pn.supply] ? tOut(SUPPLY_SRC[res.supply || pn.supply]) : tOut('belirtilmedi'))],
     [tOut('Iz kaynağı'), tOut('IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1–D2), B.52.10 / B.52.12 (E, F), Cu; kθ B.52.14 (hava) / B.52.15 (toprak), kg B.52.17')]);
   return '﻿' + [head, ...rows].map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }

@@ -303,7 +303,7 @@ registerReportSection((D, ctx = {}) => {
     ['PE / N', tOut('{pe}; {n}; harmonik: {annexE} ({annexE2})', { pe: DIM_CLAUSE.pe, n: DIM_CLAUSE.n, annexE: DIM_CLAUSE.annexE, annexE2: st.dim.annexE })],
     [tOut('Sonuç'), toOut(summaryText(R))],
   ], 8.2, 38);
-  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned'].includes(i.code)) D.para(tOut('Not: {n}', { n: toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
+  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned', 'record'].includes(i.code)) D.para(tOut('Not: {n}', { n: toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
   const ol = getOutLang();
   const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],

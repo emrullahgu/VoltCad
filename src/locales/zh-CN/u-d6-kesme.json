@@ -1,0 +1,14 @@
+{
+  "Motor kalkışı denetlenemedi: {list}": "无法检查电动机启动：{list}",
+  " (katalog kaydı: {dev})": "（目录记录：{dev}）",
+  "cihaz kaydında geçerli açma eğrisi yok": "设备记录中没有有效的脱扣曲线",
+  "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "自动切断采用了设备记录（目录 / TCC）：{list}",
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω，{dev} (设备记录) Ia = {ia} A，Zs·Ia = {zsia} V {op} {u0} V，I\"k1min = {ik} A，最大线路长度 {lmax} m",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "IEC 60898-1 未定义 {curve} 曲线：瞬时脱扣上限取 {m}·In（制造商文件中的最高值），请用制造商数据确认",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: 断路器瞬时脱扣上限 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14.4·In, Z: 3.6·In, 制造商典型值)；125 A 以上为塑壳断路器，1.2·Ii（IEC 60947-2，容差 20%；未输入 Ii 时为 10·In）。",
+  "K (tipik 8…14,4)": "K（典型 8…14.4）",
+  "Z (tipik 2…3,6)": "Z（典型 2…3.6）",
+  "Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}": "此目录中没有该记录（可能是在另一台计算机上添加的），已使用字段中的值：{list}",
+  "Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}": "未使用目录记录，设备类型或曲线与记录不符；以字段中的值为准：{list}",
+  "Cihazı katalogdan yeniden seçin ya da kaydı kataloğa içe aktarın": "请从目录中重新选择设备，或将该记录导入目录"
+}

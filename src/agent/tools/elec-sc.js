@@ -111,9 +111,10 @@ export function shortCircuitCalc(project, input = {}) {
     const extra = {};
     if (pn.parent) extra.parent = pn.parent;
     const Ik = r.sc ? r.sc.Ik3 : (+pn.Ik3 > 0 ? +pn.Ik3 * 1000 : null);
-    if (+pn.Icn > 0 && Ik != null) {
-      extra.Icn_kA = +pn.Icn; extra.icn_ok = Ik / 1000 <= +pn.Icn + 1e-9;
-      if (!extra.icn_ok) warnings.push(t('{name}: I"k3 {Ik} kA > kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd(Ik / 1000, 2), Icn: +pn.Icn }));
+    const Icn = +pn.Icn > 0 ? Math.min(+pn.Icn, r.icnDev?.icn ?? Infinity) : null; // kaydı daha düşük cihaz varsa o (elec-panel.js ile aynı)
+    if (Icn != null && Ik != null) {
+      extra.Icn_kA = Icn; extra.icn_ok = Ik / 1000 <= Icn + 1e-9;
+      if (!extra.icn_ok) warnings.push(t('{name}: I"k3 {Ik} kA > kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd(Ik / 1000, 2), Icn }));
     }
     if (input.t_s != null) {
       const up = pn.parent ? res.get(pn.parent)?.sc?.Ik3 : scs?.bus?.Ik3;

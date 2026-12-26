@@ -6,8 +6,9 @@ import { wrongCount } from './panel-rows.js';
 import { given, posOf, wrong } from '../verdict.js';
 import { buswayXKnown } from '../net/busway.js';
 import { izMissText } from '../ampacity.js';
-import { isMccbMain, mainIiOf, mainOwnDevice, catalogRecord } from '../selectivity.js';
+import { isMccbMain, mainIiOf, mainOwnDevice, catalogRecord, selDeviceText } from '../selectivity.js';
 import { iiLowX, assumedIi } from '../tcc/devices.js';
+import { tOut } from '../i18n.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
 export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder.busway) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
@@ -37,6 +38,7 @@ export const PANEL_LEVEL = {
   'PNL.ICNMOT': { severity: 'warning', clause: 'IEC 60909-0 (6.10)' },
   'PNL.FEEDVD': { severity: 'error', clause: 'IEC 60364-5-52 525' },
   'PNL.ZENET': { severity: 'warning', clause: 'IEC 60364-4-41 411.4.4' },
+  'PNL.RECORD': { severity: 'warning', clause: '' },
   'PNL.LOADUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.LOOPUNK': { severity: 'unchecked', clause: 'IEC 60364-4-41 411.3.2' },
   'PNL.ICNUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 434.5.1' },
@@ -62,27 +64,34 @@ export function panelDataProblem(pn, root = true, demand = false) {
 const KA_MAX = 200;
 /**
  * Kesme kapasitesi: Icn ≥ Ik3. Ze'den bulunan U0/Ze (res.IkLow, A) yalnız alt sınırdır: Icn'i aşıyorsa kesin uygunsuz, aşmıyorsa kanıt değildir. Rapor, pano penceresi, kural motoru ve asistan aynı sonucu kullanır.
- * @returns {{ok: boolean|null, why: null|'Ik3'|'Icn'|'unit', low?: number}} ok null: denetlenemedi (why); low: uygunsuzluk U0/Ze'den (kA)
+ * Bir cihazın kendi kaydındaki değer (res.icnDev) pano Icn değerinden küçükse o kullanılır; büyükse pano değeri kalır.
+ * @returns {{ok: boolean|null, why: null|'Ik3'|'Icn'|'unit', low?: number, icn?: number}} ok null: denetlenemedi (why); low: uygunsuzluk U0/Ze'den (kA); icn: karşılaştırılan değer (kA)
  */
 export function icnStatus(pn, res) {
-  const ik = posOf(res?.Ik3), icn = posOf(pn?.Icn);
+  const ik = posOf(res?.Ik3), field = posOf(pn?.Icn), icn = field == null ? null : Math.min(field, res?.icnDev?.icn ?? field);
   const low = res?.IkLow > 0 ? res.IkLow / 1000 : 0;
-  if (icn != null && icn <= KA_MAX && low <= KA_MAX && !(ik >= low) && low > icn + 1e-9) return { ok: false, why: null, low };
+  if (icn != null && icn <= KA_MAX && low <= KA_MAX && !(ik >= low) && low > icn + 1e-9) return { ok: false, why: null, low, icn };
   if (ik == null) return { ok: null, why: 'Ik3' };
   if (icn == null) return { ok: null, why: 'Icn' };
-  if (ik > KA_MAX || icn > KA_MAX) return { ok: null, why: 'unit' };
-  return { ok: icn >= ik, why: null };
+  if (ik > KA_MAX || icn > KA_MAX || (field > KA_MAX && icn >= ik)) return { ok: null, why: 'unit' }; // kaydı düşük bir cihaz, pano alanındaki birim hatasını örtmez
+  return { ok: icn >= ik, why: null, icn };
+}
+/** Karşılaştırılan Icn pano alanından değil bir cihazın kaydından geliyorsa " (katalog kaydı: devre 3)"; yoksa '' */
+export function icnDevText(pn, res, t) {
+  const d = res?.icnDev;
+  return d && d.icn < +pn?.Icn ? t(' (katalog kaydı: {dev})', { dev: d.no == null ? t('Ana şalter') : t('devre {no}', { no: d.no }) }) : '';
 }
 /** Kesme kapasitesi uygunsuzluğunun metni (t: arayüz ya da rapor çevirmeni) */
 export function icnBadText(pn, res, nf, t, src = '') {
-  const { low } = icnStatus(pn, res);
-  return low ? t('Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA', { ik: nf(low, 2), icn: nf(+pn.Icn || 0, 1) })
-    : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(+pn.Icn || 0, 1), v1: src });
+  const { low, icn = +pn.Icn || 0 } = icnStatus(pn, res), dev = icnDevText(pn, res, t);
+  return low ? t('Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA', { ik: nf(low, 2), icn: nf(icn, 1) }) + dev
+    : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(icn, 1), v1: dev + src });
 }
 export const icnWhy = (why, t) => (why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Otomatik kesmenin denetlenemediği nedenler (panel.js loopMiss; hat boyu "len" satır kuralında) */
 export const loopMissText = (miss, t) => ({
   Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, "Koruma" bölümü, RA alanı)'), In: () => t('koruma anma akımı bilinmiyor'), II: () => t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
+  DEV: () => t('cihaz kaydında geçerli açma eğrisi yok'),
   bwX: () => t('bara kanalı X′ değeri girilmedi'),
   TTZ: () => t('TT: KAK yok ve döngü empedansı ölçülmedi (türetilen Ze topraklayıcı dirençlerini içermez)'), IDN: () => t('KAK IΔn (mA) girilmedi ya da geçersiz'), CURVE: () => t('açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)'), Z: () => t('reaktans x′ ya da PE kesiti geçersiz'), ITKAK: () => t('IT: ikinci arızada KAK ile kesme elle doğrulanmalı'),
 }[miss] || (() => ''))();
@@ -97,7 +106,7 @@ export function loopRules(systems, t, cmin) {
   if (has(/^TN/)) out.push(t('TN: IEC 60364-4-41 411.4.4, Zs · Ia ≤ U0. Sağlanmayan devrede KAK varsa TN-S bölümünde Zs · IΔn ≤ U0 ile (411.4.5) değerlendirilir.'));
   if (has(/^TT/)) out.push(t('TT: KAK ile RA·IΔn ≤ 50 V (411.5.3), KAK yoksa Zs·Ia ≤ U0.'));
   if (has(/^IT/)) out.push(t('IT: ikinci arızada 2·Ia·Zs ≤ U, nötr dağıtılıyorsa U0 (411.6.4).'));
-  out.push(t('Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).'));
+  out.push(t('Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).'));
   if (has(/^(TN|IT)/)) out.push(t('Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I"k1min = cmin·U0/Ze, cmin = {cmin}.', { cmin }));
   return out.join(' ');
 }
@@ -106,9 +115,25 @@ export function loopRules(systems, t, cmin) {
 export function zeMismatchText(pn, res, nf, t) {
   return res?.zeNet == null ? '' : t('{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı', { pano: pn.name, a: nf(res.zeNet), b: nf(res.Ze), c: nf(res.zeNet) });
 }
+/** Otomatik kesmesi cetvel alanlarıyla değil kendi kaydıyla (katalog / TCC) denetlenen cihazlar ve kullanılan Ia; yoksa '' */
+export function ownDevText(res, nf, t) {
+  const L = (res?.rows || []).filter((r) => r.ownDev && r.loop?.Ia > 0).map((r) => `${r.no} ${selDeviceText(r.ownDev, t === tOut)} (Ia = ${isFinite(r.loop.Ia) ? nf(r.loop.Ia, 0) : '∞'} A)`);
+  return L.length ? t('Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}', { list: L.join('; ') }) : '';
+}
+/** Kendi kaydı olan satırın döngü sonucu (pano penceresi ipucu ve rapor) */
+export const ownLoopText = (r, nf, t) => t('Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I"k1min = {ik} A, en büyük hat boyu {lmax} m', {
+  zs: nf(r.loop.Zs, 3), dev: selDeviceText(r.ownDev, t === tOut), ia: nf(r.loop.Ia, 0), zsia: nf(r.loop.Zs * r.loop.Ia, 1), op: r.loop.ok ? '≤' : '>', u0: nf(r.loop.Ulim, 0), ik: nf(r.loop.Ikmin, 0), lmax: nf(r.loop.Lmax, 0) });
+/** Kullanılmayan katalog kaydının nedeni: 'missing' (kayıt bu bilgisayardaki katalogda yok) | 'changed' (kayıt uygulandıktan sonra tür ya da eğri değişmiş) */
+export const recordIssueText = (state, list, t) => (state === 'missing' ? t('Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}', { list })
+  : t('Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}', { list }));
+/** Panodaki kullanılmayan kayıtlar (devre, tali pano çıkışı, ana şalter), her cihaz bir kez; yoksa '' */
+export function recordNote(res, t) {
+  const all = [...(res?.rows || []).filter((r) => r.recIssue).map((r) => [String(r.no), r.recIssue]), ...(res?.mainRecIssue ? [[t('Ana şalter'), res.mainRecIssue]] : [])];
+  return ['missing', 'changed'].map((s) => [s, all.filter((x) => x[1].state === s).map(([n, q]) => `${n} (${q.id})`)]).filter((x) => x[1].length).map(([s, L]) => recordIssueText(s, L.join(', '), t)).join('. ');
+}
 /** Ii girilmemiş kompakt şalterler (devre, tali pano çıkışı, ana şalter): hesap 10·In kabul eder; yoksa '' */
 export function iiAssumedText(pn, res, nf, t) {
-  const L = (res?.rows || []).filter((r) => r.mccb && r.IiAssumed && r.IiUsed > 0).map((r) => `${r.no} (Ii = ${nf(r.IiUsed, 0)} A)`);
+  const L = (res?.rows || []).filter((r) => (r.mccb || r.ownDev) && r.IiAssumed && r.IiUsed > 0).map((r) => `${r.no} (Ii = ${nf(r.IiUsed, 0)} A)`);
   if (isMccbMain(pn, res?.main) && res?.main > 0 && mainIiOf(pn, res.main, catalogRecord(pn.mainCatalogId)) == null) {
     // kaydın cihazı (elektronik birim, ayar aralığı) 10·In kabulüne dayanmıyorsa kabul seçicilik metninde yazılır
     const own = mainOwnDevice(pn, res.main), a = own ? assumedIi(own) : [iiLowX(pn.mainCurve || 'C'), 10];
@@ -135,8 +160,10 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
   const ze = zeMismatchText(pn, res, (v) => nf(v, 4), t);
   if (ze) out.push({ code: 'PNL.ZENET', text: ze });
+  const kayit = recordNote(res, t);
+  if (kayit) out.push({ code: 'PNL.RECORD', text: kayit });
   const icn = icnStatus(pn, res);
-  if (res.IkMotor > 0 && icn.ok && +pn.Icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(+pn.Icn, 1) }) });
+  if (res.IkMotor > 0 && icn.ok && icn.icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(icn.icn, 1) }) });
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });
   if (rows.length) {
     if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü denetlenemedi', { list: res.incomplete.join(', ') }));

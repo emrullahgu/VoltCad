@@ -1,10 +1,11 @@
 {
   "schema": "voltcad.tcc-presets/1",
-  "note": "Düzenlenebilir varsayılanlar (proje kabulü). Standart noktaları dışındaki tüm değerler tipik kabuldür; üretici verisi girildiğinde onun yerine geçer. Üretici verisi içermez.",
+  "note": "Düzenlenebilir varsayılanlar (proje kabulü). Standart noktaları dışındaki tüm değerler tipik kabuldür; üretici verisi girildiğinde onun yerine geçer. Tek bir üreticinin verisini içermez.",
   "mcb": {
     "ref": "IEC 60898-1 madde 8.6.1 (zaman-akım çalışma karakteristiği tablosu)",
     "conventional": { "Int": 1.13, "It": 1.45, "I255": 2.55, "t": 3600, "t255min": 1, "t255maxLe32": 60, "t255maxGt32": 120 },
-    "mag": { "B": [3, 5], "C": [5, 10], "D": [10, 20], "K": [8, 14], "Z": [2, 3] },
+    "mag": { "B": [3, 5], "C": [5, 10], "D": [10, 20], "K": [8, 14.4], "Z": [2, 3.6] },
+    "magNote": "B, C, D: IEC 60898-1. K ve Z bu standartta yoktur: IEC 60947-2'ye göre üretilen cihazlarda ani açma ayarı ±%20 toleranslıdır (K 12·In: 9,6–14,4; Z 3·In: 2,4–3,6). Üç üreticinin yayımlanmış belgelerindeki en düşük alt ve en yüksek üst sınır alındı; üst sınır otomatik kesmede, alt sınır üst cihazın seçiciliğinde güvenli taraftır.",
     "magTime": 0.1,
     "tInstMin": 0.003,
     "tInstMax": 0.01

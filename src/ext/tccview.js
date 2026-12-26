@@ -109,7 +109,7 @@ function deviceCard(st, d, i, onChange) {
   const m = d.parametric.model, dis = d.locked;
   g.append(h('label', {}, t('Model')), h('span', { class: 'muted', style: 'font-size:11.5px' }, MODELS[m].label + (d.device.catalogId ? t(' · katalog: {id}', { id: d.device.catalogId }) : '')));
   g.append(h('label', {}, 'In [A]'), I.num(d.device, 'In', { min: '0', disabled: dis }));
-  if (m === 'MCB-60898') g.append(h('label', {}, tc('açma', 'Eğri')), I.sel(d.device, 'curve', [['B', 'B (3…5·In)'], ['C', 'C (5…10·In)'], ['D', 'D (10…20·In)'], ['K', t('K (tipik 8…14)')], ['Z', t('Z (tipik 2…3)')]], { disabled: dis }));
+  if (m === 'MCB-60898') g.append(h('label', {}, tc('açma', 'Eğri')), I.sel(d.device, 'curve', [['B', 'B (3…5·In)'], ['C', 'C (5…10·In)'], ['D', 'D (10…20·In)'], ['K', t('K (tipik 8…14,4)')], ['Z', t('Z (tipik 2…3,6)')]], { disabled: dis }));
   if (m === 'TM-60947') { g.append(...settingRow(d, 'Ir', onChange), ...settingRow(d, 'Ii', onChange)); }
   if (m === 'ETU-LSIG') {
     g.append(...settingRow(d, 'Ir', onChange), ...settingRow(d, 'tr', onChange), ...settingRow(d, 'Isd', onChange, { offable: true }), ...settingRow(d, 'tsd', onChange));
