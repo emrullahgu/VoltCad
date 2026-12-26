@@ -162,7 +162,7 @@ async function polygon(eng) {
   if (r.end) return;
   const d = r.p ? dist(q.p, r.p) : r.n; if (!(d > 0)) throw new LispError(t('yarıçap sıfırdan büyük olmalı'));
   const half = Math.PI / n; // sayıyla: alt kenar yatay; noktayla: köşe (içe) ya da kenar ortası (dışa) noktada
-  put(q.p, outside ? d / Math.cos(half) : d, r.p ? ang(q.p, r.p) + (outside ? half : 0) : -Math.PI / 2 - half);
+  put(q.p, outside ? d / Math.cos(half) : d, r.p ? ang(q.p, r.p) + (outside ? half : 0) : eng.ucsA - Math.PI / 2 - half);
 }
 
 const styleOf = (eng, name) => { const m = eng.doc.textStyles, k = m && findKey(m, name); return k ? m.get(k) : null; };
@@ -181,7 +181,7 @@ async function text(eng) {
   const h = st?.fixedHeight > 0 ? st.fixedHeight : ha === 3 ? size : await eng.val(t('Yükseklik: '), { base: p, def: size });
   if (!(h > 0)) throw new LispError(t('yazı yüksekliği sıfırdan büyük olmalı'));
   let rot = p2 ? ang(p, p2) : 0;
-  if (!p2) { const r = await eng.ask(t('Açı: '), { base: p, num: true, angle: 'dir' }); rot = r.p ? ang(p, r.p) : (r.n || 0) * D2R; }
+  if (!p2) { const r = await eng.ask(t('Açı: '), { base: p, num: true, angle: 'dir' }); rot = r.p ? ang(p, r.p) : r.n == null ? eng.ucsA : r.n * D2R; }
   let at = p, first = true;
   for (;;) {
     if (!first && await eng.scriptEnd()) return;
@@ -193,15 +193,15 @@ async function text(eng) {
 }
 
 async function mtext(eng) {
-  const p = await eng.point(null, t('İlk köşe: ')); let h = Number(eng.getVar('TEXTSIZE')) || eng.ed.defaultTextHeight(), at = 1, rot = 0, w = null, style = String(eng.getVar('TEXTSTYLE') || 'Standard'), ls = 1;
+  const p = await eng.point(null, t('İlk köşe: ')); let h = Number(eng.getVar('TEXTSIZE')) || eng.ed.defaultTextHeight(), at = 1, rot = eng.ucsA, w = null, style = String(eng.getVar('TEXTSTYLE') || 'Standard'), ls = 1;
   let ins = p;
   while (w == null) {
     const r = await eng.ask(t('Karşı köşe: '), { base: p, kws: ['Height', 'Justify', 'Line spacing', 'Rotation', 'Style', 'Width', 'Columns'] });
     if (r.end) return;
-    if (r.p) { w = Math.abs(r.p[0] - p[0]); const col = (at - 1) % 3, row = Math.floor((at - 1) / 3), x = [Math.min(p[0], r.p[0]), (p[0] + r.p[0]) / 2, Math.max(p[0], r.p[0])][col], y = [Math.max(p[1], r.p[1]), (p[1] + r.p[1]) / 2, Math.min(p[1], r.p[1])][row]; ins = [x, y]; }
+    if (r.p) { const d = eng.uVec(p, r.p), v = [[Math.min(0, d[0]), d[0] / 2, Math.max(0, d[0])][(at - 1) % 3], [Math.max(0, d[1]), d[1] / 2, Math.min(0, d[1])][Math.floor((at - 1) / 3)]], c = Math.cos(eng.ucsA), s = Math.sin(eng.ucsA); w = Math.abs(d[0]); ins = [p[0] + v[0] * c - v[1] * s, p[1] + v[0] * s + v[1] * c]; }
     else if (r.kw === 'Width') w = await eng.val(t('Genişlik: '), { base: p, def: 0 });
     else if (r.kw === 'Height') h = await eng.val(t('Yükseklik: '), { base: p, def: h });
-    else if (r.kw === 'Rotation') { const q = await eng.ask(t('Açı: '), { base: p, num: true, angle: 'dir' }); rot = q.p ? ang(p, q.p) : (q.n || 0) * D2R; }
+    else if (r.kw === 'Rotation') { const q = await eng.ask(t('Açı: '), { base: p, num: true, angle: 'dir' }); rot = q.p ? ang(p, q.p) : q.n == null ? eng.ucsA : q.n * D2R; }
     else if (r.kw === 'Justify') { const k = ['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR'].indexOf(eng.opt(await eng.str(t('Yaslama: ')))); if (k >= 0) at = k + 1; }
     else if (r.kw === 'Style') { const s = await eng.str(t('Yazı stili: ')); style = styleOf(eng, s)?.name || style; }
     else if (r.kw === 'Line spacing') { const s = await eng.str(t('Satır aralığı: ')); const m = /^([\d.]+)x?$/i.exec(s); if (m) ls = +m[1]; else { const s2 = await eng.str(t('Satır aralığı: ')); ls = parseFloat(s2) || 1; } }
@@ -216,13 +216,14 @@ async function moveCopy(eng) {
   const copy = !eng.name.startsWith('M'), label = copy ? t('Kopyala') : t('Taşı'), sel = await eng.selection(); if (eng.noSel(sel)) return; const ids = copy ? sel : eng.unlocked(sel);
   let multi = false, r = await eng.ask(t('Baz nokta: '), { kws: copy ? ['Displacement', 'Multiple', 'mOde'] : ['Displacement'] });
   while (r.kw === 'Multiple' || r.kw === 'mOde') { if (r.kw === 'mOde') multi = eng.opt(await eng.str('')) === 'M'; else multi = true; r = await eng.ask(t('Baz nokta: ')); }
+  const O = eng.inW([0, 0]), vec = (p) => [p[0] - O[0], p[1] - O[1]]; // yer değiştirme: UCS başlangıcından ölçülen vektör
   const go = (d) => eng.doc.transformIds(label, ids, translate(d[0], d[1]), copy);
-  if (r.kw) { const d = await eng.point(null, t('Yer değiştirme: ')); go(d); return; }
+  if (r.kw) { const d = await eng.point(null, t('Yer değiştirme: ')); go(vec(d)); return; }
   if (r.end) return;
   const b = r.p, hist = []; let n = 0;
   for (;;) {
     const q = await eng.ask(t('İkinci nokta: '), { base: b, kws: copy ? ['Exit', 'Undo'] : [] });
-    if (q.end) { if (!n) go(b); return; } // ilk isteme Enter: baz nokta yer değiştirme sayılır (AutoCAD)
+    if (q.end) { if (!n) go(vec(b)); return; } // ilk isteme Enter: baz nokta yer değiştirme sayılır (AutoCAD)
     if (q.kw === 'Exit') return;
     if (q.kw) { const h = hist.pop(); if (h) { if (undoOwn(eng.doc, h.op)) eng.doc.deleteIds(t('Kopyala geri al'), h.made); n--; } continue; } // geri alma kapalıysa kopyalar silinir
     const made = go([q.p[0] - b[0], q.p[1] - b[1]]); n++;
@@ -335,14 +336,14 @@ async function insert(eng) {
   while (!p) {
     const r = await eng.ask(t('Ekleme noktası: '), { kws: ['Scale', 'X', 'Y', 'Z', 'Rotate', 'Basepoint'] });
     if (r.end) return;
-    if (r.p) p = r.p; else if (r.kw === 'Scale') sx = sy = await eng.val(t('Ölçek: '), { def: 1 }); else if (r.kw === 'X') sx = await eng.val(t('X ölçeği: '), { def: 1 }); else if (r.kw === 'Y') sy = await eng.val(t('Y ölçeği: '), { def: 1 }); else if (r.kw === 'Rotate') rot = (await eng.val(t('Açı: '), { def: 0, angle: 'dir' })) * D2R; else if (r.kw === 'Z') await eng.val('', { def: 1 }); else throw new LispError(t('INSERT: bilinmeyen seçenek "{tok}"', { tok: r.kw }));
+    if (r.p) p = r.p; else if (r.kw === 'Scale') sx = sy = await eng.val(t('Ölçek: '), { def: 1 }); else if (r.kw === 'X') sx = await eng.val(t('X ölçeği: '), { def: 1 }); else if (r.kw === 'Y') sy = await eng.val(t('Y ölçeği: '), { def: 1 }); else if (r.kw === 'Rotate') rot = (await eng.val(t('Açı: '), { def: eng.ucsA / D2R, angle: 'dir' })) * D2R; else if (r.kw === 'Z') await eng.val('', { def: 1 }); else throw new LispError(t('INSERT: bilinmeyen seçenek "{tok}"', { tok: r.kw }));
   }
   if (explode) { if (sx == null) sx = sy = await eng.val(t('Ölçek: '), { base: p, def: 1 }); }
   else {
-    if (sx == null) { const r = await eng.ask(t('X ölçeği <1>: '), { base: p, num: true, kws: ['Corner', 'XYZ'] }); if (r.kw === 'XYZ') { sx = await eng.val(t('X ölçeği: '), { def: 1 }); sy = await eng.val(t('Y ölçeği: '), { def: sx }); await eng.val(t('Z ölçeği: '), { def: sx }); } else if (r.kw) { const q = await eng.point(p); sx = q[0] - p[0]; sy = q[1] - p[1]; } else if (r.p) { sx = r.p[0] - p[0]; sy = r.p[1] - p[1]; } else sx = r.end ? 1 : r.n; }
+    if (sx == null) { const r = await eng.ask(t('X ölçeği <1>: '), { base: p, num: true, kws: ['Corner', 'XYZ'] }); if (r.kw === 'XYZ') { sx = await eng.val(t('X ölçeği: '), { def: 1 }); sy = await eng.val(t('Y ölçeği: '), { def: sx }); await eng.val(t('Z ölçeği: '), { def: sx }); } else if (r.kw) { [sx, sy] = eng.uVec(p, await eng.point(p)); } else if (r.p) [sx, sy] = eng.uVec(p, r.p); else sx = r.end ? 1 : r.n; }
     if (sy == null) sy = await eng.val(t('Y ölçeği <X>: '), { base: p, def: sx });
   }
-  if (rot == null) { const r = await eng.ask(t('Açı <0>: '), { base: p, num: true, angle: 'dir' }); rot = r.p ? ang(p, r.p) : (r.n || 0) * D2R; }
+  if (rot == null) { const r = await eng.ask(t('Açı <0>: '), { base: p, num: true, angle: 'dir' }); rot = r.p ? ang(p, r.p) : r.n == null ? eng.ucsA : r.n * D2R; }
   // ATTREQ 1: sabit/ön ayarlı olmayan her öznitelik için istem (sıra bloktaki tanım sırası)
   const defs = explode ? [] : attdefList(D.blocks.get(name)).filter((d) => !d.modes?.constant), values = {};
   if (Number(eng.getVar('ATTREQ') ?? 1)) for (const d of defs) { if (d.modes?.preset) continue; if (await eng.scriptEnd()) break; const v = await eng.line(`${d.prompt || d.tag} <${d.def ?? d.value ?? ''}>: `); if (v != null && v !== '') values[d.tag] = v; }

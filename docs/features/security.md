@@ -50,7 +50,7 @@ AutoCAD'in "Security - Unsigned Executable File" sorusunun karşılığıdır ve
 * "Her zaman …" seçimi dosyanın içerik özetini güvenilir listeye ekler. Dosya değişirse yeniden sorulur. Liste `LISPTRUST`
   komutuyla görülür ve temizlenir;
   her kaydın türü (otomatik yükleme / LISP / betik) gösterilir. Listeden çıkarılan dosya bir sonraki açılışta yine sorulur.
-* Betik önizlemesi ilk 60 satırı gösterir. Kaydetme komutu (QSAVE / SAVE / SAVEAS) ya da LISP ifadesi varsa ayrıca uyarır.
+* Betik önizlemesi ilk 60 satırı gösterir. Kaydetme komutu (QSAVE, SAVE, SAVEAS, SAVEALL, KAYDET …) ya da LISP ifadesi varsa ayrıca uyarır.
 * Açılan LISP dosyası kütüphaneye eklenir ama **otomatik yüklemeye eklenmez**. Açılışta yüklenmesi için LISP sekmesindeki
   kutu işaretlenmelidir. Otomatik yüklemenin kendi sorusu (SECURELOAD, `pluginhost.md`) değişmedi.
 * Betik ya da LISP (`(command "QSAVE")`) çizimi kaydetmek isterse önce sorulur: **Kaydet** / **Bu oturumda hep izin ver** /

@@ -6,9 +6,10 @@ import { LISP_VARS } from './lispvars.js';
 import { commitBlocks } from './block/core.js';
 import { erasing } from './oops.js';
 import { runUndoTokens, mergeSince, isGroupOpen, holdSteps, releaseSteps } from './undomem.js';
-import { parseModeList } from './snaps.js';
+import { parseModeList, parseOverride } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
+import { isTransparentInput } from './cmdline/transparent.js';
 import { registry as EXT } from './ext-api.js';
 import { t, tn } from './i18n.js';
 import { parseCoord, coordPoint } from './cmdline/coord.js';
@@ -82,7 +83,7 @@ export class CommandEngine {
         if (Date.now() - tick > 50) { await new Promise((r) => setTimeout(r, 0)); tick = Date.now(); if (this.aborted) continue; }
         const tk = this.q.shift();
         if (tk == null || tk === '') continue;
-        if (typeof tk === 'object' && tk.lisp) { await this.withFeed(() => this.host.evalLisp(tk.lisp)); this.q = myQ; continue; }
+        if (typeof tk === 'object' && tk.lisp) { await this.oneStep(() => this.withFeed(() => this.host.evalLisp(tk.lisp))); this.q = myQ; continue; } // ifadenin bütün değişiklikleri tek geri alma adımı
         if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: show(tk) }));
         try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); this.host.onCommand?.('start', tk); await this.oneStep(() => this.exec(tk)); this.host.onCommand?.('end', tk); } catch (err) { this.host.onCommand?.(err?.scrCancel || err?.lispCancel ? 'cancel' : 'fail', tk); if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
@@ -173,7 +174,7 @@ export class CommandEngine {
   /** LISP konağının giriş işlevlerini betik belirteçleriyle besler: {getPoint, getString, getSelection} */
   feeds(h) {
     return {
-      getPoint: async (prompt, base, ig, txt, picking) => { const tk = await this.fed(); if (tk === undefined) return h.getPoint(prompt, base, ig, txt, picking); if (this.isEnd(tk)) return null; if (Array.isArray(tk)) return toPoint(tk); if (typeof tk !== 'string') return String(tk); try { return this.parsePoint(tk, base); } catch (err) { if (txt || ig?.kw?.length) return tk; throw err; } },
+      getPoint: async (prompt, base, ig, txt, picking) => { const tk = await this.fed(); if (tk === undefined) return h.getPoint(prompt, base, ig, txt, picking); if (this.isEnd(tk)) return null; if (Array.isArray(tk)) return this.inW(toPoint(tk)); if (typeof tk !== 'string') return String(tk); try { return this.parsePoint(tk, base); } catch (err) { if (txt || ig?.kw?.length) return tk; throw err; } },
       getString: async (prompt, spaces) => { const tk = await this.fed(); return tk === undefined ? h.getString(prompt, spaces) : tk == null ? '' : String(tk); },
       getSelection: async (prompt) => { const q = this.feedQ; if (!q?.length) return h.getSelection(prompt); const s = this.q; this.q = q; try { return await this.selection(); } finally { this.q = s; } },
     };
@@ -181,6 +182,12 @@ export class CommandEngine {
   async withFeed(fn) { const f = this.feedQ; this.feedQ = this.q; try { return await fn(); } finally { this.feedQ = f; } }
 
   // ---------------------------------------------------------------- belirteç okuma
+  /** LISP / betik noktası geçerli UCS'dedir (AutoCAD); motor içinde ve ekrandan alınan noktada hep dünya koordinatı kullanılır */
+  inW(p) { const ed = this.ed; return ed?.ucs && ed.toW ? [...ed.toW(p), p[2] || 0] : p; }
+  /** Dünya yer değiştirmesinin / noktasının UCS bileşenleri */
+  uVec(a, b) { const v = [b[0] - a[0], b[1] - a[1]], w = this.ucsA; return w ? [v[0] * Math.cos(w) + v[1] * Math.sin(w), v[1] * Math.cos(w) - v[0] * Math.sin(w)] : v; }
+  /** UCS X ekseninin açısı (radyan) */
+  get ucsA() { return this.ed?.ucs?.a || 0; }
   async peek() { while (!this.q.length) if (!(await this.more())) return this.sess?.q === this.q ? PAUSE : undefined; return this.q[0]; }
   async next() {
     if ((await this.peek()) === undefined) return undefined;
@@ -219,7 +226,7 @@ export class CommandEngine {
     return this.str(prompt, { def: '' });
   }
   /** Yazılan açı → iç derece: mode 'dir' yön, 'rot' dönüş, 'size' büyüklük (AUNITS, ANGBASE, ANGDIR); LISP sayısı da yazılmış sayılır (AutoCAD) */
-  angleNum(tk, mode) { const v = convertInput(typeof tk === 'string' ? tk : plainNumber(Number(tk)), unitsOf(this.doc), { kind: 'angle', angle: mode }); return v ? Number(String(v).trim().replace(',', '.')) : NaN; }
+  angleNum(tk, mode) { const v = convertInput(typeof tk === 'string' ? tk : plainNumber(Number(tk)), unitsOf(this.doc), { kind: 'angle', angle: mode }); return v ? Number(String(v).trim().replace(',', '.')) + (mode === 'dir' ? this.ucsA / D2R : 0) : NaN; } // 'dir': UCS X ekseninden yazılır, dünya açısı döner
   /** Yazılan sayı / uzunluk (fit-inç, kesir: LUNITS) */
   lengthNum(s) { const v = String(s).trim() === '' ? NaN : Number(String(s).trim().replace(',', '.')); if (!Number.isNaN(v)) return v; const c = convertInput(String(s), unitsOf(this.doc), { kind: 'distance' }); return c == null || !String(c).trim() ? NaN : Number(c); }
   /** Sayı ya da (base varsa) baz noktaya uzaklık; Enter → def. angle: açı istemi (angleNum kipi), sonuç derece */
@@ -227,7 +234,7 @@ export class CommandEngine {
     const tk = await this.raw(prompt);
     if (this.isEnd(tk) && def !== undefined) return def;
     if (typeof tk === 'bigint' || typeof tk === 'number') return angle ? this.angleNum(tk, angle) : Number(tk);
-    if (base && (Array.isArray(tk) || (typeof tk === 'string' && /[<@]/.test(tk)))) { const p = Array.isArray(tk) ? toPoint(tk) : this.parsePoint(tk, base); return Math.hypot(p[0] - base[0], p[1] - base[1]); }
+    if (base && (Array.isArray(tk) || (typeof tk === 'string' && /[<@]/.test(tk)))) { const p = Array.isArray(tk) ? this.inW(toPoint(tk)) : this.parsePoint(tk, base); return Math.hypot(p[0] - base[0], p[1] - base[1]); }
     const v = tk === '' || tk == null ? NaN : angle ? this.angleNum(String(tk), angle) : this.lengthNum(tk);
     if (Number.isNaN(v)) throw new LispError(t('sayı bekleniyordu: "{tok}"', { tok: String(tk ?? '') }));
     return v;
@@ -257,17 +264,35 @@ export class CommandEngine {
         if (tk == null || tk === '') return { end: true };
       }
       if (this.isEnd(tk)) return { end: true };
-      if (Array.isArray(tk)) return { p: this.snapped(toPoint(tk), snap, base) };
+      if (Array.isArray(tk)) return { p: this.snapped(this.inW(toPoint(tk)), snap, base) };
       if (typeof tk === 'bigint' || typeof tk === 'number') { if (num) return scale ? { scale: String(tk) } : { n: angle ? this.angleNum(tk, angle) : Number(tk) }; throw new LispError(t('nokta bekleniyordu: {tok}', { tok: String(tk) })); }
       if (typeof tk !== 'string') { if (tk instanceof Ename || tk instanceof PickSet || tk?.name === undefined) throw new LispError(t('nokta bekleniyordu: {tok}', { tok: show(tk) })); tk = String(tk.name); }
       const u = this.opt(tk);
       for (const k of kws) { const full = k.toUpperCase(), ab = k.replace(/[^A-ZÇĞİÖŞÜ0-9]/g, ''); if (u === ab || u === full || (!exact && u.length > ab.length && full.startsWith(u))) return { kw: k }; }
       if (scale && /^\d*\.?\d+(x|xp)?$/i.test(u)) return { scale: u };
       if (num && !/[,<@]/.test(tk)) { const v = angle ? this.angleNum(tk, angle) : this.lengthNum(tk); if (!Number.isNaN(v)) return { n: v }; }
+      if (isTransparentInput(tk)) { await this.transparent(tk); continue; }
       const m = /^[_.]*[A-Za-zÇĞİÖŞÜçğıöşü]/.test(tk) ? parseModeList(tk) : null;
       if (m != null) { snap = m; continue; }
+      const cp = await this.chained(tk, prompt, base); if (cp) return { p: cp };
       return { p: this.snapped(this.parsePoint(tk, base), snap, base) };
     }
+  }
+  /** Komut isteminde "'ZOOM", "'SETVAR"… : şeffaf komut çalışır, dış komut aynı istemden sürer */
+  async transparent(tk) {
+    const u = this.opt(tk.replace(/^'/, '')).replace(/^-/, ''), nm = this.name;
+    if (!/^(Z|ZOOM|P|PAN|SETVAR|OS|OSNAP|ORTHO|SNAP|GRID|LA|LAYER|COLOR|COL|LT|LINETYPE|REDRAW|REDRAWALL)$/.test(u) && !SYSVARS.has(u) && !LISP_VARS[u]) throw new LispError(t('** Bu komut şeffaf olarak kullanılamaz **'));
+    try { await this.exec(tk); } finally { this.name = nm; }
+  }
+  /** Bileşik nokta: _mtp / _m2p (iki nokta ortası), _from (taban + uzaklık), .x .y .xy … (koordinat süzgeci, UCS) → nokta | null */
+  async chained(tk, prompt, base) {
+    const o = /^[_.]*[A-Za-z0-9]+$/.test(tk) ? parseOverride(tk) : null;
+    if (o?.chain === 'm2p') { const a = await this.point(base), b = await this.point(base); return this.host.lastPoint = a.map((v, k) => (v + (b[k] || 0)) / 2); }
+    if (o?.chain === 'from') { const a = await this.point(base); return this.point(a); }
+    if (!o?.filter) return null;
+    const ed = this.ed, uv = (p) => { const q = ed.toU ? ed.toU(p) : p; return [q[0], q[1], p[2] || 0]; };
+    const a = uv(await this.point(base)), b = uv(await this.point(base, prompt)), q = [0, 1, 2].map((k) => (o.filter.includes('xyz'[k]) ? a[k] : b[k]));
+    return this.host.lastPoint = this.inW(q);
   }
   snapped(p, mode, base) {
     if (mode) { const s = closestSnap(this.host, p, mode, base); if (!s) throw new LispError(t('belirtilen noktada yakalanacak nesne yok')); p = s; }
@@ -281,8 +306,8 @@ export class CommandEngine {
 
   parsePoint(s, base) {
     const b = base || this.host.lastPoint || [0, 0, 0];
-    const c = parseCoord(convertInput(s, unitsOf(this.doc)) ?? s); // "*x,y": dünya koordinatı (motor UCS kullanmaz); UNITS: 1'6",2' · @10<45d30' · ANGBASE / ANGDIR
-    const p = c && coordPoint(c, { base: b });
+    const c = parseCoord(convertInput(s, unitsOf(this.doc)) ?? s); // "*x,y": dünya, ötekiler UCS koordinatı; UNITS: 1'6",2' · @10<45d30' · ANGBASE / ANGDIR
+    const p = c && coordPoint(c, { base: b, rot: (v) => this.ed?.rotU?.(v) ?? v, toW: (u) => this.ed?.toW?.(u) ?? u });
     if (!p) throw new LispError(t('geçersiz nokta: "{s}"', { s }));
     if (p.length < 3) p.push(0);
     this.host.lastPoint = p;
@@ -326,7 +351,7 @@ export class CommandEngine {
       if (tk === PAUSE) { got = put(await ask()); if (!this.q.length && this.sess?.closed) break; } // LISP bitti: seçim kullanıcınındır
       else if (tk instanceof PickSet) got = put(tk.ids);
       else if (tk instanceof Ename) got = put([tk.id]);
-      else if (Array.isArray(tk)) got = put(at(toPoint(tk)));
+      else if (Array.isArray(tk)) got = put(at(this.inW(toPoint(tk))));
       else if (typeof tk === 'string') {
         const id = matchKeyword(tk.replace(/^\./, ''), SELECT_KW)?.id;
         switch (id) {

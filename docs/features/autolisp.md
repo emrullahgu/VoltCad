@@ -7,6 +7,10 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 - `entmod`, `entmake`, `entdel` geçersiz kayıtta ya da kilitli katmanda hata fırlatmaz: nil döner, ERRNO ayarlanır, neden komut satırına yazılır. Korumalı ajan yorumlayıcısında hata olarak görünür.
 - 32 bit dışına taşan tam sayı sonucu gerçek sayıya döner. Özyineleme 20.000 düzeyde kesilir ("özyineleme çok derin").
 - `entmake`, `entmod` ve ActiveX sonlu olmayan sayıyı, sıfır yarıçapı, sıfır ölçeği, bozuk elips oranını, yüklü olmayan çizgi tipini ve olmayan yazı stilini reddeder. `entmod` taramada ölçek (41) ve açıyı (52) desen çizgileriyle değiştirir; desen adı gibi değiştirilemeyen grupta nil döner ve nedeni yazar. Yalnız model uzayına yazılır (67 = 1 ya da başka pafta adı reddedilir).
+- **UCS:** `getpoint` ailesi, `entsel` seçim noktası, `ssget` ve `osnap` noktaları, `LASTPOINT`, `(command …)` ve .scr içindeki liste ya da yazılan noktalar geçerli UCS'dedir; `entget`, `entmake`, `vla-*` ve `vlax-curve-*` dünya koordinatı kullanır. Aradaki dönüşüm `(trans nokta 1 0)` ve `(trans nokta 0 1)` iledir. `"*x,y"` dünya noktasıdır. Açılar UCS X ekseninden ölçülür.
+- `SNAPANG`, `POLARANG`, `HPANG`, `GFANG` ve `ANGBASE` AutoLISP'te radyandır (`setvar` ve `getvar`); komut satırında derece yazılır.
+- Esc uzun döngüyü keser. `vl-catch-all-apply` ilk Esc'i yakalar; 5 saniye içinde üçüncü Esc (ya da `alert` ve DCL penceresinde üçüncü Vazgeç) hataları yutan döngüyü de durdurur.
+- Hata olunca yarım kalan `(command …)` önce iptal edilir, sonra `*error*` çağrılır. Tamamlanmamış `entmake` BLOCK / POLYLINE kaydı atılır.
 - `getvar "DATE"` yerel saattir ve tam sayı gece yarısında değişir.
 - `layerstate-getnames / -has / -save / -restore / -delete` katman durumlarını kullanır (maske bağımsız değişkeni yok sayılır, bütün özellikler kaydedilir).
 
@@ -22,6 +26,8 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 - Bir komut tek geri alma adımıdır; yeni katman da geri alınır (üstünde nesne kaldıysa katman durur). BREAK ve TRIM'de ilk parça eski nesne adını ve tutamacını korur (geometrik kısıtlı nesnede yeni nesne oluşur).
 - RECTANG: Chamfer, Elevation, Fillet, Thickness, Width, Area, Dimensions, Rotation. CIRCLE: 3P, 2P, Ttr. OVERKILL yalnız seçimi temizler (Tolerance, Done).
 - .scr içinde yazı isteminde (TEXT, DTEXT, MTEXT, INSERT öznitelik değeri, ATTDEF istemi ve varsayılanı, ölçü metni, LEADER açıklaması) satırın kalanı boşluklarıyla tek yanıttır: her öznitelik değerini ayrı satıra yazın. `(…)` ve çift tırnaklı değer eskisi gibi çalışır; `!ad` LISP değişkeninin değeridir (yazı isteminde düz metin).
+- Nokta isteminde `_mtp` / `_m2p`, `_from`, `.x` `.y` `.xy` … süzgeçleri ve şeffaf komutlar (`'_ZOOM _E`, `'SETVAR …`, `'_OSNAP …`) betikte ve `(command …)` içinde de çalışır.
+- Betikteki bir LISP ifadesinin bütün değişiklikleri tek geri alma adımıdır.
 - `DELAY` (ms), `RSCRIPT` (yalnız betik içinde baştan başlatır), `RESUME` (Esc ya da hatadan sonra kaldığı yerden).
 
 ## DIESEL
@@ -31,7 +37,7 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 `startapp`, ObjectARX, VBA ve dış COM çalışmaz; ortam değişkeni okunmaz. SECURELOAD, TRUSTEDPATHS ve yükleme onayları değişmez. Sözlük ve ayar işlevleri korumalı ajan yorumlayıcısına kurulmaz.
 
 ## Sınırlar
-- Komut ve LISP koordinatları her zaman dünya koordinatıdır; UCS etkinken de böyledir. LISP pafta sekmesinde de model alanında çalışır.
+- LISP pafta sekmesinde de model alanında çalışır.
 - `MLINE` yok. `MINSERT`, `-VIEW`, `-WBLOCK`, `-ATTEDIT` ve `-PLOT` düzenleyicideki istemleri sırayla yanıtlar; istem sırası için bkz. [blocks.md](blocks.md), [plot.md](plot.md) ve [komut-denetimi.md](komut-denetimi.md). `-RENAME` yalnız katman, ölçü stili ve grup; `-BOUNDARY` yalnız çoklu çizgi üretir; `LEADER` çoklu kılavuz (MULTILEADER) oluşturur; `VIEWRES` kabul edilir ama etkisizdir; `MATCHPROP` ayarları betikten değiştirilemez.
 - `entmake`: HATCH, DIMENSION, LEADER ve DIMSTYLE oluşturulmaz (komut ya da ActiveX kullanın). `grread` yalnız bir nokta ya da Enter döndürür; `grdraw`, `grvecs` çizmez.
 - Renk pencereleri (`acad_colordlg`, `acad_truecolordlg`) komut satırından renk numarası sorar.

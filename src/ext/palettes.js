@@ -155,11 +155,11 @@ async function runMacro(text, label = t('Makro')) {
       if (cur.t === 'lisp') {
         if (!lisp) throw new Error(t('LISP yorumlayıcısı hazır değil'));
         lisp.steps = 0;
-        await lisp.evalString(cur.src);
+        await engine([{ lisp: cur.src }]); // tek geri alma adımı (src/cmdengine.js)
       } else if (cur.t === 'word') {
         if (editorKnows(cur.text)) { ed.run(cur.text); run.cmd = ed.pendingCommand || ed.lastCommand; }
         else await engine([cur.text]);
-      } else await engine(cur.tokens.map((tt) => (tt && typeof tt === 'object' && tt.pause ? PAUSE : tt)));
+      } else await engine(P.withLines(cur.tokens, cur.tokens.map((tt) => (tt && typeof tt === 'object' && tt.pause ? PAUSE : tt))));
       host.renderer.request();
     }
     return true;

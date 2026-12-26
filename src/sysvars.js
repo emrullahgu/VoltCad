@@ -267,6 +267,8 @@ const headerVar = (k, type) => ({
   normalize: (v) => { const n = toNumber(v); if (!Number.isFinite(n)) throw new Error(t('{name}: sayı bekleniyordu', { name: k })); if (type === 'int' && !(Number.isInteger(n) && Math.abs(n) <= 32767)) throw new Error(t('{name}: -32767…32767 arası tam sayı olmalı', { name: k })); return n; },
 });
 
+/** Dünya noktası → geçerli UCS (AutoCAD: LASTPOINT ve VIEWCTR UCS koordinatıdır) */
+const toUcs = (c, p) => (c.editor?.ucs ? [...c.editor.toU(p), p[2]] : p);
 export const BUILTIN_SYSVARS = {
   CLAYER: {
     type: 'string', scope: 'drawing', marksDirty: true, desc: t('Geçerli katman'),
@@ -404,11 +406,11 @@ export const BUILTIN_SYSVARS = {
   CDATE: { type: 'real', readOnly: true, desc: t('Takvim tarihi ve saati (YYYYAAGG.SSDDss)'), get: () => dateNum() },
   EXTMIN: { type: 'point', readOnly: true, desc: t('Çizim sınırları — sol alt'), get: (c) => { const e = docOf(c)?.extents?.(); return e ? [e[0], e[1], 0] : [0, 0, 0]; } },
   EXTMAX: { type: 'point', readOnly: true, desc: t('Çizim sınırları — sağ üst'), get: (c) => { const e = docOf(c)?.extents?.(); return e ? [e[2], e[3], 0] : [0, 0, 0]; } },
-  VIEWCTR: { type: 'point', readOnly: true, desc: t('Görünüm merkezi'), get: (c) => { const v = c.app?.renderer?.view; return v ? [v.cx, v.cy, 0] : undefined; } },
+  VIEWCTR: { type: 'point', readOnly: true, desc: t('Görünüm merkezi'), get: (c) => { const v = c.app?.renderer?.view; return v ? toUcs(c, [v.cx, v.cy, 0]) : undefined; } },
   LASTPOINT: {
     type: 'point', desc: t('Son girilen nokta'), init: [0, 0, 0],
-    get: (c) => { const p = c.lastPoint || c.editor?.lastPoint; return p ? [p[0], p[1], p[2] || 0] : undefined; },
-    set: (v, c) => { if (!c || typeof c !== 'object') return; c.lastPoint = v; if (c.editor) c.editor.lastPoint = v; },
+    get: (c) => { const p = c.lastPoint || c.editor?.lastPoint; return p ? toUcs(c, [p[0], p[1], p[2] || 0]) : undefined; },
+    set: (v, c) => { if (!c || typeof c !== 'object') return; if (c.editor?.ucs) v = [...c.editor.toW(v), v[2] || 0]; c.lastPoint = v; if (c.editor) c.editor.lastPoint = v; },
   },
 };
 for (let i = 1; i <= 5; i++) {
