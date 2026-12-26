@@ -20,7 +20,7 @@
 //   unevaluated  değerlendirilmeyen cihazlar: seçicilik çiftlerinde yer almayan şalterler ve nedeni
 import { SOURCE_KINDS, branchType, natural } from '../../net/model.js';
 import { deviceLabel, MODELS } from '../../tcc/devices.js';
-import { N_, t, tOut, tcOut, numLocale, getOutLang } from '../../i18n.js';
+import { N_, t, tOut, tcOut, numLocale, localeNum, getOutLang } from '../../i18n.js';
 import { csvRow, csvCellQ } from '../../csvout.js';
 // CSV dosyaya yazılır: başlık ve hücre metinleri tOut (belgenin çıktı dili). Şemadaki Türkçe etiketler ileti kimliğidir
 // (N_ ile işaretli); başlık satırı docHeaders/docCsv'de çevrilir, şema dondurulmuş veri olarak kalır.
@@ -71,7 +71,7 @@ export const DOC_CSV_KINDS = Object.keys(DOC_CSV_SCHEMA);
 /** Listenin başlık satırı (sütun etiketleri) */
 export const docHeaders = (kind) => (DOC_CSV_SCHEMA[kind]?.columns || []).map((c) => tOut(c[1]));
 
-const nf = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nf = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 const kA = (v) => (v == null ? '' : nf(v / 1000, 3));
 
 /**

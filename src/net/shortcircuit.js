@@ -31,7 +31,7 @@ import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
 import { topology, modesOf, envelope, modeKindOut } from './opmodes.js';
 import { natural, sourceKindOut } from './model.js';
-import { t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
@@ -487,7 +487,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 }
 
 // ---------------------------------------------------------------- CSV
-const nf = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nf = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
 const noSrc = (inf, v) => (inf && v == null ? tOut('kaynak verisi yok') : kA(v)); // S"kQ yok: en büyük akım hesaplanamaz
 const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Kontrol edilemedi'), info: tOut('Bilgi') });

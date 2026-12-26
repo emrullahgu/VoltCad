@@ -14,11 +14,11 @@ import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
 import { driftFor, driftHead, driftLines } from './autocircuit.js';
-import { tOut, tnOut, numLocale, getOutLang, lowerFirst, tcOut } from './i18n.js';
+import { tOut, tnOut, numLocale, localeNum, getOutLang, lowerFirst, tcOut } from './i18n.js';
 import { pctOut, toOut, dateOut } from './i18nout.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
-const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : localeNum(+v, numLocale(getOutLang()), d));
 const lowOut = (s) => lowerFirst(s, getOutLang());
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', UNK = '0.6 0.45 0.05';
 /** Üç sonuçlu yargının metni ve rengi (true: uygun, false: uygun değil, null: denetlenemedi) */

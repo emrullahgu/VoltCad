@@ -25,7 +25,7 @@ import { projectBusways } from './busway.js';
 import { runUnbalanced } from './unbalrun.js';
 import { VD_REFS } from './loadflow.js';
 import { modePages, layerHex } from './views.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 
 export const WIZ_VERSION = 1;
@@ -67,7 +67,7 @@ const pos = (v, d = null) => (num(v) > 0 ? +v : d);
 const str = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const nameOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
-const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(getOutLang()), d));
 
 // ---------------------------------------------------------------- normalleştirme
 function normCircuit(c, i) {

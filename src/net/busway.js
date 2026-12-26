@@ -19,7 +19,7 @@ import { voltageDrop } from '../calc.js';
 import { RHO20, ALPHA20 } from '../losses.js';
 import { shortCircuit, projectShortCircuit } from '../sc60909.js';
 import { overall, judge, given, cosGiven, lvVolt } from '../verdict.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, localeNum } from '../i18n.js';
 
 export const BUSWAY_SCHEMA = 'voltcad.busway/1';
 export const REFS = {
@@ -34,7 +34,7 @@ export const REFS = {
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+String(v).replace(',', '.')) ? d : +String(v).replace(',', '.'));
 const pos = (v, d = null) => { const x = num(v, null); return x != null && x > 0 ? x : d; };
 const str = (v) => (v == null ? '' : String(v).trim());
-const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 
 /**
  * KURGUSAL örnek tipler — gerçek ürün / üretici verisi DEĞİLDİR (sample: true). Yalnız arayüzü denemek içindir; proje hesabında

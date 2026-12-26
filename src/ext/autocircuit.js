@@ -10,7 +10,7 @@ import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
-  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, powerGapText, symbolCount, MAX_CIRCUIT_NO,
+  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, drawingCircuits, auditInstallation, powerGapText, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale, tc } from '../i18n.js';
@@ -108,8 +108,9 @@ async function autoCircuit() {
   const toM = unitToMeter(doc.units);
   const kindFixes = commitWithPanels(H, doc, t('AUTODEVRE {pano}: {planCount} devre', { pano: res.pano, planCount: plan.length }), out.changes, names, (pns) => {
     let addedNos = [], fixes = [];
+    const snap = drawingCircuits(doc, proj.list); // çizim bir kez okunur
     for (const p of pns) {
-      const r = syncPanel(p, doc, toM, syncOpt(p));
+      const r = syncPanel(p, doc, toM, { ...syncOpt(p), snap });
       if (p === pn) { addedNos = r.added; fixes = applyCircuitKinds(p, plan, r.added); }
     }
     // "yalnız yeni devreler": cetvele yeni eklenen satırlar (dolu numara güncellendiyse o satırın fazına dokunulmaz)
@@ -303,7 +304,7 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
 /** Panoların cetvellerini çizimden günceller (syncPanel) — tek geri alma adımı */
 function syncFromDrawing(H, names) {
   const doc = H.doc, toM = unitToMeter(doc.units);
-  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true }) })));
+  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => { const snap = drawingCircuits(doc, H.project().list); return pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true, snap }) })); });
   // PANO penceresindeki "Çizimden güncelle" ile aynı: programın yazdığı etiketler de cetveldeki kabloya gelir
   const lu = labelUpdates(doc, H.project().list.filter((p) => names.includes(p.name)));
   if (lu.changes.length) doc.commit(t('Linye etiketleri güncellendi'), lu.changes);

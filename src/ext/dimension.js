@@ -23,7 +23,7 @@ import * as CAT from './catalog.js';
 import { commitCables } from '../autocircuit.js';
 import { labelReport } from '../routelabel.js';
 import { reportFinding } from '../rules/calcfind.js';
-import { t, tOut, getLang, getOutLang, numLocale, tcOut, tc } from '../i18n.js';
+import { t, tOut, getLang, getOutLang, numLocale, localeNum, tcOut, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { isolateLtr } from '../ui/bidi.js';
 
@@ -60,13 +60,13 @@ function scProvider(proj) {
   return scAnalyze(M, { modes: A.modes, topo: A.topo, settings: normalizeSc(d?.sc2) });
 }
 /** Yük akışından devre akımı: tüm etkin modlarda dal faz akımlarının en büyüğü (zarf) */
-function ibProvider() {
+function ibProvider(graph) {
   const P = project();
   if (!P) return null;
   let modes = [null];
   try {
     const d = mdoc();
-    const M = buildNetModel({ project: P, graph: buildNetGraph(d && typeof d.items === 'object' ? d : null, P), net: d?.net ?? null });
+    const M = buildNetModel({ project: P, graph: graph(), net: d?.net ?? null });
     const ms = modesOf(M);
     if (ms.length) modes = ms.map((m) => m.id);
   } catch { /* tek mod */ }
@@ -113,16 +113,18 @@ function thdProvider() {
   return thd;
 }
 /** Cetvel ile çizimdeki gücü farklı devreler */
-function powerProvider() {
+function powerProvider(graph) {
   const d = mdoc();
   if (!d || typeof d.items !== 'object') return [];
-  try { return powerMismatches(buildNetGraph(d, project())); } catch { return []; }
+  try { return powerMismatches(graph()); } catch { return []; }
 }
 function providers(st = dimState()) {
   let hasSc = false;
   try { hasSc = !!getShortCircuit(); } catch { hasSc = false; }
   const sc = hasSc ? (proj) => { try { return scProvider(proj); } catch { return null; } } : null;
-  return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(), thd: thdProvider(), power: powerProvider(), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
+  let G = null; // çizim + pano grafiği iki sağlayıcıda ortak: bir kez kurulur
+  const graph = () => { const d = mdoc(); return (G ||= buildNetGraph(d && typeof d.items === 'object' ? d : null, project())); };
+  return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(graph), thd: thdProvider(), power: powerProvider(graph), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
 }
 
 /** Geçerli projede boyutlandırma (uygulamadan) */
@@ -187,7 +189,7 @@ registerLispInstaller((lisp) => {
 });
 
 // ---------------- diyalog ----------------
-const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(loc), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : localeNum(+v, numLocale(loc), d));
 // girilmemiş PE kesiti faz kesitine eşit sayılır (net/dimension.js): ayrıca yazılmaz
 const cfg = (o, loc) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
 /** Uygulanan değişiklik: "TP-1/3 2,5→6, In 10→16 A"; yalnız cihaz değiştiyse kesit yazılmaz */

@@ -12,11 +12,12 @@ import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
   circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, powerGapTrace, LINYE_LAYER, LOAD_CATS,
+  drawingSnap,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
 import { loopMissText } from './rules/panel-level.js';
 import { panelTopology } from './netgraph.js';
-import { t, tOut, N_, fmtNum, fmtNumOut, numLocale } from './i18n.js';
+import { t, tOut, N_, fmtNum, fmtNumOut, numLocale, localeNum } from './i18n.js';
 
 export const CAT_LABEL = { aydinlatma: t('Aydınlatma'), priz: t('Priz'), priz3f: t('Trifaze priz') };
 export const DEFAULT_CAT_ORDER = ['aydinlatma', 'priz', 'priz3f'];
@@ -42,8 +43,9 @@ export function circuitCable(row, cat) {
 }
 const EPS = 1e-9;
 const clone = (o) => structuredClone(o);
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '?' : localeNum(+v, numLocale(), d));
+const COLL = new Intl.Collator('tr', { numeric: true }); // localeCompare seçenekle her karşılaştırmada yeniden kurar
+const natural = (a, b) => COLL.compare(String(a), String(b));
 
 /** İki nokta arası güzergâh uzaklığı (routePoints ile aynı ölçü) */
 export const routeDist = (a, b, ortho = true) => (ortho ? Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) : Math.hypot(b[0] - a[0], b[1] - a[1]));
@@ -540,7 +542,7 @@ export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCi
 // ---- Cetvel çizimle uyumlu mu: cetvelden genel sonuç yazan her yer (PANO, rapor, CSV, çizilen cetvel, ONKONTROL, TESISATDENETIM) bunu kullanır ----
 
 /** Karşılaştırmanın çizim tarafı (pahalı bölüm); pencere yenilenirken bir kez alınıp scheduleDrift'e verilir */
-export const drawingCircuits = (doc, list) => ({ circuits: collectCircuits(doc).circuits, nested: nestedCircuits(doc), routes: routeLengths(doc, list.map((p) => p.name)) });
+export const drawingCircuits = (doc, list) => drawingSnap(doc, list.map((p) => p.name));
 /** Çizimden aktarılmış olup çizimde sembolü kalmamış satırlar */
 const staleRowsOf = (list, circuits, nested) => list.flatMap((pn) => (pn.circuits || []).filter((r) => { const k = circuitKey(pn.name, r.no); return r._autoDesc != null && !circuits.has(k) && !nested.has(k); })
   .map((r) => ({ pano: pn.name, no: String(r.no), desc: r.desc || '', P: +r.P || 0 })));

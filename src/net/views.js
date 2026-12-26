@@ -20,7 +20,7 @@
 //   Kâğıt: A3 → A2 → A1 → A0 (yatay) içinde ölçek 1'de sığan en küçüğü; A0'a sığmazsa küçültülür (ölçek < 1).
 import { natural, sourceKindOut, branchType } from './model.js';
 import { topology, switchState, modesOf, modeKindOut } from './opmodes.js';
-import { t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, tcOut } from '../i18n.js';
 
 export const VIEWS_VERSION = 1;
 /** Görünüm türleri → katman */
@@ -56,7 +56,7 @@ export const PAPERS = Object.freeze([['A3', 420, 297], ['A2', 594, 420], ['A1', 
 export const GRID = Object.freeze({ col: 22, src: 0, lane: -32, bus: -48, row: 62, loadLen: 34, text: 2.5, margin: 15, title: 22 });
 
 const str = (v) => (v == null ? '' : String(v));
-const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(getOutLang()), d));
 /** Eski (v1) pafta anahtarı: ASCII dışı karakterler '_' — farklı kimlikler çakışabilir; yalnız eski paftaları bulmak için */
 export const pageKeyLegacy = (modeId) => str(modeId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 40) || 'mod';
 /** FNV-1a 32 bit (onaltılık, 8 hane) */

@@ -289,6 +289,19 @@ export function decimalSep(code = lang) {
   try { return (1.5).toLocaleString(numLocale(code)).replace(/\d/g, '').charAt(0) || '.'; } catch { return '.'; }
 }
 
+const numFormats = new Map();
+/**
+ * (+v).toLocaleString(yerel, { maximumFractionDigits: digits, useGrouping: group }) ile aynı yazı; biçimleyici bir kez kurulur.
+ * toLocaleString seçenekle her çağrıda yeni biçimleyici kurar (~40 µs): 3000 devrelik projede BOYUTLANDIR bu yüzden 30 sn uzuyordu.
+ * group verilmezse yerelin kuralı geçer (es / pl: 1234, 12.345); true her zaman gruplar.
+ */
+export function localeNum(v, locale, digits, group) {
+  const k = `${locale}|${digits}|${group}`;
+  let f = numFormats.get(k);
+  if (!f) numFormats.set(k, f = new Intl.NumberFormat(locale, { maximumFractionDigits: digits, useGrouping: group }));
+  return f.format(+v);
+}
+
 /**
  * editor.js fmt() kuralları (≥1e6 üstel, en çok `digits` ondalık), dil seçilebilir. fmt() bu birimde DEĞİŞTİRİLMEDİ.
  * Varsayılan GRUPLAMASIZ: fmtNum(1234.5) → tr "1234,5", en "1234.5" — parseNum ile her dilde gidiş-dönüş güvenli,
@@ -300,7 +313,7 @@ export function fmtNum(v, digits = 3, { lang: code = lang, group = false } = {})
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
   if (Math.abs(n) >= 1e6) return n.toExponential(4);
-  return (+n.toFixed(digits)).toLocaleString(numLocale(code), { maximumFractionDigits: digits, useGrouping: group });
+  return localeNum(+n.toFixed(digits), numLocale(code), digits, group);
 }
 /**
  * Cümle içinde geçen ad: yalnız ilk harf küçülür ("Etanj priz (IP44)" → "etanj priz (IP44)"); kısaltma (LED, AG) ve

@@ -345,18 +345,16 @@ function curveEnds(e) {
 /** Uç noktaları tolerans içinde kümeler (ızgara karması + birleşim kümesi) */
 function clusterPoints(pts, tol) {
   const cell = tol > 0 ? tol : 1e-9;
-  const grid = new Map();
-  const k = (x, y) => `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
+  const grid = new Map(); // hücre x → (hücre y → nokta dizinleri): 200 bin uçta 1,8 milyon "x,y" dizgisi kurulmaz
   const parent = pts.map((_, i) => i);
   const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   pts.forEach((p, i) => {
     const cx = Math.floor(p[0] / cell), cy = Math.floor(p[1] / cell);
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      for (const j of grid.get(`${cx + dx},${cy + dy}`) || []) if (Math.hypot(pts[j][0] - p[0], pts[j][1] - p[1]) <= tol) { const a = find(i), b = find(j); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); }
-    }
-    const key = k(p[0], p[1]);
-    if (!grid.has(key)) grid.set(key, []);
-    grid.get(key).push(i);
+    for (let dx = -1; dx <= 1; dx++) { const col = grid.get(cx + dx); if (col) for (let dy = -1; dy <= 1; dy++) {
+      for (const j of col.get(cy + dy) || []) if (Math.hypot(pts[j][0] - p[0], pts[j][1] - p[1]) <= tol) { const a = find(i), b = find(j); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); }
+    } }
+    let col = grid.get(cx); if (!col) grid.set(cx, col = new Map());
+    const cell0 = col.get(cy); if (cell0) cell0.push(i); else col.set(cy, [i]);
   });
   const groups = new Map();
   pts.forEach((_, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); });

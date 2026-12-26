@@ -18,7 +18,7 @@
 import { transformerIssue } from '../sc60909.js';
 import * as X from './cmatrix.js';
 import { lineFromSpec, phaseIdx, scaleMat, seqMatrix } from './linecalc.js';
-import { t, tOut, numLocale, getOutLang, decimalSep, tcOut } from '../i18n.js';
+import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow } from '../csvout.js';
 import { toOut } from '../i18nout.js';
@@ -27,7 +27,7 @@ const { C } = X;
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 
 export const UB_VERSION = 1;
 /** Faz bağlantıları (src/net/model.js PHASE_CONNS ile aynı) */
