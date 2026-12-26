@@ -19,6 +19,8 @@ const MAX_DWL_BYTES = 16 * 1024;
 
 function sleepSync(ms) { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch { /* yok */ } }
 const rnd = () => Math.random().toString(36).slice(2, 10);
+/** Dosyanın yanındaki geçici ad; dosya adı uzunsa ad kısalır (dosya sistemleri tek ada en çok 255 birim tanır) */
+const tempFor = (dir, base) => { const tail = `.${process.pid}.${rnd()}.vctmp`, name = `.${base}${tail}`; return path.join(dir, Buffer.byteLength(name) <= 255 ? name : tail); };
 
 /** Yedeklenen tür mü (yalnız çizimler; SVG/PNG/PDF dışa aktarımları yedeklenmez) */
 const isDrawing = (p) => typeof p === 'string' && DRAWING.test(p);
@@ -94,17 +96,24 @@ function writeSynced(fsx, file, data) {
   } finally { fsx.closeSync(fd); }
 }
 
+/** Yerinde yazılan dosyayı diske işlet; desteklemeyen sürücü yok sayılır, "disk dolu / G-Ç hatası" yutulmaz */
+function syncFile(fsx, file) {
+  let fd = null;
+  try { fd = fsx.openSync(file, 'r+'); fsx.fsyncSync(fd); } catch (e) { if (e && LOST.includes(e.code)) throw e; } finally { if (fd != null) fsx.closeSync(fd); }
+}
+const sameContent = (fsx, a, b) => { try { return fsx.readFileSync(a).equals(fsx.readFileSync(b)); } catch { return false; } };
+
 /**
- * Atomik olmayan son çare: dolu geçici dosyayı hedefin üzerine kopyala. Yarıda kalırsa (disk doldu, bağlantı koptu) eski içerik geri
+ * Atomik olmayan son çare: dolu geçici dosyayı hedefin üzerine kopyala. Hedefe hiç yazılamadıysa (başka program tutuyor) yalnız hata verilir. Yarıda kalırsa (disk doldu, bağlantı koptu) eski içerik geri
  * konur; o da olmazsa eski içeriğin kopyası silinmez ve yeri hatada söylenir. Yani hiçbir durumda tek kopya yok olmaz.
  */
 function copyOver(fsx, tmp, target, dir, base) {
-  const old = path.join(dir, `.${base}.${process.pid}.${rnd()}.vctmp`);
+  const old = tempFor(dir, base);
   let keep = false;
   try {
     fsx.copyFileSync(target, old); // yer yoksa burada durur: hedefe hiç dokunulmaz
-    try { fsx.copyFileSync(tmp, target); } catch (e) {
-      try { fsx.copyFileSync(old, target); } catch {
+    try { fsx.copyFileSync(tmp, target); syncFile(fsx, target); } catch (e) {
+      if (!sameContent(fsx, old, target)) try { fsx.copyFileSync(old, target); } catch {
         const saved = path.join(dir, base.slice(0, base.length - path.extname(base).length) + '_onceki' + path.extname(base));
         keep = true;
         let at = old;
@@ -137,7 +146,7 @@ function safeWrite(fsx, file, data, { backup = true } = {}) {
   if (st && st.isFile()) {
     try { fsx.accessSync(target, fsx.constants.W_OK); } catch (e) { if (e && ['EPERM', 'EACCES', 'EROFS'].includes(e.code)) throw Object.assign(new Error('salt okunur'), { code: e.code === 'EROFS' ? 'EROFS' : 'READONLY' }); }
   }
-  const tmp = path.join(dir, `.${base}.${process.pid}.${rnd()}.vctmp`);
+  const tmp = tempFor(dir, base);
   let bak = null, atomic = true, backupError = null;
   try {
     writeSynced(fsx, tmp, data);
@@ -145,7 +154,7 @@ function safeWrite(fsx, file, data, { backup = true } = {}) {
       try { fsx.chmodSync(tmp, st.mode & 0o7777); } catch { /* Windows / izin yok: önemsiz */ }
       if (backup && isDrawing(target)) {
         const want = bakPathFor(target);
-        const btmp = path.join(dir, `.${path.basename(want)}.${process.pid}.${rnd()}.vctmp`);
+        const btmp = tempFor(dir, path.basename(want));
         try { fsx.copyFileSync(target, btmp); renameRetry(fsx, btmp, want); bak = want; } catch (e) {
           try { if (fsx.existsSync(btmp)) fsx.unlinkSync(btmp); } catch { /* yok */ }
           backupError = (e && e.code) || 'EIO'; // yedek alınamadı: çizim yine atomik yazılır

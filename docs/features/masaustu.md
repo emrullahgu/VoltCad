@@ -1,6 +1,6 @@
 # Masaüstü uygulaması: pencere, dosya açma, izleme, çökme
 
-**Dosyalar:** `electron/main.cjs` (kabuk), `electron/winstate.cjs` (pencere yerleşimi), `electron/fileio.cjs` (okuma ve hata iletileri), `electron/filewatch.cjs` (disk izleme), `electron/hang.cjs` (yanıt vermeyen pencere, ana süreç hatası), `electron/ipc/plot.cjs` (yazdırma), `src/openqueue.js` (açma sırası), `src/ext/checkout.js` ve `src/ext/filetabs.js` (sekme tarafı), `build/installer.nsh` (Windows kurulumu). Testler: `tests/r5-masaustu.test.js`. Paketler ve işletim sistemi farkları: [platforms](platforms.md).
+**Dosyalar:** `electron/main.cjs` (kabuk), `electron/winstate.cjs` (pencere yerleşimi), `electron/fileio.cjs` (okuma ve hata iletileri), `electron/filewatch.cjs` (disk izleme), `electron/hang.cjs` (yanıt vermeyen pencere, ana süreç hatası), `electron/ipc/plot.cjs` (yazdırma), `src/openqueue.js` (açma sırası), `src/ext/checkout.js` ve `src/ext/filetabs.js` (sekme tarafı), `build/installer.nsh` (Windows kurulumu). Testler: `tests/r5-masaustu.test.js`, `tests/bulgu-masaustu.test.js`. Paketler ve işletim sistemi farkları: [platforms](platforms.md).
 
 ## Pencere
 
@@ -23,7 +23,7 @@ Açılamayan dosyalar tek iletide, nedeniyle listelenir. Okuma 0,7 saniyeyi aşa
 | Durum | Ne olur |
 |---|---|
 | Salt okunur dosya | Açılırken söylenir, durum çubuğunda *SALT OKUNUR* görünür; kaydederken başka ad istenir |
-| Başka programın kilitlediği dosya | Kayıt durur, neden söylenir, *Farklı kaydet* önerilir; çizim açık ve kaydedilmemiş kalır |
+| Başka programın kilitlediği dosya | Kayıt durur, neden söylenir, *Farklı kaydet* önerilir; çizim açık ve kaydedilmemiş kalır. Dosyaya dokunulmamışsa yanına kopya bırakılmaz |
 | Disk dolu | Eski dosya olduğu gibi kalır, yarım dosya bırakılmaz |
 | Kopmuş ağ sürücüsü | "Silindi" denmez; ulaşılamadığı bir kez bildirilir, bağlantı gelince izleme sürer |
 
@@ -40,7 +40,8 @@ Açık bütün çizimler 2 saniyede bir denetlenir. Arka plandaki dosya değişi
 - Arayüz süreci çökerse (ör. bellek yetmedi) boş pencere yerine *Yeniden başlat* sorulur.
 - Çizim penceresi yanıt vermezse *Bekle / Yeniden başlat / Kapat* sorulur (kapatma denemesinden 5 sn sonra ya da işletim sistemi pencereyi yanıtsız sayınca). Pencere kendine gelirse soru kapanır; *Bekle* denirse bir dakika yeniden sorulmaz.
 - Ana süreçte beklenmeyen hata `userData/hata.log` dosyasına yazılır (256 KB'ta döner, makineden çıkmaz) ve oturumda bir kez söylenir; program çalışmayı sürdürür.
-- İşletim sistemi oturumu kapanırken kaydedilmemiş çizim varsa kapanış bekletilir ve kurtarma kaydı hemen yazılır.
+- İşletim sistemi oturumu kapanırken kaydedilmemiş çizim varsa kapanış bekletilir ve kurtarma kaydı hemen yazılır. Kurtarma deposu bu oturumda açılamadıysa etkin çizim `.sv$` olarak yazılır.
+- Bilgisayar yeniden başladıysa aynı kullanıcının önceki oturumdan kalan kilidi hemen bayat sayılır; süre dolması beklenmez.
 
 ## Yazdırma
 
@@ -56,6 +57,8 @@ Açılışta ağ isteği yoktur; denetim yalnız kullanıcı isteyince yapılır
 
 ## Sınırlar
 
+- Dosya adı 244 karakteri aşarsa kilit dosyası oluşturulamaz ve çizim o adla kaydedilemez; daha kısa bir ad seçin. Klasör yolunun uzunluğu sorun değildir.
+- Kurtarma deposu kapalıyken oturum kapanırsa yalnız etkin çizim `.sv$` olarak yazılır; arka plandaki sekmeler yazılmaz.
 - Eşlenmiş sürücü ile ağ yolunun aynı dosya olduğu, dosya izleme ya da kilit açıkken ve dosya adı aynıysa anlaşılır. Dosya numarası vermeyen bazı ağ depolarında iki ayrı dosya sayılır.
 - Son kurtarma kaydından sonraki değişiklikler kaybolur: en çok yaklaşık 15–20 sn, yazması 0,5 sn'yi aşan çok büyük çizimlerde 60 sn'ye kadar. Aynı anda birden çok çizim değişiyorsa sırayla yazılır.
 - Windows atlama listesi yalnız kurulu sürümde çalışır; taşınabilir sürüm dosya türü kaydetmez.
