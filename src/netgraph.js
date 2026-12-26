@@ -17,7 +17,7 @@
 //    (açık anahtar kenarı keser; BSD-3-Clause, © pandapower geliştiricileri) — kaynaktan açık şalterleri geçmeden
 //    erişilemeyen her düğüm enerjisizdir; `elements_on_path` karşılığı upstreamPath.
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
-import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, labelKey, LINYE_LAYER } from './electrical.js';
+import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, labelKey, isRoutePoly, routeVerts, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
 import { isMccbRow, isMccbMain } from './selectivity.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
@@ -154,14 +154,14 @@ export function sheetEntities(doc) {
 
 const routePts = (e) => {
   if (e.type === 'LINE' && e.startPoint && e.endPoint) return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
-  if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) {
-    const M = ocsMatrix(e), v = e.vertices.filter((p) => p && isFinite(p.x) && isFinite(p.y)).map((p) => ocsApply(M, [p.x, p.y]));
+  if ((isRoutePoly(e) || e.type === 'POLYLINE') && Array.isArray(e.vertices)) {
+    const M = ocsMatrix(e), v = routeVerts(e).filter((p) => p && isFinite(p.x) && isFinite(p.y)).map((p) => ocsApply(M, [p.x, p.y]));
     if ((e.flag & 1 || e.closed) && v.length > 2) v.push(v[0]);
     return v;
   }
   return null;
 };
-const isRoute = (e) => (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE' || e.type === 'LINE') && (!!e._circuit || e.layer === LINYE_LAYER);
+const isRoute = (e) => (isRoutePoly(e) || e.type === 'POLYLINE' || e.type === 'LINE') && (!!e._circuit || e.layer === LINYE_LAYER);
 const isPanelSym = (e) => e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano';
 /** 'pano' kategorisindeki ek / geçiş sembolleri: güzergâhların eklendiği nokta (bara değil) */
 const JOINT_SYMS = new Set(['VC_BUAT', 'VC_SAYAC']);
@@ -169,7 +169,7 @@ const JOINT_SYMS = new Set(['VC_BUAT', 'VC_SAYAC']);
  *  çizginin kapanış parçası yok, ardışık köşe çiftleri */
 const labelSegs = (e) => {
   if (!Array.isArray(e.vertices)) return [];
-  const v = e.vertices, M = ocsMatrix(e), out = [];
+  const v = routeVerts(e), M = ocsMatrix(e), out = [];
   for (let i = 1; i < v.length; i++) {
     const a = v[i - 1], b = v[i];
     if (a && b && isFinite(a.x) && isFinite(a.y) && isFinite(b.x) && isFinite(b.y)) out.push([ocsApply(M, [a.x, a.y]), ocsApply(M, [b.x, b.y])]);

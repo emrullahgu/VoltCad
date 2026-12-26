@@ -1,0 +1,17 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "외부 참조는 파일 경로만 기록되며 내용은 파일에 포함되지 않습니다: {list}. 내용이 필요하면 먼저 결합하십시오(XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "도면 단위가 지정되지 않아 경로 길이를 분전반 표로 옮기지 않았습니다. UNITS로 단위를 선택한 뒤 다시 업데이트하거나 L을 직접 입력하십시오",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "도면 단위가 지정되지 않았습니다. 덕트 / 배관 길이를 1 단위 = 1 mm로 기록했습니다. UNITS로 단위를 선택하십시오",
+  "DİKKAT: {text}.": "주의: {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "기호가 없는 이전 경로를 삭제하고 새 경로를 그렸습니다(실행 취소: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "외부 참조 도면은 자재로 세지 않았습니다: {list}. 그 안의 기호는 이 수량표에 없습니다.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "주의: 이름이 기존 설비나 철거 예정 설비를 나타내는 도면층의 기호도 집계했습니다: {list}. 새 자재가 아니면 빼십시오.",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "\"{name}\" 파일의 단위가 바뀌었습니다({v} → {v1}). 삽입 축척은 그대로입니다. 평면도 크기가 맞지 않으면 SCALE로 삽입을 {k}배 하십시오.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "외부 참조가 일반 블록으로 바뀌었습니다: {list}",
+  "{n} sembol linye güzergâhının dışında": "심볼 {n}개가 회로 경로를 벗어남",
+  "güzergâh pano sembolüne varmıyor": "경로가 분전반 심볼에 닿지 않음",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L은 실제 배선 길이가 아닙니다. DEVRE로 경로를 다시 그리십시오)",
+  "Güzergâhın uğramadığı semboller": "경로가 지나지 않는 심볼",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "프로그램이 그린 경로는 각 회로의 모든 심볼을 지납니다.",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "기호가 경로에서 떨어진 회로({list}): L이 유효하지 않습니다. DEVRE로 경로를 다시 그리십시오"
+}

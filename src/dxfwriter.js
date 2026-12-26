@@ -12,7 +12,7 @@ import { isTilted } from './ocs.js';
 import { drawingLimits } from './plot/plotcalc.js';
 import { writeR12Mesh } from './dxf/r12poly.js'; // dosya uyumu: çokgen ağı / çok yüzlü ağ
 import { r12Tables, r12TableRecords, unusedBlocks, R12_UNIT_NOTE } from './dxf/r12tables.js';
-import { registry as EXT } from './ext-api.js';
+import { registry as EXT, blockWriteInfo } from './ext-api.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -249,12 +249,12 @@ export function earClip(ring) {
   return tris;
 }
 
-function collectBlocks(ents, blocks, used, map = (x) => x) {
+function collectBlocks(ents, blocks, used, map = (x) => x, doc = null) {
   for (const e0 of ents) {
     const e = map(e0);
     if (e.type === 'INSERT' && !e._xf && blocks.has(e.name) && !used.has(e.name)) {
       used.add(e.name);
-      collectBlocks(blocks.get(e.name).entities || [], blocks, used, map);
+      if (!blockWriteInfo(blocks.get(e.name), e.name, doc)?.noEntities) collectBlocks(blocks.get(e.name).entities || [], blocks, used, map, doc);
     }
   }
 }
@@ -291,7 +291,7 @@ export function writeDxf(doc, view = false) {
   w.g(0, 'TABLE'); w.g(2, 'LAYER'); w.i(70, doc.layers.size);
   for (const L of doc.layers.values()) {
     const aci = layerAci(L); // ikiz ACI indeksi (10, 50 …) korunur
-    w.g(0, 'LAYER'); w.s(2, L.name); w.i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0));
+    w.g(0, 'LAYER'); w.s(2, L.name); w.i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0) | (L.name.includes('|') && blockWriteInfo(null, L.name, doc) ? 48 : 0)); // 48: dış referansa bağımlı
     w.i(62, L.off ? -aci : aci); w.s(6, w.T.ltype(L.lt) || 'CONTINUOUS');
   }
   w.g(0, 'ENDTAB');
@@ -299,15 +299,16 @@ export function writeDxf(doc, view = false) {
   w.g(0, 'ENDSEC');
   // BLOCKS
   const used = new Set();
-  collectBlocks(ents, doc.blocks, used, dyn);
-  collectBlocks(unusedBlocks(doc, used, dynUsed).map((name) => dyn({ type: 'INSERT', name })), doc.blocks, used, dyn); // eklemesi olmayan tanımlar da saklanır
+  collectBlocks(ents, doc.blocks, used, dyn, doc);
+  collectBlocks(unusedBlocks(doc, used, dynUsed).map((name) => dyn({ type: 'INSERT', name })), doc.blocks, used, dyn, doc); // eklemesi olmayan tanımlar da saklanır
   w.g(0, 'SECTION'); w.g(2, 'BLOCKS');
   for (const name of used) {
     const b = doc.blocks.get(name);
-    const bp = b.basePoint || { x: 0, y: 0, z: 0 };
-    w.g(0, 'BLOCK'); w.s(8, '0'); w.s(2, name); w.i(70, name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0);
+    const bp = b.basePoint || { x: 0, y: 0, z: 0 }, xr = blockWriteInfo(b, name, doc); // dış referans: bayrak + yol, içeriksiz (dxf2004.js gibi)
+    w.g(0, 'BLOCK'); w.s(8, '0'); w.s(2, name); w.i(70, xr ? xr.flags : name.startsWith('*') ? 1 : (b.entities || []).some((x) => x.type === 'ATTDEF') ? 2 : 0);
     w.g(10, bp.x); w.g(20, bp.y); w.g(30, bp.z || 0); w.s(3, name);
-    for (const be of b.entities || []) writeEntity(w, dyn(be), doc.blocks);
+    if (xr?.path) w.s(1, xr.path);
+    for (const be of xr?.noEntities ? [] : b.entities || []) writeEntity(w, dyn(be), doc.blocks);
     w.g(0, 'ENDBLK'); w.s(8, '0');
   }
   w.g(0, 'ENDSEC');

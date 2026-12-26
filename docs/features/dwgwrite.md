@@ -100,6 +100,8 @@ kayba karşılık gelir. Yapılan her değişiklik öz denetim raporunda "Dönü
 Yamalar `patches/` altında ayrı dosyadır; upstream (LibreDWG GitHub) kabul ettikçe `LIBREDWG_TAG` güncellenip yamadan
 çıkarılır. Bu depodan otomatik gönderim yapılmaz (geliştirici el ile PR açar).
 
+Çatal dış referans bayrağını ve yolunu yazmaz; `forkfix.js` bunları DWG baytlarında tamamlar. Yitirilen dış referans öz denetimde hatadır.
+
 ## DWG R2000 dosya modeli (yerleşik yazıcı)
 
 Düzen (ODA §3, R13–R15 dosya biçimi):

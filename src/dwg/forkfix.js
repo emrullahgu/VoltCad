@@ -2,12 +2,15 @@
 // Ölçülen kayıplar (tests/dosya-tablo-alanlari.test.js): LAYER 290 = 0 yok sayılıyor (çizdirilmeyen katman çizdirilir oluyor);
 // kapalı katmanın eksi renk indeksi 256'ya dönüşüyor; ikiz ACI indeksleri (10, 50, … 255) RGB'den aranırken 1, 2, … 7 oluyor;
 // gerçek renkli (420) nesne, öznitelik ve ölçü en yakın ACI (62) yerine ByLayer oluyor.
+// Dış referans bloğunun bayrağı (BLOCK 70: 4 / 8) ve yolu (BLOCK 1) hiç yazılmıyor: her referans boş sıradan bloğa dönüşüyor; referansa bağımlı
+// katmanın ("AD|KATMAN") bağımlılık biti de.
 // Yalnız bu alanları farklı olan nesneler Ü2.6 yerinde düzenleyicisiyle (src/dwg/inplace/edit.js) düzeltilir: katman kaydı yeniden
 // kodlanır (tanımın ham bitleri birebir üretmediğine dokunulmaz), varlıkta yalnız renk bitleri değişir.
 import { InplaceR2000 } from './inplace/edit.js';
 import { writeR2000 } from './inplace/r2000file.js';
 import { encodeXrecord } from './r2000.js';
 import { ACI_TWIN } from '../colors.js';
+import { decodeDxfText } from './selfcheck.js';
 
 /** Varlığın ortak verisindeki (ilk alt sınıf) 62 ve 420; tablo hücresi, tarama gibi türe özgü aynı kodlar karışmaz */
 function entityColor(e) {
@@ -41,8 +44,19 @@ export function fixForkColors(bytes, scan) {
   for (const r of scan.tables.get('LAYER')?.records || []) {
     if (r.type !== 'LAYER') continue;
     const c = r.i(62, 7) || 7, plot = r.has(290) ? r.i(290) !== 0 : true;
+    const dep = (r.i(70, 0) & 16) && S.rec(parseInt(r.handle, 16));
+    if (dep) { try { if (!S.open(parseInt(r.handle, 16)).o.xdep) { S.modify(parseInt(r.handle, 16), (o) => { o.xdep = 1; }); fixed++; } } catch { left++; } }
     // R2000 katman bayrakları: 2 kapalı, 16 çizdirilir (src/dwg/r2000.js buildTables)
     edit(r.handle, (o) => { o.flags = (o.flags & ~(2 | 16)) | (c < 0 ? 2 : 0) | (plot ? 16 : 0); o.color = Math.abs(c); });
+  }
+  const heads = new Map((scan.tables.get('BLOCK_RECORD')?.records || []).filter((r) => r.type === 'BLOCK_RECORD').map((r) => [String(r.s(2)).toUpperCase(), parseInt(r.handle, 16)]));
+  for (const b of scan.blocks) {
+    const f = b.block.i(70, 0), h = heads.get(String(b.block.s(2)).toUpperCase());
+    if (!(f & 4) || !(h > 0) || !S.rec(h)) continue;
+    try { // dış referans kaydında ilk / son varlık başvurusu yoktur (r2000spec.js BLOCK_HEADER)
+      const o = S.open(h).o;
+      if (!o.isXref) { S.modify(h, (x) => { x.isXref = 1; x.overlaid = f & 8 ? 1 : 0; x.xrefPath = decodeDxfText(b.block.s(1, '')); }, ['firstEnt', 'lastEnt']); fixed++; }
+    } catch { left++; }
   }
   const recolor = (e) => {
     e.children?.forEach(recolor); // INSERT öznitelikleri

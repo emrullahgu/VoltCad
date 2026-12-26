@@ -1,0 +1,17 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "Les références externes sont écrites uniquement avec leur chemin de fichier, leur contenu n’est pas inclus dans le fichier : {list}. Si le contenu est nécessaire, liez-les d’abord (XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "le dessin n’a pas d’unité, les longueurs de parcours n’ont pas été reportées dans le tableau : choisissez l’unité avec UNITS et actualisez à nouveau, ou saisissez L à la main",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "Le dessin n’a pas d’unité : les longueurs de goulottes / conduits ont été écrites avec 1 unité = 1 mm ; choisissez l’unité avec UNITS",
+  "DİKKAT: {text}.": "ATTENTION : {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "l’ancien parcours sans symbole a été supprimé et un nouveau a été tracé (annuler : U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "Les dessins en référence externe n’ont pas été comptés comme matériel : {list}. Les symboles qu’ils contiennent ne figurent pas dans ce métré.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "ATTENTION : les symboles situés sur des calques dont le nom désigne une installation existante ou à déposer ont aussi été comptés : {list}. Déduisez-les s’il ne s’agit pas de matériel neuf.",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "L’unité de \"{name}\" a changé ({v} → {v1}) ; l’échelle d’insertion est restée la même. Si le plan n’a pas la bonne taille, mettez l’insertion à l’échelle {k} avec SCALE.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "Référence externe devenue un bloc ordinaire : {list}",
+  "{n} sembol linye güzergâhının dışında": "{n} symbole(s) hors du parcours du circuit",
+  "güzergâh pano sembolüne varmıyor": "le parcours n’atteint pas le symbole du tableau",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L n’est pas la longueur réelle de la ligne ; redessinez le parcours avec DEVRE)",
+  "Güzergâhın uğramadığı semboller": "Symboles non atteints par le parcours",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "Les parcours dessinés par le programme atteignent tous les symboles de leurs circuits.",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "circuits dont les symboles sont éloignés de leur parcours ({list}) : L n’est pas valable, retracez le parcours avec DEVRE"
+}

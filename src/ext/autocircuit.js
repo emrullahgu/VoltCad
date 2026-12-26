@@ -5,12 +5,12 @@ import { labelText, labelTitle, labelUpdates, labelReport } from '../routelabel.
 import { insXY } from '../ocs.js';
 import { registerCommand, registerAction, registerMenuItem, registerXdataField, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
-import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, DEFAULT_POWER } from '../electrical.js';
+import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, lengthUnknown, lengthUnknownText, DEFAULT_POWER } from '../electrical.js';
 import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
-  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, powerGapText, symbolCount, MAX_CIRCUIT_NO,
+  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, powerGapText, offRouteText, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale, tc } from '../i18n.js';
@@ -237,7 +237,7 @@ function setupDialog(H, doc, ids, proj) {
       } catch (err) { preview.replaceChildren(h('span', { class: 'bad' }, err.message)); return; }
       const rows = plan.map((c, i) => {
         const L = polyLength(circuitRoute(start, c.items, o.ortho, angle)) * unitM;
-        return h('tr', {}, h('td', {}, `${o.pano}/${nos[i]}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)), h('td', { class: 'n' }, H.fmt(L, 1)),
+        return h('tr', {}, h('td', {}, `${o.pano}/${nos[i]}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)), h('td', { class: 'n' }, lengthUnknown(doc) ? '?' : H.fmt(L, 1)),
           h('td', {}, c.over ? h('span', { class: 'bad' }, t('tek sembol sınırı aşıyor ({v})', { v: [c.over.count && tc('sayı', 'adet'), c.over.W && t('güç')].filter(Boolean).join(', ') })) : ''));
       });
       preview.replaceChildren(
@@ -280,10 +280,10 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
       const row = pn?.circuits.find((r) => String(r.no) === String(c.no));
       const L = routes.get(c.no)?.length || 0;
       return h('tr', {}, h('td', {}, `${res.pano}/${c.no}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)),
-        h('td', { class: 'n' }, L ? H.fmt(L * toM, 1) : '—'), h('td', {}, row?.phase || ''), h('td', {}, row?.cable || ''),
+        h('td', { class: 'n' }, L ? (lengthUnknown(H.doc) ? '?' : H.fmt(L * toM, 1)) : '—'), h('td', {}, row?.phase || ''), h('td', {}, row?.cable || ''),
         h('td', {}, c.over ? h('span', { style: 'color:var(--danger)' }, t('tek sembol sınırı aşıyor')) : ''));
     });
-    const notes = [];
+    const notes = lengthUnknown(H.doc) ? [t('DİKKAT: {text}.', { text: lengthUnknownText() })] : [];
     if (skipped) notes.push(t('Zaten atanmış {skipped} sembole dokunulmadı.', { skipped }));
     if (out.redrawn.length) notes.push(t('Sembolü azalan devrelerin güzergâhı yeniden çizildi: {v}.', { v: out.redrawn.join(', ') }));
     if (out.emptied.length) notes.push(t('Tüm sembolleri taşınan devreler cetvelde duruyor (güç değerleri eski): {v} — pano cetvelinden silin veya düzenleyin.', { v: out.emptied.join(', ') }));
@@ -365,6 +365,9 @@ async function auditDialog() {
       ...section(t('Sembolü olmayan güzergâh / etiketler'), A.orphanRoutes.length,
         A.orphanRoutes.map((o) => row(t('{key} — {routes} güzergâh, {labels} etiket; çizimde bu devreye atanmış sembol yok', { key: o.key, routes: o.routes, labels: o.labels }), o.ids, t('{key} güzergâhı', { key: o.key }))),
         t('Sahipsiz güzergâh yok.'), A.scope.routes),
+      ...section(t('Güzergâhın uğramadığı semboller'), A.offRoutes.length,
+        A.offRoutes.map((o) => row(`${o.key} — ${offRouteText(o.off)}`, o.ids, t('{key} sembolleri', { key: o.key }))),
+        t('Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.'), A.scope.routes),
       ...section(t('Cetvele aktarılmamış / cetveli güncel olmayan devreler'), A.unsynced.length,
         [...A.unsynced.map((u) => row(`${u.key} — ${u.missing ? t('cetvelde satırı yok (çizimde P = {v} kW)', { v: H.fmt(u.diffs[0].drawing, 3) }) : t('cetvel güncel değil: {v}', { v: u.diffs.map((d) => (d.field === 'P' ? t('P cetvelde {panel} kW, çizimde {drawing} kW', { panel: H.fmt(d.panel, 3), drawing: H.fmt(d.drawing, 3) }) : t('L cetvelde {panel} m, çizimde {drawing} m', { panel: H.fmt(d.panel, 1), drawing: H.fmt(d.drawing, 1) }))).join('; ') })}`, u.ids, t('{key} nesneleri', { key: u.key }))),
           ...(A.unsynced.length ? [h('tr', {}, h('td', { colspan: '2', style: 'font-family:inherit' }, h('button', { class: 'btn small', type: 'button', title: t('İlgili panolarda pano cetvelindeki "Çizimden güncelle" ile aynı aktarım (P = ΣGUC, L = güzergâh); geri alınabilir'), onclick: () => { resolve(null); close(); syncFromDrawing(H, [...new Set(A.unsynced.map((u) => u.pano))]); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, t('Cetvelleri çizimden güncelle'))))] : [])],

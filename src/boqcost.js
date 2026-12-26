@@ -16,6 +16,7 @@ import { isMccbRow } from './selectivity.js';
 export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
+import { UNIT_METERS } from './units.js';
 import { fold, unitFactor, unitKey, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum } from './prices.js';
 import { t, tOut, N_, withOutLang, getLang } from './i18n.js';
 import { registry as EXT } from './ext-api.js';
@@ -155,14 +156,16 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     if (o.linear !== false) {
       const rules = compileRules(o.linearRules || DEFAULT_LINEAR_RULES, issues);
       const um = unitToMeter(doc.units ?? 4);
+      let linNote = false;
       if (rules.length) {
         for (const id of doc.order) {
           const e = doc.items.get(id)?.e;
-          if (!e || (e.type !== 'LINE' && e.type !== 'ARC' && e.type !== 'LWPOLYLINE' && e.type !== 'POLYLINE')) continue;
+          if (!e || (e.type !== 'LINE' && e.type !== 'ARC' && e.type !== 'LWPOLYLINE' && e.type !== 'POLYLINE2D')) continue;
           const ly = fold(e.layer || '0');
           const rule = rules.find((r) => r.re.test(ly));
           if (!rule) continue;
           const L = entLength(e);
+          if (L > 0 && !UNIT_METERS[doc.units ?? 4] && !linNote) { linNote = true; issues.push(t('Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin')); }
           if (L > 0) add('Kanal / boru', `${rule.label} — ${e.layer}`, 'm', L * um, '', t('çizimden (katman)'));
         }
       }

@@ -1,0 +1,17 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "As referências externas são gravadas apenas com o caminho do arquivo; o conteúdo não entra no arquivo: {list}. Se o conteúdo for necessário, vincule-as antes (XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "o desenho não tem unidade, os comprimentos de percurso não foram passados para o quadro: escolha a unidade com UNITS e atualize novamente, ou digite L à mão",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "O desenho não tem unidade: os comprimentos de canaletas / eletrodutos foram gravados com 1 unidade = 1 mm; escolha a unidade com UNITS",
+  "DİKKAT: {text}.": "ATENÇÃO: {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "o percurso antigo sem símbolos foi excluído e um novo foi desenhado (desfazer: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "Os desenhos de referência externa não foram contados como material: {list}. Os símbolos dentro deles não constam deste levantamento.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "ATENÇÃO: também foram contados os símbolos em camadas cujo nome indica instalação existente ou a remover: {list}. Subtraia-os se não forem material novo.",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "A unidade de \"{name}\" mudou ({v} → {v1}); a escala de inserção foi mantida. Se a planta aparecer no tamanho errado, aplique a escala {k} à inserção com SCALE.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "A referência externa virou um bloco comum: {list}",
+  "{n} sembol linye güzergâhının dışında": "{n} símbolo(s) fora do percurso do circuito",
+  "güzergâh pano sembolüne varmıyor": "o percurso não chega ao símbolo do quadro",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L não é o comprimento real da linha; redesenhe o percurso com DEVRE)",
+  "Güzergâhın uğramadığı semboller": "Símbolos não alcançados pelo percurso",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "Os percursos desenhados pelo programa alcançam todos os símbolos de seus circuitos.",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "circuitos cujos símbolos estão longe do percurso ({list}): L não é válido, redesenhe o percurso com DEVRE"
+}

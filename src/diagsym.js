@@ -29,13 +29,14 @@ export function markDiagram(ents) { for (const e of ents) if (e.type === 'INSERT
 const dist = (p, x, y) => (p ? Math.hypot((+p.x || 0) - x, (+p.y || 0) - y) : Infinity);
 
 /**
- * Sınıflandırıcı: (e, kap) → 'diagram' | 'drawn' (sayılmaz, notla bildirilir) | 'sheet' | 'panel' (sayılmaz) | 'unsure' (sayılır, notla bildirilir) | '' (sıradan sembol).
+ * Sınıflandırıcı: (e, kap) → 'diagram' | 'drawn' (sayılmaz, notla bildirilir) | 'xref' (dış referans çizimi; sayılmaz, notla bildirilir) | 'sheet' | 'panel' (sayılmaz) | 'unsure' (sayılır, notla bildirilir) | '' (sıradan sembol).
  * kap: sembolün içinde durduğu blok tanımının nesneleri; verilmezse model alanı.
  * list: pano listesi; cetvelde devre yoksa hiçbir sembol 'diagram' olmaz.
  */
 export function diagramClassifier(doc, list) {
   const sched = hasSchedule(list), names = new Set((list || []).map((p) => p?.name)), first = new Map(); // pano adı → cetveldeki satırın karşılığı olan sembol
   const other = (e) => {
+    if (doc.blocks?.get(e.name)?._xref?.status) return 'xref'; // mimarın planı gibi başka çizim: malzeme değildir
     const name = effectiveBlockName(doc, e.name);
     if (e.layer === 'FV-TEKHAT' || /^VC_PANO_/.test(name)) return 'drawn'; // pv/sld.js SLD_LAYERS.sym, cabinet.js BLOCK_PREFIX
     if (name === 'VC_ANTET') return 'sheet'; // titleblock.js

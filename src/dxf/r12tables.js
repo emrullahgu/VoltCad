@@ -69,6 +69,7 @@ export function r12DocLoss(doc, ents = []) {
     rgbLayers: L.filter((x) => ACI[layerAci(x)].toLowerCase() !== layerHex(x).toLowerCase()).length,
     rgbEnts: ents.filter((e) => e.colorIndex > 256 && e.color >= 0).length,
     alpha: L.filter((x) => Number(x.transparency) > 0).length + ents.filter((e) => { const c = entityTrCode(e); return c != null && (c & 0xff) < 255 && (c & 0x02000000); }).length,
+    xrefs: [...(doc?.blocks || [])].filter(([, b]) => b?._xref?.status && b.entities?.length && !b._xref.parents?.length).map(([n]) => n),
     groups: [...(doc?.groups?.values() || [])].filter((g) => g.ids.some((id) => doc.items.has(id))).map((g) => g.name),
   };
 }
@@ -77,7 +78,7 @@ export function r12DocLoss(doc, ents = []) {
 export function r12TableRecords(T, doc) {
   const L = [[0, 'TABLE'], [2, 'LTYPE'], [70, T.lts.size + 1], [0, 'LTYPE'], [2, 'CONTINUOUS'], [70, 0], [3, 'Solid line'], [72, 65], [73, 0], [40, 0]];
   for (const r of T.lts.values()) {
-    L.push([0, 'LTYPE'], [2, r.name], [70, 0], [3, r.desc], [72, 65], [73, r.pat.length], [40, r.pat.reduce((s, v) => s + Math.abs(v), 0)]);
+    L.push([0, 'LTYPE'], [2, r.name], [70, r.name.includes('|') ? 48 : 0], [3, r.desc], [72, 65], [73, r.pat.length], [40, r.pat.reduce((s, v) => s + Math.abs(v), 0)]);
     for (const v of r.pat) L.push([49, v]);
   }
   L.push([0, 'ENDTAB']);

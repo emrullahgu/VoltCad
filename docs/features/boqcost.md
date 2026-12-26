@@ -97,6 +97,8 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
 - **Ek kalemler**: elle girilen miktarlar.
 - **Kalem anahtarı**: `kategori|kalem adı`. Eşleme bu anahtarla saklanır. Kalem adı değişirse (ör. kablo tipi değişti) eski eşleme yeni kaleme geçmez; yeni kalem "eşlenmedi" olarak görünür.
 
+Dış referans çizimleri malzeme sayılmaz (notta listelenir). Adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller sayılır, adetleri notta uyarı olarak yazılır.
+
 ## Fiyat listesi (CSV)
 Şablon sütunları (`;` ayraçlı, UTF-8 BOM):
 
