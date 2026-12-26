@@ -178,11 +178,11 @@ export function computeQuantities(contract, periods) {
       } else {
         const hasCum = Object.prototype.hasOwnProperty.call(p.cum, it.id);
         if (hasCum && inc.has(it.id)) warnings.push(t('{poz}: kümülatif miktar girildiği için ölçüm satırları yok sayıldı', { poz: it.poz || it.desc }));
-        cum = round(hasCum ? p.cum[it.id] : prev + (inc.get(it.id) || 0), 3);
+        cum = round(hasCum ? p.cum[it.id] : prev + (inc.get(it.id) || 0), it.qd || 3);
         amtCum = itemAmount(it, cum);
         src = hasCum ? 'cum' : inc.has(it.id) ? 'lines' : 'carry';
       }
-      const now = round(cum - prev, 3), v = S ? itemAt(it, s, stale) : it;
+      const now = round(cum - prev, it.qd || 3), v = S ? itemAt(it, s, stale) : it;
       const r = { cum, prev, now, amtCum, amtPrev, amtNow: round(amtCum - amtPrev, 2), pct: v.qty > 0 ? cum / v.qty * 100 : null, src, it: v };
       rows.set(it.id, r);
       const tag = v.poz || v.desc || it.id;

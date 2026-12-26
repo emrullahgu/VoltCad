@@ -70,6 +70,7 @@ export function normalizeItem(it, i = 0) {
     qty: num(o.qty, 0), price: num(o.price, 0),
     waste: Math.min(100, Math.max(0, num(o.waste, 0))), // dondurmada miktara katılan fire % (metraj farkında net miktara dönmek için)
     src: o.src === 'manual' ? 'manual' : 'boq', note: str(o.note),
+    ...(o.qd > 3 ? { qd: Math.min(9, Math.round(+o.qd)) } : {}), // ölçüm hanesi: poz birimi büyüyen kalemde (m → km) 3'ten çok (mergeContract)
   };
 }
 
@@ -136,11 +137,11 @@ export function freezeContract(cost, o = {}) {
 /** Kalemin dönemlerdeki ölçümlerini yeni poz birimine çevirir (tutarlar ve onaylı tutarlar değişmez; onay anındaki miktar ve fiyat da aynı birime geçer) */
 function convertMeasures(periods, id, k, unit) {
   for (const p of periods) {
-    if (p.cum?.[id] != null) p.cum[id] = round(p.cum[id] * k, 6);
-    for (const L of p.lines || []) if (L.itemId === id) { L.value = round((+L.value || 0) * k, 6); if (L.expr) L.expr = `(${L.expr})*${String(k).replace('.', ',')}`; }
+    if (p.cum?.[id] != null) p.cum[id] = round(p.cum[id] * k, 9);
+    for (const L of p.lines || []) if (L.itemId === id) { L.value = round((+L.value || 0) * k, 9); if (L.expr) L.expr = `(${L.expr})*${String(k).replace('.', ',')}`; }
     const s = p.snap?.items?.[id];
     if (!s) continue;
-    s.cum = round(s.cum * k, 6); s.prev = round(s.prev * k, 6);
+    s.cum = round(s.cum * k, 9); s.prev = round(s.prev * k, 9);
     if (s.at && typeof s.at === 'object') s.at = { ...s.at, unit, ...(s.at.qty != null ? { qty: round(s.at.qty * k, 6) } : {}), ...(s.at.price != null ? { price: round(s.at.price / k, 8) } : {}) };
   }
 }
@@ -175,7 +176,12 @@ export function mergeContract(oldC, newC, measured = new Set(), periods = []) {
   }
   for (const it of newC.items || []) {
     const n = normalizeItem({ ...it }), o = prevOf.get(it);
-    if (o) n.id = o.id;
+    if (o) {
+      n.id = o.id;
+      // birim k kat büyüdüyse ölçümün hanesi de artar: 1234,567 m = 1,234567 km; 3 haneye yuvarlansa miktarsız dönemde tutar doğardı
+      const qd = (o.qd || 3) - Math.round(Math.log10(unitFactor(o.unit, n.unit).factor));
+      if (qd > 3) n.qd = Math.min(9, qd); else delete n.qd;
+    }
     out.items.push(n);
   }
   for (const it of oldC?.items || []) {

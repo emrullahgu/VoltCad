@@ -55,7 +55,7 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
 const UI = { open: new Set(), filter: '', diff: null, tab: 'items', onlyActive: false };
 registerDocState({ key: 'progress', save: () => ({ open: UI.open, diff: UI.diff }), restore: (doc, st) => { UI.open = st?.open || new Set(); UI.diff = st?.diff || null; } }); // Ü5.9
 const money = (v, cur) => `${(+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ' ' + cur : ''}`;
-const qf = (v) => (+v || 0).toLocaleString(numLocale(), { maximumFractionDigits: 3 });
+const qf = (v, d = 3) => (+v || 0).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const toast = (tt, bad = false) => getHost()?.toast?.(tt, bad);
 const baseName = () => (getHost()?.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
 
@@ -376,7 +376,7 @@ function render(el) {
         const bad = x.now < -1e-9 || (v.qty > 0 && x.cum > v.qty * (1 + 1e-9));
         tb.append(h('tr', { onclick: () => { if (open) UI.open.delete(it.id); else UI.open.add(it.id); draw(); }, title: `${v.poz}: ${v.desc}` },
           h('td', {}, h('span', { style: bad ? 'color:var(--danger)' : '' }, `${bad ? '⚠ ' : ''}${v.poz || it.no}`), h('div', { class: 'muted', style: 'font-size:11px' }, v.desc)),
-          h('td', { class: 'n' }, `${qf(x.now)}`, h('div', { class: 'muted', style: 'font-size:11px' }, `Σ ${qf(x.cum)} / ${v.qty == null ? '—' : qf(v.qty)} ${unitShown(v.unit)}`)),
+          h('td', { class: 'n' }, `${qf(x.now, it.qd)}`, h('div', { class: 'muted', style: 'font-size:11px' }, `Σ ${qf(x.cum, it.qd)} / ${v.qty == null ? '—' : qf(v.qty)} ${unitShown(v.unit)}`)),
           h('td', { class: 'n' }, money(x.amtNow), h('div', { class: 'muted', style: 'font-size:11px' }, x.pct == null ? '' : `%${x.pct.toFixed(1)}`))));
         if (open) tb.append(h('tr', {}, h('td', { colspan: '3', style: 'cursor:default' }, editor(it, x))));
       }
@@ -392,10 +392,10 @@ function render(el) {
     const doc = H.modelDoc || H.doc;
     return h('div', { class: 'prop-grid', style: 'padding:4px 0', onclick: (e) => e.stopPropagation() },
       h('label', {}, t('Sözleşme')), h('div', { class: 'ro' }, x.it.price == null ? '—' : `${qf(x.it.qty)} ${unitShown(x.it.unit)} × ${money(x.it.price, cur)} = ${money(x.it.qty * x.it.price, cur)}`),
-      h('label', {}, t('Önceki Σ')), h('div', { class: 'ro' }, `${qf(x.prev)} ${unitShown(x.it.unit)}`),
+      h('label', {}, t('Önceki Σ')), h('div', { class: 'ro' }, `${qf(x.prev, it.qd)} ${unitShown(x.it.unit)}`),
       h('label', { title: t('Doğrudan kümülatif miktar (girilirse ölçüm satırları yok sayılır)') }, t('Kümülatif')),
       h('div', { class: 'row', style: 'gap:4px;align-items:center;flex-wrap:wrap' },
-        numIn(hasCum ? p.cum[it.id] : null, (v) => set(() => { if (v == null) delete p.cum[it.id]; else p.cum[it.id] = v; }), { ph: qf(x.cum), disabled: locked, title: t('Boş: önceki Σ + ölçüm satırları') }),
+        numIn(hasCum ? p.cum[it.id] : null, (v) => set(() => { if (v == null) delete p.cum[it.id]; else p.cum[it.id] = v; }), { ph: qf(x.cum, it.qd), disabled: locked, title: t('Boş: önceki Σ + ölçüm satırları') }),
         it.key ? btn(t('Metrajdan'), t('Kümülatifi güncel çizim metrajından al (as-built çizim varsayımı)'), () => {
           const { q } = currentCost();
           const row = q.rows.find((r) => r.key === it.key);

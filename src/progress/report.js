@@ -9,7 +9,7 @@ import { toOut, dateOut, pctOut, itemOut } from '../i18nout.js';
 
 const fm = (v, max = 2) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: max });
 const f1 = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const fq = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 });
+const fq = (v, d = 3) => (+v || 0).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d });
 
 /**
  * Seçili dönemin hak ediş bölümünü D (PdfDoc) üzerine yazar.
@@ -37,7 +37,7 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
     D.heading(tOut('Yapılan işler (sözleşme fiyatlarıyla)'), lv + 1);
     const rows = st.contract.items.map((it) => {
       const x = P.items.get(it.id), v = x.it;
-      return [v.poz || it.no, v.desc, v.qty == null ? '—' : `${fq(v.qty)} ${unitLabelOut(v.unit)}`, v.price == null ? '—' : fm(v.price, 4), fq(x.prev), fq(x.now), fq(x.cum), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : pctOut(f1(x.pct))];
+      return [v.poz || it.no, v.desc, v.qty == null ? '—' : `${fq(v.qty)} ${unitLabelOut(v.unit)}`, v.price == null ? '—' : fm(v.price, 4), fq(x.prev, it.qd), fq(x.now, it.qd), fq(x.cum, it.qd), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : pctOut(f1(x.pct))];
     }).filter((r, k) => { const x = P.items.get(st.contract.items[k].id); return x.cum || x.prev || o.allItems; });
     rows.push({ cells: ['', tOut('Toplam'), '', '', '', '', '', fm(P.work.now), fm(P.work.cum), ''], bold: true });
     D.table([{ t: tOut('Poz'), w: 12 }, { t: tOut('Tanım'), w: 34 }, { t: tOut('Sözl. miktar'), w: 13, align: 'right' }, { t: tOut('B. fiyat'), w: 11, align: 'right' }, { t: tOut('Önceki'), w: 10, align: 'right' },

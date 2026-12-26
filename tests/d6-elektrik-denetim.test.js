@@ -7,6 +7,8 @@ import { normalizeNet, buildNetModel } from '../src/net/model.js';
 import { suggestModes } from '../src/net/opmodes.js';
 import { panelNetSc } from '../src/net/shortcircuit.js';
 import { renameNet } from '../src/panelkeys.js';
+import { freezeContract, mergeContract } from '../src/progress/contract.js';
+import { computeAll, normalizeProgress, defaultProgress, setLocked } from '../src/progress/model.js';
 import { CadDocument } from '../src/document.js';
 import { routeLengths } from '../src/electrical.js';
 
@@ -87,4 +89,20 @@ test('DXF R12: güzergâhın etiketsiz kolu da devrenin boyuna girer; iki devrey
   assert.deepEqual(boy(doc), { 'D/1': 15000, 'D/2': 8000 });
   const d = openDocument(env, 'x.dxf', await SAVERS.find((s) => s.id === 'dxf-r12').save({ env, doc })).doc;
   assert.ok(d.order.every((id) => !d.items.get(id).e._circuit)); assert.deepEqual(boy(d), { 'D/1': 15000, 'D/2': 8000 });
+});
+
+test('poz birimi büyüyünce (m → 100 m, km) ölçüm yuvarlanmaz: miktarsız dönemde tutar doğmaz', () => {
+  const satir = (qty, price, pu, k) => ({ key: 'K|NYM', cat: 'K', item: 'NYM', unit: 'm', qty, qtyGross: qty, status: 'ok', poz: '35.140', pozDesc: 'NYM', priceUnit: pu, unitPrice: price, rate: 1, factor: k, wastePct: 0, currency: 'TRY' });
+  const dondur = (...a) => freezeContract({ currency: 'TRY', lines: [satir(...a)] }).contract;
+  for (const [pu, k] of [['100 m', 0.01], ['km', 0.001]]) for (const onay of [true, false]) {
+    const c = dondur(1500, 40, 'm', 1), id = c.items[0].id;
+    let st = normalizeProgress({ ...defaultProgress(), contract: c, periods: [{ id: 'd1', no: 1, cum: { [id]: 1234.567 } }, { id: 'd2', no: 2, lines: [] }, { id: 'd3', no: 3, lines: [{ id: 's', itemId: id, expr: '10' }] }] });
+    if (onay) setLocked(st, st.periods[0], true);
+    const oku = () => computeAll(st).q.map((x) => [x.work.now, x.work.cum]);
+    const once = oku(); assert.deepEqual(once[0], [49382.68, 49382.68]); assert.deepEqual(once[1], [0, 49382.68]); assert.deepEqual(once[2], [400, 49782.68]); // 1244,567 m × 40
+    st.contract = mergeContract(st.contract, dondur(1500, 40 / k, pu, k), new Set([id]), st.periods); st = normalizeProgress(JSON.parse(JSON.stringify(st)));
+    assert.equal(st.contract.items[0].unit, pu); assert.deepEqual(oku(), once, `${pu} onay ${onay}`);
+    st.contract = mergeContract(st.contract, dondur(1500, 40, 'm', 1), new Set([id]), st.periods); st = normalizeProgress(st);
+    assert.deepEqual(oku(), once, `${pu} → m`);
+  }
 });
