@@ -155,7 +155,8 @@ export function panelNet() { try { return panelNetFn?.() || null; } catch { retu
 // fn(list, src) → Map(pano adı → {Ik3max, ipmax, Ik1min [A], unk: kaynak verisi eksik mod var, srcOk: Ik1min'i kendi moduyla bulunmuş kaynaklar}) | null (tek kaynak)
 let panelScFn = null;
 export function setPanelSc(fn) { const prev = panelScFn; panelScFn = typeof fn === 'function' ? fn : null; return () => { if (panelScFn === fn) panelScFn = prev; }; }
-function panelScOf(list, src) { if (!panelScFn) return null; try { return panelScFn(list, src) || null; } catch (err) { console.warn('Ağ kısa devre kancası', err); return null; } }
+const SC_FAIL = { get: () => ({ unk: true }) }; // ağ hesabı yapılamadı: öbür kaynakların akımı bilinmiyor (null "tek kaynak" demektir)
+function panelScOf(list, src) { if (!panelScFn) return null; try { return panelScFn(list, src) || null; } catch (err) { console.warn('Ağ kısa devre kancası', err); const n = panelNet(); return n?.sources?.length || n?.couplings?.length ? SC_FAIL : null; } }
 
 /** Yedek devre (yük beklenmez): c.spare ya da açıklaması yalnız "Yedek", "Yedek 3", "Yedek devre" olan yüksüz satır */
 export const isSpare = (c) => !c.virtual && !(+c.P > 0) && (c.spare === true || /^\s*(yedek|spare)(\s+(devre|circuit))?(\s*\d+)?\s*$/i.test(String(c.desc || '')) || isSpareText(c.desc));
@@ -396,19 +397,25 @@ export function computeProject(list, src = null) {
     // ağdaki en elverişsiz mod (ör. yalnız jeneratör): döngü empedansı zincirdekinden büyükse otomatik kesmede o geçerlidir
     const nk = netSc?.get(pn.name) || null, zn = nk?.Ik1min > 0 && earth.sys !== 'IT' ? (CMIN * (+pn.U1 || 230)) / nk.Ik1min : null;
     if (zn != null && ze.z != null && zn > 1.05 * (ze.net ?? ze.z)) { if (ze.derived) { eff.ZeIk = ze.z; ze = { ...ze, z: zn, from: 'IEC 60909' }; } else ze = { ...ze, net: zn }; }
+    const alts0 = alts.get(pn.name), zAlt = alts0?.length && ze.z != null && zn > (ze.net ?? ze.z) ? zn : null; // başka kaynak besleyebiliyorsa %5 payı tanınmaz (yalnız uyuşmazlık uyarısı içindir)
     if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) { eff.Ze = ze.net; eff.ZeIk = ze.z; } // ZeIk: en büyük akım denetimleri (kesme kapasitesi, seçicilik) girilen küçük değerle
-    const alt = altUnproven(alts.get(pn.name), nk?.srcOk, earth.sys);
+    if (zAlt) { eff.ZeIk ??= ze.z; eff.Ze = zAlt; }
+    const alt = altUnproven(alts0, nk?.srcOk, earth.sys);
     eff.sys = earth.sys; eff.zeMetal = ze.metal; eff.altSrc = alt.length > 0;
     eff.supply = supplyOf(pn);
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
-    const ikNet = nk?.Ik3max > 0 && +eff.Ik3 > 0 && nk.Ik3max / 1000 > (ik3Auto ? 1.005 : 1.05) * +eff.Ik3 ? +(nk.Ik3max / 1000).toFixed(3) : null;
+    let ikNet = nk?.Ik3max > 0 && +eff.Ik3 > 0 && nk.Ik3max / 1000 > (ik3Auto ? 1.005 : 1.05) * +eff.Ik3 ? +(nk.Ik3max / 1000).toFixed(3) : null;
     if (ikNet) eff.Ik3 = ikNet;
     // kaynak verisi girilmemiş mod: zincirdeki Ik3 yalnız alt sınırdır; Icn'i aşmıyorsa uygunluk kanıtı değildir
     let res = computePanel(eff, virtual), ikUnk = false;
-    if (nk?.unk && ik3Auto && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; res = computePanel(eff, virtual); }
+    if (nk?.unk && ik3Auto && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) {
+      const own = +(sc.Ik3 / 1000).toFixed(3); // eksik veriyle bulunan üst sınır (ör. 245 kA) kesin sonucu örtmesin: proje kaynağı tek başına Icn'i aşıyorsa uygunsuzdur
+      if (icnStatus(pn, { ...res, Ik3: own }).ok === false) { eff.Ik3 = own; ikNet = null; } else { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; }
+      res = computePanel(eff, virtual);
+    }
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
     res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
-    res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / (ze.net ?? ze.z) : null; res.ik3Auto = !!ik3Auto || !!ikNet; res.Ik3 = +eff.Ik3 || null;
+    res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / (zAlt ?? ze.net ?? ze.z) : null; res.ik3Auto = !!ik3Auto || !!ikNet; res.Ik3 = +eff.Ik3 || null;
     if (ikNet) { res.IkNet = ikNet; res.ipNet = nk.ipmax > 0 ? +(nk.ipmax / 1000).toFixed(3) : null; }
     if (ikUnk) res.IkUnk = true;
     if (alt.length) res.altSrc = alt.map((s) => s.name);

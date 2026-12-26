@@ -80,12 +80,13 @@ const NET_FIELDS = new Set(['bus', 'a', 'b']);
  */
 function idRenamer(from, to, names, nos = null) {
   const longer = names.filter((n) => n !== from && n.startsWith(from)); // "D1" ↔ "D1/2"
-  const at = (s, i) => s.startsWith(from, i) && !longer.some((n) => s.startsWith(n, i) && (s.length === i + n.length || s[i + n.length] === '/'));
+  // circ: devre kimliği (B:, C:, circuit:) — "B:D1/2" panonun kendisi olamaz, D1'in 2. devresidir
+  const at = (s, i, circ = false) => s.startsWith(from, i) && !longer.some((n) => s.startsWith(n, i) && ((!circ && s.length === i + n.length) || s[i + n.length] === '/'));
   const swap = (s, i) => s.slice(0, i) + to + s.slice(i + from.length);
   return (s) => {
     let out = s;
-    const m = /^(?:[PMCB]|circuit|besleme):/.exec(out), i = m ? m[0].length : 0;
-    if (at(out, i)) { const rest = out.slice(i + from.length); if (m ? !rest || rest[0] === '/' : rest[0] === '/' && nos?.has(rest.slice(1))) out = swap(out, i); }
+    const m = /^(?:[PMCB]|circuit|besleme):/.exec(out), i = m ? m[0].length : 0, circ = !!m && /^[BCc]/.test(m[0]);
+    if (at(out, i, circ)) { const rest = out.slice(i + from.length); if (m ? (!rest && !circ) || rest[0] === '/' : rest[0] === '/' && nos?.has(rest.slice(1))) out = swap(out, i); if (out !== s && !rest) return out; } // ad kimliğin tamamıydı: yeni ad "→ad" ise ikinci kez çevrilmez
     const a = out.lastIndexOf('→' + from);
     if (a >= 0 && (a === 0 || /[:/]/.test(out[a - 1])) && out.length === a + 1 + from.length && at(out, a + 1)) out = swap(out, a + 1);
     if (/^I:[^/]+\//.test(out)) { const j = out.indexOf('/') + 1; if (out.length === j + from.length && at(out, j)) out = swap(out, j); }
