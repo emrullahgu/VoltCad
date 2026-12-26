@@ -1,0 +1,14 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "تُكتب المراجع الخارجية بمسار الملف فقط ولا يدخل محتواها في الملف: {list}. إذا كان المحتوى مطلوبًا فاربطها أولًا (XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "لم تُحدَّد وحدة الرسم، ولم تُنقل أطوال المسارات إلى الجدول: اختر الوحدة بالأمر UNITS ثم حدّث مرة أخرى، أو أدخل L يدويًا",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "لم تُحدَّد وحدة الرسم: كُتبت أطوال المجاري / الأنابيب على أساس وحدة واحدة = 1 مم؛ اختر الوحدة بالأمر UNITS",
+  "DİKKAT: {text}.": "تنبيه: {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "حُذف المسار القديم الذي لا رموز له ورُسم مسار جديد (تراجع: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "لم تُحسب رسومات المراجع الخارجية ضمن المواد: {list}. الرموز الموجودة داخلها غير مدرجة في جدول الكميات هذا.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "تنبيه: حُسبت أيضًا الرموز الموجودة على طبقات يدل اسمها على تركيبات قائمة أو ستُزال: {list}. اطرحها إن لم تكن مواد جديدة.",
+  "{n} sembol güzergâhından uzakta, L geçersiz: güzergâhı DEVRE ile yeniden çizin": "عدد الرموز البعيدة عن مسارها: {n}، وقيمة L غير صالحة: أعد رسم المسار بالأمر DEVRE",
+  "{key} — {n} sembol güzergâhından uzakta (taşınmış); L geçersiz, güzergâhı DEVRE ile yeniden çizin": "{key} — عدد الرموز البعيدة عن مسارها (نُقلت): {n}؛ قيمة L غير صالحة، أعد رسم المسار بالأمر DEVRE",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "الدوائر التي ابتعدت رموزها عن مسارها ({list}): قيمة L غير صالحة، أعد رسم المسار بالأمر DEVRE",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "تغيّرت وحدة الملف \"{name}\" ({v} → {v1})؛ وبقي مقياس الإدراج كما هو. إذا ظهر المخطط بحجم خاطئ فغيّر مقياس الإدراج بمعامل {k} بالأمر SCALE.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "تحوّل المرجع الخارجي إلى كتلة عادية: {list}"
+}

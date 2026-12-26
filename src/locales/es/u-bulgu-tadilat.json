@@ -1,0 +1,14 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "Las referencias externas se escriben solo con la ruta del archivo; su contenido no se incluye en el archivo: {list}. Si necesita el contenido, únalas primero (XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "el dibujo no tiene unidad, las longitudes de recorrido no se han pasado al cuadro: elija la unidad con UNITS y actualice de nuevo, o introduzca L a mano",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "El dibujo no tiene unidad: las longitudes de canales / tubos se han escrito con 1 unidad = 1 mm; elija la unidad con UNITS",
+  "DİKKAT: {text}.": "ATENCIÓN: {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "se ha borrado el recorrido antiguo sin símbolos y se ha dibujado uno nuevo (deshacer: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "Los dibujos de referencia externa no se han contado como material: {list}. Los símbolos que contienen no figuran en esta medición.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "ATENCIÓN: también se han contado los símbolos de capas cuyo nombre indica una instalación existente o por desmontar: {list}. Réstelos si no son material nuevo.",
+  "{n} sembol güzergâhından uzakta, L geçersiz: güzergâhı DEVRE ile yeniden çizin": "{n} símbolos están lejos de su recorrido, L no es válida: vuelva a dibujar el recorrido con DEVRE",
+  "{key} — {n} sembol güzergâhından uzakta (taşınmış); L geçersiz, güzergâhı DEVRE ile yeniden çizin": "{key} — {n} símbolos están lejos de su recorrido (desplazados); L no es válida, vuelva a dibujar el recorrido con DEVRE",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "circuitos cuyos símbolos están lejos de su recorrido ({list}): L no es válida, vuelva a dibujar el recorrido con DEVRE",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "La unidad de \"{name}\" ha cambiado ({v} → {v1}); la escala de inserción se ha mantenido. Si el plano aparece con un tamaño incorrecto, escale la inserción por {k} con SCALE.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "La referencia externa se ha convertido en un bloque normal: {list}"
+}

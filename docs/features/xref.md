@@ -227,6 +227,8 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
   - `registerBlockWriteHook((b, ad, doc) => {flags, path, noEntities})`: dxf2004 BLOCK başlığı.
   - `registerPrimFilter((e, prims, doc) => prims)`: `document._build` sonrası ilkel süzgeci (XCLIP).
 
+DXF R12 kaydı da dış referansı bayrağı ve yoluyla, içeriksiz yazar; yüklü içeriğin dosyaya girmediği kaydetmeden önce söylenir. R12 dosyasındaki referans yolu okunur. Yeniden yüklenen dosyanın birimi değişmişse ekleme ölçeği aynı kalır ve gereken çarpan bildirilir.
+
 ## Sistem değişkenleri
 
 | Değişken | Değer | Açıklama |

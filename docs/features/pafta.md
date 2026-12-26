@@ -58,6 +58,8 @@ Model sekmesinde `VPORTS` ekranı 2, 3 ya da 4 bölmeye ayırır; her bölme ayn
 - Bölmeler görünümdür: geri alma adımı oluşturmaz. `.vcad`, DXF ve DWG (R2000 yazımı) dosyalarında VPORT tablosuyla saklanır.
 - Tam DXF ve R2000 DWG yazımı bölme yokken de geçerli model görünümünü yazar.
 
+DWG R2000+ dosyasında pencerenin açık / kapalı durumu yalnız bayrak bitinden (0x20000) okunur; LibreDWG'nin geçerli olmayan paftalara yazdığı durum = 0 dikkate alınmaz.
+
 ## Kâğıttan modele yakalama ve ölçü
 
 - Paftadayken imleç açık bir pencerenin içindeyse penceredeki **model noktaları** yakalanır (uç, orta, merkez, çeyrek, nokta, ekleme, kesişim, geometrik merkez). Açıksa dik, teğet, en yakın, uzantı ve paralel de pencere içindeki nesnelere göre çalışır. Pencerede donuk katman yakalanmaz.

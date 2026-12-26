@@ -1,0 +1,14 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "Odnośniki zewnętrzne są zapisywane tylko ze ścieżką pliku, ich zawartość nie trafia do pliku: {list}. Jeśli zawartość jest potrzebna, najpierw je dołącz na stałe (XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "rysunek nie ma jednostki, długości tras nie przeniesiono do tabeli: wybierz jednostkę poleceniem UNITS i zaktualizuj ponownie albo wpisz L ręcznie",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "Rysunek nie ma jednostki: długości koryt / rur zapisano przy założeniu 1 jednostka = 1 mm; wybierz jednostkę poleceniem UNITS",
+  "DİKKAT: {text}.": "UWAGA: {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "starą trasę bez symboli usunięto i narysowano nową (cofnij: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "Rysunków z odnośników zewnętrznych nie policzono jako materiału: {list}. Zawartych w nich symboli nie ma w tym przedmiarze.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "UWAGA: policzono także symbole na warstwach, których nazwa wskazuje instalację istniejącą lub do demontażu: {list}. Odejmij je, jeśli nie są nowym materiałem.",
+  "{n} sembol güzergâhından uzakta, L geçersiz: güzergâhı DEVRE ile yeniden çizin": "symbole oddalone od swojej trasy: {n}, L jest nieważne: narysuj trasę ponownie poleceniem DEVRE",
+  "{key} — {n} sembol güzergâhından uzakta (taşınmış); L geçersiz, güzergâhı DEVRE ile yeniden çizin": "{key} — symbole oddalone od swojej trasy (przesunięte): {n}; L jest nieważne, narysuj trasę ponownie poleceniem DEVRE",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "obwody, których symbole są oddalone od trasy ({list}): L jest nieważne, narysuj trasę ponownie poleceniem DEVRE",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "Jednostka pliku \"{name}\" zmieniła się ({v} → {v1}); skala wstawienia pozostała bez zmian. Jeśli plan ma zły rozmiar, przeskaluj wstawienie o {k} poleceniem SCALE.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "Odnośnik zewnętrzny stał się zwykłym blokiem: {list}"
+}

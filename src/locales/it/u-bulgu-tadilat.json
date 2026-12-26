@@ -1,0 +1,14 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "I riferimenti esterni vengono scritti solo con il percorso del file, il loro contenuto non viene incluso nel file: {list}. Se serve il contenuto, unirli prima (XBAGLA).",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "il disegno non ha unità, le lunghezze dei percorsi non sono state riportate nella tabella: scegliere l’unità con UNITS e aggiornare di nuovo, oppure inserire L a mano",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "Il disegno non ha unità: le lunghezze di canali / tubi sono state scritte con 1 unità = 1 mm; scegliere l’unità con UNITS",
+  "DİKKAT: {text}.": "ATTENZIONE: {text}.",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "il vecchio percorso senza simboli è stato eliminato e ne è stato disegnato uno nuovo (annulla: U)",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "I disegni in riferimento esterno non sono stati conteggiati come materiale: {list}. I simboli che contengono non compaiono in questo computo.",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "ATTENZIONE: sono stati conteggiati anche i simboli sui layer il cui nome indica impianti esistenti o da rimuovere: {list}. Sottrarli se non si tratta di materiale nuovo.",
+  "{n} sembol güzergâhından uzakta, L geçersiz: güzergâhı DEVRE ile yeniden çizin": "{n} simboli sono lontani dal loro percorso, L non è valida: ridisegnare il percorso con DEVRE",
+  "{key} — {n} sembol güzergâhından uzakta (taşınmış); L geçersiz, güzergâhı DEVRE ile yeniden çizin": "{key} — {n} simboli sono lontani dal loro percorso (spostati); L non è valida, ridisegnare il percorso con DEVRE",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "circuiti i cui simboli sono lontani dal percorso ({list}): L non è valida, ridisegnare il percorso con DEVRE",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "L’unità di \"{name}\" è cambiata ({v} → {v1}); la scala di inserimento è rimasta uguale. Se la pianta appare di dimensioni errate, scalare l’inserimento di {k} con SCALE.",
+  "Dış referans sıradan bloğa dönüştü: {list}": "Il riferimento esterno è diventato un blocco ordinario: {list}"
+}
