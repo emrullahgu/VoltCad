@@ -6,6 +6,7 @@ import { installDom, h, El } from './_dom.js';
 import { setHost, setSysvar, registry } from '../src/ext-api.js';
 import { computeLoadFlow } from '../src/ext/loadflow.js';
 import { computeHarmFlow } from '../src/ext/harmflow.js';
+import { computeGridConn } from '../src/ext/gridconn.js';
 import * as CAT from '../src/ext/catalog.js';
 import { R, runCheck, cancelSchedule, summaryText, exportCsv, schedule } from '../src/ext/rules.js';
 import '../src/ext/messages.js';
@@ -36,6 +37,18 @@ test('yük akışı önbelleği: katalog kaydı değişince eski kablo direnciyl
   const c = computeLoadFlow();
   state.project.ext.catalog = { items: [cableRec(4.61)] };
   assert.notEqual(computeLoadFlow(), c, 'proje kataloğu değişti');
+});
+
+test('GES bağlantısı önbelleği: katalog kaydı değişince eski "uygun" kalmaz; çıktı dili ayrı sonuçtur', () => {
+  const { doc, state } = setup();
+  doc.net.sources.push({ id: 'PVX', kind: 'pv', name: 'GES', bus: 'ADP-A', role: 'normal', params: { Un: 400, Sr: 60, cos: 1 } });
+  const rec = cableRec(0.5); for (const p of state.project.list) { if (p.feeder) p.feeder.cableCatalogId = rec.id; for (const c of p.circuits || []) c.cableCatalogId = rec.id; }
+  const put = (r) => { CAT.S.loading = true; try { assert.deepEqual(CAT.S.store.load('user', [r]).errors, []); } finally { CAT.S.loading = false; } };
+  const oku = () => { const g = computeGridConn({ settings: { pcc: 'P:ADP-A' } }), c = g.A.checks.find((x) => x.kind === 'voltageRise'); return { g, ok: c.ok, v: [...(g.A.buses.values?.() ?? g.A.buses)].find((x) => x.name === 'ADP-A').rise }; };
+  put(rec); const a = oku(); assert.equal(a.ok, true); assert.equal(oku().g, a.g, 'girdi aynı: saklanan sonuç');
+  put(cableRec(8)); const b = oku();
+  assert.notEqual(b.g, a.g); assert.equal(b.ok, false); assert.ok(b.v > 8 * a.v, `${a.v} → ${b.v}`); // R20 16 kat: gerilim yükselmesi R ile orantılı (kaynağın payı sabit)
+  try { setOutLang('en'); assert.notEqual(oku().g, b.g); } finally { setOutLang(null); }
 });
 
 test('yük akışı ve harmonik önbelleği: çıktı dili ve başka çizim nesnesi ayrı sonuçtur', () => {

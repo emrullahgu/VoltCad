@@ -24,6 +24,8 @@ import {
 import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.js';
 import { cableLookup } from './loadflow.js';
 import { normalizeDesign } from '../pv/strings.js';
+import { studyStamp } from '../ui/studytab.js';
+import * as CAT from './catalog.js';
 import { t, tn, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
 import { pctOut, toOut, pctUi } from '../i18nout.js';
@@ -77,8 +79,8 @@ export function computeGridConn(ctx = {}) {
   const lf = normalizeLfSettings(P.ext?.loadflow || {});
   const sc = normalizeSc(doc?.sc2 || null);
   const list = P.list || [];
-  let key = null;
-  try { key = JSON.stringify([list, P.source, doc?.net ?? null, st, lf, sc, doc?.items?.size ?? 0, P.ext?.demand ?? null, designPowers(P)]); } catch { key = null; }
+  const keyOf = () => { try { return JSON.stringify([list, P.source, doc?.net ?? null, st, lf, sc, doc?.items?.size ?? 0, P.ext?.demand ?? null, designPowers(P), studyStamp(doc, P, CAT.S.store.version)]); } catch { return null; } };
+  const key = keyOf();
   if (key && memo.key === key && memo.val) return memo.val;
   const project = { list, source: P.source };
   let G;
@@ -88,7 +90,7 @@ export function computeGridConn(ctx = {}) {
   try { res = list.length ? computeProject(withLargerPower(list, powerMismatches(G)), P.source) : null; } catch { res = null; }
   const A = assessDg({ M, settings: st, lfSettings: lf, scSettings: sc, lookup: cableLookup, panelRes: res, designs: designPowers(P) });
   const val = { A, M, res };
-  if (key) memo = { key, val };
+  if (key) memo = { key: keyOf(), val };
   return val;
 }
 registerCommitHook(() => { memo = { key: null, val: null }; });
