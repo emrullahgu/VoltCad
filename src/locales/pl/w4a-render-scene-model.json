@@ -66,7 +66,7 @@
   "Işık bir nesne olmalı": "Światło musi być obiektem",
   "Işık kimliği boş ya da yinelenmiş": "Identyfikator światła jest pusty lub zduplikowany",
   "Işık türü point, spot ya da directional olmalı": "Typ światła musi być point, spot lub directional",
-  "Işık şiddeti ≥ 0 olmalı": "Natężenie światła musi być ≥ 0",
+  "Işık şiddeti ≥ 0 olmalı": "Światłość musi być ≥ 0",
   "Karartma düzeyi 0 ile 1 arasında olmalı": "Poziom ściemnienia musi mieścić się między 0 a 1",
   "Renk üç negatif olmayan sayı olmalı": "Kolor musi składać się z trzech liczb nieujemnych",
   "Işık konumu üç sayı olmalı": "Położenie światła musi składać się z trzech liczb",

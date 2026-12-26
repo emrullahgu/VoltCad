@@ -170,7 +170,7 @@
   "İkinci çizgiyi seçin ya da köşe uygulamak için Shift ile seçin": "Wybierz drugą linię lub wybierz z klawiszem Shift, aby utworzyć narożnik",
   "Kırpma modu seçeneğini girin": "Wprowadź opcję trybu ucinania",
   "Polyline üzerinde komşu iki parça seçin": "Wybierz dwa sąsiednie segmenty polilinii",
-  "Polyline ile ayrı bir nesne arasında bu işlem desteklenmiyor (önce PEDIT Birleştir ya da PARÇALA)": "Ta operacja nie jest obsługiwana między polilinią a oddzielnym obiektem (najpierw użyj PEDIT Dołącz lub ROZBIJ)",
+  "Polyline ile ayrı bir nesne arasında bu işlem desteklenmiyor (önce PEDIT Birleştir ya da PARÇALA)": "Ta operacja nie jest obsługiwana między polilinią a oddzielnym obiektem (najpierw użyj PEDIT Dołącz(J) lub EXPLODE)",
   "Geçerli ayarlar: Mod = KIRPMA, Yarıçap = {r}": "Bieżące ustawienia: Tryb = NIE UCINAJ, Promień = {r}",
   "Uzunluk = {a}, Açı = {b}°": "Długość = {a}, Kąt = {b}°",
   "Mesafe1 = {a}, Mesafe2 = {b}": "Odl1 = {a}, Odl2 = {b}",

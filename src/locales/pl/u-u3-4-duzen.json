@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "Ciągłość = {v}",
   "Yumuşak": "Gładki",
   "İki ayrı nesne seçin": "Wybierz dwa różne obiekty",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Nie można utworzyć narożnika między zamkniętą polilinią a osobnym obiektem (gdy tryb ucinania to „No trim”, dodawany jest tylko łuk lub faza)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Nie można utworzyć narożnika między zamkniętą polilinią a osobnym obiektem (gdy tryb ucinania to „Nie ucinaj”, dodawany jest tylko łuk lub faza)",
   "Çizgiler aynı doğru üzerinde": "Linie są współliniowe",
   "Pah yalnız doğru parçalar arasında yapılır": "Fazować można tylko odcinki proste",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Wybierz linię, łuk, okrąg, elipsę, splajn lub polilinię",
@@ -40,10 +40,10 @@
     "other": "W rysunku brakuje {n} definicji bloku"
   },
   "{n} nesne kilitli katmanda": {
-    "one": "{n} obiekt na zamkniętej warstwie",
-    "few": "{n} obiekty na zamkniętej warstwie",
-    "many": "{n} obiektów na zamkniętej warstwie",
-    "other": "{n} obiektu na zamkniętej warstwie"
+    "one": "{n} obiekt na zablokowanej warstwie",
+    "few": "{n} obiekty na zablokowanej warstwie",
+    "many": "{n} obiektów na zablokowanej warstwie",
+    "other": "{n} obiektu na zablokowanej warstwie"
   },
   "{n} nesne parçalanabilir türde değil": {
     "one": "{n} obiektu nie można rozbić",

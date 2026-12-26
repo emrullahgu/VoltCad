@@ -156,7 +156,7 @@
   "Katman \"{name}\" yok": "Brak warstwy „{name}”",
   "Katman \"{name}\" boş": "Warstwa „{name}” jest pusta",
   "Dolu katmanlar çıktıda görünür": "Niepuste warstwy są widoczne na wydruku",
-  "Katmanı açın / çözün ya da içeriği gerçekten gereksizse silin; çizdirilmeyen katmanlar onay dosyasında görünmez": "Włącz / odblokuj warstwę albo usuń jej zawartość, jeśli naprawdę jest zbędna; warstwy niedrukowane nie są widoczne w pliku do zatwierdzenia",
+  "Katmanı açın / çözün ya da içeriği gerçekten gereksizse silin; çizdirilmeyen katmanlar onay dosyasında görünmez": "Włącz / odmroź warstwę albo usuń jej zawartość, jeśli naprawdę jest zbędna; warstwy niedrukowane nie są widoczne w pliku do zatwierdzenia",
   "Katman \"{name}\" {state} ({n} nesne)": "Warstwa „{name}”: {state} (obiekty: {n})",
   "Katman \"{name}\" çizdirilmiyor ({n} nesne)": "Warstwa „{name}” nie jest drukowana (obiekty: {n})",
   "Elektrik sembolleri E-… katmanlarında": "Symbole elektryczne są na warstwach E-…",

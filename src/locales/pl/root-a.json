@@ -535,7 +535,7 @@
   "Parça no": "Nr części",
   "ETIM sınıfı": "Klasa ETIM",
   "ETIM sürümü": "Wersja ETIM",
-  "Eğri": "Charakterystyka",
+  "Eğri": "Krzywa",
   "İletken": "Przewód",
   "İletken sınıfı": "Klasa przewodu",
   "Yalıtım": "Izolacja",
@@ -754,7 +754,7 @@
   "Yazı stili": "Styl tekstu",
   "Kontrol noktaları": "Punkty kontrolne",
   "Uydurma noktaları": "Punkty dopasowania",
-  "Dondurulmuş": "Zablokowana",
+  "Dondurulmuş": "Zamrożona",
   "Çizdirilir": "Drukowana",
   "{n} öznitelik farkı": {
     "one": "{n} różnica atrybutów",
@@ -1301,7 +1301,7 @@
   "Malzeme": "Materiał",
   "Bayrak": "Flaga",
   "Desen": "Wzór",
-  "Kilitli": "Zablokowany",
+  "Kilitli": "Zablokowana",
   "BLOK SAYIM TABLOSU": "TABELA ZLICZENIA BLOKÓW",
   "yakalama\u0004nokta": "węzeł",
   "ölçü\u0004nokta": "punkt"
