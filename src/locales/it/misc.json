@@ -354,12 +354,12 @@
   "BVH arka plan işlemi durdu; BVH yeniden kurulmalı": "Il worker BVH si è arrestato; occorre ricostruire il BVH",
   "BVH istemcisi kapatıldı": "Client BVH chiuso",
   "Blok eşlemesi {n}. satır anlaşılmadı: \"{text}\"": "Riga {n} della mappatura blocchi non interpretata: \"{text}\"",
-  "\"{name}\" adlı birden çok pano sembolü var — cetvel ilkine bağlandı": "Esistono più simboli di quadro denominati \"{name}\" — lo schema quadro è stato collegato al primo",
+  "\"{name}\" adlı birden çok pano sembolü var — cetvel ilkine bağlandı": "Esistono più simboli di quadro denominati \"{name}\" — la tabella del quadro è stata collegata al primo",
   "Pano sembolünde PANO özniteliği yok ({label}) — koruma cihazları bağlanamaz": "Il simbolo del quadro non ha l'attributo PANO ({label}) — impossibile collegare i dispositivi di protezione",
   "Pano (planda sembolü yok)": "Quadro elettrico (nessun simbolo in pianta)",
-  "VoltCAD pano cetveli": "Schema quadro VoltCAD",
+  "VoltCAD pano cetveli": "Tabella del quadro VoltCAD",
   "{name}: planda pano sembolü yok — yerleşimsiz, gövdesiz pano olarak yazıldı": "{name}: nessun simbolo di quadro in pianta — scritto come quadro senza posizionamento né corpo",
-  "\"{name}\" adlı birden çok pano cetveli var — koruma cihazları aynı panoya yazıldı": "Esistono più schemi quadro denominati \"{name}\" — i dispositivi di protezione sono stati scritti nello stesso quadro",
+  "\"{name}\" adlı birden çok pano cetveli var — koruma cihazları aynı panoya yazıldı": "Esistono più tabelle del quadro denominate \"{name}\" — i dispositivi di protezione sono stati scritti nello stesso quadro",
   "{name}: {no} numaralı birden çok devre var — devre numaralarını düzeltin": "{name}: esistono più circuiti con numero {no} — correggere la numerazione dei circuiti",
   "{name} ana şalter": "{name} interruttore generale",
   "{name} ana KAK {mA} mA": "{name} differenziale generale {mA} mA",
@@ -379,8 +379,8 @@
   "VSOLID çözülemedi: {msg}": "Impossibile decodificare VSOLID: {msg}",
   "VoltCAD katısı": "Solido VoltCAD",
   "{n} tek hat / şema sembolü dışa aktarılmadı (koruma cihazları pano cetvelinden yazılır)": {
-    "one": "{n} simbolo unifilare / di schema non è stato esportato (i dispositivi di protezione vengono scritti dallo schema quadro)",
-    "other": "{n} simboli unifilari / di schema non sono stati esportati (i dispositivi di protezione vengono scritti dallo schema quadro)"
+    "one": "{n} simbolo unifilare / di schema non è stato esportato (i dispositivi di protezione vengono scritti dalla tabella del quadro)",
+    "other": "{n} simboli unifilari / di schema non sono stati esportati (i dispositivi di protezione vengono scritti dalla tabella del quadro)"
   },
   "{n} tanınmayan blok eklemesi atlandı — gerekirse blok eşlemesine ekleyin": {
     "one": "{n} inserimento di blocco non riconosciuto ignorato — aggiungerlo alla mappatura blocchi se necessario",
