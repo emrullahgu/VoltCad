@@ -26,7 +26,10 @@ test('OG kablo: aşırı yük raporun sonucunda da var; yük akımı girilmemiş
   assert.deepEqual(kod(/^OG\.KABLO/), ['error']); assert.match((await rapor(P)).sonuc, /OG kablo 1: yük akımı 816 A > 544 A/);
   s.Iload = I * 0.5; assert.deepEqual(kod(/^OG\.KABLO/), []);
   let r = await rapor(P); assert.doesNotMatch(r.sonuc, /OG kablo 1/); assert.match(r.y, /OG kablo 1: yük akımı 272 A ≤ 544 A/);
-  s.Iload = ''; assert.deepEqual(kod(/^OG\.KABLO/), ['unchecked']); r = await rapor(P); assert.match(r.sonuc, /OG kablo 1.*yük akımı girilmedi/); assert.match(r.y, /koşul kontrol edilemedi/);
+  s.Iload = ''; assert.deepEqual(kod(/^OG\.KABLO/), [], 'pencerenin açtığı, dokunulmamış örnek etüt projenin kablosu değildir');
+  r = await rapor(P); assert.doesNotMatch(r.sonuc, /OG kablo 1/); assert.match(r.y, /OG kablo 1: yük akımı girilmedi/);
+  for (const [o, k, v] of [[s, 'name', 'TR-1 girişi'], [s.inst, 'rhoSoil', 2.5], [s.cable, 'S', 95]]) { const e = o[k]; o[k] = v; assert.deepEqual(kod(/^OG\.KABLO/), ['unchecked'], k); o[k] = e; }
+  s.name = 'OG kablo 1 (TR-1)'; assert.deepEqual(kod(/^OG\.KABLO/), ['unchecked']); r = await rapor(P); assert.match(r.sonuc, /OG kablo 1.*yük akımı girilmedi/); assert.match(r.y, /koşul kontrol edilemedi/);
   st.report = false; assert.deepEqual(kod(/^OG\.KABLO/), [], 'rapora eklenmemiş boş etüt bulgu üretmez');
   setHost(null);
 });

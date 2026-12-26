@@ -12,7 +12,7 @@ import {
 } from '../mvcable/iec60287.js';
 import { simulateCycle, maxProfileScale, agingChartSvg, agingCsv, COOLING, LIMITS, LOADING_TYPES, PAPERS, SAMPLE_PROFILE, REFS as TREFS, refTemp } from '../net/txaging.js';
 import { transformerLossRatio } from '../net/sources.js';
-import { PACK, setTxInputResolver } from '../rules/mvcable.js';
+import { untouchedStudy, DEFAULT_SAMPLE, PACK, setTxInputResolver } from '../rules/mvcable.js';
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
 // t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
@@ -33,7 +33,7 @@ const fmtOut = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+
 export const SAMPLE_CABLES = SAMPLES.cables;
 
 function newStudy(i = 1) {
-  const s = SAMPLE_CABLES.find((c) => c.id === 'ornek-12-20-cu-240') || SAMPLE_CABLES[0];
+  const s = SAMPLE_CABLES.find((c) => c.id === DEFAULT_SAMPLE) || SAMPLE_CABLES[0];
   const { id, name, ...cable } = s;
   return { id: `og${Date.now().toString(36)}${i}`, name: tOut('OG kablo {i}', { i }), sample: id, cable: clone(cable), inst: { ...DEFAULT_INSTALL }, Iload: '', nm: { LF: 1, delta: 0.0018 } };
 }
@@ -335,7 +335,7 @@ registerReportSection((D, ctx = {}) => {
     } else if (r.ok) {
       const text = tOut('{v1}: yük akımı girilmedi, akım taşıma kapasitesi denetlenmedi', { v1: s.name });
       loads.push([text, '0.55 0.4 0.05']);
-      reportFinding(ctx, { code: 'OG.KABLO', severity: 'unchecked', message: text, clause: '', fix: null });
+      if (!untouchedStudy(st, s)) reportFinding(ctx, { code: 'OG.KABLO', severity: 'unchecked', message: text, clause: '', fix: null });
     }
     if (!r.ok) {
       const msg = r.errors.map((e) => toOut(e)).join('; ');
