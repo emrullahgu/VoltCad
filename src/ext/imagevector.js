@@ -4,7 +4,7 @@ import { isRaster, clipOn, clipInverted, clipPixels, pixelToWorld } from '../ras
 import { isPdfUnderlay, underKey } from '../raster/pdfunder.js';
 import { renderPart, fitK } from '../raster/pdfrender.js';
 import { canvasPixels } from '../raster/store.js';
-import { rasterState } from '../raster/state.js';
+import { rasterState, recKey } from '../raster/state.js';
 import { vectorize } from '../raster/vectorize.js';
 import { t, tn, parseNum } from '../i18n.js';
 
@@ -26,7 +26,7 @@ export function clipMask(e, k) {
 }
 async function pixelsOf(e, blocks) {
   if (e._src) return canvasPixels(e._src);
-  const rec = rasterState(blocks).files.get(isPdfUnderlay(e) ? underKey(e) : e._idef?.path);
+  const rec = rasterState(blocks).files.get(isPdfUnderlay(e) ? underKey(e) : recKey(e._idef));
   if (rec?.st !== 'ok') return null;
   if (!rec.with) return canvasPixels(rec.src);
   const c = await rec.with((pdf) => renderPart(pdf, rec.pdf, fitK(rec.w, rec.h, 300 / 72, 16e6)));

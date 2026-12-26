@@ -76,6 +76,14 @@ export function acadAnnoFlag(pairs) {
   const i = (pairs || []).findIndex((p) => p[0] === 1000 && String(p[1]).trim() === 'AnnotativeData');
   return i >= 0 && pairs.slice(i, i + 6).filter((p) => p[0] === 1070).map((p) => parseInt(p[1], 10))[1] === 1;
 }
+/** VoltCAD dinamik bloğunun durum bloğu: _dynstate, dinamik blok adı, durum adı, durum sırası (kullanılmayan durum da geri kurulsun) */
+export const DYN_STATE = '_dynstate';
+export function dynStateItems(b, enc = (s) => s) {
+  const o = b?._derived && b._dynOf;
+  if (!o || !(o.at >= 0)) return [];
+  const n = [enc(o.block), enc(o.state)];
+  return n.some((s) => !s || s.length > 255) ? [] : [[1000, DYN_STATE], [1000, n[0]], [1000, n[1]], [1070, String(o.at)]];
+}
 /** R2004 (AC1018) BLOCK_RECORD kaydının sonuna eklenecek XDATA */
 export function blockXdataPairs(p) {
   const out = [];
@@ -217,6 +225,8 @@ export function scanDxfTableProps(text) {
     const ba = vx.find((p) => p[0] === 1000 && isBlockAnno(p[1]))?.[1];
     if (acadAnnoFlag(xd.get('AcadAnnotative'))) o._acAnno = o.annotative = true;
     if (ba) { if (ba.endsWith('1')) o.annotative = true; else delete o.annotative; }
+    const ds = vx.findIndex((p) => p[0] === 1000 && p[1] === DYN_STATE), dv = ds >= 0 ? vx.slice(ds + 1, ds + 4) : [];
+    if (dv.length === 3 && dv[0][0] === 1000 && dv[1][0] === 1000) o._dynOf = { block: decodeU(dv[0][1]), state: decodeU(dv[1][1]), at: parseInt(dv[2][1], 10) || 0 };
   }
   if (B) for (const r of recordsOf(text, 'BLOCK', B[0], B[1])) {
     const nm = r.find((p) => p[0] === 2)?.[1], d = r.find((p) => p[0] === 4)?.[1];

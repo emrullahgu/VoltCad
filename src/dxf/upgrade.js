@@ -46,7 +46,7 @@ const subEnd = (r, from) => { let i = from + 1; while (i < r.length && r[i][0] !
 function blockRecord(r) {
   let x = 1, s = 0, u = 0;
   const v = r.findIndex((p) => p[0] === 1001 && p[1] === 'VOLTCAD');
-  if (v >= 0 && r[v + 1]?.[1] === BLOCK_X) { x = parseInt(r[v + 2]?.[1], 10) ? 1 : 0; s = parseInt(r[v + 3]?.[1], 10) ? 1 : 0; r.splice(v, 4); }
+  if (v >= 0 && r[v + 1]?.[1] === BLOCK_X) { x = parseInt(r[v + 2]?.[1], 10) ? 1 : 0; s = parseInt(r[v + 3]?.[1], 10) ? 1 : 0; r.splice(v + 1, 3); if (!(r[v + 1]?.[0] >= 1000 && r[v + 1][0] !== 1001)) r.splice(v, 1); } // aynı uygulamanın öteki öğeleri (_blockanno…) sahipsiz kalmaz
   const d = r.findIndex((p) => p[0] === 1000 && p[1] === 'DesignCenter Data'); // XDATA kalır: AutoCAD da yeni sürümlerde yazar
   if (d >= 0) { const n = r.slice(d).filter((p) => p[0] === 1070); u = parseInt(n[1]?.[1], 10) || 0; }
   if (r.some((p) => p[0] === 280)) return;

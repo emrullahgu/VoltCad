@@ -40,7 +40,7 @@ export function unpackLay(list) {
   return list.map((s) => { const m = /^=([0-9a-z]{2})([-+])([\s\S]*)$/.exec(s); if (!m) return s; prev = prev.slice(0, parseInt(m[1], 36)) + m[3]; return m[2] + prev; });
 }
 /** Yükleyici kaydının anahtarı: aynı dosyanın her sayfası / katman durumu ayrı görüntüdür */
-export const underKey = (e) => `${e._idef.path}\n${pageOf(e)}\n${JSON.stringify([...layOf(e)].sort())}`;
+export const underKey = (e) => `${e._idef.path}\n${pageOf(e)}\n${JSON.stringify([...layOf(e)].sort())}${e._idef.own ? `\n@${e._idef.own}` : ''}`;
 
 /** Yeni altlık. scale: çizim birimi / PDF inçi; wpt × hpt: sayfa boyu (punto); rotation radyan */
 export function makePdfUnderlay({ path, key, page = 1, wpt, hpt, x, y, scale, rotation = 0, props = {}, mono = 0, bg = 1, lay = [] }) {

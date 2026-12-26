@@ -639,7 +639,7 @@ export function tess(e, ctx, out) {
     }
     case 'INSERT': case 'DIMENSION': case 'ARC_DIMENSION': case 'LARGE_RADIAL_DIMENSION': case 'ACAD_TABLE': {
       if (ctx.depth > 16) break;
-      let blk = e._native ? null : ctx.blocks.get(e.name);
+      let blk = e._native ? null : ctx.blocks.get(e.name), from = -1;
       if (blk && e._pass?.snap) blk = dimDisplayBlock(e, blk); // Ü2.10b: ölçeklenen / metni değişen ölçünün değeri güncel çizilir
       // u2-9-shx-font: bloksuz (VoltCAD) ölçü yazısı DIMTXSTY varsayılanı olan STANDARD stilinin yazı tipiyle çizilir
       const dimFont = e.type !== 'INSERT' && ctx.styles?.size ? dimFontProps(ctx.styles) : null;
@@ -651,6 +651,7 @@ export function tess(e, ctx, out) {
       if (blk && inBlockChain(ctx.chain, e.name)) break; // döngüsel blok başvurusu (A→…→A): bir kez çizilir, geri kenar atlanır
       if (blk) {
         const pass = ctx.pass || null;
+        from = out.length;
         const start = ctx.budget ? 0 : pass?.whole ? pass.left : budgetShare(pass ? pass.left : TESS_LIMITS.doc, TESS_LIMITS.ref, TESS_LIMITS.rest, TESS_LIMITS.doc);
         const budget = ctx.budget || { left: start, hit: false, seen: out.length, pts: 0 };
         const childCtx = { ...ctx, layer, color: color, lt, lw, lts, depth: ctx.depth + 1, chain: { name: e.name, up: ctx.chain }, budget,
@@ -670,19 +671,13 @@ export function tess(e, ctx, out) {
               ents = blk.entities.filter((_, i) => keep.has(i));
               budget.left -= blk.entities.length - ents.length; // elenenler de gezildi
             }
-            const n = cols * rows, from = out.length;
+            const n = cols * rows;
             for (let k = 0; k < n; k++) {
               if (!spend(budget)) break; // her kopya da bir birim: boş bloğun dizisi de sınırlı
               const c = k % cols, r = (k - c) / cols;
               const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
               childCtx.m = mul(mo, local);
               children(ents);
-            }
-            if (ctx.depth && e._xclip) { // üst düzey eklemeyi belgenin ilkel süzgeci kırpar
-              const res = clipNested(e, blk, out.slice(from), ctx.m);
-              out.length = from;
-              for (const p of res) out.push(p);
-              budget.seen = Math.min(budget.seen, out.length);
             }
           } else {
             childCtx.m = m;
@@ -705,6 +700,12 @@ export function tess(e, ctx, out) {
         if (bud && bud.left <= 0) { if (ctx.budget) bud.hit = true; else bud.truncated = true; break; }
         if (bud && !ctx.budget) { bud.left -= e.attribs.length; bud.used += e.attribs.length; }
         for (const a of e.attribs) { if (ctx.budget && !spend(ctx.budget)) break; const n0 = out.length, ac = { ...ctx, m: am, color, lt, lw, lts, cl: layer, tl: layer, wl: layer }; tess(a, ac, out); inheritLayers(a, ac, out, n0); } // ByBlock öznitelik eklemenin özelliklerini alır
+      }
+      if (ctx.depth && e.type === 'INSERT' && e._xclip && from >= 0) { // öznitelikler dahil; üst düzey eklemeyi belgenin ilkel süzgeci kırpar
+        const res = clipNested(e, blk, out.slice(from), ctx.m);
+        out.length = from;
+        for (const p of res) out.push(p);
+        if (ctx.budget) ctx.budget.seen = Math.min(ctx.budget.seen, out.length);
       }
       break;
     }

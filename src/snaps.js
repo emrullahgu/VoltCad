@@ -616,6 +616,7 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
       if (out.length >= max || (acc.left = (acc.left ?? VISITS) - 1) < 0) { acc.cut = true; return; }
       const be = blk.entities[k];
       if (!be || be.isVisible === false) continue;
+      if (be.type === 'INSERT' && be._xclip && be._xclip.on !== false) { if (acc.ins) continue; acc.cut = true; return; } // iç içe kırpma: üst düzeydeki gibi kırpılmış ilkeller kullanılır
       if (acc.ins) { // r6: yalnız ekleme noktaları (insPts)
         if (acc.ins.length >= max) return;
         const Mb = be._xf ? mul(Mi, be._xf) : Mi, el = be.layer === '0' && lay ? lay : be.layer || '0';

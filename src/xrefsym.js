@@ -1,7 +1,7 @@
 // Dış referans sembol işlemleri — saf mantık (DOM yok): referansı yeniden adlandırma ve tek tek sembol bağlama (XBIND).
 // Veri modeli ve çekirdek: src/xref.js. Arayüz: src/ext/xref.js, src/ext/xrefdlg.js. Belge: docs/features/xref.md.
 import {
-  isXrefBlock, dependentsOf, renameRefs, renameLtypeStyles, renameHostRefs, bindTargetName, sanitizeName, referencesOf, pickLayerProps, xrefOfDependent,
+  isXrefBlock, dependentsOf, renameRefs, renameLtypeStyles, renameHostRefs, bindTargetName, sanitizeName, referencesOf, pickLayerProps, xrefOfDependent, settleImage,
 } from './xref.js';
 import { t } from './i18n.js';
 
@@ -46,7 +46,7 @@ export function renameXref(doc, name, to) {
   refill(doc.blocks, [...doc.blocks].map(([k, b]) => {
     const x = b._xref;
     const x2 = isXrefBlock(b) && (x.nested?.includes(name) || x.parents?.includes(name) || (k === name && x.saved))
-      ? { ...x, ...(x.nested ? { nested: swap(x.nested) } : {}), ...(x.parents ? { parents: swap(x.parents) } : {}), ...(k === name && x.saved ? { saved: Object.fromEntries(Object.entries(x.saved).map(([q, v]) => [nn(q), v.lt && up(v.lt).startsWith(up(name) + '|') ? { ...v, lt: up(nn(v.lt)) } : v])) } : {}) } : x;
+      ? { ...x, ...(x.nested ? { nested: swap(x.nested) } : {}), ...(x.parents ? { parents: swap(x.parents) } : {}), ...(x.via?.[name] !== undefined ? { via: Object.fromEntries(Object.entries(x.via).map(([q, v]) => [q === name ? to : q, v])) } : {}), ...(k === name && x.saved ? { saved: Object.fromEntries(Object.entries(x.saved).map(([q, v]) => [nn(q), v.lt && up(v.lt).startsWith(up(name) + '|') ? { ...v, lt: up(nn(v.lt)) } : v])) } : {}) } : x;
     if (!maps.blocks.has(k)) return [k, x2 === x ? b : { ...b, _xref: x2 }];
     const n = maps.blocks.get(k);
     return [n, own({ ...b, name: n, ...(x2 ? { _xref: x2 } : {}) })];
@@ -99,7 +99,7 @@ export function xbindSymbols(doc, items) {
       const nb = { name: tgt, basePoint: src.basePoint, entities: [], _keep: true };
       T.blocks.set(tgt, nb);
       (src.entities || []).forEach(visit);
-      nb.entities = (src.entities || []).map((e) => { const c = structuredClone(renameRefs(e, maps)); for (const q of [c, ...(c.attribs || [])]) { delete q.uid; delete q.handle; } return c; });
+      nb.entities = (src.entities || []).map((e) => { const c = structuredClone(settleImage(renameRefs(e, maps))); for (const q of [c, ...(c.attribs || [])]) { delete q.uid; delete q.handle; } return c; });
     }
   };
   const visit = (e) => {

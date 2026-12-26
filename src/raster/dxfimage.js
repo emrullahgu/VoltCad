@@ -2,7 +2,7 @@
 // DOM yok. Kayıt: src/ext/geomtools.js (WIPEOUT ile birlikte). Belge: docs/features/resimler.md
 // Nesne düzeni: kök sözlük → ACAD_IMAGE_DICT → IMAGEDEF (yol, piksel boyutu; reaktörleri: sözlük + her resmin IMAGEDEF_REACTOR'ı);
 // IMAGE 340 → IMAGEDEF, 360 → IMAGEDEF_REACTOR (sahibi IMAGE). Çerçeve ayarı: kök → ACAD_IMAGE_VARS → RASTERVARIABLES.
-import { validImage, imgOrigin, imgU, imgV, clipPixels, clipOn, clipInverted, keyholePath, isImageRef as isRaster, isSpaceBlock } from './image.js';
+import { validImage, imgOrigin, imgU, imgV, clipPixels, clipOn, hasClip, keyholePath, isImageRef as isRaster, isSpaceBlock } from './image.js';
 
 const states = new WeakMap(); // yazım bağlamı → durum
 const up = (s) => String(s ?? '').trim().toUpperCase();
@@ -23,7 +23,8 @@ export function writeClip(out, e, start, { always = false } = {}) {
     out.i(71, ty); out.i(91, path.length);
     for (const [x, y] of path) { out.f(14, x); out.f(24, y); }
   };
-  const hole = (e.clipMode === 1 || e.clipMode === true) && e.clipping !== 0 && e.clipping !== false ? clipPixels(e) : null;
+  // kapalı (OFF) ters kırpma da ters saklanır: yeniden açılınca dikdörtgenin içi değil dışı görünsün. Maskede (always) kapalı sınır tam çerçevedir
+  const hole = (e.clipMode === 1 || e.clipMode === true) && (always ? e.clipping !== 0 && e.clipping !== false : hasClip(e)) ? clipPixels(e) : null;
   if (!hole) { emit(raw, type); return false; }
   const at = out.a.length;
   emit(raw, type); out.i(290, 1);
@@ -125,5 +126,5 @@ export function imageDxfFinalizer(w) {
 /** Kayıp raporu: tam DXF yazımında IMAGE nesne olarak kalır mı */
 export const imageWritable = (e) => isRaster(e) && !!e._idef && validImage(e);
 /** DXF 2004 / DWG R2000'de çokgene çevrilen ters kırpma */
-export const invertedLoss = (e) => clipInverted(e) && !!clipPixels(e);
+export const invertedLoss = (e) => (e.clipMode === 1 || e.clipMode === true) && hasClip(e);
 export { clipOn };

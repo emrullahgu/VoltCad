@@ -23,6 +23,7 @@ import { effectiveBlockName, dynamicBlockKind } from '../dxf/effname.js';
 import { translate, cleanMText } from '../geometry.js';
 import { entityAreaInfo } from '../measuregeom.js';
 import { rawMeasure } from '../dim/measure.js';
+import { setBlockState } from '../block/attribs.js';
 import { TYPE_TR, arcSweep, drawnPoly, entLength, setInsertRotation, setInsertAxisScale } from '../qprops.js';
 import { THICKNESS_TYPES } from '../matchprop.js';
 import { stateText } from '../symtext.js';
@@ -282,7 +283,7 @@ function insertProps(e, c) {
   const dyn = dynamicBlockKind(c?.doc, e.name); // Ü2.10a: AutoCAD dinamik bloğu (parametreler korunur, düzenlenmez)
   if (dyn) out.push({ key: 'dynblk', cat: 'misc', label: t('Dinamik blok'), kind: 'text', single: true, q: false, get: (x) => (dyn === 'instance' ? t('Evet ({name})', { name: x.name }) : t('Evet')) });
   const states = c?.doc?.blocks?.get(e.name)?._vis?.states;
-  if (states?.length) out.push({ key: 'vis', cat: 'custom', label: t('Görünürlük'), kind: 'enum', single: true, q: false, get: (x) => x._state || states[0].name, set: (x, v) => { x._state = v; }, opts: () => states.map((s) => [s.name, stateText(e.name, s.name)]) });
+  if (states?.length) out.push({ key: 'vis', cat: 'custom', label: t('Görünürlük'), kind: 'enum', single: true, q: false, get: (x) => x._state || states[0].name, set: (x, v) => { setBlockState(c.doc.blocks.get(e.name), x, v); }, opts: () => states.map((s) => [s.name, stateText(e.name, s.name)]) });
   (e.attribs || []).forEach((a, i) => out.push({ key: 'att' + i, cat: 'attr', label: a.tag || t('ÖZN{n}', { n: i + 1 }), kind: 'text', single: true, q: false, get: (x) => attText(x.attribs?.[i]).text || '', set: (x, v) => { attText(x.attribs[i]).text = v; } }));
   return out;
 }

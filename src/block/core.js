@@ -202,7 +202,7 @@ export function planBlock(doc, o) {
   if (o.annotative) paperDefinition(doc, entities, transformEntity); // açıklayıcı blok tanımı kâğıt mm'sindedir
   const before = doc.blocks.get(name) || null;
   // _vis (görünürlük durumları) ve sayım tablosu verisi eski nesne listesine aittir: yeni içerikle taşınmaz
-  const def = { ...(before && o.redefine ? Object.fromEntries(Object.entries(before).filter(([k]) => !['_vis', '_countTable', '_countSig', 'entities', 'basePoint', 'description', 'units', 'explodable', 'scaleUniform', 'annotative'].includes(k))) : {}),
+  const def = { ...(before && o.redefine ? Object.fromEntries(Object.entries(before).filter(([k]) => !['_vis', '_derived', '_dynOf', '_countTable', '_countSig', 'entities', 'basePoint', 'description', 'units', 'explodable', 'scaleUniform', 'annotative'].includes(k))) : {}),
     name, basePoint: { x: 0, y: 0, z: 0 }, entities, ...blockProps(o.annotative && !doc.isPaper && o.units ? { ...o, units: 4 } : o) };
   const objects = o.objects || 'convert';
   const changes = [];

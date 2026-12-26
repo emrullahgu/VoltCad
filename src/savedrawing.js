@@ -283,9 +283,9 @@ export function createSaver(d) {
     if (wrongExt(m, r)) { toast(t('{name} adlı dosyaya {fmt} içeriği yazıldı ama uzantısı .{ext} değil; çizim kaydedilmemiş sayılıyor. Doğru uzantıyla yeniden kaydedin.', { name: r.name, fmt: m.label, ext: m.ext }), true); return false; }
     if (desktop) {
       app.savePath = r.path;
-      if (d.savePathNeedsRewrite(r.path) && dxfVerOf(id)) { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (pencere yok)
+      if (d.savePathNeedsRewrite(r.path)) { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (pencere yok)
         EXT.quietLoss = true;
-        try { const data = d.writeDxf2004(doc, { version: dxfVerOf(id) }); await desktop.saveFile({ path: r.path, data, backup: false }); adoptDisk(readDisk(r.path, data), S); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); } finally { EXT.quietLoss = false; }
+        try { const data = dxfVerOf(id) ? d.writeDxf2004(doc, { version: dxfVerOf(id) }) : build(id).data; await desktop.saveFile({ path: r.path, data, backup: false }); adoptDisk(readDisk(r.path, data), S); } catch (err) { console.error(err); toast(id === 'vcad' ? t('Dosya kaydedilemedi: {msg}', { msg: err.message }) : t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); } finally { EXT.quietLoss = false; }
       }
       app.filePath = r.path; app.dwgSaved = null;
       d.pushRecent?.(r.path);

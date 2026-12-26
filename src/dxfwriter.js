@@ -7,7 +7,7 @@ import { nearestAci } from './colors.js';
 import { layerAci } from './dxf/tableprops.js';
 import { tess, I, fullTessPass } from './geometry.js';
 import { hatchSegments } from './pdf.js';
-import { staticBlockFor } from './symbols.js';
+import { staticBlockFor, allStateRefs } from './symbols.js';
 import { isTilted } from './ocs.js';
 import { drawingLimits } from './plot/plotcalc.js';
 import { writeR12Mesh } from './dxf/r12poly.js'; // dosya uyumu: çokgen ağı / çok yüzlü ağ
@@ -301,6 +301,7 @@ export function writeDxf(doc, view = false) {
   const used = new Set();
   collectBlocks(ents, doc.blocks, used, dyn);
   collectBlocks(unusedBlocks(doc, used, dynUsed).map((name) => dyn({ type: 'INSERT', name })), doc.blocks, used, dyn); // eklemesi olmayan tanımlar da saklanır
+  for (const n of dynUsed) collectBlocks(allStateRefs(doc, n), doc.blocks, used, dyn); // dinamik bloğun kullanılmayan durumları
   w.g(0, 'SECTION'); w.g(2, 'BLOCKS');
   for (const name of used) {
     const b = doc.blocks.get(name);

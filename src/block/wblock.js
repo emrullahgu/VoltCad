@@ -20,6 +20,7 @@ import { purgeScan } from '../hygiene.js';
 import { dimStyleNames } from './purge.js';
 import { stylesOf } from '../table/transfer.js';
 import { newUid } from '../uid.js';
+import { attribsFor } from './attribs.js';
 import { registry } from '../ext-api.js';
 import { annoExt, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
 import { sanitizeCfg } from '../annoscale.js';
@@ -95,10 +96,15 @@ export function wblockNative(doc, o) {
   } else if (o.source === 'all') {
     return wholeNative(doc);
   } else return { error: t('Bilinmeyen kaynak: {source}', { source: o.source }) };
+  const dyn = o.source === 'block' && !!doc.blocks.get(o.name)._vis?.states?.length;
+  if (dyn) { // dinamik blok düzleştirilmez (bütün durumlar üst üste binerdi): tanımı ve ilk durumda bir eklemesi yazılır
+    const ins = { type: 'INSERT', layer: '0', colorIndex: 256, name: o.name, insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1 }, at = attribsFor(doc.blocks.get(o.name), ins);
+    ents = [at.length ? { ...ins, attribs: at } : ins];
+  }
   if (!ents.length) return { error: t('Yazılacak nesne yok') };
   // bağımlılıklar
   const deps = blockDeps(doc.blocks, topRefs(ents));
-  if (o.source === 'block') deps.delete(o.name); // tanımın kendisi dosyanın modelidir
+  if (o.source === 'block' && !dyn) deps.delete(o.name); // tanımın kendisi dosyanın modelidir
   const blocks = [...deps].map((n) => { const b = clone(doc.blocks.get(n)); for (const e of b.entities || []) strip(e); delete b.handle; return b; });
   const all = [...ents, ...blocks.flatMap((b) => b.entities || [])];
   const layerNames = new Set(['0']), ltNames = new Set(), styleNames = new Set();

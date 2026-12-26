@@ -17,6 +17,7 @@ import { mapOvr } from '../vplayers.js';
 import { assocUids, dropAssoc } from '../hatchassoc.js';
 import { jsonSafe, unitFactor, unitUnconverted } from '../palettes.js';
 import { estimateBytes } from '../undomem.js';
+import { isAbsPath, joinPath, dirName, makeStoredPath, pathTypeOf, samePath } from '../xref.js';
 import { customScales, adoptNames, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
 import { stylesOf, cleanTables, cleanStyles, missingStyles, bakeScale, installStyles, redrawOnPaste, redrawPasted } from '../table/transfer.js'; // r5/tablo
 
@@ -105,6 +106,35 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
   };
 }
 
+/** İçerikte ana çizimin klasörüne göre çözülen dosya başvuruları: doğrudan kullanılan dış referans blokları ve resim / PDF altlıkları (dış referansın içindekiler kendi dosyasına göredir) */
+function relSources(clip) {
+  const own = clip.blocks.filter((b) => !b._xref && !b._xdep), used = new Set(), imgs = [];
+  for (const e of [...clip.entities, ...own.flatMap((b) => b.entities || [])]) {
+    if (e?.type === 'INSERT') used.add(e.name);
+    if (typeof e?._idef?.path === 'string' && e._idef.path && !/^([a-z][\w+.-]+:|[\\/])/i.test(e._idef.path) && !isAbsPath(e._idef.path)) imgs.push(e);
+  }
+  return { xrefs: clip.blocks.filter((b) => typeof b._xref?.path === 'string' && b._xref.path && used.has(b.name) && !isAbsPath(b._xref.path)), imgs };
+}
+/** Kopyalarken: göreli başvuruların asıl yeri. path: kopyalanan çizimin yolu; imageAt(yol): resmin bulunduğu yer (yoksa null) */
+export function noteSources(clip, path, imageAt = () => null) {
+  const { xrefs, imgs } = relSources(clip), at = (p) => (path && isAbsPath(path) ? joinPath(dirName(path), p) : null), files = {};
+  for (const b of xrefs) if (!b._xref.found) b._xref = { ...b._xref, found: at(b._xref.path) };
+  for (const e of imgs) { const f = imageAt(e._idef.path) || at(e._idef.path); if (f && isAbsPath(f)) files[e._idef.path] = f; }
+  if (Object.keys(files).length) clip.files = files;
+  return clip;
+}
+/** Yapıştırırken: göreli yollar hedef çizimin klasörüne göre yeniden kurulur (kaydedilmemiş hedefte tam yol); yoksa hedefin klasöründeki aynı adlı başka dosya yüklenirdi. Pano içeriği değişmez */
+export function rebaseSources(clip, path) {
+  const { xrefs, imgs } = relSources(clip), dir = path && isAbsPath(path) ? dirName(path) : null, xs = new Set(xrefs), is = new Set(imgs);
+  const to = (p, at) => (!at || !isAbsPath(at) || (dir && samePath(joinPath(dir, p), at)) ? p : makeStoredPath(at, path, 'relative'));
+  const ents = (l) => (l || []).map((e) => { const p = is.has(e) ? to(e._idef.path, clip.files?.[e._idef.path]) : null; return p && p !== e._idef.path ? { ...e, _idef: { ...e._idef, path: p } } : e; });
+  return { ...clip, entities: ents(clip.entities), blocks: clip.blocks.map((b) => {
+    if (!xs.has(b)) return { ...b, entities: ents(b.entities) };
+    const p = to(b._xref.path, b._xref.found);
+    return p === b._xref.path ? b : { ...b, _xref: { ...b._xref, path: p, pathType: pathTypeOf(p) === 'full' ? 'full' : 'relative' } };
+  }) };
+}
+
 /** Pano metni. Çok büyükse yalnız başlık: {text, full} */
 export function encodeClip(clip, max = MAX_TEXT) {
   const head = `${CLIP_PREFIX}${clip.id} ${clip.entities.length + (clip.viewports?.length || 0)}\n`;
@@ -147,6 +177,7 @@ export function decodeClip(text, mem = null) {
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
     textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)), ...(isObj(o.tableStyles) ? { tableStyles: cleanStyles(o.tableStyles) } : {}),
     ...(arr(o.annoN).length ? { annoN: arr(o.annoN).slice(0, 1000) } : {}),
+    ...(isObj(o.files) ? { files: Object.fromEntries(Object.entries(o.files).filter(([, v]) => typeof v === 'string')) } : {}),
     groups: whole ? arr(o.groups).filter((g) => isObj(g) && Array.isArray(g.i) && g.i.every((k) => Number.isInteger(k) && k >= 0 && k < entities.length)).map((g) => ({ desc: String(g.desc || ''), selectable: g.selectable !== false, i: [...new Set(g.i)] })) : [],
   };
 }

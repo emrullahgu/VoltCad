@@ -7,6 +7,7 @@
 //               found       en son bulunduğu mutlak yol (masaüstü) — null: bulunamadı / web
 //               file        dosya adı, overlay (bindirme), status (XREF_STATUS), hash (FNV-1a), size, loadedAt, units
 //               nested      içerdiği iç içe dış referans blok adları, parents: bu referansı içeren üst referanslar
+//               via         {üst referans: bu dosyanın o üst dosyada kayıtlı yolu}; yalnız iç içe kullanılan referansta path ilk üstünkidir
 //               saved       UNLOAD sırasında saklanan bağımlı katman durumları (VISRETAIN) }
 //   Bağımlı katman, blok, çizgi tipi ve yazı stilleri "AD|X" (DXF 70 bayrağı 16 + 32). Katman 0 ve Defpoints ile
 //   Continuous / ByLayer / ByBlock önek almaz. Yeniden adlandırma ve tek tek XBIND: src/xrefsym.js.
@@ -298,11 +299,14 @@ const sameBase = (a, b) => !!a && !!b && up(nfc(baseName(a))) === up(nfc(baseNam
 /** İki iç içe referans kaydı aynı dosya mı: ilk aday yolları karşılaştırılır; yol yoksa (web) dosya adı */
 const sameNested = (q, path, cands) => sameBase(q.path, path) && (q.cands.length && cands.length ? samePath(q.cands[0], cands[0]) : true);
 /** Ana çizimdeki dış referans bloğu, parent dosyasının içindeki path başvurusuyla aynı dosya mı */
-function sameNestedBlock(b, path, cands, parent) {
+function sameNestedBlock(b, path, cands, parent, doc, bn) {
   const x = b._xref;
   if (!sameBase(x.path || x.file, path) && !sameBase(x.found, path)) return false;
   if (!x.found || !cands.length) return true;
-  return cands.some((p) => samePath(p, x.found)) || (x.parents || []).includes(parent);
+  if (cands.some((p) => samePath(p, x.found))) return true;
+  if (!(x.parents || []).includes(parent)) return false;
+  // üst dosyada yol değişmiş: eski dosyayı başkası da (öteki üst referans, ana çizim) kullanıyorsa ayrı referans gerekir
+  return (x.via?.[parent] ?? x.path) === path || (x.parents.length === 1 && isNestedOnly(doc, bn));
 }
 
 /**
@@ -327,7 +331,7 @@ export function buildXrefContent(db, name, { doc = null, takenNames = new Set(),
     // aynı dosya zaten bağlıysa o referans paylaşılır; yalnız dosya ADI aynı olan başka dosya ayrı referans olur
     const cands = candidatePaths(x.path, parentPath);
     let host = shared.find((q) => sameNested(q, x.path, cands))?.name || null;
-    if (!host && doc) for (const [bn, b] of doc.blocks) if (isXrefBlock(b) && bn !== name && (!takenNames.has(up(bn)) || cands.some((p) => samePath(p, b._xref.found))) && sameNestedBlock(b, x.path, cands, name)) { host = bn; break; }
+    if (!host && doc) for (const [bn, b] of doc.blocks) if (isXrefBlock(b) && bn !== name && (!takenNames.has(up(bn)) || cands.some((p) => samePath(p, b._xref.found))) && sameNestedBlock(b, x.path, cands, name, doc, bn)) { host = bn; break; }
     if (!host) {
       host = sanitizeName(x.name);
       let i = 2;
@@ -617,10 +621,25 @@ export function loadXref(doc, name, content, meta = {}, { visretain = true } = {
   for (const n of content.nested) {
     const b = doc.blocks.get(n.name);
     const parents = new Set(b?._xref?.parents || []); parents.add(name);
-    if (isXrefBlock(b)) doc.blocks.set(n.name, { ...b, _xref: { ...b._xref, parents: [...parents] } });
-    else doc.blocks.set(n.name, { name: n.name, basePoint: { x: 0, y: 0, z: 0 }, entities: [], _xref: { path: n.path, pathType: pathTypeOf(n.path), file: baseName(n.path), overlay: false, status: XREF_STATUS.UNRESOLVED, parents: [name], found: null, ...(n.layerStates ? { saved: n.layerStates } : {}) } });
+    if (isXrefBlock(b)) { setXrefMeta(doc, n.name, { parents: [...parents], via: { ...b._xref.via, [name]: n.path } }); followParentPath(doc, n.name); }
+    else doc.blocks.set(n.name, { name: n.name, basePoint: { x: 0, y: 0, z: 0 }, entities: [], _xref: { path: n.path, pathType: pathTypeOf(n.path), file: baseName(n.path), overlay: false, status: XREF_STATUS.UNRESOLVED, parents: [name], via: { [name]: n.path }, found: null, ...(n.layerStates ? { saved: n.layerStates } : {}) } });
   }
   return x;
+}
+
+/** Yalnız iç içe kullanılan referansın yolu ilk üst referansının dosyasındaki yolu izler; yeni yol başka dosyayı gösteriyorsa eski yer (found) unutulur */
+function followParentPath(doc, name) {
+  const x = doc.blocks.get(name)?._xref, p = x?.parents?.[0], path = x?.via?.[p];
+  if (!path || path === x.path || !isNestedOnly(doc, name)) return;
+  const at = candidatePaths(path, doc.blocks.get(p)?._xref?.found)[0];
+  setXrefMeta(doc, name, { path, pathType: pathTypeOf(path), file: baseName(path), ...(!at || samePath(at, x.found) ? {} : { found: null }) });
+}
+/** Üst referans artık bu referansı göstermiyor */
+function dropParent(doc, name, parent) {
+  const x = doc.blocks.get(name)._xref, via = { ...x.via };
+  delete via[parent];
+  setXrefMeta(doc, name, { parents: (x.parents || []).filter((q) => q !== parent), via });
+  followParentPath(doc, name);
 }
 
 /** Döngü kuran iç içe eklemeleri çıkarır: names içindeki referans, kendisine geri dönen bir referansı göstermez → çıkarılan adlar */
@@ -633,7 +652,7 @@ export function breakXrefCycles(doc, names) {
     for (const bn of [n, ...depBlocks(doc, n)]) { const b = doc.blocks.get(bn); if (!(b.entities || []).every(keep)) doc.blocks.set(bn, { ...b, entities: b.entities.filter(keep) }); }
     setXrefMeta(doc, n, { nested: kids(n).filter((q) => q !== k) });
     const c = doc.blocks.get(k);
-    if (isXrefBlock(c)) setXrefMeta(doc, k, { parents: (c._xref.parents || []).filter((q) => q !== n) });
+    if (isXrefBlock(c)) dropParent(doc, k, n);
     cut.push(k);
   }
   return cut;
@@ -647,7 +666,7 @@ export function dropStaleNested(doc, rows) {
     const parents = (b._xref.parents || []).filter((q) => q !== p), refs = referencesOf(doc, n);
     const uses = hostUses(doc), D = dependentsOf(doc, n);
     const used = D.layers.some((k) => uses.layers.has(k)) || D.ltypes.some((k) => uses.ltypes.has(k)) || D.styles.some((k) => uses.styles.has(k)); // ana çizimde kullanılan sembolü sahipsiz kalmasın
-    if (parents.length || refs.count || refs.blocks.size || used) { setXrefMeta(doc, n, { parents }); continue; }
+    if (parents.length || refs.count || refs.blocks.size || used) { dropParent(doc, n, p); continue; }
     doc.blocks.delete(n);
     dropDependents(doc, n, uses);
     gone.push(n, ...dropStaleNested(doc, (b._xref.nested || []).map((k) => [n, k])));
@@ -730,7 +749,7 @@ export function detachXref(doc, name) {
       // çocuğun başka üstü kalmadıysa o da ayrılır
       const r2 = referencesOf(doc, k);
       if (!r2.count && ![...r2.blocks].some((p) => doc.blocks.has(p))) rm(k);
-      else doc.blocks.set(k, { ...doc.blocks.get(k), _xref: { ...doc.blocks.get(k)._xref, parents: (doc.blocks.get(k)._xref.parents || []).filter((p) => p !== x) } });
+      else dropParent(doc, k, x);
     }
   };
   rm(name);
@@ -894,15 +913,17 @@ function bindTables(doc, name, { type, policy }) {
     doc.blocks.delete(k);
     if (reuseB.has(k)) continue; // KEEP: mevcut tanım kullanılır
     const tgt = m.blocks.get(k);
-    doc.blocks.set(tgt, { name: tgt, basePoint: db.basePoint, ...(db.annotative ? { annotative: true } : {}), entities: (db.entities || []).map((e) => ({ ...renameRefs(e, m) })) });
+    doc.blocks.set(tgt, { name: tgt, basePoint: db.basePoint, ...(db.annotative ? { annotative: true } : {}), entities: (db.entities || []).map((e) => ({ ...settleImage(renameRefs(e, m)) })) });
   }
   const x = doc.blocks.get(name);
-  doc.blocks.set(name, { name, basePoint: x.basePoint, entities: (x.entities || []).map((e) => ({ ...renameRefs(e, m) })) });
+  doc.blocks.set(name, { name, basePoint: x.basePoint, entities: (x.entities || []).map((e) => ({ ...settleImage(renameRefs(e, m)) })) });
   for (const k of m.layers.keys()) doc.layers.delete(k);
   for (const k of Object.keys(all)) m[k].forEach((v, q) => all[k].set(q, v));
   bound.push(name);
   return { maps: all, newLayers, bound };
 }
+/** Çizime katılan (bağlanan) içerikteki resim: yolu artık ana çizime göre okunacağından referans dosyasının klasöründen tam yola çevrilir */
+export const settleImage = (e) => { if (!e?._idef?.own) return e; const { own, ...d } = e._idef; return { ...e, _idef: { ...d, path: joinPath(own, d.path) } }; };
 const realKey = (map, n) => { if (map.has(n)) return n; const u = up(n); for (const k of map.keys()) if (up(k) === u) return k; return n; };
 
 // ---------------------------------------------------------------- DXF okuma / yazma

@@ -545,6 +545,8 @@ export class CadDocument {
     return this.commit(label, ids.filter((id) => this.items.has(id)).map((id) => ({ id, before: clone(this.items.get(id).e), after: null })));
   }
 
+  /** Nesneyi yerinde dönüştürür (bu modülü içe aktaramayan çekirdek modüller için: src/symbols.js) */
+  moveEntity(e, m) { return transformEntity(e, m); }
   modifyIds(label, ids, fn) {
     const changes = [];
     for (const id of ids) {
