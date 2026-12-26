@@ -152,11 +152,11 @@ export const LOAD_TYPES = {
   ev: t('Elektrikli araç şarjı'), pv: t('FV evirici'), ups: t('KGK / evirici çıkışı'),
 };
 // Elektrikli araç şarjını açıkça söyleyen açıklama; "şarj" tek başına telefon, akü, forklift şarjı da olabilir (yalnız tahmin)
-const EV_SURE = (d) => /elektrikli arac|wallbox|(?<!\p{L})(?:arac|otomobil|oto)(?!\p{L}*mat).*sarj|sarj.*(?<!\p{L})(?:arac|istasyon)/u.test(d) || (/(?<![\p{L}\p{N}])ev(?![\p{L}\p{N}])/u.test(d) && /sarj|charg/.test(d) && !NOT_EV.test(d)) || loadTypeText('ev', d);
+const EV_SURE = (d) => /elektrikli arac|wallbox|(?<!\p{L})(?:arac|otomobil|oto)(?!\p{L}*mat).*(?<!\p{L})sarj|(?<!\p{L})sarj.*(?<!\p{L})(?:arac|istasyon)/u.test(d) || (/(?<![\p{L}\p{N}])ev(?![\p{L}\p{N}])/u.test(d) && /(?<!\p{L})sarj|charg/u.test(d) && !NOT_EV.test(d)) || loadTypeText('ev', d);
 const NOT_EV = /(?<!\p{L})(?:usb|telefon|tablet|laptop|notebook|supurge|matkap|aku|batarya|sarjli)/u;
-const NOT_PV = /guneslik|gunesli(?!\p{L})|gunes kir|solaryum|solarium|kol+ektor|termal|isit|boyler|perde|tente/u;
+const NOT_PV = /guneslik|gunesli(?!\p{L})|gunes kir|solaryum|solarium|kol+ektor|termal|isit|boyler|perde|tente|guneslen|gunes (?:apart|site|sok|cad|mah|otel|okul)/u;
 /** Açıklama frekans çeviriciyi adıyla söylüyor ("inverter klima", "sürücü", "hız kontrollü" tahmindir) */
-const VFD_SURE = (d) => /frekans|vfd|hiz kontrol (?:cihaz|unite|surucu)/.test(d) || (loadTypeText('vfd', d) && /fre[qk]u?en|frecuen|czestotliw|частот|变频|周波数|주파수|تردد|umrichter|(?<!\p{L})[av]sd(?!\p{L})|falownik/u.test(d));
+const VFD_SURE = (d) => /frekans(?!metre| olcer)(?<!radyo frekans)|vfd|hiz kontrol (?:cihaz|unite|surucu)/.test(d) || (loadTypeText('vfd', d) && /fre[qk]u?en|frecuen|czestotliw|частот|变频|周波数|주파수|تردد|umrichter|(?<!\p{L})[av]sd(?!\p{L})|falownik/u.test(d));
 /** Yük türü kesin mi: alanla (loadType, kalkış yöntemi VFD) ya da açık adla verilmiş. Değilse tür açıklamadan tahmindir, kesin uygunsuzluğa dayanak olmaz */
 export function loadTypeSure(row) {
   if ((row?.loadType && LOAD_TYPES[row.loadType]) || row?.start === 'VFD') return true;
@@ -173,11 +173,11 @@ export function loadTypeOf(row) {
   const ledDrv = isLightText(d);
   const pvWord = /\b[fp]v\b/.test(d) || (/gunes|solar/.test(d) && !NOT_PV.test(d));
   if (pvWord && /inverter|invertor|evirici/.test(d)) return 'pv'; // "PV inverter" frekans çevirici değildir
-  if (/frekans|inverter|invertor|vfd|hiz kontrol/.test(d) || (/surucu/.test(d) && !ledDrv) || (other('vfd') && !ledDrv)) return 'vfd';
+  if (/frekans(?!metre| olcer)(?<!radyo frekans)|inverter|invertor|vfd|hiz kontrol/.test(d) || (/surucu(?!(?:ler)? (?:kurs|oda|dinlen|bekle|koltuk|kabin|belge))/.test(d) && !ledDrv) || (other('vfd') && !ledDrv)) return 'vfd';
   // Fransızca/İspanyolca "variateur/variador" ışık kısıcısı da olabilir: o da aydınlatma bağlamında sayılmaz
   // "ev" Türkçede konut demektir: elektrikli araç kısaltması yalnız büyük harfle yazılmış ayrı sözcük "EV" olarak tanınır
   // (tümü büyük harfli açıklamada "EV PRİZ" konut anlamında olabileceğinden tanınmaz)
-  if (EV_SURE(d) || (/sarj/.test(d) && !NOT_EV.test(d)) || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';
+  if (EV_SURE(d) || (/(?<!\p{L})sarj(?!or)/u.test(d) && !NOT_EV.test(d)) || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';
   if (pvWord || other('pv')) return 'pv';
   if (/\bkgk\b|\bups\b/.test(d) || other('ups')) return 'ups';
   if (row?.kind === 'aydinlatma' || row?.kind === 'priz' || /bilgisayar|server|sunucu/.test(d) || LED_RX.test(d) || other('electronic')) return 'electronic';
