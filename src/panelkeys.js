@@ -150,8 +150,10 @@ export function circuitTracker(project, pn) {
     const now = (pn.circuits || []).map((c) => String(c.no ?? ''));
     if (now.some((n) => !n.trim()) || new Set(now).size !== now.length) return;
     const map = new Map();
-    for (const [c, no] of known) if (!pn.circuits.includes(c)) { map.set(no, null); known.delete(c); }
-    for (const c of pn.circuits) { const no = String(c.no); if (known.has(c) && known.get(c) !== no) map.set(known.get(c), no); known.set(c, no); }
+    // yinelenen numara: ayarlar numarayı değiştirmeden koruyan devrenindir; kopyası silinince ya da yeniden numaralanınca silinmez, taşınmaz
+    const kept = new Set(pn.circuits.filter((c) => known.get(c) === String(c.no)).map((c) => String(c.no)));
+    for (const [c, no] of known) if (!pn.circuits.includes(c)) { if (!kept.has(no)) map.set(no, null); known.delete(c); }
+    for (const c of pn.circuits) { const no = String(c.no), old = known.get(c); if (known.has(c) && old !== no && !kept.has(old) && map.get(old) == null) map.set(old, no); known.set(c, no); }
     renumberCircuitData(project(), pn.name, map);
   };
 }
