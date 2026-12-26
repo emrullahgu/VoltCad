@@ -10,7 +10,8 @@
 // "keep": numarası olan sinyaller korunur (elle numara dahil), yeni sinyaller boş numaraları alır. Fikir: QElectroTech
 // autoNum (biçim belirteçli sayaçlar; GPL-2.0-or-later) — kod kopyalanmadı.
 // Numara telin kendisinde (e._wire.no) tutulur; tel etiketi VC-TELNO katmanında TEXT nesnesidir (_wno = tel anahtarı).
-import { wireMid, wireEnds, locAddress, potKey } from './schemnet.js';
+import { wireMid, wireEnds, locAddress, potKey, BRIDGE_TAG } from './schemnet.js';
+import { getTag } from './devtag.js';
 import { natural } from './refdes.js';
 import { symbolSize } from './devices.js';
 import { t, tn } from './i18n.js';
@@ -49,6 +50,27 @@ export function signalNo(s) {
 }
 
 /**
+ * Aynı numarayı taşıması yanlış olmayan sinyaller: numarası aynı olan klemensin iki yanı ve köprülü klemensler tek iletkendir. Kontak
+ * ya da butonun iki yanı aynı potansiyelde sayılsa da ayrı tellerdir. @returns {(s: signal) => signal} grubun temsilcisi
+ */
+function conductorOf(sn) {
+  const up = new Map(), find = (s) => { while (up.has(s)) s = up.get(s); return s; };
+  const join = (a, b) => { const x = a && find(a), y = b && find(b); if (x && y && x !== y && signalNo(a) === signalNo(b)) up.set(y, x); };
+  const bridge = new Map();
+  for (const f of sn.fns || []) {
+    if (!f.def?.terminal) continue;
+    const sg = sn.pinsOf(f).map((p) => sn.signalOf(p)), b = String(getTag(f.e, BRIDGE_TAG) ?? '').trim();
+    for (const s of sg) join(sg[0], s);
+    if (!b) continue;
+    const k = `${f.full || f.dt || ''}|${potKey(b)}`;
+    if (bridge.has(k)) join(bridge.get(k), sg[0]); else bridge.set(k, sg[0]);
+  }
+  return find;
+}
+/** Biçimde sayaç var mı: varsa numara iletkene özgüdür */
+const hasN = (f) => /\{[Nn]\}/.test(f);
+
+/**
  * Numara planı.
  * @param {object} sn buildSchemNet çıktısı
  * @param {object} opt normalizeOptions alanları; only: 'all' | Set<signal> (yalnız bu sinyaller yeniden numaralanır)
@@ -63,19 +85,18 @@ export function planWireNumbers(sn, opt = {}) {
   const numbers = new Map();
   const used = new Set();
   let kept = 0, renewed = 0;
-  const owner = new Map(); // korunan numara → potansiyel
+  const owner = new Map(), cond = conductorOf(sn); // korunan numara → iletken
   const isNamed = (s) => o.scheme === 'potential' && !!(s.potential?.named && s.potential.name && !s.potential.conflict);
-  const hasN = (f) => /\{[Nn]\}/.test(f);
   const counted = (s) => o.keep && hasN(o.scheme === 'potential' && !isNamed(s) ? unnamedFmt : fmt); // sinyalin biçimi sayaçlı mı
   if (o.keep) { // numaranın sahibi en eski tel (kopyalar sonra eklenmiştir)
     const first = (s) => Math.min(...s.wires.map((w) => w.id));
-    for (const s of [...sigs].sort((a, b) => first(a) - first(b))) { const cur = signalNo(s); if (cur && !owner.has(cur)) owner.set(cur, s.potential); }
+    for (const s of [...sigs].sort((a, b) => first(a) - first(b))) { const cur = signalNo(s); if (cur && !owner.has(cur)) owner.set(cur, cond(s)); }
   }
   // korunanlar (keep ya da kapsam dışı sinyaller)
   for (const s of sigs) {
     let cur = signalNo(s);
-    // kopyalanmış devre: aynı numara başka bir potansiyelde zaten tutulduysa korunmaz, yeni numara alır
-    if (cur && counted(s) && (!only || only.has(s)) && owner.get(cur) !== s.potential) { cur = ''; renewed++; }
+    // kopyalanmış devre: aynı numara başka bir iletkende zaten tutulduysa korunmaz, yeni numara alır
+    if (cur && counted(s) && (!only || only.has(s)) && owner.get(cur) !== cond(s)) { cur = ''; renewed++; }
     if (cur && (o.keep || (only && !only.has(s)))) { numbers.set(s, cur); used.add(cur); kept++; }
     else if (only && !only.has(s)) numbers.set(s, '');
   }
@@ -239,6 +260,8 @@ const wref = (w) => ({ sheet: w.sheet, id: w.id, uid: w.uid || null });
 export function wireFindings(sn) {
   const out = [];
   const F = (C, ws, message, key = '') => { const ents = ws.map(wref); out.push({ code: C.code, severity: C.severity, message, fix: C.fix, fixCmd: C.fixCmd, clause: CLAUSE, refs: { ents, uids: ents.map((r) => r.uid).filter(Boolean) }, ...(key ? { key } : {}) }); };
+  const wn = sn.settings?.wn ? normalizeOptions(sn.settings.wn) : null; // TELNUM ayarı: sayaçlı biçimde her iletkenin numarası ayrıdır
+  const unique = !!wn && wn.scheme !== 'potential' && hasN(wn.format || SCHEMES[wn.scheme].format), cond = conductorOf(sn);
   const byNo = new Map();
   let numbered = 0;
   const missing = [];
@@ -250,7 +273,8 @@ export function wireFindings(sn) {
     byNo.get(no).push(w);
   }
   for (const [no, ws] of byNo) {
-    const pots = new Set(ws.map((w) => w.potential));
+    const pots = new Set(ws.map((w) => w.potential)), conds = unique ? new Set(ws.map((w) => cond(w.signal))) : pots;
+    if (pots.size === 1 && conds.size > 1) F(CODES.DUP, ws, t('"{no}" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde', { no, n: conds.size, pot: ws[0].potential?.name || t('adsız') }), potKey(no));
     if (pots.size > 1) F(CODES.DUP, ws, t('"{no}" numarası {n} ayrı potansiyelde ({list})', { no, n: pots.size, list: [...pots].map((p) => p?.name || t('adsız')).join(', ') }), potKey(no));
   }
   for (const s of sn.signals) {

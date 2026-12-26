@@ -114,7 +114,7 @@ Numara birimi **sinyaldir** (bir sinyalin tüm telleri aynı numarayı taşır).
 | Potansiyel | `{POT}` (adsız: `{N}`) | Adlı potansiyelin tüm sinyalleri adını alır; `{POT}.{n}` ile alt sayaç |
 
 Belirteçler: `{N}` sayaç, `{n}` potansiyel içi alt sayaç, `{POT}` potansiyel adı, `{S}` sayfa no, `{C}` sütun, `{R}` satır.
-"Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir; kopyalanan devrenin başka potansiyelde yinelenen numarası yenilenir (özgün tel numarasını korur). "Yalnız seçili":
+"Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir; kopyalanan devrenin yinelenen numarası yenilenir (özgün tel numarasını korur; klemensin iki yanı ve köprülü klemensler aynı numarayı taşıyabilir). Kablo tanımıyla birlikte kopyalanan teller kopya kabloya bağlanır. "Yalnız seçili":
 seçili tellerin sinyalleri yeniden numaralanır, ötekiler aynen kalır. Fikir: QElectroTech autoNum (biçim belirteçli
 sayaçlar); kod kopyalanmadı. Etiket: `VC-TELNO` katmanında `TEXT`, telin en uzun parçasının ortasında (dikey parçada 90°,
 telin solunda), `_wno` = tel anahtarı; yeniden numaralamada güncellenir / silinir. `{N}` içermeyen biçimde (ör. `{S}.{C}`)

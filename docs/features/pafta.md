@@ -14,7 +14,8 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 
 - Şablondan alınan pafta sayfa ayarı ve ölçü stilleriyle gelir; işlem tek adımda geri alınır.
 - Ad kuralı AutoCAD ile aynıdır: en çok 255 karakter; `< > / \ " : ; ? * | , = `` ` `` yasak; "Model" ayrılmıştır; büyük/küçük harf ayrımı yoktur.
-- Sayfa ayarı ve sayfa özellikleri (`SAYFA`) adla birlikte taşınır; kopyada elle verilmiş sayfa numarası boş kalır.
+- Sayfa ayarı ve sayfa özellikleri (`SAYFA`) adla birlikte taşınır; kopyada elle verilmiş sayfa numarası boş kalır. Araya giren, taşınan ya da kopyalanan paftanın sırası başka bir paftaya yazılmış numarayla çakışırsa sıradaki boş numara yazılır (çapraz başvuru iki sayfayı göstermez).
+- Üretilmiş şema ya da PLC sayfasının kopyası sizin paftanızdır: `SEMAURET` ve `PLCSAYFA` onu yenilemez ve silmez.
 - Sekmede sağ tık › **Sayfa…** (`SAYFA`) ile E-07 gibi bir sayfa numarası verin. Boş bırakıldığında sekme sırası kullanılır. `LAYOUT ?` sıra, ad, sayfa no ve pencere sayısını listeler. Pafta dizini için `RAPORLAR` › Sayfa listesi.
 - Yeni antetlerde `SAYFANO` sayfa numarasını izler. `PAFTANO` sekme sırasını, `PAFTASAYISI` toplamı verir. Ad, numara ve ölçek alanları `UPDATEFIELD` ile veya `FIELDEVAL` ayarına göre kendiliğinden yenilenir. Şablondan alınan antetin alanları hedef paftada değerlendirilir.
 - Etkin pafta silinince modele geçilir ve adım model alanının geri alma yığınına yazılır.

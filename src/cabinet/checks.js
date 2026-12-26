@@ -249,13 +249,35 @@ export function extraLossRows(extra, lookup = () => null) {
 }
 
 /**
+ * Isıl hesabın ek satırları: elle eklenen cihazlar (cab.extra) + şemadaki kontaktör, röle, sürücü ve PLC. Kaybı katalogda ya da öğede
+ * yazılı olmayan cihaz `eksik` işaretli satırdır (0 W sayılmaz: sonuç "uygun" olamaz); kayıp PANOISI tablosunda elle yazılır ya da satır kapatılır.
+ * @param {{extra?: object[], settings?: object}} cab  @param {object|null} schem  src/cabinet/schemdev.js schemForPanel
+ * @returns {{key, label, P?, src?, eksik?: true, tag?}[]}
+ */
+export function lossExtras(cab, schem, lookup = () => null) {
+  const own = Array.isArray(cab?.extra) ? cab.extra : [], out = extraLossRows(own, lookup), have = new Set(out.map((x) => x.key.split(':')[1]));
+  own.forEach((x, i) => { if (!have.has(String(i))) out.push({ key: `e:${i}:0`, tag: x.tag || '', label: `${x.tag || `-K${i + 1}`} ${x.name || t('Ek cihaz')}`, eksik: true }); });
+  if (!schem || cab?.settings?.schem === false) return out;
+  const tags = new Set(own.map((x) => x.tag).filter(Boolean)), seen = new Map();
+  for (const x of [...schem.devices, ...(schem.plc || [])]) {
+    if (tags.has(x.tag)) continue;
+    // anahtar etikettir: şema yeniden üretilince (yeni UID) elle yazılmış kayıp kaybolmaz; at: yerleşim anahtarı (ısı yoğunluğu)
+    const n = (seen.get(x.tag) || 0) + 1, id = { key: `s:${x.tag}${n > 1 ? `#${n}` : ''}`, at: x.key, label: `${x.tag} ${x.name}` };
+    seen.set(x.tag, n);
+    const [r] = extraLossRows([x], lookup);
+    out.push(r ? { ...r, ...id } : { ...id, tag: x.tag, eksik: true });
+  }
+  return out;
+}
+
+/**
  * Isı yoğunluğu haritası (P11): her ray / plaka sırası için Σ P ÷ sıra alanı [W/dm²]. P: ısıl kayıp satırlarından
  * (anahtar eşleşmesi: main, c:<devre>, r:<devre>, e:i:q). Eşleşmeyen kayıplar (iletken, bara, elle) "dağıtılmamış" toplanır.
  * @returns {{rows: [{rail, kind, y, P, area, density, n}], unassigned, total}}
  */
 export function heatDensity(A, lossRows) {
   const byKey = new Map();
-  for (const r of lossRows || []) if (r && !r.off && r.key) byKey.set(r.key, (byKey.get(r.key) || 0) + (+r.P || 0));
+  for (const r of lossRows || []) if (r && !r.off && r.key) byKey.set(r.at || r.key, (byKey.get(r.at || r.key) || 0) + (+r.P || 0));
   const used = new Set();
   const rows = (A?.layout?.rails || []).map((rl) => {
     let P = 0, n = 0;

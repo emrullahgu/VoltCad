@@ -26,7 +26,7 @@ import { schemModel, schemRows, SCHEMNET_PACK, setCatalogLookup } from '../schem
 import { setAttr, pinChanges, symbolSize } from '../devices.js';
 import { commitAcross } from '../multicommit.js';
 import { schemBomRows, plcBomRows } from '../schembom.js';
-import { labelFollowChanges } from '../wirelabels.js';
+import { labelFollowChanges, cableFollowChanges } from '../wirelabels.js';
 import { setBomProvider } from '../reports.js';
 import { newUid } from '../uid.js';
 import { newId } from '../editor.js';
@@ -90,6 +90,7 @@ registerTxHook({
     return ch.length ? ch : undefined;
   },
 });
+registerTxHook({ after: (doc, changes) => { const ch = cableFollowChanges(doc, changes); return ch.length ? ch : undefined; } }); // kopyalanan devrenin telleri kopya kabloya
 registerReportSource('terminals', {
   get label() { return tOut('Klemens planı'); }, rows: (ctx) => rowsFor(ctx).terminals,
   get fields() { return F([['strip', tOut('Klemens dizisi')], ['no', tOut('Klemens')], ['level', tOut('Seviye')], ['kind', tOut('Tür')], ['bridge', tOut('Köprü')], ['inner', tOut('İç bağlantı')], ['outer', tOut('Dış bağlantı')], ['cable', tOut('Kablo')], ['core', tOut('Damar')], ['potential', tOut('Potansiyel')], ['plug', tOut('Fiş')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
