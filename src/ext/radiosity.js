@@ -25,6 +25,7 @@ import { utilisationFactor } from '../light/room.js';
 import { controlGroupOf, sanitizeLgrp, collectGroups } from '../light/scenes.js';
 import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
+import { replacedNote, resultKey, writeResults } from '../written.js';
 import { t, tOut, tn, tnOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 
 const KEY = 'radiosity';
@@ -430,17 +431,17 @@ registerAction('radiosity', (ed, app) => {
       if (!m.size) { H.toast(t('Yazılacak çözüm yok'), true); return; }
       const toM = (H.unitMm?.() || 1000) / 1000;
       const th = (+P.textH > 0 ? +P.textH : 0.12) / toM;
-      const ents = [];
+      const groups = [];
       for (const sol of m.values()) {
         const k = kindSummary(sol);
         const tl = topLeft(sol.room.ring, toM);
         const text = tOut('{room} — radyozite: tavan Em {ec} lx, duvar Em {ew} lx, döşeme Em {ef} lx (dolaylı {ei}), MF {mf}', { room: sol.room.name, ec: fmt0O(k.ceiling?.E), ew: fmt0O(k.wall?.E), ef: fmt0O(k.floor?.E), ei: fmt0O(k.floor?.Eind), mf: fmtNO(sol.MF, 2) });
-        ents.push({ type: 'MTEXT', layer: LAYER, colorIndex: 256, insertionPoint: { x: tl.x, y: tl.y + th * 2.4, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, styleName: 'Standard', text });
+        groups.push({ keys: [resultKey('radyo', String(sol.room.id))], ents: [{ type: 'MTEXT', layer: LAYER, colorIndex: 256, insertionPoint: { x: tl.x, y: tl.y + th * 2.4, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 7, rotation: 0, lineSpacing: 1, styleName: 'Standard', text }] });
       }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
-      doc.addEntities(t('Radyozite özeti ({n})', { n: ents.length }), ents);
+      const { removed } = writeResults(doc, t('Radyozite özeti ({n})', { n: groups.length }), groups);
       H.renderLayers?.();
-      H.toast(tn('{n} özet {layer} katmanına yazıldı', ents.length, { layer: LAYER }));
+      H.toast(tn('{n} özet {layer} katmanına yazıldı', groups.length, { layer: LAYER }) + replacedNote(removed));
     };
     f.append(h('h2', {}, t('Radyozite — dolaylı bileşen (ilerlemeli iyileştirme)')), g, bar, status, out,
       h('p', { class: 'note' }, ASSUME.map((a) => t(a)).join(' ')),

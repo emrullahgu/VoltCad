@@ -24,7 +24,7 @@ import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
 import { N_, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
-import { toOut, clauseOut, pctOut, dateOut } from '../i18nout.js';
+import { toOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
 export const LIMITS = Object.freeze({ rooms: 200, types: 100, surfaces: 40, emergency: 400, ugr: 200, imagePx: 640 });
@@ -342,8 +342,8 @@ export function assembleModel(I = {}) {
     const ext = I.energy && Array.isArray(I.energy.rows) ? I.energy : null;
     const rows = ext ? ext.rows.slice(0, LIMITS.rooms).map((r) => ({
       name: str(r.name, 80), area: fin(r.area) ? +r.area : null, P: fin(r.P) ? +r.P : null, LPD: fin(r.LPD) ? +r.LPD : lpd(r.P, r.area),
-      LENI: fin(r.LENI) ? +r.LENI : null, limit: fin(r.limit) ? +r.limit : null, limitLabel: str(r.limitLabel || '', 40), ok: r.ok == null ? null : !!r.ok,
-    })) : rooms.filter((R) => R.lpdBasis !== 'task').map((R) => ({ name: R.name, area: R.area, P: R.P, LPD: R.lpd, LPDn: R.lpdNorm, LENI: null, limit: null, ok: null, partial: R.powerPartial, basis: R.lpdBasis }));
+      LENI: fin(r.LENI) ? +r.LENI : null, limit: fin(r.limit) ? +r.limit : null, limitLabel: str(r.limitLabel || '', 40), ok: r.ok == null || r.stale ? null : !!r.ok, stale: str(r.stale || '', 200),
+    })) : rooms.filter((R) => R.lpdBasis !== 'task').map((R) => ({ name: R.name, area: R.area, P: R.P, LPD: R.lpd, LPDn: R.lpdNorm, LENI: null, limit: null, ok: null, partial: R.powerPartial, basis: R.lpdBasis, stale: R.stale || '' }));
     energy = { rows, source: ext ? str(ext.label || ext.source || tOut('kayıtlı enerji kaynağı'), 80) : '', note: ext ? str(ext.note || '', 600) : '' };
   }
   // acil
@@ -518,6 +518,11 @@ export function drawPlan(D, plan, box, { palette = 'viridis', legend = true } = 
 
 // ------------------------------------------------------------------ PDF düzeni
 
+/** Eski sonuç içeren tablo ve sayfanın altındaki uyarı */
+function staleNote(D, rooms) {
+  const old = rooms.filter((R) => R.stale);
+  if (old.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: old.map((R) => `${R.name} (${R.stale})`).join('; ') }), 8.8, { bold: true, color: BADC });
+}
 const chk = (c, d) => (c ? `${fmt(c.value, d)} ${c.op} ${fmt(c.req, d)}` : '—');
 
 /**
@@ -624,8 +629,9 @@ export function buildLightReport(model, opts = {}) {
       { t: 'Ra', w: 6, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: tOut('Profil'), w: 11 }, { t: tOut('Sonuç'), w: 8, align: 'center' }],
     rooms.map((R) => {
       const colors = []; colors[8] = markColor(R.ok);
-      return { cells: [R.name, fmt(R.area, 1), fmt(R.stats?.Em, 0), fmt(R.stats?.Uo, 2), R.ugr?.below10 ? '<10' : fmt(R.ugr?.value, 1), fmt(R.Ra, 0), lpdText(R.lpd, R.lpdBasis), R.req?.profile || '—', mark(R.ok)], colors };
+      return { cells: [R.name, fmt(R.area, 1), fmt(R.stats?.Em, 0), fmt(R.stats?.Uo, 2), R.ugr?.below10 ? '<10' : fmt(R.ugr?.value, 1), fmt(R.Ra, 0), lpdText(R.lpd, R.lpdBasis), R.req?.profile || '—', R.stale ? tOut('BAYAT') : mark(R.ok)], colors };
     }), { pt: 7.5 });
+    staleNote(D, rooms);
     D.para(tOut('✓ uygun · ✗ uygun değil · – denetlenmedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.'), 8, { color: GREY });
     if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
     if (M.options?.roomPages !== false) {
@@ -636,6 +642,7 @@ export function buildLightReport(model, opts = {}) {
         D.kv([[tOut('Kaynak'), tOut('{src} hesabı{v}', { src: R.src, v: R.date ? ` (${dateOut(R.date)})` : '' })], [tOut('Alan'), `${fmt(R.area, 2)} m²`], [tOut('Çalışma düzlemi / ölçü'), `${fmt(R.wp, 2)} m / ${R.measure || 'Eh'}`],
           [tOut('Bakım faktörü MF'), fmt(R.MF, 2)], [tOut('Armatür'), tOut('{nLum} adet{v}', { nLum: fmt(R.nLum, 0), v: R.counts?.size ? ` (${[...R.counts].map(([k, v]) => `${k} ×${v}`).join(', ')})` : R.typesText ? ` (${R.typesText})` : '' })],
           ...(R.grid ? [[tOut('Izgara'), R.grid]] : []), [tOut('Gereksinim profili'), R.req?.profile ? `${R.req.profile}${R.req.profileName ? ` — ${R.req.profileName}` : ''}${R.req.sample ? tOut(' (kurgusal örnek)') : ''}` : tOut('atanmamış')]], 9, 46);
+        staleNote(D, [R]);
         if (R.plan) {
           const fg = figure(D, 92);
           const img = drawPlan(D, R.plan, { x: fg.x, y: fg.y, w: fg.w, h: fg.h - 2 }, { palette: pal });
@@ -678,7 +685,7 @@ export function buildLightReport(model, opts = {}) {
     D.newPage();
     D.bookmark(tOut('4. Acil aydınlatma'), 0);
     D.heading(tOut('4. Acil aydınlatma (EN 1838)'));
-    D.kv([[tOut('Sınır tablosu'), `${E.rulesLabel || '—'}${E.verified ? tOut(' (kullanıcı doğruladı)') : tOut(' — doğrulanmamış')}`], [tOut('Acil armatür'), fmt(E.nLum, 0)], [tOut('Denetim zamanı'), E.at || '—']], 9, 46);
+    D.kv([[tOut('Sınır tablosu'), `${E.rulesLabel || '—'}${E.verified ? tOut(' (kullanıcı doğruladı)') : tOut(' — doğrulanmamış')}`], [tOut('Acil armatür'), fmt(E.nLum, 0)], [tOut('Denetim zamanı'), dateTimeOut(E.at) || '—']], 9, 46);
     if (E.lines?.length) {
       D.table([{ t: tOut('Denetim'), w: 80 }, { t: tOut('Sonuç'), w: 10, align: 'center' }], E.lines.map((l) => { const colors = []; colors[1] = markColor(l.ok); return { cells: [l.text, mark(l.ok)], colors }; }), { pt: 7.8 });
     } else D.para(tOut('Etiketli kaçış yolu / anti-panik / yüksek risk alanı yok.'), 9);
@@ -706,6 +713,7 @@ export function buildLightReport(model, opts = {}) {
       const colors = []; colors[cells.length - 1] = markColor(r.ok);
       return { cells, colors };
     }), { pt: 7.5 });
+    staleNote(D, EN.rows);
     D.para(tOut('LPD = ΣP / A; normalize LPD = LPD / (Em / 100 lx). Güç, fotometri dosyasındaki armatür (lamba seti) gücüdür; sürücü kayıpları dosyada yoksa dahil değildir. ΣP mahal sınırı içindeki armatürlerdir; görev alanı / yakın çevre yüzeyleri mahal olmadığından tabloya alınmaz.'), 8, { color: GREY });
     if (EN.rows.some((r) => r.basis === 'calc' && r.LPD != null)) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
     D.para(EN.source ? tOut('LENI ve sınırlar: {source}. {note}', { source: EN.source, note: EN.note }) : tOut('LENI (TS EN 15193-1) bu raporda hesaplanmadı — enerji birimi (LENI komutu) kayıtlıysa sonuçları buraya eklenir.'), 8, { color: GREY });
@@ -741,8 +749,7 @@ export function reportSection(D, model, f = fmt) {
     const colors = []; colors[7] = markColor(R.ok);
     return { cells: [R.name, f(R.stats?.Em, 0), f(R.req?.Em, 0), f(R.stats?.Uo, 2), f(R.req?.Uo, 2), `${R.ugr?.below10 ? '<10' : f(R.ugr?.value, 1)} / ${f(R.req?.UGRL, 0)}`, R.lpd == null ? f(null) : `${f(R.lpd, 2)}${R.lpdBasis === 'calc' ? '*' : ''}`, mark(R.ok)], colors };
   }), { pt: 7.5 });
-  const old = rooms.filter((R) => R.stale);
-  if (old.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: old.map((R) => `${R.name} (${R.stale})`).join('; ') }), 8.8, { color: BADC });
+  staleNote(D, rooms);
   if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
   if (model.engine === 'direct') D.para(tOut(DIRECT_NOTE), 8, { color: GREY });
   return true;

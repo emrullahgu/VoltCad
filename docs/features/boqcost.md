@@ -66,6 +66,7 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
 ## Miktarlar (`costQuantities`)
 METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanılır. Ek olarak her kalemin pano dağılımı (`byPanel`) tutulur. Testte METRAJ toplamlarıyla birebir karşılaştırılır.
 Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırda kalır ve ayrı eşlenir.
+- **Lejant:** Adı ya da katmanı LEJANT / LEGEND olan, sembolleri kadar açıklama yazısı taşıyan sembol listesi bloğu malzeme ve armatür sayılmaz; adı notta yazılır (`src/diagsym.js` `isLegend`, aydınlatma hesapları da bunu kullanır). Yazısız ya da devreye atanmış sembol taşıyan blok sayılır.
 - **Kablolar**:
   - Devre kablosu: cetveldeki `L` değeri devrenin panosuna yazılır.
   - Pano besleme kablosu: beslenen panoya yazılır.
@@ -133,6 +134,7 @@ Dış referans çizimleri malzeme sayılmaz (notta listelenir). Adı mevcut ya d
 - Elle yapılan ve hariç tutulan eşlemelere dokunulmaz; elle seçilen poz yüklü listelerde bulunmasa bile korunur ve ⚠ "poz bulunamadı" gösterilir. Bulunamayan *otomatik* eşleme yeniden önerilir. Poz kendi listesinden silinmiş, ama aynı numara başka listede varsa o fiyat uyarıyla (⚠ "seçilen listede yok") kullanılır; otomatik eşleme yeniden önerilir.
 - *overwrite* seçeneği yalnız önceki otomatik eşlemeleri yeniden değerlendirir.
 - Pozda **Eşleşme** kuralı varsa yalnız o belirler. Eşleşen kalemin puanı 1 + kural uzunluğu payıdır; daha özgül kural kazanır.
+- Kalemle **birebir aynı adı** taşıyan poz (birimi de uyuyorsa) her şeyden önce gelir: "string ana hat (+)" ile "(−)" karışmaz. Pozun Eşleşme kuralı başka kalemi gösteriyorsa kural geçerlidir.
 - Kural yoksa **sözcük benzerliği** kullanılır:
   - Metinler katlanır. `3x2.5 → 3x2,5`, `30 mA → 30ma`, `A tipi → tip_a` dönüşümleri yapılır. Tek harfler ve dolgu sözcükler (kablo, adet, örnek…) atılır.
   - Kalemdeki **rakam içeren her sözcük** pozda bulunmalıdır. Böylece kesit, akım ve kutup sayısı farklı pozlar elenir.

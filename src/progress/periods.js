@@ -20,7 +20,7 @@ import { findByUid } from '../uid.js';
 import { newId, itemAmount, contractTotal, keepIdentity, qtyDigits, overQty } from './contract.js';
 import { unitFactor, unitLabel } from '../prices.js';
 import { t, fmtNum, numLocale } from '../i18n.js';
-import { todayIso } from '../i18nout.js';
+import { dateUi, todayIso } from '../i18nout.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 
@@ -146,7 +146,7 @@ export function computeQuantities(contract, periods) {
   let prevDate = '', prevCur = '';
   for (const p of periods) {
     const warnings = [];
-    if (p.date && prevDate && p.date < prevDate) warnings.push(t('Dönem tarihi ({date}) önceki dönemden ({prevDate}) önce', { date: p.date, prevDate }));
+    if (p.date && prevDate && p.date < prevDate) warnings.push(t('Dönem tarihi ({date}) önceki dönemden ({prevDate}) önce', { date: dateUi(p.date), prevDate: dateUi(prevDate) }));
     if (p.date) prevDate = p.date;
     const S = p.locked && p.snap ? p.snap : null; // onaylı dönem: anlık görüntü
     const stale = !!S && !S.contract && items.some((it) => S.items[it.id] && !S.items[it.id].at && priceDiffers(it, S.items[it.id]));

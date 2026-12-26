@@ -1725,9 +1725,10 @@ const TOOLS = {
       const hit = (f) => ed.hitTest(p[0], p[1], ed.tol(4), (it) => closed(it) && f(it));
       const id = hit((it) => !notWall(it.e) && pointInRing(p[0], p[1], bulgePts(it.e.vertices, true))) ?? hit((it) => !notWall(it.e));
       let ring = null;
-      if (id != null) ring = bulgePts(ed.doc.items.get(id).e.vertices, true);
+      const own = (k) => { const e = ed.doc.items.get(k).e, r = bulgePts(e.vertices, true); r.uid = e.uid || null; return r; }; // uid: özet yazısı odanın değiştiğini bilsin
+      if (id != null) ring = own(id);
       else ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'light') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
-      if (!ring) { const o = hit(() => true); if (o != null) ring = bulgePts(ed.doc.items.get(o).e.vertices, true); }
+      if (!ring) { const o = hit(() => true); if (o != null) ring = own(o); }
       if (!ring) { ed.app.message(EXT.ringFinder ? t('Kapalı oda sınırı bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)') : t('Kapalı oda sınırı bulunamadı (oda ekranda tamamen görünmeli)'), true); return; }
       ed.finishTool();
       ed.app.lightDialog?.(ring);

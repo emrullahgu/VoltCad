@@ -1,0 +1,9 @@
+{
+  " — önceki sonucun {n} nesnesi kaldırıldı (geri alınabilir)": {
+    "one": " — se eliminó {n} objeto del resultado anterior (se puede deshacer)",
+    "many": " — se eliminaron {n} de objetos del resultado anterior (se puede deshacer)",
+    "other": " — se eliminaron {n} objetos del resultado anterior (se puede deshacer)"
+  },
+  "Hesap sonucu yazısı": "Texto del resultado de cálculo",
+  "Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu patlatın.": "Lista de símbolos (leyenda) no contada: {list}. Si sus símbolos son luminarias o material reales, descomponga el bloque."
+}

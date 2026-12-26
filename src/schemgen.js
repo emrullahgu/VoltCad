@@ -27,7 +27,8 @@
 import { newItemId } from './itemid.js';
 import { kindOf } from './panel.js';
 import { getTag } from './devtag.js';
-import { setAttr, INT_TAG } from './devices.js';
+import { setAttr, ATTR_PLACE, CREF_TAG, INT_TAG } from './devices.js';
+import { textWidth } from './geometry.js';
 import { inherit, formatRefdes, natural } from './refdes.js';
 import { ensureData, setSheet, sheetMeta, sheetStructure, gridEntities, renameSheet } from './projstruct.js';
 import { collectPlaceholders, assignDesignations, instantiate, addBlocks, takenDesignations, resolveValues, normalizeMacro } from './macros.js';
@@ -413,6 +414,40 @@ export function interruptSide(e) {
 
 // ---------------------------------------------------------------- plan
 
+/** Metni w genişliğine sığan satırlara böler (sözcük sınırından; sığmayan sözcük harften) */
+export function wrapWidth(s, h, w) {
+  const out = [];
+  let cur = '';
+  for (let word of String(s).split(/\s+/).filter(Boolean)) {
+    if (cur && textWidth(`${cur} ${word}`, h) <= w) { cur += ` ${word}`; continue; }
+    if (cur) { out.push(cur); cur = ''; }
+    while ([...word].length > 1 && textWidth(word, h) > w) {
+      const ch = [...word]; let n = ch.length - 1;
+      while (n > 1 && textWidth(ch.slice(0, n).join(''), h) > w) n--;
+      out.push(ch.slice(0, n).join('')); word = ch.slice(n).join('');
+    }
+    cur = word;
+  }
+  if (cur) out.push(cur);
+  return out.length ? out : [''];
+}
+/** Yerleşik makronun altındaki başlık ve açıklama kendi sütununa sığacak satırlara bölünür: yan devrenin yazısına girmez */
+function wrapCaptions(ents, w) {
+  const texts = ents.filter((e) => e.type === 'TEXT').sort((a, b) => b.startPoint.y - a.startPoint.y), more = new Map(); // yazı → sonraki satırları
+  let down = 0;
+  for (const e of texts) {
+    const lines = wrapWidth(e.text, e.textHeight, w), step = e.textHeight * 1.5;
+    lines.forEach((text, i) => {
+      const x = i ? structuredClone(e) : e;
+      if (i) { delete x.handle; x.uid = newUid(); more.set(e, [...(more.get(e) || []), x]); }
+      x.text = text;
+      for (const k of ['startPoint', 'endPoint']) if (x[k]) x[k].y -= i ? i * step : down; // kopya, kaydırılmış ilk satırdan alınır
+    });
+    down += (lines.length - 1) * step;
+  }
+  return ents.flatMap((e) => [e, ...(more.get(e) || [])]);
+}
+
 function macroBlocks(md, m, inst) {
   const need = new Set();
   const walk = (name, depth = 0) => {
@@ -548,7 +583,8 @@ export function planGeneration(md, input = {}, opt = {}) {
         const inst = instantiate(m, { at, variant, values: circuitValues(it.c), valueSet: it.rule?.valueSet || null, dtMap, instance });
         macroBlocks(md, m, inst);
         const marker = `${p.pid}:${it.c.key}`;
-        for (const e of inst.entities) { e._sg = marker; pd._insert(e); }
+        const drawn = it.source === 'builtin' ? wrapCaptions(inst.entities, it.span * colWidth() - PAGE.pad) : inst.entities;
+        for (const e of drawn) { e._sg = marker; pd._insert(e); }
         // bara kapsamı: baraya inen bağlantı noktaları bara uçları içinde mi
         const [xl, xr] = busEnds();
         for (const c of inst.connections) if (c.y >= PAGE.busY + BUS.PE - 1 && c.y <= PAGE.busY + 1 && (c.x < xl - 1e-6 || c.x > xr + 1e-6)) warnings.push(t('{key}: bağlantı noktası bara dışında (x={x})', { key: it.c.key, x: fmtNum(c.x, 2) }));
@@ -562,9 +598,15 @@ export function planGeneration(md, input = {}, opt = {}) {
 
 // ---------------------------------------------------------------- uygulama (tek geri alma adımı)
 
+/** Bara ucundaki kesinti noktasının çapraz referansı: ızgara harfine ve alttaki baranın adına değmeyen yer */
+function placeInterrupt(e) {
+  const v = e?.type === 'INSERT' && e.name === 'VC_KESINTI' && getTag(e, CREF_TAG);
+  if (v) { setAttr(e, CREF_TAG, ''); setAttr(e, CREF_TAG, v, { ...ATTR_PLACE[CREF_TAG], local: [-0.36, -0.08] }); }
+}
 /** Yeni (henüz geri alma geçmişi olmayan) kâğıt belgesine değişiklikleri doğrudan uygular */
 function applyDirect(pd, changes, marker) {
   for (const c of changes) {
+    if (c.after) placeInterrupt(c.after);
     if (c.before == null) {
       const e = structuredClone(c.after);
       if (!validUid(e.uid)) e.uid = newUid();

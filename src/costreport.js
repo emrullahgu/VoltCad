@@ -33,7 +33,7 @@ const metaRows = (cost, st) => {
 
 function costTables(D, cost) {
   const cur = cost.currency, m = (v) => money(v, cur);
-  const rows = cost.lines.filter(priced).map((L) => [itemOut(L), `${num(L.qty, 0, 3)} ${unitLabelOut(L.unit)}`, L.poz, L.wastePct ? pctOut(num(L.wastePct, 0, 2)) : '', L.unitPrice == null ? '' : money(L.unitPrice, L.currency, 4), m(L.amount)]);
+  const rows = cost.lines.filter(priced).map((L) => [itemOut(L), `${num(L.qty, 0, 3)} ${unitLabelOut(L.unit)}`, L.poz, L.wastePct ? pctOut(num(L.wastePct, 0, 2)) : '', L.unitPrice == null ? '' : `${money(L.unitPrice, L.currency, 4)} / ${unitLabelOut(L.priceUnit || L.unit)}`, m(L.amount)]);
   D.table([{ t: tOut('Kalem'), w: 42 }, { t: tOut('Miktar'), w: 14, align: 'right' }, { t: tOut('Poz No'), w: 14 }, { t: tOut('Fire'), w: 7, align: 'right' }, { t: tOut('Birim fiyat'), w: 15, align: 'right' }, { t: tOut('Tutar'), w: 18, align: 'right' }], rows, { pt: 7.2 });
   D.table([{ t: tOut('Kategori'), w: 40 }, { t: tOut('Tutar'), w: 20, align: 'right' }, { t: tOut('İşçilik'), w: 20, align: 'right' }, { t: tOut('Fire payı'), w: 20, align: 'right' }],
     cost.byCat.map((c) => [srcOut(c.cat), m(c.amount), m(c.labor), m(c.waste)]), { pt: 7.5 });

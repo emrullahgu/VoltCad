@@ -8,7 +8,7 @@
 // (registerNativeHook 'lightcalc'); kullanıcı kural tablosu proje verisindedir (extData('lightcalc').rules).
 import { worldVerts } from '../geometry.js';
 import {
-  registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerNativeHook,
+  registry, registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerNativeHook,
   getHost, extData, mfAssist, indirectFor, getRooms,
 } from '../ext-api.js';
 import {
@@ -29,6 +29,8 @@ import { isEmergencyOnly, droppedNote } from '../light/emergonly.js';
 import { t, tn, tOut, N_, fmtNum, fmtNumOut, numLocale, getOutLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
 import { todayIso } from '../i18nout.js';
+import { ensureUid } from '../uid.js';
+import { isLegend, legendNote } from '../diagsym.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -194,6 +196,7 @@ function lumKind(e, blocks) {
   if (cat) return cat === 'aydinlatma' ? 'leaf' : null;
   if (ARRAY_BLOCK_RE.test(e.name)) return 'container';
   if (/^VC_/i.test(e.name)) return null;
+  if (isLegend(e, blocks)) return null;
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 /**
@@ -502,9 +505,9 @@ function buildScene(doc, MF) {
     else if (lumKind(it.e, doc.blocks)) ignored.set(it.e.name, (ignored.get(it.e.name) || 0) + 1);
   }
   const lums = luminairesFromInserts(ents, C.c0, { blocks: doc.blocks, classify });
-  const ignNote = ignored.size
+  const ignNote = [legendNote(doc), ignored.size
     ? tn('{n} blok ekleme armatür sayılmadı ({blocks}{more}) — armatürse FOTOMETRİ blok eşlemesinde tip atayın ya da ARMATURTIPI kullanın', [...ignored.values()].reduce((a, b) => a + b, 0), { blocks: [...ignored.keys()].slice(0, 4).join(', '), more: ignored.size > 4 ? ', …' : '' })
-    : '';
+    : ''].filter(Boolean).join(' ');
   if (!lums.length) throw new Error(t('Çizimde armatür (aydınlatma sembolü / bloğu) yok{note}', { note: nEm ? ` — ${droppedNote(nEm)}` : ignNote ? ` — ${ignNote}` : '' }));
   const R = resolveInstances(lums, { types, blockMap: C.blockMap, defaultType: C.defType, Hm: C.Hm, toM, useElev: C.useElev });
   if (!R.instances.length) throw new Error(R.issues[0] || t('Armatür çözülemedi'));
@@ -643,7 +646,7 @@ registerAction('calcsurfrun', (ed, app) => {
   const S = store(), P = S.params;
 
   let last = null;
-  H.openDlg((f, resolve, close) => {
+  return H.openDlg((f, resolve, close) => {
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns: 250px 1fr' });
     const add = (l, el) => g.append(h('label', {}, l), el);
     const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(P[k]), ...a, oninput: (e) => { P[k] = e.target.value === '' ? '' : +e.target.value; last = null; } });
@@ -690,10 +693,14 @@ registerAction('calcsurfrun', (ed, app) => {
       const ents = resultEntities(last.rows, last.toM, P);
       if (!ents.length) { H.toast(t('Yazılacak sonuç yok'), true); return; }
       ensureLayer(ed.doc);
-      ed.doc.addEntities(t('Hesap yüzeyi sonuçları ({n})', { n: last.rows.filter((r) => r.r).length }), ents);
+      // yüzey başına bir grup: hesaplanamayan yüzeyin eski yazısı da silinir (eski "uygun" kalmaz)
+      const W = registry.results, label = t('Hesap yüzeyi sonuçları ({n})', { n: last.rows.filter((r) => r.r).length });
+      const groups = W && [...new Set(last.rows.map((r) => r.e))].map((e) => ({ keys: [W.resultKey('yuzey', ensureUid(e))], ents: resultEntities(last.rows.filter((r) => r.e === e), last.toM, P) }));
+      let note = '';
+      if (W) note = W.replacedNote(W.writeResults(ed.doc, label, groups).removed); else ed.doc.addEntities(label, ents); // src/written.js
       H.renderLayers?.();
       save();
-      H.toast(tn('{n} nesne {LAYER} katmanına yazıldı; sonuçlar rapora kaydedildi', ents.length, { LAYER }));
+      H.toast(tn('{n} nesne {LAYER} katmanına yazıldı; sonuçlar rapora kaydedildi', ents.length, { LAYER }) + note);
       resolve(true); close();
     };
     f.append(h('h2', {}, t('Hesap yüzeyleri — EN 12464-1 ızgarası, Em / Emin / Emax / Uo / g2')), g, out,

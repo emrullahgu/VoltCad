@@ -1,0 +1,7 @@
+{
+  " — önceki sonucun {n} nesnesi kaldırıldı (geri alınabilir)": {
+    "other": " — 以前の結果のオブジェクト{n}個を削除しました（元に戻せます）"
+  },
+  "Hesap sonucu yazısı": "計算結果の文字",
+  "Sembol listesi (lejant) sayılmadı: {list}. İçindekiler gerçek armatür ya da malzemeyse bloğu patlatın.": "記号一覧（凡例）は数えていません: {list}。中の記号が実際の照明器具や材料の場合は、ブロックを分解してください。"
+}

@@ -21,6 +21,7 @@ import {
 import { autoLevels, contourEntities } from '../light/isolux.js';
 import { rotate } from '../geometry.js';
 import { transformEntity } from '../document.js';
+import { replacedNote, resultKey, writeResults } from '../written.js';
 import { linePath } from '../editor.js';
 import { t, tn, tc, tOut, parseNum } from '../i18n.js';
 import { todayIso, pctUi } from '../i18nout.js';
@@ -168,13 +169,13 @@ function falseColorDialog(res) {
         if (!ents.length) { H.toast(t('Yazılacak 2B nesne yok (2B çıktı: Yok, lejant kapalı)')); save(); refresh3D(); return; }
         toDrawing(ents, res.ua);
         if (!doc.layers.has(L_RENK)) doc.addLayer(L_RENK, '#808080');
-        const ids = doc.addEntities(t('Sahte renk: {name}', { name: res.name || '' }), ents);
+        const { ids, removed } = writeResults(doc, t('Sahte renk: {name}', { name: res.name || '' }), [{ keys: vizKeys('renk', res), ents }]);
         // dolgu hücreleri altta kalsın (değer yazıları ve eğriler okunur)
         const back = ids.filter((id) => { const e = doc.items.get(id)?.e; return e?.type === 'SOLID' || e?.type === 'IMAGE'; });
         if (back.length) doc.reorder(back, 'back');
         H.renderLayers();
         save(); refresh3D();
-        H.toast(tn('Sahte renk: {n} nesne {L_RENK} katmanına yazıldı{note}', ents.length, { L_RENK, note: Sc.note ? ` (${Sc.note})` : '' }));
+        H.toast(tn('Sahte renk: {n} nesne {L_RENK} katmanına yazıldı{note}', ents.length, { L_RENK, note: Sc.note ? ` (${Sc.note})` : '' }) + replacedNote(removed));
         resolve(true); close();
       } catch (err) { H.toast(err.message, true); }
     };
@@ -197,6 +198,9 @@ registerAction('isolux', (ed, app) => {
   isoluxDialog(res);
 });
 registerMenuItem({ label: t('Eş aydınlık eğrileri (yumuşatılmış, etiketli)…'), kbd: 'IZOLUKS', run: () => getHost().editor.run('isolux') });
+
+/** Çizimdeki eski çıktıyı bulan anahtarlar: aynı adlı sonuç ya da aynı alan + ölçü + çalışma düzlemi */
+const vizKeys = (kind, res) => [...(res.name ? [resultKey(kind, res.name)] : []), ...(res.ring?.length ? [resultKey(kind, [...res.ring].map((v) => +(v * res.toM).toFixed(4)), res.measure || 'Eh', res.wp)] : [])];
 
 /** Eğri ağı: sahne varsa yarım aralıklı ayrı ağ, yoksa ızgaranın kendisi */
 function contourMesh(res, fine) {
@@ -254,9 +258,9 @@ function isoluxDialog(res) {
         toDrawing(ents, res.ua);
         const doc = H.doc;
         if (!doc.layers.has(L_ISO)) doc.addLayer(L_ISO, '#ffaa00');
-        doc.addEntities(t('Eş aydınlık eğrileri: {name}', { name: res.name || '' }), ents);
+        const { removed } = writeResults(doc, t('Eş aydınlık eğrileri: {name}', { name: res.name || '' }), [{ keys: vizKeys('izo', res), ents }]);
         H.renderLayers(); save();
-        H.toast(t('{curves}, {objects} {L_ISO} katmanına yazıldı', { curves: tn('{n} eğri', contours.reduce((s, c) => s + c.lines.length, 0)), objects: tn('{n} nesne', ents.length), L_ISO }));
+        H.toast(t('{curves}, {objects} {L_ISO} katmanına yazıldı', { curves: tn('{n} eğri', contours.reduce((s, c) => s + c.lines.length, 0)), objects: tn('{n} nesne', ents.length), L_ISO }) + replacedNote(removed));
         resolve(true); close();
       } catch (err) { H.toast(err.message, true); }
     };

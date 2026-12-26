@@ -37,6 +37,7 @@ import { listVersionsFor, loadVersion } from '../versions.js';
 import { t, tOut, tn, tnOut, numLocale } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { itemText, unitText } from '../symtext.js';
+import { dateUi, pctUi } from '../i18nout.js';
 
 /** Birimin ekranda gösterimi (saklanan, CSV ve rapordaki birim değişmez) */
 const unitShown = (u) => unitText(unitLabel(u));
@@ -55,6 +56,8 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
 
 const UI = { open: new Set(), filter: '', diff: null, tab: 'items', onlyActive: false };
 registerDocState({ key: 'progress', save: () => ({ open: UI.open, diff: UI.diff }), restore: (doc, st) => { UI.open = st?.open || new Set(); UI.diff = st?.diff || null; } }); // Ü5.9
+/** Pencerede ondalıklı sayı (yüzdeler): arayüz dilinin ayracıyla */
+const dec = (v, d) => (+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const money = (v, cur) => `${(+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ' ' + cur : ''}`;
 const qf = (v, it = null) => (+v || 0).toLocaleString(numLocale(), { maximumFractionDigits: qtyDigits(it) });
 const rq = (v, it) => round(v, qtyDigits(it));
@@ -279,7 +282,7 @@ async function runDiff(src) {
   let oldRows, label;
   if (src.kind === 'contract') {
     if (!st.contract.items.length) { toast(t('Sözleşme keşfi yok'), true); return; }
-    oldRows = contractRows(st.contract); label = t('Sözleşme keşfi ({frozenAt}) → güncel çizim', { frozenAt: st.contract.frozenAt || '—' });
+    oldRows = contractRows(st.contract); label = t('Sözleşme keşfi ({frozenAt}) → güncel çizim', { frozenAt: dateUi(st.contract.frozenAt) || '—' });
   } else if (src.kind === 'version') {
     const native = await loadVersion(await versionStore(), src.id);
     oldRows = rowsOfNative(native, src.name, cs); label = t('Sürüm "{name}" → güncel çizim', { name: src.name });
@@ -298,7 +301,7 @@ async function runDiff(src) {
   UI.diff = { d, label, t: new Date().toISOString() };
   st.lastDiff = { label, t: UI.diff.t, d };
   persist();
-  toast(t('Metraj farkı: {added} eklendi, {changed} değişti, {removed} kalktı{v}', { added: d.counts.added, changed: d.counts.changed, removed: d.counts.removed, v: d.totals.pct != null ? t(' — keşif artışı %{pct}', { pct: d.totals.pct.toFixed(2) }) : '' }));
+  toast(t('Metraj farkı: {added} eklendi, {changed} değişti, {removed} kalktı{v}', { added: d.counts.added, changed: d.counts.changed, removed: d.counts.removed, v: d.totals.pct != null ? t(' — keşif artışı %{pct}', { pct: dec(d.totals.pct, 2) }) : '' }));
   refresh();
 }
 
@@ -322,8 +325,8 @@ function render(el) {
 
   // özet
   const sum = h('div', { class: 'result', style: 'margin-top:0' },
-    h('div', {}, t('Sözleşme bedeli: '), h('b', {}, money(res.total, cur)), h('span', { class: 'muted' }, t(' · {n} kalem{v}', { n: C.items.length, v: C.frozenAt ? t(' · dondurulma {frozenAt}', { frozenAt: C.frozenAt }) : '' }))),
-    p ? h('div', {}, t('{no} No\'lu hak ediş ({date}){v}: bu dönem iş ', { no: p.no, date: p.date || '—', v: locked ? t(' — onaylı') : '' }), h('b', {}, money(I.now.work, cur)), t(' · kümülatif {work}{v}', { work: money(I.cum.work, cur), v: P.contract.total > 0 ? ` (%${(I.cum.work / P.contract.total * 100).toFixed(1)})` : '' })) : h('div', { class: 'muted' }, t('Dönem yok')),
+    h('div', {}, t('Sözleşme bedeli: '), h('b', {}, money(res.total, cur)), h('span', { class: 'muted' }, t(' · {n} kalem{v}', { n: C.items.length, v: C.frozenAt ? t(' · dondurulma {frozenAt}', { frozenAt: dateUi(C.frozenAt) }) : '' }))),
+    p ? h('div', {}, t('{no} No\'lu hak ediş ({date}){v}: bu dönem iş ', { no: p.no, date: dateUi(p.date) || '—', v: locked ? t(' — onaylı') : '' }), h('b', {}, money(I.now.work, cur)), t(' · kümülatif {work}{v}', { work: money(I.cum.work, cur), v: P.contract.total > 0 ? ` (${pctUi(dec(I.cum.work / P.contract.total * 100, 1))})` : '' })) : h('div', { class: 'muted' }, t('Dönem yok')),
     p ? h('div', {}, t('Ödenecek (bu dönem): '), h('b', { class: 'ok' }, money(I.now.pay, cur))) : null,
     st.template.fictional ? h('div', { class: 'bad' }, t('KURGUSAL örnek şablon etkin — oranlar gerçek değildir')) : null);
 
@@ -339,7 +342,7 @@ function render(el) {
   // dönem seçici
   const per = h('div', { class: 'row', style: 'gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:4px' },
     h('select', { onchange: (e) => set(() => { st.cur = e.target.value; }), disabled: !st.periods.length },
-      ...st.periods.map((x) => h('option', { value: x.id, selected: x === p }, `${t('{no} No\'lu — {date}', { no: x.no, date: x.date || t('tarihsiz') })}${x.locked ? t(' (onaylı)') : ''}`))),
+      ...st.periods.map((x) => h('option', { value: x.id, selected: x === p }, `${t('{no} No\'lu — {date}', { no: x.no, date: dateUi(x.date) || t('tarihsiz') })}${x.locked ? t(' (onaylı)') : ''}`))),
     p ? h('input', { type: 'date', value: p.date, disabled: locked, title: t('Dönem sonu (hak ediş) tarihi'), onchange: (e) => set(() => { p.date = e.target.value; }) }) : null,
     p ? h('label', { class: 'chk', title: t('Onaylı hak ediş: ölçümler kilitlenir ve miktar / tutar / icmal o anki değerleriyle dondurulur (şablon, fiyat ya da önceki dönem sonradan değişse de değişmez). Onayı kaldırmak dondurulmuş değerleri siler.') }, h('input', { type: 'checkbox', checked: locked, onchange: (e) => set(() => { setLocked(st, p, e.target.checked); }) }), t('Onaylı')) : null,
     p && !locked && idx === st.periods.length - 1 ? btn(t('Sil'), t('Son dönemi siler'), async () => {
@@ -384,7 +387,7 @@ function render(el) {
         tb.append(h('tr', { onclick: () => { if (open) UI.open.delete(it.id); else UI.open.add(it.id); draw(); }, title: `${v.poz}: ${v.desc}` },
           h('td', {}, h('span', { style: bad ? 'color:var(--danger)' : '' }, `${bad ? '⚠ ' : ''}${v.poz || it.no}`), h('div', { class: 'muted', style: 'font-size:11px' }, v.desc)),
           h('td', { class: 'n' }, `${qf(x.now, it)}`, h('div', { class: 'muted', style: 'font-size:11px' }, `Σ ${qf(x.cum, it)} / ${v.qty == null ? '—' : qf(v.qty)} ${unitShown(v.unit)}`)),
-          h('td', { class: 'n' }, money(x.amtNow), h('div', { class: 'muted', style: 'font-size:11px' }, x.pct == null ? '' : `%${x.pct.toFixed(1)}`))));
+          h('td', { class: 'n' }, money(x.amtNow), h('div', { class: 'muted', style: 'font-size:11px' }, x.pct == null ? '' : pctUi(dec(x.pct, 1))))));
         if (open) tb.append(h('tr', {}, h('td', { colspan: '3', style: 'cursor:default' }, editor(it, x))));
       }
       box.replaceChildren(h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Poz / tanım')), h('th', {}, t('Bu dönem')), h('th', {}, t('Tutar ({cur})', { cur })))), tb));
@@ -521,7 +524,7 @@ function render(el) {
         h('td', {}, itemText(r.item), h('div', { class: 'muted', style: 'font-size:11px' }, `${qf(r.qOld)} → ${qf(r.qNew)} ${unitShown(r.unit)}`)),
         h('td', { class: 'n', style: r.dQty < 0 ? 'color:var(--danger)' : '' }, `${r.dQty > 0 ? '+' : ''}${qf(r.dQty)}`),
         h('td', { class: 'n' }, r.dAmt == null ? '—' : money(r.dAmt))));
-      box.append(h('div', { class: 'result' }, h('div', {}, d.label), h('div', {}, t('Tutar: {old} → {new} (', { old: money(D.totals.old, dc), new: money(D.totals.new, dc) }), h('b', {}, `${D.totals.d >= 0 ? '+' : ''}${money(D.totals.d, dc)}`), D.totals.pct != null ? t('; keşif artışı %{pct})', { pct: D.totals.pct.toFixed(2) }) : ')'),
+      box.append(h('div', { class: 'result' }, h('div', {}, d.label), h('div', {}, t('Tutar: {old} → {new} (', { old: money(D.totals.old, dc), new: money(D.totals.new, dc) }), h('b', {}, `${D.totals.d >= 0 ? '+' : ''}${money(D.totals.d, dc)}`), D.totals.pct != null ? t('; keşif artışı %{pct})', { pct: dec(D.totals.pct, 2) }) : ')'),
         h('div', { class: 'muted' }, t('{added} eklendi, {changed} değişti, {removed} kalktı{v}', { added: D.counts.added, changed: D.counts.changed, removed: D.counts.removed, v: D.counts.unpriced ? t('; {unpriced} fiyatsız', { unpriced: D.counts.unpriced }) : '' }))),
       h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Kalem')), h('th', {}, t('Δ miktar')), h('th', {}, t('Δ tutar')))), tb),
       h('p', { class: 'note' }, t('Son metraj farkı projede saklanır ve XLSX / PDF çıktısına "Metraj farkı" olarak eklenir.')));

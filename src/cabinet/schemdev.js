@@ -164,16 +164,22 @@ const decDot = (v) => (typeof v === 'string' ? v.replace(/(\d),(?=\d)/g, '$1.') 
  * karşılaştırılır. Elle değiştirilmiş sayfada yeni değer yazılmışsa güncel sayılır (faz düzeni denetlenemez). Kayıt yoksa
  * (DXF / DWG'den açılmış, eski dosya) yalnız çizimde aynı biçimde geçen başlık ve güç denetlenir.
  */
+const squeeze = (s) => String(s).replace(/\s+/g, '');
+/** Başlık sayfada duruyor mu: tek satırda ya da sütuna sığdırmak için bölünmüş ardışık satırlarda */
+function hasTitle(text, title) {
+  const L = text.split('\n').map(squeeze), want = squeeze(title);
+  return L.some((_, i) => { let s = ''; for (let k = i; k < L.length && s.length < want.length; k++) s += L[k]; return s === want; });
+}
 function staleValues(c, d) {
   const txt = { ...circuitValues(c), PANO: c.panel }, now = drawnValues(c);
   if (d.v) {
     const diff = Object.keys(d.v).filter((k) => decDot(d.v[k]) !== decDot(now[k]));
     if (!diff.length) return [];
     const edited = d.edited();
-    return diff.filter((k) => !edited || (k !== 'KUTUP' && !(txt[k] && hasToken(decDot(d.text), decDot(txt[k]))))).map((k) => (k === 'KUTUP' ? [c.phase || '3F', c.rcbo ? 'RCBO' : c.rcd ? t('KAK') : ''].filter(Boolean).join(' ') : txt[k]) || '—');
+    return diff.filter((k) => !edited || (k !== 'KUTUP' && !(txt[k] && ((k === 'BASLIK' && hasTitle(d.text, txt[k])) || hasToken(decDot(d.text.replace(/\n/g, ' ')), decDot(txt[k])))))).map((k) => (k === 'KUTUP' ? [c.phase || '3F', c.rcbo ? 'RCBO' : c.rcd ? t('KAK') : ''].filter(Boolean).join(' ') : txt[k]) || '—');
   }
   const bad = [];
-  if (txt.BASLIK && d.text.includes(`${c.panel} / `) && !d.text.split('\n').some((l) => l.trim() === txt.BASLIK) ) bad.push(txt.BASLIK);
+  if (txt.BASLIK && d.text.includes(`${c.panel} / `) && !hasTitle(d.text, txt.BASLIK)) bad.push(txt.BASLIK);
   if (txt.P && /\d\s*kW/.test(d.text) && !hasToken(decDot(d.text), decDot(txt.P))) bad.push(txt.P);
   return bad;
 }
