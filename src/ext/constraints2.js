@@ -3,7 +3,7 @@
 // Mantık: src/constraints.js, src/gcs-adapter.js, src/params.js, src/gcdxf.js — belge: docs/features/constraints2.md
 import {
   registerCommand, registerAction, registerMenuItem, registerInit, registerLispInstaller, registerNativeHook, registerDxfFinalizer,
-  registerLoadHook, registerSysvar, getSysvar, getHost, registerConstraintTool, registerConstraintOverlay,
+  registerLoadHook, registerSysvar, getSysvar, getHost, registerConstraintTool, registerConstraintOverlay, registry,
 } from '../ext-api.js';
 import {
   CONSTRAINT_LABEL, CONSTRAINT_GLYPH, DIMENSIONAL, glyphAnchor, pointKeys, refPoint, lineView, polySegment, measure, consIds,
@@ -21,6 +21,7 @@ import { t } from '../i18n.js';
 
 const H = () => getHost();
 const msg = (s, err = false) => (H()?.app?.message ? H().app.message(s, err) : H()?.toast?.(s, err));
+registry.constraintsDropped = (doc, n) => msg(t('Kaldırılan kısıt sayısı: {n}. Düzenlenen nesne bu kısıtları artık sağlamıyor.', { n }), true); // src/document.js
 const overlay = () => { try { H()?.editor?.r?.requestOverlay?.(); } catch { /* yok say */ } };
 const mdoc = () => H()?.modelDoc || H()?.doc;
 const f4 = (v) => (Number.isFinite(v) ? String(+v.toFixed(4)) : '?');

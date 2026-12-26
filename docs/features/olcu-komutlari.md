@@ -16,6 +16,8 @@ Komutlar AutoCAD'in istem sırasıyla çalışır. Ölçülen değer komut satı
 
 Döndürülmüş UCS'te DIMORDINATE, UCS X ve Y koordinatını ölçer; kılavuz ve yazı UCS eksenlerine göre çizilir.
 
+DIMORDINATE'in **O** (orijin) seçeneğiyle verilen nokta aynı UCS ve aynı alan (model / pafta) içinde geçerlidir; UCS değişince ölçüm yeni UCS orijinindendir.
+
 Yazı seçeneğinde `<>` ölçülen değerin yerine geçer (`4x<>`). Açısal ölçülerde de geçerlidir. **Angle** (Açı) ölçü yazısının açısını sorar; boş Enter yazıyı ölçüye göre kendiliğinden yönlendirir. DIMARC'ta **Partial** (Kısmi) yay üzerinde iki nokta sorar ve yalnız aradaki parçayı ölçer.
 
 DONUT (`DO`): iç çap → dış çap → merkez (Enter'a kadar yinelenir). Çaplar hatırlanır.

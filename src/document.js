@@ -5,7 +5,7 @@ import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS, textWidth, cleanText } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
 import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
-import { solve as solveConstraints } from './constraints.js';
+import { solve as solveConstraints, remapConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
 import { parseStyles, ltypeDef } from './textltype.js';
 import { fastClone } from './fastclone.js';
@@ -404,6 +404,13 @@ export class CadDocument {
           const prev = hooks; // ...prev: journal / bytes gibi üst veriler sarmalayıcıda korunur (İşlem günlüğü)
           hooks = { ...prev, undo: () => { this.constraints = original.slice(); prev?.undo?.(); }, redo: () => { this.constraints = this.constraints.filter((c) => !deleted.has(c)); prev?.redo?.(); } };
         }
+      }
+      const mv = remapConstraints(this.constraints, changes, { get: (id) => this.items.get(id)?.e }); // köşe sırası değişen polyline, uçları yer değiştiren çizgi / yay
+      if (mv) {
+        const from = this.constraints, prev = hooks;
+        this.constraints = mv.list;
+        hooks = { ...prev, undo: () => { this.constraints = from.slice(); prev?.undo?.(); }, redo: () => { prev?.redo?.(); this.constraints = mv.list.slice(); } };
+        if (mv.dropped) EXT.constraintsDropped?.(this, mv.dropped);
       }
       const extra = this.solveConstraints(new Set(changes.filter((c) => c.after != null).map((c) => c.id)));
       if (extra.length) { this._applyChanges(extra, 'after'); changes = [...changes, ...extra]; }
