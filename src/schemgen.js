@@ -352,7 +352,13 @@ export function scanGenerated(md, state = normalizeState(md?.vcSchemgen)) {
     const circuits = rec ? rec.circuits.map((c) => c.key) : [...keys];
     out.push({ L, index, pid, rec, hash, locked: !!reason, reason, circuits, group: rec?.group ?? '' });
   });
-  return out;
+  return onePerPid(out);
+}
+/** Eski sürümde kopyalanmış üretilmiş sayfa özgünün işaretini taşır: işaret yalnız özgün sayfanındır (kayıttaki ad, yoksa soldaki) */
+export function onePerPid(list) {
+  const own = new Map();
+  for (const p of list) if (!own.has(p.pid) || (p.rec && p.L.name === p.rec.name)) own.set(p.pid, p);
+  return list.filter((p) => own.get(p.pid) === p);
 }
 
 // ---------------------------------------------------------------- sayfa donatısı

@@ -10,7 +10,7 @@
 // tarafından katalog içe aktarmayla (src/catalog-import.js) girilir.
 import { advice, busFinding, thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
 // d3c/cabcheck: 2,5B çakışma, ısıl entegrasyon girdileri ve bulgu kodları (bu iki modül cabinet.js'i içe aktarmaz)
-import { modelFromAnalysis, collisions25d, deviceHeights, extraLossRows, heatDensity } from './cabinet/checks.js';
+import { modelFromAnalysis, collisions25d, deviceHeights, lossExtras, heatDensity } from './cabinet/checks.js';
 import { CABCHECK_CODES } from './rules/cabinet.js';
 import { t, tOut, tcOut, numLocale, getOutLang, decimalSep, tn } from './i18n.js';
 import { csvRow, csvCell, csvCellQ } from './csvout.js';
@@ -763,7 +763,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   const encList = (enclosures && enclosures.length ? enclosures : genericRecords().filter((r) => r.kind === 'ENCLOSURE'));
   const rating = ratingCheck(pn, res, pn ? panelRating(pn) : RATING_DEFAULTS);
   // d3c/cabcheck: katalog Pv (lookup) ve ek cihazların sabit kayıpları ısıl hesaba otomatik girer
-  const thOpts = { lookup: look, extra: extraLossRows([...cab.extra, ...(s.schem === false ? [] : schem?.devices || []).filter((x) => x.catalogId && !cab.extra.some((y) => y.tag === x.tag))], look) };
+  const thOpts = { lookup: look, extra: lossExtras(cab, schem, look) };
   let enc = null, selection = null, encRec = null;
   if (cab.mode === 'catalog' && cab.enclosureId) { encRec = look(cab.enclosureId); enc = enclosureOf(encRec); }
   if (!enc && cab.mode === 'manual') enc = manualEnclosure(cab.enclosure);
@@ -996,7 +996,7 @@ export function summaryLines(A) {
   if (R?.InA) out.push(`Σ Inc·RDF = ${fmtNOut(R.sumMax, 1)} A ${R.okInA ? '≤' : '>'} InA = ${fmtNOut(R.InA, 0)} A (RDF ${fmtNOut(R.rdfDist, 2)})`);
   if (R?.IkA) out.push(`Ik3 = ${fmtNOut(R.IkA, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.ip ? `, ip ≈ ${fmtNOut(R.ip, 1)} kA` : ''}${R.Ipk ? `, Ipk = ${fmtNOut(R.Ipk, 1)} kA` : ''}`);
   else if (R?.IkLow) out.push(tOut('Kısa devre dayanımı: {v}', { v: R.okIcw === false || R.okIcc === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ') }) + ` — Ik3 ?, Ik ≥ U0/Ze = ${fmtNOut(R.IkLow, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.Icc ? `, Icc = ${fmtNOut(R.Icc, 1)} kA` : ''}`);
-  if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtNOut(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', decimalSep(getOutLang())), tdev: fmtNOut(A.thermal.r.Tdev, 1), tlim: fmtNOut(A.thermal.r.Tlim, 0) }));
+  if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtNOut(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', decimalSep(getOutLang())), tdev: fmtNOut(A.thermal.r.Tdev, 1), tlim: fmtNOut(A.thermal.r.Tlim, 0) }) + (A.thermal.r.okDev == null ? ` — ${tOut('KONTROL EDİLEMEDİ')}` : ''));
   return out;
 }
 

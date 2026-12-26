@@ -203,6 +203,7 @@ function remapUids(e, map) {
     for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'string') { const n = map.get(v); if (n) o[k] = n; } else if (isObj(v)) walk(v, d + 1); }
   };
   for (const k of Object.keys(e)) if (k[0] === '_' && k !== '_pass' && isObj(e[k])) walk(e[k], 0);
+  if (map.has(e._wno)) e._wno = map.get(e._wno); // tel numarası etiketi (src/wirenum.js) kopyalanan teli izler
 }
 /** Panoya alınmamış nesneye bağlı ilişki kopar (AutoCAD: yalnız ölçü / tarama yapıştırılırsa ilişkisiz olur) */
 function dropLooseAssoc(e, uids) {

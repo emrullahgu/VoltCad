@@ -23,7 +23,7 @@ import { setAttr } from '../devices.js';
 import { productLevels } from '../devtag.js';
 import { ensureData, setSheet, sheetMeta, gridEntities, renameSheet } from '../projstruct.js';
 import { normalizeMacro, instantiate, addBlocks, resolveValues } from '../macros.js';
-import { pageHash } from '../schemgen.js';
+import { pageHash, onePerPid } from '../schemgen.js';
 import { commitAcross } from '../multicommit.js';
 import { natural } from '../refdes.js';
 import { potDefEntity, ensurePotBlock } from '../schemnet.js';
@@ -243,7 +243,7 @@ export function scanPages(md, state = normalizeState(md?.vcPlcPages)) {
     const from = rec ? rec.from : (Number.isFinite(chMin) ? chMin : 0), to = rec ? rec.to : (Number.isFinite(chMax) ? chMax : -1);
     out.push({ L: Ly, index, pid, rec, hash, locked: !!reason, reason, card: rec?.card || mkCard, from, to });
   });
-  return out;
+  return onePerPid(out);
 }
 
 // ---------------------------------------------------------------- sayfa donatısı

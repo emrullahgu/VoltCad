@@ -1,0 +1,12 @@
+{
+  "\"{no}\" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde": "编号 \"{no}\" 用于电位 {pot} 上 {n} 根互不相连的导线",
+  "PANOYERLESIM: \"Şemadaki cihazları yerleştir\" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin": "PANOYERLESIM：请启用“从原理图布置器件”或选择更大的箱体；并将 PLC 模块以相同标识添加为附加电器",
+  "{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin": "{panel}：回路 {no} 在原理图中绘制了 {n} 次（{list}），但系统表中只有一行——请将复制的回路添加到系统表",
+  "PLC kart sayfası atama listesiyle uyuşmuyor": "PLC 模块页面与分配表不一致",
+  "PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)": "请用 PLCSAYFA 重新生成页面（锁定或手动修改过的页面请手动更正文字）",
+  "{name}: {n} yazı atama listesinden farklı ({list})": {
+    "one": "{name}：{n} 个文字与分配表不同（{list}）",
+    "other": "{name}：{n} 个文字与分配表不同（{list}）"
+  },
+  "{name}: kanal düzeni atama listesinden farklı": "{name}：通道布置与分配表不同"
+}

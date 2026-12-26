@@ -8,6 +8,7 @@
 // gövde ölçüleri katalog kaydı yoksa TİPİK kabuldür (üretici verisi değildir; malzeme adında "tipik ölçü" yazar).
 import { projectModel } from '../devices.js';
 import { getTag } from '../devtag.js';
+import { isCardPin } from '../plc/marks.js';
 import { normalizeState, parseMarker, circuitValues, circuitsFromPanels, matchRule, drawnValues, pageHash, DEFAULT_RULES } from '../schemgen.js';
 import { t, tOut, N_ } from '../i18n.js';
 
@@ -49,7 +50,7 @@ function panelOfKey(key, names) {
  * @param {object[]} list  projedeki bütün panolar
  * @param {object} shared  aynı değerlendirmede bütün panoların ortak kullandığı önbellek (cihaz modeli, sayfa yazıları)
  * @returns {null | {protect: Map<string, string>, rcd: Map<string, string>, terms: Map<string, {tag, kind, uid}[]>, devices: object[],
- *   door: {tag, name, uid}[], field: {tag, name, uid}[], tags: Set<string>, circuits: Set<string>}}
+ *   door: {tag, name, uid}[], field: {tag, name, uid}[], plc: {key, tag, name}[], copies: {no, tags}[], tags: Set<string>, circuits: Set<string>}}
  *   anahtar = cetveldeki devre no (yinelenen no "#2" ekiyle — devicesFromPanel ile aynı); şemada bu panoya ait cihaz yoksa null
  */
 export function schemForPanel(md, pn, list = [], shared = {}) {
@@ -62,8 +63,9 @@ export function schemForPanel(md, pn, list = [], shared = {}) {
   const prefix = `${pn.name}/`;
   let M;
   try { M = shared.model ||= projectModel(md, md.vcRefdes || null); } catch { return null; }
-  const out = { protect: new Map(), rcd: new Map(), terms: new Map(), devices: [], door: [], field: [], tags: new Set(), circuits: new Set() };
+  const out = { protect: new Map(), rcd: new Map(), terms: new Map(), devices: [], door: [], field: [], plc: [], copies: [], tags: new Set(), circuits: new Set() };
   const known = panelCircuits(pn);
+  const perKey = new Map(), drawnN = new Map(st.pages.flatMap((p) => p.circuits.map((c) => [c.key, Object.keys(c.dts).length]))); // devre → çizili cihazlar / makrodaki cihaz sayısı
   const byNo = new Map([...known.values()].map((x) => [x.id, x.raw]));
   for (const d of M.devices) {
     let key = null;
@@ -80,11 +82,13 @@ export function schemForPanel(md, pn, list = [], shared = {}) {
     if (!mine) continue;
     const no = key != null ? known.get(key)?.id ?? key.slice(prefix.length) : '';
     const c = byNo.get(no) || null;
-    if (no) out.circuits.add(no);
+    if (no) { out.circuits.add(no); if (key != null) perKey.set(key, [...(perKey.get(key) || []), { no, tag: d.dt, trip: head.block === 'VC_KORUMA_TETIK' }]); }
     const tag = d.dt, uid = head.uid || '', e = head.e;
     out.tags.add(tag);
     if (!d.main) { // klemens dizisi (yalnız kontak taşıyan DT ana işlevsizdir: CIHAZLAR ayrıca bildirir)
-      const T = d.terminals.map((f) => ({ tag: `${d.dt}:${f.pins[0] || '?'}`, kind: String(getTag(f.e, 'KTUR') ?? '').trim().toUpperCase(), uid: f.uid || '', catalogId: f.e.catalogId || null }));
+      const own = d.terminals.filter((f) => !isCardPin(f.e)); // PLC kartının ucu raya dizilen klemens değildir
+      if (own.length < d.terminals.length) out.plc.push({ key: `s:${uid || tag}`, tag, name: tOut('PLC kartı') });
+      const T = own.map((f) => ({ tag: `${d.dt}:${f.pins[0] || '?'}`, kind: String(getTag(f.e, 'KTUR') ?? '').trim().toUpperCase(), uid: f.uid || '', catalogId: f.e.catalogId || null }));
       if (T.length) { const k = byNo.has(no) ? no : ''; out.terms.set(k, [...(out.terms.get(k) || []), ...T]); }
       continue;
     }
@@ -105,6 +109,8 @@ export function schemForPanel(md, pn, list = [], shared = {}) {
     else Object.assign(x, { name: block === 'VC_KAK_TETIK' ? tOut('Kaçak akım koruma şalteri') : tOut('Devre kesici'), mount: 'rail', kind: 'MCB', modules: Math.max(1, d.capacity?.power || 1) });
     out.devices.push(x);
   }
+  // devrenin çizimi kopyalanmış (ikinci pompa): işaret kopyada da aynı devreyi gösterir ama cetvelde satırı yoktur
+  for (const [k, list] of perKey) { const trips = list.filter((x) => x.trip).map((x) => x.tag); if (drawnN.get(k) && list.length > drawnN.get(k) && trips.length > 1) out.copies.push({ no: list[0].no, tags: trips }); }
   return out.tags.size ? out : null;
 }
 const estimateI = (c, pn) => (c ? ((+c.P || 0) * 1000) / ((c.phase === '3F' ? Math.sqrt(3) * (+pn.U || 400) : +pn.U1 || 230) * (+c.cos || 0.85)) : 0);
@@ -116,7 +122,7 @@ const CLAUSE = N_('IEC 61082-1 / IEC 81346-1 (belgeler arasında aynı nesneye a
 export const SCHEM_CODES = {
   'PANO.SEMAESKI': { severity: 'warning', title: t('Şema pano cetveliyle uyuşmuyor'), fix: t('SEMAURET ile şemayı yeniden üretin (kilitli sayfada elle düzeltin)'), fixCmd: 'SEMAURET' },
   'PANO.SEMAYOK': { severity: 'info', title: t('Cetveldeki devre şemada yok'), fix: t('SEMAURET ile eksik devreleri üretin'), fixCmd: 'SEMAURET' },
-  'PANO.CIHAZYOK': { severity: 'warning', title: t('Şema cihazı pano yerleşiminde yok'), fix: t('PANOYERLESIM: "Şemadaki cihazları yerleştir" seçeneğini açın ya da daha büyük muhafaza seçin'), fixCmd: 'PANOYERLESIM' },
+  'PANO.CIHAZYOK': { severity: 'warning', title: t('Şema cihazı pano yerleşiminde yok'), fix: t('PANOYERLESIM: "Şemadaki cihazları yerleştir" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin'), fixCmd: 'PANOYERLESIM' },
   'PANO.KAPIYOK': { severity: 'info', title: t('Buton / lamba kapı yerleşiminde yok'), fix: t('PANOYERLESIM: "Kapı cihazlarını ekle"'), fixCmd: 'PANOYERLESIM' },
   'PANO.FAZLA': { severity: 'info', title: t('Pano yerleşimindeki cihaz şemada yok'), fix: t('Şemada DT\'yi ekleyin ya da ek cihazı / kapı cihazını kaldırın'), fixCmd: 'PANOYERLESIM' },
 };
@@ -190,6 +196,7 @@ export function schemConsistency({ md, pn, schem, A = null, shared = {} }) {
     const ids = new Set([...cur.values()].map((x) => x.id));
     const gone = [...schem.circuits].filter((no) => !ids.has(no));
     if (gone.length) F('PANO.SEMAESKI', t('{panel}: şemadaki devre cetvelde yok: {list}', { panel: pn.name, list: short(gone) }), gone);
+    for (const x of schem.copies || []) F('PANO.SEMAESKI', t('{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin', { panel: pn.name, no: x.no, n: x.tags.length, list: short(x.tags) }), x.tags);
     const miss = [...cur.values()].filter((x) => !schem.circuits.has(x.id) && !skipped(x.c)).map((x) => x.label);
     if (miss.length) F('PANO.SEMAYOK', t('{panel}: cetveldeki devre şemada yok: {list}', { panel: pn.name, list: short(miss) }), miss);
     const drawn = (shared.drawn ||= drawnCircuits(md));
@@ -205,6 +212,8 @@ export function schemConsistency({ md, pn, schem, A = null, shared = {} }) {
   const placed = new Set((A.pack?.placed || []).map((p) => p.tag));
   const want = [...schem.protect.values(), ...schem.rcd.values(), ...schem.devices.map((d) => d.tag),
     ...(A.cab?.settings?.terminals === false ? [] : [...schem.terms.values()].flat().map((x) => x.tag))]; // "Çıkış klemenslerini ekle" kapalıysa klemens aranmaz
+  const own = new Set((A.cab?.extra || []).map((x) => String(x.tag || '').trim())); // PLC kartları yerleşime ek cihaz olarak girilir
+  for (const x of schem.plc || []) if (!own.has(x.tag)) want.push(x.tag);
   const lost = [...new Set(want.filter((x) => !placed.has(x)))];
   if (lost.length) F('PANO.CIHAZYOK', t('{panel}: şemadaki cihaz yerleşimde yok: {list}', { panel: pn.name, list: short(lost) }), lost);
   const door = new Set((A.cab?.door || []).map((d) => String(d.tag || '').trim()));

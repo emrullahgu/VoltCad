@@ -17,6 +17,7 @@ import { computeProject, computePanel } from '../panel.js';
 import { registerPack } from '../rules.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { S as CAT, lookup as catLookup } from './catalog.js';
+import { lossExtras } from '../cabinet/checks.js';
 import { schemForPanel, schemConsistency, doorPlacements, SCHEM_CODES, schemClause } from '../cabinet/schemdev.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
@@ -86,6 +87,8 @@ export function analyzeFor(pn, res = panelResult(pn), cab = cabinetOf(pn), schem
 function schemOf(pn, shared) {
   try { return schemForPanel(getHost()?.modelDoc, pn, panelList(), shared); } catch (err) { console.warn('Şema cihazları', err); return null; }
 }
+/** Isıl hesabın ek satırları: PANOISI ile PANOYERLESIM aynı cihazları (ek cihaz, şemadaki kontaktör / röle / sürücü / PLC) sayar */
+export const lossExtrasFor = (pn) => (pn ? lossExtras(cabinetOf(pn, false) || normalizeCabinet({}), schemOf(pn), lookup) : []);
 /** Kural değerlendirmesi (ctx) başına ortak şema önbelleği: cihaz modeli her pano için yeniden kurulmaz */
 const sharedCache = new WeakMap();
 const sharedOf = (ctx) => { if (!ctx) return {}; if (!sharedCache.has(ctx)) sharedCache.set(ctx, {}); return sharedCache.get(ctx); };

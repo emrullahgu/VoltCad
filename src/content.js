@@ -111,6 +111,14 @@ export function importDefs(dst, src, kind, names) {
   }
   return { added, kept, pages };
 }
+/**
+ * Üretilmiş sayfanın (SEMAURET, PLCSAYFA) kopyası kullanıcının paftasıdır: sayfa işareti taşınmaz, yoksa yeniden üretim kopyayı ya da
+ * özgün sayfayı siler. Devre / kanal işareti ("sayfa:devre") aynı çizimde kalır (pano, malzeme ve kart ucu bağı); başka çizimde anlamsızdır.
+ */
+function unmarkGenerated(e, same) {
+  for (const k of ['_sg', '_plcpg']) if (e[k] != null && !(same && String(e[k]).includes(':'))) delete e[k];
+  if (!e._plcpg) { delete e._plccard; delete e._plcf; }
+}
 export function copyLayout(dst, src, L, name) {
   const ents = L._doc ? L._doc.order.map((id) => L._doc.items.get(id)?.e).filter(Boolean) : L.entities || [];
   const clip = ents.length ? clipOf(src, ents) : null;
@@ -120,10 +128,11 @@ export function copyLayout(dst, src, L, name) {
     const plan = planPaste(dst, { ...clip, units: dst.units }); // kâğıt mm'dir: çizim birimine göre ölçeklenmez
     put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers); put(dst.blocks, plan.blocks);
     for (const e of plan.ents) delete e._srcUid;
+    for (const e of plan.ents) unmarkGenerated(e, dst === src);
     list = plan.ents;
     if (list.length === ents.length) ents.forEach((e, i) => { if (e.handle && list[i].handle) moved.set(hk(e.handle), list[i].handle); });
   }
-  const extra = structuredClone(Object.fromEntries(Object.entries(L).filter(([k]) => !['name', 'tab', 'entities', 'viewports', '_doc', 'uid', 'handle', 'br', '_vcReport'].includes(k))));
+  const extra = structuredClone(Object.fromEntries(Object.entries(L).filter(([k]) => !['name', 'tab', 'entities', 'viewports', '_doc', 'uid', 'handle', 'br', '_vcReport', '_vcSchem', '_vcPlcPg'].includes(k))));
   delete extra.srcName; // kaynağın LAYOUT kaydına yalnız özgün pafta başvurur
   const vps = structuredClone(L.viewports || []).map((v) => { for (const k of ['uid', 'handle', 'ownerBlockRecordSoftId']) delete v[k]; return v; });
   // r6-pafta: dikdörtgen olmayan pencerenin sınırı kopyadaki nesneye bağlanır; hedefte olmayan katmanın donukluğu taşınmaz

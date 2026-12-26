@@ -98,6 +98,7 @@ Veri tipleri (madde 6.4.2 temel tipleri): sayısal kanal `BOOL`; analog kanal (1
 | `PLC.DEVMISSING` | uyarı | Noktanın cihazı ya da bağlı işlevi (UID) çizimde yok | IEC 81346-1 |
 | `PLC.SPARE` | uyarı | İstasyon × G/Ç türü için `(toplam − kullanılan) / toplam` < `settings.spareMin` (0: kapalı) | proje kabulü |
 | `PLC.FREE` | bilgi | Kartta atanmamış ve yedek işaretlenmemiş kanal var | — |
+| `PLC.SAYFAESKI` | uyarı | Üretilmiş kart sayfasındaki sembol, adres, cihaz ya da sayfa/sütun yazısı atama listesinden farklı (`PLCSAYFA` yeniler) | — |
 | `PLC.UNASSIGNED` | bilgi | Çizimde bir tipiğe eşlenen cihaz hiçbir noktaya bağlı değil (model kart içeriyorsa) | — |
 | `PLC.TEMPLATE` | uyarı | Proje ya da istasyon şablonu bulunamadı (varsayılan kullanılır) | — |
 
