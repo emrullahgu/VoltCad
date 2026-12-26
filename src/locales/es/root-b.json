@@ -307,7 +307,7 @@
   "\"{name}\" adında filtre var": "Ya existe un filtro llamado \"{name}\"",
   "Bu ad hazır bir filtreye ait": "Este nombre pertenece a un filtro predefinido",
   "Kuvvetli akım": "Potencia",
-  "Zayıf akım katmanları kapanır, diğer E-* katmanları açılır; altlığa dokunulmaz": "Las capas de muy baja tensión (MBT) se desactivan y las demás capas E-* se activan; el fondo no se modifica",
+  "Zayıf akım katmanları kapanır, diğer E-* katmanları açılır; altlığa dokunulmaz": "Las capas de corrientes débiles se desactivan y las demás capas E-* se activan; el fondo no se modifica",
   "Zayıf akım": "Corrientes débiles (MBT)",
   "Yalnız zayıf akım (data, TV, CCTV, yangın, ses…) E-* katmanları açık; altlığa dokunulmaz": "Solo se activan las capas E-* de corrientes débiles (datos, TV, CCTV, alarma de incendios, audio…); el fondo no se modifica",
   "Aydınlatma": "Alumbrado",
