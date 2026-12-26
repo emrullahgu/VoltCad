@@ -20,6 +20,7 @@ import { uncheckedOf } from '../light/outdoor.js';
 import { runNotes } from '../light/runfp.js';
 import { hashStr } from '../light/scenes.js';
 import { ensureUid } from '../uid.js';
+import { replacedNote, resultKey, writeResults } from '../written.js';
 import { kararImi } from '../karar.js';
 import { linePath } from '../editor.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, tn, tc, tcOut } from '../i18n.js';
@@ -92,7 +93,7 @@ function sceneOf(doc, MF) {
  * Seçilen kapalı polyline'ların dış alan hesabı (diyalogsuz; testler ve diyalog kullanır).
  * @param {{doc}} ed @param {string[]} ids alan polyline kimlikleri @param {object} [over] parametre üzerine yazmaları
  *   (DEFAULTS anahtarları; write: true → çizime yaz + rapora kaydet, tek geri alma adımı)
- * @returns {{rows: {id, name, res, req}[], toM, nLum, MF, warnings, written?: number}}
+ * @returns {{rows: {id, name, res, req}[], toM, nLum, MF, warnings, written?: number, removed?: number}}
  */
 export function cmdOutdoor(ed, ids, over = {}) {
   const doc = ed.doc;
@@ -115,7 +116,7 @@ export function cmdOutdoor(ed, ids, over = {}) {
     return { id, e, name, res, req };
   });
   const out = { rows, toM, nLum: scene.length, MF, warnings };
-  if (P.write) out.written = writeOutdoor(doc, rows, toM, P, MF, scene.length);
+  if (P.write) Object.assign(out, writeOutdoor(doc, rows, toM, P, MF, scene.length));
   return out;
 }
 
@@ -168,8 +169,10 @@ function runRecord(row, P, MF, nLum, toM) {
 function writeOutdoor(doc, rows, toM, P, MF, nLum) {
   const S = store();
   const th = (+P.textH > 0 ? +P.textH : 0.3) / toM;
-  const ents = [];
+  const groups = [];
   for (const row of rows) {
+    const ents = [];
+    groups.push({ keys: [resultKey('disalan', ensureUid(row.e))], ents });
     const r = row.res, st = r.stats;
     const [cx, cy] = centroidOf(row.e);
     const lines = [
@@ -190,17 +193,16 @@ function writeOutdoor(doc, rows, toM, P, MF, nLum) {
     }
   }
   ensureLayer(doc);
-  doc.addEntities(t('Dış alan: {v}', { v: rows.map((r) => r.name).join(', ') }), ents);
+  const { ids, removed } = writeResults(doc, t('Dış alan: {v}', { v: rows.map((r) => r.name).join(', ') }), groups);
   try { getHost()?.renderLayers?.(); } catch { /* yok say */ }
   const fpL = LC.sceneFp(sceneOf(doc, MF).scene, MF);
   for (const row of rows) {
-    ensureUid(row.e);
     const rec = runRecord(row, P, MF, nLum, toM);
     rec.fp = [fpL, areaFp(row.e, toM), rulesFp(rulesNow())].join('.');
     S.runs = S.runs.filter((x) => x.name !== rec.name).concat(rec);
   }
   save();
-  return ents.length;
+  return { written: ids.length, removed };
 }
 
 // ---------------------------------------------------------------- ISIKKIRLILIGI çekirdeği
@@ -270,7 +272,7 @@ function writeObtrusive(doc, out, P) {
   }
   if (ents.length) {
     ensureLayer(doc);
-    doc.addEntities(t('Işık kirliliği: {name}', { name: rec.name }), ents);
+    out.removed = writeResults(doc, t('Işık kirliliği: {name}', { name: rec.name }), [{ keys: [resultKey('isikkir', rec.name), resultKey('isikkir', out.lines)], ents }]).removed;
     try { getHost()?.renderLayers?.(); } catch { /* yok say */ }
   }
   S.obtr = S.obtr.filter((x) => x.name !== rec.name).concat(rec);
@@ -334,7 +336,7 @@ function openAreaDialog(ed, ids) {
     const write = () => {
       try {
         const r = cmdOutdoor(ed, ids, { write: true });
-        H.toast(tn('Dış alan: {n} alan, {written} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', r.rows.length, { written: r.written, LAYER }));
+        H.toast(tn('Dış alan: {n} alan, {written} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', r.rows.length, { written: r.written, LAYER }) + replacedNote(r.removed));
         P.name = '';
         save();
         resolve(r); close();
@@ -425,7 +427,7 @@ function openObtrusiveDialog(ed, lines) {
     const write = () => {
       try {
         const r = cmdObtrusive(ed, lines, { write: true });
-        H.toast(t('Işık kirliliği: {written} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', { written: r.written, LAYER }));
+        H.toast(t('Işık kirliliği: {written} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', { written: r.written, LAYER }) + replacedNote(r.removed));
         P.name = '';
         save();
         resolve(r); close();

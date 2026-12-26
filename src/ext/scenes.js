@@ -28,6 +28,8 @@ import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
+import { isLegend } from '../diagsym.js';
+import { resultKey, writeResults } from '../written.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, fmtNumOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
 import { isEmergencyOnly, dropEmergency } from '../light/emergonly.js';
@@ -88,6 +90,7 @@ export function lumKind(e, blocks) {
   if (cat) return cat === 'aydinlatma' ? 'leaf' : null;
   if (ARRAY_BLOCK_RE.test(e.name)) return 'container';
   if (/^VC_/i.test(e.name)) return null;
+  if (isLegend(e, blocks)) return null;
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 const leavesOf = (e, blocks, c0 = 0) => luminairesFromInserts([e], c0, { blocks, classify: (x) => lumKind(x, blocks) });
@@ -525,7 +528,7 @@ export function writeScene(doc, study, scene, { contours = false } = {}) {
   ];
   const ents = photometryEntities({ points: pts }, { layer: LAYER, textHeight: th, values: true, contours: cl, summary, summaryAt: [x0, y1 + th * 0.8] });
   if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffcc33');
-  doc.addEntities(t('Işık sahnesi: {name} / {name2}', { name: clean(study.name), name2: clean(scene.name) }), ents);
+  writeResults(doc, t('Işık sahnesi: {name} / {name2}', { name: clean(study.name), name2: clean(scene.name) }), [{ keys: [resultKey('sahne', study.id || study.name, scene.id || scene.name)], ents }]);
   return ents.length;
 }
 

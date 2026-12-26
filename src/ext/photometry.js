@@ -21,6 +21,8 @@ import { axisWarning } from '../light/axischeck.js';
 import { runSource, runFingerprint, runInstances, checkRun, runNotes } from '../light/runfp.js';
 import { dropEmergency, droppedNote } from '../light/emergonly.js';
 import { ensureUid } from '../uid.js';
+import { isLegend, legendNote } from '../diagsym.js';
+import { replacedNote, resultKey, writeResults } from '../written.js';
 import { todayIso, pctUi } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
@@ -210,6 +212,7 @@ function lumKind(e, blocks) {
   if (cat) return cat === 'aydinlatma' ? 'leaf' : null;
   if (ARRAY_BLOCK_RE.test(e.name)) return 'container';
   if (/^VC_/i.test(e.name)) return null;
+  if (isLegend(e, blocks)) return null;
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 const lumsOf = (ents, blocks, c0 = 0) => luminairesFromInserts(ents, c0, { blocks, classify: (e) => lumKind(e, blocks) });
@@ -255,7 +258,8 @@ registerAction('photometry', (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const items = [...ed.sel].map((id) => [id, ed.doc.items.get(id)?.e]).filter(([, e]) => e);
   const { ids, dropped } = dropEmergency(items.filter(([, e]) => lumKind(e, ed.doc.blocks)).map(([id]) => id), ed.doc);
-  if (dropped) app.message(droppedNote(dropped));
+  const leg = legendNote(ed.doc, ed.sel);
+  if (dropped || leg) app.message([dropped && droppedNote(dropped), leg].filter(Boolean).join(' '));
   const lums = lumsOf(ids.map((id) => ed.doc.items.get(id).e), ed.doc.blocks);
   if (!lums.length) { app.message(t('Seçimde armatür yok — aydınlatma sembollerini/bloklarını (isteğe bağlı olarak alanı veren kapalı polyline ile) seçip FOTOMETRİ yazın'), true); return; }
   // seçimde birden çok kapalı polyline varsa en büyük alanlısı hesap alanıdır
@@ -439,7 +443,8 @@ function openDialog() {
       const ents = photometryEntities(res, { layer: LAYER, textHeight: th, values: !!P.values, contours, summary, summaryAt: [x0, y1 + th * 0.8] });
       if (last.ua) { const m = rotate(last.ua); for (const e of ents) transformEntity(e, m); }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
-      doc.addEntities(`Fotometri: ${clean(P.name)}`, ents);
+      const alan = ringUid || ring.map((v) => +(v * toM).toFixed(4));
+      const { removed } = writeResults(doc, `Fotometri: ${clean(P.name)}`, [{ keys: [resultKey('foto', P.name), resultKey('foto', alan, P.measure || 'Eh', +P.wp)], ents }]);
       H.renderLayers();
       const single = last.used.length === 1 ? last.used[0] : null;
       const hU = Math.abs(last.zMax - last.zMin) < 1e-9 ? last.zMin - +P.wp : null;
@@ -455,7 +460,7 @@ function openDialog() {
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
       P.name = '';
       save();
-      H.toast(t('Fotometri: Eort {Eavg} lx, U0 {U0} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', { Eavg: fmtLux(res.Eavg), U0: fmt(res.U0, 2), n: ents.length, LAYER }));
+      H.toast(t('Fotometri: Eort {Eavg} lx, U0 {U0} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', { Eavg: fmtLux(res.Eavg), U0: fmt(res.U0, 2), n: ents.length, LAYER }) + replacedNote(removed));
       resolve(run); close();
     };
     f.append(h('h2', {}, t('Fotometrik hesap — 3B noktasal aydınlık düzeyi')), types, bm.box, g, out,

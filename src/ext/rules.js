@@ -223,9 +223,16 @@ export function evalOptions(H = getHost()) {
   return { disabledPacks: s.disabledPacks, disabledRules: s.disabledRules, ignored: ignoreStore(H), prev: R.findings };
 }
 /** Denetimi çalıştırır; sonuç R'ye yazılır */
+const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 export function runCheck({ quiet = false } = {}) {
   const H = getHost();
   if (!H) return R;
+  if (!drawingOpen()) { // başlangıç ekranı: bellekteki pano projesi önceki çizimindir, bulguları bu ekranda gösterilmez; çizim açılınca denetlenir
+    R.findings = []; R.counts = countFindings([]); R.errors = []; R.stats = null; R.ctx = null; R.at = null; R.empty = true;
+    R.everRun = R.stale = isLive();
+    updateBadge(); emit();
+    return R;
+  }
   R.running = true;
   try {
     const ctx = createContext({ doc: modelDoc(H), project: H.project?.() || null });

@@ -1060,7 +1060,8 @@ app.lightDialog = (ring) => {
       const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
       const text = [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P'), [cx, cy] = textSpot(ring, ...textBox(text, th)); // L biçimli odada da odanın içinde
       ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, text });
-      doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
+      const ids = doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
+      try { EXT.lightLabel?.(doc, ids.at(-1), ids.slice(0, -1), ring, { cmd: 'AYD', name: st.room || t('Oda') }); } catch (err) { console.warn('AYD', err); } // yazının dayandığı armatürler ve oda (staleLabels)
       renderLayers();
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));
       resolve(true); close();

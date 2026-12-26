@@ -4,6 +4,12 @@ Pano cetveli, boyutlandırma, kısa devre, kayıp, metraj, maliyet ve hesap rapo
 
 Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz besleme düşümü), `src/rules/panel-rows.js` ve `src/rules/panel-level.js` (denetimler), `src/electrical.js` (çizimden aktarım). Testler: `tests/senaryo-elektrik.test.js` (6 daireli konut ve küçük sanayi tesisi; beklenen değerler testin içindeki el bağıntılarıyla hesaplanır).
 
+## Komutlar
+
+| Komut | İş |
+|---|---|
+| `PANO`, `PANEL`, `TEKHAT` | Pano cetveli penceresini açar: devreler, besleme, ana şalter, denetim sonucu, tek hat şeması ve cetveli çizime yerleştirme |
+
 ## Tek fazlı yükler ve üst pano
 
 - Tali panonun faz payları üst panoya taşınır. Altı dairenin tümü L1'e bağlıysa ana şalter L1'de toplanan akımla seçilir.

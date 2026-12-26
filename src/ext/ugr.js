@@ -22,6 +22,8 @@ import { sayi } from '../karar.js';
 import { todayIso } from '../i18nout.js';
 import { runSource, runFingerprint, checkRun, runNotes } from '../light/runfp.js';
 import { ensureUid } from '../uid.js';
+import { isLegend, legendNote } from '../diagsym.js';
+import { replacedNote, resultKey, writeResults } from '../written.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'ugr';
@@ -73,6 +75,7 @@ function lumKind(e, blocks) {
   if (cat) return cat === 'aydinlatma' ? 'leaf' : null;
   if (ARRAY_BLOCK_RE.test(e.name)) return 'container';
   if (/^VC_/i.test(e.name)) return null;
+  if (isLegend(e, blocks)) return null;
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 const ringArea = (r) => { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += (r[j] + r[i]) * (r[j + 1] - r[i + 1]); return Math.abs(a) / 2; };
@@ -95,7 +98,8 @@ registerAction('ugrpoint', (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const items = [...ed.sel].map((id) => [id, ed.doc.items.get(id)?.e]).filter(([, e]) => e);
   const { ids, dropped } = dropEmergency(items.filter(([, e]) => lumKind(e, ed.doc.blocks)).map(([id]) => id), ed.doc);
-  if (dropped) app.message(droppedNote(dropped));
+  const leg = legendNote(ed.doc, ed.sel);
+  if (dropped || leg) app.message([dropped && droppedNote(dropped), leg].filter(Boolean).join(' '));
   if (!ids.length) { app.message(t('Seçimde armatür yok — aydınlatma sembollerini/bloklarını (isteğe bağlı olarak odayı veren kapalı polyline ile) seçip UGRNOKTA yazın'), true); return; }
   const [ring, ringUid] = items.filter(([, e]) => isClosedPoly(e)).map(([, e]) => [ringOf(e), ensureUid(e)]).sort((a, b) => ringArea(b[0]) - ringArea(a[0]))[0] || [null, null];
   pending = { ids, ring, ringUid, eyes: [] };
@@ -233,15 +237,17 @@ function openPointDialog() {
       if (!last && !calc()) return;
       const doc = H.doc, toM = last.toM;
       const th = (+P.textH > 0 ? +P.textH : 0.15) / toM;
-      const ents = [];
+      const groups = [], ad = resultKey('ugr', P.name || autoName);
       for (const E of last.eyes) {
+        const ents = [];
+        groups.push({ keys: [ad, resultKey('ugr', +(E.x * toM).toFixed(3), +(E.y * toM).toFixed(3), +P.eyeH)], ents });
         const a = (E.max.az * Math.PI) / 180;
         ents.push({ type: 'CIRCLE', layer: LAYER, colorIndex: 256, center: { x: E.x, y: E.y, z: 0 }, radius: th * 0.6 });
         ents.push({ type: 'LINE', layer: LAYER, colorIndex: 256, startPoint: { x: E.x, y: E.y, z: 0 }, endPoint: { x: E.x + Math.cos(a) * th * 3, y: E.y + Math.sin(a) * th * 3, z: 0 } });
         ents.push({ type: 'TEXT', layer: LAYER, colorIndex: 256, text: `UGR ${fmtUgr(E.max.UGR)}`, startPoint: { x: E.x + th, y: E.y - th * 1.6, z: 0 }, endPoint: { x: E.x + th, y: E.y - th * 1.6, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' });
       }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
-      doc.addEntities(t('UGR noktası: {name}', { name: P.name || autoName }), ents);
+      const { ids: yeni, removed } = writeResults(doc, t('UGR noktası: {name}', { name: P.name || autoName }), groups);
       H.renderLayers();
       const run = {
         name: P.name || autoName, date: todayIso(), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
@@ -254,7 +260,7 @@ function openPointDialog() {
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
       P.name = '';
       save();
-      H.toast(tn('UGR: en büyük {v} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', ents.length, { v: fmtUgr(Math.max(...last.eyes.map((E) => E.max.UGR))), LAYER }));
+      H.toast(tn('UGR: en büyük {v} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', yeni.length, { v: fmtUgr(Math.max(...last.eyes.map((E) => E.max.UGR))), LAYER }) + replacedNote(removed));
       pending = null;
       resolve(run); close();
     };

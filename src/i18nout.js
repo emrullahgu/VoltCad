@@ -138,14 +138,18 @@ export const todayIso = (d = new Date()) => `${String(d.getFullYear()).padStart(
  * Tarih → belge dilinde yazılı tarih (tr: 01.05.2026, en: May 1, 2026). Girdi ISO ("2026-05-01") ya da projede saklanan
  * noktalı gün.ay.yıl ("01.05.2026", tek anlamlı); başka her metin olduğu gibi kalır.
  */
-export function dateOut(iso) {
+export function dateOut(iso, lang = getOutLang()) {
   const s = String(iso ?? '').trim(), dm = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s);
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dm ? `${dm[3]}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}` : s);
   if (!m) return String(iso ?? '');
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])), lang = getOutLang();
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   if (d.getUTCDate() !== +m[3] || d.getUTCMonth() !== +m[2] - 1) return s;
   return d.toLocaleDateString(numLocale(lang), lang === SOURCE_LANG ? { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' } : { timeZone: 'UTC', dateStyle: 'medium' }).replace(/[\u200e\u200f\u061c]/g, ''); // görünmez yön işareti PDF'te "?" basılmasın
 }
+/** Zaman damgası (toISOString, UTC) → belge dilinde yerel gün ve saat; okunamayan metin olduğu gibi kalır */
+export const dateTimeOut = (at) => { const d = new Date(at); return at && Number.isFinite(+d) ? `${dateOut(todayIso(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : String(at ?? ''); };
+/** Tarih → arayüz dilinde (pencereler) */
+export const dateUi = (iso) => dateOut(iso, getLang());
 /**
  * Kaynak dilde (Türkçe) SAKLANAN program adı → çıktı dili. Metraj / maliyet kalem ve kategori adları anahtar oldukları için
  * arayüz dili ne olursa olsun Türkçe saklanır ("Şalt", "Otomatik sigorta (MCB) C16 A 1P"); belgeye bu işlevle yazılır.

@@ -166,6 +166,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'motorStartProviders', 'motorDynProviders', 'harmFlowProviders', 'unbalProviders', 'pvYieldProviders',
   'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
   'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
+  'results', 'lightLabel', // hesap sonucunu çizime yazma (src/written.js) ve AYD özet yazısının kaynağı (lightauto.js): görüntüleyicide yazma yok
   // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
   'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings', 'templates',
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar

@@ -3,7 +3,7 @@
 // Tur kipsiz bir karttır: odağı almaz, çizimi engellemez, her adımda kapatılabilir ve bir kez kendiliğinden görünür.
 import { registerCommand, registerAction, registerInit, getHost } from '../ext-api.js';
 import { SAMPLES, buildSample } from '../samples/index.js';
-import { t, numLocale, getOutLang } from '../i18n.js';
+import { t, numLocale, getLang } from '../i18n.js';
 
 registerCommand(['ORNEK', 'ÖRNEK', 'SAMPLE', 'ORNEKCIZIM'], 'sample');
 registerAction('sample', () => { openSamples(); });
@@ -21,7 +21,7 @@ export async function openSample(id) {
   loading = true;
   try {
     const now = new Date();
-    const { name, native } = await buildSample(id, { date: now.toLocaleDateString(numLocale(getOutLang())), iso: now.toISOString().slice(0, 10) });
+    const { name, native } = await buildSample(id, { lang: getLang(), date: now.toLocaleDateString(numLocale(getLang())), iso: now.toISOString().slice(0, 10) });
     await H.openVcad(name, new TextEncoder().encode(JSON.stringify(native)).buffer, null);
     return true;
   } catch (err) {

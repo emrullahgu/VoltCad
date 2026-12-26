@@ -9,6 +9,7 @@ import { howtos } from '../help/howto.js';
 import { isTransparentName } from '../cmdline/transparent.js';
 import { openHelpSearch } from './agent-help.js';
 import { acadNotes, acadPage } from '../help/acad.js';
+import { createDialogs } from '../ui/dialogs.js';
 import { t } from '../i18n.js';
 
 registerCommand(['HELP', 'YARDIM', '?'], 'help');
@@ -26,10 +27,20 @@ const basics = () => [
   ['Ctrl+S', t('DXF ya da .vcad dosyasını kendi üzerine yazar; yeni çizimde ve DWG\'den açılan çizimde dosya adını sorar')],
 ];
 
+/** Hesap penceresi açıkken F1: pencere ve yazılanlar durur, son komutun (pencereyi açan) sayfası üstte ayrı pencerede aranır */
+function helpOverDialog(H) {
+  if (document.getElementById('dlgHelp')?.open) return null;
+  const last = H.editor?.lastCommand, names = commandInfo(last, [COMMANDS, registry.commands])?.names || (last ? [String(last)] : null);
+  const dlg = document.getElementById('dlgHelp') || H.h('dialog', { id: 'dlgHelp', class: 'dlg' });
+  if (!dlg.isConnected) document.body.append(dlg);
+  return openHelpSearch(names, createDialogs(H.h, () => dlg).openDlg);
+}
+
 export function openHelp(tab = 'start') {
   const H = getHost();
   const active = commandInfo(H?.editor?.tool?.name || H?.editor?.pendingCommand, [COMMANDS, registry.commands]); // pencere komutu iptal etmez
-  if (!H || document.getElementById('dlg')?.open) return null;
+  if (!H) return null;
+  if (document.getElementById('dlg')?.open) return helpOverDialog(H);
   const { h } = H;
   return H.openDlg((f, _resolve, close) => {
     f.classList?.add('vc-help');
@@ -95,7 +106,7 @@ registerInit((H) => {
   if (typeof document === 'undefined') return;
   const s = document.createElement('style');
   s.textContent = `
-.vc-help { width: min(760px, calc(100vw - 40px)); }
+.dlg:has(> .vc-help) { width: min(800px, calc(100vw - 24px)); }
 .vc-help-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); margin: 6px 0 10px; }
 .vc-help-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 7px 12px; color: var(--muted); cursor: pointer; }
 .vc-help-tab.active { color: var(--fg); border-bottom-color: var(--accent); }

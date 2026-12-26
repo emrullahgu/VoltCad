@@ -59,6 +59,7 @@ export function stem(tok) {
 
 /** Komut adının dizindeki tam anahtarı ('!dist'): kök kesmesinden bağımsızdır, tokenize bu anahtarı üretmez */
 export const COMMAND_TOPIC = 8; // bölüm o komutu anlatıyorsa dizindeki sıklığı en az budur
+export const COMMAND_DEFINE = 100; // bölümün komut tablosu o komutu tanımlıyorsa sıklığı en az budur (anma ağırlıkları bunun altında kalır)
 export const commandKey = (name) => '!' + foldText(name);
 const COMMAND_QUERY = /^[\p{Lu}0-9_]{2,}$/u;
 
@@ -159,8 +160,8 @@ export function createHelpSearcher(idx) {
     const cmdList = COMMAND_QUERY.test(text) ? listOf(commandKey(text)) : null;
     const qterms = [...new Set([...tokenize(text), ...(cmdList ? [commandKey(text)] : [])])];
     if (!qterms.length) return [];
-    const named = new Map(); // bölüm → 3 komut listesinde anlatır, 2 anlatır, 1 yalnız anar
-    for (let i = 0; cmdList && i < cmdList.length; i += 2) named.set(cmdList[i], cmdList[i + 1] >= COMMAND_TOPIC ? (/komut/i.test(docs[cmdList[i]].section || '') ? 3 : 2) : 1);
+    const named = new Map(); // bölüm → 4 komut tablosunda tanımlar, 3 komut listesinde anlatır, 2 anlatır, 1 yalnız anar
+    for (let i = 0; cmdList && i < cmdList.length; i += 2) named.set(cmdList[i], cmdList[i + 1] >= COMMAND_DEFINE ? 4 : cmdList[i + 1] >= COMMAND_TOPIC ? (/komut/i.test(docs[cmdList[i]].section || '') ? 3 : 2) : 1);
     const score = new Float64Array(N);
     const hits = new Uint16Array(N);
     let known = 0;

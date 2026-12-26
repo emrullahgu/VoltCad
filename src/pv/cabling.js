@@ -12,7 +12,7 @@
 // her uçta düşey iniş payı (riser) ve yüzde pay (slack). Modül kabloları (lead) erişimi aşan ardışık modüller arasına ek
 // köprü kablosu konur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
 // Bu bir ön metrajdır: gerçek güzergâh, tava/kanal yeri ve kesit (2e-7 dccable) proje kararıdır.
-import { t, tOut, N_ } from '../i18n.js';
+import { t, tOut, N_, fmtNumOut } from '../i18n.js';
 
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 
@@ -194,7 +194,7 @@ export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat
   const rows = [];
   if (!layout?.ok) return rows;
   const r1 = (v) => +(+v).toFixed(1);
-  rows.push({ grp, item: moduleLabel, kind: 'module', qty: layout.totals.modules, unit: pcs, note: layout.totals.kWp != null ? `${r1(layout.totals.kWp)} kWp` : '' });
+  rows.push({ grp, item: moduleLabel, kind: 'module', qty: layout.totals.modules, unit: pcs, note: layout.totals.kWp != null ? `${fmtNumOut(layout.totals.kWp, 1)} kWp` : '' });
   for (const [k, v] of Object.entries(layout.totals.tableSizes || {}).sort((a, b) => b[0].localeCompare(a[0], 'tr', { numeric: true }))) rows.push({ grp, item: mount === 'inplane' ? tOut('Taşıyıcı masa {k} (sütun × şerit), çatı düzleminde', { k }) : tOut('Taşıyıcı masa {k} (sütun × şerit), eğimli sehpa', { k }), qty: v, unit: pcs });
   const S = structure || structureBoq(layout, mount);
   if (S.railLength) rows.push({ grp, item: tOut('Montaj rayı'), qty: r1(S.railLength), unit: 'm', note: tOut('{n} parça hat', { n: S.rails }) });

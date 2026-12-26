@@ -18,7 +18,7 @@ import { lightSrc, lightStale } from './photometry.js';
 import { insXY } from '../ocs.js';
 import { flatToWorld } from '../geometry.js';
 import {
-  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerReportSource, getHost, extData, getRooms,
+  registry, registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerReportSource, getHost, extData, getRooms,
 } from '../ext-api.js';
 import * as EMX from './emergency.js';
 import { reportContext, state as reportsState } from './reports.js';
@@ -40,6 +40,8 @@ import { ensureSymbolBlock } from '../symbols.js';
 import { bulgePts } from '../geometry.js';
 import { validUid } from '../uid.js';
 import { pozitif, sayi } from '../karar.js';
+import { isEmergencyOnly } from '../light/emergonly.js';
+import { hashStr } from '../light/scenes.js';
 
 export const KEY = 'lightauto';
 export const GEN_LAYER = 'E-AYDINLATMA';
@@ -109,21 +111,45 @@ export function loadNative(doc, data) {
   for (const [u, x] of Object.entries(data?.labels || {})) if (validUid(u) && Array.isArray(x?.src?.u) && x.src.fp) s.labels[u] = x;
 }
 const roomKey = (r) => [r.H, r.wp, r.susp || 0].map((v) => +(+v).toFixed(4)).join('/');
-/** ARMYERLES özet yazılarından çizimin şimdiki armatürlerine / odasına uymayanlar: [{uid, name, why}] */
+/**
+ * Yazının dayandığı armatürlerin yeri ve sembolü, bir de odadaki armatür kümesi: fotometri dosyası olmayan projede lightSrc'nin
+ * ışık parmak izi boştur, taşınan armatür yalnız buradan anlaşılır.
+ */
+function lumGeo(doc, src) {
+  const U = new Set(src.u), ents = modelEnts(doc).map(([, e]) => e), toM = toMOf(), r = (v) => +(+v * toM).toFixed(4);
+  const room = src.r ? ents.find((e) => e.uid === src.r && isClosedPoly(e)) : null, ring = room ? ringOf(room, toM) : src.g || null;
+  const list = ents.filter((e) => e.type === 'INSERT' && (U.has(e.uid) || (ring && symbolInfo(e.name)?.cat === 'aydinlatma' && !isEmergencyOnly(e) && insideRingFlat(insXY(e)[0] * toM, insXY(e)[1] * toM, ring))));
+  return hashStr(JSON.stringify(list.map((e) => [e.name, ...insXY(e).map(r)].join()).sort()));
+}
+/** Oda içine tıklanarak bulunan halka çizimdeki bir kapalı çizginin kendisiyse onun kimliği: köşeleri aynı (başlangıç ve yön farklı olabilir) */
+function ringOwner(doc, ring) {
+  const key = (r) => { const p = new Set(); for (let i = 0; i + 1 < r.length; i += 2) p.add(`${(+r[i]).toFixed(3)},${(+r[i + 1]).toFixed(3)}`); return [...p].sort().join(' '); }, want = key(ring);
+  return modelEnts(doc).find(([, e]) => isClosedPoly(e) && e.uid && key(ringOf(e, 1)) === want)?.[1].uid || null;
+}
+/** AYD (lümen yöntemi, src/main.js) özet yazısının kaynağını saklar; ring: çizim biriminde oda halkası, ring.uid: oda çizim nesnesiyse */
+export function recordLabel(doc, textId, lumIds, ring, { cmd, name = '' } = {}) {
+  const e = doc.items.get(textId)?.e, src = e && lightSrc(extData('photometry', {}).params || {}, lumIds, [...ring], ring.uid || ringOwner(doc, ring), doc);
+  if (!src) return false;
+  docState(doc).labels[e.uid] = { cmd, src, geo: lumGeo(doc, src), room: null, name };
+  return true;
+}
+registry.lightLabel = recordLabel;
+/** ARMYERLES ve AYD özet yazılarından çizimin şimdiki armatürlerine / odasına uymayanlar: [{uid, name, why}] */
 export function staleLabels(doc) {
   const labels = docState(doc).labels || {}, out = [];
   if (!Object.keys(labels).length) return out;
   let rooms = null;
   for (const [, e] of modelEnts(doc)) {
     const x = labels[e.uid];
-    if (!x || e[FLAG] !== 'g' || e.type !== 'MTEXT') continue;
+    if (!x || (e[FLAG] !== 'g' && !x.cmd) || e.type !== 'MTEXT') continue;
     let why = lightStale(x.src, doc, t);
+    if (!why && x.geo && x.geo !== lumGeo(doc, x.src)) why = t('armatürler değişti');
     if (!why && x.room) {
       if (!rooms) { try { rooms = getRooms({ doc }); } catch { rooms = []; } }
       const r = rooms.find((q) => String(q.id) === x.src.r);
       if (r && roomKey(r) !== x.room) why = t('oda yüksekliği ya da çalışma düzlemi değişti');
     }
-    if (why) out.push({ uid: e.uid, name: x.name || '', why });
+    if (why) out.push({ ...(x.cmd ? { cmd: x.cmd } : {}), uid: e.uid, name: x.name || '', why });
   }
   return out;
 }

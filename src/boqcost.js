@@ -223,8 +223,11 @@ function hasPart(t, p) {
   return false;
 }
 
-/** Kalem ↔ poz benzerliği (0–1). Eşleşme kuralı varsa yalnız o belirler; yoksa sayısal sözcükler zorunlu + Jaccard. */
+const plainText = (s) => String(s ?? '').normalize('NFC').replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr-TR');
+const sameText = (a, b) => !!plainText(a) && plainText(a) === plainText(b);
+/** Kalem ↔ poz benzerliği (0–1; birebir ad 2). Eşleşme kuralı varsa yalnız o belirler; yoksa sayısal sözcükler zorunlu + Jaccard. */
 export function matchScore(row, item) {
+  if (sameText(row.item, item.desc) && matchRule(item.match, `${row.item}`) !== false && unitFactor(row.unit, item.unit).ok) return 2; // birebir ad her benzerlikten ve kuraldan önce: "(+)" ile "(−)" sözcük karşılaştırmasında aynıdır
   // kural yalnız kalem adında aranır (kategori metni katılmaz: "Kanal / boru" kategorisi /boru/ kuralını her kanala eşlerdi)
   const rule = matchRule(item.match, `${row.item}`);
   if (rule != null) return rule ? 1 + Math.min(0.5, String(item.match).length / 200) : 0;

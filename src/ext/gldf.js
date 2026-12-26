@@ -17,6 +17,7 @@ import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tc, numLocale } from '../i18n.js';
 import { sayi } from '../karar.js';
+import { isLegend } from '../diagsym.js';
 
 const KEY = 'gldf';
 /** Projede saklanan geometri verisinin toplam sınırı (karakter; .vcad ve tarayıcı yerel deposu birlikte düşünülür) */
@@ -131,6 +132,7 @@ function classifyFor(doc, S) {
   };
   return (e) => {
     if (e?.type !== 'INSERT' || !e.name || e.name.startsWith('*')) return null;
+    if (isLegend(e, doc.blocks)) return null;
     const cat = symbolInfo(e.name)?.cat;
     if (cat) return cat === 'aydinlatma' ? 'leaf' : null;
     if (ARRAY_BLOCK_RE.test(e.name)) return 'container';
