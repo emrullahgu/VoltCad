@@ -207,6 +207,7 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 | `PNL.CABLE` / `PNL.FEEDCABLE` | error | kablo adındaki kesit, PE, paralel sayısı, damar sayısı ya da malzeme hesaptakinden farklı | IEC 60364-5-52 523 |
 | `PNL.DUPNO` | error | aynı devre numarası panoda birden çok | IEC 60364-5-51 514.1 |
 | `PNL.VDUNB` | error | dengeli yükte uygun olan Σ%e, en yüklü fazda sınırı aşıyor | IEC 60364-5-52 525 |
+| `PNL.MED` | unchecked | tıbbi mekân devresi: 710 kuralları programda yok | IEC 60364-7-710 |
 | `PNL.LEN` | warning | hat boyu girilmedi: %e ve Zs denetlenmedi | IEC 60364-5-52 525 |
 | `PNL.NOMAIN` | error | talep akımı için uygun ana şalter anma akımı yok | IEC 60364-4-43 433.1 |
 | `PNL.FEEDUNK` | unchecked | kök panonun besleme kablosunda Iz′ bilinmiyor | IEC 60364-5-52 523 |

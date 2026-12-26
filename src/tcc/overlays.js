@@ -103,7 +103,7 @@ export function ikLines({ Ikmax = null, Ikmin = null, extra = [] } = {}) {
 /** Pano hesap sonucundan (panel.js computeProject → pano) Ik değerleri: maks = I"k3, min = I"k1min (faz-PE) */
 export function ikFromPanelResult(r) {
   if (!r) return { Ikmax: null, Ikmin: null };
-  const Ik3 = num(r.Ik3, 0) > 0 ? r.Ik3 * 1000 : num(r.sc?.Ik3, null);
+  const Ik3 = num(r.Ik3, 0) > 0 ? r.Ik3 * 1000 : r.IkUnk ? null : num(r.sc?.Ik3, null);
   // pano cetveliyle aynı akım: r.Ik = Ik3 ile U0/Ze'nin büyüğü
   return { Ikmax: Ik3 > 0 ? Math.max(Ik3, num(r.Ik, 0)) : num(r.Ik, null), Ikmin: num(r.Ik1min, null) > 0 ? r.Ik1min : null };
 }

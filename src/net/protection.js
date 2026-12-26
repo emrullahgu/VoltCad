@@ -248,8 +248,8 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
     }
     // TN-C
     if (S.sys === 'TN-C' && mr) add('PROT.TNC_RCD', 'error', t('{name}: TN-C bölümünde KAK kullanılamaz (PEN iletkeni ayrılmadan) — ana KAK {IdN} mA', { name: pn.name, IdN: mr.IdN }), PROT_CLAUSE.tnRcd, { panel: pn.name }, t('KAK\'tan önce PEN\'i N ve PE olarak ayırın (TN-C-S)'), 'main');
-    // IT: yalıtım izleme
-    if (S.sys === 'IT' && isRoot && !pn.imd) add('PROT.IT_IMD', 'error', t('{name}: IT sistemde yalıtım izleme cihazı (IMD) tanımlı değil', { name: pn.name }), PROT_CLAUSE.itImd, { panel: pn.name }, t('Pano alanında "Yalıtım izleme" işaretleyin / IMD ekleyin'));
+    // IT: yalıtım izleme — IT bölümünün başladığı panoda (kök ya da ayırma trafosuyla TN / TT panodan beslenen)
+    if (S.sys === 'IT' && (isRoot || sysOf(pn.parent).sys !== 'IT') && !pn.imd) add('PROT.IT_IMD', 'error', t('{name}: IT sistemde yalıtım izleme cihazı (IMD) tanımlı değil', { name: pn.name }), PROT_CLAUSE.itImd, { panel: pn.name }, t('Pano alanında "Yalıtım izleme" işaretleyin / IMD ekleyin'));
     // SPD
     const spd = spdOf(pn);
     if (isRoot) {

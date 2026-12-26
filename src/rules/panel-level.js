@@ -25,6 +25,7 @@ export const feedMissText = (miss, t) => ({
   feedBW: () => t('Kaynaktan Σ%e denetlenemedi: besleme bara kanalının X′ değeri girilmedi'),
   feedS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi'),
   feedLS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi'),
+  sep: () => t('Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok'),
   feedX: () => t('Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz'),
 }[miss] || (() => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu girilmedi')))();
 
@@ -179,6 +180,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);
     if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme denetlenemedi: {list}', { list: [...by].map(([k, nos]) => `${loopMissText(k, t)}${k === 'SRC' && res.altSrc ? ` [${res.altSrc.join(', ')}]` : ''}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
     if (icn.ok == null) add('PNL.ICNUNK', icnWhy(icn.why, t));
+    if (res.cumUnk === 'sep' && rows.some((r) => r.cumMiss)) add('PNL.SUMUNK', feedMissText('sep', t));
   }
   if (!root) return out;
   if (rows.length) {

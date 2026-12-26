@@ -122,6 +122,7 @@ export function shortCircuitCalc(project, input = {}) {
       if (up > 0 && +f.S > 0) {
         const ins = f.ins || insulationOf(f.cable);
         const th = thermal(up, input.t_s, +f.S, +f.n, f.mat, ins);
+        if (rp?.IkUnk && th.ok) th.ok = null; // üst baranın akımı yalnız alt sınır: dayanım kanıtlanmış değil
         extra.thermal = { Ik_upstream_kA: rd(up / 1000, 3), ...th };
         if (th.ok === false) warnings.push(t('{name}: besleme kablosu {S} mm² ısıl dayanımı yetersiz (en az {Smin} mm², t = {t} s)', { name: pn.name, S: +f.S, Smin: th.S_min_mm2, t: input.t_s }));
       }

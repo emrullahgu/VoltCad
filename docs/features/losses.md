@@ -105,6 +105,8 @@ birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li 
 
 ### Jeneratör (temel)
 
+"Panolardan doldur" listeyi bir kez yazar. Pano yükleri sonradan değişirse pencere ve rapor sonucun eski yüke ait olduğunu yazar.
+
 - Yük kVA: motorlarda Pel = Pmil/η, S = Pel/cosφ. Ssürekli = Σ S·kd / βmax.
 - Kalkış basamağı (en büyük motor, diğer yükler çalışırken son yol alır): Skalkış = S·(Ist/In)·kyöntem;
   kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, yumuşak yol verici 0,5, frekans çevirici 0,2 (üretici verisiyle değiştirin).

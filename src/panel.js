@@ -346,6 +346,8 @@ export function computeProject(list, src = null) {
   //  - kök panoda: kaynak/trafo tanımlıysa IEC 60909 faz-PE döngüsü (Dyn, Z(0)T = Z(1)T) + besleme kablosu döngüsü
   const zeMemo = new Map();
   const sysOf = earthingResolver({ list }, panelNet()), alts = altSourceMap(list, panelNet());
+  // IT bölümü TN / TT panodan ancak ayırma trafosuyla beslenir: Ze ve Σ%e bu trafonun üzerinden türetilemez
+  const sepOf = (pn) => { const par = pn.parent && byName.get(pn.parent); return !!par && (sysOf(pn.name).sys === 'IT') !== (sysOf(par.name).sys === 'IT'); };
   const srcLoop = scMap?.source?.loop || null;
   const netSc = panelScOf(list, src);
   const zeOf = (pn, depth = 0) => {
@@ -355,7 +357,7 @@ export function computeProject(list, src = null) {
     const typed = from ? posOf(pn.Ze) : null; // 0 ya da eksi döngü empedansı olamaz: denetim yapılmaz, sessizce türetilmez
     if (!from || typed != null) {
       const par = pn.parent && byName.get(pn.parent);
-      const up = par && depth < 50 ? zeOf(par, depth + 1) : null, zp = up?.net ?? up?.z ?? null;
+      const up = par && depth < 50 && !sepOf(pn) ? zeOf(par, depth + 1) : null, zp = up?.net ?? up?.z ?? null;
       if (zp != null) metal = !!up.metal;
       const f = pn.feeder || {};
       const bwLoop = feederBuswayZ(f, { loop: true }); // d3b/busbar-fix: bara kanalı beslemesi faz-PE döngüsü
@@ -429,7 +431,7 @@ export function computeProject(list, src = null) {
     r.cumFeedMax = Math.max(r.cumFeed, ...Object.values(r.cumPh));
     // besleme boyu ya da yükü eksikse Σ%e yalnız alt sınırdır: aşıyorsa kesin uygunsuz, aşmıyorsa denetlenemedi
     const upUnk = par ? memo.get(par.name)?.cumUnk : null;
-    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : feedDropMiss(pn));
+    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : feedDropMiss(pn)) || (sepOf(pn) ? 'sep' : null);
     for (const row of r.rows) {
       const pct = row.pct ?? 0, sum = r.cumFeed + pct;
       const max = Math.max(sum, (r.cumPh[row.phase] ?? r.cumFeedMax) + pct); // faz dengesizliğiyle

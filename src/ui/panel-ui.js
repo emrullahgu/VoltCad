@@ -12,7 +12,8 @@ import { cableLabels, labelDrift, labelUpdates, labelText, labelTitle, labelFix,
 import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
-import { renamePanel, deletePanel } from '../panelkeys.js';
+import { renamePanel, deletePanel, dropCircuitData } from '../panelkeys.js';
+import { MED_GROUPS } from '../medical.js';
 import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainCbText, iiAssumedText, zeMismatchText, icnDevText, ownDevText, recordNote, ownLoopText } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { CMIN } from '../ampacity.js';
@@ -214,7 +215,7 @@ export function panelDialog({ focusPick = false } = {}) {
           h('td', { style: 'white-space:nowrap' }, h('input', { type: 'checkbox', checked: !!c.rcd, onchange: (e) => { c.rcd = e.target.checked; if (c.rcd) { c.rcdIdn = +c.rcdIdn || 30; c.rcdType = c.rcdType || 'A'; } rows(); } }), idnSel, typSel),
           h('td', {}, mSel), h('td', {}, h('input', { type: 'number', step: 'any', value: c.Iz ? String(c.Iz) : '', placeholder: t('tablo'), title: t("Düzeltilmiş Iz' (A) — üretici tablosu, Al iletken veya 60 °C kauçuk (H05RN/H07RN) kablo için zorunlu. Boş: IEC tablosu"), style: 'width:54px', oninput: (e) => { c.Iz = e.target.value === '' ? '' : +e.target.value; refresh(); } })), Icell, eCell, cumCell, zCell, lCell, sCell,
           h('td', { style: 'white-space:nowrap' }, h('button', { class: 'btn small', type: 'button', title: t('Çizimden kablo güzergâhını seç: uzunluk L alanına yazılır, güzergâha etiket eklenir'), onclick: () => { resolve(null); close(); C.pickRoute(i); } }, '⌖'),
-            h('button', { class: 'btn small danger', type: 'button', title: t('Sil'), onclick: () => { pn.circuits.splice(i, 1); rows(); } }, '×'))));
+            h('button', { class: 'btn small danger', type: 'button', title: t('Sil'), onclick: () => { pn.circuits.splice(i, 1); const D = H().modelDoc, a = D?.net ?? null, b = dropCircuitData(C.project, pn, c.no, a, D); if (b !== a) { D.net = b; D.commit(t('Ağ modeli'), [], { undo: () => { D.net = a; }, redo: () => { D.net = b; } }); } rows(); } }, '×'))));
       });
     }
     function rowsAgain() { rows(); }
@@ -344,6 +345,8 @@ export function panelDialog({ focusPick = false } = {}) {
       } }, t('Panoyu sil')),
       h('button', { class: 'btn small', type: 'button', title: t('Şebeke ve trafo verileri — IEC 60909 kısa devre zinciri'), onclick: () => { resolve(null); close(); setTimeout(sourceDialog, 0); } }, t('Kaynak / trafo (IEC 60909)')),
       h('label', {}, t('Üst pano'), parentSel),
+      h('label', { title: t('IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere "uygun" yazılmaz. Otomatik: pano adı ve devre açıklamasından') }, t('Tıbbi mekân'),
+        (() => { const sl = h('select', { style: 'width:110px', onchange: (e) => { if (e.target.value) pn.med = e.target.value; else delete pn.med; refresh(); } }); for (const [v, l] of [['', t('oto')], ['no', t('tıbbi değil')], ...MED_GROUPS.map((g) => [g, t('grup {n}', { n: g })])]) sl.append(h('option', { value: v, selected: String(pn.med ?? '') === v }, l)); return sl; })()),
       h('label', { title: t('Tesisin beslenme şekli (kök panoda belirlenir, tali panolar devralır): kaynaktan toplam Σ%e sınırını belirler — sayaçtan: aydınlatma/priz %1,5, motor/diğer %3; kendi trafosunun AG çıkışından: aydınlatma/priz %6,5, motor/diğer %8 (Elektrik İç Tesisleri Yönetmeliği; proje şartnamesiyle doğrulayın)') }, t('Besleme'),
         (() => { const sl = h('select', { style: 'width:150px', disabled: !!pn.parent, onchange: (e) => { pn.supply = e.target.value; refresh(); } }, h('option', { value: '', selected: !pn.supply }, t('— Σ kontrolü yok —'))); for (const [k, v] of Object.entries(SUPPLY)) sl.append(h('option', { value: k, selected: pn.supply === k }, v.label)); return sl; })()),
       h('label', { title: t('Kaynaktan son devreye toplam gerilim düşümü sınırı — girilirse tüm devre türleri için besleme şeklinden gelen sınırların yerine kullanılır. Boş: besleme şekline göre') }, t('Σ%e sınırı (elle)'), num(pn, 'limitTotal', 50, '0.1')));

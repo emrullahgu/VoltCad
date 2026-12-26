@@ -87,7 +87,7 @@ Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo
 | PROT.TNC_PEN | hata | TN-C'de PEN kesiti Cu < 10 / Al < 16 mm² (IEC 60364-5-54 543.4.1) |
 | PROT.TT_RA | hata / denetlenemedi | TT: RA·IΔn > 50 V (411.5.3); RA girilmemiş |
 | PROT.TT_NORCD | uyarı | TT'de devrede ve panoda KAK yok (411.5.4) |
-| PROT.IT_IMD | hata | IT kök panoda yalıtım izleme yok (411.6.3.1) |
+| PROT.IT_IMD | hata | IT bölümünün başladığı panoda (kök ya da TN / TT panodan beslenen) yalıtım izleme yok (411.6.3.1) |
 | PROT.SPD_MISSING | uyarı | Kaynak girişinde SPD yok (LPS varsa ya da "SPD zorunlu") (IEC 60364-4-44 443.4, doğrulanmalı) |
 | PROT.SPD_TYPE | hata | LPS var, kaynak girişinde Tip 1 / 1+2 değil (IEC 60364-5-53 534.4, doğrulanmalı) |
 | PROT.SPD_UP | hata / denetlenemedi | Up + ΔU(bağlantı) > Uw; ΔU ≈ 1 kV/m (kabul); Uw: IEC 60364-4-44 Tablo 443.2 (230/400 V: I 1,5, II 2,5, III 4, IV 6 kV) |
