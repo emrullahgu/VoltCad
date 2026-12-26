@@ -15,7 +15,7 @@
 //   boyutsal: LEN (DCLINEAR/DCALIGNED; çizgi ya da iki nokta), RAD, DIA, ANG (DCANGULAR, derece), DX (DCHORIZONTAL), DY (DCVERTICAL)
 // Boyutsal kısıtta isteğe bağlı c.name (d1, rad1, dia1, ang1 …) ve c.expr (formül, src/params.js) bulunur.
 import { gcsReady, solveSketch } from './gcs-adapter.js';
-import { polyReindexed, polyMap } from './polyremap.js';
+import { reindexed, polyMap } from './polyremap.js';
 import { t } from './i18n.js';
 
 export const CONSTRAINT_LABEL = {
@@ -160,7 +160,7 @@ function turnedAxis(c, o, was, now) {
  */
 export function remapConstraints(cons, changes, ents = null) {
   const maps = new Map();
-  for (const c of changes) if (c?.before && c.after && polyReindexed(c.before, c.after)) maps.set(c.id, c.after.type === 'LINE' ? SWAP : polyMap(c.before, c.after));
+  for (const [id, [b, a]] of reindexed(changes.filter((c) => c?.before && c.after).map((c) => ({ key: c.id, before: c.before, after: c.after })))) maps.set(id, a.type === 'LINE' ? SWAP : polyMap(b, a));
   const arcs = new Set(ents ? changes.filter((c) => c?.before && c.after?.type === 'ARC').map((c) => c.id) : []);
   if (arcs.size && mirroredArcs(cons, ents, arcs)) for (const id of arcs) maps.set(id, SWAP);
   const was = new Map(changes.filter((c) => c?.before && c.after).map((c) => [c.id, c.before])), now = ents || new Map(changes.filter((c) => c?.after).map((c) => [c.id, c.after]));

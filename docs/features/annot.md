@@ -54,8 +54,8 @@ Bağlama önceliği (aynı uzaklıkta): end → mid → cen → qua → nod → 
    - Açıda yay konumu köşenin yer değiştirmesiyle taşınır.
 3. **Bağlı nesne silindi** ya da nokta çözülemiyor (ör. polyline köşesi silindi, kesişim kalmadı): yuva **kopuk** işaretlenir, ölçü olduğu yerde kalır, değeri güncellenmez. Ekranda tanım noktasında **turuncu daire + çarpı**; MESAJLAR'da `OLCU.KOPUK` bulgusu (şiddet: uyarı, düzeltme komutu DIMREASSOCIATE).
 4. **Ölçü tek başına düzenlendi** (taşındı, tutamaçla tanım noktası değişti): konumu değişen yuvaların ilişkisi kalkar (AutoCAD gibi). Yalnız ölçü çizgisi / yazı konumu değişirse ilişki korunur. Aynı adımda ilişki kaydı açıkça değiştiyse (DIMREASSOCIATE) dokunulmaz.
-5. **Köşe sırası değişti** (polyline'da YUVARLA, PAH, köşe ekle / sil, ters çevir, KIRP; çizgide TERS ÇEVİR): başvuru ölçülen noktayı yerinden bulur ve yeni sırasına geçer (`src/polyremap.js`). Yuvarlatılan köşe artık polyline'da değilse yuva kopuk işaretlenir, ölçünün değeri değişmez.
-6. **BİRLEŞTİR**: silinen parçalara bağlı ölçü, aynı noktayı taşıyan yeni nesneye geçer.
+5. **Köşe sırası değişti** (polyline'da YUVARLA, PAH, köşe ekle / sil, ters çevir, KIRP; çizgide TERS ÇEVİR): başvuru ölçülen noktayı yerinden bulur ve yeni sırasına geçer (`src/polyremap.js`). Yuvarlatılan köşe artık polyline'da değilse yuva kopuk işaretlenir, ölçünün değeri değişmez. Kapalı polyline KIRP / KOPAR ile açılınca köşe sayısı aynı kalsa da böyledir. Aynı adımda başka nesne de yer değiştirdiyse (AYNALA, DÖNDÜR) kendi üzerine düşen çizgi ya da dikdörtgen ters çevrilmiş sayılmaz; köşeleri ötekilerle taşınır.
+6. **BİRLEŞTİR** (PEDIT Birleştir dâhil): silinen parçalara bağlı ölçü, aynı noktayı taşıyan nesneye geçer; paftadaki ölçü de.
 7. **Ölçü nesnesiyle birlikte döner ya da aynalanırsa** çeyrek ve yay ucu başvurusu ölçünün kendi noktasını izler (çeyrekler dünya eksenlerine göredir).
 
 Aynı yerde hem merkez hem orta nokta varsa merkez seçilir: delik ölçüsü eksen çizgisi uzatılınca kaymaz. Polyline'ın yay parçaları da merkez ve yarıçapıyla bağlanır.

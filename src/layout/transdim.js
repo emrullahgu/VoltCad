@@ -7,8 +7,8 @@
 // Ölçü MODEL uzunluğunu gösterir: _lfac 1/z ile çarpılır. Pencerenin ölçeği, yeri, dönüşü ya da model geometrisi değişince
 // noktalar ve katsayı yeniden hesaplanır. Bunlar TÜRETİLMİŞ değerdir: geri alma yığınına yazılmaz, her değişiklikten (geri al /
 // yinele dâhil) sonra yeniden kurulur; böylece iki belgenin yığınları birbirine bağlanmaz.
-import { TRANS, dimKind, findRefAt, resolveRef, recomputeDim, refOnPoly, remapRef } from '../dimassoc.js';
-import { isPoly, polyReindexed } from '../polyremap.js';
+import { TRANS, dimKind, findRefAt, resolveRef, recomputeDim, refOnPoly, remapRef, dimSlots, heirRef, sameEntities } from '../dimassoc.js';
+import { isPoly, reindexed } from '../polyremap.js';
 import { vpMap, vpValid, vpOff, inVp } from './vp.js';
 import { loadVpItems } from './vpitems.js';
 import { ensureUid } from '../uid.js';
@@ -72,10 +72,25 @@ export function syncTransDims(model, { kind, op } = {}) {
     if (has.length) todo.push([L._doc, has]);
   }
   if (!todo.length) return 0;
-  const by = pickUids(model, todo.flatMap(([, l]) => l.flatMap((it) => transRefs(it.e))));
-  // köşe sayısı aynı, sırası başka (ters çevir): değişikliğin önceki hâlinden
-  const turned = new Map(), flat = (o) => (o?.ops ? o.ops.flatMap(flat) : o?.changes || []);
-  for (const c of flat(op)) { const [b, a] = kind === 'undo' ? [c?.after, c?.before] : [c?.before, c?.after]; if (b && a && b.vertices?.length === a.vertices?.length && polyReindexed(b, a)) turned.set(a.uid, [b, a]); }
+  const refs = todo.flatMap(([, l]) => l.flatMap((it) => transRefs(it.e))), by = pickUids(model, refs);
+  // köşe sayısı aynı, sırası başka (ters çevir, kapalı polyline'ı kırp): değişikliğin önceki hâlinden. Birleşik adımda nesnenin ilk ve son hâli
+  const flat = (o) => (o?.ops ? o.ops.flatMap(flat) : o?.changes || []), net = new Map();
+  for (const c of flat(op)) if (c) { const o = net.get(c.id); if (o) o.after = c.after; else net.set(c.id, { before: c.before, after: c.after }); }
+  const step = [...net.values()].map((c) => (kind === 'undo' ? { before: c.after, after: c.before } : c)).filter((c) => c.before || c.after);
+  const turned = reindexed(sameEntities(step));
+  // silinen parçanın noktası aynı adımda eklenen / değişen nesnede sürüyorsa (BİRLEŞTİR; geri al / yinele) ölçü ona geçer
+  const gone = new Set(step.filter((c) => !c.after).map((c) => c.before.uid).filter((u) => u && !by.has(u)));
+  const heirs = refs.some((r) => gone.has(r.u)) ? step.filter((c) => c.after?.uid && c.after.type !== 'DIMENSION').map((c) => c.after) : [];
+  const pass = (e, vp) => {
+    const slots = dimSlots(e), m = heirs.length && vp && vpValid(vp) && vpMap(vp);
+    if (m) e._dassoc.r.forEach((r, i) => {
+      const p = r?.v && !r.u2 && gone.has(r.u) && e[slots[i]?.key], h = p && heirRef(heirs, r, m.toModel(p.x, p.y));
+      if (!h) return;
+      for (const [u, it] of pickUids(model, [h])) by.set(u, it);
+      if (!by.has(h.u)) return;
+      delete r.i; delete r.t; delete r.n; delete r.m; Object.assign(r, h);
+    });
+  };
   let n = 0;
   for (const [pd, list] of todo) {
     const live = new Set(pd.items.values());
@@ -87,9 +102,11 @@ export function syncTransDims(model, { kind, op } = {}) {
       const src = structuredClone(it.e), old = src._dassoc;
       for (const r of src._dassoc.r) if (r?.v) {
         delete r.k; // türetilmiş: nesne geri geldiyse bağ da gelir
-        const w = turned.get(r.u), q = w && remapRef(bare(r), ...w);
-        if (q) { delete r.i; delete r.t; Object.assign(r, q); }
+        const w = turned.get(r.u), q = w && (isPoly(w[1]) && r.n != null && r.n !== w[0].vertices.length ? null : remapRef(bare(r), ...w));
+        if (q) { delete r.i; delete r.t; Object.assign(r, q); if (isPoly(w[1])) r.n = w[1].vertices.length; }
+        else if (w && isPoly(w[1]) && r.m) r.n = -1; // köşe kalmadı: sıra numarası geçersiz, yalnız son yerinden (m) bulunur (geri al)
       }
+      pass(src, at.get(transRefs(src)[0].v));
       const r0 = transRefs(src)[0], reset = r0.f != null && (src._lfac || 1) !== r0.f;
       const vp = at.get(r0.v), res = recomputeDim(src, null, { resolve: (ref, _by, prev) => place(at.get(ref.v), ref, prev) });
       if (!res) continue;

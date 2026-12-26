@@ -14,7 +14,7 @@ import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply, planeCopy } from './ocs.j
 import { validUid } from './uid.js';
 import { replacedPairs } from './replaced.js';
 import { entityShapes, extIntersections } from './snaps.js';
-import { polyReindexed } from './polyremap.js';
+import { polyReindexed, reindexed } from './polyremap.js';
 import { t, tc } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -337,6 +337,12 @@ export function refOnPoly(ref, e, p, radius = 0) {
   const w = paramOf(e, p);
   return w && w.d <= T ? { ...head, s: 'nea', t: w.t } : null;
 }
+/** Silinen nesnedeki noktayı (aynı türden, yarıçapta aynı yarıçapla) taşıyan nesneye başvuru; yoksa null. ents: aynı adımda eklenen / değişen nesneler */
+export function heirRef(ents, ref, p, radius = 0) {
+  const T = pointTol(p);
+  for (const e of ents) for (const q of refPoints(e)) if (q.s === ref.s && dist([q.x, q.y], p) <= T && (!(radius > 0) || Math.abs(q.r - radius) <= 1e-6 * radius)) return { u: e.uid, s: q.s, ...(q.i ? { i: q.i } : {}) };
+  return null;
+}
 const stripD = (r) => { if (!r) return null; const { d, ...ref } = r; void d; return ref; };
 
 /**
@@ -459,6 +465,11 @@ export function consistentAssoc(doc, e, byUid = uidIndex(doc)) {
   return any;
 }
 
+/** Adımdan sonra da yaşayan nesnelerin önceki ve sonraki hâli (kırpılan nesne sil + ekledir, UID'si aynıdır): [{key: uid, before, after}] */
+export const sameEntities = (changes) => [
+  ...changes.filter((c) => c?.before && c.after).map((c) => ({ key: c.after.uid, before: c.before, after: c.after })),
+  ...replacedPairs(changes).map(({ del, add }) => ({ key: add.after.uid, before: del.before, after: add.after }))];
+
 // ============================================================ geri alma adımı kancası
 /**
  * commit() sonunda (registerTxHook.after): yeni ölçüleri bağlar, değişen/silinen geometriye bağlı ölçüleri yeniden
@@ -507,24 +518,19 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
     sources.set(add.after.uid, del.id);
   }
   const born = sources.size ? changes.filter((c) => c && c.before == null && c.after && !sources.has(c.after.uid)) : [];
-  // silinen nesnenin ölçülen noktası aynı adımda eklenen bir nesnede aynı yerdeyse (BİRLEŞTİR, yeniden kurulan nesne) ölçü ona geçer
+  // silinen nesnenin ölçülen noktası aynı adımda eklenen ya da değişen bir nesnede aynı yerdeyse (BİRLEŞTİR, PEDIT Birleştir, yeniden kurulan nesne) ölçü ona geçer
   const deleted = new Set([...touched].filter(([, del]) => del).map(([u]) => u));
   let fresh = null;
-  const heir = (ref, p, T, radius) => {
-    fresh ||= changes.filter((c) => c && c.before == null && c.after && c.after.type !== 'DIMENSION').flatMap((c) => refPoints(doc.items.get(c.id)?.e).map((q) => ({ ...q, u: doc.items.get(c.id).e.uid })));
-    const q = fresh.find((x) => x.s === ref.s && Math.abs(x.x - p[0]) <= T && Math.abs(x.y - p[1]) <= T && (!(radius > 0) || Math.abs(x.r - radius) <= 1e-6 * radius));
-    return q ? { u: q.u, s: q.s, ...(q.i ? { i: q.i } : {}) } : null;
-  };
+  const heir = (ref, p, radius) => heirRef(fresh ||= changes.filter((c) => c?.after && c.after.type !== 'DIMENSION').map((c) => doc.items.get(c.id)?.e).filter((e) => e && validUid(e.uid)), ref, p, radius);
   const was = new Map(); // köşe sırası değişen polyline'lar: uid → önceki hâli
-  for (const c of changes) if (c?.before && c.after && polyReindexed(c.before, c.after)) was.set(c.after.uid, c.before);
-  for (const { del, add } of replacedPairs(changes)) if (polyReindexed(del.before, add.after)) was.set(add.after.uid, del.before);
+  for (const [u, [b]] of reindexed(sameEntities(changes))) was.set(u, b);
   const moved = (ref, slot, e, ends) => (was.has(ref.u) ? remapRef(ref, was.get(ref.u), idx().get(ref.u)?.e, { radius: slot.obj ? e.radius : 0, ends }) || { ...ref, k: 1 } : ref);
   const rebind = (e) => {
     const slots = dimSlots(e), old = e._dassoc.r, r = old.map((ref, i) => {
       const p = ref && !ref.k && (sources.has(ref.u) || deleted.has(ref.u)) && xy(e[slots[i]?.key]);
       if (!p) return ref && !ref.k && slots[i] ? moved(ref, slots[i], e, false) : ref;
       const T = pointTol(p);
-      if (deleted.has(ref.u)) return heir(ref, p, T, slots[i].obj ? e.radius : 0) || ref;
+      if (deleted.has(ref.u)) return heir(ref, p, slots[i].obj ? e.radius : 0) || ref;
       const now = resolveRef(ref, idx(), p);
       if (now && dist(now.p, p) <= T) return ref;
       for (const c of born) {
