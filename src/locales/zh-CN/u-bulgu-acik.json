@@ -1,0 +1,29 @@
+{
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "注意：图例图层上未放入块且没有回路的符号也已计入：{list}。如属于符号表，请扣除。",
+  "katman\u0004Kilitli": "已锁定",
+  "ok ucu\u0004Kapalı": "闭合",
+  "şalter\u0004Kilitli": "已锁定",
+  "çizgi\u0004Eğri": "曲线",
+  "degrade\u0004Eğri": "曲线形",
+  "boyut\u0004Kilit": "固定",
+  "görünüş\u0004Gecerli": "当前",
+  "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
+    "one": "已按新符号更新系统表中 {n} 个回路的说明",
+    "other": "已按新符号更新系统表中 {n} 个回路的说明"
+  },
+  "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "图中的单线图、系统表或竖向干线图已过期",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "删除旧图，并从 PANO 窗口重新放置",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "图中的竖向干线图与配电箱项目不一致（名称、功率、电缆或主开关已更改）",
+  "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}：图中单线图和系统表所示的配电箱不在项目中（已删除或已改名）",
+  "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}：图中的单线图和系统表已过期；其中写明的结果不是当前系统表的结果",
+  "Yerleştirilmiş pano cetveli": "已放置的配电箱系统表",
+  "{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl": "{name} {Sr} kVA：S = {S} kVA，β = {beta}%，P0 = {P0} kW，Pk·β² = {Pload} kW；E = {E} kWh/年",
+  "{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi": "{name}：无法计算变压器损耗，AGMODELI 的电源中未输入 {list}",
+  "{name}: trafo yüklenmesi β = %{pct} > %100": "{name}：变压器负载率 β = {pct}% > 100%",
+  "Devre numarası: {list}": "回路编号：{list}",
+  "{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın": {
+    "one": "{n} 根导线的编号未能带到新图纸（回路图形已更改）— 请用 TELNUM 编号",
+    "other": "{n} 根导线的编号未能带到新图纸（回路图形已更改）— 请用 TELNUM 编号"
+  },
+  "Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.": "手动输入的 Iz′ 不随敷设方式改变：{list}。请输入新敷设方式的值或清空该字段。"
+}

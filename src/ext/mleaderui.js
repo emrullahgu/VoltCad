@@ -15,7 +15,7 @@ import { t, tc } from '../i18n.js';
 import { enterRuns } from '../ui/dialogs.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
-const LTYPES = [[1, tc('çizgi', 'Düz')], [2, t('Eğri')], [0, t('Yok')]];
+const LTYPES = [[1, tc('çizgi', 'Düz')], [2, tc('çizgi', 'Eğri')], [0, t('Yok')]];
 /** Renk seçenekleri: ByBlock, ByLayer, ilk dokuz ACI rengi ve geçerli değer */
 function colorOptions(cur) {
   const o = [[0, t('Bloktan')], [256, t('Katmandan')], ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, String(n)])];

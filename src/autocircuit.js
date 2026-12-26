@@ -11,7 +11,7 @@ import { labelDrift, labelUpdates } from './routelabel.js';
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap,
+  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap, typeSummary,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
 import { loopMissText } from './rules/panel-level.js';
@@ -475,6 +475,34 @@ export function commitWithPanels(H, doc, label, changes, names, mutate) {
   diffs = pns.map((p, i) => ({ ...panelDiff(before[i], p), pn: p })); // pn: pano sonradan yeniden adlandırılmış olabilir
   H.saveProject();
   return result;
+}
+
+/**
+ * Sembol türü değişen devrelerin kendiliğinden yazılmış açıklaması yenilenir (BLOCKREPLACE: cetvel ve rapor eski armatürü yazmasın).
+ * Kullanıcının yazdığı açıklamaya, P'ye ve öbür alanlara dokunulmaz. keys: 'PANO/DEVRE' kümesi.
+ * @returns {{n: number, replay: (dir: 'undo'|'redo') => void}} replay: çizim adımının geri al / yinele kancası
+ */
+export function refreshAutoDesc(H, doc, keys) {
+  const list = H.project?.()?.list || [], circuits = list.length && keys.size ? collectCircuits(doc).circuits : new Map(), diffs = [];
+  let n = 0;
+  for (const pn of list) {
+    const before = structuredClone(pn), n0 = n;
+    for (const r of pn.circuits || []) {
+      const k = circuitKey(pn.name, r.no), c = keys.has(k) && circuits.get(k);
+      if (!c || r._autoDesc == null) continue;
+      const s = typeSummary(c);
+      if (r.desc === r._autoDesc && r.desc !== s) { r.desc = s; n++; }
+      r._autoDesc = s;
+    }
+    if (n > n0) diffs.push({ ...panelDiff(before, pn), pn });
+  }
+  if (n) H.saveProject?.();
+  return { n, replay: (dir) => {
+    if (!diffs.length) return;
+    const now = H.project()?.list || [];
+    for (const d of diffs) { const p = now.find((x) => x === d.pn) || now.find((x) => x.name === d.name); if (p) applyPanelDiff(p, d, dir); }
+    H.saveProject?.();
+  } };
 }
 
 /** Pano cetvelini değiştirir (mutate(liste) → sonuç) ve programın yazdığı linye etiketlerini aynı geri alma adımında yeni kabloya getirir. @returns {{done, labels: {changes, skipped}}} */

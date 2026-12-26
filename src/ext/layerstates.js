@@ -389,7 +389,7 @@ function filterManager() {
           form = h('div', { class: 'vc-ls-sec' }, h('h3', {}, edit.orig ? t('Özellik filtresi: {orig}', { orig: edit.orig }) : t('Yeni özellik filtresi')), h('label', {}, t('Ad'), nm),
             h('div', { class: 'row' }, h('label', {}, t('Katman adı'), fName), h('label', {}, t('Renk'), fColor)),
             h('div', { class: 'row' }, h('label', {}, t('Çizgi tipi'), fLt), h('label', {}, t('Kalınlık'), fLw), h('label', {}, t('Saydamlık'), fTr)),
-            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, t('Kilitli'), fLk), h('label', {}, t('Çizdir'), fPl), h('label', {}, tc('katman', 'Kullanılan'), fUs)),
+            h('div', { class: 'row' }, h('label', {}, t('Açık'), fOn), h('label', {}, t('Donuk'), fFr), h('label', {}, tc('katman', 'Kilitli'), fLk), h('label', {}, t('Çizdir'), fPl), h('label', {}, tc('katman', 'Kullanılan'), fUs)),
             h('label', {}, t('Açıklama'), fDs),
             h('p', { class: 'muted vc-ls-note' }, t('Boş alanlar koşul değildir; dolu koşulların hepsi sağlanmalıdır (VE). Ad deseninde virgül VEYA, ~ DEĞİL anlamındadır.')));
         }

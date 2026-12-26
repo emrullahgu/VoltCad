@@ -1,0 +1,29 @@
+{
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "ACHTUNG: Symbole auf einem Legendenlayer, die in keinem Block liegen und keinen Stromkreis haben, wurden mitgezählt: {list}. Ziehen Sie sie ab, wenn sie zur Symbolliste gehören.",
+  "katman\u0004Kilitli": "Gesperrt",
+  "ok ucu\u0004Kapalı": "Geschlossen",
+  "şalter\u0004Kilitli": "Verriegelt",
+  "çizgi\u0004Eğri": "Gekrümmt",
+  "degrade\u0004Eğri": "Gekrümmt",
+  "boyut\u0004Kilit": "Fixieren",
+  "görünüş\u0004Gecerli": "Aktuell",
+  "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
+    "one": "Beschreibung von {n} Stromkreis in der Verteilerliste an das neue Symbol angepasst",
+    "other": "Beschreibungen von {n} Stromkreisen in der Verteilerliste an das neue Symbol angepasst"
+  },
+  "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "Übersichtsschaltplan, Verteilerliste oder Strangschema in der Zeichnung ist veraltet",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Alte Darstellung löschen und im PANO-Fenster neu platzieren",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "Das Strangschema in der Zeichnung stimmt nicht mit dem Verteilerprojekt überein (Name, Leistung, Kabel oder Hauptschalter geändert)",
+  "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: Der Verteiler des gezeichneten Übersichtsschaltplans und der Liste ist nicht im Projekt (gelöscht oder umbenannt)",
+  "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: Übersichtsschaltplan und Liste in der Zeichnung sind veraltet; das dort angegebene Ergebnis ist nicht das der aktuellen Verteilerliste",
+  "Yerleştirilmiş pano cetveli": "Platzierte Verteilerliste",
+  "{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl": "{name} {Sr} kVA: S = {S} kVA, β = {beta} %, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/Jahr",
+  "{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi": "{name}: Transformatorverluste nicht berechenbar, {list} bei der Quelle in AGMODELI nicht eingegeben",
+  "{name}: trafo yüklenmesi β = %{pct} > %100": "{name}: Transformatorauslastung β = {pct} % > 100 %",
+  "Devre numarası: {list}": "Stromkreisnummer: {list}",
+  "{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın": {
+    "one": "Die Nummer von {n} Leiter konnte nicht auf das neue Blatt übernommen werden (Darstellung des Stromkreises geändert) – mit TELNUM nummerieren",
+    "other": "Die Nummern von {n} Leitern konnten nicht auf das neue Blatt übernommen werden (Darstellung des Stromkreises geändert) – mit TELNUM nummerieren"
+  },
+  "Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.": "Der von Hand eingegebene Wert Iz′ ändert sich nicht mit der Verlegeart: {list}. Geben Sie den Wert für die neue Verlegeart ein oder leeren Sie das Feld."
+}

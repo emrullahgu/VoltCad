@@ -526,8 +526,8 @@ const GEO_LABEL = geoLabelsIn(t);
 // ---------------------------------------------------------------- katman / blok / pano
 
 const LAYER_FIELDS = ['color', 'off', 'frozen', 'locked', 'lt', 'lw', 'plot', 'transparency'];
-const layerLabelsIn = (t) => ({ color: t('Renk'), off: tc('ayar', 'Kapalı'), frozen: t('Dondurulmuş'), locked: t('Kilitli'), lt: t('Çizgi tipi'), lw: t('Çizgi kalınlığı'), plot: t('Çizdirilir'), transparency: t('Saydamlık') });
-const LAYER_LABEL = layerLabelsIn(t);
+const layerLabelsIn = (t, tc) => ({ color: t('Renk'), off: tc('ayar', 'Kapalı'), frozen: t('Dondurulmuş'), locked: tc('katman', 'Kilitli'), lt: t('Çizgi tipi'), lw: t('Çizgi kalınlığı'), plot: t('Çizdirilir'), transparency: t('Saydamlık') });
+const LAYER_LABEL = layerLabelsIn(t, tc);
 /** Katman tablosu farkı: [{name, kind, fields:[{key,label,from,to}]}] (from = B, to = A) */
 export function compareLayers(docA, docB) {
   const out = [];
@@ -715,7 +715,7 @@ export function fmtValue(v, max = 60, { out = false } = {}) {
  */
 export function fieldLabel(f, { out = false, layer = false } = {}) {
   if (!out) return f.label;
-  const L = layer ? layerLabelsIn(tOut) : f.group === 'prop' ? propLabelsIn(tOut) : geoLabelsIn(tOut);
+  const L = layer ? layerLabelsIn(tOut, tcOut) : f.group === 'prop' ? propLabelsIn(tOut) : geoLabelsIn(tOut);
   const k = !layer && f.group === 'prop' ? PROP_KEY_GROUP.get(f.key)?.key : f.key;
   return (k != null && L[k]) || f.label;
 }

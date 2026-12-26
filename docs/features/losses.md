@@ -68,6 +68,7 @@ değerler (kabul). Değerler pano ısıl hesabıyla aynı tablodan gelir.
 - S: kök panoların talep görünür güçleri toplamı (Pt/cosφ) × trafo eşzamanlılık katsayısı.
 - Verim: η(β) = β·Sr·cosφ / (β·Sr·cosφ + P0 + β²·Pk). En yüksek verim dη/dβ = 0'dan βopt = √(P0/Pk).
 - Boşta kayıp enerjisi trafo enerjili olduğu sürece (varsayılan T) oluşur: E0 = P0·Tenerji.
+- Ağ modelinde (AGMODELI) proje trafosundan başka trafo varsa ve akımlar yük akışından alınıyorsa, her trafonun kaybı yük akışındaki kendi yüküyle P0 + Pk·(S/Sr)² olarak hesaplanır, toplama ve CSV'ye ayrı satırla girer. Etiketinde Sr, P0 ya da Pk eksik olan trafonun kaybı hesaplanmaz; eksik alan ve toplamın dışında kaldığı yazılır.
 
 ### Yük faktörleri ve yıllık enerji
 

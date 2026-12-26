@@ -180,9 +180,11 @@ export function panelDialog({ focusPick = false } = {}) {
     const cableFromS = (c) => { c.cable = cableName(c); };
     /** Kablo (ya da yüklü damar sayısı) değişince silinen Iz′ söylenir (cabletext.js forgetCable) */
     const izKeep = (obj, fn) => { const iz = +obj.Iz; fn(); if (iz > 0 && !(+obj.Iz > 0)) toast(t('Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.', { iz: fmtNum(iz) }), true); };
+    /** Döşeme şekli değişti: elle girilen düzeltilmiş Iz′ eski döşemenindir; ürün değişmediği için silinmez, söylenir */
+    const izStays = (list) => { const l = list.filter((c) => +c.Iz > 0); if (l.length) toast(t('Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.', { list: l.map((c) => `${c.no} (${fmtNum(+c.Iz)} A)`).join(', ') }), true); };
     /** Kablo adı: yazarken yalnız metin; bitince kesit / PE / paralel sayısı / malzeme addan alınır */
     const cableIn = (obj, w, after) => { let old = obj.cable; return h('input', { value: obj.cable ?? '', style: `width:${w}px`, title: t('Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)'), onfocus: () => { old = obj.cable; }, oninput: (e) => { obj.cable = e.target.value; }, onchange: () => { izKeep(obj, () => applyCableText(obj, old)); old = obj.cable; refresh(); after(); } }); };
-    const cells = [], track = circuitTracker(() => C.project, pn); // devre no değişince / devre silinince numaraya bağlı ayarlar
+    const cells = [], track = circuitTracker(() => C.project, pn, () => H().modelDoc, () => C.save()); // devre no değişince / devre silinince numaraya bağlı ayarlar
     const keep = keepFocus(f, 'input,select'), rows = () => keep(() => { buildRows(); refresh(); }); // satırlar ve sonuçlar yenilenir, klavye odağı aynı alanda kalır
     function buildRows() {
       body.replaceChildren();
@@ -196,7 +198,7 @@ export function panelDialog({ focusPick = false } = {}) {
         for (const r of [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125]) inSel.append(h('option', { value: String(r), selected: +c.In === r }, String(r)));
         extra(inSel, c.In);
         const Icell = h('td', { class: 'n' }), eCell = h('td', { class: 'n' }), cumCell = h('td', { class: 'n' }), zCell = h('td', { class: 'n' }), lCell = h('td', { class: 'n' }), sCell = h('td', { class: 'n' });
-        const mSel = h('select', { style: 'width:52px', title: t('Döşeme şekli (boş: pano varsayılanı)'), onchange: (e) => { c.method = e.target.value; refresh(); } }, h('option', { value: '', selected: !c.method }, '—'));
+        const mSel = h('select', { style: 'width:52px', title: t('Döşeme şekli (boş: pano varsayılanı)'), onchange: (e) => { c.method = e.target.value; izStays([c]); refresh(); } }, h('option', { value: '', selected: !c.method }, '—'));
         const kSel = h('select', { style: 'width:86px', title: t('Devre türü: %e sınırını belirler; motorda P mil gücüdür (Pel = P/η). Boş: açıklamadan tahmin'), onchange: (e) => { c.kind = e.target.value; rows(); } }, h('option', { value: '', selected: !c.kind }, t('oto')));
         for (const [k, v] of Object.entries(KINDS)) kSel.append(h('option', { value: k, selected: c.kind === k }, v));
         const isMotor = kindOf(c) === 'motor';
@@ -378,7 +380,7 @@ export function panelDialog({ focusPick = false } = {}) {
         h('span', { class: 'row', style: 'gap:2px' }, ...['limitLight', 'limitSocket', 'limitMotor', 'limit'].map((k) => num(pn, k, 50, '0.1', VD_DEFAULTS[k])))),
       h('label', {}, t('Güzergâh payı %'), num(pn, 'routeExtra', 50)),
       h('label', { title: t('Çizimden alınan linye boylarına her devre için eklenecek düşey iniş/çıkış payı (m). Proje kabulüdür.') }, t('Düşey pay m'), num(pn, 'vertical', 50)),
-      h('label', { title: Object.entries(METHODS).map(([k, v]) => v).join('\n') }, t('Döşeme'), selc(pn, 'method', Object.keys(METHODS), 52, 'C')), h('label', { title: t('Hava sıcaklığı (A–F yöntemleri, B.52.14)') }, t('Ortam °C'), num(pn, 'ambient', 50)),
+      h('label', { title: Object.entries(METHODS).map(([k, v]) => v).join('\n') }, t('Döşeme'), (() => { const s = selc(pn, 'method', Object.keys(METHODS), 52, 'C'); s.addEventListener('change', () => izStays(pn.circuits.filter((c) => !c.method))); return s; })()), h('label', { title: t('Hava sıcaklığı (A–F yöntemleri, B.52.14)') }, t('Ortam °C'), num(pn, 'ambient', 50)),
       h('label', { title: t('Aynı güzergâhta yan yana / demet halindeki devre sayısı (IEC 60364-5-52 Tablo B.52.17)') }, t('Gruplama'), num(pn, 'group', 44, '1')),
       h('label', { title: Object.values(GROUP_MODES).join('\n') }, t('Düzen'), (() => { const sl = h('select', { style: 'width:150px', onchange: (e) => { pn.groupMode = e.target.value; refresh(); } }); for (const [k, v] of Object.entries(GROUP_MODES)) sl.append(h('option', { value: k, selected: (pn.groupMode || 'bunch') === k }, v)); return sl; })()),
       h('label', { title: t('D1/D2 (gömülü) için toprak sıcaklığı (B.52.15, referans 20 °C)') }, t('Toprak °C'), num(pn, 'groundTemp', 50)),

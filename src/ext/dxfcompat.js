@@ -4,6 +4,7 @@ import { t, tn } from '../i18n.js';
 import { registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerXdataField, getHost, registry, registerDocState } from '../ext-api.js';
 import { dxfWriters, dxfFinalize, restoreFromDxf, entityXdataItems, dynamicIndex, dxfFormOf, foreignAppNames, compatSummary, arcLenGeom, APPID } from '../dxfcompat.js';
 import { splineFields } from '../splinedata.js'; // Ü3.4
+import { PLACED_FLAG, parsePlaced } from '../panelmark.js';
 
 for (const fn of dxfWriters) registerDxfWriter(fn);
 registerDxfFinalizer(dxfFinalize);
@@ -11,6 +12,8 @@ registerDxfFinalizer(dxfFinalize);
 registerXdataField({ key: '_table', label: t('Tablo işareti'), get: (e) => (e._table === true && e.type === 'INSERT') || e.type === 'ACAD_TABLE' ? '1' : '', set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._table = true; } });
 // programın çizdiği tek hat şemasının sembolü (src/diagsym.js): yeniden açılan çizimde de malzeme sayılmaz
 registerXdataField({ key: '_sema', label: t('Tek hat şeması'), get: (e) => (e.type === 'INSERT' && e._sema ? '1' : ''), set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._sema = '1'; } });
+// yerleştirilen tek hat / kolon şemasının başlığı (src/panelmark.js): cetvel sonradan değişince bildirilir
+registerXdataField({ key: PLACED_FLAG, label: t('Yerleştirilmiş pano cetveli'), get: (e) => (e.type === 'TEXT' && parsePlaced(e[PLACED_FLAG]) ? e[PLACED_FLAG] : ''), set: (e, v) => { if (e.type === 'TEXT' && parsePlaced(v)) e[PLACED_FLAG] = v; } });
 for (const f of splineFields) registerXdataField({ ...f, label: t('Spline ağırlıkları') });
 
 let lastRestore = null;

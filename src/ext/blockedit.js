@@ -14,7 +14,8 @@ import { setColor } from '../props/common.js';
 import { commitBlocks, findBlockName, userBlocks, allocId } from '../block/core.js';
 import { planReplace, matchAttribs, editMatched, replaceText, setText, editableTags, fileBlockName, wholeAsBlock, nestedAt, applyProps, spacesWith } from '../block/refops.js';
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
-import { symbolInfo, ensureAttdefs, ATTR_TAGS } from '../electrical.js';
+import { symbolInfo, ensureAttdefs, ATTR_TAGS, getAttr, circuitKey } from '../electrical.js';
+import { refreshAutoDesc } from '../autocircuit.js';
 import { commitAcross } from '../multicommit.js';
 import { stageTables } from '../tabletx.js';
 import { noteErased } from '../oops.js';
@@ -92,8 +93,12 @@ registerMenuItem({ label: t('Dosyayı blok olarak ekle…'), kbd: 'INSERTFILE', 
 // ---------------------------------------------------------------- BLOCKREPLACE
 function applyReplace(ed, plan, label) {
   const md = modelOf(ed);
-  if (plan.blockChanges.length) commitBlocks(ed.doc, label, plan.blockChanges, plan.per.get(ed.doc) || [], { onRestore: () => setTimeout(() => refresh(ed), 0), model: md, linked: plan.per });
-  else commitAcross(ed.doc, plan.per, label);
+  const keys = new Set((plan.per.get(md) || []).map((c) => { const p = getAttr(c.before, 'PANO'), d = getAttr(c.before, 'DEVRE'); return p && d ? circuitKey(p, d) : ''; }).filter(Boolean));
+  let desc = null; // cetveldeki kendiliğinden yazılmış devre açıklaması aynı geri alma adımında yenilenir
+  if (plan.blockChanges.length) commitBlocks(ed.doc, label, plan.blockChanges, plan.per.get(ed.doc) || [], { onRestore: (dir) => { desc?.replay(dir); setTimeout(() => refresh(ed), 0); }, model: md, linked: plan.per });
+  else commitAcross(ed.doc, plan.per, label, { undo: () => desc?.replay('undo'), redo: () => desc?.replay('redo') });
+  desc = refreshAutoDesc(getHost(), md, keys);
+  if (desc.n) msg(ed, tn('{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi', desc.n));
   refresh(ed);
 }
 registerCommand(['BLOCKREPLACE', 'BLOKDEGISTIR', 'BLOKDEĞİŞTİR'], 'blockreplace');

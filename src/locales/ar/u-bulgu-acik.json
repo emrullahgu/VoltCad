@@ -1,0 +1,37 @@
+{
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "تنبيه: حُسبت أيضًا الرموز الموجودة على طبقة مفتاح الرموز وليست ضمن بلوك ولا دارة لها: {list}. اطرحها إن كانت جزءًا من قائمة الرموز.",
+  "katman\u0004Kilitli": "مقفلة",
+  "ok ucu\u0004Kapalı": "مغلق",
+  "şalter\u0004Kilitli": "مقفل",
+  "çizgi\u0004Eğri": "منحنٍ",
+  "degrade\u0004Eğri": "منحنٍ",
+  "boyut\u0004Kilit": "تثبيت",
+  "görünüş\u0004Gecerli": "الحالي",
+  "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
+    "zero": "لم يُحدَّث وصف أي دارة ({n}) في الجدول",
+    "one": "حُدّث وصف دارة واحدة ({n}) في الجدول وفق الرمز الجديد",
+    "two": "حُدّث وصف دارتين ({n}) في الجدول وفق الرمز الجديد",
+    "few": "حُدّث وصف {n} دارات في الجدول وفق الرمز الجديد",
+    "many": "حُدّث وصف {n} دارة في الجدول وفق الرمز الجديد",
+    "other": "حُدّث وصف {n} دارة في الجدول وفق الرمز الجديد"
+  },
+  "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "المخطط أحادي الخط أو الجدول أو المخطط الرأسي في الرسم قديم",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "احذف الرسم القديم وضعه من جديد من نافذة PANO",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "المخطط الرأسي في الرسم لا يطابق مشروع اللوحات (تغيّر الاسم أو القدرة أو الكابل أو القاطع الرئيسي)",
+  "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: لوحة المخطط أحادي الخط والجدول في الرسم غير موجودة في المشروع (حُذفت أو تغيّر اسمها)",
+  "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: المخطط أحادي الخط والجدول في الرسم قديمان؛ والنتيجة المكتوبة فيهما ليست نتيجة الجدول الحالي",
+  "Yerleştirilmiş pano cetveli": "جدول لوحة موضوع في الرسم",
+  "{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl": "{name} {Sr} kVA: S = {S} kVA، β = {beta}%، P0 = {P0} kW، Pk·β² = {Pload} kW؛ E = {E} kWh/سنة",
+  "{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi": "{name}: تعذّر حساب مفاقيد المحوّل، لم يُدخَل {list} للمصدر في AGMODELI",
+  "{name}: trafo yüklenmesi β = %{pct} > %100": "{name}: تحميل المحوّل β = {pct}% > 100%",
+  "Devre numarası: {list}": "رقم الدارة: {list}",
+  "{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın": {
+    "zero": "لم يتعذّر نقل رقم أي سلك ({n}) إلى الورقة الجديدة",
+    "one": "تعذّر نقل رقم سلك واحد ({n}) إلى الورقة الجديدة (تغيّر رسم الدارة) — رقّمه بالأمر TELNUM",
+    "two": "تعذّر نقل رقمي سلكين ({n}) إلى الورقة الجديدة (تغيّر رسم الدارة) — رقّمهما بالأمر TELNUM",
+    "few": "تعذّر نقل أرقام {n} أسلاك إلى الورقة الجديدة (تغيّر رسم الدارة) — رقّمها بالأمر TELNUM",
+    "many": "تعذّر نقل أرقام {n} سلكًا إلى الورقة الجديدة (تغيّر رسم الدارة) — رقّمها بالأمر TELNUM",
+    "other": "تعذّر نقل أرقام {n} سلك إلى الورقة الجديدة (تغيّر رسم الدارة) — رقّمها بالأمر TELNUM"
+  },
+  "Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.": "قيمة Iz′ المدخلة يدويًا لا تتغيّر مع طريقة التمديد: {list}. أدخل قيمة طريقة التمديد الجديدة أو أفرغ الحقل."
+}

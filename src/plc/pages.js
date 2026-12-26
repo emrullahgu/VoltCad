@@ -28,7 +28,8 @@ import { commitAcross } from '../multicommit.js';
 import { natural } from '../refdes.js';
 import { potDefEntity, ensurePotBlock } from '../schemnet.js';
 import { newUid } from '../uid.js';
-import { t, tOut } from '../i18n.js';
+import { carryWireNumbers } from '../wirecarry.js';
+import { t, tn, tOut } from '../i18n.js';
 
 export const PP_VERSION = 1;
 /** Sayfa düzeni (A3 yatay, mm) */
@@ -376,6 +377,8 @@ export function planPages(md, input = {}, opt = {}) {
     pd.reindex?.();
     pages.push({ pid, name, pageNo, L: Ly, pd, card: c.uid, cardLabel: cardLabel(m, c), from: part.from, to: part.to, channels: chans, station: part.station?.name || '' });
   }
+  const lostNo = carryWireNumbers(removed.map((p) => ({ pd: paperOf(md, p.L), group: p.card })), pages.map((p) => ({ pd: p.pd, group: p.card })), (e) => { const mk = parseMarker(e._plcpg); return mk ? mk.ch == null ? '' : `#${mk.ch}` : null; });
+  if (lostNo) warnings.push(tn('{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın', lostNo));
   return { settings, pages, removed, kept, skipped, warnings, state };
 }
 

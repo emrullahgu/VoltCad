@@ -1,0 +1,29 @@
+{
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "ATTENTION : les symboles d’un calque de légende qui ne sont pas dans un bloc et n’ont pas de circuit ont aussi été comptés : {list}. Déduisez-les s’ils font partie de la liste de symboles.",
+  "katman\u0004Kilitli": "Verrouillé",
+  "ok ucu\u0004Kapalı": "Fermée",
+  "şalter\u0004Kilitli": "Verrouillé",
+  "çizgi\u0004Eğri": "Courbe",
+  "degrade\u0004Eğri": "Courbe",
+  "boyut\u0004Kilit": "Figer",
+  "görünüş\u0004Gecerli": "Courante",
+  "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
+    "one": "Description de {n} circuit du tableau des départs mise à jour selon le nouveau symbole",
+    "other": "Descriptions de {n} circuits du tableau des départs mises à jour selon le nouveau symbole"
+  },
+  "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "Le schéma unifilaire, le tableau des départs ou le schéma de colonne montante du dessin est périmé",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Supprimez l’ancien dessin et placez-le de nouveau depuis la fenêtre PANO",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "Le schéma de colonne montante du dessin ne correspond pas au projet de tableaux (nom, puissance, câble ou disjoncteur général modifié)",
+  "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel} : le tableau du schéma unifilaire et du tableau des départs dessinés n’est pas dans le projet (supprimé ou renommé)",
+  "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel} : le schéma unifilaire et le tableau des départs du dessin sont périmés ; le résultat inscrit n’est pas celui du tableau actuel",
+  "Yerleştirilmiş pano cetveli": "Tableau des départs placé",
+  "{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl": "{name} {Sr} kVA : S = {S} kVA, β = {beta} %, P0 = {P0} kW, Pk·β² = {Pload} kW ; E = {E} kWh/an",
+  "{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi": "{name} : pertes du transformateur non calculables, {list} non saisi pour la source dans AGMODELI",
+  "{name}: trafo yüklenmesi β = %{pct} > %100": "{name} : taux de charge du transformateur β = {pct} % > 100 %",
+  "Devre numarası: {list}": "Numéro de circuit : {list}",
+  "{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın": {
+    "one": "Le numéro de {n} fil n’a pas pu être repris sur la nouvelle feuille (le dessin du circuit a changé) — numérotez-le avec TELNUM",
+    "other": "Les numéros de {n} fils n’ont pas pu être repris sur la nouvelle feuille (le dessin du circuit a changé) — numérotez-les avec TELNUM"
+  },
+  "Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.": "La valeur Iz′ saisie manuellement ne change pas avec le mode de pose : {list}. Saisissez la valeur du nouveau mode de pose ou videz le champ."
+}

@@ -60,7 +60,7 @@ Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>
 - **Sıralama:** başlığa tıkla (artan → azalan → kaldır), Shift+tıkla ikincil anahtar. Boşlar her iki yönde sonda; metin
   Türkçe doğal sıra (`Intl.Collator('tr', {numeric: true})`: `Devre 2 < Devre 10`, `ı < i`). Kararlı sıralama.
 - **Süzgeç satırı:** `metin` (içerir), `=metin` (eşit), `!metin` (içermez), `>5`, `>=5`, `<5`, `<=5`, `<>5`, `a*b` / `a?b`
-  (joker), `(boş)`, `(dolu)`; büyük/küçük harf duyarsız (Türkçe). Pencerede ayrıca tüm sütunlarda hızlı arama ve
+  (joker), `(boş)`, `(dolu)` (öbür arayüz dillerindeki karşılıkları da, ör. `(empty)`, `(leer)`); büyük/küçük harf duyarsız (Türkçe). Pencerede ayrıca tüm sütunlarda hızlı arama ve
   "Yalnız değişenler".
 - **Seçim:** tıkla, Shift+tıkla / sürükle (aralık), Ctrl+tıkla (ek aralık), satır numarası (satır seçimi), Ctrl+A.
   Durum çubuğu: satır sayısı, seçim boyutu, sayısal hücrelerin Σ / ortalama / en az / en çok, bekleyen değişiklik sayısı.

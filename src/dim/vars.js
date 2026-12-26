@@ -138,7 +138,7 @@ const T30 = Math.tan(Math.PI / 12), D30 = 0.5773502691896258;
 export const ARROWS = Object.freeze({
   '': { label: t('Kapalı dolu'), cut: 0, ents: [F(0, 0, -1, 1 / 6, -1, -1 / 6)] },
   _CLOSEDBLANK: { label: t('Kapalı boş'), cut: 1, ents: [L(0, 0, -1, 1 / 6, -1, -1 / 6, 0, 0)] },
-  _CLOSED: { label: t('Kapalı'), cut: 0, ents: [L(0, 0, -1, 1 / 6, -1, -1 / 6, 0, 0)] },
+  _CLOSED: { label: tc('ok ucu', 'Kapalı'), cut: 0, ents: [L(0, 0, -1, 1 / 6, -1, -1 / 6, 0, 0)] },
   _DOT: { label: t('Nokta'), cut: 0.5, ents: [D(0.5), L(-0.5, 0, -1, 0)] },
   _ARCHTICK: { label: t('Mimari çentik'), cut: 0, still: true, ents: [F(-0.553, -0.447, -0.447, -0.553, 0.553, 0.447, 0.447, 0.553)] },
   _OBLIQUE: { label: t('Eğik çizgi'), cut: 0, still: true, ents: [L(-0.5, -0.5, 0.5, 0.5)] },

@@ -40,6 +40,7 @@ import { newUid, validUid } from './uid.js';
 import { builtinMacros, feederMacro, BUS, BUS_NAMES } from './schemgen-macros.js';
 import { t, tn, tOut, fmtNum, fmtNumOut } from './i18n.js';
 import { leadNum } from './leadnum.js';
+import { carryWireNumbers } from './wirecarry.js';
 
 export const SG_VERSION = 1;
 /** Sayfa düzeni (A3 yatay, mm): ızgara dikdörtgeni, antet şeridi, bara yüksekliği, sütun payları */
@@ -593,6 +594,8 @@ export function planGeneration(md, input = {}, opt = {}) {
       pd.reindex?.();
     });
   }
+  const lostNo = carryWireNumbers(removed.map((p) => ({ pd: paperOf(md, p.L), group: p.group || '' })), pages.map((p) => ({ pd: p.pd, group: p.group || '' })), (e) => { const mk = parseMarker(e._sg); return mk ? mk.key || '' : null; });
+  if (lostNo) warnings.push(tn('{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın', lostNo));
   return { settings, rules, pages, removed, kept, skipped, warnings, items, state };
 }
 

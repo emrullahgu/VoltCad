@@ -12,6 +12,7 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 - Esc uzun döngüyü keser. `vl-catch-all-apply` ilk Esc'i yakalar; 5 saniye içinde üçüncü Esc (ya da `alert` ve DCL penceresinde üçüncü Vazgeç) hataları yutan döngüyü de durdurur.
 - Hata olunca yarım kalan `(command …)` önce iptal edilir, sonra `*error*` çağrılır. Tamamlanmamış `entmake` BLOCK / POLYLINE kaydı atılır.
 - `getvar "DATE"` yerel saattir ve tam sayı gece yarısında değişir.
+- `DIMSCALE`, `DIMTXT` ve `DIMASZ`: çizimde ölçü stili tablosu varsa `setvar` geçerli stilin geçersiz kılmasını yazar ve yeni ölçülere uygulanır; stildeki değer geri yazılınca geçersiz kılma kalkar. Yazı ya da ok boyu otomatikse `getvar` 2,5 döndürür, bunun geri yazılması boyu otomatik bırakır. Tablo yoksa değer yalnız oturumda saklanır.
 - `layerstate-getnames / -has / -save / -restore / -delete` katman durumlarını kullanır (maske bağımsız değişkeni yok sayılır, bütün özellikler kaydedilir).
 
 ## Sözlükler ve kalıcı veri

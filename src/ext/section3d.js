@@ -283,7 +283,7 @@ registerTool('flatshot', (ed) => {
   const cur = viewer && ed.app.in3D ? currentView() : null;
   const askInsert = () => ed.setPrompt(t('FLATSHOT — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)'));
   const tt = {
-    prompt: t('FLATSHOT — Görünüş [{v}On / Arka / Sol / Sag / Ust / Alt / Izo] <{v1}>', { v: cur ? `${t('Gecerli')} / ` : '', v1: cur ? t('Gecerli') : tc('görünüş', 'On') }),
+    prompt: t('FLATSHOT — Görünüş [{v}On / Arka / Sol / Sag / Ust / Alt / Izo] <{v1}>', { v: cur ? `${t('Gecerli')} / ` : '', v1: cur ? tc('görünüş', 'Gecerli') : tc('görünüş', 'On') }),
     onValue(s) {
       if (o.busy) return false;
       const u = up(s);

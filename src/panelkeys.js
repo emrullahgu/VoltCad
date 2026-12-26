@@ -144,10 +144,11 @@ function walk(o, id, fields, from, to, depth = 0) {
  * Devre numarası değişti ya da devre silindi: numarayla tutulan hesap ayarları (harmonik spektrum, motor kalkış verisi, elle kayıp, …) yeni
  * numaraya taşınır, silinen devreninki silinir. Yoksa ayar sahipsiz kalıp yük varsayılanla (doğrusal, daha az kayıplı) hesaplanır ya da
  * numarayı sonradan alan başka devreye geçer. map: eski no → yeni no | null (silindi); karşılıklı değişim (1 ↔ 2) desteklenir.
+ * net: ağ modeli (doc.net); şalter, hat tanımı ve faz bağlantısı kayıtları da taşınır. Dönüş: yeni ağ verisi (değişmediyse aynı nesne).
  */
-export function renumberCircuitData(project, panel, map) {
+export function renumberCircuitData(project, panel, map, net = null) {
   const M = new Map([...map].map(([a, b]) => [String(a), b == null ? null : String(b)]).filter(([a, b]) => a && a !== b));
-  if (!panel || !M.size) return;
+  if (!panel || !M.size) return net;
   const longer = (project?.list || []).map((p) => p.name).filter((n) => n !== panel && n.startsWith(panel + '/')); // "D1" ↔ "D1/2"
   const to = (s, head) => { const no = s.slice(head.length); return s.startsWith(head) && M.has(no) ? (M.get(no) == null ? null : head + M.get(no)) : s; };
   const id = (s) => {
@@ -171,13 +172,18 @@ export function renumberCircuitData(project, panel, map) {
   };
   for (const x of Object.values(project?.ext || {})) visit(x, id);
   for (const m of stores(project)) visit(own(m, panel), local);
+  if (!net) return net;
+  const N = structuredClone(net);
+  visit(N, id);
+  return JSON.stringify(N) === JSON.stringify(net) ? net : N;
 }
 
 /**
  * Pano penceresi için devre numarası izleyicisi: numaralar tekil ve dolu olduğu anda (yazarken "1" → "12" ara değerlerinde değil) ayarları taşır.
+ * Ağ modeli (doc().net) de değişiyorsa numaralar, ayarlar ve ağ tek geri alma adımıdır.
  * @returns {() => void} her düzenlemeden sonra çağrılır
  */
-export function circuitTracker(project, pn) {
+export function circuitTracker(project, pn, doc = () => null, save = () => {}) {
   const known = new Map((pn.circuits || []).map((c) => [c, String(c.no ?? '')]));
   return () => {
     const now = (pn.circuits || []).map((c) => String(c.no ?? ''));
@@ -187,8 +193,33 @@ export function circuitTracker(project, pn) {
     const kept = new Set(pn.circuits.filter((c) => known.get(c) === String(c.no)).map((c) => String(c.no)));
     for (const [c, no] of known) if (!pn.circuits.includes(c)) { if (!kept.has(no)) map.set(no, null); known.delete(c); }
     for (const c of pn.circuits) { const no = String(c.no), old = known.get(c); if (known.has(c) && old !== no && !kept.has(old) && map.get(old) == null) map.set(old, no); known.set(c, no); }
-    renumberCircuitData(project(), pn.name, map);
+    const D = doc(), net0 = D?.net ?? null, net1 = renumberCircuitData(project(), pn.name, map, net0), sem = renumberSchem(D, project(), pn.name, map);
+    if (net1 === net0 && !sem) return;
+    if (net1 !== net0) D.net = net1;
+    const moved = [...map].filter(([, b]) => b != null), name = pn.name;
+    if (!moved.length) return; // yalnız silinen devre: satırın kendisi geri alınamaz
+    const put = (next) => { // proje nesnesi arada kopyayla değişmiş olabilir: pano adıyla bulunur
+      const P = project(), p = P?.list?.find((x) => x.name === name), M = new Map(next ? moved : moved.map(([a, b]) => [b, a]));
+      const rows = (p?.circuits || []).filter((c) => M.has(String(c.no)));
+      for (const c of rows) c.no = M.get(String(c.no));
+      if (rows.length) renumberCircuitData(P, name, M);
+      if (net1 !== net0) D.net = next ? net1 : net0;
+      sem?.(next);
+      for (const c of pn.circuits) if (known.has(c)) known.set(c, String(c.no)); save();
+    };
+    D.commit?.(t('Devre numarası: {list}', { list: moved.map(([a, b]) => `${name}/${a} → ${b}`).join(', ') }), [], { undo: () => put(false), redo: () => put(true) });
   };
+}
+
+/** SEMAURET'te devreye seçilen yol verme türü (vcSchemgen.settings.overrides) numarayla birlikte taşınır. Dönüş: (yeni mi) => void, değişiklik yoksa null */
+export function renumberSchem(doc, project, panel, map) {
+  const st = doc?.vcSchemgen?.settings, was = st?.overrides;
+  if (!was) return null;
+  const now = renumberCircuitData({ list: project?.list }, panel, map, was);
+  if (now === was) return null;
+  const put = (next) => { const s = doc.vcSchemgen?.settings; if (s) s.overrides = next ? now : was; };
+  put(true);
+  return put;
 }
 
 /** Ağ modelindeki (doc.net) bara ve şalter başvuruları; değişmediyse aynı nesne döner */
@@ -278,6 +309,7 @@ export function renamePanel({ project, doc, pn, to, save = () => {} }) {
     }
   };
   apply(from, to, net1);
-  if (changes.length || net0 !== net1 || schem) doc.commit(t('Pano adı: {from} → {to}', { from, to }), changes, { undo: () => apply(to, from, net0), redo: () => apply(from, to, net1) });
+  // geri alma geçmişi varsa her zaman adım: daha eski bir ağ düzenlemesi geri alınınca ad da önce geri dönsün, ağ eski adla kalmasın
+  if (changes.length || net0 !== net1 || schem || doc.undoStack?.length) doc.commit(t('Pano adı: {from} → {to}', { from, to }), changes, { undo: () => apply(to, from, net0), redo: () => apply(from, to, net1) });
   return { changed: changes.length, nested: [...nestedCircuits(doc).values()].filter((q) => q.pano === from).reduce((s, q) => s + q.n, 0), schem };
 }

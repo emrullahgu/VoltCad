@@ -2,7 +2,20 @@
 // Çoğu rutin bunları kaydedip geri yükler (CMDECHO, ATTREQ, EXPERT …); değer oturum boyunca saklanır. Etkisi olanlar:
 // LUNITS, LUPREC, AUNITS, AUPREC, DIMZIN (rtos/angtos), ATTREQ (INSERT). Ayrıntı: docs/features/autolisp.md
 // init BigInt → tam sayı, Number → gerçek, dize → STR. get(ctx) canlı değer; set(v, ctx).
-const dimv = (k, def) => ({ init: def, get: (c) => { const s = c.doc?._dimStyles, v = { ...(s?.tbl?.[s.cur] || {}), ...(s?.ovr || {}) }[k]; return typeof v === 'number' ? v : c.lisp?.sysvars.get(k) ?? def; }, set: (v, c) => c.lisp.sysvars.set(k, v) });
+import { setOverride, dsState } from './dimstyle.js';
+
+// Ölçü değişkeni: çizimin ölçü stili tablosu varsa geçerli stilin geçersiz kılmasıdır (AutoCAD gibi yalnız yeni ölçülere uygulanır); stildeki değere
+// dönülünce geçersiz kılma kalkar. Otomatik (0) yazı / ok boyu def okunur: rutin okuduğunu geri yazınca otomatik kalır, ölçüler küçülmez.
+// Tablo yoksa (yazı boyu kullanıcı tercihidir, ölçekle çarpılmaz) değer yalnız oturumda saklanır.
+const dimv = (k, def) => ({
+  init: def,
+  get: (c) => { const s = c.doc?._dimStyles, v = s ? { ...(s.tbl?.[s.cur] || {}), ...(s.ovr || {}) }[k] : null; return typeof v === 'number' ? v || def : c.lisp?.sysvars.get(k) ?? def; },
+  set: (v, c) => {
+    const s = c.doc?._dimStyles;
+    if (!s || !(v > 0)) { c.lisp.sysvars.set(k, v); return; }
+    setOverride(c.doc, k, v === def && !dsState(c.doc).tbl[s.cur][k] ? null : v); c.doc.dirty = true;
+  },
+});
 const julian = (d) => d.getTime() / 86400000 + 2440588; // AutoCAD Jülyen günü: tam sayı yerel gece yarısında değişir (kesir = günün geçen kısmı)
 const local = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000); };
 const view = (c) => c.app?.renderer?.view;

@@ -57,7 +57,7 @@ export function computeAll(ctx = {}) {
   let res = list === list0 ? ctx.res || null : null;
   if (!res) { try { res = computeProject(list, source); } catch { res = new Map(); } }
   const lsrc = lossLoadSource({ list: list0, res, source });
-  const net = networkLosses(list, res, st, { source, currentOf: lsrc?.currentOf, transformerKVA: lsrc?.transformerKVA, busbars: busbarsFromThermal(P), extraSources: ((getHost()?.modelDoc || getHost()?.doc)?.net?.sources || []).filter((s) => s.role !== 'backup').length });
+  const net = networkLosses(list, res, st, { source, currentOf: lsrc?.currentOf, transformerKVA: lsrc?.transformerKVA, transformers: lsrc?.transformers, busbars: busbarsFromThermal(P), extraSources: ((getHost()?.modelDoc || getHost()?.doc)?.net?.sources || []).filter((s) => s.role !== 'backup').length });
   // currentLabel → rapor (çıktı dili), currentLabelUi → diyalog (arayüz dili); not (lsrc.note) bir ileti kimliğidir
   if (lsrc?.label) { net.currentLabel = lsrc.label + (lsrc.note ? tOut(lsrc.note) : ''); net.currentLabelUi = lsrc.label + (lsrc.note ? t(lsrc.note) : ''); }
   const tiers = parseTierCsv(st.tiers || '');
@@ -189,6 +189,7 @@ function resultNodes(A, { update, build }) {
   if (net.trafo) {
     const tf = net.trafo;
     out.push(h('div', {}, t('Trafo {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW, η = %{eta}{betaOpt}; E0 = {E0} kWh, Eyük = {Ek} kWh', { Sr: fmt(tf.Sr, 0), S: fmt(tf.S, 1), beta: fmt(tf.beta * 100, 1), P0: fmt(tf.P0, 3), Pload: fmt(tf.Pload, 3), eta: fmt(tf.eta * 100, 2), betaOpt: tf.betaOpt != null ? `, βopt = √(P0/Pk) = ${pctUi(fmt(tf.betaOpt * 100, 0))}` : '', E0: fmt(tf.E0, 0), Ek: fmt(tf.Ek, 0) })));
+    for (const x of tf.others) out.push(h('div', {}, t(OTHER, otherParams(x, fmt))));
   }
   for (const w of net.warnings) out.push(h('div', { style: WARN }, '⚠ ' + w));
   const csvBtn = h('button', { class: 'btn small', type: 'button', onclick: async () => { const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, ''); await H.saveBlob(`${name}_kayiplar.csv`, lossCsv(net), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); } }, t('Kayıp listesi CSV'));
@@ -316,6 +317,9 @@ function tierText(tr, fmt, out = false) {
 
 const NOTE = N_('Kayıplar tepe yükte hesaplanır ve yıllık enerjiye kayıp yük faktörüyle (LLF) çevrilir. Kablo: Σ I²·R(θ)·L, {resistance}; işletme sıcaklığı θ = θa + (θmax − θa)(I/Iz′)² ({insulation}). Cihaz: Σ Ppol·(I/In)² — ≤ 125 A {mcbLoss} üst sınırları, üstünde tipik değerler (kabul). Trafo: P0 + Pk·(S/Sr)² ({trafo}). {llf}. Yük akımları devre Ib değerleridir; YUKAKISI ayarlarında "KAYIPRAPOR akımlarını yük akışından al" seçiliyse yük akışı akımları kullanılır. Harmonik ek kayıpları ve deri etkisi (kablolarda) ihmal edilmiştir. PEI ve TOC: {pei}. Kademe tabloları kullanıcı verisidir; örnek tablo kurgusaldır.');
 /** NOTE yer tutucuları (standart başvuruları) */
+/** Ağ modelindeki öbür trafo satırı (x: networkLosses trafo.others kaydı) */
+const OTHER = N_('{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl');
+const otherParams = (x, f) => ({ name: x.name, Sr: f(x.Sr, 0), S: f(x.S, 1), beta: f(x.beta * 100, 1), P0: f(x.P0, 3), Pload: f(x.Pload, 3), E: f(x.E, 0) });
 const noteParams = () => ({ resistance: REFS.resistance, insulation: REFS.insulation, mcbLoss: REFS.mcbLoss, trafo: REFS.trafo, llf: REFS.llf, pei: SREFS.pei });
 
 // ---------------- Hesap sekmesi, komutlar, menü ----------------
@@ -367,6 +371,7 @@ export function reportSection(D, ctx = {}) {
   if (net.trafo) {
     const tf = net.trafo;
     D.para(tOut('Trafo {Sr} kVA: S = {S} kVA (β = %{beta}); P = P0 + Pk·β² = {P0} + {Pk}·{b}² = {P} kW; η = %{eta}{opt}{pei}.', { Sr: f(tf.Sr, 0), S: f(tf.S, 1), beta: f(tf.beta * 100, 1), P0: f(tf.P0, 3), Pk: f(tf.Pk, 3), b: f(tf.beta, 3), P: f(tf.P, 3), eta: f(tf.eta * 100, 2), opt: tf.betaOpt != null ? tOut('; en yüksek verim β = √(P0/Pk) = %{opt}', { opt: f(tf.betaOpt * 100, 0) }) : '', pei: A.cur?.pei != null ? `; PEI = %${f(A.cur.pei * 100, 3)}` : '' }), 8.5);
+    for (const x of tf.others) D.para(tOut(OTHER, otherParams(x, f)), 8.5);
     if (A.cur?.tier && A.cur.tier.ok === false) ctx.issues?.push(tOut('Trafo {Sr} kVA kullanıcı kademe tablosunu sağlamıyor ({tier})', { Sr: f(tf.Sr, 0), tier: tierText(A.cur.tier, f, true) }));
     if (tf.beta > 1) ctx.issues?.push(tOut('Trafo aşırı yüklü: β = %{beta}', { beta: f(tf.beta * 100, 0) }));
   }

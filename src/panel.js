@@ -11,6 +11,7 @@ import { ensureSymbolBlock } from './symbols.js';
 import { panelTopology } from './netgraph.js';
 import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js';
 import { withSection, setSection, cableShown } from './cabletext.js';
+import { panelMark, riserMark } from './panelmark.js';
 import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCircuit, panelProtErrors } from './net/protection.js';
@@ -739,6 +740,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
   for (const s of [recordNote(res, tOut), iiAssumedText(pn, res, f, tOut)]) if (s) sum.push(s);
   sum.forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
+  if (list) E[0]._panoCiz = panelMark(pn, res, panelStatus(pn, res));
   return { entities: markDiagram(E), res };
 }
 
@@ -812,6 +814,7 @@ export function riserEntities(doc, list, at, h, src = null) {
     place(r0, x, at[1] - h * 4);
     x += w + GX * 2;
   }
+  E[0]._panoCiz = riserMark(list, res);
   return { entities: E, res };
 }
 
