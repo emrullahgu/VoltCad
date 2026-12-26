@@ -61,7 +61,7 @@ Araştırma belgesi §4.3'teki ilkeye uyar: **tek anahtar uzayı**. Ayrı bir a�
 | Proje kaynağı | `TR` (trafo tanımlıysa OG şebeke + trafo) ya da `SRC` (AG şebeke) | `project.source` (S"kQ, Sr, uk, Pk) ve `doc.net.grid` |
 | Ek kaynak | `SRC:<id>` | `doc.net.sources[]` |
 | Pano barası | `P:<pano>` | pano projesi (netgraph ile aynı) |
-| Ek bara | `N:<ad>` | `doc.net.buses[]` (`extra: true`) |
+| Ek bara | `N:<ad>` | `doc.net.buses[]` (`extra: true`; bu işaret yoksa kayıt yalnız pano barasının ayarıdır, pano silinince ek bara oluşturulmaz, `staleBus` bildirilir) |
 | Yük (devre) | `C:<pano>/<devre>` | netgraph devre düğümü. Güç: çizimde ΣGUC, yoksa cetvel P; farklıysa büyüğü |
 | Kaynak giriş dalı | `I:<kaynak>/<pano>` ya da `I:<id>` | kök pano / ek kaynak |
 | Tali pano besleme dalı | `B:<üst>/→<pano>` | üst panodaki besleme şalteri + kablo + tali pano ana şalteri |

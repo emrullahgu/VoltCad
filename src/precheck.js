@@ -12,7 +12,7 @@
 // Ek madde: registerPrecheckCheck({code, cat, title, run(ctx) → ham bulgu dizisi | null}).
 import { makeFinding, evaluate, createContext, sortFindings, countFindings, severityRank } from './rules.js';
 import { labelText } from './routelabel.js';
-import { auditInstallation, powerGapText, driftLines } from './autocircuit.js';
+import { auditInstallation, powerGapText, offRouteText, driftLines } from './autocircuit.js';
 import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
 import { TB_NAME, TB_TAGS, TB_LAYER, scaleText } from './titleblock.js';
 import { revStateOf } from './revisions.js';
@@ -287,6 +287,7 @@ export const CHECKS = [
       if (A.unassigned.ids.length) out.push({ key: 'unassigned', message: tOut('{n} yük sembolü hiçbir devreye atanmamış', { n: A.unassigned.count }), refs: { ents: ents(A.unassigned.ids) } });
       for (const r of A.noRoute) out.push({ key: `noroute|${r.key}`, message: tOut('{panel}/{no}: devrenin linye güzergâhı yok ({n} sembol)', { panel: r.pano, no: r.devre, n: r.n }), refs: { panel: r.pano, circuit: r.devre, ents: ents(r.ids) } });
       for (const r of A.orphanRoutes) out.push({ key: `orphan|${r.key}`, severity: 'info', message: tOut('{key}: sembolü olmayan güzergâh / etiket', { key: r.key }), refs: { ents: ents(r.ids) } });
+      for (const r of A.offRoutes) out.push({ key: `offroute|${r.key}`, message: `${r.key}: ${offRouteText(r.off, tOut)}`, refs: { panel: r.pano, circuit: r.devre, ents: ents(r.ids) } });
       for (const u of A.unsynced) {
         const why = u.missing ? tOut('cetvelde satırı yok') : (u.diffs || []).map((d) => `${d.field}: ${tOut('çizim')} ${d.drawing} ≠ ${tOut('cetvel')} ${d.panel ?? '—'}`).join(', ');
         out.push({ key: `unsynced|${u.pano}|${u.devre}`, message: tOut('{panel}/{no}: cetvel çizimle uyumsuz ({why})', { panel: u.pano, no: u.devre, why }), refs: { panel: u.pano, circuit: u.devre, ents: ents(u.ids || []) } });

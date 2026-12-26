@@ -32,6 +32,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Kablo adı yazılınca kesit, koruma iletkeni, paralel sayısı ve malzeme hesaba alınır: `NYY 3x95+50`, `2x(5x120)`, `NAYY 4x150`.
 - Ad paralel sayısını artık taşımıyorsa (`2x(5x120)` → `5x120`) n de 1 olur. `(2 damar)` gibi başka parantezler paralel sayısı değildir. Tek damarlı kablo adı (`NYY 1x240`) çok damarlıya çevrilmez; `4x1x240` ve `3x NYA 1x240` tek devrenin takımıdır, paralel sayılmaz. Tip kodu başta olmasa da malzeme okunur (`2x NAYY 4x150` → Al).
 - Kesit seçilince ad da değişir (`NYY 3x95+50` → `NYY 3x120+70`); azaltılmış koruma iletkeni hesapta da IEC 60364-5-54 Tablo 54.2'ye göre yenilenir. Hesaptaki paralel sayısı adda yazmıyorsa tek hat, cetvel ve rapor ada "(2 paralel)" ekler. Faz 3F yapılınca damar sayısı 5 olur.
+- Hattın ürünü değişince (ad, S, katalog kaydı, BOYUTLANDIR) elle girilen Iz′ silinir ve bildirilir; eski katalog kaydının bağı da kalkar. Yoksa önceki ürünün akımıyla "Uygun" çıkar, katalog listesi ve yük akışı önceki ürünü alırdı. Aynı adın yeniden yazılması ve gerilim eki (`0,6/1 kV`) değişiklik sayılmaz. n ya da faz sayısı (1F / 3F) değişince de Iz′ yeniden girilir. Döşeme yöntemi değişince girilen Iz′ korunur; değeri siz denetleyin.
 - Başka yoldan gelen veride ad ile hesap farklıysa pano hata verir (`PNL.CABLE`) ve metraj notunda hat yazılır. Program hangisinin doğru olduğuna karar vermez.
 
 ## Sonuç verilmeyen durumlar
@@ -39,6 +40,8 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Aynı adlı iki pano varsa proje hesabı, metraj ve rapor yapılmaz; hangi adın yinelendiği yazılır. Kural denetimi diğer panoları denetler.
 - Sayı olmayan güç ya da uzunluk, 0–1 dışında cos φ, seçilmemiş faz, girilmemiş kesit, eksi değer ve uygun anma akımı bulunmayan akım "Uygun" sayılmaz (`PNL.DATA`). Hat boyu 0 ise gerilim düşümü ve otomatik kesme denetlenmedi uyarısı verilir (`PNL.LEN`). Paralel kablo sayısı tam sayı olmalıdır.
 - Hesabın olduğu gibi kullanamadığı pano değerleri (ks, ana şalter In, %e sınırları, kök beslemenin kablo sayısı) `PNL.PDATA` ile adıyla yazılır; pano "Uygun" sayılmaz. Boş alan varsayılan demektir.
+- Proje trafosunun beslediği kök panoların toplam talebi trafo gücüyle karşılaştırılır. Aktif güç Sr değerini aşıyorsa hata (`PNL.TRAFO`), yalnız görünür güç aşıyorsa "kontrol edilemedi" (`PNL.TRAFOQ`; sonuç kompanzasyona bağlı) yazılır. Panolar arası eşzamanlılık uygulanmaz. AGMODELI içinde kendi trafosu ya da şebeke bağlantısı olan kök pano bu toplama girmez; onun yüklenmesini YUKAKISI verir.
+- AGMODELI içinde pano, proje kaynağından başka bir kaynaktan da (jeneratör, KGK, depolama, ikinci trafo ya da şebeke; doğrudan, üst panosundan ya da kuplajla) beslenebiliyorsa otomatik kesme bütün etkin işletme modlarının en küçük Ik1 değeriyle (KISADEVRE zarfı) denetlenir. Jeneratör, KGK ve depolama için yalnız onların şebekesiz beslediği bir mod sayılır. Böyle bir mod tanımlı değilse ya da kaynak verisi eksikse, aşırı akım cihazıyla sağlanan kesme "kontrol edilemedi" olur (`PNL.LOOPUNK`; kaynak adı köşeli ayraçta yazılır). PANO ve BOYUTLANDIR aynı kuralı kullanır (`src/net/protection.js` altUnproven). KAK ile kesilen devre bu kuralın dışındadır; FV sayılmaz. IT sistemde zarf ikinci arızayı içermediğinden sonuç her zaman elle doğrulanır.
 - Yalnız yedek devresi olan pano (P = 0, açıklama "Yedek"), hat boyu girilmiş olsa da "tümü sağlanıyor" sonucunu almaz: pencere, CSV ve rapor denetimin yapılmadığını yazar; TESISATDENETIM bu satırları denetlenen satır saymaz. Yedek devrenin kendi satırında sonuç "—"dir; eksik ya da uygunsuz değeri varsa o yazılır.
 - Cetvel çizimle uyumsuzsa CSV'nin devre satırlarında da "Uygun" yazılmaz, "Kontrol edilemedi" yazılır; uygunsuz satır uygunsuz kalır.
 - Kompakt şalterde Ii girilmemişse 10·In kabul edilir. Bu kabul PANO sonucunda, CSV'de, çizilen cetvelde ve BOYUTLANDIR'ın 3. ölçütünde ilgili devrelerle yazılır.
@@ -56,7 +59,8 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 - GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Boş ya da okunamayan güç 0 sayılmaz: P küçültülmez (bilinen toplam daha büyükse ona çıkar), devre "kontrol edilemedi" olur. Bütün güçler girilip ya da o semboller kaldırılıp yeniden aktarılınca kalkar. P cetvelde elle yazılınca da kalkar (aynı değer yeniden yazılabilir) ve sonraki aktarımlarda geri gelmez; devrenin sembolleri ya da güçleri değişirse yeniden denetlenemez olur. Elle yazılan P çizimdeki bilinen toplamdan küçükse geçerli sayılmaz.
 - Blok ya da ilişkili dizi içindeki sembollerin gücü toplanmaz; devre aynı biçimde "kontrol edilemedi" olur. EXPLODE ile parçalayıp yeniden aktarın. TESISATDENETIM iki durumu da "Gücü tam okunamayan devreler" bölümünde listeler. Dış referanstaki semboller sayılmaz.
-- Güzergâh boyuna yay parçaları gerçek uzunluğuyla girer.
+- Güzergâh boyuna yay parçaları gerçek uzunluğuyla girer. R12 DXF'ten açılan çizimde çoklu çizgi eski biçimdedir (POLYLINE); güzergâh, kanal ve boru metrajı, şema telleri ondan da okunur.
+- Sembol ya da pano taşınıp güzergâh eski yerinde kalırsa "Çizimden güncelle" boyu düzeltemez. Program bunu ayrıca bulur ("güzergâhın dışında"), genel sonuç "uygun" yazılmaz; DEVRE ya da AUTODEVRE ile güzergâh yeniden çizilir. Yalnız programın çizdiği biçimdeki güzergâha bakılır; elle çizilmiş ortak hat bildirilmez. Sınır, sembolün kendi büyüklüğüdür.
 - Üç fazlı priz içeren yeni devre 3F ve 5 damarlı açılır. Yeni tek fazlı devre en az yüklü faza yazılır.
 - Başka programda kaydedilmiş çizimde güzergâh, üzerindeki etiketten tanınır. Pano adında boşluk olabilir: `Zemin Kat/3  NYM 3x2,5`; bu ad yalnız o pano projede ya da çizimde varsa tanınır. Katmandaki kablo yazıları (`NYY 3x25/16`) ve notlar (`kesit 3/4`) devre etiketi sayılmaz.
 - Sembolü silinen ya da başka devreye taşınan satır silinmez, bildirilir.
@@ -67,7 +71,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 ## Pano adı ve silme
 
-- Pano adı değişince çizimdeki semboller, linye güzergâhları ve etiketleri, ağ modelindeki bara / şalter başvuruları ve hesap ayarları da değişir; çizim ya da ağ değiştiyse tek geri alma adımıdır. Daha önce yerleştirilen tek hat, cetvel ve kolon şeması yenilenmez.
+- Pano adı değişince çizimdeki semboller, linye güzergâhları ve etiketleri, ağ modelindeki bara / şalter başvuruları ve hesap ayarları da değişir; çizim ya da ağ değiştiyse tek geri alma adımıdır. Çizimdeki ark etiketi ve 3B tava kablo seçimi de yeni adı izler; hak ediş kayıtlarında ölçümün yapıldığı ad kalır (`src/panelkeys.js`). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması yenilenmez.
 - SEMAURET sayfaları ve yol verme seçimleri de yeni ada bağlanır; sayfadaki yazı eski adı taşır, `PANO.SEMAESKI` bunu bildirir ve SEMAURET sayfayı cihaz tanımlarını koruyarak yeniler.
 - Silinen panonun tali panoları üst panoya bağlanır; silinen panoda tanımlı topraklama sistemini, kök silindiyse onun besleme şeklini alır (tali panonun kendi alanı hesapta kullanılmadığı için Σ%e sınırı değişmez). Çizimde kalan semboller bildirilir.
 
@@ -91,8 +95,3 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Pano cetvelindeki Zs·Ia ≤ U0 ölçütü cmin kullanmaz; boyutlandırma cmin·U0 kullanır ve daha sıkıdır. Sonuç bu iki sınırın arasına düşerse PANO `PNL.LOOPCMIN` uyarısıyla, BOYUTLANDIR 3. ölçütün satırında öbür yöntemin farklı sonuç verdiğini yazar.
 - Ze, üst panonun Ze değeri ile kablo döngü empedansının büyüklükleri toplanarak bulunur (güvenli taraf).
 - %e hesabı 20 °C iletkenlik (Cu 56, Al 35) ile yapılır; işletme sıcaklığında düşüm daha büyüktür. YUKAKISI sıcak iletkenle çözdüğü için senaryolarda 1,1–1,25 kat değer verir; sınıra yakın hatta onu esas alın.
-
-## Pano adı değişince
-
-- Ağ modeli (kaynak ve kuplaj barası, şalter, mod, hat, CEP) ile yük akışı, motor kalkışı, harmonik, ark, koruma ve boyutlandırma ayarlarındaki başvurular yeni ada çevrilir (`src/panelkeys.js`). Hak ediş ve keşif kayıtları değişmez.
-- Çizimdeki semboller, güzergâh etiketleri ve üretilmiş şema sayfaları değişmez; semboller için uyarı çıkar.

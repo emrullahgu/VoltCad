@@ -509,7 +509,7 @@ async function wirePropDialog() {
   const ws = selectedWires(sn, H);
   if (!ws.length) {
     const match = layerMatcher(settingsOf(modelDoc()).wireLayers);
-    const any = [...(H.editor.sel || [])].some((id) => H.doc.items.get(id)?.e && ['LINE', 'LWPOLYLINE', 'POLYLINE'].includes(H.doc.items.get(id).e.type) && !isWire(H.doc.items.get(id).e, match));
+    const any = [...(H.editor.sel || [])].some((id) => H.doc.items.get(id)?.e && ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE'].includes(H.doc.items.get(id).e.type) && !isWire(H.doc.items.get(id).e, match));
     H.toast(any ? t('TELOZELLIK: seçili çizgiler tel katmanında değil (POTANSIYEL → tel katmanları)') : t('TELOZELLIK: tel seçin'), true);
     return;
   }

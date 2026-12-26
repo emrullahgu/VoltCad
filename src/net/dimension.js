@@ -47,8 +47,8 @@ import { powerMismatchText, withLargerPower } from '../netgraph.js';
 import { vfdOfRow } from './model.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
-import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
-import { withSection, stripParallel } from '../cabletext.js';
+import { disconnectTime, isFinalCircuit, earthingResolver, altSourceMap, altUnproven, PROT_CLAUSE } from './protection.js';
+import { withSection, stripParallel, forgetCable } from '../cabletext.js';
 import { lowerFirst, t, tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
@@ -314,6 +314,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list,
+    altMiss: altUnproven(opts.alts?.get(pn.name), B?.srcOk, sys.sys), // PANO 'SRC' ile aynı kural
     bwLoop: feederBuswayZ(row, { loop: true }), // bara kanalı: kesit değil, tipin R′ / X′ / Icw değerleri
     ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback }), Ik: IkmaxStart || IkLowStart } : null,
   };
@@ -490,6 +491,8 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   if (X.iiAssumed && !(sys === 'TT' && X.rcd)) c3.lines.push(t('Kompakt şalterin Ii ayarı girilmedi: 10·In = {ii} A kabul edildi', { ii: nf(X.iiAssumed, 0) }));
   if (X.noIi && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)')); }
   if (X.noIdn && c3.status !== 'bad' && (sys === 'TT' || c3.viaRcd)) { c3.status = 'unchecked'; hot(c3, t('KAK IΔn (mA) girilmedi ya da geçersiz')); }
+  const byRcd = c3.viaRcd || (X.rcd && end && (sys === 'TN-S' || sys === 'TN-C-S') && (end.Zs * X.rcd.IdN) / 1000 <= X.U0 + 1e-9);
+  if (c3.status === 'ok' && !byRcd && X.altMiss.length) { c3.status = 'unchecked'; hot(c3, `${t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText('SRC', t) })} [${X.altMiss.map((s) => s.name).join(', ')}]`); }
   // ---- ölçüt 4
   const c4 = { key: 'c4', lines: [], status: 'ok' };
   // bara kanalı: pano satırındaki R, X (R′20·L, X′·L; dağılmış yük payı dahil)
@@ -666,6 +669,7 @@ function targetOf(list, pn, row, index) {
   return child.feeder;
 }
 function applyTo(target, r, three) {
+  if (+target.S !== r.to.S) forgetCable(target); // katalog kaydı eski kesitindir
   target.S = r.to.S;
   if (r.to.n > 1) target.n = r.to.n; else if (target.n != null) target.n = 1;
   if (r.to.Spe !== r.to.S || pos(target.Spe)) target.Spe = r.to.Spe;
@@ -698,6 +702,7 @@ export function dimensionProject(project, opts = {}) {
   const free = opts.thd?.unassigned || [];
   if (free.length) issues.push({ code: 'harmUnassigned', severity: 'unchecked', text: t('HARMONIK satırı hiçbir devreye bağlanamadı: {list} — satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: free.map((x) => x.label).join(', '), example: exampleCircuit(work) }) });
   const sysOf = earthingResolver({ list: work }, opts.net ?? null);
+  opts = { ...opts, alts: altSourceMap(work, opts.net ?? null) };
   const orig = new Map();
   for (const p of work) {
     (p.circuits || []).forEach((c, i) => orig.set(keyOf(p.name, i), { S: num(c.S, 1.5), n: Math.max(1, Math.round(num(c.n, 1))), Spe: pos(c.Spe) ?? num(c.S, 1.5), SN: pos(c.SN) ?? num(c.S, 1.5), cable: c.cable, In: num(c.In, 0) }));

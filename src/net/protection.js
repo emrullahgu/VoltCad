@@ -120,6 +120,31 @@ export function earthingResolver(project, net = null) {
   return (name) => of(name);
 }
 
+/**
+ * Proje kaynağından (şebeke / trafo) başka kaynağın da besleyebildiği panolar: ek kaynağın barası, ona kuplajla bağlı baralar ve bunların tali
+ * panoları. FV sayılmaz (şebekeye paralel çalışır; şebekenin kısa devre akımını azaltmaz). net: doc.net (ham ya da normalize)
+ * @returns {Map<string, {id: string, name: string}[]>} pano adı → besleyebilen ek kaynaklar
+ */
+export function altSourceMap(list, net = null) {
+  const out = new Map(), low = (s) => String(s ?? '').trim().replace(/^[PN]:/, '').toLocaleLowerCase('tr-TR');
+  for (const s of Array.isArray(net?.sources) ? net.sources : []) {
+    if (!s?.bus || s.kind === 'pv') continue;
+    const q = [low(s.bus)], seen = new Set(q), go = (k) => { if (k && !seen.has(k)) { seen.add(k); q.push(k); } };
+    for (let i = 0; i < q.length; i++) {
+      for (const p of list) { if (low(p?.name) === q[i]) out.set(p.name, [...(out.get(p.name) || []), { id: String(s.id), name: s.name || String(s.id) }]); if (p?.parent && low(p.parent) === q[i]) go(low(p.name)); }
+      for (const c of Array.isArray(net?.couplings) ? net.couplings : []) { if (low(c?.a) === q[i]) go(low(c.b)); else if (low(c?.b) === q[i] && c.dir !== 'a2b') go(low(c.a)); }
+    }
+  }
+  return out;
+}
+/** Ek kaynağın da besleyebildiği pano adları */
+export const altSourcePanels = (list, net = null) => new Set(altSourceMap(list, net).keys());
+/**
+ * Ek kaynaklardan, otomatik kesmesi KISADEVRE zarfıyla (srcOk: shortcircuit.js) hesaplanmamış olanlar. Boş değilse aşırı akım cihazıyla kesme
+ * yalnız proje kaynağı için kanıtlanmıştır: "uygun" verilmez (PANO ve BOYUTLANDIR ortak kuralı). IT'de zarf ikinci arızayı içermez.
+ */
+export const altUnproven = (alts, srcOk, sys) => (alts || []).filter((s) => sys === 'IT' || !srcOk?.has(s.id));
+
 // ---------------------------------------------------------------- KAK tipi
 export const RCD_RANK = { AC: 0, A: 1, F: 2, B: 3 };
 export const LOAD_TYPES = {

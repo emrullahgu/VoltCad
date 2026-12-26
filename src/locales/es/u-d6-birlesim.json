@@ -1,0 +1,3 @@
+{
+  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın": "otra fuente del modelo de red (generador, SAI, transformador) también alimenta este cuadro; el modo de funcionamiento en que lo alimenta esa fuente falta o no se pudo calcular — defina el modo con ISLETMEMODU y los datos de la fuente con AGMODELI, o use un diferencial"
+}

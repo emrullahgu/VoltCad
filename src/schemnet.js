@@ -174,7 +174,7 @@ const finite = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
 
 /** Tel mi: tel katmanında (ya da _wire alanlı) LINE / LWPOLYLINE / POLYLINE; rapor, çapraz referans ve tel no nesneleri hariç */
 export function isWire(e, match) {
-  if (!e || !(e.type === 'LINE' || e.type === 'LWPOLYLINE' || e.type === 'POLYLINE')) return false;
+  if (!e || !(e.type === 'LINE' || e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE')) return false; // POLYLINE2D: R12 DXF'ten açılan çoklu çizgi
   if (e._cref || e._wno != null || e._vcReport) return false;
   return !!e._wire || !!match?.(e.layer);
 }
@@ -182,7 +182,7 @@ export function isWire(e, match) {
 export function wirePoints(e) {
   if (e.type === 'LINE') return finite(e.startPoint) && finite(e.endPoint) ? [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]] : null;
   if (!Array.isArray(e.vertices)) return null;
-  const M = ocsMatrix(e), v = e.vertices.filter(finite).map((p) => ocsApply(M, [p.x, p.y]));
+  const M = ocsMatrix(e), v = e.vertices.filter((p) => finite(p) && !(p.flag & 16)).map((p) => ocsApply(M, [p.x, p.y]));
   if ((e.flag & 1 || e.closed) && v.length > 2) v.push(v[0]);
   return v.length >= 2 ? v : null;
 }

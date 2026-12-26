@@ -1,0 +1,3 @@
+{
+  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın": "网络模型中还有其他电源 (发电机、UPS、变压器) 为该配电箱供电；由该电源供电的运行方式缺失或无法计算 — 请用 ISLETMEMODU 定义运行方式、用 AGMODELI 输入电源数据，或使用 RCD"
+}

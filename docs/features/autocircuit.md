@@ -16,7 +16,7 @@
 - **Geri alma:** Semboller, güzergâhlar ve cetvel değişikliği tek geri alma adımıdır; cetvelde yalnız AUTODEVRE'nin bıraktığı değerde duran alanlar geri alınır, aradaki elle düzenlemeler korunur.
 
 ## TESISATDENETIM
-Ayrı ayrı listelenir (her satırda ilgili nesneleri seçen "Seç" düğmesi): atanmamış yük sembolleri; projede olmayan PANO adları; güzergâhı olmayan devreler; sembolü olmayan güzergâh / etiketler; cetvele aktarılmamış veya P / L değeri çizimden farklı devreler ("Cetvelleri çizimden güncelle" düğmesi, geri alınabilir); çizimden aktarılmış ama sembolü kalmamış satırlar; cetvelde uygunsuz devreler. Cetvel ölçütleri pano cetveliyle aynıdır (`computeProject`) ve cetveldeki değerlerle hesaplanır:
+Ayrı ayrı listelenir (her satırda ilgili nesneleri seçen "Seç" düğmesi): atanmamış yük sembolleri; projede olmayan PANO adları; güzergâhı olmayan devreler; sembolü olmayan güzergâh / etiketler; güzergâhın uğramadığı semboller (sembol ya da pano sonradan taşınmış, L gerçek boy değil); cetvele aktarılmamış veya P / L değeri çizimden farklı devreler ("Cetvelleri çizimden güncelle" düğmesi, geri alınabilir); çizimden aktarılmış ama sembolü kalmamış satırlar; cetvelde uygunsuz devreler. Cetvel ölçütleri pano cetveliyle aynıdır (`computeProject`) ve cetveldeki değerlerle hesaplanır:
 - Ib ≤ In ≤ Iz′ — IEC 60364-4-43, 433.1 (Ib < In ise "In ≥ Ib sağlanmıyor").
 - Iz′ = Iz · kθ · kg — Iz: IEC 60364-5-52 Tablo B.52.2–B.52.5 (PVC/XLPE; yüklü iletken 1F: 2, 3F: 3), kθ: Tablo B.52.14, kg: Tablo B.52.17.
 - %e ≤ pano %e sınırı; kaynaktan Σ%e ≤ proje Σ sınırı (girilmişse).

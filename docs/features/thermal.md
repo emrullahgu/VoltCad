@@ -14,7 +14,7 @@
 - **Kayıp parametreleri:** devre yükleme katsayısı RDF (I = RDF·Ib, varsayılan 1 — güvenli taraf), ana şalter/bara/besleme akımlarına pano eşzamanlılık katsayısı ks uygulanması, ana şalter kutup sayısı (4 kutupta nötr kutbu da yüklü), pano içi iletken boyu (devre başına ve besleme için), iletken sıcaklığı (varsayılan 70 °C).
 - **Ana bara:** boyut (DIN 43671 listesi), faz başına bara sayısı (1…4), boyalı/çıplak, dik/yatık, boy (boş: pano genişliği), AC direnç katsayısı kac, izin verilen bara sıcaklığı (varsayılan 85 °C, proje kabulü), baranın konumu (0,5h / 0,75h / 1,0h — çevresindeki hava sıcaklığı buradan alınır), kontrol akımı (ana şalter In — güvenli taraf — ya da hesaplanan yük akımı), tablo akımını elle girme.
 - **Rapor:** "Elektrik hesap raporuna ekle" işaretli her pano için "3A. Ek hesaplar" altına girdiler, kayıp tablosu, bağıntı tablosu, kontrol/öneriler ve bara kontrolü yazılır; uygunsuzluklar "4. Sonuç" listesine eklenir.
-- Durum pano adına göre projeyle (.vcad ve tarayıcı deposu, `ext.thermal.panels[<pano adı>]`) saklanır. Pano yeniden adlandırılırsa ısıl veriler eski adda kalır (varsayılanlarla yeniden girilmelidir).
+- Durum pano adına göre projeyle (.vcad ve tarayıcı deposu, `ext.thermal.panels[<pano adı>]`) saklanır. Pano PANO penceresinde yeniden adlandırılırsa ısıl veriler yeni ada taşınır.
 
 ## Bağıntılar
 

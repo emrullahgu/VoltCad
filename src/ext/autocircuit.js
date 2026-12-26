@@ -10,7 +10,7 @@ import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
-  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, powerGapText, symbolCount, MAX_CIRCUIT_NO,
+  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, powerGapText, offRouteText, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale, tc } from '../i18n.js';
@@ -365,6 +365,9 @@ async function auditDialog() {
       ...section(t('Sembolü olmayan güzergâh / etiketler'), A.orphanRoutes.length,
         A.orphanRoutes.map((o) => row(t('{key} — {routes} güzergâh, {labels} etiket; çizimde bu devreye atanmış sembol yok', { key: o.key, routes: o.routes, labels: o.labels }), o.ids, t('{key} güzergâhı', { key: o.key }))),
         t('Sahipsiz güzergâh yok.'), A.scope.routes),
+      ...section(t('Güzergâhın uğramadığı semboller'), A.offRoutes.length,
+        A.offRoutes.map((o) => row(`${o.key} — ${offRouteText(o.off)}`, o.ids, t('{key} sembolleri', { key: o.key }))),
+        t('Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.'), A.scope.routes),
       ...section(t('Cetvele aktarılmamış / cetveli güncel olmayan devreler'), A.unsynced.length,
         [...A.unsynced.map((u) => row(`${u.key} — ${u.missing ? t('cetvelde satırı yok (çizimde P = {v} kW)', { v: H.fmt(u.diffs[0].drawing, 3) }) : t('cetvel güncel değil: {v}', { v: u.diffs.map((d) => (d.field === 'P' ? t('P cetvelde {panel} kW, çizimde {drawing} kW', { panel: H.fmt(d.panel, 3), drawing: H.fmt(d.drawing, 3) }) : t('L cetvelde {panel} m, çizimde {drawing} m', { panel: H.fmt(d.panel, 1), drawing: H.fmt(d.drawing, 1) }))).join('; ') })}`, u.ids, t('{key} nesneleri', { key: u.key }))),
           ...(A.unsynced.length ? [h('tr', {}, h('td', { colspan: '2', style: 'font-family:inherit' }, h('button', { class: 'btn small', type: 'button', title: t('İlgili panolarda pano cetvelindeki "Çizimden güncelle" ile aynı aktarım (P = ΣGUC, L = güzergâh); geri alınabilir'), onclick: () => { resolve(null); close(); syncFromDrawing(H, [...new Set(A.unsynced.map((u) => u.pano))]); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, t('Cetvelleri çizimden güncelle'))))] : [])],

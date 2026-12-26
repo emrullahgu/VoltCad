@@ -1,0 +1,13 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "手入力の Iz′ = {iz} A は以前のケーブルの値のため削除しました。アルミ導体や表にないケーブルでは新しい値を入力してください。",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "変圧器が過負荷です: 供給先の分電盤 ({list}) の需要 {S} kVA ({P} kW) > Sr {Sr} kVA",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "変圧器容量を検証できません: 供給先の分電盤 ({list}) の需要 {S} kVA > Sr {Sr} kVA。有効電力は {P} kW で、結果は力率改善によって変わります",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "より大きい変圧器を選ぶか、負荷を減らすか、2 台目の変圧器を AGMODELI で定義してください",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "力率改善後の負荷率を YUKAKISI で検証するか、より大きい変圧器を選んでください",
+  "{n} sembol linye güzergâhının dışında": "{n} 個のシンボルが回路の経路から外れています",
+  "güzergâh pano sembolüne varmıyor": "経路が分電盤シンボルに達していません",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L は実際の配線長ではありません。DEVRE で経路を描き直してください)",
+  "Güzergâhın uğramadığı semboller": "経路が通っていないシンボル",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "プログラムが描いた経路は、各回路のすべてのシンボルを通っています。",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "保存された母線設定「{bus}」はモデルに存在しません (分電盤が削除または名前変更されました)"
+}

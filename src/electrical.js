@@ -259,6 +259,11 @@ export function routeLabels(doc, panels = []) {
   return out;
 }
 
+/** Güzergâh olabilecek çoklu çizgi: R12 DXF'ten ve eski çizimden açılanda tür POLYLINE2D'dir */
+export const isRoutePoly = (e) => e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D';
+/** Çizilen köşeler: spline uydurmalı çoklu çizginin çerçeve noktaları (köşe bayrağı 16) sayılmaz */
+export const routeVerts = (e) => (e.vertices || []).filter((v) => !(v?.flag & 16));
+
 /**
  * DWG/DXF'ten okunan çizimde _circuit bilgisi yoktur: E-LINYE katmanındaki polyline, üzerindeki
  * 'PANO/DEVRE' etiket yazısıyla (yazı yüksekliğinin 1,5 katı mesafe içinde) yeniden ilişkilendirilir.
@@ -266,7 +271,7 @@ export function routeLabels(doc, panels = []) {
 export function circuitOfRoute(doc, e, labels = null) {
   if (e._circuit) return e._circuit;
   if (e.layer !== LINYE_LAYER) return null;
-  const M = ocsMatrix(e), v = M ? (e.vertices || []).map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { x, y }; }) : e.vertices || [];
+  const M = ocsMatrix(e), v = M ? routeVerts(e).map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { x, y }; }) : routeVerts(e);
   let best = null, bd = Infinity;
   for (const p of labels || routeLabels(doc)) {
     for (let i = 1; i < v.length; i++) {
@@ -284,12 +289,46 @@ export function routeLengths(doc, panels = []) {
   const m = new Map(), labels = routeLabels(doc, panels);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
-    if (!e || e.type !== 'LWPOLYLINE') continue;
+    if (!isRoutePoly(e)) continue;
     const key = circuitOfRoute(doc, e, labels);
     if (!key) continue;
-    m.set(key, (m.get(key) || 0) + polyLen(e)); // yay parçaları (bulge) gerçek uzunluğuyla
+    m.set(key, (m.get(key) || 0) + polyLen(e.type === 'LWPOLYLINE' ? e : { ...e, vertices: routeVerts(e) })); // yay parçaları (bulge) gerçek uzunluğuyla
   }
   return m;
+}
+
+/**
+ * Güzergâhın uğramadığı semboller (sembol ya da pano sonradan taşınmış, kopyalanmış): güzergâh boyu gerçek hattın boyu değildir.
+ * Yalnız programın çizdiği biçimdeki güzergâha bakılır (_circuit alanlı ya da devrenin sembollerinin en az yarısı köşesinde); elle çizilmiş
+ * ortak hat, sembole kadar gitmese de bildirilmez. Sınır: sembolün kendi büyüklüğü.
+ * @returns {Map<string, {ids: string[], panel: boolean}>} 'PANO/DEVRE' → uğranmayan yük sembolleri; panel: güzergâh pano sembolüne varmıyor
+ */
+export function offRoute(doc, circuits = collectCircuits(doc).circuits, panels = []) {
+  const out = new Map(), segs = new Map(), labels = routeLabels(doc, panels);
+  for (const id of doc.order) {
+    const e = doc.items.get(id)?.e, key = isRoutePoly(e) ? circuitOfRoute(doc, e, labels) : null;
+    if (!key || !circuits.has(key)) continue;
+    const M = ocsMatrix(e), v = routeVerts(e).map((q) => [...ocsApply(M, [q.x, q.y]), q.bulge || 0]), r = segs.get(key) || { s: [], v: [], own: true };
+    if ((e.flag & 1) && v.length > 2) v.push(v[0]);
+    v.forEach((p, i) => { r.v.push(p); if (i) r.s.push([v[i - 1], p]); });
+    r.own &&= !!e._circuit; segs.set(key, r);
+  }
+  if (!segs.size) return out;
+  const size = (id) => { const b = doc.items.get(id)?.bbox, w = b ? Math.max(b[2] - b[0], b[3] - b[1]) : 0; return w > 0 && Number.isFinite(w) ? w : Math.abs(doc.items.get(id)?.e.xScale || 1); };
+  const dist = (s, [x, y]) => Math.min(...s.map(([a, b]) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0;
+    return Math.max(0, Math.hypot(a[0] + dx * u - x, a[1] + dy * u - y) - (Math.abs(a[2]) * Math.sqrt(L)) / 2); // yay parçası kirişinden en çok sehim kadar uzaktır
+  }));
+  const pans = new Map(); // pano adı → çizimdeki pano sembolleri
+  for (const id of doc.order) { const e = doc.items.get(id)?.e, p = e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano' ? getAttr(e, 'PANO') : null; if (p) pans.set(p, [...(pans.get(p) || []), id]); }
+  for (const [key, r] of segs) {
+    const c = circuits.get(key), at = c.ids.map((id) => size(id));
+    if (!r.s.length || (!r.own && c.pts.filter((p, i) => r.v.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) <= at[i] * 1e-3)).length * 2 < c.ids.length)) continue;
+    const ids = c.ids.filter((_, i) => dist(r.s, c.pts[i]) > at[i]), pn = pans.get(c.pano);
+    const panel = r.own && !!pn && !pn.some((id) => dist(r.s, insXY(doc.items.get(id).e)) <= size(id));
+    if (ids.length || panel) out.set(key, { ids, panel });
+  }
+  return out;
 }
 
 /** Pano sembolünün yeri (PANO özniteliği eşleşen pano kategorisindeki ekleme) */

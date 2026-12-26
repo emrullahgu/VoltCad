@@ -211,6 +211,7 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 | `PNL.NOMAIN` | error | talep akımı için uygun ana şalter anma akımı yok | IEC 60364-4-43 433.1 |
 | `PNL.FEEDUNK` | unchecked | kök panonun besleme kablosunda Iz′ bilinmiyor | IEC 60364-5-52 523 |
 | `PNL.FEEDVD` | error | kök panonun besleme %e değeri pano sınırını aşıyor | IEC 60364-5-52 525 |
+| `PNL.TRAFO` / `PNL.TRAFOQ` | error / unchecked | proje trafosunun beslediği panoların talebi Sr değerini aşıyor: aktif güçle kesin / yalnız görünür güçle (kompanzasyona bağlı) | IEC 60364-1 311 |
 | `PNL.CALC` | error | pano hesabı yapılamadı (ör. besleme döngüsü) | — |
 
 Kullanılan formüller (ayrıntı `src/panel.js`, `src/ampacity.js`):

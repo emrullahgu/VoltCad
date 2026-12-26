@@ -279,6 +279,8 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
   }
   for (const b of N.buses) {
     if (G.nodes.has(`P:${b.name}`)) continue;
+    // yalnız pano barasının ayarı: pano silinince bara da yoktur (var sayılsa ona bağlı trafo / jeneratör sessizce boşta kalırdı)
+    if (!b.extra) { issue('staleBus', 'info', t('Kayıtlı bara ayarı "{bus}" artık modelde yok (pano silinmiş ya da adı değişmiş)', { bus: b.name }), [b.name]); continue; }
     addNode({ id: `N:${b.name}`, kind: 'bus', busKind: 'node', name: b.name, Un: b.Un ?? 400, sys: b.sys || '', extra: true });
   }
 
