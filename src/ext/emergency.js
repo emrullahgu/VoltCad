@@ -29,7 +29,7 @@ import { typesFromLibrary } from '../light/phfile.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { bulgePts } from '../geometry.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
-import { DYNAMIC_SYMBOLS } from '../symbols.js';
+import { effName } from '../light/emergonly.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
@@ -169,7 +169,6 @@ export function tagEntities(doc, ids, tag, label = t('Acil aydınlatma etiketi')
 
 const YES = new Set(['1', 'E', 'EVET', 'Y', 'YES', 'X', 'TRUE', 'ACIL', 'ACİL']);
 const SIGN_RE = /ACIL_?YON|ACİL_?YÖN|EXIT|CIKIS|ÇIKIŞ|ISARET|İŞARET|SIGN/i;
-const effName = (e) => { const d = DYNAMIC_SYMBOLS.find((x) => x.name === e?.name); if (!d) return e?.name; const st = d.states.find(([n]) => n === e._state) || d.states[0]; return st[1]; };
 const attr = (e, tags) => { for (const a of e?.attribs || []) if (tags.includes(String(a?.tag || '').toUpperCase())) { const v = typeof a.text === 'object' ? a.text?.text : a.text; if (String(v ?? '').trim()) return String(v).trim(); } return null; };
 /** Ekleme acil armatür mü: VC_ACIL_AYD (dinamik armatürde "Acil" durumu dahil), ACIL özniteliği, _acil.k = 'lum' ya da blok adı */
 export function isEmergencyInsert(e) {
@@ -310,12 +309,17 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
   return res;
 }
 
-/** Rapora girecek sonuç: son denetim aynı kapsamla GÜNCEL çizimde yeniden çalıştırılır (silinen armatürle eski "uygun" yazılmaz) */
+/**
+ * Rapora girecek sonuç: denetim GÜNCEL çizimde ve BÜTÜN ölçütlerle yeniden çalıştırılır. Silinen armatürle eski "uygun" yazılmaz;
+ * yalnız bir ölçütü denetleyen son komut (KACISYOLU) yetersiz alanları rapordan düşürmez. Yeniden açılan dosyada son denetim yoktur:
+ * etiketli nesne varsa ilk kez denetlenir. Etiket de denetim de yoksa null.
+ */
 export function currentLast(doc = modelDoc()) {
+  if (!doc?.items) return null;
   const last = docState(doc).last;
-  if (!last?.results) return null;
-  const now = analyze(doc, { only: last.only || null });
-  if (!now.results.length && last.results.length) docState(doc).last = last; // denetlenen nesneler silindi: bölüm rapordan sessizce düşmez
+  if (!last?.results && !modelEnts(doc).some(([, e]) => sanitizeTag(e._acil))) return null;
+  const now = analyze(doc);
+  if (!now.results.length && last?.results?.length) docState(doc).last = last; // denetlenen nesneler silindi: bölüm rapordan sessizce düşmez
   return now;
 }
 

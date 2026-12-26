@@ -380,7 +380,7 @@ async function scanDialog() {
       h('p', { class: 'muted', style: 'font-size:12px' }, t('"{name}" modu; durumlar: {v}. Ek enerjisiz: yalnız en yakın koruma açsaydı enerjili kalacak devre sayısı.', { name: S.mode.name, v: settings().cases.join(', ') })),
       bad.length ? h('div', { style: 'max-height:55vh;overflow:auto' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Arıza noktası'), t('Durum'), t('Akım'), t('İlk açan'), t('Ayrıca açabilen'), t('Ek enerjisiz')].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)))
-        : S.counts.unchecked ? '' : h('p', {}, t('Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).')),
+        : S.counts.unchecked ? '' : !S.counts.nodes ? h('p', {}, t('Taranacak nokta yok: denetim yapılmadı.')) : h('p', {}, t('Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).')),
       S.counts.unchecked ? h('p', { style: 'color:var(--unchecked)' }, t('{n} noktada seçicilik kontrol edilemedi (eksik veri ya da çok yönlü besleme); ayrıntı bulgularda.', { n: S.counts.unchecked })) : '',
       h('p', { class: 'note' }, t('Bulgular: {n} (ARIZA.SECICILIK, ARIZA.ACMAYOK, ARIZA.VERI). "Kural denetimine kat" açıksa MESAJLAR paletinde de görünür.', { n: S.findings.length })),
       h('div', { class: 'actions' },

@@ -14,7 +14,6 @@
   "Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "由旧版本保存的结果；无法确认是否仍与图纸一致 — 请用 YUZEYHESAP 重新计算：{list}",
   "Sahne programı okunamadı: {list} — \"Sahne=saat\" biçiminde, saati 0'dan büyük yazın. Eski program korundu.": "无法读取场景时间表：{list} — 请按“场景=小时”的形式输入，小时数大于 0。已保留原时间表。",
   "Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu denetlenemedi — GESYERLES ile yeniden yerleştirin": "使用旧版本完成的布置：倾角、方位角、支架和组件信息取自当前设置，无法确认与布置时一致 — 请用 GESYERLES 重新布置",
-  "GÜNCEL DEĞİL: yerleşim ayarı yerleştirmeden sonra değişti; bu bölümdeki değerler çizimdeki yerleştirmeye aittir — GESYERLES ile yeniden yerleştirin": "不是最新：布置后更改了布局设置；本节数值属于图中的布置 — 请用 GESYERLES 重新布置",
   "Elle profil boş: değer girin (kaldırmak için “Ufku kaldır”). Yüklü profil korundu.": "手动曲线为空：请输入数值（如需移除，请用“移除地平线”）。已保留加载的曲线。",
   "Evirici anma verimi girilmedi: %96 kabul edildi": "未输入逆变器额定效率：假定为 96%",
   "GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı": "GESDC 的交流电缆损耗未知（缺少交流电缆长度或逆变器功率）：使用设置中保存的交流电缆损耗 {v}%",

@@ -93,6 +93,8 @@ export function parseNumber(s, dec = null) {
   const v = parseNum(s, dec);
   return v == null && dec ? parseNum(s, null) : v; // sütun ayracına uymayan hücre: hücreden kestir
 }
+/** Binlik ayracından önce gelemeyecek ilk grup: sıfırla başlayan ya da 3 haneden uzun */
+const NOT_GROUP = /^(?:0\d*|\d{4,})$/;
 function parseNum(s, dec) {
   let t = String(s ?? '').trim();
   if (!t) return null;
@@ -113,7 +115,8 @@ function parseNum(s, dec) {
   const th = d === ',' ? '.' : ',';
   const parts = t.split(th);
   // binlik grupları 3 haneli olmalı (aksi hâlde ayraç yanlış kestirilmiştir)
-  if (parts.length > 1 && parts.slice(1).some((p) => !/^\d{3}/.test(p))) return null;
+  if (parts.length > 1 && parts.slice(1).some((p) => !/^\d{3}(?!\d)/.test(p))) return null;
+  if (parts.length === 2 && !(hasC && hasD) && NOT_GROUP.test(parts[0])) return null; // '0.125', '1234.567': ayraç ondalıktır
   t = parts.join('');
   if (t.split(d).length > 2) return null;
   const v = Number(t.replace(d, '.'));
@@ -140,10 +143,11 @@ export function detectDecimalInfo(values, hint = null) {
     if (nc && nd) { if (t.lastIndexOf(',') > t.lastIndexOf('.')) comma++; else dot++; continue; }
     if (nc > 1) { dot++; continue; }
     if (nd > 1) { comma++; continue; }
-    if (nc === 1) { if (/,\d{3}$/.test(t)) { ambiguous++; wComma++; } else comma++; }
-    if (nd === 1) { if (/\.\d{3}$/.test(t)) { ambiguous++; wDot++; } else dot++; }
+    const sure = NOT_GROUP.test(t.split(/[.,]/)[0].replace(/^[(+-]+/, '')); // '0.125' binlik olamaz
+    if (nc === 1) { if (!sure && /,\d{3}$/.test(t)) { ambiguous++; wComma++; } else comma++; }
+    if (nd === 1) { if (!sure && /\.\d{3}$/.test(t)) { ambiguous++; wDot++; } else dot++; }
   }
-  if (comma !== dot) return { dec: comma > dot ? ',' : '.', basis: 'strong', ambiguous };
+  if (comma !== dot) return { dec: comma > dot ? ',' : '.', basis: 'strong', ambiguous, ...(comma && dot ? { mixed: true } : {}) }; // mixed: sütunda iki yazım birlikte
   if (hint === ',' || hint === '.') return { dec: hint, basis: 'hint', ambiguous };
   if (comma || wComma === wDot) return { dec: null, basis: null, ambiguous };
   return { dec: wComma > wDot ? ',' : '.', basis: 'weak', ambiguous };
@@ -246,7 +250,13 @@ export function toCsv(rows, { sep = csvSep() } = {}) {
 /** Sayıyı çıktı dilindeki Excel'in okuyacağı biçimde yazar (binlik ayraçsız) */
 export const csvNum = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (round(+v, d) + 0).toString().replace('.', csvDec()));
 
+/** Sayıyı saklandığı duyarlıkta yazar (yuvarlanmaz; üstel yazım kullanılmaz) */
+export const csvFull = (v) => (v == null || !Number.isFinite(+v) ? '' : Math.abs(+v) < 1e-6 ? csvNum(v, 12) : String(+v).replace('.', csvDec()));
+
 // ---------------------------------------------------------------- fiyat listesi
+
+/** Pozu olmayan satıra verilen numara ("#12"): malzemeyi değil satırı gösterir, dosyanın sırası değişince kayar */
+export const isRowPoz = (p) => /^#/.test(String(p ?? '').trim());
 
 let seq = 0;
 /** Kısa, çakışmasız liste kimliği */
@@ -257,15 +267,16 @@ export const newListId = () => `L${Date.now().toString(36)}${(seq++).toString(36
  * @returns {{map: (string|null)[], known: number}}
  */
 export function mapHeader(cells) {
-  const map = cells.map((c) => {
-    const k = headKey(c);
-    if (!k) return null;
-    const exact = COLUMNS.find((x) => x.alias.includes(k));
-    if (exact) return exact.key;
-    // önek eşleşmesi ('Birim Fiyatı (TL)' → birimfiyati…): en uzun eşanlamlı kazanır ('birim' değil 'birimfiyati')
+  const keys = cells.map(headKey);
+  const map = keys.map((k) => (k && COLUMNS.find((x) => x.alias.includes(k))?.key) || null);
+  // önek eşleşmesi ('Birim Fiyatı (TL)' → birimfiyati…): en uzun eşanlamlı kazanır ('birim' değil 'birimfiyati'). Tam adı yazılmış
+  // sütun önceliklidir: 'Fiyat Birimi', sağındaki 'Birim Fiyat'ın yerini almasın
+  const exact = new Set(map);
+  keys.forEach((k, i) => {
+    if (!k || map[i]) return;
     let best = null, len = 3;
     for (const x of COLUMNS) for (const a of x.alias) if (a.length > len && k.startsWith(a)) { best = x; len = a.length; }
-    return best ? best.key : null;
+    if (best && !exact.has(best.key)) map[i] = best.key;
   });
   // aynı anahtar iki kez: ilki kullanılır
   const seen = new Set();
@@ -338,7 +349,7 @@ export function parsePriceList(input, o = {}) {
     const texts = body.map((i) => raw(rows[i], 'price')).filter((v) => typeof v !== 'number').map((v) => cellText(v).trim());
     const di = detectDecimalInfo(texts, isRows ? (o.decimalHint ?? null) : decimalHint(delim));
     dec = di.dec;
-    if (di.ambiguous && di.basis !== 'strong') {
+    if (di.ambiguous && (di.basis !== 'strong' || di.mixed)) {
       const how = dec === ',' ? t('"." binlik, "," ondalık') : dec === '.' ? t('"." ondalık, "," binlik') : t('her hücre kendi içinden');
       const p = { n: di.ambiguous, how, delim: delim === '\t' ? t('sekme') : delim };
       warnings.push(di.basis === 'hint' && delim
@@ -506,9 +517,9 @@ export function priceListRows(list) {
   return [COLUMNS.map((c) => c.head), ...(list?.items || []).map((x) => [x.poz, x.desc, x.unit, n(x.price), x.currency, n(x.waste), n(x.labor), x.cat || '', x.match || '', x.note || ''])];
 }
 
-/** Fiyat listesini şablon biçiminde CSV'ye yazar (düzenleyip yeniden yüklemek için) */
+/** Fiyat listesini şablon biçiminde CSV'ye yazar (düzenleyip yeniden yüklemek için; sayılar saklandığı duyarlıkta) */
 export function priceListCsv(list) {
-  return toCsv([COLUMNS.map((c) => c.head), ...list.items.map((x) => [x.poz, x.desc, x.unit, csvNum(x.price, 4), x.currency, csvNum(x.waste, 2), csvNum(x.labor, 2), x.cat || '', x.match || '', x.note || ''])]);
+  return toCsv([COLUMNS.map((c) => c.head), ...list.items.map((x) => [x.poz, x.desc, x.unit, csvFull(x.price), x.currency, csvFull(x.waste), csvFull(x.labor), x.cat || '', x.match || '', x.note || ''])]);
 }
 
 /** Boş şablon: başlık + açıklama satırları ('#' ile başlayanlar yüklemede yok sayılır) */

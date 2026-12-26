@@ -446,7 +446,7 @@ const PH = ['L1', 'L2', 'L3'];
  * @param {{lookup?: (id)=>object|null, extra?: [{key, label, P, src}]}} opts d3c/cabcheck: lookup verilirse cihazın katalog
  *   kaydındaki Pv (losses.table / Pv_W_per_pole_at_In) kutup başına kayıp olarak kullanılır (öncelik: elle > katalog > tablo);
  *   katalog kaydı olan KAK (rcdCatalogId) ayrı satır olur. extra: sabit kayıplı ek cihaz satırları (ör. pano yerleşimindeki
- *   güç kaynağı, kontaktör — katalog P_W). opts verilmezse davranış eskisiyle aynıdır.
+ *   güç kaynağı, kontaktör — katalog P_W); {eksik: true} kaybı bilinmeyen cihazdır. opts verilmezse davranış eskisiyle aynıdır.
  */
 export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   const ov = st.overrides || {};
@@ -542,8 +542,16 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     }
   }
   for (const x of Array.isArray(opts?.extra) ? opts.extra : []) {
-    if (!x || !x.key || !(num(x.P, -1) >= 0)) continue;
-    add({ key: x.key, kind: 'catalog', label: x.label || x.key, P: +x.P, Pcalc: +x.P, src: x.src || '' });
+    if (!x || !x.key) continue;
+    if (x.eksik) { // panodaki cihazın kaybı bilinmiyor: elle yazılmış, satırı kapatılmış ya da adıyla ek kayıp satırına yazılmışsa eksik değildir
+      const r = { key: x.key, kind: 'catalog', label: x.label || x.key, Pcalc: 0, src: '', at: x.at };
+      add(r);
+      const named = !!x.tag && st.custom.some((c) => sayi(c.W) != null && String(c.name ?? '').split(/[\s,;()]+/).includes(x.tag));
+      if (!r.off && r.Pman == null && !named) r.eksik = true;
+      continue;
+    }
+    if (!(num(x.P, -1) >= 0)) continue;
+    add({ key: x.key, kind: 'catalog', label: x.label || x.key, P: +x.P, Pcalc: +x.P, src: x.src || '', ...(x.at ? { at: x.at } : {}) });
   }
   for (let i = 0; i < st.custom.length; i++) {
     const c = st.custom[i];

@@ -14,7 +14,7 @@ import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js'
 import { buildNetModel } from '../net/model.js';
 import { modesOf } from '../net/opmodes.js';
 import {
-  runHarmonicStudy, normalizeHfSettings, flowProfiles, BUILTIN_SPECTRA, LAWS, SKIN, TRIPLEN, HF_DEFAULTS,
+  runHarmonicStudy, normalizeHfSettings, flowProfiles, BUILTIN_SPECTRA, LAWS, SKIN, TRIPLEN, HF_DEFAULTS, dropSpectrum,
 } from '../net/harmflow.js';
 import { designFilter, setFilterType, FILTER_TYPES, DETUNED_P, TUNED_HN } from '../net/filters.js';
 import { BUILTIN_LIMITS } from '../net/harmlimits.js';
@@ -214,7 +214,7 @@ export function render(el) {
 
   // ---- spektrumlar ----
   const kindRows = Object.entries(KINDS).map(([k, l]) => h('tr', {}, td(l, false), h('td', {}, selIn(st.byKind, k, [[null, t('(harmonik yok)')], ...specOpts.slice(1)]))));
-  const userRows = st.spectra.map((s, i) => h('tr', {}, td(s.name, false), td(Object.entries(s.pct).slice(0, 8).map(([hh, v]) => `${hh}:${f(v, 1)}`).join(' '), false), h('td', {}, btn(t('Sil'), () => { st.spectra.splice(i, 1); rerender(); }))));
+  const userRows = st.spectra.map((s) => h('tr', {}, td(s.name, false), td(Object.entries(s.pct).slice(0, 8).map(([hh, v]) => `${hh}:${f(v, 1)}`).join(' '), false), h('td', {}, btn(t('Sil'), () => { dropSpectrum(st, s.id); rerender(); }))));
   const csvInput = h('input', { type: 'file', accept: '.csv,.txt', style: 'display:none', onchange: async () => {
     const file = csvInput.files?.[0];
     if (!file) return;

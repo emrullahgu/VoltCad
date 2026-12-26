@@ -15,6 +15,7 @@ import { KINDS as PANEL_KINDS, computeProject, computePanel, RCD_TYPES } from '.
 import { validateRecord, KINDS as CAT_KINDS, LAYER_LABEL } from './catalog.js';
 import { fieldValue } from './reports.js';
 import { sameValue } from './ui/grid.js';
+import { renumberCircuitData } from './panelkeys.js';
 import { t, tc } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -310,12 +311,15 @@ export function circuitPlan(project, changes) {
 /** Yamaları uygular (side 'after') ya da geri alır ('before'); devre nesneleri yerinde değişir (pano arayüzü başvuruları korunur) */
 export function applyCircuitPatches(project, patches, side = 'after') {
   const list = project?.list || [];
+  const nos = new Map(); // pano → eski no → yeni no (numaraya bağlı hesap ayarları birlikte taşınır; geri alınabilir)
   for (const p of side === 'after' ? patches : [...patches].reverse()) {
     const c = list[p.pi]?.circuits?.[p.ci];
     if (!c) continue;
     const src = side === 'after' ? p.set : p.prev;
+    if ('no' in src) { const n = list[p.pi].name; if (!nos.has(n)) nos.set(n, new Map()); nos.get(n).set(String(c.no ?? ''), String(src.no ?? '')); }
     for (const [k, v] of Object.entries(src)) { if (v === undefined) delete c[k]; else c[k] = clone(v); }
   }
+  for (const [n, m] of nos) renumberCircuitData(project, n, m);
 }
 
 // ---------------------------------------------------------------- katalog

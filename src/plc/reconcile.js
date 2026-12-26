@@ -12,7 +12,7 @@
 //      {op:'del', uid}) — src/ops.js işlem biçiminin PLC modeline uyarlaması.
 //   5. applyPlcOps: işlemler atomik doğrulanır; dryRun'da model değişmez, özet ve ters işlemler üretilir (önizleme). Üretilmiş
 //      PLC sayfalarındaki metinler için ayrıca belge işlemleri (src/ops.js applyOps, dryRun) hazırlanır: pageTextOps.
-import { allocate, assignmentRows, normalizeModel, cloneModel, cardByUid, pointKeep, pointIsEmpty, parseAddress, identProblem, cardLabel, DATA_TYPES, CARD_KINDS, SIG_TYPES } from '../plc.js';
+import { allocate, assignmentRows, deviceIndex, normalizeModel, cloneModel, cardByUid, pointKeep, pointIsEmpty, parseAddress, identProblem, cardLabel, DATA_TYPES, CARD_KINDS, SIG_TYPES } from '../plc.js';
 import { readWorkbook, parseCsv } from '../xlsx.js';
 import { newUid, validUid } from '../uid.js';
 import { scanPages, parseMarker, validField, channelValues, normalizeState } from './pages.js';
@@ -267,7 +267,7 @@ const paperOf = (md, L) => (typeof md.paperDoc === 'function' ? md.paperDoc(L) :
  */
 export function pageTextOps(md, next) {
   const alloc = allocate(next);
-  const all = assignmentRows(next, { alloc });
+  const all = assignmentRows(next, { alloc, devices: deviceIndex(md) }); // cihazsız okunursa sayfadaki "sayfa/sütun" başvuruları silinirdi
   const rows = new Map(all.map((r) => [`${r.card.uid}|${r.ch}`, r]));
   const byCard = new Map();
   for (const r of all) { if (!byCard.has(r.card.uid)) byCard.set(r.card.uid, []); byCard.get(r.card.uid).push(r); }

@@ -1,0 +1,12 @@
+{
+  "\"{no}\" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde": "번호 \"{no}\"이(가) 전위 {pot}에서 서로 연결되지 않은 전선 {n}개에 사용됨",
+  "PANOYERLESIM: \"Şemadaki cihazları yerleştir\" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin": "PANOYERLESIM: \"회로도의 기기 배치\"를 켜거나 더 큰 외함을 선택하십시오. PLC 카드는 같은 태그의 추가 기기로 추가하십시오",
+  "{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin": "{panel}: 회로 {no}이(가) 회로도에 {n}번 그려져 있지만({list}) 부하표에는 한 행뿐입니다 — 복사한 회로를 부하표에 추가하십시오",
+  "PLC kart sayfası atama listesiyle uyuşmuyor": "PLC 카드 페이지가 할당 목록과 일치하지 않습니다",
+  "PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)": "PLCSAYFA로 페이지를 다시 생성하십시오(잠긴 페이지나 수동 편집한 페이지에서는 문자를 직접 수정)",
+  "{name}: {n} yazı atama listesinden farklı ({list})": {
+    "one": "{name}: 문자 {n}개가 할당 목록과 다릅니다({list})",
+    "other": "{name}: 문자 {n}개가 할당 목록과 다릅니다({list})"
+  },
+  "{name}: kanal düzeni atama listesinden farklı": "{name}: 채널 배치가 할당 목록과 다릅니다"
+}

@@ -15,7 +15,7 @@ export default {
   id: 'panel', name: t('Pano cetveli'), version: '1', source: 'dim',
   desc: t('Devre ve pano denetimleri: Ib ≤ In ≤ Iz′, gerilim düşümü, otomatik kesme (Zs·Ia), KAK, motor kalkışı, kesme kapasitesi, seçicilik'),
   rules: [
-    ...ROW_RULES.map((r) => ({
+    ...ROW_RULES.filter((r) => !r.own).map((r) => ({
       code: r.code, scope: 'circuit', severity: r.severity, clause: r.clause, fix: r.fix,
       check: (t) => {
         const x = rowRuleContext(t.pn, t.row);
@@ -43,7 +43,7 @@ export default {
       code: 'PNL.ICN', scope: 'panel', severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'),
       fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın'),
       check: (t) => (icnStatus(t.pn, t.res).ok === false
-        ? { message: icnBadText(t.pn, t.res, nf, i18n.t, t.res.IkNet ? i18n.t(' (Ik3 ağ kısa devre hesabından, KISADEVRE)') : t.res.ik3Auto ? i18n.t(' (Ik3 IEC 60909 zincirinden)') : '') } : null),
+        ? { message: icnBadText(t.pn, t.res, nf, i18n.t, t.res.ik3Mode ? '' : t.res.IkNet ? i18n.t(' (Ik3 ağ kısa devre hesabından, KISADEVRE)') : t.res.ik3Auto ? i18n.t(' (Ik3 IEC 60909 zincirinden)') : '') } : null),
     },
     {
       code: 'PNL.MAINSEL', scope: 'panel', severity: 'info', clause: SEL_CLAUSE,

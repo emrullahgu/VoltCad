@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "Ogranicznik przepięć (SPD) typu {type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "Dobierz typ RCD do rodzaju obciążenia i układu sieci",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}: przyjęto generację 0 (najbardziej niekorzystny stan obciążenia); stany z generacją i ładowaniem oblicza GESBAGLANTI",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "Układ AC w GESDC to {sys}, w projekcie {proj}: nie można było sprawdzić TT — popraw pole „System” w oknie GESDC",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "Prąd generacji lub ładowania przekracza zabezpieczenie linii zasilającej",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "Zwiększ zabezpieczenie i przekrój kabla zasilającego odpowiednio do prądu falownika albo ogranicz moc falownika / ładowania",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}: {durum} — prąd {I} A > zabezpieczenie In = {In} A"
+}

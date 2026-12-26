@@ -36,6 +36,7 @@ import {
 import { ETA_DEFAULT, KST_DEFAULT } from '../panel.js';
 import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import { csvRow } from '../csvout.js';
+import { idealSourceNodes } from './eksikboy.js';
 import { toOut } from '../i18nout.js';
 
 const { C } = X;
@@ -342,6 +343,12 @@ export function msPrepare({ M, mode = null, lfSettings = {}, settings = {}, look
       issue('msInverter', 'info', t('{name}: evirici beslemeli kalkışta akım sınırı modellenmez (ideal kaynak) — üretici kalkış verisi esastır', { name: s.name }), [s.id]);
     }
   }
+  const ideal = idealSourceNodes(M, B.net, gen);
+  if (ideal.names.length) {
+    const list = ideal.names.map((name) => t('{name}: kaynak verisi yok', { name }));
+    issue('msNoSourceZ', 'unchecked', t('Kaynak iç empedansı bilinmiyor ({list}): gerilim çökmesi olduğundan küçük hesaplanır, sınırlar kontrol edilemez. Trafo Sr ve uk ya da şebeke S"kQ girin', { list: ideal.names.join(', ') }));
+    for (const id of ideal.nodes) B.missing.set(id, [...(B.missing.get(id) || []), ...list]);
+  }
   return { lst, st, md0, T, B, issues, issue, solver, so, gen };
 }
 
@@ -434,7 +441,8 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
       const c = evaluate(`t = ${nf(t, 1)} s`, { kind: 'step', t, running: [...running, ...(st.sequence.unlistedOff ? [] : unlisted.map((m) => m.key))] }, newMs, prevMs, offIds);
       steps.push(c);
     }
-    sequence = { steps, unlisted: unlisted.map((m) => m.key), unlistedOff: st.sequence.unlistedOff, ok: steps.length ? overall(steps.map((s) => s.ok)) : true, worst: steps.reduce((w, s) => (s.worstBus && (w == null || s.worstBus.dip > w.worstBus.dip) ? s : w), null) };
+    sequence = { steps, unlisted: unlisted.map((m) => m.key), unlistedOff: st.sequence.unlistedOff, ok: overall(steps.map((s) => s.ok)), // hesaplanan adım yoksa null: denetim yapılmadı
+      worst: steps.reduce((w, s) => (s.worstBus && (w == null || s.worstBus.dip > w.worstBus.dip) ? s : w), null) };
   }
   // bulgular
   for (const c of [...cases, ...(sequence?.steps || [])]) {

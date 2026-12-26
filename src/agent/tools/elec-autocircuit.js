@@ -12,7 +12,7 @@
 import {
   loadItems, planCircuits, circuitNumbers, usedNumbers, suggestStartNo, circuitRoute, autoCircuitChanges, CAT_LABEL, DEFAULT_CAT_ORDER, planCat,
 } from '../../autocircuit.js';
-import { isLoadSymbol, typeKey, getAttr, parsePowerW, panelLocation, polyLength, DEFAULT_POWER } from '../../electrical.js';
+import { isLoadSymbol, typeKey, getAttr, parsePowerW, panelLocation, polyLength, lengthUnknown, lengthUnknownText, DEFAULT_POWER } from '../../electrical.js';
 import { unitToMeter } from '../../calc.js';
 import {
   ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, rd, checkInput, fitElec, idIndex, uidOfId, sandboxOps, boxIdGen, rationaleText,
@@ -126,9 +126,9 @@ export function circuitPlan(doc, project, input, selection = []) {
   const rows = P.plan.map((c) => {
     const rp = circuitRoute(P.start, c.items, P.ortho, 0);
     const L = rp.length >= 2 ? polyLength(rp) : 0;
-    return { no: c.no, cat: c.cat, symbols: c.n, W: rd(c.W, 1), route_length: rd(L, 2), route_m: rd(L * toM, 2), ...(c.over ? { over: c.over } : {}), uids: c.ids.map((id) => uidOfId(doc, id)).filter(Boolean) };
+    return { no: c.no, cat: c.cat, symbols: c.n, W: rd(c.W, 1), route_length: rd(L, 2), route_m: lengthUnknown(doc) ? null : rd(L * toM, 2), ...(c.over ? { over: c.over } : {}), uids: c.ids.map((id) => uidOfId(doc, id)).filter(Boolean) };
   });
-  P.assumptions.push(t('Güzergâh boyu çizim biriminden metreye {k} çarpanıyla (INSUNITS)', { k: toM }));
+  if (lengthUnknown(doc)) P.warnings.push(lengthUnknownText()); else P.assumptions.push(t('Güzergâh boyu çizim biriminden metreye {k} çarpanıyla (INSUNITS)', { k: toM }));
   const head = {
     panel: input.panel, panel_in_project: !!P.pn, start: P.start.map((v) => rd(v, 3)), start_from: P.startFrom,
     circuits_total: rows.length, symbols_total: P.items.reduce((s, i) => s + i.n, 0), W_total: rd(P.items.reduce((s, i) => s + i.W, 0), 1),

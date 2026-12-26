@@ -68,7 +68,7 @@ const KA_MAX = 200;
 /**
  * Kesme kapasitesi: Icn ≥ Ik3. Ze'den bulunan U0/Ze (res.IkLow, A) yalnız alt sınırdır: Icn'i aşıyorsa kesin uygunsuz, aşmıyorsa kanıt değildir. Rapor, pano penceresi, kural motoru ve asistan aynı sonucu kullanır.
  * Bir cihazın kendi kaydındaki değer (res.icnDev) pano Icn değerinden küçükse o kullanılır; büyükse pano değeri kalır.
- * @returns {{ok: boolean|null, why: null|'Ik3'|'Icn'|'unit', low?: number, icn?: number}} ok null: denetlenemedi (why); low: uygunsuzluk U0/Ze'den (kA); icn: karşılaştırılan değer (kA)
+ * @returns {{ok: boolean|null, why: null|'Ik3'|'Icn'|'unit'|'net', low?: number, icn?: number}} ok null: denetlenemedi (why); low: uygunsuzluk U0/Ze'den (kA); icn: karşılaştırılan değer (kA)
  */
 export function icnStatus(pn, res) {
   const ik = posOf(res?.Ik3), field = posOf(pn?.Icn), icn = field == null ? null : Math.min(field, res?.icnDev?.icn ?? field);
@@ -77,6 +77,7 @@ export function icnStatus(pn, res) {
   if (ik == null) return { ok: null, why: 'Ik3' };
   if (icn == null) return { ok: null, why: 'Icn' };
   if (ik > KA_MAX || icn > KA_MAX || (field > KA_MAX && icn >= ik)) return { ok: null, why: 'unit' }; // kaydı düşük bir cihaz, pano alanındaki birim hatasını örtmez
+  if (icn >= ik && icn < posOf(res?.ik3Net)) return { ok: null, why: 'net', icn };
   return { ok: icn >= ik, why: null, icn };
 }
 /** Karşılaştırılan Icn pano alanından değil bir cihazın kaydından geliyorsa " (katalog kaydı: devre 3)"; yoksa '' */
@@ -88,9 +89,11 @@ export function icnDevText(pn, res, t) {
 export function icnBadText(pn, res, nf, t, src = '') {
   const { low, icn = +pn.Icn || 0 } = icnStatus(pn, res), dev = icnDevText(pn, res, t);
   return low ? t('Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA', { ik: nf(low, 2), icn: nf(icn, 1) }) + dev
-    : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(icn, 1), v1: dev + src });
+    : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(icn, 1), v1: dev + ik3ModeText(res, t) + src });
 }
-export const icnWhy = (why, t) => (why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
+/** Ik3 ağ modelinin en elverişsiz işletme modundan geldiyse adı (computeProject res.ik3Mode); yoksa '' */
+export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: res.ik3Mode }) : '');
+export const icnWhy = (why, t) => (why === 'net' ? t('Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Otomatik kesmenin denetlenemediği nedenler (panel.js loopMiss; hat boyu "len" satır kuralında) */
 export const loopMissText = (miss, t) => ({
   Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, "Koruma" bölümü, RA alanı)'), In: () => t('koruma anma akımı bilinmiyor'), II: () => t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
@@ -187,7 +190,9 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     if (!(+pn.limitTotal > 0) && !['sayac', 'trafo'].includes(res.supply ?? pn.supply)) add('PNL.SUMUNK', t('Kaynaktan Σ%e sınırı denetlenmedi: besleme şekli seçilmedi'));
     else if (!feedDropKnown(pn)) add('PNL.SUMUNK', feedMissText(feedDropMiss(pn), t));
   }
-  if (!f.busway && cableConflicts(f).length) out.push({ code: 'PNL.FEEDCABLE', text: t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: f.cable, fark: conflictText(f) }) });
+  // yük birden çok fazdaysa besleme üç fazlıdır: 3 damarlı kablo (tek fazlı abonelikten kalan) yetmez; tek fazlı yükte 3 damar doğrudur
+  const f3 = Object.values(res.phases || {}).filter((v) => v > 0).length > 1 ? { ...f, phase: '3F' } : f;
+  if (!f.busway && cableConflicts(f3).length) out.push({ code: 'PNL.FEEDCABLE', text: t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: f.cable, fark: conflictText(f3) }) });
   if (res.main && res.feedAmp?.needIz) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: Iz′ bilinmiyor, akım taşıma denetlenmedi', { cable: f.cable || '—' }) });
   const amp = res.feedAmp || {}, kgUnk = amp.kgMissing || amp.kgOut;
   if (res.main && !amp.needIz && (kgUnk || amp.izMiss?.length) && amp.okIz !== false) {

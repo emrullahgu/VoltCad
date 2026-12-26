@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode}; KISADEVRE)": " (z modelu sieci, stan pracy: {mode}; KISADEVRE)",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "Nie można sprawdzić zdolności wyłączania: wartość Ik3 wpisana dla rozdzielnicy jest mniejsza niż wynik obliczenia zwarciowego, a Icn nie wystarcza dla wartości obliczonej",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "Obciążenia agregatu zmieniły się po pobraniu z rozdzielnic: {list}. Wynik obliczono dla starych obciążeń; odśwież poleceniem \"Wypełnij z rozdzielnic\"."
+}

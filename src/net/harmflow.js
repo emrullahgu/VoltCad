@@ -29,6 +29,7 @@ import { SparseBuilder, luFactor, luSolve, refactor, zbusView, SingularError } f
 import { CVec } from './cplx.js';
 import { judge } from '../verdict.js';
 import { buildLfNetwork, normalizeLfSettings, sourceModel, runLoadFlow, pickMode } from './loadflow.js';
+import { sourceZUnknown } from './eksikboy.js';
 import { topology } from './opmodes.js';
 import { resolveBus } from './model.js';
 import { idealSpectrum, H_MAX } from '../harmonics.js';
@@ -122,6 +123,11 @@ export function normalizeHfSettings(raw) {
   const specOk = (v) => v === 'none' || v === 'ext' || ids.has(v);
   if (o.byKind && typeof o.byKind === 'object') for (const [k, v] of Object.entries(o.byKind)) if (specOk(v) && v !== 'ext') r.byKind[k] = v;
   if (o.loads && typeof o.loads === 'object') for (const [k, v] of Object.entries(o.loads)) if (v && specOk(v.spec)) r.loads[k] = { spec: v.spec };
+  // tanımı silinmiş spektrum: yük sessizce doğrusal sayılmasın (hesapta bildirilir)
+  const lost = Object.entries({ ...(o.lostLoads || {}), ...Object.fromEntries(Object.entries(o.loads || {}).map(([k, v]) => [k, str(v?.spec)])) }).filter(([k, s]) => str(s) && !r.loads[k] && !specOk(s));
+  if (lost.length) r.lostLoads = Object.fromEntries(lost);
+  const lostK = Object.entries(o.lostKind || {}).filter(([k, s]) => str(s) && !Object.hasOwn(o.byKind || {}, k)); // dropSpectrum yazar; türe yeni seçim yapılınca düşer
+  if (lostK.length) r.lostKind = Object.fromEntries(lostK);
   for (const j of Array.isArray(o.inj) ? o.inj : []) {
     if (!j || !str(j.bus)) continue;
     r.inj.push({ bus: str(j.bus), name: str(j.name) || 'Enjeksiyon', I1: pos(j.I1), P: pos(j.P), cos: Math.min(1, Math.max(0.05, num(j.cos, 1))), spec: specOk(j.spec) && j.spec !== 'ext' ? j.spec : '6p', on: j.on !== false });
@@ -132,6 +138,12 @@ export function normalizeHfSettings(raw) {
     r.filters.push({ bus: str(f.bus), name: str(f.name) || '', type, Qeff: pos(f.Qeff), p: pos(f.p), hn: pos(f.hn), q: pos(f.q), Ur: pos(f.Ur), on: f.on !== false });
   }
   return r;
+}
+
+/** Kullanıcı spektrumunu siler; onu kullanan yük türleri "bulunamadı" olarak işaretlenir (yükler sessizce doğrusal sayılmasın) */
+export function dropSpectrum(st, id) {
+  st.spectra = (st.spectra || []).filter((s) => s.id !== id);
+  for (const [k, v] of Object.entries(st.byKind || {})) if (v === id) { delete st.byKind[k]; (st.lostKind ||= {})[k] = id; }
 }
 
 /** Spektrum çözümleme: yerleşik / kullanıcı / dış kaynak (getHarmonics profili) → {pct, ang, name} | null */
@@ -233,6 +245,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
       const t = kind === 'mvtrafo' ? sourceModel({ ...n, srcKind: 'trafo' }).Z : s.Z;
       sh.R0 = kind === 'grid' ? sh.R : t.re; sh.X0 = kind === 'grid' ? sh.X : t.im;
       if (!(Math.hypot(sh.R, sh.X) > 0)) { sh.ground = true; issue('idealSource', 'info', i18n.t('{name}: kaynak empedansı yok (S"kQ / trafo verisi eksik) — harmonik gerilimi kaynak barasında ≈ 0 kabul edildi (iyimser; PCC denetimi yapılamaz)', { name: sh.name }), [s.id]); }
+      else if (sourceZUnknown(n, s.Z)) { sh.partial = true; issue('idealSource', 'info', i18n.t('{name}: trafo Sr / uk girilmemiş, yalnız OG şebekesinin empedansı hesaba girdi; harmonik gerilimi olduğundan küçük', { name: sh.name }), [s.id]); }
       if (kind === 'grid') sh.note = i18n.t('şebeke (Z0 bilinmiyor: 3k için Z1 kullanıldı)');
     } else if (kind === 'gen') {
       const Ur = pos(p.Ur) ?? 400, Sr = pos(p.Sr), xd = pos(p.xd2);
@@ -258,7 +271,8 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     for (const c of lf.comp) if (c.Qsw > 0) addFilter(c.bus, { type: st.lfCompP > 0 ? 'detuned' : 'cap', Qeff: c.Qsw, p: st.lfCompP || null }, `${c.name} kompanzasyonu (YUKAKISI, ${nf(c.Qsw, 1)} kVAr)`, 'lf');
   }
   // yükler: harmonik kaynağı ya da (isteğe bağlı) doğrusal sönüm
-  const injections = [], fund = [], vfdAuto = [];
+  const injections = [], fund = [], vfdAuto = [], lost = [];
+  let undef = 0; // spektrumu hiç atanmamış yük
   for (const l of net.loads) {
     if (!T.energized.has(l.node)) continue;
     const U = Un.get(l.node) ?? 400;
@@ -267,9 +281,11 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
     const I1 = (S * 1e3) / (SQ3 * U), phi1 = Math.atan2(Q, P);
     fund.push({ node: l.node, I1, ang: -phi1 });
     const kind = l.meta?.kind || '';
-    let a = st.loads[l.id]?.spec ?? (profiles?.get?.(l.id) ? 'ext' : null) ?? st.byKind[kind] ?? null;
+    let a = st.loads[l.id]?.spec ?? st.lostLoads?.[l.id] ?? (profiles?.get?.(l.id) ? 'ext' : null) ?? st.byKind[kind] ?? st.lostKind?.[kind] ?? null;
     let sp = resolveSpectrum(a, st, profiles?.get?.(l.id));
     const name = `${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`;
+    if (a != null && a !== 'none' && !sp) lost.push(`${name} (${a === 'ext' ? 'HARMONIK' : a})`);
+    if (a == null) undef++;
     let vx = null; // d3c/vfdload: spektrum atanmamış VFD yükü → yük satırı / varsayılan (6 darbeli, teori) spektrumla kaynak
     if (a == null && l.meta?.vfd) { vx = vfdSpectrum(l.meta.vfd, st, name, l.id, issue, { single: l.conn !== '3F' }); if (vx) { a = vx.spec; sp = vx.sp; } }
     if (sp && Object.keys(sp.pct).length) { injections.push({ id: l.id, node: l.node, name, I1, phi1, pct: sp.pct, ang: sp.ang, spec: a, specName: sp.name, kind, ...(vx ? { vfd: true, theory: vx.theory } : {}) }); if (vx) vfdAuto.push(name); continue; }
@@ -290,6 +306,9 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   });
   for (const sh of shunts) if (sh.kind === 'filter') fund.push({ node: sh.node, I1: sh.F.I1, ang: Math.PI / 2 });
   if (vfdAuto.length) issue('vfdSpectrum', 'info', t('{length} sürücülü (VFD) yük, spektrum atanmadığı için yük satırındaki / varsayılan spektrumla harmonik kaynağı alındı (yerleşik spektrumlar TEORİDİR; üretici / ölçüm verisi esastır): {v1}{v2}', { length: vfdAuto.length, v1: vfdAuto.slice(0, 8).join(', '), v2: vfdAuto.length > 8 ? ' …' : '' }));
+  if (lost.length) issue('spectrumLost', 'unchecked', t('Atanmış spektrumu bulunamayan yük doğrusal hesaplandı, sınırlar kontrol edilemez: {list}. Spektrumu yeniden atayın', { list: lost.join(', ') }));
+  const gaps = lost.length ? [t('yük spektrumu bulunamadı: {list}', { list: lost.join(', ') })] : [];
+  if (!injections.length && undef) gaps.push(t('harmonik kaynağı atanmamış'));
   if (!injections.length) issue('noInjection', 'info', t('Harmonik kaynağı atanmış yük yok — yük spektrumlarını (tür ya da devre bazında) ya da bara enjeksiyonu tanımlayın'));
   // yük akışından yalnız kaynak akımı (IEEE 519 IL varsayılanı: eşzamanlılık katsayılı en büyük talep yaklaşığı)
   let ILsrc = null;
@@ -303,7 +322,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   return {
     f1: st.f1, hmax: st.hmax,
     opts: { law: st.law, skin: st.skin, srcR: st.srcR, triplen: st.triplen },
-    nodes, series, shunts, injections, fund, ILsrc, pcc: pccSh ? pccSh.id : null, issues,
+    nodes, series, shunts, injections, fund, ILsrc, gaps, pcc: pccSh ? pccSh.id : null, issues,
   };
 }
 
@@ -579,7 +598,7 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
   // Empedansı bilinmeyen dal (0 Ω alınır): tek kaynaklı, şöntsüz ağda yalnız aşağısındaki baralar etkilenir; kondansatör,
   // sönüm ya da ikinci kaynak varsa akım paylaşımı ve rezonans bütün ağda değişir. Etkilenen yerde "uygun" denemez (null).
   // Kaynak empedansı da böyledir: 0 Ω kaynakta gerilim bozulması ≈ 0 çıkar, bu yüzden aşım yoksa hiçbir bara uygun sayılmaz.
-  const srcMiss = hnet.shunts.filter((s) => s.kind === 'source' && s.ground).map((s) => t('{name}: kaynak verisi yok', { name: s.name }));
+  const srcMiss = [...(hnet.gaps || []), ...hnet.shunts.filter((s) => s.kind === 'source' && (s.ground || s.partial)).map((s) => t('{name}: kaynak verisi yok', { name: s.name }))];
   const allMiss = [...new Set([...srcMiss, ...hnet.nodes.flatMap((n) => (n.on && n.missing) || [])])];
   const coupled = hnet.shunts.some((s) => s.kind !== 'source') || hnet.shunts.length > 1;
   const missOf = (nd) => (coupled ? allMiss : [...srcMiss, ...(nd?.missing || [])]);

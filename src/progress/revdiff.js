@@ -14,6 +14,9 @@ import { srcOut, itemOut, pctOut } from '../i18nout.js';
 
 export const DIFF_STATUS = { added: N_('Eklendi'), removed: N_('Kalktı'), changed: N_('Değişti'), same: N_('Aynı') };
 
+/** Miktar ondalığı: km / 100 m birimli satırda 3 ondalık metreyi yutar */
+const dig = (u) => (unitFactor('m', u).factor < 1 ? 6 : 3);
+
 /** Sözleşmeden metraj birimi başına fiyat: anahtar → {price, poz, unit} */
 export function pricesFromContract(contract) {
   const m = new Map();
@@ -21,10 +24,11 @@ export function pricesFromContract(contract) {
   for (const it of contract?.items || []) if (it.key && !m.has(it.key)) m.set(it.key, { price: (+it.price || 0) * (it.factor > 0 ? it.factor : 1) * (1 + (+it.waste || 0) / 100), poz: it.poz, src: 'sözleşme', unit: it.qtyUnit || it.unit });
   return m;
 }
-/** Maliyet satırlarından etkin fiyat (fire, birim çarpanı ve kur dahil): anahtar → {price, poz} */
-export function pricesFromCost(cost) {
+/** Maliyet satırlarından etkin fiyat (fire, birim çarpanı ve kur dahil): anahtar → {price, poz}. k: 1 keşif para birimi kaç karşılaştırma
+ *  para birimi eder (boqcost.js rateTo); null ise (kur yok) fiyat verilmez */
+export function pricesFromCost(cost, k = 1) {
   const m = new Map();
-  for (const L of cost?.lines || []) if ((L.status === 'ok' || L.status === 'warn') && L.qty > 0) m.set(L.key, { price: L.amount / L.qty, poz: L.poz, src: 'maliyet', unit: L.unit });
+  if (k > 0) for (const L of cost?.lines || []) if ((L.status === 'ok' || L.status === 'warn') && L.qty > 0) m.set(L.key, { price: L.amount / L.qty * k, poz: L.poz, src: 'maliyet', unit: L.unit });
   return m;
 }
 /** Aynı ölçü mü (m ↔ km ↔ 100 m çevrilir): a birimindeki miktarın b birimindeki çarpanı ya da null. Birimi yazılmamış satır aynı sayılır */
@@ -69,8 +73,8 @@ export function quantityDiff(oldRows, newRows, o = {}) {
   let tOld = 0, tNew = 0, nPriced = 0, nUnpriced = 0;
   const list = pairs(A, B);
   for (const { k, a, b } of list) {
-    const qOld = round(+a?.qty || 0, 3), qNew = round(+b?.qty || 0, 3);
-    const dQty = round(qNew - qOld, 3);
+    const n = dig((b || a).unit), qOld = round(+a?.qty || 0, n), qNew = round(+b?.qty || 0, n);
+    const dQty = round(qNew - qOld, n);
     const status = !a ? 'added' : !b ? 'removed' : Math.abs(dQty) > tol ? 'changed' : 'same';
     if (status === 'same' && !o.keepSame) continue;
     const pr = priceIn(prices, k, (b || a).unit);
@@ -105,17 +109,20 @@ export function quantityDiff(oldRows, newRows, o = {}) {
  * eklenir; aksi hâlde değişmeden duran bu satırlar "Eklendi" görünür ve sonradan fiyatlanırsa keşif artışını şişirirdi.
  */
 export function contractRows(contract) {
-  const rows = (contract?.items || []).filter((it) => it.src !== 'manual' && it.key).map((it) => ({
+  const base = new Set((contract?.baseline || []).map((b) => b?.key));
+  // yeniden dondurmada fiyatsız kaldığı için miktarı 0'lanan ölçülmüş kalem: metrajı tabandadır
+  const rows = (contract?.items || []).filter((it) => it.src !== 'manual' && it.key && !(it.qty === 0 && base.has(it.key))).map((it) => ({
     key: it.key, cat: it.cat, item: it.item || it.desc, unit: it.qtyUnit || it.unit,
-    qty: round((+it.qty || 0) / (it.factor > 0 ? it.factor : 1) / (1 + (+it.waste || 0) / 100), 3),
+    qty: round((+it.qty || 0) / (it.factor > 0 ? it.factor : 1) / (1 + (+it.waste || 0) / 100), dig(it.qtyUnit || it.unit)),
   }));
   const keys = new Set(rows.map((r) => r.key));
-  for (const b of contract?.baseline || []) if (b?.key && !keys.has(b.key)) { keys.add(b.key); rows.push({ key: b.key, cat: b.cat, item: b.item, unit: b.unit, qty: round(+b.qty || 0, 3) }); }
+  for (const b of contract?.baseline || []) if (b?.key && !keys.has(b.key)) { keys.add(b.key); rows.push({ key: b.key, cat: b.cat, item: b.item, unit: b.unit, qty: round(+b.qty || 0, dig(b.unit)) }); }
   return rows;
 }
 
-/** Fark tablosu CSV satırları (; ayraçlı; prices.js toCsv ile yazılır) */
+/** Fark tablosu CSV satırları (; ayraçlı; prices.js toCsv ile yazılır). diff.currency: tutarların para birimi (yoksa currency) */
 export function diffTableRows(diff, { currency = '' } = {}) {
+  currency = diff.currency || currency;
   const R = [[tOut('Kategori'), tOut('Kalem'), tOut('Poz'), tOut('Birim'), tOut('Eski miktar'), tOut('Yeni miktar'), tOut('Δ miktar'), 'Δ %', tOut('Birim fiyat ({currency})', { currency }), tOut('Eski tutar ({currency})', { currency }), tOut('Yeni tutar ({currency})', { currency }), tOut('Δ tutar ({currency})', { currency }), tOut('Durum')]];
   for (const r of diff.rows) R.push([srcOut(r.cat), itemOut(r), r.poz, unitLabelOut(r.unit), r.qOld, r.qNew, r.dQty, r.pct == null ? '' : round(r.pct, 2), r.price == null ? '' : round(r.price, 4), r.aOld ?? '', r.aNew ?? '', r.dAmt ?? '', tOut(DIFF_STATUS[r.status])]);
   R.push([tOut('Toplam'), '', '', '', '', '', '', '', '', diff.totals.old, diff.totals.new, diff.totals.d, diff.totals.pct == null ? '' : `${tOut('Keşif artışı')} ${pctOut(diff.totals.pct)}`]);

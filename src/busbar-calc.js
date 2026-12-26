@@ -396,6 +396,8 @@ export function busbarForces(p0 = {}) {
   if (!ipkA) errors.push(t('Darbe kısa devre akımı ip girilmedi (pano Ipk/Icw alanından ya da elle)'));
   const l = pos(p.l), a = pos(p.a);
   if (!l) errors.push(t('Mesnet aralığı l girilmedi'));
+  // a metre girilir: mm yazılırsa (200) kuvvet bin kat küçülür ve her düzen "uygun" çıkardı
+  if (a > 10) errors.push(t('Faz aralığı a = {a} m olanaksız: değer metre olmalı (200 mm = 0,2 m)', { a: fmt(a, 2) }));
   const sup = SUPPORTS[p.support] || SUPPORTS.ss;
   const M0 = MATERIALS[p.mat] || MATERIALS.Cu;
   const M = { ...M0, E: pos(p.E, M0.E), dens: pos(p.dens, M0.dens), Rp02: pos(p.Rp02, M0.Rp02), Rp02max: pos(p.Rp02max, M0.Rp02max) };

@@ -9,7 +9,7 @@ import { assumedIi } from './tcc/devices.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine, protectionErrors } from './rules/report.js';
 import { cableShown } from './cabletext.js';
-import { panelLevelIssues, icnStatus, icnBadText, icnDevText, ownLoopText, loopRules } from './rules/panel-level.js';
+import { panelLevelIssues, icnStatus, icnBadText, icnDevText, ik3ModeText, ownLoopText, loopRules } from './rules/panel-level.js';
 import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
@@ -119,7 +119,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       [tOut('Trafo AG barası'), `I"k3 = ${f(S0.bus.Ik3 / 1000, 2)} kA, κ = ${f(S0.bus.kappa, 3)}, ip = ${f(S0.bus.ip / 1000, 2)} kA`],
     ], 8.5, 34);
     D.table([{ t: tOut('Pano'), w: 14 }, { t: 'Rk mΩ', w: 10, align: 'right' }, { t: 'Xk mΩ', w: 10, align: 'right' }, { t: 'I"k3 kA', w: 10, align: 'right' }, { t: 'κ', w: 8, align: 'right' }, { t: 'ip kA', w: 10, align: 'right' }, { t: 'Icn kA', w: 9, align: 'right' }, { t: tOut('Kullanılan Ik3'), w: 16 }],
-      order.map(({ p }) => { const r = res.get(p.name), sc = r.sc; return { cells: [p.name, mo(sc.R), mo(sc.X), f(sc.Ik3 / 1000, 2), f(sc.kappa, 3), f(sc.ip / 1000, 2), f(icnStatus(p, r).icn ?? p.Icn, 1), r.IkNet ? tOut('ağ {ik} kA', { ik: f(r.IkNet, 2) }) : r.ik3Auto ? 'IEC 60909' : tOut('elle {ik} kA', { ik: f(p.Ik3, 2) })], colors: { 6: icnColor(p, r) } }; }), { pt: 7.5 });
+      order.map(({ p }) => { const r = res.get(p.name), sc = r.sc; return { cells: [p.name, mo(sc.R), mo(sc.X), f(sc.Ik3 / 1000, 2), f(sc.kappa, 3), f(sc.ip / 1000, 2), f(icnStatus(p, r).icn ?? p.Icn, 1), r.IkNet ? tOut('ağ {ik} kA', { ik: f(r.IkNet, 2) }) + (r.ik3Mode ? ` (${r.ik3Mode})` : '') : r.ik3Auto ? 'IEC 60909' : tOut('elle {ik} kA', { ik: f(p.Ik3, 2) })], colors: { 6: icnColor(p, r) } }; }), { pt: 7.5 });
     D.para(tOut('Uzak-jeneratör kısa devresi, en büyük akım; kablo dirençleri 20 °C; motor katkısı dikkate alınmamıştır.'), 8, { color: '0.3 0.3 0.35' });
     if (order.some(({ p }) => res.get(p.name).IkNet)) D.para(tOut('Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla ("ağ" değeri, KISADEVRE) denetlenmiştir.'), 8, { color: '0.3 0.3 0.35' });
   }
@@ -143,7 +143,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const zeText = r.Ze != null
       ? `${f(r.Ze, 3)} Ω` + (r.zeDerived ? ` (${r.zeFrom === 'IEC 60909' ? tOut('IEC 60909 faz-PE döngüsünden türetildi') : tOut('üst panodan türetildi')})` : '') + (r.Ik1min ? `, I"k1min = ${f(r.Ik1min / 1000, 3)} kA` : '')
       : r.sys === 'TT' && !r.rows.some((c) => c.loopMiss === 'Ze') ? tOut('girilmedi') : tOut('girilmedi — otomatik kesme kontrolü yapılmadı');
-    const ikText = r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' : '') : tOut('girilmedi');
+    const ikText = r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' + ik3ModeText(r, tOut) : '') : tOut('girilmedi');
     const icn = icnStatus(p, r).ok;
     const icnOk = ' — ' + (icn ? tOut('uygun') : icn === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ'));
     D.kv([
@@ -154,7 +154,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       [tOut('Ana şalter'), mainText],
       ['Ze / Ik3 / Icn', `${zeText}; Ik3 ${ikText}; Icn ${f(icnStatus(p, r).icn ?? p.Icn, 1)} kA${icnDevText(p, r, tOut)}${icnOk}`],
     ], 8.5, 34);
-    if (icn === false) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, icnStatus(p, r).low ? `${p.name}: ${icnBadText(p, r, f, tOut)}` : tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(icnStatus(p, r).icn, 1) }) + icnDevText(p, r, tOut)));
+    if (icn === false) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, icnStatus(p, r).low ? `${p.name}: ${icnBadText(p, r, f, tOut)}` : tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(icnStatus(p, r).icn, 1) }) + icnDevText(p, r, tOut) + ik3ModeText(r, tOut)));
     if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, tOut('{panel}: besleme kablosu Iz′ {iz} A < ana şalter {main} A', { panel: p.name, iz: f(r.feedAmp.IzC, 1), main: r.main })));
     for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
     const stale = driftFor(drift, list, p).length > 0; // cetvel çizimle uyumsuz: devre "uygun" yazılmaz

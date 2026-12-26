@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "Parafoudre (SPD) Type {type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "Choisissez le type de DDR selon la nature de la charge et le schéma de liaison à la terre",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list} : production prise égale à 0 (cas de charge le plus défavorable) ; les cas avec production et recharge sont calculés avec GESBAGLANTI",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "Schéma AC {sys} dans GESDC, {proj} dans le projet : vérification TT impossible — corrigez le champ « Système » dans la fenêtre GESDC",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "Le courant de production ou de recharge dépasse la protection du départ",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "Augmentez la protection et le câble du départ selon le courant de l’onduleur, ou limitez la puissance de l’onduleur / de recharge",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name} : {durum} — courant {I} A > protection In = {In} A"
+}

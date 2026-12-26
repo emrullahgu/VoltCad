@@ -115,6 +115,7 @@ birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li 
   x′d üretici verisidir (0,25 kabul).
 - Kalkış kVA kapasitesi: (Ssürekli,çalışan − Smotor + Skalkış) ≤ kkalkış·Sgen (kkalkış üretici verisi, 2,5 kabul).
 - Sgen = üç ölçütün en büyüğünü karşılayan ilk liste değeri; belirleyici ölçüt raporlanır.
+- "Panolardan doldur" devrenin kalkış yöntemini de alır. Alınan yük sonradan panoda değişirse pencere ve rapor bunu yazar; liste kendiliğinden değişmez.
 
 ## Yük akışından akım
 

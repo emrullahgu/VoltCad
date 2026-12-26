@@ -11,6 +11,7 @@ import { decodeVcad, vcadInput } from '../vcadfile.js';
 import { importDimStyles } from '../dimstyle.js';
 import { blockDeps } from '../block/core.js';
 import { blockPreviewSvg } from '../palettes.js';
+import { loadStyles } from '../mleader.js';
 import { installFrom, importDefs, kindNoun, normalizeFiles, normalizeFavs, isDrawingFile } from '../content.js';
 import { tableTx, stageTables } from '../tabletx.js';
 import { isReviewActive } from './review.js';
@@ -80,6 +81,7 @@ async function parse(name, data, whole = false) {
     try { d.loadNative(o, name); } finally { registry.nativeHooks = saved; }
     const ds = o.docExt?.dimstyle;
     if (ds?.tbl) d._dimStyles = structuredClone(ds);
+    if (o.docExt?.mleader) loadStyles(d, structuredClone(o.docExt.mleader));
     if (o.docExt?.tablestyles?.tbl) d.tableStyles = structuredClone(o.docExt.tablestyles);
     if (o.docExt?.pagesetups) setDocPageSetups(d, o.docExt.pagesetups);
     const b = o.docExt?.actrec?.sysvars?.INSBASE; // BASE: kancalar kapalıyken yüklenmez

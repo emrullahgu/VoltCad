@@ -1,5 +1,7 @@
 # Canlı metraj + maliyet (keşif): poz, birim fiyat, fire payı, fiyat listesi
 
+> GES yerleşimi ve yıldırımdan korunma gibi eklenti metraj bölümleri (`registerBoqSection`) MALIYET miktarlarına da METRAJ ile aynı satırlarla girer.
+
 METRAJ kalemleri (kablolar tip ve boy, otomatik sigortalar, kaçak akım röleleri, ana şalterler, panolar, semboller/bloklar, kanal/boru boyları ve elle eklenen kalemler) kullanıcının yüklediği **birim fiyat listesindeki pozlara** bağlanır. Sağ paneldeki **Maliyet** sekmesi çizim ya da pano cetveli değiştikçe kendiliğinden yenilenir. Sekme toplamları, pano ve kategori dökümünü, fire payını, işçilik payını ve KDV'yi gösterir. Sonuç CSV (Excel) olarak kaydedilebilir ve elektrik hesap raporuna bölüm olarak eklenebilir.
 
 - Kod: `src/boqcost.js` (miktar, eşleştirme, maliyet; DOM yok), `src/prices.js` (CSV fiyat listesi ayrıştırıcı, şablon, kurgusal örnek), `src/ext/boqcost.js` (komutlar, sekme, rapor bölümü).
@@ -44,12 +46,12 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
   - Birim fiyat ve kur, fire dahil miktar ve birim çarpanı, pano dağılımı ve uyarılar gösterilir.
   - *Hariç tut* (ör. antet bloğu) ve *Eşlemeyi kaldır*.
 - **Fiyat listeleri**:
-  - Yüklü listeler sıralıdır. Aynı poz birden çok listede varsa, eşlemede liste belirtilmemişse üstteki kullanılır; `↑` ile öncelik değiştirilir.
+  - Yüklü listeler sıralıdır. Aynı poz birden çok listede varsa, eşlemede liste belirtilmemişse üstteki kullanılır; `↑` ile öncelik değiştirilir. Üste alınan liste, geçtiği listeye bağlı eşlemelerden aynı pozu fiyatlı olarak içerenleri de devralır.
   - Her liste şablon biçiminde CSV olarak kaydedilebilir ya da kaldırılabilir. Kaldırılınca eşlemeler korunur; poz bulunamazsa ⚠ gösterilir.
   - *Şablon CSV* ve *Kurgusal örnek* düğmeleri vardır.
-  - Aynı adlı liste yeniden yüklenince yerine konur. Eşlemeler poz numarasıyla korunur.
+  - Aynı adlı liste yeniden yüklenince yerine konur. Eşlemeler poz numarasıyla korunur. Poz numarası olmayan satıra verilen `#12` gibi numara yalnız satırı gösterir: eşleme aynı tanım ve birimdeki satıra taşınır, böyle tek bir satır yoksa kaldırılır ve bildirilir. `#12` başka listede aranmaz.
 - **Ayarlar**:
-  - Toplam para birimi (varsayılan TRY).
+  - Toplam para birimi (varsayılan TRY). Kurlar her toplam para birimi için ayrı saklanır: birim değişince eski kurlar kullanılmaz, geri dönülünce yerindedir.
   - KDV aç/kapa ve oranı.
   - Listelerde geçen her yabancı para birimi için kur (`1 EUR = … TRY`).
   - Kategori başına varsayılan fire %.
@@ -70,7 +72,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Kablo adı `normCable` ile normalleştirilir (`3X2.5` → `3x2,5`).
 - **Şalt**:
   - Her devre için MCB (eğri, `In`, 1P/3P).
-  - İşaretli devrede KAK (IΔn, tip, 2P/4P).
+  - İşaretli devrede KAK (IΔn, tip, 2P/4P). Katalogdan RCBO atanmış devre tek kalemdir; ayrıca sigorta ve KAK yazılmaz (METRAJ ve şartname de böyle).
   - Pano ana şalteri ve pano girişi KAK'ı.
 - **Pano**: her pano için bir "Dağıtım panosu". Plandaki tali / ana pano sembolü, `PANO` adı cetveldeki bir panoysa ayrıca sayılmaz; adet notta yazılır. Aynı adı taşıyan ikinci sembol sembol satırında görünür.
 - **Eksik ya da eski veri**: boyu girilmemiş devre ve beslemeler, kablo adı kesitiyle uyuşmayan hatlar ve çizimden aktarılmamış değişiklikler METRAJ ile maliyet çıktılarının notunda "DİKKAT" ile listelenir.
@@ -91,8 +93,11 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Kural eşleşen katmanlardaki model uzayı üst düzey LINE, ARC, LWPOLYLINE ve 2B POLYLINE nesnelerinin uzunluğu alınır (`qprops.js` `entLength`; yay ve şişkin kenarlar dahil). Uzunluk çizim biriminden metreye çevrilir (`calc.js` `unitToMeter`).
   - Varsayılan kurallar: `^E[-_].*(KANAL|TAVA|TRAY)` → "Kablo kanalı / tava", `^E[-_].*(BORU|SPIRAL|CONDUIT|PIPE)` → "Boru". Kalem adı `etiket — katman` olur.
   - Kurallar Türkçe karakterden ve büyük/küçük harften bağımsızdır. Varsayılan kurallar mimari tesisat katmanlarını almasın diye yalnız `E-` önekli katmanlara bakar.
+- **FV yerleşimi** ve **Yıldırımdan korunma**: `registerBoqSection` bölümlerinin METRAJ'daki kalemleri (modül, masa, ray, kelepçe, DC kablo, konnektör; çubuk, iletken, iniş). Bu bölümlerin saydığı bloklar sembol sayımına ayrıca girmez.
 - **Ek kalemler**: elle girilen miktarlar.
 - **Kalem anahtarı**: `kategori|kalem adı`. Eşleme bu anahtarla saklanır. Kalem adı değişirse (ör. kablo tipi değişti) eski eşleme yeni kaleme geçmez; yeni kalem "eşlenmedi" olarak görünür.
+
+Dış referans çizimleri malzeme sayılmaz (notta listelenir). Adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller sayılır, adetleri notta uyarı olarak yazılır.
 
 ## Fiyat listesi (CSV)
 Şablon sütunları (`;` ayraçlı, UTF-8 BOM):
@@ -103,6 +108,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
 - **Başlık tanıma**:
   - Türkçe/İngilizce eşanlamlılar tanınır (`Açıklama`, `Ölçü Birimi`, `Birim Fiyatı (TL)`, `Döviz`, `Item code`, `Unit price`…).
   - Ön ek eşleşmesinde en uzun eşanlamlı kazanır.
+  - Tam adı yazılmış sütun ön ek eşleşmesinden önce gelir (`Fiyat Birimi`, `Birim Fiyat`ın yerini almaz).
   - Tanınmayan sütunlar yok sayılır.
   - Başlık hiç tanınmazsa sütunlar şablon sırasıyla okunur ve uyarı verilir.
 - **Ayraç**: Excel'in `sep=;` satırı varsa o kullanılır. Yoksa `;`, sekme, `,` ve `|` arasından satırlar boyunca tutarlı olan seçilir. Tırnak, `""` kaçışı ve hücre içi satır sonu (RFC 4180) desteklenir. `#` ile başlayan satırlar okunmaz.
@@ -111,7 +117,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
 - **Sayılar**:
   - `1.234,56`, `1,234.56`, `12,5`, `₺ 1 234,00`, `1.250,00 TL`, `€12,40`, `%18`, `(12,5)` okunur.
   - Ondalık ayracı sütundaki değerlerden kestirilir (`detectDecimalInfo`). Kesin kanıt (`1.234,56`, `12,5`, `1.234.567`) çoğunluğu belirler. `12.500` / `1,250` gibi tek ayraç + 3 hane belirsizdir: kesin kanıt yoksa ya da berabereyse CSV ayracı ipucu kullanılır (`;` → ondalık virgül, `.` binlik; `,` → ondalık nokta). Belirsiz hücreler kesin kanıtsız okunduysa uyarı verilir. Sütuna uymayan hücre kendi içinden kestirilir.
-  - Binlik grupları 3 haneli olmalıdır; aksi hâlde hücre okunamaz ve uyarı verilir.
+  - Binlik grupları 3 haneli olmalıdır; aksi hâlde hücre okunamaz ve uyarı verilir. Sıfırla başlayan ya da 3 haneden uzun ilk grup binlik olamaz: `0.125` ve `1.2345` her sütunda ondalık okunur. Sütunda iki yazım karışıksa belirsiz hücreler için uyarı verilir.
 - **Para birimi**: `TL/₺ → TRY`, `€ → EUR`, `$ → USD`… Fiyat hücresindeki simge de kullanılır. Boşsa listenin para birimi (yüklemede toplam para birimi) geçerlidir. Tanınmayan 3 harfli kod büyük harfle korunur.
 - **Birim**: `m/mt/metre`, `km`, `100 m`, `adet/ad/pcs`, `takım/set`, `kg`, `m²`, `m³`, `götürü` kanonik birimlere çevrilir.
 - **Doğrulama**:
@@ -124,7 +130,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Arama yalnız kalem adında, sözcük sınırlı alt dizgi olarak yapılır (`NYY 5x1` → `NYY 5x10` ile eşleşmez; `B16` → `B160` ile eşleşmez; `3x1` → `3x1,5` ile eşleşmez). Türkçe karakter ve büyük/küçük harf duyarsızdır. Düzenli ifade (`/…/`) olduğu gibi uygulanır.
 
 ## Otomatik eşleştirme (`autoMatch`, `matchScore`)
-- Elle yapılan ve hariç tutulan eşlemelere dokunulmaz; elle seçilen poz yüklü listelerde bulunmasa bile korunur ve ⚠ "poz bulunamadı" gösterilir. Bulunamayan *otomatik* eşleme yeniden önerilir.
+- Elle yapılan ve hariç tutulan eşlemelere dokunulmaz; elle seçilen poz yüklü listelerde bulunmasa bile korunur ve ⚠ "poz bulunamadı" gösterilir. Bulunamayan *otomatik* eşleme yeniden önerilir. Poz kendi listesinden silinmiş, ama aynı numara başka listede varsa o fiyat uyarıyla (⚠ "seçilen listede yok") kullanılır; otomatik eşleme yeniden önerilir.
 - *overwrite* seçeneği yalnız önceki otomatik eşlemeleri yeniden değerlendirir.
 - Pozda **Eşleşme** kuralı varsa yalnız o belirler. Eşleşen kalemin puanı 1 + kural uzunluğu payıdır; daha özgül kural kazanır.
 - Kural yoksa **sözcük benzerliği** kullanılır:
@@ -159,7 +165,7 @@ Her eşlenmiş kalem için:
 
 - XLSX: `Tutar = ROUND(miktar·(1 + fire/100)·birim çarpanı·birim fiyat·kur; 2)`, ara toplam, KDV, genel toplam ve kategori özeti canlı formüldür; önbellek değerleri `computeCost` ile aynıdır. Pano dağılımı kuruş dağıtımıyla (en büyük kalan) bulunduğu için değer olarak yazılır.
 - XLSX'te R sütunu fire payını hesaplar. Fireli tutardan kuruşa yuvarlanmış firesiz tutar çıkarılır. Kategori özeti ve ara toplam bu sütunu toplar.
-- PDF / Word: künye, toplamlar, kalem / kategori / pano tabloları ve toplama **girmeyen** kalemlerin listesi (eşlenmemiş, fiyatsız, kursuz).
+- PDF / Word: künye, toplamlar, kalem / kategori / pano tabloları ve toplama **girmeyen** kalemlerin listesi (eşlenmemiş, fiyatsız, kursuz); toplama giren ama birimi uymayan ya da fiyatı başka listeden gelen kalemler "Denetlenecek kalemler" tablosunda.
 - Kalem ve kategori adları Türkçe saklanır (eşleme anahtarı), belgeye çıktı dilinde yazılır; "Ek kalemler" kullanıcı metnidir, çevrilmez.
 - Proje paketine CSV'nin yanında XLSX ve PDF de girer (en az bir kalem eşlenmişse).
 

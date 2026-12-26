@@ -28,7 +28,8 @@
 //       Σ Ik birkaç·In ise termik (dakika) bölgesindedir; arıza süresinde açma beklenmez, gösterge yalnız ani bölgeye bakar.
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import * as X from './cmatrix.js';
-import { buildLfNetwork, solveLoadFlow, summarize, normalizeLfSettings, pickMode, LF_SOLVERS, cableImpedance, X_DEFAULT } from './loadflow.js';
+import { buildLfNetwork, solveLoadFlow, summarize, normalizeLfSettings, pickMode, LF_SOLVERS, cableImpedance, sourceModel, X_DEFAULT } from './loadflow.js';
+import { sourceZUnknown } from './eksikboy.js';
 import { topology } from './opmodes.js';
 import { powerMismatchText } from '../netgraph.js';
 import { incomerSwitches, resolveBus, natural, SOURCE_KINDS } from './model.js';
@@ -71,6 +72,7 @@ export const DG_CODES = {
   'GEN.REV.TRAFO': { severity: 'info', title: t('Trafo / kaynak üzerinden ters güç akışı'), fix: t('Trafo korumasının ve sayaçların çift yönlü akışa uygunluğunu denetleyin') },
   'GEN.REV.LOAD': { severity: 'error', title: t('Ters güç akışında trafo / kaynak yüklenme sınırı aşıldı'), fix: t('Üretim gücünü ya da ihracatı sınırlayın') },
   'GEN.REV.FEEDER': { severity: 'info', title: t('Fider / besleme dalında güç yönü dönüyor'), fix: t('Yönsüz koruma, seçicilik ve kör bölge (blinding) etkisini değerlendirin') },
+  'GEN.FEED': { severity: 'error', title: t('Üretim ya da şarj akımı besleme korumasını aşıyor'), fix: t('Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın') },
   'GEN.SYMP': { severity: 'warning', title: t('Sempatik açma riski (yönsüz koruma, ters yönde arıza akımı)'), fix: t('Yönlü koruma ya da ayar koordinasyonu değerlendirin') },
   'GEN.BLIND': { severity: 'info', title: t('Koruma kör bölgesi (blinding) payı'), fix: t('Üst koruma, evirici katkısını görmez: en küçük arıza akımı denetimini üretim yokken yapın') },
   'GEN.ICN': { severity: 'error', title: t('Evirici katkısıyla kesme kapasitesi aşıldı'), fix: t('Daha yüksek Icn / Icu cihaz ya da kaskad (üretici tablosu) seçin; evirici k değerini doğrulayın') },
@@ -269,7 +271,7 @@ const minOf = (a) => (Array.isArray(a) && a.length ? Math.min(...a) : null);
  * @param {{M, settings?, lfSettings?, scSettings?, lookup?, panelRes?: Map}} o
  * @returns {object} A (bkz. docs/features/gridconn.md "Sonuç yapısı")
  */
-export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null, lookup = null, panelRes = null } = {}) {
+export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null, lookup = null, panelRes = null, designs = [] } = {}) {
   const st = normalizeDg(settings);
   const lf = normalizeLfSettings(lfSettings);
   const regs = activeRegs(st);
@@ -303,6 +305,15 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   }
   const on = A.dg.filter((d) => d.on && d.Sr);
   A.totals = { Sr: on.reduce((s, d) => s + d.Sr, 0), Pmax: on.reduce((s, d) => s + (d.Pmax || 0), 0), pv: on.filter((d) => d.kind === 'pv').reduce((s, d) => s + (d.Pmax || 0), 0), storage: on.filter((d) => d.kind === 'storage').reduce((s, d) => s + (d.Pmax || 0), 0) };
+
+  // STRING tasarımlarındaki evirici gücü: evirici değişip ağ modeli eski kalırsa gerilim yükselmesi ve Ik eski güçle bulunur.
+  // Tasarımlar seçenek de olabilir: hiçbir birleşimleri modeldeki toplamı vermiyorsa uyarılır (anma ya da en büyük güç, %1 pay)
+  const pvSr = on.filter((d) => d.kind === 'pv').reduce((s, d) => s + d.Sr, 0), ds = designs.filter((d) => d?.kW?.some((x) => x > 0)).slice(0, 8);
+  if (pvSr > 0 && ds.length) {
+    let sums = [0];
+    for (const d of ds) sums = [...sums, ...sums.flatMap((s) => [...new Set(d.kW.filter((x) => x > 0))].map((x) => s + x))];
+    if (!sums.some((s) => s > 0 && Math.abs(s - pvSr) <= 0.01 * s)) issue('GEN.INPUT', t('Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı', { a: nf(pvSr, 1), b: nf(ds.reduce((s, d) => s + (d.kW[0] || 0), 0), 1), list: ds.map((d) => d.name).join(', ') }), on.filter((d) => d.kind === 'pv').map((d) => d.id));
+  }
 
   // ---- yük akışı durumları
   const modeGen = studyMode(M, base, st, { gen: true });
@@ -401,6 +412,10 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
     const pn = mb.kind === 'feeder' ? byName.get(M.nodes.get(mb.b)?.panel) : null;
     const In = pn ? (pos(pn.feeder?.In) ?? pos(panelRes?.get?.(pn.name)?.main) ?? null) : null;
     const down = dgDown.get(bid) || [];
+    // cetvel korumayı yalnız yükten seçer: üretimde ters, şarjda düz yönde akan akım ondan büyük olabilir
+    const Inc = In ?? (mb.kind === 'incomer' ? pos(panelRes?.get?.(M.nodes.get(mb.b)?.panel)?.main) : null), Iof = (c) => { const x = c?.S.branches.get(bid); return x && !x.deenergized ? maxOf(x.mag.slice(0, 3)) : 0; };
+    const [Iw, kw] = Iof(Ch) > Iof(G) ? [Iof(Ch), 'charge'] : [Iof(G), 'maxgen'];
+    if (Inc && down.length && Iw > Inc + 1e-9 && Iw > Iof(Nm)) issue('GEN.FEED', t('{name}: {durum} — akım {I} A > koruma In = {In} A', { name: b.name, durum: CASES[kw], I: nf(Iw, 1), In: nf(Inc, 0) }), [bid, mb.b], { data: { I: Iw, In: Inc } });
     const sumIlim = down.reduce((s, d) => s + (d.Ilim || 0), 0);
     A.reverse.branches.push({ id: bid, name: b.name, kind: b.kind, Pgen: b.P, Pnormal: Pn, Imax: maxOf(b.mag.slice(0, 3)), reverse: b.P < -EPS_P && (Pn == null || Pn > EPS_P), In, down: down.map((d) => d.id), sumIlim });
     if (down.length && mb.kind === 'feeder') {
@@ -425,6 +440,7 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   for (const c of Object.values(A.cases)) for (const i of c.issues || []) if (i.code === 'lfSingular') issue('GEN.LF', i.text, i.ids);
   const cab = Object.values(A.cases).find((c) => c.unknown?.length);
   A.unknown = cab ? cab.unknown.map((u) => u.label) : [];
+  A.unknownSrc = [...G.S.sources.keys()].map((id) => M.nodes.get(id)).filter((n) => n && !DG_KINDS.has(n.srcKind) && n.srcKind !== 'gen' && sourceZUnknown(n, sourceModel(n).Z)).map((n) => n.name);
   for (const i of cab?.cableIssues || []) issue('GEN.INPUT', i.text, i.ids);
   for (const s of A.reverse.sources) if (s.reverse) issue('GEN.REV.TRAFO', t('{name}: en yüksek üretim / en düşük yükte ters güç akışı P = {v1} kW şebekeye{v2}', { name: s.name, v1: nf(-s.P, 1), v2: s.loading != null ? t(' (yüklenme %{loading})', { loading: nf(s.loading, 0) }) : '' }), [s.id], { data: { P: s.P, loading: s.loading } });
   for (const b of A.reverse.branches) if (b.reverse) issue('GEN.REV.FEEDER', t('{name}: güç yönü dönüyor (normal {Pnormal} kW → üretimde {Pgen} kW)', { name: b.name, Pnormal: nf(b.Pnormal, 1), Pgen: nf(b.Pgen, 1) }), [b.id], { data: { Pgen: b.Pgen, Pnormal: b.Pnormal } });
@@ -493,10 +509,11 @@ function shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue
     const Icn = pn && pos(pn.Icn) ? Math.min(+pn.Icn, pos(panelRes?.get?.(pn.name)?.icnDev?.icn) ?? Infinity) : null; // kaydı daha düşük cihaz varsa o (PANO icnStatus)
     const Ik3a = a?.infinite ? null : a?.Ik3 ?? null, Ik3b = b?.infinite ? null : b?.Ik3 ?? null;
     const conv = b?.Ik3conv ?? 0;
+    const over = (x, ik) => (Icn == null || ik == null ? null : ik / 1000 <= Icn + 1e-9 ? true : x?.noSource || x?.mvOnly ? null : false); // şebeke verisi yokken akım yalnız üst sınırdır: aşım kanıtı değildir
     const row = {
       id: n.id, name: n.name, panel: n.panel || null, Ik3a, Ik3b, dIk: Ik3a != null && Ik3b != null ? Ik3b - Ik3a : null, ipa: a?.ip ?? null, ipb: b?.ip ?? null,
       Ik3conv: conv, convShare: Ik3b ? conv / Ik3b : null, Ik3minA: r0.min.buses.get(n.id)?.Ik3 ?? null, infinite: !!(a?.infinite || b?.infinite), Icn,
-      okBefore: Icn != null && Ik3a != null ? Ik3a / 1000 <= Icn + 1e-9 : null, okAfter: Icn != null && Ik3b != null ? Ik3b / 1000 <= Icn + 1e-9 : null,
+      okBefore: over(a, Ik3a), okAfter: over(b, Ik3b),
       contrib: (b?.contrib || []).filter((c) => DG_KINDS.has(M.nodes.get(c.id)?.srcKind)).map((c) => ({ id: c.id, name: M.nodes.get(c.id)?.name || c.id, I: c.I })),
     };
     rows.push(row);
@@ -628,6 +645,8 @@ function finish(A, regs, addIssue) {
     }
     // boyu / kesiti girilmemiş giriş ya da besleme kablosu 0 Ω alındı: gerilim sapması ve S"k olduğundan iyi çıkar
     if (out.ok === true && A.unknown?.length && CABLE_KINDS.has(c.kind)) { out.ok = null; out.note = t('kablo uzunluğu / kesiti girilmemiş: {list}', { list: A.unknown.join(', ') }); }
+    // kaynak ideal alındı: yükselme ve gerilim olduğundan küçük (OG bağlantı noktasındaki yükselme S"kQ'dan hesaplanır, trafo verisi gerekmez)
+    else if (out.ok === true && A.unknownSrc?.length && CABLE_KINDS.has(c.kind) && !(c.kind === 'voltageRise' && A.pcc?.level === 'OG')) { out.ok = null; out.note = t('kaynak verisi girilmemiş (trafo Sr, uk ya da S"kQ): {list}', { list: A.unknownSrc.join(', ') }); }
   }
   // GESBAGLANTI ihracat sınırı ayarı kural satırından bağımsızdır: satır kapalıysa ya da kullanıcı kümesinde exportLimit
   // satırı yoksa da denetlenir (ayar sessizce yok sayılmaz)

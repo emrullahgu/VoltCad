@@ -47,6 +47,7 @@ AutoCAD'de bu işlerin komutu yoktur. İngilizce adlar kavramsaldır, Türkçe k
       - kablo: seri + kesit (+ damar sayısı)
       - MCB: eğri + In + kutup
       - KAK: tip + IΔn + kutup
+      - RCBO: eğri + In + tip + IΔn + kutup
       - ana şalter: In + kutup (önce MCCB, sonra MCB)
 
       Pano, sembol ve kanal için tahmin yapılmaz, çünkü tür belirsizdir.

@@ -18,7 +18,8 @@ import { t, tOut, tn, N_, numLocale, getLang, getOutLang, parseNum, fmtNumOut } 
 import { sayi } from '../karar.js';
 import { blockText } from '../symtext.js';
 import { axisWarning } from '../light/axischeck.js';
-import { runSource, runFingerprint, checkRun, runNotes } from '../light/runfp.js';
+import { runSource, runFingerprint, runInstances, checkRun, runNotes } from '../light/runfp.js';
+import { dropEmergency, droppedNote } from '../light/emergonly.js';
 import { ensureUid } from '../uid.js';
 import { todayIso, pctUi } from '../i18nout.js';
 
@@ -213,16 +214,33 @@ function lumKind(e, blocks) {
 }
 const lumsOf = (ents, blocks, c0 = 0) => luminairesFromInserts(ents, c0, { blocks, classify: (e) => lumKind(e, blocks) });
 /** Koşu parmak izinin çizim bağlamı (src/light/runfp.js) */
-function runCtx(S = store()) {
-  const H = getHost(), doc = H.modelDoc || H.doc, blockMap = S.blockMap || {};
+function runCtx(S = store(), doc = getHost().modelDoc || getHost().doc) {
+  const H = getHost(), blockMap = S.blockMap || {};
   return { doc, blockMap, types: typesFromLibrary(S).types, toM: H.unitMm() / 1000, classify: (e) => lumKind(e, doc.blocks), ringOf: (e) => (isClosedPoly(e) ? ringOf(e) : null),
     isLum: (e) => isLumSymbol(e.name) || hasLumSymbol(doc.blocks, e.name) || !!sanitizeOverride(e._illum)?.t || !!blockMap[e.name]?.type };
 }
 /** Kayıtlı koşular + stale / unverified: çizim, tip kitaplığı ya da alan hesaptan sonra değişmişse sonuç bayattır */
-export function currentRuns(S = store()) {
+export function currentRuns(S = store(), tr = tOut) {
   let ctx = null;
-  return (S.runs || []).map((r) => checkRun(r, () => (ctx ||= runCtx(S))));
+  return (S.runs || []).map((r) => checkRun(r, () => (ctx ||= runCtx(S)), tr));
 }
+/**
+ * Başka kayıtların (LPD, ARMYERLES özet yazısı) aynı parmak iziyle saklanan kaynağı: runSource + fp.
+ * @param {string[]} ids armatürler @param {number[]|null} ring çizim biriminde alan @returns {object|null} null: armatür yok
+ */
+export function lightSrc(P, ids, ring, ringUid = null, doc = getHost().doc) {
+  const C = runCtx(store(), doc), ents = ids.map((id) => doc.items.get(id)?.e).filter((e) => lumKind(e, doc.blocks));
+  if (!ents.length) return null;
+  ents.forEach(ensureUid);
+  const src = runSource({ ents, ring, ringUid, params: P, toM: C.toM });
+  return { ...src, fp: runFingerprint(src, C) };
+}
+/** Kaynak bayat mı: '' (güncel ya da kaynağı saklanmamış eski kayıt) | neden. tr: tOut (rapor) ya da t (pencere) */
+export function lightStale(src, doc = getHost()?.modelDoc || getHost()?.doc, tr = tOut) {
+  return src?.fp && doc?.items ? checkRun({ src, fp: src.fp }, () => runCtx(store(), doc), tr).stale || '' : '';
+}
+/** Kaynaktaki armatürlerin şimdiki örnekleri (LPD gücü için) */
+export const lightSrcNow = (src, doc = getHost()?.modelDoc || getHost()?.doc) => runInstances(src, runCtx(store(), doc));
 const blockLabel = (n) => blockText(n);
 /** "LED panel armatür ×4, ARM60 ×2" */
 function lumBreakdown(lums) {
@@ -236,7 +254,8 @@ registerCommand(['FOTOMETRI', 'FOTOMETRİ', 'PHOTOMETRY'], 'photometry');
 registerAction('photometry', (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const items = [...ed.sel].map((id) => [id, ed.doc.items.get(id)?.e]).filter(([, e]) => e);
-  const ids = items.filter(([, e]) => lumKind(e, ed.doc.blocks)).map(([id]) => id);
+  const { ids, dropped } = dropEmergency(items.filter(([, e]) => lumKind(e, ed.doc.blocks)).map(([id]) => id), ed.doc);
+  if (dropped) app.message(droppedNote(dropped));
   const lums = lumsOf(ids.map((id) => ed.doc.items.get(id).e), ed.doc.blocks);
   if (!lums.length) { app.message(t('Seçimde armatür yok — aydınlatma sembollerini/bloklarını (isteğe bağlı olarak alanı veren kapalı polyline ile) seçip FOTOMETRİ yazın'), true); return; }
   // seçimde birden çok kapalı polyline varsa en büyük alanlısı hesap alanıdır
@@ -373,8 +392,9 @@ function openDialog() {
       try {
         save();
         last = compute(P, ring, ids);
+        last.src = lightSrc(P, ids, ring, ringUid);
         const r = last.res, m = last.opts.m;
-        publishLightResult({ source: 'FOTOMETRI', name: P.name, field: r.field, stats: r, toM: last.opts.toM, wp: last.opts.wp, ua: last.ua, measure: P.measure || 'Eh', MF: +P.MF, ring: last.opts.ring, spacing: last.opts.spacing, scene: last.opts.scene, instances: last.R.instances, mSpec: m });
+        publishLightResult({ source: 'FOTOMETRI', name: P.name, field: r.field, stats: r, toM: last.opts.toM, wp: last.opts.wp, ua: last.ua, measure: P.measure || 'Eh', MF: +P.MF, ring: last.opts.ring, spacing: last.opts.spacing, scene: last.opts.scene, instances: last.R.instances, mSpec: m, src: last.src });
         out.replaceChildren(
           h('div', {}, t('{n} armatür ({v}) · {n2} nokta ({v2} × {v3} m) · alan {areaM2} m²', { n: last.R.instances.length, v: last.used.map((u) => `${u.id} ×${u.n}`).join(', '), n2: r.n, v2: fmt(r.field.sx * last.opts.toM, 3), v3: fmt(r.field.sy * last.opts.toM, 3), areaM2: fmt(r.areaM2, 2) })),
           h('div', {}, t('Montaj Z = {zMin} m · çalışma düzlemi {v} m · MF = {v2} · ölçü {v3}', { zMin: fmtRange(last.zMin, last.zMax, fmt), v: fmt(+P.wp, 3), v2: fmt(+P.MF, 3), v3: MEASURE_LABELS[P.measure] || m.label })),
@@ -431,10 +451,7 @@ function openDialog() {
         MF: +P.MF, sx: res.field.sx * toM, sy: res.field.sy * toM, n: res.n, area: res.areaM2, measure: P.measure || 'Eh',
         Emin: res.Emin, Eavg: res.Eavg, Emax: res.Emax, U0: res.U0, g2: res.g2, contours: contours.reduce((s, c) => s + c.lines.length, 0), types: last.used,
       };
-      const kul = ids.map((id) => doc.items.get(id)?.e).filter((e) => lumKind(e, doc.blocks));
-      kul.forEach(ensureUid);
-      run.src = runSource({ ents: kul, ring, ringUid, params: P, toM });
-      run.fp = runFingerprint(run.src, runCtx(S));
+      ({ fp: run.fp, ...run.src } = last.src);
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
       P.name = '';
       save();

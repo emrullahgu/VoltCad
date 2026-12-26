@@ -2,7 +2,6 @@
   "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "ВНИМАНИЕ: {note}. Количества кабелей, аппаратов и щитов — старые значения из таблицы.",
   "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "Символы щитов на плане отдельно не учтены: {n} шт. Эти щиты указаны в строке «Распределительный щит».",
   "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "Светильники исследования SAHNE изменились; зона рассчитана со старой мощностью светильников ({P} Вт): выполните SAHNEHESAP и нажмите \"{button}\" в окне LENI",
-  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "Смета составлена в {yeni}, а утверждённые акты — в {eski}: суммы смешаются. Установите валюту MALIYET {eski} или снимите утверждение периодов.",
   "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
     "one": "В {n} вхождении удалён заполненный атрибут: в новом блоке нет такого тега (отмена — U)",
     "few": "В {n} вхождениях удалены заполненные атрибуты: в новом блоке нет такого тега (отмена — U)",

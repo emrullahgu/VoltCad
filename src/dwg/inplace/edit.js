@@ -167,14 +167,14 @@ export class InplaceR2000 {
     this.put(h, rebuildHandlesOnly(info, refs, flips));
     return info;
   }
-  /** Veri alanlarını değiştir (yalnız tanım ham bitleri birebir üretiyorsa) */
-  modify(h, mutate) {
+  /** Veri alanlarını değiştir (yalnız tanım ham bitleri birebir üretiyorsa); dropRefs: kayıttan çıkarılacak başvuru alanları */
+  modify(h, mutate, dropRefs = []) {
     const info = this.open(h);
     if (!dataRoundTrips(info)) throw new Error(msg(N_('{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi'), { h: hex(h) }));
     const o = structuredClone(info.o);
     mutate(o);
     const { w, rlPos } = encodeData(info, o);
-    this.put(h, finishRecord(w, rlPos, encodeRefs(info, info.refs)));
+    this.put(h, finishRecord(w, rlPos, encodeRefs(info, info.refs.filter((r) => !dropRefs.includes(r.key)))));
     this.log.push({ op: 'modify', h });
     return o;
   }

@@ -296,7 +296,9 @@ export function blockWriteInfo(b, name, doc) {
   return null;
 }
 // ---- d2x/legacy ----
-//   registerBoqSection((doc) => ({rows, notes?, skipBlocks?}))
+//   registerBoqSection((doc, {project}?) => ({rows, notes?, skipBlocks?}))
+//       METRAJ (boq.js) ve MALIYET (boqcost.js) aynı satırları alır; satır: {grp, item, qty, unit, note?, cat? (maliyet kategorisi, Türkçe), info? (yalnız metraj)}
+//       project: çizimin kendi pano projesi (eski sürüm); verilmezse açık proje
 //       metraj (boq.js projectBoq) ek satırları; skipBlocks: genel "Semboller / bloklar" sayımından çıkarılacak blok adları
 registry.boqSections = registry.boqSections || [];
 export function registerBoqSection(fn) { registry.boqSections.push(fn); }

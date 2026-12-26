@@ -94,7 +94,7 @@ registerNativeHook({
   },
   load: (doc, data) => {
     SOLS.delete(doc);
-    if (Array.isArray(data?.list) && data.list.length) doc._radiosityPending = data.list.slice(0, 200); else delete doc._radiosityPending;
+    if (Array.isArray(data?.list) && data.list.length) doc._radiosityPending = data.list.slice(0, 20000); else delete doc._radiosityPending;
   },
 });
 

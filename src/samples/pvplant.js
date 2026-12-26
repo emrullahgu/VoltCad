@@ -61,7 +61,8 @@ export function pvSample(o = {}) {
 
   // tek hat şeması planın altında
   const cfg = normalizeElec({
-    report: true, // parafudr değerleri tipik ve kurgusal (gerçek ürün değildir)
+    report: true, string: { L: Math.ceil(placed.res.cabling.totals.longest) }, // en uzun string hattı çizimden
+    // parafudr değerleri tipik ve kurgusal (gerçek ürün değildir)
     spd: { lps: 'no', dc: { type: '2', Ucpv: 1100, Iscpv: 100, Up: 3.2, lead: 0.4 }, near: { type: '2', Ucpv: 1100, Iscpv: 100, Up: 3.2, lead: 0.4 } },
     ac: { spd: { type: '2', Uc: 275, Up: 1.3, lead: 0.4 }, spdInv: { type: '2', Uc: 275, Up: 1.3 } },
   });

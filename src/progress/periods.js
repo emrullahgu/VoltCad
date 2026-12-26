@@ -17,9 +17,9 @@ import { round } from '../boqcost.js';
 import { entLength, entArea } from '../qprops.js';
 import { unitToMeter } from '../calc.js';
 import { findByUid } from '../uid.js';
-import { newId, itemAmount, contractTotal, keepIdentity } from './contract.js';
+import { newId, itemAmount, contractTotal, keepIdentity, qtyDigits, overQty } from './contract.js';
 import { unitFactor, unitLabel } from '../prices.js';
-import { t } from '../i18n.js';
+import { t, fmtNum, numLocale } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -178,17 +178,20 @@ export function computeQuantities(contract, periods) {
       } else {
         const hasCum = Object.prototype.hasOwnProperty.call(p.cum, it.id);
         if (hasCum && inc.has(it.id)) warnings.push(t('{poz}: kümülatif miktar girildiği için ölçüm satırları yok sayıldı', { poz: it.poz || it.desc }));
-        cum = round(hasCum ? p.cum[it.id] : prev + (inc.get(it.id) || 0), it.qd || 3);
+        cum = round(hasCum ? p.cum[it.id] : prev + (inc.get(it.id) || 0), qtyDigits(it));
         amtCum = itemAmount(it, cum);
         src = hasCum ? 'cum' : inc.has(it.id) ? 'lines' : 'carry';
       }
-      const now = round(cum - prev, it.qd || 3), v = S ? itemAt(it, s, stale) : it;
+      const now = round(cum - prev, qtyDigits(it)), v = S ? itemAt(it, s, stale) : it;
       const r = { cum, prev, now, amtCum, amtPrev, amtNow: round(amtCum - amtPrev, 2), pct: v.qty > 0 ? cum / v.qty * 100 : null, src, it: v };
       rows.set(it.id, r);
       const tag = v.poz || v.desc || it.id;
+      // birim fiyat onaydan sonra değişti: önceki işin fiyat farkı da bu döneme düşer (T_bu = Q_kum × P − T_önc)
+      const redo = S ? 0 : round(itemAmount(it, prev) - amtPrev, 2);
+      if (redo) warnings.push(t('{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi', { tag, qty: fmtNum(prev, 6), unit: unitLabel(it.unit), amount: redo.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }));
       if (now < -1e-9) warnings.push(t('{tag}: bu dönem miktarı negatif ({now}) — önceki kümülatiften az ölçüldü', { tag, now }));
       if (cum < -1e-9) warnings.push(t('{tag}: kümülatif miktar negatif', { tag }));
-      if (v.qty > 0 && cum > v.qty * (1 + 1e-9)) warnings.push(t('{tag}: sözleşme miktarı aşıldı (%{cum}) — iş artışı onayı gerekir', { tag, cum: (cum / v.qty * 100).toFixed(1) }));
+      if (overQty(v, cum)) warnings.push(t('{tag}: sözleşme miktarı aşıldı (%{cum}) — iş artışı onayı gerekir', { tag, cum: (cum / v.qty * 100).toFixed(1) }));
       else if (v.qty != null && !(v.qty > 0) && cum > 1e-9) warnings.push(t('{tag}: sözleşme miktarı 0 iken ölçüm var', { tag }));
       wc += amtCum; wp += amtPrev;
       last.set(it.id, cum);
@@ -270,5 +273,5 @@ export function remeasureLine(doc, L, item) {
   if (L.src === 'sel' && L.uids?.length) r = measureUids(doc, L.uids, mode);
   else if (L.src === 'layer' && L.layers?.length) r = measureLayers(doc, L.layers, mode);
   if (!r) return null;
-  return { value: round(measureToPoz(item, r.value, mode), 3), raw: r };
+  return { value: round(measureToPoz(item, r.value, mode), qtyDigits(item)), raw: r };
 }

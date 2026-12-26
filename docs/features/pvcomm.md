@@ -20,6 +20,7 @@ Bulgular **"pvcomm" kural paketiyle** (`src/rules/pvcomm.js`) BULGULAR / MESAJLA
 ## Model ve kalıcılık
 - **Girdi:** STRING tasarımı (`project.ext.pvstrings.designs[i]`), GESDC ayarı (`project.ext.pvelec.items[tasarım]`; salt okunur), proje topraklama yöntemi (`project.ext.earthing`, TOPRAKYONTEM), YKS durumu (GESDC / BOYUTLANDIR / YILDIRIM — `lpsFromProject`).
 - **Kayıt:** `project.ext.pvcomm = {v, items: {[tasarım kimliği]: {earth?, comm?}}}` — `.vcad` "panels" verisiyle ve tarayıcı deposunda saklanır. `earth`: topraklama ayarı (`normalizeEarth`), `comm`: ölçüm verisi (`normalizeComm`: `cond {G, Tamb, Tmod, n, irr}`, `tol`, `tolSpread`, `usysBasis`, `riso {verified, source, rows [{uMax, testV, min, strict?}]}`, `meta`, `rows {[string]: {voc, isc, pol, risoP, risoN, testV, G?, Tmod?, note}}`, `items {[test]: {result, note}}`). Kural paketi yalnız kaydı olan tasarımları denetler; pencere açılınca ilgili kayıt oluşur. Çizim nesnesi üretilmez (DXF'e bir şey yazılmaz).
+- **AC sistemi:** GESDC'de "projeden" seçiliyse (varsayılan) kök panoların topraklama sistemi kullanılır; TT'de boş RA alanı yerine kök panonun RA değeri alınır. GESDC'de elle seçilen sistem projedekinden farklıysa TT denetimi "kontrol edilemedi" olur (`FV.TOPRAK.TT`).
 - **String kimliği:** `E<evirici>.M<MPPT>.S<sıra>` (1'den; STRING `config.mppts` ve `nInv` ile; boş MPPT girişleri atlanır). Her string formda bir satırdır.
 - **Saf modüller:** `src/pv/earthing.js` (`analyzePvEarthing`, `bondRequirement`, `normalizeEarth`, `earthWorst`), `src/pv/commissioning.js` (`commissioningModel`, `expectedString`, `measurementCellTemp`, `enumerateStrings`, `isoLimit`, `normalizeComm`, `reportSources`, `CAT1_TESTS`, `DEFAULT_RISO`).
 
@@ -88,3 +89,5 @@ Boş formda ölçülen değerler, sapma, sonuç ve künye alanları boş bırak�
 
 ## Testler
 `tests/pvcomm.test.js` (saf mantık: beklenen Voc(T) STRING ile aynı, hücre sıcaklığı, ışınım düzeltmesi, yalıtım tablosu, sapma > %5 → FV.TEST, topraklama denetimleri, OG UTp, kural paketi, şablonların geçerliliği, her string için bir form satırı, boş / dolu form, XLSX) ve `tests/pvcomm-ext.test.js` (komutlar, GESDC düğmeleri, kalıcılık, ölçüm girişi, PDF / XLSX, RAPORLAR kurulumu).
+
+- Düzen değişince karşılığı kalmayan string ölçümleri formlara girmez; `FV.TEST` bulgusu bunları adlarıyla bildirir.

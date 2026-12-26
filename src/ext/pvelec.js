@@ -10,13 +10,13 @@ import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost,
 } from '../ext-api.js';
 import { pvStore } from './pvstrings.js';
-import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
+import { analyzePvElec, drawnStringRun, normalizeElec, elecWorst, elecVerdict, lpsFromProject, acSystem, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
 import { EARTHING, FUSE_FACTORS } from '../pv/dcprotect.js';
 import { t as tUi, tOut as tOutDoc, tcOut } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 import { UP_MARGIN, NEAR_LIMIT_M, UW_KV } from '../pv/spd.js';
-import { buildPvSld, SLD_LAYERS, SLD_LAYER_COLORS } from '../pv/sld.js';
+import { buildPvSld, sldDrift, SLD_STALE, SLD_LAYERS, SLD_LAYER_COLORS } from '../pv/sld.js';
 import { trReportModel, trReportPdf, META_FIELDS, TR_CHECKLIST } from '../pv/trreport.js';
 import { registerPvProtPack, PV_PROT_PACK } from '../rules/pv-protection.js';
 import { ensureSymbolBlock } from '../symbols.js';
@@ -113,6 +113,8 @@ function view() {
     add(t('Dizi topraklaması'), sel(c, 'earthing', Object.entries(EARTHING).map(([k, l]) => [k, tUi(l)])));
     secT(t('String kablosu (H1Z2Z2-K)'));
     add(t('Uzunluk (tek yön) [m]'), num(c.string, 'L', { min: '0' }), t('En uzun string için modülden birleştirici kutuya / eviriciye'));
+    const run = drawnStringRun(H.project?.(), d.id);
+    if (run != null) full(h('button', { class: 'btn small', type: 'button', 'data-pve': 'run-take', onclick: () => { c.string.L = Math.ceil(run); persist(); build(); } }, t('Çizimdeki en uzun string hattını al ({L} m)', { L: fmtNum(Math.ceil(run)) })));
     add(t('Kesit'), sel(c.string, 'S', sOpts));
     add(t('Döşeme'), sel(c.string, 'install', INSTALLS.map((k) => [k, tData(INSTALL_LABEL[k])])));
     add(t('Ortam sıcaklığı [°C]'), num(c.string, 'Tamb'), t('Modül altında / güneşte: 70 °C ve üstü olabilir'));
@@ -146,7 +148,7 @@ function view() {
     spdBox(c.spd, 'dc', { label: t('Evirici girişi DC SPD tanımlı'), items: [['Ucpv', 'Ucpv [V]'], ['Iscpv', 'Iscpv [A]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1', '1+2', '2']);
     spdBox(c.spd, 'near', { label: t('Modül / kutu tarafı DC SPD tanımlı'), items: [['Ucpv', 'Ucpv [V]'], ['Iscpv', 'Iscpv [A]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1', '1+2', '2']);
     secT(t('AC çıkışı ve bağlantı'));
-    add(tc('topraklama', 'Sistem'), sel(c.ac, 'sys', ['TN-S', 'TN-C-S', 'TT', 'IT'].map((x) => [x, x])));
+    add(tc('topraklama', 'Sistem'), sel(c.ac, 'sys', [['auto', t('projeden ({v})', { v: acSystem({}, H.project?.()).sys })], ...['TN-S', 'TN-C-S', 'TT', 'IT'].map((x) => [x, x])]));
     add(t('Evirici AC gerilimi [V]'), num(c.ac, 'U', { min: '0' }), t('Hat gerilimi; evirici kaydında AC gerilimi varsa o kullanılır'));
     add(t('Evirici AC kablo boyu [m]'), num(c.ac, 'L', { min: '0' }));
     add(t('AC kesit'), sel(c.ac, 'S', [['', t('otomatik')], ...[1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240].map((S) => [S, `${fmtNum(S)} mm²`])]));
@@ -186,6 +188,7 @@ function resultNodes(r) {
   }
   out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, t('Denetimler')));
   for (const k of r.checks) out.push(h('div', { style: `${SEV_STYLE[k.severity] || ''};font-size:12px`, 'data-code': k.code, title: k.clause }, `${SEV_MARK[k.severity] || '•'} ${k.message}`));
+  if (sldStale(r)) out.push(h('div', { style: SEV_STYLE.warning, 'data-pve': 'sld-stale' }, t(SLD_STALE)));
   if (r.totals) out.push(h('div', { style: 'margin-top:6px' }, t('DC kablo kaybı {loss_W} W (%{loss_pct}) · {boxes} birleştirici kutu · {fuses} gPV sigorta · string kablosu {strLen_m} m, ana DC {mainLen_m} m', { loss_W: fmt(r.totals.loss_W, 0), loss_pct: fmt(r.totals.loss_pct, 2), boxes: r.totals.boxes, fuses: r.totals.fuses, strLen_m: fmt(r.totals.strLen_m, 0), mainLen_m: fmt(r.totals.mainLen_m, 0) })));
   for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Kabul: {note}', { note: n })));
   return out;
@@ -203,6 +206,8 @@ registerAction('pvelec', () => {
 });
 
 // ---------------- GESSLD: tek hat şeması ----------------
+/** Çizimdeki şema eskidiyse true (şema yoksa null) */
+export const sldStale = (r) => { const H = getHost(); return sldDrift(H?.modelDoc || H?.doc, r); };
 /**
  * Şemayı belgeye ekler (blok tanımları, katmanlar, tek geri alma adımı). Test edilebilir.
  * @returns {{ids, counts, bbox}|null}
@@ -251,7 +256,7 @@ registerTool('pvsldplace', (ed) => {
 /** PDF baytları (test edilebilir) */
 export async function buildTrReport(design = currentPvDesign(), meta = elecStore().meta, checklist = elecStore().checklist) {
   const r = elecResult(design);
-  const model = trReportModel({ res: r, meta, checklist });
+  const model = trReportModel({ res: r, meta, checklist, sldStale: sldStale(r) });
   return { model, bytes: await trReportPdf(model, { author: meta?.muellif || '', date: meta?.tarih || '' }) };
 }
 registerCommand(['GESRAPOR', 'FVRAPOR', 'LISANSSIZRAPOR', 'PVREPORT'], 'pvtrreport');
@@ -267,7 +272,7 @@ registerAction('pvtrreport', () => {
     for (const [k, l] of META_FIELDS) g.append(h('label', {}, l), h('input', { value: st.meta[k] || '', 'data-k': k, onchange: (e) => { st.meta[k] = e.target.value.trim(); persist(); } }));
     const r = elecResult(d);
     let model = null;
-    try { model = trReportModel({ res: r, meta: st.meta, checklist: st.checklist }); } catch (err) { msg.replaceChildren(h('div', { class: 'bad' }, err.message)); }
+    try { model = trReportModel({ res: r, meta: st.meta, checklist: st.checklist, sldStale: sldStale(r) }); } catch (err) { msg.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     const list = h('div', { style: 'max-height:30vh;overflow:auto;font-size:12px', 'data-pve': 'checklist' },
       ...(model?.checklist || []).map((it) => h('div', { title: it.refs.join('; ') },
         it.status === 'manual' || it.status === 'done'
@@ -318,6 +323,7 @@ export function reportSection(D, ctx = {}) {
     D.para(tOut('Sonuç: {v}', { v: elecVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? PDF_SEV.ok : r.ok === false ? BAD : PDF_SEV.unchecked });
     if (r.ok == null) ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: elecVerdict(r, { out: true }) }));
     for (const k of r.checks) if (k.ok === false && k.severity === 'error') ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: k.message }));
+    if (sldStale(r)) { D.para(tOut(SLD_STALE), 8.5, { color: WARNC }); ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: tOut(SLD_STALE) })); }
     for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: toOut(n) }), 7.6, { color: WARNC, gap: 0.3 });
     D.para(tOut(NOTE, noteParams(fmtNumOut)), 7.4, { color: '0.3 0.3 0.35' });
   }

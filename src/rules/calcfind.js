@@ -8,7 +8,7 @@
 // (rapor çıktısı ve mevcut testler değişmez). report: false (varsayılan) iken rapora girmeyen bilgi / denetlenemedi
 // bulguları da eklenir (MESAJLAR paleti için); report: true yalnız raporun uygunsuzluklarını verir.
 // Madde numaraları kendi ifademizle verilir; standart metni kopyalanmaz.
-import { t, tOut, numLocale, localeNum, getOutLang } from '../i18n.js';
+import { t, tOut, N_, numLocale, localeNum, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 // report: true iken ileti PDF raporuna (ctx.issues) yazılır → çıktı dili. İşlev içinde `const i18n = report ? I18N_OUT : I18N_UI`;
 // çıkarıcı `i18n.t('…')` anahtarlarını toplar, çalışma anında arayüz dili (t) ya da çıktı dili (tOut) seçilir.
@@ -46,7 +46,16 @@ export const CALC_CODES = {
   'LPS.MESH': { severity: 'error', title: t('Ağ (göz) koşulu sağlanmıyor'), clause: t('IEC 62305-3:2010 5.2.2, Tablo 2 (göz boyutu w × w)'), fix: t('Göz boyutunu küçültün ya da çatı kenarını iletkenle örtün (YKAG)') },
   'LPS.DOWN': { severity: 'error', title: t('İniş iletkeni sayısı yetersiz'), clause: t('IEC 62305-3:2010 5.3.3, Tablo 4 (n = max(2; P/d))'), fix: t('İniş iletkeni ekleyin (YKINIS)') },
   'LPS.SEP': { severity: 'error', title: t('Ayırma mesafesi sağlanmıyor'), clause: t('IEC 62305-3:2010 6.3, denklem (4), Tablo 10–12 (s = ki·(kc/km)·l)'), fix: t('Uzaklığı s değerinin üstüne çıkarın, iniş sayısını artırın ya da eş potansiyel bağlantı yapın') },
+  'LPS.STALE': { severity: 'unchecked', title: t('Yıldırım analizi sonucu güncel değil'), clause: '', fix: t('Çizimi ya da LPS sınıfını değiştirdikten sonra analizi yeniden çalıştırın (YKPLAN, YKKESIT, YKAG, YKINIS)') },
 };
+
+/** Artık kanıt sayılamayan olumlu yıldırım sonucunun nedeni (why: src/lightning/fresh.js lpsStale) */
+export function lpsStaleText(why, T = t) {
+  return why === 'cls' ? T(N_('KONTROL EDİLEMEDİ: LPS sınıfı analizden sonra ağırlaştırıldı. Analizi yeniden çalıştırın.'))
+    : why === 'input' ? T(N_('KONTROL EDİLEMEDİ: analizin girdisi (sınır, çubuk, iletken, iniş) analizden sonra değişti ya da bu çizimde yok. Analizi yeniden çalıştırın.'))
+      : T(N_('KONTROL EDİLEMEDİ: kayıt eski sürümden, analizin hangi nesnelerle yapıldığı bilinmiyor. Analizi yeniden çalıştırın.'));
+}
+const LPS_PART = { plan: N_('yuvarlanan küre, plan'), section: N_('yuvarlanan küre, kesit görünüşü'), mesh: N_('ağ (göz) denetimi'), down: N_('iniş iletkenleri') };
 
 /**
  * Rapor bölümü bağlamına uygunsuzluk ekler: metin ctx.issues'a (eski davranış, geriye uyumlu), şemalı bulgu ctx.findings'e
@@ -133,6 +142,9 @@ export function protFindings(coord, { f = fmtF, report = false } = {}) {
     const code = (c.key ? c.key === 'inrush' : /^Mıknatıslanma/.test(c.label)) ? 'PROT.INRUSH' : 'PROT.WITHSTAND';
     out.push(mk(code, i18n.t('Koruma koordinasyonu: {name} {label} sağlanmıyor', { name: t.tr.name, label: c.label }), `tr:${idOf(t.tr)}:${ck}`, { data: { trafo: t.tr.name, prot: t.prot?.name ?? null } }));
   }
+  // eksik eğri: süre farkı iyimser yönde, "uygun" denemez (aşağıdaki cihaz hatası aynı metinse yinelenmez)
+  const gaps = new Set([...(coord.pairs || []).flatMap((p) => p.cases || []), ...(coord.trafos || []).flatMap((t) => t.checks || [])].map((c) => c.gap).filter((g) => g && !(coord.errors || []).includes(g)));
+  for (const g of gaps) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: g }), `gap:${g}`));
   // girdisi hatalı cihaz değerlendirilemez: rapor sonucunda da yer alır
   for (const e of coord.errors || []) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: e }), `err:${e}`));
   for (const t of coord.trafos || []) if (t.error) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: t.error }), `tr:${idOf(t.tr)}:err`));
@@ -151,8 +163,9 @@ export const LPS_LAYERS = {
  * Yıldırımdan korunma (ext.lightning durumu; son analizler st.last) → ham bulgular.
  * @param {object} st proje verisi ({last: {plan, section, mesh, down}})
  * @param {object|null} sep separationDistance() sonucu (çağıran hesaplar; yoksa ayırma mesafesi atlanır)
+ * stale: girdisi değişmiş olumlu sonuçlar (src/lightning/fresh.js lpsStale) → LPS.STALE
  */
-export function lpsFindings(st, sep = null, { f = fmtF, report = false } = {}) {
+export function lpsFindings(st, sep = null, { f = fmtF, report = false, stale = null } = {}) {
   const i18n = report ? I18N_OUT : I18N_UI;
   const out = [];
   const L = st?.last || {};
@@ -162,5 +175,6 @@ export function lpsFindings(st, sep = null, { f = fmtF, report = false } = {}) {
   if (L.mesh && !L.mesh.pass) out.push(mk('LPS.MESH', i18n.t('Yıldırımdan korunma (ağ): göz boyutu/örtü koşulu sağlanmıyor'), 'mesh', lay('LPS.MESH')));
   if (L.down && L.down.n < L.down.nReq) out.push(mk('LPS.DOWN', i18n.t('Yıldırımdan korunma: iniş sayısı {n} < gerekli {nReq}', { n: L.down.n, nReq: L.down.nReq }), 'down', lay('LPS.DOWN')));
   if (sep?.ok && sep.pass === false) out.push(mk('LPS.SEP', i18n.t('Yıldırımdan korunma: ayırma mesafesi d = {v1} m < s = {v2} m', { v1: f(sep.dist, 3), v2: f(sep.s, 3) }), 'sep', lay('LPS.SEP')));
+  for (const [k, why] of Object.entries(stale || {})) out.push(mk('LPS.STALE', i18n.t('Yıldırımdan korunma ({part}): {why}', { part: i18n.t(LPS_PART[k]), why: lpsStaleText(why, i18n.t) }), `stale:${k}`, { data: { why } }));
   return out;
 }

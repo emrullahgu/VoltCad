@@ -30,7 +30,7 @@ import { SYMBOLS } from './symbols.js';
 import { parseMarker } from './schemgen.js';
 import { isCableDef } from './cables.js';
 import { panelCircuits } from './cabinet/schemdev.js';
-import { t, tc, tOut, N_, numLocale, getOutLang, isRtl, tcOut } from './i18n.js';
+import { t, tc, tOut, N_, numLocale, getOutLang, isRtl, tcOut, tnOut } from './i18n.js';
 import { toOut, dateOut, pctOut } from './i18nout.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
@@ -569,7 +569,9 @@ export function buildReport(form, ctx = {}, opt = {}) {
       if (mag > 0 && Number.isFinite(mag)) s = +s.toFixed(clamp(14 - Math.ceil(Math.log10(mag)), 0, 100));
       return any ? rawCell(s, c) : '';
     });
-    const text = `${label}${count ? ` (${list.length})` : ''}`;
+    // boş hücre toplamda 0 sayılmış olur (boyu girilmemiş kablo): toplam satırında yazılır
+    const empty = list.filter((r) => fields.some((k) => cols.some((c) => c.field === k) && asNum(fieldValue(r, k)) == null)).length;
+    const text = `${label}${count ? ` (${list.length})` : ''}${empty ? ` — ${tnOut('{n} satırda değer yok', empty)}` : ''}`;
     if (!fields.includes(cols[li]?.field)) raw[li] = text;
     items.push({ type, raw, cells: raw.map((v, i) => (i === li && v === text ? v : formatCell(v, { ...cols[i], unit: '' }))) });
   };

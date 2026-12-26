@@ -7,6 +7,7 @@ import { luminairesFromInserts } from '../photometry.js';
 import { prepareScene, resolveInstances } from './illum.js';
 import { sceneSignature, roomFingerprint } from './radiosity.js';
 import { hashStr } from './scenes.js';
+import { isEmergencyOnly } from './emergonly.js';
 import { sayi } from '../karar.js';
 import { tOut } from '../i18n.js';
 
@@ -20,39 +21,48 @@ export function runSource({ ents, ring = null, ringUid = null, params = {}, toM,
   };
 }
 
+/** Eklemelerin tip, yükseklik ve duruşuyla çözülmüş armatürleri */
+const instancesOf = (ents, src, ctx) => resolveInstances(luminairesFromInserts(ents, src.c0, { blocks: ctx.doc.blocks, classify: ctx.classify }),
+  { types: ctx.types, blockMap: ctx.blockMap, defaultType: src.dt, Hm: src.Hm ?? NaN, toM: ctx.toM, useElev: src.el }).instances;
+/** Koşuya giren armatürlerin şimdiki örnekleri (LPD gücü için) */
+export function runInstances(src, ctx) {
+  const want = new Set(src.u), by = new Map();
+  for (const it of ctx.doc.items.values()) if (it?.e?.uid && want.has(it.e.uid)) by.set(it.e.uid, it.e);
+  return instancesOf(src.u.map((u) => by.get(u)).filter((e) => e && ctx.classify(e)), src, ctx);
+}
+
 /**
  * Kaynağın güncel parmak izi; seçilen armatür ya da alan nesnesi çizimde yoksa ilgili parça boştur.
  * ctx: {doc, types, blockMap, toM, classify(e): armatür mü, isLum(e): kesin armatür mü, ringOf(e): kapalı polyline halkası | null, rooms(): odalar}
  */
 export function runFingerprint(src, ctx) {
-  const { doc, types, blockMap, toM } = ctx;
+  const { doc, toM } = ctx;
   const byUid = new Map(), all = [];
   for (const it of doc.items.values()) { const e = it?.e; if (!e) continue; if (e.uid) byUid.set(e.uid, e); if (e.type === 'INSERT' && ctx.classify(e)) all.push(e); }
   const sig = (ents, ring = null) => {
-    const lums = luminairesFromInserts(ents, src.c0, { blocks: doc.blocks, classify: ctx.classify });
-    const R = resolveInstances(lums, { types, blockMap, defaultType: src.dt, Hm: src.Hm ?? NaN, toM, useElev: src.el });
-    const s = sceneSignature(prepareScene(R.instances, types, { MF: 1 }), ring);
+    const s = sceneSignature(prepareScene(instancesOf(ents, src, ctx), ctx.types, { MF: 1 }), ring);
     return hashStr(JSON.stringify([s.hash, s.k.map((k) => +k.toPrecision(9))]));
   };
   const sel = src.u.map((u) => byUid.get(u)), full = sel.every((e) => e && ctx.classify(e));
   let ring = src.g || null;
   if (src.r) { const e = byUid.get(src.r); ring = (e && ctx.ringOf(e))?.map((v) => r6(v * toM)) || null; }
   // alana sonradan konan armatür: seçilenlerle aynı bloktan ya da kesin armatür (mobilya vb. bloklar bayatlatmaz)
-  const names = new Set(sel.map((e) => e?.name));
-  const near = ring ? all.filter((e) => names.has(e.name) || ctx.isLum(e)) : null;
+  // normalde sönük acil armatür genel hesaba girmez; yalnız acil armatürle yapılan koşuda sayılır
+  const names = new Set(sel.map((e) => e?.name)), acil = sel.some((e) => isEmergencyOnly(e));
+  const near = ring ? all.filter((e) => (names.has(e.name) || ctx.isLum(e)) && (acil || !isEmergencyOnly(e))) : null;
   return [full ? sig(sel) : '', near ? sig(near, ring) : '', ring ? hashStr(ring.join()) : '', src.rm ? hashStr(ctx.rooms().map((r) => `${r.id}:${roomFingerprint(r)}`).sort().join(';')) : ''].join('.');
 }
 
-/** Koşu + stale (bayatlık nedeni) ya da unverified (parmak izi taşımayan eski kayıt) */
-export function checkRun(run, ctx) {
+/** Koşu + stale (bayatlık nedeni) ya da unverified (parmak izi taşımayan eski kayıt). tr: tOut (rapor) ya da t (pencere) */
+export function checkRun(run, ctx, tr = tOut) {
   if (!run?.fp || !Array.isArray(run.src?.u)) return { ...run, unverified: true };
   let now;
   try { now = runFingerprint(run.src, ctx()).split('.'); } catch { now = []; }
   const old = String(run.fp).split('.'), S = run.src;
   const why = [
-    (!now[0] || now[0] !== old[0] || now[1] !== old[1]) && (now[2] === old[2] || now[0] !== old[0]) && tOut('armatürler değişti'),
-    (S.r || S.g) && now[2] !== old[2] && tOut('hesap alanı değişti'),
-    S.rm && now[3] !== old[3] && tOut('oda değişti'),
+    (!now[0] || now[0] !== old[0] || now[1] !== old[1]) && (now[2] === old[2] || now[0] !== old[0]) && tr('armatürler değişti'),
+    (S.r || S.g) && now[2] !== old[2] && tr('hesap alanı değişti'),
+    S.rm && now[3] !== old[3] && tr('oda değişti'),
   ].filter(Boolean);
   return why.length ? { ...run, stale: why.join(', ') } : { ...run };
 }

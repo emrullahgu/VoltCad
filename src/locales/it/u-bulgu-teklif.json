@@ -1,0 +1,11 @@
+{
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi": "{tag}: prezzo unitario modificato dopo l'approvazione — la differenza di {amount} sui {qty} {unit} già approvati è inclusa in questo periodo",
+  "Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.": "Il contratto è in {a}, il computo in {b}: gli stati di avanzamento approvati o gli importi inseriti a mano non possono essere convertiti, il contratto non è stato modificato. Impostare la valuta di MALIYET su {a} e congelare di nuovo.",
+  "\"{poz}\" pozu seçilen listede yok: \"{list}\" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin": "Il codice voce \"{poz}\" non è nel listino selezionato: è stato usato il prezzo della voce con lo stesso numero in \"{list}\", verificare",
+  "Denetlenecek kalemler ({n})": "Voci da verificare ({n})",
+  "{n} satırda değer yok": {
+    "one": "valore mancante in {n} riga",
+    "many": "valore mancante in {n} righe",
+    "other": "valore mancante in {n} righe"
+  }
+}

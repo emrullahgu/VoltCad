@@ -2,7 +2,6 @@
   "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "警告：{note}。电缆、开关设备和配电箱数量是系统表中的旧值。",
   "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "平面图上的配电箱符号未另行计数：{n} 个。这些配电箱已列在“配电箱”行中。",
   "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "SAHNE 研究的灯具已更改；该区域按旧灯具功率（{P} W）计算：请运行 SAHNEHESAP，然后在 LENI 窗口中点击“{button}”",
-  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "概算货币为 {yeni}，而已批准的进度款为 {eski}：金额会混在一起。请将 MALIYET 货币设为 {eski}，或取消各期的批准。",
   "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
     "other": "{n} 个块参照的已填属性被移除：新块中没有相同的标记（用 U 撤消）"
   },

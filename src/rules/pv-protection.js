@@ -3,6 +3,7 @@
 // Yalnız GESDC ayarı olan STRING tasarımları denetlenir (project.ext.pvelec.items[tasarım kimliği]); proje değişmez.
 // Paket src/ext/pvelec.js tarafından kaydedilir (registerPvProtPack); testler doğrudan çağırabilir. Belge: docs/features/pvelec.md
 import { findingId, registerPack, getPack } from '../rules.js';
+import { sldDrift, SLD_STALE } from '../pv/sld.js';
 import { analyzePvElec, lpsFromProject, PROT_REFS, CABLE_REFS, SPD_REFS, AC_REFS } from '../pv/elecdesign.js';
 import { t } from '../i18n.js';
 
@@ -11,6 +12,7 @@ export const PVE_CODES = {
   'PVE.INPUT': { severity: 'unchecked', title: t('FV elektrik tasarımında eksik veri'), clause: PROT_REFS.ocpr, fix: t('STRING tasarımını (modül, evirici, düzen) tamamlayın') },
   'PVE.STR.IZ': { severity: 'error', title: t('String kablosu akım taşıma yetersiz'), clause: CABLE_REFS.iz, fix: t('String kablo kesitini büyütün ya da string koruması (gPV) öngörün') },
   'PVE.STR.VD': { severity: 'warning', title: t('String kablosu gerilim düşümü sınırı aşıldı'), clause: CABLE_REFS.vd, fix: t('Kesiti büyütün ya da kablo boyunu kısaltın') },
+  'PVE.STR.LEN': { severity: 'warning', title: t('String kablosu boyu çizimdekinden kısa girilmiş'), clause: CABLE_REFS.vd, fix: t('GESDC penceresinde string kablosu uzunluğunu çizimdeki en uzun hatta göre girin') },
   'PVE.MAIN.IZ': { severity: 'error', title: t('Ana DC kablosu akım taşıma yetersiz'), clause: CABLE_REFS.iz, fix: t('Ana DC kablo kesitini büyütün ya da alt dizi koruması öngörün') },
   'PVE.MAIN.VD': { severity: 'warning', title: t('Ana DC kablosu gerilim düşümü sınırı aşıldı'), clause: CABLE_REFS.vd, fix: t('Kesiti büyütün ya da birleştirici kutuyu eviriciye yaklaştırın') },
   'PVE.VD.TOTAL': { severity: 'warning', title: t('DC toplam gerilim düşümü sınırı aşıldı'), clause: CABLE_REFS.vd, fix: t('String / ana kablo kesitlerini büyütün') },
@@ -34,12 +36,14 @@ export const PVE_CODES = {
   'PVE.AC.BRK': { severity: 'error', title: t('Evirici AC çıkış kesicisi yetersiz'), clause: AC_REFS.brk, fix: t('In ≥ evirici en büyük AC akımı olan kesici seçin') },
   'PVE.AC.CABLE': { severity: 'error', title: t('Evirici AC kablosu yetersiz'), clause: AC_REFS.cable, fix: t('Kablo kesitini büyütün') },
   'PVE.AC.VD': { severity: 'warning', title: t('Evirici AC kablosu gerilim düşümü sınırı aşıldı'), clause: AC_REFS.vd, fix: t('Kesiti büyütün ya da kabloyu kısaltın') },
+  'PVE.AC.TRAFO': { severity: 'error', title: t('Trafo gücü evirici toplamından küçük'), clause: '', fix: t('Daha büyük trafo seçin ya da evirici gücünü azaltın') },
   'PVE.AC.SPD.MISSING': { severity: 'warning', title: t('Bağlantı panosunda AC SPD yok'), clause: SPD_REFS.acNeed, fix: t('Bağlantı panosunda AC SPD öngörün') },
   'PVE.AC.SPD.TYPE': { severity: 'error', title: t('AC SPD tipi yetersiz (YKS var)'), clause: SPD_REFS.ac, fix: t('Tip 1 ya da Tip 1+2 SPD seçin') },
   'PVE.AC.SPD.UC': { severity: 'error', title: t('AC SPD Uc yetersiz'), clause: SPD_REFS.ac, fix: t('Sisteme uygun Uc değerli SPD seçin') },
   'PVE.AC.SPD.UP': { severity: 'error', title: t('AC SPD koruma seviyesi yüksek'), clause: SPD_REFS.ac, fix: t('Daha düşük Up\'li SPD seçin ya da bağlantıyı kısaltın') },
   'PVE.AC.SPD.LEAD': { severity: 'warning', title: t('AC SPD bağlantı iletkeni uzun'), clause: SPD_REFS.lead, fix: t('Bağlantıyı ≤ 0,5 m yapın') },
   'PVE.AC.SPD.NEAR': { severity: 'warning', title: t('Evirici AC uçlarında ek SPD gerekli (10 m kuralı)'), clause: SPD_REFS.near, fix: t('Evirici AC çıkışına Tip 2 SPD ekleyin') },
+  'PVE.SLD': { severity: 'warning', title: t('FV tek hat şeması güncel hesaptan farklı'), clause: '', fix: t('Eski şemayı silip GESSLD ile yeniden çizin') },
   'PVE.DATA': { severity: 'info', title: t('Doğrulanmamış kablo verisi'), clause: CABLE_REFS.table, fix: t('Kablo Iz değerlerini veri sayfasından doğrulayıp girin') },
 };
 
@@ -54,13 +58,14 @@ export function projectElecItems(project) {
 }
 
 /** Tek tasarımın ham bulguları (geçen denetimler bulgu üretmez) */
-export function elecFindings(design, cfg, project = null) {
+export function elecFindings(design, cfg, project = null, doc = null) {
   const name = design?.name || design?.id || t('FV tasarımı');
   let r;
-  try { r = analyzePvElec(clone(design), clone(cfg || {}), { sit: lpsFromProject(project, cfg?.spd || {}) }); }
+  try { r = analyzePvElec(clone(design), clone(cfg || {}), { sit: lpsFromProject(project, cfg?.spd || {}), project }); }
   catch (err) { return [{ code: 'PVE.INPUT', severity: 'unchecked', message: t('{name}: hesaplanamadı — {v1}', { name, v1: err?.message || err }), key: `${design?.id}|calc` }]; }
   if (r.errors?.length) return [{ code: 'PVE.INPUT', severity: 'unchecked', message: `${name}: ${r.errors.join('; ')}`, key: `${design?.id}|input`, data: { design: design?.id } }];
   const out = [];
+  if (sldDrift(doc, r)) out.push({ code: 'PVE.SLD', severity: 'warning', message: `${name} — ${t(SLD_STALE)}`, clause: '', key: `${design.id}|PVE.SLD`, data: { design: design.id } });
   for (const k of r.checks) {
     if (k.ok === true || !PVE_CODES[k.code]) continue;
     out.push({ code: k.code, severity: k.severity, message: `${name} — ${k.message}`, clause: k.clause, key: `${design.id}|${k.code}|${k.mppt ?? ''}|${k.where ?? ''}`, data: { design: design.id, mppt: k.mppt } });
@@ -73,7 +78,7 @@ export function pvProtCtxFindings(ctx) {
   if (ctx._pveF) return ctx._pveF;
   const out = [];
   for (const { design, cfg } of projectElecItems(ctx?.project)) {
-    for (const x of elecFindings(design, cfg, ctx.project)) out.push({ ...x, id: findingId(x.code, {}, x.key), refs: { uids: [], panel: null, circuit: null, ents: [] } });
+    for (const x of elecFindings(design, cfg, ctx.project, ctx.doc)) out.push({ ...x, id: findingId(x.code, {}, x.key), refs: { uids: [], panel: null, circuit: null, ents: [] } });
   }
   ctx._pveF = out;
   return out;

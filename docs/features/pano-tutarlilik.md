@@ -51,12 +51,21 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Otomatik kesmedeki Ia, en büyük hat boyu ve motor kalkışındaki ani açmama sınırı da aynı cihazdan bulunur: TCC eğrisi, yoksa katalog kaydı, yoksa eğri ve Ii alanları. PANO ile BOYUTLANDIR aynı Ia'yı kullanır; kaydı kullanılan devreler sonuçta, CSV'de ve raporda Ia ile yazılır. Kaydın geçerli eğrisi yoksa (ör. noktaları girilmemiş sigorta) ve KAK da kesmiyorsa sonuç "kontrol edilemedi"dir.
 - Termik-manyetik kompakt şalterde ısıl eğrinin 6·Ir noktası (`t6`) girilmemişse Ia = 1,2·Ii alınır: ısıl bölgenin biçimi üretici verisi değil kabuldür, daha küçük bir Ia'ya dayanak olmaz.
 - Kesme kapasitesi panonun Icn alanıyla denetlenir. Bir devrenin, tali pano çıkışının ya da ana şalterin katalog kaydındaki Icn / Icu daha küçükse o değer kullanılır ve cihaz yazılır; daha büyükse pano alanı geçerli kalır. GESBAGLANTI (üretim katkısı) ve asistanın kısa devre aracı da aynı değeri kullanır. Pano alanı 200 kA üstündeyse (A olarak yazılmış) kayıttaki küçük değer sonucu "uygun" yapmaz.
+- Ağ modelinde ek kaynak ya da kuplaj varsa PANO, KISADEVRE'nin etkin işletme modlarındaki en büyük Ik3'ü ve en küçük Ik1'i de hesaba katar: kapalı kuplajda (paralel trafolar) kesme kapasitesi, jeneratör modunda otomatik kesme tek trafonun değeriyle "uygun" çıkmaz. Belirleyici modun adı yazılır. Panoya girilen Ik3 ağın akımından %5'ten fazla küçükse ağın akımı kullanılır; ek kaynak yokken zincirde hesaplanandan bu kadar küçükse ve Icn hesaplanan değere yetmiyorsa sonuç "kontrol edilemedi"dir.
+- Frekans çeviricili motorda (kalkış yöntemi VFD) kalkış akımı MOTORKALKIS'taki gibi vfdK·Ib (girilmemişse 1·Ib) alınır; doğrudan yol verme oranı kst kullanılmaz.
 - K ve Z eğrisi IEC 60898-1'de tanımlı değildir. Üç üreticinin yayımlanmış belgelerinde K için 8–14, 10–14 ve 12·In ± %20 (9,6–14,4), Z için 2–3 ve 3·In ± %20 (2,4–3,6) yazar. Otomatik kesmede en yüksek üst sınır (14,4·In ve 3,6·In), seçicilikte üst cihaz için en düşük alt sınır (8·In ve 2·In) alınır; satırda `PNL.CURVETYP` uyarısı verilir. Elinizdeki cihazın aralığı farklıysa üretici verisini TCC eğrisi olarak girin.
 - BOYUTLANDIR otomatik kesmede panonun Ze değerinden küçük bir empedans kullanmaz; kaynak verisi de Ze de yoksa "denetlenemedi" yazar (ayrıntı: [dimension](dimension.md)).
 - Panoya girilen Ze ağdan hesaplanan değerden %5'ten fazla küçükse PANO da otomatik kesmede hesaplanan (büyük) değeri kullanır ve uyuşmazlığı yazar (`PNL.ZENET`). Tali panolar kullanılan değerden türetilir. IT sistemde karşılaştırma yapılmaz. ARIZASIM Ik1 min'de aynı kuralı uygular. Kesme kapasitesi ve seçicilik ise en büyük akımla, yani girilen küçük Ze ile (U0/Ze) denetlenir. Panonun Ik1 min değeri (rapor, TCC) büyük empedanstan bulunur.
 
 - **Tıbbi mekân:** Program IEC 60364-7-710 kurallarını (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi, aktarma süresi) denetlemez. Bu mekânlardaki devrelere "Uygun" yazılmaz; `PNL.MED` nedenini yazar. Mekân, pano penceresindeki **Tıbbi mekân** alanından (grup 0, 1, 2) ya da pano adı ve devre açıklamasından ("Ameliyathane", "Röntgen", "Operating room"…) tanınır. Yanlış tanınan panoda **tıbbi değil** seçin. Alan pano içindir: farklı gruptaki odaları ayrı panolara bölün. Grup 2 seçili IT panosunda priz devresi için KAK istenmez.
 - **IT bölümü:** TN ya da TT panodan beslenen IT panosu ayırma trafosu gerektirir; bu trafo modelde yoktur. Ze üst panodan türetilmez (panoya girin) ve Σ%e "denetlenemedi" olur. Yalıtım izleme cihazı IT bölümünün başladığı panoda aranır.
+
+## Koruma kuralları ve besleme kablosu
+
+- Koruma paketinin kesin uygunsuzlukları (KAK tipi, TN-C'de KAK ve PEN kesiti, IT yalıtım izleme) PANO, CSV, çizilen cetvel, TESISATDENETIM ve raporun devre satırında da yazılır: araç şarjı A tipi KAK ile "Uygun" görünmez. KURALDENETIM'de bulgu bir kez çıkar (`PROT.*`).
+- Kök panonun yükü birden çok fazdaysa 3 damarlı besleme kablosu hatadır (`PNL.FEEDCABLE`). Bütün yük tek fazdaysa 3 damar doğrudur.
+- Ağ modelinde kaynak verisi (S"k) eksikse hesaplanan akım yalnız üst sınırdır, panoya girilen Ik3'ün yerine geçmez. Ek kaynakların hepsi FV ya da batarya eviricisi ise katkıları (Ilimit·Ir) girilen Ik3'e eklenir; başka kaynak varsa kesme kapasitesi "kontrol edilemedi" olur. Üst sınır Icn'i aşmıyorsa sonuç uygundur; girilen Ik3 tek başına aşıyorsa uygunsuzdur.
+- Tek fazlı abonelik ayrı bir besleme türü değildir: bütün devreler aynı faza yazılır. Ana şalter ve tali pano besleme koruması yine 3 kutuplu, tali pano beslemesi 5 damarlı kabul edilir.
 
 ## Çizimden aktarım (DEVRE ve "Çizimden güncelle")
 
@@ -90,8 +99,10 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 - Üst panodaki tali pano çıkış şalterleri sayılır. 125 A üstü cihaz "Kompakt şalter (MCCB)" olarak yazılır.
 - Paralel hatta kalem adı tek kablodur, miktar n·L'dir: 2 paralel `4x185`, 20 m → `4x185`, 40 m.
+- Panoda tanımlı aşırı gerilim koruma cihazı (BOYUTLANDIR, "Koruma" bölümü) METRAJ ve MALIYET'te tipiyle bir adet sayılır.
 - FV tek hat şeması, antet ve pano ön görünüşü malzeme sayılmaz; şema sembollerinin adları ve adetleri notta yazılır. Projedeki panonun sembolü "Dağıtım panosu" satırındadır.
-- Boyu girilmemiş hatlar metraj notunda listelenir.
+- Boyu girilmemiş devreler ve pano beslemeleri METRAJ ve MALIYET notunda listelenir; kablo adı yazılmamış beslemede 0 m kablosuz bağlantıdır. Boyu olup adı yazılmamış besleme "(tanımsız)" adıyla sayılır.
+- Bara kanalı atanmış hatta şema, cetvel, rapor ve metraj kanal tipinin adını yazar; satırda kalan eski kablo adı gösterilmez.
 
 ## Sınırlar
 

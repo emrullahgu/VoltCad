@@ -171,6 +171,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 - Klasik proje zinciri (`sc60909.projectShortCircuit`, pano cetvelindeki Ik3 ve buna bağlı BARAKUVVET ip'si, kesici denetimleri) pano
   beslemesi bara kanalıysa kablo bağıntısı yerine tipin R′20 / X′ değerlerini kullanır (`feederBuswayZ`); faz-PE döngüsü (Ze) de
   c = 1,2·(R′20 + R′pe)·L + j·2·X′·L ile bara kanalından alınır. Besleme satırındaki eski kablo kesiti (S) sonucu etkilemez. Ağ kısa
-  devresi (KISADEVRE) ile aynı Ik3 elde edilir (test).
+  devresi (KISADEVRE) ile aynı Ik3 elde edilir (test). BOYUTLANDIR bara kanalını yalnız denetler, kablo kesiti yazmaz (anma akımı, Icw²·tcw,
+  R′20 / X′); KAYIPRAPOR kaybı R′20 ile bulur.
 - Yangın bölgesinde Ikmin azalması (koruma cihazının açma koşulu) ayrıca hesaplanmaz; iki parçalı direnç çarpanı `fireZoneDrop().factor`
   ile raporlanır.

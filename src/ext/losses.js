@@ -7,6 +7,7 @@ import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, trans
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
 import { classify } from '../demand.js';
+import { startMethodOf } from '../net/vfdload.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
@@ -76,30 +77,40 @@ export function computeAll(ctx = {}) {
     cur = { Sr: +source.Sr, P0, Pk, pei: P0 && Pk ? pei({ Sr: +source.Sr, P0, Pk }) : null, tier: P0 && Pk && tiers.rows.length ? tierCheck({ Sr: +source.Sr, P0, Pk }, tiers.rows) : null };
   }
   const gen = st.gen.loads.length ? sizeGenerator(st.gen) : null;
-  // liste panolardan bir kez doldurulur; cetvel sonradan değiştiyse seçilen güç eski yüke göredir
-  if (gen && st.gen.from && st.gen.from !== genLoadsSign(genLoadsFromPanels(list, res))) { gen.stale = true; gen.warnings.push(t('Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — "{button}" ile yenileyin', { button: t('Panolardan doldur') })); }
+  // liste panolardan bir kez doldurulur; cetvel sonradan değiştiyse (yük, cos φ, verim, kalkış ya da yeni devre) seçilen güç eski yüke göredir
+  if (gen) {
+    gen.stale = !!st.gen.from && st.gen.from !== genLoadsSign(genLoadsFromPanels(list, res)); // elle yazılan liste karşılaştırılmaz
+    const old = gen.stale ? genStaleLoads(st.gen.loads, list, res) : []; // gücü değişen ya da silinenler adıyla yazılır
+    if (gen.stale && gen.warnings) gen.warnings.push(old.length ? staleText(old) : t('Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — "{button}" ile yenileyin', { button: t('Panolardan doldur') }));
+  }
   return { list, res, st, net, sel, cmp, tiers, cur, gen, source, loadKVA, capIn };
 }
 
 /** Listenin dilden bağımsız izi (yük adı çıktı dilindedir) */
-export const genLoadsSign = (loads) => JSON.stringify(loads.map((l) => [l.kW, l.cos, l.eta ?? '', l.kst ?? '', !!l.motor]));
+export const genLoadsSign = (loads) => JSON.stringify(loads.map((l) => [l.kW, l.cos, l.eta ?? '', l.kst ?? '', !!l.motor, l.start ?? '']));
 /** Panolardan jeneratör yük listesi (adlar projeye kaydedilir ve rapora yazılır → çıktı dili): motor devreleri ayrı, diğerleri pano başına toplam (talep katsayısıyla) */
 export function genLoadsFromPanels(list, res = null) {
-  const out = [];
+  const out = [], from = (ref, kW) => ({ ref, refKW: kW }); // alındığı pano / devre ve o andaki güç (genStaleLoads)
   for (const pn of list) {
     let other = 0, cosW = 0, dem = 0;
     const dm = res?.get?.(pn.name)?.demand || null, fOf = new Map((dm?.classes || []).map((c) => [c.cls, c.f])); // talep profili: her devre kendi sınıfının katsayısıyla
     for (const c of pn.circuits || []) {
-      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || '', eta: +c.eta || '', motor: true, kst: +c.kst || '', start: 'DOL' });
+      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || '', eta: +c.eta || '', motor: true, kst: +c.kst || '', start: START_METHODS[startMethodOf(c)] ? startMethodOf(c) : 'DOL', ...from(`${pn.name}/${c.no}`, +c.P || 0) });
       else { const P = +c.P || 0; other += P; cosW += P * (+c.cos || 1); if (dm) dem += P * (fOf.get(classify(c, { panelClass: pn.demand?.cls })) ?? 1) * (dm.ks ?? 1); }
     }
     const ks = dm && other > 0 ? +(dem / other).toFixed(3) : +pn.ks > 0 ? +pn.ks : 1;
-    if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: +(dm ? dem : other * ks).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false });
+    if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: +(dm ? dem : other * ks).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false, ...from(pn.name, +(dm ? dem : other * ks).toFixed(3)) });
   }
   return out;
 }
 
 // ---------------- Görünüm ----------------
+/** "Panolardan doldur" ile alınmış, sonra panoda değişmiş ya da silinmiş yükler: [{name, from, to: kW | null}]. Listede elle değiştirilen güç sorun değildir. */
+export function genStaleLoads(loads, list, res = null) {
+  const now = new Map(genLoadsFromPanels(list, res).map((x) => [x.ref, x.kW]));
+  return (loads || []).filter((l) => l?.ref != null && Math.abs((now.get(l.ref) ?? 0) - l.refKW) > 1e-3).map((l) => ({ name: l.ref, from: l.refKW, to: now.get(l.ref) ?? null }));
+}
+const staleText = (list) => { const f = (v) => (v == null ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: 2 })); return t('Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, "Panolardan doldur" ile yenileyin.', { list: list.map((x) => `${x.name} (${f(x.from)} → ${f(x.to)} kW)`).join('; ') }); };
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
 const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
 const WARN = 'color:var(--warn)';

@@ -6,6 +6,7 @@
 // x (satır bağlamı) = {pn, row, lim, limT, EPS, nf, KINDS, kindOf, rcdOf, rcdLabel}
 // Her kural: {kind, code, severity: 'error'|'warning'|'unchecked', warn?: true, unk?: true, clause, fix, when(x), text(x)}
 // unk: girdi eksik olduğu için denetim yapılamadı (şiddet 'unchecked'): ne "uygun" ne "uygun değil" sayılır.
+// own: true olan kural başka bir paketten gelir (koruma paketi, src/net/protection.js): kural motoru ve rapor sonucu onu oradan alır, ikinci kez yazmaz.
 // Sıra önemlidir: rowIssues çıktısındaki sırayla aynıdır.
 // Madde numaraları IEC 60364 serisine göredir (yalnız madde numarası ve kendi ifademiz; standart metni kopyalanmaz).
 import { lowerFirst, t as tUI, tOut } from '../i18n.js';
@@ -15,11 +16,14 @@ import { lvVolt } from '../verdict.js';
 import { usedDeviceText } from '../selectivity.js';
 import { loopMissText } from './panel-level.js';
 import { medicalOf } from '../medical.js';
+import { panelProtErrors } from '../net/protection.js';
+import { toOut } from '../i18nout.js';
 
 /** Çevirmen: arayüz dili; inOutLang içinde belgenin çıktı dili (çevrilen maddeler bu yüzden get ile okunur) */
 let t = tUI;
 export function inOutLang(fn) { const old = t; t = tOut; try { return fn(); } finally { t = old; } }
 
+const protOf = (x) => panelProtErrors(x.pn, { sys: x.row.sys, row: x.row });
 const bad = (v) => v !== '' && v != null && !Number.isFinite(+v);
 /** Paralel kablo sayısı kesirli, eksi ya da okunamıyor (boş ve 0: tek kablo). 2,6 → 3 kablo sayılıp Iz′ büyük çıkardı */
 export const wrongCount = (n) => n !== '' && n != null && !(Number.isInteger(+n) && +n >= 0);
@@ -165,6 +169,12 @@ export const ROW_RULES = [
     fix: t('KAK anma kaçak akımını 30 mA ya da altına indirin'),
     when: (x) => { if (x.row.virtual || x.kindOf(x.row) !== 'priz') return false; const r = x.rcdOf(x.row); return !!r && r.IdN > 30; },
     text: (x) => t('Priz devresinde KAK {v1} mA > 30 mA (411.3.3 ek koruma için ≤ 30 mA)', { v1: x.rcdOf(x.row).IdN }),
+  },
+  {
+    kind: 'prot', code: 'PNL.PROT', severity: 'error', own: true, clause: 'IEC 60364-5-53 531.3.3',
+    fix: t('KAK tipini yükün türüne ve topraklama sistemine göre seçin'),
+    when: (x) => protOf(x).length > 0,
+    text: (x) => protOf(x).map((q) => (t === tOut ? toOut(q.text) : q.text)).join('; '),
   },
   {
     kind: 'motor', code: 'PNL.MOTOR', severity: 'error', get clause() { return t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'); },

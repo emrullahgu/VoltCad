@@ -1,0 +1,12 @@
+{
+  "\"{no}\" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde": "O número \"{no}\" é usado em {n} fios separados e não conectados do potencial {pot}",
+  "PANOYERLESIM: \"Şemadaki cihazları yerleştir\" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin": "PANOYERLESIM: ative \"Posicionar dispositivos do esquema\" ou escolha um invólucro maior; adicione o cartão CLP como dispositivo adicional com a mesma tag",
+  "{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin": "{panel}: o circuito {no} está desenhado {n} vezes no esquema ({list}), mas tem uma única linha na tabela de circuitos — adicione o circuito copiado à tabela",
+  "PLC kart sayfası atama listesiyle uyuşmuyor": "A página do cartão CLP não corresponde à lista de atribuição",
+  "PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)": "Gere as páginas novamente com PLCSAYFA (em página bloqueada ou editada manualmente, corrija o texto à mão)",
+  "{name}: {n} yazı atama listesinden farklı ({list})": {
+    "one": "{name}: {n} texto difere da lista de atribuição ({list})",
+    "other": "{name}: {n} textos diferem da lista de atribuição ({list})"
+  },
+  "{name}: kanal düzeni atama listesinden farklı": "{name}: a disposição dos canais difere da lista de atribuição"
+}

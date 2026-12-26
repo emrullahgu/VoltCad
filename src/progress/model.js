@@ -2,7 +2,7 @@
 // Kayıt / arayüz: src/ext/progress.js · belge: docs/features/progress.md
 // Parçalar: contract.js (sözleşme keşfi), periods.js (dönem / ataşman / miktar), icmal.js (fiyat farkı, KDV, kesinti, icmal),
 // revdiff.js (metraj farkı), xlsxf.js + workbook.js (formüllü XLSX), report.js (PDF).
-import { normalizeContract, emptyContract, contractTotal } from './contract.js';
+import { normalizeContract, emptyContract, contractTotal, qtyDigits } from './contract.js';
 import { normalizePeriods, computeQuantities, snapshotOf } from './periods.js';
 import { keepIdentity } from './contract.js';
 import { normalizeTemplate, emptyTemplate, computeIcmal } from './icmal.js';
@@ -71,7 +71,7 @@ export function periodIndex(st, id = st.cur) {
 /** Dönem kilitli mi (onaylanmış hak ediş düzenlenmez) */
 export const isLocked = (p) => !!p?.locked;
 
-const n3 = (v) => csvNum(v, 3), n2 = (v) => csvNum(v, 2);
+const n3 = (v) => csvNum(v, 6), n2 = (v) => csvNum(v, 2);
 
 /** Seçili dönemin hak ediş tablosu + icmali CSV (Excel Türkçe; ; ayraçlı, ondalık virgül) */
 export function progressCsv(st, res, idx) {
@@ -82,7 +82,7 @@ export function progressCsv(st, res, idx) {
     [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Birim'), tOut('Sözleşme miktarı'), tOut('Birim fiyat ({cur})', { cur }), tOut('Önceki kümülatif'), tOut('Bu dönem'), tOut('Kümülatif'), tOut('Önceki tutar ({cur})', { cur }), tOut('Kümülatif tutar ({cur})', { cur }), tOut('Bu dönem tutar ({cur})', { cur }), tOut('Gerçekleşme %')]];
   for (const it of st.contract.items) {
     const r = P.items.get(it.id), v = r.it; // onaylı dönemde onay anındaki birim fiyat ve miktar
-    R.push([it.no, v.poz, v.desc, unitLabelOut(v.unit), v.qty == null ? '—' : n3(v.qty), v.price == null ? '—' : csvNum(v.price, 4), csvNum(r.prev, it.qd || 3), csvNum(r.now, it.qd || 3), csvNum(r.cum, it.qd || 3), n2(r.amtPrev), n2(r.amtCum), n2(r.amtNow), r.pct == null ? '' : n2(r.pct)]);
+    R.push([it.no, v.poz, v.desc, unitLabelOut(v.unit), v.qty == null ? '—' : n3(v.qty), v.price == null ? '—' : csvNum(v.price, 4), csvNum(r.prev, qtyDigits(it)), csvNum(r.now, qtyDigits(it)), csvNum(r.cum, qtyDigits(it)), n2(r.amtPrev), n2(r.amtCum), n2(r.amtNow), r.pct == null ? '' : n2(r.pct)]);
   }
   R.push(['', '', tOut('Toplam'), '', '', '', '', '', '', n2(P.work.prev), n2(P.work.cum), n2(P.work.now), '']);
   R.push([], [tOut('İcmal'), '', '', tOut('Kümülatif'), tOut('Önceki'), tOut('Bu dönem')]);

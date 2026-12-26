@@ -4,7 +4,7 @@
 import { topology } from './opmodes.js';
 import { buildLfNetwork, normalizeLfSettings, pickMode, solveLoadFlow, summarize, runLoadFlow } from './loadflow.js';
 import { solveUnbalanced, summarizeUnbal, fromLfNetwork, normalizeUbSettings, ubFindings } from './unbal.js';
-import { affectedNodes, connectedNodes } from './eksikboy.js';
+import { affectedNodes, connectedNodes, idealSourceNodes } from './eksikboy.js';
 import { t } from '../i18n.js';
 
 /**
@@ -50,7 +50,8 @@ export function runUnbalanced({ M, mode = null, settings = {}, lfSettings = {}, 
   const miss = affectedNodes(unknown, B.net.branches, B.net.sources.map((s) => s.id));
   const load = issues.find((i) => i.code === 'loadData'); // gücü / cos φ'si girilmemiş yük: bağlı olduğu adanın tamamı
   const isl = load ? connectedNodes(load.ids, B.net.branches) : null, names = load ? load.ids.slice(0, 5).map((k) => M.nodes.get(k)?.name || k) : [];
-  for (const [k, n] of S.nodes) n.missing = [...(miss.get(k) || []), ...(isl?.has(k) ? names : [])];
+  const ideal = idealSourceNodes(M, B.net), srcs = ideal.names.map((name) => t('{name}: kaynak verisi yok', { name })); // kaynak empedansı 0: VUF olduğundan küçük
+  for (const [k, n] of S.nodes) n.missing = [...(miss.get(k) || []), ...(isl?.has(k) ? names : []), ...(ideal.nodes.has(k) ? srcs : [])];
   issues.push(...S.issues);
   const isBus = (id) => M.nodes.get(id)?.kind === 'bus';
   const fnd = ubFindings(S, st, { isBus });

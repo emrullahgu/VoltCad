@@ -11,7 +11,7 @@ import { labelDrift, labelUpdates } from './routelabel.js';
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap,
+  circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, lengthUnknown, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, powerGapTrace, offRoute, isRoutePoly, LINYE_LAYER, LOAD_CATS, drawingSnap,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
 import { loopMissText } from './rules/panel-level.js';
@@ -154,12 +154,14 @@ export function circuitNumbers(startNo, count, isUsed = () => false) {
 
 /**
  * Panoda kullanılmış devre numaraları.
- * hard: çizimde (dağıtılacak semboller dışında) sembolü bulunan devreler — asla yeniden kullanılmaz (karışma olur);
+ * hard: çizimde (dağıtılacak semboller dışında) sembolü ya da yalnız güzergâhı / etiketi bulunan devreler (başka programın çiziminde
+ *   üzerinden geçilmiş mevcut linye) — asla yeniden kullanılmaz: karışma olur, yeni devre eski güzergâhı silerdi;
  * soft: cetvelde satırı olan devreler — kullanıcı seçimine göre atlanır.
  */
 export function usedNumbers(doc, pn, pano, planIds = new Set()) {
-  const hard = new Set(), soft = new Set();
-  for (const c of collectCircuits(doc).circuits.values()) if (c.pano === pano && c.ids.some((id) => !planIds.has(id))) hard.add(String(c.devre));
+  const hard = new Set(), soft = new Set(), { circuits } = collectCircuits(doc);
+  for (const k of routeIndex(doc, [pano]).keys()) if (!circuits.has(k) && k.startsWith(`${pano}/`)) hard.add(k.slice(pano.length + 1));
+  for (const c of circuits.values()) if (c.pano === pano && c.ids.some((id) => !planIds.has(id))) hard.add(String(c.devre));
   for (const c of nestedCircuits(doc).values()) if (c.pano === pano) hard.add(String(c.devre)); // blok / dizi içindeki yükler de devreyi kullanır
   for (const r of pn?.circuits || []) soft.add(String(r.no));
   return { hard, soft };
@@ -515,9 +517,9 @@ export { rowIssues };
  * L = güzergâh × m/birim × (1 + güzergâh payı/100) + düşey pay — unitM verilmezse L karşılaştırılmaz).
  */
 export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCircuits(doc).circuits, idx = routeIndex(doc, list.map((p) => p.name)), nested = nestedCircuits(doc), routes = unitM > 0 ? routeLengths(doc, list.map((p) => p.name)) : null } = {}) {
-  const out = [];
+  const out = [], noUnit = lengthUnknown(doc); // birimsiz çizimde boy karşılaştırılamaz
   const diffL = (pn, row, key) => {
-    const r = routes?.get(key), L = r ? +((r * unitM) * (1 + (+pn.routeExtra || 0) / 100) + (+pn.vertical || 0)).toFixed(1) : null;
+    const r = noUnit ? 0 : routes?.get(key), L = r ? +((r * unitM) * (1 + (+pn.routeExtra || 0) / 100) + (+pn.vertical || 0)).toFixed(1) : null;
     return L != null && +row.L !== L ? [{ field: 'L', drawing: L, panel: +row.L || 0 }] : [];
   };
   for (const [key, c] of circuits) {
@@ -602,7 +604,14 @@ export function driftLines(drift, T = t, { brief = false } = {}) {
 /** Listenin başlığı: genel sonucun yerine yazılır */
 export const driftHead = (T = t) => T(N_('Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp "{button}" düğmesine basın:'), { button: T(N_('Çizimden güncelle')) });
 /** Tek satırlık not (CSV ve çizilen cetvel; çıktı dili); fark yoksa '' */
-export const driftNote = (drift, T = tOut) => (drift.length ? T(N_('cetvel çizimle uyumlu değil ({list}); PANO penceresinde "{button}" düğmesine basın'), { list: driftLines(drift, T, { brief: true }).join('; '), button: T(N_('Çizimden güncelle')) }) : '');
+export const driftNote = (drift, T = tOut) => {
+  // güzergâhı eski yerinde kalan devreyi "Çizimden güncelle" düzeltmez: ayrı söylenir
+  const off = drift.filter((d) => d.off), rest = drift.filter((d) => !d.off || d.diffs.length || d.missing || d.gap), list = (x) => driftLines(x, T, { brief: true }).join('; ');
+  return [
+    rest.length ? T(N_('cetvel çizimle uyumlu değil ({list}); PANO penceresinde "{button}" düğmesine basın'), { list: list(rest), button: T(N_('Çizimden güncelle')) }) : '',
+    off.length ? T(N_('sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin'), { list: list(off) }) : '',
+  ].filter(Boolean).join('; ');
+};
 
 /**
  * Tesisat denetimi.

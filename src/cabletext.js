@@ -110,8 +110,9 @@ export function setSection(c, S) {
   if (+c.Spe >= S) delete c.Spe;
 }
 
-/** Çizim ve raporda gösterilen ad: hesaptaki paralel sayısı adda yazmıyorsa eklenir (tr: çıktı çevirmeni) */
+/** Çizim ve raporda gösterilen ad: bara kanalında tip adı (eski kablo adı değil); kabloda hesaptaki paralel sayısı adda yazmıyorsa eklenir (tr: çıktı çevirmeni) */
 export function cableShown(c, tr) {
+  if (c?.busway?.name || c?.busway?.type) return String(c.busway.name || c.busway.type);
   const n = Math.max(1, Math.round(+c?.n || 1)), s = c?.cable;
   if (!s || n < 2 || c.busway || parseCableText(s)?.n > 1 || PARALLEL.test(s)) return s;
   return `${s}${tr(' ({n} paralel)', { n })}`;

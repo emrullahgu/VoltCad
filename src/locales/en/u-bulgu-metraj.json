@@ -1,0 +1,13 @@
+{
+  "Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.": "None of the mapped items could be priced (no unit price or exchange rate, or the item code was not found in the lists); the contract was not changed. Resolve the warnings in the MALIYET tab.",
+  "{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.": {
+    "one": "{n} item has no price and will not be included in the new contract: {list}.",
+    "other": "{n} items have no price and will not be included in the new contract: {list}."
+  },
+  "{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.": {
+    "one": "The mapping of {n} item was removed: the list has no item codes and the row of this material was not found in the new file. Select its item code again.",
+    "other": "The mappings of {n} items were removed: the list has no item codes and the rows of these materials were not found in the new file. Select their item codes again."
+  },
+  "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "Residual current circuit breaker with overcurrent protection (RCBO) {c} A {i} mA type {x} {p}",
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "Circuits with an RCBO assigned from the catalog are counted as one device; no separate circuit breaker and RCD are listed for them."
+}

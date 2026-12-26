@@ -1,0 +1,12 @@
+{
+  "\"{no}\" numarası {pot} potansiyelinde birbirine bağlı olmayan {n} ayrı telde": "Number \"{no}\" is used on {n} separate, unconnected wires at potential {pot}",
+  "PANOYERLESIM: \"Şemadaki cihazları yerleştir\" seçeneğini açın ya da daha büyük muhafaza seçin; PLC kartını aynı etiketle ek cihaz olarak ekleyin": "PANOYERLESIM: turn on \"Place devices from the schematic\" or choose a larger enclosure; add the PLC card as an additional device with the same tag",
+  "{panel}: devre {no} şemada {n} kez çizili ({list}); cetvelde tek satır — kopyalanan devreyi cetvele ekleyin": "{panel}: circuit {no} is drawn {n} times in the schematic ({list}) but has one row in the schedule — add the copied circuit to the schedule",
+  "PLC kart sayfası atama listesiyle uyuşmuyor": "PLC card page does not match the assignment list",
+  "PLCSAYFA ile sayfaları yeniden üretin (kilitli ya da elle değiştirilmiş sayfada yazıyı elle düzeltin)": "Regenerate the pages with PLCSAYFA (on a locked or manually edited page, correct the text by hand)",
+  "{name}: {n} yazı atama listesinden farklı ({list})": {
+    "one": "{name}: {n} text differs from the assignment list ({list})",
+    "other": "{name}: {n} texts differ from the assignment list ({list})"
+  },
+  "{name}: kanal düzeni atama listesinden farklı": "{name}: channel layout differs from the assignment list"
+}

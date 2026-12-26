@@ -53,3 +53,25 @@ motorun kalkışı hesaplanamadıysa ya da emisyon payı için Si / St girilmedi
 Gücü ya da cos φ değeri girilmemiş yük (yedek devre hariç) yük akışında aynı adadaki bütün gerilim düşümü, harmonik, dengesizlik
 ve motor kalkışı yargılarını belirsiz yapar (`loadData`); gücü girilmemiş motorun kısa devre katkısı `motorPower` ile bildirilir.
 İç ark beyanında yalnız süre ya da ölçüt yazılmışsa (Ip boş) ARC.IAC.VERI verilir.
+
+## Kaynak verisi eksikse
+
+Trafonun Sr ya da uk değeri (AG bağlantısında S"kQ) girilmemişse kaynağın iç empedansı bilinmez ve gerilim çökmesi neredeyse sıfır çıkar.
+Motor kalkışı, dinamik kalkış, dengesiz akış, harmonik akış ve GES bağlantısındaki bara gerilimi denetimleri bu durumda kontrol edilemedi
+yazar; hesaplanan aşım kesin kalır. Harmonik akışta hiçbir yüke kaynak atanmamışsa ya da atanan spektrum silinmişse sonuç yine kontrol
+edilemedidir; harmonik üretmeyen yük "(harmonik yok)" seçilerek bildirilir.
+
+OG/AG koordinasyonda üst rölenin açık bir kademesi okunamıyorsa ya da nokta tablosunda gereken uç eğri (altta toplam açma, üstte en erken)
+girilmemişse süre farkı yalnız üst sınırdır: yetmiyorsa uygun değil, yetiyorsa değerlendirilemedi yazar.
+
+## Çizim hesaptan sonra değişirse
+
+Yıldırım analizi (plan, kesit, ağ, iniş) ve ışık hesabı kayıtları (FOTOMETRİ, YUZEYHESAP, DISALAN, ISIKKIRLILIGI, UGRNOKTA) girdilerinin
+izini saklar. Rapor hazırlanırken iz çizimle karşılaştırılır. Yıldırımda çubuk, iletken ya da çatı değişmişse veya LPS sınıfı ağırlaşmışsa
+kayıttaki olumlu sonuç yerine kontrol edilemedi yazılır; olumsuz sonuç bildirilmeye devam eder. Işık kaydında armatür, armatür tipi, hesap
+alanı, bakım faktörü ya da gereksinim değişmişse sonuç BAYAT yazılır ve karar verilmez. Geri alma (U) kaydı yeniden geçerli yapar. Pano, devre ve etiket bilgisi ışık sonucunu etkilemez. Acil aydınlatma raporu her seferinde çizimin güncel hâlinden ve
+bütün ölçütlerle hesaplanır. İz saklamayan eski yıldırım kayıtlarında olumlu sonuç yazılmaz; eski ışık kayıtlarında karar kalır,
+güncelliğinin denetlenemediği ayrıca yazılır.
+
+Devre numarası pano penceresinde ya da veri tablosunda değiştirilince numaraya bağlı ayarlar (harmonik spektrum, motor kalkış verisi, elle
+girilen kayıp) yeni numaraya taşınır; silinen devrenin ayarları da silinir.

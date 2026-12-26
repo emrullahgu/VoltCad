@@ -11,7 +11,7 @@
 //   proposalCard(p, doc)         → kart modeli: başlık, gerekçe, özet, durum metni, eylemlerin açık/kapalı oluşu
 //   unionBounds(boxes)           → [x0, y0, x1, y1] | null  (vurguya yakınlaştırma)
 //   formatValue(v, max)          → kısa, tek satırlık değer metni
-import { entityByUid } from '../ops.js';
+import { entityByUid, DOC_VARS } from '../ops.js';
 import { t, tn } from '../i18n.js';
 
 const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
@@ -96,6 +96,19 @@ export function simulateOps(doc, ops) {
   return out;
 }
 
+/** Eklenen nesnenin okunur içeriği (yazı, blok adı, öznitelikler, tablo hücreleri): kaplama yazıyı yalnız kutu olarak çizer */
+function contentFields(e) {
+  const out = [];
+  const add = (key, v) => { if (typeof v === 'string' && v !== '') out.push({ key, before: undefined, after: v }); };
+  if (!isObj(e)) return out;
+  if (e.type === 'INSERT') add('name', e.name);
+  for (const k of ['text', 'textOverride', 'tag']) add(k, e[k]);
+  for (const a of Array.isArray(e.attribs) ? e.attribs : []) add(String(a?.tag || 'attribs'), a?.text);
+  for (const c of Array.isArray(e.cells) ? e.cells.flat() : []) add('cells', isObj(c) ? c.text : c);
+  return out;
+}
+const capped = (fields) => ({ fields: fields.slice(0, MAX_FIELDS), moreFields: Math.max(0, fields.length - MAX_FIELDS) });
+
 const entLabel = (e) => (e ? `${e.type || '?'}${e.layer != null ? ' · ' + e.layer : ''}` : '');
 
 /**
@@ -107,7 +120,7 @@ export function proposalDiff(p, doc, { maxRows = MAX_DIFF_ROWS } = {}) {
   const counts = { added: 0, modified: 0, deleted: 0, other: 0 };
   const ops = Array.isArray(p?.ops) ? p.ops : [];
   for (const [uid, r] of simulateOps(doc, ops)) {
-    if (r.before == null) { counts.added++; rows.push({ kind: 'add', uid, label: entLabel(r.after), fields: [] }); }
+    if (r.before == null) { counts.added++; rows.push({ kind: 'add', uid, label: entLabel(r.after), ...capped(contentFields(r.after)) }); }
     else if (r.after == null) { counts.deleted++; rows.push({ kind: 'del', uid, label: entLabel(r.before), fields: [] }); }
     else {
       const fields = fieldChanges(r.before, r.after);
@@ -122,18 +135,20 @@ export function proposalDiff(p, doc, { maxRows = MAX_DIFF_ROWS } = {}) {
       counts.other++;
       const prev = doc?.layers?.get?.(o.name) || null;
       const label = o.delete ? t('Katman silinir: {name}', { name: o.name }) : prev ? t('Katman değişir: {name}', { name: o.name }) : t('Yeni katman: {name}', { name: o.name });
-      const fields = !o.delete && isObj(o.props) ? fieldChanges(prev ? pick(prev, Object.keys(o.props)) : {}, o.props) : [];
+      // replace: verilmeyen alanlar varsayılana döner (ops.js); kilit / dondurma kalkması da gösterilir
+      const next = o.replace && prev ? { name: o.name, color: '#ffffff', off: false, frozen: false, locked: false, ...o.props } : o.props;
+      const fields = !o.delete && isObj(next) ? fieldChanges(prev ? (o.replace ? prev : pick(prev, Object.keys(next))) : {}, next) : [];
       rows.push({ kind: 'layer', name: o.name, label, fields });
     } else if (o.op === 'block' && typeof o.name === 'string') {
       counts.other++;
       const prev = doc?.blocks?.get?.(o.name) || null;
       const n = Array.isArray(o.def?.entities) ? o.def.entities.length : 0;
-      rows.push({ kind: 'block', name: o.name, fields: [], label: o.delete ? t('Blok silinir: {name}', { name: o.name })
+      rows.push({ kind: 'block', name: o.name, ...capped(o.delete || !n ? [] : o.def.entities.flatMap(contentFields)), label: o.delete ? t('Blok silinir: {name}', { name: o.name })
         : prev ? tn('Blok tanımı değişir: {name} ({n} nesne)', 'Blok tanımı değişir: {name} ({n} nesne)', n, { name: o.name, n })
           : tn('Yeni blok: {name} ({n} nesne)', 'Yeni blok: {name} ({n} nesne)', n, { name: o.name, n }) });
     } else if (o.op === 'setvar' && typeof o.name === 'string') {
       counts.other++;
-      rows.push({ kind: 'setvar', name: String(o.name).toUpperCase(), label: t('Sistem değişkeni: {name}', { name: String(o.name).toUpperCase() }), fields: [{ key: String(o.name).toUpperCase(), before: undefined, after: o.value }] });
+      rows.push({ kind: 'setvar', name: String(o.name).toUpperCase(), label: t('Sistem değişkeni: {name}', { name: String(o.name).toUpperCase() }), fields: [{ key: String(o.name).toUpperCase(), before: doc ? DOC_VARS[String(o.name).toUpperCase()]?.get(doc) : undefined, after: o.value }] });
     } else if (o.op === 'order') {
       counts.other++;
       const n = Array.isArray(o.uids) ? o.uids.length : 0;

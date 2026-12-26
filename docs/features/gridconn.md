@@ -170,6 +170,7 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
 | `GEN.REV.TRAFO` | bilgi | Trafo / kaynak üzerinden ters güç |
 | `GEN.REV.LOAD` | kural şiddeti | Ters güçte (ya da şarjda) trafo yüklenme sınırı aşıldı |
 | `GEN.REV.FEEDER` | bilgi | Dalda güç yönü dönüyor |
+| `GEN.FEED` | hata | Üretimde ya da şarjda ana şalterin / besleme korumasının In değerinden büyük akım (cetvel korumayı yalnız yükten seçer) |
 | `GEN.SYMP` | uyarı | Sempatik açma göstergesi |
 | `GEN.BLIND` | bilgi | Kör bölge payı ≥ %10 |
 | `GEN.ICN` / `GEN.ICN.PRE` | hata / uyarı | Kesme kapasitesi (üretimle / üretimsiz de) aşıldı |
@@ -213,3 +214,5 @@ checks[], issues[], counts, totals}`.
 - FV DC tarafı (Voc, string, DC koruma) bu birimin değil `src/pv/strings.js` ve 2e-7'nin işidir.
 - Bağlantı ön değerlendirmesi mühendislik yardımcısıdır; TEİAŞ / EDAŞ bağlantı görüşünün, resmî başvuru formlarının ve
   yetkili mühendis onayının yerine geçmez.
+
+- Projede STRING tasarımı varsa ağ modelindeki FV kaynaklarının toplam Sr değeri tasarımların evirici gücüyle karşılaştırılır. Hiçbir tasarım birleşimi %1 içinde tutmuyorsa `GEN.INPUT` (kontrol edilemedi) yazılır.

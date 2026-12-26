@@ -1,0 +1,36 @@
+{
+  "{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM": {
+    "one": "{n} аварийный светильник не учтён в расчёте общего освещения (в обычном режиме выключен) — аварийные уровни: ACILDENETIM",
+    "few": "{n} аварийных светильника не учтены в расчёте общего освещения (в обычном режиме выключены) — аварийные уровни: ACILDENETIM",
+    "many": "{n} аварийных светильников не учтены в расчёте общего освещения (в обычном режиме выключены) — аварийные уровни: ACILDENETIM",
+    "other": "{n} аварийного светильника не учтены в расчёте общего освещения (в обычном режиме выключены) — аварийные уровни: ACILDENETIM"
+  },
+  "oda yüksekliği ya da çalışma düzlemi değişti": "изменена высота помещения или рабочая плоскость",
+  "Em {a} lx → şimdi {b} lx": "Em {a} лк → сейчас {b} лк",
+  "oda sınırı ya da yüksekliği değişti": "изменены границы или высота помещения",
+  "gereksinim değişti": "изменено требование",
+  "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: граница помещения изменена, поверхность осталась на старой границе — удалите её и создайте заново командой ODAYUZEY",
+  "FOTOMETRİ ile yeniden hesaplayın": "Пересчитайте командой FOTOMETRİ",
+  "armatür gücü {a} W → şimdi {b} W": "мощность светильников {a} Вт → сейчас {b} Вт",
+  "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "мощность зоны {a} Вт не соответствует светильникам в чертеже (сейчас {b} Вт) — создайте зоны заново в окне LENI",
+  "Aydınlatma sonuçlarının güncelliği": "Актуальность результатов освещения",
+  "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "Результаты освещения и подписи на плане, не пересчитанные после изменения светильника, типа, помещения или коэффициента эксплуатации",
+  "Bayat aydınlatma sonucu": "Устаревший результат освещения",
+  "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: УСТАРЕЛО, {why}; надпись в чертеже и сохранённый результат старые",
+  "{cmd} ile yeniden hesaplayın": "Пересчитайте командой {cmd}",
+  "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "Обновлено существующее размещение этой границы: {name}{kept} — «Разместить в чертеже» заменит прежние модули",
+  " ({n} önceki engel / yol korundu)": {
+    "one": " (сохранено {n} прежнее препятствие / проход)",
+    "few": " (сохранено {n} прежних препятствия / прохода)",
+    "many": " (сохранено {n} прежних препятствий / проходов)",
+    "other": " (сохранено {n} прежнего препятствия / прохода)"
+  },
+  "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "В размещении на чертеже модулей: {have}, в проекте STRING: {need}; годовая выработка считается по числу модулей проекта — исправьте проект или размещение",
+  "string düzeni": "схема стрингов",
+  "yerleşim ayarları": "параметры размещения",
+  "evirici / toplama noktası": "точка инвертора / сбора",
+  "kablo ve taşıyıcı ayarları": "параметры кабелей и конструкций",
+  "{name}: yerleştirmeden sonra değişti ({list}). Çizim, metraj ve rapor eski yerleşimi gösterir — GESYERLES ile yeniden yerleştirin": "{name}: изменено после размещения ({list}). Чертёж, ведомость объёмов и отчёт показывают старое размещение — разместите заново командой GESYERLES",
+  "GÜNCEL DEĞİL: {note}": "НЕ АКТУАЛЬНО: {note}",
+  "çatı sınırı ya da engel": "граница крыши или препятствие"
+}

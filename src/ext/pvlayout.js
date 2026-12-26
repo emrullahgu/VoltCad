@@ -12,6 +12,7 @@ import { layoutArray, LAYOUT_DEFAULTS, ringArea, cleanRing } from '../pv/layout.
 import { shadingPitch } from '../pv/rowshade.js';
 import { assignStrings, stringSlots, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
 import { sunPosition, equationOfTime } from '../pv/sun.js';
+import { normalizeDesign } from '../pv/strings.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
@@ -64,6 +65,39 @@ function nextLayoutNo(s) {
   for (const id of used) { const m = /^gy-(\d+)$/.exec(id); if (m && +m[1] >= n) n = +m[1] + 1; }
   s.seq = n;
   return n;
+}
+
+const sameRing = (a, b) => a?.length === b?.length && a.every((p, i) => Math.abs(p[0] - b[i][0]) <= 1e-6 * Math.max(1, Math.abs(p[0])) && Math.abs(p[1] - b[i][1]) <= 1e-6 * Math.max(1, Math.abs(p[1])));
+/** Kaydın geometrisi, kaynak nesnelerin (geom.src UID'leri) şimdiki biçimiyle: taşınan sınır / engel izlenir, silinen engel ve yol düşer */
+export function liveGeom(L, doc = getHost()?.modelDoc || getHost()?.doc) {
+  const g = L.geom || {}, src = g.src;
+  if (!src || !doc?.items) return g;
+  const by = new Map();
+  for (const it of doc.items.values()) if (it.e?.uid) by.set(it.e.uid, it.e);
+  const now = (uid, old) => { if (!uid) return old; const e = by.get(uid); if (!e) return null; const x = curveOf(e, doc.blocks); return x ? x.pts : old; };
+  const keep = (list, uids, get, put) => {
+    const out = [], ids = [];
+    (list || []).forEach((v, i) => { const r = now(uids?.[i], get(v)); if (r) { out.push(put(v, r)); ids.push(uids?.[i] || null); } });
+    return [out, ids];
+  };
+  const [obstacles, o] = keep(g.obstacles, src.o, (v) => v, (v, r) => r), [paths, p] = keep(g.paths, src.p, (v) => v.pts, (v, r) => ({ ...v, pts: r }));
+  return { ...g, boundary: now(src.b, g.boundary) || g.boundary, obstacles, paths, src: { b: src.b, o, p } };
+}
+/** Aynı çatı / arazi sınırının mevcut kaydı (sınır nesnesi ya da biçimi aynı): engel eklenince ikinci yerleşim açılıp modüller iki kez sayılmasın */
+function layoutOnRoof(geom) {
+  const s = pvlStore(), hit = s.layouts.filter((L) => (geom.src?.b && L.geom?.src?.b === geom.src.b) || sameRing(L.geom?.boundary, geom.boundary));
+  return hit.find((L) => L.id === (curId || s.cur)) || hit.find((L) => L.placed) || hit[0] || null;
+}
+/** Mevcut kaydın geometrisini seçimle yeniler; seçilmeyen ama çizimde duran eski engel ve yollar korunur. @returns {number} korunan sayısı */
+export function updateGeom(L, geom, doc = getHost()?.doc) {
+  const old = liveGeom(L, doc), g = clone(geom);
+  g.src ||= { b: null, o: [], p: [] };
+  let kept = 0;
+  (old.obstacles || []).forEach((r, i) => { const u = old.src?.o?.[i] || null; if ((u && g.src.o.includes(u)) || g.obstacles.some((x) => sameRing(x, r))) return; g.obstacles.push(r); g.src.o.push(u); kept++; });
+  (old.paths || []).forEach((r, i) => { const u = old.src?.p?.[i] || null; if ((u && g.src.p.includes(u)) || g.paths.some((x) => sameRing(x.pts, r.pts))) return; g.paths.push(r); g.src.p.push(u); kept++; });
+  L.geom = g;
+  persist();
+  return kept;
 }
 
 /** Yeni yerleşim kaydı (geometri çizim biriminde) */
@@ -146,17 +180,16 @@ export function syncDesign(L) {
   return linkDesign(L, d);
 }
 
+/** Bağlı STRING tasarımı projeden silinmiş mi */
+const designGone = (L) => L?.strings?.source === 'design' && !pvDesigns().some((x) => x.id === L.strings.designId);
 /** Yerleşim kaydının string düzeni (tasarım bağlıysa tasarımın config'i) */
 export function stringPlan(L) {
+  if (designGone(L)) return { ns: 0, stringsPerMppt: 0, mppts: 1, nInv: 1 }; // pencerede görünmeyen elle değerlerle string kurulmaz
   if (L.strings?.source === 'design') {
     const d = pvDesigns().find((x) => x.id === L.strings.designId);
-    if (d?.config) {
-      const c = d.config;
-      if (Array.isArray(c.mppts)) return { config: { mppts: c.mppts, nInv: c.nInv || 1 } };
-      const nM = Math.max(1, Math.min(d.inverter?.nMppt || 1, Math.round(+c.mpptsUsed || d.inverter?.nMppt || 1)));
-      // MPPT başına farklı paralel sayısı: her MPPT kendi değeriyle (liste kısaysa son değer)
-      if (Array.isArray(c.np)) return { config: { mppts: Array.from({ length: nM }, (_, i) => ({ ns: c.ns, np: c.np[Math.min(i, c.np.length - 1)] })), nInv: c.nInv || 1 } };
-      return { ns: c.ns, stringsPerMppt: c.np, mppts: nM, nInv: c.nInv || 1 };
+    if (d?.config) { // STRING ve GESDC ile aynı yorum (boş Np, MPPT başına düzen, kullanılan MPPT)
+      const { mppts, nInv } = normalizeDesign(d).config, m = mppts[0];
+      return mppts.every((x) => x.ns === m.ns && x.np === m.np) ? { ns: m.ns, stringsPerMppt: m.np, mppts: mppts.length, nInv } : { config: { mppts, nInv } };
     }
   }
   return { ns: L.strings?.ns, stringsPerMppt: L.strings?.stringsPerMppt, mppts: L.strings?.mppts, nInv: L.strings?.nInv };
@@ -178,6 +211,7 @@ export function computeLayout(L, k = toM()) {
   if (L.module?.sample) layout.notes.unshift(t('Modül ölçüleri ({length} × {width} m) örnek değerdir, seçilen modüle ait değildir — veri sayfasındaki ölçüleri girin', { length: fmtNum(L.module.length, 3), width: fmtNum(L.module.width, 3) }));
   const conflict = designConflict(L);
   if (conflict) layout.notes.unshift(conflict.text);
+  if (designGone(L)) layout.notes.unshift(t('Bağlı STRING tasarımı projede yok: string ve DC kablo hesaplanmadı — GESYERLES penceresinde tasarım seçin ya da düzeni elle girin'));
   if (!layout.ok) return { layout, cabling: null, structure: null };
   const cabling = assignStrings(layout, stringPlan(L), { ...L.cab, targets: sc(L.targets) });
   const structure = structureBoq(layout, L.prm.mount, L.struct);
@@ -237,8 +271,43 @@ export function layoutEntities(L, res, k = toM()) {
   return E;
 }
 
+// ---------------- yerleştirme izi ----------------
+const SIG_PARTS = { g: N_('çatı sınırı ya da engel'), m: N_('modül'), s: N_('string düzeni'), l: N_('yerleşim ayarları'), t: N_('evirici / toplama noktası'), c: N_('kablo ve taşıyıcı ayarları') };
+/**
+ * Yerleştirme sonucunu belirleyen girdilerin izi, parça parça ("parça:özet" listesi): sınır ve engel nesnelerinin şimdiki biçimi,
+ * modül, bağlı STRING tasarımının düzeni, ayarlar. Kayıt değişmez.
+ */
+function placeKey(L0, doc = getHost()?.modelDoc || getHost()?.doc, k = toM()) {
+  const L = syncDesign(clone({ ...L0, last: null })), m = L.module || {}, { src, ...g } = liveGeom(L, doc);
+  const parts = { g: [+k.toPrecision(9), g], m: [fin(m.length), fin(m.width), fin(m.Pmax_W), m.label || ''], s: stringSlots(stringPlan(L)).slots, l: L.prm, t: L.targets || [], c: [L.cab, L.struct] };
+  return Object.keys(SIG_PARTS).map((p) => `${p}:${hashStr(JSON.stringify(parts[p]))}`).join('.');
+}
+const hasKey = (last) => typeof last?.key === 'string' && last.key.startsWith('g:');
+/**
+ * Yerleştirilmiş çıktı şimdiki girdilere mi ait: '' | değişen girdileri adıyla yazan uyarı. İzi olmayan eski kayıt yeniden hesaplanıp
+ * özetiyle karşılaştırılır.
+ */
+export function layoutStale(L, doc = getHost()?.modelDoc || getHost()?.doc, tr = tOut) {
+  if (!L?.last) return '';
+  let list;
+  if (hasKey(L.last)) { const old = L.last.key.split('.'), now = placeKey(L, doc).split('.'); list = Object.keys(SIG_PARTS).filter((p, i) => now[i] !== old[i]).map((p) => tr(SIG_PARTS[p])); }
+  else {
+    const c = clone(L), r = computeLayout(c), T = r.layout.totals, S = r.cabling?.ok ? r.cabling.totals : null, eq = (a, b) => a == null || Math.abs(a - (b ?? 0)) <= 1e-6 * Math.max(1, Math.abs(a));
+    list = r.layout.ok && !(eq(L.last.modules, T.modules) && eq(L.last.pitch, r.layout.pitch.pitch) && eq(L.last.strings?.strings, S?.strings) && eq(L.last.strings?.homeRun, S?.homeRun)) ? [tr(SIG_PARTS.l)] : [];
+  }
+  return list.length ? tr(N_('{name}: yerleştirmeden sonra değişti ({list}). Çizim, metraj ve rapor eski yerleşimi gösterir — GESYERLES ile yeniden yerleştirin'), { name: L.name, list: list.join(', ') }) : '';
+}
+/** STRING tasarımına bağlı, çizime yerleştirilmiş yerleşimlerdeki modül sayısı tasarımınkinden farklıysa {have, need} */
+export function layoutGap(designId) {
+  const s = pvlStore().layouts.filter((L) => L.strings?.source === 'design' && L.strings.designId === designId && L.last?.modules != null);
+  if (!s.length) return null;
+  const have = s.reduce((a, L) => a + L.last.modules, 0), need = stringSlots(stringPlan(s[0])).slots.reduce((a, x) => a + x.ns, 0);
+  return have !== need ? { have, need } : null;
+}
+
 /** Yerleşimi çizime işler (önceki çıktısı silinir; tek geri alma adımı) */
 export function placeLayout(doc, L, k = toM()) {
+  L.geom = liveGeom(L, doc);
   const res = computeLayout(L, k);
   if (!res.layout.ok) return { ok: false, errors: res.layout.errors, res };
   // eski çıktı ancak yerine konacak bir yerleşim varsa silinir
@@ -247,18 +316,18 @@ export function placeLayout(doc, L, k = toM()) {
   ensureBlock(doc); ensureLayers(doc);
   const old = doc.order.filter((id) => doc.items.get(id)?.e?.pvLayout === L.id);
   const ents = layoutEntities(L, res, k);
+  // özet (metraj, rapor) çizimle birlikte geri alınır: geri alınan yerleşimin sayıları kalmasın
+  const was = { placed: !!L.placed, last: L.last ?? null }, now = { placed: true, last: { ...summary(L, res), key: placeKey(L, doc, k) } };
+  const set = (x) => { Object.assign(pvlStore().layouts.find((q) => q.id === L.id) || L, x); persist(); };
   doc.commit(t('FV yerleşimi: {name}', { name: L.name }), [
     ...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })),
     ...ents.map((e) => ({ id: newId(), before: null, after: e })),
-  ]);
-  L.placed = true;
-  L.last = summary(L, res);
-  persist();
+  ], { undo: () => set(was), redo: () => set(now) });
+  set(now);
   return { ok: true, res, removed: old.length, added: ents.length };
 }
 
-/** Yerleştirme sonucunu belirleyen girdilerin anahtarı (rapor, kayıt sonradan değiştirilmişse söyler) */
-const placeKey = (L) => hashStr(JSON.stringify([L.prm, ['length', 'width', 'Pmax_W'].map((k) => fin(L.module?.[k])), L.cab, L.struct, L.targets || [], L.geom, stringSlots(stringPlan(L)).slots]));
+
 /** Kalıcı özet (metraj ve rapor için) */
 export function summary(L, res) {
   const { layout, cabling, structure } = res, conflict = designConflict(L)?.text;
@@ -279,19 +348,24 @@ export function summary(L, res) {
 
 // ---------------- seçimden geometri ----------------
 const PATHS = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'SPLINE']);
-/** Seçili nesnelerden sınır (en büyük kapalı), engeller (diğer kapalılar) ve yollar (açık çizgiler) */
+/** Nesnenin yerleşimde kullanılan noktaları: {pts, closed} | null */
+function curveOf(e, blocks) {
+  if (!e || !PATHS.has(e.type)) return null;
+  const P = pathOf(e, blocks);
+  if (!P?.pts?.length) return null;
+  const pts = cleanRing(P.pts.map((p) => [p[0], p[1]]));
+  return P.closed && pts.length >= 3 ? { pts, closed: true } : pts.length >= 2 ? { pts, closed: false } : null;
+}
+/** Seçili nesnelerden sınır (en büyük kapalı), engeller (diğer kapalılar) ve yollar (açık çizgiler); src: kaynak nesnelerin UID'leri */
 export function geomFromEntities(ents, blocks = new Map()) {
   const closed = [], open = [];
   for (const e of ents) {
-    if (!e || !PATHS.has(e.type) || e.pvLayout) continue;
-    const P = pathOf(e, blocks);
-    if (!P?.pts?.length) continue;
-    const r = cleanRing(P.pts.map((p) => [p[0], p[1]]));
-    if (P.closed && r.length >= 3) closed.push(r); else if (r.length >= 2) open.push(r);
+    const c = e?.pvLayout ? null : curveOf(e, blocks);
+    if (c) (c.closed ? closed : open).push([c.pts, e.uid || null]);
   }
   if (!closed.length) return null;
-  closed.sort((a, b) => Math.abs(ringArea(b)) - Math.abs(ringArea(a)));
-  return { boundary: closed[0], obstacles: closed.slice(1), paths: open.map((pts) => ({ pts, width: null })) };
+  closed.sort((a, b) => Math.abs(ringArea(b[0])) - Math.abs(ringArea(a[0])));
+  return { boundary: closed[0][0], obstacles: closed.slice(1).map((c) => c[0]), paths: open.map(([pts]) => ({ pts, width: null })), src: { b: closed[0][1], o: closed.slice(1).map((c) => c[1]), p: open.map((c) => c[1]) } };
 }
 
 // ---------------- pencere ----------------
@@ -306,6 +380,7 @@ function view(L0 = null, { onPlace = null } = {}) {
     const L = L0 || s.layouts.find((x) => x.id === (curId || s.cur)) || s.layouts[0];
     curId = s.cur = L.id;
     syncDesign(L); // alanlar güncel modülle dolsun
+    L.geom = liveGeom(L); // taşınan / silinen sınır ve engel nesneleri izlenir
     const out = h('div', { 'data-pvl': 'result' });
     const update = () => { persist(); render(); };
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
@@ -325,7 +400,7 @@ function view(L0 = null, { onPlace = null } = {}) {
     sec(t('Modül ve masa'));
     const ds = pvDesigns();
     add(t('String tasarımı (STRING)'), h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
-      h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
+      h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...(designGone(L) ? [h('option', { value: '?', selected: true }, t('{v} (projede yok)', { v: L.strings.designId || '?' }))] : []), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
     const conflict = designConflict(L);
     if (conflict) {
       const pick = (label, take) => h('button', { class: 'btn', type: 'button', 'data-pvl': take ? 'design-take' : 'design-keep', onclick: () => { resolveDesign(L, take); update(); build(); } }, label);
@@ -415,6 +490,8 @@ function resultNodes(L) {
     out.push(h('div', {}, t('{strings} string ({v}) · DC ana hat {homeRun} m (+ {plus} / − {minus}) · köprü {jumper} m · konnektör {connectors} · en uzun uç {longest} m', { strings: C.strings, v: PATTERN_LABEL[cabling.pattern], homeRun: fmt(C.homeRun, 1), plus: fmt(C.plus, 1), minus: fmt(C.minus, 1), jumper: fmt(C.jumper, 1), connectors: C.connectors, longest: fmt(C.longest, 1) })));
   } else if (cabling) out.push(...cabling.errors.map((e) => h('div', { style: SEV.warn }, e)));
   if (structure) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Ray {railLength} m · uç kelepçe {endClamps} · ara kelepçe {midClamps}{v}{v2}', { railLength: fmt(structure.railLength, 1), endClamps: structure.endClamps, midClamps: structure.midClamps, v: structure.supports ? t(' · ayak {supports}', { supports: structure.supports }) : '', v2: structure.hooks ? t(' · kanca {hooks}', { hooks: structure.hooks }) : '' })));
+  const stale = L.placed && layoutStale(L, undefined, t);
+  if (stale) out.push(h('div', { style: SEV.warn, 'data-pvl': 'stale' }, stale));
   for (const n of [...layout.notes, ...(cabling?.notes || [])]) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n));
   return out;
 }
@@ -514,8 +591,13 @@ registerAction('pvlayout', (ed, app) => {
     (app || H.app)?.message?.(t('GESYERLES: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri / yol çizgilerini seçip komutu çalıştırın'), true);
     return null;
   }
-  const L = newLayout(geom);
-  return openLayoutDlg(L);
+  const cur = layoutOnRoof(geom);
+  if (cur) {
+    const kept = updateGeom(cur, geom, doc);
+    pvlStore().cur = curId = cur.id;
+    (app || H.app)?.message?.(t('Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — "Çizime yerleştir" önceki modüllerin yerine yenilerini koyar', { name: cur.name, kept: kept ? tn(' ({n} önceki engel / yol korundu)', kept) : '' }));
+  }
+  return openLayoutDlg(cur || newLayout(geom));
 }, { needsSel: true });
 registerCommand(['GESSIRA', 'SIRAARALIGI', 'SIRAARALIĞI', 'PVPITCH'], 'pvpitch');
 registerAction('pvpitch', () => {
@@ -535,12 +617,15 @@ registerCalc({ key: 'pvlayout', label: t('GES yerleşimi, sıra aralığı ve g�
 // VOLTCAD XDATA: yerleşim kimliği ve string adı (DXF'te korunur)
 registerXdataField({ key: 'pvLayout', label: t('FV yerleşimi'), get: (e) => (typeof e?.pvLayout === 'string' ? e.pvLayout : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvLayout = v.trim(); } });
 registerXdataField({ key: 'pvString', label: t('FV string'), get: (e) => (typeof e?.pvString === 'string' ? e.pvString : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvString = v.trim(); } });
+// GESSLD yazısının tasarımı ve çizim biçimi (src/pv/sld.js sldDrift; web görüntüleyici pvelec.js'i yüklemez, alan burada kayıtlı)
+registerXdataField({ key: 'pvSld', label: t('FV tek hat şeması'), get: (e) => (typeof e?.pvSld === 'string' ? e.pvSld : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvSld = v.trim(); } });
 
 // ---------------- metraj ----------------
 /** Metraj özeti (JSON) → boqRows girdisi; ad ve modül etiketi veri, geri kalan metin çıktı dilinde */
 const boqArgs = (s) => ({ ...s, moduleLabel: tOut('FV modülü — {label}', { label: s.label || tOut('modül') }) });
 /** Metraj bölümü: çizimde çıktısı bulunan yerleşimler; modül adedi çizimdeki INSERT'lerden, diğerleri yerleştirme özetinden */
 export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts || []) {
+  const cat = 'FV yerleşimi'; // MALIYET kategorisi (src/boqcost.js CATS)
   const rows = [], notes = [];
   const count = new Map(), free = { n: 0 };
   for (const id of doc.order) {
@@ -558,16 +643,20 @@ export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts
     // metin saklanmaz, özetten çıktı dilinde yeniden kurulur (dil yerleştirmeden sonra değişse de); eski kayıtta saklı satırlar
     for (const r of L.last.boqSrc ? boqRows(boqArgs(L.last.boqSrc)) : L.last.boq) {
       // kind alanı olmayan eski kayıtlarda modül satırı adından tanınır
-      const { kind, ...row } = r;
+      const { kind, ...row } = { ...r, cat };
+      if (kind === 'count' || (kind == null && r.item === 'String sayısı')) row.info = true; // bilgi satırı: malzeme değildir, maliyete girmez
       rows.push(kind === 'module' || (kind == null && r.unit === 'adet' && /^FV modülü/.test(r.item)) ? { ...row, qty: n } : row);
     }
+    const old = layoutStale(L, doc);
+    if (old) notes.push(old);
+    if (L.last.boqSrc && !L.last.strings) notes.push(tOut('{name}: string kurulmadan yerleştirildi — DC kablo ve konnektör metrajda yok', { name: L.name }));
     if (n !== L.last.modules) notes.push(tOut('{name}: çizimde {n} modül var, yerleştirmede {modules} idi — taşıyıcı ve kablo metrajı için GESYERLES ile yeniden yerleştirin', { name: L.name, n, modules: L.last.modules }));
   }
-  if (free.n) rows.push({ grp: tOut('FV yerleşimi'), item: tOut('FV modülü (yerleşim kaydı olmayan)'), qty: free.n, unit: tOut('adet') });
+  if (free.n) rows.push({ cat, grp: tOut('FV yerleşimi'), item: tOut('FV modülü (yerleşim kaydı olmayan)'), qty: free.n, unit: tOut('adet') });
   if (rows.length) notes.push(tOut('FV yerleşimi: ray, kelepçe, ayak/kanca adetleri tipik masa kabulleriyle; DC kablo boyları dik açılı güzergâh tahmini (uç iniş payı ve yüzde pay dahil); konnektörler alan kablosu uçları başına bir parça sayılmıştır.'));
   return { rows, notes, skipBlocks: [MOD_BLOCK] };
 }
-registerBoqSection((doc) => pvBoq(doc));
+registerBoqSection((doc, ctx) => (ctx?.project ? pvBoq(doc, ctx.project.ext?.[KEY]?.layouts || []) : pvBoq(doc)));
 
 // ---------------- elektrik hesap raporu ----------------
 export function reportSection(D, ctx = {}) {
@@ -584,10 +673,10 @@ export function reportSection(D, ctx = {}) {
       [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],
       ...(S.strings ? [[tOut('String / DC kablo'), tOut('{strings} string; ana hat {homeRun} m, köprü {jumper} m, konnektör {connectors}', { strings: S.strings.strings, homeRun: f(S.strings.homeRun, 1), jumper: f(S.strings.jumper, 1), connectors: S.strings.connectors })]] : []),
     ], 8.5, 34);
-    const live = [designConflict(L, tOut)?.text], W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
+    const live = [designConflict(L, tOut)?.text], old = layoutStale(L), W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
     if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
-    if (!S.key) live.unshift(tOut('Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu denetlenemedi — GESYERLES ile yeniden yerleştirin'));
-    else if (S.key !== placeKey(L)) live.unshift(tOut('GÜNCEL DEĞİL: yerleşim ayarı yerleştirmeden sonra değişti; bu bölümdeki değerler çizimdeki yerleştirmeye aittir — GESYERLES ile yeniden yerleştirin'));
+    if (!hasKey(S)) live.unshift(tOut('Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu denetlenemedi — GESYERLES ile yeniden yerleştirin'));
+    if (old) live.unshift(tOut('GÜNCEL DEĞİL: {note}', { note: old }));
     for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => toOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
   }

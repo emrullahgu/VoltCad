@@ -25,7 +25,7 @@
 //   Gerilim dengesizliği: VUF = |V2|/|V1| (simetrili bileşenler)
 import { affectedNodes, buswayXUnknown, cableUnknown, connectedNodes } from './eksikboy.js';
 import * as X from './cmatrix.js';
-import { topology, NORMAL_MODE, modesOf } from './opmodes.js';
+import { topology, followsGrid, NORMAL_MODE, modesOf } from './opmodes.js';
 import { resolveBus } from './model.js';
 import { powerMismatchText } from '../netgraph.js';
 import { electricalP, isSpare, kindOf, rowLimits } from '../panel.js';
@@ -355,6 +355,8 @@ export function solveLoadFlow(net, { maxIt = 60, tol = 1e-7, diversity = true } 
       if (!p) continue;
       const Dk = scale4(D.get(k), ks(k));
       Ibr.set(k, add4(Dk, F.get(k)));
+      // kuplajdan karşı baraya geçen akım o panonun devresi değildir: kendi ks'si uygulanmıştır, besleyen panonun ks'siyle ikinci kez küçültülmez
+      if (branches.get(p.branch).kind === 'coupling') { F.set(p.from, add4(F.get(p.from), Ibr.get(k))); continue; }
       D.set(p.from, add4(D.get(p.from), Dk)); F.set(p.from, add4(F.get(p.from), F.get(k)));
     }
     Iout = new Map();
@@ -547,6 +549,10 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
       sources.push({ id: n.id, name: n.name, E: sm.E, Z: sm.Z, Sr: pos(n.params?.Sr), meta: { kind: n.srcKind, note: sm.note, U: sm.U, Ir, Ilim: (n.srcKind === 'ups' || n.srcKind === 'pv' || n.srcKind === 'storage') && Ir ? (pos(n.params?.Ilimit) ?? 1.5) * Ir : null, project: !!n.project } });
     }
   }
+  // FV ve batarya eviricisi şebekeyi izler: aynı adada şebeke / trafo / jeneratör / KGK varsa gerilim kaynağı değildir. Kaynak sayılsaydı
+  // bütün yükü o besler, besleme hatlarının akımı 0 çıkardı; üretimsiz durum (gece) esas alınır. Tek başınaysa adayı o besler.
+  const idle = sources.filter((s) => followsGrid(M, T, s.id));
+  if (idle.length) { for (const s of idle) sources.splice(sources.indexOf(s), 1); issue('genIdle', 'info', t('{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır', { list: idle.map((s) => s.name).join(', ') }), idle.map((s) => s.id)); }
   // dallar
   for (const bid of T.closed) {
     const b = M.branches.get(bid);

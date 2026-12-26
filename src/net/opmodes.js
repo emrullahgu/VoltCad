@@ -57,6 +57,12 @@ export function switchState(M, mode, id) {
 /** Dal modda iletiyor mu (tüm şalterleri kapalı) */
 export const branchClosed = (M, mode, bid) => M.branches.get(bid).switches.every((s) => switchState(M, mode, s) === 'closed');
 
+/** FV / batarya eviricisi, adasında başka kaynak (şebeke, trafo, jeneratör, KGK) varsa onu izler: gerilim kaynağı değildir. Tek başınaysa adayı o besler. */
+export function followsGrid(M, T, id) {
+  const conv = (x) => ['pv', 'storage'].includes(M.nodes.get(x)?.srcKind);
+  return conv(id) && T.islands.some((I) => I.sources.includes(id) && I.sources.some((x) => !conv(x)));
+}
+
 /**
  * Mod başına topoloji.
  * @returns {{mode, closed: Set, islands: object[], islandOf: Map, parent: Map, energized: Set, supply: Map,
@@ -101,7 +107,8 @@ export function topology(M, mode = NORMAL_MODE) {
     islands.push(I);
   }
   // kaynaklardan ağaç (çok kaynaklı BFS)
-  const parent = new Map(), seen = new Set(M.sources), q = [...M.sources];
+  // şebekeyi izleyen evirici (FV, batarya) besleme ağacının kökü değildir: bağlı olduğu panonun üst panosu, şalterleri ve topraklama sistemi değişmez
+  const roots = M.sources.filter((s) => !followsGrid(M, { islands }, s)), parent = new Map(), seen = new Set(roots), q = [...roots];
   const reversed = [];
   for (let i = 0; i < q.length; i++) {
     const k = q[i];

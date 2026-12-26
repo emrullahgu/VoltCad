@@ -1,0 +1,17 @@
+{
+  "Dış referanslar yalnız dosya yoluyla yazılır, içerikleri dosyaya girmez: {list}. İçerik gerekiyorsa önce bağlayın (XBAGLA).": "外部参照仅写入文件路径，其内容不包含在文件中：{list}。如需内容，请先绑定 (XBAGLA)。",
+  "çizimin birimi belirtilmemiş, güzergâh boyları cetvele aktarılmadı: UNITS ile birimi seçip yeniden güncelleyin ya da L değerini elle girin": "图形未指定单位，路径长度未写入配电表：请用 UNITS 选择单位后重新更新，或手动输入 L",
+  "Çizimin birimi belirtilmemiş: kanal / boru boyları 1 birim = 1 mm sayılarak yazıldı, UNITS ile birimi seçin": "图形未指定单位：线槽 / 管道长度按 1 单位 = 1 mm 写入，请用 UNITS 选择单位",
+  "DİKKAT: {text}.": "注意：{text}。",
+  "sembolü olmayan eski güzergâh silinip yenisi çizildi (geri al: U)": "已删除没有符号的旧路径并绘制新路径（撤销：U）",
+  "Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.": "外部参照图形未计为材料：{list}。其中的符号不在本工程量清单内。",
+  "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "注意：名称表示现有或待拆除设施的图层上的符号也已计入：{list}。如不是新材料，请扣除。",
+  "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "\"{name}\" 的单位已改变（{v} → {v1}）；插入比例保持不变。如果平面图大小不对，请用 SCALE 将插入缩放 {k} 倍。",
+  "Dış referans sıradan bloğa dönüştü: {list}": "外部参照变成了普通块：{list}",
+  "{n} sembol linye güzergâhının dışında": "{n} 个符号不在回路路径上",
+  "güzergâh pano sembolüne varmıyor": "路径未到达配电箱符号",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": "（L 不是线路的实际长度；请用 DEVRE 重新绘制路径）",
+  "Güzergâhın uğramadığı semboller": "路径未到达的符号",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "程序绘制的路径均到达各自回路的所有符号。",
+  "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "符号远离路径的回路（{list}）：L 无效，请用 DEVRE 重新绘制路径"
+}

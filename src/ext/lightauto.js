@@ -13,6 +13,8 @@
 // ve _illum; ikisinde de _lauto ('g' / 'e') — üçü de DXF 2004 VOLTCAD XDATA'sında taşınır.
 // Rapor kaynakları (registerReportSource): acil_armaturler, acil_test_defteri, acil_ozerklik — şablonlar forms/emergency/*.vform.
 import { newItemId } from '../itemid.js';
+import { typePower } from './lightenergy.js';
+import { lightSrc, lightStale } from './photometry.js';
 import { insXY } from '../ocs.js';
 import { flatToWorld } from '../geometry.js';
 import {
@@ -59,11 +61,11 @@ export const DEFAULTS = Object.freeze({
 // ---------------------------------------------------------------- belge durumu (.vcad)
 
 const states = new WeakMap();
-/** {params, records: [], profiles: {en: obj|null, tr: obj|null}, last: {layout?, emerg?}} */
+/** {params, records: [], profiles: {en: obj|null, tr: obj|null}, last: {layout?, emerg?}, labels: {özet yazısı UID'si: {src, room}}} */
 export function docState(doc) {
   if (!doc || typeof doc !== 'object') return { params: { ...DEFAULTS }, records: [], profiles: { en: null, tr: null }, last: {} };
   let s = states.get(doc);
-  if (!s) { s = { params: { ...DEFAULTS }, records: [], profiles: { en: null, tr: null }, last: {} }; states.set(doc, s); }
+  if (!s) { s = { params: { ...DEFAULTS }, records: [], profiles: { en: null, tr: null }, last: {}, labels: {} }; states.set(doc, s); }
   return s;
 }
 const modelDoc = (H = getHost()) => H?.modelDoc || H?.doc || null;
@@ -91,17 +93,39 @@ export function saveNative(doc) {
   if (!states.has(doc)) return undefined;
   const s = docState(doc);
   const changed = Object.keys(DEFAULTS).some((k) => s.params[k] !== DEFAULTS[k]);
-  if (!changed && !s.records.length && !s.profiles.en && !s.profiles.tr) return undefined;
-  return { v: 1, params: { ...s.params }, records: s.records.map((r) => ({ ...r })), profiles: JSON.parse(JSON.stringify(s.profiles)) };
+  const live = new Set(modelEnts(doc).map(([, e]) => e.uid)), labels = Object.entries(s.labels || {}).filter(([u]) => live.has(u));
+  if (!changed && !s.records.length && !s.profiles.en && !s.profiles.tr && !labels.length) return undefined;
+  return { ...(labels.length ? { labels: JSON.parse(JSON.stringify(Object.fromEntries(labels))) } : {}), v: 1, params: { ...s.params }, records: s.records.map((r) => ({ ...r })), profiles: JSON.parse(JSON.stringify(s.profiles)) };
 }
 export function loadNative(doc, data) {
   const s = docState(doc);
   s.params = cleanParams(data?.params);
-  s.records = (Array.isArray(data?.records) ? data.records : []).slice(0, 5000).map(sanitizeRecord).filter(Boolean);
+  s.records = (Array.isArray(data?.records) ? data.records : []).slice(0, 200000).map(sanitizeRecord).filter(Boolean);
   s.profiles = { en: null, tr: null };
   if (data?.profiles?.en && !validateProfile(data.profiles.en, 'en').length) s.profiles.en = data.profiles.en;
   if (data?.profiles?.tr && !validateProfile(data.profiles.tr, 'tr').length) s.profiles.tr = data.profiles.tr;
   s.last = {};
+  s.labels = {};
+  for (const [u, x] of Object.entries(data?.labels || {})) if (validUid(u) && Array.isArray(x?.src?.u) && x.src.fp) s.labels[u] = x;
+}
+const roomKey = (r) => [r.H, r.wp, r.susp || 0].map((v) => +(+v).toFixed(4)).join('/');
+/** ARMYERLES özet yazılarından çizimin şimdiki armatürlerine / odasına uymayanlar: [{uid, name, why}] */
+export function staleLabels(doc) {
+  const labels = docState(doc).labels || {}, out = [];
+  if (!Object.keys(labels).length) return out;
+  let rooms = null;
+  for (const [, e] of modelEnts(doc)) {
+    const x = labels[e.uid];
+    if (!x || e[FLAG] !== 'g' || e.type !== 'MTEXT') continue;
+    let why = lightStale(x.src, doc, t);
+    if (!why && x.room) {
+      if (!rooms) { try { rooms = getRooms({ doc }); } catch { rooms = []; } }
+      const r = rooms.find((q) => String(q.id) === x.src.r);
+      if (r && roomKey(r) !== x.room) why = t('oda yüksekliği ya da çalışma düzlemi değişti');
+    }
+    if (why) out.push({ uid: e.uid, name: x.name || '', why });
+  }
+  return out;
 }
 registerNativeHook({ key: KEY, save: (doc) => saveNative(doc), load: (doc, data) => loadNative(doc, data) });
 
@@ -230,7 +254,7 @@ export function cmdLayout(ed, ids, o = {}) {
   const rows = rooms.map(({ id, e, room }) => {
     try {
       const al = alignedRoom(room);
-      const res = autoLayout(al.room, { type, E: P.E, U0min: P.U0min, MF: P.MF, shrMax: P.shrMax, UF: P.UF || null, phi: P.phi || null, P: P.P || type.P || 0, indirect: P.indirect });
+      const res = autoLayout(al.room, { type, E: P.E, U0min: P.U0min, MF: P.MF, shrMax: P.shrMax, UF: P.UF || null, phi: P.phi || null, P: P.P || type.P || typePower(type) || 0, indirect: P.indirect });
       if (!res.points.length) throw new Error(t('Odaya armatür yerleştirilemedi'));
       return { id, e, room, res, a: al.a, world: res.points.map(al.back) };
     } catch (err) { return { id, e, room, err: err.message }; }
@@ -264,7 +288,7 @@ export function cmdLayout(ed, ids, o = {}) {
         placed++;
       }
       const v = r.res.verify;
-      const text = [`ARMYERLES ${r.res.n} × ${r.res.typeId}${r.res.sample ? tOut(' (örnek)') : ''}`, tOut('Em={Em} lx (hedef {E})  U0={U0}  UF={UF}  MF={MF}', { Em: fmtO(v.Em, 0), E: fmtO(r.res.E, 0), U0: fmtO(v.U0), UF: fmtO(r.res.UF, 2), MF: fmtO(r.res.MF) }), `SHR=${fmtO(r.res.shr)} ≤ ${fmtO(r.res.shrMax)}  ${fmtO(r.res.LPD, 1)} W/m²`].join('\\P');
+      const text = [`ARMYERLES ${r.res.n} × ${r.res.typeId}${r.res.sample ? tOut(' (örnek)') : ''}`, tOut('Em={Em} lx (hedef {E})  U0={U0}  UF={UF}  MF={MF}', { Em: fmtO(v.Em, 0), E: fmtO(r.res.E, 0), U0: fmtO(v.U0), UF: fmtO(r.res.UF, 2), MF: fmtO(r.res.MF) }), `SHR=${fmtO(r.res.shr)} ≤ ${fmtO(r.res.shrMax)}  ${r.res.Ptot > 0 ? fmtO(r.res.LPD, 1) : '—'} W/m²`].join('\\P');
       const [cx, cy] = textSpot(r.room.ring, ...textBox(text, 0.18)); // L biçimli odada da odanın içinde
       changes.push({ id: allocId(doc), before: null, after: {
         type: 'MTEXT', layer: HESAP_LAYER, colorIndex: 256, insertionPoint: { x: cx / toM, y: cy / toM, z: 0 }, textHeight: 0.18 / toM, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, [FLAG]: 'g', text,
@@ -272,6 +296,13 @@ export function cmdLayout(ed, ids, o = {}) {
       if (P.replace) for (const [id, e] of modelEnts(doc)) if (e[FLAG] === 'g' && e.type === 'MTEXT' && insideRingFlat(e.insertionPoint.x * toM, e.insertionPoint.y * toM, r.room.ring) && !changes.some((c) => c.id === id)) changes.push({ id, before: structuredClone(e), after: null });
     }
     if (changes.length) doc.commit(t('Otomatik armatür yerleşimi ({placed})', { placed }), changes);
+    // özet yazısının dayandığı armatürler ve oda: sonradan değişirse yazının eski kaldığı bildirilir (staleLabels)
+    for (const r of ok) {
+      const add = changes.filter((c) => c.after && !c.before), inR = (q) => insideRingFlat(q.x * toM, q.y * toM, r.room.ring);
+      const label = add.find((c) => c.after.type === 'MTEXT' && c.after.text.includes(`× ${r.res.typeId}`) && inR(c.after.insertionPoint)), lum = add.filter((c) => c.after.type === 'INSERT' && inR(c.after.insertionPoint)).map((c) => c.id);
+      const src = label && lightSrc(extData('photometry', {}).params || {}, lum, ringOf(r.e, 1), r.e.uid || null, doc);
+      if (src) st.labels[doc.items.get(label.id).e.uid] = { src, room: r.e._room ? roomKey(r.room) : null, name: r.room.name };
+    }
   }
   st.last.layout = { at: new Date().toISOString(), rows: rows.map((r) => ({ name: r.room.name, err: r.err || '', summary: r.res ? layoutSummary(r.res, fmt) : '', res: r.res ? { ...r.res, points: undefined } : null })) };
   return { rows, placed, removed, others, unwired, type };

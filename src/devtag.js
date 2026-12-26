@@ -343,7 +343,8 @@ const pageToken = (no) => upCode(String(no ?? '')).replace(/[^A-Z0-9]/g, '');
  *   fillGaps: true → sayaç baştan başlar, dolu numaralar atlanır; false → grubun en büyük numarasından sonra devam
  *   followers: collectDevices(..., {subordinates: true}) çıktısı — yeniden numaralanan cihazın eski tam tanımını taşıyan yan
  *   işlevler (kontaklar, klemensler) yeni DT'yi alır (atamada follow: true). Aynı eski tanımı birden çok cihaz taşıyorsa
- *   (kopyalanmış devre) yan işlev en yakın cihaza gider: aynı belge ve sayfa, sonra sayfa farkı, sonra uzaklık.
+ *   (kopyalanmış devre) yan işlev en yakın cihaza gider: aynı belge ve sayfa, sonra sayfa farkı, sonra uzaklık. Kopyası
+ *   olmayan (aynı uçlu ikincisi bulunmayan) kontak özgün cihazda kalır.
  * @returns {{assign: {dev, old, dt}[], skipped: {dev, why}[]}}
  */
 export function planNumbering(devs, opt = {}) {
@@ -447,13 +448,30 @@ function planFollowers(devs, assign, followers, skipped, canon) {
   }
   const pg = (x) => (x.page ? x.page.index : -2);
   const dist = (a, b) => (a.doc === b.doc ? 0 : 1e12) + Math.abs(pg(a) - pg(b)) * 1e9 + Math.hypot(a.pt[0] - b.pt[0], a.pt[1] - b.pt[1]);
+  const nearest = (f, cands) => cands.reduce((a, b) => (dist(f, b) < dist(f, a) ? b : a));
+  // aynı uçlu (BN) yan işlevler: kopyası olmayan kontak özgün cihazındır (en eski kimlik; kopya sonra eklenir) — kopyalanan bobine
+  // daha yakın diye başka röleye geçmez. Kopyaları varsa en yakın cihaza; ikisi aynı cihaza düşüyorsa ekleniş sırasıyla eşlenir
+  const owner = new Map(), groups = new Map(), old = (a, b) => a.id - b.id;
+  for (const f of followers) {
+    if (!f.prod || f.elementOf || !pinSet(f.e).size) continue;
+    const k = `${canon(f.struct, f.prod)}|${effectiveBlockName(f.e)}|${[...pinSet(f.e)].sort().join(',')}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(f);
+  }
+  for (const list of groups.values()) {
+    const cands = byOld.get(canon(list[0].struct, list[0].prod));
+    if (!cands || cands.length < 2 || list.length > cands.length) continue;
+    const near = list.map((f) => nearest(f, cands));
+    if (list.length > 1 ? new Set(near).size === list.length : near[0].id < list[0].id) continue; // tek kontak, yanındaki cihazdan sonra çizildiyse onundur
+    const byAge = [...cands].sort(old);
+    [...list].sort(old).forEach((f, i) => owner.set(f, byAge[i]));
+  }
   const out = [];
   for (const f of followers) {
     if (!f.prod) continue;
     const cands = byOld.get(canon(f.struct, f.prod));
     if (!cands || !cands.some((d) => newDt.has(d))) continue;
-    let best = f.elementOf || null, bd = Infinity;
-    if (!best) for (const d of cands) { const v = dist(f, d); if (v < bd) { bd = v; best = d; } }
+    const best = f.elementOf || owner.get(f) || nearest(f, cands);
     const dt = newDt.get(best);
     if (!dt || dt === f.dt) continue;
     if (f.locked) { skipped.push({ dev: f, why: t('kilitli yan işlev') }); continue; }

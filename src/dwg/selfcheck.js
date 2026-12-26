@@ -62,7 +62,8 @@ export function expectedFromDxf(src, opt = {}) {
   for (const r of scan.tables.get('BLOCK_RECORD')?.records || []) if (r.type === 'BLOCK_RECORD') blocks.add(up(decodeDxfText(r.s(2))));
   for (const b of scan.blocks) blocks.add(up(decodeDxfText(b.block.s(2))));
   blocks.delete('');
-  return { types, handles, layers, blocks, unsupported, native, plines };
+  const xrefs = new Set(scan.blocks.filter((b) => b.block.i(70, 0) & 4).map((b) => up(decodeDxfText(b.block.s(2)))));
+  return { types, handles, layers, blocks, xrefs, unsupported, native, plines };
 }
 
 /** Yeniden okunmuş DWG envanteri (LibreDWG Dwg_Data işaretçisinden) */
@@ -82,13 +83,13 @@ export function inventoryFromLibredwg(lib, ptr) {
       if (h && t === 'LWPOLYLINE') { try { const r = lib.dwg_dynapi_entity_value(lib.dwg_object_to_entity_tio(o), 'flag'); if (r?.success) plines.set(h, (r.data & 512 ? 1 : 0) | (r.data & 256 ? 128 : 0)); } catch { /* okunamadı: karşılaştırılmaz */ } }
     } else objTypes[name] = (objTypes[name] || 0) + 1;
   }
-  const layers = new Set(); const blocks = new Set();
+  const layers = new Set(); const blocks = new Set(), xrefs = new Set();
   try {
     const db = lib.convert(ptr);
     for (const l of db.tables?.LAYER?.entries || []) layers.add(String(l.name).trim());
-    for (const b of db.tables?.BLOCK_RECORD?.entries || []) blocks.add(up(b.name));
+    for (const b of db.tables?.BLOCK_RECORD?.entries || []) { blocks.add(up(b.name)); if (b.flags & 4) xrefs.add(up(b.name)); }
   } catch { /* dönüştürücü hata verdi: yalnız ham envanter */ }
-  return { types, handles, layers, blocks, objTypes, numObjects: n, plines };
+  return { types, handles, layers, blocks, xrefs, objTypes, numObjects: n, plines };
 }
 
 /**
@@ -127,6 +128,8 @@ export function compareInventories(exp, got, wrep = {}) {
   if (bad.length) errors.push(dwgMsg(N_('Nesne sayısı farkı: {list}'), { list: bad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ') }));
   if (missingLayers.length) errors.push(dwgMsg(N_('Eksik katman: {list}'), { list: missingLayers.slice(0, 10).join(', ') }));
   if (missingBlocks.length) errors.push(dwgMsg(N_('Eksik blok: {list}'), { list: missingBlocks.slice(0, 10).join(', ') }));
+  const lostRefs = [...(exp.xrefs || [])].filter((b) => got.xrefs && got.blocks.has(b) && !got.xrefs.has(b));
+  if (lostRefs.length) errors.push(dwgMsg(N_('Dış referans sıradan bloğa dönüştü: {list}'), { list: lostRefs.slice(0, 10).join(', ') }));
   if (mismatched.length) errors.push(dwgMsg(N_('Nesne kimliğinin (handle) türü uyuşmuyor: {list}'), { list: mismatched.slice(0, 5).join('; ') }));
   if (flagDiff.length) errors.push(dwgMsg(N_('{n} çoklu çizginin kapalılık ya da çizgi tipi sürekliliği farklı okundu: {list}'), { n: flagDiff.length, list: flagDiff.slice(0, 8).join(', ') }));
   if (missing.length > remapped) errors.push(dwgMsg(N_('Kayıp nesne kimliği (handle): {n} ({list})'), { n: missing.length, list: missing.slice(0, 8).join(', ') }));

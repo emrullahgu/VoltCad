@@ -16,7 +16,7 @@ Kod: `src/clipboard/clip.js` (saf: pano biçimi, çizime uyarlama) · `src/ext/c
 Komutlar sağ tık menüsündeki **Pano** alt menüsünde de vardır. macOS'ta Ctrl yerine ⌘ kullanılır.
 
 - Pano başka çizim açılınca silinmez. Nesneler başka bir VoltCAD penceresine ya da tarayıcı sekmesine de yapıştırılabilir.
-- Nesnelerin kullandığı katman, çizgi tipi, yazı stili ve bloklar da gelir. Çizimde aynı adlı tanım varsa **çizimdeki** kullanılır; blok içeriği farklıysa ileti bunu söyler.
+- Nesnelerin kullandığı katman, çizgi tipi, yazı stili, ölçü stili, çoklu kılavuz stili, tablo stili ve bloklar da gelir. Çizimde aynı adlı tanım varsa **çizimdeki** kullanılır; blok içeriği farklıysa ileti bunu söyler.
 - Çizim birimleri (INSUNITS) farklıysa nesneler ölçeklenir (ör. metreden milimetreye ×1000). Biri birimsizse ölçeklenmez.
 - Bütün üyeleri kopyalanan grup, yapıştırınca adsız grup (`*A1`…) olur (blok olarak yapıştırmada olmaz).
 - Yapıştırma tek geri alma adımıdır. Geri alınca yapıştırmayla gelen katman, blok, çizgi tipi ve yazı stili tanımları da silinir; bu arada başka yerde (ör. bir paftada) kullanılan tanım kalır. Yineleme tanımları geri koyar.

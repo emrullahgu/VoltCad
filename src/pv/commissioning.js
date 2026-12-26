@@ -269,6 +269,10 @@ export function commissioningModel(o = {}) {
       risoLimit: iso.min, testVReq: iso.testV, status: st, measured, result, note: m.note || '', expNotes: e.notes,
     };
   });
+  // düzen değişince karşılığı kalmayan ölçümler sessizce düşmez
+  const ids = new Set(list.map((s) => s.id)), lost = Object.entries(comm.rows).filter(([id, m]) => !ids.has(id) && (m.pol || ['voc', 'isc', 'risoP', 'risoN'].some((k) => m[k] != null))).map(([id]) => id);
+  if (lost.length) findings.push({ code: 'FV.TEST', severity: 'warning', key: `${d.id}|lost`, data: { design: d.id },
+    message: t('{name}: tasarımda artık bulunmayan stringlerin saha ölçümü var ({n} adet: {list}) — formlarda yer almaz, düzeni denetleyin', { name, n: lost.length, list: lost.slice(0, 8).join(', ') + (lost.length > 8 ? ' …' : '') }) });
   // aynı MPPT girişindeki stringler arası tutarlılık
   const groups = new Map();
   for (const r of strings) { const g = `E${r.inv}.M${r.mppt}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); }

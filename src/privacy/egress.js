@@ -244,6 +244,17 @@ export function previewText(bytes, max = 4000) {
   }
 }
 
+const SECRET_HEADERS = new Set(['authorization', 'x-api-key', 'api-key', 'cookie', 'proxy-authorization']);
+/**
+ * Önizlemede gösterilecek istek başlıkları [{name, value}]. Uygulamanın kendi anahtarı / belirteci ekrana yazılmaz (value: null);
+ * eklentinin başlıkları olduğu gibi gösterilir: eklenti çizim verisini "authorization" başlığına koyabilir.
+ */
+export function previewHeaders(info) {
+  const plugin = info?.target?.kind === 'plugin';
+  // x-voltcad-agent-call: masaüstü telinin iç eşleme başlığı, ağa gitmeden silinir (src/agent/providers/transport.js)
+  return Object.entries(info?.headers || {}).filter(([k]) => plugin || k !== 'x-voltcad-agent-call').map(([k, v]) => ({ name: k.toLowerCase(), value: SECRET_HEADERS.has(k.toLowerCase()) && !plugin ? null : String(v) }));
+}
+
 // ---------------------------------------------------------------- kapı
 /**
  * Çıkış kapısı. Bağımlılıklar enjekte edilir (sınanabilir):
@@ -303,7 +314,11 @@ export function createEgressGate({ consent = createConsentStore(), audit = null,
     }
     const bytes = toBytes(req.body);
     const sha256 = await sha256Hex(bytes);
-    const info = { target: tg, url: u.href, origin: u.origin, method, size: bytes.length, sha256, bytes, summary: String(req.summary ?? ''), scope: scopeOf(tg, req) };
+    const headers = req.headers && typeof req.headers === 'object' ? { ...req.headers } : {};
+    // Yönlendirme yalnız gövdesiz ve kimliksiz indirmede izlenir: istem, dosya ya da anahtar onaylanan kökenin dışına taşınmaz
+    const plain = !bytes.length && (method === 'GET' || method === 'HEAD') && !Object.keys(headers).some((k) => SECRET_HEADERS.has(k.toLowerCase()));
+    const redirect = req.redirect === 'manual' || req.redirect === 'error' ? req.redirect : plain ? 'follow' : 'error';
+    const info = { target: tg, url: u.href, origin: u.origin, method, headers, size: bytes.length, sha256, bytes, summary: String(req.summary ?? ''), scope: scopeOf(tg, req) };
     const entry = { ...base, size: bytes.length, sha256 };
     if (!hasConsent(tg, info.scope)) {
       const ok = ui?.askConsent ? await ui.askConsent(tg, info) : false;
@@ -316,7 +331,7 @@ export function createEgressGate({ consent = createConsentStore(), audit = null,
     }
     let res;
     try {
-      res = await transport({ url: u.href, method, headers: req.headers && typeof req.headers === 'object' ? { ...req.headers } : {}, body: bytes.length || req.body != null ? bytes : null, target: tg.id, redirect: ['follow', 'error', 'manual'].includes(req.redirect) ? req.redirect : 'follow' });
+      res = await transport({ url: u.href, method, headers: { ...headers }, body: bytes.length || req.body != null ? bytes : null, target: tg.id, redirect });
     } catch (err) {
       log({ ...entry, result: 'error', reason: String(err?.message || err).slice(0, 200) });
       throw new EgressError('NET', t('Ağ isteği başarısız: {message}', { message: String(err?.message || err) }));

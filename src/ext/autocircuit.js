@@ -5,7 +5,7 @@ import { labelText, labelTitle, labelUpdates, labelReport } from '../routelabel.
 import { insXY } from '../ocs.js';
 import { registerCommand, registerAction, registerMenuItem, registerXdataField, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
-import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, DEFAULT_POWER } from '../electrical.js';
+import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, lengthUnknown, lengthUnknownText, DEFAULT_POWER } from '../electrical.js';
 import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
@@ -238,7 +238,7 @@ function setupDialog(H, doc, ids, proj) {
       } catch (err) { preview.replaceChildren(h('span', { class: 'bad' }, err.message)); return; }
       const rows = plan.map((c, i) => {
         const L = polyLength(circuitRoute(start, c.items, o.ortho, angle)) * unitM;
-        return h('tr', {}, h('td', {}, `${o.pano}/${nos[i]}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)), h('td', { class: 'n' }, H.fmt(L, 1)),
+        return h('tr', {}, h('td', {}, `${o.pano}/${nos[i]}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)), h('td', { class: 'n' }, lengthUnknown(doc) ? '?' : H.fmt(L, 1)),
           h('td', {}, c.over ? h('span', { class: 'bad' }, t('tek sembol sınırı aşıyor ({v})', { v: [c.over.count && tc('sayı', 'adet'), c.over.W && t('güç')].filter(Boolean).join(', ') })) : ''));
       });
       preview.replaceChildren(
@@ -281,10 +281,10 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
       const row = pn?.circuits.find((r) => String(r.no) === String(c.no));
       const L = routes.get(c.no)?.length || 0;
       return h('tr', {}, h('td', {}, `${res.pano}/${c.no}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)),
-        h('td', { class: 'n' }, L ? H.fmt(L * toM, 1) : '—'), h('td', {}, row?.phase || ''), h('td', {}, row?.cable || ''),
+        h('td', { class: 'n' }, L ? (lengthUnknown(H.doc) ? '?' : H.fmt(L * toM, 1)) : '—'), h('td', {}, row?.phase || ''), h('td', {}, row?.cable || ''),
         h('td', {}, c.over ? h('span', { style: 'color:var(--danger)' }, t('tek sembol sınırı aşıyor')) : ''));
     });
-    const notes = [];
+    const notes = lengthUnknown(H.doc) ? [t('DİKKAT: {text}.', { text: lengthUnknownText() })] : [];
     if (skipped) notes.push(t('Zaten atanmış {skipped} sembole dokunulmadı.', { skipped }));
     if (out.redrawn.length) notes.push(t('Sembolü azalan devrelerin güzergâhı yeniden çizildi: {v}.', { v: out.redrawn.join(', ') }));
     if (out.emptied.length) notes.push(t('Tüm sembolleri taşınan devreler cetvelde duruyor (güç değerleri eski): {v} — pano cetvelinden silin veya düzenleyin.', { v: out.emptied.join(', ') }));

@@ -247,7 +247,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (isDxf) applyDxfPlotProps(db, buffer, tinfo.label); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   if (text) { try { readDxfEdgeWeights(text, db); } catch { /* ağırlıklar okunamadı */ } }
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
-  if (!isDxf) dwgViewportState(db);
+  if (!isDxf && dwgVer >= 'AC1015') dwgViewportState(db); // eski DWG'de bayrak alanı yoktur
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
   let tprops = null;
   if (text) { try { tprops = scanDxfTableProps(text); } catch { tprops = null; } }
@@ -256,7 +256,13 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     // birimler bindirme / bağımlı görünürdü. Gerçek bayrak BLOCK kaydının 70 grubudur.
     const fl = (n) => tprops.blockFlags.get(nameKey(n));
     for (const b of db.tables.BLOCK_RECORD.entries) { const f = fl(b.name); if (f !== undefined) b.flags = f; }
-    if (xref?.table) xref.table = xref.table.filter((x) => { const f = fl(x.name); if (f === undefined) return true; x.overlay = !!(f & 8); return f & 4; });
+    if (xref?.table) {
+      xref.table = xref.table.filter((x) => { const f = fl(x.name); if (f === undefined) return true; x.overlay = !!(f & 8); return f & 4; });
+      for (const b of db.tables.BLOCK_RECORD.entries) { // LibreDWG R12 dosyasında dış referansı tabloya koymaz, yolunu vermez
+        const path = tprops.xrefPaths.get(nameKey(b.name)), x = xref.table.find((q) => nameKey(q.name) === nameKey(b.name));
+        if (path && !x) xref.table.push({ name: b.name, path, overlay: !!(b.flags & 8) }); else if (path && !x.path) x.path = path;
+      }
+    }
   }
   const dwgBlk = !isDxf && dwgVer >= 'AC1021';
   const blockX = (b) => {

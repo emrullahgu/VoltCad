@@ -29,7 +29,7 @@ import { newId } from '../editor.js';
 import { adoptXrefUnderlays } from '../raster/pdfxref.js';
 import { IMAGE_STATUS, onImages, browseImage, pathDialogImage, reloadImages, searchFolder, detachImage, selectImages } from './images.js'; // Ü2.4
 import { imageList } from '../raster/store.js';
-import { t, tn, N_, numLocale } from '../i18n.js';
+import { t, tn, N_, numLocale, fmtNum } from '../i18n.js';
 
 const INSUNITS_NAME = { 0: t('birimsiz'), 1: t('inç'), 2: t('fit'), 3: t('mil'), 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: t('yarda'), 14: 'dm' };
 const S = { panelEl: null, cache: new Map(), perDoc: new WeakMap(), dirs: null, opened: new Set(), pendingAttach: null, sel: null, checking: false };
@@ -623,7 +623,7 @@ async function reloadXrefs(names, { browse = false, cached = false } = {}) { // 
       const prep = await prepare(doc, name, f, null, { host, taken, shared, fresh: true, done: new Set(preps.flatMap((p) => p.prep.items.map((q) => q.name))) });
       taken.delete(name.toUpperCase());
       if (browse || !b._xref.path) { const pt = f.path ? (b._xref.pathType === 'none' ? 'none' : b._xref.pathType || 'full') : 'none'; prep.items[0].meta = { ...prep.items[0].meta, path: f.path ? makeStoredPath(f.path, base, pt) : f.name, pathType: f.path ? pt : 'none' }; }
-      preps.push({ name, prep });
+      preps.push({ name, prep, was: b._xref.units });
     } catch (err) { fails.push(name); msg(t('"{name}" okunamadı: {message}', { name, message: err.message }), true); } finally { busy(false); }
   }
   if (preps.length) {
@@ -636,6 +636,11 @@ async function reloadXrefs(names, { browse = false, cached = false } = {}) { // 
     msg(t('Bulunamadı: {fails} — "Gözat…" ile dosyayı seçin', { fails: fails.join(', ') }), true);
   }
   if (preps.length) msg(t('Yeniden yüklendi: {v}', { v: preps.map((p) => p.name).join(', ') }));
+  // ekleme ölçeği eski birime göre verilmişti: mm yerine m gelen yeni sürüm 1000 kat küçük durur, sessiz kalmasın
+  for (const { name, prep, was } of preps) {
+    const now = prep.items[0].content.units, k = unitFactor(now, was);
+    if (was > 0 && now > 0 && k !== 1) msg(t('"{name}" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.', { name, v: INSUNITS_NAME[was] ?? was, v1: INSUNITS_NAME[now] ?? now, k: fmtNum(k, 6) }), true);
+  }
   onRefresh();
 }
 function unloadXrefs(names) {
