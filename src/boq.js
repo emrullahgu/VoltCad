@@ -74,7 +74,7 @@ export function driftNotes(list, doc, T = tOut) {
   return d.length ? [T(N_('DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.'), { note: driftNote(d, T) })] : [];
 }
 
-/** Eksik sayılan ya da adı kesitiyle uyuşmayan hatlar (METRAJ ve MALIYET ortak); T: çıktı tOut, ekran t. Beslemede 0 m yazılmışsa kablosuz bağlantıdır */
+/** Eksik sayılan ya da adı kesitiyle uyuşmayan hatlar (METRAJ ve MALIYET ortak); T: çıktı tOut, ekran t. Adı yazılmamış beslemede 0 m kablosuz bağlantıdır */
 export function lineNotes(list, T = tOut) {
   const diff = [], noLen = [];
   for (const pn of list) {
@@ -84,7 +84,7 @@ export function lineNotes(list, T = tOut) {
     }
     if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(T(N_('{no} beslemesi'), { no: pn.name }));
     const f = pn.feeder;
-    if (f && !(+f.L > 0) && String(f.L ?? '').trim() !== '0') noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
+    if (f && !(+f.L > 0) && (lineName(f) || String(f.L ?? '').trim() !== '0')) noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
   }
   return [
     ...(diff.length ? [T(N_('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.'), { list: diff.join(', ') })] : []),

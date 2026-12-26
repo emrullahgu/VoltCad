@@ -152,9 +152,9 @@ test('bir bara bölümü kabloyla değiştirilir: revizyon etkisi hattı yazar, 
 });
 
 test('metraj: boyu ya da adı girilmemiş besleme sessizce düşmez; kablo tipi N2XH olarak yazılır, kayıtlı fiyat eşlemesi korunur', () => {
-  hesap(); ad(P, 'KGK').feeder.L = ''; ad(P, 'K3').feeder.cable = ''; ad(P, 'K4').feeder.L = 0;
+  hesap(); ad(P, 'KGK').feeder.L = ''; ad(P, 'K3').feeder.cable = ''; Object.assign(ad(P, 'K4').feeder, { cable: '', L: 0 }); ad(P, 'K5').feeder.L = 0;
   const B = projectBoq(P.list, null, P.source), C = costQuantities(P.list, null, P.source);
-  for (const s of [B.notes, C.notes, C.notesOut]) { const w = s.find((x) => /boyu girilmemiş/.test(x)); assert.match(w || '', /KGK beslemesi/); assert.doesNotMatch(w, /K4/, 'açıkça yazılmış 0 m bilinen değerdir'); }
+  for (const s of [B.notes, C.notes, C.notesOut]) { const w = s.find((x) => /boyu girilmemiş/.test(x)); assert.match(w || '', /KGK beslemesi/); assert.doesNotMatch(w, /K4/, 'kablo adı yok, 0 m yazılmış: kablosuz bağlantı'); assert.match(w, /K5 beslemesi/, 'kablo adı var, boyu 0'); }
   for (const Q of [B, C]) { assert.equal(Q.rows.find((x) => x.item === '(tanımsız)')?.qty, 5); assert.equal(Q.rows.find((x) => x.item === 'N2XH 5x4')?.qty, 300); assert.ok(!Q.rows.some((x) => /xH/.test(x.item))); }
   assert.equal(C.rows.find((x) => x.item === 'N2XH 5x4').key, rowKey('Kablolar', 'N2xH 5x4'), 'eski projelerin eşleme anahtarı');
 });

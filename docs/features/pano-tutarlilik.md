@@ -86,7 +86,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Üst panodaki tali pano çıkış şalterleri sayılır. 125 A üstü cihaz "Kompakt şalter (MCCB)" olarak yazılır.
 - Paralel hatta kalem adı tek kablodur, miktar n·L'dir: 2 paralel `4x185`, 20 m → `4x185`, 40 m.
 - FV tek hat şeması, antet ve pano ön görünüşü malzeme sayılmaz; şema sembollerinin adları ve adetleri notta yazılır. Projedeki panonun sembolü "Dağıtım panosu" satırındadır.
-- Boyu girilmemiş devreler ve pano beslemeleri METRAJ ve MALIYET notunda listelenir; açıkça yazılmış 0 m kablosuz bağlantıdır. Boyu olup adı yazılmamış besleme "(tanımsız)" adıyla sayılır.
+- Boyu girilmemiş devreler ve pano beslemeleri METRAJ ve MALIYET notunda listelenir; kablo adı yazılmamış beslemede 0 m kablosuz bağlantıdır. Boyu olup adı yazılmamış besleme "(tanımsız)" adıyla sayılır.
 - Bara kanalı atanmış hatta şema, cetvel, rapor ve metraj kanal tipinin adını yazar; satırda kalan eski kablo adı gösterilmez.
 
 ## Sınırlar
