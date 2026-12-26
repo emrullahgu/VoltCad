@@ -215,6 +215,20 @@ export function dropCalcPacks(code) {
   return parts.join('const CALC_PACKS = [], registerCalcPacks = () => [];');
 }
 
+/** src/main.js içindeki elektrik hesap raporu içe aktarması (birebir). */
+export const ELREPORT_IMPORT = "import { electricalReport } from './elreport.js';";
+
+/**
+ * Elektrik hesap raporu (RAPOR) görüntüleyicide yasaktır: rapor kodu ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
+ * Satır bulunamazsa derleme durur.
+ * @param {string} code src/main.js kaynağı
+ */
+export function dropElReport(code) {
+  const parts = String(code ?? '').split(ELREPORT_IMPORT);
+  if (parts.length !== 2) throw new Error('web görüntüleyici: elektrik hesap raporu içe aktarması bulunamadı (src/main.js)');
+  return parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));");
+}
+
 /**
  * Hiçbir parçanın ve sayfanın başvurmadığı işçi dosyaları. Vite, `new Worker(new URL(…))` satırı taşıyan modülü görünce
  * işçiyi yayar; o satır sonradan ağaç budamayla atılsa bile dosya kalır ve çevrimdışı çekirdeğe girerdi.

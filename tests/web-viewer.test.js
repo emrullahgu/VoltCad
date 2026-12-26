@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_DROPPED_ALLOWED, EXCLUDED_SAFE_HOOKS, VIEWER_FORBIDDEN_DIRS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
-  bundleViolations, viewerWebManifest, isExcludedPublic, dropCalcPacks, orphanWorkers,
+  bundleViolations, viewerWebManifest, isExcludedPublic, dropCalcPacks, dropElReport, orphanWorkers,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
 import { safeHttpsUrl, safeDomain, safeSourceUrl, makeViewerConfig, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER, SOURCE_URL_PLACEHOLDER } from '../src/viewer/config.js';
@@ -223,6 +223,12 @@ test('hesap kuralı paketleri ve başvurulmayan işçi görüntüleyici çıktı
   assert.throws(() => dropCalcPacks('const x = 1;'), /bulunamadı/);
   // paketleri çalıştıran her komut görüntüleyicide yasak: eksiklik hiçbir hükümde görünmez
   for (const n of ['rulecheck', 'messages', 'ruleslive', 'rulepacks', 'ruleload', 'messagescsv', 'ruleignorereset']) assert.equal(classifyCommand(n), 'deny', n);
+  // elektrik hesap raporu: komutu yasak, çağrılırsa hata verir
+  const main = rd('src/main.js'), kisa = dropElReport(main);
+  assert.ok(!kisa.includes('./elreport.js') && kisa.includes('await electricalReport('));
+  const f = await import('data:text/javascript,' + encodeURIComponent(/const electricalReport = [^\n]+/.exec(kisa)[0].replace('const', 'export const')));
+  await assert.rejects(f.electricalReport(), /elreport/);
+  assert.throws(() => dropElReport('const x = 1;'), /bulunamadı/); assert.equal(classifyCommand('elreport'), 'deny');
   const bundle = {
     'assets/main-A1.js': { type: 'chunk', code: 'new Worker(new URL("bvhworker-B2.js",import.meta.url))' },
     'assets/bvhworker-B2.js': { type: 'asset', source: 'import("./worker-D4.js")' }, 'assets/worker-D4.js': { type: 'asset', source: 'self' },
