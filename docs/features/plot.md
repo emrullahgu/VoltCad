@@ -64,6 +64,10 @@ sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçeve
 - Tarama çizgileri nesne / katman kalınlığıyla basılır. Kâğıtta 0,05 mm'den sık tarama dolu alan olur; çok büyük taramanın yalnız
   görünen çizgileri üretilir. Genişlikli polyline düz uçlu ve gönyeli köşelidir; blok ölçeği genişliği
   de ölçekler. Nokta işaretleri PDMODE / PDSIZE'a uyar.
+- Yay, çember, elips ve yay parçalı polyline kâğıtta en çok yaklaşık 0,02 mm sapacak incelikte basılır (`src/plot/smooth.js`); tarama sınırı ve
+  dikdörtgen olmayan pencere kırpması da böyledir. Kullanıcının çizdiği çokgen (köşe açısı 3,75°'den büyük) değişmez.
+- Antette çizim adı boş bırakılırsa çıktı anındaki dosya adı basılır; sayfa ayarına yazılmaz, "Farklı kaydet"ten sonra yeni ad çıkar.
+- Alanlar (FIELD) yazı tipi seçiminden önce güncellenir. Pafta PDF'inin başlığı "çizim - pafta" olur.
 - Çizilecek nesne yoksa PUBLISH boş sayfa üretir. LTSCALE ve PSLTSCALE pafta açıkken de çizimin tümünü etkiler.
 - İnç kâğıtlı paftada pencere ölçeği, antet ölçeği ve ek açıklama boyu ekranda da kâğıt birimine göre hesaplanır.
 - Tasarım merkezinden alınan pafta sayfa ayarını ve kırpma sınırını (VPCLIP) korur.
@@ -218,7 +222,7 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü (yoksa tümü) kullanılır ve uyarı verilir.
 - "Kâğıt alanı nesnelerini gizle" AutoCAD'deki gibi nesneleri çıktıdan çıkarmaz: 3B gizli çizgi (HIDE) seçeneğidir. VoltCAD gizli çizgi yazdırmadığı için çıktıyı değiştirmez, dosyada saklanır.
 - `monochrome.ctb` ve `grayscale.ctb` yerleşiktir; kendi CTB/STB dosyalarınız için: [plotstyles.md](plotstyles.md).
-- `PLOT` çıktısında saydamlık uygulanmaz (nesneler opak basılır); saydam PDF için `PUBLISH` kullanın.
+- `PLOT` saydamlığı yalnız "Saydamlığı çizdir" açıkken uygular (varsayılan kapalı). `PUBLISH` sayfa ayarındakini değil kendi saydamlık seçeneğini kullanır (varsayılan açık).
 - Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur). Siyah-beyazda ve sabit renk veren tabloda gradyan yerine düz dolgu basılır.
 - Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
 - Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT`, Ctrl+P, **Dosya → Yazdır / ölçekli PDF…** ve üst çubuktaki **Dışa aktar ▾ → Ölçekli PDF / yazdır…** bu birimi açar.
