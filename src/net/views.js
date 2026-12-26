@@ -18,6 +18,7 @@
 //   4. Semboller VoltCAD'in kendi basit çizimleridir, IEC 60617 gösterim geleneğini izler (iki daireli trafo, daire içinde
 //      G jeneratör, kare + köşegen evirici / KGK, çarpılı kontak kesici); sembol kütüphanesi verisi kopyalanmadı.
 //   Kâğıt: A3 → A2 → A1 → A0 (yatay) içinde ölçek 1'de sığan en küçüğü; A0'a sığmazsa küçültülür (ölçek < 1).
+import { stripParallel } from '../cabletext.js';
 import { natural, sourceKindOut, branchType } from './model.js';
 import { topology, switchState, modesOf, modeKindOut } from './opmodes.js';
 import { t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
@@ -245,7 +246,7 @@ export function labelProviders(M, T, res = {}) {
         const b = M.branches.get(id);
         if (branchType(b) === 'busway') return [tOut('Bara kanalı {v1}', { v1: str(b.busway?.name || b.busway?.type || '') }).trim()];
         const c = b.cable || {};
-        return c.cable || c.S ? [`${c.n > 1 ? c.n + '×' : ''}${c.cable || ''}${c.L ? ` ${nf(c.L, 0)} m` : ''}`] : [];
+        return c.cable || c.S ? [`${c.n > 1 ? c.n + '×' : ''}${c.n > 1 ? stripParallel(c.cable) : c.cable || ''}${c.L ? ` ${nf(c.L, 0)} m` : ''}`] : [];
       }
       if (kind === 'load') { const n = M.nodes.get(id); return [`${n.phases === 3 ? '3F' : n.phase || '1F'}${n.loadClass === 'vfd' ? ' VFD' : ''}`]; }
       return [];

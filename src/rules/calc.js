@@ -6,6 +6,7 @@
 // Belge: docs/features/findings.md
 import { analyze, normalizeState, DEFAULTS as HARM_DEFAULTS, LAYER as HARM_LAYER } from '../harmonics.js';
 import { coordinate, LAYER as PROT_LAYER } from '../mvprot.js';
+import { projectLink } from '../mvprotproj.js';
 import { separationDistance, kcSimple, KM_TABLE } from '../lightning.js';
 import { findingId, registerPack, getPack } from '../rules.js';
 import { CALC_CODES, harmFindings, protFindings, lpsFindings } from './calcfind.js';
@@ -74,7 +75,7 @@ export function protCtxFindings(ctx) {
     let coord = null;
     try { coord = coordinate(clone(st0)); } catch (err) { out = [{ code: 'PROT.INPUT', severity: 'unchecked', message: t('Koruma koordinasyonu hesaplanamadı: {v1}', { v1: err?.message || err }), key: 'calc' }]; }
     const ents = layerRefs(ctx, [PROT_LAYER]);
-    out = (coord ? protFindings(coord) : out).map((x) => finish(x, ents));
+    out = (coord ? protFindings(coord, { link: projectLink(st0, ctx.project, ctx.doc?.net) }) : out).map((x) => finish(x, ents));
   }
   ctx._protF = out;
   return out;

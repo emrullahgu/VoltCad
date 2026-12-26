@@ -26,7 +26,7 @@ import { normConn, normPhases, XF_CONNS } from './unbal.js';
 import { normBuswayRef } from './busway.js'; // d3b/busbar
 
 export const NET_VERSION = 1;
-import { t, tOut } from '../i18n.js';
+import { t, tOut, fmtNum } from '../i18n.js';
 /** Sistem topraklama tipleri (IEC 60364-1 312.2) */
 export const EARTHING = ['TN-S', 'TN-C', 'TN-C-S', 'TT', 'IT'];
 export const SOURCE_KINDS = {
@@ -367,6 +367,10 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
   for (const [k, spec] of Object.entries(N.lines)) { const b = M.branches.get(k); if (b) { b.line = spec; if (spec.phases) b.phases = spec.phases; } else issue('staleLine', 'info', t('Kayıtlı hat tanımı "{k}" artık modelde yok', { k }), [k]); }
   for (const k of Object.keys(N.loadConn)) if (M.nodes.get(k)?.kind !== 'load') issue('staleLoadConn', 'info', t('Kayıtlı yük bağlantısı "{k}" artık modelde yok', { k }), [k]);
   for (const k of Object.keys(N.switches)) if (!M.switches.has(k)) issue('staleSwitch', 'info', t('Kayıtlı şalter ayarı "{k}" artık modelde yok (pano / devre silinmiş ya da adı değişmiş)', { k }), [k]);
+  // yalnız "max" güncellenmişse eski "min" ondan büyük kalır: en küçük akım ve gerilim yükselmesi gerçek şebekeden iyimser çıkmasın
+  for (const id of M.sources) { const n = M.nodes.get(id), q = n.params || {}; if (+q.SkQmax > 0 && +q.SkQmin > +q.SkQmax) n.params = { ...q, SkQmin: q.SkQmax }, issue('skqOrder', 'warn', t('{name}: S"kQ min ({min} MVA) S"kQ max değerinden ({max} MVA) büyük — en küçük akımda S"kQ max kullanıldı', { name: n.name, min: fmtNum(+q.SkQmin), max: fmtNum(+q.SkQmax) }), [id]); }
+  const mv = M.sources.map((id) => M.nodes.get(id)).filter((n) => n.srcKind === 'mvtrafo' && n.role === 'normal' && +n.params?.SkQmax > 0), odd = mv.find((n) => +n.params.SkQmax !== +mv[0].params.SkQmax);
+  if (odd) issue('skqDiffer', 'info', t('OG şebeke S"kQ max farklı girilmiş: {a} {x} MVA, {b} {y} MVA — aynı şebekeden besleniyorlarsa eşitleyin', { a: mv[0].name, x: fmtNum(+mv[0].params.SkQmax), b: odd.name, y: fmtNum(+odd.params.SkQmax) }), [mv[0].id, odd.id]);
   if (N.cep.bus && !resolveBus(M, N.cep.bus)) issue('unknownBus', 'error', t('Merkezi topraklama noktası (CEP) barası "{bus}" modelde yok', { bus: N.cep.bus }), []);
   return M;
 }

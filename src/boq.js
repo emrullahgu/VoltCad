@@ -1,12 +1,12 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
-import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
+import { computeProject, rcdOf, mainRcdLabel, panelNet } from './panel.js';
 import { isMccbRow } from './selectivity.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount, blockLabel } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { registry as EXT } from './ext-api.js';
 import { cableConflicts, stripParallel } from './cabletext.js';
-import { tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { tOut, N_, numLocale, getOutLang, fmtNum, fmtNumOut } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
 import { srcOut } from './i18nout.js';
 import { round } from './report-round.js';
@@ -61,6 +61,13 @@ export const diagramNotes = ({ n, unsure, panel, sld, drawn }, T = tOut) => [
 export function driftNotes(list, doc, T = tOut) {
   const d = doc && list.length ? scheduleDrift(doc, list, { unitM: unitToMeter(doc.units ?? 4) }) : [];
   return d.length ? [T(N_('DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.'), { note: driftNote(d, T) })] : [];
+}
+
+/** Trafo, jeneratör, KGK… pano cetvelinde satır değildir: listeye girmedikleri söylenir (METRAJ ve MALIYET ortak); T: çıktı tOut, ekran t */
+export function sourceNotes(src, T = tOut) {
+  const kva = (S) => `${(T === tOut ? fmtNumOut : fmtNum)(+S, 1, { group: true })} kVA`;
+  const list = [...(+src?.Sr > 0 ? [`${T(N_('Trafo'))} ${kva(src.Sr)}`] : []), ...(panelNet()?.sources || []).filter((s) => s?.kind !== 'grid').map((s) => [s.name || s.id, +s.params?.Sr > 0 && kva(s.params.Sr)].filter(Boolean).join(' '))];
+  return list.length ? [T(N_('DİKKAT: Kaynak cihazları ve OG donanımı (hücre, OG kablo, topraklama) cetvelden sayılmaz: {list}. Çizimde sembolü sayılmayanı elle ekleyin.'), { list: list.join(', ') })] : [];
 }
 
 /** Eksik sayılan ya da adı kesitiyle uyuşmayan hatlar (METRAJ ve MALIYET ortak); T: çıktı tOut, ekran t */
@@ -133,7 +140,7 @@ export function projectBoq(list, doc = null, src = null) {
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
   }
   const notes = [
-    ...driftNotes(list, doc), ...lineNotes(list),
+    ...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(src),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
     ...(D ? diagramNotes(D.diag) : []),

@@ -17,7 +17,7 @@ import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { typ
 // t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
-import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
+import { sectionFailed, sectionErrors, reportFinding } from '../rules/calcfind.js';
 import { isLightTheme } from '../ui/theme.js';
 const tLabels = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tUi(v)]));
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
@@ -92,6 +92,7 @@ export function txInput(tx, pd = null) {
   const Sr = +tx.Sr > 0 ? +tx.Sr : d.Sr;
   const Spk = +tx.peakKVA > 0 ? +tx.peakKVA : (tx.useSource ? d.Sload : null);
   if (Sr > 0 && Spk > 0) { const pk = Math.max(...inp.profile.map(Number)) || 1; const k = Spk / Sr / pk; inp.profile = inp.profile.map((v) => +v * k); inp._scaled = { Sr, Spk, k }; }
+  else if (JSON.stringify(inp.profile.map(Number)) === JSON.stringify(SAMPLE_PROFILE)) inp._sample = true; // yük yok: kurgusal profil yargı üretmez
   return inp;
 }
 
@@ -221,12 +222,13 @@ function txEditor(h, st, rebuild) {
     out.append(box, h('table', { class: 'count-table', style: 'font-size:11px', 'data-tx': 'sum' }, h('tbody', {},
       I._scaled ? tr(t('Profil ölçeği'), t('tepe {Spk} kVA / Sr {Sr} kVA → K_tepe = {K}', { Spk: fmt(I._scaled.Spk, 0), Sr: fmt(I._scaled.Sr, 0), K: fmt(r.Kmax, 3) })) : tr('K_tepe', fmt(r.Kmax, 3)),
       tr('R = Pk/P0', `${fmt(r.params.R, 2)}${tx.useSource && pd.R && !(+p.R > 0) ? ` (${pd.from})` : ''}`),
-      tr(t('En yüksek sıcak nokta θh'), `${fmt(r.maxThetaH, 1)} °C (${String(Math.floor(r.tMaxH / 60) % 24).padStart(2, '0')}:${String(Math.round(r.tMaxH % 60)).padStart(2, '0')})`, r.checks[1].ok === false ? 'bad' : 'ok'),
-      tr(t('En yüksek üst yağ θo'), `${fmt(r.maxThetaO, 1)} °C`, r.checks[2].ok === false ? 'bad' : 'ok'),
-      tr(t('Ortalama göreli yaşlanma V (ref. {paper} °C)', { paper: refTemp(r.paper) }), fmt(r.Vavg, 3), r.Vavg > 1 ? 'bad' : 'ok'),
+      tr(t('En yüksek sıcak nokta θh'), `${fmt(r.maxThetaH, 1)} °C (${String(Math.floor(r.tMaxH / 60) % 24).padStart(2, '0')}:${String(Math.round(r.tMaxH % 60)).padStart(2, '0')})`, r.checks[1].ok === false ? 'bad' : I._sample ? '' : 'ok'),
+      tr(t('En yüksek üst yağ θo'), `${fmt(r.maxThetaO, 1)} °C`, r.checks[2].ok === false ? 'bad' : I._sample ? '' : 'ok'),
+      tr(t('Ortalama göreli yaşlanma V (ref. {paper} °C)', { paper: refTemp(r.paper) }), fmt(r.Vavg, 3), r.Vavg > 1 ? 'bad' : I._sample ? '' : 'ok'),
       tr(t('Günlük ömür kaybı'), t('{v} h (anma: 24 h)', { v: fmt(r.Lh, 2) })),
-      ...r.checks.map((c) => tr(t('Sınır: {label}', { label: c.label }), c.limit == null ? t('sınır yok') : `${fmt(c.value, 2)} / ${fmt(c.limit, 2)} ${c.ok ? '✓' : '✗'}`, c.ok === false ? 'bad' : '')),
+      ...r.checks.map((c) => tr(t('Sınır: {label}', { label: c.label }), c.limit == null ? t('sınır yok') : `${fmt(c.value, 2)} / ${fmt(c.limit, 2)} ${I._sample ? '' : c.ok ? '✓' : '✗'}`, c.ok === false ? 'bad' : '')),
       tr(t('Çözüm'), t('Dt = {Dt} dk, {days} gün tekrar{v}', { Dt: fmt(r.Dt, 2), days: r.days, v: r.converged ? '' : t(' (yakınsamadı)') })))),
+    I._sample ? h('div', { style: 'color:var(--unchecked)' }, t('Trafo ısıl yaşlanma denetlenmedi: trafonun yükü bilinmiyor (kurgusal örnek profil)')) : '',
     ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
   };
   const g = h('div', { class: 'prop-grid' });
@@ -323,9 +325,18 @@ registerReportSection((D, ctx = {}) => {
   const f = ctx.f || fmtOut;
   D.heading(tOut('OG kablo akım taşıma kapasitesi — IEC 60287'), 2);
   D.kv([[tOut('Bağıntı'), 'I = √{[Δθ − Wd(0,5T1 + n(T2+T3+T4))] / [R·T1 + nR(1+λ1)T2 + nR(1+λ1+λ2)(T3+T4)]}'], [tOut('Kaynak'), `${tOut(CREFS.rating)}; ${CREFS.thermal}`]], 8.5, 34);
-  const rows = [];
+  const rows = [], loads = [];
   for (const s of st.studies) {
-    const r = rateCable(s.cable, s.inst);
+    const r = rateCable(s.cable, s.inst), IL = +s.Iload;
+    if (r.ok && IL > 0) {
+      const over = IL > r.I + 1e-9, text = `${s.name}: ${tOut('yük akımı')} ${f(IL, 0)} A ${over ? '>' : '≤'} ${f(r.I, 0)} A`;
+      loads.push([`${text} — ${over ? tOut('UYGUN DEĞİL') : tOut('UYGUN')}`, over ? '0.78 0.1 0.1' : '0.05 0.5 0.2']);
+      if (over) reportFinding(ctx, { code: 'OG.KABLO', severity: 'error', message: text, clause: 'IEC 60287-1-1 §1.4', fix: null });
+    } else if (r.ok) {
+      const text = tOut('{v1}: yük akımı girilmedi, akım taşıma kapasitesi denetlenmedi', { v1: s.name });
+      loads.push([text, '0.55 0.4 0.05']);
+      reportFinding(ctx, { code: 'OG.KABLO', severity: 'unchecked', message: text, clause: '', fix: null });
+    }
     if (!r.ok) {
       const msg = r.errors.map((e) => toOut(e)).join('; ');
       rows.push([s.name, '—', msg, '', '', '']);
@@ -337,6 +348,7 @@ registerReportSection((D, ctx = {}) => {
       `R ${f(r.R * 1e6, 2)} µΩ/m; λ1 ${f(r.lambda1, 4)}; T1 ${f(r.T1, 3)} T3 ${f(r.T3, 3)} T4 ${f(r.T4, 3)}`, `${f(r.I, 0)} A`, nm ? `${f(nm.I, 0)} A` : '—']);
   }
   D.table([{ t: tOut('Etüt'), w: 14 }, { t: tOut('Kablo'), w: 18 }, { t: tOut('Kurulum'), w: 22 }, { t: tOut('Ara değerler'), w: 26 }, { t: 'I (IEC)', w: 10, align: 'right' }, { t: 'I (N-M)', w: 10, align: 'right' }], rows, { pt: 7 });
+  for (const [text, color] of loads) D.para(text, 8.5, { color, gap: 0.4 });
   const tx = st.tx;
   const txi = txInput(tx), r = simulateCycle(txi), txTitle = tOut('Trafo yüklenmesi ve ısıl yaşlanma — IEC 60076-7');
   // trafo verisi hiç girilmemişse (yalnız kablo etüdü) bölüm yazılmaz; kısmen girilmişse hesaplanamadığı bildirilir
@@ -354,8 +366,9 @@ registerReportSection((D, ctx = {}) => {
       [tOut('Sonuç'), tOut('θh max {maxThetaH} °C; θo max {maxThetaO} °C; V ort. {Vavg}; ömür kaybı {Lh} h/gün ({v})', { maxThetaH: f(r.maxThetaH, 1), maxThetaO: f(r.maxThetaO, 1), Vavg: f(r.Vavg, 3), Lh: f(r.Lh, 2), v: PAPERS[r.paper] })],
       [tOut('Kaynak'), `${TREFS.model}; ${TREFS.ageing}; ${TREFS.limits}`],
     ], 8.5, 34);
-    for (const c of r.checks) D.para(`${c.label}: ${f(c.value, 2)}${c.limit == null ? tOut(' (sınır yok)') : tOut(' / sınır {limit} → {v}', { limit: f(c.limit, 2), v: c.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') })}`, 8, { gap: 0.3 });
-    sectionErrors(ctx, txTitle, r.checks.filter((c) => c.limit != null && !c.ok).map((c) => ({ severity: 'error', text: `${toOut(c.label)}: ${f(c.value, 2)} > ${f(c.limit, 2)}` })));
+    for (const c of r.checks) D.para(`${c.label}: ${f(c.value, 2)}${c.limit == null ? tOut(' (sınır yok)') : tOut(' / sınır {limit} → {v}', { limit: f(c.limit, 2), v: txi._sample ? tOut('değerlendirilemedi') : c.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') })}`, 8, { gap: 0.3 });
+    if (txi._sample) sectionFailed(ctx, `${txTitle}: ${tOut('trafonun yükü bilinmiyor (kurgusal örnek profil)')}`);
+    else sectionErrors(ctx, txTitle, r.checks.filter((c) => c.limit != null && !c.ok).map((c) => ({ severity: 'error', text: `${toOut(c.label)}: ${f(c.value, 2)} > ${f(c.limit, 2)}` })));
     for (const w of r.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(w) }), 8, { color: '0.55 0.4 0.05', gap: 0.3 });
   }
   D.para(tOut('Kabuller: {v}', { v: tOut(NOTE_CABLE) + ' ' + tOut(NOTE_TX) }), 7.4, { color: '0.3 0.3 0.35' });

@@ -1,11 +1,13 @@
 // Topraklama ağı (IEEE Std 80-2013): Hesap sekmesi, TOPRAKAG komutu ve elektrik raporu bölümü.
 // Hesap mantığı src/earthgrid.js içindedir (DOM'suz, test edilir).
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
-import { ieee80, calcSteps, rectFrame, entityRectFrame, gridEntities, LAYER, NOTE_LAYER, ROD_BLOCK } from '../earthgrid.js';
+import { ieee80, calcSteps, rectFrame, entityRectFrame, gridEntities, gridNoteStale, LAYER, NOTE_LAYER, ROD_BLOCK } from '../earthgrid.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
 import { withEarthMethod, METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY } from '../earthing/method.js';
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { reportFinding } from '../rules/calcfind.js';
+import { calcInputChanged } from './findings.js';
 import { toOut } from '../i18nout.js';
 
 // Varsayılanlar yalnız örnek amaçlıdır (proje kabulü değildir); kullanıcı kendi proje verisini girer.
@@ -37,8 +39,10 @@ function earthSetting(create = false) {
 }
 /** ieee80 hesabı (projenin topraklama yöntemi ve UTp(tf) eğrisiyle) */
 export const egCalc = (st) => ieee80(withEarthMethod(st, getHost()?.project?.()));
+/** Çizimdeki ağ notu şimdiki sonuca uymuyor */
+const noteStale = (r) => { const H = getHost(); return gridNoteStale(H?.modelDoc || H?.doc, r).length > 0; };
 let saveTimer = null;
-const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 
 // ---------------- Form ----------------
 /** Girdi formu; yapısal seçimler (aralık/sayı, akım girişi) değişince kendini yeniden kurar */
@@ -138,6 +142,7 @@ function checkNodes(r) {
     ? t('Tasarım IEEE 80 adım ve dokunma gerilimi ölçütlerini{v} sağlıyor', { v: r.UTp != null ? t(' ve UTp sınırını ({v})', { v: utpTag(r) }) : '' })
     : r.undetermined ? t('Karar verilemez: girdiler denklemlerin geçerlilik aralığı dışında (aşağıdaki uyarılar) — sonuç güvenlik kanıtı sayılmaz')
     : t('Tasarım ölçütleri sağlamıyor — aralığı küçültün, çubuk / iletken ekleyin, yüzey tabakası kullanın veya IG\'yi azaltın'))));
+  if (noteStale(r)) out.push(h('div', { style: WARN }, '⚠ ' + t('Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)', { Rg: fmt(r.Rg, 2), Em: fmt(r.Em, 2) })));
   for (const tl of r.warnings) out.push(h('div', { style: WARN }, '⚠ ' + tl));
   return out;
 }
@@ -287,10 +292,15 @@ registerReportSection((D, ctx = {}) => {
     if (r.UE != null) D.para(`UE = r·IE·ZE = ${f(r.rFactor, 3)}·${f(r.IE, 0)} A·${f(r.Rg, 3)} Ω = ${f(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp (EN 50522)`, 8.5, { gap: 0.6 });
     if (!r.checks.etty) ctx.issues?.push(tOut('Topraklama ağı ({v}): Em = {v2} V > UTp = {v3} V', { v: utpTag(r, true), v2: f(r.Em, 1), v3: f(r.UTp, 0) }));
   } else {
+    if (r.utp?.method) reportFinding(ctx, { code: 'TOPRAK.VERI', severity: 'unchecked', message: tOut('Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı'), clause: '', fix: null });
     D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.textOut || tOut('girilmedi') }), 8.5, { color: WARNC, gap: 0.6 });
   }
   for (const tl of r.warningsOut || r.warnings) D.para(tOut('Uyarı: ') + toOut(tl), 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.8, { color: '0.3 0.3 0.35' });
+  if (noteStale(r)) {
+    const m = tOut('Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)', { Rg: f(r.Rg, 2), Em: f(r.Em, 2) });
+    D.para(m, 8.5, { color: WARNC, gap: 0.6 }); reportFinding(ctx, { code: 'TOPRAK.NOT', severity: 'warning', message: m, clause: '', fix: null });
+  }
   if (r.undetermined) {
     const m = tOut('Topraklama ağı (IEEE 80): girdiler denklemlerin geçerlilik aralığı dışında — sonuç güvenlik kanıtı sayılmaz');
     D.para(m, 9, { bold: true, color: BAD, gap: 1 }); ctx.issues?.push(m);

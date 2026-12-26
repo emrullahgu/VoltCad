@@ -2,7 +2,7 @@
 // Proje verisinden okur (ext.earthing yöntem seçimi, ext.earthgrid IEEE 80 ağı, ext.lightning.risk YILDIRIMRISK girdileri, ext.lightning.cls);
 // proje değişmez. Paket src/ext/earthlp.js tarafından kaydedilir (registerEarthLpPack). Belge: docs/features/earthlp.md
 import { findingId, registerPack, getPack } from '../rules.js';
-import { ieee80 } from '../earthgrid.js';
+import { ieee80, gridNoteStale } from '../earthgrid.js';
 import { withEarthMethod, verifyFinding } from '../earthing/method.js';
 import { protectionSelection, fmtE } from '../lightning/risk.js';
 import { t, numLocale } from '../i18n.js';
@@ -10,6 +10,10 @@ import { t, numLocale } from '../i18n.js';
 export const EARTHLP_CODES = {
   'TOPRAK.VERI': { severity: 'warning', title: t('UTp(tf) eğrisi kullanıcı tarafından doğrulanmadı ya da tanımsız'), clause: t('EN 50522:2010 Ek B / TR Topraklamalar Yönetmeliği UTp(tf) eğrisi'), fix: t('TOPRAKYONTEM: eğri noktalarını lisanslı standart / Resmî Gazete metniyle karşılaştırıp "doğruladım" işaretleyin ya da elle UTp girin') },
   'TOPRAK.UTP': { severity: 'error', title: t('Dokunma (ağ) gerilimi izin verilen UTp değerini aşıyor'), clause: t('EN 50522:2010 6.2 (UE ≤ UTp ya da UT ≤ UTp) / TR Topraklamalar Yönetmeliği'), fix: t('Ağ aralığını küçültün, çubuk ekleyin, yüzey tabakası kullanın ya da arıza süresini kısaltın (TOPRAKAG)') },
+  'TOPRAK.DOKUNMA': { severity: 'error', title: t('Ağ (dokunma) gerilimi Em izin verilen değeri aşıyor'), clause: t('IEEE 80 (ağ gerilimi Em ≤ izin verilen dokunma gerilimi)'), fix: t('Ağ aralığını küçültün, çubuk ekleyin, yüzey tabakası kullanın ya da arıza süresini kısaltın (TOPRAKAG)') },
+  'TOPRAK.ADIM': { severity: 'error', title: t('Adım gerilimi Es izin verilen değeri aşıyor'), clause: t('IEEE 80 (adım gerilimi Es ≤ izin verilen adım gerilimi)'), fix: t('Ağ aralığını küçültün, çubuk ekleyin, yüzey tabakası kullanın ya da arıza süresini kısaltın (TOPRAKAG)') },
+  'TOPRAK.GIRDI': { severity: 'unchecked', title: t('Topraklama ağı hesabı denetlenemedi'), clause: '', fix: t('Hesap sekmesinde IEEE 80 topraklama ağı girdilerini tamamlayın') },
+  'TOPRAK.NOT': { severity: 'warning', title: t('Çizimdeki topraklama ağı notu hesap sonucuna uymuyor'), clause: '', fix: t('Eski ağı ve notunu silip TOPRAKAG ile yeniden çizin') },
   'LPR.RISK': { severity: 'error', title: t('Yıldırım riski R1 kabul edilebilir sınırın üstünde'), clause: t('IEC 62305-2:2010 Madde 5–6 (R1 ≤ RT, RT = 10⁻⁵/yıl)'), fix: t('YILDIRIMRISK önerisindeki YKS sınıfını ve eş potansiyel bağlama SPD\'sini uygulayın') },
   'LPR.CLASS': { severity: 'warning', title: t('Seçilen YKS sınıfı risk analizinin gerektirdiğinden zayıf'), clause: t('IEC 62305-2:2010 (önlem seçimi) / IEC 62305-3 Tablo 2'), fix: t('YK penceresinde LPS sınıfını risk analizindeki sınıfa yükseltin (YILDIRIMRISK → Sınıfı uygula)') },
   'LPR.INPUT': { severity: 'unchecked', title: t('Yıldırım risk analizi yapılamadı'), clause: '', fix: t('YILDIRIMRISK penceresinde eksik girdileri tamamlayın') },
@@ -21,12 +25,22 @@ const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—'
 const clone = (o) => { try { return structuredClone(o); } catch { return JSON.parse(JSON.stringify(o)); } };
 
 /** Ham bulgular (proje) */
-export function earthLpFindings(project) {
+export function earthLpFindings(project, doc = null) {
   const out = [];
   const eg = project?.ext?.earthgrid;
   if (eg && typeof eg === 'object') {
     let r;
     try { r = ieee80(withEarthMethod(clone(eg), project)); } catch { r = null; }
+    // rapora eklenen (çizilen) ağ: raporun sonuç listesiyle aynı yargılar
+    if (eg.report) {
+      if (!r?.ok) out.push({ code: 'TOPRAK.GIRDI', severity: 'unchecked', key: 'earthgrid|input', message: t('Topraklama ağı (IEEE 80): girdiler eksik/hatalı') + (r?.errors?.length ? ` (${r.errors.join('; ')})` : '') });
+      else {
+        if (!r.checks.touch) out.push({ code: 'TOPRAK.DOKUNMA', severity: 'error', key: 'earthgrid|touch', message: t('Topraklama ağı (IEEE 80): Em = {v} V > Edokunma,{w} = {v2} V', { v: fmt(r.Em), w: r.weight, v2: fmt(r.Etouch) }) });
+        if (!r.checks.step) out.push({ code: 'TOPRAK.ADIM', severity: 'error', key: 'earthgrid|step', message: t('Topraklama ağı (IEEE 80): Es = {v} V > Eadım,{w} = {v2} V', { v: fmt(r.Es), w: r.weight, v2: fmt(r.Estep) }) });
+        if (r.undetermined) out.push({ code: 'TOPRAK.GIRDI', severity: 'unchecked', key: 'earthgrid|range', message: t('Topraklama ağı (IEEE 80): girdiler denklemlerin geçerlilik aralığı dışında — sonuç güvenlik kanıtı sayılmaz') });
+        if (gridNoteStale(doc, r).length) out.push({ code: 'TOPRAK.NOT', severity: 'warning', key: 'earthgrid|note', message: t('Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)', { Rg: fmt(r.Rg, 2), Em: fmt(r.Em, 2) }) });
+      }
+    }
     if (r?.ok) {
       const v = verifyFinding(r.utp, t('Topraklama ağı'));
       if (v) out.push(v);
@@ -59,13 +73,13 @@ export function earthLpFindings(project) {
 
 function ctxFindings(ctx) {
   if (ctx._elpF) return ctx._elpF;
-  ctx._elpF = earthLpFindings(ctx?.project).map((x) => ({ ...x, clause: x.clause || EARTHLP_CODES[x.code]?.clause || '', id: findingId(x.code, {}, x.key), refs: { uids: [], panel: null, circuit: null, ents: [] } }));
+  ctx._elpF = earthLpFindings(ctx?.project, ctx?.doc).map((x) => ({ ...x, clause: x.clause || EARTHLP_CODES[x.code]?.clause || '', id: findingId(x.code, {}, x.key), refs: { uids: [], panel: null, circuit: null, ents: [] } }));
   return ctx._elpF;
 }
 
 export const EARTHLP_PACK = {
   id: 'earthlp', name: t('Topraklama yöntemi ve yıldırım riski'), version: '1', source: 'lps',
-  desc: t('TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)'),
+  desc: t('TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)'),
   rules: Object.entries(EARTHLP_CODES).map(([code, x]) => ({
     code, scope: 'project', severity: x.severity, clause: x.clause, fix: x.fix, title: x.title,
     check: (t, ctx) => ctxFindings(ctx).filter((f) => f.code === code),

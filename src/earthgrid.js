@@ -377,6 +377,24 @@ export function entityRectFrame(e, ref) {
   return rectFrame(vs.map((q) => ({ x: fl * q.x, y: q.y, bulge: q.bulge || 0 })), ref);
 }
 
+/** Çizimdeki notun sonuç satırı */
+const gridNoteLine = (r, fmt = (v) => fmtNOut(v, 2)) => `IEEE 80: Rg = ${fmt(r.Rg)} Ω, GPR = ${fmt(r.GPR)} V, Em = ${fmt(r.Em)} V ${r.checks.touch ? '≤' : '>'} Ed,${r.weight} = ${fmt(r.Etouch)} V, Es = ${fmt(r.Es)} V ${r.checks.step ? '≤' : '>'} Ea,${r.weight} = ${fmt(r.Estep)} V`;
+/**
+ * Sonuç satırı şimdiki hesaba uymayan ağ notlarının nesne kimlikleri. Yalnız rakamlar karşılaştırılır (dil ve ayırıcı değişse de geçerli). Projede tek
+ * ağ hesabı tutulur: güncel bir not varsa öbürleri başka ağın notu sayılır, bildirilmez.
+ */
+export function gridNoteStale(doc, r) {
+  if (!r?.ok || !doc?.order) return [];
+  const digits = (s) => s.slice(s.indexOf('IEEE 80: Rg')).replace(/\D/g, ''), now = digits(gridNoteLine(r)), old = [];
+  for (const id of doc.order) {
+    const e = doc.items.get(id)?.e;
+    if (e?.type !== 'MTEXT' || typeof e.text !== 'string' || !e.text.includes('IEEE 80: Rg')) continue;
+    if (digits(e.text) === now) return [];
+    old.push(id);
+  }
+  return old;
+}
+
 /**
  * Ağ iletkenleri (LINE), çubuklar (INSERT, VC_TOPRAKLAMA_ELEKTROT) ve isteğe bağlı sonuç notu (MTEXT).
  * frame: rectFrame (çizim birimi); r: ieee80 sonucu (m); toM: çizim birimi → m.
@@ -398,7 +416,7 @@ export function gridEntities(frame, r, { toM = 1, layer = LAYER, noteLayer = NOT
     const lines2 = [
       tOut('TOPRAKLAMA AĞI {lx} × {ly} m — {nx}+{ny} iletken (Dx {dx} m, Dy {dy} m), LC = {lc} m, h = {h} m', { lx: fmt(g.Lx), ly: fmt(g.Ly), nx: g.nX, ny: g.nY, dx: fmt(g.Dx), dy: fmt(g.Dy), lc: fmt(g.LC), h: fmt(r.h) }),
       r.nR ? tnOut('{n} çubuk × {lr} m ({place})', r.nR, { lr: fmt(r.Lr), place: r.rodsPerimeter ? tOut('köşe/çevre') : tOut('iç bölge') }) : tOut('Çubuk yok'),
-      `IEEE 80: Rg = ${fmt(r.Rg)} Ω, GPR = ${fmt(r.GPR)} V, Em = ${fmt(r.Em)} V ${r.checks.touch ? '≤' : '>'} Ed,${r.weight} = ${fmt(r.Etouch)} V, Es = ${fmt(r.Es)} V ${r.checks.step ? '≤' : '>'} Ea,${r.weight} = ${fmt(r.Estep)} V`,
+      gridNoteLine(r, fmt),
     ];
     ents.push({ type: 'MTEXT', layer: noteLayer, colorIndex: 256, insertionPoint: W([0, -th * 2]), textHeight: th / toM, rectWidth: 0, attachmentPoint: 1, rotation: frame.angle, lineSpacing: 1, text: lines2.join('\\P') });
   }

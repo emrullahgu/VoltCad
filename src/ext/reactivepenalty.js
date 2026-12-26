@@ -5,7 +5,7 @@
 // Fatura verisi ve tablo projeye yazılır (project.ext.reactive): REAKTIFCEZA inceleme modunda yasaktır. Hiçbir veri cihazdan çıkmaz.
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerPackPart, getHost, extData } from '../ext-api.js';
 import {
-  analyzeReactive, buildReactivePdf, reactiveCsv, normalizeTable, parseTable, tableText, normalizeInvoice, parseInvoiceText,
+  analyzeReactive, reactiveVerdict, buildReactivePdf, reactiveCsv, normalizeTable, parseTable, tableText, normalizeInvoice, parseInvoiceText,
   limitsOf, DEFAULT_TABLE, SIZING_DEFAULTS, BILLING, BILLING_LABEL, ADVICE_TEXT,
 } from '../reactivepenalty.js';
 import { openCompensation } from '../ui/calc-panel.js';
@@ -156,16 +156,16 @@ function openDialog() {
     function upd() {
       const A = analyzeReactive({ rows: st.rows, table: st.table, group: st.group, sizing: st.sizing });
       last = A;
-      const T = A.totals;
+      const T = A.totals, verdict = reactiveVerdict(A), okc = (r, lim) => (r == null ? '' : r <= lim ? 'ok' : 'bad');
       const out = [];
       if (T.n) {
-        out.push(h('div', {}, h('b', {}, T.exInd || T.exCap ? t('{n} dönemde sınır aşıldı — tahmini reaktif bedel {sum} (yıllık ≈ {annual})', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) }) : t('Sınır aşılmadı'))));
-        if (!T.penaltyComplete) out.push(h('div', { class: 'bad' }, t('{n} dönemde birim fiyat yok: tutar eksik', { n: T.missingPricePeriods })));
-        out.push(h('div', {}, t('Ortalama oran: endüktif '), h('span', { class: T.ri <= A.limits.ind ? 'ok' : 'bad' }, `%${nf(T.ri)}`), ' · ' + t('kapasitif') + ' ', h('span', { class: T.rc <= A.limits.cap ? 'ok' : 'bad' }, `%${nf(T.rc)}`)));
+        out.push(h('div', {}, h('b', {}, verdict === 'over' ? t('{n} dönemde sınır aşıldı — tahmini reaktif bedel {sum} (yıllık ≈ {annual})', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) }) : verdict === 'ok' ? t('Sınır aşılmadı') : t('Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.', { n: T.missingReadings }))));
+        if (T.missingPricePeriods) out.push(h('div', { class: 'bad' }, t('{n} dönemde birim fiyat yok: tutar eksik', { n: T.missingPricePeriods })));
+        out.push(h('div', {}, t('Ortalama oran: endüktif '), h('span', { class: okc(T.ri, A.limits.ind) }, T.ri == null ? '—' : `%${nf(T.ri)}`), ' · ' + t('kapasitif') + ' ', h('span', { class: okc(T.rc, A.limits.cap) }, T.rc == null ? '—' : `%${nf(T.rc)}`)));
         out.push(h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Dönem'), t('End. %'), t('Kap. %'), t('Bedellenen kVArh'), t('Bedel')].map((x) => h('th', {}, x)))),
           h('tbody', {}, ...A.periods.map((p) => h('tr', {}, h('td', {}, p.period),
-            h('td', { class: 'n ' + (p.exInd ? 'bad' : 'ok') }, p.valid ? nf(p.ri) : '—'), h('td', { class: 'n ' + (p.exCap ? 'bad' : 'ok') }, p.valid ? nf(p.rc) : '—'),
-            h('td', { class: 'n' }, nf(p.billInd + p.billCap, 0)), h('td', { class: 'n' }, p.valid ? (p.cost == null ? '?' : money(p.cost)) : '—'))))));
+            h('td', { class: 'n ' + (p.exInd ? 'bad' : p.ri == null ? '' : 'ok') }, p.valid ? nf(p.ri) : '—'), h('td', { class: 'n ' + (p.exCap ? 'bad' : p.rc == null ? '' : 'ok') }, p.valid ? nf(p.rc) : '—'),
+            h('td', { class: 'n' }, nf(p.billInd + p.billCap, 0)), h('td', { class: 'n' }, p.valid ? (p.cost == null || (p.missingReading && !p.cost) ? '?' : money(p.cost)) : '—'))))));
       }
       out.push(h('ul', { style: 'margin:4px 0 4px 18px;padding:0' }, ...A.advice.map((k) => h('li', {}, t(ADVICE_TEXT[k])))));
       if (A.ind) {

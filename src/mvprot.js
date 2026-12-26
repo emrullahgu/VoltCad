@@ -205,8 +205,9 @@ const hi = (pts) => pts[pts.length - 1][0];
 export function deviceTime(dev, Iph, Ie, role) {
   if (dev.kind === 'relay') {
     const { stages, errors } = relayStages(dev);
-    if (errors.length && !stages.length) return { t: null, reason: errors[0] };
-    return relayTime(dev, Iph, Ie, stages);
+    if (!stages.length) return { t: null, reason: errors[0] || L(N_('{dev}: etkin kademe yok'), { dev: dev.name }) };
+    // eksik kademe açmayı yalnız hızlandırabilir: bulunan süre üst sınırdır (miss: yargı kesin değil)
+    return errors.length ? { ...relayTime(dev, Iph, Ie, stages), miss: errors[0] } : relayTime(dev, Iph, Ie, stages);
   }
   if (dev.kind === 'fuse') {
     const c = pointsCurves(dev);
@@ -313,21 +314,24 @@ export function coordinatePair(pair, pin, cti) {
     const td = deviceTime(pair.down, c.I, dIe, 'down');
     r.tdown = td.t; r.downStage = td.stage;
     // nokta tablosunda yalnız öteki uç eğrisi varsa süre farkı iyimserdir (üstte toplam açma, altta en küçük erime)
-    if (pair.down.kind === 'fuse' && td.t != null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
+    if (pair.down.kind === 'fuse' && td.t != null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(r.iyimser = L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
     if (td.out) r.warn.push(L(N_('alt cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: td.stage, m: fmtL(td.M, 2) }));
     const seen = seenByUp(c.F, c.I, pair.down.U, pair.up.U, pair.conn);
     if (!seen) { r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
     r.Iup = seen.Iph; r.IupE = seen.Ie;
     if (td.t == null) { r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason }); continue; }
-    if (td.t === Infinity) { r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
+    if (td.t === Infinity) { if (td.miss) r.reason = L(N_('alt cihaz: {reason}'), { reason: td.miss }); else { r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); r.noTrip = true; } continue; }
     const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up');
     r.tup = tu.t; r.upStage = tu.stage;
-    if (pair.up.kind === 'fuse' && tu.t != null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
+    if (pair.up.kind === 'fuse' && tu.t != null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(r.iyimser = L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
     if (tu.out) r.warn.push(L(N_('üst cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: tu.stage, m: fmtL(tu.M, 2) }));
     if (tu.t == null) { r.reason = L(N_('üst cihaz: {reason}'), { reason: tu.reason }); continue; }
     r.dt = tu.t - td.t;
     r.status = tu.t === Infinity || r.dt >= cti - 1e-9 ? 'ok' : 'bad';
     if (tu.t === Infinity) r.reason = L(N_('üst cihaz bu akımda açmıyor'));
+    if (r.status === 'ok' && tu.miss) { r.status = 'na'; r.reason = L(N_('üst cihaz: {reason}'), { reason: tu.miss }); }
+    if (r.status === 'ok' && r.iyimser) { r.status = 'na'; r.reason = r.iyimser; }
+    if (r.status === 'bad' && td.miss) { r.status = 'na'; r.reason = L(N_('alt cihaz: {reason}'), { reason: td.miss }); }
   }
   const ev = cases.filter((c) => c.status !== 'na');
   return { cases, ok: ev.length ? ev.every((c) => c.status === 'ok') : null };
@@ -414,6 +418,10 @@ export function trafoChecks(tr, devices) {
     const r = deviceTime(prot, I, 0, role);
     const c = { key, label, I, t, tdev: r.t, stage: r.stage, status: 'na', reason: r.reason || '' };
     if (r.t != null) c.status = cmp(r.t) ? 'ok' : 'bad';
+    if (c.status === 'ok' && prot.kind === 'fuse' && !(parsePoints(role === 'up' ? prot.ptsMin : prot.ptsMax).pts.length >= 2)) {
+      c.status = 'na'; c.reason = role === 'up' ? L(N_('en erken (küçük erime) eğrisi girilmedi')) : L(N_('toplam açma eğrisi girilmedi'));
+    }
+    if (r.miss && c.status === (role === 'up' ? 'ok' : 'bad')) { c.status = 'na'; c.reason = r.miss; }
     out.checks.push(c);
   };
   if (calc.inrush) chk('inrush', L(N_('Mıknatıslanma ani akımı (açmamalı)')), calc.inrush.I, calc.inrush.t, 'up', (t) => t > calc.inrush.t);

@@ -74,6 +74,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Pano ana şalteri ve pano girişi KAK'ı.
 - **Pano**: her pano için bir "Dağıtım panosu". Plandaki tali / ana pano sembolü, `PANO` adı cetveldeki bir panoysa ayrıca sayılmaz; adet notta yazılır. Aynı adı taşıyan ikinci sembol sembol satırında görünür.
 - **Eksik ya da eski veri**: boyu girilmemiş devre ve beslemeler, kablo adı kesitiyle uyuşmayan hatlar ve çizimden aktarılmamış değişiklikler METRAJ ile maliyet çıktılarının notunda "DİKKAT" ile listelenir.
+- **Kaynak cihazları**: trafo, jeneratör, KGK ve OG donanımı cetvelden sayılmaz; tanımlı olanlar adı ve gücüyle notta yazılır, listeye elle eklenir.
 - **Semboller / bloklar**:
   - Sayım `src/count.js` `collectInstances` ile yapılır (Dalga 1 COUNT modeli).
   - MINSERT `sütun × satır` sayılır.

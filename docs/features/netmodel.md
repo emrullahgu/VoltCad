@@ -182,6 +182,7 @@ envelope(runModes(M), (T) => T.kWOn, 'max');       // {value, mode}
 Bulgu şeması araştırma belgesi §4.3 ile uyumludur: `{code, severity: 'error'|'warn'|'info'|'unchecked', ids, mode?, text, source: 'net'}`. Bu bulgular **Denetim** görünümünde ve CSV'de verilir; kural motoruna (Mesajlar paleti) aktarılmaz.
 
 ## Varsayımlar ve sınırlar
+- S"kQ min, S"kQ max değerinden büyük kalırsa (ör. yalnız max güncellenmişse) max kullanılır ve uyarı verilir (`skqOrder`). OG trafoların S"kQ max değerleri farklıysa bilgi notu çıkar (`skqDiffer`).
 - Model yalnız **topolojiktir**: yük akışı (2c-5), kısa devre (2c-6) ve koruma / Ig denetimi (2c-8) bu birimde yapılmaz. Topraklama arıza koruması (G) ayarının CEP konumuna göre denetimi 2c-8'e bırakıldı.
 - Tek CEP desteklenir. Birbirinden bağımsız iki çok kaynaklı grup varsa ikincisi `cepOutside` bulgusu verir.
 - Besleme ağacı en yakın kaynaktan genişlik öncelikli aramayla kurulur. Paralel ya da gözlü adalarda bu ağaç gerçek akış yönünü göstermez. Yönlü kuplaj ve geri besleme denetimi de bu yaklaşımla yapılır.

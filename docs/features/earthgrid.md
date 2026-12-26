@@ -8,6 +8,7 @@
 - Ağın x yönü (Lx, nX) dikdörtgenin dünya +X eksenine — UCS etkinse UCS +X eksenine — en yakın kenarıdır; iki köşe UCS'ye göre alınır. Ölçüler çizim biriminden (mm, cm, m, inç, ft, km; birimsizse mm kabul) metreye çevrilir.
 - Pafta sekmesinde ve açık çizim yokken çalışmaz (uyarı verir).
 - Elektrik hesap raporu: "Rapora ekle" işaretliyse (TOPRAKAG çizince otomatik) "3A. Ek hesaplar" altına girdiler, bağıntı tablosu ve kontrol sonucu yazılır; uygunsuzluk "4. Sonuç" listesine eklenir. Durum projeyle (.vcad) saklanır.
+- Girdiler sonradan değişirse çizimdeki sonuç notu eskir: Hesap sekmesi, MESAJLAR (`TOPRAK.NOT`) ve rapor bunu bildirir; ağı TOPRAKAG ile yeniden çizin. Topraklama yöntemi seçili ama UTp yoksa rapor "kontrol edilemedi" yazar.
 
 **Bağıntılar** (IEEE Std 80-2013; numara yalnız kesin bilinenlerde verilmiştir)
 - Cs = 1 − 0,09·(1 − ρ/ρs)/(2hs + 0,09) — Denk. (27)
