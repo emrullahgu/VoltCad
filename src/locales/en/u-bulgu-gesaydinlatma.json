@@ -1,0 +1,35 @@
+{
+  "{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM": {
+    "one": "{n} emergency luminaire left out of the general lighting calculation (off in normal operation) — use ACILDENETIM for emergency levels",
+    "other": "{n} emergency luminaires left out of the general lighting calculation (off in normal operation) — use ACILDENETIM for emergency levels"
+  },
+  "oda yüksekliği ya da çalışma düzlemi değişti": "room height or working plane changed",
+  "Em {a} lx → şimdi {b} lx": "Em {a} lx → now {b} lx",
+  "oda sınırı ya da yüksekliği değişti": "room boundary or height changed",
+  "gereksinim değişti": "requirement changed",
+  "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: room boundary changed, surface is still on the old boundary — delete it and create it again with ODAYUZEY",
+  "FOTOMETRİ ile yeniden hesaplayın": "Recalculate with FOTOMETRİ",
+  "armatür gücü {a} W → şimdi {b} W": "luminaire power {a} W → now {b} W",
+  "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "zone power {a} W does not match the luminaires in the drawing (now {b} W) — generate the zones again in the LENI window",
+  "Aydınlatma sonuçlarının güncelliği": "Up-to-dateness of lighting results",
+  "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "Lighting results and summary texts on the plan that were not recalculated after a luminaire, type, room or maintenance factor change",
+  "Bayat aydınlatma sonucu": "Outdated lighting result",
+  "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: OUTDATED, {why}; the text in the drawing and the stored result are old",
+  "{cmd} ile yeniden hesaplayın": "Recalculate with {cmd}",
+  "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "Existing layout of this boundary updated: {name}{kept} — \"Place in drawing\" replaces the previous modules",
+  " ({n} önceki engel / yol korundu)": {
+    "one": " ({n} previous obstacle / path kept)",
+    "other": " ({n} previous obstacles / paths kept)"
+  },
+  "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "The layout in the drawing has {have} modules, the STRING design has {need}; the annual yield uses the module count of the design — correct the design or the layout",
+  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}String cable entered as {L} m, the longest string end in the drawn layout is {lay} m — voltage drop was calculated with the short length",
+  "String kablosu boyu yerleşimdekinden kısa girilmiş": "String cable entered shorter than in the layout",
+  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Enter the string cable length in the GESDC window according to the longest string end in the layout",
+  "string düzeni": "string arrangement",
+  "yerleşim ayarları": "layout settings",
+  "evirici / toplama noktası": "inverter / collection point",
+  "kablo ve taşıyıcı ayarları": "cable and mounting structure settings",
+  "{name}: yerleştirmeden sonra değişti ({list}). Çizim, metraj ve rapor eski yerleşimi gösterir — GESYERLES ile yeniden yerleştirin": "{name}: changed after placement ({list}). The drawing, the quantities and the report show the old layout — re-place with GESYERLES",
+  "GÜNCEL DEĞİL: {note}": "NOT UP TO DATE: {note}",
+  "çatı sınırı ya da engel": "roof boundary or obstacle"
+}

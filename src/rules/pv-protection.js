@@ -11,6 +11,7 @@ export const PVE_CODES = {
   'PVE.INPUT': { severity: 'unchecked', title: t('FV elektrik tasarımında eksik veri'), clause: PROT_REFS.ocpr, fix: t('STRING tasarımını (modül, evirici, düzen) tamamlayın') },
   'PVE.STR.IZ': { severity: 'error', title: t('String kablosu akım taşıma yetersiz'), clause: CABLE_REFS.iz, fix: t('String kablo kesitini büyütün ya da string koruması (gPV) öngörün') },
   'PVE.STR.VD': { severity: 'warning', title: t('String kablosu gerilim düşümü sınırı aşıldı'), clause: CABLE_REFS.vd, fix: t('Kesiti büyütün ya da kablo boyunu kısaltın') },
+  'PVE.STR.LEN': { severity: 'warning', title: t('String kablosu boyu yerleşimdekinden kısa girilmiş'), clause: CABLE_REFS.vd, fix: t('GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin') },
   'PVE.MAIN.IZ': { severity: 'error', title: t('Ana DC kablosu akım taşıma yetersiz'), clause: CABLE_REFS.iz, fix: t('Ana DC kablo kesitini büyütün ya da alt dizi koruması öngörün') },
   'PVE.MAIN.VD': { severity: 'warning', title: t('Ana DC kablosu gerilim düşümü sınırı aşıldı'), clause: CABLE_REFS.vd, fix: t('Kesiti büyütün ya da birleştirici kutuyu eviriciye yaklaştırın') },
   'PVE.VD.TOTAL': { severity: 'warning', title: t('DC toplam gerilim düşümü sınırı aşıldı'), clause: CABLE_REFS.vd, fix: t('String / ana kablo kesitlerini büyütün') },
@@ -57,7 +58,7 @@ export function projectElecItems(project) {
 export function elecFindings(design, cfg, project = null) {
   const name = design?.name || design?.id || t('FV tasarımı');
   let r;
-  try { r = analyzePvElec(clone(design), clone(cfg || {}), { sit: lpsFromProject(project, cfg?.spd || {}) }); }
+  try { r = analyzePvElec(clone(design), clone(cfg || {}), { sit: lpsFromProject(project, cfg?.spd || {}), project }); }
   catch (err) { return [{ code: 'PVE.INPUT', severity: 'unchecked', message: t('{name}: hesaplanamadı — {v1}', { name, v1: err?.message || err }), key: `${design?.id}|calc` }]; }
   if (r.errors?.length) return [{ code: 'PVE.INPUT', severity: 'unchecked', message: `${name}: ${r.errors.join('; ')}`, key: `${design?.id}|input`, data: { design: design?.id } }];
   const out = [];

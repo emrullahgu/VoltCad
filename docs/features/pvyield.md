@@ -79,6 +79,8 @@ Yük CSV'sinde binlik ayraçlı değerler (`1.234,5`, `1,234.5`) okunur; eğik �
 ## Veri modeli ve kalıcılık
 `extData('pvyield')` → `.vcad` (pano projesi): `{v:1, source:'design'|'simple', designId, simple:{Pdc_kWp, Pac_kW, gammaPmp_pct, etaNom_pct}, weatherId, planeFrom:'weather'|'layout'|'manual', layoutId, plane, temp, dc, diode:{Rs, Rsh, gamma, Ns, src}|null, inv:{model, etaNom, Pthresh_W, nightLoss_W}, losses:{…, dcFromElec, acFromElec, shadingOn, shadingFromLayout, shading, transformerOn, transformer}, self:{load (packLoad: Wh tamsayı + t0/adım), exportLimit_kW, sampleShape, sampleAnnual_kWh}, lastSummary}`. Saatlik sonuç saklanmaz (her açılışta yeniden hesaplanır); `lastSummary` rapor bölümü ve diğer birimler içindir. DXF'e bir şey yazılmaz (çizim nesnesi üretmez).
 
+**Güncellik:** Sonuçla birlikte girdilerin izi (`fp`) saklanır. Tasarım, yerleşim, iklim, kayıp ya da yük değişirse pencere ve elektrik raporu sonucu BAYAT yazar, PDF / XLSX / CSV yeniden hesaplanana kadar yazılmaz. Çizimdeki yerleşimin modül sayısı STRING tasarımınınkinden farklıysa uyarı verilir (verim tasarımın sayısıyla hesaplanır).
+
 **ext-api (`// ---- d3b/pvyield ----`):** `registerPvYieldProvider((ctx) => Y | null)` ve `pvYieldResult(ctx?)` — `Y = {annual, monthly, waterfall, sizes, models, self, at, weather, system}`; `ctx.run = true` yeniden hesap ister. Ekonomi / rapor birimleri yıllık üretimi buradan alır.
 
 ## Rapor

@@ -13,7 +13,10 @@ import { DEFAULT_RULES_JSON } from '../light/calcsurf.js';
 import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
 import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
-import { docState as emState, analyze as emAnalyze, currentLast as emLast } from './emergency.js';
+import { currentLast as emLast } from './emergency.js';
+import { staleLabels } from './lightauto.js';
+import { checkedRecords } from './outdoor.js';
+import { registerPack, getPack } from '../rules.js';
 import { currentRuns as photRuns } from './photometry.js';
 import { currentRuns as ugrRuns } from './ugr.js';
 import { t, tn, tnOut, tOut, tc } from '../i18n.js';
@@ -73,11 +76,6 @@ function drawingLums(doc) {
 function emergencyData(doc) {
   let last = null;
   try { last = emLast(doc); } catch { last = null; }
-  if (!last) {
-    let tagged = false;
-    for (const it of doc?.items?.values?.() || []) if (it?.e?._acil) { tagged = true; break; }
-    if (tagged) { try { last = emAnalyze(doc); } catch { last = null; } }
-  }
   if (!last?.results) return null;
   const lines = [];
   for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.ok ?? null }); }
@@ -224,6 +222,33 @@ registerReportSource('armatur_tipleri', {
   fields: [['id', t('Kod')], ['name', t('Armatür')], ['file', t('Dosya')], ['count', t('Adet')], ['lampFlux', t('Φ lamba lm')], ['lumFlux', t('Φ armatür lm')], ['watt', 'P W'], ['efficacy', 'η lm/W'], ['cct', 'CCT'], ['ra', 'Ra']].map(([key, label]) => ({ key, label })),
   rows: () => currentModel().types.map(({ _T, warnings, ...rest }) => rest),
 });
+
+// ---------------------------------------------------------------- bayat sonuçlar (MESAJLAR)
+// Çizime yazılan yazılar (YUZEYHESAP, FOTOMETRİ, UGRNOKTA, DISALAN, ARMYERLES özeti) hesabın yapıldığı ana aittir; armatür, oda ya da
+// tip sonradan değişirse listelenir. Denetim her modülün kendi dosyasındadır.
+
+/** Bayat sonuçlar: [{cmd, name, why, uid?}] */
+export function staleLight(doc = getHost()?.modelDoc || getHost()?.doc, ext = getHost()?.project?.()?.ext || {}) {
+  const out = [];
+  if (!doc?.items) return out;
+  for (const r of LC.currentResults(doc, t)) if (r.stale && !r.parent) out.push({ cmd: 'YUZEYHESAP', name: r.name, why: r.stale, uid: r.uid });
+  for (const [cmd, runs] of [['FOTOMETRI', ext.photometry?.runs?.length ? photRuns(ext.photometry, t) : []], ['UGRNOKTA', ext.ugr?.runs?.length ? ugrRuns(ext.ugr, t) : []]]) for (const r of runs) if (r.stale) out.push({ cmd, name: r.name, why: r.stale });
+  for (const [cmd, runs] of [['DISALAN', ext.outdoor?.runs], ['ISIKKIRLILIGI', ext.outdoor?.obtr]]) for (const r of checkedRecords(runs, doc, t)) if (r.stale) out.push({ cmd, name: r.name, why: r.stale, uid: r.src?.uid });
+  for (const x of staleLabels(doc)) out.push({ cmd: 'ARMYERLES', ...x });
+  return out;
+}
+const PACK = {
+  id: 'aydinlatma-guncel', name: t('Aydınlatma sonuçlarının güncelliği'), version: '1', source: 'lightreport',
+  desc: t('Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları'),
+  rules: [{
+    code: 'AYDG.BAYAT', scope: 'project', severity: 'warning', title: t('Bayat aydınlatma sonucu'),
+    check: (_, ctx) => (ctx?.doc ? staleLight(ctx.doc, ctx.project?.ext || {}).map((x) => ({
+      severity: 'warning', key: `${x.cmd}|${x.uid || x.name}`, refs: { uids: x.uid ? [x.uid] : [] },
+      message: t('{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski', x), fix: t('{cmd} ile yeniden hesaplayın', { cmd: x.cmd }),
+    })) : []),
+  }],
+};
+try { if (!getPack(PACK.id)) registerPack(PACK); } catch (err) { console.warn('Aydınlatma güncellik paketi', err); }
 
 // test / iç kullanım
 export const _internal = { store, surfaceDefs, drawingLums, emergencyData, vizData, OPT_DEFAULTS };

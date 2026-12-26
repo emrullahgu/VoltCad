@@ -1,0 +1,35 @@
+{
+  "{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM": {
+    "one": "{n} luminaire de sécurité exclu du calcul d’éclairage général (éteint en service normal) — utilisez ACILDENETIM pour les niveaux de sécurité",
+    "other": "{n} luminaires de sécurité exclus du calcul d’éclairage général (éteints en service normal) — utilisez ACILDENETIM pour les niveaux de sécurité"
+  },
+  "oda yüksekliği ya da çalışma düzlemi değişti": "hauteur du local ou plan de travail modifié",
+  "Em {a} lx → şimdi {b} lx": "Em {a} lx → maintenant {b} lx",
+  "oda sınırı ya da yüksekliği değişti": "contour ou hauteur du local modifié",
+  "gereksinim değişti": "exigence modifiée",
+  "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name} : le contour du local a changé, la surface suit encore l’ancien — supprimez-la et recréez-la avec ODAYUZEY",
+  "FOTOMETRİ ile yeniden hesaplayın": "Recalculez avec FOTOMETRİ",
+  "armatür gücü {a} W → şimdi {b} W": "puissance des luminaires {a} W → maintenant {b} W",
+  "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "la puissance de la zone, {a} W, ne correspond pas aux luminaires du dessin (maintenant {b} W) — régénérez les zones dans la fenêtre LENI",
+  "Aydınlatma sonuçlarının güncelliği": "Actualité des résultats d’éclairage",
+  "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "Résultats d’éclairage et textes de synthèse du plan non recalculés après un changement de luminaire, de type, de local ou de facteur de maintenance",
+  "Bayat aydınlatma sonucu": "Résultat d’éclairage obsolète",
+  "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name} : OBSOLÈTE, {why} ; le texte du dessin et le résultat enregistré sont anciens",
+  "{cmd} ile yeniden hesaplayın": "Recalculez avec {cmd}",
+  "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "Implantation existante de ce contour mise à jour : {name}{kept} — « Placer dans le dessin » remplace les modules précédents",
+  " ({n} önceki engel / yol korundu)": {
+    "one": " ({n} obstacle / chemin précédent conservé)",
+    "other": " ({n} obstacles / chemins précédents conservés)"
+  },
+  "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "L’implantation du dessin compte {have} modules, la conception STRING {need} ; le productible annuel est calculé avec les modules de la conception — corrigez la conception ou l’implantation",
+  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}Câble de chaîne saisi à {L} m, l’extrémité de chaîne la plus longue de l’implantation dessinée fait {lay} m — chute de tension calculée avec la longueur courte",
+  "String kablosu boyu yerleşimdekinden kısa girilmiş": "Câble de chaîne saisi plus court que dans l’implantation",
+  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Saisissez dans la fenêtre GESDC la longueur du câble de chaîne selon l’extrémité la plus longue de l’implantation",
+  "string düzeni": "configuration des chaînes",
+  "yerleşim ayarları": "paramètres d’implantation",
+  "evirici / toplama noktası": "point onduleur / de collecte",
+  "kablo ve taşıyıcı ayarları": "paramètres de câbles et de structure",
+  "{name}: yerleştirmeden sonra değişti ({list}). Çizim, metraj ve rapor eski yerleşimi gösterir — GESYERLES ile yeniden yerleştirin": "{name} : modifié après l’implantation ({list}). Le dessin, le métré et le rapport montrent l’ancienne implantation — réimplantez avec GESYERLES",
+  "GÜNCEL DEĞİL: {note}": "PAS À JOUR : {note}",
+  "çatı sınırı ya da engel": "limite du toit ou obstacle"
+}

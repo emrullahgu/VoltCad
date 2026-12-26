@@ -33,6 +33,8 @@ Etiketleme komutları (KACISYOLU, ANTIPANIK, YUKSEKRISK, VURGUNOKTA, ISARETKONTR
 
 Belge ayarları .vcad belge verisinde (`registerNativeHook('emergency')`) saklanır: parametreler, tip başına acil kayıtları ve kullanıcı sınır tablosu.
 
+Raporlar son denetimi değil çizimin şimdiki durumunu yazar: denetim rapor hazırlanırken yeniden çalıştırılır.
+
 Kural motoru canlıysa (`RULELIVE = 1`), çizim değiştikçe `en1838` paketi denetimi kendiliğinden yeniden çalıştırır. Etiketli nesne yoksa paket hiçbir şey yapmaz.
 
 ## Acil armatürler

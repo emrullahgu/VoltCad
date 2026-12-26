@@ -36,7 +36,8 @@ test('acil aydınlatma: armatür silinince ya da yalnız bir komut çalışınca
 // ---- FOTOMETRİ / YUZEYHESAP / DISALAN / UGR kayıtları ----
 import { addFile } from '../src/light/phfile.js';
 import { ldtText, G19, C24 } from './photometry-fixtures.js';
-const [OD, disBolum] = await bolumOf('../src/ext/outdoor.js');
+const OD = await import('../src/ext/outdoor.js'); // lightreport.js de yükler: bölümün sırası sabit değildir, tamamı yazdırılır
+const disBolum = (D, ctx) => { for (const b of registry.reportSections) b(D, ctx); };
 const { currentModel } = await import('../src/ext/lightreport.js');
 const { dugme, bekle } = await import('./_bosdeger.js');
 const { runSource, runFingerprint } = await import('../src/light/runfp.js');

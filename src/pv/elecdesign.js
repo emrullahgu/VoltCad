@@ -138,6 +138,11 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   return { ph, P, Iac, In, S, auto, iz, L, theta, vd, loss, Itot, mainIn, spd, label, notes, bad, gap, U, U0, Pac_W: P > 0 ? P * nInv : null };
 }
 
+/** Tasarıma bağlı, çizime yerleştirilmiş GES yerleşimlerindeki en uzun string ucu [m] (yoksa 0) */
+export function layoutLength(project, designId) {
+  return Math.max(0, ...(project?.ext?.pvlayout?.layouts || []).filter((L) => designId != null && L?.strings?.source === 'design' && L.strings.designId === designId).map((L) => +L.last?.strings?.longest || 0));
+}
+
 /** Sınırı string Voc,maks olan denetimler */
 const VOC_CODES = new Set(['PVE.FUSE.UN', 'PVE.SW.UE', 'PVE.SPD.UCPV']);
 /** Kablo sonucundaki eksik girdiler: akım taşıma iletisinin eki ve gerilim düşümünü engelleyen girdi */
@@ -180,6 +185,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     if (k.ok === false && k.severity === 'error' && k.code !== 'PV.INPUTS' && k.code !== 'PV.REV') add('PVE.STRING', false, 'error', t('STRING denetimi ({code}): {message}', { code: k.code, message: k.message }), k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
     else if (k.ok === null && !(k.code === 'PV.INPUTS' && c.combiner === 'yes')) add('PVE.STRING', null, 'unchecked', t('STRING denetimi ({code}): {message}', { code: k.code, message: k.message }), k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
   }
+  const layL = layoutLength(env.project, design.id);
   let lossUnknown = false; // bir kablo boyu bile bilinmiyorsa toplam kayıp yazılmaz
   let lossW = 0, boxes = 0, fuses = 0, strLen = 0, mainLen = 0;
   for (const m of used) {
@@ -216,6 +222,8 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     g.combinerUsed = c.combiner === 'yes' || (c.combiner === 'auto' && (inputs > 0 ? m.np > inputs : g.fuse.provided && m.np > 2));
     g.layout = combinerLayout({ np: m.np, nSub: g.combinerUsed ? c.nSub : 1, fuse: g.fuse, earthing: c.earthing });
     if (c.combiner === 'none' && inputs > 0 && m.np > inputs) add('PVE.BOX.NEED', false, 'error', t('{tag}{np} string, MPPT başına {inputs} giriş: birleştirici kutu (ya da Y bağlantı) gerekir', { tag, np: m.np, inputs }), PROT_REFS.box, g);
+    // yerleşimden (GESYERLES) bilinen en uzun string ucu girilen boydan büyükse gerilim düşümü olduğundan küçük hesaplanmıştır
+    if (!g.combinerUsed && sc.L > 0 && layL > sc.L + 0.05) add('PVE.STR.LEN', false, 'warning', t('{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı', { tag, L: f(sc.L, 1), lay: f(layL, 1) }), CABLE_REFS.vd, g);
     // ana DC (alt dizi) kablosu
     g.mainCable = null; g.sub = null;
     if (g.combinerUsed) {

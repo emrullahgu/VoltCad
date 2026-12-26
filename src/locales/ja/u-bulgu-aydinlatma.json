@@ -14,7 +14,6 @@
   "Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "旧バージョンで保存された結果です。現在の図面と一致するか確認できません — YUZEYHESAP で再計算してください: {list}",
   "Sahne programı okunamadı: {list} — \"Sahne=saat\" biçiminde, saati 0'dan büyük yazın. Eski program korundu.": "シーンのスケジュールを読み取れません: {list} — \"シーン=時間\" の形式で、時間は 0 より大きい値を入力してください。以前のスケジュールを保持しました。",
   "Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu denetlenemedi — GESYERLES ile yeniden yerleştirin": "旧バージョンで行った配置です。傾斜角、方位角、架台、モジュールは現在の設定から記載しており、配置時と同じか確認できません — GESYERLES で再配置してください",
-  "GÜNCEL DEĞİL: yerleşim ayarı yerleştirmeden sonra değişti; bu bölümdeki değerler çizimdeki yerleştirmeye aittir — GESYERLES ile yeniden yerleştirin": "最新ではありません: 配置後にレイアウト設定が変更されました。この節の値は図面上の配置のものです — GESYERLES で再配置してください",
   "Elle profil boş: değer girin (kaldırmak için “Ufku kaldır”). Yüklü profil korundu.": "手動プロファイルが空です。値を入力してください（削除するには「地平線を削除」）。読み込み済みのプロファイルを保持しました。",
   "Evirici anma verimi girilmedi: %96 kabul edildi": "インバータの定格効率が未入力のため 96% と仮定しました",
   "GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı": "GESDC の AC ケーブル損失が不明です（AC ケーブル長またはインバータ出力が未入力）: 設定に保存されている AC ケーブル損失 {v}% を使用しました",

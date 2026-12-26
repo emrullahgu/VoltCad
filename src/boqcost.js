@@ -17,13 +17,15 @@ export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
 import { fold, unitFactor, unitKey, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum } from './prices.js';
-import { t, tOut, N_ } from './i18n.js';
+import { t, tOut, N_, withOutLang, getLang } from './i18n.js';
+import { registry as EXT } from './ext-api.js';
+import { effectiveBlockName } from './dxf/effname.js';
 import { srcOut, itemOut, pctOut } from './i18nout.js';
 import { round } from './report-round.js';
 export { round };
 
 /** Kategori sırası (METRAJ ile aynı adlar) */
-export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Pano'), N_('Semboller / bloklar'), N_('Kanal / boru'), N_('Ek kalemler')];
+export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Pano'), N_('Semboller / bloklar'), N_('Kanal / boru'), N_('FV yerleşimi'), N_('Yıldırımdan korunma (IEC 62305-3)'), N_('Ek kalemler')];
 /** Panoya bağlanamayan miktarların toplandığı sütun */
 export const UNASSIGNED = N_('(pano dışı)');
 /** Kanal / boru: katman adı (büyük/küçük harf ve Türkçe karakter duyarsız düzenli ifade) → kalem adı */
@@ -82,7 +84,7 @@ function compileRules(rules, issues) {
  * @param {object[]} list pano listesi
  * @param {CadDocument|null} doc
  * @param {object|null} src kaynak (trafo) verisi
- * @param {{nested?:boolean, linear?:boolean, linearRules?:object[], extra?:object[]}} o
+ * @param {{nested?:boolean, linear?:boolean, linearRules?:object[], extra?:object[], project?:object}} o project: çizimin kendi pano projesi (eski sürüm karşılaştırmasında; verilmezse açık proje)
  * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[], notes: string[], notesOut: string[]}} notes: bilgi (şema sembolleri; notesOut: belge dilinde)
  */
 export function costQuantities(list = [], doc = null, src = null, o = {}) {
@@ -128,7 +130,15 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    const { diag, skip } = diagramFilter(doc, list);
+    const { diag, skip: skipDiag } = diagramFilter(doc, list);
+    // eklenti metraj bölümleri (registerBoqSection: FV yerleşimi, yıldırımlık): METRAJ ile aynı kalemler, kaynak dilinde saklanır
+    const own = new Set(), sections = (lang, use) => { for (const fn of EXT.boqSections || []) { try { const r = lang ? withOutLang(lang, () => fn(doc, { project: o.project })) : fn(doc, { project: o.project }); if (r) use(r); } catch (err) { console.warn('Eklenti metraj bölümü', err); } } };
+    sections('tr', (r) => {
+      for (const x of r.rows || []) if (!x.info) add(x.cat || x.grp, x.item, x.unit, x.qty, '');
+      for (const n of r.skipBlocks || []) own.add(n);
+    });
+    sections(getLang(), (r) => notes.push(...(r.notes || []))); sections(null, (r) => notesOut.push(...(r.notes || [])));
+    const skip = (e, box) => (!box && own.has(effectiveBlockName(doc, e.name))) || skipDiag(e, box); // blok içindekini bölüm saymaz: iç içe sayımda kalır
     try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false, skip }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
     for (const x of inst) {
       const d = dyn.get(x.name);

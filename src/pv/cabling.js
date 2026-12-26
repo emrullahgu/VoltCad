@@ -204,7 +204,7 @@ export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat
   if (S.hooks) rows.push({ grp, item: tOut('Çatı kancası / bağlantı elemanı'), qty: S.hooks, unit: pcs });
   if (cabling?.ok) {
     const T = cabling.totals;
-    rows.push({ grp, item: tOut('String sayısı'), qty: T.strings, unit: pcs, note: PATTERN_SRC[cabling.pattern] ? tOut(PATTERN_SRC[cabling.pattern]) : '' });
+    rows.push({ grp, item: tOut('String sayısı'), kind: 'count', qty: T.strings, unit: pcs, note: PATTERN_SRC[cabling.pattern] ? tOut(PATTERN_SRC[cabling.pattern]) : '' });
     rows.push({ grp, item: tOut('FV DC kablo — string ana hat (+)'), qty: r1(T.plus), unit: 'm' });
     rows.push({ grp, item: tOut('FV DC kablo — string ana hat (−)'), qty: r1(T.minus), unit: 'm' });
     if (T.jumper > 0) rows.push({ grp, item: tOut('FV DC kablo — modül arası köprü'), qty: r1(T.jumper), unit: 'm', note: tOut('{n} köprü', { n: T.nJumpers }) });

@@ -14,6 +14,8 @@ import {
 import { symbolInfo } from '../electrical.js';
 import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
+
+import { dropEmergency, droppedNote } from '../light/emergonly.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { sayi } from '../karar.js';
@@ -82,9 +84,9 @@ function runCtx() {
     isLum: (e) => isLumSymbol(e.name) || hasLumSymbol(doc.blocks, e.name) || !!e._illum?.t || !!blockMap[e.name]?.type };
 }
 /** Kayıtlı UGRNOKTA koşuları + stale / unverified */
-export function currentRuns(S = store()) {
+export function currentRuns(S = store(), tr = tOut) {
   let ctx = null;
-  return (S.runs || []).map((r) => checkRun(r, () => (ctx ||= runCtx())));
+  return (S.runs || []).map((r) => checkRun(r, () => (ctx ||= runCtx()), tr));
 }
 
 // ---------- UGRNOKTA ----------
@@ -92,7 +94,8 @@ registerCommand(['UGRNOKTA', 'UGRPOINT', 'UGRN'], 'ugrpoint');
 registerAction('ugrpoint', (ed, app) => {
   if (app.inLayout) { app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true); return; }
   const items = [...ed.sel].map((id) => [id, ed.doc.items.get(id)?.e]).filter(([, e]) => e);
-  const ids = items.filter(([, e]) => lumKind(e, ed.doc.blocks)).map(([id]) => id);
+  const { ids, dropped } = dropEmergency(items.filter(([, e]) => lumKind(e, ed.doc.blocks)).map(([id]) => id), ed.doc);
+  if (dropped) app.message(droppedNote(dropped));
   if (!ids.length) { app.message(t('Seçimde armatür yok — aydınlatma sembollerini/bloklarını (isteğe bağlı olarak odayı veren kapalı polyline ile) seçip UGRNOKTA yazın'), true); return; }
   const [ring, ringUid] = items.filter(([, e]) => isClosedPoly(e)).map(([, e]) => [ringOf(e), ensureUid(e)]).sort((a, b) => ringArea(b[0]) - ringArea(a[0]))[0] || [null, null];
   pending = { ids, ring, ringUid, eyes: [] };
@@ -215,6 +218,7 @@ function openPointDialog() {
       try {
         save();
         last = computePoint(P, ids, ring, eyes);
+
         const rows = last.eyes.map((E, i) => h('tr', {}, h('td', {}, String(i + 1)), h('td', {}, h('b', {}, fmtUgr(E.max.UGR))), h('td', {}, `${fmt(E.max.az, 0)}°`), h('td', {}, fmt(E.Lb, 1)), h('td', {}, t(E.LbSrc)),
           h('td', { style: 'font-size:11px' }, E.rows.map((r) => `${fmt(r.az, 0)}°: ${fmtUgr(r.UGR)}`).join(' · '))));
         out.replaceChildren(

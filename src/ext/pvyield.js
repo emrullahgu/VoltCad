@@ -19,9 +19,9 @@ import { writeXlsx, XLSX_MIME } from '../xlsx.js';
 import { pvStore } from './pvstrings.js';
 import { pvwStore } from './pvweather.js';
 import { elecResult } from './pvelec.js';
-import { pvlStore, computeLayout } from './pvlayout.js';
+import { pvlStore, computeLayout, layoutGap } from './pvlayout.js';
 import { hashStr } from '../light/scenes.js';
-import { t, tOut, parseNum } from '../i18n.js';
+import { t, tOut, N_, parseNum } from '../i18n.js';
 import { pctOut, todayIso } from '../i18nout.js';
 
 const KEY = 'pvyield';
@@ -81,7 +81,7 @@ export function buildInputs(s = yieldStore()) {
   const W = getWeather(s.weatherId ? { id: s.weatherId } : {});
   if (!W?.weather) throw new Error(t('İklim verisi yok — önce IKLIMVERISI komutuyla EPW / PVGIS / CSV yükleyin'));
   // sistem
-  let system, systemName, design = null;
+  let system, systemName, design = null, gap = null;
   if (s.source === 'design') {
     const ds = designs();
     design = ds.find((d) => d.id === s.designId) || ds[0] || null;
@@ -92,6 +92,7 @@ export function buildInputs(s = yieldStore()) {
       system.config = { mppts: Array.from({ length: nM }, (_, i) => ({ ns: c.ns, np: Array.isArray(c.np) ? c.np[Math.min(i, c.np.length - 1)] : c.np })), nInv: c.nInv || 1 };
     }
     systemName = design.name || design.id;
+    gap = layoutGap(design.id);
   } else {
     const p = s.simple;
     system = { simple: { Pdc_W: (numv(p.Pdc_kWp) ?? 0) * 1000, Pac_W: (numv(p.Pac_kW) ?? 0) * 1000, gammaPmp_pct: numv(p.gammaPmp_pct), etaNom: (numv(p.etaNom_pct) ?? 96) / 100 } };
@@ -147,8 +148,11 @@ export function buildInputs(s = yieldStore()) {
     inv: { model: s.inv.model, etaNom: numv(s.inv.etaNom) != null ? numv(s.inv.etaNom) / 100 : null, Pthresh_W: numv(s.inv.Pthresh_W), nightLoss_W: numv(s.inv.nightLoss_W) },
   };
   if (cfg.temp.model === 'pvsyst' && PVSYST_PRESETS[cfg.temp.mount]) Object.assign(cfg.temp, PVSYST_PRESETS[cfg.temp.mount]);
-  return { w: W.weather, horizon: W.horizon || null, system, cfg, info: { weatherName: W.name, systemName, notes, weatherId: W.id } };
+  return { w: W.weather, horizon: W.horizon || null, system, cfg, info: { weatherName: W.name, systemName, notes, weatherId: W.id, gap, designId: design?.id ?? null } };
 }
+
+/** Yerleşimdeki modül sayısı tasarımınkinden farklı (verim tasarımın tamamı içindir) */
+const gapText = (g, tr = tOut) => tr(N_('Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin'), g);
 
 /** Yük profili (kayıtlı) */
 export const currentLoad = (s = yieldStore()) => (s.self?.load ? unpackLoad(s.self.load) : null);
@@ -169,6 +173,8 @@ export function runProjectYield(s = yieldStore()) {
   const I = buildInputs(s);
   const res = runYield(I.w, I.system, I.cfg, { horizon: I.horizon });
   res.notes.unshift(...I.info.notes);
+  if (I.info.gap) res.warnings.push(gapText(I.info.gap));
+
   let self = null, loadVals = null;
   const load = currentLoad(s);
   if (load) {
@@ -181,7 +187,7 @@ export function runProjectYield(s = yieldStore()) {
   }
   last = { res, self, loadVals, load, at: new Date().toISOString(), info: I.info, fp: inputsFp(I, s), key: settingsKey(s) };
   const A = res.annual;
-  s.lastSummary = { at: last.at, fp: last.fp, weather: I.info.weatherName, system: I.info.systemName, E_grid: A.E_grid, Yf: A.Yf, PR: A.PR, H_poa: A.H_poa, Pstc_W: res.sizes.Pstc_W, complete: res.complete, missing: res.missing,
+  s.lastSummary = { at: last.at, fp: last.fp, designId: I.info.designId, weather: I.info.weatherName, system: I.info.systemName, E_grid: A.E_grid, Yf: A.Yf, PR: A.PR, H_poa: A.H_poa, Pstc_W: res.sizes.Pstc_W, complete: res.complete, missing: res.missing,
     selfConsumption: self?.selfConsumption ?? null, selfSufficiency: self?.selfSufficiency ?? null };
   persist();
   return last;
@@ -425,6 +431,8 @@ export function reportSection(D, ctx = {}) {
   if (eksik) D.para(eksik, 9, { color: '0.6 0.2 0.1' });
   if (!S.fp) D.para(tOut('Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği denetlenemedi — GESVERIM ile yeniden hesaplayın.'), 9, { color: '0.6 0.2 0.1' });
   else if (yieldStale(S.fp)) D.para(tOut('BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.'), 9, { color: '0.6 0.2 0.1' });
+  const gap = S.designId && !ctx.summary ? layoutGap(S.designId) : null;
+  if (gap) D.para(gapText(gap), 9, { color: '0.6 0.2 0.1' });
   D.kv([
     [tOut('Sistem / iklim'), `${S.system || '—'} · ${S.weather || '—'}`],
     [tOut('Şebekeye verilen'), tOut('{mwh} MWh/yıl ({yf} kWh/kWp)', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0) })],

@@ -1,0 +1,35 @@
+{
+  "{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM": {
+    "one": "{n} Sicherheitsleuchte nicht in die Allgemeinbeleuchtung eingerechnet (im Normalbetrieb aus) — Notlichtwerte mit ACILDENETIM",
+    "other": "{n} Sicherheitsleuchten nicht in die Allgemeinbeleuchtung eingerechnet (im Normalbetrieb aus) — Notlichtwerte mit ACILDENETIM"
+  },
+  "oda yüksekliği ya da çalışma düzlemi değişti": "Raumhöhe oder Nutzebene geändert",
+  "Em {a} lx → şimdi {b} lx": "Em {a} lx → jetzt {b} lx",
+  "oda sınırı ya da yüksekliği değişti": "Raumgrenze oder Raumhöhe geändert",
+  "gereksinim değişti": "Anforderung geändert",
+  "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: Raumgrenze geändert, Fläche liegt noch auf der alten Grenze — Fläche löschen und mit ODAYUZEY neu erzeugen",
+  "FOTOMETRİ ile yeniden hesaplayın": "Mit FOTOMETRİ neu berechnen",
+  "armatür gücü {a} W → şimdi {b} W": "Leuchtenleistung {a} W → jetzt {b} W",
+  "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "Zonenleistung {a} W stimmt nicht mit den Leuchten in der Zeichnung überein (jetzt {b} W) — Zonen im LENI-Fenster neu erzeugen",
+  "Aydınlatma sonuçlarının güncelliği": "Aktualität der Beleuchtungsergebnisse",
+  "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "Beleuchtungsergebnisse und Beschriftungen im Plan, die nach einer Änderung von Leuchte, Typ, Raum oder Wartungsfaktor nicht neu berechnet wurden",
+  "Bayat aydınlatma sonucu": "Veraltetes Beleuchtungsergebnis",
+  "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: VERALTET, {why}; Beschriftung in der Zeichnung und gespeichertes Ergebnis sind alt",
+  "{cmd} ile yeniden hesaplayın": "Mit {cmd} neu berechnen",
+  "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "Vorhandene Belegung dieser Grenze aktualisiert: {name}{kept} — „In Zeichnung platzieren“ ersetzt die bisherigen Module",
+  " ({n} önceki engel / yol korundu)": {
+    "one": " ({n} früheres Hindernis / früherer Weg beibehalten)",
+    "other": " ({n} frühere Hindernisse / Wege beibehalten)"
+  },
+  "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "Die Belegung in der Zeichnung hat {have} Module, die STRING-Auslegung {need}; der Jahresertrag wird mit der Modulzahl der Auslegung berechnet — Auslegung oder Belegung anpassen",
+  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}Strangkabel mit {L} m eingegeben, das längste Strangende der Belegung in der Zeichnung ist {lay} m — Spannungsfall mit zu kurzer Länge berechnet",
+  "String kablosu boyu yerleşimdekinden kısa girilmiş": "Strangkabel kürzer eingegeben als in der Belegung",
+  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Im GESDC-Fenster die Strangkabellänge nach dem längsten Strangende der Belegung eingeben",
+  "string düzeni": "Stranganordnung",
+  "yerleşim ayarları": "Belegungseinstellungen",
+  "evirici / toplama noktası": "Wechselrichter / Sammelpunkt",
+  "kablo ve taşıyıcı ayarları": "Kabel- und Unterkonstruktionseinstellungen",
+  "{name}: yerleştirmeden sonra değişti ({list}). Çizim, metraj ve rapor eski yerleşimi gösterir — GESYERLES ile yeniden yerleştirin": "{name}: nach dem Platzieren geändert ({list}). Zeichnung, Massenermittlung und Bericht zeigen die alte Belegung — mit GESYERLES neu platzieren",
+  "GÜNCEL DEĞİL: {note}": "NICHT AKTUELL: {note}",
+  "çatı sınırı ya da engel": "Dachgrenze oder Hindernis"
+}
