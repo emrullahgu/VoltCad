@@ -283,6 +283,7 @@ export function openMTextEditor(opts = {}) {
     refresh();
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
+    setTimeout(() => { if (box.isConnected && !box.contains(document.activeElement)) ta.focus(); }, 0); // fareyle açıldıysa ardından gelen mousedown odağı tuvale geri verir
   });
 }
 

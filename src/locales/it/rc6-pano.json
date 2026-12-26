@@ -20,5 +20,6 @@
   "Pano silindi: {name}": "Quadro eliminato: {name}",
   "KAK tipi denetiminde kullanılan yük türü. oto: açıklamadan tahmin edilir. Üretici belgesi başka tip KAK’a izin veriyorsa gerçek türü seçin; frekans çevirici seçimi kalkış akımı hesabını da değiştirir": "Tipo di carico usato per verificare il tipo di RCD. auto: stimato dalla descrizione. Se la documentazione del costruttore ammette un altro tipo di RCD, scegliere il tipo di carico reale; la scelta convertitore di frequenza modifica anche il calcolo della corrente di avviamento",
   "6 mA DC": "6 mA DC",
-  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Ze non calcolabile: l’interruzione automatica non viene verificata — dato mancante o non valido per il cavo di alimentazione del quadro {pano}: {list}"
+  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Ze non calcolabile: l’interruzione automatica non viene verificata — dato mancante o non valido per il cavo di alimentazione del quadro {pano}: {list}",
+  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: tipo di RCD {type} non verificabile, controllare il tipo di carico e la documentazione dell’apparecchio — almeno {type2} per {v1}{v2}: {why}"
 }

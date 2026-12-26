@@ -20,5 +20,6 @@
   "Pano silindi: {name}": "분전반 삭제됨: {name}",
   "KAK tipi denetiminde kullanılan yük türü. oto: açıklamadan tahmin edilir. Üretici belgesi başka tip KAK’a izin veriyorsa gerçek türü seçin; frekans çevirici seçimi kalkış akımı hesabını da değiştirir": "누전차단기 형식 검토에 쓰는 부하 종류. 자동: 설명에서 추정합니다. 제조사 문서가 다른 형식의 누전차단기를 허용하면 실제 부하 종류를 선택하십시오. 주파수 변환기를 선택하면 기동전류 계산도 바뀝니다",
   "6 mA DC": "6 mA 직류",
-  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Ze를 계산할 수 없음: 자동차단을 검토하지 않습니다 — 분전반 {pano} 급전 케이블의 누락되었거나 잘못된 값: {list}"
+  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Ze를 계산할 수 없음: 자동차단을 검토하지 않습니다 — 분전반 {pano} 급전 케이블의 누락되었거나 잘못된 값: {list}",
+  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: 누전차단기 {type}형 확인 불가, 부하 종류와 기기 문서를 확인하십시오 — {v1}에는 최소 {type2}형{v2}: {why}"
 }

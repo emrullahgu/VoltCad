@@ -20,5 +20,6 @@
   "Pano silindi: {name}": "已删除配电箱：{name}",
   "KAK tipi denetiminde kullanılan yük türü. oto: açıklamadan tahmin edilir. Üretici belgesi başka tip KAK’a izin veriyorsa gerçek türü seçin; frekans çevirici seçimi kalkış akımı hesabını da değiştirir": "用于检查 RCD 类型的负载类型。自动：根据说明估计。如果制造商文件允许使用其他类型的 RCD，请选择实际负载类型；选择变频器还会改变启动电流计算",
   "6 mA DC": "6 mA 直流",
-  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "无法计算 Ze：不进行自动切断电源校验 — 配电箱 {pano} 的进线电缆缺少或无效的数据：{list}"
+  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "无法计算 Ze：不进行自动切断电源校验 — 配电箱 {pano} 的进线电缆缺少或无效的数据：{list}",
+  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}：RCD 类型 {type} 无法检查，请核实负载类型和设备文件 —— {v1} 至少需要 {type2}{v2}：{why}"
 }

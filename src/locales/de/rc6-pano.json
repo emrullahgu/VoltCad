@@ -20,5 +20,6 @@
   "Pano silindi: {name}": "Verteiler gelöscht: {name}",
   "KAK tipi denetiminde kullanılan yük türü. oto: açıklamadan tahmin edilir. Üretici belgesi başka tip KAK’a izin veriyorsa gerçek türü seçin; frekans çevirici seçimi kalkış akımı hesabını da değiştirir": "Für die Prüfung des RCD-Typs verwendete Lastart. auto: aus der Beschreibung geschätzt. Erlaubt die Herstellerdokumentation einen anderen RCD-Typ, die tatsächliche Lastart wählen; die Wahl Frequenzumrichter ändert auch die Anlaufstromberechnung",
   "6 mA DC": "6 mA DC",
-  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Ze nicht berechenbar: Die automatische Abschaltung wird nicht geprüft – beim Zuleitungskabel des Verteilers {pano} fehlt oder ist ungültig: {list}"
+  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Ze nicht berechenbar: Die automatische Abschaltung wird nicht geprüft – beim Zuleitungskabel des Verteilers {pano} fehlt oder ist ungültig: {list}",
+  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: RCD-Typ {type} nicht prüfbar, Lastart und Gerätedokumentation überprüfen – mindestens {type2} für {v1}{v2}: {why}"
 }

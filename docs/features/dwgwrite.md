@@ -133,7 +133,7 @@ yazılır (Türkçe karakterler kod sayfasından bağımsız korunur).
 | Köşe genişlikli LWPOLYLINE, kotlu SOLID / TRACE | aynı | LibreDWG için 70'e bayrak 32, kot için 38 eklenir (`forkprep.js`) |
 | İki doğrulu açı ölçüsü | DIMENSION | LibreDWG 10 ile 16'yı takas ettiği için önce yer değiştirilir |
 | TEXT, ATTDEF, ATTRIB, MTEXT | aynı | veri bayrakları (RC) varsayılan alanları atlar |
-| HATCH | HATCH (78) | çokgen ve kenar (doğru/yay/elips/eğri) sınırları, desen çizgileri |
+| Tarama (HATCH) | HATCH (78) | çokgen ve kenar (doğru/yay/elips/eğri) sınırları, desen çizgileri |
 | LEADER | LEADER | ölçü stili tutamacıyla |
 | DIMENSION | **INSERT** (`*D` blok geometrisi) | patlatılmış ölçü olarak yazılır |
 | VIEWPORT | VIEWPORT | paftalar |

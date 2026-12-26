@@ -18,7 +18,7 @@
 //     Uc ≥ 1,1·U0 (TN/TT), IT'de ≥ U (hat gerilimi).
 // Madde numaraları standardın baskısına göre değişebilir; "(doğrulanmalı)" ile işaretli olanlar kullanılan baskıda kontrol edilmelidir.
 // Standart metni kopyalanmamıştır; tablolar sayısal değer olarak yeniden yazılmıştır.
-import { lowerFirst, t, numLocale, localeNum, getLang, decimalSep } from '../i18n.js';
+import { lowerFirst, t, N_, numLocale, localeNum, getLang, decimalSep } from '../i18n.js';
 import { foldDesc, isLightText, loadTypeText, mentionsSocket, LED_RX } from '../loadwords.js';
 
 export const PROT_VERSION = 1;
@@ -304,7 +304,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
       if (r) {
         if (S.sys === 'TN-C') add('PROT.TNC_RCD', 'error', t('{name}/{no}: TN-C bölümünde KAK kullanılamaz', { name: pn.name, no: c.no }), PROT_CLAUSE.tnRcd, refs, t('PEN\'i ayırın (TN-C-S) ya da KAK\'ı kaldırın'));
         if (RCD_RANK[r.type] < RCD_RANK[need.type]) add('PROT.RCDTYPE', 'error', t('{name}/{no}: KAK tipi {type} yetersiz — {v1} için en az {type2}{v2}: {why}', { name: pn.name, no: c.no, type: r.type, v1: lowerFirst(LOAD_TYPES[need.loadType]), type2: need.type, v2: need.alt ? t(' (ya da {alt})', { alt: need.alt }) : '', why: need.why }), need.clause, refs, t('KAK tipini {type} yapın', { type: need.type }));
-        else if (RCD_RANK[r.type] < RCD_RANK[may.type]) add('PROT.RCDTYPE', 'unchecked', t('{name}/{no}: KAK tipi {type} kontrol edilemedi, pano penceresindeki "{field}" alanından türü seçin ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}', { field: LOAD_TYPE_LABEL, name: pn.name, no: c.no, type: r.type, v1: lowerFirst(LOAD_TYPES[may.loadType]), type2: may.type, v2: may.alt ? t(' (ya da {alt})', { alt: may.alt }) : '', why: may.why }), may.clause, refs);
+        else if (RCD_RANK[r.type] < RCD_RANK[may.type]) add('PROT.RCDTYPE', 'unchecked', t(c.loadType && LOAD_TYPES[c.loadType] ? N_('{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}') : N_('{name}/{no}: KAK tipi {type} kontrol edilemedi, pano penceresindeki "{field}" alanından türü seçin ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}'), { field: LOAD_TYPE_LABEL, name: pn.name, no: c.no, type: r.type, v1: lowerFirst(LOAD_TYPES[may.loadType]), type2: may.type, v2: may.alt ? t(' (ya da {alt})', { alt: may.alt }) : '', why: may.why }), may.clause, refs);
         else if (r.type === 'AC') add('PROT.RCDAC', 'warning', t('{name}/{no}: AC tipi KAK yalnız sinüs biçimli kaçak akımı algılar; elektronik yükte A tipi önerilir', { name: pn.name, no: c.no }), PROT_CLAUSE.rcdType, refs, t('A tipi KAK seçin'));
         if (mr) {
           const sel = rcdSelectivity(mr, r);

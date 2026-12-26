@@ -20,5 +20,6 @@
   "Pano silindi: {name}": "分電盤を削除しました: {name}",
   "KAK tipi denetiminde kullanılan yük türü. oto: açıklamadan tahmin edilir. Üretici belgesi başka tip KAK’a izin veriyorsa gerçek türü seçin; frekans çevirici seçimi kalkış akımı hesabını da değiştirir": "RCD形式の確認に使う負荷の種類。自動: 説明から推定します。メーカーの資料が別の形式のRCDを認めている場合は実際の種類を選んでください。周波数変換器を選ぶと始動電流の計算も変わります",
   "6 mA DC": "6 mA直流",
-  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Zeを計算できません: 自動遮断はチェックされません — 分電盤{pano}の給電ケーブルで未入力または無効: {list}"
+  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Zeを計算できません: 自動遮断はチェックされません — 分電盤{pano}の給電ケーブルで未入力または無効: {list}",
+  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: RCD形式{type}は確認不可です。負荷の種類と機器の資料を確認してください — {v1}には少なくとも{type2}{v2}: {why}"
 }

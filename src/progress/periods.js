@@ -191,7 +191,7 @@ export function computeQuantities(contract, periods) {
       if (redo) warnings.push(t('{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi', { tag, qty: fmtNum(prev, 6), unit: unitLabel(it.unit), amount: redo.toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }));
       if (now < -1e-9) warnings.push(t('{tag}: bu dönem miktarı negatif ({now}) — önceki kümülatiften az ölçüldü', { tag, now }));
       if (cum < -1e-9) warnings.push(t('{tag}: kümülatif miktar negatif', { tag }));
-      if (overQty(v, cum)) warnings.push(t('{tag}: sözleşme miktarı aşıldı (%{cum}) — iş artışı onayı gerekir', { tag, cum: (cum / v.qty * 100).toFixed(1) }));
+      if (overQty(v, cum)) warnings.push(t('{tag}: sözleşme miktarı aşıldı (%{cum}) — iş artışı onayı gerekir', { tag, cum: fmtNum(cum / v.qty * 100, 1) }));
       else if (v.qty != null && !(v.qty > 0) && cum > 1e-9) warnings.push(t('{tag}: sözleşme miktarı 0 iken ölçüm var', { tag }));
       wc += amtCum; wp += amtPrev;
       last.set(it.id, cum);

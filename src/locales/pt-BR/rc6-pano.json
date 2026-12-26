@@ -20,5 +20,6 @@
   "Pano silindi: {name}": "Quadro excluído: {name}",
   "KAK tipi denetiminde kullanılan yük türü. oto: açıklamadan tahmin edilir. Üretici belgesi başka tip KAK’a izin veriyorsa gerçek türü seçin; frekans çevirici seçimi kalkış akımı hesabını da değiştirir": "Tipo de carga usado na verificação do tipo de DR. auto: estimado pela descrição. Se a documentação do fabricante permitir outro tipo de DR, selecione o tipo de carga real; escolher inversor de frequência também altera o cálculo da corrente de partida",
   "6 mA DC": "6 mA CC",
-  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Não foi possível calcular Ze: o seccionamento automático não é verificado — ausente ou inválido no cabo de alimentação do quadro {pano}: {list}"
+  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Não foi possível calcular Ze: o seccionamento automático não é verificado — ausente ou inválido no cabo de alimentação do quadro {pano}: {list}",
+  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: tipo de DR {type} não verificável, confirme o tipo de carga e a documentação do equipamento — no mínimo {type2} para {v1}{v2}: {why}"
 }

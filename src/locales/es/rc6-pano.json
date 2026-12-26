@@ -20,5 +20,6 @@
   "Pano silindi: {name}": "Cuadro eliminado: {name}",
   "KAK tipi denetiminde kullanılan yük türü. oto: açıklamadan tahmin edilir. Üretici belgesi başka tip KAK’a izin veriyorsa gerçek türü seçin; frekans çevirici seçimi kalkış akımı hesabını da değiştirir": "Tipo de carga usado para verificar el tipo de diferencial. auto: estimado según la descripción. Si la documentación del fabricante permite otro tipo de diferencial, seleccione el tipo de carga real; al elegir variador de frecuencia cambia también el cálculo de la corriente de arranque",
   "6 mA DC": "6 mA CC",
-  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "No se pudo calcular Ze: no se comprueba la desconexión automática — falta o no es válido en el cable de alimentación del cuadro {pano}: {list}"
+  "Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "No se pudo calcular Ze: no se comprueba la desconexión automática — falta o no es válido en el cable de alimentación del cuadro {pano}: {list}",
+  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: no se pudo verificar el tipo de diferencial {type}, compruebe el tipo de carga y la documentación del equipo — como mínimo {type2} para {v1}{v2}: {why}"
 }

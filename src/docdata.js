@@ -25,7 +25,7 @@ export const DXF_LACKS = {
   scenes: { label: N_('aydınlatma sahneleri') },
   renderscene: { label: N_('görselleştirme sahnesi') },
   emergency: { label: N_('acil aydınlatma verisi') },
-  lightauto: { label: N_('acil aydınlatma yerleşimi ve test kayıtları') },
+  lightauto: { label: N_('aydınlatma yerleşimi ve acil aydınlatma test kayıtları') },
   ifc: { label: N_('IFC altlık modeli') },
   vmac: { label: N_('şema makroları') },
   tray3d: { label: N_('kablo tavası doluluk verisi') },
