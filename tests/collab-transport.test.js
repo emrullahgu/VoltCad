@@ -205,8 +205,8 @@ test('sağlayıcı: yanlış anahtarlı eş hiçbir şey almaz; yeniden oynatıl
   assert.notEqual(before, JSON.stringify(A.fields(A.record(A.root(yb, 'layers'), 'L1'))));
   // değiştirilmiş çerçeve
   const authBefore = pb.stats.rejected.AUTH;
-  // yeni bir sayaçla (pencerede görülmemiş IV) ve bozuk etiketle: ön denetimi geçer, kimlik doğrulamada düşer
-  const bad = wire[wire.length - 1].slice(); bad[12] = 0x55; bad[bad.length - 5] ^= 1;
+  // başka oturum tuzuyla (bayt her zaman değişir; sabit değer 1/256 olasılıkla aynı kalıyordu) ve bozuk etiketle: ön denetimi geçer, kimlik doğrulamada düşer
+  const bad = wire[wire.length - 1].slice(); bad[12] ^= 0x55; bad[bad.length - 5] ^= 1;
   hub.inject(bad);
   await until(() => pb.stats.rejected.AUTH > authBefore, 'AUTH sayıldı');
   // çöp veri ve ikili olmayan veri
