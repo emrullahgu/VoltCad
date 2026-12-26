@@ -31,8 +31,7 @@ export function writeResults(doc, label, groups) {
   const keys = new Set(groups.flatMap((g) => g.keys)), spots = new Set(), ids = [], add = [], gone = [];
   for (const g of groups) for (const e0 of g.ents) {
     const e = structuredClone(e0), id = newItemId();
-    e[RESULT_FLAG] = g.keys.join('|');
-    const s = spot(e); if (s) spots.add(s);
+    if (g.keys.length) { e[RESULT_FLAG] = g.keys.join('|'); const s = spot(e); if (s) spots.add(s); } // anahtarsız (hiçbir nesneye bağlı olmayan) yazı başkasının yerini almaz
     ids.push(id); add.push({ id, before: null, after: e });
   }
   for (const id of doc.order || []) {
@@ -44,6 +43,8 @@ export function writeResults(doc, label, groups) {
   if (gone.length || add.length) doc.commit(label, [...gone, ...add]);
   return { ids, removed: gone.length };
 }
+/** Kayıtlarda olmayan ilk sıradaki ad: kayıt silindikten sonra önerilen ad başka alanın kaydının ve yazısının yerine geçmesin */
+export function freeName(runs, name) { let v = runs.length + 1; while (runs.some((r) => r.name === name(v))) v++; return name(v); }
 /** Bildirimin sonuna eklenen not: silinen eski yazılar sessizce kaybolmaz */
 export const replacedNote = (n) => (n ? tn(' — önceki sonucun {n} nesnesi kaldırıldı (geri alınabilir)', n) : '');
 // Web görüntüleyicinin açılışta yüklediği modüller (lightcalc.js, calc-panel.js) bunu içe aktarmaz, kayıttan alır; görüntüleyicide çizime yazma yoktur

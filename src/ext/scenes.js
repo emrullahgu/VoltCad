@@ -29,7 +29,7 @@ import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
 import { isLegend } from '../diagsym.js';
-import { resultKey, writeResults } from '../written.js';
+import { replacedNote, resultKey, writeResults } from '../written.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, fmtNumOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
 import { isEmergencyOnly, dropEmergency } from '../light/emergonly.js';
@@ -507,7 +507,7 @@ function groupDialog(ed, ids) {
 
 // ---------------- çizime yazma ----------------
 /** Etkin sahnenin ızgara değerlerini (ve isteğe bağlı eş aydınlık eğrilerini) çizime yazar → eklenen nesne sayısı */
-export function writeScene(doc, study, scene, { contours = false } = {}) {
+export function writeScene(doc, study, scene, { contours = false, onRemoved = null } = {}) {
   const r = sceneResult(study, scene);
   if (!r) throw new Error(t('Sonuç yok — önce hesaplayın'));
   const toM = study.toM || 1;
@@ -528,7 +528,8 @@ export function writeScene(doc, study, scene, { contours = false } = {}) {
   ];
   const ents = photometryEntities({ points: pts }, { layer: LAYER, textHeight: th, values: true, contours: cl, summary, summaryAt: [x0, y1 + th * 0.8] });
   if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffcc33');
-  writeResults(doc, t('Işık sahnesi: {name} / {name2}', { name: clean(study.name), name2: clean(scene.name) }), [{ keys: [resultKey('sahne', study.id || study.name, scene.id || scene.name)], ents }]);
+  const { removed } = writeResults(doc, t('Işık sahnesi: {name} / {name2}', { name: clean(study.name), name2: clean(scene.name) }), [{ keys: [resultKey('sahne', study.id || study.name, scene.id || scene.name)], ents }]);
+  onRemoved?.(removed);
   return ents.length;
 }
 
@@ -659,7 +660,7 @@ function studyPanel(H, doc, st, study, rerender) {
         rerender();
       } }, t('Yeniden hesapla')),
       h('button', { class: 'btn small', type: 'button', onclick: () => {
-        try { const n = writeScene(doc, study, scene, { contours: !!contours.checked }); H.toast(tn('{n} nesne {LAYER} katmanına yazıldı', n, { LAYER })); H.renderLayers?.(); } catch (err) { H.toast(err.message, true); }
+        try { let old = 0; const n = writeScene(doc, study, scene, { contours: !!contours.checked, onRemoved: (k) => { old = k; } }); H.toast(tn('{n} nesne {LAYER} katmanına yazıldı', n, { LAYER }) + replacedNote(old)); H.renderLayers?.(); } catch (err) { H.toast(err.message, true); }
       } }, t('Çizime yaz')), h('label', {}, t(' eş aydınlık eğrileri ')), contours,
       h('button', { class: 'btn small', type: 'button', onclick: () => {
         st.studies = st.studies.filter((s) => s !== study); st.active = st.studies[0]?.id || null; rerender();

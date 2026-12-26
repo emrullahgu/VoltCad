@@ -199,8 +199,8 @@ registerAction('isolux', (ed, app) => {
 });
 registerMenuItem({ label: t('Eş aydınlık eğrileri (yumuşatılmış, etiketli)…'), kbd: 'IZOLUKS', run: () => getHost().editor.run('isolux') });
 
-/** Çizimdeki eski çıktıyı bulan anahtarlar: aynı adlı sonuç ya da aynı alan + ölçü + çalışma düzlemi */
-const vizKeys = (kind, res) => [...(res.name ? [resultKey(kind, res.name)] : []), ...(res.ring?.length ? [resultKey(kind, [...res.ring].map((v) => +(v * res.toM).toFixed(4)), res.measure || 'Eh', res.wp)] : [])];
+/** Çizimdeki eski çıktıyı bulan anahtar: aynı alan + ölçü + çalışma düzlemi; alanı bilinmiyorsa ad (iki oda aynı adı taşıyabilir) */
+const vizKeys = (kind, res) => (res.ring?.length ? [resultKey(kind, [...res.ring].map((v) => +(v * res.toM).toFixed(4)), res.measure || 'Eh', res.wp)] : res.name ? [resultKey(kind, res.name)] : []);
 
 /** Eğri ağı: sahne varsa yarım aralıklı ayrı ağ, yoksa ızgaranın kendisi */
 function contourMesh(res, fine) {

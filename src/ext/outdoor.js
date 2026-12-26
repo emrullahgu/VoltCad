@@ -20,7 +20,7 @@ import { uncheckedOf } from '../light/outdoor.js';
 import { runNotes } from '../light/runfp.js';
 import { hashStr } from '../light/scenes.js';
 import { ensureUid } from '../uid.js';
-import { replacedNote, resultKey, writeResults } from '../written.js';
+import { freeName, replacedNote, resultKey, writeResults } from '../written.js';
 import { kararImi } from '../karar.js';
 import { linePath } from '../editor.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, tn, tc, tcOut } from '../i18n.js';
@@ -245,7 +245,7 @@ export function cmdObtrusive(ed, lines, over = {}) {
 function obtrRecord(out, P) {
   const r = out.res, toM = out.toM;
   return {
-    name: P.name || tOut('Işık kirliliği {v}', { v: store().obtr.length + 1 }), date: today(), zone: r.zone.code, zoneName: r.zone.name, period: r.zone.period,
+    name: P.name || freeName(store().obtr, (v) => tOut('Işık kirliliği {v}', { v })), date: today(), zone: r.zone.code, zoneName: r.zone.name, period: r.zone.period,
     limits: { Ev: r.zone.Ev, I: r.zone.I, ULR: r.zone.ULR }, Ev: Number.isFinite(r.Ev) ? r.Ev : null, I: Number.isFinite(r.I) ? r.I : null, ULR: r.ulr.ULR,
     up: r.ulr.up, total: r.ulr.total, nLum: out.nLum, z: [numOr(P.z0, 1), numOr(P.z1, 2.5)],
     windows: r.windows.map((w) => ({ name: w.name, EvMax: w.EvMax, EvAvg: w.EvAvg, Imax: w.Imax, lum: w.Ilum?.name || w.Ilum?.typeId || '', at: w.at ? { x: w.at.x / toM, y: w.at.y / toM, z: w.at.z } : null, ok: w.checks.some((c) => c.ok === false) ? false : w.checks.length && w.checks.every((c) => c.ok === true) ? true : null })),
@@ -295,7 +295,7 @@ function openAreaDialog(ed, ids) {
   const H = getHost(), { h } = H;
   const S = store(), P = S.params;
   const rules = rulesNow();
-  if (!P.name) P.name = tOut('Dış alan {v}', { v: S.runs.length + 1 });
+  if (!P.name) P.name = freeName(S.runs, (v) => tOut('Dış alan {v}', { v }));
   let last = null;
   H.openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' }, tn('{n} alan seçildi. “Hesapla”ya basın.', ids.length));
@@ -392,7 +392,7 @@ function openObtrusiveDialog(ed, lines) {
   const H = getHost(), { h } = H;
   const S = store(), P = S.oparams;
   const rules = obtrusiveRulesNow();
-  if (!P.name) P.name = tOut('Işık kirliliği {v}', { v: S.obtr.length + 1 });
+  if (!P.name) P.name = freeName(S.obtr, (v) => tOut('Işık kirliliği {v}', { v }));
   H.openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' }, tn('{n} pencere. “Hesapla”ya basın.', lines.length));
     const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(P[k] ?? ''), ...a, oninput: (e) => { P[k] = e.target.value === '' ? '' : +e.target.value; } });

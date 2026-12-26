@@ -22,7 +22,7 @@ import { runSource, runFingerprint, runInstances, checkRun, runNotes } from '../
 import { dropEmergency, droppedNote } from '../light/emergonly.js';
 import { ensureUid } from '../uid.js';
 import { isLegend, legendNote } from '../diagsym.js';
-import { replacedNote, resultKey, writeResults } from '../written.js';
+import { freeName, replacedNote, resultKey, writeResults } from '../written.js';
 import { todayIso, pctUi } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
@@ -369,7 +369,7 @@ function openDialog() {
   const H = getHost(), { h, fmt } = H;
   const S = store(), P = S.params;
   const ring = pending.ring, ringUid = pending.ringUid, ids = pending.ids, nLum = pending.nLum, breakdown = pending.breakdown;
-  if (!P.name) P.name = tOut('Alan {v}', { v: S.runs.length + 1 });
+  if (!P.name) P.name = freeName(S.runs, (v) => tOut('Alan {v}', { v }));
   let last = null;
   H.openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' }, t('{nLum} armatür seçildi ({breakdown}). Armatür tiplerini yükleyip “Hesapla”ya basın.', { nLum, breakdown }));
