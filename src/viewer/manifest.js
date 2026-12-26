@@ -91,6 +91,7 @@ export const VIEWER_DROPPED_ALLOWED = Object.freeze([
 
 /** Dışlanan modülün, düşürülebilir olmayan türden ama görüntülemeyi etkilemeyen kancaları (modül → kanca alanları). */
 export const EXCLUDED_SAFE_HOOKS = Object.freeze({
+  'arcflash.js': ['xdataFields'], // etiketin bara bağı (etiket yazısı çizimdedir)
   'cloud.js': ['loadHooks', 'nativeHooks'], // çizimin bulut bağını unutur / .vcad'e yazar
   'dwginplace.js': ['loadHooks'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek)
   // xdataFields: VoltCAD'in kendi nesne etiketlerini okur / DXF'e yazar (çizim onlarsız aynı görünür); nativeHooks: yalnız .vcad
