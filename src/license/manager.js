@@ -8,7 +8,7 @@
 //   kalıcıdır (liste eskidi diye iptal edilmiş belirteç yeniden geçerli olmaz).
 // Karar her zaman imzası doğrulanmış belirteçten verilir (verifyEntitlement); önbellekteki düz alanlar yalnız gösterim içindir.
 import { verifyEntitlement, verifyRevocationList } from './token.js';
-import { trialStatus, isFeature } from './plans.js';
+import { trialStatus, isFeature, CLOCK_ROLLBACK_TOLERANCE_MS } from './plans.js';
 
 export const CACHE_VERSION = 1;
 
@@ -42,6 +42,12 @@ export function createLicenseManager({ config, storage = memoryStorage(), device
     if (!result?.ok) return result;
     const t = now();
     if (t >= result.graceUntil) return { ...result, ok: false, status: 'expired', reason: 'expired', offline: false };
+    // uygulama açıkken geri alınan saat de görülür; son görülen zaman yalnız belirteç geçerliyken ilerler (evaluate ile aynı kural)
+    if (t + CLOCK_ROLLBACK_TOLERANCE_MS < cache.lastSeen) return { ...result, ok: false, status: 'clock', reason: 'rollback', offline: false };
+    if (t > cache.lastSeen) {
+      cache.lastSeen = t;
+      if (t - persistedSeen > 3600000) { persistedSeen = t; persist(); }
+    }
     return t >= result.expiresAt ? { ...result, status: 'offline', offline: true } : result;
   }
 

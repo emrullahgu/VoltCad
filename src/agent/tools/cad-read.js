@@ -56,12 +56,15 @@ export function compactEntity(e) {
     case 'ARC': o.c = pt(e.center); o.r = r3(e.radius); o.a0 = r3(e.startAngle); o.a1 = r3(e.endAngle); break;
     case 'POINT': o.p = pt(e.position); break;
     case 'TEXT': case 'ATTRIB': case 'ATTDEF': o.at = pt(e.startPoint); o.h = r3(e.textHeight); o.text = clip(entityText(e)); break;
-    case 'MTEXT': o.at = pt(e.insertionPoint); o.h = r3(e.textHeight); o.text = clip(entityText(e)); break;
+    case 'MTEXT': o.at = pt(e.insertionPoint); o.h = r3(e.textHeight); o.text = clip(cleanMText(String(e.text ?? ''))); break; // satır sonu korunur: antet satırları ayrı ayrı gizlenir (redact.js)
     case 'INSERT': {
       o.name = e.name; o.at = pt(e.insertionPoint);
       if (e.rotation) o.rot = r3(e.rotation);
       if ((e.xScale ?? 1) !== 1 || (e.yScale ?? 1) !== 1) o.scale = [r3(e.xScale ?? 1), r3(e.yScale ?? 1)];
-      const a = entityText(e); if (a) o.attribs = clip(a);
+      // etiketiyle verilir: etiketsiz birleşik metinde antetteki ad / sicil gizlenemez (redact.js {tag, value} çiftini tanır)
+      const a = (Array.isArray(e.attribs) ? e.attribs : []).filter((x) => String(x?.text ?? '') !== '');
+      if (a.length) o.attribs = a.slice(0, 24).map((x) => ({ tag: String(x.tag ?? ''), value: clip(x.text, 60) }));
+      if (a.length > 24) o.attribs_total = a.length;
       break;
     }
     case 'LWPOLYLINE': case 'POLYLINE2D': {

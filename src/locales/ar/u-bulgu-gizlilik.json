@@ -1,0 +1,5 @@
+{
+  "(uygulamanın anahtarı; gösterilmez)": "(مفتاح التطبيق؛ لا يُعرض)",
+  "Başlık: {name}": "ترويسة HTTP: {name}",
+  "Gövde yok: yalnız adres ve yukarıdaki başlıklar gönderilir.": "لا يوجد نص للطلب: يُرسل العنوان والترويسات أعلاه فقط."
+}
