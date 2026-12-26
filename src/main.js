@@ -1417,7 +1417,7 @@ let panelProject = (() => {
 })();
 let panelData = panelProject.list[Math.min(panelProject.cur || 0, panelProject.list.length - 1)];
 function setPanelProject(p) { panelProject = p; panelProject.cur = Math.min(p.cur || 0, p.list.length - 1); panelData = p.list[panelProject.cur]; savePanel(); }
-const savePanel = () => { panelProject.cur = Math.max(0, panelProject.list.indexOf(panelData)); try { localStorage.setItem('voltcad.panels', JSON.stringify(panelProject)); } catch { /* yok say */ } EXT.fileTabs?.projectChanged?.(); };
+const savePanel = () => { panelProject.cur = Math.max(0, panelProject.list.indexOf(panelData)); try { localStorage.setItem('voltcad.panels', JSON.stringify(panelProject)); } catch { /* yok say */ } EXT.fileTabs?.projectChanged?.(); EXT.rulesProject?.(); };
 /** Pano ve alt ağacındaki adlar (üst pano seçiminde döngüyü önlemek için) */
 const panelDescendants = (name) => { const out = new Set([name]); let grow = true; while (grow) { grow = false; for (const p of panelProject.list) if (p.parent && out.has(p.parent) && !out.has(p.name)) { out.add(p.name); grow = true; } } return out; };
 const projectResult = (pn) => { try { return computeProject(panelProject.list, panelProject.source).get(pn.name) || computePanel(pn); } catch { return computePanel(pn); } };

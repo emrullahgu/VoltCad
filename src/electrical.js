@@ -370,6 +370,8 @@ export function offRoute(doc, circuits = collectCircuits(doc).circuits, panels =
   }
   return out;
 }
+/** Devrenin içerik özeti (cetveldeki kendiliğinden yazılan açıklama): "18 LED panel armatür, 2 priz"; c: collectCircuits kaydı */
+export const typeSummary = (c) => [...c.types].map(([k, n]) => `${n} ${lowerFirst(k)}`).join(', ');
 /** Cetvelle karşılaştırılan çizim tarafı (pahalı bölüm: bütün çizim taranır); names: projedeki pano adları */
 export const drawingSnap = (doc, names) => ({ circuits: collectCircuits(doc).circuits, nested: nestedCircuits(doc), routes: routeLengths(doc, names) });
 
@@ -444,7 +446,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
       else if (autoPhase) row.phase = lightestPhase(pn);
       pn.circuits.push(row); added.push(row.no);
     }
-    const summary = [...c.types].map(([k, n]) => `${n} ${lowerFirst(k)}`).join(', ');
+    const summary = typeSummary(c);
     const P = +(c.W / 1000).toFixed(3);
     const key = circuitKey(pn.name, c.devre), inBlk = nested.get(key)?.n || 0, gap = c.badPower || inBlk;
     const known = gap ? markPowerGap(row, P, powerGapTrace(key, c, nested.get(key))) : false;

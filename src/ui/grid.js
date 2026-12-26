@@ -211,17 +211,24 @@ export function toTsv(rows) {
 
 // ---------------------------------------------------------------- süzgeç ifadeleri
 
+/** "(boş)" → "boş": tam enli ayraç, büyük / küçük harf ve ı / i farkı sayılmaz; ayraçsız metin → '' */
+const filterWord = (s) => { const m = /^[(（]([^()（）]+)[)）]$/.exec(String(s ?? '').normalize('NFC').trim()); return m ? m[1].replace(/\s+/g, ' ').trim().toLowerCase().normalize('NFC').replace(/i̇|ı/g, 'i') : ''; };
+// ipucu arayüz dilinde yazılır: bütün dillerin sözcükleri her dilde okunur
+const EMPTY_WORDS = new Set(['boş', 'bos', 'empty', 'blank', 'leer', 'vacío', 'vacio', 'vide', 'vuoto', 'puste', 'vazio', 'пусто', 'فارغ', '空', '空白', '비어 있음'].map((s) => filterWord(`(${s})`)));
+const FULL_WORDS = new Set(['dolu', 'non-empty', 'nonempty', 'not empty', 'nicht leer', 'no vacío', 'no vacio', 'non vide', 'non vuoto', 'niepuste', 'preenchido', 'não vazio', 'nao vazio', 'не пусто', 'غير فارغ', '非空', '空でない', '비어 있지 않음'].map((s) => filterWord(`(${s})`)));
+
 /**
  * Sütun süzgeci: "metin" (içerir), "=metin" (eşit), "!metin" (içermez), ">5", ">=5", "<5", "<=5", "<>5", "a*b" (joker),
- * "(boş)" / "(dolu)". Büyük/küçük harf duyarsız (Türkçe).
+ * "(boş)" / "(dolu)" ve öbür arayüz dillerindeki karşılıkları. Büyük/küçük harf duyarsız (Türkçe).
  * @returns {(value, text) => boolean}
  */
 export function compileFilter(expr) {
+  const word = filterWord(expr);
   const raw = String(expr ?? '').trim();
   if (!raw) return null;
   const low = lower(raw);
-  if (low === '(boş)' || low === '(bos)') return (v, t) => t === '';
-  if (low === '(dolu)') return (v, t) => t !== '';
+  if (EMPTY_WORDS.has(word)) return (v, t) => t === '';
+  if (FULL_WORDS.has(word)) return (v, t) => t !== '';
   const m = /^(>=|<=|<>|>|<|=|!)(.*)$/.exec(raw);
   if (m) {
     const op = m[1], arg = m[2].trim();

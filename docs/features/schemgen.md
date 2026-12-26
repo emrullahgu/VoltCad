@@ -13,6 +13,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 6. **Çapraz referans:** CAPRAZREF planı (`src/crossref.js planCrossref`) aynı işlemde uygulanır: kontak görüntüleri, CREF metinleri, kesinti noktası başvuruları. Öteki alanlarda (kilitli sayfalar, kullanıcı paftaları, model) değişen başvurular da aynı adıma bağlanır.
 7. **Tek geri alma:** paftaların eklenmesi / kaldırılması, sayfa kayıtları (`doc.vcRefdes`), SEMAURET durumu ve CREF güncellemeleri tek adımdır (`src/multicommit.js commitAcross`). Öncü adım komutun çalıştırıldığı alandadır (Model ya da korunan bir pafta); etkin pafta yenilenecek bir SEMAURET sayfasıysa komut önce Model'e geçer.
 8. **Kilitli sayfa:** yeniden üretimde elle değiştirilmiş ya da SEMAKILIT ile kilitlenmiş sayfa olduğu gibi korunur; üzerindeki devreler yeniden üretilmez, DT'leri dolu sayılır, sayfa numarası yeni sayfalara verilmez.
+   Yeniden üretilen sayfada tel numaraları ve etiketleri aynı devrenin aynı tellerinde kalır (`src/wirecarry.js`; PLCSAYFA'da aynı kanalın telleri). Devrenin çizimi değiştiyse numarası taşınmaz, kaç telin numarasız kaldığı söylenir.
 
 ## Komutlar
 | Komut | İş |

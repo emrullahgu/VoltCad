@@ -1,0 +1,27 @@
+{
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "注意: 凡例の画層にあり、ブロックに含まれず回路のない記号も数えています: {list}。記号一覧の一部であれば差し引いてください。",
+  "katman\u0004Kilitli": "ロック",
+  "ok ucu\u0004Kapalı": "閉矢印",
+  "şalter\u0004Kilitli": "ロック",
+  "çizgi\u0004Eğri": "曲線",
+  "degrade\u0004Eğri": "曲線",
+  "boyut\u0004Kilit": "固定",
+  "görünüş\u0004Gecerli": "現在",
+  "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
+    "other": "回路一覧表の{n}回路の説明を新しい記号に合わせて更新しました"
+  },
+  "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "図面の単線結線図、回路一覧表または幹線系統図が古くなっています",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "古い図を削除し、PANO ウィンドウから配置し直してください",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "図面の幹線系統図が分電盤プロジェクトと一致しません（名前、電力、ケーブルまたは主開閉器が変更されています）",
+  "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: 図面の単線結線図と回路一覧表の分電盤がプロジェクトにありません（削除または名前変更）",
+  "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: 図面の単線結線図と回路一覧表は古く、記載された結果は現在の一覧表の結果ではありません",
+  "Yerleştirilmiş pano cetveli": "配置済みの分電盤一覧表",
+  "{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl": "{name} {Sr} kVA: S = {S} kVA、β = {beta}%、P0 = {P0} kW、Pk·β² = {Pload} kW。E = {E} kWh/年",
+  "{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi": "{name}: 変圧器の損失を計算できません。AGMODELI の電源に {list} が入力されていません",
+  "{name}: trafo yüklenmesi β = %{pct} > %100": "{name}: 変圧器負荷率 β = {pct}% > 100%",
+  "Devre numarası: {list}": "回路番号: {list}",
+  "{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın": {
+    "other": "{n}本の電線の番号を新しいシートに引き継げませんでした（回路の図が変更されました）— TELNUM で番号を付けてください"
+  },
+  "Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.": "手入力の Iz′ は布設方法を変えても変わりません: {list}。新しい布設方法の値を入力するか、欄を空にしてください。"
+}

@@ -16,6 +16,7 @@ import { diagramClassifier, legendText } from './diagsym.js';
 import { scheduleDrift, driftNote } from './autocircuit.js';
 import { unitToMeter } from './calc.js';
 import { fold } from './prices.js';
+import { getAttr, symbolInfo } from './electrical.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
 export const DYN_ITEMS = [
@@ -43,6 +44,8 @@ const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[x
 export const cableTitle = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/(\d ?)[xX×](?= ?[\d(])/g, '$1x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
 /** Tadilat projesi: "mevcut" / "sökülecek" adlı katman (yalnız uyarı için; katman adı sayımı değiştirmez) */
+/** Blok yapılmadan plana dizilmiş sembol listesi (yalnız uyarı için; blok hâlindeki lejantı diagsym.js isLegend ayırır) */
+const LEGEND_LAYER = /lejant|legend/;
 const OLD_LAYER = /mevcu[td]|sokul|sokum|exist|demol|demont|abbruch|bestand|демонт|существ/;
 
 /**
@@ -51,21 +54,23 @@ const OLD_LAYER = /mevcu[td]|sokul|sokum|exist|demol|demont|abbruch|bestand|де
  * xref: sayılmayan dış referans çizimleri, old: katmanı mevcut / sökülecek adlı olup sayılan semboller {katman → adet}
  */
 export function diagramFilter(doc, list) {
-  const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, panel: 0, sld: new Map(), drawn: new Map(), xref: new Set(), old: new Map(), legend: new Map() };
+  const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, panel: 0, sld: new Map(), drawn: new Map(), xref: new Set(), old: new Map(), legend: new Map(), loose: new Map() };
   const skip = (e, box = null) => {
     const k = kindOf(e, box), n = insertCount(e), add = (m) => { const b = effectiveBlockName(doc, e.name); m.set(b, (m.get(b) || 0) + n); };
     if (k === 'diagram') { diag.n += n; add(diag.sld); } else if (k === 'drawn') add(diag.drawn); else if (k === 'legend') add(diag.legend); else if (k === 'panel') diag.panel += n; else if (k === 'unsure' && list.length) diag.unsure += n;
     if (k === 'xref') diag.xref.add(e.name); else if ((!k || k === 'unsure') && !/^\*/.test(e.name) && OLD_LAYER.test(fold(e.layer))) diag.old.set(e.layer, (diag.old.get(e.layer) || 0) + n);
+    if (!k && !box && LEGEND_LAYER.test(fold(e.layer)) && symbolInfo(e.name) && !getAttr(e, 'DEVRE')) add(diag.loose);
     return !!k && k !== 'unsure';
   };
   return { diag, skip };
 }
 const symList = (m, T) => [...m].map(([k, n]) => `${n} × ${T(blockLabel(k))}`).join(', ');
 /** Şema sembolü notları (METRAJ ve MALIYET ortak). T: tOut / t; diag: diagramFilter */
-export const diagramNotes = ({ n, unsure, panel, sld, drawn, xref, old, legend }, T = tOut) => [
+export const diagramNotes = ({ n, unsure, panel, sld, drawn, xref, old, legend, loose }, T = tOut) => [
   ...(n ? [T(N_('Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.'), { n, list: symList(sld, T) })] : []),
   ...(drawn.size ? [T(N_('Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.'), { list: symList(drawn, T) })] : []),
   ...(legend?.size ? [legendText(legend, T)] : []),
+  ...(loose?.size ? [T(N_('DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.'), { list: symList(loose, T) })] : []),
   ...(unsure ? [T(N_('DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.'), { n: unsure })] : []),
   ...(xref?.size ? [T(N_('Dış referans çizimleri malzeme sayılmadı: {list}. İçlerindeki semboller bu metrajda yoktur.'), { list: [...xref].join(', ') })] : []),
   ...(old?.size ? [T(N_('DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.'), { list: [...old].map(([k, m]) => `${k} (${m})`).join(', ') })] : []),

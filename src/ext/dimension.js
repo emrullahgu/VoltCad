@@ -252,7 +252,7 @@ async function dialog() {
         h('table', { class: 'count-table' }, h('tbody', {}, ...R.selectivity.map((s) => h('tr', {}, h('td', {}, s.up), h('td', {}, s.down), h('td', {}, s.text)))))) : null;
       out.replaceChildren(
         h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, ...[t('Kilit'), t('Pano'), t('Devre'), t('Açıklama'), 'Ib A', 'In A', t('Önce'), t('Sonra'), t('Ö1'), t('Ö2'), t('Ö3'), t('Ö4'), t('Belirleyici')].map((tl) => h('th', {}, tl)))),
+          h('thead', {}, h('tr', {}, ...[tc('boyut', 'Kilit'), t('Pano'), t('Devre'), t('Açıklama'), 'Ib A', 'In A', t('Önce'), t('Sonra'), t('Ö1'), t('Ö2'), t('Ö3'), t('Ö4'), t('Belirleyici')].map((tl) => h('th', {}, tl)))),
           h('tbody', {}, ...rows)),
         ...(sel2 ? [sel2, ...selN] : []),
         h('p', { class: 'muted', style: 'font-size:10.5px' }, t('Ö1 aşırı yük, Ö2 kısa devre ısıl (I²t), Ö3 otomatik kesme, Ö4 gerilim düşümü. Hücrenin üstüne gelince bağıntının sayısal açılımı görünür. Kesit gösterimi: n×S/S_PE.')));
