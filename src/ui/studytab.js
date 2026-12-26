@@ -1,7 +1,15 @@
 // Ağ etüdü sekmelerinin (yük akışı, dengesiz akış, harmonik ağ) büyük projede ortak işleri: uzun tabloyu parça parça kurma,
 // başka çizim açılınca eski sonucu bırakma. Belge: docs/features/perf.md "Büyük proje"
 import { registerInit, onActiveDoc, getHost } from '../ext-api.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, getLang, getOutLang } from '../i18n.js';
+
+const docIds = new WeakMap();
+let docSeq = 0;
+/** Etüt önbelleği anahtarının cetvel ve ayar dışındaki bölümü: çizim nesnesi, metinlerin dili, katalog (proje kayıtları ve deponun sürümü) */
+export function studyStamp(doc, project, catalogVersion = 0) {
+  if (doc && typeof doc === 'object' && !docIds.has(doc)) docIds.set(doc, ++docSeq);
+  return [docIds.get(doc) ?? 0, getLang(), getOutLang(), catalogVersion, project?.ext?.catalog?.items ?? null];
+}
 
 /** Bir kerede kurulan satır: 3000 devrede dengesiz akış sekmesi 200 bin öğe kuruyordu */
 export const ROW_STEP = 200;

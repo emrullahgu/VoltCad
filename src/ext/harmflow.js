@@ -26,10 +26,11 @@ import { computeProject, KINDS } from '../panel.js';
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { sharedSolver } from '../net/solver.js';
 import { calcInputChanged } from './findings.js';
+import * as CAT from './catalog.js';
 import { t, tn, tc, tOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
-import { releaseOnLoad } from '../ui/studytab.js';
+import { releaseOnLoad, studyStamp } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'harmflow';
@@ -87,10 +88,10 @@ export function computeHarmFlow(ctx = {}) {
   const mdoc = ctx.doc !== undefined ? ctx.doc : H?.modelDoc || H?.doc || null;
   const st = normalizeHfSettings(ctx.settings ? { ...hfRead(), ...ctx.settings } : hfRead());
   const mode = ctx.mode ?? st.mode;
-  let key = null;
-  try { key = JSON.stringify([list, source, mdoc?.net ?? null, st, mode, mdoc?.items?.size ?? 0, P.ext?.loadflow ?? null, P.ext?.demand ?? null]); } catch { key = null; }
-  const full = key && `${key}|null`; // tarama yalnız S.scan / S.risks ekler: tarama istemeyen çağrı hazır tam sonucu kullanır
-  if (key) key += `|${ctx.scan ?? null}`;
+  // sonuç saklanırken yeniden kurulur: hesap, projenin kataloğunu depoya ilk kez yükleyebilir
+  const keyOf = () => { try { return JSON.stringify([list, source, mdoc?.net ?? null, st, mode, mdoc?.items?.size ?? 0, P.ext?.loadflow ?? null, P.ext?.demand ?? null, P.ext?.harmonics ?? null, studyStamp(mdoc, P, CAT.S.store.version)]); } catch { return null; } };
+  const base = keyOf();
+  const key = base && `${base}|${ctx.scan ?? null}`, full = base && `${base}|null`; // tarama yalnız S.scan / S.risks ekler: tarama istemeyen çağrı hazır tam sonucu kullanır
   if (key && memo.has(key)) return memo.get(key);
   if (key && ctx.scan === false && memo.has(full)) return memo.get(full);
   busy = true;
@@ -106,7 +107,7 @@ export function computeHarmFlow(ctx = {}) {
     if (st.useLf || st.useLfComp) { try { lf = computeLoadFlow({ list, source, mode })?.L || null; } catch { lf = null; } }
     const S = runHarmonicStudy({ M, mode, settings: st, lfSettings: lfs, lookup: cableLookup, panelRes: res, lf: lf || false, profiles: extProfiles(), scan: ctx.scan });
     const val = { S, M, res };
-    if (key) { while (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value); memo.set(key, val); }
+    if (key) { while (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value); memo.set(`${keyOf()}|${ctx.scan ?? null}`, val); }
     return val;
   } finally { busy = false; }
 }

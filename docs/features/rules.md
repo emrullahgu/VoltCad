@@ -31,7 +31,8 @@ Testler: `tests/rules.test.js`, `tests/rules-ext.test.js`.
 Menü: **Elektrik → Kural ve denetim** altında Kural denetimi, Mesajlar paleti ve Kural paketleri vardır.
 
 Sistem değişkeni:
-- `RULELIVE` (0/1, varsayılan 1). Değer 1 iken her değişiklikten (commit, geri al, yinele) 600 ms sonra yeniden denetim yapılır. Bunun için denetimin o oturumda en az bir kez çalışmış olması gerekir. Değer tarayıcıda saklanır.
+- `RULELIVE` (0/1, varsayılan 1). Değer 1 iken her değişiklikten (commit, geri al, yinele) 600 ms sonra yeniden denetim yapılır (son denetim 0,3 sn'den uzun sürdüyse daha geç, en çok 15 sn). Bunun için denetimin o oturumda en az bir kez çalışmış olması gerekir. Değer tarayıcıda saklanır.
+- Çizim ya da proje girdisi son denetimden sonra değiştiyse palette "bulgular eski" uyarısı ve sekme adında "…" görünür; "tüm kurallar sağlanıyor" yazılmaz. `RULELIVE` 0 iken uyarı siz yeniden denetleyene dek kalır. CSV, eskiyse yeniden denetlenen bulgularla yazılır. Yeni açılan çizim denetlenene dek "Henüz denetlenmedi" yazar.
 - `SETVAR` ve LISP `(getvar "RULELIVE")` / `(setvar "RULELIVE" 0)` ile de okunur ve yazılır.
 
 ## Mesajlar paleti

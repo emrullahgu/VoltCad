@@ -18,7 +18,7 @@ import { cableFromRecord } from '../catalog.js';
 import * as CAT from './catalog.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
-import { lazyRows, releaseOnLoad } from '../ui/studytab.js';
+import { lazyRows, releaseOnLoad, studyStamp } from '../ui/studytab.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'loadflow';
@@ -88,8 +88,9 @@ export function computeLoadFlow(ctx = {}) {
   const mdoc = H?.modelDoc || H?.doc || null;
   const st = normalizeLfSettings({ ...(ctx.settings ? { ...lfRead(), ...ctx.settings } : lfRead()) });
   const mode = ctx.mode ?? st.mode;
-  let key = null;
-  try { key = JSON.stringify([list, source, mdoc?.net ?? null, st, mode, mdoc?.items?.size ?? 0, P.ext?.demand ?? null]); } catch { key = null; }
+  // sonuç saklanırken yeniden kurulur: hesap, projenin kataloğunu depoya ilk kez yükleyebilir
+  const keyOf = () => { try { return JSON.stringify([list, source, mdoc?.net ?? null, st, mode, mdoc?.items?.size ?? 0, P.ext?.demand ?? null, studyStamp(mdoc, P, CAT.S.store.version)]); } catch { return null; } };
+  const key = keyOf();
   if (key && memo.has(key)) return memo.get(key);
   const project = { list, source };
   let G;
@@ -99,7 +100,7 @@ export function computeLoadFlow(ctx = {}) {
   try { res = computeProject(withLargerPower(list, powerMismatches(G)), source); } catch { res = null; }
   const L = runLoadFlow({ M, mode, settings: st, lookup: cableLookup, panelRes: res });
   const val = { L, M, res, list };
-  if (key) { while (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value); memo.set(key, val); }
+  if (key) { while (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value); memo.set(keyOf(), val); }
   return val;
 }
 

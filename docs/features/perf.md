@@ -86,8 +86,8 @@ Bağımsız gözden geçirme ölçümü (Node, 126 107 öğelik sentetik DXF, `t
 
 - **Sayı yazımı:** seçenekli `toLocaleString` her çağrıda yeni biçimleyici kurar. Satır ya da aday başına sayı yazan kod `localeNum()` (`src/i18n.js`) kullanır; yazı aynıdır.
 - **Güzergâhın devresi:** kutusu en yakın etiketten uzak olan etikette parçalara bakılmaz. Çok pano birden güncellenirken çizim bir kez okunur (`drawingSnap`).
-- **Etüt önbelleği:** yük akışının birkaç modu ve harmonik ağın taramalı / taramasız sonucu birbirini silmez; başka çizim yüklenince önbellek ve gizli sekmenin tablosu bırakılır (`src/ui/studytab.js`).
+- **Etüt önbelleği:** yük akışının birkaç modu ve harmonik ağın taramalı / taramasız sonucu birbirini silmez; başka çizim yüklenince önbellek ve gizli sekmenin tablosu bırakılır (`src/ui/studytab.js`). Anahtar çizim nesnesini, metin dillerini, katalog sürümünü ve (harmonik ağda) `HARMONIK` girdisini de içerir: bunlardan biri değişince sonuç yeniden hesaplanır.
 - **Uzun tablolar:** yük akışı ve dengesiz akış tabloları 200'er satır kurulur; kalanı kaydırınca ya da son satırdaki düğmeyle eklenir.
-- **Canlı kural denetimi:** son denetim 0,3 sn'den uzun sürdüyse yeniden denetim, süresinin 4 katı (en çok 15 sn) düzenleme yapılmayınca başlar.
+- **Canlı kural denetimi:** son denetim 0,3 sn'den uzun sürdüyse yeniden denetim, süresinin 4 katı (en çok 15 sn) düzenleme yapılmayınca başlar. O ana dek eski bulgular `MESAJLAR` paletinde işaretlidir.
 
 Süre değil işlem sayısı sınanır: `tests/hiz-islem.test.js`, `tests/hiz-etut.test.js`. **Kalan:** harmonik ağın frekans taraması bu projede ilk açılışta ve her değişiklikten sonra ~2 sn, dengesiz akış ~1,5 sn sürer; ikisi de ana iş parçacığındadır.
