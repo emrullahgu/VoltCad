@@ -1,0 +1,5 @@
+{
+  "Ek açıklama ölçekleri yazılmaz, nesneler şimdiki boyuyla kalır: {n} nesne": "注釈尺度は書き込まれず、オブジェクトは現在のサイズのままです: {n} 個",
+  "Tablolar çizgi ve yazıdan oluşan bloğa dönüşür, formülleri yazılmaz: {n}": "表は線分と文字のブロックに変換され、数式は書き込まれません: {n}",
+  "Alanlar düz yazıya dönüşür, artık güncellenmez: {n} nesne": "フィールドは通常の文字に変換され、更新されなくなります: {n} 個"
+}

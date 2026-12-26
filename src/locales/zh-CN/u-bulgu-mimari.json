@@ -1,0 +1,5 @@
+{
+  "Ek açıklama ölçekleri yazılmaz, nesneler şimdiki boyuyla kalır: {n} nesne": "不写入注释比例，对象保持当前大小：{n} 个对象",
+  "Tablolar çizgi ve yazıdan oluşan bloğa dönüşür, formülleri yazılmaz: {n}": "表格转换为由直线和文字组成的块，不写入公式：{n}",
+  "Alanlar düz yazıya dönüşür, artık güncellenmez: {n} nesne": "字段转换为普通文字，不再更新：{n} 个对象"
+}

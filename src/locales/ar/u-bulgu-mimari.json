@@ -1,0 +1,5 @@
+{
+  "Ek açıklama ölçekleri yazılmaz, nesneler şimdiki boyuyla kalır: {n} nesne": "لا تُكتب مقاييس التعليقات التوضيحية، وتبقى الكائنات بحجمها الحالي: {n} كائن",
+  "Tablolar çizgi ve yazıdan oluşan bloğa dönüşür, formülleri yazılmaz: {n}": "تتحول الجداول إلى كتل من الخطوط والنصوص، ولا تُكتب صيغها: {n}",
+  "Alanlar düz yazıya dönüşür, artık güncellenmez: {n} nesne": "تتحول الحقول إلى نص عادي ولا تُحدَّث بعد ذلك: {n} كائن"
+}

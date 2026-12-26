@@ -1,0 +1,5 @@
+{
+  "Ek açıklama ölçekleri yazılmaz, nesneler şimdiki boyuyla kalır: {n} nesne": "Les échelles d'annotation ne sont pas écrites, les objets gardent leur taille actuelle : {n} objets",
+  "Tablolar çizgi ve yazıdan oluşan bloğa dönüşür, formülleri yazılmaz: {n}": "Les tableaux deviennent des blocs de lignes et de texte, leurs formules ne sont pas écrites : {n}",
+  "Alanlar düz yazıya dönüşür, artık güncellenmez: {n} nesne": "Les champs deviennent du texte simple et ne sont plus mis à jour : {n} objets"
+}

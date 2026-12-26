@@ -233,7 +233,7 @@ export function propsFromStyle(st, { h0 = 2.5, units = 4 } = {}) {
   const txt = s.DIMTXT > 0 ? s.DIMTXT * sc : h0 > 0 ? h0 : 2.5;
   const p = {
     _dimTxt: txt, _dimAsz: s.DIMASZ > 0 ? s.DIMASZ * sc : txt,
-    _prec: s.DIMDEC >= 0 ? s.DIMDEC : units === 4 ? 0 : 2, _aprec: s.DIMADEC, _dsep: s.DIMDSEP, _tick: s.DIMTSZ > 0,
+    _prec: s.DIMDEC >= 0 ? s.DIMDEC : autoPrec(units), _aprec: s.DIMADEC, _dsep: s.DIMDSEP, _tick: s.DIMTSZ > 0,
     _lfac: s.DIMLFAC, _suffix: suffixOf(s.DIMPOST), styleName: s.name,
   };
   if (s.DIMEXO > 0) p._dimExo = s.DIMEXO * sc;
@@ -329,6 +329,24 @@ export function restyleChanges(doc, tbl, { renames = [], touched = [], update = 
     if (k && hot.has(k.toUpperCase())) applyStyleToDim(x, tbl[k], e._dovr, o);
     return x.styleName !== e.styleName || !sameProps(x, e) ? x : null;
   };
+  return everywhere(doc, next);
+}
+const autoPrec = (units) => (units === 4 ? 0 : 2);
+/**
+ * Çizim birimi değişince hane sayısı otomatik (DIMDEC −1) olan ölçülerin alacağı hâl: mm çizimde 0, ötekilerde 2 hane (yoksa metreye
+ * çevrilen planda 4,50 m "5", 0,10 m duvar "0" yazılı kalır). Hanesi stilde ya da ölçüde verilmiş olanlar değişmez.
+ * @param {number} dec stil tablosu kurulmamış çizimde tek stilin hane sayısı (−1 otomatik)
+ */
+export function autoPrecChanges(doc, from, to, dec = -1) {
+  const a = autoPrec(from), b = autoPrec(to), tbl = doc._dimStyles?.tbl;
+  return everywhere(doc, (e) => {
+    if (a === b || !isStyledDim(e) || e._prec !== a || e._dovr?.DIMDEC !== undefined) return null;
+    const k = tbl && e.styleName ? findName(tbl, e.styleName) : null, d = k ? tbl[k].DIMDEC : !e.styleName || e.styleName === 'VOLTCAD' ? dec : 0; // VOLTCAD: stil tablosu kurulmadan çizilen ölçü (editor.js dimProps)
+    return d < 0 ? { ...clone(e), _prec: b } : null;
+  });
+}
+/** next(e) → yeni hâl ya da null; model, bütün paftalar ve blok tanımları */
+function everywhere(doc, next) {
   const per = new Map(), blocks = [];
   let n = 0;
   const scan = (d) => {

@@ -9,6 +9,7 @@ import { DXF_VERSIONS } from './dxf/upgrade.js';
 import { canWriteR12Mesh } from './dxf/r12poly.js';
 import { r12DocLoss } from './dxf/r12tables.js';
 import { UNIT_NAMES } from './units.js';
+import { hasFields } from './fields.js';
 
 /** kw: komut satırı seçeneği · code: AutoCAD AcSaveAsType numarası (SAVEFORMAT bunu da kabul eder) · def: varsayılan biçim olabilir mi */
 export const FORMATS = Object.freeze([
@@ -105,8 +106,9 @@ export function r12Report(doc) {
     if (isOle(e) || (R12_LOST.has(e.type) && !(e.type === 'REGION' && Array.isArray(e.loops)))) inc(r.lost, e.type);
     else if (!R12_SAME.has(e.type)) inc(drawCount(e, doc).real ? r.converted : r.lost, e.type); // çizilemeyen (proxy, özel sınıf…) patlatılınca hiçbir şey yazılmaz
   }
-  r.layouts = (doc?.layouts || []).filter((L) => (L?._doc?.items?.size ?? L?.entities?.length ?? 0) > 0).length;
-  r.r12 = r12DocLoss(doc, [...allEntities(doc)]);
+  r.layouts = (doc?.layouts || []).filter((L) => (L?._doc?.items?.size ?? L?.entities?.length ?? 0) > 0 || L?.viewports?.length > 0).length; // açılmamış paftada pencereler nesne listesinde yoktur
+  const all = [...allEntities(doc)];
+  r.r12 = { ...r12DocLoss(doc, all), tables: all.filter((e) => e._tbl).length, anno: all.filter((e) => e._anno).length, fields: all.filter(hasFields).length };
   return r;
 }
 export const countImages = (doc) => { let n = 0; for (const e of allEntities(doc)) if (e._src) n++; return n; };
@@ -128,8 +130,11 @@ export function lossLines(rep = {}) {
   if (R?.lwLayers || R?.lwEnts) lost.push(t('Çizgi kalınlıkları yazılmaz: {n} katman, {m} nesne', { n: R.lwLayers, m: R.lwEnts }));
   if (R?.rgbLayers || R?.rgbEnts) lost.push(t('Gerçek renk yazılmaz, en yakın renk indeksi yazılır: {n} katman, {m} nesne', { n: R.rgbLayers, m: R.rgbEnts }));
   if (R?.alpha) lost.push(t('Saydamlık yazılmaz: {n} katman ya da nesne', { n: R.alpha }));
+  if (R?.anno) lost.push(t('Ek açıklama ölçekleri yazılmaz, nesneler şimdiki boyuyla kalır: {n} nesne', { n: R.anno }));
   if (R?.groups.length) lost.push(t('Nesne grupları yazılmaz: {list}', { list: names(R.groups) }));
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
+  if (R?.tables) changed.push(t('Tablolar çizgi ve yazıdan oluşan bloğa dönüşür, formülleri yazılmaz: {n}', { n: R.tables }));
+  if (R?.fields) changed.push(t('Alanlar düz yazıya dönüşür, artık güncellenmez: {n} nesne', { n: R.fields }));
   if (rep.xdict) changed.push(t('Atılan uzantı sözlüğü: {n}', { n: rep.xdict }));
   if (rep.xdata) changed.push(t('Yazılmayan XDATA: {n} nesne', { n: rep.xdata }));
   return { lost, changed };

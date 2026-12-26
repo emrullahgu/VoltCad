@@ -93,6 +93,8 @@ function dynLoss(doc, { pass, dwg, patch }) {
  */
 export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, proxyBlock = false, dwg = false, patch = false, acds = null } = {}) {
   const r = { kept: {}, converted: {}, lost: {}, xdict: 0, xdata: 0, nod: 0, ...dynLoss(doc, { pass, dwg, patch }) };
+  const inDef = new Set(); // blok tanımının içindekiler: göstergesi ve yay uzunluğu ölçüsü orada patlatılarak yazılır (mleader.js, dxfcompat.js)
+  for (const [n, b] of doc?.blocks || []) if (!/^[*](model|paper)_space/i.test(n)) for (const e of b?.entities || []) inDef.add(e);
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
     if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
@@ -117,8 +119,9 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // ham verisi olmayan proxy (okunamayan DWG kaydı)
     if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
     if (!dwg && mleaderNative && pass && p?.ml && mleaderBodyOf(e, doc)) { bump(r.kept, t); continue; } // dosya uyumu: kendi kaydıyla
-    if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && ((e._ml && !e._xf) || canNativize(e)))) { bump(r.converted, t); continue; }
+    if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && !inDef.has(e) && ((e._ml && !e._xf) || canNativize(e)))) { bump(r.converted, t); continue; }
     if (p?.rec && nativeKept(e, dwg)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // Ü2.10b: LEADER, MLINE, ölçüler kendi kaydıyla
+    if (t === 'DIMENSION' && e._kind === 'arclen' && e._native && inDef.has(e)) { bump(r.converted, t); continue; }
     if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
     if (isPdfUnderlay(e)) { bump(dwg || underlayLoss(e) ? r.converted : r.kept, t); continue; } // r6: DWG R2000'de çerçeve + geri kurma verisi (src/raster/pdfdwg.js)
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur

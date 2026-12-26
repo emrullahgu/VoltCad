@@ -12,7 +12,7 @@ import {
 import {
   DS_VARS, VAR_NAMES, STANDARD, dsState, effectiveStyle, setCurrent, setOverride, clearOverrides, saveOverridesToStyle, createStyle,
   renameStyle, deleteStyle, errorText, compareStyles, propsFromStyle, fromLegacy, toLegacy, normalizeStyle, normalizeOverrides,
-  findName, styleUsage, renamedTo, restyleChanges, isAnyDim, nativeDim, setNativizer, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
+  findName, styleUsage, renamedTo, restyleChanges, autoPrecChanges, isAnyDim, nativeDim, setNativizer, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
   dimStyleRecords, dimStylePairs, dimOverridePairs, dimXdata, setDimXdata, nameError, styleFromDim, hasOverrides,
 } from '../dimstyle.js';
 import { dimRefHandle, latePairs, varsFromPairs } from '../dim/dxfref.js';
@@ -22,6 +22,8 @@ import { nativizeDim } from '../dim/nativize.js';
 import { dimStyleTabs, drawPreview } from '../ui/dimstyletabs.js';
 import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
+import { SYSVARS } from '../sysvars.js';
+import { DOC_VARS } from '../ops.js';
 import { t, numLocale, parseNum } from '../i18n.js';
 import { enterRuns } from '../ui/dialogs.js';
 
@@ -68,6 +70,26 @@ export function saveAsDefault(H = getHost()) {
   app.onDraftingChange?.(); // main.js: tercihleri hemen kaydeder (savePrefs)
   return true;
 }
+/** Çizim birimi değişti: otomatik haneli ölçüler yeni birimin hane sayısını alır (tek adım; geri al birimi de döndürür) */
+function followUnits(from, to) {
+  const H = getHost(), doc = styleDoc(H);
+  if (!doc || doc.units !== to) return;
+  const { per, blocks, n } = autoPrecChanges(doc, from, to, H.app?.dimStyle?.prec ?? -1);
+  if (!n) return;
+  const set = (u, side) => { DOC_VARS.INSUNITS.set(doc, u); setBlockSide(doc, blocks, side); };
+  setBlockSide(doc, blocks, 'after');
+  commitAcross(H.editor?.doc || doc, per, t('Çizim birimleri'), { undo: () => set(from, 'before'), redo: () => set(to, 'after'), journal: { cmd: 'UNITS' } });
+  H.renderer?.request?.();
+}
+let unwatch = null;
+function watchUnits() { unwatch?.(); unwatch = SYSVARS.on((ev) => { if (ev.type === 'change' && ev.name === 'INSUNITS' && ev.source !== 'load') followUnits(ev.old, ev.value); }); }
+/** Blok tanımlarını adımın önceki / sonraki hâline getirir; sonradan (başka sekmede) düzenlenen bloğa dokunulmaz */
+function setBlockSide(doc, blocks, side) {
+  if (!blocks.length) return;
+  for (const x of blocks) if (x.b.entities === x[side === 'after' ? 'before' : 'after']) x.b.entities = x[side];
+  doc.rebuildAll();
+  for (const L of doc.layouts || []) L._doc?.rebuildAll();
+}
 /**
  * Stil tablosunu değiştirir ve ölçülere yansıtır (model, blok tanımları, bütün paftalar) — tek geri alma adımı. Adım bulunulan
  * alanın belgesine yazılır (commitAcross); geri al / yinele tabloyu da değiştirir. Değişiklik yoksa adım açılmaz.
@@ -81,10 +103,7 @@ export function commitStyles(ed, doc, state, { label = t('Ölçü stilleri'), re
   const set = (st, side) => {
     doc._dimStyles = clone(st);
     doc.dirty = true;
-    if (!blocks.length) return;
-    for (const x of blocks) if (x.b.entities === x[side === 'after' ? 'before' : 'after']) x.b.entities = x[side]; // sonradan (başka sekmede) düzenlenen bloğa dokunulmaz
-    doc.rebuildAll();
-    for (const L of doc.layouts || []) L._doc?.rebuildAll();
+    setBlockSide(doc, blocks, side);
   };
   set(after, 'after');
   commitAcross(ed?.doc || doc, per, label, { undo: () => set(before, 'before'), redo: () => set(after, 'after'), journal: { cmd: 'DIMSTYLE' } });
@@ -178,6 +197,7 @@ export function writeDimStyleTable(w) {
 // ================================================================ arayüz bağlantısı
 registerInit((H) => {
   const app = H?.app, ed = H?.editor;
+  watchUnits();
   // yeni ölçüler: geçerli stil + geçersiz kılmalar (tablo kurulmamışsa eski app.dimStyle davranışı)
   if (ed && typeof ed.dimProps === 'function' && !ed.__dimStyleWrap) {
     const orig = ed.dimProps.bind(ed);

@@ -683,6 +683,34 @@ export function makeFid(taken = new Set()) {
 }
 
 /**
+ * commit() başında: nesne ile onu gösteren alan birlikte kopyalandıysa kopyadaki alan kopya nesneyi izler (yoksa kopya odanın etiketi özgün odanın
+ * alanını yazmayı sürdürür). Yalnız biri kopyalandıysa bir şey değişmez: alan özgün nesneyi izler. changes yerinde güncellenir.
+ */
+export function followCopiedTargets(modelDoc, changes) {
+  const adds = (changes || []).filter((c) => c && c.before == null && c.after?._srcUid), seen = new Map();
+  const nth = (c) => { const n = seen.get(c.after._srcUid) || 0; seen.set(c.after._srcUid, n + 1); return n; }; // DİZİ: kaynağın kaçıncı kopyası
+  const text = [], target = new Map(); // kimlik → [kopya sırasıyla kopya nesneler]
+  for (const c of adds) {
+    const n = nth(c);
+    if (typeof c.after._fid === 'string') { if (!target.has(c.after._fid)) target.set(c.after._fid, []); target.get(c.after._fid)[n] = c; }
+    if (hasFields(c.after)) text.push([c, n]);
+  }
+  if (!target.size || !text.length) return;
+  let taken = null;
+  const fresh = new Map(); // kopya nesne → yeni kimlik
+  for (const [c, n] of text) for (const { h } of holdersOf(c.after)) {
+    if (typeof h._fld !== 'string') continue;
+    for (const id of referencedIds(h._fld)) {
+      const to = target.get(id)?.[n];
+      if (!to) continue;
+      if (!fresh.has(to)) { taken ||= takenFids(modelDoc); const f = makeFid(taken); taken.add(f); fresh.set(to, f); }
+      h._fld = h._fld.replace(/[A-Za-z0-9_-]+/g, (w) => (w === id ? fresh.get(to) : w));
+    }
+  }
+  for (const [c, f] of fresh) c.after._fid = f;
+}
+
+/**
  * Tüm çizimde alanları günceller (model + paftalar). event FIELDEVAL maskesinde değilse yalnız dönüştürme/elle değişiklik
  * denetimi yapılır. 'manual' ve 'create' her zaman değerlendirir. Kopyalanmış hedeflerdeki yinelenen _fid'ler (küçük kimlik kalır) temizlenir.
  * @returns {{fields:number, changed:number, dropped:number, bad:number, items:Map<doc, Set<id>>}}
