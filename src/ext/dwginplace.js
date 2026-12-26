@@ -17,6 +17,7 @@ import { normHandle, noteHandle } from '../dxfident.js';
 import { baseName } from '../filename.js';
 import { sha256Hex } from '../privacy/egress.js';
 import { runDwgOut } from './dwgout.js';
+import { confirmProjectLoss, projectLoss } from '../ui/projectloss.js';
 import { t, tn } from '../i18n.js';
 
 const KEY = 'dwginplace';
@@ -179,6 +180,11 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   const src = doc._dwgSrc;
   const refuse = (p) => fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model alanında).'), ...p.reasons.map(trMsg)], { allowDxf });
   let plan = planOf(doc);
+  if (plan.ok && projectLoss(doc).length) { // pano verisi DWG'ye yazılmaz: bir kez sorulur
+    if (!(await confirmProjectLoss(H, doc))) return true;
+    if (doc._dwgSrc !== src) throw new Error(t('Kayıt sırasında başka bir çizim açıldı; DWG yazılmadı'));
+    plan = planOf(doc);
+  }
   if (!plan.ok) return refuse(plan);
   if (!st.tested) {
     // örnek dosyayla sınanmamış sürüm: varsayılan yedek yazıcı; yerinde kayıt yalnız açık onayla ve özgün dosyanın üzerine değil

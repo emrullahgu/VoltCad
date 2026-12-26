@@ -62,9 +62,9 @@ function unusedStates(doc) {
   });
 }
 
-/** Bu çizimde olup DXF'e yazılmayacak veri: {lost: [ad], settings: [ad], states: ['BLOK: durum']} (arayüz dilinde) */
-export function dxfDataLoss(doc, hooks) {
-  const r = { lost: [], settings: [], states: unusedStates(doc) };
+/** Bu çizimde olup DXF'e yazılmayacak veri: {lost: [ad], settings: [ad], states: ['BLOK: durum']} (arayüz dilinde). project: pano projesi var (kanca değildir, çağıran bildirir) */
+export function dxfDataLoss(doc, hooks, { project = false } = {}) {
+  const r = { lost: project ? [t('pano cetvelleri, devreler ve pano hesap ayarları')] : [], settings: [], states: unusedStates(doc) };
   for (const k of hooks || []) {
     if (DXF_HAS.has(k.key)) continue;
     let d;

@@ -55,7 +55,7 @@ export function createSaver(d) {
   let saving = false, flip = false; // aynı anda tek kayıt (kayıt sürerken sekme zaten değişmez)
   const onFlip = () => { if (flip) return; flip = true; queueMicrotask(() => { flip = false; d.updateTitle(); }); };
   const states = new WeakMap(); // belge → durum
-  const wipe = (s) => Object.assign(s, { bound: null, lossOk: new Set(), ownOk: false, noticed: false, isNew: false, known: [] });
+  const wipe = (s) => Object.assign(s, { bound: null, lossOk: new Set(), projOk: new Set(), ownOk: false, noticed: false, isNew: false, known: [] });
   /** Belgenin kayıt durumu; ilk çağrıda belge izlenmeye başlar (doc.dirty, yükleme) */
   function stateOf(doc) {
     let s = states.get(doc);
@@ -113,16 +113,18 @@ export function createSaver(d) {
   }
 
   // ---------- içerik ----------
+  const hasProject = () => !!d.hasProject?.();
+  const dataLoss = (doc) => dxfDataLoss(doc, EXT.nativeHooks, { project: hasProject() });
   /** {id, data, mime, ext, label, ver, lost, changed} */
   function build(id) {
     const f = formatOf(id), doc = D();
     if (id === 'vcad') { const p = d.vcadPack(); return { id, data: p.data, mime: p.mime, ext: f.ext, label: formatLabel(id), ver: '', lost: [], changed: [], note: p.zip ? t(' (zip, {media} gömülü resim)', { media: p.media }) : '' }; }
-    if (id === 'dxfr12') { const L = lossLines({ ...r12Report(doc), data: dxfDataLoss(doc, EXT.nativeHooks) }); return { id, data: d.writeDxf(doc), mime: DXF_MIME, ext: f.ext, label: formatLabel(id), ver: 'AC1009', ...L }; }
+    if (id === 'dxfr12') { const L = lossLines({ ...r12Report(doc), data: dataLoss(doc) }); return { id, data: d.writeDxf(doc), mime: DXF_MIME, ext: f.ext, label: formatLabel(id), ver: 'AC1009', proj: hasProject(), ...L }; }
     EXT.quietLoss = true; // kayıp satırı ayrı ileti olarak değil, kayıt sonucuyla birlikte gösterilir (src/ext/lossreport.js)
     let data;
     try { data = d.writeDxf2004(doc, { version: dxfVerOf(id) }); } finally { EXT.quietLoss = false; }
     const ver = dxfVersion(data), acis = satSolids(data), from = patchActive(doc) ? (patchKeeps(doc, dxfVerOf(id)) ? '' : doc._srcDxf.text) : doc._tplDxf, src = from ? sourceDrops(from, data) : {}; // _tplDxf: yamasız DXF 2000 şablonu
-    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, patched: patchActive(doc) && patchKeeps(doc, dxfVerOf(id)) && lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc), acis, src, data: dxfDataLoss(doc, EXT.nativeHooks) }) };
+    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, proj: hasProject(), patched: patchActive(doc) && patchKeeps(doc, dxfVerOf(id)) && lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc), acis, src, data: dataLoss(doc) }) };
   }
   const filtersOf = (m) => [{ name: m.id === 'vcad' ? t('VoltCAD projesi') : m.id === 'dxfr12' ? 'DXF (AutoCAD R12)' : `DXF (AutoCAD ${acName(m.ver) || '2004'})`, extensions: [m.ext] }];
 
@@ -142,13 +144,14 @@ export function createSaver(d) {
   }
   const lossBox = (m) => (m.lost.length || m.changed.length ? h('ul', { class: 'save-loss' }, ...m.lost.map((x) => h('li', {}, h('b', {}, x))), ...m.changed.map((x) => h('li', {}, x))) : null);
 
-  /** Yazmadan önce gereken soru: 'go' | 'saveAs' | null (vazgeç) */
+  /** Yazmadan önce gereken soru: 'go' | 'saveAs' | 'vcad' | null (vazgeç) */
   async function ask(m, g, direct, quiet) {
     const S = st();
     // Betik kaydı (quiet) bilgi pencerelerini atlar; açılan DXF'in sürümü / içeriği değişecekse üzerine yazma sorusu yine sorulur
     const dwg = !quiet && g.dwg && !S.noticed && Number(d.getSysvar('DWGSAVENOTICE', 1)) === 1;
     const own = direct && g.kind === 'own' && !S.ownOk && (!m.patched || (app.version && acName(app.version) !== acName(m.ver)) || m.lost.length > 0 || m.changed.length > 0 || Number(d.getSysvar('ISAVEBAK', 1)) === 0);
-    const loss = !quiet && m.lost.length > 0 && !S.lossOk.has(m.id);
+    const proj = !!m.proj && !S.projOk.has(m.id); // sonradan eklenen pano, önce kabul edilen kayıplarla geçiştirilmez
+    const loss = !quiet && m.lost.length > 0 && (proj || !S.lossOk.has(m.id));
     if (!dwg && !own && !loss) return 'go';
     const never = dwg ? h('input', { type: 'checkbox' }) : null;
     const body = [];
@@ -161,12 +164,13 @@ export function createSaver(d) {
     if (m.lost.length || m.changed.length) body.push(h('p', {}, t('Bu biçimde olduğu gibi yazılamayanlar:')), lossBox(m), m.id !== 'vcad' ? h('p', { class: 'muted' }, t('Kayıpsız saklamak için VoltCAD projesi (.vcad) olarak kaydedin.')) : null);
     if (never) body.push(h('label', { class: 'chk' }, never, t('DWG açıklamasını bir daha gösterme (DWGSAVENOTICE)')));
     const r = await choose(own ? t('Dosyanın üzerine yazılsın mı?') : t('Kaydet — {fmt}', { fmt: m.label }), body, [
-      [null, t('Vazgeç')], ['saveAs', t('Farklı kaydet…')], ['go', own ? t('Üzerine yaz') : t('{fmt} olarak kaydet', { fmt: m.label }), true]]);
+      [null, t('Vazgeç')], ['saveAs', t('Farklı kaydet…')], ['go', own ? t('Üzerine yaz') : t('{fmt} olarak kaydet', { fmt: m.label }), !proj], ...(proj ? [['vcad', t('{fmt} olarak kaydet', { fmt: '.vcad' }), true]] : [])]);
     if (r !== 'go') return r || null;
     if (never?.checked) { try { d.setSysvar?.('DWGSAVENOTICE', 0); } catch { /* yok say */ } }
     if (dwg) S.noticed = true;
     if (own) S.ownOk = true;
     S.lossOk.add(m.id);
+    if (m.proj) S.projOk.add(m.id);
     return 'go';
   }
 
@@ -267,6 +271,7 @@ export function createSaver(d) {
     const gen = watch.gen, loads = watch.loads;
     const a = await ask(m, g, !!direct, quiet);
     if (!a) return false;
+    if (a === 'vcad') return go('vcad', { ...g, kind: 'ask' }, { saveAs: true });
     if (a === 'saveAs') { const f = await pickFormat(g); return f ? go(f, g, { saveAs: true }) : false; }
     const from = app.fileName;
     const name = typed || (id === g.fmt ? g.name : nameFor(id));
