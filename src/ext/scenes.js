@@ -30,7 +30,7 @@ import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, fmtNumOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
-import { isEmergencyOnly, dropEmergency } from './emergency.js';
+import { isEmergencyOnly, dropEmergency } from '../light/emergonly.js';
 import { pctOut } from '../i18nout.js';
 
 const KEY = 'scenes';

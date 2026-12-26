@@ -15,7 +15,7 @@ import { symbolInfo } from '../electrical.js';
 import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { lightSrc, freshRuns, staleNote } from './photometry.js';
-import { dropEmergency, droppedNote } from './emergency.js';
+import { dropEmergency, droppedNote } from '../light/emergonly.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { todayIso } from '../i18nout.js';

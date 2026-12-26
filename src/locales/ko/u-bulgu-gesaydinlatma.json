@@ -11,7 +11,7 @@
   "gereksinim değişti": "요구 사항이 변경됨",
   "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: 방 경계가 변경되었으나 면은 이전 경계에 있습니다 — 면을 삭제하고 ODAYUZEY로 다시 만드십시오",
   "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. {cmd} ile yeniden hesaplayın.": "오래됨 — 계산 후 도면이 변경되어 값이 유효하지 않습니다: {list}. {cmd}(으)로 다시 계산하십시오.",
-  "FOTOMETRİ ile yeniden hesaplayın": "FOTOMETRİ로 다시 계산하십시오",
+  "FOTOMETRİ ile yeniden hesaplayın": "FOTOMETRİ 명령으로 다시 계산하십시오",
   "armatür gücü {a} W → şimdi {b} W": "조명기구 전력 {a} W → 현재 {b} W",
   "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "구역 전력 {a} W가 도면의 조명기구와 일치하지 않습니다(현재 {b} W) — LENI 창에서 구역을 다시 생성하십시오",
   "Aydınlatma sonuçlarının güncelliği": "조명 결과의 최신 여부",

@@ -29,7 +29,7 @@ import { typesFromLibrary } from '../light/phfile.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { bulgePts } from '../geometry.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
-import { DYNAMIC_SYMBOLS } from '../symbols.js';
+import { effName } from '../light/emergonly.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
@@ -169,7 +169,6 @@ export function tagEntities(doc, ids, tag, label = t('Acil aydınlatma etiketi')
 
 const YES = new Set(['1', 'E', 'EVET', 'Y', 'YES', 'X', 'TRUE', 'ACIL', 'ACİL']);
 const SIGN_RE = /ACIL_?YON|ACİL_?YÖN|EXIT|CIKIS|ÇIKIŞ|ISARET|İŞARET|SIGN/i;
-const effName = (e) => { const d = DYNAMIC_SYMBOLS.find((x) => x.name === e?.name); if (!d) return e?.name; const st = d.states.find(([n]) => n === e._state) || d.states[0]; return st[1]; };
 const attr = (e, tags) => { for (const a of e?.attribs || []) if (tags.includes(String(a?.tag || '').toUpperCase())) { const v = typeof a.text === 'object' ? a.text?.text : a.text; if (String(v ?? '').trim()) return String(v).trim(); } return null; };
 /** Ekleme acil armatür mü: VC_ACIL_AYD (dinamik armatürde "Acil" durumu dahil), ACIL özniteliği, _acil.k = 'lum' ya da blok adı */
 export function isEmergencyInsert(e) {
@@ -181,14 +180,6 @@ export function isEmergencyInsert(e) {
   if (a != null) return YES.has(a.toLocaleUpperCase('tr-TR'));
   return /ACIL|ACİL|EMERG/i.test(e.name) && !SIGN_RE.test(e.name) && !/^VC_/i.test(e.name);
 }
-/** Yalnız acil çalışan armatür sembolü: normal işletmede sönüktür, genel aydınlatma hesabına ve ızgarasına katılmaz (ACIL özniteliği taşıyan genel armatür katılır) */
-export const isEmergencyOnly = (e) => e?.type === 'INSERT' && effName(e) === 'VC_ACIL_AYD';
-/** Seçimde genel armatür de varsa yalnız acil çalışanlar düşer; yalnız acil armatür seçildiyse olduğu gibi kalır. @returns {{ids, dropped}} */
-export function dropEmergency(ids, doc) {
-  const keep = ids.filter((id) => !isEmergencyOnly(doc.items.get(id)?.e));
-  return keep.length && keep.length < ids.length ? { ids: keep, dropped: ids.length - keep.length } : { ids, dropped: 0 };
-}
-export const droppedNote = (n) => tn('{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM', n);
 function hasEmergency(blocks, name, depth = 0, seen = new Set()) {
   if (depth > 8 || seen.has(name)) return false;
   seen.add(name);

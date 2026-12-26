@@ -10,7 +10,7 @@
   "gereksinim değişti": "要件が変更されました",
   "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: 部屋の境界が変更されましたが、面は古い境界のままです — 面を削除し、ODAYUZEYで作り直してください",
   "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. {cmd} ile yeniden hesaplayın.": "古い結果 — 計算後に図面が変更されたため、値は無効です: {list}。{cmd}で再計算してください。",
-  "FOTOMETRİ ile yeniden hesaplayın": "FOTOMETRİで再計算してください",
+  "FOTOMETRİ ile yeniden hesaplayın": "FOTOMETRİ で再計算してください",
   "armatür gücü {a} W → şimdi {b} W": "照明器具の電力 {a} W → 現在 {b} W",
   "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "ゾーンの電力{a} Wが図面の照明器具と一致しません（現在{b} W）— LENIウィンドウでゾーンを作り直してください",
   "Aydınlatma sonuçlarının güncelliği": "照明計算結果の最新性",

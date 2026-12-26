@@ -19,7 +19,7 @@ import { blockText } from '../symtext.js';
 import { axisWarning } from '../light/axischeck.js';
 import { sceneSignature } from '../light/radiosity.js';
 import { validUid } from '../uid.js';
-import { isEmergencyOnly, dropEmergency, droppedNote } from './emergency.js';
+import { isEmergencyOnly, dropEmergency, droppedNote } from '../light/emergonly.js';
 import { insideRing } from '../photometry.js';
 import { todayIso, pctUi, toOut } from '../i18nout.js';
 

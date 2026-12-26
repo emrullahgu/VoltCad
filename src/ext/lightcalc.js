@@ -16,7 +16,6 @@ import {
   evalSurface, checkStats, taskRequirements, loopsArea, flatArea, flattenLoop, ROLES, ORIENTS, SURF_MEASURES, surfaceMeasure, surfaceStats,
 } from '../light/calcsurf.js';
 import { prepareScene, resolveInstances, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
-import { sceneSignature } from '../light/radiosity.js';
 import { hashStr } from '../light/scenes.js';
 import { typesFromLibrary } from '../light/phfile.js';
 import { axisWarning } from '../light/axischeck.js';
@@ -24,7 +23,7 @@ import { luminairesFromInserts, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
-import { isEmergencyOnly, droppedNote } from './emergency.js';
+import { isEmergencyOnly, droppedNote } from '../light/emergonly.js';
 import { t, tn, tOut, N_, fmtNum, fmtNumOut, numLocale, getOutLang, getLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
 import { todayIso, toOut } from '../i18nout.js';
@@ -104,7 +103,7 @@ function freshResults(doc, tr = tOut) {
   for (const [id, it] of doc.items) if (isSurf(it.e) && it.e.uid) byUid.set(String(it.e.uid), [id, it.e]);
   const project = photometryCtx().MF;
   let sig = '';
-  try { const s = sceneSignature(buildScene(doc, 1).scene); sig = s.hash + s.k.join(); } catch { sig = ''; }
+  try { sig = hashStr(JSON.stringify(buildScene(doc, 1).scene.map((x) => [x.x, x.y, x.z, x.R, x.s, x.k, x.emitL, x.emitW, x.type?.id, x.type?.hash]))); } catch { sig = ''; }
   const rooms = [...byUid.values()].map(([, e]) => (e._calcsurf.rm ? [roomLoops(doc, e._calcsurf.rm), roomTie(doc, e, 1)?.key] : null));
   const key = JSON.stringify([sig, project, getHost()?.unitMm?.(), store().rules, getOutLang(), getLang(), tr === t, [...byUid.values()].map(([, e]) => [e.uid, e._calcsurf, e.vertices, e.flag]), rooms, res]);
   const hit = freshCache.get(doc);

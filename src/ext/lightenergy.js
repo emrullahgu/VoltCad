@@ -17,7 +17,7 @@ import {
   electricalFindings, lpdFindings, fmtTr,
 } from '../light/energy.js';
 import { stateOf as sceneState, lumKind } from './scenes.js';
-import { isEmergencyOnly } from './emergency.js';
+import { isEmergencyOnly } from '../light/emergonly.js';
 import { lightStale, lightSrcNow, staleNote } from './photometry.js';
 import { controlGroupOf, sanitizeLgrp } from '../light/scenes.js';
 import { typesFromLibrary } from '../light/phfile.js';
