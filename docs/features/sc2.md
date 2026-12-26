@@ -149,3 +149,9 @@ bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırak
   hesaplar, en büyük akımları %1 toleransla karşılaştırır. pandapower VoltCAD bağımlılığı değildir.
 
 Tüm örnek veriler kurgusaldır; üretici verisi (trafo Z0, jeneratör x(0), evirici sınırı) kullanıcı tarafından girilir.
+
+## Pano cetveline etkisi
+
+- Ağ modelinde proje trafosundan başka kaynak ya da kuplaj varsa pano cetveli tek trafolu zincirle yetinmez: kesme kapasitesi, seçicilik ve bara kanalı dayanımı bütün etkin modların en büyük Ik3 değeriyle; otomatik kesme en küçük Ik1 değerine karşılık gelen döngü empedansıyla denetlenir (`panelNetSc`, `setPanelSc`).
+- Kaynaklardan birinin verisi eksikse Ik3 bilinmez sayılır; kesme kapasitesi "kontrol edilemedi" olur. Zincirdeki akım bile Icn değerini aşıyorsa sonuç yine "uygun değil"dir.
+- Yedek kaynak yalnız kapalı olduğu bir işletme modu tanımlıysa hesaba girer (ISLETMEMODU).

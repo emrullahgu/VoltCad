@@ -119,8 +119,9 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       [tOut('Trafo AG barası'), `I"k3 = ${f(S0.bus.Ik3 / 1000, 2)} kA, κ = ${f(S0.bus.kappa, 3)}, ip = ${f(S0.bus.ip / 1000, 2)} kA`],
     ], 8.5, 34);
     D.table([{ t: tOut('Pano'), w: 14 }, { t: 'Rk mΩ', w: 10, align: 'right' }, { t: 'Xk mΩ', w: 10, align: 'right' }, { t: 'I"k3 kA', w: 10, align: 'right' }, { t: 'κ', w: 8, align: 'right' }, { t: 'ip kA', w: 10, align: 'right' }, { t: 'Icn kA', w: 9, align: 'right' }, { t: tOut('Kullanılan Ik3'), w: 16 }],
-      order.map(({ p }) => { const r = res.get(p.name), sc = r.sc; return { cells: [p.name, mo(sc.R), mo(sc.X), f(sc.Ik3 / 1000, 2), f(sc.kappa, 3), f(sc.ip / 1000, 2), f(icnStatus(p, r).icn ?? p.Icn, 1), r.ik3Auto ? 'IEC 60909' : tOut('elle {ik} kA', { ik: f(p.Ik3, 2) })], colors: { 6: icnColor(p, r) } }; }), { pt: 7.5 });
+      order.map(({ p }) => { const r = res.get(p.name), sc = r.sc; return { cells: [p.name, mo(sc.R), mo(sc.X), f(sc.Ik3 / 1000, 2), f(sc.kappa, 3), f(sc.ip / 1000, 2), f(icnStatus(p, r).icn ?? p.Icn, 1), r.IkNet ? tOut('ağ {ik} kA', { ik: f(r.IkNet, 2) }) : r.ik3Auto ? 'IEC 60909' : tOut('elle {ik} kA', { ik: f(p.Ik3, 2) })], colors: { 6: icnColor(p, r) } }; }), { pt: 7.5 });
     D.para(tOut('Uzak-jeneratör kısa devresi, en büyük akım; kablo dirençleri 20 °C; motor katkısı dikkate alınmamıştır.'), 8, { color: '0.3 0.3 0.35' });
+    if (order.some(({ p }) => res.get(p.name).IkNet)) D.para(tOut('Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla ("ağ" değeri, KISADEVRE) denetlenmiştir.'), 8, { color: '0.3 0.3 0.35' });
   }
 
   // ---------- 3. Panolar ----------

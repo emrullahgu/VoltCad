@@ -1,0 +1,13 @@
+{
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 z obliczeń zwarciowych sieci, KISADEVRE)",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: etykieta łuku na rysunku podaje {was} cal/cm²; szyna nie ma teraz ważnego wyniku — etykiety nie można sprawdzić",
+  "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: etykieta łuku na rysunku jest nieaktualna — podaje {was} cal/cm², obecny wynik to {now} cal/cm². Usuń etykietę i umieść ją ponownie poleceniem ARKETIKET",
+  "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: wyłączenie w {v2} < 0,1 s — brak danych energii przenoszonej (I²t); wartość Icw²·tcw = {icw} A²s szynoprzewodu należy sprawdzić z danymi producenta",
+  "ağ {ik} kA": "sieć {ik} kA",
+  "Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur": "Model sieci zawiera dodatkowe źródła ({n}): straty obejmują tylko transformator projektu; udział i straty pozostałych źródeł nie są ujęte w sumie",
+  "Ark parlaması etiketi": "Etykieta zagrożenia łukiem",
+  "Çizimdeki ark etiketi hesap sonucuna uymuyor": "Etykieta łuku na rysunku nie zgadza się z wynikiem obliczeń",
+  "Etiketi silip ARKETIKET ile yeniden yerleştirin": "Usuń etykietę i umieść ją ponownie poleceniem ARKETIKET",
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Nieaktualne wartości Ik: rozdzielnica {panel} ma teraz Ik maks. {max}, Ik min. {min}. Odśwież przyciskiem „Pobierz Ik” w oknie TCC; wyniki selektywności i kabli uzyskano dla starego prądu",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "Tabela obejmuje tylko łańcuch transformatora projektu. Model sieci zawiera też inne źródła: zdolność wyłączania i selektywność sprawdzono dla największego prądu wszystkich trybów pracy (wartość „sieć”, KISADEVRE)."
+}

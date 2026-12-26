@@ -111,7 +111,7 @@ export function labelData(ent, settings = {}, meta = {}) {
     `${bi(tOut('Hesap tarihi'), 'Study date')}: ${date} · VoltCAD ${meta.version || '?'} · ${bi(tOut('Sorumlu'), 'Engineer')}: ${S.engineer || '—'}`,
     bi(tOut('KKD seçimi olay enerjisine göre yapılır; KKD kategorisi verilmez.'), 'Select PPE by incident energy; no PPE category is given.'),
   ];
-  return { ok: !missing.length, reason: missing.length ? t('Zorunlu alan eksik: {fields}', { fields: missing.join(', ') }) : null, missing, signal, danger, lines, foot, fields, dc: !!ent?.dc, date };
+  return { ok: !missing.length, reason: missing.length ? t('Zorunlu alan eksik: {fields}', { fields: missing.join(', ') }) : null, missing, signal, danger, lines, foot, fields, dc: !!ent?.dc, date, busId: ent?.id ?? null };
 }
 
 /**
@@ -135,13 +135,35 @@ export function labelEntities(L, { x = 0, y = 0, W = 148, H = 105, layer = LABEL
     if (ln.head) { text(ln.k, x + m, cy, 3.5 * k); cy -= 6.5 * k; continue; }
     const ks = wrapChars(ln.k, Math.max(8, Math.floor(kw)));
     ks.forEach((s, i) => text(s, x + m, cy - i * 3.4 * k, 2.6 * k));
-    text(ln.v, vx, cy, (ln.big ? 3.8 : 2.8) * k);
+    text(ln.v, vx, cy, (ln.big ? 3.8 : 2.8) * k, ln.big && L.busId && fin(L.fields?.E_cal) ? { _arc: { bus: L.busId, E: +L.fields.E_cal.toFixed(4) } } : {}); // _arc: eskiyen etiketi bulmak için (staleLabels)
     cy -= (ln.big ? 6.5 : 5) * k + (ks.length - 1) * 3.4 * k;
   }
   cy -= 0.5 * k;
   const fh = 1.7 * k, fw = Math.floor((W - 2 * m) / (0.6 * fh));
   for (const s of L.foot) for (const part of wrapChars(s, fw)) { text(part, x + m, cy, fh); cy -= 2.7 * k; }
   return ents;
+}
+
+/** Etiket işareti (_arc) XDATA dizgisi ↔ kayıt */
+export const arcMarkText = (e) => (e?._arc && typeof e._arc.bus === 'string' && fin(e._arc.E) ? JSON.stringify({ bus: e._arc.bus.slice(0, 100), E: e._arc.E }) : '');
+export function arcMarkSet(e, v) {
+  try { const o = JSON.parse(String(v)); if (typeof o?.bus === 'string' && fin(o.E)) e._arc = { bus: o.bus.slice(0, 100), E: o.E }; } catch { /* bozuk veri yok sayılır */ }
+}
+/**
+ * Çizime yerleştirilmiş etiketlerden bugünkü sonuca uymayanlar: enerji artmışsa (etiket tehlikeyi az gösterir) hata, azalmışsa uyarı,
+ * baranın geçerli sonucu yoksa denetlenemedi. Etikette yazılan basamağa (0,1 cal/cm²) yuvarlanınca aynı kalan değer eski sayılmaz.
+ * @returns {{severity, bus, was, now: number|null}[]}
+ */
+export function staleLabels(doc, R) {
+  const out = new Map();
+  for (const id of doc?.order || []) {
+    const m = doc.items.get(id)?.e?._arc;
+    if (!m) continue;
+    const ent = (R?.buses || []).find((b) => b.id === m.bus), now = arcValue(ent, 'E');
+    if (now != null && now.toFixed(1) === m.E.toFixed(1)) continue;
+    out.set(`${m.bus}|${m.E}`, { severity: now == null ? 'unchecked' : now > m.E ? 'error' : 'warning', bus: m.bus, was: m.E, now });
+  }
+  return [...out.values()];
 }
 
 const pdfSafe = (s) => String(s).replace(/²/g, '2').replace(/⚠\s*/g, '');

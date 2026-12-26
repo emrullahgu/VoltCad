@@ -55,9 +55,9 @@ const srcOf = (s) => ({ SkQ: s.SkQ_MVA, Sr: s.Sr_kVA, uk: s.uk_pct, Pk: s.Pk_kW,
 
 /** Düğüm satırı (modele dönen) */
 function nodeRow(name, r, extra = {}) {
-  const sc = r.sc;
+  const sc = r.IkNet ? null : r.sc; // ağda başka kaynak varsa zincirin R, X, κ değeri baraya ait değildir
   return {
-    node: name, Ik3_kA: sc ? rd(sc.Ik3 / 1000, 3) : null, ip_kA: sc ? rd(sc.ip / 1000, 3) : null, kappa: sc ? rd(sc.kappa, 3) : null,
+    node: name, Ik3_kA: r.IkNet ? rd(r.IkNet, 3) : sc ? rd(sc.Ik3 / 1000, 3) : null, ip_kA: r.IkNet ? rd(r.ipNet, 3) : sc ? rd(sc.ip / 1000, 3) : null, kappa: sc ? rd(sc.kappa, 3) : null,
     R_mohm: sc ? rd(sc.R * 1000, 3) : null, X_mohm: sc ? rd(sc.X * 1000, 3) : null, Ze_ohm: rd(r.Ze, 4), Ik1min_A: rd(r.Ik1min, 0), ...extra,
   };
 }
@@ -110,14 +110,14 @@ export function shortCircuitCalc(project, input = {}) {
     const r = res.get(pn.name);
     const extra = {};
     if (pn.parent) extra.parent = pn.parent;
-    const Ik = r.sc ? r.sc.Ik3 : (+pn.Ik3 > 0 ? +pn.Ik3 * 1000 : null);
+    const Ik = r.IkNet ? r.IkNet * 1000 : r.sc ? r.sc.Ik3 : (+pn.Ik3 > 0 ? +pn.Ik3 * 1000 : null);
     const Icn = +pn.Icn > 0 ? Math.min(+pn.Icn, r.icnDev?.icn ?? Infinity) : null; // kaydı daha düşük cihaz varsa o (elec-panel.js ile aynı)
     if (Icn != null && Ik != null) {
-      extra.Icn_kA = Icn; extra.icn_ok = Ik / 1000 <= Icn + 1e-9;
-      if (!extra.icn_ok) warnings.push(t('{name}: I"k3 {Ik} kA > kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd(Ik / 1000, 2), Icn }));
+      extra.Icn_kA = Icn; extra.icn_ok = Ik / 1000 > Icn + 1e-9 ? false : r.IkUnk ? null : true; // IkUnk: kaynak verisi eksik mod var, akım yalnız alt sınır
+      if (extra.icn_ok === false) warnings.push(t('{name}: I"k3 {Ik} kA > kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd(Ik / 1000, 2), Icn }));
     }
     if (input.t_s != null) {
-      const up = pn.parent ? res.get(pn.parent)?.sc?.Ik3 : scs?.bus?.Ik3;
+      const rp = pn.parent ? res.get(pn.parent) : null, up = pn.parent ? (rp?.IkNet ? rp.IkNet * 1000 : rp?.sc?.Ik3) : scs?.bus?.Ik3;
       const f = pn.feeder || {};
       if (up > 0 && +f.S > 0) {
         const ins = f.ins || insulationOf(f.cable);

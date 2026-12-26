@@ -30,7 +30,7 @@ export const PANEL_SCHEMA = {
 export function panelTotals(pn, r) {
   // En büyük kısa devre akımı: girilen Ik3 (panelIk) ile IEC 60909 kaynak zincirinden I"k3 (r.sc / r.Ik3 [kA]);
   // src/rules/panel.js PNL.ICN ve elec_short_circuit ile aynı denetim (zincir I"k3 genelde U0/Ze'den çok büyüktür)
-  const Ik = Math.max(panelIk(pn, r.Ze ?? (pn.Ze === '' || pn.Ze == null ? null : +pn.Ze)) ?? 0, r.sc?.Ik3 ?? 0, (+r.Ik3 || 0) * 1000) || null;
+  const Ik = Math.max(panelIk(pn, r.ZeIk ?? r.Ze ?? (pn.Ze === '' || pn.Ze == null ? null : +pn.Ze)) ?? 0, r.sc?.Ik3 ?? 0, (+r.Ik3 || 0) * 1000) || null;
   const Icn = +pn.Icn > 0 ? Math.min(+pn.Icn, r.icnDev?.icn ?? Infinity) : null; // kaydı daha düşük cihaz varsa o
   // yalnız Ze'den gelen Ik1, üç faz akımından küçük olabilir: aşıyorsa kesin uygunsuz, aşmıyorsa Ik3 bilinmeden "uygun" denemez
   const icn = icnStatus(pn, r), icnOk = icn.why === 'unit' || Icn == null ? null : Ik == null ? icn.ok : Ik / 1000 > Icn + 1e-9 ? false : icn.ok;
@@ -41,7 +41,7 @@ export function panelTotals(pn, r) {
     phases_kW: { L1: rd(r.phases.L1, 3), L2: rd(r.phases.L2, 3), L3: rd(r.phases.L3, 3) }, unbalance_pct: rd(r.unbalance, 1),
     feeder: { cable: pn.feeder?.cable || '', L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(known(r, r.feed?.pct), 3) }, cum_vd_pct: rd(known(r, r.cumFeed), 3),
     Ze_ohm: rd(r.Ze, 4), Ze_from: r.zeFrom || (pn.Ze !== '' && pn.Ze != null ? 'elle' : null), Ik1min_A: rd(r.Ik1min, 0),
-    Ik3_kA: r.sc ? rd(r.sc.Ik3 / 1000, 2) : (+pn.Ik3 > 0 ? +pn.Ik3 : null), ip_kA: r.sc ? rd(r.sc.ip / 1000, 2) : null,
+    Ik3_kA: r.IkNet ? rd(r.IkNet, 2) : r.sc ? rd(r.sc.Ik3 / 1000, 2) : (+pn.Ik3 > 0 ? +pn.Ik3 : null), ip_kA: r.IkNet ? rd(r.ipNet, 2) : r.sc ? rd(r.sc.ip / 1000, 2) : null,
     Ik_max_A: rd(Ik, 0), ...(Ik == null && r.IkLow > 0 ? { Ik_low_A: rd(r.IkLow, 0) } : {}), Icn_kA: Icn, icn_ok: icnOk,
   };
 }

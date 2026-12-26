@@ -112,3 +112,7 @@ Yük türü kestirimi (`loadType` alanı yoksa açıklamadan): "frekans", "inver
 - TN-S çok kaynaklı sistemde 4 kutuplu şalter / CEP kuralı (S27) ve motor yol verme koordinasyonu (IEC 60947-4-1) bu pakette değildir.
 - DC (FV dizi) SPD ve kablo seçimi Dalga 2e-7'dedir; bu paket yalnız AC SPD kurallarını içerir.
 - Seçicilik özeti eğri karşılaştırmasıdır; kesin değerlendirme üretici seçicilik tablosuyla yapılmalıdır.
+
+## Bara kanalı satırları
+
+- Bara kanalı olan satır yalnız denetlenir, kesit önerilmez. Akım taşıma In, gerilim düşümü ve döngü R′ / X′, kısa devre dayanımı Icw²·tcw değerinden bulunur; satırda kalmış eski kablo kesiti kullanılmaz.

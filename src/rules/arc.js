@@ -16,6 +16,7 @@ export const ARC_RULES = {
   'ARC.INF': { title: t('Sonsuz kaynak: Ibf belirsiz'), clause: '', fix: t('Kaynağın S"kQ değerini girin (AGMODELI / KISADEVRE)'), fixCmd: 'KISADEVRE' },
   'ARC.EKSIK': { title: t('Besleme yolunda uzunluğu / kesiti girilmemiş kablo: Ibf belirsiz'), clause: '', fix: t('Pano beslemesinin kablo uzunluğunu ve kesitini girin') },
   'ARC.COEF': { title: t('Elektrot düzeni katsayıları örnekle sınanmadı'), clause: t('IEEE 1584-2018 Tablo 1–5'), fix: t('IEEE 1584-2018 satırlarını standart nüshanızla karşılaştırın') },
+  'ARC.LABEL': { title: t('Çizimdeki ark etiketi hesap sonucuna uymuyor'), clause: 'NFPA 70E 130.5(H)', fix: t('Etiketi silip ARKETIKET ile yeniden yerleştirin'), fixCmd: 'ARKETIKET' },
   'ARC.DC': { title: t('DC ark hesabı yapılamadı'), clause: 'NFPA 70E Ek D', fix: t('DC gerilimi, Ibf ve ark süresini girin') },
   'ARC.DGUV': { title: t('DGUV-I 203-077: kutu testi sınıfı yetersiz'), clause: 'DGUV-I 203-077', fix: t('Teknik / örgütsel önlem; sınıf değerlerini doğrulayın') },
   'ARC.IAC.IP': { title: t('IEC TR 61641: Ik3max > iç ark test akımı'), clause: 'IEC TR 61641', fix: t('Daha yüksek iç ark beyanlı pano seçin ya da kısa devre akımını sınırlayın') },
@@ -55,6 +56,7 @@ export function arcRulePack(getStudy) {
     rules: [
       { code: 'ARC.IEEE', scope: 'project', severity: 'warning', title: t('IEEE 1584-2018 çalışması (aralık, ark süresi, kısa devre)'), clause: 'IEEE 1584-2018', codes: ['ARC.RANGE', 'ARC.NOTIME', 'ARC.NOTRIP', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.EKSIK', 'ARC.COEF', 'ARC.DC'], check: by((c) => ['ARC.RANGE', 'ARC.NOTIME', 'ARC.NOTRIP', 'ARC.T2S', 'ARC.NOSC', 'ARC.INF', 'ARC.EKSIK', 'ARC.COEF', 'ARC.DC'].includes(c)) },
       { code: 'ARC.THRESH', scope: 'project', severity: 'warning', title: ARC_RULES['ARC.THRESH'].title, clause: '', check: by((c) => c === 'ARC.THRESH') },
+      { code: 'ARC.LABEL', scope: 'project', severity: 'error', title: ARC_RULES['ARC.LABEL'].title, clause: 'NFPA 70E 130.5(H)', check: by((c) => c === 'ARC.LABEL') },
       { code: 'ARC.DGUV', scope: 'project', severity: 'warning', title: ARC_RULES['ARC.DGUV'].title, clause: 'DGUV-I 203-077', check: by((c) => c === 'ARC.DGUV') },
       { code: 'ARC.IAC', scope: 'project', severity: 'error', title: t('IEC TR 61641 iç ark beyanı denetimi'), clause: 'IEC TR 61641', codes: ['ARC.IAC.IP', 'ARC.IAC.T', 'ARC.IAC.VERI', 'ARC.IAC.NODATA'], check: by((c) => c.startsWith('ARC.IAC')) },
     ],

@@ -291,6 +291,8 @@ export function projectBusways(project, panels = null) {
   let chain = null;
   try { chain = projectShortCircuit(project?.source, list); } catch { chain = null; }
   const zAt = (name) => (name ? chain?.get?.(name)?.Z : chain?.source?.Z0) || null;
+  // ağda başka kaynak varsa kanal başındaki akım zincirdekinden büyüktür (panel.js IkNet, KISADEVRE zarfı)
+  const srcAt = (name) => { const r = name ? panels?.get?.(name) : null; return r?.IkNet > 0 ? { IkStart: r.IkNet, ipStart: r.ipNet } : { Zs: zAt(name) }; };
   const out = [];
   for (const pn of list) {
     if (!pn?.name) continue;
@@ -298,7 +300,7 @@ export function projectBusways(project, panels = null) {
     const f = pn.feeder || {};
     const bwF = normBuswayRef(f.busway, f.L);
     if (bwF) {
-      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: res?.incomplete?.length ? null : res?.It ?? null, cos: res?.cos ?? 0.9, U: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.parent || null) });
+      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: res?.incomplete?.length ? null : res?.It ?? null, cos: res?.cos ?? 0.9, U: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.parent || null) });
       out.push({ where: 'feeder', panel: pn.name, circuit: null, label: t('{name} besleme', { name: pn.name }), bw: bwF, L: bwF.L, check });
     }
     const rows = res?.rows || pn.circuits || [];
@@ -307,7 +309,7 @@ export function projectBusways(project, panels = null) {
       const bw = normBuswayRef(r.busway, r.L);
       if (!bw) continue;
       const three = r.phase === '3F';
-      const check = buswayCheck({ bw, L: bw.L, Ib: r.I ?? null, cos: r.cos ?? 0.9, U: three ? pn.U ?? 400 : pn.U1 ?? 230, phase: three ? 3 : 1, Un: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.name) });
+      const check = buswayCheck({ bw, L: bw.L, Ib: r.I ?? null, cos: r.cos ?? 0.9, U: three ? pn.U ?? 400 : pn.U1 ?? 230, phase: three ? 3 : 1, Un: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, ...srcAt(pn.name) });
       out.push({ where: 'circuit', panel: pn.name, circuit: String(r.no ?? ''), label: `${pn.name}/${r.no}${r.desc ? ' ' + r.desc : ''}`, bw, L: bw.L, check });
     }
   }

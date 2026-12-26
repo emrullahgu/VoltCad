@@ -8,6 +8,9 @@ import { t } from './i18n.js';
 const stores = (project) => Object.values(project?.ext || {}).map((x) => x?.panels).filter((m) => m && typeof m === 'object' && !Array.isArray(m));
 const put = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: true, configurable: true, writable: true }); // "__proto__" adı da güvenli
 
+/** Geçmiş kayıtlar: onaylı ölçümün yazıldığı pano adı sonradan değişmez */
+const HISTORY = new Set(['progress']);
+
 /** Pano yeniden adlandırıldı: ayarları yeni ada taşınır (yeni adın sahipsiz eski kaydı varsa yerini alır) */
 export function renamePanelData(project, from, to) {
   if (!from || !to || from === to) return;
@@ -19,7 +22,8 @@ export function renamePanelData(project, from, to) {
   }
   const pn = project?.list?.find((p) => p.name === from || p.name === to), nos = new Set((pn?.circuits || []).map((c) => String(c.no)));
   const id = idRenamer(from, to, (project?.list || []).map((p) => p.name), nos);
-  for (const x of Object.values(project?.ext || {})) {
+  for (const [sec, x] of Object.entries(project?.ext || {})) {
+    if (HISTORY.has(sec)) continue;
     const m = x?.panels;
     if (!m || typeof m !== 'object' || Array.isArray(m)) { walk(x, id, EXT_FIELDS, from, to); continue; }
     // panels: anahtarı adın kendisidir ve yukarıda taşındı; "D1A/1" adı "D1A" panosunun 1. devresi sanılıp yeniden çevrilmez
@@ -51,7 +55,7 @@ export function deletePanel(project, pn, net = null) {
 const EXT_FIELDS = new Set(['bus', 'pcc', 'panel', 'pano', 'panels']);
 const NET_FIELDS = new Set(['bus', 'a', 'b']);
 /**
- * Kimlikteki pano adını değiştirir: P:ad, M:ad, C:ad/no, B:ad/no, B:üst/→ad, I:kaynak/ad, →ad, circuit:ad/no, ad/no (nos verilirse yalnız o devreler).
+ * Kimlikteki pano adını değiştirir: P:ad, M:ad, besleme:ad, C:ad/no, B:ad/no, B:üst/→ad, I:kaynak/ad, →ad, circuit:ad/no, ad/no (nos verilirse yalnız o devreler).
  * names: bütün pano adları — adı "ad/…" ile başlayan başka panonun kimliğine dokunulmaz.
  */
 function idRenamer(from, to, names, nos = null) {
@@ -60,7 +64,7 @@ function idRenamer(from, to, names, nos = null) {
   const swap = (s, i) => s.slice(0, i) + to + s.slice(i + from.length);
   return (s) => {
     let out = s;
-    const m = /^(?:[PMCB]|circuit):/.exec(out), i = m ? m[0].length : 0;
+    const m = /^(?:[PMCB]|circuit|besleme):/.exec(out), i = m ? m[0].length : 0;
     if (at(out, i)) { const rest = out.slice(i + from.length); if (m ? !rest || rest[0] === '/' : rest[0] === '/' && nos?.has(rest.slice(1))) out = swap(out, i); }
     const a = out.lastIndexOf('→' + from);
     if (a >= 0 && (a === 0 || /[:/]/.test(out[a - 1])) && out.length === a + 1 + from.length && at(out, a + 1)) out = swap(out, a + 1);
@@ -94,14 +98,16 @@ export function renameNet(net, from, to, names = []) {
 /** Çizimde pano adını taşıyan nesnelerin değişikliği: sembol PANO özniteliği, linye güzergâhı ve etiketi, kablo etiketi, sanal kablolama */
 export function renamePanelChanges(doc, from, to, names = []) {
   const all = panelNames(doc, names), out = [], mine = (key) => typeof key === 'string' && splitCircuitKey(key, all)?.pano === from;
-  const key = (k) => to + k.slice(from.length);
+  const key = (k) => to + k.slice(from.length), id2 = idRenamer(from, to, [...all]);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (!e) continue;
     const pano = e.type === 'INSERT' && getAttr(e, 'PANO') === from, rt = mine(e._circuit), lb = mine(e._circuitLabel), vw = e._vwire?.panel === from;
+    const ab = typeof e._arc?.bus === 'string' ? id2(e._arc.bus) : null, arc = ab !== null && ab !== e._arc.bus; // ark etiketinin barası (P:ad): eski adla kalsa etiket denetlenemezdi
+    const tr = typeof e._tray3dRoute === 'string' ? (mine(e._tray3dRoute) ? key(e._tray3dRoute) : id2(e._tray3dRoute)) : null, tray = tr !== null && tr !== e._tray3dRoute;
     const tx = e.type === 'TEXT' && typeof e.text === 'string' && e.text.startsWith(from + '/') && (lb || ((e.layer === LINYE_LAYER || e.layer === 'E-KABLO-ETIKET') && mine(labelKey(e.text, all))));
     const nm = e.type === 'TEXT' && e.layer === 'E-PANO' && e.text === from; // pano sembolünün yanındaki ad
-    if (!pano && !rt && !lb && !tx && !vw && !nm) continue;
+    if (!pano && !rt && !lb && !tx && !vw && !nm && !arc && !tray) continue;
     const after = structuredClone(e);
     if (pano) setAttr(doc, after, 'PANO', to);
     if (rt) after._circuit = key(e._circuit);
@@ -109,6 +115,8 @@ export function renamePanelChanges(doc, from, to, names = []) {
     if (tx) after.text = key(e.text);
     if (nm) after.text = to;
     if (vw) after._vwire.panel = to;
+    if (arc) after._arc.bus = ab;
+    if (tray) after._tray3dRoute = tr;
     out.push({ id, before: structuredClone(e), after });
   }
   return out;
@@ -158,6 +166,7 @@ export function renamePanel({ project, doc, pn, to, save = () => {} }) {
       if (schem) renameSchem(doc, a, b, P.list.map((x) => x.name));
       for (const x of P.list) if (x.parent === a) x.parent = b;
       renamePanelData(P, a, b);
+      if (doc._tray3d?.sel) walk(doc._tray3d.sel, idRenamer(a, b, P.list.map((x) => x.name), new Set((p.circuits || []).map((c) => String(c.no)))), EXT_FIELDS, a, b); // 3B tava kablo seçimi
       p.name = b;
       if (net0 !== net1) doc.net = net; // yalnız bu adım değiştirdiyse
       save();

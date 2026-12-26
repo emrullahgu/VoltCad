@@ -1,0 +1,13 @@
+{
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": "（Ik3 来自网络短路计算 KISADEVRE）",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}：图中电弧闪络标签为 {was} cal/cm²；该母线当前没有有效结果 — 标签无法校验",
+  "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}：图中电弧闪络标签已过期 — 标注 {was} cal/cm²，当前结果 {now} cal/cm²。请删除标签并用 ARKETIKET 重新放置",
+  "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA：分断 {v2} < 0.1 s — 无允通能量 (I²t) 数据；母线槽的 Icw²·tcw = {icw} A²s 须用制造商数据核实",
+  "ağ {ik} kA": "网络 {ik} kA",
+  "Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur": "网络模型中有 {n} 个附加电源：变压器损耗仅含项目变压器，其他电源的分担和损耗未计入合计",
+  "Ark parlaması etiketi": "电弧闪络标签",
+  "Çizimdeki ark etiketi hesap sonucuna uymuyor": "图中电弧闪络标签与计算结果不符",
+  "Etiketi silip ARKETIKET ile yeniden yerleştirin": "删除标签并用 ARKETIKET 重新放置",
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Ik 值已过期：配电盘 {panel} 当前 Ik 最大 {max}，Ik 最小 {min}。请在 TCC 窗口用“获取 Ik”更新；选择性和电缆结果基于旧电流",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "本表仅为项目变压器的链路。网络模型中还有其他电源：分断能力和选择性已按所有运行方式中的最大电流（“网络”值，KISADEVRE）校验。"
+}

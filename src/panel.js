@@ -82,14 +82,17 @@ export function electricalP(c, kind = kindOf(c)) {
  * Kompakt şalterde (125 A üstü) sınır 0,8·Ii'dir; Ii girilmemişse rowDeviceLow.
  * Satırın kendi kaydı (row.ownDev: katalog / TCC) varsa sınır ondan okunur; kayıtta geçerli eğri yoksa sınır bilinmez: noTrip ve ok null.
  * MCB motoru aşırı yüke karşı korumaz: termik röle veya motor koruma şalteri (IEC 60947-4-1) gerekir.
+ * Frekans çeviricili devrede kilitli rotor akımı şebekeden çekilmez: Ist = k·Ib (vfdK, girilmemişse 1; MOTORKALKIS ile aynı, net/model.js vfdOfRow kuralı).
+ * IkSrc: kısa devre katkısının üst sınırı (computeProject IkMotor) yol verme yönteminden bağımsızdır.
  */
 export function motorCheck(row) {
-  const kst = +row.kst > 0 ? +row.kst : KST_DEFAULT;
+  const vfd = row.start === 'VFD' || (row.loadType === 'vfd' && (!row.start || row.start === 'DOL')), kDol = +row.kst > 0 ? +row.kst : KST_DEFAULT;
+  const kst = vfd ? (+row.vfdK > 0 ? +row.vfdK : 1) : kDol;
   if (row.I == null) return null; // Ib bilinmiyor
   const Ist = kst * row.I;
   const noTrip = !row.InUsed ? 0 : row.ownDev ? noTripI(tripModel(row.ownDev)) : band(rowDeviceLow(row)).magLo;
   const ok = noTrip == null ? null : noTrip >= 1.2 * Ist - 1e-9;
-  return { kst, Ist, noTrip, ok, kstAssumed: !(+row.kst > 0) };
+  return { kst, Ist, noTrip, ok, kstAssumed: !vfd && !(+row.kst > 0), IkSrc: kDol * row.I };
 }
 
 /** Yeni pano: devresiz; besleme şekli en sıkı Σ%e sınırını veren "sayaçtan" (kayıtlı projeler kendi değerini korur) */
@@ -145,6 +148,14 @@ function dropOf(c, o, S) {
 let panelNetFn = null;
 export function setPanelNet(fn) { const prev = panelNetFn; panelNetFn = typeof fn === 'function' ? fn : null; return () => { if (panelNetFn === fn) panelNetFn = prev; }; }
 export function panelNet() { try { return panelNetFn?.() || null; } catch { return null; } }
+
+// ---- ağdaki öbür kaynaklar ----
+// Aşağıdaki zincir hesabı tek trafoyu tanır. Ağ modelinde ikinci trafo, jeneratör ya da kuplaj varsa en büyük akım zincirdekinden
+// büyük, jeneratörlü modda en küçük akım çok küçük olabilir: KISADEVRE zarfı setPanelSc ile alınır (src/ext/dimension.js).
+// fn(list, src) → Map(pano adı → {Ik3max, ipmax, Ik1min [A], unk: kaynak verisi eksik mod var}) | null (tek kaynak)
+let panelScFn = null;
+export function setPanelSc(fn) { const prev = panelScFn; panelScFn = typeof fn === 'function' ? fn : null; return () => { if (panelScFn === fn) panelScFn = prev; }; }
+function panelScOf(list, src) { if (!panelScFn) return null; try { return panelScFn(list, src) || null; } catch (err) { console.warn('Ağ kısa devre kancası', err); return null; } }
 
 /** Yedek devre (yük beklenmez): c.spare ya da açıklaması yalnız "Yedek", "Yedek 3", "Yedek devre" olan yüksüz satır */
 export const isSpare = (c) => !c.virtual && !(+c.P > 0) && (c.spare === true || /^\s*(yedek|spare)(\s+(devre|circuit))?(\s*\d+)?\s*$/i.test(String(c.desc || '')) || isSpareText(c.desc));
@@ -335,6 +346,7 @@ export function computeProject(list, src = null) {
   const zeMemo = new Map();
   const sysOf = earthingResolver({ list }, panelNet());
   const srcLoop = scMap?.source?.loop || null;
+  const netSc = panelScOf(list, src);
   const zeOf = (pn, depth = 0) => {
     if (zeMemo.has(pn.name)) return zeMemo.get(pn.name);
     let z = null, derived = false, metal = false, from = pn.Ze !== '' && pn.Ze != null && !isNaN(+pn.Ze) ? 'elle' : null;
@@ -372,20 +384,30 @@ export function computeProject(list, src = null) {
     busy.add(pn.name);
     const kids = topo.kids(pn);
     const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, ...(r.Sk > 0 ? { phQ: Object.fromEntries(Object.entries(r.phQ).map(([k, v]) => [k, v / r.Sk])) } : {}), Imax: Math.max(r.It, r.Imax), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, ...(c.feeder.devKind ? { devKind: c.feeder.devKind } : {}), ...(given(c.feeder.Ii) ? { Ii: c.feeder.Ii } : {}), ...(c.feeder.catalogId || c.feeder.tcc ? { devRec: { catalogId: c.feeder.catalogId, tcc: c.feeder.tcc } } : {}), rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
-    const ze = zeOf(pn);
+    let ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
     // beslemenin kesiti ya da empedans girdisi geçersizse zincirden gelen Ik3 küçük kalabilir: kullanılmaz (boy eksikse Ik3 büyük çıkar, güvenli taraf)
-    const ik3Auto = !(+pn.Ik3 > 0) && sc && ikChainOk(pn);
+    let ik3Auto = !(+pn.Ik3 > 0) && sc && ikChainOk(pn);
     const eff = { ...pn };
-    if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) { eff.Ze = ze.net; eff.ZeIk = ze.z; } // ZeIk: en büyük akım denetimleri (kesme kapasitesi, seçicilik) girilen küçük değerle
     const earth = sysOf(pn.name);
+    // ağdaki en elverişsiz mod (ör. yalnız jeneratör): döngü empedansı zincirdekinden büyükse otomatik kesmede o geçerlidir
+    const nk = netSc?.get(pn.name) || null, zn = nk?.Ik1min > 0 && earth.sys !== 'IT' ? (CMIN * (+pn.U1 || 230)) / nk.Ik1min : null;
+    if (zn != null && ze.z != null && zn > 1.05 * (ze.net ?? ze.z)) { if (ze.derived) { eff.ZeIk = ze.z; ze = { ...ze, z: zn, from: 'IEC 60909' }; } else ze = { ...ze, net: zn }; }
+    if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) { eff.Ze = ze.net; eff.ZeIk = ze.z; } // ZeIk: en büyük akım denetimleri (kesme kapasitesi, seçicilik) girilen küçük değerle
     eff.sys = earth.sys; eff.zeMetal = ze.metal;
     eff.supply = supplyOf(pn);
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
-    const res = computePanel(eff, virtual);
+    const ikNet = nk?.Ik3max > 0 && +eff.Ik3 > 0 && nk.Ik3max / 1000 > (ik3Auto ? 1.005 : 1.05) * +eff.Ik3 ? +(nk.Ik3max / 1000).toFixed(3) : null;
+    if (ikNet) eff.Ik3 = ikNet;
+    // kaynak verisi girilmemiş mod: zincirdeki Ik3 yalnız alt sınırdır; Icn'i aşmıyorsa uygunluk kanıtı değildir
+    let res = computePanel(eff, virtual), ikUnk = false;
+    if (nk?.unk && ik3Auto && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; res = computePanel(eff, virtual); }
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
     res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
-    res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / (ze.net ?? ze.z) : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
+    res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / (ze.net ?? ze.z) : null; res.ik3Auto = !!ik3Auto || !!ikNet; res.Ik3 = +eff.Ik3 || null;
+    if (ikNet) { res.IkNet = ikNet; res.ipNet = nk.ipmax > 0 ? +(nk.ipmax / 1000).toFixed(3) : null; }
+    if (ikUnk) res.IkUnk = true;
+    res.ZeIk = eff.ZeIk ?? ze.z; // en büyük akımın döngüsü (ağdaki en küçük akım değil)
     busy.delete(pn.name);
     memo.set(pn.name, res);
     return res;
@@ -418,7 +440,7 @@ export function computeProject(list, src = null) {
   for (const p of list) cum(p);
   // Ik3 zinciri motorsuzdur: aynı kaynaktaki 3 fazlı motorların katkısının üst sınırı Σ c·kst·IrM (empedanslar yok sayılır) [kA]
   let mot = 0;
-  for (const p of list) for (const r of memo.get(p.name).rows) if (r.motor && r.phase === '3F') mot += r.motor.Ist;
+  for (const p of list) for (const r of memo.get(p.name).rows) if (r.motor && r.phase === '3F') mot += r.motor.IkSrc;
   for (const p of list) { const r = memo.get(p.name); r.IkMotor = r.ik3Auto && mot > 0 ? ((+src?.c || 1.1) * mot) / 1000 : 0; }
   // tali pano ana şalteri ↔ üst panodaki çıkış cihazı
   for (const p of list) {
@@ -429,7 +451,7 @@ export function computeProject(list, src = null) {
     if (v) sameFeederIz(p, rc, v);
     if (!v?.InUsed || !rc.main) continue;
     const up = rowSelDevice(feederRow(v, p), 'C');
-    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), panelIk(rc.ik3Auto ? { ...p, Ik3: rc.Ik3 } : p, rc.Ze), panelIkLow(p, rc.Ze));
+    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), panelIk(rc.ik3Auto ? { ...p, Ik3: rc.Ik3 } : p, rc.ZeIk), panelIkLow(p, rc.ZeIk));
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: up.parametric ? selDeviceText(up) : rowDeviceText(v, 'C') });
   }
   return memo;
