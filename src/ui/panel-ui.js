@@ -12,7 +12,7 @@ import { cableLabels, labelDrift, labelUpdates, labelText, labelTitle, labelFix,
 import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
-import { renamePanel, deletePanel, circuitTracker, dropCircuitData } from '../panelkeys.js';
+import { renamePanel, removePanel, circuitTracker, dropCircuitData } from '../panelkeys.js';
 import { MED_GROUPS } from '../medical.js';
 import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainCbText, iiAssumedText, zeMismatchText, icnDevText, ik3ModeText, ownDevText, recordNote, ownLoopText } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
@@ -339,9 +339,9 @@ export function panelDialog({ focusPick = false } = {}) {
         resolve(null); close();
         if (!(await C.confirm(t('Panoyu sil'), t('{name} silinsin mi? Tali panoları bunun üst panosuna bağlanır.', { name: pn.name }), t('Sil')))) { panelDialog(); return; }
         const left = [...doc.items.values()].filter((it) => it.e.type === 'INSERT' && getAttr(it.e, 'PANO') === pn.name).length;
-        deletePanel(C.project, pn, H().modelDoc?.net);
+        removePanel({ project: () => C.project, doc: H().modelDoc, pn, save: () => C.save(), current: (p) => { C.current = p; } });
         if (left) toast(t('Çizimde "{name}" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)', { name: pn.name, n: left }), true);
-        C.current = C.project.list[0]; C.save(); panelDialog();
+        panelDialog();
       } }, t('Panoyu sil')),
       h('button', { class: 'btn small', type: 'button', title: t('Şebeke ve trafo verileri — IEC 60909 kısa devre zinciri'), onclick: () => { resolve(null); close(); setTimeout(sourceDialog, 0); } }, t('Kaynak / trafo (IEC 60909)')),
       h('label', {}, t('Üst pano'), parentSel),
