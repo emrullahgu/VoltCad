@@ -4,10 +4,10 @@
   "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "변압기 용량을 검토할 수 없음: 공급받는 분전반({list})의 수요 {S} kVA > Sr {Sr} kVA. 유효전력 {P} kW이며 결과는 역률 보상에 따라 달라집니다",
   "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "더 큰 변압기를 선택하거나 부하를 줄이거나 두 번째 변압기를 AGMODELI로 정의하십시오",
   "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "역률 보상을 반영한 부하율을 YUKAKISI로 검토하거나 더 큰 변압기를 선택하십시오",
-  "{n} sembol linye güzergâhının dışında": "심볼 {n}개가 회로 경로를 벗어남",
-  "güzergâh pano sembolüne varmıyor": "경로가 분전반 심볼에 닿지 않음",
+  "{n} sembol linye güzergâhının dışında": "심벌 {n}개가 회로 경로를 벗어남",
+  "güzergâh pano sembolüne varmıyor": "경로가 분전반 심벌에 닿지 않음",
   " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L은 실제 배선 길이가 아닙니다. DEVRE로 경로를 다시 그리십시오)",
-  "Güzergâhın uğramadığı semboller": "경로가 지나지 않는 심볼",
-  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "프로그램이 그린 경로는 각 회로의 모든 심볼을 지납니다.",
+  "Güzergâhın uğramadığı semboller": "경로가 지나지 않는 심벌",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "프로그램이 그린 경로는 각 회로의 모든 심벌을 지납니다.",
   "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "저장된 모선 설정 \"{bus}\"이(가) 모델에 더 이상 없습니다 (분전반이 삭제되었거나 이름이 변경됨)"
 }

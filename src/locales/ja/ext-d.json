@@ -162,7 +162,7 @@
   "(tek tip: {v})": "（単一タイプ: {v}）",
   "(yok — tipsiz armatür hata verir)": "（なし — タイプ未設定の照明器具はエラーになります）",
   "(yok)": "（なし）",
-  "[{\"id\":\"TP1\",\"label\":\"Tali pano\",\"kind\":\"panel\"},{\"id\":\"P1\",\"label\":\"Pompa 1\",\"parent\":\"TP1\",\"devices\":[\"=AYD+TP1-M1\"]}]": "[{\"id\":\"TP1\",\"label\":\"分岐分電盤\",\"kind\":\"panel\"},{\"id\":\"P1\",\"label\":\"ポンプ 1\",\"parent\":\"TP1\",\"devices\":[\"=AYD+TP1-M1\"]}]",
+  "[{\"id\":\"TP1\",\"label\":\"Tali pano\",\"kind\":\"panel\"},{\"id\":\"P1\",\"label\":\"Pompa 1\",\"parent\":\"TP1\",\"devices\":[\"=AYD+TP1-M1\"]}]": "[{\"id\":\"TP1\",\"label\":\"子分電盤\",\"kind\":\"panel\"},{\"id\":\"P1\",\"label\":\"ポンプ 1\",\"parent\":\"TP1\",\"devices\":[\"=AYD+TP1-M1\"]}]",
   "[Sil: {v} | Katman: {v2} | OFFSETGAPTYPE={gapType}]": "[削除: {v} | 画層: {v2} | OFFSETGAPTYPE={gapType}]",
   "{a} bölgeden {b} bölge çıkarıldı → {loops} halka": "{a}個の領域から{b}個の領域を差し引き → {loops}個のループ",
   "{added} eklendi, {changed} değişti, {removed} kalktı{v}": "追加 {added}、変更 {changed}、削除 {removed}{v}",

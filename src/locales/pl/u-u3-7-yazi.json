@@ -68,13 +68,13 @@
   "Bul ve değiştir": "Znajdź i zamień",
   "İşaretli eşleşmeleri değiştir": "Zamień zaznaczone dopasowania",
   "İşaretlileri değiştir": "Zamień zaznaczone",
-  "Nesne kilitli katmanda; düzenlenemez": "Obiekt znajduje się na zamkniętej warstwie; nie można go edytować",
+  "Nesne kilitli katmanda; düzenlenemez": "Obiekt znajduje się na zablokowanej warstwie; nie można go edytować",
   "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Tryb przeglądu: tekstów nie można edytować (REVIEW, aby wyjść)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
-    "one": "{n} dopasowanie na zamkniętej warstwie, nie zmieniono",
-    "few": "{n} dopasowania na zamkniętych warstwach, nie zmieniono",
-    "many": "{n} dopasowań na zamkniętych warstwach, nie zmieniono",
-    "other": "{n} dopasowania na zamkniętych warstwach, nie zmieniono"
+    "one": "{n} dopasowanie na zablokowanej warstwie, nie zmieniono",
+    "few": "{n} dopasowania na zablokowanych warstwach, nie zmieniono",
+    "many": "{n} dopasowań na zablokowanych warstwach, nie zmieniono",
+    "other": "{n} dopasowania na zablokowanych warstwach, nie zmieniono"
   },
   "{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)": {
     "one": "Nie zmieniono {n} dopasowania w wymiarach (tekst w bloku wymiaru jest inny)",
