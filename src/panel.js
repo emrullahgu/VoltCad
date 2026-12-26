@@ -13,7 +13,7 @@ import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js
 import { withSection, setSection, cableShown } from './cabletext.js';
 import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
-import { earthingResolver, disconnectTime, isFinalCircuit } from './net/protection.js';
+import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCircuit } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
 import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ownDevText, recordNote } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang, tcOut } from './i18n.js';
@@ -152,7 +152,7 @@ export function panelNet() { try { return panelNetFn?.() || null; } catch { retu
 // ---- ağdaki öbür kaynaklar ----
 // Aşağıdaki zincir hesabı tek trafoyu tanır. Ağ modelinde ikinci trafo, jeneratör ya da kuplaj varsa en büyük akım zincirdekinden
 // büyük, jeneratörlü modda en küçük akım çok küçük olabilir: KISADEVRE zarfı setPanelSc ile alınır (src/ext/dimension.js).
-// fn(list, src) → Map(pano adı → {Ik3max, ipmax, Ik1min [A], mode: Ik3max'ı belirleyen işletme modu, unk: kaynak verisi eksik mod var}) | null (tek kaynak)
+// fn(list, src) → Map(pano adı → {Ik3max, ipmax, Ik1min [A], mode: Ik3max'ı belirleyen işletme modu, unk: kaynak verisi eksik mod var, srcOk: Ik1min'i kendi moduyla bulunmuş kaynaklar}) | null (tek kaynak)
 let panelScFn = null;
 export function setPanelSc(fn) { const prev = panelScFn; panelScFn = typeof fn === 'function' ? fn : null; return () => { if (panelScFn === fn) panelScFn = prev; }; }
 function panelScOf(list, src) { if (!panelScFn) return null; try { return panelScFn(list, src) || null; } catch (err) { console.warn('Ağ kısa devre kancası', err); return null; } }
@@ -166,7 +166,7 @@ const hotOf = (f) => hotFactor(f?.ins || insulationOf(f?.cable));
 const zInputs = (f, x) => (f?.busway ? buswayXKnown(f.busway) : given(f?.L) && +f.L >= 0 && posOf(f?.S) != null && !wrong(f?.Spe) && !wrong(x));
 
 /**
- * Otomatik kesme denetimi. Dönüş {loop, miss}: miss, denetimin neden yapılamadığı ('DEV' | 'L' | 'Ze' | 'RA' | 'In' | 'II' | 'S' | 'U' | 'TTZ' | 'ITKAK') ya da null.
+ * Otomatik kesme denetimi. Dönüş {loop, miss}: miss, denetimin neden yapılamadığı ('DEV' | 'L' | 'Ze' | 'RA' | 'In' | 'II' | 'S' | 'U' | 'TTZ' | 'ITKAK' | 'SRC') ya da null.
  * Eksik hat boyuyla (L = 0 alt sınırı) bile sağlanmıyorsa sonuç kesindir ve loop döner.
  * dev: satırın kendi cihaz kaydı (katalog / TCC); Ia o zaman BOYUTLANDIR ile aynı kuralla ondan bulunur (tripIa).
  */
@@ -211,6 +211,7 @@ function rowLoop(pn, c, In, np, dev = null) {
   if (loop.okAny && bw?.R > 0 && !buswayXKnown(c.busway)) return { loop: null, miss: 'bwX' };
   if (loop.okAny && ttLow) return { loop: null, miss: 'TTZ' };
   if (!loop.okAny && sys === 'IT' && own) return { loop: null, miss: 'ITKAK' };
+  if (loop.ok && !loop.okRcd && pn.altSrc) return { loop: null, miss: 'SRC' }; // jeneratör / KGK beslemesinde Ik1 daha küçüktür: aşırı akımla kesme kanıtlanmış sayılmaz
   return { loop, miss: null };
 }
 
@@ -344,7 +345,9 @@ export function computeProject(list, src = null) {
   //  - tali panoda: üst panonun Ze'si + besleme kablosunun faz-PE döngü direnci (c: hotOf; PE kesiti feeder.Spe ya da faz kesiti)
   //  - kök panoda: kaynak/trafo tanımlıysa IEC 60909 faz-PE döngüsü (Dyn, Z(0)T = Z(1)T) + besleme kablosu döngüsü
   const zeMemo = new Map();
-  const sysOf = earthingResolver({ list }, panelNet());
+  const sysOf = earthingResolver({ list }, panelNet()), alts = altSourceMap(list, panelNet());
+  // IT bölümü TN / TT panodan ancak ayırma trafosuyla beslenir: Ze ve Σ%e bu trafonun üzerinden türetilemez
+  const sepOf = (pn) => { const par = pn.parent && byName.get(pn.parent); return !!par && (sysOf(pn.name).sys === 'IT') !== (sysOf(par.name).sys === 'IT'); };
   const srcLoop = scMap?.source?.loop || null;
   const netSc = panelScOf(list, src);
   const zeOf = (pn, depth = 0) => {
@@ -354,7 +357,7 @@ export function computeProject(list, src = null) {
     const typed = from ? posOf(pn.Ze) : null; // 0 ya da eksi döngü empedansı olamaz: denetim yapılmaz, sessizce türetilmez
     if (!from || typed != null) {
       const par = pn.parent && byName.get(pn.parent);
-      const up = par && depth < 50 ? zeOf(par, depth + 1) : null, zp = up?.net ?? up?.z ?? null;
+      const up = par && depth < 50 && !sepOf(pn) ? zeOf(par, depth + 1) : null, zp = up?.net ?? up?.z ?? null;
       if (zp != null) metal = !!up.metal;
       const f = pn.feeder || {};
       const bwLoop = feederBuswayZ(f, { loop: true }); // d3b/busbar-fix: bara kanalı beslemesi faz-PE döngüsü
@@ -394,7 +397,8 @@ export function computeProject(list, src = null) {
     const nk = netSc?.get(pn.name) || null, zn = nk?.Ik1min > 0 && earth.sys !== 'IT' ? (CMIN * (+pn.U1 || 230)) / nk.Ik1min : null;
     if (zn != null && ze.z != null && zn > (ze.derived ? 1 + 1e-6 : 1.05) * (ze.net ?? ze.z)) { if (ze.derived) { eff.ZeIk = ze.z; ze = { ...ze, z: zn, from: 'IEC 60909' }; } else ze = { ...ze, net: zn }; }
     if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) { eff.Ze = ze.net; eff.ZeIk = ze.z; } // ZeIk: en büyük akım denetimleri (kesme kapasitesi, seçicilik) girilen küçük değerle
-    eff.sys = earth.sys; eff.zeMetal = ze.metal;
+    const alt = altUnproven(alts.get(pn.name), nk?.srcOk, earth.sys);
+    eff.sys = earth.sys; eff.zeMetal = ze.metal; eff.altSrc = alt.length > 0;
     eff.supply = supplyOf(pn);
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
     const ikNet = nk?.Ik3max > 0 && +eff.Ik3 > 0 && nk.Ik3max / 1000 > (ik3Auto ? 1 + 1e-6 : 1.05) * +eff.Ik3 ? +(nk.Ik3max / 1000).toFixed(3) : null;
@@ -409,6 +413,7 @@ export function computeProject(list, src = null) {
     // elle girilen Ik3 zincirde hesaplanandan belirgin küçükse Icn "uygun" kanıtı değildir (icnStatus why 'net')
     if (!ik3Auto && !ikNet && res.Ik3 > 0 && sc?.Ik3 / 1000 > 1.05 * res.Ik3 && ikChainOk(pn)) res.ik3Net = sc.Ik3 / 1000;
     if (ikUnk) res.IkUnk = true;
+    if (alt.length) res.altSrc = alt.map((s) => s.name);
     res.ZeIk = eff.ZeIk ?? ze.z; // en büyük akımın döngüsü (ağdaki en küçük akım değil)
     busy.delete(pn.name);
     memo.set(pn.name, res);
@@ -416,6 +421,7 @@ export function computeProject(list, src = null) {
   };
   for (const p of list) calc(p);
   memo.scSource = scMap?.source || null;
+  sourceLoad(topo, src, memo);
   // kümülatif gerilim düşümü (yukarıdan aşağı)
   const cum = (pn, depth = 0) => {
     const r = memo.get(pn.name);
@@ -427,7 +433,7 @@ export function computeProject(list, src = null) {
     r.cumFeedMax = Math.max(r.cumFeed, ...Object.values(r.cumPh));
     // besleme boyu ya da yükü eksikse Σ%e yalnız alt sınırdır: aşıyorsa kesin uygunsuz, aşmıyorsa denetlenemedi
     const upUnk = par ? memo.get(par.name)?.cumUnk : null;
-    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : feedDropMiss(pn));
+    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : feedDropMiss(pn)) || (sepOf(pn) ? 'sep' : null);
     for (const row of r.rows) {
       const pct = row.pct ?? 0, sum = r.cumFeed + pct;
       const max = Math.max(sum, (r.cumPh[row.phase] ?? r.cumFeedMax) + pct); // faz dengesizliğiyle
@@ -457,6 +463,23 @@ export function computeProject(list, src = null) {
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: up.parametric ? selDeviceText(up) : rowDeviceText(v, 'C') });
   }
   return memo;
+}
+
+/** Ağ modelinin ek kaynakları: {ad: bağlı bara (pano) adı, küçük harf} */
+const netSources = (kinds) => (panelNet()?.sources || []).filter((s) => kinds.includes(s?.kind)).map((s) => ({ ...s, ad: String(s.bus ?? '').replace(/^P:/, '').toLocaleLowerCase('tr-TR') }));
+const lowName = (p) => String(p.name).toLocaleLowerCase('tr-TR');
+/**
+ * Proje trafosunun toplam yüklenmesi (res.trafo = {Sr, S, P, names}, kVA / kW), beslediği kök panolara yazılır. Ağ modelinde kendi şebeke / trafo
+ * kaynağı olan kök pano sayılmaz: hangi trafonun ne kadar yük aldığı yalnız YUKAKISI ile bulunur. Panolar arası eşzamanlılık uygulanmaz.
+ */
+function sourceLoad(topo, src, memo) {
+  const Sr = posOf(src?.Sr);
+  if (Sr == null) return;
+  const own = new Set(netSources(['grid', 'mvtrafo', 'trafo']).filter((s) => s.role !== 'backup').map((s) => s.ad));
+  const fed = (p, depth = 0) => own.has(lowName(p)) || (depth < 50 && topo.kids(p).some((c) => fed(c, depth + 1)));
+  const roots = topo.roots.filter((p) => memo.get(p.name)?.Pt > 0 && !fed(p)), sum = (f) => roots.reduce((s, p) => s + f(memo.get(p.name)), 0);
+  const trafo = { Sr, S: sum((r) => r.Pt / Math.max(0.05, r.cos || 1)), P: sum((r) => r.Pt), names: roots.map((p) => p.name) };
+  for (const p of roots) memo.get(p.name).trafo = trafo;
 }
 
 /** Aynı besleme kablosu iki yerde denetlenir (tali panonun besleme satırı, üst panonun çıkış satırı): ortam koşulu farklıysa küçük Iz′ ikisinde de geçerlidir */

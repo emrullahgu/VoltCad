@@ -77,10 +77,17 @@ export function computeAll(ctx = {}) {
     cur = { Sr: +source.Sr, P0, Pk, pei: P0 && Pk ? pei({ Sr: +source.Sr, P0, Pk }) : null, tier: P0 && Pk && tiers.rows.length ? tierCheck({ Sr: +source.Sr, P0, Pk }, tiers.rows) : null };
   }
   const gen = st.gen.loads.length ? sizeGenerator(st.gen) : null;
-  if (gen) gen.stale = genStaleLoads(st.gen.loads, list, res);
+  // liste panolardan bir kez doldurulur; cetvel sonradan değiştiyse (yük, cos φ, verim, kalkış ya da yeni devre) seçilen güç eski yüke göredir
+  if (gen) {
+    gen.stale = !!st.gen.from && st.gen.from !== genLoadsSign(genLoadsFromPanels(list, res)); // elle yazılan liste karşılaştırılmaz
+    const old = gen.stale ? genStaleLoads(st.gen.loads, list, res) : []; // gücü değişen ya da silinenler adıyla yazılır
+    if (gen.stale && gen.warnings) gen.warnings.push(old.length ? staleText(old) : t('Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — "{button}" ile yenileyin', { button: t('Panolardan doldur') }));
+  }
   return { list, res, st, net, sel, cmp, tiers, cur, gen, source, loadKVA, capIn };
 }
 
+/** Listenin dilden bağımsız izi (yük adı çıktı dilindedir) */
+export const genLoadsSign = (loads) => JSON.stringify(loads.map((l) => [l.kW, l.cos, l.eta ?? '', l.kst ?? '', !!l.motor, l.start ?? '']));
 /** Panolardan jeneratör yük listesi (adlar projeye kaydedilir ve rapora yazılır → çıktı dili): motor devreleri ayrı, diğerleri pano başına toplam (talep katsayısıyla) */
 export function genLoadsFromPanels(list, res = null) {
   const out = [], from = (ref, kW) => ({ ref, refKW: kW }); // alındığı pano / devre ve o andaki güç (genStaleLoads)
@@ -103,7 +110,7 @@ export function genStaleLoads(loads, list, res = null) {
   const now = new Map(genLoadsFromPanels(list, res).map((x) => [x.ref, x.kW]));
   return (loads || []).filter((l) => l?.ref != null && Math.abs((now.get(l.ref) ?? 0) - l.refKW) > 1e-3).map((l) => ({ name: l.ref, from: l.refKW, to: now.get(l.ref) ?? null }));
 }
-const staleText = (list, T, loc) => { const f = (v) => (v == null ? '—' : (+v).toLocaleString(numLocale(loc), { maximumFractionDigits: 2 })); return T(N_('Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, "Panolardan doldur" ile yenileyin.'), { list: list.map((x) => `${x.name} (${f(x.from)} → ${f(x.to)} kW)`).join('; ') }); };
+const staleText = (list) => { const f = (v) => (v == null ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: 2 })); return t('Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, "Panolardan doldur" ile yenileyin.', { list: list.map((x) => `${x.name} (${f(x.from)} → ${f(x.to)} kW)`).join('; ') }); };
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
 const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
 const WARN = 'color:var(--warn)';
@@ -283,14 +290,13 @@ function resultNodes(A, { update, build }) {
     h('thead', {}, h('tr', {}, ...[t('Yük'), 'kW', 'cos φ', t('Motor'), 'η', 'Ist/In', t('Kalkış'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...gRows))));
   out.push(h('div', { class: 'row', style: 'gap:6px' },
     h('button', { class: 'btn small', type: 'button', onclick: () => { gs.loads.push({ name: t('Yük'), kW: 10, cos: 0.9, motor: false }); persist(); build(); } }, t('+ Yük')),
-    h('button', { class: 'btn small', type: 'button', title: t('Motor devreleri ayrı, diğer devreler pano başına ks ile toplam'), onclick: () => { gs.loads = genLoadsFromPanels(A.list, A.res); persist(); build(); } }, t('Panolardan doldur'))));
+    h('button', { class: 'btn small', type: 'button', title: t('Motor devreleri ayrı, diğer devreler pano başına ks ile toplam'), onclick: () => { gs.loads = genLoadsFromPanels(A.list, A.res); gs.from = genLoadsSign(gs.loads); persist(); build(); } }, t('Panolardan doldur'))));
   const G = A.gen;
-  if (G?.stale?.length) out.push(h('div', { style: WARN, 'data-loss': 'genstale' }, '⚠ ' + staleText(G.stale, t)));
   if (G && !G.ok) out.push(...G.errors.map((e) => h('div', { class: 'bad' }, e)));
   else if (G) {
     out.push(h('div', {}, t('Ssürekli = {Srun} kVA / {bmax} = {Scont} kVA', { Srun: fmt(G.Srun, 1), bmax: fmt(G.bmax, 2), Scont: fmt(G.Scont, 1) })));
     if (G.step) out.push(h('div', {}, t('En büyük kalkış basamağı: {name} — Skalkış = {Sstart} kVA ({method}); gerilim çökmesi ölçütü Sgen ≥ {Sdip} kVA; kalkış kVA ölçütü ≥ {Scap} kVA', { name: G.step.name, Sstart: fmt(G.step.Sstart, 1), method: START_METHODS[G.step.method]?.label, Sdip: fmt(G.Sdip, 1), Scap: fmt(G.Scap, 1) })));
-    out.push(h('div', {}, t('Belirleyici: {governing} → ', { governing: G.governing }), h('b', { class: G.Sgen ? 'ok' : 'bad' }, G.Sgen ? t('{Sgen} kVA jeneratör', { Sgen: fmt(G.Sgen, 0) }) : t('listede uygun anma yok')), G.Sgen && G.step ? t('  ·  seçilen güçte çökme ≈ %{dip}', { dip: fmt(G.dipAt * 100, 1) }) : ''));
+    out.push(h('div', {}, t('Belirleyici: {governing} → ', { governing: G.governing }), h('b', { class: !G.Sgen ? 'bad' : G.stale ? '' : 'ok' }, G.Sgen ? t('{Sgen} kVA jeneratör', { Sgen: fmt(G.Sgen, 0) }) : t('listede uygun anma yok')), G.Sgen && G.step ? t('  ·  seçilen güçte çökme ≈ %{dip}', { dip: fmt(G.dipAt * 100, 1) }) : ''));
     for (const w of G.warnings) out.push(h('div', { style: WARN }, '⚠ ' + w));
   }
   return out;
@@ -370,8 +376,8 @@ export function reportSection(D, ctx = {}) {
       A.cmp.rows.map((r) => (r.ok ? [String(r.rank ?? (r.overload ? '!' : '')), r.name, f(r.Sr, 0), `${f(r.P0, 2)} / ${f(r.Pk, 2)}`, f(r.price, 0), f(r.TOC, 0), r.pei == null ? '' : f(r.pei * 100, 3)] : ['', r.name, '', '', '', r.error, ''])), { pt: 7.2 });
     D.para(tnOut('TOC = fiyat + A·P0 + B·Pk; PVF = {pvf} ({years} yıl, %{rate}); A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF.', +st.toc.years, { pvf: f(A.cmp.pvf, 3), years: f(st.toc.years, 0), rate: f(st.toc.rate, 1) }), 7.6, { color: '0.3 0.3 0.35' });
   }
-  if (A.gen?.stale.length) D.para(staleText(A.gen.stale, tOut, getOutLang()), 8);
-  if (A.gen?.ok) D.para(tOut('Jeneratör: sürekli {Scont} kVA{step} → {size} (belirleyici: {governing}).', { Scont: f(A.gen.Scont, 1), step: A.gen.step ? tOut(', en büyük kalkış basamağı {Sstart} kVA (çökme ölçütü ≥ {Sdip} kVA)', { Sstart: f(A.gen.step.Sstart, 1), Sdip: f(A.gen.Sdip, 1) }) : '', size: A.gen.Sgen ? f(A.gen.Sgen, 0) + ' kVA' : tOut('uygun anma yok'), governing: A.gen.governing }), 8.5, { bold: true, color: A.gen.Sgen ? OK : BAD });
+  if (A.gen?.ok) D.para(tOut('Jeneratör: sürekli {Scont} kVA{step} → {size} (belirleyici: {governing}).', { Scont: f(A.gen.Scont, 1), step: A.gen.step ? tOut(', en büyük kalkış basamağı {Sstart} kVA (çökme ölçütü ≥ {Sdip} kVA)', { Sstart: f(A.gen.step.Sstart, 1), Sdip: f(A.gen.Sdip, 1) }) : '', size: A.gen.Sgen ? f(A.gen.Sgen, 0) + ' kVA' : tOut('uygun anma yok'), governing: A.gen.governing }), 8.5, { bold: true, color: !A.gen.Sgen ? BAD : A.gen.stale ? WARNC : OK });
+  for (const w of A.gen?.ok ? A.gen.warnings : []) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
   for (const w of net.warnings) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
   D.para(tOut(NOTE, noteParams()), 7.4, { color: '0.3 0.3 0.35' });
 }

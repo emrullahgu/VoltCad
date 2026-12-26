@@ -1,0 +1,3 @@
+{
+  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın": "another source in the network model (generator, UPS, transformer) also supplies this board; the operating mode in which that source supplies it is missing or could not be calculated — define the mode with ISLETMEMODU and the source data with AGMODELI, or use an RCD"
+}

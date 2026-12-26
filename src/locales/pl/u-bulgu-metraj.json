@@ -1,0 +1,17 @@
+{
+  "Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.": "Nie udało się wycenić żadnej z przypisanych pozycji (brak ceny jednostkowej lub kursu albo pozycji nie ma w cennikach); umowa nie została zmieniona. Usuń ostrzeżenia na karcie MALIYET.",
+  "{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.": {
+    "one": "{n} pozycja nie ma ceny i nie wejdzie do nowej umowy: {list}.",
+    "few": "{n} pozycje nie mają ceny i nie wejdą do nowej umowy: {list}.",
+    "many": "{n} pozycji nie ma ceny i nie wejdzie do nowej umowy: {list}.",
+    "other": "{n} pozycji nie ma ceny i nie wejdzie do nowej umowy: {list}."
+  },
+  "{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.": {
+    "one": "Usunięto przypisanie {n} pozycji: cennik nie ma numerów pozycji, a wiersza tego materiału nie znaleziono w nowym pliku. Wybierz pozycję ponownie.",
+    "few": "Usunięto przypisania {n} pozycji: cennik nie ma numerów pozycji, a wierszy tych materiałów nie znaleziono w nowym pliku. Wybierz pozycje ponownie.",
+    "many": "Usunięto przypisania {n} pozycji: cennik nie ma numerów pozycji, a wierszy tych materiałów nie znaleziono w nowym pliku. Wybierz pozycje ponownie.",
+    "other": "Usunięto przypisania {n} pozycji: cennik nie ma numerów pozycji, a wierszy tych materiałów nie znaleziono w nowym pliku. Wybierz pozycje ponownie."
+  },
+  "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "Wyłącznik różnicowoprądowy z członem nadprądowym (RCBO) {c} A {i} mA typ {x} {p}",
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "Obwody z wyłącznikiem RCBO przypisanym z katalogu liczone są jako jedno urządzenie; nie dodaje się dla nich osobno wyłącznika nadprądowego i RCD."
+}

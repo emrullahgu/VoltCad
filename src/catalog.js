@@ -769,6 +769,8 @@ export function cableFromRecord(rec, { phase = '3F', pe = true } = {}) {
 export function applyCable(target, rec, { phase = target?.phase || '3F', where = t('Kablo') } = {}, changes = []) {
   const c = cableFromRecord(rec, { phase, pe: target?.pe !== false });
   if (!c) throw new Error(t('{id}: kablo kaydı değil ya da kesit yok', { id: rec?.id }));
+  // elle girilen Iz′ önceki kablonundur
+  if (+target.Iz > 0 && (+target.S !== c.S || (target.mat || 'Cu') !== c.mat || (target.cableCatalogId && target.cableCatalogId !== rec.id))) clrF(target, 'Iz', changes, where);
   // önceki kablonun PE kesiti yeni kabloya taşınmaz (büyük Spe, Zs değerini olduğundan küçük gösterir)
   if (+target.Spe > 0 && (+target.S !== c.S || +target.Spe > c.S)) clrF(target, 'Spe', changes, where);
   setF(target, 'S', c.S, changes, where);

@@ -50,7 +50,7 @@ function ofis(katlar = kat) {
 const ad = (P, n) => P.list.find((p) => p.name === n);
 const agVerisi = () => normalizeNet({ grid: { earthing: 'TN-S' }, sources: [{ id: 'TR2', kind: 'mvtrafo', bus: 'ADP-B', earthing: 'TN-S', params: { SkQmax: 500, Sr: 1250, uk: 6, Pk: 11 } }, { id: 'JEN', kind: 'gen', bus: 'ACIL', earthing: 'TN-S', params: { Sr: 200 } }],
   couplings: [{ id: 'KUP', a: 'ADP-A', b: 'ADP-B', poles: 4 }],
-  modes: [{ id: 'N', name: 'Normal', kind: 'normal', sw: {} }, { id: 'K', name: 'Kuplaj kapalı', kind: 'parallel', allowParallel: true, active: false, sw: { 'Q:KUP': 'closed' } }, { id: 'T1', name: 'TR2 devre dışı', kind: 'coupling', active: false, sw: { 'M:ADP-B': 'open', 'Q:KUP': 'closed' } }, { id: 'J', name: 'Jeneratör', kind: 'emergency', active: false, sw: { 'Q:JEN': 'closed', 'B:ADP-A/→ACIL': 'open' } }] });
+  modes: [{ id: 'N', name: 'Normal', kind: 'normal', sw: {} }, { id: 'K', name: 'Kuplaj kapalı', kind: 'parallel', allowParallel: true, active: false, sw: { 'Q:KUP': 'closed' } }, { id: 'T1', name: 'TR2 devre dışı', kind: 'coupling', sw: { 'M:ADP-B': 'open', 'Q:KUP': 'closed' } }, { id: 'T2', name: 'TR1 devre dışı', kind: 'coupling', sw: { 'M:ADP-A': 'open', 'Q:KUP': 'closed' } }, { id: 'J', name: 'Jeneratör', kind: 'emergency', active: false, sw: { 'Q:JEN': 'closed', 'B:ADP-A/→ACIL': 'open' } }] });
 const mod = (N, id, on = true) => { N.modes.find((m) => m.id === id).active = on; };
 
 let P, N, W, doc, sonHost;
@@ -82,16 +82,19 @@ test('ofis: talep, bara kanalının düşümü ve Σ%e el hesabıyla aynı', () 
   near(m.get('K7').Pt, Pk, 1e-9); near(m.get('KOLON').Pt, 0.8 * 12 * Pk, 1e-6); near(m.get('EV').Pt, 0.3 * 440, 1e-9); near(m.get('CHL').Pt, 220 / 0.95, 1e-9);
   near(m.get('ADP-A').Pt, 0.8 * (0.8 * 12 * Pk + 37 / 0.93 + 1 + 15), 1e-4);
   const k = m.get('KOLON'), tan = Math.tan(Math.acos(k.cos)); near(k.feed.pct, (100 * k.Pt * 1000 * 0.048 * (0.03 + 0.02 * tan)) / 400 ** 2, 1e-6); // R′ = 0,03, X′ = 0,02 mΩ/m, 48 m
-  for (const p of P.list) assert.equal(panelStatus(p, m.get(p.name)).status, 'ok', `${p.name} ${JSON.stringify(panelStatus(p, m.get(p.name)))}`);
+  // iki trafonun beslediği modlar etkin: kesin sonuç. Jeneratör modu etkin değil: ACIL'deki KAK'sız pompada otomatik kesme "kontrol edilemedi" (KGK devreleri KAK ile kesilir)
+  for (const p of P.list) { const s = panelStatus(p, m.get(p.name)), jen = p.name === 'ACIL'; assert.equal(s.status, jen ? 'unchecked' : 'ok', `${p.name} ${JSON.stringify(s)}`); if (jen) assert.ok(s.level.some((q) => q.code === 'PNL.LOOPUNK' && /JEN/.test(q.text)), p.name); }
   tutarli('ilk');
 });
 
 test('kuplaj kapanınca iki trafo paralel çalışır: PANO kesme kapasitesini tek trafonun akımıyla "uygun" göstermez', async () => {
+  hesap(); N = null; const zincir = computeProject(P.list, P.source).get('ADP-A').Ik3;
   let m = hesap(); const once = m.get('ADP-A').Ik3;
   // el hesabı: bir kol Z = ZQ + KT·ZT + kablo (15 m, 4 × 240 mm²); ana baralar kuplajla birleşince Z/2
   const zq = 1.1 * 400 ** 2 / 500e6, ZT = 0.06 * 400 ** 2 / 1250e3, RT = 11e3 * 400 ** 2 / 1250e3 ** 2, XT = Math.sqrt(ZT ** 2 - RT ** 2), KT = 0.95 * 1.1 / (1 + 0.6 * XT / (400 ** 2 / 1250e3));
-  const kol = (rx) => { const xq = rx ? 0.995 * zq : zq / Math.sqrt(1.01); return Math.hypot(0.1 * xq + KT * RT + 15 / (56 * 960), xq + KT * XT + 0.08 * 15 / 4000); };
-  near(once, 1.1 * 400 / (Math.sqrt(3) * kol(true)) / 1000, 1e-4);
+  const kol = (rx, L = 15) => { const xq = rx ? 0.995 * zq : zq / Math.sqrt(1.01); return Math.hypot(0.1 * xq + KT * RT + L / (56 * 960), xq + KT * XT + 0.08 * L / 4000); };
+  near(zincir, 1.1 * 400 / (Math.sqrt(3) * kol(true)) / 1000, 1e-4);
+  near(once, 1.1 * 400 / (Math.sqrt(3) * kol(true, 0)) / 1000, 2e-3); // TR1 devre dışıyken A'yı TR2 besler (kablosuz bağlı): zincirdekinden büyük
   assert.equal(panelStatus(ad(P, 'ADP-A'), m.get('ADP-A')).status, 'ok');
   mod(N, 'K'); m = tutarli('kuplaj');
   assert.ok(m.get('ADP-A').Ik3 >= 1.1 * 400 / (Math.sqrt(3) * kol(false) / 2) / 1000 * (1 - 1e-3)); assert.ok(m.get('ADP-A').Ik3 < 2.4 * once, 'motor payı küçük');
@@ -99,18 +102,19 @@ test('kuplaj kapanınca iki trafo paralel çalışır: PANO kesme kapasitesini t
   assert.match(panelCsv(ad(P, 'ADP-A'), P.list, P.source), /Kuplaj kapalı/); assert.ok((await electricalReport(P.list, {}, P.source)).length > 5000);
   // elle girilmiş eski değer: ağın akımına Icn yetmiyorsa "uygun değil" (kaynak verisi tam); tek trafoda zincirdekinden küçük değer "kontrol edilemedi"
   ad(P, 'ADP-A').Ik3 = once; let s = panelStatus(ad(P, 'ADP-A'), computeProject(P.list, P.source).get('ADP-A')); assert.equal(s.status, 'bad'); assert.ok(s.level.some((q) => q.code === 'PNL.ICN'));
-  const ag = N; N = null; Object.assign(ad(P, 'ADP-A'), { Ik3: once / 2, Icn: 0.98 * once }); s = panelStatus(ad(P, 'ADP-A'), computeProject(P.list, P.source).get('ADP-A')); assert.equal(s.status, 'unchecked'); assert.ok(s.level.some((q) => q.code === 'PNL.ICNUNK'));
+  const ag = N; N = null; Object.assign(ad(P, 'ADP-A'), { Ik3: zincir / 2, Icn: 0.98 * zincir }); s = panelStatus(ad(P, 'ADP-A'), computeProject(P.list, P.source).get('ADP-A')); assert.equal(s.status, 'unchecked'); assert.ok(s.level.some((q) => q.code === 'PNL.ICNUNK'));
   Object.assign(ad(P, 'ADP-A'), { Ik3: once, Icn: 50 }); N = ag;
   ad(P, 'ADP-A').Icn = 100; s = panelStatus(ad(P, 'ADP-A'), computeProject(P.list, P.source).get('ADP-A')); assert.equal(s.status, 'ok');
   // sürücülü motorların payı: ILR/IrM = 3, RM/XM = 0,10; ana baralarda iki 110 kW motor (kablo empedansı yok sayılınca) en çok 3·ΣIrM verir
   const mot = kisa().perMode.get('N').max.buses.get('P:CHL'), IrM = 2 * 110e3 / 0.95 / 0.95 / (Math.sqrt(3) * 400); const pay = mot.contrib.find((x) => x.id === 'motors').I; assert.ok(pay > 0.9 * 1.1 * 3 * IrM && pay < 1.1 * 3 * IrM + 1, `${pay} A`);
   // kuplaj ve ek kaynak yoksa sonuç değişmez
-  mod(N, 'K', false); N = null; ad(P, 'ADP-A').Ik3 = ''; assert.equal(computeProject(P.list, P.source).get('ADP-A').Ik3, once);
+  mod(N, 'K', false); N = null; ad(P, 'ADP-A').Ik3 = ''; assert.equal(computeProject(P.list, P.source).get('ADP-A').Ik3, zincir);
 });
 
 test('jeneratör modunda en küçük arıza akımı küçülür: PANO otomatik kesmeyi şebeke değeriyle "uygun" göstermez', () => {
   let m = hesap(); ad(P, 'ACIL').circuits.push(c('3', 'Duman tahliye', 'diger', '3F', 100, 0.9, 40, 'NHXMH 5x95', 95, { curve: 'C', In: 200, rcd: false }));
-  m = computeProject(P.list, P.source); const r0 = m.get('ACIL').rows[2]; assert.equal(r0.loop.ok, true);
+  m = computeProject(P.list, P.source); let r0 = m.get('ACIL').rows[2]; assert.equal(r0.loop, null); assert.equal(r0.loopMiss, 'SRC', 'jeneratör modu hesapta yok: şebekeyle bulunan sonuç kanıt değildir');
+  setPanelNet(() => null); setPanelSc(null); r0 = computeProject(P.list, P.source).get('ACIL').rows[2]; assert.equal(r0.loop.ok, true); setPanelNet(() => N); setPanelSc((list, src) => panelNetSc(list, src, N)); // yalnız şebeke
   mod(N, 'J'); m = tutarli('jeneratör'); const r1 = m.get('ACIL').rows[2], X = 0.12 * 400 ** 2 / 200e3; // x″d = %12, 200 kVA
   // Zs = (2·Z1 + Z0)/3 = X″·(2 + 0,5)/3 (Z0 = 0,5·x″d, R = 0,15·X), MCCB 200 A, Ii = 10·In → Ia = 1,2 · 2000 = 2400 A
   const KG = 1.1 / (1 + 0.12 * 0.6); near(m.get('ACIL').Ze, KG * (2.5 / 3) * X * Math.hypot(1, 0.15) * (230 * Math.sqrt(3) / 400), 1e-6); // Ze · Ia = 198 V, hat eklenir

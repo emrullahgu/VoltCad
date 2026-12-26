@@ -7,9 +7,9 @@
 //   COSTXLSX, MALIYETXLSX              formüllü Excel · COSTPDF, MALIYETPDF: PDF · COSTWORD, MALIYETWORD: Word (src/costreport.js)
 // Eşlemeler ve fiyat listeleri proje verisinde saklanır (project.ext.boqcost → .vcad ve tarayıcı).
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerInit, extData, getHost, onActiveDoc } from '../ext-api.js';
-import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES, DEFAULT_LINEAR_RULES } from '../boqcost.js';
+import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES, DEFAULT_LINEAR_RULES, replaceList, raiseList, changeCurrency } from '../boqcost.js';
 import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, newListId } from '../prices.js';
-import { t, getLang, numLocale, tOut, N_, tc } from '../i18n.js';
+import { t, tn, getLang, numLocale, tOut, N_, tc } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { tData, matchesShown } from '../i18n-data.js';
 import { itemText, unitText } from '../symtext.js';
@@ -149,19 +149,24 @@ export function addList(text, name, source = '') {
   const r = parsePriceList(text, { name, currency: st.currency, source });
   if (r.errors.length) { report(t('"{name}" yüklenemedi', { name }), r.errors, r.warnings, true); return null; }
   const old = st.lists.findIndex((l) => l.name === r.list.name);
-  if (old >= 0) {
-    const prevId = st.lists[old].id;
-    r.list.id = prevId;
-    st.lists[old] = r.list;
-  } else st.lists.push(r.list);
+  let dropped = [];
+  if (old >= 0) dropped = replaceList(st, old, r.list); else st.lists.push(r.list);
   // yeni para birimleri: kur alanı açılır (boş → "kur yok")
   for (const it of r.list.items) if (it.currency && it.currency !== st.currency && !(it.currency in st.rates)) st.rates[it.currency] = '';
   persist();
   const n = runAutoMatch(false);
+  const lost = lostNote(dropped);
+  if (lost) r.warnings.unshift(lost);
   const msg = t('"{name}": {length} poz {v}; {n} kalem otomatik eşlendi', { name: r.list.name, length: r.list.items.length, v: old >= 0 ? t('güncellendi') : t('yüklendi'), n });
   if (r.warnings.length) report(msg, [], r.warnings, false); else H?.toast(msg);
   refresh();
   return r.list;
+}
+
+/** Yenilenen listede satırı bulunamadığı için eşlemesi kaldırılan ve otomatik de eşlenemeyen kalemlerin uyarısı */
+export function lostNote(keys) {
+  const n = keys.filter((k) => !costState().map[k]?.poz).length;
+  return n ? tn('{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.', n) : '';
 }
 
 function report(title, errors, warnings, bad) {
@@ -321,7 +326,7 @@ function render(el) {
     h('summary', { class: 'muted', style: 'cursor:pointer' }, t('Fiyat listeleri ({length})', { length: st.lists.length })),
     ...st.lists.map((l, i) => h('div', { class: 'row', style: 'gap:4px;align-items:center;margin-top:4px;flex-wrap:wrap' },
       h('span', { style: 'flex:1;min-width:120px', title: `${l.source || ''} ${l.date || ''}` }, `${i + 1}. ${l.name}`, h('span', { class: 'muted' }, t(' — {length} poz', { length: l.items.length }))),
-      i > 0 ? btn('↑', t('Öncelik: aynı poz birden çok listede varsa üstteki kullanılır'), () => set(() => { st.lists.splice(i - 1, 0, st.lists.splice(i, 1)[0]); })) : null,
+      i > 0 ? btn('↑', t('Öncelik: aynı poz birden çok listede varsa üstteki kullanılır'), () => set(() => raiseList(st, i))) : null,
       btn('CSV', t('Listeyi şablon biçiminde kaydet'), () => saveCsv(`${l.name}.csv`, priceListCsv(l), 'CSV')),
       btn(t('Kaldır'), t('Listeyi projeden kaldırır (eşlemeler korunur; poz bulunamazsa uyarı verilir)'), async () => {
         if (H.confirm && !(await H.confirm(t('Fiyat listesini kaldır'), t('"{name}" listesi projeden kaldırılsın mı? Eşlemeler korunur.', { name: l.name }), t('Kaldır')))) return;
@@ -337,7 +342,7 @@ function render(el) {
   const settings = h('details', {},
     h('summary', { class: 'muted', style: 'cursor:pointer' }, t('Ayarlar (para birimi, KDV, kur, fire)')),
     h('div', { class: 'prop-grid', style: 'margin-top:6px' },
-      h('label', {}, t('Para birimi')), h('input', { value: cur, title: t('Toplamların para birimi (ISO 4217: TRY, EUR, USD…)'), onchange: (e) => set(() => { st.currency = currencyCode(e.target.value, cur); }) }),
+      h('label', {}, t('Para birimi')), h('input', { value: cur, title: t('Toplamların para birimi (ISO 4217: TRY, EUR, USD…)'), onchange: (e) => set(() => changeCurrency(st, currencyCode(e.target.value, cur))) }),
       h('label', {}, t('KDV')), h('div', { class: 'row', style: 'gap:4px;align-items:center' },
         h('input', { type: 'checkbox', checked: !!st.vatOn, onchange: (e) => set(() => { st.vatOn = e.target.checked; }) }),
         h('input', { type: 'number', min: '0', max: '100', step: 'any', value: st.vatPct, style: 'width:70px', title: t('KDV oranı % (proje tarihindeki yürürlükteki oran)'), onchange: (e) => { const v = girilen(e.target, st.vatPct, H.toast); if (v != null) set(() => { st.vatPct = Math.min(100, Math.max(0, v)); }); } }), '%'),

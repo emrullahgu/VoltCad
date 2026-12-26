@@ -1,0 +1,11 @@
+{
+  "Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.": "対応付けた項目のうち価格を計算できたものがありません（単価または為替レートがないか、項目コードがリストにありません）。契約は変更していません。「MALIYET」タブの警告を解消してください。",
+  "{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.": {
+    "other": "{n} 件の項目は価格がないため、新しい契約に含まれません：{list}。"
+  },
+  "{n} kalemin eşlemesi kaldırıldı: listede poz numarası yok ve malzemenin satırı yeni dosyada bulunamadı. Pozunu yeniden seçin.": {
+    "other": "{n} 件の項目の対応付けを解除しました：リストに項目コードがなく、新しいファイルにこの材料の行が見つかりません。項目コードを選び直してください。"
+  },
+  "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "過電流保護付漏電遮断器（RCBO）{c} A {i} mA タイプ{x} {p}",
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "カタログから RCBO を割り当てた回路は 1 台の機器として数えています。遮断器と漏電遮断器を別に計上することはありません。"
+}

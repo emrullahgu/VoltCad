@@ -1,0 +1,11 @@
+{
+  "Tıbbi mekân": "Medical location",
+  "tıbbi değil": "not medical",
+  "grup {n}": "group {n}",
+  "grubu seçilmedi": "group not selected",
+  "Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın": "Medical location ({grup}): the IEC 60364-7-710 rules (medical IT system, RCD selection, supplementary equipotential bonding, safety supply and changeover time) are not checked by the program; verify them manually",
+  "Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde \"Tıbbi mekân\" alanından belirtin": "Verify the rules for medical locations manually; if the location is not medical, say so in the \"Medical location\" field of the board window",
+  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "The program does not check the IEC 60364-7-710 rules: circuits in medical locations are never reported as compliant. Automatic: from the board name and circuit description",
+  "Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok": "Σ%e from source could not be checked: the voltage drop of the isolating transformer supplying the IT system is not in the model",
+  "Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — \"{button}\" ile yenileyin": "The board loads changed after the load list was filled from the boards: the generator rating is based on the old loads — refresh with \"{button}\""
+}

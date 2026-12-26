@@ -10,14 +10,16 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, cableTitle, parallelCount, lineName, hasLine, diagramFilter, diagramNotes, lineNotes, driftNotes } from './boq.js';
+import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 
 export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
+/** Kaçak akım korumalı otomat (tek cihaz) */
+export const rcboName = (curve, In, three, k) => `Kaçak akım korumalı otomatik sigorta (RCBO) ${curve}${In ?? '?'} A ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`;
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
 import { UNIT_METERS } from './units.js';
-import { fold, unitFactor, unitKey, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum } from './prices.js';
+import { fold, unitFactor, unitKey, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum, csvFull, isRowPoz } from './prices.js';
 import { t, tOut, N_, withOutLang, getLang } from './i18n.js';
 import { registry as EXT } from './ext-api.js';
 import { effectiveBlockName } from './dxf/effname.js';
@@ -59,6 +61,7 @@ export function normalizeState(st) {
   }
   st.currency = currencyCode(st.currency, 'TRY');
   st.vatPct = Math.min(100, Math.max(0, num(st.vatPct, 20)));
+  if (st.ratesBy != null && (typeof st.ratesBy !== 'object' || Array.isArray(st.ratesBy))) delete st.ratesBy; // öbür toplam para birimlerinin kurları (changeCurrency)
   st.lists = st.lists.filter((l) => l && typeof l === 'object' && Array.isArray(l.items));
   for (const l of st.lists) { l.id = String(l.id || ''); l.name = String(l.name || 'Fiyat listesi'); l.currency = currencyCode(l.currency, st.currency); }
   st.extra = st.extra.filter((x) => x && typeof x === 'object').map((x) => ({ id: String(x.id || ''), cat: String(x.cat || 'Ek kalemler'), item: String(x.item || ''), unit: String(x.unit || 'adet'), qty: num(x.qty, 0), panel: String(x.panel || '') }));
@@ -118,9 +121,9 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
       const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
-      add('Şalt', deviceName(c.curve || 'B', In, three, c), 'adet', 1, pn.name);
-      const k = rcdOf(c);
-      if (k) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
+      const k = rcdOf(c), rcbo = isRcbo(c, In);
+      add('Şalt', rcbo ? rcboName(c.curve || 'B', In, three, k) : deviceName(c.curve || 'B', In, three, c), 'adet', 1, pn.name);
+      if (k && !rcbo) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
     }
     for (const v of r?.rows || []) if (v.virtual) add('Şalt', deviceName(v.curve || 'C', v.InUsed, true, v), 'adet', 1, pn.name);
     if (hasLine(pn.feeder)) add('Kablolar', cableTitle(lineName(pn.feeder)), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, t('pano besleme hatları dahil'), normCable(lineName(pn.feeder)));
@@ -239,13 +242,42 @@ export function matchScore(row, item) {
 export function resolvePrice(lists, ref) {
   if (!ref?.poz) return null;
   const k = fold(ref.poz).trim();
-  const order = ref.list ? [...lists.filter((l) => l.id === ref.list), ...lists.filter((l) => l.id !== ref.list)] : lists;
+  const order = ref.list ? [...lists.filter((l) => l.id === ref.list), ...(isRowPoz(k) ? [] : lists.filter((l) => l.id !== ref.list))] : lists; // "#12" başka listede başka malzemedir
   for (const l of order) { const it = l.items.find((x) => fold(x.poz).trim() === k); if (it) return { item: it, list: l }; }
   return null;
 }
 
 /** Poz bulunamadı ya da eşlemedeki listede değil: aynı numara başka listede bambaşka bir malzeme olabilir */
 const otherList = (hit, ref) => !hit || !!(ref?.list && hit.list.id !== ref.list);
+const samePoz = (a, b) => fold(a).trim() === fold(b).trim();
+/**
+ * Yüklü listenin (i) yerine yeni sürümünü koyar; eşlemeler poz numarasıyla korunur. Poz numarası olmayan satırın ("#12") eşlemesi
+ * aynı tanım ve birimdeki tek satıra taşınır; böyle bir satır yoksa kaldırılır (fire kalır).
+ * @returns {string[]} eşlemesi kaldırılan kalem anahtarları
+ */
+export function replaceList(st, i, list) {
+  const old = st.lists[i], dropped = [];
+  list.id = old.id;
+  st.lists[i] = list;
+  for (const [key, m] of Object.entries(st.map)) {
+    if (m.list !== list.id || !isRowPoz(m.poz)) continue;
+    const was = old.items.find((x) => samePoz(x.poz, m.poz));
+    const hits = was ? list.items.filter((x) => samePoz(x.desc, was.desc) && unitKey(x.unit) === unitKey(was.unit)) : [];
+    if (hits.length === 1) { st.map[key] = { ...m, poz: hits[0].poz }; continue; }
+    const rest = { ...m };
+    delete rest.poz; delete rest.list; delete rest.auto;
+    st.map[key] = rest;
+    dropped.push(key);
+  }
+  return dropped;
+}
+/** Listeyi (i) bir sıra öne alır: geçtiği listeye bağlı eşlemelerden pozu bu listede de fiyatlı olanlar artık bu listeyi kullanır */
+export function raiseList(st, i) {
+  if (!(i > 0 && i < st.lists.length)) return;
+  const [up] = st.lists.splice(i, 1), over = st.lists[i - 1];
+  st.lists.splice(i - 1, 0, up);
+  for (const [key, m] of Object.entries(st.map)) if (m.list === over.id && !isRowPoz(m.poz) && up.items.some((x) => x.price != null && samePoz(x.poz, m.poz))) st.map[key] = { ...m, list: up.id };
+}
 
 /**
  * Eşlenmemiş kalemler için poz önerisi.
@@ -303,6 +335,20 @@ export function rateOf(st, cur) {
   if (!cur || cur === st.currency) return 1;
   const r = num(st.rates?.[cur]);
   return r > 0 ? r : null;
+}
+
+/** Toplam para birimini değiştirir. Kurlar eski birime göredir: onunla saklanır, yeni birimin (varsa) kendi kurları gelir */
+export function changeCurrency(st, cur) {
+  if (cur === st.currency) return;
+  st.ratesBy = { ...(st.ratesBy || {}), [st.currency]: st.rates };
+  st.rates = { ...(st.ratesBy[cur] || {}) };
+  st.currency = cur;
+}
+/** 1 toplam para birimi kaç `to` eder: girilen kurun tersi ya da `to` birimindeyken girilmiş kur; bilinmiyorsa null */
+export function rateTo(st, to) {
+  if (!to || to === st.currency) return 1;
+  const r = num(st.rates?.[to]), back = num(st.ratesBy?.[to]?.[st.currency]);
+  return r > 0 ? 1 / r : back > 0 ? back : null;
 }
 
 /**
@@ -391,7 +437,7 @@ export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes =
     [tOut('Kategori'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Fiyat listesi'), tOut('Fire %'), tOut('Miktar (fire dahil)'), tOut('Fiyat birimi'), tOut('Birim fiyat'), tOut('Para birimi'), tOut('Kur'), tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Durum')]];
   for (const L of cost.lines) {
     R.push([srcOut(L.cat), itemOut(L), csvNum(L.qty, 6), unitLabelOut(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, round(L.qty, 3) === L.qty ? 3 : 6) : '',
-      L.poz ? unitLabelOut(L.priceUnit) : '', L.unitPrice != null ? csvNum(L.unitPrice, 4) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
+      L.poz ? unitLabelOut(L.priceUnit) : '', L.unitPrice != null ? csvFull(L.unitPrice) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.amount) : L.amountForeign != null ? `(${csvNum(L.amountForeign)} ${L.currency})` : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.labor) : '', L.status === 'ok' || L.status === 'warn' ? csvNum(L.material) : '',
       [STATUS_TEXT[L.status] ? tOut(STATUS_TEXT[L.status]) : '', ...(L.warningsOut || L.warnings)].filter(Boolean).join('; ')]);

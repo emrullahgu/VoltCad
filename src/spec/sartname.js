@@ -8,8 +8,8 @@
 // Şablon dili bilinçli olarak küçüktür (eval yok): {ad} ya da {ad|varsayılan} yer tutucu; [[ … ]] isteğe bağlı parça —
 // içindeki yer tutuculardan biri boşsa parça tümüyle düşer.
 // Arayüz: src/ext/budget.js (SARTNAME) · Belge: docs/features/budget.md
-import { computeCost, resolvePrice, CATS, deviceName } from '../boqcost.js';
-import { normCable, lineName } from '../boq.js';
+import { computeCost, resolvePrice, CATS, deviceName, rcboName } from '../boqcost.js';
+import { normCable, lineName, isRcbo } from '../boq.js';
 import { computeProject, rcdOf } from '../panel.js';
 import { KINDS, rangeText } from '../catalog.js';
 import { blockLabel } from '../count.js';
@@ -109,7 +109,7 @@ export function parseSpecForm(text, opt = {}) {
 const numTr = (s) => { const v = Number(String(s).replace(',', '.')); return Number.isFinite(v) ? v : null; };
 /**
  * Keşif kalem adından tür ve nitelik ipucu (src/boqcost.js costQuantities kalem adları ile aynı kalıplar).
- * @returns {{type: 'cable'|'mcb'|'mccb'|'rcd'|'main'|'panel'|'symbol'|'linear'|'other', ...}}
+ * @returns {{type: 'cable'|'mcb'|'rcbo'|'mccb'|'rcd'|'main'|'panel'|'symbol'|'linear'|'other', ...}}
  */
 export function itemHint(row) {
   const cat = str(row?.cat), item = str(row?.item);
@@ -121,6 +121,8 @@ export function itemHint(row) {
   if (cat === 'Şalt') {
     let m = /\(MCB\)\s*([A-Z])\s*(\d+(?:[.,]\d+)?|\?)\s*A\s*(\d)P/i.exec(item);
     if (m) return { type: 'mcb', curve: m[1].toUpperCase(), In: numTr(m[2]), poles: +m[3] };
+    m = /\(RCBO\)\s*([A-Z])\s*(\d+(?:[.,]\d+)?|\?)\s*A\s*(\d+(?:[.,]\d+)?)\s*mA\s*(\w+)\s*tipi\s*(\d)P/i.exec(item);
+    if (m) return { type: 'rcbo', curve: m[1].toUpperCase(), In: numTr(m[2]), IdN: numTr(m[3]), rcdType: m[4].toUpperCase(), poles: +m[5] };
     m = /\(MCCB\)\s*(\d+(?:[.,]\d+)?)\s*A\s*(\d)P/i.exec(item);
     if (m) return { type: 'mccb', In: numTr(m[1]), poles: +m[2] };
     m = /\(KAK\)\s*(\d+(?:[.,]\d+)?)\s*mA\s*(\w+)\s*tipi\s*(\d)P/i.exec(item);
@@ -165,6 +167,7 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       const k = rcdOf(c);
+      if (isRcbo(c, In)) { add(`Şalt|${rcboName(c.curve || 'B', In, three, k)}`, c.catalogId); continue; }
       if (c.catalogId) add(`Şalt|${deviceName(c.curve || 'B', In, three, c)}`, c.catalogId);
       // KAK kaydı: rcdCatalogId (catalog.js applyDevice RCD/RCBO için yazar); yoksa koruma kaydı yalnız RCBO/RCD ise
       let rid = c.rcdCatalogId || null;
@@ -199,6 +202,9 @@ export function guessCatalog(hint, records = []) {
   }
   if (hint.type === 'mcb' && hint.In) {
     return recs.find((r) => r.kind === 'MCB' && str(r.trip?.params?.curve).toUpperCase() === hint.curve && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles) || null;
+  }
+  if (hint.type === 'rcbo' && hint.In) {
+    return recs.find((r) => r.kind === 'RCBO' && str(r.trip?.params?.curve).toUpperCase() === hint.curve && has(r.electrical?.In, hint.In) && str(r.electrical?.rcdType).toUpperCase() === hint.rcdType && has(r.electrical?.IdN_mA, hint.IdN) && (+r.electrical?.poles || 0) === hint.poles) || null;
   }
   if (hint.type === 'mccb' && hint.In) {
     return recs.find((r) => r.kind === 'MCCB' && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles) || null;

@@ -444,6 +444,16 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   const perMode = new Map();
   for (const m of ms) perMode.set(m.id, solveMode(M, m, S, { T: topo?.get(m.id) || null }));
   const pick = (where, kase, id, q) => (r) => r[kase][where].get(id)?.[q] ?? null;
+  // Ik1min'i bir modda kaynak verisiyle bulunmuş kaynaklar (protection.js altUnproven): jeneratör, KGK ve depolama yalnız şebekesiz (ada) modda
+  // sayılır; şebekeyle paralel modun akımı onların tek başına verdiği akım değildir
+  const coveredSources = (id) => {
+    const ok = new Set(), weak = (s) => ['gen', ...CONV].includes(M.nodes.get(s)?.srcKind);
+    for (const r of perMode.values()) {
+      const b = r.min.buses.get(id), sup = r.T.supply.get(id) || [];
+      if (b?.Ik1 > 0 && !b.noSource && !b.mvOnly && !b.missing.length) for (const s of sup) if (!weak(s) || sup.every(weak)) ok.add(s.replace(/^SRC:/, ''));
+    }
+    return ok;
+  };
   const env = (where, id) => {
     const o = {};
     // sonsuz kaynaklı (sonuç verilmeyen) bir mod varsa en büyük akım o moddadır: sonlu değer zarfa yazılmaz (null)
@@ -463,6 +473,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     // kaynak verisi (S"kQ) girilmemiş mod: akımlar kaynak empedansı olmadan bulunur, yalnız üst sınırdır
     o.noSource = [...perMode.values()].some((r) => r.max[where].get(id)?.noSource);
     o.mvOnly = [...perMode.values()].some((r) => r.max[where].get(id)?.mvOnly);
+    if (where === 'buses') o.srcOk = coveredSources(id);
     return o;
   };
   const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => ({ id: n.id, name: n.name, ...env('buses', n.id) }));
@@ -490,13 +501,13 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 /**
  * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
  * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
- * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean}>|null}
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>}>|null}
  */
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
   const R = scAnalyze(buildNetModel({ project: { list, source }, net }), { settings: { ...normalizeSc(sc), motors: 'off' } });
   const names = new Map(R.modes.map((m) => [m.id, m.name])); // Ik3max'ı belirleyen işletme modu
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly) }]));
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk }]));
 }
 
 // ---------------------------------------------------------------- CSV

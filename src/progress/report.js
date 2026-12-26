@@ -59,6 +59,7 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
 /** Metraj farkı tablosu */
 export function writeDiffSection(D, diff, cur, lv = 2) {
   const d = diff.d;
+  cur = d.currency || cur;
   D.heading(tOut('Metraj farkı{label}', { label: diff.label ? ` — ${diff.label}` : '' }), lv);
   const rows = d.rows.filter((r) => r.status !== 'same').map((r) => [itemOut(r), r.poz || '', fq(r.qOld), fq(r.qNew), `${r.dQty > 0 ? '+' : ''}${fq(r.dQty)} ${unitLabelOut(r.unit)}`, r.dAmt == null ? '—' : fm(r.dAmt), tOut(DIFF_STATUS[r.status])]);
   if (!rows.length) { D.para(tOut('Miktar farkı yok.'), 9); return; }

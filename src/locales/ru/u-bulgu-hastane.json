@@ -1,0 +1,11 @@
+{
+  "Tıbbi mekân": "Медицинское помещение",
+  "tıbbi değil": "не медицинское",
+  "grup {n}": "группа {n}",
+  "grubu seçilmedi": "группа не выбрана",
+  "Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın": "Медицинское помещение ({grup}): программа не проверяет требования IEC 60364-7-710 (медицинская система IT, выбор УЗО, дополнительное уравнивание потенциалов, аварийное питание и время переключения); проверьте их вручную",
+  "Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde \"Tıbbi mekân\" alanından belirtin": "Проверьте требования к медицинским помещениям вручную; если помещение не медицинское, укажите это в поле \"Медицинское помещение\" окна щита",
+  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "Программа не проверяет требования IEC 60364-7-710: цепи медицинских помещений никогда не отмечаются как соответствующие. Автоматически: по имени щита и описанию цепи",
+  "Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok": "Σ%e от источника не удалось проверить: в модели нет падения напряжения разделительного трансформатора, питающего систему IT",
+  "Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — \"{button}\" ile yenileyin": "После заполнения списка нагрузки щитов изменились: мощность генератора рассчитана по старым нагрузкам — обновите кнопкой \"{button}\""
+}

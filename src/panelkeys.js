@@ -37,6 +37,26 @@ export function renamePanelData(project, from, to) {
 export function dropPanelData(project, name) { for (const m of stores(project)) if (own(m, name) !== undefined) delete m[name]; }
 
 /**
+ * Silinen devrenin ayarları (şalter, hat tanımı, faz bağlantısı, kalkış sırası, TCC / ark kaydı…) da silinir: pencere yeni devreye ilk boş numarayı
+ * verir, o devre silineninkileri sessizce alırdı. Aynı numaralı başka satır varsa dokunulmaz. Dönüş: yeni ağ verisi (değişmediyse aynı nesne).
+ */
+export function dropCircuitData(project, pn, no, net = null, doc = null) {
+  if (pn.circuits.some((c) => String(c.no) === String(no))) return net;
+  const k = `${pn.name}/${no}`, ids = new Set([`B:${k}`, `C:${k}`, `circuit:${k}`, k]);
+  const drop = (o, depth = 0) => {
+    if (!o || typeof o !== 'object' || ArrayBuffer.isView(o) || depth > 12) return;
+    if (Array.isArray(o)) { if (typeof o[0] === 'number') return; for (let i = o.length - 1; i >= 0; i--) if (typeof o[i] === 'string') { if (ids.has(o[i])) o.splice(i, 1); } else drop(o[i], depth + 1); return; }
+    for (const q of Object.keys(o)) if (ids.has(q)) delete o[q]; else drop(o[q], depth + 1);
+  };
+  for (const [sec, x] of Object.entries(project?.ext || {})) if (!HISTORY.has(sec)) drop(x);
+  if (doc?._tray3d?.sel) drop(doc._tray3d.sel); // elle girilen kablo çapı yeni devreye geçmez
+  if (!net) return net;
+  const N = structuredClone(net);
+  drop(N);
+  return JSON.stringify(N) === JSON.stringify(net) ? net : N;
+}
+
+/**
  * Panoyu siler; tali panoları üst panosuna bağlanır. Onlar, silinen panoda tanımlı topraklama sistemini (pano alanı ya da ağdaki bara kaydı) ve
  * kök silindiyse besleme şeklini alır: yoksa TT tesis TN sayılır, Σ%e sınırı değişir (tali panonun kendi besleme alanı pencerede kapalıdır, hesapta kullanılmaz).
  */

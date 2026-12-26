@@ -1,0 +1,13 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "القيمة المدخلة يدويًا Iz′ = {iz} A كانت تخص الكابل السابق وقد حُذفت. أدخل القيمة الجديدة لموصلات الألمنيوم وللكابلات غير الموجودة في الجدول.",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "المحوّل محمّل فوق طاقته: طلب اللوحات المغذّاة ({list}) {S} kVA ({P} kW) > Sr {Sr} kVA",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "تعذّر التحقق من قدرة المحوّل: طلب اللوحات المغذّاة ({list}) {S} kVA > Sr {Sr} kVA؛ القدرة الفعّالة {P} kW، والنتيجة تعتمد على تحسين معامل القدرة",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "اختر محوّلًا أكبر أو خفّض الحمل أو عرّف المحوّل الثاني باستخدام AGMODELI",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "تحقّق من التحميل مع تحسين معامل القدرة باستخدام YUKAKISI أو اختر محوّلًا أكبر",
+  "{n} sembol linye güzergâhının dışında": "{n} رمز خارج مسار الدارة",
+  "güzergâh pano sembolüne varmıyor": "المسار لا يصل إلى رمز اللوحة",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L ليس الطول الفعلي للخط؛ أعد رسم المسار باستخدام DEVRE)",
+  "Güzergâhın uğramadığı semboller": "رموز لا يصل إليها المسار",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "المسارات التي رسمها البرنامج تصل إلى جميع رموز داراتها.",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "إعداد قضيب التوزيع المحفوظ \"{bus}\" لم يعد موجودًا في النموذج (حُذفت اللوحة أو تغيّر اسمها)"
+}

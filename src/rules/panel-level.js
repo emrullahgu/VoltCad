@@ -25,6 +25,7 @@ export const feedMissText = (miss, t) => ({
   feedBW: () => t('Kaynaktan Σ%e denetlenemedi: besleme bara kanalının X′ değeri girilmedi'),
   feedS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi'),
   feedLS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi'),
+  sep: () => t('Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok'),
   feedX: () => t('Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz'),
 }[miss] || (() => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu girilmedi')))();
 
@@ -39,6 +40,8 @@ export const PANEL_LEVEL = {
   'PNL.FEEDVD': { severity: 'error', clause: 'IEC 60364-5-52 525' },
   'PNL.ZENET': { severity: 'warning', clause: 'IEC 60364-4-41 411.4.4' },
   'PNL.RECORD': { severity: 'warning', clause: '' },
+  'PNL.TRAFO': { severity: 'error', clause: 'IEC 60364-1 311' },
+  'PNL.TRAFOQ': { severity: 'unchecked', clause: 'IEC 60364-1 311' },
   'PNL.LOADUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.LOOPUNK': { severity: 'unchecked', clause: 'IEC 60364-4-41 411.3.2' },
   'PNL.ICNUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 434.5.1' },
@@ -95,6 +98,7 @@ export const icnWhy = (why, t) => (why === 'net' ? t('Kesme kapasitesi denetlene
 export const loopMissText = (miss, t) => ({
   Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, "Koruma" bölümü, RA alanı)'), In: () => t('koruma anma akımı bilinmiyor'), II: () => t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
   DEV: () => t('cihaz kaydında geçerli açma eğrisi yok'),
+  SRC: () => t('ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın'),
   bwX: () => t('bara kanalı X′ değeri girilmedi'),
   TTZ: () => t('TT: KAK yok ve döngü empedansı ölçülmedi (türetilen Ze topraklayıcı dirençlerini içermez)'), IDN: () => t('KAK IΔn (mA) girilmedi ya da geçersiz'), CURVE: () => t('açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)'), Z: () => t('reaktans x′ ya da PE kesiti geçersiz'), ITKAK: () => t('IT: ikinci arızada KAK ile kesme elle doğrulanmalı'),
 }[miss] || (() => ''))();
@@ -168,13 +172,18 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const icn = icnStatus(pn, res);
   if (res.IkMotor > 0 && icn.ok && icn.icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(icn.icn, 1) }) });
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });
+  // trafo yüklenmesi: aktif güç bile Sr'yi aşıyorsa kesin; yalnız görünür güç aşıyorsa kompanzasyona bağlıdır
+  const tr = res.trafo, trv = tr && { list: tr.names.join(', '), S: nf(tr.S, 1), P: nf(tr.P, 1), Sr: nf(tr.Sr, 0) };
+  if (tr?.P > tr?.Sr + 1e-6) add('PNL.TRAFO', t('Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA', trv));
+  else if (tr?.S > tr?.Sr + 1e-6) add('PNL.TRAFOQ', t('Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı', trv));
   if (rows.length) {
     if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü denetlenemedi', { list: res.incomplete.join(', ') }));
     else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi'));
     const by = new Map();
     for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);
-    if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme denetlenemedi: {list}', { list: [...by].map(([k, nos]) => `${loopMissText(k, t)}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
+    if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme denetlenemedi: {list}', { list: [...by].map(([k, nos]) => `${loopMissText(k, t)}${k === 'SRC' && res.altSrc ? ` [${res.altSrc.join(', ')}]` : ''}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
     if (icn.ok == null) add('PNL.ICNUNK', icnWhy(icn.why, t));
+    if (res.cumUnk === 'sep' && rows.some((r) => r.cumMiss)) add('PNL.SUMUNK', feedMissText('sep', t));
   }
   if (!root) return out;
   if (rows.length) {

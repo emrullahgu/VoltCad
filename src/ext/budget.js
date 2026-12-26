@@ -18,8 +18,8 @@ import {
 import { readPdfTable, priceListPdf } from '../prices-pdf.js';
 import { loadPdfjs } from '../pdfimport.js';
 import { readWorkbook, writeXlsx, XLSX_MIME } from '../xlsx.js';
-import { autoMatch } from '../boqcost.js';
-import { compute, costState, refreshCostView } from './boqcost.js';
+import { autoMatch, replaceList } from '../boqcost.js';
+import { compute, costState, refreshCostView, lostNote } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
 import { state as reportsState, selectedForms } from './reports.js';
 import { t, tOut } from '../i18n.js';
@@ -269,12 +269,13 @@ export function parseWithMapping(sheet, cfg, o = {}) {
 /**
  * Ayrıştırılmış listeyi MALIYET fiyat listelerine ekler (aynı adlı liste yerine konur; eşlemeler poz numarasıyla korunur),
  * eşlenmemiş kalemleri otomatik eşler ve eşlemeyi başlık imzasıyla hatırlar.
- * @returns {{list, replaced: boolean, matched: number}}
+ * @returns {{list, replaced: boolean, matched: number, lost: string}} lost: eşlemesi kaldırılan kalemlerin uyarısı
  */
 export function importParsedList(list, { sig = '', cfg = null } = {}) {
   const st = costState();
   const old = st.lists.findIndex((l) => l.name === list.name);
-  if (old >= 0) { list.id = st.lists[old].id; st.lists[old] = list; } else st.lists.push(list);
+  let dropped = [];
+  if (old >= 0) dropped = replaceList(st, old, list); else st.lists.push(list);
   for (const it of list.items) if (it.currency && it.currency !== st.currency && !(it.currency in st.rates)) st.rates[it.currency] = '';
   let matched = 0;
   try {
@@ -285,7 +286,7 @@ export function importParsedList(list, { sig = '', cfg = null } = {}) {
   if (sig && sig.replace(/\|/g, '') && cfg) budgetState().profiles[sig] = { map: cfg.map.slice(), decimal: cfg.decimal || null, headerRow: cfg.headerRow };
   persist();
   refreshCostView(); // açık MALIYET sekmesi yeni listeyi ve eşlemeleri göstersin
-  return { list, replaced: old >= 0, matched };
+  return { list, replaced: old >= 0, matched, lost: lostNote(dropped) };
 }
 
 /** FIYATAL: dosya seç → sihirbaz → içe aktar */
@@ -359,6 +360,7 @@ function wizard(H, f, src, sheets, st) {
       const sig = mappingSignature(sheets[si].rows, cfg.headerRow);
       const r = importParsedList(parsed.list, { sig, cfg });
       H.toast(t('"{name}": {length} poz {v}; {matched} kalem otomatik eşlendi (MALIYET)', { name: r.list.name, length: r.list.items.length, v: r.replaced ? t('güncellendi') : t('yüklendi'), matched: r.matched }));
+      if (r.lost) H.toast(r.lost, true);
       resolve(r); close();
     }, 'FIYATAL');
     dlg.append(h('h2', {}, t('Fiyat listesi içe aktar — {name}', { name: f.name })),

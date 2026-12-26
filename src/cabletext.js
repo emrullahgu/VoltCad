@@ -84,11 +84,26 @@ export function withSection(cable, { S, Spe = null, three = null }) {
   return s.slice(0, p.at[0]) + `${cores}${sep}${nstr(S)}${ext}` + s.slice(p.at[1]);
 }
 
+const typeCode = (s, p) => (/\p{L}[\p{L}\p{N}]*/u.exec(p ? `${s.slice(0, p.at[0])} ${s.slice(p.at[1])}` : s)?.[0] || '').toUpperCase();
+/** İki ad aynı kabloyu mu anlatıyor (tip kodu, damar, kesit); gerilim eki, boşluk ve paralel sayısı fark değildir */
+function sameCable(a, b) {
+  const x = stripParallel(a).trim(), y = stripParallel(b).trim(), p = parseCableText(x), q = parseCableText(y);
+  if (typeCode(x, p) !== typeCode(y, q) || !p !== !q) return false;
+  return !p || (p.S === q.S && p.cores === q.cores && String(p.extras) === String(q.extras));
+}
+/** Kablo başka bir kabloyla değişti: elle girilen Iz′ ve katalog kaydı eskisinindir (eski akımla "uygun" çıkar, kablo listesi ve yük akışı eski kabloyu alırdı) */
+export function forgetCable(c) {
+  const gone = ['Iz', 'cableCatalogId'].filter((k) => c[k] != null && c[k] !== '');
+  for (const k of gone) delete c[k];
+  return gone;
+}
+
 /**
  * Kesiti değiştirir; adda azaltılmış damar varsa ("3x95+50") koruma iletkeni yeni kesite göre Tablo 54.2'den alınır
  * (eski Spe kalırsa 3x120+50 gibi hem yetersiz hem üretilmeyen kablo yazılırdı). Ad ayrıca cableName ile yenilenir.
  */
 export function setSection(c, S) {
+  if (+c.S > 0 && +c.S !== +S) forgetCable(c);
   c.S = S;
   if (!(+c.Spe > 0)) return;
   if (parseCableText(c.cable)?.extras.length) c.Spe = reducedPe(S);
@@ -128,6 +143,13 @@ export function cableConflicts(c) {
  * old: önceki ad; paralel sayısı yalnız eski adda yazıyorsa n de silinir (cetvelde n sütunu yok, gizli kalırdı).
  */
 export function applyCableText(c, old = null) {
+  const done = readCableText(c, old);
+  // old yoksa yalnız değişen alanlara bakılır; önceki ad boşsa girilen Iz′ yazılan kablonundur
+  if (old == null ? done.includes('S') || done.includes('mat') : String(old).trim() && !sameCable(old, c.cable)) done.push(...forgetCable(c));
+  else if (done.includes('n') && +c.Iz > 0 && String(old ?? '').trim()) { delete c.Iz; done.push('Iz'); } // elle girilen Iz′ bütün paralel kabloların toplamıdır
+  return done;
+}
+function readCableText(c, old) {
   const done = [];
   const set = (k, v) => { if ((c[k] ?? null) !== v) { c[k] = v; done.push(k); } };
   const mat = materialOf(c.cable);

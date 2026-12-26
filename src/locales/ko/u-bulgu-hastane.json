@@ -1,0 +1,11 @@
+{
+  "Tıbbi mekân": "의료 장소",
+  "tıbbi değil": "의료 장소 아님",
+  "grup {n}": "그룹 {n}",
+  "grubu seçilmedi": "그룹 미선택",
+  "Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın": "의료 장소 ({grup}): IEC 60364-7-710 규칙(의료용 IT 계통, 누전차단기 선정, 보조 등전위 본딩, 안전 전원 및 절체 시간)은 프로그램에서 검증하지 않습니다. 직접 확인하세요",
+  "Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde \"Tıbbi mekân\" alanından belirtin": "의료 장소 규칙을 직접 확인하세요. 의료 장소가 아니면 분전반 창의 \"의료 장소\" 항목에서 지정하세요",
+  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "프로그램은 IEC 60364-7-710 규칙을 검증하지 않습니다. 의료 장소의 회로는 적합으로 표시되지 않습니다. 자동: 분전반 이름과 회로 설명으로 판단",
+  "Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok": "전원부터의 Σ%e 검증 불가: IT 계통에 급전하는 절연 변압기의 전압 강하가 모델에 없습니다",
+  "Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — \"{button}\" ile yenileyin": "목록을 분전반에서 채운 후 분전반 부하가 변경되었습니다. 발전기 용량은 이전 부하 기준입니다 — \"{button}\"(으)로 갱신하세요"
+}

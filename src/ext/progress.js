@@ -24,7 +24,7 @@ import { progressXlsx } from '../progress/workbook.js';
 import { buildProgressPdf, writeProgressSection } from '../progress/report.js';
 import { newId } from '../progress/contract.js';
 import { driftNotes, lineNotes } from '../boq.js';
-import { normalizeState as normalizeCost, defaultState as defaultCost, costQuantities, computeCost, extrasOfNative } from '../boqcost.js';
+import { normalizeState as normalizeCost, defaultState as defaultCost, costQuantities, computeCost, extrasOfNative, rateTo } from '../boqcost.js';
 import { toCsv, unitLabel } from '../prices.js';
 import { XLSX_MIME } from '../xlsx.js';
 import { DocxDoc, DOCX_MIME } from '../docx.js';
@@ -121,6 +121,9 @@ async function freezeFromCost() {
   const st = progressState();
   const { cost } = currentCost();
   if (!cost.counts.mapped) { toast(t('Fiyatlandırılmış keşif kalemi yok — önce MALIYET sekmesinde fiyat listesi yükleyip pozları eşleyin'), true); return; }
+  if (!cost.lines.some((L) => L.status === 'ok' || L.status === 'warn')) { // boş sözleşme eskisinin yerini almasın
+    toast(t('Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.'), true); return;
+  }
   const r = freezeContract(cost, { name: st.contract.name || baseName(), includeWaste: st.contract.includeWaste });
   if (currencyClash(st.contract, r.contract, st.periods, measuredIds(st))) {
     toast(t('Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.', { a: st.contract.currency, b: r.contract.currency }), true);
@@ -128,7 +131,8 @@ async function freezeFromCost() {
   }
   if (st.contract.items.length) {
     const ok = H?.confirm ? await H.confirm(t('Sözleşme keşfi yeniden dondurulsun mu?'),
-      tn('Mevcut sözleşme ({n} kalem, {v}) güncel keşifle ({n2} kalem, {v2}) değiştirilecek. Ölçümler kalem eşleşmesiyle korunur; elle eklenen kalemler kalır. Onaylı (kilitli) dönemler onay anındaki değerleriyle kalır.', st.contract.items.length, { v: money(contractTotal(st.contract), st.contract.currency), n2: r.contract.items.length, v2: money(contractTotal(r.contract), r.contract.currency) }), t('Yeniden dondur')) : true;
+      tn('Mevcut sözleşme ({n} kalem, {v}) güncel keşifle ({n2} kalem, {v2}) değiştirilecek. Ölçümler kalem eşleşmesiyle korunur; elle eklenen kalemler kalır. Onaylı (kilitli) dönemler onay anındaki değerleriyle kalır.', st.contract.items.length, { v: money(contractTotal(st.contract), st.contract.currency), n2: r.contract.items.length, v2: money(contractTotal(r.contract), r.contract.currency) })
+        + (r.skipped.length ? ' ' + tn('{n} kalemin fiyatı yok, yeni sözleşmeye girmeyecek: {list}.', r.skipped.length, { list: r.skipped.slice(0, 10).map((x) => itemText(x.item)).join(', ') + (r.skipped.length > 10 ? ', …' : '') }) : ''), t('Yeniden dondur')) : true;
     if (!ok) return;
     st.contract = mergeContract(st.contract, r.contract, measuredIds(st), st.periods);
   } else st.contract = r.contract;
@@ -287,8 +291,10 @@ async function runDiff(src) {
     if (pack.obj?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     oldRows = rowsOfNative(pack.obj, f.name, cs); label = t('{name} → güncel çizim', { name: f.name });
   }
-  const prices = mergePrices(pricesFromContract(st.contract), pricesFromCost(cost));
-  const d = quantityDiff(oldRows, q.rows, { prices, keepSame: true });
+  const to = st.contract.items.length ? st.contract.currency : cost.currency, k = rateTo(cs, to); // güncel fiyatlar sözleşmenin para birimine çevrilir
+  const prices = mergePrices(pricesFromContract(st.contract), pricesFromCost(cost, k));
+  const d = { ...quantityDiff(oldRows, q.rows, { prices, keepSame: true }), currency: to };
+  if (k == null && d.counts.unpriced) toast(t('{from} → {to} kuru girilmemiş (toplama katılmadı)', { from: cost.currency, to }), true);
   UI.diff = { d, label, t: new Date().toISOString() };
   st.lastDiff = { label, t: UI.diff.t, d };
   persist();
@@ -509,13 +515,13 @@ function render(el) {
       btn(t('.vcad ↔ güncel'), t('Başka bir VoltCAD proje dosyası (eski revizyon) ile güncel çizim'), () => go({ kind: 'file' })),
       d?.d ? btn('CSV', '', () => H.saveBlob(`${baseName()}_metraj_farki.csv`, toCsv(diffTableRows(d.d, { currency: cur })), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }])) : null);
     if (d?.d) {
-      const D = d.d;
+      const D = d.d, dc = D.currency || cur;
       const tb = h('tbody');
       for (const r of D.rows.filter((x) => x.status !== 'same')) tb.append(h('tr', { title: `${t(DIFF_STATUS[r.status])}${r.poz ? ' · ' + r.poz : ''}` },
         h('td', {}, itemText(r.item), h('div', { class: 'muted', style: 'font-size:11px' }, `${qf(r.qOld)} → ${qf(r.qNew)} ${unitShown(r.unit)}`)),
         h('td', { class: 'n', style: r.dQty < 0 ? 'color:var(--danger)' : '' }, `${r.dQty > 0 ? '+' : ''}${qf(r.dQty)}`),
         h('td', { class: 'n' }, r.dAmt == null ? '—' : money(r.dAmt))));
-      box.append(h('div', { class: 'result' }, h('div', {}, d.label), h('div', {}, t('Tutar: {old} → {new} (', { old: money(D.totals.old, cur), new: money(D.totals.new, cur) }), h('b', {}, `${D.totals.d >= 0 ? '+' : ''}${money(D.totals.d, cur)}`), D.totals.pct != null ? t('; keşif artışı %{pct})', { pct: D.totals.pct.toFixed(2) }) : ')'),
+      box.append(h('div', { class: 'result' }, h('div', {}, d.label), h('div', {}, t('Tutar: {old} → {new} (', { old: money(D.totals.old, dc), new: money(D.totals.new, dc) }), h('b', {}, `${D.totals.d >= 0 ? '+' : ''}${money(D.totals.d, dc)}`), D.totals.pct != null ? t('; keşif artışı %{pct})', { pct: D.totals.pct.toFixed(2) }) : ')'),
         h('div', { class: 'muted' }, t('{added} eklendi, {changed} değişti, {removed} kalktı{v}', { added: D.counts.added, changed: D.counts.changed, removed: D.counts.removed, v: D.counts.unpriced ? t('; {unpriced} fiyatsız', { unpriced: D.counts.unpriced }) : '' }))),
       h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Kalem')), h('th', {}, t('Δ miktar')), h('th', {}, t('Δ tutar')))), tb),
       h('p', { class: 'note' }, t('Son metraj farkı projede saklanır ve XLSX / PDF çıktısına "Metraj farkı" olarak eklenir.')));
