@@ -786,7 +786,7 @@
   "lamba nesnesi bekleniyor": "ランプ オブジェクトが必要です",
   "lx: en az bir {x, y, h} noktası olmalı (ör. L80B50 50000 h → {x:80, y:50, h:50000})": "lx: {x, y, h} の点が1つ以上必要です（例: L80B50 50000 h → {x:80, y:50, h:50000}）",
   "lx noktası geçersiz: {point}": "無効なlx点: {point}",
-  "cz: {z: arıza yüzdesi, h: saat} olmalı": "cz: {z: failure percentage, h: hours} である必要があります",
+  "cz: {z: arıza yüzdesi, h: saat} olmalı": "cz: {z: 故障率（%）, h: 時間} の形式である必要があります",
   "{k}: [[saat, değer], …] olmalı": "{k}: [[時間, 値], …] である必要があります",
   "{k}: saatler artan, değerler 0 < f ≤ 1 olmalı": "{k}: 時間は昇順、値は 0 < f ≤ 1 である必要があります",
   "type \"led\" ya da \"table\" olmalı": "typeは\"led\"または\"table\"である必要があります",
