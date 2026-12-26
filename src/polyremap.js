@@ -24,7 +24,7 @@ function reordered(a, b, closed) {
 const shown = (e) => verts(e).filter((v) => !v.f), isClosed = (e) => (e.flag & 1) === 1; // spline çerçevesi ayrı dizidir
 
 /**
- * before → after değişince sıra numaraları geçersiz mi: 'cut' köşe sayısı değişti ya da kapalı polyline başka köşeden açıldı (KIRP, KOPAR; geri alınca kapandı);
+ * before → after değişince sıra numaraları geçersiz mi: 'cut' köşe sayısı değişti ya da kapalı polyline kesilip açıldı (KIRP, KOPAR; geri alınca kapandı);
  * 'turn' aynı şekil başka sırada (ters çevir; ama kendi üzerine düşen ayna / dönme de böyle görünür, bkz. reindexed); '' geçerli
  */
 function reindexKind(before, after) {
@@ -36,7 +36,7 @@ function reindexKind(before, after) {
   const a = shown(before), b = shown(after);
   if (a.length !== b.length || before.vertices.length !== after.vertices.length) return 'cut';
   if (a.every((p, i) => same(p, b[i]))) return '';
-  if (isClosed(before) !== isClosed(after)) return a.some((p, i) => !same(p, b[i]) && b.some((q) => same(p, q))) ? 'cut' : '';
+  if (isClosed(before) !== isClosed(after)) return a.some((p, i) => same(p, b[i]) || b.some((q) => same(p, q))) ? 'cut' : ''; // hiçbir köşe yerinde değilse dönüşümdür
   return reordered(a, b, isClosed(before)) ? 'turn' : '';
 }
 export const polyReindexed = (before, after) => !!reindexKind(before, after);

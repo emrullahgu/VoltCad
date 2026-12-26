@@ -24,6 +24,21 @@ test('kapalı plakanın yarısı kırpılır ya da koparılır (köşe sayısı 
   }
 });
 
+test('kapalı plakanın BAŞLANGIÇ tarafı kırpılır (kalan köşelerin sırası kaymaz): silinen köşenin ölçüsü yeni uca kendiliğinden atlamaz; modelde ve paftada', () => {
+  const c = kur(), { doc } = c;
+  c.go(...PLAKA, 'DLI', '0,0', '100,0', '50,-20', 'DLI', '0,0', '0,40', '-20,20', 'DLI', '100,0', '100,40', '120,20');
+  const id = doc.order[0]; doc.addConstraint({ type: 'FIX', a: { id, k: 'v0' }, x: 0, y: 0 });
+  c.go('L', '50,-10', '50,50', '', 'TR', [20, 40], '');
+  const pl = c.last('LWPOLYLINE'); assert.deepEqual([pl.flag & 1, pl.vertices.map((v) => [r(v.x), r(v.y)])], [0, [[50, 0], [100, 0], [100, 40], [50, 40]]]);
+  const bak = () => { assert.deepEqual(yazi(doc), ['100', '40', '40']); assert.deepEqual(kopuk(doc), [1, 2, 0]); assert.deepEqual(olcu(doc).map(uc)[1], [[0, 0], [0, 40]]); assert.equal(doc.constraints.length, 0); };
+  bak(); c.go('U'); assert.deepEqual(kopuk(doc), [0, 0, 0]); assert.equal(doc.constraints.length, 1); c.go('REDO'); bak();
+  const m = kur(); m.go(...PLAKA, '-LAYOUT', 'N', 'A3', 'LO', 'S', 'A3', 'MS', 'Z', '2XP', 'PS');
+  const v = m.doc.layouts[0].viewports[0], k = (x, y) => [v.viewportCenter.x + (x - v.displayCenter.x) * 2, v.viewportCenter.y + (y - v.displayCenter.y) * 2].map((q) => q.toFixed(8)).join();
+  m.go('DLI', k(0, 0), k(100, 0), k(50, -20)); const pd = m.ed.doc; m.go('MODEL'); assert.deepEqual([yazi(pd), kopuk(pd)], [['100'], [0]]);
+  m.go('L', '50,-10', '50,50', '', 'TR', [20, 40], ''); assert.deepEqual([yazi(pd), kopuk(pd)], [['100'], [1]]);
+  m.go('U'); assert.deepEqual([yazi(pd), kopuk(pd)], [['100'], [0]]); m.go('REDO'); assert.deepEqual([yazi(pd), kopuk(pd)], [['100'], [1]]);
+});
+
 test('görünüş bir çizgisinin ortasından aynalanır: ölçü ve kısıtlar öteki çizgilerle taşınır', () => {
   const c = kur(), { doc } = c;
   c.go('L', '0,0', '100,0', '', 'L', '100,0', '100,40', '', 'DAL', '100,0', '100,40', '120,20'); // ölçü seçime girmez
