@@ -82,7 +82,7 @@ export function projectBoq(list, doc = null, src = null) {
     if (mainRcdLabel(pn)) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi 4P (pano girişi)', { idn: +pn.mainRcd, type: pn.mainRcdType || 'A' }), 1);
   }
   const sortTr = (a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true });
-  for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: tOut('Kablolar'), item: k, qty: +v.toFixed(1), unit: 'm' });
+  for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: tOut('Kablolar'), item: k, qty: round(v, 3), unit: 'm' });
   for (const [k, v] of [...mains].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...mcb].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });

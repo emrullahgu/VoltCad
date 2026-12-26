@@ -1,0 +1,10 @@
+{
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi": "{tag}: unit price changed after approval — the {amount} difference on the {qty} {unit} already approved is included in this period",
+  "Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.": "The contract is in {a}, the bill of quantities in {b}: approved progress payments or manually entered amounts cannot be converted, so the contract was not changed. Set the MALIYET currency to {a} and freeze again.",
+  "\"{poz}\" pozu seçilen listede yok: \"{list}\" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin": "Item code \"{poz}\" is not in the selected list: the price of the item with the same number in \"{list}\" was used, please check",
+  "Denetlenecek kalemler ({n})": "Items to check ({n})",
+  "{n} satırda değer yok": {
+    "one": "no value in {n} row",
+    "other": "no value in {n} rows"
+  }
+}

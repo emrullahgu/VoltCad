@@ -19,6 +19,7 @@ import {
   compareDocs, acceptOps, revcloudEntities, compareCsv, summaryText, describeChange, entityLabel, fmtValue, docFromNative, panelsOfNative,
   KINDS, KIND_LABEL, KIND_COLOR, MATCH_LABEL, PROP_GROUPS, COMPARE_DEFAULTS,
 } from '../compare.js';
+import { extrasOfNative } from '../boqcost.js';
 import { buildComparePdf } from '../comparereport.js';
 import { CadDocument } from '../document.js';
 import { applyOps, makeVarAdapter, describe } from '../ops.js';
@@ -174,7 +175,7 @@ async function otherFromFile(f) {
     const pack = decodeVcad(vcadInput(u8, decodeText));
     const o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
-    return { doc: docFromNative(o, f.name), panels: panelsOfNative(o) };
+    return { doc: docFromNative(o, f.name), panels: panelsOfNative(o), extra: extrasOfNative(o) };
   }
   if (ext !== 'dwg' && ext !== 'dxf') throw new Error(t('Yalnız .dwg, .dxf ve .vcad dosyaları karşılaştırılabilir'));
   const app = H()?.app;

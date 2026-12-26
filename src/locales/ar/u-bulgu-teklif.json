@@ -1,0 +1,14 @@
+{
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} işin {amount} tutarındaki farkı bu döneme girdi": "{tag}: تغيّر سعر الوحدة بعد الاعتماد — أُدرج فرق قدره {amount} عن {qty} {unit} المعتمدة سابقًا في هذه الفترة",
+  "Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.": "العقد بعملة {a} وجدول الكميات بعملة {b}: لا يمكن تحويل المستخلصات المعتمدة أو المبالغ المدخلة يدويًا، ولم يُغيَّر العقد. اضبط عملة MALIYET على {a} ثم أعد التجميد.",
+  "\"{poz}\" pozu seçilen listede yok: \"{list}\" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin": "رمز البند \"{poz}\" غير موجود في القائمة المحددة: استُخدم سعر البند ذي الرقم نفسه من \"{list}\"، يرجى التحقق",
+  "Denetlenecek kalemler ({n})": "بنود يجب التحقق منها ({n})",
+  "{n} satırda değer yok": {
+    "zero": "لا قيمة في {n} صف",
+    "one": "لا قيمة في صف واحد ({n})",
+    "two": "لا قيمة في صفين ({n})",
+    "few": "لا قيمة في {n} صفوف",
+    "many": "لا قيمة في {n} صفًا",
+    "other": "لا قيمة في {n} صف"
+  }
+}

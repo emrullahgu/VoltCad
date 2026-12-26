@@ -6,6 +6,7 @@ import { registerCommand, registerAction, registerMenuItem, getHost, getSysvar }
 import { revisionImpact, impactCsv, fmtNum } from '../revimpact.js';
 import { buildRevImpactPdf } from '../revimpactreport.js';
 import { docFromNative, panelsOfNative } from '../compare.js';
+import { extrasOfNative } from '../boqcost.js';
 import { revStateOf } from '../revisions.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { ensureUid } from '../uid.js';
@@ -41,11 +42,11 @@ async function myVersions() {
 async function sideFromVersion(meta) {
   const native = await loadVersion(await _versionStore(), meta.id);
   const p = panelsOfNative(native);
-  return { doc: docFromNative(native, meta.name), project: p ? { list: p.list || [], source: p.source || null, meta: p.meta || {} } : null, name: t('Sürüm: {name}', { name: meta.name }), cost: native?.panels?.ext?.boqcost || null };
+  return { doc: docFromNative(native, meta.name), project: p ? { list: p.list || [], source: p.source || null, meta: p.meta || {} } : null, name: t('Sürüm: {name}', { name: meta.name }), cost: native?.panels?.ext?.boqcost || null, extra: extrasOfNative(native) };
 }
 function currentSide() {
   const P = H()?.project?.() || null;
-  return { doc: model(), project: P ? { list: P.list || [], source: P.source || null, meta: P.meta || {} } : null, name: t('Geçerli çizim ({name})', { name: docName() || '—' }), cost: P?.ext?.boqcost || null };
+  return { doc: model(), project: P ? { list: P.list || [], source: P.source || null, meta: P.meta || {} } : null, name: t('Geçerli çizim ({name})', { name: docName() || '—' }), cost: P?.ext?.boqcost || null, extra: extrasOfNative({ panels: P }) };
 }
 
 /** Kaynak seçimi diyaloğu → {old: {kind, id?}, neu: {kind, id?}, prices} */
@@ -97,7 +98,7 @@ async function run() {
       const f = await pickFile();
       if (!f) return;
       const o = await _otherFromFile(f);
-      oldSide = { doc: o.doc, project: o.panels ? { list: o.panels.list || [], source: o.panels.source || null } : null, name: f.name };
+      oldSide = { doc: o.doc, project: o.panels ? { list: o.panels.list || [], source: o.panels.source || null } : null, name: f.name, extra: o.extra };
     }
     newSide = r.neu.kind === 'version' ? await sideFromVersion(versions.find((m) => m.id === r.neu.id)) : currentSide();
   } catch (err) { console.error(err); msg(t('Revizyon okunamadı: {msg}', { msg: err.message }), true); return; }

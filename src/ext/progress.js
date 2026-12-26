@@ -15,7 +15,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerReportSource, extData, getHost, registerDocState,
 } from '../ext-api.js';
 import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, ICMAL_ROWS } from '../progress/model.js';
-import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit, keepIdentity } from '../progress/contract.js';
+import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit, keepIdentity, QTY_DIGITS, overQty, currencyClash } from '../progress/contract.js';
 import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure, measureToPoz } from '../progress/periods.js';
 import { sampleTemplate, normalizeTemplate, DED_BASES, DED_KINDS } from '../progress/icmal.js';
 import { t as tUi, tc } from '../i18n.js';
@@ -23,10 +23,11 @@ import { quantityDiff, contractRows, pricesFromContract, pricesFromCost, mergePr
 import { progressXlsx } from '../progress/workbook.js';
 import { buildProgressPdf, writeProgressSection } from '../progress/report.js';
 import { newId } from '../progress/contract.js';
-import { normalizeState as normalizeCost, defaultState as defaultCost, costQuantities, computeCost } from '../boqcost.js';
+import { normalizeState as normalizeCost, defaultState as defaultCost, costQuantities, computeCost, extrasOfNative } from '../boqcost.js';
 import { toCsv, unitLabel } from '../prices.js';
 import { XLSX_MIME } from '../xlsx.js';
 import { DocxDoc, DOCX_MIME } from '../docx.js';
+import { round } from '../report-round.js';
 import { ensureUid } from '../uid.js';
 import { docFromNative, panelsOfNative } from '../compare.js';
 import { decodeVcad, vcadInput } from '../vcadfile.js';
@@ -54,7 +55,8 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
 const UI = { open: new Set(), filter: '', diff: null, tab: 'items', onlyActive: false };
 registerDocState({ key: 'progress', save: () => ({ open: UI.open, diff: UI.diff }), restore: (doc, st) => { UI.open = st?.open || new Set(); UI.diff = st?.diff || null; } }); // Ü5.9
 const money = (v, cur) => `${(+v || 0).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${cur ? ' ' + cur : ''}`;
-const qf = (v) => (+v || 0).toLocaleString(numLocale(), { maximumFractionDigits: 3 });
+const qf = (v) => (+v || 0).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
+const rq = (v) => round(v, QTY_DIGITS);
 const toast = (tt, bad = false) => getHost()?.toast?.(tt, bad);
 const baseName = () => (getHost()?.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
 
@@ -119,6 +121,10 @@ async function freezeFromCost() {
   const { cost } = currentCost();
   if (!cost.counts.mapped) { toast(t('Fiyatlandırılmış keşif kalemi yok — önce MALIYET sekmesinde fiyat listesi yükleyip pozları eşleyin'), true); return; }
   const r = freezeContract(cost, { name: st.contract.name || baseName(), includeWaste: st.contract.includeWaste });
+  if (currencyClash(st.contract, r.contract, st.periods, measuredIds(st))) {
+    toast(t('Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.', { a: st.contract.currency, b: r.contract.currency }), true);
+    return;
+  }
   if (st.contract.items.length) {
     const ok = H?.confirm ? await H.confirm(t('Sözleşme keşfi yeniden dondurulsun mu?'),
       tn('Mevcut sözleşme ({n} kalem, {v}) güncel keşifle ({n2} kalem, {v2}) değiştirilecek. Ölçümler kalem eşleşmesiyle korunur; elle eklenen kalemler kalır. Onaylı (kilitli) dönemler onay anındaki değerleriyle kalır.', st.contract.items.length, { v: money(contractTotal(st.contract), st.contract.currency), n2: r.contract.items.length, v2: money(contractTotal(r.contract), r.contract.currency) }), t('Yeniden dondur')) : true;
@@ -182,7 +188,7 @@ async function measureSelectionDialog(ed) {
   const it = st.contract.items.find((x) => x.id === r.itemId);
   const m = measureEntities(ed.doc, ents, r.mode);
   if (!m.n) { toast(t('Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi'), true); return; }
-  p.lines.push({ id: newId('S'), itemId: it.id, desc: r.desc || tnOut('Seçimden ölçüm ({n} nesne)', m.n), expr: '', value: Math.round(measureToPoz(it, m.value, r.mode) * 1000) / 1000, src: 'sel', uids: ents.map((e) => ensureUid(e)), measure: r.mode });
+  p.lines.push({ id: newId('S'), itemId: it.id, desc: r.desc || tnOut('Seçimden ölçüm ({n} nesne)', m.n), expr: '', value: rq(measureToPoz(it, m.value, r.mode)), src: 'sel', uids: ents.map((e) => ensureUid(e)), measure: r.mode });
   UI.open.add(it.id);
   persist();
   toast(t('{item}: +{qty} {unit} eklendi', { item: it.poz || it.desc, qty: qf(measureToPoz(it, m.value, r.mode)), unit: unitShown(it.unit) }) + (m.skipped ? t(' ({skipped} nesne ölçülemedi)', { skipped: m.skipped }) : ''), m.skipped > 0);
@@ -257,7 +263,7 @@ async function pickVcad() {
 function rowsOfNative(native, name, cs) {
   const doc = docFromNative(native, name);
   const panels = panelsOfNative(native);
-  return costQuantities(panels?.list || [], doc, panels?.source || null, { nested: cs.nested, linear: cs.linear, linearRules: cs.linearRules, extra: cs.extra }).rows;
+  return costQuantities(panels?.list || [], doc, panels?.source || null, { nested: cs.nested, linear: cs.linear, linearRules: cs.linearRules, extra: extrasOfNative(native) }).rows; // ek kalem kural değil miktardır: eski dosyanınki sayılır
 }
 /** kaynak: {kind:'contract'} | {kind:'version', id, name} | {kind:'file'} */
 async function runDiff(src) {
@@ -273,7 +279,7 @@ async function runDiff(src) {
   } else {
     const f = await pickVcad();
     if (!f) return;
-    const u8 = new Uint8Array(f.data instanceof ArrayBuffer ? f.data : f.data.buffer || f.data);
+    const u8 = new Uint8Array(f.data);
     const pack = decodeVcad(vcadInput(u8, decodeText));
     if (pack.obj?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     oldRows = rowsOfNative(pack.obj, f.name, cs); label = t('{name} → güncel çizim', { name: f.name });
@@ -365,7 +371,7 @@ function render(el) {
         if (f && !`${it.poz} ${it.desc} ${it.cat}`.toLocaleLowerCase('tr-TR').includes(f)) continue;
         if (UI.onlyActive && !x.cum && !x.prev) continue;
         const open = UI.open.has(it.id);
-        const bad = x.now < -1e-9 || (it.qty > 0 && x.cum > it.qty * (1 + 1e-9));
+        const bad = x.now < -1e-9 || overQty(it, x.cum);
         tb.append(h('tr', { onclick: () => { if (open) UI.open.delete(it.id); else UI.open.add(it.id); draw(); }, title: `${it.poz}: ${it.desc}` },
           h('td', {}, h('span', { style: bad ? 'color:var(--danger)' : '' }, `${bad ? '⚠ ' : ''}${it.poz || it.no}`), h('div', { class: 'muted', style: 'font-size:11px' }, it.desc)),
           h('td', { class: 'n' }, `${qf(x.now)}`, h('div', { class: 'muted', style: 'font-size:11px' }, `Σ ${qf(x.cum)} / ${qf(it.qty)} ${unitShown(it.unit)}`)),
@@ -392,7 +398,7 @@ function render(el) {
           const { q } = currentCost();
           const row = q.rows.find((r) => r.key === it.key);
           if (!row) { toast(t('Bu kalem güncel metrajda yok'), true); return; }
-          set(() => { p.cum[it.id] = Math.round(toPozUnit(it, row.qty) * 1000) / 1000; });
+          set(() => { p.cum[it.id] = rq(toPozUnit(it, row.qty)); });
         }) : null,
         btn(t('Katmandan'), t('Kümülatifi katman(lar)daki nesnelerden ölç (ör. E-YAPILDI-*)'), async () => {
           const pat = await askText(t('Katmandan kümülatif ölçüm'), t('Katman adı (joker * ve ?; birden çok: virgülle)'), '');
@@ -401,7 +407,7 @@ function render(el) {
           const m = measureLayers(doc, pat.split(','), mode);
           if (!m.n) { toast(t('Katmanda ölçülebilir nesne yok'), true); return; }
           if (m.skipped && !(await eksikOnay(m.skipped, `${qf(measureToPoz(it, m.value, mode))} ${unitShown(it.unit)}`))) return;
-          set(() => { p.cum[it.id] = Math.round(measureToPoz(it, m.value, mode) * 1000) / 1000; });
+          set(() => { p.cum[it.id] = rq(measureToPoz(it, m.value, mode)); });
           toast(tn('{n} nesne → {v} {unit}', m.n, { v: qf(measureToPoz(it, m.value, mode)), unit: unitShown(it.unit) }));
         }),
         btn(t('Seçimden'), t('Seçili nesnelerden ölçüm satırı — HAKEDISOLC'), () => { UI.open.add(it.id); measureSelectionDialog(H.editor).catch((err) => toast(err.message, true)); })),

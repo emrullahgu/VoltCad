@@ -102,6 +102,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
 - **Başlık tanıma**:
   - Türkçe/İngilizce eşanlamlılar tanınır (`Açıklama`, `Ölçü Birimi`, `Birim Fiyatı (TL)`, `Döviz`, `Item code`, `Unit price`…).
   - Ön ek eşleşmesinde en uzun eşanlamlı kazanır.
+  - Tam adı yazılmış sütun ön ek eşleşmesinden önce gelir (`Fiyat Birimi`, `Birim Fiyat`ın yerini almaz).
   - Tanınmayan sütunlar yok sayılır.
   - Başlık hiç tanınmazsa sütunlar şablon sırasıyla okunur ve uyarı verilir.
 - **Ayraç**: Excel'in `sep=;` satırı varsa o kullanılır. Yoksa `;`, sekme, `,` ve `|` arasından satırlar boyunca tutarlı olan seçilir. Tırnak, `""` kaçışı ve hücre içi satır sonu (RFC 4180) desteklenir. `#` ile başlayan satırlar okunmaz.
@@ -110,7 +111,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
 - **Sayılar**:
   - `1.234,56`, `1,234.56`, `12,5`, `₺ 1 234,00`, `1.250,00 TL`, `€12,40`, `%18`, `(12,5)` okunur.
   - Ondalık ayracı sütundaki değerlerden kestirilir (`detectDecimalInfo`). Kesin kanıt (`1.234,56`, `12,5`, `1.234.567`) çoğunluğu belirler. `12.500` / `1,250` gibi tek ayraç + 3 hane belirsizdir: kesin kanıt yoksa ya da berabereyse CSV ayracı ipucu kullanılır (`;` → ondalık virgül, `.` binlik; `,` → ondalık nokta). Belirsiz hücreler kesin kanıtsız okunduysa uyarı verilir. Sütuna uymayan hücre kendi içinden kestirilir.
-  - Binlik grupları 3 haneli olmalıdır; aksi hâlde hücre okunamaz ve uyarı verilir.
+  - Binlik grupları 3 haneli olmalıdır; aksi hâlde hücre okunamaz ve uyarı verilir. Sıfırla başlayan ya da 3 haneden uzun ilk grup binlik olamaz: `0.125` ve `1.2345` her sütunda ondalık okunur. Sütunda iki yazım karışıksa belirsiz hücreler için uyarı verilir.
 - **Para birimi**: `TL/₺ → TRY`, `€ → EUR`, `$ → USD`… Fiyat hücresindeki simge de kullanılır. Boşsa listenin para birimi (yüklemede toplam para birimi) geçerlidir. Tanınmayan 3 harfli kod büyük harfle korunur.
 - **Birim**: `m/mt/metre`, `km`, `100 m`, `adet/ad/pcs`, `takım/set`, `kg`, `m²`, `m³`, `götürü` kanonik birimlere çevrilir.
 - **Doğrulama**:
@@ -123,7 +124,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Arama yalnız kalem adında, sözcük sınırlı alt dizgi olarak yapılır (`NYY 5x1` → `NYY 5x10` ile eşleşmez; `B16` → `B160` ile eşleşmez; `3x1` → `3x1,5` ile eşleşmez). Türkçe karakter ve büyük/küçük harf duyarsızdır. Düzenli ifade (`/…/`) olduğu gibi uygulanır.
 
 ## Otomatik eşleştirme (`autoMatch`, `matchScore`)
-- Elle yapılan ve hariç tutulan eşlemelere dokunulmaz; elle seçilen poz yüklü listelerde bulunmasa bile korunur ve ⚠ "poz bulunamadı" gösterilir. Bulunamayan *otomatik* eşleme yeniden önerilir.
+- Elle yapılan ve hariç tutulan eşlemelere dokunulmaz; elle seçilen poz yüklü listelerde bulunmasa bile korunur ve ⚠ "poz bulunamadı" gösterilir. Bulunamayan *otomatik* eşleme yeniden önerilir. Poz kendi listesinden silinmiş, ama aynı numara başka listede varsa o fiyat uyarıyla (⚠ "seçilen listede yok") kullanılır; otomatik eşleme yeniden önerilir.
 - *overwrite* seçeneği yalnız önceki otomatik eşlemeleri yeniden değerlendirir.
 - Pozda **Eşleşme** kuralı varsa yalnız o belirler. Eşleşen kalemin puanı 1 + kural uzunluğu payıdır; daha özgül kural kazanır.
 - Kural yoksa **sözcük benzerliği** kullanılır:
@@ -158,7 +159,7 @@ Her eşlenmiş kalem için:
 
 - XLSX: `Tutar = ROUND(miktar·(1 + fire/100)·birim çarpanı·birim fiyat·kur; 2)`, ara toplam, KDV, genel toplam ve kategori özeti canlı formüldür; önbellek değerleri `computeCost` ile aynıdır. Pano dağılımı kuruş dağıtımıyla (en büyük kalan) bulunduğu için değer olarak yazılır.
 - XLSX'te R sütunu fire payını hesaplar. Fireli tutardan kuruşa yuvarlanmış firesiz tutar çıkarılır. Kategori özeti ve ara toplam bu sütunu toplar.
-- PDF / Word: künye, toplamlar, kalem / kategori / pano tabloları ve toplama **girmeyen** kalemlerin listesi (eşlenmemiş, fiyatsız, kursuz).
+- PDF / Word: künye, toplamlar, kalem / kategori / pano tabloları ve toplama **girmeyen** kalemlerin listesi (eşlenmemiş, fiyatsız, kursuz); toplama giren ama birimi uymayan ya da fiyatı başka listeden gelen kalemler "Denetlenecek kalemler" tablosunda.
 - Kalem ve kategori adları Türkçe saklanır (eşleme anahtarı), belgeye çıktı dilinde yazılır; "Ek kalemler" kullanıcı metnidir, çevrilmez.
 - Proje paketine CSV'nin yanında XLSX ve PDF de girer (en az bir kalem eşlenmişse).
 
