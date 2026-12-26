@@ -690,8 +690,17 @@ export function setUserRules(doc, text) {
 
 // ---------------------------------------------------------------- rapor
 
+/**
+ * Rapor için sonuç: denetim daha önce çalıştıysa çizimin güncel hâliyle ve BÜTÜN ölçütlerle yeniden yapılır. Son komutun sonucu saklanıp
+ * yazılsaydı, sonradan silinen armatür ya da yalnız bir ölçütü denetleyen komut (KACISYOLU) yetersiz alanları rapordan düşürürdü.
+ */
+export function reportResult(doc = modelDoc()) {
+  const last = docState(doc).last;
+  return !last?.results?.length ? null : last.at ? analyze(doc) : last; // at: çizimden hesaplanmış sonuç
+}
+
 registerReportSection((D) => {
-  const last = docState(modelDoc()).last;
+  const last = reportResult();
   if (!last?.results?.length) return;
   D.heading(tOut('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)'), 2);
   D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ') + tOut(last.rules.surum) + '.', 9);

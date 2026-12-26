@@ -17,6 +17,7 @@ import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
+import { lightSource, lightChecker, staleNote } from '../light/fresh.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'ugr';
@@ -167,7 +168,7 @@ function computePoint(P, ids, ring, eyes) {
     out.push({ x: ex, y: ey, Lb: lb, LbSrc: src, ...sw });
   }
   if (zMax <= eyeH) warnings.push(t('Tüm armatürler göz yüksekliğinde ya da altında — kamaştırma katkısı yok'));
-  return { eyes: out, R, scene, room, bg, warnings, toM, nLum: R.instances.length, used: types.filter((T) => R.byType.has(T.id)).map((T) => `${T.id} ×${R.byType.get(T.id)}`) };
+  return { eyes: out, R, scene, room, bg, warnings, toM, nLum: R.instances.length, src: lightSource(H.doc, { ents, types: [...R.byType.keys()], store: PS }), used: types.filter((T) => R.byType.has(T.id)).map((T) => `${T.id} ×${R.byType.get(T.id)}`) };
 }
 
 function openPointDialog() {
@@ -224,7 +225,7 @@ function openPointDialog() {
       doc.addEntities(t('UGR noktası: {name}', { name: P.name || autoName }), ents);
       H.renderLayers();
       const run = {
-        name: P.name || autoName, date: todayIso(), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
+        name: P.name || autoName, date: todayIso(), eyeH: +P.eyeH, src: last.src, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
         sweep: `${+P.from}–${+P.to}°/${+P.step}°`, eyes: last.eyes.map((E) => ({ x: E.x, y: E.y, UGR: Number.isFinite(E.max.UGR) ? E.max.UGR : null, az: E.max.az, Lb: E.Lb, LbSrc: E.LbSrc })),
       };
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
@@ -327,6 +328,8 @@ registerReportSection((D, ctx) => {
     const rows = [];
     for (const r of S.runs) r.eyes.forEach((E, i) => rows.push([i ? '' : r.name, i ? '' : (r.used || '—'), String(i + 1), E.UGR == null ? '<10' : fmtUgr(E.UGR), `${f(E.az, 0)}°`, f(E.Lb, 1), E.LbSrc ? tOut(E.LbSrc) : '—', i ? '' : `${f(r.eyeH, 2)} m; ${r.sweep}; ρ ${r.rho.map((x) => f(x, 2)).join('/')}`]));
     D.table([{ t: tOut('Ad'), w: 12 }, { t: tOut('Armatür'), w: 14 }, { t: tOut('Nokta'), w: 6, align: 'right' }, { t: tOut('UGR maks'), w: 8, align: 'right' }, { t: tcOut('doğrultu', 'Yön'), w: 6, align: 'right' }, { t: 'Lb cd/m²', w: 8, align: 'right' }, { t: tOut('Lb kaynağı'), w: 16 }, { t: tOut('Göz / tarama / ρ'), w: 30 }], rows, { pt: 7.5 });
+    const doc = getHost()?.modelDoc || getHost()?.doc, chk = doc?.items ? lightChecker(doc, photStore(), () => []) : () => null;
+    staleNote(D, S.runs.filter((r) => chk(r.src)).map((r) => r.name));
   }
   for (const tt of S.tables) {
     D.para(tOut('UGR tablosu — {typeId}: {name} ({file}); 1000 lm normalize, bu tip için düzeltme {v}{correction} (Φ {actual} lm){v1}', { typeId: tt.typeId, name: tt.name, file: tt.file, v: tt.correction >= 0 ? '+' : '', correction: f(tt.correction, 2), actual: f(tt.actual, 0), v1: tt.Lmax65 != null ? tOut('; γ ≥ 65° en büyük parıltı {Lmax65} cd/m²{v}', { Lmax65: f(tt.Lmax65, 0), v: tt.limit ? tOut(' (sınır {limit}: {v})', { limit: f(tt.limit, 0), v: tt.over ? tOut('aşılıyor') : tOut('uygun') }) : '' }) : '' }), 9);

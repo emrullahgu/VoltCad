@@ -200,13 +200,15 @@ const hi = (pts) => pts[pts.length - 1][0];
 /**
  * Cihazın verilen faz / artık akımda açma süresi.
  * role 'down': en geç açma (alt cihaz), role 'up': en erken açma (üst cihaz).
- * @returns {{t:number|null, stage?:string, reason?:string, out?:boolean, M?:number}} t null: değerlendirilemez
+ * @returns {{t:number|null, stage?:string, reason?:string, out?:boolean, M?:number, gap?:string}} t null: değerlendirilemez;
+ *   gap: veri eksik, süre iyimser yönde (üst cihaz daha erken, alt cihaz daha geç açabilir) — sonuç "uygun" kanıtı olamaz
  */
 export function deviceTime(dev, Iph, Ie, role) {
   if (dev.kind === 'relay') {
     const { stages, errors } = relayStages(dev);
     if (errors.length && !stages.length) return { t: null, reason: errors[0] };
-    return relayTime(dev, Iph, Ie, stages);
+    const r = relayTime(dev, Iph, Ie, stages);
+    return errors.length && role === 'up' ? { ...r, gap: errors[0] } : r; // atlanan kademe üst röleyi yalnız erken açtırır
   }
   if (dev.kind === 'fuse') {
     const c = pointsCurves(dev);
@@ -214,7 +216,8 @@ export function deviceTime(dev, Iph, Ie, role) {
     if (!pts) return { t: null, reason: c.errors[0] || L(N_('eğri yok')) };
     const tt = interpLogLog(pts, Iph);
     if (tt == null) return { t: null, reason: L(N_('akım ({i} A) eğri aralığı dışında (son nokta {last} A)'), { i: Math.round(Iph), last: hi(pts) }) };
-    return { t: tt, stage: role === 'up' ? (dev.ptsMin ? L(N_('en erken')) : L(N_('eğri'))) : L(N_('toplam açma')) };
+    const own = role === 'up' ? 'ptsMin' : 'ptsMax', gap = parsePoints(dev[own]).pts.length < 2 ? (role === 'up' ? L(N_('{dev}: en erken (küçük erime) eğrisi girilmedi'), { dev: dev.name }) : L(N_('{dev}: toplam açma eğrisi girilmedi'), { dev: dev.name })) : c.errors[0];
+    return { ...(gap ? { gap } : {}), t: tt, stage: role === 'up' ? (dev.ptsMin ? L(N_('en erken')) : L(N_('eğri'))) : L(N_('toplam açma')) };
   }
   if (dev.kind === 'lvcb') return lvcbTime(dev, Iph, role);
   return { t: null, reason: L(N_('koruma cihazı değil')) };
@@ -316,21 +319,23 @@ export function coordinatePair(pair, pin, cti) {
     if (pair.down.kind === 'fuse' && td.t != null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
     if (td.out) r.warn.push(L(N_('alt cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: td.stage, m: fmtL(td.M, 2) }));
     const seen = seenByUp(c.F, c.I, pair.down.U, pair.up.U, pair.conn);
-    if (!seen) { r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
+    if (!seen) { r.unk = true; r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
     r.Iup = seen.Iph; r.IupE = seen.Ie;
-    if (td.t == null) { r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason }); continue; }
+    if (td.t == null) { r.unk = true; r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason }); continue; }
     if (td.t === Infinity) { r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
     const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up');
     r.tup = tu.t; r.upStage = tu.stage;
     if (pair.up.kind === 'fuse' && tu.t != null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
     if (tu.out) r.warn.push(L(N_('üst cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: tu.stage, m: fmtL(tu.M, 2) }));
-    if (tu.t == null) { r.reason = L(N_('üst cihaz: {reason}'), { reason: tu.reason }); continue; }
+    if (tu.t == null) { r.unk = true; r.reason = L(N_('üst cihaz: {reason}'), { reason: tu.reason }); continue; }
     r.dt = tu.t - td.t;
     r.status = tu.t === Infinity || r.dt >= cti - 1e-9 ? 'ok' : 'bad';
     if (tu.t === Infinity) r.reason = L(N_('üst cihaz bu akımda açmıyor'));
+    const gap = td.gap || tu.gap; // eksik veriyle Δt üst sınırdır: yetmiyorsa kesin uygunsuz, yetiyorsa değerlendirilemez
+    if (gap && r.status === 'ok') { r.status = 'na'; r.unk = true; r.gap = gap; r.reason = gap; }
   }
   const ev = cases.filter((c) => c.status !== 'na');
-  return { cases, ok: ev.length ? ev.every((c) => c.status === 'ok') : null };
+  return { cases, ok: ev.some((c) => c.status === 'bad') ? false : !ev.length || cases.some((c) => c.unk) ? null : true };
 }
 
 const roundUp = (x, step) => {
@@ -414,9 +419,11 @@ export function trafoChecks(tr, devices) {
     const r = deviceTime(prot, I, 0, role);
     const c = { key, label, I, t, tdev: r.t, stage: r.stage, status: 'na', reason: r.reason || '' };
     if (r.t != null) c.status = cmp(r.t) ? 'ok' : 'bad';
+    if (r.gap && c.status === 'ok') { c.status = 'na'; c.gap = c.reason = r.gap; }
     out.checks.push(c);
   };
   if (calc.inrush) chk('inrush', L(N_('Mıknatıslanma ani akımı (açmamalı)')), calc.inrush.I, calc.inrush.t, 'up', (t) => t > calc.inrush.t);
+  else out.checks.push({ key: 'inrush', label: L(N_('Mıknatıslanma ani akımı (açmamalı)')), I: null, t: null, tdev: null, status: 'na', reason: L(N_('ani akım katı ya da süresi girilmedi')) });
   chk('th3', L(N_('Isıl dayanım — 3 faz / faz-faz ({tk} s içinde açmalı)'), { tk: fmtL(calc.tk, 2) }), calc.Ith1, calc.tk, 'down', (t) => t <= calc.tk);
   if (calc.dyn) chk('th1', L(N_('Isıl dayanım — AG faz-toprak, Dyn ×1/√3 ({tk} s içinde açmalı)'), { tk: fmtL(calc.tk, 2) }), calc.Ith1 / SQ3, calc.tk, 'down', (t) => t <= calc.tk);
   return out;

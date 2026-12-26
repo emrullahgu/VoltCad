@@ -15,6 +15,19 @@ export function cableUnknown(c) {
 /** Bara kanalının boyu ve R′20'si var, X′ değeri yok mu? (Empedans yalnız alt sınır; açıkça yazılmış 0 bilinen değerdir.) */
 export const buswayXUnknown = (c) => !!c?.busway && num(c.L ?? c.busway.L) > 0 && !(num(c.busway.X) >= 0 && num(c.busway.X) != null);
 
+/** Kaynak empedansı bilinmiyor mu: hiç yok ya da trafonun Sr / uk'si girilmediği için yalnız OG şebekesinin (küçük) empedansı var */
+export const sourceZUnknown = (n, Z) => !!n?.mvOnly || (/trafo$/.test(n?.srcKind || '') && !(num(n.params?.Sr) > 0 && num(n.params?.uk) > 0)) || !(Math.hypot(Z?.re || 0, Z?.im || 0) > 0);
+
+/**
+ * İç empedansı bilinmeyen kaynağın (Sr / uk ya da S"kQ girilmemiş; evirici: akım sınırı modellenmez) beslediği düğümler. Çözümde kaynak ideal
+ * alınır: gerilim çökmesi ve dengesizlik olduğundan küçük çıkar. known: empedansı başka yoldan verilen kaynaklar (jeneratör x′d).
+ * @returns {{names: string[], nodes: Set<string>}}
+ */
+export function idealSourceNodes(M, net, known = new Map()) {
+  const src = net.sources.filter((s) => !known.has(s.id) && sourceZUnknown(M.nodes.get(s.id), s.Z));
+  return { names: src.map((s) => s.name), nodes: src.length ? connectedNodes(src.map((s) => s.id), net.branches) : new Set() };
+}
+
 /** Verilen düğümlerle aynı adada (dallarla bağlı) olan bütün düğümler */
 export function connectedNodes(from, edges) {
   const adj = new Map();

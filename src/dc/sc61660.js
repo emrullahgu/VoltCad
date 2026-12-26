@@ -313,7 +313,7 @@ export function rectifierContribution(p = {}) {
  * Elle girilen kaynak (kondansatör, DC motor ya da başka bir hesaptan gelen katkı): ip, tp, τ1, τ2, Ik doğrudan.
  */
 export function customContribution(p = {}) {
-  const ip = numOr(p.ip_A), Ik = numOr(p.Ik_A, 0), tp = numOr(p.tp_s), tau1 = numOr(p.tau1_s), tau2 = numOr(p.tau2_s);
+  const ip = numOr(p.ip_A), Ik = p.Ik_A === undefined ? 0 : numOr(p.Ik_A, NaN) /* boş alan 0 A değildir */, tp = numOr(p.tp_s), tau1 = numOr(p.tau1_s), tau2 = numOr(p.tau2_s);
   const errors = [];
   if (!(ip > 0)) errors.push(t('ip pozitif olmalı'));
   if (!(Ik >= 0) || Ik > ip) errors.push(t('Ik, 0 ile ip arasında olmalı'));

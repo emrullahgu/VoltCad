@@ -16,6 +16,7 @@ import {
 } from '../light/outdoor.js';
 import { computeObtrusive, normalizeObtrusiveRules, validateObtrusiveRules, DEFAULT_OBTRUSIVE, ZONES, PERIODS } from '../light/obtrusive.js';
 import { _internal as LC } from './lightcalc.js';
+import { staleNote } from '../light/fresh.js';
 import { uncheckedOf } from '../light/outdoor.js';
 import { kararImi } from '../karar.js';
 import { linePath } from '../editor.js';
@@ -111,6 +112,7 @@ export function cmdOutdoor(ed, ids, over = {}) {
     });
     return { id, e, name, res, req };
   });
+  for (const row of rows) row.src = LC.sceneSource(doc, R, [row.e]);
   const out = { rows, toM, nLum: scene.length, MF, warnings };
   if (P.write) out.written = writeOutdoor(doc, rows, toM, P, MF, scene.length);
   return out;
@@ -123,7 +125,7 @@ function runRecord(row, P, MF, nLum, toM) {
     Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Ehav: r.Ehav, rho: numOr(P.rho, null), MF, nLum,
     GR: g && Number.isFinite(g.max.GR) ? g.max.GR : null, GRaz: g ? g.max.az : null, GRobs: g ? { x: g.max.obs.x / toM, y: g.max.obs.y / toM } : null, Lve: g ? g.Lve : null, exp: g ? g.exp : null,
     req: { Em: row.req.Em, Uo: row.req.Uo, GRL: row.req.GRL, Ra: row.req.Ra },
-    checks: r.checks.map((c) => ({ key: c.key, value: c.value, limit: c.limit, op: c.op, ok: c.ok })), ok: r.ok, warnings: r.warnings.slice(0, 6),
+    checks: r.checks.map((c) => ({ key: c.key, value: c.value, limit: c.limit, op: c.op, ok: c.ok })), ok: r.ok, warnings: r.warnings.slice(0, 6), src: row.src,
   };
 }
 
@@ -194,7 +196,7 @@ export function cmdObtrusive(ed, lines, over = {}) {
   const res = computeObtrusive(scene, { windows, zone: P.zone, period: P.period, rules, spacing: numOr(P.spacing, 0.5) });
   const warnings = [...res.warnings, ...(R.issues || []).slice(0, 3)];
   if (ignNote) warnings.push(ignNote);
-  const out = { res, lines, toM, nLum: scene.length, warnings };
+  const out = { res, lines, toM, nLum: scene.length, warnings, src: LC.sceneSource(doc, R, []) };
   if (P.write) out.written = writeObtrusive(doc, out, P);
   return out;
 }
@@ -206,7 +208,7 @@ function obtrRecord(out, P) {
     limits: { Ev: r.zone.Ev, I: r.zone.I, ULR: r.zone.ULR }, Ev: Number.isFinite(r.Ev) ? r.Ev : null, I: Number.isFinite(r.I) ? r.I : null, ULR: r.ulr.ULR,
     up: r.ulr.up, total: r.ulr.total, nLum: out.nLum, z: [numOr(P.z0, 1), numOr(P.z1, 2.5)],
     windows: r.windows.map((w) => ({ name: w.name, EvMax: w.EvMax, EvAvg: w.EvAvg, Imax: w.Imax, lum: w.Ilum?.name || w.Ilum?.typeId || '', at: w.at ? { x: w.at.x / toM, y: w.at.y / toM, z: w.at.z } : null, ok: w.checks.some((c) => c.ok === false) ? false : w.checks.length && w.checks.every((c) => c.ok === true) ? true : null })),
-    checks: r.checks.map((c) => ({ key: c.key, value: c.value, limit: c.limit, ok: c.ok })), ok: r.ok, warnings: out.warnings.slice(0, 6),
+    checks: r.checks.map((c) => ({ key: c.key, value: c.value, limit: c.limit, ok: c.ok })), ok: r.ok, warnings: out.warnings.slice(0, 6), src: out.src,
   };
 }
 
@@ -448,23 +450,28 @@ registerMenuItem({ label: t('EN 12464-2 / CIE 150 kural tablosu (JSON)…'), kbd
 
 const fr = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 /** Karar, kayıttaki denetim satırlarından yeniden kurulur (eski kayıtlarda denetlenmemiş Ra ile "uygun" yazılmış olabilir) */
-const verdict = (r) => {
+const verdict = (r, chk = null) => {
   const cs = Array.isArray(r.checks) ? r.checks : [];
   if (r.ok === false || cs.some((c) => c.ok === false)) return tOut('UYGUN DEĞİL');
   if (!cs.some((c) => c.limit != null)) return r.ok ? tOut('uygun') : '—';
+  if (chk?.(r.src)) return tOut('kontrol edilemedi');
   const open = cs.filter((c) => c.ok !== true).map((c) => c.key);
   return open.length ? tOut('kontrol edilemedi (eksik: {list})', { list: open.join(', ') }) : tOut('uygun');
 };
 const limTxt = (v, d = 1) => (v == null ? tOut('sınır yok') : fr(v, d));
 
+/** Çizimi hesaptan sonra değişen kaydı bulan denetleyici (çizim yoksa null) */
+const freshOf = () => { const H = getHost(), doc = H?.modelDoc || H?.doc; return doc?.items ? LC.freshCheck(doc) : null; };
+
 /** Rapor satırları (testler ve iki rapor da kullanır) */
-export function reportRows(data = projData()) {
+export function reportRows(data = projData(), chk = freshOf()) {
   const runs = Array.isArray(data?.runs) ? data.runs : [], obtr = Array.isArray(data?.obtr) ? data.obtr : [];
   return {
     areas: runs.map((r) => [r.name, r.ref || '—', fr(r.area, 1), fr(r.Em, 1), fr(r.Emin, 1), fr(r.Uo, 2), r.GR == null ? '—' : fmtGr(r.GR),
-      `${fr(r.req?.Em, 0)} / ${fr(r.req?.Uo, 2)} / ${fr(r.req?.GRL, 0)}${r.req?.Ra != null ? ` / Ra ${fr(r.req.Ra, 0)}` : ''}`, verdict(r)]),
+      `${fr(r.req?.Em, 0)} / ${fr(r.req?.Uo, 2)} / ${fr(r.req?.GRL, 0)}${r.req?.Ra != null ? ` / Ra ${fr(r.req.Ra, 0)}` : ''}`, verdict(r, chk)]),
     obtr: obtr.map((o) => [o.name, `${o.zone} ${o.period === 'sonra' ? tOut('(sonra)') : tOut('(önce)')}`, fr(o.Ev, 2), limTxt(o.limits?.Ev, 2), fr(o.I, 0), limTxt(o.limits?.I, 0),
-      `${fr(o.ULR * 100, 2)} %`, o.limits?.ULR == null ? tOut('sınır yok') : `${fr(o.limits.ULR * 100, 2)} %`, verdict(o)]),
+      `${fr(o.ULR * 100, 2)} %`, o.limits?.ULR == null ? tOut('sınır yok') : `${fr(o.limits.ULR * 100, 2)} %`, verdict(o, chk)]),
+    stale: [...runs, ...obtr].filter((x) => chk?.(x.src)).map((x) => x.name),
   };
 }
 const AREA_COLS = () => [{ t: tOut('Alan'), w: 18 }, { t: tOut('Profil'), w: 11 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: tOut('Emin'), w: 8, align: 'right' },
@@ -485,6 +492,7 @@ function renderReport(D, { pt = 7.5, assumptions = true } = {}) {
     D.para(tOut('Ev: pencere düzleminde dik aydınlık düzeyi (en büyük), I: pencereye doğru armatür ışık şiddeti (en büyük), ULR: tesisin yukarı ışık oranı. Sınır tablosu{v}; bölge kullanıcı seçimidir.', { v: orules.verified ? '' : tOut(' DOĞRULANMAMIŞ') }), 9);
     D.table(OBTR_COLS(), rows.obtr, { pt });
   }
+  staleNote(D, rows.stale);
   if (assumptions && (rows.areas.length || rows.obtr.length)) D.para(tOut('Kabuller: {text}', { text: (rows.areas.length ? tOut(ASSUME_AREA) + ' ' : '') + (rows.obtr.length ? tOut(ASSUME_OBTR) : '') }), 8.5, { color: '0.3 0.3 0.35' });
 }
 const hasData = () => { const d = projData(); return !!(d && ((d.runs?.length || 0) + (d.obtr?.length || 0))); };

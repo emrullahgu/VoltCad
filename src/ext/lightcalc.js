@@ -25,6 +25,7 @@ import { linePath } from '../editor.js';
 import { t, tn, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
 import { todayIso } from '../i18nout.js';
+import { lightSource, lightChecker, areaSig, staleNote } from '../light/fresh.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -56,7 +57,7 @@ registerXdataField({
 
 /** Belge kapsamlı sonuçlar (yüzey UID'sine göre); .vcad'de saklanır */
 function results(doc) { doc._lightcalc = doc._lightcalc || { results: [] }; return doc._lightcalc; }
-const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no'];
+const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no', 'src'];
 function cleanResult(r) {
   if (!r || typeof r !== 'object') return null;
   const o = {};
@@ -85,6 +86,11 @@ function liveResults(doc) {
     if (r.parent) { const d = live.get(String(r.parent)); return !!d && d.r === 'task' && (d.o || 'h') === 'h'; }
     return live.has(String(r.uid));
   }).map((r) => { const name = outName(r); return name === r.name ? r : { ...r, name }; });
+}
+/** Rapor için sonuçlar: çizimi hesaptan sonra değişmiş "uygun" sonuç kanıt sayılmaz (ok: null, stale: true) */
+function checkedResults(doc) {
+  const chk = freshCheck(doc);
+  return liveResults(doc).map((r) => (chk(r.src) ? { ...r, stale: true, ok: r.ok ? null : r.ok } : r));
 }
 registerNativeHook({
   key: KEY,
@@ -411,6 +417,11 @@ function photometryCtx() {
   return { PS, Hm: pick('Hm', 2.8), c0: pick('c0', 0), useElev: P.useElev !== false, defType: P.defType || '', blockMap: PS.blockMap || {}, MF: pick('MF', 0.8) };
 }
 
+/** Hesaba giren armatür eklemeleri ve saklanan ışık sonuçlarının güncellik denetleyicisi (src/light/fresh.js) */
+function lumEnts(doc) { const map = photometryCtx().blockMap, out = []; for (const it of lumIn(doc).values()) if (calcLumKind(it.e, doc.blocks, map)) out.push(it.e); return out; }
+const freshCheck = (doc) => lightChecker(doc, photometryCtx().PS, () => lumEnts(doc));
+const sceneSource = (doc, R, areas) => lightSource(doc, { ents: lumEnts(doc), all: true, types: [...R.byType.keys()], store: photometryCtx().PS, areas });
+
 /** Belgedeki tüm armatürler → hazırlanmış sahne */
 function buildScene(doc, MF) {
   const H = getHost();
@@ -483,6 +494,11 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
     } catch (err) { rows.push({ e, err: err.message, name }); }
   }
   if (indirect && !nInd) warnings.push(t('Dolaylı bileşen istendi ama geçerli radyozite çözümü yok (RADYOZITE ile hesaplayın) — yalnız doğrudan bileşen'));
+  const base = sceneSource(doc, R, []); // armatür izi yüzeylerin hepsinde aynıdır
+  for (const [, e] of list) {
+    const room = e._calcsurf?.rm ? [...doc.items.values()].find((it) => it.e?.uid === e._calcsurf.rm)?.e : null, src = { ...base, areas: (room ? [e, room] : [e]).map(areaSig) };
+    for (const row of rows) if (row.e === e) row.src = src;
+  }
   return { rows, scene, toM, warnings, nLum: R.instances.length, nInd };
 }
 /** Dolaylı bileşen kaynağı (ör. RADYOZITE final gather) varsa ızgara değerlerine ekler: Etoplam = Edir + Eind */
@@ -505,7 +521,7 @@ function resultRecord(row, MF, nLum) {
     uid: row.parent ? `${row.parent}:${s.role}` : row.e.uid, parent: row.parent || null, name: row.nameOut ?? row.name, base: row.base, no: row.no, role: s.role, orient: s.orient, measure: r.measure,
     n: st.n, Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Lm: st.Lm, rho: st.rho, area: r.area,
     p: g.p, pEN: g.pEN, su: g.su, sv: g.sv, nu: g.nu, nv: g.nv, band: g.band, auto: g.auto, exceeds: g.exceeds, shifted: g.shifted,
-    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null,
+    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null, src: row.src,
   });
 }
 
@@ -648,7 +664,7 @@ registerMenuItem({ label: t('EN 12464-1 kural tablosu (JSON)…'), kbd: 'AYDKURA
 registerReportSection((D, ctx) => {
   const H = getHost();
   const doc = H?.modelDoc || H?.doc;
-  const res = liveResults(doc);
+  const res = checkedResults(doc);
   if (!res.length) return;
   const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const R = rulesNow();
@@ -660,9 +676,10 @@ registerReportSection((D, ctx) => {
   D.table([{ t: tOut('Yüzey'), w: 22 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Hücre m'), w: 11, align: 'right' }, { t: 'n', w: 6, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Emin', w: 8, align: 'right' },
     { t: 'Emax', w: 8, align: 'right' }, { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 13, align: 'right' }, { t: tOut('Sonuç'), w: 9 }],
   rows.map((r) => [r.name || '—', r.measure || '', `${f(r.su, 2)}x${f(r.sv, 2)}`, f(r.n, 0), f(r.Em, 1), f(r.Emin, 1), f(r.Emax, 1), f(r.Uo, 2), f(r.g2, 2),
-    r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.ok == null ? '—' : r.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
+    r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.stale && r.ok == null ? tOut('kontrol edilemedi') : r.ok == null ? '—' : r.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
+  staleNote(D, res.filter((r) => r.stale).map((r) => r.name || '—'));
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });
 
 // test / iç kullanım
-export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow, calcLumKind, liveResults };
+export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow, calcLumKind, liveResults, checkedResults, freshCheck, sceneSource };

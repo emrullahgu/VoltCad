@@ -550,7 +550,7 @@ registerReportSection((D, ctx = {}) => {
   for (const p of coord.pairs) for (const it of p.sugg?.items || []) D.para(tOut('{name} / {name2}: CTI\'yı sağlayan en küçük {stage} {param} = {value} (şu an {current})', { name: p.up.name, name2: p.down.name, stage: it.stage, param: it.param, value: f(it.value, 3), current: f(it.current, 3) }), 8, { gap: 0.4 });
   for (const t of coord.trafos) for (const c of t.checks) {
     const res = c.status === 'ok' ? tOut('UYGUN') : c.status === 'bad' ? tOut('UYGUN DEĞİL') : tOut('değerlendirilemedi');
-    D.para(`${t.tr.name} / ${t.prot.name} — ${c.label}: I = ${f(c.I, 1)} A, t = ${f(c.t, 3)} s → ${tS(c.tdev, true)} s: ${res}`, 8, { color: c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC, gap: 0.4 });
+    D.para(`${t.tr.name} / ${t.prot.name} — ${c.label}: I = ${f(c.I, 1)} A, t = ${f(c.t, 3)} s → ${tS(c.tdev, true)} s: ${res}${c.gap ? ` — ${c.gap}` : ''}`, 8, { color: c.status === 'ok' ? OK : c.status === 'bad' ? BAD : WARNC, gap: 0.4 });
   }
   // uygunsuzluklar (çiftler, ardından trafo kontrolleri — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
   for (const x of protFindings(coord, { f, report: true })) reportFinding(ctx, x);

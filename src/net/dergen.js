@@ -28,7 +28,8 @@
 //       Σ Ik birkaç·In ise termik (dakika) bölgesindedir; arıza süresinde açma beklenmez, gösterge yalnız ani bölgeye bakar.
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import * as X from './cmatrix.js';
-import { buildLfNetwork, solveLoadFlow, summarize, normalizeLfSettings, pickMode, LF_SOLVERS, cableImpedance, X_DEFAULT } from './loadflow.js';
+import { buildLfNetwork, solveLoadFlow, summarize, normalizeLfSettings, pickMode, LF_SOLVERS, cableImpedance, sourceModel, X_DEFAULT } from './loadflow.js';
+import { sourceZUnknown } from './eksikboy.js';
 import { topology } from './opmodes.js';
 import { powerMismatchText } from '../netgraph.js';
 import { incomerSwitches, resolveBus, natural, SOURCE_KINDS } from './model.js';
@@ -425,6 +426,7 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   for (const c of Object.values(A.cases)) for (const i of c.issues || []) if (i.code === 'lfSingular') issue('GEN.LF', i.text, i.ids);
   const cab = Object.values(A.cases).find((c) => c.unknown?.length);
   A.unknown = cab ? cab.unknown.map((u) => u.label) : [];
+  A.unknownSrc = [...G.S.sources.keys()].map((id) => M.nodes.get(id)).filter((n) => n && !DG_KINDS.has(n.srcKind) && n.srcKind !== 'gen' && sourceZUnknown(n, sourceModel(n).Z)).map((n) => n.name);
   for (const i of cab?.cableIssues || []) issue('GEN.INPUT', i.text, i.ids);
   for (const s of A.reverse.sources) if (s.reverse) issue('GEN.REV.TRAFO', t('{name}: en yüksek üretim / en düşük yükte ters güç akışı P = {v1} kW şebekeye{v2}', { name: s.name, v1: nf(-s.P, 1), v2: s.loading != null ? t(' (yüklenme %{loading})', { loading: nf(s.loading, 0) }) : '' }), [s.id], { data: { P: s.P, loading: s.loading } });
   for (const b of A.reverse.branches) if (b.reverse) issue('GEN.REV.FEEDER', t('{name}: güç yönü dönüyor (normal {Pnormal} kW → üretimde {Pgen} kW)', { name: b.name, Pnormal: nf(b.Pnormal, 1), Pgen: nf(b.Pgen, 1) }), [b.id], { data: { Pgen: b.Pgen, Pnormal: b.Pnormal } });
@@ -628,6 +630,8 @@ function finish(A, regs, addIssue) {
     }
     // boyu / kesiti girilmemiş giriş ya da besleme kablosu 0 Ω alındı: gerilim sapması ve S"k olduğundan iyi çıkar
     if (out.ok === true && A.unknown?.length && CABLE_KINDS.has(c.kind)) { out.ok = null; out.note = t('kablo uzunluğu / kesiti girilmemiş: {list}', { list: A.unknown.join(', ') }); }
+    // kaynak ideal alındı: yükselme ve gerilim olduğundan küçük (OG bağlantı noktasındaki yükselme S"kQ'dan hesaplanır, trafo verisi gerekmez)
+    else if (out.ok === true && A.unknownSrc?.length && CABLE_KINDS.has(c.kind) && !(c.kind === 'voltageRise' && A.pcc?.level === 'OG')) { out.ok = null; out.note = t('kaynak verisi girilmemiş (trafo Sr, uk ya da S"kQ): {list}', { list: A.unknownSrc.join(', ') }); }
   }
   // GESBAGLANTI ihracat sınırı ayarı kural satırından bağımsızdır: satır kapalıysa ya da kullanıcı kümesinde exportLimit
   // satırı yoksa da denetlenir (ayar sessizce yok sayılmaz)

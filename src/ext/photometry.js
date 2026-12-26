@@ -18,6 +18,7 @@ import { t, tOut, tn, N_, numLocale, getLang, getOutLang, parseNum, fmtNumOut } 
 import { blockText } from '../symtext.js';
 import { axisWarning } from '../light/axischeck.js';
 import { todayIso, pctUi } from '../i18nout.js';
+import { lightSource, lightChecker, staleNote } from '../light/fresh.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -301,7 +302,8 @@ function compute(P, ring, ids) {
   for (const i of R.instances) { zMin = Math.min(zMin, i.z); zMax = Math.max(zMax, i.z); if (i.z <= wp) below++; }
   const used = types.filter((tt) => R.byType.has(tt.id)).map((tt) => ({ id: tt.id, name: tt.ph.info?.lumName || '', file: tt.file, n: R.byType.get(tt.id), phi: tt.ph.absolute ? null : lampSetFlux(tt.ph, tt.lampSet).flux * tt.fluxScale }));
   const axis = axisWarning(lums, R.instances, blocks, +P.c0 || 0);
-  return { axis, res, opts: { ring: ringL, scene, m, toM, wp, spacing: sp / toM }, R, used, zMin, zMax, below, ua, skipped: lums.length - R.instances.length };
+  const area = [...H.doc.items.values()].find((it) => isClosedPoly(it.e) && String(ringOf(it.e)) === String(ring))?.e; // iki noktayla verilen alanın nesnesi yoktur
+  return { src: lightSource(H.doc, { ents, types: [...R.byType.keys()], store: S, areas: area ? [area] : [] }), axis, res, opts: { ring: ringL, scene, m, toM, wp, spacing: sp / toM }, R, used, zMin, zMax, below, ua, skipped: lums.length - R.instances.length };
 }
 
 /** Seçimdeki blok adları için tip ve yükseklik eşlemesi (proje verisi blockMap) */
@@ -415,7 +417,7 @@ function openDialog() {
         format: [...new Set(last.R.instances.map((i) => i.type.ph.format))].join('/'),
         phi: single ? single.phi : null, nLum: last.R.instances.length, Hm: hU != null ? last.zMin : null, wp: +P.wp, h: hU, hText: hU != null ? null : fmtRange(last.zMin - +P.wp, last.zMax - +P.wp, getOutLang() === getLang() ? fmt : (v, d) => fmtNumOut(v, d, { group: true })) /* rapora çıktı diliyle yazılır */,
         MF: +P.MF, sx: res.field.sx * toM, sy: res.field.sy * toM, n: res.n, area: res.areaM2, measure: P.measure || 'Eh',
-        Emin: res.Emin, Eavg: res.Eavg, Emax: res.Emax, U0: res.U0, g2: res.g2, contours: contours.reduce((s, c) => s + c.lines.length, 0), types: last.used,
+        Emin: res.Emin, Eavg: res.Eavg, Emax: res.Emax, U0: res.U0, g2: res.g2, contours: contours.reduce((s, c) => s + c.lines.length, 0), types: last.used, src: last.src,
       };
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
       P.name = '';
@@ -584,5 +586,7 @@ registerReportSection((D, ctx) => {
   D.table([{ t: tOut('Alan'), w: 14 }, { t: tOut('Armatür (dosya)'), w: 24 }, { t: tOut('Adet'), w: 6, align: 'right' }, { t: 'Φ lm', w: 8, align: 'right' }, { t: 'h m', w: 7, align: 'right' }, { t: 'MF', w: 6, align: 'right' },
     { t: tOut('Izgara m'), w: 11, align: 'right' }, { t: tOut('Nokta'), w: 7, align: 'right' }, { t: tOut('Emin lx'), w: 9, align: 'right' }, { t: tOut('Eort lx'), w: 9, align: 'right' }, { t: tOut('Emax lx'), w: 9, align: 'right' }, { t: 'U0', w: 6, align: 'right' }],
   runs.map((r) => [`${r.name}${r.measure && r.measure !== 'Eh' ? ` (${r.measure})` : ''}`, `${r.lum || '—'} (${r.file})`, f(r.nLum, 0), r.phi ? f(r.phi, 0) : (r.types?.length > 1 ? tOut('çeşitli') : tOut('mutlak')), r.hText || f(r.h, 2), f(r.MF, 2), `${f(r.sx, 2)}×${f(r.sy, 2)}`, f(r.n, 0), f(r.Emin, 1), f(r.Eavg, 1), f(r.Emax, 1), f(r.U0, 2)]), { pt: 7.5 });
+  const doc = getHost()?.modelDoc || getHost()?.doc, chk = doc?.items ? lightChecker(doc, store(), () => []) : () => null;
+  staleNote(D, runs.filter((r) => chk(r.src)).map((r) => r.name));
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

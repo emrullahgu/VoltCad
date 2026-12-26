@@ -230,7 +230,7 @@ export function assembleModel(I = {}) {
 
   const ugrRuns = (I.ugr?.runs || []).slice(0, LIMITS.ugr).map((r) => {
     const vals = (r.eyes || []).map((e) => e?.UGR).filter(fin).map(Number);
-    return { name: str(r.name, 80), max: vals.length ? Math.max(...vals) : null, below10: (r.eyes || []).length > 0 && !vals.length, n: (r.eyes || []).length, eyeH: r.eyeH, LbSrc: [...new Set((r.eyes || []).map((e) => e?.LbSrc).filter(Boolean))].join(', '), used: str(r.used, 80) };
+    return { name: str(r.name, 80), max: vals.length ? Math.max(...vals) : null, below10: (r.eyes || []).length > 0 && !vals.length, n: (r.eyes || []).length, eyeH: r.eyeH, LbSrc: [...new Set((r.eyes || []).map((e) => e?.LbSrc).filter(Boolean))].join(', '), used: str(r.used, 80), ...(r.stale ? { stale: true } : {}) };
   });
   const ugrUsed = new Set();
   const ugrFor = (name) => {
@@ -280,6 +280,8 @@ export function assembleModel(I = {}) {
     // gereksinimi olup denetlenmemiş çevre yüzeyi ve kural tablosunda bulunmayan profil de "kontrol edilemedi" sayılır
     const others = (R.surfaces || []).filter((s) => !s.main && (s.ok != null || s.reqEm != null || s.reqUo != null)).map((s) => ({ ok: s.ok }));
     if (req.missingProfile) others.push({ ok: null });
+    const old = [...(R.stale ? [R.src] : []), ...(u?.runs?.some((x) => x.stale) ? ['UGRNOKTA'] : [])];
+    if (old.length) { others.push({ ok: null }); warnings.push(tOut('{name}: çizim hesaptan sonra değişti ({src}); kontrol edilemedi, hesabı yeniden yapın', { name: str(R.name, 80), src: old.join(', ') })); }
     R.ok = verdict([...R.checks, ...others]);
     rooms.push(R);
   };
@@ -293,7 +295,7 @@ export function assembleModel(I = {}) {
       nLum: +r.nLum || 0, measure: str(r.measure || 'Eh', 8), h: fin(r.h) ? +r.h : null, hText: str(r.hText || '', 30), grid: fin(r.sx) ? tOut('{sx} × {sy} m, {n} nokta', { sx: fmt(r.sx, 2), sy: fmt(r.sy, 2), n: fmt(r.n, 0) }) : '',
       stats: { Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2 },
       surfaces: [{ name: str(r.name || 'Alan', 80), role: tOut('Mahal (FOTOMETRİ ızgarası)'), measure: str(r.measure || 'Eh', 8), n: r.n, Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2, reqEm: null, reqUo: null, ok: null, main: true }],
-      plan, counts, typesText: str(r.lum || '', 160),
+      plan, counts, typesText: str(r.lum || '', 160), stale: !!r.stale,
     });
   }
   // 2) hesap yüzeyleri: görev alanı + çevresi bir mahal; diğer yatay/düşey yüzeyler kendi başına
@@ -320,7 +322,7 @@ export function assembleModel(I = {}) {
       nLum: plan?.lums?.length || 0, measure: str(main.measure, 8), grid: fin(main.su) ? tOut('{su} × {sv} m, {n} nokta', { su: fmt(main.su, 2), sv: fmt(main.sv, 2), n: fmt(main.n, 0) }) : '',
       stats: { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax, Uo: +main.Uo, g2: +main.g2 }, surfaces, plan,
       profile: sd?.def?.p || '', reqEm: fin(main.reqEm) ? +main.reqEm : undefined, reqUo: fin(main.reqUo) ? +main.reqUo : undefined,
-      counts: plan?.lums ? countIn(plan.lums, ring.length ? ring : null) : new Map(), role: main.role,
+      counts: plan?.lums ? countIn(plan.lums, ring.length ? ring : null) : new Map(), role: main.role, stale: list.some((x) => x.stale),
     });
   }
   // enerji
