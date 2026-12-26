@@ -407,11 +407,15 @@ export function computeProject(list, src = null) {
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
     // kaynak verisi eksikse ağın Ik3'ü (kaynak empedansı 0) yalnız üst sınırdır: panoya girilen Ik3'ün yerine geçip kesin uygunsuzluk vermez
     const bound = !!nk?.unk && !ik3Auto && +pn.Ik3 > 0 && !(nk.Ik3max > 0 && nk.Ik3max / 1000 <= +pn.Icn);
-    const netMax = !bound ? nk?.Ik3max : nk.conv != null ? +pn.Ik3 * 1000 + nk.conv : null;
+    const netMax = !bound ? nk?.Ik3max : nk.conv != null ? Math.max(+pn.Ik3 * 1000 + nk.conv, nk.convIsl || 0) : null;
     let ikNet = netMax > 0 && +eff.Ik3 > 0 && netMax / 1000 > (ik3Auto ? 1 + 1e-6 : 1.05) * +eff.Ik3 ? +(netMax / 1000).toFixed(3) : null;
     if (ikNet) eff.Ik3 = ikNet;
     // kaynak verisi girilmemiş mod: zincirdeki Ik3 yalnız alt sınırdır; Icn'i aşmıyorsa uygunluk kanıtı değildir
     let res = computePanel(eff, virtual), ikUnk = false;
+    // %5 payı yalnız elle girilen değerle hesap arasındaki uyuşmazlık içindir: ağdaki akım Icn'i aşıyorsa pay tanınmaz (nk.unk: üst sınır kanıt değildir)
+    if (!ikNet && !ik3Auto && netMax / 1000 > +eff.Ik3 && (bound || !nk?.unk) && icnStatus(pn, { ...res, Ik3: +eff.Ik3 }).ok && icnStatus(pn, { ...res, Ik3: netMax / 1000 }).ok === false) {
+      eff.Ik3 = ikNet = +(netMax / 1000).toFixed(3); res = computePanel(eff, virtual);
+    }
     if (nk?.unk && (ik3Auto || (bound && nk.conv == null)) && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) {
       const own = ik3Auto ? +(sc.Ik3 / 1000).toFixed(3) : null; // eksik veriyle bulunan üst sınır (ör. 245 kA) kesin sonucu örtmesin: proje kaynağı tek başına Icn'i aşıyorsa uygunsuzdur
       if (own && icnStatus(pn, { ...res, Ik3: own }).ok === false) { eff.Ik3 = own; ikNet = null; } else { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; }
@@ -422,8 +426,8 @@ export function computeProject(list, src = null) {
     res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
     res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / (zAlt ?? ze.net ?? ze.z) : null; res.ik3Auto = !!ik3Auto || !!ikNet; res.Ik3 = +eff.Ik3 || null;
     if (ikNet) { res.IkNet = ikNet; if (nk.mode && !bound) res.ik3Mode = nk.mode; res.ipNet = nk.ipmax > 0 && !bound ? +(nk.ipmax / 1000).toFixed(3) : null; }
-    // elle girilen Ik3 zincirde hesaplanandan belirgin küçükse Icn "uygun" kanıtı değildir (icnStatus why 'net')
-    if (!ik3Auto && !ikNet && res.Ik3 > 0 && sc?.Ik3 / 1000 > 1.05 * res.Ik3 && ikChainOk(pn)) res.ik3Net = sc.Ik3 / 1000;
+    // elle girilen Ik3 zincirde hesaplanandan küçükse Icn, hesaplanan değere de yetmedikçe "uygun" değildir (icnStatus why 'net')
+    if (!ik3Auto && !ikNet && res.Ik3 > 0 && sc?.Ik3 / 1000 > (1 + 1e-6) * res.Ik3 && ikChainOk(pn)) res.ik3Net = sc.Ik3 / 1000;
     if (ikUnk) res.IkUnk = true;
     if (alt.length) res.altSrc = alt.map((s) => s.name);
     res.ZeIk = eff.ZeIk ?? ze.z; // en büyük akımın döngüsü (ağdaki en küçük akım değil)

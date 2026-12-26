@@ -1,7 +1,8 @@
 // rc.6 birleştirmesi: iki kolun aynı yere koyduğu kurallar birlikte çalışır. Beklenen değerler el hesabıdır.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newPanel, computeProject, setPanelNet, setPanelSc } from '../src/panel.js';
+import { newPanel, computeProject, setPanelNet, setPanelSc, panelStatus } from '../src/panel.js';
+import { panelNetSc } from '../src/net/shortcircuit.js';
 import { icnStatus } from '../src/rules/panel-level.js';
 import { normalizeNet } from '../src/net/model.js';
 import { CadDocument } from '../src/document.js';
@@ -60,4 +61,39 @@ test('hak ediş: 6 haneli ölçüm birim büyüyünce de korunur (1234,567891 m 
   assert.match(progressCsv(st, computeAll(st), 0), /1,234567891/);
   st.contract = mergeContract(st.contract, dondur(4000, 'm', 1), new Set([id]), st.periods); st = normalizeProgress(st);
   assert.equal(st.contract.items[0].qd, undefined); assert.deepEqual(oku(), [[4938271.56, 4938271.56], [0, 4938271.56]]);
+});
+
+// ---- son denetim (rc.6): %5 uyuşmazlık payı bilinen akımı gizlemez, katkı yalnız panoyu besleyen kaynaktan gelir ----
+const BOS = { SkQ: '', Sr: '', uk: '', Pk: '', Ur: 400, c: 1.1 };
+const evirici = (Sr, o = {}) => ({ id: 'GES', kind: 'pv', name: 'GES', bus: 'ADP', params: { Un: 400, Sr, Ilimit: 1.2 }, ...o });
+/** gerçek ağ hesabıyla (panelNetSc) */
+const gercek = (p, src, ...sources) => { const net = normalizeNet({ system: 'TN-S', sources }), off = [setPanelNet(() => net), setPanelSc((l, s) => panelNetSc(l, s, net))]; try { return computeProject([p], src).get('ADP'); } finally { off.reverse().forEach((f) => f()); } };
+
+test('girilen Ik3 + evirici katkısı Icn\'i aşıyorsa, katkı %5\'in altında olsa da "uygun" değildir', () => {
+  // 250 kVA × 1,2 / (√3 × 400 V) = 433 A: 10 + 0,433 = 10,433 kA > 10 kA
+  let p = pano({ Ik3: 10, Icn: 10 }), r = gercek(p, BOS, evirici(250));
+  assert.equal(r.Ik3, 10.433); assert.equal(icnStatus(p, r).ok, false); assert.equal(panelStatus(p, r).status, 'bad');
+  // 700 kVA: 1,2125 kA; 24,5 + 1,212 = 25,712 kA > 25 kA
+  p = pano({ Ik3: 24.5, Icn: 25 }); r = gercek(p, BOS, evirici(700)); assert.equal(r.Ik3, 25.712); assert.equal(icnStatus(p, r).ok, false);
+  // Icn yetiyorsa girilen değer kalır (katkı %5'in altında)
+  p = pano({ Ik3: 10, Icn: 16 }); r = gercek(p, BOS, evirici(250)); assert.equal(r.Ik3, 10); assert.equal(icnStatus(p, r).ok, true);
+});
+
+test('zincirde hesaplanan Ik3 Icn\'i aşıyorsa, girilen değerle farkı %5\'in altında olsa da "uygun" değildir', () => {
+  // 630 kVA, uk %6, 500 MVA, 10 m NYY 4x95: 15,009 kA (yalnız trafo); girilen 14,9, Icn 15
+  const S = { SkQ: 500, Sr: 630, uk: 6, Pk: 6.5, Ur: 400, c: 1.1 }, p = pano({ Ik3: 14.9, Icn: 15, feeder: { cable: 'NYY 4x95+50', L: 10, S: 95, Spe: 50, mat: 'Cu' } });
+  const z = computeProject([p], S).get('ADP'); assert.ok(z.sc.Ik3 > 15000 && z.sc.Ik3 < 15100, `${z.sc.Ik3}`);
+  assert.deepEqual([icnStatus(p, z).ok, icnStatus(p, z).why, panelStatus(p, z).status], [null, 'net', 'unchecked']);
+  // ağda evirici de varsa akım kesin olarak hesaplanmıştır: 15,009 + 0,433 = 15,442 kA
+  const r = gercek(p, S, evirici(250)); assert.ok(Math.abs(r.Ik3 - 15.442) < 0.002, `${r.Ik3}`); assert.equal(icnStatus(p, r).ok, false);
+  p.Icn = 25; assert.equal(icnStatus(p, computeProject([p], S).get('ADP')).ok, true);
+});
+
+test('panoyu beslemeyen evirici (barası silinmiş, şalteri açık, yedek batarya) girilen Ik3\'e eklenmez', () => {
+  const p = pano({ Ik3: 10, Icn: 10 });
+  for (const s of [evirici(500, { bus: 'YOK' }), evirici(500, { sw: { normal: 'open' } }), evirici(500, { kind: 'storage' })]) {
+    const r = gercek(p, BOS, s); assert.equal(r.Ik3, 10, JSON.stringify(s)); assert.equal(icnStatus(p, r).ok, true);
+  }
+  // bağlı olan sayılır: 500 × 1,2 / (√3 × 0,4) = 866 A
+  const r = gercek(p, BOS, evirici(500), evirici(500, { id: 'G2', bus: 'YOK' })); assert.equal(r.Ik3, 10.866); assert.equal(icnStatus(p, r).ok, false);
 });

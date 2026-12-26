@@ -501,15 +501,26 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 /**
  * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
  * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
- * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, conv: number|null}>|null}
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, conv: number|null, convIsl: number|null}>|null}
  */
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
   const R = scAnalyze(buildNetModel({ project: { list, source }, net }), { settings: { ...normalizeSc(sc), motors: 'off' } });
   const names = new Map(R.modes.map((m) => [m.id, m.name])); // Ik3max'ı belirleyen işletme modu
-  // ek kaynakların hepsi akım sınırlı evirici ise (FV, batarya) katkıları bilinir: şebeke verisi eksikse panoya girilen Ik3'e eklenir
-  const own = R.sources.filter((s) => net.sources?.some((q) => s.id === `SRC:${q.id}`)), conv = own.length && !net.couplings?.length && own.every((s) => s.max.type === 'i') ? own.reduce((a, s) => a + s.max.Ilim, 0) : null;
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, conv }]));
+  // ek kaynakların hepsi akım sınırlı evirici ise (FV, batarya) katkıları bilinir: şebeke verisi eksikse panoya girilen Ik3'e eklenir. Yalnız panoyu
+  // o modda besleyenler sayılır (barası silinmiş ya da şalteri açık kaynağın katkısı 0'dır); modların en büyüğü alınır. Şebekesiz (ada) modda
+  // girilen Ik3 yoktur, akım yalnız eviricilerindir: convIsl
+  const own = new Map(R.sources.filter((s) => net.sources?.some((q) => s.id === `SRC:${q.id}`)).map((s) => [s.id, s.max])), known = own.size && !net.couplings?.length && [...own.values()].every((s) => s.type === 'i');
+  const convOf = (id) => {
+    if (!known) return { conv: null, convIsl: null };
+    let conv = 0, convIsl = 0;
+    for (const { T } of R.perMode.values()) {
+      const sup = T.energized.has(id) ? T.supply.get(id) || [] : [], I = sup.reduce((a, s) => a + (own.get(s)?.Ilim || 0), 0);
+      if (sup.some((s) => !own.has(s))) conv = Math.max(conv, I); else convIsl = Math.max(convIsl, I);
+    }
+    return { conv, convIsl };
+  };
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, ...convOf(b.id) }]));
 }
 
 // ---------------------------------------------------------------- CSV
