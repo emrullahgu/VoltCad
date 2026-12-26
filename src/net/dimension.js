@@ -314,7 +314,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !(pos(row.busway?.L) && feederBuswayZ(row)) && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list,
-    altMiss: altUnproven(opts.alts?.get(pn.name), B?.srcOk, sys.sys), // PANO 'SRC' ile aynı kural
+    altMiss: altUnproven(opts.alts?.get(pn.name), B?.srcOk, sys.sys, B?.srcWhy), // PANO 'SRC' ile aynı kural
     bwLoop: feederBuswayZ(row, { loop: true }), // bara kanalı: kesit değil, tipin R′ / X′ / Icw değerleri
     ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback }), Ik: IkmaxStart || IkLowStart } : null,
   };
@@ -494,7 +494,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   if (X.noIi && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)')); }
   if (X.noIdn && c3.status !== 'bad' && (sys === 'TT' || c3.viaRcd)) { c3.status = 'unchecked'; hot(c3, t('KAK IΔn (mA) girilmedi ya da geçersiz')); }
   const byRcd = c3.viaRcd || (X.rcd && end && (sys === 'TN-S' || sys === 'TN-C-S') && (end.Zs * X.rcd.IdN) / 1000 <= X.U0 + 1e-9);
-  if (c3.status === 'ok' && !byRcd && X.altMiss.length) { c3.status = 'unchecked'; hot(c3, `${t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText('SRC', t) })} [${X.altMiss.map((s) => s.name).join(', ')}]`); }
+  if (c3.status === 'ok' && !byRcd && X.altMiss.length) { c3.status = 'unchecked'; hot(c3, t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText('SRC', t, X.altMiss) })); }
   // ---- ölçüt 4
   const c4 = { key: 'c4', lines: [], status: 'ok' };
   // bara kanalı: pano satırındaki R, X (R′20·L, X′·L; dağılmış yük payı dahil)

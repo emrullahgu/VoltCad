@@ -1,0 +1,12 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "rozdzielnicę zasila też inne źródło z modelu sieci [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "brak wartości źródła {list} lub jest ona nieprawidłowa: AGMODELI, karta „{tab}”, tabela „{group}”",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "brak długości lub przekroju kabla zasilającego: {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "tryb „{mode}”, w którym zasila tylko to źródło, nie jest uwzględniany: zaznacz pole „{box}” tego trybu w oknie ISLETMEMODU",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "brak trybu pracy, w którym zasila tylko to źródło: w oknie ISLETMEMODU kliknij „{button}” i zapisz albo w jednym z trybów otwórz łączniki zasilające pozostałych źródeł",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "w układzie IT prąd przy drugim uszkodzeniu nie jest obliczany dla tego źródła i wymaga ręcznej weryfikacji",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Podaj brakujące dane lub tryb pracy źródła wymienionego w komunikacie; w układach TN-S i TN-C-S dla obwodów chronionych RCD wynik tej kontroli nie zależy od źródła",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Nieznane polecenie: „{cmd}”. Do tego służy: {list}",
+  "Devre silindi: {no}": "Usunięto obwód: {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Usunięto obwód {no}. Aby cofnąć, zamknij okno i naciśnij Ctrl+Z"
+}

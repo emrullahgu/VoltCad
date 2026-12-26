@@ -1,0 +1,12 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "im Netzmodell speist auch eine weitere Quelle [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "Quellenwert {list} fehlt oder ist ungültig: AGMODELI, Registerkarte „{tab}“, Tabelle „{group}“",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "Länge oder Querschnitt des Einspeisekabels fehlt: {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "die Betriebsart „{mode}“, in der nur diese Quelle speist, wird nicht berücksichtigt: im Fenster ISLETMEMODU bei der Betriebsart „{box}“ ankreuzen",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "es gibt keine Betriebsart, in der nur diese Quelle speist: im Fenster ISLETMEMODU auf „{button}“ klicken und speichern oder in einer Betriebsart die Einspeiseschalter der anderen Quellen öffnen",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "im IT-System wird der Strom beim zweiten Fehler für diese Quelle nicht berechnet und ist manuell nachzuweisen",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Fehlende Daten oder Betriebsart der in der Meldung genannten Quelle eingeben; in TN-S- und TN-C-S-Systemen hängt diese Prüfung bei Stromkreisen mit RCD nicht von der Quelle ab",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Unbekannter Befehl: „{cmd}“. Dafür verwenden: {list}",
+  "Devre silindi: {no}": "Stromkreis gelöscht: {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Stromkreis {no} gelöscht. Zum Rückgängigmachen das Fenster schließen und Ctrl+Z drücken"
+}

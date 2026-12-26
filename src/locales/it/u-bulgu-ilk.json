@@ -1,0 +1,12 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "anche un'altra sorgente del modello di rete alimenta questo quadro [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "valore {list} della sorgente mancante o non valido: AGMODELI, scheda \"{tab}\", tabella \"{group}\"",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "lunghezza o sezione del cavo di alimentazione mancante: {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "la modalità \"{mode}\", in cui alimenta solo questa sorgente, non è inclusa nel calcolo: selezionare \"{box}\" per la modalità nella finestra ISLETMEMODU",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "non esiste una modalità di esercizio alimentata solo da questa sorgente: nella finestra ISLETMEMODU fare clic su \"{button}\" e salvare, oppure aprire in una modalità gli interruttori di arrivo delle altre sorgenti",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "in un sistema IT la corrente di secondo guasto non viene calcolata per questa sorgente e va verificata manualmente",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Inserire i dati mancanti o la modalità di esercizio della sorgente indicata nel messaggio; nei sistemi TN-S e TN-C-S questa verifica non dipende dalla sorgente per i circuiti protetti da differenziale",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Comando sconosciuto: \"{cmd}\". Per questo usare: {list}",
+  "Devre silindi: {no}": "Circuito eliminato: {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Circuito {no} eliminato. Per annullare, chiudere la finestra e premere Ctrl+Z"
+}

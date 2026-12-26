@@ -79,7 +79,7 @@ const isWordish = (s) => /^[\p{L}\p{N}_\-.$*+'?]+$/u.test(s);
 /**
  * Öneri dizinini kurar.
  * @param {object} src
- * @param {Array} [src.commands]  src/touch/palette.js buildEntries girdileri ({name, aliases[], primary, label, labelSrc, source})
+ * @param {Array} [src.commands]  src/touch/palette.js buildEntries girdileri ({name, aliases[], primary, label, labelSrc, source}; words: gösterilmeyen arama sözcükleri)
  * @param {Array<{name:string, desc?:string, readOnly?:boolean}>} [src.sysvars]
  * @param {string[]} [src.blocks]  çizimdeki blok adları (anonim * ve VC_ iç bloklar ayıklanmış olmalı)
  * @param {string[]} [src.layers]
@@ -97,7 +97,7 @@ export function buildIndex({ commands = [], sysvars = [], blocks = [], layers = 
     const texts = e.aliases.filter((a) => isWordish(a));
     if (!texts.length) continue;
     const label = [e.label, e.labelSrc && e.labelSrc !== e.label ? e.labelSrc : ''].filter(Boolean).join(' · ');
-    items.push({ kind, name: e.name, texts, folds: texts.map(foldTr), label, labelFold: foldTr(label), target: e.name, full: fullName(e, texts) });
+    items.push({ kind, name: e.name, texts, folds: texts.map(foldTr), label, labelFold: foldTr(e.words ? `${label} ${e.words}` : label), target: e.name, full: fullName(e, texts) });
     for (const a of texts) known.add(foldTr(a));
   }
   for (const v of sysvars) {

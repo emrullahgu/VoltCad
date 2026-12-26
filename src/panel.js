@@ -402,7 +402,7 @@ export function computeProject(list, src = null) {
     const alts0 = alts.get(pn.name), zAlt = alts0?.length && ze.z != null && zn > (ze.net ?? ze.z) ? zn : null; // başka kaynak besleyebiliyorsa %5 payı tanınmaz (yalnız uyuşmazlık uyarısı içindir)
     if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) { eff.Ze = ze.net; eff.ZeIk = ze.z; } // ZeIk: en büyük akım denetimleri (kesme kapasitesi, seçicilik) girilen küçük değerle
     if (zAlt) { eff.ZeIk ??= ze.z; eff.Ze = zAlt; }
-    const alt = altUnproven(alts0, nk?.srcOk, earth.sys);
+    const alt = altUnproven(alts0, nk?.srcOk, earth.sys, nk?.srcWhy);
     eff.sys = earth.sys; eff.zeMetal = ze.metal; eff.altSrc = alt.length > 0;
     eff.supply = supplyOf(pn);
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
@@ -430,7 +430,7 @@ export function computeProject(list, src = null) {
     // elle girilen Ik3 zincirde hesaplanandan küçükse Icn, hesaplanan değere de yetmedikçe "uygun" değildir (icnStatus why 'net')
     if (!ik3Auto && !ikNet && res.Ik3 > 0 && sc?.Ik3 / 1000 > (1 + 1e-6) * res.Ik3 && ikChainOk(pn)) res.ik3Net = sc.Ik3 / 1000;
     if (ikUnk) res.IkUnk = true;
-    if (alt.length) res.altSrc = alt.map((s) => s.name);
+    if (alt.length) { res.altSrc = alt.map((s) => s.name); res.altMiss = alt; for (const r of res.rows) if (r.loopMiss === 'SRC') r.altMiss = alt; }
     res.ZeIk = eff.ZeIk ?? ze.z; // en büyük akımın döngüsü (ağdaki en küçük akım değil)
     busy.delete(pn.name);
     memo.set(pn.name, res);
@@ -869,7 +869,7 @@ export const sysText = (res, T = tOut) => (res.sys ? `${res.sys}${res.sysAssumed
 /** Satırın denetlenememe nedeni (CSV; çıktı dili) */
 function rowWhy(pn, row) {
   const w = inOutLang(() => rowRuleHits(rowRuleContext(pn, row, true))).filter((h) => !h.rule.warn || h.rule.unk).map((h) => h.text);
-  if (row.loopMiss && row.loopMiss !== 'L') w.push(tOut('Otomatik kesme denetlenemedi: {list}', { list: loopMissText(row.loopMiss, tOut) }));
+  if (row.loopMiss && row.loopMiss !== 'L') w.push(tOut('Otomatik kesme denetlenemedi: {list}', { list: loopMissText(row.loopMiss, tOut, row.altMiss) }));
   return w.join('; ');
 }
 export const rowStatusText = (s, T = t) => (s === 'ok' ? T(N_('Uygun')) : s === 'bad' ? T(N_('Uygun değil')) : s === 'na' ? '—' : T(N_('Kontrol edilemedi')));

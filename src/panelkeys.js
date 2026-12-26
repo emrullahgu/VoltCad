@@ -104,6 +104,47 @@ export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = (
   doc?.commit(t('Pano silindi: {name}', { name: pn.name }), [], { undo: restore, redo: remove });
 }
 
+/**
+ * Devreyi tek geri alma adımıyla siler: geri al satırı eski yerine, numarasına bağlı ayarları (hesap bölümleri, ağ modeli, 3B tava seçimi) ile getirir.
+ * Silindikten sonra değişmiş ayar bölümü geri almada olduğu gibi kalır; numarayı o arada alan yeni devre, ayarlarıyla ilk boş numaraya geçer.
+ * @param {{project: () => object, doc: object|null, pn: object, c: object, track?: () => void, save?: () => void}} o track: circuitTracker işlevi
+ */
+export function removeCircuit({ project, doc, pn, c, track = () => {}, save = () => {} }) {
+  const no = String(c.no), i = pn.circuits.indexOf(c);
+  if (i < 0) return;
+  const json = (v) => JSON.stringify(v ?? null), into = (o, v) => { for (const k of Object.keys(o)) delete o[k]; for (const [k, x] of Object.entries(structuredClone(v))) put(o, k, x); };
+  const parts = () => new Map([...Object.entries(project()?.ext || {}).filter(([sec]) => !HISTORY.has(sec)), ['\u0000tray', doc?._tray3d?.sel]].filter(([, x]) => x && typeof x === 'object' && !Array.isArray(x)));
+  const copy = () => new Map([...parts()].map(([k, x]) => [k, structuredClone(x)]));
+  track(); // yazılmış numara değişiklikleri önce taşınır
+  const net0 = doc?.net ?? null, was = copy();
+  pn.circuits.splice(i, 1);
+  const net1 = dropCircuitData(project(), pn, no, net0, doc);
+  if (net1 !== net0) doc.net = net1;
+  track(); save();
+  if (!doc) return;
+  const now = copy(), swap = (from, to) => { for (const [k, x] of parts()) if (from.has(k) && to.has(k) && json(from.get(k)) !== json(to.get(k)) && json(x) === json(from.get(k))) into(x, to.get(k)); };
+  const panel = () => { const L = project()?.list || []; return L.includes(pn) ? pn : L.find((p) => p.name === pn.name); };
+  let moved = null; // geri almada numarasını bırakan yeni devre: {x, to}
+  const renum = (p, x, to) => { const from = String(x.no); x.no = to; renumberCircuitData(project(), p.name, new Map([[from, to]])); };
+  doc.commit(t('Devre silindi: {no}', { no: `${pn.name}/${no}` }), [], {
+    undo: () => {
+      const p = panel(); if (!p || p.circuits.includes(c)) return;
+      const used = new Set([no, ...p.circuits.map((x) => String(x.no))]), x = p.circuits.find((q) => String(q.no) === no);
+      if (x) { let n = 1; while (used.has(String(n))) n++; moved = { x, to: String(n) }; renum(p, x, moved.to); }
+      swap(now, was); if (net1 !== net0) doc.net = net0;
+      p.circuits.splice(Math.min(i, p.circuits.length), 0, c); save();
+    },
+    redo: () => {
+      const p = panel(), k = p ? (p.circuits.includes(c) ? p.circuits.indexOf(c) : p.circuits.findIndex((x) => String(x.no) === String(c.no))) : -1; if (k < 0) return;
+      p.circuits.splice(k, 1);
+      swap(was, now); if (net1 !== net0) doc.net = net1;
+      if (moved && p.circuits.includes(moved.x) && String(moved.x.no) === moved.to && !p.circuits.some((q) => String(q.no) === no)) renum(p, moved.x, no);
+      moved = null;
+      save();
+    },
+  });
+}
+
 /** Yalnız pano / bara adı tutan alanlar (değer adın kendisidir) */
 const EXT_FIELDS = new Set(['bus', 'pcc', 'panel', 'pano', 'panels']);
 const NET_FIELDS = new Set(['bus', 'a', 'b']);
@@ -169,7 +210,7 @@ export function renumberCircuitData(project, panel, map) {
     else for (const [k, v, , v0] of ent) if (v !== v0) o[k] = v;
     for (const v of Object.values(o)) visit(v, f, depth + 1);
   };
-  for (const x of Object.values(project?.ext || {})) visit(x, id);
+  for (const [sec, x] of Object.entries(project?.ext || {})) if (!HISTORY.has(sec)) visit(x, id);
   for (const m of stores(project)) visit(own(m, panel), local);
 }
 

@@ -1,0 +1,12 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "another source in the network model also supplies this board [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "source value {list} missing or invalid: AGMODELI, \"{tab}\" tab, \"{group}\" table",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "feeder cable length or cross-section missing: {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "the mode \"{mode}\", supplied by this source alone, is not included in the calculation: tick \"{box}\" for the mode in the ISLETMEMODU window",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "there is no operating mode supplied by this source alone: in the ISLETMEMODU window click \"{button}\" and save, or set the incomer switches of the other sources to open in one mode",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "in an IT system the second-fault current is not calculated for this source and must be verified manually",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Enter the missing data or operating mode of the source named in the message; in TN-S and TN-C-S systems this check does not depend on the source for circuits protected by an RCD",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Unknown command: \"{cmd}\". Use for this: {list}",
+  "Devre silindi: {no}": "Circuit deleted: {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Circuit {no} deleted. To undo, close the window and press Ctrl+Z"
+}

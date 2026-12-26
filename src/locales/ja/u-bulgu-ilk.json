@@ -1,0 +1,12 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "ネットワークモデルの別の電源もこの分電盤に給電しています [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "電源の {list} が未入力または無効です: AGMODELI、「{tab}」タブ、「{group}」表",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "給電ケーブルの長さまたは断面積が未入力です: {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "この電源だけが給電する運転モード「{mode}」が計算に含まれていません: ISLETMEMODU ウィンドウでそのモードの「{box}」にチェックを入れてください",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "この電源だけが給電する運転モードがありません: ISLETMEMODU ウィンドウで「{button}」をクリックして保存するか、いずれかのモードで他の電源の受電開閉器を開にしてください",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "IT 系統では、この電源の第2故障電流は計算されないため、手動で確認してください",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "メッセージに示された電源の不足データまたは運転モードを入力してください。TN-S・TN-C-S 系統では、RCD で保護された回路のこの確認は電源に依存しません",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "不明なコマンド: 「{cmd}」。この作業に使うコマンド: {list}",
+  "Devre silindi: {no}": "回路を削除しました: {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "回路 {no} を削除しました。元に戻すにはウィンドウを閉じて Ctrl+Z を押してください"
+}

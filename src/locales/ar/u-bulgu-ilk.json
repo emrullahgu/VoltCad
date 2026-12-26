@@ -1,0 +1,12 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "يغذي هذه اللوحة أيضًا مصدر آخر في نموذج الشبكة [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "قيمة المصدر {list} غير مدخلة أو غير صالحة: AGMODELI، علامة التبويب \"{tab}\"، الجدول \"{group}\"",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "طول كابل التغذية أو مساحة مقطعه غير مدخلة: {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "النمط \"{mode}\" الذي يغذي فيه هذا المصدر وحده غير مضمّن في الحساب: حدّد خانة \"{box}\" لهذا النمط في نافذة ISLETMEMODU",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "لا يوجد نمط تشغيل يغذي فيه هذا المصدر وحده: في نافذة ISLETMEMODU انقر \"{button}\" ثم احفظ، أو افتح مفاتيح الدخل للمصادر الأخرى في أحد الأنماط",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "في نظام IT لا يُحسب تيار العطل الثاني لهذا المصدر ويجب التحقق منه يدويًا",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "أدخل البيانات الناقصة أو نمط التشغيل للمصدر المذكور في الرسالة؛ في نظامي TN-S وTN-C-S لا يعتمد هذا التحقق على المصدر في الدارات المحمية بجهاز RCD",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "أمر غير معروف: \"{cmd}\". لهذا الغرض استخدم: {list}",
+  "Devre silindi: {no}": "حُذفت الدارة: {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "حُذفت الدارة {no}. للتراجع أغلق النافذة واضغط Ctrl+Z"
+}
