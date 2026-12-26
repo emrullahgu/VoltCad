@@ -9,6 +9,7 @@ import { izMissText } from '../ampacity.js';
 import { isMccbMain, mainIiOf, mainOwnDevice, catalogRecord, selDeviceText } from '../selectivity.js';
 import { iiLowX, assumedIi } from '../tcc/devices.js';
 import { tOut } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
 export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder.busway) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
@@ -92,7 +93,7 @@ export function icnBadText(pn, res, nf, t, src = '') {
     : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(icn, 1), v1: dev + ik3ModeText(res, t) + src });
 }
 /** Ik3 ağ modelinin en elverişsiz işletme modundan geldiyse adı (computeProject res.ik3Mode); yoksa '' */
-export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: res.ik3Mode }) : '');
+export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: t === tOut ? toOut(res.ik3Mode) : res.ik3Mode }) : ''); // program adı ("Normal") belgenin diline çevrilir, kullanıcının verdiği ad kalır
 export const icnWhy = (why, t) => (why === 'net' ? t('Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Otomatik kesmenin denetlenemediği nedenler (panel.js loopMiss; hat boyu "len" satır kuralında) */
 export const loopMissText = (miss, t) => ({

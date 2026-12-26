@@ -1,9 +1,13 @@
 // rc.6 birleştirmesi: iki kolun aynı yere koyduğu kurallar birlikte çalışır. Beklenen değerler el hesabıdır.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { newPanel, computeProject, setPanelNet, setPanelSc, panelStatus } from '../src/panel.js';
 import { panelNetSc } from '../src/net/shortcircuit.js';
-import { icnStatus } from '../src/rules/panel-level.js';
+import { icnStatus, icnBadText, ik3ModeText } from '../src/rules/panel-level.js';
+import { writeXlsxF, ST } from '../src/progress/xlsxf.js';
+import { registerCatalogLoader, ensureLanguage, setOutLang, tOut } from '../src/i18n.js';
 import { normalizeNet } from '../src/net/model.js';
 import { CadDocument } from '../src/document.js';
 import { syncPanel, drawingSnap } from '../src/electrical.js';
@@ -96,4 +100,22 @@ test('panoyu beslemeyen evirici (barası silinmiş, şalteri açık, yedek batar
   }
   // bağlı olan sayılır: 500 × 1,2 / (√3 × 0,4) = 866 A
   const r = gercek(p, BOS, evirici(500), evirici(500, { id: 'G2', bus: 'YOK' })); assert.equal(r.Ik3, 10.866); assert.equal(icnStatus(p, r).ok, false);
+});
+
+test('hak ediş çalışma kitabı: miktar biçimi 9 haneye kadar gösterir (CSV ve PDF ile aynı)', () => {
+  const u8 = writeXlsxF([{ name: 'A', rows: [[{ v: 1.234567891, s: ST.qty }]] }]), css = strFromU8(unzipSync(u8)['xl/styles.xml']);
+  const xf = [...css.split('<cellXfs')[1].matchAll(/<xf numFmtId="(\d+)"/g)][ST.qty][1], fmt = new RegExp(`numFmtId="${xf}" formatCode="([^"]+)"`).exec(css)[1];
+  const [zorunlu, istege] = [/\.(0+)/.exec(fmt)[1].length, /\.0+(#*)/.exec(fmt)[1].length]; assert.deepEqual([zorunlu, istege], [3, 6]);
+});
+
+test('işletme modu adı belgenin dilinde yazılır; kullanıcının verdiği ad değişmez', async () => {
+  const cat = {}, dir = new URL('../src/locales/en/', import.meta.url); for (const f of fs.readdirSync(dir)) Object.assign(cat, JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')));
+  registerCatalogLoader('en', async () => cat); await ensureLanguage('en');
+  const T2 = { id: 'G2', kind: 'mvtrafo', name: 'T2', bus: 'ADP', role: 'normal', params: { Sr: 1600, uk: 6, Pk: 14, Ur: 400, SkQmax: 500 } };
+  const p = pano({ Icn: 10 }), r = gercek(p, SRC, T2); assert.equal(icnStatus(p, r).ok, false); assert.match(r.ik3Mode, /^Normal \(/);
+  try {
+    setOutLang('en'); const s = icnBadText(p, r, String, tOut);
+    assert.ok(s.includes(cat[r.ik3Mode]) && !s.includes(r.ik3Mode), s);
+    assert.match(ik3ModeText({ ik3Mode: 'Yaz çalışması' }, tOut), /Yaz çalışması/);
+  } finally { setOutLang(null); }
 });
