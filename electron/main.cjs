@@ -50,8 +50,9 @@ function trust(p, { dir = true } = {}) {
   if (dir) rememberDir(p);
   const t = loadTrusted(), k = keyOf(p);
   t.delete(k); t.set(k, path.resolve(p));
-  while (t.size > TRUST_MAX) t.delete(t.keys().next().value);
-  try { fs.mkdirSync(path.dirname(trustFile()), { recursive: true }); fs.writeFileSync(trustFile(), JSON.stringify([...t.values()])); } catch { /* yok say */ }
+  if (t.size > TRUST_MAX) { const open = new Set([...openPaths()].map(keyOf)); for (const q of [...t.keys()]) { if (t.size <= TRUST_MAX) break; if (q !== k && !open.has(q)) t.delete(q); } } // açık çizim düşerse kaydedilemezdi
+  // atomik: disk dolu / elektrik kesintisi listeyi boşaltmasın
+  try { fs.mkdirSync(path.dirname(trustFile()), { recursive: true }); savesafe.safeWrite(fs, trustFile(), JSON.stringify([...t.values()]), { backup: false }); } catch { /* yok say */ }
 }
 const isTrusted = (p) => typeof p === 'string' && loadTrusted().has(keyOf(p));
 
@@ -259,9 +260,8 @@ function createWindow() {
   loadWhenFree(win);
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
-  require('./crashguard.cjs').guardWindow({ win, dialog, t, // r6: pencere çöktü / yanıt vermiyor
-    onLost() { watcher.stop(); releaseAllLocks(); require('./ipc/savesafe.cjs').releaseOwn(); rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' }; },
-    reload() { win.loadURL('app://local/index.html'); }, close() { win.close(); } });
+  require('./crashguard.cjs').guardWindow({ win, quiet: true, // r6: pencere çöktü; soruları rendererGone ve hang.cjs sorar (ikisi birden sorunca ikinci yanıt yeniden açılan çizimi kapatıyordu)
+    onLost() { watcher.stop(); releaseAllLocks(); require('./ipc/savesafe.cjs').releaseOwn(); rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' }; } });
   win.webContents.on('did-finish-load', () => { if (!profileLoadRefreshed) { profileLoadRefreshed = true; writeProfileMarker(); } }); // profil işaretçisi (profile-lock); dosya açma 'renderer-ready' ile
   // Y-1: app://local/ dışına gezinme yok, window.open her zaman ret (http/https dış tarayıcıda açılır), <webview> yok
   sec.lockWebContents(win.webContents, { openExternal: (u) => shell.openExternal(u) });
@@ -508,7 +508,8 @@ async function saveFile(_e, { defaultName, path: p, data, filters, backup, expec
     if (r.canceled || !r.filePath) return null;
     target = r.filePath;
     // Linux penceresi uzantı eklemez: "plan" → "plan.dxf". Pencere bu adı sormadığı için var olan dosyada üzerine yazma ayrıca sorulur
-    const ext = path.extname(target) ? null : (Array.isArray(filters) && filters[0]?.extensions?.[0]);
+    const known = SAVE_EXT.test(target) || (Array.isArray(filters) && filters.some((f) => f?.extensions?.some?.((x) => target.toLowerCase().endsWith('.' + String(x).toLowerCase())))); // "Kat 1.5": noktadan sonrası uzantı değildir
+    const ext = known ? null : (Array.isArray(filters) && filters[0]?.extensions?.[0]);
     const other = retype === 'dxf' ? 'vcad' : retype === 'vcad' ? 'dxf' : null; // çizim kaydı: pencerede öbür biçimin adı da seçilebilir
     const twice = other && target.toLowerCase().endsWith(`.${other}.${retype}`); // Windows, tanımadığı uzantının ardına süzgeçtekini ekler: "ev.vcad" → "ev.vcad.dxf"
     if (twice) target = target.slice(0, -(retype.length + 1));
