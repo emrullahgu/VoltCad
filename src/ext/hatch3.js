@@ -17,7 +17,7 @@ import { previewSegments, patternDesc } from '../hatchlib.js';
 import { reorderIds, mergeOrder, sameOrder, hatchInsertIndex, TEXT_FRONT_TYPES, idsOfTypes } from '../draworder.js';
 import { boundaryPathOf, ringPath, pathRings, findRegionAt, objectsOnRings, assocUids, builderRing, dropPickedTwice } from '../hatchassoc.js';
 import { pointInRing, selectRingsByStyle } from '../hatchpat.js';
-import { currentHatchSettings, fieldsFor, lookup, userPatterns, editedHatch, takePendingKind } from './hatch2.js';
+import { currentHatchSettings, fieldsFor, lookup, userPatterns, editedHatch, takePendingKind, ucsHatch } from './hatch2.js';
 import { buildPalette } from '../hatchpalette.js';
 import { sysvarTool, reportRegion } from './gaptol.js';
 import { regionsOfObjects } from '../hatchselect.js';
@@ -183,7 +183,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
   // adalar her zaman bulunur; hangilerinin boş kalacağını önizlemede ada algılama biçimi belirler (AD sonradan değişebilir)
   const regionAt = (x, y, maxSegs, info) => findRegionAt(ed.doc, x, y, { info, gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: true, nested: true, view: ed.r?.viewRect?.() || null, maxSegs });
   const inHoverRegion = (x, y) => !!hover.reg && pointInRing(x, y, hover.reg.outer) && !(hover.reg.islands || []).some((r) => pointInRing(x, y, r));
-  const hoverPreview = () => { try { return hatchPreview(boundaryPaths(ed.doc, [], [hover.reg]), S0(), ed.r?.view?.s || 1); } catch { return null; } };
+  const hoverPreview = () => { try { return hatchPreview(boundaryPaths(ed.doc, [], [hover.reg]), ucsHatch(ed, S0()), ed.r?.view?.s || 1); } catch { return null; } };
   // Desen adı olduğu gibi aranır (.PAT adlarındaki Türkçe harfler korunur); bulunamazsa Türkçe büyük harfle, sonra harfler sadeleştirilerek
   const patternNameOf = (s) => { const raw = String(s).trim(); return [raw, raw.toLocaleUpperCase('tr-TR'), up(raw)].find((k) => k.toUpperCase() === '_USER' || lookup(k)) || raw; };
   const tool = {
@@ -273,7 +273,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
       const key = `${settingsKey(S)}|${[...picked].join(',')}|${rings.length}|${zk}`;
       if (cache.key !== key) {
         let pv = null;
-        try { pv = hatchPreview(boundaryPaths(ed.doc, [...picked], rings), S, pxPerUnit); } catch { pv = null; }
+        try { pv = hatchPreview(boundaryPaths(ed.doc, [...picked], rings), ucsHatch(ed, S), pxPerUnit); } catch { pv = null; }
         cache = { key, pv };
       }
       if (cache.pv) drawPreview(ctx, r, cache.pv);
