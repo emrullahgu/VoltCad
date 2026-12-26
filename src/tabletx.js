@@ -2,6 +2,8 @@
 // Tablolar commit değişikliklerine girmediğinden önce/sonra farkı commit kancalarıyla geri yazılır (xref.js xrefTransaction kalıbı).
 // Yalnız dokunulan kayıtlar geri yazılır: sonradan kayıtsız değişen başka kayıtlar korunur. DOM yok.
 import { dsState } from './dimstyle.js';
+import { BUILTIN_STYLES } from './mleader.js';
+import { styleTable } from './table/model.js';
 import { snapshot, restoreSnapshot, diffSnapshots, applyDiff, rebuildRefs } from './xref.js';
 
 const MAPS = ['ltypes', 'textStyles'];
@@ -12,6 +14,7 @@ function snap(doc) {
   s.lays = [...(doc.layouts || [])];
   s.dim = copy(doc._dimStyles);
   s.filters = copy(doc.layerFilters);
+  s.ml = copy(doc._mlStyles); s.tbls = copy(doc.tableStyles?.tbl);
   return s;
 }
 function restore(doc, s) {
@@ -20,6 +23,8 @@ function restore(doc, s) {
   doc.layouts = s.lays;
   if (s.dim === undefined) delete doc._dimStyles; else doc._dimStyles = s.dim;
   if (s.filters === undefined) delete doc.layerFilters; else doc.layerFilters = s.filters;
+  if (s.ml === undefined) delete doc._mlStyles; else doc._mlStyles = s.ml;
+  if (s.tbls === undefined) delete doc.tableStyles; else doc.tableStyles.tbl = s.tbls;
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** Anahtarlı iki tablonun farkı: [anahtar, önce, sonra] (yalnız değişenler) */
@@ -36,7 +41,10 @@ function diff(a, b) {
   d.laysAdded = b.lays.filter((L) => !a.lays.includes(L));
   if (!same(a.dim, b.dim)) d.dim = { rows: rows(dimTable(a.dim), dimTable(b.dim)), fresh: !a.dim };
   if (!same(a.filters, b.filters)) d.filters = rows(byName(a.filters), byName(b.filters));
-  d.empty = !d.blocks.length && !d.layers.length && !d.layouts.length && !d.maps.some((m) => m.length) && !d.laysAdded.length && !d.dim && !d.filters;
+  // yerleşik stiller ilk okumada kendiliğinden oluşur: değişiklik sayılmaz
+  d.ml = rows(dimTable({ tbl: a.ml }), dimTable({ tbl: b.ml })).filter(([k, x]) => x || !BUILTIN_STYLES[k]);
+  d.tbls = rows(dimTable({ tbl: a.tbls }), dimTable({ tbl: b.tbls })).filter(([k, x]) => x || k !== 'Standard');
+  d.empty = !d.ml.length && !d.tbls.length && !d.blocks.length && !d.layers.length && !d.layouts.length && !d.maps.some((m) => m.length) && !d.laysAdded.length && !d.dim && !d.filters;
   return d;
 }
 function apply(doc, d, side) {
@@ -49,6 +57,9 @@ function apply(doc, d, side) {
     for (const r of d.dim.rows) { if (r[i] === undefined) delete s.tbl[r[0]]; else s.tbl[r[0]] = copy(r[i]); }
     if (side === 'before' && d.dim.fresh && !Object.keys(s.tbl).length) delete doc._dimStyles; else dsState(doc); // geçerli stil silindiyse Standard'a döner
   }
+  const put = (tbl, l) => { for (const r of l) { if (r[i] === undefined) delete tbl[r[0]]; else tbl[r[0]] = copy(r[i]); } };
+  if (d.ml.length) put(doc._mlStyles ||= {}, d.ml);
+  if (d.tbls.length) put(styleTable(doc).tbl, d.tbls);
   if (d.filters) {
     const l = (doc.layerFilters ||= []);
     for (const r of d.filters) { const k = l.findIndex((f) => f.name === r[0]), v = copy(r[i]); if (v === undefined) { if (k >= 0) l.splice(k, 1); } else if (k >= 0) l[k] = v; else l.push(v); }

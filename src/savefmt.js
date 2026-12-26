@@ -115,6 +115,9 @@ const list = (o, max = 6) => { const e = Object.entries(o || {}); return e.slice
 /** Rapor → {lost: [satır], changed: [satır]} (boşsa kayıp yok) */
 export function lossLines(rep = {}) {
   const lost = [], changed = [];
+  if (rep.data?.lost.length) lost.push(t('Yalnız .vcad dosyasında saklanan proje verisi yazılmaz: {list}', { list: rep.data.lost.join(', ') }));
+  if (rep.data?.states.length) lost.push(t('Kullanılmayan blok görünürlük durumları yazılmaz: {list}', { list: rep.data.states.slice(0, 6).join(', ') + (rep.data.states.length > 6 ? '…' : '') }));
+  if (rep.data?.settings.length) changed.push(t('Yalnız .vcad dosyasında saklanan ayarlar yazılmaz: {list}', { list: rep.data.settings.join(', ') }));
   if (Object.keys(rep.lost || {}).length) lost.push(t('Yazılmayan nesneler: {list}', { list: list(rep.lost) }));
   const objs = loudObjs(rep.objs);
   if (Object.keys(objs).length) changed.push(t('Yazılamayan çizim verisi: {list}', { list: list(objs) }));

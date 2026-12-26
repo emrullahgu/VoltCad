@@ -125,7 +125,7 @@ export function setDocPageSetups(doc, data) {
 export function sanitizeStore(data) {
   const out = emptyStore();
   const d = data && typeof data === 'object' ? data : {};
-  const keys = (o) => (o && typeof o === 'object' ? Object.keys(o).slice(0, 500) : []);
+  const keys = (o) => (o && typeof o === 'object' ? Object.keys(o).slice(0, 20000) : []);
   for (const k of keys(d.named)) { const n = str(k, 255).trim(); if (n) out.named[n] = normalizePageSetup({ ...d.named[k], name: n }); }
   for (const k of keys(d.current)) { const n = str(k, 255).trim(); if (n) out.current[n] = currentOf(d.current[k]); }
   return out;

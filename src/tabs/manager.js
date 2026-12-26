@@ -329,7 +329,10 @@ export function createTabs(o) {
   function snapshot(tab) {
     if (tab === active) return H.vcadData();
     const s = tab.state, p = s.project;
-    return tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: (s.modelUcs === undefined ? s.ucs : s.modelUcs) || null, view: packView(tab.doc, s.layout ? savedModelView(tab.doc) : s.view), current: vcadCurrent(s.editor, s.app), app: 'VoltCAD', saved: new Date(now()).toISOString() });
+    const n = tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: (s.modelUcs === undefined ? s.ucs : s.modelUcs) || null, view: packView(tab.doc, s.layout ? savedModelView(tab.doc) : s.view), current: vcadCurrent(s.editor, s.app), app: 'VoltCAD', saved: new Date(now()).toISOString() });
+    // değeri tek tabloda duran çizim değişkenleri (DIMASSOC, ACISTESS…) arka plandaki çizimde sekmenin durumundadır
+    if (n.docExt && Object.keys(s.vars || {}).length) { const a = n.docExt.actrec; n.docExt.actrec = { macros: [], ...a, sysvars: { ...s.vars, ...a?.sysvars } }; }
+    return n;
   }
   const sigOf = (x) => `${x.rev}/${x.doc._dirtyGen ?? 0}`; // olaylar + doğrudan 'dirty = true' atamaları (savedrawing.js)
   function writeRec(tab) { const p = writeRecNow(tab); recJob = p; return p; }

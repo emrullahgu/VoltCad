@@ -100,7 +100,7 @@ export function saveNative(doc) {
 export function loadNative(doc, data) {
   const s = docState(doc);
   s.params = cleanParams(data?.params);
-  s.records = (Array.isArray(data?.records) ? data.records : []).slice(0, 5000).map(sanitizeRecord).filter(Boolean);
+  s.records = (Array.isArray(data?.records) ? data.records : []).slice(0, 200000).map(sanitizeRecord).filter(Boolean);
   s.profiles = { en: null, tr: null };
   if (data?.profiles?.en && !validateProfile(data.profiles.en, 'en').length) s.profiles.en = data.profiles.en;
   if (data?.profiles?.tr && !validateProfile(data.profiles.tr, 'tr').length) s.profiles.tr = data.profiles.tr;

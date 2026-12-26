@@ -53,6 +53,7 @@ export function sanitizeX2(d) {
   o.pages = pg;
   if (Number.isFinite(d.dynObjs)) o.dynObjs = d.dynObjs;
   if (d.dwg) o.dwg = true;
+  if (d.dwgLost >= 0 && Number.isFinite(d.dwgLost)) o.dwgLost = d.dwgLost; // kayıp raporu .vcad'den sonra da söyler (src/lossreport.js)
   return o;
 }
 

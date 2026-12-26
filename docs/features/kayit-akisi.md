@@ -30,6 +30,11 @@ Kaydet düğmesinin ipucu hedef dosyayı ve biçimi gösterir. Kayıttan sonra i
 
 Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılmaz. Kayıt penceresinde DXF yerine .vcad adı (ya da .vcad yerine .dxf adı) seçilirse dosyaya o uzantının içeriği yazılır; DXF'in taşıyamadığı veriler önce sorulur. Seçilen ad başka bir uzantı taşıyorsa çizim kaydedilmiş sayılmaz ve uyarı verilir.
 
+## DXF'in taşımadığı VoltCAD verisi
+Ağ modeli, revizyon kayıtları, aydınlatma sonuçları ve sahneleri, acil aydınlatma kayıtları, şema makroları gibi çizimle saklanan veriler yalnız `.vcad` dosyasındadır. DXF'e kaydederken bunlar varsa yazmadan önce adlarıyla sorulur; yeni çizimde önce `.vcad` önerilir. Yalnız ayar olanlar (kısa devre ayarları, çapraz referans ayarları, özel ölçek listesi gibi) kayıt iletisinde söylenir. Kullanılmayan blok görünürlük durumları da DXF'e yazılmaz ve adıyla bildirilir.
+
+Sınıflama `src/docdata.js` içindedir. `registerNativeHook` ile yeni bir veri eklenince orada ve `tests/bulgu-kayit-alan.test.js` tablolarında yeri belirtilmelidir; belirtilmezse sınama düşer. Aynı sınama belgeye yazılan her yeni alanı (`doc._x`, `doc.vcX`) kaynak koddan bulur ve `.vcad` ile saklandığını denetler.
+
 ## Kaydedilmemiş değişiklikler
 CLOSE, CLOSEALL, QUIT ve pencere kapatma üç seçenek sunar: **Kaydet**, **Kaydetme**, **Vazgeç**. NEW, OPEN ve son dosyalar yeni sekme açtığı için sormaz; sekmesiz sürümde (web görüntüleyici) onlar da sorar. Kaydetmekten vazgeçilir ya da kayıt başarısız olursa çizim açık kalır. Diskte değişen dosya yeniden açılıyorsa üzerine yazma yerine "Farklı kaydet" sunulur. Tarayıcı sekmesi kapanırken yalnız tarayıcının kendi uyarısı gösterilebilir.
 
