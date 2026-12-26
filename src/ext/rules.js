@@ -272,8 +272,10 @@ try { const v = globalThis.localStorage?.getItem('voltcad.rulelive'); if (v === 
 export const isLive = () => getSysvar('RULELIVE', 1) === 1;
 
 let timer = 0;
+/** Denetim ana iş parçacığını tutar: son denetim uzun sürdüyse art arda düzenlemenin arasına girmemesi için daha uzun ara beklenir (süresinin 4 katı, en çok 15 sn) */
+export const liveDelay = (last = R.stats?.ms) => (last > 300 ? Math.min(15000, Math.max(DEBOUNCE_MS, 4 * last)) : DEBOUNCE_MS);
 /** Gecikmeli yeniden denetim (canlı kip; yalnız denetim en az bir kez çalıştıysa) */
-export function schedule(ms = DEBOUNCE_MS) {
+export function schedule(ms = liveDelay()) {
   if (!isLive() || !R.everRun) return false;
   clearTimeout(timer);
   timer = setTimeout(() => { timer = 0; try { runCheck({ quiet: true }); } catch (err) { console.warn('Canlı kural denetimi', err); } }, ms);

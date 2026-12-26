@@ -41,7 +41,7 @@ import { tripModel, normalizeTccDevice, tccFromLegacy, deviceLabel } from '../tc
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { selDeviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { tOut, numLocale, getOutLang, N_ } from '../i18n.js';
+import { tOut, numLocale, localeNum, getOutLang, N_ } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 
@@ -84,9 +84,9 @@ const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
 const pos = (v) => (num(v) > 0 ? +v : null);
 const fin = (v) => typeof v === 'number' && isFinite(v);
 const EPS = 1e-9;
-const nfx = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(nloc(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfx = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, nloc(), d));
 /** CSV'ye yazılan sayı: çıktı dili */
-const nfxOut = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nfxOut = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
 // Çevirmen seçimi: aşağıdaki işlevler `const i18n = out ? I18N_OUT : I18N_UI` ile yerel `i18n` tanımlar; çıkarıcı `i18n.t('…')`
 // çağrılarını anahtar olarak toplar, çalışma anında arayüz (t) ya da çıktı dili (tOut) seçilir.
 const I18N_UI = i18n;

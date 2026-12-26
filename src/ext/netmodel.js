@@ -13,7 +13,7 @@ import {
 } from '../net/model.js';
 import { analyze, suggestModes, modeMatrix, modesCsv, switchState, MODE_KINDS, NORMAL_MODE, feedPath } from '../net/opmodes.js';
 import { keepFocus } from '../ui/keepfocus.js';
-import { t, tn, numLocale, tc } from '../i18n.js';
+import { t, tn, numLocale, localeNum, tc } from '../i18n.js';
 
 // ---------------- kalıcılık ----------------
 registerNativeHook({
@@ -81,7 +81,7 @@ export function commitNet(next, label = t('Ağ modeli')) {
 }
 
 // ---------------- diyalog ----------------
-const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : localeNum(+v, numLocale(), d));
 const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Kontrol edilemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
 const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function sized(H, width, build) {

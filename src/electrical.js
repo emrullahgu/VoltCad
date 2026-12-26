@@ -272,8 +272,11 @@ export function circuitOfRoute(doc, e, labels = null) {
   if (e._circuit) return e._circuit;
   if (e.layer !== LINYE_LAYER) return null;
   const M = ocsMatrix(e), v = M ? routeVerts(e).map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { x, y }; }) : routeVerts(e);
-  let best = null, bd = Infinity;
+  let best = null, bd = Infinity, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const q of v) { if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
   for (const p of labels || routeLabels(doc)) {
+    // güzergâhın kutusu şimdiye dek bulunan en yakın etiketten uzaksa parçalara bakılmaz (sonuç aynı; pay: yuvarlama)
+    if (Math.max(x0 - p.x, p.x - x1, y0 - p.y, p.y - y1) > bd * (1 + 1e-9) + 1e-6) continue;
     for (let i = 1; i < v.length; i++) {
       const ax = v[i - 1].x, ay = v[i - 1].y, dx = v[i].x - ax, dy = v[i].y - ay, L = dx * dx + dy * dy;
       const u = L ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / L)) : 0;
@@ -330,6 +333,8 @@ export function offRoute(doc, circuits = collectCircuits(doc).circuits, panels =
   }
   return out;
 }
+/** Cetvelle karşılaştırılan çizim tarafı (pahalı bölüm: bütün çizim taranır); names: projedeki pano adları */
+export const drawingSnap = (doc, names) => ({ circuits: collectCircuits(doc).circuits, nested: nestedCircuits(doc), routes: routeLengths(doc, names) });
 
 /** Pano sembolünün yeri (PANO özniteliği eşleşen pano kategorisindeki ekleme) */
 export function panelLocation(doc, name) {
@@ -374,11 +379,11 @@ const clearPowerGap = (row) => { delete row._gucEksik; delete row._gucIz; };
  * - Cetvelde olmayan devre numaraları yeni satır olarak eklenir (kategoriye göre varsayılan kesit)
  * panels: projedeki pano adları (güzergâh etiketinde boşluklu pano adı için).
  * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
+ * snap: çizim tarafı (drawingSnap); çok pano birden güncellenirken bir kez okunur, verilmezse çizim taranır.
  * @returns {{changes: string[], added: string[], stale: string[]}}
  */
-export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [] } = {}) {
-  const { circuits } = collectCircuits(doc);
-  const routes = routeLengths(doc, [pn.name, ...panels]), nested = nestedCircuits(doc);
+export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false, panels = [], snap = drawingSnap(doc, [pn.name, ...panels]) } = {}) {
+  const { circuits, routes, nested } = snap;
   const changes = [], added = [];
   const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
   const syncL = (row, key) => {
