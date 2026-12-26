@@ -22,9 +22,6 @@
     "other": " (이전 장애물 / 통로 {n}개 유지)"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "도면 배치의 모듈은 {have}개, STRING 설계는 {need}개입니다. 연간 발전량은 설계의 모듈 수로 계산됩니다 — 설계 또는 배치를 수정하십시오",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}스트링 케이블이 {L} m로 입력되었으나 도면 배치에서 가장 긴 스트링 끝은 {lay} m입니다 — 전압강하가 짧은 길이로 계산되었습니다",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "스트링 케이블이 배치보다 짧게 입력됨",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "GESDC 창에서 배치의 가장 긴 스트링 끝에 맞게 스트링 케이블 길이를 입력하십시오",
   "string düzeni": "스트링 구성",
   "yerleşim ayarları": "배치 설정",
   "evirici / toplama noktası": "인버터/집전 지점",

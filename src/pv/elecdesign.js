@@ -138,9 +138,10 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   return { ph, P, Iac, In, S, auto, iz, L, theta, vd, loss, Itot, mainIn, spd, label, notes, bad, gap, U, U0, Pac_W: P > 0 ? P * nInv : null };
 }
 
-/** Tasarıma bağlı, çizime yerleştirilmiş GES yerleşimlerindeki en uzun string ucu [m] (yoksa 0) */
-export function layoutLength(project, designId) {
-  return Math.max(0, ...(project?.ext?.pvlayout?.layouts || []).filter((L) => designId != null && L?.strings?.source === 'design' && L.strings.designId === designId).map((L) => +L.last?.strings?.longest || 0));
+/** Çizime işlenen yerleşimlerde (GESYERLES) bu tasarımın en uzun string hattı [m] (tek kutup, iniş ve yüzde pay dahil); yerleşim yoksa null */
+export function drawnStringRun(project, designId) {
+  const v = (project?.ext?.pvlayout?.layouts || []).filter((x) => x?.strings?.source === 'design' && x.strings.designId === designId).map((x) => pozitif(x.last?.strings?.longest)).filter((x) => x != null);
+  return v.length ? Math.max(...v) : null;
 }
 
 /** Sınırı string Voc,maks olan denetimler */
@@ -185,7 +186,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     if (k.ok === false && k.severity === 'error' && k.code !== 'PV.INPUTS' && k.code !== 'PV.REV') add('PVE.STRING', false, 'error', t('STRING denetimi ({code}): {message}', { code: k.code, message: k.message }), k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
     else if (k.ok === null && !(k.code === 'PV.INPUTS' && c.combiner === 'yes')) add('PVE.STRING', null, 'unchecked', t('STRING denetimi ({code}): {message}', { code: k.code, message: k.message }), k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
   }
-  const layL = layoutLength(env.project, design.id);
+  const run = drawnStringRun(env.project, design.id);
   let lossUnknown = false; // bir kablo boyu bile bilinmiyorsa toplam kayıp yazılmaz
   let lossW = 0, boxes = 0, fuses = 0, strLen = 0, mainLen = 0;
   for (const m of used) {
@@ -208,22 +209,28 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
         : t('{tag}gPV In = {value} A {v}{lo} < In < {hi} A{v2}', { tag, value: f(k.value, 0), v: k.ok ? '' : t('DEĞİL: '), lo: f(g.fuse.win.lo, 1), hi: f(g.fuse.win.hi, 1), v2: g.fuse.win.ocpr != null ? t(' ve In ≤ I_MOD_MAX_OCPR {ocpr} A', { ocpr: f(g.fuse.win.ocpr, 0) }) : '' }), k.clause, g);
       else if (k.code === 'PVE.FUSE.UN') add(k.code, k.ok, k.severity, k.value == null ? t('{tag}Sigorta anma gerilimi girilmedi (gereken Un ≥ {limit} V)', { tag, limit: f(k.limit, 0) }) : t('{tag}Sigorta anma gerilimi {value} V {v} Voc,maks {limit} V', { tag, value: f(k.value, 0), v: k.ok ? '≥' : '<', limit: f(k.limit, 0) }), k.clause, g);
     }
+    // birleştirici kutu gereksinimi (kablo boyu karşılaştırması için önce belirlenir)
+    const inputs = numv(Array.isArray(inv.inputsPerMppt) ? inv.inputsPerMppt[Math.min(m.mppt, inv.inputsPerMppt.length - 1)] : inv.inputsPerMppt);
+    g.combinerUsed = c.combiner === 'yes' || (c.combiner === 'auto' && (inputs > 0 ? m.np > inputs : g.fuse.provided && m.np > 2));
     // string kablosu
     g.strCurrent = stringCableCurrent({ iscMax, np: g.npRev, protectedIn: g.fuse.provided ? g.fuse.In : null });
     g.strCable = sizeCable({ ...stopt, Ireq: g.strCurrent.Ireq, Iop: g.Imp, L: c.string.L, U: g.Ump, vdLimit: c.vd.string, S: c.string.S });
     const sc = g.strCable;
+    // Çizimdeki en uzun hat girilen boydan uzunsa gerilim düşümü çizimdeki boyla da sağlanmalıdır (kutu varsa ana DC payı düşülür)
+    const rest = run == null || sc.L == null || (g.combinerUsed && !(c.main.L > 0)) ? null : run - (g.combinerUsed ? c.main.L : 0);
+    g.drawnL = rest != null && rest > sc.L + 0.05 ? rest : null;
+    const pctDrawn = g.drawnL && sc.drop?.pct != null ? (sc.drop.pct * g.drawnL) / sc.L : null;
+    const drawnText = pctDrawn == null ? '' : t(' — çizimdeki {L} m ile %{pct}', { L: f(g.drawnL, 1), pct: f(pctDrawn) });
     if (sc.iz) {
       add('PVE.STR.IZ', sc.okIz, 'error', t('{tag}String kablosu {cable}: Iz′ = {Iz} × {kt} × {kg} = {IzC} A {op} gerekli {Ireq} A ({basis})', { tag, cable: cableLabel(sc.S), Iz: f(sc.iz.Iz, 0), kt: f(sc.iz.kt), kg: f(sc.iz.kg), IzC: f(sc.iz.IzC, 1), op: sc.okIz !== false ? '≥' : '<', Ireq: f(sc.Ireq, 2), basis: g.strCurrent.basis }) + gapText(sc), CABLE_REFS.iz, g);
-      const okVd = sc.okVd;
-      add('PVE.STR.VD', okVd, 'warning', okVd === null ? t('{tag}String kablosu gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: vdLack(sc) }) : t('{tag}String kablosu ΔU = 2 × {L} m × {I} A × R′({theta} °C) = {dU} V → %{pct} {op} %{limit}', { tag, L: f(sc.L, 1), I: f(g.Imp), theta: f(sc.theta, 0), dU: f(sc.drop.dU), pct: f(sc.drop.pct), op: sc.okVd ? '≤' : '>', limit: f(c.vd.string) }), CABLE_REFS.vd, g);
+      const okVd = sc.okVd && pctDrawn > c.vd.string + EPS ? false : sc.okVd;
+      add('PVE.STR.VD', okVd, 'warning', okVd === null ? t('{tag}String kablosu gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: vdLack(sc) }) : t('{tag}String kablosu ΔU = 2 × {L} m × {I} A × R′({theta} °C) = {dU} V → %{pct} {op} %{limit}', { tag, L: f(sc.L, 1), I: f(g.Imp), theta: f(sc.theta, 0), dU: f(sc.drop.dU), pct: f(sc.drop.pct), op: sc.okVd ? '≤' : '>', limit: f(c.vd.string) }) + drawnText, CABLE_REFS.vd, g);
+      if (g.drawnL) add('PVE.STR.LEN', false, 'warning', t('{tag}String kablosu boyu {L} m girilmiş, çizimdeki yerleşimde en uzun string hattı {run} m (GESYERLES): kesit, kayıp ve kablo toplamı eksik boyla hesaplandı', { tag, L: f(sc.L, 1), run: f(g.drawnL, 1) }), CABLE_REFS.vd, g);
     } else add('PVE.STR.IZ', false, 'error', t('{tag}String kablosu: {notes}', { tag, notes: sc.notes.join('; ') }), CABLE_REFS.iz, g);
     // birleştirici kutu
-    const inputs = numv(Array.isArray(inv.inputsPerMppt) ? inv.inputsPerMppt[Math.min(m.mppt, inv.inputsPerMppt.length - 1)] : inv.inputsPerMppt);
-    g.combinerUsed = c.combiner === 'yes' || (c.combiner === 'auto' && (inputs > 0 ? m.np > inputs : g.fuse.provided && m.np > 2));
     g.layout = combinerLayout({ np: m.np, nSub: g.combinerUsed ? c.nSub : 1, fuse: g.fuse, earthing: c.earthing });
     if (c.combiner === 'none' && inputs > 0 && m.np > inputs) add('PVE.BOX.NEED', false, 'error', t('{tag}{np} string, MPPT başına {inputs} giriş: birleştirici kutu (ya da Y bağlantı) gerekir', { tag, np: m.np, inputs }), PROT_REFS.box, g);
-    // yerleşimden (GESYERLES) bilinen en uzun string ucu girilen boydan büyükse gerilim düşümü olduğundan küçük hesaplanmıştır
-    if (!g.combinerUsed && sc.L > 0 && layL > sc.L + 0.05) add('PVE.STR.LEN', false, 'warning', t('{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı', { tag, L: f(sc.L, 1), lay: f(layL, 1) }), CABLE_REFS.vd, g);
+
     // ana DC (alt dizi) kablosu
     g.mainCable = null; g.sub = null;
     if (g.combinerUsed) {
@@ -258,16 +265,17 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     const known = parts.reduce((a, x) => a + (x ?? 0), 0), partial = parts.some((x) => x == null);
     g.vdTotal = partial ? null : known;
     const totMax = c.vd.total <= 100 ? c.vd.total : null; // null da null kalır; %100 üstü sınır sayılmaz
-    const okTot = partial && sinir(known, '≤', totMax) !== false ? null : sinir(known, '≤', totMax);
+    const okTot0 = partial && sinir(known, '≤', totMax) !== false ? null : sinir(known, '≤', totMax);
+    const okTot = okTot0 && pctDrawn != null && known - sc.drop.pct + pctDrawn > totMax + EPS ? false : okTot0;
     if (g.vdTotal == null || totMax == null) add('PVE.VD.TOTAL', okTot, 'warning', okTot === null ? t('{tag}DC toplam gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: partial ? vdLack(sc.drop?.pct == null ? sc : g.mainCable) : t('gerilim düşümü sınırı') }) : t('{tag}DC toplam gerilim düşümü: bilinen parça tek başına %{known} > %{total}', { tag, known: f(known), total: f(c.vd.total) }), CABLE_REFS.vd, g);
-    else add('PVE.VD.TOTAL', okTot, 'warning', t('{tag}DC toplam gerilim düşümü %{vdTotal} {v} %{total}', { tag, vdTotal: f(g.vdTotal), v: okTot ? '≤' : '>', total: f(c.vd.total) }), CABLE_REFS.vd, g);
+    else add('PVE.VD.TOTAL', okTot, 'warning', t('{tag}DC toplam gerilim düşümü %{vdTotal} {v} %{total}', { tag, vdTotal: f(g.vdTotal), v: okTot0 ? '≤' : '>', total: f(c.vd.total) }) + (pctDrawn == null ? '' : t(' — çizimdeki {L} m ile %{pct}', { L: f(g.drawnL, 1), pct: f(known - sc.drop.pct + pctDrawn) })), CABLE_REFS.vd, g);
     // DC yük ayırıcı (evirici girişi; kutu varsa kutu çıkışı da)
     g.sw = dcSwitch({ vocMax: g.vocMax, iMax: m.np * iscMax, Ue: c.sw.Ue, Ie: c.sw.Ie, where: c.sw.integrated ? t('evirici (entegre)') : t('evirici girişi') });
     g.swBox = g.combinerUsed ? dcSwitch({ vocMax: g.vocMax, iMax: (g.spb ?? m.np) * iscMax, where: t('birleştirici kutu çıkışı') }) : null;
     for (const k of g.sw.checks) add(k.code, k.ok, k.severity, t('{tag}DC yük ayırıcı {v}', { tag, v: k.code === 'PVE.SW.UE' ? `Ue = ${f(k.value, 0)} V ${k.ok ? '≥' : '<'} Voc,maks ${f(k.limit, 0)} V` : `Ie = ${f(k.value, 1)} A ${k.ok ? '≥' : '<'} Np·ISC MAX ${f(k.limit, 2)} A` }), k.clause, g);
     if (!c.sw.integrated && (c.sw.Ue == null || c.sw.Ie == null)) add('PVE.SW.DATA', null, 'unchecked', t('{tag}Evirici girişindeki DC yük ayırıcının Ue / Ie değerleri girilmedi (gereken: Ue ≥ {vocMax} V, Ie ≥ {v} A)', { tag, vocMax: f(g.vocMax, 0), v: f(m.np * iscMax, 1) }), PROT_REFS.sw, g);
     // DC SPD
-    const Lc = pozitif(c.spd.Lcable) ?? (c.string.L > 0 && (!g.combinerUsed || c.main.L > 0) ? c.string.L + (g.combinerUsed ? c.main.L : 0) : null);
+    const Lc = pozitif(c.spd.Lcable) ?? (c.string.L > 0 && (!g.combinerUsed || c.main.L > 0) ? (g.drawnL ?? c.string.L) + (g.combinerUsed ? c.main.L : 0) : null);
     g.spd = dcSpdCheck({ vocMax: g.vocMax, iscMax: m.np * iscMax, iscMaxNear: (g.combinerUsed ? (g.spb ?? m.np) : 1) * iscMax, spd: c.spd.dc, spdNear: c.spd.near, UwInv: c.spd.UwInv, UwMod: c.spd.UwMod, Lcable: Lc, sit });
     g.spdLcable = Lc;
     for (const k of g.spd.checks) {
@@ -309,6 +317,9 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     if (ac.vd == null || !(c.ac.vdLimit != null && c.ac.vdLimit <= 100)) add('PVE.AC.VD', null, 'unchecked', t('Evirici AC kablosu gerilim düşümü kontrol edilemedi: {v} girilmedi', { v: ac.L == null ? t('kablo uzunluğu') : ac.gap.length ? ac.gap.join(', ') : !(c.ac.vdLimit != null && c.ac.vdLimit <= 100) ? t('gerilim düşümü sınırı') : t('kesit') }), AC_REFS.vd);
     else add('PVE.AC.VD', ac.vd <= c.ac.vdLimit + EPS, 'warning', t('Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)', { vd: f(ac.vd), op: ac.vd <= c.ac.vdLimit + EPS ? '≤' : '>', limit: f(c.ac.vdLimit), L: f(ac.L, 1), U: f(ac.ph === 1 ? ac.U0 : ac.U, 0), theta: f(ac.theta, 0) }), AC_REFS.vd);
   }
+  // OG bağlantı: girilen trafo gücü bütün eviricilerin AC gücünü sürekli taşımalıdır (evirici ya da adet değişince eski trafo onaylanmaz)
+  const Sn = c.ac.connection === 'OG' ? pozitif(c.ac.trafo_kVA) : null, Sinv = ac.Pac_W != null && !ac.bad ? ac.Pac_W / 1000 / Math.min(1, pozitif(c.ac.cosphi) ?? 1) : null;
+  if (Sn != null) add('PVE.AC.TRAFO', sinir(Sinv, '≤', Sn), 'error', t('Trafo gücü {Sn} kVA, eviricilerin toplam AC gücü {S} kVA (birden çok trafo varsa toplam güçlerini girin)', { Sn: f(Sn, 0), S: f(Sinv, 0) }), '');
   for (const k of ac.spd.checks) {
     const w = k.where === 'inv' ? t('evirici AC çıkışı SPD') : t('bağlantı panosu AC SPD');
     const msg = {

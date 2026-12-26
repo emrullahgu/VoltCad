@@ -23,6 +23,7 @@ import {
 } from '../net/dergen.js';
 import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.js';
 import { cableLookup } from './loadflow.js';
+import { normalizeDesign } from '../pv/strings.js';
 import { t, tn, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
 import { pctOut, toOut, pctUi } from '../i18nout.js';
@@ -58,6 +59,8 @@ const persist = () => {
 };
 
 // ---------------- hesap (önbellekli) ----------------
+/** STRING tasarımlarının evirici gücü: [{name, kW: [anma, en büyük]}] (src/net/dergen.js assessDg karşılaştırır) */
+export const designPowers = (P) => (P?.ext?.pvstrings?.designs || []).filter((d) => d?.inverter).map((d) => { const n = normalizeDesign(d).config.nInv, k = (w) => (w > 0 ? (w * n) / 1000 : 0); return { name: d.name || d.id, kW: [k(d.inverter.Pac_nom_W), k(d.inverter.Pac_max_W)] }; });
 let memo = { key: null, val: null };
 registerDocState({ key: 'gridconnMemo', restore: () => { memo = { key: null, val: null }; } }); // Ü5.9: önbellek başka çizimin sonucunu vermesin
 const mdocOf = (H) => H?.modelDoc || H?.doc || null;
@@ -75,7 +78,7 @@ export function computeGridConn(ctx = {}) {
   const sc = normalizeSc(doc?.sc2 || null);
   const list = P.list || [];
   let key = null;
-  try { key = JSON.stringify([list, P.source, doc?.net ?? null, st, lf, sc, doc?.items?.size ?? 0, P.ext?.demand ?? null]); } catch { key = null; }
+  try { key = JSON.stringify([list, P.source, doc?.net ?? null, st, lf, sc, doc?.items?.size ?? 0, P.ext?.demand ?? null, designPowers(P)]); } catch { key = null; }
   if (key && memo.key === key && memo.val) return memo.val;
   const project = { list, source: P.source };
   let G;
@@ -83,7 +86,7 @@ export function computeGridConn(ctx = {}) {
   const M = buildNetModel({ project, graph: G, net: doc?.net ?? null });
   let res = null;
   try { res = list.length ? computeProject(withLargerPower(list, powerMismatches(G)), P.source) : null; } catch { res = null; }
-  const A = assessDg({ M, settings: st, lfSettings: lf, scSettings: sc, lookup: cableLookup, panelRes: res });
+  const A = assessDg({ M, settings: st, lfSettings: lf, scSettings: sc, lookup: cableLookup, panelRes: res, designs: designPowers(P) });
   const val = { A, M, res };
   if (key) memo = { key, val };
   return val;
@@ -118,7 +121,7 @@ export function dgCtxFindings(ctx) {
     if (!dgSources(M).length) return ctx._dgF;
     let res = null;
     try { res = (ctx.netPanels || ctx.panels)(); } catch { res = null; }
-    const A = assessDg({ M, settings: P.ext[KEY], lfSettings: P.ext?.loadflow || {}, scSettings: ctx.doc?.sc2 || null, panelRes: res });
+    const A = assessDg({ M, settings: P.ext[KEY], lfSettings: P.ext?.loadflow || {}, scSettings: ctx.doc?.sc2 || null, panelRes: res, designs: designPowers(P) });
     ctx._dgF = dgFindings(A);
   } catch (err) {
     ctx._dgF = [{ code: 'GEN.INPUT', severity: 'unchecked', message: t('GES bağlantı değerlendirmesi yapılamadı: {message}', { message: err.message }), key: 'calc', refs: { uids: [], panel: null, circuit: null, ents: [] } }];

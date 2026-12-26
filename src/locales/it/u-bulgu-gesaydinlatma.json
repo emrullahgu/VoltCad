@@ -22,9 +22,6 @@
     "other": " ({n} ostacoli / percorsi precedenti mantenuti)"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "Il posizionamento nel disegno ha {have} moduli, il progetto STRING {need}; la produzione annua è calcolata con i moduli del progetto — correggere il progetto o il posizionamento",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}Cavo di stringa inserito con {L} m, l’estremità di stringa più lunga nel posizionamento disegnato è {lay} m — caduta di tensione calcolata con la lunghezza corta",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "Cavo di stringa inserito più corto che nel posizionamento",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Inserire nella finestra GESDC la lunghezza del cavo di stringa secondo l’estremità più lunga del posizionamento",
   "string düzeni": "configurazione delle stringhe",
   "yerleşim ayarları": "impostazioni del posizionamento",
   "evirici / toplama noktası": "punto inverter / di raccolta",

@@ -22,9 +22,6 @@
     "other": " ({n} frühere Hindernisse / Wege beibehalten)"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "Die Belegung in der Zeichnung hat {have} Module, die STRING-Auslegung {need}; der Jahresertrag wird mit der Modulzahl der Auslegung berechnet — Auslegung oder Belegung anpassen",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}Strangkabel mit {L} m eingegeben, das längste Strangende der Belegung in der Zeichnung ist {lay} m — Spannungsfall mit zu kurzer Länge berechnet",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "Strangkabel kürzer eingegeben als in der Belegung",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Im GESDC-Fenster die Strangkabellänge nach dem längsten Strangende der Belegung eingeben",
   "string düzeni": "Stranganordnung",
   "yerleşim ayarları": "Belegungseinstellungen",
   "evirici / toplama noktası": "Wechselrichter / Sammelpunkt",

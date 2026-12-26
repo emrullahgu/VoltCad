@@ -22,9 +22,6 @@
     "other": " ({n} obstacles / chemins précédents conservés)"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "L’implantation du dessin compte {have} modules, la conception STRING {need} ; le productible annuel est calculé avec les modules de la conception — corrigez la conception ou l’implantation",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}Câble de chaîne saisi à {L} m, l’extrémité de chaîne la plus longue de l’implantation dessinée fait {lay} m — chute de tension calculée avec la longueur courte",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "Câble de chaîne saisi plus court que dans l’implantation",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Saisissez dans la fenêtre GESDC la longueur du câble de chaîne selon l’extrémité la plus longue de l’implantation",
   "string düzeni": "configuration des chaînes",
   "yerleşim ayarları": "paramètres d’implantation",
   "evirici / toplama noktası": "point onduleur / de collecte",

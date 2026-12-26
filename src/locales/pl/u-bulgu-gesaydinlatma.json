@@ -26,9 +26,6 @@
     "other": " (zachowano {n} wcześniejszej przeszkody / drogi)"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "Układ na rysunku ma {have} modułów, projekt STRING {need}; uzysk roczny liczony jest z liczbą modułów projektu — popraw projekt lub układ",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}Długość kabla łańcucha wpisano jako {L} m, najdłuższy koniec łańcucha w układzie na rysunku ma {lay} m — spadek napięcia policzono dla krótszej długości",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "Kabel łańcucha wpisano krótszy niż w układzie",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "W oknie GESDC wpisz długość kabla łańcucha według najdłuższego końca w układzie",
   "string düzeni": "układ łańcuchów",
   "yerleşim ayarları": "ustawienia układu",
   "evirici / toplama noktası": "punkt falownika / zbiorczy",

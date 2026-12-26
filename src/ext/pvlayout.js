@@ -12,6 +12,7 @@ import { layoutArray, LAYOUT_DEFAULTS, ringArea, cleanRing } from '../pv/layout.
 import { shadingPitch } from '../pv/rowshade.js';
 import { assignStrings, stringSlots, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
 import { sunPosition, equationOfTime } from '../pv/sun.js';
+import { normalizeDesign } from '../pv/strings.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
@@ -179,17 +180,16 @@ export function syncDesign(L) {
   return linkDesign(L, d);
 }
 
+/** Bağlı STRING tasarımı projeden silinmiş mi */
+const designGone = (L) => L?.strings?.source === 'design' && !pvDesigns().some((x) => x.id === L.strings.designId);
 /** Yerleşim kaydının string düzeni (tasarım bağlıysa tasarımın config'i) */
 export function stringPlan(L) {
+  if (designGone(L)) return { ns: 0, stringsPerMppt: 0, mppts: 1, nInv: 1 }; // pencerede görünmeyen elle değerlerle string kurulmaz
   if (L.strings?.source === 'design') {
     const d = pvDesigns().find((x) => x.id === L.strings.designId);
-    if (d?.config) {
-      const c = d.config;
-      if (Array.isArray(c.mppts)) return { config: { mppts: c.mppts, nInv: c.nInv || 1 } };
-      const nM = Math.max(1, Math.min(d.inverter?.nMppt || 1, Math.round(+c.mpptsUsed || d.inverter?.nMppt || 1)));
-      // MPPT başına farklı paralel sayısı: her MPPT kendi değeriyle (liste kısaysa son değer)
-      if (Array.isArray(c.np)) return { config: { mppts: Array.from({ length: nM }, (_, i) => ({ ns: c.ns, np: c.np[Math.min(i, c.np.length - 1)] })), nInv: c.nInv || 1 } };
-      return { ns: c.ns, stringsPerMppt: c.np, mppts: nM, nInv: c.nInv || 1 };
+    if (d?.config) { // STRING ve GESDC ile aynı yorum (boş Np, MPPT başına düzen, kullanılan MPPT)
+      const { mppts, nInv } = normalizeDesign(d).config, m = mppts[0];
+      return mppts.every((x) => x.ns === m.ns && x.np === m.np) ? { ns: m.ns, stringsPerMppt: m.np, mppts: mppts.length, nInv } : { config: { mppts, nInv } };
     }
   }
   return { ns: L.strings?.ns, stringsPerMppt: L.strings?.stringsPerMppt, mppts: L.strings?.mppts, nInv: L.strings?.nInv };
@@ -211,6 +211,7 @@ export function computeLayout(L, k = toM()) {
   if (L.module?.sample) layout.notes.unshift(t('Modül ölçüleri ({length} × {width} m) örnek değerdir, seçilen modüle ait değildir — veri sayfasındaki ölçüleri girin', { length: fmtNum(L.module.length, 3), width: fmtNum(L.module.width, 3) }));
   const conflict = designConflict(L);
   if (conflict) layout.notes.unshift(conflict.text);
+  if (designGone(L)) layout.notes.unshift(t('Bağlı STRING tasarımı projede yok: string ve DC kablo hesaplanmadı — GESYERLES penceresinde tasarım seçin ya da düzeni elle girin'));
   if (!layout.ok) return { layout, cabling: null, structure: null };
   const cabling = assignStrings(layout, stringPlan(L), { ...L.cab, targets: sc(L.targets) });
   const structure = structureBoq(layout, L.prm.mount, L.struct);
@@ -399,9 +400,7 @@ function view(L0 = null, { onPlace = null } = {}) {
     sec(t('Modül ve masa'));
     const ds = pvDesigns();
     add(t('String tasarımı (STRING)'), h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
-      h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
-    const oldNote = layoutStale(L, undefined, t);
-    if (oldNote) full(h('div', { style: SEV.warn, 'data-pvl': 'stale' }, oldNote));
+      h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...(designGone(L) ? [h('option', { value: '?', selected: true }, t('{v} (projede yok)', { v: L.strings.designId || '?' }))] : []), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
     const conflict = designConflict(L);
     if (conflict) {
       const pick = (label, take) => h('button', { class: 'btn', type: 'button', 'data-pvl': take ? 'design-take' : 'design-keep', onclick: () => { resolveDesign(L, take); update(); build(); } }, label);
@@ -491,6 +490,8 @@ function resultNodes(L) {
     out.push(h('div', {}, t('{strings} string ({v}) · DC ana hat {homeRun} m (+ {plus} / − {minus}) · köprü {jumper} m · konnektör {connectors} · en uzun uç {longest} m', { strings: C.strings, v: PATTERN_LABEL[cabling.pattern], homeRun: fmt(C.homeRun, 1), plus: fmt(C.plus, 1), minus: fmt(C.minus, 1), jumper: fmt(C.jumper, 1), connectors: C.connectors, longest: fmt(C.longest, 1) })));
   } else if (cabling) out.push(...cabling.errors.map((e) => h('div', { style: SEV.warn }, e)));
   if (structure) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Ray {railLength} m · uç kelepçe {endClamps} · ara kelepçe {midClamps}{v}{v2}', { railLength: fmt(structure.railLength, 1), endClamps: structure.endClamps, midClamps: structure.midClamps, v: structure.supports ? t(' · ayak {supports}', { supports: structure.supports }) : '', v2: structure.hooks ? t(' · kanca {hooks}', { hooks: structure.hooks }) : '' })));
+  const stale = L.placed && layoutStale(L, undefined, t);
+  if (stale) out.push(h('div', { style: SEV.warn, 'data-pvl': 'stale' }, stale));
   for (const n of [...layout.notes, ...(cabling?.notes || [])]) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n));
   return out;
 }
@@ -616,6 +617,8 @@ registerCalc({ key: 'pvlayout', label: t('GES yerleşimi, sıra aralığı ve g�
 // VOLTCAD XDATA: yerleşim kimliği ve string adı (DXF'te korunur)
 registerXdataField({ key: 'pvLayout', label: t('FV yerleşimi'), get: (e) => (typeof e?.pvLayout === 'string' ? e.pvLayout : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvLayout = v.trim(); } });
 registerXdataField({ key: 'pvString', label: t('FV string'), get: (e) => (typeof e?.pvString === 'string' ? e.pvString : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvString = v.trim(); } });
+// GESSLD yazısının tasarımı ve çizim biçimi (src/pv/sld.js sldDrift; web görüntüleyici pvelec.js'i yüklemez, alan burada kayıtlı)
+registerXdataField({ key: 'pvSld', label: t('FV tek hat şeması'), get: (e) => (typeof e?.pvSld === 'string' ? e.pvSld : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvSld = v.trim(); } });
 
 // ---------------- metraj ----------------
 /** Metraj özeti (JSON) → boqRows girdisi; ad ve modül etiketi veri, geri kalan metin çıktı dilinde */
@@ -646,6 +649,7 @@ export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts
     }
     const old = layoutStale(L, doc);
     if (old) notes.push(old);
+    if (L.last.boqSrc && !L.last.strings) notes.push(tOut('{name}: string kurulmadan yerleştirildi — DC kablo ve konnektör metrajda yok', { name: L.name }));
     if (n !== L.last.modules) notes.push(tOut('{name}: çizimde {n} modül var, yerleştirmede {modules} idi — taşıyıcı ve kablo metrajı için GESYERLES ile yeniden yerleştirin', { name: L.name, n, modules: L.last.modules }));
   }
   if (free.n) rows.push({ cat, grp: tOut('FV yerleşimi'), item: tOut('FV modülü (yerleşim kaydı olmayan)'), qty: free.n, unit: tOut('adet') });

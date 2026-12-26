@@ -91,6 +91,9 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - Tracker, çift yüzlü ve doğu-batı (sırt sırta) masa düzeni kapsam dışıdır.
 - Hiçbir üretici kütüphanesi, eğrisi ya da biçimi kullanılmaz; ürün adları komut/arayüzde geçmez.
 
+- **Yerleştirmeden sonraki değişiklik:** yerleştirme özeti girdilerin izini (`last.key`: sınır ve engeller, modül, string düzeni, yerleşim ayarları, toplama noktası, kablo/taşıyıcı) taşır. Bunlardan biri ya da bağlı STRING tasarımı değişirse pencere, METRAJ, MALIYET ve rapor yerleşimin eskidiğini ve neyin değiştiğini yazar; yeniden yerleştirince uyarı kalkar. İzi olmayan eski kayıt yeniden hesaplanıp özetiyle karşılaştırılır. Yerleştirme geri alınınca özet de çizimle birlikte geri alınır.
+- Bağlı STRING tasarımı silinmişse string kurulmaz ve uyarı verilir; elle girilmiş gizli değerler kullanılmaz.
+- Toplama noktaları kayıtta saklanan koordinatlardır: istasyon sembolü MOVE ile taşınınca kayıt değişmez. Noktayı "Noktayı göster ve yerleştir" ile yeniden verin. Sınır, engel ve yol nesneleri ise izlenir (yukarıda).
 - STRING tasarımına bağlı yerleşimde modül sonradan değişirse güç ve (katalogda varsa) ölçüler yerleşime de yansır. Eşleme izi olmayan eski kayıtta güç ya da modül tasarımınkinden farklıysa değer değiştirilmez: iki değer pencerede ve hesap notlarında gösterilir, geçerli olanı kullanıcı seçer. Katalogda mekanik ölçü yoksa örnek ölçüler kullanılır; pencerede ve hesap notlarında uyarı, kullanıcı ölçü girene kadar kalır. MPPT başına farklı paralel sayısı (Np listesi) korunur.
 - Metraj metni belgenin çıktı dilindedir; yerleştirmeden sonra dil değişirse metraj da değişir (yerleştirme özeti saklanır, metin saklanmaz). Eski kayıtlarda yeniden yerleştirene kadar Türkçe kalır.
 - Gölge ölçütünde bitiş saati, örnekleme adımına denk gelmese de her zaman denetlenir.

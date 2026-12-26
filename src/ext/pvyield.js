@@ -8,7 +8,8 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerReportSection, registerPvYieldProvider, getWeather, extData, getHost, registerDocState,
 } from '../ext-api.js';
-import { runYield, YIELD_DEFAULTS, PVWATTS_LOSSES, combinedLossPct, waterfallGroups, yieldIncomplete } from '../pv/yield.js';
+import { runYield, YIELD_DEFAULTS, PVWATTS_LOSSES, combinedLossPct, waterfallGroups, yieldIncomplete, normalizeSystem } from '../pv/yield.js';
+import { normalizeDesign } from '../pv/strings.js';
 import { TEMP_MODELS, PVSYST_PRESETS, SAPM_PRESETS } from '../pv/celltemp.js';
 import { panDiodeHints } from '../pv/dcmodel.js';
 import { ondExtras } from '../pv/inverter.js';
@@ -84,13 +85,10 @@ export function buildInputs(s = yieldStore()) {
   let system, systemName, design = null, gap = null;
   if (s.source === 'design') {
     const ds = designs();
-    design = ds.find((d) => d.id === s.designId) || ds[0] || null;
+    design = s.designId ? ds.find((d) => d.id === s.designId) : ds[0]; // seçili tasarım silindiyse başkasının verimi onunmuş gibi verilmez
+    if (!design && ds.length) throw new Error(t('Seçili STRING tasarımı projede yok — GESVERIM penceresinde tasarım seçin'));
     if (!design) throw new Error(t('STRING tasarımı yok — STRING komutuyla tasarım oluşturun ya da "basit tanım"ı seçin'));
-    system = { module: clone(design.module), inverter: clone(design.inverter), config: clone(design.config) };
-    if (Array.isArray(system.config?.mppts) === false && system.config) {
-      const c = system.config, nM = Math.max(1, Math.min(design.inverter?.nMppt || 1, Math.round(+c.mpptsUsed || design.inverter?.nMppt || 1)));
-      system.config = { mppts: Array.from({ length: nM }, (_, i) => ({ ns: c.ns, np: Array.isArray(c.np) ? c.np[Math.min(i, c.np.length - 1)] : c.np })), nInv: c.nInv || 1 };
-    }
+    system = { module: clone(design.module), inverter: clone(design.inverter), config: clone(normalizeDesign(design).config) }; // STRING ve GESDC ile aynı düzen
     systemName = design.name || design.id;
     gap = layoutGap(design.id);
   } else {
@@ -106,7 +104,7 @@ export function buildInputs(s = yieldStore()) {
   if (s.planeFrom === 'weather' && W.plane) Object.assign(plane, { tilt: W.plane.tilt, surfAz: W.plane.surfAz, model: W.plane.model, albedo: W.plane.albedo, iam: W.plane.iam, horizonDiffuse: W.plane.horizonDiffuse });
   if (s.planeFrom === 'layout' || (s.losses.shadingOn && s.losses.shadingFromLayout)) {
     const ls = layouts();
-    layoutRec = ls.find((x) => x.id === s.layoutId) || ls[0] || null;
+    layoutRec = ls.find((x) => x.id === s.layoutId) || ls.find((x) => design && x.strings?.source === 'design' && x.strings.designId === design.id) || ls[0] || null;
     if (layoutRec) {
       try { layoutRes = computeLayout(layoutRec).layout; } catch (err) { notes.push(tOut('GES yerleşimi hesaplanamadı: {message}', { message: err.message })); }
       if (s.planeFrom === 'layout') {
@@ -165,6 +163,8 @@ function inputsFp(I, s) {
 }
 /** Sonuç (fp) güncel girdilerle aynı hesaba mı ait? Girdi kurulamıyorsa (tasarım / iklim silindi) da bayattır */
 export function yieldStale(fp, s = yieldStore()) { try { return inputsFp(buildInputs(s), s) !== fp; } catch { return true; } }
+/** İzi olmayan eski özet: tasarım silinmiş ya da kurulu güç değişmişse kesin bayattır */
+function oldStale(S, s = yieldStore()) { try { return S.Pstc_W > 0 && Math.abs(normalizeSystem(buildInputs(s).system).Pstc - S.Pstc_W) > 0.5; } catch { return true; } }
 /** Pencere ayarlarının hızlı karşılaştırma anahtarı */
 const settingsKey = (s) => { const { lastSummary, ...x } = s; return JSON.stringify(x); };
 
@@ -272,7 +272,7 @@ function openDlg(focus = null) {
     parts.push(sec(t('Sistem')), grid(
       ...sel(s, 'source', t('Tanım'), [['design', t('STRING tasarımı (modül + evirici + düzen)')], ['simple', t('Basit: kWp / kW (PVWatts)')]], true),
       ...(s.source === 'design'
-        ? ds.length ? sel(s, 'designId', t('Tasarım'), ds.map((d) => [d.id, `${d.name || d.id}`]), true) : [h('div', { class: 'bad', style: 'grid-column:1/-1' }, t('STRING tasarımı yok — STRING komutuyla oluşturun'))]
+        ? ds.length ? sel(s, 'designId', t('Tasarım'), [...(s.designId && !ds.some((d) => d.id === s.designId) ? [[s.designId, t('{v} (projede yok)', { v: s.designId })]] : []), ...ds.map((d) => [d.id, `${d.name || d.id}`])], true) : [h('div', { class: 'bad', style: 'grid-column:1/-1' }, t('STRING tasarımı yok — STRING komutuyla oluşturun'))]
         : [...num(s.simple, 'Pdc_kWp', t('DC kurulu güç [kWp]')), ...num(s.simple, 'Pac_kW', t('AC güç [kW]')), ...num(s.simple, 'gammaPmp_pct', 'γ Pmp [%/K]'), ...num(s.simple, 'etaNom_pct', t('Evirici anma verimi [%]'))])));
     // iklim
     const sets = weatherSets();
@@ -283,7 +283,7 @@ function openDlg(focus = null) {
     // düzlem
     const P = s.plane;
     parts.push(sec(t('Düzlem')), grid(...sel(s, 'planeFrom', t('Kaynak'), [['weather', t('İklim penceresinin POA ayarı')], ['layout', t('GES yerleşimi (eğim, azimut)')], ['manual', t('Elle')]], true),
-      ...(s.planeFrom !== 'weather' && layouts().length ? sel(s, 'layoutId', t('Yerleşim'), layouts().map((x) => [x.id, x.name]), true) : []),
+      ...(s.planeFrom !== 'weather' && layouts().length ? sel(s, 'layoutId', t('Yerleşim'), [['', t('otomatik (tasarıma bağlı yerleşim)')], ...layouts().map((x) => [x.id, x.name])], true) : []),
       ...(s.planeFrom === 'manual' ? [...num(P, 'tilt', t('Eğim β [°]')), ...num(P, 'surfAz', t('Azimut [°] (güney 180)')), ...num(P, 'albedo', 'Albedo'),
         ...sel(P, 'model', t('Gök modeli'), [['perez', 'Perez 1990'], ['haydavies', 'Hay-Davies'], ['isotropic', t('İzotropik')]]),
         ...sel(P, 'iam', 'IAM', [['ashrae', 'ASHRAE'], ['martin_ruiz', 'Martin-Ruiz'], ['physical', t('Fizik (Fresnel)')], ['none', t('yok')]])] : [])));
@@ -430,7 +430,10 @@ export function reportSection(D, ctx = {}) {
   const eksik = yieldIncomplete(S, { out: true });
   if (eksik) D.para(eksik, 9, { color: '0.6 0.2 0.1' });
   if (!S.fp) D.para(tOut('Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği denetlenemedi — GESVERIM ile yeniden hesaplayın.'), 9, { color: '0.6 0.2 0.1' });
-  else if (yieldStale(S.fp)) D.para(tOut('BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.'), 9, { color: '0.6 0.2 0.1' });
+  if (S.fp ? yieldStale(S.fp) : !ctx.summary && oldStale(S)) {
+    const x = tOut('BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.');
+    D.para(x, 9, { color: '0.6 0.2 0.1' }); ctx.issues?.push(x);
+  }
   const gap = S.designId && !ctx.summary ? layoutGap(S.designId) : null;
   if (gap) D.para(gapText(gap), 9, { color: '0.6 0.2 0.1' });
   D.kv([

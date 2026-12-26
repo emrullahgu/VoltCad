@@ -62,11 +62,23 @@ export function assignRecord(design, rec) {
   return design;
 }
 
+/**
+ * Sıradaki tasarım numarası hiçbir zaman yeniden kullanılmaz: silinen tasarımın GESDC ayarı, topraklama / devreye alma ölçümleri,
+ * yerleşimi ve verim seçimi kimliğe bağlıdır; aynı kimlik verilirse hepsi sessizce yeni tasarıma geçer.
+ */
+function nextDesignNo(s) {
+  const X = getHost()?.project?.()?.ext || {};
+  const used = [...s.designs.map((d) => d.id), ...Object.keys(X.pvelec?.items || {}), ...Object.keys(X.pvcomm?.items || {}), ...(X.pvlayout?.layouts || []).map((l) => l?.strings?.designId), X.pvyield?.designId];
+  let n = Math.max(+s.seq || 0, 0) + 1;
+  for (const id of used) { const m = /^fv-(\d+)$/.exec(id || ''); if (m && +m[1] >= n) n = +m[1] + 1; }
+  s.seq = n;
+  return n;
+}
+
 /** Yeni tasarım (ilk uygun modül / evirici ile) */
 export function newDesign(name = null) {
   const s = pvStore();
-  let n = s.designs.length + 1;
-  while (s.designs.some((d) => d.id === `fv-${n}`)) n++;
+  const n = nextDesignNo(s);
   const d = { id: `fv-${n}`, name: name || tOut('FV dizi {no}', { no: n }), site: { ...DEFAULTS.site }, opts: { ...DEFAULTS.opts }, config: { ns: 0, np: 1, mpptsUsed: null, nInv: 1 }, stringFuse: false, parallelGroup: null, report: false };
   const m = pvRecords('PV_MODULE'), v = pvRecords('PV_INVERTER');
   if (m.length) assignRecord(d, m[m.length > 1 ? 1 : 0]);

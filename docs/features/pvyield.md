@@ -108,3 +108,5 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Girdiler (sistem, düzlem, modeller, kayıplar, iklim, ufuk, yük) hesaptan sonra değişirse sonuç "BAYAT" yazılır, PDF / XLSX / CSV verilmez ve elektrik raporunda söylenir.
 - γ eksi ve büyüklüğü 0,0005–0,02 1/K arasında, kayıplar %0–100 arasında olmalıdır (yalnız modül kalitesi −%5'e kadar eksi olabilir); değilse hesap yapılmaz.
 - Açık olup girdisi eksik trafo ya da sıra gölgesi kaybı "eksik veri" olarak yazılır. Çatıya paralel yerleşimde sıra gölgesi yoktur.
+- Seçili STRING tasarımı silinmişse başka tasarımın verimi verilmez, hata yazılır. Yerleşim seçilmemişse tasarıma bağlı yerleşim kullanılır.
+

@@ -20,9 +20,6 @@
     "other": "（以前の障害物／通路{n}件を保持）"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "図面の配置はモジュール{have}枚、STRING設計は{need}枚です。年間発電量は設計のモジュール数で計算されます — 設計または配置を修正してください",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}ストリング ケーブルは{L} mと入力されていますが、図面の配置で最も長いストリング端は{lay} mです — 電圧降下は短い長さで計算されています",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "ストリング ケーブル長が配置より短く入力されています",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "GESDCウィンドウで、配置の最も長いストリング端に合わせてストリング ケーブル長を入力してください",
   "string düzeni": "ストリング構成",
   "yerleşim ayarları": "配置設定",
   "evirici / toplama noktası": "パワーコンディショナ／集約点",

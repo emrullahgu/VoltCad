@@ -22,9 +22,6 @@
     "other": "（保留 {n} 个原有障碍物/通道）"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "图形中的布置有 {have} 块组件，STRING 设计为 {need} 块；年发电量按设计的组件数计算 — 请修正设计或布置",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}组串电缆输入为 {L} m，图形布置中最长的组串端为 {lay} m — 电压降按较短长度计算",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "输入的组串电缆比布置中的短",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "请在 GESDC 窗口中按布置中最长的组串端输入组串电缆长度",
   "string düzeni": "组串配置",
   "yerleşim ayarları": "布置设置",
   "evirici / toplama noktası": "逆变器/汇集点",

@@ -93,6 +93,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Kural eşleşen katmanlardaki model uzayı üst düzey LINE, ARC, LWPOLYLINE ve 2B POLYLINE nesnelerinin uzunluğu alınır (`qprops.js` `entLength`; yay ve şişkin kenarlar dahil). Uzunluk çizim biriminden metreye çevrilir (`calc.js` `unitToMeter`).
   - Varsayılan kurallar: `^E[-_].*(KANAL|TAVA|TRAY)` → "Kablo kanalı / tava", `^E[-_].*(BORU|SPIRAL|CONDUIT|PIPE)` → "Boru". Kalem adı `etiket — katman` olur.
   - Kurallar Türkçe karakterden ve büyük/küçük harften bağımsızdır. Varsayılan kurallar mimari tesisat katmanlarını almasın diye yalnız `E-` önekli katmanlara bakar.
+- **FV yerleşimi** ve **Yıldırımdan korunma**: `registerBoqSection` bölümlerinin METRAJ'daki kalemleri (modül, masa, ray, kelepçe, DC kablo, konnektör; çubuk, iletken, iniş). Bu bölümlerin saydığı bloklar sembol sayımına ayrıca girmez.
 - **Ek kalemler**: elle girilen miktarlar.
 - **Kalem anahtarı**: `kategori|kalem adı`. Eşleme bu anahtarla saklanır. Kalem adı değişirse (ör. kablo tipi değişti) eski eşleme yeni kaleme geçmez; yeni kalem "eşlenmedi" olarak görünür.
 

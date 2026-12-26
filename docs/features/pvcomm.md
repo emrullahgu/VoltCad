@@ -88,3 +88,5 @@ Boş formda ölçülen değerler, sapma, sonuç ve künye alanları boş bırak�
 
 ## Testler
 `tests/pvcomm.test.js` (saf mantık: beklenen Voc(T) STRING ile aynı, hücre sıcaklığı, ışınım düzeltmesi, yalıtım tablosu, sapma > %5 → FV.TEST, topraklama denetimleri, OG UTp, kural paketi, şablonların geçerliliği, her string için bir form satırı, boş / dolu form, XLSX) ve `tests/pvcomm-ext.test.js` (komutlar, GESDC düğmeleri, kalıcılık, ölçüm girişi, PDF / XLSX, RAPORLAR kurulumu).
+
+- Düzen değişince karşılığı kalmayan string ölçümleri formlara girmez; `FV.TEST` bulgusu bunları adlarıyla bildirir.

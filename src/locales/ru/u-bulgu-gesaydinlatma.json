@@ -26,9 +26,6 @@
     "other": " (сохранено {n} прежнего препятствия / прохода)"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "В размещении на чертеже модулей: {have}, в проекте STRING: {need}; годовая выработка считается по числу модулей проекта — исправьте проект или размещение",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}Длина кабеля стринга введена {L} м, самый длинный конец стринга в размещении на чертеже {lay} м — падение напряжения рассчитано по короткой длине",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "Кабель стринга введён короче, чем в размещении",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Введите в окне GESDC длину кабеля стринга по самому длинному концу в размещении",
   "string düzeni": "схема стрингов",
   "yerleşim ayarları": "параметры размещения",
   "evirici / toplama noktası": "точка инвертора / сбора",

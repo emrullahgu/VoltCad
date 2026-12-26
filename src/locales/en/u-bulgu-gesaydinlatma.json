@@ -22,9 +22,6 @@
     "other": " ({n} previous obstacles / paths kept)"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "The layout in the drawing has {have} modules, the STRING design has {need}; the annual yield uses the module count of the design — correct the design or the layout",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}String cable entered as {L} m, the longest string end in the drawn layout is {lay} m — voltage drop was calculated with the short length",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "String cable entered shorter than in the layout",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Enter the string cable length in the GESDC window according to the longest string end in the layout",
   "string düzeni": "string arrangement",
   "yerleşim ayarları": "layout settings",
   "evirici / toplama noktası": "inverter / collection point",

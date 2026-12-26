@@ -270,7 +270,7 @@ const minOf = (a) => (Array.isArray(a) && a.length ? Math.min(...a) : null);
  * @param {{M, settings?, lfSettings?, scSettings?, lookup?, panelRes?: Map}} o
  * @returns {object} A (bkz. docs/features/gridconn.md "Sonuç yapısı")
  */
-export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null, lookup = null, panelRes = null } = {}) {
+export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null, lookup = null, panelRes = null, designs = [] } = {}) {
   const st = normalizeDg(settings);
   const lf = normalizeLfSettings(lfSettings);
   const regs = activeRegs(st);
@@ -304,6 +304,15 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   }
   const on = A.dg.filter((d) => d.on && d.Sr);
   A.totals = { Sr: on.reduce((s, d) => s + d.Sr, 0), Pmax: on.reduce((s, d) => s + (d.Pmax || 0), 0), pv: on.filter((d) => d.kind === 'pv').reduce((s, d) => s + (d.Pmax || 0), 0), storage: on.filter((d) => d.kind === 'storage').reduce((s, d) => s + (d.Pmax || 0), 0) };
+
+  // STRING tasarımlarındaki evirici gücü: evirici değişip ağ modeli eski kalırsa gerilim yükselmesi ve Ik eski güçle bulunur.
+  // Tasarımlar seçenek de olabilir: hiçbir birleşimleri modeldeki toplamı vermiyorsa uyarılır (anma ya da en büyük güç, %1 pay)
+  const pvSr = on.filter((d) => d.kind === 'pv').reduce((s, d) => s + d.Sr, 0), ds = designs.filter((d) => d?.kW?.some((x) => x > 0)).slice(0, 8);
+  if (pvSr > 0 && ds.length) {
+    let sums = [0];
+    for (const d of ds) sums = [...sums, ...sums.flatMap((s) => [...new Set(d.kW.filter((x) => x > 0))].map((x) => s + x))];
+    if (!sums.some((s) => s > 0 && Math.abs(s - pvSr) <= 0.01 * s)) issue('GEN.INPUT', t('Ağ modelindeki FV kaynakları {a} kVA, STRING tasarımlarının evirici gücü {b} kW ({list}): bağlantı hesabı tasarımdaki eviricilerle yapılmadı', { a: nf(pvSr, 1), b: nf(ds.reduce((s, d) => s + (d.kW[0] || 0), 0), 1), list: ds.map((d) => d.name).join(', ') }), on.filter((d) => d.kind === 'pv').map((d) => d.id));
+  }
 
   // ---- yük akışı durumları
   const modeGen = studyMode(M, base, st, { gen: true });

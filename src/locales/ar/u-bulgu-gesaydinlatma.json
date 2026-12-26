@@ -30,9 +30,6 @@
     "other": " (احتُفظ بـ {n} عائق / ممر سابق)"
   },
   "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "يحتوي التخطيط في الرسم على {have} لوح وتصميم STRING على {need}؛ يُحسب الإنتاج السنوي بعدد ألواح التصميم — صحّح التصميم أو التخطيط",
-  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}أُدخل طول كابل السلسلة {L} m، وأطول طرف سلسلة في التخطيط المرسوم {lay} m — حُسب هبوط الجهد بالطول الأقصر",
-  "String kablosu boyu yerleşimdekinden kısa girilmiş": "كابل السلسلة المُدخل أقصر من التخطيط",
-  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "أدخل في نافذة GESDC طول كابل السلسلة وفق أطول طرف سلسلة في التخطيط",
   "string düzeni": "ترتيب السلاسل",
   "yerleşim ayarları": "إعدادات التخطيط",
   "evirici / toplama noktası": "نقطة العاكس / التجميع",

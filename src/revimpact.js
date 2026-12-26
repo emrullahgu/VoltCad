@@ -362,8 +362,8 @@ export function revisionImpact(input = {}, opts = {}) {
     const cs = normalizeCost(input.cost ? JSON.parse(JSON.stringify(input.cost)) : null);
     const qo = { nested: cs.nested, linear: cs.linear, linearRules: cs.linearRules, extra: cs.extra };
     const bothDocs = !!(O.doc && N.doc); // çizim yalnız bir taraftaysa sembol / kanal metrajı da karşılaştırılamaz
-    const qO = costQuantities(listO, bothDocs ? O.doc : null, projO?.source || null, qo);
-    const qN = costQuantities(listN, bothDocs ? N.doc : null, projN?.source || null, qo);
+    const qO = costQuantities(listO, bothDocs ? O.doc : null, projO?.source || null, { ...qo, project: projO || {} });
+    const qN = costQuantities(listN, bothDocs ? N.doc : null, projN?.source || null, { ...qo, project: projN || {} });
     let prices = input.prices instanceof Map ? new Map(input.prices) : new Map();
     if (input.cost) {
       // yalnız eski revizyonda olan kalemler (kablo tipi değişti, devre kalktı) de fiyatlanır; yoksa eski tutar eksik kalırdı
