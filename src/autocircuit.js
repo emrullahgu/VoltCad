@@ -685,7 +685,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
         (st === 'bad' ? out.badRows : out.uncheckedRows).push({ pano: pn.name, no: String(row.no), desc: row.desc || '', virtual: !!row.virtual, issues: list, key, ids: row.virtual ? panelSymbolIds(doc, String(row.no).slice(1)) : circuitObjectIds(key, circuits, idx) });
       }
       // pano düzeyi (kesme kapasitesi, besleme kablosu …); satırlarda zaten söylenen otomatik kesme yinelenmez
-      if (r?.rows?.length) for (const q of panelStatus(pn, r).level) if (q.code !== 'PNL.LOOPUNK') (q.bad ? out.badRows : out.uncheckedRows).push({ pano: pn.name, no: '', desc: '', virtual: false, issues: [{ kind: q.code, ...(q.bad ? {} : { unk: true }), text: q.text }], key: null, ids: [] });
+      if (r?.rows?.length) for (const q of panelStatus(pn, r).level) if (q.code !== 'PNL.LOOPUNK') (q.bad ? out.badRows : out.uncheckedRows).push({ pano: pn.name, no: '', desc: '', virtual: false, issues: [{ kind: q.code, ...(q.bad ? {} : { unk: true }), text: q.text }], key: null, ids: panelSymbolIds(doc, pn.name) });
     }
   }
   // her bölümün denetlediği öğe sayısı: 0 ise o bölüm için "tümü uygun" denmez

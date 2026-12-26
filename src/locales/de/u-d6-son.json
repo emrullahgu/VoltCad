@@ -1,4 +1,1 @@
-{
-  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: RCD-Typ {type} nicht prüfbar, Lastart und Gerätedokumentation überprüfen – mindestens {type2} für {v1}{v2}: {why}",
-  "{name}: ana KAK tipi {type} kontrol edilemedi — alt devre {no} {type2} tipi gerektirebilir, yük türünü ve cihaz belgesini doğrulayın": "{name}: Haupt-RCD Typ {type} nicht prüfbar – nachgeschalteter Stromkreis {no} erfordert möglicherweise Typ {type2}, Lastart und Gerätedokumentation überprüfen"
-}
+{}

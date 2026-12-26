@@ -15,6 +15,9 @@ import { analyze, suggestModes, modeMatrix, modesCsv, switchState, MODE_KINDS, N
 import { keepFocus } from '../ui/keepfocus.js';
 import { t, tn, numLocale, localeNum, tc } from '../i18n.js';
 
+/** Şalterin ağdaki görevi (src/net/model.js switches[].role) */
+const SWITCH_ROLE = { incomer: t('kaynak girişi'), main: t('ana şalter'), feeder: t('besleme çıkışı'), circuit: t('devre şalteri') };
+
 // ---------------- kalıcılık ----------------
 registerNativeHook({
   key: 'net',
@@ -167,7 +170,7 @@ export async function netDialog(view = 'modes') {
         td(h('label', {}, h('input', { type: 'checkbox', checked: c.locked, onchange: (e) => edit((D) => { D.couplings[i].locked = e.target.checked; }) }), ' ' + t('kilitli'))),
         td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.couplings.splice(i, 1); }) }, t('Sil')))));
       const swRows = switchList(M).filter((s) => s.role !== 'coupling' && !(s.role === 'incomer' && M.branches.get(s.branch)?.source !== M.defaultSource)).map((s) => h('tr', {},
-        td(s.label), td(s.role),
+        td(s.label), td(SWITCH_ROLE[s.role] || s.role),
         td(sel(draft.switches[s.id]?.poles ?? '', polesOpts, (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), poles: v ? +v : null }; }))),
         td(sel(draft.switches[s.id]?.normal ?? '', [['', `(${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')})`], ['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), normal: v || null }; })))));
       const busRows = buses.map((b) => {

@@ -4,7 +4,7 @@
 // Hesap çekirdeği: src/tcc/*.js (DOM'suz, tests/tcc*.test.js). Ayrıntı: docs/features/tcc.md
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
-  MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, tripModel, stepsOf, applySetting, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
+  MODELS, SETTING_LABEL, newId, assumedOf, newTccDevice, tripModel, stepsOf, applySetting, normalizeTccDevice, toOpenJson, fromOpenJson, tccFromCatalog, tccFromLegacy, deviceLabel,
 } from '../tcc/devices.js';
 import { snap } from '../tcc/envelope.js';
 import { K_TABLE, INS_KEYS, ikFromPanelResult } from '../tcc/overlays.js';
@@ -17,6 +17,7 @@ import { computeProject, mainSelDevice } from '../panel.js';
 import { rowSelDevice, rowDeviceText } from '../selectivity.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
+import { splitCircuitKey } from '../netgraph.js';
 import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { tData } from '../i18n-data.js';
@@ -226,6 +227,44 @@ export function ikDriftText(st, T = t) {
 }
 const driftDiv = (h, st) => { const w = ikDriftText(st); return w ? h('div', { 'data-ik': 'eski', style: 'color:var(--warn);font-size:12px;margin-top:6px' }, '⚠ ' + w) : ''; };
 
+/** Panodan alınan cihazın kaynağı şimdi ne: {dev, name} | null (pano ya da devre yok, akımı hesaplanamıyor). map: computeProject sonucu */
+function panelDevice(ref, list, map) {
+  const key = String(ref).slice(2);
+  if (ref.startsWith('M:')) {
+    const pn = list.find((p) => p.name === key), res = pn && map.get(key);
+    return res?.main ? { dev: tccFromLegacy(mainSelDevice(pn, res.main)), name: tOut('{name} ana şalter', { name: key }) } : null;
+  }
+  const c = splitCircuitKey(key, new Set(list.map((p) => p.name))), r = c && map.get(c.pano)?.rows?.find((x) => !x.virtual && x.InUsed && String(x.no) === c.devre);
+  return r ? { dev: tccFromLegacy(rowSelDevice(r)), name: `${c.pano} / ${r.no} ${rowDeviceText(r)}` } : null;
+}
+const tripKey = (d) => JSON.stringify([d.parametric, d.device.In, d.parametric.model === 'MCB-60898' ? d.device.curve : '', d.parametric.model === 'FUSE' ? d.device.fuseClass : '', d.device.settings, d.curves]);
+/**
+ * Panodan kopyalanıp burada (ya da sonradan panoda) değiştirilen cihazlar: kopya panoya yazılmaz, fark sessiz kalmaz.
+ * @returns {{dev: object, now: {dev: object, name: string}|null, text: string}[]} T: t ya da tOut
+ */
+export function panelDrift(st, T = t) {
+  const L = (st?.devices || []).filter((d) => d.panelRef), P = getHost()?.project?.(), out = T === tOut;
+  if (!L.length) return [];
+  let map = null;
+  try { map = computeProject(P?.list || [], P?.source || null); } catch { return []; } // pano hesabının kendi hatası ayrıca bildirilir
+  return L.flatMap((dev) => {
+    const now = panelDevice(dev.panelRef, P?.list || [], map);
+    if (!now?.dev) return [{ dev, now: null, text: T(N_('{name}: panodan alınmıştı, panodaki karşılığı şimdi bulunamıyor'), { name: dev.name }) }];
+    if (tripKey(normalizeTccDevice(now.dev)) === tripKey(normalizeTccDevice(dev))) return [];
+    return [{ dev, now, text: T(N_('{name}: panodaki ayardan farklı — burada {tcc}, panoda {pano}. PANO ve BOYUTLANDIR panodaki ayarı kullanır'), { name: dev.name, tcc: deviceLabel(dev, { out }), pano: deviceLabel(now.dev, { out }) }) }];
+  });
+}
+/** Panodaki değeri yeniden alır; kimlik, renk ve kilit korunur, elle verilmiş ad değişmez */
+export function takePanelDevice(st, id) {
+  const q = panelDrift(st).find((x) => x.dev.id === id), i = st.devices.findIndex((d) => d.id === id);
+  if (!q?.now || i < 0) return false;
+  const old = st.devices[i], auto = old.panelRef.startsWith('M:') || old.name.startsWith(q.now.name.slice(0, q.now.name.lastIndexOf(' / ') + 3));
+  st.devices[i] = { ...normalizeTccDevice(q.now.dev), id: old.id, name: auto && old.panelRef.startsWith('C:') ? q.now.name : old.name, color: old.color, locked: old.locked, panelRef: old.panelRef };
+  return true;
+}
+const panelDriftRow = (h, st, q, onChange) => h('div', { 'data-pano-fark': q.dev.id, style: `${WARNS};font-size:11.5px;margin-top:3px` }, '⚠ ' + q.text + ' ',
+  q.now && onChange ? small(t('Panodaki değeri al'), () => { if (takePanelDevice(st, q.dev.id)) onChange(true); }, { disabled: q.dev.locked, 'data-pano-al': q.dev.id }) : '');
+
 function panelPicker(st, onChange) {
   const H = getHost(), { h } = H;
   const P = H.project?.();
@@ -247,6 +286,7 @@ function panelPicker(st, onChange) {
     if (!pn || !res?.main) { H.toast(t('Ana şalter akımı hesaplanamadı'), true); return; }
     const d = tccFromLegacy(mainSelDevice(pn, res.main));
     d.name = tOut('{name} ana şalter', { name: pn.name });
+    d.panelRef = `M:${pn.name}`;
     st.devices.push(d); onChange(true);
   };
   const takeRow = () => {
@@ -256,6 +296,7 @@ function panelPicker(st, onChange) {
     const d = tccFromLegacy(rowSelDevice(r));
     d.id = newId(); // satırın kendi TCC kaydı iki kez eklenebilir
     d.name = `${pSel.value} / ${r.no} ${rowDeviceText(r)}`;
+    d.panelRef = `C:${pSel.value}/${r.no}`;
     st.devices.push(d); onChange(true);
   };
   return h('div', { style: 'margin-top:4px' },
@@ -268,11 +309,12 @@ function badge(status) { const [tt, s] = STATUS[status] || STATUS.unchecked; ret
 
 function resultsView(st, R, onChange) {
   const H = getHost(), { h } = H;
-  const out = [driftDiv(h, st)];
+  const fark = panelDrift(st), farkli = new Set(fark.map((q) => q.dev.id));
+  const out = [driftDiv(h, st), ...fark.map((q) => panelDriftRow(h, st, q, onChange))];
   if (R.pairs.length) {
     const rows = R.pairs.map((p) => h('tr', { 'data-pair': `${p.up.id}>${p.down.id}` },
       h('td', { style: 'white-space:normal;font-weight:600' }, `${p.up.name} → ${p.down.name}${p.auto ? '' : t(' (seçilmiş)')}`),
-      h('td', { style: LEVEL_STYLE[p.res.level] }, h('b', {}, levelText(p.res.level).toUpperCase())),
+      h('td', { style: LEVEL_STYLE[p.res.level] }, h('b', {}, levelText(p.res.level).toUpperCase()), farkli.has(p.up.id) || farkli.has(p.down.id) ? h('div', { 'data-fark': 'pano', style: `${WARNS};font-size:10.5px;white-space:normal` }, t('panodaki ayardan farklı')) : null),
       h('td', { class: 'n' }, fA(p.res.Is)),
       h('td', { style: 'white-space:normal;font-size:11.5px' }, p.text, ...[...p.res.notes, ...p.res.warnings].map((n) => h('div', { class: 'muted', style: 'font-size:10.5px' }, n)),
         p.res.ground ? h('div', { style: 'font-size:10.5px' }, `G: ${levelText(p.res.ground.level)}${p.res.ground.Is ? `, Is ${fA(p.res.ground.Is)}` : ''}`) : null),
@@ -435,7 +477,7 @@ export async function exportPdf(st = tccState()) {
   const H = getHost();
   try {
     const R = runStudy(st, { suggest: false });
-    const notes = [...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${statusOut(it.status)} — ${it.text}`)), tOut('Kabuller: {text}', { text: tOut(NOTE) })];
+    const notes = [...panelDrift(st, tOut).map((q) => q.text), ...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${statusOut(it.status)} — ${it.text}`)), tOut('Kabuller: {text}', { text: tOut(NOTE) })];
     const bytes = await tccPdf(R.chart, { title: st.title || tOut('Zaman–akım (TCC) çalışması'), table: pairTable(R), notes });
     return H.saveBlob(`TCC_${clean(st.title)}.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   } catch (err) { H.toast(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
@@ -533,7 +575,7 @@ function renderCalc() {
     svgBox.innerHTML = tccChartSvg(R.chart, { w: W, h: HH, dark: isDark() });
     const el = svgBox.firstElementChild;
     if (el) { el.removeAttribute('height'); el.setAttribute('width', '100%'); el.style.height = 'auto'; }
-    body.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('{n} cihaz, {overlays} kaplama, Ik maks {Ikmax}, Ik min {Ikmin}', { n: st.devices.length, overlays: st.overlays.length, Ikmax: fA(R.Ikmax), Ikmin: fA(R.Ikmin) })), driftDiv(h, st), svgBox,
+    body.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('{n} cihaz, {overlays} kaplama, Ik maks {Ikmax}, Ik min {Ikmin}', { n: st.devices.length, overlays: st.overlays.length, Ikmax: fA(R.Ikmax), Ikmin: fA(R.Ikmin) })), driftDiv(h, st), ...panelDrift(st).map((q) => panelDriftRow(h, st, q, null)), svgBox,
       ...R.pairs.map((p) => h('div', { style: 'font-size:12px' }, h('b', { style: LEVEL_STYLE[p.res.level] }, `${p.up.name} → ${p.down.name}: `), p.text)));
   } else body.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('Çalışma yok — TCC penceresinde cihaz ekleyin.')));
   box.append(h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
@@ -557,6 +599,7 @@ registerReportSection((D, ctx = {}) => {
   D.kv([[tOut('Ik maks / Ik min'), `${fA(R.Ikmax, true)} / ${fA(R.Ikmin, true)}${st.Ik.from === 'pano' ? tOut(' (pano {panel})', { panel: st.Ik.panel }) : ''}`], [tOut('Ölçüt'), tOut('t_en geç(alt) + Δt < t_en erken(üst); < 80 ms çakışmada üretici tablosu esas')]], 8.5, 34);
   const eski = ikDriftText(st, tOut);
   if (eski) { D.para(eski, 8, { color: WARNC }); ctx.issues?.push(`TCC: ${eski}`); }
+  for (const q of panelDrift(st, tOut)) { D.para(q.text, 8, { color: WARNC }); ctx.issues?.push(`TCC: ${q.text}`); }
   D.table([{ t: tOut('Cihaz'), w: 26 }, { t: tOut('Model / ayarlar'), w: 50 }, { t: tOut('Veri kaynağı'), w: 24 }], st.devices.map((d) => [d.name + (d.locked ? tOut(' (kilitli)') : ''), deviceLabel(d, { out: true }), `${d.source.type}${d.source.ref ? ': ' + d.source.ref : ''}`]), { pt: 7.2 });
   drawChartPdf(D, { ...R.chart, legend: R.chart.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, tOut('(kilitli)')) })) }, { h: 100 });
   if (R.pairs.length) {

@@ -56,18 +56,18 @@ const fmtOut = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '�
 // ---------------- Sınıflandırma ----------------
 // Katlanmış metinde (foldDesc) aranır; öbür dillerin sözcükleri loadwords.js'te
 const RX = [
-  ['yedek', /\b(yedek|rezerv|spare)\b|^yedek/],
+  ['yedek', /\b(yedek(?! parca)|rezerv|spare(?! parts?\b))\b|^yedek(?! parca)/],
   ['asansor', /asansor|yuruyen merdiven|(?<!fork)lift\b/],
   ['mutfak', /mutfak|firin|ocak|bulasik|davlumbaz|kuzine|set ustu|mikrodalga/],
   ['hvac', /klima|split|\bvrf\b|\bvrv\b|chiller|fan ?coil|fancoil|iklimlendir|havalandirma|\bhvac\b|isi pompasi|klima santrali|\bkst\b/],
-  ['isitma', /isitici|isitma|kombi|termosifon|sofben|boyler|rezistans|radyator|kazan(i|\b)|elektrikli isit/],
+  ['isitma', /isitici|isitma|kombi(?!n)|termosifon|sofben|boyler|rezistans|radyator|kazan(i|\b)|elektrikli isit/],
   ['konut', /\bdaire\b|konut|mesken/],
 ];
 /** Priz devresinde cihaz adı sayılan sözcükler (yer adları — mutfak, asansör, kazan dairesi, daire — sayılmaz) */
 const RX_EQUIP = [
   ['mutfak', /firin|ocak|bulasik|davlumbaz|kuzine|set ustu|mikrodalga/],
   ['hvac', RX[3][1]],
-  ['isitma', /isitici|kombi|termosifon|sofben|boyler|rezistans|radyator|elektrikli isit/],
+  ['isitma', /isitici|kombi(?!n)|termosifon|sofben|boyler|rezistans|radyator|elektrikli isit/],
 ];
 /**
  * Devre satırının yük sınıfı. Öncelik: tali besleme → satırdaki loadClass → pano sınıfı (opts.panelClass) →

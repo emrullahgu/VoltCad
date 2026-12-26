@@ -1,4 +1,1 @@
-{
-  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: RCD type {type} could not be checked, verify the load type and the device documentation — at least {type2} for {v1}{v2}: {why}",
-  "{name}: ana KAK tipi {type} kontrol edilemedi — alt devre {no} {type2} tipi gerektirebilir, yük türünü ve cihaz belgesini doğrulayın": "{name}: main RCD type {type} could not be checked — downstream circuit {no} may require type {type2}, verify the load type and the device documentation"
-}
+{}

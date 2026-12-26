@@ -91,6 +91,7 @@ export function normalizeTccDevice(raw) {
     name: String(r.name ?? dev.catalogId ?? model),
     color: Number.isInteger(r.color) ? r.color : null,
     locked: !!r.locked,
+    ...(typeof r.panelRef === 'string' && r.panelRef ? { panelRef: r.panelRef } : {}), // panodan kopyalandı: 'M:pano' | 'C:pano/devre' (src/ext/tccview.js panelDrift)
     device: {
       catalogId: dev.catalogId ?? null, type: dev.type || MODELS[model].type, In: num(dev.In, 0),
       curve: String(dev.curve || 'C').toUpperCase(), fuseClass: dev.fuseClass === 'aM' ? 'aM' : 'gG', settings: set,

@@ -20,7 +20,7 @@ export const LED_RX = /(?:(?<!\p{L})|(?<=rgbw?|\dw|\dm))led(?!g|er)/u;
 const SOCKET = rx(
   `receptacle|power ?points?${E}|plugs?(?!\\p{L}|-in)|(?<!(?<!\\p{L})(?:air|water|gas|steam|oil|duct|drain|exhaust) )outlets?(?!\\p{L}| (?:store|mall|cent|shop|avm|mag|valve|damper|temp(?:erature)?s?${E}))`
   + `|prises?(?!\\p{L}| de terre| d.(?:air(?! (?:cond|clim))|eau)${E})|tomas?(?!\\p{L}| de (?:tierra|agua|aire(?! acond)))|tomacorr|tomadas?${E}|enchufe|pres[ae](?!\\p{L}| d.(?:aria(?! cond)|acqua))|gniazd|gniezdz|schuko|(?:ال)?(?:افياش|فيش(?!\\p{L}))`,
-  'priz|socket|steckdose|розет|مقبس|مقابس|ماخذ|بريز[ةا]|برايز|插座|コンセント|콘센트');
+  'priz(?!ma|ren)|socket|steckdose|розет|مقبس|مقابس|ماخذ|بريز[ةا]|برايز|插座|コンセント|콘센트');
 const LIGHT = rx(
   `isik|spot(?! ?(?:weld|schwei))|light(?!n|we|er|-?dut| dut)|lamp(?!rec|oon)|lumina[ir]|lumiere|lumineu|lustres?${E}|baes${E}|fluoresc|floresc|chandelier|bulbs?${E}`
   + `|licht(?!bog|schr|ung|ruf|kuppel)|strahler|eclairag|plafon(?:nier|ier)|appliques?${E}|projecteur|illumina[tz]|ilumina[cr]|alumbrad|apliques?${E}`
@@ -30,8 +30,8 @@ const LIGHT = rx(
   + '|o?swietl|освещ|подсвет|светильник|прожектор|انارة|اضاءة|مصباح|مصابيح|كشاف|ثريا|لمب[ةا]|سبوت'
   + '|照明|[灯燈](?!油)|(?<!フ)ライト(?!ニング)|(?<!ク)ランプ|投光器|スポット|ブラケット|조명|전등|등기구|(?:형광|가로|비상|유도|보안|외|센서|정원|거실|현관|벽)등(?!급|록)|(?<!클)램프|투광|스폿|스포트|(?<!플)라이트(?!닝)');
 const MOTOR = rx(
-  `fan(?!ta|te[zs]|fa|cy)|lifts?${E}|elevator|elevador|escalators?${E}|hoists?${E}|extract?or|extracteur|estrattor|montacarga|(?:electro|moto)(?:bomba|pompe)s?${E}|exaustor|aufzug|bombas?${E}|pompes?${E}|pomp[ey]?${E}|pompow|dzwig|wind[ay]${E}|лифт|팬(?!트|시|티)`,
-  '(?<!pro|loco)motor|jetfan|pompa|kompress?or|asansor|vantilator|aspirator|pump(?!kin|ern)|compress?(?:or|eur)|ventila(?:tor|teur|dor)|wentylator'
+  `fan(?!ta|te[zs]|fa|cy|us|ila)|lifts?${E}|elevator|elevador|escalators?${E}|hoists?${E}|extract?or|extracteur|estrattor|montacarga|(?:electro|moto)(?:bomba|pompe)s?${E}|exaustor|aufzug|bombas?${E}|pompes?${E}|pomp[ey]?${E}|pompow|dzwig|wind[ay]${E}|лифт|팬(?!트|시|티)`,
+  '(?<!pro|loco)motor(?!in(?!\\p{L})|cu)|jetfan|pompa|kompress?or|asansor|vantilator|aspirator|pump(?!kin|ern)|compress?(?:or|eur)|ventila(?:tor|teur|dor)|wentylator'
   + '|lufter(?!\\p{L})|geblase|verdichter|aufzug|moteur|surpresseur|ascenseur|ascensor|monte-charge|montacarichi|silnik|sprezark'
   + '|двигател|мотор|насос|вентилятор|компрессор|محرك|مضخ|مروحة|مراوح|ضاغط|شفاط|مصعد|مصاعد|电动机|(?<!发)电机|马达|泵|风机|风扇|压缩机|电梯'
   + '|電動機|モータ|ポンプ|ファン(?!シ|タ|デ)|圧縮機|コンプレッサ|エレベータ|昇降機|送風機|換気扇|전동기|모터|펌프|(?:배기|급기|환기|냉각|송풍)팬|압축기|컴프레서|엘리베이터|승강기|송풍기|환풍기');

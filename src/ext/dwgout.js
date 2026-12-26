@@ -8,6 +8,7 @@ import { writeDxf2004 } from '../dxf2004.js';
 import { checkText } from '../dwg/selfcheck.js';
 import { DWG_DXF_OPTS } from '../dwg/pipeline.js';
 import { trDwgMsg } from '../dwg/r2000.js';
+import { projectLoss, projectLossText, saveVcadLater, VCAD_ADVICE } from '../ui/projectloss.js';
 import { t } from '../i18n.js';
 
 // İşçiden gelen (N_ / dwgMsg ile işaretli) DWG iletileri ana iş parçacığında arayüz diline çevrilir
@@ -62,13 +63,17 @@ async function dwgOut() {
   const { h } = H;
   if (!H.doc?.items?.size) { H.toast(t('Kaydedilecek çizim yok'), true); return; }
   const openDlg = abortable(H.openDlg); // yerini başka pencereye bırakan soru sekmeleri kilitlemesin
+  const lostData = projectLoss(H.modelDoc || H.doc);
   const go = await openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('DWG olarak kaydet (deneysel, R2000)')), noticeBox(h),
       h('p', { class: 'muted' }, t('Çizim önce DXF 2004 olarak üretilir, ardından R2000 DWG\'ye çevrilip doğrulanır. Sonuç raporunu gördükten sonra kaydetmeye karar verebilirsiniz.')),
+      ...(lostData.length ? [h('p', { 'data-loss': 'proje' }, h('b', {}, projectLossText(lostData)), ' ', VCAD_ADVICE())] : []),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
+        lostData.length ? h('button', { class: 'btn', type: 'button', onclick: () => { resolve('vcad'); close(); } }, t('{fmt} olarak kaydet', { fmt: '.vcad' })) : null,
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(true); close(); } }, t('Dönüştür ve denetle'))));
   });
+  if (go === 'vcad') { saveVcadLater(H); return; }
   if (!go) return;
   let res;
   try {

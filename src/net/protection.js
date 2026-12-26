@@ -152,17 +152,19 @@ export const LOAD_TYPES = {
   ev: t('Elektrikli araç şarjı'), pv: t('FV evirici'), ups: t('KGK / evirici çıkışı'),
 };
 // Elektrikli araç şarjını açıkça söyleyen açıklama; "şarj" tek başına telefon, akü, forklift şarjı da olabilir (yalnız tahmin)
-const EV_SURE = (d) => /elektrikli arac|wallbox|(?<!\p{L})(?:arac|otomobil|oto)(?!\p{L}*mat).*sarj|sarj.*(?<!\p{L})(?:arac|istasyon)/u.test(d) || (/(?<![\p{L}\p{N}])ev(?![\p{L}\p{N}])/u.test(d) && /sarj|charg/.test(d) && !NOT_EV.test(d)) || loadTypeText('ev', d);
+const EV_SURE = (d) => /elektrikli arac|wallbox|(?<!\p{L})(?:arac|otomobil|oto)(?!\p{L}*mat).*(?<!\p{L})sarj|(?<!\p{L})sarj.*(?<!\p{L})(?:arac|istasyon)/u.test(d) || (/(?<![\p{L}\p{N}])ev(?![\p{L}\p{N}])/u.test(d) && /(?<!\p{L})sarj|charg/u.test(d) && !NOT_EV.test(d)) || loadTypeText('ev', d);
 const NOT_EV = /(?<!\p{L})(?:usb|telefon|tablet|laptop|notebook|supurge|matkap|aku|batarya|sarjli)/u;
-const NOT_PV = /guneslik|gunesli(?!\p{L})|gunes kir|solaryum|solarium|kol+ektor|termal|isit|boyler|perde|tente/u;
+const NOT_PV = /guneslik|gunesli(?!\p{L})|gunes kir|solaryum|solarium|kol+ektor|termal|isit|boyler|perde|tente|guneslen|gunes (?:apart|site|sok|cad|mah|otel|okul)/u;
 /** Açıklama frekans çeviriciyi adıyla söylüyor ("inverter klima", "sürücü", "hız kontrollü" tahmindir) */
-const VFD_SURE = (d) => /frekans|vfd|hiz kontrol (?:cihaz|unite|surucu)/.test(d) || (loadTypeText('vfd', d) && /fre[qk]u?en|frecuen|czestotliw|частот|变频|周波数|주파수|تردد|umrichter|(?<!\p{L})[av]sd(?!\p{L})|falownik/u.test(d));
+const VFD_SURE = (d) => /frekans(?!metre| olcer)(?<!radyo frekans)|vfd|hiz kontrol (?:cihaz|unite|surucu)/.test(d) || (loadTypeText('vfd', d) && /fre[qk]u?en|frecuen|czestotliw|частот|变频|周波数|주파수|تردد|umrichter|(?<!\p{L})[av]sd(?!\p{L})|falownik/u.test(d));
 /** Yük türü kesin mi: alanla (loadType, kalkış yöntemi VFD) ya da açık adla verilmiş. Değilse tür açıklamadan tahmindir, kesin uygunsuzluğa dayanak olmaz */
 export function loadTypeSure(row) {
   if ((row?.loadType && LOAD_TYPES[row.loadType]) || row?.start === 'VFD') return true;
   const d = foldDesc(row?.desc), lt = loadTypeOf(row);
   return lt === 'vfd' ? VFD_SURE(d) : lt === 'ev' ? EV_SURE(d) : true;
 }
+/** PANO ve VERITABLO'daki devre alanı; denetim iletisi bu adı yazar. row.rcd6dc: araç şarjında 6 mA DC algılama (RDC-DD) kullanıcı beyanı */
+export const LOAD_TYPE_LABEL = t('Yük türü');
 /** Yük türü: row.loadType (açık) > kalkış yöntemi VFD > açıklamadan kestirim > devre türü */
 export function loadTypeOf(row) {
   if (row?.loadType && LOAD_TYPES[row.loadType]) return row.loadType;
@@ -173,11 +175,11 @@ export function loadTypeOf(row) {
   const ledDrv = isLightText(d);
   const pvWord = /\b[fp]v\b/.test(d) || (/gunes|solar/.test(d) && !NOT_PV.test(d));
   if (pvWord && /inverter|invertor|evirici/.test(d)) return 'pv'; // "PV inverter" frekans çevirici değildir
-  if (/frekans|inverter|invertor|vfd|hiz kontrol/.test(d) || (/surucu/.test(d) && !ledDrv) || (other('vfd') && !ledDrv)) return 'vfd';
+  if (/frekans(?!metre| olcer)(?<!radyo frekans)|inverter|invertor|vfd|hiz kontrol/.test(d) || (/surucu(?!(?:ler)? (?:kurs|oda|dinlen|bekle|koltuk|kabin|belge))/.test(d) && !ledDrv) || (other('vfd') && !ledDrv)) return 'vfd';
   // Fransızca/İspanyolca "variateur/variador" ışık kısıcısı da olabilir: o da aydınlatma bağlamında sayılmaz
   // "ev" Türkçede konut demektir: elektrikli araç kısaltması yalnız büyük harfle yazılmış ayrı sözcük "EV" olarak tanınır
   // (tümü büyük harfli açıklamada "EV PRİZ" konut anlamında olabileceğinden tanınmaz)
-  if (EV_SURE(d) || (/sarj/.test(d) && !NOT_EV.test(d)) || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';
+  if (EV_SURE(d) || (/(?<!\p{L})sarj(?!or)/u.test(d) && !NOT_EV.test(d)) || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';
   if (pvWord || other('pv')) return 'pv';
   if (/\bkgk\b|\bups\b/.test(d) || other('ups')) return 'ups';
   if (row?.kind === 'aydinlatma' || row?.kind === 'priz' || /bilgisayar|server|sunucu/.test(d) || LED_RX.test(d) || other('electronic')) return 'electronic';
@@ -193,6 +195,7 @@ export function requiredRcdType(row) {
   if (lt === 'vfd') return three
     ? { type: 'B', alt: null, why: t('3 fazlı frekans çevirici düzgün DC kaçak akımı üretebilir'), clause: PROT_CLAUSE.rcdType, loadType: lt }
     : { type: 'F', alt: null, why: t('tek fazlı frekans çevirici karma frekanslı kaçak akım üretir'), clause: PROT_CLAUSE.rcdType, loadType: lt };
+  if (lt === 'ev' && row?.rcd6dc) return { type: 'A', alt: null, why: t('cihazda 6 mA DC algılama var (RDC-DD)'), clause: PROT_CLAUSE.ev, loadType: lt };
   if (lt === 'ev') return { type: 'B', alt: t('A + 6 mA DC algılama (RDC-DD)'), why: t('elektrikli araç şarj noktası DC kaçak akımı üretebilir'), clause: PROT_CLAUSE.ev, loadType: lt };
   if (lt === 'pv') return { type: 'B', alt: t('A (evirici DC kaçak üretmediğini beyan ediyorsa)'), why: t('galvanik ayrımsız FV evirici DC kaçak akımı üretebilir'), clause: PROT_CLAUSE.pv, loadType: lt };
   if (lt === 'ups') return { type: 'A', alt: null, why: t('evirici çıkışı (üretici beyanına bakın)'), clause: PROT_CLAUSE.rcdType, loadType: lt };
@@ -301,7 +304,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
       if (r) {
         if (S.sys === 'TN-C') add('PROT.TNC_RCD', 'error', t('{name}/{no}: TN-C bölümünde KAK kullanılamaz', { name: pn.name, no: c.no }), PROT_CLAUSE.tnRcd, refs, t('PEN\'i ayırın (TN-C-S) ya da KAK\'ı kaldırın'));
         if (RCD_RANK[r.type] < RCD_RANK[need.type]) add('PROT.RCDTYPE', 'error', t('{name}/{no}: KAK tipi {type} yetersiz — {v1} için en az {type2}{v2}: {why}', { name: pn.name, no: c.no, type: r.type, v1: lowerFirst(LOAD_TYPES[need.loadType]), type2: need.type, v2: need.alt ? t(' (ya da {alt})', { alt: need.alt }) : '', why: need.why }), need.clause, refs, t('KAK tipini {type} yapın', { type: need.type }));
-        else if (RCD_RANK[r.type] < RCD_RANK[may.type]) add('PROT.RCDTYPE', 'unchecked', t('{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}', { name: pn.name, no: c.no, type: r.type, v1: lowerFirst(LOAD_TYPES[may.loadType]), type2: may.type, v2: may.alt ? t(' (ya da {alt})', { alt: may.alt }) : '', why: may.why }), may.clause, refs);
+        else if (RCD_RANK[r.type] < RCD_RANK[may.type]) add('PROT.RCDTYPE', 'unchecked', t('{name}/{no}: KAK tipi {type} kontrol edilemedi, pano penceresindeki "{field}" alanından türü seçin ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}', { field: LOAD_TYPE_LABEL, name: pn.name, no: c.no, type: r.type, v1: lowerFirst(LOAD_TYPES[may.loadType]), type2: may.type, v2: may.alt ? t(' (ya da {alt})', { alt: may.alt }) : '', why: may.why }), may.clause, refs);
         else if (r.type === 'AC') add('PROT.RCDAC', 'warning', t('{name}/{no}: AC tipi KAK yalnız sinüs biçimli kaçak akımı algılar; elektronik yükte A tipi önerilir', { name: pn.name, no: c.no }), PROT_CLAUSE.rcdType, refs, t('A tipi KAK seçin'));
         if (mr) {
           const sel = rcdSelectivity(mr, r);
@@ -325,7 +328,7 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
     if (low(maxSure)) {
       add('PROT.RCDUPTYPE', 'error', t('{name}: ana KAK tipi {type}, alt devre {no} {type2} tipi gerektiriyor — DC kaçak akımı üst KAK\'ı körleştirebilir', { name: pn.name, type: mr.type, no: maxSure.no, type2: maxSure.type }), PROT_CLAUSE.rcdType, { panel: pn.name }, t('Ana KAK tipini en az {type} yapın ya da o devreyi ana KAK\'ın önünden besleyin', { type: maxSure.type }), 'main');
     } else if (low(maxNeed)) {
-      add('PROT.RCDUPTYPE', 'unchecked', t('{name}: ana KAK tipi {type} kontrol edilemedi — alt devre {no} {type2} tipi gerektirebilir, yük türünü ve cihaz belgesini doğrulayın', { name: pn.name, type: mr.type, no: maxNeed.no, type2: maxNeed.type }), PROT_CLAUSE.rcdType, { panel: pn.name }, null, 'main');
+      add('PROT.RCDUPTYPE', 'unchecked', t('{name}: ana KAK tipi {type} kontrol edilemedi — alt devre {no} {type2} tipi gerektirebilir, o devrenin "{field}" alanından türü seçin ve cihaz belgesini doğrulayın', { field: LOAD_TYPE_LABEL, name: pn.name, type: mr.type, no: maxNeed.no, type2: maxNeed.type }), PROT_CLAUSE.rcdType, { panel: pn.name }, null, 'main');
     }
   }
   return out;

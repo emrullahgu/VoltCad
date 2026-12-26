@@ -71,6 +71,35 @@ export function deletePanel(project, pn, net = null) {
   project.list.splice(project.list.indexOf(pn), 1);
 }
 
+/**
+ * Panoyu tek geri alma adımıyla siler: geri al panoyu (devreleri, ayarları) eski yerine, tali panolarını yine ona bağlı olarak getirir; yinele yeniden siler.
+ * Ağ modeli silmede değişmez. Silindikten sonra elle başka panoya bağlanan tali pano geri almada yerinde kalır. project: güncel proje (işlev).
+ * @param {{project: () => object, doc: object|null, pn: object, net?: object, save?: () => void, current?: (pn) => void}} o current: gösterilecek pano
+ */
+export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = () => {}, current = () => {} }) {
+  let back = null;
+  const FIELDS = ['parent', 'supply', 'sys'], pickF = (p) => FIELDS.map((k) => (Object.hasOwn(p, k) ? { v: p[k] } : null));
+  const remove = () => {
+    const P = project(), i = P?.list ? P.list.indexOf(pn) : -1;
+    if (i < 0 || P.list.length < 2) return;
+    const kids = P.list.filter((p) => p !== pn && p.parent === pn.name).map((p) => ({ p, was: pickF(p) }));
+    const data = Object.entries(P.ext || {}).map(([sec, x]) => { const m = x?.panels, v = m && typeof m === 'object' && !Array.isArray(m) ? own(m, pn.name) : undefined; return v === undefined ? null : { sec, v }; }).filter(Boolean);
+    deletePanel(P, pn, net);
+    back = { i, data, kids: kids.map((k) => ({ ...k, now: pickF(k.p) })) };
+    current(P.list[0]); save();
+  };
+  const restore = () => {
+    const P = project();
+    if (!back || !P?.list || P.list.includes(pn)) return;
+    P.list.splice(Math.min(back.i, P.list.length), 0, pn);
+    for (const { sec, v } of back.data) { const x = (P.ext ||= {})[sec] ||= {}, m = x.panels ||= {}; if (own(m, pn.name) === undefined) put(m, pn.name, v); }
+    for (const { p, was, now } of back.kids) FIELDS.forEach((k, j) => { if ((Object.hasOwn(p, k) ? p[k] : undefined) !== now[j]?.v) return; if (was[j]) p[k] = was[j].v; else delete p[k]; });
+    back = null; current(pn); save();
+  };
+  remove();
+  doc?.commit(t('Pano silindi: {name}', { name: pn.name }), [], { undo: restore, redo: remove });
+}
+
 /** Yalnız pano / bara adı tutan alanlar (değer adın kendisidir) */
 const EXT_FIELDS = new Set(['bus', 'pcc', 'panel', 'pano', 'panels']);
 const NET_FIELDS = new Set(['bus', 'a', 'b']);

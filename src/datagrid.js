@@ -16,6 +16,7 @@ import { validateRecord, KINDS as CAT_KINDS, LAYER_LABEL } from './catalog.js';
 import { fieldValue } from './reports.js';
 import { sameValue } from './ui/grid.js';
 import { renumberCircuitData } from './panelkeys.js';
+import { LOAD_TYPES, LOAD_TYPE_LABEL } from './net/protection.js';
 import { t, tc } from './i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -243,6 +244,8 @@ export const CIRCUIT_FIELDS = [
   { key: 'rcd', label: t('KAK'), xh: 'KAK', type: 'bool', width: 45 },
   { key: 'rcdIdn', label: 'IΔn', unit: 'mA', type: 'num', width: 55, nullable: true, validate: pos0 },
   { key: 'rcdType', label: t('KAK tipi'), xh: 'KAK tipi', type: 'enum', width: 60, options: RCD_TYPES, nullable: true },
+  { key: 'loadType', label: LOAD_TYPE_LABEL, xh: 'Yük türü', type: 'enum', width: 120, options: Object.entries(LOAD_TYPES).map(([value, label]) => ({ value, label })), nullable: true, title: t('KAK tipi denetiminde kullanılan yük türü (boş: açıklamadan)') },
+  { key: 'rcd6dc', label: t('6 mA DC algılama'), xh: '6 mA DC algılama', type: 'bool', width: 60, title: t('Araç şarjında: cihazda 6 mA DC algılama var (RDC-DD); A tipi KAK yeterli sayılır. Cihaz belgesiyle doğrulayın') },
   { key: 'catalogId', label: t('Katalog'), xh: 'Katalog', type: 'text', width: 120 },
 ];
 

@@ -248,6 +248,27 @@ test('TEXTSIZE değişince var olan DWG üzerine kayıtta yazılır; ikinci kay�
   await A.ui.saveBackDwg(); assert.equal(during.calls, 1, 'dosyada zaten var');
 });
 
+test('pano verisi DWG\'ye yazılmadan önce adıyla bir kez sorulur; .vcad önerilir, seçilirse DWG yazılmaz', async () => {
+  const had = registry.fileTabs; let pano = true; registry.fileTabs = { hasProject: () => pano };
+  try {
+    let ans = 'DWG olarak kaydet', vcad = 0;
+    const A = await app0(R2018, { choose: () => ans }); A.app.fileOps = { saveVcad: () => { vcad++; } };
+    A.doc.addEntities('x', [LINE(1001)]);
+    assert.equal(await A.ui.saveBackDwg(), true);
+    assert.equal(A.dialogs.length, 1); assert.match(A.dialogs[0].text, /pano cetvelleri, devreler/); assert.deepEqual(A.dialogs[0].primary, ['.vcad olarak kaydet']);
+    assert.equal(A.saves.length, 1);
+    A.doc.addEntities('x', [LINE(1002)]); await A.ui.saveBackDwg();
+    assert.equal(A.dialogs.length, 1, 'aynı oturumda yeniden sorulmaz'); assert.equal(A.saves.length, 2);
+    ans = '.vcad olarak kaydet'; const B = await app0(R2018, { choose: () => ans }); B.app.fileOps = A.app.fileOps; B.doc.addEntities('x', [LINE(1001)]);
+    await B.ui.saveBackDwg(); await new Promise((r) => { setTimeout(r, 5); });
+    assert.equal(B.saves.length, 0); assert.equal(vcad, 1); assert.equal(B.doc.dirty, true);
+    pano = false; ans = null; await B.ui.saveBackDwg(); assert.equal(B.dialogs.length, 1); assert.equal(B.saves.length, 1);
+    // deneysel DWG kopyası: ilk pencerede söylenir
+    pano = true; const { runDwgOut } = await import('../src/ext/dwgout.js'); await runDwgOut();
+    assert.match(B.dialogs[1].text, /pano cetvelleri, devreler/); assert.ok(B.dialogs[1].buttons.includes('.vcad olarak kaydet'));
+  } finally { registry.fileTabs = had; }
+});
+
 test('2: kayıt sürerken yapılan düzenleme "kaydedildi" sayılmaz ve sonraki kayıtta yazılır', async () => {
   const A = await app0(); const [a] = A.doc.addEntities('x', [LINE(1001)]);
   during.fn = () => { A.doc.addEntities('x', [LINE(2002)]); A.doc.modifyIds('x', [a], (e) => { e.endPoint = { x: 7, y: 7, z: 0 }; }); };

@@ -105,6 +105,8 @@ const openQ = async (build) => { await waitDlgFree(); return H().openDlg(build);
 const confirmQ = async (...a) => { await waitDlgFree(); return H().confirm(...a); };
 function queued(fn) { const p = dlgChain.then(async () => { await waitDlgFree(); return fn(); }); dlgChain = p.catch(() => {}); return p; }
 const btn = (label, onclick, cls = 'btn') => H().h('button', { class: cls, type: 'button', onclick }, label);
+/** Güvenlik sorularında güvenli düğme: klavye odağı onda açılır (Enter izin vermez) */
+const safeBtn = (label, onclick) => H().h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick }, label);
 
 // ---------------------------------------------------------------- çalışma zamanı
 /** Form'a öğe ekler (null / false atlanır — Element.append bunları "null" metni olarak eklerdi) */
@@ -724,9 +726,9 @@ export async function lispGuard(name, code) {
       h('p', { class: 'muted' }, t('Bu dosyaya henüz güvenmediniz ya da dosya son onaydan sonra değişti. SHA-256: {v}…', { v: hash.slice(0, 16) })),
       h('p', { class: 'note' }, t('LISP korumalı alanda çalışır (disk / ağ yok) ama çizimi değiştirebilir ve komut tanımlayabilir.')),
       h('div', { class: 'actions' },
-        btn(t('Yükleme'), () => { resolve('no'); close(); }),
+        safeBtn(t('Yükleme'), () => { resolve('no'); close(); }),
         btn(t('Bir kez yükle'), () => { resolve('once'); close(); }),
-        btn(t('Her zaman yükle'), () => { resolve('always'); close(); }, 'btn primary')));
+        btn(t('Her zaman yükle'), () => { resolve('always'); close(); })));
   }));
   if (r === 'always') { trustHash(hash, name, 'autoload'); return true; }
   return r === 'once';
@@ -750,7 +752,7 @@ export async function lispOpenGuard(req) {
         h('div', { class: 'actions' },
           btn(t('Bu oturumda hep izin ver'), () => { resolve('session'); close(); }),
           btn(t('Kaydet'), () => { resolve('once'); close(); }),
-          btn(t('Kaydetme'), () => { resolve('no'); close(); }, 'btn primary')));
+          safeBtn(t('Kaydetme'), () => { resolve('no'); close(); })));
     }));
     if (r === 'session') { saveGate.allowSession(); return true; }
     return r === 'once';
@@ -781,7 +783,7 @@ export async function lispOpenGuard(req) {
         h('div', { class: 'actions' },
           btn(t('Her zaman yükle'), () => { resolve('always'); close(); }),
           btn(t('Bir kez yükle'), () => { resolve('once'); close(); }),
-          btn(t('Yükleme'), () => { resolve('no'); close(); }, 'btn primary')));
+          safeBtn(t('Yükleme'), () => { resolve('no'); close(); })));
     } else {
       const pv = scriptPreview(code);
       add(f, h('h2', {}, t('Betik önizleme — {name}', { name })),
@@ -794,7 +796,7 @@ export async function lispOpenGuard(req) {
         h('div', { class: 'actions' },
           btn(t('Her zaman çalıştır'), () => { resolve('always'); close(); }),
           btn(t('Bir kez çalıştır'), () => { resolve('once'); close(); }),
-          btn(t('İptal'), () => { resolve('no'); close(); }, 'btn primary')));
+          safeBtn(t('İptal'), () => { resolve('no'); close(); })));
     }
   }));
   if (r === 'always') { trustHash(hash, name, kind); return true; }
