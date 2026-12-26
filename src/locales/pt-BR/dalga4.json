@@ -2994,7 +2994,7 @@
   "{zone}: kişi sayısı nz girilmedi, tek bölge olduğundan nz = nt = {nt} alındı": "{zone}: número de pessoas nz não informado, como há uma única região, adotou-se nz = nt = {nt}",
   "{zone}: kişi sayısı nz girilmedi ya da geçersiz (boş bölge için 0 yazın)": "{zone}: número de pessoas nz não informado ou inválido (insira 0 para uma região vazia)",
   "Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez": "O total de pessoas nas regiões ({sum}) é inferior a nt = {nt}: o risco é subestimado, não é possível verificar se é aceitável",
-  ", kontrol edilemeyen: {list}": ", não foi possível verificar: {list}",
+  ", kontrol edilemeyen: {list}": ", não verificáveis: {list}",
   "Girdi eksik ({list}) — denetlenemedi": "Dados ausentes ({list}) — não foi possível verificar",
   "tali pano yükü": "carga do quadro de distribuição secundário",
   "Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — denetlenemedi": "Fator de agrupamento de circuitos enterrados (B.52.18/19) não informado: com kg = 1, Iz é apenas um limite superior — não foi possível verificar",

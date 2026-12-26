@@ -104,16 +104,17 @@ function syncFile(fsx, file) {
 const sameContent = (fsx, a, b) => { try { return fsx.readFileSync(a).equals(fsx.readFileSync(b)); } catch { return false; } };
 
 /**
- * Atomik olmayan son çare: dolu geçici dosyayı hedefin üzerine kopyala. Hedefe hiç yazılamadıysa (başka program tutuyor) yalnız hata verilir. Yarıda kalırsa (disk doldu, bağlantı koptu) eski içerik geri
- * konur; o da olmazsa eski içeriğin kopyası silinmez ve yeri hatada söylenir. Yani hiçbir durumda tek kopya yok olmaz.
+ * Atomik olmayan son çare: dolu geçici dosyayı hedefin üzerine kopyala. Hedefe hiç yazılamadıysa (başka program tutuyor) yalnız
+ * hata verilir. Yarıda kalırsa (disk doldu, bağlantı koptu) eski içerik geri konur ve diske işlenir; ikisinden biri olmazsa eski
+ * içeriğin (hedefe dokunulmadan önce diske işlenmiş) kopyası silinmez ve yeri hatada söylenir. Hiçbir durumda tek kopya yok olmaz.
  */
 function copyOver(fsx, tmp, target, dir, base) {
   const old = tempFor(dir, base);
   let keep = false;
   try {
-    fsx.copyFileSync(target, old); // yer yoksa burada durur: hedefe hiç dokunulmaz
+    fsx.copyFileSync(target, old); syncFile(fsx, old); // yer yoksa ya da işlenemezse burada durur: hedefe hiç dokunulmaz
     try { fsx.copyFileSync(tmp, target); syncFile(fsx, target); } catch (e) {
-      if (!sameContent(fsx, old, target)) try { fsx.copyFileSync(old, target); } catch {
+      try { if (!sameContent(fsx, old, target)) fsx.copyFileSync(old, target); syncFile(fsx, target); } catch {
         const saved = path.join(dir, base.slice(0, base.length - path.extname(base).length) + '_onceki' + path.extname(base));
         keep = true;
         let at = old;
@@ -155,7 +156,7 @@ function safeWrite(fsx, file, data, { backup = true } = {}) {
       if (backup && isDrawing(target)) {
         const want = bakPathFor(target);
         const btmp = tempFor(dir, path.basename(want));
-        try { fsx.copyFileSync(target, btmp); renameRetry(fsx, btmp, want); bak = want; } catch (e) {
+        try { fsx.copyFileSync(target, btmp); syncFile(fsx, btmp); renameRetry(fsx, btmp, want); bak = want; } catch (e) {
           try { if (fsx.existsSync(btmp)) fsx.unlinkSync(btmp); } catch { /* yok */ }
           backupError = (e && e.code) || 'EIO'; // yedek alınamadı: çizim yine atomik yazılır
         }

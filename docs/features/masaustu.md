@@ -23,7 +23,7 @@ Açılamayan dosyalar tek iletide, nedeniyle listelenir. Okuma 0,7 saniyeyi aşa
 | Durum | Ne olur |
 |---|---|
 | Salt okunur dosya | Açılırken söylenir, durum çubuğunda *SALT OKUNUR* görünür; kaydederken başka ad istenir |
-| Başka programın kilitlediği dosya | Kayıt durur, neden söylenir, *Farklı kaydet* önerilir; çizim açık ve kaydedilmemiş kalır. Dosyaya dokunulmamışsa yanına kopya bırakılmaz |
+| Başka programın kilitlediği dosya | Kayıt durur, neden söylenir, *Farklı kaydet* önerilir; çizim açık ve kaydedilmemiş kalır. Dosyaya dokunulmamışsa yanına kopya bırakılmaz. Kayıt yarıda kesilir ve eski içerik geri konup diske işlenemezse sağlam hali `ad_onceki.uzantı` olarak kalır ve söylenir |
 | Disk dolu | Eski dosya olduğu gibi kalır, yarım dosya bırakılmaz |
 | Kopmuş ağ sürücüsü | "Silindi" denmez; ulaşılamadığı bir kez bildirilir, bağlantı gelince izleme sürer |
 

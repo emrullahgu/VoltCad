@@ -34,11 +34,11 @@ test('yerinde kopya: eski içeriğin kopyası, yeni içerik diske işlendikten s
   assert.equal(S.safeWrite(io, f, 'yeni', { backup: false }).atomic, false);
   assert.equal(fs.readFileSync(f, 'utf8'), 'yeni');
   assert.ok(log.includes('fsync a.dxf')); assert.ok(log.indexOf('fsync a.dxf') < log.indexOf('sil'));
-  // diske işlenemedi (disk arızası): eski içerik geri konur ve kayıt başarılı sayılmaz
+  // diske işlenemedi (disk arızası sürüyor): eski içerik geri konur, kayıt başarılı sayılmaz; geri konan da işlenemediğinden işlenmiş kopya kalır
   fs.writeFileSync(f, 'eski');
   const io2 = { ...io, fsyncSync: (h) => { if (path.basename(fds.get(h)) === 'a.dxf') throw err('EIO'); return fs.fsyncSync(h); } };
   assert.throws(() => S.safeWrite(io2, f, 'yeni', { backup: false }), (e) => e.code === 'EIO');
-  assert.equal(fs.readFileSync(f, 'utf8'), 'eski'); assert.deepEqual(fs.readdirSync(dir), ['a.dxf']);
+  assert.equal(fs.readFileSync(f, 'utf8'), 'eski'); assert.deepEqual(fs.readdirSync(dir), ['a.dxf', 'a_onceki.dxf']); assert.equal(fs.readFileSync(path.join(dir, 'a_onceki.dxf'), 'utf8'), 'eski');
 });
 test('çok uzun dosya adı: işletim sisteminin izin verdiği ad kaydedilir ve kilidi yenilenir', () => {
   const dir = tmpDir(), f = path.join(dir, 'p'.repeat(236) + '.dxf'); fs.writeFileSync(f, 'eski'); // 240 karakter
