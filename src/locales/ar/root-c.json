@@ -17,7 +17,7 @@
   "Dosyalar": "الملفات",
   "Sizin seçtiğiniz dosyayı okur / kaydeder (her seferinde sorulur) ve kendi küçük depolama alanını kullanır.": "يقرأ / يحفظ ملفًا تختاره أنت (يُطلب إذنك في كل مرة) ويستخدم مساحة تخزين صغيرة خاصة به.",
   "Panel": "لوحة جانبية",
-  "\"Eklentiler\" sekmesinde kendi panelini (düğme, alan, tablo) gösterir.": "يعرض لوحته الخاصة (أزرار، حقول، جداول) في علامة التبويب \"الإضافات\".",
+  "\"Eklentiler\" sekmesinde kendi panelini (düğme, alan, tablo) gösterir.": "يعرض لوحته الخاصة (أزرار، حقول، جداول) في علامة التبويب \"المكوّنات الإضافية\".",
   "Komut ekleme": "إضافة أوامر",
   "Manifestte bildirdiği komut adlarını komut satırına ekler.": "يضيف أسماء الأوامر المعلنة في ملف البيان إلى سطر الأوامر.",
   "Geçersiz base64": "base64 غير صالح",

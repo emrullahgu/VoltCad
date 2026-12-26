@@ -53,7 +53,7 @@ Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa ö
   özniteliği, `src/crossref.js`) telin devamıdır: sinyali de potansiyeli de sayfalar arasında birleştirir.
 - **Potansiyel:** sinyaller + cihaz içi aktarım + klemens köprüleri.
   - Aktaran türler: klemens, ana kontak, NO / NC / değişken kontak, butonlar. Bobin, lamba, motor aktarmaz (yüktür).
-    "Kontaklar aktarır" ayarı kapalıysa yalnız klemensler aktarır.
+    "Kontaklar ve butonlar potansiyel aktarır" ayarı kapalıysa yalnız klemensler aktarır.
   - Yıldız / üçgen ve ileri / geri yol vermede kontaklar farklı fazları tek potansiyel yapmaz: kontaklar arasındaki tel
     parçası en yakın fazın potansiyelini alır. Faz ile N / PE / DC arasında yüksüz (yalnız kontaklı) yol, tanımlı iki fazı
     doğrudan bağlayan tek kontak ve telle birleşen fazlar kısa devre bulgusudur.

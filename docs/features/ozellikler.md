@@ -44,7 +44,7 @@ Kapalı, donuk ve kilitli katmandaki nesneler seçilmez (VoltCAD'de kilitli katm
 
 ### MATCHPROP (MA)
 
-Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş alandan iki tıkla pencere. **Ayarlar** penceresi iki grup gösterir; temel özelliklerin yanında kaynağın değeri yazar.
+Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş alandan iki tıkla pencere. **Ayarlar** penceresi (doğrudan: `MATCHPROPAYAR`) iki grup gösterir; temel özelliklerin yanında kaynağın değeri yazar.
 
 - **Temel:** renk, katman, çizgi tipi, çizgi tipi ölçeği, çizgi kalınlığı, saydamlık, kalınlık, çizdirme stili.
 - **Özel:** ölçü, yazı (çok satırlıda arka plan maskesi de), tarama (gradyan dahil), polyline (genel genişlik ve çizgi tipi üretimi; değişken genişlik aktarılmaz), görünüm penceresi, tablo, malzeme, çoklu kılavuz.
@@ -101,11 +101,11 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 
 ## Sınırlamalar
 
-- Parça başlangıç/bitiş genişlikleri gösterilir ama düzenlenmez: çizim ve DXF yazıcısı değişken genişliği işlemez.
+- Parça başlangıç/bitiş genişlikleri burada gösterilir ama düzenlenmez; `PEDIT` ile değiştirilir.
 - Çizdirme stili ve malzeme salt okunurdur. Köprü (hyperlink) alanı yoktur. Geçerli köşe çizimde X ile işaretlenmez.
 - Çoklu kılavuzda yazı, yükseklik ve ok boyu yalnız VoltCAD'de çizilende düzenlenir. Kılavuz, çoklu çizgi, maske ve tolerans alanları salt okunurdur. Tabloda ve dosyadan gelen ACIS katısında (3DSOLID) yalnız genel alanlar görünür.
 - Renk kitabı adı DXF'te korunur (430); kitaptan renk seçilemez. Renk değişince ad silinir.
 - Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
 - Desen adı yerleşik ve kütüphane desenleri arasında değişir; yüklenen .PAT ve gradyan için `HATCHEDIT`.
 - Görünüm penceresinde merkez, genişlik, yükseklik, açık / kapalı, kilit, ölçek ve dönüş düzenlenir. Kırpılmış pencerenin merkezi ve boyutu, kilitli pencerenin ölçeği ve dönüşü değiştirilemez.
-- Saydamlık PDF'e yalnız `PUBLISH` ile geçer; `PLOT` (Ctrl+P) çıktısı nesneleri opak basar.
+- Saydamlık PDF'e **Saydamlığı çizdir** işaretliyken geçer: `PUBLISH` penceresinde başta açık, `PLOT` (Ctrl+P) penceresinde kapalıdır.

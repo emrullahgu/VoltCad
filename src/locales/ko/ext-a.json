@@ -1328,7 +1328,7 @@
   "{insCount} sembole katalog kaydı atandı: {description}": "심벌 {insCount}개에 카탈로그 레코드 지정됨: {description}",
   "Seçimde katalog kimliği taşıyan sembol yok": "선택 항목에 카탈로그 ID가 있는 심벌이 없습니다",
   "{id}: katalogda yok": "{id}: 카탈로그에 없음",
-  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "{v}에 대해 정의된 심벌이 없습니다. 블록을 선택하고 \"선택한 심벌에 지정\"을 사용하십시오",
+  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "{v}에 대해 정의된 심벌이 없습니다. 블록을 선택하고 \"선택한 심벌에 할당\"을 사용하십시오",
   "Pano projesi yok": "분전반 프로젝트 없음",
   "Pano yok: {panel}": "분전반 없음: {panel}",
   "Pano {name} besleme": "분전반 {name} 간선",

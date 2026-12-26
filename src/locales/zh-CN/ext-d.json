@@ -1876,7 +1876,7 @@
   "Sola taşı": "左移",
   "Son açılışta arka plan geometrisi kullanılmadı (GEOMWORKER=0, küçük/yerel dosya ya da arka plan yanıtı yok).": "上次打开时未使用工作线程几何（GEOMWORKER=0、小文件/本地文件或工作线程无响应）。",
   "Son dönemi siler": "删除最后一个计量期",
-  "Son metraj farkı projede saklanır ve XLSX / PDF çıktısına \"Metraj farkı\" olarak eklenir.": "最近一次工程量差异保存在项目中，并作为“工程量差异”添加到 XLSX / PDF 输出中。",
+  "Son metraj farkı projede saklanır ve XLSX / PDF çıktısına \"Metraj farkı\" olarak eklenir.": "最近一次工程量差异保存在项目中，并作为“数量差异”添加到 XLSX / PDF 输出中。",
   "Son öteleme geri alındı": "已撤销上一次偏移",
   "Sonra kWh": "之后 kWh",
   "sonraki nesne": "下一个对象",

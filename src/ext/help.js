@@ -41,7 +41,7 @@ export function openHelp(tab = 'start') {
       start: () => [
         ...(active ? [h('div', { class: 'vc-help-active' }, h('b', {}, t('Etkin komut: {name}', { name: active.names.slice(0, 4).join(', ') })), active.text ? ` — ${active.text}` : '',
           h('p', { class: 'muted' }, H.editor.tool?.prompt ? String(H.editor.tool.prompt) : ''),
-          h('button', { class: 'btn small', type: 'button', onclick: () => { close(); openHelpSearch(active.names[0]); } }, t('Bu komutu yardımda ara')))] : []),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { close(); openHelpSearch(active.names); } }, t('Bu komutu yardımda ara')))] : []),
         table(basics()),
         h('div', { class: 'vc-help-links' },
           h('button', { class: 'btn', type: 'button', onclick: run('helpsearch') }, t('Yardımda ara…')),

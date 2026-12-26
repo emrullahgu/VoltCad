@@ -1991,7 +1991,7 @@
   "Düzeltme": "Correção",
   "Sayı": "Quantidade",
   "Temizlenecek bir şey bulunamadı ✓": "Nada a limpar ✓",
-  "Ne yapılacağını görmek için \"Önizle\"ye basın (çizim değişmez).": "Clique em \"Visualizar\" para ver o que será feito (o desenho não é alterado).",
+  "Ne yapılacağını görmek için \"Önizle\"ye basın (çizim değişmez).": "Clique em \"Visualização\" para ver o que será feito (o desenho não é alterado).",
   "Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.": {
     "one": "Desenho: {name} · {size} objeto. Todas as etapas formam uma única etapa de desfazer; visualize primeiro.",
     "other": "Desenho: {name} · {size} objetos. Todas as etapas formam uma única etapa de desfazer; visualize primeiro."

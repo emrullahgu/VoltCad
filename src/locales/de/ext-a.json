@@ -1328,7 +1328,7 @@
   "{insCount} sembole katalog kaydı atandı: {description}": "Katalogeintrag {insCount} Symbolen zugewiesen: {description}",
   "Seçimde katalog kimliği taşıyan sembol yok": "Keine Symbole mit Katalog-ID in der Auswahl",
   "{id}: katalogda yok": "{id}: nicht im Katalog",
-  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "Für {v} ist kein Symbol definiert; wählen Sie einen Block und verwenden Sie „Ausgewählten Symbolen zuweisen“",
+  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "Für {v} ist kein Symbol definiert; wählen Sie einen Block und verwenden Sie „Den gewählten Symbolen zuordnen“",
   "Pano projesi yok": "Kein Verteilerprojekt",
   "Pano yok: {panel}": "Verteiler nicht vorhanden: {panel}",
   "Pano {name} besleme": "Zuleitung Verteiler {name}",

@@ -1877,7 +1877,7 @@
   "Ön tasarım: sıra adımı sonsuz uzun sıralar ve düz, aynı kotta zemin varsayımıyla 2B profil geometrisinden (kış gündönümü, seçilen saatler) hesaplanır; eğimli arazi, engel gölgesi (3B yakın gölge) ve yıllık gölge kaybı bu hesabın dışındadır. Kenar payı, yangın/bakım geçitleri ve itfaiye erişimi yerel yönetmelik ve idarenin şartına göre proje girdisidir; VoltCAD bir değer dayatmaz. Kablo boyları dik açılı güzergâh tahminidir; kesit ve gerilim düşümü DC kablo hesabında yapılır. Örnek modül ölçüleri kurgusaldır.": "التصميم المبدئي: تُحسب خطوة الصفوف من هندسة مقطع جانبي ثنائي الأبعاد (الانقلاب الشتوي، الساعات المختارة) بافتراض صفوف لا نهائية الطول على أرض مستوية بمنسوب واحد؛ الأرض المنحدرة وتظليل العوائق (التظليل القريب ثلاثي الأبعاد) وفقد التظليل السنوي خارج نطاق هذا الحساب. الارتداد عن الحواف وممرات الحريق/الصيانة ووصول الدفاع المدني مُدخلات مشروع وفق اللوائح المحلية ومتطلبات الجهة المختصة؛ لا يفرض VoltCAD قيمة. أطوال الكابلات تقديرات لمسارات بزوايا قائمة؛ ويُعالج المقطع وهبوط الجهد في حساب كابلات DC. أبعاد الألواح المثالية وهمية.",
   "Önce armatürleri seçip FOTOMETRİ komutunu çalıştırın": "حدِّد وحدات الإنارة أولًا، ثم شغّل الأمر PHOTOMETRY",
   "Önce bir çizim açın": "افتح رسمًا أولًا",
-  "Önce bir çizim açın ya da \"Boş çizim\" oluşturun": "افتح رسمًا أولًا أو أنشئ \"رسمًا فارغًا\"",
+  "Önce bir çizim açın ya da \"Boş çizim\" oluşturun": "افتح رسمًا أولًا أو أنشئ \"رسم فارغ\"",
   "Önce en az bir armatür tipi (fotometri dosyası .ldt / .ies) yükleyin": "حمِّل أولًا نوع وحدة إنارة واحدًا على الأقل (ملف فوتومتري .ldt / .ies)",
   "Önce ölçülecek nesneleri seçin": "حدِّد الكائنات المراد قياسها أولًا",
   "Önce sözleşme keşfini dondurun (HAKEDISKESIF) ya da elle kalem ekleyin": "جمِّد أولًا جدول كميات العقد (HAKEDISKESIF) أو أضف بنودًا يدويًا",

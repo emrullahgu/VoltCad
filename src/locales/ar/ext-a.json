@@ -1328,7 +1328,7 @@
   "{insCount} sembole katalog kaydı atandı: {description}": "تم تعيين سجل الكتالوج لـ {insCount} رمز: {description}",
   "Seçimde katalog kimliği taşıyan sembol yok": "لا توجد رموز بمعرّف كتالوج في التحديد",
   "{id}: katalogda yok": "{id}: غير موجود في الكتالوج",
-  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "لا يوجد رمز معرَّف لـ {v}؛ حدِّد كتلة واستخدم «تعيين للرموز المحددة»",
+  "{v} için tanımlı sembol yok; bir bloğu seçip \"Seçili sembollere ata\" kullanın": "لا يوجد رمز معرَّف لـ {v}؛ حدِّد كتلة واستخدم «تعيين إلى الرموز المحددة»",
   "Pano projesi yok": "لا يوجد مشروع لوحات",
   "Pano yok: {panel}": "لا توجد لوحة: {panel}",
   "Pano {name} besleme": "مغذّي اللوحة {name}",

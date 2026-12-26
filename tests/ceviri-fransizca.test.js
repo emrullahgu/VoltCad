@@ -58,7 +58,7 @@ const forms = (v) => (typeof v === 'string' ? [v] : Object.values(v));
 const fr = Object.entries(cats.fr.merged).flatMap(([k, v]) => forms(v).map((s) => [k, s]));
 
 test('kontrol edilemeyen / yapılamadı: "bakılmadı" değil "yapılamıyor" denir (12 dil)', () => {
-  const cannot = /konnte|prüfbar|could not|no se ha|vérifiable|impossib|verificabil|puderam|possível|można|удалось|невозможн|无法|できな|できません|못한|불가|تعذ|تعذّر/i;
+  const cannot = /konnte|prüfbar|could not|no se ha|vérifiable|impossib|verificabil|verificáve|puderam|possível|można|удалось|невозможн|无法|できな|できません|못한|불가|تعذ|تعذّر/i;
   for (const l of LANGS12) for (const k of ['Kontrol edilemeyen devreler (eksik veri)', ', kontrol edilemeyen: {list}']) assert.match(cats[l].merged[k], cannot, `${l}: ${k}`);
   assert.match(cats.fr.merged[fr.find(([k]) => k.startsWith('{zone}: madde verisi eksik'))[0]], /impossible/);
 });

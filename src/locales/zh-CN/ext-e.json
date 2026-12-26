@@ -569,7 +569,7 @@
   },
   " · fiş ({plug})": " · 插头 ({plug})",
   " · {bridges} köprü": " · {bridges} 个短接片",
-  "Çizimde klemens yok. Semboller → Şema → \"Klemens\" yerleştirin; DT (-X1) ve numara (BN) verin.": "图形中没有端子。请放置 符号 → 原理图 → “端子”；并为其指定 DT (-X1) 和编号 (BN)。",
+  "Çizimde klemens yok. Semboller → Şema → \"Klemens\" yerleştirin; DT (-X1) ve numara (BN) verin.": "图形中没有端子。请放置 符号 → 原理图 → “接线端子”；并为其指定 DT (-X1) 和编号 (BN)。",
   "No": "编号",
   "Sv.": "层",
   "İç": "内",

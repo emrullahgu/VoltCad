@@ -88,11 +88,11 @@ Taban çizgisi aralığı (DBA, DIM `B`, QDIM taban/kademeli). `0` → otomatik:
 | çap / yarıçap | 3 / 4 | AcDbDiametricDimension / AcDbRadialDimension 15, 40 |
 | açısal (iki çizgi, yay, 3 nokta, zincir) | 5 | AcDb3PointAngularDimension 13, 14, 15; 10 yay konumu |
 | koordinat | 6 (+64: X) | AcDbOrdinateDimension 13, 14 |
-| yay boyu | — | VoltCAD'in DAR ölçüsü gibi blok geometrisi olarak patlatılır |
+| yay boyu | 5 (ARC_DIMENSION) | AcDbArcDimension; ayrıntı [dxfcompat](dxfcompat.md) |
 
 ## Kabuller ve sınırlamalar
-- DIMASSOC = 0 (patlatılmış ölçü) 1 gibi davranır. İlişki: [annot](annot.md).
+- DIMASSOC 0 iken yeni ölçü çizgi, ok ve yazı olarak ayrı nesnelerle çizilir. İlişki: [annot](annot.md).
 - DIM'de AutoCAD'deki `aLign` (G), `Distribute` (D) seçenekleri yoktur; DIMSPACE ve DIMBREAK ayrı komutlardır.
 - QDIM'de AutoCAD'deki `Edit` (nokta ekle/çıkar) ve `seTtings` (uç nokta / kesişim önceliği) seçenekleri yoktur; kesişim noktaları ölçü noktası olarak alınmaz (yalnız nesnelerin kendi uç, köşe, merkez ve yerleştirme noktaları).
-- Yay boyu ölçüsü (DAR'daki gibi) DXF'e gerçek ARC_DIMENSION değil, blok geometrisi olarak yazılır.
+- Yay boyu ölçüsü (DAR'daki gibi) DXF'e ARC_DIMENSION olarak yazılır ([dxfcompat](dxfcompat.md)); DWG R2000'de blok geometrisidir.
 - Koordinat ölçüleri (DOR gibi) dünya eksenlerindedir; UCS döndürmesi uygulanmaz.

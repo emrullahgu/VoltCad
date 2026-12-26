@@ -218,7 +218,7 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü (yoksa tümü) kullanılır ve uyarı verilir.
 - "Kâğıt alanı nesnelerini gizle" AutoCAD'deki gibi nesneleri çıktıdan çıkarmaz: 3B gizli çizgi (HIDE) seçeneğidir. VoltCAD gizli çizgi yazdırmadığı için çıktıyı değiştirmez, dosyada saklanır.
 - `monochrome.ctb` ve `grayscale.ctb` yerleşiktir; kendi CTB/STB dosyalarınız için: [plotstyles.md](plotstyles.md).
-- `PLOT` çıktısında saydamlık uygulanmaz (nesneler opak basılır); saydam PDF için `PUBLISH` kullanın.
+- `PLOT` saydamlığı yalnız **Saydamlığı çizdir** işaretliyken uygular (AutoCAD gibi, başta kapalı); `PUBLISH` penceresinde aynı seçenek başta açıktır.
 - Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur). Siyah-beyazda ve sabit renk veren tabloda gradyan yerine düz dolgu basılır.
 - Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
 - Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT`, Ctrl+P, **Dosya → Yazdır / ölçekli PDF…** ve üst çubuktaki **Dışa aktar ▾ → Ölçekli PDF / yazdır…** bu birimi açar.

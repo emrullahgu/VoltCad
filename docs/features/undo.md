@@ -78,4 +78,4 @@ Her geri alma adımı `{label, changes: [{id, before, after}], hooks}` biçimind
 - **IndexedDB'ye taşıma yapılmadı.** Çok büyük adımları diske yazmak geri almayı eşzamansız yapar; `doc.undo()` ve onu çağıran tüm komutlar (U, LISP, KIRP içi geri al…) eşzamanlıdır ve sonucu hemen bekler. Diskten okuma bitmeden Ctrl+Z'ye basılırsa adım uygulanamazdı; "kusursuz" davranışı riske atmamak için bütçe yalnız bellek içidir. Geçmiş oturumlar arasında kalıcı değildir (eskisi gibi).
 - `UNDO` Control **Combine** (yakınlaştırma birleştirme) ve **Layer** (katman işlemlerini birleştirme) karşılıksızdır; görünüm değişiklikleri zaten geri alma geçmişine girmez. **Auto** yalnız kabul edilir.
 - Control ayarı oturumluktur (AutoCAD'de de çizimle kaydedilmez); UNDOMEM ise saklanır.
-- AutoCAD'deki `MREDO` (çok adım yinele) ve geri alma geçmişi listesi yoktur.
+- Birden çok adım `MREDO` ile yinelenir ([komut-denetimi.md](komut-denetimi.md)); geri alma geçmişi listesi yoktur.

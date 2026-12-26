@@ -2651,7 +2651,7 @@
   "TESISATDENETIM atanmamış sembolleri ve cetvelle uyuşmayan devreleri listeler.": "TESISATDENETIM listet nicht zugeordnete Symbole und Stromkreise auf, die von der Verteilertabelle abweichen.",
   "Pano cetveli ve tek hat şeması": "Verteilertabelle und einpoliger Übersichtsschaltplan",
   "PANO yazın, panonun ve devrelerin verisini girin. Uygun olmayan değerler satırında gösterilir.": "Geben Sie PANO ein und erfassen Sie die Daten des Verteilers und der Stromkreise. Unzulässige Werte werden in der jeweiligen Zeile angezeigt.",
-  "\"Tek hat + cetveli çizime yerleştir\" düğmesine basın ve çizimde yerini gösterin.": "Klicken Sie auf \"Einpoligen Übersichtsschaltplan + Verteilertabelle in die Zeichnung einfügen\" und geben Sie die Position in der Zeichnung an.",
+  "\"Tek hat + cetveli çizime yerleştir\" düğmesine basın ve çizimde yerini gösterin.": "Klicken Sie auf \"Übersichtsschaltplan + Stromkreisliste in die Zeichnung einfügen\" und geben Sie die Position in der Zeichnung an.",
   "Gerilim düşümü ve kablo kesiti": "Spannungsfall und Kabelquerschnitt",
   "Kablo güzergâhını (çizgi ya da polyline) seçin ve GERILIMDUSUMU yazın.": "Wählen Sie den Kabelverlauf (Linie oder Polylinie) aus und geben Sie VOLTAGEDROP ein.",
   "\"Seçimden al\" uzunluğu doldurur. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"Aus Auswahl übernehmen\" trägt die Länge ein. Geben Sie Leistung und Spannung ein, um den Spannungsfall und den kleinsten geeigneten Querschnitt anzuzeigen.",

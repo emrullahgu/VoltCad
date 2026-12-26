@@ -467,6 +467,6 @@ export const SCRIPT_CMDS2 = {
   ...many(drawOrder, 'DRAWORDER', 'DR'), UCS: ucs, ...many(purge, 'PURGE', 'PU'), ...many(rename, 'RENAME', 'REN'), ...many(group, 'GROUP', 'G'), UNGROUP: ungroup,
   ...many(dimstyle, 'DIMSTYLE', 'DST'), ATTSYNC: attsync, ATTDEF: attdef,
   ...scriptCmds3((...a) => pick(...a)),
-  FILL: async (eng) => { await eng.str(t('Dolgu kipi [ON/OFF]: '), { def: '' }); }, // dolgular her zaman çizilir
+  FILL: async (eng) => { const v = await eng.str(t('Dolgu kipi [ON/OFF]: '), { def: '' }), on = /^[_.]*(ON|1|AÇ|AC|AÇIK)$/i.test(v); if (on || /^[_.]*(OFF|0|KAPAT|KAPALI)$/i.test(v)) eng.setVar('FILLMODE', on ? 1 : 0); },
   VIEWRES: async (eng) => { await eng.str(t('Hızlı yakınlaştırma [Y/N]: '), { def: 'Y' }); await eng.str(t('Daire yakınlaştırma oranı: '), { def: '' }); }, // görüntü çözünürlüğü kendiliğinden ayarlanır; değer kullanılmaz
 };

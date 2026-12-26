@@ -457,7 +457,7 @@
   "Çizimde bir dikdörtgen seçin veya iki köşe gösterin": "図面で長方形を選択するか、2 つのコーナーを指定してください",
   "Ağı çizime yerleştir (TOPRAKAG)": "メッシュを図面に配置（TOPRAKAG）",
   "TOPRAKAG paftada kullanılamaz — Model sekmesine geçin": "TOPRAKAG はレイアウトでは使用できません — 「モデル」タブに切り替えてください",
-  "Önce bir çizim açın ya da \"Boş çizim\" oluşturun": "先に図面を開くか、「空の図面」を作成してください",
+  "Önce bir çizim açın ya da \"Boş çizim\" oluşturun": "先に図面を開くか、「新規図面」を作成してください",
   "TOPRAKAG — Ağ sınırı dikdörtgenini (kapalı polyline) tıklayın veya ilk köşeyi belirleyin": "TOPRAKAG — メッシュ境界の長方形（閉じたポリライン）をクリックするか、最初のコーナーを指定",
   "TOPRAKAG — Karşı köşe (@en,boy)": "TOPRAKAG — もう一方のコーナー（@幅,長さ）",
   "Geçersiz dikdörtgen (sıfır boyut)": "無効な長方形です（サイズがゼロ）",
