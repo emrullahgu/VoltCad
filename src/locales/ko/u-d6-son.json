@@ -1,4 +1,1 @@
-{
-  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: 누전차단기 {type}형 확인 불가, 부하 종류와 기기 문서를 확인하십시오 — {v1}에는 최소 {type2}형{v2}: {why}",
-  "{name}: ana KAK tipi {type} kontrol edilemedi — alt devre {no} {type2} tipi gerektirebilir, yük türünü ve cihaz belgesini doğrulayın": "{name}: 주 누전차단기 {type}형 확인 불가 — 하위 회로 {no}에 {type2}형이 필요할 수 있습니다. 부하 종류와 기기 문서를 확인하십시오"
-}
+{}

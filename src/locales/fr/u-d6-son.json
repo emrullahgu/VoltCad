@@ -1,4 +1,1 @@
-{
-  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no} : type de DDR {type} non vérifiable, vérifiez le type de charge et la documentation de l’appareil — au moins {type2} pour {v1}{v2} : {why}",
-  "{name}: ana KAK tipi {type} kontrol edilemedi — alt devre {no} {type2} tipi gerektirebilir, yük türünü ve cihaz belgesini doğrulayın": "{name} : DDR général de type {type} non vérifiable — le circuit aval {no} peut nécessiter le type {type2}, vérifiez le type de charge et la documentation de l’appareil"
-}
+{}

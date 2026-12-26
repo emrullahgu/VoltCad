@@ -354,7 +354,7 @@ export function computeProject(list, src = null) {
   const netSc = panelScOf(list, src);
   const zeOf = (pn, depth = 0) => {
     if (zeMemo.has(pn.name)) return zeMemo.get(pn.name);
-    let z = null, derived = false, metal = false, from = pn.Ze !== '' && pn.Ze != null && !isNaN(+pn.Ze) ? 'elle' : null;
+    let z = null, derived = false, metal = false, lack = null, from = pn.Ze !== '' && pn.Ze != null && !isNaN(+pn.Ze) ? 'elle' : null;
     const f0 = pn.feeder || {}, fOk = zInputs(f0, pn.x); // boyu / kesiti eksik beslemede türetilen Ze yalnız alt sınırdır: kullanılmaz
     const typed = from ? posOf(pn.Ze) : null; // 0 ya da eksi döngü empedansı olamaz: denetim yapılmaz, sessizce türetilmez
     if (!from || typed != null) {
@@ -363,7 +363,8 @@ export function computeProject(list, src = null) {
       if (zp != null) metal = !!up.metal;
       const f = pn.feeder || {};
       const bwLoop = feederBuswayZ(f, { loop: true }); // d3b/busbar-fix: bara kanalı beslemesi faz-PE döngüsü
-      if (!fOk) z = null;
+      if (!fOk) { z = null; if (zp != null || up?.lack || (!par && srcLoop)) lack = { pano: pn.name, L: !f0.busway && !(given(f0.L) && +f0.L >= 0), S: !f0.busway && posOf(f0.S) == null }; } // kaynak verisi var, yalnız bu besleme eksik
+      else if (zp == null && up?.lack) lack = up.lack;
       else if (zp != null && bwLoop) { z = zp + zMag(bwLoop); derived = true; from = 'üst pano'; }
       else if (zp != null) {
         z = zp + zMag(cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n, c: hotOf(f) })); derived = true; from = 'üst pano';
@@ -378,7 +379,7 @@ export function computeProject(list, src = null) {
       if (z != null && z - typed > 0.05 * z && sysOf(pn.name).sys !== 'IT') net = z; else metal = false;
       z = typed; derived = false; from = 'elle';
     }
-    const r = { z, net, derived, from, metal, bad: from === 'elle' ? z == null : !!(pn.parent && byName.has(pn.parent) && !(depth >= 50) && zeOf(byName.get(pn.parent), depth + 1).bad) };
+    const r = { z, net, derived, from, metal, lack: z == null ? lack : null, bad: from === 'elle' ? z == null : !!(pn.parent && byName.has(pn.parent) && !(depth >= 50) && zeOf(byName.get(pn.parent), depth + 1).bad) };
     zeMemo.set(pn.name, r);
     return r;
   };
@@ -423,7 +424,7 @@ export function computeProject(list, src = null) {
     }
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
     res.itRoot = earth.sys === 'IT' && (res.rootFeed || sysOf(pn.parent).sys !== 'IT'); // IT bölümünün başladığı pano: yalıtım izleme burada aranır
-    res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
+    res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeLack = ze.lack ?? null; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
     res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / (zAlt ?? ze.net ?? ze.z) : null; res.ik3Auto = !!ik3Auto || !!ikNet; res.Ik3 = +eff.Ik3 || null;
     if (ikNet) { res.IkNet = ikNet; if (nk.mode && !bound) res.ik3Mode = nk.mode; res.ipNet = nk.ipmax > 0 && !bound ? +(nk.ipmax / 1000).toFixed(3) : null; }
     // elle girilen Ik3 zincirde hesaplanandan küçükse Icn, hesaplanan değere de yetmedikçe "uygun" değildir (icnStatus why 'net')

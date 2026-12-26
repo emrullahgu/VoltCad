@@ -23,7 +23,7 @@ import {
 } from '../catalog.js';
 import { readCatalogFile, readXlsx, mapRows, guessMapping, catalogCsv, TARGET_FIELDS } from '../catalog-import.js';
 import { setDeviceCatalog } from '../selectivity.js';
-import { t, tc, numLocale, tOut } from '../i18n.js';
+import { t, tc, numLocale, tOut, fmtNum } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 
 const KEY = 'catalog';
@@ -200,7 +200,19 @@ function selectedInserts(ed) {
   return out;
 }
 function saveProject() { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }
-const changeText = (ch) => ch.filter((c) => !/catalogId$/i.test(c.field)).map((c) => `${c.field} ${c.from === '' || c.from == null ? '—' : c.from} → ${c.to == null ? '—' : c.to}`).join(', ');
+/** Değişen alanların pencerelerdeki adları (src/catalog.js setF / clrF) */
+const FIELD_NAME = {
+  mainKind: t('Ana şalter tipi'), mainCurve: t('Ana şalter eğrisi'), mainIn: t('Ana şalter In (A)'), mainIi: t('Ana şalter Ii (A)'), mainIix: t('Ana şalter Ii (×In)'),
+  In: 'In (A)', curve: tc('açma', 'Eğri'), Icn: 'Icn (kA)', rcd: t('KAK'), rcdIdn: 'IΔn (mA)', rcdType: t('KAK tipi'),
+  S: 'S (mm²)', mat: t('İletken'), cable: t('Kablo'), Spe: 'S_PE (mm²)', Iz: 'Iz′ (A)', Sr: 'Sr (kVA)', uk: 'uk (%)', Pk: 'Pk (kW)', P0: 'P0 (kW)', Ur: 'Ur (V)',
+};
+const fieldVal = (v) => (v === '' || v == null ? '—' : v === true ? t('var') : v === false ? t('yok') : typeof v === 'number' ? fmtNum(v) : String(v));
+/** Uygulanan katalog kaydının bildirimi: yalnız görünen alanlar sayılır (kaydın kimliği alan değildir) */
+export function changeText(ch) {
+  const L = ch.filter((c) => !/catalogId$/i.test(c.field));
+  if (!L.length) return ch.length ? t('Katalog kaydı bağlandı; değerler zaten aynı') : t('Değerler zaten katalogla aynı');
+  return t('Katalogdan {chCount} alan güncellendi: {ch}', { chCount: L.length, ch: L.map((c) => `${FIELD_NAME[c.field] || c.field} ${fieldVal(c.from)} → ${fieldVal(c.to)}`).join(', ') });
+}
 
 // ---------------- akıllı nesne işlemleri ----------------
 /** Seçili kaydı seçili INSERT'lere atar (tek geri alma adımı); kaydı projeye gömer */
@@ -501,7 +513,7 @@ function renderTab(el) {
     const fillCirc = () => { const pn = panels.find((p) => p.name === panelSel.value); circSel.replaceChildren(...(pn?.circuits || []).map((c, i) => h('option', { value: String(i) }, `${c.no} ${c.desc || ''}`))); };
     panelSel.onchange = fillCirc; fillCirc();
     const run = (target) => {
-      try { const ch = applyToProject(rec.id, target); const warn = ch.warnings?.length ? t(' — uyarı: {v}', { v: ch.warnings.map((w) => w.msg).join('; ') }) : ''; H.toast((ch.length ? t('Katalogdan {chCount} alan güncellendi: {ch}', { chCount: ch.length, ch: changeText(ch) }) : t('Değerler zaten katalogla aynı')) + warn, !!warn); } catch (err) { H.toast(err.message, true); }
+      try { const ch = applyToProject(rec.id, target); const warn = ch.warnings?.length ? t(' — uyarı: {v}', { v: ch.warnings.map((w) => w.msg).join('; ') }) : ''; H.toast(changeText(ch) + warn, !!warn); } catch (err) { H.toast(err.message, true); }
     };
     const isDev = CIRCUIT_DEVICE_KINDS.includes(rec.kind) || MAIN_DEVICE_KINDS.includes(rec.kind); // projeye uygulanabilir koruma cihazı
     const nIns = selectedInserts(ed).length;
