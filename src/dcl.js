@@ -112,7 +112,7 @@ export function installDcl(lisp, host) {
     };
     await host.showDialog(c.tree, c, run);
     const st = c.status ?? 0n;
-    cur = null;
+    cur = null; if (Number(st) === 0) lisp.strike?.(); // iptalde yeniden açılan pencere döngüsü durdurulabilir
     return typeof st === 'bigint' ? st : BigInt(Math.round(Number(st)));
   });
 }

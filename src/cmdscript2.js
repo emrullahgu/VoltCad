@@ -52,7 +52,7 @@ function midOf(it) {
  * types: kabul edilen varlık türleri (nokta ile seçimde öteki türler atlanır)
  */
 export async function pick(eng, prompt, { kws = [], types = null } = {}) {
-  const D = eng.doc, byId = (id, at) => { const it = D.items.get(id); return it ? { id, p: at ? [Number(at[0]), Number(at[1])] : midOf(it) } : { miss: true }; };
+  const D = eng.doc, byId = (id, at) => { const it = D.items.get(id); return it ? { id, p: at ? eng.inW([Number(at[0]), Number(at[1])]).slice(0, 2) : midOf(it) } : { miss: true }; };
   const tk = await eng.peek();
   if (tk instanceof Ename) { eng.q.shift(); return byId(tk.id); }
   if (Array.isArray(tk) && tk[0] instanceof Ename) { eng.q.shift(); return byId(tk[0].id, tk[1]); }
@@ -232,30 +232,30 @@ async function dimension(eng) {
     const s = await pick(eng, t('Ölçülecek nesneyi seçin: ')), e = s.id != null && D.items.get(s.id).e;
     if (e?.type === 'LINE') { p1 = [e.startPoint.x, e.startPoint.y]; p2 = [e.endPoint.x, e.endPoint.y]; }
     else if (e?.type === 'ARC') { const q = (a) => [e.center.x + e.radius * Math.cos(a), e.center.y + e.radius * Math.sin(a)]; p1 = q(e.startAngle); p2 = q(e.endAngle); }
-    else if (e?.type === 'CIRCLE') { p1 = [e.center.x - e.radius, e.center.y]; p2 = [e.center.x + e.radius, e.center.y]; }
+    else if (e?.type === 'CIRCLE') { const c0 = Math.cos(eng.ucsA) * e.radius, s0 = Math.sin(eng.ucsA) * e.radius; p1 = [e.center.x - c0, e.center.y - s0]; p2 = [e.center.x + c0, e.center.y + s0]; }
     else if (e?.vertices?.length > 1) { let best = Infinity; const v = e.vertices; for (let k = 0; k + 1 < v.length + (e.flag & 1); k++) { const a = v[k], b = v[(k + 1) % v.length], dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((s.p[0] - a.x) * dx + (s.p[1] - a.y) * dy) / L)), m = Math.hypot(s.p[0] - a.x - dx * u, s.p[1] - a.y - dy * u); if (m < best) { best = m; p1 = [a.x, a.y]; p2 = [b.x, b.y]; } } }
     else throw new LispError(t('bu nesne ölçülendirilemez'));
   } else { p1 = r0.p; p2 = await eng.point(p1, t('İkinci uzatma çizgisi başlangıcı: ')); }
   let text = '', textRot = null, rot = null, c = null;
-  const angle = async (msg) => { const q = await eng.ask(msg, { base: p1, num: true, angle: 'dir' }); return q.p ? ang(p1, q.p) : (q.n || 0) * D2R; };
+  const angle = async (msg) => { const q = await eng.ask(msg, { base: p1, num: true, angle: 'dir' }); return q.p ? ang(p1, q.p) : q.n == null ? eng.ucsA : q.n * D2R; };
   while (!c) {
     const r = await eng.ask(t('Ölçü çizgisi konumu: '), { base: p2, kws: aligned ? ['Mtext', 'Text', 'Angle'] : ['Mtext', 'Text', 'Angle', 'Horizontal', 'Vertical', 'Rotated'] });
     if (r.end) return;
     if (r.p) c = r.p;
     else if (r.kw === 'Mtext' || r.kw === 'Text') { text = await eng.line(t('Ölçü metni <{v}>: ', { v: '<>' })); if (text === '<>') text = ''; }
     else if (r.kw === 'Angle') textRot = await angle(t('Metin açısı: '));
-    else if (r.kw === 'Horizontal') rot = 0; else if (r.kw === 'Vertical') rot = Math.PI / 2; else rot = await angle(t('Ölçü çizgisi açısı: '));
+    else if (r.kw === 'Horizontal') rot = eng.ucsA; else if (r.kw === 'Vertical') rot = eng.ucsA + Math.PI / 2; else rot = await angle(t('Ölçü çizgisi açısı: '));
   }
   // yatay/dikey seçimi: konum iki noktanın kutusunun hangi yanındaysa (AutoCAD; ekrandaki DIMLINEAR ile aynı kural)
-  const out = (k) => c[k] < Math.min(p1[k], p2[k]) || c[k] > Math.max(p1[k], p2[k]);
-  if (rot == null) rot = aligned ? 0 : out(0) !== out(1) ? (out(0) ? Math.PI / 2 : 0) : Math.abs(c[1] - (p1[1] + p2[1]) / 2) >= Math.abs(c[0] - (p1[0] + p2[0]) / 2) ? 0 : Math.PI / 2;
+  const ua = eng.ucsA, a = [0, 0], b = eng.uVec(p1, p2), q = eng.uVec(p1, c), out = (k) => q[k] < Math.min(a[k], b[k]) || q[k] > Math.max(a[k], b[k]);
+  if (rot == null) rot = aligned ? 0 : ua + (out(0) !== out(1) ? (out(0) ? Math.PI / 2 : 0) : Math.abs(q[1] - b[1] / 2) >= Math.abs(q[0] - b[0] / 2) ? 0 : Math.PI / 2);
   const h = eng.host.app?.dimTextHeight || eng.host.app?.textHeight || ed.defaultTextHeight(), P = ed.dimProps?.() || { _dimTxt: h, _dimAsz: h, _prec: D.units === 4 ? 0 : 2, _dsep: ',' };
   eng.add(t('Ölçü'), dimEntities(D, [{ type: 'DIMENSION', _native: true, ...eng.props(), dimensionType: aligned ? 1 : 0, rotationAngle: rot, subDefinitionPoint1: xyz(p1), subDefinitionPoint2: xyz(p2), definitionPoint: xyz(c), text, ...P, ...(textRot != null ? { _txtRot: textRot } : {}) }]));
 }
 async function dimedit(eng) {
   const D = eng.doc, k = eng.opt(await eng.str(t('Ölçü düzenleme [Home/New/Rotate/Oblique] <Home>: '), { def: 'H' })); let fn;
   if (/^N/.test(k)) { const s = await eng.str(t('Ölçü metni <{v}>: ', { v: '<>' }), { def: '<>' }); fn = (e) => { e.text = s === '<>' ? '' : s; }; }
-  else if (/^R/.test(k)) { const a = (await eng.val(t('Metin açısı: '), { def: 0, angle: 'dir' })) * D2R; fn = (e) => { if (Math.abs(a) < 1e-9) delete e._txtRot; else e._txtRot = a; }; }
+  else if (/^R/.test(k)) { const z = eng.ucsA / D2R, a0 = await eng.val(t('Metin açısı: '), { def: z, angle: 'dir' }), a = a0 * D2R; fn = (e) => { if (Math.abs(a0 - z) < 1e-9) delete e._txtRot; else e._txtRot = a; }; }
   else if (/^H/.test(k)) fn = (e) => { homeDimText(e); };
   else if (/^O/.test(k)) { const s = await eng.ask(t('Eğiklik açısı <yok>: '), { num: true, angle: 'dir' }); fn = (e) => obliqueDim(e, s.n ? s.n * D2R : null); }
   else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'DIMEDIT', tok: k }));
@@ -265,7 +265,7 @@ async function dimedit(eng) {
 // ------------------------------------------------------------------ TARAMA / SINIR
 const viewOf = (eng) => eng.doc.extents?.(false) || eng.ed.r?.viewRect?.() || null;
 async function hatch(eng) {
-  const D = eng.doc, ed = eng.ed, S = { name: String(eng.getVar('HPNAME') || 'ANSI31').replace(/^\*/, '').toUpperCase(), scale: Number(eng.getVar('HPSCALE')) || 1, angle: (Number(eng.getVar('HPANG')) || 0) / D2R, space: 1, dbl: false, assoc: true, layer: null, color: null, style: 0, origin: null };
+  const D = eng.doc, ed = eng.ed, S = { name: String(eng.getVar('HPNAME') || 'ANSI31').replace(/^\*/, '').toUpperCase(), scale: Number(eng.getVar('HPSCALE')) || 1, angle: Number(eng.getVar('HPANG')) || 0, space: 1, dbl: false, assoc: true, layer: null, color: null, style: 0, origin: null };
   const ids = [], rings = [], seeds = [];
   const props = async () => {
     const nm = await eng.str(t('Desen adı <{v}>: ', { v: S.name }), { def: S.name }), u = eng.opt(nm);
@@ -298,7 +298,7 @@ async function hatch(eng) {
   const made = EXT.hatchBuilder?.(ed, { paths, ids, rings: rings.map((g, k) => builderRing(g, seeds[k])), res }) || [{ ...eng.props(), ...hatchFields({ paths, kind, pattern: res.patternObj, scale, angle: S.angle, double: S.dbl, style: S.style, origin: S.origin }) }];
   for (const e of made) { if (S.layer) e.layer = S.layer; if (S.color != null) { e.colorIndex = S.color; delete e.color; } }
   const added = eng.add(t('Tarama {pattern}', { pattern: S.name }), made);
-  if (kind === 'pattern') { eng.setVar('HPNAME', S.name); eng.setVar('HPSCALE', S.scale); eng.setVar('HPANG', S.angle * D2R); }
+  if (kind === 'pattern') { eng.setVar('HPNAME', S.name); eng.setVar('HPSCALE', S.scale); eng.setVar('HPANG', S.angle); } // HPANG derecedir (src/ext/hatch2.js); LISP getvar radyan verir
   return added;
 }
 const patOf = (name) => { try { return EXT.hatchLookup?.(name) || findPattern(name, LIBRARY_PATTERNS); } catch { return null; } };
@@ -326,9 +326,9 @@ async function array(eng) {
   const k = eng.opt(await eng.str(t('Dizi türü [Rectangular/Polar] <R>: '), { def: 'R' }));
   if (/^R/.test(k)) {
     const rows = Math.round(await eng.val(t('Satır sayısı <1>: '), { def: 1 })), cols = Math.round(await eng.val(t('Sütun sayısı <1>: '), { def: 1 })); let rs = 0, cs = 0;
-    if (rows > 1) { const r = await eng.ask(t('Satır aralığı ya da birim hücre: '), { num: true }); if (r.p) { const q = await eng.point(r.p); cs = q[0] - r.p[0]; rs = q[1] - r.p[1]; } else rs = r.n || 0; }
+    if (rows > 1) { const r = await eng.ask(t('Satır aralığı ya da birim hücre: '), { num: true }); if (r.p) { [cs, rs] = eng.uVec(r.p, await eng.point(r.p)); } else rs = r.n || 0; }
     if (cols > 1 && !cs) cs = await eng.val(t('Sütun aralığı: '));
-    const P = rectParams({ rows, cols, rowSpacing: rs, colSpacing: cs, angle: (Number(eng.getVar('SNAPANG')) || 0) }); if (P.error) throw new LispError(P.error);
+    const P = rectParams({ rows, cols, rowSpacing: rs, colSpacing: cs, angle: (Number(eng.getVar('SNAPANG')) || 0) * D2R + eng.ucsA }); if (P.error) throw new LispError(P.error);
     const out = createRectArray(D, ids, P, { newId }); if (out.error) throw new LispError(out.error);
     return;
   }
@@ -454,7 +454,7 @@ async function attdef(eng) {
   let p = null, j = J.L, style = String(eng.getVar('TEXTSTYLE') || 'Standard');
   while (!p) { const r = await eng.ask(t('Başlangıç noktası: '), { kws: ['Justify', 'Style', ...Object.keys(J)], exact: true }); if (r.end) return; if (r.p) p = r.p; else if (r.kw === 'Style') style = await eng.str(t('Yazı stili: ')); else { const q = r.kw === 'Justify' ? eng.opt(await eng.str(t('Yaslama: '))) : r.kw; if (!J[q]) throw new LispError(t('TEXT: bilinmeyen yaslama "{tok}"', { tok: q })); j = J[q]; } }
   const fixed = eng.doc.textStyles?.get(style.toUpperCase())?.fixedHeight, h = fixed > 0 ? fixed : await eng.val(t('Yükseklik: '), { base: p, def: Number(eng.getVar('TEXTSIZE')) || 2.5 }), a = await eng.ask(t('Açı: '), { base: p, num: true, angle: 'dir' });
-  let e; try { e = makeAttdef({ tag, prompt: pr, value: val, modes: { invisible: !!(fl & 1), constant: !!(fl & 2), verify: !!(fl & 4), preset: !!(fl & 8) }, lockPosition: !!(fl & 16), pt: p, height: h, rotation: a.p ? ang(p, a.p) : (a.n || 0) * D2R, halign: j[0], valign: j[1], styleName: style, ...eng.props() }); } catch (err) { throw new LispError(err.message); }
+  let e; try { e = makeAttdef({ tag, prompt: pr, value: val, modes: { invisible: !!(fl & 1), constant: !!(fl & 2), verify: !!(fl & 4), preset: !!(fl & 8) }, lockPosition: !!(fl & 16), pt: p, height: h, rotation: a.p ? ang(p, a.p) : a.n == null ? eng.ucsA : a.n * D2R, halign: j[0], valign: j[1], styleName: style, ...eng.props() }); } catch (err) { throw new LispError(err.message); }
   eng.add(t('Öznitelik tanımı'), [{ ...eng.props(), ...e }]);
 }
 

@@ -49,15 +49,18 @@ export function installExtraFns(ip) {
   d('GETCNAME', ([s]) => (str(s).startsWith('_') ? s.slice(1).toUpperCase() : `_${s.toUpperCase()}`));
   d('AUTOLOAD', () => null);
   // --- grafik
-  /** TRANS: noktalar dünya koordinatındadır (getpoint, entget); yalnız OCS (0 0 -1) dönüşümü gerekir */
-  d('TRANS', ([p, from, to]) => {
+  /** TRANS: 0 dünya, 1 geçerli UCS, 2/3 görünüm (plan görünümde dünya), nesne adı ya da normal: OCS (yalnız 0 0 ±1). disp: yer değiştirme vektörü */
+  d('TRANS', ([p, from, to, disp]) => {
     if (p == null) return null;
-    const q = asList(p).map(toNum), z = q[2] ?? 0;
+    let q = asList(p).map(toNum); const z = q[2] ?? 0, isU = (cs) => (typeof cs === 'bigint' || typeof cs === 'number') && Number(cs) === 1, U = host.editor?.ucs ? host.editor : null;
+    const vec = (v, f) => (truthy(disp) ? (() => { const a = f(v), o = f([0, 0]); return [a[0] - o[0], a[1] - o[1]]; })() : f(v));
+    if (U && isU(from) !== isU(to) && isU(from)) q = vec(q, (v) => U.toW(v));
     const flip = (cs) => { if (Array.isArray(cs)) { const n = toPoint(cs); if (Math.abs(n[0]) > 1e-9 || Math.abs(n[1]) > 1e-9) throw new LispError(t('trans: eğik nesne düzlemi desteklenmiyor')); return n[2] < 0; }
       if (cs instanceof Ename) { const r = ip.resolveEname(cs), n = r?.e?.extrusionDirection; if (n && (Math.abs(n.x) > 1e-9 || Math.abs(n.y) > 1e-9)) throw new LispError(t('trans: eğik nesne düzlemi desteklenmiyor')); return !!n && n.z < 0; } return false; };
-    return flip(from) !== flip(to) ? [-q[0], q[1], -z] : [q[0], q[1], z];
+    const r = flip(from) !== flip(to) ? [-q[0], q[1], -z] : [q[0], q[1], z];
+    return U && isU(to) && !isU(from) ? [...vec(r, (v) => U.toU(v)), r[2]] : r;
   });
-  d('OSNAP', ([p, modes]) => { const m = parseModeList(str(modes)); if (!m) throw new LispError(t('osnap: tanınmayan yakalama türü "{m}"', { m: modes })); return closestSnap(host, toPoint(p), m); });
+  d('OSNAP', ([p, modes]) => { const m = parseModeList(str(modes)); if (!m) throw new LispError(t('osnap: tanınmayan yakalama türü "{m}"', { m: modes })); const r = closestSnap(host, ip.toW(toPoint(p)), m); return r && ip.toU(r); });
   d('TEXTBOX', ([l]) => {
     const o = asList(l).filter((x) => x != null && ![10, 11, 50, 72, 73, 74, 210].includes(Number(car(x)))), has = (code) => o.some((x) => Number(car(x)) === code);
     if (!has(1)) return null;
@@ -67,6 +70,6 @@ export function installExtraFns(ip) {
     const b = primsBBox(out); return b ? [[b[0], Math.min(0, b[1]), 0], [b[2], b[3], 0]] : null;
   });
   // tuş/fare izleme (sürükleme) yok: bir nokta seçimi ya da Enter olarak yanıtlanır
-  d('GRREAD', async () => { const p = await host.getPoint(t('Nokta belirtin: '), null, null); return Array.isArray(p) ? [3n, p] : [2n, 13n]; });
+  d('GRREAD', async () => { const p = await host.getPoint(t('Nokta belirtin: '), null, null); return Array.isArray(p) ? [3n, ip.toU(p)] : [2n, 13n]; });
   d('DICTSEARCH', () => null); d('DICTNEXT', () => null); d('NAMEDOBJDICT', () => new Ename('D|')); // uygulamada src/lispdict.js bunların yerine geçer
 }

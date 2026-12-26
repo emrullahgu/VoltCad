@@ -13,7 +13,7 @@ export const isLispLine = (ed, s) => (s.startsWith('(') || /^![^\s]+$/.test(s)) 
 /** LISP sonucu nokta ve araç nokta alıyorsa isteme verir (Z dahil). Dönüş: verildi mi */
 export function giveLispPoint(ed, r) {
   if (!ed.tool?.onPoint || !Array.isArray(r) || r.length < 2 || r.length > 3 || !r.every((x) => typeof x === 'number' || typeof x === 'bigint')) return false;
-  ed.givePoint(r.map(Number)); ed.pointDone(); ed.refreshCursor();
+  const p = r.map(Number); ed.givePoint(ed.ucs ? [...ed.toW(p), ...p.slice(2)] : p); ed.pointDone(); ed.refreshCursor();
   ed.r?.request?.();
   return true;
 }

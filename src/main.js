@@ -2100,7 +2100,7 @@ const loadLispFile = (name, code, store = false) => holdTabs(evalLispFile(name, 
 async function evalLispFile(name, code, store) {
   lisp.steps = 0;
   try {
-    const r = await lisp.evalString(code);
+    const r = await oneUndo(name, () => lisp.evalString(code));
     lispPrint('\n' + t('{name} yüklendi.', { name }));
     const keep = async () => setLispLib(libUpsert(await getLispLib(), name, code));
     if (store && storageState() === 'wait') keep(); else if (store) await keep(); // Ü0 Y-3: yeni kayıt otomatik yüklemeye eklenmez (autoload:false)
@@ -2128,7 +2128,7 @@ async function renderLisp() {
     const src = input.value.trim(); if (!src) return;
     lispPrint('\n_$ ' + src.split('\n').join('\n   '));
     lisp.steps = 0;
-    try { const r = await lisp.evalString(src); if (r !== '') lispPrint('\n' + lispShow(r)); } catch (err) { lispPrint(err.lispCancel ? '\n*' + t('İptal') + '*' : '\n; ' + t('hata: {msg}', { msg: err.message })); }
+    try { const r = await oneUndo('LISP', () => lisp.evalString(src)); if (r !== '') lispPrint('\n' + lispShow(r)); } catch (err) { lispPrint(err.lispCancel ? '\n*' + t('İptal') + '*' : '\n; ' + t('hata: {msg}', { msg: err.message })); }
     renderLisp();
   };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); run(); } });

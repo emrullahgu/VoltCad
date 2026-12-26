@@ -567,6 +567,7 @@ export function installEntityFns(ip) {
 
   // çok kayıtlı entmake: BLOCK … ENDBLK, INSERT + ATTRIB … SEQEND, POLYLINE + VERTEX … SEQEND
   let blk = null, seq = null;
+  ip.dropPending = () => { blk = seq = null; }; // hatayla biten yordamın yarım BLOCK / POLYLINE kaydı sonraki entmake'leri yutmasın
   const finish = (e) => { if (blk) { blk.entities.push(e); return new Ename(`E|${blk.name}|${blk.entities.length - 1}`); } const [id] = doc().addEntities('LISP entmake', [e]); return new Ename(id); };
   /** Dönüş: {en, value} — value entmake'in, en entmakex'in sonucu */
   const make = (l) => {
@@ -627,17 +628,17 @@ export function installEntityFns(ip) {
     if (!Array.isArray(p)) { errno(52); return null; }
     const id = host.editor.hitTest(p[0], p[1], host.editor.tol(8));
     if (id == null) { errno(7); return null; }
-    return [new Ename(id), p];
+    return [new Ename(id), ip.toU(p)];
   };
   d('ENTSEL', ([msg]) => pick(msg));
   /** İç içe seçim: ekleme üzerinde öznitelik ya da blok içeriği (matris: blok → dünya) */
   const nested = (r, x4) => {
     if (!Array.isArray(r)) return r;
-    const it = doc().items.get(r[0].id), p = r[1]; if (it?.e.type !== 'INSERT') return r;
+    const it = doc().items.get(r[0].id), p = r[1] && ip.toW(r[1]), pu = r[1]; if (it?.e.type !== 'INSERT') return r;
     const e = it.e, B = doc().blocks.get(e.name), tol = host.editor.tol(8);
     const near = (a) => { const tx = attBody(a), h = tx.textHeight || 1, w = h * 0.8 * String(tx.text || ' ').length * (tx.xScale || 1), q = tx.halign || tx.valign ? tx.endPoint : tx.startPoint, ca = Math.cos(-(tx.rotation || 0)), sa = Math.sin(-(tx.rotation || 0)), dx = p[0] - q.x, dy = p[1] - q.y, u = dx * ca - dy * sa, v = dx * sa + dy * ca, ox = tx.halign === 1 || tx.halign === 4 ? w / 2 : tx.halign === 2 ? w : 0; return u >= -ox - tol && u <= w - ox + tol && v >= -h * 0.6 - tol && v <= h * 1.2 + tol; };
     const a = (e.attribs || []).findIndex((x) => !(x.flags & 1) && near(x));
-    if (a >= 0) return [new Ename(`A|${it.id}|${a}`), p];
+    if (a >= 0) return [new Ename(`A|${it.id}|${a}`), pu];
     if (!B?.entities?.length || !doc()._build) return r;
     const ca = Math.cos(e.rotation || 0), sa = Math.sin(e.rotation || 0), sx = e.xScale ?? 1, sy = e.yScale ?? 1, bp = B.basePoint || { x: 0, y: 0 };
     const dx = p[0] - e.insertionPoint.x, dy = p[1] - e.insertionPoint.y, q = [(dx * ca + dy * sa) / (sx || 1) + (bp.x || 0), (-dx * sa + dy * ca) / (sy || 1) + (bp.y || 0)], tl = tol / Math.max(1e-9, Math.min(Math.abs(sx), Math.abs(sy)));
@@ -650,12 +651,12 @@ export function installEntityFns(ip) {
     if (best < 0) return r;
     const tr = [e.insertionPoint.x - ((bp.x || 0) * sx * ca - (bp.y || 0) * sy * sa), e.insertionPoint.y - ((bp.x || 0) * sx * sa + (bp.y || 0) * sy * ca), 0];
     const m = x4 ? [[sx * ca, -sy * sa, 0, tr[0]], [sx * sa, sy * ca, 0, tr[1]], [0, 0, 1, 0], [0, 0, 0, 1]] : [[sx * ca, sx * sa, 0], [-sy * sa, sy * ca, 0], [0, 0, 1], tr];
-    return [new Ename(`E|${e.name}|${best}`), p, m, [new Ename(it.id)]];
+    return [new Ename(`E|${e.name}|${best}`), pu, m, [new Ename(it.id)]];
   };
   d('NENTSEL', async ([msg]) => nested(await pick(msg), false));
   d('NENTSELP', async (a) => {
     const p = a.find((x) => Array.isArray(x)); if (!p) return nested(await pick(a[0]), true);
-    const q = toPoint(p), id = host.editor.hitTest(q[0], q[1], host.editor.tol(8)); return id == null ? null : nested([new Ename(id), q], true);
+    const q = ip.toW(toPoint(p)), id = host.editor.hitTest(q[0], q[1], host.editor.tol(8)); return id == null ? null : nested([new Ename(id), toPoint(p)], true);
   });
 
   // --- seçim kümeleri
@@ -671,8 +672,8 @@ export function installEntityFns(ip) {
     else if (rest.length && rest[rest.length - 1] == null) rest.pop();
     const one = flags.includes('S'), noLock = flags.includes('L');
     const D = doc(); let ids;
-    const P = () => { if (!rest.length || !Array.isArray(rest[0])) throw new LispError(t('ssget: nokta bekleniyordu')); return toPoint(rest.shift()); };
-    const poly = (k) => polySelect(D, asList(rest[0]).map(toPoint), k);
+    const P = () => { if (!rest.length || !Array.isArray(rest[0])) throw new LispError(t('ssget: nokta bekleniyordu')); return ip.toW(toPoint(rest.shift())); };
+    const poly = (k) => polySelect(D, asList(rest[0]).map((q) => ip.toW(toPoint(q))), k);
     switch (mode) {
       case 'X': ids = [...D.order]; break;
       case 'A': ids = D.order.filter((id) => { const L = D.layers.get(D.items.get(id).e.layer); return !L?.frozen && !L?.locked; }); break;
@@ -683,8 +684,8 @@ export function installEntityFns(ip) {
       case 'W': case 'C': case 'BOX': { const p = P(), q = P(), cr = mode === 'C' || (mode === 'BOX' && q[0] < p[0]); ids = ed.boxSelect([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], cr); break; }
       case '':
         if (Array.isArray(rest[0]) && !Array.isArray(rest[0][0])) {
-          const p = toPoint(rest[0]);
-          if (Array.isArray(rest[1])) { const q = toPoint(rest[1]); ids = ed.boxSelect([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], q[0] < p[0]); }
+          const p = ip.toW(toPoint(rest[0]));
+          if (Array.isArray(rest[1])) { const q = ip.toW(toPoint(rest[1])); ids = ed.boxSelect([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], q[0] < p[0]); }
           else { const id = ed.hitTest(p[0], p[1], ed.tol(8)); ids = id == null ? [] : [id]; }
         } else if (flags.includes('E') && one) { // tek tıklama: boşa tıklamada nil, ERRNO 7
           const r = await pick(t('Nesne seçin: ')); if (!Array.isArray(r)) return null; ids = [r[0].id];
@@ -732,14 +733,18 @@ export function installEntityFns(ip) {
   const vctx = ip.varCtx = { get doc() { return doc(); }, get editor() { return host.editor; }, get app() { return host.app; }, get host() { return host; }, get lisp() { return ip; }, get lastPoint() { return host.lastPoint; }, set lastPoint(v) { host.lastPoint = v; } };
   const jsv = (v) => (typeof v === 'bigint' ? Number(v) : Array.isArray(v) ? v.map(jsv) : v);
   const lv = (v) => (typeof v === 'string' || v == null ? v ?? null : v);
-  d('GETVAR', ([n]) => {
+  const DEG = new Set(['SNAPANG', 'POLARANG', 'HPANG', 'GFANG']), D2R = Math.PI / 180; // tabloda derece; AutoLISP bu değişkenleri radyan okur ve yazar
+  const get0 = ([n]) => {
     const k = up(n && typeof n === 'object' && 'name' in n ? n.name : str(n)), e = SYSVARS.entry(k);
     if (e) return sysvarToLisp(e, SYSVARS.get(k, vctx));
     if (sysvars.has(k)) return sysvars.get(k);
     const x = LISP_VARS[k]; return x ? lv(x.get ? x.get(vctx) : x.init) : null;
-  });
-  d('SETVAR', ([n, v]) => {
-    const k = up(n && typeof n === 'object' && 'name' in n ? n.name : str(n));
+  };
+  const vname = (n) => up(n && typeof n === 'object' && 'name' in n ? n.name : str(n));
+  d('GETVAR', (a) => { const v = get0(a); return DEG.has(vname(a[0])) && v != null ? Number(v) * D2R : v; });
+  d('SETVAR', ([n, v]) => { if (!DEG.has(vname(n)) || (typeof v !== 'number' && typeof v !== 'bigint')) return set0([n, v]); set0([n, +(Number(v) / D2R).toFixed(9)]); return v; });
+  const set0 = ([n, v]) => {
+    const k = vname(n);
     if (!SYSVARS.has(k)) {
       const x = LISP_VARS[k];
       if (x?.readOnly) throw new LispError(t('{name} salt okunurdur', { name: k }));
@@ -748,7 +753,7 @@ export function installEntityFns(ip) {
     }
     try { SYSVARS.set(k, jsv(v), { ctx: vctx, source: 'lisp' }); } catch (err) { throw new LispError(err.message); }
     return v;
-  });
+  };
   ip.unitVar = (k) => (sysvars.has(k) ? sysvars.get(k) : SYSVARS.has(k) ? SYSVARS.get(k, vctx) : LISP_VARS[k]?.init);
 
   // --- komut çalıştırma
