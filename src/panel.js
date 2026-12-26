@@ -849,7 +849,7 @@ export function panelStatus(pn, res, out = false) {
     .filter((q) => PANEL_LEVEL[q.code].severity !== 'warning').map((q) => ({ ...q, bad: PANEL_LEVEL[q.code].severity === 'error' }));
   if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: icnBadText(pn, res, n, T) });
   if (res.feedAmp?.okIz === false && res.rootFeed !== false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: res.main }) });
-  if (st.length) for (const q of panelProtErrors(pn, { sys: res.sys, root: res.itRoot ?? res.rootFeed !== false })) level.push({ code: q.code, bad: true, text: out ? toOut(q.text) : q.text });
+  if (st.length) for (const q of panelProtErrors(pn, { sys: res.sys, root: res.itRoot ?? res.rootFeed !== false })) level.push({ code: q.code, bad: !q.unk, text: out ? toOut(q.text) : q.text });
   const bad = pick('bad'), unk = pick('unchecked');
   const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : res.rows.every((r) => r.spare) ? 'spare' : 'ok';
   return { status, bad, unk, level };

@@ -1,0 +1,4 @@
+{
+  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: RCD形式{type}は確認不可です。負荷の種類と機器の資料を確認してください — {v1}には少なくとも{type2}{v2}: {why}",
+  "{name}: ana KAK tipi {type} kontrol edilemedi — alt devre {no} {type2} tipi gerektirebilir, yük türünü ve cihaz belgesini doğrulayın": "{name}: 主RCD形式{type}は確認不可です — 下位回路{no}には{type2}形が必要な場合があります。負荷の種類と機器の資料を確認してください"
+}

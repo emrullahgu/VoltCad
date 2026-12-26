@@ -1,0 +1,4 @@
+{
+  "{name}/{no}: KAK tipi {type} kontrol edilemedi, yük türünü ve cihaz belgesini doğrulayın — {v1} için en az {type2}{v2}: {why}": "{name}/{no}: tipo di RCD {type} non verificabile, controllare il tipo di carico e la documentazione dell’apparecchio — almeno {type2} per {v1}{v2}: {why}",
+  "{name}: ana KAK tipi {type} kontrol edilemedi — alt devre {no} {type2} tipi gerektirebilir, yük türünü ve cihaz belgesini doğrulayın": "{name}: RCD generale di tipo {type} non verificabile — il circuito a valle {no} può richiedere il tipo {type2}, controllare il tipo di carico e la documentazione dell’apparecchio"
+}

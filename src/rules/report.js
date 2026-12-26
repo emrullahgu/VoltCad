@@ -5,7 +5,7 @@
 // Belge: docs/features/findings.md · Testler: tests/findings.test.js
 import { ROW_RULES, inOutLang } from './panel-rows.js';
 import { rowRuleContext, panelNet } from '../panel.js';
-import { protectionCheck } from '../net/protection.js';
+import { protectionCheck, protCounts } from '../net/protection.js';
 import { reportFinding } from './calcfind.js';
 import { PANEL_LEVEL } from './panel-level.js';
 import { t, tOut } from '../i18n.js';
@@ -58,8 +58,8 @@ export function panelReportFinding(code, panel, message) {
   return { code, severity: d.severity || 'error', message, clause: d.clause || '', fix: d.fix ?? null, refs: { panel, circuit: null } };
 }
 
-/** Koruma paketinin (TN-C / TT / IT, KAK tipi, SPD) kesin uygunsuzlukları: sonuç bölümü bunlar varken "sağlanmaktadır" diyemez. RA·IΔn satır denetimindedir. */
-export const protectionErrors = (list) => protectionCheck({ list }, { net: panelNet() }).filter((x) => x.severity === 'error' && x.code !== 'PROT.TT_RA')
+/** Koruma paketinin (TN-C / TT / IT, KAK tipi, SPD) kesin uygunsuzlukları ve denetlenemeyen KAK tipi: sonuç bölümü bunlar varken "sağlanmaktadır" diyemez. RA·IΔn satır denetimindedir. */
+export const protectionErrors = (list) => protectionCheck({ list }, { net: panelNet() }).filter(protCounts)
   .map(({ code, severity, message, clause, fix, refs }) => ({ code, severity, message, clause, fix, refs: { panel: refs.panel, circuit: refs.circuit } }));
 
 /** Rapor bölümü bağlamına uygunsuzluk ekler (metin ctx.issues'a, bulgu ctx.findings'e) — src/rules/calcfind.js */

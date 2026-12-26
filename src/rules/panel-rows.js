@@ -23,7 +23,8 @@ import { toOut } from '../i18nout.js';
 let t = tUI;
 export function inOutLang(fn) { const old = t; t = tOut; try { return fn(); } finally { t = old; } }
 
-const protOf = (x) => panelProtErrors(x.pn, { sys: x.row.sys, row: x.row });
+const protOf = (x, unk = false) => panelProtErrors(x.pn, { sys: x.row.sys, row: x.row }).filter((q) => !!q.unk === unk);
+const protText = (x, unk) => protOf(x, unk).map((q) => (t === tOut ? toOut(q.text) : q.text)).join('; ');
 const bad = (v) => v !== '' && v != null && !Number.isFinite(+v);
 /** Paralel kablo sayısı kesirli, eksi ya da okunamıyor (boş ve 0: tek kablo). 2,6 → 3 kablo sayılıp Iz′ büyük çıkardı */
 export const wrongCount = (n) => n !== '' && n != null && !(Number.isInteger(+n) && +n >= 0);
@@ -174,7 +175,14 @@ export const ROW_RULES = [
     kind: 'prot', code: 'PNL.PROT', severity: 'error', own: true, clause: 'IEC 60364-5-53 531.3.3',
     fix: t('KAK tipini yükün türüne ve topraklama sistemine göre seçin'),
     when: (x) => protOf(x).length > 0,
-    text: (x) => protOf(x).map((q) => (t === tOut ? toOut(q.text) : q.text)).join('; '),
+    text: (x) => protText(x, false),
+  },
+  {
+    // yük türü açıklamadan tahmin ya da sonuç cihaz belgesine bağlı (FV evirici beyanı, 6 mA DC algılama)
+    kind: 'protUnk', code: 'PNL.PROTUNK', severity: 'unchecked', unk: true, own: true, clause: 'IEC 60364-5-53 531.3.3',
+    fix: t('KAK tipini yükün türüne ve topraklama sistemine göre seçin'),
+    when: (x) => protOf(x, true).length > 0,
+    text: (x) => protText(x, true),
   },
   {
     kind: 'motor', code: 'PNL.MOTOR', severity: 'error', get clause() { return t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'); },
