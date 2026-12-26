@@ -442,7 +442,7 @@ function buildStatus(host) {
 }
 
 // ---------------------------------------------------------------- alanlar arası ölçü: pencere ya da model değişince yeniden kurulur
-registerCommitHook(({ doc }) => { syncTransDims(doc._model || doc); if (H()?.app?.mspace) adoptMspace(H()); });
+registerCommitHook(({ doc, kind, op }) => { syncTransDims(doc._model || doc, doc._model ? {} : { kind, op }); if (H()?.app?.mspace) adoptMspace(H()); });
 registerLoadHook((db, doc) => { setEditingViewport(doc, null); rebindTransDims(doc); });
 
 // ---------------------------------------------------------------- uygulama bağlantıları

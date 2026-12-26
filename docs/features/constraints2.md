@@ -109,7 +109,9 @@ Nesneler: **LINE**, **CIRCLE**, **ARC** (merkez, başlangıç/bitiş ucu, yarı�
 - Yay ölçüsü olarak yalnız yay açıklığı (tek yay açısı) ve yarıçap/çap desteklenir; yay uzunluğu kısıtı yoktur. Elips, spline, yaylı polyline parçası çizgi kısıtı alamaz (köşeleri alabilir).
 - Referans (sürülmeyen) boyutsal kısıt yoktur: gereksiz boyutsal kısıt eklenmez (AutoCAD bunu "referans ölçü" yapmayı önerir).
 - Kısıtlar pafta (kâğıt alanı) dokümanında çalışır ama yalnız model alanındaki kısıtlar kaydedilir.
-- Polyline'ın köşe sayısı değişirse (köşe silme/ekleme) köşe/parça indeksli kısıtlar kayabilir ya da geçersizleşir (gri gösterilir, çözümde yok sayılır).
+- Polyline'ın köşe sırası değişince (YUVARLA, PAH, köşe ekleme / silme, ters çevirme) kısıtlar köşeyi ve kenarı yeni sırasında izler. Kalmayan köşenin kısıtları ile kısalan kenarın uzunluk / eşitlik kısıtları kalkar ve sayısı bildirilir. Ters çevrilen çizgide ve aynalanan yayda uç başvuruları yer değiştirir.
+- Boyu değişmeden döndürülen nesnede yatay / düşey kısıtlar 90°'de öbür eksene geçer, başka açıda kalkar (bildirilir).
+- Çizgi (LINE) uçları YUVARLA ile kısalınca uzunluk kısıtı sürer ve çizgiyi eski boyuna uzatır; önce kısıtı kaldırın.
 - Teşhis sayısal türeve dayanır: tekil konumlarda (ör. çakışan iki noktanın tam üstünde, sıfır uzunluklu çizgi) sonuç güvenilmez olabilir.
 - Yerleşik DELCON tıklama aracı simetri çizgisi başvurusunu görmez; bunun için DELCONSTRAINT kullanın.
 - PlaneGCS yüklenemezse (ör. eski tarayıcıda WASM yok) yedek çözücü daha yavaş ve büyük sistemlerde daha az sağlamdır; KISITDURUM diyaloğu yükleme hatasını gösterir.

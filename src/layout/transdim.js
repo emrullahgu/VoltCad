@@ -2,18 +2,28 @@
 //
 // Ölçünün bütün tanım noktaları aynı penceredeki model geometrisine düşüyorsa başvurular (src/dimassoc.js) pencereyi de tutar:
 //   ref = { …, v: pencerenin UID'si, z: ölçünün _lfac değerine uygulanmış kâğıt/model oranı, f: uygulanan _lfac }
+//   polyline başvurusunda n: köşe sayısı, m: noktanın modeldeki son yeri (köşe sayısı değişince sıra numarası geçersizdir)
 //   (_lfac ≠ f ise katsayıyı ölçü stili ya da kullanıcı değiştirmiştir: yeni değer taban sayılır, oran yeniden uygulanır)
 // Ölçü MODEL uzunluğunu gösterir: _lfac 1/z ile çarpılır. Pencerenin ölçeği, yeri, dönüşü ya da model geometrisi değişince
 // noktalar ve katsayı yeniden hesaplanır. Bunlar TÜRETİLMİŞ değerdir: geri alma yığınına yazılmaz, her değişiklikten (geri al /
 // yinele dâhil) sonra yeniden kurulur; böylece iki belgenin yığınları birbirine bağlanmaz.
-import { TRANS, dimKind, findRefAt, resolveRef, recomputeDim } from '../dimassoc.js';
+import { TRANS, dimKind, findRefAt, resolveRef, recomputeDim, refOnPoly, remapRef } from '../dimassoc.js';
+import { isPoly, polyReindexed } from '../polyremap.js';
 import { vpMap, vpValid, vpOff, inVp } from './vp.js';
 import { loadVpItems } from './vpitems.js';
 import { ensureUid } from '../uid.js';
 
 export const transRefs = (e) => (e?.type === 'DIMENSION' && e._dassoc?.r?.some((r) => r?.v) ? e._dassoc.r.filter((r) => r?.v) : null);
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const vpsOf = (pd) => pd?._vps?.L.viewports || [];
-const bare = (r) => { const { v, z, k, f, ...q } = r; void v; void z; void k; void f; return q; };
+const bare = (r) => { const { v, z, k, f, n, m, ...q } = r; void v; void z; void k; void f; void n; void m; return q; };
+const r12 = (p) => p.map((x) => +x.toPrecision(12));
+/** Polyline'ın köşe sayısı değişmişse (YUVARLA, köşe ekle …) başvuru son yerinden bulunur; o nokta artık yoksa null */
+function held(ref, by) {
+  const e = by.get(ref.u)?.e;
+  if (!isPoly(e) || !ref.m || ref.n === e.vertices.length) return ref;
+  return refOnPoly(ref, e, ref.m);
+}
 
 /** Kâğıt noktalarının hepsi tek pencerede model geometrisine düşüyorsa başvurular; değilse null */
 TRANS.find = (pd, e, pts, tol = null) => {
@@ -24,7 +34,11 @@ TRANS.find = (pd, e, pts, tol = null) => {
     const vp = vps[i];
     if (!vp.uid || vpOff(vp) || !vpValid(vp) || !pts.every((p) => inVp(pd, vp, p[0], p[1]))) continue;
     const m = vpMap(vp), r = pts.map((p) => findRefAt(model, m.toModel(p[0], p[1]), { tol: tol ? tol / m.k : null }));
-    if (r.every(Boolean)) return r.map(({ d, ...q }) => { void d; return { ...q, v: vp.uid, z: m.k }; });
+    if (r.every(Boolean)) return r.map(({ d, ...q }, i) => {
+      void d;
+      const e = pickUids(model, [q]).get(q.u)?.e;
+      return { ...q, v: vp.uid, z: m.k, ...(isPoly(e) ? { n: e.vertices.length, m: r12(m.toModel(pts[i][0], pts[i][1])) } : {}) };
+    });
   }
   return null;
 };
@@ -32,7 +46,7 @@ TRANS.find = (pd, e, pts, tol = null) => {
 TRANS.resolve = (ref, pd, prev) => {
   const vp = vpsOf(pd).find((v) => v.uid === ref.v), model = pd?._model;
   if (!vp || !model || !vpValid(vp)) return null;
-  const m = vpMap(vp), res = resolveRef(bare(ref), pickUids(model, [ref]), prev ? m.toModel(prev[0], prev[1]) : null);
+  const m = vpMap(vp), by = pickUids(model, [ref]), h = held(ref, by), res = h && resolveRef(bare(h), by, prev ? m.toModel(prev[0], prev[1]) : null);
   return res ? { p: m.toPaper(res.p[0], res.p[1]) } : null;
 };
 /** Bağ kurulunca / oran değişince katsayı: gösterilen değer hep model uzunluğudur */
@@ -51,7 +65,7 @@ function pickUids(doc, refs) {
 }
 
 /** Bütün paftalardaki alanlar arası ölçüleri yeniden kurar. @returns {number} değişen ölçü */
-export function syncTransDims(model) {
+export function syncTransDims(model, { kind, op } = {}) {
   const todo = [];
   for (const L of model?.layouts || []) {
     const has = L._doc ? [...L._doc.items.values()].filter((it) => transRefs(it.e)) : (L.entities || []).some(transRefs) ? [...model.paperDoc(L).items.values()].filter((it) => transRefs(it.e)) : [];
@@ -59,6 +73,9 @@ export function syncTransDims(model) {
   }
   if (!todo.length) return 0;
   const by = pickUids(model, todo.flatMap(([, l]) => l.flatMap((it) => transRefs(it.e))));
+  // köşe sayısı aynı, sırası başka (ters çevir): değişikliğin önceki hâlinden
+  const turned = new Map(), flat = (o) => (o?.ops ? o.ops.flatMap(flat) : o?.changes || []);
+  for (const c of flat(op)) { const [b, a] = kind === 'undo' ? [c?.after, c?.before] : [c?.before, c?.after]; if (b && a && b.vertices?.length === a.vertices?.length && polyReindexed(b, a)) turned.set(a.uid, [b, a]); }
   let n = 0;
   for (const [pd, list] of todo) {
     const live = new Set(pd.items.values());
@@ -70,6 +87,8 @@ export function syncTransDims(model) {
       const src = structuredClone(it.e), old = src._dassoc;
       for (const r of src._dassoc.r) if (r?.v) {
         delete r.k; // türetilmiş: nesne geri geldiyse bağ da gelir
+        const w = turned.get(r.u), q = w && remapRef(bare(r), ...w);
+        if (q) { delete r.i; delete r.t; Object.assign(r, q); }
       }
       const r0 = transRefs(src)[0], reset = r0.f != null && (src._lfac || 1) !== r0.f;
       const vp = at.get(r0.v), res = recomputeDim(src, null, { resolve: (ref, _by, prev) => place(at.get(ref.v), ref, prev) });
@@ -84,8 +103,10 @@ export function syncTransDims(model) {
 }
 const placer = (by) => (vp, ref, prev) => {
   if (!vp || !vpValid(vp)) return null;
-  const m = vpMap(vp), res = resolveRef(bare(ref), by, prev ? m.toModel(prev[0], prev[1]) : null);
+  const m = vpMap(vp), h = held(ref, by), res = h && resolveRef(bare(h), by, prev ? m.toModel(prev[0], prev[1]) : null);
   if (!res) return null;
+  const e = by.get(ref.u)?.e;
+  if (isPoly(e)) { if (h !== ref) { delete ref.i; delete ref.t; Object.assign(ref, h); } if (h !== ref || !ref.m || dist(ref.m, res.p) > 1e-9 * (1 + Math.abs(res.p[0]) + Math.abs(res.p[1]))) ref.m = r12(res.p); ref.n = e.vertices.length; }
   const p = m.toPaper(res.p[0], res.p[1]);
   return { p: prev && Math.hypot(p[0] - prev[0], p[1] - prev[1]) < 1e-9 * (1 + Math.abs(p[0]) + Math.abs(p[1])) ? prev : p }; // yuvarlama birikmesin
 };
@@ -99,6 +120,7 @@ export function rebindTransDims(model) {
     const by = pickUids(model, list.flatMap(transRefs)), place = placer(by);
     for (const v of L.viewports) ensureUid(v);
     for (const e of list) for (const r of transRefs(e)) if (!L.viewports.some((v) => v.uid === r.v)) { const w = twin(L.viewports, e, r, place); if (w) { r.v = w.uid; n++; } }
+    for (const e of list) for (const r of transRefs(e)) if (r.n == null) place(L.viewports.find((v) => v.uid === r.v), r, null); // eski kayıt: köşe sayısı ve yer
   }
   return n;
 }

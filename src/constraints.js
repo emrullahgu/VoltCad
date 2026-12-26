@@ -15,6 +15,7 @@
 //   boyutsal: LEN (DCLINEAR/DCALIGNED; çizgi ya da iki nokta), RAD, DIA, ANG (DCANGULAR, derece), DX (DCHORIZONTAL), DY (DCVERTICAL)
 // Boyutsal kısıtta isteğe bağlı c.name (d1, rad1, dia1, ang1 …) ve c.expr (formül, src/params.js) bulunur.
 import { gcsReady, solveSketch } from './gcs-adapter.js';
+import { polyReindexed, polyMap } from './polyremap.js';
 import { t } from './i18n.js';
 
 export const CONSTRAINT_LABEL = {
@@ -125,6 +126,64 @@ export function refKind(e, ref) {
   if (isLn(e, ref)) return 'line';
   if (isCr(e, ref)) return 'circle';
   return null;
+}
+
+const SWAP = {}; // çizginin / yayın iki ucu yer değiştirdi (ters çevir, ayna)
+const swapEnd = (r, ids) => (ids.has(r?.id) && (r.k === 'p0' || r.k === 'p1') ? { ...r, k: r.k === 'p0' ? 'p1' : 'p0' } : r);
+/** Yay hep saat yönünün tersine tutulur: aynalanınca başı ile sonu yer değiştirir. Kısıtlar yalnız uçlar değişince sağlanıyorsa öyledir */
+function mirroredArcs(cons, ents, ids) {
+  const err = (c) => Math.max(0, ...residuals(ents, c).map(Math.abs)), tol = 1e-6 * Math.max(1, ...[...ids].map((id) => ents.get(id)?.radius || 0));
+  const L = cons.filter((c) => ['a', 'b', 'm'].some((k) => swapEnd(c[k], ids) !== c[k]));
+  const s = L.map((c) => ({ ...c, a: swapEnd(c.a, ids), b: swapEnd(c.b, ids), m: swapEnd(c.m, ids) }));
+  return L.some((c) => err(c) > tol) && s.every((c) => err(c) <= tol);
+}
+const AXIS = { HOR: 'VER', VER: 'HOR', DX: 'DY', DY: 'DX' };
+/**
+ * Boyu değişmeden dönen nesnedeki yatay / düşey kısıtı: 90°'de öbür eksene geçer (yeni tür), başka açıda kalkar (true). Kalsaydı
+ * çözücü döndürülen çizgiyi eksene izdüşürür, 90°'de sıfır boya indirirdi.
+ */
+function turnedAxis(c, o, was, now) {
+  if (!AXIS[c.type] || !consIds(c).every((id) => was.has(id))) return null;
+  const v = (ents, x) => { const [p, q] = twoPoints(ents, x); return p && q ? [q.x - p.x, q.y - p.y] : null; }, a = v(was, c), b = v(now, o);
+  if (!a || !b) return null;
+  const L = Math.hypot(...a), M = Math.hypot(...b), eps = 1e-6 * L;
+  if (!(L > 0) || Math.abs(L - M) > eps) return null;
+  const off = (w) => Math.abs(c.type === 'HOR' ? w[1] : c.type === 'VER' ? w[0] : Math.abs(w[c.type === 'DX' ? 0 : 1]) - c.value);
+  if (off(a) > eps || off(b) <= eps) return null; // yalnız düzenlemeden önce sağlanan, sonra bozulan kısıt (çözücünün kendi düzeltmesi değil)
+  const sin = (a[0] * b[1] - a[1] * b[0]) / L, cos = (a[0] * b[0] + a[1] * b[1]) / L;
+  return Math.abs(sin) <= eps ? null : Math.abs(cos) <= eps ? AXIS[c.type] : true;
+}
+/**
+ * Değişiklikte köşe sırası bozulan polyline'lara (YUVARLA, PAH, köşe ekle / sil, ters çevir) bağlı kısıtlar köşeyi ve parçayı yeni
+ * sırasında izler. Karşılığı kalmayanlar ile kısalan kenarın uzunluk / eşitlik kısıtları kalkar: sıra numarasıyla kalsalardı çözücü başka
+ * bir kenarı zorlayıp şekli bozardı. @returns {{list: object[], dropped: number}|null} null: değişen yok
+ */
+export function remapConstraints(cons, changes, ents = null) {
+  const maps = new Map();
+  for (const c of changes) if (c?.before && c.after && polyReindexed(c.before, c.after)) maps.set(c.id, c.after.type === 'LINE' ? SWAP : polyMap(c.before, c.after));
+  const arcs = new Set(ents ? changes.filter((c) => c?.before && c.after?.type === 'ARC').map((c) => c.id) : []);
+  if (arcs.size && mirroredArcs(cons, ents, arcs)) for (const id of arcs) maps.set(id, SWAP);
+  const was = new Map(changes.filter((c) => c?.before && c.after).map((c) => [c.id, c.before])), now = ents || new Map(changes.filter((c) => c?.after).map((c) => [c.id, c.after]));
+  const list = [];
+  let turned = 0;
+  for (const c of cons) {
+    const o = { ...c };
+    let ok = true;
+    for (const key of ['a', 'b', 'm']) {
+      const r = c[key], m = r && maps.get(r.id);
+      if (!m) continue;
+      const i = vIndex(r.k), n = { ...r };
+      if (m === SWAP) { if (r.k === 'p0' || r.k === 'p1') n.k = r.k === 'p0' ? 'p1' : 'p0'; o[key] = n; continue; }
+      if (i >= 0) { const j = m.v(i); if (j == null) ok = false; else n.k = `v${j}`; }
+      if (r.s != null) { const q = m.seg(r.s); if (!q || (!q.exact && ['LEN', 'DX', 'DY', 'EQ'].includes(c.type))) ok = false; else n.s = q.i; }
+      o[key] = n;
+    }
+    const r = ok && turnedAxis(c, o, was, now);
+    if (r) { turned++; if (r === true) ok = false; else o.type = r; }
+    if (ok) list.push(r || consIds(c).some((id) => maps.has(id)) ? o : c);
+  }
+  if (!turned && !cons.some((c) => consIds(c).some((id) => maps.has(id)))) return null;
+  return { list, dropped: cons.length - list.length };
 }
 
 /** Kısıtın başvurduğu nesne kimlikleri */
