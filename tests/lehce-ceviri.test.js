@@ -19,6 +19,8 @@ test('dondurulmuş katman "zamrożona", kilitli katman "zablokowana": iki durum 
 });
 
 test('anlamı kaymış çeviriler', () => {
+  assert.deepEqual(having(/alma akım/, /rozruchow/), [], 'alma akımı kalkış akımı değildir');
+  assert.deepEqual(having(/kullanıcı doğrulamalı TR/, /zweryfikowane przez/), [], 'doğrulanacak değer doğrulanmış gösterilmez');
   assert.equal(pl['Tuşlar'], 'Klawisze'); assert.equal(pl['Eğri'], 'Krzywa');
   assert.deepEqual(having(/Işık dağılım eğrisi/, /Bryła/), [], 'eğri, üç boyutlu fotometrik katı değildir');
   assert.deepEqual(having(/^(?!.*[Mm]otor).*(LED sürücü|sürücü ani|ani akım)/s, /rozruchow/), [], 'LED sürücünün ani akımı motor kalkış akımı değildir');
@@ -48,9 +50,10 @@ test('yazılacak sözcük programın kabul ettiği sözcüktür', () => {
 test('tek terim: wyłącznik główny, rozdzielnica podrzędna, zestawienie obwodów, odstęp separacyjny, łańcuch, LUW', () => {
   assert.deepEqual(having(/ana şalter|ANA ŞALTER/i, /rozłącznik główn/i), []);
   assert.deepEqual(having(/./, /podrozdzielnic|oddziałow[aey]\b/), []);
+  assert.deepEqual(having(/[Pp]ano cetvel/, /zestawieni\p{L}* rozdzielnic/iu), []);
   assert.deepEqual(having(/cetvel/, /tabel\p{L}* (obwodów )?rozdzielnicy/u), []);
-  assert.deepEqual(having(/./, /odstęp\p{L}* izolacyjn/u), []);
+  assert.deepEqual(having(/./, /odstęp\p{L}* (izolacyjn|separując)/iu), []);
   assert.deepEqual(having(/[Ss]tring/, /(?<!\p{L})string(u|ów|i|iem)(?!\p{L})/u), []);
   assert.deepEqual(having(/UCS/, /(bieżącego|Ikona|względem|zmianie|Czy) UCS/), []);
-  assert.deepEqual(having(/lisanssız/, /licencj/), []);
+  assert.deepEqual(having(/lisanssız/i, /licencj/), []);
 });

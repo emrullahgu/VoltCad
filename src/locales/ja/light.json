@@ -1200,7 +1200,7 @@
   "Dayanım {I} A / {tk} s (IEC 60076-5): en geç açma {t} {op} {tk} s": "耐量 {I} A / {tk} s（IEC 60076-5）: 最遅遮断 {t} {op} {tk} s",
   "Yol alma {I} A / {ts} s: en erken açma {t} {op} {ts} s": "始動 {I} A / {ts} s: 最速遮断 {t} {op} {ts} s",
   "Tepe {I} A / {ts} s: en erken açma {t} {op} {ts} s (proje kabulü)": "ピーク {I} A / {ts} s: 最速遮断 {t} {op} {ts} s（プロジェクトの前提）",
-  "Kurgusal örnek — trafo → ana dağıtım → tali pano → devre": "架空の例 — 変圧器 → 主配電 → 分電盤 → 回路",
+  "Kurgusal örnek — trafo → ana dağıtım → tali pano → devre": "架空の例 — 変圧器 → 主配電 → 子分電盤 → 回路",
   "F1 gG 100 A (kurgusal eğri)": "F1 gG 100 A（架空の曲線）",
   "KURGUSAL ÖRNEK — gerçek sigorta eğrisi değildir": "架空の例 — 実際のヒューズ曲線ではありません",
   "Q0 ana kesici (ETU)": "Q0 主遮断器（ETU）",

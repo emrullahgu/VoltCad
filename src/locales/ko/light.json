@@ -1200,7 +1200,7 @@
   "Dayanım {I} A / {tk} s (IEC 60076-5): en geç açma {t} {op} {tk} s": "내량 {I} A / {tk} s(IEC 60076-5): 최대 트립 {t} {op} {tk} s",
   "Yol alma {I} A / {ts} s: en erken açma {t} {op} {ts} s": "기동 {I} A / {ts} s: 최소 트립 {t} {op} {ts} s",
   "Tepe {I} A / {ts} s: en erken açma {t} {op} {ts} s (proje kabulü)": "피크 {I} A / {ts} s: 최소 트립 {t} {op} {ts} s(프로젝트 가정)",
-  "Kurgusal örnek — trafo → ana dağıtım → tali pano → devre": "가상 샘플 — 변압기 → 주 배전 → 분전반 → 회로",
+  "Kurgusal örnek — trafo → ana dağıtım → tali pano → devre": "가상 샘플 — 변압기 → 주 배전 → 하위 분전반 → 회로",
   "F1 gG 100 A (kurgusal eğri)": "F1 gG 100 A(가상 곡선)",
   "KURGUSAL ÖRNEK — gerçek sigorta eğrisi değildir": "가상 샘플 — 실제 퓨즈 곡선 아님",
   "Q0 ana kesici (ETU)": "Q0 주 차단기(ETU)",

@@ -11,12 +11,13 @@ const all = Object.values(groups).flatMap((g) => Object.entries(g)).filter(([k])
 const having = (key, bad) => all.filter(([k, s]) => key.test(k) && bad.test(s)).map(([k, s]) => `${k} → ${s}`);
 
 test('eşzamanlılık katsayısı (≤ 1, çarpılır) tersi olan 不等率 (≥ 1) değildir', () => {
-  assert.deepEqual(having(/eşzamanl/i, /(?<!定格)不等率|需要率/), []); // 定格不等率: IEC 61439 RDF adı
+  assert.deepEqual(having(/eşzamanl/i, /(?<!定格)不等率|需要率|同時使用率/), []); // 定格不等率: IEC 61439 RDF adı
   assert.equal(ja['Eşzamanlılık ks'], '同時率 ks'); assert.match(ja[' · Ih ×{kd} (eşzamanlılık)'], /同時率/);
 });
 
 test('lisanssız üretim izinsiz üretim değildir; verim menüsü üretimdir; tarih ve fazlalık', () => {
-  assert.deepEqual(having(/lisanssız/, /無許可|無免許/), []);
+  assert.deepEqual(having(/lisanssız/i, /無許可|無免許/), []);
+  assert.deepEqual(having(/kullanıcı doğrulamalı/, /検証済/), [], 'doğrulanacak değer doğrulanmış gösterilmez');
   assert.equal(ja[`menü${CTX}Verim`], '発電量');
   assert.match(ja["Zaman sütunu yok: {year} yılı 1 Ocak 00:00'dan (UTC{v}{tz}) {stepMin} dk adımla ardışık kabul edildi"], /\{year\}年1月1日 00:00/);
   assert.doesNotMatch(ja['IEC 60364-5-53:2019 536.4 (seçicilik; eski baskıda 535.1 — baskıya göre doğrulanmalı)'], /判定基準/);
@@ -44,6 +45,7 @@ test('tek terim: 主開閉器, 子分電盤, RCD, レイアウト, 高圧', () =
   assert.deepEqual(having(/tali (pano|besleme)/i, /サブ(分電)?盤|分岐(分電)?盤|下位分電盤/), []);
   assert.deepEqual(having(/(?<!\p{L})KAK(?!\p{L})/u, /漏電遮断器/).filter((s) => !/RCD/.test(s)), []);
   assert.deepEqual(having(/(?<!\p{L})OG(?!\p{L})|Orta gerilim/u, /中圧|中電圧/), []);
+  assert.notEqual(ja['Orta gerilim hattı'], ja['Yüksek gerilim hattı'], 'çizgi tipi listesinde OG ile YG ayrılır');
   assert.deepEqual(['Pafta', 'Paftaları çiz', 'Mod paftaları', 'Paftalar ({n})'].map((k) => /シート/.test(ja[k])), [false, false, false, false]);
   assert.deepEqual(having(/paftada (yerleştirilemez|kullanılamaz)/, /シート/), []);
 });

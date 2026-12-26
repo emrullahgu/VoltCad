@@ -1287,7 +1287,7 @@
   "yok": "なし",
   "Ana şalter tipi: MCB (IEC 60898-1) veya MCCB (IEC 60947-2, ani açma ayarı Ii)": "主開閉器の種類: MCB（IEC 60898-1）またはMCCB（IEC 60947-2、瞬時引外し設定値Ii）",
   "Ana şalter": "主開閉器",
-  "Eğri": "特性",
+  "Eğri": "曲線",
   "Boş/0: talep akımından otomatik": "空欄/0: 需要電流から自動",
   "MCCB ani açma ayarı (A), ±%20 tolerans kabul edilir": "MCCBの瞬時引外し設定値（A）、許容差±20%と仮定",
   "Bu panoyu besleyen, üst panodaki çıkış koruması (seçicilik için). Boş: ana şalter anma akımı": "この分電盤に供給する上位分電盤の分岐保護（選択性用）。空欄: 主開閉器の定格電流",

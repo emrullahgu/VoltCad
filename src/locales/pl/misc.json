@@ -393,10 +393,10 @@
   "VSOLID çözülemedi: {msg}": "Nie można zdekodować VSOLID: {msg}",
   "VoltCAD katısı": "Bryła VoltCAD",
   "{n} tek hat / şema sembolü dışa aktarılmadı (koruma cihazları pano cetvelinden yazılır)": {
-    "one": "Nie wyeksportowano {n} symbolu schematu jednokreskowego / schematu (urządzenia zabezpieczające są zapisywane z zestawienia rozdzielnicy)",
-    "few": "Nie wyeksportowano {n} symboli schematu jednokreskowego / schematu (urządzenia zabezpieczające są zapisywane z zestawienia rozdzielnicy)",
-    "many": "Nie wyeksportowano {n} symboli schematu jednokreskowego / schematu (urządzenia zabezpieczające są zapisywane z zestawienia rozdzielnicy)",
-    "other": "Nie wyeksportowano {n} symbolu schematu jednokreskowego / schematu (urządzenia zabezpieczające są zapisywane z zestawienia rozdzielnicy)"
+    "one": "Nie wyeksportowano {n} symbolu schematu jednokreskowego / schematu (urządzenia zabezpieczające są zapisywane z zestawienia obwodów rozdzielnicy)",
+    "few": "Nie wyeksportowano {n} symboli schematu jednokreskowego / schematu (urządzenia zabezpieczające są zapisywane z zestawienia obwodów rozdzielnicy)",
+    "many": "Nie wyeksportowano {n} symboli schematu jednokreskowego / schematu (urządzenia zabezpieczające są zapisywane z zestawienia obwodów rozdzielnicy)",
+    "other": "Nie wyeksportowano {n} symbolu schematu jednokreskowego / schematu (urządzenia zabezpieczające są zapisywane z zestawienia obwodów rozdzielnicy)"
   },
   "{n} tanınmayan blok eklemesi atlandı — gerekirse blok eşlemesine ekleyin": {
     "one": "Pominięto {n} nierozpoznane wstawienie bloku – w razie potrzeby dodaj je do mapowania bloków",

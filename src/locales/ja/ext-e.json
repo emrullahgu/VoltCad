@@ -1261,7 +1261,7 @@
   "boyutlardan": "寸法から",
   "Etkin soğutma yüzeyi (boş: Σ A0·b)": "有効冷却面積（空欄: Σ A0·b）",
   "Kayıp hesabı parametreleri": "損失計算のパラメーター",
-  "Devre yükleme katsayısı (RDF)": "定格分散係数 (RDF)",
+  "Devre yükleme katsayısı (RDF)": "定格不等率 (RDF)",
   "Çıkış devrelerinin eşzamanlı sürekli yüklenme oranı: I = RDF·Ib (1: tüm devreler Ib ile — güvenli taraf)": "分岐回路の同時連続負荷率: I = RDF·Ib（1: すべての回路が Ib — 安全側）",
   "Ana şalter / bara / besleme akımına pano eşzamanlılık katsayısı ks = {v} uygula": "主開閉器／母線／幹線の電流に分電盤の同時率 ks = {v} を適用",
   "Ana şalter kutup sayısı": "主開閉器の極数",

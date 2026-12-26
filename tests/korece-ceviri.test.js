@@ -15,7 +15,8 @@ test('ters anlam: alt iletken yalıtkan değildir, eşzamanlılık (≤ 1) tersi
   assert.deepEqual(having(/eşzamanl/i, /(?<!정격 )부등률|수용률/), []); // 정격 부등률: IEC 61439 RDF adı
   assert.equal(ko['Eşzamanlılık ks'], '동시율 ks');
   assert.deepEqual(having(/talep katsayı/i, /수요 계수|수요율/), []);
-  assert.deepEqual(having(/lisanssız/, /무허가|무면허/), []);
+  assert.deepEqual(having(/lisanssız/i, /무허가|무면허/), []);
+  assert.deepEqual(having(/kullanıcı doğrulamalı/, /검증한|검증된/), [], 'doğrulanacak değer doğrulanmış gösterilmez');
   assert.equal(ko[`menü${CTX}Verim`], '발전량');
   assert.doesNotMatch(ko['IEC 60364-5-53:2019 536.4 (seçicilik; eski baskıda 535.1 — baskıya göre doğrulanmalı)'], /기준$/);
 });
@@ -38,12 +39,14 @@ test('istem seçeneği ve açıklama İngilizce ya da Türkçe kalmaz', () => {
 
 test('tek terim: 주 차단기, 하위 분전반, 누전차단기, 단절점, 배치, 도면층, 심벌, 전압강하, 고압', () => {
   assert.deepEqual(having(/ana şalter/i, /주 ?(개폐기|스위치)/), []);
-  assert.deepEqual(having(/tali (pano|besleme)/i, /분기 분전반/), []);
+  assert.deepEqual(having(/tali (pano|besleme)/i, /분기 ?(분전)?반|Sub-dist/), []);
   assert.deepEqual(having(/^(?!sembol\u0004).*(?<!\p{L})KAK(?!\p{L})/su, /(?<!누전차단기 ?\()(?<![A-Za-z{_])RCD(?![A-Za-z_])/).filter((s) => !/누전차단기/.test(s.split(' → ').at(-1))), []);
   assert.deepEqual(having(/[Kk]esinti nokta/, /중단점|차단점/), []);
   assert.deepEqual(having(/^(Pafta|Paftaları çiz|Mod paftaları|Paftalar \(\{n\}\))$|paftada (yerleştirilemez|kullanılamaz)/, /시트/), []);
   assert.deepEqual(having(/^(?!.*PDF).*[Kk]atman/s, /레이어/), []);
   assert.deepEqual(having(/Sembol sekmesi/, /기호 탭|심볼/), [], `sekmenin adı: ${ko.Sembol}`);
   assert.deepEqual(having(/gerilim düşümü/i, /전압 강하/), []);
-  assert.deepEqual(having(/(?<!\p{L})OG(?!\p{L})|Orta gerilim/u, /중압/), []);
+  assert.deepEqual(having(/(?<!\p{L})OG(?!\p{L})|Orta gerilim/u, /중압|중전압|(?<!\p{L})MV(?!A)/u), []);
+  assert.notEqual(ko['Orta gerilim hattı'], ko['Yüksek gerilim hattı'], 'çizgi tipi listesinde OG ile YG ayrılır');
+  assert.equal(ko.YG, '특고압');
 });
