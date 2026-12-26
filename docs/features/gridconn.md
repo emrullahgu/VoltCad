@@ -213,3 +213,5 @@ checks[], issues[], counts, totals}`.
 - FV DC tarafı (Voc, string, DC koruma) bu birimin değil `src/pv/strings.js` ve 2e-7'nin işidir.
 - Bağlantı ön değerlendirmesi mühendislik yardımcısıdır; TEİAŞ / EDAŞ bağlantı görüşünün, resmî başvuru formlarının ve
   yetkili mühendis onayının yerine geçmez.
+
+- Projede STRING tasarımı varsa ağ modelindeki FV kaynaklarının toplam Sr değeri tasarımların evirici gücüyle karşılaştırılır. Hiçbir tasarım birleşimi %1 içinde tutmuyorsa `GEN.INPUT` (kontrol edilemedi) yazılır.

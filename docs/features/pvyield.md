@@ -103,3 +103,8 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Öz tüketimde batarya, talep yönetimi, tarife ve mahsuplaşma (net metering) yoktur.
 - Belirsizlik (P50/P90), yıllar arası değişkenlik ve iklim verisinin temsil gücü değerlendirilmez.
 - Yıllık ışınım ve AC enerji, motor dışı bağımsız bir zincirle (Astronomical Almanac güneş konumu, Hay-Davies, Faiman, PVWatts, kırpma dahil) ‰5 içinde aynıdır (`tests/r5-aydinlatma-ges-inceleme.test.js`). Perez ve De Soto bu karşılaştırmanın dışındadır.
+
+## Sonucun güncelliği
+- Özet, girdilerin izini (`lastSummary.key`) taşır. Tasarım, yerleşim, iklim verisi ya da ayar hesaptan sonra değişirse pencere ve elektrik hesap raporu sonucun güncel olmadığını yazar; PDF, XLSX ve CSV yeniden hesaplanana kadar verilmez.
+- Seçili STRING tasarımı silinmişse başka tasarımın verimi verilmez, hata yazılır. Yerleşim seçilmemişse tasarıma bağlı yerleşim kullanılır.
+- Çizimdeki yerleşimin modül sayısı tasarımdakinden farklıysa uyarı verilir: verim tasarımın tamamı içindir.

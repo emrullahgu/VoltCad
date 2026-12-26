@@ -649,7 +649,7 @@ const SEP_NOTE = t('Ayırma mesafesi, yakalama ucu/iletkeni veya iniş iletkeni 
 // YKMETRAJ ve genel metraja katkı
 // =====================================================================================
 // (proje verisine dokunmadan okur: yıldırım hesabı hiç açılmamış projede ext.lightning oluşturulmaz)
-registerBoqSection((doc) => { const H = getHost(); return lpsBoq(doc, { toM: H?.unitMm ? H.unitMm() / 1000 : 1, defaultL: H?.project?.()?.ext?.[KEY]?.Hb ?? '' }); });
+registerBoqSection((doc, ctx) => { const H = getHost(), P = ctx?.project || H?.project?.(); return lpsBoq(doc, { toM: H?.unitMm ? H.unitMm() / 1000 : 1, defaultL: P?.ext?.[KEY]?.Hb ?? '' }); });
 registerCommand(['YKMETRAJ', 'LPSBOQ'], 'lps_boq');
 registerAction('lps_boq', () => boqDialog());
 function boqDialog() {

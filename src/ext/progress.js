@@ -257,7 +257,7 @@ async function pickVcad() {
 function rowsOfNative(native, name, cs) {
   const doc = docFromNative(native, name);
   const panels = panelsOfNative(native);
-  return costQuantities(panels?.list || [], doc, panels?.source || null, { nested: cs.nested, linear: cs.linear, linearRules: cs.linearRules, extra: cs.extra }).rows;
+  return costQuantities(panels?.list || [], doc, panels?.source || null, { nested: cs.nested, linear: cs.linear, linearRules: cs.linearRules, extra: cs.extra, project: native?.panels || panels || {} }).rows;
 }
 /** kaynak: {kind:'contract'} | {kind:'version', id, name} | {kind:'file'} */
 async function runDiff(src) {

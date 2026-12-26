@@ -87,3 +87,5 @@ Yerleşik paket (kimlik `pv`, kaynak `pv`, kapsam `project`); tasarımlar `proje
 
 ## Dosyalar
 `src/pv/schema.js`, `src/pv/import-panond.js`, `src/pv/strings.js`, `src/rules/pv-strings.js`, `src/ext/pvstrings.js`, `data/pv/schema.json`, `data/catalog/generic/pv-ornek.json`; `src/catalog.js` ve `data/catalog/catalog-record-1.schema.json`'da yalnız tür listesi ve `pv` alanı eklendi. Testler: `tests/pvstrings.test.js`, `tests/pvstrings-ext.test.js` (örnek veriler `tests/pvstrings-fixtures.js`, kurgusal).
+
+- Tasarım numarası (`fv-1` …) hiçbir zaman yeniden verilmez: silinen tasarımın GESDC ayarı ve saha ölçümleri yeni tasarıma geçmez.

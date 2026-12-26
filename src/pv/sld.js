@@ -7,7 +7,7 @@
 import { cableLabelOut as cableLabel, fmtOut as f } from './dccable.js';
 import { elecWorst } from './elecdesign.js';
 
-import { tOut, t } from '../i18n.js';
+import { tOut, t, N_ } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
 export const SLD_LAYERS = Object.freeze({ sym: 'FV-TEKHAT', wire: 'FV-TEKHAT-HAT', text: 'FV-TEKHAT-YAZI' });
 export const SLD_LAYER_COLORS = Object.freeze({ 'FV-TEKHAT': '#ffff00', 'FV-TEKHAT-HAT': '#ffffff', 'FV-TEKHAT-YAZI': '#00ffff' });
@@ -15,6 +15,29 @@ export const SLD_BLOCKS = Object.freeze({
   string: 'VC_FV_STRING', box: 'VC_FV_BIRLESTIRICI', inv: 'VC_FV_EVIRICI', dcsw: 'VC_FV_DC_AYIRICI', meter: 'VC_SAYAC_CIFT', grid: 'VC_SEBEKE',
   fuse: 'VC_SIGORTA', spd: 'VC_PARAFUDR', brk: 'VC_MCB', trafo: 'VC_TRAFO', earth: 'VC_TOPRAKLAMA',
 });
+
+/**
+ * Çizimdeki tek hat şemasının yazıları güncel hesapla aynı mı (şema sıradan çizim nesnesidir, kendiliğinden yenilenmez).
+ * @param {CadDocument} doc · @param {object} res analyzePvElec sonucu
+ * @returns {boolean|null} true: farklı · false: aynı · null: çizimde bu tasarımın (izli) şeması yok
+ */
+export function sldDrift(doc, res) {
+  const id = res?.design?.id, drawn = new Map();
+  for (const k of doc?.order || []) {
+    const e = doc.items.get(k)?.e, p = typeof e?.pvSld === 'string' ? e.pvSld.lastIndexOf('|') : -1;
+    if (p < 0 || e.type !== 'TEXT' || e.pvSld.slice(0, p) !== id) continue;
+    if (!drawn.has(e.pvSld)) drawn.set(e.pvSld, new Set());
+    drawn.get(e.pvSld).add(e.text);
+  }
+  if (!drawn.size) return null;
+  if (!res.groups?.length) return true;
+  for (const [tag, have] of drawn) {
+    const want = new Set(buildPvSld(res, { maxInv: +tag.slice(tag.lastIndexOf('|') + 1) || 4 }).ents.filter((e) => e.type === 'TEXT').map((e) => e.text));
+    if (want.size !== have.size || [...want].some((s) => !have.has(s))) return true;
+  }
+  return false;
+}
+export const SLD_STALE = N_('Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin');
 
 /**
  * Tek hat şeması nesneleri.
@@ -32,6 +55,7 @@ export function buildPvSld(res, o = {}) {
   const d = res.design, cfg = res.cfg || {}, mod = d.module || {}, inv = d.inverter || {}, ac = res.ac || {};
   const nInv = d.config?.nInv || 1;
   const drawInv = nInv <= maxInv ? nInv : 1;
+  const tag = `${d.id}|${maxInv}`; // şema yazıları tasarımı ve çizim biçimini taşır: sldDrift güncel hesapla karşılaştırır
   const ents = [], blocks = new Set(), counts = { inserts: 0, lines: 0, texts: 0, byBlock: {} };
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
   const grow = (x, y) => { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); };
@@ -51,7 +75,7 @@ export function buildPvSld(res, o = {}) {
   };
   const tx = (x, y, s, h = th, right = false) => { // right: yazı bu noktada biter (sağa dayalı)
     const p = P(x, y);
-    ents.push({ type: 'TEXT', layer: SLD_LAYERS.text, colorIndex: 256, text: String(s), startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: h, rotation: 0, xScale: 1, halign: right ? 2 : 0, valign: 0 });
+    ents.push({ type: 'TEXT', layer: SLD_LAYERS.text, colorIndex: 256, text: String(s), startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: h, rotation: 0, xScale: 1, halign: right ? 2 : 0, valign: 0, pvSld: tag });
     counts.texts++; grow(p.x, p.y); grow(p.x + String(s).length * h * 0.6 * (right ? -1 : 1), p.y + h);
   };
   const lines = (x, y, arr) => arr.filter(Boolean).forEach((s, i) => tx(x, y - (i * th * 1.45) / u, s, th));

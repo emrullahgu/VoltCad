@@ -91,3 +91,8 @@ Yerleşik paket (kaynak `pv`, kapsam `project`). Yalnız **GESDC ayarı olan** t
 
 ## Dosyalar
 `src/pv/dccable.js`, `src/pv/dcprotect.js`, `src/pv/spd.js`, `src/pv/elecdesign.js`, `src/pv/sld.js`, `src/pv/trreport.js`, `src/rules/pv-protection.js`, `src/ext/pvelec.js`, `data/pv/cable-en50618.json`, `data/pv/tr-checklist.json`; `src/symbols.js` sonuna FV sembolleri eklendi (`// ---- d2u/pvelec ----`). Testler: `tests/pvelec.test.js` (el hesapları), `tests/pvelec-sld.test.js` (tek hat, semboller, proje dosyası — yapısal), `tests/pvelec-ext.test.js` (komutlar, kalıcılık, sahte ana makine).
+
+## Çizim ve ayarla tutarlılık
+- **String boyu (`PVE.STR.LEN`, uyarı):** GESDC'de girilen string kablosu boyu, çizime işlenen yerleşimdeki (GESYERLES) en uzun string hattından kısaysa bildirilir. Gerilim düşümü (`PVE.STR.VD`, `PVE.VD.TOTAL`) çizimdeki boyla sınırı aşıyorsa uygun sayılmaz. Birleştirici kutu varsa string ve ana DC boyunun toplamı karşılaştırılır. Penceredeki düğme çizimdeki boyu alır.
+- **Tek hat şeması (`PVE.SLD`, uyarı):** GESSLD yazıları tasarımın kimliğini taşır (`pvSld`, DXF'te VOLTCAD XDATA). Hesap değişip şemadaki yazılar eskiyince GESDC penceresi, MESAJLAR, elektrik hesap raporu ve GESRAPOR bunu yazar. Şema kendiliğinden yenilenmez: eskisini silip GESSLD ile yeniden çizin. Bu izden önce çizilmiş şemalar denetlenemez.
+- **Trafo gücü (`PVE.AC.TRAFO`, hata):** OG bağlantıda girilen trafo gücü eviricilerin toplam AC gücünden (cos φ'ye bölünmüş) küçükse. Trafo gücü girilmemişse denetim yazılmaz.
