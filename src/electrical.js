@@ -271,13 +271,49 @@ export const routeVerts = (e) => (e.vertices || []).filter((v) => !(v?.flag & 16
 export function circuitOfRoute(doc, e, labels = null) {
   if (e._circuit) return e._circuit;
   if (e.layer !== LINYE_LAYER) return null;
-  const M = ocsMatrix(e), v = M ? routeVerts(e).map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { x, y }; }) : routeVerts(e);
+  labels ||= routeLabels(doc);
+  return labelledRoute(e, labels) || branchRoutes(doc, labels).get(e) || null;
+}
+const wcsVerts = (e) => { const M = ocsMatrix(e); return M ? routeVerts(e).map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { x, y }; }) : routeVerts(e); };
+const segDist = (a, b, p) => { const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0; return Math.hypot(a.x + dx * u - p.x, a.y + dy * u - p.y); };
+const branchMemo = new WeakMap(); // etiket listesi (bir taramalık) → kollar
+/**
+ * Devre bilgisi olmayan çizimde etiket yalnız güzergâhın bir parçasındadır. Ucu yalnız bir devrenin etiketli güzergâhına (ya da onun koluna) değen
+ * etiketsiz çoklu çizgi o devrenin koludur: sayılmazsa hat boyu sessizce kısalır. Güzergâhın başına (pano ucu) değen ayrı bir hattır.
+ */
+function branchRoutes(doc, labels) {
+  if (branchMemo.has(labels)) return branchMemo.get(labels);
+  const out = new Map(), own = [], rest = [], tol = new Map();
+  branchMemo.set(labels, out);
+  for (const p of labels) tol.set(p.key, Math.max(tol.get(p.key) || 0, p.h * 0.02));
+  if (labels.length) for (const id of doc.order) {
+    const e = doc.items.get(id)?.e;
+    if (!isRoutePoly(e) || e._circuit || e.layer !== LINYE_LAYER) continue;
+    const v = wcsVerts(e), key = v.length > 1 ? labelledRoute(e, labels) : null;
+    if (key) own.push({ v, key }); else if (v.length > 1) rest.push({ e, v });
+  }
+  for (let grew = own.length > 0; grew && rest.length;) {
+    const add = [];
+    for (const r of rest) {
+      const keys = new Set();
+      for (const o of own) for (const p of [r.v[0], r.v.at(-1)]) {
+        const near = tol.get(o.key);
+        if (!o.branch && Math.hypot(o.v[0].x - p.x, o.v[0].y - p.y) <= near) continue;
+        if (o.v.some((b, i) => i && segDist(o.v[i - 1], b, p) <= near)) keys.add(o.key);
+      }
+      if (keys.size) { r.done = true; if (keys.size === 1) { const [key] = keys; out.set(r.e, key); add.push({ v: r.v, key, branch: true }); } }
+    }
+    own.push(...add); grew = add.length > 0;
+    for (let i = rest.length - 1; i >= 0; i--) if (rest[i].done) rest.splice(i, 1);
+  }
+  return out;
+}
+function labelledRoute(e, labels) {
+  const v = wcsVerts(e);
   let best = null, bd = Infinity;
-  for (const p of labels || routeLabels(doc)) {
+  for (const p of labels) {
     for (let i = 1; i < v.length; i++) {
-      const ax = v[i - 1].x, ay = v[i - 1].y, dx = v[i].x - ax, dy = v[i].y - ay, L = dx * dx + dy * dy;
-      const u = L ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / L)) : 0;
-      const d = Math.hypot(ax + dx * u - p.x, ay + dy * u - p.y);
+      const d = segDist(v[i - 1], v[i], p);
       if (d < bd) { bd = d; best = p; }
     }
   }

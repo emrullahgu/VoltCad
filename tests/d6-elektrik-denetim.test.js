@@ -7,6 +7,8 @@ import { normalizeNet, buildNetModel } from '../src/net/model.js';
 import { suggestModes } from '../src/net/opmodes.js';
 import { panelNetSc } from '../src/net/shortcircuit.js';
 import { renameNet } from '../src/panelkeys.js';
+import { CadDocument } from '../src/document.js';
+import { routeLengths } from '../src/electrical.js';
 
 const SRC = { SkQ: 500, Sr: 400, uk: 4, Pk: 4.6, Ur: 400, c: 1.1 };
 const row = (o) => ({ no: '1', desc: 'D', kind: 'diger', phase: '3F', P: 5, cos: 0.9, L: 20, cable: 'NYY 4x16', S: 16, curve: 'C', In: 32, ...o });
@@ -69,4 +71,20 @@ test('"D1" değişirken "D1/2" adlı pano varsa D1\'in 2 numaralı devresinin ş
   const net = { switches: { 'B:D1/2': { state: 'open' }, 'B:D1/2/1': { state: 'open' }, 'M:D1/2': { state: 'closed' } } };
   assert.deepEqual(Object.keys(renameNet(net, 'D1', 'DP', ['D1', 'D1/2']).switches).sort(), ['B:D1/2/1', 'B:DP/2', 'M:D1/2']);
   assert.deepEqual(Object.keys(renameNet(net, 'D1/2', 'X', ['D1', 'D1/2']).switches).sort(), ['B:D1/2', 'B:X/1', 'M:X']);
+});
+
+test('DXF R12: güzergâhın etiketsiz kolu da devrenin boyuna girer; iki devreye değen ya da panodan ayrıca çıkan kol girmez', async () => {
+  const { createEnv, openDocument, SAVERS } = await import('./roundtrip/harness.js'), env = await createEnv();
+  const doc = new CadDocument(), pl = (pts, c) => ({ type: 'LWPOLYLINE', layer: 'E-LINYE', colorIndex: 256, isVisible: true, flag: 0, vertices: pts.map(([x, y]) => ({ x, y, bulge: 0 })), ...(c ? { _circuit: c } : {}) });
+  const tx = (s, x, y) => ({ type: 'TEXT', layer: 'E-LINYE', colorIndex: 256, isVisible: true, text: s, startPoint: { x, y }, textHeight: 100, rotation: 0, _circuitLabel: s.split('  ')[0] });
+  doc.addLayer('E-LINYE');
+  doc.addEntities('g', [
+    pl([[0, 0], [10000, 0]], 'D/1'), tx('D/1  NYM 3x2,5', 5000, 40), pl([[4000, 0], [4000, 3000]], 'D/1'), pl([[4000, 3000], [6000, 3000]], 'D/1'), // 10 + 3 + 2 m
+    pl([[0, 6000], [8000, 6000]], 'D/2'), tx('D/2  NYM 3x2,5', 5000, 6040), // 8 m
+    pl([[9000, 0], [9000, 6000], [8000, 6000]]), pl([[0, 0], [0, -5000]]), // iki devreye değen çizgi; panodan çıkan etiketsiz ayrı hat
+  ]);
+  const boy = (d) => Object.fromEntries([...routeLengths(d, ['D'])].map(([k, v]) => [k, Math.round(v)]));
+  assert.deepEqual(boy(doc), { 'D/1': 15000, 'D/2': 8000 });
+  const d = openDocument(env, 'x.dxf', await SAVERS.find((s) => s.id === 'dxf-r12').save({ env, doc })).doc;
+  assert.ok(d.order.every((id) => !d.items.get(id).e._circuit)); assert.deepEqual(boy(d), { 'D/1': 15000, 'D/2': 8000 });
 });
