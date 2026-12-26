@@ -68,7 +68,9 @@ test('klinik: talep, paralel ana besleme ve röntgen düşümü el hesabıyla ay
 });
 
 test('tıbbi mekân: 710 kuralları denetlenmez, hiçbir çıktı "uygun" demez; tıbbi olmayan pano etkilenmez', async () => {
-  const P = klinik();
+  const P = klinik(), IMD = (n) => st(P, n).level.some((q) => q.code === 'PROT.IT_IMD');
+  // TN panodan beslenen IT bölümünde yalıtım izleme yoksa PANO da KURALDENETIM gibi kesin uygunsuz der
+  assert.equal(st(P, 'G2').status, 'bad'); assert.ok(IMD('G2') && !IMD('G1')); ad(P, 'G2').imd = true; assert.ok(!IMD('G2'));
   for (const n of ['G0', 'G1', 'G2', 'ADP']) assert.equal(st(P, n).status, 'unchecked', n);
   assert.equal(st(P, 'IDARI').status, 'ok'); // karşılaştırma: aynı değerlerle tıbbi olmayan pano
   const m = computeProject(P.list, P.source);
@@ -103,7 +105,7 @@ test('grup 1 mekân grup 2 olur: IT bölümü yalıtım izleme ve kendi döngü 
   assert.deepEqual(dimensionProject(P, { checkOnly: true, sc: () => null }).rows.filter((x) => x.pano === 'G1').map((x) => x.criteria.c3.status), ['unchecked', 'unchecked']);
   // ikinci IT panosu Ze'yi ilkinden türetir: 2·Ia·Zs ≤ U; ikinci panoda IMD aranmaz
   g.Ze = 0.2; g.imd = true; P.list.push(pano('G1-B', 'G1', 'NYY 5x6', 6, 10, [c('1', 'Priz', 'priz', 'L1', 1, 0.9, 10, 'NYM 3x2,5', 2.5, { rcd: false })], { med: '2' }));
-  r = computeProject(P.list, P.source).get('G1-B'); near(r.Ze, 0.2 + Math.hypot((1.2 * 10 / 56) * (2 / 6), (2 * 0.08 * 10) / 1000), 1e-9); assert.equal(r.rows[0].loop.ok, true); assert.deepEqual(imd(), []);
+  r = computeProject(P.list, P.source).get('G1-B'); near(r.Ze, 0.2 + Math.hypot((1.2 * 10 / 56) * (2 / 6), (2 * 0.08 * 10) / 1000), 1e-9); assert.equal(r.rows[0].loop.ok, true); assert.deepEqual(imd(), []); assert.ok(!st(P, 'G1-B').level.some((q) => q.code === 'PROT.IT_IMD'), 'IT bölümünün içindeki panoda aranmaz');
   tutarli(P, 'grup 2');
 });
 

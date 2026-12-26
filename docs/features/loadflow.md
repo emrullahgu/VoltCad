@@ -71,6 +71,9 @@ Devre ve pano verisi pano cetvelinden (`panel.js`), kablo R20 / X değerleri kat
 | OG + trafo / trafo | Ur/√3 · Uop · (1 + kademe) | ZT = uk·Ur²/Sr, RT = Pk·Ur²/Sr², XT = √(ZT² − RT²) (+ ZQ, AG'ye indirgenmiş) — IEC 60076-1:2011 3.6, 3.7.1 |
 | Jeneratör, KGK, FV, depolama | Ur/√3 · Uop | 0 — kararlı halde AVR / evirici uç gerilimini tutar |
 
+FV ve depolama eviricisi yalnız adada başka kaynak (şebeke, trafo, jeneratör, KGK) yoksa gerilim kaynağıdır. Başka kaynak varsa şebekeyi izler ve üretimi 0
+alınır: besleme hatları gece de bütün yükü taşır (`genIdle` bilgisi). BOYUTLANDIR bu akımı kullanır. Üretimli ve şarjlı durumlar GESBAGLANTI'dadır.
+
 Trafo faz başına ayrık empedansla modellenir (Dyn bağlantıda sıfır bileşen empedansı ≈ pozitif bileşen kabulü). Pk
 girilmemişse RT = 0, Pk tutarsızsa (RT > ZT) RT = ZT alınır ve bilgi bulgusu yazılır. Evirici kaynaklarda faz akımı
 `Ilimit·Ir`'yi aşarsa hata bulgusu verilir (Ilimit ürün varsayılanıdır, standart değeri değildir).

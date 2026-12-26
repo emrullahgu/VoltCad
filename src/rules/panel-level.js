@@ -190,7 +190,9 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     if (!(+pn.limitTotal > 0) && !['sayac', 'trafo'].includes(res.supply ?? pn.supply)) add('PNL.SUMUNK', t('Kaynaktan Σ%e sınırı denetlenmedi: besleme şekli seçilmedi'));
     else if (!feedDropKnown(pn)) add('PNL.SUMUNK', feedMissText(feedDropMiss(pn), t));
   }
-  if (!f.busway && cableConflicts(f).length) out.push({ code: 'PNL.FEEDCABLE', text: t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: f.cable, fark: conflictText(f) }) });
+  // yük birden çok fazdaysa besleme üç fazlıdır: 3 damarlı kablo (tek fazlı abonelikten kalan) yetmez; tek fazlı yükte 3 damar doğrudur
+  const f3 = Object.values(res.phases || {}).filter((v) => v > 0).length > 1 ? { ...f, phase: '3F' } : f;
+  if (!f.busway && cableConflicts(f3).length) out.push({ code: 'PNL.FEEDCABLE', text: t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: f.cable, fark: conflictText(f3) }) });
   if (res.main && res.feedAmp?.needIz) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: Iz′ bilinmiyor, akım taşıma denetlenmedi', { cable: f.cable || '—' }) });
   const amp = res.feedAmp || {}, kgUnk = amp.kgMissing || amp.kgOut;
   if (res.main && !amp.needIz && (kgUnk || amp.izMiss?.length) && amp.okIz !== false) {

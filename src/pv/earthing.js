@@ -22,7 +22,7 @@
 //   OG bağlantı                 : çerçeveler OG/AG ortak topraklamaya bağlıysa OG toprak arızasında UE = r·IE·ZE; ölçüt UE ≤ UTp
 //                                 ya da UT ≤ UTp. UTp(tf) TEK yerden — proje topraklama yöntemi (src/earthing/method.js, TOPRAKYONTEM);
 //                                 elle UTp girilirse resolveUTp kuralı gereği eğriden önce gelir.
-import { analyzePvElec, normalizeElec, lpsFromProject } from './elecdesign.js';
+import { analyzePvElec, normalizeElec, lpsFromProject, acSystem } from './elecdesign.js';
 import { EARTHING } from './dcprotect.js';
 import { projectEarthing, evaluateEarthing, verifyFinding, methodLabel, DEFAULT_METHOD } from '../earthing/method.js';
 
@@ -116,6 +116,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
   const c = normalizeEarth(earthCfg);
   const e = normalizeElec(elecCfg || {});
   const project = env.project || null;
+  const as = acSystem(e.ac, project); e.ac.sys = as.sys;
   const sit = env.sit || lpsFromProject(project, e.spd);
   const checks = [], notes = [];
   const add = (code, ok, severity, message, clause) => checks.push({ code, ok, severity: ok === true ? 'ok' : ok === null ? 'unchecked' : severity, message, clause });
@@ -186,8 +187,9 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
   }
 
   // ---- TT sistemi
-  if (e.ac.sys === 'TT') {
-    const { RA, IdN, UL } = c.tt;
+  if (as.proj && [as.proj, e.ac.sys].includes('TT')) add('FV.TOPRAK.TT', null, 'unchecked', t('GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde "Sistem" alanını düzeltin', { sys: e.ac.sys, proj: as.proj }), EARTH_REFS.tt);
+  else if (e.ac.sys === 'TT') {
+    const { IdN, UL } = c.tt, RA = c.tt.RA ?? as.Ra; // boşsa kök panonun RA'sı
     if (RA == null || IdN == null) add('FV.TOPRAK.TT', null, 'unchecked', t('TT sistemi: topraklama direnci RA ve KAK anma farkı akımı IΔn girilmedi'), EARTH_REFS.tt);
     else {
       // 0 / eksi RA ve IΔn olanaksızdır; dokunma gerilimi sınırı 50 V'u aşamaz (411.5.3), daha küçüğü (ör. 25 V) girilebilir

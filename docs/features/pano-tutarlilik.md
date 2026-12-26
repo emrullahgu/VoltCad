@@ -60,6 +60,13 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - **Tıbbi mekân:** Program IEC 60364-7-710 kurallarını (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi, aktarma süresi) denetlemez. Bu mekânlardaki devrelere "Uygun" yazılmaz; `PNL.MED` nedenini yazar. Mekân, pano penceresindeki **Tıbbi mekân** alanından (grup 0, 1, 2) ya da pano adı ve devre açıklamasından ("Ameliyathane", "Röntgen", "Operating room"…) tanınır. Yanlış tanınan panoda **tıbbi değil** seçin. Alan pano içindir: farklı gruptaki odaları ayrı panolara bölün. Grup 2 seçili IT panosunda priz devresi için KAK istenmez.
 - **IT bölümü:** TN ya da TT panodan beslenen IT panosu ayırma trafosu gerektirir; bu trafo modelde yoktur. Ze üst panodan türetilmez (panoya girin) ve Σ%e "denetlenemedi" olur. Yalıtım izleme cihazı IT bölümünün başladığı panoda aranır.
 
+## Koruma kuralları ve besleme kablosu
+
+- Koruma paketinin kesin uygunsuzlukları (KAK tipi, TN-C'de KAK ve PEN kesiti, IT yalıtım izleme) PANO, CSV, çizilen cetvel, TESISATDENETIM ve raporun devre satırında da yazılır: araç şarjı A tipi KAK ile "Uygun" görünmez. KURALDENETIM'de bulgu bir kez çıkar (`PROT.*`).
+- Kök panonun yükü birden çok fazdaysa 3 damarlı besleme kablosu hatadır (`PNL.FEEDCABLE`). Bütün yük tek fazdaysa 3 damar doğrudur.
+- Ağ modelinde kaynak verisi (S"k) eksikse hesaplanan akım yalnız üst sınırdır, panoya girilen Ik3'ün yerine geçmez. Ek kaynakların hepsi FV ya da batarya eviricisi ise katkıları (Ilimit·Ir) girilen Ik3'e eklenir; başka kaynak varsa kesme kapasitesi "kontrol edilemedi" olur. Üst sınır Icn'i aşmıyorsa sonuç uygundur; girilen Ik3 tek başına aşıyorsa uygunsuzdur.
+- Tek fazlı abonelik ayrı bir besleme türü değildir: bütün devreler aynı faza yazılır. Ana şalter ve tali pano besleme koruması yine 3 kutuplu, tali pano beslemesi 5 damarlı kabul edilir.
+
 ## Çizimden aktarım (DEVRE ve "Çizimden güncelle")
 
 - GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Boş ya da okunamayan güç 0 sayılmaz: P küçültülmez (bilinen toplam daha büyükse ona çıkar), devre "kontrol edilemedi" olur. Bütün güçler girilip ya da o semboller kaldırılıp yeniden aktarılınca kalkar. P cetvelde elle yazılınca da kalkar (aynı değer yeniden yazılabilir) ve sonraki aktarımlarda geri gelmez; devrenin sembolleri ya da güçleri değişirse yeniden denetlenemez olur. Elle yazılan P çizimdeki bilinen toplamdan küçükse geçerli sayılmaz.
@@ -92,6 +99,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 - Üst panodaki tali pano çıkış şalterleri sayılır. 125 A üstü cihaz "Kompakt şalter (MCCB)" olarak yazılır.
 - Paralel hatta kalem adı tek kablodur, miktar n·L'dir: 2 paralel `4x185`, 20 m → `4x185`, 40 m.
+- Panoda tanımlı aşırı gerilim koruma cihazı (BOYUTLANDIR, "Koruma" bölümü) METRAJ ve MALIYET'te tipiyle bir adet sayılır.
 - FV tek hat şeması, antet ve pano ön görünüşü malzeme sayılmaz; şema sembollerinin adları ve adetleri notta yazılır. Projedeki panonun sembolü "Dağıtım panosu" satırındadır.
 - Boyu girilmemiş devreler ve pano beslemeleri METRAJ ve MALIYET notunda listelenir; kablo adı yazılmamış beslemede 0 m kablosuz bağlantıdır. Boyu olup adı yazılmamış besleme "(tanımsız)" adıyla sayılır.
 - Bara kanalı atanmış hatta şema, cetvel, rapor ve metraj kanal tipinin adını yazar; satırda kalan eski kablo adı gösterilmez.

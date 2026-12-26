@@ -501,13 +501,15 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 /**
  * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
  * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
- * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>}>|null}
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, conv: number|null}>|null}
  */
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
   const R = scAnalyze(buildNetModel({ project: { list, source }, net }), { settings: { ...normalizeSc(sc), motors: 'off' } });
   const names = new Map(R.modes.map((m) => [m.id, m.name])); // Ik3max'ı belirleyen işletme modu
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk }]));
+  // ek kaynakların hepsi akım sınırlı evirici ise (FV, batarya) katkıları bilinir: şebeke verisi eksikse panoya girilen Ik3'e eklenir
+  const own = R.sources.filter((s) => net.sources?.some((q) => s.id === `SRC:${q.id}`)), conv = own.length && !net.couplings?.length && own.every((s) => s.max.type === 'i') ? own.reduce((a, s) => a + s.max.Ilim, 0) : null;
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, conv }]));
 }
 
 // ---------------------------------------------------------------- CSV

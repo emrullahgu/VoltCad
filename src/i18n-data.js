@@ -223,7 +223,7 @@ const TEMPLATES = [
   N_('Otomatik sigorta (MCB) {c} A {p}'),
   N_('Kaçak akım rölesi (KAK) {i} mA {x} tipi {p}'),
   N_('Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}'),
-  N_('Kaçak akım rölesi (KAK) {i} mA {x} tipi 4P (pano girişi)'),
+  N_('Kaçak akım rölesi (KAK) {i} mA {x} tipi 4P (pano girişi)'), N_('Aşırı gerilim koruma cihazı (SPD) Tip {type}'),
   N_('Pano ana şalteri {a} A'),
   N_('{l} katmanı yoksa oluştur (ACI 1), geçerli yap, polyline çiz'),
 ].map((src) => ({ src, ...compile(src) }));

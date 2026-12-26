@@ -15,7 +15,7 @@ export default {
   id: 'panel', name: t('Pano cetveli'), version: '1', source: 'dim',
   desc: t('Devre ve pano denetimleri: Ib ≤ In ≤ Iz′, gerilim düşümü, otomatik kesme (Zs·Ia), KAK, motor kalkışı, kesme kapasitesi, seçicilik'),
   rules: [
-    ...ROW_RULES.map((r) => ({
+    ...ROW_RULES.filter((r) => !r.own).map((r) => ({
       code: r.code, scope: 'circuit', severity: r.severity, clause: r.clause, fix: r.fix,
       check: (t) => {
         const x = rowRuleContext(t.pn, t.row);

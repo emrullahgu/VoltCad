@@ -9,6 +9,8 @@ import { riskOutcome } from '../lightning/risk.js';
 import { lpsSituation, dcSpdCheck, acSpdCheck, SPD_REFS, UP_MARGIN, NEAR_LIMIT_M, UW_SANE_KV } from './spd.js';
 import { groupBeyondTable, izCorrected, minSectionForIn, IZ_SECTIONS } from '../ampacity.js';
 import { kcSimple, KM_TABLE } from '../lightning.js';
+import { earthingResolver } from '../net/protection.js';
+import { panelNet } from '../panel.js';
 
 import { t, tOut, N_ } from '../i18n.js';
 import { birlesik, pozitif, sinir } from '../karar.js';
@@ -33,7 +35,7 @@ export const ELEC_DEFAULTS = Object.freeze({
   sw: Object.freeze({ Ue: null, Ie: null, integrated: true }),
   vd: Object.freeze({ string: 1, main: 1, total: 1.5 }),
   spd: Object.freeze({ lps: 'auto', sepKept: 'auto', dc: null, near: null, UwInv: null, UwMod: null, Lcable: null }),
-  ac: Object.freeze({ U: 400, U0: 230, sys: 'TN-S', cosphi: 1, L: 20, S: null, method: 'C', Tamb: 30, group: 1, In: null, vdLimit: 1,
+  ac: Object.freeze({ U: 400, U0: 230, sys: 'auto', cosphi: 1, L: 20, S: null, method: 'C', Tamb: 30, group: 1, In: null, vdLimit: 1,
     cableType: 'N2XH', spd: null, spdInv: null, Lspd: null, uwCat: 'II', connection: 'AG', trafo_kVA: null, mainIn: null }),
   report: false,
 });
@@ -91,6 +93,19 @@ export function lpsFromProject(project, spdCfg = {}) {
   const sepKept = spdCfg.sepKept === 'yes' ? true : spdCfg.sepKept === 'no' ? false : null;
   const risk = riskOutcome(lt?.risk); // IEC 62305-2 (YILDIRIMRISK): YKS gerekliyse ve durum bilinmiyorsa YKS var sayılır
   return lpsSituation({ lps, sepKept, sep, risk });
+}
+
+/**
+ * Evirici AC tarafının topraklama sistemi. 'auto': projeden (kök panolar, ağ modeli); proje belirtmiyorsa TN-S. Elle seçilen sistem korunur,
+ * projedekinden farklıysa proj dolu döner: TT'den TN-C-S'ye geçen ya da TT olduğu hâlde GESDC'de TN-S kalmış projede denetim eksik kalmasın.
+ * @returns {{sys: string, proj: string|null, Ra: number|null}} proj: seçimle çelişen proje sistemi; Ra: kök panonun RA değeri (en büyüğü)
+ */
+export function acSystem(ac, project, net = panelNet()) {
+  const list = Array.isArray(project?.list) ? project.list.filter((p) => p?.name) : [], names = new Set(list.map((p) => p.name)), of = earthingResolver({ list }, net);
+  const roots = list.filter((p) => !p.parent || !names.has(p.parent)), q = roots.map((p) => of(p.name)), S = [...new Set(q.filter((x) => !x.assumed).map((x) => x.sys))];
+  const known = q.length && S.length === 1 && q.every((x) => !x.assumed) ? S[0] : null, own = ac?.sys && ac.sys !== 'auto' ? ac.sys : null;
+  const Ra = roots.map((p) => pozitif(p.Ra)).filter((v) => v != null);
+  return { sys: own ?? known ?? 'TN-S', proj: own && known && known !== own ? known : null, Ra: Ra.length === roots.length && Ra.length ? Math.max(...Ra) : null };
 }
 
 /** Bunun altındaki evirici AC gerilimi birim hatası sayılır (program ölçütü, standart değeri değildir) */
@@ -158,7 +173,8 @@ const tagOf = (g, many) => (many ? `MPPT ${g.mppt + 1}: ` : '');
  */
 export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   const c = normalizeElec(cfg);
-  const sit = env.sit || lpsFromProject(env.project, c.spd);
+  const sit = env.sit || lpsFromProject(env.project, c.spd), as = acSystem(c.ac, env.project);
+  c.ac.sys = as.proj === 'IT' ? 'IT' : as.sys; // proje IT ise Uc hat gerilimine göre aranır (elverişsiz olan)
   let r;
   try { r = checkDesign(design); } catch (err) { return { ok: false, errors: [String(err?.message || err)], groups: [], checks: [], notes: [], cfg: c, sit }; }
   if (!r.limits?.ok || r.errors?.length || !r.totals) return { ok: false, errors: r.errors?.length ? r.errors : r.limits?.errors || [t('STRING tasarımı hesaplanamadı')], groups: [], checks: [], notes: r.notes || [], cfg: c, sit, strings: r };
