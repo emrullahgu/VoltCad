@@ -7,7 +7,7 @@
 ## Komutlar
 | Komut | Diğer adlar | İş |
 |---|---|---|
-| `GESYERLES` | `FVYERLES`, `PVLAYOUT`, `GESYERLEŞ` | Seçili kapalı sınır (+ engeller, yol çizgileri) için yeni yerleşim kaydı ve pencere; seçimde sınır yoksa ve kayıt varsa mevcut kayıtlar açılır |
+| `GESYERLES` | `FVYERLES`, `PVLAYOUT`, `GESYERLEŞ` | Seçili kapalı sınır (+ engeller, yol çizgileri) için yeni yerleşim kaydı ve pencere; bu sınırın kaydı zaten varsa yenisi açılmaz, mevcut kayıt seçimle güncellenir (seçilmeyen ama çizimde duran engel ve yollar korunur); seçimde sınır yoksa ve kayıt varsa mevcut kayıtlar açılır |
 | `GESSIRA` | `SIRAARALIGI`, `SIRAARALIĞI`, `PVPITCH` | Sıra adımı / GCR / sınır açısı hesap penceresi |
 | `GUNESKONUM` | `GÜNEŞKONUM`, `SUNPOS` | Tarih, saat, yer için güneş yükselti, azimut, deklinasyon, saat açısı, zaman denklemi |
 
@@ -94,6 +94,7 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - STRING tasarımına bağlı yerleşimde modül sonradan değişirse güç ve (katalogda varsa) ölçüler yerleşime de yansır. Eşleme izi olmayan eski kayıtta güç ya da modül tasarımınkinden farklıysa değer değiştirilmez: iki değer pencerede ve hesap notlarında gösterilir, geçerli olanı kullanıcı seçer. Katalogda mekanik ölçü yoksa örnek ölçüler kullanılır; pencerede ve hesap notlarında uyarı, kullanıcı ölçü girene kadar kalır. MPPT başına farklı paralel sayısı (Np listesi) korunur.
 - Metraj metni belgenin çıktı dilindedir; yerleştirmeden sonra dil değişirse metraj da değişir (yerleştirme özeti saklanır, metin saklanmaz). Eski kayıtlarda yeniden yerleştirene kadar Türkçe kalır.
 - Gölge ölçütünde bitiş saati, örnekleme adımına denk gelmese de her zaman denetlenir.
+- Sınır, engel ve yol nesneleri izlenir (`geom.src` UID'leri): yeniden yerleştirme şimdiki biçimlerini alır. Yerleştirmeden sonra sınır, engel, modül, string düzeni ya da ayar değişirse metraj ve rapor uyarır. Yerleştirme özeti geri al / yinele ile çizimle birlikte değişir. Sonradan çizilen ama GESYERLES seçimine katılmayan yeni bir engel bilinemez.
 - Gölge oranı bağımsız ışın yöntemiyle, güneş konumu NREL SPA raporundaki örnekle karşılaştırılmıştır (`tests/r5-ges.test.js`).
 
 ## Dosyalar

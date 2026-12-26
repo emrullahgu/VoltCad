@@ -1,0 +1,40 @@
+{
+  "{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM": {
+    "one": "{n} 个应急灯具未计入一般照明计算（正常运行时熄灭）— 应急照度请使用 ACILDENETIM",
+    "other": "{n} 个应急灯具未计入一般照明计算（正常运行时熄灭）— 应急照度请使用 ACILDENETIM"
+  },
+  "oda yüksekliği ya da çalışma düzlemi değişti": "房间高度或工作面已更改",
+  "yüzey hesaplanamıyor": "无法计算该面",
+  "Em {a} lx → şimdi {b} lx": "Em {a} lx → 现为 {b} lx",
+  "MF {a} → şimdi {b}": "MF {a} → 现为 {b}",
+  "oda sınırı ya da yüksekliği değişti": "房间边界或高度已更改",
+  "gereksinim değişti": "要求已更改",
+  "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}：房间边界已更改，计算面仍在旧边界上 — 请删除该面并用 ODAYUZEY 重新创建",
+  "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. {cmd} ile yeniden hesaplayın.": "已过期 — 计算后图形已更改，数值无效：{list}。请用 {cmd} 重新计算。",
+  "FOTOMETRİ ile yeniden hesaplayın": "请用 FOTOMETRİ 重新计算",
+  "armatür gücü {a} W → şimdi {b} W": "灯具功率 {a} W → 现为 {b} W",
+  "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "区域功率 {a} W 与图形中的灯具不符（现为 {b} W）— 请在 LENI 窗口中重新生成区域",
+  "Aydınlatma sonuçlarının güncelliği": "照明结果的时效性",
+  "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "灯具、类型、房间或维护系数更改后未重新计算的照明结果及平面图上的摘要文字",
+  "Bayat aydınlatma sonucu": "照明结果已过期",
+  "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}：已过期，{why}；图形中的文字和保存的结果是旧的",
+  "{cmd} ile yeniden hesaplayın": "请用 {cmd} 重新计算",
+  "alan çizimde yok": "图形中没有该区域",
+  "{n} armatür silindi": "已删除灯具：{n} 个",
+  "armatür konumu, yüksekliği ya da tipi değişti": "灯具位置、高度或类型已更改",
+  "alan sınırı değişti": "区域边界已更改",
+  "alana {n} armatür eklendi": "区域内新增灯具：{n} 个",
+  "{name}: çatı sınırı, engel, modül, string düzeni ya da yerleşim ayarı yerleştirmeden sonra değişti; çizim ve sayılar eski duruma aittir — GESYERLES ile yeniden yerleştirin": "{name}：布置后屋顶边界、障碍物、组件、组串配置或布置设置已更改；图形和数量属于旧状态 — 请用 GESYERLES 重新布置",
+  "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "已更新该边界的现有布置：{name}{kept} — “放置到图形中”将替换原有组件",
+  " ({n} önceki engel / yol korundu)": {
+    "one": "（保留 {n} 个原有障碍物/通道）",
+    "other": "（保留 {n} 个原有障碍物/通道）"
+  },
+  "BAYAT — modül, evirici, string düzeni, yerleşim, iklim verisi ya da kayıplar hesaptan sonra değişti; bu verim şimdiki projeye ait değil. GESVERIM ile yeniden hesaplayın.": "已过期 — 计算后组件、逆变器、组串配置、布置、气象数据或损耗已更改；该发电量不属于当前项目。请用 GESVERIM 重新计算。",
+  "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "图形中的布置有 {have} 块组件，STRING 设计为 {need} 块；年发电量按设计的组件数计算 — 请修正设计或布置",
+  "{name}: BAYAT — çizim hesaptan sonra değişti ({why}); yeniden hesaplayın": "{name}：已过期 — 计算后图形已更改（{why}）；请重新计算",
+  "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. Yeniden hesaplayın.": "已过期 — 计算后图形已更改，数值无效：{list}。请重新计算。",
+  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}组串电缆输入为 {L} m，图形布置中最长的组串端为 {lay} m — 电压降按较短长度计算",
+  "String kablosu boyu yerleşimdekinden kısa girilmiş": "输入的组串电缆比布置中的短",
+  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "请在 GESDC 窗口中按布置中最长的组串端输入组串电缆长度"
+}

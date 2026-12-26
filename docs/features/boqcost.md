@@ -1,5 +1,7 @@
 # Canlı metraj + maliyet (keşif): poz, birim fiyat, fire payı, fiyat listesi
 
+> GES yerleşimi ve yıldırımdan korunma gibi eklenti metraj bölümleri (`registerBoqSection`) MALIYET miktarlarına da METRAJ ile aynı satırlarla girer.
+
 METRAJ kalemleri (kablolar tip ve boy, otomatik sigortalar, kaçak akım röleleri, ana şalterler, panolar, semboller/bloklar, kanal/boru boyları ve elle eklenen kalemler) kullanıcının yüklediği **birim fiyat listesindeki pozlara** bağlanır. Sağ paneldeki **Maliyet** sekmesi çizim ya da pano cetveli değiştikçe kendiliğinden yenilenir. Sekme toplamları, pano ve kategori dökümünü, fire payını, işçilik payını ve KDV'yi gösterir. Sonuç CSV (Excel) olarak kaydedilebilir ve elektrik hesap raporuna bölüm olarak eklenebilir.
 
 - Kod: `src/boqcost.js` (miktar, eşleştirme, maliyet; DOM yok), `src/prices.js` (CSV fiyat listesi ayrıştırıcı, şablon, kurgusal örnek), `src/ext/boqcost.js` (komutlar, sekme, rapor bölümü).

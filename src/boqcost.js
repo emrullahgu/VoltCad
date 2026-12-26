@@ -11,13 +11,15 @@ import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
 import { normCable, parallelCount, lineName, diagramFilter, diagramNotes } from './boq.js';
+import { registry as EXT } from './ext-api.js';
+import { effectiveBlockName } from './dxf/effname.js';
 import { isMccbRow } from './selectivity.js';
 
 export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
 import { fold, unitFactor, unitKey, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum } from './prices.js';
-import { t, tOut, N_ } from './i18n.js';
+import { t, tOut, N_, withOutLang, getLang, SOURCE_LANG } from './i18n.js';
 import { srcOut, itemOut, pctOut } from './i18nout.js';
 import { round } from './report-round.js';
 export { round };
@@ -127,7 +129,18 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    const { diag, skip } = diagramFilter(doc, list);
+    // eklenti metraj bölümleri (GES yerleşimi, yıldırımdan korunma): METRAJ ile aynı satırlar; kalem adları kaynak dilde (eşleme anahtarı)
+    const own = new Set();
+    for (const fn of EXT.boqSections || []) {
+      try {
+        const b = withOutLang(SOURCE_LANG, () => fn(doc));
+        if (!b) continue;
+        for (const r of b.rows || []) add(r.grp, r.item, r.unit, +r.qty || 0, '', r.note);
+        for (const n of b.skipBlocks || []) own.add(n);
+        if (b.notes?.length) { notes.push(...withOutLang(getLang(), () => fn(doc)).notes); notesOut.push(...fn(doc).notes); }
+      } catch { /* eklenti hatası maliyeti engellemez */ }
+    }
+    const { diag, skip: dskip } = diagramFilter(doc, list), skip = (x, box) => own.has(effectiveBlockName(doc, x.name)) || dskip(x, box);
     try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false, skip }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
     for (const x of inst) {
       const d = dyn.get(x.name);

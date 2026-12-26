@@ -16,20 +16,23 @@ import {
   evalSurface, checkStats, taskRequirements, loopsArea, flatArea, flattenLoop, ROLES, ORIENTS, SURF_MEASURES, surfaceMeasure, surfaceStats,
 } from '../light/calcsurf.js';
 import { prepareScene, resolveInstances, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
+import { sceneSignature } from '../light/radiosity.js';
+import { hashStr } from '../light/scenes.js';
 import { typesFromLibrary } from '../light/phfile.js';
 import { axisWarning } from '../light/axischeck.js';
 import { luminairesFromInserts, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
-import { t, tn, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
+import { isEmergencyOnly, droppedNote } from './emergency.js';
+import { t, tn, tOut, N_, fmtNum, fmtNumOut, numLocale, getOutLang, getLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
-import { todayIso } from '../i18nout.js';
+import { todayIso, toOut } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
-/** Başlangıç değerleri — PROJE KABULÜDÜR (standart değeri değildir) */
-const DEFAULTS = { z: 0.85, MF: 0.8, values: true, outlines: true, textH: 0.1 };
+/** Başlangıç değerleri — PROJE KABULÜDÜR (standart değeri değildir). MF boş: FOTOMETRİ'deki proje bakım faktörü izlenir */
+const DEFAULTS = { z: 0.85, MF: '', values: true, outlines: true, textH: 0.1 };
 /** Kabuller metni (N_ ile işaretli; gösterirken t() / raporda tOut()) */
 const ASSUME = N_('Yalnız doğrudan bileşen hesaplanır (yansımalar yok) — sonuç gerçek aydınlık düzeyinin altında kalır; engel/gölge dikkate alınmaz. Izgara: EN 12464-1 p = 0,2·5^log10(d) üst sınırı, hücre en/boy ≤ 2, hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı (0,5 m) çıkarılır. Yakın çevre (0,5 m) ve arka plan (3 m) bantları görev alanından yaylı dış öteleme ile türetilir ve mahal sınırıyla kırpılır. Gereksinim tablosu ikincil kaynaklara dayanır ve kullanıcı tarafından yürürlükteki TS EN 12464-1 ile doğrulanmalıdır; etkinlik profilleri yalnız kurgusal örnektir. Armatür tipi / yüksekliği / eğimi FOTOMETRİ komutunun armatür tipleri ve ARMATURTIPI değerlerinden alınır. Armatür olarak yalnız VoltCAD aydınlatma sembolleri, FOTOMETRİ blok eşlemesindeki bloklar ve ARMATURTIPI / tip özniteliği taşıyan eklemeler sayılır.');
 
@@ -56,7 +59,7 @@ registerXdataField({
 
 /** Belge kapsamlı sonuçlar (yüzey UID'sine göre); .vcad'de saklanır */
 function results(doc) { doc._lightcalc = doc._lightcalc || { results: [] }; return doc._lightcalc; }
-const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no'];
+const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no', 'mfp', 'v', 'rk'];
 function cleanResult(r) {
   if (!r || typeof r !== 'object') return null;
   const o = {};
@@ -85,6 +88,49 @@ function liveResults(doc) {
     if (r.parent) { const d = live.get(String(r.parent)); return !!d && d.r === 'task' && (d.o || 'h') === 'h'; }
     return live.has(String(r.uid));
   }).map((r) => { const name = outName(r); return name === r.name ? r : { ...r, name }; });
+}
+/** Kayıtlı sonuç ile şimdiki hesap aynı mı (‰5; ekranda görünen farktan küçük) */
+const yakin = (a, b) => (a == null || b == null ? (a ?? null) === (b ?? null) : Math.abs(a - b) <= 0.005 * Math.max(Math.abs(a), Math.abs(b), 1e-9));
+const freshCache = new WeakMap(); // belge → {key, list}
+/**
+ * liveResults + bayatlık: sonuç, armatürlerin / yüzeyin / MF'nin şimdiki durumuyla yeniden hesaplanıp karşılaştırılır (uzaktaki bir
+ * armatürün değişmesi değeri değiştirmiyorsa sonuç güncel kalır). Uymayan sonuçta stale: neden metni (çıktı dili), ok: null;
+ * sürüm işareti (v) taşımayan eski kayıtta karar korunur, yalnız uyarılır (staleOld).
+ */
+function freshResults(doc, tr = tOut) {
+  const res = liveResults(doc);
+  if (!res.length) return res;
+  const byUid = new Map(), roots = new Map();
+  for (const [id, it] of doc.items) if (isSurf(it.e) && it.e.uid) byUid.set(String(it.e.uid), [id, it.e]);
+  const project = photometryCtx().MF;
+  let sig = '';
+  try { const s = sceneSignature(buildScene(doc, 1).scene); sig = s.hash + s.k.join(); } catch { sig = ''; }
+  const rooms = [...byUid.values()].map(([, e]) => (e._calcsurf.rm ? [roomLoops(doc, e._calcsurf.rm), roomTie(doc, e, 1)?.key] : null));
+  const key = JSON.stringify([sig, project, getHost()?.unitMm?.(), store().rules, getOutLang(), getLang(), tr === t, [...byUid.values()].map(([, e]) => [e.uid, e._calcsurf, e.vertices, e.flag]), rooms, res]);
+  const hit = freshCache.get(doc);
+  if (hit?.key === key && !res.some((r) => r.engine)) return hit.list;
+  for (const r of res) { const k = `${r.MF}|${r.engine ? 1 : 0}`; if (!roots.has(k)) roots.set(k, new Set()); roots.get(k).add(String(r.parent || r.uid)); }
+  const now = new Map(), errs = new Map();
+  for (const [k, uids] of roots) {
+    const [MF, ind] = k.split('|');
+    try {
+      const c = computeAll(doc, [...uids].map((u) => byUid.get(u)).filter(Boolean), +MF, { indirect: ind === '1' });
+      for (const row of c.rows) if (row.r) { const x = resultRecord(row, +MF, c.nLum); now.set(`${k}|${x.uid}`, x); }
+    } catch (err) { errs.set(k, err.message); }
+  }
+  const num = tr === t ? fmtNum : fmtNumOut, lx = (v) => num(v, 0);
+  const list = res.map((r) => {
+    const k = `${r.MF}|${r.engine ? 1 : 0}`, x = now.get(`${k}|${r.uid}`);
+    let stale = '';
+    if (!x) stale = errs.has(k) ? (tr === t ? errs.get(k) : toOut(errs.get(k))) : tr(N_('yüzey hesaplanamıyor'));
+    else if (!['Em', 'Emin', 'Emax'].every((q) => yakin(r[q], x[q]))) stale = tr(N_('Em {a} lx → şimdi {b} lx'), { a: lx(r.Em), b: lx(x.Em) });
+    else if (r.mfp && !yakin(r.MF, project)) stale = tr(N_('MF {a} → şimdi {b}'), { a: num(r.MF, 2), b: num(project, 2) });
+    else if (r.rk && x.rk !== r.rk) stale = tr(N_('oda sınırı ya da yüksekliği değişti'));
+    else if (!yakin(r.reqEm, x.reqEm) || !yakin(r.reqUo, x.reqUo)) stale = tr(N_('gereksinim değişti'));
+    return !stale ? r : r.v ? { ...r, stale, ok: null } : { ...r, stale, staleOld: true };
+  });
+  freshCache.set(doc, { key, list });
+  return list;
 }
 registerNativeHook({
   key: KEY,
@@ -143,6 +189,7 @@ function hasMarkedLum(blocks, name, blockMap, depth = 0, seen = new Set()) {
     && (isMarkedLum(e, blockMap) || hasMarkedLum(blocks, e.name, blockMap, depth + 1, seen)));
 }
 function calcLumKind(e, blocks, blockMap) {
+  if (isEmergencyOnly(e)) return null;
   const k = lumKind(e, blocks);
   if (k !== 'leaf') return k;
   if (isLumSymbol(e.name) || isMarkedLum(e, blockMap)) return 'leaf';
@@ -420,19 +467,21 @@ function buildScene(doc, MF) {
   const { types, errors } = typesFromLibrary(C.PS);
   if (!types.length) throw new Error(errors[0] || t('Armatür tipi yok — FOTOMETRİ komutunda fotometri dosyası (.ldt / .ies) yükleyin'));
   const ents = [], ignored = new Map();
+  let nEm = 0;
   const classify = (e) => calcLumKind(e, doc.blocks, C.blockMap);
   for (const it of lumIn(doc).values()) {
-    if (classify(it.e)) ents.push(it.e);
+    if (isEmergencyOnly(it.e)) nEm++;
+    else if (classify(it.e)) ents.push(it.e);
     else if (lumKind(it.e, doc.blocks)) ignored.set(it.e.name, (ignored.get(it.e.name) || 0) + 1);
   }
   const lums = luminairesFromInserts(ents, C.c0, { blocks: doc.blocks, classify });
   const ignNote = ignored.size
     ? tn('{n} blok ekleme armatür sayılmadı ({blocks}{more}) — armatürse FOTOMETRİ blok eşlemesinde tip atayın ya da ARMATURTIPI kullanın', [...ignored.values()].reduce((a, b) => a + b, 0), { blocks: [...ignored.keys()].slice(0, 4).join(', '), more: ignored.size > 4 ? ', …' : '' })
     : '';
-  if (!lums.length) throw new Error(t('Çizimde armatür (aydınlatma sembolü / bloğu) yok{note}', { note: ignNote ? ` — ${ignNote}` : '' }));
+  if (!lums.length) throw new Error(t('Çizimde armatür (aydınlatma sembolü / bloğu) yok{note}', { note: nEm ? ` — ${droppedNote(nEm)}` : ignNote ? ` — ${ignNote}` : '' }));
   const R = resolveInstances(lums, { types, blockMap: C.blockMap, defaultType: C.defType, Hm: C.Hm, toM, useElev: C.useElev });
   if (!R.instances.length) throw new Error(R.issues[0] || t('Armatür çözülemedi'));
-  return { scene: prepareScene(R.instances, types, { MF }), R, toM, skipped: lums.length - R.instances.length, ignNote, axis: axisWarning(lums, R.instances, doc.blocks, C.c0) };
+  return { scene: prepareScene(R.instances, types, { MF }), R, toM, skipped: lums.length - R.instances.length, ignNote, nEm, axis: axisWarning(lums, R.instances, doc.blocks, C.c0) };
 }
 
 /** Hesaplanacak yüzeyler: seçimdeki hesap yüzeyleri, yoksa belgedeki tümü */
@@ -450,12 +499,25 @@ function roomLoops(doc, uid) {
   return null;
 }
 
+/** ODAYUZEY yüzeyinin bağlı olduğu odanın şimdiki biçimi: {key, fits: yüzey hâlâ odanın sınırında mı} | null */
+function roomTie(doc, e, toM) {
+  const uid = e._calcsurf.r !== 'task' && e._calcsurf.rm;
+  if (!uid) return null;
+  for (const it of doc.items.values()) if (it.e?.uid === uid && isClosedPoly(it.e)) {
+    const { H, wp, zf } = it.e._room || {}, v = vertsOf(it.e), box = (q) => [Math.min(...q.map((p) => p.x)), Math.min(...q.map((p) => p.y)), Math.max(...q.map((p) => p.x)), Math.max(...q.map((p) => p.y)), Math.sqrt(ringAreaOf({ ...it.e, vertices: q.map((p) => ({ x: p.x, y: p.y, bulge: p.b || 0 })), extrusionDirection: undefined }))];
+    const a = box(v), b = box(vertsOf(e));
+    return { key: hashStr(JSON.stringify([v.map((p) => [p.x, p.y, p.b || 0].map((n) => +(n * toM).toFixed(4))), H, wp, zf])), fits: a.every((n, i) => Math.abs(n - b[i]) * toM < 0.005) };
+  }
+  return null;
+}
+
 /** Tüm yüzeyleri hesaplar. @returns {{rows, scene, toM, warnings}} rows: {e, s, r (evalSurface), checks, parent} */
 function computeAll(doc, list, MF, { indirect = false } = {}) {
-  const { scene, R, toM, skipped, ignNote, axis } = buildScene(doc, MF);
+  const { scene, R, toM, skipped, ignNote, nEm, axis } = buildScene(doc, MF);
   const rules = rulesNow();
   const rows = [], warnings = [];
   if (ignNote) warnings.push(ignNote);
+  if (nEm) warnings.push(droppedNote(nEm));
   if (axis) warnings.push(axis);
   if (skipped) warnings.push(tn('{n} armatür hesaba katılmadı: {issues}', skipped, { issues: R.issues.slice(0, 2).join('; ') }));
   else if (R.issues.length) warnings.push(R.issues.slice(0, 3).join('; '));
@@ -473,11 +535,13 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
         if (def.rm && !room) warnings.push(t('{name}: mahal sınırı (UID {rm}) bulunamadı — bantlar kırpılmadı', { name, rm: def.rm }));
         surfs = taskSurfaces({ ...def, n: name }, geom, room, { toM, rules, id: e.uid || '' }).surfaces;
       } else surfs = [surfaceFromDef({ ...def, n: name }, geom, { toM, rules, id: e.uid || '' })];
+      const tie = roomTie(doc, e, toM);
+      if (tie && !tie.fits) warnings.push(t('{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun', { name }));
       surfs.forEach((s, k) => {
         try {
           const r = evalSurface(s, scene, { rules });
           if (indirect && addIndirect(doc, s, r, scene)) nInd++;
-          rows.push({ e, s, r, checks: checkStats(r.stats, s.req), parent: k ? e.uid : null, name: s.name || name, nameOut: outName({ role: s.role, base: def.n, no, name: s.name || name }), base: def.n || null, no });
+          rows.push({ e, s, r, checks: checkStats(r.stats, s.req), parent: k ? e.uid : null, name: s.name || name, nameOut: outName({ role: s.role, base: def.n, no, name: s.name || name }), base: def.n || null, no, rk: tie?.key || null });
         } catch (err) { rows.push({ e, s, err: err.message, name: s.name || name, parent: k ? e.uid : null }); }
       });
     } catch (err) { rows.push({ e, err: err.message, name }); }
@@ -497,7 +561,7 @@ function addIndirect(doc, s, r, scene) {
   return true;
 }
 
-function resultRecord(row, MF, nLum) {
+function resultRecord(row, MF, nLum, mfp = false) {
   const { s, r } = row;
   const st = r.stats, g = r.grid;
   const ok = row.checks.length ? row.checks.every((c) => c.ok) : null;
@@ -505,7 +569,7 @@ function resultRecord(row, MF, nLum) {
     uid: row.parent ? `${row.parent}:${s.role}` : row.e.uid, parent: row.parent || null, name: row.nameOut ?? row.name, base: row.base, no: row.no, role: s.role, orient: s.orient, measure: r.measure,
     n: st.n, Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Lm: st.Lm, rho: st.rho, area: r.area,
     p: g.p, pEN: g.pEN, su: g.su, sv: g.sv, nu: g.nu, nv: g.nv, band: g.band, auto: g.auto, exceeds: g.exceeds, shifted: g.shifted,
-    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null,
+    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null, mfp: mfp || null, v: 1, rk: row.rk,
   });
 }
 
@@ -548,14 +612,14 @@ registerAction('calcsurfrun', (ed, app) => {
   const list = surfaceItems(ed);
   if (!list.length) { app.message(t('Çizimde hesap yüzeyi yok — HESAPYUZEY ya da GOREVALANI ile ekleyin'), true); return; }
   const S = store(), P = S.params;
-  if (!(+P.MF > 0)) P.MF = photometryCtx().MF;
+  const mfNow = () => (P.MF === '' || P.MF == null ? photometryCtx().MF : +P.MF); // yazılmadıkça projenin MF'si izlenir
   let last = null;
   H.openDlg((f, resolve, close) => {
     const g = h('div', { class: 'prop-grid', style: 'grid-template-columns: 250px 1fr' });
     const add = (l, el) => g.append(h('label', {}, l), el);
     const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(P[k]), ...a, oninput: (e) => { P[k] = e.target.value === '' ? '' : +e.target.value; last = null; } });
     const chk = (k) => h('input', { type: 'checkbox', checked: !!P[k], onchange: (e) => { P[k] = e.target.checked; } });
-    add(t('Bakım faktörü MF — proje kabulü'), mfAssist(num('MF', { min: '0', max: '1', step: '0.01' }), { source: 'YUZEYHESAP' }, (v) => { P.MF = v; last = null; }));
+    add(t('Bakım faktörü MF — proje kabulü'), mfAssist(num('MF', { min: '0', max: '1', step: '0.01', value: String(mfNow()) }), { source: 'YUZEYHESAP' }, (v) => { P.MF = v; last = null; }));
     add(t('Yatay yüzeylerde nokta değerlerini yaz'), chk('values'));
     add(t('Yakın çevre / arka plan sınırlarını çiz'), chk('outlines'));
     add(t('Yazı yüksekliği [m]'), num('textH', { min: '0', step: '0.01' }));
@@ -563,7 +627,7 @@ registerAction('calcsurfrun', (ed, app) => {
     const out = h('div', { class: 'result' }, tn('{n} hesap yüzeyi. “Hesapla”ya basın.', list.length));
     const calc = () => {
       try {
-        const MF = +P.MF;
+        const MF = mfNow();
         if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
         save();
         last = computeAll(ed.doc, list, MF, { indirect: !!P.indirect });
@@ -586,7 +650,7 @@ registerAction('calcsurfrun', (ed, app) => {
           h('div', { class: 'muted' }, t('Hücre: hesap hücresi boyutu (p: EN 12464-1 üst sınırı; ⚠ kullanıcı aralığı p\'yi aşıyor; ↔ armatür hizasından kaçınmak için hücre sayısı artırıldı). Uo = Emin/Em, g2 = Emin/Emax.')));
         // sonuçlar belgeye (UID'ye göre; aynı yüzeyin eski sonucu değişir)
         const store2 = results(ed.doc);
-        const recs = last.rows.filter((r) => r.r).map((r) => resultRecord(r, MF, last.nLum)).filter(Boolean);
+        const recs = last.rows.filter((r) => r.r).map((r) => resultRecord(r, MF, last.nLum, P.MF === '' || P.MF == null)).filter(Boolean);
         const keep = new Set(recs.map((r) => r.uid));
         store2.results = liveResults(ed.doc).filter((r) => !keep.has(r.uid)).concat(recs.filter((r) => r.uid != null));
         return true;
@@ -648,7 +712,7 @@ registerMenuItem({ label: t('EN 12464-1 kural tablosu (JSON)…'), kbd: 'AYDKURA
 registerReportSection((D, ctx) => {
   const H = getHost();
   const doc = H?.modelDoc || H?.doc;
-  const res = liveResults(doc);
+  const res = freshResults(doc);
   if (!res.length) return;
   const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const R = rulesNow();
@@ -660,9 +724,11 @@ registerReportSection((D, ctx) => {
   D.table([{ t: tOut('Yüzey'), w: 22 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Hücre m'), w: 11, align: 'right' }, { t: 'n', w: 6, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Emin', w: 8, align: 'right' },
     { t: 'Emax', w: 8, align: 'right' }, { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 13, align: 'right' }, { t: tOut('Sonuç'), w: 9 }],
   rows.map((r) => [r.name || '—', r.measure || '', `${f(r.su, 2)}x${f(r.sv, 2)}`, f(r.n, 0), f(r.Em, 1), f(r.Emin, 1), f(r.Emax, 1), f(r.Uo, 2), f(r.g2, 2),
-    r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.ok == null ? '—' : r.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
+    r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.stale ? tOut('BAYAT') : r.ok == null ? '—' : r.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
+  const old = rows.filter((r) => r.stale);
+  if (old.length) D.para(tOut('BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. {cmd} ile yeniden hesaplayın.', { list: old.map((r) => `${r.name || '—'} (${r.stale})`).join('; '), cmd: 'YUZEYHESAP' }), 9, { color: '0.6 0.2 0.1' });
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });
 
 // test / iç kullanım
-export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow, calcLumKind, liveResults };
+export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow, calcLumKind, liveResults, freshResults };

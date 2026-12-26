@@ -13,7 +13,8 @@ import { DEFAULT_RULES_JSON } from '../light/calcsurf.js';
 import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
 import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
-import { docState as emState, analyze as emAnalyze } from './emergency.js';
+import { freshRuns } from './photometry.js';
+import { currentResult as emResult } from './emergency.js';
 import { t, tn, tnOut, tOut, tc } from '../i18n.js';
 import { todayIso, toOut } from '../i18nout.js';
 
@@ -67,15 +68,10 @@ function drawingLums(doc) {
     return R.instances.map((i) => ({ x: i.x, y: i.y, z: i.z, typeId: i.typeId, rotZ: i.rotZ }));
   } catch { return []; }
 }
-/** Acil aydınlatma denetimi: son sonuç; yoksa etiketli nesne varsa yeniden çalıştırılır */
+/** Acil aydınlatma denetimi: etiketli nesne varsa çizimin şimdiki durumuyla çalıştırılır */
 function emergencyData(doc) {
   let last = null;
-  try { last = emState(doc).last; } catch { last = null; }
-  if (!last) {
-    let tagged = false;
-    for (const it of doc?.items?.values?.() || []) if (it?.e?._acil) { tagged = true; break; }
-    if (tagged) { try { last = emAnalyze(doc); } catch { last = null; } }
-  }
+  try { last = emResult(doc); } catch { last = null; }
   if (!last?.results) return null;
   const lines = [];
   for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.ok ?? null }); }
@@ -105,11 +101,11 @@ export function currentModel(H = getHost(), over = {}) {
     return { key: p.key, label: p.label, engine: p.engine, assume };
   });
   let calcResults = [];
-  try { calcResults = LC.liveResults(doc); } catch { calcResults = []; }
+  try { calcResults = LC.freshResults(doc); } catch { calcResults = []; }
   const meta = { name: baseName(H), date: todayIso(), ...S.meta };
   const M = assembleModel({
-    project: meta, photometry: ext.photometry || {}, viz: vizData(ext), calcResults, surfDefs: surfaceDefs(doc, toM), lums: drawingLums(doc), toM,
-    ugr: ext.ugr || null, maint: maintData(ext), rulesJson: ext.lightcalc?.rules || DEFAULT_RULES_JSON,
+    project: meta, photometry: ext.photometry ? { ...ext.photometry, runs: freshRuns(ext.photometry.runs, doc) } : {}, viz: vizData(ext), calcResults, surfDefs: surfaceDefs(doc, toM), lums: drawingLums(doc), toM,
+    ugr: ext.ugr ? { ...ext.ugr, runs: freshRuns(ext.ugr.runs, doc) } : null, maint: maintData(ext), rulesJson: ext.lightcalc?.rules || DEFAULT_RULES_JSON,
     emergency: S.options.emergency ? emergencyData(doc) : null, energy: S.options.energy ? lightEnergy(ctx) : null,
     rooms: S.rooms, parts, options: S.options, ...over,
   });

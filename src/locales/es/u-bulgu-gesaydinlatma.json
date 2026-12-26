@@ -1,0 +1,40 @@
+{
+  "{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM": {
+    "one": "{n} luminaria de emergencia excluida del cálculo de alumbrado general (apagada en servicio normal) — use ACILDENETIM para los niveles de emergencia",
+    "other": "{n} luminarias de emergencia excluidas del cálculo de alumbrado general (apagadas en servicio normal) — use ACILDENETIM para los niveles de emergencia"
+  },
+  "oda yüksekliği ya da çalışma düzlemi değişti": "la altura del local o el plano de trabajo ha cambiado",
+  "yüzey hesaplanamıyor": "no se puede calcular la superficie",
+  "Em {a} lx → şimdi {b} lx": "Em {a} lx → ahora {b} lx",
+  "MF {a} → şimdi {b}": "MF {a} → ahora {b}",
+  "oda sınırı ya da yüksekliği değişti": "el contorno o la altura del local ha cambiado",
+  "gereksinim değişti": "el requisito ha cambiado",
+  "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: el contorno del local ha cambiado y la superficie sigue en el antiguo — bórrela y vuelva a crearla con ODAYUZEY",
+  "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. {cmd} ile yeniden hesaplayın.": "OBSOLETO — el dibujo cambió después del cálculo, los valores no son válidos: {list}. Vuelva a calcular con {cmd}.",
+  "FOTOMETRİ ile yeniden hesaplayın": "Vuelva a calcular con FOTOMETRİ",
+  "armatür gücü {a} W → şimdi {b} W": "potencia de luminarias {a} W → ahora {b} W",
+  "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "la potencia de la zona, {a} W, no coincide con las luminarias del dibujo (ahora {b} W) — vuelva a generar las zonas en la ventana LENI",
+  "Aydınlatma sonuçlarının güncelliği": "Vigencia de los resultados de iluminación",
+  "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "Resultados de iluminación y textos de resumen en el plano no recalculados tras cambiar luminaria, tipo, local o factor de mantenimiento",
+  "Bayat aydınlatma sonucu": "Resultado de iluminación obsoleto",
+  "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: OBSOLETO, {why}; el texto del dibujo y el resultado guardado son antiguos",
+  "{cmd} ile yeniden hesaplayın": "Vuelva a calcular con {cmd}",
+  "alan çizimde yok": "el área no está en el dibujo",
+  "{n} armatür silindi": "luminarias eliminadas: {n}",
+  "armatür konumu, yüksekliği ya da tipi değişti": "la posición, la altura o el tipo de las luminarias ha cambiado",
+  "alan sınırı değişti": "el contorno del área ha cambiado",
+  "alana {n} armatür eklendi": "luminarias añadidas al área: {n}",
+  "{name}: çatı sınırı, engel, modül, string düzeni ya da yerleşim ayarı yerleştirmeden sonra değişti; çizim ve sayılar eski duruma aittir — GESYERLES ile yeniden yerleştirin": "{name}: el contorno de la cubierta, un obstáculo, el módulo, la configuración de strings o un ajuste cambió después de colocar; el dibujo y las cantidades son del estado anterior — vuelva a colocar con GESYERLES",
+  "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "Disposición existente de este contorno actualizada: {name}{kept} — «Colocar en el dibujo» sustituye los módulos anteriores",
+  " ({n} önceki engel / yol korundu)": {
+    "one": " ({n} obstáculo / camino anterior conservado)",
+    "other": " ({n} obstáculos / caminos anteriores conservados)"
+  },
+  "BAYAT — modül, evirici, string düzeni, yerleşim, iklim verisi ya da kayıplar hesaptan sonra değişti; bu verim şimdiki projeye ait değil. GESVERIM ile yeniden hesaplayın.": "OBSOLETO — el módulo, el inversor, la configuración de strings, la disposición, los datos climáticos o las pérdidas cambiaron después del cálculo; esta producción no corresponde al proyecto actual. Vuelva a calcular con GESVERIM.",
+  "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "La disposición del dibujo tiene {have} módulos y el diseño STRING {need}; la producción anual se calcula con los módulos del diseño — corrija el diseño o la disposición",
+  "{name}: BAYAT — çizim hesaptan sonra değişti ({why}); yeniden hesaplayın": "{name}: OBSOLETO — el dibujo cambió después del cálculo ({why}); vuelva a calcular",
+  "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. Yeniden hesaplayın.": "OBSOLETO — el dibujo cambió después del cálculo, los valores no son válidos: {list}. Vuelva a calcular.",
+  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}Cable de string introducido con {L} m; el extremo de string más largo de la disposición dibujada mide {lay} m — la caída de tensión se calculó con la longitud corta",
+  "String kablosu boyu yerleşimdekinden kısa girilmiş": "Cable de string introducido más corto que en la disposición",
+  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Introduzca en la ventana GESDC la longitud del cable de string según el extremo más largo de la disposición"
+}

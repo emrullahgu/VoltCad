@@ -181,6 +181,14 @@ export function isEmergencyInsert(e) {
   if (a != null) return YES.has(a.toLocaleUpperCase('tr-TR'));
   return /ACIL|ACİL|EMERG/i.test(e.name) && !SIGN_RE.test(e.name) && !/^VC_/i.test(e.name);
 }
+/** Yalnız acil çalışan armatür sembolü: normal işletmede sönüktür, genel aydınlatma hesabına ve ızgarasına katılmaz (ACIL özniteliği taşıyan genel armatür katılır) */
+export const isEmergencyOnly = (e) => e?.type === 'INSERT' && effName(e) === 'VC_ACIL_AYD';
+/** Seçimde genel armatür de varsa yalnız acil çalışanlar düşer; yalnız acil armatür seçildiyse olduğu gibi kalır. @returns {{ids, dropped}} */
+export function dropEmergency(ids, doc) {
+  const keep = ids.filter((id) => !isEmergencyOnly(doc.items.get(id)?.e));
+  return keep.length && keep.length < ids.length ? { ids: keep, dropped: ids.length - keep.length } : { ids, dropped: 0 };
+}
+export const droppedNote = (n) => tn('{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM', n);
 function hasEmergency(blocks, name, depth = 0, seen = new Set()) {
   if (depth > 8 || seen.has(name)) return false;
   seen.add(name);
@@ -308,6 +316,13 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
   const res = { results, findings, instances, issues: [...errors, ...issues], types, rules, at: new Date().toISOString(), nLum: instances.length };
   st.last = res;
   return res;
+}
+
+/** Raporların kullandığı sonuç: son denetim değil, çizimin şimdiki durumu (armatür silinmiş ya da taşınmış, dosya yeniden açılmış olabilir). Etiket de denetim de yoksa null */
+export function currentResult(doc = modelDoc()) {
+  if (!doc?.items) return null;
+  const { last } = docState(doc);
+  return last?.at || modelEnts(doc).some(([, e]) => sanitizeTag(e._acil)) ? analyze(doc) : last;
 }
 
 /** Güvenlik işaretleri: _acil.k = 'sign' etiketli ya da adı işaret kalıbına uyan eklemeler */
@@ -691,7 +706,7 @@ export function setUserRules(doc, text) {
 // ---------------------------------------------------------------- rapor
 
 registerReportSection((D) => {
-  const last = docState(modelDoc()).last;
+  const last = currentResult();
   if (!last?.results?.length) return;
   D.heading(tOut('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)'), 2);
   D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ') + tOut(last.rules.surum) + '.', 9);

@@ -17,11 +17,12 @@ import {
 import { computeObtrusive, normalizeObtrusiveRules, validateObtrusiveRules, DEFAULT_OBTRUSIVE, ZONES, PERIODS } from '../light/obtrusive.js';
 import { _internal as LC } from './lightcalc.js';
 import { uncheckedOf } from '../light/outdoor.js';
+import { staleNote } from './photometry.js';
 import { kararImi } from '../karar.js';
 import { linePath } from '../editor.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, tn, tc, tcOut } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
-import { pctOut, todayIso } from '../i18nout.js';
+import { pctOut, todayIso, toOut } from '../i18nout.js';
 
 export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
@@ -116,6 +117,26 @@ export function cmdOutdoor(ed, ids, over = {}) {
   return out;
 }
 
+const SRC_KEYS = ['Em', 'Uo', 'GRL', 'Ra', 'RaInst', 'ref', 'z', 'slope', 'az', 'spacing', 'rho', 'useMF'];
+const srcP = (P) => Object.fromEntries(SRC_KEYS.map((k) => [k, P[k] ?? '']));
+const yakin = (a, b) => (a == null || b == null ? (a ?? null) === (b ?? null) : Math.abs(a - b) <= 0.005 * Math.max(Math.abs(a), Math.abs(b), 1e-9));
+/** Kayıtlı dış alan / ışık kirliliği sonucu çizimin şimdiki durumuyla uyuşuyor mu: '' (güncel ya da kaynaksız eski kayıt) | neden */
+export function outdoorStale(r, doc = modelDoc(), tr = tOut) {
+  if (!r?.src || !doc?.items) return '';
+  try {
+    if (r.src.lines) {
+      const o = cmdObtrusive({ doc }, r.src.lines, { ...r.src.P, write: false }).res;
+      return yakin(r.Ev, Number.isFinite(o.Ev) ? o.Ev : null) && yakin(r.I, Number.isFinite(o.I) ? o.I : null) && yakin(r.ULR, o.ulr.ULR) ? '' : tr(N_('armatürler değişti'));
+    }
+    let id = null;
+    for (const [k, it] of doc.items) if (r.src.uid && it.e?.uid === r.src.uid) { id = k; break; }
+    if (id == null) return tr(N_('alan çizimde yok'));
+    const st = cmdOutdoor({ doc }, [id], { ...r.src.P, gr: false, write: false }).rows[0].res.stats;
+    return ['Em', 'Emin', 'Emax'].every((k) => yakin(r[k], st[k])) ? '' : tr(N_('Em {a} lx → şimdi {b} lx'), { a: (tr === t ? fx : fo)(r.Em, 1), b: (tr === t ? fx : fo)(st.Em, 1) });
+  } catch (err) { return tr === t ? err.message : toOut(err.message); }
+}
+const fresh = (list) => list.map((r) => { const stale = outdoorStale(r); return stale ? { ...r, stale } : r; });
+
 function runRecord(row, P, MF, nLum, toM) {
   const r = row.res, st = r.stats, g = r.gr;
   return {
@@ -123,7 +144,7 @@ function runRecord(row, P, MF, nLum, toM) {
     Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Ehav: r.Ehav, rho: numOr(P.rho, null), MF, nLum,
     GR: g && Number.isFinite(g.max.GR) ? g.max.GR : null, GRaz: g ? g.max.az : null, GRobs: g ? { x: g.max.obs.x / toM, y: g.max.obs.y / toM } : null, Lve: g ? g.Lve : null, exp: g ? g.exp : null,
     req: { Em: row.req.Em, Uo: row.req.Uo, GRL: row.req.GRL, Ra: row.req.Ra },
-    checks: r.checks.map((c) => ({ key: c.key, value: c.value, limit: c.limit, op: c.op, ok: c.ok })), ok: r.ok, warnings: r.warnings.slice(0, 6),
+    checks: r.checks.map((c) => ({ key: c.key, value: c.value, limit: c.limit, op: c.op, ok: c.ok })), ok: r.ok, warnings: r.warnings.slice(0, 6), src: { uid: row.e.uid || null, P: srcP(P) },
   };
 }
 
@@ -206,7 +227,7 @@ function obtrRecord(out, P) {
     limits: { Ev: r.zone.Ev, I: r.zone.I, ULR: r.zone.ULR }, Ev: Number.isFinite(r.Ev) ? r.Ev : null, I: Number.isFinite(r.I) ? r.I : null, ULR: r.ulr.ULR,
     up: r.ulr.up, total: r.ulr.total, nLum: out.nLum, z: [numOr(P.z0, 1), numOr(P.z1, 2.5)],
     windows: r.windows.map((w) => ({ name: w.name, EvMax: w.EvMax, EvAvg: w.EvAvg, Imax: w.Imax, lum: w.Ilum?.name || w.Ilum?.typeId || '', at: w.at ? { x: w.at.x / toM, y: w.at.y / toM, z: w.at.z } : null, ok: w.checks.some((c) => c.ok === false) ? false : w.checks.length && w.checks.every((c) => c.ok === true) ? true : null })),
-    checks: r.checks.map((c) => ({ key: c.key, value: c.value, limit: c.limit, ok: c.ok })), ok: r.ok, warnings: out.warnings.slice(0, 6),
+    checks: r.checks.map((c) => ({ key: c.key, value: c.value, limit: c.limit, ok: c.ok })), ok: r.ok, warnings: out.warnings.slice(0, 6), src: { lines: out.lines, P: { zone: P.zone, period: P.period, z0: P.z0, z1: P.z1, spacing: P.spacing, face: P.face } },
   };
 }
 
@@ -449,6 +470,7 @@ registerMenuItem({ label: t('EN 12464-2 / CIE 150 kural tablosu (JSON)…'), kbd
 const fr = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 /** Karar, kayıttaki denetim satırlarından yeniden kurulur (eski kayıtlarda denetlenmemiş Ra ile "uygun" yazılmış olabilir) */
 const verdict = (r) => {
+  if (r.stale) return tOut('BAYAT');
   const cs = Array.isArray(r.checks) ? r.checks : [];
   if (r.ok === false || cs.some((c) => c.ok === false)) return tOut('UYGUN DEĞİL');
   if (!cs.some((c) => c.limit != null)) return r.ok ? tOut('uygun') : '—';
@@ -459,8 +481,9 @@ const limTxt = (v, d = 1) => (v == null ? tOut('sınır yok') : fr(v, d));
 
 /** Rapor satırları (testler ve iki rapor da kullanır) */
 export function reportRows(data = projData()) {
-  const runs = Array.isArray(data?.runs) ? data.runs : [], obtr = Array.isArray(data?.obtr) ? data.obtr : [];
+  const runs = fresh(Array.isArray(data?.runs) ? data.runs : []), obtr = fresh(Array.isArray(data?.obtr) ? data.obtr : []);
   return {
+    runs, list: obtr,
     areas: runs.map((r) => [r.name, r.ref || '—', fr(r.area, 1), fr(r.Em, 1), fr(r.Emin, 1), fr(r.Uo, 2), r.GR == null ? '—' : fmtGr(r.GR),
       `${fr(r.req?.Em, 0)} / ${fr(r.req?.Uo, 2)} / ${fr(r.req?.GRL, 0)}${r.req?.Ra != null ? ` / Ra ${fr(r.req.Ra, 0)}` : ''}`, verdict(r)]),
     obtr: obtr.map((o) => [o.name, `${o.zone} ${o.period === 'sonra' ? tOut('(sonra)') : tOut('(önce)')}`, fr(o.Ev, 2), limTxt(o.limits?.Ev, 2), fr(o.I, 0), limTxt(o.limits?.I, 0),
@@ -479,11 +502,13 @@ function renderReport(D, { pt = 7.5, assumptions = true } = {}) {
     D.heading(tOut('Dış alan aydınlatması — EN 12464-2 ve GR'), 2);
     D.para(tOut('GR = 27 + 24 x log10(Lvl / Lve^{exp}); Lvl = 10 x Σ E_göz / θ², Lve = 0,035 x ρ x E_hav / π. Kural tablosu: {label}{v}{v2}.', { exp: rules.gr.exp, label: rules.label || tOut('kullanıcı'), v: rules.verified ? '' : tOut(' (DOĞRULANMAMIŞ — TS EN 12464-2 ile kontrol edilmelidir)'), v2: rules.gr.expVerified ? '' : tOut('; GR üssü doğrulanmalıdır') }), 9);
     D.table(AREA_COLS(), rows.areas, { pt });
+    staleNote(D, rows.runs, 'DISALAN');
   }
   if (rows.obtr.length) {
     D.heading(tOut('Işık kirliliği — rahatsız edici ışık (CIE 150)'), 2);
     D.para(tOut('Ev: pencere düzleminde dik aydınlık düzeyi (en büyük), I: pencereye doğru armatür ışık şiddeti (en büyük), ULR: tesisin yukarı ışık oranı. Sınır tablosu{v}; bölge kullanıcı seçimidir.', { v: orules.verified ? '' : tOut(' DOĞRULANMAMIŞ') }), 9);
     D.table(OBTR_COLS(), rows.obtr, { pt });
+    staleNote(D, rows.list, 'ISIKKIRLILIGI');
   }
   if (assumptions && (rows.areas.length || rows.obtr.length)) D.para(tOut('Kabuller: {text}', { text: (rows.areas.length ? tOut(ASSUME_AREA) + ' ' : '') + (rows.obtr.length ? tOut(ASSUME_OBTR) : '') }), 8.5, { color: '0.3 0.3 0.35' });
 }

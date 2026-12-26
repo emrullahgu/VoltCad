@@ -230,7 +230,7 @@ export function assembleModel(I = {}) {
 
   const ugrRuns = (I.ugr?.runs || []).slice(0, LIMITS.ugr).map((r) => {
     const vals = (r.eyes || []).map((e) => e?.UGR).filter(fin).map(Number);
-    return { name: str(r.name, 80), max: vals.length ? Math.max(...vals) : null, below10: (r.eyes || []).length > 0 && !vals.length, n: (r.eyes || []).length, eyeH: r.eyeH, LbSrc: [...new Set((r.eyes || []).map((e) => e?.LbSrc).filter(Boolean))].join(', '), used: str(r.used, 80) };
+    return { name: str(r.name, 80), max: vals.length ? Math.max(...vals) : null, below10: (r.eyes || []).length > 0 && !vals.length, stale: str(r.stale || '', 160), n: (r.eyes || []).length, eyeH: r.eyeH, LbSrc: [...new Set((r.eyes || []).map((e) => e?.LbSrc).filter(Boolean))].join(', '), used: str(r.used, 80) };
   });
   const ugrUsed = new Set();
   const ugrFor = (name) => {
@@ -277,10 +277,17 @@ export function assembleModel(I = {}) {
     R.lpdNorm = R.lpdBasis === 'task' ? null : lpdNorm(R.P, R.area, R.stats?.Em);
     R.req = req;
     R.checks = checkRoom({ Em: R.stats?.Em, Uo: R.stats?.Uo, UGR: u?.value ?? null, Ra: R.Ra, Ez: R.Ez ?? null }, req);
+    const uOld = u?.runs.find((x) => x.stale)?.stale;
+    if (uOld) { R.checks = R.checks.map((c) => (c.key === 'UGR' ? { ...c, ok: null } : c)); warnings.push(tOut('{name}: BAYAT — çizim hesaptan sonra değişti ({why}); yeniden hesaplayın', { name: `${R.name} UGR`, why: uOld })); }
     // gereksinimi olup denetlenmemiş çevre yüzeyi ve kural tablosunda bulunmayan profil de "kontrol edilemedi" sayılır
     const others = (R.surfaces || []).filter((s) => !s.main && (s.ok != null || s.reqEm != null || s.reqUo != null)).map((s) => ({ ok: s.ok }));
     if (req.missingProfile) others.push({ ok: null });
-    R.ok = verdict([...R.checks, ...others]);
+    // bayat sonuç (çizim hesaptan sonra değişti; ext/lightcalc.js, ext/photometry.js): değer yazılır, karar verilmez
+    if (R.stale) {
+      if (!R.staleOld) R.checks = R.checks.map((c) => ({ ...c, ok: null }));
+      warnings.push(tOut('{name}: BAYAT — çizim hesaptan sonra değişti ({why}); yeniden hesaplayın', { name: R.name, why: R.stale }));
+    }
+    R.ok = R.stale && !R.staleOld ? null : verdict([...R.checks, ...others]);
     rooms.push(R);
   };
   // 1) FOTOMETRİ koşuları
@@ -289,7 +296,7 @@ export function assembleModel(I = {}) {
     const plan = planFromViz(str(r.name || 'Alan', 80), 'FOTOMETRI', { Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax }, fin(r.MF) ? +r.MF : null);
     const counts = new Map((r.types || []).map((t) => [String(t.id), +t.n || 0]));
     finishRoom({
-      name: str(r.name || 'Alan', 80), src: 'FOTOMETRİ', date: str(r.date, 20), area: fin(r.area) ? +r.area : null, wp: fin(r.wp) ? +r.wp : null, MF: fin(r.MF) ? +r.MF : null,
+      stale: str(r.stale || '', 160), name: str(r.name || 'Alan', 80), src: 'FOTOMETRİ', date: str(r.date, 20), area: fin(r.area) ? +r.area : null, wp: fin(r.wp) ? +r.wp : null, MF: fin(r.MF) ? +r.MF : null,
       nLum: +r.nLum || 0, measure: str(r.measure || 'Eh', 8), h: fin(r.h) ? +r.h : null, hText: str(r.hText || '', 30), grid: fin(r.sx) ? tOut('{sx} × {sy} m, {n} nokta', { sx: fmt(r.sx, 2), sy: fmt(r.sy, 2), n: fmt(r.n, 0) }) : '',
       stats: { Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2 },
       surfaces: [{ name: str(r.name || 'Alan', 80), role: tOut('Mahal (FOTOMETRİ ızgarası)'), measure: str(r.measure || 'Eh', 8), n: r.n, Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2, reqEm: null, reqUo: null, ok: null, main: true }],
@@ -319,7 +326,7 @@ export function assembleModel(I = {}) {
       key: `uid:${k}`, name, src: 'YÜZEYHESAP', date: str(main.date, 20), area: fin(main.area) ? +main.area : ring.length ? ringAreaFlat(ring) : null, wp: sd?.def?.z ?? null, MF: fin(main.MF) ? +main.MF : null,
       nLum: plan?.lums?.length || 0, measure: str(main.measure, 8), grid: fin(main.su) ? tOut('{su} × {sv} m, {n} nokta', { su: fmt(main.su, 2), sv: fmt(main.sv, 2), n: fmt(main.n, 0) }) : '',
       stats: { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax, Uo: +main.Uo, g2: +main.g2 }, surfaces, plan,
-      profile: sd?.def?.p || '', reqEm: fin(main.reqEm) ? +main.reqEm : undefined, reqUo: fin(main.reqUo) ? +main.reqUo : undefined,
+      stale: list.find((x) => x.stale)?.stale || '', staleOld: list.some((x) => x.staleOld), profile: sd?.def?.p || '', reqEm: fin(main.reqEm) ? +main.reqEm : undefined, reqUo: fin(main.reqUo) ? +main.reqUo : undefined,
       counts: plan?.lums ? countIn(plan.lums, ring.length ? ring : null) : new Map(), role: main.role,
     });
   }
@@ -728,6 +735,8 @@ export function reportSection(D, model, f = fmt) {
     const colors = []; colors[7] = markColor(R.ok);
     return { cells: [R.name, f(R.stats?.Em, 0), f(R.req?.Em, 0), f(R.stats?.Uo, 2), f(R.req?.Uo, 2), `${R.ugr?.below10 ? '<10' : f(R.ugr?.value, 1)} / ${f(R.req?.UGRL, 0)}`, R.lpd == null ? f(null) : `${f(R.lpd, 2)}${R.lpdBasis === 'calc' ? '*' : ''}`, mark(R.ok)], colors };
   }), { pt: 7.5 });
+  const old = rooms.filter((R) => R.stale);
+  if (old.length) D.para(tOut('BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. Yeniden hesaplayın.', { list: old.map((R) => `${R.name} (${R.stale})`).join('; ') }), 8.8, { color: BADC });
   if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
   if (model.engine === 'direct') D.para(tOut(DIRECT_NOTE), 8, { color: GREY });
   return true;

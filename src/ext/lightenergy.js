@@ -17,9 +17,11 @@ import {
   electricalFindings, lpdFindings, fmtTr,
 } from '../light/energy.js';
 import { stateOf as sceneState, lumKind } from './scenes.js';
+import { isEmergencyOnly } from './emergency.js';
+import { lightStale, lightSrcNow, staleNote } from './photometry.js';
 import { controlGroupOf, sanitizeLgrp } from '../light/scenes.js';
 import { typesFromLibrary } from '../light/phfile.js';
-import { resolveInstances, lampSetFlux } from '../light/illum.js';
+import { resolveInstances, lampSetFlux, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
 import { luminairesFromInserts, ringArea } from '../photometry.js';
 import { buildNetGraph } from '../netgraph.js';
 import { getAttr, setAttr, parsePowerW, ensureAttdefs, isLoadSymbol } from '../electrical.js';
@@ -122,7 +124,9 @@ export function collectLums(doc, { ids = null, G = undefined } = {}) {
     const rctx = { types, blockMap: phStore().blockMap, defaultType: P.defType, Hm: +P.Hm || 2.8, toM: 1, useElev: false };
     let Psum = 0, unknownP = 0, noDriver = 0;
     const drivers = {};
-    const leafTypes = leaves.map((leaf) => (types.length ? resolveInstances([leaf], rctx).instances[0] || null : null));
+    // tipi atanmamış acil armatür projenin varsayılan (genel) tipine düşmez: gücü bilinmiyor sayılır
+    const emNoType = isEmergencyOnly(t.e) && !sanitizeOverride(t.e._illum)?.t && !attrOf(t.e, ATTR_TAGS.type) && !phStore().blockMap[t.e.name]?.type;
+    const leafTypes = leaves.map((leaf) => (types.length && !emNoType ? resolveInstances([leaf], rctx).instances[0] || null : null));
     leaves.forEach((leaf, i) => {
       const inst = leafTypes[i];
       const W = inst ? typePower(inst.type, S) : null;
@@ -165,7 +169,9 @@ export function energyCheck(doc = mdoc(), ctx = null) {
   const G = engaged && typeof c.net === 'function' ? c.net() : undefined;
   const lums = engaged ? collectLums(doc, { G }) : [];
   if (lums.length) out.push(...electricalFindings(circuitLoads(lums), { lib: driverLib(S), mcbOf: mcbResolver(c), cfg: normInrushCfg(S.inrush), tol: +S.tol || 0.05 }));
-  out.push(...lpdFindings(S.results, lpdProfiles(lpdTable(S)), S.lpdProfile));
+  const res = freshLpd(S, doc, t), profs = lpdProfiles(lpdTable(S));
+  out.push(...lpdFindings(res.filter((r) => !r.stale), profs, S.lpdProfile));
+  for (const r of res) if (r.stale && profs[r.profile || S.lpdProfile]) out.push({ code: 'AYD.LPD', severity: 'unchecked', key: `lpd#${r.name}`, refs: { uids: [] }, clause: CLAUSE.lpd, message: t('{name}: LPD sınırı kontrol edilemedi — eksik: {list}', { name: r.name, list: `${t('BAYAT')} (${r.stale})` }), fix: t('FOTOMETRİ ile yeniden hesaplayın') });
   return out;
 }
 
@@ -190,9 +196,22 @@ export function lpdFromResult(res, S = store()) {
   const r = lpd({ P: pw.unknown === pw.n ? null : pw.P, A, Eavg: res.stats?.Eavg });
   return {
     name: String(res.name || res.source || t('Alan')).slice(0, LIMITS.name), source: res.source || '', date: todayIso(),
-    n: pw.n, unknown: pw.unknown, P: r.P, A, Eavg: r.Eavg, lpd: r.lpd, lpdn: r.lpdn, measure: res.measure || 'Eh',
+    n: pw.n, unknown: pw.unknown, P: r.P, A, Eavg: r.Eavg, lpd: r.lpd, lpdn: r.lpdn, measure: res.measure || 'Eh', ...(res.src ? { src: res.src } : {}),
   };
 }
+/** LPD kayıtları + bayatlık: armatürler, alan ya da tip gücü sonradan değiştiyse stale nedeni */
+export function freshLpd(S = store(), doc = mdoc(), tr = tOut) {
+  return S.results.map((r) => {
+    let stale = lightStale(r.src, doc, tr);
+    if (!stale && r.src && doc) {
+      const pw = instancesPower(lightSrcNow(r.src, doc), (i) => typePower(i.type, S)), P = pw.unknown === pw.n ? null : pw.P;
+      if (pw.unknown !== r.unknown || Math.abs((P ?? 0) - (r.P ?? 0)) > 0.05) stale = tr(N_('armatür gücü {a} W → şimdi {b} W'), { a: fmtTr(r.P, 0), b: fmtTr(P, 0) });
+    }
+    return stale ? { ...r, stale } : r;
+  });
+}
+/** Sınır denetimi; bayat kayıtta karar verilmez */
+const lpdVerdict = (r, prof, tr = tOut) => { const c = lpdCheck(r, prof); return c && r.stale ? { ...c, ok: null, missing: [tr(N_('BAYAT'))] } : c; };
 registerLightResultHook((res) => {
   const H = H_();
   if (!H?.project?.()) return;
@@ -243,10 +262,25 @@ function resolveZone(z, doc) {
   const sched = z.schedule.map((e) => ({ scene: (s.scenes || []).find((x) => x.id === e.scene || x.name === e.scene), h: e.h })).filter((e) => e.scene);
   return { ...z, schedule: sched, missingScenes };
 }
+/** Kaynağından (SAHNE çalışması, FOTOMETRİ sonucu) üretilmiş bölgenin gücü çizimdeki armatürlerle hâlâ aynı mı: '' | neden */
+function zoneStale(z, doc, S) {
+  const cmp = (P) => (P == null || z.Pn == null || Math.abs(P - z.Pn) > 0.005 * Math.max(1, Math.abs(P)) ? t('bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin', { a: fmtTr(z.Pn, 0), b: fmtTr(P, 0) }) : '');
+  if (z.source === 'sahne' && z.study) {
+    const live = zonesFromStudies(doc).find((x) => x.study === z.study);
+    return live && (live.Pn != null || z.Pn != null) ? cmp(live.Pn) : '';
+  }
+  if (z.source !== 'fotometri') return '';
+  const r = freshLpd(S, doc, t).find((x) => x.name === z.name);
+  return !r ? '' : r.stale ? `${t('BAYAT')} (${r.stale})` : r.unknown > 0 || r.P == null ? '' : cmp(r.P);
+}
 /** Projedeki bölgelerin LENI sonucu */
 export function computeLeni(doc = mdoc(), S = store()) {
   const zones = S.zones.map((z) => resolveZone(z, doc));
   const r = leni(zones, { table: table(S) });
+  zones.forEach((z, i) => {
+    const w = zoneStale(z, doc, S);
+    if (w) { r.zones[i].issues.push(w); r.issues.push(`${z.name}: ${w}`); }
+  });
   zones.forEach((z, i) => { if (z._issue) { r.zones[i].issues.push(z._issue); r.issues.push(`${z.name}: ${z._issue}`); } });
   return r;
 }
@@ -347,7 +381,7 @@ registerAction('lpdlist', () => {
   const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
   return H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('Aydınlatma güç yoğunluğu (LPD)')),
-      lpdTableEl(h, S.results, prof),
+      lpdTableEl(h, freshLpd(S, mdoc(H), t), prof),
       h('p', { class: 'note' }, t('LPD = ΣP / A; normalize LPD = ΣP / (A · Ē/100). Sınır profili: {profile}.', { profile: prof ? `${prof.ad || S.lpdProfile}${prof.kaynak ? ` (${prof.kaynak})` : ''}` : t('seçili değil (VoltCAD sınır değeri dağıtmaz)') })),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
@@ -355,8 +389,8 @@ registerAction('lpdlist', () => {
 function lpdTableEl(h, results, prof) {
   return h('table', { class: 'tbl', style: 'font-size:12px' },
     h('tr', {}, ...[t('Alan'), t('Armatür'), 'ΣP W', 'A m²', 'Ē lx', 'LPD W/m²', 'W/(m²·100 lx)', t('Sınır')].map((x) => h('th', {}, x))),
-    ...results.map((r) => { const c = lpdCheck(r, prof); return h('tr', { class: c?.ok === false ? 'bad' : '' },
-      h('td', {}, r.name), h('td', {}, `${r.n}${r.unknown ? t(' ({unknown} güç ?)', { unknown: r.unknown }) : ''}`), h('td', {}, fmtTr(r.P, 0)), h('td', {}, fmtTr(r.A, 2)), h('td', {}, fmtTr(r.Eavg, 0)),
+    ...results.map((r) => { const c = lpdVerdict(r, prof, t); return h('tr', { class: c?.ok === false ? 'bad' : '' },
+      h('td', {}, r.stale ? `${r.name} ⚠ ${t('BAYAT')} (${r.stale})` : r.name), h('td', {}, `${r.n}${r.unknown ? t(' ({unknown} güç ?)', { unknown: r.unknown }) : ''}`), h('td', {}, fmtTr(r.P, 0)), h('td', {}, fmtTr(r.A, 2)), h('td', {}, fmtTr(r.Eavg, 0)),
       h('td', {}, fmtTr(r.lpd, 2)), h('td', {}, fmtTr(r.lpdn, 2)), h('td', { title: c?.missing?.join(', ') || '' }, c ? kararImi(c.ok) + (c.ok === null ? ` ${t('eksik: {list}', { list: c.missing.join(', ') })}` : '') : '—')); }));
 }
 
@@ -551,11 +585,13 @@ registerReportSection((D, ctx) => {
     if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.map((x) => toOut(x)).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (hasRes) {
+    const results = freshLpd(S, doc);
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
     D.para(tOut('Aydınlatma güç yoğunluğu: LPD = ΣP/A [W/m²], normalize LPD = ΣP/(A·Ē/100) [W/(m²·100 lx)]. Sınır: {profile}.', { profile: prof ? `${prof.ad || S.lpdProfile}${prof.kaynak ? ` (${prof.kaynak})` : ''}` : tOut('tanımlanmadı') }), 9);
     D.table([{ t: tOut('Alan'), w: 20 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'A m²', w: 10, align: 'right' }, { t: 'Ē lx', w: 9, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: 'W/(m²·100 lx)', w: 12, align: 'right' }, { t: tOut('Sınır'), w: 11 }],
-      S.results.map((x) => { const c = lpdCheck(x, prof); return [x.name, `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok === false ? tOut('AŞIM') : kararMetni(c.ok, { out: true })) : '—']; }), { pt: 7.5 });
-    const eksik = S.results.map((x) => [x, lpdCheck(x, prof)]).filter(([, c]) => c?.ok === null);
+      results.map((x) => { const c = lpdVerdict(x, prof); return [x.name, `${x.n}${x.unknown ? '*' : ''}`, f(x.P, 0), f(x.A, 2), f(x.Eavg, 0), f(x.lpd, 2), f(x.lpdn, 2), c ? (c.ok === false ? tOut('AŞIM') : kararMetni(c.ok, { out: true })) : '—']; }), { pt: 7.5 });
+    staleNote(D, results, 'FOTOMETRI');
+    const eksik = results.map((x) => [x, lpdVerdict(x, prof)]).filter(([, c]) => c?.ok === null);
     if (eksik.length) D.para(tOut('Kontrol edilemeyen LPD sınırları: {list}', { list: eksik.map(([x, c]) => `${x.name} (${c.missing.join(', ')})`).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (sum?.rows?.length) {

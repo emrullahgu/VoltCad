@@ -30,6 +30,7 @@ import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, fmtNumOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
+import { isEmergencyOnly, dropEmergency } from './emergency.js';
 import { pctOut } from '../i18nout.js';
 
 const KEY = 'scenes';
@@ -145,7 +146,7 @@ function groupOfLeaf(leaf, top, circ) {
 function insideUids(doc, ring, tops = topLums(doc)) {
   const out = [];
   for (const tt of tops) {
-    if (!tt.uid) continue;
+    if (!tt.uid || isEmergencyOnly(tt.e)) continue;
     if (leavesOf(tt.e, doc.blocks).some((l) => insideRing(l.x, l.y, ring))) out.push(tt.uid);
   }
   return out;
@@ -164,7 +165,7 @@ export function createStudy(doc, ids, ring, { name = '' } = {}) {
   const H = H_();
   const st = stateOf(doc);
   if (st.studies.length >= LIMITS.studies) throw new Error(t('En çok {studies} sahne çalışması', { studies: LIMITS.studies }));
-  const tops = ids.map((id) => ({ id, e: doc.items.get(id)?.e })).filter((tt) => tt.e && lumKind(tt.e, doc.blocks));
+  const tops = dropEmergency(ids, doc).ids.map((id) => ({ id, e: doc.items.get(id)?.e })).filter((tt) => tt.e && lumKind(tt.e, doc.blocks));
   if (!tops.length) throw new Error(t('Seçimde armatür yok'));
   if (!Array.isArray(ring) || ring.length < 6) throw new Error(t('Hesap alanı yok'));
   for (const tt of tops) tt.uid = ensureUid(tt.e);

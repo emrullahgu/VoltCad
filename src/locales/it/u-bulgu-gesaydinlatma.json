@@ -1,0 +1,40 @@
+{
+  "{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM": {
+    "one": "{n} apparecchio di emergenza escluso dal calcolo di illuminazione generale (spento in servizio normale) — per i livelli di emergenza usare ACILDENETIM",
+    "other": "{n} apparecchi di emergenza esclusi dal calcolo di illuminazione generale (spenti in servizio normale) — per i livelli di emergenza usare ACILDENETIM"
+  },
+  "oda yüksekliği ya da çalışma düzlemi değişti": "altezza del locale o piano di lavoro modificati",
+  "yüzey hesaplanamıyor": "superficie non calcolabile",
+  "Em {a} lx → şimdi {b} lx": "Em {a} lx → ora {b} lx",
+  "MF {a} → şimdi {b}": "MF {a} → ora {b}",
+  "oda sınırı ya da yüksekliği değişti": "contorno o altezza del locale modificati",
+  "gereksinim değişti": "requisito modificato",
+  "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: il contorno del locale è cambiato, la superficie segue ancora quello vecchio — eliminarla e ricrearla con ODAYUZEY",
+  "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. {cmd} ile yeniden hesaplayın.": "NON AGGIORNATO — il disegno è cambiato dopo il calcolo, valori non validi: {list}. Ricalcolare con {cmd}.",
+  "FOTOMETRİ ile yeniden hesaplayın": "Ricalcolare con FOTOMETRİ",
+  "armatür gücü {a} W → şimdi {b} W": "potenza degli apparecchi {a} W → ora {b} W",
+  "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "la potenza della zona, {a} W, non corrisponde agli apparecchi nel disegno (ora {b} W) — rigenerare le zone nella finestra LENI",
+  "Aydınlatma sonuçlarının güncelliği": "Aggiornamento dei risultati illuminotecnici",
+  "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "Risultati illuminotecnici e testi di riepilogo in pianta non ricalcolati dopo una modifica di apparecchio, tipo, locale o fattore di manutenzione",
+  "Bayat aydınlatma sonucu": "Risultato illuminotecnico non aggiornato",
+  "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: NON AGGIORNATO, {why}; il testo nel disegno e il risultato salvato sono vecchi",
+  "{cmd} ile yeniden hesaplayın": "Ricalcolare con {cmd}",
+  "alan çizimde yok": "area non presente nel disegno",
+  "{n} armatür silindi": "apparecchi eliminati: {n}",
+  "armatür konumu, yüksekliği ya da tipi değişti": "posizione, altezza o tipo degli apparecchi modificati",
+  "alan sınırı değişti": "contorno dell’area modificato",
+  "alana {n} armatür eklendi": "apparecchi aggiunti nell’area: {n}",
+  "{name}: çatı sınırı, engel, modül, string düzeni ya da yerleşim ayarı yerleştirmeden sonra değişti; çizim ve sayılar eski duruma aittir — GESYERLES ile yeniden yerleştirin": "{name}: contorno del tetto, ostacolo, modulo, configurazione delle stringhe o impostazione modificati dopo il posizionamento; disegno e quantità si riferiscono allo stato precedente — riposizionare con GESYERLES",
+  "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "Posizionamento esistente di questo contorno aggiornato: {name}{kept} — \"Inserisci nel disegno\" sostituisce i moduli precedenti",
+  " ({n} önceki engel / yol korundu)": {
+    "one": " ({n} ostacolo / percorso precedente mantenuto)",
+    "other": " ({n} ostacoli / percorsi precedenti mantenuti)"
+  },
+  "BAYAT — modül, evirici, string düzeni, yerleşim, iklim verisi ya da kayıplar hesaptan sonra değişti; bu verim şimdiki projeye ait değil. GESVERIM ile yeniden hesaplayın.": "NON AGGIORNATO — modulo, inverter, configurazione delle stringhe, posizionamento, dati climatici o perdite modificati dopo il calcolo; questa produzione non corrisponde al progetto attuale. Ricalcolare con GESVERIM.",
+  "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "Il posizionamento nel disegno ha {have} moduli, il progetto STRING {need}; la produzione annua è calcolata con i moduli del progetto — correggere il progetto o il posizionamento",
+  "{name}: BAYAT — çizim hesaptan sonra değişti ({why}); yeniden hesaplayın": "{name}: NON AGGIORNATO — il disegno è cambiato dopo il calcolo ({why}); ricalcolare",
+  "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. Yeniden hesaplayın.": "NON AGGIORNATO — il disegno è cambiato dopo il calcolo, valori non validi: {list}. Ricalcolare.",
+  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}Cavo di stringa inserito con {L} m, l’estremità di stringa più lunga nel posizionamento disegnato è {lay} m — caduta di tensione calcolata con la lunghezza corta",
+  "String kablosu boyu yerleşimdekinden kısa girilmiş": "Cavo di stringa inserito più corto che nel posizionamento",
+  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "Inserire nella finestra GESDC la lunghezza del cavo di stringa secondo l’estremità più lunga del posizionamento"
+}

@@ -1,0 +1,38 @@
+{
+  "{n} acil armatür genel aydınlatma hesabına katılmadı (normal işletmede sönük) — acil düzeyler için ACILDENETIM": {
+    "other": "非常用照明器具{n}台を全般照明の計算から除外しました（通常時は消灯）— 非常時の照度はACILDENETIMを使用してください"
+  },
+  "oda yüksekliği ya da çalışma düzlemi değişti": "部屋の高さまたは作業面が変更されました",
+  "yüzey hesaplanamıyor": "面を計算できません",
+  "Em {a} lx → şimdi {b} lx": "Em {a} lx → 現在 {b} lx",
+  "MF {a} → şimdi {b}": "MF {a} → 現在 {b}",
+  "oda sınırı ya da yüksekliği değişti": "部屋の境界または高さが変更されました",
+  "gereksinim değişti": "要件が変更されました",
+  "{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: 部屋の境界が変更されましたが、面は古い境界のままです — 面を削除し、ODAYUZEYで作り直してください",
+  "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. {cmd} ile yeniden hesaplayın.": "古い結果 — 計算後に図面が変更されたため、値は無効です: {list}。{cmd}で再計算してください。",
+  "FOTOMETRİ ile yeniden hesaplayın": "FOTOMETRİで再計算してください",
+  "armatür gücü {a} W → şimdi {b} W": "照明器具の電力 {a} W → 現在 {b} W",
+  "bölge gücü {a} W çizimdeki armatürlerle uyuşmuyor (şimdi {b} W) — LENI penceresinde bölgeleri yeniden üretin": "ゾーンの電力{a} Wが図面の照明器具と一致しません（現在{b} W）— LENIウィンドウでゾーンを作り直してください",
+  "Aydınlatma sonuçlarının güncelliği": "照明計算結果の最新性",
+  "Armatür, tip, oda ya da bakım faktörü değiştikten sonra yeniden hesaplanmamış aydınlatma sonuçları ve plandaki özet yazıları": "照明器具、タイプ、部屋、保守率の変更後に再計算されていない照明結果と平面図上の要約文字",
+  "Bayat aydınlatma sonucu": "古い照明計算結果",
+  "{cmd} — {name}: BAYAT, {why}; çizimdeki yazı ve kayıtlı sonuç eski": "{cmd} — {name}: 古い結果、{why}。図面の文字と保存された結果は古いものです",
+  "{cmd} ile yeniden hesaplayın": "{cmd}で再計算してください",
+  "alan çizimde yok": "領域が図面にありません",
+  "{n} armatür silindi": "削除された照明器具: {n}台",
+  "armatür konumu, yüksekliği ya da tipi değişti": "照明器具の位置、高さ、またはタイプが変更されました",
+  "alan sınırı değişti": "領域の境界が変更されました",
+  "alana {n} armatür eklendi": "領域に追加された照明器具: {n}台",
+  "{name}: çatı sınırı, engel, modül, string düzeni ya da yerleşim ayarı yerleştirmeden sonra değişti; çizim ve sayılar eski duruma aittir — GESYERLES ile yeniden yerleştirin": "{name}: 配置後に屋根の境界、障害物、モジュール、ストリング構成、または配置設定が変更されました。図面と数量は以前の状態のものです — GESYERLESで再配置してください",
+  "Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — \"Çizime yerleştir\" önceki modüllerin yerine yenilerini koyar": "この境界の既存の配置を更新しました: {name}{kept} — 「図面に配置」を押すと以前のモジュールが置き換えられます",
+  " ({n} önceki engel / yol korundu)": {
+    "other": "（以前の障害物／通路{n}件を保持）"
+  },
+  "BAYAT — modül, evirici, string düzeni, yerleşim, iklim verisi ya da kayıplar hesaptan sonra değişti; bu verim şimdiki projeye ait değil. GESVERIM ile yeniden hesaplayın.": "古い結果 — 計算後にモジュール、パワーコンディショナ、ストリング構成、配置、気象データ、または損失が変更されました。この発電量は現在のプロジェクトのものではありません。GESVERIMで再計算してください。",
+  "Çizimdeki yerleşimde {have} modül var, STRING tasarımı {need} modüldür; yıllık verim tasarımın modül sayısıyla hesaplanır — tasarımı ya da yerleşimi düzeltin": "図面の配置はモジュール{have}枚、STRING設計は{need}枚です。年間発電量は設計のモジュール数で計算されます — 設計または配置を修正してください",
+  "{name}: BAYAT — çizim hesaptan sonra değişti ({why}); yeniden hesaplayın": "{name}: 古い結果 — 計算後に図面が変更されました（{why}）。再計算してください",
+  "BAYAT — çizim hesaptan sonra değişti, değerler geçerli değil: {list}. Yeniden hesaplayın.": "古い結果 — 計算後に図面が変更されたため、値は無効です: {list}。再計算してください。",
+  "{tag}String kablosu {L} m girilmiş, çizimdeki yerleşimde en uzun string ucu {lay} m — gerilim düşümü kısa boyla hesaplandı": "{tag}ストリング ケーブルは{L} mと入力されていますが、図面の配置で最も長いストリング端は{lay} mです — 電圧降下は短い長さで計算されています",
+  "String kablosu boyu yerleşimdekinden kısa girilmiş": "ストリング ケーブル長が配置より短く入力されています",
+  "GESDC penceresinde string kablosu uzunluğunu yerleşimdeki en uzun uca göre girin": "GESDCウィンドウで、配置の最も長いストリング端に合わせてストリング ケーブル長を入力してください"
+}

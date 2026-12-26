@@ -10,10 +10,11 @@ import {
 } from '../ext-api.js';
 import { layoutArray, LAYOUT_DEFAULTS, ringArea, cleanRing } from '../pv/layout.js';
 import { shadingPitch } from '../pv/rowshade.js';
-import { assignStrings, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
+import { assignStrings, stringSlots, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
 import { sunPosition, equationOfTime } from '../pv/sun.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
+import { hashStr } from '../light/scenes.js';
 import { S as CAT } from './catalog.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum, tcOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
@@ -63,6 +64,39 @@ function nextLayoutNo(s) {
   for (const id of used) { const m = /^gy-(\d+)$/.exec(id); if (m && +m[1] >= n) n = +m[1] + 1; }
   s.seq = n;
   return n;
+}
+
+const sameRing = (a, b) => a?.length === b?.length && a.every((p, i) => Math.abs(p[0] - b[i][0]) <= 1e-6 * Math.max(1, Math.abs(p[0])) && Math.abs(p[1] - b[i][1]) <= 1e-6 * Math.max(1, Math.abs(p[1])));
+/** Kaydın geometrisi, kaynak nesnelerin (geom.src UID'leri) şimdiki biçimiyle: taşınan sınır / engel izlenir, silinen engel ve yol düşer */
+export function liveGeom(L, doc = getHost()?.modelDoc || getHost()?.doc) {
+  const g = L.geom || {}, src = g.src;
+  if (!src || !doc?.items) return g;
+  const by = new Map();
+  for (const it of doc.items.values()) if (it.e?.uid) by.set(it.e.uid, it.e);
+  const now = (uid, old) => { if (!uid) return old; const e = by.get(uid); if (!e) return null; const x = curveOf(e, doc.blocks); return x ? x.pts : old; };
+  const keep = (list, uids, get, put) => {
+    const out = [], ids = [];
+    (list || []).forEach((v, i) => { const r = now(uids?.[i], get(v)); if (r) { out.push(put(v, r)); ids.push(uids?.[i] || null); } });
+    return [out, ids];
+  };
+  const [obstacles, o] = keep(g.obstacles, src.o, (v) => v, (v, r) => r), [paths, p] = keep(g.paths, src.p, (v) => v.pts, (v, r) => ({ ...v, pts: r }));
+  return { ...g, boundary: now(src.b, g.boundary) || g.boundary, obstacles, paths, src: { b: src.b, o, p } };
+}
+/** Aynı çatı / arazi sınırının mevcut kaydı (sınır nesnesi ya da biçimi aynı): engel eklenince ikinci yerleşim açılıp modüller iki kez sayılmasın */
+function layoutOnRoof(geom) {
+  const s = pvlStore(), hit = s.layouts.filter((L) => (geom.src?.b && L.geom?.src?.b === geom.src.b) || sameRing(L.geom?.boundary, geom.boundary));
+  return hit.find((L) => L.id === (curId || s.cur)) || hit.find((L) => L.placed) || hit[0] || null;
+}
+/** Mevcut kaydın geometrisini seçimle yeniler; seçilmeyen ama çizimde duran eski engel ve yollar korunur. @returns {number} korunan sayısı */
+export function updateGeom(L, geom, doc = getHost()?.doc) {
+  const old = liveGeom(L, doc), g = clone(geom);
+  g.src ||= { b: null, o: [], p: [] };
+  let kept = 0;
+  (old.obstacles || []).forEach((r, i) => { const u = old.src?.o?.[i] || null; if ((u && g.src.o.includes(u)) || g.obstacles.some((x) => sameRing(x, r))) return; g.obstacles.push(r); g.src.o.push(u); kept++; });
+  (old.paths || []).forEach((r, i) => { const u = old.src?.p?.[i] || null; if ((u && g.src.p.includes(u)) || g.paths.some((x) => sameRing(x.pts, r.pts))) return; g.paths.push(r); g.src.p.push(u); kept++; });
+  L.geom = g;
+  persist();
+  return kept;
 }
 
 /** Yeni yerleşim kaydı (geometri çizim biriminde) */
@@ -236,20 +270,41 @@ export function layoutEntities(L, res, k = toM()) {
   return E;
 }
 
+/** Yerleştirme girdilerinin özeti (sınır, engel, modül, string düzeni, ayarlar) */
+function layoutSig(L, doc, k = toM()) {
+  const X = syncDesign(clone(L)), { src, ...g } = liveGeom(X, doc);
+  return hashStr(JSON.stringify([+k.toPrecision(9), g, X.prm, X.module, stringPlan(X), X.cab, X.struct, X.targets]));
+}
+const OLD = N_('{name}: çatı sınırı, engel, modül, string düzeni ya da yerleşim ayarı yerleştirmeden sonra değişti; çizim ve sayılar eski duruma aittir — GESYERLES ile yeniden yerleştirin');
+/** Yerleştirilmiş çıktı şimdiki girdilere mi ait: '' (güncel ya da imzasız eski kayıt) | uyarı metni */
+export function layoutStale(L, doc = getHost()?.modelDoc || getHost()?.doc, tr = tOut) {
+  if (!L?.last?.sig || !doc?.items) return '';
+  return layoutSig(L, doc) === L.last.sig ? '' : tr(OLD, { name: L.name });
+}
+/** STRING tasarımına bağlı, çizime yerleştirilmiş yerleşimler tasarımın modül sayısını karşılamıyorsa {have, need} */
+export function layoutGap(designId) {
+  const s = pvlStore().layouts.filter((L) => L.strings?.source === 'design' && L.strings.designId === designId && L.last?.modules != null);
+  if (!s.length) return null;
+  const have = s.reduce((a, L) => a + L.last.modules, 0), need = stringSlots(stringPlan(s[0])).slots.reduce((a, x) => a + x.ns, 0);
+  return have < need ? { have, need } : null;
+}
+
 /** Yerleşimi çizime işler (önceki çıktısı silinir; tek geri alma adımı) */
 export function placeLayout(doc, L, k = toM()) {
+  L.geom = liveGeom(L, doc);
   const res = computeLayout(L, k);
   if (!res.layout.ok) return { ok: false, errors: res.layout.errors, res };
   ensureBlock(doc); ensureLayers(doc);
   const old = doc.order.filter((id) => doc.items.get(id)?.e?.pvLayout === L.id);
   const ents = layoutEntities(L, res, k);
+  // özet (metraj, rapor) çizimle birlikte geri alınır: geri alınan yerleşimin sayıları kalmasın
+  const was = { placed: !!L.placed, last: L.last ?? null }, now = { placed: true, last: { ...summary(L, res), sig: layoutSig(L, doc, k) } };
+  const set = (x) => { Object.assign(pvlStore().layouts.find((q) => q.id === L.id) || L, x); persist(); };
   doc.commit(t('FV yerleşimi: {name}', { name: L.name }), [
     ...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })),
     ...ents.map((e) => ({ id: newId(), before: null, after: e })),
-  ]);
-  L.placed = true;
-  L.last = summary(L, res);
-  persist();
+  ], { undo: () => set(was), redo: () => set(now) });
+  set(now);
   return { ok: true, res, removed: old.length, added: ents.length };
 }
 
@@ -273,19 +328,24 @@ export function summary(L, res) {
 
 // ---------------- seçimden geometri ----------------
 const PATHS = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'SPLINE']);
-/** Seçili nesnelerden sınır (en büyük kapalı), engeller (diğer kapalılar) ve yollar (açık çizgiler) */
+/** Nesnenin yerleşimde kullanılan noktaları: {pts, closed} | null */
+function curveOf(e, blocks) {
+  if (!e || !PATHS.has(e.type)) return null;
+  const P = pathOf(e, blocks);
+  if (!P?.pts?.length) return null;
+  const pts = cleanRing(P.pts.map((p) => [p[0], p[1]]));
+  return P.closed && pts.length >= 3 ? { pts, closed: true } : pts.length >= 2 ? { pts, closed: false } : null;
+}
+/** Seçili nesnelerden sınır (en büyük kapalı), engeller (diğer kapalılar) ve yollar (açık çizgiler); src: kaynak nesnelerin UID'leri */
 export function geomFromEntities(ents, blocks = new Map()) {
   const closed = [], open = [];
   for (const e of ents) {
-    if (!e || !PATHS.has(e.type) || e.pvLayout) continue;
-    const P = pathOf(e, blocks);
-    if (!P?.pts?.length) continue;
-    const r = cleanRing(P.pts.map((p) => [p[0], p[1]]));
-    if (P.closed && r.length >= 3) closed.push(r); else if (r.length >= 2) open.push(r);
+    const c = e?.pvLayout ? null : curveOf(e, blocks);
+    if (c) (c.closed ? closed : open).push([c.pts, e.uid || null]);
   }
   if (!closed.length) return null;
-  closed.sort((a, b) => Math.abs(ringArea(b)) - Math.abs(ringArea(a)));
-  return { boundary: closed[0], obstacles: closed.slice(1), paths: open.map((pts) => ({ pts, width: null })) };
+  closed.sort((a, b) => Math.abs(ringArea(b[0])) - Math.abs(ringArea(a[0])));
+  return { boundary: closed[0][0], obstacles: closed.slice(1).map((c) => c[0]), paths: open.map(([pts]) => ({ pts, width: null })), src: { b: closed[0][1], o: closed.slice(1).map((c) => c[1]), p: open.map((c) => c[1]) } };
 }
 
 // ---------------- pencere ----------------
@@ -300,6 +360,7 @@ function view(L0 = null, { onPlace = null } = {}) {
     const L = L0 || s.layouts.find((x) => x.id === (curId || s.cur)) || s.layouts[0];
     curId = s.cur = L.id;
     syncDesign(L); // alanlar güncel modülle dolsun
+    L.geom = liveGeom(L); // taşınan / silinen sınır ve engel nesneleri izlenir
     const out = h('div', { 'data-pvl': 'result' });
     const update = () => { persist(); render(); };
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
@@ -320,6 +381,8 @@ function view(L0 = null, { onPlace = null } = {}) {
     const ds = pvDesigns();
     add(t('String tasarımı (STRING)'), h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
       h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
+    const oldNote = layoutStale(L, undefined, t);
+    if (oldNote) full(h('div', { style: SEV.warn, 'data-pvl': 'stale' }, oldNote));
     const conflict = designConflict(L);
     if (conflict) {
       const pick = (label, take) => h('button', { class: 'btn', type: 'button', 'data-pvl': take ? 'design-take' : 'design-keep', onclick: () => { resolveDesign(L, take); update(); build(); } }, label);
@@ -508,8 +571,13 @@ registerAction('pvlayout', (ed, app) => {
     (app || H.app)?.message?.(t('GESYERLES: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri / yol çizgilerini seçip komutu çalıştırın'), true);
     return null;
   }
-  const L = newLayout(geom);
-  return openLayoutDlg(L);
+  const cur = layoutOnRoof(geom);
+  if (cur) {
+    const kept = updateGeom(cur, geom, doc);
+    pvlStore().cur = curId = cur.id;
+    (app || H.app)?.message?.(t('Bu sınırın mevcut yerleşimi güncellendi: {name}{kept} — "Çizime yerleştir" önceki modüllerin yerine yenilerini koyar', { name: cur.name, kept: kept ? tn(' ({n} önceki engel / yol korundu)', kept) : '' }));
+  }
+  return openLayoutDlg(cur || newLayout(geom));
 }, { needsSel: true });
 registerCommand(['GESSIRA', 'SIRAARALIGI', 'SIRAARALIĞI', 'PVPITCH'], 'pvpitch');
 registerAction('pvpitch', () => {
@@ -555,6 +623,8 @@ export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts
       const { kind, ...row } = r;
       rows.push(kind === 'module' || (kind == null && r.unit === 'adet' && /^FV modülü/.test(r.item)) ? { ...row, qty: n } : row);
     }
+    const old = layoutStale(L, doc);
+    if (old) notes.push(old);
     if (n !== L.last.modules) notes.push(tOut('{name}: çizimde {n} modül var, yerleştirmede {modules} idi — taşıyıcı ve kablo metrajı için GESYERLES ile yeniden yerleştirin', { name: L.name, n, modules: L.last.modules }));
   }
   if (free.n) rows.push({ grp: tOut('FV yerleşimi'), item: tOut('FV modülü (yerleşim kaydı olmayan)'), qty: free.n, unit: tOut('adet') });
@@ -578,7 +648,7 @@ export function reportSection(D, ctx = {}) {
       [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],
       ...(S.strings ? [[tOut('String / DC kablo'), tOut('{strings} string; ana hat {homeRun} m, köprü {jumper} m, konnektör {connectors}', { strings: S.strings.strings, homeRun: f(S.strings.homeRun, 1), jumper: f(S.strings.jumper, 1), connectors: S.strings.connectors })]] : []),
     ], 8.5, 34);
-    const live = [designConflict(L, tOut)?.text], W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
+    const live = [designConflict(L, tOut)?.text, layoutStale(L)], W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
     if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
     for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => toOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
