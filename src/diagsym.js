@@ -7,11 +7,13 @@
 // İşaretsiz eski çizim: üreticinin yerleşim izi aranır (E-TEK-HAT katmanı, iki ucu bağlı MCB / KAK ve yanında üreticinin tam
 // yerine, tam boyda yazılmış etiket). Emin olunamayan sembol sayılır ve 'unsure' döner; metraj notu bunu bildirir.
 // Programın öbür şema ve pafta öğeleri de malzeme değildir: FV tek hattı, pano ön görünüşü ('drawn'), antet ('sheet') ve
-// "Dağıtım panosu" satırında sayılan pano sembolü ('panel').
+// "Dağıtım panosu" satırında sayılan pano sembolü ('panel'): her pano adının ilk sembolü. Aynı adlı ikinci sembol (kopyalanmış kat,
+// adı değiştirilmemiş pano) ayrıca sayılır: sessizce yutulursa eksik pano fark edilmez.
 // Cetvelinde devre bulunmayan projede (ör. panosuz açılan DXF) cihazlar başka yerden sayılamaz: şema sembolleri de sayılır.
 
 import { effectiveBlockName } from './dxf/effname.js';
 import { getAttr } from './electrical.js';
+import { insertCount } from './count.js';
 
 export const DIAG_LAYER = 'E-TEK-HAT';
 const OLD_NAMES = new Set(['VC_MCB', 'VC_KAK']);
@@ -32,12 +34,16 @@ const dist = (p, x, y) => (p ? Math.hypot((+p.x || 0) - x, (+p.y || 0) - y) : In
  * list: pano listesi; cetvelde devre yoksa hiçbir sembol 'diagram' olmaz.
  */
 export function diagramClassifier(doc, list) {
-  const sched = hasSchedule(list), names = new Set((list || []).map((p) => p?.name));
+  const sched = hasSchedule(list), names = new Set((list || []).map((p) => p?.name)), first = new Map(); // pano adı → cetveldeki satırın karşılığı olan sembol
   const other = (e) => {
     const name = effectiveBlockName(doc, e.name);
     if (e.layer === 'FV-TEKHAT' || /^VC_PANO_/.test(name)) return 'drawn'; // pv/sld.js SLD_LAYERS.sym, cabinet.js BLOCK_PREFIX
     if (name === 'VC_ANTET') return 'sheet'; // titleblock.js
-    return (name === 'VC_TALI_PANO' || name === 'VC_ANA_PANO') && names.has(getAttr(e, 'PANO')) ? 'panel' : '';
+    if (name !== 'VC_TALI_PANO' && name !== 'VC_ANA_PANO') return '';
+    const pn = getAttr(e, 'PANO');
+    if (!names.has(pn) || insertCount(e) !== 1) return '';
+    if (!first.has(pn)) first.set(pn, e);
+    return first.get(pn) === e ? 'panel' : '';
   };
   const cache = new Map();
   const layerOf = (ents, layer) => {

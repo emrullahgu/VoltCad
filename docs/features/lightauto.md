@@ -46,7 +46,7 @@ Hesap çekirdekleri yeniden yazılmadı, mevcut modüller çağrılır:
 
 Komutların davranışı:
 
-- **Geri alma.** Yerleştirme tek commit'tir, bir `U` hepsini geri alır. ARMYERLES "önceki otomatik yerleşimi değiştir" seçeneğiyle aynı odadaki eski ARMYERLES armatürlerini ve özet yazısını aynı commit'te siler. Silinen nesneler yalnız `_lauto = 'g'` işaretli olanlardır.
+- **Geri alma.** Yerleştirme tek commit'tir, bir `U` hepsini geri alır. ARMYERLES "önceki otomatik yerleşimi değiştir" seçeneğiyle aynı odadaki eski ARMYERLES armatürlerini ve özet yazısını aynı commit'te siler. Silinen nesneler yalnız `_lauto = 'g'` işaretli olanlardır. Odada kalan başka armatürler ve devre ataması silinen eski armatürler sayılarıyla bildirilir.
 - **Etiketler.** Kaçış yolları KACISYOLU, anti-panik alanları ANTIPANIK, vurgu noktaları VURGUNOKTA ile etiketlenir (bkz. `docs/features/emergency.md`).
 - **Diyalogsuz çekirdekler.** `cmdLayout(ed, ids, o)` ve `cmdEmergency(ed, o)` komutların diyalog dışı çekirdekleridir; testler ve LISP için kullanılır. `place: true` verilirse çizime yazarlar.
 

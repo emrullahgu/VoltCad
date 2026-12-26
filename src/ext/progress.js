@@ -23,6 +23,7 @@ import { quantityDiff, contractRows, pricesFromContract, pricesFromCost, mergePr
 import { progressXlsx } from '../progress/workbook.js';
 import { buildProgressPdf, writeProgressSection } from '../progress/report.js';
 import { newId } from '../progress/contract.js';
+import { driftNotes, lineNotes } from '../boq.js';
 import { normalizeState as normalizeCost, defaultState as defaultCost, costQuantities, computeCost } from '../boqcost.js';
 import { toCsv, unitLabel } from '../prices.js';
 import { XLSX_MIME } from '../xlsx.js';
@@ -119,15 +120,22 @@ async function freezeFromCost() {
   const { cost } = currentCost();
   if (!cost.counts.mapped) { toast(t('Fiyatlandırılmış keşif kalemi yok — önce MALIYET sekmesinde fiyat listesi yükleyip pozları eşleyin'), true); return; }
   const r = freezeContract(cost, { name: st.contract.name || baseName(), includeWaste: st.contract.includeWaste });
+  const kilitli = st.periods.filter((p) => p.locked);
+  if (st.contract.items.length && kilitli.length && r.contract.currency !== st.contract.currency) { // onaylı tutarlar eski para birimindedir; toplanamaz
+    toast(t('Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.', { yeni: r.contract.currency, eski: st.contract.currency }), true);
+    return;
+  }
   if (st.contract.items.length) {
     const ok = H?.confirm ? await H.confirm(t('Sözleşme keşfi yeniden dondurulsun mu?'),
       tn('Mevcut sözleşme ({n} kalem, {v}) güncel keşifle ({n2} kalem, {v2}) değiştirilecek. Ölçümler kalem eşleşmesiyle korunur; elle eklenen kalemler kalır. Onaylı (kilitli) dönemler onay anındaki değerleriyle kalır.', st.contract.items.length, { v: money(contractTotal(st.contract), st.contract.currency), n2: r.contract.items.length, v2: money(contractTotal(r.contract), r.contract.currency) }), t('Yeniden dondur')) : true;
     if (!ok) return;
-    st.contract = mergeContract(st.contract, r.contract, measuredIds(st));
+    st.contract = mergeContract(st.contract, r.contract, measuredIds(st), st.periods);
   } else st.contract = r.contract;
   if (st.template.vatPct == null && r.contract && costStateOf(H?.project?.()).vatOn) st.template.vatPct = costStateOf(H?.project?.()).vatPct; // kullanıcının MALIYET girdisi
   persist();
   toast(t('Sözleşme keşfi donduruldu: {n} kalem, {v}{v2}', { n: st.contract.items.length, v: money(contractTotal(st.contract), st.contract.currency), v2: r.skipped.length ? tn(' — {n} kalem fiyatsız olduğu için alınmadı', r.skipped.length) : '' }));
+  const list = H?.project?.()?.list || [], eksik = [...driftNotes(list, H?.modelDoc || H?.doc || null, t), ...lineNotes(list, t)];
+  if (eksik.length) toast(eksik.join(' '), true); // sözleşme eski / eksik miktarla dondu
   refresh();
 }
 

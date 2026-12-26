@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, parallelCount, lineName, diagramFilter, diagramNotes } from './boq.js';
+import { normCable, parallelCount, lineName, diagramFilter, diagramNotes, lineNotes, driftNotes } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 
 export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
@@ -122,6 +122,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
   }
+  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list));
   if (doc) {
     // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
     const names = new Set(list.map((p) => p.name));

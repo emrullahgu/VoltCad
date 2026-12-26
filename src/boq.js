@@ -12,6 +12,8 @@ import { srcOut } from './i18nout.js';
 import { round } from './report-round.js';
 import { textUnits } from './pdftext.js';
 import { diagramClassifier } from './diagsym.js';
+import { scheduleDrift, driftNote } from './autocircuit.js';
+import { unitToMeter } from './calc.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
 export const DYN_ITEMS = [
@@ -35,24 +37,48 @@ const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[x
 
 /**
  * Şema ve pafta öğelerinin süzgeci (METRAJ ve MALIYET ortak; kural src/diagsym.js): skip(e, kap) doğruysa sembol sayılmaz.
- * diag: {n, sld} cetvelden sayılan tek hat sembolleri, drawn: öbür şema öğeleri, unsure: sayılan ama emin olunamayan adet
+ * diag: {n, sld} cetvelden sayılan tek hat sembolleri, panel: cetveldeki panonun plandaki sembolü, drawn: öbür şema öğeleri, unsure: sayılan ama emin olunamayan adet
  */
 export function diagramFilter(doc, list) {
-  const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, sld: new Map(), drawn: new Map() };
+  const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, panel: 0, sld: new Map(), drawn: new Map() };
   const skip = (e, box = null) => {
     const k = kindOf(e, box), n = insertCount(e), add = (m) => { const b = effectiveBlockName(doc, e.name); m.set(b, (m.get(b) || 0) + n); };
-    if (k === 'diagram') { diag.n += n; add(diag.sld); } else if (k === 'drawn') add(diag.drawn); else if (k === 'unsure' && list.length) diag.unsure += n;
+    if (k === 'diagram') { diag.n += n; add(diag.sld); } else if (k === 'drawn') add(diag.drawn); else if (k === 'panel') diag.panel += n; else if (k === 'unsure' && list.length) diag.unsure += n;
     return !!k && k !== 'unsure';
   };
   return { diag, skip };
 }
 const symList = (m, T) => [...m].map(([k, n]) => `${n} × ${T(blockLabel(k))}`).join(', ');
 /** Şema sembolü notları (METRAJ ve MALIYET ortak). T: tOut / t; diag: diagramFilter */
-export const diagramNotes = ({ n, unsure, sld, drawn }, T = tOut) => [
+export const diagramNotes = ({ n, unsure, panel, sld, drawn }, T = tOut) => [
   ...(n ? [T(N_('Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.'), { n, list: symList(sld, T) })] : []),
   ...(drawn.size ? [T(N_('Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.'), { list: symList(drawn, T) })] : []),
   ...(unsure ? [T(N_('DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.'), { n: unsure })] : []),
+  ...(panel ? [T(N_('Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar "Dağıtım panosu" satırındadır.'), { n: panel })] : []),
 ];
+
+/** Çizimden aktarılmamış değişiklik (silinen / başka panoya geçen devre, değişen boy): kablo ve şalt adetleri cetvelden geldiği için eskidir */
+export function driftNotes(list, doc, T = tOut) {
+  const d = doc && list.length ? scheduleDrift(doc, list, { unitM: unitToMeter(doc.units ?? 4) }) : [];
+  return d.length ? [T(N_('DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.'), { note: driftNote(d, T) })] : [];
+}
+
+/** Eksik sayılan ya da adı kesitiyle uyuşmayan hatlar (METRAJ ve MALIYET ortak); T: çıktı tOut, ekran t */
+export function lineNotes(list, T = tOut) {
+  const diff = [], noLen = [];
+  for (const pn of list) {
+    for (const c of pn.circuits || []) {
+      if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
+      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
+    }
+    if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(T(N_('{no} beslemesi'), { no: pn.name }));
+    if (lineName(pn.feeder) && !(+pn.feeder.L > 0)) noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
+  }
+  return [
+    ...(diff.length ? [T(N_('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.'), { list: diff.join(', ') })] : []),
+    ...(noLen.length ? [T(N_('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.'), { list: noLen.join(', ') })] : []),
+  ];
+}
 
 /**
  * @param {object[]} list pano listesi
@@ -106,17 +132,8 @@ export function projectBoq(list, doc = null, src = null) {
     }
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
   }
-  const diff = [], noLen = [];
-  for (const pn of list) {
-    for (const c of pn.circuits) {
-      if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
-      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
-    }
-    if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(tOut('{no} beslemesi', { no: pn.name }));
-  }
   const notes = [
-    ...(diff.length ? [tOut('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.', { list: diff.join(', ') })] : []),
-    ...(noLen.length ? [tOut('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.', { list: noLen.join(', ') })] : []),
+    ...driftNotes(list, doc), ...lineNotes(list),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
     ...(D ? diagramNotes(D.diag) : []),

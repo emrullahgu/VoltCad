@@ -14,6 +14,7 @@ import { setColor } from '../props/common.js';
 import { commitBlocks, findBlockName, userBlocks, allocId } from '../block/core.js';
 import { planReplace, matchAttribs, editMatched, replaceText, setText, editableTags, fileBlockName, wholeAsBlock, nestedAt, applyProps, spacesWith } from '../block/refops.js';
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
+import { symbolInfo, ensureAttdefs, ATTR_TAGS } from '../electrical.js';
 import { commitAcross } from '../multicommit.js';
 import { stageTables } from '../tabletx.js';
 import { noteErased } from '../oops.js';
@@ -104,10 +105,13 @@ registerTool('blockreplace', (ed) => promptTool(ed, { start(tl) {
   askName(t('Değiştirilecek bloğun adını girin'), pre, (from) => askName(t('Yerine konacak bloğun adını girin'), null, (to) => {
     const run = (ids) => {
       if (beditName()) { ed.finishTool(); msg(ed, t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın'), true); return; }
+      // tesisat sembolü yerine tesisat sembolü: pano / devre / güç yeni sembolde de taşınsın (tanımı henüz öznitelik içermeyebilir)
+      if (symbolInfo(to) && (md.blocks.get(from)?.entities || []).some((x) => x.type === 'ATTDEF' && ATTR_TAGS.includes(x.tag))) ensureAttdefs(md, to);
       const p = planReplace(md, from, to, ids ? { doc: ed.doc, ids } : {});
       if (p.error) { ed.finishTool(); msg(ed, p.error, true); return; }
       if (p.locked) msg(ed, tn('{n} ekleme kilitli katmanda: değiştirilmedi', p.locked), true);
       if (p.dyn) msg(ed, tn('{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi', p.dyn), true);
+      if (p.lost) msg(ed, tn('{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)', p.lost), true);
       if (!p.n) { ed.finishTool(p.locked || p.dyn ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
       applyReplace(ed, p, t('Blok değiştir: {from} → {to}', { from, to }));
       ed.finishTool(tn('{n} ekleme değiştirildi: {from} → {to}', p.n, { from, to }));

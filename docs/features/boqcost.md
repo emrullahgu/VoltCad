@@ -72,7 +72,8 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Her devre için MCB (eğri, `In`, 1P/3P).
   - İşaretli devrede KAK (IΔn, tip, 2P/4P).
   - Pano ana şalteri ve pano girişi KAK'ı.
-- **Pano**: her pano için bir "Dağıtım panosu".
+- **Pano**: her pano için bir "Dağıtım panosu". Plandaki tali / ana pano sembolü, `PANO` adı cetveldeki bir panoysa ayrıca sayılmaz; adet notta yazılır. Aynı adı taşıyan ikinci sembol sembol satırında görünür.
+- **Eksik ya da eski veri**: boyu girilmemiş devre ve beslemeler, kablo adı kesitiyle uyuşmayan hatlar ve çizimden aktarılmamış değişiklikler METRAJ ile maliyet çıktılarının notunda "DİKKAT" ile listelenir.
 - **Semboller / bloklar**:
   - Sayım `src/count.js` `collectInstances` ile yapılır (Dalga 1 COUNT modeli).
   - MINSERT `sütun × satır` sayılır.

@@ -1,0 +1,21 @@
+{
+  "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "ATENÇÃO: {note}. As quantidades de cabos, dispositivos e quadros são os valores antigos do quadro de cargas.",
+  "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "Os símbolos de quadro da planta não foram contados à parte: {n}. Esses quadros estão na linha \"Quadro de distribuição\".",
+  "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "As luminárias do estudo SAHNE mudaram; a zona foi calculada com a potência antiga ({P} W): execute SAHNEHESAP e pressione \"{button}\" na janela LENI",
+  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "O orçamento está em {yeni}, mas as medições aprovadas estão em {eski}: os valores se misturariam. Defina a moeda do MALIYET como {eski} ou retire a aprovação dos períodos.",
+  "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
+    "one": "{n} inserção perdeu um atributo preenchido: o novo bloco não tem essa etiqueta (U para desfazer)",
+    "many": "{n} inserções perderam atributos preenchidos: o novo bloco não tem essa etiqueta (U para desfazer)",
+    "other": "{n} inserções perderam atributos preenchidos: o novo bloco não tem essa etiqueta (U para desfazer)"
+  },
+  "ARMYERLES: odada {n} başka armatür duruyor; metraj ve devre gücü ikisini de sayar. Eskileri gerekmiyorsa silin.": {
+    "one": "ARMYERLES: resta {n} outra luminária no ambiente; o levantamento e a potência do circuito contam ambas. Exclua a antiga se não for necessária.",
+    "many": "ARMYERLES: restam {n} outras luminárias no ambiente; o levantamento e a potência do circuito contam ambas. Exclua as antigas se não forem necessárias.",
+    "other": "ARMYERLES: restam {n} outras luminárias no ambiente; o levantamento e a potência do circuito contam ambas. Exclua as antigas se não forem necessárias."
+  },
+  "ARMYERLES: kaldırılan {n} armatür devreye atanmıştı; yenilerini AUTODEVRE ile atayın ve pano cetvelini çizimden güncelleyin.": {
+    "one": "ARMYERLES: {n} luminária removida estava atribuída a um circuito; atribua as novas com AUTODEVRE e atualize o quadro de cargas a partir do desenho.",
+    "many": "ARMYERLES: {n} luminárias removidas estavam atribuídas a circuitos; atribua as novas com AUTODEVRE e atualize o quadro de cargas a partir do desenho.",
+    "other": "ARMYERLES: {n} luminárias removidas estavam atribuídas a circuitos; atribua as novas com AUTODEVRE e atualize o quadro de cargas a partir do desenho."
+  }
+}

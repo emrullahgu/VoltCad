@@ -1,0 +1,21 @@
+{
+  "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "ATTENTION : {note}. Les quantités de câbles, d'appareillage et de tableaux sont les anciennes valeurs de la nomenclature.",
+  "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "Les symboles de tableau du plan n'ont pas été comptés en plus : {n}. Ces tableaux figurent dans la ligne « Tableau de distribution ».",
+  "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "Les luminaires de l'étude SAHNE ont changé ; la zone a été calculée avec l'ancienne puissance ({P} W) : exécutez SAHNEHESAP, puis cliquez sur \"{button}\" dans la fenêtre LENI",
+  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "L'estimation est en {yeni} mais les situations approuvées sont en {eski} : les montants seraient mélangés. Réglez la devise de MALIYET sur {eski} ou retirez l'approbation des périodes.",
+  "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
+    "one": "{n} insertion a perdu un attribut renseigné : le nouveau bloc n'a pas cette étiquette (U pour annuler)",
+    "many": "{n} insertions ont perdu des attributs renseignés : le nouveau bloc n'a pas cette étiquette (U pour annuler)",
+    "other": "{n} insertions ont perdu des attributs renseignés : le nouveau bloc n'a pas cette étiquette (U pour annuler)"
+  },
+  "ARMYERLES: odada {n} başka armatür duruyor; metraj ve devre gücü ikisini de sayar. Eskileri gerekmiyorsa silin.": {
+    "one": "ARMYERLES : {n} autre luminaire reste dans la pièce ; le métré et la puissance du circuit comptent les deux. Supprimez l'ancien s'il est inutile.",
+    "many": "ARMYERLES : {n} autres luminaires restent dans la pièce ; le métré et la puissance du circuit comptent les deux. Supprimez les anciens s'ils sont inutiles.",
+    "other": "ARMYERLES : {n} autres luminaires restent dans la pièce ; le métré et la puissance du circuit comptent les deux. Supprimez les anciens s'ils sont inutiles."
+  },
+  "ARMYERLES: kaldırılan {n} armatür devreye atanmıştı; yenilerini AUTODEVRE ile atayın ve pano cetvelini çizimden güncelleyin.": {
+    "one": "ARMYERLES : {n} luminaire supprimé était affecté à un circuit ; affectez les nouveaux avec AUTODEVRE et mettez à jour la nomenclature depuis le dessin.",
+    "many": "ARMYERLES : {n} luminaires supprimés étaient affectés à des circuits ; affectez les nouveaux avec AUTODEVRE et mettez à jour la nomenclature depuis le dessin.",
+    "other": "ARMYERLES : {n} luminaires supprimés étaient affectés à des circuits ; affectez les nouveaux avec AUTODEVRE et mettez à jour la nomenclature depuis le dessin."
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "UWAGA: {note}. Ilości kabli, aparatury i rozdzielnic to stare wartości z zestawienia.",
+  "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "Symboli rozdzielnic na planie nie policzono osobno: {n} szt. Te rozdzielnice są w wierszu „Tablica rozdzielcza”.",
+  "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "Oprawy badania SAHNE uległy zmianie; strefę obliczono ze starą mocą opraw ({P} W): uruchom SAHNEHESAP i naciśnij \"{button}\" w oknie LENI",
+  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "Kosztorys jest w {yeni}, a zatwierdzone rozliczenia w {eski}: kwoty zostałyby pomieszane. Ustaw walutę MALIYET na {eski} lub cofnij zatwierdzenie okresów.",
+  "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
+    "one": "{n} wystąpienie straciło wypełniony atrybut: nowy blok nie ma takiej etykiety (U cofa)",
+    "few": "{n} wystąpienia straciły wypełnione atrybuty: nowy blok nie ma takiej etykiety (U cofa)",
+    "many": "{n} wystąpień straciło wypełnione atrybuty: nowy blok nie ma takiej etykiety (U cofa)",
+    "other": "{n} wystąpienia straciło wypełnione atrybuty: nowy blok nie ma takiej etykiety (U cofa)"
+  },
+  "ARMYERLES: odada {n} başka armatür duruyor; metraj ve devre gücü ikisini de sayar. Eskileri gerekmiyorsa silin.": {
+    "one": "ARMYERLES: w pomieszczeniu pozostaje {n} inna oprawa; przedmiar i moc obwodu liczą obie. Usuń starą, jeśli jest zbędna.",
+    "few": "ARMYERLES: w pomieszczeniu pozostają {n} inne oprawy; przedmiar i moc obwodu liczą wszystkie. Usuń stare, jeśli są zbędne.",
+    "many": "ARMYERLES: w pomieszczeniu pozostaje {n} innych opraw; przedmiar i moc obwodu liczą wszystkie. Usuń stare, jeśli są zbędne.",
+    "other": "ARMYERLES: w pomieszczeniu pozostaje {n} innej oprawy; przedmiar i moc obwodu liczą wszystkie. Usuń stare, jeśli są zbędne."
+  },
+  "ARMYERLES: kaldırılan {n} armatür devreye atanmıştı; yenilerini AUTODEVRE ile atayın ve pano cetvelini çizimden güncelleyin.": {
+    "one": "ARMYERLES: {n} usunięta oprawa była przypisana do obwodu; przypisz nowe poleceniem AUTODEVRE i zaktualizuj zestawienie z rysunku.",
+    "few": "ARMYERLES: {n} usunięte oprawy były przypisane do obwodów; przypisz nowe poleceniem AUTODEVRE i zaktualizuj zestawienie z rysunku.",
+    "many": "ARMYERLES: {n} usuniętych opraw było przypisanych do obwodów; przypisz nowe poleceniem AUTODEVRE i zaktualizuj zestawienie z rysunku.",
+    "other": "ARMYERLES: {n} usuniętej oprawy było przypisane do obwodów; przypisz nowe poleceniem AUTODEVRE i zaktualizuj zestawienie z rysunku."
+  }
+}
