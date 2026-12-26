@@ -86,7 +86,7 @@
   "kg (demette > 20 devre)": "kg (> 20 circuits in the bunch)",
   "kg bilinmiyor, kesit daha büyük olabilir": "kg unknown, a larger cross-section may be needed",
   "t > 5 s: adyabatik bağıntı geçersiz": "t > 5 s: adiabatic equation not valid",
-  "Kontrol edilemeyen ya da sağlanmayan koşullar:": "Conditions not checked or not satisfied:",
+  "Kontrol edilemeyen ya da sağlanmayan koşullar:": "Conditions that could not be checked or are not satisfied:",
   "Panoda devre yok: denetim yapılmadı": "No circuits in the panelboard: check not performed",
   "Panoya dört örnek devre ekler (aydınlatma, priz, klima, motor); değerleri projenize göre değiştirin": "Adds four example circuits to the panelboard (lighting, socket outlets, air conditioning, motor); change the values to suit your project",
   "Örnek devreler": "Example circuits",

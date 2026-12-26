@@ -3054,7 +3054,7 @@
   "kg (demette > 20 devre)": "kg (> 20 circuits en faisceau)",
   "kg bilinmiyor, kesit daha büyük olabilir": "kg inconnu, une section supérieure peut être nécessaire",
   "t > 5 s: adyabatik bağıntı geçersiz": "t > 5 s: équation adiabatique non valable",
-  "Kontrol edilemeyen ya da sağlanmayan koşullar:": "Conditions non vérifiées ou non satisfaites:",
+  "Kontrol edilemeyen ya da sağlanmayan koşullar:": "Conditions non vérifiables ou non satisfaites:",
   "Panoda devre yok: denetim yapılmadı": "Aucun circuit dans le tableau électrique: vérification non effectuée",
   "Panoya dört örnek devre ekler (aydınlatma, priz, klima, motor); değerleri projenize göre değiştirin": "Ajoute quatre circuits d’exemple au tableau électrique (éclairage, prises de courant, climatisation, moteur); adaptez les valeurs à votre projet",
   "Örnek devreler": "Circuits d’exemple",

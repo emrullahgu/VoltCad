@@ -1,5 +1,5 @@
 {
-  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* تستند الانتقائية إلى بيانات مفترضة للقاطع لم تُدخل؛ ما يجب تأكيده مذكور في تفاصيل الدوائر.",
+  "* Seçicilik, girilmemiş şalter verisinin kabulüne dayanır; doğrulanacaklar devre ayrıntılarındadır.": "* تستند الانتقائية إلى بيانات مفترضة للقاطع لم تُدخل؛ ما يجب تأكيده مذكور في تفاصيل الدارات.",
   " — doğrulayın: {list}": " — يجب التأكد من: {list}",
   "üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "لم يُدخل ضبط Ii للجهاز الأعلى، افتُرض {I} A",
   "alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi": "لم يُدخل ضبط Ii للجهاز الأدنى، افتُرض {I} A",

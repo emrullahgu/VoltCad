@@ -1084,7 +1084,7 @@
   "Ik baş/uç kA": "Ik Anfang/Ende kA",
   "uygun": "konform",
   "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.": "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (gleiche Formel wie bei Kabeln; k = 0,5 gleichmäßig verteilte Last). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Die Typdaten sind Benutzer-/Katalogdaten.",
-  "Bara kanalı ({label}): denetim başarısız": "Stromschienensystem ({label}): Prüfung fehlgeschlagen",
+  "Bara kanalı ({label}): denetim başarısız": "Stromschienensystem ({label}): Prüfung nicht bestanden",
   "Radyozite görünürlük BVH'si: 0 yerleşik, 1 ortak BVH (aynı sonuç, büyük sahnede hızlı)": "Radiosity-Sichtbarkeits-BVH: 0 integriert, 1 gemeinsame BVH (gleiches Ergebnis, schneller bei großen Szenen)",
   "BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200": "BVH ({v}): {triangles} Dreiecke, {nodes} Knoten, Aufbau {v2} ms; 2000 Strahlen {v3} ms; Abweichung zu Brute-Force {bad}/200",
   "arka plan işlemi": "Worker",

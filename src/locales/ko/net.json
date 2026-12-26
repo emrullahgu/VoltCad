@@ -1022,7 +1022,7 @@
   "{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı": "{v1}: 연결된 {v2}상이 노드에 없음 — 부하를 해에 포함하지 않았습니다",
   "Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir": "불평형 조류 계산이 {maxIt}회 반복 내에 수렴하지 않음(최대 전압 변화 {dVmax} V) — 부하가 너무 크거나 임피던스가 잘못되었을 수 있습니다",
   "{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı": "{v1}: 변압기 정의를 사용할 수 없음({message}) — 케이블 모델을 사용했습니다",
-  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: 개방 중성선(4×4)은 단일 중성선 도체가 있는 가공선로 형상으로만 구성할 수 있음 — 모델 {type}에서 접지 중성선(3×3)을 사용했습니다",
+  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: 명시적 중성선(4×4)은 단일 중성선 도체가 있는 가공선로 형상으로만 구성할 수 있음 — 모델 {type}에서 접지 중성선(3×3)을 사용했습니다",
   "{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı": "{v1}: 선로 정의를 사용할 수 없음({message}) — 케이블 R/X 모델을 사용했습니다",
   "{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)": "{name}: 전압 불평형 VUF = {vuf}% > {vufMax}%(|V2|/|V1|)",
   "{name}: en düşük faz gerilimi %{lo} < %{Umin}": "{name}: 최저 상전압 {lo}% < {Umin}%",

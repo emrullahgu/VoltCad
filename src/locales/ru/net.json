@@ -1022,7 +1022,7 @@
   "{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı": "{v1}: фаза подключения {v2} отсутствует в узле — нагрузка не включена в расчёт",
   "Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir": "Несимметричный расчёт потокораспределения не сошёлся за {maxIt} итераций (наибольшее изменение напряжения {dVmax} V) — возможно, нагрузка слишком велика или сопротивление задано неверно",
   "{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı": "{v1}: описание трансформатора использовать не удалось ({message}) — принята модель кабеля",
-  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: открытую нейтраль (4×4) можно построить только для геометрии воздушной линии с одним нейтральным проводником — в модели {type} использована заземлённая нейтраль (3×3)",
+  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: явную нейтраль (4×4) можно построить только для геометрии воздушной линии с одним нейтральным проводником — в модели {type} использована заземлённая нейтраль (3×3)",
   "{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı": "{v1}: описание линии использовать не удалось ({message}) — принята модель R/X кабеля",
   "{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)": "{name}: несимметрия напряжения VUF = {vuf} % > {vufMax} % (|V2|/|V1|)",
   "{name}: en düşük faz gerilimi %{lo} < %{Umin}": "{name}: наименьшее фазное напряжение {lo} % < {Umin} %",

@@ -15,7 +15,7 @@
   "t < 0,1 s: koruma cihazının üretici I²t verisi gerekir (IEC 60364-4-43 434.5.2)": "t < 0.1 s：需要保护电器制造商的 I²t 数据 (IEC 60364-4-43 434.5.2)",
   "Adyabatik bağıntı 0,1 s ≤ t ≤ 5 s için geçerlidir; daha kısa sürede cihazın geçirdiği I²t üretici verisinden alınır. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir, PVC'de 300 mm² üstünde 103 (Cu) / 68 (Al) kullanılır; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.": "绝热公式适用于 0.1 s ≤ t ≤ 5 s。时间更短时，允通 I²t 取自制造商数据。PVC 截面大于 300 mm² 时 k = 103 (Cu) / 68 (Al)。k 值适用于 IEC 60364-4-43 规定的相导体；保护导体应使用 IEC 60364-5-54 表格中的 k 值。t 应从保护电器的时间-电流曲线中读取。",
   "{rcd} KAK ile sağlanır (yalnız TN-S)": "可通过 {rcd} RCD 满足 (仅限 TN-S)",
-  "125 A üstü koruma kompakt şalterdir (IEC 60947-2): ani açma Ia = 1,2·Ii, Ii = 10·In kabul edildi": "125 A 以上的保护电器为塑壳断路器（IEC 60947-2）：瞬时脱扣 Ia = 1.2·Ii，假定 Ii = 10·In",
+  "125 A üstü koruma kompakt şalterdir (IEC 60947-2): ani açma Ia = 1,2·Ii, Ii = 10·In kabul edildi": "超过 125 A 的保护电器为塑壳断路器（IEC 60947-2）：瞬时脱扣 Ia = 1.2·Ii，假定 Ii = 10·In",
   "Kısa devre dayanımı denetlenemedi: Ik3 bilinmiyor (Ze değerinden yalnız Ik ≥ {ik} kA) — panoda Ik3 ya da kaynak / trafo verileri girilmeli": "无法校验短路耐受能力：Ik3 未知（由 Ze 仅得 Ik ≥ {ik} kA）— 请在配电盘中输入 Ik3 或电源 / 变压器数据",
   "Kısa devre dayanımı: {v}": "短路耐受能力：{v}",
   "(girilmedi: 10·In kabul)": "（未输入：假定 10·In）",
@@ -25,9 +25,9 @@
   "Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)": "塑壳断路器的 Ii 整定值小于额定电流：应以 A 输入（不是倍数）",
   "UYGUN (MCCB)": "合格（MCCB）",
   "kaba değer": "粗略值",
-  "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "塑壳断路器（IEC 60947-2，125 A 以上）的瞬时脱扣整定值 Ii (A)，容差 ±20%；留空：假定 10·In",
-  "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "馈线保护类型：125 A 以上始终为塑壳断路器（IEC 60947-2）",
+  "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "塑壳断路器（IEC 60947-2，超过 125 A）的瞬时脱扣整定值 Ii (A)，容差 ±20%；留空：假定 10·In",
+  "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "馈线保护类型：超过 125 A 时始终为塑壳断路器（IEC 60947-2）",
   "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}": "c: PVC ~70 °C {a}，XLPE/EPR 90 °C {b}",
-  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: 断路器瞬时脱扣上限 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, 制造商典型值)；125 A 以上为塑壳断路器，1.2·Ii（IEC 60947-2，容差 20%；未输入 Ii 时为 10·In）。",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: 断路器瞬时脱扣上限 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, 制造商典型值)；超过 125 A 为塑壳断路器，1.2·Ii（IEC 60947-2，容差 20%；未输入 Ii 时为 10·In）。",
   "Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA": "分断能力：由 Ze 得 Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA"
 }

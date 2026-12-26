@@ -1022,7 +1022,7 @@
   "{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı": "{v1} : la phase de raccordement {v2} n’existe pas au nœud — charge non incluse dans la solution",
   "Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir": "La répartition de charge déséquilibrée n’a pas convergé en {maxIt} itérations (plus grande variation de tension {dVmax} V) — la charge est peut-être trop importante ou l’impédance erronée",
   "{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı": "{v1} : définition du transformateur inutilisable ({message}) — modèle de câble utilisé",
-  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1} : le neutre ouvert (4×4) ne peut être construit qu’avec une géométrie de ligne aérienne à conducteur de neutre unique — neutre à la terre (3×3) utilisé dans le modèle {type}",
+  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1} : le neutre explicite (4×4) ne peut être construit qu’avec une géométrie de ligne aérienne à conducteur de neutre unique — neutre à la terre (3×3) utilisé dans le modèle {type}",
   "{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı": "{v1} : définition de ligne inutilisable ({message}) — modèle R/X de câble utilisé",
   "{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)": "{name} : déséquilibre de tension VUF = {vuf} % > {vufMax} % (|V2|/|V1|)",
   "{name}: en düşük faz gerilimi %{lo} < %{Umin}": "{name} : tension de phase la plus basse {lo} % < {Umin} %",

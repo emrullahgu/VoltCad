@@ -1,5 +1,5 @@
 {
-  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 من حساب قصر الدائرة للشبكة، KISADEVRE)",
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 من حساب قصر الدارة للشبكة، KISADEVRE)",
   "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: ملصق الوميض القوسي في الرسم يذكر {was} cal/cm²؛ لا توجد للقضيب نتيجة صالحة الآن — تعذر فحص الملصق",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: ملصق الوميض القوسي في الرسم قديم — يذكر {was} cal/cm² والنتيجة الحالية {now} cal/cm². احذف الملصق وضعه من جديد بالأمر ARKETIKET",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: الفصل {v2} < 0.1 s — لا توجد بيانات للطاقة المارة (I²t)؛ يجب التحقق من قيمة مجرى القضبان Icw²·tcw = {icw} A²s ببيانات الشركة المصنعة",

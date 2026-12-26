@@ -1022,7 +1022,7 @@
   "{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı": "{v1}: الطور الموصول {v2} غير موجود في العقدة — لم يُدرَج الحمل في الحل",
   "Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir": "لم يتقارب سريان الأحمال غير المتوازن خلال {maxIt} تكرارات (أكبر تغير في الجهد {dVmax} V) — قد يكون الحمل كبيرًا جدًا أو المعاوقة غير صحيحة",
   "{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı": "{v1}: تعذّر استخدام تعريف المحوّل ({message}) — استُخدم نموذج الكابل",
-  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: لا يمكن بناء المحايد المفتوح (4×4) إلا بهندسة خط هوائي بموصل محايد واحد — استُخدم المحايد المؤرَّض (3×3) في النموذج {type}",
+  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: لا يمكن بناء المحايد الصريح (4×4) إلا بهندسة خط هوائي بموصل محايد واحد — استُخدم المحايد المؤرَّض (3×3) في النموذج {type}",
   "{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı": "{v1}: تعذّر استخدام تعريف الخط ({message}) — استُخدم نموذج R/X للكابل",
   "{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)": "{name}: عدم توازن الجهد VUF = {vuf}% > {vufMax}% (|V2|/|V1|)",
   "{name}: en düşük faz gerilimi %{lo} < %{Umin}": "{name}: أدنى جهد طور {lo}% < {Umin}%",

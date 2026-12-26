@@ -1084,7 +1084,7 @@
   "Ik baş/uç kA": "Ik início/fim kA",
   "uygun": "conforme",
   "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.": "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (mesma fórmula dos cabos; k = 0,5 carga uniformemente distribuída). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Os dados de tipo são dados do usuário / do catálogo.",
-  "Bara kanalı ({label}): denetim başarısız": "Barramento blindado ({label}): falha na verificação",
+  "Bara kanalı ({label}): denetim başarısız": "Barramento blindado ({label}): reprovado na verificação",
   "Radyozite görünürlük BVH'si: 0 yerleşik, 1 ortak BVH (aynı sonuç, büyük sahnede hızlı)": "BVH de visibilidade da radiosidade: 0 interno, 1 BVH compartilhado (mesmo resultado, mais rápido em cenas grandes)",
   "BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200": "BVH ({v}): {triangles} triângulos, {nodes} nós, construção {v2} ms; 2000 raios {v3} ms; divergência com força bruta {bad}/200",
   "arka plan işlemi": "worker",

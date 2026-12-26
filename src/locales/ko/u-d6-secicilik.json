@@ -20,6 +20,6 @@
   "{c}: ani açma aralığı tipik üretici değeri": "{c}: 순시 트립 범위는 제조사의 대표값",
   "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "순시 트립 범위는 제조사의 대표값({curve}: {m1}…{m2}·In), 나머지 점은 IEC 60898-1 8.6.1항",
   "tipik aralık": "대표 범위",
-  "; seçicilikte üst cihaz olarak en düşük {a} A": "; 선택성에서 상위 기기로는 최소 {a} A",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; 선택차단에서 상위 기기로는 최소 {a} A",
   "{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})": "{dev} 설정이 입력되지 않아 가장 불리한 값을 가정함 ({list})"
 }

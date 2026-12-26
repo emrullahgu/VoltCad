@@ -565,7 +565,7 @@
   "Elektrik bağlantı grafiğinde nesne yok — pano / yük sembolü, linye güzergâhı veya etiketine tıklayın": "Brak obiektu w grafie połączeń elektrycznych — kliknij rozdzielnicę / symbol odbiornika, trasę linii zasilającej lub jej etykietę",
   "Tüm şalterler kapatıldı": "Wszystkie wyłączniki zamknięte",
   "\"{s}\" bulunamadı — pano adı (TP-1), devre (TP-1/3), tali besleme (ADP/>TP-1) ya da TRAFO yazın": "Nie znaleziono „{s}” — wpisz nazwę rozdzielnicy (TP-1), obwód (TP-1/3), odpływ do podrozdzielnicy (ADP/>TP-1) lub TRAFO",
-  "AÇIK {circuit}": "OTWÓRZ {circuit}",
+  "AÇIK {circuit}": "OTWARTY {circuit}",
   "{n} nesne seçildi — {what}{other}": "Wybrane obiekty: {n} — {what}{other}",
   " (ayrıca paftada: {other})": " (także na arkuszu: {other})",
   "ETKI {label}: {n} yük sembolü, {circuits} devre, {kW}{sheets}": "ETKI {label}: symbole odbiorników: {n}, obwody: {circuits}, {kW}{sheets}",

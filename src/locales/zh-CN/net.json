@@ -1022,7 +1022,7 @@
   "{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı": "{v1}：所连接的 {v2} 相在节点中不存在 —— 负荷未计入求解",
   "Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir": "不平衡潮流在 {maxIt} 次迭代内未收敛（最大电压变化 {dVmax} V）—— 负荷可能过大或阻抗有误",
   "{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı": "{v1}：无法使用变压器定义（{message}）—— 已采用电缆模型",
-  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}：开路中性线（4×4）仅能用单根中性线的架空线路几何建立 —— 模型 {type} 中采用接地中性线（3×3）",
+  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}：显式中性线（4×4）仅能用单根中性线的架空线路几何建立 —— 模型 {type} 中采用接地中性线（3×3）",
   "{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı": "{v1}：无法使用线路定义（{message}）—— 已采用电缆 R/X 模型",
   "{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)": "{name}：电压不平衡度 VUF = {vuf}% > {vufMax}%（|V2|/|V1|）",
   "{name}: en düşük faz gerilimi %{lo} < %{Umin}": "{name}：最低相电压 {lo}% < {Umin}%",

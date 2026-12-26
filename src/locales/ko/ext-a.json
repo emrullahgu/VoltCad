@@ -1084,7 +1084,7 @@
   "Ik baş/uç kA": "시작점/말단 Ik kA",
   "uygun": "적합",
   "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.": "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k(케이블과 같은 관계식, k = 0.5 균등 분포 부하). Icw: Ik²·tk ≤ Icw²·tcw, Ipk: ip ≤ Ipk. 유형 데이터는 사용자 / 카탈로그 데이터입니다.",
-  "Bara kanalı ({label}): denetim başarısız": "버스덕트({label}): 검사 실패",
+  "Bara kanalı ({label}): denetim başarısız": "버스덕트({label}): 검사 결과 부적합",
   "Radyozite görünürlük BVH'si: 0 yerleşik, 1 ortak BVH (aynı sonuç, büyük sahnede hızlı)": "라디오시티 가시성 BVH: 0 기본 제공, 1 공용 BVH(결과는 같고 큰 장면에서 빠름)",
   "BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200": "BVH({v}): 삼각형 {triangles}개, 노드 {nodes}개, 구축 {v2} ms, 광선 2000개 {v3} ms, 전수 대조 불일치 {bad}/200",
   "arka plan işlemi": "워커",

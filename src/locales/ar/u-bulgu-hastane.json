@@ -5,7 +5,7 @@
   "grubu seçilmedi": "لم تُحدَّد المجموعة",
   "Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın": "موقع طبي ({grup}): لا يتحقق البرنامج من قواعد IEC 60364-7-710 (نظام IT الطبي، واختيار قواطع التسرب الأرضي، والربط الإضافي متساوي الجهد، وتغذية الأمان وزمن التحويل)؛ تحقّق منها يدويًا",
   "Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde \"Tıbbi mekân\" alanından belirtin": "تحقّق يدويًا من قواعد المواقع الطبية؛ وإذا لم يكن الموقع طبيًا فحدّد ذلك في حقل \"موقع طبي\" في نافذة اللوحة",
-  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "لا يتحقق البرنامج من قواعد IEC 60364-7-710: لا تُعلَن دوائر المواقع الطبية مطابقة أبدًا. تلقائي: من اسم اللوحة ووصف الدائرة",
+  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "لا يتحقق البرنامج من قواعد IEC 60364-7-710: لا تُعلَن دارات المواقع الطبية مطابقة أبدًا. تلقائي: من اسم اللوحة ووصف الدارة",
   "Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok": "تعذّر التحقق من Σ%e من المصدر: هبوط الجهد في محوّل العزل الذي يغذي نظام IT غير موجود في النموذج",
   "Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — \"{button}\" ile yenileyin": "تغيّرت أحمال اللوحات بعد تعبئة القائمة: حُسبت قدرة المولّد على الأحمال القديمة — حدّثها باستخدام \"{button}\""
 }

@@ -1,6 +1,6 @@
 {
   "Cetvel boyları çizimle {k} m/birim çarpanıyla karşılaştırıldı (INSUNITS); güzergâh payı ve düşey pay pano alanından": "Длины из таблицы сравнены с чертежом с коэффициентом {k} м/ед. (INSUNITS); запас на трассу и запас по вертикали — из полей щита",
-  "Pano projesi yok: cetvel denetimleri yapılamadı": "Нет проекта щитов: проверки таблицы не выполнены",
+  "Pano projesi yok: cetvel denetimleri yapılamadı": "Нет проекта щитов: проверки таблицы не удалось выполнить",
   "{n} yük sembolü bir devreye atanmamış": "Символов нагрузки, не назначенных группе: {n}",
   "\"{name}\" pano projesinde yok ({loads} yük, {panels} pano sembolü)": "«{name}» отсутствует в проекте щитов (нагрузок: {loads}, символов щита: {panels})",
   "{key}: linye güzergâhı yok ({n} sembol)": "{key}: нет трассы группы (символов: {n})",

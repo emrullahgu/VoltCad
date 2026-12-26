@@ -1084,7 +1084,7 @@
   "Ik baş/uç kA": "Ik start/end kA",
   "uygun": "compliant",
   "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.": "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (same formula as for cables; k = 0.5 uniformly distributed load). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Type data is user / catalogue data.",
-  "Bara kanalı ({label}): denetim başarısız": "Busbar trunking ({label}): check failed",
+  "Bara kanalı ({label}): denetim başarısız": "Busbar trunking ({label}): does not pass the check",
   "Radyozite görünürlük BVH'si: 0 yerleşik, 1 ortak BVH (aynı sonuç, büyük sahnede hızlı)": "Radiosity visibility BVH: 0 built-in, 1 shared BVH (same result, faster in large scenes)",
   "BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200": "BVH ({v}): {triangles} triangles, {nodes} nodes, build {v2} ms; 2000 rays {v3} ms; brute-force mismatch {bad}/200",
   "arka plan işlemi": "worker",

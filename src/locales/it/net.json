@@ -1022,7 +1022,7 @@
   "{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı": "{v1}: la fase collegata {v2} non esiste nel nodo — carico non incluso nella soluzione",
   "Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir": "Il flusso di potenza squilibrato non converge in {maxIt} iterazioni (massima variazione di tensione {dVmax} V) — il carico potrebbe essere troppo grande o l'impedenza errata",
   "{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı": "{v1}: impossibile usare la definizione del trasformatore ({message}) — usato il modello del cavo",
-  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: il neutro isolato (4×4) può essere costruito solo con una geometria di linea aerea con un solo conduttore di neutro — usato il neutro a terra (3×3) nel modello {type}",
+  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: il neutro esplicito (4×4) può essere costruito solo con una geometria di linea aerea con un solo conduttore di neutro — usato il neutro a terra (3×3) nel modello {type}",
   "{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı": "{v1}: impossibile usare la definizione della linea ({message}) — usato il modello R/X del cavo",
   "{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)": "{name}: squilibrio di tensione VUF = {vuf}% > {vufMax}% (|V2|/|V1|)",
   "{name}: en düşük faz gerilimi %{lo} < %{Umin}": "{name}: tensione di fase minima {lo}% < {Umin}%",

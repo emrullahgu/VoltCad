@@ -166,7 +166,7 @@
   "{zone}: ekipmanın en yüksek yüzey sıcaklığı yok; izin verilen {lim} °C ({parts})": "{zone}: у оборудования нет максимальной температуры поверхности; допустимо {lim} °C ({parts})",
   "{zone}: Tmax {tmax} °C > izin verilen {lim} °C ({parts})": "{zone}: Tmax {tmax} °C > допустимой {lim} °C ({parts})",
   "{zone}: toz tabakası {mm} mm > 5 mm — ⅔·TCL / T5mm − 75 K kuralı yetmez; yüzey sıcaklığı sınırı laboratuvar verisiyle belirlenmeli": "{zone}: слой пыли {mm} мм > 5 мм — правила ⅔·TCL / T5mm − 75 K недостаточно; предел температуры поверхности следует определить по лабораторным данным",
-  "{zone}: madde verisi eksik ({list}) — {what}denetimi yapılamadı": "{zone}: нет данных о веществе ({list}) — проверка невозможна: {what}",
+  "{zone}: madde verisi eksik ({list}) — {what}denetimi yapılamadı": "{zone}: нет данных о веществе ({list}) — не удалось выполнить проверку: {what}",
   "sıcaklık": "температура",
   "Proje ortam sıcaklığı {lo} … {hi} °C, ekipman Ta {ta0} … {ta1} °C": "Температура окружающей среды проекта {lo} … {hi} °C, Ta оборудования {ta0} … {ta1} °C",
   "(işaretsiz: varsayılan)": "(не указано: по умолчанию)",

@@ -1084,7 +1084,7 @@
   "Ik baş/uç kA": "Ik début/fin kA",
   "uygun": "conforme",
   "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.": "ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (même formule que pour les câbles ; k = 0,5 pour une charge uniformément répartie). Icw : Ik²·tk ≤ Icw²·tcw ; Ipk : ip ≤ Ipk. Les données de type sont des données utilisateur / catalogue.",
-  "Bara kanalı ({label}): denetim başarısız": "Canalisation préfabriquée ({label}) : échec de la vérification",
+  "Bara kanalı ({label}): denetim başarısız": "Canalisation préfabriquée ({label}) : vérification non satisfaite",
   "Radyozite görünürlük BVH'si: 0 yerleşik, 1 ortak BVH (aynı sonuç, büyük sahnede hızlı)": "BVH de visibilité de radiosité : 0 intégré, 1 BVH partagé (même résultat, plus rapide dans les grandes scènes)",
   "BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200": "BVH ({v}) : {triangles} triangles, {nodes} nœuds, construction {v2} ms ; 2000 rayons {v3} ms ; écarts force brute {bad}/200",
   "arka plan işlemi": "worker",

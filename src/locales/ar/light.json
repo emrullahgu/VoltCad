@@ -705,7 +705,7 @@
   "Sonuç: {v}": "النتيجة: {v}",
   "UYGUN ✓": "مطابق ✓",
   "UYGUN DEĞİL ✗": "غير مطابق ✗",
-  "karar verilemedi –": "لا قرار –",
+  "karar verilemedi –": "تعذّر الحكم –",
   "Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.": "لا يوجد متطلب معرّف لهذه الغرفة (لم يُعيَّن ملف تعريف) — لم تُفحص المطابقة. عيِّن ملف تعريف أو قيمًا للغرفة في مربع حوار AYDRAPOR.",
   "UGR noktaları: {v}": "نقاط UGR: {v}",
   "{name} ({n} nokta, en büyük {v}{v2})": "{name} ({n} نقطة، الحد الأقصى {v}{v2})",

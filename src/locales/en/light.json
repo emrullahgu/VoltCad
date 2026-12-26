@@ -705,7 +705,7 @@
   "Sonuç: {v}": "Result: {v}",
   "UYGUN ✓": "COMPLIANT ✓",
   "UYGUN DEĞİL ✗": "NOT COMPLIANT ✗",
-  "karar verilemedi –": "no decision –",
+  "karar verilemedi –": "could not be determined –",
   "Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.": "No requirement defined for this room (no profile assigned) — compliance not checked. Assign a profile or values to the room in the AYDRAPOR dialog.",
   "UGR noktaları: {v}": "UGR points: {v}",
   "{name} ({n} nokta, en büyük {v}{v2})": "{name} ({n} points, maximum {v}{v2})",

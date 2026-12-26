@@ -1022,7 +1022,7 @@
   "{v1}: bağlı olduğu {v2} fazı düğümde yok — yük çözüme katılmadı": "{v1}: angeschlossene Phase {v2} existiert am Knoten nicht – Last nicht in die Lösung einbezogen",
   "Dengesiz yük akışı {maxIt} iterasyonda yakınsamadı (en büyük gerilim değişimi {dVmax} V) — yük çok büyük ya da empedans hatalı olabilir": "Unsymmetrischer Lastfluss in {maxIt} Iterationen nicht konvergiert (größte Spannungsänderung {dVmax} V) – Last möglicherweise zu groß oder Impedanz falsch",
   "{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı": "{v1}: Transformatordefinition konnte nicht verwendet werden ({message}) – Kabelmodell verwendet",
-  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: offener Neutralleiter (4×4) kann nur mit Freileitungsgeometrie mit einem einzigen Neutralleiter gebildet werden – geerdeter Neutralleiter (3×3) im Modell {type} verwendet",
+  "{v1}: açık nötr (4×4) yalnız tek nötr iletkenli havai hat geometrisinde kurulabilir — {type} modelinde topraklı nötr (3×3) kullanıldı": "{v1}: expliziter Neutralleiter (4×4) kann nur mit Freileitungsgeometrie mit einem einzigen Neutralleiter gebildet werden – geerdeter Neutralleiter (3×3) im Modell {type} verwendet",
   "{v1}: hat tanımı kullanılamadı ({message}) — kablo R/X modeli alındı": "{v1}: Leitungsdefinition konnte nicht verwendet werden ({message}) – Kabel-R/X-Modell verwendet",
   "{name}: gerilim dengesizliği VUF = %{vuf} > %{vufMax} (|V2|/|V1|)": "{name}: Spannungsunsymmetrie VUF = {vuf} % > {vufMax} % (|V2|/|V1|)",
   "{name}: en düşük faz gerilimi %{lo} < %{Umin}": "{name}: niedrigste Phasenspannung {lo} % < {Umin} %",

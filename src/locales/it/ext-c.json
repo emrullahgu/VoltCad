@@ -545,7 +545,7 @@
   "Elektrik bağlantı grafiğinde nesne yok — pano / yük sembolü, linye güzergâhı veya etiketine tıklayın": "Nessun oggetto nel grafo di connettività elettrica — fare clic su un quadro / simbolo di carico, un percorso di linea o la sua etichetta",
   "Tüm şalterler kapatıldı": "Tutti gli interruttori chiusi",
   "\"{s}\" bulunamadı — pano adı (TP-1), devre (TP-1/3), tali besleme (ADP/>TP-1) ya da TRAFO yazın": "\"{s}\" non trovato — digitare un nome di quadro (TP-1), circuito (TP-1/3), sottolinea (ADP/>TP-1) o TRAFO",
-  "AÇIK {circuit}": "APRI {circuit}",
+  "AÇIK {circuit}": "APERTO {circuit}",
   "{n} nesne seçildi — {what}{other}": "{n} oggetti selezionati — {what}{other}",
   " (ayrıca paftada: {other})": " (anche sulla tavola: {other})",
   "ETKI {label}: {n} yük sembolü, {circuits} devre, {kW}{sheets}": "ETKI {label}: {n} simboli di carico, {circuits} circuiti, {kW}{sheets}",

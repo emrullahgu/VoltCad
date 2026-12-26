@@ -8,6 +8,6 @@
   "Ark parlaması etiketi": "아크 플래시 라벨",
   "Çizimdeki ark etiketi hesap sonucuna uymuyor": "도면의 아크 플래시 라벨이 계산 결과와 일치하지 않습니다",
   "Etiketi silip ARKETIKET ile yeniden yerleştirin": "라벨을 삭제하고 ARKETIKET로 다시 배치하십시오",
-  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Ik 값이 오래되었습니다: {panel} 분전반의 현재 값은 Ik 최대 {max}, Ik 최소 {min}입니다. TCC 창의 \"Ik 가져오기\"로 갱신하십시오. 선택성과 케이블 결과는 이전 전류로 계산되었습니다",
-  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "이 표는 프로젝트 변압기 경로만 포함합니다. 계통 모델에 다른 전원도 있으므로 차단 용량과 선택성은 모든 운전 모드의 최대 전류(\"계통\" 값, KISADEVRE)로 검토했습니다."
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Ik 값이 오래되었습니다: {panel} 분전반의 현재 값은 Ik 최대 {max}, Ik 최소 {min}입니다. TCC 창의 \"Ik 가져오기\"로 갱신하십시오. 선택차단과 케이블 결과는 이전 전류로 계산되었습니다",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "이 표는 프로젝트 변압기 경로만 포함합니다. 계통 모델에 다른 전원도 있으므로 차단 용량과 선택차단은 모든 운전 모드의 최대 전류(\"계통\" 값, KISADEVRE)로 검토했습니다."
 }
