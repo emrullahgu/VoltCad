@@ -7,5 +7,5 @@
     "other": "{n} 件の項目の対応付けを解除しました：リストに項目コードがなく、新しいファイルにこの材料の行が見つかりません。項目コードを選び直してください。"
   },
   "Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}": "過電流保護付漏電遮断器（RCBO）{c} A {i} mA タイプ{x} {p}",
-  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "カタログから RCBO を割り当てた回路は 1 台の機器として数えています。遮断器と漏電遮断器を別に計上することはありません。"
+  "Katalogdan RCBO atanmış devreler tek cihaz sayılmıştır; bu devreler için ayrıca otomatik sigorta ve KAK yazılmaz.": "カタログから RCBO を割り当てた回路は 1 台の機器として数えています。遮断器と RCD を別に計上することはありません。"
 }

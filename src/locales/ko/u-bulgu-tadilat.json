@@ -8,10 +8,10 @@
   "DİKKAT: adı mevcut ya da sökülecek tesisi gösteren katmanlardaki semboller de sayıldı: {list}. Yeni malzeme değilse düşün.": "주의: 이름이 기존 설비나 철거 예정 설비를 나타내는 도면층의 기호도 집계했습니다: {list}. 새 자재가 아니면 빼십시오.",
   "\"{name}\" dosyasının birimi değişti ({v} → {v1}); ekleme ölçeği aynı kaldı. Plan yanlış boyda görünüyorsa eklemeyi SCALE ile {k} kat ölçekleyin.": "\"{name}\" 파일의 단위가 바뀌었습니다({v} → {v1}). 삽입 축척은 그대로입니다. 평면도 크기가 맞지 않으면 SCALE로 삽입을 {k}배 하십시오.",
   "Dış referans sıradan bloğa dönüştü: {list}": "외부 참조가 일반 블록으로 바뀌었습니다: {list}",
-  "{n} sembol linye güzergâhının dışında": "심볼 {n}개가 회로 경로를 벗어남",
-  "güzergâh pano sembolüne varmıyor": "경로가 분전반 심볼에 닿지 않음",
+  "{n} sembol linye güzergâhının dışında": "심벌 {n}개가 회로 경로를 벗어남",
+  "güzergâh pano sembolüne varmıyor": "경로가 분전반 심벌에 닿지 않음",
   " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L은 실제 배선 길이가 아닙니다. DEVRE로 경로를 다시 그리십시오)",
-  "Güzergâhın uğramadığı semboller": "경로가 지나지 않는 심볼",
-  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "프로그램이 그린 경로는 각 회로의 모든 심볼을 지납니다.",
+  "Güzergâhın uğramadığı semboller": "경로가 지나지 않는 심벌",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "프로그램이 그린 경로는 각 회로의 모든 심벌을 지납니다.",
   "sembolleri güzergâhından uzakta kalan devreler ({list}): L geçersiz, güzergâhı DEVRE ile yeniden çizin": "기호가 경로에서 떨어진 회로({list}): L이 유효하지 않습니다. DEVRE로 경로를 다시 그리십시오"
 }
