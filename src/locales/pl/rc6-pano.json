@@ -2,7 +2,7 @@
   "KAK tipi denetiminde kullanılan yük türü (boş: açıklamadan)": "Rodzaj obciążenia używany przy sprawdzaniu typu RCD (puste: z opisu)",
   "6 mA DC algılama": "Detekcja 6 mA DC",
   "Araç şarjında: cihazda 6 mA DC algılama var (RDC-DD); A tipi KAK yeterli sayılır. Cihaz belgesiyle doğrulayın": "Przy ładowaniu pojazdów: urządzenie ma detekcję 6 mA DC (RDC-DD); wtedy wystarcza RCD typu A. Zweryfikuj w dokumentacji urządzenia",
-  "pano cetvelleri, devreler ve pano hesap ayarları": "zestawienia rozdzielnic, obwody i ustawienia obliczeń rozdzielnic",
+  "pano cetvelleri, devreler ve pano hesap ayarları": "zestawienia obwodów, obwody i ustawienia obliczeń rozdzielnic",
   "Ana şalter eğrisi": "Charakterystyka wyłącznika głównego",
   "Ana şalter Ii (A)": "Wyłącznik główny Ii (A)",
   "Ana şalter Ii (×In)": "Wyłącznik główny Ii (×In)",
