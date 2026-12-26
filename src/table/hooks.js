@@ -56,11 +56,12 @@ registerCommitHook(({ doc, kind, op }) => {
 
 registerNativeHook({
   key: 'tablestyles',
-  save: (doc) => (doc.tableStyles?.tbl ? { cur: doc.tableStyles.cur, tbl: doc.tableStyles.tbl } : undefined),
+  save: (doc) => (doc.tableStyles?.tbl ? { cur: doc.tableStyles.cur, tbl: doc.tableStyles.tbl, ...(doc._tblSrc && { src: doc._tblSrc }) } : undefined),
   load: (doc, d) => {
     const prev = doc.tableStyles;
     delete doc.tableStyles; delete doc._tblSrc;
     if (d?.tbl && typeof d.tbl === 'object') { const tbl = {}; for (const [n, s] of Object.entries(d.tbl)) tbl[n] = normalizeTableStyle(s, n); if (Object.keys(tbl).length) { doc.tableStyles = { cur: String(d.cur || 'Standard'), tbl }; styleTable(doc); } }
+    if (d?.src && typeof d.src === 'object' && doc.tableStyles) { doc._tblSrc = {}; for (const [n, s] of Object.entries(d.src)) doc._tblSrc[n] = normalizeTableStyle(s, n); } // kaynaktaki halleri: değişmemiş stil .vcad'den sonra "dönüştürüldü" sayılmaz (dxf.js styleChanged)
     const clean = (e) => { if (e?._tbl) { const T = sanitizeTable(e._tbl); if (T) e._tbl = T; else delete e._tbl; } };
     for (const it of doc.items.values()) clean(it.e);
     for (const L of doc.layouts || []) (L.entities || []).forEach(clean);

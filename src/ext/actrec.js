@@ -773,8 +773,8 @@ registerNativeHook({
   save: (doc) => {
     const h = H();
     if (doc?.isPaper) return undefined; // paftalar ayrı saklanmaz
-    const other = !!h?.modelDoc && doc !== h.modelDoc; // arka plandaki sekmenin kurtarma kaydı: yalnız belgenin başlığındaki değişkenler (birimler, FILLETRAD…)
-    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => e.dxf || (!e.builtin && !other));
+    const other = !!h?.modelDoc && doc !== h.modelDoc; // arka plandaki sekmenin kurtarma kaydı: yalnız belgenin kendisinden okunan değişkenler (birimler, FILLETRAD…; perDoc: CELTYPE…). Tabloda duranları src/tabs/manager.js snapshot ekler
+    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => e.dxf || (!e.builtin && (!other || e.perDoc)));
     for (const [k, v] of Object.entries(vars)) { const e = SYSVARS.entry(k); if (e?.dxf && (v == null || JSON.stringify(v) === JSON.stringify(e.default) || (!v && !e.default))) delete vars[k]; }
     const ms = other ? [] : (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
     if (!Object.keys(vars).length && !ms.length) return undefined;

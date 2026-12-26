@@ -15,7 +15,7 @@ import { LW_TABLE } from '../geometry.js';
 
 // ------------------------------------------------------------------ geçerli özellikler: CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY
 const cel = (k, spec) => registerSysvar(k, {
-  scope: 'drawing', default: CURRENT_DEFAULTS[k], ...spec,
+  scope: 'drawing', perDoc: true, default: CURRENT_DEFAULTS[k], ...spec,
   get: (c) => { const d = c?.doc; return d && typeof d === 'object' ? currentVar(d, k) : undefined; },
   set: (v, c) => { const d = c?.doc; if (d && typeof d === 'object') { d.header = d.header || {}; d.header[k] = v; } },
 });

@@ -955,7 +955,7 @@ export function normalizeStore(o) {
   const out = { lib: [], inst: [] };
   if (!o || typeof o !== 'object') return out;
   for (const m of Array.isArray(o.lib) ? o.lib.slice(0, 500) : []) { try { out.lib.push(normalizeMacro(m)); } catch { /* bozuk kayıt atlanır */ } }
-  for (const r of Array.isArray(o.inst) ? o.inst.slice(-2000) : []) {
+  for (const r of Array.isArray(o.inst) ? o.inst.slice(-200000) /* yalnız bozuk dosyaya karşı: 3000 devrelik projede de hiçbir kayıt düşmez */ : []) {
     if (!r || typeof r !== 'object' || typeof r.id !== 'string') continue;
     const dts = {};
     if (r.dts && typeof r.dts === 'object') for (const [k, v] of Object.entries(r.dts)) if (parsePlaceholder(k) && typeof v === 'string') dts[parsePlaceholder(k).text] = v.slice(0, 40);

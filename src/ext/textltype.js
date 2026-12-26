@@ -42,7 +42,7 @@ async function wideDlg(H, build) {
 
 // ---------------- TEXTSTYLE: geçerli yazı stili ----------------
 registerSysvar('TEXTSTYLE', {
-  type: 'string', scope: 'drawing', default: 'Standard', desc: t('Yeni yazıların stili'),
+  type: 'string', scope: 'drawing', perDoc: true, default: 'Standard', desc: t('Yeni yazıların stili'),
   normalize: (v) => { const n = findTextStyle(getHost()?.modelDoc, v); if (!n) throw new Error(t('Yazı stili yok: {name}', { name: String(v ?? '') })); return n; },
   get: (c) => (c?.doc && typeof c.doc === 'object' ? currentTextStyle(c.doc) : undefined),
   set: (v, c) => { const d = c?.doc; if (d && typeof d === 'object' && currentTextStyle(d) !== v) { (d.header ||= {}).TEXTSTYLE = v; d.dirty = true; } }, // aynı değer (açılışta geri yükleme) çizimi kirletmez

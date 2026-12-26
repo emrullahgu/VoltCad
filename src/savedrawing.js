@@ -14,6 +14,7 @@ import { docPathOf, samePath } from './checkout.js';
 import { lastPatchReport, patchActive } from './dxf/patchwriter.js';
 import { satSolids, srcDxfVersion, patchKeeps, sourceDrops } from './dxf/upgrade.js';
 import { allEntities } from './lossreport.js';
+import { dxfDataLoss } from './docdata.js';
 import { abortable } from './ui/dialogs.js';
 import { FORMATS, formatOf, formatLabel, idOfSaveFormat, defaultName, dxfVersion, dxfVerOf, dxfIdOf, acName, r12Report, countImages, lossLines, typedPath } from './savefmt.js';
 
@@ -97,7 +98,7 @@ export function createSaver(d) {
       if (app.filePath && src === 'dxf') return { kind: 'own', path: app.filePath, name: baseName(app.filePath), fmt: ownDxf(), dwg: false };
     } else if (S.bound) return { kind: 'bound', path: null, name: S.bound.name, fmt: S.bound.fmt, dwg: false };
     // yeni çizimin pano / hesap verisini yalnız .vcad taşır: önce o önerilir (docs/features/dosya-sekmeleri.md)
-    const fmt = src === 'vcad' || (isUntitled() && d.hasProject?.()) ? 'vcad' : src === 'dxf' && !isUntitled() && srcDxfVersion(D()) && dxfVerOf(defFormat()) ? ownDxf() : defFormat();
+    const fmt = src === 'vcad' || (isUntitled() && (d.hasProject?.() || dxfDataLoss(D(), EXT.nativeHooks).lost.length)) ? 'vcad' : src === 'dxf' && !isUntitled() && srcDxfVersion(D()) && dxfVerOf(defFormat()) ? ownDxf() : defFormat();
     return { kind: 'ask', path: null, fmt, name: defaultName(app.fileName, fmt, { untitled: isUntitled() }), dwg: src === 'dwg' };
   }
   const rescueName = (id) => { const f = formatOf(id); return stemOf(app.fileName || 'cizim', ['dwg', 'dxf', 'vcad']).replace(/_kurtarilan$/i, '') + '_kurtarilan.' + f.ext; };
@@ -116,12 +117,12 @@ export function createSaver(d) {
   function build(id) {
     const f = formatOf(id), doc = D();
     if (id === 'vcad') { const p = d.vcadPack(); return { id, data: p.data, mime: p.mime, ext: f.ext, label: formatLabel(id), ver: '', lost: [], changed: [], note: p.zip ? t(' (zip, {media} gömülü resim)', { media: p.media }) : '' }; }
-    if (id === 'dxfr12') { const L = lossLines(r12Report(doc)); return { id, data: d.writeDxf(doc), mime: DXF_MIME, ext: f.ext, label: formatLabel(id), ver: 'AC1009', ...L }; }
+    if (id === 'dxfr12') { const L = lossLines({ ...r12Report(doc), data: dxfDataLoss(doc, EXT.nativeHooks) }); return { id, data: d.writeDxf(doc), mime: DXF_MIME, ext: f.ext, label: formatLabel(id), ver: 'AC1009', ...L }; }
     EXT.quietLoss = true; // kayıp satırı ayrı ileti olarak değil, kayıt sonucuyla birlikte gösterilir (src/ext/lossreport.js)
     let data;
     try { data = d.writeDxf2004(doc, { version: dxfVerOf(id) }); } finally { EXT.quietLoss = false; }
     const ver = dxfVersion(data), acis = satSolids(data), from = patchActive(doc) ? (patchKeeps(doc, dxfVerOf(id)) ? '' : doc._srcDxf.text) : doc._tplDxf, src = from ? sourceDrops(from, data) : {}; // _tplDxf: yamasız DXF 2000 şablonu
-    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, patched: patchActive(doc) && patchKeeps(doc, dxfVerOf(id)) && lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc), acis, src }) };
+    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, patched: patchActive(doc) && patchKeeps(doc, dxfVerOf(id)) && lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc), acis, src, data: dxfDataLoss(doc, EXT.nativeHooks) }) };
   }
   const filtersOf = (m) => [{ name: m.id === 'vcad' ? t('VoltCAD projesi') : m.id === 'dxfr12' ? 'DXF (AutoCAD R12)' : `DXF (AutoCAD ${acName(m.ver) || '2004'})`, extensions: [m.ext] }];
 

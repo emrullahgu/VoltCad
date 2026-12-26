@@ -4,6 +4,8 @@
 import { buildClip, planPaste } from './clipboard/clip.js';
 import { userBlocks, blockDeps } from './block/core.js';
 import { dsState } from './dimstyle.js';
+import { installNamed } from './styletransfer.js';
+import { installStyles } from './table/transfer.js';
 import { isXrefBlock } from './xref.js';
 import { docPageSetups, setCurrentPageSetup } from './plot/pagesetup.js';
 import { ensureUid } from './uid.js';
@@ -40,8 +42,10 @@ export function contentOf(doc) {
 /** Seçili varlıkların tek kullanımlık pano kırpması (kaynak belgeye dokunmaz) */
 function clipOf(src, ents) {
   const items = new Map(ents.map((e, i) => [i, { e }]));
-  return buildClip({ order: [...items.keys()], items, layers: src.layers, blocks: src.blocks, ltypes: src.ltypes, textStyles: src.textStyles, units: src.units, _scaleList: src._scaleList }, [...items.keys()], { base: [0, 0] });
+  return buildClip({ order: [...items.keys()], items, layers: src.layers, blocks: src.blocks, ltypes: src.ltypes, textStyles: src.textStyles, units: src.units, _scaleList: src._scaleList, _dimStyles: src._dimStyles, _mlStyles: src._mlStyles, ...(src.tableStyles && { tableStyles: src.tableStyles }) }, [...items.keys()], { base: [0, 0] });
 }
+/** Nesnelerle gelen ölçü, kılavuz ve tablo stilleri (hedefte yoksa) */
+const putStyles = (dst, plan) => { installNamed(dst, plan.named); if (plan.tableStyles?.size) installStyles(dst, plan.tableStyles); };
 const put = (map, from) => { let n = 0; for (const [k, v] of from) if (!map.has(k)) { map.set(k, v); n++; } return n; };
 
 /**
@@ -64,7 +68,7 @@ export function installFrom(dst, src, name, { redefine = false } = {}) {
     for (const e of defs.get(have)?.entities || []) if (e?.type === 'INSERT' && e.name) inner.add(e.name === name ? have : e.name);
     if (blockDeps(defs, [...inner]).has(have)) throw new Error(t('"{name}" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)', { name: have }));
   }
-  put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers);
+  put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers); putStyles(dst, plan);
   for (const [k, b] of plan.blocks) {
     const n = k === name && have != null ? have : k;
     // birimi yazılmamış blok kaynak çizimin birimindedir (açıklayıcı blok kâğıt mm'sinde): eklerken doğru ölçeklensin
@@ -118,7 +122,7 @@ export function copyLayout(dst, src, L, name) {
   const hk = (h) => String(h ?? '').replace(/^0+/, '').toUpperCase(), moved = new Map(); // kaynak tutamaç → kopyanın tutamacı
   if (clip) {
     const plan = planPaste(dst, { ...clip, units: dst.units }); // kâğıt mm'dir: çizim birimine göre ölçeklenmez
-    put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers); put(dst.blocks, plan.blocks);
+    put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers); put(dst.blocks, plan.blocks); putStyles(dst, plan);
     for (const e of plan.ents) delete e._srcUid;
     list = plan.ents;
     if (list.length === ents.length) ents.forEach((e, i) => { if (e.handle && list[i].handle) moved.set(hk(e.handle), list[i].handle); });

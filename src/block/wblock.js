@@ -12,6 +12,8 @@
 import { UNIT_VARS } from '../units.js';
 import { translate } from '../geometry.js';
 import { mlBlockRefs } from '../mleaderrefs.js';
+import { loadStyles } from '../mleader.js';
+import { load as loadDimStyles } from '../dimstyle.js';
 import { transformEntity, CadDocument } from '../document.js';
 import { VCAD_VERSION } from '../vcad-migrate.js';
 import { writeDxf2004 } from '../dxf2004.js';
@@ -20,6 +22,8 @@ import { purgeScan } from '../hygiene.js';
 import { dimStyleNames } from './purge.js';
 import { stylesOf } from '../table/transfer.js';
 import { newUid } from '../uid.js';
+import { namedStylesOf, styleRefs } from '../styletransfer.js';
+import { remapUids, dropLooseAssoc } from '../clipboard/clip.js';
 import { registry } from '../ext-api.js';
 import { annoExt, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
 import { sanitizeCfg } from '../annoscale.js';
@@ -33,6 +37,15 @@ function strip(e) {
   delete e.uid; delete e.handle; delete e._bedit; delete e._bjoin; delete e._bout; delete e.ownerBlockRecordSoftId; delete e.ownerHandle;
   for (const a of Array.isArray(e.attribs) ? e.attribs : []) { delete a.uid; delete a.handle; }
   return e;
+}
+/** Nesneler arası bağlar (ilişkili tarama, ilişkisel ölçü) yazılan kopyalara çevrilir: yalnız bağ kurulan nesne yeni UID alır; dosyaya yazılmayan nesneye giden bağ kopar */
+function relink(ents, olds) {
+  const map = new Map(), used = new Set();
+  ents.forEach((e, i) => { if (olds[i]) map.set(olds[i], (e.uid = newUid())); });
+  const look = { get: (u) => { const n = map.get(u); if (n) used.add(n); return n; } }, uids = new Set(map.values());
+  const out = ents.map((e) => { remapUids(e, look); return dropLooseAssoc(e, uids); });
+  for (const e of out) if (!used.has(e.uid)) delete e.uid;
+  return out;
 }
 function topRefs(ents) {
   const names = new Set();
@@ -77,12 +90,13 @@ export function wblockAllDxf(doc, version) {
  * @returns {{error?:string, native?:object, stats?:{entities:number, blocks:number, layers:number, layouts:number}}}
  */
 export function wblockNative(doc, o) {
-  let ents = [];
+  let ents = [], olds = [];
   if (o.source === 'block') {
     const blk = doc.blocks.get(o.name);
     if (!blk) return { error: t('Blok yok: {name}', { name: o.name }) };
     const bp = blk.basePoint || { x: 0, y: 0 };
     const m = translate(-(bp.x || 0), -(bp.y || 0));
+    olds = (blk.entities || []).map((e) => e.uid);
     ents = (blk.entities || []).map((e) => { const c = strip(clone(e)); if (bp.x || bp.y) transformEntity(c, m); return c; });
   } else if (o.source === 'objects') {
     const ids = (o.ids || []).filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT');
@@ -91,15 +105,20 @@ export function wblockNative(doc, o) {
     const m = translate(-b[0], -b[1]);
     const order = new Map(doc.order.map((id, i) => [id, i]));
     ids.sort((a, c) => (order.get(a) ?? 0) - (order.get(c) ?? 0));
+    olds = ids.map((id) => doc.items.get(id).e.uid);
     ents = ids.map((id) => { const c = strip(clone(doc.items.get(id).e)); if (b[0] || b[1]) transformEntity(c, m); return c; });
   } else if (o.source === 'all') {
     return wholeNative(doc);
   } else return { error: t('Bilinmeyen kaynak: {source}', { source: o.source }) };
   if (!ents.length) return { error: t('Yazılacak nesne yok') };
+  ents = relink(ents, olds);
   // bağımlılıklar
-  const deps = blockDeps(doc.blocks, topRefs(ents));
+  let deps = blockDeps(doc.blocks, topRefs(ents));
+  const inside = () => [...ents, ...[...deps].flatMap((n) => doc.blocks.get(n)?.entities || [])];
+  const named = namedStylesOf(doc, inside()), refs = styleRefs(named, inside());
+  if (refs.blocks.length) deps = blockDeps(doc.blocks, new Set([...topRefs(ents), ...refs.blocks.filter((n) => doc.blocks.has(n))]));
   if (o.source === 'block') deps.delete(o.name); // tanımın kendisi dosyanın modelidir
-  const blocks = [...deps].map((n) => { const b = clone(doc.blocks.get(n)); for (const e of b.entities || []) strip(e); delete b.handle; return b; });
+  const blocks = [...deps].map((n) => { const b = clone(doc.blocks.get(n)), was = (b.entities || []).map((e) => e.uid); if (b.entities) b.entities = relink(b.entities.map(strip), was); delete b.handle; return b; });
   const all = [...ents, ...blocks.flatMap((b) => b.entities || [])];
   const layerNames = new Set(['0']), ltNames = new Set(), styleNames = new Set();
   const visit = (e) => {
@@ -111,6 +130,7 @@ export function wblockNative(doc, o) {
     for (const a of e.attribs || []) visit(a);
   };
   for (const e of all) visit(e);
+  for (const n of refs.text) styleNames.add(U(n));
   const layers = [];
   for (const n of layerNames) {
     const L = doc.layers.get(n);
@@ -129,7 +149,8 @@ export function wblockNative(doc, o) {
     blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(), ...(ext ? { docExt: ext } : {}),
   };
   const tbl = stylesOf(doc, all), names = Object.keys(tbl); // r5/tablo
-  if (names.length) native.docExt = { tablestyles: { cur: names[0], tbl } };
+  const more = { ...(names.length && { tablestyles: { cur: names[0], tbl } }), ...(Object.keys(named.dim).length && { dimstyle: { v: 1, tbl: named.dim, cur: 'Standard', ovr: {} } }), ...(Object.keys(named.ml).length && { mleader: named.ml }) };
+  if (Object.keys(more).length) native.docExt = { ...native.docExt, ...more }; // ölçek listesinin (ext) üzerine yazılmaz
   return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length, layouts: 0 } };
 }
 
@@ -143,6 +164,8 @@ export function docFromNative(native, name = 'wblock.dxf') {
   if (native.docExt?.scalelist) d._scaleList = clone(native.docExt.scalelist.list);
   if (native.docExt?.annoscale) d.annoscale = sanitizeCfg(native.docExt.annoscale, d);
   if (native.docExt?.tablestyles?.tbl) d.tableStyles = clone(native.docExt.tablestyles);
+  if (native.docExt?.dimstyle) loadDimStyles(d, clone(native.docExt.dimstyle));
+  if (native.docExt?.mleader) loadStyles(d, clone(native.docExt.mleader));
   return d;
 }
 
