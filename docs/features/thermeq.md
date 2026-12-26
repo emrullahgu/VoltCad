@@ -84,7 +84,7 @@ Isıl sabitler (x, y, k11, k21, k22, τo, τw) Tablo 5'ten soğutma türüne gö
 | Kod | Kapsam | Şiddet | Koşul |
 |---|---|---|---|
 | `OG.AMPASITE` | devre, pano beslemesi | uyarı | Hat gerilimi > 1 kV, kablo adında U0/U > 1 kV ya da OG kablo tipi (N2XS…, NA2XS…) varken Iz IEC 60364-5-52 tablosundan alınmış (Iz elle girilmemiş) |
-| `OG.KABLO` | proje | hata | OGKABLO etüdünde yük akımı > IEC 60287 akımı (rapora eklenmiş etütte yük akımı girilmemişse "kontrol edilemedi") |
+| `OG.KABLO` | proje | hata | OGKABLO etüdünde yük akımı > IEC 60287 akımı (rapora eklenmiş etütte yük akımı girilmemişse "kontrol edilemedi"; pencerenin kendi açtığı, hiç değiştirilmemiş örnek etüt sayılmaz) |
 | `TRAFO.ISIL` | proje | uyarı / bilgi | Etüt "kural denetimine ekle" ile açıkken Tablo 4 sınırı aşılıyor ya da ortalama V > 1. Trafonun yükü bilinmiyor ve profil kurgusal örnekse "kontrol edilemedi" |
 
 Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO / TRAFOYASLANMA'dır.

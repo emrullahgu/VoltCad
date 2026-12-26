@@ -3,9 +3,10 @@
 //   OG.KABLO     — OGKABLO etüdünde yük akımı IEC 60287 sürekli akım taşıma kapasitesini aşıyor
 //   TRAFO.ISIL   — TRAFOYASLANMA etüdünde IEC 60076-7 Tablo 4 sınırı aşılıyor / günlük yaşlanma anma değerinin üstünde
 // Paket src/ext/thermeq.js tarafından kaydedilir; testler doğrudan kullanabilir. Belge: docs/features/thermeq.md
-import { mvTableGuard, rateCable } from '../mvcable/iec60287.js';
+import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
+import { mvTableGuard, rateCable, DEFAULT_INSTALL } from '../mvcable/iec60287.js';
 import { simulateCycle } from '../net/txaging.js';
-import { t, numLocale } from '../i18n.js';
+import { t, tOut, numLocale } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
 const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
@@ -24,13 +25,24 @@ export function feederGuard(pn, res) {
   return mvTableGuard({ U: pn?.U, cable: pn?.feeder?.cable, usesTable });
 }
 
+/** Yeni etüdün kurgusal örnek kablosu (src/ext/thermeq.js newStudy) */
+export const DEFAULT_SAMPLE = 'ornek-12-20-cu-240';
+/** Pencerenin kendi açtığı, kullanıcının hiç dokunmadığı tek örnek etüt mü? Projenin kablosu değildir; eksik yükü bulgu sayılmaz. */
+export function untouchedStudy(st, s) {
+  const same = (o, d) => Object.keys({ ...o, ...d }).every((k) => JSON.stringify(o?.[k]) === JSON.stringify(d?.[k]));
+  const smp = SAMPLES.cables.find((c) => c.id === DEFAULT_SAMPLE);
+  if (!smp || st?.studies?.length !== 1 || String(s?.Iload ?? '').trim() !== '' || s.sample !== DEFAULT_SAMPLE || s.name !== tOut('OG kablo {i}', { i: 1 })) return false;
+  const { id, name, ...cable } = smp;
+  return same(s.cable, cable) && same({ ...DEFAULT_INSTALL, ...(s.inst || {}) }, DEFAULT_INSTALL);
+}
+
 /** OGKABLO etüt bulguları (proje verisi ext.thermeq) */
 export function cableStudyFindings(st) {
   const out = [];
   for (const s of Array.isArray(st?.studies) ? st.studies : []) {
     const IL = +s?.Iload;
     if (!s?.cable) continue;
-    if (!(IL > 0)) { if (st.report) out.push({ message: t('{v1}: yük akımı girilmedi, akım taşıma kapasitesi denetlenmedi', { v1: s.name || t('OG kablo etüdü') }), key: `load|${s.id || s.name}`, severity: 'unchecked' }); continue; }
+    if (!(IL > 0)) { if (st.report && !untouchedStudy(st, s)) out.push({ message: t('{v1}: yük akımı girilmedi, akım taşıma kapasitesi denetlenmedi', { v1: s.name || t('OG kablo etüdü') }), key: `load|${s.id || s.name}`, severity: 'unchecked' }); continue; }
     let r;
     try { r = rateCable(s.cable, s.inst || {}); } catch { r = null; }
     if (!r?.ok) { out.push({ message: t('{v1}: hesap yapılamadı — {v2}', { v1: s.name || t('OG kablo etüdü'), v2: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: `calc|${s.id || s.name}`, severity: 'unchecked' }); continue; }

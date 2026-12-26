@@ -17,7 +17,7 @@
   "toplam açma eğrisi girilmedi": "характеристика полного отключения не введена",
   "{name}: S\"kQ min ({min} MVA) S\"kQ max değerinden ({max} MVA) büyük — en küçük akımda S\"kQ max kullanıldı": "{name}: S\"kQ мин ({min} МВА) больше S\"kQ макс ({max} МВА) — для минимального тока использовано S\"kQ макс",
   "OG şebeke S\"kQ max farklı girilmiş: {a} {x} MVA, {b} {y} MVA — aynı şebekeden besleniyorlarsa eşitleyin": "Введены разные S\"kQ макс сети СН: {a} {x} МВА, {b} {y} МВА — сделайте их равными, если питание от одной сети",
-  "Bazı dönemlerde sayaç okuması girilmemiş: o dönemlerin oranı ve bedeli kontrol edilemedi; faturadaki değeri (0 ise 0) girin.": "Для некоторых периодов нет показаний счётчика: коэффициент и плата за них не проверены; введите значение из счёта (0, если оно равно 0).",
+  "Bazı dönemlerde sayaç okuması girilmemiş: o dönemlerin oranı ve bedeli kontrol edilemedi; faturadaki değeri (0 ise 0) girin.": "Для некоторых периодов нет показаний счётчика: коэффициент и плату за них проверить не удалось; введите значение из счёта (0, если оно равно 0).",
   "Koruma koordinasyonu: {name} → {name2}: kontrol edilemedi (alt cihaz konumunda arıza akımı girilmedi)": "Координация защит: {name} → {name2}: проверить не удалось (не введён ток повреждения у нижестоящего аппарата)",
   "Koruma koordinasyonu: {name} → {name2}, {label}: kontrol edilemedi ({reason})": "Координация защит: {name} → {name2}, {label}: проверить не удалось ({reason})",
   "Koruma koordinasyonu: {name} kontrol edilemedi (listede trafonun üstünde {U1} kV koruma cihazı yok)": "Координация защит: {name} проверить не удалось (в списке нет защитного аппарата {U1} кВ выше трансформатора)",
