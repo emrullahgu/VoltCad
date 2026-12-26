@@ -123,6 +123,7 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
 - **Kaynak**: *Blok* (nesneleri blok çerçevesinde, taban noktası 0,0; ATTDEF'ler korunur, böylece dosya başka çizime blok olarak eklenince öznitelikler gelir), *Nesneler* (seçim; seçilen baz noktası 0,0 olur; *Çizimde koru* ya da *Çizimden sil*; pafta penceresi dosyaya yazılmaz ve paftada kalır), *Tüm çizim*.
 - *Tüm çizim* modeli ve bütün paftaları (pencereleriyle) yazar; gruplar, kısıtlar ve eklenti verisi (ör. MLEADER stilleri) de taşınır, yalnız kullanılmayan tanımlar yazılmaz. Pafta sekmesinden de aynı sonucu verir. BEDIT oturumu açıkken çalışmaz.
 - *Blok* ve *Nesneler*: yeni dosya yalnız gereken tanımları taşır: iç içe bloklar, kullanılan katmanlar (katmanın çizgi tipi dahil), çizgi tipleri ve yazı stilleri. UID ve tutamaçlar atılır, yeni dosyada yeniden verilir.
+- Görünürlük durumlu blok nesnelerine ayrılmaz: dosyaya durumlarıyla tanım ve 0,0 noktasında tek ekleme yazılır.
 - **Biçim**: DXF (`SAVEFORMAT`'taki sürüm, 2004–2018; R12 ya da VCAD seçiliyse 2004; DXF'ten açılan çizimin *Tüm çizim* kaydı kendi sürümünü korur) ya da `.vcad`. Birim, bloğun birimi varsa odur, yoksa çizimin birimi (birimsiz çizim birimsiz kalır).
 - Dosya yalnız bu cihaza kaydedilir, hiçbir veri ağa gönderilmez.
 
@@ -158,7 +159,7 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
 - Çekirdek `PURGE` taraması (`src/modify.js purgeInfo`) model + bütün paftalara bakar; yalnız eklenti yüklenmemişse kullanılan yedektir ve geri alınamaz.
 - Çekirdek `PURGE`, BEDIT gizleme süzgecinden etkilenmez.
 
-- **Dosya:** hiç eklemesi olmayan blok tanımı da DXF'e yazılır (önceden sessizce düşüyordu); yalnız PURGE siler. Anonim, dış referansa bağlı ve sayım tablosu blokları hariçtir. Eklemesi olmayan görünürlük durumlu bloğun ilk durumu yazılır. DXF'ten açılan çizimde adı değişen çizgi tipi ve yazı stili kaynak kaydında, tutamacı değişmeden yeni adı alır (`src/dxf/patchwriter.js`).
+- **Dosya:** hiç eklemesi olmayan blok tanımı da DXF'e yazılır (önceden sessizce düşüyordu); yalnız PURGE siler. Anonim, dış referansa bağlı ve sayım tablosu blokları hariçtir. Görünürlük durumlu bloğun bütün durumları, eklemesi olmasa da, ayrı blok olarak yazılır ve VoltCAD açınca tek bloğa döner; durum bloğunun adı çizimdeki başka bir blokla çakışırsa sonuna sayı eklenir. Etkin olmayan durumların öznitelik değerleri eklemenin VOLTCAD XDATA'sında (`_attv`) saklanır. DXF'ten açılan çizimde adı değişen çizgi tipi ve yazı stili kaynak kaydında, tutamacı değişmeden yeni adı alır (`src/dxf/patchwriter.js`).
 
 ## Sınırlar
 

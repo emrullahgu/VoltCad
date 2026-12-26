@@ -1,0 +1,10 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "one": "Fichier de {n} référence externe introuvable : {v}. Le dernier contenu chargé reste affiché.",
+    "other": "Fichiers de {n} références externes introuvables : {v}. Le dernier contenu chargé reste affiché."
+  },
+  "Öteki durumların öznitelik değerleri": "Valeurs des attributs des autres états",
+  "Kırpılmış altlık": "Calque sous-jacent découpé",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "Le découpage inversé ou non rectangulaire du calque sous-jacent ne peut pas être appliqué à l’importation : les lignes et les textes actuellement masqués seront aussi importés. Si vous ne le souhaitez pas, tracez d’abord un contour rectangulaire avec PDFCLIP.",
+  "Yine de içe aktar": "Importer quand même"
+}
