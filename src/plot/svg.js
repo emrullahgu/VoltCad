@@ -1,7 +1,7 @@
 // Ü4.3 / Ü4.5 (u4-plot): pdf.js içerik akışı → SVG (vektörel). Saf mantık, DOM yok. Ayrıntı: docs/features/plot.md
 // Önizleme (PREVIEW, PLOT "Önizleme…") ve işletim sistemi yazdırması (Electron webContents.print / tarayıcı
 // yazdırması) aynı SVG'yi kullanır; böylece kâğıda giden, PDF dosyasıyla aynı vektörel çizimdir.
-// Yalnız pdf.js'nin ürettiği işleçler tanınır: q Q cm re W W* n m l h S f f* RG rg w d J j BT ET Tf Tm Td Tj sh.
+// Yalnız pdf.js'nin ürettiği işleçler tanınır: q Q cm re W W* n m l h S f f* RG rg g w d J j BT ET Tf Tm Td Tj sh.
 import { svgImages, stripPlotImages } from '../raster/svgimage.js'; // Ü2.4
 import { PDF_ENC } from '../pdf.js';
 
@@ -91,7 +91,7 @@ export function contentToSvg(content, W, H, opts = {}) {
   const parts = [];
   const defs = [];
   let clipN = 0;
-  const st = { stroke: '#000000', fill: '#000000', lw: 1, dash: '', cap: 'round', join: 'round' };
+  const st = { stroke: '#000000', fill: '#000000', lw: 1, dash: '', phase: 0, cap: 'round', join: 'round' };
   const stack = []; // {st, open} open: bu q içinde açılan <g> sayısı
   let open = 0;
   let path = '', lastClip = '';
@@ -99,8 +99,9 @@ export function contentToSvg(content, W, H, opts = {}) {
   const args = [];
   const uniFont = `font-family="${esc([...(opts.fontFamily || []), 'Arial', 'sans-serif'].map((x) => (/^[a-z-]+$/i.test(x) ? x : `'${x.replace(/['"\\]/g, '')}'`)).join(','))}"`;
   let gsA = null; // /GA<n>: saydamlık (n: 0–100)
-  const op = () => (gsA == null ? '' : ` opacity="${fx(gsA)}"`);
-  const strokeAttrs = () => `fill="none" stroke="${st.stroke}" stroke-width="${fx(Math.max(st.lw, 0.01))}"${st.dash ? ` stroke-dasharray="${st.dash}"` : ''} stroke-linecap="${st.cap}" stroke-linejoin="${st.join}"`;
+  let gsM = false; // /GSmono: siyah-beyazda JPEG'i griye indiren Saturation karışımlı örtü
+  const op = () => (gsA == null ? '' : ` opacity="${fx(gsA)}"`) + (gsM ? ' style="mix-blend-mode:saturation"' : '');
+  const strokeAttrs = () => `fill="none" stroke="${st.stroke}" stroke-width="${fx(Math.max(st.lw, 0.01))}"${st.dash ? ` stroke-dasharray="${st.dash}"${st.phase ? ` stroke-dashoffset="${fx(st.phase)}"` : ''}` : ''} stroke-linecap="${st.cap}" stroke-linejoin="${st.join}"`;
   const flushText = () => {
     if (!text || !text.spans.length) { text = null; return; }
     const { a, b, c, d, e, f } = text.m;
@@ -111,8 +112,8 @@ export function contentToSvg(content, W, H, opts = {}) {
     if (tk.t !== 'op') { args.push(tk); continue; }
     const a = args.splice(0).map((x) => x.v);
     switch (tk.v) {
-      case 'q': stack.push({ st: { ...st }, open, gsA }); open = 0; break;
-      case 'Q': { for (let i = 0; i < open; i++) parts.push('</g>'); const fr = stack.pop(); if (fr) { Object.assign(st, fr.st); open = fr.open; gsA = fr.gsA; } else open = 0; break; }
+      case 'q': stack.push({ st: { ...st }, open, gsA, gsM }); open = 0; break;
+      case 'Q': { for (let i = 0; i < open; i++) parts.push('</g>'); const fr = stack.pop(); if (fr) { Object.assign(st, fr.st); open = fr.open; gsA = fr.gsA; gsM = fr.gsM; } else open = 0; break; }
       case 'cm': parts.push(`<g transform="matrix(${a.slice(0, 6).map((v) => +(+v).toFixed(8)).join(' ')})">`); open++; break;
       case 're': { const [x, y, w, h] = a; path += `M${fx(x)} ${fx(y)}h${fx(w)}v${fx(h)}h${fx(-w)}Z`; break; }
       case 'm': path += `M${fx(a[0])} ${fx(a[1])}`; break;
@@ -125,12 +126,13 @@ export function contentToSvg(content, W, H, opts = {}) {
       case 'f*': if (path) parts.push(`<path d="${path}" fill="${st.fill}" fill-rule="evenodd"${op()}/>`); path = ''; break;
       case 'RG': st.stroke = rgbHex(a[0], a[1], a[2]); break;
       case 'rg': st.fill = rgbHex(a[0], a[1], a[2]); break;
+      case 'g': st.fill = rgbHex(a[0], a[0], a[0]); break;
       case 'w': st.lw = +a[0] || 0; break;
-      case 'd': st.dash = Array.isArray(a[0]) && a[0].length && a[0].some((v) => v > 0) ? a[0].map(fx).join(' ') : ''; break;
+      case 'd': st.dash = Array.isArray(a[0]) && a[0].length && a[0].some((v) => v > 0) ? a[0].map(fx).join(' ') : ''; st.phase = +a[1] || 0; break;
       case 'J': st.cap = ['butt', 'round', 'square'][a[0]] || 'butt'; break;
       case 'j': st.join = ['miter', 'round', 'bevel'][a[0]] || 'miter'; break;
       case 'sh': if (lastClip) parts.push(`<path d="${lastClip}" fill="#c8c8c8" fill-rule="evenodd"${op()}/>`); break; // gradyan: düz ton yaklaşımı
-      case 'gs': { const m = /^GA(\d+)$/.exec(String(a[0])); if (m) gsA = +m[1] >= 100 ? null : +m[1] / 100; break; }
+      case 'gs': { const m = /^GA(\d+)$/.exec(String(a[0])); if (m) gsA = +m[1] >= 100 ? null : +m[1] / 100; else if (a[0] === 'GSmono') gsM = true; break; }
       case 'Tr': if (text) text.hidden = a[0] === 3; break; // görünmez (aranabilir) yazı yalnız PDF içindir
       case 'BT': text = { font: 'F1', size: 10, m: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, fill: st.fill, spans: [] }; break;
       case 'ET': flushText(); break;
