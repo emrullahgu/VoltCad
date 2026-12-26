@@ -19,7 +19,7 @@ import { annoIns } from '../anno/insert.js'; // açıklayıcı blok
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from '../symbols.js';
 import { polyPath, polyEntity } from './polypath.js';
 import { isInf, infEntity } from '../infline.js';
-import { D2R, XY, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pickType } from './util.js';
+import { D2R, XY, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pickType, refPick } from './util.js';
 
 const TAU = Math.PI * 2;
 const CURVES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D'];
@@ -162,7 +162,7 @@ export function circleTool(ed) {
     prompt(ed, tl, tan ? (n === 0 ? t('Dairenin ilk teğeti için nesne üzerinde bir nokta belirtin') : n === 1 ? t('Dairenin ikinci teğeti için nesne üzerinde bir nokta belirtin') : t('Dairenin üçüncü teğeti için nesne üzerinde bir nokta belirtin')) : text, { title, ...(tan ? { inputKind: 'pick' } : {}), onPoint: (p) => {
       let k = through(p);
       if (tan) {
-        const id = pickType(ed, p, CURVES);
+        const id = refPick(ed, p, CURVES);
         k = id != null && tangentTo(ed.doc.items.get(id).e, p);
         if (!k) { msg(ed, t('Çizgi, yay, daire veya polyline seçin'), true); return; }
       }
@@ -185,7 +185,7 @@ export function circleTool(ed) {
   }
   function tangent(k) {
     prompt(ed, tl, k ? t('Dairenin ikinci teğeti için nesne üzerinde bir nokta belirtin') : t('Dairenin ilk teğeti için nesne üzerinde bir nokta belirtin'), { title, inputKind: 'pick', onPoint: (p) => {
-      const id = pickType(ed, p, CURVES);
+      const id = refPick(ed, p, CURVES);
       if (id == null) { msg(ed, t('Çizgi, yay, daire veya polyline seçin')); return; }
       tl.tan = k ? [tl.tan[0], { id, p }] : [{ id, p }];
       if (!k) { tangent(1); return; }
@@ -644,7 +644,7 @@ export function xlineTool(ed) {
   /** Çizgi, polyline kenarı, XLINE ya da RAY seçimi → iki noktası */
   function pickLine(go) {
     ask(t('Bir çizgi nesnesi seçin'), { inputKind: 'pick', onEnter: finish, onPoint: (p) => {
-      const id = pickType(ed, p, ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'XLINE', 'RAY']);
+      const id = refPick(ed, p, ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'XLINE', 'RAY']);
       const e = id != null ? ed.doc.items.get(id).e : null;
       const g = isInf(e) && infEntity(e);
       if (g) { go([g.x, g.y], [g.x + g.dx, g.y + g.dy]); return; }
@@ -724,7 +724,7 @@ export function divideTool(ed, isMeasure) {
   let tl;
   const ask = (text, opts) => prompt(ed, tl, text, { title, ...opts });
   const select = () => ask(isMeasure ? t('Ölçüyle bölünecek nesneyi seçin') : t('Bölünecek nesneyi seçin'), { inputKind: 'pick', onPoint: (p) => {
-    const id = pickType(ed, p, [...CURVES, 'ELLIPSE', 'SPLINE']);
+    const id = refPick(ed, p, [...CURVES, 'ELLIPSE', 'SPLINE']);
     if (id == null) { msg(ed, t('Çizgi, yay, daire, polyline, elips ya da spline seçin')); return; }
     S.id = id; S.pick = p; value(true);
   } });

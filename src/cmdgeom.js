@@ -290,6 +290,19 @@ export function breakCurve(e0, p1, p2) {
 }
 
 /**
+ * Aynı çemberdeki yayların [başlangıç, süpürme] birleşimi → [başlangıç, süpürme]. Değen ya da örtüşen yaylarda sonuç tam onların
+ * kapladığı yaydır (seçim sırası önemsiz; değen iki çeyrek yay tam daire olmaz); arada boşluk varsa ilk yaydan saat yönünün tersine dolar.
+ */
+export function arcSpan(arcs, eps = 1e-9) {
+  const a0 = arcs[0][0], L = arcs.map(([a, w]) => [norm(a - a0 + 1e-12) - 1e-12, w]).sort((p, q) => p[0] - q[0]);
+  const gaps = []; // [boşluğun başı, sonu]
+  let end = L[0][1];
+  for (const [s, w] of L.slice(1)) { if (s > end + eps) gaps.push([end, s]); end = Math.max(end, s + w); }
+  if (gaps.length === 1 && end > TAU - eps) return [a0 + gaps[0][1], TAU - (gaps[0][1] - Math.max(gaps[0][0], end - TAU))];
+  return [a0, end];
+}
+
+/**
  * JOIN (AutoCAD): hepsi eşdoğrusal çizgi → tek LINE (boşluklar kapanır); hepsi aynı çember üzerinde yay → tek ARC
  * (kaynaktan saat yönünün tersine; tam tur → CIRCLE); aksi hâlde uç uca gelenler → polyline.
  * Dönüş: {entity, used:[dizin…], leftover} | null
@@ -313,12 +326,10 @@ export function joinSmart(ents, tol = 1e-6) {
     }
   }
   if (ents.every((e) => e.type === 'ARC' && dist([e.center.x, e.center.y], [src.center.x, src.center.y]) <= tol && Math.abs(e.radius - src.radius) <= tol)) {
-    // kaynağın başından saat yönünün tersine en uzak bitiş
-    let sw = 0;
-    for (const e of ents) { const s = norm(e.startAngle - src.startAngle + 1e-12) - 1e-12; let w = norm(e.endAngle - e.startAngle); if (w < 1e-12) w = TAU; sw = Math.max(sw, s + w); }
+    const [a0, sw] = arcSpan(ents.map((e) => { const w = norm(e.endAngle - e.startAngle); return [e.startAngle, w < 1e-12 ? TAU : w]; }), Math.max(1e-9, tol / src.radius));
     const all = ents.map((_, i) => i);
-    if (sw >= TAU - 1e-9) return { entity: { type: 'CIRCLE', ...base, center: { ...src.center }, radius: src.radius, extrusionDirection: { x: 0, y: 0, z: 1 } }, ...same(all) };
-    const e = clone(src); delete e.handle; e.endAngle = norm(src.startAngle + sw);
+    if (sw >= TAU - 1e-9) return { entity: { type: 'CIRCLE', ...base, center: { ...src.center }, radius: src.radius, extrusionDirection: { ...(src.extrusionDirection || { x: 0, y: 0, z: 1 }) } }, ...same(all) };
+    const e = clone(src); delete e.handle; if (a0 !== src.startAngle) e.startAngle = norm(a0); e.endAngle = norm(a0 + sw);
     return { entity: e, ...same(all) };
   }
   const r = joinEntities(ents, tol);

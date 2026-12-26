@@ -175,6 +175,11 @@ export function fieldsFor(S, paths, keepOrigin = undefined) {
   });
 }
 
+/** Yeni taramanın desen ve gradyan açısı geçerli UCS'nin X ekseninden ölçülür (AutoCAD HPANG, GFANG): dünya açısına çevrilmiş ayarlar */
+export function ucsHatch(ed, S) {
+  const a = ((ed?.ucs?.a || 0) * 180) / Math.PI;
+  return a ? { ...S, angle: (+S.angle || 0) + a, ...(S.gradient ? { gradient: { ...S.gradient, angle: (+S.gradient.angle || 0) + a } } : {}) } : S;
+}
 /**
  * HATCH aracının kurucusu (editor.js → registerHatchBuilder): nesne sınırları + iç nokta bölgeleri (adalarıyla),
  * ilişki kaydı ve "ayrı taramalar".
@@ -204,7 +209,7 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
   for (const g of groups) {
     const paths = [...g.objs.map((o) => clone(o.path)), ...g.regs.flatMap((r) => [ringPath(r.outer), ...r.islands.map(ringPath)])];
     if (!paths.length) continue;
-    const e = { ...ed.newEntityProps(), ...fieldsFor(S, paths) };
+    const e = { ...ed.newEntityProps(), ...fieldsFor(ucsHatch(ed, S), paths) };
     if (S.assoc) {
       const a = makeAssoc(doc, { ids: g.objs.map((o) => o.id), regions: g.regs.filter((r) => r.seed), gapTol, islands: S.style !== 2 });
       if (a && (a.o.length || a.s?.length)) e._hassoc = a; else e.associativity = 0;
