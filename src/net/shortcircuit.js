@@ -494,7 +494,9 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
   const R = scAnalyze(buildNetModel({ project: { list, source }, net }), { settings: { ...normalizeSc(sc), motors: 'off' } });
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, unk: !!(b.infinite || b.noSource || b.mvOnly) }]));
+  // ek kaynakların hepsi akım sınırlı evirici ise (FV, batarya) katkıları bilinir: şebeke verisi eksikse panoya girilen Ik3'e eklenir
+  const own = R.sources.filter((s) => net.sources?.some((q) => s.id === `SRC:${q.id}`)), conv = own.length && !net.couplings?.length && own.every((s) => s.max.type === 'i') ? own.reduce((a, s) => a + s.max.Ilim, 0) : null;
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, unk: !!(b.infinite || b.noSource || b.mvOnly), conv }]));
 }
 
 // ---------------------------------------------------------------- CSV

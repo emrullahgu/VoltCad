@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "浪涌保护器 (SPD) {type} 级",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "按负载类型和接地系统选择 RCD 类型",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}：发电按 0 计（最不利负载工况）；发电和充电工况用 GESBAGLANTI 计算",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "GESDC 的交流系统为 {sys}，项目中为 {proj}：无法进行 TT 检查 — 请在 GESDC 窗口中更正“系统”字段",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "发电或充电电流超过馈线保护定值",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "按逆变器电流加大馈线保护和电缆，或限制逆变器 / 充电功率",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}：{durum} — 电流 {I} A > 保护 In = {In} A"
+}

@@ -11,6 +11,7 @@ import { csvRow, csvCellQ, csvDec } from './csvout.js';
 import { srcOut } from './i18nout.js';
 import { round } from './report-round.js';
 import { textUnits } from './pdftext.js';
+import { spdOf } from './net/protection.js';
 import { diagramClassifier } from './diagsym.js';
 import { scheduleDrift, driftNote } from './autocircuit.js';
 import { unitToMeter } from './calc.js';
@@ -88,7 +89,7 @@ export function lineNotes(list, T = tOut) {
 export function projectBoq(list, doc = null, src = null) {
   const rows = [];
   const add = (map, key, qty) => map.set(key, (map.get(key) || 0) + qty);
-  const cables = new Map(), mcb = new Map(), rcd = new Map(), mains = new Map();
+  const cables = new Map(), mcb = new Map(), rcd = new Map(), mains = new Map(), spd = new Map();
   const device = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? tOut('Kompakt şalter (MCCB) {In} A {poles}', { In, poles: three ? '3P' : '1P' }) : tOut('Otomatik sigorta (MCB) {curve}{In} A {poles}', { curve, In: In ?? '?', poles: three ? '3P' : '1P' }));
   const res = list.length ? computeProject(list, src) : new Map();
   for (const pn of list) {
@@ -106,11 +107,13 @@ export function projectBoq(list, doc = null, src = null) {
     if (lineName(pn.feeder)) add(cables, normCable(lineName(pn.feeder)), (+pn.feeder.L || 0) * parallelCount(pn.feeder));
     if (r?.main) add(mains, tOut('Pano ana şalteri 3x{In} A', { In: r.main }), 1);
     if (mainRcdLabel(pn)) add(rcd, tOut('Kaçak akım rölesi (KAK) {idn} mA {type} tipi 4P (pano girişi)', { idn: +pn.mainRcd, type: pn.mainRcdType || 'A' }), 1);
+    if (spdOf(pn)) add(spd, tOut('Aşırı gerilim koruma cihazı (SPD) Tip {type}', { type: spdOf(pn).type }), 1);
   }
   const sortTr = (a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true });
   for (const [k, v] of [...cables].sort(sortTr)) rows.push({ grp: tOut('Kablolar'), item: k, qty: round(v, 3), unit: 'm' });
   for (const [k, v] of [...mains].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...mcb].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
+  for (const [k, v] of [...spd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   if (list.length) rows.push({ grp: tOut('Pano'), item: tOut('Dağıtım panosu'), qty: list.length, unit: tOut('adet'), note: list.map((p) => p.name).join(', ') });
   // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez

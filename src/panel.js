@@ -13,7 +13,8 @@ import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js
 import { withSection, setSection, cableShown } from './cabletext.js';
 import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
-import { earthingResolver, disconnectTime, isFinalCircuit } from './net/protection.js';
+import { earthingResolver, disconnectTime, isFinalCircuit, panelProtErrors } from './net/protection.js';
+import { toOut } from './i18nout.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
 import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ownDevText, recordNote } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang, tcOut } from './i18n.js';
@@ -152,7 +153,7 @@ export function panelNet() { try { return panelNetFn?.() || null; } catch { retu
 // ---- ağdaki öbür kaynaklar ----
 // Aşağıdaki zincir hesabı tek trafoyu tanır. Ağ modelinde ikinci trafo, jeneratör ya da kuplaj varsa en büyük akım zincirdekinden
 // büyük, jeneratörlü modda en küçük akım çok küçük olabilir: KISADEVRE zarfı setPanelSc ile alınır (src/ext/dimension.js).
-// fn(list, src) → Map(pano adı → {Ik3max, ipmax, Ik1min [A], unk: kaynak verisi eksik mod var}) | null (tek kaynak)
+// fn(list, src) → Map(pano adı → {Ik3max, ipmax, Ik1min [A], unk: kaynak verisi eksik mod var (Ik3max yalnız üst sınır), conv: ek kaynaklar yalnız evirici ise akımları}) | null (tek kaynak)
 let panelScFn = null;
 export function setPanelSc(fn) { const prev = panelScFn; panelScFn = typeof fn === 'function' ? fn : null; return () => { if (panelScFn === fn) panelScFn = prev; }; }
 function panelScOf(list, src) { if (!panelScFn) return null; try { return panelScFn(list, src) || null; } catch (err) { console.warn('Ağ kısa devre kancası', err); return null; } }
@@ -397,15 +398,18 @@ export function computeProject(list, src = null) {
     eff.sys = earth.sys; eff.zeMetal = ze.metal;
     eff.supply = supplyOf(pn);
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
-    const ikNet = nk?.Ik3max > 0 && +eff.Ik3 > 0 && nk.Ik3max / 1000 > (ik3Auto ? 1.005 : 1.05) * +eff.Ik3 ? +(nk.Ik3max / 1000).toFixed(3) : null;
+    // kaynak verisi eksikse ağın Ik3'ü (kaynak empedansı 0) yalnız üst sınırdır: panoya girilen Ik3'ün yerine geçip kesin uygunsuzluk vermez
+    const bound = !!nk?.unk && !ik3Auto && +pn.Ik3 > 0 && !(nk.Ik3max > 0 && nk.Ik3max / 1000 <= +pn.Icn);
+    const netMax = !bound ? nk?.Ik3max : nk.conv != null ? +pn.Ik3 * 1000 + nk.conv : null;
+    const ikNet = netMax > 0 && +eff.Ik3 > 0 && netMax / 1000 > (ik3Auto ? 1.005 : 1.05) * +eff.Ik3 ? +(netMax / 1000).toFixed(3) : null;
     if (ikNet) eff.Ik3 = ikNet;
     // kaynak verisi girilmemiş mod: zincirdeki Ik3 yalnız alt sınırdır; Icn'i aşmıyorsa uygunluk kanıtı değildir
     let res = computePanel(eff, virtual), ikUnk = false;
-    if (nk?.unk && ik3Auto && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; res = computePanel(eff, virtual); }
+    if (nk?.unk && (ik3Auto || (bound && nk.conv == null)) && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; res = computePanel(eff, virtual); }
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
     res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
     res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / (ze.net ?? ze.z) : null; res.ik3Auto = !!ik3Auto || !!ikNet; res.Ik3 = +eff.Ik3 || null;
-    if (ikNet) { res.IkNet = ikNet; res.ipNet = nk.ipmax > 0 ? +(nk.ipmax / 1000).toFixed(3) : null; }
+    if (ikNet) { res.IkNet = ikNet; res.ipNet = nk.ipmax > 0 && !bound ? +(nk.ipmax / 1000).toFixed(3) : null; }
     if (ikUnk) res.IkUnk = true;
     res.ZeIk = eff.ZeIk ?? ze.z; // en büyük akımın döngüsü (ağdaki en küçük akım değil)
     busy.delete(pn.name);
@@ -808,6 +812,7 @@ export function panelStatus(pn, res, out = false) {
     .filter((q) => PANEL_LEVEL[q.code].severity !== 'warning').map((q) => ({ ...q, bad: PANEL_LEVEL[q.code].severity === 'error' }));
   if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: icnBadText(pn, res, n, T) });
   if (res.feedAmp?.okIz === false && res.rootFeed !== false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: res.main }) });
+  if (st.length) for (const q of panelProtErrors(pn, { sys: res.sys, root: res.rootFeed !== false })) level.push({ code: q.code, bad: true, text: out ? toOut(q.text) : q.text });
   const bad = pick('bad'), unk = pick('unchecked');
   const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : res.rows.every((r) => r.spare) ? 'spare' : 'ok';
   return { status, bad, unk, level };

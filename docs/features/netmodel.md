@@ -184,7 +184,7 @@ Bulgu şeması araştırma belgesi §4.3 ile uyumludur: `{code, severity: 'error
 ## Varsayımlar ve sınırlar
 - Model yalnız **topolojiktir**: yük akışı (2c-5), kısa devre (2c-6) ve koruma / Ig denetimi (2c-8) bu birimde yapılmaz. Topraklama arıza koruması (G) ayarının CEP konumuna göre denetimi 2c-8'e bırakıldı.
 - Tek CEP desteklenir. Birbirinden bağımsız iki çok kaynaklı grup varsa ikincisi `cepOutside` bulgusu verir.
-- Besleme ağacı en yakın kaynaktan genişlik öncelikli aramayla kurulur. Paralel ya da gözlü adalarda bu ağaç gerçek akış yönünü göstermez. Yönlü kuplaj ve geri besleme denetimi de bu yaklaşımla yapılır.
+- Besleme ağacı en yakın kaynaktan genişlik öncelikli aramayla kurulur. FV ve depolama eviricisi, adada başka kaynak varsa ağacın kökü değildir (şebekeyi izler). Paralel ya da gözlü adalarda bu ağaç gerçek akış yönünü göstermez. Yönlü kuplaj ve geri besleme denetimi de bu yaklaşımla yapılır.
 - Pano yapısı pano projesinden gelir: bir panonun tek bir üst panosu vardır. Kuplaj ve ek kaynaklar `doc.net`'te tutulur. Kök panolar dışındaki baralara bağlanan kaynaklar kendi şalterleriyle bağlanır.
 - TN-C sistemde PEN'in anahtarlanmaması kuralı yalnız uyarı (`tncMulti`) olarak verilir. Bu kuralın IEC 60364-4-46'daki madde numarası önizlemeden doğrulanamadı ve bu yüzden kodda atıf yapılmadı.
 - Bütün sayılar katalogsuzdur. Üretici verisi (eğri, kaskad tablosu, ürün kütüphanesi) dağıtılmaz; kullanıcı girer.

@@ -21,7 +21,7 @@ import {
 import {
   commissioningModel, normalizeComm, reportSources, META_FIELDS, POLARITY, ITEM_RESULTS, COMM_VERSION, COMM_REF, fmtTR, USYS_BASIS,
 } from '../pv/commissioning.js';
-import { analyzePvElec, normalizeElec } from '../pv/elecdesign.js';
+import { analyzePvElec, normalizeElec, acSystem } from '../pv/elecdesign.js';
 import { EARTHING } from '../pv/dcprotect.js';
 import { t as tUi, tc } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
 import { registerPvCommPack, PV_COMM_PACK } from '../rules/pvcomm.js';
@@ -216,7 +216,8 @@ function earthView() {
     const d = currentDesign();
     curId = d.id;
     const c = earthCfg(d.id);
-    const ec = normalizeElec(elecCfgOf(d.id) || {});
+    const ec = normalizeElec(elecCfgOf(d.id) || {}), as = acSystem(ec.ac, project());
+    ec.ac.sys = as.sys;
     const res = h('div', { class: 'result', 'data-pvc': 'result' });
     const update = () => { persist(); render(); };
     const num = (o, k, a = {}) => h('input', { type: 'number', step: 'any', value: o[k] == null ? '' : String(o[k]), 'data-k': k, style: 'width:7em', ...a,
@@ -249,7 +250,7 @@ function earthView() {
     if (c.inverter === 'tl') add(t('Kaçak akım koruması'), sel(c, 'rcd', Object.entries(RCD_TYPES)));
     if (ec.ac.sys === 'TT') {
       secT(t('TT sistemi'));
-      add('RA [Ω]', num(c.tt, 'RA', { min: '0' }), t('Açıktaki iletken bölümlerin topraklama direnci + koruma iletkeni'));
+      add('RA [Ω]', num(c.tt, 'RA', { min: '0', placeholder: as.Ra == null ? '' : String(as.Ra) }), t('Açıktaki iletken bölümlerin topraklama direnci + koruma iletkeni'));
       add('IΔn [A]', num(c.tt, 'IdN', { min: '0' }));
       add('UL [V]', num(c.tt, 'UL', { min: '0' }));
     }

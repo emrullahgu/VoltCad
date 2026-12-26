@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "Protector contra sobretensiones (DPS/SPD) Tipo {type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "Seleccione el tipo de diferencial según la clase de carga y el sistema de puesta a tierra",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}: generación tomada como 0 (caso de carga más desfavorable); los casos con generación y carga de baterías se calculan con GESBAGLANTI",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "Sistema de CA {sys} en GESDC, {proj} en el proyecto: no se pudo comprobar TT — corrija el campo \"Sistema\" en la ventana GESDC",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "La corriente de generación o de carga supera la protección de la línea de alimentación",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "Aumente la protección y el cable de la alimentación según la corriente del inversor, o limite la potencia del inversor / de carga",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}: {durum} — corriente {I} A > protección In = {In} A"
+}

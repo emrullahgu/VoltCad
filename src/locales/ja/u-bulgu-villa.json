@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "サージ防護デバイス（SPD）タイプ{type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "負荷の種類と接地方式に応じてRCD形式を選択してください",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}: 発電を0としました（最も不利な負荷条件）。発電時と充電時はGESBAGLANTIで計算します",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "GESDCの交流方式は{sys}、プロジェクトは{proj}です: TTの確認ができませんでした — GESDCウィンドウの「システム」欄を修正してください",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "発電または充電の電流が幹線の保護定格を超えています",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "パワーコンディショナの電流に合わせて幹線の保護とケーブルを大きくするか、パワーコンディショナ／充電の出力を制限してください",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}: {durum} — 電流 {I} A > 保護 In = {In} A"
+}

@@ -1,0 +1,9 @@
+{
+  "Aşırı gerilim koruma cihazı (SPD) Tip {type}": "УЗИП (SPD) типа {type}",
+  "KAK tipini yükün türüne ve topraklama sistemine göre seçin": "Выберите тип УЗО по виду нагрузки и системе заземления",
+  "{list}: üretim 0 alındı (en olumsuz yük durumu); üretimli ve şarjlı durumlar GESBAGLANTI ile hesaplanır": "{list}: генерация принята равной 0 (наихудший случай нагрузки); режимы с генерацией и зарядом рассчитываются в GESBAGLANTI",
+  "GESDC AC sistemi {sys}, projede {proj}: TT denetimi yapılamadı — GESDC penceresinde \"Sistem\" alanını düzeltin": "Система AC в GESDC — {sys}, в проекте — {proj}: проверка TT не выполнена — исправьте поле «Система» в окне GESDC",
+  "Üretim ya da şarj akımı besleme korumasını aşıyor": "Ток генерации или заряда превышает номинал защиты питающей линии",
+  "Besleme korumasını ve kablosunu evirici akımına göre büyütün ya da evirici / şarj gücünü sınırlayın": "Увеличьте номинал защиты и сечение питающего кабеля по току инвертора либо ограничьте мощность инвертора / заряда",
+  "{name}: {durum} — akım {I} A > koruma In = {In} A": "{name}: {durum} — ток {I} А > защита In = {In} А"
+}

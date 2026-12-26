@@ -26,7 +26,7 @@ export function rowFindings(pn, row) {
   const x = rowRuleContext(pn, row, true);
   const out = [];
   inOutLang(() => { for (const r of ROW_RULES) {
-    if (!r.when(x)) continue;
+    if (r.own || !r.when(x)) continue; // own: protectionErrors ekler
     out.push({ code: r.code, severity: r.severity, message: r.text(x), clause: r.clause || '', fix: r.fix ?? null, kind: r.kind, warn: !!r.warn, ...(r.unk ? { unk: true } : {}) });
   } });
   return out;

@@ -10,7 +10,7 @@ import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost,
 } from '../ext-api.js';
 import { pvStore } from './pvstrings.js';
-import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
+import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, acSystem, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
 import { EARTHING, FUSE_FACTORS } from '../pv/dcprotect.js';
 import { t as tUi, tOut as tOutDoc, tcOut } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
@@ -146,7 +146,7 @@ function view() {
     spdBox(c.spd, 'dc', { label: t('Evirici girişi DC SPD tanımlı'), items: [['Ucpv', 'Ucpv [V]'], ['Iscpv', 'Iscpv [A]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1', '1+2', '2']);
     spdBox(c.spd, 'near', { label: t('Modül / kutu tarafı DC SPD tanımlı'), items: [['Ucpv', 'Ucpv [V]'], ['Iscpv', 'Iscpv [A]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1', '1+2', '2']);
     secT(t('AC çıkışı ve bağlantı'));
-    add(tc('topraklama', 'Sistem'), sel(c.ac, 'sys', ['TN-S', 'TN-C-S', 'TT', 'IT'].map((x) => [x, x])));
+    add(tc('topraklama', 'Sistem'), sel(c.ac, 'sys', [['auto', t('projeden ({v})', { v: acSystem({}, H.project?.()).sys })], ...['TN-S', 'TN-C-S', 'TT', 'IT'].map((x) => [x, x])]));
     add(t('Evirici AC gerilimi [V]'), num(c.ac, 'U', { min: '0' }), t('Hat gerilimi; evirici kaydında AC gerilimi varsa o kullanılır'));
     add(t('Evirici AC kablo boyu [m]'), num(c.ac, 'L', { min: '0' }));
     add(t('AC kesit'), sel(c.ac, 'S', [['', t('otomatik')], ...[1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240].map((S) => [S, `${fmtNum(S)} mm²`])]));

@@ -278,6 +278,18 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
   return out;
 }
 
+/**
+ * Pano cetvelinin kullandığı kesin uygunsuzluklar (TN-C, KAK tipi, IT yalıtım izleme): PANO, CSV, TESISATDENETIM ve rapor KURALDENETIM ile aynı sonucu verir.
+ * row verilirse yalnız o devre, verilmezse yalnız pano düzeyi. RA·IΔn satırın kendi denetimindedir (PNL.LOOP).
+ * @returns {{code: string, text: string}[]} text: pano / devre öneki olmadan, arayüz dilinde
+ */
+export function panelProtErrors(pn, { sys = '', root = true, row = null } = {}) {
+  if (row?.virtual) return [];
+  const no = row ? String(row.no ?? '') : null, q = { ...pn, parent: '', sys: sys || pn.sys, ...(row ? { circuits: [row], mainRcd: '' } : {}) };
+  return protectionCheck({ list: [q] }).filter((x) => x.severity === 'error' && x.code !== 'PROT.TT_RA' && x.refs.circuit === no && (root || x.code !== 'PROT.IT_IMD'))
+    .map((x) => { const pre = `${pn.name}${row ? `/${no}` : ''}: `; return { code: x.code, text: x.message.startsWith(pre) ? x.message.slice(pre.length) : x.message }; });
+}
+
 /** Kural paketi (src/rules.js registerPack). get(): {project?, net?, settings?} — verilmezse kural bağlamı kullanılır */
 export function protectionPack(get = null) {
   return {

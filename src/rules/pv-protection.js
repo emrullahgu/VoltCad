@@ -57,7 +57,7 @@ export function projectElecItems(project) {
 export function elecFindings(design, cfg, project = null) {
   const name = design?.name || design?.id || t('FV tasarımı');
   let r;
-  try { r = analyzePvElec(clone(design), clone(cfg || {}), { sit: lpsFromProject(project, cfg?.spd || {}) }); }
+  try { r = analyzePvElec(clone(design), clone(cfg || {}), { sit: lpsFromProject(project, cfg?.spd || {}), project }); }
   catch (err) { return [{ code: 'PVE.INPUT', severity: 'unchecked', message: t('{name}: hesaplanamadı — {v1}', { name, v1: err?.message || err }), key: `${design?.id}|calc` }]; }
   if (r.errors?.length) return [{ code: 'PVE.INPUT', severity: 'unchecked', message: `${name}: ${r.errors.join('; ')}`, key: `${design?.id}|input`, data: { design: design?.id } }];
   const out = [];
