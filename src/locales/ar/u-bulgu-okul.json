@@ -2,7 +2,6 @@
   "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "تحذير: {note}. كميات الكابلات والقواطع واللوحات هي القيم القديمة من الجدول.",
   "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "لم تُحسب رموز اللوحات في المخطط بشكل منفصل: {n}. هذه اللوحات مدرجة في صف \"لوحة توزيع\".",
   "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "تغيّرت وحدات الإنارة في دراسة SAHNE؛ حُسبت المنطقة بالقدرة القديمة ({P} W): شغّل SAHNEHESAP ثم اضغط \"{button}\" في نافذة LENI",
-  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "التقدير بعملة {yeni} بينما المستخلصات المعتمدة بعملة {eski}: ستختلط المبالغ. اجعل عملة MALIYET {eski} أو ألغِ اعتماد الفترات.",
   "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
     "zero": "عدد مراجع الكتل التي فقدت سمات مملوءة {n}: لا توجد هذه العلامة في الكتلة الجديدة (U للتراجع)",
     "one": "فقد مرجع كتلة واحد ({n}) سمة مملوءة: لا توجد هذه العلامة في الكتلة الجديدة (U للتراجع)",

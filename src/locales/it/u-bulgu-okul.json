@@ -2,7 +2,6 @@
   "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "ATTENZIONE: {note}. Le quantità di cavi, apparecchiature e quadri sono i vecchi valori dello schema quadro.",
   "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "I simboli di quadro sulla pianta non sono stati contati a parte: {n}. Questi quadri sono nella riga \"Quadro di distribuzione\".",
   "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "Gli apparecchi dello studio SAHNE sono cambiati; la zona è stata calcolata con la vecchia potenza ({P} W): eseguire SAHNEHESAP e premere \"{button}\" nella finestra LENI",
-  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "Il computo è in {yeni} ma gli stati di avanzamento approvati sono in {eski}: gli importi si mescolerebbero. Impostare la valuta di MALIYET su {eski} o togliere l'approvazione dei periodi.",
   "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
     "one": "{n} inserimento ha perso un attributo compilato: il nuovo blocco non ha questa etichetta (U per annullare)",
     "many": "{n} inserimenti hanno perso attributi compilati: il nuovo blocco non ha questa etichetta (U per annullare)",

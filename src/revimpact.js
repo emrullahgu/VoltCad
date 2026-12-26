@@ -209,7 +209,8 @@ function sectionDir(a, b) {
 /**
  * Revizyon etkisi.
  * @param {{old: {doc?, project?}, new: {doc?, project?}, cost?: object, prices?: Map, compare?: object, meta?: object}} input
- *   old / new: {doc: CadDocument (model), project: {list, source} pano projesi}. cost: MALIYET durumu (project.ext.boqcost; fiyat ve
+ *   old / new: {doc: CadDocument (model), project: {list, source} pano projesi, extra?: o revizyonun elle eklenen metraj kalemleri
+ *   (verilmezse cost'unkiler)}. cost: MALIYET durumu (project.ext.boqcost; fiyat ve
  *   keşif kuralları). prices: hazır fiyat haritası (anahtar → {price, poz}); verilirse cost'un fiyatlarından önce gelir.
  *   compare: compareDocs seçenekleri (tolerans vb.).
  * @returns {object} etki yapısı (bkz. dosya başı)
@@ -360,10 +361,10 @@ export function revisionImpact(input = {}, opts = {}) {
   let boq = null;
   try {
     const cs = normalizeCost(input.cost ? JSON.parse(JSON.stringify(input.cost)) : null);
-    const qo = { nested: cs.nested, linear: cs.linear, linearRules: cs.linearRules, extra: cs.extra };
+    const qo = { nested: cs.nested, linear: cs.linear, linearRules: cs.linearRules };
     const bothDocs = !!(O.doc && N.doc); // çizim yalnız bir taraftaysa sembol / kanal metrajı da karşılaştırılamaz
-    const qO = costQuantities(listO, bothDocs ? O.doc : null, projO?.source || null, { ...qo, project: projO || {} });
-    const qN = costQuantities(listN, bothDocs ? N.doc : null, projN?.source || null, { ...qo, project: projN || {} });
+    const qO = costQuantities(listO, bothDocs ? O.doc : null, projO?.source || null, { ...qo, extra: O.extra || cs.extra, project: projO || {} });
+    const qN = costQuantities(listN, bothDocs ? N.doc : null, projN?.source || null, { ...qo, extra: N.extra || cs.extra, project: projN || {} });
     let prices = input.prices instanceof Map ? new Map(input.prices) : new Map();
     if (input.cost) {
       // yalnız eski revizyonda olan kalemler (kablo tipi değişti, devre kalktı) de fiyatlanır; yoksa eski tutar eksik kalırdı

@@ -66,6 +66,9 @@ export function normalizeState(st) {
   return st;
 }
 
+/** Kayıtlı projenin (.vcad / sürüm) elle eklenen kalemleri; pano projesi hiç yoksa (DWG / DXF) null */
+export const extrasOfNative = (native) => (native?.panels ? normalizeState({ extra: structuredClone(native.panels.ext?.boqcost?.extra || []) }).extra : null);
+
 // ---------------------------------------------------------------- miktarlar
 
 /** Kalem anahtarı (eşleme kaydı bu anahtarla tutulur; METRAJ kalem adına bağlıdır). Çevrilemeyen ikinci birimde sonuna birim eklenir. */
@@ -238,6 +241,9 @@ export function resolvePrice(lists, ref) {
   return null;
 }
 
+/** Poz bulunamadı ya da eşlemedeki listede değil: aynı numara başka listede bambaşka bir malzeme olabilir */
+const otherList = (hit, ref) => !hit || !!(ref?.list && hit.list.id !== ref.list);
+
 /**
  * Eşlenmemiş kalemler için poz önerisi.
  * @param {object[]} rows costQuantities().rows
@@ -252,7 +258,7 @@ export function autoMatch(rows, lists, map = {}, { overwrite = false, threshold 
     const cur = out[r.key];
     if (cur?.skip) continue;
     // elle eşleme (auto değil) hiçbir koşulda değiştirilmez — poz bulunamasa da ('missing' uyarısı görünür kalır)
-    if (cur?.poz && (!cur.auto || (!overwrite && resolvePrice(lists, cur)))) continue;
+    if (cur?.poz && (!cur.auto || (!overwrite && !otherList(resolvePrice(lists, cur), cur)))) continue;
     let best = null;
     for (const l of lists) for (const it of l.items) {
       const s = matchScore(r, it);
@@ -326,6 +332,7 @@ export function computeCost(rows, st, q = null) {
     L.wastePct = pctOrNull(m.waste) ?? pctOrNull(it.waste) ?? pctOrNull(st.catWaste?.[r.cat]) ?? 0;
     L.laborPct = pctOrNull(it.labor) ?? 0;
     L.qtyGross = r.qty * (1 + L.wastePct / 100);
+    if (otherList(hit, m)) { L.otherList = true; const p = { poz: it.poz, list: hit.list.name }; L.warnings.push(t('"{poz}" pozu seçilen listede yok: "{list}" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin', p)); L.warningsOut.push(tOut('"{poz}" pozu seçilen listede yok: "{list}" listesindeki aynı numaralı pozun fiyatı kullanıldı, denetleyin', p)); }
     const uf = unitFactor(r.unit, L.priceUnit);
     L.factor = uf.factor;
     if (!uf.ok) { L.warnings.push(t('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); L.warningsOut.push(tOut('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabelOut(r.unit), u2: unitLabelOut(L.priceUnit) })); }

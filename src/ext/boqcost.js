@@ -256,9 +256,10 @@ function render(el) {
   function rowEl(L) {
     const open = UI.open.has(L.key);
     const amt = L.status === 'ok' || L.status === 'warn' ? money(L.amount, cur) : L.amountForeign != null ? money(L.amountForeign, L.currency) : '';
-    const flag = L.status === 'ok' ? '' : L.status === 'skip' ? '—' : L.status === 'unmapped' ? '○' : '⚠';
+    const bad = L.status === 'warn' || L.otherList; // toplama girer ama denetlenmeli
+    const flag = L.status === 'ok' && !bad ? '' : L.status === 'skip' ? '—' : L.status === 'unmapped' ? '○' : '⚠';
     const tr = h('tr', { title: [L.poz ? `${L.poz}: ${L.pozDesc}` : STATUS_TEXT[L.status] && t(STATUS_TEXT[L.status]), ...L.warnings].filter(Boolean).join('\n'), onclick: () => { if (open) UI.open.delete(L.key); else UI.open.add(L.key); drawTable(); } },
-      h('td', {}, h('span', { style: L.status === 'ok' ? '' : L.status === 'unmapped' || L.status === 'skip' ? 'opacity:max(.65, var(--dim-min))' : 'color:var(--danger)' }, `${flag ? flag + ' ' : ''}${itemShown(L, st)}`),
+      h('td', {}, h('span', { style: L.status === 'ok' && !bad ? '' : L.status === 'unmapped' || L.status === 'skip' ? 'opacity:max(.65, var(--dim-min))' : 'color:var(--danger)' }, `${flag ? flag + ' ' : ''}${itemShown(L, st)}`),
         L.poz ? h('div', { class: 'muted', style: 'font-size:11px' }, `${L.poz}${L.ref?.auto ? t(' (oto)') : ''}${L.wastePct ? t(' · fire %{wastePct}', { wastePct: qtyF(L.wastePct) }) : ''}`) : null),
       h('td', { class: 'n' }, `${qtyF(L.qty)} ${unitShown(L.unit)}`),
       h('td', { class: 'n' }, amt));
@@ -302,7 +303,7 @@ function render(el) {
         }
       }
     } else {
-      const list = view === 'todo' ? lines.filter((L) => L.status !== 'ok' && L.status !== 'skip') : lines;
+      const list = view === 'todo' ? lines.filter((L) => (L.status !== 'ok' || L.otherList) && L.status !== 'skip') : lines;
       const cats = [...new Set(list.map((L) => L.cat))];
       for (const k of cats) {
         const tot = cost.byCat.find((x) => x.cat === k);

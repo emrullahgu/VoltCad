@@ -71,7 +71,7 @@ export function periodIndex(st, id = st.cur) {
 /** Dönem kilitli mi (onaylanmış hak ediş düzenlenmez) */
 export const isLocked = (p) => !!p?.locked;
 
-const n3 = (v) => csvNum(v, 3), n2 = (v) => csvNum(v, 2);
+const n3 = (v) => csvNum(v, 6), n2 = (v) => csvNum(v, 2);
 
 /** Seçili dönemin hak ediş tablosu + icmali CSV (Excel Türkçe; ; ayraçlı, ondalık virgül) */
 export function progressCsv(st, res, idx) {

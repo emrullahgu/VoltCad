@@ -84,7 +84,8 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
 - **Sıralama**: sayılar sayısal, metin doğal sıra (`-F2` < `-F10`, Türkçe harf sırası). Boş değerler her iki yönde sondadır.
   Gruplamada grup alanı önce sıralanır.
 - **Gruplama**: grup başlığı satırı (`{value}`, `{count}`), isteğe bağlı yeni sayfa, PDF'te alt düzey yer imi, ara toplam.
-  Toplam satırının etiketi, ilk toplanan sütundan önceki en geniş metin sütununa yazılır.
+  Toplam satırının etiketi, ilk toplanan sütundan önceki en geniş metin sütununa yazılır. Toplanan sütunda değeri olmayan satır
+  varsa (ör. boyu girilmemiş kablo) sayısı etikette yazılır: `Toplam (3) — 1 satırda değer yok`.
 - **Sayfa**: tek satırlık kayıtlarda sayfa başına satır sayısı = ⌊(kâğıt yüksekliği − kenar boşlukları − üst bilgi (7 mm)
   − başlık − sütun başlığı (1,25·rowH) − alt bilgi (6 mm) − antet) / rowH⌋ (`rowsPerPage` > 0 ise üst sınır). Uzun metin hücre
   genişliğinde alt satıra kaydırılır, satır yüksekliği büyür; sayfadan uzun satır sonraki sayfada sürer. Sayfa sayısı veri sayısından önceden

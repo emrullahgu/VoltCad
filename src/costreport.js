@@ -39,6 +39,13 @@ function costTables(D, cost) {
     cost.byCat.map((c) => [srcOut(c.cat), m(c.amount), m(c.labor), m(c.waste)]), { pt: 7.5 });
   if (cost.byPanel.length > 1 || (cost.byPanel.length && cost.byPanel[0].panel !== UNASSIGNED)) D.table([{ t: tOut('Pano'), w: 60 }, { t: tOut('Tutar'), w: 40, align: 'right' }], cost.byPanel.map((p) => [panelOut(p.panel), m(p.amount)]), { pt: 7.5 });
 }
+/** Toplama giren ama denetlenmesi gereken kalemler: birimi uymayan (1:1 alınan) ya da fiyatı başka listeden gelen */
+function checkTable(D, cost) {
+  const rows = cost.lines.filter((L) => L.status === 'warn' || (priced(L) && L.otherList));
+  if (!rows.length) return;
+  D.heading(tOut('Denetlenecek kalemler ({n})', { n: rows.length }), 2);
+  D.table([{ t: tOut('Kalem'), w: 40 }, { t: tOut('Poz No'), w: 14 }, { t: tOut('Tutar'), w: 18, align: 'right' }, { t: tOut('Durum'), w: 48 }], rows.map((L) => [itemOut(L), L.poz, money(L.amount, cost.currency), statusOut(L)]), { pt: 7.5 });
+}
 const noteList = (cost) => [...(cost.notes || []), ...COST_NOTES.map((n) => tOut(n))];
 const notes = (D, cost) => { for (const n of noteList(cost)) D.para(n, 7.8, { color: '0.3 0.3 0.35', gap: 0.4 }); };
 
@@ -49,6 +56,7 @@ export function costSection(D, cost, st) {
   D.kv(metaRows(cost, st), 8.5, 40);
   costTables(D, cost);
   D.kv(summaryRows(cost), 9, 50);
+  checkTable(D, cost);
   notes(D, cost);
 }
 
@@ -70,6 +78,7 @@ export async function costDocument(cost, st, o = {}) {
     D.space(2);
     D.heading(tOut('Kalemler'), 2);
     costTables(D, cost);
+    checkTable(D, cost);
   } else D.para(tOut('Fiyat listesi pozlarıyla eşlenmiş metraj kalemi yok; maliyet hesaplanmadı.'), 9);
   const open = cost.lines.filter((L) => !priced(L));
   if (open.length) {

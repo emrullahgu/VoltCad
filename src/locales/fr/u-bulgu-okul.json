@@ -2,7 +2,6 @@
   "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "ATTENTION : {note}. Les quantités de câbles, d'appareillage et de tableaux sont les anciennes valeurs de la nomenclature.",
   "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "Les symboles de tableau du plan n'ont pas été comptés en plus : {n}. Ces tableaux figurent dans la ligne « Tableau de distribution ».",
   "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "Les luminaires de l'étude SAHNE ont changé ; la zone a été calculée avec l'ancienne puissance ({P} W) : exécutez SAHNEHESAP, puis cliquez sur \"{button}\" dans la fenêtre LENI",
-  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "L'estimation est en {yeni} mais les situations approuvées sont en {eski} : les montants seraient mélangés. Réglez la devise de MALIYET sur {eski} ou retirez l'approbation des périodes.",
   "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
     "one": "{n} insertion a perdu un attribut renseigné : le nouveau bloc n'a pas cette étiquette (U pour annuler)",
     "many": "{n} insertions ont perdu des attributs renseignés : le nouveau bloc n'a pas cette étiquette (U pour annuler)",

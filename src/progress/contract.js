@@ -119,14 +119,14 @@ export function freezeContract(cost, o = {}) {
     if (L.status !== 'ok' && L.status !== 'warn') {
       if (L.status !== 'skip') skipped.push({ key: L.key, item: L.item, why: L.status });
       // sözleşmeye girmeyen satırın dondurma anındaki net metrajı: sonraki metraj farkında "eklendi" sayılmasın
-      if (L.key) c.baseline.push({ key: str(L.key), cat: str(L.cat), item: str(L.item), unit: str(L.unit), qty: round(+L.qty || 0, 3) });
+      if (L.key) c.baseline.push({ key: str(L.key), cat: str(L.cat), item: str(L.item), unit: str(L.unit), qty: round(+L.qty || 0, 6) });
       continue;
     }
     const factor = L.factor > 0 ? L.factor : 1;
     const q = (c.includeWaste ? L.qtyGross : L.qty) * factor;
     c.items.push(normalizeItem({
       id: newId('K'), key: L.key, no: String(++i), poz: L.poz, desc: L.pozDesc || L.item, item: L.item, cat: L.cat,
-      unit: L.priceUnit || L.unit, qtyUnit: L.unit, factor, qty: round(q, 3), waste: c.includeWaste ? L.wastePct || 0 : 0, price: round((+L.unitPrice || 0) * (L.rate ?? 1), 4),
+      unit: L.priceUnit || L.unit, qtyUnit: L.unit, factor, qty: round(q, 6), waste: c.includeWaste ? L.wastePct || 0 : 0, price: round((+L.unitPrice || 0) * (L.rate ?? 1), 4),
       src: 'boq', note: L.rate != null && L.rate !== 1 ? `${L.currency} × ${L.rate}` : '',
     }, i - 1));
   }
@@ -152,25 +152,27 @@ function convertMeasures(periods, id, k, unit) {
  * @param {object} oldC eski sözleşme
  * @param {object} newC freezeContract().contract
  * @param {Set<string>} measured ölçüm kaydı olan kalem kimlikleri
- * @param {object[]} periods dönemler: poz birimi değişen kalemin (m → 100 m) ölçümleri yeni birime YERİNDE çevrilir
+ * @param {object[]|null} periods dönemler: poz birimi değişen kalemin (m → 100 m) ölçümleri yeni birime YERİNDE çevrilir. Verilmezse
+ *   ölçümler çevrilemez: birimi değişen ölçülmüş kalem kimliğini yeni kaleme vermez (300 m, 300 km sayılmasın)
  */
-export function mergeContract(oldC, newC, measured = new Set(), periods = []) {
+export function mergeContract(oldC, newC, measured = new Set(), periods = null) {
   const out = normalizeContract({ ...newC, items: [] });
   const used = new Set(), prevOf = new Map(), olds = oldC?.items || [];
   // ölçümün anlamı poz birimindedir: birimi değişen kalem ancak ölçümü çevrilebiliyorsa eski kimliği alır
   const link = (n, o) => {
     const u = unitFactor(o.unit, n.unit);
-    if (!u.ok) return;
+    if (!u.ok || (u.factor !== 1 && !periods && measured.has(o.id))) return;
     prevOf.set(n, o); used.add(o.id);
-    if (u.factor !== 1) convertMeasures(periods, o.id, u.factor, n.unit);
+    if (u.factor !== 1) convertMeasures(periods || [], o.id, u.factor, n.unit);
   };
   // önce bütün anahtarlar, sonra poz: aynı pozlu başka bir kalem anahtarı duran kalemin ölçümlerini almasın.
   // Elle eklenen kalem yalnız anahtarıyla eşlenir (poz ortaksa ikisi de sözleşmede kalır).
   for (const it of newC.items || []) { const o = it.key && olds.find((x) => x.key === it.key && !used.has(x.id)); if (o) link(it, o); }
+  // Aynı pozlu birden çok eski kalemde önce ölçümü olan eşlenir.
   const keys = new Set((newC.items || []).map((x) => x.key));
-  for (const it of newC.items || []) {
+  for (const only of [true, false]) for (const it of newC.items || []) {
     if (prevOf.has(it) || !it.poz) continue;
-    const o = olds.find((x) => !used.has(x.id) && x.src !== 'manual' && !(x.key && keys.has(x.key)) && x.poz && pozKey(x.poz) === pozKey(it.poz));
+    const o = olds.find((x) => !used.has(x.id) && (!only || measured.has(x.id)) && x.src !== 'manual' && !(x.key && keys.has(x.key)) && x.poz && pozKey(x.poz) === pozKey(it.poz));
     if (o) link(it, o);
   }
   for (const it of newC.items || []) {
@@ -178,10 +180,13 @@ export function mergeContract(oldC, newC, measured = new Set(), periods = []) {
     if (o) n.id = o.id;
     out.items.push(n);
   }
-  for (const it of oldC?.items || []) {
+  for (const it of olds) {
     if (used.has(it.id)) continue;
     if (it.src === 'manual') out.items.push(normalizeItem(it));
-    else if (measured.has(it.id)) out.items.push(normalizeItem({ ...it, ...(keys.has(it.key) ? { key: '' } : {}), qty: 0, note: t('{note}yeni keşifte yok', { note: it.note ? it.note + '; ' : '' }) }));
+    else if (measured.has(it.id)) {
+      const gone = t('{note}yeni keşifte yok', { note: '' }); // art arda dondurmada not yinelenmez
+      out.items.push(normalizeItem({ ...it, ...(keys.has(it.key) ? { key: '' } : {}), qty: 0, note: it.note?.endsWith(gone) ? it.note : t('{note}yeni keşifte yok', { note: it.note ? it.note + '; ' : '' }) }));
+    }
   }
   out.items.forEach((it, i) => { it.no = String(i + 1); });
   return out;
@@ -197,3 +202,18 @@ export function manualItem({ poz = '', desc = '', unit = 'adet', qty = 0, price 
 
 /** Metraj miktarı (metraj biriminde) → poz birimine */
 export const toPozUnit = (it, q) => (+q || 0) * (it.factor > 0 ? it.factor : 1);
+
+const longUnit = (it) => it?.factor < 1 || unitFactor('m', it?.unit).factor < 1; // km / 100 m pozu: 3 ondalık metreyi yutar
+/** Dönem miktarının ondalığı (fire dahil sözleşme miktarı 43,8375 olabilir; tam miktar yazılabilsin) */
+export const QTY_DIGITS = 6;
+/** Sözleşme miktarı aşıldı mı; 3 ondalıkla yuvarlanıp yazılmış tam miktar (43,838 / 43,8375) aşım değildir */
+export const overQty = (it, cum) => it.qty > 0 && cum > it.qty * (1 + 1e-9) + (longUnit(it) ? 5e-7 : 5e-4);
+
+/**
+ * Yeniden dondurma para birimini değiştirip eski para birimindeki tutarları (onaylı dönem, elle fiyat farkı / kesinti,
+ * elle ya da ölçümü kaldığı için korunan kalem) yenileriyle karıştırır mı?
+ */
+export function currencyClash(oldC, newC, periods = [], measured = new Set()) {
+  if (!oldC?.items?.length || oldC.currency === newC.currency) return false;
+  return periods.some((p) => p.locked || p.esc?.amount != null || Object.keys(p.ded || {}).length > 0) || mergeContract(oldC, newC, measured, structuredClone(periods)).items.length > newC.items.length;
+}

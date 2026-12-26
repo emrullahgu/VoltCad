@@ -2,7 +2,6 @@
   "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "WARNUNG: {note}. Die Mengen für Kabel, Schaltgeräte und Verteiler sind die alten Werte aus dem Verteilerplan.",
   "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "Verteilersymbole im Grundriss wurden nicht zusätzlich gezählt: {n} Stück. Diese Verteiler stehen in der Zeile „Verteiler“.",
   "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "Die Leuchten der SAHNE-Studie haben sich geändert; die Zone wurde mit der alten Leuchtenleistung ({P} W) berechnet: SAHNEHESAP ausführen und im Fenster LENI auf \"{button}\" klicken",
-  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "Die Kostenschätzung ist in {yeni}, die genehmigten Abschlagsrechnungen sind in {eski}: Die Beträge würden vermischt. MALIYET-Währung auf {eski} setzen oder die Genehmigung der Zeiträume aufheben.",
   "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
     "one": "Bei {n} Einfügung ist ein ausgefülltes Attribut entfallen: Der neue Block hat keine solche Bezeichnung (U macht es rückgängig)",
     "other": "Bei {n} Einfügungen sind ausgefüllte Attribute entfallen: Der neue Block hat keine solche Bezeichnung (U macht es rückgängig)"

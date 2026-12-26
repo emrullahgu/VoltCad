@@ -14,6 +14,9 @@ import { srcOut, itemOut, pctOut } from '../i18nout.js';
 
 export const DIFF_STATUS = { added: N_('Eklendi'), removed: N_('Kalktı'), changed: N_('Değişti'), same: N_('Aynı') };
 
+/** Miktar ondalığı: km / 100 m birimli satırda 3 ondalık metreyi yutar */
+const dig = (u) => (unitFactor('m', u).factor < 1 ? 6 : 3);
+
 /** Sözleşmeden metraj birimi başına fiyat: anahtar → {price, poz, unit} */
 export function pricesFromContract(contract) {
   const m = new Map();
@@ -69,8 +72,8 @@ export function quantityDiff(oldRows, newRows, o = {}) {
   let tOld = 0, tNew = 0, nPriced = 0, nUnpriced = 0;
   const list = pairs(A, B);
   for (const { k, a, b } of list) {
-    const qOld = round(+a?.qty || 0, 3), qNew = round(+b?.qty || 0, 3);
-    const dQty = round(qNew - qOld, 3);
+    const n = dig((b || a).unit), qOld = round(+a?.qty || 0, n), qNew = round(+b?.qty || 0, n);
+    const dQty = round(qNew - qOld, n);
     const status = !a ? 'added' : !b ? 'removed' : Math.abs(dQty) > tol ? 'changed' : 'same';
     if (status === 'same' && !o.keepSame) continue;
     const pr = priceIn(prices, k, (b || a).unit);
@@ -105,12 +108,14 @@ export function quantityDiff(oldRows, newRows, o = {}) {
  * eklenir; aksi hâlde değişmeden duran bu satırlar "Eklendi" görünür ve sonradan fiyatlanırsa keşif artışını şişirirdi.
  */
 export function contractRows(contract) {
-  const rows = (contract?.items || []).filter((it) => it.src !== 'manual' && it.key).map((it) => ({
+  const base = new Set((contract?.baseline || []).map((b) => b?.key));
+  // yeniden dondurmada fiyatsız kaldığı için miktarı 0'lanan ölçülmüş kalem: metrajı tabandadır
+  const rows = (contract?.items || []).filter((it) => it.src !== 'manual' && it.key && !(it.qty === 0 && base.has(it.key))).map((it) => ({
     key: it.key, cat: it.cat, item: it.item || it.desc, unit: it.qtyUnit || it.unit,
-    qty: round((+it.qty || 0) / (it.factor > 0 ? it.factor : 1) / (1 + (+it.waste || 0) / 100), 3),
+    qty: round((+it.qty || 0) / (it.factor > 0 ? it.factor : 1) / (1 + (+it.waste || 0) / 100), dig(it.qtyUnit || it.unit)),
   }));
   const keys = new Set(rows.map((r) => r.key));
-  for (const b of contract?.baseline || []) if (b?.key && !keys.has(b.key)) { keys.add(b.key); rows.push({ key: b.key, cat: b.cat, item: b.item, unit: b.unit, qty: round(+b.qty || 0, 3) }); }
+  for (const b of contract?.baseline || []) if (b?.key && !keys.has(b.key)) { keys.add(b.key); rows.push({ key: b.key, cat: b.cat, item: b.item, unit: b.unit, qty: round(+b.qty || 0, dig(b.unit)) }); }
   return rows;
 }
 

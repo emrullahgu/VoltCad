@@ -9,7 +9,7 @@ import { toOut, dateOut, pctOut, itemOut } from '../i18nout.js';
 
 const fm = (v, max = 2) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: max });
 const f1 = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const fq = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 });
+const fq = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 6 }); // km pozunda metre görünsün
 
 /**
  * Seçili dönemin hak ediş bölümünü D (PdfDoc) üzerine yazar.
