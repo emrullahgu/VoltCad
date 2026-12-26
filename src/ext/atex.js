@@ -350,7 +350,7 @@ function listDialog() {
         ...LIST_FIELDS.filter((x) => x.key !== 'codes').map((x) => h('td', { class: x.key === 'result' ? cls(r) : '' }, String(r[x.key] ?? ''))),
         h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => goToRow(r) }, t('Git')))));
       body.replaceChildren(
-        h('div', {}, t('{length} bölge, {length2} ekipman; {v}{v2}', { length: a.zones.length, length2: a.rows.length, v: bad ? t('{bad} uygun değil / denetlenemedi', { bad }) : t('tümü uygun'), v2: a.zoneNotes.length ? t(' — {length} bölgede madde verisi eksik', { length: a.zoneNotes.length }) : '' })),
+        h('div', {}, t('{length} bölge, {length2} ekipman; {v}{v2}', { length: a.zones.length, length2: a.rows.length, v: bad ? t('{bad} uygun değil / denetlenemedi', { bad }) : a.rows.length ? t('tümü uygun') : t('denetlenecek ekipman yok'), v2: a.zoneNotes.length ? t(' — {length} bölgede madde verisi eksik', { length: a.zoneNotes.length }) : '' })),
         a.rows.length ? h('div', { style: 'max-height:55vh;overflow:auto;margin-top:6px' }, h('table', { class: 'count-table', 'data-ex': 'list' }, head, ...rows))
           : h('p', { class: 'note' }, t('Bölgelerin içinde ekipman (VoltCAD sembolü, katalog bağlantılı ya da Ex işaretli blok) yok.')),
         ...a.zoneNotes.map((z) => h('div', { style: 'color:var(--warn);font-size:12px' }, t('⚠ {v}{v2}: madde verisi eksik ({v3})', { v: ZONES[z.zone].label, v2: z.sid ? ` (${z.sid})` : '', v3: z.missing.join(', ') }))));

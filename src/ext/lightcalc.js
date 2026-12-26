@@ -710,4 +710,4 @@ registerReportSection((D, ctx) => {
 });
 
 // test / iç kullanım
-export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow, calcLumKind, liveResults, currentResults };
+export const _internal = { geomOf, vertsOf, patchDef, cleanResult, resultEntities, lumKind, loopsArea, computeAll, buildScene, rulesNow, calcLumKind, liveResults, currentResults, sceneFp };

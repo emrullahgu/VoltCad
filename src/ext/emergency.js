@@ -310,11 +310,14 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
   return res;
 }
 
-/** Rapora girecek sonuç: son denetim aynı kapsamla GÜNCEL çizimde yeniden çalıştırılır (silinen armatürle eski "uygun" yazılmaz) */
+/**
+ * Rapora girecek sonuç: denetim GÜNCEL çizimde ve BÜTÜN ölçütlerle yeniden çalıştırılır. Silinen armatürle eski "uygun" yazılmaz;
+ * yalnız bir ölçütü denetleyen son komut (KACISYOLU) yetersiz alanları rapordan düşürmez.
+ */
 export function currentLast(doc = modelDoc()) {
   const last = docState(doc).last;
   if (!last?.results) return null;
-  const now = analyze(doc, { only: last.only || null });
+  const now = analyze(doc);
   if (!now.results.length && last.results.length) docState(doc).last = last; // denetlenen nesneler silindi: bölüm rapordan sessizce düşmez
   return now;
 }

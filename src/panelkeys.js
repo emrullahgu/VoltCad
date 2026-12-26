@@ -86,6 +86,55 @@ function walk(o, id, fields, from, to, depth = 0) {
   }
 }
 
+/**
+ * Devre numarası değişti ya da devre silindi: numarayla tutulan hesap ayarları (harmonik spektrum, motor kalkış verisi, elle kayıp, …) yeni
+ * numaraya taşınır, silinen devreninki silinir. Yoksa ayar sahipsiz kalıp yük varsayılanla (doğrusal, daha az kayıplı) hesaplanır ya da
+ * numarayı sonradan alan başka devreye geçer. map: eski no → yeni no | null (silindi); karşılıklı değişim (1 ↔ 2) desteklenir.
+ */
+export function renumberCircuitData(project, panel, map) {
+  const M = new Map([...map].map(([a, b]) => [String(a), b == null ? null : String(b)]).filter(([a, b]) => a && a !== b));
+  if (!panel || !M.size) return;
+  const longer = (project?.list || []).map((p) => p.name).filter((n) => n !== panel && n.startsWith(panel + '/')); // "D1" ↔ "D1/2"
+  const to = (s, head) => { const no = s.slice(head.length); return s.startsWith(head) && M.has(no) ? (M.get(no) == null ? null : head + M.get(no)) : s; };
+  const id = (s) => {
+    const m = /^(?:[CB]|circuit):/.exec(s), h = m ? m[0] : '', r = s.slice(h.length);
+    if (longer.some((n) => r === n || r.startsWith(n + '/'))) return s;
+    return r.startsWith(panel + '/') ? to(s, `${h}${panel}/`) : s.startsWith(`c:${panel}:`) ? to(s, `c:${panel}:`) : s;
+  };
+  const local = (s) => { const m = /^([a-z]+:)(.+?)(#\d+)?$/.exec(s); if (!m || !M.has(m[2])) return s; const n = M.get(m[2]); return n == null ? null : m[1] + n + (m[3] || ''); };
+  const visit = (o, f, depth = 0) => {
+    if (!o || typeof o !== 'object' || ArrayBuffer.isView(o) || depth > 12) return;
+    if (Array.isArray(o)) {
+      if (typeof o[0] === 'number') return;
+      const next = o.map((x) => (typeof x === 'string' ? f(x) : (visit(x, f, depth + 1), x)));
+      if (o.some((x, i) => x !== next[i])) o.splice(0, o.length, ...next.filter((x, i) => x != null || o[i] == null)); // değişmeyen dizi aynı kalır
+      return;
+    }
+    const ent = Object.entries(o).map(([k, v]) => [f(k), typeof v === 'string' ? f(v) ?? '' : v, k, v]), moved = ent.some(([k, , k0]) => k !== k0);
+    if (moved) { const won = new Set(ent.filter(([k, , k0]) => k !== k0).map(([k]) => k)); for (const [, , k0] of ent) delete o[k0]; for (const [k, v, k0] of ent) if (k != null && !(k === k0 && won.has(k))) put(o, k, v); }
+    else for (const [k, v, , v0] of ent) if (v !== v0) o[k] = v;
+    for (const v of Object.values(o)) visit(v, f, depth + 1);
+  };
+  for (const x of Object.values(project?.ext || {})) visit(x, id);
+  for (const m of stores(project)) visit(own(m, panel), local);
+}
+
+/**
+ * Pano penceresi için devre numarası izleyicisi: numaralar tekil ve dolu olduğu anda (yazarken "1" → "12" ara değerlerinde değil) ayarları taşır.
+ * @returns {() => void} her düzenlemeden sonra çağrılır
+ */
+export function circuitTracker(project, pn) {
+  const known = new Map((pn.circuits || []).map((c) => [c, String(c.no ?? '')]));
+  return () => {
+    const now = (pn.circuits || []).map((c) => String(c.no ?? ''));
+    if (now.some((n) => !n.trim()) || new Set(now).size !== now.length) return;
+    const map = new Map();
+    for (const [c, no] of known) if (!pn.circuits.includes(c)) { map.set(no, null); known.delete(c); }
+    for (const c of pn.circuits) { const no = String(c.no); if (known.has(c) && known.get(c) !== no) map.set(known.get(c), no); known.set(c, no); }
+    renumberCircuitData(project(), pn.name, map);
+  };
+}
+
 /** Ağ modelindeki (doc.net) bara ve şalter başvuruları; değişmediyse aynı nesne döner */
 export function renameNet(net, from, to, names = []) {
   if (!net) return net;

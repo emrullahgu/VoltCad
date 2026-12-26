@@ -74,7 +74,7 @@ const TEXT_RULES = [
   [/^Pano ısıl hesabı/, 'THERM.TEMP', 'error', t('IEC TR 60890 (pano iç hava sıcaklığı ≤ izin verilen sınır)')],
   [/^Ana bara/, 'THERM.BUS', 'error', t('DIN 43671 (bara akım taşıma kapasitesi)')],
   [/^Topraklama ağı \(ETTY\)/, 'EARTH.ETTY', 'error', t('Elektrik Tesislerinde Topraklamalar Yönetmeliği (izin verilen dokunma gerilimi UTp)')],
-  [/^Topraklama ağı .*girdiler/, 'EARTH.INPUT', 'unchecked', ''],
+  [/^Topraklama ağı .*(girdiler|kontrol edilemedi)/, 'EARTH.INPUT', 'unchecked', ''],
   [/^Topraklama ağı .*Em = /, 'EARTH.TOUCH', 'error', t('IEEE 80 (ağ gerilimi Em ≤ izin verilen dokunma gerilimi)')],
   [/^Topraklama ağı .*Es = /, 'EARTH.STEP', 'error', t('IEEE 80 (adım gerilimi Es ≤ izin verilen adım gerilimi)')],
   [/^Trafo aşırı yüklü/, 'LOSS.OVER', 'error', t('IEC 60076-7 (trafo yükleme kılavuzu)')],

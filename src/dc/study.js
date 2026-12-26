@@ -58,8 +58,8 @@ export function normalizeState(raw) {
   if (!IBF_BASIS[out.arc.basis]) out.arc.basis = 'Ik';
   out.batt = { ...d.batt, ...obj(r.batt) };
   if (!CHEM_KEYS.includes(out.batt.chem)) out.batt.chem = 'PbA-VRLA';
-  out.batt.periods = Array.isArray(r.batt?.periods) ? r.batt.periods.filter((x) => x && typeof x === 'object').map((x) => ({ label: String(x.label ?? ''), A: numOr(x.A, 0), M: numOr(x.M, 0) })) : d.batt.periods;
-  out.batt.random = r.batt && 'random' in r.batt ? (r.batt.random && typeof r.batt.random === 'object' ? { A: numOr(r.batt.random.A, 0), M: numOr(r.batt.random.M, 1) } : null) : d.batt.random;
+  out.batt.periods = Array.isArray(r.batt?.periods) ? r.batt.periods.filter((x) => x && typeof x === 'object').map((x) => ({ label: String(x.label ?? ''), A: x.A ?? null, M: x.M ?? null })) /* boş akım 0 A sayılmaz: sizeBattery periyodu adıyla ister */ : d.batt.periods;
+  out.batt.random = r.batt && 'random' in r.batt ? (r.batt.random && typeof r.batt.random === 'object' ? { A: r.batt.random.A ?? 0, M: 'M' in r.batt.random ? r.batt.random.M : 1 } : null) : d.batt.random;
   out.ups = { ...d.ups, ...obj(r.ups) };
   if (!CHEM_KEYS.includes(out.ups.chem)) out.ups.chem = 'PbA-VRLA';
   out.vent = { ...d.vent, ...obj(r.vent) };
@@ -158,7 +158,7 @@ export function resolveRectifier(s, lookup = () => null) {
 export function resolveSource(s, lookup) {
   if (s.kind === 'battery') return resolveBattery(s, lookup);
   if (s.kind === 'rectifier') return resolveRectifier(s, lookup);
-  return { kind: 'custom', name: s.name, ip_A: numOr(s.ip_A), Ik_A: numOr(s.Ik_A, 0), tp_s: numOr(s.tp_s), tau1_s: numOr(s.tau1_s), tau2_s: numOr(s.tau2_s) };
+  return { kind: 'custom', name: s.name, ip_A: numOr(s.ip_A), Ik_A: s.Ik_A === undefined ? 0 : numOr(s.Ik_A, NaN), tp_s: numOr(s.tp_s), tau1_s: numOr(s.tau1_s), tau2_s: numOr(s.tau2_s) };
 }
 
 // ---------------------------------------------------------------- çalışmalar
@@ -212,12 +212,13 @@ export function runBattery(st, { lookup = () => null } = {}) {
   const table = Array.isArray(B.table) && B.table.length >= 2 ? B.table : d.discharge?.length >= 2 ? d.discharge : null;
   const Cref = table === B.table ? numOr(B.Cref_Ah, 100) : numOr(d.C_Ah, numOr(B.Cref_Ah, 100));
   const sizes = Array.isArray(B.sizes) ? B.sizes : [];
-  const batt = sizeBattery({ chem, periods: B.periods, random: B.random && +B.random.A ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
+  const batt = sizeBattery({ chem, periods: B.periods, random: B.random && B.random.A !== '' && +B.random.A !== 0 ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
     T_C: B.T_C, Tt: B.Tt, DM: B.DM, AF: B.AF, sizes, Umax_V: B.Umax_V, Umin_V: B.Umin_V, n: B.n });
   batt.catalog = rec ? { id: rec.id, description: rec.description } : null;
   if (!batt.ok) for (const e of batt.errors) add('DC.BAT.INPUT', 'error', e);
   else {
     for (const w of batt.warnings) add('DC.BAT.NOTE', 'info', w);
+    if (numOr(B.T_C) == null && !(numOr(B.Tt) > 0)) add('DC.BAT.TEMP', 'warning', t('En düşük elektrolit sıcaklığı girilmedi: 25 °C alındı. Daha soğuk ortamda gereken kapasite daha büyüktür'));
     if (rec && d.C_Ah > 0 && batt.C > d.C_Ah + 1e-9) add('DC.BAT.SIZE', 'error', t('Seçili akü {C_Ah} Ah < gereken {C} Ah ({std})', { C_Ah: d.C_Ah, C: batt.C.toFixed(1), std: batt.std }), { C: batt.C, sel: d.C_Ah });
   }
   let ups = null;
@@ -226,13 +227,15 @@ export function runBattery(st, { lookup = () => null } = {}) {
     const urec = U.catalogId ? lookup(U.catalogId) : null;
     const ud = urec?.kind === 'BATTERY' ? urec.dc || {} : {};
     const uchem = ud.chem && CHEMS[ud.chem] ? ud.chem : U.chem;
-    const common = { P_W: U.P_W, eta: U.eta, chem: uchem, n: U.n, strings: U.strings, H_h: numOr(U.H_h, ud.Crt_h ?? null), k: U.k, AF: U.AF, Tt: U.Tt, Vend: ud.Vend_V ?? null };
+    const common = { P_W: U.P_W, eta: U.eta, chem: uchem, n: U.n, strings: U.strings, H_h: numOr(U.H_h, ud.Crt_h ?? null), k: U.k, AF: numOr(U.AF) == null && (U.AF == null || U.AF === '') ? CHEMS[uchem].AF : U.AF, Tt: U.Tt, Vend: ud.Vend_V ?? null };
     const useTab = U.useTable !== false && ud.power?.length >= 2;
     const aut = upsAutonomy({ ...common, C_Ah: numOr(U.C_Ah, ud.C_Ah ?? null), table: useTab ? ud.power : null });
     const req = upsRequired({ ...common, t_min: U.t_min });
     ups = { autonomy: aut, required: req, catalog: urec ? { id: urec.id, description: urec.description } : null };
     if (!aut.ok) add('DC.UPS.INPUT', 'warning', t('KGK yedekleme süresi hesaplanamadı: {errors}', { errors: aut.errors.join('; ') }));
     else if (numOr(U.t_min) > 0 && aut.t_min < U.t_min) add('DC.UPS.TIME', 'error', t('KGK yedekleme süresi {t_min} dk < istenen {t_min2} dk', { t_min: aut.t_min.toFixed(1), t_min2: U.t_min }), { t: aut.t_min });
+    if (U.AF == null || U.AF === '') add('DC.UPS.NOTE', 'info', t('KGK yaşlanma çarpanı AF girilmedi: tipik {v} alındı', { v: CHEMS[uchem].AF }));
+    for (const e of req.ok ? [] : req.errors.filter((x) => !(aut.errors || []).includes(x))) add('DC.UPS.INPUT', 'warning', t('KGK yedekleme süresi istenen süreyle karşılaştırılamadı: {errors}', { errors: e }));
     for (const w of [...(aut.warnings || []), ...(req.warnings || [])]) add('DC.UPS.NOTE', 'info', w);
   }
   let vent = null;

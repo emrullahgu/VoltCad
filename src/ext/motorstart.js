@@ -246,7 +246,7 @@ function resultNodes(R, { h, f, tbl, td, title }) {
   const head = [t('Durum'), t('Kalkan'), t('Motor ucu çökme %'), 'U %Un', t('Yaklaşık %'), t('En kötü bara %'), t('Diğer yük en büyük %'), t('Kaynak kVA'), t('Sonuç')];
   if (R.cases.length) { out.push(title(t('Her motor tek tek'))); out.push(tbl(head, R.cases.map((c) => caseRow(c, { h, f, td })))); }
   if (R.sequence) {
-    out.push(title(t('Sıralı kalkış{exceeded}', { exceeded: R.sequence.ok !== false ? '' : t(' — sınır aşıldı') })));
+    out.push(title(t('Sıralı kalkış{exceeded}', { exceeded: R.sequence.ok === true ? '' : R.sequence.ok === false ? t(' — sınır aşıldı') : t(' — kontrol edilemedi') })));
     out.push(tbl(head, R.sequence.steps.map((c) => caseRow(c, { h, f, td }))));
   }
   // en kötü durumun bara tablosu
