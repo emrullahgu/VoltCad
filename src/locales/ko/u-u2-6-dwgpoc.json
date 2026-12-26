@@ -6,7 +6,7 @@
   "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "핸들이 {h}인 객체를 안전하게 다시 인코딩할 수 없습니다(정의가 원시 비트를 정확히 재현하지 않음). 편집이 거부되었습니다",
   "Zincirde çözülemeyen varlık: {h}": "체인에 디코딩할 수 없는 엔티티가 있습니다: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "마지막 엔티티를 디코딩할 수 없어 추가하지 못했습니다",
-  "Katman tutamacı belirlenemedi": "레이어 핸들을 확인할 수 없습니다",
+  "Katman tutamacı belirlenemedi": "도면층 핸들을 확인할 수 없습니다",
   "Varlık çözülemedi: {h}": "엔티티를 디코딩할 수 없습니다: {h}",
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: 리액터, 확장 사전 또는 하위 엔티티가 있는 객체의 삭제는 이 버전에서 지원되지 않습니다",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "컨테이너 읽기/쓰기 가능, 헤더 필드는 R2000 분기를 따르며 편집은 테스트되지 않았습니다",

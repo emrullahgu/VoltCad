@@ -42,6 +42,6 @@
   "sonuç sayı değil": "결과가 숫자가 아닙니다",
   "Baş aşağı devre numarası okunur yapıldı": "거꾸로 된 회로 번호를 읽을 수 있게 수정",
   "Baş aşağı devre numaralarını okunur yap": "거꾸로 된 회로 번호를 읽을 수 있게 하기",
-  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "이전 버전에서는 회전된 기호의 회로 번호가 거꾸로 쓰일 수 있었습니다. 문자는 같은 위치에서 회전됩니다.",
+  "Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.": "이전 버전에서는 회전된 심벌의 회로 번호가 거꾸로 쓰일 수 있었습니다. 문자는 같은 위치에서 회전됩니다.",
   "sonlu olmayan koordinat": "유한하지 않은 좌표"
 }

@@ -1,3 +1,3 @@
 {
-  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın": "네트워크 모델의 다른 전원(발전기, UPS, 변압기)도 이 분전반에 급전하지만 그 전원이 급전하는 운전 모드가 없거나 계산할 수 없었습니다 — ISLETMEMODU로 운전 모드를, AGMODELI로 전원 데이터를 입력하거나 RCD를 사용하세요"
+  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor; o kaynağın beslediği işletme modu eksik ya da hesaplanamadı — modu ISLETMEMODU ile, kaynak verisini AGMODELI ile girin ya da KAK kullanın": "네트워크 모델의 다른 전원(발전기, UPS, 변압기)도 이 분전반에 급전하지만 그 전원이 급전하는 운전 모드가 없거나 계산할 수 없었습니다 — ISLETMEMODU로 운전 모드를, AGMODELI로 전원 데이터를 입력하거나 누전차단기를 사용하세요"
 }
