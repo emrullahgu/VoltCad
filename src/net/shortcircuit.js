@@ -167,8 +167,9 @@ function motorOf(M, load, Un) {
   const row = M.G?.nodes?.get(load.id)?.row || {};
   // η ve kst girilmemişse panel.js kabulleri (ETA_DEFAULT 0,85, KST_DEFAULT 7): sonuçta adıyla bildirilir (assumed)
   const ok1 = (v) => num(v) > 0 && num(v) <= 1;
-  const assumed = [!ok1(row.eta) && 'η = 0,85', !ok1(row.cos) && !ok1(load.cos) && 'cos φ = 0,85', !(num(row.kst) > 1) && 'kst = 7'].filter(Boolean);
-  const z = motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, kst: num(row.kst) ?? 7, Un });
+  const assumed = [!ok1(row.eta) && 'η = 0,85', !ok1(row.cos) && !ok1(load.cos) && 'cos φ = 0,85', !load.vfd && !(num(row.kst) > 1) && 'kst = 7'].filter(Boolean);
+  // sürücülü motor (IEC 60909-0, statik çeviriciden beslenen sürücüler): geri besleyebilen çevirici kabulüyle ILR/IrM = 3, RM/XM = 0,10
+  const z = motorZ({ P: load.P, eta: num(row.eta) ?? 0.85, cos: num(row.cos) ?? load.cos ?? 0.85, Un, ...(load.vfd ? { kst: 3, RX: 0.1 } : { kst: num(row.kst) ?? 7 }) });
   return z && { ...z, assumed };
 }
 
@@ -489,12 +490,13 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 /**
  * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
  * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
- * @returns {Map<string, {Ik3max, ipmax, Ik1min, unk: boolean}>|null}
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean}>|null}
  */
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
   const R = scAnalyze(buildNetModel({ project: { list, source }, net }), { settings: { ...normalizeSc(sc), motors: 'off' } });
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, unk: !!(b.infinite || b.noSource || b.mvOnly) }]));
+  const names = new Map(R.modes.map((m) => [m.id, m.name])); // Ik3max'ı belirleyen işletme modu
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly) }]));
 }
 
 // ---------------------------------------------------------------- CSV

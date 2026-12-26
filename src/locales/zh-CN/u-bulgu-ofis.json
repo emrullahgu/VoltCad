@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode}; KISADEVRE)": "（来自网络模型，运行方式：{mode}; KISADEVRE）",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "无法校验分断能力：为配电箱输入的 Ik3 小于短路计算结果，且 Icn 不满足计算值",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "发电机负荷从配电箱取得后已发生变化：{list}。结果按旧负荷计算，请用“从配电箱填充”更新。"
+}

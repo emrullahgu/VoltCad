@@ -355,6 +355,8 @@ export function solveLoadFlow(net, { maxIt = 60, tol = 1e-7, diversity = true } 
       if (!p) continue;
       const Dk = scale4(D.get(k), ks(k));
       Ibr.set(k, add4(Dk, F.get(k)));
+      // kuplajdan karşı baraya geçen akım o panonun devresi değildir: kendi ks'si uygulanmıştır, besleyen panonun ks'siyle ikinci kez küçültülmez
+      if (branches.get(p.branch).kind === 'coupling') { F.set(p.from, add4(F.get(p.from), Ibr.get(k))); continue; }
       D.set(p.from, add4(D.get(p.from), Dk)); F.set(p.from, add4(F.get(p.from), F.get(k)));
     }
     Iout = new Map();

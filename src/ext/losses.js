@@ -7,6 +7,7 @@ import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, trans
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
 import { classify } from '../demand.js';
+import { startMethodOf } from '../net/vfdload.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
@@ -76,26 +77,33 @@ export function computeAll(ctx = {}) {
     cur = { Sr: +source.Sr, P0, Pk, pei: P0 && Pk ? pei({ Sr: +source.Sr, P0, Pk }) : null, tier: P0 && Pk && tiers.rows.length ? tierCheck({ Sr: +source.Sr, P0, Pk }, tiers.rows) : null };
   }
   const gen = st.gen.loads.length ? sizeGenerator(st.gen) : null;
+  if (gen) gen.stale = genStaleLoads(st.gen.loads, list, res);
   return { list, res, st, net, sel, cmp, tiers, cur, gen, source, loadKVA, capIn };
 }
 
 /** Panolardan jeneratör yük listesi (adlar projeye kaydedilir ve rapora yazılır → çıktı dili): motor devreleri ayrı, diğerleri pano başına toplam (talep katsayısıyla) */
 export function genLoadsFromPanels(list, res = null) {
-  const out = [];
+  const out = [], from = (ref, kW) => ({ ref, refKW: kW }); // alındığı pano / devre ve o andaki güç (genStaleLoads)
   for (const pn of list) {
     let other = 0, cosW = 0, dem = 0;
     const dm = res?.get?.(pn.name)?.demand || null, fOf = new Map((dm?.classes || []).map((c) => [c.cls, c.f])); // talep profili: her devre kendi sınıfının katsayısıyla
     for (const c of pn.circuits || []) {
-      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || '', eta: +c.eta || '', motor: true, kst: +c.kst || '', start: 'DOL' });
+      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || '', eta: +c.eta || '', motor: true, kst: +c.kst || '', start: START_METHODS[startMethodOf(c)] ? startMethodOf(c) : 'DOL', ...from(`${pn.name}/${c.no}`, +c.P || 0) });
       else { const P = +c.P || 0; other += P; cosW += P * (+c.cos || 1); if (dm) dem += P * (fOf.get(classify(c, { panelClass: pn.demand?.cls })) ?? 1) * (dm.ks ?? 1); }
     }
     const ks = dm && other > 0 ? +(dem / other).toFixed(3) : +pn.ks > 0 ? +pn.ks : 1;
-    if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: +(dm ? dem : other * ks).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false });
+    if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: +(dm ? dem : other * ks).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false, ...from(pn.name, +(dm ? dem : other * ks).toFixed(3)) });
   }
   return out;
 }
 
 // ---------------- Görünüm ----------------
+/** "Panolardan doldur" ile alınmış, sonra panoda değişmiş ya da silinmiş yükler: [{name, from, to: kW | null}]. Listede elle değiştirilen güç sorun değildir. */
+export function genStaleLoads(loads, list, res = null) {
+  const now = new Map(genLoadsFromPanels(list, res).map((x) => [x.ref, x.kW]));
+  return (loads || []).filter((l) => l?.ref != null && Math.abs((now.get(l.ref) ?? 0) - l.refKW) > 1e-3).map((l) => ({ name: l.ref, from: l.refKW, to: now.get(l.ref) ?? null }));
+}
+const staleText = (list, T, loc) => { const f = (v) => (v == null ? '—' : (+v).toLocaleString(numLocale(loc), { maximumFractionDigits: 2 })); return T(N_('Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, "Panolardan doldur" ile yenileyin.'), { list: list.map((x) => `${x.name} (${f(x.from)} → ${f(x.to)} kW)`).join('; ') }); };
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
 const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
 const WARN = 'color:var(--warn)';
@@ -277,6 +285,7 @@ function resultNodes(A, { update, build }) {
     h('button', { class: 'btn small', type: 'button', onclick: () => { gs.loads.push({ name: t('Yük'), kW: 10, cos: 0.9, motor: false }); persist(); build(); } }, t('+ Yük')),
     h('button', { class: 'btn small', type: 'button', title: t('Motor devreleri ayrı, diğer devreler pano başına ks ile toplam'), onclick: () => { gs.loads = genLoadsFromPanels(A.list, A.res); persist(); build(); } }, t('Panolardan doldur'))));
   const G = A.gen;
+  if (G?.stale?.length) out.push(h('div', { style: WARN, 'data-loss': 'genstale' }, '⚠ ' + staleText(G.stale, t)));
   if (G && !G.ok) out.push(...G.errors.map((e) => h('div', { class: 'bad' }, e)));
   else if (G) {
     out.push(h('div', {}, t('Ssürekli = {Srun} kVA / {bmax} = {Scont} kVA', { Srun: fmt(G.Srun, 1), bmax: fmt(G.bmax, 2), Scont: fmt(G.Scont, 1) })));
@@ -361,6 +370,7 @@ export function reportSection(D, ctx = {}) {
       A.cmp.rows.map((r) => (r.ok ? [String(r.rank ?? (r.overload ? '!' : '')), r.name, f(r.Sr, 0), `${f(r.P0, 2)} / ${f(r.Pk, 2)}`, f(r.price, 0), f(r.TOC, 0), r.pei == null ? '' : f(r.pei * 100, 3)] : ['', r.name, '', '', '', r.error, ''])), { pt: 7.2 });
     D.para(tnOut('TOC = fiyat + A·P0 + B·Pk; PVF = {pvf} ({years} yıl, %{rate}); A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF.', +st.toc.years, { pvf: f(A.cmp.pvf, 3), years: f(st.toc.years, 0), rate: f(st.toc.rate, 1) }), 7.6, { color: '0.3 0.3 0.35' });
   }
+  if (A.gen?.stale.length) D.para(staleText(A.gen.stale, tOut, getOutLang()), 8);
   if (A.gen?.ok) D.para(tOut('Jeneratör: sürekli {Scont} kVA{step} → {size} (belirleyici: {governing}).', { Scont: f(A.gen.Scont, 1), step: A.gen.step ? tOut(', en büyük kalkış basamağı {Sstart} kVA (çökme ölçütü ≥ {Sdip} kVA)', { Sstart: f(A.gen.step.Sstart, 1), Sdip: f(A.gen.Sdip, 1) }) : '', size: A.gen.Sgen ? f(A.gen.Sgen, 0) + ' kVA' : tOut('uygun anma yok'), governing: A.gen.governing }), 8.5, { bold: true, color: A.gen.Sgen ? OK : BAD });
   for (const w of net.warnings) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
   D.para(tOut(NOTE, noteParams()), 7.4, { color: '0.3 0.3 0.35' });

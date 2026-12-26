@@ -23,6 +23,7 @@ import { tOut, tcOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow } from './csvout.js';
 import { srcOut, itemOut } from './i18nout.js';
 import { unitLabelOut } from './prices.js';
+import { cableShown } from './cabletext.js';
 
 export const REVIMPACT_FORMAT = 'voltcad-revimpact';
 export const REVIMPACT_VERSION = 1;
@@ -69,6 +70,7 @@ export const FIELD_CALCS = Object.freeze({
   catalogId: ['prot', 'loop', 'motor', 'sel', 'sc', 'boq', 'cost', 'report'], tcc: ['prot', 'loop', 'motor', 'sel', 'sc', 'report'],
   rcd: ['rcd', 'loop', 'singleline', 'boq', 'cost', 'report'], rcdIdn: ['rcd', 'loop', 'boq', 'cost', 'report'], rcdType: ['rcd', 'boq', 'cost', 'report'],
   phase: ['balance', 'vd', 'singleline', 'boq', 'cost', 'report'],
+  busway: ['vd', 'iz', 'sc', 'loop', 'boq', 'cost', 'singleline', 'report'],
   desc: ['singleline'], no: ['singleline'],
 });
 /** Pano alanı → etkilenen hesaplar (nokta yolu: feeder.S → 'feeder') */
@@ -109,7 +111,7 @@ const FIELD_LABELS = {
   P: N_('Güç (kW)'), cos: 'cos φ', kind: N_('Tür'), eta: N_('Verim'), kst: 'Ist/In', L: N_('Boy (m)'), cable: N_('Kablo'), S: N_('Kesit (mm²)'),
   mat: N_('İletken'), n: N_('Paralel kablo'), Spe: N_('PE kesiti (mm²)'), method: N_('Döşeme yöntemi'), Iz: 'Iz (A)', In: N_('Sigorta In (A)'), curve: N_('Eğri'), devKind: N_('Kompakt şalter (MCCB)'), Ii: 'Ii (A)',
   rcd: N_('KAK'), rcdIdn: N_('KAK IΔn (mA)'), rcdType: N_('KAK tipi'), phase: N_('Faz'), desc: N_('Açıklama'), no: N_('No'),
-  U: N_('Gerilim U (V)'), U1: N_('Faz gerilimi U₀ (V)'), ks: N_('Eşzamanlılık katsayısı'), feeder: N_('Besleme hattı'), Ze: 'Ze (Ω)', Ik3: 'Ik3 (kA)', Icn: 'Icn (kA)',
+  U: N_('Gerilim U (V)'), U1: N_('Faz gerilimi U₀ (V)'), ks: N_('Eşzamanlılık katsayısı'), feeder: N_('Besleme hattı'), busway: N_('Bara kanalı'), Ze: 'Ze (Ω)', Ik3: 'Ik3 (kA)', Icn: 'Icn (kA)',
   mainIn: N_('Ana şalter In (A)'), mainKind: N_('Ana şalter tipi'), mainRcd: N_('Giriş KAK (mA)'), parent: N_('Üst pano'), supply: N_('Besleme şekli'),
 };
 export const fieldLabelOut = (k) => (k === 'curve' ? tcOut('açma', 'Eğri') : FIELD_LABELS[k] ? tOut(FIELD_LABELS[k]) : String(k));
@@ -197,6 +199,10 @@ function makeRedo() {
   return { add, list, has: (id) => m.has(id) };
 }
 
+/** Hat adı: bara kanalında tip adı, kabloda kablo adı, o da yoksa kesit */
+const lineText = (c) => cableShown(c, tOut) || (c?.S != null ? `${c.S} mm²` : '');
+/** Bara kanalı kesitle karşılaştırılmaz (null): satırda kalan eski kablo kesiti yön göstermez */
+const lineS = (c) => (c?.busway ? null : c?.S);
 /** Kesit adını karşılaştırır: daha büyük / küçük / aynı kesit farklı tip */
 function sectionDir(a, b) {
   const sa = fin(a), sb = fin(b);
@@ -273,7 +279,7 @@ export function revisionImpact(input = {}, opts = {}) {
       redo.add(calcsForPanelField(p.key), tOut('{panel}: {field} {from} → {to}', { panel: name, field: fieldLabelOut(pathHead(p.key)), from: fmtVal(p.from), to: fmtVal(p.to) }), refs);
       if (pathHead(p.key) === 'feeder') {
         const a = p.from || {}, b = p.to || {};
-        if (String(a.cable ?? '') !== String(b.cable ?? '') || fin(a.S) !== fin(b.S)) cables.push({ panel: name, circuit: null, desc: tOut('Besleme hattı'), from: a.cable || (a.S != null ? `${a.S} mm²` : ''), to: b.cable || (b.S != null ? `${b.S} mm²` : ''), Sfrom: fin(a.S), Sto: fin(b.S), dir: sectionDir(a.S, b.S), feeder: true });
+        if (lineText(a) !== lineText(b) || String(a.cable ?? '') !== String(b.cable ?? '') || fin(a.S) !== fin(b.S)) cables.push({ panel: name, circuit: null, desc: tOut('Besleme hattı'), from: lineText(a), to: lineText(b), Sfrom: fin(lineS(a)), Sto: fin(lineS(b)), dir: sectionDir(lineS(a), lineS(b)), feeder: true });
       }
     }
     for (const r of d.rows.added) redo.add(rowAddCalcs(r), tOut('{panel}/{no}: devre eklendi ({desc}, {P} kW)', { panel: name, no: r.no ?? '?', desc: r.desc || '—', P: fmtNum(fin(r.P)) }), { panel: name, circuit: r.no });
@@ -286,10 +292,10 @@ export function revisionImpact(input = {}, opts = {}) {
       const rowN = cN.res?.get?.(name)?.rows?.find((x) => !x.virtual && String(x.no) === String(no));
       const cref = { panel: name, circuit: no };
       for (const c of chs) redo.add(calcsForCircuitField(c.field), tOut('{panel}/{no}: {field} {from} → {to}', { panel: name, no, field: fieldLabelOut(c.field), from: fmtVal(c.from), to: fmtVal(c.to) }), cref);
-      const cab = chs.find((c) => c.field === 'cable'), sec = chs.find((c) => c.field === 'S');
+      const cab = chs.find((c) => c.field === 'cable'), sec = chs.find((c) => c.field === 'S' || c.field === 'busway');
       if (cab || sec) {
         const cO2 = pO?.circuits?.find((x) => String(x.no) === String(no)), cN2 = pN?.circuits?.find((x) => String(x.no) === String(no));
-        cables.push({ panel: name, circuit: String(no), desc: cN2?.desc || cO2?.desc || '', from: cO2?.cable || (cO2?.S != null ? `${cO2.S} mm²` : ''), to: cN2?.cable || (cN2?.S != null ? `${cN2.S} mm²` : ''), Sfrom: fin(cO2?.S), Sto: fin(cN2?.S), dir: sectionDir(cO2?.S, cN2?.S), feeder: false });
+        cables.push({ panel: name, circuit: String(no), desc: cN2?.desc || cO2?.desc || '', from: lineText(cO2), to: lineText(cN2), Sfrom: fin(lineS(cO2)), Sto: fin(lineS(cN2)), dir: sectionDir(lineS(cO2), lineS(cN2)), feeder: false });
       }
       entry.circuits.push({ no: String(no), desc: rowN?.desc || rowO?.desc || '', fields: chs.map((c) => ({ field: c.field, from: c.from, to: c.to })), before: rowSummary(rowO), after: rowSummary(rowN) });
     }
@@ -327,7 +333,7 @@ export function revisionImpact(input = {}, opts = {}) {
   for (const pn of listN) {
     const res = cN.res?.get?.(String(pn.name));
     for (const row of res?.rows || []) {
-      if (row.virtual || !(row.Sneed > 0) || !(+row.S > 0) || row.Sneed <= +row.S + 1e-9) continue;
+      if (row.virtual || row.busway || !(row.Sneed > 0) || !(+row.S > 0) || row.Sneed <= +row.S + 1e-9) continue;
       const rowOld = cO.res?.get?.(String(pn.name))?.rows?.find((x) => !x.virtual && String(x.no) === String(row.no));
       const wasOk = !rowOld || !(rowOld.Sneed > +rowOld.S + 1e-9);
       if (!wasOk) continue; // eski revizyonda da yetersizdi: yeni sorun değil (bulgu listesinde görünür)

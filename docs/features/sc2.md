@@ -133,8 +133,8 @@ bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırak
 - TT ve IT sistemlerde faz-toprak akımı (toprak elektrot dirençleri, ilk / ikinci arıza) hesaplanmaz — bulgu verilir.
 - Sürekli kısa devre akımı Ik (Bölüm 11) ve jeneratör uyartım tavanı (λ) hesaplanmaz; jeneratörlü acil modda uzun süreli
   koruma için üretici Ik eğrisi ayrıca denetlenmelidir.
-- Motor katkısında ip için ayrı κM kullanılmaz; ağ yöntemiyle (B / C) birlikte hesaplanır. Statik dönüştürücülü sürücüler
-  (6.11) ve kondansatörler katkı vermez.
+- Motor katkısında ip için ayrı κM kullanılmaz; ağ yöntemiyle (B / C) birlikte hesaplanır. Frekans çeviricili motor (6.11), çevirici
+  geri besleyebilir kabulüyle ILR/IrM = 3 ve RM/XM = 0,10 ile katılır (güvenli taraf); kondansatörler katkı vermez.
 - Evirici katkısı genlik olarak toplanır (en kötü durum); faz açısı ve gerilim desteği (FRT) modellenmez.
 - Bara kanalı dalı hesaba girer ([busbar.md](busbar.md)); ayrık empedans (reaktör) dalı ağ modelinde yoktur.
 - Sonuçlar mühendis denetimi gerektirir; yazılım uygunluk beyanı değildir.

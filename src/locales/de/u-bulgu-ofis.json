@@ -1,0 +1,5 @@
+{
+  " (ağ modelinden, işletme modu: {mode}; KISADEVRE)": " (aus dem Netzmodell, Betriebszustand: {mode}; KISADEVRE)",
+  "Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor": "Ausschaltvermögen nicht prüfbar: Der am Verteiler eingegebene Ik3 ist kleiner als das Ergebnis der Kurzschlussberechnung; Icn reicht für den berechneten Wert nicht aus",
+  "Jeneratör yükleri panolardan alındıktan sonra değişti: {list}. Sonuç eski yüklerle hesaplandı, \"Panolardan doldur\" ile yenileyin.": "Die Generatorlasten haben sich nach der Übernahme aus den Verteilern geändert: {list}. Das Ergebnis beruht auf den alten Lasten; mit \"Aus Verteilern füllen\" aktualisieren."
+}
