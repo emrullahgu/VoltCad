@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "Continuidade = {v}",
   "Yumuşak": "Suave",
   "İki ayrı nesne seçin": "Selecione dois objetos diferentes",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Não é possível formar um canto entre uma polilinha fechada e outro objeto (se o modo Aparar for \"No trim\", somente o arco ou o chanfro é adicionado)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Não é possível formar um canto entre uma polilinha fechada e outro objeto (se o modo Aparar for \"NÃO APARAR\", somente o arco ou o chanfro é adicionado)",
   "Çizgiler aynı doğru üzerinde": "As linhas são colineares",
   "Pah yalnız doğru parçalar arasında yapılır": "Somente segmentos retos podem ser chanfrados",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Selecione uma linha, um arco, um círculo, uma elipse, uma spline ou uma polilinha",
