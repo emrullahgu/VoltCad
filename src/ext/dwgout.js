@@ -67,7 +67,7 @@ async function dwgOut() {
   const go = await openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('DWG olarak kaydet (deneysel, R2000)')), noticeBox(h),
       h('p', { class: 'muted' }, t('Çizim önce DXF 2004 olarak üretilir, ardından R2000 DWG\'ye çevrilip doğrulanır. Sonuç raporunu gördükten sonra kaydetmeye karar verebilirsiniz.')),
-      lostData.length ? h('p', { 'data-loss': 'proje' }, h('b', {}, projectLossText(lostData)), ' ', VCAD_ADVICE()) : null,
+      ...(lostData.length ? [h('p', { 'data-loss': 'proje' }, h('b', {}, projectLossText(lostData)), ' ', VCAD_ADVICE())] : []),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
         lostData.length ? h('button', { class: 'btn', type: 'button', onclick: () => { resolve('vcad'); close(); } }, t('{fmt} olarak kaydet', { fmt: '.vcad' })) : null,
