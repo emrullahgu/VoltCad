@@ -18,6 +18,7 @@
 // Sınırlar: docs/features/dxfpass.md.
 import { satFromSabHex } from './acis/sabsat.js'; // Ü2.10b
 import { contentHash } from './dxfident.js';
+import { blockRefName, dependentBlocks } from './blockref.js';
 import { newUid } from './uid.js';
 import { dropStaleAssoc } from './dxf/patchlinks.js';
 import { tableObjects } from './table/scan.js';
@@ -657,7 +658,7 @@ export function passEntities(doc) {
 export function applyPassthrough(db, doc, opts = {}) {
   const rep = { entities: 0, xdata: 0, xdict: 0, raw: 0, created: 0, sat: 0, noData: 0, apps: new Set(), types: {} };
   const pass = db?.pass && typeof db.pass === 'object' && db.pass.ents ? db.pass : null;
-  const touched = [];
+  const touched = [], sizes = new Map([...doc.blocks].map(([n, b]) => [n, (b?.entities || []).length]));
   const nat = pass?.nat || db?.nat || null; // Ü2.10b
   if (nat) doc._nat = { syms: nat.syms, ds: nat.ds || {}, ml: nat.ml, scales: nat.scales, canno: nat.canno, id: newUid(), ...(nat.sty && { sty: nat.sty }), ...(nat.lostObj && { lostObj: nat.lostObj }), ...(nat.lostEnt && { lostEnt: nat.lostEnt }) };
   else delete doc._nat;
@@ -783,6 +784,9 @@ export function applyPassthrough(db, doc, opts = {}) {
     for (const r of Object.values(p.objs || {})) { const t = up(r?.[0]?.[1]); if (pass?.classes?.[t]) (p.cls ||= {})[t] = pass.classes[t]; }
     touched.push(v);
   }
+  // eklemeler, blokları tamamlanmadan önce kurulmuştu: sonradan nesne alan bloğu (dolaylı) kullanan her nesne yeniden çizilir
+  const late = [...doc.blocks].filter(([n, b]) => (b?.entities || []).length !== sizes.get(n)).map(([n]) => n);
+  if (late.length) { const dep = dependentBlocks(doc.blocks, late); for (const it of doc.items.values()) if (dep.has(blockRefName(it.e))) doc._build(it); }
   restorePdfFrames(touched); // r6: DWG R2000'e çerçeve olarak yazılmış altlık geri kurulur (src/raster/pdfdwg.js)
   adoptPdfUnderlays(doc, touched); // r6: PDF altlıkları yerel nesne olur (src/raster/pdfunder.js)
   for (const e of touched) {

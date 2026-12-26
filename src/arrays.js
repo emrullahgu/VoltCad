@@ -7,6 +7,7 @@
 // "Dizi açısı" satır/sütun eksenlerini döndürür; öğeler kendi yönünü korur (VoltCAD kabulü; tüm diziyi döndürmek
 // için ROTATE). Bu yüzden blok içeriği −açı kadar ters döndürülerek saklanır: ilişkili ve ilişkisiz sonuç aynı geometriyi verir.
 import { isTiltedOcs } from './ocs.js';
+import { dependentBlocks, blockRefName } from './blockref.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { mul, translate, rotate, apply, splinePts, tess, newTessPass, primsBBox, I } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
@@ -298,24 +299,12 @@ export function isIdentity(m, tol = 1e-9) {
 export const applyM = (m, x, y) => apply(m, x, y);
 
 // ---------------------------------------------------------------- Belge işlemleri (geri alınabilir)
-/** names bloklarına (iç içe dahil) bağlı tüm blok adları */
-export function dependentBlocks(blocks, names) {
-  const dep = new Set(names);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const [bn, b] of blocks) {
-      if (dep.has(bn)) continue;
-      if ((b.entities || []).some((x) => (x.type === 'INSERT' || x.type === 'DIMENSION') && dep.has(x.name))) { dep.add(bn); grew = true; }
-    }
-  }
-  return dep;
-}
+export { dependentBlocks };
 
 /** Blok tanımı değişince ona (dolaylı) başvuran nesnelerin çizim ilkellerini yeniden üret */
 export function rebuildBlockRefs(doc, names) {
   const dep = dependentBlocks(doc.blocks, names);
-  for (const it of doc.items.values()) if ((it.e.type === 'INSERT' || it.e.type === 'DIMENSION') && dep.has(it.e.name)) doc._build(it);
+  for (const it of doc.items.values()) if (dep.has(blockRefName(it.e))) doc._build(it);
 }
 
 /** name bloğuna exceptId dışında başvuru var mı (belgeler + diğer bloklar + paftalar) */

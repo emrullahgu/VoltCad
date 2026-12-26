@@ -1,3 +1,4 @@
+import { blockRefName } from './blockref.js';
 import { uL, UNIT_NAMES } from './units.js';
 import { insXY } from './ocs.js';
 import { CadDocument, transformEntity } from './document.js';
@@ -1187,7 +1188,7 @@ app.xattach = async () => {
     const ren = (e) => {
       const x = structuredClone(e);
       x.layer = x.layer === '0' ? '0' : ln(x.layer);
-      if ((x.type === 'INSERT' || x.type === 'DIMENSION') && x.name) x.name = bn(x.name);
+      if (blockRefName(x)) x.name = bn(x.name);
       if (x.attribs) x.attribs = x.attribs.map(ren);
       return x;
     };

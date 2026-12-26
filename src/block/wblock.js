@@ -11,6 +11,7 @@
 // tutamaçları atılır (yeni çizimde yeniden verilir); kaynak çizim değişmez.
 import { UNIT_VARS } from '../units.js';
 import { translate } from '../geometry.js';
+import { blockRefName } from '../blockref.js';
 import { mlBlockRefs } from '../mleaderrefs.js';
 import { loadStyles } from '../mleader.js';
 import { load as loadDimStyles } from '../dimstyle.js';
@@ -50,7 +51,8 @@ function relink(ents, olds) {
 function topRefs(ents) {
   const names = new Set();
   for (const e of ents) {
-    if ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string') names.add(e.name);
+    const r = blockRefName(e);
+    if (r) names.add(r);
     for (const n of mlBlockRefs(e)) names.add(n);
   }
   return names;

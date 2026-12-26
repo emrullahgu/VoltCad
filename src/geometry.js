@@ -1,5 +1,6 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { BLOCK_REF_TYPES } from './blockref.js';
 import { clipNested } from './xclip.js'; // döngüsel içe aktarma: yalnız çağrı anında kullanılır
 import { mlinePaths } from './mline.js';
 import { dimDisplayBlock } from './dimblock.js'; // Ü2.10b
@@ -440,7 +441,7 @@ function tagVia(e, ctx, out, n0) {
 }
 const isByBlockLt = (e) => !!e.lineType && e.lineType.length === 7 && e.lineType.toUpperCase() === 'BYBLOCK';
 const isByBlockLw = (e) => e.lineweight === 30 || e.lineweight === -2;
-const OWN_BLOCK = new Set(['INSERT', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'ACAD_TABLE']);
+const OWN_BLOCK = BLOCK_REF_TYPES;
 
 export function tess(e, ctx, out) {
   if (e.isVisible === false) return;

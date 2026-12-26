@@ -22,6 +22,7 @@ import { transformEntity } from '../document.js';
 import { newItemId } from '../itemid.js';
 import { freshIdentity } from '../dxfident.js';
 import { attribsFor, unitFactor, unitUnconverted } from '../palettes.js';
+import { blockRefName } from '../blockref.js';
 import { dependentBlocks, rebuildBlockRefs } from '../arrays.js';
 import { explodeEntity } from '../modify.js';
 import { nameOk } from '../ops.js';
@@ -90,7 +91,7 @@ export function suggestName(doc, prefix = 'BLOK_') {
 export function blockUsage(doc) {
   const m = new Map();
   const get = (n) => { let r = m.get(n); if (!r) { r = { model: 0, layouts: 0, nested: 0 }; m.set(n, r); } return r; };
-  const refName = (e) => ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string' ? e.name : null);
+  const refName = blockRefName;
   for (const it of doc.items.values()) { const n = refName(it.e); if (n) get(n).model++; }
   for (const L of doc.layouts || []) {
     const ents = L._doc ? [...L._doc.items.values()].map((it) => it.e) : L.entities || [];
@@ -526,7 +527,8 @@ export const blockDeps = (blocks, names) => {
     if (out.has(n) || !blocks.has(n)) return;
     out.add(n);
     for (const e of blocks.get(n).entities || []) {
-      if ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string') visit(e.name);
+      const r = blockRefName(e);
+      if (r) visit(r);
       for (const n of mlBlockRefs(e)) visit(n);
     }
   };

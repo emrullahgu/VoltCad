@@ -3,6 +3,7 @@
 import {
   isXrefBlock, dependentsOf, renameRefs, renameLtypeStyles, renameHostRefs, bindTargetName, sanitizeName, referencesOf, pickLayerProps, xrefOfDependent,
 } from './xref.js';
+import { blockRefName } from './blockref.js';
 import { t } from './i18n.js';
 
 const up = (s) => String(s || '').toUpperCase();
@@ -106,7 +107,7 @@ export function xbindSymbols(doc, items) {
     if (!e) return;
     need('layers', e.layer); need('ltypes', e.lineType);
     need('styles', e.text && typeof e.text === 'object' ? e.text.styleName : /TEXT|ATT/.test(e.type) ? e.styleName : null);
-    if (e.type === 'INSERT' || e.type === 'DIMENSION') need('blocks', e.name);
+    if (blockRefName(e)) need('blocks', e.name);
     (e.attribs || []).forEach(visit);
   };
   for (const { kind, key } of items) need(kind, key);
