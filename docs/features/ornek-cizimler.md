@@ -19,6 +19,6 @@ Altı adımlı küçük bir karttır. Çizimi engellemez, odağı almaz; adım y
 ## Sınırlar
 
 - Projeler kurgusaldır. Eşzamanlılık, uzunluk ve cihaz değerleri örnek kabullerdir, gerçek projede kullanılmaz.
-- GES örneğinde korunan donanımın darbe dayanım gerilimi (Uw) girilmediği için aşırı gerilim koruma denetiminin bu satırı "denetlenemedi" kalır.
+- GES örneğinde korunan donanımın darbe dayanım gerilimi (Uw) girilmediği için aşırı gerilim koruma denetiminin bu satırı "kontrol edilemedi" kalır.
 - Örnekler yalnız kendi PDF çıktımızda gözle denetlendi; DXF hâlleri AutoCAD'de açılmadı.
 - Metinler açılıştaki çıktı diliyle üretilir; dil sonradan değişince çizimdeki yazılar değişmez.

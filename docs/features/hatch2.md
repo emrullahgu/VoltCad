@@ -90,9 +90,13 @@ Gradyan çerçevesi u = (cos θ, sin θ), v = (−sin θ, cos θ); sınırın u/
 
 ### İlişkili tarama
 Kayıt `e._hassoc` (kalıcı UID'lerle, `src/uid.js`):
+<!-- geliştirici -->
 - `{v:1, o:[uid…]}` — nesne sınırları (yol sırası = o sırası);
+<!-- /geliştirici -->
 - `s:[[x,y]…], n:[yol sayısı…], b:[uid…], g:HPGAPTOL, i:adalar` — iç nokta bölgeleri ve sınırı oluşturan nesneler;
+<!-- geliştirici -->
 - `{v:1, p:uid, w:genişlik, j:'C'|'L'|'R'}` — yol boyunca şerit.
+<!-- /geliştirici -->
 
 <!-- geliştirici -->`document.commit` kancası (`registerTxHook`):<!-- /geliştirici -->
 - **Sonra**: değişen/silinen nesneye bağlı taramalar sınır nesnelerinin şimdiki geometrisinden kurulur; değişiklik **aynı geri alma adımına** eklenir (taşı, uzat/STRETCH, tutamaç, döndür, ölçekle, PEDIT…). İç nokta bölgesinde aday noktalar: (tüm sınır aynı vektörle taşındıysa) kaydırılmış tohum → eski tohum → eski bölgenin iç noktası; bulunan sınır eski sınır nesnelerinden en az birine dayanmalıdır (başka odaya atlamaz).

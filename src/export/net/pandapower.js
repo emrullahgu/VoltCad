@@ -31,7 +31,7 @@ export function toPandapower(V) {
 """${pyDoc(tOut('VoltCAD ağ dışa aktarımı — pandapower betiği (vcnet sürüm {v}).', { v: V.version }))}
 
 ${tOut('Ad: {name}{mode}', { name: pyDoc(V.title || V.name), mode: V.mode ? tOut(' · İşletme modu: {mode}', { mode: pyDoc(V.mode) }) : '' })}
-${pyDoc(tOut('{buses} bara, {lines} dal, {loads} yük, {sources} kaynak. Birimler: kV, Ω, kW, kVAr.', { buses: V.buses.length, lines: V.lines.length, loads: V.loads.length, sources: V.sources.length }))}
+${pyDoc(tOut('{buses} bara, {lines} dal, {loads} yük, {sources} kaynak. Birimler: kV, Ω, kW, kvar.', { buses: V.buses.length, lines: V.lines.length, loads: V.loads.length, sources: V.sources.length }))}
 ${pyDoc(tOut('Kullanım:  python -I {file}.py [--3ph] [--json dosya.json]', { file: V.name }))}
 ${pyDoc(tOut('Gereksinim: pip install pandapower  (VoltCAD\'in bağımlılığı DEĞİLDİR; pandapower BSD-3 lisanslıdır)'))}
 ${pyDoc(tOut('Veriler proje kullanıcısınındır; VoltCAD örnekleri KURGUSALDIR.'))}

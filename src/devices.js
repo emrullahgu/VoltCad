@@ -224,8 +224,8 @@ export function buildDevices(fns) {
     else if (f.def.contact && !f.def.main) d.contacts.push(f);
   }
   for (const d of byKey.values()) {
-    // ana işlev: önce bobin, sonra butonlar, sonra öteki ana işlevler (sırayla ilki)
-    d.main = d.mains.find((f) => f.kind === 'coil') || d.mains.find((f) => f.kind === 'pbno' || f.kind === 'pbnc') || d.mains[0] || null;
+    // ana işlev: önce bobin, sonra butonlar, sonra kontak kapasitesi yazılı açtırma elemanı (RCBO: iki eleman), sonra öteki ana işlevler (sırayla ilki)
+    d.main = d.mains.find((f) => f.kind === 'coil') || d.mains.find((f) => f.kind === 'pbno' || f.kind === 'pbnc') || d.mains.find((f) => f.kind === 'trip' && getTag(f.e, CAP_TAG)?.trim()) || d.mains[0] || null;
     const capSrc = d.mains.map((f) => getTag(f.e, CAP_TAG)).find((x) => x && x.trim());
     d.capText = capSrc ? capSrc.trim() : '';
     d.capacity = parseCapacity(capSrc);

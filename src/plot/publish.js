@@ -137,7 +137,7 @@ export function pageSpec(sheet, doc, o = {}) {
   const L = (doc.layouts || []).find((x) => String(x.name) === String(sheet.layout));
   if (!L) return null;
   const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, named: s.named, viewRect: o.viewRect, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
-  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.note ? { note: P.note, view: P.setup.view } : {}), ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
+  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.note ? { note: P.note, view: P.setup?.view } : {}), ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
 }
 
 // ---------------------------------------------------------------- kayıtlı liste ↔ çizim

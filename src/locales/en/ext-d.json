@@ -1034,7 +1034,7 @@
   "FV devreye alma formları — {v}{v2}": "PV commissioning forms — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "PV commissioning forms ({v}) PDF created",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "PV commissioning forms ({v}) XLSX created",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "No PV commissioning templates (forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "No PV commissioning templates",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "PV commissioning tests — IEC 62446-1 Category 1",
   "FV devreye alma testleri (IEC 62446-1)…": "PV commissioning tests (IEC 62446-1)…",
   "FV dizi {no}": "PV array {no}",

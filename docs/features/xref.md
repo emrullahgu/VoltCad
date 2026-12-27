@@ -92,7 +92,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 
 ## İşlemler ve kurallar
 
-### Veri modeli
+### Veriler
 - Dış referans, `_xref` alanı taşıyan ve bu alanda `status` (durum) bulunan bir bloktur (`isXrefBlock`).
 - Eski XATTACH sürümünün gömülü `XREF_<dosya>` blokları dış referans sayılmaz (`app.xattachLegacy`). Bunlar **sıradan blok** sayılır: içerikleri DXF'e yazılır (70 = 0), palette listelenmez, UNLOAD/DETACH/BIND uygulanmaz. Eski .vcad dosyaları bu yüzden olduğu gibi açılır ve dışa aktarılır.
 - Bağımlı katmanlar `AD|KATMAN`, bağımlı bloklar `AD|BLOK` biçiminde adlandırılır. Katman `0` ve `Defpoints` önek almaz (AutoCAD gibi).

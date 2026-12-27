@@ -107,7 +107,7 @@
   "VoltCAD SVG (vektörel dosya)": "VoltCAD SVG (ملف متجهي)",
   "Sistem yazdırma diyaloğu": "مربع حوار الطباعة في النظام",
   "Tarayıcı ile yazdır": "الطباعة بواسطة المتصفح",
-  "Yazdırma bu ortamda kullanılamıyor": "الطباعة غير متاحة في هذه البيئة",
+  "Buradan yazıcıya gönderilemiyor. Aygıt olarak PDF seçip dosyayı yazdırın.": "يتعذّر الإرسال إلى الطابعة من هنا. اختر PDF كجهاز ثم اطبع الملف.",
   "⚠ Bu pafta ekranda değil — tümü yazdırılır.": "⚠ هذا التخطيط ليس معروضًا على الشاشة — ستُطبع الامتدادات كاملة.",
   "YAZDIRMA PENCERESİ": "نافذة الطباعة",
   "PAFTA SINIRLARI": "حدود التخطيط",

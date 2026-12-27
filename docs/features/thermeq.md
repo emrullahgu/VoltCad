@@ -28,7 +28,7 @@ ve yağlı trafoların üst yağ / sıcak nokta sıcaklıklarını, göreli yaş
 Menü çubuğunda **Hesap → Bara, kablo ve trafo** altında "OG kablo akım taşıma kapasitesi (IEC 60287)…" ve "Trafo ısıl yaşlanma (IEC 60076-7)…", Hesap sekmesinde "OG kablo ampasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7)" türü
 vardır. "Elektrik hesap raporuna ekle" işaretlenirse rapora iki bölüm eklenir.
 
-## Saklama
+## Nerede saklanır
 
 Çalışmalar ve trafo girdileri `.vcad` dosyasında saklanır (`project.ext.thermeq`).
 Çizim nesnesi üretilmediği için DXF'e yazılmaz.

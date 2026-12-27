@@ -74,9 +74,11 @@ merkezinden 1 mm içeride, normal yama normalidir; armatüre `3 · √A` yakın�
 3. **Görünürlük.** <!-- geliştirici -->Engel ya da içbükey oda varsa iki yamanın alt noktaları arasındaki 4 ışının engellenmeyen kesri (engel
    prizmaları ve içbükey odada duvarlar üçgenlenir; kendi BVH'miz — en uzun eksende ortanca bölmeli AABB ağacı — ve
    Möller–Trumbore ışın–üçgen testi).<!-- /geliştirici -->
+<!-- geliştirici -->
 4. **Kapalılık ölçeklemesi.** Oda kapalı bir kabuk olduğundan her satır `Σ_j F_ij = 1` olacak biçimde ölçeklenir (seçenek
    `enclosure`); enerji korunumu yuvarlama düzeyinde sağlanır. Ölçeklemeden önceki satır toplamları kalite göstergesi olarak raporlanır (genel yöntemde tipik 0,97–1,03).
    Satırlar karşılıklılıkla birbirinden tamamlanır ve bellek sınırı içinde (8 milyon Float32) önbelleğe alınır.
+<!-- /geliştirici -->
 
 ### İlerlemeli iyileştirme (Cohen, Chen, Wallace, Greenberg 1988)
 
@@ -127,7 +129,7 @@ türleri `π·L` verir (testte doğrulanır). Örnekleme tohumludur (aynı nokta
 
 <!-- /geliştirici -->
 
-## Saklama
+## Nerede saklanır
 
 - `.vcad` `docExt.radiosity.list[]`: oda başına `{v, roomId, patchSize, N, G, groups, Edir, Eind, M, stats, opts, roomFp,
   sig, at, MF}`; diziler Float32 + deflate + base64 (`scenes.js encodeF32`). Yama geometrisi saklanmaz: yüklemede odadan

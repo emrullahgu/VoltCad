@@ -18,6 +18,21 @@ de Electron'da hiçbir şey yapmaz.<!-- /geliştirici -->
 
 ## Katmanlar
 
+Uygulama ilk açılışta yalnız gerekeni indirir; öteki parçalar ilk kullanımda iner ve sonra çevrimdışı da çalışır:
+
+| Parça | Ne zaman iner |
+|---|---|
+| Çekirdek ve seçili dil | İlk açılışta |
+| DWG okuyucu ve yazıcı | İlk DWG açma ya da kaydetmede, ya da "Çevrimdışı için indir" ile |
+| PDF okuyucu | İlk PDF içe aktarmada |
+| Öteki hesap parçaları | İlk kullanımda |
+| Başka dil | O dil seçilince |
+| B-rep modülü (OCCT) | Yalnız onayınızla; sürüm değişince silinmez |
+
+Yeni sürüme geçerken daha önce kullandığınız parçalar da indirilir: DWG ve seçili dil güncellemeden sonra çevrimdışı çalışır. Çekirdek
+parçalardan biri inmezse yeni sürüm kurulmaz ve eskisi çalışmaya devam eder.
+
+<!-- geliştirici -->
 | Katman | Ne zaman iner | İçerik |
 |---|---|---|
 | Çekirdek | SW kurulumunda (atomik `cache.addAll`) | Kabuk (`index.html`, manifest, ikonlar), giriş, statik/dinamik uygulama kodu, DXF ayrıştırıcı işçisi, 3B kod, PlaneGCS (açılışta yüklenir) |
@@ -28,8 +43,8 @@ de Electron'da hiçbir şey yapmaz.<!-- /geliştirici -->
 | OCCT | Kullanıcı onayıyla (occt-runtime) | `wasm/occt/**` ön-önbellekte **yoktur**; sürümden bağımsız kalıcı önbellekte durur, sürüm değişince silinmez |
 
 Sınıflama yerelleştirme parçalarını dosya adından değil modül yolundan (`src/locales/<dil>/*.json`) tanır; bu yüzden
-`ext-c-<karma>.js` gibi adlar kod parçasıyla karışmaz. <!-- geliştirici -->Dışarıda kalanlar: kaynak haritaları, `sw.js`, `pwa-plan.json`,
-Electron'a özel düz JSON kataloglar (`locales/`), `.md/.txt` belge ve kaynak metinleri.<!-- /geliştirici -->
+`ext-c-<karma>.js` gibi adlar kod parçasıyla karışmaz. Dışarıda kalanlar: kaynak haritaları, `sw.js`, `pwa-plan.json`,
+Electron'a özel düz JSON kataloglar (`locales/`), `.md/.txt` belge ve kaynak metinleri.
 
 Kullanılan gruplar `voltcad-pwa-meta` önbelleğinde işaretlenir. Yeni sürüm kurulurken çekirdek ve **daha önce kullanılan
 gruplar** indirilir; böylece güncellemeden sonra da DWG ve seçili dil çevrimdışı çalışır. İsteğe bağlı grup indirilemezse
@@ -39,14 +54,25 @@ tarayıcı önbelleğindeki eski `index.html` yeni sürümün önbelleğine girs
 etkinleşmede silinince çevrimdışı açılış bozulurdu. Karmalı `assets/ad-XXXXXXXX.uzantı` dosyaları içerikle ad değiştirdiğinden tarayıcı
 önbelleğinden alınır: ilk ziyarette sayfanın indirdiği dosyalar ikinci kez inmez.
 
-<!-- geliştirici -->İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
-grubunu önbelleğe ister (`PWA_CACHE`).<!-- /geliştirici --> Dil değişince aynı şey yapılır.
+İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
+grubunu önbelleğe ister (`PWA_CACHE`). Dil değişince aynı şey yapılır.
 
 Web görüntüleyicide `dwg` grubu DWG okuyucusudur. İlk açılışta yalnız çekirdek
 ve seçili dil gerekir. Çizim açılınca ilgili okuyucu grubu istenir. Güncelleme bildirimi açık çizimi yeniden seçmek gerektiğini belirtir.
+<!-- /geliştirici -->
 
 ## Güncelleme
 
+Yeni sürüm kendiliğinden devreye girmez: hazır olunca "Yeni sürüm hazır — yenile" şeridi çıkar.
+- "Yenile": kaydedilmemiş değişiklik varsa önce sorulur, sonra sayfa yenilenir. "Sonra" şeridi kapatır; bütün sekmeler kapanınca yeni sürüm
+  etkinleşir.
+- Sayfadan ayrılma sorusunda kalmayı seçerseniz sayfa yenilenmez; "Yeni sürüm etkinleşti; sayfa henüz yenilenmedi" şeridi ve "Yenile" düğmesi
+  gösterilir.
+- Web görüntüleyicide çizim açıksa ve "Yenile" başka sekmede verildiyse sayfa kendiliğinden yenilenmez. Görüntüleyicide yenilemeden sonra açık
+  çizimi yeniden seçmek gerekir.
+- GUNCELLEMEDENETLE / PWAUPDATE yeni sürümü elle denetler.
+
+<!-- geliştirici -->
 - Yeni sürüm kendiliğinden devreye girmez. Yeni sürüm "waiting" durumunda bekler.
 - Sayfa bunu fark edince "Yeni sürüm hazır — yenile" şeridini gösterir. "Yenile" → (kaydedilmemiş değişiklik varsa onay)
   → `SKIP_WAITING` iletisi → denetleyici değişince sayfa bir kez yenilenir. "Sonra" şeridi kapatır; sekmeler kapanınca yeni
@@ -59,24 +85,31 @@ ve seçili dil gerekir. Çizim açılınca ilgili okuyucu grubu istenir. Güncel
   sekmede dendiyse (`keepOpen`) sayfa yenilenmez, yalnız şerit gösterilir.
 - Kullanıcı tarayıcının "sayfadan ayrıl?" sorusunda kalmayı seçerse sayfa yenilenmez; birkaç saniye sonra "Yeni sürüm
   etkinleşti; sayfa henüz yenilenmedi" şeridi ve "Yenile" düğmesi gösterilir.
-- <!-- geliştirici -->Uzun açık sekmelerde saatte bir ve sekmeye dönüldüğünde `registration.update()` çağrılır (yalnız kendi kökenimizdeki `sw.js`).<!-- /geliştirici -->
+- Uzun açık sekmelerde saatte bir ve sekmeye dönüldüğünde `registration.update()` çağrılır (yalnız kendi kökenimizdeki `sw.js`).
   GUNCELLEMEDENETLE / PWAUPDATE komutu elle denetler.
 - Etkinleşmede yalnız eski sürüm önbellekleri silinir; OCCT ve meta önbellekleri kalır.
 
 Eski (bu birimden önceki) SW kendi `skipWaiting`'i ile çalışıyordu; ondan bu sürüme geçiş bir kez sekmeler kapatılıp açılınca
 tamamlanır, sonraki güncellemeler bildirimle gelir.
 
-**Kayıt güvencesi.** <!-- geliştirici -->`src/main.js` SW'yi `load` olayında kaydeder, ama `main.js` `boot.js`'ten dinamik içe aktarıldığı için `load`
+**Kayıt güvencesi.** `src/main.js` SW'yi `load` olayında kaydeder, ama `main.js` `boot.js`'ten dinamik içe aktarıldığı için `load`
 çoğu zaman önceden tetiklenmiş olur ve kayıt yapılmaz (vite preview + Playwright ile görüldü: hiç kayıt yoktu). `src/ext/pwa.js`
-aynı koşulla (yalnız web, https/localhost, geliştirme sunucusu değil) kaydı garanti eder; `main.js`'e dokunulmadı.<!-- /geliştirici -->
+aynı koşulla (yalnız web, https/localhost, geliştirme sunucusu değil) kaydı garanti eder; `main.js`'e dokunulmadı.
+<!-- /geliştirici -->
 
 ## Kurulum (yükleme)
 
+- Chrome, Edge ve Android: "Uygulamayı yükle…" menüsü, UYGULAMAYUKLE komutu ya da PWADURUM penceresindeki düğme.
+- iPhone / iPad: tarayıcı yükleme penceresi sunmaz; komut "Paylaş → Ana Ekrana Ekle" yönergesini gösterir.
+- Yüklü uygulama `.vcad`, `.dwg`, `.dxf` dosyalarını işletim sisteminden açar.
+
+<!-- geliştirici -->
 - Chromium: `beforeinstallprompt` saklanır; "Uygulamayı yükle…" menüsü / UYGULAMAYUKLE komutu ya da PWADURUM penceresindeki
   düğme yükleme penceresini açar.
 - iPhone/iPad: yükleme isteği yoktur; komut "Paylaş → Ana Ekrana Ekle" yönergesini gösterir (iPadOS masaüstü kimliği de tanınır).
 - Yüklü uygulama `.vcad`, `.dwg`, `.dxf` dosyalarını işletim sisteminden açar.
   `.vcad` MIME türü masaüstü paketindekiyle aynıdır: `application/x-voltcad`.
+<!-- /geliştirici -->
 
 ## PWADURUM penceresi
 

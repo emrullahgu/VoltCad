@@ -162,7 +162,7 @@ export const ROW_RULES = [
   {
     kind: 'rcd', code: 'PNL.RCD', severity: 'error', clause: 'IEC 60364-4-41 411.3.3',
     fix: t('Priz devresine ≤ 30 mA kaçak akım koruma (KAK) ekleyin'),
-    when: (x) => !x.row.virtual && x.kindOf(x.row) === 'priz' && !x.rcdOf(x.row) && !(String(x.pn.med) === '2' && x.row.sys === 'IT'), // tıbbi IT'de KAK istenmez (PNL.MED "denetlenemedi" yazar)
+    when: (x) => !x.row.virtual && x.kindOf(x.row) === 'priz' && !x.rcdOf(x.row) && !(String(x.pn.med) === '2' && x.row.sys === 'IT'), // tıbbi IT'de KAK istenmez (PNL.MED "kontrol edilemedi" yazar)
     text: () => t('Priz devresinde ≤ 30 mA KAK yok (IEC 60364-4-41 411.3.3 ek koruma)'),
   },
   {
@@ -194,7 +194,7 @@ export const ROW_RULES = [
     kind: 'motorUnk', code: 'PNL.MOTORUNK', severity: 'unchecked', unk: true, get clause() { return t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'); },
     fix: t('Ani açma sınırlarını üretici verisinden doğrulayın'),
     when: (x) => !!x.row.motor && x.row.motor.ok == null,
-    text: () => t('Motor kalkışı denetlenemedi: {list}', { list: loopMissText('DEV', t) }),
+    text: () => t('Motor kalkışı kontrol edilemedi: {list}', { list: loopMissText('DEV', t) }),
   },
   {
     kind: 'eta', code: 'PNL.ETA', severity: 'warning', warn: true, clause: '',
@@ -224,7 +224,7 @@ export const ROW_RULES = [
     kind: 'kg', code: 'PNL.IZIN', severity: 'unchecked', unk: true, clause: 'IEC 60364-5-52 523',
     fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
     when: (x) => x.row.izMiss?.length > 0,
-    text: (x) => t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — denetlenemedi', { list: izMissText(x.row.izMiss, t) }),
+    text: (x) => t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — kontrol edilemedi', { list: izMissText(x.row.izMiss, t) }),
   },
   {
     // programda 710 kuralı yok: öbür denetimler sağlansa da tıbbi mekân devresi "uygun" olamaz

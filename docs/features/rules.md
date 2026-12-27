@@ -74,7 +74,7 @@ Sistem değişkeni:
 
 **Şiddetler.** Sıra: error > dimfail > warning > info > unchecked.
 - `dimfail`: boyutlandırma yetersizliği. `dimension` paketi (BOYUTLANDIR) kullanır ([dimension.md](dimension.md)).
-- `unchecked`: denetlenemeyen durum, ör. Iz′ tablosu olmayan kablo.
+- `unchecked`: kontrol edilemeyen durum, ör. Iz′ tablosu olmayan kablo.
 - Eski adlar kabul edilir: `warn` → `warning`, `hata` → `error`, `new` → `open`.
 
 **Kimlik.** Bulgu kimliği şunlardan türetilir:
@@ -195,7 +195,7 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | `PNL.CURVETYP` | warning | K / Z eğrisi: ani açma sınırı üretici belgelerindeki en yüksek değer | IEC 60898-1 |
 | `PNL.RCD` / `PNL.RCD30` | error | priz devresinde KAK yok / IΔn > 30 mA | IEC 60364-4-41 411.3.3 |
 | `PNL.MOTOR` | error | ani açmama sınırı < 1,2·Ist | IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In); 125 A üstünde kompakt şalter: 0,8·Ii (IEC 60947-2) |
-| `PNL.MOTORUNK` | unchecked | motor kalkışı denetlenemedi: cihaz kaydında geçerli açma eğrisi yok | IEC 60898-1 ani açma bantları |
+| `PNL.MOTORUNK` | unchecked | motor kalkışı kontrol edilemedi: cihaz kaydında geçerli açma eğrisi yok | IEC 60898-1 ani açma bantları |
 | `PNL.ETA` | warning | motor verimi girilmedi (η kabul) | — |
 | `PNL.KG` | warning | gömülü döşemede kg girilmedi | IEC 60364-5-52 Tablo B.52.18 / B.52.19 |
 | `PNL.MAIN` | error | ana şalter In < talep akımı ya da en büyük tek devre akımı | IEC 60364-4-43 433.1 |
@@ -245,9 +245,17 @@ NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. <!-- geliştirici -->Bu 
 | `DRW.GUCNUM` | warning | GUC dolu ama okunamıyor (ör. "3x100", "bilinmiyor"). `300`, `1,2 kW`, `100W`, `1.200` okunur (`electrical.js` `parsePowerW`); okunamayan güç hesaba katılmaz. |
 | `DRW.LAYER` | info | PANO öznitelikli sembol `E-…` katmanında değil. |
 
-## Kalıcılık
+## Nerede saklanır
 
-- <!-- geliştirici -->**.vcad:** `registerNativeHook('rules')` → `docExt.rules = {v: 1, ignored, disabledPacks, disabledRules, userPacks}`.<!-- /geliştirici -->**.vcad:** yok sayılan bulgular, kapatılan paket ve kurallar ile kullanıcı paketleri çizimle saklanır. Boşsa yazılmaz.
+Yok sayılan bulgular, kapatılan paket ve kurallar ile kullanıcı paketleri çizimle `.vcad` dosyasında saklanır.
+- Bir nesneye bağlı "yok say" DXF 2004'e de yazılır; DXFUID = 0 iken yazılmaz, çünkü nesne yeniden açılışta tanınamaz. Nesne
+  başına en çok 250 karakterlik bulgu kimliği taşınır; fazlası yalnız `.vcad`'de kalır.
+- Nesneye bağlı olmayan yok saymalar pano projesiyle de taşınır.
+- Paket ve kural seçimleri DXF'e yazılmaz.
+- Paletin şiddet süzgeci ve RULELIVE bu cihazda saklanır.
+
+<!-- geliştirici -->
+- **.vcad:** `registerNativeHook('rules')` → `docExt.rules = {v: 1, ignored, disabledPacks, disabledRules, userPacks}`.**.vcad:** yok sayılan bulgular, kapatılan paket ve kurallar ile kullanıcı paketleri çizimle saklanır. Boşsa yazılmaz.
 - **Pano projesi:** nesneye bağlı olmayan (UID'siz) yok saymalar pano projesinin eklenti verisine de yazılır (`project.ext.rules.ignored`). Böylece tarayıcıda saklanan proje ve proje dosyası bu yok saymaları taşır. Değerlendirmede iki depo birleştirilir.
 - **DXF:** nesneye bağlı yok saymalar, nesnenin VOLTCAD XDATA'sına `_ruleIgn` alanı olarak yazılır (`registerXdataField`).
   - Değer: `;` ile ayrılmış bulgu kimlikleri, en çok 250 karakter.
@@ -255,6 +263,7 @@ NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. <!-- geliştirici -->Bu 
   - `DXFUID 0` iken yok sayma bilgisi yazılmaz: UID yazılmadığı için yeniden açılışta nesne yeni UID alır ve kayıtlı kimlik hiçbir bulguyla eşleşemez.
   - Paket ve kural seçimleri ile kullanıcı paketleri DXF'e yazılmaz; yalnız .vcad'de saklanır. Pano projesi de zaten DXF'te taşınmaz.
 - Paletin şiddet süzgeci ve `RULELIVE` tarayıcıda (`localStorage`) saklanır.
+<!-- /geliştirici -->
 
 ## Uzantı (geliştirici)
 

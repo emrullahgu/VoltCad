@@ -158,7 +158,8 @@ export function assignToTarget(rec, target, ed = H()?.editor) {
 /** -CIHAZSEC metni → en uygun 10 kayıt (komut satırı iletisi) */
 export async function devSelectText(txt) {
   await catalogReady();
-  const req = parseRequirementText(txt);
+  const unknown = [], req = parseRequirementText(txt, unknown);
+  if (unknown.length) msg(t('Anlaşılmayan sözcük dikkate alınmadı: {list}', { list: unknown.join(', ') }), true);
   const r = selectFor(req, { limit: 10 });
   if (!r.results.length) msg(t('Uygun kayıt yok ({req}){v}', { req: requirementText(req), v: r.rejected.length ? t(' — en sık eleyen: {rejected}', { rejected: failStats(r.rejected).slice(0, 3).map((x) => x.key).join(', ') }) : '' }), true);
   else msg(tn('{req} → {n} uygun kayıt: {v}', r.results.length, { req: requirementText(req), v: r.results.map((x, i) => `${i + 1}) ${resultText(x)}`).join(' · ') }));

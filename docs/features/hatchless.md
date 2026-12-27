@@ -144,8 +144,12 @@ için `normalizeLoops` halkaları iç içelik derinliğine göre yeniden yönlen
 <!-- geliştirici -->Bölgede taşıma/döndürme/ölçekleme/aynalama `_xf` matrisinde birikir (`document.js` mevcut davranışı); halkalar
 okunurken matris uygulanır, aynada bulge işareti ve halka yönü düzeltilir.<!-- /geliştirici -->
 
-## Saklama
+## Nerede saklanır
 
+Bölge `.vcad` dosyasında olduğu gibi saklanır; DXF R12'de sınır çizgileri olarak yazılır ve 3B görünümde sınır çizgileriyle görünür. Alan
+ölçümü ve alan ifadeleri (FIELD) delikler düşülmüş alanı ve toplam çevreyi verir.
+
+<!-- geliştirici -->
 | Biçim | Nasıl |
 |---|---|
 | `.vcad` | Yerel: `{type: 'REGION', loops: [[{x, y, bulge}]], _xf?}` olduğu gibi. |
@@ -155,6 +159,7 @@ okunurken matris uygulanır, aynada bulge işareti ve halka yönü düzeltilir.<
 
 `AREA`/`MEASUREGEOM` "Nesne" seçeneği ve alan (FIELD) ifadeleri bölgenin delikler düşülmüş alanını ve toplam
 çevresini verir (`src/measuregeom.js` → `regionAreaInfo`).
+<!-- /geliştirici -->
 
 ## Eklenti noktaları (ext-api, `// ---- d2/hatchless ----`)
 

@@ -82,7 +82,7 @@
   "Nesne rengini kullan": "По цвету объекта",
   "Özel renk": "Другой цвет",
   "Nesne çizgi tipini kullan": "По типу линий объекта",
-  "Boşlukla ayrılmış mm değerleri (en çok 26)": "Значения в mm через пробел (не более 26)",
+  "Boşlukla ayrılmış mm değerleri (en çok 26)": "Значения в мм через пробел (не более 26)",
   "Nesne kalınlığını kullan": "По весу линий объекта",
   "{n} stil seçili: yalnız değiştirdiğiniz alanlar hepsine yazılır.": {
     "one": "Выбран {n} стиль: записываются только изменённые поля.",

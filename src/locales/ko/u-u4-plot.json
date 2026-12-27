@@ -107,7 +107,7 @@
   "VoltCAD SVG (vektörel dosya)": "VoltCAD SVG(벡터 파일)",
   "Sistem yazdırma diyaloğu": "시스템 인쇄 대화상자",
   "Tarayıcı ile yazdır": "브라우저로 인쇄",
-  "Yazdırma bu ortamda kullanılamıyor": "이 환경에서는 인쇄할 수 없습니다",
+  "Buradan yazıcıya gönderilemiyor. Aygıt olarak PDF seçip dosyayı yazdırın.": "여기서는 인쇄할 수 없습니다. 장치로 PDF를 선택한 뒤 파일을 인쇄하세요.",
   "⚠ Bu pafta ekranda değil — tümü yazdırılır.": "⚠ 이 배치가 화면에 없음 — 범위가 플롯됩니다.",
   "YAZDIRMA PENCERESİ": "플롯 윈도우",
   "PAFTA SINIRLARI": "배치 한계",

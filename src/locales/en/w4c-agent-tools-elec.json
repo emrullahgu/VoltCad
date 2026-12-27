@@ -79,7 +79,7 @@
   "Eşzamanlılık katsayısı ks = {ks} (pano alanı)": "Diversity factor ks = {ks} (panel field)",
   "Verimi girilmemiş motorlarda η = 0,85 alındı": "η = 0.85 taken for motors without an efficiency",
   "Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli": "Iz is outside the tables in some rows (Al conductor / rubber insulation): enter it manually",
-  "{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)": "{name}: non-compliance in {n} circuits (see the issues field of the rows)",
+  "{name}: {n} devrede uygunsuzluk var": "{name}: non-compliance in {n} circuits",
   "Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)": "Suggestions were calculated on a copy of the project; the panel schedule was not changed (applied with the PANO command)",
   "Pano cetveli": "Panel schedule",
   "Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil": "Far-from-generator short circuit; motor contribution and inverter sources not included",

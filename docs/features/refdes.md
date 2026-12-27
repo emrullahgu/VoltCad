@@ -22,7 +22,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 
 Tüm değişiklikler (yapı verisi, sayfa kaydı, öznitelikler, ızgara çizimi) **tek geri alma adımıdır**. Birden çok alanı (model + paftalar) etkileyen numaralama ve yapı kodu yeniden adlandırmada her alanın değişikliği o alanın kendi geri alma yığınına ve işlem günlüğüne yazılır (`src/multicommit.js`); komutun verildiği alanda Ctrl+Z öteki alanlardaki bağlı adımları da geri alır — ancak yalnız o alanda adım hâlâ en üstteyse. Sonradan o alanda yapılmış bir düzenleme varsa (ör. TAŞI) ona dokunulmaz; o alanın etiketleri kendi sekmesinde ayrıca geri alınabilir. **Elektrik → Şema ve cihaz** menüsünde beş komutun karşılığı vardır.
 
-## Veri modeli
+## Veriler
 ```text
 doc.vcRefdes = {
   v: 1,
@@ -69,9 +69,14 @@ doc.vcRefdes = {
 - **Model alanındaki cihazlar:** dönmesiz görünüm penceresiyle kâğıda izdüşürülür: `p = c + (x − dc) · (h / vh)` (c pencere merkezi, dc görüntü merkezi, h pencere yüksekliği, vh görünüm yüksekliği<!-- geliştirici -->; `renderer.js` ile aynı bağıntı<!-- /geliştirici -->). Noktayı gösteren ilk paftanın sayfası ve hücresi kullanılır; hiçbir pencerede değilse ve model alanı için `SAYFA` kaydı varsa onun ızgarası (`rect` zorunlu) kullanılır.
 - Kenar etiketleri: dış çerçeve, şerit genişliği kadar içerde ikinci çerçeve (varsayılan kısa kenarın %2,5'i), sütun numaraları üstte ve altta, satır harfleri solda ve sağda; metin yüksekliği şeridin %60'ı.
 
-## Kalıcılık
+## Nerede saklanır
+
+Sayfa kayıtları, DT'ler, kilit ve sınıf `.vcad` ve DXF 2004 dosyasıyla taşınır.
+
 - **.vcad:** `docExt.refdes` (`registerNativeHook`); yüklemede `normalizeData` bozuk kayıtları ayıklar. Cihaz öznitelikleri, DT kilidi ve elle seçilen sınıf nesneyle birlikte saklanır. Verisi olmayan dosya açılınca önceki projenin yapısı taşınmaz.
-- **DXF 2004:** kök nesne sözlüğünde `VOLTCAD_REFDES` → XRECORD: `90` biçim sürümü (1), ardışık `300` grupları JSON parçaları (parça başına en çok 240 karakter). JSON **yalnız ASCII**'dir (ASCII dışı karakterler `\uXXXX`), böylece DXF kod sayfasından bağımsızdır. Öznitelikler ATTRIB olarak, kilit ve sınıf VOLTCAD XDATA alanları (`dtLock`, `dtClass`) olarak yazılır. <!-- geliştirici -->DWG/DXF açılışında `parser.worker.js` XRECORD'u okur, yükleme kancası veriyi belgeye koyar.<!-- /geliştirici -->
+<!-- geliştirici -->
+- **DXF 2004:** kök nesne sözlüğünde `VOLTCAD_REFDES` → XRECORD: `90` biçim sürümü (1), ardışık `300` grupları JSON parçaları (parça başına en çok 240 karakter). JSON **yalnız ASCII**'dir (ASCII dışı karakterler `\uXXXX`), böylece DXF kod sayfasından bağımsızdır. Öznitelikler ATTRIB olarak, kilit ve sınıf VOLTCAD XDATA alanları (`dtLock`, `dtClass`) olarak yazılır. DWG/DXF açılışında `parser.worker.js` XRECORD'u okur, yükleme kancası veriyi belgeye koyar.
+<!-- /geliştirici -->
 - Sayfa kayıtları pafta adıyla eşlenir. `LAYOUT` ile adı değiştirilen paftanın kaydı yeni ada taşınır, silinen paftanın kaydı da onunla gider. Pafta dosyadan başka adla gelirse kayıt "paftası olmayan sayfa kaydı" olarak listelenir ve YAPI'dan temizlenebilir.
 
 ## Varsayımlar

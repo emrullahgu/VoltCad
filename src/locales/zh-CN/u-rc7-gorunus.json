@@ -1,0 +1,5 @@
+{
+  "Güç (GUC) eski sembolden taşındı ({n} ekleme): yeni sembolün gücü farklıysa GUC değerini güncelleyin": "功率 (GUC) 沿用旧符号的值（{n} 个插入）：若新符号功率不同，请更新 GUC 值",
+  "Anlaşılmayan sözcük dikkate alınmadı: {list}": "已忽略无法识别的词: {list}",
+  "ESNET yalnız XY düzleminde çalışır: {z} birimlik Z farkı uygulanmadı": "STRETCH 仅在 XY 平面内工作: 未应用 {z} 个单位的 Z 差值"
+}

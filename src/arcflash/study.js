@@ -281,7 +281,7 @@ export function iacCheck(ent, cfg, lookup = () => null) {
     // yarım beyan: süre / ölçüt yazılmış ya da Ip geçersiz → "beyan yok" bilgisi yetmez
     const typed = [cfg.iac?.Ip_kA, cfg.iac?.t_s, cfg.iac?.criteria].some((v) => v != null && String(v).trim() !== '');
     if (typed) add('ARC.IAC.VERI', 'unchecked', (T) => T('IEC TR 61641: iç ark beyanının {v} değeri eksik ya da olanaksız ({from}) — kontrol edilemedi', { v: 'Ip [kA]', from: 'elle' }));
-    else add('ARC.IAC.NODATA', 'info', (T) => T('IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)'));
+    else add('ARC.IAC.NODATA', 'info', (T) => T('IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına IAC ekleyin)'));
     return { decl, findings };
   }
   // beyan eksik ya da olanaksızsa (Ip A, t_s ms olarak yazılmış) ilgili denetim yapılmış sayılmaz; sınırlar olabilirlik ölçütüdür

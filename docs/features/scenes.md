@@ -94,9 +94,14 @@ Standart dayanağı: IEC 62386-101 (sistem bileşenleri, bus güç kaynağı ve 
 
 Durum parmak izinden yeniden hesaplandığı için **geri al** çalışmayı yeniden güncel yapar. Yeni bayatlayan çalışmalar komut satırına bildirilir, sekmede `[BAYAT]` rozeti ve neden özeti görünür. "Bayatları yeniden hesapla" / SAHNEHESAP: silinen armatürler çıkarılır, alana yeni girenler eklenir, gruplar yeniden kurulur, sahne düzeyleri korunur (artık olmayan grupların düzeyi silinir, yeni gruplar sahnenin varsayılan düzeyini alır).
 
-## Kalıcılık
+## Nerede saklanır
 
+Çalışmalar, DALI hatları ve grup sonuçları `.vcad` dosyasında saklanır. Sonuçlar çok büyükse en büyük çalışmaların sonucu bırakılır;
+açılışta "sonuç önbelleği yok" yazar ve SAHNEHESAP ile yeniden hesaplanır.
+
+<!-- geliştirici -->
 - Çalışmalar ve DALI hatları: `.vcad` dosyasında saklanır (`registerNativeHook`). Grup sonuçları deflate + base64 Float32 olarak yazılır; toplam 4 milyon karakteri aşarsa en büyük çalışmalardan başlayarak sonuçlar bırakılır (yüklemede "sonuç önbelleği yok" → SAHNEHESAP).
+<!-- /geliştirici -->
 - Armatür grubu / DALI verisi nesneyle `.vcad`'de, DXF 2004'te VOLTCAD XDATA'sında (`_lgrp`, `registerXdataField`).
 - DXF / DWG açılınca önceki çizimin çalışmaları temizlenir (çalışma tanımları DXF'e yazılmaz; armatür grup verisi yazılır).
 

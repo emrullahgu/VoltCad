@@ -139,7 +139,9 @@ Ek ayrıntılar:
 - Kimlik ve dosya düzeni alanları atılır: `handle`, `uid`, `xdata`, `_pass`, sahiplik ve tepki tanıtıcıları, üst düzeyde `id`/`data`.
 - Anahtarlar sıralanır.
 - Sayılar 12 anlamlı haneye yuvarlanır; |x| < 1e-12 sıfır sayılır.
+<!-- geliştirici -->
 - Özet 2 × 32 bit FNV-1a, 16 onaltılık hanedir.
+<!-- /geliştirici -->
 - Aynı içerik aynı özeti verir. Bu bir güvenlik özeti değildir; çakışma olasılığı düşük ama sıfır değildir.
 
 ## Tam yeniden yazımda kalanlar ve kaybolanlar

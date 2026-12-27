@@ -8,10 +8,10 @@
   "yama sırasında hata": "error al aplicar el parche",
   "yazıcı çıktısı okunamadı": "no se ha podido leer la salida del generador",
   "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "No se ha podido usar el parche de origen DXF ({why}); el dibujo se ha reescrito desde cero — es posible que no se hayan conservado los datos no reconocidos del origen.",
-  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
-    "one": "Parche de origen DXF: no se ha podido escribir el cambio de {n} objeto; se ha conservado su estado original en el origen (ventanas de presentación: {vp}).",
-    "many": "Parche de origen DXF: no se han podido escribir los cambios de {n} objetos; se ha conservado su estado original en el origen (ventanas de presentación: {vp}).",
-    "other": "Parche de origen DXF: no se han podido escribir los cambios de {n} objetos; se ha conservado su estado original en el origen (ventanas de presentación: {vp})."
+  "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
+    "one": "No se ha podido escribir el cambio de {n} objeto; se ha conservado su estado original en el origen (ventanas de presentación: {vp}). Guarde también el dibujo como .vcad.",
+    "many": "No se han podido escribir los cambios de {n} objetos; se ha conservado su estado original en el origen (ventanas de presentación: {vp}). Guarde también el dibujo como .vcad.",
+    "other": "No se han podido escribir los cambios de {n} objetos; se ha conservado su estado original en el origen (ventanas de presentación: {vp}). Guarde también el dibujo como .vcad."
   },
   "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "one": "Parche de origen DXF: no se ha podido escribir el cambio de {n} definición (tipo de línea sin usar, estado de capas, estilo de cota, configuración de página).",

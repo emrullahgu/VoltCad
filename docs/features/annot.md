@@ -60,9 +60,16 @@ Bağlama önceliği (aynı uzaklıkta): end → mid → cen → qua → nod → 
 
 Aynı yerde hem merkez hem orta nokta varsa merkez seçilir: delik ölçüsü eksen çizgisi uzatılınca kaymaz. Polyline'ın yay parçaları da merkez ve yarıçapıyla bağlanır.
 
-### Kalıcılık
+### Nerede saklanır
+
+Ölçü ile nesne arasındaki bağ `.vcad` ve DXF'te saklanır. Doğrusal ve hizalı ölçü yeniden açılınca bağlı kalır; öteki ölçü türlerinde bağ
+DXF'ten okunur ama ölçü kendiliğinden güncellenmez. Çok uzun ölçü ayarı DXF'e sığmazsa ayar bırakılır, bağ korunur. AutoCAD bu ölçüleri bağsız
+görür.
+
+<!-- geliştirici -->
 - `.vcad`: `_dassoc` nesneyle saklanır.
 - DXF 2004: VOLTCAD XDATA'sında `_dassoc0…3` (JSON en çok 4 × 240 karakter). JSON yalnız ASCII'dir (ASCII dışı karakterler `\uXXXX`): DXF yazıcısı ASCII dışını `\U+XXXX`'e genişletir ve 255'i aşan XDATA dizgisini atar; ancak böylece ölçülen parça uzunluğu yazılan uzunluğa eşit olur. 4 parçaya sığmazsa ölçü özellikleri (`n`) bırakılır, ilişki korunur. MLEADER verisi de aynı kuralla yazılır: kısa kayıt tek `_ml` alanında düz JSON, uzun kayıt (ör. Türkçe uzun balon değerleri) `n|parça` biçiminde `_ml`, `_ml1…3` alanlarına bölünür. Doğrusal/hizalı ölçüde VoltCAD ölçü özellikleri de (`n`: tür, açı, yazı/ok boyu, hane, ayırıcı…) yazılır; geri okumada ölçü **yerel ölçüye** çevrilir (`*D` bloğu yerine kendi özelliklerinden çizilir) ve ilişki etkin olur. Diğer türlerde ilişki XDATA'dan okunur ama ölçü blok tabanlı kaldığı için etkin değildir (sınır, aşağıda). AutoCAD için ölçüler ilişkisizdir (ACAD_DIMASSOC nesnesi yazılmaz).
+<!-- /geliştirici -->
 
 ## MLEADER: model
 <!-- geliştirici -->Veri modeli libredwg-web MULTILEADER nesnesiyle aynıdır (dosyadan okunan MLEADER'ı da `geometry.js` çizer): `leaderSections[{leaderLines[{vertices}], lastLeaderLinePoint, doglegVector, doglegLength}]`, `textContent`, `textAnchor`, `textHeight`, `arrowheadSize`, `doglegEnabled/doglegLength`, `landingGap`, `textDirection`, `contentType` (2 yazı, 1 blok).<!-- /geliştirici --> VoltCAD'in kendi MLEADER'ı ek olarak `e._ml = {v, style, kind:'mtext'|'block', block?, attrs?, bs?, ins?}` taşır (`ins`: blok içeriğinin türetilmiş eklemesi, öznitelikleriyle).

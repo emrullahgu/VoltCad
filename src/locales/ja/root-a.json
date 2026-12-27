@@ -51,7 +51,7 @@
   "(tahmin, doğrulanmalı)": "（推定値、要確認）",
   "Ex verisi yok": "防爆データなし",
   "UYGUN DEĞİL": "不適合",
-  "Kısmen denetlendi": "一部チェック済み",
+  "Kontrol edilemedi: madde verisi eksik": "確認不可: 物質データが不足しています",
   "Uygun (uyarılı)": "適合（警告あり）",
   "Uygun": "適合",
   "Bölge 0": "ゾーン 0",
@@ -145,7 +145,7 @@
   "grup": "グループ",
   "tutuşma sıcaklığı": "発火温度",
   "tutuşma sıcaklığı (bulut / tabaka)": "発火温度（雲状／堆積）",
-  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi": "{zone}: 防爆表示／カタログの防爆データがありません — 適合性をチェックできませんでした",
+  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk kontrol edilemedi": "{zone}: 防爆表示／カタログの防爆データがありません — 適合性をチェックできませんでした",
   "{zone} (toz) için {req} gerekli; ekipmanda toz (D) EPL'si yok": "{zone}（粉じん）には {req} が必要ですが、機器に粉じん（D）EPL がありません",
   "{zone} (gaz) için {req} gerekli; ekipmanda gaz (G) EPL'si yok": "{zone}（ガス）には {req} が必要ですが、機器にガス（G）EPL がありません",
   "(yalnız {epl})": "（{epl} のみ）",
@@ -444,7 +444,7 @@
   "{n} devrede Ib > RDF·Inc: {list}": {
     "other": "{n}回路で Ib > RDF·Inc: {list}"
   },
-  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA denetlenemedi": "短絡耐量（Icw または Icc）が入力されていません — Ik3 {ik} kA をチェックできませんでした",
+  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA kontrol edilemedi": "短絡耐量（Icw または Icc）が入力されていません — Ik3 {ik} kA をチェックできませんでした",
   "Geçersiz iç ayırma biçimi \"{form}\" (1, 2a, 2b, 3a, 3b, 4a, 4b)": "内部隔離の形態「{form}」が無効です（1、2a、2b、3a、3b、4a、4b）",
   "İç ayırma biçimi kaydedilmemiş": "内部隔離の形態が記録されていません",
   "IP koruma derecesi kaydedilmemiş": "IP 保護等級が記録されていません",

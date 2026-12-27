@@ -616,7 +616,7 @@ export function electricalFindings(loads, { lib = new Map(), mcbOf = () => null,
     const refs = { uids: c.uids || [], panel: c.pano || null, circuit: c.devre || null };
     if (!c.key) {
       if (c.n) out.push({ code: 'AYD.DEVRESIZ', severity: 'info', key: 'devresiz', refs: { uids: c.uids || [] },
-        message: t('{n} armatür hiçbir devreye bağlı değil — bağlı yük ve ani akım denetlenemedi', { n: c.n }), fix: t('AUTODEVRE ya da PANO / DEVRE öznitelikleriyle devre atayın') });
+        message: t('{n} armatür hiçbir devreye bağlı değil — bağlı yük ve ani akım kontrol edilemedi', { n: c.n }), fix: t('AUTODEVRE ya da PANO / DEVRE öznitelikleriyle devre atayın') });
       continue;
     }
     const nm = `${c.pano}/${c.devre}`;
@@ -665,7 +665,7 @@ export function electricalFindings(loads, { lib = new Map(), mcbOf = () => null,
       }
     } else if (r.status === 'unchecked') {
       out.push({ code: 'AYD.MCB', severity: 'unchecked', key: c.key, refs,
-        message: t('{nm}: {nTotal} LED sürücü — ani akım denetlenemedi ({text})', { nm, nTotal: r.nTotal, text: r.text }),
+        message: t('{nm}: {nTotal} LED sürücü — ani akım kontrol edilemedi ({text})', { nm, nTotal: r.nTotal, text: r.text }),
         fix: mcb ? t('Sürücünün Ipeak / darbe süresini ya da bu MCB için üretici tablosunu girin') : t('Pano cetvelinde devreyi tanımlayın (eğri B/C/D ve In)') });
     }
     if (r.partial) {

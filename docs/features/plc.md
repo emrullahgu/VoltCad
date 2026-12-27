@@ -29,7 +29,7 @@ Araştırma dayanağı: `docs/arastirma/2026-12-01-diger-araclar-entegrasyonu.md
 
 `PLCADRES` dışındaki komutlar **Elektrik → PLC** menüsünde de vardır; `PLCADRES` yalnız komutla açılır. Model değişiklikleri pencerelerde çalışma kopyası üzerinde yapılır; **Kaydet** tek geri alma adımı açar (journal `cmd`: komut adı). Elektrik hesap raporunun "Ek hesaplar" bölümüne istasyon başına kart tablosu ve kullanım özeti eklenir.
 
-## Veri modeli
+## Veriler
 Model belgesinde `doc.vcPlc` (yoksa model boştur):
 
 ```text
@@ -42,13 +42,18 @@ Model belgesinde `doc.vcPlc` (yoksa model boştur):
 ```
 
 - Kanal başına en çok bir nokta vardır. Boşalan nokta silinir (yalnız yönü Q olan DIO kanalı yön bilgisi için tutulur).
-- `start` boşsa kart otomatik yerleşir. `startQ` yalnız `start` doluyken DIO kartının çıkış alanında kullanılır.
-- `parent` dolu istasyon uzak G/Ç'dir: kök istasyonun adres alanını ve şablonunu paylaşır. Döngüler yüklemede kırılır.
+- başlangıç adresi boşsa kart otomatik yerleşir. `startQ` yalnız `start` doluyken DIO kartının çıkış alanında kullanılır.
+- üst istasyonu seçilmiş istasyon uzak G/Ç'dir: kök istasyonun adres alanını ve şablonunu paylaşır. Döngüler yüklemede kırılır.
 - Sınırlar: 64 istasyon, 2000 kart, 20000 nokta, kart başına 256 kanal, 20 kullanıcı şablonu. Yüklenen her veri doğrulanır; bilinmeyen kart türü DI olur, bilinmeyen sinyal / veri tipi boşaltılır, kartı olmayan nokta atılır, yinelenen UID yenilenir.
 
-### Kalıcılık
+### Nerede saklanır
+
+PLC modeli `.vcad` ve DXF 2004 dosyasıyla taşınır. Modelsiz bir DXF açılınca önceki çizimin modeli kalmaz.
+
 - <!-- geliştirici -->`.vcad`: yerel kanca `plc` (`o.docExt.plc`).<!-- /geliştirici -->
-- DXF 2004: OBJECTS bölümünde kök sözlüğe bağlı `VOLTCAD_PLC` XRECORD'u (90 sürüm, 300 ASCII JSON parçaları; ASCII dışı karakterler `\uXXXX`). <!-- geliştirici -->Okuma `src/parser.worker.js` → `db.plc` → yükleme kancası.<!-- /geliştirici --> Model yoksa kayıt yazılmaz; DXF açılınca önceki çizimin modeli silinir. Biçim, `VOLTCAD_REFDES` ile aynıdır.
+<!-- geliştirici -->
+- DXF 2004: OBJECTS bölümünde kök sözlüğe bağlı `VOLTCAD_PLC` XRECORD'u (90 sürüm, 300 ASCII JSON parçaları; ASCII dışı karakterler `\uXXXX`). Okuma `src/parser.worker.js` → `db.plc` → yükleme kancası. Model yoksa kayıt yazılmaz; DXF açılınca önceki çizimin modeli silinir. Biçim, `VOLTCAD_REFDES` ile aynıdır.
+<!-- /geliştirici -->
 
 ## Adres şablonları ve formüller
 Adres söz dizimi **IEC 61131-3:2013 madde 6.5.5** (doğrudan temsil edilen değişkenler): `%` + konum öneki (`I` giriş, `Q` çıkış, `M` bellek) + isteğe bağlı boyut öneki (`X` bit, `B` bayt, `W` sözcük, `D` çift sözcük, `L` uzun sözcük) + noktayla ayrılmış hiyerarşik alanlar. Hiyerarşik alanların anlamı standartta uygulamaya bırakılmıştır; şablonlar bu anlamı tanımlar. `parseAddress` söz dizimini ayrıştırır, `addressSpan` şablonun bit uzayına çevirir.

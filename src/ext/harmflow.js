@@ -235,7 +235,7 @@ export function render(el) {
     const o = st.loads[n.id] || {};
     return h('tr', {}, td(`${n.name}${n.desc ? ' ' + n.desc : ''}`, false), td(KINDS[n.loadKind] || n.loadKind || '—', false),
       h('td', {}, h('select', { onchange: (e) => { const v = e.target.value; if (!v) delete st.loads[n.id]; else st.loads[n.id] = { spec: v }; rerender(); } },
-        h('option', { value: '', selected: !o.spec }, t('(türden)')), ...specOpts.map(([v, l]) => h('option', { value: v, selected: o.spec === v }, l)), h('option', { value: 'ext', selected: o.spec === 'ext' }, t('HARMONIK profili (C: anahtarı)')))));
+        h('option', { value: '', selected: !o.spec }, t('(türden)')), ...specOpts.map(([v, l]) => h('option', { value: v, selected: o.spec === v }, l)), h('option', { value: 'ext', selected: o.spec === 'ext' }, t('HARMONIK profili')))));
   });
   // ---- enjeksiyonlar ----
   const injRows = st.inj.map((j, i) => h('tr', {},
@@ -251,7 +251,7 @@ export function render(el) {
       h('td', {}, h('input', { type: 'checkbox', checked: x.on !== false, onchange: (e) => { x.on = e.target.checked; rerender(); } })),
       h('td', {}, selIn(x, 'bus', busOpts.length ? busOpts : [[x.bus, x.bus]])),
       h('td', {}, h('select', { onchange: (e) => { setFilterType(x, e.target.value); rerender(); } }, ...Object.entries(FILTER_TYPES).map(([v, l]) => h('option', { value: v, selected: x.type === v }, l)))),
-      h('td', {}, numIn(x, 'Qeff', { placeholder: 'kVAr' })),
+      h('td', {}, numIn(x, 'Qeff', { placeholder: 'kvar' })),
       h('td', {}, x.type === 'cap' ? '—' : x.type === 'detuned' ? selIn(x, 'p', [...(DETUNED_P.some((p) => +p === +x.p) ? [] : [[+x.p > 0 ? x.p : null, +x.p > 0 ? `%${f(+x.p, 2)}` : t('— seçin —')]]), ...DETUNED_P.map((p) => [p, `%${f(p, 2)}`])]) : numIn(x, 'hn', { placeholder: 'hn', style: 'width:50px' })),
       h('td', {}, x.type === 'tuned' ? numIn(x, 'q', { placeholder: '40', style: 'width:44px' }) : '—'),
       h('td', {}, numIn(x, 'Ur', { placeholder: t('oto'), style: 'width:56px' })),
@@ -284,7 +284,7 @@ export function render(el) {
     injRows.length ? tbl(['', t('Bara'), t('Ad'), 'I1 A', 'P kW', t('Spektrum'), ''], injRows) : h('div', { class: 'muted' }, t('Tanımlı enjeksiyon yok.')),
     h('div', { class: 'row' }, btn(t('+ Enjeksiyon'), () => { st.inj.push({ bus: busOpts[0]?.[0] || '', name: t('Enjeksiyon {n}', { n: st.inj.length + 1 }), I1: 100, spec: '6p', on: true }); rerender(); })),
     title(t('Kondansatör / filtre (Qeff: şebekeye verilen etkin güç; Qc: şebeke geriliminde kondansatör gücü; Qr: anma gücü @Ur)')),
-    filtRows.length ? tbl(['', t('Bara'), t('Tür'), 'Qeff kVAr', 'p / hn', 'q', 'Ur V', t('Tasarım'), ''], filtRows) : h('div', { class: 'muted' }, t('Tanımlı filtre yok.')),
+    filtRows.length ? tbl(['', t('Bara'), t('Tür'), 'Qeff kvar', 'p / hn', 'q', 'Ur V', t('Tasarım'), ''], filtRows) : h('div', { class: 'muted' }, t('Tanımlı filtre yok.')),
     h('div', { class: 'row', style: 'gap:6px' },
       btn(t('+ Filtreli kademe'), () => { st.filters.push({ bus: busOpts[0]?.[0] || '', type: 'detuned', Qeff: 50, p: 7, on: true }); rerender(); }),
       btn(t('+ Tek ayarlı filtre'), () => { st.filters.push({ bus: busOpts[0]?.[0] || '', type: 'tuned', Qeff: 100, hn: 4.7, q: 40, on: true }); rerender(); }),
@@ -374,7 +374,7 @@ async function runFilterSearch(el, busName) {
     await ensureOps();
     const res = await sharedSolver().run('harmfilter', { hnet: r.S.hnet, node, hnList: TUNED_HN, Qlist, type: 'tuned', base: { q: 40 } });
     const b = res.best;
-    let text = b ? tn('Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)', res.rows.length, { busName, hn: fmtTR(b.hn, 1), Qeff: fmtTR(b.Qeff, 0), THDv: fmtTR(b.THDv, 2) })
+    let text = b ? tn('Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)', res.rows.length, { busName, hn: fmtTR(b.hn, 1), Qeff: fmtTR(b.Qeff, 0), THDv: fmtTR(b.THDv, 2) })
       : tn('Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)', res.rows.length, { busName });
     if (res.missing?.length) text += ' · ' + t('KONTROL EDİLEMEDİ — eksik veri: {list}', { list: res.missing.join(', ') });
     lastSearch = { key, text };

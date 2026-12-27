@@ -28,7 +28,15 @@
 
 Güneş konumu `src/pv/sun.js` (Meeus / PSA, Dalga 2e-8) ile hesaplanır; yeni bir güneş algoritması yazılmadı.
 
-## Veri modeli
+## Veriler
+
+Yüklenen iklim verisi saatlik ya da daha sık adımlı ışınım (küresel, direkt, yaygın), hava sıcaklığı, rüzgâr, nem, basınç ve varsa zemin
+yansıtmasıdır. Eksik değerler eksik kalır ve sayısı uyarı olarak yazılır.
+- Aynı dosya yeniden yüklenirse yeni kayıt eklenmez, veri yenilenir ve girdiğiniz ufuk korunur.
+- Serilerin toplamı tarayıcı deposuna sığmayacak kadar büyürse uyarı gösterilir; seçicide her verinin boyutu yazar.
+- Veri `.vcad` dosyasındadır, DXF'e yazılmaz.
+
+<!-- geliştirici -->
 **İklim nesnesi** (`parseWeather`):
 
 | Alan | İçerik |
@@ -44,7 +52,8 @@ Güneş konumu `src/pv/sun.js` (Meeus / PSA, Dalga 2e-8) ile hesaplanır; yeni b
 
 **Kalıcılık:** `extData('pvweather') = {v:1, sets:[{id, name, data, horizon, added}], cur, seq, plane}` → `.vcad`. 8760 saatlik bir yıl yaklaşık 150–250 kB, 10 dakikalık bir yıl ≈ 1,3 MB tutar. Aynı dosya (kaynak, ad, kayıt sayısı, adım, ilk an) yeniden yüklenirse yeni kayıt eklenmez, mevcut kaydın verisi yenilenir (ufuk korunur). Tarayıcı deposu sınırlı olduğundan iklim serilerinin toplamı 2 milyon karakteri aşınca yüklemede ve pencerede uyarı gösterilir; seçicide her verinin boyutu yazar. `horizon` = `{az[], el[], source, name}`; `plane` = pencere POA ayarları. DXF'e bir şey yazılmaz (çizim nesnesi üretmez).
 
-<!-- geliştirici -->**ext-api:** `registerWeatherSource((ctx) => W | null)` ve `getWeather(ctx?)` — `W = {id, name, weather, horizon, site:{lat, lon, tz, elev}, plane}`; `ctx.id` ile belirli kayıt, yoksa etkin kayıt. pvyield seriyi buradan alır.<!-- /geliştirici -->
+**ext-api:** `registerWeatherSource((ctx) => W | null)` ve `getWeather(ctx?)` — `W = {id, name, weather, horizon, site:{lat, lon, tz, elev}, plane}`; `ctx.id` ile belirli kayıt, yoksa etkin kayıt. pvyield seriyi buradan alır.
+<!-- /geliştirici -->
 
 ## Okuyucular
 ### EPW (EnergyPlus Weather, veri sözlüğü)

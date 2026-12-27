@@ -734,5 +734,7 @@ registerReportSection((D, ctx) => {
     }
   }
   D.table([{ t: tOut('Çalışma'), w: 14 }, { t: tOut('Sahne'), w: 12 }, { t: tOut('Grup düzeyleri'), w: 34 }, { t: 'Emin lx', w: 8, align: 'right' }, { t: 'Eort lx', w: 8, align: 'right' }, { t: 'Emax lx', w: 8, align: 'right' }, { t: 'U0', w: 6, align: 'right' }, { t: tOut('Durum'), w: 8 }], rows, { pt: 7.5 });
+  const bayat = studies.filter((x) => x.stale?.stale);
+  if (bayat.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: bayat.map((x) => x.name).join('; ') }), 9, { bold: true });
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });

@@ -124,7 +124,9 @@ registerTool('blockreplace', (ed) => promptTool(ed, { start(tl) {
       if (p.dyn) msg(ed, tn('{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi', p.dyn), true);
       if (p.lost) msg(ed, tn('{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)', p.lost), true);
       if (!p.n) { ed.finishTool(p.locked || p.dyn ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
+      const guc = !symbolInfo(to) ? 0 : [...p.per.values()].flat().filter((c) => String(getAttr(c.after, 'GUC') ?? '').trim()).length;
       applyReplace(ed, p, t('Blok değiştir: {from} → {to}', { from, to }));
+      if (guc) msg(ed, t('Güç (GUC) eski sembolden taşındı ({n} ekleme): yeni sembolün gücü farklıysa GUC değerini güncelleyin', { n: guc }), true);
       ed.finishTool(tn('{n} ekleme değiştirildi: {from} → {to}', p.n, { from, to }));
     };
     kw(ed, tl, title, t('Hangi eklemeler değişsin?'), SCOPE, 'all', (id) => {

@@ -130,9 +130,9 @@ export function fieldErrors(st) {
   const out = [];
   const chk = (key, field) => { if (badField(st?.[key], nonNeg)) out.push(tl(N_('{field}: okunamayan ya da negatif değer ("{v}")'), { field, v: String(st[key]) })); };
   if (st?.src !== 'sk') chk('SkQ', 'S"kQ [MVA]');
-  chk('RX', 'R/X'); chk('Qc', 'Qc [kVAr]'); chk('p', 'p [%]'); chk('PECR', 'PEC-R');
-  // A yerine mA / kVAr yerine VAr: olanaksız büyük IL TDD'yi, Qc THDv'yi sıfıra indirip uygun gösterirdi
-  for (const [key, field] of [['IL', 'IL [A]'], ['Qc', 'Qc [kVAr]']]) if (num(st?.[key]) > 1e6) out.push(...alanDenetimi([[st[key], field, 0, 1e6]], T));
+  chk('RX', 'R/X'); chk('Qc', 'Qc [kvar]'); chk('p', 'p [%]'); chk('PECR', 'PEC-R');
+  // A yerine mA / kvar yerine var: olanaksız büyük IL TDD'yi, Qc THDv'yi sıfıra indirip uygun gösterirdi
+  for (const [key, field] of [['IL', 'IL [A]'], ['Qc', 'Qc [kvar]']]) if (num(st?.[key]) > 1e6) out.push(...alanDenetimi([[st[key], field, 0, 1e6]], T));
   // sıfırın anlamı olmayan alanlar: 0 da sessizce 50 Hz / I1 / 1 + PEC-R sayılmaz
   for (const [key, field] of [['IL', 'IL [A]'], ['f', 'f [Hz]'], ['PLLR', 'PLL-R']]) if (badField(st?.[key], positive) || (key === 'f' && st?.f === '')) out.push(tl(N_('{field}: 0\'dan büyük bir sayı olmalı (girilen "{v}")'), { field, v: String(st[key]) }));
   return out;
@@ -208,7 +208,7 @@ export function sourceImpedance(st) {
 }
 
 /**
- * Kondansatör bataryası (devredeki kademeler). Qc: Un'de temel frekansta verilen reaktif güç [kVAr] (filtreli kademede
+ * Kondansatör bataryası (devredeki kademeler). Qc: Un'de temel frekansta verilen reaktif güç [kvar] (filtreli kademede
  * reaktörlü kolun verdiği güç). p: reaktör oranı XL/XC [%] (0: reaktörsüz).
  */
 export function capacitorBank(st, Un) {
@@ -742,7 +742,7 @@ export function summaryLines(r) {
   const n = r.net;
   const out = [];
   out.push(`Un = ${f(r.Un, 0)} V, Sk = ${f(n.Sk, 2)} MVA (X1 = ${f(n.X1 * 1000, 3)} mΩ, R/X = ${f(n.RX, 3)}), Isc = ${f(n.Isc / 1000, 2)} kA`
-    + (r.cap ? `, Qc = ${f(r.cap.Qc, 1)} kVAr${r.cap.p ? `, p = ${pctOut(f(r.cap.p * 100, 2))}` : ''}` : ''));
+    + (r.cap ? `, Qc = ${f(r.cap.Qc, 1)} kvar${r.cap.p ? `, p = ${pctOut(f(r.cap.p * 100, 2))}` : ''}` : ''));
   out.push(`I1 = ${f(r.I1, 1)} A, IL = ${f(r.IL, 1)} A${r.ILassumed ? tOut(' (kabul: IL = I1)') : ''}, Irms = ${f(r.Irms, 1)} A — ${tOut('toplama: {law}', { law: r.law === 'iec' ? 'IEC 61000-3-6 (α)' : tOut('aritmetik') })}`);
   out.push(`THDi = ${pctOut(f(r.THDi, 2))}, TDD = ${pctOut(f(r.TDD, 2))}${r.ieee.cls ? tOut(' (sınır %{lim}, Isc/IL = {ratio} → {cls})', { lim: f(r.ieee.cls.tdd, 1), ratio: f(r.ieee.ratio, 1), cls: r.ieee.cls.label }) : ''}, THDv = ${pctOut(f(r.THDv, 2))}${r.ieee.vlim ? tOut(' (sınır %{lim})', { lim: f(r.ieee.vlim.thd, 1) }) : ''}`);
   if (r.res) out.push(tOut('Paralel rezonans h_r = {hr} (fr = {fr} Hz)', { hr: f(r.res.hr, 2), fr: f(r.res.fr, 0) }) + (r.res.hs ? tOut(', filtre seri rezonansı h_s = {hs}', { hs: f(r.res.hs, 2) }) : ''));
@@ -814,7 +814,7 @@ export function harmonicsReport(D, st, ctx = {}) {
     [tOut('Kısa devre gücü'), n.mode === 'sk' ? tOut('Sk = {sk} MVA (girdi)', { sk: f(n.Sk, 3) })
       : tOut('Trafo Sn = {sn} kVA, uk = %{uk}', { sn: f(n.Sn, 0), uk: f(n.uk, 2) }) + (n.SkQ ? tOut(', şebeke S"kQ = {skq} MVA', { skq: f(n.SkQ, 1) }) : tOut(', şebeke sonsuz güçlü')) + ` → Sk = ${f(n.Sk, 3)} MVA`],
     [tOut('Empedans'), `X1 = Un²/Sk = ${f(n.X1 * 1000, 4)} mΩ, R/X = ${f(n.RX, 3)}${n.RX ? '' : tOut(' (R ihmal)')}, Isc = ${f(n.Isc / 1000, 2)} kA`],
-    [tOut('Kondansatör'), r.cap ? `Qc = ${f(r.cap.Qc, 1)} kVAr${r.cap.p ? tOut(', reaktör p = %{p} (Xc = {xc} mΩ, XL = {xl} mΩ)', { p: f(r.cap.p * 100, 2), xc: f(r.cap.Xc * 1000, 2), xl: f(r.cap.XL * 1000, 3) }) : tOut(' (Xc = {xc} mΩ, reaktörsüz)', { xc: f(r.cap.Xc * 1000, 2) })}` : tOut('yok')],
+    [tOut('Kondansatör'), r.cap ? `Qc = ${f(r.cap.Qc, 1)} kvar${r.cap.p ? tOut(', reaktör p = %{p} (Xc = {xc} mΩ, XL = {xl} mΩ)', { p: f(r.cap.p * 100, 2), xc: f(r.cap.Xc * 1000, 2), xl: f(r.cap.XL * 1000, 3) }) : tOut(' (Xc = {xc} mΩ, reaktörsüz)', { xc: f(r.cap.Xc * 1000, 2) })}` : tOut('yok')],
     [tOut('Toplama'), r.law === 'iec' ? tOut('IEC 61000-3-6 toplama yasası Ih = (Σ Ih,i^α)^(1/α), α: h<5 → 1; 5≤h≤10 → 1,4; h>10 → 2') : tOut('aritmetik (faz açıları aynı — en kötü durum)')],
     [tOut('Talep akımı'), `IL = ${f(r.IL, 1)} A${r.ILassumed ? tOut(' (girilmedi: IL = I1, proje kabulü)') : tOut(' (girdi)')}`],
   ], 8.5, 34);

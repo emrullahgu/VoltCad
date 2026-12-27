@@ -14,7 +14,7 @@ brep-modeling-ops). Onlar sonuçlarını `solidFromShape` ile varlığa çevirir
 - **MASSPROP (KUTLEOZ)**: B-rep'li katıda "Kesin (B-rep, …)" bölümü görünür: hacim, yüzey alanı, kütle merkezi, kütle merkezine
   göre atalet momentleri ve çarpımları, asal momentler, dönme yarıçapları (birim yoğunluk ρ = 1). Ağ değerleri karşılaştırma
   için parantez içindedir. Atalet çarpımları Pxy = ∫xy dV (AutoCAD MASSPROP "Products of inertia" ile aynı işaret) olarak
-  yazılır; OCCT tensörünün köşe dışı terimleri bunun tersidir (−∫xy dV).
+  yazılır.
   - Değerler önce **önbellekten** gelir: katı oluşturulurken OCCT ile ölçülür ve dosyada saklanır. TAŞI / DÖNDÜR / AYNALA /
     ÖLÇEKLE sonrası dönüştürülür; modül gerekmez.
   - Eşit olmayan ölçek gibi genel bir dönüşümde alan ve atalet önbellekten çıkarılamaz. Modül kuruluysa (yalnız yerel
@@ -27,8 +27,13 @@ brep-modeling-ops). Onlar sonuçlarını `solidFromShape` ile varlığa çevirir
   alma adımı) ve **B-rep modülü (OCCT)…** düğmeleri.
 - DXF/DWG'ye B-rep yazılmaz (açık kaynak ACIS SAT yazıcısı yok); POLYFACE ağı yazılır. Kayıpsız saklama `.vcad`'dedir.
 
-## Veri modeli (`src/brep/entity.js`)
+## Veriler (`src/brep/entity.js`)
 
+Katı, ekranda gösterilen üçgen ağıyla birlikte saklanır; B-rep bunun kesin karşılığıdır. Birleşim, çıkarma, kesişim ve süpürme gibi
+ağ üzerinde çalışan işlemlerin sonucunda B-rep yoktur. Ağ başka bir yolla (eski sürüm, eklenti) değişmişse B-rep kullanılmaz: yanlış kesin
+değer yerine ağ değeri gösterilir.
+
+<!-- geliştirici -->
 ```
 VSOLID {
   …, mesh: 'vcm1:…',             // görüntü önbelleği (B-rep'in üçgenlenmiş hâli, Float64)
@@ -52,9 +57,17 @@ VSOLID {
   ölçeğinde (X ≈ 500000) yerinde üçgenlense köşeler ~3 cm kayardı. Bölüm sayısı `VCSOLIDSEG` ile aynı anlamdadır
   (doğrusal sapma = 1e-3 · köşegen, açısal = 2π / bölüm).
 - `refreshDisplayMesh`: görüntü ağını B-rep'ten yeniden üretir (B-rep ve önbellek değişmez).
+<!-- /geliştirici -->
 
 ## Kesin özellikler (`src/brep/massprop.js`)
 
+Değer sırasıyla B-rep modülünden, dosyada saklanan ölçümden ya da ağdan alınır; "Kesin" yazısı yalnız ilk ikisinde görünür.
+- Taşıma, döndürme, aynalama ve eşit ölçekte saklanan kesin değerler dönüştürülür, modül gerekmez. Sınır kutusu yalnız eksenlere paralel
+  dönüşümde kesin kalır.
+- Eşit olmayan ölçekte hacim ve kütle merkezi dönüştürülür; yüzey alanı ve atalet için modül gerekir.
+- Harita koordinatlarında (X ≈ 500 000) ağdan hesaplanan hacim yaklaşık milyonda bir sapar; kesin değer etkilenmez.
+
+<!-- geliştirici -->
 Kaynak sırası: canlı OCCT (`measureExact`) → önbellek (`exactProps`) → ağ (`solidInfo.mesh`).
 
 | `_xf` türü | Hacim | Kütle merkezi | Alan | Atalet | Sınır kutusu |
@@ -80,9 +93,14 @@ simetrik 3×3 Jacobi dönüşleriyle bulunur, dönme yarıçapı k = √(I/V).
 - Bilinen sınır (bu birimin dışında): kernel3d `meshVolume` orijine göre işaretli dört yüzlülerle toplar. UTM ölçeğinde ağ
   hacmi göreli ~1e-6 sapar (20×10×30 kutu, X = 500000: 6000,0098). Kesin değer bu durumda önbellekten / OCCT'den gelir.
   Ağ tarafındaki düzeltme kernel3d-occt-backend birimindedir ("X = 500000'de hacim hassasiyeti").
+<!-- /geliştirici -->
 
 ## `.vcad` (`src/vcadfile.js`)
 
+B-rep `.vcad` dosyasında kayıpsız saklanır. Dosyadaki B-rep verisi bulunamazsa "Katının B-rep verisi bulunamadı (ağıyla açıldı)" uyarısı
+verilir ve katı ağıyla açılır. B-rep'i tanımayan eski bir VoltCAD sürümü katıyı ağıyla açar; o sürümde kaydedilirse B-rep kaybolabilir.
+
+<!-- geliştirici -->
 - Düz JSON dosyada `brep` alanı dizgi olarak durur.
 - Ağ + B-rep verisi `meshZipMin`'i (256 KiB) aşarsa dosya zip olur. Her B-rep `brep/<n>.brep` girdisinde ham baytlarla saklanır
   (BRep sıkıştırılmamış biçimdir: deflate level 6). JSON'da `vcad-brep:brep/<n>.brep#bin|txt` başvurusu kalır.
@@ -91,18 +109,27 @@ simetrik 3×3 Jacobi dönüşleriyle bulunur, dönme yarıçapı k = √(I/V).
 - Gidiş-dönüş bayt bayt aynıdır: OCCT'de yeniden kurulan şeklin hacmi bit düzeyinde aynı çıkar (sınama).
 - B-rep'siz dosyaların çıktısı değişmez. Eski sürümler bilinmeyen `brep` / `brepInfo` alanlarını olduğu gibi taşır. Zip'teki
   `brep/` girdilerini okuyamazlar: başvuru dizgisi kalır, katı ağıyla açılır, sonraki kayıtta B-rep kaybolabilir.
+<!-- /geliştirici -->
 
 ## Biçim sürümü
 
+Saklanan B-rep yalnız VoltCAD içindir. FreeCAD ya da CAD Assistant ile uyumu doğrulanmadı; başka programa aktarmak için STEP kullanın.
+
+<!-- geliştirici -->
 - `toBREPBinary` çıktısının başlığı `Open CASCADE Topology V4` (BinTools biçim sürümü 4; occt-wasm 5.27.0'da gözlendi). Metin
   biçimi `CASCADE Topology V3`.
 - Masaüstü OCCT sürümleriyle (FreeCAD, CAD Assistant) ikili uyumu **doğrulanmalı**. Plan "V8 ikili uyumu" diyordu, gözlenen
   başlık V4'tür. Değişim biçimi olarak STEP (step-io) önerilir. `.brep` girdisi VoltCAD'in kendi saklamasıdır.
+<!-- /geliştirici -->
 
 ## Gizlilik
 
+B-rep verisi yalnız `.vcad` dosyasına yazılır, hiçbir yere gönderilmez. MASSPROP modülü kendiliğinden indirmez.
+
+<!-- geliştirici -->
 B-rep verisi yalnız `.vcad` dosyasına yazılır. Bu birim ağ çıkışı yapmaz. OCCT modülünün indirilmesi occt-runtime'ın onaylı
 akışıdır (egress-gate). MASSPROP indirme **sormaz**, modülü yalnız yerel önbellekten yükler.
+<!-- /geliştirici -->
 
 ## Sınamalar
 

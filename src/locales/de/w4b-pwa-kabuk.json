@@ -43,7 +43,7 @@
   "Yükleme iptal edildi": "Installation abgebrochen",
   "Yükleme penceresi açılamadı": "Installationsdialog konnte nicht geöffnet werden",
   "Masaüstü güncellemeleri kurulum paketiyle gelir.": "Desktop-Updates werden mit dem Installationspaket ausgeliefert.",
-  "Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)": "Updates konnten nicht geprüft werden (möglicherweise sind Sie offline)",
+  "Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)": "Updates konnten nicht geprüft werden (möglicherweise sind Sie offline)",
   "Yeni sürüm indiriliyor…": "Neue Version wird heruntergeladen…",
   "En son sürümü kullanıyorsunuz": "Sie verwenden die neueste Version",
   "Çevrimdışı kullanım…": "Offline-Nutzung…",

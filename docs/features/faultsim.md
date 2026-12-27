@@ -96,7 +96,7 @@ geri yüklenir; arada ETKI durumu elle değiştirildiyse geri yükleme yapılmaz
 |---|---|---|
 | `ARIZA.SECICILIK` | uyarı | Arızaya en yakın korumanın üstündeki bir cihaz da açabiliyor. Ek enerjisiz devre yoksa (aynı dalda seri besleme şalteri + tali ana şalter) **bilgi** düzeyine iner. İleti açan üst cihazları, çift değerlendirmesini (Is) ve ek kesintiyi verir. |
 | `ARIZA.ACMAYOK` | hata | Arıza akımında yoldaki hiçbir cihaz kesin açmıyor (tmax = ∞) — IEC 60364-4-41 411.3.2 / IEC 60364-4-43 434 için ayrıntılı denetim BOYUTLANDIR'dadır. |
-| `ARIZA.VERI` | denetlenemedi | Arıza akımı hesaplanamadı (sonsuz kaynak, TT/IT'de Ik1, enerjisiz düğüm) ya da yolda modelli cihaz yok / en yakın şalterin verisi yok. |
+| `ARIZA.VERI` | kontrol edilemedi | Arıza akımı hesaplanamadı (sonsuz kaynak, TT/IT'de Ik1, enerjisiz düğüm) ya da yolda modelli cihaz yok / en yakın şalterin verisi yok. |
 
 Bulgu başvuruları: pano (ve devre ucu için devre numarası); anahtar `düğüm|durum`. Paket, ARIZASIM en az bir kez çalıştırılmışsa ve "Kural denetimine kat" açıksa ağ taramasını (çizimsiz model, oturum önbellekli) kullanır;
 MESAJLAR / KURALDENETIM'de görünür, düzeltme komutu `ARIZASIM`.

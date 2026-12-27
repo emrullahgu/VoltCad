@@ -171,7 +171,7 @@ export function riskR1(inp = {}, over = null) {
   });
   const nzSum = zones.reduce((a, z) => a + (nzOf(z) || 0), 0);
   const nt = numv(inp.nt) > 0 ? numv(inp.nt) : nzSum;
-  if (!errors.length && numv(inp.nt) > 0 && nzSum < nt - 1e-9) errors.push(t('Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez', { sum: nzSum, nt }));
+  if (!errors.length && numv(inp.nt) > 0 && nzSum < nt - 1e-9) errors.push(t('Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik kontrol edilemez', { sum: nzSum, nt }));
   if (!(nt > 0) && !(numv(inp.nt) <= 0)) errors.push(t('Yapıdaki toplam kişi sayısı nt > 0 olmalı'));
   // Verilmiş ama olanaksız değer varsayılana dönüp "kabul edilebilir" vermez (boş alan: çizelge varsayılanı, sonuçta yazılır)
   const typed = (v) => v != null && String(v).trim() !== '';

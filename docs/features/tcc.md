@@ -14,7 +14,10 @@
 - **Elektrik hesap raporu**: işaretliyse "Ek hesaplar" bölümünde cihaz tablosu (model/ayar/veri kaynağı), vektörel grafik, çift tablosu ve kontroller; "seçici değil" çiftleri ve UYGUN DEĞİL kontrolleri "Sonuç" listesine yazılır.
 - **Kalıcılık:** çalışma projede (.vcad) saklanır; cihazlar açık JSON biçimindedir. Çizime yerleştirilen grafik sıradan DXF nesneleridir.
 
-## Veri modeli
+## Veriler
+
+Eğri, cihazın ayarlarından ya da katalogdaki nokta tablosundan (üretici eğrisi) çizilir. Nokta tablosunda bir dalda en az 2 nokta olmalı ve
+noktalar anma akımının üstüne çıkmalıdır; yoksa noktalar yok sayılır, ayarlardan çizilir ve uyarı verilir.
 
 Açık eğri biçimi `voltcad.tcc/1` (araştırma belgesi §4.5) — uygulama alanları `app` altında:
 
@@ -31,10 +34,14 @@ Açık eğri biçimi `voltcad.tcc/1` (araştırma belgesi §4.5) — uygulama al
 }
 ```
 
+<!-- geliştirici -->
 - Modeller (`parametric.model`): `MCB-60898`, `TM-60947`, `ETU-LSIG`, `FUSE`, `POINTS`. `curves` doluysa parametrik modelin yerine nokta tablosu kullanılır (üretici / sayısallaştırılmış eğri). MCB / TM / ETU cihazında bunun için eğrinin en az bir dalında 2 nokta bulunmalı ve (birim A iken) noktalar In'in üstüne çıkmalıdır; aksi halde (ör. §4.5 örneğindeki `[[1,05, 7200]]` / `[[1,30, 7200]]` gibi tek noktalı, birimsiz geleneksel akım işaretleri) noktalar yok sayılır, parametrik model kullanılır ve uyarı verilir. Katalog ayar adımları ve L bölgesinin alma aralığı (varsayılan 1,05…1,30·Ir) açık JSON'da taşınır. `source.type`: standard, parametric, catalog, user, digitised.
+<!-- /geliştirici -->
 - Ayarlar: Ir [×In], tr [s, 6·Ir'de], Isd [×Ir], tsd [s], Ii [×In], Ig [×In], tg [s]; `null` = kapalı. İsteğe bağlı cihaz alanları: `fuseSys` (sigorta gövdesi, `NH` / `D`), `icn3` (enerji sınıfı 3, Icn A); `letThrough.U` I²t değerinin gerilimi (V).
 - Ortak bant arayüzü (`src/tcc/devices.js` `tripModel`): `tmin(I)` en erken açma (erime öncesi), `tmax(I)` en geç açma (toplam kesme), açmama = ∞; `pickLo/pickHi` alma akımları, `instI` kısa devre ("hızlı", t ≤ 0,1 s) bölgesinin başı, `breaks` düşey basamaklar, `handles` tutamaklar, `ground` (G). `deviceBand` 200 noktalı log ızgara + basamaklarla lo/hi poligonu üretir.
+<!-- geliştirici -->
 - Çalışma durumu (`src/tcc/study.js`): `{title, Un, devices[], overlays[{type:'cable'|'trafo'|'motor', dev, …}], Ik:{max, min, from, panel}, table[], gates[], extraPairs[{up, down}], dt, report}`.
+<!-- /geliştirici -->
 - Seçicilik tablosu satırı: `{up, down, Is_kA | total, backup_kA, source, date}`; kimlik katalog kimliği ya da cihaz adıyla eşleşir (büyük/küçük harf ve noktalama yok sayılır).
 - Toleranslar ve kabuller: `data/tcc/tolerance-presets.json` — **düzenlenebilir varsayılan** (standart noktaları dışındaki değerler proje kabulüdür).
 

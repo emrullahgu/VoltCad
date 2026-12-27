@@ -21,7 +21,7 @@
     "one": "{n} 个对象无法测量或在图形中未找到，未计入总量。仍要将数量写为 {qty} 吗？",
     "other": "{n} 个对象无法测量或在图形中未找到，未计入总量。仍要将数量写为 {qty} 吗？"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} 个标注无法检查：标准中没有标注样式定义",
     "other": "{n} 个标注无法检查：标准中没有标注样式定义"
   },

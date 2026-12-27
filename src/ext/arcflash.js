@@ -52,7 +52,7 @@ export function computeArc(st = peekState()) {
   const R = runArcStudy({ sc, state: st, tcc, mv, lookup });
   for (const s of staleLabels(getHost()?.modelDoc || getHost()?.doc, R)) {
     const bus = s.bus.replace(/^[A-Z]+:/, ''), n = (v, T) => fmt(v, 1, T === tOut ? getOutLang() : getLang());
-    const text = (T) => (s.now == null ? T(N_('{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi'), { bus, was: n(s.was, T) })
+    const text = (T) => (s.now == null ? T(N_('{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi'), { bus, was: n(s.was, T) })
       : T(N_('{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin'), { bus, was: n(s.was, T), now: n(s.now, T) }));
     R.issues.push({ code: 'ARC.LABEL', severity: s.severity, text: text(t), textOut: text(tOut), busId: s.bus, bus, data: { was: s.was, now: s.now } });
   }
@@ -168,7 +168,7 @@ function busCard(st, bus, R, ctx) {
   add('Ip [kA]', num(cfg.iac, 'Ip_kA'));
   add('t [s]', num(cfg.iac, 't_s'));
   add(t('Ölçütler'), txt(cfg.iac, 'criteria', { placeholder: t('ör. 1–5') }));
-  add(t('Katalog kaydı (internalArc)'), txt(cfg, 'enclosureId', { placeholder: t('katalog kimliği') }));
+  add(t('Katalog kaydı (IAC)'), txt(cfg, 'enclosureId', { placeholder: t('katalog kimliği') }));
   sec(t('DC bara (Doan yöntemi — IEEE 1584 DC kapsamaz)'));
   add('', chk(cfg.dc, 'on', t('DC bara'), true));
   if (cfg.dc.on) {

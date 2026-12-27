@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "(nie znaleziono źródła)",
   "Ik maks (3 faz) girilmedi": "Nie wprowadzono Ik maks. (3-fazowego)",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "Niezapisane kable: {n} (odbiór nie jest połączony z siecią korytek, długość byłaby za mała).",
-  "denetlenemedi": "nie można było sprawdzić",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "Kable o nieznanym przekroju i średnicy zewnętrznej: {n}. Aby sprawdzić wypełnienie, podaj średnicę zewnętrzną w oknie TAVA3B albo przekrój kabla w rozdzielnicy.",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line}: nie podano wymiarów obiektu sąsiedniego na drugim końcu, NDJ nie uwzględniono (usuń zaznaczenie, jeśli obiektu nie ma)",
   "Mevcut uzaklık d geçersiz ({v})": "Rzeczywista odległość d jest nieprawidłowa ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "Nie można wykonać obliczeń siatki uziemiającej",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "Popraw brakujące lub nieprawidłowe dane w oknie TOPRAKAG",
   "Topraklama ağı: hesap yapılamadı — {v}": "Siatka uziemiająca: nie można wykonać obliczeń — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Korytko {name} (krawędź {v1}): nie można sprawdzić wypełnienia, kable o nieznanym przekroju i średnicy zewnętrznej: {n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Korytko {name} (krawędź {v1}): nie można sprawdzić wypełnienia, kable o nieznanym przekroju i średnicy zewnętrznej: {n}"
 }

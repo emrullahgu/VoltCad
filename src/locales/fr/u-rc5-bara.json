@@ -8,6 +8,6 @@
   "Elastik (yalnız eğilme gerilmesi için güvenli taraf)": "Élastique (côté sécurité uniquement pour la contrainte de flexion)",
   "{n} paralel baranın akımı doğrulanamadı: üreticinin {n} baralı toplam akımını \"Tablo akımı elle\" alanına girin": "Le courant de {n} barres en parallèle n’a pas pu être vérifié : saisissez le courant total du fabricant pour {n} barres dans le champ \"Courant de table manuel\"",
   "Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil sayılır; yaklaşık katsayı yargıda kullanılmaz": "Barres en parallèle : accepté jusqu’au courant d’une seule barre ({lo} A), refusé au-dessus de la limite supérieure idéale du bilan thermique ({hi} A) ; le facteur approximatif n’est pas utilisé pour le verdict",
-  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "Jeu de barres principal ({name}) : I = {I} A — NON VÉRIFIÉ : {why}",
-  "Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA'ya kadar çıkabilir (ip = {ip} kA)": "Pouvoir de coupure NON VÉRIFIÉ : Ik = {Ik} kA ≤ {Icu} kA, mais avec les hypothèses sur la résistance de la branche commune, Ik réel peut atteindre {IkMax} kA (ip = {ip} kA)"
+  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "Jeu de barres principal ({name}) : I = {I} A — NON VÉRIFIABLE : {why}",
+  "Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA'ya kadar çıkabilir (ip = {ip} kA)": "Pouvoir de coupure NON VÉRIFIABLE : Ik = {Ik} kA ≤ {Icu} kA, mais avec les hypothèses sur la résistance de la branche commune, Ik réel peut atteindre {IkMax} kA (ip = {ip} kA)"
 }

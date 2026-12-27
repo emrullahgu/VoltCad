@@ -54,7 +54,7 @@ export function pickRatedVoltage(Umin, list = UR_LIST) {
 
 /**
  * Filtre / kademe tasarımı.
- * @param {{type?: 'cap'|'detuned'|'tuned', U: number (V hat), f1?: number, Qeff?: number (kVAr), Qc?: number (kVAr, U'de),
+ * @param {{type?: 'cap'|'detuned'|'tuned', U: number (V hat), f1?: number, Qeff?: number (kvar), Qc?: number (kvar, U'de),
  *          p?: number (%), hn?: number, q?: number, Ur?: number (V), margin?: number (%; Ur seçim payı), urList?: number[]}} o
  *   Güç: Qeff (istenen etkin güç) ya da Qc (U'deki kondansatör gücü) — ikisi birden verilirse Qeff esastır.
  *   Ayar: p (%) ya da hn; 'cap' türünde p = 0.
@@ -74,7 +74,7 @@ export function designFilter(o = {}) {
   let Qc = null, Qeff = null;
   if (pos(o.Qeff)) { Qeff = +o.Qeff; Qc = Qeff * (1 - p); }
   else if (pos(o.Qc)) { Qc = +o.Qc; Qeff = Qc / (1 - p); }
-  else errors.push(t('Qeff (etkin güç) ya da Qc (şebeke gerilimindeki kondansatör gücü) > 0 [kVAr] girilmeli'));
+  else errors.push(t('Qeff (etkin güç) ya da Qc (şebeke gerilimindeki kondansatör gücü) > 0 [kvar] girilmeli'));
   if (errors.length || !(p < 1)) return { ok: false, errors: errors.length ? errors : [t('p < %100 olmalı')], type };
   const Xc = (U * U) / (Qc * 1e3);
   const XL = p * Xc;
@@ -90,7 +90,7 @@ export function designFilter(o = {}) {
   const out = {
     ok: true, errors: [], warnings: [], type, U, f1, p: p * 100, hn, fn: hn ? hn * f1 : null, Qc, Qeff, Qr, Ur, UrMin, Uc1, margin,
     Xc, XL, R, q: hn ? q : null, L: XL / w, Cy: 1 / (w * Xc), Cd: 1 / (w * Xc) / 3, I1, Ir: (Qr * 1e3) / (SQ3 * Ur),
-    QL: 3 * I1 * I1 * XL / 1e3, // reaktör reaktif gücü [kVAr] = Qeff·p/(1 − p)
+    QL: 3 * I1 * I1 * XL / 1e3, // reaktör reaktif gücü [kvar] = Qeff·p/(1 − p)
   };
   if (pos(o.Ur) && Ur < Uc1 - 1e-9) out.warnings.push(t('Kondansatör anma gerilimi {Ur} V < U/(1 − p) = {Uc1} V — kondansatör sürekli aşırı gerilimde', { Ur, Uc1: Uc1.toFixed(1) }));
   return out;

@@ -57,7 +57,7 @@ LISP: `(vc:dcsc-ip)`, `(vc:dcsc-ik)` → A · `(vc:dcark-e)` → J/cm² · `(vc:
 Menü (`Hesap → DC ve akü`): "DC kısa devre (IEC 61660-1) ve DC ark", "Akü boyutlandırma, KGK özerkliği, akü odası
 havalandırması". "DC kısa devre eğrisi (CSV)…" `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve üst çubuktaki **Dışa aktar ▾** düğmesindedir.
 
-## Veri modeli ve kalıcılık
+## Veriler ve saklama
 
 Girdiler proje verisidir ve `.vcad` dosyasında saklanır. Çizim nesnesi
 üretilmez; DXF'e yazılacak veri yoktur. Pencere açılmadan proje verisi oluşturulmaz.

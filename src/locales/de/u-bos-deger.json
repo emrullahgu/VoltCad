@@ -21,7 +21,7 @@
     "one": "{n} Objekt konnte nicht gemessen werden oder wurde in der Zeichnung nicht gefunden und ist nicht in der Summe enthalten. Menge trotzdem als {qty} schreiben?",
     "other": "{n} Objekte konnten nicht gemessen werden oder wurden in der Zeichnung nicht gefunden und sind nicht in der Summe enthalten. Menge trotzdem als {qty} schreiben?"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} Bemaßung nicht prüfbar: Der Standard enthält keine Bemaßungsstil-Definition",
     "other": "{n} Bemaßungen nicht prüfbar: Der Standard enthält keine Bemaßungsstil-Definition"
   },

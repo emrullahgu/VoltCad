@@ -34,7 +34,7 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §4.6 (rapor şablonları), §5.2 sat�
 `RAPOR` (elektrik hesap raporu) değişmedi. Menü: **Hesap → Raporlar** altında "Raporlar (cihaz/malzeme listesi, içindekiler, pano cetveli…)", "Rapor kitabı (PDF, yer imli)" ve
 "Raporlar (XLSX)", **Dosya → İçe aktar** altında "Tablo içe aktar (XLSX/CSV)". Kitap ve XLSX üst çubuktaki **Dışa aktar ▾** listesinde de vardır.
 
-## Saklama
+## Nerede saklanır
 
 - Proje eklenti verisi `project.ext.reports` (`.vcad` ve tarayıcı proje kaydı): `selected` (kitaba girecek rapor
   kimlikleri, sıralı), `toc` (içindekiler), `drawings` (paftaları kitaba ekle), `title`, `revisions`

@@ -5,7 +5,7 @@
 - **EXBOLGE** — salım kaynaklarını (nokta, çizgi, alan) ve her kaynağın bölgelerini (gaz: 0/1/2, toz: 20/21/22) **proje girdisi** olarak tutar; yayılım mesafesini (m) kullanıcı girer. Bölge çokgenleri nokta için daire, çizgi için parça kapsüllerinin birleşimi (`src/region.js`), alan için <!-- geliştirici -->`src/offset2d.js` <!-- /geliştirici -->dışa ötelemesiyle kurulur; "iç noktadan alan" seçeneği BOUNDARY ile kapalı bir alanı doğrudan bölge yapar. Bölgeler **EX-BOLGE-n** katmanlarına kapalı sınır + **kendi tarama desenlerimizle** (`data/atex/patterns.json`) çizilir.
 - **İsteğe bağlı tahmin** — basitleştirilmiş serbest jet seyrelme tahmini; sonuç her zaman **"doğrulanmalı"** etiketlidir ve doğrulanana kadar `EX.TAHMIN` uyarısı üretir.
 - **EXLISTE** — bölge içindeki ekipmanın Ex listesi: gerekli EPL / grup / sıcaklık, ekipmanın Ex işareti, sertifika, Ex verisinin kaynağı (nesne / öznitelik / katalog), sonuç ve bulgu kodları; CSV ve rapor kaynağı (`exliste`).
-  Satır durumu (`status`): `ok` (tam denetlendi, uygun), `partial` (bölgenin madde verisi eksik — `EX.MADDE`, sonuç "Kısmen denetlendi"), `fail` (uygun değil ya da Ex verisi yok). Pencere başlığındaki "uygun değil / denetlenemedi" toplamı `ok` dışındaki satırları sayar.
+  Satır durumu (`status`): `ok` (tam denetlendi, uygun), `partial` (bölgenin madde verisi eksik — `EX.MADDE`, sonuç "Kısmen denetlendi"), `fail` (uygun değil ya da Ex verisi yok). Pencere başlığındaki "uygun değil / kontrol edilemedi" toplamı `ok` dışındaki satırları sayar.
 - **EXISARET** — seçili blok eklemelerine Ex işareti atar (ör. `II 2G Ex db eb IIC T4 Gb`).
 - **Katalog** — kayıtlara `ex` alanı (EPL, grup, sıcaklık sınıfı / Tmax, Ta, sertifika); Ex işareti dizgisi verilirse otomatik ayrıştırılır.
 - **Kural paketi "atex"** — MESAJLAR / KURALDENETIM'de `EX.EPL`, `EX.GRUP`, `EX.TSINIF`, `EX.VERI`, `EX.TA`, `EX.MADDE`, `EX.TAHMIN`, `EX.KAYNAK`.
@@ -25,20 +25,28 @@ Menüde Elektrik → Tehlikeli bölgeler (ATEX), şeritte Hesap → ATEX: "Tehli
 
 EXBOLGE'de kaynak ekleme yolları: **+ Nokta kaynak** (nokta seç), **+ Seçili nesnelerden** (daire → nokta, açık polyline / çizgi → çizgi, kapalı polyline → alan), **+ İç noktadan alan** (HPGAPTOL'lu halka bulucu<!-- geliştirici --> ya da `boundary.js`<!-- /geliştirici -->; yayılım 0 → bölge sınırın kendisi).
 
-## Model ve kalıcılık
+## Veriler ve saklama
 
 - **Proje verisi** (`.vcad`): `project.ext.atex`
   `{v: 1, sources: [{id: 'S1', name, kind: 'point'|'line'|'area', sheet, pts: [[x, y, bulge?]] (çizim birimi), grade: 'continuous'|'primary'|'secondary', substance: {name, group, ait_C, tclass, tcl_C, t5_C, layer_mm, lfl_pct, rd}, zones: [{zone: '1', r_m: 1.5, est?: {method, x_m, r_m, inputs, dogrulanmali: true, verified, at}}], note}], ambient: {min, max}, defaults: {substance}, hatch: {spacing_m}}`.
   Pencereyi açıp kapatmak projeyi değiştirmez; `ext.atex` ilk kullanıcı değişikliğinde oluşur. Bozuk / elle düzenlenmiş veri onarılır (yinelenen kimlik, geçersiz bölge, sayı olmayan sıcaklık).
 - **Çizim nesneleri** (TEK geri alma adımında eklenir; yeniden çizim aynı kaynağın eski nesnelerini aynı adımda siler, elle çizilen EX-BOLGE sınırlarına dokunmaz):
+<!-- geliştirici -->
   - `EX-BOLGE-<bölge>` katmanında kapalı **LWPOLYLINE** (sınır; delikler `hole`) ve **HATCH** (desen `VC_EX_<bölge>`, ölçek = tarama aralığı / desen taban aralığı; aynı kaynağın bir sonraki daha ağır bölgesinin halkaları taramada **ada** olur; tarama tek-çift kuralıyla dolduğu için 0/1/2 iç içe olsa da her bölge yalnız kendi deseniyle taranır).
+<!-- /geliştirici -->
+<!-- geliştirici -->
   - `exzone` XDATA'sı olmayan (üçüncü taraf DXF, XDATA'sız kopya) sınırlarda ters yönlü ve aynı pafta / bölge türündeki başka bir sınırın içinde kalan halka o bölgenin **deliği** sayılır (delikteki ekipman bölge dışıdır); aynı yönlü iç içe sınırlar ayrı bölge kalır.
+<!-- /geliştirici -->
   - `EX-KAYNAK` katmanında kaynak işareti (nokta: küçük daire; çizgi / alan: kaynak çizgisi) ve MTEXT etiketi (kaynak, bölgeler, yayılımlar, madde; tahminler "doğrulanmalı" yazılır).
+<!-- geliştirici -->
   - Her nesnede `e._exz = {s: kaynak, z: bölge, role: 'b'|'h'|'m'|'t', g, a, tc, c, t5, l, h2, hole}` — madde verisinin anlık kopyası. DXF'te VOLTCAD XDATA **`exzone`** (JSON, ≤ 255 bayt) olarak yazılır ve geri okunur.
+<!-- /geliştirici -->
 - **Ekipman Ex verisi** önceliği: `e.exMark` (EXISARET; DXF XDATA **`exmark`**) > blok özniteliği (`EX`, `EX_ISARET`, `EXISARET`, `EX-ISARET`, `EXMARK`, `ATEX`) > katalog kaydı (`e.catalogId` → `rec.ex`).
 - <!-- geliştirici -->**Katalog** `rec.ex` (`src/catalog.js` RECORD_SCHEMA `ex: object|null`, ayrıntılı şema `src/atex.js EX_SCHEMA`):
   `{marking, cert, gas: {epl, group, tclass, tmax_C, protection: [], eplFrom}, dust: {…}, ta: [min, max], Pmax_W, note}`.<!-- /geliştirici --> `ex` dizgi ya da yalnız `marking` verilirse işaret ayrıştırılır. Doğrulama: EPL harfi bölümle uyumlu (gaz G, toz D), grup bölümle uyumlu (II*/III*), toz bölümünde Tmax zorunlu, gazda T sınıfı yoksa uyarı, sertifika yoksa uyarı, EPL kategori / koruma tipinden çıkarıldıysa uyarı. Kurgusal örnekler: `data/catalog/generic/ex-ornek.json`.
+<!-- geliştirici -->
 - **Saf modüller:** `src/atex.js` (işaret ayrıştırma, katalog alanı, bölge gereksinimi, ekipman denetimi, tahmin, durum), `src/atex-zones.js` (bölge geometrisi, çizim nesneleri, çizimden bölgeler, çizim denetimi), `src/rules/atex.js` (kural paketi). Arayüz: `src/ext/atex.js`. Veri: `data/atex/patterns.json` (özgün desenler, katman renkleri), `data/atex/ornek-maddeler.json` (kurgusal maddeler).
+<!-- /geliştirici -->
 
 ## Bölgeden gereksinim
 
@@ -59,7 +67,7 @@ Madde verisi önceliği: projedeki kaynak (`_exz.s`) > nesnedeki etiket (DXF'ten
 | `EX.EPL` | hata | Bölge 0/1/2 → en az Ga/Gb/Gc; Bölge 20/21/22 → en az Da/Db/Dc. EPL sırası a > b > c; gaz EPL'si toz bölgesini karşılamaz (ve tersi). 2014/34/AB kategorisi 1G/2G/3G/1D/2D/3D → Ga/Gb/Gc/Da/Db/Dc | IEC 60079-14:2013 Md. 5.3–5.4; 1999/92/AT Ek II-B (TR: Çalışanların Patlayıcı Ortamların Tehlikelerinden Korunması Hakkında Yönetmelik) |
 | `EX.GRUP` | hata | Gaz: ekipman grubu ≥ madde grubu (IIC ⊇ IIB ⊇ IIA); alt bölümsüz **II** tüm gaz gruplarına (alev geçirmez `d*` ve kendinden güvenli `i*` korumada alt grup zorunludur; `Ex d II …` geçersiz sayılıp `EX.GRUP` verir); **IIB+H2** IIB ve hidrojen — IIC gereksinimini ancak o noktadaki **tüm** IIC maddeleri hidrojense karşılar (hidrojen + asetilen → IIC ekipman). Toz: IIIC ⊇ IIIB ⊇ IIIA | IEC 60079-14:2013 Md. 5.5; IEC 60079-0 (grup alt bölümleri) |
 | `EX.TSINIF` | hata | Gaz: **Tmax < AIT** (Tmax = açık °C değeri, yoksa T sınıfı: T1 450, T2 300, T3 200, T4 135, T5 100, T6 85 °C). AIT yoksa gazın T sınıfı sınırı (Tmax ≤ sınıf değeri). Toz: **Tmax ≤ min(⅔·TCL, T5mm − 75 K)**; tabaka > 5 mm → uyarı (basit kural yetmez) | IEC 60079-14:2013 Md. 5.6 (toz: 5.6.3); IEC 60079-0 sıcaklık sınıfları |
-| `EX.VERI` | uyarı | Bölgedeki ekipmanın Ex işareti / katalog Ex verisi yok — denetlenemedi | IEC 60079-14 Md. 4 (belgeler) |
+| `EX.VERI` | uyarı | Bölgedeki ekipmanın Ex işareti / katalog Ex verisi yok — kontrol edilemedi | IEC 60079-14 Md. 4 (belgeler) |
 | `EX.TA` | uyarı | Proje ortam sıcaklığı aralığı ekipmanın Ta aralığı dışında (işaretsizse −20 … +40 °C) | IEC 60079-0 |
 | `EX.MADDE` | denetlenmedi | Bölgenin madde grubu / tutuşma sıcaklığı yok (bölge başına bir bulgu) | IEC 60079-10-1 / -10-2 (proje girdisi) |
 | `EX.TAHMIN` | uyarı | Yayılım basitleştirilmiş tahminden alındı, "doğruladım" işaretlenmedi | — |

@@ -21,7 +21,7 @@
     "one": "{n} objeto no se pudo medir o no se encontró en el dibujo y no está incluido en el total. ¿Escribir la cantidad como {qty} de todos modos?",
     "other": "{n} objetos no se pudieron medir o no se encontraron en el dibujo y no están incluidos en el total. ¿Escribir la cantidad como {qty} de todos modos?"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} cota no se pudo verificar: la norma no define ningún estilo de cota",
     "other": "{n} cotas no se pudieron verificar: la norma no define ningún estilo de cota"
   },

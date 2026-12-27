@@ -302,7 +302,7 @@ registerTool('laymrg', (ed) => tool(ed, (z) => {
       if (why) { say(ed, why, true); ask(); return; }
       const src = names.filter((n) => n !== to);
       if (!src.length) { say(ed, t('Hedef katman birleştirilecek katmanlardan farklı olmalı.'), true); ask(); return; }
-      confirm(ed, z, title, t('{list} katmanı "{to}" katmanına birleştirilecek. Devam edilsin mi?', { list: src.map((n) => `"${n}"`).join(', '), to }), () => {
+      confirm(ed, z, title, t('{list} katmanı "{to}" katmanıyla birleştirilip silinecek. Devam edilsin mi?', { list: src.map((n) => `"${n}"`).join(', '), to }), () => {
         ed.finishTool();
         const r = removeLayers(env(ed), src, to, t('Katman birleştir → {value}', { value: to }));
         say(ed, tn('{n} nesne "{to}" katmanına taşındı; kaynak katmanlar silindi.', r.n, { to }));

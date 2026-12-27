@@ -43,7 +43,7 @@
   "Yükleme iptal edildi": "Установка отменена",
   "Yükleme penceresi açılamadı": "Не удалось открыть окно установки",
   "Masaüstü güncellemeleri kurulum paketiyle gelir.": "Обновления настольной версии поставляются с установочным пакетом.",
-  "Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)": "Не удалось проверить обновления (возможно, вы офлайн)",
+  "Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)": "Не удалось проверить обновления (возможно, вы офлайн)",
   "Yeni sürüm indiriliyor…": "Загрузка новой версии…",
   "En son sürümü kullanıyorsunuz": "Вы используете последнюю версию",
   "Çevrimdışı kullanım…": "Работа офлайн…",

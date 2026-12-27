@@ -219,7 +219,7 @@ export function render(el) {
     h('td', {}, h('input', { type: 'checkbox', checked: c.on !== false, onchange: (e) => { c.on = e.target.checked; rerender(); } })),
     h('td', {}, selIn(c, 'bus', busOpts.length ? busOpts : [[c.bus, c.bus]])),
     h('td', {}, selIn(c, 'mode', [['auto', t('Otomatik (hedef cos φ)')], ['fixed', t('Sabit Qc')]])),
-    h('td', {}, c.mode === 'fixed' ? numIn(c, 'Qc', { placeholder: 'kVAr', style: 'width:60px' }) : numIn(c, 'cos2', { step: '0.01', style: 'width:60px' })),
+    h('td', {}, c.mode === 'fixed' ? numIn(c, 'Qc', { placeholder: 'kvar', style: 'width:60px' }) : numIn(c, 'cos2', { step: '0.01', style: 'width:60px' })),
     h('td', {}, c.mode === 'fixed' ? '—' : numIn(c, 'Qinst', { placeholder: t('oto'), style: 'width:60px' })),
     h('td', {}, c.mode === 'fixed' ? '—' : h('span', {}, numIn(c, 'steps', { style: 'width:40px' }), selIn(c, 'pattern', [['1:1', '1:1'], ['1:2:2', '1:2:2'], ['1:2:4', '1:2:4']]))),
     h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { st.comp.splice(i, 1); rerender(); } }, t('Sil')))));
@@ -232,7 +232,7 @@ export function render(el) {
     title(t('Ayarlar')), g,
     srcRows.length ? h('table', { class: 'count-table', style: 'font-size:11px;margin-top:4px' }, h('thead', {}, h('tr', {}, h('th', {}, tc('elektrik', 'Kaynak')), h('th', {}, 'Uop %'), h('th', {}, t('Kademe %')))), h('tbody', {}, ...srcRows)) : null,
     title(t('Kompanzasyon (bara)')),
-    compRows.length ? h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['', t('Bara'), t('Kip'), 'cos φ2 / Qc', t('Kurulu kVAr'), t('Kademe'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...compRows)) : h('div', { class: 'muted' }, t('Kompanzasyon tanımlı değil.')),
+    compRows.length ? h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['', t('Bara'), t('Kip'), 'cos φ2 / Qc', t('Kurulu kvar'), t('Kademe'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...compRows)) : h('div', { class: 'muted' }, t('Kompanzasyon tanımlı değil.')),
     h('div', { class: 'row' }, addComp),
   ];
   if (err) kids.push(h('div', { class: 'bad' }, t('Hesap hatası: {message}', { message: err.message })));
@@ -250,7 +250,7 @@ function resultNodes(L, M, { h, f }) {
   const td = (v, right = true) => h('td', { style: right ? 'text-align:right' : '' }, v);
   out.push(title(t('Sonuç — {mode}', { mode: L.mode?.name || t('normal') })));
   out.push(h('div', {}, L.converged ? tn('Yakınsadı: {n} iterasyon', L.iterations) : h('span', { class: 'bad' }, t('Yakınsamadı')),
-    t('  ·  Pyük = {Pload} kW, Qyük = {Qload} kVAr  ·  kaynak P = {Psrc} kW, cos φ = {cos}  ·  kayıp (dallar) {Ploss} kW, kaynak içi {PlossSrc} kW', { Pload: f(tot.Pload, 2), Qload: f(tot.Qload, 2), Psrc: f(tot.Psrc, 2), cos: f(tot.cos, 3), Ploss: f(tot.Ploss, 3), PlossSrc: f(tot.PlossSrc, 3) })));
+    t('  ·  Pyük = {Pload} kW, Qyük = {Qload} kvar  ·  kaynak P = {Psrc} kW, cos φ = {cos}  ·  kayıp (dallar) {Ploss} kW, kaynak içi {PlossSrc} kW', { Pload: f(tot.Pload, 2), Qload: f(tot.Qload, 2), Psrc: f(tot.Psrc, 2), cos: f(tot.cos, 3), Ploss: f(tot.Ploss, 3), PlossSrc: f(tot.PlossSrc, 3) })));
   for (const i of L.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   // kaynaklar
   out.push(title(t('Kaynaklar')));
@@ -274,12 +274,12 @@ function resultNodes(L, M, { h, f }) {
   // dallar
   const brs = [...S.branches.values()].filter((b) => !b.deenergized);
   out.push(title(t('Dallar — akım (nötr dahil), güç, kayıp')));
-  out.push(tbl([t('Dal'), 'I1 / I2 / I3 A', 'IN A', 'P kW', 'Q kVAr', t('Kayıp W'), t('ΔU fazör %'), t('ΔU yaklaşık %')], brs, (b) => h('tr', { 'data-branch': b.id },
+  out.push(tbl([t('Dal'), 'I1 / I2 / I3 A', 'IN A', 'P kW', 'Q kvar', t('Kayıp W'), t('ΔU fazör %'), t('ΔU yaklaşık %')], brs, (b) => h('tr', { 'data-branch': b.id },
     td(`${b.name}${b.link ? t(' (göz)') : ''}`, false), td(b.mag.slice(0, 3).map((x) => f(x, 1)).join(' / ')), td(f(b.In, 1)), td(f(b.P, 2)), td(f(b.Q, 2)), td(f(b.loss.P, 1)), td(f(Math.max(...b.dU), 3)), td(f(b.dUapprox, 3)))));
   // kompanzasyon
   if (L.comp.length) {
     out.push(title(t('Kompanzasyon etkisi')));
-    out.push(tbl([t('Bara'), 'P kW', t('cos φ önce'), t('Qgerek kVAr'), t('Qdevrede kVAr'), t('Kurulu kVAr'), t('cos φ sonra'), t('Imax önce → sonra A'), 'h_r'], L.comp.map((c) => h('tr', {},
+    out.push(tbl([t('Bara'), 'P kW', t('cos φ önce'), t('Qgerek kvar'), t('Qdevrede kvar'), t('Kurulu kvar'), t('cos φ sonra'), t('Imax önce → sonra A'), 'h_r'], L.comp.map((c) => h('tr', {},
       td(c.name, false), td(f(c.P, 1)), td(f(c.cos1, 3)), td(f(c.Qneed, 1)), td(f(c.Qsw, 1)), td(f(c.installed, 1)), td(f(c.cos2got, 3)),
       td(`${f(c.before?.I ? Math.max(...c.before.I) : null, 1)} → ${f(c.after?.I ? Math.max(...c.after.I) : null, 1)}`), td(f(c.rez?.hr, 2))))));
     if (L.base) out.push(h('div', { style: 'font-size:11px' }, t('Kaynak cos φ: {cos} → {cos2}  ·  dal kayıpları: {Ploss} → {Ploss2} kW', { cos: f(L.base.totals.cos, 3), cos2: f(tot.cos, 3), Ploss: f(L.base.totals.Ploss, 3), Ploss2: f(tot.Ploss, 3) })));
@@ -313,10 +313,10 @@ export function lfReport(D, L, M, { top = 25 } = {}) {
     [tOut('İletken sıcaklığı'), `θ = ${f(st.thetaVd, 0)} °C (R(θ) = R20·[1 + α(θ − 20)]; R20: ${st.rMode === 'rho' ? 'ρ20/S' : tOut('IEC 60228 / katalog')})`],
     [tOut('ΔU referansı'), toOut(VD_REFS[st.vdRef])],
     [tOut('Eşzamanlılık'), st.diversity ? tOut('pano ks bara girişinde (PANO ile aynı)') : tOut('uygulanmadı')],
-    [tOut('Toplamlar'), tOut('Pyük {Pload} kW, Qyük {Qload} kVAr; kaynak P {Psrc} kW, cos φ {cos}; kayıp (dallar) {Ploss} kW', { Pload: f(tot.Pload, 2), Qload: f(tot.Qload, 2), Psrc: f(tot.Psrc, 2), cos: f(tot.cos, 3), Ploss: f(tot.Ploss, 3) })],
+    [tOut('Toplamlar'), tOut('Pyük {Pload} kW, Qyük {Qload} kvar; kaynak P {Psrc} kW, cos φ {cos}; kayıp (dallar) {Ploss} kW', { Pload: f(tot.Pload, 2), Qload: f(tot.Qload, 2), Psrc: f(tot.Psrc, 2), cos: f(tot.cos, 3), Ploss: f(tot.Ploss, 3) })],
   ], 8.5, 40);
   const buses = [...S.nodes.values()].filter((n) => n.energized && M.nodes.get(n.id)?.kind === 'bus');
-  D.table([{ t: tOut('Bara'), w: 26 }, { t: 'U1 V', w: 12, align: 'right' }, { t: 'U2 V', w: 12, align: 'right' }, { t: 'U3 V', w: 12, align: 'right' }, { t: 'ΔU max %', w: 13, align: 'right' }, { t: tOut('Σ%e (panel)'), w: 13, align: 'right' }, { t: 'VUF %', w: 12, align: 'right' }],
+  D.table([{ t: tOut('Bara'), w: 26 }, { t: 'U1 V', w: 12, align: 'right' }, { t: 'U2 V', w: 12, align: 'right' }, { t: 'U3 V', w: 12, align: 'right' }, { t: 'ΔU max %', w: 13, align: 'right' }, { t: tOut('Σ%e (pano)'), w: 13, align: 'right' }, { t: 'VUF %', w: 12, align: 'right' }],
     buses.map((n) => [n.name, f(n.mag[0], 1), f(n.mag[1], 1), f(n.mag[2], 1), f(Math.max(...n.dU), 2), f(n.dUpanel, 2), f(n.vuf, 2)]), { pt: 7.5 });
   const all = [...S.loads.values()].filter((l) => l.energized && !l.meta?.cap), loads = all.sort((a, b) => b.dU - a.dU).slice(0, top);
   if (loads.length) {
@@ -328,7 +328,7 @@ export function lfReport(D, L, M, { top = 25 } = {}) {
   if (nb.length) D.table([{ t: tOut('Dal'), w: 34 }, { t: 'I1/I2/I3 A', w: 24, align: 'right' }, { t: 'IN A', w: 10, align: 'right' }, { t: 'P kW', w: 10, align: 'right' }, { t: tOut('Kayıp W'), w: 11, align: 'right' }, { t: 'ΔU %', w: 11, align: 'right' }],
     nb.map((b) => [b.name, b.mag.slice(0, 3).map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2), f(b.loss.P, 1), f(Math.max(...b.dU), 2)]), { pt: 7.2 });
   if (L.comp.length) {
-    D.table([{ t: tOut('Kompanzasyon'), w: 24 }, { t: tOut('cos φ önce'), w: 13, align: 'right' }, { t: tOut('Qdevrede kVAr'), w: 15, align: 'right' }, { t: tOut('cos φ sonra'), w: 13, align: 'right' }, { t: tOut('Imax önce→sonra A'), w: 20, align: 'right' }, { t: 'h_r', w: 10, align: 'right' }],
+    D.table([{ t: tOut('Kompanzasyon'), w: 24 }, { t: tOut('cos φ önce'), w: 13, align: 'right' }, { t: tOut('Qdevrede kvar'), w: 15, align: 'right' }, { t: tOut('cos φ sonra'), w: 13, align: 'right' }, { t: tOut('Imax önce→sonra A'), w: 20, align: 'right' }, { t: 'h_r', w: 10, align: 'right' }],
       L.comp.map((c) => [c.name, f(c.cos1, 3), f(c.Qsw, 1), f(c.cos2got, 3), `${f(c.before?.I ? Math.max(...c.before.I) : null, 0)} → ${f(c.after?.I ? Math.max(...c.after.I) : null, 0)}`, f(c.rez?.hr, 2)]), { pt: 7.5 });
   }
   for (const i of L.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);

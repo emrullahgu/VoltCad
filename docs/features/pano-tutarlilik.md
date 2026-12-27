@@ -27,7 +27,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Elle girilen ana şalter devre akımından küçükse hata (`PNL.MAIN`), en büyük çıkış korumasından küçükse uyarı (`PNL.MAINCB`) verilir. İkinci durumda öneri değişmez: o devre tam yüklenince önce ana şalter açabilir.
 - Besleme kablosunun akım taşıma denetimi (In ≤ Iz′) önerilen ya da girilen ana şalter değeriyle yapılır.
 - Açma eğrisi seçilmemişse ana şalter ve besleme koruması pencerede, hesapta ve raporda **C**, son devre **B** alınır.
-- Pano gerilimi boşsa talep akımı, ana şalter ve gerilim düşümü hesaplanmaz; "denetlenemedi" yazılır.
+- Pano gerilimi boşsa talep akımı, ana şalter ve gerilim düşümü hesaplanmaz; "kontrol edilemedi" yazılır.
 
 ## Boş alanlar ve pencere yenileme
 
@@ -68,11 +68,11 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Frekans çeviricili motorda (kalkış yöntemi VFD) kalkış akımı MOTORKALKIS'taki gibi vfdK·Ib (girilmemişse 1·Ib) alınır; doğrudan yol verme oranı kst kullanılmaz.
 - Sürücülü motorda girilen giriş güç katsayısı (SURUCUYUK) motorun cos φ değerinden küçükse devrenin akımı, gerilim düşümü ve panonun talebi bu katsayıyla hesaplanır.
 - K ve Z eğrisi IEC 60898-1'de tanımlı değildir. Üç üreticinin yayımlanmış belgelerinde K için 8–14, 10–14 ve 12·In ± %20 (9,6–14,4), Z için 2–3 ve 3·In ± %20 (2,4–3,6) yazar. Otomatik kesmede en yüksek üst sınır (14,4·In ve 3,6·In), seçicilikte üst cihaz için en düşük alt sınır (8·In ve 2·In) alınır; satırda `PNL.CURVETYP` uyarısı verilir. Elinizdeki cihazın aralığı farklıysa üretici verisini TCC eğrisi olarak girin.
-- BOYUTLANDIR otomatik kesmede panonun Ze değerinden küçük bir empedans kullanmaz; kaynak verisi de Ze de yoksa "denetlenemedi" yazar (ayrıntı: [dimension](dimension.md)).
+- BOYUTLANDIR otomatik kesmede panonun Ze değerinden küçük bir empedans kullanmaz; kaynak verisi de Ze de yoksa "kontrol edilemedi" yazar (ayrıntı: [dimension](dimension.md)).
 - Panoya girilen Ze ağdan hesaplanan değerden %5'ten fazla küçükse PANO da otomatik kesmede hesaplanan (büyük) değeri kullanır ve uyuşmazlığı yazar (`PNL.ZENET`). Tali panolar kullanılan değerden türetilir. IT sistemde karşılaştırma yapılmaz. ARIZASIM Ik1 min'de aynı kuralı uygular. Kesme kapasitesi ve seçicilik ise en büyük akımla, yani girilen küçük Ze ile (U0/Ze) denetlenir. Panonun Ik1 min değeri (rapor, TCC) büyük empedanstan bulunur.
 
 - **Tıbbi mekân:** Program IEC 60364-7-710 kurallarını (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi, aktarma süresi) denetlemez. Bu mekânlardaki devrelere "Uygun" yazılmaz; `PNL.MED` nedenini yazar. Mekân, pano penceresindeki **Tıbbi mekân** alanından (grup 0, 1, 2) ya da pano adı ve devre açıklamasından ("Ameliyathane", "Röntgen", "Operating room"…) tanınır. "Klima dış ünite" ve "Muayene kapağı" gibi gündelik adlar tıbbi sayılmaz; "diş üniti" sayılır. Yanlış tanınan panoda **tıbbi değil** seçin. Alan pano içindir: farklı gruptaki odaları ayrı panolara bölün. Grup 2 seçili IT panosunda priz devresi için KAK istenmez.
-- **IT bölümü:** TN ya da TT panodan beslenen IT panosu ayırma trafosu gerektirir; bu trafo modelde yoktur. Ze üst panodan türetilmez (panoya girin) ve Σ%e "denetlenemedi" olur. Yalıtım izleme cihazı IT bölümünün başladığı panoda aranır.
+- **IT bölümü:** TN ya da TT panodan beslenen IT panosu ayırma trafosu gerektirir; bu trafo modelde yoktur. Ze üst panodan türetilmez (panoya girin) ve Σ%e "kontrol edilemedi" olur. Yalıtım izleme cihazı IT bölümünün başladığı panoda aranır.
 
 ## Koruma kuralları ve besleme kablosu
 
@@ -89,7 +89,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 ## Çizimden aktarım (DEVRE ve "Çizimden güncelle")
 
-- GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Boş ya da okunamayan güç 0 sayılmaz: P küçültülmez (bilinen toplam daha büyükse ona çıkar), devre "kontrol edilemedi" olur. Bütün güçler girilip ya da o semboller kaldırılıp yeniden aktarılınca kalkar. P cetvelde elle yazılınca da kalkar (aynı değer yeniden yazılabilir) ve sonraki aktarımlarda geri gelmez; devrenin sembolleri ya da güçleri değişirse yeniden denetlenemez olur. Elle yazılan P çizimdeki bilinen toplamdan küçükse geçerli sayılmaz.
+- GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Boş ya da okunamayan güç 0 sayılmaz: P küçültülmez (bilinen toplam daha büyükse ona çıkar), devre "kontrol edilemedi" olur. Bütün güçler girilip ya da o semboller kaldırılıp yeniden aktarılınca kalkar. P cetvelde elle yazılınca da kalkar (aynı değer yeniden yazılabilir) ve sonraki aktarımlarda geri gelmez; devrenin sembolleri ya da güçleri değişirse yeniden kontrol edilemez olur. Elle yazılan P çizimdeki bilinen toplamdan küçükse geçerli sayılmaz.
 - Blok ya da ilişkili dizi içindeki sembollerin gücü toplanmaz; devre aynı biçimde "kontrol edilemedi" olur. EXPLODE ile parçalayıp yeniden aktarın. TESISATDENETIM iki durumu da "Gücü tam okunamayan devreler" bölümünde listeler. Dış referanstaki semboller sayılmaz.
 - Güzergâh boyuna yay parçaları gerçek uzunluğuyla girer. R12 DXF'ten açılan çizimde çoklu çizgi eski biçimdedir (POLYLINE); güzergâh, kanal ve boru metrajı, şema telleri ondan da okunur. Bu biçimde devre bilgisi yazılmaz, güzergâh etiketinden tanınır: ucu yalnız bir devrenin etiketli güzergâhına değen etiketsiz kol da o devrenin boyuna girer. İki devreye değen ya da güzergâhın başından (pano ucu) çıkan etiketsiz çizgi sayılmaz.
 - Sembol ya da pano taşınıp güzergâh eski yerinde kalırsa "Çizimden güncelle" boyu düzeltemez. Program bunu ayrıca bulur ("güzergâhın dışında"), genel sonuç "uygun" yazılmaz; DEVRE ya da AUTODEVRE ile güzergâh yeniden çizilir. Yalnız programın çizdiği biçimdeki güzergâha bakılır; elle çizilmiş ortak hat bildirilmez. Sınır, sembolün kendi büyüklüğüdür.

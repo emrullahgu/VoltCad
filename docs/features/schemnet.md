@@ -122,7 +122,7 @@ numara sayaçla değişmez: çakışma aranmaz, aynı numara birden çok sinyale
 Tel listesinde (`wires`) kaynak / hedef, telin ucuna doğrudan değen uçlardır; yön kablo listesi ve damar planıyla aynıdır (yukarıdan aşağı, eşitse soldan sağa; çizim yönüne bağlı değildir); uç başka tele T bağlantısıyla bağlıysa
 sinyaldeki öteki uçlar (karşı uçtakiler hariç) `… ` önekiyle yazılır.
 
-## Kalıcılık
+## Nerede saklanır
 
 - **Tel verisi** nesnenin kendisinde: `e._wire = {no, color, cs, cable, core}` → .vcad'de nesneyle; DXF'te VOLTCAD XDATA
   alanı `wire` (JSON, doğrulanır). Tel no etiketi `_wno` → XDATA `wno`.

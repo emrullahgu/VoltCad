@@ -174,7 +174,7 @@ export async function specFlow() {
     const prev = h('pre', { style: 'max-height:36vh;overflow:auto;white-space:pre-wrap;font-size:11px;border:1px solid var(--line,#ccc);padding:6px' });
     const draw = () => {
       res = makeSpec();
-      if (!res) { sum.replaceChildren(h('p', { style: 'color:var(--danger)' }, t('Şartname şablonu yok (forms/sartname/*.vform).'))); return; }
+      if (!res) { sum.replaceChildren(h('p', { style: 'color:var(--danger)' }, t('Şartname şablonu yok.'))); return; }
       const c = res.counts;
       sum.replaceChildren(h('p', {}, t('{items} kalem · {mapped} pozlu ({complete} tam) · {unmapped} poz eşlenmemiş · {missing} poz listede yok · {nocatalog} katalogsuz · katalog: {linked} bağlı, {guessed} tahmin{v}', { items: c.items, mapped: c.mapped, complete: c.complete, unmapped: c.unmapped, missing: c.missing, nocatalog: c.nocatalog, linked: c.linked, guessed: c.guessed, v: c.skipped ? t(' · {skipped} hariç', { skipped: c.skipped }) : '' })));
       warnBox.replaceChildren(...res.warnings.slice(0, 80).map((w) => h('div', { class: 'note', style: 'margin-top:2px' }, `${w.no}: ${w.text}`)),

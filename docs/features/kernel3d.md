@@ -66,8 +66,12 @@ Sistem değişkenleri:
 
 Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCLE, tam ELLIPSE, yerel REGION (delikli ve çok parçalı; iç içelik derinliği çift olan halka dış sınır, tek olan deliktir). Döndürmede bölgenin tüm parçaları ve delikleri kullanılır.
 
-## Veri modeli
+## Veriler
 
+Katı üçgen ağıyla saklanır; taşıma, döndürme ve kaydetme hacmi değiştirmez. Katının nasıl oluşturulduğu (yükseltme, döndürme, birleşim …)
+bilgi olarak kaydedilir ama sonradan değiştirilemez: profili değiştirmek katıyı güncellemez.
+
+<!-- geliştirici -->
 ```
 { type: 'VSOLID', layer, colorIndex, … (ortak özellikler), uid,
   mesh: 'vcm1:<base64>',                                  // sıkıştırılmış ağ (yerel koordinat)
@@ -76,9 +80,10 @@ Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCL
 ```
 
 - **Ağ** `{pos: Float64Array, tri: Uint32Array}`: üçgenler dışarıdan bakıldığında saat yönünün tersinedir (normal dışa). Saklama biçimi `vcm1`: 16 bayt başlık (`'VCM1'`, köşe sayısı, üçgen sayısı, ayrılmış) + Float64 köşeler + Uint32 üçgenler, küçük uçlu, DEFLATE ile sıkıştırılıp base64'e çevrilir. Köşeler Float64 olduğundan gidiş-dönüş **kayıpsızdır** (hacim bit düzeyinde aynı kalır).
-- **UID**: diğer tüm varlıklar gibi <!-- geliştirici -->`document.js` tarafından <!-- /geliştirici -->damgalanır; kopya yeni UID alır, geri al / yinele UID'yi korur.
+- **UID**: diğer tüm varlıklar gibi `document.js` tarafından damgalanır; kopya yeni UID alır, geri al / yinele UID'yi korur.
 - **Geçmiş** (`history`): `op` ∈ `extrude`, `revolve`, `sweep`, `loft`, `slice`, `presspull`, `box`, `wedge`, `cylinder`, `cone`, `sphere`, `torus`, `pyramid`, `union`, `subtract`, `intersect`, `import`; `operands` işlenenlerin UID'leri (profil ya da katılar); `params` ekstrüzyon yüksekliği ya da dönme ekseni / açısı. **Parametrik yeniden hesap yoktur**: kayıt yalnız izlenebilirlik içindir, işlenen sonradan silinse de kayıt kalır ve sonuç ağı değişmez.
 - **Dönüşüm** (`_xf`):  Dünya ağı hesaplanırken Z, düzlemsel benzerlik ölçeği s = √|a·d − b·c| ile çarpılır; determinant negatifse (ayna) üçgen yönü çevrilir, böylece hacim pozitif ve normaller dışa dönük kalır. Boolean ve DXF yazımı dünya ağıyla çalışır; boolean sonucunda `_xf` yoktur.
+<!-- /geliştirici -->
 
 ## Bağıntılar
 
@@ -92,25 +97,41 @@ Profil olabilen nesneler: kapalı LWPOLYLINE / 2B POLYLINE (yaylar dahil), CIRCL
 
 ## Çekirdek ve işçi
 
+Birleşim, fark ve kesişim ayrı bir işlemde hesaplanır; Esc hesabı keser ve çizime hiçbir şey yazılmaz. Sonuç kapalı ve geçerli bir katı
+değilse kaynak katılar korunur. Örnek süreler (64 bölüm): iki küre yaklaşık 0,7 saniye, plakada art arda 64 delik 15–20 saniye. Çok küçük
+ayrıntı büyük harita koordinatlarında yuvarlanabilir.
+
+<!-- geliştirici -->
 `createKernel()` tarayıcıda / Electron'da bir modül işçisi (`worker.js`) kurar; işçi kurulamazsa ya da çökerse bekleyen istekler aynı kodla ana iş parçacığında yeniden çalıştırılır (Node testleri her zaman satır içidir). Protokol: `{id, op, payload}` → `{id, ok, result | error}`; sonuç ağının tamponları aktarılabilir (kopyasız) gönderilir. İşlemler: `boolean`, `extrude`, `revolve`, `slice`, `loft`, `primitive`, `heal`, `info`.
 
 Boolean için iki arka uç vardır:
 
 1. **Manifold** (manifold-3d, Apache-2.0, WASM): `import('manifold-3d')` başarılıysa ya da bir eklenti `setManifoldModule(modül)` ile modülü verirse kullanılır. Manifold ağı Float32 tuttuğundan girdi ortak sınır kutusu merkezine ötelenir, sonuç geri ötelenir. Sonuç su geçirmez değilse ya da hata olursa işlem yerleşik çekirdekle yinelenir (`fallback`).
-2. **js** (yerleşik): önce **yerel kesim** (`localcsg.js`): kutu ağacıyla bulunan kesişen üçgen çiftleri kesişim doğru parçalarıyla bölünür, kesişmeyen üçgenler olduğu gibi kalır; parçalar içeride / dışarıda / eş yüzde diye ışınla (kararsızsa sarım sayısıyla) sınıflanır. Girdi kapalı değilse ya da sonuç kapalı çıkmazsa **BSP** yedeği çalışır: düzlem bölmeli ikili ağaç (BSP) ile çokgen kırpma (Naylor–Thibault yöntemi<!-- geliştirici -->; işlem sırası csg.js (MIT) düzenindedir, kod yeniden yazılmıştır ve özyinelemesizdir<!-- /geliştirici -->). BSP çıktısındaki T-kavşakları onarılır: köşeler toleransla kaynaklanır, bir kenarın iç bölgesine düşen köşeler kenara eklenir, çokgenler kulak kırpma ile yeniden üçgenlenir, yön BFS ile tutarlı hale getirilip dışa çevrilir. Son olarak **eş düzlemli bölgeler birleştirilir** (`mergeCoplanar`): kenar komşuluğuyla bağlı ve aynı düzlemde kalan üçgenlerin sınır halkaları (dış + delikler) çıkarılır, bölge içi köşeler ve yalnız iki yüze değen doğrusal sınır köşeleri atılır, bölge earcut ile delikli çokgen olarak yeniden üçgenlenir ve sonuç yeniden T-kavşak onarımından geçer. Bölge alanı, ağın kapalılığı ve hacmi denetlenir; tutmazsa özgün üçgenler korunur. Böylece BSP'nin bir yüzü her kesicinin düzlemleriyle yeniden bölmesinden doğan parçalar işlemler arasında birikmez: plakaya tek tek delik açmada üçgen sayısı delik başına sabit artar (32 kenarlı silindir deliği başına 132 üçgen; ölçüm: 20 delikte 2 652 üçgen, birleştirme olmadan 8 delikte 54 000'i aşıyordu). Tolerans görelidir: 1e-9 × sınır kutusu köşegeni (ağlar önce ortak merkeze ötelenir; büyük harita koordinatlarında hassasiyet korunur). Tolerans kutu köşegeninin 1e-9'udur, UTM metre çizimlerinde koordinat yuvarlamasından küçük alınmaz. İki yol da kapalı sonuç vermezse (art arda işlemlerin biriken yuvarlaması) yerel kesim, köşegenin 4e-6'sını aşmayan daha geniş toleransla yinelenir; yalnız kapalı ve hacmi koruyan sonuç alınır. Profil halkalarının alanı ve yönü ilk köşeye göre hesaplanır: UTM metre çiziminde milimetrelik profil de katı olur. Ölçülen süreler (64 bölüm, geliştirme bilgisayarı, üç işlem birlikte): küre–küre ~0,7 s, simit–simit ~0,4 s; plakada art arda 64 delik ~15–20 s.
+2. **js** (yerleşik): önce **yerel kesim** (`localcsg.js`): kutu ağacıyla bulunan kesişen üçgen çiftleri kesişim doğru parçalarıyla bölünür, kesişmeyen üçgenler olduğu gibi kalır; parçalar içeride / dışarıda / eş yüzde diye ışınla (kararsızsa sarım sayısıyla) sınıflanır. Girdi kapalı değilse ya da sonuç kapalı çıkmazsa **BSP** yedeği çalışır: düzlem bölmeli ikili ağaç (BSP) ile çokgen kırpma (Naylor–Thibault yöntemi; işlem sırası csg.js (MIT) düzenindedir, kod yeniden yazılmıştır ve özyinelemesizdir). BSP çıktısındaki T-kavşakları onarılır: köşeler toleransla kaynaklanır, bir kenarın iç bölgesine düşen köşeler kenara eklenir, çokgenler kulak kırpma ile yeniden üçgenlenir, yön BFS ile tutarlı hale getirilip dışa çevrilir. Son olarak **eş düzlemli bölgeler birleştirilir** (`mergeCoplanar`): kenar komşuluğuyla bağlı ve aynı düzlemde kalan üçgenlerin sınır halkaları (dış + delikler) çıkarılır, bölge içi köşeler ve yalnız iki yüze değen doğrusal sınır köşeleri atılır, bölge earcut ile delikli çokgen olarak yeniden üçgenlenir ve sonuç yeniden T-kavşak onarımından geçer. Bölge alanı, ağın kapalılığı ve hacmi denetlenir; tutmazsa özgün üçgenler korunur. Böylece BSP'nin bir yüzü her kesicinin düzlemleriyle yeniden bölmesinden doğan parçalar işlemler arasında birikmez: plakaya tek tek delik açmada üçgen sayısı delik başına sabit artar (32 kenarlı silindir deliği başına 132 üçgen; ölçüm: 20 delikte 2 652 üçgen, birleştirme olmadan 8 delikte 54 000'i aşıyordu). Tolerans görelidir: 1e-9 × sınır kutusu köşegeni (ağlar önce ortak merkeze ötelenir; büyük harita koordinatlarında hassasiyet korunur). Tolerans kutu köşegeninin 1e-9'udur, UTM metre çizimlerinde koordinat yuvarlamasından küçük alınmaz. İki yol da kapalı sonuç vermezse (art arda işlemlerin biriken yuvarlaması) yerel kesim, köşegenin 4e-6'sını aşmayan daha geniş toleransla yinelenir; yalnız kapalı ve hacmi koruyan sonuç alınır. Profil halkalarının alanı ve yönü ilk köşeye göre hesaplanır: UTM metre çiziminde milimetrelik profil de katı olur. Ölçülen süreler (64 bölüm, geliştirme bilgisayarı, üç işlem birlikte): küre–küre ~0,7 s, simit–simit ~0,4 s; plakada art arda 64 delik ~15–20 s.
 
-<!-- geliştirici -->**Önemli:** bu dalda `package.json` değiştirilmediği için manifold-3d bağımlılık olarak **eklenmemiştir**; kurulu değilken tüm boolean işlemleri yerleşik `js` çekirdeğiyle yapılır ve testler bunu doğrular.<!-- /geliştirici --> Manifold bağlayıcısı sahte modülle (API biçimi) sınanmıştır, gerçek WASM ile sınanmamıştır. Paket eklendiğinde (`npm i manifold-3d`) ek kod gerekmeden `auto` kipte devreye girer; sürüm ve lisans dosyası eklenmeden önce doğrulanmalıdır.
+**Önemli:** bu dalda `package.json` değiştirilmediği için manifold-3d bağımlılık olarak **eklenmemiştir**; kurulu değilken tüm boolean işlemleri yerleşik `js` çekirdeğiyle yapılır ve testler bunu doğrular. Manifold bağlayıcısı sahte modülle (API biçimi) sınanmıştır, gerçek WASM ile sınanmamıştır. Paket eklendiğinde (`npm i manifold-3d`) ek kod gerekmeden `auto` kipte devreye girer; sürüm ve lisans dosyası eklenmeden önce doğrulanmalıdır.
+<!-- /geliştirici -->
 
 ## Görüntüleme
 
 - **2B (plan)**: <!-- geliştirici -->`registerEntityTess('VSOLID', …)` ile <!-- /geliştirici -->özellik kenarlarının XY izdüşümü çizilir<!-- geliştirici --> (`geometry.js` değiştirilmedi)<!-- /geliştirici -->. Düşey kenarlar noktaya indiği için, üst üste düşen kenarlar bir kez çizilir. Seçim, sınır kutusu, yakalama, yazdırma ve PDF bu çizgileri kullanır.
-- <!-- geliştirici -->**3B**: yeni `registerView3dProvider({entity?, scene?})` uzantı noktası `collect3D` içindedir.<!-- /geliştirici --> `entity(e, api)` model ve blok içindeki her nesne için çağrılır; `true` dönerse yerleşik çizim atlanır. `scene(api)` model gezildikten sonra bir kez çağrılır (nesneye bağlı olmayan geometri). `api`: `tri`, `quad`, `edge`, `seg`, `triArray` (toplu üçgen; üçüncü değişken `true` ise dizi tek katının tamamıdır ve kesitte iç kabukları boşluk sayılır), `m` (blok dönüşümü), `zOff`, `col`, `layer`, `depth`, `doc`, `colorOf`, `stats`. Görsel stiller (tel kafes, gölgeli, gizli çizgi), Z kesit düzlemi, 3B ölçüm (köşe yakalama) ve 3B dışa aktarma (glTF / STL / OBJ / 3MF) katıları kendiliğinden görür. <!-- geliştirici -->Mevcut `registerView3DAddon` sahneye three.js nesnesi ekler ve `collect3D`'ye girmez; ikisi ayrı kayıtlardır.<!-- /geliştirici --> Hata veren sağlayıcı yok sayılır.
+<!-- geliştirici -->
+- **3B**: yeni `registerView3dProvider({entity?, scene?})` uzantı noktası `collect3D` içindedir. `entity(e, api)` model ve blok içindeki her nesne için çağrılır; `true` dönerse yerleşik çizim atlanır. `scene(api)` model gezildikten sonra bir kez çağrılır (nesneye bağlı olmayan geometri). `api`: `tri`, `quad`, `edge`, `seg`, `triArray` (toplu üçgen; üçüncü değişken `true` ise dizi tek katının tamamıdır ve kesitte iç kabukları boşluk sayılır), `m` (blok dönüşümü), `zOff`, `col`, `layer`, `depth`, `doc`, `colorOf`, `stats`. Görsel stiller (tel kafes, gölgeli, gizli çizgi), Z kesit düzlemi, 3B ölçüm (köşe yakalama) ve 3B dışa aktarma (glTF / STL / OBJ / 3MF) katıları kendiliğinden görür. Mevcut `registerView3DAddon` sahneye three.js nesnesi ekler ve `collect3D`'ye girmez; ikisi ayrı kayıtlardır. Hata veren sağlayıcı yok sayılır.
+<!-- /geliştirici -->
 - Kapalı / dondurulmuş katmandaki katı çizilmez; blok içindeki katı INSERT dönüşümü, Z'si ve Z ölçeğiyle çizilir ve dışa aktarılır (iç içe bloklarda birikmiş ölçek).
 
 ## Dosya biçimleri
 
+`.vcad` katıyı kayıpsız saklar. Dosyadaki ağ verisi eksikse açılışta uyarı verilir.
+
+DXF 2004'te katı çok yüzlü ağ (POLYFACE) olarak yazılır; VoltCAD dosyayı yeniden açınca katıyı geri kurar.
+
+<!-- geliştirici -->
 - **.vcad**: varlık olduğu gibi saklanır (`mesh` dizgisi). Toplam ağ verisi 256 KiB'ı aşarsa dosya zip kapsayıcısına geçer ve her ağ `mesh/<n>.vcm` girdisinde ikili olarak (yeniden sıkıştırılmadan) durur; JSON'da `vcad-mesh:mesh/<n>.vcm` başvurusu kalır (base64'ün %33 şişmesi olmaz). Açılışta eksik girdi uyarı olarak bildirilir. Gidiş-dönüşte üçgen sayısı, hacim, UID, geçmiş ve `_xf` aynı kalır.
+<!-- /geliştirici -->
+<!-- geliştirici -->
 - **DXF 2004**: VSOLID, **POLYFACE MESH** olarak yazılır (AutoCAD DXF Reference, ENTITIES → POLYLINE / VERTEX): `POLYLINE` (alt sınıf `AcDbPolyFaceMesh`, 70 = 64, 71 = köşe sayısı, 72 = yüz sayısı), ardından köşe `VERTEX`'leri (`AcDbPolyFaceMeshVertex`, 70 = 192) ve yüz kayıtları (`AcDbFaceRecord`, 70 = 128, 71–73 = 1 tabanlı köşe numaraları; negatif numara o köşeden başlayan kenarın görünmez olduğunu gösterir), en sonda `SEQEND`. Köşeler dünya koordinatındadır (`_xf` ağa işlenir). 71 / 72 alanları 16 bitlik olduğundan 32 000 köşeyi / yüzü aşan ağ birden çok POLYFACE'e bölünür.
+<!-- /geliştirici -->
 - **XDATA işareti**: her parçada `VOLTCAD` uygulama adıyla `_vsolid = S<n>|<parça>|<parça sayısı>`; ilk parçada ayrıca UID ve geçmiş (`_vsop`, `_vsopr`; UID listesi 240 karakteri aşarsa DXF'te kısaltılır, .vcad'de tam kalır). Yeniden açılışta işaretli parçalar tek VSOLID olarak geri kurulur (parça sınırındaki yinelenen köşeler kaynaklanır). Parçası eksik grup ya da işaretsiz (yabancı) POLYFACE katıya çevrilmez; ham kayıt olarak saklanır ve kaydederken aynen yazılır. Başka bir CAD'de çoğaltılmış işaretli POLYFACE'lerin her kopyası ayrı katı olur, UID yalnız ilkinde kalır.
 - **DXF R12**: POLYFACE yazılmaz; katı plan görünüşündeki çizgileriyle (patlatılmış) yazılır.
 - Diğer CAD programları POLYFACE'i katı olarak değil ağ olarak görür; orada düzenlenirse VoltCAD'e dönüşte işaret korunduğu sürece yeni köşe konumlarıyla katı kurulur (su geçirmezlik MASSPROP ile denetlenebilir).
@@ -129,7 +150,9 @@ Boolean için iki arka uç vardır:
 - **LOFT** kesitleri yatay düzlemlerdedir ve düz yüzeylerle bağlanır; delikli kesit, kılavuz eğri ve yumuşak geçiş yoktur.
 - **SLICE** açık katıyı atlar. Boolean ve INTERFERE açık katı içeren seçimi reddeder.
 - **Geçmiş parametrik değildir**: profil ya da işlenen değişince katı güncellenmez; tutamaçla yüz / köşe düzenleme yoktur (düz yüz için PRESSPULL).
+<!-- geliştirici -->
 - **Yerleşik çekirdek**: eş düzlemli bölge birleştirme yalnız sonuç kapalıysa uygulanır; birleştirilen yüzler uzun ince üçgenler içerebilir (earcut). Eğri yüzler (silindir yan yüzleri) tek tek düzlemsel kalır. Yalnız bir çizgide değen gövdeler tek nesnede ayrı kapalı kabuklar olur; uçları başka yerden bağlı kısa değme çizgisi orta noktasından ayrılır. Dilim yüzünde delik köprüsüne denk gelen köşeler üçgenlere eklenir. Neredeyse çakışık (tolerans sınırındaki) yüzlerde sonuç bozulabilir; açık sonuç reddedilir. Çok ince bölümlü (256) kürelerde işlem saniyeler sürer; Esc keser. Kendini kesen ağlarda sonuç tanımsızdır.
+<!-- /geliştirici -->
 - **Plan görünüşü** gizli çizgi ayıklamaz: tüm özellik kenarlarının izdüşümü çizilir (alt ve üst yüz kenarları üst üste). Kesit / FLATSHOT: bkz. section3d.md.
 - **Yabancı POLYFACE** (işaretsiz) dosyada korunur ve 3B görünümde çizilir (acis3d.js); katı komutlarında kullanmak için CONVTOSOLID.
 - 3B görünüm yalnız Model'i gösterir; paftadaki katı plan çizgileriyle görünür.

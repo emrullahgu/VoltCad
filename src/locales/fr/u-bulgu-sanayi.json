@@ -1,6 +1,6 @@
 {
   " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 issu du calcul de court-circuit du réseau, KISADEVRE)",
-  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus} : l’étiquette d’arc du dessin indique {was} cal/cm² ; le jeu de barres n’a plus de résultat valide — étiquette non vérifiable",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi": "{bus} : l’étiquette d’arc du dessin indique {was} cal/cm² ; le jeu de barres n’a plus de résultat valide — étiquette non vérifiable",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus} : l’étiquette d’arc du dessin est obsolète — elle indique {was} cal/cm², le résultat actuel est {now} cal/cm². Supprimez l’étiquette et replacez-la avec ARKETIKET",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA : coupure en {v2} < 0,1 s — aucune donnée d’énergie passante (I²t) ; la valeur Icw²·tcw = {icw} A²s de la canalisation préfabriquée doit être vérifiée avec les données du fabricant",
   "ağ {ik} kA": "réseau {ik} kA",

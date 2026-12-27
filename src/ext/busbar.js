@@ -281,7 +281,7 @@ async function buswayDialog() {
       const saveTypes = () => {
         let arr;
         try { arr = ta.value.trim() ? JSON.parse(ta.value) : []; } catch (err) { msg.textContent = t('JSON okunamadı: {message}', { message: err.message }); return; }
-        if (!Array.isArray(arr)) { msg.textContent = t('Dizi bekleniyor'); return; }
+        if (!Array.isArray(arr)) { msg.textContent = t('Dosya biçimi tanınmadı: bara kanalı tiplerinin listesi bekleniyor'); return; }
         const ok = arr.map(normalizeBuswayType).filter(Boolean);
         const x = storeBusway(true); x.types = ok; persist();
         msg.textContent = t('{okCount} tip kaydedildi{v} — pencereyi yeniden açınca listede görünür', { okCount: ok.length, v: ok.length < arr.length ? t(' ({v} geçersiz kayıt atıldı: id, In, R20 zorunlu)', { v: arr.length - ok.length }) : '' });

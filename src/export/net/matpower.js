@@ -6,7 +6,7 @@
 //   Kaynak: Zs ≠ 0 ise iç bara (EMK arkası) + Zs dalı; ideal kaynakta üreteç doğrudan barada. İlk enerjili kaynak salınım
 //           barası (type 3); diğerleri PV (type 2), Pg = VoltCAD çözümündeki EMK gücü (varsa; yoksa 0 — not düşülür), Vg = |E|.
 //   Dal: r, x birim değer (Zbase = kV² / baseMVA), b = 0; sıfır empedans → x = 1e-6 (not).
-//   Yük: bara başına üç fazın toplamı (Pd, Qd MW / MVAr). Sabit empedans yükleri Gs/Bs olarak (anma geriliminde güç),
+//   Yük: bara başına üç fazın toplamı (Pd, Qd MW / Mvar). Sabit empedans yükleri Gs/Bs olarak (anma geriliminde güç),
 //        sabit akım yükleri sabit güç kabul edilir (not). Tek fazlı yükler dengeli eşdeğere toplanır: nötr ve
 //        dengesizlik etkisi MATPOWER'da yoktur — sonuç dengesiz VoltCAD çözümüyle yalnız dengeli ağda örtüşür.
 import { fnum, oneLine } from './core.js';

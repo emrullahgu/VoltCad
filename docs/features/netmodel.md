@@ -142,9 +142,9 @@ Madde numaraları IEC 60364-4-44 Ed.2.2 (2018) içindekiler listesinden doğrula
 | CEP yok | hata | Birbirine bağlanabilen ≥ 2 TN-S / TN-C-S kaynakta CEP tanımlı değil. Kaynakların yıldız noktaları N-PE bağlantısını yalnız tek bir merkezi noktada yapar. **IEC 60364-4-44 444.4.6 "Multiple-source supply" (Ed.3.0: 444.4.7)** |
 | CEP grup dışında | hata | CEP barası grubun dışında. Her çok kaynaklı grubun kendi tek CEP'i olmalıdır |
 | Ek N-PE köprüsü | hata | Kaynakta ayrıca N-PE köprüsü var. Nötr akımı PE'ye kaçar. 444.4.6 ve IEC 60364-5-54:2011 543.4 |
-| Topraklama yeri bilinmiyor | denetlenemedi | Yıldız noktasının topraklandığı yer girilmemiş |
+| Topraklama yeri bilinmiyor | kontrol edilemedi | Yıldız noktasının topraklandığı yer girilmemiş |
 | `poles3` | hata | Kaynak giriş ya da kuplaj şalteri 3 kutuplu. Alternatif kaynağa aktarma yapan cihaz nötrü de anahtarlamalıdır. **IEC 60364-4-44 444.4.7 "Transfer of supply" (Ed.3.0: 444.4.8)** |
-| Kutup sayısı bilinmiyor | denetlenemedi | Kutup sayısı girilmemiş (4P gerekir) |
+| Kutup sayısı bilinmiyor | kontrol edilemedi | Kutup sayısı girilmemiş (4P gerekir) |
 | Farklı sistem tipleri | hata | Aynı tesisi besleyebilen kaynakların sistem tipleri farklı |
 | Çok kaynaklı TN-C | uyarı | Çok kaynaklı TN-C. PEN anahtarlanamaz ve nötr akımı yapıya dağılır; TN-S + tek CEP önerilir |
 | PEN yeniden birleşiyor | hata | TN-S (ya da TN-C-S) baranın aşağısında TN-C bara var. PEN, N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez. **IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors"** (alt madde 543.4.3) |
@@ -161,7 +161,7 @@ Tali pano besleme ve devre şalterleri bu kuralın dışındadır.
 
 **TN-C-S kaynak.** Çok kaynaklı kuralda TN-S ile aynı işlem görür: tesis tarafı CEP'ten sonra TN-S'dir. Kaynakla CEP arasında PEN bulunmamalıdır.
 
-## Kalıcılık
+## Nerede saklanır
 - Ağ modeli (`doc.net`) `.vcad` dosyasında `docExt.net` olarak saklanır (`registerNativeHook`, `src/document.js toNative/loadNative`). <!-- geliştirici -->`src/vcadfile.js` kapsayıcısı değişmedi; veri JSON gövdesinin içindedir.<!-- /geliştirici -->
 - Veri boşsa dosyaya yazılmaz. Ağ verisi olmayan bir `.vcad` açılınca önceki ağ modeli temizlenir.
 - Geçersiz kayıtlar atılır: yinelenen ya da hatalı kimlik, bilinmeyen tür, 3/4 dışındaki kutup, bilinmeyen alanlar. Eksik varsayılanları tamamlar.

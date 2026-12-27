@@ -76,5 +76,5 @@ export function runNotes(D, runs) {
   if (bayat.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: list(bayat) }), 9, { bold: true });
   const eksik = runs.filter((r) => r.skipped > 0);
   if (eksik.length) D.para(skippedNote(eksik.map((r) => `${r.name || '—'}: ${r.skipped}`)), 9, { bold: true });
-  if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}', { list: list(eski) }), 9, { bold: true });
+  if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği kontrol edilemedi — yeniden hesaplayın: {list}', { list: list(eski) }), 9, { bold: true });
 }

@@ -271,7 +271,7 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   };
   st.filters.forEach((f, i) => { if (f.on) addFilter(f.bus, f, f.name || `${{ cap: t('Kondansatör'), detuned: t('Filtreli kademe'), tuned: t('Filtre') }[f.type]} ${i + 1} (${f.bus})`, 'user'); });
   if (st.useLfComp && Array.isArray(lf?.comp)) {
-    for (const c of lf.comp) if (c.Qsw > 0) addFilter(c.bus, { type: st.lfCompP > 0 ? 'detuned' : 'cap', Qeff: c.Qsw, p: st.lfCompP || null }, `${c.name} kompanzasyonu (YUKAKISI, ${nf(c.Qsw, 1)} kVAr)`, 'lf');
+    for (const c of lf.comp) if (c.Qsw > 0) addFilter(c.bus, { type: st.lfCompP > 0 ? 'detuned' : 'cap', Qeff: c.Qsw, p: st.lfCompP || null }, `${c.name} kompanzasyonu (YUKAKISI, ${nf(c.Qsw, 1)} kvar)`, 'lf');
   }
   // yükler: harmonik kaynağı ya da (isteğe bağlı) doğrusal sönüm
   const injections = [], fund = [], vfdAuto = [], lost = [];

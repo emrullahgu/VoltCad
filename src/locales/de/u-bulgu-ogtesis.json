@@ -26,10 +26,10 @@
   "Koruma koordinasyonu: {name} şebeke S\"k {was} MVA, projede şimdi {now} MVA": "Schutzkoordination: {name} Netz-S\"k {was} MVA, im Projekt jetzt {now} MVA",
   "Ağ (dokunma) gerilimi Em izin verilen değeri aşıyor": "Maschenspannung (Berührungsspannung) Em überschreitet den zulässigen Wert",
   "Adım gerilimi Es izin verilen değeri aşıyor": "Schrittspannung Es überschreitet den zulässigen Wert",
-  "Topraklama ağı hesabı denetlenemedi": "Die Erdungsnetzberechnung konnte nicht geprüft werden",
+  "Topraklama ağı hesabı kontrol edilemedi": "Die Erdungsnetzberechnung konnte nicht geprüft werden",
   "Hesap sekmesinde IEEE 80 topraklama ağı girdilerini tamamlayın": "Eingaben für das Erdungsnetz nach IEEE 80 auf der Registerkarte Berechnung vervollständigen",
   "Çizimdeki topraklama ağı notu hesap sonucuna uymuyor": "Der Erdungsnetzvermerk in der Zeichnung stimmt nicht mit dem Rechenergebnis überein",
   "Eski ağı ve notunu silip TOPRAKAG ile yeniden çizin": "Altes Netz samt Vermerk löschen und mit TOPRAKAG neu zeichnen",
   "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI (ungeprüfte UTp(tf)-Kennlinie), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (veralteter Zeichnungsvermerk), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (LPS-Klasse unzureichend)",
-  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "Transformatorleistung nicht prüfbar: Leistungsbedarf der versorgten Verteiler ({list}) {S} kVA > Transformatoren mit bekannter Leistung {Sr} kVA; die Leistung der parallelen Quelle ist unbekannt"
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "Transformatorleistung nicht prüfbar: Leistungsbedarf der versorgten Verteiler ({list}) {S} kVA > Transformatoren mit bekannter Leistung {Sr} kVA; die Leistung der parallelen Quelle ist unbekannt"
 }

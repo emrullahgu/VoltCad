@@ -13,7 +13,7 @@
 - `.PAN` / `.OND` dosyası **Aç** ya da sürükle-bırak ile açıldığında da içe aktarma penceresi gelir (`registerFileImporter`).
 - **Elektrik → Güneş enerjisi (GES)** menüsü: "FV string boyutlandırma…", "FV modül / evirici içe aktar (PAN, OND)…" (ikincisi **Dosya → İçe aktar** altında da vardır).
 
-## Veri modeli (`data/pv/schema.json`, `src/pv/schema.js`)
+## Veriler (`data/pv/schema.json`, `src/pv/schema.js`)
 Katalog kaydı biçimi değişmez (`src/catalog.js`, `voltcad.catalog/1`); FV verisi kaydın yeni **`pv`** alt nesnesindedir. <!-- geliştirici -->Birimler alan adındadır. `data/pv/schema.json`, `PV_SCHEMA`'nın dosya kopyasıdır (test eşitliği denetler); `$defs.module` ve `$defs.inverter` iki türün şemasıdır.<!-- /geliştirici -->
 
 **Modül (`PV_MODULE`)** — zorunlu: `Pmax_W`, `Voc_V`, `Isc_A`, `Vmp_V`, `Imp_A` (STC). İsteğe bağlı: `tolPlus_pct`, `tolMinus_pct`, sıcaklık katsayıları **%/K**: `alphaIsc_pct`, `betaVoc_pct`, `betaVmp_pct`, `gammaPmp_pct`; `NOCT_C`, `NMOT_C`; `technology`, `cellsSeries`, `cellsParallel`, `bypassDiodes`; `VsysMax_V` (IEC en yüksek sistem gerilimi), `VsysMaxUL_V`; **`ImaxOCPR_A`** (I_MOD_MAX_OCPR, en büyük seri sigorta değeri); `bifaciality`; `kI` (kayda özel K_I önerisi). Boyutlar ve ağırlık katalogun `mech` alanında (mm, kg).
@@ -69,7 +69,7 @@ Sıcaklık düzeltmesi: **X(T) = X_STC · [1 + c_X/100 · (T − 25 °C)]** (c_X
 ## Kural paketi "pv" (`src/rules/pv-strings.js`)
 Yerleşik paket (kimlik `pv`, kaynak `pv`, kapsam `project`); tasarımlar `project.ext.pvstrings.designs`'tan okunur. Kodlar: `PV.VOC.INV`, `PV.VOC.MOD` (hata), `PV.ISC`, `PV.INPUTS`, `PV.MPPT` (hata), `PV.VMP.MIN`, `PV.VMP.MAX`, `PV.IMP`, `PV.REV`, `PV.DCAC`, `PV.PDC`, `PV.KI` (uyarı), `PV.VSTART` (bilgi), `PV.INPUT` (eksik veri, denetlenmedi). Geçen denetimler bulgu üretmez; bulgu kimliği tasarım kimliği + kod + MPPT'den türetilir (yok sayma kalıcıdır). Girdi değişince canlı denetim (RULELIVE) yeniden planlanır.
 
-## Kalıcılık
+## Nerede saklanır
 - Tasarımlar pano projesinin eklenti verisinde: `ext.pvstrings = {v: 1, designs: [...], cur}` (.vcad "panels" ve tarayıcı deposu). Her tasarım `{id, name, moduleId, moduleLabel, module, inverterId, inverterLabel, inverter, site, opts, config: {ns, np, mpptsUsed, nInv | mppts: [{ns, np}]}, stringFuse, parallelGroup, report}` tutar.
 - Modül / evirici verisi tasarıma **kopyalanır** (katalog olmadan da denetlenir) ve kayıt **proje kataloğuna gömülür** (`ext.catalog`), böylece .vcad kendi başına yeterlidir. DXF'e yazılacak çizim nesnesi yoktur (yerleşim ve string kablolama `GESYERLES` komutundadır).
 

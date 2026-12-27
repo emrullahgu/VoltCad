@@ -59,7 +59,7 @@ test('GESVERIM: girdi değişince eski sonuç bayat işaretlenir, dışa aktarı
   dene('tasarım yok', () => { k.project.ext.pvstrings.designs = []; }, () => { k.project.ext.pvstrings.designs = [k.design]; });
   dene('ihracat sınırı', () => { s.self.exportLimit_kW = 5; }, () => { s.self.exportLimit_kW = null; });
   delete k.project.ext.pvyield.lastSummary.fp;
-  assert.match(k.rapor(), /güncelliği denetlenemedi/);
+  assert.match(k.rapor(), /güncelliği kontrol edilemedi/);
 });
 
 test('verim: γ işareti / birimi, kayıp oranları ve evirici verimi olanaksızsa hesap yapılmaz', () => {

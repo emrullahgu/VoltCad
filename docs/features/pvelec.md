@@ -70,8 +70,13 @@ Yerleşik paket (kaynak `pv`, kapsam `project`). Yalnız **GESDC ayarı olan** t
 - **Kontrol listesi** (24 madde; genel, proje, DC, AC, koruma, topraklama, yapı, devreye alma): her maddede bölüm, metin, dayanak, bağlı kural kodları, doğrulama tarihi ve durum vardır. Dayanaklarda yalnız yönetmelik adı, RG tarih / sayı ve (biliniyorsa) madde atfı vardır — **mevzuat metni kopyalanmaz**; madde numaraları bilinmediği için `null` ve "madde no. doğrulanmalı" yazılır. Tüm maddeler **"kullanıcı doğrulamalı"** durumundadır. Kaynaklar: Lisanssız Elektrik Üretim Yönetmeliği (RG 12.05.2019 / 30772), Elektrik Tesisleri Proje Yönetmeliği, Elektrik İç Tesisleri Yönetmeliği, Topraklamalar Yönetmeliği, Kuvvetli Akım Tesisleri Yönetmeliği, Bağlantı ve Sistem Kullanım Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik, kurumun kesin proje kapsamı, IEC standartları — hepsi `dogrulandi: false`. 2025–2026 değişiklikleri ve EPDK kararları esas alınmadı (birincil kaynaktan açılamadı); hiçbir eşik bu dosyadan koda gömülmez.
 - Durum: maddenin `kontrol` kodlarından biri hata → "UYGUN DEĞİL", uyarı → "uyarı", veri eksik → "denetlenmedi", hepsi geçti → "hesapla uygun (doğrulanmalı)"; kodsuz madde "kullanıcı doğrulamalı" ya da GESRAPOR penceresinde işaretlendiyse "kullanıcı işaretledi".
 
-## Kalıcılık
+## Nerede saklanır
+
+GESDC ayarları, künye ve denetim listesi `.vcad` dosyasında saklanır.
+
+<!-- geliştirici -->
 - GESDC ayarları, künye ve denetim listesi `.vcad` dosyasında saklanır. Ayar: `{earthing, string: {L, S, install, Tamb, group, groupMode, Tcond}, main: {…}, izOverride: {kesit: Iz}, combiner, nSub, fuse: {mode, In, Un}, sub: {mode, In}, sw: {Ue, Ie, integrated}, vd: {string, main, total}, spd: {lps, sepKept, dc, near, UwInv, UwMod, Lcable}, ac: {U, U0, sys, cosphi, L, S, method, Tamb, group, In, vdLimit, cableType, spd, spdInv, Lspd, uwCat, connection, trafo_kVA, mainIn}, report}`.
+<!-- /geliştirici -->
 - DXF / DWG: tek hat şeması çizim nesneleri ve sembol blokları olarak.
 - "Elektrik hesap raporuna ekle" işaretli ayarlar "3A. Ek hesaplar" altına yazılır; hatalar "4. Sonuç" listesine eklenir.
 

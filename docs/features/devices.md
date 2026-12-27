@@ -8,7 +8,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 
 ## Ne yapar
 - **Cihaz = bir DT.** Aynı tam tanımı (sayfa yapısı + cihazın kendi `ISLEV`/`KONUM` öznitelikleri + `DT`, ör. `=KUM+TP1-K1`) taşıyan şema sembolleri tek cihazın işlevleridir. Ana işlev (bobin, buton, lamba, motor) cihazı temsil eder; yan işlevler (ana kontaklar, yardımcı kontaklar, klemensler) ona bağlıdır. Parça bilgisi (kontak kapasitesi) ana işlevdedir.
-- **Çapraz referans:** her kontağın yanına bobininin adresi (`/3.2` = sayfa 3, sütun 2) yazılır; bobinin altına kontak görüntüsü (hangi kontak, uç adları, hangi sayfa/sütunda) çizilir. Kesinti noktaları adlarıyla eşleşir ve birbirlerini gösterir.
+- **Çapraz referans:** her kontağın yanına bobininin adresi (`/3.2` = sayfa 3, sütun 2) yazılır; bobinin (koruma cihazında açtırma elemanı kutusunun) altına kontak görüntüsü (hangi kontak, uç adları, hangi sayfa/sütunda) çizilir. Kesinti noktaları adlarıyla eşleşir ve birbirlerini gösterir.
 - **Otomatik güncelleme:** işlev sembolü taşınınca, eklenince, silinince ya da DT değişince başvurular kendiliğinden güncellenir (aynı alanda aynı geri alma adımında).
 - **Denetim:** bobinsiz kontak, bağlanmamış kontak, çift bobin, aynı uç adı, kapasite aşımı, eşsiz / adsız kesinti noktası, sayfasız işlev ve güncel olmayan başvurular kural bulgusu olarak Mesajlar paletine düşer<!-- geliştirici --> (`src/rules.js` tek bulgu şeması, paket `crossref`)<!-- /geliştirici -->.
 - **Yeni şema sembolleri** (Semboller sekmesi → `sema` grubu, katman `E-KUMANDA`): bobin, kapayan / açan / değişken kontak, ana kontak, kapayan / açan buton, sinyal lambası, 3~ motor, klemens, kesinti noktası, PE. Her sembolde uç (pin) meta verisi vardır.
@@ -25,7 +25,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 
 Elektrik → Şema ve cihaz menüsünde `CIHAZLAR`, `CAPRAZREF`, `CREFGIT`, `KONTAKATA` ve `UCNUM` bulunur; `CROSSREFUPDATE` menüde yoktur: komut satırından ya da **Cihazlar** sekmesindeki **Güncelle** düğmesinden çalışır. Komutla yapılan her güncelleme **tek geri alma adımıdır**; birden çok alanı (model + paftalar) etkileyen değişiklikler her alanın kendi geri alma yığınına bağlı adımlarla yazılır (`src/multicommit.js`, YAPI/DTNUM ile aynı düzen). Eksik uç adı ataması (seçiliyse) ondan önce ayrı bir adımdır. Ayar değişikliği güncelleme adımıyla birlikte geri alınır.
 
-## Veri modeli
+## Veriler
 ### İşlev (function)
 Şemadaki bir INSERT. Türü öncelik sırasıyla: nesneye kaydedilmiş tür → proje blok eşlemesi ( `{BLOK: tür | ''}`, `''` = işlev değil) → VoltCAD şema sembolünün `fn` alanı. Dinamik bloklarda etkin durumun bloğu esas alınır.
 
@@ -117,7 +117,7 @@ VoltCAD'in kendi çizimleridir; IEC 60617 veri tabanındaki genel gösterim **fi
 
 Semboller mevcut `SYMBOLS` listesinin sonuna eklenir; Semboller sekmesi, Paletler ve SEMBOL aracı onları kendiliğinden gösterir (`sema` grubu, oto. katman `E-KUMANDA`). Patlatılmış sembol araması (COUNT) için hepsinin doğru parçası vardır.
 
-## Kalıcılık
+## Nerede saklanır
 - `.vcad`: ayarlar, öznitelikler, işlev türleri ve kontak görüntüleri saklanır.
 - DXF 2004: öznitelikler ATTRIB olarak; `_fnKind` ve `_cref` VOLTCAD XDATA'sında (`fnKind`, `cref`). Görüntü sahibi bobinin **UID'siyle** eşleştiğinden kalıcı UID (`src/ext/vcad2.js`) korunmalıdır; UID'siz bir DXF açılırsa ilk güncellemede eski görüntüler silinip yeniden çizilir.
 - Ayarlar DXF'e yazılmaz.

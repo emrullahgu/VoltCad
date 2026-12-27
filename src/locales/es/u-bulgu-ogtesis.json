@@ -26,10 +26,10 @@
   "Koruma koordinasyonu: {name} şebeke S\"k {was} MVA, projede şimdi {now} MVA": "Coordinación de protecciones: {name} S\"k de red {was} MVA, ahora {now} MVA en el proyecto",
   "Ağ (dokunma) gerilimi Em izin verilen değeri aşıyor": "La tensión de malla (de contacto) Em supera el valor admisible",
   "Adım gerilimi Es izin verilen değeri aşıyor": "La tensión de paso Es supera el valor admisible",
-  "Topraklama ağı hesabı denetlenemedi": "No se pudo comprobar el cálculo de la malla de puesta a tierra",
+  "Topraklama ağı hesabı kontrol edilemedi": "No se pudo comprobar el cálculo de la malla de puesta a tierra",
   "Hesap sekmesinde IEEE 80 topraklama ağı girdilerini tamamlayın": "Complete los datos de la malla de puesta a tierra IEEE 80 en la pestaña Cálculo",
   "Çizimdeki topraklama ağı notu hesap sonucuna uymuyor": "La nota de la malla de puesta a tierra del dibujo no coincide con el resultado del cálculo",
   "Eski ağı ve notunu silip TOPRAKAG ile yeniden çizin": "Borre la malla antigua y su nota y vuelva a dibujarla con TOPRAKAG",
   "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI (curva UTp(tf) sin verificar), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (nota de dibujo desactualizada), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (clase de SPCR insuficiente)",
-  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "No se pudo comprobar la potencia del transformador: demanda de los cuadros alimentados ({list}) {S} kVA > transformadores de potencia conocida {Sr} kVA; se desconoce la potencia de la fuente en paralelo"
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "No se pudo comprobar la potencia del transformador: demanda de los cuadros alimentados ({list}) {S} kVA > transformadores de potencia conocida {Sr} kVA; se desconoce la potencia de la fuente en paralelo"
 }

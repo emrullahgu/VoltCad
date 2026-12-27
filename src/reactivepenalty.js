@@ -5,8 +5,8 @@
 // ÖNEMLİ: Sınırlar, bedellendirme kuralı ve birim fiyatlar DEĞİŞTİRİLEBİLİR TABLODUR ve "doğrulanmalı" işaretlidir. Varsayılanlar
 // EPDK tüketici mevzuatında yaygın olarak uygulanan değerlerdir (50 kVA ve üstü endüktif %20 / kapasitif %15, 50 kVA altı %33 / %20; sınır aşılınca dönemin TÜM reaktif
 // enerjisi bedellenir); yürürlükteki yönetmelik, EPDK tarife tabloları ve dağıtım şirketinin uygulamasıyla doğrulanmalıdır.
-// Birim fiyat (TL/kVArh) varsayılan tabloda BOŞTUR: fiyat faturadan ya da yürürlükteki tarife tablosundan girilir; uydurma
-// fiyat verilmez. Fiyat yoksa tutar hesaplanmaz, yalnız bedellenecek kVArh gösterilir.
+// Birim fiyat (TL/kvarh) varsayılan tabloda BOŞTUR: fiyat faturadan ya da yürürlükteki tarife tablosundan girilir; uydurma
+// fiyat verilmez. Fiyat yoksa tutar hesaplanmaz, yalnız bedellenecek kvarh gösterilir.
 
 import { tanOf, requiredQc, stepPlan, cosForRatio, REACTIVE_LIMITS, STEP_MAX } from './compensation.js';
 import { PdfDoc } from './pdfdoc.js';
@@ -76,7 +76,7 @@ export function parseTable(text) {
 }
 export const tableText = (tb) => JSON.stringify(normalizeTable(tb), null, 2) + '\n';
 
-/** Fatura dönemi satırı: {period, Wa kWh, Wri kVArh, Wrc kVArh, priceInd?, priceCap? TL/kVArh, hours?, peakKw?} */
+/** Fatura dönemi satırı: {period, Wa kWh, Wri kvarh, Wrc kvarh, priceInd?, priceCap? TL/kvarh, hours?, peakKw?} */
 export function normalizeInvoice(r, i = 0) {
   const o = r && typeof r === 'object' ? r : {};
   return {
@@ -104,7 +104,7 @@ export function parseLooseNum(s, { loneDot = 'thousands' } = {}) {
 }
 
 /**
- * Fatura tablosu metni (CSV / TSV / yapıştırılan Excel aralığı). Sütunlar: dönem; aktif kWh; endüktif kVArh; kapasitif kVArh;
+ * Fatura tablosu metni (CSV / TSV / yapıştırılan Excel aralığı). Sütunlar: dönem; aktif kWh; endüktif kvarh; kapasitif kvarh;
  * [endüktif birim fiyat; kapasitif birim fiyat; çalışma saati; demant kW]. Başlık satırı (sayı olmayan) atlanır.
  * Baştaki boş hücre (dönem adı yok) sütun olarak korunur. ambiguous: ayırıcısı iki türlü okunabilen (tek ayırıcı + üç hane;
  * "1.234" binlik, "845,250" ondalık okundu) enerji / saat / demant değeri sayısı — arayüz kontrol etmesini ister.
@@ -151,7 +151,7 @@ export const SIZING_DEFAULTS = Object.freeze({
   hoursPerPeriod: 720, // dönem başına çalışma saati (fatura satırında yoksa); ortalama güç P = Wa / saat
   margin: 1.25, // ortalama güçten kurulu kompanzasyon gücüne pay (yük değişkenliği; demant girilmişse kullanılmaz)
   steps: 6, pattern: '1:2:2', round: 2.5,
-  costPerKvar: null, // yatırım birim maliyeti (TL/kVAr), geri ödeme için; boşsa hesaplanmaz
+  costPerKvar: null, // yatırım birim maliyeti (TL/kvar), geri ödeme için; boşsa hesaplanmaz
 });
 
 /** Hedef cos φ alt sınırı: endüktif oran sınırının %90'ını sağlayan cos φ (yukarı yuvarlanır); altındaki hedefle ceza sürer ya da pay kalmaz */
@@ -173,11 +173,11 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   // yalnız bir yönün okuması boşsa o yön bilinmez, öbür yöndeki aşım yine aşımdır
   const rawG = (table?.groups || []).find((x) => x?.key === g.key), rawL = rawG?.limits || table?.limits || {};
   const limErr = (T) => alanDenetimi([[rawL.ind, T('Sınır endüktif / kapasitif [%]'), 0, 100, { acik: true }], [rawL.cap, T('Sınır endüktif / kapasitif [%]'), 0, 100, { acik: true }]], T);
-  const rowErr = (r, i, T, blank = false) => { const ad = normalizeInvoice(r, i).period, bos = { acik: true, bos: true }; return alanDenetimi([[r?.Wa, `${ad}, ${T('Aktif kWh')}`, 0, 1e12, { acik: true }], [r?.Wri, `${ad}, ${T('Endüktif kVArh')}`, 0, 1e12, { bos: blank }], [r?.Wrc, `${ad}, ${T('Kapasitif kVArh')}`, 0, 1e12, { bos: blank }],
+  const rowErr = (r, i, T, blank = false) => { const ad = normalizeInvoice(r, i).period, bos = { acik: true, bos: true }; return alanDenetimi([[r?.Wa, `${ad}, ${T('Aktif kWh')}`, 0, 1e12, { acik: true }], [r?.Wri, `${ad}, ${T('Endüktif kvarh')}`, 0, 1e12, { bos: blank }], [r?.Wrc, `${ad}, ${T('Kapasitif kvarh')}`, 0, 1e12, { bos: blank }],
     [r?.hours, `${ad}, ${T('Saat')}`, 0, 8784, bos], [r?.peakKw, `${ad}, ${T('Demant kW')}`, 0, 1e6, bos], [r?.priceInd, `${ad}, ${T('End. fiyat')}`, 0, 1e6, bos], [r?.priceCap, `${ad}, ${T('Kap. fiyat')}`, 0, 1e6, bos]], T); };
   const girdi = (T) => [...limErr(T), ...(rows || []).flatMap((r, i) => rowErr(r, i, T)),
     ...alanDenetimi([[rawG?.priceInd, T('End. fiyat'), 0, 1e6, { bos: true }], [rawG?.priceCap, T('Kap. fiyat'), 0, 1e6, { bos: true }], [sizing?.targetCos, T('Hedef cos φ'), 0.8, 1], [sizing?.hoursPerPeriod, T('Dönem çalışma saati'), 0, 8784, { acik: true }], [sizing?.margin, T('Ortalama güç payı (×)'), 0, 10, { acik: true }],
-      [sizing?.steps, T('Kademe sayısı'), 1, STEP_MAX], [sizing?.round, T('Birim adım yuvarlama [kVAr]'), 0, 1000], [sizing?.costPerKvar, T(N_('Yatırım birim maliyeti')), 0, 1e6, { bos: true }]], T)];
+      [sizing?.steps, T('Kademe sayısı'), 1, STEP_MAX], [sizing?.round, T('Birim adım yuvarlama [kvar]'), 0, 1000], [sizing?.costPerKvar, T(N_('Yatırım birim maliyeti')), 0, 1e6, { bos: true }]], T)];
   const limBad = limErr(tOut).length > 0;
   const periods = (rows || []).map((r, i) => { const p = periodResult(normalizeInvoice(r, i), tb, g.key); return limBad || rowErr(r, i, tOut, true).length ? { ...p, valid: false, ri: null, rc: null, exInd: false, exCap: false, billInd: 0, billCap: 0, cost: null, missingPrice: false } : p; });
   const valid = periods.filter((p) => p.valid);
@@ -258,7 +258,7 @@ export const reactiveVerdict = (A) => (A.totals.exInd || A.totals.exCap ? 'over'
 /** CSV (; ayraçlı, BOM'lu) */
 export function reactiveCsv(A) {
   const f = (v, d = 2) => (v == null ? '' : String(+(+v).toFixed(d)).replace('.', csvDec()));
-  const head = [tOut('Dönem'), tOut('Aktif (kWh)'), tOut('Endüktif (kVArh)'), tOut('Kapasitif (kVArh)'), tOut('Endüktif oran (%)'), tOut('Kapasitif oran (%)'), tOut('Bedellenen endüktif (kVArh)'), tOut('Bedellenen kapasitif (kVArh)'), tOut('Reaktif bedel')];
+  const head = [tOut('Dönem'), tOut('Aktif (kWh)'), tOut('Endüktif (kvarh)'), tOut('Kapasitif (kvarh)'), tOut('Endüktif oran (%)'), tOut('Kapasitif oran (%)'), tOut('Bedellenen endüktif (kvarh)'), tOut('Bedellenen kapasitif (kvarh)'), tOut('Reaktif bedel')];
   const rows = A.periods.map((p) => [p.period, f(p.Wa, 0), f(p.Wri, 0), f(p.Wrc, 0), f(p.ri), f(p.rc), f(p.billInd, 0), f(p.billCap, 0), p.cost == null ? (p.valid ? '?' : '') : p.missingReading && !p.cost ? '?' : f(p.cost)]);
   rows.push([tOut('Toplam'), f(A.totals.Wa, 0), f(A.totals.ri == null ? null : A.totals.Wri, 0), f(A.totals.rc == null ? null : A.totals.Wrc, 0), f(A.totals.ri), f(A.totals.rc), f(A.totals.billInd, 0), f(A.totals.billCap, 0), f(A.totals.penalty)]);
   return '\ufeff' + [head, ...rows].map((r) => csvRow(r)).join('\r\n') + '\r\n';
@@ -292,7 +292,7 @@ export async function buildReactivePdf(A, meta = {}) {
     [tOut('Endüktif oran (ortalama)'), `${pctOut(nf(T.ri))}  (${tcOut('sınır değer', 'sınır')} ${pctOut(nf(A.limits.ind))})`],
     [tOut('Kapasitif oran (ortalama)'), `${pctOut(nf(T.rc))}  (${tcOut('sınır değer', 'sınır')} ${pctOut(nf(A.limits.cap))})`],
     [tOut('Sınırı aşan dönem (endüktif / kapasitif)'), `${T.exInd} / ${T.exCap}`],
-    [tOut('Bedellenen reaktif enerji'), `${nf(T.billInd, 0)} / ${nf(T.billCap, 0)} kVArh`],
+    [tOut('Bedellenen reaktif enerji'), `${nf(T.billInd, 0)} / ${nf(T.billCap, 0)} kvarh`],
   ]);
   D.heading(tOut('Öneriler'), 2);
   for (const m of A.girdi?.(tOut) || []) D.para(`• ${kararMetni(null, { out: true })}: ${m}`, 9.5);
@@ -305,20 +305,20 @@ export async function buildReactivePdf(A, meta = {}) {
       [tOut('Belirleyici dönem'), I.period],
       [tOut('Hesap gücü P'), `${nf(I.P, 1)} kW ${I.fromPeak ? tOut('(faturadaki demant)') : tOut('(ortalama {p} kW × pay)', { p: nf(I.Pavg, 1) })}`],
       [tOut('Mevcut cos φ₁ → hedef cos φ₂'), `${nf(I.c1, 3)} → ${nf(I.c2, 3)}  (${tOut('hedef endüktif oran')} ${pctOut(nf(I.ratioTarget))})`],
-      [tOut('Gerekli güç Qc = P·(tanφ₁ − tanφ₂)'), `${nf(I.Qc, 1)} kVAr`],
-      [tOut('Önerilen kademe planı'), `${I.plan.steps.map((q) => nf(q, 1)).join(' + ')} = ${nf(I.plan.total, 1)} kVAr`],
+      [tOut('Gerekli güç Qc = P·(tanφ₁ − tanφ₂)'), `${nf(I.Qc, 1)} kvar`],
+      [tOut('Önerilen kademe planı'), `${I.plan.steps.map((q) => nf(q, 1)).join(' + ')} = ${nf(I.plan.total, 1)} kvar`],
       ...(I.invest != null ? [[tOut('Tahmini yatırım'), money(I.invest)], [tOut('Geri ödeme süresi'), I.paybackMonths != null ? tOut('≈ {m} ay', { m: nf(I.paybackMonths, 1) }) : '—']] : []),
     ]);
     D.para(tOut('Kademe planı, harmonik ve rezonans kontrolü için VoltCAD Hesap sekmesindeki kompanzasyon hesabını kullanın (bara kısa devre gücü, reaktörlü kademe). Harmonik ölçümü olan tesiste filtre seçimi ölçüme dayanmalıdır.'), 8.5, { color: '0.35 0.35 0.4' });
   }
   if (A.cap) {
     D.heading(tOut('Kapasitif aşım'), 2);
-    D.para(tOut('Aşım dönemleri: {list}. Düşük yük saatlerinde ortalama ≈ {q} kVAr fazla kapasitif güç devrede kalıyor (dönem saatine bölünmüş ortalama; gerçek değer yük profiline bağlıdır).', { list: A.cap.periods.join(', '), q: nf(A.cap.QLavg, 1) }), 9.5);
+    D.para(tOut('Aşım dönemleri: {list}. Düşük yük saatlerinde ortalama ≈ {q} kvar fazla kapasitif güç devrede kalıyor (dönem saatine bölünmüş ortalama; gerçek değer yük profiline bağlıdır).', { list: A.cap.periods.join(', '), q: nf(A.cap.QLavg, 1) }), 9.5);
   }
   D.bookmark(tOut('Dönem tablosu'), 0);
   D.heading(tOut('Dönem tablosu'), 2);
   D.table([
-    { t: tOut('Dönem'), w: 18 }, { t: 'kWh', w: 18, align: 'right' }, { t: tOut('End. kVArh'), w: 17, align: 'right' }, { t: tOut('Kap. kVArh'), w: 17, align: 'right' },
+    { t: tOut('Dönem'), w: 18 }, { t: 'kWh', w: 18, align: 'right' }, { t: tOut('End. kvarh'), w: 17, align: 'right' }, { t: tOut('Kap. kvarh'), w: 17, align: 'right' },
     { t: tOut('End. %'), w: 12, align: 'right' }, { t: tOut('Kap. %'), w: 12, align: 'right' }, { t: tOut('Bedel'), w: 22, align: 'right' },
   ], A.periods.map((p) => ({
     cells: [p.period, nf(p.Wa, 0), nf(p.Wri, 0), nf(p.Wrc, 0), p.valid ? nf(p.ri) : '—', p.valid ? nf(p.rc) : '—', p.valid ? (p.cost == null || (p.missingReading && !p.cost) ? '?' : money(p.cost)) : '—'],

@@ -44,6 +44,10 @@ Uyarlama kaynağı: ezdxf `src/ezdxf/tools/crypt.py` ve `src/ezdxf/acis/{sat,sab
 
 ## Model
 
+Dosyadaki AutoCAD 3B katıları (3DSOLID, BODY, REGION) yüzey yüzey okunur ve ekranda üçgen ağıyla gösterilir. Okunan yüzeyler düzlem,
+koni / silindir, küre ve tor; kenarlar doğru ve elipstir. Tanınmayan yüzeyi olan katıda neyin gösterilemediği bildirilir.
+
+<!-- geliştirici -->
 SAT dosyası üç üst bilgi satırı (sürüm, kayıt / varlık sayısı, bayrak; ürün kimliği; birim) ve `#` ile biten kayıtlardan oluşur. Kayıt: ad (`plane-surface`, `coedge` …), öznitelik işaretçisi (`$n`), sürüm ≥ 700'de kimlik tamsayısı ve (topoloji / geometri kayıtlarında) "pattern" işaretçisi, ardından veri. `@n` önekli dizgiler tek belirteçtir; `-N` sıra numaraları atlanır; `End-of-ACIS-data` / `End-of-ASM-data` / `Begin-of-ACIS-History-data` okumayı bitirir. SAB aynı kayıtları etiketli ikili belirteçlerle taşır (tamsayı, double, dizgi, işaretçi, mantık, konum/yön vektörü, alt tür ayraçları, kayıt sonu).
 
 Okunan alanlar (veri bölümü, sırayla; işaretçi okuyucu araya giren sayıları — sürüm ≥ 500 kenar parametreleri, yalnız SAB'de bulunan tamsayılar — atlar):
@@ -72,6 +76,7 @@ Yüzey parametrelemeleri (u açı, v yükseklik / enlem / tüp açısı):
 - Tor: `P(u, v) = c + (R + r cos v)(cos u·U + sin u·W) + r sin v·N`; u ve v periyodik.
 
 Yüz normali = yüzey normali × (yüz `reversed` ise −1). Halka yönü ACIS kuralıyla: yüz normali izleyiciye bakarken yüz, yarı kenar zincirinin **solundadır** (dış halka saat yönü tersine, delikler saat yönünde).
+<!-- /geliştirici -->
 
 ## Üçgenleme
 

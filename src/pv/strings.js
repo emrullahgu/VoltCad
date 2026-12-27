@@ -296,7 +296,7 @@ export function checkDesign(design = {}) {
     const okMod = mod.VsysMax_V > 0 ? gate(G.voc, vocMax <= mod.VsysMax_V + EPS, vocStc <= mod.VsysMax_V + EPS) : null;
     if (mod.VsysMax_V > 0) add('PV.VOC.MOD', okMod, 'error', i, vocMax, mod.VsysMax_V, 'V',
       t('{tag}Voc,maks = {vocMax} V {v} modül en yüksek sistem gerilimi {VsysMax_V} V', { tag, vocMax: f1(vocMax), v: vocMax <= mod.VsysMax_V + EPS ? '≤' : '>', VsysMax_V: f1(mod.VsysMax_V, 0) }) + gap(G.voc, okMod), REFS.voc);
-    else missing.add(t('modül en yüksek sistem gerilimi (VsysMax)')) && add('PV.VOC.MOD', null, 'unchecked', i, vocMax, null, 'V', t('{tag}Modül en yüksek sistem gerilimi (VsysMax) yok — Voc,maks = {vocMax} V modül sınırıyla denetlenemedi', { tag, vocMax: f1(vocMax) }), REFS.voc);
+    else missing.add(t('modül en yüksek sistem gerilimi (VsysMax)')) && add('PV.VOC.MOD', null, 'unchecked', i, vocMax, null, 'V', t('{tag}Modül en yüksek sistem gerilimi (VsysMax) yok — Voc,maks = {vocMax} V modül sınırıyla kontrol edilemedi', { tag, vocMax: f1(vocMax) }), REFS.voc);
     const vmpHot = m.ns * L.vmpTmax, vmpCold = m.ns * L.vmpTmin;
     const okLo = gate(G.hot, vmpHot >= inv.Vmppt_min_V - EPS, vmpStc >= inv.Vmppt_min_V - EPS), okHi = gate(G.cold, vmpCold <= inv.Vmppt_max_V + EPS, vmpStc <= inv.Vmppt_max_V + EPS);
     add('PV.VMP.MIN', okLo, 'warning', i, vmpHot, inv.Vmppt_min_V, 'V',
@@ -315,14 +315,14 @@ export function checkDesign(design = {}) {
     // Isc sınırı yoksa en büyük giriş akımı güvenli taraftadır: altında kalan uygun, üstündeki (sınır bilinmediği için) belirsizdir
     else if (imLim > 0) add('PV.ISC', iTot <= imLim + EPS ? true : (missing.add(t('evirici MPPT kısa devre akımı sınırı')), null), 'warning', i, iTot, imLim, 'A',
       t('{tag}Evirici MPPT kısa devre akımı sınırı yok; Np · ISC MAX = {iTot} A {v} en büyük giriş akımı {imLim} A (yaklaşık denetim)', { tag, iTot: f1(iTot, 2), v: iTot <= imLim + EPS ? '≤' : '>', imLim: f1(imLim, 1) }), REFS.iscmax);
-    else missing.add(t('evirici MPPT akım sınırları')) && add('PV.ISC', null, 'unchecked', i, iTot, null, 'A', t('{tag}Evirici MPPT akım sınırları yok — Np · ISC MAX = {iTot} A denetlenemedi', { tag, iTot: f1(iTot, 2) }), REFS.iscmax);
+    else missing.add(t('evirici MPPT akım sınırları')) && add('PV.ISC', null, 'unchecked', i, iTot, null, 'A', t('{tag}Evirici MPPT akım sınırları yok — Np · ISC MAX = {iTot} A kontrol edilemedi', { tag, iTot: f1(iTot, 2) }), REFS.iscmax);
     if (imLim > 0) {
       const iop = m.np * mod.Imp_A;
       add('PV.IMP', iop <= imLim + EPS, 'warning', i, iop, imLim, 'A',
         t('{tag}Np · Imp = {np} × {Imp_A} A = {iop} A {v} MPPT en büyük giriş akımı {imLim} A{v2}', { tag, np: m.np, Imp_A: f1(mod.Imp_A, 2), iop: f1(iop, 2), v: iop <= imLim + EPS ? '≤' : '>', imLim: f1(imLim, 1), v2: iop > imLim + EPS ? t(' (evirici akımı sınırlar: verim kaybı)') : '' }), REFS.mppt);
-    } else missing.add(t('evirici MPPT en büyük giriş akımı')) && add('PV.IMP', null, 'unchecked', i, m.np * mod.Imp_A, null, 'A', t('{tag}Evirici MPPT en büyük giriş akımı yok — Np · Imp = {iop} A denetlenemedi', { tag, iop: f1(m.np * mod.Imp_A, 2) }), REFS.mppt);
+    } else missing.add(t('evirici MPPT en büyük giriş akımı')) && add('PV.IMP', null, 'unchecked', i, m.np * mod.Imp_A, null, 'A', t('{tag}Evirici MPPT en büyük giriş akımı yok — Np · Imp = {iop} A kontrol edilemedi', { tag, iop: f1(m.np * mod.Imp_A, 2) }), REFS.mppt);
     if (inputs > 0) add('PV.INPUTS', m.np <= inputs, 'error', i, m.np, inputs, '', t('{tag}{np} string, MPPT başına {inputs} giriş{v}', { tag, np: m.np, inputs, v: m.np > inputs ? t(' — harici birleştirme (Y bağlantı / kutu) gerekir') : '' }), REFS.mppt);
-    else missing.add(t('evirici MPPT başına giriş sayısı')) && add('PV.INPUTS', null, 'unchecked', i, m.np, null, '', t('{tag}MPPT başına giriş sayısı bilinmiyor — {np} string denetlenemedi', { tag, np: m.np }), REFS.mppt);
+    else missing.add(t('evirici MPPT başına giriş sayısı')) && add('PV.INPUTS', null, 'unchecked', i, m.np, null, '', t('{tag}MPPT başına giriş sayısı bilinmiyor — {np} string kontrol edilemedi', { tag, np: m.np }), REFS.mppt);
     // ters akım: aynı noktaya paralel string sayısı (MPPT başına ya da ortak bara)
     const ng = Math.max(m.np, d.parallelGroup ?? 0); // aynı MPPT'deki stringler zaten paraleldir: ortak bara sayısı Np'den küçük olamaz
     const r = reverseCurrent(mod, ng, isc, o.revFactor);

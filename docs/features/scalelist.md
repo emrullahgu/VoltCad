@@ -26,7 +26,7 @@ Her ölçek **kâğıt birimi = çizim birimi** oranıdır ve bir adı vardır:
 
 1:1, 1:2, 1:5, 1:10, 1:20, 1:25, 1:50, 1:75, 1:100, 1:200, 1:250, 1:500, 1:1000, 1:2000, 1:5000, 2:1, 5:1, 10:1.
 
-## Saklama
+## Nerede saklanır
 
 Liste `.vcad` dosyasında `scalelist` belge verisi olarak saklanır. Liste varsayılanla aynıysa hiçbir şey yazılmaz. En çok 200 ölçek tutulur; aynı ad iki kez kullanılamaz.
 

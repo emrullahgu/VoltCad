@@ -250,7 +250,7 @@ export function buswayCheck(o = {}) {
   const icwBad = [bad(o.tk ?? undefined, (v) => v > 0) && 'tk', bw.tcw != null && !upTo(10)(+bw.tcw) && 'tcw', bw.Icw != null && !upTo(1000)(+bw.Icw) && 'Icw', uBad && o.IkStart == null && 'U'].filter(Boolean);
   const ipkBad = [bw.Ipk != null && !upTo(2500)(+bw.Ipk) && 'Ipk', uBad && o.ipStart == null && 'U'].filter(Boolean);
   if (IkStart != null && bw.Icw && !icwBad.length) okIcw = IkStart * IkStart * tk <= bw.Icw * bw.Icw * (bw.tcw ?? 1) + 1e-9;
-  else if (IkStart != null && !bw.Icw) warnings.push(t('Tipte Icw yok — ısıl kısa devre dayanımı denetlenemedi'));
+  else if (IkStart != null && !bw.Icw) warnings.push(t('Tipte Icw yok — ısıl kısa devre dayanımı kontrol edilemedi'));
   if (ipStart != null && bw.Ipk && !ipkBad.length) okIpk = ipStart <= bw.Ipk + 1e-9;
   else if (ipStart != null && !bw.Ipk) warnings.push(t('Tipte Ipk yok — dinamik dayanım denetlenmedi ({sc434}: koruma cihazı akım sınırlaması ile değerlendirin)', { sc434: REFS.sc434 }));
   if (bw.sample) warnings.push(t('KURGUSAL örnek tip kullanılıyor — gerçek ürün verisini katalogdan girin'));

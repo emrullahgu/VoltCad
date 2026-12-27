@@ -60,7 +60,7 @@ kopyalanmamıştır; formüller yeniden yazılmış, yalnız madde ve standart n
 - **Sonuç**: kaynak başına tf, Pst (ortalama ve en kötü 10 dk), Plt, izin verilen d, sınır denetimi; toplam Pst / Plt ve
   emisyon payı.
 
-## Veri modeli ve kalıcılık
+## Veriler ve saklama
 
 - `project.ext.motordyn` (`normalizeMdSettings`): `{version, mode, dt, tMax, tAfter, endFrac, netTol, f, H, tlr, tk, sN, poles,
   load: {type, t0, tn, k?, points?}, ydSwitch, atSwitch, ssU0, ssRamp, vfdRamp, vfdT, keys: [], motors: {anahtar: {...}}, report}`.

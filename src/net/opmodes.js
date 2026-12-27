@@ -245,7 +245,7 @@ export function earthingCheck(M) {
     for (const s of G.sources) {
       const n = M.nodes.get(s);
       if (n.nEarth === 'local') issue('localStarEarth', 'error', t('{name}: yıldız noktası kaynakta ayrıca topraklanmış (N-PE köprüsü) — çok kaynaklı sistemde N-PE bağlantısı yalnız CEP\'te olur, aksi halde nötr akımı PE\'ye kaçar ({multiSource}; {pen})', { name: n.name, multiSource: CLAUSE.multiSource, pen: CLAUSE.pen }), [s]);
-      else if (!n.nEarth) issue('nEarthUnknown', 'unchecked', t('{name}: yıldız noktasının topraklama yeri girilmedi (CEP / kaynakta) — denetlenemedi', { name: n.name }), [s]);
+      else if (!n.nEarth) issue('nEarthUnknown', 'unchecked', t('{name}: yıldız noktasının topraklama yeri girilmedi (CEP / kaynakta) — kontrol edilemedi', { name: n.name }), [s]);
     }
     // 4 kutup: kaynak giriş ve kuplaj şalterleri
     const need = [];

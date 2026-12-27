@@ -935,8 +935,9 @@ export function importCsvRows(m, table) {
   if (rowsIn.length < 2) return { model: m, updated: 0, unknown: [], ambiguous: [] };
   const norm = (s) => String(s ?? '').trim().toLocaleLowerCase('tr').replace(/\s+/g, ' ');
   const head = rowsIn[0].map(norm);
+  const own = (k) => { const s = LIST_COLUMNS.find((c) => c[0] === k)[1]; return [norm(tOut(s)), norm(t(s))]; }; // kendi CSV'miz çıktı dilindedir
   const idx = (...names) => head.findIndex((h) => names.includes(h));
-  const ci = { symbol: idx('sembol', 'symbol', 'tag', 'name', 'ad'), address: idx('adres', 'address'), dataType: idx('veri tipi', 'datatype', 'data type', 'type', 'tip'), comment: idx('açıklama', 'comment', 'description', 'aciklama'), device: idx('cihaz (dt)', 'device (dt)', 'device', 'cihaz', 'dt') };
+  const ci = { symbol: idx('sembol', 'symbol', 'tag', 'name', 'ad', ...own('symbol')), address: idx('adres', 'address', ...own('address')), dataType: idx('veri tipi', 'datatype', 'data type', 'type', 'tip', ...own('dataType')), comment: idx('açıklama', 'comment', 'description', 'aciklama', ...own('comment')), device: idx('cihaz (dt)', 'device (dt)', 'device', 'cihaz', 'dt', ...own('device')) };
   if (ci.address < 0) return { model: m, updated: 0, unknown: [t('Adres sütunu bulunamadı')], ambiguous: [] };
   let n = cloneModel(m);
   const alloc = allocate(n);

@@ -7,7 +7,7 @@
   "paralel çalışmada akım paylaşımı için eksik veri: {list}": "не хватает данных для распределения тока при параллельной работе: {list}",
   "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "нет режима работы с включённым секционным выключателем ({list}): в окне ISLETMEMODU нажмите «{button}» и сохраните; если он никогда не включается, заблокируйте его в окне AGMODELI",
   "yük akışı çözülemedi": "расчёт потокораспределения не сошёлся",
-  "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "Проверка тока ввода в режимах работы и главного выключателя невозможна: {list}",
+  "İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}": "Проверка тока ввода в режимах работы и главного выключателя невозможна: {list}",
   "Kuplajın kapalı olduğu işletme modunu ekleyin": "Добавьте режим работы, в котором секционный выключатель включён",
   "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "режим «{mode}», в котором секционный выключатель включён, не учитывается: отметьте у режима флажок «{box}» в окне ISLETMEMODU"
 }

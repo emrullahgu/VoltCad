@@ -78,7 +78,7 @@ AutoCAD R12 (AC1009) ASCII, mm, CRLF — CAM / lazer / zımba yazılımlarının
 
 Parçalar yan yana dizilir: plaka (0, 0)'da, kapı plaka genişliği + 100 mm (parça aralığı) sağda. Dosyanın başında `999` açıklama satırı "G-code değildir" uyarısını taşır. "Çizime yerleştir" aynı varlıkları (LWPOLYLINE / CIRCLE / TEXT) çizim birimine ölçekleyip ekler.
 
-## Kalıcılık
+## Nerede saklanır
 - Ayarlar, pano başına elle delik / kesim ve 3B önizleme listesi `.vcad` dosyasında saklanır.
 - Çizime eklenen nesneler panoyu taşır: görünüşler `e.cabview`, katılar `e.cab3b = "pano|tür|anahtar"`, NC çizimi `e.cabnc`. `.vcad`'de nesnenin içinde, DXF 2004'te VOLTCAD XDATA alanlarında (`cabview`, `cab3b`, `cabnc`). Yeniden yerleştirmede aynı panonun eski nesneleri **aynı geri alma adımında** silinir.
 - Katmanlar: `E-PANO`, `E-PANO-RAY`, `E-PANO-KANAL`, `E-PANO-CIHAZ`, `E-PANO-OLCU`, `E-PANO-LEJANT`<!-- geliştirici --> (cabinet.js ile ortak)<!-- /geliştirici -->, `E-PANO-KAPI`, `E-PANO-GIZLI`, `E-PANO-3B`; NC katmanları yukarıda.

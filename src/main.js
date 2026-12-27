@@ -90,6 +90,7 @@ import { blockNameError } from './block/core.js';
 import { girilen, sayi } from './karar.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { srcOut, todayIso } from './i18nout.js';
+import { unitText } from './birimru.js';
 applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
@@ -107,7 +108,7 @@ function h(tag, attrs = {}, ...kids) {
     else if (k in el && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType || tag === 'textarea' ? c : unitText(String(c), i18n.getLang(), tag === 'th' || tag === 'label'));
   return el;
 }
 const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı: {msg}', { msg: err.message }), true));
@@ -1151,6 +1152,7 @@ async function publishLayouts() {
     const bytes = await plotPdfMulti(pages, baseName());
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
     toast(t('{length} sayfalık PDF hazır', { length: ls.length }));
+    pages.forEach((p, i) => { if (p.note === 'sheet-clipped') toast(`${ls[i].name}: ${t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`, true); });
   } catch (err) { console.error(err); toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
 app.publish = publishLayouts;

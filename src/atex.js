@@ -448,7 +448,7 @@ export function checkEquipment(ex, req, o = {}) {
   if (!req?.gas && !req?.dust) return { ok: true, issues, checks };
   if (!ex || (!ex.gas && !ex.dust)) {
     const z = [req.gas?.zone, req.dust?.zone].filter((x) => x != null).map((k) => ZONES[k].label).join(' + ');
-    issues.push(issue('EX.VERI', 'warning', t('{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi', { zone: z })));
+    issues.push(issue('EX.VERI', 'warning', t('{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk kontrol edilemedi', { zone: z })));
     return { ok: false, issues, checks };
   }
   for (const key of ['gas', 'dust']) {

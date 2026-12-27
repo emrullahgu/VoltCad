@@ -39,7 +39,7 @@ export function trayFindings(doc, project, { tolL = 0.5 } = {}) {
     const refs = { uids: uid ? [uid] : [], panel: null, circuit: null, ents: [{ sheet: 'Model', id: f.segId, uid }] };
     const name = f.tray.name || `${f.tray.w}×${f.tray.h}`;
     if (f.status === 'unk') {
-      out.push({ code: 'TAVA.DOLULUK', severity: 'unchecked', key: `${uid || f.segId}|${f.edge}|boyut`, refs, message: t('Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor', { name, v1: f.edge + 1, n: f.unknown.length }) });
+      out.push({ code: 'TAVA.DOLULUK', severity: 'unchecked', key: `${uid || f.segId}|${f.edge}|boyut`, refs, message: t('Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor', { name, v1: f.edge + 1, n: f.unknown.length }) });
       continue;
     }
     const code = f.status === 'over' ? 'TAVA.DOLULUK' : 'TAVA.DOLULUK.ESIK';

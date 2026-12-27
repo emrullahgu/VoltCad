@@ -1033,7 +1033,7 @@
   "FV devreye alma formları — {v}{v2}": "PV 시운전 양식 — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "PV 시운전 양식({v}) PDF 작성됨",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "PV 시운전 양식({v}) XLSX 작성됨",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "PV 시운전 템플릿 없음(forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "PV 시운전 템플릿 없음",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "PV 시운전 시험 — IEC 62446-1 범주 1",
   "FV devreye alma testleri (IEC 62446-1)…": "PV 시운전 시험(IEC 62446-1)…",
   "FV dizi {no}": "PV 어레이 {no}",

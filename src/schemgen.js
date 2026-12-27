@@ -37,7 +37,7 @@ import { commitAcross } from './multicommit.js';
 import { POT_BLOCK } from './schemnet.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { newUid, validUid } from './uid.js';
-import { builtinMacros, feederMacro, BUS, BUS_NAMES } from './schemgen-macros.js';
+import { builtinMacros, feederMacro, BUS, BUS_NAMES, POLES } from './schemgen-macros.js';
 import { t, tn, tOut, fmtNum, fmtNumOut } from './i18n.js';
 import { leadNum } from './leadnum.js';
 import { carryWireNumbers } from './wirecarry.js';
@@ -395,9 +395,9 @@ export function pageFurniture(o) {
     const name = o.names?.[n] || n;
     out.push({ type: 'LINE', layer: WIRE_LAYER, colorIndex: 256, startPoint: { x: xl, y, z: 0 }, endPoint: { x: xr, y, z: 0 } });
     const a = { type: 'INSERT', layer: WIRE_LAYER, colorIndex: 256, name: 'VC_KESINTI', insertionPoint: { x: xl - S / 2, y, z: 0 }, xScale: S, yScale: S, rotation: -Math.PI / 2 };
-    setAttr(a, INT_TAG, name, { local: [-0.3, 0.12], halign: 0, valign: 2, height: 0.16 });
+    setAttr(a, INT_TAG, name, { local: [-0.34, 0.2], halign: 0, valign: 2, height: 0.16 });
     const b = { type: 'INSERT', layer: WIRE_LAYER, colorIndex: 256, name: 'VC_KESINTI', insertionPoint: { x: xr + S / 2, y, z: 0 }, xScale: S, yScale: S, rotation: Math.PI / 2 };
-    setAttr(b, INT_TAG, name, { local: [0.3, 0.12], halign: 2, valign: 2, height: 0.16 });
+    setAttr(b, INT_TAG, name, { local: [0.34, 0.2], halign: 2, valign: 2, height: 0.16 });
     out.push(a, b);
   }
   return out;
@@ -449,6 +449,7 @@ function wrapCaptions(ents, w) {
   const texts = ents.filter((e) => e.type === 'TEXT').sort((a, b) => b.startPoint.y - a.startPoint.y), more = new Map(); // yazı → sonraki satırları
   let down = 0;
   for (const e of texts) {
+    e.text = e.text.replace(/(?: · ?)+$/, ''); // boş güç / akım / kablo ayracı açıkta bırakmaz
     const lines = wrapWidth(e.text, e.textHeight, w), step = e.textHeight * 1.5;
     lines.forEach((text, i) => {
       const x = i ? structuredClone(e) : e;
@@ -614,15 +615,19 @@ export function planGeneration(md, input = {}, opt = {}) {
 
 // ---------------------------------------------------------------- uygulama (tek geri alma adımı)
 
-/** Bara ucundaki kesinti noktasının çapraz referansı: ızgara harfine ve alttaki baranın adına değmeyen yer */
-function placeInterrupt(e) {
-  const v = e?.type === 'INSERT' && e.name === 'VC_KESINTI' && getTag(e, CREF_TAG);
-  if (v) { setAttr(e, CREF_TAG, ''); setAttr(e, CREF_TAG, v, { ...ATTR_PLACE[CREF_TAG], local: [-0.36, -0.08] }); }
+/**
+ * Üretilen sayfada çapraz referansın yeri: bara ucunda çerçevenin içinde, adla baranın arasında; güç kutbunda bıçağa bitişik
+ * (yandaki kutbun teline değmez); zaman rölesi kontağında gecikme yayının solunda.
+ */
+function placeCref(e) {
+  const v = e?.type === 'INSERT' && getTag(e, CREF_TAG), side = v && interruptSide(e);
+  const at = side ? { local: [side === 'L' ? -0.13 : 0.13, 0.2], halign: side === 'L' ? 0 : 2 } : POLES.has(e?.name) ? { local: [-0.12, -0.08] } : e?.name === 'VC_KONTAK_NO_GEC' ? { local: [-0.48, -0.08] } : null;
+  if (v && at) { setAttr(e, CREF_TAG, ''); setAttr(e, CREF_TAG, v, { ...ATTR_PLACE[CREF_TAG], ...at }); }
 }
 /** Yeni (henüz geri alma geçmişi olmayan) kâğıt belgesine değişiklikleri doğrudan uygular */
 function applyDirect(pd, changes, marker) {
   for (const c of changes) {
-    if (c.after) placeInterrupt(c.after);
+    if (c.after) placeCref(c.after);
     if (c.before == null) {
       const e = structuredClone(c.after);
       if (!validUid(e.uid)) e.uid = newUid();

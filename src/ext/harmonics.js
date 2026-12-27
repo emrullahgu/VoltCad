@@ -63,7 +63,7 @@ function formView(st, { onChange, labelW = '45%' }) {
     add(g1, t('R/X (kullanıcı girdisi)'), num(st, 'RX', { min: '0', placeholder: t('boş: 0 (sönümsüz)') }), t('R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)'));
 
     const g2 = grid();
-    add(g2, t('Devredeki Qc [kVAr]'), num(st, 'Qc', { min: '0', placeholder: t('boş: kondansatör yok') }), t('Devredeki kademelerin Un\'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)'));
+    add(g2, t('Devredeki Qc [kvar]'), num(st, 'Qc', { min: '0', placeholder: t('boş: kondansatör yok') }), t('Devredeki kademelerin Un\'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)'));
     add(g2, t('Reaktör oranı p [%]'), num(st, 'p', { min: '0', placeholder: t('0: reaktörsüz') }), t('p = XL/XC (üretici kademe verisi); filtreli kademe seri rezonansı h_s = 1/√p'));
 
     const g3 = grid();

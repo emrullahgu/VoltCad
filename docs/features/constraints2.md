@@ -83,13 +83,15 @@ Nesneler: **LINE**, **CIRCLE**, **ARC** (merkez, başlangıç/bitiş ucu, yarı�
 - `(setparam "ad" değer)` / `(setparam "ad" "ifade")` → yeni değer; parametre yoksa oluşturulur (birim: uzunluk), ad bir boyutsal kısıtsa onun ifadesi değişir. Hata (döngü, geçersiz ad/değer) → `nil` ve komut satırına `; setparam: …` iletisi. Her çağrı tek geri alma adımıdır.
 - `(vc:constraint-dof)` → toplam serbestlik derecesi (tamsayı).
 
-## Kalıcılık
+## Nerede saklanır
 - **.vcad**: kısıtlar belge alanında (`constraints`; `name`, `expr`, `swap`, polyline `s`/`v<i>` başvuruları dahil) eskisi gibi saklanır; ek veri: parametre tablosu ve simetri çizgisi başvuruları (UID + model sırası — yüklemede yeni kimliklere eşlenir). Yüklemeden sonra kısıt kimlik sayacı en büyük kimliğe taşınır (eski sürümde yükleme sonrası eklenen kısıt aynı kimliği alabiliyordu).
+<!-- geliştirici -->
 - **DXF 2004**: OBJECTS bölümünde kök sözlüğe bağlı **`VOLTCAD_GC` XRECORD**'u (yalnız kısıt ya da parametre varsa yazılır). Grup kodları:
   - `90` biçim sürümü (1);
   - parametre: `300 "PAR"` · `302` ad · `303` ifade (250 karakterlik ardışık parçalar) · `70` birim (0 yok, 1 uzunluk, 2 açı) · `304` açıklama;
   - kısıt: `300 "CON"` · `301` tür · `90` kimlik · `302` ad · `303` ifade parçaları · `40` değer · `71` simetri çapraz eşleme; her başvuru için `305` rol (a/b/m) · `1` nesne UID'si · `91` model sırası · `306` nokta anahtarı · `72` parça (−1 yok); SABİT değerleri `307` anahtar + `41`/`42` (x, y) ya da `43` (r, sa, ea).
   - Nesneler kalıcı UID ile eşlenir ( `docs/features/vcad2.md`); DXFUID kapalı yazılmış dosyada model sırası kullanılır. Bulunamayan nesneye başvuran kısıt yüklemede atlanır (konsola yazılır). Türkçe karakterler DXF R2004 `\U+XXXX` kaçışıyla yazılır, okunurken çözülür.
+<!-- /geliştirici -->
   - AutoCAD bu XRECORD'u yorumlamaz (AutoCAD'in kendi kısıt nesneleri — ACDBASSOCNETWORK — yazılmaz); kısıtlar AutoCAD'de görünmez. Kök sözlükteki tanınmayan XRECORD'ların AutoCAD'de kaydedince korunması beklenir ama bu oturumda **doğrulanmadı**; AutoCAD'de nesne silinir/kopyalanırsa VoltCAD yüklemede eşleşmeyen kısıtları atlar.
 
 ## Sistem değişkenleri

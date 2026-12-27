@@ -7,6 +7,7 @@ Elektrik hesaplarındaki her denetim üç sonuçtan birini verir (`src/verdict.j
 | uygun | Denetim yapıldı ve sağlandı |
 | uygun değil | Denetim yapıldı ve sağlanmadı |
 | kontrol edilemedi | Girdi eksik, boş ya da olanaksız; eksik girdinin adı yazılır |
+| BAYAT | Çizim ya da ayarlar hesaptan sonra değişti; değerler eskidir, uygunluk kararı verilmez. Hesabı yeniden çalıştırın |
 
 - Boş alan 0 sayılmaz. Eksik değer yerine konan sınır değerle bile sağlanmayan koşul kesin "uygun değil"dir (`judge`).
 - Genel sonuç yalnız gerekli her denetim yapılıp sağlandıysa "uygun"dur (`overall`). Hiç devresi olmayan panonun sonucu yoktur.
@@ -14,9 +15,9 @@ Elektrik hesaplarındaki her denetim üç sonuçtan birini verir (`src/verdict.j
   PDF aynı sonucu kullanır. Cetvel çizimle uyumlu değilse PDF ve Word devre satırı da "Uygun" yerine "Kontrol edilemedi" yazar.
 - Güvenli tarafta olan varsayılanlar (ör. x′ = 0,08 Ω/km, motor η = 0,85) kullanılır ve kabul olarak yazılır.
 
-## Panoda denetlenemeyen durumlar
+## Panoda kontrol edilemeyen durumlar
 
-| Eksik girdi | Denetlenemeyen |
+| Eksik girdi | Kontrol edilemeyen |
 |---|---|
 | Hat boyu L | gerilim düşümü, otomatik kesme (yalnız TN / IT ve KAK'sız TT) |
 | Güç P, cos φ | akım, koruma seçimi, gerilim düşümü, talep gücü, ana şalter |
@@ -35,7 +36,7 @@ Kısa devre akımı bu yüzden yalnız üst sınır, gerilim düşümü yalnız 
 | Çalışma | Eksik veride |
 |---|---|
 | Arıza simülasyonu | seçicilik ve temizleme kontrol edilemedi (ARIZA.VERI); üst sınır akımda bile açan yoksa bu kesindir |
-| Ark parlaması | etiket üretilmez, DGUV sınıfı ve iç ark akımı denetlenemedi (ARC.DGUV, ARC.IAC.VERI) |
+| Ark parlaması | etiket üretilmez, DGUV sınıfı ve iç ark akımı kontrol edilemedi (ARC.DGUV, ARC.IAC.VERI) |
 | Harmonik akış | "uygun" yerine kontrol edilemedi (HFLOW.VERI); kondansatör, sönüm ya da ikinci kaynak varsa bütün ağda |
 | Dengesiz akış | VUF ve gerilim bandı kontrol edilemedi (UB.EKSIK); empedansı hat tanımından gelen dal eksik sayılmaz |
 
@@ -71,7 +72,7 @@ izini saklar. Rapor hazırlanırken iz çizimle karşılaştırılır. Yıldır�
 kayıttaki olumlu sonuç yerine kontrol edilemedi yazılır; olumsuz sonuç bildirilmeye devam eder. Işık kaydında armatür, armatür tipi, hesap
 alanı, bakım faktörü ya da gereksinim değişmişse sonuç BAYAT yazılır ve karar verilmez. Geri alma (U) kaydı yeniden geçerli yapar. Pano, devre ve etiket bilgisi ışık sonucunu etkilemez. Acil aydınlatma raporu her seferinde çizimin güncel hâlinden ve
 bütün ölçütlerle hesaplanır. İz saklamayan eski yıldırım kayıtlarında olumlu sonuç yazılmaz; eski ışık kayıtlarında karar kalır,
-güncelliğinin denetlenemediği ayrıca yazılır.
+güncelliğinin kontrol edilemediği ayrıca yazılır.
 
 Devre numarası pano penceresinde ya da veri tablosunda değiştirilince numaraya bağlı ayarlar (harmonik spektrum, motor kalkış verisi, elle
 girilen kayıp) yeni numaraya taşınır; silinen devrenin ayarları da silinir.

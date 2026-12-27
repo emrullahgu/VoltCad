@@ -22,7 +22,7 @@ yamalarını (L9), 3B görünümü, otomatik hesap yüzeylerini (L2, `src/light/
 Palet: sağ panelde **Oda** sekmesi — odaların özeti (A, P, H, wp, k, ρ, ρ̄ duvar, açıklık / pencere alanı ve oranı, engel
 sayısı, uyarılar), "Seç / düzenle", "Yüzeyler", "k / UF" düğmeleri ve 3B gösterim anahtarı.
 
-## Saklama
+## Nerede saklanır
 
 Tanımlar çizim nesnesinin üzerindedir; TAŞI / DÖNDÜR / KOPYALA ile birlikte gider ve geri alınır. `.vcad`'de nesneyle,
 DXF 2004'te nesnenin VOLTCAD XDATA'sında saklanır (her alan ≤ 250 karakter; sığmazsa önce ad, sonra profil, sonra duvar ρ

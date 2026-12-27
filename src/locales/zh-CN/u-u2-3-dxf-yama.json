@@ -8,8 +8,8 @@
   "yama sırasında hata": "修补时出错",
   "yazıcı çıktısı okunamadı": "无法读取写入器的输出",
   "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "无法使用 DXF 源修补（{why}）；图形已从头重写 — 源文件中无法识别的数据可能未保留。",
-  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
-    "other": "DXF 源修补：{n} 个对象的更改无法写入，已保留源文件中的原始状态（布局视口：{vp}）。"
+  "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
+    "other": "{n} 个对象的更改无法写入，已保留源文件中的原始状态（布局视口：{vp}）。请同时将图形保存为 .vcad。"
   },
   "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "other": "DXF 源修补：{n} 个定义（未使用的线型、图层状态、标注样式、页面设置）的更改无法写入。"

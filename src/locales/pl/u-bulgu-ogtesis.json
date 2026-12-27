@@ -26,10 +26,10 @@
   "Koruma koordinasyonu: {name} şebeke S\"k {was} MVA, projede şimdi {now} MVA": "Koordynacja zabezpieczeń: {name} S\"k sieci {was} MVA, w projekcie teraz {now} MVA",
   "Ağ (dokunma) gerilimi Em izin verilen değeri aşıyor": "Napięcie oczkowe (dotykowe) Em przekracza wartość dopuszczalną",
   "Adım gerilimi Es izin verilen değeri aşıyor": "Napięcie krokowe Es przekracza wartość dopuszczalną",
-  "Topraklama ağı hesabı denetlenemedi": "Nie można było sprawdzić obliczeń siatki uziemiającej",
+  "Topraklama ağı hesabı kontrol edilemedi": "Nie można było sprawdzić obliczeń siatki uziemiającej",
   "Hesap sekmesinde IEEE 80 topraklama ağı girdilerini tamamlayın": "Uzupełnij dane siatki uziemiającej IEEE 80 na karcie Obliczenia",
   "Çizimdeki topraklama ağı notu hesap sonucuna uymuyor": "Opis siatki uziemiającej na rysunku nie zgadza się z wynikiem obliczeń",
   "Eski ağı ve notunu silip TOPRAKAG ile yeniden çizin": "Usuń starą siatkę wraz z opisem i narysuj ponownie poleceniem TOPRAKAG",
   "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI (niezweryfikowana krzywa UTp(tf)), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (nieaktualny opis na rysunku), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (niewystarczająca klasa LPS)",
-  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "Nie można sprawdzić mocy transformatora: zapotrzebowanie zasilanych rozdzielnic ({list}) {S} kVA > transformatory o znanej mocy {Sr} kVA; moc źródła równoległego jest nieznana"
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "Nie można sprawdzić mocy transformatora: zapotrzebowanie zasilanych rozdzielnic ({list}) {S} kVA > transformatory o znanej mocy {Sr} kVA; moc źródła równoległego jest nieznana"
 }

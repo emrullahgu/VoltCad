@@ -20,7 +20,7 @@ const EZPY = ezdxfPython();
 const hasEzdxf = !!EZPY;
 const hasPoppler = hasPdftotext();
 
-/** Örnek: 1000 kVA / %6 trafo, 300 kVAr kondansatör (h_r ≈ 7,45), ideal 6 darbeli sürücü + LED grubu (3. harmonik) */
+/** Örnek: 1000 kVA / %6 trafo, 300 kvar kondansatör (h_r ≈ 7,45), ideal 6 darbeli sürücü + LED grubu (3. harmonik) */
 const sample = () => ({
   ...structuredClone(DEFAULTS), Qc: 300, RX: 0.1, IL: 900, PECR: 0.1, cableOf: 1,
   loads: [

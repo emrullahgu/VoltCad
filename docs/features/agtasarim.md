@@ -107,6 +107,7 @@ Paftalar model alanına, çizimin sağındaki boş alana yan yana konur (20 mm a
 
 ### Kalıcılık ve yeniden üretim
 
+<!-- geliştirici -->
 Pafta nesneleri `_vcnet = "pg:<mod anahtarı>"` işaretini taşır (DXF'te VOLTCAD XDATA alanı `agview`). Mod anahtarı:
 kimlik yalnız `A-Z a-z 0-9 _ . -` karakterlerinden oluşuyor ve ≤ 40 karakterse kimliğin kendisi; değilse (Türkçe
 karakter, boşluk, uzun ad) 31 karakterlik kısaltma + `.` + kimliğin 8 haneli FNV-1a özeti (`EM-GÜÇ` ile `EM-GÖÇ` farklı
@@ -114,6 +115,7 @@ anahtar alır). Eski sürümün anahtarıyla (ASCII dışı → `_`) çizilmiş 
 yeniden üretimde silinir. AGGORUNUM aynı
 modun paftasını yeniden ürettiğinde eski nesneler aynı adımda silinir (tek geri alma adımı).
 Pafta ayarları (görünümler, seçili modlar) `project.ext.agtasarim.views`'tadır.
+<!-- /geliştirici -->
 
 ## 2. Belge CSV şeması (S22 kalanı)
 

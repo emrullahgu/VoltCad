@@ -57,21 +57,30 @@ hiçbir şey göndermez.
 
 ## Paylaşım hedefi (share_target)
 
+Yüklü uygulama (Android Chrome, masaüstü Chrome / Edge) işletim sisteminin paylaşım listesinde görünür. Dosya gelince "Paylaşılan dosya açılsın
+mı: <ad>" sorulur; onaylamadan açılmaz ve kopyalanmaz. Onaylarsanız DWG, DXF ya da VCAD dosyası açılır (son dosyalar açıksa oraya da
+kopyalanır); web görüntüleyici DWG, DXF ve PDF alır.
+- Birden çok dosya paylaşılırsa yalnız ilki açılır ve bu bildirilir. Tek paylaşımda en çok 8 dosya, toplam 200 MiB.
+- Paylaşılan dosyanın geçici kopyası en geç bir sonraki açılışta silinir. Ağ isteği yapılmaz.
+- iPhone / iPad'de uygulama paylaşım listesinde görünmez (Apple sınırı).
+- Android'de bazı dosya yöneticileri DWG'yi genel dosya türüyle bildirir; VoltCAD o listede görünmeyebilir. Gerçek Android cihazda denenmedi.
+
+<!-- geliştirici -->
 Yüklü uygulama (Android Chrome, masaüstü Chromium) işletim sisteminin paylaşım listesinde görünür. Akış:
 
 1. Başka uygulama dosyayı `./?share-target=1` adresine `POST multipart/form-data` ile gönderir.
-2. <!-- geliştirici -->Service worker alıcısı (`shareTargetSwSource`) `files` alanındaki dosyaları `voltcad-share` önbelleğine koyar (en çok 8
-   dosya, toplam 200 MiB) ve sayfayı `./?share-target=<n>` adresine 303 ile yönlendirir.<!-- /geliştirici --> Önceki paylaşım silinir.
+2. Service worker alıcısı (`shareTargetSwSource`) `files` alanındaki dosyaları `voltcad-share` önbelleğine koyar (en çok 8
+   dosya, toplam 200 MiB) ve sayfayı `./?share-target=<n>` adresine 303 ile yönlendirir. Önceki paylaşım silinir.
 3. `src/ext/pwafiles.js` dosyaları önbellekten alır, önbelleği boşaltır, adres çubuğundan parametreyi siler ve
    **"Paylaşılan dosya açılsın mı: <ad>" onayı** ister. Onaylanırsa ilk DWG/DXF/VCAD dosyasını açar (rıza açıksa son
    dosyalara kopyalar). Birden çok dosya paylaşılırsa yalnız ilki açılır ve bildirilir. Uzantısız gelen dosyanın türü ilk
    baytlardan bulunur (`sniffDrawingExt`). Web görüntüleyici aynı yolla DWG, DXF ve PDF alır.
 
 Güvenlik: başka bir web sitesi de bir form ile yüklü uygulamanın kapsamına `POST ?share-target` gezinmesi gönderebilir.
-Bu yüzden paylaşılan dosya kullanıcı onaylamadan açılmaz ve kopyalanmaz (asıl koruma). <!-- geliştirici -->Alıcı ayrıca yalnız gezinme
+Bu yüzden paylaşılan dosya kullanıcı onaylamadan açılmaz ve kopyalanmaz (asıl koruma). Alıcı ayrıca yalnız gezinme
 (`mode: 'navigate'`) isteklerini alır ve `Sec-Fetch-Site` başlığı `cross-site`/`same-site` ise dosyayı almadan köke
 yönlendirir. Service worker'a gelen isteklerde bu başlık bulunmayabilir; işletim sistemi paylaşımında `none` beklenir
-(**doğrulanmalı**), bu yüzden başlık yalnız ek savunmadır.<!-- /geliştirici -->
+(**doğrulanmalı**), bu yüzden başlık yalnız ek savunmadır.
 
 Önbellek geçicidir ve rıza modelinin dışında kalmaz: sayfa her açılışta (paylaşım dönüşü olsun olmasın) `voltcad-share`
 önbelleğini tümüyle siler; son dosyalar rızası kapatıldığında ve "Tümünü sil" ile de silinir. Yönlendirme sayfası hiç
@@ -83,7 +92,8 @@ desteklemez (Apple sınırı).
 Android'de DWG dosyalarının MIME türü uygulamaya göre değişir (`application/acad`, `image/vnd.dwg`, `application/x-dwg`,
 çoğu zaman `application/octet-stream`). `octet-stream` her türlü dosyayı eşleyeceği için kabul listesine konmadı; bazı dosya
 yöneticilerinde VoltCAD paylaşım listesinde görünmeyebilir. **Doğrulanmalı:** gerçek Android cihazda dosya yöneticisi ve
-e-posta uygulamasıyla paylaşım<!-- geliştirici --> (plan §3.9, §6 K-M7)<!-- /geliştirici -->.
+e-posta uygulamasıyla paylaşım (plan §3.9, §6 K-M7).
+<!-- /geliştirici -->
 
 ## Son dosyalar (yerel kopya) — yalnız açık rızayla
 
@@ -107,16 +117,20 @@ Plan §6 K-M8 kararı: **yalnız açık rızayla (KVKK).**
 
 ## Standartlar
 
+<!-- geliştirici -->
 - WICG File System Access (`showOpenFilePicker`, `showSaveFilePicker`, `FileSystemFileHandle.createWritable`,
   `queryPermission` / `requestPermission`)
 - WHATWG File System (Origin Private File System, `navigator.storage.getDirectory`)
 - W3C Web Share API Level 2 (`navigator.share({files})`, `navigator.canShare`)
 - W3C Web Share Target (manifest `share_target`, POST `multipart/form-data`)
 - WICG File Handling (`launchQueue`; işleyici pwa-kabuk birimindedir, burada yalnız tutamak aktarılır)
+<!-- /geliştirici -->
 
 ## Bağımlılık ve lisans
 
+<!-- geliştirici -->
 Yeni dış bağımlılık yok (~350 satır kendi kodumuz). Planda isteğe bağlı geçen browser-fs-access (Apache-2.0) kullanılmadı.
+<!-- /geliştirici -->
 
 ## Sınırlar
 

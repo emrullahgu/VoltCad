@@ -50,7 +50,7 @@ Aşama 2 (Newton-Raphson, gözlü ağ, π hat bağlantı grupları, OLTC/regüla
   hata bildirilir — kablo modeline düşülmez). Geometri, kablo ve matris verisi
   JSON olarak girilir; alandaki yer tutucu biçim **kurgusal** örnektir.
 
-## Veri modeli (`src/net/model.js`, geriye uyumlu)
+## Veriler (`src/net/model.js`, geriye uyumlu)
 
 `doc.net` (`.vcad` docExt.net) iki isteğe bağlı alan kazanır; eski dosyalarda yoktur ve boş nesne olarak okunur:
 

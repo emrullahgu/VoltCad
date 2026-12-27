@@ -169,7 +169,7 @@ Paftanın kaydı yoksa varsayılan: kâğıt = paftanın kendi boyutu (katalogda
 Paftada ölçü birimi çizimin INSUNITS değeri değil, sayfa ayarının kâğıt birimidir (`units`: mm → 1, inç → 25,4): 1:1, bir
 kâğıt birimini bir mm (ya da inç) basar. PLOT, önizleme ve PUBLISH birimi aynı işlevle çözer (`resolvePaperUnits`): dosyadan gelen inç kodu, sınırları 70 birimden
 büyük paftada unutulmuş sayılır ve mm olur; `-PLOT`'ta seçilen inç (`unitsSet`) değişmez. Alan "Pafta" ve "Ortala" kapalıyken kâğıt alanının (0,0) noktası yazdırılabilir
-alanın köşesine (+ kaydırma) gelir; "Ortala" açıkken pafta sınırları kâğıda ortalanır. "Tümü" kâğıt nesneleriyle birlikte
+alanın köşesine (+ kaydırma) gelir; "Ortala" açıkken pafta sınırları kâğıda ortalanır. Paftanın dışına taşan nesne paftayı kaydırmaz: kesilir ve uyarı verilir. "Tümü" kâğıt nesneleriyle birlikte
 görünüm pencerelerini de kapsar. Yeni çizim yüklenince önceki çizimin ayarları silinir.
 
 ### DXF / DWG bağlantısı

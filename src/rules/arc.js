@@ -23,7 +23,7 @@ export const ARC_RULES = {
   'ARC.IAC.IP': { title: t('IEC TR 61641: Ik3max > iç ark test akımı'), clause: 'IEC TR 61641', fix: t('Daha yüksek iç ark beyanlı pano seçin ya da kısa devre akımını sınırlayın') },
   'ARC.IAC.T': { title: t('IEC TR 61641: açma süresi > beyan edilen ark süresi'), clause: 'IEC TR 61641', fix: t('Korumayı hızlandırın ya da beyanı uygun pano seçin') },
   'ARC.IAC.VERI': { title: t('IEC TR 61641 iç ark beyanı eksik ya da olanaksız'), clause: 'IEC TR 61641', fix: t('Beyanın test akımını kA, süresini s olarak girin'), fixCmd: 'ARKPARLAMA' },
-  'ARC.IAC.NODATA': { title: t('IEC TR 61641 iç ark beyanı yok'), clause: 'IEC TR 61641', fix: t('Pano üreticisinin beyanını ARKPARLAMA → bara ayarına ya da katalog kaydına (internalArc) girin'), fixCmd: 'ARKPARLAMA' },
+  'ARC.IAC.NODATA': { title: t('IEC TR 61641 iç ark beyanı yok'), clause: 'IEC TR 61641', fix: t('Pano üreticisinin beyanını ARKPARLAMA → bara ayarına ya da katalog kaydına (IAC) girin'), fixCmd: 'ARKPARLAMA' },
 };
 
 /** Çalışma bulgusu → ham bulgu (makeFinding girdisi) */

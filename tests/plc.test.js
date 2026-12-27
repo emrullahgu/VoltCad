@@ -253,6 +253,17 @@ test('CSV geri okuma: adresle eşleşen kanallar güncellenir', () => {
   assert.equal(back.updated, 2);
 });
 
+test('CSV geri okuma: başka çıktı dilinde yazılan kendi listemiz de tanınır', async () => {
+  const { withOutLang, addCatalog } = await import('../src/i18n.js'), fs = await import('node:fs'), { readSheet } = await import('../src/plc/reconcile.js');
+  for (const g of ['core', 'ext-d', 'root-a', 'root-b', 'root-c', 'misc']) if (fs.existsSync(`src/locales/de/${g}.json`)) addCatalog('de', JSON.parse(fs.readFileSync(`src/locales/de/${g}.json`, 'utf8')));
+  let m = sample(); m = P.importCsvRows(m, [['Adres', 'Sembol'], ['%I0.4', 'S1_ON']]).model;
+  withOutLang('de', () => {
+    const csv = parseCsv(P.tagCsv(m, P.assignmentRows(m))); assert.ok(!csv[0].includes('Sembol'), csv[0].join());
+    const r = P.importCsvRows(sample(), csv); assert.equal(r.updated, 1); assert.deepEqual(r.unknown, []);
+    const t = readSheet(csv); assert.ok(t.cols.address >= 0 && t.cols.symbol >= 0, JSON.stringify(t.cols));
+  });
+});
+
 test('genel bakış çizimi: raf kutuları ve kanal tabloları', () => {
   let m = sample();
   m = P.setPoint(m, { card: card(m, 'DI').uid, ch: 0 }, { symbol: 'M1_RUN', comment: 'çok uzun bir açıklama metni burada yer alıyor ve kesilmeli' });

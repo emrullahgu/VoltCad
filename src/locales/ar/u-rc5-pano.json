@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "المفتاح الرئيسي {main} A < أكبر تيار دارة {I} A (الدارة {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "المفتاح الرئيسي {main} A أصغر من أكبر جهاز حماية للمخارج ({In} A، الدارة {no}): قد يفصل المفتاح الرئيسي أولًا",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: لم تُدخل مقاومة قطب التأريض RA (الأمر BOYUTLANDIR، قسم \"الحماية\"، الحقل RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "لم يُدخل جهد اللوحة: تعذّر التحقق من تيار الطلب والمفتاح الرئيسي وهبوط الجهد"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "لم يُدخل جهد اللوحة: تعذّر التحقق من تيار الطلب والمفتاح الرئيسي وهبوط الجهد"
 }

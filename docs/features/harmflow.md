@@ -50,13 +50,13 @@ menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "Ağ harmonik ak�
   seçilebilir; `HARMONIK` profillerinden anahtarı `C:<pano>/<devre>` olan varsa "HARMONIK profili" seçeneği), bara enjeksiyonları
   (I1 ya da P, spektrum).
 - **Kondansatör / filtre**: bara, tür (reaktörsüz / filtreli kademe / tek ayarlı), Qeff, p ya da hn, q, Ur; satırda tasarım
-  sonucu (Qc, Qr @Ur, Uc1, hn, L, C). "Filtre ara (ızgara)" ilk barada hn ∈ {4,3; 4,7; 6,7} × Qeff ∈ {25 … 400 kVAr}
+  sonucu (Qc, Qr @Ur, Uc1, hn, L, C). "Filtre ara (ızgara)" ilk barada hn ∈ {4,3; 4,7; 6,7} × Qeff ∈ {25 … 400 kvar}
   adaylarını arka planda dener; IEEE 18 görevini sağlayan en küçük THDv'li adayı yazar.
 - **Emisyon tahsisi**: Si, St, T_hUS, seviye ve üst şebeke seviyesi.
 - **Sonuç**: bulgular, bara tablosu, dal tablosu, PCC tablosu, kondansatör görevi, otomatik rezonans (kondansatörlü baralar),
   emisyon tablosu; "Frekans taraması (tüm baralar)" düğmesi arka planda tarar, |Zkk(h)| grafiği ve paralel rezonans listesi verir.
 
-### Kalıcılık
+### Nerede saklanır
 
 Ayarlar projededir (`.vcad`). Sekme açılana kadar veri
 oluşturulmaz; kural paketi ve `getHarmonics` profilleri yalnız bu veri varsa hesaplanır. Çizim nesnesi üretilmez (DXF'e bir şey
@@ -79,8 +79,10 @@ Dengeli tek faz eşdeğeri (pozitif bileşen; 3k mertebeleri seçenekle sıfır 
 | Doğrusal yük (isteğe bağlı) | R = U²/P ∥ j·h·X, X = U²/Q |
 | Motor (isteğe bağlı) | X″/10 + j·h·X″, X″ = x″·U²/S |
 
+<!-- geliştirici -->
 Sıfır empedanslı dallar (kuplaj, kablosuz giriş) ve ideal kaynaklar 1e-7 Ω sayısal tabanla temsil edilir (birleştirilmez):
 dal akımları da hesaplanır. Dönüş yolu (şönt eleman) olmayan adalar hesap dışı bırakılır ve bilgi bulgusu verilir.
+<!-- /geliştirici -->
 
 Çözüm her h için `Y(h)·V(h) = I(h)`: Y-bus `SparseBuilder` ile kurulur, `luFactor` / `luSolve` (seyrek karmaşık LU, AMD
 sıralama) ile çözülür. Toplama yasası:
@@ -131,8 +133,8 @@ Diğer bağıntılar: p = XL/Xc = 1/hn², fn = hn·f1, XL = p·Xc, L = XL/(2π·
 kondansatör uç gerilimi **Uc1 = U/(1 − p)** → Ur ≥ Uc1 (+ isteğe bağlı pay; listeden ilk uygun değer), R = XL·hn/q
 (q: ayar frekansında kalite katsayısı), reaktör gücü QL = Qeff·p/(1 − p), temel akım I1 = Qeff/(√3·U).
 
-Örnek (testte): U = 400 V, p = %7, Qeff = 50 kVAr → Qc = 46,5 kVAr, Xc = 3,4409 Ω, XL = 0,24086 Ω, L = 0,7667 mH,
-hn = 3,780, fn = 188,98 Hz, Uc1 = 430,1 V → Ur = 440 V, Qr = 56,27 kVAr.
+Örnek (testte): U = 400 V, p = %7, Qeff = 50 kvar → Qc = 46,5 kvar, Xc = 3,4409 Ω, XL = 0,24086 Ω, L = 0,7667 mH,
+hn = 3,780, fn = 188,98 Hz, Uc1 = 430,1 V → Ur = 440 V, Qr = 56,27 kvar.
 
 **Görev denetimi** (IEEE 18-2012 sürekli sınırlar; uygulama IEEE 1531-2020): faz (yıldız eşdeğeri) Vc,h = Ic,h·Xc/h;
 Vrms = √ΣVc,h² ≤ %110, Vtepe (aritmetik toplam) ≤ %120, Irms ≤ %135, kvar = 3·Vrms·Irms ≤ %135 (anma Ur/√3, Ir = Qr/(√3·Ur),

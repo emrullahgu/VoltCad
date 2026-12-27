@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Main switch {main} A < largest circuit current {I} A (circuit {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "Main switch {main} A is smaller than the largest outgoing device ({In} A, circuit {no}): the main switch may trip first",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: earth electrode resistance RA not entered (BOYUTLANDIR command, \"Protection\" section, RA field)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Panel voltage not entered: demand current, main switch and voltage drop could not be checked"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Panel voltage not entered: demand current, main switch and voltage drop could not be checked"
 }

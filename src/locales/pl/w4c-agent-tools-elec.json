@@ -79,7 +79,7 @@
   "Eşzamanlılık katsayısı ks = {ks} (pano alanı)": "Współczynnik jednoczesności ks = {ks} (pole rozdzielnicy)",
   "Verimi girilmemiş motorlarda η = 0,85 alındı": "Dla silników bez podanej sprawności przyjęto η = 0,85",
   "Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli": "W niektórych wierszach Iz jest poza tabelami (przewód Al / izolacja gumowa): wprowadź ręcznie",
-  "{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)": "{name}: niezgodności w obwodach: {n} (zob. pole issues w wierszach)",
+  "{name}: {n} devrede uygunsuzluk var": "{name}: niezgodności w obwodach: {n}",
   "Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)": "Propozycje obliczono na kopii projektu; zestawienie obwodów rozdzielnicy nie zostało zmienione (stosuje się je poleceniem PANO)",
   "Pano cetveli": "Zestawienie obwodów rozdzielnicy",
   "Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil": "Zwarcie odległe od generatora; bez udziału silników i źródeł falownikowych",

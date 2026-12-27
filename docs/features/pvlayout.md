@@ -20,7 +20,7 @@
 - **Yollar:** açık çizgi/polyline'lar yangın/bakım yolu ekseni sayılır; yol genişliğinin yarısı kadar her iki yan boş kalır.
 - Önceki yerleşim çıktıları seçimde olsa da yok sayılır.
 
-## Veri modeli
+## Veriler
 Yerleşim kayıtları pano projesiyle `.vcad` dosyasında saklanır.
 
 <!-- geliştirici -->

@@ -107,7 +107,7 @@
   "VoltCAD SVG (vektörel dosya)": "VoltCAD SVG（矢量文件）",
   "Sistem yazdırma diyaloğu": "系统打印对话框",
   "Tarayıcı ile yazdır": "使用浏览器打印",
-  "Yazdırma bu ortamda kullanılamıyor": "此环境中无法打印",
+  "Buradan yazıcıya gönderilemiyor. Aygıt olarak PDF seçip dosyayı yazdırın.": "无法从此处打印。请选择 PDF 作为设备，然后打印该文件。",
   "⚠ Bu pafta ekranda değil — tümü yazdırılır.": "⚠ 此布局未显示在屏幕上 — 将打印范围。",
   "YAZDIRMA PENCERESİ": "打印窗口",
   "PAFTA SINIRLARI": "布局界限",

@@ -39,13 +39,13 @@ menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "Yük akışı so
   sıcaklığı (varsayılan 80 °C; bilgi, dal sonuçlarında `Rcut`), R20 kaynağı (IEC 60228 tablosu ya da ρ20/S), ΔU referansı,
   varsayılan ve devre türüne göre yük modeli, kaynak gerilimi Uop %, trafo kademesi %, bara gerilim bandı, eşzamanlılık
   (ks), "KAYIPRAPOR akımlarını yük akışından al", "Elektrik hesap raporuna ekle". Kaynak başına Uop ve kademe ayrı girilebilir.
-- **Kompanzasyon (bara)**: bara, kip (otomatik: hedef cos φ2; sabit: Qc kVAr), kurulu güç (boş: gereken güç yuvarlanır),
+- **Kompanzasyon (bara)**: bara, kip (otomatik: hedef cos φ2; sabit: Qc kvar), kurulu güç (boş: gereken güç yuvarlanır),
   kademe sayısı ve deseni (1:1, 1:2:2, 1:2:4).
 - **Sonuç**: yakınsama, toplamlar, bulgular; kaynaklar; bara gerilimleri (faz-nötr, ∠°, ΔU max, Σ%e PANO, VUF); yükler
   (faz, model, U, ΔU fazör, ΔU yaklaşık, Σ%e PANO, sınır); dallar (I1/I2/I3, IN, P, Q, kayıp, ΔU fazör / yaklaşık);
   kompanzasyon etkisi (cos φ önce/sonra, Imax önce → sonra, h_r).
 
-## Saklama
+## Nerede saklanır
 
 Ayarlar proje eklenti verisindedir (`project.ext.loadflow`): `.vcad` ve tarayıcı proje kaydıyla saklanır. DXF'e yazılmaz
 (çizim nesnesi üretmez). Kaynak, kuplaj ve işletme modları ISLETMEMODU / AGMODELI verisidir (`.vcad`).
@@ -146,7 +146,7 @@ Her devre ucundaki gerilim düşümü (ΔU, %) üç yolla yan yana gösterilir: 
   hesaplanır: otomatik grubun Qgerek değeri = Q1 − P·tan φ2 − Σ(öbür grupların devredeki gücü). Sabit grup açığı kapatıyorsa otomatik kademe devreye girmez.
 - Sonuçta baranın reaktif gücü eksiye düşüyorsa "aşırı kompanzasyon" uyarısı pencerede, raporda ve CSV'de yazılır. Sabit grubun Qc değeri
   girilmemişse grup hesaba katılmaz ve "kontrol edilemedi" bulgusu verilir.
-- Kurulu güç verilmemişse Qgerek yuvarlama adımına (varsayılan 2,5 kVAr) yukarı yuvarlanır ve desene göre kademelere
+- Kurulu güç verilmemişse Qgerek yuvarlama adımına (varsayılan 2,5 kvar) yukarı yuvarlanır ve desene göre kademelere
   bölünür (`stepPlan`). Devreye alınan güç, Qgerek'i aşmayan en büyük birim kat (aşırı kompanzasyon önlenir).
 - Kondansatör üçgen bağlı **sabit empedans** yüktür (Q ∝ U²), eşzamanlılıkla çarpılmaz.
 - Kompanzasyonlu ikinci yük akışı yapılır; bara cos φ (önce/sonra), giriş akımı, kaynak cos φ ve dal kayıpları raporlanır.
@@ -157,7 +157,7 @@ Her devre ucundaki gerilim düşümü (ΔU, %) üç yolla yan yana gösterilir: 
 
 Bildirilenler: yakınsamama, çözülemeyen ağ, kaynaksız ada, düşük / yüksek bara gerilimi (varsayılan bant %90…%110), gerilim düşümü sınırı, kaynak aşırı yükü (S > Sr), evirici sınırı, kompanzasyon barası ve rezonansı, empedansı bilinmeyen kablo, varsayılan faz, eksik kaynak verisi; ayrıca modun paralel / kilit hataları.
 
-Boyu ya da kesiti girilmemiş kablo çözümde sıfır empedans alınır; arkasındaki yüklerde ΔU "≥" ile gösterilir ve aşım yoksa sonuç "denetlenemedi" olur. Yazılmış 0 m bilinen değerdir.
+Boyu ya da kesiti girilmemiş kablo çözümde sıfır empedans alınır; arkasındaki yüklerde ΔU "≥" ile gösterilir ve aşım yoksa sonuç "kontrol edilemedi" olur. Yazılmış 0 m bilinen değerdir.
 Aynı kural kısa devrede (`cableMissing`, `circuitCableMissing`), BOYUTLANDIR ölçüt 3'te, motor kalkışında ve GESBAGLANTI'da geçerlidir
 (`src/net/eksikboy.js`).
 
@@ -220,5 +220,5 @@ bir sağlayıcı kaydeder; boyutlandırma (2c-8) ve ağ şeması etiketleri sonu
 - Eşzamanlılık KCL'yi bilinçli olarak bozar; kayıplar tasarım tepe yükündedir (yıllık enerji için KAYIPRAPOR LLF kullanır).
 - Kompanzasyon kademe seçimi Qgerek'i aşmayan en büyük birim kattır; gerçek reaktif güç rölesi davranışı (gecikme, histerezis,
   C/k ayarı) modellenmez. Rezonans uyarısı yaklaşık bağıntıdır; filtre seçimi ölçüme dayanmalıdır.
-- Varsayılan değerler (θ = 55 °C, x′ = 0,08 Ω/km, gerilim bandı %90…%110, yuvarlama 2,5 kVAr) değiştirilebilir proje
+- Varsayılan değerler (θ = 55 °C, x′ = 0,08 Ω/km, gerilim bandı %90…%110, yuvarlama 2,5 kvar) değiştirilebilir proje
   kabulleridir, standart hükmü değildir. Yönetmelik ΔU sınırları <!-- geliştirici -->panel.js'teki <!-- /geliştirici -->pano alanlarından okunur.

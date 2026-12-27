@@ -345,7 +345,7 @@ export function assembleModel(I = {}) {
   }
   // parmak izi taşımayan eski kayıtlar: karar korunur ama güncelliği bilinmediği söylenir
   const eski = [['FOTOMETRİ', I.photometry?.runs], ['YUZEYHESAP', res], ['UGRNOKTA', I.ugr?.runs]].flatMap(([src, l]) => (l || []).filter((r) => r?.unverified && !r.parent).map((r) => `${str(r.name || '—', 80)} (${src})`));
-  if (eski.length) warnings.push(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}', { list: eski.join('; ') }));
+  if (eski.length) warnings.push(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği kontrol edilemedi — yeniden hesaplayın: {list}', { list: eski.join('; ') }));
   // enerji
   let energy = null;
   if (opts.energy) {

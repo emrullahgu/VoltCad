@@ -25,8 +25,12 @@ ayrıca ve açıkça etiketlenerek sunulur.
 - Kural paketi **arc** (MESAJLAR / kural denetimi): `ARC.IEEE`, `ARC.THRESH`, `ARC.DGUV`, `ARC.IAC` kuralları.
 - LISP: `(vc:arc-e "ADP")` → en kötü durum olay enerjisi [cal/cm²], `(vc:arc-afb "ADP")` → AFB [mm]. Etiketle aynı denetim uygulanır: model aralığı dışı sonuç, açma süresi eksik mod / durum ya da Ibf'si belirsiz (sonsuz kaynak) mod varsa `nil` döner.
 
-## Kalıcılık
+## Nerede saklanır
 
+Ark hesabının ayarları ve baraların verileri pano projesiyle `.vcad` dosyasında saklanır; eski kayıtlar etkilenmez. Etiketler çizime `E-ARK`
+katmanında düz nesne olarak yazılır ve DXF'e de gider.
+
+<!-- geliştirici -->
 - Proje eklenti verisi `project.ext.arcflash` (.vcad içinde saklanır; `extData`).
   Biçim: `{version: 1, settings: {capT, capT_s, thresholdCal, report, dguv, dguvSettings, engineer, useMin, labelLang,
   labelW, labelH}, buses: {<bara kimliği>: {on, typical, config, G, D, H, W, Dp, equipLabel, Un_V, Ibf_kA,
@@ -34,8 +38,9 @@ ayrıca ve açıkça etiketlenerek sunulur.
   dc: {on, V, Ibf_kA, T_s, box, boxFactor}, iac: {Ip_kA, t_s, criteria}, enclosureId, dguv: {kP, kT, tk_s}}}}`.
   Bara kimlikleri ağ modelindekidir (`P:<pano>`, `N:<ek bara>`); elle eklenen baralar `M:<n>`.
 - Etiketler çizime düz nesne (LWPOLYLINE + TEXT) olarak `E-ARK` katmanına yazılır; DXF'e normal nesne olarak gider.
-- <!-- geliştirici -->Katalog kaydına isteğe bağlı `internalArc: {Ip_kA, t_s, Ue, criteria, std}` alanı eklendi (IEC TR 61641 beyanı;
-  `src/catalog.js` RECORD_SCHEMA).<!-- /geliştirici --> Eski kayıtlar etkilenmez.
+- Katalog kaydına isteğe bağlı `internalArc: {Ip_kA, t_s, Ue, criteria, std}` alanı eklendi (IEC TR 61641 beyanı;
+  `src/catalog.js` RECORD_SCHEMA). Eski kayıtlar etkilenmez.
+<!-- /geliştirici -->
 
 ## Model ve dosyalar
 
@@ -164,5 +169,5 @@ kaydının `internalArc` alanından (bara ayarında `enclosureId`) okunur.
 
 ## Eskiyen etiketler
 
-- ARKETIKET ile yerleştirilen etiket, barasını ve enerjisini taşır (.vcad ve DXF). Sonuç değişince MESAJLAR, Ark sekmesi ve rapor bunu `ARC.LABEL` ile bildirir: enerji arttıysa hata, azaldıysa uyarı, geçerli sonuç yoksa denetlenemedi.
-- Bu işaret olmadan önce yerleştirilmiş etiketler denetlenemez; yeniden yerleştirilmelidir.
+- ARKETIKET ile yerleştirilen etiket, barasını ve enerjisini taşır (.vcad ve DXF). Sonuç değişince MESAJLAR, Ark sekmesi ve rapor bunu `ARC.LABEL` ile bildirir: enerji arttıysa hata, azaldıysa uyarı, geçerli sonuç yoksa kontrol edilemedi.
+- Bu işaret olmadan önce yerleştirilmiş etiketler kontrol edilemez; yeniden yerleştirilmelidir.

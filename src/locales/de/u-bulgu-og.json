@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "(Quelle nicht gefunden)",
   "Ik maks (3 faz) girilmedi": "Ik max (3-polig) nicht eingegeben",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "Nicht übernommene Kabel: {n} (eine Last ist nicht an das Kabelrinnennetz angebunden, die Länge wäre zu kurz).",
-  "denetlenemedi": "nicht prüfbar",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "Kabel mit unbekanntem Querschnitt und Außendurchmesser: {n}. Geben Sie zur Prüfung der Füllung den Außendurchmesser im Fenster TAVA3B oder den Kabelquerschnitt im Verteiler ein.",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line}: Die Abmessungen des benachbarten Bauwerks am fernen Ende sind nicht eingegeben, NDJ wurde nicht berücksichtigt (Kontrollkästchen deaktivieren, wenn kein Bauwerk vorhanden ist)",
   "Mevcut uzaklık d geçersiz ({v})": "Der vorhandene Abstand d ist ungültig ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "Die Berechnung des Erdungsnetzes konnte nicht durchgeführt werden",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "Fehlende oder ungültige Eingaben im Fenster TOPRAKAG korrigieren",
   "Topraklama ağı: hesap yapılamadı — {v}": "Erdungsnetz: Berechnung nicht möglich — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Kabelrinne {name} (Kante {v1}): Füllung nicht prüfbar, Kabel mit unbekanntem Querschnitt und Außendurchmesser: {n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Kabelrinne {name} (Kante {v1}): Füllung nicht prüfbar, Kabel mit unbekanntem Querschnitt und Außendurchmesser: {n}"
 }

@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "주 차단기 {main} A < 최대 회로 전류 {I} A (회로 {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "주 차단기 {main} A가 가장 큰 분기 보호장치({In} A, 회로 {no})보다 작습니다: 주 차단기가 먼저 트립될 수 있습니다",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: 접지극 저항 RA가 입력되지 않았습니다(BOYUTLANDIR 명령, \"보호\" 섹션, RA 필드)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "분전반 전압이 입력되지 않았습니다: 수요전류, 주 차단기, 전압강하를 확인할 수 없습니다"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "분전반 전압이 입력되지 않았습니다: 수요전류, 주 차단기, 전압강하를 확인할 수 없습니다"
 }

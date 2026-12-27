@@ -1033,7 +1033,7 @@
   "FV devreye alma formları — {v}{v2}": "Moduli di messa in servizio FV — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "Moduli di messa in servizio FV ({v}) PDF creato",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "Moduli di messa in servizio FV ({v}) XLSX creato",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "Nessun modello di messa in servizio FV (forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "Nessun modello di messa in servizio FV",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "Prove di messa in servizio FV — IEC 62446-1 Categoria 1",
   "FV devreye alma testleri (IEC 62446-1)…": "Prove di messa in servizio FV (IEC 62446-1)…",
   "FV dizi {no}": "Campo FV {no}",

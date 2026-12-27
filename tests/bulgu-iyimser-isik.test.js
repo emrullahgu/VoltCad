@@ -88,7 +88,7 @@ test('DISALAN: armatür silinince kayıttaki "uygun" yazılmaz; izsiz eski kayı
   project.ext.photometry.params.MF = 0.5; assert.match(yaz(disBolum).s, /BAYAT sonuç.*Otopark \(bakım faktörü değişti\)/); project.ext.photometry.params.MF = 0.8;
   // değeri değiştirmeyen uzak armatür sonucu bozmaz: iz tutmayınca aynı girdiyle yeniden hesaplanır
   doc.addEntities('uzak', [arm(9000, 9000)]); assert.match(yaz(disBolum).s, /Otopark.*\| uygun/); doc.undo();
-  delete k.runs[0].src; const eski = yaz(disBolum).s; assert.match(eski, /Otopark.*\| uygun/); assert.match(eski, /güncelliği denetlenemedi.*Otopark/);
+  delete k.runs[0].src; const eski = yaz(disBolum).s; assert.match(eski, /Otopark.*\| uygun/); assert.match(eski, /güncelliği kontrol edilemedi.*Otopark/);
 });
 
 test('seçimli kayıt (FOTOMETRİ, UGRNOKTA): yalnız hesaba giren armatür izlenir; aynı yerdeki kopya eksileni kapatmaz', () => {

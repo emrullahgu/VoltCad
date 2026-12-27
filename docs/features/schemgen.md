@@ -82,9 +82,15 @@ Yeni türler (`src/devices.js FN_KINDS`): `trip` (ana işlev, ucu yok, potansiye
 - Pafta sekme sırası: yeni ve korunan SEMAURET paftaları kendi yuvalarında sayfa numarasına göre sıralanır (kilitli sayfa zincirin ortasındaysa da SEMA-1, SEMA-2, SEMA-3); kullanıcı paftaları yerinde kalır.
 - Üretilecek ve kaldırılacak sayfa yoksa (ör. bütün devreler atlandı) belge değişmez, boş geri alma adımı açılmaz.
 
-## Kalıcılık
+## Nerede saklanır
+
+Sayfalar DXF 2004'te de tanınır: dosya yeniden açılınca hangi sayfanın hangi devrelere ait olduğu bilinir. Elle değişiklik DXF'ten sonra
+yalnız sayfaya yeni nesne eklenmişse anlaşılır.
+
 - `.vcad`: `docExt.schemgen` = `{v, settings: {prefix, startPage, byPanel, feeders, desc, fn, loc, rules?, overrides?}, pages: [{pid, name, pageNo, group, hash, locked, circuits: [{key, macro, start, dts, instance, col, span}]}]}`; paftada `_vcSchem = pid`; sayfa kayıtları `docExt.refdes` (YAPI / SAYFA ile aynı).
+<!-- geliştirici -->
 - DXF 2004: nesne başına VOLTCAD XDATA `schemgen` alanı (`_sg`): `pid` (sayfa donatısı), `pid:pano/no` (makro nesneleri), `pid!` (kilitli sayfanın antet çerçevesi). Sayfa ızgarası VOLTCAD_REFDES XRECORD ile taşınır. DXF yüklemesinde SEMAURET kayıtları taşınmaz; sayfalar ve devreleri işaretlerden yeniden tanınır (içerik özeti bilinmediği için yalnız işaretsiz nesne eklenmişse "elle değişmiş" sayılır).
+<!-- /geliştirici -->
 
 ## Varsayımlar ve sınırlar
 - Motor devresinde cetveldeki KAK yol verme makrosuna çizilmez; üretim uyarı verir, elle eklenir.

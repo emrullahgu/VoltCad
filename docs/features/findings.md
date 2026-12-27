@@ -20,24 +20,33 @@ Yeni komut yoktur; mevcut komutlar genişletildi.
 
 ## Model
 
+Bulgular hesap pencerelerindeki sonuçlardan üretilir: elektrik ağı, pano, harmonik, koruma, yıldırım. "Yok say" dediğiniz bulgu yeniden
+hesapta yok sayılmış kalır; düzelen bulgu bir değerlendirme boyunca "Düzeldi" görünür.
+- "Yakınlaş / seç" bulgunun çizimdeki karşılığını seçer (bulgu başına en çok 2000 nesne). Çizimde karşılığı yoksa palet "çizimde karşılığı yok"
+  der.
+- Hesaplar proje verisini değiştirmez. Hiç kullanılmamış pencerenin örnek verisi bulgu üretmez: örnek yük değiştirilmeden harmonik, cihaz
+  eklenmeden koruma, analiz yapılmadan yıldırım bulgusu çıkmaz.
+
+<!-- geliştirici -->
 Bulgu şeması (değişmedi, `src/rules.js`): `{id, code, severity, message, text, pack, source, rule, clause, fix, fixCmd, state, mode, refs: {uids, panel, circuit, ents}, uid, data}`.
 
 | Paket (`source`) | Dosya | Veri | Kodlar |
 |---|---|---|---|
-| `net` (`net`) | <!-- geliştirici -->`src/rules/net.js` (mevcut), görünüm `src/rules/views.js`<!-- /geliştirici --> | bağlantı grafiği `G.issues` | `NET.<TÜR>` |
-| `panel` (`dim`) | <!-- geliştirici -->`src/rules/panel.js`, `panel-rows.js` (mevcut)<!-- /geliştirici --> | pano projesi | `PNL.*` |
+| `net` (`net`) | `src/rules/net.js` (mevcut), görünüm `src/rules/views.js` | bağlantı grafiği `G.issues` | `NET.<TÜR>` |
+| `panel` (`dim`) | `src/rules/panel.js`, `panel-rows.js` (mevcut) | pano projesi | `PNL.*` |
 | `harm` (`pq`) | `src/rules/calc.js` | `project.ext.harmonics` | `HARM.TDD`, `HARM.IH`, `HARM.THDV`, `HARM.VH`, `HARM.RES`, `HARM.TRAFO`, `HARM.INPUT`, `HARM.NOTE` |
 | `prot` (`tcc`) | `src/rules/calc.js` | `project.ext.mvprot` | `PROT.CTI`, `PROT.INRUSH`, `PROT.WITHSTAND`, `PROT.INPUT`, `PROT.NOTE` |
 | `lps` (`lps`) | `src/rules/calc.js` | `project.ext.lightning` (`last` analiz özetleri + ayırma mesafesi girdileri) | `LPS.PLAN`, `LPS.SECT`, `LPS.MESH`, `LPS.DOWN`, `LPS.SEP` |
 
-- Bağdaştırıcılar (`src/rules/calcfind.js`, içe aktarmasız): `harmFindings(r)`, `protFindings(coord)`, `lpsFindings(st, sep)` hesap sonucundan ham bulgu üretir. `report: true` yalnız raporun uygunsuzluklarını verir; varsayılan kipte palet için bilgi (`*.NOTE`) ve denetlenemedi (`*.INPUT`) bulguları da eklenir.
+- Bağdaştırıcılar (`src/rules/calcfind.js`, içe aktarmasız): `harmFindings(r)`, `protFindings(coord)`, `lpsFindings(st, sep)` hesap sonucundan ham bulgu üretir. `report: true` yalnız raporun uygunsuzluklarını verir; varsayılan kipte palet için bilgi (`*.NOTE`) ve kontrol edilemedi (`*.INPUT`) bulguları da eklenir.
 - Rapor bölümleri (`registerReportSection`) eskisi gibi `ctx.issues` dizisine **metin** ekler (eklentilerle geriye uyumlu); `reportFinding(ctx, bulgu)` aynı anda `ctx.findings` dizisine şemalı bulguyu (`at` = metnin sırası) ekler. `issueFindings(issues, findings)` Sonuç listesini kurar; şemalı bulgusu olmayan düz metinler `textFinding` ile metnin başına göre sınıflanır (pano ısıl hesabı `THERM.*`, topraklama ağı `EARTH.*`, kayıplar `LOSS.*`, bilinmeyen `RPT`).
 - Bölüm hata verirse ya da hesabı yapılamazsa `sectionFailed(ctx, ileti)` sonuç listesine `RPT.SECTION` (`unchecked`) bulgusu ekler: denetimi yapılmamış bölüm varken rapor koşulların sağlandığını yazmaz. Bölüm kendi hatasını yutmamalıdır. Hata fırlatmadan sonuç vermeyen çalışmalar da (yakınsamayan akış, geçersiz röle / akü / kablo girdisi) aynı yolla bildirilir; bölümde “Hata” yazılan hesap bulguları (`severity: 'error'`: yük akışı, dengesiz akış, ağ harmonik, motor kalkışı, GES bağlantı, DC kısa devre, akü, trafo yüklenmesi) `sectionErrors(ctx, başlık, bulgular, toOut)` ile `RPT.CALC` olarak sonuca girer; uyarılar yalnız bölümde kalır. Çizim yalnız `D.path` / `D.text` ile yapılır (`D.ops` Word belgesinde yoktur).
 - Pano satırı: `rowFindings(pn, row)` = `rowIssues` ile aynı kurallar, sıra ve metin + kod / madde / öneri; `rowReportFinding` raporun eski "Pano / devre N (açıklama): …" satırını verir (birden çok kural: kod `PNL.ROW`, kodlar `data.codes` içinde, maddeler birleşik).
 - **Kararlı kimlik:** hesap bulgularının kimliği kod + anahtardan (ör. `LPS.PLAN`, anahtar `plan`; CTI: üst / alt cihaz kimliği + arıza durumu; trafo kontrolleri: trafo kimliği + kontrol kimliği `inrush` / `th3` / `th1` — etiket tk değerini içerdiğinden kullanılmaz, tk değişince yok sayma korunur) türetilir; çizim nesnesi kimliklerinden bağımsızdır → yok sayma yeniden hesapta korunur, düzelen bulgu bir değerlendirme boyunca "Düzeldi" görünür.
 - **Yakınlaş / seç:** harmonik → `E-HARMONIK`, koruma → `E-KORUMA-TCC` katmanındaki yerleştirilmiş grafik; yıldırım → `YK-KORUNMAYAN` (plan), `YK-KESIT-TEMAS` (kesit), `YK-AG-HATA` (ağ), `YK-INIS` (iniş), `YK-INIS` + `YK-ILETKEN` (ayırma). Bulgu başına en çok 2000 nesne. Çizimde karşılığı yoksa palet "çizimde karşılığı yok" der.
 - Hesaplar proje verisinin **kopyası** üzerinde yapılır; proje değişmez. Harmonik paketi, diyaloğun açılışta koyduğu örnek yük değiştirilmemiş ve çalışma rapora eklenmemişse bulgu üretmez. Koruma paketi cihaz yoksa, yıldırım paketi analiz yapılmamışsa (boş `last`) bulgu üretmez.
-- <!-- geliştirici -->Paketler `src/ext/findings.js` tarafından yerleşik olarak kaydedilir (`registerCalcPacks`); aynı kimlikli kullanıcı JSON paketi yüklenemez.<!-- /geliştirici -->
+- Paketler `src/ext/findings.js` tarafından yerleşik olarak kaydedilir (`registerCalcPacks`); aynı kimlikli kullanıcı JSON paketi yüklenemez.
+<!-- /geliştirici -->
 
 ## Bağıntılar ve madde başvuruları
 

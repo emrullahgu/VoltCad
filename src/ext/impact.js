@@ -334,7 +334,7 @@ async function listDialog() {
         : t('Tüm şalterler kapalı. "Aç" ile bir şalteri simülasyonda açın; enerjisiz kalan yükler çizimde kırmızı gösterilir.')),
       h('div', { style: 'max-height:58vh;overflow:auto' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Şalter'), t('Durum'), t('Bağlı yük kW'), t('Sembol'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows))),
-      h('p', { class: 'note' }, t('Bağlı yük: şalterin altındaki devrelerin kurulu gücü (çizim ΣGUC, sembolü olmayan devrede cetvel P); eşzamanlılık uygulanmaz. Enerjisiz: kaynaktan kapalı şalterler üzerinden erişilemeyen elemanlar (pandapower unsupplied_buses yöntemi).')),
+      h('p', { class: 'note' }, t('Bağlı yük: şalterin altındaki devrelerin kurulu gücü (çizim ΣGUC, sembolü olmayan devrede cetvel P); eşzamanlılık uygulanmaz. Enerjisiz: kaynaktan kapalı şalterler üzerinden erişilemeyen elemanlar.')),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(issuesDialog); } }, t('Bulgular ({errors}, {warnings})', { errors: tn('{n} hata', cnt.error), warnings: tn('{n} uyarı', cnt.warning) })),
         sim ? h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase()}_salter_simulasyonu.csv`, impactCsv(G, { title: tOut('Şalteri aç simülasyonu — enerjisiz kalanlar'), summary: sim.deenergized, open: [...S.open] })) }, t('Simülasyon CSV')) : '',
@@ -379,10 +379,10 @@ async function issuesDialog() {
             } }, off ? t('Geri al') : t('Yok say'))));
     });
     f.append(
-      h('h2', {}, t('Bağlantı denetimi — {summary}', { summary: G.issues.length ? [tn('{n} hata', cnt.error), tn('{n} uyarı', cnt.warning), tn('{n} bilgi', cnt.info), ...(cnt.unchecked ? [tn('{n} denetlenemedi', cnt.unchecked)] : [])].join(', ') : loads ? t('sorun yok') : t('denetlenecek bağlantı yok') })),
+      h('h2', {}, t('Bağlantı denetimi — {summary}', { summary: G.issues.length ? [tn('{n} hata', cnt.error), tn('{n} uyarı', cnt.warning), tn('{n} bilgi', cnt.info), ...(cnt.unchecked ? [tn('{n} kontrol edilemedi', cnt.unchecked)] : [])].join(', ') : loads ? t('sorun yok') : t('denetlenecek bağlantı yok') })),
       list.length ? h('div', { style: 'max-height:62vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
         : h('p', { class: 'muted' }, !loads ? t('Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.') : t('Tüm yükler kaynağa bağlı; döngü, sürücü çakışması ve sahipsiz sembol yok.')),
-      h('p', { class: 'note' }, t('Grafik: {counts} (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre "sürücü çakışması"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun "net" paketiyle aynıdır (MESAJLAR / KURALDENETIM).', { counts: [tn('{n} pano', [...G.nodes.values()].filter((n) => n.kind === 'panel').length), tn('{n} devre', [...G.nodes.values()].filter((n) => n.kind === 'circuit').length), tn('{n} yük sembolü', [...G.nodes.values()].filter((n) => n.kind === 'load').length), tn('{n} linye ağı', G.nets.length)].join(', '), tol: nf(G.tol, 6) })),
+      h('p', { class: 'note' }, t('Grafik: {counts} (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre "sürücü çakışması"dır. Bulgular kural motorunun "net" paketiyle aynıdır (MESAJLAR / KURALDENETIM).', { counts: [tn('{n} pano', [...G.nodes.values()].filter((n) => n.kind === 'panel').length), tn('{n} devre', [...G.nodes.values()].filter((n) => n.kind === 'circuit').length), tn('{n} yük sembolü', [...G.nodes.values()].filter((n) => n.kind === 'load').length), tn('{n} linye ağı', G.nets.length)].join(', '), tol: nf(G.tol, 6) })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, t('Şalter ağacı')),
         h('button', { class: 'btn', type: 'button', title: t('Tüm kural bulgularını MESAJLAR paletinde göster'), onclick: () => { end(); H.editor?.run?.('messages'); } }, t('Mesajlar')),

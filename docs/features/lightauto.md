@@ -210,7 +210,7 @@ Her iki JSON dosyası da `{surum, kaynak_madde, kullanici_dogruladi}` taşır. H
 - **PDF.** ACILBELGE "PDF oluştur" düğmesi bu üç şablonla gezinmeli bir PDF kitabı üretir (yer imleri; armatür listesi tip başına gruplu).
 - **Rapor yöneticisi.** "Rapor yöneticisine ekle" düğmesi şablonları proje şablonu olarak RAPORLAR'a kopyalar. Böylece XLSX/CSV ve pafta çıktıları da alınır. Yerleşik `forms/*.vform` kümesi değişmez; şablonlar alt klasörde (`forms/emergency/`) tutulur.
 
-## Kalıcılık
+## Nerede saklanır
 
 | Veri | Nerede saklanır |
 |---|---|

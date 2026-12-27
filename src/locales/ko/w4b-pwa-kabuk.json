@@ -43,7 +43,7 @@
   "Yükleme iptal edildi": "설치가 취소되었습니다",
   "Yükleme penceresi açılamadı": "설치 대화 상자를 열 수 없습니다",
   "Masaüstü güncellemeleri kurulum paketiyle gelir.": "데스크톱 업데이트는 설치 패키지로 제공됩니다.",
-  "Güncelleme denetlenemedi (çevrimdışı olabilirsiniz)": "업데이트를 확인할 수 없습니다(오프라인 상태일 수 있음)",
+  "Güncelleme kontrol edilemedi (çevrimdışı olabilirsiniz)": "업데이트를 확인할 수 없습니다(오프라인 상태일 수 있음)",
   "Yeni sürüm indiriliyor…": "새 버전을 다운로드하는 중…",
   "En son sürümü kullanıyorsunuz": "최신 버전을 사용하고 있습니다",
   "Çevrimdışı kullanım…": "오프라인 사용…",

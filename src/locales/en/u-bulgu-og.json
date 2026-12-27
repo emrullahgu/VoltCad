@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "(source not found)",
   "Ik maks (3 faz) girilmedi": "Ik max (3-phase) not entered",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "Cables not written: {n} (a load could not be connected to the tray network, the length would be too short).",
-  "denetlenemedi": "could not be checked",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "Cables with unknown cross-section and outer diameter: {n}. To check the fill, enter the outer diameter in the TAVA3B window or the cable cross-section in the panel.",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line}: the dimensions of the adjacent structure at the far end are not entered, NDJ was not taken into account (clear the check box if there is no structure)",
   "Mevcut uzaklık d geçersiz ({v})": "The actual distance d is invalid ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "The earthing grid calculation could not be performed",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "Correct the missing or invalid inputs in the TOPRAKAG window",
   "Topraklama ağı: hesap yapılamadı — {v}": "Earthing grid: calculation could not be performed — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Tray {name} (edge {v1}): fill could not be checked, cables with unknown cross-section and outer diameter: {n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Tray {name} (edge {v1}): fill could not be checked, cables with unknown cross-section and outer diameter: {n}"
 }

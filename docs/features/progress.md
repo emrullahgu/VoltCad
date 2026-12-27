@@ -29,7 +29,7 @@ AutoCAD'de hak ediş komutu yoktur. İngilizce adlar kavramsaldır; Türkçe kar
 - Elektrik hesap raporu (RAPOR): sekmede *Rapora ekle* işaretliyse seçili dönemin icmali bölüm olarak eklenir.
 - Rapor motoru (`.vform`): `progress` veri kaynağı, seçili dönemin kalem satırlarını verir (poz, tanım, sözleşme miktarı, önceki, bu dönem, kümülatif, tutarlar).
 
-## Veri modeli (`project.ext.progress`)
+## Veriler (`project.ext.progress`)
 
 Veri proje kapsamlıdır. `.vcad` dosyasında ve tarayıcı deposunda pano projesiyle birlikte saklanır. DXF'e yazılmaz; hak ediş çizim nesnesi değildir.
 

@@ -137,7 +137,7 @@ function render(el) {
     if (!cs.length) continue;
     list.append(h('tr', {}, h('th', { colspan: '3', style: 'text-align:left' }, catLabel(cat.id))));
     for (const c of cs) list.append(h('tr', { style: c.count ? 'cursor:pointer' : '', title: c.code, onclick: () => { if (c.count) { PC.cat = c.code; render(el); } } },
-      h('td', {}, c.title), h('td', { style: `color:${ST_COLOR[c.status]};white-space:nowrap` }, ST[c.status] || c.status), h('td', { style: 'text-align:right' }, c.count ? String(c.count) : '')));
+      h('td', {}, c.title), h('td', { style: `color:${ST_COLOR[c.status]};white-space:nowrap` }, c.error ? t('kontrol edilemedi') : ST[c.status] || c.status), h('td', { style: 'text-align:right' }, c.count ? String(c.count) : '')));
   }
   el.append(h('details', { open: true }, h('summary', {}, t('Kontrol listesi')), list));
   // bulgular

@@ -1,6 +1,6 @@
 {
   " (Ik3 ağ kısa devre hesabından, KISADEVRE)": "（Ik3 来自网络短路计算 KISADEVRE）",
-  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}：图中电弧闪光标签为 {was} cal/cm²；该母线当前没有有效结果 — 标签无法校验",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi": "{bus}：图中电弧闪光标签为 {was} cal/cm²；该母线当前没有有效结果 — 标签无法校验",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}：图中电弧闪光标签已过期 — 标注 {was} cal/cm²，当前结果 {now} cal/cm²。请删除标签并用 ARKETIKET 重新放置",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA：分断 {v2} < 0.1 s — 无允通能量 (I²t) 数据；母线槽的 Icw²·tcw = {icw} A²s 须用制造商数据核实",
   "ağ {ik} kA": "网络 {ik} kA",

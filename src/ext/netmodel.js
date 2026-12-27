@@ -126,7 +126,7 @@ export async function netDialog(view = 'modes') {
       const S = modelSummary(M);
       body.replaceChildren(
         h('h2', {}, t('Ağ modeli ve işletme modları')),
-        h('p', { class: 'muted', style: 'font-size:12px' }, t('{counts} · Bulgular: {findings}{dirty}', { counts: [tn('{n} kaynak', S.sources), tn('{n} bara', S.buses), tn('{n} kuplaj', S.couplings), tn('{n} devre ({kW} kW bağlı)', S.loads, { kW: nf(S.kW, 3) }), tn('{n} şalter', S.switches)].join(', '), findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked)].join(', '), dirty: dirty ? t(' · kaydedilmemiş değişiklik var') : '' })),
+        h('p', { class: 'muted', style: 'font-size:12px' }, t('{counts} · Bulgular: {findings}{dirty}', { counts: [tn('{n} kaynak', S.sources), tn('{n} bara', S.buses), tn('{n} kuplaj', S.couplings), tn('{n} devre ({kW} kW bağlı)', S.loads, { kW: nf(S.kW, 3) }), tn('{n} şalter', S.switches)].join(', '), findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} kontrol edilemedi', A.counts.unchecked)].join(', '), dirty: dirty ? t(' · kaydedilmemiş değişiklik var') : '' })),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 8px' }, tabBtn('model', t('Kaynaklar ve sistem')), tabBtn('modes', t('İşletme modları')), tabBtn('check', t('Denetim ({n})', { n: A.counts.error + A.counts.warn }))),
         view === 'model' ? modelView(M) : view === 'modes' ? modesView(M, A) : checkView(M, A),
         h('div', { class: 'actions', style: 'flex-wrap:wrap' },
@@ -252,11 +252,11 @@ export async function netDialog(view = 'modes') {
         return h('tr', {}, td(n.name), td(T0.busSys.get(n.id) || '—'), td(p.length ? p.map((x) => (x.branch ? `${M.branches.get(x.branch).switches.join('+')} → ` : '') + netLabel(M, x.node).replace(/ \(.*\)$/, '')).join(' ') : h('span', { style: 'color:var(--danger)' }, t('enerjisiz'))));
       });
       return h('div', { style: 'max-height:62vh;overflow:auto' },
-        h('div', { class: 'section-title' }, t('Bulgular — {findings}', { findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked), tn('{n} bilgi', A.counts.info)].join(', ') })),
+        h('div', { class: 'section-title' }, t('Bulgular — {findings}', { findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} kontrol edilemedi', A.counts.unchecked), tn('{n} bilgi', A.counts.info)].join(', ') })),
         A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, pathRows.length ? t('Bulgu yok.') : t('Ağ modeli boş: denetim yapılmadı.')),
         h('div', { class: 'section-title' }, t('Besleme yolları ve bara sistem tipi — {name}', { name: T0.mode.name })),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, th(t('Bara')), th(tc('topraklama', 'Sistem')), th(t('Besleme yolu (şalter → düğüm)')))), h('tbody', {}, ...pathRows)),
-        h('p', { class: 'note' }, t('Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Denetlenemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.')));
+        h('p', { class: 'note' }, t('Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Kontrol edilemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.')));
     }
 
     f.append(body);

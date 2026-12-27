@@ -31,6 +31,10 @@ Kod:
 
 ## Model
 
+Fotometri dosyaları projeyle birlikte saklanır; aynı dosya bir kez tutulur, tipi silinen dosya temizlenir. Tek dosya en çok 1 000 000 karakter,
+projedeki dosyaların toplamı (sıkıştırılmış) en çok 1 500 000 karakter olabilir; aşılırsa dosya eklenmez ve ileti verilir. Eski projelerdeki
+tek dosya ilk açılışta "A" tipine taşınır, girdiğiniz ışık akısı korunur.
+
 ```text
 LuminaireType     { id, ph (tip C), fluxScale = Φ_kullanıcı/Φ_set, lampSet: k | 'sum', Hm?, c0 [°], emitL, emitW [m], hash, file }
 LuminaireInstance { x, y, z [m], rotZ, tilt, roll [rad], s = ±1 (ayna), typeId, fluxScale (karartma) }
@@ -38,7 +42,9 @@ Proje verisi extData('photometry') = { types:[{id, hash, phi, lampSet, Hm, c0, e
                                         blockMap:{blok: {type, z}}, params, calc, runs }
 ```
 
+<!-- geliştirici -->
 - **Saklama:** her dosya içerik özetiyle (`hashText`) bir kez saklanır. 4 096 karakteri aşan metin deflate ile sıkıştırılır (`three/examples/jsm/libs/fflate.module.js`) ve base64 olarak tutulur. Kullanılmayan dosyalar tip silinince temizlenir. **Sınırlar:** tek dosyanın ham metni en çok 1 000 000 karakter (`MAX_FILE_CHARS`), kütüphanede saklanan (sıkıştırılmış) verinin toplamı en çok 1 500 000 karakter (`MAX_LIB_CHARS`) olabilir; aşılırsa dosya eklenmez ve ileti verilir. Proje verisi tarayıcı yerel deposuna da yazıldığından sınırsız veri yerel kaydı sessizce durdurabilirdi. Eski projelerdeki tek dosya kaydı (`lum`) ilk açılışta "A" tipine taşınır; kullanıcı Φ'si korunur. Özet kriptografik değildir, yalnız yinelenen dosyayı ayırt eder.
+<!-- /geliştirici -->
 - Raporda bölüm başlığı ve sütunlar değişmedi. Çok tipli hesapta "Armatür" sütununda tip dökümü yer alır. Yükseklikler farklıysa h aralık olarak yazılır, Φ sütununda "çeşitli" görünür.
 
 ## Bağıntılar

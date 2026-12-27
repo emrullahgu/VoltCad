@@ -66,7 +66,7 @@ Tüm komutlar inceleme modunda izinlidir (yalnız imleç yardımcısıdır, geom
 - `SNAPANG` (derece, UCS'ye göre) ızgarayı, yakalamayı, Ortho'yu ve artıyı döndürür; `SNAPBASE` ızgaranın geçtiği noktadır. `SNAPSTYL`, `SNAPISOPAIR` da yazılabilir. Dördü de çizim sekmesine aittir.
 - <!-- geliştirici -->Matematik `src/draftframe.js`, komutlar `src/ext/isodraft.js`.<!-- /geliştirici -->
 
-## Kalıcılık
+## Nerede saklanır
 Yardımcıların açık/kapalı durumu ve değişkenler kullanıcı tercihi olarak saklanır (`voltcad.prefs`). `SNAPMODE`, `SNAPUNIT`, `GRIDMODE`, `GRIDUNIT` AutoCAD'de çizimle saklanır; burada `drawing` kapsamlıdır (.vcad'e yazılır) ama DXF başlığına (`$SNAPUNIT` …) henüz yazılmaz ve DXF açılınca okunmaz.
 
 ## Sınırlamalar

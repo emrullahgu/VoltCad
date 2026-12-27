@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Interruptor general {main} A < mayor corriente de circuito {I} A (circuito {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "El interruptor general {main} A es menor que la mayor protección de salida ({In} A, circuito {no}): puede disparar primero",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: no se ha introducido la resistencia del electrodo de tierra RA (comando BOYUTLANDIR, sección \"Protección\", campo RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "No se ha introducido la tensión del cuadro: no se pudieron comprobar la corriente de demanda, el interruptor general ni la caída de tensión"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "No se ha introducido la tensión del cuadro: no se pudieron comprobar la corriente de demanda, el interruptor general ni la caída de tensión"
 }

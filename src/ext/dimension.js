@@ -316,7 +316,7 @@ registerReportSection((D, ctx = {}) => {
   D.heading(tOut('Kablo ve koruma boyutlandırması — 4 ölçüt (IEC 60364-4-41, 4-43, 5-52, 5-54)'), 2);
   D.kv([
     [tOut('Ölçüt 1 — aşırı yük'), `Ib ≤ In ≤ Iz, I2 ≤ 1,45·Iz (${DIM_CLAUSE.overload}); Iz = n·Iz0·kθ·kg (${DIM_CLAUSE.iz}); I2: ${DIM_CLAUSE.i2}`],
-    [tOut('Ölçüt 2 — kısa devre ısıl'), tOut('I²t ≤ k²·(n·S)² ({thermal}); k: {k}; t ≥ 0,1 s: I²t = Ik²·t (TCC en geç açma), t < 0,1 s: cihaz I²t verisi (yoksa DENETLENEMEDİ)', { thermal: DIM_CLAUSE.thermal, k: DIM_CLAUSE.k })],
+    [tOut('Ölçüt 2 — kısa devre ısıl'), tOut('I²t ≤ k²·(n·S)² ({thermal}); k: {k}; t ≥ 0,1 s: I²t = Ik²·t (TCC en geç açma), t < 0,1 s: cihaz I²t verisi (yoksa KONTROL EDİLEMEDİ)', { thermal: DIM_CLAUSE.thermal, k: DIM_CLAUSE.k })],
     [tOut('Ölçüt 3 — otomatik kesme'), tOut('Ik1 min ≥ Ia(t), t: {table411} (son devre: {v}), dağıtım TN 5 s / TT 1 s; KAK: Zs·IΔn ≤ U0, TT RA·IΔn ≤ 50 V', { table411: PROT_CLAUSE.table411, v: DISCONNECT_TIMES.map((r) => `U0 ≤ ${r.maxU0 === Infinity ? '∞' : r.maxU0} V TN ${nf(r.TN)} / TT ${nf(r.TT)} s`).join('; ') })],
     ['Ik1 min', 'Ik1 = cmin·U0/(Zb + Zkablo), Zb = cmin·U0/Ik1min,bara; Zkablo = c·L/(k·n)·(1/S + 1/S_PE), c = 1,2 (PVC) / 1,28 (XLPE)'],
     [tOut('Ölçüt 4 — gerilim düşümü'), tOut('%e = 100·c·I·(R cosφ + X sinφ)/U; sınırlar: {v}', { v: NORM_PROFILES[st.dim.normProfile] })],
@@ -329,10 +329,10 @@ registerReportSection((D, ctx = {}) => {
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],
     R.rows.map((r) => {
       const c = r.criteria, iz = c.c1.iz;
-      const sh = (s) => ({ ok: 'U', bad: 'Y', unchecked: 'D', na: '—' }[s] || s);
+      const sh = (s) => ({ ok: 'U', bad: 'Y', unchecked: '?', na: '—' }[s] || s);
       return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to, ol), f(c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), toOut(governingText(r.governing))];
     }), { pt: 7 });
-  D.para(tOut('U: uygun, Y: yetersiz, D: denetlenemedi (veri yok). Kesit: n×S/S_PE (mm²).'), 7.5, { color: '0.3 0.3 0.35' });
+  D.para(tOut('U: uygun, Y: yetersiz, ?: kontrol edilemedi (veri yok). Kesit: n×S/S_PE (mm²).'), 7.5, { color: '0.3 0.3 0.35' });
   // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar)
   const det = R.rows.filter((r) => r.changed || !r.ok);
   for (const r of det) {
@@ -342,7 +342,7 @@ registerReportSection((D, ctx = {}) => {
     if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => toOut(CRITERIA[k])).join(', ') }));
   }
   const unk = R.rows.filter((r) => r.ok && r.status === 'unchecked');
-  if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: denetlenemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
+  if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: kontrol edilemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });
     D.table([{ t: tcOut('koruma', 'Üst'), w: 38 }, { t: tcOut('koruma', 'Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.upOut ?? s.up, s.downOut ?? s.down, s.textOut ?? toOut(s.text)]), { pt: 6.8 });

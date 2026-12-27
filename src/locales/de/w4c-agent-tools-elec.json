@@ -79,7 +79,7 @@
   "Eşzamanlılık katsayısı ks = {ks} (pano alanı)": "Gleichzeitigkeitsfaktor ks = {ks} (Verteilerfeld)",
   "Verimi girilmemiş motorlarda η = 0,85 alındı": "Für Motoren ohne angegebenen Wirkungsgrad η = 0,85 angenommen",
   "Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli": "In einigen Zeilen liegt Iz außerhalb der Tabellen (Al-Leiter / Gummiisolierung): manuell eingeben",
-  "{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)": "{name}: Abweichungen in {n} Stromkreisen (siehe Feld issues der Zeilen)",
+  "{name}: {n} devrede uygunsuzluk var": "{name}: Abweichungen in {n} Stromkreisen",
   "Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)": "Die Vorschläge wurden an einer Kopie des Projekts berechnet; der Verteilerplan wurde nicht geändert (Übernahme mit dem Befehl PANO)",
   "Pano cetveli": "Verteilerplan",
   "Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil": "Generatorferner Kurzschluss; Motorbeitrag und Wechselrichterquellen nicht berücksichtigt",

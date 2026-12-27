@@ -162,7 +162,7 @@ ve karşılaştırmaya "eklendi" olarak girmez.
 **Yenileme.** Model belgesindeki her değişiklikte (al, geri al, düzenleme) karşılaştırma 250 ms gecikmeyle yeniden hesaplanır
 (50 000 nesneden büyük çizimde 1,5 sn). Karşı belge aynı kalır. Yeni bir çizim açılınca karşılaştırma kapanır.
 
-## Kalıcılık
+## Nerede saklanır
 - **.vcad**: karşılaştırma ayarları, son karşılaştırmanın özeti ve bulutlar saklanır. Varsayılan
   ayarlarla ve karşılaştırma yapılmamışsa yazılmaz. DWG/DXF açılınca önceki projenin verisi taşınmaz.
 - **DXF**: revizyon bulutları sıradan LWPOLYLINE nesneleridir, DXF'e yazılır. Karşılaştırma durumu DXF'e yazılmaz.

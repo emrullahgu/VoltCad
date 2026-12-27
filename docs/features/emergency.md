@@ -50,7 +50,7 @@ Aşağıdakilerden birini sağlayan eklemeler acil armatür sayılır:
 
 İlişkili diziler (`VC_ARRAY_n`) ve bu tür armatürleri içeren bloklar açılarak taranır. Tip, montaj yüksekliği ve eğim, FOTOMETRI'deki sırayla çözülür (`resolveInstances`): ARMATURTIPI → öznitelik → … → genel değer. Tipi çözülemeyen armatür ACILTIP'te seçilen tipi alır. Hiç tip seçilmemişse kurgusal örnek tip `ACIL-ORNEK` kullanılır (Lambert dağılımı, I(γ) = Φ/π · cos γ). Bu tip gerçek ürün verisi değildir ve kullanıldığında `EM.ORNEK` bilgi bulgusu üretilir.
 
-### Veri modeli
+### Veriler
 
 Tip başına acil akı, BLF, süre (dk), işletme (sürekli / kesintili), besleme (kendinden akülü / merkezi) ve devreye girme süresi (s) girilir.
 

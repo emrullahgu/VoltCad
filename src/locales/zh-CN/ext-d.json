@@ -1033,7 +1033,7 @@
   "FV devreye alma formları — {v}{v2}": "光伏调试表单 — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "已创建光伏调试表单 ({v}) PDF",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "已创建光伏调试表单 ({v}) XLSX",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "没有光伏调试模板 (forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "没有光伏调试模板",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "光伏调试测试 — IEC 62446-1 第 1 类",
   "FV devreye alma testleri (IEC 62446-1)…": "光伏调试测试 (IEC 62446-1)…",
   "FV dizi {no}": "光伏阵列 {no}",

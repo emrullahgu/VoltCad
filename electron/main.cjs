@@ -548,7 +548,7 @@ async function saveFile(_e, { defaultName, path: p, data, filters, backup, expec
       }
     }, { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
     if (r.status === 'error' && /^(ENOSPC|EDQUOT|EROFS|EIO|ENOENT|EACCES|EPERM)$/.test(r.error)) throw new Error(savesafe.ioMessage(t, { code: r.error }));
-    if (r.status === 'error') throw new Error(t('Dosya kilidi denetlenemedi ({error}); kaydedilmedi.', { error: r.error }));
+    if (r.status === 'error') throw new Error(t('Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.', { error: r.error }));
     if (r.status !== 'written') continue;
     if (disk === 'conflict') return { conflict: true, path: target };
     trust(target); recentDoc(target);
