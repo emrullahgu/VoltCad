@@ -8,6 +8,11 @@ import { panelNetSc, scAnalyze } from '../src/net/shortcircuit.js';
 import { buildNetModel } from '../src/net/model.js';
 import { dimensionProject } from '../src/net/dimension.js';
 import { panelNetLoad } from '../src/net/loadflow.js';
+import { evaluatePair, pairText } from '../src/tcc/coord.js';
+import { newTccDevice } from '../src/tcc/devices.js';
+import { levelText } from '../src/selectivity.js';
+import { coordinate, pointsText } from '../src/mvprot.js';
+import { protFindings } from '../src/rules/calcfind.js';
 import { icnStatus } from '../src/rules/panel-level.js';
 import pack from '../src/rules/panel.js';
 
@@ -79,4 +84,23 @@ test('BOYUTLANDIR: tali pano beslemesi en elverişsiz işletme modunun akımıyl
     const row = computeProject(L, SRC).get('A').rows.find((x) => x.no === '→T1'), d = dimensionProject({ list: L, source: SRC }, { checkOnly: true, net }).rows.find((x) => x.no === '→T1');
     assert.equal(row.warnIn, true); assert.ok(d.Ib > 126 && Math.abs(d.Ib - row.Imax) < 1e-6, String(d.Ib)); assert.equal(d.criteria.c1.status, 'bad'); assert.match(d.ibFrom, /T2 beslemesi açık/); assert.match(d.criteria.c1.lines.join(), /"T2 beslemesi açık" işletme modu/);
   } finally { off(); }
+});
+
+test('sigorta – kesici çifti: eğri yoksa her yerde nedeniyle "değerlendirilemedi"; iki ucu girilince değerlendirilir', () => {
+  const min = [[80, 3600], [160, 100], [300, 5], [600, 0.3], [1500, 0.02]], max = [[90, 3600], [200, 100], [400, 5], [800, 0.3], [2000, 0.02]];
+  const sig = (c) => newTccDevice('FUSE', { In: 63, name: 'F1', curves: { min: [], max: [], unit: 'A', ...c } }), kes = newTccDevice('MCB-60898', { In: 10, curve: 'B' }), ust = newTccDevice('TM-60947', { In: 400, settings: { Ir: 1, Ii: 10 } });
+  for (const [u, d] of [[sig(), kes], [ust, sig()]]) { const e = evaluatePair(u, d, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor'); assert.match(pairText(e), /değerlendirilemedi: .*Sigorta eğrisi yok/); }
+  assert.equal(evaluatePair(sig({ min, max }), kes, { Ikmax: 1000 }).confirm.length, 0);
+  let e = evaluatePair(sig({ max }), kes, { Ikmax: 1000 }); assert.equal(e.level, 'tam'); assert.match(pairText(e), /doğrulayın: .*F1.*en erken/);
+  e = evaluatePair(sig({ min }), kes, { Ikmax: 1000 }); assert.match(pairText(e), /doğrulayın: .*F1.*en geç/);
+  e = evaluatePair(sig({ max: [[500, 1]] }), kes, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor'); assert.match(pairText(e), /tek nokta/);
+  // PANO: devre ve ana şalterin TCC kaydı sigortaysa
+  const pn = pano('A', 5, { Ik3: 3, mainIn: 63, circuits: [devre('1', 5, { In: 16, tcc: { parametric: { model: 'FUSE' }, device: { In: 16 } } })] }), r = computeProject([pn], null).get('A');
+  assert.notEqual(r.rows[0].sel.level, 'tam'); assert.match(levelText(r.rows[0].sel), /değerlendirilemedi: .*Sigorta eğrisi yok/);
+  // KORUMA
+  const F = (o = {}) => ({ id: 'f', kind: 'fuse', name: 'OG sigorta', U: 0.4, ptsMax: '', ptsMin: '', ...o }), K = { id: 'c', kind: 'lvcb', name: 'Kesici', U: 0.4, type: 'MCB', curve: 'B', In: 10 };
+  const ko = (f) => coordinate({ devices: [f, K], pairs: { c: { Imax: 300 } }, cti: 0.1 });
+  let c = ko(F()); assert.equal(c.pairs[0].ok, null); assert.match(c.pairs[0].cases[0].reason, /hazır sigorta eğrisi yoktur/); assert.ok(protFindings(c).some((x) => x.severity === 'unchecked' && /OG sigorta → Kesici.*hazır sigorta eğrisi yoktur/.test(x.message)));
+  c = ko(F({ ptsMin: pointsText(min), ptsMax: pointsText(max) })); assert.equal(c.pairs[0].ok, true);
+  c = ko(F({ ptsMax: pointsText(max) })); assert.equal(c.pairs[0].ok, null, 'en erken eğri yok');
 });

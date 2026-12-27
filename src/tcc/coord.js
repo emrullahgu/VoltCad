@@ -24,6 +24,7 @@ const modelOf = (d) => (d && d.tmin && d.tmax && d.dev ? d : tripModel(d));
  *   upIi / downIi: kompakt şalterin Ii ayarı girilmemiş (üstte kabul edilen en küçük, altta en büyük değer, A);
  *   th: ısıl bölgenin ara biçimi (6·Ir süre bandı) proje kabulü — alt cihaz, üst cihazın alma akımının üstünde de gecikmeli açıyorsa sonucu etkiler;
  *   set: elektronik birimin kayıtta tek değeri olmayan ayarları (d: cihaz, keys: ayar aralıkları);
+ *   pts: sigorta / nokta tablosunun yalnız bir ucu girilmiş, öteki akım toleransıyla türetilmiş (d: cihaz; side: eksik uç);
  *   etu: elektronik birimin toleransları ön ayar; typ: K / Z eğrisinin ani açma aralığı tipik üretici değeri (c: cihazlar)
  */
 function assumptions(U, D) {
@@ -36,6 +37,7 @@ function assumptions(U, D) {
   }
   if (D.instI > U.pickLo && [U, D].some((m) => m.model === 'TM-60947' && m.std && !m.dev.parametric.t6)) out.push({ k: 'th' });
   if ([U, D].some((m) => m.model === 'ETU-LSIG' && !m.dev.curves.min.length && !m.dev.curves.max.length && !Object.keys(m.dev.parametric.tol).length)) out.push({ k: 'etu' });
+  for (const m of [U, D]) if (m.model === 'FUSE' || m.model === 'POINTS') { const c = m.dev.curves; if (!c.min.length !== !c.max.length) out.push({ k: 'pts', d: m.dev.name, side: c.min.length ? 'max' : 'min' }); }
   const typ = [U, D].filter((m) => m.std && isTyp(m.dev)).map((m) => `${m.dev.device.curve}${m.dev.device.In}`);
   if (typ.length) out.push({ k: 'typ', c: typ.join(', ') });
   return out;
@@ -44,7 +46,7 @@ function assumptions(U, D) {
 export function confirmText(list, tr) {
   if (!list?.length) return '';
   const I = (x) => Math.round(x.I), n = tr === tOut ? fmtNumOut : fmtNum;
-  return tr(N_(' — doğrulayın: {list}'), { list: list.map((x) => (x.k === 'upIi' ? tr(N_('üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'downIi' ? tr(N_('alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'set' ? tr(N_('{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})'), { dev: x.d, list: x.keys.map(([k, a, b]) => `${k} ${n(a)}…${n(b)}`).join(', ') }) : x.k === 'typ' ? tr(N_('{c}: ani açma aralığı tipik üretici değeri'), { c: x.c }) : x.k === 'th' ? tr(N_('kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)')) : tr(N_('elektronik açma biriminin toleransları kabul (üretici beyanı)')))).join('; ') });
+  return tr(N_(' — doğrulayın: {list}'), { list: list.map((x) => (x.k === 'pts' ? (x.side === 'min' ? tr(N_('{dev} için en erken (erime) eğrisi girilmedi, en geç eğriden türetildi'), { dev: x.d }) : tr(N_('{dev} için en geç (toplam kesme) eğrisi girilmedi, en erken eğriden türetildi'), { dev: x.d })) : x.k === 'upIi' ? tr(N_('üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'downIi' ? tr(N_('alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'set' ? tr(N_('{dev} ayarları girilmemiş, en olumsuz değerler kabul edildi ({list})'), { dev: x.d, list: x.keys.map(([k, a, b]) => `${k} ${n(a)}…${n(b)}`).join(', ') }) : x.k === 'typ' ? tr(N_('{c}: ani açma aralığı tipik üretici değeri'), { c: x.c }) : x.k === 'th' ? tr(N_('kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)')) : tr(N_('elektronik açma biriminin toleransları kabul (üretici beyanı)')))).join('; ') });
 }
 /** Ani açma bölgeleri ayrık değil: gerekçe metni */
 export const instantText = (down, up, tr) => tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(down), up: Math.round(up) });
@@ -59,6 +61,9 @@ export function evaluatePair(up, down, o = {}) {
   const Ikmax = +o.Ikmax > 0 ? +o.Ikmax : null, Ikmin = +o.Ikmin > 0 ? +o.Ikmin : null;
   const dt = +o.dt >= 0 ? +o.dt : P.study.dt;
   const res = { up: U.dev, down: D.dev, Ikmax, Ikmin, level: 'bilinmiyor', Is: null, IsCurve: null, basis: 'eğri', notes: [], warnings: [], intervals: [], overloadOverlap: false, below80: false, table: null, ground: null };
+  // tek noktalı eğri zaman–akım karşılaştırmasına yetmez: noktanın ötesi yalnız I²t kabulüdür
+  const one = (m) => (m.model === 'FUSE' || m.model === 'POINTS') && m.dev.curves.min.length < 2 && m.dev.curves.max.length < 2;
+  if (U.ok && D.ok && (one(U) || one(D))) { res.notes.push(t('{dev}: eğride tek nokta var, seçicilik için en az 2 nokta gerekir', { dev: (one(U) ? U : D).dev.name })); return res; }
   if (!U.ok || !D.ok) { res.notes.push(...(U.ok ? [] : [t('Üst cihaz: {errors}', { errors: U.errors.join('; ') })]), ...(D.ok ? [] : [t('Alt cihaz: {errors}', { errors: D.errors.join('; ') })])); return res; }
   if (U.pickLo < D.pickLo) res.warnings.push(t('Üst cihazın alma akımı alt cihazınkinden küçük — sıralamayı denetleyin'));
   // Standart modelli iki cihazda ani açma bölgeleri ayrık olmalı (pano cetvelinin ölçütü, selectivity.js): Ik maks alt cihazın kesin ani
