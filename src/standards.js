@@ -32,6 +32,7 @@ import { t, tn, tOut, tnOut, tcOut, N_, numLocale, getOutLang } from './i18n.js'
 import { csvRow, csvCellQ } from './csvout.js';
 import { defaultStyle, normalizeStyle, dsState, findName, STANDARD } from './dimstyle.js';
 import { forEachEntity, skipBlock } from './entitywalk.js';
+import { putTable, putDimState, namesUsed } from './tablemerge.js';
 
 export const FORMAT = 'voltcad-standards';
 export const FILE_EXT = 'vcstd';
@@ -619,7 +620,6 @@ function renameKey(map, oldK, newK, val) {
 }
 const findLayerKey = (layers, name, except = null) => { const u = key(name); for (const k of layers.keys()) if (k !== except && key(k) === u) return k; return null; };
 const snap = (m) => [...m.entries()].map(([k, v]) => [k, clone(v)]);
-const restore = (m, s) => { m.clear(); for (const [k, v] of s) m.set(k, clone(v)); };
 
 /**
  * Düzeltme planı: belgeyi DEĞİŞTİRMEZ; commitFix() ile uygulanır.
@@ -763,7 +763,12 @@ export function fixProblems(doc, std, items) {
  */
 export function commitFix(doc, plan, opts = {}) {
   if (!plan.fixed.length) return false;
-  const setTables = (t) => { restore(doc.layers, t.layers); restore(doc.textStyles, t.textStyles); restore(doc.ltypes, t.ltypes); if (t.dim) doc._dimStyles = clone(t.dim); else if (t.dim === null) delete doc._dimStyles; };
+  const { before, after } = plan.tables, was = namesUsed(doc);
+  const setTables = (from, to, first = false) => { // yalnız düzeltmenin değiştirdikleri: öteki sekmede sonradan açılan tanım kalır
+    const use = () => (first ? null : namesUsed(doc, to === before ? was : null));
+    for (const k of ['layers', 'textStyles', 'ltypes']) putTable(doc[k], from[k], to[k], { records: true, used: use()?.[k], auto: k === 'layers' });
+    if (to.dim !== undefined) putDimState(doc, from.dim, to.dim, use()?.dimStyles);
+  };
   const fwd = () => { for (const m of plan.mutations) m.obj[m.k] = m.after; };
   const back = () => { for (let i = plan.mutations.length - 1; i >= 0; i--) { const m = plan.mutations[i]; if (m.had) m.obj[m.k] = m.before; else delete m.obj[m.k]; } };
   const refresh = () => {
@@ -771,10 +776,10 @@ export function commitFix(doc, plan, opts = {}) {
     for (const it of doc.items.values()) doc._build(it);
     for (const pd of plan.paperDocs) for (const it of pd.items.values()) pd._build(it);
   };
-  setTables(plan.tables.after); fwd();
+  fwd(); setTables(before, after, true);
   doc.commit(plan.label, plan.changes, {
-    undo: () => { setTables(plan.tables.before); back(); refresh(); opts.onRestore?.('undo'); },
-    redo: () => { setTables(plan.tables.after); fwd(); refresh(); opts.onRestore?.('redo'); },
+    undo: () => { back(); setTables(after, before); refresh(); opts.onRestore?.('undo'); },
+    redo: () => { fwd(); setTables(before, after); refresh(); opts.onRestore?.('redo'); },
   });
   refresh();
   doc.dirty = true;

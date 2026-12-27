@@ -114,3 +114,15 @@ test('"Çizimden güncelle": cetvel ve linye etiketi tek adımda döner', async 
   assert.ok(W.P.list[0].circuits.some((c) => String(c.no) === '9')); assert.notEqual(etiket(), once, 'etiket de güncellendi');
   W.doc.undo(); assert.equal(etiket(), once); assert.equal(doc.undoStack.length, n);
 });
+
+test('"+ Tali pano" sonra pano yerleşimi açılsa ya da başka panoya bakılsa da tek Ctrl+Z ile gider', async () => {
+  const { cabinetOf } = await import('../src/ext/cabinet.js');
+  const P = proje(); for (const k of ['limitLight', 'limitSocket', 'limitMotor', 'limit', 'mainRcdType']) delete P.list[1][k];
+  const W = await pencere(P), ap = W.P.list[0]; W.H.toasts.length = 0;
+  dugme(W.H.form, /^\+ Tali pano$/).click(); await bekle(); await dur();
+  assert.equal(W.P.list.length, 3); assert.equal(W.doc.undoStack.length, 1);
+  for (const p of W.P.list) cabinetOf(p);
+  assert.ok(W.P.list[0].uid);
+  W.doc.undo(); await dur(); assert.deepEqual(W.P.list.map((p) => p.name), ['AP', 'TP']); assert.equal(W.P.list[0], ap); assert.deepEqual(W.H.toasts, []);
+  W.doc.redo(); await dur(); assert.equal(W.P.list.length, 3);
+});

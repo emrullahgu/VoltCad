@@ -21,6 +21,7 @@ import { cleanMText, LW_TABLE } from './geometry.js';
 import { effectiveBlockName } from './dxf/effname.js'; // u2-10a
 import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './standards.js';
 import { combineOps, isGroupOpen } from './undomem.js';
+import { putTable, namesUsed } from './tablemerge.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
 import { uprightAttr } from './electrical.js';
@@ -693,16 +694,14 @@ export function commitHygiene(doc, result, ctx = {}) {
   const before0 = st[st.length - 1];
   let did = false;
   if (changes.length || tablesChanged) {
-    const setSide = (side) => {
-      const fill = (map, list) => { map.clear(); for (const [k, v] of list) map.set(k, v); };
-      fill(doc.layers, T.layers[side]);
-      if (doc.ltypes) fill(doc.ltypes, T.ltypes[side]);
-      if (doc.textStyles) fill(doc.textStyles, T.textStyles[side]);
-      fill(doc.blocks, T.blocks[side]);
+    const was = tablesChanged ? namesUsed(doc) : null;
+    const setSide = (side, first = false) => {
+      const other = side === 'after' ? 'before' : 'after';
       for (const x of ents) x.b.entities = x[side];
+      for (const k of ['blocks', 'layers', 'textStyles', 'ltypes']) if (doc[k]) putTable(doc[k], T[k][other], T[k][side], { used: first ? null : namesUsed(doc, side === 'before' ? was : null)[k], auto: k === 'layers' }); // öteki sekmede sonradan açılan ya da kullanılan tanım kalır
     };
     const rebuild = () => { if (rebuildNeeded) for (const it of doc.items.values()) doc._build(it); };
-    setSide('after');
+    setSide('after', true);
     doc.commit(label, changes, tablesChanged ? {
       undo: () => { setSide('before'); rebuild(); ctx.onRestore?.('undo'); },
       redo: () => { setSide('after'); rebuild(); ctx.onRestore?.('redo'); },

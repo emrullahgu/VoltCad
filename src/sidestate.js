@@ -26,7 +26,7 @@ const same = (a, b) => a === b || text(a) === text(b); // silinip yeniden yazıl
 const modelOf = (doc) => doc?._model || doc;
 const ctxOf = (model) => { const H = getHost(), on = H?.modelDoc === model; return { doc: model, ...(on ? { editor: H.editor, app: H.app } : {}) }; };
 // uid kaydederken damgalanır; boş alan yazılmamış alanla aynıdır
-const plain = (r) => { const o = {}; for (const k of Object.keys(r)) if (k !== 'uid' && r[k] != null && r[k] !== '' && r[k] !== false && !(k === 'transparency' && !r[k])) o[k] = r[k]; return o; };
+const plain = (r) => { const o = {}; for (const k of Object.keys(r)) if (k !== 'uid' && r[k] != null && r[k] !== '' && (k === 'plot' ? r[k] === false : r[k] !== false) && !(k === 'transparency' && !r[k])) o[k] = r[k]; return o; }; // plot: yazılmamışsa çizdirilir
 /** DXF'te de taşınan, ama değiştiren komutların adım açmadığı veriler */
 const MORE_DATA = { limits: N_('Çizim sınırları'), pagesetups: N_('Sayfa ayarı'), annoscale: N_('Ek açıklama ölçeği'), dimstyle: N_('Ölçü stili') };
 const hooksOf = () => (EXT.nativeHooks || []).filter((k) => (k.key in DXF_LACKS && !UNTRACKED_DATA.has(k.key)) || k.key in MORE_DATA);
@@ -70,12 +70,14 @@ function putProject(p, diff, side) {
   for (const d of diff) {
     const key = d.path.at(-1), o = d.path.slice(0, -1).reduce((x, k) => x?.[k], p), v = d[side], raw = o?.[key], ext = d.path.length === 2 && d.path[0] === 'ext';
     // açık sekmenin az önce yeniden oluşturduğu ayar yok sayılır; adımın yazdığı içerikse (iş biter bitmez Ctrl+Z) geri alınır
+    // pano listesinin bütünü: pencerelerin sonradan eklediği açılış değerleri (uid, iec61439, düşüm sınırları) değişiklik değildir (projectSig kuralı)
+    const eq = d.path.length === 1 && key === 'list' ? (x, y) => same(x, y) || (Array.isArray(x) && Array.isArray(y) && projectSig({ list: x }) === projectSig({ list: y })) : same;
     const now = !ext ? raw : isExtFresh(raw) && !same(raw, d[other]) ? undefined : extContent(raw);
-    if (o && same(now, v)) continue;
-    if (!o || !same(now, d[other])) { left++; continue; }
+    if (o && eq(now, v)) continue;
+    if (!o || !eq(now, d[other])) { left++; continue; }
     if (Array.isArray(now) && Array.isArray(v)) { // dizi ve değişmeyen satırlar aynı nesne kalır
       const old = [...now];
-      now.splice(0, now.length, ...v.map((x) => { const i = old.findIndex((y) => same(x, y)); return i < 0 ? structuredClone(x) : old.splice(i, 1)[0]; }));
+      now.splice(0, now.length, ...v.map((x) => { const i = old.findIndex((y) => same(x, y) || (eq !== same && eq([x], [y]))); return i < 0 ? structuredClone(x) : old.splice(i, 1)[0]; }));
     } else if (v === undefined) delete o[key]; else o[key] = structuredClone(v);
   }
   if (Array.isArray(p.list)) p.cur = Math.max(0, p.list.indexOf(cur));
@@ -127,7 +129,7 @@ function apply(model, list, side) {
     } else if (c.kind === 'blocks') { if (v && model.blocks.get(c.key) !== v) { model.blocks.set(c.key, v); redef.add(c.key); } } else if (c.kind in model && v) {
       const r = model[c.kind].get(c.key), w = c[side === 'a' ? 'b' : 'a']?.v; // tanım nesnesi korunur: açık paneller ona bağlıdır
       // yalnız adımın değiştirdiği alanlar: ortak çalışmada eşin aynı katmanda değiştirdiği başka alan kalır
-      for (const k of new Set([...Object.keys(v.v), ...Object.keys(w || plain(r))])) if (!w || !same(v.v[k], w[k])) { if (k in v.v) r[k] = structuredClone(v.v[k]); else if (typeof r[k] === 'boolean') r[k] = false; else delete r[k]; }
+      for (const k of new Set([...Object.keys(v.v), ...Object.keys(w || plain(r))])) if (!w || !same(v.v[k], w[k])) { if (k in v.v) r[k] = structuredClone(v.v[k]); else if (typeof r[k] === 'boolean' && k !== 'plot') r[k] = false; else delete r[k]; }
     }
   }
   if (redef.size) rebuildRefs(model, redef);

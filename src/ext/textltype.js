@@ -7,6 +7,7 @@ import { sysvarTool } from './gaptol.js';
 import { fontFor, DEFAULT_FONT, DEFAULT_STYLE_FONT, withFont } from '../textltype.js';
 import { leaderWidthChanges } from '../mleader.js';
 import { commitAcross } from '../multicommit.js';
+import { putTable, namesUsed } from '../tablemerge.js';
 import { t } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { shxEnabled, resolveShx, mappedTtf, BUILTIN_KEY } from '../shx/registry.js'; // Ü2.9
@@ -104,11 +105,11 @@ registerAction('textstyle', async () => {
       obliqueAngle: Math.abs(ob) <= 85 ? ob / R2D : (r.st.obliqueAngle || 0), fixedHeight: fh > 0 ? fh : 0, vertical: !!r.ver.checked });
     if (r.cur.checked) newCur = nm;
   }
-  const old = snap(), ml = leaderWidthChanges(md, old, after);
-  const set = (m, side) => { md.textStyles.clear(); for (const [k, v] of m) md.textStyles.set(k, { ...v }); ml.side(side); rebuild(md, true); };
+  const old = snap(), was = namesUsed(md), ml = leaderWidthChanges(md, old, after);
+  const set = (m, side, first = false) => { putTable(md.textStyles, m === after ? old : after, m, { records: true, used: first ? null : namesUsed(md, m === old ? was : null).textStyles }); ml.side(side); rebuild(md, true); };
   if (newCur.toUpperCase() !== curKey) { (md.header ||= {}).TEXTSTYLE = newCur; md.dirty = true; } // geçerli stil geri alma dışıdır (AutoCAD gibi)
   if (JSON.stringify([...old]) === JSON.stringify([...after])) { if (newCur.toUpperCase() !== curKey) H.toast(t('Geçerli yazı stili: {name}', { name: newCur })); return; }
-  set(after, 'after');
+  set(after, 'after', true);
   // geri al adımı etkin belgeye (paftadayken pafta belgesi) yazılır: U/REDO bulunulan sekmede çalışır; işlemler model belgesine uygulanır
   commitAcross(H.doc, ml.per, t('Yazı stilleri'), { undo: () => set(old, 'before'), redo: () => set(after, 'after') });
   H.toast(t('{size} yazı stili uygulandı', { size: after.size }));

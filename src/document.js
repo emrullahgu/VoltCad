@@ -105,6 +105,7 @@ function paperUnitOf(doc, L, pd) {
   return unit;
 }
 
+let undoing = false; // geri alma sürüyor (undo)
 export class CadDocument {
   constructor() {
     this.name = t('Yeni çizim.dxf');
@@ -507,10 +508,16 @@ export class CadDocument {
   }
 
   undo() {
+    // bağlı adım (src/multicommit.js) dıştaki geri almanın içinden geri alınır: yan durumu yalnız dıştaki bağlar. İç çağrı yarıda kalan durumu yeni değişiklik sanıp adım açardı
+    if (undoing) return this._undo(null);
+    undoing = true;
+    try { return this._undo(EXT.sideState); } finally { undoing = false; }
+  }
+  _undo(sideState) {
     // hooks.veto(): adım şimdi geri alınamaz (ör. içinde çizim yapılmış paftanın oluşturulması) → neden undoBlocked'dadır
     // Hemen ardından gelen ikinci GERİ AL o adımı atlar: yalnız reddedilen işten oluşan adım yığından düşer, birleşik adımın
     // öteki parçaları geri alınır (kanca reddettiği parçaya dokunmaz). Yoksa altındaki adımlara bir daha ulaşılamazdı.
-    const side = EXT.sideState?.inCommand(this) ? null : EXT.sideState; // süren komutun kendi Geri al'ı: komutun açtığı katman kalır, komut bitince adımına bağlanır
+    const side = sideState?.inCommand(this) ? null : sideState; // süren komutun kendi Geri al'ı: komutun açtığı katman kalır, komut bitince adımına bağlanır
     side?.settle(this); // henüz adımı olmayan katman / değişken / ayar değişikliği önce geri alınır (src/sidestate.js)
     for (let o; side && this.undoStack.length > 1 && (o = this.undoStack.at(-1)).hooks?.idle?.();) { this.undoStack.pop(); o.hooks.undo(); this.redoStack.push(o); } // hesabın kendiliğinden yazdığı ayar: altındaki iş de geri alınır
     const vetoOf = (o) => o?.hooks?.veto?.() || null, only = (o) => (o.ops ? o.ops.every(only) : !o.changes?.length && !!vetoOf(o));

@@ -22,6 +22,7 @@ import { nativizeDim } from '../dim/nativize.js';
 import { dimStyleTabs, drawPreview } from '../ui/dimstyletabs.js';
 import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
+import { putDimState, namesUsed } from '../tablemerge.js';
 import { SYSVARS } from '../sysvars.js';
 import { DOC_VARS } from '../ops.js';
 import { t, numLocale, parseNum } from '../i18n.js';
@@ -97,15 +98,15 @@ function setBlockSide(doc, blocks, side) {
  */
 export function commitStyles(ed, doc, state, { label = t('Ölçü stilleri'), renames = [], touched = [], update = true } = {}) {
   const H = getHost();
-  const before = clone(doc._dimStyles), after = clone(state);
+  const before = clone(doc._dimStyles), after = clone(state), was = namesUsed(doc);
   const { per, blocks, n } = restyleChanges(doc, dsState({ _dimStyles: after }).tbl, { renames, touched, update, ...propOpts(doc, H) });
   if (!n && JSON.stringify(before) === JSON.stringify(after)) return 0;
-  const set = (st, side) => {
-    doc._dimStyles = clone(st);
-    doc.dirty = true;
+  const set = (st, side, first = false) => {
     setBlockSide(doc, blocks, side);
+    putDimState(doc, side === 'after' ? before : after, st, first ? null : namesUsed(doc, side === 'before' ? was : null).dimStyles); // öteki sekmede sonradan açılan stil kalır
+    doc.dirty = true;
   };
-  set(after, 'after');
+  set(after, 'after', true);
   commitAcross(ed?.doc || doc, per, label, { undo: () => set(before, 'before'), redo: () => set(after, 'after'), journal: { cmd: 'DIMSTYLE' } });
   H?.renderer?.request?.();
   return n;
