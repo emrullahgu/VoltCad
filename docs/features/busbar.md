@@ -113,7 +113,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 - Sıfır bileşen: R0 = R1 + 3·Rpe, X0 = X0′·L (verilmezse 4·X1 — `sc60909.cableSeqZ` ile aynı kabul; Rpe verilmezse faz direnci).
 - Anma: Ib ≤ Iz = In·kT·kH·kM (kT tip tablosundan doğrusal ara değer; yoksa 1 ve uyarı). IEC 60364-4-43 md. 433, IEC 61439-6.
 - Kısa devre: kanal başındaki kaynak empedansı proje zincirinden (`projectShortCircuit`: kök panoda trafo çıkışı, tali panoda üst pano barası;
-  en büyük akım, c = 1,1). Isıl: Ik²·tk ≤ Icw²·tcw (IEC 61439-1 md. 5.3.4); dinamik: ip ≤ Ipk (md. 5.3.3). Ipk yoksa IEC 60364-4-43
+  en büyük akım, c = 1,1). Isıl: Ik²·tk ≤ Icw²·tcw (IEC 61439-1 md. 5.3.4; tcw boşsa 1 s, yazılmış ama geçersizse denetlenemedi); dinamik: ip ≤ Ipk (md. 5.3.3). Ipk yoksa IEC 60364-4-43
   md. 434'e göre koruma cihazının akım sınırlamasıyla değerlendirilmesi için uyarı verilir.
 - Tip verisi **kullanıcı verisidir** (katalog `BUSWAY` kaydı: `electrical.In`, `R20_ohm_km`, `X_ohm_km`, `Icw_kA`, ek alanlar `Ipk_kA`, `Rpe_ohm_km`,
   `X0_ohm_km`, `fireClass`, `kT`; ya da proje tip tablosu JSON). Programla yalnız açıkça "KURGUSAL" işaretli üç örnek tip gelir; kullanılırsa

@@ -284,13 +284,14 @@ export function analyze(doc, project, { unitMm = mmPerUnit(), all = false } = {}
 export function applyTrayLengths(doc, H, results) {
   const P = H.project();
   if (!P) return { ok: false, msg: t('TAVA3B: proje yok'), changes: [] };
-  const changes = applyLengths(P, results);
-  if (!changes.length) return { ok: true, msg: t('TAVA3B: cetvel boyları zaten güncel'), changes };
+  const changes = applyLengths(P, results), part = results.filter((r) => r.ok && r.failed).length;
+  const skip = part ? ' ' + t('Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).', { n: part }) : '';
+  if (!changes.length) return { ok: !part, msg: part ? 'TAVA3B:' + skip : t('TAVA3B: cetvel boyları zaten güncel'), changes };
   const replay = (dir) => { const p = H.project(); if (p) replayLengths(p, changes, dir); H.saveProject?.(); findingsChanged(); };
   doc.commit(tn('TAVA3B: {n} kablo boyu', changes.length), [], { undo: () => replay('undo'), redo: () => replay('redo') });
   H.saveProject?.();
   findingsChanged();
-  return { ok: true, msg: tn('TAVA3B: {n} kablo boyu cetvele yazıldı (gerilim düşümü bu boylarla hesaplanır)', changes.length), changes };
+  return { ok: true, msg: tn('TAVA3B: {n} kablo boyu cetvele yazıldı (gerilim düşümü bu boylarla hesaplanır)', changes.length) + skip, changes };
 }
 
 /** Seçili güzergâhları 3B polyline olarak çizer (katman VC-KABLO3B; tek geri alma adımı) */
@@ -349,7 +350,7 @@ function tray3dAction(ed) {
           h('tbody', {}, ...rows)),
         h('p', { class: 'muted', style: 'font-size:11px' }, t('Boy = iniş + tava güzergâhı (Dijkstra) + iniş; devrede en uzak yüke kadar (yük sonda toplu kabulü). L = boy × (1 + rezerv) + ek boy; pano "güzergâh payı / düşey pay" bu boya eklenmez. Çap boşsa tahmin edilir (TAVA.CAP).')),
         h('div', { class: 'row' },
-          h('button', { class: 'btn primary', type: 'button', disabled: !ok.length, onclick: () => { const r = applyTrayLengths(doc, H, A.results); say(r.msg, !r.ok); render(); } }, t('Devrelere yaz ({n})', { n: ok.length })),
+          h('button', { class: 'btn primary', type: 'button', disabled: !ok.length, onclick: () => { const r = applyTrayLengths(doc, H, A.results); say(r.msg, !r.ok); render(); } }, t('Devrelere yaz ({n})', { n: ok.filter((r) => !r.failed).length })),
           h('button', { class: 'btn', type: 'button', disabled: !ok.length, onclick: () => { const n = drawRoutes(doc, A.results); say(tn('TAVA3B: {n} güzergâh VC-KABLO3B katmanına çizildi', n)); } }, t('Güzergâhları çiz')),
           h('button', { class: 'btn', type: 'button', onclick: () => { close(); tray3dFillAction(ed); } }, t('Doluluk…')),
           h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('Kapat'))));
@@ -386,13 +387,14 @@ function tray3dFillAction(ed) {
       try { A = computeFill(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:var(--danger)' }, 'TAVADOLULUK: ' + (err?.message || err))); return; }
       H.renderer?.requestRender?.();
       const inp = (k, scale = 100) => h('input', { type: 'text', value: String(+(st.settings[k] * scale).toFixed(2)), style: 'width:70px', onchange: (e) => { const v = num(e.target.value); st.settings = normSettings({ ...st.settings, [k]: v == null ? null : v / scale }); doc.dirty = true; findingsChanged(); render(); } });
-      const col = { ok: 'var(--ok)', warn: 'var(--warn)', over: 'var(--danger)' };
+      const col = { ok: 'var(--ok)', warn: 'var(--warn)', unk: 'var(--warn)', over: 'var(--danger)' };
       const rows = A.fills.map((f) => h('tr', {},
         h('td', {}, f.tray.name || '—'), h('td', {}, `${f.tray.w}×${f.tray.h}`), h('td', { style: 'text-align:right' }, String(f.edge + 1)),
         h('td', { style: 'text-align:right' }, String(f.keys.length)), h('td', { style: 'text-align:right' }, f1(f.area, 0)), h('td', { style: 'text-align:right' }, f1(f.usableArea, 0)),
-        h('td', { style: `text-align:right;font-weight:600;color:${col[f.status]}` }, `%${f1(f.fill * 100, 1)}`), h('td', { style: 'text-align:right' }, `%${f1(f.limit * 100, 0)}`),
+        h('td', { style: `text-align:right;font-weight:600;color:${col[f.status]}` }, f.status === 'unk' ? t('denetlenemedi') : `%${f1(f.fill * 100, 1)}`), h('td', { style: 'text-align:right' }, `%${f1(f.limit * 100, 0)}`),
         h('td', {}, h('button', { class: 'btn', type: 'button', onclick: () => { ed.sel.clear(); ed.sel.add(f.segId); ed.selectionChanged?.(); } }, t('Seç')))));
       const over = A.fills.filter((f) => f.status === 'over').length, warn = A.fills.filter((f) => f.status === 'warn').length;
+      const unk = new Set(A.fills.flatMap((f) => f.unknown)).size;
       const est = A.results.filter((r) => r.cable?.estimated).length;
       wrap.replaceChildren(
         h('h3', {}, t('TAVADOLULUK — kablo tavası doluluğu')),
@@ -400,6 +402,7 @@ function tray3dFillAction(ed) {
           h('label', {}, t('Uyarı eşiği (%)')), inp('fillWarn'), h('label', {}, t('Proje sınırı (%)')), inp('fillMax'), h('label', { title: t('Faydalı alan = w × h × oran') }, t('Faydalı oran')), inp('usable', 1)),
         h('p', { class: 'muted', style: 'font-size:11px' }, t('Doluluk = Σ π·d²/4 / (w · h · faydalı oran). Sınır proje girdisidir: yaygın uygulama %40–50 — şartnameye göre DOĞRULANMALI. Tavaya özel sınır TAVATANIM ile verilir.')),
         A.results.length ? '' : h('p', { style: 'color:var(--warn)' }, t('Seçili kablo yok: TAVA3B penceresinde tavadan geçecek devre / beslemeleri işaretleyin.')),
+        unk ? h('p', { style: 'color:var(--danger)' }, t('Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.', { n: unk })) : '',
         h('p', {}, t('{n} kenarda kablo var · sınır aşan: {over} · uyarı: {warn}{v}', { n: A.fills.length, over, warn, v: est ? t(' · {est} kablonun çapı tahmini', { est }) : '' })),
         h('table', { class: 'tbl', style: 'width:100%;font-size:12px' },
           h('thead', {}, h('tr', {}, ...[t('Tava'), 'w×h (mm)', t('Kenar'), t('Kablo'), t('Σ alan (mm²)'), t('Faydalı (mm²)'), t('Doluluk'), t('Sınır'), ''].map((tt) => h('th', {}, tt)))),
@@ -443,7 +446,7 @@ export function trayMesh(e, unitMm = 1) {
   if (meshCache.size > 256) meshCache.delete(meshCache.keys().next().value);
   return out;
 }
-const STATUS_COL = { over: 0xd63031, warn: 0xf1c40f };
+const STATUS_COL = { over: 0xd63031, warn: 0xf1c40f, unk: 0x95a5a6 };
 const isIdent = (m) => !m || (m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && m[4] === 0 && m[5] === 0);
 export const trayView3dProvider = {
   entity(e, api) {

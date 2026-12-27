@@ -12,7 +12,7 @@ import {
 } from '../mvcable/iec60287.js';
 import { simulateCycle, maxProfileScale, agingChartSvg, agingCsv, COOLING, LIMITS, LOADING_TYPES, PAPERS, SAMPLE_PROFILE, REFS as TREFS, refTemp } from '../net/txaging.js';
 import { transformerLossRatio } from '../net/sources.js';
-import { PACK, setTxInputResolver } from '../rules/mvcable.js';
+import { PACK, cableLoad, setTxInputResolver } from '../rules/mvcable.js';
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
 // t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
@@ -91,7 +91,7 @@ export function txInput(tx, pd = null) {
   if (tx.useSource && !(+inp.params.R > 0) && d.R > 0) inp.params.R = d.R;
   const Sr = +tx.Sr > 0 ? +tx.Sr : d.Sr;
   const Spk = +tx.peakKVA > 0 ? +tx.peakKVA : (tx.useSource ? d.Sload : null);
-  if (Sr > 0 && Spk > 0) { const pk = Math.max(...inp.profile.map(Number)) || 1; const k = Spk / Sr / pk; inp.profile = inp.profile.map((v) => +v * k); inp._scaled = { Sr, Spk, k }; }
+  if (Sr > 0 && Spk > 0) { const pk = Math.max(...inp.profile.map(Number)) || 1; const k = Spk / Sr / pk; inp.profile = inp.profile.map((v) => (v === '' || v == null ? v : +v * k)); inp._scaled = { Sr, Spk, k }; } // boş saat 0 yük olmaz, hesap bildirir
   return inp;
 }
 
@@ -128,7 +128,8 @@ function cableResultView(h, s) {
     tr(t('Ekran sıcaklığı θs'), `${fmt(r.thetaS, 1)} °C`), tr(t('Dış yüzey θe'), `${fmt(r.thetaE, 1)} °C`),
     nm ? tr(`Neher-McGrath (LF = ${fmt(nm.LF, 2)}, F = ${fmt(nm.F, 2)})`, `${fmt(nm.I, 0)} A (${nm.diffPct >= 0 ? '+' : ''}${fmt(nm.diffPct, 1)} %)`) : null,
     IL ? tr(t('Yük {IL} A\'de iletken sıcaklığı', { IL: fmt(IL, 0) }), h('span', { class: IL > r.I ? 'bad' : 'ok' }, thL == null ? '> 400 °C' : t('{thL} °C (%{IL} yük)', { thL: fmt(thL, 1), IL: fmt(IL / r.I * 100, 0) }))) : null));
-  return h('div', {}, tt, ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
+  const L = cableLoad(s, r);
+  return h('div', {}, tt, L.invalid ? h('div', { class: 'bad' }, L.text) : null, ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
 }
 
 function cableEditor(h, st, rebuild) {
@@ -323,7 +324,7 @@ registerReportSection((D, ctx = {}) => {
   const f = ctx.f || fmtOut;
   D.heading(tOut('OG kablo akım taşıma kapasitesi — IEC 60287'), 2);
   D.kv([[tOut('Bağıntı'), 'I = √{[Δθ − Wd(0,5T1 + n(T2+T3+T4))] / [R·T1 + nR(1+λ1)T2 + nR(1+λ1+λ2)(T3+T4)]}'], [tOut('Kaynak'), `${tOut(CREFS.rating)}; ${CREFS.thermal}`]], 8.5, 34);
-  const rows = [];
+  const rows = [], notes = [];
   for (const s of st.studies) {
     const r = rateCable(s.cable, s.inst);
     if (!r.ok) {
@@ -335,8 +336,14 @@ registerReportSection((D, ctx = {}) => {
     const nm = neherMcGrath(r, { LF: s.nm?.LF, delta: s.nm?.delta, rho: s.inst.rhoSoil, L: s.inst.L });
     rows.push([s.name, `${s.cable.cores}×${s.cable.S} mm² ${s.cable.mat}, ${s.cable.U0}/${s.cable.U} kV`, `${tOutDoc(INSTALLS[r.install])}, ${t4MethodText(r, tOutDoc)}, θ0 ${f(r.theta0, 0)} °C`,
       `R ${f(r.R * 1e6, 2)} µΩ/m; λ1 ${f(r.lambda1, 4)}; T1 ${f(r.T1, 3)} T3 ${f(r.T3, 3)} T4 ${f(r.T4, 3)}`, `${f(r.I, 0)} A`, nm ? `${f(nm.I, 0)} A` : '—']);
+    const L = cableLoad(s, r, tOut);
+    notes.push([L.text, L.ok === false ? '0.78 0.1 0.1' : L.ok ? '0.05 0.5 0.2' : '0.55 0.4 0.05']);
+    if (L.ok === false) sectionErrors(ctx, tOut('OG kablo akım taşıma kapasitesi — IEC 60287'), [{ severity: 'error', text: L.text }]);
+    else if (L.invalid) sectionFailed(ctx, L.text);
+    for (const w of r.warnings) notes.push([`${s.name}: ${tOut('Uyarı: {v}', { v: toOut(w) })}`, '0.55 0.4 0.05']);
   }
   D.table([{ t: tOut('Etüt'), w: 14 }, { t: tOut('Kablo'), w: 18 }, { t: tOut('Kurulum'), w: 22 }, { t: tOut('Ara değerler'), w: 26 }, { t: 'I (IEC)', w: 10, align: 'right' }, { t: 'I (N-M)', w: 10, align: 'right' }], rows, { pt: 7 });
+  for (const [text, color] of notes) D.para(text, 8, { color, gap: 0.3 });
   const tx = st.tx;
   const txi = txInput(tx), r = simulateCycle(txi), txTitle = tOut('Trafo yüklenmesi ve ısıl yaşlanma — IEC 60076-7');
   // trafo verisi hiç girilmemişse (yalnız kablo etüdü) bölüm yazılmaz; kısmen girilmişse hesaplanamadığı bildirilir

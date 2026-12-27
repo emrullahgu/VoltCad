@@ -38,6 +38,10 @@ export function trayFindings(doc, project, { tolL = 0.5 } = {}) {
     const uid = segUid.get(f.segId);
     const refs = { uids: uid ? [uid] : [], panel: null, circuit: null, ents: [{ sheet: 'Model', id: f.segId, uid }] };
     const name = f.tray.name || `${f.tray.w}×${f.tray.h}`;
+    if (f.status === 'unk') {
+      out.push({ code: 'TAVA.DOLULUK', severity: 'unchecked', key: `${uid || f.segId}|${f.edge}|boyut`, refs, message: t('Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor', { name, v1: f.edge + 1, n: f.unknown.length }) });
+      continue;
+    }
     const code = f.status === 'over' ? 'TAVA.DOLULUK' : 'TAVA.DOLULUK.ESIK';
     out.push({
       code, key: `${uid || f.segId}|${f.edge}`, refs, data: { fill: f.fill, limit: f.limit, warn: f.warn, area: f.area, usable: f.usableArea, n: f.keys.length },
@@ -50,7 +54,7 @@ export function trayFindings(doc, project, { tolL = 0.5 } = {}) {
     if (!r.ok || r.failed) {
       out.push({ code: 'TAVA.GUZERGAH', key: `${r.key}|guz`, refs, message: `${label}: ${r.reason || t('güzergâh bulunamadı')}${r.ok ? t(' ({failed} yük için; boy güzergâhı bulunan en uzak yükle hesaplandı)', { failed: r.failed }) : ''}` });
     }
-    if (r.ok && r.Lm != null && Math.abs((+r.oldL || 0) - r.Lm) > Math.max(tolL, 0.05 * r.Lm)) {
+    if (r.ok && !r.failed && r.Lm != null && Math.abs((+r.oldL || 0) - r.Lm) > Math.max(tolL, 0.05 * r.Lm)) {
       out.push({ code: 'TAVA.BOY', key: `${r.key}|boy`, refs, data: { L: +r.oldL || 0, L3d: r.Lm }, message: t('{label}: cetvelde L = {v1} m, 3B tava güzergâhı {Lm} m', { label, v1: fmt(+r.oldL || 0), Lm: fmt(r.Lm) }) });
     }
     if (r.cable?.estimated) {

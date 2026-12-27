@@ -10,6 +10,7 @@
 // Madde numaraları kendi ifademizle verilir; standart metni kopyalanmaz.
 import { t, tOut, N_, numLocale, localeNum, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { toOut } from '../i18nout.js';
 // report: true iken ileti PDF raporuna (ctx.issues) yazılır → çıktı dili. İşlev içinde `const i18n = report ? I18N_OUT : I18N_UI`;
 // çıkarıcı `i18n.t('…')` anahtarlarını toplar, çalışma anında arayüz dili (t) ya da çıktı dili (tOut) seçilir.
 const I18N_UI = i18n;
@@ -145,6 +146,18 @@ export function protFindings(coord, { f = fmtF, report = false } = {}) {
   // eksik eğri: süre farkı iyimser yönde, "uygun" denemez (aşağıdaki cihaz hatası aynı metinse yinelenmez)
   const gaps = new Set([...(coord.pairs || []).flatMap((p) => p.cases || []), ...(coord.trafos || []).flatMap((t) => t.checks || [])].map((c) => c.gap).filter((g) => g && !(coord.errors || []).includes(g)));
   for (const g of gaps) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: g }), `gap:${g}`));
+  // yapılamayan denetim: girilmemiş Ik maks, süresi bilinmeyen cihaz, üstünde koruması olmayan trafo
+  const miss = (text, key) => { if (!(coord.errors || []).includes(text)) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: text }), key)); };
+  for (const p of coord.pairs || []) {
+    const cs = p.cases || [], name = `${p.up.name} → ${p.down.name}`, id = `${idOf(p.up)}>${idOf(p.down)}`;
+    if (!cs.some((c) => c.key === 'max')) miss(`${name}: ${i18n.t('Ik maks (3 faz) girilmedi')}`, `imax:${id}`);
+    const none = cs.every((c) => c.status === 'na' && !c.unk);
+    for (const c of cs) if (c.status === 'na' && !c.gap && (c.unk || none) && !(coord.errors || []).includes(c.reason)) miss(`${name}, ${c.label}: ${c.reason}`, `na:${id}:${c.key}`);
+  }
+  for (const t of coord.trafos || []) {
+    if (t.calc && !t.prot) miss(`${t.tr.name}: ${i18n.t('Listede trafonun üstünde {U1} kV koruma cihazı yok — kontroller yapılmadı.', { U1: f(t.calc.U1, 3) })}`, `tr:${idOf(t.tr)}:prot`);
+    for (const c of t.checks || []) if (c.status === 'na' && !c.gap) miss(`${t.tr.name} ${c.label}: ${c.reason}`, `tr:${idOf(t.tr)}:${c.key}:na`);
+  }
   // girdisi hatalı cihaz değerlendirilemez: rapor sonucunda da yer alır
   for (const e of coord.errors || []) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: e }), `err:${e}`));
   for (const t of coord.trafos || []) if (t.error) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: t.error }), `tr:${idOf(t.tr)}:err`));
@@ -175,6 +188,7 @@ export function lpsFindings(st, sep = null, { f = fmtF, report = false, stale = 
   if (L.mesh && !L.mesh.pass) out.push(mk('LPS.MESH', i18n.t('Yıldırımdan korunma (ağ): göz boyutu/örtü koşulu sağlanmıyor'), 'mesh', lay('LPS.MESH')));
   if (L.down && L.down.n < L.down.nReq) out.push(mk('LPS.DOWN', i18n.t('Yıldırımdan korunma: iniş sayısı {n} < gerekli {nReq}', { n: L.down.n, nReq: L.down.nReq }), 'down', lay('LPS.DOWN')));
   if (sep?.ok && sep.pass === false) out.push(mk('LPS.SEP', i18n.t('Yıldırımdan korunma: ayırma mesafesi d = {v1} m < s = {v2} m', { v1: f(sep.dist, 3), v2: f(sep.s, 3) }), 'sep', lay('LPS.SEP')));
+  if (sep && !sep.ok && !(st?.dist === '' || st?.dist == null)) out.push(mk('LPS.SEP', i18n.t('Yıldırımdan korunma: ayırma mesafesi hesaplanamadı — {v}', { v: (sep.errors || []).map((e) => (report ? toOut(e) : e)).join('; ') }), 'sep|input', { severity: 'unchecked' }));
   for (const [k, why] of Object.entries(stale || {})) out.push(mk('LPS.STALE', i18n.t('Yıldırımdan korunma ({part}): {why}', { part: i18n.t(LPS_PART[k]), why: lpsStaleText(why, i18n.t) }), `stale:${k}`, { data: { why } }));
   return out;
 }

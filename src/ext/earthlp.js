@@ -236,7 +236,7 @@ function riskForm(rs, onChange, { cols = '220px 1fr' } = {}) {
       kids.push(h('div', { class: 'row', style: 'margin-top:10px;gap:6px;align-items:center' }, h('b', {}, t('Hat {v}', { v: i + 1 })),
         h('button', { class: 'btn small', type: 'button', onclick: () => { inp.lines.splice(i, 1); build(); onChange(); } }, t('Sil'))));
       l.adj ||= null;
-      const adjChk = h('input', { type: 'checkbox', checked: !!l.adj, onchange: (e) => { l.adj = e.target.checked ? { L: '', W: '', H: '', cd: 'isolated' } : null; build(); onChange(); } });
+      const adjChk = h('input', { type: 'checkbox', checked: !!l.adj, onchange: (e) => { l.adj = e.target.checked ? { L: '', W: '', H: '', cd: 'isolated', on: true } : null; build(); onChange(); } });
       kids.push(g(L(t('Ad')), txtOf(l, 'name', onChange),
         L(t('Tür')), selOf(l, 'type', [{ key: 'power', label: tc('hat türü', 'Enerji') }, { key: 'telecom', label: t('Haberleşme / veri') }], onChange),
         L(t('Uzunluk LL [m]'), t('Bilinmiyorsa 1000 m alınır')), numOf(l, 'LL', onChange),

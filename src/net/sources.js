@@ -146,8 +146,11 @@ export function toc({ price = 0, P0 = 0, Pk = 0 }, { A, B }) {
 export function compareAlternatives(alts, p = {}) {
   const Sload = pos(p.Sload);
   const rows = (alts || []).map((a, idx) => {
-    const Sr = pos(a.Sr), P0 = Math.max(0, num(a.P0, 0)), Pk = Math.max(0, num(a.Pk, 0)), price = Math.max(0, num(a.price, 0));
+    const Sr = pos(a.Sr), P0 = pos(a.P0), Pk = pos(a.Pk), price = num(a.price);
     if (!Sr) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sr girilmeli') };
+    // eksik alan 0 sayılırsa verisi olmayan seçenek en ucuz çıkar
+    const miss = [!P0 && 'P0', !Pk && 'Pk', !(price >= 0 && price != null) && t('Fiyat')].filter(Boolean);
+    if (miss.length) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sıralamaya alınmadı, eksik ya da geçersiz: {list}', { list: miss.join(', ') }) };
     const beta = Sload ? Sload / Sr : Math.max(0, num(p.beta, 1));
     const cap = capitalization({ ...p, beta });
     const T = toc({ price, P0, Pk }, cap);
@@ -180,24 +183,28 @@ export function selectTransformer(p) {
   const kd = num(p.diversity, 1) > 0 ? Math.min(1, num(p.diversity, 1)) : 1;
   const reserve = Math.max(0, num(p.reserve, 0)) / 100;
   const bmax = (num(p.maxLoading, 100) > 0 ? num(p.maxLoading, 100) : 100) / 100;
-  const n = Math.max(1, Math.round(num(p.n, 1)));
+  const nIn = num(p.n, 1), nBad = !(Number.isInteger(nIn) && nIn >= 1);
+  const n = Math.max(1, Math.round(nIn));
   const redundant = !!p.redundant && n > 1;
-  if (p.redundant && n < 2) warnings.push(t('Yedekli (n−1) seçim için en az 2 trafo gerekir — yedeksiz hesaplandı'));
+  const blocked = nBad || (p.redundant && n < 2); // istenen koşul sağlanmadan güç önerilmez
+  if (nBad) warnings.push(t('Paralel trafo sayısı 1 ya da daha büyük tam sayı olmalı ({n})', { n: String(p.n) }));
+  else if (blocked) warnings.push(t('Yedekli (n−1) seçim için en az 2 trafo gerekir: trafo önerilmedi, sayıyı artırın ya da yedekliyi kapatın'));
   if (errors.length) return { ok: false, errors, warnings };
   const Sreq = load * kd * (1 + reserve);
   const nEff = redundant ? n - 1 : n;
   const SperUnit = Sreq / (nEff * bmax);
   const ratings = (Array.isArray(p.ratings) && p.ratings.length ? p.ratings : TRAFO_KVA).map(Number).filter((x) => x > 0).sort((a, b) => a - b);
-  const Sr = ratings.find((r) => r >= SperUnit - 1e-9) ?? null;
-  if (Sr == null) warnings.push(t('Gereken birim güç {SperUnit} kVA en büyük anma gücünü ({v1} kVA) aşıyor — trafo sayısını artırın', { SperUnit: fmt(SperUnit, 0), v1: fmt(ratings[ratings.length - 1], 0) }));
+  const Sr = blocked ? null : ratings.find((r) => r >= SperUnit - 1e-9) ?? null;
+  if (Sr == null && !blocked) warnings.push(t('Gereken birim güç {SperUnit} kVA en büyük anma gücünü ({v1} kVA) aşıyor — trafo sayısını artırın', { SperUnit: fmt(SperUnit, 0), v1: fmt(ratings[ratings.length - 1], 0) }));
   const beta = Sr ? (load * kd) / (n * Sr) : null; // normal işletmede (tüm trafolar çalışırken) yük oranı
   const out = { ok: true, errors, warnings, load, kd, reserve, bmax, n, redundant, nEff, Sreq, SperUnit, Sr, beta, criterion: 'technical' };
-  if (p.criterion === 'toc' && Array.isArray(p.alternatives) && p.alternatives.length) {
+  if (!blocked && p.criterion === 'toc' && Array.isArray(p.alternatives) && p.alternatives.length) {
     const okAlts = p.alternatives.filter((a) => pos(a.Sr) && +a.Sr >= SperUnit - 1e-9);
     if (!okAlts.length) warnings.push(t('Alternatiflerin hiçbiri gereken birim gücü karşılamıyor — teknik seçim gösterildi'));
     else {
       const cmp = compareAlternatives(okAlts, { ...(p.cap || {}), Sload: (load * kd) / n, tiers: p.tiers });
       if (cmp.best) { out.criterion = 'toc'; out.best = cmp.best; out.compare = cmp; out.Sr = cmp.best.Sr; out.beta = cmp.best.beta; }
+      else warnings.push(t('Gereken gücü karşılayan alternatiflerin P0, Pk ya da fiyatı eksik: TOC ile seçilemedi, teknik seçim gösterildi'));
     }
   }
   return out;

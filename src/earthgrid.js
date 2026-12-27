@@ -169,6 +169,10 @@ export function ieee80(o) {
   if (!(ts > 0)) errors.push(t('Şok süresi ts > 0 olmalı'));
   const g = gridLayout(o);
   if (g.error) errors.push(g.error);
+  // yazılmış geçersiz değer "girilmedi" sayılıp öntanımlıya / başka kaynağa düşmez
+  const typed = (v) => !(v === '' || v == null);
+  for (const [k, name] of [['Df', 'Df'], ['XR', 'X/R'], ['UTp', 'UTp'], ['rFactor', 'r']]) if (typed(o[k]) && !(num(o[k]) > 0) && (k[0] === 'U' || k[0] === 'r' || o.igMode === 'fault')) errors.push(t('{v} geçersiz ({x}): 0\'dan büyük olmalı ya da boş bırakılmalı', { v: name, x: String(o[k]) }));
+  if (typed(o.nR) && !(num(o.nR) >= 0 && Number.isInteger(num(o.nR)))) errors.push(t('Çubuk sayısı 0 ya da pozitif tam sayı olmalı ({x})', { x: String(o.nR) }));
   const nR = Math.max(0, Math.round(num(o.nR) || 0));
   const Lr = nR ? num(o.Lr) : 0;
   if (nR && !(Lr > 0)) errors.push(t('Çubuk boyu Lr > 0 olmalı'));
@@ -191,6 +195,12 @@ export function ieee80(o) {
   } else {
     IG = num(o.IG);
     if (!(IG > 0)) errors.push(t('En büyük ağ akımı IG > 0 olmalı'));
+  }
+  // çizilemeyen çubuklar LR'yi büyütüp Em/Es/Rg'yi iyimser gösterir: sonuç verilmez
+  const rodFit = g.error ? null : rodPositions(g, nR, rodsPerimeter ? 'perimeter' : 'interior');
+  if (rodFit && rodFit.placed < nR) {
+    warnings.push(tn('{n} çubuğun yalnız {placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)', nR, { placed: rodFit.placed }));
+    errors.push(t('Çubuk sayısı {n}, ağ düğümlerine sığan {placed}: çubuk sayısını azaltın ya da ağ aralığını küçültün', { n: nR, placed: rodFit.placed }));
   }
   if (errors.length) return { ok: false, errors, warnings };
 
@@ -235,8 +245,7 @@ export function ieee80(o) {
   if (Ds.length > 1) warnings.push(t('Aralıklar farklı (Dx = {dx} m, Dy = {dy} m): denklemler eşit aralık varsayar; Em ve Es her iki aralıkla hesaplanıp büyük olan alındı (proje kabulü)', { dx: fmtN(g.Dx), dy: fmtN(g.Dy) }));
   if (surface && rhoS < rho) warnings.push(t('ρs < ρ: yüzey tabakası toprak özdirencinden düşük, Cs > 1 çıkar ve izin verilen gerilimler yüzey tabakasız duruma göre düşer'));
   if (rodsPerimeter && nR < 4) warnings.push(t('Kii = 1 ve çubuklu LM bağıntısı çubukların köşelerde/çevre boyunca bulunduğu ağlar içindir; az sayıda çubukta "iç bölge" seçeneği daha temkinlidir'));
-  const rodFit = rodPositions(g, nR, rodsPerimeter ? 'perimeter' : 'interior');
-  if (rodFit.placed < nR) warnings.push(tn('{n} çubuğun yalnız {placed} tanesi ağ düğümlerine yerleştirilebilir (çizimde eksik kalır)', nR, { placed: rodFit.placed }));
+
 
   const checks = { touch: cm.Em <= Etouch, step: cs.Es <= Estep, gpr: GPR <= Etouch };
   // İzin verilen dokunma gerilimi UTp: yöntem profili (src/earthing/method.js — EN 50522 ya da TR Topraklamalar Yönetmeliği eğrisi,
