@@ -51,3 +51,16 @@ test('tarayıcı: açılış sürerken başka yükleme ya da ikinci açılış o
   yukle('floor.dxf'); assert.equal(F.openHandle(), dogu); assert.equal(F.fileId(), kd); F.notOpened();
   yukle('floor.dxf'); assert.equal(F.openHandle(), null); assert.equal(F.fileId(), null);
 });
+
+test('tarayıcı: açılan dosyanın adı "Yeni çizim.dxf" olsa da tutamağı, önce kurulan yeni çizime değil kendi sekmesine bağlanır', async () => {
+  const { registry, setHost } = await import('../src/ext-api.js'), F = registry.filePlatform, L = [], ad = 'Yeni çizim.dxf', old = registry.fileTabs;
+  const doc = { name: '', on: (f) => { L.push(f); return () => {}; } }, yukle = () => { doc.name = ad; for (const f of L) f('load'); };
+  setHost({ modelDoc: doc, toast() {}, h: () => ({}), openDlg: async () => null, tabCore: { idb: () => ({ get: async () => [], put: async () => {} }) } });
+  const h = { name: ad, isSameEntry: async (o) => o === h }, data = new Uint8Array([7]).buffer, tab = { fresh: true };
+  registry.fileTabs = { active: tab };
+  try {
+    F.opened({ name: ad, data, handle: h, file: null }); F.identify(ad, data); const { id } = await F.openingId();
+    yukle(); assert.equal(F.openHandle(), null); assert.equal(F.fileId(), null); // çizimsiz girilen panoların yeni çizimi (main.js newDrawing)
+    tab.fresh = false; yukle(); assert.equal(F.openHandle(), h); assert.equal(F.fileId(), id); F.notOpened();
+  } finally { registry.fileTabs = old; }
+});

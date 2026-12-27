@@ -256,7 +256,7 @@ export const FILE_IDS_MAX = 500;
  * Kayıtlar bu tarayıcıda durur: [{id, name, handle?, sums}] (yeniden eskiye). kv = {get(), put(liste)}
  * shortcut: tutamaksız tarayıcıda içeriği birebir aynı, aynı adlı iki dosya tek dosya sayılır; tarayıcı klasör bilgisi verirse ayrılır
  */
-export function createFileIds({ get, put: write, newId = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('') }) {
+export function createFileIds({ get, put: write, wait = 3000, newId = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('') }) {
   let queue = Promise.resolve();
   const serial = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
   async function find(list, { name, handle, sum }) {
@@ -264,8 +264,10 @@ export function createFileIds({ get, put: write, newId = () => Array.from(global
     return list.find((r) => r.name === name && !r.handle && sum && r.sums.includes(sum)) || null;
   }
   const add = (r, sum) => { if (sum && !r.sums.includes(sum)) r.sums = [sum, ...r.sums].slice(0, 8); };
-  const read = async () => { try { return (await get()) || []; } catch (err) { console.warn('Dosya kimliği', err); return null; } }; // null: depo okunamadı, üzerine yazılmaz
-  const store = async (list, r) => { if (list) try { await write([r, ...list.filter((x) => x !== r)].slice(0, FILE_IDS_MAX)); } catch (err) { console.warn('Dosya kimliği', err); } };
+  /** Depo yanıt vermeyebilir (tarayıcı IndexedDB'yi açamaz ve hata da bildirmez): dosya açma ve kaydetme onu bekleyip durmaz */
+  const within = (p) => { let tm; return Promise.race([p, new Promise((_, no) => { tm = setTimeout(() => no(new Error('IndexedDB yanıt vermiyor')), wait); })]).finally(() => clearTimeout(tm)); };
+  const read = async () => { try { return (await within(get())) || []; } catch (err) { console.warn('Dosya kimliği', err); return null; } }; // null: depo okunamadı, üzerine yazılmaz
+  const store = async (list, r) => { if (list) try { await within(write([r, ...list.filter((x) => x !== r)].slice(0, FILE_IDS_MAX))); } catch (err) { console.warn('Dosya kimliği', err); } };
   return {
     /** Açılan dosya → {id, others}. others: aynı adlı BAŞKA dosya olduğu kesin bilinen kimlikler. İçerik özeti hemen alınır (tampon sonra işçiye aktarılır) */
     open({ name, handle = null, data }) {

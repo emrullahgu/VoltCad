@@ -200,7 +200,7 @@ if (WEB) {
     if (host.modelDoc?.on) onActiveDoc((k, info, doc) => {
       if (k !== 'load' || info?.switch) return;
       svc.forget(); stamp = null;
-      const o = opening && doc?.name === opening.name ? opening : null; if (o) opening = null; // başka bir yükleme (çizimsiz panolar için yeni çizim) bekleyeni düşürmez
+      const o = opening && !registry.fileTabs?.active?.fresh && doc?.name === opening.name ? opening : null; if (o) opening = null; // başka bir yükleme (çizimsiz panolar için yeni çizim) bekleyeni düşürmez
       origin = o?.handle ? o : null; fileId = o?.id || null;
     }, host);
   });

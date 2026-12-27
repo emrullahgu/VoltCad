@@ -145,6 +145,16 @@ test('dosya kimliği: tutamak ayırır ve kalıcıdır; tutamaksız dosya içeri
   try { assert.ok((await bozuk.open({ name: 'a.dxf', data: 'x' })).id); assert.equal(yazildi, 0); } finally { console.warn = warn; }
 });
 
+test('dosya kimliği: yanıt vermeyen tarayıcı deposu açmayı ve kaydetmeyi durdurmaz', { timeout: 5000 }, async () => {
+  const warn = console.warn, asili = () => new Promise(() => {}); console.warn = () => {};
+  try {
+    for (const kv of [{ get: asili, put: asili }, { get: async () => [], put: asili }]) {
+      const ids = createFileIds({ ...kv, wait: 20 }), r = await ids.open({ name: 'a.dxf', data: 'x' });
+      assert.ok(r.id); assert.equal(await ids.saved({ id: r.id, name: 'a.dxf', data: 'y' }), r.id);
+    }
+  } finally { console.warn = warn; }
+});
+
 test('tarayıcı: aynı adlı iki DXF pano projesini paylaşmaz; sekme değişse, kapanıp açılsa da', async () => {
   const ids = kimlik(); let acilan = null, etkin = null; const sorular = [];
   let yanit = null;
