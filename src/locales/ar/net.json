@@ -778,8 +778,6 @@
   "Diğer": "أخرى",
   "Normal (şalterlerin normal durumu)": "عادي (الحالة العادية للمفاتيح)",
   "açık": "مُفعّل",
-  "şalter\u0004açılıyor": "فتح",
-  "şalter\u0004kapatılıyor": "إغلاق",
   "\"{name}\": {names} paralel çalışıyor (modda izinli)": "\"{name}\": {names} تعمل على التوازي (مسموح في هذا النمط)",
   "\"{name}\": {names} aynı adada — izin verilmeyen paralel çalışma (kuplaj / giriş şalterlerini kontrol edin ya da modda paralele izin verin)": "\"{name}\": {names} في نفس الجزيرة — التشغيل المتوازي غير مسموح (تحقّق من مفاتيح الربط / الدخل أو اسمح بالتوازي في النمط)",
   "\"{name}\": {v1} gözlü (ring) işletiliyor — radyal olmayan ada": "\"{name}\": {v1} يعمل كشبكة معشّقة (حلقية) — جزيرة غير شعاعية",

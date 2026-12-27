@@ -778,8 +778,6 @@
   "Diğer": "Прочее",
   "Normal (şalterlerin normal durumu)": "Нормальный (нормальное состояние выключателей)",
   "açık": "вкл.",
-  "şalter\u0004açılıyor": "размыкается",
-  "şalter\u0004kapatılıyor": "замыкается",
   "\"{name}\": {names} paralel çalışıyor (modda izinli)": "«{name}»: {names} работают параллельно (разрешено в этом режиме)",
   "\"{name}\": {names} aynı adada — izin verilmeyen paralel çalışma (kuplaj / giriş şalterlerini kontrol edin ya da modda paralele izin verin)": "«{name}»: {names} в одном острове — недопустимая параллельная работа (проверьте секционные / вводные выключатели или разрешите параллельную работу в режиме)",
   "\"{name}\": {v1} gözlü (ring) işletiliyor — radyal olmayan ada": "«{name}»: {v1} работает по замкнутой схеме (кольцо) — нерадиальный остров",

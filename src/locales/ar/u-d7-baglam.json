@@ -2,5 +2,9 @@
   "şalter\u0004Aç": "فتح",
   "şalter\u0004Kapat": "إغلاق",
   "şalter\u0004Tümünü kapat": "إغلاق الكل",
-  "katman\u0004Tümünü kapat": "إيقاف الكل"
+  "katman\u0004Tümünü kapat": "إيقاف الكل",
+  "{label} kapalı konumda kilitli ama \"{name}\" modunda açık": "{label} مقفل في الوضع المغلق، لكنه مفتوح في نمط التشغيل \"{name}\"",
+  "{label} açık konumda kilitli ama \"{name}\" modunda kapalı": "{label} مقفل في الوضع المفتوح، لكنه مغلق في نمط التشغيل \"{name}\"",
+  "kapalı · enerjisiz": "مغلق · غير مُغذّى",
+  " (en erken {v1})": " (في أقرب وقت {v1})"
 }

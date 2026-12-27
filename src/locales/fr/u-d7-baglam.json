@@ -2,5 +2,9 @@
   "şalter\u0004Aç": "Ouvrir",
   "şalter\u0004Kapat": "Fermer",
   "şalter\u0004Tümünü kapat": "Tout fermer",
-  "katman\u0004Tümünü kapat": "Tout désactiver"
+  "katman\u0004Tümünü kapat": "Tout désactiver",
+  "{label} kapalı konumda kilitli ama \"{name}\" modunda açık": "{label} est verrouillé en position fermée, mais ouvert dans le mode « {name} »",
+  "{label} açık konumda kilitli ama \"{name}\" modunda kapalı": "{label} est verrouillé en position ouverte, mais fermé dans le mode « {name} »",
+  "kapalı · enerjisiz": "fermé · hors tension",
+  " (en erken {v1})": " (au plus tôt {v1})"
 }

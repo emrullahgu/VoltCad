@@ -2,5 +2,9 @@
   "şalter\u0004Aç": "開放",
   "şalter\u0004Kapat": "投入",
   "şalter\u0004Tümünü kapat": "すべて投入",
-  "katman\u0004Tümünü kapat": "すべてオフ"
+  "katman\u0004Tümünü kapat": "すべてオフ",
+  "{label} kapalı konumda kilitli ama \"{name}\" modunda açık": "{label} は閉位置でロックされていますが、モード「{name}」では開です",
+  "{label} açık konumda kilitli ama \"{name}\" modunda kapalı": "{label} は開位置でロックされていますが、モード「{name}」では閉です",
+  "kapalı · enerjisiz": "投入 · 停電",
+  " (en erken {v1})": " （最早 {v1}）"
 }

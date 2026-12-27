@@ -316,7 +316,7 @@ async function listDialog() {
       const isOpen = S.open.has(key);
       const on = live.has(key) && !isOpen;
       const L = totals.get(key) || { kW: 0, n: 0 };
-      const st = isOpen ? h('span', { style: 'color:var(--danger);font-weight:700' }, tc('şalter', 'AÇIK')) : on ? h('span', { style: 'color:var(--ok)' }, t('kapalı · enerjili')) : h('span', { style: 'color:var(--danger)' }, t('enerjisiz'));
+      const st = isOpen ? h('span', { style: 'color:var(--danger);font-weight:700' }, tc('şalter', 'AÇIK')) : on ? h('span', { style: 'color:var(--ok)' }, t('kapalı · enerjili')) : h('span', { style: 'color:var(--danger)' }, t('kapalı · enerjisiz'));
       return h('tr', {},
         h('td', { style: `padding-left:${6 + depth * 16}px;white-space:nowrap` }, nodeLabel(G, key), node.missing ? h('span', { class: 'muted' }, t(' (cetvelde yok)')) : '', node.breaker === 'circuit' && G.nodes.get(`C:${node.pano}/${node.devre}`)?.desc ? h('span', { class: 'muted' }, ` ${G.nodes.get(`C:${node.pano}/${node.devre}`).desc}`) : ''),
         h('td', {}, st),

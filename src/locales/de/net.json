@@ -778,8 +778,6 @@
   "Diğer": "Sonstige",
   "Normal (şalterlerin normal durumu)": "Normal (Normalzustand der Schalter)",
   "açık": "ein",
-  "şalter\u0004açılıyor": "öffnend",
-  "şalter\u0004kapatılıyor": "schließend",
   "\"{name}\": {names} paralel çalışıyor (modda izinli)": "„{name}“: {names} im Parallelbetrieb (in dieser Betriebsart zulässig)",
   "\"{name}\": {names} aynı adada — izin verilmeyen paralel çalışma (kuplaj / giriş şalterlerini kontrol edin ya da modda paralele izin verin)": "„{name}“: {names} in derselben Insel – Parallelbetrieb nicht zulässig (Kupplungs-/Einspeiseschalter prüfen oder Parallelbetrieb in der Betriebsart zulassen)",
   "\"{name}\": {v1} gözlü (ring) işletiliyor — radyal olmayan ada": "„{name}“: {v1} als Masche (Ring) betrieben – nicht radiale Insel",

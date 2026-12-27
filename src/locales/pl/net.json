@@ -778,8 +778,6 @@
   "Diğer": "Inne",
   "Normal (şalterlerin normal durumu)": "Normalny (stan normalny łączników)",
   "açık": "włączone",
-  "şalter\u0004açılıyor": "otwieranie",
-  "şalter\u0004kapatılıyor": "zamykanie",
   "\"{name}\": {names} paralel çalışıyor (modda izinli)": "„{name}”: {names} pracują równolegle (dozwolone w tym trybie)",
   "\"{name}\": {names} aynı adada — izin verilmeyen paralel çalışma (kuplaj / giriş şalterlerini kontrol edin ya da modda paralele izin verin)": "„{name}”: {names} w tej samej wyspie – praca równoległa niedozwolona (sprawdź łączniki sprzęgłowe / zasilające lub zezwól na pracę równoległą w trybie)",
   "\"{name}\": {v1} gözlü (ring) işletiliyor — radyal olmayan ada": "„{name}”: {v1} praca w układzie oczkowym (pierścieniowym) – wyspa nieradialna",

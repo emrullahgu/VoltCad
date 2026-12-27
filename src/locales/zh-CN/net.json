@@ -778,8 +778,6 @@
   "Diğer": "其他",
   "Normal (şalterlerin normal durumu)": "正常（开关常态）",
   "açık": "开",
-  "şalter\u0004açılıyor": "正在断开",
-  "şalter\u0004kapatılıyor": "正在闭合",
   "\"{name}\": {names} paralel çalışıyor (modda izinli)": "“{name}”：{names} 并列运行（此运行方式下允许）",
   "\"{name}\": {names} aynı adada — izin verilmeyen paralel çalışma (kuplaj / giriş şalterlerini kontrol edin ya da modda paralele izin verin)": "“{name}”：{names} 位于同一孤岛 —— 不允许并列运行（请检查母联 / 进线开关或在运行方式中允许并列）",
   "\"{name}\": {v1} gözlü (ring) işletiliyor — radyal olmayan ada": "“{name}”：{v1} 以网孔（环网）方式运行 —— 非辐射状孤岛",
