@@ -18,7 +18,7 @@ import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum, tcOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
-import { toOut, todayIso } from '../i18nout.js';
+import { savedOut, todayIso } from '../i18nout.js';
 import { hashStr } from '../light/scenes.js';
 
 const KEY = 'pvlayout';
@@ -677,7 +677,7 @@ export function reportSection(D, ctx = {}) {
     if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
     if (!hasKey(S)) live.unshift(tOut('Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu denetlenemedi — GESYERLES ile yeniden yerleştirin'));
     if (old) live.unshift(tOut('GÜNCEL DEĞİL: {note}', { note: old }));
-    for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => toOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
+    for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => savedOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

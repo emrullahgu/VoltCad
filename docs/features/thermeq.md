@@ -37,7 +37,7 @@ vardır. "Elektrik hesap raporuna ekle" işaretlenirse rapora iki bölüm ekleni
 
 Girdiler (mm): iletken çapı `dc`, yalıtım kalınlığı `ti` (iç ve dış yarı iletken dahil — 60287-2-1 §4.1.2'de yarı iletken
 katmanlar yalıtım sayılır), metal ekran (tel/şerit/boru; kesit `A` ya da `Rs20`), yatak `t2`, zırh `t` ve `λ2`, dış kılıf `t3`
-(ya da dış çap `De`). R20 IEC 60228 değeri girilmezse ρ20/S kullanılır.
+(ya da dış çap `De`). R20 IEC 60228 değeri girilmezse ρ20/S kullanılır ve sonuçta uyarı yazılır (gerçek akım kapasitesi daha küçüktür).
 
 | Büyüklük | Bağıntı | Madde |
 |---|---|---|

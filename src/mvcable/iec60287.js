@@ -351,6 +351,7 @@ export function rateCable(cable, inst = {}) {
   const mat = cable.mat === 'Al' ? 'Al' : 'Cu';
   // iletken direnci θmax'ta
   const Rdc = conductorRdc({ S: +cable.S, mat, R20: cable.R20, theta: thetaMax });
+  if (!(pos(cable.R20) > 0)) warnings.push(t('R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur'));
   const sMm = three ? g.Dcore : spacingMm(ctx); // iletken eksenleri arası (yakınlık etkisi ve λ1)
   const sp = skinProximity({ Rp: Rdc, f, ks: num(cable.ks, 1), kp: num(cable.kp, 1), dc: g.dc, s: sMm, proximity: true });
   const R = Rdc * (1 + sp.ys + sp.yp);

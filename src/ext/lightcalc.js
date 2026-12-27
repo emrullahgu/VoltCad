@@ -29,7 +29,7 @@ import { linePath } from '../editor.js';
 import { isEmergencyOnly, droppedNote } from '../light/emergonly.js';
 import { t, tn, tOut, N_, fmtNum, fmtNumOut, numLocale, getOutLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
-import { todayIso } from '../i18nout.js';
+import { todayIso, srcOut } from '../i18nout.js';
 import { ensureUid } from '../uid.js';
 import { isLegend, legendNote } from '../diagsym.js';
 
@@ -770,7 +770,7 @@ registerReportSection((D, ctx) => {
   D.heading(tOut('Hesap yüzeyleri — EN 12464-1 ızgarası (doğrudan bileşen)'), 2);
   D.para(tOut('Izgara: p = 0,2 x 5^log10(d) (d: hesap alanının uzun kenarı, p <= 10 m; hücre en/boy <= 2; hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı çıkarılır). ')
     + tOut('Em: nokta değerlerinin aritmetik ortalaması, Uo = Emin / Em, g2 = Emin / Emax. Yakın çevre ve arka plan görev alanının dış ötelemesiyle türetilir ve mahal sınırıyla kırpılır. ')
-    + tOut('Kural tablosu: {label}{unverified}; madde: {clause}.', { label: R.label || tOut('kullanıcı'), unverified: R.verified ? '' : tOut(' (DOĞRULANMAMIŞ — TS EN 12464-1 ile kontrol edilmelidir)'), clause: R.grid.clause || '—' }), 9);
+    + tOut('Kural tablosu: {label}{unverified}; madde: {clause}.', { label: R.label || tOut('kullanıcı'), unverified: R.verified ? '' : tOut(' (DOĞRULANMAMIŞ — TS EN 12464-1 ile kontrol edilmelidir)'), clause: srcOut(R.grid.clause) || '—' }), 9);
   const rows = [...res].sort((a, b) => String(a.parent || a.uid).localeCompare(String(b.parent || b.uid)) || (a.parent ? 1 : 0) - (b.parent ? 1 : 0));
   D.table([{ t: tOut('Yüzey'), w: 22 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Hücre m'), w: 11, align: 'right' }, { t: 'n', w: 6, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Emin', w: 8, align: 'right' },
     { t: 'Emax', w: 8, align: 'right' }, { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 13, align: 'right' }, { t: tOut('Sonuç'), w: 9 }],

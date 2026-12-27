@@ -27,7 +27,7 @@ Aynı sırada olanlar **kullanım sıklığına** göre dizilir. En çok kulland
 
 - **Yukarı / Aşağı**: liste açıkken öneriler arasında gezinir. Seçilen öneri satıra yazılır.
 - **Tab**: seçili öneriyi satıra yazar. Art arda Tab sıradaki öneriye geçer (Shift+Tab geri).
-- **Enter / Boşluk**: yazılan tam bir komut, takma ad ya da değişken adıysa o çalışır. Değilse listedeki seçili öneri çalışır.
+- **Enter / Boşluk**: yazılan tam bir komut, takma ad ya da değişken adıysa o çalışır. Değilse listedeki seçili öneri çalışır. Yazılan bir iş ya da nesne adıysa (`MLINE`) ortadan eşleşen komut başlatılmaz, o işin komutu söylenir.
 - **Satır içi tamamlama**: `COP` yazınca en üstteki önerinin kalanı seçili olarak eklenir (`COP|Y`). Enter ya da Boşluk kabul eder. Yazmayı sürdürmek seçili kısmı siler. Geri silme tamamlamayı kaldırır.
 - **Esc**: listeyi ve satırı temizler.
 - Fare ile öneriye tıklamak onu çalıştırır.

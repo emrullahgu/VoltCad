@@ -8,7 +8,7 @@ import { gv, sv } from '../cmdvars.js';
 import { previewEntity, fmt, newId } from '../editor.js';
 import { cornerPolyline } from '../modify.js';
 import { cornerEntities, sharpenArcs, CORNER_TYPES } from '../editgeom.js';
-import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoLast, pickType } from './util.js';
+import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoLast, pickType, saidLocked } from './util.js';
 
 const clone = (o) => structuredClone(o);
 const isPoly = (e) => e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D';
@@ -65,7 +65,7 @@ function cornerTool(ed, c) {
   }
   function pickFirst(p) {
     const id = pickType(ed, p, c.types);
-    if (id == null) { msg(ed, c.need()); return; }
+    if (id == null) { if (!saidLocked(ed, p, c.types)) msg(ed, c.need()); return; }
     tl.first = { id, p }; showSel(ed, [id]);
     second();
   }
@@ -82,7 +82,7 @@ function cornerTool(ed, c) {
   }
   function pickSecond(p, ev) {
     const id = pickType(ed, p, c.types);
-    if (id == null) { msg(ed, c.need()); return; }
+    if (id == null) { if (!saidLocked(ed, p, c.types)) msg(ed, c.need()); return; }
     const shift = !!ev?.shiftKey, f = tl.first, { e1, e2, ...res } = solve(id, p, shift);
     if (res.error) {
       fail({

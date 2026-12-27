@@ -362,7 +362,7 @@ export function suggestTms(pair, res, cti, { step = 0.01, tStep = 0.01, min = Na
   const req = new Map(adj.map((s) => [s, { need: 0, cases: [] }]));
   const blocked = [];
   for (const c of res.cases) {
-    if (!(c.tdown >= 0) || !isFinite(c.tdown) || c.Iup == null) continue;
+    if (c.tdown == null || !(c.tdown >= 0) || !isFinite(c.tdown) || c.Iup == null) continue;
     const need = c.tdown + cti;
     for (const s of stages) {
       const I = s.group === 'e' ? c.IupE : c.Iup;

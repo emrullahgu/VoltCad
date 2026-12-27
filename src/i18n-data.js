@@ -106,6 +106,7 @@ const EXACT = new Set([
   N_('Konaklama / uyuma amaçlı (otel, yurt, hastane yatakhanesi)'),
   N_('Toplanma amaçlı (sinema, tiyatro, AVM, spor salonu)'),
   N_('Yüksek bina / yer altı katlı otopark'),
+  N_('EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4'),
   N_('EN 50172:2004 madde yapısı; EN 50172:2024 baskısının farkları DOĞRULANMADI'),
   N_('EN 1838:2013 değerleri (2024 farkları doğrulanmalı)'),
   // data/macros/generic
