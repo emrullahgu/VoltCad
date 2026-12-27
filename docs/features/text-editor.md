@@ -65,7 +65,7 @@ Kilitli katmandaki yazı düzenlenmez; inceleme modunda düzenleyici açılmaz.
 AC1018 DXF'te sütun yoktur: değerler VOLTCAD XDATA'sında saklanır, başka program tek sütun gösterir.
 
 **Diğer ayarlar:** yazı stili, dokuz yaslama noktası, satır aralığı çarpanı ve türü (en az / tam), harf düzeni (seçim ya da bütün
-metin), madde imi ve numara, zemin maskesi, alan ekleme. Alanlı yazıda düzenleyici alan kodunu gösterir; kapanınca değer
+metin), madde imi ve numara (listeye madde girip çıkınca sonraki ardışık numaralar yenilenir), zemin maskesi, alan ekleme. Alanlı yazıda düzenleyici alan kodunu gösterir; kapanınca değer
 hesaplanır ve alan korunur.
 
 ## Yazı araçları (`src/ext/texttools.js`, `src/ext/textdata.js`, `src/text/convert.js`)

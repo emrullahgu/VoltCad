@@ -13,7 +13,8 @@
 //
 // Sütun tanımı: {key, label, type: 'text'|'num'|'int'|'bool'|'enum', readOnly?: bool | (row) => bool, width?, get?(row),
 //   options?: [değer | {value, label}] (enum), min?, max?, nullable? (sayı boş bırakılabilir), digits? (gösterim ondalığı),
-//   validate?(value, row) → hata metni | null, unit?, title?}
+//   validate?(value, row) → hata metni | null, unit?, title?, multiline?, live?(row, düzenlemeler) (yazılmamış hücrenin öbür
+//   bekleyen değerlere göre değeri), links?: [sütun anahtarı] (aynı ölçünün başka yazımları: yalnız son yazılan bekler)}
 // Satır kimliği: opts.key(row, i) (varsayılan row.key ?? i) — düzenlemeler bu kimlikle tutulur, sıralama/süzgeçten etkilenmez.
 
 import { isMod, isModClick } from '../platform.js';
@@ -305,6 +306,7 @@ export class GridModel {
   _valueByIndex(i, col) {
     const ed = this.edits.get(this.keyOf(this.rows[i], i));
     if (ed && ed.has(col.key)) return ed.get(col.key);
+    if (ed && col.live) return col.live(this.rows[i], ed); // öbür alanların bekleyen değerine bağlı (yarıçap → çap, alan)
     return this.baseOf(this.rows[i], col);
   }
   /** Satır nesnesinin (kimlikle) sütun değeri, bekleyen düzenleme dahil — dışa aktarma için */
@@ -487,7 +489,9 @@ export class GridModel {
       const base = this.baseOf(row, col);
       const after = sameValue(base, value) ? { has: false } : { has: true, value };
       const cur = before.has ? before.value : base;
-      if (sameValue(cur, value) && before.has === after.has) continue;
+      const links = (col.links || []).filter((k) => k !== col.key && this._snap(key, k).has); // aynı ölçünün önceki yazımı (yarıçap ↔ çap) düşer
+      if (sameValue(cur, value) && before.has === after.has && !links.length) continue;
+      for (const k of links) { step.cells.push({ key, colKey: k, before: this._snap(key, k), after: { has: false } }); this._rawSet(key, k, false); }
       this._rawSet(key, col.key, after.has, after.value);
       step.cells.push({ key, colKey: col.key, before, after });
       applied++;
@@ -833,8 +837,8 @@ export function createGrid(host, model, opt = {}) {
   function whenClosed(id, fn) { if (closeEditor(true, 0, 0, false)) fn(); else waiting.set(id, fn); }
   function closeEditor(commit, moveR = 0, moveC = 0, takeFocus = true) {
     if (!editor) return true;
-    const { el, key, c, kind } = editor;
-    if (commit) {
+    const { el, key, c, kind, orig } = editor;
+    if (commit && el.value !== orig) { // değişmeden kapanan metin yazılmaz (gösterim yuvarlaması, satır sonu)
       const text = kind === 'bool' ? (el.checked ? 'evet' : 'hayır') : el.value;
       const vr = model.viewIndexOfKey(key), b = vr < 0 ? model.applyBatch([{ key, colKey: model.columns[c].key, text }], t('Hücre')) : null; // süzgeçle gizlenmiş satır
       const r = b ? { ok: !b.errors.length, error: b.errors[0]?.error } : model.setCell(vr, c, text);
@@ -855,7 +859,7 @@ export function createGrid(host, model, opt = {}) {
     if (model.isReadOnly(vr, c)) { setStatus(t('Salt okunur hücre'), true); return; }
     const col = model.columns[c];
     scrollTo(vr, c);
-    let el, seek = null;
+    let el, seek = null, orig;
     const fxText = initial == null ? opt.editText?.(vr, c) ?? null : null;
     const fx = initial != null ? String(initial).startsWith('=') : fxText != null;
     if (col.type === 'enum' && !fx) {
@@ -876,20 +880,23 @@ export function createGrid(host, model, opt = {}) {
       el = mk('input', 'vg-edit', { type: 'checkbox' });
       el.checked = !!model.value(vr, c);
     } else {
-      el = mk('input', 'vg-edit', { type: 'text', spellcheck: 'false' });
-      el.value = initial != null ? initial : fxText != null ? fxText : model.text(vr, c, true);
+      const was = fxText ?? model.text(vr, c, true);
+      el = !fx && (col.multiline || /\n/.test(was)) ? mk('textarea', 'vg-edit', { spellcheck: 'false' }) : mk('input', 'vg-edit', { type: 'text', spellcheck: 'false' }); // tek satırlık kutu satır sonlarını siler
+      el.value = initial ?? was;
+      if (initial == null) orig = el.value;
     }
     const w = widths()[c];
-    Object.assign(el.style, { left: colLeft(c) + 'px', top: vr * RH + 'px', width: Math.max(w, col.type === 'bool' ? 24 : 120) + 'px', height: RH + 'px' });
+    Object.assign(el.style, { left: colLeft(c) + 'px', top: vr * RH + 'px', width: Math.max(w, col.type === 'bool' ? 24 : 120) + 'px', height: (el.tagName === 'TEXTAREA' ? RH * Math.min(6, Math.max(2, el.value.split('\n').length)) : RH) + 'px' });
     sp.append(el);
-    editor = { el, key: model.keyAt(vr), c, kind: fx ? 'text' : col.type };
+    editor = { el, key: model.keyAt(vr), c, kind: fx ? 'text' : col.type, orig };
     el.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (seek && e.key.length === 1 && e.key !== ' ' && !isMod(e) && !e.altKey) { e.preventDefault(); seek(e.key); return; }
-      if (e.key === 'Enter') { e.preventDefault(); closeEditor(true, e.shiftKey ? -1 : 1, 0); }
+      if (e.key === 'Enter' && e.altKey && el.tagName === 'TEXTAREA') { e.preventDefault(); el.setRangeText('\n', el.selectionStart, el.selectionEnd, 'end'); }
+      else if (e.key === 'Enter') { e.preventDefault(); closeEditor(true, e.shiftKey ? -1 : 1, 0); }
       else if (e.key === 'Tab') { e.preventDefault(); closeEditor(true, 0, e.shiftKey ? -1 : 1); }
       else if (e.key === 'Escape') { e.preventDefault(); closeEditor(false); setStatus(''); }
-      else if (kind() === 'text' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); closeEditor(true, e.key === 'ArrowUp' ? -1 : 1, 0); }
+      else if (kind() === 'text' && el.tagName !== 'TEXTAREA' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); closeEditor(true, e.key === 'ArrowUp' ? -1 : 1, 0); }
     });
     const kind = () => (!fx && (col.type === 'enum' || col.type === 'bool') ? col.type : 'text');
     el.addEventListener('blur', () => { setTimeout(() => { if (!editor || editor.el !== el || destroyed) return; const a = doc.activeElement; closeEditor(true, 0, 0, !a || a === el || a.contains(root)); }, 0); }); // odak başka kutuya geçtiyse orada kalır

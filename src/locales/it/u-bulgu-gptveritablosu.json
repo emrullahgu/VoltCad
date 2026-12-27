@@ -1,0 +1,11 @@
+{
+  "Tablo formülleri": "Formule della tabella",
+  "Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "Il valore Iz′ inserito manualmente apparteneva al cavo precedente ed è stato eliminato: {list}. Per conduttori in alluminio e cavi non presenti in tabella inserire il nuovo valore.",
+  "{key}: çizimdeki nesne \"{now}\", tabloda \"{v}\" yazıyor; satır alınmadı": "{key}: l’oggetto nel disegno è \"{now}\", la tabella riporta \"{v}\"; la riga non è stata importata",
+  "Formülün kayıtlı sonucu yok: dosyayı Excel'de açıp kaydedin. Değer alınmadı, çizimdeki değer korundu": "La formula non ha un risultato salvato: aprire il file in Excel e salvarlo. Il valore non è stato importato; resta quello del disegno",
+  "{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi": {
+    "one": "{n} corrispondenza in una cella di tabella bloccata o con formula, non sostituita",
+    "many": "{n} di corrispondenze in celle di tabella bloccate o con formula, non sostituite",
+    "other": "{n} corrispondenze in celle di tabella bloccate o con formula, non sostituite"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "Tablo formülleri": "표 수식",
+  "Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "직접 입력한 Iz′는 이전 케이블의 값이므로 삭제했습니다: {list}. 알루미늄 도체와 표에 없는 케이블은 새 값을 입력하십시오.",
+  "{key}: çizimdeki nesne \"{now}\", tabloda \"{v}\" yazıyor; satır alınmadı": "{key}: 도면의 객체는 \"{now}\"이지만 표에는 \"{v}\"(으)로 되어 있어 행을 가져오지 않았습니다",
+  "Formülün kayıtlı sonucu yok: dosyayı Excel'de açıp kaydedin. Değer alınmadı, çizimdeki değer korundu": "수식에 저장된 결과가 없습니다. Excel에서 파일을 열어 저장하십시오. 값을 가져오지 않았으며 도면의 값을 유지했습니다",
+  "{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi": {
+    "other": "일치 항목 {n}개는 잠긴 표 셀 또는 수식 셀에 있어 바꾸지 않았습니다"
+  }
+}

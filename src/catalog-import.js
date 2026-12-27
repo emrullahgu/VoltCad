@@ -446,6 +446,7 @@ export function readXlsx(bytes, o = {}) {
       else if (t === 'b') val = txt(v) === '1' ? 'TRUE' : txt(v) ? 'FALSE' : '';
       else if (t === 'e') val = o.errorText ? txt(v).trim() : '';
       else { const s = txt(v); val = s === '' ? '' : Number.isFinite(+s) ? +s : s; }
+      if (o.errorText && !v && kid(c, 'f')) val = XLSX_UNCACHED; // hesaplanmamış formül boş hücre değildir
       if (pctXf && typeof val === 'number' && pctXf.has(+(c.attrs.s || 0))) val = Math.round(val * 100 * 1e9) / 1e9;
       if (ci > cells.length && (st.pad += ci - cells.length) > XLSX_BUDGET.pad) throw tooBig();
       while (cells.length < ci) cells.push('');
@@ -456,6 +457,8 @@ export function readXlsx(bytes, o = {}) {
   const rows = [...byRow.keys()].sort((a, b) => a - b).map((k) => byRow.get(k)); // boş satırlar zaten süzülüyordu: konum dolgusu gereksiz
   return { sheets: sheets.map((s) => s.name), sheet: sheets[si]?.name || '', rows: rows.filter((r) => r.some((c) => c !== '' && c != null)) };
 }
+/** Sonucu dosyada saklanmamış formül hücresinin errorText ile okunan değeri */
+export const XLSX_UNCACHED = '#CALC?';
 /** styles.xml → yüzde sayı biçimli hücre stili (cellXfs) indeksleri: yerleşik 9/10 ya da tırnak/kaçış dışında % içeren biçim kodu */
 function percentStyles(xml) {
   const out = new Set();

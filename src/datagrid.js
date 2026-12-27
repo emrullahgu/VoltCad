@@ -11,7 +11,8 @@
 //   report                → salt okunur (rapor sorgusu sonucu)
 import { qpModel, TYPE_TR, entLength, entArea } from './qprops.js';
 import { wcmatch, layerNameOk } from './ops.js';
-import { KINDS as PANEL_KINDS, computeProject, computePanel, RCD_TYPES } from './panel.js';
+import { KINDS as PANEL_KINDS, computeProject, computePanel, cableName, RCD_TYPES } from './panel.js';
+import { applyCableText, forgetCable, setSection } from './cabletext.js';
 import { validateRecord, KINDS as CAT_KINDS, LAYER_LABEL } from './catalog.js';
 import { fieldValue } from './reports.js';
 import { sameValue } from './ui/grid.js';
@@ -74,8 +75,21 @@ export function entityTypes(doc) {
   return [...m].map(([type, count]) => ({ type, label: TYPE_TR[type] || type, count })).sort((a, b) => b.count - a.count || a.type.localeCompare(b.type));
 }
 
+/** Satırın nesnesi kilitli katmanda mı (canlı nesneye bakılır): sütunlar salt okunur olur, uygulama reddeder */
+const lockedIn = (doc) => (row) => !!doc?.isLocked?.(doc.items.get(row.id) || row);
+
 const qpOf = (row) => { if (!row._qp) { try { row._qp = qpModel([row.e]); } catch { row._qp = { fields: [] }; } } return row._qp; };
 const qpField = (row, key) => qpOf(row).fields.find((f) => f.key === key);
+
+/** Çemberin aynı yarıçaptan türeyen alanları: birine yazılınca öbürlerinin bekleyen değeri düşer (son yazılan geçerlidir) */
+const LINKED = ['r', 'd', 'c', 'a'];
+/** Bekleyen düzenlemeler uygulanmış nesnede alanın değeri (yazılmamış bağlı alanlar da güncel görünür) */
+function liveField(row, ed, key) {
+  const e = clone(row.e);
+  for (const [k, v] of ed) if (k.startsWith('qp:')) { try { const f = qpField(row, k.slice(3)); if (f?.set) f.set(e, v); } catch { /* geçersiz değer uygulanırken bildirilir */ } }
+  const f = qpModel([e]).fields.find((x) => x.key === key);
+  return f ? f.value : undefined;
+}
 
 /**
  * Nesne kaynağı. type: tür kalıbı ('LINE', 'TEXT,MTEXT', '*'); layer: katman kalıbı; uids: yalnız bu UID'ler (seçim).
@@ -90,11 +104,11 @@ export function entitySource(doc, { type = '*', layer = null, uids = null } = {}
     if (only && !only.has(e.uid)) continue;
     rows.push({ key: e.uid || `#${id}`, id, uid: e.uid || '', e });
   }
-  const noUid = (row) => !row.uid;
+  const locked = lockedIn(doc), noUid = (row) => !row.uid || locked(row);
   const columns = [
     { key: 'uid', label: 'UID', xh: 'UID', type: 'text', readOnly: true, width: 120 },
     { key: 'handle', label: t('Tutamaç'), xh: 'HANDLE', type: 'text', readOnly: true, width: 70, get: (r) => (r.e.handle != null ? String(r.e.handle) : '') },
-    { key: 'type', label: t('Tür'), xh: 'TYPE', type: 'text', readOnly: true, width: 100, get: (r) => TYPE_TR[r.e.type] || r.e.type },
+    { key: 'type', label: t('Tür'), xh: 'TYPE', type: 'text', readOnly: true, width: 100, get: (r) => TYPE_TR[r.e.type] || r.e.type, differs: (v, r) => v !== (TYPE_TR[r.e.type] || r.e.type) && Object.values(TYPE_TR).includes(v) }, // başka dilde yazılmış tür adı fark sayılmaz
     { key: 'layer', label: t('Katman'), xh: 'LAYER', type: 'text', width: 120, readOnly: noUid, get: (r) => r.e.layer ?? '0', validate: layerValid },
     { key: 'color', label: t('Renk'), xh: 'COLOR', type: 'int', width: 60, readOnly: noUid, get: (r) => (r.e.colorIndex >= 0 && r.e.colorIndex <= 256 ? r.e.colorIndex : 256), validate: colorValid, title: t('ACI renk numarası (256: KATMAN, 0: BLOK)') },
   ];
@@ -110,6 +124,7 @@ export function entitySource(doc, { type = '*', layer = null, uids = null } = {}
         type: f.kind === 'bool' ? 'bool' : num ? 'num' : 'text', digits: num ? 4 : null, nullable: f.kind === 'ro',
         readOnly: f.kind === 'ro' ? true : (r) => noUid(r) || !qpField(r, f.key)?.set,
         get: (r) => { const g = qpField(r, f.key); return g ? g.value : undefined; },
+        live: (r, ed) => liveField(r, ed, f.key), links: LINKED.includes(f.key) ? LINKED.map((k) => `qp:${k}`) : null, multiline: f.kind === 'mtext',
         validate: f.valid ? (v, r) => { const g = r ? qpField(r, f.key) : f; return g?.valid && !g.valid(v) ? t('geçersiz değer') : null; } : null,
         qpKey: f.key,
       });
@@ -120,7 +135,7 @@ export function entitySource(doc, { type = '*', layer = null, uids = null } = {}
   }
   return {
     kind: 'entities', key: `entities:${type || '*'}`, label: t('Nesneler — {type}', { type: single ? TYPE_TR[type] || type : t('tüm türler') }), columns, rows,
-    match: [['uid'], ['handle']], editable: true, params: { type, layer, uids: only ? [...only] : null },
+    match: [['uid'], ['handle']], editable: true, locked, params: { type, layer, uids: only ? [...only] : null },
   };
 }
 
@@ -149,9 +164,10 @@ export function attributeSource(doc, { block = '*', uids = null, tags = null } =
   const seen = new Set();
   const addTag = (T) => { if (T && !seen.has(T)) { seen.add(T); order.push(T); } };
   const defsDone = new Set();
+  const exact = itemsOf(doc).some(({ e }) => e.type === 'INSERT' && e.name === block); // listeden seçilen ad kalıp değildir: "PUMP#1" PUMP21'e uymaz
   for (const { id, e } of itemsOf(doc)) {
     if (e.type !== 'INSERT') continue;
-    if (block && block !== '*' && !wcmatch(e.name, block)) continue;
+    if (block && block !== '*' && (exact ? e.name !== block : !wcmatch(e.name, block))) continue;
     if (only && !only.has(e.uid)) continue;
     const am = attribMap(e);
     if (!am.size) continue;
@@ -163,10 +179,10 @@ export function attributeSource(doc, { block = '*', uids = null, tags = null } =
     rows.push({ key: e.uid || `#${id}`, id, uid: e.uid || '', e, attrs: am });
   }
   const tagList = Array.isArray(tags) && tags.length ? tags.map(upTag).filter((t) => seen.has(t)) : order;
-  const noUid = (row) => !row.uid;
+  const locked = lockedIn(doc), noUid = (row) => !row.uid || locked(row);
   const columns = [
     { key: 'handle', label: t('Tutamaç'), xh: 'HANDLE', type: 'text', readOnly: true, width: 70, get: (r) => (r.e.handle != null ? String(r.e.handle) : '') },
-    { key: 'block', label: t('Blok'), xh: 'BLOCKNAME', type: 'text', readOnly: true, width: 130, get: (r) => r.e.name || '' },
+    { key: 'block', label: t('Blok'), xh: 'BLOCKNAME', type: 'text', readOnly: true, width: 130, get: (r) => r.e.name || '', differs: (v, r) => v !== (r.e.name || '') },
     { key: 'uid', label: 'UID', xh: 'UID', type: 'text', readOnly: true, width: 120 },
     { key: 'layer', label: t('Katman'), xh: 'LAYER', type: 'text', width: 110, readOnly: noUid, get: (r) => r.e.layer ?? '0', validate: layerValid },
     ...tagList.map((T) => ({
@@ -178,7 +194,7 @@ export function attributeSource(doc, { block = '*', uids = null, tags = null } =
   ];
   return {
     kind: 'attributes', key: `attributes:${block || '*'}`, label: t('Blok öznitelikleri — {block}', { block: block && block !== '*' ? block : t('tüm bloklar') }), columns, rows,
-    match: [['uid'], ['handle']], editable: true, params: { block, uids: only ? [...only] : null }, tags: tagList,
+    match: [['uid'], ['handle']], editable: true, locked, params: { block, uids: only ? [...only] : null }, tags: tagList,
   };
 }
 
@@ -193,6 +209,7 @@ export function entityOps(source, changes) {
   for (const ch of changes || []) {
     const row = ch.row;
     if (!row?.uid) { errors.push({ key: ch.key, message: t('UID\'siz nesne düzenlenemez') }); continue; }
+    if (source.locked?.(row)) { errors.push({ key: ch.key, message: t('nesne kilitli katmanda: {layer}', { layer: row.e.layer ?? '0' }) }); continue; }
     const e = clone(row.e);
     let bad = null;
     // katman / renk önce, sonra tür alanları sütun sırasıyla (ör. çember: yarıçap, çap… sonuncusu geçerli)
@@ -255,8 +272,8 @@ export const CIRCUIT_FIELDS = [
  */
 export function circuitSource(project, { panels = null } = {}) {
   const list = project?.list || [];
-  let res = null;
-  try { res = computeProject(list, project?.source || null); } catch { res = new Map(list.map((pn) => { try { return [pn.name, computePanel(pn)]; } catch { return [pn.name, null]; } })); }
+  const calcAll = (panels_) => { try { return computeProject(panels_, project?.source || null); } catch { return new Map(panels_.map((pn) => { try { return [pn.name, computePanel(pn)]; } catch { return [pn.name, null]; } })); } };
+  const res = calcAll(list);
   const only = panels ? new Set(panels) : null;
   const rows = [];
   list.forEach((pn, pi) => {
@@ -272,12 +289,48 @@ export function circuitSource(project, { panels = null } = {}) {
     { key: 'calc:I', label: 'Ib', unit: 'A', xh: 'Ib [A]', type: 'num', digits: 2, readOnly: true, nullable: true, width: 60, get: (r) => r.calc?.I ?? null },
     { key: 'calc:InUsed', label: t('In (seçilen)'), unit: 'A', xh: 'In seçilen [A]', type: 'num', readOnly: true, nullable: true, width: 70, get: (r) => r.calc?.InUsed ?? null },
     { key: 'calc:pct', label: '%e', xh: '%e', type: 'num', digits: 2, readOnly: true, nullable: true, width: 55, get: (r) => r.calc?.pct ?? null },
-    { key: 'calc:okIz', label: 'Iz', xh: 'Iz denetimi', type: 'text', readOnly: true, width: 70, get: (r) => (!r.calc || (r.calc.okIz == null && r.calc.spare) ? '' : r.calc.okIz == null ? t('kontrol edilemedi') : r.calc.okIz ? t('uygun') : t('YETERSİZ')) },
+    { key: 'calc:okIz', label: 'Iz', xh: 'Iz denetimi', type: 'text', readOnly: true, width: 70, get: (r) => (r.calc?.okIz == null && r.calc?.spare ? '' : r.calc?.okIz == null ? t('kontrol edilemedi') : r.calc.okIz ? t('uygun') : t('YETERSİZ')) },
   ];
+  for (const c of columns) if (c.key.startsWith('calc:')) c.derived = true;
+  let sig = '[]';
+  /**
+   * Hesap sütunlarını bekleyen değişikliklere göre yeniler (proje değişmez): yeni yükün yanında eski akım ve "uygun" görünmez.
+   * changes null: sonuç bilinmiyor (birbirini değiştiren formüller), denetim yapılmadı sayılır. Dönüş: değişti mi
+   */
+  const recalc = (changes) => {
+    const s = changes && JSON.stringify(changes.map((c) => [c.key, Object.entries(c.fields).map(([k, v]) => [k, v.to])]));
+    if (s === sig) return false;
+    sig = s;
+    if (!changes) { for (const r of rows) r.calc = null; return true; }
+    const next = structuredClone(list);
+    for (const p of circuitPlan(project, changes).patches) putFields(next[p.pi].circuits[p.ci], p.set);
+    const out = calcAll(next), text = () => JSON.stringify(rows.map((r) => r.calc)), old = text();
+    for (const r of rows) { r.calc = out?.get?.(next[r.pi].name)?.rows?.[r.ci] || null; r.next = next[r.pi].circuits[r.ci]; }
+    return text() !== old;
+  };
   return {
+    recalc,
     kind: 'circuits', key: 'circuits', label: t('Pano devreleri'), columns, rows, match: [['panel', 'no']], editable: true,
     params: { panels: only ? [...only] : null },
   };
+}
+
+const putFields = (c, src) => { for (const [k, v] of Object.entries(src)) { if (v === undefined) delete c[k]; else c[k] = clone(v); } };
+
+/**
+ * Yazılan alanların pano penceresinde birlikte değişen alanları (panel-ui.js): kesit / kablo adı / malzeme / faz ayrışmaz, eski
+ * kablonun elle girilmiş Iz′ değeri yeni kabloyu "uygun" göstermez. Dönüş: devrenin son hali
+ */
+function settleCircuit(c, set) {
+  const a = { ...clone(c), ...set }, was3 = c.phase === '3F';
+  a.S = c.S; a.cable = c.cable;
+  if (c.mat === undefined) delete a.mat; else a.mat = c.mat;
+  if ('phase' in set && was3 !== (a.phase === '3F')) { if (+a.S > 0) a.cable = cableName(a); delete a.Iz; }
+  if ('cable' in set) { const old = a.cable; a.cable = set.cable; applyCableText(a, old); }
+  if ('S' in set && +set.S !== +a.S) { setSection(a, set.S); a.cable = cableName(a); applyCableText(a); }
+  if ('mat' in set) { if ((set.mat || 'Cu') !== (a.mat || 'Cu')) forgetCable(a); a.mat = set.mat; } // açıkça seçilen malzeme addan okunana üstün
+  if (set.rcd) { a.rcdIdn = +a.rcdIdn || 30; a.rcdType = a.rcdType || 'A'; }
+  return a;
 }
 
 /**
@@ -300,6 +353,11 @@ export function circuitPlan(project, changes) {
       prev[k] = Object.prototype.hasOwnProperty.call(c, k) ? clone(c[k]) : undefined;
     }
     if (!Object.keys(set).length) continue;
+    const end = settleCircuit(c, set);
+    for (const k of new Set([...Object.keys(c), ...Object.keys(end)])) if (!(k in set) || end[k] !== set[k]) {
+      if (JSON.stringify(end[k]) === JSON.stringify(c[k]) && !(k in set)) continue;
+      set[k] = end[k]; prev[k] = Object.prototype.hasOwnProperty.call(c, k) ? clone(c[k]) : undefined;
+    }
     if ('no' in set) { if (!nos.has(pi)) nos.set(pi, new Map()); nos.get(pi).set(ci, set.no); }
     patches.push({ pi, ci, panel: list[pi].name, set, prev });
   }
@@ -320,7 +378,7 @@ export function applyCircuitPatches(project, patches, side = 'after', net = null
     if (!c) continue;
     const src = side === 'after' ? p.set : p.prev;
     if ('no' in src) { const n = list[p.pi].name; if (!nos.has(n)) nos.set(n, new Map()); nos.get(n).set(String(c.no ?? ''), String(src.no ?? '')); }
-    for (const [k, v] of Object.entries(src)) { if (v === undefined) delete c[k]; else c[k] = clone(v); }
+    putFields(c, src);
   }
   for (const [n, m] of nos) { net = renumberCircuitData(project, n, m, net); renumberDocData(doc, project, n, m); }
   return net;

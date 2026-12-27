@@ -186,11 +186,11 @@ export function openMTextEditor(opts = {}) {
     colT.value = String(opts.columns ? opts.columns.type || 1 : 0); styleSel.value = opts.style || 'Standard'; apSel.value = String(opts.attachmentPoint || 1); lsT.value = opts.lineSpacingStyle === 2 ? '2' : '1';
     const caseSel = h('select', { title: t('Harf düzeni (seçim; seçim yoksa bütün metin)') }, opt([['', 'Aa'], ['upper', t('BÜYÜK HARF')], ['lower', t('küçük harf')], ['title', t('Başlık Biçimi')], ['sentence', t('Cümle biçimi')], ['toggle', t('Tersine çevir')]], ''));
     caseSel.addEventListener('change', () => { const [a, b] = lastSel, m = caseSel.value; caseSel.value = ''; if (!m) return; buf.setPlain(ta.value); buf.changeCase(a, b, m, numLocale()); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a, b); refresh(); });
-    const insert = (s) => { const [a, b] = lastSel; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); };
+    const insert = (s) => { const [a, b] = lastSel; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b), a + s.length); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); };
     const fldSel = opts.fields?.length ? h('select', { title: t('Alan ekle (kapanınca değeri hesaplanır)') }, opt([['', tc('veri', 'Alan')], ...opts.fields], '')) : null;
     fldSel?.addEventListener('change', () => { const s = fldSel.value; fldSel.value = ''; if (s) insert(s); });
     const sym = h('select', { title: t('Simge ekle') }, h('option', { value: '' }, t('Simge')), ...['Ø', '°', '±', '≈', '≤', '≥', '²', '³', 'Ω', 'µ', '∆', '√'].map((s) => h('option', { value: s }, s)));
-    sym.addEventListener('change', () => { const [a, b] = lastSel; const s = sym.value; sym.value = ''; if (!s) return; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); });
+    sym.addEventListener('change', () => { const [a, b] = lastSel; const s = sym.value; sym.value = ''; if (!s) return; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b), a + s.length); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); });
     const info = h('span', { class: 'muted', style: 'font-size:11px' });
     const msg = (s) => { info.textContent = s; };
     const sep = () => h('span', { class: 'sep' });
@@ -246,7 +246,7 @@ export function openMTextEditor(opts = {}) {
         h('button', { type: 'button', class: 'btn', onclick: () => finish(false) }, t('İptal')),
         h('button', { type: 'button', class: 'btn primary', onclick: () => finish(true) }, t('Tamam'))));
     const box = h('div', { class: 'vc-mte', role: 'dialog', 'aria-label': opts.title || t('Çok satırlı yazı düzenleyicisi') }, bar, ta, prev, foot);
-    ta.addEventListener('input', () => { buf.setPlain(ta.value); refresh(); });
+    ta.addEventListener('input', () => { const p = ta.selectionStart; buf.setPlain(ta.value, p); if (ta.value !== buf.plain()) { ta.value = buf.plain(); ta.setSelectionRange(p, p); } refresh(); }); // liste numaraları kaymış olabilir
     for (const ev of ['keyup', 'mouseup', 'select', 'focus']) ta.addEventListener(ev, syncBar);
     for (const ev of ['focusin', 'change']) box.addEventListener(ev, (e) => { if (e.target === document.activeElement) was = e.target.value; });
     box.addEventListener('keydown', (e) => {
@@ -259,7 +259,7 @@ export function openMTextEditor(opts = {}) {
       }
       if (e.key === 'Enter' && isMod(e)) { e.preventDefault(); e.stopPropagation(); finish(true); return; }
       if (e.target === ta && e.key === 'Tab' && !isMod(e) && !e.altKey && !e.shiftKey) { // sekme durağı (AutoCAD); odağı ilerletmek için Shift+Tab
-        e.preventDefault(); const [x, y] = sel(); ta.value = `${ta.value.slice(0, x)}\t${ta.value.slice(y)}`; ta.setSelectionRange(x + 1, x + 1); buf.setPlain(ta.value); refresh();
+        e.preventDefault(); const [x, y] = sel(); ta.value = `${ta.value.slice(0, x)}\t${ta.value.slice(y)}`; ta.setSelectionRange(x + 1, x + 1); buf.setPlain(ta.value, x + 1); refresh();
       } else if (e.target === ta && e.key === 'Enter' && !e.shiftKey && !isMod(e)) {
         const [x, y] = sel(); buf.setPlain(ta.value); const p = x === y ? buf.listEnter(x) : null;
         if (p != null) { e.preventDefault(); ta.value = buf.plain(); ta.setSelectionRange(p, p); refresh(); }

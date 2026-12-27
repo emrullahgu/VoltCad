@@ -1,0 +1,11 @@
+{
+  "Tablo formülleri": "Fórmulas de la tabla",
+  "Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "El valor Iz′ introducido manualmente correspondía al cable anterior y se ha eliminado: {list}. Para conductores de aluminio y cables que no estén en la tabla, introduzca el nuevo valor.",
+  "{key}: çizimdeki nesne \"{now}\", tabloda \"{v}\" yazıyor; satır alınmadı": "{key}: el objeto del dibujo es \"{now}\" y la tabla indica \"{v}\"; la fila no se ha importado",
+  "Formülün kayıtlı sonucu yok: dosyayı Excel'de açıp kaydedin. Değer alınmadı, çizimdeki değer korundu": "La fórmula no tiene un resultado guardado: abra el archivo en Excel y guárdelo. El valor no se ha importado; se conserva el del dibujo",
+  "{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi": {
+    "one": "{n} coincidencia en una celda de tabla bloqueada o con fórmula, no reemplazada",
+    "many": "{n} de coincidencias en celdas de tabla bloqueadas o con fórmula, no reemplazadas",
+    "other": "{n} coincidencias en celdas de tabla bloqueadas o con fórmula, no reemplazadas"
+  }
+}

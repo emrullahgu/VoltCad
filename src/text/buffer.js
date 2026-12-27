@@ -51,8 +51,8 @@ export class MTextBuffer {
     this.dirty = false;
   }
   plain() { return cellsPlain(this.cells); }
-  /** Textarea girişi: yeni düz metin */
-  setPlain(s) {
+  /** Textarea girişi: yeni düz metin; caret: girişten sonraki imleç (biliniyorsa) */
+  setPlain(s, caret = null) {
     const n = String(s ?? '').replace(/\r\n?/g, '\n');
     const old = this.plain();
     if (n === old) return false;
@@ -61,14 +61,15 @@ export class MTextBuffer {
       this.cells = spliceCells(this.cells, ins.pos, ins.pos, ins.text, { fmt: this.pending.f });
       this.pending = ins.text.endsWith('\n') ? { pos: ins.pos + ins.text.length, f: this.pending.f } : null;
     } else {
-      this.cells = applyPlainEdit(this.cells, n);
+      this.cells = applyPlainEdit(this.cells, n, caret);
       this.pending = null;
       // Enter: yeni satır, basılan yerdeki biçimle sürer
-      const d = plainDiff(old, n);
+      const d = plainDiff(old, n, caret);
       if (d.text === '\n' && d.endOld === d.start && d.start > 0 && old[d.start - 1] !== '\n') {
         const f = cleanFmt(formatAt(this.cells, d.start - 1));
         if (Object.keys(f).length) this.pending = { pos: d.start + 1, f };
       }
+      if (d.text.includes('\n') || old.slice(d.start, d.endOld).includes('\n')) this._renumber(old, d);
     }
     this.dirty = true;
     return true;
@@ -203,13 +204,37 @@ export class MTextBuffer {
     this.cells = cells; this.dirty = true;
     return shift;
   }
+  /**
+   * Listeye madde girince / çıkınca izleyen maddelerin numarası kaydırılır. d: old'dan şimdiki metne fark. Yalnız değişiklikten önce
+   * ardışık olan maddeler (3. → 4. → …); elle verilmiş başka bir numara korunur.
+   */
+  _renumber(old, d) {
+    const now = this.plain(), start = (s, p) => p === 0 || s[p - 1] === '\n';
+    let s = d.endNew;
+    if (!start(now, s) || !start(old, d.endOld)) { s = now.indexOf('\n', s) + 1; if (!s) return; }
+    const so = s - d.endNew + d.endOld, before = (x, p) => (p > 0 ? listMark(x.slice(x.lastIndexOf('\n', p - 2) + 1, p - 1)) : '');
+    let cur = listMark(now.slice(s)), want = before(now, s);
+    if (!cur || nextMark(before(old, so)) !== cur) return;
+    if (want) want = nextMark(want);
+    else for (let p = start(old, d.start) ? d.start : old.indexOf('\n', d.start) + 1; p > 0 || p === d.start; p = old.indexOf('\n', p) + 1) { if (p >= so) break; want = listMark(old.slice(p)); if (want) break; } // baştaki madde silindi: liste onun numarasıyla sürer
+    if (!want || want === cur) return;
+    const jobs = [];
+    for (let p = s; ;) {
+      jobs.push({ p, n: cur.length - 1, t: want.slice(0, -1) });
+      const q = now.indexOf('\n', p) + 1, m = q ? listMark(now.slice(q)) : '';
+      if (!m || m !== nextMark(cur)) break;
+      p = q; cur = m; want = nextMark(want);
+    }
+    for (const j of jobs.reverse()) this.cells = spliceCells(this.cells, j.p, j.p + j.n, j.t, { inherit: 'first' });
+  }
   /** Listede Enter: sıradaki madde eklenir; boş maddede liste biter. Yeni imleç konumu ya da null (liste değil) */
   listEnter(pos) {
     const q = this._paras(pos, pos).at(-1), body = cellsPlain(this.cells.slice(q.a, q.b)), m = listMark(body);
     if (!m || pos < q.s + m.length) return null;
-    if (body === m) { this.cells = [...this.cells.slice(0, q.a), ...this.cells.slice(q.b)]; const pp = setIndent(q.owner < 0 ? this.pp0 : this.cells[q.owner].pp, null); if (q.owner < 0) this.pp0 = pp; else this.cells[q.owner] = { ...this.cells[q.owner], pp }; this.dirty = true; return q.s; }
+    const old = this.plain();
+    if (body === m) { this.cells = [...this.cells.slice(0, q.a), ...this.cells.slice(q.b)]; const pp = setIndent(q.owner < 0 ? this.pp0 : this.cells[q.owner].pp, null); if (q.owner < 0) this.pp0 = pp; else this.cells[q.owner] = { ...this.cells[q.owner], pp }; this.dirty = true; this._renumber(old, { start: q.s, endOld: q.s + m.length, endNew: q.s }); return q.s; }
     const mk = nextMark(m);
-    this.cells = spliceCells(this.cells, pos, pos, `\n${mk}`); this.dirty = true;
+    this.cells = spliceCells(this.cells, pos, pos, `\n${mk}`); this.dirty = true; this._renumber(old, { start: pos, endOld: pos, endNew: pos + 1 + mk.length });
     return pos + 1 + mk.length;
   }
   paraAlignAt(pos) { return this._effAlign(this._paraOwner(pos)); }

@@ -1,0 +1,10 @@
+{
+  "Tablo formülleri": "Tabellenformeln",
+  "Elle girilen Iz′ önceki kabloya aitti, silindi: {list}. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "Der von Hand eingegebene Wert Iz′ gehörte zum vorherigen Kabel und wurde gelöscht: {list}. Bei Aluminiumleitern und nicht tabellierten Kabeln den neuen Wert eingeben.",
+  "{key}: çizimdeki nesne \"{now}\", tabloda \"{v}\" yazıyor; satır alınmadı": "{key}: Das Objekt in der Zeichnung ist \"{now}\", in der Tabelle steht \"{v}\"; die Zeile wurde nicht übernommen",
+  "Formülün kayıtlı sonucu yok: dosyayı Excel'de açıp kaydedin. Değer alınmadı, çizimdeki değer korundu": "Die Formel hat kein gespeichertes Ergebnis: Datei in Excel öffnen und speichern. Der Wert wurde nicht übernommen, der Wert in der Zeichnung bleibt erhalten",
+  "{n} eşleşme kilitli ya da formüllü tablo hücresinde, değiştirilmedi": {
+    "one": "{n} Treffer in einer gesperrten Tabellenzelle oder Formelzelle, nicht ersetzt",
+    "other": "{n} Treffer in gesperrten Tabellenzellen oder Formelzellen, nicht ersetzt"
+  }
+}
