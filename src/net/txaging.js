@@ -253,9 +253,11 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
   const X = (t) => L + (t / 1440) * W, Y = (v) => T + H - ((v - y0) / (y1 - y0)) * H, YK = (k) => T + H - (k / kMax) * H;
   const path = (f, ys = Y) => rows.map((r, i) => `${i ? 'L' : 'M'}${X(r.t).toFixed(1)},${ys(f(r)).toFixed(1)}`).join('');
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="sans-serif" font-size="10">`];
-  for (let v = y0; v <= y1; v += 10) parts.push(`<line x1="${L}" x2="${L + W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${grid}"/><text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" fill="${fg}">${v}</text>`);
+  // yanlış yazılan yük (K = 5000) ekseni milyonlarca dereceye çıkarır: çizgi sayısı sınırlı kalır
+  const dv = Math.max(10, Math.ceil((y1 - y0) / 250) * 10), dk = Math.max(0.5, Math.ceil(kMax / 6) * 0.5);
+  for (let v = y0; v <= y1; v += dv) parts.push(`<line x1="${L}" x2="${L + W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${grid}"/><text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" fill="${fg}">${v}</text>`);
   for (let hh = 0; hh <= 24; hh += 3) parts.push(`<text x="${X(hh * 60).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="${fg}">${String(hh).padStart(2, '0')}</text>`);
-  for (let k = 0; k <= kMax + 1e-9; k += 0.5) parts.push(ink(`<text x="${L + W + 4}" y="${(YK(k) + 3).toFixed(1)}" fill="#7a5">${k.toFixed(1).replace('.', decimalSep(getOutLang()))}</text>`));
+  for (let k = 0; k <= kMax + 1e-9; k += dk) parts.push(ink(`<text x="${L + W + 4}" y="${(YK(k) + 3).toFixed(1)}" fill="#7a5">${k.toFixed(1).replace('.', decimalSep(getOutLang()))}</text>`));
   if (lim) parts.push(ink(tOut('<line x1="{L}" x2="{v1}" y1="{v2}" y2="{v2}" stroke="#c33" stroke-dasharray="5 3"/><text x="{v3}" y="{v4}" fill="#c33">θh sınırı {lim} °C</text>', { L, v1: L + W, v2: Y(lim).toFixed(1), v3: L + 4, v4: (Y(lim) - 3).toFixed(1), lim })));
   parts.push(`<path d="${path((r) => r.K, YK)}" fill="none" stroke="#7a5" stroke-width="1"/>`);
   parts.push(`<path d="${path((r) => r.thetaA)}" fill="none" stroke="#888" stroke-width="1"/>`);

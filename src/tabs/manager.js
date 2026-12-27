@@ -11,7 +11,7 @@ import { recKey, newId } from './session.js';
 import { stringifyIdle } from '../bigjson.js';
 import { rememberStart, hasWork } from './emptydoc.js';
 import { projectKeys, projectFor, storeProject, projectSig, readProjects, NO_KEY } from './projects.js';
-import { projectSaved } from '../ext-api.js';
+import { projectSaved, registry as EXT } from '../ext-api.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Kurtarma kaydı: değişiklikten REC_SETTLE sonra, iki kayıt arasında en az REC_EVERY. Yazması uzun süren çizimde aralık sürenin
@@ -73,6 +73,7 @@ export function createTabs(o) {
     if (target === active) return;
     core.close3D(); cancelAll();
     const from = active;
+    EXT.sideState?.settle(ed.doc); // adımı olmayan değişiklik bu sekmenin yığınına yazılır
     checkProject();
     try { from.thumb = o.thumb?.() ?? null; } catch { from.thumb = null; }
     keepProject();

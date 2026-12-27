@@ -322,7 +322,7 @@ export function placeLayout(doc, L, k = toM()) {
   doc.commit(t('FV yerleşimi: {name}', { name: L.name }), [
     ...old.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })),
     ...ents.map((e) => ({ id: newId(), before: null, after: e })),
-  ], { undo: () => set(was), redo: () => set(now) });
+  ], { undo: () => set(was), redo: () => set(now), ownProject: true }); // çizilen engeller ve ayarlar kalır: "yeniden yerleştirin" uyarısı onlara bakar
   set(now);
   return { ok: true, res, removed: old.length, added: ents.length };
 }

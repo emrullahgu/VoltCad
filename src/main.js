@@ -60,7 +60,6 @@ import { outLangRow } from './ui/outlang-row.js';
 import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
 import { undoKey, redoKey } from './cmdundo.js';
-import { settleSide, projectSettle } from './sidestate.js';
 import { planTextHeight, noteHeight } from './schemsize.js';
 import { isLispLine, giveLispPoint } from './cmdline/lispline.js';
 import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
@@ -1418,7 +1417,7 @@ let panelProject = (() => {
 })();
 let panelData = panelProject.list[Math.min(panelProject.cur || 0, panelProject.list.length - 1)];
 function setPanelProject(p) { panelProject = p; panelProject.cur = Math.min(p.cur || 0, p.list.length - 1); panelData = p.list[panelProject.cur]; savePanel(); }
-const savePanel = () => { panelProject.cur = Math.max(0, panelProject.list.indexOf(panelData)); try { localStorage.setItem('voltcad.panels', JSON.stringify(panelProject)); } catch { /* yok say */ } EXT.fileTabs?.projectChanged?.(); EXT.rulesProject?.(); projectSettle(() => editor.doc); };
+const savePanel = () => { panelProject.cur = Math.max(0, panelProject.list.indexOf(panelData)); try { localStorage.setItem('voltcad.panels', JSON.stringify(panelProject)); } catch { /* yok say */ } EXT.fileTabs?.projectChanged?.(); EXT.rulesProject?.(); EXT.sideState?.project(() => editor.doc); };
 /** Pano ve alt ağacındaki adlar (üst pano seçiminde döngüyü önlemek için) */
 const panelDescendants = (name) => { const out = new Set([name]); let grow = true; while (grow) { grow = false; for (const p of panelProject.list) if (p.parent && out.has(p.parent) && !out.has(p.name)) { out.add(p.name); grow = true; } } return out; };
 const projectResult = (pn) => { try { return computeProject(panelProject.list, panelProject.source).get(pn.name) || computePanel(pn); } catch { return computePanel(pn); } };
@@ -1665,6 +1664,8 @@ function renderTab(name) {
   if (name === 'symbols') renderSymbols();
   if (name === 'calc') renderCalc();
 }
+/** Pano projesi geri alındı / yinelendi (src/sidestate.js): açık hesap sekmeleri eski veriyi göstermez ve ona yazmaz */
+EXT.projectRestored = () => setTimeout(() => { for (const x of ['calc', ...EXT.tabs.map((q) => 'x-' + q.key)]) if (x !== 'x-agent' && $('#tab-' + x)?.offsetParent) renderTab(x); }, 0);
 function showTab(name) {
   if (app.dock?.on) { app.dock.open(name); return; } // Ü5.1: src/ui/dock/manager.js; ≤ 900 px'te aşağıdaki sekme düzeni
   renderTab(name);
@@ -1956,7 +1957,7 @@ const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, ge
 Object.assign(lispHost, cmdEngine.feeds({ getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection })); // betikten başlatılan LISP'in girdisi sıradaki belirteçlerdir
 const runLispCmd = (name) => holdTabs(callLispCmd(name));
 /** Bir LISP komutu tek geri alma adımıdır (AutoCAD); rutin kendi UNDO Begin/End grubunu açtıysa o geçerlidir */
-async function oneUndo(label, fn) { const d = doc, own = !isGroupOpen(d); if (own) undoBegin(d, label); try { return await fn(); } finally { if (own) undoEnd(d); } }
+async function oneUndo(label, fn) { const d = doc, own = !isGroupOpen(d); if (own) undoBegin(d, label); try { return await fn(); } finally { if (own) { EXT.sideState?.settle(d); undoEnd(d); } } }
 async function callLispCmd(name) {
   if (!lisp.commandFn(name)) return false;
   lispPrint('\n' + t('Komut: {name}', { name: name.toUpperCase() }));

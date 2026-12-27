@@ -23,6 +23,9 @@ const SIZE = Symbol('undoBytes');
 const MARK = Symbol('undoMark');
 const groups = new WeakMap();    // doc → {stack, start, label}
 const baseMarks = new WeakMap(); // doc → undoStack (boş yığında konan işaret: "en başa kadar")
+const absorbed = new WeakMap(); // birleşen adım → içine alındığı adım
+/** Adımın yığındaki karşılığı: birleştirildiyse birleşik adım (src/sidestate.js) */
+export const liveOp = (op) => { while (absorbed.has(op)) op = absorbed.get(op); return op; };
 const evictedCount = new WeakMap(); // doc → bütçe nedeniyle atılan adım sayısı (toplam)
 
 // ---------------- Bellek kestirimi ----------------
@@ -232,7 +235,7 @@ export function combineOps(doc, ops, label = null) {
   const names = [];
   for (const o of list) if (o.label && !names.includes(o.label)) names.push(o.label);
   const lbl = label || `Grup: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` (+${names.length - 3})` : ''}`;
-  return carryErased(list, {
+  const op = carryErased(list, {
     label: lbl, changes: [], ops: list,
     hooks: {
       bytes,
@@ -241,6 +244,8 @@ export function combineOps(doc, ops, label = null) {
       redo: () => { for (const o of list) { o.hooks?.before?.('redo'); doc._applyChanges(o.changes, 'after'); o.hooks?.redo?.(); } },
     },
   });
+  for (const o of list) absorbed.set(o, op);
+  return op;
 }
 
 /**
@@ -293,6 +298,7 @@ export function mergeSince(doc, stack, top) {
   const names = [...new Set(ops.map((o) => o.label).filter(Boolean))];
   const label = names.length > 3 ? `${names.slice(0, 3).join(', ')} …` : names.join(', ');
   const op = ops.some((o) => o.hooks) ? combineOps(doc, ops, label) : carryErased(ops, { label, changes: ops.flatMap((o) => o.changes), hooks: null });
+  for (const o of ops) absorbed.set(o, op);
   if (ops.at(-1)[MARK]) op[MARK] = true;
   // toplam önbelleği yerinde güncellenir: çok parçalı komutlardan oluşan uzun betikte yığın her komutta baştan toplanmasın
   const c = totals.get(doc), n = st.length, valid = c && c.stack === st && c.len === n && c.top === st[n - 1];

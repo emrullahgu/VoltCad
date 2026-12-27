@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { CadDocument } from '../src/document.js';
 import { Editor } from '../src/editor.js';
-import { setHost, setSysvar } from '../src/ext-api.js';
+import { registry, setHost, setSysvar } from '../src/ext-api.js';
 import { buildClip, encodeClip, decodeClip, isClipText, planPaste, commitPaste, commitPasteBlock, plainToMText, pasteBlockName } from '../src/clipboard/clip.js';
 import '../src/ext/clipboard.js';
 
@@ -264,6 +264,8 @@ test('PASTECLIP / PASTEBLOCK → U → REDO: katman listesi yenilenir, geçerli 
   setHost({ app, editor: ed, renderer: app.renderer, doc, modelDoc: doc });
   ed.run('PASTECLIP'); await tick(); ed.input('5,5');
   assert.equal(n, 1); ed.currentLayer = 'Duvar';
+  ed.run('U'); assert.equal(ed.currentLayer, '0'); assert.ok(doc.layers.has('Duvar'), 'geçerli katman değişikliği kendi adımıdır, yapıştırma durur');
+  ed.currentLayer = 'Duvar'; registry.sideState.accept(doc); n = 1; // adımsız değişen geçerli katman (sekme değişimi, ortak çalışma)
   ed.run('U'); assert.ok(!doc.layers.has('Duvar')); assert.equal(ed.currentLayer, '0'); assert.equal(n, 2);
   ed.run('REDO'); assert.equal(doc.layers.get('Duvar').color, '#ff0000'); assert.equal(n, 3);
   ed.run('U'); ed.run('PASTEBLOCK'); await tick(); ed.input('5,5');

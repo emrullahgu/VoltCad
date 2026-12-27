@@ -396,7 +396,7 @@ export class CommandEngine {
   async oneStep(fn) {
     const D = this.doc, st = D?.undoStack, top = st?.at(-1);
     if (st) holdSteps(D);
-    try { return await fn(); } finally { if (st && this.doc === D && !isGroupOpen(D)) mergeSince(D, st, top); if (st) releaseSteps(D); }
+    try { return await fn(); } finally { if (st && this.doc === D && !isGroupOpen(D)) { EXT.sideState?.settle(D); mergeSince(D, st, top); } if (st) releaseSteps(D); }
   }
   /** Komutu düzenleyicide sürer (d2x/actrec geri dönüşü); düzenleyicisiz motorda false */
   async drive(raw) {

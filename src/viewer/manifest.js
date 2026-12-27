@@ -40,7 +40,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // çizim / düzenleme araçları
   'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'linetypes.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'propcmds.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
-  'solid3dcmds.js', // 3B katı ve 3DPOLY çizim komutları
+  'solid3dcmds.js', 'solid3dmore.js', 'solidface.js', // 3B katı ve 3DPOLY çizim, katı düzenleme komutları
   // komut satırı sürümleri (-ATTDEF, -HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
   'attdefcli.js', 'hatchcli.js', 'klasikcli.js', 'mtextcli.js',
   // Tasarım Merkezi (başka çizimden içerik alma) ve araç paletinden tarama (Ü5.3)
@@ -173,6 +173,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
   // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
   'sysvars',
+  'sideState', // nesne dışı değişikliklerin geri alınması (undo.js): görüntüleyicide değişiklik yok
   'layoutRename', // yayın listesindeki pafta adı (publish.js)
   // komut tablosu alanları (içerikleri ayrıca 'deny' diye denetlenir)
   'commands', 'actions', 'tools', 'needsSel', 'menu', 'toolOptions', 'inits',

@@ -1,14 +1,16 @@
 // Nesne dışı çizim durumu komutla birlikte geri alınır (AutoCAD U): komutun açtığı katman ve blok tanımı, yazı stili, çizgi tipi, çizimle
 // saklanan sistem değişkenleri (FILLETRAD, CLAYER, PDMODE…), çizimin VoltCAD ayarları (ağ modeli, katman filtreleri, şema ayarları…) ve pano projesi.
-// Komut kendi geri alma kancasını yazmışsa ikinci uygulama aynı değeri yazar. İzlenen durum son bakıştan beri değiştiyse fark, arada açılan
+// Komutun kendi geri alma kancası önce çalışır, burada yalnız ondan sonra hâlâ farklı olan yazılır. İzlenen durum son bakıştan beri değiştiyse fark, arada açılan
 // adıma eklenir; adım açılmadıysa kendi adımı olur: Ctrl+Z eski bir adımı sessizce geri almaz.
-import { registry as EXT, getHost } from './ext-api.js';
+// Yükleyen: src/ext/undo.js (görüntüleyici paketinde yoktur).
+import { registry as EXT, getHost, extContent, onActiveDoc, registerInit } from './ext-api.js';
 import { SYSVARS } from './sysvars.js';
 import { DXF_LACKS } from './docdata.js';
 import { allEntities } from './lossreport.js';
+import { rebuildRefs } from './xref.js';
 import { projectSig } from './tabs/projects.js';
-import { estimateBytes } from './undomem.js';
-import { t, tn } from './i18n.js';
+import { estimateBytes, liveOp } from './undomem.js';
+import { t, tn, N_ } from './i18n.js';
 
 /** İzlenmeyen çizim verisi: hesap sonuçları ve içe aktarılan modeller (büyük; çizimi değiştirmez, yeniden üretilir), kendi oturumu olanlar */
 export const UNTRACKED_DATA = new Set(['lightcalc', 'radiosity', 'ifc', 'compare', 'cloud', 'i18n', 'actrec']);
@@ -17,25 +19,38 @@ export const UNTRACKED_VARS = new Set(['ORTHOMODE', 'GRIDMODE', 'GRIDUNIT', 'SNA
 const TABLES = ['layers', 'textStyles', 'ltypes'];
 
 const base = new WeakMap(); // model belgesi → son bakıştaki durum
-const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const sortKeys = (_, v) => (isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v);
+const text = (v) => JSON.stringify(v, sortKeys);
+const same = (a, b) => a === b || text(a) === text(b); // silinip yeniden yazılan alan sona geçer: sıra fark sayılmaz
 const modelOf = (doc) => doc?._model || doc;
 const ctxOf = (model) => { const H = getHost(), on = H?.modelDoc === model; return { doc: model, ...(on ? { editor: H.editor, app: H.app } : {}) }; };
 // uid kaydederken damgalanır; boş alan yazılmamış alanla aynıdır
 const plain = (r) => { const o = {}; for (const k of Object.keys(r)) if (k !== 'uid' && r[k] != null && r[k] !== '' && r[k] !== false && !(k === 'transparency' && !r[k])) o[k] = r[k]; return o; };
-const hooksOf = () => (EXT.nativeHooks || []).filter((k) => k.key in DXF_LACKS && !UNTRACKED_DATA.has(k.key));
+/** DXF'te de taşınan, ama değiştiren komutların adım açmadığı veriler */
+const MORE_DATA = { limits: N_('Çizim sınırları'), pagesetups: N_('Sayfa ayarı'), annoscale: N_('Ek açıklama ölçeği') };
+const hooksOf = () => (EXT.nativeHooks || []).filter((k) => (k.key in DXF_LACKS && !UNTRACKED_DATA.has(k.key)) || k.key in MORE_DATA);
+const saved = (k, model) => { try { return JSON.stringify(k.save(model)); } catch { return null; } }; // null: kaydedilemeyen veri izlenmez
+// TEXTSIZE yazılmamışsa yakınlaştırmaya göre değişir: yalnız yazılan değer izlenir
+const varOf = (name, ctx) => (name === 'TEXTSIZE' ? ctx.app?.textHeight || 0 : SYSVARS.get(name, ctx));
+function setVar(name, v, ctx) {
+  if (same(varOf(name, ctx), v)) return;
+  if (name === 'TEXTSIZE') { if (ctx.app) ctx.app.textHeight = v; } else try { SYSVARS.set(name, v, { ctx, source: 'undo' }); } catch { /* değer artık geçerli değil */ }
+}
+/** Projenin kopyası; kendiliğinden oluşan hesap ayarları (ext-api extData) olmadan */
+const projCopy = (p) => structuredClone({ ...p, ext: Object.fromEntries(Object.entries(p.ext || {}).map(([k, v]) => [k, extContent(v)]).filter(([, v]) => v !== undefined)) });
 
 function read(model) {
   const s = { stack: model.undoStack, tops: new Map(), blocks: new Map(model.blocks), vars: {}, data: {} };
   for (const T of TABLES) s[T] = new Map([...model[T]].map(([k, r]) => [k, { ref: r, v: structuredClone(plain(r)) }]));
   const ctx = ctxOf(model);
-  for (const e of Object.values(SYSVARS.entries)) if (e.scope === 'drawing' && !e.readOnly && !UNTRACKED_VARS.has(e.name)) s.vars[e.name] = SYSVARS.get(e.name, ctx);
-  for (const k of hooksOf()) { try { s.data[k.key] = JSON.stringify(k.save(model)); } catch { /* kaydedilemeyen veri izlenmez */ } }
+  for (const e of Object.values(SYSVARS.entries)) if (e.scope === 'drawing' && !e.readOnly && !UNTRACKED_VARS.has(e.name)) s.vars[e.name] = varOf(e.name, ctx);
+  for (const k of hooksOf()) s.data[k.key] = saved(k, model);
   const p = getHost()?.modelDoc === model ? getHost().project?.() : null;
-  if (p) Object.assign(s, { proj: p, sig: projectSig(p), copy: structuredClone(p) });
+  if (p) Object.assign(s, { proj: p, sig: projectSig(p), copy: projCopy(p) });
   return s;
 }
 
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /** Projenin değişen alanları: [{path, a, b}]. Sırası ve sayısı değişmeyen kayıt listeleri alan alan, ötekiler bütün olarak karşılaştırılır */
 function projectDiff(a, b, path = [], out = []) {
   if (same(a, b)) return out;
@@ -47,9 +62,11 @@ function projectDiff(a, b, path = [], out = []) {
 function putProject(p, diff, side) {
   const other = side === 'a' ? 'b' : 'a', cur = p.list?.[p.cur];
   let left = 0;
+  p.ext ||= {};
   for (const d of diff) {
-    const key = d.path.at(-1), o = d.path.slice(0, -1).reduce((x, k) => x?.[k], p), v = d[side], now = o?.[key];
-    if (!o || (!same(now, d[other]) && !same(now, v))) { left++; continue; }
+    const key = d.path.at(-1), o = d.path.slice(0, -1).reduce((x, k) => x?.[k], p), v = d[side], raw = o?.[key], now = d.path.length === 2 && d.path[0] === 'ext' ? extContent(raw) : raw;
+    if (o && same(now, v)) continue;
+    if (!o || !same(now, d[other])) { left++; continue; }
     if (Array.isArray(now) && Array.isArray(v)) { // dizi ve değişmeyen satırlar aynı nesne kalır
       const old = [...now];
       now.splice(0, now.length, ...v.map((x) => { const i = old.findIndex((y) => same(x, y)); return i < 0 ? structuredClone(x) : old.splice(i, 1)[0]; }));
@@ -65,7 +82,7 @@ function changesOf(a, b) {
   for (const T of TABLES) for (const k of new Set([...a[T].keys(), ...b[T].keys()])) if (!same(a[T].get(k)?.v, b[T].get(k)?.v)) out.push({ kind: T, key: k, a: a[T].get(k), b: b[T].get(k) });
   for (const k of new Set([...a.blocks.keys(), ...b.blocks.keys()])) if (a.blocks.get(k) !== b.blocks.get(k)) out.push({ kind: 'blocks', key: k, a: a.blocks.get(k), b: b.blocks.get(k) });
   for (const k of Object.keys(b.vars)) if (k in a.vars && !same(a.vars[k], b.vars[k])) out.push({ kind: 'vars', key: k, a: a.vars[k], b: b.vars[k] });
-  for (const k of Object.keys(b.data)) if (a.data[k] !== b.data[k]) out.push({ kind: 'data', key: k, a: a.data[k], b: b.data[k] });
+  for (const k of Object.keys(b.data)) if (a.data[k] !== b.data[k] && a.data[k] !== null && b.data[k] !== null) out.push({ kind: 'data', key: k, a: a.data[k], b: b.data[k] });
   // başka proje nesnesi: sekme değişti ya da dosya açıldı. İmza aynıysa yalnız pencerelerin açılış değerleri eklenmiştir
   if (b.proj && a.proj === b.proj && a.sig !== b.sig) out.push({ kind: 'project', key: '', diff: projectDiff(a.copy, b.copy) });
   return out;
@@ -82,74 +99,103 @@ function namesInUse(model) {
   return n;
 }
 
-/** phase 'put': nesnelerden önce (blok tanımı eklemeden önce yerinde olmalı); 'drop': nesnelerden sonra (kullanılmayan tanım silinir) */
-function apply(model, list, side, phase) {
-  if (phase === 'drop') {
-    let used = null;
-    for (const c of list) if (c.kind in model && !c[side] && !(used ||= namesInUse(model))[c.kind].has(c.key)) model[c.kind].delete(c.key);
-  } else for (const c of list) {
+/** Eklemeler nesnelerden ve komutun kendi kancasından önce: nesne eklenirken katmanı ve bloğu yerinde olmalı */
+function addDefs(model, list, side) {
+  for (const c of list) if (c.kind in model && c[side] && !model[c.kind].has(c.key)) model[c.kind].set(c.key, c.kind === 'blocks' ? c[side] : c[side].ref);
+}
+/** Kalanlar sonra: hâlâ farklı olan yazılır, kullanılmayan tanım silinir */
+function apply(model, list, side) {
+  const ctx = ctxOf(model), redef = new Set();
+  for (const c of list) {
     const v = c[side];
     if (c.kind === 'project') {
-      const H = getHost(), p = H?.modelDoc === model ? H.project?.() : null, left = p ? putProject(p, c.diff, side) : 0;
-      if (p) { if (H.setProject) H.setProject(p); else H.saveProject?.(); EXT.projectRestored?.(); }
+      const H = getHost(), p = H?.modelDoc === model ? H.project?.() : null, was = p && projectSig(p), left = p ? putProject(p, c.diff, side) : 0;
+      if (p && projectSig(p) !== was) { if (H.setProject) H.setProject(p); else H.saveProject?.(); EXT.projectRestored?.(); }
       if (left) H.app?.message?.(tn('{n} proje alanı sonradan değiştirildiği için olduğu gibi bırakıldı.', left), true);
-    } else if (c.kind === 'data') EXT.nativeHooks.find((k) => k.key === c.key)?.load(model, v === undefined ? undefined : JSON.parse(v));
-    else if (c.kind === 'blocks') { if (v) model.blocks.set(c.key, v); }
-    else if (c.kind in model && v) {
-      const r = model[c.kind].get(c.key) || v.ref; // tanım nesnesi korunur: açık paneller ona bağlıdır
+    } else if (c.kind === 'data') {
+      const k = EXT.nativeHooks.find((x) => x.key === c.key);
+      if (k && saved(k, model) !== v) k.load(model, v === undefined ? undefined : JSON.parse(v));
+    } else if (c.kind === 'blocks') { if (v && model.blocks.get(c.key) !== v) { model.blocks.set(c.key, v); redef.add(c.key); } } else if (c.kind in model && v) {
+      const r = model[c.kind].get(c.key); // tanım nesnesi korunur: açık paneller ona bağlıdır
       if (!same(plain(r), v.v)) { for (const k of Object.keys(r)) if (k !== 'uid') delete r[k]; Object.assign(r, structuredClone(v.v)); }
-      model[c.kind].set(c.key, r);
     }
   }
-  // değişkenler son: geçerli katman, silinecek katmandan önce ve yeniden eklenen katmandan sonra seçilir
-  if (phase === 'put') for (const c of list) if (c.kind === 'vars') { try { SYSVARS.set(c.key, c[side], { ctx: ctxOf(model), source: 'undo' }); } catch { /* değer artık geçerli değil */ } }
-  if (list.some((c) => c.kind === 'layers' || c.key === 'CLAYER')) getHost()?.renderLayers?.();
+  if (redef.size) rebuildRefs(model, redef);
+  for (const c of list) if (c.kind === 'vars') setVar(c.key, c[side], ctx); // silmeden önce: geçerli katman silinemez
+  let drop = list.filter((c) => c.kind in model && !c[side] && model[c.kind].has(c.key));
+  for (let n = -1; drop.length && drop.length !== n;) { // silinen bloğun içindekiler de katman ve blok kullanır: azalmayana dek
+    n = drop.length;
+    const used = namesInUse(model);
+    drop = drop.filter((c) => { if (used[c.kind].has(c.kind === 'layers' || c.kind === 'blocks' ? c.key : c.key.toUpperCase())) return true; model[c.kind].delete(c.key); return false; });
+  }
+  if (list.some((c) => c.kind === 'layers' || c.key === 'CLAYER' || c.key === 'layerstates')) getHost()?.renderLayers?.();
 }
 
 const labelOf = (list) => {
   const c = list[0];
-  return c.kind === 'project' ? t('pano cetvelleri, devreler ve pano hesap ayarları') : c.kind === 'vars' ? c.key : c.kind === 'data' ? t(DXF_LACKS[c.key].label) : c.kind === 'layers' ? t('Katman') : c.kind === 'blocks' ? t('Blok') : c.kind === 'textStyles' ? t('Yazı stili') : t('Çizgi tipi');
+  return c.kind === 'project' ? t('pano cetvelleri, devreler ve pano hesap ayarları') : c.kind === 'vars' ? c.key : c.kind === 'data' ? t(MORE_DATA[c.key] || DXF_LACKS[c.key].label) : c.kind === 'layers' ? t('Katman') : c.kind === 'blocks' ? t('Blok') : c.kind === 'textStyles' ? t('Yazı stili') : t('Çizgi tipi');
 };
 
-const sideHooks = (model, list, h) => ({
-  ...h,
-  bytes: (h?.bytes || 0) + estimateBytes(list.filter((c) => c.kind !== 'blocks')),
-  before: (dir) => { apply(model, list, dir === 'undo' ? 'a' : 'b', 'put'); h?.before?.(dir); }, // document.js: nesneler uygulanmadan önce
-  undo: () => { h?.undo?.(); apply(model, list, 'a', 'drop'); },
-  redo: () => { h?.redo?.(); apply(model, list, 'b', 'drop'); },
-});
+/**
+ * Farkı son bakıştan beri açılan adımlara (steps, eskiden yeniye) bağlar. Geri alırken eksik tanım en önce eklenir, geri kalanı en eski
+ * adımda yazılır (yeni katmandaki bütün nesneler o zaman gitmiştir); yinelerken bunun tersi.
+ */
+function attach(model, list, steps) {
+  const first = steps[0], last = steps.at(-1), a = first.hooks, bytes = estimateBytes(list.filter((c) => c.kind !== 'blocks'));
+  first.hooks = {
+    ...a, bytes: (a?.bytes || 0) + bytes,
+    before: (dir) => { if (dir === 'redo') addDefs(model, list, 'b'); a?.before?.(dir); }, // document.js: nesneler uygulanmadan önce
+    undo: () => { a?.undo?.(); apply(model, list, 'a'); },
+    redo: () => a?.redo?.(),
+  };
+  const b = last.hooks;
+  last.hooks = {
+    ...b,
+    before: (dir) => { if (dir === 'undo') addDefs(model, list, 'a'); b?.before?.(dir); },
+    undo: () => b?.undo?.(),
+    redo: () => { b?.redo?.(); apply(model, list, 'b'); },
+  };
+}
+
+/** top'tan sonra açılan adımlar; top bellek bütçesiyle atıldıysa yalnız sonuncusu */
+const newSteps = (st, top) => (top && !st.includes(top) ? st.slice(-1) : st.slice(st.lastIndexOf(top) + 1));
 
 /** Son bakıştan beri değişen durumu geri alma adımına bağlar. doc: etkin belge (model ya da pafta) */
 export function settleSide(doc) {
   const model = modelOf(doc);
   if (!Array.isArray(model?.undoStack) || !model.layers) return;
-  const was = base.get(model), now = read(model), top = doc.undoStack.at(-1);
+  const was = base.get(model), now = read(model);
   if (was?.stack === model.undoStack) {
-    const list = changesOf(was, now);
+    let list = changesOf(was, now);
     if (list.length && !EXT.reviewActive?.()) {
-      if (top && was.tops.has(doc) && was.tops.get(doc) !== top) {
-        top.hooks = sideHooks(model, list, top.hooks);
-      } else {
-        const dirty = model.dirty;
-        doc.commit(labelOf(list), [], sideHooks(model, list));
+      // işi yapan adım başka alanın yığınında olabilir (yeni pafta: adım modelde, etkin belge artık pafta)
+      const steps = [doc, ...was.tops.keys()].filter((d) => was.tops.has(d)).map((d) => newSteps(d.undoStack, liveOp(was.tops.get(d)))).find((x) => x.length);
+      if (steps?.some((s) => s.hooks?.ownProject)) list = list.filter((c) => c.kind !== 'project'); // projeyi kendisi geri alır
+      if (steps) attach(model, list, steps);
+      else {
+        const dirty = model.dirty, op = { hooks: null };
+        attach(model, list, [op]);
+        doc.commit(labelOf(list), [], op.hooks);
         if (list.every((c) => c.kind === 'project')) model.dirty = dirty; // projenin kaydı ayrı izlenir (src/tabs/manager.js projectChanged)
         else model.dirty = true;
       }
     }
     now.tops = was.tops;
   }
-  now.tops.set(doc, doc.undoStack.at(-1));
-  base.set(model, now);
+  look(model, now, doc);
 }
+const look = (model, now, doc) => { for (const d of [doc, ...now.tops.keys()]) now.tops.set(d, d.undoStack.at(-1)); base.set(model, now); };
 /** Durumu adım açmadan kabul eder (geri al / yinele ve başka eşten gelen değişiklik sonrası) */
-export function acceptSide(doc) {
+function acceptSide(doc) {
   const model = modelOf(doc), was = base.get(model);
   if (was?.stack !== model?.undoStack) return;
   const now = read(model);
-  now.tops = was.tops; now.tops.set(doc, doc.undoStack.at(-1));
-  base.set(model, now);
+  now.tops = was.tops;
+  look(model, now, doc);
 }
 let timer = null;
 /** Proje kaydedildi: değişiklik, onu yapan işin adımına ya da kendi adımına bağlanır. İş sürerken (kaydet, sonra commit) beklenir */
-export function projectSettle(getDoc) { clearTimeout(timer); timer = setTimeout(() => settleSide(getDoc()), 0); }
-EXT.sideState = { settle: settleSide, accept: acceptSide };
+function projectSettle(getDoc) { clearTimeout(timer); timer = setTimeout(() => settleSide(getDoc()), 0); }
+EXT.sideState = { settle: settleSide, accept: acceptSide, project: projectSettle };
+/** Çizim açıldı ya da sekme değişti: durum yeniden okunur, oturum değişkenlerinin sekmeler arasındaki farkı adım olmaz */
+registerInit((H) => onActiveDoc((kind, _, doc) => { if (kind === 'load' && doc?.layers) look(doc, read(doc), doc); }, H));
