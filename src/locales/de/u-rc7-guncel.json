@@ -2,7 +2,7 @@
  "SEMAGUNCELLE ile yerinde yenileyin": "Mit SEMAGUNCELLE an Ort und Stelle erneuern",
  "Çizimi silin ya da panoyu yeniden ekleyin": "Darstellung löschen oder den Verteiler wieder anlegen",
  "{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)": "{what}: Aktualität nicht prüfbar (mit einer älteren Version platziert oder Titel gelöscht)",
- "Çizimi silip PANO penceresinden yeniden yerleştirin": "Darstellung löschen und im PANO-Fenster neu platzieren",
+ "Çizimi silip PANO penceresinden yeniden yerleştirin": "Darstellung löschen und im PANEL-Fenster neu platzieren",
  "Yerleştirilmiş çizimin parçası": "Teil einer platzierten Darstellung",
  " Geri yüklenmeyen bölümler: {scope}.": " Nicht wiederhergestellt: {scope}.",
  " Çizimle birlikte sürümdeki hâline dönecek bölümler: {parts}. Bunlarda sürümden sonra yaptığınız değişiklikler kaldırılır.": " Zusammen mit der Zeichnung kehren in den Stand der Version zurück: {parts}. Ihre dort nach der Version vorgenommenen Änderungen werden entfernt.",

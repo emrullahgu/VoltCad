@@ -138,7 +138,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 | Kod | Şiddet | Koşul |
 |---|---|---|
 | `YANGIN.KABLO` | hata | Güvenlik servisi devresinde / beslemesinde tanınan yangın dayanım sınıfı yok |
-| `YANGIN.SINIF` | hata | Sınıfın süresi proje kuralındaki en az süreden kısa |
+| `YANGIN.SINIF` | hata | Sınıfın süresi proje kuralındaki en az süreden kısa; sınıf süre belirtmiyorsa (ör. IEC 60331, EN 50200) "kontrol edilemedi" |
 | `YANGIN.SISTEM` | uyarı | Kural sistem (E) sınıfı istiyor, yalnız kablo sınıfı var |
 | `YANGIN.DU` | uyarı | Yangın bölgesinde sıcak iletkenle ΔU > girilen sınır |
 | `BARA.KUVVET` | hata | σtot > q·Rp0,2 ya da σs > Rp0,2 |

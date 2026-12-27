@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label}: {catLabel} — {what}のクラス「{text}」には時間の記載がありません。要求 {min} min を確認できませんでした",
+  "sınıf tanımlı": "クラス指定あり",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "曲線が未入力です: 選択性は IEC 60269 の gG 限界値で評価し、曲線は描画しません",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "曲線が未入力の gG ヒューズは IEC 60269 の限界値で評価します。",
+  "girilmedi — otomatik kesme kontrol edilemedi": "未入力 — 自動遮断を確認できませんでした",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "配線長が未入力のため電圧降下と自動遮断を確認できなかった回路: {list}。",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "Ze が未入力のため自動遮断を確認できなかった分電盤: {list}。",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev}: 曲線が未入力です。メーカーの I; t 点または gG ヒューズの In を入力してください",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": " (幹線長が未入力: Ik3 は上限値です)",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "自動遮断の限界に近い回路 (0.9·U0 < Zs·Ia ≤ U0): {list}。cmin = 0.9 で計算した最小短絡電流 (BOYUTLANDIR) はこれらの回路で不足します。断面積、特性曲線または RCD を見直してください。"
+}

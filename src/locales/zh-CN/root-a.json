@@ -1176,7 +1176,6 @@
   "{up} ile {sel}": "与 {up}：{sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "由 IEC 60909 相-PE 回路推导",
   "üst panodan türetildi": "由上级配电箱推导",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "未输入 — 未进行自动切断检查",
   "girilmedi": "未输入",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}，{cable}，L = {L} m，%e = {pct}，配电箱进线处 Σ%e = {cum}",
   "{panel} panosundan": "来自配电箱 {panel}",
@@ -1218,7 +1217,6 @@
     "one": "发现 {n} 处不合规：",
     "other": "发现 {n} 处不合规："
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "因未输入 Ze 而未进行自动切断检查的配电箱：{list}。",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "选择性按 IEC 60898-1 / 60947-2 标准脱扣点进行评估（电流选择性：Is = 上级电器的最低瞬时脱扣电流）。部分选择性时，对于高于 Is 的电流须以制造商选择性表为准。",
   "IIC (hidrojen / asetilen tipi)": "IIC（如氢气 / 乙炔类）",
   "IIIB iletken olmayan toz": "IIIB 非导电性粉尘",

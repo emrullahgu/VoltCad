@@ -162,13 +162,14 @@ export function selectivity(up, down, Ik = null, opts = null) {
 }
 
 // tr: çeviri işlevi (t = arayüz, tOut = belge çıktı dili); anahtarlar N_ ile işaretli (çıkarıcı toplar)
+const amp = (v, tr) => (tr === tOut ? fmtNumOut : fmtNum)(Math.round(v), 0, { group: true });
 const levelTextIn = (s, tr) => (s.tcc && !s.ikLow ? (tr === t || typeof s.textFor !== 'function' ? s.text : s.textFor(tr)) : {
-  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }) + confirmText(s.confirm, tr),
-  kısmi: (s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) })
-    : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })
-    : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })) + confirmText(s.confirm, tr),
-  'kısmi?': s.reason === 'Ik' ? tr(N_('değerlendirilemedi: {note}'), { note: tr(N_('Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin'), { I: `${Math.round(s.Ik)} A`, pick: `${Math.round(s.downPick)} A` }) }) : tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }) + confirmText(s.confirm, tr),
-  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) }) : instantText(s.downMagHi, s.upMagLo, tr),
+  tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: amp(s.Is, tr) }) + confirmText(s.confirm, tr),
+  kısmi: (s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${amp(s.Is, tr)} A`, src: tr(N_('zaman–akım bantları')) })
+    : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: amp(s.Is, tr), ik: amp(s.Ik, tr) })
+    : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: amp(s.Is, tr), ik: amp(s.Ik, tr) })) + confirmText(s.confirm, tr),
+  'kısmi?': s.reason === 'Ik' ? tr(N_('değerlendirilemedi: {note}'), { note: tr(N_('Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin'), { I: `${amp(s.Ik, tr)} A`, pick: `${amp(s.downPick, tr)} A` }) }) : tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: amp(s.Is, tr) }) + confirmText(s.confirm, tr),
+  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${amp(s.Is, tr)} A`, src: tr(N_('zaman–akım bantları')) }) : instantText(s.downMagHi, s.upMagLo, tr),
 }[s.level]);
 /** Kendi kaydı (katalog / TCC eğrisi) kullanılan cihazların adı: cetvelde görünen addan farklı olabilir */
 const devsText = (s, tr) => { const L = (s.devs || []).filter((d) => d?.parametric).map((d) => deviceLabel(d, { out: tr === tOut })); return L.length ? tr(N_(' — katalog / TCC kaydıyla: {list}'), { list: L.join('; ') }) : ''; };

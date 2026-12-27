@@ -1176,7 +1176,6 @@
   "{up} ile {sel}": "{up}와(과)의 관계: {sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "IEC 60909 상-PE 루프에서 도출됨",
   "üst panodan türetildi": "상위 분전반에서 도출됨",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "입력되지 않음 — 자동차단 검사를 수행하지 않음",
   "girilmedi": "입력 안 됨",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}, {cable}, L = {L} m, %e = {pct}, 분전반 인입부 Σ%e = {cum}",
   "{panel} panosundan": "분전반 {panel}에서",
@@ -1218,7 +1217,6 @@
     "one": "부적합 사항 {n}건이 발견되었습니다:",
     "other": "부적합 사항 {n}건이 발견되었습니다:"
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "Ze가 입력되지 않아 자동차단 검사를 수행하지 않은 분전반: {list}.",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "선택차단은 IEC 60898-1 / 60947-2 표준 트립점으로 평가했습니다(전류 선택차단: Is = 상위 기기의 최저 순시 트립 전류). 부분 선택차단의 경우 Is를 초과하는 전류에 대해서는 제조사 선택차단 표를 기준으로 해야 합니다.",
   "IIC (hidrojen / asetilen tipi)": "IIC(수소 / 아세틸렌 계열)",
   "IIIB iletken olmayan toz": "IIIB 비도전성 분진",

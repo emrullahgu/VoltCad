@@ -213,7 +213,6 @@
   "n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır": "n 条並列ケーブルの場合、R と X は n で除算され、Iz′ は n 倍されます",
   " (en yüklü fazda {v})": " (最大負荷相 {v})",
   "En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir": "最大負荷相の電流 {i} A (単相負荷の配分による)。保護装置はこの値で選定されます",
-  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.": "配線長が未入力のため電圧降下および自動遮断が検証されていない回路: {list}。",
   "pano gerilimi geçersiz": "分電盤電圧が無効です",
   "faz seçilmemiş": "相が選択されていません",
   "{alan} sayı değil": "{alan} は数値ではありません",

@@ -25,6 +25,7 @@ import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, drawingSnap, lengthUnknown, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, leftCircuitChanges, suggestStartNo, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
+import { driftKeys } from './panelmark.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -1634,8 +1635,9 @@ function placePanel(p, mode = null) {
     renderLayers(); toast(t('Kolon şeması: {length} pano, {length2} nesne', { length: panelProject.list.length, length2: out.entities.length }) + (sized && '.' + sized)); renderer.zoomExtents();
     return;
   }
+  const drift = driftFor(scheduleDrift(doc, panelProject.list, { unitM: unitToMeter(doc.units) }), panelProject.list, panelData);
   let pe;
-  try { pe = panelEntities(doc, panelData, p, hgt, panelProject.list, panelProject.source, { drift: driftNote(driftFor(scheduleDrift(doc, panelProject.list, { unitM: unitToMeter(doc.units) }), panelProject.list, panelData)) }); } catch (err) { toast(err.message, true); return; }
+  try { pe = panelEntities(doc, panelData, p, hgt, panelProject.list, panelProject.source, { drift: driftNote(drift), driftKeys: driftKeys(drift) }); } catch (err) { toast(err.message, true); return; }
   const { entities, res } = pe;
   doc.addEntities(t('{name} tek hat şeması', { name: panelData.name }), entities);
   renderLayers();

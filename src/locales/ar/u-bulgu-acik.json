@@ -16,7 +16,7 @@
     "other": "حُدّث وصف {n} دارة في الجدول وفق الرمز الجديد"
   },
   "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "المخطط أحادي الخط أو الجدول أو المخطط الرأسي في الرسم قديم",
-  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "احذف الرسم القديم وضعه من جديد من نافذة PANO",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "احذف الرسم القديم وضعه من جديد من نافذة PANEL",
   "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "المخطط الرأسي في الرسم لا يطابق مشروع اللوحات (تغيّر الاسم أو القدرة أو الكابل أو المفتاح الرئيسي)",
   "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: لوحة المخطط أحادي الخط والجدول في الرسم غير موجودة في المشروع (حُذفت أو تغيّر اسمها)",
   "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: المخطط أحادي الخط والجدول في الرسم قديمان؛ والنتيجة المكتوبة فيهما ليست نتيجة الجدول الحالي",

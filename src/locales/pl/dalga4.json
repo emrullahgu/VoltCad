@@ -219,7 +219,6 @@
   "n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır": "Dla n kabli równoległych R i X są dzielone przez n; Iz′ jest mnożone przez n",
   " (en yüklü fazda {v})": " (w najbardziej obciążonej fazie {v})",
   "En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir": "Prąd najbardziej obciążonej fazy {i} A (wynikający z rozkładu obciążeń jednofazowych); zabezpieczenie jest dobierane dla tej wartości",
-  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.": "Obwody niesprawdzone pod kątem spadku napięcia i samoczynnego wyłączenia z powodu braku podanej długości: {list}.",
   "pano gerilimi geçersiz": "nieprawidłowe napięcie rozdzielnicy",
   "faz seçilmemiş": "nie wybrano fazy",
   "{alan} sayı değil": "{alan} nie jest liczbą",

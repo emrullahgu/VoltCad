@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label}: {catLabel} — класс «{text}» ({what}) не указывает время; требование {min} мин проверить нельзя",
+  "sınıf tanımlı": "класс указан",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "Кривая не введена: селективность оценивается по предельным значениям gG стандарта IEC 60269, кривая не строится",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "Предохранитель gG без введённой кривой оценивается по предельным значениям IEC 60269.",
+  "girilmedi — otomatik kesme kontrol edilemedi": "не указано — автоматическое отключение проверить нельзя",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "Группы, для которых падение напряжения и автоматическое отключение проверить нельзя, так как не задана длина линии: {list}.",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "Щиты, для которых автоматическое отключение проверить нельзя, так как не указан Ze: {list}.",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev}: характеристика не задана; введите точки I; t изготовителя или In предохранителя gG",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": " (длина питающей линии не задана: Ik3 — верхняя граница)",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "Группы вблизи предела автоматического отключения (0,9·U0 < Zs·Ia ≤ U0): {list}. Наименьшего тока КЗ, рассчитанного с cmin = 0,9 (BOYUTLANDIR), в этих группах недостаточно; проверьте сечение, характеристику или УЗО."
+}

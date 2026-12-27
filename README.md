@@ -156,7 +156,7 @@ Aşağıdaki modüller şunlardır (elektrik zekâsı, SIMARIS/EPLAN mantığı,
 | Tarama 2: .PAT desenleri, gradyan dolgu, ilişkili tarama, HATCHEDIT, yol boyunca tarama | [hatch2](docs/features/hatch2.md) |
 | BÖLGE (REGION), 2B boolean ve kütle özellikleri (MASSPROP) | [hatchless](docs/features/hatchless.md) |
 | OVERKILL / HIJYEN — inceleme düzeltmeleri (Dalga 2) | [hygiene-fix](docs/features/hygiene-fix.md) |
-| OVERKILL ve proje hijyeni (OVERKILL / -OVERKILL / HIJYEN / CLEANUP) | [hygiene](docs/features/hygiene.md) |
+| OVERKILL ve proje temizliği (OVERKILL / -OVERKILL / HIJYEN / CLEANUP) | [hygiene](docs/features/hygiene.md) |
 | 3B armatür çekirdeği ve çoklu armatür tipi (Dalga 2d — L1) | [illum](docs/features/illum.md) |
 | İşlem günlüğü, İşlem API'si v1 ve yerel adlandırılmış sürümler | [journal](docs/features/journal.md) |
 | Eski dalların birleştirilmesi (Dalga 2c-14a) | [legacy](docs/features/legacy.md) |

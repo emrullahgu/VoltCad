@@ -12,7 +12,7 @@
     "other": "The descriptions of {n} circuits in the schedule were updated to the new symbol"
   },
   "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "Single-line diagram, schedule or riser diagram in the drawing is out of date",
-  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Delete the old drawing and place it again from the PANO window",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Delete the old drawing and place it again from the PANEL window",
   "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "The riser diagram in the drawing does not match the panel project (name, power, cable or main breaker changed)",
   "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: the panelboard of the single-line diagram and schedule in the drawing is not in the project (deleted or renamed)",
   "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: the single-line diagram and schedule in the drawing are out of date; the result written there is not the result of the current schedule",

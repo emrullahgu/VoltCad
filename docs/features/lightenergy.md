@@ -16,7 +16,7 @@ Dalga 2d, birim L11. Aydınlatma hesabının enerji tarafını ve elektrik tasar
 | Komut | Takma adlar | İş |
 |---|---|---|
 | `LENI` | `AYDENERJI`, `AYDINLATMAENERJISI`, `LIGHTENERGY` | Bölgeler, armatür tipi güçleri ve sürücüleri, LED sürücü kütüphanesi, ani akım ayarları ve JSON tablolarının bulunduğu diyaloğu açar. "LENI hesapla" düğmesi sonucu gösterir. |
-| `AYDGUCYAZ` | `ARMATURGUCYAZ`, `ARMATÜRGÜÇYAZ`, `LUMPOWERWRITE` | Armatür gücünü aydınlatma sembollerinin `GUC` özniteliğine yazar. Seçim varsa yalnız seçimdekilere, yoksa tüm çizime uygulanır. Tek geri alma adımıdır. Ardından pano cetveli "çizimden güncelle" ile devre gücünü alır. |
+| `AYDGUCYAZ` | `ARMATURGUCYAZ`, `ARMATÜRGÜÇYAZ`, `LUMPOWERWRITE` | Armatür gücünü aydınlatma sembollerinin `GUC` özniteliğine yazar. Seçim varsa yalnız seçimdekilere, yoksa tüm çizime uygulanır. Cetvelde çizimle aynı olan devre gücü de aynı adımda güncellenir; elle yazılmış güç değişmez. Tek geri alma adımıdır. |
 | `SURUCUDENETIM` | `SÜRÜCÜDENETİM`, `ANIAKIM`, `INRUSHCHECK` | Aydınlatma devrelerinin bağlı yükünü ve sürücü ani akımını tablo olarak gösterir. Bulgular MESAJLAR paletinde `aydinlatma-enerji` paketinde de listelenir. |
 | `LPD` | `GUCYOGUNLUGU`, `GÜÇYOĞUNLUĞU`, `LPDLIST` | Kaydedilmiş FOTOMETRİ sonuçlarının LPD listesini açar. |
 

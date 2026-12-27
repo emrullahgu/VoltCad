@@ -4,7 +4,7 @@
   "kilitli katman": "gesperrter Layer",
   "elle yazılmış": "von Hand geändert",
   "Linye etiketi cetveldeki kablodan farklı": "Stromkreisbeschriftung weicht vom Kabel in der Stromkreisliste ab",
-  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "Im Fenster PANO auf \"{button}\" klicken; Beschriftungen in Blöcken, auf gesperrten Layern und von Hand geänderte selbst korrigieren",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "Im Fenster PANEL auf \"{button}\" klicken; Beschriftungen in Blöcken, auf gesperrten Layern und von Hand geänderte selbst korrigieren",
   "Güncellenen linye etiketi: {n}": "Aktualisierte Stromkreisbeschriftungen: {n}",
   "Güncellenmeyen etiketler: {list}": "Nicht aktualisierte Beschriftungen: {list}",
   "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "Ein in der Zeichnung platzierter Übersichtsschaltplan, eine Stromkreisliste, ein Strangschema oder eine Mengentabelle zeigt noch die alten Werte: löschen und neu platzieren",

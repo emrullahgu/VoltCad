@@ -1154,7 +1154,6 @@
   "{up} ile {sel}": "{up} との協調: {sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "IEC 60909 の相-PE ループから導出",
   "üst panodan türetildi": "上位分電盤から導出",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "未入力 — 自動遮断のチェックは行っていません",
   "girilmedi": "未入力",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}、{cable}、L = {L} m、%e = {pct}、分電盤引込みでの Σ%e = {cum}",
   "{panel} panosundan": "分電盤 {panel} から",
@@ -1195,7 +1194,6 @@
   "{n} uygunsuzluk tespit edilmiştir:": {
     "other": "{n}件の不適合が見つかりました:"
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "Ze が未入力のため自動遮断のチェックを行っていない分電盤: {list}。",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "選択性は IEC 60898-1／60947-2 の標準引外し点で評価しています（電流選択性: Is = 上位機器の最小瞬時引外し電流）。部分選択性の場合、Is を超える電流についてはメーカーの選択性表に基づく必要があります。",
   "IIC (hidrojen / asetilen tipi)": "IIC（水素／アセチレン類）",
   "IIIB iletken olmayan toz": "IIIB 非導電性粉じん",

@@ -213,7 +213,6 @@
   "n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır": "n가닥 병렬 케이블의 경우 R과 X는 n으로 나누고 Iz′는 n을 곱합니다",
   " (en yüklü fazda {v})": " (최대 부하 상 {v})",
   "En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir": "최대 부하 상 전류 {i} A(단상 부하 분배 기준); 보호장치는 이 값을 기준으로 선정합니다",
-  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.": "선로 길이가 입력되지 않아 전압강하 및 자동 차단 검토를 수행하지 못한 회로: {list}.",
   "pano gerilimi geçersiz": "잘못된 분전반 전압",
   "faz seçilmemiş": "상이 선택되지 않음",
   "{alan} sayı değil": "{alan}은(는) 숫자가 아닙니다",

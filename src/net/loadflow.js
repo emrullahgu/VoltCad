@@ -805,8 +805,9 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
     for (const [name, r] of out) {
       const bus = `P:${name}`, bid = M.switches.get(`M:${name}`).branch;
       if (!L.T.closed.has(bid) || !L.T.energized.has(bus)) continue;
-      const mesh = L.R.links.some((x) => isl(x.a) === isl(bus));
       const fed = (k) => { for (let p; (p = L.R.parent.get(k)); k = p.from) if (p.branch === bid) return true; return false; };
+      // döngü bu panonun barasından ya da altından geçiyorsa payı yalnız yük akışı bulur; döngünün altında ışınsal beslenen panodan yalnız kendi yükü geçer
+      const mesh = L.R.links.some((x) => isl(x.a) === isl(bus) && [x.a, x.b].some((k) => k === bus || fed(k)));
       // yalnız kendi (ve tali panolarının) yükü geçiyorsa talep akımı geçerlidir: hat düşümünün büyüttüğü yük akışı akımı sınırdaki ana şaltere hata vermez
       if (!mesh && !load.some((n) => !n.up.includes(name) && fed(n.id))) continue;
       const I = Math.max(...(L.S.branches.get(bid)?.mag.slice(0, 3) || [NaN]));

@@ -1220,7 +1220,6 @@
   "{up} ile {sel}": "с {up}: {sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "определено по петле «фаза — PE» по IEC 60909",
   "üst panodan türetildi": "определено по вышестоящему щиту",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "не указано — проверка автоматического отключения не выполнена",
   "girilmedi": "не указано",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}, {cable}, L = {L} м, %e = {pct}, Σ%e на вводе щита = {cum}",
   "{panel} panosundan": "от щита {panel}",
@@ -1264,7 +1263,6 @@
     "many": "Выявлено {n} несоответствий:",
     "other": "Выявлено {n} несоответствия:"
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "Щиты, для которых проверка автоматического отключения не выполнена, так как не указан Ze: {list}.",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "Селективность оценена по стандартным точкам срабатывания IEC 60898-1 / 60947-2 (токовая селективность: Is = наименьший ток мгновенного расцепления вышестоящего аппарата). При частичной селективности для токов выше Is следует руководствоваться таблицами селективности изготовителя.",
   "IIC (hidrojen / asetilen tipi)": "IIC (типа водорода / ацетилена)",
   "IIIB iletken olmayan toz": "IIIB непроводящая пыль",

@@ -1176,7 +1176,6 @@
   "{up} ile {sel}": "with {up}: {sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "derived from the IEC 60909 phase-PE loop",
   "üst panodan türetildi": "derived from the parent board",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "not entered — automatic disconnection not checked",
   "girilmedi": "not entered",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}, {cable}, L = {L} m, %e = {pct}, Σ%e at board incomer = {cum}",
   "{panel} panosundan": "from board {panel}",
@@ -1218,7 +1217,6 @@
     "one": "{n} non-compliance found:",
     "other": "{n} non-compliances found:"
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "Boards where automatic disconnection was not checked because Ze was not entered: {list}.",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "Selectivity has been assessed with the standard tripping points of IEC 60898-1 / 60947-2 (current selectivity: Is = lowest instantaneous tripping current of the upstream device). For partial selectivity, the manufacturer's selectivity tables must be used for currents above Is.",
   "IIC (hidrojen / asetilen tipi)": "IIC (hydrogen / acetylene type)",
   "IIIB iletken olmayan toz": "IIIB non-conductive dust",

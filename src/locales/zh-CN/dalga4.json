@@ -213,7 +213,6 @@
   "n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır": "n 根并联电缆时，R 和 X 除以 n；Iz′ 乘以 n",
   " (en yüklü fazda {v})": "（最重负荷相 {v}）",
   "En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir": "最重负荷相电流为 {i} A（由单相负荷分配得出）；保护电器按此电流选型",
-  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.": "因未输入线路长度而未进行电压降和自动切断电源校核的回路：{list}。",
   "pano gerilimi geçersiz": "配电箱电压无效",
   "faz seçilmemiş": "未选择相别",
   "{alan} sayı değil": "{alan} 不是数字",

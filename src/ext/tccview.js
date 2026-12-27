@@ -53,8 +53,9 @@ const LEVEL_LABEL = { tam: N_('tam'), kısmi: N_('kısmi'), 'kısmi?': N_('kısm
 const levelText = (l) => (LEVEL_LABEL[l] ? t(LEVEL_LABEL[l]) : l ?? '');
 const levelTextOut = (l) => (LEVEL_LABEL[l] ? tOut(LEVEL_LABEL[l]) : l ?? '');
 
-// arayüzde t(NOTE), PDF / raporda tOut(NOTE)
+// arayüzde `${t(NOTE)} ${t(NOTE_GG)}`, PDF / raporda `${tOut(NOTE)} ${tOut(NOTE_GG)}`
 export const NOTE = N_('Bantlar: düz çizgi en geç açma (toplam kesme), kesikli çizgi en erken açma (erime öncesi); dolu alan tolerans zarfıdır. MCB: IEC 60898-1 madde 8.6.1 noktaları; kompakt TM: IEC 60947-2 geleneksel akımları (1,05 / 1,30·Ir) ve Ii ±%20 — ısıl bölge biçimi proje kabulü; ETU: L t = tr·(6·Ir/I)², S sabit tsd ya da I²t, I ani, G toprak — toleranslar düzenlenebilir varsayılandır. Sigorta eğrileri dağıtılmaz: üretici ya da sayısallaştırılmış nokta tablosu girilir; gG için IEC 60269-1 Tablo 2 geleneksel noktaları, kapı değerleri kullanıcı tablosuyla denetlenir. Kablo: IEC 60364-4-43 434.5.2 t = (k·S/I)² (t ≤ 5 s, k Tablo 43A); trafo dayanımı IEC 60076-5 4.1.2–4.1.3 (2 s), ani akım ve motor yol alma noktaları proje kabulüdür. 80 ms altındaki çakışmalarda eğri karşılaştırması geçerli değildir: üretici seçicilik tablosu (CSV) esas alınır.');
+const NOTE_GG = N_('Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.');
 
 // ---------------------------------------------------------------- küçük form yardımcıları
 function inputs(onChange) {
@@ -126,7 +127,7 @@ function deviceCard(st, d, i, onChange) {
   if (m === 'FUSE' || m === 'POINTS' || d.curves.min.length || d.curves.max.length) body.append(pointsEditor(d, onChange));
   body.append(energyEditor(d, onChange));
   const M = tripModel(d);
-  const msgs = [...M.errors.map((e) => [e, BADS]), ...M.warnings.map((w) => ['⚠ ' + w, WARNS]), [t('Temel: {basis}', { basis: M.basis }), 'opacity:.75']];
+  const msgs = [...M.errors.map((e) => [e, M.std ? WARNS : BADS]), ...M.warnings.map((w) => ['⚠ ' + w, WARNS]), [t('Temel: {basis}', { basis: M.basis }), 'opacity:.75']];
   body.append(h('div', { style: 'font-size:11px;margin-top:3px;line-height:1.45' }, ...msgs.map(([tt, s]) => h('div', { style: s }, tt))));
   return h('div', { class: 'tcc-dev', 'data-dev': d.id, style: `border:1px solid var(--border,#d0d7de);border-left:4px solid ${c.hex};border-radius:6px;padding:6px;margin-top:6px` }, head, body);
 }
@@ -496,7 +497,7 @@ export async function exportPdf(st = tccState()) {
   const H = getHost();
   try {
     const R = runStudy(st, { suggest: false });
-    const notes = [...panelDrift(st, tOut).map((q) => q.text), ...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${statusOut(it.status)} — ${it.text}`)), tOut('Kabuller: {text}', { text: tOut(NOTE) })];
+    const notes = [...panelDrift(st, tOut).map((q) => q.text), ...R.checks.flatMap((c) => c.items.map((it) => `${c.name}: ${statusOut(it.status)} — ${it.text}`)), tOut('Kabuller: {text}', { text: `${tOut(NOTE)} ${tOut(NOTE_GG)}` })];
     const bytes = await tccPdf(R.chart, { title: st.title || tOut('Zaman–akım (TCC) çalışması'), table: pairTable(R), notes });
     return H.saveBlob(`TCC_${clean(st.title)}.pdf`, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
   } catch (err) { H.toast(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true); return null; }
@@ -531,7 +532,7 @@ function openWindow() {
     const rep = h('input', { type: 'checkbox', checked: !!st.report, 'data-k': 'report', onchange: (e) => { st.report = e.target.checked; persist(); } });
     f.append(h('h2', {}, t('Zaman–akım eğrileri (TCC) ve seçicilik')),
       holder,
-      h('p', { class: 'note', style: 'max-height:8vh;overflow:auto' }, t(NOTE)),
+      h('p', { class: 'note', style: 'max-height:8vh;overflow:auto' }, `${t(NOTE)} ${t(NOTE_GG)}`),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         h('button', { class: 'btn', type: 'button', 'data-act': 'example', onclick: ex }, t('Kurgusal örnek')),
         h('button', { class: 'btn', type: 'button', 'data-act': 'svg', onclick: () => exportSvg(st) }, t('SVG kaydet')),
@@ -602,7 +603,7 @@ function renderCalc() {
     h('button', { class: 'btn small', type: 'button', onclick: () => exportSvg(st), disabled: !st.devices.length }, 'SVG'),
     h('button', { class: 'btn small', type: 'button', onclick: () => exportPdf(st), disabled: !st.devices.length }, 'PDF'),
     h('button', { class: 'btn small', type: 'button', onclick: startPlace, disabled: !st.devices.length }, t('Çizime yerleştir'))),
-  h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle')), ...body, h('p', { class: 'note' }, t(NOTE)));
+  h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle')), ...body, h('p', { class: 'note' }, `${t(NOTE)} ${t(NOTE_GG)}`));
   return box;
 }
 registerCalc({ key: 'tcc', label: t('Zaman–akım eğrileri ve seçicilik (TCC)'), render: renderCalc });
@@ -630,7 +631,7 @@ registerReportSection((D, ctx = {}) => {
     D.para(`${c.name}: ${statusOut(it.status)} — ${it.text}`, 8, { color: it.status === 'ok' ? OKC : it.status === 'bad' ? BADC : WARNC, gap: 0.4 });
     if (it.status === 'bad') ctx.issues?.push(`TCC: ${c.name} — ${it.text}`);
   }
-  D.para(tOut('Kabuller ve sınırlamalar: {text}', { text: tOut(NOTE) }), 7.6, { color: '0.3 0.3 0.35' });
+  D.para(tOut('Kabuller ve sınırlamalar: {text}', { text: `${tOut(NOTE)} ${tOut(NOTE_GG)}` }), 7.6, { color: '0.3 0.3 0.35' });
 });
 
 export { openWindow, renderCalc };

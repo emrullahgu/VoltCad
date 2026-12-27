@@ -176,7 +176,8 @@ function noteUsed(res, f, U, D, Un) {
  * kalanı "bilinmiyor" — kanıtlanan sınır Is alanında ve metinde yazılır.
  */
 function gatePair(res, U, D, o) {
-  const missing = [U, D].filter((m) => !m.ok).map((m) => m.errors.join('; ')).filter((x, i, a) => a.indexOf(x) === i).join('; ');
+  const text = (l) => l.filter((m) => !m.ok).map((m) => (m.std ? t('Sigorta eğrisi yok: üretici ya da sayısallaştırılmış nokta tablosu girin (hazır sigorta eğrisi dağıtılmaz)') : m.errors.join('; '))).filter((x, i, a) => a.indexOf(x) === i).join('; ');
+  const missing = text([U, D].filter((m) => !m.std)), ask = text([U, D]); // ask: standart sınırların yetmediği sonuçta çare üretici eğrisidir
   const row = lookupSelectivity(o.table, U.dev, D.dev);
   if (row && (row.total || row.Is_kA > 0)) { // üretici tablosu eğri gerektirmez
     res.table = row; res.basis = 'tablo'; res.Is = row.total ? Infinity : row.Is_kA * 1000;
@@ -185,7 +186,7 @@ function gatePair(res, U, D, o) {
     return res;
   }
   const p = [U, D].find(one);
-  if (p) { res.notes.push(`${missing}; ${oneText(p)}`); return res; }
+  if (p) { res.notes.push([missing, oneText(p)].filter(Boolean).join('; ')); return res; }
   const f = [U, D].some((m) => m.model !== 'FUSE' && !m.ok) ? { none: 'model' } : fusePair(U, D, { Ib: o.Ikmax || 1e5, dt: o.dt, gates: o.gates, Un: o.Un });
   if (f.none) {
     const why = f.none === 'aM' ? t('{dev}: aM sigortanın standart sınırları kullanılmaz', { dev: f.dev }) : f.none === 'In' ? t('{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)', { dev: f.dev, In: f.In }) : '';
@@ -210,7 +211,7 @@ function gatePair(res, U, D, o) {
   if (f.first == null) { res.level = 'tam'; conf(); return res; }
   const a = f.first >= f.fast * (1 - 1e-6) ? t('{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi', { I: fmtA(f.first) }) : t('{I} üstünde standart sınır değerleri yetmiyor', { I: fmtA(f.first) });
   if (f.first < f.fast * (1 - 1e-6)) res.Is = null; // aşırı yük bölgesinde biten kanıt seçicilik sınırı değildir
-  res.notes.unshift(`${a}: ${whyText(f, U, D)}. ${missing}`);
+  res.notes.unshift(`${a}: ${whyText(f, U, D)}. ${ask}`);
   return res;
 }
 /** Ürün eğrisi girilmiş sigortada kısa devre bölgesi: eğri 50 ms altında kanıt değildir, I²t (sigorta altta ve üst kesici ani açıyorsa tepe akımı) karşılaştırılır */

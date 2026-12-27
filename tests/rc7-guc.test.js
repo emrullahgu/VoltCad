@@ -113,7 +113,7 @@ test('sigorta – kesici çifti: eğri yoksa her yerde nedeniyle "değerlendiril
   // KORUMA
   const F = (o = {}) => ({ id: 'f', kind: 'fuse', name: 'OG sigorta', U: 0.4, ptsMax: '', ptsMin: '', ...o }), K = { id: 'c', kind: 'lvcb', name: 'Kesici', U: 0.4, type: 'MCB', curve: 'B', In: 10 };
   const ko = (f) => coordinate({ devices: [f, K], pairs: { c: { Imax: 300 } }, cti: 0.1 });
-  let c = ko(F()); assert.equal(c.pairs[0].ok, null); assert.match(c.pairs[0].cases[0].reason, /hazır sigorta eğrisi yoktur/); assert.ok(protFindings(c).some((x) => x.severity === 'unchecked' && /OG sigorta → Kesici.*hazır sigorta eğrisi yoktur/.test(x.message)));
+  let c = ko(F()); assert.equal(c.pairs[0].ok, null); assert.match(c.pairs[0].cases[0].reason, /eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin/); assert.ok(protFindings(c).some((x) => x.severity === 'unchecked' && /OG sigorta → Kesici.*eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin/.test(x.message)));
   c = ko(F({ ptsMin: pointsText(min), ptsMax: pointsText(max) })); assert.equal(c.pairs[0].ok, true);
   c = ko(F({ ptsMax: pointsText(max) })); assert.equal(c.pairs[0].ok, null, 'en erken eğri yok');
 });

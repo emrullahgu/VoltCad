@@ -11,7 +11,9 @@
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
 import { selDeviceText } from '../../selectivity.js';
 import { icnStatus, loopMissText } from '../../rules/panel-level.js';
-import { known, computeProject, computePanel, rowIb, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
+import { scheduleDrift, driftFor, driftNote } from '../../autocircuit.js';
+import { unitToMeter } from '../../calc.js';
+import { known, computeProject, computePanel, panelStatus, rowIb, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
 import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, rd, checkInput, fitElec } from './elec-size.js';
 import { t } from '../../i18n.js';
 
@@ -80,8 +82,8 @@ export function panelSuggestions(pn, kinds = []) {
   return out;
 }
 
-/** elec_panel_schedule çekirdeği. project: {list, source}; input: araç girdisi */
-export function panelSchedule(project, input = {}) {
+/** elec_panel_schedule çekirdeği. project: {list, source}; input: araç girdisi; doc: model belgesi (cetvel çizimle uyumsuzsa sonuç PANO gibi "uygun" olmaz) */
+export function panelSchedule(project, input = {}, doc = null) {
   const list = Array.isArray(project?.list) ? project.list : [];
   if (!list.length) throw new Error(t('Pano projesi yok (PANO komutuyla pano tanımlayın)'));
   const assumptions = [], warnings = [];
@@ -89,8 +91,13 @@ export function panelSchedule(project, input = {}) {
   const engine = ['src/panel.js computeProject / computePanel / rowIssues', 'src/rules/panel-rows.js', 'src/sc60909.js projectShortCircuit', 'src/selectivity.js'];
   const res = computeProject(list, project.source || null);
   if (project.source && +project.source.Sr > 0) sources.push(...srcs('sc', 'scTable1'));
+  const drift = doc?.items && doc.order ? scheduleDrift(doc, list, { unitM: unitToMeter(doc.units) }) : [];
+  const verdictOf = (pn, row) => { const s = rowStatus(pn, row); return s === 'ok' && driftFor(drift, list, pn).length ? 'unchecked' : s; }; // rapor ve PANO ile aynı kural
   const totalsOf = (pn) => {
-    const tot = panelTotals(pn, res.get(pn.name));
+    const tot = panelTotals(pn, res.get(pn.name)), q = panelStatus(pn, res.get(pn.name)), note = driftNote(driftFor(drift, list, pn), t);
+    tot.status = q.status === 'ok' && note ? 'unchecked' : q.status; // PANO penceresindeki genel sonuç
+    for (const x of q.level) if (x.code !== 'PNL.ICN') warnings.push(`${pn.name}: ${x.bad ? '' : `(${t('kontrol edilemedi')}) `}${x.text}`);
+    if (note) warnings.push(`${pn.name}: (${t('kontrol edilemedi')}) ${note}`);
     if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd((tot.Ik_max_A ?? tot.Ik_low_A) / 1000, 2), Icn: tot.Icn_kA }));
     if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi kontrol edilemedi', { name: pn.name }));
     if (tot.main_low) warnings.push(t('{name}: ana şalter talep akımının altında', { name: pn.name }));
@@ -99,7 +106,7 @@ export function panelSchedule(project, input = {}) {
   if (!input.panel) {
     const panels = list.map((pn) => {
       const r = res.get(pn.name);
-      const st = r.rows.map((row) => rowStatus(pn, row));
+      const st = r.rows.map((row) => verdictOf(pn, row));
       return { ...totalsOf(pn), bad_rows: st.filter((x) => x === 'bad').length, unchecked_rows: st.filter((x) => x === 'unchecked').length };
     });
     warnings.push(t('Pano gövdesinin kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıyla belgelenmelidir; VoltCAD hesaplamaz'));
@@ -115,7 +122,7 @@ export function panelSchedule(project, input = {}) {
   if (r.rows.some((x) => x.motor?.kstAssumed)) assumptions.push(t('Kalkış akımı oranı girilmemiş motorlarda kst = 7 alındı'));
   if (r.rows.some((x) => x.needIz)) warnings.push(t('Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli'));
   warnings.push(t('Pano gövdesinin kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıyla belgelenmelidir; VoltCAD hesaplamaz'));
-  let rows = r.rows.map((x) => scheduleRow(pn, x));
+  let rows = r.rows.map((x) => ({ ...scheduleRow(pn, x), verdict: verdictOf(pn, x) }));
   const bad = rows.filter((x) => x.verdict === 'bad').length, unk = rows.filter((x) => x.verdict === 'unchecked').length;
   if (unk) warnings.push(t('{name}: {n} devrede en az bir koşul kontrol edilemedi (eksik girdi) — uygun sayılmaz', { name: pn.name, n: unk }));
   if (bad) warnings.push(t('{name}: {n} devrede uygunsuzluk var', { name: pn.name, n: bad }));
@@ -130,12 +137,12 @@ export function panelSchedule(project, input = {}) {
   return fitElec({ ...head, ...elecMeta({ assumptions, warnings, sources, engine }) }, rows.slice(offset), 'rows', ELEC_BUDGET);
 }
 
-/** deps: {getProject: () => {list, source}} */
+/** deps: {getProject: () => {list, source}, getDoc?: () => model belgesi} */
 export function createElecPanelTool(deps = {}) {
   return {
     name: 'elec_panel_schedule', title: t('Pano cetveli'), kind: 'read', source: ELEC_SOURCE, maxResultBytes: ELEC_MAX_BYTES, timeoutMs: 20000,
     description: 'VoltCAD pano projesinin hesap cetvelini döndürür. panel verilmezse tüm panoların toplamları (kurulu/talep gücü, akım, ana şalter, faz dengesizliği, besleme %e, kaynaktan Σ%e, Ze, kısa devre, kesme kapasitesi denetimi, uygunsuz satır sayısı). panel verilirse o panonun devre satırları: Ib, In, eğri, KAK, kablo, kesit, boy, %e ve sınırı, Σ%e, Iz′, Zs ve otomatik kesme, uygunsuzluklar (issues). suggest ile kesit büyütme (size) ve faz dengeleme (balance) önerileri pano kopyasında hesaplanır; proje değişmez. Sayılar PANO cetveliyle aynıdır; kendin hesaplama.',
     input_schema: PANEL_SCHEMA,
-    run: async (input) => panelSchedule(deps.getProject?.() || null, checkInput(PANEL_SCHEMA, input)),
+    run: async (input) => panelSchedule(deps.getProject?.() || null, checkInput(PANEL_SCHEMA, input), deps.getDoc?.() || null),
   };
 }

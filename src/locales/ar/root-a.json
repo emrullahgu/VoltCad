@@ -1264,7 +1264,6 @@
   "{up} ile {sel}": "مع {up}: {sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "مشتق من حلقة الطور-PE وفق IEC 60909",
   "üst panodan türetildi": "مشتق من اللوحة الأم",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "لم يُدخَل — لم يُتحقق من الفصل التلقائي",
   "girilmedi": "لم يُدخَل",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}، {cable}، L = {L} m، %e = {pct}، Σ%e عند مدخل اللوحة = {cum}",
   "{panel} panosundan": "من اللوحة {panel}",
@@ -1310,7 +1309,6 @@
     "many": "اكتُشفت {n} حالةً لعدم المطابقة:",
     "other": "اكتُشفت {n} حالة عدم مطابقة:"
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "اللوحات التي لم يُتحقق فيها من الفصل التلقائي لعدم إدخال Ze: {list}.",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "قُيّمت الانتقائية بنقاط الفصل القياسية وفق IEC 60898-1 / 60947-2 (انتقائية التيار: Is = أدنى تيار فصل لحظي للجهاز الأعلى). وفي حالة الانتقائية الجزئية، يجب الاعتماد على جداول الانتقائية من الشركة المصنعة للتيارات التي تتجاوز Is.",
   "IIC (hidrojen / asetilen tipi)": "IIC (نوع الهيدروجين / الأسيتيلين)",
   "IIIB iletken olmayan toz": "IIIB غبار غير موصل",

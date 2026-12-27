@@ -217,7 +217,6 @@
   "n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır": "Con n cavi in parallelo, R e X sono divisi per n; Iz′ è moltiplicato per n",
   " (en yüklü fazda {v})": " (fase più carica {v})",
   "En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir": "Corrente della fase più carica {i} A (dalla distribuzione dei carichi monofase); la protezione è selezionata con questa",
-  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.": "Circuiti non verificati per caduta di tensione e interruzione automatica poiché non è stata inserita alcuna lunghezza: {list}.",
   "pano gerilimi geçersiz": "tensione del quadro non valida",
   "faz seçilmemiş": "nessuna fase selezionata",
   "{alan} sayı değil": "{alan} non è un numero",

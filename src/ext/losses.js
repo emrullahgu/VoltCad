@@ -5,7 +5,7 @@ import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js'
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost, lossLoadSource } from '../ext-api.js';
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
-import { computeProject, isSpare, kindOf, noPower } from '../panel.js';
+import { computeProject, isSpare, kindOf, noPower, supplyCos } from '../panel.js';
 import { cosGiven } from '../verdict.js';
 import { classify } from '../demand.js';
 import { startMethodOf } from '../net/vfdload.js';
@@ -116,9 +116,9 @@ export function genLoadsFromPanels(list, res = null) {
     let other = 0, S = 0, dem = 0, demS = 0, bad = null; // S, demS: kVA toplamı (cos φ güçle ağırlıklı ortalanırsa kVA eksik çıkar)
     const dm = res?.get?.(pn.name)?.demand || null, fOf = new Map((dm?.classes || []).map((c) => [c.cls, c.f])); // talep profili: her devre kendi sınıfının katsayısıyla
     for (const c of pn.circuits || []) {
-      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P > 0 ? +c.P : isSpare(c) ? 0 : '', cos: +c.cos || '', eta: +c.eta || '', motor: true, ...genStart(c, ms), ...from(`${pn.name}/${c.no}`, +c.P || 0) });
+      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P > 0 ? +c.P : isSpare(c) ? 0 : '', cos: +supplyCos(c) || '', eta: +c.eta || '', motor: true, ...genStart(c, ms), ...from(`${pn.name}/${c.no}`, +c.P || 0) });
       else if (+c.P > 0) {
-        const P = +c.P, cos = +c.cos || 1; if (!cosGiven(c.cos)) bad ??= c.cos ?? ''; // girilmemiş ya da olanaksız: ortalamada kaybolmaz, sizeGenerator bildirir
+        const P = +c.P, cos = +supplyCos(c) || 1; if (!cosGiven(c.cos)) bad ??= c.cos ?? ''; // girilmemiş ya da olanaksız: ortalamada kaybolmaz, sizeGenerator bildirir
         other += P; S += P / cos;
         if (dm) { const d = P * (fOf.get(classify(c, { panelClass: pn.demand?.cls })) ?? 1) * (dm.ks ?? 1); dem += d; demS += d / cos; }
       }

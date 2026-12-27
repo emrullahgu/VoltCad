@@ -180,7 +180,7 @@ Masaüstünde DXF farklı bir klasöre kaydedilince göreli yollar (boşaltılm�
 
 Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim varsa tüm seçili eklemelere uygulanır; seçim yoksa eklemeye tıklanır.
 
-**İstem:** `XCLIP [AÇ(ON)/KAPAT(OFF)/Sil(D)/çoklu çizgi Üret(P)/Yeni sınır(N)] <Yeni sınır>`
+**İstem:** `XCLIP [AÇ(ON)/KAPAT(OFF)/Sil(D)/Polyline üret(P)/Yeni sınır(N)] <Yeni sınır>`
 - `ON` / `OFF`: sınır saklanır, kırpma açılır ya da kapanır.
 - `D`: sınırı siler.
 - `P`: sınırı ana çizimde kapalı LWPOLYLINE olarak üretir.

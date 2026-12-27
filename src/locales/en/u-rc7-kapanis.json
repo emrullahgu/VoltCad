@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label}: {catLabel} — class \"{text}\" of {what} states no duration; the {min} min requirement could not be checked",
+  "sınıf tanımlı": "class defined",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "No curve entered: selectivity is assessed with the IEC 60269 gG limit values, no curve is drawn",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "A gG fuse without an entered curve is assessed with the IEC 60269 limit values.",
+  "girilmedi — otomatik kesme kontrol edilemedi": "not entered — automatic disconnection could not be checked",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "Circuits whose voltage drop and automatic disconnection could not be checked because no length was entered: {list}.",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "Boards whose automatic disconnection could not be checked because Ze was not entered: {list}.",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev}: curve not entered; enter the manufacturer's I; t points or the In of the gG fuse",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": " (feeder length not entered: Ik3 is an upper limit)",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "Circuits close to the limit for automatic disconnection (0.9·U0 < Zs·Ia ≤ U0): {list}. The minimum short-circuit current calculated with cmin = 0.9 (BOYUTLANDIR) is not sufficient in these circuits; review the cross-section, the curve or the RCD."
+}

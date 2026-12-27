@@ -60,6 +60,10 @@ export function panelDataProblem(pn, root = true, demand = false) {
   if (!demand) chk(pn.ks, 'ks', (v) => posOf(v) == null);
   chk(pn.mainIn, 'In', wrong);
   for (const [k, n] of [['limitLight', '%e (1)'], ['limitSocket', '%e (2)'], ['limitMotor', '%e (3)'], ['limit', '%e'], ['limitTotal', 'Σ%e']]) chk(pn[k], n, wrong);
+  // olanaksız döngü empedansı ya da faz gerilimi (birim hatası, faz-faz değeri): akım ve otomatik kesme onunla kanıtlanmış sayılmaz
+  const U = posOf(pn.U), U1 = posOf(pn.U1) ?? 230;
+  chk(pn.Ze, 'Ze', (v) => posOf(v) != null && U1 / +v > KA_MAX * 1000);
+  if (U != null && U1 > 260 && U1 > 0.7 * U) chk(pn.U1, `U = ${String(pn.U).replace('.', ',')}; U1`, () => true);
   if (root) chk(f.n, 'n', wrongCount); // tali panonun beslemesi üst panonun "→" satırında denetlenir
   return out.join('; ');
 }
@@ -90,8 +94,10 @@ export function icnDevText(pn, res, t) {
 export function icnBadText(pn, res, nf, t, src = '') {
   const { low, icn = +pn.Icn || 0 } = icnStatus(pn, res), dev = icnDevText(pn, res, t);
   return low ? t('Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA', { ik: nf(low, 2), icn: nf(icn, 1) }) + dev
-    : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(icn, 1), v1: dev + ik3ModeText(res, t) + src });
+    : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(icn, 1), v1: dev + ik3ModeText(res, t) + ik3UpperText(res, t) + src });
 }
+/** Boyu girilmemiş besleme kablosu Ik3'ü küçültmez: yazılan değer üst sınırdır */
+export const ik3UpperText = (res, t) => (res?.ik3Upper ? t(' (besleme hattının boyu girilmedi: Ik3 üst sınırdır)') : '');
 /** Ik3 ağ modelinin en elverişsiz işletme modundan geldiyse adı (computeProject res.ik3Mode); yoksa '' */
 export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: t === tOut ? toOut(res.ik3Mode) : res.ik3Mode }) : ''); // program adı ("Normal") belgenin diline çevrilir, kullanıcının verdiği ad kalır
 export const icnWhy = (why, t, res = null) => (why === 'Ik3' && res?.srcMiss ? (res.ik3Typed ? t('Kesme kapasitesi kontrol edilemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') }) : t('Kesme kapasitesi kontrol edilemedi: {list}', { list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi kontrol edilemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })

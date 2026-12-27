@@ -1176,7 +1176,6 @@
   "{up} ile {sel}": "avec {up} : {sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "déduit de la boucle phase-PE IEC 60909",
   "üst panodan türetildi": "déduit du tableau amont",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "non saisi — coupure automatique non contrôlée",
   "girilmedi": "non saisi",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}, {cable}, L = {L} m, %e = {pct}, Σ%e à l’arrivée du tableau = {cum}",
   "{panel} panosundan": "depuis le tableau {panel}",
@@ -1218,7 +1217,6 @@
     "one": "{n} non-conformité constatée :",
     "other": "{n} non-conformités constatées :"
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "Tableaux pour lesquels la coupure automatique n’a pas été contrôlée faute de Ze saisi : {list}.",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "La sélectivité a été évaluée avec les points de déclenchement normalisés de l’IEC 60898-1 / 60947-2 (sélectivité ampèremétrique : Is = plus faible courant de déclenchement instantané de l’appareil amont). En cas de sélectivité partielle, les tableaux de sélectivité du fabricant font foi pour les courants supérieurs à Is.",
   "IIC (hidrojen / asetilen tipi)": "IIC (type hydrogène / acétylène)",
   "IIIB iletken olmayan toz": "IIIB poussières non conductrices",

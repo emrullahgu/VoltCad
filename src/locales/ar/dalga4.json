@@ -223,7 +223,6 @@
   "n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır": "عند وجود n من الكابلات المتوازية، يُقسَم R وX على n؛ ويُضرَب Iz′ في n",
   " (en yüklü fazda {v})": " (في الطور الأكثر تحميلاً {v})",
   "En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir": "تيار الطور الأكثر تحميلاً {i} A (من توزيع الأحمال أحادية الطور)؛ وتُختار الحماية بناءً عليه",
-  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.": "الدارات التي لم يُفحص لها هبوط الجهد والفصل التلقائي لعدم إدخال طول الخط: {list}.",
   "pano gerilimi geçersiz": "جهد اللوحة غير صالح",
   "faz seçilmemiş": "لم يتم اختيار طور",
   "{alan} sayı değil": "{alan} ليس رقمًا",

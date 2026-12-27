@@ -1176,7 +1176,6 @@
   "{up} ile {sel}": "con {up}: {sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "deducida del bucle fase-PE de IEC 60909",
   "üst panodan türetildi": "deducida del cuadro superior",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "no introducida — corte automático no comprobado",
   "girilmedi": "no introducido",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}, {cable}, L = {L} m, %e = {pct}, Σ%e en la entrada del cuadro = {cum}",
   "{panel} panosundan": "desde el cuadro {panel}",
@@ -1218,7 +1217,6 @@
     "one": "Se ha encontrado {n} incumplimiento:",
     "other": "Se han encontrado {n} incumplimientos:"
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "Cuadros en los que no se ha comprobado el corte automático porque no se ha introducido Ze: {list}.",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "La selectividad se ha evaluado con los puntos de disparo normalizados de IEC 60898-1 / 60947-2 (selectividad amperimétrica: Is = intensidad de disparo instantáneo más baja del aparato aguas arriba). Para la selectividad parcial, deben usarse las tablas de selectividad del fabricante para intensidades superiores a Is.",
   "IIC (hidrojen / asetilen tipi)": "IIC (tipo hidrógeno / acetileno)",
   "IIIB iletken olmayan toz": "IIIB polvo no conductor",

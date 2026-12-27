@@ -202,7 +202,7 @@ export function pointsCurves(dev) {
   const a = parsePoints(dev.ptsMax), b = parsePoints(dev.ptsMin);
   const max = a.pts.length >= 2 ? a.pts : null, min = b.pts.length >= 2 ? b.pts : null;
   const errors = [...a.errors.map((e) => L(N_('{dev} (toplam açma): {msg}'), { dev: dev.name, msg: e })), ...b.errors.map((e) => L(N_('{dev} (en erken): {msg}'), { dev: dev.name, msg: e }))];
-  if (!max && !min) errors.push(!a.pts.length && !b.pts.length && !errors.length ? L(N_('{dev}: eğri girilmedi (programda hazır sigorta eğrisi yoktur; üreticinin I; t noktalarını girin)'), { dev: dev.name }) : L(N_('{dev}: en az 2 noktalı eğri girin'), { dev: dev.name }));
+  if (!max && !min) errors.push(!a.pts.length && !b.pts.length && !errors.length ? dev.kind === 'fuse' && num(dev.U) > 0 && num(dev.U) <= 1 && !(num(dev.In) > 0) ? L(N_('{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin'), { dev: dev.name }) : L(N_('{dev}: eğri girilmedi (programda hazır sigorta eğrisi yoktur; üreticinin I; t noktalarını girin)'), { dev: dev.name }) : L(N_('{dev}: en az 2 noktalı eğri girin'), { dev: dev.name }));
   return { max: max || min, min: min || max, errors };
 }
 

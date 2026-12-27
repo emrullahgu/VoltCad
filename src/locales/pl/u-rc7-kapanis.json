@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label}: {catLabel} – klasa „{text}” ({what}) nie podaje czasu; nie można sprawdzić wymagania {min} min",
+  "sınıf tanımlı": "klasa podana",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "Nie podano charakterystyki: selektywność ocenia się według wartości granicznych gG z IEC 60269, charakterystyka nie jest rysowana",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "Bezpiecznik gG bez podanej charakterystyki ocenia się według wartości granicznych z IEC 60269.",
+  "girilmedi — otomatik kesme kontrol edilemedi": "nie podano — nie można sprawdzić samoczynnego wyłączenia",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "Obwody, w których nie można sprawdzić spadku napięcia i samoczynnego wyłączenia z powodu braku długości: {list}.",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "Rozdzielnice, w których nie można sprawdzić samoczynnego wyłączenia, ponieważ nie podano Ze: {list}.",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev}: nie podano charakterystyki; podaj punkty I; t producenta lub In bezpiecznika gG",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": " (nie podano długości linii zasilającej: Ik3 jest górną granicą)",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "Obwody blisko granicy samoczynnego wyłączenia (0,9·U0 < Zs·Ia ≤ U0): {list}. Najmniejszy prąd zwarciowy obliczony z cmin = 0,9 (BOYUTLANDIR) jest w nich niewystarczający; sprawdź przekrój, charakterystykę lub RCD."
+}

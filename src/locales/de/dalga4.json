@@ -528,7 +528,6 @@
   "n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır": "Bei n parallelen Kabeln werden R und X durch n geteilt; Iz′ wird mit n multipliziert",
   " (en yüklü fazda {v})": " (in der am stärksten belasteten Phase {v})",
   "En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir": "Strom der am stärksten belasteten Phase {i} A (aus der Verteilung der einphasigen Lasten); danach wird die Schutzeinrichtung ausgewählt",
-  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.": "Stromkreise ohne Prüfung auf Spannungsfall und automatische Abschaltung wegen fehlender Leitungslänge: {list}.",
   "pano gerilimi geçersiz": "ungültige Verteilerspannung",
   "faz seçilmemiş": "keine Phase ausgewählt",
   "{alan} sayı değil": "{alan} ist keine Zahl",

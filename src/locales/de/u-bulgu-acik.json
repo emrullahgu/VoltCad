@@ -12,7 +12,7 @@
     "other": "Beschreibungen von {n} Stromkreisen in der Verteilerliste an das neue Symbol angepasst"
   },
   "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "Übersichtsschaltplan, Verteilerliste oder Strangschema in der Zeichnung ist veraltet",
-  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Alte Darstellung löschen und im PANO-Fenster neu platzieren",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Alte Darstellung löschen und im PANEL-Fenster neu platzieren",
   "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "Das Strangschema in der Zeichnung stimmt nicht mit dem Verteilerprojekt überein (Name, Leistung, Kabel oder Hauptschalter geändert)",
   "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: Der Verteiler des gezeichneten Übersichtsschaltplans und der Liste ist nicht im Projekt (gelöscht oder umbenannt)",
   "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: Übersichtsschaltplan und Liste in der Zeichnung sind veraltet; das dort angegebene Ergebnis ist nicht das der aktuellen Verteilerliste",

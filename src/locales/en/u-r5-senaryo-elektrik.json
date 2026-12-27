@@ -9,7 +9,6 @@
   "n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır": "With n parallel cables, R and X are divided by n; Iz′ is multiplied by n",
   " (en yüklü fazda {v})": " (most loaded phase {v})",
   "En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir": "Current of the most loaded phase {i} A (from the distribution of single-phase loads); the protection is selected with it",
-  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.": "Circuits not checked for voltage drop and automatic disconnection because no length was entered: {list}.",
   "pano gerilimi geçersiz": "invalid panelboard voltage",
   "faz seçilmemiş": "no phase selected",
   "{alan} sayı değil": "{alan} is not a number",

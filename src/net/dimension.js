@@ -234,6 +234,19 @@ export function izOf(pn, row, S, n = 1, loaded = 3, user = row) {
   return { manual: false, ins, method, Iz0: r.Iz, kt: r.kt, kg: r.kg, ksoil: r.ksoil, kgMissing: !!r.kgMissing, kgOut: !!r.kgOut, izMiss: r.izMiss.length ? r.izMiss : row.izMiss || [], izUnk: r.izUnk || row.izMiss?.length > 0, group: o.group, IzC: r.IzC, IzTot: r.IzC * n };
 }
 
+/**
+ * Satırın Iz'si; tali pano beslemesinde iki ucun ortam koşullarından elverişsizi (panel.js sameFeederIz ile aynı kural): kablo sıcak ya da
+ * kalabalık uçta da aynı akımı taşır. Bir ucun düzeltme girdisi eksikse sonuç yalnız üst sınırdır.
+ */
+function rowIz(X, S, n) {
+  const a = izOf(X.pn, X.row, S, n, X.loaded, X.target);
+  if (!X.child || a.busway || a.IzTot == null) return a;
+  const b = izOf(X.child, X.target, S, n, X.loaded, X.target);
+  if (b.IzTot == null || b.manual !== a.manual) return a;
+  const [m, o] = b.IzTot < a.IzTot ? [b, a] : [a, b];
+  return o.izUnk && !m.izUnk ? { ...m, kgMissing: o.kgMissing, kgOut: o.kgOut, izMiss: o.izMiss, izUnk: true } : m;
+}
+
 // ---------------------------------------------------------------- tek satır
 /**
  * Satır bağlamı (adaydan bağımsız değerler).
@@ -315,7 +328,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibLf, ibFrom: lfOnly ? t('yük akışı') : row.loadMode ? t('işletme modu: {mode}', { mode: row.loadMode }) : t('pano cetveli'), ibSrc: lfOnly ? 'lf' : row.loadMode ? 'mode' : 'panel', In, inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !(pos(row.busway?.L) && feederBuswayZ(row)) && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
-    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list,
+    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list, child: row.virtual ? list?.find((p) => p.name === String(row.no).replace(/^→/, '')) || null : null,
     srcMiss: B?.srcMiss || [],
     altMiss: altUnproven(opts.alts?.get(pn.name), B?.srcOk, sys.sys, B?.srcWhy), // PANO 'SRC' ile aynı kural
     bwLoop: feederBuswayZ(row, { loop: true }), // bara kanalı: kesit değil, tipin R′ / X′ / Icw değerleri
@@ -363,7 +376,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   const pe = Spe ?? peFor(X, S, n), nn = SN ?? nFor(X, S);
   const out = { S, n, Spe: pe, SN: nn };
   // ---- ölçüt 1
-  const iz = izOf(X.pn, X.row, S, n, X.loaded, X.target);
+  const iz = rowIz(X, S, n);
   const c1 = { key: 'c1', lines: [], status: 'ok', Iz: iz.IzTot, iz };
   if (iz.IzTot == null) { c1.status = 'unchecked'; c1.lines.push(t('Iz bulunamadı: {why} — Iz elle girilmeli', { why: iz.why })); }
   else {
@@ -541,6 +554,14 @@ export function candidateList(st, { minTot = 0 } = {}) {
   return out;
 }
 
+/** Kesiti girilmemiş ve seçilmemiş satırın ölçütleri: kesite bağlı olan hiçbir sonuç yazılmaz (PANO ile aynı: kontrol edilemedi) */
+function noSection(X, e) {
+  const st = X.row.spare ? 'na' : 'unchecked', blank = (key, x = {}) => ({ key, lines: [t('kesit girilmemiş')], hot: [0], status: st, ...x });
+  const over = !X.row.spare && X.In != null && e.c1.deviceBad; // Ib > In kesitten bağımsızdır
+  const c1 = over ? blank('c1', { status: 'bad', deviceBad: true, lines: [`Ib = ${nf(X.Ib, 1)} A > In = ${X.In} A`, t('kesit girilmemiş')] }) : blank('c1');
+  return { ...e, c1: { ...c1, Iz: null, iz: null }, c2: blank('c2', { checks: [] }), c3: X.sys.sys === 'TT' && X.rcd ? e.c3 : blank('c3', { Ik1: null, Zs: null, t: null }), c4: blank('c4', { pct: null, cum: null }) };
+}
+
 /**
  * Tek satırı boyutlandırır.
  * @returns {object} satır sonucu {pano, no, index, virtual, child, desc, Ib, In, device, sys, locked, mode, from, to, changed, criteria, governing, ok, notes}
@@ -557,7 +578,8 @@ export function dimensionRow(args) {
   const diff = args.opts?.differ?.get(`${X.pn.name}/${row.no}`) || null;
   if (diff) notes.push(powerMismatchText(diff));
   const locked = !!target.sizeLock;
-  const izProbe = izOf(X.pn, row, Scur, nCur, X.loaded, target);
+  const izProbe = rowIz(X, Scur, nCur);
+  const noS = !izProbe.busway && pos(row.S) == null && pos(target.S) == null; // kesit girilmemiş: 1,5 mm² yalnız aramanın başlangıcıdır, yargı onunla verilmez
   // eksik yükle kesit seçilmez; hat boyu ya da gruplama katsayısı bilinmiyorken kesit küçültülmez
   const unkInput = X.miss.length > 0 || (!st.onlyIncrease && (X.noL || X.zMiss.length > 0 || X.harmMiss.length > 0 || X.harmFree.length > 0 || !!izProbe.izUnk));
   const evalOnly = locked || izProbe.manual || args.checkOnly || unkInput;
@@ -634,7 +656,10 @@ export function dimensionRow(args) {
   if (diff && chosen.c1.deviceBad && chosen.S * chosen.n < Scur * nCur - 1e-9) { chosen = cur; mode = 'kept'; }
   if (chosen.c1.deviceBad) notes.push(t('Ib = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}', { Ib: nf(X.Ib, 1), In: X.In, v1: st.sizeDevice ? '' : t(' (ayarlarda "cihazı da boyutlandır")') }));
   if (chosen.c3.status === 'bad' && X.model?.model === 'MCB-60898' && X.row.curve && X.row.curve !== 'B') notes.push(t('Otomatik kesme için daha düşük ani açma eğrisi (ör. B) ya da KAK düşünün'));
-  const to = { S: chosen.S, n: chosen.n, Spe: chosen.Spe, SN: chosen.SN };
+  const unsized = noS && (evalOnly || mode === 'none' || !(X.Ib > 0)); // kesit seçilmedi: girilmemiş kalır
+  if (unsized) chosen = noSection(X, chosen);
+  if (noS) Object.assign(from, { S: null, Spe: pos(target.Spe), SN: pos(target.SN) });
+  const to = unsized ? { ...from } : { S: chosen.S, n: chosen.n, Spe: chosen.Spe, SN: chosen.SN };
   const changed = to.S !== from.S || to.n !== from.n || (to.Spe !== from.Spe && (pos(target.Spe) || to.Spe !== to.S));
   const crit = { c1: chosen.c1, c2: chosen.c2, c3: chosen.c3, c4: chosen.c4 };
   const statuses = Object.values(crit).map((c) => c.status);
@@ -714,9 +739,9 @@ export function dimensionProject(project, opts = {}) {
   opts = { ...opts, alts: altSourceMap(work, opts.net ?? null) };
   const orig = new Map();
   for (const p of work) {
-    (p.circuits || []).forEach((c, i) => orig.set(keyOf(p.name, i), { S: num(c.S, 1.5), n: Math.max(1, Math.round(num(c.n, 1))), Spe: pos(c.Spe) ?? num(c.S, 1.5), SN: pos(c.SN) ?? num(c.S, 1.5), cable: c.cable, In: num(c.In, 0) }));
+    (p.circuits || []).forEach((c, i) => orig.set(keyOf(p.name, i), { S: pos(c.S), n: Math.max(1, Math.round(num(c.n, 1))), Spe: pos(c.Spe) ?? pos(c.S), SN: pos(c.SN) ?? pos(c.S), cable: c.cable, In: num(c.In, 0) }));
   }
-  const origFeeder = new Map(work.map((p) => [p.name, { S: num(p.feeder?.S, 1), n: Math.max(1, Math.round(num(p.feeder?.n, 1))), Spe: pos(p.feeder?.Spe) ?? num(p.feeder?.S, 1), SN: pos(p.feeder?.SN) ?? num(p.feeder?.S, 1), cable: p.feeder?.cable, In: num(p.feeder?.In, 0) }]));
+  const origFeeder = new Map(work.map((p) => [p.name, { S: pos(p.feeder?.S), n: Math.max(1, Math.round(num(p.feeder?.n, 1))), Spe: pos(p.feeder?.Spe) ?? pos(p.feeder?.S), SN: pos(p.feeder?.SN) ?? pos(p.feeder?.S), cable: p.feeder?.cable, In: num(p.feeder?.In, 0) }]));
   let rows = [], iterations = 0, converged = false, res = null, sc = null;
   for (let it = 0; it < st.maxIter; it++) {
     iterations = it + 1;
@@ -859,7 +884,7 @@ export function sizePanelCircuits(pn, onlyIncrease = true, { project = null, set
   const proj = project?.list?.includes(pn) ? project : { list: [pn], source: project?.source ?? null };
   const R = dimensionProject(proj, { settings: { ...(settings || {}), scope: 'panel', panel: pn.name, onlyIncrease }, sc, ib, thd, catalog, net, power });
   const done = applyDimension(proj, R, { panels: [pn.name] });
-  return done.map((d) => ({ no: d.no, from: d.from.n > 1 ? `${d.from.n}×${d.from.S}` : d.from.S, to: d.to.n > 1 ? `${d.to.n}×${d.to.S}` : d.to.S }));
+  return done.map((d) => ({ no: d.no, from: d.from.S == null ? '—' : d.from.n > 1 ? `${d.from.n}×${d.from.S}` : d.from.S, to: d.to.n > 1 ? `${d.to.n}×${d.to.S}` : d.to.S }));
 }
 
 // ---------------------------------------------------------------- çıktı
@@ -876,13 +901,13 @@ const ibFromOut = (r) => (r.ibSrc === 'lf' ? tOut('yük akışı') : r.ibSrc ===
 export function dimensionCsv(R) {
   const head = [tOut('Pano'), tOut('Devre'), tOut('Açıklama'), tcOut('topraklama', 'Sistem'), 'Ib (A)', tOut('Ib kaynağı'), 'In (A)', tOut('Cihaz'), tOut('Kesit önce'), tOut('Kesit sonra'), 'PE (mm²)', 'N (mm²)', tOut('Kablo'), 'Iz (A)', 'kθ', 'kg', '%e', 'Σ%e', tOut('Ik maks (kA)'), 'Ik1 min (kA)', 'I²t (A²s)', 'k²S² (A²s)', tOut('Kesme süresi (s)'), tOut('İzin (s)'), 'Ö1', 'Ö2', 'Ö3', 'Ö4', tOut('Belirleyici ölçüt'), tOut('Notlar')];
   const f = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : localeNum(+v, numLocale(getOutLang()), d, false));
-  const cfg = (o) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${f(o.S, 1)}` : '');
+  const cfg = (o) => (o ? o.S == null ? '—' : `${o.n > 1 ? `${o.n}×` : ''}${f(o.S, 1)}` : '');
   const lines = R.rows.map((r) => {
     const c = r.criteria;
     const lt = c.c2.checks?.find((x) => x.where === 'start')?.lt;
     return [r.pano, r.no, r.desc, `${r.sys.sys}${r.sys.assumed ? tOut(' (kabul)') : ''}`, f(r.Ib, 1), ibFromOut(r), r.In ?? '', r.device, ...(r.busway ? ['', '', '', ''] : [cfg(r.from), cfg(r.to), f(r.to.Spe, 1), f(r.to.SN, 1)]), r.cable,
       f(c.c1.Iz, 1), f(c.c1.iz?.kt, 2), f(c.c1.iz?.kg, 2), f(c.c4.pct, 2), f(c.c4.cum, 2), f(r.IkmaxStart != null ? r.IkmaxStart / 1000 : null, 3), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3),
-      f(lt?.i2t, 0), r.busway ? '' : f((r.k * r.to.S * r.to.n) ** 2, 0), c.c3.t == null ? '' : isFinite(c.c3.t) ? f(c.c3.t, 3) : '∞', f(r.tA?.t, 2),
+      f(lt?.i2t, 0), r.busway || r.to.S == null ? '' : f((r.k * r.to.S * r.to.n) ** 2, 0), c.c3.t == null ? '' : isFinite(c.c3.t) ? f(c.c3.t, 3) : '∞', f(r.tA?.t, 2),
       statusTextOut(c.c1.status), statusTextOut(c.c2.status), statusTextOut(c.c3.status), statusTextOut(c.c4.status), governingTextOut(r.governing), r.notes.join(' · ')];
   });
   return '﻿' + [head, ...lines].map((row) => csvRow(row, csvCellQ)).join('\r\n');

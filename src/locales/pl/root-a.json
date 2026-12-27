@@ -1220,7 +1220,6 @@
   "{up} ile {sel}": "z {up}: {sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "wyznaczone z pętli faza-PE wg IEC 60909",
   "üst panodan türetildi": "wyznaczone z rozdzielnicy nadrzędnej",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "nie podano — nie sprawdzono samoczynnego wyłączenia",
   "girilmedi": "nie podano",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}, {cable}, L = {L} m, %e = {pct}, Σ%e na zasilaniu rozdzielnicy = {cum}",
   "{panel} panosundan": "z rozdzielnicy {panel}",
@@ -1264,7 +1263,6 @@
     "many": "Stwierdzono {n} niezgodności:",
     "other": "Stwierdzono {n} niezgodności:"
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "Rozdzielnice, w których nie sprawdzono samoczynnego wyłączenia, ponieważ nie podano Ze: {list}.",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "Selektywność oceniono na podstawie znormalizowanych punktów wyzwalania wg IEC 60898-1 / 60947-2 (selektywność prądowa: Is = najmniejszy prąd wyzwalania bezzwłocznego aparatu nadrzędnego). W przypadku selektywności częściowej dla prądów powyżej Is należy stosować tabele selektywności producenta.",
   "IIC (hidrojen / asetilen tipi)": "IIC (typu wodór / acetylen)",
   "IIIB iletken olmayan toz": "IIIB pył nieprzewodzący",

@@ -219,7 +219,6 @@
   "n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır": "При n параллельных кабелях R и X делятся на n; Iz′ умножается на n",
   " (en yüklü fazda {v})": " (наиболее нагруженная фаза {v})",
   "En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir": "Ток наиболее нагруженной фазы {i} А (с учётом распределения однофазных нагрузок); защита выбирается по этому значению",
-  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.": "Группы, для которых не проверены падение напряжения и автоматическое отключение из-за отсутствия длины линии: {list}.",
   "pano gerilimi geçersiz": "недопустимое напряжение щита",
   "faz seçilmemiş": "фаза не выбрана",
   "{alan} sayı değil": "{alan} не является числом",

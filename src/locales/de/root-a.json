@@ -1176,7 +1176,6 @@
   "{up} ile {sel}": "mit {up}: {sel}",
   "IEC 60909 faz-PE döngüsünden türetildi": "aus der Schleife Außenleiter-PE nach IEC 60909 abgeleitet",
   "üst panodan türetildi": "vom übergeordneten Verteiler abgeleitet",
-  "girilmedi — otomatik kesme kontrolü yapılmadı": "nicht eingegeben – automatische Abschaltung nicht geprüft",
   "girilmedi": "nicht eingegeben",
   "{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}": "{from}, {cable}, L = {L} m, %e = {pct}, Σ%e an der Verteilereinspeisung = {cum}",
   "{panel} panosundan": "von Verteiler {panel}",
@@ -1218,7 +1217,6 @@
     "one": "{n} Nichtkonformität festgestellt:",
     "other": "{n} Nichtkonformitäten festgestellt:"
   },
-  "Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.": "Verteiler, bei denen die automatische Abschaltung nicht geprüft wurde, weil Ze nicht eingegeben ist: {list}.",
   "Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.": "Die Selektivität wurde mit den genormten Auslösepunkten nach IEC 60898-1 / 60947-2 bewertet (Stromselektivität: Is = niedrigster unverzögerter Auslösestrom des vorgeschalteten Geräts). Bei Teilselektivität sind für Ströme über Is die Selektivitätstabellen des Herstellers maßgebend.",
   "IIC (hidrojen / asetilen tipi)": "IIC (Wasserstoff- / Acetylen-Typ)",
   "IIIB iletken olmayan toz": "IIIB nicht leitfähiger Staub",

@@ -2,7 +2,7 @@
  "SEMAGUNCELLE ile yerinde yenileyin": "Redraw it in place with SEMAGUNCELLE",
  "Çizimi silin ya da panoyu yeniden ekleyin": "Delete the drawing or add the panel again",
  "{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)": "{what}: could not be checked whether it is up to date (placed with an older version or its title was deleted)",
- "Çizimi silip PANO penceresinden yeniden yerleştirin": "Delete the drawing and place it again from the PANO window",
+ "Çizimi silip PANO penceresinden yeniden yerleştirin": "Delete the drawing and place it again from the PANEL window",
  "Yerleştirilmiş çizimin parçası": "Part of a placed drawing",
  " Geri yüklenmeyen bölümler: {scope}.": " Parts not restored: {scope}.",
  " Çizimle birlikte sürümdeki hâline dönecek bölümler: {parts}. Bunlarda sürümden sonra yaptığınız değişiklikler kaldırılır.": " Parts that return to their state in the version together with the drawing: {parts}. Changes you made in them after the version are removed.",

@@ -6,7 +6,7 @@
 // Kapılar arasında kullanılan tek ek bağıntı: ısınan elemanın (sigorta teli, bimetal) erime / açma I²t'si akım arttıkça artmaz (kısa sürede
 // ısı kaybı azalır). Bilinen (Ik, tk) noktası için I ≤ Ik'da t ≥ tk·(Ik/I)², I ≥ Ik'da t ≤ tk·(Ik/I)². Ürün eğrisi gerekmez.
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { ggConventional } from './fuse.js';
+import { ggConventional, setFuseGates } from './fuse.js';
 import { noTripI } from './devices.js';
 
 /**
@@ -65,6 +65,7 @@ export function fuseLimits(In, sys = '', own = null) {
   if (g.some((x) => !(x > 0))) return null;
   return { g, own: !!own, pre: [...(s?.[4] ? [[Math.sqrt(s[4] / 0.01), s[4]]] : []), ...((sys === 'NH' && NH_PRE[In]) || [])] };
 }
+setFuseGates(fuseLimits);
 /** Bilinen [I, t] noktalarından I²t bağıntısıyla süre sınırları */
 const loFrom = (pts, I) => Math.max(0, ...pts.filter((p) => I <= p[0]).map(([a, t]) => t * (a / I) ** 2));
 const hiFrom = (pts, I) => Math.min(Infinity, ...pts.filter((p) => I >= p[0]).map(([a, t]) => t * (a / I) ** 2));

@@ -16,7 +16,7 @@ import {
 import { computeProject, computePanel, panelStatus, panelEntities, riserEntities } from '../panel.js';
 import { scheduleDrift, driftFor, driftNote } from '../autocircuit.js';
 import { unitToMeter } from '../calc.js';
-import { stalePlaced, unmarkedPlaced, panelMark, riserMark, PLACED } from '../panelmark.js';
+import { stalePlaced, unmarkedPlaced, panelMark, riserMark, driftKeys, PLACED } from '../panelmark.js';
 import { registerPack } from '../rules.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { S as CAT, lookup as catLookup } from './catalog.js';
@@ -107,12 +107,16 @@ try {
 } catch (err) { console.warn('Pano yerleşimi kural paketi kaydedilemedi', err); }
 
 // yerleştirilen tek hat + cetvel ve kolon şeması: güncel işareti ve yeniden çizimi (src/panelmark.js)
+const driftOf = (ctx, pn) => { // cetvel ↔ çizim farkı kural değerlendirmesi başına bir kez hesaplanır
+  const s = sharedOf(ctx), list = ctx.list();
+  return driftFor(s.drift ||= scheduleDrift(ctx.doc, list, { unitM: unitToMeter(ctx.doc.units) }), list, pn);
+};
 PLACED.tek = {
   k: 1.6,
-  now: (ctx, name) => { const pn = ctx.list().find((p) => p.name === name), r = ctx.panels()?.get(name); return pn && r ? panelMark(pn, r, panelStatus(pn, r)) : null; },
+  now: (ctx, name) => { const pn = ctx.list().find((p) => p.name === name), r = ctx.panels()?.get(name); return pn && r ? panelMark(pn, r, panelStatus(pn, r), driftKeys(driftOf(ctx, pn))) : null; },
   draw: (ctx, name, at, h) => {
-    const list = ctx.list(), pn = list.find((p) => p.name === name), drift = driftNote(driftFor(scheduleDrift(ctx.doc, list, { unitM: unitToMeter(ctx.doc.units) }), list, pn));
-    return panelEntities(ctx.doc, pn, at, h, list, ctx.project.source, { drift }).entities;
+    const list = ctx.list(), pn = list.find((p) => p.name === name), drift = driftOf(ctx, pn);
+    return panelEntities(ctx.doc, pn, at, h, list, ctx.project.source, { drift: driftNote(drift), driftKeys: driftKeys(drift) }).entities;
   },
 };
 PLACED.kolon = {

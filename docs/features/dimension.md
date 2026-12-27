@@ -42,6 +42,8 @@
 
 **Ölçüt 1 — aşırı yük (IEC 60364-4-43 433.1):** Ib ≤ In ≤ Iz ve I2 ≤ 1,45·Iz.
 - Iz = n·Iz0·kθ·kg (·kρ gömülüde): Iz0 IEC 60364-5-52 Tablo B.52.2–B.52.5, B.52.10, B.52.12; kθ B.52.14 / B.52.15; kg B.52.17 (paralel kablolar gruplamada ayrı devre: grup = g + n − 1). Eşit paylaşım için paralel kablolar aynı tip, kesit ve boyda olmalıdır (523.7, kabul).
+- Tali pano beslemesinde Iz iki panonun ortam koşullarının (sıcaklık, gruplama, döşeme) küçük sonucudur; PANO ile aynı değerdir.
+- Kesiti girilmemiş devrede kesit seçilir ve değişiklik olarak yazılır ("önce" sütunu —). Kesit seçilemiyorsa ölçütler "kontrol edilemedi" olur.
 - I2: MCB 1,45·In (IEC 60898-1 8.6.1), kompakt / ETU 1,30·Ir (IEC 60947-2 Tablo 6), gG sigorta If (IEC 60269-1 Tablo 2; In > 16 A için 1,6·In); aM sigorta aşırı yük koruması sağlamaz.
 - Harmonik, 3F4T (IEC 60364-5-52 Ek E): 2009 tablosu — I3/Ifaz ≤ %15: faz, k = 1; %15–33: faz, k = 0,86; %33–45: nötr (IN = 3·I3), k = 0,86; > %45: nötr, k = 1. Koşul: Iesas / k ≤ Iz. Aynı düzeltilmiş kapasite Iz,h = k·Iz (nötr esaslıysa nötr akımına göre faz eşdeğeri) In ≤ Iz ve I2 ≤ 1,45·Iz denetimlerinde de kullanılır; harmonik yoksa Iz,h = Iz. AMD1:2024 seçeneğinde Tablo E.52.1 (`harmonics.js annexE2024`).
 - Ib > In ise kablo bunu çözemez: satır "yetersiz" kalır ve not yazılır (ya da "cihazı da boyutlandır").

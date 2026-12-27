@@ -2,7 +2,7 @@
  "SEMAGUNCELLE ile yerinde yenileyin": "حدّثه في مكانه باستخدام SEMAGUNCELLE",
  "Çizimi silin ya da panoyu yeniden ekleyin": "احذف الرسم أو أضف اللوحة من جديد",
  "{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)": "{what}: تعذّر فحص ما إذا كان محدّثًا (وُضع بإصدار أقدم أو حُذف عنوانه)",
- "Çizimi silip PANO penceresinden yeniden yerleştirin": "احذف الرسم وضعه من جديد من نافذة PANO",
+ "Çizimi silip PANO penceresinden yeniden yerleştirin": "احذف الرسم وضعه من جديد من نافذة PANEL",
  "Yerleştirilmiş çizimin parçası": "جزء من رسم موضوع",
  " Geri yüklenmeyen bölümler: {scope}.": " أجزاء لم تُستعد: {scope}.",
  " Çizimle birlikte sürümdeki hâline dönecek bölümler: {parts}. Bunlarda sürümden sonra yaptığınız değişiklikler kaldırılır.": " أجزاء ستعود مع الرسم إلى حالتها في الإصدار: {parts}. تُزال التغييرات التي أجريتها فيها بعد الإصدار.",

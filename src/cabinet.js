@@ -701,7 +701,7 @@ export function ratingCheck(pn, res, rating = panelRating(pn)) {
   }
   const okIncomer = InAuser && main ? InAuser <= main + 1e-9 : null;
   // kısa devre
-  const IkA = +res?.Ik3 > 0 ? +res.Ik3 : +res?.Ik > 0 ? +res.Ik / 1000 : null; // kA
+  const IkA = +res?.Ik3 > 0 ? Math.max(+res.Ik3, +res.ik3Net || 0) : +res?.Ik > 0 ? +res.Ik / 1000 : null; // kA; elle girilen Ik3 kısa devre hesabından küçükse büyüğü
   const IkLow = !IkA && res?.IkLow > 0 ? res.IkLow / 1000 : null; // yalnız Ze: U0/Ze alt sınır — dayanımı aşıyorsa kesin uygunsuz, aşmıyorsa kanıt değil
   const Icw = pos(rt.Icw), Icc = pos(rt.Icc);
   const nIk = IkA ? ipkFactor(IkA) : null;

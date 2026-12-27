@@ -192,7 +192,7 @@ export function buildPvSld(res, o = {}) {
   // not
   lines(0, Y.grid - 1.4, [
     tOut('Kablo kesitleri ve koruma değerleri GESDC hesabından (IEC 62548-1:2023, IEC 60364-7-712, IEC 61643-32 esaslı ön tasarım); madde numaraları ve kablo verisi doğrulanmalıdır.'),
-    tOut('Oluşturan: VoltCAD GESSLD · {v}', { v: res.ok ? (elecWorst(res) === 'ok' || elecWorst(res) === 'info' ? tOut('denetimler uygun') : tOut('denetimler uygun — UYARILARLA (GESDC): {v}', { v: [...new Set(res.checks.filter((k) => k.ok === false && k.severity === 'warning').map((k) => k.code))].join(', ') })) : res.ok == null ? tOut('denetim EKSİK — uygunluk kontrol edilemedi (GESDC)') : tOut('UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC') }),
+    tOut('Oluşturan: VoltCAD GESSLD · {v}', { v: res.ok ? (elecWorst(res) === 'ok' ? tOut('denetimler uygun') : tOut('denetimler uygun — UYARILARLA (GESDC): {v}', { v: [...new Set(res.checks.filter((k) => k.ok === false && k.severity !== 'error').map((k) => k.code))].join(', ') })) : res.ok == null ? tOut('denetim EKSİK — uygunluk kontrol edilemedi (GESDC)') : tOut('UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC') }),
   ]);
   if (!(o.th > 0)) tagDrawing(ents, [X0, Y0], u, `ges|00|${tag}`); // SEMAGUNCELLE yerinde yeniler
   return { ents, blocks: [...blocks], bbox: { x0: bx0, y0: by0, x1: bx1, y1: by1 }, counts };

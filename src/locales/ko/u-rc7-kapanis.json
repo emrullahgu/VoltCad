@@ -1,0 +1,12 @@
+{
+  "{label}: {catLabel} — {what} sınıfı \"{text}\" süre belirtmiyor; {min} dk gereksinimi kontrol edilemedi": "{label}: {catLabel} — {what} 등급 \"{text}\"에 시간이 없어 {min}분 요구를 확인할 수 없습니다",
+  "sınıf tanımlı": "등급 지정됨",
+  "Eğri girilmedi: seçicilik IEC 60269 gG sınır değerleriyle değerlendirilir, eğri çizilmez": "곡선 미입력: 선택차단은 IEC 60269 gG 한계값으로 평가하며 곡선은 그리지 않습니다",
+  "Eğrisi girilmemiş gG sigorta IEC 60269 sınır değerleriyle değerlendirilir.": "곡선이 입력되지 않은 gG 퓨즈는 IEC 60269 한계값으로 평가합니다.",
+  "girilmedi — otomatik kesme kontrol edilemedi": "미입력 — 자동 차단을 확인할 수 없음",
+  "Hat boyu girilmediği için gerilim düşümü ve otomatik kesme koşulları kontrol edilemeyen devreler: {list}.": "선로 길이가 입력되지 않아 전압강하와 자동 차단을 확인할 수 없는 회로: {list}.",
+  "Ze girilmediği için otomatik kesme koşulu kontrol edilemeyen panolar: {list}.": "Ze가 입력되지 않아 자동 차단을 확인할 수 없는 분전반: {list}.",
+  "{dev}: eğri girilmedi; üreticinin I; t noktalarını ya da gG sigortanın In değerini girin": "{dev}: 곡선 미입력. 제조사의 I; t 점 또는 gG 퓨즈의 In을 입력하십시오",
+  " (besleme hattının boyu girilmedi: Ik3 üst sınırdır)": " (간선 길이 미입력: Ik3은 상한값)",
+  "Otomatik kesmede sınıra yakın devreler (0,9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0,9 ile hesaplanan en küçük kısa devre akımı (BOYUTLANDIR) bu devrelerde yetmez; kesiti, eğriyi ya da KAK'ı gözden geçirin.": "자동 차단 한계에 가까운 회로 (0.9·U0 < Zs·Ia ≤ U0): {list}. cmin = 0.9로 계산한 최소 단락전류(BOYUTLANDIR)가 이 회로에서는 부족합니다. 단면적, 곡선 또는 누전차단기를 검토하십시오."
+}

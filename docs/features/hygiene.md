@@ -1,4 +1,4 @@
-# OVERKILL ve proje hijyeni (OVERKILL / -OVERKILL / HIJYEN / CLEANUP)
+# OVERKILL ve proje temizliği (OVERKILL / -OVERKILL / HIJYEN / CLEANUP)
 
 **Dosyalar:**
 - `src/overkill.js`: saf mantık. Yinelenen, örtüşen ve bozuk geometri; polyline sadeleştirme; `-OVERKILL` ayrıştırma.
@@ -107,7 +107,7 @@ TEXT, MTEXT, INSERT, HATCH, DIMENSION ve diğer türler için toleranslı derin 
 - **Elips ve spline:** Bunlar yalnız birebir çiftse silinir. Örtüşen elips ya da spline parçaları birleştirilmez.
 - **Kısıtlar ve UID:** <!-- geliştirici -->Bunlar `document.commit` tarafından korunur.<!-- /geliştirici --> Değişen nesne aynı UID'yi taşır.
 
-## Proje hijyeni hattı (`src/hygiene.js`)
+## Proje temizliği hattı (`src/hygiene.js`)
 
 Önizleme, belgenin kopyala-yaz modeli üzerinde çalışır ve belge değişmez. Nesne kayıtları paylaşılır, değişen her kayıt yeni bir nesneyle değiştirilir. "Uygula" denince değişiklikler tek geri alma adımında yazılır. Bu adım katman, blok, yazı stili ve çizgi tipi tablolarını da kapsar.
 
