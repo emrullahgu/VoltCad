@@ -382,7 +382,7 @@ export function reportSection(D, ctx = {}) {
   if (A.sel && !A.sel.Sr) sectionFailed(ctx, `${tOut('Trafo seçimi')}: ${[...A.sel.errors, ...A.sel.warnings].map((w) => toOut(w)).join('; ')}`);
   if (A.cmp?.rows?.length) {
     D.table([{ t: '#', w: 5 }, { t: tOut('Alternatif'), w: 27 }, { t: 'Sr kVA', w: 10, align: 'right' }, { t: 'P0/Pk kW', w: 14, align: 'right' }, { t: tOut('Fiyat'), w: 13, align: 'right' }, { t: 'TOC', w: 15, align: 'right' }, { t: 'PEI %', w: 16, align: 'right' }],
-      A.cmp.rows.map((r) => (r.ok ? [String(r.rank ?? (r.overload ? '!' : '')), r.name, f(r.Sr, 0), `${f(r.P0, 2)} / ${f(r.Pk, 2)}`, f(r.price, 0), f(r.TOC, 0), r.pei == null ? '' : f(r.pei * 100, 3)] : ['', r.name, '', '', '', toOut(r.error), ''])), { pt: 7.2 });
+      A.cmp.rows.map((r) => (r.ok ? [String(r.rank ?? (r.overload ? '!' : '')), r.name, f(r.Sr, 0), `${f(r.P0, 2)} / ${f(r.Pk, 2)}`, f(r.price, 0), f(r.TOC, 0), r.pei == null ? '' : f(r.pei * 100, 3)] : ['', r.name, '', '', '', r.error.split('; ').map((x) => toOut(x)).join('; '), ''])), { pt: 7.2 });
     if (!(+capFrom(A) > 0)) D.para(tOut('⚠ Enerji fiyatı girilmedi: A = B = 0, TOC yalnız satın alma fiyatıdır'), 7.8, { color: WARNC, gap: 0.3 });
     D.para(tnOut('TOC = fiyat + A·P0 + B·Pk; PVF = {pvf} ({years} yıl, %{rate}); A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF.', +st.toc.years, { pvf: f(A.cmp.pvf, 3), years: f(st.toc.years, 0), rate: f(st.toc.rate, 1) }), 7.6, { color: '0.3 0.3 0.35' });
   }

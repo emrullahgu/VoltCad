@@ -152,9 +152,10 @@ export function compareAlternatives(alts, p = {}) {
     const Sr = pos(a.Sr), P0 = pos(a.P0), Pk = pos(a.Pk), price = num(a.price);
     if (!Sr) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sr girilmeli') };
     // girilmeyen kayıp ya da fiyat 0 sayılırsa verisi olmayan seçenek en ucuz çıkar
-    const kayip = { acik: true };
-    const bad = [...errors, ...alanDenetimi([[a.Sr, 'Sr [kVA]', 0, 1e6], [a.P0 ?? '', 'P0 [kW]', 0, 1e4, kayip], [a.Pk ?? '', 'Pk [kW]', 0, 1e4, kayip], [a.price ?? '', i18n.t('Fiyat'), 0, 1e9]])];
-    if (bad.length) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sıralamaya alınmadı, eksik ya da geçersiz: {list}', { list: bad.join('; ') }) };
+    const kayip = { acik: true }, bos = (v) => String(v ?? '').trim() === '';
+    const alan = [[a.Sr, 'Sr', 0, 1e6], [a.P0, 'P0', 0, 1e4, kayip], [a.Pk, 'Pk', 0, 1e4, kayip], [a.price, i18n.t('Fiyat'), 0, 1e9]], miss = alan.filter((x) => bos(x[0]));
+    const bad = [...errors, ...(miss.length ? [t('Sıralamaya alınmadı, eksik ya da geçersiz: {list}', { list: miss.map((x) => x[1]).join(', ') })] : []), ...alanDenetimi(alan.filter((x) => !bos(x[0])))];
+    if (bad.length) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: bad.join('; ') };
     const beta = Sload ? Sload / Sr : Math.max(0, num(p.beta, 1));
     const cap = capitalization({ ...p, beta });
     const T = toc({ price, P0, Pk }, cap);
@@ -195,7 +196,7 @@ export function selectTransformer(p) {
   const blocked = nBad || (p.redundant && n < 2); // istenen koşul sağlanmadan güç önerilmez
   if (nBad) warnings.push(t('Paralel trafo sayısı 1 ya da daha büyük tam sayı olmalı ({n})', { n: String(p.n) }));
   else if (blocked) warnings.push(t('Yedekli (n−1) seçim için en az 2 trafo gerekir: trafo önerilmedi, sayıyı artırın ya da yedekliyi kapatın'));
-  if (errors.length) return { ok: false, errors, warnings };
+  if (errors.length) return { ok: false, errors, warnings, Sr: null };
   const Sreq = load * kd * (1 + reserve);
   const nEff = redundant ? n - 1 : n;
   const SperUnit = Sreq / (nEff * bmax);
