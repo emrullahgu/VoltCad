@@ -10,7 +10,7 @@ import { plotPage } from '../src/pdf.js';
 
 const lineOn = async ({ doc, opts }) => {
   const p = await plotPage(doc, opts), m = /([\d.-]+) ([\d.-]+) m ([\d.-]+) ([\d.-]+) l S/.exec(p.content);
-  return [p.w, p.h, ...m.slice(1)].map((v) => +(v * 25.4 / 72).toFixed(1));
+  return [p.w ?? p.W, p.h ?? p.H, ...m.slice(1)].map((v) => +(v * 25.4 / 72).toFixed(1));
 };
 async function both(lim, [x0, y0, x1, y1]) {
   const d = new CadDocument();
