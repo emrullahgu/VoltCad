@@ -14,7 +14,7 @@ Kod:
 Testler:
 - `tests/netgraph.test.js`
 - `tests/impact-ext.test.js`
-- Ortak çok panolu fikstür: `tests/netgraph-fixtures.js`
+- <!-- geliştirici -->Ortak çok panolu fikstür: `tests/netgraph-fixtures.js`<!-- /geliştirici -->
 
 ## Komutlar
 | Komut (AutoCAD tarzı / Türkçe) | İşlev |
@@ -110,15 +110,15 @@ SRC (kaynak, öncelik 4)
 - Pafta (layout) nesneleri de taranır. Her yük ve güzergâh hangi sayfada olduğunu (`Model` ya da pafta adı) taşır.
 
 **Pano besleme ağacı**
-`panelTopology(list)` pano besleme ağacını kurar. `src/panel.js` `computeProject` ve `riserEntities` da tali pano listesini ve kökleri bu işlevden alır. Kurallar eskisiyle birebir aynıdır:
+Pano besleme ağacı cetvelden kurulur. <!-- geliştirici -->`src/panel.js` `computeProject` ve `riserEntities` da tali pano listesini ve kökleri bu işlevden alır.<!-- /geliştirici --> Kurallar eskisiyle birebir aynıdır:
 - `kids`: `parent === ad` olan panolar, liste sırasıyla.
-- `byName`: aynı ad iki kez varsa sonraki geçerlidir.
-- Döngüde `computeProject` yine "Pano besleme döngüsü" hatası verir.
+- Aynı ad iki kez varsa sonraki geçerlidir.
+- Döngüde "Pano besleme döngüsü" hatası verilir.
 
-`src/autocircuit.js` (TESISATDENETIM) pano adlarını aynı topolojiden okur. Mevcut çıktılar değişmedi; bunu `tests/panel.test.js`, `tests/autocircuit*.test.js` ve `tests/netgraph.test.js` doğrular.
+<!-- geliştirici -->`src/autocircuit.js` (TESISATDENETIM) pano adlarını aynı topolojiden okur. Mevcut çıktılar değişmedi; bunu `tests/panel.test.js`, `tests/autocircuit*.test.js` ve `tests/netgraph.test.js` doğrular.<!-- /geliştirici -->
 
 ## Algoritmalar ve kaynaklar
-Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
+<!-- geliştirici -->Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.<!-- /geliştirici -->
 
 1. **Eşpotansiyel (linye neti)**
    - Kaynak: QElectroTech `sources/qetgraphicsitem/conductor.cpp`, `relatedPotentialConductors` / `setPropertyToPotential` (GPL-2.0-or-later).
@@ -132,7 +132,7 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 2. **Sürücü önceliği ve çakışma**
    - Kaynak: KiCad `eeschema/connection_graph.cpp`, `resolveAllDrivers` / `GetDriverPriority` (GPL-2.0-or-later).
    - Bir netin sürücüleri:
-     - güzergâh etiketleri (`_circuit` ya da E-LINYE yazısı `PANO/DEVRE`): devre, öncelik 1;
+     - güzergâh etiketleri (programın yazdığı devre bilgisi ya da E-LINYE yazısı `PANO/DEVRE`): devre, öncelik 1;
      - `PANO`+`DEVRE` öznitelikli semboller: devre, öncelik 1;
      - güzergâhın değdiği pano sembolleri: pano, öncelik 2.
    - Net adı en yüksek öncelikli sürücüden gelir.
@@ -141,9 +141,9 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
    - Devre ile başladığı panonun uyuşmaması uyarıdır.
 3. **Etiket ilişkilendirme**
    - DWG/DXF'ten okunan güzergâhta `_circuit` yoktur.
-   - Kural `electrical.js` `circuitOfRoute` ile aynıdır: güzergâha en yakın yazı, kendi yüksekliğinin 1,5 katı içindeyse kabul edilir; eşitlikte çizim sırasında önce gelen seçilir.
+   - Kural <!-- geliştirici -->`electrical.js` `circuitOfRoute` ile aynıdır: <!-- /geliştirici -->güzergâha en yakın yazı, kendi yüksekliğinin 1,5 katı içindeyse kabul edilir; eşitlikte çizim sırasında önce gelen seçilir.
    - `circuitOfRoute` gibi yalnız köşe listesi (`vertices`) taranır: E-LINYE katmanındaki `LINE` yazıyla etiketlenmez, kapalı çoklu çizginin kapanış parçası hesaba katılmaz (`routeLengths` ve pano eşitlemesiyle tutarlı). `LINE` güzergâhı bağlantı için yine kullanılır.
-   - Yalnız 1,5·max(h) yarıçapındaki adaylar ızgarayla aranır. Sonuç tam taramayla aynıdır; rastgele fikstürle test edildi.
+   - <!-- geliştirici -->Yalnız 1,5·max(h) yarıçapındaki adaylar ızgarayla aranır. Sonuç tam taramayla aynıdır; rastgele fikstürle test edildi.<!-- /geliştirici -->
 4. **Enerjisiz elemanlar**
    - Kaynak: pandapower `pandapower/topology/graph_searches.py` `unsupplied_buses`, `create_graph.py` (BSD-3-Clause, © pandapower geliştiricileri).
    - Kaynaktan derinlik öncelikli arama yapılır. Açık şalterin girişi enerjili, çıkışı enerjisizdir; açık anahtar kenarı keser.
@@ -155,9 +155,9 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 
 ## Hesaplanan büyüklükler
 **Devrenin bağlı gücü**
-- Çizimde sembolü varsa: `P = Σ(GUC × adet) / 1000` [kW]. Adet = sütun × satır; `electrical.js` `collectCircuits` ile aynıdır.
+- Çizimde sembolü varsa: `P = Σ(GUC × adet) / 1000` [kW]. Adet = sütun × satır<!-- geliştirici -->; `electrical.js` `collectCircuits` ile aynıdır<!-- /geliştirici -->.
 - Sembolü yoksa pano cetvelindeki `P` [kW] kullanılır.
-- İkisi de var ve farklıysa büyük olan kullanılır, `powerMismatch` bulgusu iki değeri de yazar.
+- İkisi de var ve farklıysa büyük olan kullanılır, bulgu iki değeri de yazar.
 
 **Etkilenen toplam**
 - Formül: `ΣP = Σ devre P + Σ(devresiz yük W)/1000`.
@@ -175,23 +175,25 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 | Tür | Şiddet | Açıklama |
 |---|---|---|
 | `loop` | hata | Pano besleme döngüsü (A → B → A, kendini besleyen pano). Döngüdekiler enerjisizdir. |
-| `missingParent` | hata | Panonun üst panosu projede yok. |
-| `duplicatePanel` / `duplicateCircuit` | hata | Aynı adlı iki pano / cetvelde aynı numaralı iki devre var. |
-| `missingPanel` | hata | Yük sembolü projede olmayan panoya bağlı. Enerjisizdir. |
-| `driverConflict` / `panelShort` | hata | Aynı nette iki devre / iki pano var. |
+| Üst pano yok | hata | Panonun üst panosu projede yok. |
+| Yinelenen ad | hata | Aynı adlı iki pano / cetvelde aynı numaralı iki devre var. |
+| Pano yok | hata | Yük sembolü projede olmayan panoya bağlı. Enerjisizdir. |
+| Çakışma | hata | Aynı nette iki devre / iki pano var. |
 | `unsupplied` | hata | Kaynağa bağlı olmayan yüklerin toplamı (adet, kW). |
 | `orphan` | uyarı | `PANO` / `DEVRE` özniteliği yok ve sembol bir devre güzergâhı üzerinde değil. |
-| `noCircuit` | uyarı | `PANO` var ama `DEVRE` yok. |
+| Devresiz | uyarı | `PANO` var ama `DEVRE` yok. |
 | `inferred` | uyarı | Devre öznitelikten değil güzergâhtan çıkarıldı. |
-| `notInPanel` | uyarı | Devre çizimde var, cetvelde satırı yok. Şalter bilgisi eksiktir. |
-| `panelMismatch` | uyarı | Devre güzergâhı başka bir panodan başlıyor. |
-| `untaggedRoute` | uyarı | Panodan çıkan güzergâhın devresi yok. |
-| `orphanRoute` | uyarı | Güzergâhın devresinin ne sembolü ne cetvel satırı var. |
-| `emptyCircuit` | uyarı | Cetvelde `P = 0` ve çizimde sembol yok. |
-| `unknownPanelSymbol` | uyarı | Pano sembolündeki ad projede tanımlı değil. |
-| `powerMismatch` | uyarı | Cetveldeki P ile çizimdeki ΣGUC farklı; hesaplar büyük güçle yapılır. |
-| `panelOnly` | bilgi | Devre yalnız cetvelde var, çizimde sembolü yok. |
-| `floatingRoute` | bilgi | Hiçbir pano ya da devreye bağlı olmayan güzergâh parçası. |
+| Cetvelde yok | uyarı | Devre çizimde var, cetvelde satırı yok. Şalter bilgisi eksiktir. |
+| Pano uyuşmuyor | uyarı | Devre güzergâhı başka bir panodan başlıyor. |
+| Etiketsiz güzergâh | uyarı | Panodan çıkan güzergâhın devresi yok. |
+| Sahipsiz güzergâh | uyarı | Güzergâhın devresinin ne sembolü ne cetvel satırı var. |
+| Boş devre | uyarı | Cetvelde `P = 0` ve çizimde sembol yok. |
+| Tanımsız pano sembolü | uyarı | Pano sembolündeki ad projede tanımlı değil. |
+| Güç farkı | uyarı | Cetveldeki P ile çizimdeki ΣGUC farklı; hesaplar büyük güçle yapılır. |
+| Yalnız cetvelde | bilgi | Devre yalnız cetvelde var, çizimde sembolü yok. |
+| Bağlantısız güzergâh | bilgi | Hiçbir pano ya da devreye bağlı olmayan güzergâh parçası. |
+
+<!-- geliştirici -->
 
 ## Sorgu API'si (`src/netgraph.js`)
 - `buildNetGraph(doc, project, {tol, missingParentAsRoot})` → `G`. İçerik:
@@ -212,6 +214,8 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 - `summarize(G, keys)`
 - `impactCsv(G, rep)`: `;` ayraçlı, UTF-8 BOM.
 - `issueCounts(G)`
+
+<!-- /geliştirici -->
 
 ## CSV raporu
 **Başlık bölümü**
@@ -244,6 +248,8 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 - Not: "devre güzergâhtan çıkarıldı" ya da "GUC yok".
 
 ## Sınırlar
+- Ek kutusu olarak yalnız `VC_BUAT` ve `VC_SAYAC` tanınır. Başka bir buat bloğu kullanıyorsanız `PANO` özniteliğini boş bırakın.
+- `PANO` / `DEVRE` özniteliği boş sembol iki devrenin köşesine denk gelirse iki devre birleşir ve sürücü çakışması bildirilir. Sembole pano ve devreyi yazın.
 - Yalnız VoltCAD yük sembolleri yük sayılır: priz ve aydınlatma kategorisi (`electrical.js` `LOAD_CATS`).
 - Pano sembolleri `pano` kategorisindedir. Trafo sembolü `VC_TRAFO` yalnız gösterim için trafo düğümüne bağlanır.
 - Tek hat şemasındaki `VC_MCB` sembolleri devre şalterine eşlenmez. Hedef pano/devre adıyla ya da şalter ağacından seçilir.

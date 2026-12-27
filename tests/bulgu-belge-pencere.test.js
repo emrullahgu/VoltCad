@@ -16,7 +16,8 @@ test('F1 penceresi: menüdeki ad belgede yoksa komutun belgede geçen adı aran�
   let form;
   setHost({ h, app: {}, editor: {}, openDlg: (fn) => { form = new El('form'); fn(form, () => {}, () => {}); } });
   openHelpSearch(['OLMAYANAD', 'BOYUTLANDIR']);
-  for (let i = 0; i < 300 && !/dimension\.md/.test(form.textContent); i++) await new Promise((r) => setTimeout(r, 10));
+  for (let i = 0; i < 300 && !/Boyutlandırma motoru/.test(form.textContent); i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(form.querySelector('input').value, 'BOYUTLANDIR');
-  assert.match(form.textContent, /dimension\.md/);
+  assert.match(form.textContent, /Boyutlandırma motoru/); // docs/features/dimension.md
+  assert.doesNotMatch(form.textContent, /docs\/|\.md/); // dosya yolu kullanıcıya gösterilmez
 });

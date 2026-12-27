@@ -68,7 +68,7 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
 Bir eklenti çizime bağlı veriyi modül değişkeninde tutuyorsa sekme değişince başka çizime sızar. Sırayla:
 
 1. Veriyi belge nesnesinde ya da `WeakMap(doc)` içinde tutun. Ek iş gerekmez.
-2. Olmuyorsa `registerDocState({ key, save(doc), restore(doc, durum | undefined), forget? })` ekleyin. `restore` tanımsız durumda sıfırlamalıdır.
+2. <!-- geliştirici -->Olmuyorsa `registerDocState({ key, save(doc), restore(doc, durum | undefined), forget? })` ekleyin.<!-- /geliştirici --> `restore` tanımsız durumda sıfırlamalıdır.
 3. Belge olaylarını `modelDoc.on` yerine `onActiveDoc(fn)` ile dinleyin; geçişte `('load', { switch: true }, doc)` gelir.
 4. Belgeye geç yazan eşzamansız işi `holdTabs(söz)` ile bildirin ya da sonunda `H.modelDoc === doc` olduğunu denetleyin.
 

@@ -8,8 +8,8 @@
 - Testler: `tests/compare.test.js` (saf mantık, LibreDWG ile gerçek DXF gidiş-dönüşü), `tests/compare-ext.test.js` (sahte ana makineyle eklenti), `tests/pano-al.test.js` (pano alma).
 
 **Çekirdeğe dokunulmadı.** Kaplama, diğer eklentiler gibi `renderer.overlay` zincirine eklenir (ETKI, Geçmiş önizlemesi ile aynı yol).
-Değişiklik sonrası yenileme `registerCommitHook`, kalıcılık `registerNativeHook`, işlemler İşlem API'si (`src/ops.js applyOps`) ile yapılır.
-`src/ext-api.js`, `renderer.js`, `editor.js`, `main.js`, `document.js` değişmedi.
+<!-- geliştirici -->Değişiklik sonrası yenileme `registerCommitHook`, kalıcılık `registerNativeHook`, işlemler İşlem API'si (`src/ops.js applyOps`) ile yapılır.
+`src/ext-api.js`, `renderer.js`, `editor.js`, `main.js`, `document.js` değişmedi.<!-- /geliştirici -->
 
 ## Komutlar
 | Komut | Takma adlar | İş |
@@ -29,14 +29,14 @@ Değişiklik sonrası yenileme `registerCommitHook`, kalıcılık `registerNativ
 
 ## Model
 A = geçerli çizim, B = karşı çizim. Karşı çizim üç kaynaktan gelir:
-1. **DWG / DXF**: aynı ayrıştırıcı işçiyle okunur ve ayrı bir `CadDocument`'e yüklenir. Genel eklenti yükleme kancaları
+1. **DWG / DXF** dosyası kendi biçiminde okunur. <!-- geliştirici -->**DWG / DXF**: aynı ayrıştırıcı işçiyle okunur ve ayrı bir `CadDocument`'e yüklenir. Genel eklenti yükleme kancaları
    (`registerLoadHook`) **çalışmaz**: onlar açılan dosyayı geçerli çizim sayar (standart denetimi izlemesi, dış başvuru çözümü, sayım
-   tablosu yenileme, "DXF kayıpsızlığı / uyumluluğu" iletileri, son yükleme özetleri). Karşı belge salt okunurdur; bunların yerine
+   tablosu yenileme, "DXF kayıpsızlığı / uyumluluğu" iletileri, son yükleme özetleri).<!-- /geliştirici --> Karşı belge salt okunurdur; bunların yerine
    yalnız içeriği geri kuran saf adımlar gerçek açılıştaki sırayla uygulanır: `restoreFromDxf` (alan, dinamik blok, yay uzunluğu
-   ölçüsü, tablo) → `applyPassthrough` (tutamaç, yabancı veri, VOLTCAD XDATA alanları) → bölge geri kurulumu → `applyDxfUids`
+   ölçüsü, tablo) → `applyPassthrough` (tanıtıcı, yabancı veri, VOLTCAD XDATA alanları) → bölge geri kurulumu → `applyDxfUids`
    (VoltCAD'in DXF'e yazdığı UID'ler).
 2. **.vcad**: `decodeVcad` + `migrateVcad` (v1 dosyalar UID alır). Dosyadaki pano projesi de alınır.
-3. **Adlandırılmış sürüm** (`SURUM`, `src/versions.js`): aynı IndexedDB deposundan okunur; sürümdeki pano projesi de alınır.
+3. **Adlandırılmış sürüm** (`SURUM`, `src/versions.js`): bu cihazdaki sürüm geçmişinden okunur; sürümdeki pano projesi de alınır.
 
 Varsayılan yön "B eski, A yeni"dir: yalnız A'da olan **eklendi**, yalnız B'de olan **silindi** sayılır. Diyalogdaki "Karşı çizim YENİ"
 seçeneği (`reverse`) adları ve önce/sonra değerlerini değiştirir; eşleme aynı kalır.
@@ -45,14 +45,13 @@ seçeneği (`reverse`) adları ve önce/sonra değerlerini değiştirir; eşleme
 Her adım yalnız önceki adımlarda eşleşmeyen nesnelere bakar (Speckle `DiffExtension` iki anahtarlı eşleme fikri ve IfcDiff
 tolerans / özellik filtresi fikri; kod alınmadı):
 1. **UID**: kalıcı VoltCAD kimliği (`src/uid.js`). Her iki tarafta tekil olmalı.
-2. **Tutamaç (handle)**: `dxfident.normHandle`, aynı nesne tipi şartıyla. Çift ayrıca "ilişkili" olmalı: aynı içerik, aynı geometri,
-   `moveMax` içinde aynı şekil ya da yakın konum. Aynı kökten ayrılmış iki dosyada yeni nesneler aynı "sonraki tutamacı" alabilir;
-   ilişkisiz çift tutamaçla eşlenmez. Aday çiftlerin (en az 8) %20'sinden azı ilişkiliyse dosyaların tutamaçları ilişkisiz sayılır
+2. **Tanıtıcı (handle)**: `dxfident.normHandle`, aynı nesne tipi şartıyla. Çift ayrıca "ilişkili" olmalı: aynı içerik, aynı geometri, taşıma sınırı içinde aynı şekil ya da yakın konum. Aynı kökten ayrılmış iki dosyada yeni nesneler aynı "sonraki tanıtıcısı" alabilir;
+   ilişkisiz çift tanıtıcıyla eşlenmez. Aday çiftlerin (en az 8) %20'sinden azı ilişkiliyse dosyaların tanıtıcıları ilişkisiz sayılır
    ve bu adım tümüyle atlanır (raporda not düşülür).
-3. **İçerik özeti**: `dxfident.contentHash` (kimlik alanları atılmış normal içerik).
+3. **İçerik özeti**: kimlik alanları dışında içeriği aynı olan nesneler (`dxfident.contentHash`).
 4. **Toleranslı içerik**: sayılar `q = 4·tol` ızgarasına yuvarlanmış tam içerik; ardından yalnız geometri (özellikler hariç).
 5. **Taşıma**: öteleme bağımsız şekil anahtarı. Temsilci nokta orijine taşınır (`transformEntity`), aynı anahtarlı en yakın
-   aday `moveMax` içinde eşlenir.
+   aday taşıma sınırı (`moveMax`) içinde eşlenir.
 6. **Yakınlık**: aynı tip; sınır kutusu merkezleri arası uzaklık `d ≤ max(proxAbs, proxFactor · max(boyA, boyB))`.
 
 5 ve 6 küresel açgözlü atamadır: tüm aday kenarlar uzaklığa göre sıralanır, iki ucu da boşsa eşlenir. Aday araması tip
@@ -62,7 +61,7 @@ grubunda x'e göre sıralı pencereyle yapılır.
 `D` = iki çizimin birleşik sınır kutusu köşegeni.
 - `tol = max(1e-6, D · 1e-8)` (`VCCOMPARETOL` > 0 ise o)
 - `proxAbs = max(10·tol, D · 0,001)`, `proxFactor = 0,5`
-- `moveMax = max(10·tol, D · 0,1)`. UID ya da tutamaçla eşlenmiş nesnede taşıma uzaklığı sınırsızdır.
+- Taşıma sınırı (`moveMax`): 10·tolerans ile çizim köşegeninin (D) %10'undan büyük olanı. UID ya da tanıtıcıyla eşlenmiş nesnede taşıma uzaklığı sınırsızdır.
 
 ### Sınıflandırma
 Eşleşen çiftte kimlik ve dosya düzeni alanları (handle, uid, xdata, sahiplik işaretçileri, `numberOf…` sayaçları, köşe sıra no'su)
@@ -98,7 +97,7 @@ biçimi farklıysa bu geometri farkıdır ("Öznitelik konumu / biçimi").
 
 **Blok tanımları**: adlı bloklar (anonimler hariç) için normalleştirilmiş içerik özeti.
 
-**Pano cetvelleri**: panolar ada göre eşlenir. Eklenen satırlar ve değişen alanlar `autocircuit.js panelDiff(B, A)` ile bulunur.
+**Pano cetvelleri**: panolar ada göre eşlenir. <!-- geliştirici -->Eklenen satırlar ve değişen alanlar `autocircuit.js panelDiff(B, A)` ile bulunur.<!-- /geliştirici -->
 Silinen satırlar ters yöndeki `panelDiff(A, B)`'nin "eklenen"leridir. Pano düzeyi alanlar (gerilim, besleme…) ayrıca karşılaştırılır.
 
 ## Arayüz
@@ -120,12 +119,12 @@ gösterge sayımları verir. Kaplama yalnız model sekmesinde çizilir; görün�
 
 Liste en çok 1 500 satır gösterir; tam liste CSV'dedir.
 
-**"Al" (karşıdakini al).** Seçilen farklar İşlem API işlemlerine çevrilir (`acceptOps`) ve `applyOps` ile **tek geri alma adımı**
+**"Al" (karşıdakini al).** Seçilen farklar **tek geri alma adımı**
 olarak uygulanır (U ile geri alınır):
 - yalnız A'da → silinir
 - yalnız B'de → B'deki nesne eklenir. Eksik katman (B'deki özellikleriyle) ve blok tanımları (iç içe olanlar dahil) aynı adımda
-  eklenir. B'nin UID'si A'da boşsa korunur, değilse yeni UID verilir. Tutamaç çakışması `ensureUniqueHandles` ile çözülür.
-- eşleşen → A'daki nesne B'deki içerikle değişir. **A'nın UID'si ve tutamacı korunur.** Geçiş verisinin yükleme özeti
+  eklenir. B'nin UID'si A'da boşsa korunur, değilse yeni UID verilir. Tanıtıcı çakışması kendiliğinden çözülür.
+- eşleşen → A'daki nesne B'deki içerikle değişir. **A'nın UID'si ve tanıtıcısı korunur.** Geçiş verisinin yükleme özeti
   silinir: nesne "değişmiş" sayılır.
 
 Yön seçeneği "al"ı etkilemez: "al" her zaman karşı çizimin hâlini geçerli çizime getirir. Aynı adlı **adlı** blok A'da varsa
@@ -164,14 +163,14 @@ ve karşılaştırmaya "eklendi" olarak girmez.
 (50 000 nesneden büyük çizimde 1,5 sn). Karşı belge aynı kalır. Yeni bir çizim açılınca karşılaştırma kapanır.
 
 ## Kalıcılık
-- **.vcad**: belge kapsamlı `docExt.compare = {v: 1, opts, last: {source, kind, t, stats, summary}, clouds: [UID…]}`. Varsayılan
+- **.vcad**: karşılaştırma ayarları, son karşılaştırmanın özeti ve bulutlar saklanır. Varsayılan
   ayarlarla ve karşılaştırma yapılmamışsa yazılmaz. DWG/DXF açılınca önceki projenin verisi taşınmaz.
 - **DXF**: revizyon bulutları sıradan LWPOLYLINE nesneleridir, DXF'e yazılır. Karşılaştırma durumu DXF'e yazılmaz.
 
 ## Rapor
 - **CSV** (Türkçe Excel): `;` ayırıcı, ondalık virgül, UTF-8 BOM. Başlıkta A/B adları, yön, tolerans ve özet bulunur. Bölümler:
   Nesne, Öznitelik, Katman, Blok tanımı, Pano, Pano satırı. Sütunlar: No, değişiklik, eşleme yöntemi, nesne, katman, A/B UID
-  ve tutamaçları, konum, ayrıntı.
+  ve tanıtıcıları, konum, ayrıntı.
 - **PDF** (A4): künye, özet tablosu (renkli), nesne farkları (en çok 2 000 satır), blok öznitelik farkları, katman, blok tanımı
   ve pano cetveli farkları.
 
@@ -182,7 +181,7 @@ ve karşılaştırmaya "eklendi" olarak girmez.
   MULTILEADER, ACAD_TABLE, ham geçiş varlıkları) taşıma algılanmaz.
 - Yakınlık eşlemesi sezgiseldir. Yan yana bir nesne silinip aynı tipte başka biri eklenirse "değişti" görünebilir. Gerekirse
   diyalogda "Geometrik yakınlıkla eşle" kapatılır.
-- UID taşımayan DWG ve UID yazılmamış DXF dosyaları tutamaç ve içerikle eşlenir. İki ilgisiz dosyada tutamaç adımı kendiliğinden
+- UID taşımayan DWG ve UID yazılmamış DXF dosyaları tanıtıcı ve içerikle eşlenir. İki ilgisiz dosyada tanıtıcı adımı kendiliğinden
   atlanır.
 - Pano cetveli farkı yalnız pano projesi taşıyan kaynaklarda (.vcad, sürüm) vardır; DWG/DXF'te pano projesi yoktur: geçerli projenin panoları "eklendi" sayılmaz, karşılaştırılmadığı iletide söylenir.
 - "Al" yalnız çizim nesnelerini alır; panolar **Panolar** listesinden alınır. Alınmayan katman, blok tanımı ve pano farklarının sayısı iletide yazılır.

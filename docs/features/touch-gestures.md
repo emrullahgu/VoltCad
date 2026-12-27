@@ -29,12 +29,12 @@ Parmak noktayı örttüğü için büyüteç parmağın altındaki bölgeyi 2,5 
 
 ### Kalem ve parmak ayrımı
 
-Kalem (`pointerType: "pen"`) editörde fare gibi işlenir: kesin nokta koyar, ekranın üstünde gezinirken imleci gösterir. Kalem bir kez kullanıldıktan sonra (`VCTOUCHPEN` = 1):
+Kalem editörde fare gibi işlenir: kesin nokta koyar, ekranın üstünde gezinirken imleci gösterir. Kalem bir kez kullanıldıktan sonra (`VCTOUCHPEN` = 1):
 
 - Parmak yalnız gezinir: kaydırma, kıstırma, çift dokunma (sığdır), çok parmakla dokunma. Parmak dokunuşu nokta koymaz, nesne seçmez.
 - **Avuç reddi**: kalem ekrana değerken ve kalktıktan sonraki 300 ms içinde gelen parmak dokunuşları yok sayılır. Kalem değdiğinde süren bir parmak jesti iptal edilir.
 
-Kalemin silgi ucu (Pointer Events: `button` 5 / `buttons` 32) ayrı tanınır (`pointerKind` → `eraser`). Bu birimde ona özel eylem bağlanmadı; silgi ucu kalem gibi davranır.
+Kalemin silgi ucu (Pointer Events: `button` 5 / `buttons` 32) ayrı tanınır (`pointerKind`). Bu birimde ona özel eylem bağlanmadı; silgi ucu kalem gibi davranır.
 
 ## Tek işaretçili alternatifler (WCAG 2.2 2.5.1)
 
@@ -49,7 +49,7 @@ Kalemin silgi ucu (Pointer Events: `button` 5 / `buttons` 32) ayrı tanınır (`
 | Uzun bas (büyüteç) | `⌕` düğmesi ya da `BUYUTEC`: araçta her dokunuşta büyüteç |
 | Uzun bas (seçime ekle) | Pencere seçimi, `QSELECT` |
 
-Yüzen düğmeler yalnız dokunmatik arayüzde (`body.touch-ui`, bkz. `VCTOUCHUI`) ve `VCTOUCHBTN` = 1 iken görünür. Çizim alanının sağ üst köşesindedir (RTL dillerde sol üst), en az 44 × 44 px'tir ve `env(safe-area-inset-*)` payını alır. Yakınlaştır / uzaklaştır / sığdır düğmeleri etkin komutu iptal etmez.
+Yüzen düğmeler yalnız dokunmatik arayüzde (`body.touch-ui`, bkz. `VCTOUCHUI`) ve `VCTOUCHBTN` = 1 iken görünür. Çizim alanının sağ üst köşesindedir (RTL dillerde sol üst), en az 44 × 44 px'tir ve ekranın güvenli alanında durur. Yakınlaştır / uzaklaştır / sığdır düğmeleri etkin komutu iptal etmez.
 
 ## Komutlar ve değişkenler
 
@@ -85,7 +85,7 @@ Hepsi kullanıcı tercihidir (`scope: 'registry'`), tarayıcıda saklanır, çiz
 | Kalem kalktıktan sonra avuç reddi | 300 ms | VoltCAD seçimi, **doğrulanmalı** |
 | Büyüteç boyutu / büyütme / parmak boşluğu | 120 px / 2,5× / 32 px | VoltCAD seçimi, **doğrulanmalı** |
 
-Olay modeli W3C Pointer Events 3'tür (`pointerdown/move/up/cancel`, `pointerId`, `pointerType`, `button`, `buttons`). Hammer.js gibi bir jest kütüphanesi kullanılmadı (plan §2.2 kararı); tanıyıcı ≈ 300 satırlık saf modüldür.
+Olay modeli W3C Pointer Events 3'tür (`pointerdown/move/up/cancel`, `pointerId`, `pointerType`, `button`, `buttons`). <!-- geliştirici -->Hammer.js gibi bir jest kütüphanesi kullanılmadı (plan §2.2 kararı); tanıyıcı ≈ 300 satırlık saf modüldür.<!-- /geliştirici -->
 
 ## Eklenti API'si
 
@@ -114,5 +114,5 @@ pointerFiltered(type, e, ed)                                     // editor.js ç
 - Gerçek cihazda (iPhone, Android, kalemli tablet) deneme yapılmadı. Eşikler sentetik dizilerle sınandı (§6 K-M7).
 - Tarayıcının kendi `dblclick` olayı dokunmatik çift dokunmada da gelebilir. Bizim çift dokunma eylemimizden sonraki 600 ms içinde çizim alanındaki `dblclick` yutulur (çift düzenleme olmasın). Hiç gelmiyorsa davranış aynıdır.
 - Araç etkinken iki/üç parmakla dokunma bir eylem yapmaz. "Son noktayı geri al" araçtan araca değiştiği için bu birimde bağlanmadı.
-- iOS Safari'de `navigator.vibrate` yoktur, titreşim olmaz.
+- iOS Safari'de titreşim olmaz.
 - Silgi ucuna özel eylem yoktur.

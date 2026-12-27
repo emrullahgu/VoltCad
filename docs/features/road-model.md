@@ -1,5 +1,7 @@
 # Yol modeli: en kesit ve armatür düzeni (`src/road/model.js`)
 
+<!-- geliştirici -->
+
 Dalga 4 / 4A birimi **road-model**. Yol aydınlatması hesabının (road-luminance, road-illum, road-ti-rei, road-ext)
 ortak girdisidir. Modül DOM kullanmaz. Doğrudan `node --test tests/road-model.test.js` ile sınanır.
 

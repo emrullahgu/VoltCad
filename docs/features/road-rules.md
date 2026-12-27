@@ -1,5 +1,7 @@
 # Yol aydınlatması sınıfları (road-rules, Dalga 4A)
 
+<!-- geliştirici -->
+
 Saf mantık: `src/road/classes.js`. Veri: `src/rules/en13201-2.json`, `src/rules/tedas-yol-2022.json`.
 Test: `tests/road-classes.test.js`. Arayüz (YOLKURAL vb.) road-ext biriminde (4D) gelir; bu birim komut eklemez.
 

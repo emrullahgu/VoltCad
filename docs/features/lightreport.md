@@ -49,7 +49,7 @@ Bu birim hesap sonucu yazmaz; yalnız diğer birimlerin sakladığı sonuçları
    çubuğu; son ızgara hesabı aynı adlı mahale aitse sahte renkli aydınlık düzeyi raster görüntüsü ve lejant); hesap
    yüzeyleri tablosu (Em / Emin / Emax / Uo / g2, gerekli Em / Uo, ✓ ✗); uygunluk tablosu (ölçüt, hesaplanan, koşul, sonuç);
    UGR noktaları; güç yoğunluğu. Mahale bağlanmayan UGR noktaları ayrı tabloda.
-5. **Acil aydınlatma** — EN 1838 denetimi (`src/ext/emergency.js` son sonucu; yoksa etiketli nesne varsa denetim yeniden
+5. **Acil aydınlatma** — EN 1838 denetimi (son denetim sonucu; yoksa etiketli nesne varsa denetim yeniden
    çalıştırılır): kaçış yolu / anti-panik / yüksek risk özet satırları, vurgu noktaları, işaret kapsamı, akü süresi,
    kamaşma tablosu, bulgular ve acil aydınlatma sorumluluk notu.
 6. **Enerji** — mahal başına ΣP, LPD, normalize LPD; kayıtlı enerji kaynağı varsa LENI ve sınır sütunları.
@@ -62,8 +62,8 @@ PDF'te yer imleri (ana hat) bölüm ve mahal / armatür düzeyindedir.
 
 | Mahal kaynağı | Nereden | Plan |
 |---|---|---|
-| FOTOMETRİ koşusu | `ext.photometry.runs` ("Çizime yaz ve rapora kaydet") | Son ızgara (`ext.lightviz.last`) aynı ad (boş ad = "Alan"), kaynak, Em / Emin / Emax ve MF ise: sınır, alan, armatürler (ölçek: saklanan `toM`). Eşleşmezse (yeniden hesaplanmış, kaydedilmemiş) görüntü konmaz ve uyarı yazılır |
-| Hesap yüzeyi grubu | `doc._lightcalc.results` (YUZEYHESAP; görev alanı + yakın çevre + arka plan bir mahal) | Yüzey çizim nesnesinin halkası (UID ile) + sınır içindeki çizim armatürleri |
+| FOTOMETRİ koşusu | "Çizime yaz ve rapora kaydet" ile saklanan hesap | Son ızgara aynı ad (boş ad = "Alan"), kaynak, Em / Emin / Emax ve MF ise: sınır, alan, armatürler (saklanan ölçekle). Eşleşmezse (yeniden hesaplanmış, kaydedilmemiş) görüntü konmaz ve uyarı yazılır |
+| Hesap yüzeyi grubu | YUZEYHESAP sonucu ( görev alanı + yakın çevre + arka plan bir mahal) | Yüzey çizim nesnesinin halkası (UID ile) + sınır içindeki çizim armatürleri |
 
 - **UGR:** UGRNOKTA koşusunun adı mahal adıyla eşleşirse (büyük / küçük harf ve Türkçe i/ı farkı yok sayılır) en büyük UGR
   mahale yazılır; "< 10" sonuçlar 10 kabul edilir.
@@ -71,7 +71,7 @@ PDF'te yer imleri (ana hat) bölüm ve mahal / armatür düzeyindedir.
 - **Güncellik:** FOTOMETRİ ve UGRNOKTA koşuları, hesaba giren armatürlerin (konum, duruş, tip, akı), alandaki armatürlerin ve hesap alanının parmak iziyle saklanır. Rapor üretilirken güncel çizimle karşılaştırılır. Fark varsa sonuç "BAYAT" sayılır: FOTOMETRİ'de mahalin bütün ölçütleri, UGRNOKTA'da yalnız UGR ölçütü "kontrol edilemedi" olur ve uyarı yazılır. Parmak izi taşımayan eski kayıtların kararı korunur, güncelliğinin denetlenemediği uyarı olarak yazılır. Acil aydınlatma denetimi rapor üretilirken güncel çizimde yeniden çalıştırılır.
 - Bir odanın yüzeylerinden yalnız bir bölümü eskiyse eski yüzeyler adıyla yazılır, yüzey tablosunda BAYAT görünür ve o oda için son karar verilmez; güncel yüzeylerin kendi satırları kalır.
 - **Gereksinim:** mahal ayarı (açık değer) → mahal ayarındaki profil → hesap yüzeyi tanımındaki profil (`_calcsurf.p`) ve
-  görev gereksinimi (`E`, `U`). Profiller `src/rules/en12464-1.json` (ya da AYDKURAL ile projeye kaydedilen kullanıcı
+  görev gereksinimi (`E`, `U`). Profiller programın kural tablosunun (ya da AYDKURAL ile projeye kaydedilen kullanıcı
   tablosu) `profiller` dizisinden okunur. Calcsurf yalnız `Em` / `Uo`'yu kullanır; rapor ek olarak şu isteğe bağlı alanları
   okur: `UGRL` (eşanlamlı `UGR_L`), `Ra`, `Ez`, `Em_duvar`, `Em_tavan`, `madde`. Programla gelen üç profil **kurgusaldır**
   ve UGRL / Ra içermez; gerçek değerler kullanıcı tarafından yürürlükteki TS EN 12464-1'den girilir.
@@ -96,9 +96,9 @@ PDF'te yer imleri (ana hat) bölüm ve mahal / armatür düzeyindedir.
 
 ### Standart madde atıfları
 
-Numaralar standartların içindekiler düzeninden ve araştırma belgesinden (`docs/arastirma/2026-11-30-dialux-relux-entegrasyonu.md`
+<!-- geliştirici -->Numaralar standartların içindekiler düzeninden ve araştırma belgesinden (`docs/arastirma/2026-11-30-dialux-relux-entegrasyonu.md`
 §2, §3) yeniden çıkarılmıştır; 2011 ve 2021 baskılarında tasarım ölçütleri bölümü bir madde kaydığı için iki baskı da
-verilir. **Tümü yürürlükteki TS EN nüshasından doğrulanmalıdır** (`src/rules/*.json` `madde` alanlarıyla aynı kabul).
+verilir.<!-- /geliştirici --> **Tümü yürürlükteki TS EN nüshasından doğrulanmalıdır**<!-- geliştirici --> (`src/rules/*.json` `madde` alanlarıyla aynı kabul)<!-- /geliştirici -->.
 
 | Rapor öğesi | Bağıntı / karşılaştırma | EN 12464-1:2021 | EN 12464-1:2011 |
 |---|---|---|---|
@@ -112,7 +112,7 @@ verilir. **Tümü yürürlükteki TS EN nüshasından doğrulanmalıdır** (`src
 | Etkinlik profilleri (Em, Uo, UGRL, Ra) | kullanıcı tablosu (`profiller`) | etkinlik çizelgeleri bölümü | §5 çizelgeleri |
 | MF | MF = LLMF · LSF · LMF · RSMF (CIE 97:2005) | §5.9 (bakım faktörü) | §4.9 |
 
-| Acil aydınlatma (bölüm 4) | EN 1838:2013 |
+| Acil aydınlatma (bölüm 5) | EN 1838:2013 |
 |---|---|
 | Genel (kamaşma sınırları, Ra ≥ 40, tepki süresi) | §4.1 |
 | Kaçış yolu (merkez hattı Emin, orta bant, Emax / Emin) | §4.2 |
@@ -120,7 +120,7 @@ verilir. **Tümü yürürlükteki TS EN nüshasından doğrulanmalıdır** (`src
 | Yüksek riskli görev alanı | §4.4 |
 | Güvenlik işaretleri (görüş mesafesi, parıltı) | §5 |
 
-EN 1838:2024 baskısı 2013'ün yerini almıştır; madde düzeni farkları doğrulanmamıştır (`src/rules/en1838.json` notu).
+EN 1838:2024 baskısı 2013'ün yerini almıştır; madde düzeni farkları doğrulanmamıştır<!-- geliştirici --> (`src/rules/en1838.json` notu)<!-- /geliştirici -->.
 Enerji sayfasındaki LENI bağıntısı (W = W_L + W_P, LENI = W / A) EN 15193-1:2017 kavramıdır; bu birim LENI hesaplamaz.
 
 ## Enerji
@@ -133,15 +133,15 @@ Enerji sayfasındaki LENI bağıntısı (W = W_L + W_P, LENI = W / A) EN 15193-1
   (mahal sayfasında yalnız üstündeki armatürlerin ΣP'si bilgi olarak verilir).
 - P, fotometri dosyasındaki seçili lamba setinin gücüdür (EULUMDAT 26f / IES giriş gücü); sürücü kaybı dosyada yoksa dahil
   değildir. Mahaldeki tiplerden birinin gücü yoksa ΣP "güç eksik" yazılır ve LPD hesaplanmaz.
-- LENI (TS EN 15193-1: W = W_L + W_P, LENI = W / A) bu birimde **hesaplanmaz**. Enerji birimi (L11)
+- LENI (TS EN 15193-1: W = W_L + W_P, LENI = W / A) bu birimde **hesaplanmaz**. <!-- geliştirici -->Enerji birimi (L11)
   `registerLightEnergySource` ile `{rows: [{name, area, P, LPD?, LENI?, limit?, limitLabel?, ok?}], label, note}`
-  döndürünce enerji sayfası bu satırları kullanır.
+  döndürünce enerji sayfası bu satırları kullanır.<!-- /geliştirici -->
 
 ## Kullanılan motor ve kabuller satırı
 
 Varsayılan motor "doğrudan bileşen" dir ve rapor her mahal sayfasında şu notu taşır: *Yalnız doğrudan bileşen: tavan, duvar ve
-zemin yansımaları dahil değildir — sonuç gerçek aydınlık düzeyinin altında kalır.* Dolaylı bileşen hesaplayan bir birim
-(radyozite) `registerLightReportPart({key, label, engine: 'indirect', assume: (ctx) => [...]})` kaydederse motor satırı
+zemin yansımaları dahil değildir — sonuç gerçek aydınlık düzeyinin altında kalır.* Dolaylı bileşen
+`RADYOZITE` ile hesaplandıysa motor satırı
 "doğrudan + dolaylı yaklaşımı" olur, not kalkar ve birimin kabul satırları listeye eklenir.
 
 ## Eklenti API'si (`src/ext-api.js`, `// ---- d2z/lightreport ----`)
@@ -177,8 +177,8 @@ lightEnergy(ctx)  // ilk dolu yanıt
   her mahal için ayrı alan saklanmaz. Görüntü en uzun kenarda ≤ 640 piksel.
 - Plan hesap çerçevesindedir (UCS döndürülmüşse yerel eksenlerde).
 - Rapor sınırları: 200 mahal, 100 armatür tipi, mahal başına 40 yüzey, 400 acil satırı.
-- Sahne / DALI tabloları, izolüks eğrileri ve değer ızgarası tablosu bu sürümde rapora alınmaz (ilgili birimlerin elektrik
-  raporu bölümleri vardır); eklenti sayfası kancasıyla eklenebilir.
+- <!-- geliştirici -->Sahne / DALI tabloları, izolüks eğrileri ve değer ızgarası tablosu bu sürümde rapora alınmaz (ilgili birimlerin elektrik
+  raporu bölümleri vardır); eklenti sayfası kancasıyla eklenebilir.<!-- /geliştirici -->
 - Duvar / tavan aydınlık düzeyi (Em,duvar, Em,tavan) profil alanları okunur ama düşey yüzey sonuçları mahal denetimine henüz
   bağlanmaz (yüzey tablosunda görünür).
 

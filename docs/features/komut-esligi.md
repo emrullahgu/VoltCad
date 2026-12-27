@@ -18,7 +18,7 @@ Bütün 2B komut, takma ad ve değişkenlerin çalıştırılmış durumu: [komu
 
 ## Komut tablosu
 
-Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi var. **kısmi** — farkı "Farklar ve eksikler" bölümünde yazılı.
+Durum: **tam** — istem sırası ve seçenekler karşılandı. **kısmi** — farkı "Farklar ve eksikler" bölümünde yazılı.
 
 İstemler AutoCAD'in İngilizce metniyle verilmiştir. `→` sonraki istem demektir.
 
@@ -127,7 +127,7 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 - **SPLINE.** Teğet verilmeyen uçlar doğal uçtur (ikinci türev sıfır). AutoCAD uçta çok az farklı bir eğri çizebilir. toLerance, eğriyi tolerans içinde tutarak gereksiz ara noktaları atar.
 - **TRIM, EXTEND.** PROJMODE saklanır ama 2B çizimde etkisizdir. İki kipte de öteki kipin seçenekleri istemde görünmese de yazılabilir (Hızlı'da `F` Çit ve `E` kenar uzantısı).
 - **FILLET, CHAMFER, LENGTHEN, JOIN, BLEND, EXPLODE.** Kurallar ve sınırlamalar: [duzenleme-secenekleri.md](duzenleme-secenekleri.md).
-- **MIRROR.** MIRRTEXT 0 ve 1 desteklenir: [duzenleme-secenekleri.md](duzenleme-secenekleri.md) ("Aynada yazı").
+- **MIRROR.** MIRRTEXT 0 (varsayılan: yazı okunur kalır) ve 1 (yazı da aynalanır) desteklenir: [text-editor.md](text-editor.md) ("Ters ve baş aşağı TEXT").
 
 - **ARRAY.** Yol ve polar diziler ayrı nesnelerdir; ilişkili dizi yalnız dikdörtgendir. Levels, Z direction, Axis of rotation ve Expression yok. ARRAYPATH yolun tıklanan uca yakın ucundan başlar. Eski diyalog ARRAYRECTDLG komutunda ve **Değiştir → Dizi** menüsündedir.
 - **DIVIDE, MEASURE.** Noktalar yay, elips ve spline'ın tam üstündedir; aralık gerçek eğri uzunluğudur. MEASURE açık nesnede seçime yakın uçtan başlar.

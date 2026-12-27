@@ -8,6 +8,10 @@ Odanın içine tıklanır; hedef aydınlık düzeyi için gereken armatür sayı
 |---|---|
 | `AYD`, `AYDINLATMA`, `LUX` | Oda içine tıklayın ya da oda sınırını (kapalı polyline) seçin; pencerede değerleri girip **Armatürleri yerleştir** düğmesine basın |
 
+Menü: **Elektrik → Aydınlatma → Aydınlatma hesabı**.
+
+Pencerede girilenler: mahal türü ya da hedef Ē [lx], tavan yüksekliği H, çalışma düzlemi ve sarkma [m], armatür akısı Φ [lm], armatür gücü [W], kullanım faktörü UF, bakım faktörü MF, armatür sembolü ve sembol boyu [m]. H, çalışma düzlemi, Φ, UF ve MF olmadan hesap yapılmaz; açılıştaki değerler örnektir, projenize göre değiştirin.
+
 ## Hesap
 
 - Armatür sayısı: N = E·A / (Φ·UF·MF). Pencere ayrıca oda indeksini k, ulaşılan Ē değerini, W/m² ve W/m²/100 lx değerlerini gösterir.

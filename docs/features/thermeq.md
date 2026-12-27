@@ -4,7 +4,7 @@ OG kabloların sürekli akım taşıma kapasitesini IEC 60287-1-1 / 60287-2-1 y�
 ve yağlı trafoların üst yağ / sıcak nokta sıcaklıklarını, göreli yaşlanmasını ve ömür kaybını IEC 60076-7 fark denklemleriyle
 24 saatlik yük çevrimi üzerinde bulur. OG kablosunda IEC 60364-5-52 tablosu kullanılırsa `OG.AMPASITE` uyarısı verir.
 
-Kaynak: Dalga 3 planı §2.2 (thermeq), diğer araçlar araştırması §8.3 "OG kablo ampasitesi", "Trafo yüklenmesi ve ısıl yaşlanma".
+<!-- geliştirici -->Kaynak: Dalga 3 planı §2.2 (thermeq), diğer araçlar araştırması §8.3 "OG kablo ampasitesi", "Trafo yüklenmesi ve ısıl yaşlanma".<!-- /geliştirici -->
 
 ## Dosyalar
 
@@ -30,8 +30,7 @@ vardır. "Elektrik hesap raporuna ekle" işaretlenirse rapora iki bölüm ekleni
 
 ## Saklama
 
-Durum proje eklenti verisinde `project.ext.thermeq` (`.vcad` ve tarayıcı proje kaydı) tutulur:
-`{studies: [{id, name, sample, cable, inst, Iload, nm: {LF, delta}}], active, tx: {enabled, useSource, Sr, peakKVA, input}, report}`.
+Çalışmalar ve trafo girdileri `.vcad` dosyasında saklanır (`project.ext.thermeq`).
 Çizim nesnesi üretilmediği için DXF'e yazılmaz.
 
 ## Kablo modeli (IEC 60287)
@@ -56,7 +55,7 @@ katmanlar yalıtım sayılır), metal ekran (tel/şerit/boru; kesit `A` ya da `R
 
 Sürekli akım: I = √{[Δθ − Wd(0,5T1 + n(T2+T3+T4))] / [R·T1 + nR(1+λ1)T2 + nR(1+λ1+λ2)(T3+T4)]} (60287-1-1 §1.4.1.1).
 Ekran sıcaklığı θs = θ − (I²R + 0,5Wd)·T1, havada yüzey sıcaklık farkı ve borudaki ortalama hava sıcaklığı θm akımla birlikte
-yinelenir. `conductorTemperature` verilen yük akımında iletken sıcaklığını (R(θ) ve λ1(θs) tutarlı) bisection ile bulur.
+yinelenir. Verilen yük akımında iletken sıcaklığını (R(θ) ve λ1(θs) tutarlı) bisection ile bulur.
 
 Neher-McGrath (1957) karşılaştırması: aynı iç dirençlerle toprak ısıl direnci
 Re = ρ/2π·[ln(Dx/De) + LF·ln(4L·F/Dx)], Dx = 1,02·√(δ·24 h) (δ toprak ısıl yayınımı, varsayılan 0,0018 m²/h). LF = 1'de
@@ -73,7 +72,7 @@ Fark denklemleri (IEC 60076-7:2005 Ek C, denklem C.6–C.11; 2018 baskısında E
 - Ömür kaybı (§6.3): L = Σ V·Dt
 
 Isıl sabitler (x, y, k11, k21, k22, τo, τw) Tablo 5'ten soğutma türüne göre gelir, trafoya özgü değerlerle değiştirilebilir.
-Δθhr verilmezse H·gr (§8.1.2). R = Pk/P0 kaynak trafosu (`project.source.Pk`) ve KAYIPRAPOR P0 değerinden
+Δθhr verilmezse H·gr (§8.1.2). R = Pk/P0 kaynak trafosu ve KAYIPRAPOR P0 değerinden
 (`transformerLossRatio`) alınır; "Kaynak trafosu / proje yükünü kullan" açıkken profil, proje tepe yükü / Sr oranına ölçeklenir.
 24 h çevrim dakikalık adımla (Dt ≤ τw/2) periyodik kalıcı duruma ulaşana dek tekrarlanır (en çok 10 gün). Sınırlar Tablo 4
 (dağıtım / orta / büyük güç; normal çevrimsel, uzun ve kısa süreli acil); θh > 140 °C'de gaz kabarcığı uyarısı (§7).
@@ -91,10 +90,10 @@ Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO 
 
 ## Doğrulama
 
-- IEC 60076-7:2005 Ek C örnek yük çevrimi (girdiler testte): 41 adımın hepsinde sıcak nokta ±2 K içinde (en büyük fark
+- IEC 60076-7:2005 Ek C örnek yük çevrimi : 41 adımın hepsinde sıcak nokta ±2 K içinde (en büyük fark
   ≈ 0,05 K), ömür kaybı 8851 min ±%2.
 - IEC 60287: yayımlanmış basit öğretici örnek (R = 0,387 mΩ/m, ΣT = 8,38 K·m/W, Δθ = 65 K → 142 A) ±%3; 12/20 kV 1×240 Cu
-  üçgen gömülü kablo için testte bağımsız olarak adım adım yazılmış el hesabı (R′, ys, yp, λ1, T1, T3, T4) ±%3.
+  üçgen gömülü kablo için adım adım el hesabı (R′, ys, yp, λ1, T1, T3, T4) ±%3.
   Düz dizilişte iki uçtan topraklı ekran λ1′ değerleri, üç ekran devresinin (ΣIs = 0, eşit ekran gerilimi) doğrudan
   karmaşık sayısal çözümüyle karşılaştırılır: toplam ve orta kablo %1, dış kablolar %15 içinde (tests/thermeq-fix.test.js).
   CIGRE TB 880 vakaları yeniden dağıtım hakkı nedeniyle depoya konmadı; kendi beklenen değerlerimiz kullanıldı.

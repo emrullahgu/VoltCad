@@ -24,20 +24,20 @@ Basit 3B yapı (duvar, kolon, kanal, pano gövdesi vb.) için AutoCAD'in klasik 
 - Kulak kırpma: basit (kendini kesmeyen, deliksiz) n köşeli çokgen n−2 üçgene ayrılır (doğrusal ara köşeler alan katkısı olmadığından atlanır); üçgen alanları toplamı çokgen alanına eşittir (testlerde doğrulanır).
 - 3DFACE alanı: ½|AB × AC| + ½|AC × AD|. 3B mesafe: d = √(Δx² + Δy² + Δz²).
 - DXF grup kodları (AutoCAD DXF Reference, ENTITIES): 39 kalınlık (LINE, CIRCLE, ARC, LWPOLYLINE; R12'de POLYLINE), 38 LWPOLYLINE yüksekliği, 210/220/230 ekstrüzyon yönü, 70 3DFACE görünmez kenar bayrakları (1, 2, 4, 8 = 1.–4. kenar). Hem DXF 2004 hem R12 (AC1009) çıktısı ezdxf `recover` denetiminde 0 hata / 0 düzeltme verir ve değerler geri okunur.
-- OCS (AutoCAD DXF Reference, Arbitrary Axis Algorithm): N = (0,0,−1) için OCS X = (−1,0,0), Y = (0,1,0) → WCS (x, y, z) = (−x, y, −z). CIRCLE/ARC/LWPOLYLINE/TEXT/INSERT/SOLID noktaları ve yüksekliği OCS'de, LINE/ELLIPSE/MTEXT/POINT/SPLINE/3DFACE noktaları WCS'dedir; kalınlık her türde ekstrüzyon yönünde uzanır. 3B görünüm (bloklar dahil: x aynalanır, Z işaret değiştirir), Özellik paneli ve EXTRUDE bu dönüşümü uygular; taşı/döndür vb. dönüşümlerde (normalizeOcs) yükseklik ve kalınlığın işareti de çevrilir, 3B konum korunur.
+- OCS (AutoCAD DXF Reference, Arbitrary Axis Algorithm): N = (0,0,−1) için OCS X = (−1,0,0), Y = (0,1,0) → WCS (x, y, z) = (−x, y, −z). CIRCLE/ARC/LWPOLYLINE/TEXT/INSERT/SOLID noktaları ve yüksekliği OCS'de, LINE/ELLIPSE/MTEXT/POINT/SPLINE/3DFACE noktaları WCS'dedir; kalınlık her türde ekstrüzyon yönünde uzanır. 3B görünüm (bloklar dahil: x aynalanır, Z işaret değiştirir), Özellik paneli ve EXTRUDE bu dönüşümü uygular; taşı/döndür vb. dönüşümlerde (`normalizeOcs`) yükseklik ve kalınlığın işareti de çevrilir, 3B konum korunur.
 
 ## Blok parçalama (EXPLODE, BURST, parçalayarak INSERT)
 Parçalar 3B konumunu korur (`src/explodez.js`): WCS z′ = zScale·(z − taban Z) + ekleme Z; kalınlık zScale ile çarpılır, ters OCS'li (0,0,−1) blok aynalanır. VSOLID her ölçekte katı kalır. ACIS katısı Z'si değişmiyorsa ham kalır, değişiyorsa üçgen ağı katısına (VSOLID), ham ağ (POLYFACE, MESH) 3DFACE'lere çevrilir. Ağa çevrilemeyen ACIS katısı içeren blok parçalanmaz, ileti nedenini söyler. Eşit olmayan XY ölçeğinde elipse dönen daire ve yayın kalınlığı saklanamaz.
 
 ## Kabuller
-- Daire 64 kenarlı düzgün çokgenle, polyline yayları `bulgePts` örneklemesiyle yaklaşık alınır (çokgen alanı gerçek alandan biraz küçüktür).
+- Daire 64 kenarlı düzgün çokgenle, polyline yayları kirişlerle yaklaşık alınır (çokgen alanı gerçek alandan biraz küçüktür).
 - Ağda düşey kenarlar yalnız polyline köşelerinde ve dairenin çeyrek noktalarında görünür (AutoCAD ISOLINES=4 benzeri); kapak köşegenleri görünmez, sınır kenarları görünür.
-- ELEV değerleri oturum boyunca geçerlidir (çizim dosyasına yazılmaz) ve özelliklerini `editor.newEntityProps()` ile alan komutların yeni nesnelerine uygulanır: çizim araçları, BOUNDARY, LISP `(command ...)`. Yükseklik nesnenin Z'sine eklenir (çizim araçlarında Z = 0 olduğundan Z = yükseklik). Kopya/dizi/yapıştır, LISP `entmake` ve 3DFACE (Z'yi kendisi alır) etkilenmez. DIVIDE/MEASURE noktaları ve blokları bölünen nesnenin yüksekliğine konur.
+- ELEV değerleri oturum boyunca geçerlidir (çizim dosyasına yazılmaz) ve şu komutların yeni nesnelerine uygulanır: çizim araçları, BOUNDARY, LISP `(command ...)`. Yükseklik nesnenin Z'sine eklenir (çizim araçlarında Z = 0 olduğundan Z = yükseklik). Kopya/dizi/yapıştır, LISP `entmake` ve 3DFACE (Z'yi kendisi alır) etkilenmez. DIVIDE/MEASURE noktaları ve blokları bölünen nesnenin yüksekliğine konur.
 
 ## Sınırlamalar
 - Delikli profil (iç halka) ve kendini kesen profil kapağı EXTRUDEAG'de üretilmez (uyarı verilir); delikli profil için EXTRUDE (katı) kullanılır.
 - Gizli çizgi stili bir yaklaşımdır: yalnız yüzler (3DFACE, kalınlık yan yüzleri, SOLID) örter; kalınlıksız 2B nesneler örtmez. Z kesitinde kesit yüzeyi doldurulmaz.
-- libredwg-web 0.9.4, DWG/DXF açılırken LINE/CIRCLE/ARC kalınlığını (BT tipli alan) aktarmaz; LWPOLYLINE kalınlık/yüksekliği ve 3DFACE bayrakları okunur. Tüm değerler `.vcad`, DXF 2004 ve DXF R12 çıktısında korunur.
+- DWG/DXF açılırken LINE/CIRCLE/ARC kalınlığı okunamaz; LWPOLYLINE kalınlık/yüksekliği ve 3DFACE bayrakları okunur. Tüm değerler `.vcad`, DXF 2004 ve DXF R12 çıktısında korunur.
 - 3B görünümde pencereyle seçim ve kenar ortası / merkez yakalaması yoktur. Nokta yalnız köşeden verilir. Tutamaçlar seçimi taşır.
 - 3B ölçüm yalnız köşelere yakalar (kenar ortası/kesişim yok). EXTRUDE yalnız Z yönünde (WCS) yükseltir; eğik ekstrüzyon yönlü (210 ≠ 0,0,±1) nesneler 3B görünümde XY düzleminde kabul edilir.
 - Paftada (kâğıt alanı) EXTRUDEAG/3DFACE çalışır, ancak 3B görünüm yalnız Model'i gösterir.

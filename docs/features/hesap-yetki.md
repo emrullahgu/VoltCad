@@ -6,8 +6,8 @@
 `src/license/notice.js` (Hakkında verisi), `src/ext/license.js` (arayüz, komut kapısı, PRO rozeti); ana süreç
 `electron/ipc/license.cjs` (şifreli önbellek, cihaz kimliği, RFC 8252 loopback); sunucu `server/` (ayrı paket, bağımlılık yok,
 ayrıntı `server/README.md`); kökte `NOTICE`. Testler: `tests/license-client.test.js`, `tests/license-ipc.test.js`, `tests/license-ui.test.js`,
-`tests/license-r5-sunucu.test.js`, `server/tests/*.test.js` (`cd server && node --test tests/*.test.js`). Yerel deneme ortamı tek
-komuttur: `cd server && npm run dev:all`.
+`tests/license-r5-sunucu.test.js`, `server/tests/*.test.js` (`cd server && node --test tests/*.test.js`). <!-- geliştirici -->Yerel deneme ortamı tek
+komuttur: `cd server && npm run dev:all`.<!-- /geliştirici -->
 
 Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §2.1–2.2, §6.2 madde 12, §8.1 Ü6.1/Ü6.2/Ü6.5/Ü6.7, §9 karar 1, 2, 12.
 
@@ -64,6 +64,8 @@ gerilim düşümü ve kablo kesiti kilitlenmez. Açma, kaydetme, dışa aktarma 
 - Parola değişince, iki adımlı doğrulama kapatılınca ve hesap silinince sahibine e-posta gider. Parola sıfırlama giriş kilidini
   açar (iki adımlı doğrulama açıksa açmaz). Parola isteyen işlemlerdeki yanlış denemeler de kilide sayılır.
 
+<!-- geliştirici -->
+
 ## Yetki belirteci
 JWS compact, `alg: EdDSA` (RFC 8037), `typ: vc-ent+jwt`, `kid`. Talepler: `iss`, `aud` (`voltcad-desktop` | `voltcad-web`),
 `sub`, `jti`, `iat`, `nbf`, `exp` (24 saat), `grace` (14 gün), `plan`, `features`, `limits`, `seat`, `trial`, `dev` (cihaz özeti).
@@ -93,6 +95,8 @@ Sınırların davranışı:
   (`{audience: 'voltcad-storage', device}`, `typ: vc-svc+jwt`). İstemcide `src/license/servicetoken.js` alır, imzasını, `typ`, `aud`,
   `iss` ve cihazını denetler, yalnız bellekte tutar ve süresi dolmadan yeniler. Bulut depoya yalnız bu belirteç gider.
 
+<!-- /geliştirici -->
+
 ## Deneme
 30 gün, kart istenmez, doğrulanmış e-posta, hesap başına bir kez; bir kez 14 gün uzatılır (deneme sürerken ya da bittikten
 sonraki 30 gün içinde). Hesap silinip aynı e-postayla yeniden açılınca deneme tekrarlanamaz (aşağıda KVKK). Deneme bitince sunucu hizmetleri ve Pro rozetli özellikler kapanır; GPL istemci çalışmaya devam eder.
@@ -121,8 +125,8 @@ Metin değişince ya da kayıtta alınamadıysa uygulama girişten sonra ve dene
 
 ## Hakkında (GPL)
 `HAKKINDA`: sürüm, GPL-3.0-or-later bildirimi, sürüm etiketli kaynak bağlantısı (`…/tree/v<sürüm>`), marka notu ve üçüncü
-taraf listesi. Kökteki `NOTICE` ve `LICENSE` masaüstü paketine `extraResources` olarak girer. Liste ile `package.json`
-bağımlılıkları test ile eşleştirilir.
+taraf listesi. Kökteki `NOTICE` ve `LICENSE` masaüstü paketine `extraResources` olarak girer. <!-- geliştirici -->Liste ile `package.json`
+bağımlılıkları test ile eşleştirilir.<!-- /geliştirici -->
 
 ## Komutlar
 | Komut | Takma adlar | İnceleme modu |
@@ -134,18 +138,22 @@ bağımlılıkları test ile eşleştirilir.
 | `EKIPKATIL` | `TEAMJOIN` | yasak (ağ) |
 | `HESAPGELISTIRICI` | `ACCOUNTDEV` | yasak (ayar yazar) |
 
+<!-- geliştirici -->
+
 ## Diğer birimler için
 `src/ext-api.js` "Ü6: hesap-yetki" bloğu: `hasFeature(f)`, `requireFeature(f, {label})`, `proBadge(f)`, `licenseState()`,
 `onLicenseChange(fn)`, `registerFeatureCommand(f, names)`. Ödeme birimi (Ü6.3) sunucuda `server/src/billing-bridge.js`
 ile `applySubscription` ve `applyTeamSubscription` çağırır. Satın alma mantığı `src/license/purchase.js` içindedir; penceresi yoktur. `HESAP` penceresindeki "Aboneliği yönet" sunucunun
 `/account/subscription` sayfasını açar. Eğitim filigranı için `licenseState().watermark === 'edu'` okunur (PDF tarafı bağlanmadı).
 
+<!-- /geliştirici -->
+
 ## Sınırlar ve açık kararlar
-- Üretim dağıtımı, alan adı, KMS, gerçek anahtar ve e-posta sağlayıcısı yok (plan §8.3). Yapılacaklar: `server/DAGITIM.md`.
+- Üretim dağıtımı, alan adı, KMS, gerçek anahtar ve e-posta sağlayıcısı yok (plan §8.3). <!-- geliştirici -->Yapılacaklar: `server/DAGITIM.md`.<!-- /geliştirici -->
 - Hız sınırı ve giriş kilidi sunucu belleğindedir, veri JSON dosyasındadır: her hizmetten tek süreç çalışır. Kilit, bir hesabın
   e-postasını bilen birinin o hesabı 15 dakikalığına giriş yapamaz duruma getirmesine izin verir (sıfırlama ile açılır).
-- Web sürümünde hesap sunucusu kökeni CSP `connect-src` listesinde olmadığı için çıkış kapısı isteği reddeder; web görüntüleyici
-  ürünü (Ü6.6) dar CSP'ye bu kökeni eklemeli.
+- <!-- geliştirici -->Web sürümünde hesap sunucusu kökeni CSP `connect-src` listesinde olmadığı için çıkış kapısı isteği reddeder; web görüntüleyici
+  ürünü (Ü6.6) dar CSP'ye bu kökeni eklemeli.<!-- /geliştirici -->
 - Çıkış kapısı önizlemesi istek gövdesini gösterir: yenileme belirteci kullanıcının kendi ekranında görünür.
 - Komut → özellik listesinin kesin hâli ürün kararıdır.
 - Ed25519 plan gereği seçildi (mağaza güven zinciriyle aynı doğrulayıcı). Kuantum sonrası imzaya (ML-DSA) geçiş `kid` / `typ`

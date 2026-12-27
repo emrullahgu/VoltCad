@@ -1,6 +1,6 @@
 # XLINE ve RAY (sonsuz çizgi ve ışın)
 
-XLINE iki yöne, RAY tek yöne sonsuz uzanır. Saf geometri `src/infline.js`, sınama `tests/r5-xline-ray.test.js`, `tests/r5-xline-ray-review.test.js`.
+XLINE iki yöne, RAY tek yöne sonsuz uzanır. <!-- geliştirici -->Saf geometri `src/infline.js`, sınama `tests/r5-xline-ray.test.js`, `tests/r5-xline-ray-review.test.js`.<!-- /geliştirici -->
 
 ## Çizme
 
@@ -20,7 +20,7 @@ XLINE iki yöne, RAY tek yöne sonsuz uzanır. Saf geometri `src/infline.js`, s�
 | Baskı, SVG | PDF'te çizdirilen pencereye (paftada görünüm penceresine), SVG'de çizim kapsamına kırpılır |
 | XCLIP | Kırpılan blokta yalnız sınırın içi, ters kırpmada sınırın iki yanından sonsuza giden kısımlar çizilir |
 | Tarama, SINIR | Sınır sayılır; ilişkili taramada sınır nesnesi olur. Kesişimler ekranın ya da çizim kapsamının dışındaysa arama büyütülür. HPGAPTOL yalnız RAY'in gerçek başlangıcını köprüler, paralel iki doğruyu birleştirmez |
-| Pano, blok | Seçimde yalnız sonsuz doğru varsa baz noktası ilk doğrunun baz noktasıdır |
+| Kopyalama panosu, blok | Seçimde yalnız sonsuz doğru varsa baz noktası ilk doğrunun baz noktasıdır |
 | 3B görünüm | Çizim kapsamına kırpılır (sığdırmayı büyütmez); 3B dosyaya aktarılmaz |
 | Eğik yön (Z'li) | Kırpma, kopma, taşıma ve tutamaçta eğim ve yükseklik korunur; 2B işlemler plan izdüşümünde çözülür |
 | LISP | `entget` 10 (nokta) ve 11 (yön) gruplarını verir; `entmake` ve `entmod` bunlarla çalışır |
@@ -35,7 +35,7 @@ XLINE iki yöne, RAY tek yöne sonsuz uzanır. Saf geometri `src/infline.js`, s�
 | ÖTELE | Aynı türde paralel kopya; Noktadan geçen seçeneğinde uzaklık doğruya diktir |
 | KOPAR | XLINE → iki RAY; RAY → LINE + RAY |
 
-Türü değişen nesne yeni tutamaç (handle) alır; geri alma özgün nesneyi döndürür.
+Türü değişen nesne yeni tanıtıcı (handle) alır; geri alma özgün nesneyi döndürür.
 
 ## Kayıt
 

@@ -35,7 +35,7 @@ sürümlü bir ileti protokolüyle konuşur. Ne yapabilecekleri manifestte isted
 ## Paket biçimi
 
 * **Klasör / zip / .vcplugin:** kökte (ya da tek bir üst klasörde) `manifest.json` ve manifestteki `main` dosyası
-  (varsayılan `main.js`). İmza isteğe bağlı olarak `signature.json` dosyasında ya da manifestin `signature` alanında.
+ <!-- geliştirici --> (varsayılan `main.js`)<!-- /geliştirici -->. İmza isteğe bağlı olarak `signature.json` dosyasında ya da manifestin `signature` alanında.
 * **Tek .js:** dosya `/* voltcad-plugin { …manifest JSON… } */` yorum bloğuyla başlar; kod bloğun ardından gelir.
 * Sınırlar: paket 8 MB, kod 4 MB, manifest 64 KB; arşiv açıldığında 16 MB'ı aşarsa reddedilir.
 * Eklenti kodu klasik betiktir (ES `import` yok); `async function (voltcad) { … }` gövdesinde katı kipte çalışır,
@@ -121,7 +121,7 @@ uygulama nesneleri olmadan çalışır), CPU / bellek tüketebilir (yönetici "D
 `read-drawing` izniyle okuduğunu `network` izni varsa bildirdiği kökene gönderebilir. Bu yüzden izin onayında riskler
 gösterilir ve imza / güvenilir konum mekanizması vardır.
 
-### Dalga 4D sertleştirmesi
+### Ek güvenlik önlemleri
 
 Nabız bekçisi (yanıt vermeyen eklenti uyarıyla durdurulur), eklenti ağ günlüğü (`PLUGINNETLOG`), eklenti başına ağ
 ilkesi (sor / kapalı), `modify-drawing` için "her seferinde sor", yanıt bekleyen çağrı sınırı ve manifest v2
@@ -193,17 +193,17 @@ yazılıp yeniden adlandırılır; böylece yerinde bir bağ (sembolik / sabit) 
 ## Otomatik yüklenen LISP için güven
 
 LISP sekmesindeki kütüphanede "Açılışta otomatik yükle" işaretli dosyalar (acad.lsp benzeri) artık açılışta
-`registerLispAutoloadGuard` koruyucusundan geçer. Güven **dosya içeriğinin SHA-256 özetine** verilir (`decideLispAutoload`):
+güvenlik denetiminden geçer. Güven **dosya içeriğinin SHA-256 özetine** verilir (`decideLispAutoload`):
 SECURELOAD = 0 → yüklenir; özet güvenilir listedeyse → yüklenir; SECURELOAD = 2 → yüklenmez; SECURELOAD = 1 → "Yükleme /
 Bir kez yükle / Her zaman yükle" sorulur. Dosya değişirse yeniden sorulur. Koruyucu hata verirse dosya yüklenmez.
-Ü0 (Y-3) ile elle açılan LISP (APPLOAD, LISP sekmesi, dosya açma) ve `.scr` betikleri de aynı kurala ve aynı güvenilir listeye
+<!-- geliştirici -->Ü0 (Y-3) ile <!-- /geliştirici -->elle açılan LISP (APPLOAD, LISP sekmesi, dosya açma) ve `.scr` betikleri de aynı kurala ve aynı güvenilir listeye
 bağlandı; yeni kütüphane kaydı otomatik yüklemeye eklenmez, betikten kayıt onay ister. Ayrıntı: `docs/features/security.md`.
 
 ## Saklama yerleri
 
 | Veri | Yer |
 |---|---|
-| Masaüstü paketleri | `%APPDATA%\VoltCAD Viewer\plugins\<eklenti-kimliği>\` (manifest.json, main.js, isteğe bağlı signature.json) |
+| Masaüstü paketleri | `%APPDATA%\VoltCAD Viewer\plugins\<eklenti-kimliği>\`<!-- geliştirici --> (manifest.json, main.js, isteğe bağlı signature.json)<!-- /geliştirici --> |
 | Tarayıcı paketleri | IndexedDB `voltcad-plugins` → `pkg` |
 | Eklenti özel deposu | IndexedDB `voltcad-plugins` → `data` (eklenti kimliği başına) |
 | Etkinlik, onay (özet + izinler) | `localStorage['voltcad.plugins']` |
@@ -211,9 +211,9 @@ bağlandı; yeni kütüphane kaydı otomatik yüklemeye eklenmez, betikten kayı
 | Güvenilir anahtarlar / LISP özetleri | `localStorage['voltcad.plugins.keys']`, `localStorage['voltcad.lisptrust']` |
 
 Bu ayarlar **çizime (.vcad / DXF) yazılmaz**: AutoCAD'de de bu değişkenler kullanıcı profilinde tutulur ve bir çizimin güvenlik
-düzeyini düşürebilmesi istenmez. Bu yüzden `registerNativeHook` / DXF kalıcılığı bu birimde bilerek kullanılmadı.
+düzeyini düşürebilmesi istenmez. <!-- geliştirici -->Bu yüzden `registerNativeHook` / DXF kalıcılığı bu birimde bilerek kullanılmadı.<!-- /geliştirici -->
 
-Masaüstü güvenlik modeli (mevcut `electron/main.cjs` deseniyle aynı): oluşturucu süreç eklenti klasörünü yalnız okuyabilir;
+Masaüstü güvenlik modeli<!-- geliştirici --> (mevcut `electron/main.cjs` deseniyle aynı)<!-- /geliştirici -->: oluşturucu süreç eklenti klasörünü yalnız okuyabilir;
 kurulum ve kaldırma ana süreçte **yerel bir onay penceresiyle** yapılır, hedef klasör yolu oluşturucudan alınmaz, eklenti
 kimliğinden / listelenen klasör adından türetilir (`..`, ayırıcı, sembolik bağ izlenmez); kurulum geçici klasöre yazılıp yeniden
 adlandırılır (yarım kurulum kalmaz).

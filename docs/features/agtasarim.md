@@ -1,20 +1,18 @@
 # Ağ görünümleri, mod paftaları, belge CSV ve AGTASARIM sihirbazı (Dalga 3D agtasarim — S21, S22 kalanı, S23)
 
-Bu birim Dalga 3'ün bütünleştirme kademesidir. Yeni bir hesap motoru yazmaz; mevcut ağ modelini (`src/net/model.js`,
-**salt okunur**), işletme modlarını (`src/net/opmodes.js`) ve Dalga 2 / 3 hesaplarını (kısa devre, BOYUTLANDIR, arıza
+<!-- geliştirici -->Bu birim Dalga 3'ün bütünleştirme kademesidir.<!-- /geliştirici --> Yeni bir hesap yapmaz; ağ modelini (<!-- geliştirici -->`src/net/model.js`, <!-- /geliştirici -->**salt okunur**), işletme modlarını (`src/net/opmodes.js`) ve <!-- geliştirici -->Dalga 2 / 3 <!-- /geliştirici -->hesaplarını (kısa devre, BOYUTLANDIR, arıza
 simülasyonu, VFD yükü, bara kanalı, dengesiz akış) üç kullanıcı işine bağlar:
 
 1. **Ağ görünümleri ve işletme modu paftaları (S21)** — her işletme modu için bir tek hat paftası; şalter durumları ve
    renkler moddan; cihaz / yük akışı / kısa devre / enerji etiketleri ayrı katmanlarda.
-2. **Belge CSV listeleri (S22'nin kalanı)** — kategorize cihaz listesi, koruma ayar listesi, düz kısa devre listesi,
+2. **Belge CSV listeleri <!-- geliştirici -->(S22'nin kalanı)<!-- /geliştirici -->** — kategorize cihaz listesi, koruma ayar listesi, düz kısa devre listesi,
    bara / kablo listesi, seçicilik dokümanı ve değerlendirilmeyen cihazlar; sütunlar sabit, belgelenmiş şemada.
-3. **AGTASARIM sihirbazı (S23)** — kaynak → ana pano → beslemeler → BOYUTLANDIR → rapor; her adımda çizim değişikliği
-   `applyOps` dry-run ile önizlenir.
+3. **AGTASARIM sihirbazı (S23)** — kaynak → ana pano → beslemeler → BOYUTLANDIR → rapor; her adımda çizim değişikliği uygulanmadan önizlenir.
 
-Kaynak: Dalga 3 planı §2.3 "agtasarim" (3D kademesi), SIMARIS/EPLAN araştırma belgesi §5.3 S21, S22, S23 (ve §2 tablosu).
+<!-- geliştirici -->Kaynak: Dalga 3 planı §2.3 "agtasarim" (3D kademesi), SIMARIS/EPLAN araştırma belgesi §5.3 S21, S22, S23 (ve §2 tablosu).
 S22'nin çekirdeği (vcnet ara modeli; OpenDSS / pandapower / MATPOWER dışa aktarıcıları) Dalga 2e-3'te `src/export/net/`
 altında yapılmıştı; işletme modları raporu `modesCsv` (opmodes) ve ayrıntılı kısa devre raporu `scCsv` (shortcircuit)
-zaten vardı. Burada yalnız kalan düz listeler eklendi. Ticari araçların dosya biçimleri okunmaz / yazılmaz; komut ve
+zaten vardı.<!-- /geliştirici --> Burada yalnız kalan düz listeler eklendi. Ticari araçların dosya biçimleri okunmaz / yazılmaz; komut ve
 arayüz adlarında ticari marka kullanılmaz.
 
 ## Dosyalar
@@ -92,8 +90,8 @@ Sembol kütüphanesi verisi kopyalanmadı; IEC 60617 sembol numaraları yalnız 
 | (temel) | `E-NET` | baralar, hatlar, şalterler, semboller, ad ve bağlı güç | ağ modeli |
 | (antet) | `E-NET-ANTET` | çerçeve, antet, renk açıklaması | — |
 | Cihaz | `E-NET-CIHAZ` | şalter kısa adı + kutup + kilit, kablo / bara kanalı, bara Un + sistem tipi, kaynak türü + Sr | ağ modeli |
-| Yük akışı | `E-NET-YUK` | bara / yük U % ve ΔU %, dal I ve P, kaynak P / Q / yüklenme % | YUKAKISI (`loadFlowResult({mode})`) |
-| Kısa devre | `E-NET-KD` | bara I"k3, ip, I"k1 min; devre ucu I"k1 min | KISADEVRE (`getShortCircuit()` → `perMode`) |
+| Yük akışı | `E-NET-YUK` | bara / yük U % ve ΔU %, dal I ve P, kaynak P / Q / yüklenme % | YUKAKISI |
+| Kısa devre | `E-NET-KD` | bara I"k3, ip, I"k1 min; devre ucu I"k1 min | KISADEVRE |
 | Enerji | `E-NET-ENR` | bara aşağısındaki enerjili ΣP, yük P / "enerjisiz", kaynağın beslediği kW | mod topolojisi |
 
 Görünüm seçimi katman açma / kapamayla ya da LAYERSTATE ile yapılır. Sonuç yoksa (ör. kısa devre hesaplanmamış) o
@@ -114,7 +112,7 @@ kimlik yalnız `A-Z a-z 0-9 _ . -` karakterlerinden oluşuyor ve ≤ 40 karakter
 karakter, boşluk, uzun ad) 31 karakterlik kısaltma + `.` + kimliğin 8 haneli FNV-1a özeti (`EM-GÜÇ` ile `EM-GÖÇ` farklı
 anahtar alır). Eski sürümün anahtarıyla (ASCII dışı → `_`) çizilmiş pafta, o anahtar başka bir modla paylaşılmıyorsa
 yeniden üretimde silinir. AGGORUNUM aynı
-modun paftasını yeniden ürettiğinde eski nesneler aynı `applyOps` toplu işleminde silinir (tek geri alma adımı).
+modun paftasını yeniden ürettiğinde eski nesneler aynı adımda silinir (tek geri alma adımı).
 Pafta ayarları (görünümler, seçili modlar) `project.ext.agtasarim.views`'tadır.
 
 ## 2. Belge CSV şeması (S22 kalanı)
@@ -145,7 +143,7 @@ Boş hücre = değer yok / uygulanamaz. Başlık satırı aşağıdaki etiketler
 
 Kimlik · Cihaz · Bara · Model · In (A) · Ir (×In) · tr (s) · Isd (×Ir) · tsd (s) · S I²t · Ii (×In) · Ig (×In) · tg (s) ·
 Eğri / sınıf · Cihaz verisi kaynağı · Ayar özeti. L / S / I / G ayarları yalnız ilgili modelde doludur (TM: Ir, Ii; ETU:
-hepsi; MCB: eğri; sigorta: sınıf). Ayar anlamları `src/tcc/devices.js` (IEC 60947-2 L / S / I / G bölgeleri).
+hepsi; MCB: eğri; sigorta: sınıf). Ayar anlamları <!-- geliştirici -->`src/tcc/devices.js` <!-- /geliştirici -->(IEC 60947-2 L / S / I / G bölgeleri).
 
 **shortcircuit — Kısa devre listesi (zarf)** — `scAnalyze` sonucu, tüm etkin modların zarfı
 
@@ -160,11 +158,11 @@ Dal · Tür · Başlangıç · Bitiş · Ortam (kablo / bara kanalı / kuplaj) �
 şalter), yoksa cihaz çözümlemesinden.
 
 **selectivity — Seçicilik dokümanı** — `dimension.selectivitySummary` çiftleri (ana şalter ↔ devre, üst çıkış ↔ tali ana şalter).
-AGBELGE çiftleri projenin **olduğu gibi** hâlinden kurar (`computeProject` sonucu, pano cetvelindeki In); BOYUTLANDIR'ın
+AGBELGE çiftleri projenin **olduğu gibi** hâlinden kurar (pano cetvelindeki In); BOYUTLANDIR'ın
 yeniden boyutlandırılmış çalışma kopyası kullanılmaz.
 
 Pano · Üst cihaz · Alt cihaz · Seçicilik (tam / kısmi / yok / bilinmiyor) · Is (kA) · Ik maks (kA) · Açıklama.
-Ölçüt `src/tcc/coord.js` (alt cihazın en geç açma süresi + Δt < üst cihazın en erken açma süresi; üretici tablosu varsa tablo).
+Ölçüt <!-- geliştirici -->`src/tcc/coord.js` <!-- /geliştirici -->(alt cihazın en geç açma süresi + Δt < üst cihazın en erken açma süresi; üretici tablosu varsa tablo).
 
 **unevaluated — Değerlendirilmeyen cihazlar**
 
@@ -181,7 +179,7 @@ yapılardan türetilir. Bu nedenle sihirbazla kurulan ağın BOYUTLANDIR sonucu,
 ### Adımlar
 
 1. **Kaynak** — tür (OG şebeke + trafo / trafo, OG sonsuz / AG şebeke bağlantısı), S"kQ max / min [MVA], RQ/XQ, trafo
-   Sr / uk / Pk, Ur, sistem tipi (IEC 60364-1 312.2), ΔU referansı (YUKAKISI `vdRef`: kaynak AG uçları / OG boşta / Un),
+   Sr / uk / Pk, Ur, sistem tipi (IEC 60364-1 312.2), ΔU referansı (YUKAKISI: kaynak AG uçları / OG boşta / Un),
    norm profili (TR-ETTY: İç Tesisler Yönetmeliği pano sınırları; IEC: IEC 60364-5-52 Ek G), isteğe bağlı yedek kaynak
    (jeneratör: Sr, x"d, cos φr; KGK: Sr, kısa devre akım sınırı ×Ir) ve bağlandığı bara.
    Kaynak türü OG trafo / trafo ↔ AG bağlantı noktası arasında değişince S"kQ max / min boşaltılır (OG şebekesi için
@@ -191,16 +189,15 @@ yapılardan türetilir. Bu nedenle sihirbazla kurulan ağın BOYUTLANDIR sonucu,
    olmalıdır (ağ modeli kimliği `C:<pano>/<no>`); yinelenen numara hatadır ve Uygula'yı engeller. "+ <tür>" düğmesi
    kullanılmayan numarayı (en büyük sayısal numara + 1) verir.
 3. **Beslemeler** — tali panolar (üst pano, ks, besleme hattı) ve devreleri.
-4. **BOYUTLANDIR** — `dimensionProject` (dört ölçüt: IEC 60364-4-43 433.1 aşırı yük, 434.5.2 I²t; IEC 60364-4-41 411
-   otomatik kesme; IEC 60364-5-52 525 / Ek G gerilim düşümü), kısa devre sağlayıcısı işletme modları zarfıyla
-   (`scAnalyze`, BOYUTLANDIR arayüzündeki yol ile aynı). Sonuç sihirbaz kopyasına uygulanır (yalnız artırma).
+4. **BOYUTLANDIR** — dört ölçüt ( IEC 60364-4-43 433.1 aşırı yük, 434.5.2 I²t; IEC 60364-4-41 411
+   otomatik kesme; IEC 60364-5-52 525 / Ek G gerilim düşümü), kısa devre akımları işletme modlarının zarfıyla (BOYUTLANDIR penceresiyle aynı hesap). Sonuç sihirbaz kopyasına uygulanır (yalnız artırma).
 5. **Rapor** — ağ özeti, işletme modları, kısa devre (en büyük I"k3, en küçük I"k1), BOYUTLANDIR özeti ve seçicilik
-   dağılımı, **arıza simülasyonu** taraması (`faultsim.scanFaults`, ilk etkin mod: seçici olmayan / açmayan / veri eksik
-   düğüm sayısı), **VFD yükleri** (`vfdload.vfdRows`), **bara kanalı** denetimi (`busway.projectBusways`: anma, ΔU, Icw,
-   Ipk) ve **dengesiz akış** (`unbalrun.runUnbalanced`: yakınsama, en büyük VUF, bulgu sayısı). Rapor CSV olarak kaydedilir.
+   dağılımı, **arıza simülasyonu** taraması (ilk etkin mod: seçici olmayan / açmayan / veri eksik
+   düğüm sayısı), **VFD yükleri** (`vfdload.vfdRows`), **bara kanalı** denetimi (anma, ΔU, Icw,
+   Ipk) ve **dengesiz akış** (yakınsama, en büyük VUF, bulgu sayısı). Rapor CSV olarak kaydedilir.
 
 Her adımın altında **önizleme** vardır: o adıma kadar kurulan proje (pano / devre / kaynak / işletme modu sayısı, bulgular)
-ve tek hat paftalarının `applyOps(..., {dryRun: true})` özeti ("+N nesne, katmanlar"). Belge değişmez.
+ve tek hat paftalarının özeti ("+N nesne, katmanlar"). Belge değişmez.
 
 ### Alan eşlemesi (elle kurulan proje ile birebir)
 
@@ -220,16 +217,16 @@ Devre türü başlangıç değerleri (ürün kabulü): aydınlatma cos φ 0,95, 
 
 ### Uygula
 
-- **Projeyi değiştir:** pano projesi ve `doc.net` sihirbazdakiyle değiştirilir. **Mevcut projeye ekle:** panolar eklenir
+- **Projeyi değiştir:** pano projesi ve ağ verisi (`doc.net`) sihirbazdakiyle değiştirilir. **Mevcut projeye ekle:** panolar eklenir
   (ad çakışması hata), ek kaynaklar eklenir (kimlik çakışırsa `G1-2` gibi yeniden adlandırılır, uyarı), CEP / sistem
   tipi boşsa doldurulur, proje kaynağı yalnız tanımsızsa yazılır. Şebeke `SkQmin` / `RX` hedefte boşsa sihirbazdan
-  alınır. Mevcut kaynak / şebeke değerleri ve proje geneli ayarlar (`vdRef`, `normProfile` — mevcut panoları da etkiler)
+  alınır. Mevcut kaynak / şebeke değerleri ve proje geneli ayarlar (ΔU referansı, norm profili — mevcut panoları da etkiler)
   **korunur**; sihirbazdakinden farklıysa rapor adımında ve Uygula sonrasında uyarılır (rapor sihirbazın kaynak verisiyle
   hesaplandığından sonuçlar farklı olabilir).
-- Proje + ağ verisi + ayarlar **tek geri alma adımıdır** (etkin belgenin yığınında); mod paftaları ayrı bir `applyOps`
-  adımıdır. Son sihirbaz girdisi `project.ext.agtasarim.wizard`'da saklanır (bir sonraki açılışta geri gelir).
+- Proje + ağ verisi + ayarlar **tek geri alma adımıdır** (etkin belgenin yığınında); mod paftaları ayrı bir
+  adımıdır. Son sihirbaz girdisi projede saklanır (bir sonraki açılışta geri gelir).
 - **Şablonlar:** örnek şablon (KURGUSAL bina: 630 kVA trafo, ana pano, iki kat panosu, VFD'li hidrofor, 200 kVA
-  jeneratör) ve kullanıcının favori şablonları (bu tarayıcıda, `localStorage "voltcad.agtasarim.fav"`, en çok 50).
+  jeneratör) ve kullanıcının favori şablonları (bu cihazda, en çok 50).
 
 ## Varsayımlar ve sınırlar
 

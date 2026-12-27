@@ -1,5 +1,7 @@
 # Eski dalların birleştirilmesi (Dalga 2c-14a)
 
+<!-- geliştirici -->
+
 Bitmiş ama `dalga-1`'e alınmamış üç dal `d2x/legacy` dalına cherry-pick ile alındı, güncel mimariye (ext-api kancaları, `count.js` metraj kuralı, Windows test ortamı) uyarlandı ve mühendislik bağıntıları yeniden denetlendi. Araştırma belgesi: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §1.2 ve §5.2 satır 2c-14.
 
 | Dal | Özellik | Kod | Ayrıntılı belge |

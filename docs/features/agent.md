@@ -18,8 +18,8 @@ uyumlu uç noktalar, yerel Ollama), [agent-keys-privacy](agent-keys-privacy.md) 
 | `src/review/mode.js` | `agentChat` inceleme modunda yasak komutlar listesinde. |
 | `tests/agent-ui-logic.test.js` | Kabul testleri (sahte sağlayıcı, ağsız). |
 
-`src/ui/agent-*.js` dosyaları adlarına karşın DOM'a dokunmaz; plan dosya adlarını böyle belirlediği için `src/ui/`
-altındadır. `node --test` ile doğrudan sınanırlar.
+<!-- geliştirici -->`src/ui/agent-*.js` dosyaları adlarına karşın DOM'a dokunmaz; plan dosya adlarını böyle belirlediği için `src/ui/`
+altındadır.<!-- /geliştirici --> <!-- geliştirici -->`node --test` ile doğrudan sınanırlar.<!-- /geliştirici -->
 
 ## Kullanım
 
@@ -55,8 +55,7 @@ altındadır. `node --test` ile doğrudan sınanırlar.
 | `proposal` | Ajan bitti; karar bekleyen öneri var. |
 | `error` | Sağlayıcı hatası. Yeni ileti ya da "Kapat" ile çıkılır. |
 
-Geçişler `nextState(durum, olay)` tablosundadır: `send` → `streaming`; `tool` ↔ `tool_done`; bitişte bekleyen öneri
-varsa `proposal`, yoksa `idle`; son öneri karara bağlanınca (`decide`) `idle`; `undo` durumu değiştirmez; `cancel`
+Geçişler `nextState(durum, olay)` tablosundadır: `send` → `streaming`; `tool` ↔ `tool_done`; bitişte bekleyen öneri varsa `proposal`, yoksa `idle`; son öneri karara bağlanınca (`decide`) `idle`; `undo` durumu değiştirmez; `cancel`
 → `idle`; `error` → `error`.
 
 Kurallar:
@@ -88,7 +87,7 @@ Kurallar:
 ## Maliyet sayacı ve bütçe
 
 - Sayaç her çalıştırmanın `usage` değerini (girdi / çıktı token) toplar.
-- **Ücret tablosu koda gömülmez** (K-A10 açık). VoltCAD sağlayıcı fiyatlarını içermez ve tahmin etmez. Kullanıcı
+- **Ücret tablosu koda gömülmez**<!-- geliştirici --> (K-A10 açık)<!-- /geliştirici -->. VoltCAD sağlayıcı fiyatlarını içermez ve tahmin etmez. Kullanıcı
   "Ayarlar…" penceresine kendi tablosunu girer:
 
   ```json

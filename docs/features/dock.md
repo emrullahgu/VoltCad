@@ -69,7 +69,7 @@ Kipsiz palettir. Enter hesaplar ve geçmişe ekler. **Komut satırına yapışt�
 
 ### Kalıcılık
 
-Düzen bu cihazda saklanır (`voltcad.dock`). Pencere küçülürse paletler geçici olarak daralır, kayıtlı ölçü değişmez. 900 px ve altında eski dar düzen (yan çekmece / alt sayfa) kullanılır; ayrıntı [touch-shell](touch-shell.md).
+Düzen bu cihazda saklanır. Pencere küçülürse paletler geçici olarak daralır, kayıtlı ölçü değişmez. 900 px ve altında eski dar düzen (yan çekmece / alt sayfa) kullanılır; ayrıntı [touch-shell](touch-shell.md).
 
 Nesne seçilince, Katmanlar ya da Modüller öndeyse Özellikler öne gelir; **Yerleşim** menüsünden kapatılır.
 

@@ -73,6 +73,6 @@ export function orderHelp(q, guides, results, isCmd = () => false) {
 
 /** docs/features/nasil-yapilir.md içeriği (Türkçe kaynak metin) */
 export function howtoDoc(list = howtos()) {
-  return `# Nasıl yapılır?\n\nGünlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". Bu dosya \`src/help/howto.js\` listesinden üretilir (\`node tools/build-help-index.mjs\`); elle düzenlemeyin.\n\n${
+  return `# Nasıl yapılır?\n\nGünlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". <!-- geliştirici -->Bu dosya \`src/help/howto.js\` listesinden üretilir (\`node tools/build-help-index.mjs\`); elle düzenlemeyin.<!-- /geliştirici -->\n\n${
     list.map((x) => `## ${x.title}\n\n${x.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\nKomutlar: ${x.cmds.map((c) => `\`${c}\``).join(', ')}\n`).join('\n')}`;
 }

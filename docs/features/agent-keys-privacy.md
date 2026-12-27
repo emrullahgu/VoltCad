@@ -21,7 +21,7 @@ denetim kaydı `GIZLILIK` komutundadır ([privacy](privacy.md)).
   sağlayıcı ve proje başınadır. Metnin sürümü değişirse rıza yeniden sorulur.
 - **Tam önizleme.** Her gönderimden önce ağa gidecek baytların tamamı kırpılmadan gösterilir. Ayrıca iletilere ayrılmış görünüm,
   gizlenen değerler (gerçek değer yalnız bu bilgisayarda görünür) ve gizlemeden kaçmış olabilecek desenler listelenir.
-- **Telemetri yok.** Birimin hiçbir dosyası ağa çıkmaz. Bunu bir test denetler.
+- **Telemetri yok.** Birimin hiçbir dosyası ağa çıkmaz. 
 
 ## Dosyalar
 
@@ -65,15 +65,15 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
 
 - Electron 45.7'de safeStorage'ın senkron yöntemleri (`encryptString`, `decryptString`, `isEncryptionAvailable`) kullanımdan kalkmış
   durumda. Electron 46'da kaldırılıyorlar. Kasa yalnız asenkron yöntemleri kullanır: `isAsyncEncryptionAvailable`,
-  `encryptStringAsync`, `decryptStringAsync`. `decryptStringAsync` `shouldReEncrypt` döndürürse kayıt yeniden şifrelenir. Bunu bir
-  test denetler (kaynakta senkron çağrı olmamalı).
+  `encryptStringAsync`, `decryptStringAsync`. `decryptStringAsync` `shouldReEncrypt` döndürürse kayıt yeniden şifrelenir. <!-- geliştirici -->Bunu bir
+  test denetler (kaynakta senkron çağrı olmamalı).<!-- /geliştirici -->
 - Dosya: `<userData>/agent-keys.json`. Biçim: `{v:1, entries: {sağlayıcı: {origin, auth, at, blob}}}`. `blob` şifreli içeriktir:
   `{v, provider, key, origin, auth}`. Köken ve şema şifrenin içinde de durur. Dosyadaki dış `origin` elle değiştirilse de anahtar
   başka bir kökene bağlanamaz. Başka sağlayıcı adına kopyalanan kayıt çözülmez. Yazım atomiktir (geçici dosya ve yeniden
   adlandırma), dosya izni 0600'dür. Kasa boşalınca dosya silinir.
 - IPC yöntemleri (`secrets` ad alanı): `status`, `list`, `store`, `remove`, `removeAll`. Hiçbiri anahtarı döndürmez. Anahtarı
   döndüren bir yöntem yoktur.
-- Kullanım: `secrets.cjs` yüklenince `agent.cjs`'in `setKeyResolver` kancasına bağlanır. Ajan isteği anahtarı bellekte bulamazsa
+- <!-- geliştirici -->Kullanım: `secrets.cjs` yüklenince `agent.cjs`'in `setKeyResolver` kancasına bağlanır.<!-- /geliştirici --> Ajan isteği anahtarı bellekte bulamazsa
   kasaya sorar. Anahtar yalnız bağlı olduğu kökene eklenir (agent-providers kuralı).
 - Sağlayıcı silinirse ya da adresi / kimlik şeması değişirse kalıcı anahtar da silinir. Eski kökene bağlı anahtar kalmaz.
 - AJANSAGLAYICI penceresinde girilen anahtar masaüstünde yalnız oturum belleğine gider (anahtar ana süreçte durur, arayüz onu geri
@@ -95,9 +95,9 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
 
 ## Web kasası
 
-- Varsayılan: anahtar yalnız sekmenin belleğindedir (`createMemoryKeyStore`, agent-providers).
-- "Anahtarları bu tarayıcıda şifreli hatırla" kutusu işaretlenirse anahtar AES-256-GCM ile şifrelenir. Şifre anahtarı
-  `extractable:false` bir CryptoKey olarak IndexedDB'de durur. Şifreli kayıt `localStorage`'dadır. Sağlayıcı kimliği şifrenin ek
+- Varsayılan: anahtar yalnız sekmenin belleğindedir (`createMemoryKeyStore`).
+- "Anahtarları bu tarayıcıda şifreli hatırla" kutusu işaretlenirse anahtar AES-256-GCM ile şifrelenir. <!-- geliştirici -->Şifre anahtarı
+  `extractable:false` bir CryptoKey olarak IndexedDB'de durur.<!-- /geliştirici --> Şifreli kayıt `localStorage`'dadır. Sağlayıcı kimliği şifrenin ek
   verisidir (AAD), kayıt başka kimliğe taşınamaz.
 - Kutu kaldırılınca bütün şifreli kayıtlar ve şifre anahtarı silinir.
 - Sınır: aynı kökende çalışan bir betik (XSS) ya da tarayıcı profiline erişen biri anahtarı çözebilir. Bu yüzden önerilmez ve
@@ -117,7 +117,7 @@ bekler.** Hepsi varsayılan açıktır, ayar penceresinden tek tek kapatılabili
 | Antet alanları | Etiketli değerler: ÇİZEN, TASARLAYAN, KONTROL EDEN, ONAYLAYAN, MÜELLİF, İŞVEREN, DRAWN BY … (ad); SİCİL, TC, VKN … (numara); TEL, ADRES, E-POSTA … (iletişim). Metin (`ÇİZEN: …`), öznitelik anahtarı (`{CIZEN: …}`) ve öznitelik çifti (`{tag, value}`) biçimleri | `[AD_n]`, `[NO_n]`, `[ILETISIM_n]` | Genel `NAME` / `AD` etiketi yalnız öznitelik çiftinde geçerlidir: katman ve blok adları (`name`) gizlenmez. Zayıf etiketler (TASARIM, KONTROL, ONAY, SORUMLU, ÇİZİM, DESIGNED, CHECKED, APPROVED) teknik anlamda da kullanıldığı için değer yalnız kişi adına benziyorsa gizlenir (`KONTROL: uygun`, `Tasarım: 4x16 mm² NYY`, `Sorumlu: Hat 3` kalır) ve JSON anahtarı olarak sayılmaz |
 | Unvanlı adlar | Müh., Elk. Müh., Mimar, Dr., Doç., Prof., Av., Sn., Sayın, Bay, Bayan … + en çok 4 büyük harfli sözcük | `[AD_n]` | |
 | Dosya yolu | `C:\Users\<ad>\`, `/home/<ad>/`, `/Users/<ad>/` | `[KULLANICI_n]` | |
-| Kendi listem | Kullanıcının yazdığı terimler (firma, kişi, adres), büyük / küçük harf duyarsız | `[GIZLI_n]` | Büyük-küçük harf eşlemesi Türkçe İ/ı için duyarlı değildir |
+| Kendi listem | Kullanıcının yazdığı terimler (firma, kişi, adres), büyük / küçük harf ayrımı yapılmaz | `[GIZLI_n]` | Türkçe `i`–`İ` ve `ı`–`I` çiftleri eşleşmez: içinde bu harfler olan terimi iki yazımıyla da ekleyin (ör. `Işık` ve `IŞIK`) |
 
 Ek kurallar:
 
@@ -141,7 +141,7 @@ Ek kurallar:
 
 ## KVKK metni
 
-Metin `src/agent/consent.js` → `consentText()` içindedir, sürümü `CONSENT_TEXT_VERSION`'dır (`2026-12-21.1`). İçerik: ne gönderilir,
+<!-- geliştirici -->Metin `src/agent/consent.js` → `consentText()` içindedir, sürümü `CONSENT_TEXT_VERSION`'dır (`2026-12-21.1`).<!-- /geliştirici --> İçerik: ne gönderilir,
 kime ve nereye (yurt dışına aktarım, KVKK md. 9), amaç, kişisel veriler (gizleme durumu, md. 6 uyarısı), saklama, haklar (md. 11),
 kapsam.
 
@@ -152,6 +152,8 @@ doğrulanmalı) dikkate alınmalıdır. GDPR md. 44 ve devamı.
 Md. 9 değişikliğinin ayrıntıları (standart sözleşme, bildirim yükümlülüğü) ve "açık rıza"nın yurt dışı aktarımda tek dayanak olarak
 yeterliliği hukukçuyla doğrulanmalıdır. Metin değişince `CONSENT_TEXT_VERSION` artırılır, kayıtlı rızalar yeniden sorulur.
 
+<!-- geliştirici -->
+
 ## Uzantılar için
 
 ```js
@@ -160,6 +162,8 @@ const p = agentPrivacy()?.provider();          // etkin sağlayıcının gizleye
 const r = await p.complete({ system, messages, tools }, { signal, onEvent });
 agentPrivacy()?.redactor().redactText('...');   // proje kapsamındaki gizleyici
 ```
+
+<!-- /geliştirici -->
 
 ## Testler
 
@@ -175,8 +179,8 @@ agentPrivacy()?.redactor().redactText('...');   // proje kapsamındaki gizleyici
 
 - Windows'ta gerçek Electron 45.7 ile kasa denendi (geçici profil): `isAsyncEncryptionAvailable` true, şifreli yazım, diskte düz
   metin yok, yeni örnekte çözme ve silme çalıştı. Arayüz (AJANGIZLILIK penceresi, rıza ve önizleme diyalogları) elle denenmedi.
-- Paketlenmiş uygulamada `ipc/` klasörü yoktur; `secrets`, `agent` ve öteki masaüstü modülleri `electron/main.cjs` içindeki
-  `STATIC_IPC` listesiyle pakete girer (`tests/electron-ipc-bundle.test.js` denetler). Modül yine de yüklenemezse arayüz
+- <!-- geliştirici -->Paketlenmiş uygulamada `ipc/` klasörü yoktur; `secrets`, `agent` ve öteki masaüstü modülleri `electron/main.cjs` içindeki
+  `STATIC_IPC` listesiyle pakete girer (`tests/electron-ipc-bundle.test.js` denetler).<!-- /geliştirici --> Modül yine de yüklenemezse arayüz
   "anahtar kasası bu derlemede yüklenmedi" uyarısını gösterir; anahtar diske yazılmaz, yalnız oturum belleğinde durur.
 - macOS ve Linux'ta deneme yapılmadı.
-- KVKK metni ve K-A8 varsayılan listesi onay bekliyor.
+- KVKK metni ve varsayılan gizleme listesi onay bekliyor.

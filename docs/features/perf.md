@@ -2,6 +2,8 @@
 
 **Ne yapar:** Davranışı değiştirmeden büyük çizimlerde (≈300 bin nesne) açılış, yakın görünüm çizimi, çizim bilgisi (seçimi kaldırma) ve toplu silme/geri alma sürelerini kısaltır. Sonuçlar birebir aynıdır: ilkel koordinat/kutu parmak izi değişmedi; sentetik dosyanın x1/x4/x16/x64 tuval görüntülerinde ve pafta penceresi içinde **0 farklı piksel** (ızgara yolu ↔ düz `doc.order` döngüsü). `samples/example_2018.dwg` yalnız 65 nesne içerdiğinden ızgara yolu orada hiç devreye girmez (eşitlik kendiliğinden sağlanır). Bilinçli tek davranış düzeltmesi: **SİL geri alınınca nesneler çizim sırasındaki eski yerlerine döner** (önceden sona ekleniyor, tarama/dolgu gibi alttaki nesneler üstteki çizgileri örtebiliyordu).
 
+<!-- geliştirici -->
+
 **Araçlar (komut satırı):**
 - `python3 tools/make_big_dxf.py /tmp/voltcad-big.dxf 300000` — ezdxf ile karma sentetik DXF (LINE, LWPOLYLINE, CIRCLE, ARC, TEXT, MTEXT, öznitelikli INSERT, HATCH, ELLIPSE, SPLINE, POINT, SOLID, DIMENSION; 24 katman, kesikli çizgi tipleri). Tohumlu, tekrarlanabilir; dosya depoya eklenmez. ezdxf `recover`: 0 hata.
 - `PERF_CACHE=1 node --expose-gc tools/perf-bench.mjs /tmp/voltcad-big.dxf 3` — ayrıştırma, `doc.load`, bellek, ızgara sorgusu, extents, taşı/kopyala/sil/geri al (çizim sırasının aynen geri gelip gelmediği dahil) ve parmak izi. Profil: `--cpu-prof` ekleyin.

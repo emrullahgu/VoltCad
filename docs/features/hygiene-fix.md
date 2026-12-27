@@ -1,5 +1,7 @@
 # OVERKILL / HIJYEN — inceleme düzeltmeleri (Dalga 2)
 
+<!-- geliştirici -->
+
 Ana belge: [hygiene.md](hygiene.md). Bu sayfa inceleme sonrası yapılan davranış değişikliklerini özetler.
 
 | Konu | Önce | Şimdi |

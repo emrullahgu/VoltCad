@@ -1,5 +1,7 @@
 # Bara kuvvetleri / bara kanalı — inceleme düzeltmeleri (d3b/busbar-fix)
 
+<!-- geliştirici -->
+
 Ana belge: [busbar.md](busbar.md). Bu belge Dalga 3B "busbar" biriminin inceleme sonrası düzeltmelerini özetler. Komut adları
 değişmedi (BARAKUVVET, BARAKANALI, YANGINDAYANIM).
 

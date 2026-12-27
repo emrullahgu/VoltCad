@@ -33,7 +33,7 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §2 S6 ve S17, §5.2 satır 2c-9.
 
 Durum proje eklenti verisinde (`project.ext.losses`) tutulur; `.vcad` ve tarayıcı proje kaydıyla saklanır. DXF'e yazılmaz
 (çizim nesnesi üretmez). Trafo anma verisi (Sr, uk, Pk) mevcut kaynak tanımından (`project.source`) okunur; P0 kaynak
-tanımında olmadığı için kayıp durumunda (`P0`, kW) girilir. Kısa devre birimi (2c-6) kaynağa P0 alanı eklediğinde
+tanımında olmadığı için kayıp durumunda (`P0`, kW) girilir. Kısa devre birimi<!-- geliştirici --> (2c-6)<!-- /geliştirici --> kaynağa P0 alanı eklediğinde
 `source.P0` otomatik kullanılır (kayıp durumundaki değer önceliklidir).
 
 ## Model ve bağıntılar
@@ -133,7 +133,7 @@ registerLossLoadSource(({ list, res, source }) => ({
 }));
 ```
 
-`currentOf` `null` dönerse o eleman için Ib yedeği kullanılır. Kayıp raporu kaynağın etiketini yazar.
+Yük akışında akımı bulunamayan eleman için Ib kullanılır. Kayıp raporu kaynağın etiketini yazar.
 
 ## Varsayımlar ve sınırlar
 
