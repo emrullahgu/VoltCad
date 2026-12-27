@@ -12,11 +12,14 @@
 //      {op:'del', uid}) — src/ops.js işlem biçiminin PLC modeline uyarlaması.
 //   5. applyPlcOps: işlemler atomik doğrulanır; dryRun'da model değişmez, özet ve ters işlemler üretilir (önizleme). Üretilmiş
 //      PLC sayfalarındaki metinler için ayrıca belge işlemleri (src/ops.js applyOps, dryRun) hazırlanır: pageTextOps.
-import { allocate, assignmentRows, deviceIndex, normalizeModel, cloneModel, cardByUid, pointKeep, pointIsEmpty, parseAddress, identProblem, cardLabel, DATA_TYPES, CARD_KINDS, SIG_TYPES } from '../plc.js';
+import { allocate, assignmentRows, channelFinder, deviceIndex, normalizeModel, cloneModel, cardByUid, pointKeep, pointIsEmpty, parseAddress, identProblem, cardLabel, DATA_TYPES, CARD_KINDS, SIG_TYPES } from '../plc.js';
 import { readWorkbook, parseCsv } from '../xlsx.js';
 import { newUid, validUid } from '../uid.js';
-import { scanPages, parseMarker, validField, channelValues, normalizeState } from './pages.js';
+import { scanPages, parseMarker, validField, channelValues, normalizeState, PAGE } from './pages.js';
 import { pageHash } from '../schemgen.js';
+import { isCardPin } from './marks.js';
+import { getTag, DT_TAG } from '../devtag.js';
+import { setAttr, BN_TAG } from '../devices.js';
 import { t } from '../i18n.js';
 
 /** Karşılaştırılan alanlar: model alanı → tablo başlıkları (küçük harf, Türkçe / İngilizce) */
@@ -88,12 +91,10 @@ export function readSheet(src) {
 export function diffSheet(m, table, o = {}) {
   const alloc = o.alloc || allocate(m);
   const rows = (o.rows || assignmentRows(m, { alloc })).filter((r) => !r.out);
-  const byId = new Map(), byAddr = new Map();
+  const byId = new Map(), find = channelFinder(rows, table.head);
   for (const r of rows) {
     byId.set(rowId(r), r);
     if (r.point?.uid) byId.set(channelId(r.card.uid, r.ch), r); // dışa aktarmadan sonra dolan kanal da eşlensin
-    const a = String(r.address || '').toUpperCase();
-    if (a && !byAddr.has(a)) byAddr.set(a, r);
   }
   const diffs = [], warnings = [], unknown = [];
   const seen = new Set();
@@ -107,7 +108,8 @@ export function diffSheet(m, table, o = {}) {
     }
     if (!r) {
       const a = String(get('address') ?? '').trim().toUpperCase();
-      r = a ? byAddr.get(a) : null;
+      r = a ? find(a, cells) : null;
+      if (Array.isArray(r)) { warnings.push(t('Satır {line}: "{a}" adresi birden çok kanalda ({list}) — satır atlandı; Kimlik ya da İstasyon, Kart ve Kanal sütunu gerekli', { line, a, list: r.map((x) => `${cardLabel(m, x.card)} k${x.ch}`).join(', ') })); continue; }
       if (!r) { if (a || id) { unknown.push({ line, id: id || a }); warnings.push(a ? t('Satır {line}: "{a}" adresli kanal bulunamadı', { line, a }) : t('Satır {line}: kimliksiz kanal bulunamadı', { line })); } continue; }
       byAddress++;
     }
@@ -260,8 +262,8 @@ export function describeSummary(s) {
 
 const paperOf = (md, L) => (typeof md.paperDoc === 'function' ? md.paperDoc(L) : L._doc);
 /**
- * Yeni modele göre üretilmiş PLC sayfalarındaki tek değerli metinlerin (_plcf) güncellenmesi:
- * belge başına src/ops.js işlemleri ({op:'mod', uid, patch:{text}}) ve ham değişiklikler.
+ * Yeni modele göre üretilmiş PLC sayfalarındaki tek değerli metinlerin (_plcf), kart ucu adlarının (BN) ve başlıktaki adres aralığının güncellenmesi:
+ * belge başına src/ops.js işlemleri ({op:'mod', uid, patch:{text | attribs}}) ve ham değişiklikler.
  * Yapısal değişiklik (yedek işareti, kanal türü) metinle güncellenemez → `stale` sayfalar (PLCSAYFA ile yeniden üretin).
  * @returns {{docs: {L, pd, pid, ops: object[], changes: object[]}[], stale: string[], texts: number}}
  */
@@ -278,22 +280,34 @@ export function pageTextOps(md, next) {
     const pd = paperOf(md, p.L);
     const ops = [], changes = [];
     const spareSeen = new Map();
+    const own = (byCard.get(p.card) || []).filter((r) => !r.out && r.ch >= (p.from ?? 0) && r.ch <= (p.to ?? -1)), a0 = own[0]?.address, a1 = own[own.length - 1]?.address;
     for (const id of pd.order || []) {
       const it = pd.items.get(id);
       const e = it?.e;
       const mk = parseMarker(e?._plcpg);
-      if (!mk || mk.pid !== p.pid || mk.ch == null) continue;
+      if (!mk || mk.pid !== p.pid) continue;
+      const push = (patch, after) => {
+        if (!validUid(e.uid)) { stale.add(p.L.name); return; }
+        ops.push({ op: 'mod', uid: e.uid, patch }); changes.push({ id, before: structuredClone(e), after }); texts++;
+      };
+      if (mk.ch == null) { // başlığın alt satırı: "… ilk adres…son adres …"
+        if (e.type !== 'TEXT' || Math.abs((e.startPoint?.y ?? 0) - PAGE.subY) > 1e-6 || !a0 || !a1) continue;
+        const v = String(e.text ?? '').replace(/\S+…\S+/, () => `${a0}…${a1}`);
+        if (v !== e.text) push({ text: v }, { ...structuredClone(e), text: v });
+        continue;
+      }
       const r = rows.get(`${p.card}|${mk.ch}`);
       if (!r) { stale.add(p.L.name); continue; }
       if (e.type === 'TEXT' && e.text === 'YEDEK') spareSeen.set(mk.ch, true);
+      if (isCardPin(e)) { // kullanıcı makrosundaki saha klemensi (başka DT) kart ucu değildir
+        const vals = channelValues(next, r), after = structuredClone(e);
+        if (getTag(e, DT_TAG) === vals.KARTDT && getTag(e, BN_TAG) !== vals.UC && setAttr(after, BN_TAG, vals.UC)) push({ attribs: after.attribs }, after);
+        continue;
+      }
       if (!validField(e._plcf)) continue;
       const v = channelValues(next, r)[e._plcf];
       if (v === undefined || String(e.text ?? '') === v) continue;
-      if (!validUid(e.uid)) { stale.add(p.L.name); continue; }
-      ops.push({ op: 'mod', uid: e.uid, patch: { text: v } });
-      const after = structuredClone(e); after.text = v;
-      changes.push({ id, before: structuredClone(e), after });
-      texts++;
+      push({ text: v }, { ...structuredClone(e), text: v });
     }
     // yedek işareti değişen kanal → yapı değişir
     for (const r of byCard.get(p.card) || []) if (r.ch >= (p.from ?? 0) && r.ch <= (p.to ?? -1) && !!r.spare !== !!spareSeen.get(r.ch)) stale.add(p.L.name);
@@ -302,14 +316,14 @@ export function pageTextOps(md, next) {
   return { docs, stale: [...stale], texts };
 }
 
-/** Değişiklik sonrası sayfa içerik özetleri (kayıtlardaki hash güncellensin: elle değişmiş sayılmasın) */
+/** Değişiklik sonrası sayfa içerik özetleri (kayıtlardaki hash güncellensin: elle değişmiş sayılmasın). Zaten elle değiştirilmiş sayfanın özeti kalır: koruması sürer */
 export function hashesAfter(md, docs) {
   const st = normalizeState(md.vcPlcPages);
   for (const d of docs) {
     const items = new Map(d.pd.items);
     for (const c of d.changes) items.set(c.id, { ...items.get(c.id), e: c.after });
     const rec = st.pages.find((r) => r.pid === d.pid);
-    if (rec) rec.hash = pageHash({ order: d.pd.order, items });
+    if (rec && rec.hash === pageHash(d.pd)) rec.hash = pageHash({ order: d.pd.order, items });
   }
   return st;
 }

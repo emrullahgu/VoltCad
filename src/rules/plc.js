@@ -4,7 +4,11 @@
 import { CODES, plcFindings, deviceIndex, isEmptyModel } from '../plc.js';
 import { unassignedDevices } from '../plcsize.js';
 import { pageTextOps } from '../plc/reconcile.js';
+import { getTag } from '../devtag.js';
+import { BN_TAG } from '../devices.js';
 import { t, tn } from '../i18n.js';
+
+const yazi = (e) => (e.type === 'INSERT' ? getTag(e, BN_TAG) : e.text) || '—';
 
 const cache = new WeakMap();
 /** Bağlam için tüm PLC bulguları (hata ctx.errors'a yazılır) */
@@ -20,7 +24,7 @@ export function findingsFor(ctx) {
         // üretilmiş sayfadaki sembol, adres, cihaz ve sayfa/sütun yazısı eski kalmasın (nokta düzenlendi, cihaz taşındı, araya sayfa girdi)
         const pg = pageTextOps(ctx.doc, m), names = [...new Set([...pg.docs.map((d) => d.L.name), ...pg.stale])];
         for (const name of names) {
-          const n = pg.docs.find((d) => d.L.name === name)?.changes || [], eg = n.slice(0, 3).map((c) => `"${c.before.text || '—'}" → "${c.after.text || '—'}"`).join(', ');
+          const n = pg.docs.find((d) => d.L.name === name)?.changes || [], eg = n.slice(0, 3).map((c) => `"${yazi(c.before)}" → "${yazi(c.after)}"`).join(', ');
           r.push({ code: CODES.PAGE.code, severity: CODES.PAGE.severity, key: name, message: eg ? tn('{name}: {n} yazı atama listesinden farklı ({list})', n.length, { name, list: eg }) : t('{name}: kanal düzeni atama listesinden farklı', { name }) });
         }
       }

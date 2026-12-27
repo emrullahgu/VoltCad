@@ -484,6 +484,11 @@ export function otherRefs(sn, node) {
   if (!s) return [];
   return [...new Set(s.pins.filter((n) => n.fn !== node.fn).map((n) => n.ref))].sort(natural);
 }
+/** Listelerde kaynak → hedef yönü çizim yönüne bağlı değildir: yukarıdan aşağı, eşitse soldan sağa. Tel buna göre ters mi çizilmiş */
+export function wireFlipped(w) {
+  const p0 = w.pts[0], p1 = w.pts[w.pts.length - 1];
+  return p1[1] > p0[1] + 1e-9 || (Math.abs(p1[1] - p0[1]) <= 1e-9 && p1[0] < p0[0]);
+}
 /** Telin uç başvuruları: [baş, son] — doğrudan dokunan uçlar; yoksa sinyaldeki öteki uçlar ('…' ile) */
 export function wireEnds(sn, w) {
   const direct = w.ends.map((list) => [...new Set(list.map((n) => n.ref))].sort(natural));

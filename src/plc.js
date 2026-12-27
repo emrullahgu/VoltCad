@@ -630,13 +630,14 @@ export function autoAssign(m, requests, o = {}) {
   // ikinci dereceden büyüyordu). Kart başına dolu kanal kümesi ve cihaz|sembol dizini bir kez kurulup güncellenir.
   const n = cloneModel(m);
   const added = [], existing = [], missing = [];
+  const at = new Map(); // atanmamış ama bilgisi olan kanal (klemens, adres, veri tipi): capacity bunu boş sayar, atamada bilgisi korunur
   const nameTpl = o.nameTpl || n.settings.nameTpl;
   const ord = cardOrder(n);
   const used = new Map(n.cards.map((c) => [c.uid, new Set()]));
   const symKey = (dev, sym) => `${dev}|${sym.toUpperCase()}`;
   const bySym = new Map();
   for (const p of n.points) {
-    used.get(p.card)?.add(p.ch);
+    if (p.spare || usedRow({ ...p, point: p })) used.get(p.card)?.add(p.ch); else at.set(`${p.card}|${p.ch}`, p);
     if (p.symbol) { const k = symKey(p.device, p.symbol); if (!bySym.has(k)) bySym.set(k, p); }
   }
   const sorted = [...n.cards].sort(ord);
@@ -651,20 +652,27 @@ export function autoAssign(m, requests, o = {}) {
       let hit = null;
       for (const c of sorted) {
         if ((st && c.station !== st) || !kindOk(c, sig.kind) || !sigOk(c, sig.sigType) || !(c.channels > 0)) continue;
-        const u = used.get(c.uid);
-        for (let ch = free.get(c.uid) || 0; ch < c.channels; ch++) if (!u.has(ch)) { hit = { c, ch }; break; }
+        const u = used.get(c.uid), dir = sig.kind === 'DO' ? 'Q' : 'I';
+        let first = c.channels; // ilk boş kanal: bu sinyale uymasa da sonrakine uyabilir
+        for (let ch = free.get(c.uid) || 0; ch < c.channels; ch++) {
+          if (u.has(ch)) continue;
+          first = Math.min(first, ch);
+          const p = at.get(`${c.uid}|${ch}`);
+          if (p && ((c.kind === 'DIO' && p.dir && p.dir !== dir) || (p.sigType && sig.sigType && p.sigType !== sig.sigType))) continue;
+          hit = { c, ch, p }; break;
+        }
+        free.set(c.uid, first);
         if (hit) break;
-        free.set(c.uid, c.channels);
       }
       if (!hit) { missing.push({ device: rq.device, signal: sig, symbol }); continue; }
-      free.set(hit.c.uid, hit.ch + 1);
       const dir = hit.c.kind === 'DIO' ? (sig.kind === 'DO' ? 'Q' : 'I') : null;
       const p = { uid: newUid(), card: hit.c.uid, ch: hit.ch, dir, symbol, dataType: '', comment: sig.comment || '', commentEn: '', device: rq.device, fnUid: sig.fnUid || rq.fnUid || '', terminal: '', core: '', spare: false, addr: '', sigType: sig.sigType && SIG_TYPES[sig.sigType] ? sig.sigType : '', current: null };
+      if (hit.p) { Object.assign(p, { uid: hit.p.uid, dataType: hit.p.dataType, commentEn: hit.p.commentEn, terminal: hit.p.terminal, core: hit.p.core, addr: hit.p.addr, current: hit.p.current, sigType: p.sigType || hit.p.sigType }); n.points = n.points.filter((x) => x !== hit.p); }
       if (pointKeep(hit.c, p)) { // setPoint ile aynı: boş nokta saklanmaz (kanal boş kalır)
         n.points.push(p);
         used.get(hit.c.uid).add(hit.ch);
         if (symbol) { const k = symKey(device, symbol); if (!bySym.has(k)) bySym.set(k, p); }
-      } else free.set(hit.c.uid, hit.ch);
+      }
       added.push({ device: rq.device, symbol, card: hit.c.uid, ch: hit.ch, kind: sig.kind });
     }
   }
@@ -897,38 +905,59 @@ export function plcopenXml(m, rows, { profile = 'tc6', project = 'VoltCAD', date
 }
 
 /**
+ * Tablo satırının kanalı adresle bulunur. Ayrı istasyonlar aynı adresi kullanabilir: İstasyon sütunu doluysa yalnız o istasyonda aranır, yine
+ * birden çok kanal kalırsa Kart (R0.S1) ve Kanal sütunları ayırır.
+ * @param {object[]} rows assignmentRows  @param {string[]} head küçük harfli başlıklar
+ * @returns {(address: string, cells: any[]) => object|object[]|null} satır; bulunamazsa null; belirsizse aday satırlar
+ */
+export function channelFinder(rows, head) {
+  const norm = (s) => String(s ?? '').trim().toLocaleLowerCase('tr').replace(/\s+/g, ' ');
+  const col = (...names) => head.findIndex((h) => names.map(norm).includes(h));
+  const cSt = col('İstasyon', 'station', tOut('İstasyon')), cCard = col('kart', 'card', tOut('Kart')), cCh = col('kanal', 'channel', tOut('Kanal'));
+  const byAddr = new Map();
+  for (const r of rows) { const a = String(r.address || '').toUpperCase(); if (r.out || !a) continue; if (!byAddr.has(a)) byAddr.set(a, []); byAddr.get(a).push(r); }
+  return (address, cells) => {
+    const st = norm(cells[cSt]), card = norm(cells[cCard]), ch = norm(cells[cCh]);
+    let list = byAddr.get(String(address).trim().toUpperCase()) || [];
+    if (st) list = list.filter((r) => norm(r.station?.name) === st);
+    if (list.length > 1 && card && ch) list = list.filter((r) => norm(`R${r.card.rack}.S${r.card.slot}`) === card && String(r.ch) === ch);
+    return list.length > 1 ? list : list[0] || null;
+  };
+}
+/**
  * Tablodan (CSV) geri okuma: Sembol / Symbol / Tag, Adres / Address, Veri tipi / DataType / Type, Açıklama / Comment /
- * Description, Cihaz (DT) / Device sütunları adla eşlenir; satır, adresi (otomatik ya da elle) eşleşen kanala yazılır.
- * @returns {{model, updated: number, unknown: string[]}}
+ * Description, Cihaz (DT) / Device sütunları adla eşlenir; satır, adresi (otomatik ya da elle) eşleşen kanala yazılır (channelFinder).
+ * ambiguous: birden çok kanalda geçtiği için yazılmayan adresler.
+ * @returns {{model, updated: number, unknown: string[], ambiguous: string[]}}
  */
 export function importCsvRows(m, table) {
   const rowsIn = Array.isArray(table) ? table : [];
-  if (rowsIn.length < 2) return { model: m, updated: 0, unknown: [] };
+  if (rowsIn.length < 2) return { model: m, updated: 0, unknown: [], ambiguous: [] };
   const norm = (s) => String(s ?? '').trim().toLocaleLowerCase('tr').replace(/\s+/g, ' ');
   const head = rowsIn[0].map(norm);
   const idx = (...names) => head.findIndex((h) => names.includes(h));
   const ci = { symbol: idx('sembol', 'symbol', 'tag', 'name', 'ad'), address: idx('adres', 'address'), dataType: idx('veri tipi', 'datatype', 'data type', 'type', 'tip'), comment: idx('açıklama', 'comment', 'description', 'aciklama'), device: idx('cihaz (dt)', 'device (dt)', 'device', 'cihaz', 'dt') };
-  if (ci.address < 0) return { model: m, updated: 0, unknown: [t('Adres sütunu bulunamadı')] };
+  if (ci.address < 0) return { model: m, updated: 0, unknown: [t('Adres sütunu bulunamadı')], ambiguous: [] };
   let n = cloneModel(m);
   const alloc = allocate(n);
-  const byAddr = new Map();
-  for (const r of assignmentRows(n, { alloc })) { const a = r.address.toUpperCase(); if (!r.out && a && !byAddr.has(a)) byAddr.set(a, r); }
-  const unknown = [];
+  const find = channelFinder(assignmentRows(n, { alloc }), head);
+  const unknown = [], ambiguous = [];
   let updated = 0;
   for (const row of rowsIn.slice(1)) {
     const a = String(row[ci.address] ?? '').trim().toUpperCase();
     if (!a) continue;
-    const r = byAddr.get(a);
+    const r = find(a, row);
     if (!r) { unknown.push(a); continue; }
+    if (Array.isArray(r)) { ambiguous.push(a); continue; }
     const patch = {};
     if (ci.symbol >= 0) patch.symbol = String(row[ci.symbol] ?? '').trim();
-    if (ci.dataType >= 0) { const t = String(row[ci.dataType] ?? '').trim().toUpperCase(); patch.dataType = DATA_TYPES[t] ? t : ''; }
+    if (ci.dataType >= 0) { const t = String(row[ci.dataType] ?? '').trim().toUpperCase(); patch.dataType = DATA_TYPES[t] && (r.dataTypeSet || t !== r.dataType) ? t : ''; } // şablonun varsayılan tipi elle girilmiş sayılmaz
     if (ci.comment >= 0) patch.comment = String(row[ci.comment] ?? '').trim();
     if (ci.device >= 0) patch.device = String(row[ci.device] ?? '').trim();
     n = setPoint(n, { card: r.card.uid, ch: r.ch }, patch);
     updated++;
   }
-  return { model: n, updated, unknown };
+  return { model: n, updated, unknown, ambiguous };
 }
 
 // ---------------------------------------------------------------- kart genel bakış çizimi

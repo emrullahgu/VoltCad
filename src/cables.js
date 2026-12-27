@@ -10,7 +10,7 @@
 //   Damar renkleri: HD 308 S2 renk dizileri (veri olarak; "G" = yeşil-sarılı, "x" = yeşil-sarısız; 5'ten çok damarda
 //   numaralı siyah damarlar). Tip metni ayrıştırılamazsa ve katalog kaydı yoksa damar listesi boştur (bulgu verilir).
 import { insXY } from './ocs.js';
-import { schemSpaces, makeLocator, locAddress, normColor, potKey, COLORS } from './schemnet.js';
+import { schemSpaces, makeLocator, locAddress, wireFlipped, normColor, potKey, COLORS } from './schemnet.js';
 import { getTag, DT_TAG, productLevels, ownStructure } from './devtag.js';
 import { sheetStructure } from './projstruct.js';
 import { inherit, formatRefdes, natural } from './refdes.js';
@@ -223,7 +223,7 @@ const phaseRank = (name) => { const m = /^L?([123])$/i.exec(String(name ?? '').t
  * öteki potansiyeller → sıradaki boş damar (yeşil-sarı ve mavi kullanılmaz; ekran hiç kullanılmaz).
  * @param {object} cable  collectCables kaydı
  * @param {object[]} wires sn.wires öğeleri
- * @param {{keep?: Map<coreId, signal>}} o keep: bu kabloda zaten dolu damarlar (yeniden kullanılmaz)
+ * @param {{keep?: Map<coreId, signal>}} o keep: bu kabloda zaten dolu damarlar (yalnız aynı sinyal yeniden kullanır)
  * @returns {{assign: Map<wire, coreId>, overflow: object[] (damar bulunamayan sinyaller)}}
  */
 export function autoAssign(cable, wires, o = {}) {
@@ -236,8 +236,10 @@ export function autoAssign(cable, wires, o = {}) {
   const rank = (g) => (g.type === 'PE' ? 0 : g.type === 'N' ? 1 : g.type === 'L' ? 2 : 3);
   groups.sort((a, b) => rank(a) - rank(b) || phaseRank(a.name) - phaseRank(b.name) || natural(a.name, b.name) || (a.s.index ?? 0) - (b.s.index ?? 0));
   for (const g of groups) {
+    const had = o.keep && [...o.keep].find(([, s]) => s === g.s)?.[0];
     let c = null;
-    if (g.type === 'PE' || g.type === 'PEN') c = free((x) => x.role === 'PE');
+    if (had != null) c = { id: had }; // sinyalin bu kabloda damarı var
+    else if (g.type === 'PE' || g.type === 'PEN') c = free((x) => x.role === 'PE');
     else if (g.type === 'N') c = free((x) => x.role === 'N') || free((x) => x.role === 'L' || x.role === '');
     else c = free((x) => x.role === 'L' || x.role === '');
     if (!c) { overflow.push(g); continue; }
@@ -268,9 +270,7 @@ export function wireCableChanges(assign, cableRef) {
 export function cableEnds(sn, usage) {
   const A = new Set(), B = new Set();
   for (const w of usage.wires) {
-    const p0 = w.pts[0], p1 = w.pts[w.pts.length - 1];
-    const flip = p1[1] > p0[1] + 1e-9 || (Math.abs(p1[1] - p0[1]) <= 1e-9 && p1[0] < p0[0]);
-    const [a, b] = flip ? [w.ends[1], w.ends[0]] : [w.ends[0], w.ends[1]];
+    const [a, b] = wireFlipped(w) ? [w.ends[1], w.ends[0]] : [w.ends[0], w.ends[1]];
     for (const n of a) A.add(n.ref.split(':')[0]);
     for (const n of b) B.add(n.ref.split(':')[0]);
   }
@@ -297,6 +297,7 @@ export function cableRows(sn, cables, usage = cableUsage(sn, cables), pattern = 
 export function coreRows(sn, cables, usage = cableUsage(sn, cables)) {
   const out = [];
   const RL = rolesOut();
+  const refs = (ws, end) => [...new Set(ws.flatMap((x) => x.ends[wireFlipped(x) ? 1 - end : end].map((n) => n.ref)))].join(', ');
   for (const c of cables) {
     const u = usage.get(c);
     for (const co of c.cores) {
@@ -305,7 +306,7 @@ export function coreRows(sn, cables, usage = cableUsage(sn, cables)) {
       out.push({
         cable: c.full || c.dt || tOut('(DT yok)'), type: c.type, core: co.id, no: co.no, color: co.color, colorName: COLORS[co.color] || '', role: co.role,
         roleLabel: RL[co.role] ?? '', potential: w?.potential?.name || w?.signal?.name || '', wire: [...new Set(ws.map((x) => x.data?.no).filter(Boolean))].join(', '),
-        from: w ? [...new Set(ws.flatMap((x) => x.ends[0].map((n) => n.ref)))].join(', ') : '', to: w ? [...new Set(ws.flatMap((x) => x.ends[1].map((n) => n.ref)))].join(', ') : '',
+        from: refs(ws, 0), to: refs(ws, 1),
         used: ws.length ? tOut('Evet') : '',
       });
     }

@@ -262,7 +262,8 @@ async function listDialog() {
       if (!file) return;
       const r = importCsvRows(m, parseCsv(file.text));
       m = r.model; render();
-      host.toast(t('CSV: {updated} satır güncellendi{v}', { updated: r.updated, v: r.unknown.length ? tn(', {n} adres bulunamadı ({v}{v2})', r.unknown.length, { v: r.unknown.slice(0, 5).join(', '), v2: r.unknown.length > 5 ? '…' : '' }) : '' }), !!r.unknown.length && !r.updated);
+      host.toast(t('CSV: {updated} satır güncellendi{v}', { updated: r.updated, v: r.unknown.length ? tn(', {n} adres bulunamadı ({v}{v2})', r.unknown.length, { v: r.unknown.slice(0, 5).join(', '), v2: r.unknown.length > 5 ? '…' : '' }) : '' })
+        + (r.ambiguous.length ? ` · ${tn('{n} satır atlandı: adresi birden çok kanalda, İstasyon / Kart / Kanal sütunu gerekli ({v})', r.ambiguous.length, { v: [...new Set(r.ambiguous)].slice(0, 5).join(', ') })}` : ''), !!r.ambiguous.length || (!!r.unknown.length && !r.updated));
     } }, t('CSV\'den oku'));
     render();
     f.append(h('h2', {}, t('PLC atama listesi (PLCLISTE)')), dl,

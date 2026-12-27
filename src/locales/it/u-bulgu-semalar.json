@@ -1,0 +1,8 @@
+{
+  "{n} satır atlandı: adresi birden çok kanalda, İstasyon / Kart / Kanal sütunu gerekli ({v})": {
+    "one": "{n} riga saltata: il suo indirizzo compare su più canali, servono le colonne Stazione / Scheda / Canale ({v})",
+    "other": "{n} righe saltate: il loro indirizzo compare su più canali, servono le colonne Stazione / Scheda / Canale ({v})"
+  },
+  "Satır {line}: \"{a}\" adresi birden çok kanalda ({list}) — satır atlandı; Kimlik ya da İstasyon, Kart ve Kanal sütunu gerekli": "Riga {line}: l'indirizzo \"{a}\" compare su più canali ({list}) — riga saltata; serve la colonna ID oppure le colonne Stazione, Scheda e Canale",
+  "{name} (kapı)": "{name} (porta)"
+}

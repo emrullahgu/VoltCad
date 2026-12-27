@@ -413,6 +413,18 @@ export function interruptSide(e) {
   return null;
 }
 
+/** Sayfanın bara adları (kesinti noktalarından; sağ uç zincirin devamıdır): {L1: 'L1-TP1', …} */
+function busNamesOf(pd) {
+  const out = {};
+  for (const id of pd?.order || []) {
+    const e = pd.items.get(id)?.e, side = interruptSide(e);
+    if (!side) continue;
+    const n = BUS_NAMES.find((b) => Math.abs(e.insertionPoint.y - (PAGE.busY + BUS[b])) < 1e-6), v = String(getTag(e, INT_TAG) ?? '').trim();
+    if (n && v && (side === 'R' || !out[n])) out[n] = v;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- plan
 
 /** Metni w genişliğine sığan satırlara böler (sözcük sınırından; sığmayan sözcük harften) */
@@ -559,10 +571,11 @@ export function planGeneration(md, input = {}, opt = {}) {
   const usedPids = new Set([...kept.map((k) => k.pid), ...state.pages.filter((r) => kept.some((k) => k.pid === r.pid)).map((r) => r.pid)]);
   for (const g of groups) {
     const list = pages.filter((p) => p.group === g);
+    const old = g && kept.find((k) => k.group === g), same = old ? busNamesOf(paperOf(md, old.L)) : {}; // panonun korunan sayfası: zincir onun adlarıyla sürer
     list.forEach((p) => {
       do { p.pid = mkPid(); } while (usedPids.has(p.pid) || !validPid(p.pid));
       usedPids.add(p.pid);
-      const names = Object.fromEntries(BUS_NAMES.map((b) => [b, busName(b, g, multi, allGroups)]));
+      const names = Object.fromEntries(BUS_NAMES.map((b) => [b, same[b] || busName(b, g, multi, allGroups)]));
       const L = { name: p.name, tab: 0, min: { x: 0, y: 0 }, max: { x: PAGE.W, y: PAGE.H }, entities: [], viewports: [], _vcSchem: p.pid };
       const pd = paperOf(md, L) || null;
       p.L = L; p.pd = pd;

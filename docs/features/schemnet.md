@@ -98,7 +98,7 @@ kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araş
   - Görev: GNYE → PE, BU → N (renk kodlu kablolarda), diğer renkli → L, numaralı → sinyal.
 - Otomatik atama: her sinyal bir damar. PE → yeşil-sarı; N → mavi; L1/L2/L3 → sıradaki faz damarları; öteki potansiyeller →
   sıradaki boş damar (yeşil-sarı ve mavi ayrılır, ekran kullanılmaz). Mevcut kabloya eklemede seçili olmayan tellerin dolu
-  damarları korunur (KABLO diyaloğundan gelen kablo kaydı güncel modelde UID / tam tanım / DT ile yeniden çözülür). Damar
+  damarları korunur; aynı sinyalin o kabloda damarı varsa yeni tel de o damarı alır (KABLO diyaloğundan gelen kablo kaydı güncel modelde UID / tam tanım / DT ile yeniden çözülür). Damar
   kalmazsa kullanıcıya bildirilir.
 - Kaynak / hedef: atanmış teller yukarıdan aşağı (eşitse soldan sağa) yönlendirilir; baş uçlardaki cihazlar kaynak, son
   uçlardakiler hedeftir (elle `KAYNAK` / `HEDEF` önceliklidir).
@@ -111,16 +111,16 @@ Numara birimi **sinyaldir** (bir sinyalin tüm telleri aynı numarayı taşır).
 |---|---|---|
 | Sıralı | `{N}` | Tüm projede sayfa → sütun → yukarıdan aşağı |
 | Sayfa / sütun | `{S}.{C}.{N}` | Sayaç her sayfa + sütunda yeniden başlar |
-| Potansiyel | `{POT}` (adsız: `{N}`) | Adlı potansiyelin tüm sinyalleri adını alır; `{POT}.{n}` ile alt sayaç |
+| Potansiyel | `{POT}` (adsız: `{N}`) | Adlı potansiyelin tüm sinyalleri adını alır; `{POT}.{n}` ile alt sayaç (aynı adlı ayrı potansiyellerde ortak) |
 
 Belirteçler: `{N}` sayaç, `{n}` potansiyel içi alt sayaç, `{POT}` potansiyel adı, `{S}` sayfa no, `{C}` sütun, `{R}` satır.
 "Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir; kopyalanan devrenin yinelenen numarası yenilenir (özgün tel numarasını korur; klemensin iki yanı ve köprülü klemensler aynı numarayı taşıyabilir). Kablo tanımıyla birlikte kopyalanan teller kopya kabloya bağlanır. "Yalnız seçili":
-seçili tellerin sinyalleri yeniden numaralanır, ötekiler aynen kalır. Fikir: QElectroTech autoNum (biçim belirteçli
+seçili tellerin sinyalleri yeniden numaralanır, ötekilerin numarası ve etiketi aynen kalır; önizleme yalnız bu sinyalleri gösterir. Fikir: QElectroTech autoNum (biçim belirteçli
 sayaçlar); kod kopyalanmadı. Etiket: `VC-TELNO` katmanında `TEXT`, telin en uzun parçasının ortasında (dikey parçada 90°,
 telin solunda), `_wno` = tel anahtarı; yeniden numaralamada güncellenir / silinir. `{N}` içermeyen biçimde (ör. `{S}.{C}`)
 numara sayaçla değişmez: çakışma aranmaz, aynı numara birden çok sinyale verilir ve önizlemede uyarı gösterilir. Etiket telini izler: taşıma, uzatma, silme, kopyalama ve bölmede aynı geri alma adımında güncellenir (`src/wirelabels.js`).
 
-Tel listesinde (`wires`) kaynak / hedef, telin ucuna doğrudan değen uçlardır; uç başka tele T bağlantısıyla bağlıysa
+Tel listesinde (`wires`) kaynak / hedef, telin ucuna doğrudan değen uçlardır; yön kablo listesi ve damar planıyla aynıdır (yukarıdan aşağı, eşitse soldan sağa; çizim yönüne bağlı değildir); uç başka tele T bağlantısıyla bağlıysa
 sinyaldeki öteki uçlar (karşı uçtakiler hariç) `… ` önekiyle yazılır.
 
 ## Kalıcılık
