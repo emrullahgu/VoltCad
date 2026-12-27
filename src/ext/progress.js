@@ -122,7 +122,7 @@ function measuredIds(st) {
 async function freezeFromCost() {
   const H = getHost();
   const st = progressState();
-  const { cost } = currentCost();
+  const { q, cost } = currentCost();
   if (!cost.counts.mapped) { toast(t('Fiyatlandırılmış keşif kalemi yok — önce MALIYET sekmesinde fiyat listesi yükleyip pozları eşleyin'), true); return; }
   if (!cost.lines.some((L) => L.status === 'ok' || L.status === 'warn')) { // boş sözleşme eskisinin yerini almasın
     toast(t('Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.'), true); return;
@@ -142,7 +142,7 @@ async function freezeFromCost() {
   if (st.template.vatPct == null && r.contract && costStateOf(H?.project?.()).vatOn) st.template.vatPct = costStateOf(H?.project?.()).vatPct; // kullanıcının MALIYET girdisi
   persist();
   toast(t('Sözleşme keşfi donduruldu: {n} kalem, {v}{v2}', { n: st.contract.items.length, v: money(contractTotal(st.contract), st.contract.currency), v2: r.skipped.length ? tn(' — {n} kalem fiyatsız olduğu için alınmadı', r.skipped.length) : '' }));
-  const list = H?.project?.()?.list || [], eksik = [...driftNotes(list, H?.modelDoc || H?.doc || null, t), ...lineNotes(list, t)];
+  const list = H?.project?.()?.list || [], eksik = [...q.issues, ...driftNotes(list, H?.modelDoc || H?.doc || null, t), ...lineNotes(list, t)];
   if (eksik.length) toast(eksik.join(' '), true); // sözleşme eski / eksik miktarla dondu
   refresh();
 }

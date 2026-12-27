@@ -6,7 +6,6 @@
 import { PdfDoc } from './pdfdoc.js';
 import { STATUS_TEXT, UNASSIGNED, COST_NOTES } from './boqcost.js';
 import { unitLabelOut } from './prices.js';
-import { round } from './report-round.js';
 import { writeXlsxF, ST, sheetRef, A1 } from './progress/xlsxf.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
 import { pctOut, srcOut, itemOut, dateOut } from './i18nout.js';
@@ -108,11 +107,11 @@ function panelSheet(cost, ref, first) {
     const M = `${ref}M${first + i}`, A = L.byPanelAmount || {}, w = L.byPanel || {}, ks = cols.filter((c) => c in A);
     if (!ks.length) return;
     const n = rows.length + 1, W = ks.reduce((s, k) => s + w[k], 0) || 1;
-    const off = (k) => Math.abs(round(L.amount * w[k] / W, 2) - A[k]) > 0.001; // kuruşu en büyük kalana giden pano
+    const off = (k) => Math.abs(L.amount * w[k] / W - A[k]) > 0.00499; // kuruşu en büyük kalana giden (ya da yarım kuruşta kalan) pano
     const rest = ks.find(off) ?? ks[0], at = cols.indexOf(rest);
     const share = (k) => (off(k) ? A[k] / L.amount : w[k] / W);
     const others = [[1, at], [at + 2, cols.length]].filter(([a, b]) => a <= b).map(([a, b]) => `-SUM(${A1(n - 1, a)}:${A1(n - 1, b)})`).join('');
-    rows.push([{ v: itemOut(L), s: ST.wrap }, ...cols.map((k) => (!ks.includes(k) ? '' : { f: k !== rest ? `ROUND(${M}*${+share(k).toFixed(12) || 0},2)` : ks.length > 1 ? `ROUND(${M}${others},2)` : M, v: A[k], s: ST.money }))]);
+    rows.push([{ v: itemOut(L), s: ST.wrap }, ...cols.map((k) => (!ks.includes(k) ? '' : { f: k !== rest ? `ROUND(${M}*${share(k).toFixed(15)},2)` : ks.length > 1 ? `ROUND(${M}${others},2)` : M, v: A[k], s: ST.money }))]);
   });
   const S = sheetRef(name);
   return { sheet: { name, rows, widths: [46, ...cols.map(() => 16)], freeze: 1, landscape: true }, sum: (i) => (rows.length > 1 ? `SUM(${S}${A1(1, i + 1)}:${A1(rows.length - 1, i + 1)})` : '0') };

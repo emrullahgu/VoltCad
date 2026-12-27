@@ -87,6 +87,9 @@ function sceneOf(doc, MF) {
   return LC.buildScene(doc, MF);
 }
 
+/** Tipi çözülemeyen armatür hesaba katılmadıysa GR, Ev, I ve ULR eksik ışıkla bulunur: sağlanan sınır "kontrol edilemedi" olur, aşım kalır */
+const eksikse = (res, skipped) => (skipped > 0 ? { ...res, skipped, ok: res.ok === true ? null : res.ok, checks: res.checks.map((c) => (c.ok === true ? { ...c, ok: null } : c)) } : res);
+
 // ---------------------------------------------------------------- DISALAN çekirdeği
 
 /**
@@ -107,17 +110,17 @@ export function cmdOutdoor(ed, ids, over = {}) {
   const bad = alanDenetimi([[P.z, KOT, -1000, 1e4], [P.slope, KOT, 0, 90], [P.az, KOT, -360, 360], [P.spacing, t('Izgara aralığı [m] (0: EN 12464-2 bağıntısı)'), 0, 1000], [P.Em, GEREK, 0, 1e5, IST], [P.Uo, GEREK, 0, 1, IST], [P.GRL, GEREK, 0, 100, IST], [P.Ra, GEREK, 0, 100, IST],
     [P.RaInst, t('Kurulu armatür Ra (boş: Ra gereksinimi kontrol edilemez)'), 0, 100, IST], ...(P.gr !== false ? [[P.rho, t('Alan yansıtması ρ (GR için Lve; proje kabulü)'), 0, 1, IST], [P.eyeH, GOZ, 0, 100, { acik: true }], [P.step, GOZ, 0, 180, { acik: true }]] : [])]);
   if (bad.length) throw new Error([...new Set(bad)].join('; '));
-  const { scene, R, toM, ignNote } = sceneOf(doc, MF);
+  const { scene, R, toM, ignNote, skipped } = sceneOf(doc, MF);
   const rules = rulesNow();
   const req = outdoorRequirement({ ref: P.ref, Em: P.Em, Uo: P.Uo, GRL: P.GRL, Ra: P.Ra }, rules);
-  const warnings = [...(R.issues || []).slice(0, 3)];
+  const warnings = [...(R.issues || [])];
   if (ignNote) warnings.push(ignNote);
   const rows = items.map(([id, e], i) => {
     const name = (P.name || tOut('Dış alan')) + (items.length > 1 ? ` ${i + 1}` : '');
     const res = computeOutdoor({ loops: [loopM(e, toM)], z: numOr(P.z, 0), slope: numOr(P.slope, 0), az: numOr(P.az, 0) }, scene, {
       rules, spacing: numOr(P.spacing, 0), req, rho: numOr(P.rho, NaN), gr: P.gr !== false, eyeH: numOr(P.eyeH, rules.gr.eyeH), step: numOr(P.step, rules.gr.step), Ra: P.RaInst, // kurulu Ra (gereksinim P.Ra → req.Ra)
     });
-    return { id, e, name, res, req };
+    return { id, e, name, res: eksikse(res, skipped), req };
   });
   const out = { rows, toM, nLum: scene.length, MF, warnings };
   if (P.write) Object.assign(out, writeOutdoor(doc, rows, toM, P, MF, scene.length));
@@ -161,7 +164,7 @@ export function checkedRecords(list, doc = modelDoc(), tr = tOut) {
 function runRecord(row, P, MF, nLum, toM) {
   const r = row.res, st = r.stats, g = r.gr;
   return {
-    name: row.name, date: today(), ref: row.req.ref, sample: row.req.sample, area: r.area, n: st.n, su: r.grid.su, sv: r.grid.sv, p: r.grid.p,
+    name: row.name, date: today(), ...(r.skipped ? { skipped: r.skipped } : {}), ref: row.req.ref, sample: row.req.sample, area: r.area, n: st.n, su: r.grid.su, sv: r.grid.sv, p: r.grid.p,
     Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Ehav: r.Ehav, rho: numOr(P.rho, null), MF, nLum,
     GR: g && Number.isFinite(g.max.GR) ? g.max.GR : null, GRaz: g ? g.max.az : null, GRobs: g ? { x: g.max.obs.x / toM, y: g.max.obs.y / toM } : null, Lve: g ? g.Lve : null, exp: g ? g.exp : null,
     req: { Em: row.req.Em, Uo: row.req.Uo, GRL: row.req.GRL, Ra: row.req.Ra },
@@ -236,12 +239,12 @@ export function cmdObtrusive(ed, lines, over = {}) {
   if (bad.length) throw new Error([...new Set(bad)].join('; '));
   const z0 = numOr(P.z0, 1), z1 = numOr(P.z1, 2.5);
   if (!(z1 > z0)) throw new Error(t('Pencere üst kotu alt kotundan büyük olmalı'));
-  const { scene, R, toM, ignNote } = sceneOf(doc, 1);
+  const { scene, R, toM, ignNote, skipped } = sceneOf(doc, 1);
   const windows = (lines || []).map(([a, b], i) => ({ p0: [a[0] * toM, a[1] * toM], p1: [b[0] * toM, b[1] * toM], z0, z1, face: P.face || 'auto', name: `${P.name || tcOut('bina', 'Pencere')} ${i + 1}` }))
     .filter((w) => Math.hypot(w.p1[0] - w.p0[0], w.p1[1] - w.p0[1]) > 1e-6);
   const rules = obtrusiveRulesNow();
-  const res = computeObtrusive(scene, { windows, zone: P.zone, period: P.period, rules, spacing: numOr(P.spacing, 0.5) });
-  const warnings = [...res.warnings, ...(R.issues || []).slice(0, 3)];
+  const res = eksikse(computeObtrusive(scene, { windows, zone: P.zone, period: P.period, rules, spacing: numOr(P.spacing, 0.5) }), skipped);
+  const warnings = [...res.warnings, ...(R.issues || [])];
   if (ignNote) warnings.push(ignNote);
   const out = { res, lines, toM, nLum: scene.length, warnings };
   if (P.write) out.written = writeObtrusive(doc, out, P);
@@ -251,7 +254,7 @@ export function cmdObtrusive(ed, lines, over = {}) {
 function obtrRecord(out, P) {
   const r = out.res, toM = out.toM;
   return {
-    name: P.name || freeName(store().obtr, (v) => tOut('Işık kirliliği {v}', { v })), date: today(), zone: r.zone.code, zoneName: r.zone.name, period: r.zone.period,
+    name: P.name || freeName(store().obtr, (v) => tOut('Işık kirliliği {v}', { v })), date: today(), ...(r.skipped ? { skipped: r.skipped } : {}), zone: r.zone.code, zoneName: r.zone.name, period: r.zone.period,
     limits: { Ev: r.zone.Ev, I: r.zone.I, ULR: r.zone.ULR }, Ev: Number.isFinite(r.Ev) ? r.Ev : null, I: Number.isFinite(r.I) ? r.I : null, ULR: r.ulr.ULR,
     up: r.ulr.up, total: r.ulr.total, nLum: out.nLum, z: [numOr(P.z0, 1), numOr(P.z1, 2.5)],
     windows: r.windows.map((w) => ({ name: w.name, EvMax: w.EvMax, EvAvg: w.EvAvg, Imax: w.Imax, lum: w.Ilum?.name || w.Ilum?.typeId || '', at: w.at ? { x: w.at.x / toM, y: w.at.y / toM, z: w.at.z } : null, ok: w.checks.some((c) => c.ok === false) ? false : w.checks.length && w.checks.every((c) => c.ok === true) ? true : null })),

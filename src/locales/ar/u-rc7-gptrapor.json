@@ -2,5 +2,6 @@
   "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "التقدير غير مكتمل: تعذر الحصول على جزء من حصر الكميات، والمبالغ ليست نهائية.",
   "Eklenti metraj bölümü alınamadı: {msg}": "تعذر الحصول على قسم حصر الكميات من الإضافة: {msg}",
   "Pano dağılımı": "التوزيع على اللوحات",
-  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "يستخدم الحساب الحراري مجموع الصفوف غير المقرّب: P = {P} W."
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "يستخدم الحساب الحراري مجموع الصفوف غير المقرّب: P = {P} W.",
+  "Hesaba katılmayan blok var (armatür tipi ya da montaj yüksekliği belirsiz), \"uygun\" kararı verilmez: {list}": "لم تُدرج بعض الكتل في الحساب (نوع وحدة الإنارة أو ارتفاع التركيب غير معروف)، ولا يمكن تأكيد المطابقة: {list}"
 }

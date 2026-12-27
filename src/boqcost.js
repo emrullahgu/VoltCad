@@ -146,11 +146,11 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     let inst = [];
     const { diag, skip: skipDiag } = diagramFilter(doc, list);
     // eklenti metraj bölümleri (registerBoqSection: FV yerleşimi, yıldırımlık): METRAJ ile aynı kalemler, kaynak dilinde saklanır
-    const own = new Set(), sections = (lang, use) => { for (const fn of EXT.boqSections || []) { try { const r = lang ? withOutLang(lang, () => fn(doc, { project: o.project })) : fn(doc, { project: o.project }); if (r) use(r); } catch (err) { console.warn('Eklenti metraj bölümü', err); if (lang === 'tr') fail(N_('Eklenti metraj bölümü alınamadı: {msg}'), { msg: err.message }); } } };
+    const own = new Set(), sections = (lang, use, n = 1) => { for (const fn of EXT.boqSections || []) { try { const r = lang ? withOutLang(lang, () => fn(doc, { project: o.project })) : fn(doc, { project: o.project }); if (r) use(r); } catch (err) { console.warn('Eklenti metraj bölümü', err); if (n < 1) fail(N_('Eklenti metraj bölümü alınamadı: {msg}'), { msg: err.message }); } } };
     sections('tr', (r) => {
       for (const x of r.rows || []) if (!x.info) add(x.cat || x.grp, x.item, x.unit, x.qty, '');
       for (const n of r.skipBlocks || []) own.add(n);
-    });
+    }, 0);
     sections(getLang(), (r) => notes.push(...(r.notes || []))); sections(null, (r) => notesOut.push(...(r.notes || [])));
     const skip = (e, box) => (!box && own.has(effectiveBlockName(doc, e.name))) || skipDiag(e, box); // blok içindekini bölüm saymaz: iç içe sayımda kalır
     try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false, skip }).instances; } catch (err) { fail(N_('Blok sayımı yapılamadı: {msg}'), { msg: err.message }); }

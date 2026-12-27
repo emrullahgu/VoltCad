@@ -148,7 +148,8 @@ export function lpdCheck(r, profile) {
   const missing = [];
   if (a == null && b == null) missing.push(t('profilde LPD sınırı'));
   if ((a != null || b != null) && !(r?.lpd > 0)) missing.push(t('armatür gücü ya da alan')) /* 0 W/m²: güç girilmemiş ya da armatür yok */;
-  if (r?.unknown > 0) missing.push(t('{n} armatürün gücü', { n: r.unknown }));
+  const nUnk = (r?.unknown || 0) + (r?.skipped || 0); // skipped: tipi çözülemediği için hesaba hiç katılmayan
+  if (nUnk > 0) missing.push(t('{n} armatürün gücü', { n: nUnk }));
   if (b != null && r?.lpd > 0 && !(r?.lpdn > 0)) missing.push(t('ortalama aydınlık Ē'));
   return { ok: fails.length ? false : missing.length ? null : true, fails, missing, profile };
 }

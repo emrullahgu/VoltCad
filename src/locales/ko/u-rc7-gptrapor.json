@@ -2,5 +2,6 @@
   "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "견적이 불완전합니다: 물량 일부를 가져오지 못해 금액이 확정값이 아닙니다.",
   "Eklenti metraj bölümü alınamadı: {msg}": "추가 기능의 물량 항목을 가져오지 못했습니다: {msg}",
   "Pano dağılımı": "분전반별 배분",
-  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "열 계산에는 반올림하지 않은 행 합계를 사용합니다: P = {P} W."
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "열 계산에는 반올림하지 않은 행 합계를 사용합니다: P = {P} W.",
+  "Hesaba katılmayan blok var (armatür tipi ya da montaj yüksekliği belirsiz), \"uygun\" kararı verilmez: {list}": "계산에 포함되지 않은 블록이 있습니다(조명기구 유형 또는 설치 높이 불명). 적합 여부를 확인할 수 없습니다: {list}"
 }

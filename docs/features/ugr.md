@@ -23,7 +23,7 @@ Armatür tipleri FOTOMETRİ kitaplığından (bkz. `illum.md`) okunur. Yeni dosy
   - Yansıtma ρ tavan / duvar / zemin, tavan yüksekliği (boş bırakılırsa en yüksek armatür), görüş alanı sınırı ve "FOTOMETRİ bakım faktörünü uygula" (varsayılan kapalı: UGR yeni durum değeriyle verilir).
   - Armatür tipi, montaj yüksekliği, eğim ve dönüş FOTOMETRİ ile aynı kuralla çözülür: ARMATURTIPI → öznitelik → blok eşlemesi → yükselti → tip → genel.
   - Sonuç tablosunda her nokta için en büyük UGR, bu değerin yönü, Lb, Lb kaynağı ve tüm yönlerdeki değerler gösterilir.
-  - "Çizime yaz ve rapora kaydet" `E-AYD-HESAP` katmanına şunları yazar: gözlemci dairesi, en büyük UGR yönünü gösteren çizgi ve "UGR 19,3" yazısı. İşlem tek geri alma adımıdır. Sonuç `.vcad` ile saklanır. Çizim nesneleri sıradan CIRCLE / LINE / TEXT olduğu için DXF'te de kalır.
+  - "Çizime yaz ve rapora kaydet" `E-AYD-HESAP` katmanına şunları yazar: gözlemci dairesi, en büyük UGR yönünü gösteren çizgi ve "UGR 19,3" yazısı. İşlem tek geri alma adımıdır. Sonuç `.vcad` ile saklanır. Tipi ya da montaj yüksekliği belirsiz olduğu için hesaba katılmayan blok varsa sonuç raporda sayısıyla yazılır ve UGR sınırı "uygun" sayılmaz. Çizim nesneleri sıradan CIRCLE / LINE / TEXT olduğu için DXF'te de kalır.
 - `UGRTABLO` / `UGRTABLE` / `UGRT`, ayrıca `LUMINANSTABLO` / `PARILTITABLO` / `LUMINANCETABLE`: armatür tipi seçilir ve iki tablo gösterilir:
   - UGR tablosu: 19 oda × 5 yansıtma birleşimi × enine/boyuna. Değerler 1000 lm'ye normalize edilir; istenirse tipin akısına göre düzeltilir.
   - Parıltı tablosu: C0…C315 ve γ 45…85°. Kullanıcı bir parıltı sınırı girerse γ ≥ 65° değerleri denetlenir ve aşan hücreler işaretlenir.

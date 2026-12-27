@@ -400,7 +400,7 @@ function openDialog() {
         last = compute(P, ring, ids);
         last.src = lightSrc(P, ids, ring, ringUid);
         const r = last.res, m = last.opts.m;
-        publishLightResult({ source: 'FOTOMETRI', name: P.name, field: r.field, stats: r, toM: last.opts.toM, wp: last.opts.wp, ua: last.ua, measure: P.measure || 'Eh', MF: +P.MF, ring: last.opts.ring, spacing: last.opts.spacing, scene: last.opts.scene, instances: last.R.instances, mSpec: m, src: last.src });
+        publishLightResult({ source: 'FOTOMETRI', name: P.name, field: r.field, stats: r, toM: last.opts.toM, wp: last.opts.wp, ua: last.ua, measure: P.measure || 'Eh', MF: +P.MF, ring: last.opts.ring, spacing: last.opts.spacing, scene: last.opts.scene, instances: last.R.instances, skipped: last.skipped, mSpec: m, src: last.src });
         out.replaceChildren(
           h('div', {}, t('{n} armatür ({v}) · {n2} nokta ({v2} × {v3} m) · alan {areaM2} m²', { n: last.R.instances.length, v: last.used.map((u) => `${u.id} ×${u.n}`).join(', '), n2: r.n, v2: fmt(r.field.sx * last.opts.toM, 3), v3: fmt(r.field.sy * last.opts.toM, 3), areaM2: fmt(r.areaM2, 2) })),
           h('div', {}, t('Montaj Z = {zMin} m · çalışma düzlemi {v} m · MF = {v2} · ölçü {v3}', { zMin: fmtRange(last.zMin, last.zMax, fmt), v: fmt(+P.wp, 3), v2: fmt(+P.MF, 3), v3: MEASURE_LABELS[P.measure] || m.label })),
@@ -451,7 +451,7 @@ function openDialog() {
       const single = last.used.length === 1 ? last.used[0] : null;
       const hU = Math.abs(last.zMax - last.zMin) < 1e-9 ? last.zMin - +P.wp : null;
       const run = {
-        name: P.name || tOut('Alan'), date: todayIso(),
+        name: P.name || tOut('Alan'), date: todayIso(), ...(last.skipped ? { skipped: last.skipped } : {}),
         file: last.used.map((u) => u.file).join(', '), lum: last.used.map((u) => `${last.used.length > 1 ? `${u.id}: ` : ''}${u.name || '—'}${last.used.length > 1 ? ` ×${u.n}` : ''}`).join('; '),
         format: [...new Set(last.R.instances.map((i) => i.type.ph.format))].join('/'),
         phi: single ? single.phi : null, nLum: last.R.instances.length, Hm: hU != null ? last.zMin : null, wp: +P.wp, h: hU, hText: hU != null ? null : fmtRange(last.zMin - +P.wp, last.zMax - +P.wp, getOutLang() === getLang() ? fmt : (v, d) => fmtNumOut(v, d, { group: true })) /* rapora çıktı diliyle yazılır */,

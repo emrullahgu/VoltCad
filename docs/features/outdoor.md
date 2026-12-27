@@ -114,4 +114,5 @@ ULR = Σ Φ_üst,i / Σ Φ_i                     kurulu duruşta yatay düzlemin
 ## Rapor
 
 - Elektrik hesap raporu "Ek hesaplar": dış alan tablosu (alan, profil, A, Em, Emin, Uo, GR, gereksinim, sonuç) ve ışık kirliliği tablosu (bölge, Ev / sınır, I / sınır, ULR / sınır, sonuç). Kabuller eklenir.
+- Tipi ya da montaj yüksekliği belirsiz olduğu için hesaba katılmayan blok varsa sonuç raporda sayısıyla yazılır; sağlanan sınır "kontrol edilemedi" olur, aşım değişmez.
 - AYDRAPOR: kayıtlı sonuç varsa "Dış alan (EN 12464-2) ve ışık kirliliği (CIE 150)" ayrı sayfası açılır ve kabuller listesine eklenir. Veri yoksa sayfa açılmaz.

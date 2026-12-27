@@ -30,6 +30,12 @@ function ortam(cost) {
 const dondur = async () => { registry.actions.progresscontract(); await bekle(); };
 
 // ---------------------------------------------------------------- hak ediş
+test('sözleşme eksik metrajdan dondurulursa metraj uyarısı iletide yazılır', async () => {
+  const cost = { extra: [ek('Kablo', 10)], lists: [liste('L1', 'TRY', { poz: 'P1', price: 5 })], map: { 'Ek kalemler|Kablo': { poz: 'P1', list: 'L1' } } };
+  let o = ortam({ ...cost, linear: true, linearRules: [{ pattern: '[', label: 'Boru' }] }); await dondur(); assert.match(o.ilet(), /düzenli ifade: "\["[^]*Keşif eksik/);
+  o = ortam(cost); await dondur(); assert.match(o.ilet(), /donduruldu/); assert.doesNotMatch(o.ilet(), /Keşif eksik/);
+});
+
 test('keşfi yeniden dondurma: kur silinmişse dolu sözleşme boş sözleşmeyle değişmez', async () => {
   const o = ortam({ extra: [ek('Kablo', 10)], lists: [liste('L1', 'USD', { poz: 'P1', price: 5 })], map: { 'Ek kalemler|Kablo': { poz: 'P1', list: 'L1' } }, rates: { USD: 30 } });
   await dondur();

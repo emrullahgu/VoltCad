@@ -22,6 +22,7 @@ import { makeScale, rangeOf, rasterRGBA, legendTicks, legendBands, fmtVal, niceS
 import { lampSetFlux, lampSetScale, lampSetWarnings } from './illum.js';
 import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
+import { skippedNote } from './runfp.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
 import { N_, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { toOut, nameOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
@@ -161,7 +162,7 @@ export function typeRecord(T) {
     lampFlux, lumFlux, watt, efficacy: watt && lumFlux ? lumFlux / watt : null, LOR: fin(i.LORL) ? +i.LORL : null,
     cct: str(set?.color || '', 20), ra, Imax: fin(ph?.Imax) ? +ph.Imax * k : null, sym: ph?.sym ?? null,
     emitL: fin(T.emitL) ? +T.emitL : null, emitW: fin(T.emitW) ? +T.emitW : null, absolute: !!ph?.absolute, fluxScale: T.fluxScale ?? 1,
-    warnings: lampSetWarnings(ph, T.lampSet).slice(0, 4).map((w) => str(w, 160)), _T: T,
+    warnings: lampSetWarnings(ph, T.lampSet).map((w) => str(w, 160)), _T: T,
   };
 }
 
@@ -230,7 +231,7 @@ export function assembleModel(I = {}) {
 
   const ugrRuns = (I.ugr?.runs || []).map((r) => {
     const vals = (r.eyes || []).map((e) => e?.UGR).filter(fin).map(Number);
-    return { stale: str(r.stale || '', 200), name: str(r.name, 80), max: vals.length ? Math.max(...vals) : null, below10: (r.eyes || []).length > 0 && !vals.length, n: (r.eyes || []).length, eyeH: r.eyeH, LbSrc: [...new Set((r.eyes || []).map((e) => e?.LbSrc).filter(Boolean))].join(', '), used: str(r.used, 80) };
+    return { stale: str(r.stale || '', 200), skipped: +r.skipped || 0, name: str(r.name, 80), max: vals.length ? Math.max(...vals) : null, below10: (r.eyes || []).length > 0 && !vals.length, n: (r.eyes || []).length, eyeH: r.eyeH, LbSrc: [...new Set((r.eyes || []).map((e) => e?.LbSrc).filter(Boolean))].join(', '), used: str(r.used, 80) };
   });
   const ugrUsed = new Set();
   const ugrFor = (name) => {
@@ -239,7 +240,7 @@ export function assembleModel(I = {}) {
     hit.forEach((u) => ugrUsed.add(u));
     if (!hit.length) return null;
     const vals = hit.map((u) => u.max).filter(fin);
-    return { value: vals.length ? Math.max(...vals) : hit.some((u) => u.below10) ? 10 : null, runs: hit, stale: hit.find((u) => u.stale)?.stale || '', below10: !vals.length && hit.some((u) => u.below10) };
+    return { value: vals.length ? Math.max(...vals) : hit.some((u) => u.below10) ? 10 : null, runs: hit, stale: hit.find((u) => u.stale)?.stale || '', skipped: hit.reduce((s, u) => s + u.skipped, 0), below10: !vals.length && hit.some((u) => u.below10) };
   };
 
   const rooms = [], skipped = []; // skipped: ayarla rapora alınmayan mahaller
@@ -281,6 +282,11 @@ export function assembleModel(I = {}) {
       R.checks = R.checks.map((c) => (c.key === 'UGR' ? { ...c, ok: null } : c));
       warnings.push(tOut('{name}: UGR sonucu BAYAT ({why}) — UGRNOKTA ile yeniden hesaplayın', { name: R.name, why: u.stale }));
     }
+    // armatürlerin bir bölümü hesaba katılmadıysa sağlanan sınır kanıt değildir; aşım kalır
+    if (R.skipped || u?.skipped) {
+      R.checks = R.checks.map((c) => (c.ok === true && (R.skipped || c.key === 'UGR') ? { ...c, ok: null } : c));
+      warnings.push(skippedNote([R.skipped && `${R.name} (${R.src}): ${R.skipped}`, u?.skipped && `${R.name} (UGRNOKTA): ${u.skipped}`].filter(Boolean)));
+    }
     // gereksinimi olup denetlenmemiş çevre yüzeyi ve kural tablosunda bulunmayan profil de "kontrol edilemedi" sayılır
     const others = (R.surfaces || []).filter((s) => !s.main && (s.ok != null || s.reqEm != null || s.reqUo != null)).map((s) => ({ ok: s.ok }));
     if (req.missingProfile) others.push({ ok: null });
@@ -307,7 +313,7 @@ export function assembleModel(I = {}) {
       nLum: +r.nLum || 0, measure: str(r.measure || 'Eh', 8), h: fin(r.h) ? +r.h : null, hText: str(r.hText || '', 30), grid: fin(r.sx) ? tOut('{sx} × {sy} m, {n} nokta', { sx: fmt(r.sx, 2), sy: fmt(r.sy, 2), n: fmt(r.n, 0) }) : '',
       stats: { Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2 },
       surfaces: [{ name: str(r.name || 'Alan', 80), role: tOut('Mahal (FOTOMETRİ ızgarası)'), measure: str(r.measure || 'Eh', 8), n: r.n, Em: +r.Eavg, Emin: +r.Emin, Emax: +r.Emax, Uo: +r.U0, g2: +r.g2, reqEm: null, reqUo: null, ok: null, main: true }],
-      plan, counts, typesText: str(r.lum || '', 160), stale: str(r.stale || '', 200),
+      plan, counts, typesText: str(r.lum || '', 160), stale: str(r.stale || '', 200), skipped: +r.skipped || 0,
     });
   }
   // 2) hesap yüzeyleri: görev alanı + çevresi bir mahal; diğer yatay/düşey yüzeyler kendi başına
@@ -376,7 +382,7 @@ export function assembleModel(I = {}) {
     schema: SCHEMA,
     project: { name: str(I.project?.name || tOut('Proje'), 120), location: str(I.project?.location, 120), owner: str(I.project?.owner, 120), author: str(I.project?.author, 120), date: str(I.project?.date, 30), note: str(I.project?.note, 1000), ref: str(I.project?.ref, 60) },
     engine, engineLabel: tOut(ENGINES[engine]), assumptions,
-    MF: { values: MFs, maint: I.maint?.lines?.length ? { lines: I.maint.lines.slice(0, 20).map((l) => str(l, 300)), tablesLabel: str(I.maint.tablesLabel, 120), verified: !!I.maint.verified } : null },
+    MF: { values: MFs, maint: I.maint?.lines?.length ? { lines: I.maint.lines.map((l) => str(l, 300)), tablesLabel: str(I.maint.tablesLabel, 120), verified: !!I.maint.verified } : null },
     grid: { rule: gridRule, default: fin(P0.spacing) ? +P0.spacing : null, wp: fin(P0.wp) ? +P0.wp : null },
     rules: { label: rulesLabel, verified: rulesJ?.dogrulandi === true, profiles: [...profiles.values()] },
     types, rooms, skipped, ugrOther: ugrRuns.filter((u) => !ugrUsed.has(u)), energy, emergency, warnings, options: opts,

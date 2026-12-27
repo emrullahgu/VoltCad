@@ -124,6 +124,20 @@ test('6: metraj kuralı çalışmadıysa CSV, XLSX, PDF / Word ve elektrik rapor
   assert.deepEqual(costQuantities([], doc, null, { linear: true }).issues, []);
 });
 
+test('6: bozuk eklenti bölümü Türkçe arayüzde de bir kez uyarır', () => {
+  const bozuk = () => { throw new Error('bölüm yok'); }, w = console.warn; registry.boqSections.push(bozuk); console.warn = () => {};
+  try { const q = costQuantities([], new CadDocument()); assert.equal(q.issues.length, 2, q.issues.join('\n')); assert.equal(q.issuesOut.length, 2); } finally { registry.boqSections.splice(registry.boqSections.indexOf(bozuk), 1); console.warn = w; }
+});
+
+test('5: Excel pano toplamları her payda açılışta belgedeki kuruşu verir (yarım kuruş, büyük tutar)', () => {
+  let s = 7; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
+  for (let k = 0; k < 600; k++) {
+    const extra = Array.from({ length: 2 + Math.floor(rnd() * 6) }, (_, i) => wire({ unit: 'adet', qty: +(rnd() * (k % 2 ? 10 : 3000)).toFixed(k % 4), panel: `P${i}` }));
+    const { st, cost: c } = cost(extra, [{ unit: 'adet', price: +(rnd() * (k % 5 ? 100 : 1e6)).toFixed(2) }]);
+    const r = checkFormulas(costSheets(c, st)); assert.deepEqual([r.errors, r.mismatches], [[], []], `örnek ${k}`);
+  }
+});
+
 test('9: km\'ye çevrilen miktar belgede tutarı verecek kadar yazılır; elle km girilen de yuvarlanmaz', () => {
   for (const extra of [[wire({ unit: 'km', qty: 1 }), wire({ qty: 0.4 })], [wire({ unit: 'km', qty: 1.0004 })]]) {
     const { st, cost: c } = cost(extra, [{ unit: 'km', price: 100000 }]), D = rec(); costSection(D, c, st);
