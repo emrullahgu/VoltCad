@@ -259,3 +259,16 @@ test('Ü5.9 sekmeye dönüş: arka plandayken değişen dosyada fileReady soru y
     assert.equal(await registry.fileReady(), true, 'yanıtlandı');
   } finally { [D.checkFile, D.watchFile] = old; dlgEl.open = false; }
 });
+
+test('DISKFARK: gömülü resimli (.zip) .vcad de karşılaştırılır; dosyadaki eklenti verisi etkin çizime uygulanmaz', async () => {
+  const { encodeVcad } = await import('../src/vcadfile.js'), { CadDocument } = await import('../src/document.js');
+  const D = globalThis.window.desktop, old = D.openPath, o = new CadDocument().toNative(); let kanca = 0;
+  o.entities = [{ type: 'IMAGE', layer: '0', _src: 'data:image/png;base64,iVBORw0KGgo=', insertionPoint: { x: 0, y: 0 } }];
+  const data = encodeVcad(o).data; assert.equal(String.fromCharCode(data[0], data[1]), 'PK');
+  const hook = { key: 'deneme', save: () => undefined, load: () => { kanca++; } }; registry.nativeHooks.push(hook);
+  answer = () => null; await open('C:\\p\\resimli.vcad');
+  D.openPath = async (p) => ({ name: 'resimli.vcad', path: p, data: data.slice().buffer });
+  const n = dialogs.length;
+  try { registry.actions.checkoutdiff(); await wait(400); } finally { D.openPath = old; registry.nativeHooks.splice(registry.nativeHooks.indexOf(hook), 1); }
+  assert.match(dialogs[n]?.title || toasts.at(-1)[0], /karşılaştırma/); assert.equal(kanca, 0);
+});

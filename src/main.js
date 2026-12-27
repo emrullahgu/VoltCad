@@ -577,6 +577,7 @@ const openBuffer = (name, buffer, path = null) => inOpenQueue(() => loadBuffer(n
 async function loadBuffer(name, buffer, path = null) {
   if (!/\.(dwg|dxf)$/i.test(name)) { toast(t('Yalnızca .dwg ve .dxf dosyaları desteklenir'), true); return; }
   if (!(await openTarget(path))) return;
+  if (!path) EXT.filePlatform?.identify?.(name, buffer); // web: tutamak ve dosya kimliği
   const disk = saver.readDisk(path, buffer), head = fileHead(buffer); // Ü2.5: işçiye aktarılmadan önce; özet çizim yüklenince KENDİ sekmesine yazılır (Ü5.9)
   busy(true, t('{name} açılıyor… ({mb} MB)', { name, mb: (buffer.byteLength / 1048576).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
   const t0 = performance.now();
@@ -611,16 +612,15 @@ async function loadBuffer(name, buffer, path = null) {
     EXT.fileTabs?.openFailed();
     if (err.cancelled) toast(t('Açılıştan vazgeçildi'));
     else toast(`${t('Dosya açılamadı: {message}', { message: err.message })} ${failAdvice(name, head, err)}`.trim(), true);
-  } finally { busy(false); }
+  } finally { busy(false); EXT.filePlatform?.notOpened?.(); }
 }
 
 async function openFile(file, handle = null) {
   if (EXT.viewerOpen) return EXT.viewerOpen(file, openByType);
   const buf = await file.arrayBuffer();
   EXT.filePlatform?.opened?.({ name: file.name, data: buf, handle, file }); // pwa-dosya (yalnız web): tutamak + rızalı son dosya kopyası
-  if (handle && EXT.fileTabs && await EXT.fileTabs.activateHandle(handle)) { EXT.filePlatform?.notOpened?.(); return; } // Ü5.7: aynı dosya zaten bir sekmede
+  if (handle && EXT.fileTabs && await EXT.fileTabs.activateHandle(handle)) return; // Ü5.7: aynı dosya zaten bir sekmede
   await openAny(file.name, buf);
-  EXT.filePlatform?.notOpened?.(); // yükleme tutamağı aldı; hata / içe aktarma durumunda bekleyen kalmasın
 }
 
 /** Uzantıya göre yönlendirme: DWG/DXF aç, PDF/CSV içe aktar, LSP yükle, SCR çalıştır */
@@ -935,6 +935,7 @@ function askHatch({ scale }) {
 function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.modelUcs(), view: packView(doc, null, renderer), current: vcadCurrent(editor), app: 'VoltCAD', saved: new Date().toISOString() }); }
 async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
+  if (!path) EXT.filePlatform?.identify?.(name, buffer);
   const disk = saver.readDisk(path, buffer), head = fileHead(buffer); // işçiye aktarılmadan önce
   try {
     busy(true, t('Yükleniyor…'));
@@ -963,7 +964,7 @@ async function openVcad(name, buffer, path = null) {
     EXT.fileTabs?.openFailed();
     if (err.cancelled) toast(t('Açılıştan vazgeçildi'));
     else toast(`${t('Proje açılamadı: {msg}', { msg: err.message })} ${failAdvice(name, head, err)}`.trim(), true);
-  }
+  } finally { EXT.filePlatform?.notOpened?.(); }
 }
 
 // ---------- Resim / taranmış PDF altlık ----------

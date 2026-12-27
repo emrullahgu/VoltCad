@@ -394,3 +394,12 @@ test('-SAVEAS seçenekleri: DXF yıllarının yanında DWG R2000 adıyla ayrıl�
   for (const s of ['2000', 'DWG', 'dwg2000', 'R2000', '_DWG2000']) assert.equal(matchKeyword(s, kws)?.id, 'dwg2000', s);
   for (const [s, id] of [['2018', 'dxf2018'], ['DXF', 'dxf2004'], ['DXF2010', 'dxf2010'], ['R12', 'dxfr12'], ['V', 'vcad'], ['Özgün', 'dwgsrc']]) assert.equal(matchKeyword(s, kws)?.id, id, s);
 });
+
+test('şablon kaydı: biçimin taşıyamadığı proje verisi yazılmadan önce sorulur (vazgeç, .vcad ya da yine de)', async () => {
+  const kur = (answers) => { const A = mk({ fileName: 'k.vcad', answers }); A.doc.vcCrossref = undefined; A.doc.addEntities('x', [{ type: 'ACAD_PROXY_ENTITY', layer: '0' }, LINE()]); return A; };
+  const yaz = async (A, f = 'dxfr12') => { let got = null; const ok = await A.saver.exportCopy(f, { name: 's.dxf', empty: true, done: (r, m) => { got = { ...r, id: m.id }; } }); return { ok, got }; };
+  const V = kur([null]); assert.deepEqual(await yaz(V), { ok: false, got: null }); assert.equal(V.saves.length, 0); assert.match(V.dialogs[0], /ACAD_PROXY_ENTITY/);
+  const P = kur(['.vcad olarak kaydet']); assert.equal((await yaz(P)).got.id, 'vcad'); assert.equal(P.saves[0].defaultName, 's.vcad');
+  const G = kur(['DXF R12 olarak kaydet']); assert.equal((await yaz(G)).got.id, 'dxfr12');
+  const K = mk({ fileName: 'k.vcad' }); K.draw(1); await yaz(K, 'dxf2004'); assert.equal(K.dialogs.length, 0, K.dialogs[0]); assert.equal(K.saves.length, 1, 'kayıp yoksa sorulmaz');
+});

@@ -99,7 +99,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'cloud.js': ['loadHooks', 'nativeHooks'], // çizimin bulut bağını unutur / .vcad'e yazar
   'dwginplace.js': ['loadHooks'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek)
   // xdataFields: VoltCAD'in kendi nesne etiketlerini okur / DXF'e yazar (çizim onlarsız aynı görünür); nativeHooks: yalnız .vcad
-  'actrec.js': ['nativeHooks'],
+  'actrec.js': ['loadHooks', 'nativeHooks'], // önceki belgenin "çizimle sakla" makrolarını unutur
   'agtasarim.js': ['xdataFields'],
   'atex.js': ['xdataFields'],
   'panelpick.js': ['panelPicker'], // karşılaştırmada pano alma listesi (salt okunur görüntüleyicide pano alınmaz)

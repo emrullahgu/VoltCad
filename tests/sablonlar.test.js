@@ -99,3 +99,11 @@ test('VCAD şablonunun bulut bağı yeni çizime geçmez (yoksa kayıt, şablonu
   const o = fixtureDoc().toNative({ app: 'VoltCAD' }); o.docExt = { ...o.docExt, cloud: { server: 'https://ornek.test', projectId: 'p1', folderId: 'f1', baseRev: 3, name: 'Antet' }, sakla: 1 };
   const r = (await readTemplate(encodeVcad(o).data, parse)).native; assert.equal(r.docExt.cloud, undefined); assert.equal(r.docExt.sakla, 1);
 });
+
+test('FILEDIA = 0: aynı adlı iki şablonda biri sessizce seçilmez; tam yollar gösterilir, yol yazılınca o açılır', async () => {
+  const A = world({ 'C:/bati/Ofis.dxf': DXF, 'C:/dogu/Ofis.dxf': DXF }); setSysvar('FILEDIA', 0);
+  for (const y of ['bati', 'dogu']) await registry.templates.remember({ name: 'Ofis.dxf', path: `C:/${y}/Ofis.dxf`, data: DXF });
+  await A.run('NEW'); A.ed.input('Ofis'); await wait();
+  assert.equal(A.made.length, 0); assert.match(A.said.at(-1)[0], /C:\/dogu\/Ofis\.dxf · C:\/bati\/Ofis\.dxf/);
+  await A.run('NEW'); A.ed.input('C:/bati/Ofis.dxf'); await wait(); await wait(); assert.equal(A.made.length, 1);
+});

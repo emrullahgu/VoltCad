@@ -10,7 +10,7 @@
 import { t } from './i18n.js';
 import { ipcMessage } from './ipcmsg.js';
 import { extOf, baseName, dirName, stemOf } from './filename.js';
-import { docPathOf, samePath } from './checkout.js';
+import { docPathOf, samePath, currentPath, savePathOf } from './checkout.js';
 import { lastPatchReport, patchActive } from './dxf/patchwriter.js';
 import { satSolids, srcDxfVersion, patchKeeps, sourceDrops } from './dxf/upgrade.js';
 import { allEntities } from './lossreport.js';
@@ -340,6 +340,10 @@ export function createSaver(d) {
     });
   }
 
+  /** Şablon biçiminin taşıyamadıkları → 'go' | 'vcad' | null */
+  const askLoss = (m, vcad = true) => choose(t('Kaydet — {fmt}', { fmt: m.label }), [h('p', {}, t('Bu biçimde olduğu gibi yazılamayanlar:')), lossBox(m), h('p', { class: 'muted' }, t('Kayıpsız saklamak için VoltCAD projesi (.vcad) olarak kaydedin.'))],
+    [[null, t('Vazgeç')], ['go', t('{fmt} olarak kaydet', { fmt: m.label })], ...(vcad ? [['vcad', t('{fmt} olarak kaydet', { fmt: '.vcad' }), true]] : [])]);
+
   /** Dosyayı başka biçimde yaz; açık çizimin adı, yolu ve kayıt durumu değişmez (EXPORT) */
   function exportCopy(id, { name = nameFor(id), empty = false, done = null } = {}) { // name / empty / done(yazılan, içerik): şablon kaydı (src/ext/templates.js)
     if (EXT.saveBlocked?.()) return Promise.resolve(false);
@@ -347,8 +351,13 @@ export function createSaver(d) {
       if (!empty && allEntities(D()).next().done) { toast(t('Kaydedilecek çizim yok'), true); return false; } // yalnız paftası dolu çizim de yazılır
       if (id === 'dwg2000') { EXT.actions.dwgout(); return true; }
       let m = build(id);
+      if (done && m.lost.length) { // şablon: kayıp, dosya yazılmadan ve varsayılan yapılmadan önce onaylanır (sonuç iletisi onu örterdi)
+        const k = await askLoss(m);
+        if (!k) return false;
+        if (k === 'vcad') { m = build('vcad'); name = stemOf(name, ['dxf']) + '.vcad'; }
+      }
       let r = await put(m, { key: null, name }); // key yok: Kaydet'in tutamağı değişmez
-      if (r?.retype) { m = build(r.retype); r = await put(m, { key: null, name: r.name, path: r.path, into: r.into, force: true }); }
+      if (r?.retype) { m = build(r.retype); if (done && m.lost.length && (await askLoss(m, false)) !== 'go') return false; r = await put(m, { key: null, name: r.name, path: r.path, into: r.into, force: true }); }
       if (!r) return false;
       report(m, r, { moved: false });
       done?.(r, m);
@@ -358,12 +367,12 @@ export function createSaver(d) {
 
   /** Komut satırından / betikten yazılan ad → {path, name, exists}. exists: güvenilir listedeki dosya var (üzerine yazma sorulmalı) */
   async function resolveTyped(input, id) {
-    const path = typedPath(input, id, dirName(app.savePath || app.filePath || ''));
+    const path = typedPath(input, id, dirName(currentPath(app) || ''));
     if (!path) return null;
     const name = baseName(path);
     if (!desktop || !/[\\/]/.test(path)) return { path: null, name, exists: false }; // klasörsüz ad: kayıt penceresi bu adla açılır
     let exists = false;
-    if (!samePath(path, app.savePath || '')) { try { exists = !!(await desktop.openPath(path)); } catch { /* yok */ } }
+    if (!samePath(path, savePathOf(app) || '')) { try { exists = !!(await desktop.openPath(path)); } catch { /* yok */ } }
     return { path, name, exists };
   }
 

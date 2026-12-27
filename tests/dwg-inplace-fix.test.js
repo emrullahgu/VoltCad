@@ -363,3 +363,13 @@ test('DXF kaydından sonra DWGSAVEBACK: kilit / izleme yolu DWG\'ye, sonraki DXF
   A.doc.addEntities('x', [LINE(1)]); await A.ui.saveBackDwg(); assert.equal(docPathOf(A.app), 'C:/x/a.dwg');
   savePathNeedsRewrite(A.app.savePath); assert.equal(docPathOf(A.app), 'C:/x/a.dxf');
 });
+
+test('DXF olarak kaydedilmiş çizim DWG yazılınca o klasöre bağlı kalmaz: göreli ad DWG\'nin klasöründedir, eski DXF ezilmez', async () => {
+  const { createSaver } = await import('../src/savedrawing.js');
+  const A = await app0(R2018, { path: 'D:/source/A.dxf', pick: 'D:/rev/B.dwg' }); A.app.fileName = 'A_rev.dxf'; A.app.savePath = 'D:/source/A_rev.dxf'; A.app.filePath = 'D:/source/A_rev.dxf';
+  A.doc.addEntities('x', [LINE(1)]); await A.ui.saveBackDwg();
+  assert.equal(A.app.filePath, 'D:/rev/B.dwg');
+  const sv = createSaver({ doc: A.doc, app: A.app, EXT: registry, h() {}, toast() {}, openDlg() {}, getSysvar: (_n, d) => d, desktop: { openPath: async () => null } });
+  assert.equal((await sv.resolveTyped('A_rev.dxf', 'dxf2004')).path, 'D:/rev/A_rev.dxf');
+  assert.equal(sv.target().kind, 'ask');
+});

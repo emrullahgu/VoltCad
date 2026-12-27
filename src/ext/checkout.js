@@ -5,6 +5,7 @@
 // Komutlar: DOSYAKILIDI (VCKILIT, CHECKOUT), WHOHAS (KIMDE), REVERT (YENIDENYUKLE, VCRELOAD), DISKFARK (VCDIFF)
 import { registerCommand, registerAction, registerMenuItem, getHost, onActiveDoc, registerDocState, registry } from '../ext-api.js';
 import { CadDocument } from '../document.js';
+import { decodeVcad } from '../vcadfile.js';
 import { docPathOf, samePath, baseName, parsePrefs, DEFAULT_PREFS, badgeModel, lockPrompt, changePrompt, diffEntities, diffSummary, fmtTime, fmtBytes } from '../checkout.js';
 import { t } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
@@ -297,9 +298,12 @@ function parseInWorker(name, buffer) {
 async function loadDiskDoc(name, buffer) {
   const d = new CadDocument();
   if (/\.vcad$/i.test(name)) {
-    const o = JSON.parse(new TextDecoder('utf-8').decode(new Uint8Array(buffer)));
+    const o = decodeVcad(buffer).obj; // gömülü resimli proje zip'tir
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
-    d.loadNative(o, name);
+    // geçici belge: eklenti kancaları çalışırsa dosyadaki değişkenler ve makrolar etkin çizime uygulanırdı
+    const hooks = registry.nativeHooks;
+    registry.nativeHooks = [];
+    try { d.loadNative(o, name); } finally { registry.nativeHooks = hooks; }
   } else {
     const db = await parseInWorker(name, buffer);
     await noticeLoss(fileLoss(name, db)); // yarım dosyada eksik nesneler "yalnız sizde" görünür
@@ -335,7 +339,7 @@ async function compareFlow(path, fromPrompt) {
   else choices.push({ key: 'reload', label: t('Diskteki sürüme dön') }, { key: 'close', label: t('Kapat'), primary: true });
   const cf = await D.checkFile().catch(() => null);
   const when = cf && samePath(cf.path, path) && cf.disk ? fmtTime(cf.disk.mtimeMs) + ', ' : '';
-  const k = await ask({ title: t('Diskteki sürümle karşılaştırma — {path}', { path: baseName(path) }), text: [...diffSummary(d, { mineCount: A.list.length, diskCount: B.list.length }), t('Diskteki dosya: {when}{size}. Yalnız model alanı karşılaştırılır; "yalnız diskte" nesneler çizime eklenmez.', { when, size: fmtBytes(size) })] }, extra);
+  const k = await ask({ title: t('Diskteki sürümle karşılaştırma — {path}', { path: baseName(path) }), choices, text: [...diffSummary(d, { mineCount: A.list.length, diskCount: B.list.length }), t('Diskteki dosya: {when}{size}. Yalnız model alanı karşılaştırılır; "yalnız diskte" nesneler çizime eklenmez.', { when, size: fmtBytes(size) })] }, extra);
   if (k === REPLACED) return fromPrompt ? REPLACED : null;
   if (k === 'select') { selectIds(mineDiff); return fromPrompt ? 'select' : null; }
   if (k === 'reload' && !fromPrompt) { await reload(path); return null; }

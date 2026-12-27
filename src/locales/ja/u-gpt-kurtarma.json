@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "保存済みの盤データ",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "このブラウザーには「{name}」という名前で保存された盤データがあります: {panels}（{when}）。別のフォルダーにある同名の図面のデータかもしれません。開こうとしているファイルのデータですか？",
+  "Hayır, boş panoyla aç": "いいえ、空の盤で開く",
+  "Evet, bu dosyanın": "はい、このファイルのデータです",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "この名前のテンプレートが複数あります。完全なパスを入力してください: {list}"
+}

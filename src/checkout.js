@@ -9,15 +9,21 @@ import { t, numLocale } from './i18n.js';
 /** Kilitlenen / izlenen çizim türleri */
 export const LOCKABLE = /\.(dwg|dxf|vcad)$/i;
 
+/** DXF / .vcad kayıt yolu; çizim ondan sonra DWG olarak yazıldıysa null (o dosya artık bu çizim değildir) */
+export function savePathOf(app) {
+  const d = app?.dwgSaved, inDwg = !!d && !!app.filePath && d.savePath === (app.savePath || null) && samePath(d.path, app.filePath);
+  return (!inDwg && app?.savePath) || null;
+}
+/** Çizimin şimdiki dosyası (her tür): klasörü, göreli adlar ve "zaten açık" denetimi buna bakar */
+export const currentPath = (app) => savePathOf(app) || app?.filePath || null;
+
 /**
  * Açık belgenin diskteki yolu: kaydedilmişse kaydedilen yol (Farklı kaydet AutoCAD'deki gibi belgeyi o dosyaya taşır),
  * yoksa açılan yol. DXF kaydından sonra çizim yine DWG olarak yerinde kaydedildiyse (Ü2.6, app.dwgSaved: src/ext/dwginplace.js)
  * belge DWG dosyasındadır; kilit ve izleme oraya döner. Yalnız DWG/DXF/VCAD; yeni (kaydedilmemiş) çizimde null.
  */
 export function docPathOf(app) {
-  const d = app?.dwgSaved;
-  const inDwg = !!d && !!app.filePath && d.savePath === (app.savePath || null) && samePath(d.path, app.filePath);
-  const p = (app && ((!inDwg && app.savePath) || app.filePath)) || null;
+  const p = currentPath(app);
   return typeof p === 'string' && LOCKABLE.test(p) ? p : null;
 }
 

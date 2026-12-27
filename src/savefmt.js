@@ -3,6 +3,7 @@
 // DWG R2000 dönüşümü (src/ext/dwgout.js, deneysel) ve DWG'nin özgün sürümüyle yerinde kayıt (src/ext/dwginplace.js, koşullu).
 import { t } from './i18n.js';
 import { extOf, stemOf, baseName } from './filename.js';
+import { currentPath } from './checkout.js';
 import { allEntities, drawCount, loudObjs } from './lossreport.js';
 import { isOle } from './ole.js';
 import { DXF_VERSIONS } from './dxf/upgrade.js';
@@ -84,7 +85,7 @@ export function typedPath(input, id, dir = '') {
 
 /** Klasör (sondaki ayraçla; AutoCAD DWGPREFIX gibi). Yol yoksa '' */
 export function dwgPrefix(app) {
-  const p = String(app?.savePath || app?.filePath || '');
+  const p = String(currentPath(app) || '');
   const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
   return i >= 0 ? p.slice(0, i + 1) : '';
 }

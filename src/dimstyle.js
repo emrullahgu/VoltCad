@@ -21,7 +21,7 @@
 //   Yazıcı (src/dxf2004.js) ölçünün 3 grubuna bugün içerik anahtarlı VOLTCAD_n adını yazar; stil adını korumak için
 //   dimStyleFor(e) içinde e.styleName tabloda varsa o ad yazılabilir (bkz. docs/features/dimstyle.md "Bütünleştirme").
 import { t } from './i18n.js';
-import { forEachEntity } from './standards.js';
+import { forEachEntity } from './entitywalk.js';
 import { EXT_VARS, LEN_VARS, REF_TABLE, LATE_VARS, dvFromStyle, styleFromDv, inUse, tickSize, arrowKey } from './dim/vars.js'; // r5: 12 temel değişkenin dışındakiler
 
 const clone = (o) => (o == null ? o : structuredClone(o));

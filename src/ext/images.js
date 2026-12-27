@@ -16,11 +16,12 @@ import { setDefPath, detachDef, rewritePaths } from '../raster/edit.js';
 import { pathKind, IMAGE_EXT, uncAllowed } from '../raster/paths.js';
 import { makeStoredPath } from '../xref.js';
 import { t, tn, N_ } from '../i18n.js';
+import { currentPath } from '../checkout.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc || null;
 const desk = () => (typeof window !== 'undefined' && window.desktop?.call ? window.desktop : null);
-const hostPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
+const hostPath = () => currentPath(H()?.app);
 const msg = (s, err = false) => { const h = H(); if (h?.app?.message) h.app.message(s, err); else h?.toast?.(s, err); };
 const web = new Map(); // web sürümü: küçük harfli dosya adı → Uint8Array (kullanıcının bu oturumda seçtikleri)
 const listeners = new Set();

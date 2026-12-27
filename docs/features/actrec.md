@@ -74,7 +74,7 @@ Makro, mevcut betik motoruyla (`src/cmdengine.js`, `.scr` sözdizimi) çalışt�
 Her betikte (SCRIPT, `(command)`) motorun tanımadığı düzenleyici komutları (OFFSET, TRIM …) da aynı sürücüyle çalışır; `ACTPLAY <ad>` satırı betikten makro oynatır.
 
 ### Saklama ve dışa aktarma
-- Makrolar bu cihazda (`voltcad.actrec`) saklanır (en çok 200 makro, makro başına 20 000 olay); "çizimle sakla" işaretliler `.vcad` dosyasına da yazılır ve dosya açılınca listeye eklenir.
+- Makrolar bu cihazda (`voltcad.actrec`) saklanır (en çok 200 makro, makro başına 20 000 olay); "çizimle sakla" işareti o çizime aittir: makro yalnız o çizimin `.vcad` dosyasına ve kurtarma kaydına yazılır, dosya açılınca listeye eklenir.
 - **.scr**: oynatma betiği; `^C` satırları Enter'a çevrilir (komut isteminde fazladan Enter son komutu yineleyeceği için ardışık Enter'lar teke iner).
 - **.lsp**: `(defun c:AD ( / actbase) (command …) … (princ))`; Esc → `(command)`. Ad ASCII'ye sadeleştirilir (`Kablo Çiz` → `c:KABLO_CIZ`). Betik elle düzenlendiyse .lsp betik belirteçlerinden üretilir.
 - **Araç paleti makrosu**: "Makrolar" paletine öğe eklenir (`src/ext/palettes.js` `addMacroItem`): `(vc-actplay-script "…")` (betik gömülü); çok uzun betikte `(vc-actplay "ad")`.

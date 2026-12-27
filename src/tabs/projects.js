@@ -15,10 +15,17 @@ export const STORE_V = 2; // 2: yeni çizimin projesi dosya adıyla saklanmaz. �
 export const MAX_CHARS = 3e6; // bütün kayıtlar için üst sınır: aynı depodaki uygulama ayarlarına yer kalır
 const isDrawing = (n) => /\.(dwg|dxf)$/i.test(String(n || ''));
 
-/** Çizimin proje anahtarları (açıldığı ve kaydedildiği dosya; ikisi de yoksa adı). .vcad ya da adsız çizim: boş */
-export function projectKeys({ fileName, filePath, savePath } = {}) {
+/** Çizimin proje anahtarları (açıldığı ve kaydedildiği dosya; ikisi de yoksa adı + tarayıcıdaki dosya kimliği). .vcad ya da adsız çizim: boş */
+export function projectKeys({ fileName, filePath, savePath, fileId } = {}) {
   const keys = [...new Set([filePath, savePath].filter(isDrawing).map(pathKey))];
-  return keys.length ? keys : !filePath && isDrawing(fileName) ? ['ad:' + nameKey(fileName)] : [];
+  return keys.length ? keys : !filePath && isDrawing(fileName) ? ['ad:' + nameKey(fileName) + (fileId ? '#' + fileId : '')] : [];
+}
+/** Kimliği tanınmayan dosyanın adıyla saklanmış projeler (yeniden eskiye): kullanıcıya sorulmadan kullanılmaz. others: başka dosya olduğu bilinen kimlikler */
+export function projectsByName(store, fileName, others = []) {
+  const [k0] = projectKeys({ fileName });
+  if (!k0) return [];
+  return Object.entries(readProjects(store).map).filter(([k, r]) => (k === k0 || (k.startsWith(k0 + '#') && !others.includes(k.slice(k0.length + 1)))) && r?.p?.list?.length)
+    .map(([, r]) => r).sort((a, b) => (b.t || 0) - (a.t || 0));
 }
 export function readProjects(store) {
   try { const o = JSON.parse(store.getItem(PROJECTS_KEY) || '{}'); return { v: o.v || 0, owner: typeof o.owner === 'string' ? o.owner : null, map: o.map && typeof o.map === 'object' ? o.map : {} }; } catch { return { v: 0, owner: null, map: {} }; }
@@ -26,7 +33,7 @@ export function readProjects(store) {
 /** Çizim yokken PANO'da yazan sahiplik notu ('' : gerek yok). owner: çizimin anahtarı; NO_KEY (.vcad, yeni çizim) ad taşımaz */
 export function ownerNote(owner) {
   if (!owner) return '';
-  const name = owner === NO_KEY ? '' : owner.replace(/^ad:/, '').split('/').pop().replace(/i\u0307/g, 'i'), rest = t('Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.');
+  const name = owner === NO_KEY ? '' : owner.replace(/^ad:(.*\.\w+)#\w+$/, '$1').replace(/^ad:/, '').split('/').pop().replace(/i\u0307/g, 'i'), rest = t('Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.');
   return `${name ? t('Açık çizim yok. Bu panolar önceki oturumdaki "{name}" çizimine aittir.', { name }) : t('Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.')} ${rest}`;
 }
 /** Saklanan proje (yoksa null) */

@@ -14,6 +14,7 @@ import { promptTool, prompt } from '../prompt.js';
 import { translate, apply, tess } from '../geometry.js';
 import { isMod, isModClick, isSecondaryClick } from '../platform.js';
 import { t, tn } from '../i18n.js';
+import { currentPath } from '../checkout.js';
 import { vpBox } from '../layout/vp.js'; // r6-pafta
 import { CLIP_MIME, buildClip, encodeClip, decodeClip, isClipText, planPaste, commitPaste, commitPasteBlock, plainToMText, noteSources, rebaseSources } from '../clipboard/clip.js';
 import { forView } from '../infline.js'; // XLINE / RAY
@@ -72,7 +73,7 @@ function fromText(text) {
 
 // ------------------------------------------------------------------ kopyala / kes
 /** Açık çizimin yolu (masaüstü): göreli dış referans ve resim yolları buna göredir */
-const drawingPath = () => { const a = getHost()?.app; return a?.savePath || a?.filePath || null; };
+const drawingPath = () => currentPath(getHost()?.app);
 /** Nesneleri panoya koyar; kopyalanan nesne sayısı (0: olmadı) */
 function copyIds(ed, ids, base = null) {
   const clip = buildClip(ed.doc, ids, { base, name: getHost()?.doc?.name ?? ed.doc.name });

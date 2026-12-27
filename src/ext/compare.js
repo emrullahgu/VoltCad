@@ -66,11 +66,11 @@ registerSysvar('VCCOMPAREDIM', {
 });
 
 // ---------------- .vcad kalıcılığı ----------------
+const parked = new WeakMap(); // arka plandaki çizim → saklanan özet (kurtarma kaydı)
 const compareHook = {
   key: 'compare',
   save: (doc) => {
-    if (doc && model() && doc !== model()) return undefined; // Ü5.9: S yalnız etkin sekmenindir
-
+    if (doc && model() && doc !== model()) return parked.get(doc); // Ü5.9: S yalnız etkin sekmenindir
     const last = S.res ? { source: S.src?.name || '', kind: S.src?.kind || '', t: Date.now(), stats: S.res.stats, summary: summaryText(S.res) } : S.saved?.last;
     const clouds = [...S.clouds];
     const def = !S.opts.reverse && !S.opts.ignore.length && S.opts.proximity && S.opts.handles;
@@ -91,9 +91,9 @@ registerNativeHook(compareHook);
 // Ü5.9: sekmeden çıkarken karşılaştırma kapanır; özet, seçenekler ve bulut listesi sekmeyle saklanır
 registerDocState({
   key: 'compare',
-  save: () => { const saved = compareHook.save() || null; closeCompare(true); return saved; },
+  save: (doc) => { const saved = compareHook.save() || null; if (doc && saved) parked.set(doc, saved); closeCompare(true); return saved; },
   restore: (doc, st) => {
-    closeCompare(true); S.opts = { reverse: false, ignore: [], proximity: true, handles: true };
+    parked.delete(doc); closeCompare(true); S.opts = { reverse: false, ignore: [], proximity: true, handles: true };
     compareHook.load(doc, st); S.loadedNative = false;
   },
 });

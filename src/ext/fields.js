@@ -20,6 +20,7 @@ import { SYSVARS } from '../sysvars.js';
 import { tess, I, textWidth } from '../geometry.js';
 import { previewEntity } from '../editor.js';
 import { t, tn, tc } from '../i18n.js';
+import { currentPath } from '../checkout.js';
 
 const PREF_KEY = 'voltcad.fields';
 /** Kullanıcı ayarları: display (FIELDDISPLAY), mask (FIELDEVAL), syntax (yeni kodların sözdizimi) */
@@ -46,7 +47,7 @@ fieldEnv.base = () => {
   const H = getHost();
   if (!H) return {};
   const app = H.app || {};
-  const path = app.savePath || app.filePath || null;
+  const path = currentPath(app);
   lastBasePath = path;
   const meta = metaOf();
   return { file: { name: baseOfPath(path) || app.fileName || H.modelDoc?.name || '', path }, project: { ...meta }, custom: { ...customProps() }, login: meta.author || '' };
