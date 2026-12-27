@@ -201,6 +201,10 @@ export function isFieldTemplate(s) {
 /** Şablondaki üst düzey alanlar */
 export const fieldNodes = (s) => splitFields(s).filter((p) => p.node).map((p) => p.node);
 
+/** Değeri çizimin kendisinde değil proje verisinde duran alanlar (DXF ile gelen başka çizimde bilinmez) */
+const PROJECT_KEYS = new Set(['PROJECT', 'LOCATION', 'OWNER', 'AUTHOR', 'PROJDATE', 'CUSTOM']);
+const usesProject = (parts) => parts.some((p) => p.node && (PROJECT_KEYS.has(p.node.key) || (p.node.parts && usesProject(p.node.parts))));
+
 /** Şablonun başvurduğu nesne kimlikleri (iç içe ifadeler dahil) */
 export function referencedIds(s) {
   const out = new Set();
@@ -713,9 +717,10 @@ export function followCopiedTargets(modelDoc, changes) {
 /**
  * Tüm çizimde alanları günceller (model + paftalar). event FIELDEVAL maskesinde değilse yalnız dönüştürme/elle değişiklik
  * denetimi yapılır. 'manual' ve 'create' her zaman değerlendirir. Kopyalanmış hedeflerdeki yinelenen _fid'ler (küçük kimlik kalır) temizlenir.
+ * keepProject: proje verisi bilinmiyor (PUBLISH'e eklenen çizim): proje alanı içeren yazılar dosyadaki değerleriyle kalır.
  * @returns {{fields:number, changed:number, dropped:number, bad:number, items:Map<doc, Set<id>>}}
  */
-export function updateAllFields(modelDoc, { event = 'regen', base = null, mask = null, only = null, now = null } = {}) {
+export function updateAllFields(modelDoc, { event = 'regen', base = null, mask = null, only = null, now = null, keepProject = false } = {}) {
   const m = mask ?? fieldEnv.mask;
   const evaluate = event === 'manual' || event === 'create' || !!((EVAL_BITS[event] || 0) & m);
   const spaces = spacesOf(modelDoc);
@@ -730,7 +735,7 @@ export function updateAllFields(modelDoc, { event = 'regen', base = null, mask =
       if (!mayHold(e) || (only && it && !only.has(it.id))) return;
       let touched = false, has = false;
       for (const { h, mtext } of holdersOf(e)) {
-        const st = syncHolder(h, ctx, { mtext, evaluate });
+        const st = syncHolder(h, ctx, { mtext, evaluate: evaluate && !(keepProject && typeof h._fld === 'string' && usesProject(splitFields(h._fld))) });
         if (st === 'none') continue;
         if (st === 'dropped') { rep.dropped++; touched = true; continue; }
         has = true; rep.fields++;

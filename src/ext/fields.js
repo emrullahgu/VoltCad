@@ -70,11 +70,11 @@ registerSavePathHook((p) => p !== lastBasePath && !!(fieldEnv.mask & EVAL_BITS.s
 
 let lastPlot = { doc: null, t: 0 };
 registerPlotHook((doc, o) => {
-  const md = o?.layout?.modelDoc || getHost()?.modelDoc || doc;
+  const own = getHost()?.modelDoc, md = o?.layout?.modelDoc || (doc?._fieldFile ? doc : own) || doc;
   const now = Date.now();
   if (lastPlot.doc === md && now - lastPlot.t < 1500) return; // PUBLISH: tüm sayfalar için tek güncelleme
   lastPlot = { doc: md, t: now };
-  updateAllFields(md, { event: 'plot' });
+  updateAllFields(md, md._fieldFile ? { event: 'plot', base: { file: md._fieldFile }, keepProject: true } : { event: 'plot' }); // PUBLISH'e eklenen çizim: kendi dosya adı
 });
 
 // ------------------------------------------------------------------ çalışma anı: dinleyiciler, kaplama

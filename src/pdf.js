@@ -21,6 +21,7 @@ import { pdfImageOf, grayOf as oleGray } from './ole/pdfimage.js'; // u2-2-ole-o
 import { makeStyler, pdfFillPattern, isObjColor } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
 import { isPlotLayer, viaSome } from './plot/noplot.js';
 import { clipInf } from './infline.js'; // XLINE / RAY
+import { smoothArcs } from './plot/smooth.js';
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -123,7 +124,7 @@ export function primAlpha(e, layer) {
  * @returns {Promise<{bytes:Uint8Array, scaleText:string}>}
  */
 async function pageContent(doc, o) {
-  for (const fn of EXT.plotHooks || []) { try { fn(doc, o); } catch (err) { console.warn('Çizdirme kancası hatası', err); } } // ör. alanların (FIELD) güncellenmesi
+  plotHooks(doc, o);
   let [PW, PH] = Array.isArray(o.paperSize) && o.paperSize[0] > 0 && o.paperSize[1] > 0 ? [Math.max(o.paperSize[0], o.paperSize[1]), Math.min(o.paperSize[0], o.paperSize[1])] : PAPERS[o.paper] || PAPERS.A3;
   if (!o.landscape) [PW, PH] = [PH, PW];
   const margin = o.margin ?? 10, titleH = o.title ? 18 : 0;
@@ -359,11 +360,12 @@ async function pageContent(doc, o) {
         const s = [];
         if (p.point) { pointPath(s, X(p.pts[0]), Y(p.pts[1]), +D.header?.PDMODE || 0, +D.header?.PDSIZE || 0); if (!s.length) continue; }
         else {
+          const pts = smoothArcs(p.pts, k); // büyük yarıçaplı yay kâğıtta çokgen görünmesin
           let lx = NaN, ly = NaN;
-          for (let i = 0; i < p.pts.length; i += 2) {
-            const x = X(p.pts[i]), y = Y(p.pts[i + 1]);
+          for (let i = 0; i < pts.length; i += 2) {
+            const x = X(pts[i]), y = Y(pts[i + 1]);
             if (!Number.isFinite(x + y)) continue; // bozuk koordinat dosyayı geçersiz kılmasın
-            if (s.length && Math.abs(x - lx) < 0.05 && Math.abs(y - ly) < 0.05 && i < p.pts.length - 2) continue;
+            if (s.length && Math.abs(x - lx) < 0.05 && Math.abs(y - ly) < 0.05 && i < pts.length - 2) continue;
             s.push(`${n(x)} ${n(y)} ${s.length ? 'l' : 'm'}`); lx = x; ly = y;
           }
           if (!s.length) continue;
@@ -375,7 +377,7 @@ async function pageContent(doc, o) {
         if (inf) { ops.push('Q'); curStroke = ''; curW = -1; curDash = ''; curFill = ''; curCap = null; curJoin = null; }
       } else if (p.t === 'fill' || p.t === 'wipe') {
         if (p.wd || !p.rings.every((r) => r.every(Number.isFinite))) continue; // wd: ardından aynı genişlikte çizilen polyline (saydamken iki kat koyu olmasın)
-        const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
+        const rings = p.rings.map((r) => smoothArcs(r, k)), path = rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
         if (p.gradient && (st ? isObjColor(st.color) : cmode !== 'mono')) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading); tablo sabit renk verirse ya da siyah-beyazda düz dolgu
           const sh = pdfShading(gradientPaint(p.rings, p.gradient), X, Y, st ? !!(st.colorPolicy & 2) : cmode !== 'color');
@@ -392,7 +394,7 @@ async function pageContent(doc, o) {
         if (!p.hatch) { setFill(col); ops.push(path + ' f*'); continue; }
         // desen: sınır içine kırpılmış çizgiler
         if (denseHatch(p, k)) { setFill(col); ops.push(path + ' f*'); continue; } // çizgiler kâğıtta birleşir: dolu alan (kaybolmaz)
-        const lines = plotHatchSegments(p, { k, clip: vbox }).segs; // yalnız görünen kısım; bütçe aşılırsa seyreltilir (hatchplot.js)
+        const lines = plotHatchSegments(rings.some((r, i) => r !== p.rings[i]) ? { ...p, rings } : p, { k, clip: vbox }).segs; // yalnız görünen kısım; bütçe aşılırsa seyreltilir (hatchplot.js)
         if (!lines.length) continue;
         setStroke(col); setW(LWT(p)); setDash(null); // AutoCAD: tarama çizgileri de nesne / katman kalınlığıyla
         if (PS) setCapJoin(); else capJoin(1);
@@ -429,7 +431,7 @@ async function pageContent(doc, o) {
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
     const cr = vpClipRings(vp, doc); // dikdörtgen olmayan pencere (VPCLIP)
-    if (cr) ops.push(`${cr.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(Xp(r[i]))} ${n(Yp(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ')} W* n`);
+    if (cr) ops.push(`${cr.map((q) => { const r = smoothArcs(q, k0); const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(Xp(r[i]))} ${n(Yp(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ')} W* n`);
     if (V.tw) { // burulmuş görünüm: içerik pencere merkezi çevresinde döndürülür (yazı, görüntü, desen ve kırpma birlikte)
       const ct = Math.cos(V.tw), sn = Math.sin(V.tw), qx = Xp(c.x), qy = Yp(c.y);
       ops.push(`${[ct, sn, -sn, ct, qx - ct * qx + sn * qy, qy - sn * qx - ct * qy].map((v) => v.toFixed(8).replace(/\.?0+$/, '').replace(/^-0$/, '0')).join(' ')} cm`); // üstel yazım (1e-8) PDF'te geçersizdir
@@ -550,10 +552,13 @@ async function outputAllowed(pages) {
   const docs = [...new Set(pages.flatMap((p) => [p.doc, p.opts?.layout?.modelDoc]).filter(Boolean))];
   for (const fn of EXT.outputGuards || []) if ((await fn(docs, 'pdf')) === false) throw new Error(t('Vazgeçildi: çizim eksik'));
 }
+/** Çizdirme kancaları (ör. alanların güncellenmesi): yazı tipi seçiminden de önce çalışır, seçim güncel metne göre olur */
+export function plotHooks(doc, o) { for (const fn of EXT.plotHooks || []) { try { fn(doc, o); } catch (err) { console.warn('Çizdirme kancası hatası', err); } } }
 /** r5-plot: o.font verilmemiş (undefined) sayfalara, gerekiyorsa sistem yazı tipi seçilir (src/ext/plotfont.js); basılamayan karakterler o.onMissing'e bildirilir */
 async function autoFont(pages, svg = false) {
   const want = pages.filter((p) => p.opts.font === undefined);
   if (!want.length || !EXT.autoPlotFont) return pages;
+  for (const p of want) plotHooks(p.doc, p.opts);
   let r = null;
   try { r = await EXT.autoPlotFont(want, { svg }); } catch (err) { console.warn('Çizdirme yazı tipi', err); }
   if (!r) return pages;
@@ -567,7 +572,7 @@ export async function plotPdf(doc, o) {
   o = (await autoFont([{ doc, opts: o }]))[0].opts;
   const pg = await pageContent(doc, o);
   const fonts = await plotFontParts([o]);
-  return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD', { fonts, base: await basePdfFonts([pg]) }), scaleText: pg.scaleText };
+  return { bytes: buildPdf([pg], o.docTitle || o.title?.drawing || 'VoltCAD', { fonts, base: await basePdfFonts([pg]) }), scaleText: pg.scaleText };
 }
 
 /** Ü4.3 / Ü4.5 (u4-plot): tek sayfa + çözülmemiş içerik akışı (SVG önizleme / OS yazdırma için; src/plot/svg.js) */
@@ -609,6 +614,11 @@ export async function deflate(bytes) {
   const buf = await new Response(new Blob([bytes]).stream().pipeThrough(cs)).arrayBuffer();
   return { data: new Uint8Array(buf), filter: '/Filter /FlateDecode ' };
 }
+
+const sameBytes = (a, b) => { if (a === b) return true; if (a?.length !== b?.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+/** buildPdf: iki görüntü kaydı aynı XObject olabilir mi (ad dışında her şeyi aynı) */
+const sameImg = (a, b) => (a.w | 0) === (b.w | 0) && (a.h | 0) === (b.h | 0) && !a.gray === !b.gray && String(a.filter || '') === String(b.filter || '') && !a.alpha?.data?.length === !b.alpha?.data?.length
+  && sameBytes(a.data, b.data) && (!a.alpha?.data?.length || (String(a.alpha.filter || '') === String(b.alpha.filter || '') && sameBytes(a.alpha.data, b.alpha.data)));
 
 /** PDF metin dizgisi (UTF-16BE, BOM'lu onaltılık) — yer imi başlığı */
 const pdfUtf16 = (s) => `<FEFF${[...String(s ?? '')].flatMap((c) => { const u = c.codePointAt(0); return u > 0xffff ? [0xd800 + ((u - 0x10000) >> 10), 0xdc00 + ((u - 0x10000) & 0x3ff)] : [u]; }).map((u) => u.toString(16).padStart(4, '0')).join('').toUpperCase()}>`;
@@ -674,7 +684,14 @@ export function buildPdf(pages, title, opts = {}) {
   const olTop = olRoot ? numberOl(opts.outline, olRoot) : [];
   // d2z/lightreport: görüntü XObject'leri ve ZapfDingbats yazı tipi (ana hattan sonra numaralanır)
   const okImg = (im) => im && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(String(im.name)) && im.w > 0 && im.h > 0 && im.data?.length;
-  const imgs = pages.map((pg) => (Array.isArray(pg.images) ? pg.images.filter(okImg) : []).map((im) => ({ im, num: next++, smask: im.alpha?.data?.length ? next++ : 0 })));
+  const drawnImgs = []; // aynı resim (ör. her sayfadaki logo) dosyaya bir kez yazılır
+  const imgs = pages.map((pg) => (Array.isArray(pg.images) ? pg.images.filter(okImg) : []).map((im) => {
+    const old = drawnImgs.find((x) => sameImg(x.im, im));
+    if (old) return { ...old, im, again: true };
+    const x = { im, num: next++, smask: im.alpha?.data?.length ? next++ : 0 };
+    drawnImgs.push(x);
+    return x;
+  }));
   const dingNum = pages.some((pg) => pg.dingbats) ? next++ : 0;
   // Ü4.6: OCG'ler (key → nesne no), gömülü fontlar (5 nesne: Type0, CIDFont, tanımlayıcı, FontFile2, ToUnicode)
   const ocNum = new Map(), ocList = [];
@@ -731,7 +748,8 @@ export function buildPdf(pages, title, opts = {}) {
     });
     writeLevel(olTop);
   }
-  for (const list of imgs) for (const { im, num, smask } of list) {
+  for (const list of imgs) for (const { im, num, smask, again } of list) {
+    if (again) continue;
     const dct = im.filter === 'DCT';
     const filt = dct ? '/Filter /DCTDecode ' : String(im.filter || '');
     obj(num, () => { push(`<< /Type /XObject /Subtype /Image /Width ${im.w | 0} /Height ${im.h | 0} /ColorSpace /${im.gray ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8${smask ? ` /SMask ${smask} 0 R` : ''} /Length ${im.data.length} ${filt}>>\nstream\n`); push(im.data); push('\nendstream'); });

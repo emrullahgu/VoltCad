@@ -163,11 +163,11 @@ async function savePlotFile(H, name, blob, type, filters, file) {
  */
 export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = false, file = null } = {}) {
   if (readOnly()) return false;
-  const s = normalizePageSetup(setup);
+  const s = normalizePageSetup(setup), asked = normalizePageSetup(setup);
   if (!s.title.drawing) s.title.drawing = baseName(H);
   const P = pdfOptions(ctx.doc, s, ctx);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return false; }
-  lastSetup = s;
+  lastSetup = asked; // boş çizim adı boş kalır: çizim başka adla kaydedilirse yeni ad basılır
   for (const m of plotNotes(P, s)) say(m, true);
   P.opts.onMissing = missingFont;
   const cancelled = () => { say(t('Yazdırma iptal edildi')); return false; };
@@ -175,7 +175,7 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
   try {
     say(t('Yazdırılıyor…'));
     if (s.device === 'pdf' || (toFile && s.device !== 'svg')) {
-      const { bytes, scaleText } = await plotPdf(P.doc, { ...P.opts, ocg: s.pdfLayers });
+      const { bytes, scaleText } = await plotPdf(P.doc, { ...P.opts, ocg: s.pdfLayers, docTitle: ctx.layoutName ? `${base} - ${ctx.layoutName}` : base });
       if (!(await savePlotFile(H, outputName(base, s, 'pdf', ctx.layoutName), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }], file))) return cancelled();
       say(t('PDF hazır: {paper} {scaleText}', { paper: paperById(s.paper, s.custom)?.label || s.paper, scaleText }));
       return true;
@@ -230,7 +230,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
   let s = normalizePageSetup(setup || currentPageSetup(doc, c.layoutName));
   if (!c.layout && s.area === 'layout') s.area = 'extents';
   if (pendingWindow) { s.window = pendingWindow; s.area = 'window'; pendingWindow = null; }
-  if (!s.title.drawing) s.title.drawing = baseName(H);
+  const autoName = baseName(H); // boş çizim adı yerine gösterilir, ayara yazılmaz (Farklı kaydet'ten sonra eski ad basılmasın)
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     const sel = (opts, val, onch) => { const e = h('select', {}, ...opts.map(([v, l]) => h('option', { value: v, selected: v === val }, l))); if (onch) e.addEventListener('change', onch); return e; };
@@ -292,7 +292,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const hidePs = chk(s.hidePaperspace, t('Kâğıt alanı nesnelerini gizle'));
     const frame = chk(s.frame, t('Çerçeve'));
     const tblock = chk(s.titleBlock, t('Antet'));
-    const proj = h('input', { value: s.title.project, placeholder: t('Proje adı') }), drw = h('input', { value: s.title.drawing, placeholder: t('Pafta / çizim') }), auth = h('input', { value: s.title.author, placeholder: t('Çizen / kontrol') });
+    const proj = h('input', { value: s.title.project, placeholder: t('Proje adı') }), drw = h('input', { value: s.title.drawing || autoName, placeholder: t('Pafta / çizim') }), auth = h('input', { value: s.title.author, placeholder: t('Çizen / kontrol') });
     // --- yön
     const orient = sel([['1', tc('kağıt yönü', 'Yatay')], ['0', tc('kağıt yönü', 'Dikey')]], s.landscape ? '1' : '0');
     const upside = chk(s.upsideDown, t('Ters çevir (180°)'));
@@ -314,7 +314,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
         styleTable: style.value, plotStyles: plotStyles.i.checked, shade: shade.value, quality: quality.value, dpi: +dpi.value || 300,
         plotLw: plotLw.i.checked, lineMm: +lineMm.value || 0.18, transparency: transp.i.checked, pdfLayers: pdfLay.i.checked, paperspaceLast: psLast.i.checked, hidePaperspace: hidePs.i.checked,
         frame: frame.i.checked, titleBlock: tblock.i.checked, landscape: orient.value === '1', upsideDown: upside.i.checked,
-        title: { project: proj.value, drawing: drw.value, author: auth.value },
+        title: { project: proj.value, drawing: drw.value === autoName ? '' : drw.value, author: auth.value },
       });
       return true;
     };
@@ -329,7 +329,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       style.value = s.styleTable; plotStyles.i.checked = s.plotStyles; shade.value = s.shade; quality.value = s.quality; dpi.value = String(s.dpi);
       plotLw.i.checked = s.plotLw; lineMm.value = String(s.lineMm); transp.i.checked = s.transparency; pdfLay.i.checked = s.pdfLayers; psLast.i.checked = s.paperspaceLast; hidePs.i.checked = s.hidePaperspace;
       frame.i.checked = s.frame; tblock.i.checked = s.titleBlock; orient.value = s.landscape ? '1' : '0'; upside.i.checked = s.upsideDown;
-      proj.value = s.title.project; drw.value = s.title.drawing; auth.value = s.title.author;
+      proj.value = s.title.project; drw.value = s.title.drawing || autoName; auth.value = s.title.author;
       if (![...dev.options].some((o) => o.value === s.device)) dev.append(h('option', { value: s.device }, s.device));
       dev.value = s.device;
       upd();
@@ -486,7 +486,7 @@ const missingFont = (chars) => say(t('Yazı tipinde bulunmayan karakterler "?" b
 const imgSkipped = (n) => say(tn('{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın', n), true); // Ü2.4
 async function previewDlg(H, setup, ctx, wait, copies = 1) {
   const c = ctx || plotContext(H);
-  const s = normalizePageSetup(setup || currentPageSetup(docOf(H), c.layoutName));
+  const asked = setup || currentPageSetup(docOf(H), c.layoutName), s = normalizePageSetup(asked);
   if (!s.title.drawing) s.title.drawing = baseName(H);
   const P = pdfOptions(c.doc, s, c);
   if (!P.win) { say(t('Yazdırılacak alan yok'), true); return null; }
@@ -516,7 +516,7 @@ async function previewDlg(H, setup, ctx, wait, copies = 1) {
     setTimeout(apply, 0);
   }).finally(() => dlg?.classList.remove('wide'));
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-  if (res === 'plot') await runPlot(s, c, H, { copies });
+  if (res === 'plot') await runPlot(asked, c, H, { copies });
   return res;
 }
 
