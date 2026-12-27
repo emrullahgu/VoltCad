@@ -8,5 +8,6 @@
   "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "brak trybu pracy z zamkniętym sprzęgłem szyn ({list}): w oknie ISLETMEMODU kliknij „{button}” i zapisz; jeśli nigdy nie jest zamykane, zablokuj je w oknie AGMODELI",
   "yük akışı çözülemedi": "nie udało się rozwiązać rozpływu mocy",
   "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "Nie można sprawdzić prądu zasilania w trybach pracy ani wyłącznika głównego: {list}",
-  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Dodaj tryb pracy, w którym sprzęgło szyn jest zamknięte"
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Dodaj tryb pracy, w którym sprzęgło szyn jest zamknięte",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "tryb „{mode}”, w którym sprzęgło szyn jest zamknięte, nie jest uwzględniany: zaznacz pole „{box}” tego trybu w oknie ISLETMEMODU"
 }

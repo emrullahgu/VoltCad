@@ -8,5 +8,6 @@
   "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "non esiste una modalità di esercizio con il congiuntore ({list}) chiuso: nella finestra ISLETMEMODU fare clic su \"{button}\" e salvare; se non viene mai chiuso, bloccarlo nella finestra AGMODELI",
   "yük akışı çözülemedi": "impossibile risolvere il flusso di carico",
   "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "Corrente di arrivo nelle modalità di esercizio e interruttore generale non verificabili: {list}",
-  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Aggiungere la modalità di esercizio in cui il congiuntore è chiuso"
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Aggiungere la modalità di esercizio in cui il congiuntore è chiuso",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "la modalità \"{mode}\", in cui il congiuntore è chiuso, non è inclusa nel calcolo: selezionare \"{box}\" per la modalità nella finestra ISLETMEMODU"
 }

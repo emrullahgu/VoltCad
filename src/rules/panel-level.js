@@ -132,6 +132,7 @@ const netLoadWhy = ({ k, list = [] }, t) => ({
   load: () => t('yükü eksik devreler: {list}', { list: list.join(', ') }),
   share: () => t('paralel çalışmada akım paylaşımı için eksik veri: {list}', { list: list.join(', ') }),
   mode: () => t('kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde "{button}" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin', { list: list.join(', '), button: t('Önerilen modları ekle') }),
+  off: () => t('kuplajın kapalı olduğu "{mode}" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun "{box}" kutusunu işaretleyin', { mode: list.map((s) => modeName(s, t)).join(', '), box: t(' hesaba kat').trim() }),
 }[k] || (() => t('yük akışı çözülemedi')))();
 /** Ana şalter en büyük çıkış korumasından küçük: o devre tam yüklenince önce ana şalter açar */
 export const mainCbText = (res, t) => t('Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir', { main: res.main, In: res.warnMainCb.In, no: res.warnMainCb.no });
@@ -209,7 +210,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi'));
     else if (res.netLoad?.unk.length) {
       add('PNL.LOADUNK', t('İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}', { list: res.netLoad.unk.map((u) => netLoadWhy(u, t)).join('; ') }));
-      if (res.netLoad.unk.some((u) => u.k === 'mode')) out.at(-1).noMode = true;
+      if (res.netLoad.unk.some((u) => u.k === 'mode' || u.k === 'off')) out.at(-1).noMode = true;
     }
     const by = new Map();
     for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);

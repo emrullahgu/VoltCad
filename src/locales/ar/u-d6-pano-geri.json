@@ -8,5 +8,6 @@
   "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "لا يوجد وضع تشغيل يكون فيه ربط القضبان ({list}) مغلقًا: في نافذة ISLETMEMODU انقر \"{button}\" ثم احفظ؛ وإذا كان لا يُغلق أبدًا فأقفله في نافذة AGMODELI",
   "yük akışı çözülemedi": "تعذّر حل سريان الحمل",
   "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "تعذّر التحقق من تيار الدخل في أوضاع التشغيل ومن المفتاح الرئيسي: {list}",
-  "Kuplajın kapalı olduğu işletme modunu ekleyin": "أضف وضع التشغيل الذي يكون فيه ربط القضبان مغلقًا"
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "أضف وضع التشغيل الذي يكون فيه ربط القضبان مغلقًا",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "النمط \"{mode}\" الذي يكون فيه ربط القضبان مغلقًا غير مضمّن في الحساب: حدّد خانة \"{box}\" لهذا النمط في نافذة ISLETMEMODU"
 }

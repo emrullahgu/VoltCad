@@ -78,15 +78,16 @@ export function deletePanel(project, pn, net = null) {
  */
 export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = () => {}, current = () => {} }) {
   let back = null;
-  // pano dizisi arada kopyalarla değişmiş olabilir (AGTASARIM geri al / yinele): nesne yoksa aynı adlı pano
-  const find = (P, x) => (P.list.includes(x) ? x : P.list.find((p) => p.name === x.name));
+  const name = pn.name;
+  // pano dizisi arada kopyalarla değişmiş olabilir (AGTASARIM geri al / yinele): nesne yoksa silme sırasındaki adıyla
+  const find = (P, x, n) => (P.list.includes(x) ? x : P.list.find((p) => p.name === n));
   const FIELDS = ['parent', 'supply', 'sys'], pickF = (p) => FIELDS.map((k) => (Object.hasOwn(p, k) ? { v: p[k] } : null));
   const remove = () => {
     const P = project();
-    pn = (P?.list && find(P, pn)) || pn;
+    pn = (P?.list && find(P, pn, name)) || pn;
     const i = P?.list ? P.list.indexOf(pn) : -1;
     if (i < 0 || P.list.length < 2) return;
-    const kids = P.list.filter((p) => p !== pn && p.parent === pn.name).map((p) => ({ p, was: pickF(p) }));
+    const kids = P.list.filter((p) => p !== pn && p.parent === pn.name).map((p) => ({ p, n: p.name, was: pickF(p) }));
     const data = Object.entries(P.ext || {}).map(([sec, x]) => { const m = x?.panels, v = m && typeof m === 'object' && !Array.isArray(m) ? own(m, pn.name) : undefined; return v === undefined ? null : { sec, v }; }).filter(Boolean);
     deletePanel(P, pn, net);
     back = { i, data, kids: kids.map((k) => ({ ...k, now: pickF(k.p) })) };
@@ -97,7 +98,7 @@ export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = (
     if (!back || !P?.list || P.list.includes(pn)) return;
     P.list.splice(Math.min(back.i, P.list.length), 0, pn);
     for (const { sec, v } of back.data) { const x = (P.ext ||= {})[sec] ||= {}, m = x.panels ||= {}; if (own(m, pn.name) === undefined) put(m, pn.name, v); }
-    for (const { p: p0, was, now } of back.kids) { const p = find(P, p0); if (p) FIELDS.forEach((k, j) => { if ((Object.hasOwn(p, k) ? p[k] : undefined) !== now[j]?.v) return; if (was[j]) p[k] = was[j].v; else delete p[k]; }); }
+    for (const { p: p0, n, was, now } of back.kids) { const p = find(P, p0, n); if (p) FIELDS.forEach((k, j) => { if ((Object.hasOwn(p, k) ? p[k] : undefined) !== now[j]?.v) return; if (was[j]) p[k] = was[j].v; else delete p[k]; }); }
     back = null; current(pn); save();
   };
   remove();
@@ -110,9 +111,10 @@ export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = (
  * @param {{project: () => object, doc: object|null, pn: object, c: object, track?: () => void, save?: () => void}} o track: circuitTracker işlevi
  */
 export function removeCircuit({ project, doc, pn, c, track = () => {}, save = () => {} }) {
-  const no = String(c.no), i = pn.circuits.indexOf(c);
+  const no = String(c.no), name = pn.name, i = pn.circuits.indexOf(c);
   if (i < 0) return;
-  const json = (v) => JSON.stringify(v ?? null), into = (o, v) => { for (const k of Object.keys(o)) delete o[k]; for (const [k, x] of Object.entries(structuredClone(v))) put(o, k, x); };
+  // anahtar sırası sayılmaz: pano yeniden adlandırılıp geri alınınca bölüm aynı kalır, sırası değişir
+  const json = (v) => JSON.stringify(v ?? null, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x)), into = (o, v) => { for (const k of Object.keys(o)) delete o[k]; for (const [k, x] of Object.entries(structuredClone(v))) put(o, k, x); };
   const parts = () => new Map([...Object.entries(project()?.ext || {}).filter(([sec]) => !HISTORY.has(sec)), ['\u0000tray', doc?._tray3d?.sel], ['\u0000sema', doc?.vcSchemgen?.settings?.overrides]].filter(([, x]) => x && typeof x === 'object' && !Array.isArray(x)));
   const copy = () => new Map([...parts()].map(([k, x]) => [k, structuredClone(x)]));
   track(); // yazılmış numara değişiklikleri önce taşınır
@@ -123,10 +125,10 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
   track(); save();
   if (!doc) return;
   const now = copy(), swap = (from, to) => { for (const [k, x] of parts()) if (from.has(k) && to.has(k) && json(from.get(k)) !== json(to.get(k)) && json(x) === json(from.get(k))) into(x, to.get(k)); };
-  const panel = () => { const L = project()?.list || []; return L.includes(pn) ? pn : L.find((p) => p.name === pn.name); };
+  const panel = () => { const L = project()?.list || []; return L.includes(pn) ? pn : L.find((p) => p.name === name); }; // ad bu adımdaki addır: kopyalanan projede eski nesnenin adı geride kalır
   let moved = null; // geri almada numarasını bırakan yeni devre: {x, to}
   const renum = (p, x, to) => { const from = String(x.no); x.no = to; renumberCircuitData(project(), p.name, new Map([[from, to]])); };
-  doc.commit(t('Devre silindi: {no}', { no: `${pn.name}/${no}` }), [], {
+  doc.commit(t('Devre silindi: {no}', { no: `${name}/${no}` }), [], {
     undo: () => {
       const p = panel(); if (!p || p.circuits.includes(c)) return;
       const used = new Set([no, ...p.circuits.map((x) => String(x.no))]), x = p.circuits.find((q) => String(q.no) === no);
@@ -135,8 +137,8 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
       p.circuits.splice(Math.min(i, p.circuits.length), 0, c); save();
     },
     redo: () => {
-      const p = panel(), k = p ? (p.circuits.includes(c) ? p.circuits.indexOf(c) : p.circuits.findIndex((x) => String(x.no) === String(c.no))) : -1; if (k < 0) return;
-      p.circuits.splice(k, 1);
+      const p = panel(), k = p ? (p.circuits.includes(c) ? p.circuits.indexOf(c) : p.circuits.findIndex((x) => String(x.no) === no)) : -1; if (k < 0) return;
+      [c] = p.circuits.splice(k, 1); // kopyalanan projede silinen satır geri gelir
       swap(was, now); if (net1 !== net0) doc.net = net1;
       if (moved && p.circuits.includes(moved.x) && String(moved.x.no) === moved.to && !p.circuits.some((q) => String(q.no) === no)) renum(p, moved.x, no);
       moved = null;
@@ -153,12 +155,12 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
 export function fieldEdits({ project, doc, list = () => project()?.list || [], save = () => {} }) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const pick = (o, skip) => structuredClone(Object.fromEntries(Object.entries(o).filter(([k]) => !skip.includes(k))));
-  const take = () => new Map([['', { v: { source: structuredClone(project()?.source) } }], ...list().flatMap((p) => [[p, { p, v: pick(p, ['name', 'circuits']) }], ...(p.circuits || []).map((c) => [c, { p, c, v: pick(c, ['no']) }])])]);
-  // proje arada kopyayla değişmiş olabilir: nesne yoksa aynı adlı pano, aynı numaralı devre
-  const target = ({ p, c }) => {
+  const take = () => new Map([['', { v: { source: structuredClone(project()?.source) } }], ...list().flatMap((p) => [[p, { p, name: p.name, v: pick(p, ['name', 'circuits']) }], ...(p.circuits || []).map((c) => [c, { p, name: p.name, c, no: String(c.no), v: pick(c, ['no']) }])])]);
+  // proje arada kopyayla değişmiş olabilir: nesne yoksa bu adımdaki adlı pano, bu adımdaki numaralı devre
+  const target = ({ p, name, c, no }) => {
     const P = project(); if (!p) return P;
-    const q = P?.list?.includes(p) ? p : P?.list?.find((x) => x.name === p.name);
-    return !c ? q : q?.circuits.includes(c) ? c : q?.circuits.find((x) => String(x.no) === String(c.no));
+    const q = P?.list?.includes(p) ? p : P?.list?.find((x) => x.name === name);
+    return !c ? q : q?.circuits.includes(c) ? c : q?.circuits.find((x) => String(x.no) === no);
   };
   let snap = take();
   return {
