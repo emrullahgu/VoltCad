@@ -33,7 +33,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 - **Ayrıntı:** değerler, sınıf, standart, veri kaynağı ve doğrulama hataları/uyarıları.
 - **Uygula:** "Kaynağa (trafo) uygula", pano + devre seçimiyle "Devre koruması" / "Devre kablosu", "Pano besleme kablosu", "Pano ana şalteri"; "Sembolle yerleştir", "Seçili sembollere ata", "Projeye göm", "Kütüphaneye kopyala", "Sil" (jenerik kayıt silinemez).
 
-## Veri modeli
+## Veriler
 
 <!-- geliştirici -->Tek kayıt (ayrıntılı alan tablosu `docs/formats/catalog.md`):<!-- /geliştirici -->
 

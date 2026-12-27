@@ -187,7 +187,7 @@ Her eşlenmiş kalem için:
 
 Eşlenmiş kalem yoksa yalnız kısa bir not yazılır. Maliyet "uygunsuzluk" listesine bir şey eklemez.
 
-## Kalıcılık
+## Nerede saklanır
 - Proje verisinde saklanır: fiyat listeleri (tüm pozlarıyla), eşlemeler, ek kalemler, para birimi, KDV, kurlar, kategori fire oranları, miktar kaynakları ve görünüm.
 - Bu veri pano projesiyle birlikte `.vcad` dosyasına (`panels`) ve tarayıcı deposuna yazılır. Eski ya da elle bozulmuş veri onarılır.
 - DXF/DWG'ye maliyet verisi yazılmaz. Pano projesi gibi `.vcad`'e özgüdür.

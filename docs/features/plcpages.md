@@ -50,7 +50,7 @@ Kullanıcı makrosu: `.vmac` kütüphanesindeki (jenerik / proje / kullanıcı) 
 - Sayfa adları ve numaraları kullanıcı paftalarıyla ve korunan sayfalarla çakışmaz (dolu numara atlanır). PLC sayfalarının sekme yuvaları sayfa numarası sırasıyla doldurulur; kullanıcı paftaları yerinde kalır.
 - Tek geri alma adımı: paftalar, sayfa kayıtları ve PLCSAYFA durumu birlikte geri alınır.
 
-### Kalıcılık
+### Nerede saklanır
 - Model belgesinde `doc.vcPlcPages = {v: 1, settings: {perPage, prefix, startPage, desc, macros}, pages: [{pid, name, pageNo, card, from, to, hash, locked}], alarmRules?}` → `.vcad` yerel kanca `plcpages`.
 - Paftada `L._vcPlcPg = pid`; üretilen nesnelerde `_plcpg` = `"pid"` (donatı), `"pid!"` (kilitli antet çerçevesi), `"pid:kanal"` (kanal makrosu); tek değer taşıyan metinlerde `_plcf` = parametre adı (`SEMBOL`, `ADRES` …).
 - DXF: nesne başına VOLTCAD XDATA alanları `plcpages`, `plcfield` ve `plccard` (donatı nesnelerinde kartın UID'si, `_plccard`). Sayfa kayıtları DXF'e yazılmaz; DXF açılınca kayıtlar silinir ve sayfalar işaretlerden yeniden tanınır: kart `plccard` alanından, kanal aralığı kanal işaretlerinden türetilir (böylece yalnız bazı kartları yenileyen PLCSAYFA eski sayfaları kaldırır, PLCGERIOKU sayfa metinlerini günceller). Kayıtsız sayfada işaretsiz nesne varsa "elle değişmiş" sayılır. Bu alandan önce üretilip DXF'e yazılmış sayfaların kartı bilinmez: PLCSAYFA'yı kart süzgeci olmadan çalıştırın.
@@ -69,7 +69,9 @@ PLCDISA → "Atama listesi XLSX" (ve bu birimin önizlemesi) "Atama listesi" say
 - Tabloda satırı olmayan kanal değişmez (tablodan satır silmek kanalı boşaltmaz; boşaltmak için hücreleri temizleyin).
 
 ### İşlemler ve önizleme (`diffOps`, `applyPlcOps`, `pageTextOps`)
-- Farklar UID anahtarlı işlem listesine çevrilir<!-- geliştirici --> — `src/ops.js` işlem biçiminin PLC modeline uyarlaması<!-- /geliştirici -->: `{op:'mod', uid, patch}`, `{op:'add', card, ch, patch}` (boş kanala yeni nokta), `{op:'del', uid}` (bütün alanları temizlenen kanal).
+<!-- geliştirici -->
+- Farklar UID anahtarlı işlem listesine çevrilir — `src/ops.js` işlem biçiminin PLC modeline uyarlaması: `{op:'mod', uid, patch}`, `{op:'add', card, ch, patch}` (boş kanala yeni nokta), `{op:'del', uid}` (bütün alanları temizlenen kanal).
+<!-- /geliştirici -->
 - Toplu işlem **bölünmez** (tek hata varsa hiçbiri uygulanmaz; dolu kanala ekleme, kart dışı kanal, bilinmeyen alan / UID, geçersiz tip / adres hata). Dönüş: özet (eklenen, değişen, silinen, alan sayıları), **ters işlemler** (uygulanınca özgün model) ve önizleme modeli; dryRun'da `model` verilmez.
 - <!-- geliştirici -->Üretilmiş PLC sayfalarında tek değer taşıyan metinler (`_plcf`), kart ucu adları (BN) ve başlıktaki adres aralığı yeni değerlere göre `src/ops.js` işlemlerine (`{op:'mod', uid, patch: {text | attribs}}`) çevrilir ve her sayfa belgesinde **`applyOps(..., {dryRun: true})`** ile doğrulanır; önizlemede "N metin güncellenecek" gösterilir.<!-- /geliştirici --> Yedek işareti gibi yapısal değişiklikler metinle güncellenemez: bu sayfalar "PLCSAYFA ile yeniden üretin" olarak listelenir.
 - **Uygula:** PLC modeli, sayfa metinleri ve sayfa içerik özetleri (güncellenen sayfa "elle değişmiş" sayılmasın; önceden elle değiştirilmiş sayfanın koruması sürer) tek geri alma adımıdır (`commitAcross`).

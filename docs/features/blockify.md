@@ -86,8 +86,13 @@ Dönüştürülecek eşleşmelerin dışında kalan her TEXT, sınır yarıçap�
 
 INSERT değerleri 12 anlamlı basamağa yuvarlanır; koordinat büyüklüğünün / sembol boyunun 1e-12'si altındaki yuvarlama gürültüsü (ör. −2,2e-17) 0 yazılır, 2π'ye çok yakın açı 0 olur.
 
-### Kalıcılık
-Sonuç sıradan blok tanımları ve INSERT'lerdir: `.vcad` ve DXF 2004 yazıcıları (BLOCK/ATTDEF/INSERT/ATTRIB) değişmeden kullanılır. <!-- geliştirici -->Ayarlar `registerNativeHook('blockify')` ile `.vcad` belge verisinde saklanır.<!-- /geliştirici -->
+### Nerede saklanır
+
+Sonuç sıradan blok ve blok eklemesidir: `.vcad`, DXF ve DWG'ye olduğu gibi yazılır.
+
+<!-- geliştirici -->
+Sonuç sıradan blok tanımları ve INSERT'lerdir: `.vcad` ve DXF 2004 yazıcıları (BLOCK/ATTDEF/INSERT/ATTRIB) değişmeden kullanılır. Ayarlar `registerNativeHook('blockify')` ile `.vcad` belge verisinde saklanır.
+<!-- /geliştirici -->
 
 ## Doğrulama (testler)
 - 36 yerleşik sembolün rastgele döndürülmüş, 40–600 ölçekli, %50 aynalanmış 200 patlatılmış kopyası (sentetik fikstür, sabit tohumlu): kütüphane kipinde **%100 bulunur (tek nesneli "Buat" kopyaları onaylanabilir *tek* şüphelisi olarak), 0 yanlış eşleşme, başka şüpheli yok**; her eşleşmenin INSERT'i patlatılınca özgün öğeler (yazı açıları dahil) 1e-6 göreli toleransla geri gelir.

@@ -58,7 +58,7 @@ Kontak uç numaraları IEC 60947-1 Ek L alışkanlığını izler (bobin A1-A2, 
 
 <!-- geliştirici -->Örnekleri yeniden üretmek: `node tools/macros-generic.mjs`; güncel mi: `node tools/macros-generic.mjs --check` (testte de denetlenir).<!-- /geliştirici --> Örnekler `captureMacro` ile üretildiği için biçimin canlı testidir.
 
-## Kalıcılık
+## Nerede saklanır
 - `.vcad`: proje kütüphanesi + yerleştirme kayıtları (`registerNativeHook('vmac')`); boşsa yazılmaz. <!-- geliştirici -->Yerleşen nesneler `_vmac` (örnek kimliği) alanını `.vcad`'de nesneyle taşır.<!-- /geliştirici -->
 - DXF 2004: nesne başına VOLTCAD XDATA `vmac` alanı (`registerXdataField`). DXF yüklemesinde önceki projenin kütüphanesi taşınmaz (`registerLoadHook`). Proje kütüphanesi DXF'e yazılmaz (yalnız `.vcad`); paylaşmak için `.vmac` dışa aktarılır.
 - Kullanıcı kütüphanesi: `localStorage['voltcad.vmac.user']`.

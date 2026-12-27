@@ -50,7 +50,7 @@ Bu tabloları VoltCAD ekibi yazdı (GPL-3.0-or-later). Hepsi `data/plotstyles/` 
 
 Dosyaları yeniden üretmek için: `node tools/build-plotstyles.mjs` (`--check` güncelliği denetler).
 
-## Saklama
+## Nerede saklanır
 
 - Çizimin etkin tablosu ve katman stilleri `.vcad` içinde `plotstyle` olarak saklanır. Etkin tablo bir kullanıcı tablosuysa tablonun kendisi de çizime gömülür: çizim başka bilgisayarda aynı çıktıyı verir. O bilgisayarda (ya da aynı oturumda açık başka bir çizimde) aynı adlı ama içeriği farklı bir tablo varsa gömülü tablo yeni bir adla (ör. `ofis-1.ctb`) eklenir, çizim ve onu kullanan sayfa ayarları ona bağlanır ve bir ileti gösterilir.
 - Kullanıcı tabloları bu bilgisayarda tutulur, en çok 64 tablo. Hiçbir veri ağa gönderilmez.

@@ -156,12 +156,18 @@ Tahmin gerçek çapı genellikle biraz büyük verir (doluluk için güvenli yan
 Paket çizimden (tava parçaları) ve belge durumundan okur; proje değişmez. Seçili kablo yoksa bulgu üretilmez.
 Doluluk bulgusu tava nesnesine (UID) bağlıdır, devre bulguları pano / devreye.
 
-## Kalıcılık
+## Nerede saklanır
 
+Ayarlar ve kablo seçimi `.vcad` dosyasında saklanır.
+
+<!-- geliştirici -->
 - **Tava etiketi** nesneyle saklanır. `.vcad`'de nesneyle saklanır. DXF 2004'te VOLTCAD XDATA'sına
   `"w=300;h=60;k=tava;n=T1;f=0.5"` biçiminde yazılır ve okunur (`registerXdataField`).
+<!-- /geliştirici -->
+<!-- geliştirici -->
 - **Ayarlar ve kablo seçimi** `.vcad` belge verisi `tray3d`'dedir: `{v: 1, settings, sel: {anahtar: {on, od?}}, unitMm}`
   (`registerNativeHook`). Varsayılan ayar ve boş seçim yazılmaz.
+<!-- /geliştirici -->
 - Kablo anahtarı devre için `PANO/DEVRE`, besleme için `besleme:PANO` biçimindedir.
 - Son doluluk sonucu (3B renk) yalnız oturumda tutulur.
 

@@ -71,7 +71,7 @@ Klemens ucundan pano dışındaki bir cihaza giden bağlantı saha kablosudur (p
 ## Sanal tel kaplaması
 Her tel `E-PANO-TEL` katmanında bir LWPOLYLINE'dır (renk: telin rengi; siyah koyu zeminde görünsün diye gri). Koordinat: yerel nokta (plaka ötelemesi + plaka koordinatı) · (1 / çizim birimi mm), ön görünüş INSERT'inin tam dönüşümüyle (yerleşim noktası, döndürme, x/y ölçeği ve aynalama, blok taban noktası — `src/devices.js` `insertMatrix`) dünyaya taşınır; INSERT döndürülse ya da aynalansa da kaplama panoya oturur. INSERT yoksa gösterilen nokta + yerel nokta kullanılır. Yeniden çizim eski kaplamayı aynı geri alma adımında siler. Nesneler `e._vwire = {panel, key, no, len}` taşır.
 
-## Kalıcılık
+## Nerede saklanır
 - Ayarlar ve etkin panolar .vcad'e yazılır.
 - Kaplama: .vcad'de nesneyle; DXF 2004'te VOLTCAD XDATA `vwire` alanı (JSON), yüklemede geri okunur.
 - <!-- geliştirici -->Uç / kanal API'si `src/cabinet.js` sonuna eklendi (`ductGeometry`, `pinSide`, `poleCount`, `terminalPosition`, `plateOrigin`, `PIN_RULE`); mevcut yerleşim davranışı değişmedi.<!-- /geliştirici -->

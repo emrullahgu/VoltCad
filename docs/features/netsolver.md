@@ -39,7 +39,7 @@ kondansatör dalları içeren harmonik ağı) farklı davranır; kısa devre son
 
 LISP: `(vc:netexport "dss")`, `(vc:netexport "matpower" "Mod adı")` → dışa aktarım metni (bilinmeyen biçim → nil).
 
-## Saklama
+## Nerede saklanır
 
 - Dışa aktarım tercihleri (biçim, sonuç gömme, mod): proje eklenti verisi `project.ext.netsolver` (.vcad "panels" ve
   tarayıcı proje kaydı).

@@ -113,7 +113,9 @@ const grid = createGrid(kapsayici, model, { height: '50vh', onLayout: (genislikl
 
 ## XLSX / TXT / CSV profilleri (src/xlsprofile.js)
 
+<!-- geliştirici -->
 Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, sheet, header}`.
+<!-- /geliştirici -->
 
 - `source`: `attributes` | `entities` | `circuits` | `catalog`; `params`: kaynak parametreleri (blok kalıbı, nesne türü,
   pano, katalog türü); `columns`: dışa aktarılacak sütun anahtarları (`null`: tümü; eşleme sütunları her zaman başta);
@@ -137,7 +139,7 @@ Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, she
 - Excel'de satır sırası değiştirilebilir, satır silinebilir (silinen satır belgede değişmez — nesne silinmez), sütun
   eklenebilir (yok sayılır).
 
-## Kalıcılık
+## Nerede saklanır
 
 <!-- geliştirici -->`project.ext.datagrid` (`.vcad` ve tarayıcı proje kaydı): `last` (son kaynak ve parametreler), `layout[kaynak anahtarı]`
 (sütun genişlikleri, sıralama), `profiles` (proje profilleri), `formulas` ve `calc` (hücre formülleri ve hesap

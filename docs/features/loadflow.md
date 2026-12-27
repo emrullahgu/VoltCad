@@ -45,7 +45,7 @@ menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "Yük akışı so
   (faz, model, U, ΔU fazör, ΔU yaklaşık, Σ%e PANO, sınır); dallar (I1/I2/I3, IN, P, Q, kayıp, ΔU fazör / yaklaşık);
   kompanzasyon etkisi (cos φ önce/sonra, Imax önce → sonra, h_r).
 
-## Saklama
+## Nerede saklanır
 
 Ayarlar proje eklenti verisindedir (`project.ext.loadflow`): `.vcad` ve tarayıcı proje kaydıyla saklanır. DXF'e yazılmaz
 (çizim nesnesi üretmez). Kaynak, kuplaj ve işletme modları ISLETMEMODU / AGMODELI verisidir (`.vcad`).

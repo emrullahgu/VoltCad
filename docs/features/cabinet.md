@@ -93,7 +93,7 @@ Muhafaza ölçüleri yerleşimden, kayıplar pano cetvelinden alınır. PANOISI'
 
 Yeniden yerleştirmede blok tanımı yerinde güncellenir (aynı bloğu kullanan diğer görünüşler de yenilenir); blok tanımı ve INSERT tek geri alma adımıdır. Ölçüler `DIMENSION` değil ilkel çizgi + metindir (blok içinde her ortamda aynı görünür).
 
-## Kalıcılık
+## Nerede saklanır
 - `.vcad`: yerleşim durumu ve anma değerleri pano projesiyle birlikte saklanır.
 - DXF: ön görünüş bloğu normal blok olarak yazılır; INSERT'in panosu VOLTCAD XDATA'sında `cabpano` alanıyla saklanır ve geri okunur.
 - Jenerik ölçüler: `data/catalog/generic/pano.json` (= `genericCabinetPackage()`; testte eşitliği denetlenir) katalog sekmesinde jenerik katmanda görünür.

@@ -73,8 +73,13 @@ Menü: SAHTERENK, IZOLUKS ve LVK **Elektrik → Aydınlatma**, FOTOKATI **Görü
 - **Otomatik düzeyler:** 1–2–5 adımlı yuvarlak düzeyler (Emin < düzey < Emax) + **Ē** (ızgara aritmetik ortalaması) + **oran·Ē** (varsayılan 0,6). Özel düzeylere aralığın %3'ünden yakın yuvarlak düzeyler atılır. Ē eğrisi 0,50 mm, oran·Ē eğrisi 0,35 mm kalınlıkta çizilir. 0,6 değeri TS EN 12464-1:2021 gereksinim tablolarındaki düzgünlük sütununda (U0 = Emin/Ē) sık görülen sınırdır. Mahal için geçerli değer ve tablo/madde numarası standardın yürürlükteki baskısından doğrulanmalıdır; burada madde numarası verilmez.
 - **Renk:** “düzeye göre renk” açıkken eğri ve etiket, SAHTERENK ayarlarındaki ölçekle düzey değerinin rengini alır (gerçek renk). Kapalıyken katman rengindedir.
 
-## Saklama
+## Nerede saklanır
+
+Ayarlar ve son sonuçlar `.vcad` dosyasında saklanır.
+
+<!-- geliştirici -->
 - **Proje verisi** `ext.lightviz` = `{settings, last}`. `settings`: palet, ölçek, kademe, sınırlar, 2B/3B seçenekleri, LVK ve izolüks tercihleri. `last`: son sonucun özeti `{source, name, measure, mSpec, stats, toM, wp, ua, MF, ring, spacing, field: {nx, ny, sx, sy, ox, oy, v}, insts}`. `v`, Float32 değerlerin (alan dışı NaN) fflate deflate + base64 kodlamasıdır. .vcad ve tarayıcı deposunda tutulur.
+<!-- /geliştirici -->
 - **DXF:** LVK, SOLID sahte renk, lejant ve izolüks nesneleri sıradan DXF nesneleridir (LWPOLYLINE, CIRCLE, LINE, TEXT, SOLID; gerçek renk 420 grubu). IMAGE sahte renk DXF'e yazılmaz. 3B ağlar çizim nesnesi değildir.
 
 ## Sınırlar

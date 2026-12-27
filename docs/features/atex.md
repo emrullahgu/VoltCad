@@ -25,20 +25,28 @@ Menüde Elektrik → Tehlikeli bölgeler (ATEX), şeritte Hesap → ATEX: "Tehli
 
 EXBOLGE'de kaynak ekleme yolları: **+ Nokta kaynak** (nokta seç), **+ Seçili nesnelerden** (daire → nokta, açık polyline / çizgi → çizgi, kapalı polyline → alan), **+ İç noktadan alan** (HPGAPTOL'lu halka bulucu<!-- geliştirici --> ya da `boundary.js`<!-- /geliştirici -->; yayılım 0 → bölge sınırın kendisi).
 
-## Model ve kalıcılık
+## Veriler ve saklama
 
 - **Proje verisi** (`.vcad`): `project.ext.atex`
   `{v: 1, sources: [{id: 'S1', name, kind: 'point'|'line'|'area', sheet, pts: [[x, y, bulge?]] (çizim birimi), grade: 'continuous'|'primary'|'secondary', substance: {name, group, ait_C, tclass, tcl_C, t5_C, layer_mm, lfl_pct, rd}, zones: [{zone: '1', r_m: 1.5, est?: {method, x_m, r_m, inputs, dogrulanmali: true, verified, at}}], note}], ambient: {min, max}, defaults: {substance}, hatch: {spacing_m}}`.
   Pencereyi açıp kapatmak projeyi değiştirmez; `ext.atex` ilk kullanıcı değişikliğinde oluşur. Bozuk / elle düzenlenmiş veri onarılır (yinelenen kimlik, geçersiz bölge, sayı olmayan sıcaklık).
 - **Çizim nesneleri** (TEK geri alma adımında eklenir; yeniden çizim aynı kaynağın eski nesnelerini aynı adımda siler, elle çizilen EX-BOLGE sınırlarına dokunmaz):
+<!-- geliştirici -->
   - `EX-BOLGE-<bölge>` katmanında kapalı **LWPOLYLINE** (sınır; delikler `hole`) ve **HATCH** (desen `VC_EX_<bölge>`, ölçek = tarama aralığı / desen taban aralığı; aynı kaynağın bir sonraki daha ağır bölgesinin halkaları taramada **ada** olur; tarama tek-çift kuralıyla dolduğu için 0/1/2 iç içe olsa da her bölge yalnız kendi deseniyle taranır).
+<!-- /geliştirici -->
+<!-- geliştirici -->
   - `exzone` XDATA'sı olmayan (üçüncü taraf DXF, XDATA'sız kopya) sınırlarda ters yönlü ve aynı pafta / bölge türündeki başka bir sınırın içinde kalan halka o bölgenin **deliği** sayılır (delikteki ekipman bölge dışıdır); aynı yönlü iç içe sınırlar ayrı bölge kalır.
+<!-- /geliştirici -->
   - `EX-KAYNAK` katmanında kaynak işareti (nokta: küçük daire; çizgi / alan: kaynak çizgisi) ve MTEXT etiketi (kaynak, bölgeler, yayılımlar, madde; tahminler "doğrulanmalı" yazılır).
+<!-- geliştirici -->
   - Her nesnede `e._exz = {s: kaynak, z: bölge, role: 'b'|'h'|'m'|'t', g, a, tc, c, t5, l, h2, hole}` — madde verisinin anlık kopyası. DXF'te VOLTCAD XDATA **`exzone`** (JSON, ≤ 255 bayt) olarak yazılır ve geri okunur.
+<!-- /geliştirici -->
 - **Ekipman Ex verisi** önceliği: `e.exMark` (EXISARET; DXF XDATA **`exmark`**) > blok özniteliği (`EX`, `EX_ISARET`, `EXISARET`, `EX-ISARET`, `EXMARK`, `ATEX`) > katalog kaydı (`e.catalogId` → `rec.ex`).
 - <!-- geliştirici -->**Katalog** `rec.ex` (`src/catalog.js` RECORD_SCHEMA `ex: object|null`, ayrıntılı şema `src/atex.js EX_SCHEMA`):
   `{marking, cert, gas: {epl, group, tclass, tmax_C, protection: [], eplFrom}, dust: {…}, ta: [min, max], Pmax_W, note}`.<!-- /geliştirici --> `ex` dizgi ya da yalnız `marking` verilirse işaret ayrıştırılır. Doğrulama: EPL harfi bölümle uyumlu (gaz G, toz D), grup bölümle uyumlu (II*/III*), toz bölümünde Tmax zorunlu, gazda T sınıfı yoksa uyarı, sertifika yoksa uyarı, EPL kategori / koruma tipinden çıkarıldıysa uyarı. Kurgusal örnekler: `data/catalog/generic/ex-ornek.json`.
+<!-- geliştirici -->
 - **Saf modüller:** `src/atex.js` (işaret ayrıştırma, katalog alanı, bölge gereksinimi, ekipman denetimi, tahmin, durum), `src/atex-zones.js` (bölge geometrisi, çizim nesneleri, çizimden bölgeler, çizim denetimi), `src/rules/atex.js` (kural paketi). Arayüz: `src/ext/atex.js`. Veri: `data/atex/patterns.json` (özgün desenler, katman renkleri), `data/atex/ornek-maddeler.json` (kurgusal maddeler).
+<!-- /geliştirici -->
 
 ## Bölgeden gereksinim
 

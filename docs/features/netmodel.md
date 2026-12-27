@@ -161,7 +161,7 @@ Tali pano besleme ve devre şalterleri bu kuralın dışındadır.
 
 **TN-C-S kaynak.** Çok kaynaklı kuralda TN-S ile aynı işlem görür: tesis tarafı CEP'ten sonra TN-S'dir. Kaynakla CEP arasında PEN bulunmamalıdır.
 
-## Kalıcılık
+## Nerede saklanır
 - Ağ modeli (`doc.net`) `.vcad` dosyasında `docExt.net` olarak saklanır (`registerNativeHook`, `src/document.js toNative/loadNative`). <!-- geliştirici -->`src/vcadfile.js` kapsayıcısı değişmedi; veri JSON gövdesinin içindedir.<!-- /geliştirici -->
 - Veri boşsa dosyaya yazılmaz. Ağ verisi olmayan bir `.vcad` açılınca önceki ağ modeli temizlenir.
 - Geçersiz kayıtlar atılır: yinelenen ya da hatalı kimlik, bilinmeyen tür, 3/4 dışındaki kutup, bilinmeyen alanlar. Eksik varsayılanları tamamlar.

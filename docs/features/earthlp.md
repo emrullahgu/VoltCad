@@ -20,7 +20,7 @@
 
 Menüde Elektrik → Topraklama ve yıldırım, şeritte Hesap → Topraklama ve yıldırım: "Topraklama yöntemi ve UTp(tf) eğrisi…", "Yıldırım risk analizi (IEC 62305-2)…".
 
-## Model ve kalıcılık
+## Veriler ve saklama
 
 - **Yöntem seçimi:** `project.ext.earthing = {method: 'en50522'|'tr'|'manual', profiles: {<id>: {noktalar?, surum?, kaynak_madde?, kullanici_dogruladi, dogrulama_tarihi, dogrulayan}}}` (`.vcad` proje verisi). Hiç seçilmemiş projede yöntem yoktur → **eski davranış** (yalnız elle UTp); böylece eski projelerin sonuçları değişmez. Seçim TOPRAKYONTEM'den ya da TOPRAKAG formundan yapılır. TOPRAKYONTEM penceresini açıp kapatmak projeyi değiştirmez: kayıt ancak bir alan (yöntem, noktalar, kaynak, doğrulama) değiştirilince oluşur; "— seçilmedi —" yöntemi boş bırakır.
 - **Profil verisi:** `data/regs/earthing/en50522.json`, `data/regs/earthing/tr-topraklama.json` — biçim `voltcad-earthing-utp`, alanlar `{surum, kaynak_madde, kullanici_dogruladi, noktalar: [[tf s, UTp V], …]}`. Dağıtılan dosyalarda `kullanici_dogruladi: false`'tur; doğrulama yalnız projede kullanıcı tarafından işaretlenir. Kullanıcı noktaları girerse dağıtılan noktaların yerine geçer ve doğrulama bayrağı sıfırlanır (yeniden doğrulanmalı).

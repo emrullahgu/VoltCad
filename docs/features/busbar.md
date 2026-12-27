@@ -26,7 +26,7 @@ diğer araçlar araştırması §8.3 "Kısa devre kuvvetleri".<!-- /geliştirici
 Hesap sekmesinde "Bara kuvvetleri (IEC 60865-1)" bulunur. "Elektrik hesap raporuna ekle" işaretli panoların hesabı ve bara kanalı
 tablosu elektrik raporuna eklenir. Bulgular KURALDENETIM / MESAJLAR paletinde görünür (`fire`, `busbar` paketleri).
 
-## Veri modeli ve kalıcılık
+## Veriler ve saklama
 
 Tümü proje verisidir (`.vcad` içinde proje `ext` alanı ve pano listesi; DXF'e yazılmaz):
 
@@ -39,9 +39,11 @@ Tümü proje verisidir (`.vcad` içinde proje `ext` alanı ve pano listesi; DXF'
 - Satır alanları: `fireClass` (kablo / sistem sınıfı), `busway.fireClass`, `safety` (kategori kimliği ya da `yok`), `fe: {class, Lfire, thetaFire}`.
 - Pano okunan alanları: `pn.iec61439` (Icw, tcw, Ipk — **değiştirilmez**, `panelRating` çağrılmaz), `ext.thermal.panels[pano].bus`.
 
+<!-- geliştirici -->
 Ağ modelinde besleme / devre satırında geçerli `busway` varsa dal `{type: 'busway', busway}` taşır; `kind` değişmez (`feeder` / `circuit` /
 kök panoda `incomer`), böylece eski tüketiciler etkilenmez. Yük akışı ve kısa devre dal empedansını `buswayImpedance` / `buswaySeqZ`'den alır.
 Alan yoksa dal kablodur ve sonuçlar önceki sürümle aynıdır.
+<!-- /geliştirici -->
 
 ## IEC 60865-1 bağıntıları
 

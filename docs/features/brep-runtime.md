@@ -14,9 +14,9 @@ birimlerde bu çalışma zamanını kullanır.
   - indirme boyutu (≈ 7,1 MB; npm erişilemezse yedek kaynaklarda en çok 21,5 MB; açılınca 21,5 MB),
   - kaynak adresleri,
   - ne gönderildiği: yalnız standart indirme isteği; çizim/proje verisi, çerez ve sayfa adresi gönderilmez,
-  - nerede saklanacağı (gerçekten çalışan depo; ör. Firefox gizli pencerede OPFS reddederse "yalnız bu oturum"),
+  - nerede saklanacağı (tarayıcı kalıcı depoya izin vermiyorsa, ör. Firefox gizli penceresinde, "yalnız bu oturum" yazar),
   - lisans,
-  - egress-gate kuruluysa: indirmenin gizlilik kapısından geçtiği (kapı ayrıca izin ve önizleme sorar).
+  - indirmenin gizlilik kapısından geçtiği (kapı ayrıca izin ve önizleme sorar).
 - "İndir" denince dosya indirilir, SHA-256 özetiyle doğrulanır ve bu bilgisayarda saklanır. Sonraki açılışlarda ağ gerekmez (çevrimdışı çalışır).
 - Onay verilmezse hiçbir ağ isteği yapılmaz; katı işlemleri bugünkü ağ (mesh) çekirdeğiyle sürer.
 - Bir `.vcad` açılırken ya da arka planda **kendiliğinden indirme yapılmaz**. İndirme yalnız `OCCT` diyaloğundan ya da bir
@@ -29,13 +29,17 @@ birimlerde bu çalışma zamanını kullanır.
 - **Dene**: modülü yükler, 20×20×20 kutu oluşturup hacmini (8000) ve yükleme süresini gösterir.
 - **Kaldır**: indirilen modülü siler. Yeniden gerektiğinde yeniden onay istenir.
 - **Lisanslar ve kaynak**: LGPL-2.1 metnini, OCCT istisnasını, MIT/Apache metinlerini ve kaynak/yeniden derleme bilgisini gösterir.
+- Tarayıcı ya da bilgisayar modülün gerektirdiği özellikleri desteklemiyorsa modül yüklenmez; bu, onaydan ve indirmeden önce denetlenir,
+  ileti gösterilir ve katı işlemleri ağ çekirdeğiyle sürer.
 
+<!-- geliştirici -->
 Ortam gerekli WebAssembly özelliklerini (SIMD, kuyruk çağrısı, **eski (legacy) önermeli** WASM istisnaları) desteklemiyorsa
 modül yüklenmez; bu denetim onay ve indirmeden **önce** yapılır. Sabit derleme `try`/`delegate` (legacy EH) kullanır: Node 24'te
 `--no-experimental-wasm-legacy-eh` ile ikili doğrulanmaz, `--no-experimental-wasm-exnref` ile doğrulanır. Yalnız exnref
 destekleyen motor bu yüzden "eksik: WASM istisnaları" alır (`OCCT_WASM.eh = 'legacy'`, `detectWasmFeatures(WA, {eh})`). Bu
 durumda Türkçe bir ileti gösterilir ve katı işlemleri ağ çekirdeğiyle sürer. İşçi (Web Worker) çökerse işlemler ana iş
 parçacığında devam eder ve bir kez bilgi iletisi çıkar.
+<!-- /geliştirici -->
 
 <!-- geliştirici -->
 
@@ -94,14 +98,22 @@ Her durumda WASM'ın SHA-256'sı `OCCT_WASM.sha256` ile denetlenir. Eşleşmeyen
 
 ## Gizlilik (KVKK) ve çıkış kapısı
 
+İndirme varsayılan kapalıdır. İki onay birlikte gerekir: OCCT penceresinde o indirme için verdiğiniz onay ve gizlilik kapısının izni.
+- Yalnız dosya isteği gönderilir; çizim, proje verisi, çerez ve sayfa adresi gönderilmez.
+- Kapı her istekte önizleme gösterir. Bir kaynak yanıt vermez ve sıradakine geçilirse yeniden sorulur; vazgeçerseniz başka kaynak denenmez.
+- Kapı çalışmıyorsa indirme yapılmaz.
+- İzinli kaynaklar: `registry.npmjs.org`, `cdn.jsdelivr.net`, `unpkg.com`. Bu adresler kurumunuzda kapalıysa "Dosyadan yükle…" kullanın.
+- Masaüstünde ilerleme çubuğu indirme bitince dolar.
+
+<!-- geliştirici -->
 - İndirme bir ağ çıkışıdır ve **varsayılan kapalıdır**. İki anahtar birlikte gerekir:
   - kullanıcının o indirme için `OCCT` diyaloğunda verdiği açık onay (yerel kapı yalnız bu indirme süresince ve yalnız
     `OCCT_ORIGINS` kökenlerine açılır, bitince kapanır),
   - çıkış kapısının (egress-gate) izni.
 - İstek yalnız `GET`'tir; gövde yoktur. Çerez ve sayfa adresi gönderilmez.
-- <!-- geliştirici -->**egress-gate sözleşmesi** (`src/ext-api.js` "Dalga 4: egress-gate"), `src/brep/egress-link.js`:<!-- /geliştirici -->
-  - <!-- geliştirici -->Açılışta `registerEgressTarget({id: 'occt-runtime', label, purpose, origins, kind: 'download', scope: 'global',
-    consent: 'required'})` çağrılır.<!-- /geliştirici --> Dönüş değeri kaydı silen **işlevdir** (`egress.unregister()`).
+- **egress-gate sözleşmesi** (`src/ext-api.js` "Dalga 4: egress-gate"), `src/brep/egress-link.js`:
+  - Açılışta `registerEgressTarget({id: 'occt-runtime', label, purpose, origins, kind: 'download', scope: 'global',
+    consent: 'required'})` çağrılır. Dönüş değeri kaydı silen **işlevdir** (`egress.unregister()`).
   - Kapı kuruluysa (`getEgressGate()`), indirme **yalnız** `egressSend({target: 'occt-runtime', url, method: 'GET', summary})`
     ile yapılır. Böylece kapının rıza kaydı, gönderim önizlemesi ve denetim kaydı uygulanır. Masaüstünde istek ana süreçten
     (`electron/ipc/egress.cjs`, `net.request`, 32 MB sınırı: 21,5 MB'a yeter) gider. Yanıt akışsızdır; ilerleme çubuğu
@@ -116,8 +128,9 @@ Her durumda WASM'ın SHA-256'sı `OCCT_WASM.sha256` ile denetlenir. Eşleşmeyen
   `electron/ipc/egress.cjs` `CSP_CONNECT`, `index.html`). Üç OCCT kökeni bu listededir: `https://registry.npmjs.org`,
   `https://cdn.jsdelivr.net`, `https://unpkg.com`. Listeden çıkarılırlarsa web sürümünde kapı her kaynağı `CSP` ile reddeder ve
   kullanıcı yalnız "Dosyadan yükle…" ile kurabilir (masaüstünde istek ana süreçten gittiği için CSP engellemez; ana süreç
-  izin listesi rızadan sonra bu kökenleri içerir). <!-- geliştirici -->`tests/brep-runtime.test.js` içindeki "egress-gate (birleşik)" testi bunu
-  denetler.<!-- /geliştirici -->
+  izin listesi rızadan sonra bu kökenleri içerir). `tests/brep-runtime.test.js` içindeki "egress-gate (birleşik)" testi bunu
+  denetler.
+<!-- /geliştirici -->
 
 <!-- geliştirici -->
 
@@ -271,6 +284,11 @@ await rt.ensure({ interactive: true });
 
 ## Doğrulanmamış
 
+- macOS ve Linux'ta çalıştırılmadı; Safari / iOS'ta gerekli tarayıcı özelliklerinin desteklendiği doğrulanmadı.
+- Gerçek ağdan indirme otomatik sınamalarda denenmez.
+- Masaüstünde indirme 120 saniyede tamamlanmazsa kesilir: yavaş bağlantıda 21,5 MB'lık yedek kaynak bu sürede inmeyebilir.
+
+<!-- geliştirici -->
 - macOS ve Linux'ta çalıştırma.
 - Gerçek ağdan indirme. Testlerde ağ sahtedir; kaynak adresleri ve özetler 2026-12-14'te `curl` ile ayrıca denetlendi.
 - Elle denendi (2026-12-14, Windows): `vite preview` (Chromium) ve paketlenmemiş Electron 45 (`app://`, ayrı `--user-data-dir`).
@@ -283,9 +301,10 @@ await rt.ensure({ interactive: true });
   - yeniden açılışta onaysız ve ağsız yükleme.
 - Bu ortamda service worker kaydı yapılamadı. SW'nin `wasm/occt/` önbelleği yalnız birim testiyle sınandı.
 - Safari/iOS'ta WASM istisnaları ve kuyruk çağrısı desteği.
-- <!-- geliştirici -->egress-gate ile birleşik çalışma: sözleşme `w4a/egress-gate` dalındaki `src/ext-api.js`'ten alındı ve testte birebir
+- egress-gate ile birleşik çalışma: sözleşme `w4a/egress-gate` dalındaki `src/ext-api.js`'ten alındı ve testte birebir
   kopyalandı; birleşik dalda uygulama içinde (gerçek rıza/önizleme diyalogları, Electron `net.request`, izin listesi
-  eşitlemesi) denenmedi.<!-- /geliştirici -->
+  eşitlemesi) denenmedi.
 - egress-gate ana süreç zaman aşımı 120 sn: yavaş bağlantıda 21,5 MB'lık yedek kaynak bu sürede inmeyebilir.
 - `electron/ipc` yükleyicisinin `register(ipcMain, ctx)` sözleşmesi.
 - Paketlenmiş uygulamada `app://` şemasının `app.asar.unpacked` altındaki yapıştırıcıyı sunması.
+<!-- /geliştirici -->

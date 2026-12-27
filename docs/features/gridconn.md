@@ -180,7 +180,7 @@ Bulgular yalnız proje GESBAGLANTI ile yapılandırılmışsa (`project.ext.grid
 üretilir; kimlikler kod + bara + kural kimliğinden kararlıdır (yok sayma listesi çalışır). Pano baraları (`P:<pano>`)
 bulgunun pano başvurusuna yazılır.
 
-## Kalıcılık
+## Nerede saklanır
 
 - Ayarlar pano projesiyle `.vcad` dosyasında saklanır. Çizim nesnesi üretmez, DXF'e yazılmaz.
 - Kaynaklar (FV / depolama: Sr, Ur, Ik sınırı, bara, giriş şalteri) AGMODELI verisidir.

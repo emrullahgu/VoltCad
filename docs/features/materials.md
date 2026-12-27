@@ -88,7 +88,9 @@ Difüz malzemede (metal 0, geçirgenlik 0) ρ = Y(baseColor). Gidiş-dönüş 1e
 
 Değerler EN 12464-1:2011 §4.2.2 ile aynıdır. 2021 baskısındaki madde numarası ve çalışma yüzeyi aralığı **doğrulanmalı**. Rolü olan katman kuralı (kural rolü, yoksa malzeme rolü) ve rolü olan proje malzemeleri denetlenir. Uyarı kodları `MAT.RHO.LOW` ve `MAT.RHO.HIGH`'dır. Yerleşik kütüphanede bilinçli tek istisna koyu halıdır (ρ 0,12), uyarı örneği olarak durur.
 
-## Saklama
+## Nerede saklanır
+
+Silinen nesnenin ataması kendiliğinden kalkmaz; "Seçimden kaldır" ile kaldırılır.
 
 Atamalar render sahnesiyle `.vcad` dosyasında saklanır. Boş durum yazılmaz.
 
@@ -107,9 +109,13 @@ Atamalar render sahnesiyle `.vcad` dosyasında saklanır. Boş durum yazılmaz.
 
 Okumada bozuk girdiler atlanır ve hata listesine yazılır (diyalog "Kayıtta düzeltilen sorun sayısı" gösterir). Sınırlar: 2048 proje malzemesi, 20 000 nesne ataması, 20 000 blok ataması, 1024 katman kuralı. Asıl sınır alanın JSON boyutudur: render sahnesi `materials` alanını en çok 200 000 karakter saklar (`src/render/scene.js` `LIMITS.extrasChars`; aşan alan kayıtta boşalırdı). Sığmayan değişiklik uygulanmaz ve uyarı verilir. 25 karakterlik UID ile gruplu biçimde yaklaşık 7 000 nesne ataması sığar; daha büyük çizimlerde katman / blok kuralı kullanın.
 
+<!-- geliştirici -->
 Silinen nesnelerin atamaları otomatik budanmaz: UID'ler model ve paftalar boyunca tek kapsamdadır ve model belgesinde görünmeyen (pafta, blok içi) nesnelerin ataması yanlışlıkla silinebilirdi. "Seçimden kaldır" ile elle kaldırılır.
+<!-- /geliştirici -->
 
+<!-- geliştirici -->
 Kütüphane anahtarları malzeme kimliği kurallarına uyar (1–64 karakter); `__proto__`, `constructor`, `prototype` kimlik olarak, `__proto__` nesne / blok anahtarı olarak reddedilir.
+<!-- /geliştirici -->
 
 ## Diğer birimler için arayüz
 

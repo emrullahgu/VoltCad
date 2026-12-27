@@ -25,7 +25,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 
 Elektrik → Şema ve cihaz menüsünde `CIHAZLAR`, `CAPRAZREF`, `CREFGIT`, `KONTAKATA` ve `UCNUM` bulunur; `CROSSREFUPDATE` menüde yoktur: komut satırından ya da **Cihazlar** sekmesindeki **Güncelle** düğmesinden çalışır. Komutla yapılan her güncelleme **tek geri alma adımıdır**; birden çok alanı (model + paftalar) etkileyen değişiklikler her alanın kendi geri alma yığınına bağlı adımlarla yazılır (`src/multicommit.js`, YAPI/DTNUM ile aynı düzen). Eksik uç adı ataması (seçiliyse) ondan önce ayrı bir adımdır. Ayar değişikliği güncelleme adımıyla birlikte geri alınır.
 
-## Veri modeli
+## Veriler
 ### İşlev (function)
 Şemadaki bir INSERT. Türü öncelik sırasıyla: nesneye kaydedilmiş tür → proje blok eşlemesi ( `{BLOK: tür | ''}`, `''` = işlev değil) → VoltCAD şema sembolünün `fn` alanı. Dinamik bloklarda etkin durumun bloğu esas alınır.
 
@@ -117,7 +117,7 @@ VoltCAD'in kendi çizimleridir; IEC 60617 veri tabanındaki genel gösterim **fi
 
 Semboller mevcut `SYMBOLS` listesinin sonuna eklenir; Semboller sekmesi, Paletler ve SEMBOL aracı onları kendiliğinden gösterir (`sema` grubu, oto. katman `E-KUMANDA`). Patlatılmış sembol araması (COUNT) için hepsinin doğru parçası vardır.
 
-## Kalıcılık
+## Nerede saklanır
 - `.vcad`: ayarlar, öznitelikler, işlev türleri ve kontak görüntüleri saklanır.
 - DXF 2004: öznitelikler ATTRIB olarak; `_fnKind` ve `_cref` VOLTCAD XDATA'sında (`fnKind`, `cref`). Görüntü sahibi bobinin **UID'siyle** eşleştiğinden kalıcı UID (`src/ext/vcad2.js`) korunmalıdır; UID'siz bir DXF açılırsa ilk güncellemede eski görüntüler silinip yeniden çizilir.
 - Ayarlar DXF'e yazılmaz.

@@ -245,9 +245,17 @@ NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. <!-- geliştirici -->Bu 
 | `DRW.GUCNUM` | warning | GUC dolu ama okunamıyor (ör. "3x100", "bilinmiyor"). `300`, `1,2 kW`, `100W`, `1.200` okunur (`electrical.js` `parsePowerW`); okunamayan güç hesaba katılmaz. |
 | `DRW.LAYER` | info | PANO öznitelikli sembol `E-…` katmanında değil. |
 
-## Kalıcılık
+## Nerede saklanır
 
-- <!-- geliştirici -->**.vcad:** `registerNativeHook('rules')` → `docExt.rules = {v: 1, ignored, disabledPacks, disabledRules, userPacks}`.<!-- /geliştirici -->**.vcad:** yok sayılan bulgular, kapatılan paket ve kurallar ile kullanıcı paketleri çizimle saklanır. Boşsa yazılmaz.
+Yok sayılan bulgular, kapatılan paket ve kurallar ile kullanıcı paketleri çizimle `.vcad` dosyasında saklanır.
+- Bir nesneye bağlı "yok say" DXF 2004'e de yazılır; DXFUID = 0 iken yazılmaz, çünkü nesne yeniden açılışta tanınamaz. Nesne
+  başına en çok 250 karakterlik bulgu kimliği taşınır; fazlası yalnız `.vcad`'de kalır.
+- Nesneye bağlı olmayan yok saymalar pano projesiyle de taşınır.
+- Paket ve kural seçimleri DXF'e yazılmaz.
+- Paletin şiddet süzgeci ve RULELIVE bu cihazda saklanır.
+
+<!-- geliştirici -->
+- **.vcad:** `registerNativeHook('rules')` → `docExt.rules = {v: 1, ignored, disabledPacks, disabledRules, userPacks}`.**.vcad:** yok sayılan bulgular, kapatılan paket ve kurallar ile kullanıcı paketleri çizimle saklanır. Boşsa yazılmaz.
 - **Pano projesi:** nesneye bağlı olmayan (UID'siz) yok saymalar pano projesinin eklenti verisine de yazılır (`project.ext.rules.ignored`). Böylece tarayıcıda saklanan proje ve proje dosyası bu yok saymaları taşır. Değerlendirmede iki depo birleştirilir.
 - **DXF:** nesneye bağlı yok saymalar, nesnenin VOLTCAD XDATA'sına `_ruleIgn` alanı olarak yazılır (`registerXdataField`).
   - Değer: `;` ile ayrılmış bulgu kimlikleri, en çok 250 karakter.
@@ -255,6 +263,7 @@ NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. <!-- geliştirici -->Bu 
   - `DXFUID 0` iken yok sayma bilgisi yazılmaz: UID yazılmadığı için yeniden açılışta nesne yeni UID alır ve kayıtlı kimlik hiçbir bulguyla eşleşemez.
   - Paket ve kural seçimleri ile kullanıcı paketleri DXF'e yazılmaz; yalnız .vcad'de saklanır. Pano projesi de zaten DXF'te taşınmaz.
 - Paletin şiddet süzgeci ve `RULELIVE` tarayıcıda (`localStorage`) saklanır.
+<!-- /geliştirici -->
 
 ## Uzantı (geliştirici)
 

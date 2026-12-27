@@ -17,7 +17,7 @@ Bulgular **"pvcomm" kural paketiyle** (`src/rules/pvcomm.js`) BULGULAR / MESAJLA
 
 `Elektrik → Güneş enerjisi (GES)` menüsü: "FV topraklama ve eşpotansiyel bağlama…", "FV devreye alma testleri (IEC 62446-1)…". **GESDC** penceresinde de "Topraklama (GESTOPRAK)" ve "Devreye alma testleri (GESTEST)" düğmeleri vardır (`src/ext/pvelec.js`). Önce **STRING** ile tasarım kurulmalıdır; dizi topraklaması, AC sistemi (TN / TT / IT) ve AG / OG bağlantı **GESDC**'den okunur.
 
-## Model ve kalıcılık
+## Veriler ve saklama
 - **Girdi:** STRING tasarımı, GESDC ayarı (salt okunur), proje topraklama yöntemi (TOPRAKYONTEM), YKS durumu (GESDC / BOYUTLANDIR / YILDIRIM).
 - **Kayıt:** ölçümler ve topraklama ayarı tasarım başına `.vcad` dosyasında saklanır. `earth`: topraklama ayarı (`normalizeEarth`), `comm`: ölçüm verisi (`normalizeComm`: `cond {G, Tamb, Tmod, n, irr}`, `tol`, `tolSpread`, `usysBasis`, `riso {verified, source, rows [{uMax, testV, min, strict?}]}`, `meta`, `rows {[string]: {voc, isc, pol, risoP, risoN, testV, G?, Tmod?, note}}`, `items {[test]: {result, note}}`). Kural paketi yalnız kaydı olan tasarımları denetler; pencere açılınca ilgili kayıt oluşur. Çizim nesnesi üretilmez (DXF'e bir şey yazılmaz).
 - **AC sistemi:** GESDC'de "projeden" seçiliyse (varsayılan) kök panoların topraklama sistemi kullanılır; TT'de boş RA alanı yerine kök panonun RA değeri alınır. GESDC'de elle seçilen sistem projedekinden farklıysa TT denetimi "kontrol edilemedi" olur (`FV.TOPRAK.TT`).

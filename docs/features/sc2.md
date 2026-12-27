@@ -25,7 +25,7 @@ Kaynaklar (şebeke, OG+trafo, trafo, jeneratör, KGK, FV, depolama), kuplajlar v
 `ISLETMEMODU` ile girilir. Kısa devreye özgü ek veriler (trafo bağlantı grubu, Z0/Z1 oranı, jeneratör x(0), evirici
 faz-toprak sınırı) KISADEVRE → "Ayarlar ve kaynaklar" görünümünde girilir.
 
-## Kalıcılık
+## Nerede saklanır
 
 - Ayarlar ve girdiler `.vcad` dosyasında saklanır (`registerNativeHook`). Varsayılan ayarlar dosyaya yazılmaz.
 - Ayar değişikliği tek geri alma adımıdır (UNDO).
@@ -35,6 +35,8 @@ faz-toprak sınırı) KISADEVRE → "Ayarlar ve kaynaklar" görünümünde giril
 - DXF'e yazılan bir şey yoktur (hesap sonucu türetilir).
 
 ## Model
+
+Topraklı yıldız noktasına bağlanmayan baralarda faz-toprak kısa devresi (Ik1) hesaplanmaz.
 
 <!-- geliştirici -->Hesap `src/net/shortcircuit.js` (`solveMode`, `scAnalyze`, `scCsv`) içindedir; temel bağıntılar `src/sc60909.js`
 dosyasının sonuna eklenen "2c-6" bölümündedir; karmaşık matris ve birleşim-bul yardımcıları `src/net/sczbus.js`.<!-- /geliştirici -->
@@ -48,6 +50,7 @@ Her işletme modu ve her enerjili ada için:
    (5.3.1): iç gerilimler sıfır, arıza yerinde c·Un/√3.
 3. Asenkron motorlar (en büyük akımda) devre kablosuyla seri şönttür. Evirici kaynaklar (KGK, FV, depolama) akım sınırlı
    enjeksiyondur.
+<!-- geliştirici -->
 4. Düğüm admitans matrisi (Y-bus) seyrek kurulur; tam tersi alınmaz, karmaşık LDLᵀ ile (en küçük derece sıralaması,
    pivotsuz) çarpanlarına ayrılır ve yalnız gereken Z-bus elemanları okunur (`zSolve`, `src/net/sczbus.js`): köşegen
    Zii yok-ağacı yolu boyunca, kaynak / motor düğümlerinin sütunları ileri-geri yerine koymayla. Radyal ağda dolgu
@@ -55,6 +58,7 @@ Her işletme modu ve her enerjili ada için:
    ayrıştırma güvenlidir: dal / şönt admitansları dördüncü çeyrekte olduğundan e^(jπ/4)·Y'nin gerçel kısmı simetrik
    pozitif tanımlıdır. Zii arıza yerindeki Thevenin empedansı, Zij transfer empedansıdır. Sıfır bileşen ağı ayrı kurulur; topraklı yıldız noktasına bağlanmayan
    düğümlerde Ik1 hesaplanmaz.
+<!-- /geliştirici -->
 5. Devre uçları yapraktır: Zuç = Zbara + Zkablo; motorlu yaprakta motor ayrıca paralel (bu motor çıkarılmış bara
    empedansı üzerinden).
 

@@ -117,7 +117,7 @@ Sgerek = Sd · (1 + yedek) / βmax.
 | Yük akışı (YUKAKISI) | Bara girişi eşzamanlılığı `ks` yerine etkin `k = Pt/Pk` (k = 0 da geçerlidir, ör. yalnız yedek devreler) |
 | Sonraki birimler | `getDemandSummary()` (ext-api) |
 
-## Kalıcılık
+## Nerede saklanır
 
 - `project.ext.demand = {profile, useKs, buildingFactor, reserve, maxLoading, n, redundant, report, userProfiles[]}` —
   `.vcad` dosyasının `panels` alanında ve tarayıcı proje kaydında saklanır.

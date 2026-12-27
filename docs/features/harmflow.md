@@ -56,7 +56,7 @@ menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "Ağ harmonik ak�
 - **Sonuç**: bulgular, bara tablosu, dal tablosu, PCC tablosu, kondansatör görevi, otomatik rezonans (kondansatörlü baralar),
   emisyon tablosu; "Frekans taraması (tüm baralar)" düğmesi arka planda tarar, |Zkk(h)| grafiği ve paralel rezonans listesi verir.
 
-### Kalıcılık
+### Nerede saklanır
 
 Ayarlar projededir (`.vcad`). Sekme açılana kadar veri
 oluşturulmaz; kural paketi ve `getHarmonics` profilleri yalnız bu veri varsa hesaplanır. Çizim nesnesi üretilmez (DXF'e bir şey
@@ -79,8 +79,10 @@ Dengeli tek faz eşdeğeri (pozitif bileşen; 3k mertebeleri seçenekle sıfır 
 | Doğrusal yük (isteğe bağlı) | R = U²/P ∥ j·h·X, X = U²/Q |
 | Motor (isteğe bağlı) | X″/10 + j·h·X″, X″ = x″·U²/S |
 
+<!-- geliştirici -->
 Sıfır empedanslı dallar (kuplaj, kablosuz giriş) ve ideal kaynaklar 1e-7 Ω sayısal tabanla temsil edilir (birleştirilmez):
 dal akımları da hesaplanır. Dönüş yolu (şönt eleman) olmayan adalar hesap dışı bırakılır ve bilgi bulgusu verilir.
+<!-- /geliştirici -->
 
 Çözüm her h için `Y(h)·V(h) = I(h)`: Y-bus `SparseBuilder` ile kurulur, `luFactor` / `luSolve` (seyrek karmaşık LU, AMD
 sıralama) ile çözülür. Toplama yasası:

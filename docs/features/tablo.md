@@ -32,7 +32,7 @@ Tutamaçlar: sütun çizgisi komşu sütunla paylaşarak, son çizgi bütün sü
 
 `TABLESTYLE` penceresinde yazı yüksekliği ya da hücre boşluğu değiştirilirse o stildeki tablolar yeni ölçüyü aynen alır (yerleştirirken seçilen farklı yazı yüksekliği kalkar); hücreye verilen yükseklik korunur.
 
-## Saklama
+## Nerede saklanır
 
 Tablo, düzenlenebilir modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutulur. Blok adı içerikten türer, içerik değişince yenisi kurulur ve kullanılmayan silinir. `.vcad` modeli ve stilleri aynen saklar.
 

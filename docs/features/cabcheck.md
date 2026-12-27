@@ -62,7 +62,7 @@ Kaynak plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "cabcheck"; `doc
   Cihaz çevre sıcaklığı `T = Ta + Δt(h)`; sınır pano sınırı `Tlim` (PANOISI, varsayılan 55 °C — üretici verisiyle değiştirin). Aşan cihaz `PANO.ISI.CIHAZ`. h = H'de sonuç PANOISI'nın 1,0 seviyesi sonucuyla aynıdır. Hesapla doğrulamanın dayanağı IEC 61439-1:2011 md. 10.10.4.2 / 10.10.4.3.
 - **Isı yoğunluğu haritası** (`heatDensity`): ray / plaka sırası başına Σ P ÷ (ray boyu × sıra yüksekliği) [W/dm²]. Cihazlara bağlanamayan kayıplar (pano içi iletken, bara, elle ek kayıp) "dağıtılmamış" diye ayrıca verilir.
 
-## Kalıcılık
+## Nerede saklanır
 - Kapı cihazları ve denetim ayarları (`plateOffset`, `doorGap`, `doorDevGap`, `fillMax`, `fillWarn`) pano yerleşimiyle birlikte `.vcad` dosyasında saklanır. Eski projeler etkilenmez (`door` yoksa boş dizi eklenir).
 - DXF'e ayrıca bir şey yazılmaz (ön görünüş bloğu PANOGORUNUS ile önceki gibi).
 

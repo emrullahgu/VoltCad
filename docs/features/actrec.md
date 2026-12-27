@@ -21,14 +21,18 @@ registerSysvar('AD', {type: 'int'|'real'|'string'|'point', init, desc,
 - **type / min / max / values** verilirse genel doğrulama yapılır (ondalık virgül kabul edilir: `1,25`); kaydın kendi `normalize`'ı varsa o kullanılır. Tür bildirilmemiş eski kayıtlar değeri olduğu gibi alır (geriye uyum).
 - **scope**: `session` (oturum), `drawing` (çizimle saklanır: `.vcad` `docExt.actrec.sysvars`, uygun olanlar DXF başlığında), `registry` (kullanıcı tercihi; tarayıcı deposu `voltcad.sysvars`, tanımda geri yüklenir).
 - **get / set**: değeri uygulama nesnesinde duran değişkenler (geçerli katman, ORTHO …). Bağlam `ctx = {doc, editor, app, lastPoint}` — uygulamada LISP ana bilgisayarı (lispHost) bağlanır; testlerde ve LISP'te çağıranın bağlamı kullanılır (iki çizim aynı anda açıksa `USERI1` her çizimin kendi değeridir).
+<!-- geliştirici -->
 - **Olaylar** (`SYSVARS.on`): `{type: 'change', name, old, value, source}` yalnız değer gerçekten değişince; `source` = `api | lisp | setvar | monitor | reset | load | poll`. Dışarıdan değişen erişimcili değişkenler (ör. F8 ile ORTHOMODE) izleme listesindeyse 1,5 sn'de bir yoklanır (`poll`). Bağlı belge değiştiyse (çizim açma, sekme değiştirme) çizim kapsamlı değerler sessizce yeniden temellenir — başka belgeye geçmek değişiklik sayılmaz, SYSVARMONITOR bildirimi üretmez.
+<!-- /geliştirici -->
 
 ### Yerleşik değişkenler
 `CLAYER, CECOLOR, TEXTSIZE, OSMODE, ORTHOMODE, INSUNITS, LTSCALE, PSLTSCALE, LASTPOINT`, salt okunur `DWGNAME, DWGPREFIX, ACADVER, PRODUCT, CDATE, EXTMIN, EXTMAX, VIEWCTR`, kullanıcı değişkenleri `USERI1–5` (tam sayı, −32767…32767), `USERR1–5` (gerçek), `USERS1–5` (dizi, en çok 460 karakter; oturum kapsamlı — çizimle saklanmaz). Davranış eski LISP tablosuyla aynıdır (OSMODE 16384 biti = kapalı, `(setvar "OSMODE" 0)` → 0 okunur, LTSCALE > 0 …). Bu birimin değişkenleri: `ACTRECORDERSTATE` (salt okunur: 0 boşta, 1 kayıt, 2 oynatma), `VCACTPOINT` (0 mutlak / 1 göreli nokta kaydı), `VCSYSMON` (1: izleyici bildirimi açık).
 
-### Kalıcılık
+### Nerede saklanır
 - `.vcad`: `docExt.actrec = {sysvars: {USERI1: 7, …}, macros: [...]}` — çizim kapsamlı, sıfırdan farklı kullanıcı değişkenleri ve eklenti kayıtları; yerleşik CLAYER vb. zaten belgenin kendi alanlarında saklanır. Hiçbir değer yoksa alan yazılmaz.
-- DXF: <!-- geliştirici -->`$USERI1…5` (grup 70) ve `$USERR1…5` (grup 40) yazım şablonundaki başlık değişkenlerine yazılır (`registerDxfHeaderHook`). Okumada LibreDWG `$USERR` değerlerini veriyor, `$USERI` değerlerini vermiyor; bu yüzden ayrıştırma işçisi (`parser.worker.js`) DXF metninin HEADER bölümünden `$USERIn` değerlerini ayrıca okur (`dxfUserInts`).<!-- /geliştirici --> DWG'de yalnız LibreDWG'nin verdiği alanlar okunur.
+<!-- geliştirici -->
+- DXF: `$USERI1…5` (grup 70) ve `$USERR1…5` (grup 40) yazım şablonundaki başlık değişkenlerine yazılır (`registerDxfHeaderHook`). Okumada LibreDWG `$USERR` değerlerini veriyor, `$USERI` değerlerini vermiyor; bu yüzden ayrıştırma işçisi (`parser.worker.js`) DXF metninin HEADER bölümünden `$USERIn` değerlerini ayrıca okur (`dxfUserInts`). DWG'de yalnız LibreDWG'nin verdiği alanlar okunur.
+<!-- /geliştirici -->
 
 ### İşlem günlüğü
 Her değişiklik (kaynak `load` ve `poll` hariç; yoklamayla fark edilen değişiklik SETVAR çalıştırılmadığı için "SETVAR" girdisi olarak yazılmaz) işlem günlüğüne (`src/ext/journal.js`) `kind: 'setvar'` girdisi olarak yazılır: <!-- geliştirici -->`ops: [{op: 'setvar', name, value}]` — İşlem API'siyle yeniden oynatılabilir. Aynı değişiklik bir commit'in setvar işlemi olarak zaten günlükteyse (İşlem API'si, geri alma) yinelenmez.<!-- /geliştirici -->

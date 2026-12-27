@@ -29,7 +29,7 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §2 S6 ve S17, §5.2 satır 2c-9.
 **Hesap** menüsünde "Kayıp raporu, trafo/jeneratör seçimi, TOC…" öğesi ve Hesap sekmesinde "Kayıplar, trafo/jeneratör seçimi, TOC" hesap türü vardır.
 "Elektrik hesap raporuna ekle" işaretlenirse rapora (3A. Ek hesaplar) bölüm eklenir.
 
-## Saklama
+## Nerede saklanır
 
 Durum proje eklenti verisinde (`project.ext.losses`) tutulur; `.vcad` ve tarayıcı proje kaydıyla saklanır. DXF'e yazılmaz
 (çizim nesnesi üretmez). Trafo anma verisi (Sr, uk, Pk) mevcut kaynak tanımından (`project.source`) okunur; P0 kaynak

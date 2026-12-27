@@ -22,7 +22,7 @@ Dalga 2d, birim L11. Aydınlatma hesabının enerji tarafını ve elektrik tasar
 
 Menü: Elektrik → Aydınlatma → "Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…" (şeritte Aydınlatma → Enerji ve rapor).
 
-## Veri modeli ve kalıcılık
+## Veriler ve saklama
 
 Proje verisi `.vcad` dosyasında saklanır:
 
@@ -38,8 +38,12 @@ Proje verisi `.vcad` dosyasında saklanır:
   results: [LPD sonucu], tol: 0.05 }
 ```
 
+<!-- geliştirici -->
 - **Bölge:** `{id, name, A [m²], Pn [W], profile (bina tipi), tD?, tN? [h/a], control (FOC seçeneği), FA?, FO?, daylight (FD,C seçeneği), FDS?, AD? [m²], FD?, fc ('yok'|'yaklasik'|'dogrusal'|'elle'), MF?, FC?, parasitic ('yok'|'guc'|'varsayilan'), Ppc?, Pem? [W], te? [h], study?, groups?: [{id, name, P, n}], schedule?: [{scene, h}]}`.
+<!-- /geliştirici -->
+<!-- geliştirici -->
 - **Sürücü:** `{id, name, Ipeak [A], tw [µs], P [W], Iin? [A], standby? [W], maxPerMcb?: {"B16": n, "C10": n}}`. Üretici "MCB başına en çok sürücü" tablosu varsa tahmin yerine o kullanılır.
+<!-- /geliştirici -->
 - **Armatürdeki sürücü:** `SURUCU` özniteliği (`"ID"` ya da `"ID*2"`; `"ID×2"` ve iki yanı boşluklu `"ID x 2"` da kabul edilir). Boşluksuz `x` çarpan sayılmaz, bu yüzden `"LCA-1X36"` gibi kimlikler bölünmez. Kimlikler yerel ayardan bağımsız büyük harfe çevrilir ve `İ` düz `I` sayılır (JSON'daki `drv-i1` ile öznitelikteki `DRV-I1` eşleşir). Tipe atanmış sürücüden önce gelir. Öznitelik olduğu için DWG/DXF ile taşınır.
 - **Armatür gücü** `GUC` özniteliğine yazılır (DWG/DXF ile taşınır). Dizi eklemesinde GUC = toplam / (satır × sütun) olarak yazılır. <!-- geliştirici -->Bu, `electrical.js` `collectCircuits` çarpanıyla tutarlıdır.<!-- /geliştirici -->
 

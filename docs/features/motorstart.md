@@ -41,7 +41,7 @@ sonuçları (CSV)…" `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve �
 - **Sonuç**: her durum için kalkan motor(lar), motor ucundaki çökme ve gerilim, yaklaşık formül, en kötü bara, diğer
   yüklerdeki en büyük çökme, kaynak yükü ve sonuç; en kötü durumun bara tablosu; bulgular.
 
-## Veri modeli
+## Veriler
 
 ### Motor devresi satırı (pano cetveli)
 

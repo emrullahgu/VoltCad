@@ -52,9 +52,11 @@ extData('outdoor') = {
 Proje verisi `.vcad` ile saklanır. Çizime yazılan nesneler sıradan TEXT / LINE / CIRCLE olduğundan DXF'e olduğu gibi gider.
 
 Kural tablosu (`src/rules/en12464-2.json`):
+<!-- geliştirici -->
 - `izgara`: `katsayi`, `taban`, `p_ust_sinir_m`, `en_boy_orani_ust`, `kenar_bandi_m` (dış alanda 0).
 - `gr`: `us` (0,9), `us_dogrulandi` (false), `goz_yuksekligi_m` (1,5), `bakis_asagi_derece` (2), `theta_min_derece` (1,5), `theta_max_derece` (60), `aci_adimi_derece` (45), `lve_katsayi` (0,035).
 - `profiller[]`: `{ref, ad, Em, Uo, GRL, Ra, ornek}`.
+<!-- /geliştirici -->
 - `isik_kirliligi`: `{dogrulandi, bolgeler: [{kod, ad, Ev_once, Ev_sonra, I_once, I_sonra, ULR}]}`. `null` olan sınır denetlenmez; değer yalnız raporlanır.
 
 ## Bağıntılar
