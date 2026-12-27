@@ -663,7 +663,6 @@ export function balancePhases(pn, base = {}) {
   return pn;
 }
 
-/** Korumanın seçildiği akım: tali pano çıkışında en yüklü faz (rapor ve pano penceresiyle aynı) */
 /** Korumanın seçildiği akım: tali panoda en yüklü faz (cetvel, CSV, rapor ortak) */
 export const rowIb = (c) => (c.I == null ? null : Math.max(c.I, c.Imax || 0));
 /** Besleme %e / Σ%e yalnız hesaplanabildiyse; eksik boyda 0 yazılmaz ('—') */

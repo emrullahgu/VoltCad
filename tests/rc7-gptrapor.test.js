@@ -33,6 +33,13 @@ test('1: pano cetveli tali pano çıkışında korumanın seçildiği akımı ve
   assert.match(reportCsv(buildReport(form, { project: { list } })).split(/\r?\n/).find((l) => l.includes('TP-2 besleme')), /;6,8;C6;.*Uygun değil/);
 });
 
+test('1: pano hesabı kurulamadığında (aynı ad) cetvel iki panonun da devrelerini yazar, sonuç "Uygun" olmaz', () => {
+  const list = [{ ...newPanel(), name: 'X', circuits: [priz({ no: '1' })] }, { ...newPanel(), name: 'X', circuits: [priz({ no: '7' })] }];
+  assert.throws(() => computeProject(list));
+  const r = SOURCES.panels.rows({ project: { list } });
+  assert.deepEqual(r.map((x) => x.no), ['1', '7']); assert.ok(r.every((x) => x.result === 'Kontrol edilemedi'), r.map((x) => x.result).join());
+});
+
 test('2: Df bilinmeyen topraklama ağında rapor yeşil "UYGUN" yazmaz; aşım ve kanıtlanan ölçüt değişmez', async () => {
   const st = { ...DEFAULTS, igMode: 'fault', If: 2000, Df: '', XR: '', report: true }, { P } = host([{ ...newPanel(), name: 'ADP' }], { earthgrid: st });
   const satir = async () => { const L = []; class Doc extends PdfDoc { para(s, pt, o) { L.push({ s: String(s), ...o }); return super.para(s, pt, o); } } await electricalReport(P.list, {}, null, { Doc }); return L.filter((x) => /^E[ms] = /.test(x.s)); };
@@ -52,6 +59,14 @@ test('3: yük akışı raporundaki dal tablosu penceredeki dalların tümüdür,
   const T = D.tables.find((x) => x.h[0] === 'Dal'), brs = [...L.S.branches.values()].filter((b) => !b.deenergized);
   assert.equal(T.r.length, brs.length); assert.ok(brs.some((b) => b.In < 1 && b.loss.P > 10), 'nötr akımı olmayan motor');
   assert.ok(Math.abs(T.r.reduce((s, r) => s + num(r[4]), 0) - L.totals.Ploss * 1000) <= brs.length / 2);
+  setHost(null);
+});
+
+test('3: küçük dal kayıpları da penceredeki gibi yazılır, sıfıra yuvarlanıp toplamdan kopmaz', () => {
+  host([{ ...newPanel(), name: 'ADP', circuits: Array.from({ length: 40 }, (_, i) => priz({ no: String(i + 1), P: 0.15, phase: ['L1', 'L2', 'L3'][i % 3] })) }]);
+  const { L, M } = computeLoadFlow(), D = rec(); lfReport(D, L, M);
+  const w = D.tables.find((x) => x.h[0] === 'Dal').r.reduce((s, r) => s + num(r[4]), 0), T = L.totals.Ploss * 1000;
+  assert.ok(T > 5 && Math.abs(w - T) <= 41 * 0.05, `${w} / ${T}`);
   setHost(null);
 });
 

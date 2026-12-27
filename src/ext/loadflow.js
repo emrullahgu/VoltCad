@@ -326,7 +326,7 @@ export function lfReport(D, L, M, { top = 25 } = {}) {
   }
   const nb = [...S.branches.values()].filter((b) => !b.deenergized); // penceredeki dalların tümü: kayıp toplamı tablodan izlenebilir
   if (nb.length) D.table([{ t: tOut('Dal'), w: 34 }, { t: 'I1/I2/I3 A', w: 24, align: 'right' }, { t: 'IN A', w: 10, align: 'right' }, { t: 'P kW', w: 10, align: 'right' }, { t: tOut('Kayıp W'), w: 11, align: 'right' }, { t: 'ΔU %', w: 11, align: 'right' }],
-    nb.map((b) => [b.name, b.mag.slice(0, 3).map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2), f(b.loss.P, 0), f(Math.max(...b.dU), 2)]), { pt: 7.2 });
+    nb.map((b) => [b.name, b.mag.slice(0, 3).map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2), f(b.loss.P, 1), f(Math.max(...b.dU), 2)]), { pt: 7.2 });
   if (L.comp.length) {
     D.table([{ t: tOut('Kompanzasyon'), w: 24 }, { t: tOut('cos φ önce'), w: 13, align: 'right' }, { t: tOut('Qdevrede kVAr'), w: 15, align: 'right' }, { t: tOut('cos φ sonra'), w: 13, align: 'right' }, { t: tOut('Imax önce→sonra A'), w: 20, align: 'right' }, { t: 'h_r', w: 10, align: 'right' }],
       L.comp.map((c) => [c.name, f(c.cos1, 3), f(c.Qsw, 1), f(c.cos2got, 3), `${f(c.before?.I ? Math.max(...c.before.I) : null, 0)} → ${f(c.after?.I ? Math.max(...c.after.I) : null, 0)}`, f(c.rez?.hr, 2)]), { pt: 7.5 });

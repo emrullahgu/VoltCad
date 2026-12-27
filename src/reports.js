@@ -389,11 +389,11 @@ function panelRows(ctx) {
   const list = ctx.project?.list || [];
   if (!list.length) return [];
   let res;
-  try { res = computeProject(list, ctx.project?.source || null); } catch { res = new Map(list.map((pn) => { try { return [pn.name, computePanel(pn)]; } catch { return [pn.name, null]; } })); }
+  try { res = computeProject(list, ctx.project?.source || null); } catch { res = new Map(list.map((pn) => { try { return [pn, computePanel(pn)]; } catch { return [pn, null]; } })); } // pano nesnesiyle: aynı adlı panolar birbirini ezmez
   const drift = ctx.doc?.items ? scheduleDrift(ctx.doc, list, { unitM: unitToMeter(ctx.doc.units ?? 4) }) : [];
   const out = [];
   for (const pn of list) {
-    const r = res.get(pn.name);
+    const r = res.get(pn) || res.get(pn.name);
     if (!r) continue;
     const stale = driftFor(drift, list, pn).length > 0; // cetvel çizimle uyumsuz: sağlanan koşul "uygun" yazılmaz
     for (const c of r.rows || []) {
