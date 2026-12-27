@@ -49,7 +49,7 @@ Alt istemlerde Enter `<varsayılan>` değeri korur.
 - QCAD `src/core/math/RPolyline.cpp` `RPolyline::simplify` (RibbonSoft, GPL-3.0-or-later): polyline içinde sıfır boylu parçaları atma ve eş doğrultulu ya da eş daireli parçaları birleştirme.
 
 ### 1. Özellik anahtarı
-İki nesne yalnız VoltCAD verisi (oda, açıklık, engel, hesap yüzeyi, devre, alan kimliği…) ve karşılaştırmaya giren özellikleri aynıysa ele alınır; bu veri yok sayılamaz. Oda parçalarının yalnız birebir yinelemesi silinir, başkasıyla birleştirilmez. Duvar başına ρ verilmiş oda sınırının köşeleri sadeleştirilmez. Bu özellikler:
+İki nesne yalnız VoltCAD verisi (oda, açıklık, engel, hesap yüzeyi, devre, alan kimliği…) ve karşılaştırmaya giren özellikleri aynıysa ele alınır; bu veri yok sayılamaz. Oda parçalarının yalnız birebir yinelemesi silinir, başkasıyla birleştirilmez. Duvar başına ρ verilmiş oda sınırının ve yaylı oda parçalarının köşeleri sadeleştirilmez. Üst üste kopyalanan oda silinince eş hesap yüzeyleri de silinir, kalanlar kalan odaya bağlanır. Bu özellikler:
 
 - katman
 - renk (ACI ya da gerçek renk)

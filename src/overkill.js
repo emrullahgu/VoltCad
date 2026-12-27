@@ -346,6 +346,7 @@ export function simplifyPolylineVertices(vertices, closed, tol = 1e-6, { ignoreW
 export function simplifyPolyline(e, tol = 1e-6, opts = {}) {
   const raw = e.vertices || [];
   if (raw.some((q) => q.flag & 16) || e.type === 'POLYLINE3D' || e._room?.wr) return null; // eğri uydurulmuş / 3B polyline, duvar başına ρ'lu oda (köşe = duvar): dokunulmaz
+  if (isRoomPart(e) && raw.some((q) => q.bulge)) return null; // yaylı oda / yüzey: yay köşeleri kiriş sıklığını (hesap alanını) belirler, daire 2 köşeye inince oda sayılmazdı
   const closed = (e.flag & 1) === 1;
   const r = simplifyPolylineVertices(raw, closed, tol, opts);
   if (!r.removed) return null;
@@ -436,7 +437,7 @@ export function overkillEntities(list, opts = {}) {
       const ext = e.extrusionDirection;
       const flat = !ext || (Math.abs(ext.x || 0) < 1e-12 && Math.abs(ext.y || 0) < 1e-12 && ext.z > 0);
       if (!flat) { others.push(it); continue; }
-      const pk = propKey(e, ig) + dataKey(e);
+      const pk = propKey(e, ig) + dataKey(e._calcsurf?.rm ? { ...e, _calcsurf: { ...e._calcsurf, rm: undefined } } : e); // oda bağı: 5. adımda
       if (t === 'LINE') {
         const z0 = e.startPoint.z || 0, z1 = e.endPoint.z || 0;
         if (Math.abs(z0 - z1) > tol) { others.push(it); continue; }
@@ -481,15 +482,26 @@ export function overkillEntities(list, opts = {}) {
     return { x0, y0, x1, y1 };
   });
   const pl = polys.filter((P) => !del.has(P.it.key));
+  const twin = new Map(), wait = []; // silinen yinelenen oda → kalan oda; odaları farklı eş yüzeyler
+  const keeper = (u) => { while (twin.has(u)) u = twin.get(u); return u; };
   // çift adayı: kutu köşeleri tol içinde eşit olmalı → tarama sol-alt köşe noktasında (iç içe büyük kutular O(n²) olmasın)
   sweepPairs(pb.map((b) => ({ x0: b.x0, x1: b.x0, y0: b.y0, y1: b.y0 })), tol, (i, j) => {
     const A = pl[i], B = pl[j];
     if (del.has(A.it.key) || del.has(B.it.key) || A.pk !== B.pk) return;
     if (Math.abs(pb[i].x0 - pb[j].x0) > tol || Math.abs(pb[i].y0 - pb[j].y0) > tol || Math.abs(pb[i].x1 - pb[j].x1) > tol || Math.abs(pb[i].y1 - pb[j].y1) > tol) return;
     if (!polyEq(A.e, B.e, tol, o.ignoreWidths)) return;
-    const later = A.it.order > B.it.order ? A : B;
+    const [first, later] = A.it.order > B.it.order ? [B, A] : [A, B];
+    if (A.e._calcsurf?.rm !== B.e._calcsurf?.rm) { wait.push([first, later]); return; }
+    if (later.e._room && later.e.uid && first.e.uid && later.e.uid !== first.e.uid) twin.set(later.e.uid, first.e.uid);
     kill(later.it.key, 'duplicate', later.e);
   });
+  // yüzey ancak odası da yineleme olarak silindiyse yinelemedir; kalan yüzey kalan odaya bağlanır
+  for (const [A, B] of wait) if (!del.has(A.it.key) && !del.has(B.it.key) && keeper(A.e._calcsurf.rm) === keeper(B.e._calcsurf.rm)) kill(B.it.key, 'duplicate', B.e);
+  if (twin.size) for (const P of pl) {
+    const rm = P.e._calcsurf?.rm;
+    if (!twin.has(rm) || del.has(P.it.key)) continue;
+    const e = clone(cur(P.it)); e._calcsurf.rm = keeper(rm); mod.set(P.it.key, e);
+  }
 
   // 6) diğer türler: toleranslı birebir çift
   const ob = others.filter((it) => !del.has(it.key)).map((it) => {

@@ -548,11 +548,11 @@ function renderPalette(el) {
   try { list = collectRooms(H.doc, toMeter()); } catch (err) { console.warn('Oda paleti', err); }
   const btn = (label, fn) => h('button', { class: 'btn', type: 'button', onclick: fn }, label);
   const selectRoom = (id) => { if (!ed) return; pick(ed, [id]); H.app?.refresh?.(); ed.r?.render?.(); };
-  const rows = list.map(({ id, room, warnings }) => {
+  const rows = list.map(({ id, room, warnings, area }) => {
     if (!room) return h('div', { class: 'bad' }, `⚠ ${warnings[0] || t('oda geçersiz')}`);
     const st = roomStats(room);
     return h('div', { class: 'card', style: 'margin:4px 0;padding:4px;border-bottom:1px solid #8884' },
-      h('div', {}, h('b', {}, room.name), ` — A ${fmt(st.A, 2)} m², P ${fmt(st.P, 2)} m, H ${fmt(room.H, 2)} m, wp ${fmt(room.wp, 2)} m`),
+      h('div', {}, h('b', {}, room.name), ` — A ${fmt(area, 2)} m², P ${fmt(st.P, 2)} m, H ${fmt(room.H, 2)} m, wp ${fmt(room.wp, 2)} m`),
       h('div', { class: 'muted' }, t('k {v} · ρ {ceil}/{wall}/{floor} (ρ̄ duvar {rhoWallEff}) · {n} açıklık (pencere {windowArea} m², oran %{glazingRatio}) · {n2} engel', { v: st.k != null ? fmt(st.k, 2) : '—', ceil: fmt(room.rho.ceil, 2), wall: fmt(room.rho.wall, 2), floor: fmt(room.rho.floor, 2), rhoWallEff: fmt(st.rhoWallEff, 2), n: room.openings.length, windowArea: fmt(st.windowArea, 2), glazingRatio: fmt(st.glazingRatio * 100, 1), n2: room.obstacles.length })),
       h('div', { class: 'muted' }, t('Duvarlar (çizim sırası): {list}', { list: walls(room).sort((a, b) => a.no - b.no).map((w) => `${w.no}: ${fmt(w.L, 2)} m, ρ ${fmt(w.rho, 2)}`).join(' · ') })),
       ...warnings.slice(0, 3).map((w) => h('div', { class: 'bad' }, `⚠ ${w}`)),
@@ -614,7 +614,7 @@ registerReportSection((D, ctx) => {
   D.heading(tOut('Oda modelleri (aydınlatma)'), 2);
   D.table([{ t: tOut('Oda'), w: 20 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'H m', w: 7, align: 'right' }, { t: 'wp m', w: 7, align: 'right' }, { t: 'k', w: 7, align: 'right' },
     { t: tOut('ρ tavan/duvar/döşeme'), w: 18 }, { t: tOut('Açıklık'), w: 9, align: 'right' }, { t: tOut('Pencere m²'), w: 11, align: 'right' }, { t: tOut('Engel'), w: 8, align: 'right' }],
-  list.map(({ room }) => { const s = roomStats(room); return [room.name, f(s.A, 2), f(room.H, 2), f(room.wp, 2), f(s.k, 2), `${f(room.rho.ceil, 2)} / ${f(room.rho.wall, 2)} / ${f(room.rho.floor, 2)}`, f(room.openings.length, 0), f(s.windowArea, 2), f(room.obstacles.length, 0)]; }), { pt: 7.5 });
+  list.map(({ room, area }) => { const s = roomStats(room); return [room.name, f(area, 2), f(room.H, 2), f(room.wp, 2), f(s.k, 2), `${f(room.rho.ceil, 2)} / ${f(room.rho.wall, 2)} / ${f(room.rho.floor, 2)}`, f(room.openings.length, 0), f(s.windowArea, 2), f(room.obstacles.length, 0)]; }), { pt: 7.5 });
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });
 });
 

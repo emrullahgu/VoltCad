@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
 import { CadDocument } from '../src/document.js';
-import { getHost, getRooms } from '../src/ext-api.js';
+import { getHost, getRooms, registry } from '../src/ext-api.js';
 import { countByLayer, removeLayers } from '../src/laytools.js';
+import { usedLayerNames } from '../src/layertable.js';
 import * as LS from '../src/layerstates.js';
 import { overkillEntities } from '../src/overkill.js';
 import { savePrevious } from '../src/selectobj.js';
@@ -253,4 +254,50 @@ test('ODA iç nokta: daire sınırı yaylarıyla saklanır, alan π·r²; hesap 
   assert.match(S.R.msg, /78[.,]54 m²/);
   assert.equal(S.rooms()[0].ring.length / 2, e.vertices.length); // köşe = duvar: numaralar ve hesap sıklığı değişmez
   assert.ok(e.vertices.length >= 96);
+  // palet ve rapor da ODA iletisi ve alan etiketiyle aynı alanı yazar
+  const el = node('div'), rows = []; registry.tabs.find((q) => q.key === 'oda').render(el);
+  assert.match(text(el), /A 78[.,]54 m²/);
+  for (const f of registry.reportSections) { try { (f.fn || f)({ heading() {}, para() {}, table: (_c, r) => rows.push(...r) }, {}); } catch { /* öteki bölümler */ } }
+  assert.match(String(rows.find((r) => r.length === 9 && /78/.test(r[1]))?.[1]), /78[.,]54/);
+});
+
+// ---------------------------------------------------------------- inceleme
+test('OVERKILL ve HIJYEN yaylı odayı, yüzeylerini ve yuvarlak engeli bozmaz: duvar sayısı ve hesap alanı aynı kalır', async () => {
+  const S = sahne(), T = Math.tan(Math.PI / 8);
+  S.add({ type: 'CIRCLE', layer: '0', colorIndex: 256, center: { x: 2, y: 2, z: 0 }, radius: 5 });
+  S.ed.run('ODA'); S.ed.tool.onPoint([2, 2]); await tick(); await tick(); S.ed.sel.clear(); await S.run('ODAYUZEY');
+  S.add(pl([[3, 2, T], [2, 3, T], [1, 2, T], [2, 1, T]], true, { layer: 'E-AYD-ODA', _roomob: { h: 1 } }));
+  const say = () => [S.rooms().length, S.rooms()[0]?.ring.length, S.rooms()[0]?.obstacles.length, S.all().filter((e) => e._calcsurf).map((e) => e.vertices.length).join()], was = say();
+  assert.equal(was[2], 1);
+  S.ed.sel.clear(); S.go('-OVERKILL', 'ALL', '', ''); assert.deepEqual(say(), was);
+  S.ed.sel.clear(); S.ed.run('-HIJYEN'); assert.deepEqual(say(), was);
+});
+
+test('OVERKILL üst üste kopyalanan odayı yüzeyleriyle siler; kalan yüzey silinen odaya bağlı kalmaz', async () => {
+  const S = sahne(), id = S.oda({ n: 'A', H: 3 }); await S.run('ODAYUZEY');
+  const ids = [...S.doc.items.keys()], uid = S.E(id).uid;
+  const out = S.doc.transformIds('kopya', ids, [1, 0, 0, 1, 0, 0], true), own = out.find((i) => S.E(i)._calcsurf);
+  S.doc.modifyIds('ad', [own], (e) => { e._calcsurf = { ...e._calcsurf, n: 'Elle' }; }); // kopyadaki elle değişmiş yüzey kalır
+  S.ed.sel.clear(); S.go('-OVERKILL', 'ALL', '', '');
+  assert.equal(S.rooms().length, 1); assert.equal(S.doc.items.size, 8);
+  assert.ok(S.all().filter((e) => e._calcsurf).every((e) => e._calcsurf.rm === uid));
+  S.doc.undo(); assert.equal(S.doc.items.size, 14);
+  const l = ids.map((key) => ({ key, e: S.E(key) })); // kimliği de aynı kopya (onarılmamış dosya) döngüye girmez
+  assert.equal(overkillEntities([...l, ...l.map((q) => ({ key: 'k' + q.key, e: structuredClone(q.e) }))]).del.length, 7);
+});
+
+test('aynalanan duvar hesap yüzeyi yine odanın içine bakar; oda, yüzey ve tarama birlikte kopyalanınca tarama kopya odaya bağlanır', async () => {
+  const S = sahne(), id = S.oda({ n: 'A', H: 3 }); await S.run('ODAYUZEY');
+  S.add({ type: 'HATCH', layer: '0', colorIndex: 1, patternName: 'SOLID', solidFill: 1, associativity: 1, _hassoc: { b: [S.E(id).uid] }, boundaryPaths: [{ boundaryPathTypeFlag: 2, isClosed: true, hasBulge: false, vertices: BOX.map(([x, y]) => ({ x, y })) }] });
+  const ids = [...S.doc.items.keys()], f = (l) => l.map((i) => S.E(i)).filter((e) => e._calcsurf?.o === 'v').map((e) => e._calcsurf.f ?? 1);
+  const out = S.doc.transformIds('ayna', ids, [-1, 0, 0, 1, 30, 0], true);
+  assert.deepEqual([f(ids), f(out)], [[-1, -1, -1, -1], [1, 1, 1, 1]]);
+  const E2 = out.map((i) => S.E(i)); assert.deepEqual(E2.find((e) => e.type === 'HATCH')._hassoc.b, [E2.find((e) => e._room).uid]);
+  S.doc.transformIds('ayna', out, [-1, 0, 0, 1, 30, 0]); assert.deepEqual(f(out), [-1, -1, -1, -1]);
+});
+
+test('açılmış paftadaki öznitelik katmanı boş sayılmaz', () => {
+  const { doc } = sahne(); withSheet(doc); doc.addLayer('OZN');
+  doc.paperDoc(doc.layouts[0]).addEntities('x', [{ ...ins('B', 5, 0), attribs: [{ type: 'ATTRIB', layer: 'OZN', tag: 'A', text: 'x', startPoint: { x: 0, y: 0 } }] }]);
+  assert.ok(usedLayerNames(doc, countByLayer(doc)).has('OZN'));
 });

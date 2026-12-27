@@ -73,7 +73,7 @@ export function usedLayerNames(model, counts) {
   const add = (e) => { if (e?.layer) s.add(e.layer); for (const a of e?.attribs || []) if (a.layer) s.add(a.layer); };
   for (const b of model.blocks.values()) for (const e of b.entities || []) add(e);
   for (const it of model.items.values()) for (const a of it.e.attribs || []) if (a.layer) s.add(a.layer);
-  for (const L of model.layouts || []) { for (const v of L.viewports || []) if (v.layer) s.add(v.layer); for (const e of L.entities || []) add(e); }
+  for (const L of model.layouts || []) { for (const v of L.viewports || []) if (v.layer) s.add(v.layer); for (const e of L.entities || []) add(e); for (const it of L._doc?.items.values() || []) add(it.e); }
   return s;
 }
 /** Paletten silinemiyorsa neden (AutoCAD: 0, Defpoints, geçerli, dış referans ve nesne içeren katman silinmez) | null */
