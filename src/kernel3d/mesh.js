@@ -269,6 +269,21 @@ function pointInTris(p, P, T, list) {
   return n % 2 === 1;
 }
 
+/** Kapalı ağın ortak kenarla bağlı kabukları (her biri dışa dönük ayrı ağ) */
+export function splitShells(m) {
+  const T = m.tri, nT = T.length / 3, nV = vertCount(m), up = Int32Array.from({ length: nT }, (_, i) => i), first = new Map(), out = new Map();
+  const find = (x) => { while (up[x] !== x) x = up[x] = up[up[x]]; return x; };
+  for (let t = 0; t < nT; t++) for (let k = 0; k < 3; k++) {
+    const a = T[t * 3 + k], b = T[t * 3 + (k + 1) % 3], kk = a < b ? a * nV + b : b * nV + a, o = first.get(kk);
+    if (o === undefined) first.set(kk, t); else up[find(t)] = find(o);
+  }
+  for (let t = 0; t < nT; t++) {
+    const r = find(t); let s = out.get(r); if (!s) out.set(r, (s = { pos: [], tri: [], at: new Map() }));
+    for (let k = 0; k < 3; k++) { const v = T[t * 3 + k]; let i = s.at.get(v); if (i === undefined) { s.at.set(v, (i = s.at.size)); s.pos.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]); } s.tri.push(i); }
+  }
+  return [...out.values()].map((s) => orientOutward(makeMesh(s.pos, s.tri)));
+}
+
 /** Ağları tek ağda birleştirir (köşe numaraları kaydırılır; kaynak yapılmaz) */
 export function concatMeshes(list) {
   let nv = 0, nt = 0;
@@ -524,7 +539,7 @@ export function revolveRings(rings, p0, d, angle = TAU, seg = 48) {
  * Özellik kenarları: komşu iki üçgenin normalleri arasındaki açı > angleDeg olan kenarlar ve sınır kenarları
  * (eş düzlemli üçgenler arasındaki iç kenarlar atlanır). Dönüş: [a, b, a, b, …] köşe numaraları.
  */
-export function featureEdges(m, angleDeg = 1) {
+export function featureEdges(m, angleDeg = 1, contour = false) {
   const P = m.pos, T = m.tri, nV = vertCount(m), nT = T.length / 3;
   const N = new Float64Array(nT * 3);
   for (let t = 0; t < nT; t++) {
@@ -542,7 +557,7 @@ export function featureEdges(m, angleDeg = 1) {
   const cosLim = Math.cos((angleDeg * Math.PI) / 180), out = [];
   for (const [kk, L] of E) {
     let keep = L.length !== 2;
-    if (!keep) { const [s, t] = L; keep = N[s * 3] * N[t * 3] + N[s * 3 + 1] * N[t * 3 + 1] + N[s * 3 + 2] * N[t * 3 + 2] < cosLim; }
+    if (!keep) { const [s, t] = L; keep = N[s * 3] * N[t * 3] + N[s * 3 + 1] * N[t * 3 + 1] + N[s * 3 + 2] * N[t * 3 + 2] < cosLim; if (!keep && contour) keep = [0, 1, 2].some((k) => { const a = N[s * 3 + k], b = N[t * 3 + k]; return (a > 1e-9) !== (b > 1e-9) && Math.abs(a - b) > 1e-6; }); }
     if (keep) { const a = Math.floor(kk / nV); out.push(a, kk - a * nV); }
   }
   return out;

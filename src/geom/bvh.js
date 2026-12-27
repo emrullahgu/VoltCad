@@ -605,8 +605,8 @@ export function toPlane2D(points, basis, c = 0) {
 /** Düz 2B halkanın işaretli alanı (pozitif: saat yönü tersi) */
 export function ringArea2D(flat) {
   let s = 0;
-  const k = flat.length / 2;
-  for (let i = 0; i < k; i++) { const j = (i + 1) % k; s += flat[2 * i] * flat[2 * j + 1] - flat[2 * j] * flat[2 * i + 1]; }
+  const k = flat.length / 2, ox = flat[0], oy = flat[1]; // ilk köşeye göre (harita koordinatı)
+  for (let i = 0; i < k; i++) { const j = (i + 1) % k; s += (flat[2 * i] - ox) * (flat[2 * j + 1] - oy) - (flat[2 * j] - ox) * (flat[2 * i + 1] - oy); }
   return s / 2;
 }
 

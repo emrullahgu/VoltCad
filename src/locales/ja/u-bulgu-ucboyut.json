@@ -1,0 +1,6 @@
+{
+ "yatay düzlemde değil": "水平面上にありません",
+ "Bölgeler farklı yükseklikte: işlem yalnız aynı düzlemdeki bölgelerle yapılır. Çizim değiştirilmedi.": "領域の高度が異なります。この操作は同じ平面上の領域でのみ実行できます。図面は変更されていません。",
+ "kapalı yüzeyler birbirini kesiyor, ortak hacim iki kez sayılırdı": "閉じたサーフェスが互いに交差しており、共通部分の体積が二重に計算されます",
+ "yol kendini kesiyor ya da kendine çok yakın geçiyor, ortak hacim iki kez sayılırdı": "パスが自己交差しているか、自身に近すぎるため、共通部分の体積が二重に計算されます"
+}

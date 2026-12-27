@@ -70,7 +70,8 @@ işaretiyle yazılır (`src/ext/solid3d.js`).
 
 **Uyarılar ve hatalar.** Yol geri dönüyorsa (180° köşe) ya da tek köşede dönüş `maxTurnDeg`'i (150°) aşıyorsa hata verilir.
 Dar büküm (bir profil köşesinin parça doğrultusundaki izdüşümü baştan sona azalıyorsa) "katı kendini kesebilir" uyarısı
-verir. Geçersiz profil (alan sıfır) de hatadır.
+verir. Geçersiz profil (alan sıfır) de hatadır. Yol kendini kesiyorsa ya da komşu olmayan iki parça ortak hacim paylaşacak
+kadar yakınsa SWEEP katı oluşturmaz, profil çizimde kalır.
 
 ## 3B kablo tavası ağı
 

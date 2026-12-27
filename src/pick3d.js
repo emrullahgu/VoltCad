@@ -2,11 +2,12 @@
 // Üçgenler renge göre toplanır (view3d.collect3D); her dizi, hangi parçanın hangi üst düzey nesneden geldiğini `_s`
 // listesinde taşır: [başlangıç, kimlik, başlangıç, kimlik…] (blok içi nesneler blok başvurusunun kimliğini alır).
 
-/** Sahipli dizi (collect3D): _o o anki sahip, _s aralıklar — sıralanabilir değildir, veri karşılaştırmasını bozmaz */
+/** Sahipli dizi (collect3D): _o o anki sahip, _s aralıklar, _b katı aralıkları [baş, son, katı no] (src/section3d.js bodiesOf) — sıralanabilir değildir, veri karşılaştırmasını bozmaz */
 export function ownedArray() {
   const a = [];
   Object.defineProperty(a, '_o', { value: undefined, writable: true });
   Object.defineProperty(a, '_s', { value: [], writable: true });
+  Object.defineProperty(a, '_b', { value: [], writable: true });
   return a;
 }
 /** Dizinin i. sayısının sahibi (nesne kimliği) ya da null */

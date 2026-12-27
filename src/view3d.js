@@ -13,7 +13,7 @@ import { getElevation, ocsSign, splinePts3, uniqueVertices, VISUAL_STYLES } from
 import { attachViewerTools } from './view3d-tools.js';
 import { registry } from './ext-api.js';
 import { isTilted, isTiltedOcs, normalOf, ocsAxes, planeCopy } from './ocs.js'; // eğik düzlem
-import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, triangleComponents } from './section3d.js'; // d3b/section3d
+import { activePlane, bodiesOf, clipPlaneParams, makePlane, sectionBasis, sectionCaps, triangleComponents } from './section3d.js'; // d3b/section3d
 import { buildBVH } from './geom/bvh.js'; // d3b/section3d
 import { ownedArray } from './pick3d.js'; // 3B seçim: parça → nesne kimliği
 setThree(THREE); // src/ext/pick3d.js, src/grip3d.js
@@ -42,9 +42,10 @@ const CLONE_COST = 10;
  * Model nesnelerinden 3B çizgi ve yüz verisi toplar.
  * lines: bağımsız tel geometrisi (2B/3B eğriler), edges: yüz / kalınlık kenarları (görsel stile göre gösterilir),
  * faces: üçgenler. Her biri renk → [x,y,z,...] eşlemi.
+ * hidden: ISOLATEOBJECTS / HIDEOBJECTS ile gizlenenler de toplanır (dosyaya aktarma eksik kalmasın).
  * stats.truncated (Ü7, O-2): blok açılımı bütçeyi aştığı için eksik toplanan üst düzey nesne sayısı.
  */
-export function collect3D(doc, colorOf, { infinite = true } = {}) {
+export function collect3D(doc, colorOf, { infinite = true, hidden = false } = {}) {
   const lines = new Map(); // renk -> [x,y,z,...] (segment çiftleri)
   const edges = new Map(); // renk -> [x,y,z,...] (yüz/kalınlık kenarları)
   const faces = new Map(); // renk -> [x,y,z,...] (üçgenler)
@@ -74,7 +75,8 @@ export function collect3D(doc, colorOf, { infinite = true } = {}) {
   const polyline = (col, pts, closed, fn = seg) => { for (let i = 0; i + 1 < pts.length; i++) fn(col, pts[i], pts[i + 1]); if (closed && pts.length > 2) fn(col, pts[pts.length - 1], pts[0]); };
   // d3a/kernel3d: 3B geometri sağlayıcıları (ext-api registerView3dProvider; ör. VSOLID katıları)
   const pv3 = registry.view3dProviders || [];
-  const triArray = (col, arr) => { const a = get(faces, col); for (let i = 0; i < arr.length; i++) a.push(arr[i]); stats.faces += Math.floor(arr.length / 9); };
+  let bodyNo = 0;
+  const triArray = (col, arr, solid = false) => { const a = get(faces, col); if (solid) a._b.push([a.length, a.length + arr.length, ++bodyNo]); for (let i = 0; i < arr.length; i++) a.push(arr[i]); stats.faces += Math.floor(arr.length / 9); };
   const papi = { tri, quad, edge, seg, triArray, doc, colorOf, stats };
   const extrude = (col, pts2, z, h, closed) => {
     if (closed && pts2.length > 2) { const a = pts2[0], b = pts2[pts2.length - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9) pts2 = pts2.slice(0, -1); }
@@ -207,7 +209,7 @@ export function collect3D(doc, colorOf, { infinite = true } = {}) {
   };
   for (const id of doc.order) {
     const it = doc.items.get(id);
-    if (!it) continue;
+    if (!it || (!hidden && doc._isoHidden?.has(id))) continue;
     cur = id;
     const blk = fromBlock(it.e, doc.blocks), n0 = stats.segs + stats.faces;
     const vis0 = budgetShare(docVisits, V.visits, V.restVisits, V.docVisits);
@@ -440,7 +442,7 @@ export class Viewer3D {
     const soup = new Float64Array(total), col = [];
     let o = 0;
     for (const [c, a] of faces) { soup.set(a, o); o += a.length; for (let i = 0; i < a.length / 9; i++) col.push(c); }
-    this._sec = { soup, col, B: null, comp: null };
+    this._sec = { soup, col, bodies: bodiesOf([...faces.values()], total), B: null, comp: null };
   }
   _buildSection() {
     for (const o of this.section.children) { o.geometry?.dispose(); o.material?.dispose(); }
@@ -476,7 +478,7 @@ export class Viewer3D {
     const S = this._sec;
     if (!S || !this.clip.on || !this.sectionCaps) return;
     try {
-      S.B ||= buildBVH(S.soup); S.comp ||= triangleComponents(S.soup);
+      S.B ||= buildBVH(S.soup); S.comp ||= triangleComponents(S.soup, 0, S.bodies);
       const r = sectionCaps(S.soup, pl, { B: S.B, components: S.comp, basis: B });
       const byCol = new Map();
       for (const c of r.caps) { const col = S.col[c.tri] || '#888888'; let a = byCol.get(col); if (!a) byCol.set(col, (a = [])); for (const v of c.pos) a.push(v); }

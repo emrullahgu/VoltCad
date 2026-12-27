@@ -104,7 +104,7 @@ export function arrayPolar3(n, fill, p, d, { rotate = true, mid = [0, 0, 0] } = 
 /** Nesnenin en alt / en üst Z'si (kalınlık hariç) */
 function zSpan(e) {
   const P = [e.startPoint, e.endPoint, e.position, e.corner1, e.corner2, e.corner3, e.corner4, ...(e.type === 'POLYLINE3D' ? e.vertices || [] : []), ...(e.type === 'SPLINE' ? [...(e.controlPoints || []), ...(e.fitPoints || [])] : [])];
-  const z = ['LINE', 'POINT', '3DFACE', 'POLYLINE3D', 'SPLINE'].includes(e.type) ? P.filter(Boolean).map((p) => +(p.vertex || p).z || 0) : [getElevation(e) || 0];
+  const z = ['LINE', 'POINT', '3DFACE', 'POLYLINE3D', 'SPLINE'].includes(e.type) ? P.filter(Boolean).map((p) => +(p.vertex || p).z || 0) : [getElevation(e) ?? (+e.elevation || 0)];
   return z.length ? [z.reduce((a, b) => Math.min(a, b)), z.reduce((a, b) => Math.max(a, b))] : [0, 0];
 }
 /** Seçimin 3B kutu ortası */
@@ -120,8 +120,11 @@ export function middle(doc, ids) {
 }
 export function array3Command(doc, ids, Ms) {
   if (!Ms.length) return { ok: false, ids: [], msg: t('3DARRAY: tek elemanlı dizi — değişiklik yok') };
-  const o = middle(doc, ids), tol = 1e-9 * Math.max(1, ...o.map(Math.abs)); // birim matris: kopya kaynağın tam üstüne gelir
-  if (Ms.some((M) => M.every((v, i) => Math.abs(v - (i % 5 ? 0 : 1)) <= tol))) return { ok: false, ids: [], msg: t('3DARRAY: nesnelerin ortası eksende ve nesneler döndürülmüyor: kopyalar üst üste binerdi') };
+  // birim matris: kopya kaynağın tam üstüne gelir. Öteleme ortanın kayması olarak, koordinat yuvarlamasıyla ölçülür (harita koordinatında 3 birim aralık geçerlidir)
+  const o = middle(doc, ids), tol = 1e-14 * Math.max(1, ...o.map(Math.abs));
+  const same = (M) => [0, 4, 8].every((r, i) => [0, 1, 2].every((k) => Math.abs(M[r + k] - (i === k ? 1 : 0)) <= 1e-9)
+    && Math.abs([0, 1, 2].reduce((s, k) => s + (M[r + k] - (i === k ? 1 : 0)) * o[k], M[r + 3])) <= tol);
+  if (Ms.some(same)) return { ok: false, ids: [], msg: t('3DARRAY: nesnelerin ortası eksende ve nesneler döndürülmüyor: kopyalar üst üste binerdi') };
   if (Ms.length * ids.length > MAX_COPIES) return { ok: false, ids: [], msg: t('3DARRAY: {n} kopya sınırı aşılıyor', { n: MAX_COPIES }) };
   const r = transformMany3Command(doc, '3DARRAY', ids, Ms);
   return { ...r, msg: (r.ok ? tn('{title}: {n} nesne kopyalandı', r.n, { title: '3DARRAY' }) : t('{title}: değişiklik yok', { title: '3DARRAY' })) + r.note };

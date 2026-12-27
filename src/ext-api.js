@@ -552,7 +552,7 @@ export function bvhService() {
 //   registerView3dProvider({entity?, scene?}) → çıkış işlevi (kaydı kaldırır)
 //     entity(e, api) → true: nesne sağlayıcıca çizildi (yerleşik çizim atlanır). Model ve blok içi (INSERT) her nesne için;
 //         api = {tri(col, a, b, c), quad(col, a, b, c, d), edge(col, p, q), seg(col, p, q),
-//                triArray(col, [x,y,z ×3 …]) (toplu üçgen), m (2B afin; blok dönüşümü),
+//                triArray(col, [x,y,z ×3 …], solid?) (toplu üçgen; solid: tek katının tamamı, iç kabukları boşluktur), m (2B afin; blok dönüşümü),
 //                zOff, col (çözülmüş renk), layer, depth, doc, colorOf, stats}  (noktalar [x, y, z] WCS)
 //     scene(api) → model gezildikten sonra bir kez: nesneye bağlı olmayan geometri (ör. tava ağı, IFC); api.m/zOff/col yok
 //   Hatalı sağlayıcı yok sayılır (uyarı yazılır).

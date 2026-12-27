@@ -71,7 +71,7 @@ yönünde (u = +X, v = +Z) çıkar.
   Kalınlıklı daire / polyline gibi kapaksız yüzeylerin kesiti yalnız çizgidir (AutoCAD'de de bunlar yüzeydir, katı değil).
 * **Bölgeler**: dolu halkalar **gövde başına** çift-tek iç içelikle ayrılır (derinliği çift: dış sınır, tek: delik; delik
   onu içeren en küçük bir üst halkaya bağlanır; `buildRegionsByBody`). Gövde = ağ bileşeni (VSOLID'de varlığın kendisi).
-  Ayrı bir gövdenin içindeki gövde (ör. yalıtım içinde iletken) delik sayılmaz, kendi kapağını alır. Alan = gövdeler
+  Tek katının (VSOLID, ACIS) bütün kabukları bir gövdedir: kapalı iç boşluk doldurulmaz. Ayrı bir gövdenin içindeki gövde (ör. yalıtım içinde iletken) delik sayılmaz, kendi kapağını alır. Alan = gövdeler
   üzerinden Σ (Σ dış − Σ delik) (shoelace). Kapak üçgenlemesi Earcut (three.js ile gelir,
   ISC/MIT).
 * Görüntüleyicide kapaklar nesne renginin kırmızıya çekilmiş tonuyla, kesit çizgileri koyu renkle çizilir; kesit grubu

@@ -1,0 +1,6 @@
+{
+ "yatay düzlemde değil": "pas dans un plan horizontal",
+ "Bölgeler farklı yükseklikte: işlem yalnız aynı düzlemdeki bölgelerle yapılır. Çizim değiştirilmedi.": "Les régions sont à des élévations différentes : l’opération ne s’applique qu’à des régions du même plan. Le dessin n’a pas été modifié.",
+ "kapalı yüzeyler birbirini kesiyor, ortak hacim iki kez sayılırdı": "les surfaces fermées se coupent, le volume commun serait compté deux fois",
+ "yol kendini kesiyor ya da kendine çok yakın geçiyor, ortak hacim iki kez sayılırdı": "la trajectoire se coupe elle-même ou passe trop près d’elle-même, le volume commun serait compté deux fois"
+}

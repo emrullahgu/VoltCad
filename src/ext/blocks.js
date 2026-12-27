@@ -214,6 +214,7 @@ async function blockDialog(ed, st0 = null) {
         h('fieldset', {}, h('legend', {}, t('Baz noktası')),
           row('X', h('input', { type: 'text', value: editNum(st.base[0]), style: 'width:8em', oninput: (e) => { st.base[0] = num(e.target.value, st.base[0]); } })),
           row('Y', h('input', { type: 'text', value: editNum(st.base[1]), style: 'width:8em', oninput: (e) => { st.base[1] = num(e.target.value, st.base[1]); } })),
+          row('Z', h('input', { type: 'text', value: editNum(st.base[2] || 0), style: 'width:8em', oninput: (e) => { st.base[2] = num(e.target.value, st.base[2] || 0); } })),
           h('button', { class: 'btn small', type: 'button', onclick: () => { resolve({ pick: 'base' }); close(); } }, t('Noktayı seç ⌖'))),
         h('fieldset', {}, h('legend', {}, t('Nesneler')),
           h('p', { class: 'muted', style: 'margin:2px 0' }, tn('{n} nesne seçili', st.ids.length)),
@@ -231,7 +232,7 @@ async function blockDialog(ed, st0 = null) {
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ ok: true }); close(); } }, t('Tamam'))));
   });
   if (!r) return;
-  if (r.pick === 'base') { const p = await askPoint(ed, t('BLOK — baz noktasını belirtin')); if (p) st.base = [p[0], p[1]]; blockDialog(ed, st); return; }
+  if (r.pick === 'base') { const p = await askPoint(ed, t('BLOK — baz noktasını belirtin')); if (p) st.base = [p[0], p[1], p[2] || 0]; blockDialog(ed, st); return; }
   if (r.pick === 'objects') { const ids = await askSel(ed, t('BLOK — nesneleri seçin, Enter ile bitirin')); if (ids === undefined) return; if (ids) st.ids = ids; blockDialog(ed, st); return; }
   let redefine = false;
   const old = findBlockName(doc, st.name); // büyük/küçük harf duyarsız: "kapi" var olan "KAPI"yı yeniden tanımlar

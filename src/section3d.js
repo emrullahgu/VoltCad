@@ -152,13 +152,19 @@ export function planeRange(n, box) {
  * kapaksız bırakıyordu. Açık yüzeyin sınır kenarı tek sayıda (1) üçgendedir. Mod 2 kapalı yüzeyin düzlem kesiti her
  * düğümü çift dereceli bir çizgi kümesidir; çift-tek dolgu bu yüzden iyi tanımlıdır.
  * @param {Float64Array|number[]} tris üçgen çorbası (9·m)
- * @returns {{comp: Int32Array, mask: Uint8Array}} comp: üçgen başına bileşen kökü (dejenere: −1); mask: su geçirmez 1/0
+ * @param {Int32Array|null} bodies üçgen başına katı numarası (0: yok; bkz. bodiesOf). Aynı katının kabukları (dış yüzey, kapalı boşluk) tek
+ *   bileşendir: boşluk delik sayılır; ayrı katıların çakışan köşeleri kaynaklanmaz
+ * @returns {{comp: Int32Array, mask: Uint8Array, vid: Int32Array}} comp: üçgen başına bileşen anahtarı (dejenere: −1; katı: < −1); mask: su geçirmez 1/0
  */
-export function triangleComponents(tris, tol = 0) {
+export function triangleComponents(tris, tol = 0, bodies = null) {
   const m = Math.floor(tris.length / 9);
   const mask = new Uint8Array(m), comp = new Int32Array(m).fill(-1);
   if (!m) return { comp, mask };
   const { vid } = weldVertices(tris instanceof Float64Array ? tris : Float64Array.from(tris), tol);
+  if (bodies) {
+    const ids = new Map(), n = vid.length;
+    for (let i = 0; i < n; i++) { const k = vid[i] * n + bodies[Math.floor(i / 3)]; let v = ids.get(k); if (v === undefined) ids.set(k, (v = ids.size)); vid[i] = v; }
+  }
   const parent = new Int32Array(m);
   for (let i = 0; i < m; i++) parent[i] = i;
   const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
@@ -179,9 +185,18 @@ export function triangleComponents(tris, tol = 0) {
   for (let t = 0; t < m; t++) {
     if (degenerate[t]) continue; // dejenere üçgen kesişim üretmez → bileşensiz, dolgusuz
     const r = find(t);
-    comp[t] = r; mask[t] = bad.has(r) ? 0 : 1;
+    comp[t] = bodies?.[t] ? -1 - bodies[t] : r; mask[t] = bad.has(r) ? 0 : 1;
   }
-  return { comp, mask };
+  return { comp, mask, vid };
+}
+
+/** collect3D dizilerinin (art arda) üçgen başına katı numarası; hiç katı yoksa null */
+export function bodiesOf(arrs, total) {
+  if (!arrs.some((a) => a._b?.length)) return null;
+  const out = new Int32Array(total / 9);
+  let o = 0;
+  for (const a of arrs) { for (const [from, to, no] of a._b || []) out.fill(no, (o + from) / 9, (o + to) / 9); o += a.length; }
+  return out;
 }
 
 /**
@@ -196,7 +211,8 @@ export function closedTriangleMask(tris, tol = 0) {
 /** Düz 2B halkanın işaretli alanı ([[x,y]…]; CCW pozitif) */
 export function ringArea(r) {
   let s = 0;
-  for (let i = 0, n = r.length; i < n; i++) { const a = r[i], b = r[(i + 1) % n]; s += a[0] * b[1] - b[0] * a[1]; }
+  const [ox, oy] = r[0] || [0, 0]; // ilk köşeye göre: harita koordinatında çarpımların farkı yuvarlamada kaybolmasın
+  for (let i = 0, n = r.length; i < n; i++) { const a = r[i], b = r[(i + 1) % n]; s += (a[0] - ox) * (b[1] - oy) - (b[0] - ox) * (a[1] - oy); }
   return s / 2;
 }
 
@@ -275,7 +291,7 @@ export function triangulateRegion(outer, holes = []) {
   if (C.length < 3) return [];
   const all = [...C, ...H.flat()];
   const data = new Array(all.length * 2), holeIdx = [];
-  all.forEach((p, k) => { data[2 * k] = p[0]; data[2 * k + 1] = p[1]; });
+  all.forEach((p, k) => { data[2 * k] = p[0] - C[0][0]; data[2 * k + 1] = p[1] - C[0][1]; });
   let k = C.length;
   for (const h of H) { holeIdx.push(k); k += h.length; }
   let idx;
@@ -295,18 +311,19 @@ export function triangulateRegion(outer, holes = []) {
  * bileşenlerin halkaları eklenir (aynı bileşen iki kez sayılmaz).
  * @param {Float64Array|number[]} tris üçgen çorbası
  * @param {{n,c}} plane
- * @param {{closedMask?: Uint8Array, components?: {comp, mask}, B?: object, basis?: object, body?: string}} o
- *   components (triangleComponents) ya da closedMask verilmezse hesaplanır; B: hazır BVH; body: gövde anahtarı öneki
+ * @param {{closedMask?: Uint8Array, components?: {comp, mask, vid}, B?: object, basis?: object, body?: string, bodies?: Int32Array}} o
+ *   components (triangleComponents) ya da closedMask verilmezse hesaplanır; B: hazır BVH; body: gövde anahtarı öneki; bodies: bkz. triangleComponents
  * @returns {{loops: {pts3: number[][], pts2: number[][], closed: boolean, fill: boolean, tri: number, body: string}[], basis, plane}}
  */
-export function sectionMesh(tris, plane, { closedMask = null, components = null, B = null, basis = null, body = '' } = {}) {
+export function sectionMesh(tris, plane, { closedMask = null, components = null, B = null, basis = null, body = '', bodies = null } = {}) {
   const pl = makePlane(plane);
   if (!pl) throw new Error(t('Geçersiz kesit düzlemi'));
   const Bs = basis || sectionBasis(pl);
   const soup = tris instanceof Float64Array ? tris : Float64Array.from(tris || []);
   if (soup.length < 9) return { loops: [], basis: Bs, plane: pl };
   const bvh = B || buildBVH(soup);
-  const C = components || (closedMask ? { mask: closedMask, comp: null } : triangleComponents(soup));
+  const C = components || (closedMask ? { mask: closedMask, comp: null } : triangleComponents(soup, 0, bodies));
+  if (C.vid) bvh._weld = C; // kesişim de aynı kaynağı kullanır
   const mask = C.mask, comp = C.comp;
   const compOf = (t) => (comp ? comp[t] : 0);
   const r = intersectPlane(bvh, { normal: pl.n, constant: pl.c });
@@ -425,7 +442,7 @@ export function computeSection(doc, plane, { collect3D, solidWorldMesh = null, i
   if (solidWorldMesh && isSolid) {
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
-      if (!e || !isSolid(e) || e.isVisible === false) continue;
+      if (!e || !isSolid(e) || e.isVisible === false || doc._isoHidden?.has(id)) continue;
       const L = doc.layers.get(e.layer || '0');
       if (L && (L.off || L.frozen)) { solidIds.add(id); continue; }
       solidIds.add(id);
@@ -436,7 +453,7 @@ export function computeSection(doc, plane, { collect3D, solidWorldMesh = null, i
       if (viaM) { stats.manifold++; for (const L of viaM) L.body = `s${id}`; loops.push(...viaM); continue; }
       const soup = new Float64Array(mesh.tri.length * 3);
       for (let i = 0; i < mesh.tri.length; i++) { const v = mesh.tri[i] * 3; soup[3 * i] = mesh.pos[v]; soup[3 * i + 1] = mesh.pos[v + 1]; soup[3 * i + 2] = mesh.pos[v + 2]; }
-      loops.push(...sectionMesh(soup, pl, { basis: Bs, body: `s${id}:` }).loops);
+      loops.push(...sectionMesh(soup, pl, { basis: Bs, body: `s${id}:`, bodies: new Int32Array(soup.length / 9).fill(1) }).loops);
     }
   }
   if (collect3D) {
@@ -451,7 +468,7 @@ export function computeSection(doc, plane, { collect3D, solidWorldMesh = null, i
       for (const a of arrs) { soup.set(a, o); o += a.length; }
       stats.faces = total / 9;
       if (data.stats?.truncated) stats.truncated = data.stats.truncated;
-      loops.push(...sectionMesh(soup, pl, { basis: Bs, body: 'f:' }).loops);
+      loops.push(...sectionMesh(soup, pl, { basis: Bs, body: 'f:', bodies: bodiesOf(arrs, total) }).loops);
     }
   }
   const fillIdx = [];
