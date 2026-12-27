@@ -61,6 +61,8 @@ Model sekmesinde `VPORTS` ekranı 2, 3 ya da 4 bölmeye ayırır; her bölme ayn
 
 DWG R2000+ dosyasında pencerenin açık / kapalı durumu yalnız bayrak bitinden (0x20000) okunur; LibreDWG'nin geçerli olmayan paftalara yazdığı durum = 0 dikkate alınmaz.
 
+Eski sürümler DWG'den açılan çizimi `.vcad` olarak kaydederken geçerli olmayan paftaların pencerelerini kapalı saklayabiliyordu: pencerede çizim görünmez ve basılmaz. Böyle bir proje açılınca program pencere sayısını ve paftaları yazıp açılsın mı diye sorar. **Pencereleri aç** hepsini tek geri alma adımıyla açar. Vazgeçerseniz pencereler kapalı kalır; projeyi kaydedince bir daha sorulmaz, tek tek açmak için `MVIEW` → **Aç** kullanılır.
+
 ## Kâğıttan modele yakalama ve ölçü
 
 - Paftadayken imleç açık bir pencerenin içindeyse penceredeki **model noktaları** yakalanır (uç, orta, merkez, çeyrek, nokta, ekleme, kesişim, geometrik merkez). Açıksa dik, teğet, en yakın, uzantı ve paralel de pencere içindeki nesnelere göre çalışır. Pencerede donuk katman yakalanmaz.

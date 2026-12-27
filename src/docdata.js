@@ -10,7 +10,7 @@ import { allEntities } from './lossreport.js';
 export const DXF_HAS = new Set([
   'annoscale', 'mleader', 'dimstyle', 'time', 'raster', 'constraints2', 'srcHdr', 'dxfpass', 'dxfnative', 'pagesetups', 'limits', 'refdes', 'plc', 'x2', 'views', 'lispdict',
   'tablestyles', // src/lossreport.js styleLoss
-  'openguard', 'dxfpatch', 'rasterui', 'layerp', 'recover', 'xref', 'proxyloss', // çizim verisi değil
+  'openguard', 'dxfpatch', 'rasterui', 'layerp', 'recover', 'xref', 'proxyloss', 'vpoff', // çizim verisi değil
   'bedit', // açık BEDIT oturumu
 ]);
 
