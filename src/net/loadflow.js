@@ -643,6 +643,11 @@ export function busSk(R, k) {
   const m = X.abs(Z);
   return m > 0 ? (U * U) / m / 1e6 : null;
 }
+/** Kondansatör yükünü listeye ekler; aynı baradaki her grup ayrı kimlik alır (sonuçlar kimlikle saklanır) */
+export function addCapLoad(list, M, k, Qsw, Unom) {
+  const id = `CAP:${k}`;
+  list.push({ id: list.some((l) => l.id === id) ? `${id}:${list.length}` : id, node: k, conn: '3F', P: 0, Q: -Qsw, model: 'Z', Unom, fixed: true, meta: { cap: true, name: t('{name} kompanzasyon', { name: M.nodes.get(k)?.name || k }) } });
+}
 /** Baraya giren güç (giriş dalı alıcı ucu) [kW, kVAr] */
 function busIncoming(R, S, k) {
   const p = R.parent.get(k);
@@ -695,9 +700,14 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
       }
     }
     const Sk = busSk(base.R, k);
+    comps.push({ bus: k, name: M.nodes.get(k)?.name || k, mode: c.mode, cos2: c.cos2, P, Q1, cos1, Qneed, Qsw, installed, plan, Sk, rez: null, Un, before: inc });
+    if (Qsw > 0) addCapLoad(extra, M, k, Qsw, Un);
+  }
+  // rezonans baradaki toplam güçledir (gruplar paraleldir)
+  for (const [k, Sk] of new Map(comps.map((c) => [c.bus, c.Sk]))) {
+    const on = comps.filter((c) => c.bus === k && c.Qsw > 0), Qsw = on.reduce((s, c) => s + c.Qsw, 0);
     const rez = Qsw > 0 && Sk ? resonance(Sk, Qsw) : null;
-    comps.push({ bus: k, name: M.nodes.get(k)?.name || k, mode: c.mode, cos2: c.cos2, P, Q1, cos1, Qneed, Qsw, installed, plan, Sk, rez, Un, before: inc });
-    if (Qsw > 0) extra.push({ id: `CAP:${k}`, node: k, conn: '3F', P: 0, Q: -Qsw, model: 'Z', Unom: Un, fixed: true, meta: { cap: true, name: t('{name} kompanzasyon', { name: M.nodes.get(k)?.name || k }) } });
+    for (const c of on) c.rez = rez;
     if (rez?.near?.length) issues.push({ code: 'compResonance', severity: 'warn', text: t('{v1}: {Qsw} kVAr ile paralel rezonans h ≈ {hr} ({near}. harmoniğe yakın; Sk ≈ {Sk} MVA) — filtreli (şoklu) kademe düşünün', { v1: M.nodes.get(k)?.name, Qsw: nf(Qsw, 1), hr: nf(rez.hr, 2), near: rez.near.join(', '), Sk: nf(Sk, 2) }), ids: [k], source: 'net' });
   }
   const fin = extra.length ? solve(extra) : base;

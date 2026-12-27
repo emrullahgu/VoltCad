@@ -2,7 +2,7 @@
 // + faz bağlantısı / hat tanımı (doc.net lines, loadConn) → src/net/unbal.js çözücüsü. Saf mantık, DOM yok.
 // Ayrı modüldür: unbal.js ↔ model.js ↔ loadflow.js içe aktarma döngüsü oluşmasın. Belge: docs/features/unbal1.md
 import { topology } from './opmodes.js';
-import { buildLfNetwork, normalizeLfSettings, pickMode, solveLoadFlow, summarize, runLoadFlow } from './loadflow.js';
+import { buildLfNetwork, normalizeLfSettings, pickMode, solveLoadFlow, summarize, runLoadFlow, addCapLoad } from './loadflow.js';
 import { solveUnbalanced, summarizeUnbal, fromLfNetwork, normalizeUbSettings, ubFindings } from './unbal.js';
 import { affectedNodes, connectedNodes, idealSourceNodes } from './eksikboy.js';
 import { t } from '../i18n.js';
@@ -83,8 +83,7 @@ export function compLoads({ M, md, lst, lookup = null, panelRes = null, lf = nul
   const out = [];
   for (const c of L?.comp || []) {
     if (!(c.Qsw > 0)) continue;
-    const name = M.nodes.get(c.bus)?.name || c.bus;
-    out.push({ id: `CAP:${c.bus}`, node: c.bus, conn: '3F', P: 0, Q: -c.Qsw, model: 'Z', Unom: c.Un, fixed: true, meta: { cap: true, name: t('{name} kompanzasyon', { name }) } });
+    addCapLoad(out, M, c.bus, c.Qsw, c.Un);
   }
   return out;
 }
