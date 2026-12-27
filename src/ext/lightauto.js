@@ -186,13 +186,13 @@ export function previousAyd(doc, ring) {
   return found ? { changes, n, kept } : null;
 }
 registry.lightPrev = previousAyd;
-/** ARMYERLES ve AYD özet yazılarından çizimin şimdiki armatürlerine / odasına uymayanlar: [{uid, name, why}] */
+/** ARMYERLES ve AYD özet yazılarından çizimin şimdiki armatürlerine / odasına uymayanlar: [{uid, name, why}]; why '' : eski sürümün kaydı olmayan özet yazısı, güncelliği bilinemez */
 export function staleLabels(doc) {
   const labels = docState(doc).labels || {}, out = [];
-  if (!Object.keys(labels).length) return out;
   let rooms = null;
   for (const [, e] of modelEnts(doc)) {
     const x = labels[e.uid];
+    if (!x && e[FLAG] === 'g' && e.type === 'MTEXT') out.push({ uid: e.uid, name: String(e.text || '').split('\\P')[0].slice(0, 80), why: '' });
     if (!x || (e[FLAG] !== 'g' && !x.cmd) || e.type !== 'MTEXT') continue;
     let why = lightStale(x.src, doc, t, x.cmd === 'AYD'); // AYD akıyı pencereden alır: fotometri tipi yüklenmesi sonucunu değiştirmez
     if (!why && x.geo && x.geo !== lumGeo(doc, x.src)) why = t('armatürler değişti');

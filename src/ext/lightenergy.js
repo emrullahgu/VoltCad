@@ -397,7 +397,7 @@ function lpdTableEl(h, results, prof) {
   return h('table', { class: 'tbl', style: 'font-size:12px' },
     h('tr', {}, ...[t('Alan'), t('Armatür'), 'ΣP W', 'A m²', 'Ē lx', 'LPD W/m²', 'W/(m²·100 lx)', t('Sınır')].map((x) => h('th', {}, x))),
     ...results.map((r) => { const c = lpdVerdict(r, prof, t); return h('tr', { class: c?.ok === false ? 'bad' : '' },
-      h('td', {}, r.stale ? `${r.name} ⚠ ${t('BAYAT')} (${r.stale})` : r.name), h('td', {}, `${r.n}${r.unknown ? t(' ({unknown} güç ?)', { unknown: r.unknown }) : ''}`), h('td', {}, fmtTr(r.P, 0)), h('td', {}, fmtTr(r.A, 2)), h('td', {}, fmtTr(r.Eavg, 0)),
+      h('td', {}, r.stale ? `${r.name} ⚠ ${t('BAYAT')} (${r.stale})` : r.unverified ? `${r.name} ⚠ ${t('güncelliği kontrol edilemedi (eski sürümün kaydı)')}` : r.name), h('td', {}, `${r.n}${r.unknown ? t(' ({unknown} güç ?)', { unknown: r.unknown }) : ''}`), h('td', {}, fmtTr(r.P, 0)), h('td', {}, fmtTr(r.A, 2)), h('td', {}, fmtTr(r.Eavg, 0)),
       h('td', {}, fmtTr(r.lpd, 2)), h('td', {}, fmtTr(r.lpdn, 2)), h('td', { title: c?.missing?.join(', ') || '' }, c ? kararImi(c.ok) + (c.ok === null ? ` ${t('eksik: {list}', { list: c.missing.join(', ') })}` : '') : '—')); }));
 }
 

@@ -8,7 +8,8 @@ import { sunPosition } from '../src/pv/sun.js';
 import { runYield } from '../src/pv/yield.js';
 import { makeDcModel } from '../src/pv/dcmodel.js';
 import { pvlStore } from '../src/ext/pvlayout.js';
-import { yieldStore, buildInputs, runProjectYield, reportSection } from '../src/ext/pvyield.js';
+import { evaluate, createContext } from '../src/rules.js';
+import { yieldStore, buildInputs, runProjectYield, reportSection, savedYieldState } from '../src/ext/pvyield.js';
 import { MOD, INV, SITE } from './pvstrings-fixtures.js';
 
 const node = (tag, attrs, ...kids) => ({ tag, attrs: attrs || {}, kids: kids.flat().filter((k) => k != null), replaceChildren(...k) { this.kids = k.flat().filter((x) => x != null); }, append(...k) { this.kids.push(...k.flat().filter((x) => x != null)); } });
@@ -101,4 +102,12 @@ test('GESVERIM: çatıya paralel yerleşimde gizli L / adım kullanılmaz; bilin
   st.layouts[0].prm = { mount: 'flat', tilt: 15, azimuth: 180 }; st.layouts[0].geom = {};
   const r = runProjectYield(s).res;
   assert.equal(r.complete, false); assert.match(r.missing.join(), /gölge/);
+});
+
+test('GESVERIM: eski sürümün izi olmayan kaydı MESAJLAR\'da "kontrol edilemedi", girdisi değişmişse BAYAT; güncel kayıtta susar', () => {
+  const k = kur(), s = yieldStore(), bul = () => evaluate(createContext({ doc: k.H.doc, project: k.project }), {}).findings.filter((f) => f.code === 'GESV.BAYAT').map((f) => f.severity);
+  runProjectYield(s); assert.deepEqual(bul(), []);
+  s.losses.mismatch_pct = 7; assert.deepEqual(bul(), ['warning']); s.losses.mismatch_pct = 1;
+  delete k.project.ext.pvyield.lastSummary.fp; assert.deepEqual(bul(), ['unchecked']); assert.match(savedYieldState(s).text, /güncelliği kontrol edilemedi/);
+  k.design.config.np = 1; assert.deepEqual(bul(), ['warning'], 'kurulu güç değişmiş');
 });

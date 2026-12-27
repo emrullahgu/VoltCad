@@ -17,6 +17,7 @@ import { parseLoadCsv, alignLoad, selfConsumption, profileFromShape, SAMPLE_PROF
 import { labelTimes } from '../pv/weather.js';
 import { yieldReportModel, yieldReportPdf, yieldXlsxSheets, hourlyCsv, fmtTR as f, MONTHS_TR } from '../pv/yieldreport.js';
 import { writeXlsx, XLSX_MIME } from '../xlsx.js';
+import { registerPack } from '../rules.js';
 import { pvStore } from './pvstrings.js';
 import { pvwStore } from './pvweather.js';
 import { elecResult } from './pvelec.js';
@@ -177,6 +178,20 @@ function inputsFp(I, s) {
 export function yieldStale(fp, s = yieldStore()) { try { return inputsFp(buildInputs(s), s) !== fp; } catch { return true; } }
 /** İzi olmayan eski özet: tasarım silinmiş ya da kurulu güç değişmişse kesin bayattır */
 function oldStale(S, s = yieldStore()) { try { return S.Pstc_W > 0 && Math.abs(normalizeSystem(buildInputs(s).system).Pstc - S.Pstc_W) > 0.5; } catch { return true; } }
+/** Projede kayıtlı özetin durumu: {severity, text} | null (güncel ya da kayıt yok) */
+export function savedYieldState(s = yieldStore(), tr = t) {
+  const S = s.lastSummary;
+  if (S?.E_grid == null) return null;
+  if (S.fp ? yieldStale(S.fp, s) : oldStale(S, s)) return { severity: 'warning', text: tr(N_('GESVERIM: kayıtlı yıllık verim BAYAT; tasarım, iklim verisi ya da kayıplar hesaptan sonra değişti')) };
+  return S.fp ? null : { severity: 'unchecked', text: tr(N_('GESVERIM: kayıtlı yıllık verimin güncelliği kontrol edilemedi; eski sürümün kaydı hangi girdilerle hesaplandığını taşımıyor')) };
+}
+registerPack({
+  id: 'gesverim-guncel', name: t('FV yıllık verim sonucunun güncelliği'), version: '1', source: 'pvyield', desc: t('Girdileri değiştikten sonra yeniden hesaplanmamış ya da eski sürümle kaydedilmiş GESVERIM sonucu'),
+  rules: [{
+    code: 'GESV.BAYAT', scope: 'project', severity: 'warning', title: t('Kayıtlı yıllık verim güncel değil'), fix: t('{cmd} ile yeniden hesaplayın', { cmd: 'GESVERIM' }), fixCmd: 'GESVERIM',
+    check: (_, ctx) => { const s = ctx.project && ctx.project === getHost()?.project?.() ? ctx.project.ext?.[KEY] : null, q = s && savedYieldState(s); return q ? [{ severity: q.severity, key: 'ozet', message: q.text }] : null; },
+  }],
+});
 /** Pencere ayarlarının hızlı karşılaştırma anahtarı */
 const settingsKey = (s) => { const { lastSummary, ...x } = s; return JSON.stringify(x); };
 
@@ -354,6 +369,10 @@ function openDlg(focus = null) {
     body.replaceChildren(...parts);
     if (focus === 'self') { body.querySelector?.('[data-pvy="load"]')?.scrollIntoView?.(); focus = null; }
     if (last) showResult();
+    else if (s.lastSummary?.E_grid != null) { // başka oturumun kaydı: yalnız özeti saklanır
+      const S = s.lastSummary, q = savedYieldState(s);
+      out.replaceChildren(h('div', { 'data-pvy': 'saved' }, t('Kayıtlı sonuç: şebekeye {mwh} MWh/yıl · {yf} kWh/kWp ({at})', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0), at: String(S.at || '—').slice(0, 10) })), ...(q ? [h('div', { class: 'bad', 'data-pvy': 'saved-state' }, q.text)] : []));
+    }
   };
 
   const calc = () => {
