@@ -1018,7 +1018,7 @@ async function attachImage(name, buffer, ext) {
   toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) + (cut ? cutNote : '') : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }) + (cut ? cutNote : ''), cut);
 }
 app.imageDialog = imageDialog; app.attachImage = attachImage; app.ensureDrawing = ensureDrawing; // r6
-app.drawOrder = (where) => { if (!editor.sel.size) { toast(t('Önce nesne seçin'), true); return; } doc.reorder([...editor.sel], where); toast(where === 'back' ? t('En alta gönderildi') : t('En üste getirildi')); };
+app.drawOrder ||= (where) => { if (!editor.sel.size) { toast(t('Önce nesne seçin'), true); return; } doc.reorder([...editor.sel], where); toast(where === 'back' ? t('En alta gönderildi') : t('En üste getirildi')); };
 
 // ---------- Aydınlatma (lümen yöntemi) ----------
 const lightState = (() => { try { return { H: 3, wp: 0.85, susp: 0, E: 500, phi: 4000, P: 36, UF: 0.6, MF: 0.8, size: 0.6, sym: 'VC_ARMATUR_PANEL', ...JSON.parse(localStorage.getItem('voltcad.light') || '{}') }; } catch { return { H: 3, wp: 0.85, susp: 0, E: 500, phi: 4000, P: 36, UF: 0.6, MF: 0.8, size: 0.6, sym: 'VC_ARMATUR_PANEL' }; } })();
@@ -1678,7 +1678,7 @@ function renderTab(name) {
   if (name === 'calc') renderCalc();
 }
 /** Pano projesi geri alındı / yinelendi (src/sidestate.js): açık hesap sekmeleri eski veriyi göstermez ve ona yazmaz */
-EXT.projectRestored = () => setTimeout(() => { for (const x of ['calc', ...EXT.tabs.map((q) => 'x-' + q.key)]) if (x !== 'x-agent' && $('#tab-' + x)?.offsetParent) renderTab(x); }, 0);
+EXT.projectRestored = () => setTimeout(() => { const d = editor.doc; EXT.sideState?.settle(d); /* sekme yeniden çizilirken eksik ayarını yazar: adım olsaydı Yinele silinirdi */ for (const x of ['calc', ...EXT.tabs.map((q) => 'x-' + q.key)]) if (x !== 'x-agent' && $('#tab-' + x)?.offsetParent) renderTab(x); EXT.sideState?.accept(d); }, 0);
 function showTab(name) {
   if (app.dock?.on) { app.dock.open(name); return; } // Ü5.1: src/ui/dock/manager.js; ≤ 900 px'te aşağıdaki sekme düzeni
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));

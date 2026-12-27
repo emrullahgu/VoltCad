@@ -1141,8 +1141,11 @@ function closedRing(it) {
 // ---------------------------------------------------------------- kayıt yolu değişince göreli yollar
 
 registerSavePathHook((path) => {
-  const doc = model();
+  const doc = model(), run = () => relocate(doc, path);
   if (!doc || !path) return false;
+  return registry.sideState ? registry.sideState.quietly(doc, run) : run(); // geri al dosyanın yeni yerine göre yazılan yolu eskiye döndürmez
+});
+function relocate(doc, path) {
   let changed = false;
   for (const [name, b] of xrefBlocks(doc)) {
     const x = b._xref;
@@ -1154,7 +1157,7 @@ registerSavePathHook((path) => {
     if (np && np !== x.path) { doc.blocks.set(name, { ...b, _xref: { ...x, path: np, pathType: pathTypeOf(np) === 'full' ? 'full' : 'relative' } }); changed = true; }
   }
   return changed;
-});
+}
 
 // LISP / test erişimi
 export const _xrefInternals = { prepare, applyPrepared, attachFlow, attachExisting, reloadXrefs, unloadXrefs, detachXrefs, bindXrefs, renderPalette, checkStatus, resolveAll, readCandidates, cacheGet, cachePut, S };

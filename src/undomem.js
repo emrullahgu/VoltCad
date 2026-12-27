@@ -239,6 +239,7 @@ export function combineOps(doc, ops, label = null) {
     label: lbl, changes: [], ops: list,
     hooks: {
       bytes, ...(list.every((o) => o.hooks?.pano) ? { pano: true } : {}), // yalnız pano adımları birleşti (panelkeys.js panelStep)
+      ...(list.every((o) => o.hooks?.quiet) ? { quiet: true } : {}), // yalnız dosyayı değiştirmeyen adımlar birleşti (sidestate.js)
       veto: () => { for (const o of list) { const why = o.hooks?.veto?.(); if (why) return why; } return null; }, // document.js undo
       undo: () => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; o.hooks?.before?.('undo'); doc._applyChanges([...o.changes].reverse(), 'before'); o.hooks?.undo?.(); } },
       redo: () => { for (const o of list) { o.hooks?.before?.('redo'); doc._applyChanges(o.changes, 'after'); o.hooks?.redo?.(); } },

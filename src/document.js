@@ -529,7 +529,7 @@ export class CadDocument {
     op.hooks?.undo?.();
     this.redoStack.push(op);
     side?.accept(this);
-    this.dirty = true;
+    if (!op.hooks?.quiet) this.dirty = true; // quiet: dosyada değişen yoksa kaydetmek sorulmaz (src/sidestate.js)
     if (EXT.commitHooks?.length) notifyCommit(this, 'undo', op);
     this.emit('change');
     return op.label;
@@ -543,7 +543,7 @@ export class CadDocument {
     op.hooks?.redo?.();
     this.undoStack.push(op);
     EXT.sideState?.accept(this);
-    this.dirty = true;
+    if (!op.hooks?.quiet) this.dirty = true;
     if (EXT.commitHooks?.length) notifyCommit(this, 'redo', op);
     this.emit('change');
     return op.label;

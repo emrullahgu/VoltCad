@@ -45,10 +45,11 @@ export function ensureAttdefs(doc, blockName) {
   if (!b) return null;
   const have = new Set((b.entities || []).filter((x) => x.type === 'ATTDEF').map((x) => x.tag));
   const mk = (tag, x, y, h, flags) => ({ type: 'ATTDEF', layer: '0', colorIndex: 0, tag, prompt: tag, text: '', startPoint: { x, y }, endPoint: { x, y }, textHeight: h, rotation: 0, xScale: 1, halign: 0, valign: 0, flags });
-  if (!have.has('DEVRE')) b.entities.push(mk('DEVRE', 0.45, 0.35, 0.28, 0));
-  if (!have.has('PANO')) b.entities.push(mk('PANO', 0.45, -0.1, 0.2, 1));
-  if (!have.has('GUC')) b.entities.push(mk('GUC', 0.45, -0.4, 0.2, 1));
-  return b;
+  const add = [['DEVRE', 0.45, 0.35, 0.28, 0], ['PANO', 0.45, -0.1, 0.2, 1], ['GUC', 0.45, -0.4, 0.2, 1]].filter(([tag]) => !have.has(tag)).map((x) => mk(...x));
+  if (!add.length) return b;
+  const next = { ...b, entities: [...(b.entities || []), ...add] }; // yeni tanım: yerinde eklenseydi geri alınamazdı (src/sidestate.js)
+  doc.blocks.set(blockName, next);
+  return next;
 }
 
 const attrText = (a) => (typeof a.text === 'object' ? a.text.text : a.text) ?? '';

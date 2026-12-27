@@ -94,6 +94,10 @@ test('FOTOMETRİ → SAHTERENK: SOLID hücreleri + lejant E-AYD-RENK katmanında
   assert.ok(doc.layers.has('E-AYD-RENK'));
   const first = doc.items.get(doc.order[0]).e;
   assert.equal(first.type, 'SOLID', 'dolgular çizim sırasında en altta');
+  // yazma ve çizim sırası tek geri alma adımıdır; yinelenince dolgular yine en altta
+  const renk = () => [...doc.items.values()].filter((it) => it.e.layer === 'E-AYD-RENK').length, say = renk();
+  doc.undo(); assert.equal(renk(), 0); doc.redo(); assert.equal(renk(), say);
+  assert.equal(doc.items.get(doc.order[0]).e.type, 'SOLID', 'yinele: dolgular en altta');
   // IMAGE çıktısı
   ed.run('SAHTERENK');
   project.ext.lightviz.settings.out2d = 'image'; project.ext.lightviz.settings.legend = false;
