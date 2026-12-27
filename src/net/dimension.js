@@ -229,7 +229,7 @@ export function izOf(pn, row, S, n = 1, loaded = 3, user = row) {
   const uIz = pos(user?.Iz);
   if ((row.mat || 'Cu') !== 'Cu' || uIz || !hasTable(ins)) return { manual: true, ins, method, Iz0: uIz, IzTot: uIz, why: (row.mat || 'Cu') !== 'Cu' ? t('Al iletken') : !hasTable(ins) ? t('60 °C kauçuk yalıtım') : t('Iz elle girilmiş') };
   const r = izCorrected(S, o);
-  if (!r) return { manual: false, ins, method, Iz0: null, IzTot: null, why: t('{method} yönteminde {S} mm² için tablo değeri yok', { method, S }) };
+  if (!r) return { manual: false, ins, method, Iz0: null, IzTot: null, why: +S > 0 ? t('{method} yönteminde {S} mm² için tablo değeri yok', { method, S }) : t('kesit girilmemiş') };
   return { manual: false, ins, method, Iz0: r.Iz, kt: r.kt, kg: r.kg, ksoil: r.ksoil, kgMissing: !!r.kgMissing, kgOut: !!r.kgOut, izMiss: r.izMiss.length ? r.izMiss : row.izMiss || [], izUnk: r.izUnk || row.izMiss?.length > 0, group: o.group, IzC: r.IzC, IzTot: r.IzC * n };
 }
 

@@ -8,5 +8,11 @@
   "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "Inserire i dati mancanti o la modalità di esercizio della sorgente indicata nel messaggio; nei sistemi TN-S e TN-C-S questa verifica non dipende dalla sorgente per i circuiti protetti da differenziale",
   "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "Comando sconosciuto: \"{cmd}\". Per questo usare: {list}",
   "Devre silindi: {no}": "Circuito eliminato: {no}",
-  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Circuito {no} eliminato. Per annullare, chiudere la finestra e premere Ctrl+Z"
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "Circuito {no} eliminato. Per annullare, chiudere la finestra e premere Ctrl+Z",
+  "Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Ze non calcolabile, dato mancante o non valido per il cavo di alimentazione del quadro {pano}: {list}",
+  "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze sconosciuta; nella finestra PANEL compilare il campo \"Ze Ω\" o i dati \"{button}\"",
+  "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "Potere di interruzione non verificabile: Ik3 sconosciuta; nella finestra PANEL compilare il campo \"Ik3 kA\" o i dati \"{button}\"",
+  "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "Potere di interruzione non verificabile: il modello di rete ha una sorgente aggiuntiva, ma mancano i dati della sorgente del progetto; nella finestra PANEL fare clic su \"{button}\" e inserire la potenza del trasformatore e uk",
+  "{label} kilitli ({state}) ama \"{mode}\" modunda {act}": "{label} è bloccato ({state}), ma in modalità \"{mode}\": {act}",
+  "Mod {i}": "Modalità {i}"
 }

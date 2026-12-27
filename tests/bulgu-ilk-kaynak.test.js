@@ -6,6 +6,8 @@ import { panelNetSc, scAnalyze } from '../src/net/shortcircuit.js';
 import { buildNetModel, normalizeNet, SOURCE_DEFAULTS } from '../src/net/model.js';
 import { suggestModes, topology } from '../src/net/opmodes.js';
 import { dimensionProject } from '../src/net/dimension.js';
+import fs from 'node:fs';
+import { setLang, addCatalog } from '../src/i18n.js';
 import pack from '../src/rules/panel.js';
 
 const source = { kind: 'trafo', Sr: 400, uk: 4, Pk: 4.6, SkQ: 250 };
@@ -59,4 +61,13 @@ test('tali panodaki yedek kaynağın önerilen modu üst panoyu geri beslemez; k
   assert.ok(!T.issues.some((i) => i.code === 'backfeed')); assert.equal(r.ok, true);
   const M = buildNetModel({ project: r.P, net: normalizeNet({ sources: [kaynak('ups', {}, { bus: 'TP' })] }) }); M.switches.get('M:TP').locked = true;
   assert.equal(suggestModes(M).find((m) => m.kind === 'emergency').sw['M:TP'], undefined);
+});
+
+test('kilitli şalter iletisi arayüz dilindedir', () => {
+  const net = normalizeNet({ sources: [kaynak('gen')], couplings: [{ id: 'K1', a: 'ADP', b: 'TP', normal: 'open', locked: true }] }), M = buildNetModel({ project: { list: list(), source }, net });
+  const al = () => topology(M, { id: 'X', name: 'M1', sw: { 'Q:K1': 'closed' } }).issues.find((i) => i.code === 'lockedChanged').text;
+  assert.match(al(), /kilitli \(açık\) ama "M1" modunda kapatılıyor/);
+  const dir = new URL('../src/locales/en/', import.meta.url);
+  for (const f of fs.readdirSync(dir)) if (f.endsWith('.json') && !f.startsWith('_')) addCatalog('en', JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')));
+  setLang('en'); try { assert.match(al(), /is locked .* in mode "M1"/); assert.doesNotMatch(al(), /kilitli|modunda/); } finally { setLang('tr'); }
 });

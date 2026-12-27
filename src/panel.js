@@ -430,6 +430,7 @@ export function computeProject(list, src = null) {
     // elle girilen Ik3 zincirde hesaplanandan küçükse Icn, hesaplanan değere de yetmedikçe "uygun" değildir (icnStatus why 'net')
     if (!ik3Auto && !ikNet && res.Ik3 > 0 && sc?.Ik3 / 1000 > (1 + 1e-6) * res.Ik3 && ikChainOk(pn)) res.ik3Net = sc.Ik3 / 1000;
     if (ikUnk) res.IkUnk = true;
+    if (nk?.unk) res.netSrcUnk = true; // panoya Ik3 girmek yetmez: ağ zarfı proje kaynağının verisini ister (icnWhy)
     if (alt.length) { res.altSrc = alt.map((s) => s.name); res.altMiss = alt; for (const r of res.rows) if (r.loopMiss === 'SRC') r.altMiss = alt; }
     res.ZeIk = eff.ZeIk ?? ze.z; // en büyük akımın döngüsü (ağdaki en küçük akım değil)
     busy.delete(pn.name);
@@ -548,6 +549,7 @@ function applySelectivity(pn, res) {
 export function izWhy({ mat, ins, method, S }, t) {
   if ((mat || 'Cu') !== 'Cu') return t('Al iletken');
   if (!hasTable(ins)) return t('60 °C kauçuk yalıtım (H05RN/H07RN): IEC 60364-5-52 tablosu yok');
+  if (!(+S > 0)) return t('kesit girilmemiş');
   return t('{method} yönteminde {s} mm² için tablo değeri yok', { method, s: S });
 }
 

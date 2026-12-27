@@ -8,5 +8,11 @@
   "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "메시지에 표시된 전원의 누락된 데이터나 운전 모드를 입력하세요. TN-S 및 TN-C-S 계통에서 누전차단기로 보호되는 회로는 이 검사가 전원에 좌우되지 않습니다",
   "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "알 수 없는 명령: \"{cmd}\". 이 작업에 사용할 명령: {list}",
   "Devre silindi: {no}": "회로 삭제됨: {no}",
-  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "회로 {no}이(가) 삭제되었습니다. 되돌리려면 창을 닫고 Ctrl+Z를 누르세요"
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "회로 {no}이(가) 삭제되었습니다. 되돌리려면 창을 닫고 Ctrl+Z를 누르세요",
+  "Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Ze를 계산할 수 없음, 분전반 {pano} 급전 케이블의 누락되었거나 잘못된 값: {list}",
+  "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze 미상; PANEL 창에서 \"Ze Ω\" 칸이나 \"{button}\" 데이터를 입력하세요",
+  "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "차단용량 검증 불가: Ik3 미상; PANEL 창에서 \"Ik3 kA\" 칸이나 \"{button}\" 데이터를 입력하세요",
+  "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "차단용량 검증 불가: 네트워크 모델에 추가 전원이 있지만 프로젝트 전원 데이터가 없음; PANEL 창에서 \"{button}\"을 누르고 변압기 용량과 uk를 입력하세요",
+  "{label} kilitli ({state}) ama \"{mode}\" modunda {act}": "{label}은(는) 잠겨 있지만({state}) \"{mode}\" 모드에서: {act}",
+  "Mod {i}": "모드 {i}"
 }
