@@ -59,7 +59,7 @@
   "Tipte Ipk yok — dinamik dayanım denetlenmedi ({sc434}: koruma cihazı akım sınırlaması ile değerlendirin)": "لا توجد قيمة Ipk في النوع — لم يُتحقق من التحمل الديناميكي ({sc434}: قيّمه وفق تحديد التيار لجهاز الحماية)",
   "KURGUSAL örnek tip kullanılıyor — gerçek ürün verisini katalogdan girin": "يُستخدم نوع نموذجي افتراضي — أدخِل بيانات منتج حقيقية من الكتالوج",
   "Arıza süresi tk = {tk} s > tcw = {tcw} s — I²t eşdeğeri kullanıldı": "مدة العطل tk = {tk} s > tcw = {tcw} s — استُخدم مكافئ I²t",
-  "Ağ çözülemedi: bir dalın empedansı sıfır ya da kaynağa bağlı olmayan bara var. Kablo boyu ve kesiti ile kaynak bağlantılarını denetleyin.": "تعذّر حل الشبكة: ممانعة أحد الفروع صفر أو يوجد قضيب غير متصل بمصدر. تحقق من طول الكابل ومقطعه ومن توصيلات المصادر.",
+  "Ağ çözülemedi: bir dalın empedansı sıfır ya da kaynağa bağlı olmayan bara var. Kablo boyu ve kesiti ile kaynak bağlantılarını denetleyin.": "تعذّر حل الشبكة: معاوقة أحد الفروع صفر أو يوجد قضيب غير متصل بمصدر. تحقق من طول الكابل ومقطعه ومن توصيلات المصادر.",
   "Deşarj (en kötü: üretimle birlikte)": "تفريغ (أسوأ حالة: مع التوليد)",
   "Şarj (FV fazlasını depolar)": "شحن (يخزّن فائض PV)",
   "Boşta": "خامل",

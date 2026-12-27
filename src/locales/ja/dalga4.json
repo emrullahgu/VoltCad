@@ -2740,7 +2740,7 @@
   "KLEMENS PLANI": "端子台図",
   "Klemens dizisi {value}": "端子台 {value}",
   "MALZEME LİSTESİ": "部材表",
-  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "数量は図面上の機器数と分電盤表のカタログ参照情報から算出します。同じカタログIDが両方にある場合は多い方の数量を採用します (単線結線図の記号と分電盤の回路は同一機器として数えます)。ケーブル数量は回路長 (m) の合計です。切断ロスや接続用の余長は加算しません。",
+  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "数量は図面上の機器数と分電盤表のカタログ参照情報から算出します。同じカタログIDが両方にある場合は多い方の数量を採用します (単線結線図の記号と分電盤の回路は同一機器として数えます。別機器として数える場合は panelMerge: sum を使用します)。ケーブル数量は回路長 (m) の合計です。切断ロスや接続用の余長は加算しません。",
   "PANO CETVELLERİ": "分電盤表",
   "Pano {value}": "分電盤 {value}",
   "Değerler pano cetveli hesabından alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır.": "数値は分電盤表の計算結果から取得します: IzはIEC 60364-5-52 附属書Bの表に基づき、電圧降下はIEC 60364-5-52 箇条525の限度値に基づきます。本報告書には数値のみを記載します。計算の詳細は電気計算書を参照してください。",

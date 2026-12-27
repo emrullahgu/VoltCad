@@ -8,7 +8,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 
 ## Ne yapar
 - **Cihaz = bir DT.** Aynı tam tanımı (sayfa yapısı + cihazın kendi `ISLEV`/`KONUM` öznitelikleri + `DT`, ör. `=KUM+TP1-K1`) taşıyan şema sembolleri tek cihazın işlevleridir. Ana işlev (bobin, buton, lamba, motor) cihazı temsil eder; yan işlevler (ana kontaklar, yardımcı kontaklar, klemensler) ona bağlıdır. Parça bilgisi (kontak kapasitesi) ana işlevdedir.
-- **Çapraz referans:** her kontağın yanına bobininin adresi (`/3.2` = sayfa 3, sütun 2) yazılır; bobinin altına kontak görüntüsü (hangi kontak, uç adları, hangi sayfa/sütunda) çizilir. Kesinti noktaları adlarıyla eşleşir ve birbirlerini gösterir.
+- **Çapraz referans:** her kontağın yanına bobininin adresi (`/3.2` = sayfa 3, sütun 2) yazılır; bobinin (koruma cihazında açtırma elemanı kutusunun) altına kontak görüntüsü (hangi kontak, uç adları, hangi sayfa/sütunda) çizilir. Kesinti noktaları adlarıyla eşleşir ve birbirlerini gösterir.
 - **Otomatik güncelleme:** işlev sembolü taşınınca, eklenince, silinince ya da DT değişince başvurular kendiliğinden güncellenir (aynı alanda aynı geri alma adımında).
 - **Denetim:** bobinsiz kontak, bağlanmamış kontak, çift bobin, aynı uç adı, kapasite aşımı, eşsiz / adsız kesinti noktası, sayfasız işlev ve güncel olmayan başvurular kural bulgusu olarak Mesajlar paletine düşer<!-- geliştirici --> (`src/rules.js` tek bulgu şeması, paket `crossref`)<!-- /geliştirici -->.
 - **Yeni şema sembolleri** (Semboller sekmesi → `sema` grubu, katman `E-KUMANDA`): bobin, kapayan / açan / değişken kontak, ana kontak, kapayan / açan buton, sinyal lambası, 3~ motor, klemens, kesinti noktası, PE. Her sembolde uç (pin) meta verisi vardır.

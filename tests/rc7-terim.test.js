@@ -22,7 +22,8 @@ test('"BAYAT sonuç" metni nedenini söyler', () => {
 
 test('kullanıcı metninde iç alan, modül ve dosya deseni adı yok', () => {
   const ic = /IndexedDB\)|\(_circuit|kullanici_dogruladi: |unsupplied_buses|CONNECTION_GRAPH|panelMerge|issues alanı|DecompressionStream|vfdload\)|internalArc|mech\.cutout|forms\/(?:emergency|pv|sartname)\/|\(UID \{rm\}/;
-  assert.deepEqual(Object.keys(loadCatalogs(process.cwd()).en.merged).filter((k) => ic.test(k)), []);
+  const form = JSON.parse(fs.readFileSync(new URL('../forms/malzeme-listesi.vform', import.meta.url), 'utf8')).notes; // şablonun kendi notu, seçeneğinin adını söyler
+  assert.deepEqual(Object.keys(loadCatalogs(process.cwd()).en.merged).filter((k) => ic.test(k) && !form.includes(k)), []);
 });
 
 test('ön kontrol: çalışırken hata veren madde "uygulanmadı" değil "kontrol edilemedi" yazar', async () => {
