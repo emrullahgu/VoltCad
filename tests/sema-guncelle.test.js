@@ -85,3 +85,8 @@ test('KORUMA grafiği: ayar değişince bildirilir, yerinde yenilenir; işaretsi
   doc.addEntities('eski', chartEntities(chartModel(exampleState()))); assert.deepEqual(bulgu(doc, project), [], 'işaretli grafik varken');
   doc.deleteIds('sil', doc.order.filter((id) => doc.items.get(id).e._panoCiz?.startsWith('koruma'))); f = bulgu(doc, project); assert.deepEqual(f.map((x) => x.severity), ['unchecked']);
 });
+
+test('pafta sekmesindeyken çalışmaz: geri alma adımı modeldedir', () => {
+  const { S, doc, project, c } = kur(); c.P = 30; S.app.inLayout = true; const n = doc.undoStack.length;
+  S.go('SEMAGUNCELLE'); assert.match(S.msg, /Model sekmesine geçin/); assert.equal(doc.undoStack.length, n); assert.equal(bulgu(doc, project).length, 2); S.app.inLayout = false;
+});

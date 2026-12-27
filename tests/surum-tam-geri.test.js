@@ -35,6 +35,7 @@ test('her bölüm sürümdeki hâline döner; geri al ve yinele tam, tek adım',
   for (const re of [/paftalar/, /gruplar/, /pano projesi/, /ağ modeli/, /revizyon kayıtları/, /yazı stili/, /çizim değişkenleri/, /adlandırılmış görünümler/]) assert.match(son(W), re);
   doc.undo(); await settle(); assert.deepEqual(diff(sonra, snapshot(W)), []); assert.equal(doc.layouts[0], pafta); assert.equal(doc.layouts[0]._doc.undoStack.length, 1, 'paftanın kendi geri alma geçmişi kalır');
   doc.redo(); await settle(); assert.deepEqual(sil(diff(once, snapshot(W))), []);
+  project.ext.dwgout = { son: 'a.dwg' };
   await geri(W, 'Onay A'); assert.match(son(W), /zaten bu sürümle aynı/); assert.equal(doc.undoStack.length, n + 1);
 }));
 

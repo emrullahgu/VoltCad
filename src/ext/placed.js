@@ -53,7 +53,9 @@ const nameOf = (x) => (x.kind === 'tek' ? `${x.name}: ${t(KIND.tek)}` : x.text |
 
 /** Eskiyen bütün şemaları yerinde, tek geri alma adımıyla yeniden çizer → {done, left} */
 export function refreshPlaced() {
-  const H = getHost(), doc = H.modelDoc, ctx = createContext({ doc, project: H.project?.() || { list: [] } });
+  const H = getHost(), doc = H.modelDoc;
+  if (H.app.inLayout) { H.app.message(t('Tek hat şeması model alanına yerleştirilir — Model sekmesine geçin'), true); return { done: [], left: [] }; } // geri alma adımı modelin yığınındadır
+  const ctx = createContext({ doc, project: H.project?.() || { list: [] } });
   const list = stalePlaced(doc, nowOf(ctx), Object.keys(PLACED));
   const r = redrawPlaced(doc, list, ctx, (e, a, [x, y]) => transformEntity(e, mul(translate(x, y), mul(rotate(a), translate(-x, -y)))));
   if (r.done.length) { doc.addEntities(t('Şemaları güncelle'), r.ents, r.gone); H.renderLayers?.(); H.editor?.sel?.clear?.(); H.editor?.selectionChanged?.(); }

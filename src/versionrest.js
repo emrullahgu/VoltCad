@@ -26,10 +26,12 @@ const same = (a, b) => a === b || safeJson(a ?? null) === safeJson(b ?? null);
 const noView = (x) => { if (!x) return null; const { views, ovr, vps, ...r } = x; void views; void ovr; void vps; return Object.keys(r).length ? r : null; };
 const labelOf = (k) => t(LABEL[k] || DXF_LACKS[k]?.label || k);
 
+/** Programın yazdığı günlük (src/tabs/projects.js LOGS): kullanıcı verisi değildir */
+const LOGS = new Set(['dwgout', 'dwginplace']);
 /** Pano projesinin kullanıcı verisi farklı mı; kendiliğinden oluşan hesap ayarı fark sayılmaz (projectSig: src/sidestate.js; görüntüleyici paketine girmesin diye oradan) */
 function projectDiffers(a, b) {
   const own = ({ list, source, meta }) => (EXT.sideState?.projectSig || safeJson)({ list, source, meta }), A = a.ext || {}, B = b.ext || {};
-  return own(a) !== own(b) || [...new Set([...Object.keys(A), ...Object.keys(B)])].some((k) => (B[k] === undefined ? true : A[k] === undefined ? extContent(B[k]) !== undefined : !same(A[k], B[k])));
+  return own(a) !== own(b) || [...new Set([...Object.keys(A), ...Object.keys(B)])].some((k) => !LOGS.has(k) && (B[k] === undefined ? true : A[k] === undefined ? extContent(B[k]) !== undefined : !same(A[k], B[k])));
 }
 
 /**
