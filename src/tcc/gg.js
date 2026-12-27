@@ -83,7 +83,7 @@ function breakerEnvelope(m) {
   if (m.model === 'MCB-60898' && m.std) {
     const c = P.mcb.conventional, { magLo, magHi } = m.std, t255 = In > 32 ? c.t255maxGt32 : c.t255maxLe32;
     return {
-      lo: (I) => (I <= c.Int * In ? Infinity : loFrom([[c.I255 * In, c.t255min], [magLo, P.mcb.magTime]], I)),
+      lo: (I) => (I <= c.Int * In ? Infinity : loFrom([[c.I255 * In, c.t255min], [magLo, P.mcb.magTime * (1 + 1e-9)]], I)), // alt sınırda 0,1 s içinde açmaz
       hi: (I) => (I >= magHi ? P.mcb.magTime * (1 - 1e-9) : hiFrom([[c.It * In, c.t], [c.I255 * In, t255]], I)), // ani bölgede t < 0,1 s
       pickLo: m.pickLo, pickHi: m.pickHi, fast: magHi, inst: magLo,
     };
