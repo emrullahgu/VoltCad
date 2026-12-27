@@ -13,6 +13,7 @@
 import { evaluateFormula } from '../formula/deps.js';
 import { isErr } from '../formula/values.js';
 import { round } from '../report-round.js';
+import { UNIT_MM } from '../units.js';
 import { csvGuard, csvUnguard, csvGuardData, csvUnguardData } from '../csvout.js';
 import { mtextPlain, plainToMText } from '../text/mtext.js';
 
@@ -52,7 +53,7 @@ export function styleTable(doc) {
   const s = doc.tableStyles;
   if (s && s.tbl && Object.keys(s.tbl).length) { if (!findStyle(s, s.cur)) s.cur = Object.keys(s.tbl)[0]; return s; }
   // Birim metre / inç ise varsayılan ölçüler çizim birimine çevrilir (mm değerleri)
-  return (doc.tableStyles = { cur: 'Standard', tbl: { Standard: defaultTableStyle('Standard', { 1: 1 / 25.4, 2: 1 / 304.8, 5: 0.1, 6: 0.001 }[doc.units] || 1) } });
+  return (doc.tableStyles = { cur: 'Standard', tbl: { Standard: defaultTableStyle('Standard', 1 / (UNIT_MM[doc.units] ?? 1)) } });
 }
 const findStyle = (s, name) => { const u = up(name); for (const [k, v] of Object.entries(s.tbl)) if (up(k) === u) return v; return null; };
 export function tableStyleOf(doc, name) { const s = styleTable(doc); return findStyle(s, name) || findStyle(s, 'Standard') || findStyle(s, s.cur); }

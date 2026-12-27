@@ -11,6 +11,7 @@
 
 import { paperById, canonicalMediaName, paperFromMediaName, orientedSize, sheetForSize } from './papers.js';
 import { layoutLimitsIn } from './plotcalc.js';
+import { isImperial } from '../units.js';
 
 export const AREAS = Object.freeze(['display', 'extents', 'limits', 'window', 'layout', 'view']);
 export const SHADE = Object.freeze(['asDisplayed', 'wireframe', 'hidden', 'rendered']);
@@ -75,7 +76,7 @@ export const paperUnitMm = (setup) => (setup?.units === 'in' ? 25.4 : 1);
  */
 export function layoutUnitsOf(doc, layoutName) {
   const L = (doc?.layouts || []).find((x) => x.name === layoutName);
-  if (!L?.min || !L?.max || ![1, 2, 3, 8, 9, 10].includes(+doc.units)) return 'mm';
+  if (!L?.min || !L?.max || !isImperial(doc.units)) return 'mm';
   const m = Math.max(L.max.x - L.min.x, L.max.y - L.min.y);
   return m > 0 && m <= 70 ? 'in' : 'mm';
 }

@@ -117,11 +117,11 @@ bekler.** Hepsi varsayılan açıktır, ayar penceresinden tek tek kapatılabili
 | Antet alanları | Etiketli değerler: ÇİZEN, TASARLAYAN, KONTROL EDEN, ONAYLAYAN, MÜELLİF, İŞVEREN, DRAWN BY … (ad); SİCİL, TC, VKN … (numara); TEL, ADRES, E-POSTA … (iletişim). Metin (`ÇİZEN: …`), öznitelik anahtarı (`{CIZEN: …}`) ve öznitelik çifti (`{tag, value}`) biçimleri | `[AD_n]`, `[NO_n]`, `[ILETISIM_n]` | Genel `NAME` / `AD` etiketi yalnız öznitelik çiftinde geçerlidir: katman ve blok adları (`name`) gizlenmez. Zayıf etiketler (TASARIM, KONTROL, ONAY, SORUMLU, ÇİZİM, DESIGNED, CHECKED, APPROVED) teknik anlamda da kullanıldığı için değer yalnız kişi adına benziyorsa gizlenir (`KONTROL: uygun`, `Tasarım: 4x16 mm² NYY`, `Sorumlu: Hat 3` kalır) ve JSON anahtarı olarak sayılmaz |
 | Unvanlı adlar | Müh., Elk. Müh., Mimar, Dr., Doç., Prof., Av., Sn., Sayın, Bay, Bayan … + en çok 4 büyük harfli sözcük | `[AD_n]` | Tümü büyük harfle yazılmış unvan da tanınır (`SN. AHMET YILMAZ`) |
 | Dosya yolu | `C:\Users\<ad>\`, `/home/<ad>/`, `/Users/<ad>/` | `[KULLANICI_n]` | Windows yolunda harf büyüklüğü fark etmez |
-| Kendi listem | Kullanıcının yazdığı terimler (firma, kişi, adres), büyük / küçük harf ayrımı yapılmaz | `[GIZLI_n]` | Terimi bir kez yazmak yeter: `Işık Elektrik` eklenince `IŞIK ELEKTRİK`, `ışık elektrik` ve `Işık Elektrik'in` de gizlenir; sözcükler ayrı satırlarda olsa da bulunur. `i`, `ı`, `İ` ve `I` aynı harf sayılır. Yalnız tam sözcük eşleşir: `İzmir` terimi `izmirli` sözcüğünü gizlemez |
+| Kendi listem | Kullanıcının yazdığı terimler (firma, kişi, adres), büyük / küçük harf ayrımı yapılmaz | `[GIZLI_n]` | Terimi bir kez, doğru yazımıyla eklemek yeter. `Işık Elektrik` terimi `IŞIK ELEKTRİK`, `ışık elektrik`, `Işık Elektrik'in`, `ISIK_ELEKTRIK.dwg`, `E-IŞIK-ELEKTRİK` ve `isikelektrik.com` yazımlarını da gizler. Sözcükler ayrı satırlarda ya da biçim kodlarının arasında olsa da bulunur. Uzun metin `…` ile kırpılmışsa terimin kalan başı da gizlenir (en az 3 harf). Beş harften kısa terim aksansız yazılmış biçimde aranmaz: `Şen` terimi `sen` sözcüğünü gizlemez. Yalnız tam sözcük eşleşir: `İzmir` terimi `izmirli` sözcüğünü gizlemez. Çince ve Japoncada sözcükler bitişik yazıldığı için terim metnin içinde de bulunur |
 
 Ek kurallar:
 
-- JSON araç sonuçlarında yalnız dize değerleri taranır. Sayılar, mantıksal değerler ve anahtar adları hiç değişmez (geometri
+- JSON araç sonuçlarında dize değerleri ve anahtar adları taranır (anahtar bir katman adı olabilir). Sayılar ve mantıksal değerler hiç değişmez (geometri
   bozulmaz; testte bütün sayıların birebir aynı kaldığı denetlenir).
 - Aynı değer aynı proje içinde hep aynı yer tutucuyu alır. Model `[AD_1]`'e tutarlı biçimde başvurabilir.
 - Çok turlu sohbet: model yanıtı yerelde geri açılıp geçmişe öyle girdiği için, bir kez gizlenmiş her değer sonraki gönderimlerde
@@ -134,6 +134,8 @@ Ek kurallar:
 
 - Gizleme desen tabanlıdır, kaçırma olur. Hiç etiketle ya da unvanla görülmemiş serbest metindeki ad ("Mehmet Kaya kontrol etti")
   yakalanmaz. Bu yüzden önizleme zorunludur ve önizleme kalan şüpheli desenleri (e-posta, IBAN, telefon, TCKN, yol) ayrıca listeler.
+- "Kendi listem"deki terim çekim ekiyle bitişik yazılmışsa (`Иванова`, `Kowalskiego`, `YILMAZLAR`) gizlenmez; böyle biçimleri ayrı terim olarak ekleyin.
+- Kendi listenizde yalnız ad (`Ahmet`) varsa etiketsiz ve unvansız metindeki soyadı açık kalır. Etiketli alanda ve unvandan sonra adın tamamı gizlenir.
 - Etiketli alanda bir kez gizlenen tek sözcüklü ad (`Kaya`) başka yerde büyük harfle (`KAYA`) geçerse gizlenmez; böyle adları "Kendi listem"e ekleyin.
 - Öneksiz cep numarası etiketsiz düz metinde ("ara 532 123 45 67") yakalanmaz; ölçü listeleriyle karışmaması için bilinçli seçimdir.
 - Yanlış pozitif olabilir: güçlü ad etiketlerinde (ÇİZEN, ONAYLAYAN …) değer ne olursa olsun gizlenir; bir kez gizlenen kısa bir değer

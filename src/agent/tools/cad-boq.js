@@ -14,7 +14,7 @@ import { tameAngle } from '../../angle.js'; // Ü7
 import { projectBoq } from '../../boq.js';
 import { pathOf } from '../../modify2.js';
 import { collectInstances, insertCount } from '../../count.js';
-import { TOOL_SOURCE, MAX_RESULT_BYTES, TOKEN_BUDGET, fitRows, r3, wcmatchFn } from './cad-read.js';
+import { TOOL_SOURCE, MAX_RESULT_BYTES, TOKEN_BUDGET, clip, fitRows, r3, wcmatchFn } from './cad-read.js';
 import { UNIT_METERS } from '../../units.js';
 import { t } from '../../i18n.js';
 
@@ -138,9 +138,9 @@ export function createCadBoqTool(deps = {}, opts = {}) {
         if (!list.length) out.project = { available: false, reason: t('Pano projesi yok') };
         else {
           const b = projectBoq(list, deps.getDoc?.() || null, p.source || null);
-          const rows = b.rows.map((r) => ({ grp: r.grp, item: r.item, qty: r.qty, unit: r.unit, ...(r.note ? { note: String(r.note).slice(0, 200) } : {}) }));
+          const rows = b.rows.map((r) => ({ grp: r.grp, item: r.item, qty: r.qty, unit: r.unit, ...(r.note ? { note: clip(r.note, 200) } : {}) }));
           // notlar başlıkta (fitRows yalnız satırları kısaltır): sayı ve boy sınırlı tutulur, bütçe aşılmasın
-          const notes = (b.notes || []).slice(0, 10).map((n) => String(n).slice(0, 300));
+          const notes = (b.notes || []).slice(0, 10).map((n) => clip(n, 300));
           out.project = fitRows({ available: true, notes, ...(b.notes?.length > 10 ? { notes_total: b.notes.length } : {}) }, rows, Math.floor(budget * (source === 'all' ? 0.5 : 1)), 'rows');
         }
       }

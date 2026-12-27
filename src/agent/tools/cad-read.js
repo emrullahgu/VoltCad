@@ -29,7 +29,8 @@ const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 /** Sayıyı 3 ondalığa yuvarlar (token tasarrufu; çizim birimi) */
 export const r3 = (v) => (Number.isFinite(+v) ? Math.round(+v * 1000) / 1000 : v);
 const pt = (p) => (p && Number.isFinite(+p.x) ? [r3(p.x), r3(p.y)] : null);
-const clip = (s, n = 120) => { const x = String(s ?? ''); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
+/** Metni kırpar; sondaki "…" gizleyiciye yarım kalmış adı bildirir (redact.js) */
+export const clip = (s, n = 120) => { const x = String(s ?? ''); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
 
 /**
  * Metin araması için katlama: Türkçe ve ASCII büyük harfler aynı sonuca iner (I, İ, ı, i → i). toLocaleLowerCase('tr')
