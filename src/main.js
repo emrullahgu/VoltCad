@@ -577,6 +577,7 @@ const openBuffer = (name, buffer, path = null) => inOpenQueue(() => loadBuffer(n
 async function loadBuffer(name, buffer, path = null) {
   if (!/\.(dwg|dxf)$/i.test(name)) { toast(t('Yalnızca .dwg ve .dxf dosyaları desteklenir'), true); return; }
   if (!(await openTarget(path))) return;
+  if (!path) EXT.filePlatform?.identify?.(name, buffer); // web: aynı adlı başka dosyanın pano verisi alınmasın
   const disk = saver.readDisk(path, buffer), head = fileHead(buffer); // Ü2.5: işçiye aktarılmadan önce; özet çizim yüklenince KENDİ sekmesine yazılır (Ü5.9)
   busy(true, t('{name} açılıyor… ({mb} MB)', { name, mb: (buffer.byteLength / 1048576).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
   const t0 = performance.now();
@@ -608,7 +609,7 @@ async function loadBuffer(name, buffer, path = null) {
     }
   } catch (err) {
     console.error(err);
-    EXT.fileTabs?.openFailed();
+    EXT.fileTabs?.openFailed(); EXT.filePlatform?.notOpened?.();
     if (err.cancelled) toast(t('Açılıştan vazgeçildi'));
     else toast(`${t('Dosya açılamadı: {message}', { message: err.message })} ${failAdvice(name, head, err)}`.trim(), true);
   } finally { busy(false); }

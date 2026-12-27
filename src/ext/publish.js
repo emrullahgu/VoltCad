@@ -7,6 +7,7 @@
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registerLayoutRename, registry as EXT } from '../ext-api.js';
 import { t, tc } from '../i18n.js';
+import { currentPath } from '../checkout.js';
 import { fileLoss, noticeLoss } from './openguard.js';
 import { liveViewRect, plotDate, plotNotes } from './plot.js';
 import { plotPdfMulti, plotHooks } from '../pdf.js';
@@ -58,7 +59,7 @@ registerLayoutRename((doc, from, to) => {
   if (Array.isArray(st.known)) st.known = [...new Set(st.known.map((n) => (String(n) === from ? to : n)))];
   if (back) { st.list.splice(back.at, 0, ...back.rows); if (Array.isArray(st.known)) st.known.push(from); }
 });
-const curPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
+const curPath = () => currentPath(H()?.app);
 async function pickFile(accept, filters) {
   const dk = desk();
   if (dk?.openFile) { const r = await dk.openFile(filters); return r ? { name: r.name, path: r.path || null, data: r.data } : null; }

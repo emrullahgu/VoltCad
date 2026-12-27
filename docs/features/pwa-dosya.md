@@ -135,3 +135,9 @@ Yeni dış bağımlılık yok (~350 satır kendi kodumuz). Planda isteğe bağl�
 - Tarayıcı Ctrl+N, Ctrl+T, Ctrl+W ve Ctrl+Tab'ı kendine ayırır. Karşılıkları: Alt+N yeni çizim, Alt+W kapat, Alt+PageDown /
   Alt+PageUp sonraki / önceki çizim. İpuçları ve menüler çalışılan ortamın kısayolunu gösterir.
 - Herhangi bir sekmede kaydedilmemiş değişiklik varsa sayfadan ayrılırken, sürüm yenilenirken ve dil değişirken uyarılır.
+
+## Dosya kimliği (aynı adlı iki dosya)
+Tarayıcı klasör yolunu vermez. Aynı adlı iki DWG / DXF'in pano verisi ve yerel kopyası karışmasın diye her dosyaya kalıcı kimlik verilir (`createFileIds`; IndexedDB `file-ids`, yalnız bu tarayıcıda):
+- Chromium'da dosya tutamağıyla (`isSameEntry`), tutamak yoksa ad ve içerik özetiyle tanınır. İndirilen kopya çizimin kimliğini sürdürür.
+- Dosya tanınmıyor ama aynı adla saklanmış pano verisi varsa kullanıcıya sorulur. "Hayır" denirse boş panoyla açılır; eski kayıt silinmez.
+- Sınır: tutamaksız tarayıcıda adı ve içeriği birebir aynı iki dosya tek dosya sayılır.

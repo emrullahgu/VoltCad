@@ -11,6 +11,7 @@ import { t, tn, numLocale } from '../i18n.js';
 import { isMac } from '../platform.js';
 import { showMenu } from './ctxmenu.js';
 import { recoveredName } from '../savesafe.js';
+import { abortable } from '../ui/dialogs.js';
 import { createTabs } from '../tabs/manager.js';
 import { recordBytes } from '../bigjson.js';
 import { tabLabels, tabShortcut, shortcutLabels } from '../tabs/model.js';
@@ -274,6 +275,16 @@ function askRecover(rows) {
         h('button', { class: 'btn', type: 'button', onclick: done(null) }, t('Sonra sor')), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: done('open') }, t('Kurtar'))));
   });
 }
+/** Tarayıcı klasörü vermez: adıyla saklanmış pano verisi bu dosyanın mı → true | false | null (yanıtsız). r: {t, p} */
+function askProject(name, r) {
+  const { h, openDlg } = host, panels = r.p.list.map((p) => p?.name).filter(Boolean);
+  return abortable(openDlg)((f, resolve, close) => {
+    const b = (v, label, cls) => h('button', { class: cls, type: 'button', autofocus: v, onclick: () => { resolve(v); close(); } }, label);
+    f.append(h('h2', {}, t('Kayıtlı pano verisi')),
+      h('p', {}, t('Bu tarayıcıda "{name}" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?', { name, panels: panels.slice(0, 6).join(', ') + (panels.length > 6 ? '…' : ''), when: new Date(r.t || 0).toLocaleString(numLocale()) })),
+      h('div', { class: 'actions' }, b(false, t('Hayır, boş panoyla aç'), 'btn'), b(true, t('Evet, bu dosyanın'), 'btn primary')));
+  });
+}
 /** Depo durumu: 'wait' deneniyor · 'off' bu oturumda açılamadı (kalıcı uyarı; yalnız kullanıcı kapatır) · 'ready' uyarı kalkar */
 function storageNotice(state) {
   if (!HAS_DOM) return;
@@ -377,7 +388,7 @@ export function init(H) {
   host = H;
   M = createTabs({
     H, sysvars: SYSVARS, docStates: () => registry.docStates, held: tabsHeld, modalOpen, ask: askClose, say: (k, d) => SAY[k]?.(d), store, idb: HAS_DOM && globalThis.indexedDB ? () => H.tabCore.idb() : null, storageOk: () => storageState() === 'ready',
-    newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), thumb, commitEdits,
+    newDrawingName: t('Yeni çizim.dxf'), fileReady: () => registry.fileReady?.(), handleOf: (st) => registry.filePlatform?.openHandle?.(st), fileIdOf: (st) => registry.filePlatform?.fileId?.(st), openingId: () => registry.filePlatform?.openingId?.(), askProject, thumb, commitEdits,
     changed: (why) => { paint(); if (why !== 'mark') persist(); },
   });
   registry.saveAllDrawings = async () => { const n = await M.saveAll(); if (n || !M.anyDirty()) toast(n ? tn('{n} çizim kaydedildi', n) : t('Kaydedilmemiş çizim yok')); return n; }; // SAVEALL: src/ext/filecmds.js

@@ -8,6 +8,7 @@ import { registerCommand, registerAction, registerSysvar, registerInit, getHost,
 import { prompt, promptTool, matchKeyword } from '../prompt.js';
 import { FORMATS, formatOf, formatLabel, normSaveFormat, dwgPrefix } from '../savefmt.js';
 import { allEntities } from '../lossreport.js';
+import { currentPath, savePathOf } from '../checkout.js';
 import { t } from '../i18n.js';
 
 const H = () => getHost();
@@ -24,11 +25,11 @@ registerSysvar('SAVEFORMAT', { type: 'string', init: 'DXF2004', scope: 'registry
 registerSysvar('DWGSAVENOTICE', { type: 'int', init: 1, values: [0, 1], scope: 'registry', desc: t('DWG çizimin ilk kaydında DXF kopyası yazılacağını açıkla (1 açık)') });
 const docOf = (c) => H()?.modelDoc || c?.doc;
 registerSysvar('DBMOD', { type: 'int', readOnly: true, desc: t('Çizim son kayıttan beri değişti mi (0: hayır)'), get: (c) => (docOf(c)?.dirty ? 1 : 0) });
-const pathOf = (c) => { const a = H()?.app || c?.app; return a?.savePath || a?.filePath || ''; };
+const pathOf = (c) => { return currentPath(H()?.app || c?.app) || ''; };
 registerSysvar('DWGTITLED', { type: 'int', readOnly: true, desc: t('Çizimin adı var mı (1: dosyadan açıldı ya da kaydedildi)'),
   get: (c) => { const a = H()?.app || c?.app; return pathOf(c) || a?.fileOps?.saver?.state.bound || (a?.fileName && !a.fileOps?.saver?.isUntitled()) ? 1 : 0; } });
 registerSysvar('DWGPREFIX', { type: 'string', readOnly: true, desc: t('Çizimin klasörü (tarayıcıda boş)'), get: (c) => dwgPrefix(H()?.app || c?.app) });
-registerSysvar('SAVENAME', { type: 'string', readOnly: true, desc: t('Son kaydedilen dosyanın yolu (kaydedilmediyse boş)'), get: () => { const b = H()?.app?.fileOps?.saver?.state.bound; return b ? b.path || b.name : ''; } });
+registerSysvar('SAVENAME', { type: 'string', readOnly: true, desc: t('Son kaydedilen dosyanın yolu (kaydedilmediyse boş)'), get: () => { const a = H()?.app, b = a?.fileOps?.saver?.state.bound; return a?.dwgSaved?.path || (b ? b.path || b.name : ''); } });
 
 // ---------------------------------------------------------------- komut satırı istemleri
 /** Seçenekli istem → seçilen kimlik | null (Esc) */
@@ -53,7 +54,7 @@ registerAction('saveascl', async (ed, app) => {
   const id = await askKeyword(ed, t('FARKLIKAYDET'), t('Dosya biçimini girin (geçerli: {fmt})', { fmt: formatLabel(g.fmt) }), sv.offered().map((f) => f.kw), g.fmt);
   if (!id) return;
   if (formatOf(id).ext === 'dwg') { await sv.save({ saveAs: true, format: id }); return; } // DWG yazıcılarının kendi rapor / kayıt penceresi var
-  const def = appOf(app).savePath && g.fmt === id && g.path ? g.path : sv.nameFor(id);
+  const def = savePathOf(appOf(app)) && g.fmt === id && g.path ? g.path : sv.nameFor(id);
   const typed = await askText(ed, t('Çizimin kaydedileceği dosya <{name}> (pencere için ~):', { name: def }));
   if (typed == null) return;
   if (typed === '~') { await sv.save({ saveAs: true, format: id }); return; }

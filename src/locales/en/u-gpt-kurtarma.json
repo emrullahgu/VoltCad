@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "Stored panel data",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "This browser has panel data stored under the name \"{name}\": {panels} ({when}). It may belong to a drawing with the same name in another folder. Does it belong to the file you are opening?",
+  "Hayır, boş panoyla aç": "No, open with an empty panel",
+  "Evet, bu dosyanın": "Yes, it belongs to this file",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "There is more than one template with this name; type its full path: {list}"
+}

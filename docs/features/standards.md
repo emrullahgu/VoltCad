@@ -11,7 +11,7 @@
   - **Özellik uyumsuz:** Ad standarttadır ama rengi, çizgi tipi, kalınlığı, yazı tipi, ölçü değişkenleri vb. farklıdır.
 - Her sorun için şunları yapabilirsiniz:
   - **Düzelt:** Önerilen ya da listeden seçilen standart nesneyle düzeltir.
-  - **Yok say:** Sorun çizime göre saklanır; "Geri al" ile yeniden açılır.
+  - **Yok say:** Sorun çizime göre saklanır; "Geri al" ile yeniden açılır. Özellik sorununda yok sayma, standardın istediği değere bağlıdır: standart başka değer isteyince sorun yeniden açılır.
   - **Seç:** Sorunu taşıyan model nesnelerini seçer.
   - **Önerilenlerin tümünü düzelt:** Önerisi olan bütün sorunları birlikte düzeltir.
 - Rapor alınabilir: **CSV** (Excel; UTF-8 BOM, `;` ayraç) ve **HTML** (yazdırılabilir).

@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "Dados de quadros armazenados",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "Este navegador tem dados de quadros armazenados com o nome \"{name}\": {panels} ({when}). Eles podem pertencer a um desenho com o mesmo nome em outra pasta. Pertencem ao arquivo que você está abrindo?",
+  "Hayır, boş panoyla aç": "Não, abrir com um quadro vazio",
+  "Evet, bu dosyanın": "Sim, são deste arquivo",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "Há mais de um modelo com esse nome; digite o caminho completo: {list}"
+}

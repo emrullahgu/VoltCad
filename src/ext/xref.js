@@ -33,6 +33,7 @@ import { UNIT_NAMES } from '../units.js';
 import { imageList } from '../raster/store.js';
 import { pathKind } from '../raster/paths.js';
 import { t, tn, N_, numLocale, fmtNum } from '../i18n.js';
+import { currentPath } from '../checkout.js';
 
 const INSUNITS_NAME = { ...UNIT_NAMES, 0: t('birimsiz'), 1: t('inç'), 2: t('fit'), 3: t('mil'), 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: t('yarda'), 14: 'dm' };
 const S = { panelEl: null, cache: new Map(), perDoc: new WeakMap(), dirs: null, opened: new Set(), pendingAttach: null, sel: null, checking: false };
@@ -58,7 +59,7 @@ const layerHooks = (doc) => {
 };
 const renameLayers = (doc, fwd, res) => { followCurrent(res?.newLayers, fwd); for (const [a, b] of res?.newLayers || []) for (const fn of registry.layerRename || []) { try { fn(doc, fwd ? a : b, fwd ? b : a); } catch (e) { console.warn('Katman adı kancası', e); } } };
 const xtx = (doc, label, mutate, extra = {}) => xrefTransaction(doc, label, mutate, { onRefresh, lead: leadOf(doc), ...extra });
-const hostPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
+const hostPath = () => currentPath(H()?.app);
 const msg = (tt, err = false) => { const h = H(); if (h?.app?.message) h.app.message(tt, err); else h?.toast?.(tt, err); };
 
 // ---------------------------------------------------------------- sistem değişkenleri

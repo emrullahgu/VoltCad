@@ -24,3 +24,15 @@ test('tarayıcı: .vcad "Kaydet" başkasının değiştirdiği dosyayı sormadan
     assert.equal(wrote, 2); assert.equal(body, 'BAŞKASI');
   } finally { for (const k of ['window', 'document']) if (old[k] === undefined) delete globalThis[k]; else globalThis[k] = old[k]; }
 });
+
+test('tarayıcı: aynı adlı iki dosya ayrı kimlik alır; kayıt yazılan dosyanın kimliğini verir, sekmeyle taşınır', async () => {
+  const { registry, setHost } = await import('../src/ext-api.js'), F = registry.filePlatform, kv = new Map();
+  setHost({ modelDoc: {}, toast() {}, h: () => ({}), openDlg: async () => null, tabCore: { idb: () => ({ get: async (k) => kv.get(k), put: async (k, v) => { kv.set(k, v); } }) } });
+  const dosya = (n) => ({ n, name: 'floor.dxf', isSameEntry: async (o) => o?.n === n }), ac = async (h) => { F.opened({ name: 'floor.dxf', data: new Uint8Array([1]), handle: h, file: null }); const r = await F.openingId(); F.notOpened(); return r; };
+  const bati = await ac(dosya('B')), dogu = await ac(dosya('D'));
+  assert.notEqual(bati.id, dogu.id); assert.deepEqual(dogu.others, [bati.id]); assert.equal((await ac(dosya('B'))).id, bati.id);
+  assert.equal(await F.openingId(), null);
+  F.identify('floor.dxf', new Uint8Array([2])); const adres = await F.openingId(); assert.notEqual(adres.id, bati.id); F.notOpened();
+  const st = registry.docStates.find((x) => x.key === 'pwafiles'), eski = st.save();
+  st.restore({}, { ...eski, fileId: dogu.id }); assert.equal(F.fileId(), dogu.id); assert.equal(F.fileId(eski), eski.fileId || null);
+});

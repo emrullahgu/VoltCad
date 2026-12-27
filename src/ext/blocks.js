@@ -101,7 +101,7 @@ registry.writeView = (doc, run) => {
 registerLoadHook((db, doc) => { endSession(doc); });
 registerNativeHook({
   key: 'bedit',
-  save: (doc) => { const s = S.bedit; if (!s || s.model !== doc || !alive(s)) return undefined; const L = s.doc === doc ? null : (doc.layouts || []).find((x) => x._doc === s.doc); return { ...sessionToNative(s), ...(L ? { space: L.name } : {}) }; },
+  save: (doc) => { const s = S.bedit?.model === doc ? S.bedit : parked.get(doc); if (!s || s.model !== doc || !alive(s)) return undefined; const L = s.doc === doc ? null : (doc.layouts || []).find((x) => x._doc === s.doc); return { ...sessionToNative(s), ...(L ? { space: L.name } : {}) }; },
   load: (doc, data) => { endSession(doc); if (doc === getHost()?.modelDoc) resumeSession(doc, data); },
 });
 
@@ -132,11 +132,12 @@ function resumeSession(doc, data) {
   setTimeout(() => { if (!session()) return; if (S.palEl) renderPalette(S.palEl); getHost()?.toast?.(t('Dosya blok düzenleyici açıkken kaydedilmiş: "{name}" düzenlemesi sürüyor — BSAVE ya da BCLOSE ile bitirin', { name: s.name })); }, 0);
 }
 
-// Ü5.9: açık blok düzenleme oturumu sekmesiyle birlikte saklanır
+// Ü5.9: açık blok düzenleme oturumu sekmesiyle birlikte saklanır; arka plandaki çizimin kurtarma kaydı da oturumu buradan okur
+const parked = new WeakMap(); // belge → oturum
 registerDocState({
   key: 'blocks',
-  save: () => ({ bedit: session(), lastIns: S.lastIns, lastAttdef: S.lastAttdef }),
-  restore: (doc, st) => { S.bedit = st?.bedit || null; S.lastIns = st?.lastIns || null; S.lastAttdef = st?.lastAttdef || null; },
+  save: (doc) => { const s = session(); if (doc && s) parked.set(doc, s); return { bedit: s, lastIns: S.lastIns, lastAttdef: S.lastAttdef }; },
+  restore: (doc, st) => { parked.delete(doc); S.bedit = st?.bedit || null; S.lastIns = st?.lastIns || null; S.lastAttdef = st?.lastAttdef || null; },
 });
 
 // ---------------- yardımcılar ----------------

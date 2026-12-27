@@ -1,0 +1,7 @@
+{
+  "Kayıtlı pano verisi": "Données de tableaux enregistrées",
+  "Bu tarayıcıda \"{name}\" adıyla saklanmış pano verisi var: {panels} ({when}). Başka klasördeki aynı adlı bir çizime ait olabilir. Açtığınız dosyanın verisi mi?": "Ce navigateur contient des données de tableaux enregistrées sous le nom « {name} » : {panels} ({when}). Elles peuvent appartenir à un dessin de même nom situé dans un autre dossier. Appartiennent-elles au fichier que vous ouvrez ?",
+  "Hayır, boş panoyla aç": "Non, ouvrir avec un tableau vide",
+  "Evet, bu dosyanın": "Oui, à ce fichier",
+  "Bu adda birden çok şablon var; tam yolunu yazın: {list}": "Plusieurs gabarits portent ce nom ; saisissez le chemin complet : {list}"
+}

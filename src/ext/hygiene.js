@@ -4,7 +4,7 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, getHost, drawingName, extData } from '../ext-api.js';
 import { IGNORE_PROPS, OVERKILL_DEFAULTS, normalizeOverkillOptions, overkillSummary, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord } from '../overkill.js';
 import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHygiene, reportRows, reportTotal, hygieneSummary, hygieneCsv, mmToUnits } from '../hygiene.js';
-import { activeStandard } from './standards.js';
+import { activeStandard, layerFollows } from './standards.js';
 import { lastId, previousIds } from '../selectobj.js'; // Ü3.2
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
@@ -39,7 +39,7 @@ function afterCommit(ed, doc) {
   if (!H.modelDoc?.layers?.has(ed.currentLayer)) ed.currentLayer = '0';
   H.renderLayers?.(); ed.selectionChanged?.(); H.renderer?.request?.();
 }
-const restoreHook = (ed, doc) => () => setTimeout(() => afterCommit(ed, doc), 0);
+const restoreHook = (ed, doc) => layerFollows(ed, getHost().modelDoc, () => afterCommit(ed, doc));
 /** Seçim varsa ve etkin belgeye aitse kimlikleri; yoksa null (tüm çizim) */
 function scopeIds(ed, doc) { return ed.doc === doc && ed.sel?.size ? [...ed.sel].filter((id) => doc.items.has(id)) : null; }
 
@@ -54,8 +54,9 @@ function runOverkill(ed, o, scope) {
   }, { ids });
   const S = res.report.steps.find((s) => s.key === 'overkill');
   const counts = Object.fromEntries(Object.entries(S.fixes).filter(([k]) => k.startsWith('ok_')).map(([k, v]) => [k.slice(3), v]));
-  const n = commitHygiene(doc, res, { label: t('Overkill ({v})', { v: ids ? t('seçim') : t('tüm çizim') }), onRestore: restoreHook(ed, doc) });
-  ed.sel.clear(); afterCommit(ed, doc);
+  const onRestore = restoreHook(ed, doc);
+  const n = commitHygiene(doc, res, { label: t('Overkill ({v})', { v: ids ? t('seçim') : t('tüm çizim') }), onRestore });
+  ed.sel.clear(); afterCommit(ed, doc); onRestore.done();
   const lk = res.report.locked ? tn(' · kilitli katmanda {locked} nesne atlandı', res.report.locked, { locked: res.report.locked }) : '';
   const bl = S.fixes.blockOverkill ? tn(' · blok tanımlarında {blockOverkill} değişiklik', S.fixes.blockOverkill, { blockOverkill: S.fixes.blockOverkill }) : '';
   if (!n) msg(t('OVERKILL: yinelenen / örtüşen nesne bulunamadı ({v}){lk}', { v: ids ? t('seçimde') : t('tüm çizimde'), lk }));
@@ -180,8 +181,9 @@ function hygieneQuick(ed) {
   const o = hygienePrefs();
   const ctx = hygieneCtx(ed, doc, o);
   const res = runHygiene(doc, o, ctx);
-  const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore: restoreHook(ed, doc) });
-  afterCommit(ed, doc);
+  const onRestore = restoreHook(ed, doc);
+  const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore });
+  afterCommit(ed, doc); onRestore.done();
   msg(r ? t('Proje hijyeni: {report} — tek adımda geri alınır (U)', { report: hygieneSummary(res.report) }) : t('Proje hijyeni: temizlenecek bir şey bulunamadı'));
 }
 
@@ -208,8 +210,9 @@ async function hygieneDialog(ed) {
         if (!res) return;
         savePref(HY_KEY, o);
         const ctx = hygieneCtx(ed, doc, o);
-        const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore: restoreHook(ed, doc) });
-        afterCommit(ed, doc);
+        const onRestore = restoreHook(ed, doc);
+        const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore });
+        afterCommit(ed, doc); onRestore.done();
         msg(r ? tn('Proje hijyeni uygulandı: {report} düzeltme — tek adımda geri alınır (U / Ctrl+Z)', reportTotal(res.report), { report: reportTotal(res.report) }) : t('Proje hijyeni: değişiklik yok'));
         done();
       };

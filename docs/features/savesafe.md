@@ -31,7 +31,7 @@ Masaüstünde her kayıt (`save-file`) şöyle yapılır (`safeWrite`):
 - Tarayıcı (web) sürümü dosyayı indirir; bu kurallar yalnız masaüstündedir.
 
 ## SAVETIME ve .sv$ dosyaları
-- 15 saniyede bir denetlenir. Belge kirliyse ve son değişiklikten (ya da son otomatik kayıttan) bu yana `SAVETIME` dakika geçtiyse `.sv$` yazılır. Belge kaydedilince ya da yeni çizim açılınca o belgenin `.sv$` dosyası silinir.
+- 15 saniyede bir, açık bütün çizim sekmeleri için denetlenir (her turda en çok biri yazılır; arka planda değişmeyen çizim yeniden yazılmaz). Belge kirliyse ve son değişiklikten (ya da son otomatik kayıttan) bu yana `SAVETIME` dakika geçtiyse `.sv$` yazılır. Belge kaydedilince ya da yeni çizim açılınca o belgenin `.sv$` dosyası silinir.
 - Program normal kapanınca (çıkış) bu oturumun `.sv$` dosyaları silinir (AutoCAD gibi). Program çöker, donar ya da elektrik kesilirse dosyalar kalır.
 - Tarayıcıdaki **otomatik kurtarma** (`src/tabs/manager.js`, 15 saniyede bir, açılışta "Kurtarılabilir çizim bulundu" sorusu) ayrıca sürer; masaüstünde iki yöntem birlikte çalışır.
 - Yanında `<…>.sv$.json` üst bilgisi durur: asıl dosya adı, asıl yol (varsa), zaman, boyut.
