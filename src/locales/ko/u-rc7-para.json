@@ -33,5 +33,6 @@
   "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "끔: 이미 승인된 작업의 단가 차액이 다음 기성에 별도 행으로 들어갑니다. 켬: 새 단가는 새 수량에만 적용되며 승인된 기성은 바뀌지 않습니다.",
   "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "단가가 바뀌어도 승인된 작업은 승인 단가로 유지",
   "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "이 중 단가 변경분(이전 작업)",
-  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: 승인 후 단가가 변경됨 — 이미 승인된 {qty} {unit}은(는) 승인 금액으로 유지되고 차액 {amount}은(는) 기성에 넣지 않았습니다"
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: 승인 후 단가가 변경됨 — 이미 승인된 {qty} {unit}은(는) 승인 금액으로 유지되고 차액 {amount}은(는) 기성에 넣지 않았습니다",
+  "Miktarlar çizimdeki cihazlardan ve pano cetvelinde katalog kaydı seçilmiş cihaz ve kablolardan alınır. Aynı katalog kaydı hem çizimde hem cetvelde varsa ikisi toplanmaz, büyük olan yazılır. Kablo miktarı devre boyu × paralel kablo sayısıdır (m); fire ve bağlantı payı eklenmez. Cetvelde katalog kaydı seçilmemiş malzeme bu listede yoktur: keşif ve hak ediş için METRAJ ve MALIYET miktarlarını kullanın.": "수량은 도면의 기기와 분전반 표에서 카탈로그 기록을 선택한 기기·케이블에서 가져옵니다. 같은 기록이 양쪽에 있으면 합산하지 않고 큰 값을 씁니다. 케이블 수량은 회로 길이 × 병렬 케이블 수(m)이며 손실과 접속 여유는 더하지 않습니다. 카탈로그 기록이 없는 자재는 이 목록에 없습니다. 견적과 기성에는 METRAJ와 MALIYET 수량을 사용하세요."
 }

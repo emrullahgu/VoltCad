@@ -33,5 +33,6 @@
   "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "关闭：已批准工程的单价差额以单独一行计入下一期进度款。打开：新单价仅用于新增数量，已批准的进度款不变。",
   "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "单价变化时，已批准工程保持批准时的单价",
   "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "其中因单价变化产生的部分（以前的工程）",
-  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}：批准后单价已变化 — 已批准的 {qty} {unit} 保持批准金额，差额 {amount} 未计入进度款"
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}：批准后单价已变化 — 已批准的 {qty} {unit} 保持批准金额，差额 {amount} 未计入进度款",
+  "Miktarlar çizimdeki cihazlardan ve pano cetvelinde katalog kaydı seçilmiş cihaz ve kablolardan alınır. Aynı katalog kaydı hem çizimde hem cetvelde varsa ikisi toplanmaz, büyük olan yazılır. Kablo miktarı devre boyu × paralel kablo sayısıdır (m); fire ve bağlantı payı eklenmez. Cetvelde katalog kaydı seçilmemiş malzeme bu listede yoktur: keşif ve hak ediş için METRAJ ve MALIYET miktarlarını kullanın.": "数量取自图中的设备，以及系统表中已选目录记录的设备和电缆。同一记录在两处都有时不相加，取较大值。电缆数量 = 回路长度 × 并联电缆数 (m)，不含损耗和接线余量。系统表中未选目录记录的材料不在本表中：预算和进度款请使用 METRAJ 和 MALIYET 的数量。"
 }

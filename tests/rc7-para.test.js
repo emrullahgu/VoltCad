@@ -186,3 +186,27 @@ test('hak ediş: onaydan sonra değişen birim fiyatın farkı ayrı satırdır;
   assert.equal(mergeContract(st.contract, { items: [] }).keepApproved, true);
   assert.equal(normalizeProgress(JSON.parse(JSON.stringify(st))).contract.keepApproved, true);
 });
+
+test('CSV: başlık satırındaki ayarlar da belge dilinin ondalığıyla yazılır (α = 3,2; Plt ≤ 0,65)', async () => {
+  const { runFlicker, flickerCsv } = await import('../src/net/flicker.js'), { setOutLang } = await import('../src/i18n.js');
+  const R = runFlicker({ rows: [{ name: 'M', d: 1.5, F: 1, perHour: 2 }] }); R.settings.alpha = 3.2;
+  const tr = flickerCsv(R); assert.match(tr, /α = 3,2/); assert.match(tr, /Plt ≤ 0,65/); assert.doesNotMatch(tr, /\d\.\d/);
+  setOutLang('en'); try { assert.match(flickerCsv(R), /α = 3\.2/); } finally { setOutLang(null); }
+});
+
+test('metraj farkı: aynı ad farklı birimde karşılaştırılmaz; m ile 100 m çevrilir', async () => {
+  const { quantityDiff } = await import('../src/progress/revdiff.js');
+  const r = (unit, qty) => [{ key: 'Ek kalemler|Kablo', cat: 'Ek kalemler', item: 'Kablo', unit, qty }];
+  assert.deepEqual(quantityDiff(r('m', 12), r('adet', 12)).rows.map((x) => [x.status, x.unit, x.dQty]), [['added', 'adet', 12], ['removed', 'm', -12]]);
+  assert.deepEqual(quantityDiff(r('100 m', 0.5), r('m', 60)).rows.map((x) => [x.status, x.unit, x.dQty]), [['changed', 'm', 10]]);
+});
+
+test('yerleşik rapor şablonları: müşteri metninde program içi ad yok; malzeme listesi hak ediş için doğru yeri gösterir', async () => {
+  const fs = await import('node:fs'), path = await import('node:path');
+  const all = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? all(path.join(d, x.name)) : [path.join(d, x.name)]));
+  for (const f of all('forms')) {
+    const o = JSON.parse(fs.readFileSync(f, 'utf8')), s = [o.name, o.title, o.description, o.empty, ...(o.notes || [])].join(' ');
+    assert.doesNotMatch(s, /panelMerge|Dalga \d|\(cablecores\)|\(wires\)|süresi süresi/u, f);
+  }
+  assert.match(JSON.parse(fs.readFileSync('forms/malzeme-listesi.vform', 'utf8')).notes[0], /hak ediş için METRAJ ve MALIYET/);
+});

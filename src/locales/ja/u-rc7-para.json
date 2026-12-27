@@ -32,5 +32,6 @@
   "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "オフ: 承認済み作業の単価差額は次回の出来高払いに独立した行で入ります。オン: 新単価は新しい数量にのみ適用され、承認済みの出来高は変わりません。",
   "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "単価が変わっても承認済み作業は承認時の単価のままにする",
   "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "うち単価変更による分 (以前の作業)",
-  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: 承認後に単価が変わりました — 承認済みの {qty} {unit} は承認金額のままで、差額 {amount} は計上していません"
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: 承認後に単価が変わりました — 承認済みの {qty} {unit} は承認金額のままで、差額 {amount} は計上していません",
+  "Miktarlar çizimdeki cihazlardan ve pano cetvelinde katalog kaydı seçilmiş cihaz ve kablolardan alınır. Aynı katalog kaydı hem çizimde hem cetvelde varsa ikisi toplanmaz, büyük olan yazılır. Kablo miktarı devre boyu × paralel kablo sayısıdır (m); fire ve bağlantı payı eklenmez. Cetvelde katalog kaydı seçilmemiş malzeme bu listede yoktur: keşif ve hak ediş için METRAJ ve MALIYET miktarlarını kullanın.": "数量は図面の機器と、盤の表でカタログ記録を選んだ機器・ケーブルから取得します。同じ記録が両方にある場合は合計せず、大きい方を使います。ケーブル数量は回路長 × 並列本数 (m) で、ロスや接続余長は含みません。カタログ記録のない材料はこの一覧にありません。見積と出来高払いには METRAJ と MALIYET の数量を使ってください。"
 }

@@ -38,7 +38,7 @@ import { converterSource } from '../sc60909.js';
 import { DEFAULT_REGS, applyRegOverrides, normalizeRegOverrides, normalizeRegs, regClause, DURUM_TR } from './dgregs.js';
 import { t, tOut, numLocale, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
-import { csvRow } from '../csvout.js';
+import { csvRow, csvValue } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
 export const DG_VERSION = 1;
@@ -669,7 +669,7 @@ const SEV_TR = () => ({ error: tOut('Hata'), warning: tOut('Uyarı'), unchecked:
 /** Sonuç CSV (noktalı virgül, ondalık virgül; UTF-8 BOM) */
 export function dgCsv(A) {
   const rows = [];
-  rows.push([tOut('VoltCAD — Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), A.mode?.name || '', tOut('en düşük yük %{minLoad}', { minLoad: A.settings.minLoad }), tOut('en yüksek yük %{maxLoad}', { maxLoad: A.settings.maxLoad })]);
+  rows.push([tOut('VoltCAD — Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), A.mode?.name || '', tOut('en düşük yük %{minLoad}', { minLoad: csvValue(A.settings.minLoad) }), tOut('en yüksek yük %{maxLoad}', { maxLoad: csvValue(A.settings.maxLoad) })]);
   rows.push([REFS_LINE]);
   rows.push([]);
   rows.push([tOut('Üretim kaynakları'), tOut('Tür'), tOut('Bara'), 'Sr kVA', 'Pmax kW', 'cos φ', 'Q', tOut('Bağlantı'), tOut('BESS kipi'), 'Ir A', 'k', tOut('Ik sınırı A')]);

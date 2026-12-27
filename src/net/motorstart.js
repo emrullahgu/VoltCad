@@ -35,7 +35,7 @@ import {
 } from './loadflow.js';
 import { ETA_DEFAULT, KST_DEFAULT } from '../panel.js';
 import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
-import { csvRow } from '../csvout.js';
+import { csvRow, csvValue } from '../csvout.js';
 import { resolveBus } from './model.js';
 import { idealSourceNodes } from './eksikboy.js';
 import { toOut } from '../i18nout.js';
@@ -476,7 +476,7 @@ const fx = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (
 /** Sonuç CSV (noktalı virgül, ondalık virgül; Excel TR) */
 export function motorStartCsv(R) {
   const st = R.settings;
-  const rows = [[tOut('VoltCAD motor kalkışı'), R.mode?.name || '', tOut('motor: çökme ≤ %{dipMotor}, U ≥ %{uMinMotor}', { dipMotor: st.dipMotor, uMinMotor: st.uMinMotor }), tOut('diğer: çökme ≤ %{dipOther}, U ≥ %{uMinOther}', { dipOther: st.dipOther, uMinOther: st.uMinOther })], []];
+  const rows = [[tOut('VoltCAD motor kalkışı'), R.mode?.name || '', tOut('motor: çökme ≤ %{dipMotor}, U ≥ %{uMinMotor}', { dipMotor: csvValue(st.dipMotor), uMinMotor: csvValue(st.uMinMotor) }), tOut('diğer: çökme ≤ %{dipOther}, U ≥ %{uMinOther}', { dipOther: csvValue(st.dipOther), uMinOther: csvValue(st.uMinOther) })], []];
   rows.push([tOut('Motorlar'), tcOut('kayıt', 'Anahtar'), 'Pn kW', 'η', 'cos φ', tOut('S giriş kVA'), 'In A', 'kst', tOut('kst kaynağı'), 'S_LR kVA', 'Z_LR Ω', 'cos φst', tOut('Yöntem'), tOut('S kalkış kVA'), tOut('I kalkış A'), 'tst s', tOut('Kabuller')]);
   for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), toOut(m.md.kstSrc), fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), toOut(m.md.methodLabel), fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.map((x) => toOut(x)).join(', ')]);
   const caseRows = (c) => {

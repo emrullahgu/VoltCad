@@ -36,7 +36,7 @@ import { buswayImpedance } from './busway.js'; // d3b/busbar
 
 const { C } = X;
 import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
-import { csvRow } from '../csvout.js';
+import { csvRow, csvValue } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -873,7 +873,7 @@ const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (
 export function loadFlowCsv(L) {
   const S = L.S;
   const rows = [];
-  rows.push([tOut('VoltCAD yük akışı'), L.mode?.name || '', `θΔU = ${L.settings.thetaVd} °C`, `ref: ${L.settings.vdRef}`, L.converged ? tOut('yakınsadı ({iterations} it.)', { iterations: L.iterations }) : tOut('YAKINSAMADI')]);
+  rows.push([tOut('VoltCAD yük akışı'), L.mode?.name || '', `θΔU = ${csvValue(L.settings.thetaVd)} °C`, `ref: ${L.settings.vdRef}`, L.converged ? tOut('yakınsadı ({iterations} it.)', { iterations: L.iterations }) : tOut('YAKINSAMADI')]);
   rows.push([]);
   rows.push([tOut('Baralar'), 'U1 V', '∠1 °', 'U2 V', '∠2 °', 'U3 V', '∠3 °', 'Uop1 %', 'Uop2 %', 'Uop3 %', 'ΔU max %', 'Σ%e PANO', 'VUF %']);
   for (const n of S.nodes.values()) {
