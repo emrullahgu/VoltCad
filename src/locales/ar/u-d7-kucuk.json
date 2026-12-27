@@ -5,7 +5,7 @@
   "RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": {
     "zero": "لم يُحدَّد جدول RDF؛ في {n} دارة تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
     "one": "لم يُحدَّد جدول RDF؛ في {n} دارة تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
-    "two": "لم يُحدَّد جدول RDF؛ في {n} دارة تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
+    "two": "لم يُحدَّد جدول RDF؛ في دارتين ({n}) تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
     "few": "لم يُحدَّد جدول RDF؛ في {n} دارات تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
     "many": "لم يُحدَّد جدول RDF؛ في {n} دارةً تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
     "other": "لم يُحدَّد جدول RDF؛ في {n} دارة تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM"
