@@ -25,6 +25,7 @@ import { stylesOf } from '../table/transfer.js';
 import { newUid } from '../uid.js';
 import { namedStylesOf, styleRefs } from '../styletransfer.js';
 import { remapUids, dropLooseAssoc } from '../clipboard/clip.js';
+import { attribsFor } from './attribs.js';
 import { registry } from '../ext-api.js';
 import { annoExt, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
 import { sanitizeCfg } from '../annoscale.js';
@@ -112,6 +113,12 @@ export function wblockNative(doc, o) {
   } else if (o.source === 'all') {
     return wholeNative(doc);
   } else return { error: t('Bilinmeyen kaynak: {source}', { source: o.source }) };
+  const dyn = o.source === 'block' && !!doc.blocks.get(o.name)._vis?.states?.length;
+  if (dyn) { // dinamik blok düzleştirilmez (bütün durumlar üst üste binerdi): tanımı ve ilk durumda bir eklemesi yazılır
+    const ins = { type: 'INSERT', layer: '0', colorIndex: 256, name: o.name, insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1 }, at = attribsFor(doc.blocks.get(o.name), ins);
+    ents = [at.length ? { ...ins, attribs: at } : ins];
+    olds = []; // yazılan tek nesne yeni eklemedir
+  }
   if (!ents.length) return { error: t('Yazılacak nesne yok') };
   ents = relink(ents, olds);
   // bağımlılıklar
@@ -119,7 +126,7 @@ export function wblockNative(doc, o) {
   const inside = () => [...ents, ...[...deps].flatMap((n) => doc.blocks.get(n)?.entities || [])];
   const named = namedStylesOf(doc, inside()), refs = styleRefs(named, inside());
   if (refs.blocks.length) deps = blockDeps(doc.blocks, new Set([...topRefs(ents), ...refs.blocks.filter((n) => doc.blocks.has(n))]));
-  if (o.source === 'block') deps.delete(o.name); // tanımın kendisi dosyanın modelidir
+  if (o.source === 'block' && !dyn) deps.delete(o.name); // tanımın kendisi dosyanın modelidir
   const blocks = [...deps].map((n) => { const b = clone(doc.blocks.get(n)), was = (b.entities || []).map((e) => e.uid); if (b.entities) b.entities = relink(b.entities.map(strip), was); delete b.handle; return b; });
   const all = [...ents, ...blocks.flatMap((b) => b.entities || [])];
   const layerNames = new Set(['0']), ltNames = new Set(), styleNames = new Set();

@@ -1,0 +1,10 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "one": "未找到 {n} 个外部参照的文件：{v}。屏幕上仍显示上次加载的内容。",
+    "other": "未找到 {n} 个外部参照的文件：{v}。屏幕上仍显示上次加载的内容。"
+  },
+  "Öteki durumların öznitelik değerleri": "其他状态的属性值",
+  "Kırpılmış altlık": "已剪裁的参考底图",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "导入时无法应用参考底图的反向剪裁或非矩形剪裁：当前隐藏的直线和文字也会被导入。如果不希望这样，请先用 PDFCLIP 绘制矩形边界。",
+  "Yine de içe aktar": "仍然导入"
+}

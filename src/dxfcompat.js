@@ -8,7 +8,7 @@
 import { tess, textWidth, fullTessPass, I, mul, translate, rotate } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { dimTextBox } from './dim/draw.js';
-import { DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
+import { DYNAMIC_SYMBOLS, ensureDynamicSymbol, stateBlockProps } from './symbols.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
 
@@ -94,10 +94,10 @@ export const foreignAppNames = (e) => (Array.isArray(e?.xdata) ? e.xdata.map((x)
 /** Dinamik blok durumunun statik blok adı — symbols.js staticBlockFor ile aynı kural */
 export const staticNameOf = (block, state) => `${block}_${state}`.replace(/[^A-Za-z0-9_\-$ÇĞİÖŞÜçğıöşü]/g, '_');
 
-/** Statik blok adı → {block, state} eşlemesi (görünürlük durumlu bloklardan) */
+/** Durum bloğu adı → {block, state} eşlemesi (staticBlockFor'un ürettiği bloklar; adı yalnızca benzeyen blok sayılmaz) */
 export function dynamicIndex(doc) {
   const m = new Map();
-  for (const b of doc.blocks.values()) for (const s of b._vis?.states || []) m.set(staticNameOf(b.name, s.name), { block: b.name, state: s.name });
+  for (const [n, b] of doc.blocks) if (b?._derived && b._dynOf) m.set(n, { block: b._dynOf.block, state: b._dynOf.state });
   return m;
 }
 
@@ -388,10 +388,17 @@ export function restoreFromDxf(db, doc) {
   for (const b of db?.blocks || []) for (const e of b.entities || []) refer(e);
   const setE = (ref, e) => { ref.e = e; if (ref.it) { ref.it.e = e; rebuild.add(ref.it); } else ref.L.entities[ref.i] = e; };
   const touch = (ref) => { if (ref.it) rebuild.add(ref.it); };
-  const derived = (name) => { const b = doc.blocks.get(name); if (b) b._derived = true; };
+  const derived = (name, block, state) => { const b = doc.blocks.get(name); if (b) { b._derived = true; b._dynOf ||= { block, state }; } };
 
   // (a) varlık XDATA'sı
   const custom = new Map(); // özel dinamik blok → {states: Map(durum → statik blok), refs: []}
+  // durum bloklarının kendi işareti (_dynstate, src/dxf/tableprops.js): çizimde kullanılmayan durumlar da
+  for (const [n, b] of [...doc.blocks].filter(([, q]) => q?._dynOf && !q._derived).sort((p, q) => p[1]._dynOf.at - q[1]._dynOf.at)) {
+    const { block, state } = b._dynOf;
+    if (!custom.has(block)) custom.set(block, { states: new Map(), refs: [] });
+    const S = custom.get(block).states;
+    if (S.has(state)) delete b._dynOf; else S.set(state, n);
+  }
   for (const ref of refs) {
     const e = ref.e;
     const d = voltcadXdata(e, true);
@@ -407,11 +414,12 @@ export function restoreFromDxf(db, doc) {
     const state = d.get('_state'), block = d.get('block');
     if (typeof state !== 'string') continue;
     if (e.type !== 'INSERT' || typeof block !== 'string') { e._state = state; rep.fields++; continue; }
-    if (e.name !== staticNameOf(block, state)) continue; // ekleme başka bloğa çevrilmiş: eski durum bilgisi geçersiz
+    const own = doc.blocks.get(e.name)?._dynOf;
+    if (own ? own.block !== block || own.state !== state : e.name !== staticNameOf(block, state)) continue; // ekleme başka bloğa çevrilmiş: eski durum bilgisi geçersiz
     if (DYNAMIC_SYMBOLS.some((s) => s.name === block)) {
       const blk = ensureDynamicSymbol(doc, block);
       if (!blk?._vis?.states?.some((s) => s.name === state)) continue;
-      derived(e.name);
+      derived(e.name, block, state);
       e.name = block; e._state = state; touch(ref);
       rep.dynamic++; rep.fields++;
     } else {
@@ -425,10 +433,11 @@ export function restoreFromDxf(db, doc) {
   for (const [block, g] of custom) {
     if (!doc.blocks.has(block)) buildVisibilityBlock(doc, block, g.states);
     const blk = doc.blocks.get(block);
-    if (!blk?._vis) continue;
+    if (!blk?._vis) { for (const n of g.states.values()) delete doc.blocks.get(n)?._dynOf; continue; } // aynı adla sıradan blok var: durum blokları da sıradan kalır
+    for (const [state, n] of g.states) if (doc.blocks.get(n)?._dynOf) derived(n, block, state);
     for (const { ref, state } of g.refs) {
       if (!blk._vis.states.some((s) => s.name === state)) continue;
-      derived(ref.e.name);
+      derived(ref.e.name, block, state);
       ref.e.name = block; ref.e._state = state; touch(ref);
       rep.dynamic++; rep.fields++;
     }
@@ -482,24 +491,28 @@ export function restoreFromDxf(db, doc) {
   return rep;
 }
 
-/** Statik durum bloklarından görünürlük durumlu blok: öznitelik tanımları (ATTDEF) bir kez ve durum dışı tutulur */
+/** Statik durum bloklarından görünürlük durumlu blok: bütün durumlarda aynı olan öznitelik tanımı (ATTDEF) bir kez ve durum dışı tutulur, ötekiler durumunda kalır */
 export function buildVisibilityBlock(doc, name, stateMap) {
   const entities = [], vis = [], attdefs = new Map();
-  let base = null;
+  const T = (x) => String(x.tag || '').toUpperCase(), sig = (x) => JSON.stringify({ ...x, handle: 0, uid: 0, ownerBlockRecordSoftId: 0, xdata: 0, _pass: 0 });
+  const sigs = [...stateMap.values()].map((n) => doc.blocks.get(n)).filter(Boolean).map((b) => { const m = new Map(); for (const x of b.entities || []) if (x.type === 'ATTDEF' && !m.has(T(x))) m.set(T(x), sig(x)); return m; });
+  const shared = (x) => sigs.every((m) => m.get(T(x)) === sigs[0].get(T(x)));
+  let base = null, props = null;
   for (const [st, src] of stateMap) {
     const b = doc.blocks.get(src);
     if (!b) continue;
-    base = base || b.basePoint;
-    const idx = [];
+    base = base || b.basePoint; props ||= stateBlockProps(b);
+    const idx = [], seen = new Set();
     for (const x of b.entities || []) {
-      if (x.type === 'ATTDEF') { if (!attdefs.has(x.tag || '')) attdefs.set(x.tag || '', structuredClone(x)); continue; }
+      if (x.type === 'ATTDEF' && shared(x)) { if (!attdefs.has(x.tag || '')) attdefs.set(x.tag || '', structuredClone(x)); continue; }
+      if (x.type === 'ATTDEF') { if (seen.has(T(x))) continue; seen.add(T(x)); }
       idx.push(entities.length); entities.push(structuredClone(x));
     }
     vis.push({ name: st, idx });
   }
   if (!vis.length) return null;
   entities.push(...attdefs.values());
-  const blk = { name, basePoint: base ? { x: base.x || 0, y: base.y || 0, z: base.z || 0 } : { x: 0, y: 0, z: 0 }, entities, _vis: { states: vis } };
+  const blk = { ...props, name, basePoint: base ? { x: base.x || 0, y: base.y || 0, z: base.z || 0 } : { x: 0, y: 0, z: 0 }, entities, _vis: { states: vis } };
   doc.blocks.set(name, blk);
   return blk;
 }

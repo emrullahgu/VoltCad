@@ -1,8 +1,9 @@
 // Resim dosyası yükleyicisi (Ü2.4): eşzamansız, boyut sınırlı. Dosya erişimi `io` ile verilir (masaüstü: electron/ipc/images.cjs,
 // web: kullanıcının seçtiği dosyalar); burada ağ erişimi yoktur. Belge: docs/features/resimler.md
 //   io.read({paths, host, name}) → {path, bytes} | {path?, why: 'blocked' | 'big' | 'bad'} | null
-import { rasterState, resetState, release, setWantHandler, setReleaseHandler, BLOBS } from './state.js';
+import { rasterState, resetState, release, setWantHandler, setReleaseHandler, BLOBS, recKey } from './state.js';
 import { imageCandidates } from './paths.js';
+import { isAbsPath, dirName, joinPath } from '../xref.js';
 import { adjustPixels, needsAdjust, rasterEntities, isRaster, isSpaceBlock } from './image.js';
 import { isPdfUnderlay, underKey, pageOf } from './pdfunder.js';
 import { env, BASE_MAX, PLOT_MAX, fitK, withPdf, dropPdfs, pageInfo, pdfLayers, renderPart, registerTiles, dropTiles, underRec } from './pdfrender.js';
@@ -154,20 +155,21 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
       const st = rasterState(blocks), gen = st.gen, todo = [...st.files.values()].filter((r) => r.st === 'want');
       if (!todo.length) break;
       const seen = new Set(), sizeOf = (p, n) => (seen.has(p) ? 0 : (seen.add(p), n || 0)); // aynı PDF'in sayfaları bir kez sayılır
-      let total = 0; for (const r of st.files.values()) if (r.st === 'ok') total += sizeOf(r.path, r.size);
+      let total = 0; for (const r of st.files.values()) if (r.st === 'ok') total += sizeOf(recKey(r), r.size);
       const reads = new Map(), left = new Map(); // çok sayfalı PDF diskten bir kez okunur
-      for (const r of todo) if (r.pdf) left.set(r.path, (left.get(r.path) || 0) + 1);
-      const readFor = (rec, q) => { if (!rec.pdf) return io.read(q); if (!reads.has(rec.path)) reads.set(rec.path, Promise.resolve().then(() => io.read(q))); return reads.get(rec.path); };
-      const done = (rec) => { if (!rec.pdf) return; const n = left.get(rec.path) - 1; left.set(rec.path, n); if (!n) reads.delete(rec.path); };
+      for (const r of todo) if (r.pdf) left.set(recKey(r), (left.get(recKey(r)) || 0) + 1);
+      const readFor = (rec, q) => { if (!rec.pdf) return io.read(q); const k = recKey(rec); if (!reads.has(k)) reads.set(k, Promise.resolve().then(() => io.read(q))); return reads.get(k); };
+      const done = (rec) => { if (!rec.pdf) return; const k = recKey(rec), n = left.get(k) - 1; left.set(k, n); if (!n) reads.delete(k); };
       const one = async (rec) => {
-        const c = imageCandidates(rec.path, { host, dirs: [...xrefDirs(blocks, rec.path), ...sup] });
+        // dış referanstaki göreli yol önce o dosyanın klasöründe aranır; ana çizimin klasöründeki aynı adlı resim öne geçmez
+        const c = rec.own ? imageCandidates(rec.path, { host: joinPath(rec.own, 'x'), dirs: [...(host && isAbsPath(host) ? [dirName(host)] : []), ...sup] }) : imageCandidates(rec.path, { host, dirs: [...xrefDirs(blocks, rec.path), ...sup] });
         let res = null, got = null;
         try { got = await readFor(rec, { paths: c.paths, host, name: rec.path }); } catch (err) { got = { why: 'bad' }; console.warn('Resim okunamadı', err?.message || err); }
         if (got?.bytes) {
           const b = got.bytes instanceof Uint8Array ? got.bytes : new Uint8Array(got.bytes);
-          if (b.length > MAX_FILE || total + (seen.has(rec.path) ? 0 : b.length) > MAX_TOTAL) res = { st: 'big' };
+          if (b.length > MAX_FILE || total + (seen.has(recKey(rec)) ? 0 : b.length) > MAX_TOTAL) res = { st: 'big' };
           else {
-            total += sizeOf(rec.path, b.length);
+            total += sizeOf(recKey(rec), b.length);
             const read = async () => { const g = await io.read({ paths: got.path ? [got.path, ...c.paths] : c.paths, host, name: rec.path }).catch(() => null); return g?.bytes ? new Uint8Array(g.bytes) : null; };
             try { res = rec.pdf ? await pdfRecord(b, rec.pdf, `${docId(blocks)}|${gen}|${got.path || rec.path}`, read) : await toRecord(b); } catch { res = { st: 'bad' }; }
           }
@@ -215,9 +217,9 @@ export function imageList(doc) {
   for (const e of rasterEntities(doc)) {
     const d = e._idef;
     if (!d) continue;
-    const pdf = isPdfUnderlay(e), id = `${String(d.key || '').toUpperCase()}\n${d.path}`;
+    const pdf = isPdfUnderlay(e), id = `${String(d.key || '').toUpperCase()}\n${recKey(d)}`;
     let r = m.get(id);
-    if (!r) { const f = st.files.get(pdf ? underKey(e) : d.path) || {}; m.set(id, (r = { id, key: d.key || '', path: d.path || '', w: pdf ? e.imageSize.x : d.w, h: pdf ? e.imageSize.y : d.h, ...(pdf ? { pdf: true, page: pageOf(e), pages: f.pages || 0, sized: !!e._und?.sz } : {}), count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, cut: !!f.cut, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
+    if (!r) { const f = st.files.get(pdf ? underKey(e) : recKey(d)) || {}; m.set(id, (r = { id, key: d.key || '', path: d.path || '', ...(d.own ? { own: d.own } : {}), w: pdf ? e.imageSize.x : d.w, h: pdf ? e.imageSize.y : d.h, ...(pdf ? { pdf: true, page: pageOf(e), pages: f.pages || 0, sized: !!e._und?.sz } : {}), count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, cut: !!f.cut, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
     r.count++;
     r.xref = r.xref !== false && foreign.has(e);
   }

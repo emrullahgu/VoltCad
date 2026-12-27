@@ -14,6 +14,12 @@ registerXdataField({ key: '_table', label: t('Tablo işareti'), get: (e) => (e._
 registerXdataField({ key: '_sema', label: t('Tek hat şeması'), get: (e) => (e.type === 'INSERT' && e._sema ? '1' : ''), set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._sema = '1'; } });
 // yerleştirilen tek hat / kolon şemasının başlığı (src/panelmark.js): cetvel sonradan değişince bildirilir
 registerXdataField({ key: PLACED_FLAG, label: t('Yerleştirilmiş pano cetveli'), get: (e) => (e.type === 'TEXT' && parsePlaced(e[PLACED_FLAG]) ? e[PLACED_FLAG] : ''), set: (e, v) => { if (e.type === 'TEXT' && parsePlaced(v)) e[PLACED_FLAG] = v; } });
+// dinamik bloğun etkin olmayan durumlarındaki öznitelik değerleri (src/block/attribs.js setBlockState): ASCII JSON, 240 karakterlik parçalar
+registerXdataField({
+  key: '_attv', label: t('Öteki durumların öznitelik değerleri'),
+  items: (e) => { if (e.type !== 'INSERT' || !e._attv) return []; const s = JSON.stringify(e._attv).replace(/[ \u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')), o = []; for (let i = 0; i * 240 < s.length; i++) o.push([`_attv${i}`, s.slice(i * 240, (i + 1) * 240)]); return o; },
+  load: (e, d) => { let s = ''; for (let i = 0; d.has(`_attv${i}`); i++) s += d.get(`_attv${i}`); if (!s || e.type !== 'INSERT') return false; try { const v = Object.entries(JSON.parse(s)).filter(([, q]) => typeof q === 'string'); if (v.length) e._attv = Object.fromEntries(v); } catch { /* bozuk veri yok sayılır */ } return false; },
+});
 for (const f of splineFields) registerXdataField({ ...f, label: t('Spline ağırlıkları') });
 
 let lastRestore = null;

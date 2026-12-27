@@ -1,0 +1,10 @@
+{
+  "{n} dış referansın dosyası bulunamadı: {v}. Ekranda son yüklenen içerik duruyor.": {
+    "one": "File di {n} riferimento esterno non trovato: {v}. Sullo schermo resta l’ultimo contenuto caricato.",
+    "other": "File di {n} riferimenti esterni non trovati: {v}. Sullo schermo resta l’ultimo contenuto caricato."
+  },
+  "Öteki durumların öznitelik değerleri": "Valori degli attributi degli altri stati",
+  "Kırpılmış altlık": "Sottoposto ritagliato",
+  "Altlığın ters ya da dikdörtgen olmayan kırpması içe aktarmada uygulanamaz: şu an gizli olan çizgiler ve yazılar da alınır. Bunu istemiyorsanız önce PDFCLIP ile dikdörtgen bir sınır çizin.": "Il ritaglio invertito o non rettangolare del sottoposto non può essere applicato durante l’importazione: verranno importati anche le linee e i testi ora nascosti. Se non lo si desidera, disegnare prima un contorno rettangolare con PDFCLIP.",
+  "Yine de içe aktar": "Importa comunque"
+}
