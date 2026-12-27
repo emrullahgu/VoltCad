@@ -111,7 +111,7 @@ export function buildInputs(s = yieldStore()) {
   }
   if (s.diode && s.dc.model === 'desoto') system.diode = clone(s.diode);
   // düzlem
-  const plane = { ...s.plane }, unknown = []; // unknown: sonucu tamamlanmış saydırmayan bilinmeyen kayıplar
+  const plane = { ...s.plane }, unknown = []; // unknown: sonucu tamamlanmış saydırmayan bilinmeyen kayıplar ve düzlem
   let layoutRes = null, layoutRec = null;
   if (s.planeFrom === 'weather' && W.plane) Object.assign(plane, { tilt: W.plane.tilt, surfAz: W.plane.surfAz, model: W.plane.model, albedo: W.plane.albedo, iam: W.plane.iam, horizonDiffuse: W.plane.horizonDiffuse });
   if (s.planeFrom === 'layout' || (s.losses.shadingOn && s.losses.shadingFromLayout)) {
@@ -123,9 +123,10 @@ export function buildInputs(s = yieldStore()) {
     if (layoutRec) {
       try { layoutRes = computeLayout(layoutRec).layout; } catch (err) { notes.push(tOut('GES yerleşimi hesaplanamadı: {message}', { message: err.message })); }
       if (s.planeFrom === 'layout') {
+        if (numv(layoutRec.prm?.tilt) == null || numv(layoutRec.prm?.azimuth) == null) unknown.push(t('GES yerleşimi (eğim, azimut)'));
         if (layoutRec.prm?.mount === 'flat' || numv(layoutRec.prm?.tilt) != null) { plane.tilt = numv(layoutRec.prm?.tilt) ?? plane.tilt; plane.surfAz = numv(layoutRec.prm?.azimuth) ?? plane.surfAz; }
       }
-    } else if (s.planeFrom === 'layout') notes.push(tOut('GES yerleşimi yok — düzlem ayarı pencereden alındı'));
+    } else if (s.planeFrom === 'layout') unknown.push(t('GES yerleşimi (eğim, azimut)')), notes.push(tOut('GES yerleşimi yok — düzlem ayarı pencereden alındı')); // o ayar pencerede görünmez
   }
   // kayıplar
   const Ls = s.losses;
@@ -141,7 +142,7 @@ export function buildInputs(s = yieldStore()) {
       if (er?.totals && Ls.dcFromElec && er.totals.loss_pct != null) { losses.dcWiring_pct = er.totals.loss_pct; losses.dcWiringSource = tOut('GESDC kablo hesabı'); }
       else if (Ls.dcFromElec) unknown.push(t('DC kablo kaybı (GESDC)')), notes.push(tOut('GESDC kablo kaybı bilinmiyor (kablo uzunluğu ya da modül gücü eksik): penceredeki DC kablo kaybı %{v} alındı', { v: f(Ls.dcWiring_pct, 1) }));
       if (er?.ac && Ls.acFromElec && er.ac.lossPct != null) { losses.acWiring_pct = er.ac.lossPct; losses.acWiringSource = tOut('GESDC evirici AC kablosu'); }
-      else if (Ls.acFromElec) unknown.push(t('AC kablo kaybı (GESDC)')), notes.push(tOut('GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı', { v: f(Ls.acWiring_pct, 1) }));
+      else if (Ls.acFromElec) unknown.push(t('AC kablo kaybı (GESDC)')), notes.push(er?.ac?.noTab ? tOut('Evirici AC kablosu kontrol edilemedi: {v} için akım taşıma tablosu yok (alüminyum ya da 60 °C kauçuk yalıtımlı) — bakır PVC ya da XLPE kablo seçin', { v: er.ac.noTab }) : tOut('GESDC AC kablo kaybı bilinmiyor (AC kablo uzunluğu ya da evirici gücü eksik): ayarda kayıtlı AC kablo kaybı %{v} alındı', { v: f(Ls.acWiring_pct, 1) }));
     } catch (err) { unknown.push(...[Ls.dcFromElec && t('DC kablo kaybı (GESDC)'), Ls.acFromElec && t('AC kablo kaybı (GESDC)')].filter(Boolean)); notes.push(tOut('GESDC kablo kaybı alınamadı: {message}', { message: err.message })); }
   }
   if (Ls.shadingOn) {

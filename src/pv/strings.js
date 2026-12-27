@@ -417,7 +417,8 @@ export function stringOptions(mod = {}, inv = {}, site = {}, opts = {}, { nInv =
   const { revFactor } = normalizeDesign({ opts: o }).opts;
   // eksik veriyle seçenek "uygun" gösterilmez: status 'unchecked' ve eksik girdinin adı
   const gaps = limitGaps(L);
-  const lack = [...new Set([...gaps.voc, ...gaps.cold, ...gaps.hot, !(mod.VsysMax_V > 0) && t('modül en yüksek sistem gerilimi (VsysMax)'), !(Pmax > 0) && t('modül gücü (Pmax)'), !(Pac > 0) && t('evirici AC gücü (Pac)'), L.npMax.some((x) => x == null) && t('evirici MPPT akım sınırları'), stringFuse === false && !(mod.ImaxOCPR_A > 0) && (npCap > 1 || numv(parallelGroup) > 1) && t('modülün seri sigorta değeri (I_MOD_MAX_OCPR)')].filter(Boolean))];
+  const lack = [...new Set([...gaps.voc, ...gaps.cold, ...gaps.hot, !(mod.VsysMax_V > 0) && t('modül en yüksek sistem gerilimi (VsysMax)'), !(Pmax > 0) && t('modül gücü (Pmax)'), !(Pac > 0) && t('evirici AC gücü (Pac)'), L.npMax.some((x) => x == null) && t('evirici MPPT akım sınırları')].filter(Boolean))];
+  const lackRev = stringFuse === false && !(mod.ImaxOCPR_A > 0) ? [...lack, t('modülün seri sigorta değeri (I_MOD_MAX_OCPR)')] : lack; // yalnız paralel string varsa gerekir
   // Np üst sınırı yalnız evirici akımı / giriş sayısıdır (sabit üst sınır yok: merkezi eviricide yüzlerce string olabilir).
   // Tüm (Ns, MPPT, Np) bileşenlerini üretip sıralamak yerine: sabit (Ns, MPPT) için oran Np ile doğrusal, uyarılar
   // (akım sınırlama, DC gücü) büyük Np'de başlar → ilk `keep` sıradaki aday, hedef orana en yakın Np'nin ±keep
@@ -452,7 +453,8 @@ export function stringOptions(mod = {}, inv = {}, site = {}, opts = {}, { nInv =
         if (wRev) warnings.push(t('string sigortası gerekli'));
         if (rHi) warnings.push(t('DC/AC oranı yüksek'));
         if (rLo) warnings.push(t('DC/AC oranı düşük'));
-        const opt = { ns, np, mpptsUsed: used, modules, Pdc_W: Pdc, ratio, status: !cand.ok ? 'warning' : lack.length ? 'unchecked' : 'ok', warnings: lack.length ? [...warnings, t('kontrol edilemedi: {v} girilmemiş', { v: lack.join(', ') })] : warnings, ok: cand.ok };
+        const lk = Math.max(np, numv(parallelGroup) ?? 0) > 1 ? lackRev : lack;
+        const opt = { ns, np, mpptsUsed: used, modules, Pdc_W: Pdc, ratio, status: !cand.ok ? 'warning' : lk.length ? 'unchecked' : 'ok', warnings: lk.length ? [...warnings, t('kontrol edilemedi: {v} girilmemiş', { v: lk.join(', ') })] : warnings, ok: cand.ok };
         let a = 0, b = best.length; // üst sınır ikili arama: eşitlerin sonuna ekle
         while (a < b) { const m = (a + b) >> 1; if (cmp(opt, best[m]) < 0) b = m; else a = m + 1; }
         best.splice(a, 0, opt);

@@ -253,3 +253,31 @@ test('STRING: Np = 0 olan MPPT kullanılmış sayılmaz; evirici girişlerinin d
   assert.equal(m(2, 0, 0, 0).value, 1); assert.match(m(2, 0, 0, 0).message, /sayısı 1,/); assert.equal(m(2, 0, 0, 0).ok, true);
   assert.equal(m(2, 0, 0, 0, 0).ok, true); assert.equal(m(0, 0, 0, 0, 2).ok, false);
 });
+
+// ---------------- bağımsız denetim ----------------
+test('GESVERIM: düzlem yerleşimden istenmiş ama alınamıyorsa pencerede görünmeyen eğim tamamlanmış sonuç vermez', () => {
+  const k = kur(), s = yieldStore(); s.planeFrom = 'layout';
+  assert.match(runProjectYield(s).res.missing.join(), /GES yerleşimi/, 'yerleşim yok');
+  const L = k.cati(0, 0, 128, 3, { tilt: 10 }); assert.equal(runProjectYield(s).res.complete, true); assert.equal(buildInputs(s).cfg.plane.tilt, 10);
+  L.prm.tilt = null; assert.equal(runProjectYield(s).res.complete, false, 'eğim boş');
+  L.prm.tilt = 10; L.strings.designId = 'fv-9'; assert.equal(runProjectYield(s).res.complete, false, 'yalnız başka tasarımın yerleşimi var');
+});
+
+test('GESDC ve GESVERIM: NAY2Y alüminyumdur; AC kaybının bilinmeme nedeni kablo tipi olarak yazılır', () => {
+  const k = kur(), s = yieldStore(), c = elecCfg('fv-1'); Object.assign(c.ac, { cableType: 'NAY2Y-J', S: 95, L: 100 });
+  assert.equal(kod(elecResult(k.design), 'PVE.AC.CABLE')[0].ok, null);
+  const r = runProjectYield(s).res; assert.equal(r.complete, false); assert.ok(r.notes.some((n) => /NAY2Y-J için akım taşıma tablosu yok/.test(n))); assert.ok(!r.notes.some((n) => /AC kablo uzunluğu/.test(n)));
+});
+
+test('STRING: tek string önerisi seri sigorta değeri olmadan da denetlenmiştir (ters akım yok)', () => {
+  const d = A({ inverter: { Pac_nom_W: 30000, Pac_max_W: 30000 } }); delete d.module.ImaxOCPR_A;
+  const o = stringOptions(d.module, d.inverter, d.site, {}, { max: 40, stringFuse: false }).options, eksik = (x) => x.warnings.some((w) => /seri sigorta/.test(w));
+  assert.ok(o.some((x) => x.np === 1) && o.some((x) => x.np > 1)); for (const x of o) assert.equal(eksik(x), x.np > 1, `${x.ns} × ${x.np}`);
+  assert.ok(stringOptions(d.module, d.inverter, d.site, {}, { max: 40, stringFuse: false, parallelGroup: 4 }).options.every(eksik));
+});
+
+test('GESSLD: tek MPPT ve birden çok eviricide AC parafudr yazısı komşu kablo yazısına binmez', () => {
+  const T = buildPvSld(elek(A({ config: { nInv: 3, mpptsUsed: 1 } }), { ac: { L: 100 } }), { s: 1 }).ents.filter((e) => e.type === 'TEXT'), y = (re) => T.filter((e) => re.test(e.text)).map((e) => e.startPoint.y);
+  const spd = Math.max(...y(/^AC SPD Tip/)), kablo = Math.max(...y(/^N2XH/));
+  assert.ok(spd - kablo > 0.2, `${spd} / ${kablo}`);
+});

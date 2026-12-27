@@ -159,7 +159,7 @@ export function buildPvSld(res, o = {}) {
       ln(xInv, Y.inv - 0.7, xInv - 1.1, Y.inv - 0.7);
       ins('spd', xInv - 1.1, Y.inv - 1.2);
       ins('earth', xInv - 1.1, Y.inv - 2.1);
-      tx(xInv - 1.4, Y.inv - 1.1, tOut('AC SPD Tip {type}{v}', { type: cfg.ac?.spdInv?.type || '2', v: cfg.ac?.spdInv ? '' : tOut(' (öngörülmeli)') }), th, true);
+      tx(xInv - 1.4, Y.inv - 0.9, tOut('AC SPD Tip {type}{v}', { type: cfg.ac?.spdInv?.type || '2', v: cfg.ac?.spdInv ? '' : tOut(' (öngörülmeli)') }), th, true);
     }
     ln(xInv, Y.brk - 0.5, xInv, Y.bus);
   }
