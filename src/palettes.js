@@ -10,7 +10,7 @@
 // Kısayollar (localStorage 'voltcad.shortcuts'): [{ combo: 'Ctrl+Shift+X', label, macro | itemId }]
 import { expandMacro, plainParen, VALUE_PAREN } from './diesel.js';
 import { commentEnd } from './lisp.js';
-import { UNIT_METERS } from './units.js';
+import { UNIT_MM } from './units.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox, flatInsert } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
@@ -209,7 +209,7 @@ export function installBlock(doc, payload, { redefine = false } = {}) {
  * 1 yd = 3 ft = 914,4 mm; 1 mi = 5280 ft = 1 609 344 mm; 1 mil (thou) = 0,001 in; 1 µin = 10⁻⁶ in.
  * 0 (birimsiz) çevrilmez.
  */
-export const UNIT_MM = Object.fromEntries(Object.entries(UNIT_METERS).map(([k, m]) => [k, +(m * 1000).toPrecision(15)]));
+export { UNIT_MM };
 export const UNIT_NAMES = { 0: t('birimsiz'), 1: t('inç'), 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: t('mil (0,001 in)'), 10: 'yd', 11: 'Å', 12: 'nm', 13: 'µm', 14: 'dm', 15: 'dam', 16: 'hm', 17: 'Gm', 18: 'AU', 19: t('ışık yılı'), 20: 'pc', 21: 'ft (US)', 22: 'in (US)', 23: 'yd (US)', 24: 'mi (US)' };
 /** Kaynak çizim biriminden hedef birime ölçek (biri bilinmiyor / birimsiz ise 1) */
 export function unitFactor(from, to) {

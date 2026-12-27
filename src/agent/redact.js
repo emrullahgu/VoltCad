@@ -147,6 +147,9 @@ const NOT_NAME_WORDS = new Set([
   'YES', 'NO', 'OK', 'NA', 'NONE', 'PASS', 'FAIL', 'APPROVED', 'CHECKED', 'PENDING', 'REV', 'TYPE', 'LINE', 'PANEL',
 ]);
 
+// tümü büyük harfli unvandan sonra gelen, ad olmayan sözcükler ("MİMAR VE MÜHENDİSLER ODASI", "MÜHENDİS İMZASI", "BAY BAYAN WC")
+const NOT_NAME_CAPS = new Set(['VE', 'VEYA', 'ODASI', 'PROJE', 'PROJESI', 'PROJELERI', 'ONAYI', 'IMZA', 'IMZASI', 'KASE', 'KASESI', 'ADI', 'UNVANI', 'BAYAN', 'WC', 'TUVALET', 'TUVALETI']);
+
 /**
  * Etiketli alandaki baştaki büyük harfli sözcük dizisi bir kişi adına benziyor mu (zayıf etiketler için):
  *   - ilk sözcük sıradan bir sözcük değil (NOT_NAME_WORDS: 'Uygun', 'Hat', 'OK' …)
@@ -169,12 +172,34 @@ const KIND_TAG = { name: 'AD', id: 'NO', contact: 'ILETISIM', tckn: 'TCKN', phon
 const PLACEHOLDER_RE = /\[(AD|NO|ILETISIM|TCKN|TEL|EPOSTA|IBAN|KULLANICI|GIZLI)_(\d{1,5})\]/g;
 export const isPlaceholder = (s) => /^\[(AD|NO|ILETISIM|TCKN|TEL|EPOSTA|IBAN|KULLANICI|GIZLI)_\d{1,5}\]$/.test(String(s));
 
+// ---------------------------------------------------------------- harf biçimleri ve sınırlar
+// JS'in /i bayrağı i–İ ve ı–I çiftlerini eşlemez ("Işık" ≠ "IŞIK", "İzmir" ≠ "izmir"). Bir metin başka dilin kuralıyla büyütülüp
+// küçültülünce dördü birbirine karışır (YILMAZ → yilmaz); bu yüzden dördü ve birleşen noktalı yazımlar tek harf sayılır.
+const I_ANY = '[iıIİ]\u0307?';
+const withNfd = (c) => { const d = c.normalize('NFD'); return d === c ? escapeRe(c) : `(?:${c}|${d})`; };
+/** Desen kaynağındaki harfleri çevirir; kaçış dizilerine (\. \t) dokunmaz */
+const mapLetters = (src, fn) => src.replace(/\\.|\p{L}/gu, (c) => (c[0] === '\\' ? c : fn(c)));
+const anyCaseSrc = (src) => mapLetters(src, (c) => (/[iıIİ]/.test(c) ? I_ANY : `(?:${withNfd(c.toLowerCase())}|${withNfd(c.toUpperCase())})`));
+const capsSrc = (src) => mapLetters(src, (c) => (/[iıIİ]/.test(c) ? '[Iİ]\u0307?' : withNfd(c.toUpperCase())));
+// Sözcüğe bitişik MTEXT kodu ("\PYılmaz", "{\LYılmaz}") sözcüğün harfi değildir.
+const CODE_END = String.raw`(?<=\\[PNLlOoKk])`;
+const WB = String.raw`(?:(?<![\p{L}\p{N}\p{M}])|${CODE_END})`;
+const WA = String.raw`(?![\p{L}\p{N}\p{M}])`;
+// Sözcükler arası: boşluk, satır sonu ve MTEXT kodları
+const WORD_GAP = String.raw`(?:[\s{}]|\\[ACFHQTWacfhpqtw][^;\\{}\r\n]{0,80};|\\[PNLlOoKk~])+`;
+/** Terimin bütün büyük / küçük harf biçimleri ('iu' bayrağıyla kullanılır) */
+function termSrc(term) {
+  return term.normalize('NFC').replace(/\s+|[iıIİ]\u0307?|ss|[ßẞ]|['’]|./giu, (c) => (/^\s/.test(c) ? WORD_GAP : /^[iıIİ]/.test(c) ? I_ANY : /^(?:ss|ß)$/iu.test(c) ? '(?:ss|ß)' : /['’]/.test(c) ? "['’]" : withNfd(c)));
+}
+
 // ---------------------------------------------------------------- desenler
 // sayı sınırı: önünde rakam / ondalık ayırıcı + rakam / harf yok; ardında rakam / ondalık + rakam / harf yok
-const NB = String.raw`(?<![\p{L}\p{N}_]|[\p{N}][.,]|[.,/])`;
+const NB = String.raw`(?:(?<![\p{L}\p{N}_]|[\p{N}][.,]|[.,/])|${CODE_END})`;
 const NA = String.raw`(?![\p{L}\p{N}_]|[.,][\p{N}])`;
 const RE_EMAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.[\p{L}]{2,24}(?![\p{L}\p{N}])/gu;
 const RE_IBAN = new RegExp(NB + String.raw`[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?` + NA, 'gu');
+// küçük harfli yazım ("tr33 0006 …"): RE_IBAN'dan sonra ayrı aranır, yoksa bitişikteki sözcük numaraya katılırdı
+const RE_IBAN_ANY = new RegExp(NB + String.raw`[A-Za-z]{2}\d{2}(?: ?[A-Za-z0-9]{4}){2,7}(?: ?[A-Za-z0-9]{1,4})?` + NA, 'gu');
 const RE_TCKN = new RegExp(NB + String.raw`[1-9]\d{10}` + NA, 'gu');
 // telefon: +90 / 0090 / 0 önekli TR numaraları; +ülke kodlu uluslararası (E.164: toplam 9–15 hane, isPhoneLike ile süzülür).
 // Öneksiz cep biçimi (5xx xxx xx xx) düz metinde ARANMAZ: boşlukla ayrılmış ölçü listeleri ("550 120 25 35 m") ile karışır;
@@ -195,16 +220,17 @@ function isPhoneLike(m) {
   const n = m.replace(/\D/g, '').length;
   return n >= 9 && n <= 15;
 }
-const RE_PATH = /(?<=(?:^|[^\p{L}\p{N}])(?:[A-Za-z]:[\\/]{1,2}(?:Users|Documents and Settings|Kullanıcılar)[\\/]{1,2}|\/(?:home|Users)\/))([^\\/:*?"<>|\r\n\s]{1,64})(?=[\\/]|$|\s)/gu;
-const NAME_WORD = String.raw`\p{Lu}[\p{L}'’\-]*\.?`;
+// Windows yolunda harf büyüklüğü fark etmez (c:\\users, C:\\KULLANICILAR)
+const RE_PATH = new RegExp(String.raw`(?<=(?:^|[^\p{L}\p{N}])(?:[A-Za-z]:[\\/]{1,2}(?:${anyCaseSrc('Users|Documents and Settings|Kullanıcılar')})[\\/]{1,2}|\/(?:home|Users)\/))([^\\/:*?"<>|\r\n\s]{1,64})(?=[\\/]|$|\s)`, 'gu');
+const NAME_WORD = String.raw`\p{Lu}[\p{L}\p{M}'’\-]*\.?`;
 const NAME_SEQ = String.raw`${NAME_WORD}(?:[ \t]+${NAME_WORD}){0,3}`;
 const HONORIFIC = String.raw`(?:(?:Elk|Mak|İnş|Ins|Elektrik|Makine|İnşaat|Jeoloji|Harita|Çevre)\.?[ \t]*(?:Yük\.?[ \t]*)?Müh\.|Yük\.[ \t]*Müh\.|Müh\.|Mühendis|Mim\.|Yük\.[ \t]*Mim\.|Mimar|Tekn\.|Tekniker|Dr\.|Doç\.|Prof\.|Av\.|Sn\.|Sayın|Bay|Bayan|Mr\.|Mrs\.|Ms\.|Eng\.)`;
-const RE_HONORIFIC = new RegExp(String.raw`(?<![\p{L}\p{N}])(${HONORIFIC})([ \t]+)(${NAME_SEQ})`, 'gu');
+const RE_HONORIFIC = new RegExp(String.raw`${WB}(${mapLetters(HONORIFIC, withNfd)}|${capsSrc(HONORIFIC)})([ \t]+)(${NAME_SEQ})`, 'gu');
 // etiketli alan: "ÇİZEN: Ahmet Yılmaz", "Tel = 0312 …", "Sicil No: 12345". Değer satır sonu, ';', '|', MTEXT \P'ye dek.
-const LABEL_WORD = String.raw`[\p{L}][\p{L}.\-]*`;
+const LABEL_WORD = String.raw`[\p{L}][\p{L}\p{M}.\-]*`;
 // Etiketle değer arasındaki ve değerden sonraki MTEXT biçim kodları ("{\fArial|b1;Ahmet Yılmaz}") değerin parçası sayılmaz.
 const MT_CODE = String.raw`[ \t{}]|\\[ACFHQTWacfhpqtw][^;\\{}\r\n]{0,80};|\\[LlOoKk]`;
-const LABEL_HEAD = String.raw`(?<![\p{L}\p{N}])(${LABEL_WORD}(?:[ \t]+${LABEL_WORD}){0,3})`;
+const LABEL_HEAD = String.raw`(?:(?<![\p{L}\p{N}\p{M}]|\\(?=[PNLlOoKk]))|${CODE_END})(${LABEL_WORD}(?:[ \t]+${LABEL_WORD}){0,3})`;
 const RE_LABELED = new RegExp(LABEL_HEAD + String.raw`([ \t{}]*[:：=](?:${MT_CODE})*)([^\r\n;|\\]{1,500}?)(?=[ \t]*(?:$|[\r\n;|}]|\{?\\[A-Za-z~]|[ \t]{2,}))`, 'gmu');
 const RE_INNER_LABEL = new RegExp(LABEL_HEAD + String.raw`[ \t]*[:：=]`, 'gu');
 /** Etiket sözcük dizisinin son 1–4 sözcüğü bilinen etiket mi ("Projeyi çizen" → 'çizen'). Dönüş {kind, at: başladığı karakter} ya da null */
@@ -256,31 +282,36 @@ export function createRedactor(settings = {}) {
   const counters = {};
   let customRe = buildCustomRe(cfg.custom);
   let knownRe = null;         // daha önce gizlenmiş değerler (byPh) → yer tutucu; boyut değişince yeniden kurulur
+  let knownNameRe = null;     // birden çok sözcüklü adların bütün harf biçimleri ("Ahmet Yılmaz" → "AHMET YILMAZ")
   let knownSize = 0;
   const on = (id) => cfg.rules[id] !== false;
 
   /**
    * Bu oturumda daha önce gizlenmiş değerleri bağlamdan bağımsız aynı yer tutucuyla değiştir. Çok turlu sohbette model
    * yanıtı yerelde geri açılır ve geçmişe öyle girer; ikinci turda "ÇİZEN:" etiketi olmadan geçen ad da gizlenmelidir.
-   * En uzun değer önce, büyük / küçük harf duyarlı, yalnız sözcük / sayı sınırında.
+   * En uzun değer önce, yalnız sözcük / sayı sınırında. Harf duyarlıdır; yalnız birden çok sözcüklü adlar her harf biçiminde
+   * aranır (tek sözcük gündelik bir söz olabilir: "Kaya" / "kaya"). Başka biçim, geri açılınca aynen dönsün diye ayrı yer tutucu alır.
    */
   function replaceKnown(s) {
     if (byPh.size !== knownSize) {
       knownSize = byPh.size;
+      const names = [...byPh.values()].filter((r) => r.kind === 'name' && /\S\s+\S/.test(r.original)).map((r) => r.original);
+      knownNameRe = buildCustomRe(names);
       const terms = [...new Set([...byPh.values()].map((r) => r.original).filter((o) => o && o.length >= 2))]
         .sort((a, b) => b.length - a.length)
         .map((o) => escapeRe(o).replace(/\s+/g, '\\s+'));
-      knownRe = terms.length ? new RegExp(`(?<![\\p{L}\\p{N}_])(?:${terms.join('|')})(?![\\p{L}\\p{N}_]|[.,][\\p{N}])`, 'gu') : null;
+      knownRe = terms.length ? new RegExp(`(?<!_)${WB}(?:${terms.join('|')})(?![\\p{L}\\p{N}\\p{M}_]|[.,][\\p{N}])`, 'gu') : null;
     }
     if (!knownRe) return s;
-    return s.replace(knownRe, (m) => {
+    const x = s.replace(knownRe, (m) => {
       for (const [p, r] of byPh) if (r.original === m || r.original.replace(/\s+/g, ' ') === m.replace(/\s+/g, ' ')) { r.count++; return p; }
       return m;
     });
+    return knownNameRe ? x.replace(knownNameRe, (m) => ph('name', m)) : x;
   }
 
   function ph(kind, original) {
-    const o = String(original);
+    const o = restoreText(original); // içinde daha önce gizlenmiş parça olabilir (adresteki firma adı): tek adımda geri açılsın
     const k = kind + '\u0000' + o;
     let p = byOrig.get(k);
     if (!p) {
@@ -317,7 +348,7 @@ export function createRedactor(settings = {}) {
     s = replaceKnown(s);
     if (on('custom') && customRe) s = s.replace(customRe, (m) => ph('custom', m));
     if (on('email')) s = s.replace(RE_EMAIL, (m) => ph('email', m));
-    if (on('iban')) s = s.replace(RE_IBAN, (m) => (isIban(m) ? ph('iban', m) : m));
+    if (on('iban')) s = s.replace(RE_IBAN, (m) => (isIban(m) ? ph('iban', m) : m)).replace(RE_IBAN_ANY, (m) => (isIban(m) ? ph('iban', m) : m));
     if (on('path')) s = s.replace(RE_PATH, (m) => ph('path', m));
     if (on('titleblock')) {
       const maskField = (m, label, sep, whole) => {
@@ -357,7 +388,11 @@ export function createRedactor(settings = {}) {
       };
       s = s.replace(RE_LABELED, maskField);
     }
-    if (on('honorific')) s = s.replace(RE_HONORIFIC, (m, title, gap, name) => (isPlaceholder(name) ? m : title + gap + ph('name', name)));
+    if (on('honorific')) s = s.replace(RE_HONORIFIC, (m, title, gap, name, at, str) => {
+      const caps = title.length > 1 && !/\p{Ll}/u.test(title), first = normLabel(name.split(/[ \t]/)[0]);
+      if (/^(?:SN|MS)\.$/.test(title) && /\p{N}[ \t]*$/u.test(str.slice(Math.max(0, at - 4), at))) return m; // "10 SN. SONRA": saniye
+      return isPlaceholder(name) || (caps && (NOT_NAME_CAPS.has(first) || NOT_NAME_WORDS.has(first))) ? m : title + gap + ph('name', name);
+    });
     if (on('phone')) s = s.replace(RE_PHONE, (m) => (isPhoneLike(m) ? ph('phone', m) : m));
     if (on('tckn')) s = s.replace(RE_TCKN, (m) => (isTckn(m) ? ph('tckn', m) : m));
     return s;
@@ -439,7 +474,8 @@ export function createRedactor(settings = {}) {
 
   /** Yer tutucuları yerel olarak geri aç (model yanıtı ve araç girdileri; ağa gitmez) */
   function restoreText(s) {
-    return String(s ?? '').replace(PLACEHOLDER_RE, (m) => (byPh.has(m) ? byPh.get(m).original : m));
+    // model yer tutucuyu Türkçe kuralla yazabilir ([GİZLİ_1], [gizli_1]); tabloda olmayan aynen kalır
+    return String(s ?? '').replace(/\[([\p{L}\u0307]{2,12})_(\d{1,5})\]/gu, (m, tag, n) => byPh.get(`[${normLabel(tag)}_${n}]`)?.original ?? m);
   }
   function restoreValue(v, depth = 0) {
     if (depth > 64) return v;
@@ -457,15 +493,15 @@ export function createRedactor(settings = {}) {
     /** Gizlenen değerler (yalnız bu cihazda gösterilir) */
     report() { return [...byPh.entries()].map(([placeholder, r]) => ({ kind: r.kind, placeholder, original: r.original, count: r.count })); },
     size: () => byPh.size,
-    reset() { byOrig.clear(); byPh.clear(); knownRe = null; knownSize = 0; for (const k of Object.keys(counters)) delete counters[k]; },
+    reset() { byOrig.clear(); byPh.clear(); knownRe = knownNameRe = null; knownSize = 0; for (const k of Object.keys(counters)) delete counters[k]; },
   };
 }
 
 function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function buildCustomRe(list) {
-  const terms = (list || []).filter((x) => x && x.length >= 2).sort((a, b) => b.length - a.length).map((x) => escapeRe(x).replace(/\s+/g, '\\s+'));
+  const terms = (list || []).filter((x) => x && x.length >= 2).sort((a, b) => b.length - a.length).map(termSrc);
   if (!terms.length) return null;
-  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${terms.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  return new RegExp(`${WB}(?:${terms.join('|')})${WA}`, 'giu');
 }
 
 /**
@@ -477,7 +513,7 @@ export function scan(text, { max = 50 } = {}) {
   const out = [];
   const push = (kind, m) => { if (out.length < max && !isPlaceholder(m)) out.push({ kind, text: m }); };
   for (const m of s.matchAll(RE_EMAIL)) push('email', m[0]);
-  for (const m of s.matchAll(RE_IBAN)) if (isIban(m[0])) push('iban', m[0]);
+  for (const re of [RE_IBAN, RE_IBAN_ANY]) for (const m of s.matchAll(re)) if (isIban(m[0]) && !out.some((x) => x.text === m[0])) push('iban', m[0]);
   for (const m of s.matchAll(RE_PHONE)) if (isPhoneLike(m[0])) push('phone', m[0]);
   for (const m of s.matchAll(RE_TCKN)) if (isTckn(m[0])) push('tckn', m[0]);
   for (const m of s.matchAll(RE_PATH)) push('path', m[0]);
@@ -501,7 +537,7 @@ export function createStreamRestorer(redactor) {
     push(chunk) {
       const x = carry + String(chunk ?? '');
       const i = x.lastIndexOf('[');
-      if (i >= 0 && x.indexOf(']', i) < 0 && x.length - i <= 20 && /^\[[A-Z_\d]*$/.test(x.slice(i))) { carry = x.slice(i); return redactor.restoreText(x.slice(0, i)); }
+      if (i >= 0 && x.indexOf(']', i) < 0 && x.length - i <= 20 && /^\[[\p{L}\u0307_\d]*$/u.test(x.slice(i))) { carry = x.slice(i); return redactor.restoreText(x.slice(0, i)); }
       carry = '';
       return redactor.restoreText(x);
     },

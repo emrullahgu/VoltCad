@@ -15,10 +15,11 @@ import { projectBoq } from '../../boq.js';
 import { pathOf } from '../../modify2.js';
 import { collectInstances, insertCount } from '../../count.js';
 import { TOOL_SOURCE, MAX_RESULT_BYTES, TOKEN_BUDGET, fitRows, r3, wcmatchFn } from './cad-read.js';
+import { UNIT_METERS } from '../../units.js';
 import { t } from '../../i18n.js';
 
-/** INSUNITS → metre çarpanı (DXF başlık değişkeni $INSUNITS kodları: 1 inç, 2 fit, 3 mil, 4 mm, 5 cm, 6 m, 7 km, 10 yarda, 13 mikron, 14 dm, 15 dam, 16 hm); bilinmeyen birimde null */
-export const UNIT_TO_M = Object.freeze({ 1: 0.0254, 2: 0.3048, 3: 1609.344, 4: 0.001, 5: 0.01, 6: 1, 7: 1000, 10: 0.9144, 13: 1e-6, 14: 0.1, 15: 10, 16: 100 });
+/** INSUNITS → metre çarpanı; bilinmeyen birimde tanımsız */
+export const UNIT_TO_M = UNIT_METERS;
 const LINEAR = new Set(['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'SPLINE', 'ELLIPSE']);
 
 /** Yay parçası boyu: kiriş c, bulge b (tan(θ/4)) → r·|θ| */

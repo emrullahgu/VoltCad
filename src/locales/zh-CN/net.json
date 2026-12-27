@@ -1204,7 +1204,7 @@
   "Çizim nesneleri": "图形对象",
   "Elektrik sembollerinin öznitelik ve katman denetimleri (bildirime dayalı örnek paket)": "电气符号的属性和图层检查（声明式示例包）",
   "Yük sembolünde GUC özniteliği boş": "负荷符号的 GUC 属性为空",
-  "{label}: GUC özniteliği boş — bağlı güç hesabında 0 W sayılır": "{label}：GUC 属性为空 —— 连接负荷计算中按 0 W 计",
+  "{label}: GUC özniteliği boş, gücü bilinmiyor — bağlı güç eksik kalır; cetvele aktarılan devre \"kontrol edilemedi\" olur": "{label}：GUC 属性为空，功率未知 —— 连接负荷不完整；写入配电表的回路将显示“无法检查”",
   "Sembolün GUC özniteliğine gücü (W) yazın": "在符号的 GUC 属性中填写功率（W）",
   "GUC özniteliği sayı değil": "GUC 属性不是数字",
   "{block}: GUC özniteliği yalın sayı değil (\"{attr:GUC}\") — hesapta yalnız baştaki sayı W olarak alınır (birim / çarpan yok sayılır; sayıyla başlamıyorsa 0 W)": "{block}：GUC 属性不是纯数字（“{attr:GUC}”）—— 计算中仅取开头的数字作为 W（忽略单位 / 倍数；若不以数字开头则为 0 W）",

@@ -1204,7 +1204,7 @@
   "Çizim nesneleri": "Zeichnungsobjekte",
   "Elektrik sembollerinin öznitelik ve katman denetimleri (bildirime dayalı örnek paket)": "Attribut- und Layerprüfungen elektrischer Symbole (deklaratives Beispielpaket)",
   "Yük sembolünde GUC özniteliği boş": "GUC-Attribut des Lastsymbols ist leer",
-  "{label}: GUC özniteliği boş — bağlı güç hesabında 0 W sayılır": "{label}: GUC-Attribut leer – in der Berechnung der Anschlussleistung als 0 W gezählt",
+  "{label}: GUC özniteliği boş, gücü bilinmiyor — bağlı güç eksik kalır; cetvele aktarılan devre \"kontrol edilemedi\" olur": "{label}: GUC-Attribut leer, Leistung unbekannt – die Anschlussleistung bleibt unvollständig; der in die Liste übernommene Stromkreis wird „nicht prüfbar“",
   "Sembolün GUC özniteliğine gücü (W) yazın": "Leistung (W) in das GUC-Attribut des Symbols schreiben",
   "GUC özniteliği sayı değil": "GUC-Attribut ist keine Zahl",
   "{block}: GUC özniteliği yalın sayı değil (\"{attr:GUC}\") — hesapta yalnız baştaki sayı W olarak alınır (birim / çarpan yok sayılır; sayıyla başlamıyorsa 0 W)": "{block}: GUC-Attribut ist keine reine Zahl („{attr:GUC}“) – nur die führende Zahl wird in der Berechnung als W übernommen (Einheit/Multiplikator ignoriert; 0 W, wenn sie nicht mit einer Zahl beginnt)",

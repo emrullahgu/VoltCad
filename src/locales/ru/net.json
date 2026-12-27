@@ -1204,7 +1204,7 @@
   "Çizim nesneleri": "Объекты чертежа",
   "Elektrik sembollerinin öznitelik ve katman denetimleri (bildirime dayalı örnek paket)": "Проверки атрибутов и слоёв электрических УГО (декларативный пакет-пример)",
   "Yük sembolünde GUC özniteliği boş": "Атрибут GUC в УГО нагрузки пуст",
-  "{label}: GUC özniteliği boş — bağlı güç hesabında 0 W sayılır": "{label}: атрибут GUC пуст — в расчёте присоединённой мощности учитывается как 0 W",
+  "{label}: GUC özniteliği boş, gücü bilinmiyor — bağlı güç eksik kalır; cetvele aktarılan devre \"kontrol edilemedi\" olur": "{label}: атрибут GUC пуст, мощность неизвестна — присоединённая мощность остаётся неполной; цепь, перенесённая в таблицу, получает результат «проверить нельзя»",
   "Sembolün GUC özniteliğine gücü (W) yazın": "Впишите мощность (W) в атрибут GUC УГО",
   "GUC özniteliği sayı değil": "Атрибут GUC не является числом",
   "{block}: GUC özniteliği yalın sayı değil (\"{attr:GUC}\") — hesapta yalnız baştaki sayı W olarak alınır (birim / çarpan yok sayılır; sayıyla başlamıyorsa 0 W)": "{block}: атрибут GUC — не простое число («{attr:GUC}») — в расчёте учитывается только начальное число как W (единица / множитель игнорируются; 0 W, если значение не начинается с числа)",

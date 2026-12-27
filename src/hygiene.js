@@ -24,15 +24,15 @@ import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
 import { uprightAttr } from './electrical.js';
+import { UNIT_MM } from './units.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
 const norm = (a) => ((a % TAU) + TAU) % TAU;
 const U = (s) => String(s ?? '').toUpperCase();
 
-/** INSUNITS → 1 çizim biriminin mm karşılığı (birimsiz: mm kabul edilir) */
-export const MM_PER_UNIT = { 0: 1, 1: 25.4, 2: 304.8, 3: 1609344, 4: 1, 5: 10, 6: 1000, 7: 1e6, 8: 25.4e-6, 9: 0.0254, 10: 914.4, 11: 1e-7, 12: 1e-6, 13: 1e-3, 14: 100, 15: 10000, 16: 100000 };
-export const mmToUnits = (mm, units = 4) => mm / (MM_PER_UNIT[units] ?? 1);
+/** mm → çizim birimi (birimsiz: mm kabul edilir) */
+export const mmToUnits = (mm, units = 4) => mm / (UNIT_MM[units] ?? 1);
 
 export const HYGIENE_DEFAULTS = Object.freeze({
   audit: true,

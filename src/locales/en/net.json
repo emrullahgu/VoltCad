@@ -1204,7 +1204,7 @@
   "Çizim nesneleri": "Drawing objects",
   "Elektrik sembollerinin öznitelik ve katman denetimleri (bildirime dayalı örnek paket)": "Attribute and layer checks of electrical symbols (declarative sample package)",
   "Yük sembolünde GUC özniteliği boş": "GUC attribute of load symbol is empty",
-  "{label}: GUC özniteliği boş — bağlı güç hesabında 0 W sayılır": "{label}: GUC attribute empty — counted as 0 W in the connected load calculation",
+  "{label}: GUC özniteliği boş, gücü bilinmiyor — bağlı güç eksik kalır; cetvele aktarılan devre \"kontrol edilemedi\" olur": "{label}: GUC attribute empty, power unknown — the connected load stays incomplete; the circuit transferred to the schedule becomes \"could not be checked\"",
   "Sembolün GUC özniteliğine gücü (W) yazın": "Write the power (W) in the symbol's GUC attribute",
   "GUC özniteliği sayı değil": "GUC attribute is not a number",
   "{block}: GUC özniteliği yalın sayı değil (\"{attr:GUC}\") — hesapta yalnız baştaki sayı W olarak alınır (birim / çarpan yok sayılır; sayıyla başlamıyorsa 0 W)": "{block}: GUC attribute is not a plain number (\"{attr:GUC}\") — only the leading number is taken as W in the calculation (unit / multiplier ignored; 0 W if it does not start with a number)",

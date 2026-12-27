@@ -29,10 +29,11 @@ import { newId } from '../editor.js';
 import { adoptXrefUnderlays } from '../raster/pdfxref.js';
 import { completeXrefDb } from '../xrefpass.js';
 import { IMAGE_STATUS, onImages, browseImage, pathDialogImage, reloadImages, searchFolder, detachImage, selectImages } from './images.js'; // Ü2.4
+import { UNIT_NAMES } from '../units.js';
 import { imageList } from '../raster/store.js';
 import { t, tn, N_, numLocale, fmtNum } from '../i18n.js';
 
-const INSUNITS_NAME = { 0: t('birimsiz'), 1: t('inç'), 2: t('fit'), 3: t('mil'), 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: t('yarda'), 14: 'dm' };
+const INSUNITS_NAME = { ...UNIT_NAMES, 0: t('birimsiz'), 1: t('inç'), 2: t('fit'), 3: t('mil'), 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: t('yarda'), 14: 'dm' };
 const S = { panelEl: null, cache: new Map(), perDoc: new WeakMap(), dirs: null, opened: new Set(), pendingAttach: null, sel: null, checking: false };
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;

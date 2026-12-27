@@ -1204,7 +1204,7 @@
   "Çizim nesneleri": "كائنات الرسم",
   "Elektrik sembollerinin öznitelik ve katman denetimleri (bildirime dayalı örnek paket)": "فحوص السمات والطبقات للرموز الكهربائية (حزمة نموذجية تصريحية)",
   "Yük sembolünde GUC özniteliği boş": "سمة GUC لرمز الحمل فارغة",
-  "{label}: GUC özniteliği boş — bağlı güç hesabında 0 W sayılır": "{label}: سمة GUC فارغة — احتُسبت 0 W في حساب الحمل الموصول",
+  "{label}: GUC özniteliği boş, gücü bilinmiyor — bağlı güç eksik kalır; cetvele aktarılan devre \"kontrol edilemedi\" olur": "{label}: سمة GUC فارغة والقدرة غير معروفة — يبقى الحمل الموصول ناقصًا، والدائرة المنقولة إلى الجدول تظهر «تعذّر الفحص»",
   "Sembolün GUC özniteliğine gücü (W) yazın": "اكتب القدرة (W) في سمة GUC للرمز",
   "GUC özniteliği sayı değil": "سمة GUC ليست رقمًا",
   "{block}: GUC özniteliği yalın sayı değil (\"{attr:GUC}\") — hesapta yalnız baştaki sayı W olarak alınır (birim / çarpan yok sayılır; sayıyla başlamıyorsa 0 W)": "{block}: سمة GUC ليست رقمًا بسيطًا (\"{attr:GUC}\") — يؤخذ الرقم الأول فقط كقيمة W في الحساب (تُتجاهل الوحدة / المضاعف؛ 0 W إذا لم تبدأ برقم)",
