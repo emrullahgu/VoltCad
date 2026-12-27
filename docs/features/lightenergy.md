@@ -103,7 +103,10 @@ k_s,g, sahnedeki grup karartma düzeyidir (ışık akısı oranı). p0, sürüc�
 - Devre başına Σ armatür gücü ile Σ GUC öznitelikleri karşılaştırılır.
   - GUC boşsa `AYD.GUCYOK` (uyarı) verilir.
   - Fark toleransı (varsayılan %5) aşarsa `AYD.GUC` (uyarı) verilir.
-  - Düzeltme komutu `AYDGUCYAZ`'dır.
+  - Düzeltme komutu `AYDGUCYAZ`'dır: sembol gücünü (GUC) ve cetvelde çizimle aynı olan devre gücünü tek geri alma adımında yazar. Cetvelde elle yazılmış güç değişmez, devrenin adı bildirilir.
+- **Armatür değişince:** tipi açıkça atanmış armatürün (ARMATURTIPI, öznitelik ya da sembol → tip eşlemesi) gücü sembolündeki güçten farklıysa PANO devreyi iki güçle birlikte yazar
+  ("armatürlerin gücü 40 W, sembollerde 72 W") ve genel sonuç "kontrol edilemedi" olur. **Armatür gücüyle güncelle** düğmesi PANO'da o panonun, MESAJLAR'da seçili bulgunun devresini günceller.
+  Projenin varsayılan fotometri tipi bu karşılaştırmaya girmez. Fotometri dosyası olmayan armatürde yeni güç bilinmez; BLOCKREPLACE bu durumda eski gücün korunduğunu bildirir.
 
 ### Elektrik bağı: LED sürücü ani akımı → MCB başına sürücü
 

@@ -35,7 +35,7 @@ Veri proje kapsamlıdır. `.vcad` dosyasında ve tarayıcı deposunda pano proje
 
 ```
 { v: 1,
-  contract: { name, currency, frozenAt, source, includeWaste,
+  contract: { name, currency, frozenAt, source, includeWaste, keepApproved,
               items: [{ id, key, no, poz, desc, item, cat, unit, qtyUnit, factor, qty, price, waste, src: 'boq'|'manual', note }],
               baseline: [{ key, cat, item, unit, qty }] },          // dondurmada sözleşmeye girmeyen (fiyatsız / hariç) metraj
   periods:  [{ id, no, date, start, title, locked,
@@ -71,6 +71,12 @@ A_n      = Σ_i T_bu(n)                    (sözleşme fiyatlarıyla bu dönem y
 ```
 
 Birim fiyatlı işte hak ediş tutarı Σ(poz miktarı × sözleşme birim fiyatı) bağıntısıyla bulunur. Bu dönem = kümülatif(n) − kümülatif(n−1) yazımı, iş tamamlandığında bu dönem toplamlarının dönemler boyunca sözleşme bedeline kuruşu kuruşuna eşit olmasını sağlar. Yuvarlama kuruşa yapılır; yarım değer sıfırdan uzağa yuvarlanır (Excel `ROUND` ile aynı).
+
+**Onaydan sonra değişen birim fiyat.** Birim fiyat bir onaydan sonra değişirse (yeniden dondurma, yeni fiyat) önceden onaylanan işin farkı `R = round₂(Q_kum(n−1) × P_yeni) − T_kum(n−1)` sonraki hak edişe girer.
+R, A tutarının içindedir; sekmede, PDF, Word, XLSX ve CSV'deki icmalde A'nın altında ayrı satırda gösterilir ("bunun birim fiyat değişikliğinden gelen kısmı") ve toplama ikinci kez eklenmez.
+Sözleşmeniz eski miktarın onay fiyatında kalmasını istiyorsa Sözleşme görünümünde **Birim fiyat değişirse onaylı işler onay fiyatında kalsın** kutusunu işaretleyin. O zaman
+`T_kum(n) = T_kum(n−1) + round₂(Q_bu(n) × P_yeni)` olur (eksilen miktar onaylı tutarıyla orantılı düşülür), hak edişe yazılmayan fark uyarıda tutarıyla belirtilir. Seçim yalnız onaylanmamış dönemleri etkiler.
+Hangi yöntemin geçerli olduğu sözleşmeye bağlıdır; program varsayılan olarak farkı sonraki hak edişe alır.
 
 **Ataşman (ölçüm) satırları.** Satırın açıklaması, ölçü ifadesi ve kaynağı vardır:
 - **İfade**: `2 x 4,20 x 3`, `(10+2,5)*2`, `1.250,50`, `1 250,50` (Excel'in boşluklu binliği; `1 2` hatadır), `3 x -2`. Rakamlar arasındaki virgül ondalık sayılır. Nokta, ardından ondalık virgül geliyorsa (`1.250,50`) ya da iki ve daha çok üçlü grupta (`1.250.000`) binlik ayracıdır; tek grup (`1.250`) belirsizdir ve ondalık nokta sayılır. `x` / `×` çarpmadır; ardından eksi işaretli sayı gelebilir. İşlev bağımsız değişkenleri `;` ile ayrılır (`max(1;2)`). <!-- geliştirici -->Değerlendirmeyi `params.js` güvenli ayrıştırıcısı yapar; `eval` kullanılmaz.<!-- /geliştirici -->

@@ -25,7 +25,8 @@ import { typesFromLibrary } from '../light/phfile.js';
 import { resolveInstances, lampSetFlux, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
 import { luminairesFromInserts, ringArea } from '../photometry.js';
 import { buildNetGraph } from '../netgraph.js';
-import { getAttr, setAttr, parsePowerW, ensureAttdefs, isLoadSymbol } from '../electrical.js';
+import { commitPower, setLumPower } from '../autocircuit.js';
+import { getAttr, parsePowerW, isLoadSymbol, circuitKey } from '../electrical.js';
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, N_, parseNum, tc, tcOut } from '../i18n.js';
@@ -126,7 +127,8 @@ export function collectLums(doc, { ids = null, G = undefined } = {}) {
     let Psum = 0, unknownP = 0, noDriver = 0;
     const drivers = {};
     // tipi atanmamış acil armatür projenin varsayılan (genel) tipine düşmez: gücü bilinmiyor sayılır
-    const emNoType = isEmergencyOnly(t.e) && !sanitizeOverride(t.e._illum)?.t && !attrOf(t.e, ATTR_TAGS.type) && !phStore().blockMap[t.e.name]?.type;
+    const typed = !!(sanitizeOverride(t.e._illum)?.t || attrOf(t.e, ATTR_TAGS.type) || phStore().blockMap[t.e.name]?.type);
+    const emNoType = isEmergencyOnly(t.e) && !typed;
     const leafTypes = leaves.map((leaf) => (types.length && !emNoType ? resolveInstances([leaf], rctx).instances[0] || null : null));
     leaves.forEach((leaf, i) => {
       const inst = leafTypes[i];
@@ -140,7 +142,7 @@ export function collectLums(doc, { ids = null, G = undefined } = {}) {
     const g = numAttr(t.e, 'GUC');
     out.push({
       id: t.id, uid: t.uid, e: t.e, pano: c.pano, devre: c.devre, n: leaves.length, P: unknownP === leaves.length ? null : Psum, unknownP,
-      declared: g != null && g > 0 ? g * nArr : null, drivers, noDriver, nArr, typeIds: [...new Set(leafTypes.filter(Boolean).map((x) => x.typeId))],
+      declared: g != null && g > 0 ? g * nArr : null, drivers, noDriver, nArr, typed: leafTypes.every((x) => x && x.src.type !== 'varsayılan'), typeIds: [...new Set(leafTypes.filter(Boolean).map((x) => x.typeId))],
     });
   }
   return out;
@@ -296,30 +298,45 @@ export function computeLeni(doc = mdoc(), S = store()) {
 /**
  * Armatür gücünü GUC özniteliğine yazar (tek geri alma adımı). Yalnız aydınlatma sembolleri (yük sembolü) yazılır;
  * dizi eklemesinde GUC = toplam / (satır × sütun) (electrical.js collectCircuits çarpanıyla tutarlı).
- * @returns {{written: number, skipped: number, unknown: number}}
+ * Cetveldeki devre gücü de aynı adımda güncellenir (autocircuit.js commitPower); elle yazılmış P korunur.
+ * @returns {{written: number, skipped: number, unknown: number, rows: string[], kept: string[]}}
  */
 export function writeLumPower(doc = mdoc(), ids = null) {
   const lums = collectLums(doc, { ids });
-  const todo = [];
+  const todo = new Map();
   let skipped = 0, unknown = 0;
   for (const L of lums) {
     if (!isLoadSymbol(L.e)) { skipped++; continue; }
     if (L.P == null || L.unknownP) { unknown++; continue; }
-    const v = +(L.P / L.nArr).toFixed(1);
+    const v = lumW(L);
     if (numAttr(L.e, 'GUC') === v) continue;
-    todo.push({ id: L.id, v });
+    todo.set(L.id, v);
   }
-  if (!todo.length) return { written: 0, skipped, unknown };
-  for (const t of todo) { const e = doc.items.get(t.id)?.e; if (e?.name) ensureAttdefs(doc, e.name); }
-  let written = 0;
-  // modifyIds işlevi kimlik sırasıyla çağırır (tümü az önce bulundu): değerler aynı sırayla tüketilir
-  const queue = todo.map((t) => t.v);
-  doc.modifyIds(t('Armatür gücü → GUC ({length})', { length: todo.length }), todo.map((t) => t.id), (e) => {
-    const v = queue.shift();
-    if (v != null && setAttr(doc, e, 'GUC', String(v).replace('.', ','))) written++;
-  });
-  return { written, skipped, unknown };
+  if (!todo.size) return { written: 0, skipped, unknown, rows: [], kept: [] };
+  const r = commitPower(H_(), doc, t('Armatür gücü → GUC ({length})', { length: todo.size }), todo);
+  return { written: r.n, skipped, unknown, rows: r.rows, kept: r.kept };
 }
+const lumW = (L) => +(L.P / L.nArr).toFixed(1);
+/**
+ * Armatürü değişmiş ama sembol gücü eski kalmış devreler (autocircuit.js scheduleDrift). Yalnız tipi açıkça atanmış armatüre bakılır
+ * (ARMATURTIPI, öznitelik ya da sembol → tip eşlemesi): projenin varsayılan tipi bütün sembollere güç önermesin.
+ */
+export function lumPowerDiff(doc) {
+  const out = new Map(), ext = H_()?.project?.()?.ext;
+  if (!doc || doc.items !== mdoc()?.items || !ext?.photometry?.types?.length) return out;
+  const had = KEY in ext, lums = collectLums(doc, { G: null });
+  if (!had) delete ext[KEY]; // karşılaştırma proje verisine boş kayıt eklemesin
+  for (const L of lums) {
+    if (!L.typed || !L.pano || !L.devre || L.P == null || L.unknownP || !isLoadSymbol(L.e)) continue;
+    const g = numAttr(L.e, 'GUC'), v = lumW(L);
+    if (g != null && Math.abs(g - v) <= 0.051) continue;
+    const k = circuitKey(L.pano, L.devre), d = out.get(k) || { ids: [], from: 0, to: 0 };
+    d.ids.push(L.id); d.from += (g || 0) * L.nArr; d.to += v * L.nArr;
+    out.set(k, d);
+  }
+  return out;
+}
+setLumPower(lumPowerDiff, (doc, ids) => writeText(writeLumPower(doc, ids)));
 
 // ---------------- komutlar ----------------
 registerCommand(['LENI', 'AYDENERJI', 'AYDENERJİ', 'AYDINLATMAENERJISI', 'AYDINLATMAENERJİSİ', 'LIGHTENERGY'], 'lightenergy');
@@ -328,15 +345,20 @@ registerCommand(['SURUCUDENETIM', 'SÜRÜCÜDENETİM', 'ANIAKIM', 'INRUSHCHECK']
 registerCommand(['LPD', 'GUCYOGUNLUGU', 'GÜÇYOĞUNLUĞU', 'LPDLIST'], 'lpdlist');
 registerMenuItem({ label: t('Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…'), kbd: 'LENI', run: () => H_().editor.run('lightenergy') });
 
+/** Cetvelde ne olduğu: güncellenen devreler, elle yazıldığı için bırakılanlar */
+const panelText = (r) => [r.rows.length ? t(' — cetvelde gücü güncellenen devreler: {list}', { list: r.rows.join(', ') }) : '', r.kept.length ? t(' — cetvelde gücü elle yazılmış ya da eksik olduğu için değiştirilmeyen devreler: {list}', { list: r.kept.join(', ') }) : ''].join('');
+function writeText(r) {
+  return r.written
+    ? tn('{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown}{panel}', r.written, { panel: panelText(r), unknown: r.unknown ? tn('; {n} armatürün gücü bilinmiyor', r.unknown) : '' })
+    : t('Yazılacak GUC yok{unknown}', { unknown: r.unknown ? tn(' ({n} armatürün gücü bilinmiyor — LENI → armatür güçleri)', r.unknown) : '' });
+}
 registerAction('lumpowerwrite', (ed) => {
   const H = H_();
   const doc = mdoc(H);
   if (!doc) return;
   const sel = ed?.sel?.size ? [...ed.sel] : null;
   const r = writeLumPower(doc, sel);
-  H.toast?.(r.written
-    ? tn('{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown} — pano cetvelini çizimden güncelleyin', r.written, { unknown: r.unknown ? tn('; {n} armatürün gücü bilinmiyor', r.unknown) : '' })
-    : t('Yazılacak GUC yok{unknown}', { unknown: r.unknown ? tn(' ({n} armatürün gücü bilinmiyor — LENI → armatür güçleri)', r.unknown) : '' }), !r.written && !!r.unknown);
+  H.toast?.(writeText(r), !r.written && !!r.unknown);
 });
 
 /** Devre özeti satırları (rapor / diyalog) */

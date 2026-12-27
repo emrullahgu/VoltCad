@@ -14,7 +14,7 @@ import { setColor } from '../props/common.js';
 import { commitBlocks, findBlockName, userBlocks, allocId } from '../block/core.js';
 import { planReplace, matchAttribs, editMatched, replaceText, setText, editableTags, fileBlockName, wholeAsBlock, nestedAt, applyProps, spacesWith } from '../block/refops.js';
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
-import { symbolInfo, ensureAttdefs, ATTR_TAGS, getAttr, circuitKey } from '../electrical.js';
+import { symbolInfo, ensureAttdefs, ATTR_TAGS, getAttr, circuitKey, parsePowerW } from '../electrical.js';
 import { refreshAutoDesc } from '../autocircuit.js';
 import { commitAcross } from '../multicommit.js';
 import { stageTables } from '../tabletx.js';
@@ -100,6 +100,8 @@ function applyReplace(ed, plan, label) {
   else commitAcross(ed.doc, plan.per, label, { undo: () => desc?.replay('undo'), redo: () => desc?.replay('redo') });
   desc = refreshAutoDesc(getHost(), md, keys);
   if (desc.n) msg(ed, tn('{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi', desc.n));
+  const eski = keys.size ? (plan.per.get(md) || []).some((c) => symbolInfo(c.after?.name)?.cat === 'aydinlatma' && parsePowerW(getAttr(c.after, 'GUC')) > 0) : false;
+  if (eski) msg(ed, t('Eski armatürün gücü (GUC) korundu, devreler: {list}. Yeni armatürün gücü farklıysa ARMATURTIPI ile tipini atayın ya da GUC değerini düzeltin, sonra PANO penceresinde cetveli güncelleyin', { list: [...keys].join(', ') }), true);
   refresh(ed);
 }
 registerCommand(['BLOCKREPLACE', 'BLOKDEGISTIR', 'BLOKDEĞİŞTİR'], 'blockreplace');

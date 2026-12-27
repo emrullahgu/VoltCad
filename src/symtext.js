@@ -36,6 +36,7 @@ const LABEL_NAME = new Map([...BY_NAME.values()].map((s) => [blockLabel(s.name),
 const BOQ_SRC = new Set([
   'Dağıtım panosu', 'Kablo kanalı / tava', 'Boru', 'Otomatik sigorta (MCB) {c} A {p}', 'Kaçak akım rölesi (KAK) {i} mA {x} tipi {p}',
   'Kaçak akım rölesi (KAK) {i} mA {x} tipi 4P (pano girişi)', 'Pano ana şalteri {a} A', 'Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}', 'Aşırı gerilim koruma cihazı (SPD) Tip {type}',
+  'Transformatör {S} kVA', 'Jeneratör {S} kVA', 'Kesintisiz güç kaynağı (KGK) {S} kVA', 'FV evirici {S} kVA', 'Depolama eviricisi {S} kVA',
 ]);
 const boqText = (s) => (BOQ_SRC.has(dataSource(s)) ? tData(s) : s);
 /** Metraj kalemi adı (satır anahtarındaki Türkçe metin) → gösterim: sembol, "Sembol — Durum", "Kural — KATMAN", MCB / KAK / pano */

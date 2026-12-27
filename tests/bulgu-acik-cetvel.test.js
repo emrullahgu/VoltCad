@@ -28,6 +28,7 @@ test('armatür tipi değişince kendiliğinden yazılmış açıklama yenilenir,
   const P = pn.circuits.map((c) => c.P);
   S.go('BLOCKREPLACE', 'VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', '');
   assert.ok([...doc.items.values()].every(({ e }) => e.name !== 'VC_ARMATUR_PANEL'));
+  assert.ok(S.msgs.some(([m]) => /Eski armatürün gücü \(GUC\) korundu, devreler: AP\/1, AP\/2/.test(m)), 'eski güç sessiz kalmaz');
   assert.equal(pn.circuits[0].desc, '3 lineer / floresan'); assert.equal(pn.circuits[1].desc, 'Koridor'); assert.deepEqual(pn.circuits.map((c) => c.P), P);
   assert.ok(computeProject(project.list, null).get('AP').rows.every((r) => !/panel/.test(r.desc)));
   doc.undo(); assert.deepEqual(pn.circuits.map((c) => c.desc), ['3 LED panel armatür', 'Koridor']);

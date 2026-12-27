@@ -6,7 +6,7 @@ import { registerCommand, registerAction, registerMenuItem, registerCalc, regist
 import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { lossState } from './losses.js';
-import { computeProject } from '../panel.js';
+import { computeProject, noPower } from '../panel.js';
 import {
   rateCable, neherMcGrath, conductorTemperature, INSULATIONS, JACKETS, DUCTS, AIR, FORMATIONS, INSTALLS, BONDINGS, REFS as CREFS, DEFAULT_INSTALL, t4MethodText, lfAlan,
 } from '../mvcable/iec60287.js';
@@ -75,6 +75,7 @@ export function projectTxData() {
   try { ls = lossState(); } catch { ls = {}; }
   const lr = transformerLossRatio(P.source || {}, ls);
   let Sload = null;
+  const noP = (P.list || []).flatMap((pn) => noPower(pn).map((c) => `${pn.name}/${c.no}`));
   try {
     const list = P.list || [];
     if (list.length) {
@@ -84,7 +85,7 @@ export function projectTxData() {
       Sload = S > 0 ? S : null;
     }
   } catch { Sload = null; }
-  return { ...lr, Sload };
+  return { ...lr, Sload, noP };
 }
 /** Benzetim girdisi: kaynaktan R ve tepe yük (useSource), aksi halde kullanıcı alanları */
 export function txInput(tx, pd = null) {
@@ -95,6 +96,7 @@ export function txInput(tx, pd = null) {
   if (tx.useSource && !(+inp.params.R > 0) && d.R > 0) inp.params.R = d.R;
   const Sr = +tx.Sr > 0 ? +tx.Sr : d.Sr;
   const Spk = +tx.peakKVA > 0 ? +tx.peakKVA : (tx.useSource ? d.Sload : null);
+  if (tx.useSource && !(+tx.peakKVA > 0) && d.noP?.length) inp._hata.push(t('Gücü girilmemiş devreler: {list}. Proje tepe yükü eksik: güçleri PANO cetvelinde girin ya da tepe yükü elle yazın', { list: d.noP.join(', ') }));
   if (Sr > 0 && Spk > 0 && inp.profile) { const pk = Math.max(...inp.profile.map(Number)) || 1; const k = Spk / Sr / pk; inp.profile = inp.profile.map((v) => (v === '' || v == null ? v : +v * k)); inp._scaled = { Sr, Spk, k }; } // boş saat 0 yük olmaz, hesap bildirir
   else if (inp.profile && JSON.stringify(inp.profile.map(Number)) === JSON.stringify(SAMPLE_PROFILE)) inp._sample = true; // yük yok: kurgusal profil yargı üretmez
   return inp;

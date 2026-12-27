@@ -104,7 +104,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   }), { pt: 7.5 });
 
   // cetvel çizimle uyumlu değilse sonuçlar çizimdeki tesisat için geçerli değildir
-  const driftPara = () => { if (!drift.length) return; D.para(driftHead(tOut), 9.5, { bold: true, color: UNK }); for (const s of driftLines(drift, tOut)) D.para('• ' + s, 9, { indent: 3, gap: 0.5 }); };
+  const driftPara = () => { if (!drift.length) return; D.para(driftHead(tOut, drift), 9.5, { bold: true, color: UNK }); for (const s of driftLines(drift, tOut)) D.para('• ' + s, 9, { indent: 3, gap: 0.5 }); };
   driftPara();
 
   // ---------- 2.1 Kısa devre (IEC 60909) ----------

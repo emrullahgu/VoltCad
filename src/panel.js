@@ -233,6 +233,8 @@ function rowLoop(pn, c, In, np, dev = null) {
 const LOAD_MISS = ['U', 'P', 'load', 'guc', 'cos'];
 /** Çizimdeki sembollerin gücü tam okunamadı (electrical.js syncPanel): P alt sınırdır; P sonradan elle değiştirildiyse geçersizdir */
 const powerGap = (c) => c._gucEksik != null && +c._gucEksik === (+c.P || 0);
+/** Gücü girilmemiş ya da çizimden eksik okunmuş devreler (yedek devre hariç): pano güç toplamı yalnız alt sınırdır */
+export const noPower = (pn) => (pn?.circuits || []).filter((c) => !isSpare(c) && (!(+c.P > 0) || powerGap(c)));
 export function computePanel(pn, virtual = []) {
   const rows = [...pn.circuits, ...virtual].map(({ devRec = null, ...c }) => { // devRec: tali pano çıkışının {catalogId, tcc} kaydı (metraj iki kez saymasın diye satıra yazılmaz)
     if (+c.pfIn > 0 && +c.pfIn < +c.cos && (c.start === 'VFD' || (c.loadType === 'vfd' && (!c.start || c.start === 'DOL')))) c.cos = +c.pfIn; // sürücünün şebeke tarafı güç katsayısı motorunkinden düşük: hattın akımı onunla büyür (net/model.js vfdOfRow kuralı)

@@ -272,9 +272,9 @@ function render(el) {
     return [tr, h('tr', {}, h('td', { colspan: '3', style: 'cursor:default' }, editor(L)))];
   }
   function editor(L) {
-    const m = st.map[L.key] || {};
+    const m = L.ref || {}, unmap = () => { if (L.from && st.map[L.from]) st.map[L.key] = {}; else delete st.map[L.key]; }; // boş kayıt: eski satırın eşlemesi geri gelmesin
     const pozIn = h('input', { list: 'boqcost-poz', value: m.poz || '', placeholder: t('poz no'), style: 'width:100%',
-      onchange: (e) => set(() => { const v = e.target.value.trim(); if (!v) delete st.map[L.key]; else { const hit = resolvePrice(st.lists, { poz: v }); st.map[L.key] = { ...m, poz: hit ? hit.item.poz : v, list: hit?.list.id, auto: false, skip: false }; } }) });
+      onchange: (e) => set(() => { const v = e.target.value.trim(); if (!v) unmap(); else { const hit = resolvePrice(st.lists, { poz: v }); st.map[L.key] = { ...m, poz: hit ? hit.item.poz : v, list: hit?.list.id, auto: false, skip: false }; } }) });
     const wasteIn = h('input', { type: 'number', min: '0', max: '100', step: 'any', value: m.waste ?? '', placeholder: L.item_?.waste != null ? t('poz: {waste}', { waste: qtyF(L.item_.waste) }) : st.catWaste[L.cat] != null && st.catWaste[L.cat] !== '' ? t('kategori: {v}', { v: qtyF(st.catWaste[L.cat]) }) : '0',
       onchange: (e) => set(() => { const v = e.target.value; st.map[L.key] = { ...m }; if (v === '') delete st.map[L.key].waste; else st.map[L.key].waste = Math.min(100, Math.max(0, +v)); }) });
     const panels = Object.entries(L.byPanel || {}).map(([p, v]) => `${panelShown(p)}: ${qtyF(v)}${L.byPanelAmount?.[p] != null ? ` (${money(L.byPanelAmount[p], cur)})` : ''}`).join(' · ');
@@ -290,7 +290,7 @@ function render(el) {
       ...L.warnings.map((w) => h('div', { style: 'grid-column:1/-1;color:var(--danger);font-size:11px' }, w)),
       h('div', { style: 'grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap' },
         h('label', { class: 'chk', title: t('Kalem maliyete girmez (ör. antet bloğu)') }, h('input', { type: 'checkbox', checked: !!m.skip, onchange: (e) => set(() => { st.map[L.key] = { ...m, skip: e.target.checked }; }) }), t('Hariç tut')),
-        m.poz || m.skip || m.waste != null ? btn(t('Eşlemeyi kaldır'), '', () => set(() => { delete st.map[L.key]; })) : null));
+        m.poz || m.skip || m.waste != null ? btn(t('Eşlemeyi kaldır'), '', () => set(unmap)) : null));
   }
   function drawTable() {
     const match = (L) => matchesShown(UI.filter.trim(), `${L.cat} ${L.item} ${L.poz || ''} ${L.pozDesc || ''}`, `${catShown(L.cat)} ${itemShown(L, st)} ${L.poz || ''} ${L.pozDesc || ''}`);

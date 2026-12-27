@@ -629,11 +629,11 @@ export function electricalFindings(loads, { lib = new Map(), mcbOf = () => null,
       if (!c.nDeclared) {
         out.push({ code: 'AYD.GUCYOK', severity: 'warning', key: c.key, refs, fixCmd: 'AYDGUCYAZ',
           message: t('{nm}: armatür GUC öznitelikleri boş — armatür gücünden bağlı yük {P} W ({n} armatür)', { nm, P: nf(c.P, 1), n: c.n }),
-          fix: t('AYDGUCYAZ ile armatür güçlerini GUC özniteliğine yazın, sonra pano cetvelini çizimden güncelleyin'), data: { P: c.P } });
+          fix: t('AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın'), data: { P: c.P } });
       } else if (Math.abs(c.declared - c.P) > tol * Math.max(c.P, c.declared)) {
         out.push({ code: 'AYD.GUC', severity: 'warning', key: c.key, refs, fixCmd: 'AYDGUCYAZ',
           message: t('{nm}: GUC öznitelikleri toplamı {declared} W ≠ armatür gücünden {P} W (fark %{v}){v2}', { nm, declared: nf(c.declared, 1), P: nf(c.P, 1), v: nf((100 * (c.declared - c.P)) / c.P, 1), v2: c.nEmptyDeclared ? t('; {nEmptyDeclared} armatürde GUC boş', { nEmptyDeclared: c.nEmptyDeclared }) : '' }),
-          fix: t('AYDGUCYAZ ile GUC özniteliklerini armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin'), data: { P: c.P, declared: c.declared } });
+          fix: t('AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin'), data: { P: c.P, declared: c.declared } });
       }
     }
     // ani akım

@@ -7,7 +7,7 @@ import { MAIN_CURVE, sysText, mainSelDevice, newPanel, exampleCircuits, panelSta
 import { levelText, tccSvg, rowSelDevice, selDeviceText, rowDeviceText, isMccbMain } from '../selectivity.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { syncPanel, collectCircuits, lightestPhase, getAttr } from '../electrical.js';
-import { suggestStartNo, scheduleDrift, commitCables, drawingCircuits, driftFor, driftHead, driftLines, driftNote } from '../autocircuit.js';
+import { suggestStartNo, scheduleDrift, commitCables, drawingCircuits, driftFor, driftHead, driftLines, driftNote, fixLumPower, LUM_BUTTON } from '../autocircuit.js';
 import { cableLabels, labelDrift, labelUpdates, labelText, labelTitle, labelFix, labelReport } from '../routelabel.js';
 import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
@@ -174,6 +174,11 @@ export function panelDialog({ focusPick = false } = {}) {
       if (!snap || snapKey !== key) { snap = drawingCircuits(doc, list); snapKey = key; }
       return driftFor(scheduleDrift(doc, list, { unitM: unitToMeter(doc.units), snap }), list, pn);
     };
+    // armatürü değişmiş devreler: sembol gücü (GUC) ve bu panonun P değeri tek geri alma adımında
+    const lumFix = (dr) => {
+      const ids = dr.filter((d) => d.lum && d.pano === pn.name).flatMap((d) => d.lum.ids);
+      return ids.length ? h('button', { class: 'btn small', type: 'button', 'data-lum': ids.length, title: t('Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez'), onclick: () => { const m = fixLumPower(H().modelDoc, ids); snap = null; rows(); toast(m); } }, t(LUM_BUTTON)) : '';
+    };
     let labs = null, labsKey = '';
     const labelDiff = () => {
       if (!H().modelDoc) return [];
@@ -318,7 +323,7 @@ export function panelDialog({ focusPick = false } = {}) {
           const bad = all.filter((o) => o.is.some(isBadIssue)), unk = all.filter((o) => o.is.some((i) => i.unk)), warn = all.filter((o) => o.is.some((i) => i.warn && !i.unk));
           const lst = (arr, pick) => arr.map((o) => h('div', { style: 'padding-left:10px' }, `${o.x.virtual ? t('{no} beslemesi', { no: o.x.no.slice(1) }) : o.x.no}: ${o.is.filter(pick).map((i) => i.text).join('; ')}`));
           return h('div', {},
-            dr.length ? h('div', { style: UNK, 'data-drift': dr.length }, driftHead(t), ...driftLines(dr, t).map((s) => h('div', { style: 'padding-left:10px' }, s))) : '',
+            dr.length ? h('div', { style: UNK, 'data-drift': dr.length }, driftHead(t, dr), ...driftLines(dr, t).map((s) => h('div', { style: 'padding-left:10px' }, s)), lumFix(dr)) : '',
             ld.length ? h('div', { style: 'color:var(--warn)', 'data-label-drift': ld.length }, `${labelTitle()}. ${labelFix()}:`, ...ld.map((d) => h('div', { style: 'padding-left:10px' }, labelText(d)))) : '',
             bad.length ? h('div', { class: 'bad' }, t('Uygun olmayan devreler:'), ...lst(bad, isBadIssue)) : '',
             unk.length || ps.level.length ? h('div', { style: UNK }, t('Kontrol edilemeyen ya da sağlanmayan koşullar:'), ...lst(unk, (i) => i.unk), ...ps.level.map((q) => h('div', { class: q.bad ? 'bad' : '', style: 'padding-left:10px' }, q.text))) : '',

@@ -254,6 +254,7 @@ export function voltageDip(Sstep, Sgen, xd = 0.25) {
  */
 export function sizeGenerator(p) {
   const errors = [], warnings = [];
+  if (p.incomplete?.length) errors.push(t('Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın', { list: p.incomplete.join(', ') }));
   // boş / okunamayan yük satırı listeden sessizce düşerse ve cos φ varsayılana dönerse jeneratör küçük seçilir
   for (const [i, l] of (p.loads || []).entries()) {
     const ad = l.name || i18n.t('Yük {n}', { n: i + 1 });
@@ -269,7 +270,7 @@ export function sizeGenerator(p) {
   const xd = num(p.xd, 0.25) > 0 ? num(p.xd, 0.25) : 0.25;
   const dip = (num(p.dip, 15) > 0 && num(p.dip, 15) < 100 ? num(p.dip, 15) : 15) / 100;
   const startCap = num(p.startCap, 2.5) > 0 ? num(p.startCap, 2.5) : 2.5;
-  if (errors.length) return { ok: false, errors, warnings };
+  if (errors.length) return { ok: false, errors, warnings, incomplete: p.incomplete };
   const rows = loads.map((l) => ({ name: l.name || '', kW: +l.kW, motor: !!l.motor, S: loadKVA(l), Sstart: startKVA(l), method: l.motor ? (START_METHODS[l.start] ? l.start : 'DOL') : null }));
   const asm = loads.map((l) => ({ name: l.name || 'Motor', a: motorAssumed(l) })).filter((x) => x.a.length);
   if (asm.length) warnings.push(t('Motor verisi girilmedi, kabul edilen: {list}', { list: asm.map((x) => `${x.name} (${x.a.join(', ')})`).join('; ') }));

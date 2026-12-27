@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceNotes } from './boq.js';
+import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, DEV_SYMBOLS } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 import { spdOf } from './net/protection.js';
 
@@ -29,7 +29,7 @@ import { round } from './report-round.js';
 export { round };
 
 /** Kategori sırası (METRAJ ile aynı adlar) */
-export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Pano'), N_('Semboller / bloklar'), N_('Kanal / boru'), N_('FV yerleşimi'), N_('Yıldırımdan korunma (IEC 62305-3)'), N_('Ek kalemler')];
+export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Kaynak cihazları'), N_('Pano'), N_('Semboller / bloklar'), N_('Kanal / boru'), N_('FV yerleşimi'), N_('Yıldırımdan korunma (IEC 62305-3)'), N_('Ek kalemler')];
 /** Panoya bağlanamayan miktarların toplandığı sütun */
 export const UNASSIGNED = N_('(pano dışı)');
 /** Kanal / boru: katman adı (büyük/küçük harf ve Türkçe karakter duyarsız düzenli ifade) → kalem adı */
@@ -77,6 +77,8 @@ export const extrasOfNative = (native) => (native?.panels ? normalizeState({ ext
 // ---------------------------------------------------------------- miktarlar
 
 /** Kalem anahtarı (eşleme kaydı bu anahtarla tutulur; METRAJ kalem adına bağlıdır). Çevrilemeyen ikinci birimde sonuna birim eklenir. */
+/** Kalemin fiyat eşlemesi: kendi anahtarı, yoksa önceki sürümde sayıldığı satırınki (r.from) */
+export const mapOf = (map, r) => map?.[r.key] ?? (r.from ? map?.[r.from] : null) ?? null;
 export const rowKey = (cat, item) => `${cat}|${item}`;
 
 function compileRules(rules, issues) {
@@ -133,13 +135,20 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     if (spdOf(pn)) add('Şalt', `Aşırı gerilim koruma cihazı (SPD) Tip ${spdOf(pn).type}`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
   }
-  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(src, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(src));
+  // o.project verilmişse başka bir sürüm sayılıyordur: açık çizimin ağ modeli karışmaz
+  const devs = sourceDevices(src, doc?.net ?? (o.project ? null : undefined));
+  for (const d of devs) {
+    add('Kaynak cihazları', d.item, 'adet', 1, '');
+    const sym = DEV_SYMBOLS[d.kind]?.[0]; // önceki sürümde plandaki sembolüyle sayılıyordu: o satıra verilmiş fiyat geçerli kalır (mapOf)
+    if (sym) rows.get(rowKey('Kaynak cihazları', d.item)).from = rowKey('Semboller / bloklar', blockLabel(sym));
+  }
+  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(devs, o.extra, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs, o.extra));
   if (doc) {
     // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    const { diag, skip: skipDiag } = diagramFilter(doc, list);
+    const { diag, skip: skipDiag } = diagramFilter(doc, list, devs);
     // eklenti metraj bölümleri (registerBoqSection: FV yerleşimi, yıldırımlık): METRAJ ile aynı kalemler, kaynak dilinde saklanır
     const own = new Set(), sections = (lang, use) => { for (const fn of EXT.boqSections || []) { try { const r = lang ? withOutLang(lang, () => fn(doc, { project: o.project })) : fn(doc, { project: o.project }); if (r) use(r); } catch (err) { console.warn('Eklenti metraj bölümü', err); } } };
     sections('tr', (r) => {
@@ -295,7 +304,7 @@ export function raiseList(st, i) {
 export function autoMatch(rows, lists, map = {}, { overwrite = false, threshold = 0.5 } = {}) {
   const out = { ...map }, matched = [];
   for (const r of rows) {
-    const cur = out[r.key];
+    const cur = mapOf(out, r);
     if (cur?.skip) continue;
     // elle eşleme (auto değil) hiçbir koşulda değiştirilmez — poz bulunamasa da ('missing' uyarısı görünür kalır)
     if (cur?.poz && (!cur.auto || (!overwrite && !otherList(resolvePrice(lists, cur), cur)))) continue;
@@ -371,7 +380,7 @@ export function computeCost(rows, st, q = null) {
   const lines = [], cats = new Map(), panels = new Map(), unconverted = {};
   let subtotal = 0, waste = 0, labor = 0, nMapped = 0, nUnmapped = 0, nSkipped = 0, nProblem = 0;
   for (const r of rows) {
-    const m = st.map?.[r.key] || null;
+    const m = mapOf(st.map, r);
     const L = { ...r, ref: m, status: 'unmapped', warnings: [], warningsOut: [], amount: 0, wasteAmount: 0, labor: 0, material: 0, qtyGross: r.qty, wastePct: 0 };
     lines.push(L);
     if (m?.skip) { L.status = 'skip'; nSkipped++; continue; }

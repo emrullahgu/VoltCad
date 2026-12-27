@@ -36,7 +36,7 @@ import { buswayImpedance } from './busway.js'; // d3b/busbar
 
 const { C } = X;
 import { t, tOut, numLocale, localeNum, getOutLang, decimalSep, tcOut } from '../i18n.js';
-import { csvRow } from '../csvout.js';
+import { csvRow, csvValue } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -679,7 +679,10 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   // kompanzasyon
   const comps = [];
   const extra = [];
-  for (const c of st.comp) {
+  // önce sabit gruplar, sonra (alttaki bara önce) otomatik gruplar: her otomatik grup, barada ve altında devrede olan kondansatörden kalan açığı kapatır
+  const path = (k) => { const p = []; for (let g = 0; k != null && g < 1e4; g++) { p.push(k); k = base.R.parent.get(k)?.from; } return p; };
+  const order = (c) => (c.mode === 'fixed' ? 1e5 : path(resolveBus(M, c.bus)).length);
+  for (const c of [...st.comp].sort((a, b) => order(b) - order(a))) {
     if (!c.on) continue;
     const k = resolveBus(M, c.bus);
     if (!k || !base.R.energized.has(k)) { issues.push({ code: 'compBus', severity: 'warn', text: t('Kompanzasyon barası "{bus}" {v1} — kompanzasyon uygulanmadı', { bus: c.bus, v1: k ? t('bu modda enerjisiz') : t('modelde yok') }), ids: k ? [k] : [], source: 'net' }); continue; }
@@ -687,10 +690,13 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
     const P = Math.max(0, inc?.P || 0), Q1 = inc?.Q || 0;
     const S1 = Math.hypot(P, Q1), cos1 = S1 > 0 ? P / S1 : 1;
     const Un = pos(base.R.nodes.get(k)?.Un) ?? 400;
+    const Qother = comps.reduce((s, x) => s + (path(x.bus).includes(k) ? x.Qsw : 0), 0);
     let Qneed = 0, Qsw = 0, plan = null, installed = null;
-    if (c.mode === 'fixed') { Qsw = c.Qc ?? 0; installed = Qsw; Qneed = Q1 > 0 && cos1 < c.cos2 ? requiredQc(P, cos1, c.cos2) : 0; }
-    else {
-      Qneed = Q1 > 0 && cos1 < c.cos2 ? Math.max(0, Q1 - P * tanOf(c.cos2)) : 0;
+    if (c.mode === 'fixed') {
+      if (c.Qc == null) issues.push({ code: 'compData', severity: 'unchecked', text: t('{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı', { name: M.nodes.get(k)?.name || k }), ids: [k], source: 'net' });
+      Qsw = c.Qc ?? 0; installed = Qsw; Qneed = Q1 > 0 && cos1 < c.cos2 ? requiredQc(P, cos1, c.cos2) : 0;
+    } else {
+      Qneed = Q1 > 0 && cos1 < c.cos2 ? Math.max(0, Q1 - P * tanOf(c.cos2) - Qother) : 0;
       // kurulu güç verilmemişse: gereken güç yuvarlama adımına yukarı yuvarlanır, kademeler buna göre bölünür
       const tot = c.Qinst ?? (Qneed > 0 ? (c.round > 0 ? Math.ceil(Qneed / c.round - 1e-9) * c.round : Qneed) : 0);
       if (tot > 0) {
@@ -700,9 +706,10 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
       }
     }
     const Sk = busSk(base.R, k);
-    comps.push({ bus: k, name: M.nodes.get(k)?.name || k, mode: c.mode, cos2: c.cos2, P, Q1, cos1, Qneed, Qsw, installed, plan, Sk, rez: null, Un, before: inc });
+    comps.push({ at: st.comp.indexOf(c), bus: k, name: M.nodes.get(k)?.name || k, mode: c.mode, cos2: c.cos2, P, Q1, cos1, Qneed, Qsw, Qother, installed, plan, Sk, rez: null, Un, before: inc });
     if (Qsw > 0) addCapLoad(extra, M, k, Qsw, Un);
   }
+  comps.sort((a, b) => a.at - b.at); // kullanıcının yazdığı sıra
   // rezonans baradaki toplam güçledir (gruplar paraleldir)
   for (const [k, Sk] of new Map(comps.map((c) => [c.bus, c.Sk]))) {
     const on = comps.filter((c) => c.bus === k && c.Qsw > 0), Qsw = on.reduce((s, c) => s + c.Qsw, 0);
@@ -718,6 +725,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
     c.cos2got = S2 > 0 ? (after.P || 0) / S2 : null;
     c.leading = (after?.Q || 0) < -1e-6;
   }
+  for (const c of new Map(comps.map((x) => [x.bus, x])).values()) if (c.leading) issues.push({ code: 'compLeading', severity: 'warn', text: t('{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)', { name: c.name, Q: nf(c.after.Q, 1) }), ids: [c.bus], source: 'net' });
   const S = fin.S;
   issues.push(...fin.R.issues);
   // bulgular: gerilim bandı, ΔU sınırı, kaynak aşırı yükü
@@ -891,7 +899,7 @@ const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (
 export function loadFlowCsv(L) {
   const S = L.S;
   const rows = [];
-  rows.push([tOut('VoltCAD yük akışı'), L.mode?.name || '', `θΔU = ${L.settings.thetaVd} °C`, `ref: ${L.settings.vdRef}`, L.converged ? tOut('yakınsadı ({iterations} it.)', { iterations: L.iterations }) : tOut('YAKINSAMADI')]);
+  rows.push([tOut('VoltCAD yük akışı'), L.mode?.name || '', `θΔU = ${csvValue(L.settings.thetaVd)} °C`, `ref: ${L.settings.vdRef}`, L.converged ? tOut('yakınsadı ({iterations} it.)', { iterations: L.iterations }) : tOut('YAKINSAMADI')]);
   rows.push([]);
   rows.push([tOut('Baralar'), 'U1 V', '∠1 °', 'U2 V', '∠2 °', 'U3 V', '∠3 °', 'Uop1 %', 'Uop2 %', 'Uop3 %', 'ΔU max %', 'Σ%e PANO', 'VUF %']);
   for (const n of S.nodes.values()) {
