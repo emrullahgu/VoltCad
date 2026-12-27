@@ -3,7 +3,7 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
   CURVES, CURVE_KEYS, RANGE_LO, GD_MIN, FAULT_LABEL, DEFAULT_STATE, newDevice, exampleState, coordinate, chartModel, chartSvg, chartEntities,
-  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN as fmtNOut, isProt, LAYER, inOutLang, scSources as coreSources, isLinked,
+  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN as fmtNOut, isProt, LAYER, inOutLang, scSources as coreSources, isLinked, gtGdHata,
 } from '../mvprot.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
@@ -441,6 +441,8 @@ function curveCalc(st) {
       if (!(cv.k > 0) || !(cv.a > 0) || !(cv.c >= 0)) throw new Error(t('Eğri sabitleri geçersiz (k > 0, α > 0, c ≥ 0)'));
       if (!(mult > 0)) throw new Error(t('{mul} > 0 olmalı', { mul: c.mul }));
       if (!(M > 0)) throw new Error(t('I/Is > 0 olmalı'));
+      const sinirHata = gtGdHata(c);
+      if (sinirHata.length) throw new Error(sinirHata.join('; '));
       if (M < gt || M <= 1) { res.replaceChildren(h('div', {}, t('I/Is = {M} < GT/Is = {gt}: röle çalışmaz (t = ∞)', { M: fmt(M, 3), gt: fmt(gt, 2) }))); return; }
       const Mc = M > gd ? gd : M;
       const base = baseTime(cv, Mc);

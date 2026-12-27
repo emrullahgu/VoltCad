@@ -180,7 +180,7 @@ function openDlg() {
         const P = s.plane, out = h('div', { 'data-pvw': 'poa' });
         const calc = () => {
           try {
-            const r = poaSeries(w, { tilt: +P.tilt, surfAz: +P.surfAz, model: P.model, albedo: +P.albedo, horizon: hz, horizonDiffuse: !!P.horizonDiffuse, iam: P.iam && P.iam !== 'none' ? { model: P.iam } : null });
+            const r = poaSeries(w, { tilt: P.tilt, surfAz: P.surfAz, model: P.model, albedo: P.albedo, horizon: hz, horizonDiffuse: !!P.horizonDiffuse, iam: P.iam && P.iam !== 'none' ? { model: P.iam } : null });
             const x = r.sums;
             out.replaceChildren(h('div', { style: 'font-weight:700' }, t('POA {H_poa} kWh/m²·yıl (GHI {H_ghi}; oran {v}) · direkt {H_poa_direct} · yaygın+zemin {H_poa_diffuse}', { H_poa: f2(x.H_poa, 0), H_ghi: f2(x.H_ghi, 0), v: f2(x.H_poa / x.H_ghi, 3), H_poa_direct: f2(x.H_poa_direct, 0), H_poa_diffuse: f2(x.H_poa_diffuse, 0) })),
               h('div', {}, t('IAM sonrası etkin {H_poa_effective} kWh/m² (IAM kaybı %{v}){v2}', { H_poa_effective: f2(x.H_poa_effective, 0), v: f2(100 * (1 - x.H_poa_effective / x.H_poa), 2), v2: hz ? t(' · ufuk kaybı {horizonLoss} kWh/m² (%{v})', { horizonLoss: f2(x.horizonLoss, 1), v: f2(100 * x.horizonLoss / (x.H_poa + x.horizonLoss), 2) }) : '' })),

@@ -8,7 +8,7 @@ import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { lossState } from './losses.js';
 import { computeProject } from '../panel.js';
 import {
-  rateCable, neherMcGrath, conductorTemperature, INSULATIONS, JACKETS, DUCTS, AIR, FORMATIONS, INSTALLS, BONDINGS, REFS as CREFS, DEFAULT_INSTALL, t4MethodText,
+  rateCable, neherMcGrath, conductorTemperature, INSULATIONS, JACKETS, DUCTS, AIR, FORMATIONS, INSTALLS, BONDINGS, REFS as CREFS, DEFAULT_INSTALL, t4MethodText, lfAlan,
 } from '../mvcable/iec60287.js';
 import { simulateCycle, maxProfileScale, agingChartSvg, agingCsv, COOLING, LIMITS, LOADING_TYPES, PAPERS, SAMPLE_PROFILE, REFS as TREFS, refTemp } from '../net/txaging.js';
 import { transformerLossRatio } from '../net/sources.js';
@@ -16,6 +16,7 @@ import { PACK, cableLoad, setTxInputResolver } from '../rules/mvcable.js';
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
 // t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 import { isLightTheme } from '../ui/theme.js';
@@ -86,12 +87,14 @@ export function projectTxData() {
 }
 /** Benzetim girdisi: kaynaktan R ve tepe yük (useSource), aksi halde kullanıcı alanları */
 export function txInput(tx, pd = null) {
-  const inp = clone(tx.input);
+  const inp = clone(tx.input), poz = { bos: true, acik: true };
+  inp._hata = alanDenetimi([[tx.Sr, 'Sr (kVA)', 0, 1e6, poz], [tx.peakKVA, `${t('Tepe yük (boş: proje{v})', { v: '' })} [kVA]`, 0, 1e6, poz],
+    ...(inp.profile || []).map((v, i) => [+v > 0 ? v : '', `K (${String(i).padStart(2, '0')}:00)`, 0, 100, poz])]); // tepe yüke ölçeklenen profilde tek saatin 1e12'si öbür saatleri 0'a indirirdi; −5 kaynak trafosuna dönmez, 1e12 yükü %0'a indirmez
   const d = pd || (tx.useSource ? projectTxData() : {});
   if (tx.useSource && !(+inp.params.R > 0) && d.R > 0) inp.params.R = d.R;
   const Sr = +tx.Sr > 0 ? +tx.Sr : d.Sr;
   const Spk = +tx.peakKVA > 0 ? +tx.peakKVA : (tx.useSource ? d.Sload : null);
-  if (Sr > 0 && Spk > 0) { const pk = Math.max(...inp.profile.map(Number)) || 1; const k = Spk / Sr / pk; inp.profile = inp.profile.map((v) => (v === '' || v == null ? v : +v * k)); inp._scaled = { Sr, Spk, k }; } // boş saat 0 yük olmaz, hesap bildirir
+  if (Sr > 0 && Spk > 0 && inp.profile) { const pk = Math.max(...inp.profile.map(Number)) || 1; const k = Spk / Sr / pk; inp.profile = inp.profile.map((v) => (v === '' || v == null ? v : +v * k)); inp._scaled = { Sr, Spk, k }; } // boş saat 0 yük olmaz, hesap bildirir
   return inp;
 }
 
@@ -129,7 +132,8 @@ function cableResultView(h, s) {
     nm ? tr(`Neher-McGrath (LF = ${fmt(nm.LF, 2)}, F = ${fmt(nm.F, 2)})`, `${fmt(nm.I, 0)} A (${nm.diffPct >= 0 ? '+' : ''}${fmt(nm.diffPct, 1)} %)`) : null,
     IL ? tr(t('Yük {IL} A\'de iletken sıcaklığı', { IL: fmt(IL, 0) }), h('span', { class: IL > r.I ? 'bad' : 'ok' }, thL == null ? '> 400 °C' : t('{thL} °C (%{IL} yük)', { thL: fmt(thL, 1), IL: fmt(IL / r.I * 100, 0) }))) : null));
   const L = cableLoad(s, r);
-  return h('div', {}, tt, L.invalid ? h('div', { class: 'bad' }, L.text) : null, ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
+  const lf = r.install === 'air' ? [] : alanDenetimi(lfAlan(s.nm?.LF));
+  return h('div', {}, tt, ...lf.map((e) => h('div', { class: 'bad' }, e)), L.invalid ? h('div', { class: 'bad' }, L.text) : null, ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
 }
 
 function cableEditor(h, st, rebuild) {

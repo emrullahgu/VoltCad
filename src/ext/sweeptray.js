@@ -25,6 +25,7 @@ import {
 } from '../tray3d.js';
 import { registerTray3dPack, TRAY3D_PACK } from '../rules/tray3d.js';
 import { runSolidJob, cancelled, isAborted, checkedResult, partsOverlap } from '../solidjob.js';
+import { geriAl } from '../karar.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 registerTray3dPack();
@@ -33,6 +34,13 @@ export { TRAY3D_PACK };
 const clone = (o) => structuredClone(o);
 const f1 = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
+/** Tava ayarı alanı: boş ya da olanaksız değer varsayılana (belki daha yumuşak sınıra) dönmez; eski değer kalır, bildirilir. Dönüş: yazıldı mı */
+function setTray(st, el, k, scale = 1) {
+  const v = num(el.value), next = normSettings({ ...st.settings, [k]: v == null ? null : v / scale });
+  if (v != null && Math.abs(next[k] - v / scale) < 1e-9) { st.settings = next; return true; }
+  geriAl(el, +(st.settings[k] * scale).toFixed(2), getHost().toast, k);
+  return false;
+}
 const mmPerUnit = (H = getHost()) => { const u = +H?.unitMm?.(); return u > 0 ? u : 1; };
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
@@ -327,7 +335,7 @@ function tray3dAction(ed) {
       try { A = analyze(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:var(--danger)' }, 'TAVA3B: ' + (err?.message || err))); return; }
       const S = A.summary, u = A.unitMm / 1000;
       const fit = Object.entries(S.fittings).map(([k, n]) => `${FITTING_TR[k] || k}: ${n}`).join(' · ') || '—';
-      const setNum = (k, el) => { const v = num(el.value); st.settings = normSettings({ ...st.settings, [k]: v }); persist(); render(); };
+      const setNum = (k, el) => { if (setTray(st, el, k)) { persist(); render(); } };
       const inp = (k, title) => h('input', { type: 'text', value: String(st.settings[k]), title, style: 'width:80px', onchange: (e) => setNum(k, e.target) });
       const mode = h('select', { onchange: (e) => { st.settings = normSettings({ ...st.settings, dropMode: e.target.value }); persist(); render(); } },
         h('option', { value: 'ortho', selected: st.settings.dropMode === 'ortho' }, t('|Δz| + yatay')), h('option', { value: 'direct', selected: st.settings.dropMode === 'direct' }, t('3B doğrusal')));
@@ -394,7 +402,7 @@ function tray3dFillAction(ed) {
       let A;
       try { A = computeFill(doc, H.project()); } catch (err) { wrap.replaceChildren(h('p', { style: 'color:var(--danger)' }, 'TAVADOLULUK: ' + (err?.message || err))); return; }
       H.renderer?.requestRender?.();
-      const inp = (k, scale = 100) => h('input', { type: 'text', value: String(+(st.settings[k] * scale).toFixed(2)), style: 'width:70px', onchange: (e) => { const v = num(e.target.value); st.settings = normSettings({ ...st.settings, [k]: v == null ? null : v / scale }); doc.dirty = true; findingsChanged(); render(); } });
+      const inp = (k, scale = 100) => h('input', { type: 'text', value: String(+(st.settings[k] * scale).toFixed(2)), style: 'width:70px', onchange: (e) => { if (!setTray(st, e.target, k, scale)) return; doc.dirty = true; findingsChanged(); render(); } });
       const col = { ok: 'var(--ok)', warn: 'var(--warn)', unk: 'var(--warn)', over: 'var(--danger)' };
       const rows = A.fills.map((f) => h('tr', {},
         h('td', {}, f.tray.name || '—'), h('td', {}, `${f.tray.w}×${f.tray.h}`), h('td', { style: 'text-align:right' }, String(f.edge + 1)),

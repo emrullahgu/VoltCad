@@ -6,6 +6,7 @@ import { registerCommand, registerAction, registerMenuItem, registerCalc, regist
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
+import { cosGiven } from '../verdict.js';
 import { classify } from '../demand.js';
 import { startMethodOf } from '../net/vfdload.js';
 import { motorData, normalizeMsSettings, codeLetterSlr, MS_DEFAULTS } from '../net/motorstart.js';
@@ -111,7 +112,7 @@ export function genLoadsFromPanels(list, res = null) {
     for (const c of pn.circuits || []) {
       if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || '', eta: +c.eta || '', motor: true, ...genStart(c, ms), ...from(`${pn.name}/${c.no}`, +c.P || 0) });
       else {
-        const P = +c.P || 0, cos = +c.cos || 1; if (P > 0 && !(cos > 0 && cos <= 1)) bad ??= cos; // ortalamada kaybolmaz: sizeGenerator bildirir
+        const P = +c.P || 0, cos = +c.cos || 1; if (P > 0 && !cosGiven(c.cos)) bad ??= c.cos ?? ''; // girilmemiş ya da olanaksız: ortalamada kaybolmaz, sizeGenerator bildirir
         other += P; S += P / cos;
         if (dm) { const d = P * (fOf.get(classify(c, { panelClass: pn.demand?.cls })) ?? 1) * (dm.ks ?? 1); dem += d; demS += d / cos; }
       }

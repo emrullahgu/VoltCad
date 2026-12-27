@@ -88,7 +88,7 @@ export function separationDistance(o) {
   if (!(kc > 0 && kc <= 1)) errors.push(t('0 < kc ≤ 1 olmalı'));
   if (!(km > 0 && km <= 1)) errors.push(t('0 < km ≤ 1 olmalı'));
   if (!(l >= 0)) errors.push(t('l ≥ 0 olmalı (iletken boyunca en yakın eş potansiyel bağlantı noktasına uzunluk)'));
-  if (!(o.dist === '' || o.dist == null) && !(num(o.dist) >= 0)) errors.push(t('Mevcut uzaklık d geçersiz ({v})', { v: String(o.dist) }));
+  if (!(o.dist === '' || o.dist == null) && !(num(o.dist) >= 0 && num(o.dist) <= 1000)) errors.push(t('Mevcut uzaklık d geçersiz ({v})', { v: String(o.dist) }));
   if (errors.length) return { ok: false, errors };
   const s = ki * (kc / km) * l;
   const dist = num(o.dist);

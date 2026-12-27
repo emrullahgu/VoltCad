@@ -18,6 +18,7 @@
 // Kayıp oranı R = Pk/P0 kayıp verisinden (src/net/sources.js transformerLossRatio) alınır.
 import { inkOn } from '../chartink.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { alanDenetimi } from '../karar.js';
 import { csvRow } from '../csvout.js';
 
 export const REFS = {
@@ -88,6 +89,10 @@ export function normalizeParams(p = {}) {
   if (!(out.dThetaOr > 0)) errors.push(t('Anma yükünde üst yağ sıcaklık artışı Δθor (K) girilmeli'));
   if (!(out.dThetaHr > 0)) errors.push(t('Sıcak nokta–üst yağ gradyanı Δθhr (K) ya da H ve gr girilmeli'));
   if (!(out.k21 >= 1)) errors.push(t('k21 ≥ 1 olmalı'));
+  // yazılmış olanaksız değer tablo değerine dönmez, küçük artış ya da çok uzun zaman sabiti de sıcaklığı düşük göstermez
+  const poz = { bos: true, acik: true }, var_ = (v) => (num(v) > 0 ? v : '');
+  errors.push(...alanDenetimi([[p.R, 'R = Pk/P0', 0, 100, poz], [var_(p.dThetaOr), 'Δθor (K)', 1, 200, poz], [p.dThetaHr, 'Δθhr (K)', 1, 200, poz], ...(num(p.dThetaHr) > 0 ? [] : [[var_(p.H), 'H', 0.5, 10, poz], [var_(p.gr), 'gr (K)', 1, 100, poz]]),
+    [p.x, 'x', 0, 2, poz], [p.y, 'y', 0, 3, poz], [p.k11, 'k11', 0, 10, poz], [p.k21, 'k21', 0, 10, poz], [p.k22, 'k22', 0, 10, poz], [p.tauO, 'τo (min)', 0, 1000, poz], [p.tauW, 'τw (min)', 0, 100, poz]]));
   out.errors = errors;
   return out;
 }
@@ -157,11 +162,11 @@ export function simulateSeries(series, params, opts = {}) {
  */
 export function simulateCycle(input = {}) {
   const p = normalizeParams(input.params || {});
-  if (p.errors.length) return { ok: false, errors: p.errors, warnings: [] };
+  if (p.errors.length || input._hata?.length) return { ok: false, errors: [...(input._hata || []), ...p.errors], warnings: [] };
   // okunamayan değer sessizce 0 yük / 20 °C sayılmaz: sonuç iyimser çıkardı
-  const bad = (v, min) => !(num(v) >= min);
+  const bad = (v, min, max = Infinity) => !(num(v) >= min && num(v) <= max);
   if (Array.isArray(input.profile) && input.profile.some((v) => bad(v, 0))) return { ok: false, errors: [t('Yük profilinde okunamayan ya da negatif değer var (K ≥ 0 girin)')], warnings: [] };
-  if (input.ambient != null && (Array.isArray(input.ambient) ? input.ambient : [input.ambient]).some((v) => bad(v, -273))) return { ok: false, errors: [t('Ortam sıcaklığında okunamayan değer var')], warnings: [] };
+  if (input.ambient != null && (Array.isArray(input.ambient) ? input.ambient : [input.ambient]).some((v) => bad(v, -90, 100))) return { ok: false, errors: [t('Ortam sıcaklığında okunamayan değer var')], warnings: [] };
   const prof = (Array.isArray(input.profile) ? input.profile : []).map((v) => Math.max(0, num(v, 0)));
   if (prof.length !== 24) return { ok: false, errors: [t('Yük profili 24 saatlik değer içermeli')], warnings: [] };
   const amb = Array.isArray(input.ambient) ? input.ambient.map((v) => num(v, 20)) : Array(24).fill(num(input.ambient, 20));

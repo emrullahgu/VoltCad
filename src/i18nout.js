@@ -87,7 +87,11 @@ export function toOut(text, depth = 0, from = getLang()) {
     for (const e of [...cand].sort((a, b) => a.i - b.i)) {
       const p = match(e, text);
       if (!p) continue;
-      if (depth < 2) for (const k of Object.keys(p)) if (p[k].length >= 8 && /\s/.test(p[k])) p[k] = toOut(p[k], depth + 1, from); // iç içe ileti
+      if (depth < 2) for (const k of Object.keys(p)) {
+        const m = k === 'alan' && !cache.exact.has(p[k]) && /^(.*\S)( \[[^\]]*\])$/.exec(p[k]); // alan adı ("Frekans", "Ekran kesiti [A]") kısa da olsa çevrilir
+        if (m) p[k] = toOut(m[1], depth + 1, from) + m[2];
+        else if (k === 'alan' || (p[k].length >= 8 && /\s/.test(p[k]))) p[k] = toOut(p[k], depth + 1, from); // iç içe ileti
+      }
       for (const k of Object.keys(p)) {
         const m = /^( ?\()(.+)(\))$/.exec(p[k]); // " (aydınlatma)": küçük harfe çevrilmiş etiket
         const lk = m && cache.lower.get(m[2].toLocaleLowerCase(from));

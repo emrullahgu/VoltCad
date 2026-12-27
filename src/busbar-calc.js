@@ -31,6 +31,7 @@ import { RHO20, ALPHA20 } from './losses.js';
 import { barGeometry } from './thermal.js';
 import { overall } from './verdict.js';
 import { ratingCheck } from './cabinet.js';
+import { alanDenetimi } from './karar.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const MU0 = 4e-7 * Math.PI;
@@ -407,6 +408,17 @@ export function busbarForces(p0 = {}) {
   if (kIn != null && !(kIn >= 1 && kIn <= 2)) errors.push(t('Darbe katsayısı κ 1 ile 2 arasında olmalı (girilen: {v})', { v: fmt(kIn, 3) }));
   const D = effectiveDistances({ a, b: p.b, d: p.d, n: p.n, gap: p.gap, subAxis: p.subAxis });
   if (!D.ok) errors.push(D.error);
+  // boş bırakılabilen alan boşken belgelenmiş varsayılanı alır; yazılmış olanaksız değer varsayılana dönmez, sonucu da yumuşatmaz (Rp0,2 = 1e12)
+  const bos = { bos: true }, poz = { bos: true, acik: true }, dyn0 = p.method === 'dynamic', isil = p.thermal.on;
+  errors.push(...alanDenetimi([
+    [pos(p.b) ?? '', t('b (mm) — kuvvete dik'), 0, 1000, bos], [pos(p.d) ?? '', t('d (mm) — kuvvet yönünde'), 0, 1000, bos],
+    [p.n, t('Alt iletken sayısı n'), 1, 8], ...(+p.n > 1 ? [[p.gap, t('Alt iletken açıklığı (mm)'), 0, 1000, bos], [p.ls, t('Bağlantı parçası aralığı ls (m)'), 0, 100, poz]] : []),
+    [p.Rp02, t('Rp0,2 (N/mm²)'), 0, 2000, poz], [p.Rp02max, t('R′p0,2 üst (N/mm²)'), 0, 2000, poz], [p.E, 'E (Pa)', 1e9, 5e11, bos], [p.mExtra, t('Ek kütle (kg/m)'), 0, 1000, bos],
+    [p.beta, t('β (Tablo 3, elle)'), 0, 2, poz], [p.gamma, t('γ (Tablo 3, elle)'), 0, 10, poz], [p.alpha, t('α dış mesnet (elle)'), 0, 2, poz], [p.Vsigma, t('Vσ (elle)'), 0, 5, poz], [p.VF, t('VF (elle)'), 0, 5, poz],
+    ...(pos(p.Fsupport) ? [[p.Fsupport, t('Mesnet dayanımı (N)'), 0, 1e7]] : []),
+    ...(dyn0 || isil ? [[p.f, 'f (Hz)', 0, 1000, { acik: true }]] : []), ...(dyn0 && pos(p.Tk) ? [[p.Tk, 'Tk (s)', 0, 60]] : []),
+    ...(isil ? [[p.thermal.Ith, t('Isıl kontrol Ith (kA)'), 0, 1000, poz], ...(pos(p.thermal.Tk) ? [[p.thermal.Tk, t('Tk ısıl (s)'), 0, 60]] : []), [p.thermal.thetaB, 'θb (°C)', -60, 400, bos], [p.thermal.thetaE, 'θe (°C)', -60, 600, bos]] : []),
+  ]));
   if (errors.length) return { ok: false, errors, warnings };
   const L = D.layout;
   const S = sectionProps(L, p.stiff);

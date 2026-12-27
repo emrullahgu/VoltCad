@@ -173,7 +173,7 @@ export function compareAlternatives(alts, p = {}) {
   sorted.forEach((r, i) => { r.rank = i + 1; });
   const best = sorted[0] || null;
   for (const r of valid) r.delta = best ? r.TOC - best.TOC : null;
-  return { rows, best, pvf: pvFactor(p.rate, p.years) };
+  return { rows, best, errors, pvf: pvFactor(p.rate, p.years) };
 }
 
 // ---------------- Trafo seçimi ----------------
@@ -212,6 +212,7 @@ export function selectTransformer(p) {
     else {
       const cmp = compareAlternatives(okAlts, { ...(p.cap || {}), Sload: (load * kd) / n, tiers: p.tiers });
       if (cmp.best) { out.criterion = 'toc'; out.best = cmp.best; out.compare = cmp; out.Sr = cmp.best.Sr; out.beta = cmp.best.beta; }
+      else if (cmp.errors.length) warnings.push(...cmp.errors.map((neden) => t('TOC ile seçilemedi, teknik seçim gösterildi: {neden}', { neden })));
       else warnings.push(t('Gereken gücü karşılayan alternatiflerin P0, Pk ya da fiyatı eksik: TOC ile seçilemedi, teknik seçim gösterildi'));
     }
   }

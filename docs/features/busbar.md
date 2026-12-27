@@ -61,6 +61,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 - Denetim: σtot = σm + σs ≤ q·Rp0,2 ve σs ≤ Rp0,2 (eş. 8–10). q = Zplastik/Zelastik: dikdörtgen 1,5; dolu daire 16/(3π) ≈ 1,70;
   boru 16·D·(D³ − d³)/(3π·(D⁴ − d⁴)).
 - Mesnet kuvveti: Fd = VF·Vr·α·Fm (madde 5.4.4, eş. 11).
+- Yazılmış olanaksız değer (eksi, 0, Rp0,2 = 1e12 …) varsayılana dönmez: hesap yapılmaz, alan ve aralığı yazılır. Boş alan belgelenmiş varsayılanı alır.
 - Sonuç: sağlanmayan denetim varsa "uygun değil"; "Isıl kontrol: yap" seçiliyken Ith (ya da Ik / Icw), Tk, θb veya θe boşsa, ya da yazılan mesnet
   dayanımı geçersizse "kontrol edilemedi" (pencere, rapor ve `BARA.VERI` bulgusu). Mesnet dayanımı boşsa mesnet denetimi istenmemiş
   sayılır; sonuç satırında "mesnet denetlenmedi" yazılır.

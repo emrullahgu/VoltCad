@@ -12,7 +12,7 @@ import { cableLabels, labelDrift, labelUpdates, labelText, labelTitle, labelFix,
 import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
-import { renamePanel, removePanel, circuitTracker, removeCircuit } from '../panelkeys.js';
+import { renamePanel, removePanel, circuitTracker, removeCircuit, dropDocData } from '../panelkeys.js';
 import { MED_GROUPS } from '../medical.js';
 import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainCbText, iiAssumedText, zeMismatchText, icnDevText, ik3ModeText, ownDevText, recordNote, ownLoopText } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
@@ -153,7 +153,8 @@ export function boqDialog() {
 function resetProject() {
   const old = C.project, D = H().modelDoc, empty = { list: [newPanel()], cur: 0 };
   C.setProject(empty);
-  D?.commit(t('Projeyi sıfırla'), [], { undo: () => C.setProject(old), redo: () => C.setProject(empty) });
+  const docData = dropDocData(D, old.list, true);
+  D?.commit(t('Projeyi sıfırla'), [], { undo: () => { docData(false); C.setProject(old); }, redo: () => { docData(true); C.setProject(empty); } });
 }
 
 export function panelDialog({ focusPick = false } = {}) {

@@ -20,6 +20,7 @@
 import { inkOn } from './chartink.js';
 import { band } from './selectivity.js';
 import { projectShortCircuit } from './sc60909.js';
+import { alanDenetimi } from './karar.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, decimalSep } from './i18n.js';
 import { pctOut } from './i18nout.js';
 
@@ -100,6 +101,9 @@ export function primaryA(dev, Is, group = 'ph') {
 
 const STAGE_NAMES = { ph: { I1: 'I>', I2: 'I>>', I3: 'I>>>' }, e: { I1: 'I0>', I2: 'I0>>' } };
 
+/** GT/Is ve GD/Is: boş alan öntanımlıdır (1 ve 20), yazılmış olanaksız değer öntanımlıya dönmez */
+export const gtGdHata = (s, T = t, ad = '') => alanDenetimi([[s.gt, `${ad}GT/Is`, 0, 10, { acik: true, bos: true }], [s.gd, `${ad}GD/Is`, 0, 1000, { acik: true, bos: true }]], T);
+
 /** Rölenin etkin kademeleri (normalleştirilmiş) ve girdi hataları */
 export function relayStages(dev) {
   const out = [], errors = [], warns = [];
@@ -116,6 +120,8 @@ export function relayStages(dev) {
         if (!(cv.k > 0) || !(cv.a > 0) || !(cv.c >= 0)) { errors.push(L(N_('{dev}: {stage} eğri sabitleri geçersiz'), { dev: dev.name, stage: name })); continue; }
         const mult = effMult(s);
         if (!(mult > 0)) { errors.push(L(N_('{dev}: {stage} {mul} > 0 olmalı'), { dev: dev.name, stage: name, mul: s.mul === 'TD' ? 'TD' : 'TMS' })); continue; }
+        const sinirHata = gtGdHata(s, T, `${dev.name}: ${name} `);
+        if (sinirHata.length) { errors.push(...sinirHata); continue; }
         const gt = pos(s.gt) ? num(s.gt) : 1;
         const gd = pos(s.gd) ? num(s.gd) : GD_MIN;
         if (gt < 1 || gt > 1.3) warns.push(`${dev.name}: ${name} GT/GS = ${gt} — IEC 60255-151: GS ≤ GT ≤ 1,3·GS`);

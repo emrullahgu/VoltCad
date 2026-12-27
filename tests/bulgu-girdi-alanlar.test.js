@@ -10,7 +10,7 @@ import { packWeather } from '../src/pv/weather.js';
 import { MOD, INV, SITE } from './pvstrings-fixtures.js';
 import { showCalcKind } from '../src/ui/calc-panel.js';
 for (const m of ['arcflash', 'dcsys', 'demand', 'motorstart', 'motordyn', 'losses', 'thermal', 'harmflow', 'harmonics', 'gridconn', 'loadflow', 'unbal', 'reactivepenalty', 'maint', 'photometry', 'pvcomm', 'pvelec', 'pvlayout',
-  'pvstrings', 'pvyield', 'vfdload', 'cabinet', 'cabcheck', 'atex', 'agtasarim', 'tccview', 'lightenergy', 'emergency']) await import(`../src/ext/${m}.js`);
+  'pvstrings', 'pvyield', 'vfdload', 'pvweather', 'cabinet', 'cabcheck', 'atex', 'agtasarim', 'tccview', 'lightenergy', 'emergency', 'busbar', 'thermeq', 'sweeptray']) await import(`../src/ext/${m}.js`);
 
 const iklim = (() => {
   const n = 48, t = new Float64Array(n), ghi = new Float64Array(n);
@@ -32,6 +32,8 @@ const kur = () => {
     pvweather: { v: 1, sets: [{ id: 'iv-1', name: 'K', data: iklim, horizon: null }], cur: 'iv-1', seq: 1, plane: { tilt: 25, surfAz: 180, model: 'perez', albedo: 0.2, iam: 'ashrae', horizonDiffuse: false } },
     arcflash: { version: 1, settings: { capT: true }, buses: { 'M:1': { name: 'E1', Un_V: 400, Ibf_kA: 25, on: true, prot: { src: 'manual', id: '', t_s: 0.2, ratio: '', tOpen_s: '' } } } },
   };
+  P.ext.busbar = { panels: { AP: { b: 60, d: 10, n: 2, gap: 10, a: 0.2, l: 0.8, ls: 0.4, ipFrom: 'manual', ip: 40, barFrom: 'manual', method: 'dynamic', Tk: 0.1, f: 50, kappa: 1.8, Fsupport: 20000, thermal: { on: true, Ith: 20, Tk: 1, thetaB: 65, thetaE: 200 } } } };
+  P.ext.thermeq = { studies: [], active: 0, tx: { enabled: true, useSource: false, Sr: 1000, peakKVA: 900, input: { ambient: 20, params: { cooling: 'ONAN', R: 8, dThetaOr: 55, dThetaHr: '', H: 1.1, gr: 20 } } } };
   H.iletiler = []; H.toast = (m) => { H.iletiler.push(String(m)); };
   return H;
 };
@@ -60,6 +62,7 @@ const PENCERE = {
   'Sıra aralığı': [pencere('pvpitch'), [[/Masa/, 'B', BUYUK]]],
   'Güneş konumu': [pencere('pvsun'), [[/Enlem|Boylam|dilimi/, 'e', SICAKLIK]]],
   'GES devreye alma': [pencere('pvcomm'), [[/Işınım/, 'e', 'eksi ışınım girilmemiş sayılır: Isc değerlendirilmez'], [/^Sistem gerilimi|^üstü/, 'B', 'büyük en küçük direnç / test gerilimi: ölçüm yetersiz'], [/doğruTERS/, 'eB', 'direnç ölçümü girilmeden test gerilimi kullanılmaz']]],
+  'İklim / eğik düzlem': [pencere('pvhorizon'), [[/CSV|Yıl/, 'beB', 'yalnız CSV dosyası yüklenirken okunur'], [/azimutu/, 'e', SICAKLIK]]],
   Talep: [sekme('demand'), [[/buildingFactor/, 'B', BUYUK]]],
   'Yük akışı': [sekme('loadflow'), [[/θ|kademesi|Trafo/, 'e', SICAKLIK]]],
   'Motor kalkışı': [sekme('motorstart'), [[/Doğrudan/, 'b', 'boş: kst = 7 kabulü adıyla yazılır']]],
@@ -79,6 +82,12 @@ const PENCERE = {
   'AG tasarım sihirbazı': [pencere('agtasarim'), [[/Pk/, 'b', 'boş: R ihmal, akım büyür']]],
   'TCC': [pencere('tccview'), []],
   'Acil armatür': [pencere('em_type'), []],
+  'Bara kuvvetleri': [pencere('busbarforce'), [[/Alt iletken açıklığı/, 'b', 'boş: kalınlık kadar (10 mm)'], [/Bağlantı parçası/, 'b', 'boş: l'], [/^Mesnet aralığı/, 'B', BUYUK], [/θb/, 'e', SICAKLIK]]],
+  'Tava doluluğu': [pencere('trayFill'), []],
+  'Tava kablo boyları': [pencere('tray3d'), [[/^(Pano|Yük|Cihaz)/, 'e', 'yükseklik eksi olabilir']]],
+  'Yangın kuralı': [pencere('firerule'), []],
+  'OG kablo': [pencere('ogkablo'), [[/^R20|^ks|N-M/, 'b', 'boş: ρ/S, 1 ve 1 (akım küçülür)'], [/U0/, 'b', 'U yalnız adlandırmadır'], [/Eksenler/, 'b', 'boş: bitişik'], [/^Ortam/, 'e', SICAKLIK], [/Boru iç/, 'beB', 'borusuz kurulumda kullanılmaz']]],
+  'Trafo yaşlanma': [pencere('trafoyaslanma'), [[/^Ortam/, 'e', SICAKLIK]]],
 };
 
 const sayisal = (kok) => kok.querySelectorAll('input').filter((i) => { const ty = i.getAttribute('type'); return ty === 'number' || ((!ty || ty === 'text') && /^\s*-?\d+([.,]\d+)?\s*$/.test(i.value)); });

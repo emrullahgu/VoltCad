@@ -28,6 +28,7 @@
 // Kapsam / sınırlar: tek damarlı kablolar (üçgen, düz) ve tek tek ekranlı üç damarlı kablolar (SL tipi yaklaşımı); zırh kaybı λ2
 // kullanıcı girdisidir (manyetik olmayan zırh/zırhsız: 0); beton kanal bloğu, toprak kuruması (iki bölge modeli), çok devreli
 // gruplar ve kısmi transpozisyon kapsam dışıdır. Örnek kablo yapıları (data/mvcable) KURGUSALDIR.
+import { alanDenetimi } from '../karar.js';
 import { t, N_, numLocale } from '../i18n.js';
 
 // REFS / FORMATIONS / INSTALLS / BONDINGS / AIR etiketleri / T4 yöntemi: N_ işaretli kaynak metin —
@@ -282,6 +283,15 @@ export function validateCable(c) {
   const g = c && num(c.dc) > 0 && num(c.ti) > 0 ? geometry(c) : null;
   if (g && num(c.De) > 0 && num(c.De) < g.Da - 1e-6) e.push(t('Dış çap De ({De} mm) iç katmanların toplamından ({Da} mm) küçük', { De: c.De, Da: g.Da.toFixed(1) }));
   if (g && !(g.Rs20 > 0)) e.push(t('Metal ekran direnci ya da kesiti girilmeli (Rs20 veya A)'));
+  // yazılmış olanaksız değer öntanımlıya dönmez: ks = −1 ya da R20 = 1e-9 akım kapasitesini yükseltirdi. Yukarıda istenen alanların yalnız üst sınırı burada
+  const bos = { bos: true }, poz = { bos: true, acik: true }, ust = (v) => (pos(v) ? v : ''), sc = c?.screen || {};
+  e.push(...alanDenetimi([
+    [ust(c?.S), t('Kesit S'), 0, 5000, bos], [ust(c?.dc), t('İletken çapı dc'), 0, 200, bos], [ust(c?.ti), t('Yalıtım kalınlığı ti (yarı iletkenler dahil)'), 0, 100, bos], [ust(c?.U0), 'U0', 0, 500, bos], [c?.U, 'U', 0, 1000, poz],
+    [c?.R20, 'R20 (IEC 60228)', 1e-3, 1000, bos], [c?.ks, 'ks', 0, 2, bos], [c?.kp, 'kp', 0, 2, bos],
+    [sc.A, `${t('Ekran kesiti A / kalınlık t')} [A]`, 0, 5000, poz], [sc.t, `${t('Ekran kesiti A / kalınlık t')} [t]`, 0, 50, { acik: true }], [sc.Rs20, t('Ekran R20 (boş: A\'dan)'), 0, 1e4, poz],
+    [c?.t2, `${t('Yatak t2 / dış kılıf t3')} [t2]`, 0, 100, bos], [c?.t3, `${t('Yatak t2 / dış kılıf t3')} [t3]`, 0, 100, { bos: pos(c?.De) != null }], [c?.De, t('Dış çap De (boş: hesap)'), 0, 1000, poz],
+    [c?.armour?.t, `${t('Zırh t / λ2 (elle)')} [t]`, 0, 100, bos], [c?.armour?.lambda2, `${t('Zırh t / λ2 (elle)')} [λ2]`, 0, 10, bos],
+  ]));
   return e;
 }
 
@@ -307,7 +317,12 @@ function buildCtx(cable, inst0) {
   else if (theta0 < -90) errors.push(t('Ortam sıcaklığı θ0 = {v} °C gerçekçi değil', { v: theta0 }));
   else
   if (!(thetaMax > theta0)) errors.push(t('İletken en yüksek sıcaklığı ortam sıcaklığından büyük olmalı'));
-  const install = INSTALLS[inst.install] ? inst.install : 'ground';
+  const install = INSTALLS[inst.install] ? inst.install : 'ground', toprak = install !== 'air', poz = { bos: true, acik: true };
+  errors.push(...alanDenetimi([
+    [inst.f, t('Frekans'), 0, 1000, { acik: true }], [inst.s, t('Eksenler arası s (boş: bitişik)'), 0, 1e4, { bos: true }], [inst.thetaMax ?? '', t('İletken θmax (boş: yalıtım)'), -90, 400, { bos: true }],
+    ...(toprak ? [[pos(inst.L) ?? '', t('Derinlik L (grup ekseni)'), 0, 50, poz], [pos(inst.rhoSoil) ?? '', t('Toprak ısıl direnci ρ'), 0.05, 20, poz]] : []),
+    ...(install === 'duct' ? [[inst.ductDi, `${t('Boru iç / dış çap')} [Di]`, 0, 5000, { bos: true }], [inst.ductDo, `${t('Boru iç / dış çap')} [Do]`, 0, 5000, { bos: true }]] : []),
+  ]));
   const ductErrors = [];
   if (g && install === 'duct') {
     const { Di } = ductDims({ g, inst }), di = num(inst.ductDi, 0), dOut = num(inst.ductDo, 0);
@@ -480,9 +495,12 @@ export function conductorTemperature(cable, inst, Iload) {
  * @param {object} base rateCable sonucu (iç dirençler, λ, Wd buradan alınır)
  * @param {object} opts {LF (0…1, kayıp yük katsayısı; varsayılan 1), delta (m²/h toprak ısıl yayınımı; varsayılan 0,0018), rho, L}
  */
+/** Kayıp yük katsayısı alanının denetimi (alanDenetimi satırı) */
+export const lfAlan = (LF) => [[LF, t('N-M kayıp yük katsayısı LF'), 0, 1, { bos: true, acik: true }]];
 export function neherMcGrath(base, opts = {}) {
   if (!base?.ok || base.install === 'air') return null;
-  const LF = Math.min(1, Math.max(0.01, num(opts.LF, 1)));
+  if (alanDenetimi(lfAlan(opts.LF)).length) return null; // 0,01'e çekilen LF akımı büyütürdü
+  const LF = Math.max(0.01, num(opts.LF, 1));
   const delta = pos(opts.delta, 0.0018);
   const rho = pos(opts.rho, null), L = pos(opts.L, null);
   if (!rho || !L) return null;
