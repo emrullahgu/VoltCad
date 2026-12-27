@@ -28,6 +28,8 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 ## Boş alanlar ve pencere yenileme
 
+- Açık çizim yokken PANO önceki oturumun panolarını gösterirse pencerenin başında hangi çizime ait oldukları yazar.
+- Sayı kutuları masaüstünde arayüz dilinin ondalık ayracını gösterir; nokta da virgül de yazılabilir (`3,75` ve `3.75` aynı değerdir). Ayracı nokta olan dillerde bütün olarak yapıştırılan `12,500` metin kutularındaki gibi 12500 okunur; elle yazılan virgül hemen noktaya döner.
 - Boş bırakılan sayı alanı 0 sayılmaz ve boş kalır; hesaplanamayan değer "—" gösterilir.
 - Hesap yenilenirken hata oluşursa eski sonuç ekranda kalmaz: sonuç kutusunun yerine hata yazılır.
 - Hesap ayarı olan alanlar (ör. yük akışı sınırları) boşaltılınca varsayılan değer alana geri yazılır; ekrandaki değer hesabın kullandığı değerdir.

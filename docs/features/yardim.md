@@ -16,6 +16,7 @@ Hata iletisi nedenin yanında yapılacak işi de söyler. Dosyanın ilk baytlar�
 
 ## Sınırlar
 
+- Aramada sonuçlar uygunluk sırasındadır: komut adı arandıysa önce komutun kendi sayfası, sonra o komutla yapılan işler (Nasıl yapılır?), sonra komutu anan sayfalar gelir.
 - Hesap penceresi (PANO, SEMAURET …) açıkken F1 yardım aramasını onun üstünde ayrı pencerede, son çalıştırılan komutun adıyla açar; hesap penceresi ve yazılanlar durur. Yardım penceresi açıkken F1 ikincisini açmaz. Komut başına ayrı yardım sayfası yoktur; F1 ilgili belgeleri aratır.
 - Web görüntüleyicide yardım penceresi, örnekler ve tur yoktur.
 - "Nasıl yapılır?" adımlarındaki komut adları Türkçe ya da İngilizce kısa biçimdedir; her iki ad da çalışır.

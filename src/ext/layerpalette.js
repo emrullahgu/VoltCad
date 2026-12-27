@@ -481,8 +481,12 @@ const visible = (box) => !!box && !box.classList.contains('hidden');
 function render(box) {
   if (!box) return;
   injectCss();
-  if (!visible(box)) { stale = true; return; }
   const doc = mdoc();
+  if (!visible(box)) {
+    stale = true;
+    if (ui?.box === box && shownDoc !== doc) { ui.vl?.destroy(); box.replaceChildren(); ui = shownDoc = edit = null; } // gizli paletin öğeleri kapanan çizimi bellekte tutmasın; açılınca yeniden kurulur
+    return;
+  }
   if (shownDoc !== doc) { shownDoc = doc; sel = new Set(); focusName = anchor = null; edit = null; ui?.draft?.replaceChildren(); }
   if (edit) { stale = true; return; }
   counts = countByLayer(doc);

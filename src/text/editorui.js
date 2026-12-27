@@ -9,6 +9,7 @@ import { isMod } from '../platform.js';
 import { ACI, rgbIntToHex } from '../colors.js';
 import { MTextBuffer, parseFontSpec } from './buffer.js';
 import { inlineColorRgb } from './mtext.js';
+import { numLang } from '../ui/numinput.js';
 
 // ------------------------------------------------------------------ saf yardımcılar
 
@@ -84,6 +85,7 @@ export function ensureCss() {
 }
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
+  if (attrs?.type === 'number') { const l = numLang(); if (l) el.lang = l; }
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);

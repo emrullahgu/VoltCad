@@ -1,0 +1,13 @@
+{
+  "— seçilmedi —": "— nicht ausgewählt —",
+  "tablo seçilmedi, IEC 61439-2 değeri": "Tabelle nicht ausgewählt, Wert nach IEC 61439-2",
+  "RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": "RDF-Tabelle nicht ausgewählt, das Ergebnis hängt davon ab: Σ Inc·RDF (höchstbelastete Phase) beträgt {a} A nach IEC 61439-2 und {b} A nach IEC 61439-3; InA {ina} A. Wählen Sie im Fenster PANOYERLESIM die „RDF-Tabelle“",
+  "RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": {
+    "one": "RDF-Tabelle nicht ausgewählt; in {n} Stromkreis hängt das Ergebnis Ib ≤ RDF·Inc davon ab: {list}. Wählen Sie im Fenster PANOYERLESIM die „RDF-Tabelle“",
+    "other": "RDF-Tabelle nicht ausgewählt; in {n} Stromkreisen hängt das Ergebnis Ib ≤ RDF·Inc davon ab: {list}. Wählen Sie im Fenster PANOYERLESIM die „RDF-Tabelle“"
+  },
+  "{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: teilweise VERALTET, keine abschließende Bewertung — mit YUZEYHESAP neu berechnen: {list}",
+  "Açık çizim yok. Bu panolar önceki oturumdaki \"{name}\" çizimine aittir.": "Keine Zeichnung geöffnet. Diese Verteiler gehören zur Zeichnung „{name}“ aus der vorherigen Sitzung.",
+  "Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.": "Keine Zeichnung geöffnet. Diese Verteiler gehören zur Zeichnung der vorherigen Sitzung.",
+  "Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.": "Eine neue Zeichnung beginnt mit leerer Verteilerliste; wenn Sie hier etwas ändern, gehen die Verteiler in die neue Zeichnung über."
+}

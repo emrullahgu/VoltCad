@@ -231,7 +231,8 @@ registerReportSource('armatur_tipleri', {
 export function staleLight(doc = getHost()?.modelDoc || getHost()?.doc, ext = getHost()?.project?.()?.ext || {}) {
   const out = [];
   if (!doc?.items) return out;
-  for (const r of LC.currentResults(doc, t)) if (r.stale && !r.parent) out.push({ cmd: 'YUZEYHESAP', name: r.name, why: r.stale, uid: r.uid });
+  const eski = LC.currentResults(doc, t).filter((r) => r.stale), ana = new Set(eski.map((r) => String(r.uid)));
+  for (const r of eski) if (!r.parent || !ana.has(String(r.parent))) out.push({ cmd: 'YUZEYHESAP', name: r.name, why: r.stale, uid: r.uid });
   for (const [cmd, runs] of [['FOTOMETRI', ext.photometry?.runs?.length ? photRuns(ext.photometry, t) : []], ['UGRNOKTA', ext.ugr?.runs?.length ? ugrRuns(ext.ugr, t) : []]]) for (const r of runs) if (r.stale) out.push({ cmd, name: r.name, why: r.stale });
   for (const [cmd, runs] of [['DISALAN', ext.outdoor?.runs], ['ISIKKIRLILIGI', ext.outdoor?.obtr]]) for (const r of checkedRecords(runs, doc, t)) if (r.stale) out.push({ cmd, name: r.name, why: r.stale, uid: r.src?.uid });
   for (const x of staleLabels(doc)) out.push({ cmd: 'ARMYERLES', ...x });

@@ -15,6 +15,7 @@ import { SYSVARS } from '../sysvars.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { t } from '../i18n.js';
 import { sayi } from '../karar.js';
+import { numLang } from '../ui/numinput.js';
 import { currentSpec, answersPrompt } from '../selectobj.js'; // Ü3.2
 import { foldTr } from '../touch/palette.js';
 import { currentEntries } from './touchpalette.js';
@@ -99,14 +100,14 @@ function index() {
   const H = getHost();
   const doc = H?.doc || null;
   const now = Date.now();
-  if (S.index && S.indexDoc === doc && now - S.indexAt < 2000) return S.index;
+  if (S.index && (S.indexDoc?.deref() ?? null) === doc && now - S.indexAt < 2000) return S.index;
   let commands = [];
   try { commands = currentEntries(); } catch { commands = []; }
   const sysvars = SYSVARS.list().map((e) => ({ name: e.name, desc: e.desc, readOnly: !!e.readOnly }));
   const blocks = doc?.blocks ? [...doc.blocks.keys()].filter((n) => n && !n.startsWith('*') && !/^VC_/.test(n)) : [];
   const layers = doc?.layers ? [...doc.layers.keys()] : [];
   S.index = buildIndex({ commands, sysvars, blocks, layers });
-  S.indexAt = now; S.indexDoc = doc;
+  S.indexAt = now; S.indexDoc = doc && new WeakRef(doc); // kapanan çizim bellekte kalmasın
   return S.index;
 }
 
@@ -528,7 +529,7 @@ async function optionsDialog() {
     return { el: l, get: () => i.checked };
   };
   const num = (label, v, min, max, step = 1) => {
-    const i = mk('input', { type: 'number', min: String(min), max: String(max), step: String(step), style: 'width:5em' });
+    const i = mk('input', { type: 'number', ...(numLang() ? { lang: numLang() } : {}), min: String(min), max: String(max), step: String(step), style: 'width:5em' });
     i.value = String(v);
     const l = mk('label', { class: 'isr-row' });
     l.append(document.createTextNode(label + ' '), i);

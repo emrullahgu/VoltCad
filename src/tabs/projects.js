@@ -7,6 +7,7 @@ import { pathKey } from './model.js';
 import { VD_DEFAULTS } from '../panel.js';
 import { RATING_DEFAULTS } from '../cabinet.js';
 import { extContent } from '../ext-api.js';
+import { t } from '../i18n.js';
 
 export const PROJECTS_KEY = 'voltcad.panels.byfile';
 export const NO_KEY = '-';
@@ -21,6 +22,12 @@ export function projectKeys({ fileName, filePath, savePath } = {}) {
 }
 export function readProjects(store) {
   try { const o = JSON.parse(store.getItem(PROJECTS_KEY) || '{}'); return { v: o.v || 0, owner: typeof o.owner === 'string' ? o.owner : null, map: o.map && typeof o.map === 'object' ? o.map : {} }; } catch { return { v: 0, owner: null, map: {} }; }
+}
+/** Çizim yokken PANO'da yazan sahiplik notu ('' : gerek yok). owner: çizimin anahtarı; NO_KEY (.vcad, yeni çizim) ad taşımaz */
+export function ownerNote(owner) {
+  if (!owner) return '';
+  const name = owner === NO_KEY ? '' : owner.replace(/^ad:/, '').split('/').pop().replace(/i\u0307/g, 'i'), rest = t('Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.');
+  return `${name ? t('Açık çizim yok. Bu panolar önceki oturumdaki "{name}" çizimine aittir.', { name }) : t('Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.')} ${rest}`;
 }
 /** Saklanan proje (yoksa null) */
 export function projectFor(store, keys) {

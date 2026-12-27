@@ -37,6 +37,7 @@ import { installStaleGuard } from './ui/stale.js';
 import { hasWork } from './tabs/emptydoc.js';
 import { renderCalc, routeLength } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
+import { numLang, installNumberInput } from './ui/numinput.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
 import { encodeVcad } from './vcadfile.js';
 import { fileHead, failAdvice, unsupportedAdvice } from './help/openerror.js';
@@ -97,6 +98,7 @@ const desktop = window.desktop || null; // Electron köprüsü (preload)
 /** Güvenli DOM oluşturucu (metinler textContent ile eklenir) */
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
+  if (attrs?.type === 'number') { const l = numLang(); if (l) el.lang = l; }
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
@@ -110,6 +112,7 @@ function h(tag, attrs = {}, ...kids) {
 }
 const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı: {msg}', { msg: err.message }), true));
 installStaleGuard(h);
+installNumberInput(document, desktop);
 
 // ---------- İkonlar (sabit SVG) ----------
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -1424,7 +1427,7 @@ const projectResult = (pn) => { try { return computeProject(panelProject.list, p
 initPanelUI({
   get project() { return panelProject; },
   get current() { return panelData; }, set current(v) { panelData = v; },
-  save: () => savePanel(), setProject: (p) => setPanelProject(p), projectResult: (pn) => projectResult(pn), descendants: (n) => panelDescendants(n),
+  ownerNote: () => EXT.fileTabs?.startNote?.(), save: () => savePanel(), setProject: (p) => setPanelProject(p), projectResult: (pn) => projectResult(pn), descendants: (n) => panelDescendants(n),
   pickRoute: (i) => pickRoute(i), newDrawing: () => newDrawing(null, true), confirm: (...a) => confirmDialog(...a), saveBlob: (...a) => saveBlob(...a), renderLayers: () => renderLayers(),
 });
 // ---------- Elektrik tesisat: devre (linye) atama ----------
@@ -1666,9 +1669,9 @@ function renderTab(name) {
 }
 function showTab(name) {
   if (app.dock?.on) { app.dock.open(name); return; } // Ü5.1: src/ui/dock/manager.js; ≤ 900 px'te aşağıdaki sekme düzeni
-  renderTab(name);
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.tab-body').forEach((b) => b.classList.toggle('hidden', b.id !== 'tab-' + name));
+  renderTab(name); // görünür olduktan sonra: gizli katman paleti çizilmez
   if (window.matchMedia('(max-width: 900px)').matches) $('#panel').classList.add('open');
 }
 

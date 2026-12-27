@@ -183,7 +183,7 @@ const commandsIn = (raw, cmdSet) => {
 };
 
 /** Tablo satırının başındaki, yalnız komut adlarından oluşan hücrelerin bittiği yer ("| `BOQCOST` | `MALIYET`, `KESIFMALIYET` | …") */
-const nameCells = (line) => { let end = 0; for (const m of line.matchAll(/\|([^|]*)/g)) { if (!/[A-Z]/.test(m[1]) || /[^`A-Z0-9_ÇĞİÖŞÜ,;/·()\s-]/.test(m[1])) break; end = m.index + m[0].length; } return end; };
+const nameCells = (line) => { let end = 0; for (const m of line.matchAll(/\|([^|]*)/g)) { if (!/[A-Z]/.test(m[1]) || /[^`*A-Z0-9_ÇĞİÖŞÜ,;/·()\s-]/.test(m[1])) break; end = m.index + m[0].length; } return end; };
 /** Metinde geçen bütün komut adları → ağırlık: satırın konusuysa (madde ya da tablo satırının başı, "Komutlar:") COMMAND_TOPIC, düz geçişte 1 */
 const commandWeights = (raw, cmdSet, heading) => {
   const out = new Map(), own = new Set(), list = /komut/i.test(heading);

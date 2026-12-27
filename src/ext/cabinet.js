@@ -202,7 +202,9 @@ function view({ onPlace = null } = {}) {
     sec(t('IEC 61439 anma değerleri'));
     add('InA [A]', num(rt, 'InA', { min: '0', placeholder: t('ana şalter In') }), REFS.InA);
     add(t('Ana bara anma akımı [A]'), num(rt, 'busIn', { min: '0' }), t('InA girilmezse bara ile ana şalterin küçüğü alınır'));
-    add(t('RDF tablosu'), sel(rt, 'rdfTable', Object.entries(RDF_TABLES).map(([k, v]) => [k, v.label])));
+    const rdfOf = () => (rt.rdfSel || rt.rdfTable !== '61439-2' ? rt.rdfTable : '');
+    add(t('RDF tablosu'), h('select', { 'data-k': 'rdfTable', onchange: (e) => { rt.rdfSel = !!e.target.value; rt.rdfTable = e.target.value || '61439-2'; update(); } },
+      ...[['', t('— seçilmedi —')], ...Object.entries(RDF_TABLES).map(([k, v]) => [k, v.label])].map(([v, l]) => h('option', { value: v, selected: v === rdfOf() }, l))));
     add(t('RDF elle'), num(rt, 'rdf', { min: '0', max: '1', step: '0.05', placeholder: t('tablodan') }), REFS.rdfDef);
     add('Icw [kA]', num(rt, 'Icw', { min: '0' }), REFS.Icw);
     add('tcw [s]', num(rt, 'tcw', { min: '0', step: '0.1' }));
@@ -410,7 +412,7 @@ export function reportSection(D, ctx = {}) {
     for (const tv of summaryLines(A)) D.para(tv, 8.5, { gap: 0.3 });
     const rows = R.items.map((x) => [String(x.no), x.phase, fmtN(x.Inc, 0), fmtN(x.rdf, 2), fmtN(x.load, 1), fmtN(x.Ib, 1)]);
     if (rows.length) D.table([{ t: tOut('Devre'), w: 16 }, { t: tOut('Faz'), w: 12 }, { t: 'Inc A', w: 16, align: 'right' }, { t: 'RDF', w: 14, align: 'right' }, { t: 'Inc·RDF A', w: 22, align: 'right' }, { t: 'Ib A', w: 20, align: 'right' }], rows, { pt: 7.2 });
-    D.para(tOut('Σ Inc·RDF (en yüklü faz) = {sumMax} A {v} InA = {InA} A — {v2}', { sumMax: fmtN(R.sumMax, 1), v: R.okInA === false ? '>' : '≤', InA: fmtN(R.InA, 0), v2: R.okInA === false ? tOut('UYGUN DEĞİL') : R.okInA ? tOut('UYGUN') : tOut('kontrol edilemedi') }), 9, { bold: true, color: R.okInA === false ? BAD : R.okInA ? OK : null });
+    D.para(tOut('Σ Inc·RDF (en yüklü faz) = {sumMax} A {v} InA = {InA} A — {v2}', { sumMax: fmtN(R.sumMax, 1), v: R.okInA === false ? '>' : R.okInA ? '≤' : '?', InA: fmtN(R.InA, 0), v2: R.okInA === false ? tOut('UYGUN DEĞİL') : R.okInA ? tOut('UYGUN') : tOut('kontrol edilemedi') }), 9, { bold: true, color: R.okInA === false ? BAD : R.okInA ? OK : null });
     const leg = legendRows(A).map((r) => [String(r.pos), r.tag, r.label, String(r.modules ?? ''), String(r.qty)]);
     if (leg.length) D.table([{ t: tcOut('pano', 'Poz'), w: 8 }, { t: 'DT', w: 16 }, { t: tOut('Açıklama'), w: 58 }, { t: tcOut('pano', 'Modül'), w: 9, align: 'right' }, { t: tOut('Adet'), w: 9, align: 'right' }], leg, { pt: 7 });
     for (const f of A.findings) {
