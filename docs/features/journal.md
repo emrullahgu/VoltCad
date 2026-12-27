@@ -37,6 +37,9 @@
   - "Tümünü göster" sürümün tamamını soluk çizer.
 - **Geri yükle**: sürüme döner (aşağıya bakın).
 - **.vcad**: sürümü ayrı bir proje dosyası olarak kaydeder. Bu dosya ayrı görünümde açılabilir ve tam bağlamı içerir.
+  Dosya sürümün adını ve onayını taşır; açılınca iletide ve Geçmiş paletinin başında yazılır. Yeniden kaydedilen dosya "onaylı sürümden türetildi" diye gösterilir, onaylı sürümün kendisi sayılmaz.
+- **Sürümü onayla**: onaylayanın adı sorulur. Onaylı sürüm silinemez ve adı, açıklaması değiştirilemez (`-SURUM` ile de). `REVIZYON` penceresinde "Onay" alanı doluysa kaydedilen sürüm onaylıdır.
+- **Onayı kaldır**: korumayı açan tek yol budur; ayrıca onay sorulur ve günlüğe yazılır.
 - **Ad**: ad ve açıklamayı değiştirir.
 - **Sil**: onay ister ve geri alınamaz.
 

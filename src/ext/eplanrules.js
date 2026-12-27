@@ -35,7 +35,7 @@ import {
 import { docFromNative, panelsOfNative, summaryText } from '../compare.js';
 import { titleBlocksOf } from '../titleblock.js';
 import { ensureData, setSheet } from '../projstruct.js';
-import { listVersionsFor, loadVersion, saveVersion, defaultVersionName, listVersions } from '../versions.js';
+import { listVersionsFor, loadVersion, saveVersion, freeVersionName, checkVersionName } from '../versions.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { ensureUid } from '../uid.js';
 import { commitAcross } from '../multicommit.js';
@@ -552,14 +552,34 @@ async function revisionDialog() {
   msg(t('Revizyon {rev} tamamlandı: {n} değişiklik, {clouds} bulut, {n2} antet satırı{v} — geri almak için U', { rev: out.rev.rev, n: out.rev.changes.length, clouds: out.plan.clouds, n2: out.plan.rows.length, v: out.plan.skipped.length ? t(' (antetsiz: {v})', { v: out.plan.skipped.join(', ') }) : '' }));
   if (r.saveVersion) {
     try {
-      const nm = `Rev ${out.rev.rev}`;
-      const taken = await listVersions(store, docKey()).catch(() => []);
-      const name = taken.some((m) => m.name === nm) ? defaultVersionName(taken) : nm;
+      const nm = `Rev ${out.rev.rev}`, taken = await listVersionsFor(store, docKey(), docName());
+      const name = freeVersionName(taken, nm) === nm ? nm : await askTakenName(taken, nm);
+      if (!name) msg(t('Revizyon {rev} tamamlandı ama sürüm kaydedilmedi: "{name}" adlı sürüm zaten var. Kaydetmek için SURUM komutunu kullanın.', { rev: out.rev.rev, name: nm }), true);
       const native2 = md.toNative({ panels: h0.project?.() ?? null, app: 'VoltCAD', saved: new Date().toISOString() });
-      await saveVersion(store, native2, { name, desc: out.rev.desc, user: out.rev.by, fileName: docName(), docKey: docKey() });
+      if (name) await saveVersion(store, native2, { name, desc: out.rev.desc, user: out.rev.by, approved: out.rev.approved, fileName: docName(), docKey: docKey() });
     } catch (err) { console.warn('Revizyon sürümü kaydedilemedi', err); msg(t('Sürüm kaydedilemedi: {message}', { message: err.message }), true); }
   }
   if (r.pdf) await exportRevisionPdf(out.rev, md).catch((err) => msg(t('PDF oluşturulamadı: {message}', { message: err.message }), true));
+}
+
+/** "Rev X" adlı sürüm zaten var: yeni ad sorulur (null: sürüm kaydedilmez). Eski sürüm değişmez */
+function askTakenName(taken, nm) {
+  const h0 = H(), { h } = h0, old = taken.find((m) => freeVersionName([m], nm) !== nm);
+  return h0.openDlg((f, resolve, close) => {
+    const n = h('input', { autofocus: true, value: freeVersionName(taken, nm) });
+    const ok = () => {
+      try {
+        const name = checkVersionName(n.value);
+        if (freeVersionName(taken, name) !== name) throw new Error(t('"{name}" adlı sürüm zaten var', { name }));
+        resolve(name); close();
+      } catch (err) { msg(err.message, true); }
+    };
+    n.addEventListener?.('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    f.append(h('h2', {}, t('Aynı adlı sürüm var')),
+      h('p', {}, t('"{name}" adlı sürüm zaten kayıtlı ({date}).', { name: old.name, date: new Date(old.t).toLocaleString(numLocale()) }), old.approved ? ` ${t('Onaylı: {by}', { by: old.approved.by })}.` : '', ` ${t('Eski sürüm değişmez; yenisine başka bir ad verin.')}`),
+      h('label', {}, t('Ad'), n),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Sürümü kaydetmeden bitir')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Kaydet'))));
+  });
 }
 
 async function revReportDialog() {

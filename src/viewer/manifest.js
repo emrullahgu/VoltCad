@@ -36,7 +36,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'motorstart.js', 'mvprot.js', 'outdoor.js', 'progress.js', 'pvcomm.js', 'pvelec.js', 'pvyield.js', 'reactivepenalty.js',
   'tccview.js', 'thermal.js', 'thermeq.js', 'ugr.js', 'unbal.js', 'vfdload.js',
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
-  'precheck.js', 'projpack.js', 'revimpact.js',
+  'precheck.js', 'projpack.js', 'revimpact.js', 'panelpick.js',
   // çizim / düzenleme araçları
   'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'linetypes.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'propcmds.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
@@ -98,6 +98,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'actrec.js': ['nativeHooks'],
   'agtasarim.js': ['xdataFields'],
   'atex.js': ['xdataFields'],
+  'panelpick.js': ['panelPicker'], // karşılaştırmada pano alma listesi (salt okunur görüntüleyicide pano alınmaz)
   'blockify.js': ['nativeHooks'],
   'autocircuit.js': ['xdataFields'], // etiketteki kablo adını programın yazdığını söyleyen gizli işaret
   'cabinet.js': ['xdataFields'],

@@ -19,6 +19,7 @@ const full = (o) => !!o && typeof o === 'object' && Object.keys(o).length > 0;
 export const DXF_LACKS = {
   net: { label: N_('ağ modeli ve işletme modları') },
   revisions: { label: N_('revizyon kayıtları') },
+  version: { set: true, label: N_('sürüm adı ve onay bilgisi') },
   rules: { label: N_('kural yok saymaları ve kural paketi seçimleri'), has: (d) => !!(d.disabledPacks?.length || d.disabledRules?.length || d.userPacks?.length) || Object.values(d.ignored || {}).some((v) => !v?.uids?.length) }, // nesneye bağlı yok sayma XDATA'dadır
   lightcalc: { label: N_('aydınlatma hesap sonuçları') },
   radiosity: { label: N_('ışınım (radyozite) çözümleri') },

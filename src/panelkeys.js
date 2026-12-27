@@ -6,10 +6,10 @@ import { splitCircuitKey } from './netgraph.js';
 import { t } from './i18n.js';
 
 const stores = (project) => Object.values(project?.ext || {}).map((x) => x?.panels).filter((m) => m && typeof m === 'object' && !Array.isArray(m));
-const put = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: true, configurable: true, writable: true }); // "__proto__" adı da güvenli
+export const put = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: true, configurable: true, writable: true }); // "__proto__" adı da güvenli
 
 /** Geçmiş kayıtlar: onaylı ölçümün yazıldığı pano adı sonradan değişmez */
-const HISTORY = new Set(['progress']);
+export const HISTORY = new Set(['progress']);
 
 /** Pano yeniden adlandırıldı: ayarları yeni ada taşınır (yeni adın sahipsiz eski kaydı varsa yerini alır) */
 export function renamePanelData(project, from, to) {
@@ -105,8 +105,24 @@ export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = (
 }
 
 /** Yalnız pano / bara adı tutan alanlar (değer adın kendisidir) */
-const EXT_FIELDS = new Set(['bus', 'pcc', 'panel', 'pano', 'panels']);
-const NET_FIELDS = new Set(['bus', 'a', 'b']);
+export const EXT_FIELDS = new Set(['bus', 'pcc', 'panel', 'pano', 'panels']);
+export const NET_FIELDS = new Set(['bus', 'a', 'b']);
+/**
+ * Kimliğin sahibi olan pano (idRenamer ile aynı biçimler). Besleme şalteri "B:üst/→ad" alttaki panonundur. Öneksiz "ad/no" yalnız gerçek devreyse.
+ * @param {Set<string>} names bütün pano adları @param {Map<string, Set<string>>} nos pano adı → devre numaraları @returns {(s: string) => string|null}
+ */
+export function panelOwner(names, nos) {
+  return (s) => {
+    const a = s.lastIndexOf('→'), child = s.slice(a + 1);
+    if (a >= 0 && (a === 0 || /[:/]/.test(s[a - 1])) && names.has(child)) return child;
+    const inc = /^I:[^/]+\/(.+)$/.exec(s);
+    if (inc) return names.has(inc[1]) ? inc[1] : null;
+    const m = /^([PMCB]|circuit|besleme):(.+)$/.exec(s), id = m ? m[2] : s;
+    if (m && /^(?:[PM]|besleme)$/.test(m[1]) && names.has(id)) return id;
+    const k = splitCircuitKey(id, names);
+    return k && names.has(k.pano) && (m || nos.get(k.pano)?.has(k.devre)) ? k.pano : null;
+  };
+}
 /**
  * Kimlikteki pano adını değiştirir: P:ad, M:ad, besleme:ad, C:ad/no, B:ad/no, B:üst/→ad, I:kaynak/ad, →ad, circuit:ad/no, ad/no (nos verilirse yalnız o devreler).
  * names: bütün pano adları — adı "ad/…" ile başlayan başka panonun kimliğine dokunulmaz.

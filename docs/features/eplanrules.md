@@ -132,7 +132,8 @@ kural motorunun ortak özellikleridir; `docs/features/rules.md`).
    değiştirilirse satır alan güncellemesiyle (`ALANGUNCELLE`) yenilenir.
 6. RAPORLAR revizyon listesine satır eklenir (aynı indeksli elle girilmiş satır varsa eklenmez, geri almada da silinmez); satır eklenen paftaların sayfa revizyon indeksi (`projstruct` sayfa verisi `rev`)
    yeni indeks olur. Revizyon kaydı `.vcad` docExt `revisions` içinde saklanır.
-7. İsteğe bağlı: tamamlanmış hâl "Rev N" adıyla sürüm olarak kaydedilir; değişiklik listesi PDF'i (`buildRevisionPdf`: revizyon
+7. İsteğe bağlı: tamamlanmış hâl "Rev N" adıyla sürüm olarak kaydedilir ("Onay" doluysa onaylı ve korumalı). Bu ad doluysa yeni ad sorulur;
+   eski sürüm değişmez, vazgeçilirse sürümün kaydedilmediği söylenir; değişiklik listesi PDF'i (`buildRevisionPdf`: revizyon
    bilgisi, taban sürüm, özet tablosu, değişiklik listesi, revizyon geçmişi, PDF yer imleri) kaydedilir.
 
 Bulutlar, başlık / revizyon satırları ve antet REV alanı **tek geri alma adımıdır** (`src/multicommit.js`; model ve paftalar);

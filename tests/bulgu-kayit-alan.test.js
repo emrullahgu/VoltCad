@@ -51,6 +51,7 @@ const ORNEK = {
   emergency: { params: { MF: 0.7 } },
   erc: { blocks: {}, matrix: { 'OUT|OUT': 'error' } },
   revisions: { list: [{ id: 'r1', rev: '1', desc: 'İlk' }] },
+  version: { id: 'v1', name: 'Rev A', t: 1000, approved: { by: 'Müşteri', t: 2000 }, derived: true },
   scenes: { dali: { lines: [{ id: 'h1', name: 'Hat 1' }] } },
   renderscene: { format: 'vcrender', v: 1, unit: { name: 'mm', m: 0.001 }, origin: [0, 0, 0], cameras: [], activeCamera: null, lights: [], lightScene: null, materials: {}, extras: { not: 1 } },
   ifc: { models: [{ id: 'm', summary: { storeys: [] } }] },
@@ -89,7 +90,7 @@ const SAKLANAN = {
   uid: '', units: '', ltscale: '', psltscale: '', layers: '', groups: '', constraints: '', layouts: '', order: '', ltypes: '', textStyles: '', blocks: '',
   vtiles: 'view', vtileSaved: 'view', vtilePrev: 'view', // packView: src/layout/tiles.js
   header: 'actrec', annoscale: 'annoscale', _scaleList: 'scalelist', _mlStyles: 'mleader', layerStates: 'layerstates', layerFilters: 'layerstates', _dimStyles: 'dimstyle', _blockifyOpts: 'blockify',
-  _raster: 'raster', _layerEval: 'layereval', vcParams: 'constraints2', _cid: 'constraints2', vcCrossref: 'crossref', _srcHdr: 'srcHdr', _passNod: 'dxfpass', _nat: 'dxfnative', vcErc: 'erc', vcRevisions: 'revisions',
+  _raster: 'raster', _layerEval: 'layereval', vcParams: 'constraints2', _cid: 'constraints2', vcCrossref: 'crossref', _srcHdr: 'srcHdr', _passNod: 'dxfpass', _nat: 'dxfnative', vcErc: 'erc', vcRevisions: 'revisions', vcVersion: 'version',
   _ifc: 'ifc', _ifcout: 'ifcout', i18nOut: 'i18n', i18nOutPicked: 'i18n', _lightcalc: 'lightcalc', vcVmac: 'vmac', net: 'net', _pdfFrame: 'pdfframe', vcPlcPages: 'plcpages', vcPlc: 'plc', _plotStyle: 'plotstyle',
   _pageSetups: 'pagesetups', proxyLoss: 'proxyloss', _radiosityPending: 'radiosity', vcRefdes: 'refdes', sc2: 'sc2', vcSchemgen: 'schemgen', vcSchemnet: 'schemnet', _section3d: 'section3d', _tray3d: 'tray3d',
   tableStyles: 'tablestyles', _tblSrc: 'tablestyles', _x2: 'x2', views: 'views', vcLispDict: 'lispdict',

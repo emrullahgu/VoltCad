@@ -2,9 +2,10 @@
 
 **Dosyalar:**
 - `src/compare.js`: saf mantık. Eşleme, sınıflandırma, katman / blok / pano farkı, "karşıdakini al" işlemleri, revizyon bulutu, CSV.
+- `src/panelmerge.js`: başka kopyadan pano alma (fark listesi, aktarım, tek geri alma adımı); `src/ext/panelpick.js`: "Panolar" listesi (web görüntüleyicide yoktur).
 - `src/comparereport.js`: PDF raporu (`src/pdfdoc.js` düzen motoru).
 - `src/ext/compare.js`: komutlar, "Karşılaştır" sekmesi, renkli kaplama, `.vcad` kalıcılığı.
-- Testler: `tests/compare.test.js` (saf mantık, LibreDWG ile gerçek DXF gidiş-dönüşü), `tests/compare-ext.test.js` (sahte ana makineyle eklenti).
+- Testler: `tests/compare.test.js` (saf mantık, LibreDWG ile gerçek DXF gidiş-dönüşü), `tests/compare-ext.test.js` (sahte ana makineyle eklenti), `tests/pano-al.test.js` (pano alma).
 
 **Çekirdeğe dokunulmadı.** Kaplama, diğer eklentiler gibi `renderer.overlay` zincirine eklenir (ETKI, Geçmiş önizlemesi ile aynı yol).
 Değişiklik sonrası yenileme `registerCommitHook`, kalıcılık `registerNativeHook`, işlemler İşlem API'si (`src/ops.js applyOps`) ile yapılır.
@@ -133,6 +134,24 @@ tablo…) dosyaya yereldir; iki sürüm aynı `*D1` adını farklı içerik içi
 yalnız içerik özeti aynıysa A'nınki kullanılır; değilse B'nin tanımı A'da kullanılmayan yeni bir anonim adla (aynı harf öneki:
 `*D7`, `*U3`…) kopyalanır ve nesnedeki (ve iç içe blok tanımlarındaki) başvuru bu ada çevrilir.
 
+**Panolar: başka kopyadan pano al.** İki kişi aynı projenin kopyasında ayrı panolar üzerinde çalıştıysa öteki `.vcad` (ya da bir sürüm)
+karşılaştırılır; sekmenin altındaki **Panolar** listesi farklı panoları gösterir. Değerler "bu projedeki → karşıdaki" sırasındadır.
+1. Listede almak istediğiniz panoları işaretleyin. Başlangıçta hiçbiri işaretli değildir.
+   - "yalnız karşıda": pano eklenir.
+   - "farklı": pano karşıdaki hâline döner. Pano bütün olarak alınır; sizin o panoda yaptığınız değişiklikler de değişir (listede görünür).
+   - "yalnız bu projede": pano **silinir**; tali panoları üst panoya bağlanır.
+2. **İşaretli panoları al** düğmesine basın. Onay penceresi ne ekleneceğini, değişeceğini, silineceğini ve eksik başvuruları söyler.
+3. Hepsi tek geri alma adımıdır (`U`). Geri alma yalnız bu panolara dokunur; öteki panolarda sonradan yaptıklarınız kalır.
+
+Panoyla gelenler: devreler, pano alanları, pano ayarları (bara, ısıl hesap, yerleşim, sanal kablolama…), pano ya da devre kimliğiyle tutulan hesap
+ayarları ve ağ modelindeki kayıtlar (şalter, hat, faz bağlantısı, bara, panoya bağlı kaynak ve kuplaj, işletme modundaki şalter durumu).
+Üst panodan gelen besleme şalteri alttaki panonun kaydıdır.
+
+Alınmayanlar: hakediş geçmişi, proje geneli ayarlar (kaynak, hesap seçenekleri, katalog) ve çizim nesneleri ("Al" ile ayrıca alınır). Kaynak verisi iki kopyada
+farklıysa listenin üstünde uyarılır. Karşı kopyada hiç bulunmayan ayar bölümü ya da işletme modu bu projedeki ayarı silmez. Aynı kimlikli kaynak ya da
+kuplaj bu projede işaretlenmemiş panodaysa üzerine yazılmaz. Üst pano, bara, katalog kaydı ya da işletme modu bu projede yoksa, pano beslemesi döngü
+oluşturuyorsa ve çizimde artık cetvelde olmayan devreye bağlı nesne kaldıysa adıyla söylenir. Aynı adlı iki pano varsa önce yeniden adlandırılmalıdır.
+
 **Revizyon bulutu.** Süzgeçteki farkların sınır kutuları kümelenir: boşluğu `gap = 0,02·D'` olan kutular birleşir (`D'` farkların
 birleşik kutusunun köşegeni). Her kümenin çevresine `margin = 0,01·D'` paylı, kapalı, dışa bakan yaylı (bulge 0,55;
 REVCLOUD aracıyla aynı biçim) LWPOLYLINE çizilir. Yay boyu `max(min(w, h)/4, max(w, h)/16)` olur; bulut başına en çok 400 yay.
@@ -164,7 +183,8 @@ ve karşılaştırmaya "eklendi" olarak girmez.
 - UID taşımayan DWG ve UID yazılmamış DXF dosyaları tutamaç ve içerikle eşlenir. İki ilgisiz dosyada tutamaç adımı kendiliğinden
   atlanır.
 - Pano cetveli farkı yalnız pano projesi taşıyan kaynaklarda (.vcad, sürüm) vardır; DWG/DXF'te pano projesi yoktur: geçerli projenin panoları "eklendi" sayılmaz, karşılaştırılmadığı iletide söylenir.
-- "Al" yalnız çizim nesnelerini alır. Alınmayan katman, blok tanımı ve pano farklarının sayısı iletide yazılır.
+- "Al" yalnız çizim nesnelerini alır; panolar **Panolar** listesinden alınır. Alınmayan katman, blok tanımı ve pano farklarının sayısı iletide yazılır.
+- Pano ada göre eşlenir: öteki kopyada yeniden adlandırılan pano "yalnız karşıda" + "yalnız bu projede" görünür. Devre devre seçim ve ortak başlangıca göre üç yönlü birleştirme yoktur.
 - Aynı adlı iki pano varsa ikincisi "P (2)" olarak eşlenir.
 - Sürümler bu bilgisayarın yerel deposundadır (`SURUM`, Geçmiş paleti).
 - Örnek veri yoktur; karşılaştırılan tüm veriler kullanıcının kendi dosyalarıdır.

@@ -40,6 +40,9 @@ const up = (s) => String(s ?? '').trim().toUpperCase().replace(/^[_.]+/, '').rep
 const S = {
   other: null,        // karşı belge (CadDocument, salt okunur)
   otherPanels: null,  // karşı pano projesi
+  otherNet: null,     // karşı ağ modeli
+  take: new Set(),    // alınmak üzere işaretlenen pano adları
+  takeNotes: [],      // son pano almada söylenen eksik başvurular
   src: null,          // {kind: 'file'|'version', name, path?, id?, t?}
   res: null,          // compareDocs sonucu
   opts: { reverse: false, ignore: [], proximity: true, handles: true },
@@ -122,17 +125,17 @@ function schedule(ms = 250) {
 function closeCompare(silent = false) {
   clearTimeout(timer);
   const had = !!S.res;
-  S.other = null; S.otherPanels = null; S.res = null; S.src = null; S.focus = 0; S.stale = false;
+  S.other = null; S.otherPanels = null; S.otherNet = null; S.take.clear(); S.takeNotes = []; S.res = null; S.src = null; S.focus = 0; S.stale = false;
   H()?.renderer?.request?.();
   refreshPalette();
   if (had && !silent) msg(t('Karşılaştırma kapatıldı'));
 }
 
 /** Karşı belgeyi kurar ve karşılaştırır */
-async function startWith(src, other, panels) {
+async function startWith(src, other, panels, net = null) {
   const m = model();
   if (!m) return;
-  S.other = other; S.otherPanels = panels; S.src = src; S.focus = 0;
+  S.other = other; S.otherPanels = panels; S.otherNet = net; S.take.clear(); S.takeNotes = []; S.src = src; S.focus = 0;
   const t0 = Date.now();
   runCompare();
   openPalette();
@@ -178,7 +181,7 @@ async function otherFromFile(f) {
     const pack = decodeVcad(vcadInput(u8, decodeText));
     const o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
-    return { doc: docFromNative(o, f.name), panels: panelsOfNative(o), extra: extrasOfNative(o) };
+    return { doc: docFromNative(o, f.name), panels: panelsOfNative(o), extra: extrasOfNative(o), net: o.docExt?.net ?? null };
   }
   if (ext !== 'dwg' && ext !== 'dxf') throw new Error(t('Yalnız .dwg, .dxf ve .vcad dosyaları karşılaştırılabilir'));
   const app = H()?.app;
@@ -198,7 +201,7 @@ async function compareFile(f) {
     loss = o.loss;
     busy(true, t('Karşılaştırılıyor…'));
     await new Promise((r) => setTimeout(r, 16));
-    await startWith({ kind: 'file', name: f.name, path: f.path || null }, doc, panels);
+    await startWith({ kind: 'file', name: f.name, path: f.path || null }, doc, panels, o.net);
   } catch (err) { console.error(err); msg(t('Karşılaştırılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
   await noticeLoss(loss); // yarım dosyada eksik nesneler "silinmiş" görünür
 }
@@ -222,7 +225,7 @@ async function compareVersion(meta) {
   busy(true, t('"{name}" sürümü okunuyor…', { name: meta.name }));
   try {
     const native = await loadVersion(await versionStore(), meta.id);
-    await startWith({ kind: 'version', name: t('Sürüm: {name}', { name: meta.name }), id: meta.id, t: meta.t }, docFromNative(native, meta.name), panelsOfNative(native));
+    await startWith({ kind: 'version', name: t('Sürüm: {name}', { name: meta.name }), id: meta.id, t: meta.t }, docFromNative(native, meta.name), panelsOfNative(native), native.docExt?.net ?? null);
   } catch (err) { console.error(err); msg(t('Sürüm karşılaştırılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
 async function findVersion(q) {
@@ -392,7 +395,7 @@ function step(dir) {
 function leftNote() {
   const s = S.res?.stats || {};
   const L = [s.layers && tn('{n} katman', s.layers), s.blocks && tn('{n} blok tanımı', s.blocks), s.panels && tn('{n} pano', s.panels)].filter(Boolean);
-  return L.length ? t('. Alınmayan farklar: {list} — "Al" yalnız çizim nesnelerini alır', { list: L.join(', ') }) : '';
+  return L.length ? t('. Alınmayan farklar: {list} — "Al" yalnız çizim nesnelerini alır', { list: L.join(', ') }) + (s.panels && S.otherPanels && registry.panelPicker ? t('; panolar aşağıdaki Panolar listesinden alınır') : '') : '';
 }
 /** Değişiklikleri karşı çizimden alır (tek geri alma adımı) */
 function acceptItems(items) {
@@ -527,6 +530,7 @@ function renderPalette(el) {
   const sec = (title, rows) => { if (rows.length) el.append(h('h4', { style: 'margin:8px 0 2px' }, title), ...rows); };
   sec(t('Katman farkları ({n})', { n: res.layers.length }), res.layers.slice(0, 200).map((L) => h('div', { style: `border-left:4px solid ${KIND_COLOR[L.kind]};padding-left:4px` }, `${L.name} — ${KIND_LABEL[L.kind]}${L.fields.length ? ': ' + L.fields.map((f) => `${f.label} ${fmtValue(f.from)} → ${fmtValue(f.to)}`).join(', ') : ''}`)));
   sec(t('Blok tanımı farkları ({n})', { n: res.blocks.length }), res.blocks.slice(0, 200).map((b) => h('div', { style: `border-left:4px solid ${KIND_COLOR[b.kind]};padding-left:4px` }, `${b.name} — ${KIND_LABEL[b.kind]}`)));
+  if (registry.panelPicker && S.otherPanels && h0.project?.()?.list) { el.append(...registry.panelPicker(h, btn)); return; } // src/ext/panelpick.js (görüntüleyicide yok)
   sec(t('Pano cetveli farkları ({n})', { n: res.panels.length }), res.panels.map((p) => h('div', { style: `border-left:4px solid ${KIND_COLOR[p.kind]};padding-left:4px` },
     h('div', {}, `${p.name} — ${KIND_LABEL[p.kind]}`),
     ...p.rows.added.slice(0, 50).map((r) => h('div', { class: 'muted' }, `+ ${r.no} ${r.desc ?? ''}`)),
@@ -647,5 +651,5 @@ registerInit((h) => {
 export const _compareState = S;
 export {
   runCompare as _runCompare, acceptItems as _acceptItems, closeCompare as _closeCompare, startWith as _startWith, drawOverlay as _drawOverlay,
-  versionStore as _versionStore, otherFromFile as _otherFromFile, renderPalette as _renderPalette,
+  versionStore as _versionStore, otherFromFile as _otherFromFile, renderPalette as _renderPalette, msg as _msg,
 };
