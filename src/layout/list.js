@@ -67,6 +67,21 @@ const free = (doc, L, name) => { const o = doc.layouts.filter((x) => x !== L); r
 const put = (doc, L, at) => { const l = doc.layouts.filter((x) => x !== L); L.name = free(doc, L, L.name); l.splice(at < 0 || at > l.length ? l.length : at, 0, L); doc.layouts = l; };
 const drop = (doc, L) => { doc.layouts = doc.layouts.filter((x) => x !== L); };
 
+/**
+ * Üretilen paftalar: listeyi next yapar, tek adım. Geri alınca yalnız eklenenler gider, silinenler yerine döner; bu arada yapılmış başka pafta kalır.
+ * @returns {boolean} değişiklik oldu mu
+ */
+export function replaceLayouts(doc, next, { lead = doc, label, refresh } = {}) {
+  const was = [...(doc.layouts || [])], add = next.filter((L) => !was.includes(L)), del = was.filter((L) => !next.includes(L)).map((L) => [L, was.indexOf(L)]);
+  if (!add.length && !del.length) return false;
+  const vetoes = add.map((L) => used(doc, L));
+  let again = false;
+  tx(doc, lead, label, () => { doc.layouts = [...doc.layouts.filter((L) => !del.some(([x]) => x === L)), ...add.filter((L) => !doc.layouts.includes(L))]; if (again) for (const L of add) L.name = free(doc, L, L.name); again = true; },
+    () => { doc.layouts = doc.layouts.filter((L) => !add.includes(L) || L._doc?.undoStack?.length); for (const [L, i] of del) put(doc, L, i); },
+    refresh, () => vetoes.map((f) => f()).find(Boolean) || null);
+  return true;
+}
+
 /** Yeni pafta kaydı ekler (at: konum; varsayılan sona) */
 export function addLayout(doc, L, { at = -1, lead = doc, label = t('Yeni pafta'), refresh } = {}) {
   doc.layouts ||= [];

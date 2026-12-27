@@ -115,7 +115,7 @@ registerTool('blockreplace', (ed) => promptTool(ed, { start(tl) {
       const blk = md.blocks.get(to); let ext = null;
       if (symbolInfo(to) && (md.blocks.get(from)?.entities || []).some((x) => x.type === 'ATTDEF' && ATTR_TAGS.includes(x.tag))) { ext = { ...blk, entities: [...(blk.entities || [])] }; md.blocks.set(to, ext); }
       let p;
-      try { if (ext) ensureAttdefs(md, to); p = planReplace(md, from, to, ids ? { doc: ed.doc, ids } : {}); } finally { md.blocks.set(to, blk); }
+      try { if (ext) ext = ensureAttdefs(md, to); p = planReplace(md, from, to, ids ? { doc: ed.doc, ids } : {}); } finally { md.blocks.set(to, blk); }
       if (p.n && ext && ext.entities.length !== (blk.entities || []).length) p.blockChanges.push({ name: to, before: blk, after: ext }); // eklenen öznitelik tanımları da aynı geri alma adımında
       if (p.error) { ed.finishTool(); msg(ed, p.error, true); return; }
       if (p.locked) msg(ed, tn('{n} ekleme kilitli katmanda: değiştirilmedi', p.locked), true);

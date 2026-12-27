@@ -30,6 +30,7 @@ import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
 import { commitAcross } from './multicommit.js';
 import { nfc } from './filename.js';
 import { t, N_ } from './i18n.js';
+import { registry as EXT } from './ext-api.js';
 
 export const XREF_STATUS = { LOADED: 'loaded', UNLOADED: 'unloaded', NOTFOUND: 'notfound', RELOAD: 'reload', UNRESOLVED: 'unresolved' };
 // Etiket tabloları worker'ın da içe aktardığı modülde: N_ ile işaretli Türkçe kaynak, gösterimde t() ile çevrilir.
@@ -547,7 +548,8 @@ export function xrefTransaction(doc, label, mutate, { onRefresh = null, lead = n
   return res;
 }
 /** Geri al kaydı olmadan uygular (açılışta otomatik çözümleme): kirli bayrağı korunur */
-export function applySilently(doc, mutate) {
+export function applySilently(doc, mutate) { return EXT.sideState ? EXT.sideState.quietly(doc, () => silent(doc, mutate)) : silent(doc, mutate); }
+function silent(doc, mutate) {
   const before = snapshot(doc), dirty = doc.dirty;
   const res = mutate() || {};
   rebuildRefs(doc, changedBlocks(before, snapshot(doc)));

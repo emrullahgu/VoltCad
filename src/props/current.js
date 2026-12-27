@@ -4,6 +4,7 @@
 //   araçların geçici katmanı); kullanıcının seçimi pickCurrent ya da CLAYER / CECOLOR ile yapılır ve kapanışta sorulur.
 import { fold } from '../layerstates.js';
 import { colorOk } from './common.js';
+import { registry as EXT } from '../ext-api.js';
 
 const live = new WeakMap(); // belge → {layer?, color?}
 export function noteCurrent(doc, key, v) {
@@ -58,6 +59,7 @@ export function adoptCurrent(ed, doc, src) {
   const s = Number(src?.textSize), c0 = live.get(doc), given = c0?.givenSize;
   if (c0) c0.givenSize = null; // yalnız bu açılış için
   if (ed.app) ed.app.textHeight = s > 0 && Number.isFinite(s) ? s : src ? fileTextSize(doc?._srcHdr?.TEXTSIZE ?? src.TEXTSIZE, given) : null;
+  EXT.sideState?.accept(doc); // dosyadan gelen değer değişiklik değildir: açılan çizim adımsız ve kaydedilmiş kalır
 }
 /** .vcad'e yazılan alan. ed: düzenleyici ya da sekmenin saklanan durumu; app: textHeight alanını taşıyan nesne */
 export const vcadCurrent = (ed, app = ed?.app) => ({ layer: ed?.currentLayer ?? '0', color: ed?.currentColor ?? 256, ...(app?.textHeight > 0 && { textSize: app.textHeight }) });

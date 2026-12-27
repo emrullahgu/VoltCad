@@ -28,23 +28,27 @@ const ctxOf = (model) => { const H = getHost(), on = H?.modelDoc === model; retu
 // uid kaydederken damgalanır; boş alan yazılmamış alanla aynıdır
 const plain = (r) => { const o = {}; for (const k of Object.keys(r)) if (k !== 'uid' && r[k] != null && r[k] !== '' && r[k] !== false && !(k === 'transparency' && !r[k])) o[k] = r[k]; return o; };
 /** DXF'te de taşınan, ama değiştiren komutların adım açmadığı veriler */
-const MORE_DATA = { limits: N_('Çizim sınırları'), pagesetups: N_('Sayfa ayarı'), annoscale: N_('Ek açıklama ölçeği') };
+const MORE_DATA = { limits: N_('Çizim sınırları'), pagesetups: N_('Sayfa ayarı'), annoscale: N_('Ek açıklama ölçeği'), dimstyle: N_('Ölçü stili') };
 const hooksOf = () => (EXT.nativeHooks || []).filter((k) => (k.key in DXF_LACKS && !UNTRACKED_DATA.has(k.key)) || k.key in MORE_DATA);
 const saved = (k, model) => { try { return JSON.stringify(k.save(model)); } catch { return null; } }; // null: kaydedilemeyen veri izlenmez
 // TEXTSIZE yazılmamışsa yakınlaştırmaya göre değişir: yalnız yazılan değer izlenir
-const varOf = (name, ctx) => (name === 'TEXTSIZE' ? ctx.app?.textHeight || 0 : SYSVARS.get(name, ctx));
+const UCS = 'UCS'; // değişken değildir: model alanının koordinat sistemi (.vcad ucs)
+const varOf = (name, ctx) => (name === UCS ? ctx.editor?.modelUcs?.() || null : name === 'TEXTSIZE' ? ctx.app?.textHeight || 0 : SYSVARS.get(name, ctx));
+const tracked = (e) => (e.scope === 'drawing' && !e.readOnly && !UNTRACKED_VARS.has(e.name)) || e.name === 'CECOLOR'; // geçerli renk .vcad'e geçerli katmanla birlikte yazılır
 function setVar(name, v, ctx) {
   if (same(varOf(name, ctx), v)) return;
-  if (name === 'TEXTSIZE') { if (ctx.app) ctx.app.textHeight = v; } else try { SYSVARS.set(name, v, { ctx, source: 'undo' }); } catch { /* değer artık geçerli değil */ }
+  if (name === UCS) { if (ctx.app?.inLayout) ctx.editor.ucsOf.set(ctx.doc, v); else ctx.editor?.pickUcs(v); } else if (name === 'TEXTSIZE') { if (ctx.app) ctx.app.textHeight = v; } else try { SYSVARS.set(name, v, { ctx, source: 'undo' }); } catch { /* değer artık geçerli değil */ }
 }
 /** Projenin kopyası; kendiliğinden oluşan hesap ayarları (ext-api extData) olmadan */
 const projCopy = (p) => structuredClone({ ...p, ext: Object.fromEntries(Object.entries(p.ext || {}).map(([k, v]) => [k, extContent(v)]).filter(([, v]) => v !== undefined)) });
 
+/** Tablonun bloğu (_tkey) izlenmez: modelden kurulur ve kullanılmayınca atılır (src/table/geom.js), kullanıcının değişikliği değildir */
 function read(model) {
-  const s = { stack: model.undoStack, tops: new Map(), blocks: new Map(model.blocks), vars: {}, data: {} };
+  const s = { stack: model.undoStack, tops: new Map(), blocks: new Map([...model.blocks].filter(([, b]) => !b?._tkey)), vars: {}, data: {} };
   for (const T of TABLES) s[T] = new Map([...model[T]].map(([k, r]) => [k, { ref: r, v: structuredClone(plain(r)) }]));
   const ctx = ctxOf(model);
-  for (const e of Object.values(SYSVARS.entries)) if (e.scope === 'drawing' && !e.readOnly && !UNTRACKED_VARS.has(e.name)) s.vars[e.name] = varOf(e.name, ctx);
+  for (const e of Object.values(SYSVARS.entries)) if (tracked(e)) s.vars[e.name] = varOf(e.name, ctx);
+  s.vars[UCS] = varOf(UCS, ctx);
   for (const k of hooksOf()) s.data[k.key] = saved(k, model);
   const p = getHost()?.modelDoc === model ? getHost().project?.() : null;
   if (p) Object.assign(s, { proj: p, sig: projectSig(p), copy: projCopy(p) });
@@ -64,7 +68,9 @@ function putProject(p, diff, side) {
   let left = 0;
   p.ext ||= {};
   for (const d of diff) {
-    const key = d.path.at(-1), o = d.path.slice(0, -1).reduce((x, k) => x?.[k], p), v = d[side], raw = o?.[key], now = d.path.length === 2 && d.path[0] === 'ext' ? extContent(raw) : raw;
+    const key = d.path.at(-1), o = d.path.slice(0, -1).reduce((x, k) => x?.[k], p), v = d[side], raw = o?.[key], ext = d.path.length === 2 && d.path[0] === 'ext';
+    // açık sekmenin az önce yeniden oluşturduğu ayar yok sayılır; adımın yazdığı içerikse (iş biter bitmez Ctrl+Z) geri alınır
+    const now = !ext ? raw : isExtFresh(raw) && !same(raw, d[other]) ? undefined : extContent(raw);
     if (o && same(now, v)) continue;
     if (!o || !same(now, d[other])) { left++; continue; }
     if (Array.isArray(now) && Array.isArray(v)) { // dizi ve değişmeyen satırlar aynı nesne kalır
@@ -84,7 +90,9 @@ function changesOf(a, b) {
   for (const k of Object.keys(b.vars)) if (k in a.vars && !same(a.vars[k], b.vars[k])) out.push({ kind: 'vars', key: k, a: a.vars[k], b: b.vars[k] });
   for (const k of Object.keys(b.data)) if (a.data[k] !== b.data[k] && a.data[k] !== null && b.data[k] !== null) out.push({ kind: 'data', key: k, a: a.data[k], b: b.data[k] });
   // başka proje nesnesi: sekme değişti ya da dosya açıldı. İmza aynıysa yalnız pencerelerin açılış değerleri eklenmiştir
-  const diff = b.proj && a.proj === b.proj && a.sig !== b.sig ? projectDiff(a.copy, b.copy) : [];
+  // hesabın oluşturduğu kayıt 1 sn sonra başlangıç sayılınca kopyadan düşer (ext-api noteDefault): içeriği değişmediyse fark değildir
+  const kept = (d) => d.path.length === 2 && d.path[0] === 'ext' && d.b === undefined && same(b.proj.ext?.[d.path[1]], d.a);
+  const diff = b.proj && a.proj === b.proj && a.sig !== b.sig ? projectDiff(a.copy, b.copy).filter((d) => !kept(d)) : [];
   if (diff.length) out.push({ kind: 'project', key: '', diff });
   return out;
 }
@@ -117,8 +125,9 @@ function apply(model, list, side) {
       const k = EXT.nativeHooks.find((x) => x.key === c.key);
       if (k && saved(k, model) !== v) k.load(model, v === undefined ? undefined : JSON.parse(v));
     } else if (c.kind === 'blocks') { if (v && model.blocks.get(c.key) !== v) { model.blocks.set(c.key, v); redef.add(c.key); } } else if (c.kind in model && v) {
-      const r = model[c.kind].get(c.key); // tanım nesnesi korunur: açık paneller ona bağlıdır
-      if (!same(plain(r), v.v)) { for (const k of Object.keys(r)) if (k !== 'uid') delete r[k]; Object.assign(r, structuredClone(v.v)); }
+      const r = model[c.kind].get(c.key), w = c[side === 'a' ? 'b' : 'a']?.v; // tanım nesnesi korunur: açık paneller ona bağlıdır
+      // yalnız adımın değiştirdiği alanlar: ortak çalışmada eşin aynı katmanda değiştirdiği başka alan kalır
+      for (const k of new Set([...Object.keys(v.v), ...Object.keys(w || plain(r))])) if (!w || !same(v.v[k], w[k])) { if (k in v.v) r[k] = structuredClone(v.v[k]); else if (typeof r[k] === 'boolean') r[k] = false; else delete r[k]; }
     }
   }
   if (redef.size) rebuildRefs(model, redef);
@@ -185,10 +194,11 @@ export function settleSide(doc) {
       if (steps?.some((s) => s.hooks?.ownProject)) list = list.filter((c) => c.kind !== 'project'); // projeyi kendisi geri alır
       if (steps) attach(model, list, steps);
       else {
-        const dirty = model.dirty, op = { hooks: null }, only = list.every((c) => c.kind === 'project'), idle = only && idleOf(list);
+        const dirty = model.dirty, op = { hooks: null }, only = list.every((c) => c.kind === 'project'), idle = only && idleOf(list), quiet = only || list.every((c) => c.key === UCS);
+        if (idle && doc.redoStack.length && idle()) { now.tops = was.tops; look(model, now, doc); return; } // açık hesap sekmesi geri almadan sonra ayarını yeniden oluşturur: Yinele silinmez
         attach(model, list, [op]);
-        doc.commit(labelOf(list), [], { ...op.hooks, ...(only ? { pano: !dirty } : {}), ...(idle ? { idle } : {}) }); // pano: başlangıç ekranı boş kalır (src/panelkeys.js panelStep)
-        if (only) model.dirty = dirty; // projenin kaydı ayrı izlenir (src/tabs/manager.js projectChanged)
+        doc.commit(labelOf(list), [], { ...op.hooks, ...(only ? { pano: !dirty } : {}), ...(idle ? { idle } : {}), ...(quiet ? { quiet } : {}) }); // pano: başlangıç ekranı boş kalır (src/panelkeys.js panelStep)
+        if (quiet) model.dirty = dirty; // projenin kaydı (src/tabs/manager.js projectChanged) ve UCS (editor.js pickUcs) ayrı izlenir
         else model.dirty = true;
       }
     }
@@ -204,6 +214,12 @@ function acceptSide(doc) {
   const now = read(model);
   now.tops = was.tops;
   look(model, now, doc);
+}
+/** Kullanıcının yapmadığı değişiklik (açılışta yüklenen dış referans, bulunan yol): bekleyen iş önce adımına bağlanır, fn'in yazdığı adım açmaz */
+function quietly(model, fn) {
+  const d = getHost()?.doc, doc = d?._model === model ? d : model; // paftadayken adım etkin paftanın yığınındadır
+  if (base.has(model)) settleSide(doc);
+  try { return fn(); } finally { acceptSide(doc); }
 }
 let timer = null, typing = null, waiting = null;
 /**
@@ -221,7 +237,7 @@ export function watchTyping(root = globalThis.document) {
 }
 /** Süren komut bu belgede adım açtı mı (src/cmdundo.js) */
 const inCommand = (doc) => { const u = getHost()?.editor?._cmdUndo; return !!u && u.stack === doc.undoStack && doc.undoStack.at(-1) !== u.top; };
-EXT.sideState = { inCommand, settle: settleSide, accept: acceptSide, project: projectSettle };
+EXT.sideState = { inCommand, settle: settleSide, accept: acceptSide, quietly, project: projectSettle };
 /** Çizim açıldı ya da sekme değişti: durum yeniden okunur, oturum değişkenlerinin sekmeler arasındaki farkı adım olmaz */
 registerInit((H) => {
   watchTyping();
