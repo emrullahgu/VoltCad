@@ -110,6 +110,7 @@ async function drawingsFor(H) {
   if (!ls.length) return { drawings: [], pages: [] };
   const data = ensureData(md);
   const pages = ls.map((L) => layoutPage(md, L));
+  pages.forEach((p, i) => { if (p.note === 'sheet-clipped') H.toast?.(`${ls[i].name}: ${t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`, true); });
   const drawings = ls.map((L) => { const m = data.sheets?.[L.name] || {}; return { sheet: L.name, title: m.desc ? `${L.name} — ${m.desc}` : L.name, pageNo: m.pageNo || '' }; });
   return { drawings, pages: await plotBookPages(pages) };
 }

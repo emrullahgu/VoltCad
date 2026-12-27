@@ -31,3 +31,14 @@ test('kâğıdın dışına taşan nesne paftayı kaydırmaz ve kâğıdı büy�
   assert.deepEqual(r.plot, [420, 297, 1, 1, 500, 290]); assert.ok(r.warnings.includes('clipped'));
   assert.deepEqual((await both([420, 297], [-20, 1, 400, 296])).plot, [420, 297, -20, 1, 400, 296]);
 });
+test('PUBLISH kâğıdın dışında kalan nesneyi söyler; paftadan taşıp kâğıda sığan nesne için PLOT uyarmaz', async () => {
+  const { pageSpec, sheetsForDoc, publishJob } = await import('../src/plot/publish.js'), { plotNotes } = await import('../src/ext/plot.js');
+  const doc = (x1) => { const d = new CadDocument(); d.layouts.push({ name: 'P', tab: 1, min: { x: 0, y: 0 }, max: { x: 420, y: 297 }, viewports: [], entities: [{ type: 'LINE', layer: '0', startPoint: { x: 1, y: 1, z: 0 }, endPoint: { x: x1, y: 290, z: 0 } }] }); return d; };
+  const job = (d) => publishJob(sheetsForDoc(d).filter((s) => s.layout).map((sheet) => ({ sheet: { ...sheet, include: true }, doc: d })), {});
+  assert.equal(typeof pageSpec, 'function');
+  const tas = job(doc(500)); assert.equal(tas.pages.length, 1); assert.equal(tas.notes[0]?.note, 'sheet-clipped'); assert.match(plotNotes(tas.notes[0], tas.notes[0])[0], /kırpılır/);
+  assert.deepEqual(job(doc(400)).notes, []);
+  const d = doc(500), L = d.layouts[0], pd = d.paperDoc(L), lay = { name: 'P', limits: layoutLimitsOf(L, pd), paperDoc: pd, viewports: [] };
+  const A1 = { ...currentPageSetup(d, 'P'), paper: 'A1', landscape: true };
+  assert.deepEqual(pdfOptions(d, A1, { layout: lay, modelDoc: d }).layout.warnings, []); // güncellenmemiş A3 sınırı, A1 kâğıt
+});

@@ -46,7 +46,7 @@ function autoPaper(w, h) {
 
 /**
  * Pafta sayfası. o: {named: adlandırılmış ayar (paftanınkinin yerine), over: {paper, orient, scale}, usePageSetup (varsayılan true), base: kayıtlı ayar yoksa renk / kalınlık seçenekleri}
- * viewRect: pafta ekrandaysa görünür alan ("Ekran"). Dönüş {doc, opts, setup: kullanılan kayıtlı ayar | null, styleMissing, note: kullanılamayan alan (plotWindow)}
+ * viewRect: pafta ekrandaysa görünür alan ("Ekran"). Dönüş {doc, opts, setup: kullanılan kayıtlı ayar | null, styleMissing, note: kullanılamayan alan (plotWindow) ya da 'sheet-clipped': kâğıdın dışına taşan nesne kesilir}
  */
 export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, named = '', viewRect = null } = {}) {
   const pd = doc.paperDoc(L), limits = layoutLimitsOf(L, pd), viewports = L.viewports || [];
@@ -64,5 +64,5 @@ export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, 
   const [a, b] = pp.paperSize || (({ w: x, h: y }) => [x, y])(paperById(pp.paper));
   const [PW, PH] = pp.landscape ? [b, a] : [a, b];
   const scaleN = typeof over.scale === 'number' ? over.scale : over.scale === 'fit' ? null : w <= PW + 0.5 && h <= PH + 0.5 ? 1 : null;
-  return { doc: pd, opts: { mono: false, lineMm: 0.25, useLw: true, ...base, ...pp, unitMm, window: sheet, scaleN, margin: 0, noFrame: true, paperLast: true, layout: { viewports, modelDoc: doc }, title: null }, setup: null, styleMissing: false };
+  return { doc: pd, opts: { mono: false, lineMm: 0.25, useLw: true, ...base, ...pp, unitMm, window: sheet, scaleN, margin: 0, noFrame: true, paperLast: true, layout: { viewports, modelDoc: doc }, title: null }, setup: null, styleMissing: false, ...(limits.some((v, i) => (i < 2 ? sheet[i] - v : v - sheet[i]) * unitMm > 0.01) ? { note: 'sheet-clipped' } : {}) };
 }

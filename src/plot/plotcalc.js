@@ -122,7 +122,8 @@ export function pdfOptions(doc, setup, ctx = {}) {
   const all = win, sheet = isLay && area === 'layout' && setup.scale !== 'fit' ? layoutSheet((ctx.modelDoc || doc)?.layouts?.find((x) => x.name === ctx.layout.name), win, unitMm) : null;
   if (sheet) win = sheet;
   const lay = plotLayout(setup, win, unitMm, inLay);
-  if (sheet && !lay.clipped && (all[0] < sheet[0] - 0.01 || all[1] < sheet[1] - 0.01 || all[2] > sheet[2] + 0.01 || all[3] > sheet[3] + 0.01)) { lay.clipped = true; lay.warnings.push('clipped'); }
+  const at = (i, j) => lay.rect[j] + (all[i] - sheet[j]) * lay.k; // nesne sınırının kâğıttaki yeri: paftadan taşsa da kâğıda sığan kesilmez
+  if (sheet && !lay.clipped && lay.rect && (at(0, 0) < -0.01 || at(1, 1) < -0.01 || at(2, 0) > lay.W + 0.01 || at(3, 1) > lay.H + 0.01)) { lay.clipped = true; lay.warnings.push('clipped'); }
   if (isLay && setup.frame && !lay.clipped && frameCuts(lay, win, drawDoc, ctx.layout.viewports)) { lay.clipped = true; lay.warnings.push('clipped'); }
   const placed = isLay && setup.scale !== 'fit' && lay.rect; // pafta: köşe plotLayout'tan (kâğıt 0,0 kuralı)
   const paper = paperById(setup.paper, setup.custom) || paperById('A3');

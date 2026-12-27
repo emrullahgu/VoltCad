@@ -139,7 +139,8 @@ let lastSetup = null; // "<Önceki çizim>"
 export function plotNotes(P, s) {
   const out = [];
   const note = { 'limits-missing': () => t('⚠ Çizimde sınır (LIMITS) yok — tümü yazdırılır.'), 'window-missing': () => t('⚠ Pencere seçilmedi — tümü yazdırılır.'), 'display-missing': () => t('⚠ Bu pafta ekranda değil — tümü yazdırılır.'),
-    'view-missing': () => t('⚠ Adlandırılmış görünüm alanı desteklenmiyor ("{n}") — onun yerine ekran ya da tümü yazdırılır.', { n: s.view }) }[P.note];
+    'view-missing': () => t('⚠ Adlandırılmış görünüm alanı desteklenmiyor ("{n}") — onun yerine ekran ya da tümü yazdırılır.', { n: s.view }),
+    'sheet-clipped': () => t('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.') }[P.note];
   if (note) out.push(note());
   if (P.styleMissing) out.push(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n: s.styleTable }));
   return out;

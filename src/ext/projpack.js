@@ -53,6 +53,7 @@ registerPackPart({
     let bytes;
     if (ls.length) {
       const pages = ls.map((L) => layoutPage(md, L));
+      pages.forEach((p, i) => { if (p.note === 'sheet-clipped') ctx.warn(`${ls[i].name}: ${tOut('⚠ Çizim yazdırılabilir alana sığmıyor; kenarlar kırpılır.')}`); });
       await bindDrawingFont(pages);
       bytes = await plotPdfMulti(pages, ctx.meta.project || ctx.base);
     } else {
