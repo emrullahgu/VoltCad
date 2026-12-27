@@ -8,7 +8,7 @@
   "Topraklama ağı: çizimdeki not eski sonucu gösteriyor (şimdi Rg = {Rg} Ω, Em = {Em} V)": "شبكة التأريض: الملاحظة في الرسم تعرض نتيجة قديمة (الآن Rg = {Rg} Ω، Em = {Em} V)",
   "Topraklama ağı: izin verilen dokunma gerilimi (UTp) belirlenemedi, yönetmelik denetimi yapılmadı": "شبكة التأريض: تعذّر تحديد جهد اللمس المسموح (UTp)، ولم يُجرَ التحقق وفق اللائحة",
   "Ik maks yenile ({Ik} kA)": "تحديث Ik الأقصى ({Ik} kA)",
-  "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "تعذّر التحقق من حدّ الطاقة غير الفعالة: قراءات العداد ناقصة في {n} فترة.",
+  "Reaktif sınır kontrol edilemedi: {n} dönemde sayaç okuması eksik.": "تعذّر التحقق من حد القدرة الردّية: قراءات العداد ناقصة في {n} فترة.",
   "Trafo ısıl yaşlanma denetlenmedi: trafonun yükü bilinmiyor (kurgusal örnek profil)": "لم يُتحقق من التقادم الحراري للمحوّل: حمل المحوّل غير معروف (منحنى مثال افتراضي)",
   "yük akımı": "تيار الحمل",
   "{v1}: yük akımı girilmedi, akım taşıma kapasitesi denetlenmedi": "{v1}: لم يُدخل تيار الحمل، ولم يُتحقق من سعة حمل التيار",

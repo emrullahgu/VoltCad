@@ -47,7 +47,7 @@
   "{name}: üst pano \"{parent}\" bu projede yok": "{name}：上级配电箱“{parent}”在本项目中不存在",
   "Bu projenin kataloğunda olmayan kayıtlar: {list}": "本项目目录中没有的记录：{list}",
   "Ağ modeli: {name} kaydının barası \"{bus}\" bu projede yok": "电网模型：记录 {name} 的母线“{bus}”在本项目中不存在",
-  "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "图纸中关联到配电箱表里已不存在的配电箱 / 回路的对象：{list}",
+  "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "图纸中关联到配电箱系统表里已不存在的配电箱 / 回路的对象：{list}",
   "Pano al: {list}": "取用配电箱：{list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "“{name}”是已批准的版本：不能删除或重命名。请先在历史记录选项板中按“取消批准”。",
   "Sürümü onayla": "批准版本",

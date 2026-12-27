@@ -27,6 +27,7 @@ function taban() {
   P.ext = {
     thermal: { amb: 35, panels: Object.fromEntries(N.map((n, i) => [n, { W: 100 * i, dev: { 'c:1': i } }])) }, faultsim: { grid: 'x', open: each((n, c) => ({ [`B:${n}/${c}`]: true })) },
     harmflow: { loads: each((n, c) => ({ [`C:${n}/${c}`]: { spec: `${n}-${c}` } })), pcc: 'TP1' }, tcc: { devices: N.map((n) => ({ id: `d-${n}`, name: n, panelRef: `C:${n}/1` })) },
+    mvprot: { devices: [], pairs: Object.fromEntries(N.map((n) => [`k-${n}`, { Imax: 900, src: `pano:${n}` }])) },
     progress: { periods: [{ id: 'h', measures: [{ note: 'TP1/1', panel: 'TP1', qty: 5 }] }] },
   };
   const net = normalizeNet({ sources: [{ id: 'G1', kind: 'gen', name: 'Jen', bus: 'TP1' }], couplings: [{ id: 'K1', name: 'K', a: 'TP1', b: 'TP2', normal: 'open' }], buses: [{ name: 'TP1', sys: 'TT' }],

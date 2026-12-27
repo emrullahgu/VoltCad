@@ -39,7 +39,7 @@ test('KORUMA akım kaynağı "pano:ad": devre numarası, devre silme, pano adı 
   const ilk = ['pano:D1/2', 'pano:D1'], track = circuitTracker(K.project, D1, () => K.doc);
   D1.circuits[1].no = '7'; track(); assert.deepEqual(src(), ilk, 'D1/2 burada panodur, D1 panosunun 2. devresi değil');
   D1.circuits[1].no = '2'; track(); removeCircuit({ ...o, pn: D1, c: D1.circuits[1], track }); assert.deepEqual(src(), ilk); K.doc.undo(); assert.deepEqual(src(), ilk); assert.equal(D1.circuits.length, 2);
-  K.doc.commit('önceki adım', [], { undo() {}, redo() {} }); // geçmiş boşken ad değişimi adım yazmaz (renamePanel)
+  K.doc.commit('önceki adım', [], { undo() {}, redo() {} });
   renamePanel({ ...o, pn: D1, to: 'ANA' }); assert.deepEqual(src(), ['pano:D1/2', 'pano:ANA']); K.doc.undo(); assert.deepEqual(src(), ilk);
   removePanel({ ...o, pn: alt }); K.doc.undo(); assert.deepEqual(src(), ilk); assert.deepEqual(K.P.list.map((p) => p.name), ['D1', 'D1/2']);
 });
