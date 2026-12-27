@@ -105,6 +105,8 @@ function index() {
   if (S.index && (S.indexDoc?.deref() ?? null) === doc && now - S.indexAt < 2000) return S.index;
   let commands = [];
   try { const w = hintWords(resolveCommand); commands = currentEntries().map((e) => (w.has(e.name) ? { ...e, words: w.get(e.name) } : e)); } catch { commands = []; }
+  // app.lispCommand'ın (src/main.js) karşıladığı, tabloda olmayan adlar: başka komuta düzeltilmez
+  for (const [n, label] of [['RESUME', t('Askıdaki betiği sürdür')], ['RSCRIPT', t('Betiği yeniden başlat')], ['SCR', t('Betik çalıştır (.scr)…')], ['VLIDE', '']]) commands.push({ name: n, aliases: [n], label });
   const sysvars = SYSVARS.list().map((e) => ({ name: e.name, desc: e.desc, readOnly: !!e.readOnly }));
   const blocks = doc?.blocks ? [...doc.blocks.keys()].filter((n) => n && !n.startsWith('*') && !/^VC_/.test(n)) : [];
   const layers = doc?.layers ? [...doc.layers.keys()] : [];
@@ -305,6 +307,7 @@ export const api = {
     const kinds = contextKinds(ed?.tool);
     let chosen = null;
     if (items.length && (navigated || (idle && !isKnownInput(index(), s)) || (kinds && items[0].tier <= TIER.prefix))) chosen = items[navigated ? sel : 0];
+    if (chosen && !navigated && (chosen.tier === TIER.mid || chosen.tier === TIER.correct) && wordHint(s).length) chosen = null; // MLINE, DIMLINEAR değildir: ileti o işin komutunu söyler
     if (chosen) {
       if (chosen.tier === TIER.correct) {
         const typo = query || s;

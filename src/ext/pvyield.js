@@ -23,7 +23,7 @@ import { elecResult } from './pvelec.js';
 import { pvlStore, computeLayout, layoutGap } from './pvlayout.js';
 import { hashStr } from '../light/scenes.js';
 import { t, tOut, N_, parseNum } from '../i18n.js';
-import { pctOut, todayIso } from '../i18nout.js';
+import { pctOut, todayIso, nameOut } from '../i18nout.js';
 import { alanDenetimi } from '../karar.js';
 
 const KEY = 'pvyield';
@@ -449,7 +449,7 @@ export function reportSection(D, ctx = {}) {
   const gap = S.designId && !ctx.summary ? layoutGap(S.designId) : null;
   if (gap) D.para(gapText(gap), 9, { color: '0.6 0.2 0.1' });
   D.kv([
-    [tOut('Sistem / iklim'), `${S.system || '—'} · ${S.weather || '—'}`],
+    [tOut('Sistem / iklim'), `${S.system || '—'} · ${nameOut(S.weather) || '—'}`],
     [tOut('Şebekeye verilen'), tOut('{mwh} MWh/yıl ({yf} kWh/kWp)', { mwh: f(S.E_grid / 1000, 2), yf: f(S.Yf, 0) })],
     ['PR / POA', `${pctOut(f(S.PR * 100, 1))} · ${f(S.H_poa, 0)} kWh/m²`],
     ...(S.selfConsumption != null ? [[tOut('Öz tüketim / öz yeterlilik'), `${pctOut(f(S.selfConsumption * 100, 1))} / ${pctOut(f(S.selfSufficiency * 100, 1))}`]] : []),

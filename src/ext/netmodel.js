@@ -146,19 +146,19 @@ export async function netDialog(view = 'modes') {
       const ds = M.nodes.get(M.defaultSource);
       const dsw = switchList(M).filter((s) => M.branches.get(s.branch)?.source === ds.id);
       const eq = (n) => { const e = sourceEquivalent(n); return !e ? '—' : e.R != null ? `Z ≈ ${nf(Math.hypot(e.R, e.X) * 1000, 2)} mΩ` : `Ilim ≈ ${nf(e.Ilim, 0)} A`; };
-      const WIDE = { style: 'min-width:92px' }; // parametre sütunu geniş: seçim kutuları okunmayacak kadar daralmasın
+      const WIDE = { style: 'min-width:92px' }, STATE = { style: 'min-width:130px' }; // parametre sütunu geniş: seçim kutuları okunmayacak kadar daralmasın
       const srcRows = draft.sources.map((s, i) => {
         const n = M.nodes.get(`SRC:${s.id}`);
         const keys = Object.keys(SOURCE_DEFAULTS[s.kind]);
         return h('tr', {},
           td(h('b', {}, s.id), h('br'), txtIn(s.name, (v) => edit((D) => { D.sources[i].name = v; }), '80px')),
-          td(sel(s.kind, Object.entries(SOURCE_KINDS), (v) => edit((D) => { D.sources[i].kind = v; D.sources[i].params = { ...SOURCE_DEFAULTS[v] }; D.sources[i].role = SOURCE_ROLE[v]; }))),
+          td(sel(s.kind, Object.entries(SOURCE_KINDS), (v) => edit((D) => { D.sources[i].kind = v; D.sources[i].params = { ...SOURCE_DEFAULTS[v] }; D.sources[i].role = SOURCE_ROLE[v]; }), STATE)),
           td(sel(s.role, [['normal', t('asıl')], ['backup', t('yedek')]], (v) => edit((D) => { D.sources[i].role = v; }), WIDE)),
           td(sel(s.bus, busOpts, (v) => edit((D) => { D.sources[i].bus = v; }), WIDE)),
-          td(sel(s.earthing, earthOpts(`(${draft.system || 'TN-S'})`), (v) => edit((D) => { D.sources[i].earthing = v; }))),
+          td(sel(s.earthing, earthOpts(`(${draft.system || 'TN-S'})`), (v) => edit((D) => { D.sources[i].earthing = v; }), WIDE)),
           td(sel(s.nEarth, nEarthOpts, (v) => edit((D) => { D.sources[i].nEarth = v; }))),
           td(...keys.map((k) => h('label', { style: 'display:inline-block;margin:0 6px 2px 0;font-size:11px' }, PARAM_LABELS[k], ' ', numIn(s.params[k], (v) => edit((D) => { D.sources[i].params[k] = v; }), '62px')))),
-          td(sel(s.sw.poles, polesOpts, (v) => edit((D) => { D.sources[i].sw.poles = v ? +v : null; })), ' ', sel(s.sw.normal, [['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.sources[i].sw.normal = v; })), h('br'), h('span', { class: 'muted', style: 'font-size:11px' }, n ? `${[...M.switches.values()].find((w) => w.branch === `I:${s.id}`)?.id || ''} · ${eq(n)}` : t('bağlanmadı'))),
+          td(sel(s.sw.poles, polesOpts, (v) => edit((D) => { D.sources[i].sw.poles = v ? +v : null; })), ' ', sel(s.sw.normal, [['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.sources[i].sw.normal = v; }), STATE), h('br'), h('span', { class: 'muted', style: 'font-size:11px' }, n ? `${[...M.switches.values()].find((w) => w.branch === `I:${s.id}`)?.id || ''} · ${eq(n)}` : t('bağlanmadı'))),
           td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.sources.splice(i, 1); }) }, t('Sil'))));
       });
       const cpRows = draft.couplings.map((c, i) => h('tr', {},
@@ -167,13 +167,13 @@ export async function netDialog(view = 'modes') {
         td(sel(c.b, busOpts, (v) => edit((D) => { D.couplings[i].b = v; }))),
         td(sel(c.dir, [['none', t('iki yönlü')], ['a2b', t('yönlü (A → B)')]], (v) => edit((D) => { D.couplings[i].dir = v; }))),
         td(sel(c.poles, polesOpts, (v) => edit((D) => { D.couplings[i].poles = v ? +v : null; }))),
-        td(sel(c.normal, [['open', t('normalde açık')], ['closed', t('normalde kapalı')]], (v) => edit((D) => { D.couplings[i].normal = v; }))),
+        td(sel(c.normal, [['open', t('normalde açık')], ['closed', t('normalde kapalı')]], (v) => edit((D) => { D.couplings[i].normal = v; }), STATE)),
         td(h('label', {}, h('input', { type: 'checkbox', checked: c.locked, onchange: (e) => edit((D) => { D.couplings[i].locked = e.target.checked; }) }), ' ' + t('kilitli'))),
         td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.couplings.splice(i, 1); }) }, t('Sil')))));
       const swRows = switchList(M).filter((s) => s.role !== 'coupling' && !(s.role === 'incomer' && M.branches.get(s.branch)?.source !== M.defaultSource)).map((s) => h('tr', {},
         td(s.label), td(SWITCH_ROLE[s.role] || s.role),
         td(sel(draft.switches[s.id]?.poles ?? '', polesOpts, (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), poles: v ? +v : null }; }))),
-        td(sel(draft.switches[s.id]?.normal ?? '', [['', `(${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')})`], ['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), normal: v || null }; })))));
+        td(sel(draft.switches[s.id]?.normal ?? '', [['', `(${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')})`], ['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), normal: v || null }; }), STATE))));
       const busRows = buses.map((b) => {
         const o = draft.buses.find((x) => x.name === b);
         return h('tr', {}, td(b), td(sel(o?.sys || '', earthOpts(t('(kaynaktan)')), (v) => edit((D) => { const x = D.buses.find((y) => y.name === b); if (x) x.sys = v; else D.buses.push({ name: b, sys: v }); }))));
@@ -213,7 +213,7 @@ export async function netDialog(view = 'modes') {
       });
       const head = h('tr', {}, th(t('Şalter')), th(t('Kutup')), ...modes.map((m, mi) => th(
         h('input', { type: 'radio', name: 'actmode', checked: draft.activeMode === m.id, title: t('Etkin mod'), onchange: () => edit((D) => { D.activeMode = m.id; }) }), ' ',
-        txtIn(m.name, (v) => edit((D) => { D.modes[mi].name = v; }), '120px'), h('br'),
+        txtIn(m.name, (v) => edit((D) => { D.modes[mi].name = v; }), '210px'), h('br'),
         sel(m.kind, Object.entries(MODE_KINDS), (v) => edit((D) => { D.modes[mi].kind = v; })),
         h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.allowParallel, onchange: (e) => edit((D) => { D.modes[mi].allowParallel = e.target.checked; }) }), t(' paralele izin')),
         h('label', { style: 'font-size:11px;display:block' }, h('input', { type: 'checkbox', checked: m.active, onchange: (e) => edit((D) => { D.modes[mi].active = e.target.checked; }) }), t(' hesaba kat')),

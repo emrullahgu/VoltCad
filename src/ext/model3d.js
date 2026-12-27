@@ -195,9 +195,9 @@ function installNewEntityDefaults(H) {
     return p;
   };
   const add = CadDocument.prototype.addEntities;
-  CadDocument.prototype.addEntities = function (label, ents) {
+  CadDocument.prototype.addEntities = function (label, ents, ...rest) {
     if (Array.isArray(ents) && ents.some((e) => e && e[NEW3D])) ents = ents.map((e) => (e && e[NEW3D] ? applyCurrent3D(structuredClone(e), cur) : e));
-    return add.call(this, label, ents);
+    return add.call(this, label, ents, ...rest);
   };
 }
 

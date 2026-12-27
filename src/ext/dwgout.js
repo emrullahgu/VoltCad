@@ -61,9 +61,10 @@ export const runDwgOut = () => registry.saveBlocked?.() ? Promise.resolve() : ho
 async function dwgOut() {
   const H = getHost(); if (!H) return;
   const { h } = H;
-  if (!H.doc?.items?.size) { H.toast(t('Kaydedilecek çizim yok'), true); return; }
+  const doc = H.modelDoc || H.doc; // pafta sekmesinde H.doc yalnız paftanın çizimidir
+  if (![doc?.order, ...(doc?.layouts || []).map((L) => L._doc?.order ?? L.entities)].some((x) => x?.length)) { H.toast(t('Kaydedilecek çizim yok'), true); return; }
   const openDlg = abortable(H.openDlg); // yerini başka pencereye bırakan soru sekmeleri kilitlemesin
-  const lostData = projectLoss(H.modelDoc || H.doc);
+  const lostData = projectLoss(doc);
   const go = await openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('DWG olarak kaydet (deneysel, R2000)')), noticeBox(h),
       h('p', { class: 'muted' }, t('Çizim önce DXF 2004 olarak üretilir, ardından R2000 DWG\'ye çevrilip doğrulanır. Sonuç raporunu gördükten sonra kaydetmeye karar verebilirsiniz.')),
@@ -78,7 +79,7 @@ async function dwgOut() {
   let res;
   try {
     H.toast(t('DWG (R2000) yazılıyor ve denetleniyor…'));
-    const lost = {}, dxf = writeDxf2004(H.doc, { ...DWG_DXF_OPTS, lost });
+    const lost = {}, dxf = writeDxf2004(doc, { ...DWG_DXF_OPTS, lost });
     res = (await call({ dxf, lost, backend: backendOf() })).res;
   } catch (err) { console.error(err); H.toast(t('DWG yazılamadı: {msg}', { msg: err.message }), true); return; }
   const st = extData(KEY, {});

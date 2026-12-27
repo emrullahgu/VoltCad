@@ -357,12 +357,12 @@ function drawPatternPreview(cv, S) {
     return;
   }
   const px = 4; // piksel / mm (desen ölçek 1'de)
-  const a = -(+S.angle || 0) * Math.PI / 180;
+  const a = (+S.angle || 0) * Math.PI / 180;
   const lines = S.kind === 'user' ? userDefLines({ spacing: (+S.scale || 1) * px, angle: a, double: S.double })
     : patternToDefLines(S.patternObj || lookup(S.patternName) || BUILTIN_PATTERNS.get('ANSI31'), { scale: px, angle: a });
   const segs = patternSegments(ring, lines.map((L) => ({ ...L, dashes: L.dashLengths })), { minStep: 1.5, maxLines: 400, maxSegs: 20000 });
   ctx.strokeStyle = '#1a202c'; ctx.lineWidth = 1; ctx.beginPath();
-  for (const [x0, y0, x1, y1] of segs) { ctx.moveTo(x0, y0); if (x0 === x1 && y0 === y1) ctx.lineTo(x0 + 1, y0); else ctx.lineTo(x1, y1); }
+  for (const [x0, y0, x1, y1] of segs) { ctx.moveTo(x0, H - y0); if (x0 === x1 && y0 === y1) ctx.lineTo(x0 + 1, H - y0); else ctx.lineTo(x1, H - y1); } // desen y yukarı, tuval y aşağı
   ctx.stroke();
 }
 

@@ -1,0 +1,5 @@
+{
+  "R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur": "R20 が未入力です：導体抵抗は ρ/S で計算しました。IEC 60228 の値はこれより大きく、実際の許容電流は小さくなります",
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4（グリッド）— 条項番号は調査資料によるもので、規格本文での確認が必要です。2011年版では §4.4",
+  "VoltCAD örnek kural tablosu (doğrulanmamış)": "VoltCAD サンプルルール表（未検証）"
+}

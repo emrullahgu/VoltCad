@@ -4,7 +4,7 @@ import { PdfDoc } from '../pdfdoc.js';
 import { toCsv } from '../xlsx.js';
 import { waterfallGroups, yieldIncomplete } from './yield.js';
 import { tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
-import { pctOut, dateOut } from '../i18nout.js';
+import { pctOut, dateOut, nameOut } from '../i18nout.js';
 
 const AY = [N_('Oca'), N_('Şub'), N_('Mar'), N_('Nis'), N_('May'), N_('Haz'), N_('Tem'), N_('Ağu'), N_('Eyl'), N_('Eki'), N_('Kas'), N_('Ara')];
 const ayOut = (m) => tOut(AY[m - 1]);
@@ -32,7 +32,7 @@ export function yieldReportModel(res, self = null, o = {}) {
   const title = tOut('{project} — yıllık enerji verimi', { project: o.project || o.systemName || 'GES' });
   const meta = [
     [tOut('Proje'), o.project || '—'], [tOut('Sistem'), o.systemName || (Z.simple ? tOut('Basit tanım (kWp / kW)') : '—')],
-    [tOut('İklim verisi'), o.weatherName || res.meta.site.name || '—'],
+    [tOut('İklim verisi'), nameOut(o.weatherName || res.meta.site.name) || '—'],
     [tOut('Konum'), `${f(res.meta.site.lat, 4)}°, ${f(res.meta.site.lon, 4)}° · UTC${res.tz >= 0 ? '+' : ''}${f(res.tz, 1)}`],
     [tOut('Düzlem'), tOut('eğim {tilt}°, azimut {surfAz}° (güney 180°), albedo {albedo}', { tilt: f(P.tilt, 1), surfAz: f(P.surfAz, 1), albedo: f(P.albedo, 2) })],
     [tOut('DC kurulu güç'), tOut('{v} kWp ({nMod} modül)', { v: f(Z.Pstc_W / 1000, 2), nMod: Z.nMod })], [tOut('AC güç'), tOut('{v} kW ({nInv} evirici)', { v: f(Z.Pac_W / 1000, 2), nInv: Z.nInv })],

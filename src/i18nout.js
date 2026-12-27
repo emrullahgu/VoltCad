@@ -7,6 +7,7 @@
 // kullanıcının yazdığı alanlara (tanım, ad, not) uygulanmaz.
 import { getLang, getOutLang, tOut, tnOut, tcOut, catalogOf, catalogRevision, numLocale, SOURCE_LANG } from './i18n.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { isDataText } from './i18n-data.js';
 
 const CTX = '\u0004';
 const RX = /[.*+?^${}()|[\]\\]/g;
@@ -159,6 +160,10 @@ export const dateUi = (iso) => dateOut(iso, getLang());
  * arayüz dili ne olursa olsun Türkçe saklanır ("Şalt", "Otomatik sigorta (MCB) C16 A 1P"); belgeye bu işlevle yazılır.
  */
 export const srcOut = (text) => toOut(text, 0, SOURCE_LANG);
+/** Saklanan program iletisi → çıktı dili: arayüz dilinde ya da (kaydedildiğinde arayüz Türkçeyken) kaynak dilde yazılmış olabilir */
+export const savedOut = (text) => { const s = toOut(text); return s === text ? srcOut(text) : s; };
+/** Saklanan ad → çıktı dili: VoltCAD'in kendi verisiyse (katalog açıklaması, kural tablosu) çevrilir, kullanıcının yazdığı ad aynen kalır */
+export const nameOut = (s) => (isDataText(s) ? srcOut(s) : s);
 const dynBase = (d) => d.label.replace(' (dinamik)', '');
 const SYM_ITEMS = new Set([...SYMBOLS.map((s) => s.label), ...DYNAMIC_SYMBOLS.flatMap((d) => [dynBase(d), ...d.states.map(([s]) => `${dynBase(d)} — ${s}`)])]);
 /** Sembol / blok adı (Türkçe saklanan etiket) → çıktı dili. Kullanıcının blok adı ("Pano", "TRAFO") program metni sanılıp çevrilmez. */

@@ -333,7 +333,7 @@ export function panelDialog({ focusPick = false } = {}) {
     const pick = h('select', { style: 'width:150px', title: t('Projedeki panolar'), onchange: (e) => { C.current = C.project.list[+e.target.value]; C.save(); resolve(null); close(); setTimeout(() => panelDialog({ focusPick: true }), 0); } },
       ...C.project.list.map((p, i) => h('option', { value: String(i), selected: p === pn }, pickText(p))));
     const pickShow = () => C.project.list.forEach((p, i) => { if (pick.options[i]) pick.options[i].textContent = pickText(p); }); // ad ya da üst pano değişince
-    const parentSel = h('select', { style: 'width:100px', title: t('Bu panoyu besleyen üst pano (boş: doğrudan kaynak / trafo / sayaç)'), onchange: (e) => { pn.parent = e.target.value; pickShow(); refresh(); } }, h('option', { value: '' }, t('— kaynak —')));
+    const parentSel = h('select', { style: 'width:100px', title: t('Bu panoyu besleyen üst pano (boş: doğrudan kaynak / trafo / sayaç)'), onchange: (e) => { pn.parent = e.target.value; supplySel.disabled = !!pn.parent; pickShow(); refresh(); } }, h('option', { value: '' }, t('— kaynak —')));
     const blocked = C.descendants(pn.name);
     for (const p of C.project.list) if (!blocked.has(p.name)) parentSel.append(h('option', { value: p.name, selected: pn.parent === p.name }, p.name));
     const nameIn = h('input', { value: pn.name, style: 'width:90px', onchange: (e) => {
@@ -347,6 +347,8 @@ export function panelDialog({ focusPick = false } = {}) {
       else if (sema) toast(sema);
     } });
     let zeIn, ik3In;
+    const supplySel = h('select', { style: 'width:150px', disabled: !!pn.parent, onchange: (e) => { pn.supply = e.target.value; refresh(); } }, h('option', { value: '', selected: !pn.supply }, t('— Σ kontrolü yok —')));
+    for (const [k, v] of Object.entries(SUPPLY)) supplySel.append(h('option', { value: k, selected: pn.supply === k }, v.label));
     const projBar = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin-bottom:6px' },
       h('label', {}, t('Proje panoları'), pick),
       h('button', { class: 'btn small', type: 'button', title: t('Bu panodan beslenen yeni tali pano'), onclick: () => {
@@ -368,7 +370,7 @@ export function panelDialog({ focusPick = false } = {}) {
       h('label', { title: t('IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere "uygun" yazılmaz. Otomatik: pano adı ve devre açıklamasından') }, t('Tıbbi mekân'),
         (() => { const sl = h('select', { style: 'width:110px', onchange: (e) => { if (e.target.value) pn.med = e.target.value; else delete pn.med; refresh(); } }); for (const [v, l] of [['', t('oto')], ['no', t('tıbbi değil')], ...MED_GROUPS.map((g) => [g, t('grup {n}', { n: g })])]) sl.append(h('option', { value: v, selected: String(pn.med ?? '') === v }, l)); return sl; })()),
       h('label', { title: t('Tesisin beslenme şekli (kök panoda belirlenir, tali panolar devralır): kaynaktan toplam Σ%e sınırını belirler — sayaçtan: aydınlatma/priz %1,5, motor/diğer %3; kendi trafosunun AG çıkışından: aydınlatma/priz %6,5, motor/diğer %8 (Elektrik İç Tesisleri Yönetmeliği; proje şartnamesiyle doğrulayın)') }, t('Besleme'),
-        (() => { const sl = h('select', { style: 'width:150px', disabled: !!pn.parent, onchange: (e) => { pn.supply = e.target.value; refresh(); } }, h('option', { value: '', selected: !pn.supply }, t('— Σ kontrolü yok —'))); for (const [k, v] of Object.entries(SUPPLY)) sl.append(h('option', { value: k, selected: pn.supply === k }, v.label)); return sl; })()),
+        supplySel),
       h('label', { title: t('Kaynaktan son devreye toplam gerilim düşümü sınırı — girilirse tüm devre türleri için besleme şeklinden gelen sınırların yerine kullanılır. Boş: besleme şekline göre') }, t('Σ%e sınırı (elle)'), num(pn, 'limitTotal', 50, '0.1')));
     // kablo adı ↔ S, S_PE, n, malzeme: alanlar yerinde tazelenir (pencere yeniden açılmaz)
     const feedN = num(pn.feeder, 'n', 40, '1'), feedPe = num(pn.feeder, 'Spe', 50), feedIz = num(pn.feeder, 'Iz', 54);

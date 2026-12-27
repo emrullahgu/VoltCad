@@ -10,7 +10,7 @@ import { EARTHING } from './dcprotect.js';
 
 import { tOut, N_, tcOut } from '../i18n.js';
 import { SLD_STALE } from './sld.js';
-import { pctOut, dateOut } from '../i18nout.js';
+import { pctOut, dateOut, nameOut } from '../i18nout.js';
 export const TR_CHECKLIST = CHECKLIST;
 export const DISCLAIMER = N_('Bu belge VoltCAD ile hazırlanmış bir proje dosyası ŞABLONUDUR: resmî başvuru formu, mevzuat yorumu ya da onaylı hesap değildir. Hesaplar IEC 62548-1:2023, IEC 60364-7-712:2017 ve IEC 61643-32 esaslı ön tasarım denetimidir; madde numaraları, çarpanlar ve kablo verisi lisanslı metinden / üretici verisinden doğrulanmalıdır. Kontrol listesi maddeleri hatırlatmadır ve "kullanıcı doğrulamalı" durumundadır; yürürlükteki mevzuat, EDAŞ bağlantı görüşü ve onay kurumunun kesin proje kapsamı esas alınır. Proje müellifi tüm değerleri doğrulamakla yükümlüdür.');
 export const META_FIELDS = [
@@ -72,14 +72,14 @@ export function trReportModel(input = {}) {
     [tOut('Saha sıcaklıkları'), tOut('en düşük {Tmin} °C, en yüksek ortam {TambMax} °C (hücre {Tmin2} … {Tmax} °C, {basis})', { Tmin: f(d.site.Tmin, 1), TambMax: f(d.site.TambMax, 1), Tmin2: f(L.T.Tmin, 1), Tmax: f(L.T.Tmax, 1), basis: L.T.basis })],
   ]));
   sec('modul', tOut('2. FV modül bilgileri'), table([{ t: tOut('Özellik'), w: 50 }, { t: tOut('Değer'), w: 50 }], [
-    [tOut('Modül'), d.moduleLabel || d.moduleId || '—'],
+    [tOut('Modül'), nameOut(d.moduleLabel) || d.moduleId || '—'],
     ['Pmax (STC)', `${f(m.Pmax_W, 0)} W`], ['Voc / Isc', `${f(m.Voc_V)} V / ${f(m.Isc_A)} A`], ['Vmp / Imp', `${f(m.Vmp_V)} V / ${f(m.Imp_A)} A`],
     ['βVoc / αIsc / γPmp', `${f(m.betaVoc_pct, 3)} / ${f(m.alphaIsc_pct, 3)} / ${f(m.gammaPmp_pct, 3)} %/K`],
     [tOut('En yüksek sistem gerilimi'), m.VsysMax_V ? `${f(m.VsysMax_V, 0)} V` : '—'], ['I_MOD_MAX_OCPR', m.ImaxOCPR_A ? `${f(m.ImaxOCPR_A, 0)} A` : '—'],
     ['NOCT / NMOT', m.NOCT_C || m.NMOT_C ? `${f(m.NOCT_C ?? m.NMOT_C, 1)} °C` : '—'],
   ]));
   sec('evirici', tOut('3. Evirici bilgileri'), table([{ t: tOut('Özellik'), w: 50 }, { t: tOut('Değer'), w: 50 }], [
-    [tOut('Evirici'), d.inverterLabel || d.inverterId || '—'], [tOut('Adet'), String(d.config.nInv)],
+    [tOut('Evirici'), nameOut(d.inverterLabel) || d.inverterId || '—'], [tOut('Adet'), String(d.config.nInv)],
     [tOut('AC anma gücü'), tOut('{v} kW{v2}', { v: v.Pac_nom_W > 0 ? f(v.Pac_nom_W / 1000, 2) : '—', v2: v.Pac_max_W ? tOut(' (en çok {v} kW)', { v: f(v.Pac_max_W / 1000, 2) }) : '' })],
     [tOut('DC en yüksek gerilim'), `${f(v.Vdc_max_V, 0)} V`], ['MPPT', tOut('{nMppt} adet, {Vmppt_min_V} – {Vmppt_max_V} V', { nMppt: v.nMppt, Vmppt_min_V: f(v.Vmppt_min_V, 0), Vmppt_max_V: f(v.Vmppt_max_V, 0) })],
     [tOut('MPPT akım sınırları'), tOut('{v} A işletme · {v2} A kısa devre', { v: v.Imax_mppt_A != null ? [].concat(v.Imax_mppt_A).join('/') : '—', v2: v.Isc_max_mppt_A != null ? [].concat(v.Isc_max_mppt_A).join('/') : '—' })],
