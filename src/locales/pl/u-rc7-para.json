@@ -2,5 +2,8 @@
   "Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın": "Nie można sprawdzić mocy transformatora: obciążenie pobrane z rozdzielnic jest niepełne. Wpisz moce w PANO albo podaj obciążenie ręcznie",
   "Gücü girilmemiş devreler: {list}. Pano toplamı eksik: kayıp, trafo yükü ve TOC yalnız alt sınırdır": "Obwody bez podanej mocy: {list}. Suma rozdzielnicy jest niepełna: straty, obciążenie transformatora i TOC to tylko dolne granice",
   "Gücü girilmemiş devreler: {list}. Proje tepe yükü eksik: güçleri PANO cetvelinde girin ya da tepe yükü elle yazın": "Obwody bez podanej mocy: {list}. Obciążenie szczytowe projektu jest niepełne: wpisz moce w PANO albo podaj obciążenie szczytowe ręcznie",
-  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "Obwody bez podanej mocy: {list}. Suma rozdzielnicy jest niepełna, nie można sprawdzić mocy agregatu: wpisz moce w PANO albo podaj sumę ręcznie"
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "Obwody bez podanej mocy: {list}. Suma rozdzielnicy jest niepełna, nie można sprawdzić mocy agregatu: wpisz moce w PANO albo podaj sumę ręcznie",
+  "{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı": "{name}: nie podano mocy (Qc) stałej grupy kondensatorów — nie uwzględniono w obliczeniach",
+  "{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)": "{name}: załączono więcej kondensatorów niż potrzeba, szyna pracuje pojemnościowo (przekompensowanie, Q = {Q} kVAr)",
+  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "Dla grupy automatycznej wymagane Q to reszta po odjęciu pozostałych grup załączonych na tej samej szynie i poniżej."
 }

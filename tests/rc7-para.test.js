@@ -53,3 +53,32 @@ test('OGTRAFO tepe yükü panolardan alınırken gücü boş devre varsa denetim
   assert.match(txInput(tx, projectTxData())._hata.join(), /ADP\/2/);
   assert.equal(txInput({ ...tx, peakKVA: 100 }, projectTxData())._hata.length, 0);
 });
+
+test('kompanzasyon: otomatik grup, aynı baradaki ve altındaki sabit grubun gücünü düşer', async () => {
+  const { runLoadFlow, loadFlowCsv } = await import('../src/net/loadflow.js');
+  const { buildNetModel } = await import('../src/net/model.js');
+  const { buildingProject } = await import('./netmodel-fixtures.js');
+  const proj = buildingProject();
+  for (const p of proj.list) for (const c of p.circuits) c.cos = 0.7;
+  const M = buildNetModel({ project: proj, net: { version: 1, system: 'TN-S', grid: { earthing: 'TN-S' } } });
+  const run = (comp) => runLoadFlow({ M, settings: { comp } });
+  const oto = { bus: 'ADP-A', mode: 'auto', cos2: 0.95, steps: 5, pattern: '1:1', round: 0.5 };
+  const tek = run([oto]).comp[0], Q = Math.round(tek.Qneed * 0.6 * 10) / 10;
+  // sabit grup açığın bir kısmını kapatır: otomatik grup yalnız kalanı devreye alır (yazım sırası önemsiz)
+  for (const L of [run([oto, { bus: 'ADP-A', mode: 'fixed', Qc: Q }]), run([{ bus: 'ADP-A', mode: 'fixed', Qc: Q }, oto])]) {
+    const a = L.comp.find((c) => c.mode === 'auto');
+    near(a.Qneed, tek.Qneed - Q, 1e-9); assert.ok(a.Qsw > 0 && a.Qsw + Q <= tek.Qneed + 1e-9);
+    assert.ok(!a.leading && !L.issues.some((i) => i.code === 'compLeading'));
+    assert.ok(a.Qneed - a.Qsw < a.plan.unit && a.cos2got > tek.cos1); near(a.Qother, Q);
+  }
+  // sabit grup tek başına fazla: otomatik kademe açılmaz, aşırı kompanzasyon bulgudur
+  const L2 = run([oto, { bus: 'ADP-A', mode: 'fixed', Qc: tek.Q1 * 1.5 }]);
+  assert.equal(L2.comp[0].mode, 'auto'); assert.equal(L2.comp[0].Qsw, 0);
+  assert.equal(L2.issues.filter((i) => i.code === 'compLeading').length, 1);
+  assert.match(loadFlowCsv(L2), /aşırı kompanzasyon/);
+  // alt baradaki grup üst baranın açığından düşülür
+  const alt = buildingProject().list.find((p) => p.parent === 'ADP-A').name;
+  near(run([oto, { bus: alt, mode: 'fixed', Qc: 1 }]).comp[0].Qneed, tek.Qneed - 1, 1e-9);
+  // gücü yazılmamış sabit grup sessizce atlanmaz
+  assert.equal(run([oto, { bus: 'ADP-A', mode: 'fixed' }]).issues.find((i) => i.code === 'compData')?.severity, 'unchecked');
+});

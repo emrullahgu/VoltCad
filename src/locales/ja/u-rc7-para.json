@@ -2,5 +2,8 @@
   "Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın": "変圧器容量を確認できません: 盤から取得した負荷が不完全です。PANO の表に電力を入力するか、負荷を手入力してください",
   "Gücü girilmemiş devreler: {list}. Pano toplamı eksik: kayıp, trafo yükü ve TOC yalnız alt sınırdır": "電力が未入力の回路: {list}。盤の合計は不完全です: 損失、変圧器負荷、TOC は下限値にすぎません",
   "Gücü girilmemiş devreler: {list}. Proje tepe yükü eksik: güçleri PANO cetvelinde girin ya da tepe yükü elle yazın": "電力が未入力の回路: {list}。プロジェクトのピーク負荷が不完全です: PANO の表に電力を入力するか、ピーク負荷を手入力してください",
-  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "電力が未入力の回路: {list}。盤の合計が不完全なため発電機容量を確認できません: PANO の表に電力を入力するか、合計を手入力してください"
+  "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "電力が未入力の回路: {list}。盤の合計が不完全なため発電機容量を確認できません: PANO の表に電力を入力するか、合計を手入力してください",
+  "{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı": "{name}: 固定コンデンサ群の容量 (Qc) が未入力です — 計算に含めていません",
+  "{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)": "{name}: 投入コンデンサが必要量を超え、母線が進み力率です (過補償、Q = {Q} kVAr)",
+  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "自動群の必要 Q は、同じ母線とその下流で投入中の他の群を差し引いた残りです。"
 }

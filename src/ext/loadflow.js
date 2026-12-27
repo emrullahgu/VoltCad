@@ -283,7 +283,7 @@ function resultNodes(L, M, { h, f }) {
       td(c.name, false), td(f(c.P, 1)), td(f(c.cos1, 3)), td(f(c.Qneed, 1)), td(f(c.Qsw, 1)), td(f(c.installed, 1)), td(f(c.cos2got, 3)),
       td(`${f(c.before?.I ? Math.max(...c.before.I) : null, 1)} → ${f(c.after?.I ? Math.max(...c.after.I) : null, 1)}`), td(f(c.rez?.hr, 2))))));
     if (L.base) out.push(h('div', { style: 'font-size:11px' }, t('Kaynak cos φ: {cos} → {cos2}  ·  dal kayıpları: {Ploss} → {Ploss2} kW', { cos: f(L.base.totals.cos, 3), cos2: f(tot.cos, 3), Ploss: f(L.base.totals.Ploss, 3), Ploss2: f(tot.Ploss, 3) })));
-    for (const c of L.comp) if (c.leading) out.push(h('div', { style: WARN }, t('⚠ {name}: kapasitif çalışma (aşırı kompanzasyon)', { name: c.name })));
+    if (L.comp.some((c) => c.mode !== 'fixed' && c.Qother > 0)) out.push(h('div', { style: 'font-size:11px' }, t('Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.')));
   }
   return out;
 }

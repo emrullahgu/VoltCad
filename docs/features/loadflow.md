@@ -142,6 +142,10 @@ Her devre ucundaki gerilim düşümü (ΔU, %) üç yolla yan yana gösterilir: 
 
 - Kayıt başına bara: otomatik kipte önce kompanzasyonsuz yük akışı yapılır, baraya giren P, Q okunur.
   Qgerek = Q1 − P·tan φ2 (= P·(tan φ1 − tan φ2), `compensation.js requiredQc`).
+- Aynı barada (ya da onun beslediği baralarda) birden çok grup varsa önce sabit gruplar, sonra en alttaki baradan başlayarak otomatik gruplar
+  hesaplanır: otomatik grubun Qgerek değeri = Q1 − P·tan φ2 − Σ(öbür grupların devredeki gücü). Sabit grup açığı kapatıyorsa otomatik kademe devreye girmez.
+- Sonuçta baranın reaktif gücü eksiye düşüyorsa "aşırı kompanzasyon" uyarısı pencerede, raporda ve CSV'de yazılır. Sabit grubun Qc değeri
+  girilmemişse grup hesaba katılmaz ve "kontrol edilemedi" bulgusu verilir.
 - Kurulu güç verilmemişse Qgerek yuvarlama adımına (varsayılan 2,5 kVAr) yukarı yuvarlanır ve desene göre kademelere
   bölünür (`stepPlan`). Devreye alınan güç, Qgerek'i aşmayan en büyük birim kat (aşırı kompanzasyon önlenir).
 - Kondansatör üçgen bağlı **sabit empedans** yüktür (Q ∝ U²), eşzamanlılıkla çarpılmaz.
