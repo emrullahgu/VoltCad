@@ -28,11 +28,26 @@ test('tarayıcı: .vcad "Kaydet" başkasının değiştirdiği dosyayı sormadan
 test('tarayıcı: aynı adlı iki dosya ayrı kimlik alır; kayıt yazılan dosyanın kimliğini verir, sekmeyle taşınır', async () => {
   const { registry, setHost } = await import('../src/ext-api.js'), F = registry.filePlatform, kv = new Map();
   setHost({ modelDoc: {}, toast() {}, h: () => ({}), openDlg: async () => null, tabCore: { idb: () => ({ get: async (k) => kv.get(k), put: async (k, v) => { kv.set(k, v); } }) } });
-  const dosya = (n) => ({ n, name: 'floor.dxf', isSameEntry: async (o) => o?.n === n }), ac = async (h) => { F.opened({ name: 'floor.dxf', data: new Uint8Array([1]), handle: h, file: null }); const r = await F.openingId(); F.notOpened(); return r; };
+  const dosya = (n) => ({ n, name: 'floor.dxf', isSameEntry: async (o) => o?.n === n }), ac = async (h) => { const data = new Uint8Array([1]); F.opened({ name: 'floor.dxf', data, handle: h, file: null }); F.identify('floor.dxf', data); const r = await F.openingId(); F.notOpened(); return r; };
   const bati = await ac(dosya('B')), dogu = await ac(dosya('D'));
   assert.notEqual(bati.id, dogu.id); assert.deepEqual(dogu.others, [bati.id]); assert.equal((await ac(dosya('B'))).id, bati.id);
   assert.equal(await F.openingId(), null);
   F.identify('floor.dxf', new Uint8Array([2])); const adres = await F.openingId(); assert.notEqual(adres.id, bati.id); F.notOpened();
   const st = registry.docStates.find((x) => x.key === 'pwafiles'), eski = st.save();
   st.restore({}, { ...eski, fileId: dogu.id }); assert.equal(F.fileId(), dogu.id); assert.equal(F.fileId(eski), eski.fileId || null);
+});
+
+test('tarayıcı: açılış sürerken başka yükleme ya da ikinci açılış olsa da çizim kendi dosyasının tutamağını ve kimliğini alır', async () => {
+  const { registry, setHost } = await import('../src/ext-api.js'), F = registry.filePlatform, kv = new Map(), L = [];
+  const doc = { name: '', on: (f) => { L.push(f); return () => {}; } }, yukle = (name) => { doc.name = name; for (const f of L) f('load'); };
+  setHost({ modelDoc: doc, toast() {}, h: () => ({}), openDlg: async () => null, tabCore: { idb: () => ({ get: async (k) => kv.get(k), put: async (k, v) => { kv.set(k, v); } }) } });
+  const dosya = (n) => ({ n, name: 'floor.dxf', isSameEntry: async (o) => o?.n === n }), bati = dosya('B'), dogu = dosya('D'), b = new Uint8Array([1]).buffer, d = new Uint8Array([2]).buffer;
+  F.opened({ name: 'floor.dxf', data: b, handle: bati, file: null }); F.identify('floor.dxf', b);
+  F.opened({ name: 'floor.dxf', data: d, handle: dogu, file: null }); // batıdaki okunurken doğudaki de açıldı
+  const kb = (await F.openingId()).id;
+  yukle('Yeni çizim.dxf'); assert.equal(F.openHandle(), null); // çizimsiz girilen panolar kendi sekmesine alındı
+  yukle('floor.dxf'); assert.equal(F.openHandle(), bati); assert.equal(F.fileId(), kb); F.notOpened();
+  F.identify('floor.dxf', d); const kd = (await F.openingId()).id; assert.notEqual(kd, kb);
+  yukle('floor.dxf'); assert.equal(F.openHandle(), dogu); assert.equal(F.fileId(), kd); F.notOpened();
+  yukle('floor.dxf'); assert.equal(F.openHandle(), null); assert.equal(F.fileId(), null);
 });
