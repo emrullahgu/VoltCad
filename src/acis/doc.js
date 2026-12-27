@@ -140,7 +140,7 @@ export function view3dEntity(e, api, opts = {}) {
       arr[i] = a[0]; arr[i + 1] = a[1]; arr[i + 2] = a[2]; arr[i + 3] = q[0]; arr[i + 4] = q[1]; arr[i + 5] = q[2]; arr[i + 6] = s[0]; arr[i + 7] = s[1]; arr[i + 8] = s[2];
     }
   }
-  if (arr.length) { if (api.triArray) api.triArray(api.col, arr); else for (let i = 0; i < arr.length; i += 9) api.tri(api.col, arr.slice(i, i + 3), arr.slice(i + 3, i + 6), arr.slice(i + 6, i + 9)); }
+  if (arr.length) { if (api.triArray) api.triArray(api.col, arr, true); else for (let i = 0; i < arr.length; i += 9) api.tri(api.col, arr.slice(i, i + 3), arr.slice(i + 3, i + 6), arr.slice(i + 6, i + 9)); }
   const fn = arr.length ? api.edge : api.seg; // yüzsüz (yalnız kenar) gövde: tel çizgi
   for (const pl of r.edges) {
     let prev = P(T, pl[0], pl[1], pl[2]);

@@ -19,7 +19,8 @@
 // Halka gösterimi: [{x, y, b}] — b: köşeden sonraki parçanın bulge değeri (DXF 42, CCW > 0), son köşe ilkine bağlanır.
 // Bölge varlığı (REGION): { type:'REGION', loops: [[{x, y, bulge}]], _xf? } — iç bölge her halkanın solundadır.
 //   _xf: TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA'nın (document.js transformEntity) biriktirdiği afin matris; regionLoops() uygular.
-import { isTiltedOcs } from './ocs.js';
+import { isTilted, isTiltedOcs } from './ocs.js';
+import { getElevation } from './model3d.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { _internal as OX, arcGeom } from './offset2d.js';
 import { curveOf } from './curves.js';
@@ -685,7 +686,7 @@ export function massPropsReport(mp, fmt = (v) => String(+(+v).toFixed(4))) {
 /** REGION varlığı bu modülün yerel (halkalı) bölgesi mi (DWG'den gelen ACIS bölgeleri değil) */
 export const isNativeRegion = (e) => e?.type === 'REGION' && Array.isArray(e.loops);
 
-const STYLE_KEYS = ['layer', 'colorIndex', 'color', 'trueColor', 'lineType', 'lineweight', 'lineTypeScale', 'isVisible', 'transparency'];
+const STYLE_KEYS = ['layer', 'colorIndex', 'color', 'colorName', 'trueColor', 'lineType', 'lineweight', 'lineTypeScale', 'isVisible', 'transparency', 'transparencyType'];
 /** Kaynak varlığın görünüm özellikleri (katman, renk, çizgi tipi/kalınlığı) */
 export function styleOf(e) {
   const o = {};
@@ -694,9 +695,18 @@ export function styleOf(e) {
   return o;
 }
 
-/** Halkalardan REGION varlığı (halkalar yönlendirilmiş kabul edilir) */
+/** Bölgenin ya da kaynak nesnenin WCS yüksekliği */
+const levelOf = (e) => (isNativeRegion(e) ? +e.elevation || 0 : getElevation(e) || 0);
+/** Bölgeler aynı yükseklikte mi (boolean yalnız aynı düzlemde anlamlıdır) */
+export const sameLevel = (regions) => {
+  const z = regions.map(levelOf), size = Math.max(...regions.flatMap((e) => regionLoops(e).map(loopLength)));
+  return Math.max(...z) - Math.min(...z) <= 1e-6 * size;
+};
+
+/** Halkalardan REGION varlığı (halkalar yönlendirilmiş kabul edilir; yükseklik kaynağınkidir) */
 export function makeRegion(props, loops) {
-  return { type: 'REGION', ...styleOf(props), loops: loops.map((lp) => lp.map((p) => ({ x: p.x, y: p.y, bulge: p.b ?? p.bulge ?? 0 }))) };
+  const z = levelOf(props);
+  return { type: 'REGION', ...styleOf(props), ...(z ? { elevation: z } : {}), loops: loops.map((lp) => lp.map((p) => ({ x: p.x, y: p.y, bulge: p.b ?? p.bulge ?? 0 }))) };
 }
 
 /** Afin matrisin (eşit ölçek + dönme + ayna + öteleme) halkaya uygulanması */
@@ -721,7 +731,7 @@ export function bakeRegion(e) {
 
 /** REGION → kapalı LWPOLYLINE'lar (EXPLODE ve DXF yazımı) */
 export function regionToPolylines(e) {
-  return regionLoops(e).map((lp) => ({ type: 'LWPOLYLINE', ...styleOf(e), flag: 1, constantWidth: 0, vertices: lp.map((p) => ({ x: p.x, y: p.y, bulge: p.b })) }));
+  return regionLoops(e).map((lp) => ({ type: 'LWPOLYLINE', ...styleOf(e), ...(e.elevation ? { elevation: e.elevation } : {}), flag: 1, constantWidth: 0, vertices: lp.map((p) => ({ x: p.x, y: p.y, bulge: p.b })) }));
 }
 
 /** Bölge alanı/çevresi (AREA/MEASUREGEOM "Nesne" ve alan alanı için) */
@@ -791,6 +801,14 @@ export function curveLoopOf(e0, tol) {
 /** REGION'a kaynak olabilecek türler */
 export const REGION_SOURCE_TYPES = ['LWPOLYLINE', 'POLYLINE2D', 'CIRCLE', 'ELLIPSE', 'SPLINE', 'LINE', 'ARC'];
 
+/** Yatay düzlemdeki kaynağın WCS yüksekliği; eğik çizgi / spline / elips yatay düzlemde değildir: null */
+function flatLevel(e, eps) {
+  if (e.type === 'ELLIPSE' && isTilted(e.extrusionDirection)) return null;
+  const P = e.type === 'LINE' ? [e.startPoint, e.endPoint] : e.type === 'SPLINE' ? [...(e.controlPoints || []), ...(e.fitPoints || [])] : [];
+  const z = P.map((p) => +p.z || 0);
+  return z.length && Math.max(...z) - Math.min(...z) > eps ? null : levelOf(e);
+}
+
 /**
  * REGION komutu: seçilen nesnelerden kapalı halkalar ve bölgeler. Kapalı nesneler doğrudan; uç uca bağlanan açık
  * nesneler (LINE, ARC, açık polyline/elips yayı/spline) zincirlenerek halka olur. Kendini kesen halkalar reddedilir.
@@ -827,10 +845,16 @@ export function buildRegions(items, opts = {}) {
     let c = null;
     try { c = curveLoopOf(e, tol); } catch { c = null; }
     if (!c) { unused.push(id); continue; }
+    const z = flatLevel(e, joinEps);
+    if (z == null) { rejected.push({ id, why: t('yatay düzlemde değil') }); continue; }
     if (c.closed) accept(c.v, [id], !!c.approx);
-    else open.push({ v: c.v, ids: [id], approx: !!c.approx });
+    else { // yalnız aynı yükseklikteki uçlar birleşir
+      let g = open.find((q) => Math.abs(q.z - z) <= joinEps);
+      if (!g) open.push((g = { z, list: [] }));
+      g.list.push({ v: c.v, ids: [id], approx: !!c.approx });
+    }
   }
-  for (const cyc of chainCycles(open, joinEps, unused)) accept(cyc.v, cyc.ids, cyc.approx);
+  for (const g of open) for (const cyc of chainCycles(g.list, joinEps, unused)) accept(cyc.v, cyc.ids, cyc.approx);
   return { regions, rejected, unused };
 }
 

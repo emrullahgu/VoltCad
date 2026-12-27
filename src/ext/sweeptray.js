@@ -15,7 +15,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerView3dProvider, getSysvar, getHost,
 } from '../ext-api.js';
 import { newId } from '../editor.js';
-import { sweepProfile, pathOfEntity, isSweepPath, ringsCentroid, setElevation } from '../model3d.js';
+import { sweepProfile, sweepPieces, pathOfEntity, isSweepPath, ringsCentroid, setElevation } from '../model3d.js';
 import { isSolidProfile, makeSolidEntity, styleProps, sharedKernel } from '../kernel3d/api.js';
 import { solidProfileOf } from '../kernel3d/profile.js';
 import { concatMeshes } from '../kernel3d/mesh.js';
@@ -24,7 +24,7 @@ import {
   analyzeTrays, listRuns, applyLengths, replayLengths, feederKey,
 } from '../tray3d.js';
 import { registerTray3dPack, TRAY3D_PACK } from '../rules/tray3d.js';
-import { runSolidJob, cancelled, isAborted, checkedResult } from '../solidjob.js';
+import { runSolidJob, cancelled, isAborted, checkedResult, partsOverlap } from '../solidjob.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 registerTray3dPack();
@@ -119,13 +119,20 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
     }
     base = A > 0 ? [cx / A, cy / A] : [0, 0];
   }
-  const parts = [], warnings = [];
+  const parts = [], warnings = [], pieces = [];
   let length = 0, area = 0;
   for (const g of pr.groups) {
     const r = sweepProfile(g, pa.pts, { closed: pa.closed, base, twist: (+twist || 0) * Math.PI / 180, scale: Number.isFinite(+scale) ? +scale : 1, capTris: g.length > 1 ? earcutCaps : null });
-    parts.push(r.mesh); warnings.push(...r.warnings); length = r.length; area += r.area;
+    parts.push(r.mesh); pieces.push(...sweepPieces(r)); warnings.push(...r.warnings); length = r.length; area += r.area;
   }
-  return { mesh: parts.length === 1 ? parts[0] : concatMeshes(parts), length, area, warnings: [...new Set(warnings)] };
+  return { mesh: parts.length === 1 ? parts[0] : concatMeshes(parts), length, area, warnings: [...new Set(warnings)], pieces };
+}
+
+/** Yolun komşu olmayan parçaları ortak hacim paylaşıyor mu (yol kendini kesiyor ya da kendine profilden yakın geçiyor) */
+function sweepCrosses({ pieces: S }, o) {
+  const n = 1 + S.reduce((m, p) => Math.max(m, p.i), 0);
+  const skip = (a, b) => { const d = Math.abs(S[a].i - S[b].i); return d <= 1 || d === n - 1 && S[0].loop || S[a].clear(S[b].mesh.pos) || S[b].clear(S[a].mesh.pos); };
+  return partsOverlap(S.map((p) => p.mesh), { ...o, skip });
 }
 
 /**
@@ -147,6 +154,7 @@ export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
     try {
       const s = sweepEntities(e, path, { ...o, segments });
       const r = checkedResult(await kernel.run('heal', { mesh: s.mesh }));
+      if (await sweepCrosses(s, { kernel, signal })) throw new Error(t('yol kendini kesiyor ya da kendine çok yakın geçiyor, ortak hacim iki kez sayılırdı'));
       made.push({ id, e, r, s });
       warns.push(...s.warnings);
     } catch (err) { errs.push(String(err?.message || err)); }

@@ -21,7 +21,7 @@ import { voltcadXdata, entityXdataItems, dynamicIndex } from '../dxfcompat.js';
 import { TYPE_TR } from '../qprops.js';
 import {
   isNativeRegion, regionLoops, regionToPolylines, makeRegion, buildRegions, normalizeLoops, unionAll, intersectAll, subtractAll,
-  massProps, massPropsReport,
+  massProps, massPropsReport, sameLevel,
 } from '../region.js';
 import { t, tn, tOut, tnOut, numLocale, getOutLang, tc } from '../i18n.js';
 
@@ -218,10 +218,15 @@ const tinyWarn = (info) => (info.tiny ? ' ' + tn('Uyarı: {n} halka çizim boyut
 /** Sonucun alanı girdilerle tutmuyor (region.js areaHolds): bölgeler silinmez */
 const badResult = () => ({ ok: false, msg: t('Bölge işlemi doğrulanamadı: sonuç alanı girdilerle tutmuyor. Çizim değiştirilmedi.') });
 
+/** Farklı yükseklikteki bölgeler aynı düzlemde değildir: boolean yapılmaz, bölgeler kalır */
+const levelFault = (doc, ids) => (sameLevel(ids.map((id) => doc.items.get(id).e)) ? null : { ok: false, msg: t('Bölgeler farklı yükseklikte: işlem yalnız aynı düzlemdeki bölgelerle yapılır. Çizim değiştirilmedi.') });
+
 /** UNION */
 export function unionCommand(doc, ids) {
   const rs = regionIds(doc, ids);
   if (rs.length < 2) return { ok: false, msg: t('En az 2 bölge seçilmeli (REGION ile oluşturun)') };
+  const fault = levelFault(doc, rs);
+  if (fault) return fault;
   const info = { check: true };
   const loops = unionAll(rs.map((id) => loopsOf(doc, id)), info);
   if (info.bad) return badResult();
@@ -233,6 +238,8 @@ export function unionCommand(doc, ids) {
 export function intersectCommand(doc, ids) {
   const rs = regionIds(doc, ids);
   if (rs.length < 2) return { ok: false, msg: t('En az 2 bölge seçilmeli (REGION ile oluşturun)') };
+  const fault = levelFault(doc, rs);
+  if (fault) return fault;
   const info = { check: true };
   const loops = intersectAll(rs.map((id) => loopsOf(doc, id)), info);
   if (info.bad) return badResult();
@@ -246,6 +253,8 @@ export function subtractCommand(doc, fromIds, subIds) {
   const B = regionIds(doc, subIds).filter((id) => !from.has(id));
   if (!A.length) return { ok: false, msg: t('Çıkarılacağı bölge seçilmedi') };
   if (!B.length) return { ok: false, msg: t('Çıkarılacak bölge seçilmedi') };
+  const fault = levelFault(doc, [...A, ...B]);
+  if (fault) return fault;
   const info = { check: true };
   const loops = subtractAll(A.map((id) => loopsOf(doc, id)), B.map((id) => loopsOf(doc, id)), info);
   if (info.bad) return badResult();

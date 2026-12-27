@@ -143,7 +143,7 @@ export function makeSolidEntity(mesh, props = {}, history = null) {
 /** Ortak özellikler (yeni katıya aktarılacak): katman, renk, çizgi tipi/kalınlığı */
 export function styleProps(e) {
   const o = { layer: e?.layer || '0' };
-  for (const k of ['colorIndex', 'color', '_hex', 'lineType', 'lineweight', 'lineTypeScale', 'transparency']) if (e?.[k] !== undefined) o[k] = e[k];
+  for (const k of ['colorIndex', 'color', 'colorName', '_hex', 'lineType', 'lineweight', 'lineTypeScale', 'transparency', 'transparencyType']) if (e?.[k] !== undefined) o[k] = e[k];
   if (o.colorIndex === undefined) o.colorIndex = 256;
   return o;
 }

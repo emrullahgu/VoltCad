@@ -64,14 +64,14 @@ registerView3DAddon((v) => {
   let applying = false, synced = null; // synced: durumu görüntüleyiciyle eşitlenmiş belge (yeni belge kurulurken yazma yapılmaz)
   return {
     onBuild() {
-      // belgede kayıtlı kesit görüntüleyiciye; kayıt yoksa önceki belgeden kalan keyfi düzlem kaldırılır (Z kesiti aynen kalır)
+      // belgede kayıtlı kesit görüntüleyiciye; kayıt yoksa önceki belgeden kalan düzlem ve Z kesiti kaldırılır (kullanıcının açtığı kesit kayıtlıdır: onSection)
       const S = sectionState(v.doc);
       applying = true;
       try {
         if (S?.plane) { if (!samePlane(S.plane, v.clip.plane) || S.on !== v.clip.on) v.setSectionPlane(S.plane, S.on); }
         else {
           if (v.clip.plane) v.setSectionPlane(null, false);
-          if (S?.on && (!v.clip.on || v.clip.z !== S.z)) v.setClip(true, S.z);
+          if (S?.on ? !v.clip.on || v.clip.z !== S.z : v.clip.on) v.setClip(!!S?.on, S?.on ? S.z : v.clip.z);
         }
       } finally { applying = false; synced = v.doc; }
     },
