@@ -231,6 +231,19 @@ export function dropElReport(code) {
   return parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));");
 }
 
+/** src/main.js içindeki pano ve metraj penceresi içe aktarması (birebir). */
+export const PANELUI_IMPORT = "import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';";
+
+/**
+ * PANO ve METRAJ görüntüleyicide yasaktır: pencereleri ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
+ * @param {string} code src/main.js kaynağı
+ */
+export function dropPanelUi(code) {
+  const parts = String(code ?? '').split(PANELUI_IMPORT);
+  if (parts.length !== 2) throw new Error('web görüntüleyici: pano penceresi içe aktarması bulunamadı (src/main.js)');
+  return parts.join("const initPanelUI = () => {}, boqDialog = () => { throw new Error('panel-ui.js yok'); }, panelDialog = boqDialog;");
+}
+
 /**
  * Hiçbir parçanın ve sayfanın başvurmadığı işçi dosyaları. Vite, `new Worker(new URL(…))` satırı taşıyan modülü görünce
  * işçiyi yayar; o satır sonradan ağaç budamayla atılsa bile dosya kalır ve çevrimdışı çekirdeğe girerdi.

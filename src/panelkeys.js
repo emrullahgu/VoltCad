@@ -105,7 +105,7 @@ export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = (
 }
 
 /**
- * Devreyi tek geri alma adımıyla siler: geri al satırı eski yerine, numarasına bağlı ayarları (hesap bölümleri, ağ modeli, 3B tava seçimi) ile getirir.
+ * Devreyi tek geri alma adımıyla siler: geri al satırı eski yerine, numarasına bağlı ayarları (hesap bölümleri, ağ modeli, 3B tava ve SEMAURET seçimi) ile getirir.
  * Silindikten sonra değişmiş ayar bölümü geri almada olduğu gibi kalır; numarayı o arada alan yeni devre, ayarlarıyla ilk boş numaraya geçer.
  * @param {{project: () => object, doc: object|null, pn: object, c: object, track?: () => void, save?: () => void}} o track: circuitTracker işlevi
  */
@@ -113,7 +113,7 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
   const no = String(c.no), i = pn.circuits.indexOf(c);
   if (i < 0) return;
   const json = (v) => JSON.stringify(v ?? null), into = (o, v) => { for (const k of Object.keys(o)) delete o[k]; for (const [k, x] of Object.entries(structuredClone(v))) put(o, k, x); };
-  const parts = () => new Map([...Object.entries(project()?.ext || {}).filter(([sec]) => !HISTORY.has(sec)), ['\u0000tray', doc?._tray3d?.sel]].filter(([, x]) => x && typeof x === 'object' && !Array.isArray(x)));
+  const parts = () => new Map([...Object.entries(project()?.ext || {}).filter(([sec]) => !HISTORY.has(sec)), ['\u0000tray', doc?._tray3d?.sel], ['\u0000sema', doc?.vcSchemgen?.settings?.overrides]].filter(([, x]) => x && typeof x === 'object' && !Array.isArray(x)));
   const copy = () => new Map([...parts()].map(([k, x]) => [k, structuredClone(x)]));
   track(); // yazılmış numara değişiklikleri önce taşınır
   const net0 = doc?.net ?? null, was = copy();
@@ -143,6 +143,37 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
       save();
     },
   });
+}
+
+/**
+ * Pano alanı düzenlemelerini geri alma adımına çevirir: commit(), son mark() / commit() sonrasında değişen alanları (kaynak, pano, devre) tek adım yapar.
+ * Pano adı ve devre numarası dışarıdadır: renamePanel ve circuitTracker kendi adımını yazar. Sonradan başka yoldan değişen alana dokunulmaz.
+ * @param {{project: () => object, doc: object|null, list?: () => object[], save?: () => void}} o list: izlenen panolar (yoksa hepsi)
+ */
+export function fieldEdits({ project, doc, list = () => project()?.list || [], save = () => {} }) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const pick = (o, skip) => structuredClone(Object.fromEntries(Object.entries(o).filter(([k]) => !skip.includes(k))));
+  const take = () => new Map([['', { v: { source: structuredClone(project()?.source) } }], ...list().flatMap((p) => [[p, { p, v: pick(p, ['name', 'circuits']) }], ...(p.circuits || []).map((c) => [c, { p, c, v: pick(c, ['no']) }])])]);
+  // proje arada kopyayla değişmiş olabilir: nesne yoksa aynı adlı pano, aynı numaralı devre
+  const target = ({ p, c }) => {
+    const P = project(); if (!p) return P;
+    const q = P?.list?.includes(p) ? p : P?.list?.find((x) => x.name === p.name);
+    return !c ? q : q?.circuits.includes(c) ? c : q?.circuits.find((x) => String(x.no) === String(c.no));
+  };
+  let snap = take();
+  return {
+    mark: () => { snap = take(); },
+    commit: (label) => {
+      const now = take(), ch = [];
+      for (const [k, b] of now) { const a = snap.get(k); if (a) for (const f of new Set([...Object.keys(a.v), ...Object.keys(b.v)])) if (!same(a.v[f], b.v[f])) ch.push({ at: b, f, from: a.v[f], to: b.v[f] }); }
+      snap = now;
+      if (!ch.length || !doc) return false;
+      const put = (from, to) => { for (const x of ch) { const o = target(x.at); if (!o || !same(o[x.f], x[from])) continue; if (x[to] === undefined) delete o[x.f]; else o[x.f] = structuredClone(x[to]); } save(); };
+      const cs = new Set(ch.map((x) => x.at.c)), { p, c } = ch[0].at;
+      doc.commit(typeof label === 'string' ? label : label(!p ? '' : cs.size === 1 && c ? `${p.name}/${c.no}` : p.name), [], { undo: () => put('to', 'from'), redo: () => put('from', 'to') });
+      return true;
+    },
+  };
 }
 
 /** Yalnız pano / bara adı tutan alanlar (değer adın kendisidir) */

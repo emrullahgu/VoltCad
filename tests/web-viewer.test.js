@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_DROPPED_ALLOWED, EXCLUDED_SAFE_HOOKS, VIEWER_FORBIDDEN_DIRS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
-  bundleViolations, viewerWebManifest, isExcludedPublic, dropCalcPacks, dropElReport, orphanWorkers,
+  bundleViolations, viewerWebManifest, isExcludedPublic, dropCalcPacks, dropElReport, dropPanelUi, orphanWorkers,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
 import { safeHttpsUrl, safeDomain, safeSourceUrl, makeViewerConfig, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER, SOURCE_URL_PLACEHOLDER } from '../src/viewer/config.js';
@@ -229,6 +229,11 @@ test('hesap kuralı paketleri ve başvurulmayan işçi görüntüleyici çıktı
   const f = await import('data:text/javascript,' + encodeURIComponent(/const electricalReport = [^\n]+/.exec(kisa)[0].replace('const', 'export const')));
   await assert.rejects(f.electricalReport(), /elreport/);
   assert.throws(() => dropElReport('const x = 1;'), /bulunamadı/); assert.equal(classifyCommand('elreport'), 'deny');
+  // pano ve metraj pencereleri: komutları yasak, çağrılırsa hata verir
+  const panosuz = dropPanelUi(main); assert.ok(!panosuz.includes('./ui/panel-ui.js'));
+  const g = await import('data:text/javascript,' + encodeURIComponent(/const initPanelUI = [^\n]+/.exec(panosuz)[0].replace('const', 'export const')));
+  g.initPanelUI({}); for (const k of ['panelDialog', 'boqDialog']) assert.throws(() => g[k](), /panel-ui/);
+  assert.throws(() => dropPanelUi('const x = 1;'), /bulunamadı/); for (const k of ['panel', 'boq', 'panelplace']) assert.equal(classifyCommand(k), 'deny', k);
   const bundle = {
     'assets/main-A1.js': { type: 'chunk', code: 'new Worker(new URL("bvhworker-B2.js",import.meta.url))' },
     'assets/bvhworker-B2.js': { type: 'asset', source: 'import("./worker-D4.js")' }, 'assets/worker-D4.js': { type: 'asset', source: 'self' },

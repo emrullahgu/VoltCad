@@ -12,9 +12,9 @@ import { cableLabels, labelDrift, labelUpdates, labelText, labelTitle, labelFix,
 import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
-import { renamePanel, removePanel, circuitTracker, removeCircuit } from '../panelkeys.js';
+import { renamePanel, removePanel, circuitTracker, removeCircuit, fieldEdits } from '../panelkeys.js';
 import { MED_GROUPS } from '../medical.js';
-import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainCbText, iiAssumedText, zeMismatchText, icnDevText, ik3ModeText, ownDevText, recordNote, ownLoopText } from '../rules/panel-level.js';
+import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainModeText, mainModeNote, mainCbText, iiAssumedText, zeMismatchText, icnDevText, ik3ModeText, ownDevText, recordNote, ownLoopText } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { CMIN } from '../ampacity.js';
 import { isolateLtr, valueGroup } from './bidi.js';
@@ -163,7 +163,11 @@ export function panelDialog({ focusPick = false } = {}) {
   if (!pn.mainRcdType) pn.mainRcdType = 'A';
   const dlg = $('#dlg');
   dlg.classList.add('wide');
+  // kapanan her alan düzenlemesi bir geri alma adımıdır; düğmeler kendi adımını yazar
+  const edits = fieldEdits({ project: () => C.project, doc: H().modelDoc || null, list: () => [pn], save: () => C.save() }), flush = () => edits.commit((name) => t('Pano düzenlendi: {name}', { name }));
   openDlg((f, resolve, close) => {
+    f.addEventListener('change', flush);
+    f.addEventListener('click', (e) => { if (e.target.closest?.('button')) edits.mark(); });
     const sumBox = h('div', { class: 'result', style: 'margin-top:8px' });
     const body = h('tbody');
     // çizim tarafı pencere açıkken değişmez: bir kez (ve pano adları değişince) okunur, her tuşta yalnız cetvelle karşılaştırılır
@@ -303,7 +307,8 @@ export function panelDialog({ focusPick = false } = {}) {
           r.feedAmp?.IzC == null ? t('— (elle doğrulayın)') : h('span', { class: r.feedAmp.okIz ? 'ok' : r.feedAmp.okIz === false ? 'bad' : '', style: r.feedAmp.okIz == null ? UNK : '' }, `${fmt(r.feedAmp.IzC, 1)} A ${r.feedAmp.okIz ? '≥' : r.feedAmp.okIz === false ? '<' : '?'} ${r.main ?? '?'} A`))),
         (() => { const v = r.rows.filter((x) => x.virtual); return v.length ? h('div', {}, t('Tali pano çıkışları: '), ...v.flatMap((x) => [rowStatus(pn, x)].map((st) => h('span', { class: st === 'bad' ? 'bad' : st === 'ok' ? 'ok' : '', title: rowStatusText(st), style: `margin-right:10px;${st === 'unchecked' ? UNK : ''}` }, `${x.no.slice(1)} ${fmt(x.P, 2)} kW, I=${x.I == null ? '—' : fmt(Math.max(x.I, x.Imax || 0), 1)} A, ${rowDeviceText(x)} A, ${x.cable}, %e ${x.pct == null ? '—' : fmt(x.pct, 2)}${x.IzC != null ? `, Iz′ ${fmt(x.IzC, 1)} A` : ''}`)))) : ''; })(),
         r.mainSel ? h('div', {}, t('Seçicilik {mainSelUp} → ana şalter {dev}{main} A: ', { mainSelUp: r.mainSelUp, dev: isMccbMain(pn, r.main) ? 'MCCB ' : pn.mainCurve || MAIN_CURVE, main: r.main }), h('span', { class: r.mainSel.level === 'tam' ? 'ok' : r.mainSel.level === 'yok' ? 'bad' : '' }, levelText(r.mainSel))) : '',
-        r.warnMain ? h('div', { class: 'bad' }, r.warnMainBy === 'circuit' ? mainCircuitText(r, fmt, t) : t('Ana şalter {main} A < talep akımı', { main: r.main })) : '',
+        r.warnMain ? h('div', { class: 'bad' }, r.warnMainBy === 'mode' ? mainModeText(r, fmt, t) : r.warnMainBy === 'circuit' ? mainCircuitText(r, fmt, t) : t('Ana şalter {main} A < talep akımı', { main: r.main })) : '',
+        mainModeNote(r, fmt, t) ? h('div', { 'data-mode': 'akim' }, mainModeNote(r, fmt, t)) : '',
         r.warnMainCb ? h('div', { style: 'color:var(--warn)' }, mainCbText(r, t)) : '',
         (() => { if (ik3In) ik3In.placeholder = r.ik3Auto ? fmt(r.Ik3, 2) : ''; return ''; })(),
         (() => { if (zeIn) zeIn.placeholder = r.zeDerived ? fmt(r.Ze, 3) : ''; return r.Ze != null ? h('div', {}, h('span', { dir: 'ltr' }, `Ze ${r.zeDerived ? (r.zeFrom === 'IEC 60909' ? t('(IEC 60909 faz-PE döngüsünden, Dyn trafo Z(0)T = Z(1)T)') : t('(üst panodan türetildi)')) : t('(elle)')} = ${fmt(r.Ze, 3)} Ω`), '   ', h('span', { dir: 'ltr' }, `I"k1min = cmin·U0/${r.zeNet != null ? `${fmt(r.zeNet, 3)} Ω` : 'Ze'} = ${fmt(r.Ik1min / 1000, 3)} kA`)) : r.sys === 'TT' ? ttNote(r) : r.zeLack ? h('div', { class: 'bad', 'data-ze': 'besleme' }, t('Ze hesaplanamadı: otomatik kesme kontrolü yapılmıyor — {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}', { pano: r.zeLack.pano, list: [r.zeLack.L ? 'L (m)' : '', r.zeLack.S ? 'S (mm²)' : ''].filter(Boolean).join(', ') || "S_PE, x'" })) : h('div', { class: 'bad' }, t('Ze yok: otomatik kesme kontrolü yapılmıyor — Ze girin veya "Kaynak / trafo (IEC 60909)" verilerini tanımlayın')); })(),
@@ -436,5 +441,5 @@ export function panelDialog({ focusPick = false } = {}) {
       actions);
     rows();
     if (focusPick) setTimeout(() => pick.focus(), 0); // pano listesinden seçilince odak listede kalır
-  }).then(() => dlg.classList.remove('wide'));
+  }).then(() => { flush(); dlg.classList.remove('wide'); }); // alan kapanmadan pencere kapandıysa
 }

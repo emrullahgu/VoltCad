@@ -80,7 +80,8 @@ Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>
   yayılır; seçim pano boyutunun tam katıysa döşenir; aksi halde etkin hücreden pano boyutunda yapıştırılır (tablo
   kenarında kırpılır). Salt okunur hücreler atlanır, geçersiz değerler uygulanmaz (geçerliler uygulanır). Tek yerel adım.
 - **Aşağı doldur (Ctrl+D):** her aralıkta ilk satırın değeri alttakilere kopyalanır; tek satırlık seçimde üstteki satırdan
-  (Excel davranışı). Seri artırma yapılmaz.
+  (Excel davranışı). Seri artırma yapılmaz. Birden çok devreye aynı **Yük türü** böyle verilir: ilk satırda türü seçin, satırları
+  seçip Ctrl+D'ye basın; kopyalanan tek hücre de bütün seçime yapıştırılır.
 - **Pano erişimi:** gizli bir `textarea` odakta tutulur; `copy` / `cut` / `paste` olayları kullanılır (izin istemez;
   tarayıcı ve Electron'da aynı). IME / ekran klavyesi girişi de düzenleyiciyi açar.
 - **Geri al:** ızgaradaki geri al / yinele yalnız bekleyen düzenlemeleri etkiler. "Uygula" sonrası belgedeki değişiklik

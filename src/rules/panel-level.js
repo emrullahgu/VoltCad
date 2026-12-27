@@ -122,6 +122,17 @@ export const loopMissText = (miss, t, alts = null) => (miss === 'SRC' && alts?.l
 
 /** Ana şalter tek bir devrenin akımından küçük (talep akımından değil) */
 export const mainCircuitText = (res, nf, t) => t('Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})', { main: res.main, I: nf(res.IbMax.I, 1), no: res.IbMax.no });
+const modeName = (s, t) => (t === tOut ? toOut(s) : s); // program adı ("Normal") belgenin diline çevrilir
+/** Ana şalter kendi yüküne yetiyor, ağ modelindeki en elverişsiz işletme moduna yetmiyor (computeProject res.netLoad) */
+export const mainModeText = (res, nf, t) => t('Ana şalter {main} A < {I} A: "{mode}" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)', { main: res.main, I: nf(res.netLoad.I, 1), mode: modeName(res.netLoad.mode, t) });
+/** Ana şalterin panonun kendi yüküyle değil bir işletme modunun akımıyla seçildiği; yoksa '' */
+export const mainModeNote = (res, nf, t) => (res?.netLoad?.over ? t('En büyük giriş akımı {I} A, "{mode}" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.', { I: nf(res.netLoad.I, 1), mode: modeName(res.netLoad.mode, t) }) : '');
+/** İşletme modu akımının neden yalnız alt sınır olduğu (net/loadflow.js panelNetLoad unk) */
+const netLoadWhy = ({ k, list = [] }, t) => ({
+  load: () => t('yükü eksik devreler: {list}', { list: list.join(', ') }),
+  share: () => t('paralel çalışmada akım paylaşımı için eksik veri: {list}', { list: list.join(', ') }),
+  mode: () => t('kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde "{button}" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin', { list: list.join(', '), button: t('Önerilen modları ekle') }),
+}[k] || (() => t('yük akışı çözülemedi')))();
 /** Ana şalter en büyük çıkış korumasından küçük: o devre tam yüklenince önce ana şalter açar */
 export const mainCbText = (res, t) => t('Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir', { main: res.main, In: res.warnMainCb.In, no: res.warnMainCb.no });
 /** Kullanılan topraklama sistemlerinin otomatik kesme kuralları (rapor ve pano penceresi) */
@@ -175,12 +186,12 @@ export function iiAssumedText(pn, res, nf, t) {
  */
 export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const out = [], f = pn.feeder || {};
-  const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0);
+  const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0, res.netLoad?.I || 0);
   const root = !pn.parent || res.rootFeed !== false;
   const veri = panelDataProblem(pn, root, !!res.demand && !res.demand.useKs);
   if (veri) out.push({ code: 'PNL.PDATA', text: t('Geçersiz pano değeri, sonuç denetlenemedi: {liste}', { liste: veri }) });
-  if (Id > 0 && !res.main) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
-  if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
+  if (Ineed > 0 && !res.main && !res.noU) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
+  if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'mode' ? mainModeText(res, nf, t) : res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
   const ze = zeMismatchText(pn, res, (v) => nf(v, 4), t);
   if (ze) out.push({ code: 'PNL.ZENET', text: ze });
@@ -196,6 +207,10 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (rows.length) {
     if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü denetlenemedi', { list: res.incomplete.join(', ') }));
     else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi'));
+    else if (res.netLoad?.unk.length) {
+      add('PNL.LOADUNK', t('İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}', { list: res.netLoad.unk.map((u) => netLoadWhy(u, t)).join('; ') }));
+      if (res.netLoad.unk.some((u) => u.k === 'mode')) out.at(-1).noMode = true;
+    }
     const by = new Map();
     for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);
     if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme denetlenemedi: {list}', { list: [...by].map(([k, nos]) => `${k === 'Ze' ? zeMissText(res, t) : loopMissText(k, t, res.altMiss)}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
