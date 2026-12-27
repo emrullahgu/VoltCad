@@ -10,7 +10,7 @@
 // "keep": numarası olan sinyaller korunur (elle numara dahil), yeni sinyaller boş numaraları alır. Fikir: QElectroTech
 // autoNum (biçim belirteçli sayaçlar; GPL-2.0-or-later) — kod kopyalanmadı.
 // Numara telin kendisinde (e._wire.no) tutulur; tel etiketi VC-TELNO katmanında TEXT nesnesidir (_wno = tel anahtarı).
-import { wireMid, wireEnds, locAddress, potKey, BRIDGE_TAG } from './schemnet.js';
+import { wireMid, wireEnds, wireFlipped, locAddress, potKey, BRIDGE_TAG } from './schemnet.js';
 import { getTag } from './devtag.js';
 import { natural } from './refdes.js';
 import { symbolSize } from './devices.js';
@@ -118,7 +118,7 @@ export function planWireNumbers(sn, opt = {}) {
     used.add(txt);
     return txt;
   };
-  const sub = new Map(); // potansiyel → alt sayaç
+  const sub = new Map(); // potansiyel adı → alt sayaç (aynı ad ayrı sayfalarda ayrı potansiyel nesnesidir)
   for (const s of sigs) {
     if (numbers.has(s)) continue;
     const loc = s.loc || {};
@@ -126,9 +126,10 @@ export function planWireNumbers(sn, opt = {}) {
     let no;
     if (isNamed(s)) {
       const p = s.potential;
-      let k = sub.get(p) || 0;
-      do { k++; no = formatNo(fmt, { ...tok, POT: p.name, n: k, N: k }); } while (o.keep && hasN(fmt) && used.has(no)); // korunan "L1.1" ikinci kez verilmez
-      sub.set(p, k);
+      const pk = potKey(p.name);
+      let k = sub.get(pk) || 0;
+      do { k++; no = formatNo(fmt, { ...tok, POT: p.name, n: k, N: k }); } while (hasN(fmt) && used.has(no)); // korunan "L1.1" ikinci kez verilmez
+      sub.set(pk, k);
       used.add(no);
     } else if (o.scheme === 'potential') {
       no = next('*', (n) => formatNo(unnamedFmt, { ...tok, POT: '', n: 1, N: n }));
@@ -141,7 +142,7 @@ export function planWireNumbers(sn, opt = {}) {
   }
   const wires = new Map();
   for (const s of sigs) { const no = numbers.get(s); for (const w of s.wires) wires.set(w, only && !only.has(s) ? String(w.data?.no ?? '') : no); }
-  return { numbers, wires, kept, renewed, options: o, warnings };
+  return { numbers, wires, kept, renewed, options: o, warnings, only };
 }
 
 /** Tel etiketi (TEXT) — en uzun parçanın ortasında; dikey parçada 90° döndürülmüş, telin solunda */
@@ -165,7 +166,7 @@ export function defaultHeight(sn, sp) {
 }
 
 /**
- * Plan → belge değişiklikleri (tel verisi + etiketler).
+ * Plan → belge değişiklikleri (tel verisi + etiketler). plan.only varsa öteki sinyallerin etiketlerine dokunulmaz.
  * @param {object} sn
  * @param {object} plan planWireNumbers çıktısı
  * @param {{newId: () => number, place?, height?}} o
@@ -193,7 +194,7 @@ export function wireNumberChanges(sn, plan, o = {}) {
   const want = new Map(); // tel anahtarı → {w, e}
   const heights = new Map();
   for (const s of sn.signals) {
-    if (!s.wires.length) continue;
+    if (!s.wires.length || (plan.only && !plan.only.has(s))) continue;
     const list = opt.place === 'none' ? [] : opt.place === 'signal' ? [[...s.wires].sort((a, b) => (b.mid?.len ?? 0) - (a.mid?.len ?? 0))[0]] : s.wires;
     for (const w of list) {
       const no = plan.wires.has(w) ? plan.wires.get(w) : String(w.data?.no ?? '');
@@ -207,6 +208,7 @@ export function wireNumberChanges(sn, plan, o = {}) {
       const e = sp.doc.items.get(id)?.e;
       if (e?._wno == null) continue;
       const k = String(e._wno);
+      if (plan.only && !plan.only.has(sn.byWire.get(k)?.signal)) continue;
       const wnt = want.get(k);
       if (wnt && wnt.w.doc === sp.doc && !wnt.done) {
         wnt.done = true;
@@ -235,7 +237,7 @@ export function wireNumberChanges(sn, plan, o = {}) {
 export function wireRows(sn, o = {}) {
   const rows = [];
   for (const w of [...sn.wires].sort((a, b) => (a.signal.index - b.signal.index) || natural(a.key, b.key))) {
-    const [from, to] = wireEnds(sn, w);
+    const ends = wireEnds(sn, w), [from, to] = wireFlipped(w) ? ends.reverse() : ends;
     const c = o.cableOf?.(w) || null;
     rows.push({
       no: String(w.data?.no ?? ''), from, to, potential: w.potential?.name || '', potType: w.potential?.type || '', signal: w.signal?.key || '',

@@ -15,6 +15,7 @@
 import { insXY, ocsMatrix, planMul } from './ocs.js';
 import { SCHEM_SYMBOLS, SCHEM_AUX_SYMBOLS } from './symbols.js';
 import { t, tOut } from './i18n.js';
+import { isCardPin } from './plc/marks.js';
 import { getTag, productLevels, ownStructure, effectiveBlockName, DT_TAG, FN_TAG, LOC_TAG } from './devtag.js';
 import { inherit, formatRefdes, natural, upCode } from './refdes.js';
 import { sheetMeta, sheetStructure, layoutRect, gridRect, gridCell, pageOfModelPoint, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
@@ -283,7 +284,8 @@ export function powerPole(pins) {
 
 /**
  * Eksik (ya da tümü) uç adlarının planı. Yardımcı kontaklarda sıra no cihaz içinde paylaşılır; ana kontaklar kutup sırası
- * alır; bobin / lamba / motor varsayılan adları; klemensler dizi (cihaz) içinde sıradaki boş numara.
+ * alır; bobin / lamba / motor varsayılan adları; klemensler dizi (cihaz) içinde sıradaki boş numara. PLC kart ucu
+ * numaralanmaz: adı PLC modelinden gelir (src/plc/pages.js channelValues).
  * @param {object[]} devices  buildDevices(...).devices
  * @param {{mode?: 'missing'|'all', only?: (fn) => boolean}} opt
  * @returns {{fn, old, bn}[]}
@@ -292,7 +294,7 @@ export function planPinNumbers(devices, opt = {}) {
   const mode = opt.mode === 'all' ? 'all' : 'missing';
   const out = [];
   for (const d of devices) {
-    const todo = (f) => (!opt.only || opt.only(f)) && (mode === 'all' || !f.pins.length);
+    const todo = (f) => !isCardPin(f.e) && (!opt.only || opt.only(f)) && (mode === 'all' || !f.pins.length);
     const fns = [...d.functions].sort(functionOrder);
     // dolu sıra noları / kutuplar / klemens noları
     const usedSeq = new Set(), usedPole = new Set(), usedTerm = new Set();

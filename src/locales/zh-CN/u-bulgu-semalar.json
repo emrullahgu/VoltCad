@@ -1,0 +1,8 @@
+{
+  "{n} satır atlandı: adresi birden çok kanalda, İstasyon / Kart / Kanal sütunu gerekli ({v})": {
+    "one": "已跳过 {n} 行：其地址出现在多个通道，需要“站点 / 模块 / 通道”列（{v}）",
+    "other": "已跳过 {n} 行：其地址出现在多个通道，需要“站点 / 模块 / 通道”列（{v}）"
+  },
+  "Satır {line}: \"{a}\" adresi birden çok kanalda ({list}) — satır atlandı; Kimlik ya da İstasyon, Kart ve Kanal sütunu gerekli": "第 {line} 行：地址“{a}”出现在多个通道（{list}）— 已跳过该行；需要 ID 列，或站点、模块和通道列",
+  "{name} (kapı)": "{name}（门）"
+}

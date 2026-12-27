@@ -350,11 +350,11 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
       const st = row.virtual ? null : schem?.terms.get(id); // şemada klemens varsa şemadaki dizi ve numaralar
       if (st?.length) st.forEach((x, i) => {
         const pe = x.kind === 'PE' || (!x.kind && i === st.length - 1 && st.length >= 3);
-        add({ key: `x:${id}:${i + 1}`, tag: x.tag, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termLabel: tOut('Klemens {s} mm²', { s: fmtNOut(S, 2) }), group: 'X', kind: 'TERMINAL', role: 'X', w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1, catalogId: x.catalogId });
+        add({ key: `x:${id}:${i + 1}`, tag: x.tag, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termS: fmtNOut(S, 2), group: 'X', kind: 'TERMINAL', role: 'X', w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1, catalogId: x.catalogId });
       });
       else for (let i = 0; i < cores; i++) {
         const pe = i === cores - 1 && cores >= 3;
-        add({ key: `x:${id}:${i + 1}`, tag: `-X1:${id}.${i + 1}`, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termLabel: tOut('Klemens {s} mm²', { s: fmtNOut(S, 2) }), group: 'X', kind: 'TERMINAL', role: 'X',
+        add({ key: `x:${id}:${i + 1}`, tag: `-X1:${id}.${i + 1}`, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termS: fmtNOut(S, 2), group: 'X', kind: 'TERMINAL', role: 'X',
           w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1 });
       }
     }
@@ -366,9 +366,9 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     const rec = fromRec(x.catalogId);
     const g = rec || (x.modules ? dinDev(x.modules) : { w: x.W, h: x.H, d: x.D, modules: null, mount: x.mount, src: t('tipik gövde ölçüsü (kabul)') });
     const lb = x.name + (rec ? '' : tOut(' (tipik ölçü)'));
-    add({ key: x.key, tag: x.tag, label: x.no ? tOut('{dev} (devre {no})', { dev: x.name, no: x.no }) : x.name, bom: rec ? `${lb} — ${rec.src}` : lb, group: x.no ? `C:${x.no}` : `S:${x.tag}`, kind: x.kind, In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
+    add({ key: x.key, uid: x.uid, tag: x.tag, label: x.no ? tOut('{dev} (devre {no})', { dev: x.name, no: x.no }) : x.name, bom: rec ? `${lb} — ${rec.src}` : lb, group: x.no ? `C:${x.no}` : `S:${x.tag}`, kind: x.kind, In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
   }
-  if (settings.terminals !== false) (schem?.terms.get('') || []).forEach((x, i) => add({ key: `xs:${x.uid || i}`, tag: x.tag, label: tOut('Klemens {s} mm²', { s: fmtNOut(2.5, 2) }), termLabel: tOut('Klemens {s} mm²', { s: fmtNOut(2.5, 2) }), group: 'X', kind: 'TERMINAL', role: 'X', w: terminalWidth(2.5), h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1, catalogId: x.catalogId }));
+  if (settings.terminals !== false) (schem?.terms.get('') || []).forEach((x, i, all) => add({ key: `xs:${x.tag}${all.slice(0, i).some((v) => v.tag === x.tag) ? `#${i + 1}` : ''}`, uid: x.uid, tag: x.tag, label: tOut('Klemens {s} mm²', { s: fmtNOut(2.5, 2) }), termS: fmtNOut(2.5, 2), group: 'X', kind: 'TERMINAL', role: 'X', w: terminalWidth(2.5), h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1, catalogId: x.catalogId }));
   // elle eklenen ek cihazlar (güç kaynağı, kontaktör, ölçü aleti…)
   extra.forEach((x, i) => {
     const rec = fromRec(x.catalogId);
@@ -449,7 +449,7 @@ export function packRail(items, rails, { gap = 0, groupGap = 0, reserve = 0, pin
   };
   const free = [];
   for (const it of items) {
-    const p = pins?.[it.key];
+    const p = pins?.[it.key] ?? (it.uid ? pins?.[`${it.role === 'X' ? 'xs' : 's'}:${it.uid}`] : null); // ikincisi: eski sürümün UID anahtarı
     const s = p && st[p.rail];
     if (s && ok(s, it) && isFinite(+p.x)) put(s, it, s.r.x0 + +p.x);
     else free.push(it);
@@ -847,16 +847,22 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
 
 // ---------------------------------------------------------------- malzeme listesi ve lejant
 
-/** Lejant satırları: yerleşen cihazlar (konum sırası: yukarıdan aşağı, soldan sağa); klemensler tek satırda toplanır */
+/** Kapı cihazları (cab.door; eksik alanlar src/cabinet/checks.js ile aynı); rayda ya da plakada da bulunan etiket ikinci kez sayılmaz */
+function doorDevices(A) {
+  const have = new Set(A.pack.placed.map((p) => p.tag));
+  return (A.cab?.door || []).map((d, i) => ({ tag: String(d.tag || '').trim() || `-P${i + 1}`, name: d.name || tOut('Kapı cihazı'), catalogId: d.catalogId, x: num(d.x, 0), y: num(d.y, 0), w: pos(d.W) ?? 48, h: pos(d.H) ?? 48 })).filter((d) => !have.has(d.tag));
+}
+/** Lejant satırları: yerleşen cihazlar (konum sırası: yukarıdan aşağı, soldan sağa), kapı cihazları; klemensler dizi ve genişlik başına bir satır */
 export function legendRows(A) {
   const placed = [...A.pack.placed].sort((a, b) => b.y + b.h / 2 - (a.y + a.h / 2) || a.x - b.x);
   const rows = [];
   const term = new Map();
   for (const p of placed) {
-    if (p.role === 'X') { const k = `${p.w}`; const t = term.get(k) || { w: p.w, n: 0, label: p.termLabel ?? p.label.replace(/ \(devre.*$/, '').replace(/ PE$/, '') }; t.n++; term.set(k, t); continue; }
+    if (p.role === 'X') { const strip = p.tag.split(':')[0], k = `${strip}:${p.w}`; const t = term.get(k) || { strip, w: p.w, n: 0, s: new Set() }; t.n++; t.s.add(p.termS); term.set(k, t); continue; }
     rows.push({ pos: rows.length + 1, key: p.key, tag: p.tag, label: p.label, modules: p.modules, w: p.w, rail: p.rail, qty: 1 });
   }
-  for (const t of term.values()) rows.push({ pos: rows.length + 1, key: `X:${t.w}`, tag: '-X1', label: tOut('{label} (genişlik {w} mm)', { label: t.label, w: fmtNOut(t.w, 1) }), modules: null, w: t.w, rail: null, qty: t.n });
+  doorDevices(A).forEach((d, i) => rows.push({ pos: rows.length + 1, key: `d:${i}`, tag: d.tag, label: tOut('{name} (kapı)', { name: d.name }), modules: null, w: d.w, rail: null, qty: 1 }));
+  for (const [k, t] of term) rows.push({ pos: rows.length + 1, key: `X:${k}`, tag: t.strip, label: tOut('{label} (genişlik {w} mm)', { label: tOut('Klemens {s} mm²', { s: [...t.s].join(' / ') }), w: fmtNOut(t.w, 1) }), modules: null, w: t.w, rail: null, qty: t.n });
   return rows;
 }
 /** Malzeme listesi: muhafaza, plaka, ray, kanal (m), cihaz ve klemens adetleri */
@@ -872,6 +878,7 @@ export function bomRows(A) {
   for (const [k, L] of dl) out.push({ item: tOut('Kablo kanalı {size} mm', { size: k }), qty: r2(L / 1000), unit: 'm' });
   const dev = new Map();
   for (const p of A.pack.placed) { const k = p.role === 'X' ? tOut('Klemens genişlik {w} mm', { w: fmtNOut(p.w, 1) }) : p.bom || p.label; dev.set(k, (dev.get(k) || 0) + 1); }
+  for (const d of doorDevices(A)) { const k = d.name + (d.catalogId ? ` — katalog ${d.catalogId}` : ''); dev.set(k, (dev.get(k) || 0) + 1); }
   for (const [k, n] of dev) out.push({ item: k, qty: n, unit: tcOut('birim', 'ad') });
   return out;
 }
@@ -933,15 +940,20 @@ export function frontViewEntities(A, { k = 1, th = 5, title = null } = {}) {
   // cihazlar
   const legend = legendRows(A);
   const posOf = new Map(legend.filter((l) => l.key && !l.key.startsWith('X:')).map((l) => [l.key, l.pos]));
-  const termPos = new Map(legend.filter((l) => l.key?.startsWith('X:')).map((l) => [l.w, l.pos]));
   const dth = Math.min(th * 0.7, 3.5);
   for (const p of A.pack.placed) {
     const x = px + p.x, y = py + p.y;
     rect(x, y, p.w, p.h, LAYERS.device);
-    const no = p.role === 'X' ? termPos.get(p.w) : posOf.get(p.key);
-    if (p.w >= dth * 1.6) text(p.tag, x + p.w / 2, y + p.h / 2, Math.min(dth, p.w * 0.55), LAYERS.device, 1, 2, p.w < p.h ? Math.PI / 2 : 0);
-    if (no != null && p.role !== 'X') text(String(no), x + p.w / 2, y + p.h + 1.5, Math.min(dth, 3), LAYERS.device, 1, 1);
+    const no = posOf.get(p.key);
+    if (p.w >= Math.min(dth * 1.6, 3.6)) text(p.tag, x + p.w / 2, y + p.h / 2, Math.min(dth, p.w * 0.55), LAYERS.device, 1, 2, p.w < p.h ? Math.PI / 2 : 0);
+    if (no != null) text(String(no), x + p.w / 2, y + p.h + 1.5, Math.min(dth, 3), LAYERS.device, 1, 1);
   }
+  // kapı cihazları (kesik çizgi: plakanın önünde, kapıda); konum zaten muhafaza koordinatındadır
+  doorDevices(A).forEach(({ tag, x, y, w, h }, i) => {
+    rect(x, y, w, h, LAYERS.device, { lineType: 'DASHED' });
+    text(tag, x + w / 2, y + h / 2, Math.min(dth, w * 0.4), LAYERS.device, 1, 2);
+    text(String(posOf.get(`d:${i}`)), x + w / 2, y + h + 1.5, Math.min(dth, 3), LAYERS.device, 1, 1);
+  });
   // ölçüler (ilkel: uzatma çizgileri, ölçü çizgisi, eğik ok uçları, metin)
   const tick = (x, y) => line(x - 1.5, y - 1.5, x + 1.5, y + 1.5, LAYERS.dim);
   const dimH = (x1, x2, y0, yd, label) => { line(x1, y0, x1, yd - 3, LAYERS.dim); line(x2, y0, x2, yd - 3, LAYERS.dim); line(x1 - 3, yd, x2 + 3, yd, LAYERS.dim); tick(x1, yd); tick(x2, yd); text(label, (x1 + x2) / 2, yd + 2, th * 0.8, LAYERS.dim, 1, 1); };
@@ -1014,6 +1026,7 @@ export function frontViewSvg(A, { width = 360, theme = 'auto' } = {}) {
   for (const d of layout.ducts) { const f = A.fill.find((x) => x.id === d.id); const c = f?.status === 'over' ? '#c0392b' : f?.status === 'warn' ? '#c98a00' : '#7f7fff'; o += R(px + d.x, py + d.y, d.w, d.h, c, c + '22'); }
   for (const r of layout.rails) o += r.kind === 'rail' ? R(px + r.x0, py + r.y - 17.5, r.x1 - r.x0, 35, '#888', '#8882') : R(px + r.x0, py + r.y - r.h / 2, r.x1 - r.x0, r.h, '#888');
   for (const p of A.pack.placed) o += R(px + p.x, py + p.y, p.w, p.h, bad.has(p.key) ? '#c0392b' : p.role === 'X' ? '#2e9d57' : '#d4a017', bad.has(p.key) ? '#c0392b44' : '#d4a01722');
+  for (const d of doorDevices(A)) o += R(d.x, d.y, d.w, d.h, '#b0562f');
   return o + '</svg>';
 }
 

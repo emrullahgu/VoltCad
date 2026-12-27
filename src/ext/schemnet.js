@@ -232,7 +232,7 @@ export function assignCable(o, H = getHost()) {
   // bu kabloda seçili olmayan tellerin dolu damarları korunur
   const keep = new Map();
   const sel = new Set(ws);
-  if (cur) for (const [id, list] of M.usage.get(cur)?.cores || []) if (list.some((w) => !sel.has(w))) keep.set(id, list[0].signal);
+  if (cur) for (const [id, list] of M.usage.get(cur)?.cores || []) { const w = list.find((x) => !sel.has(x)); if (w) keep.set(id, w.signal); }
   const { assign, overflow } = autoAssign(cable, ws, { keep });
   for (const [d, ch] of wireCableChanges(assign, ref)) { if (!per.has(d)) per.set(d, []); per.get(d).push(...ch); }
   commitAcross(H.doc, per, `KABLO: ${cable.full || cable.dt || o.spec?.dt}`, { journal: { cmd: 'KABLO' } });
@@ -255,6 +255,7 @@ export function unassignCable(H = getHost()) {
   return ws.length;
 }
 
+const selectedSignals = (sn, H) => new Set(selectedWires(sn, H).map((w) => w.signal));
 /** Tel numaralama (tek geri alma adımı; ayarlar da aynı adımda saklanır) */
 export function runWireNumbering(opt, H = getHost()) {
   const md = modelDoc();
@@ -262,8 +263,7 @@ export function runWireNumbering(opt, H = getHost()) {
   const sn = buildSchemNet(md);
   let only = null;
   if (opt?.selection) {
-    const ws = selectedWires(sn, H);
-    only = new Set(ws.map((w) => w.signal));
+    only = selectedSignals(sn, H);
     if (!only.size) throw new Error(t('Yeniden numaralanacak telleri seçin'));
   }
   const plan = planWireNumbers(sn, { ...o, only: only || 'all' });
@@ -479,12 +479,12 @@ async function wireNumDialog() {
     const upd = () => {
       fmt.placeholder = SCHEMES[scheme.value].format;
       if (sayi(start.value) == null) { preview.replaceChildren(h('div', { style: 'color:var(--warn,#c80)' }, t('Başlangıç numarasını girin (0 yazılabilir)'))); return; }
-      const plan = planWireNumbers(sn, read());
-      const list = [...plan.numbers].filter(([s]) => s.wires.length).slice(0, 60);
+      const only = onlySel.checked ? selectedSignals(sn, H) : null, plan = planWireNumbers(sn, { ...read(), only });
+      const list = [...plan.numbers].filter(([s]) => s.wires.length && (!only || only.has(s))).slice(0, 60);
       preview.replaceChildren(...(plan.warnings || []).map((tt) => h('div', { style: 'color:var(--warn,#c80)' }, t('Uyarı: {msg}', { msg: tt }))),
         ...list.map(([s, no]) => h('div', {}, `${no || '—'} · ${s.name || t('adsız')} · ${[...new Set(s.pins.map((p) => p.ref))].slice(0, 4).join(', ')}`)));
     };
-    for (const x of [scheme, fmt, unnamed, start, keep]) { x.oninput = upd; x.onchange = upd; }
+    for (const x of [scheme, fmt, unnamed, start, keep, onlySel]) { x.oninput = upd; x.onchange = upd; }
     upd();
     f.append(h('h2', {}, t('Tel numaralama (TELNUM)')),
       h('p', { class: 'muted' }, t('{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.', { n: sn.signals.filter((s) => s.wires.length).length, n2: sn.wires.length })),

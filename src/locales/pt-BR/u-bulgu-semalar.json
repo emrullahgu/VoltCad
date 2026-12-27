@@ -1,0 +1,8 @@
+{
+  "{n} satır atlandı: adresi birden çok kanalda, İstasyon / Kart / Kanal sütunu gerekli ({v})": {
+    "one": "{n} linha ignorada: o endereço aparece em vários canais; são necessárias as colunas Estação / Cartão / Canal ({v})",
+    "other": "{n} linhas ignoradas: o endereço aparece em vários canais; são necessárias as colunas Estação / Cartão / Canal ({v})"
+  },
+  "Satır {line}: \"{a}\" adresi birden çok kanalda ({list}) — satır atlandı; Kimlik ya da İstasyon, Kart ve Kanal sütunu gerekli": "Linha {line}: o endereço \"{a}\" aparece em vários canais ({list}) — linha ignorada; é necessária a coluna ID ou as colunas Estação, Cartão e Canal",
+  "{name} (kapı)": "{name} (porta)"
+}
