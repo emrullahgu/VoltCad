@@ -51,7 +51,7 @@ const INST = { install: 'ground', formation: 'trefoil', bonding: 'both', L: 1, r
 test('OGKABLO raporu: yük akımı sınırla karşılaştırılır, aşımı sonuç listesine girer', () => {
   const P = { list: [], source: {} }; ev(P);
   const st = therm.thermState(); st.report = true;
-  const s = st.studies[0]; s.cable = structuredClone(C240); s.inst = { ...INST };
+  const s = st.studies[0]; s.cable = { ...structuredClone(C240), U: 20 }; s.inst = { ...INST }; s.sys = { len: 100, cosfi: 0.9, dUlim: 5, U: 20, cat: 'A', Ik: 10, tk: 1 }; // hat denetimleri tam: yalnız yük akımı yargılanır
   const run = (IL) => { s.Iload = IL; const ctx = { issues: [], findings: [] }; return [rapor(thermB, ctx), ctx]; };
   const [m, ctx] = run(5000);
   assert.match(m, /yük akımı 5\.000 A >/);

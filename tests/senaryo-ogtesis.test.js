@@ -62,6 +62,8 @@ function ortam() {
   P.ext.mvprot.pairs.ag.Imax = Math.round(ikSources(P.ext.mvprot, P).find((s) => s.key === 'bus').I);
   commitNet(normalizeNet({ system: 'TN-S', sources: [TR2] }), 'TR2');
   const th = thermState(); th.report = true; th.studies[0].Iload = 60; th.tx.enabled = false;
+  // 34,5 kV hat: 20,3/35 (42) kV kablo, bütün hat denetimleri tam
+  Object.assign(th.studies[0].cable, { U0: 20.3, U: 35, Um: 42 }); th.studies[0].sys = { len: 400, cosfi: 0.9, dUlim: 2, U: 34.5, cat: 'A', Ik: 8.4, tk: 1 };
   const O = { c, doc: c.doc, P, m: () => computeProject(P.list, P.source), kod: () => evaluate({ doc: c.doc, project: P }).findings };
   O.agCiz = () => { if (!O.doc.layers.has('E-HESAP')) { O.doc.addLayer('E-HESAP', '#00ff7f'); O.doc.addLayer('E-TOPRAKLAMA', '#00ff00'); } O.doc.addEntities('ağ', gridEntities(FR, egCalc(P.ext.earthgrid), { toM: 1 }).ents.filter((e) => e.type !== 'INSERT')); };
   O.pafta = () => assert.equal(generateViews({ views: ['device', 'sc'], all: true }, { apply: true }).ok, true);

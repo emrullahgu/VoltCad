@@ -61,6 +61,41 @@ Neher-McGrath (1957) karşılaştırması: aynı iç dirençlerle toprak ısıl 
 Re = ρ/2π·[ln(Dx/De) + LF·ln(4L·F/Dx)], Dx = 1,02·√(δ·24 h) (δ toprak ısıl yayınımı, varsayılan 0,0018 m²/h). LF = 1'de
 IEC değerine çok yakındır (ln(2u) ≈ arcosh u); LF < 1 çevrimsel yükün etkisini gösterir.
 
+## Hat denetimleri (uzunluk, kısa devre, gerilim sınıfı)
+
+OGKABLO penceresindeki **Şebeke ve hat** alanları doldurulunca akım taşıma kapasitesinin yanında üç denetim daha yapılır. Her biri
+"uygun", "uygun değil" ya da "kontrol edilemedi" olur; eksik alan adıyla yazılır ve hiçbir zaman "uygun" sonucu vermez.
+
+| Denetim | Bağıntı | Gereken alanlar |
+|---|---|---|
+| Gerilim düşümü | %e = 100·√3·I·ℓ·(R·cos φ + X·sin φ)/U; R: θmax sıcaklığındaki AC direnç × (1 + λ1), X = 2πf·(0,05 + 0,2·ln(2·GMD/dc)) mΩ/km, GMD üçgende s, düz dizilişte 2^⅓·s | uzunluk (m), yük akımı (A), cos φ, şebeke gerilimi (kV), sınır (%) |
+| Hat sonunda I"k3 | c·U/(√3·abs(Zş + Zk)); Zş = c·U/(√3·I"k3,baş), Rş = 0,1·Xş kabulü, kablo 20 °C, c = 1,1 (IEC 60909-0) | hat başında I"k3 (kA), uzunluk, şebeke gerilimi |
+| İletkenin kısa devre ısıl dayanımı | Ith²·tk ≤ K²·S²·ln[(θf + β)/(θi + β)] (IEC 60949); Cu K = 226, β = 234,5; Al K = 148, β = 228; θi = θmax, θf = 250 °C (XLPE, EPR, HEPR) | hat başında I"k3, arıza süresi tk (s) |
+| Gerilim sınıfı | kablo Um ≥ şebeke Um ve U0 ≥ aşağıdaki değer (IEC 60183, IEC 60502-2 Tablo 1) | şebeke gerilimi, toprak arızası sınıfı |
+
+- Isıl dayanım **hat başındaki** akımla denetlenir: kabloyu en çok ısıtan arıza besleme ucundaki arızadır. Uzunlukla azalan hat sonu akımı
+  bilgi olarak yazılır; hat sonundaki koruma ve teçhizat seçiminde kullanılır.
+- Ith, I"k3 değerinden doğru akım bileşeni eklenerek bulunur (IEC 60909-0, R/X = 0,1). tk 5 s üstündeyse adyabatik bağıntı kullanılmaz.
+  PE yalıtımın kısa devre sıcaklığı programda yoktur: sonuç "kontrol edilemedi" olur. Metal ekranın toprak arızası dayanımı denetlenmez.
+- Gerilim düşümü sınırı için hazır değer yoktur; dağıtım şirketinin ya da projenin sınırını siz girersiniz.
+- Kablo Um alanı boşsa Um kablonun U değerinden (3, 6, 10, 15, 20, 30 kV → 3,6, 7,2, 12, 17,5, 24, 36 kV), şebekenin Um alanı boşsa şebeke
+  geriliminden (ör. 15,8 → 17,5, 34,5 → 36 kV) alınır ve kabul olarak yazılır. Listede olmayan gerilimde Um girilmelidir (ör. 20,3/35 kV kabloda 42).
+
+| Um (kV) | U0 en az, sınıf A ve B (kV) | U0 en az, sınıf C (kV) |
+|---|---|---|
+| 7,2 | 3,6 | 6 |
+| 12 | 6 | 8,7 |
+| 17,5 | 8,7 | 12 |
+| 24 | 12 | 18 |
+| 36 | 18 | verilmez, "kontrol edilemedi" |
+
+Sınıf A: toprak arızası 1 dakika içinde açılır. Sınıf B: şebeke toprak arızasıyla kısa süre (genellikle en çok 1 saat) çalışır. Sınıf C: öteki
+şebekeler. Um yeterli olduğu hâlde kablonun U değeri şebeke geriliminden küçükse (ör. 34,5 kV şebekede 18/30 kV kablo) sonuç "kontrol
+edilemedi" olur; üreticinin onayı gerekir.
+
+Boş bırakılan alanların yerine kullanılan değerler (R20, θ0, frekans, θmax, derinlik, toprak direnci, eksen aralığı, dış çap) pencerede ve
+raporda "Kabuller" satırında yazılır.
+
 ## Trafo modeli (IEC 60076-7)
 
 Fark denklemleri (IEC 60076-7:2005 Ek C, denklem C.6–C.11; 2018 baskısında Ek F):
@@ -83,7 +118,7 @@ Isıl sabitler (x, y, k11, k21, k22, τo, τw) Tablo 5'ten soğutma türüne gö
 | Kod | Kapsam | Şiddet | Koşul |
 |---|---|---|---|
 | `OG.AMPASITE` | devre, pano beslemesi | uyarı | Hat gerilimi > 1 kV, kablo adında U0/U > 1 kV ya da OG kablo tipi (N2XS…, NA2XS…) varken Iz IEC 60364-5-52 tablosundan alınmış (Iz elle girilmemiş) |
-| `OG.KABLO` | proje | hata | OGKABLO etüdünde yük akımı > IEC 60287 akımı (rapora eklenmiş etütte yük akımı girilmemişse "kontrol edilemedi"; pencerenin kendi açtığı, hiç değiştirilmemiş örnek etüt sayılmaz) |
+| `OG.KABLO` | proje | hata | OGKABLO etüdünde yük akımı > IEC 60287 akımı; gerilim düşümü, kısa devre ısıl dayanımı ya da gerilim sınıfı uygun değil (eksik alanlar etüt başına tek iletide "kontrol edilemedi"; rapora eklenmiş etütte yük akımı girilmemişse "kontrol edilemedi"; pencerenin kendi açtığı, hiç değiştirilmemiş örnek etüt sayılmaz) |
 | `TRAFO.ISIL` | proje | uyarı / bilgi | Etüt "kural denetimine ekle" ile açıkken Tablo 4 sınırı aşılıyor ya da ortalama V > 1. Trafonun yükü bilinmiyor ve profil kurgusal örnekse "kontrol edilemedi" |
 
 Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO / TRAFOYASLANMA'dır.

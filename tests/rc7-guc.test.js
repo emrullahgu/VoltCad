@@ -13,6 +13,9 @@ import { newTccDevice } from '../src/tcc/devices.js';
 import { levelText } from '../src/selectivity.js';
 import { coordinate, pointsText } from '../src/mvprot.js';
 import { protFindings } from '../src/rules/calcfind.js';
+import { rateCable } from '../src/mvcable/iec60287.js';
+import { lineChecks, lineZ } from '../src/mvcable/checks.js';
+import { cableStudyFindings } from '../src/rules/mvcable.js';
 import { icnStatus } from '../src/rules/panel-level.js';
 import pack from '../src/rules/panel.js';
 
@@ -112,4 +115,46 @@ test('TMS öner: alt cihaz bir arıza durumunda değerlendirilemiyorsa değer ö
   s = ko(pts, { Imax: 5000, Imin: 500 }); assert.equal(s.items.length, 0, 'Ik maks eğri aralığının dışında: Ik min ile bulunan TMS önerilmez'); assert.match(s.miss, /Ik maks.*aralığı dışında/);
   s = ko({ ptsMin: pts.ptsMin }, { Imax: 900 }); assert.equal(s.items.length, 0); assert.match(s.miss, /toplam açma eğrisi girilmedi/);
   s = ko({}, { Imax: 900 }); assert.match(s.miss, /hazır sigorta eğrisi yoktur/);
+});
+
+// 12/20 kV 1×240 Cu, üçgen bitişik, iki uçtan topraklı, 1 m derinlik
+const KABLO = { cores: 1, mat: 'Cu', S: 240, dc: 18.4, R20: 0.0754, ks: 1, kp: 1, ins: 'XLPE', ti: 6.9, screen: { mat: 'Cu', type: 'wire', A: 25, t: 0.8 }, t3: 2.5, jacket: 'PE', U0: 12, U: 20 }, YER = { install: 'ground', formation: 'trefoil', bonding: 'both', L: 1, rhoSoil: 1, theta0: 20, f: 50 };
+const etut = (sys = {}, c = {}, o = {}) => ({ id: 'e', name: 'Fider', cable: { ...KABLO, ...c }, inst: YER, Iload: 300, sys: { len: 5000, cosfi: 0.9, dUlim: 5, U: 20, cat: 'A', Ik: 12, tk: 1, ...sys }, ...o });
+const denet = (s) => { const r = rateCable(s.cable, s.inst); return Object.fromEntries(lineChecks(s, r).map((q) => [q.key, q])); };
+
+test('OG kablo: gerilim düşümü ve hat sonu kısa devre akımı uzunlukla değişir (el hesabı)', () => {
+  const s = etut(), r = rateCable(s.cable, s.inst), Z = lineZ(s.cable, r);
+  // X = 2π·50·(0,05 + 0,2·ln(2·s/dc))·10⁻³ Ω/km, s = De
+  const X = 0.314159265 * (0.05 + 0.2 * Math.log((2 * r.geom.De) / 18.4)); assert.ok(Math.abs(Z.X * 1000 - X) < 1e-6 && X > 0.1 && X < 0.12, String(X)); assert.ok(Math.abs(Z.R20 * 1000 - 0.0754) < 1e-9); assert.ok(Z.R1 > r.R);
+  const pct = (100 * Math.sqrt(3) * 300 * 5 * (Z.R1 * 1000 * 0.9 + X * Math.sqrt(1 - 0.81))) / 20000, d = denet(s); assert.ok(Math.abs(d.dU.pct - pct) < 1e-6, `${d.dU.pct} ${pct}`); assert.equal(d.dU.ok, true);
+  assert.ok(Math.abs(denet(etut({ len: 10000 })).dU.pct - 2 * pct) < 1e-6); assert.equal(denet(etut({ len: 40000 })).dU.ok, false);
+  const Zs = (1.1 * 20) / (Math.sqrt(3) * 12), Xs = Zs / Math.hypot(1, 0.1), son = (1.1 * 20) / (Math.sqrt(3) * Math.hypot(0.1 * Xs + 5 * 0.0754, Xs + 5 * X));
+  assert.ok(son < 12); assert.match(d.Ik.text, new RegExp(`hat sonunda I"k3 = ${son.toFixed(2).replace('.', ',').replace(/0$/, '')} kA`)); assert.match(d.Ik.text, /hat başındaki akımla/);
+});
+
+test('OG kablo: iletkenin kısa devre ısıl dayanımı hat başındaki akımla; eksik ya da bilinmeyen veri "kontrol edilemedi"', () => {
+  // XLPE Cu, 90 → 250 °C: k = 226·√ln(484,5/324,5) = 143 A·√s/mm²; Ith, m > 0 olduğundan I"k'dan büyüktür
+  const d = denet(etut()); assert.equal(d.Ik.ok, true); assert.ok(d.Ik.Smin > 12000 / 143.1 && d.Ik.Smin < 1.06 * 12000 / 143, String(d.Ik.Smin));
+  assert.equal(denet(etut({ Ik: 40 })).Ik.ok, false); assert.equal(denet(etut({ Ik: 25, tk: 3 })).Ik.ok, false);
+  assert.ok(denet(etut({}, { mat: 'Al', R20: 0.125 })).Ik.Smin > 1.5 * d.Ik.Smin * 0.98);
+  for (const [y, c, re] of [[{ Ik: '' }, {}, /girilmedi: Hat başında/], [{ tk: '' }, {}, /girilmedi: Arıza süresi/], [{ tk: 10 }, {}, /5 s/], [{ Ik: -3 }, {}, /aralığında/], [{}, { ins: 'PE' }, /programda yok/]]) { const q = denet(etut(y, c)).Ik; assert.equal(q.ok, null, JSON.stringify([y, c])); assert.match(q.text, /kontrol edilemedi/); assert.match(q.text, re); }
+  assert.equal(denet(etut({ dUlim: '' })).dU.ok, null); assert.match(denet(etut({ dUlim: '' })).dU.text, /girilmedi: Gerilim düşümü sınırı.*%e = /); assert.match(denet(etut({ len: '' })).dU.text, /girilmedi: Kablo uzunluğu/);
+});
+
+test('OG kablo: gerilim sınıfı U0/U(Um), şebeke gerilimi ve toprak arızası sınıfıyla karşılaştırılır', () => {
+  const g = (sys, c) => denet(etut(sys, c)).class, bak = (sys, c, ok, re) => { const q = g(sys, c); assert.equal(q.ok, ok, q.text); if (re) assert.match(q.text, re); };
+  bak({}, {}, true, /12\/20\(24\) kV.*sınıf A.*şebeke Um = 24 kV anma geriliminden/); bak({ cat: 'B' }, {}, true); bak({ cat: 'C' }, {}, false, /12 kV < 18 kV/); bak({ cat: 'C' }, { U0: 18, U: 30 }, true);
+  bak({ cat: '' }, {}, null, /sınıfı.*seçilmedi/); bak({ U: '' }, {}, null, /girilmedi: Şebeke gerilimi/); bak({ U: 34.5 }, {}, false, /Um = 24 kV < şebeke Um = 36 kV/);
+  bak({ U: 34.5 }, { U0: 18, U: 30 }, null, /üreticinin onayı/); bak({ U: 34.5 }, { U0: 20.3, U: 35, Um: 42 }, true); bak({ U: 34.5 }, { U0: 20.3, U: 35 }, null, /kablonun Um/); bak({ U: 34.5, cat: 'C' }, { U0: 20.3, U: 35, Um: 42 }, null, /değer vermez/);
+  bak({ U: 27 }, { U0: 18, U: 30 }, null, /Um bilinmiyor/); bak({ U: 27 }, {}, false); bak({ U: 27, Um: 36 }, { U0: 18, U: 30 }, true); bak({ Um: 15 }, {}, null, /küçük/);
+});
+
+test('OG kablo: boş alanların yerine kullanılan değerler adıyla yazılır; eksik denetim yalnız rapora eklenmiş etütte bildirilir', () => {
+  const { theta0, f, ...yer } = YER, r = rateCable({ ...KABLO, R20: '' }, yer), k = r.assumptions.join('; ');
+  assert.match(k, /R20 girilmedi.*0,0718 Ω\/km/); assert.match(k, /θ0 girilmedi, 20 °C/); assert.match(k, /frekans girilmedi, 50 Hz/); assert.match(k, /θmax girilmedi.*90 °C/); assert.doesNotMatch(k, /gömme derinliği/);
+  assert.equal(rateCable({ ...KABLO, R20: '' }, { ...YER, theta0: '' }).ok, false, 'silinmiş ortam sıcaklığı yine istenir');
+  const kod = (s, report = true) => cableStudyFindings({ report, studies: [s, s] }).filter((_, i) => i < 2).map((x) => x.severity);
+  const eski = etut({}, {}, { sys: undefined });
+  assert.deepEqual(kod(eski, false), [], 'eski proje aynı sonucu verir'); assert.deepEqual(kod(eski), ['unchecked', 'unchecked'], 'etüt başına tek ileti'); assert.deepEqual(kod(etut()), []);
+  assert.equal(cableStudyFindings({ studies: [etut({ U: 34.5 })] })[0].severity, 'error');
 });
