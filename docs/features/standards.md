@@ -1,8 +1,8 @@
 # CAD standartları denetimi (STANDARDS / CHECKSTANDARDS / LAYTRANS)
 
-**Dosyalar:** `src/standards.js` (saf mantık: dosya biçimi, denetim, düzeltme planı, rapor), `src/ext/standards.js` (komutlar ve diyaloglar), `tests/standards.test.js`. Çekirdekte tek küçük değişiklik: `parser.worker.js` DWG/DXF'in `DIMSTYLE` tablosunu da (`db.dimstyles`) aktarır.
+**Dosyalar:** `src/standards.js` (saf mantık: dosya biçimi, denetim, düzeltme planı, rapor), `src/ext/standards.js` (komutlar ve diyaloglar), `tests/standards.test.js`. <!-- geliştirici -->Çekirdekte tek küçük değişiklik: `parser.worker.js` DWG/DXF'in `DIMSTYLE` tablosunu da (`db.dimstyles`) aktarır.<!-- /geliştirici -->
 
-Kalıp: "denetle → raporla → onar" (ezdxf `src/ezdxf/audit.py`, MIT — yalnız yaklaşım alındı, kod kopyalanmadı).
+<!-- geliştirici -->Kalıp: "denetle → raporla → onar" (ezdxf `src/ezdxf/audit.py`, MIT — yalnız yaklaşım alındı, kod kopyalanmadı).<!-- /geliştirici -->
 
 ## Ne yapar
 - Çizimdeki **katmanları**, kullanılan **çizgi tiplerini**, **yazı stillerini** ve **ölçü stillerini** bir ya da birden çok standart dosyasıyla karşılaştırır.
@@ -121,10 +121,10 @@ Verilmeyen özellik denetlenmez.
 - **Geri alma:** Tablo görüntüleri önce/sonra olarak saklanır. Blok ve pafta nesnelerindeki alan değişiklikleri kaydedilir. Model nesneleri `doc.commit` ile tek adımda işlenir. Geri al / yinele sonrasında katman paneli yenilenir.
 
 ## Sınırlamalar
-- Ölçü stili adları DXF'e yazılırken korunmaz. DXF 2004 yazıcısı VoltCAD dışı ölçüleri `Standard`, VoltCAD ölçülerini `VOLTCAD*` stilleriyle yazar. Ölçü stili tablosu yalnız bellekte ve denetimde kullanılır.
+- Çizimin ölçü stilleri `.vcad` ve DXF'te kendi adlarıyla saklanır ([dimstyle.md](dimstyle.md)). Standart denetimi ise ayrı bir tabloya bakar: yalnız DWG/DXF açılırken okunan stil değerlerini denetler.
+  - `.vcad` açılınca stil değerleri denetlenmez; yalnız ölçülerin stil adları denetlenir.
   - VoltCAD ölçülerinin özellik düzeltmesi (yazı yüksekliği, ok, hane) dosyaya yansır.
-  - Ad ve tablo düzeltmeleri `.vcad` içinde ölçünün `styleName` alanında kalır, DXF'e geçmez.
-  - `.vcad` açılınca DIMSTYLE tablosu boştur; yalnız ölçülerin stil adları denetlenir.
+  - Stil değerlerinde yapılan düzeltme çizimin stil tablosuna geçmez. Stili `DIMSTYLE` ile de düzeltin.
 - Katman saydamlığı DXF'ten okunur ve DXF 2004'e yazılır; DWG'den okunamaz. Dosyada değeri olmayan katmanın saydamlığı "bilinmiyor" sayılır ve denetlenmez.
 - Katmanların çizdirme (plot), dondurma ve açık/kapalı durumları ile çizdirme stilleri denetlenmez. Çok satırlı ölçü stili ayarları (birim biçimi, ok bloğu vb.) de denetlenmez.
 - Canlı bildirim yalnız model alanındaki değişikliklerde çalışır. Katman diyaloğundaki renk değişikliği bir çizim değişikliği olayı üretmediği için bir sonraki değişiklikte fark edilir.

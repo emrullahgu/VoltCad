@@ -1,6 +1,6 @@
 # Bulguların kural motoruna taşınması (Dalga 2c-14b)
 
-**Ne yapar:** Bağlantı denetimi (NETDENETIM), harmonik analizi, OG/AG koruma koordinasyonu, yıldırımdan korunma ve pano cetveli uygunsuzlukları tek bulgu şemasıyla (SIMARIS/EPLAN araştırması §4.3; `src/rules.js`) üretilir. Sonuç olarak:
+**Ne yapar:** Bağlantı denetimi (NETDENETIM), harmonik analizi, OG/AG koruma koordinasyonu, yıldırımdan korunma ve pano cetveli uygunsuzlukları tek bulgu şemasıyla<!-- geliştirici --> (SIMARIS/EPLAN araştırması §4.3; `src/rules.js`)<!-- /geliştirici --> üretilir. Sonuç olarak:
 
 - **MESAJLAR** paleti (KURALDENETIM ile) bu hesapların bulgularını da gösterir: şiddet, kod, madde başvurusu, düzeltme önerisi, yok say / geri al, CSV ve tıklayınca çizimde yakınlaş + seç.
 - **NETDENETIM** diyaloğu, kural motorunun `net` paketiyle aynı bulguların görünümüdür: her satırda kod ve öneri, "Seç (n)" ve **Yok say / Geri al** (MESAJLAR ile ortak yok sayma listesi; .vcad ve DXF XDATA ile saklanır); "Mesajlar" düğmesi paleti açar.
@@ -24,8 +24,8 @@ Bulgu şeması (değişmedi, `src/rules.js`): `{id, code, severity, message, tex
 
 | Paket (`source`) | Dosya | Veri | Kodlar |
 |---|---|---|---|
-| `net` (`net`) | `src/rules/net.js` (mevcut), görünüm `src/rules/views.js` | bağlantı grafiği `G.issues` | `NET.<TÜR>` |
-| `panel` (`dim`) | `src/rules/panel.js`, `panel-rows.js` (mevcut) | pano projesi | `PNL.*` |
+| `net` (`net`) | <!-- geliştirici -->`src/rules/net.js` (mevcut), görünüm `src/rules/views.js`<!-- /geliştirici --> | bağlantı grafiği `G.issues` | `NET.<TÜR>` |
+| `panel` (`dim`) | <!-- geliştirici -->`src/rules/panel.js`, `panel-rows.js` (mevcut)<!-- /geliştirici --> | pano projesi | `PNL.*` |
 | `harm` (`pq`) | `src/rules/calc.js` | `project.ext.harmonics` | `HARM.TDD`, `HARM.IH`, `HARM.THDV`, `HARM.VH`, `HARM.RES`, `HARM.TRAFO`, `HARM.INPUT`, `HARM.NOTE` |
 | `prot` (`tcc`) | `src/rules/calc.js` | `project.ext.mvprot` | `PROT.CTI`, `PROT.INRUSH`, `PROT.WITHSTAND`, `PROT.INPUT`, `PROT.NOTE` |
 | `lps` (`lps`) | `src/rules/calc.js` | `project.ext.lightning` (`last` analiz özetleri + ayırma mesafesi girdileri) | `LPS.PLAN`, `LPS.SECT`, `LPS.MESH`, `LPS.DOWN`, `LPS.SEP` |
@@ -37,7 +37,7 @@ Bulgu şeması (değişmedi, `src/rules.js`): `{id, code, severity, message, tex
 - **Kararlı kimlik:** hesap bulgularının kimliği kod + anahtardan (ör. `LPS.PLAN`, anahtar `plan`; CTI: üst / alt cihaz kimliği + arıza durumu; trafo kontrolleri: trafo kimliği + kontrol kimliği `inrush` / `th3` / `th1` — etiket tk değerini içerdiğinden kullanılmaz, tk değişince yok sayma korunur) türetilir; çizim nesnesi kimliklerinden bağımsızdır → yok sayma yeniden hesapta korunur, düzelen bulgu bir değerlendirme boyunca "Düzeldi" görünür.
 - **Yakınlaş / seç:** harmonik → `E-HARMONIK`, koruma → `E-KORUMA-TCC` katmanındaki yerleştirilmiş grafik; yıldırım → `YK-KORUNMAYAN` (plan), `YK-KESIT-TEMAS` (kesit), `YK-AG-HATA` (ağ), `YK-INIS` (iniş), `YK-INIS` + `YK-ILETKEN` (ayırma). Bulgu başına en çok 2000 nesne. Çizimde karşılığı yoksa palet "çizimde karşılığı yok" der.
 - Hesaplar proje verisinin **kopyası** üzerinde yapılır; proje değişmez. Harmonik paketi, diyaloğun açılışta koyduğu örnek yük değiştirilmemiş ve çalışma rapora eklenmemişse bulgu üretmez. Koruma paketi cihaz yoksa, yıldırım paketi analiz yapılmamışsa (boş `last`) bulgu üretmez.
-- Paketler `src/ext/findings.js` tarafından yerleşik olarak kaydedilir (`registerCalcPacks`); aynı kimlikli kullanıcı JSON paketi yüklenemez.
+- <!-- geliştirici -->Paketler `src/ext/findings.js` tarafından yerleşik olarak kaydedilir (`registerCalcPacks`); aynı kimlikli kullanıcı JSON paketi yüklenemez.<!-- /geliştirici -->
 
 ## Bağıntılar ve madde başvuruları
 
@@ -60,7 +60,7 @@ Madde numaraları kendi ifademizle verilir; standart metni kopyalanmamıştır. 
 | `LPS.SEP` | Hata | d < s = ki·(kc/km)·l | IEC 62305-3:2010 6.3, denklem (4), Tablo 10–12 |
 | `PNL.ICN` | Hata | Icn < Ik3 | IEC 60364-4-43 434.5.1 |
 | `PNL.FEEDIZ` | Hata | ana şalter In > besleme Iz′ | IEC 60364-4-43 433.1 |
-| `PNL.*` satır kuralları | — | `src/rules/panel-rows.js` (433.1, 525, 411.4.4, 411.4.5, 411.3.3, IEC 60898-1 bantları) | rules.md |
+| `PNL.*` satır kuralları | — | <!-- geliştirici -->`src/rules/panel-rows.js` <!-- /geliştirici -->(433.1, 525, 411.4.4, 411.4.5, 411.3.3, IEC 60898-1 bantları) | rules.md |
 
 2024 baskısında IEC 62305-3 tablo numaraları değişmiştir (lightning.md); kodlar 2010 numaralandırmasıyla verilir.
 

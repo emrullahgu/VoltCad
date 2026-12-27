@@ -7,7 +7,7 @@ gelir, düz dolgular SOLID tarama olur.
 
 - Motor (saf, DOM'suz): `src/pdfimport2.js` — testler `tests/pdfimport2.test.js`
 - Diyalog, komutlar, sistem değişkenleri: `src/ext/pdfimport2.js`
-- Eski API: `src/pdfimport.js` `importPdf()` artık yeni motoru çağırır; `{legacy: true}` ile eski motor (yedek) çalışır.
+- <!-- geliştirici -->Eski API: `src/pdfimport.js` `importPdf()` artık yeni motoru çağırır; `{legacy: true}` ile eski motor (yedek) çalışır.<!-- /geliştirici -->
   Eski API'nin varsayılanı korunur: `fills` verilmezse dolgular kapalı çizgi olarak gelir.
 
 ## Komutlar
@@ -156,6 +156,7 @@ kapalıysa (bit 4, AutoCAD) dolgular hiç alınmaz (`B`/`b` gibi dolgu + kontur 
 
 ## Sınırlar
 
+- PDF'teki yeri belirlenemeyen yazı alınır, ama rengini ve katmanını kendinden önceki yazıdan alabilir.
 - Raster resimler, gölgeleme (shading) ve desenli dolgular alınmaz (resim altlık için `IMAGE`).
 - Kırpma yolları (`W`, `W*`), form kutusu ve sayfa kutusu uygulanır (r6): dışarıda kalan çizgi, yay ve dolgu kesilir, dışarıdaki yazı alınmaz. Dikdörtgen
   olmayan kırpma **çevreleyen dikdörtgeniyle** yaklaşık uygulanır; bu durumda biraz fazla içerik gelebilir. Kısmen dışarıda kalan yazı bütün gelir.
@@ -178,5 +179,5 @@ doc.addEntities('PDF içe aktar', r.entities);
 // r: {entities, pages, page, pageList, texts, stats, layers, linetypes, ocgs}
 ```
 
-Eklenti API'si: `registerFileImporter(uzantı, (ad, buffer, {path, ensureDrawing, busy}) => …)` (`src/ext-api.js`,
-`// ---- d2/pdfimport2 ----` bloğu) — `main.js openAny` kayıtlı içe aktarıcıyı yerleşik olandan önce dener.
+<!-- geliştirici -->Eklenti API'si: `registerFileImporter(uzantı, (ad, buffer, {path, ensureDrawing, busy}) => …)` (`src/ext-api.js`,
+`// ---- d2/pdfimport2 ----` bloğu) — `main.js openAny` kayıtlı içe aktarıcıyı yerleşik olandan önce dener.<!-- /geliştirici -->

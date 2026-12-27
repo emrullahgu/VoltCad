@@ -18,8 +18,8 @@ empedansı OG şebekesinin katsayısıyla bulunur: ZQ = cQ·Un²/S"kQ, cQ = 1,10
 - Ayarlarda "Elektrik raporuna ekle" işaretlenirse elektrik hesap raporuna "Kısa devre akımları" bölümü eklenir
   (varsayılan kapalı: mevcut rapor çıktısı değişmez).
 - LISP: `(vc:sc-ik3max "ADP")`, `(vc:sc-ik1min "ADP/3")`, `(vc:sc-ik1max …)`, `(vc:sc-ip …)` → kA.
-- Eklenti API'si (`src/ext-api.js`, `// ---- d2y/sc2 ----`): `registerShortCircuitSource(fn)`, `getShortCircuit(ctx)` —
-  boyutlandırma (2c-8) ve diğer birimler Ikmax / Ikmin değerlerini ve belirleyici modu buradan alır.
+- <!-- geliştirici -->Eklenti API'si (`src/ext-api.js`, `// ---- d2y/sc2 ----`): `registerShortCircuitSource(fn)`, `getShortCircuit(ctx)` —
+  boyutlandırma (2c-8) ve diğer birimler Ikmax / Ikmin değerlerini ve belirleyici modu buradan alır.<!-- /geliştirici -->
 
 Kaynaklar (şebeke, OG+trafo, trafo, jeneratör, KGK, FV, depolama), kuplajlar ve işletme modları `AGMODELI` /
 `ISLETMEMODU` ile girilir. Kısa devreye özgü ek veriler (trafo bağlantı grubu, Z0/Z1 oranı, jeneratör x(0), evirici
@@ -36,8 +36,8 @@ faz-toprak sınırı) KISADEVRE → "Ayarlar ve kaynaklar" görünümünde giril
 
 ## Model
 
-Hesap `src/net/shortcircuit.js` (`solveMode`, `scAnalyze`, `scCsv`) içindedir; temel bağıntılar `src/sc60909.js`
-dosyasının sonuna eklenen "2c-6" bölümündedir; karmaşık matris ve birleşim-bul yardımcıları `src/net/sczbus.js`.
+<!-- geliştirici -->Hesap `src/net/shortcircuit.js` (`solveMode`, `scAnalyze`, `scCsv`) içindedir; temel bağıntılar `src/sc60909.js`
+dosyasının sonuna eklenen "2c-6" bölümündedir; karmaşık matris ve birleşim-bul yardımcıları `src/net/sczbus.js`.<!-- /geliştirici -->
 
 Her işletme modu ve her enerjili ada için:
 
@@ -106,7 +106,7 @@ gerekçe yazılır (eskiden XT sessizce 0 alınıyordu).
 
 Not (KT, en küçük akım): KT = 0,95·cmax/(1 + 0,6·xT) tipik dağıtım trafolarında 1'den BÜYÜKTÜR (ör. 1000 kVA, uk %6:
 KT = 1,0092). KT'nin en küçük akımda uygulanmaması empedansı küçültür, Ik3min / Ik1min'i ~%1 BÜYÜK verir — yani
-güvenli taraf DEĞİLDİR. Fark küçüktür ve mevcut panel.js / `sourceLoopZ` hesabıyla birebir tutarlılık için böyle
+güvenli taraf DEĞİLDİR. Fark küçüktür ve PANO hesabıyla birebir tutarlılık için böyle
 bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırakılmalıdır.
 
 ## Varsayımlar ve tipik değerler (standart değeri DEĞİL — kullanıcı değiştirir)
@@ -116,10 +116,10 @@ bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırak
 - AG şebeke bağlantısı (trafosuz) Z(0) = Z(1) (oran ayarlanabilir).
 - Jeneratör X(0) girilmezse 0,5·X"d; R0 = (RGf/X"d)·X0; KG sıfır bileşene de uygulanır.
 - Kablo X(0) = 4·X(1) (ayar `x0ratio`): (2Z(1)+Z(0))/3 = R + R_PE + j2X döngüsünü verir ve mevcut `cableLoopZ` ile
-  tutarlıdır; θe = 70 °C ile en küçük Ik1, panel.js döngü hesabıyla birebir aynıdır (testte denetlenir).
+  tutarlıdır; θe = 70 °C ile en küçük Ik1, PANO döngü hesabıyla birebir aynıdır.
 - Devre kablosunda PE kesiti faz kesitine eşit alınır; besleme kablosunda `Spe` girilmişse o kullanılır. x′ pano `x`
   değeridir (varsayılan 0,08 Ω/km).
-- Motor η ve kst girilmezse 0,85 ve 7 (panel.js kabulleri); kutup çifti p = 1 (q büyük → Ib büyük, güvenli taraf).
+- Motor η ve kst girilmezse 0,85 ve 7 (PANO kabulleri); kutup çifti p = 1 (q büyük → Ib büyük, güvenli taraf).
 - KGK / FV / depolama akım sınırı k·Ir ürün / kullanıcı verisidir (ağ modeli varsayılanları 1,5 / 1,2).
 - Kesme akımında μ, q için tmin listelenen değerlerin (0,02 / 0,05 / 0,1 / 0,25 s) arasındaysa küçük olanın bağıntısı.
   Ith'de n = 1 (jeneratör yakınında güvenli taraf).

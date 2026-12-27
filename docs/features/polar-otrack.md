@@ -28,7 +28,7 @@ AutoCAD'deki çizim yardımcılarının davranışı, tuşları, istemleri, vars
 - **Kesişim:** iki farklı noktanın yolları ya da bir iz yolu ile tabandan çıkan polar ışını imlecin yakınında kesişiyorsa imleç kesişime oturur (küçük ✕ işareti). İpucu: `Uç nokta: < 90°, Polar: < 0°`.
 - **Ortho ile:** Ortho açıkken iz yolları yalnız diktir; Ortho doğrusunu kesen iz yolu varsa imleç kesişime oturur.
 - **Doğrudan mesafe:** imleç bir iz yolundayken yazılan sayı **edinilen noktadan** yol boyunca, imlecin bulunduğu yöne ölçülür (AutoCAD). Polar ışınında mesafe tabandan ve tam polar açısındadır. Bir nokta kabul edildikten sonra fare kıpırdamasa da ışınlar yeni tabandan yeniden kurulur; mesafe hep geçerli tabandan ölçülür.
-- TT (Ü1.7 geçici iz noktası) OTRACK kapalıyken de aynı yolları verir.
+- TT (<!-- geliştirici -->Ü1.7 <!-- /geliştirici -->geçici iz noktası) OTRACK kapalıyken de aynı yolları verir.
 
 ### F9 yakalama: ızgara ve PolarSnap
 - **Izgara yakalaması (SNAPTYPE 0):** imleç UCS'de `SNAPUNIT` X/Y adımlarına kenetlenir (komut ya da tutamaç sürüklerken; boşta imleç serbesttir, seçim için). Yakalama açıkken polar/iz yolları imleci ızgaradan koparmaz; ızgara noktası bir yolun tam üzerindeyse yol görünür.
@@ -64,7 +64,7 @@ Tüm komutlar inceleme modunda izinlidir (yalnız imleç yardımcısıdır, geom
 - Etkin düzlemin eksenleri: sol 90°/150°, üst 30°/150°, sağ 30°/90°. Izgara, F9 yakalaması, Ortho, OTRACK dik yolları ve artı imleci bu eksenleri kullanır; Polar açıksa izometrik doğrultular da izlenir. Izgara ve yakalamada yalnız Y aralığı geçerlidir (AutoCAD); düğümler `(i·s·cos30°, i·s/2 + j·s)`.
 - `ELİPS` › **İzodaire (I)**: merkez ve yarıçap/çap. Büyük yarı eksen `r·√1,5`, oran `1/√3`, doğrultu düzlemin normaline dik (sol 120°, üst 0°, sağ 60°).
 - `SNAPANG` (derece, UCS'ye göre) ızgarayı, yakalamayı, Ortho'yu ve artıyı döndürür; `SNAPBASE` ızgaranın geçtiği noktadır. `SNAPSTYL`, `SNAPISOPAIR` da yazılabilir. Dördü de çizim sekmesine aittir.
-- Matematik `src/draftframe.js`, komutlar `src/ext/isodraft.js`.
+- <!-- geliştirici -->Matematik `src/draftframe.js`, komutlar `src/ext/isodraft.js`.<!-- /geliştirici -->
 
 ## Kalıcılık
 Yardımcıların açık/kapalı durumu ve değişkenler kullanıcı tercihi olarak saklanır (`voltcad.prefs`). `SNAPMODE`, `SNAPUNIT`, `GRIDMODE`, `GRIDUNIT` AutoCAD'de çizimle saklanır; burada `drawing` kapsamlıdır (.vcad'e yazılır) ama DXF başlığına (`$SNAPUNIT` …) henüz yazılmaz ve DXF açılınca okunmaz.

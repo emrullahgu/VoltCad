@@ -12,8 +12,8 @@ Santral, trafo merkezi ve endüstriyel tesislerin DC yardımcı sistemleri (110 
 - **KGK özerkliği** — IEC 62040-3 "depolanmış enerji süresi" için tasarım tahmini (Peukert ya da sabit güç tablosu),
 - **akü odası havalandırması** — IEC 62485-2: Q = 0,05·n·Igas·Crt·10⁻³ m³/h, doğal havalandırma açıklığı, güvenlik mesafesi.
 
-Kaynak: Dalga 3 planı (2026-12-02) "dcsys" birimi ve §4 madde 4–5; diğer araçlar araştırma belgesi (2026-12-01) §8.2
-"IEC 61660-1 DC kısa devre + DC ark + UPS/akü".
+<!-- geliştirici -->Kaynak: Dalga 3 planı (2026-12-02) "dcsys" birimi ve §4 madde 4–5; diğer araçlar araştırma belgesi (2026-12-01) §8.2
+"IEC 61660-1 DC kısa devre + DC ark + UPS/akü".<!-- /geliştirici -->
 
 > **Sorumluluk.** Sonuçlar tasarım yardımıdır. Standart şekillerinden okunan değerler girilmediğinde kestirim kullanılır ve
 > sonuçta "yaklaşık" yazılır. Madde/şekil numaraları belirtilen baskılara göredir ve kullanıcı tarafından doğrulanmalıdır.
@@ -191,12 +191,12 @@ IEEE 1584-2018'de DC yöntemi yoktur.
 
 ```
 Iarc = 0,5 · Ibf,  Parc = 0,25 · Vsys · Ibf
-E [cal/cm²] = 0,01 · Vsys [V] · Iarc [A] · T [s] / D² [cm]     (açık hava; 1/(8π) ≈ 0,01)
+E [cal/cm²] = 0,01 · Vsys [V] · Iarc [A] · T [s] / D² [cm]     (açık hava; 1/(8π·4,184) ≈ 0,0095 ≈ 0,01; 1 cal = 4,184 J)
 AFB : E = 1,2 cal/cm² (5,0 J/cm²) uzaklığı
 ```
 
-Muhafaza içi ark için isteğe bağlı ~3 kat çarpan. Hesap `src/arcflash/dguv.js dcDoan` ile aynıdır (ARKPARLAMA'nın DC
-bara satırıyla tutarlı). Rapor ve pencere etiketi: **"Yöntem: Doan (muhafazakâr yaklaşım, Iarc = 0,5·Ibf)"**.
+Muhafaza içi ark için isteğe bağlı ~3 kat çarpan. Hesap ARKPARLAMA'nın DC
+bara satırıyla aynıdır. Rapor ve pencere etiketi: **"Yöntem: Doan (muhafazakâr yaklaşım, Iarc = 0,5·Ibf)"**.
 
 **Stokes–Oppenlander (isteğe bağlı):**
 

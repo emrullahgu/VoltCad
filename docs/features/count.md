@@ -32,7 +32,7 @@
 - Çizim değiştikçe (ekle, sil, geri al…) palet ~0,25 s içinde kendiliğinden yenilenir.
 
 ## Sayım modeli ve bağıntılar
-- **Örnek**: her INSERT, MINSERT'te her hücre için ayrı örnek verir. Hücre dönüşümü çizimle (`geometry.js` tess) aynıdır: `M = T(ip)·R(rot)·T(c·Δsütun, r·Δsatır)·S(sx, sy)·T(−taban)`. Örnek konumu `M·taban` (= hücrenin ekleme noktası), dünya açısı `atan2(M₁, M₀)`, ölçeği `√|det M|`, aynası `det M < 0`. OCS normali −Z olan eklemelerde önce `FLIP_OCS` uygulanır.
+- **Örnek**: her INSERT, MINSERT'te her hücre için ayrı örnek verir. <!-- geliştirici -->Hücre dönüşümü çizimle (`geometry.js` tess) aynıdır: `M = T(ip)·R(rot)·T(c·Δsütun, r·Δsatır)·S(sx, sy)·T(−taban)`.<!-- /geliştirici --> Örnek konumu `M·taban` (= hücrenin ekleme noktası), dünya açısı `atan2(M₁, M₀)`, ölçeği `√|det M|`, aynası `det M < 0`. OCS normali −Z olan eklemelerde önce `FLIP_OCS` uygulanır.
 - **İç içe**: iç blok dönüşümü `M_iç = M_üst·M_yerel`. Katman mirası: `0` katmanındaki iç blok üst eklemenin katmanını alır (AutoCAD kuralı). Dinamik bloklarda yalnız etkin durumun nesneleri açılır. Derinlik en çok 16'dır; döngüsel blok başvurusu yeniden sayılmaz.
 - **Adet**: `sütun × satır` (`insertCount`, `src/count.js`). Metraj (`src/boq.js`) aynı ortak işlevi kullanır.
 - **Kapsam**: örneğin ekleme noktası alanda ise sayılır (kenar üstü içeride). MINSERT hücre hücre, iç içe örnekler kendi dünya konumuyla değerlendirilir. Pencere için `x₀ ≤ x ≤ x₁, y₀ ≤ y ≤ y₁`, sınır için ışın atma (çift-tek kuralı) kullanılır. Seçim kapsamında seçili üst düzey INSERT'lerin tüm örnekleri sayılır.

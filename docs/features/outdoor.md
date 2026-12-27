@@ -4,7 +4,7 @@
 
 - **DISALAN:** seçilen kapalı polyline(lar) dış görev alanı olur. Hesap ızgarası, Em / Emin / Uo, tüm ızgara gözlemcileri ve bakış yönleri için GR, görev profili denetimi (✓/✗).
 - **ISIKKIRLILIGI:** komşu mülk pencerelerinde düşey aydınlık düzeyi Ev, pencereye doğru armatür ışık şiddeti I ve tesisin yukarı ışık oranı ULR. Çevre bölgesini (E0–E4) ve dönemi (kısıtlama saatinden önce / sonra) kullanıcı seçer.
-- **DISKURAL:** `src/rules/en12464-2.json` biçimindeki kural / sınır tablosunun proje kopyasını düzenler (JSON).
+- **DISKURAL:** Dış alan kural / sınır tablosunun proje kopyasını düzenler (JSON).
 
 Kod:
 - `src/light/outdoor.js`: saf hesap (DOM yok). Dış alan yüzeyi (calcsurf), ızgara ve aydınlık düzeyi (illum.js), istatistik, GR (nokta, tarama, alan), gereksinim denetimi.
@@ -13,7 +13,7 @@ Kod:
 - `src/ext/outdoor.js`: arayüz. Komutlar, diyaloglar, çizime yazma, proje verisi, elektrik hesap raporu bölümü (`registerReportSection`) ve AYDRAPOR katkısı (`registerLightReportPart`, anahtar `outdoor`).
 - `tests/outdoor.test.js` (saf hesap), `tests/outdoor-ext.test.js` (komutlar, saklama, rapor).
 
-Yeni `ext-api` kancası eklenmedi; mevcut `registerLightReportPart`, `registerReportSection`, `extData` kullanılır. Armatür sahnesi YUZEYHESAP ile aynı kuralla kurulur (`src/ext/lightcalc.js` `buildScene`: FOTOMETRİ tipleri, blok eşlemesi, ARMATURTIPI, eğim / yönelme dahil).
+<!-- geliştirici -->Yeni `ext-api` kancası eklenmedi; mevcut `registerLightReportPart`, `registerReportSection`, `extData` kullanılır.<!-- /geliştirici --> Armatür sahnesi YUZEYHESAP ile aynı kuralla kurulur (<!-- geliştirici -->`src/ext/lightcalc.js` `buildScene`: <!-- /geliştirici -->FOTOMETRİ tipleri, blok eşlemesi, ARMATURTIPI, eğim / yönelme dahil).
 
 ## Komutlar
 
@@ -63,7 +63,7 @@ Kural tablosu (`src/rules/en12464-2.json`):
 
 Izgara bağıntısı EN 12464-1 ile aynıdır (EN 12464-2:2014 ızgara maddesi — madde numarası doğrulanmalı): p = 0,2 · 5^log10(d) ≤ 10 m. d hesap alanının uzun kenarıdır [m]. Hücre en / boy oranı ≤ 2'dir ve hesap noktaları hücre merkezleridir. Uygulama `calcsurf.surfaceGrid` ile yapılır, dış alanda kenar bandı yoktur.
 
-Her noktada E, `illum.js` doğrudan bileşenidir: E = Σ k · I(C, γ) · cos ε / d². Yatay yüzeyde ölçü Eh, eğik yüzeyde yüzeye diktir. İstatistik: Em ortalama, Emin, Uo = Emin / Em.
+Her noktada E, nokta kaynak yönteminin doğrudan bileşenidir: E = Σ k · I(C, γ) · cos ε / d². Yatay yüzeyde ölçü Eh, eğik yüzeyde yüzeye diktir. İstatistik: Em ortalama, Emin, Uo = Emin / Em.
 
 ### GR (CIE 112:1994 yöntemi)
 
@@ -107,7 +107,7 @@ ULR = Σ Φ_üst,i / Σ Φ_i                     kurulu duruşta yatay düzlemin
 - Işık kirliliği değerleri yeni durumdadır (MF = 1, en elverişsiz durum). Pencere görüşü açık kabul edilir. Yansıyan ışık (UFR), cephe ve tabela parıltısı ile gökyüzü parlaklığı bu birimde hesaplanmaz.
 - Varsayılan değerler (ρ = 0,2, açı adımı 45°, pencere kotları 1–2,5 m) proje kabulüdür, standart değeri değildir.
 - Programla gelen tabloda görev profilleri KURGUSALDIR. Çevre bölgesi sınırları bilerek boş bırakılmıştır. Gerçek değerler lisanslı TS EN 12464-2 / CIE 150 nüshasından DISKURAL ile girilir ve `"dogrulandi": true` yapılır. Doğrulanmamış tablo kullanıldığında sonuç, diyalog ve raporda uyarı verilir.
-- Standart metni kopyalanmamıştır. Yalnız madde numarası ve yeniden türetilmiş bağıntılar kullanılır. Madde numaraları araştırma belgesine (DR §3, §9; Dalga 3 planı §2.5) göredir ve doğrulanmalıdır.
+- Standart metni kopyalanmamıştır. Yalnız madde numarası ve yeniden türetilmiş bağıntılar kullanılır. Madde numaraları doğrulanmalıdır.
 - GR gözlemci sayısı ızgaraya bağlıdır. Büyük alanlarda ızgara seyreltilir (en çok 400 gözlemci); daha sık değerlendirme için ızgara aralığı küçültülerek ayrı alanlar hesaplanabilir.
 - Yol aydınlatması (EN 13201) bu birimin kapsamında değildir.
 

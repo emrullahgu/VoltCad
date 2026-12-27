@@ -1,5 +1,7 @@
 # Tarama 2 — inceleme düzeltmeleri
 
+<!-- geliştirici -->
+
 Bu belge `hatch2` biriminin (bkz. [hatch2.md](hatch2.md)) inceleme sonrası düzeltmelerini özetler.
 
 ## 1. Negatif adımlı desen ailesi (dy < 0, aynalı dönüşüm)

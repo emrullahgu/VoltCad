@@ -36,7 +36,7 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
 | Yazdırma alanı | Pafta (paftadayken), Tümü (extents), Ekran (display), Sınırlar (LIMMIN/LIMMAX; paftada kâğıt sınırı), Pencere (`Pencere <` ile iki köşe) |
 | Kaydırma | Ortala ya da X/Y mm |
 | Ölçek | Kâğıda sığdır ya da çizimin ölçek listesi (`SCALELISTEDIT`) / özel 1:N; çizgi kalınlıklarını ölçekle |
-| Çizim stili tablosu | Yok (renkli), `monochrome.ctb`, `grayscale.ctb` ve `registerPlotStyleTable` ile eklenen tablolar |
+| Çizim stili tablosu | Yok (renkli), `monochrome.ctb`, `grayscale.ctb` ve kendi eklediğiniz tablolar |
 | Gölgeli görünüm | Görüntülendiği gibi, tel kafes, gizli çizgi, tarama; kalite ve DPI (ayar saklanır; bkz. sınırlar) |
 | Seçenekler | Saydamlığı çizdir (varsayılan kapalı, AutoCAD gibi), PDF katmanları (varsayılan açık), Nesne çizgi kalınlıkları, varsayılan kalınlık, kâğıt alanını en son çiz, kâğıt alanı nesnelerini gizle, çerçeve, antet (proje / pafta / çizen) |
 | Kısmi önizleme | Kâğıt, yazdırılabilir alan (kesikli) ve çizimin yeri (mavi; sığmıyorsa kırmızı); alan, kâğıt, ölçek ve uyarılar |
@@ -46,8 +46,8 @@ kapatınca diyaloğa döner.
 
 ### Görünüm pencereleri
 
-`src/plot/vpview.js` (ekran ve çizdirme ortak): bakış hedefi, görünüm burulması (DXF 51, derece), dikdörtgen olmayan kırpma
-sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçevesi (kendi katmanında; NoPlot ise basılmaz).
+<!-- geliştirici -->`src/plot/vpview.js` (ekran ve çizdirme ortak): bakış hedefi, görünüm burulması (DXF 51, derece), dikdörtgen olmayan kırpma
+sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçevesi (kendi katmanında; NoPlot ise basılmaz).<!-- /geliştirici -->
 
 ### Yazılar, çizgiler, noktalar
 
@@ -71,8 +71,8 @@ sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçeve
 
 ### Vektörel yazdırma
 
-Kâğıda giden çizim, PDF dosyasıyla aynı içerik akışından üretilir. `src/plot/svg.js` bu akışı SVG'ye çevirir (yalnız
-`pdf.js`'nin kullandığı işleçler). Masaüstünde SVG, ana süreçte gizli ve betiksiz bir pencerede açılır ve
+Kâğıda giden çizim, PDF dosyasıyla aynı içerik akışından üretilir. <!-- geliştirici -->`src/plot/svg.js` bu akışı SVG'ye çevirir (yalnız
+`pdf.js`'nin kullandığı işleçler).<!-- /geliştirici --> Masaüstünde SVG, ana süreçte gizli ve betiksiz bir pencerede açılır ve
 `webContents.print` ile kâğıt ölçüsünde (mikron) yazdırılır. Yazıcı diyalogda seçildiyse sistem diyaloğu açılmaz.
 "Sistem yazdırma diyaloğu" seçilirse işletim sistemi diyaloğu gelir. Web sürümünde gizli bir iframe ile tarayıcı
 yazdırması başlar (`@page` kâğıt ölçüsü, kenar boşluğu sıfır). Ağ erişimi yoktur.
@@ -148,7 +148,7 @@ AutoCAD'in ON/OFF (LIMCHECK) seçeneği yoktur. Sınır yoksa tümü yazdırıl�
 
 ## Sayfa ayarı modeli (Ü4.2)
 
-`src/plot/pagesetup.js`. Belgede `doc._pageSetups = {v: 1, named: {ad: ayar}, current: {'Model' | pafta adı: ayar}}`;
+<!-- geliştirici -->`src/plot/pagesetup.js`.<!-- /geliştirici --> Belgede `doc._pageSetups = {v: 1, named: {ad: ayar}, current: {'Model' | pafta adı: ayar}}`;
 .vcad'de `docExt.pagesetups` olarak saklanır. Ayar alanları:
 
 `name, device ('pdf' | 'svg' | 'system' | 'printer:<ad>'), paper, custom [w, h] mm, units ('mm' | 'in'), landscape,
@@ -170,16 +170,16 @@ görünüm pencerelerini de kapsar. Yeni çizim yüklenince önceki çizimin aya
 
 ### DXF / DWG bağlantısı
 
-Bağlı: `src/dxf2004.js` LAYOUT ve PLOTSETTINGS kayıtlarını bu işlevlerle yazar, `src/dxf/tableprops.js` DXF metninden okur, kaynak
-yaması (`src/dxf/patchwriter.js`) yalnız değişen grupları değiştirir. Çizim birimi değişince model ayarlarının ölçek grupları da yenilenir. AutoCAD'de karşılığı olmayan alanlar (çerçeve, antet, başlık
+<!-- geliştirici -->Bağlı: `src/dxf2004.js` LAYOUT ve PLOTSETTINGS kayıtlarını bu işlevlerle yazar, `src/dxf/tableprops.js` DXF metninden okur, kaynak
+yaması (`src/dxf/patchwriter.js`) yalnız değişen grupları değiştirir.<!-- /geliştirici --> Çizim birimi değişince model ayarlarının ölçek grupları da yenilenir. AutoCAD'de karşılığı olmayan alanlar (çerçeve, antet, başlık
 metinleri, SVG çıktısı, çizgi kalınlığı) kaydın `VOLTCAD` XDATA'sındadır.
 
 
 - `pageSetupToPlotSettings(ayar, {unitMm, isModel, paperSpace})` → `[[kod, değer], …]`: AcDbPlotSettings alt sınıf grupları
   (1, 2, 4, 6, 40–49, 140–143, 70, 72–78, 7, 147–149). DXF yazarı kayıtlı ayarı olan her LAYOUT nesnesinde A3 şablonu yerine bunu yazar.
-- `pageSetupFromPlotSettings(gruplar | nesne, {unitMm, paperSpace})` → ayar. `[[kod, değer]]`, `{kod: değer}` ya da
+- `pageSetupFromPlotSettings(gruplar | nesne, {unitMm, paperSpace})` → ayar. <!-- geliştirici -->`[[kod, değer]]`, `{kod: değer}` ya da
   `src/dwg/r2000.js` LAYOUT nesnesi (`pageName, printer, plotFlags, mLeft … plotOrigin, winMin, winMax, realUnits,
-  drawUnits, styleSheet, scaleType`) kabul edilir.
+  drawUnits, styleSheet, scaleType`) kabul edilir.<!-- /geliştirici -->
 - `docPageSetups(doc)` / `setDocPageSetups(doc, veri)`: belge deposu.
 - Yükleme kancası (`src/ext/plot.js`): `db.layouts[i]` PLOTSETTINGS alanları taşıyorsa (ya da `plotSettings`
   nesnesi) o paftanın sayfa ayarı otomatik kurulur. DXF'te bu alanlar ham metinden gelir; DWG'de libredwg vermez.
@@ -221,4 +221,4 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 - `PLOT` saydamlığı yalnız **Saydamlığı çizdir** işaretliyken uygular (AutoCAD gibi, başta kapalı); `PUBLISH` penceresinde aynı seçenek başta açıktır.
 - Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur). Siyah-beyazda ve sabit renk veren tabloda gradyan yerine düz dolgu basılır.
 - Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
-- Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT`, Ctrl+P, **Dosya → Yazdır / ölçekli PDF…** ve üst çubuktaki **Dışa aktar ▾ → Ölçekli PDF / yazdır…** bu birimi açar.
+- <!-- geliştirici -->Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor. <!-- /geliştirici -->`PLOT`, Ctrl+P, **Dosya → Yazdır / ölçekli PDF…** ve üst çubuktaki **Dışa aktar ▾ → Ölçekli PDF / yazdır…** aynı pencereyi açar.

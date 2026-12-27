@@ -64,9 +64,9 @@ L = Σ plan uzunluğu (erişim bacakları + kanal orta çizgisi)
 Klemens ucundan pano dışındaki bir cihaza giden bağlantı saha kablosudur (pano içi tel değildir); bulgu üretilmez, tel listesine girmez. Şemada saha cihazı olan motorların bağlantıları da böyledir. İki ucu da panoda olmayan bağlantılar başka panoya aittir ve yok sayılır.
 
 ## Tel listesi (rapor kaynağı `wirelist`)
-`registerReportSource('wirelist', …)` ile kaydedilir (`src/reports.js` değiştirilmez). Alanlar: pano, tel no, kaynak, hedef, boy (mm), kesit (mm²), renk kodu ve adı, uç tipi / yüksük / soyma (kaynak ve hedef), güzergâh (kanal sırası ya da "ray kenarı"), potansiyel, kıvrım sayısı, not (otomatik bağlantı sırası, varsayılan kesit, kuraldan uç konumu). Klemens uçları yüzüyle yazılır: `-X1:3 (üst)` / `(alt)`.
+<!-- geliştirici -->`registerReportSource('wirelist', …)` ile kaydedilir (`src/reports.js` değiştirilmez).<!-- /geliştirici --> Alanlar: pano, tel no, kaynak, hedef, boy (mm), kesit (mm²), renk kodu ve adı, uç tipi / yüksük / soyma (kaynak ve hedef), güzergâh (kanal sırası ya da "ray kenarı"), potansiyel, kıvrım sayısı, not (otomatik bağlantı sırası, varsayılan kesit, kuraldan uç konumu). Klemens uçları yüzüyle yazılır: `-X1:3 (üst)` / `(alt)`.
 
-`TELLISTESI` yerleşik şablonu (`WIRELIST_FORM`, yatay A4) panoya göre gruplar, pano başına boy ara toplamı ve genel toplam verir; çıktı `src/reports.js` ile **XLSX** (`reportsXlsx`) ve **PDF** (`reportPdf`) olarak kaydedilir. RAPORLAR penceresinde `"source": "wirelist"` olan kendi `.vform` şablonlarınızla da kullanılabilir (sütun şablonu = kullanıcı şablonu).
+`TELLISTESI` yerleşik şablonu (`WIRELIST_FORM`, yatay A4) panoya göre gruplar, pano başına boy ara toplamı ve genel toplam verir; çıktı **XLSX** (`reportsXlsx`) ve **PDF** (`reportPdf`) olarak kaydedilir. RAPORLAR penceresinde `"source": "wirelist"` olan kendi `.vform` şablonlarınızla da kullanılabilir (sütun şablonu = kullanıcı şablonu).
 
 ## Sanal tel kaplaması
 Her tel `E-PANO-TEL` katmanında bir LWPOLYLINE'dır (renk: telin rengi; siyah koyu zeminde görünsün diye gri). Koordinat: yerel nokta (plaka ötelemesi + plaka koordinatı) · (1 / çizim birimi mm), ön görünüş INSERT'inin tam dönüşümüyle (yerleşim noktası, döndürme, x/y ölçeği ve aynalama, blok taban noktası — `src/devices.js` `insertMatrix`) dünyaya taşınır; INSERT döndürülse ya da aynalansa da kaplama panoya oturur. INSERT yoksa gösterilen nokta + yerel nokta kullanılır. Yeniden çizim eski kaplamayı aynı geri alma adımında siler. Nesneler `e._vwire = {panel, key, no, len}` taşır.
@@ -74,7 +74,7 @@ Her tel `E-PANO-TEL` katmanında bir LWPOLYLINE'dır (renk: telin rengi; siyah k
 ## Kalıcılık
 - Ayarlar ve etkin panolar: proje eklenti verisi `extData('vwire')` → `{schema: 'voltcad.vwire/1', panels: {<pano>: {enabled, settings}}}` (.vcad'e yazılır).
 - Kaplama: .vcad'de nesnenin `_vwire` alanı; DXF 2004'te VOLTCAD XDATA `vwire` alanı (JSON), yüklemede geri okunur.
-- Uç / kanal API'si `src/cabinet.js` sonuna eklendi (`ductGeometry`, `pinSide`, `poleCount`, `terminalPosition`, `plateOrigin`, `PIN_RULE`); mevcut yerleşim davranışı değişmedi.
+- <!-- geliştirici -->Uç / kanal API'si `src/cabinet.js` sonuna eklendi (`ductGeometry`, `pinSide`, `poleCount`, `terminalPosition`, `plateOrigin`, `PIN_RULE`); mevcut yerleşim davranışı değişmedi.<!-- /geliştirici -->
 
 ## Ayarlar (SANALKABLO penceresi)
 | Ayar | Varsayılan | Açıklama |
@@ -94,10 +94,10 @@ Her tel `E-PANO-TEL` katmanında bir LWPOLYLINE'dır (renk: telin rengi; siyah k
 | Konum (+) | boş | Şema işlevi süzgeci |
 
 ## Doğrulama
-`tests/vwire.test.js`: 40 telli jenerik örnek panoda (600×800×250, 3 ray, 22 cihaz/klemens) her telin boyu, uç koordinatlarından ve kanal eksenlerinden bağımsız kapalı biçimle hesaplanan "elle ölçülen" yolla ±1 mm karşılaştırılır (kabul ölçütü); dört tel adım adım elle hesaplanmıştır (ör. -Q1:2 → -F1:1 = 412 plan + 39 derinlik + 30 giriş + 20 kıvrım + 4 geçiş + 40 uç = 545 mm). Ayrıca grafik kavşakları, erişim kuralları, pay ağırlıklı yol seçimi, TEL.YOL / TEL.YERSIZ, nitelikler, şema fikstüründen bağlantılar, tel listesi raporu (XLSX + PDF) ve kaplama sınanır. `tests/vwire-ext.test.js`: kayıtlar, kural paketi, kaplamanın geri alınması ve DXF XDATA gidiş-dönüşü, pencere ve çıktılar.
+<!-- geliştirici -->`tests/vwire.test.js`: 40 telli jenerik örnek panoda (600×800×250, 3 ray, 22 cihaz/klemens) her telin boyu, uç koordinatlarından ve kanal eksenlerinden bağımsız kapalı biçimle hesaplanan "elle ölçülen" yolla ±1 mm karşılaştırılır (kabul ölçütü); dört tel adım adım elle hesaplanmıştır (ör. -Q1:2 → -F1:1 = 412 plan + 39 derinlik + 30 giriş + 20 kıvrım + 4 geçiş + 40 uç = 545 mm).<!-- /geliştirici --> Ayrıca grafik kavşakları, erişim kuralları, pay ağırlıklı yol seçimi, TEL.YOL / TEL.YERSIZ, nitelikler, şema fikstüründen bağlantılar, tel listesi raporu (XLSX + PDF) ve kaplama sınanır. <!-- geliştirici -->`tests/vwire-ext.test.js`: kayıtlar, kural paketi, kaplamanın geri alınması ve DXF XDATA gidiş-dönüşü, pencere ve çıktılar.<!-- /geliştirici -->
 
 ## Sınırlar
-- Kanal doluluğu bu birimde hesaplanmaz (pano doluluk tahmini `src/cabinet.js ductFill`; güzergâhlardan doluluğu `PANODENETIM` hesaplar, [cabcheck.md](cabcheck.md) — `routeAll` sonucu `ducts` listesi bunun girdisidir).
+- Kanal doluluğu bu birimde hesaplanmaz (pano doluluk tahmini <!-- geliştirici -->`src/cabinet.js ductFill`; <!-- /geliştirici -->güzergâhlardan doluluğu `PANODENETIM` hesaplar, [cabcheck.md](cabcheck.md) — `routeAll` sonucu `ducts` listesi bunun girdisidir).
 - Kanal içinde tellerin yan yana dizilişi ve demet kalınlığı modellenmez; tel kanal orta çizgisinden gider (fark kanal genişliğinin yarısını aşmaz, "giriş/çıkış payı" ile karşılanır).
 - Erişim bacağı diktir; cihaz gövdesi, kapak ya da başka cihaz engel sayılmaz (2,5B çakışma denetimi cabcheck birimindedir).
 - Uç konumu kuralı tipik modüler cihaz içindir; PLC, güç kaynağı, ölçü aleti gibi cihazlarda katalog uç tablosu (`mech.terminals`) girilmelidir.

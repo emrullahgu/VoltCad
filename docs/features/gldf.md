@@ -45,7 +45,7 @@ GLDF (açık şema: github.com/globallightingdata/gldf, **MIT**; sürüm 1.0 ön
 
 **Varyant çözümü** (`resolveVariant`): geometri başvurularındaki emitter'lar toplanır. Yalnız acil (`EmergencyOnly`) olmayan ışık yayanlar "ışık" sayılır; okunabilir LDT/IES'i olan ilki tipin fotometrisidir. Birden çok ışık yayan varsa hesapta yalnız ilki kullanılır, hepsi tip kaydında bilgi olarak saklanır (uyarı verilir). Güç: ekipman `RatedInputPower` → ışık kaynağı `RatedInputPower` × adet. Akı: emitter `RatedLuminousFlux` → ışık kaynağı akısı × adet. Geometri dosyası seçiminde `Medium` ayrıntı düzeyi önceliklidir (proje boyutu).
 
-**Tip kaydı** (`extData('photometry').types[i]`, mevcut phfile.js kaydına ek alanlar): `name` = varyant adı, `emitL`/`emitW` = L3D'deki ilk ışık yayan nesne (dikdörtgen sizeX × sizeY; daire çap × çap) ya da basit geometrinin yayıcısı [m], `gldf` = {kaynak, üretici, ürün, varyant, numara, Φ, P, η = Φ/P [lm/W], CCT, Ra, sürücü, acil, sensörler, IP, IK, sınıf, cos φ, ömür, boyutlar, ışık yayanlar, geometri {tür, dosya, hash}}. Fotometri metni phfile.js'nin hash'li, sıkıştırılmış dosya deposunda tutulur (aynı içerik bir kez).
+<!-- geliştirici -->**Tip kaydı** (`extData('photometry').types[i]`, mevcut phfile.js kaydına ek alanlar): `name` = varyant adı, `emitL`/`emitW` = L3D'deki ilk ışık yayan nesne (dikdörtgen sizeX × sizeY; daire çap × çap) ya da basit geometrinin yayıcısı [m], `gldf` = {kaynak, üretici, ürün, varyant, numara, Φ, P, η = Φ/P [lm/W], CCT, Ra, sürücü, acil, sensörler, IP, IK, sınıf, cos φ, ömür, boyutlar, ışık yayanlar, geometri {tür, dosya, hash}}. Fotometri metni phfile.js'nin hash'li, sıkıştırılmış dosya deposunda tutulur (aynı içerik bir kez).<!-- /geliştirici -->
 
 **Geometri deposu** (`extData('gldf')`): `{geoms: {hash: kayıt}, show3d}`. Kayıt düzleştirilmiş ağdır: sınır kutusuna göre 16 bit nicemlenmiş, deflate + base64 üçgen dizileri (renk başına gövde + ışık yayan), LEO listesi, üçgen sayısı. Nicemleme hatası ≤ kutu boyu / 65535 (60 cm armatürde < 0,01 mm). 20 000 üçgenden büyük ağlarda yalnız sınır kutusu ve ışık yayan yüzeyler saklanır. Işık yayan yüzeyler de sınırlıdır: 4 000 üçgeni aşarsa (ör. tüm yüzleri atanmış yoğun ağ) yalnız onları kapsayan kutu saklanır (`emissiveSimplified`); böylece tek bir geometri proje geometri sınırını dolduramaz. Projede toplam geometri sınırı 1,2 M karakterdir (tarayıcı yerel deposu kotası). Her şey `.vcad` proje verisiyle kaydedilir; DXF'e yalnız armatür ataması (`_illum` XDATA, illum.md) yazılır.
 
@@ -65,7 +65,7 @@ Birim çarpanları: m 1, dm 0,1, cm 0,01, mm 0,001, in 0,0254, ft 0,3048, yd 0,9
 
 p_dünya = pos + R · diag(1, s, 1) · p_m / toM
 
-R = illum.js `poseMatrix(rotZ + C0_tip, eğim, s·yanal eğim)`, s = +1 / −1 (aynalı ekleme), pos = (ekleme x, y; montaj Z / toM), toM = çizim birimi → metre. L3D başlangıç noktası montaj noktasıdır (armatür altına doğru uzanır). Basit GLDF geometrisi (Cuboid / Cylinder, mm) montaj noktasının altına gövde, alt yüzüne yayıcı olarak çizilir. Görünüm kamera konumunu değiştirmeden yenilenir; `GLDFBILGI`'de kapatılabilir.
+<!-- geliştirici -->R = illum.js `poseMatrix(rotZ + C0_tip, eğim, s·yanal eğim)`, s = +1 / −1 (aynalı ekleme), pos = (ekleme x, y; montaj Z / toM), toM = çizim birimi → metre.<!-- /geliştirici --> L3D başlangıç noktası montaj noktasıdır (armatür altına doğru uzanır). Basit GLDF geometrisi (Cuboid / Cylinder, mm) montaj noktasının altına gövde, alt yüzüne yayıcı olarak çizilir. Görünüm kamera konumunu değiştirmeden yenilenir; `GLDFBILGI`'de kapatılabilir.
 
 ## Kabuller ve sınırlar
 
@@ -75,7 +75,7 @@ R = illum.js `poseMatrix(rotZ + C0_tip, eğim, s·yanal eğim)`, s = +1 / −1 (
 - **Işık yayma yönü:** L3D belgesi tanımlamaz; LEO'nun yerel −Z yönünde yaydığı ve yerel +X'in C0 olduğu kabul edilir (VoltCAD tip C çerçevesiyle aynı). Asimetrik armatürde C0 yönü üretici belgesiyle doğrulanmalıdır.
 - `FaceAssignment groupIndex`: verilirse indeks o OBJ grubundaki yüz sırasıdır, verilmezse dosyadaki tüm yüzlerin sırasıdır (kabul).
 - Ürün boyutu (ProductSize): Width C0–C180 doğrultusu (tipte L), Length C90–C270 doğrultusu (W) — şemadaki açıklamaya göre.
-- Hesap yalnız ana ışık yayanla yapılır; çoklu ışık yayanlı (ör. dolaylı + dolaysız ayrı fotometrili) armatürlerde diğer bileşenler hesaba girmez (uyarı). Acil durum verisi (BLF, süre–akı) ve sensör verisi saklanır ve gösterilir; acil aydınlatma hesabı (EN 1838, birim L5) ve sensör kapsama hesabı bu birimde yapılmaz.
+- Hesap yalnız ana ışık yayanla yapılır; çoklu ışık yayanlı (ör. dolaylı + dolaysız ayrı fotometrili) armatürlerde diğer bileşenler hesaba girmez (uyarı). Acil durum verisi (BLF, süre–akı) ve sensör verisi saklanır ve gösterilir; acil aydınlatma hesabı (EN 1838<!-- geliştirici -->, birim L5<!-- /geliştirici -->) ve sensör kapsama hesabı bu birimde yapılmaz.
 - Eklem açıları içe aktarmada varsayılan değerleriyle sabitlenir (armatür başına eklem ayarı yoktur; projektör yönü ARMATURTIPI eğimiyle verilir).
 - Dokular (vt, map_Kd) ve normaller yok sayılır; renk MTL Kd'dir.
 - Kapalı katalog biçimleri (ULD, ROLF, katalog eklentileri) okunmaz. Üretici verisi kullanıcının sorumluluğunda projeye gömülür; VoltCAD dağıtmaz.

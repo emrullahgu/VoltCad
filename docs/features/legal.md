@@ -5,8 +5,8 @@ ve hizmet koşulları, KVKK aydınlatma metni, açık rıza metni, çerez politi
 içinde (masaüstü ve web) ve web görüntüleyicinin statik sayfalarında gösterilir. Kabul, okuma ve rıza kayıtları sürüm,
 içerik özeti ve zamanla yalnız bu cihazda tutulur.
 
-**Metinler TASLAKTIR — avukat onayı gerekli.** Şablonlar `docs/legal/` klasöründedir; doldurma ve sürüm kuralı için
-`docs/legal/README.md`.
+**Metinler TASLAKTIR — avukat onayı gerekli.** <!-- geliştirici -->Şablonlar `docs/legal/` klasöründedir; doldurma ve sürüm kuralı için
+`docs/legal/README.md`.<!-- /geliştirici -->
 
 ## Komutlar
 
@@ -75,10 +75,12 @@ Saf mantık `src/legal/model.js` içindedir (`checkoutGate`, `missingOrder`, `re
 
 ## Web görüntüleyici sayfaları
 
-`node tools/build-legal.mjs` her metin için `public/legal/<kimlik>.html` (Türkçe) ve `public/legal/en/<kimlik>.html`
-(İngilizce) üretir. Sayfalar betiksizdir, sıkı CSP taşır (`default-src 'none'`), taslakken `noindex` ve sarı TASLAK şeridi
+<!-- geliştirici -->`node tools/build-legal.mjs` her metin için `public/legal/<kimlik>.html` (Türkçe) ve `public/legal/en/<kimlik>.html`
+(İngilizce) üretir.<!-- /geliştirici --> Sayfalar betiksizdir, sıkı CSP taşır (`default-src 'none'`), taslakken `noindex` ve sarı TASLAK şeridi
 gösterir. Derlemede `dist/legal/` altına kopyalanır; web sitesi altbilgisi bu adreslere bağlanır. Ücretsiz web
 görüntüleyicinin çıktısına (`dist-viewer/`) girmez: onun gizlilik ve Hakkında metinleri kendisinindir.
+
+<!-- geliştirici -->
 
 ## Üretici
 
@@ -87,6 +89,8 @@ görüntüleyicinin çıktısına (`dist-viewer/`) girmez: onun gizlilik ve Hakk
 | `node tools/build-legal.mjs` | `src/legal/texts.generated.js`, `src/legal/cookie-policy.generated.js` ve `public/legal/**` üretir |
 | `node tools/build-legal.mjs --check` | Üretilen dosyalar güncel değilse çıkış 1 |
 | `node tools/build-legal.mjs --release` | Taslak durum, doldurulmamış şirket bilgisi, açık `[AVUKAT: …]` kararı, kalmış TASLAK uyarısı ya da YYYY-AA-GG olmayan yürürlük tarihi varsa çıkış 1 (canlı ödeme kapısı) |
+
+<!-- /geliştirici -->
 
 ## Güvenlik
 

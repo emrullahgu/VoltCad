@@ -5,7 +5,7 @@ Dalga 3 "budget" birimi, S25'in (bütçe fiyatı, ihale metni / teknik şartname
 1. **Teknik şartname (SARTNAME)**: Keşif kalemlerinden kalem kalem teknik tarif üretir. Kalemler MALIYET sekmesinden, poz eşlemeleri kullanıcının fiyat listesinden, teknik nitelikler cihaz kataloğundan gelir. Metinler kendi şablonlarımızdan (`forms/sartname/*.vform`) üretilir.
 2. **Fiyat listesi içe aktarma (FIYATAL)**: XLSX, PDF ve CSV fiyat listelerini okur. Sütun eşleme sihirbazından geçen liste MALIYET'in fiyat listelerine eklenir.
 
-Metraj → poz eşleme, keşif/maliyet özeti (MALIYET), CSV fiyat listesi ve hakediş Dalga 2'de vardır (`src/boqcost.js`, `src/prices.js`, `src/progress/`; bkz. [boqcost.md](boqcost.md), [progress.md](progress.md)). Bu birim yeni bir poz/keşif modülü ya da KESIF komutu eklemez. `src/boqcost.js` yalnız okunur.
+Metraj → poz eşleme, keşif/maliyet özeti (MALIYET), CSV fiyat listesi ve hakediş ayrı komutlardadır (<!-- geliştirici -->`src/boqcost.js`, `src/prices.js`, `src/progress/`; <!-- /geliştirici -->bkz. [boqcost.md](boqcost.md), [progress.md](progress.md)). Bu birim yeni bir poz/keşif modülü ya da KESIF komutu eklemez. <!-- geliştirici -->`src/boqcost.js` yalnız okunur.<!-- /geliştirici -->
 
 > **VoltCAD birim fiyat dağıtmaz.** Resmî ya da gerçek birim fiyatlar ve poz tarifleri programla gelmez. Kullanıcı kendi listesini (yayımlanmış birim fiyat cetveli, kurum listesi, tedarikçi teklifi) içe aktarır. Örnek listeler **kurgusaldır**: poz numaraları `ORN-…` biçimindedir, para birimi ISO 4217 deneme kodu `XTS`'dir.
 
@@ -32,7 +32,7 @@ AutoCAD'de bu işlerin komutu yoktur. İngilizce adlar kavramsaldır, Türkçe k
   - **Teknik şartname (keşif + katalog)** (`SARTNAME`; şeritte Hesap → Keşif ve rapor)
   - **Fiyat listesi içe aktar (XLSX/PDF/CSV, sütun eşleme)** (`FIYATAL`; Dosya → İçe aktar menüsünde de vardır)
 - Üst çubuktaki "Dışa aktar ▾" düğmesi: **Teknik şartname (PDF)…** aynı SARTNAME penceresini açar.
-- Rapor yöneticisi (RAPORLAR): `sartname` veri kaynağı `registerReportSource` ile kaydedilir. SARTNAME penceresindeki **Rapor kitabına ekle** düğmesi seçili şablonu projeye özel rapor şablonu olarak ekler. Şartname, rapor kitabına (PDF), XLSX'e ve rapor paftasına diğer raporlarla birlikte girer. `src/reports.js` değiştirilmemiştir.
+- <!-- geliştirici -->Rapor yöneticisi (RAPORLAR): `sartname` veri kaynağı `registerReportSource` ile kaydedilir.<!-- /geliştirici --> SARTNAME penceresindeki **Rapor kitabına ekle** düğmesi seçili şablonu projeye özel rapor şablonu olarak ekler. Şartname, rapor kitabına (PDF), XLSX'e ve rapor paftasına diğer raporlarla birlikte girer. <!-- geliştirici -->`src/reports.js` değiştirilmemiştir.<!-- /geliştirici -->
 
 ## Teknik şartname
 
@@ -136,9 +136,9 @@ Numaralandırma şöyledir: genel hükümler 1…g, bölümler g+1…, kalemler 
 ### Dosya türleri
 | Tür | Okuma |
 |---|---|
-| XLSX / XLSM | `src/xlsx.js readWorkbook` (yalnız okuma). Tüm sayfalar okunur, sihirbazda sayfa seçilir. Sayısal hücreler sayı olarak alınır; ondalık ayraç kestirimine yalnız metin hücreleri girer. Yüzde sayı biçimli hücreler (yerleşik biçim 9/10 ya da `%` içeren özel biçim; Excel %5'i 0,05 saklar) gösterilen değere çevrilir (`readWorkbook(…, {percentScale: true})` → 5). Biçimi okunamayan 0 < değer < 1 sayısal Fire % / İşçilik % hücresi için uyarı verilir. Diğer biçimler, birleştirilmiş hücre ve formül yorumlanmaz; formülün son değeri okunur. |
-| PDF | `src/prices-pdf.js readPdfTable` (pdf.js metin katmanı; aşağıdaki tablo sezgisi). Açma/kapama ve sayfa aralığı yardımcıları `src/pdfimport2.js`'ten gelir (`openPdf`, `closePdf`, `parsePageRange`). |
-| CSV / TXT / TSV | `src/prices.js` (ayraç kestirimi, Windows-1254/UTF-8/UTF-16 çözme). Ondalık ipucu ayraçtan alınır: `;` için `,`. |
+| XLSX / XLSM | <!-- geliştirici -->`src/xlsx.js readWorkbook` <!-- /geliştirici -->(yalnız okuma). Tüm sayfalar okunur, sihirbazda sayfa seçilir. Sayısal hücreler sayı olarak alınır; ondalık ayraç kestirimine yalnız metin hücreleri girer. Yüzde sayı biçimli hücreler (yerleşik biçim 9/10 ya da `%` içeren özel biçim; Excel %5'i 0,05 saklar) gösterilen değere çevrilir (`readWorkbook(…, {percentScale: true})` → 5). Biçimi okunamayan 0 < değer < 1 sayısal Fire % / İşçilik % hücresi için uyarı verilir. Diğer biçimler, birleştirilmiş hücre ve formül yorumlanmaz; formülün son değeri okunur. |
+| PDF | <!-- geliştirici -->`src/prices-pdf.js readPdfTable` <!-- /geliştirici -->(pdf.js metin katmanı; aşağıdaki tablo sezgisi). <!-- geliştirici -->Açma/kapama ve sayfa aralığı yardımcıları `src/pdfimport2.js`'ten gelir (`openPdf`, `closePdf`, `parsePageRange`).<!-- /geliştirici --> |
+| CSV / TXT / TSV | <!-- geliştirici -->`src/prices.js` <!-- /geliştirici -->(ayraç kestirimi, Windows-1254/UTF-8/UTF-16 çözme). Ondalık ipucu ayraçtan alınır: `;` için `,`. |
 
 ### `parsePriceList` satır girişi
 `parsePriceList(input, o)` artık CSV metninin yanında **satır dizisi** de alır (`(string|number)[][]`). CSV yolu önceki davranışı korur. Satır dizisi seçenekleri:

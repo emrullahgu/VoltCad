@@ -35,7 +35,7 @@
 Güçler W, enerjiler kWh; Δt adım süresi [h]. Her adımda aşağıdaki aşamalar sırayla uygulanır; **her kayıp kalemi iki ardışık aşamanın enerji farkıdır**.
 
 1. **Işınım:** güneş konumu (`sun.js`), eksik bileşen (Erbs), POA (`totalIrradiance`: izotropik / Hay-Davies / Perez 1990; ayrıntı `pvweather.md`). Ufuk varsa ufuksuz POA ayrıca hesaplanır; fark "Ufuk" kalemidir. Başlangıç enerjisi E₀ = Σ G_POA,ufuksuz·P_STC/1000·Δt.
-2. **Sıra gölgesi (ışınım)** — `rowshade.js` geometrisi (sonsuz uzun sıralar, düz zemin): gölgeli oran f_s = clamp(1 − d·sin αp / (L·sin(αp + β)), 0, 1), profil açısı tan αp = tan αs / cos(γs − γ). N sıralı dizide ilk sıra gölgelenmez: f_s·(N − 1)/N. Direkt ve çevre-güneş bileşeni (1 − f_s) ile çarpılır. Gök yaygınının engellenen payı 2B görüş faktöründen (Hottel çapraz ip yöntemi, burada yeniden türetildi):
+2. **Sıra gölgesi (ışınım)** — <!-- geliştirici -->`rowshade.js` <!-- /geliştirici -->geometrisi (sonsuz uzun sıralar, düz zemin): gölgeli oran f_s = clamp(1 − d·sin αp / (L·sin(αp + β)), 0, 1), profil açısı tan αp = tan αs / cos(γs − γ). N sıralı dizide ilk sıra gölgelenmez: f_s·(N − 1)/N. Direkt ve çevre-güneş bileşeni (1 − f_s) ile çarpılır. Gök yaygınının engellenen payı 2B görüş faktöründen (Hottel çapraz ip yöntemi, burada yeniden türetildi):
    ψ(s) = atan2((L − s)·sin β, d − (L − s)·cos β), engellenen pay(s) = (cos β − cos(ψ + β)) / (1 + cos β), masa derinliği boyunca ortalama (40 nokta). Zemin yansımasının sıra arası engellenmesi yoktur.
 3. **IAM:** direkt + çevre-güneş IAM(θ), kalan gök yaygını IAM_gök, zemin IAM_zemin (ASHRAE / Martin-Ruiz / fizik; `pvweather.md`).
 4. **Kirlenme:** G_eff = G_IAM·(1 − k_kir(ay)).
@@ -81,7 +81,7 @@ Yük CSV'sinde binlik ayraçlı değerler (`1.234,5`, `1,234.5`) okunur; eğik �
 
 **Güncellik:** Sonuçla birlikte girdilerin izi (`fp`) saklanır. Tasarım, yerleşim, iklim, kayıp ya da yük değişirse pencere ve elektrik raporu sonucu BAYAT yazar, PDF / XLSX / CSV yeniden hesaplanana kadar yazılmaz. Çizimdeki yerleşimin modül sayısı STRING tasarımınınkinden farklıysa uyarı verilir (verim tasarımın sayısıyla hesaplanır).
 
-**ext-api (`// ---- d3b/pvyield ----`):** `registerPvYieldProvider((ctx) => Y | null)` ve `pvYieldResult(ctx?)` — `Y = {annual, monthly, waterfall, sizes, models, self, at, weather, system}`; `ctx.run = true` yeniden hesap ister. Ekonomi / rapor birimleri yıllık üretimi buradan alır.
+<!-- geliştirici -->**ext-api (`// ---- d3b/pvyield ----`):** `registerPvYieldProvider((ctx) => Y | null)` ve `pvYieldResult(ctx?)` — `Y = {annual, monthly, waterfall, sizes, models, self, at, weather, system}`; `ctx.run = true` yeniden hesap ister.<!-- /geliştirici --> Ekonomi / rapor birimleri yıllık üretimi buradan alır.
 
 ## Rapor
 PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü, kırpma saatleri, en yüksek hücre sıcaklığı) + aylık çubuk grafik, aylık tablo, kayıp şelalesi grafiği ve tablosu, modeller ve kayıp varsayımları (notlar, uyarılar), öz tüketim (aylık), ömür boyu üretim. XLSX: Özet, Aylık, Kayıp şelalesi, Öz tüketim, Saatlik (hesap anı yerel saat, POA, etkin ışınım, hücre sıcaklığı, P_DC, P_AC, P_şebeke, yük). Saatlik CSV `;` ayraçlı, ondalık virgüllü, BOM'lu.
@@ -98,7 +98,7 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 ## Varsayımlar ve sınırlar
 - Eviriciler özdeş kabul edilir (tasarımın tek evirici tipi × adet); MPPT grupları aynı düzlemdedir (tek eğim / azimut). Farklı yönlere bakan alt diziler için ayrı hesap gerekir.
 - Spektral düzeltme, kar, bifasiyal arka yüz kazancı, modül sıcaklığının ısıl ataleti ve rüzgâr yüksekliği düzeltmesi yoktur. Rüzgâr hızı iklim dosyasındaki değerdir (genellikle 10 m); katsayılar bu kabulle seçilmelidir.
-- Sıra gölgesi 2B sonsuz sıra modelidir (sıra uçları, eğimli arazi ve 3B yakın gölge yok — 3B yakın gölge Dalga 4'te ortak BVH işçisiyle). Baypas modeli yaklaşıktır; gerçek davranış modül yönüne (dikey / yatay) ve string bağlantısına bağlıdır.
+- Sıra gölgesi 2B sonsuz sıra modelidir (sıra uçları, eğimli arazi ve 3B yakın gölge yok). Baypas modeli yaklaşıktır; gerçek davranış modül yönüne (dikey / yatay) ve string bağlantısına bağlıdır.
 - PVsyst'in tek diyot modelindeki ışınıma bağlı R_sh üstel modeli ve μγ kullanılmaz; PAN değerleri De Soto çeviri bağıntılarıyla işlenir (sonuç PVsyst'ten biraz farklı olabilir).
 - DC / AC kablo kaybı gerilim sabit kabulüyle güçle doğrusal ölçeklenir; DC kablo kaybı tüm dizi için tek orandır.
 - Evirici verim eğrisinin ilk noktası altındaki davranış doğrusal kayıp modeliyle tahmin edilir; sıcaklığa bağlı evirici güç düşümü (derating) yoktur.

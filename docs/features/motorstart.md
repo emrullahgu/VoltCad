@@ -43,7 +43,7 @@ sonuçları (CSV)…" `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve �
 
 ## Veri modeli
 
-### Motor devresi satırı (pano cetveli; S19 alanları)
+### Motor devresi satırı (pano cetveli)
 
 | Alan | Anlam | Girilmemişse |
 |---|---|---|
@@ -72,11 +72,11 @@ sources: {kaynakId: {xdp, rx}}, sequence: {on, unlistedOff, steps: [{t, motors: 
 
 ## Yöntem ve formüller
 
-1. **Giriş görünür gücü** S_giriş = Pn/(η·cos φn). **[Düzeltme, araştırma belgesi]** Çıkış gücüyle (Pn/cos φ) hesap kalkış
+1. **Giriş görünür gücü** S_giriş = Pn/(η·cos φn). Çıkış gücüyle (Pn/cos φ) hesap kalkış
    kVA'sını η oranında eksik verir ve çökmeyi iyimser gösterir.
 2. **Kilitli rotor gücü** S_LR = kst·S_giriş ya da S_LR = sLR·Pn. Kod harfi motor etiketindeki kVA/hp aralığıdır; aralığın
    **üst sınırı** alınır (güvenli taraf) ve 1 hp = 0,746 kW ile kVA/kW'a çevrilir.
-   **[Düzeltme]** Araştırma belgesi bağıntıyı "IEC 60034-12 kod harfi" olarak anar. IEC 60034-12 tasarım N/H motorlar için
+   <!-- geliştirici -->**[Düzeltme]** Araştırma belgesi bağıntıyı "IEC 60034-12 kod harfi" olarak anar.<!-- /geliştirici --> IEC 60034-12 tasarım N/H motorlar için
    kilitli rotor görünür gücünün **üst sınırını** sLR = S_LR/Pn (kVA/kW) olarak verir; harf tablosu ise etiketlerde yaygın
    kullanılan kVA/hp aralıklarıdır. İkisi de girilebilir (`slr` ya da `kstCode`); tablo yalnız sayısal aralıktır.
 3. **Kilitli rotor empedansı** Z_LR = Un²/S_LR, ∠Z_LR = arccos(cos φst). 3F motorda faz başına yıldız eşdeğeri; yük akışında
@@ -95,8 +95,8 @@ sources: {kaynakId: {xdp, rx}}, sequence: {on, unlistedOff, steps: [{t, motors: 
 5. **Diğer yükler** yük akışı ayarındaki yük modelindedir (varsayılan sabit güç: gerilim düştükçe akım artar). Kalkan motor
    `fixed` yüktür (bara eşzamanlılık katsayısı ks uygulanmaz); çalışan motorlar normal yüktür.
 6. **Jeneratör** (geçici durum, sabit akı bağı kabulü): Z′ = R + j·x′d·Ur²/Sr, E′ = U_önce + Z′·I_önce (faz başına; kalkış
-   öncesi kararlı durumda AVR uç gerilimini tutar). Yüksüz, R = 0 ve cos φst → 0 sınırında sonuç `sources.js voltageDip`
-   bağıntısıyla özdeştir: d = x′d·s/(1 + x′d·s), s = S_LR/Sr (testte doğrulanır). x′d tanımı IEC 60034-4-1'dedir; değer
+   öncesi kararlı durumda AVR uç gerilimini tutar). Yüksüz, R = 0 ve cos φst → 0 sınırında sonuç
+   şu bağıntıyla özdeştir: d = x′d·s/(1 + x′d·s), s = S_LR/Sr (testte doğrulanır). x′d tanımı IEC 60034-4-1'dedir; değer
    üretici verisidir (girilmemişse %25 kabul + bilgi bulgusu). Şebeke ve trafo kaynakları yük akışındaki empedanslarıyla
    (trafo uk / Pk, şebeke S"kQ) kalır. Evirici kaynaklarda (KGK, FV, depolama) akım sınırı modellenmez (bilgi bulgusu).
 7. **Çökme** d% = 100·(U_önce − U_kalkış)/U_önce; motor ucunda 3F için en düşük fazlar arası gerilim, 1F için faz-nötr

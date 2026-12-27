@@ -88,7 +88,7 @@ korunur.
 
 ### Bütünleştirme (dosya uyumluluğu çalışması için)
 
-`src/dimstyle.js` dışa açık arayüzü:
+<!-- geliştirici -->`src/dimstyle.js` dışa açık arayüzü:<!-- /geliştirici -->
 
 - `dimStyleRecords(doc, {h0})` → çözülmüş değerli DIMSTYLE kayıtları `[{name, DIMSCALE, DIMTXT, …}]`.
 - `dimStylePairs(rec, tpl, {handle, num, enc})` → şablon DIMSTYLE kaydından DXF çiftleri (`DXF_CODES` grup kodları).

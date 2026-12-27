@@ -1,5 +1,7 @@
 # Yol yüzeyi r-tablosu (road-rtable) — Dalga 4A
 
+<!-- geliştirici -->
+
 Saf modül `src/road/rtable.js`: yol yüzeyinin indirgenmiş parıltı katsayısı tablosu (r-tablosu) için veri modeli, içe aktarma (CSV/JSON), enterpolasyon ve türetilmiş büyüklükler (q0, S1, S2). DOM kullanmaz, `node --test` ile doğrudan sınanır. Şema: `src/road/rtable-schema.json`. Test: `tests/road-rtable.test.js`.
 
 Bu birim komut eklemez. RTABLO komutu ve tablo saklama road-ext biriminde (4D), parıltı hesabı road-luminance biriminde (4B) gelir.

@@ -1,4 +1,4 @@
-# Pano denetimleri: 2,5B çakışma (P3) + kanal doluluğu (P5) + ısıl entegrasyon (P11 / S28)
+# Pano denetimleri: 2,5B çakışma + kanal doluluğu + ısıl entegrasyon
 
 **Ne yapar:** Pano yerleşimini (PANOYERLESIM) derinlik yönüyle birlikte denetler: kapı arkası derinliğini aşan cihazlar, kapıya değen kanallar ve kapıya takılan cihazların (ölçü aleti, buton, sinyal lambası) plakadaki cihazlarla çakışması `PANO.CAKISMA` / `PANO.ACIKLIK` bulgusu üretir. Sanal kablolamanın (SANALKABLO) tel güzergâhlarından her kablo kanalının **en dolu kesitindeki** doluluğu hesaplar ve proje sınırını aşan kanal için `PANO.KANAL.TEL` uyarısı verir. Katalogdaki cihaz güç kayıplarını (Pv) ve yerleşimdeki cihaz yüksekliklerini IEC TR 60890 pano ısıl hesabına (src/thermal.js) **otomatik** besler; her cihazın bulunduğu yükseklikteki iç hava sıcaklığını ve ray başına ısı yoğunluğunu (W/dm²) verir.
 
@@ -24,7 +24,7 @@ Kaynak plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "cabcheck"; `doc
 | `PANO.ISI.CIHAZ` | uyarı | `cabinet` | Cihazın üst kenarı yüksekliğinde iç hava sıcaklığı sınırı aşıyor |
 | `PANO.KANAL.TEL` | uyarı | `cabcheck` | Tel güzergâhından hesaplanan kanal doluluğu proje sınırını aşıyor |
 
-2,5B çakışma ve cihaz ısıl bulguları `analyzeCabinet` sonucuna eklenir ve mevcut `cabinet` paketinin kurallarıyla raporlanır (aynı kod iki pakette tanımlanmaz). `PANO.KANAL.TEL` şema bağlantılarının sanal kablolamasını gerektirdiği için proje kapsamlı `cabcheck` paketindedir; SANALKABLO hiç çalıştırılmamış projede sessizdir. Kod tanımları `src/rules/cabinet.js`'tedir. Plaka düzlemindeki cihaz–cihaz / cihaz–kanal örtüşmesi (`PANO.CAKISMA` türleri `CAKISMA`, `KANAL`, `RAYDISI`, `PLAKADISI`) ve muhafaza düzeyindeki derinlik (`PANO.DERINLIK`) önceki gibi `src/cabinet.js` içindedir.
+2,5B çakışma ve cihaz ısıl bulguları `analyzeCabinet` sonucuna eklenir ve mevcut `cabinet` paketinin kurallarıyla raporlanır (aynı kod iki pakette tanımlanmaz). `PANO.KANAL.TEL` şema bağlantılarının sanal kablolamasını gerektirdiği için proje kapsamlı `cabcheck` paketindedir; SANALKABLO hiç çalıştırılmamış projede sessizdir. <!-- geliştirici -->Kod tanımları `src/rules/cabinet.js`'tedir.<!-- /geliştirici --> Plaka düzlemindeki cihaz–cihaz / cihaz–kanal örtüşmesi (`PANO.CAKISMA` türleri `CAKISMA`, `KANAL`, `RAYDISI`, `PLAKADISI`) ve muhafaza düzeyindeki derinlik (`PANO.DERINLIK`) PANOYERLESIM denetimindedir.
 
 ## Model ve bağıntılar
 
@@ -38,12 +38,12 @@ Kaynak plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "cabcheck"; `doc
 - Dayanak: üreticinin montaj talimatı (cihaz çevresi ve önü açıklıkları); IEC 61439-1:2011 md. 8.5.4 (cihazların üretici talimatına uygun yerleştirilmesi — madde numarası güncel baskıyla doğrulanmalı).
 
 ### Kanal doluluğu (`routeDuctFill`)
-- Girdi: SANALKABLO telleri (`src/cabinet/vwire.js routeAll` → her telin `path` çoklu çizgisi, `ducts` listesi ve kesiti `cs`).
+- Girdi: SANALKABLO telleri (<!-- geliştirici -->`src/cabinet/vwire.js routeAll` → <!-- /geliştirici -->her telin `path` çoklu çizgisi, `ducts` listesi ve kesiti `cs`).
 - Her kanal için telin kanal ekseni üstündeki parçaları kanal boyuna kırpılır ve birleştirilir; kanal boyunca süpürme ile her kesitteki toplam alan bulunur:
 
   `doluluk = max_s Σ_{tel ∋ s} π·d_tel²/4 ÷ A_iç`
 
-  d_tel: tel dış çapı (`src/cabinet.js WIRE_OD` tipik tablosu ya da pano ayarı `wireOd`); A_iç: kanal net iç kesiti (katalog `mech.cabinet.netArea`, yoksa (G − 2t)·(Y − 2t)).
+  d_tel: tel dış çapı (<!-- geliştirici -->`src/cabinet.js WIRE_OD` <!-- /geliştirici -->tipik tablosu ya da pano ayarı `wireOd`); A_iç: kanal net iç kesiti (katalog `mech.cabinet.netArea`, yoksa (G − 2t)·(Y − 2t)).
 - Uç uca değen iki tel aynı kesitte sayılmaz. Kanalı kullandığı bilinen (`ducts`) ama yolu eksen üstünde bulunamayan tel kanalın tüm boyunca sayılır (güvenli taraf). Ray kenarı köprüleri kanala girmez.
 - **Sınır:** pano ayarı `fillMax` (varsayılan 0,5 = %50) — yaygın uygulama %40–50, **doğrulanmalı**; standart sınırı değildir. Sınırı aşan kanal `PANO.KANAL.TEL` (uyarı); `fillWarn` (varsayılan %40) üstü tabloda "yüksek" gösterilir.
 - Tel güzergâhı yoksa pencere yalnız PANOYERLESIM'in yerleşim kabulüne dayalı tahminini (`ductFill`) gösterir.

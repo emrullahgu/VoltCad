@@ -4,7 +4,7 @@ OG kabloların sürekli akım taşıma kapasitesini IEC 60287-1-1 / 60287-2-1 y�
 ve yağlı trafoların üst yağ / sıcak nokta sıcaklıklarını, göreli yaşlanmasını ve ömür kaybını IEC 60076-7 fark denklemleriyle
 24 saatlik yük çevrimi üzerinde bulur. OG kablosunda IEC 60364-5-52 tablosu kullanılırsa `OG.AMPASITE` uyarısı verir.
 
-Kaynak: Dalga 3 planı §2.2 (thermeq), diğer araçlar araştırması §8.3 "OG kablo ampasitesi", "Trafo yüklenmesi ve ısıl yaşlanma".
+<!-- geliştirici -->Kaynak: Dalga 3 planı §2.2 (thermeq), diğer araçlar araştırması §8.3 "OG kablo ampasitesi", "Trafo yüklenmesi ve ısıl yaşlanma".<!-- /geliştirici -->
 
 ## Dosyalar
 

@@ -1,7 +1,7 @@
 # Visual LISP: vlax-curve-* ve VLA nesne özellikleri
 
-AutoLISP yorumlayıcısına (src/lisp.js) `registerLispInstaller` ile Visual LISP (ActiveX) alt kümesi eklenir.
-Mantık `src/vlisp.js` (DOM yok), kayıt `src/ext/vlisp.js`. Testler: `tests/vlisp.test.js`, `tests/vlisp-edge.test.js`.
+AutoLISP yorumlayıcısına <!-- geliştirici -->(src/lisp.js) `registerLispInstaller` ile <!-- /geliştirici -->Visual LISP (ActiveX) alt kümesi eklenir.
+<!-- geliştirici -->Mantık `src/vlisp.js` (DOM yok), kayıt `src/ext/vlisp.js`.<!-- /geliştirici --> Testler: `tests/vlisp.test.js`, `tests/vlisp-edge.test.js`.
 
 **Eğri işlevleri** (ename ya da VLA-OBJECT alır; LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE2D, ELLIPSE, SPLINE):
 `vlax-curve-getStartPoint/getEndPoint/getStartParam/getEndParam/getDistAtParam/getParamAtDist/getPointAtDist/getPointAtParam/getDistAtPoint/getParamAtPoint/getClosestPointTo` (3. bağımsız değişken: uzatma), `getArea`, `getFirstDeriv`, `isClosed`. Girdi/çıktı noktaları WCS'tedir (AutoCAD'deki gibi; UCS dönüşümü için `trans`).
@@ -36,8 +36,8 @@ Her `put` bir `doc.modifyIds` → `doc.commit` adımıdır (GERİ AL / YİNELE i
 - Uydurma noktalı SPLINE parametresi VoltCAD'in Catmull-Rom → Bezier dönüşümünün düğümleridir (AutoCAD kiriş parametrelemesinden farklıdır).
 - POLYLINE2D'de eğri uydurma köşeleri olduğu gibi kullanılır, spline kontrol köşeleri (bayrak 16) atlanır; POLYLINE3D desteklenmez.
 - Gerçek renkli nesnede Color en yakın ACI'yi döndürür (VoltCAD kabulü); bilinmeyen türlerde ObjectName AcDbEntity'dir. SAFEARRAY en çok 10⁷ eleman (VoltCAD kabulü).
-- Tutamacı olmayan nesneye ilk Handle sorgusunda benzersiz tutamaç atanır (geri alma adımı değildir; DXF 2004 yazıcısı tutamaçları yeniden numaralandırır). TEXT'te InsertionPoint değişince hizalama noktası da aynı ötelemeyle taşınır.
-- Pafta (layout) modunda da LISP yorumlayıcısı model belgesiyle çalışır (lisp.js ile aynı).
+- Tanıtıcısı olmayan nesneye ilk Handle sorgusunda benzersiz tanıtıcı atanır (geri alma adımı değildir; DXF 2004 yazıcısı tanıtıcıları yeniden numaralandırır). TEXT'te InsertionPoint değişince hizalama noktası da aynı ötelemeyle taşınır.
+- Pafta (layout) modunda da LISP yorumlayıcısı model belgesiyle çalışır<!-- geliştirici --> (lisp.js ile aynı)<!-- /geliştirici -->.
 
 **Belge ve koleksiyonlar** (`src/vlaapp.js`, `src/vlamore.js`): `vlax-get-acad-object` → ActiveDocument, ModelSpace, Layers, Blocks, Linetypes, TextStyles, Layouts, Utility, ActiveLayer, ActiveSelectionSet (son `ssget` sonucu); `vlax-for`, `vlax-map-collection`, `vlax-invoke(-method)`, `vlax-method-applicable-p`, `vlax-dump-object`.
 - Ekleme (ModelSpace ve blok tanımı): AddLine, AddCircle, AddArc, AddPoint, AddText, AddMText, AddLightWeightPolyline, AddPolyline, Add3DPoly, AddEllipse, AddXline, AddRay, AddSolid, AddSpline, AddHatch (AppendOuterLoop / AppendInnerLoop: tek kapalı nesne ya da uç uca çizgi ve yaylar), AddDimAligned, AddDimRotated, InsertBlock.

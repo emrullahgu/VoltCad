@@ -26,7 +26,7 @@ Tür (Desen / Kullanıcı tanımlı / Dolu / Gradyan), desen listesi (yerleşik,
 HATCHEDIT ayrıca:
 - Birden çok tarama seçiliyse ilk düzenlenebilir taramanın ayarlarıyla açılır. Uygulama anında görünür ve kilitsiz olan taramalar düzenlenir.
 - Kütüphanede olmayan (ör. DWG'den gelen) desen "çizimdeki tanım" olarak listelenir; ölçek/açı değişimi bu tanımın birim desenine ters dönüşümle (aşağıda) uygulanır; **Kütüphaneye ekle** ile kalıcılaşır.
-- **Ayrı taramalar**: her dış halka kendi doğrudan adalarıyla ayrı HATCH olur. İlişki kaydı bölünür, parçalar aynı gruplarda kalır. İlk parça özgün tutamacı ve çizim sırasındaki yeri korur.
+- **Ayrı taramalar**: her dış halka kendi doğrudan adalarıyla ayrı HATCH olur. İlişki kaydı bölünür, parçalar aynı gruplarda kalır. İlk parça özgün tanıtıcıyı ve çizim sırasındaki yeri korur.
 - İlişkisiz taramada **İlişkili** işaretlenirse sınır yolu başına aynı biçimli (kutu ve alan eşleşen) kapalı nesne aranır; hepsi bulunursa yeniden ilişkilendirilir.
 
 ## Sistem değişkenleri (SETVAR, `(getvar)`/`(setvar)`, komut satırında adı)
@@ -94,7 +94,7 @@ Kayıt `e._hassoc` (kalıcı UID'lerle, `src/uid.js`):
 - `s:[[x,y]…], n:[yol sayısı…], b:[uid…], g:HPGAPTOL, i:adalar` — iç nokta bölgeleri ve sınırı oluşturan nesneler;
 - `{v:1, p:uid, w:genişlik, j:'C'|'L'|'R'}` — yol boyunca şerit.
 
-`document.commit` kancası (`registerTxHook`):
+<!-- geliştirici -->`document.commit` kancası (`registerTxHook`):<!-- /geliştirici -->
 - **Sonra**: değişen/silinen nesneye bağlı taramalar sınır nesnelerinin şimdiki geometrisinden kurulur; değişiklik **aynı geri alma adımına** eklenir (taşı, uzat/STRETCH, tutamaç, döndür, ölçekle, PEDIT… hepsi commit'ten geçer). İç nokta bölgesinde aday noktalar: (tüm sınır aynı vektörle taşındıysa) kaydırılmış tohum → eski tohum → eski bölgenin iç noktası; bulunan sınır eski sınır nesnelerinden en az birine dayanmalıdır (başka odaya atlamaz).
 - Sınır nesnesi silinir, sınır açılır ya da bölge bulunamazsa **ilişki kaldırılır, tarama yerinde kalır** (AutoCAD gibi); mesajla bildirilir.
 - Tarama, sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar (AutoCAD gibi).
@@ -103,7 +103,7 @@ Kayıt `e._hassoc` (kalıcı UID'lerle, `src/uid.js`):
 Saklama: `.vcad`'de varlıkla birlikte; DXF 2004'te VOLTCAD XDATA'sında (JSON ≤ 8 × 240 karakter parça; `_hatchOpt` alanında desen orijini ve çift bayrağı). AutoCAD ilişkisi (71, 97/330) de okunur ve yazılır: [tarama-sinir.md](tarama-sinir.md).
 
 ### Yol boyunca tarama
-Yolun iki yanına `src/offset2d.js` (CavalierContours yöntemi) ile ötelenmiş eğriler kurulur, açık yolda uçlardan kapatılır (yaylar bulge olarak korunur); kapalı yolda iki halka (çift-tek: şerit) olur. Hizalama: O ±w/2, S 0…+w, SA −w…0. Öteleme başarısız olursa (kendini kesen dar köşe) yay çokgenleştirilip köşe başına açıortay (gönye ≤ 4w) ötelemesine düşülür. HPASSOC açıksa şerit yola ilişkilidir: yol düzenlenince yeniden kurulur.
+Yolun iki yanına <!-- geliştirici -->`src/offset2d.js` (CavalierContours yöntemi) ile <!-- /geliştirici -->ötelenmiş eğriler kurulur, açık yolda uçlardan kapatılır (yaylar bulge olarak korunur); kapalı yolda iki halka (çift-tek: şerit) olur. Hizalama: O ±w/2, S 0…+w, SA −w…0. Öteleme başarısız olursa (kendini kesen dar köşe) yay çokgenleştirilip köşe başına açıortay (gönye ≤ 4w) ötelemesine düşülür. HPASSOC açıksa şerit yola ilişkilidir: yol düzenlenince yeniden kurulur.
 
 ## Eklenti API'si (src/ext-api.js, `// ---- d2/hatch2 ----` bloğu)
 - `registerCommitHook({before?(doc, changes), after?(doc, changes) → change[]})` — `document.commit` öncesi (UID damgasından önce) / sonrası; `after`'ın döndürdüğü değişiklikler aynı geri alma adımına eklenir. Hatalı kanca yok sayılır.
@@ -113,6 +113,7 @@ Yolun iki yanına `src/offset2d.js` (CavalierContours yöntemi) ile ötelenmiş 
 Paylaşılan dosyalardaki dokunuşlar: `document.js` (iki kanca döngüsü), `editor.js` (sınır süzgeci, tohum, kurucu çağrısı), `geometry.js` (tanım çizgilerinin dünya dönüşümü, ada biçimi, gradyan), `renderer.js` (gradyan + parça çizimi), `pdf.js` (gölgeleme, ortak kırpıcı), `dxf2004.js` (76/77, tanım çizgisi yedeği, 450–470).
 
 ## Sınırlamalar
+- Dizide sınır kopyaları tam üst üste binerse (sıfır aralık) tarama kopyası bunlardan ilkine bağlanır.
 - AutoCAD ilişkisi ve ilişkili taramanın yeniden kurulması: [tarama-sinir](tarama-sinir.md).
 - Gradyan renkleri AutoCAD'e yakındır, birebir değildir (ton ve kaydırma modeli varsayımlıdır). PDF'te gölgeleme desteklemeyen görüntüleyiciler düz renk gösterebilir; R12 DXF (eski yazıcı) gradyanı düz dolgu olarak yazar.
 - Ekranda 2,5 pikselden sık desen saydam dolgu görünür; yakınlaşınca ya da çıktıda çizgiler çizilir.

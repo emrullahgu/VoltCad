@@ -163,7 +163,7 @@ Referans dosyadan koparılıp çizimin kalıcı parçası olur. Blok adı aynı 
 - *Bağla (Bind)*: `AD|X` → `AD$0$X`.
 - *Ekle (Insert)*: `AD|X` → `X` (sıradan blok ekler gibi).
 
-**Ad çakışma politikası:** ezdxf `xref.ConflictPolicy`'den uyarlanmıştır (ezdxf, `src/ezdxf/xref.py`, MIT). Kod kopyalanmadı, yalnız kural tanımları alındı.
+<!-- geliştirici -->**Ad çakışma politikası:** ezdxf `xref.ConflictPolicy`'den uyarlanmıştır (ezdxf, `src/ezdxf/xref.py`, MIT).<!-- /geliştirici --> Kod kopyalanmadı, yalnız kural tanımları alındı.
 - `KEEP`: aynı adlı kaynak varsa mevcut olan kullanılır (katman ayarları ve blok tanımı ana çizimden gelir). *Ekle* türünün varsayılanıdır. Mevcut blok bağlanan referansın kendisiyse ya da onu içeriyorsa kullanılmaz (blok kendini içerirdi); iç blok `AD$0$X` olur.
 - `XREF_PREFIX`: her zaman `AD$N$X` olur. N, benzersiz ad bulunana dek 0, 1, 2… artar. *Bağla* türünün varsayılanıdır.
 - `NUM_PREFIX`: yalnız çakışmada `$N$X` olur.
@@ -192,7 +192,7 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
 - `Clipdepth` 2B çizimde uygulanmaz.
 
 **Saklama:**
-- Sınır, eklemenin **blok koordinatlarında** saklanır (`INSERT._xclip.pts`). Bu yüzden ekleme taşınınca, döndürülünce, ölçeklenince ya da aynalanınca sınır da onunla gider. Dönüşüm geometry.js ile aynıdır: `M = T(ekleme) · R(açı) · S(xs, ys) · T(−taban)`; ters ekstrüzyonda (0,0,−1) X aynalanır. Sınır `M⁻¹` ile blok koordinatına çevrilir.
+- Sınır, eklemenin **blok koordinatlarında** saklanır (`INSERT._xclip.pts`). Bu yüzden ekleme taşınınca, döndürülünce, ölçeklenince ya da aynalanınca sınır da onunla gider. Dönüşüm <!-- geliştirici -->geometry.js ile aynıdır: <!-- /geliştirici -->`M = T(ekleme) · R(açı) · S(xs, ys) · T(−taban)`; ters ekstrüzyonda (0,0,−1) X aynalanır. Sınır `M⁻¹` ile blok koordinatına çevrilir.
 - `XCLIPFRAME`: 0 çerçeve yok; 1 ekranda ve çıktıda görünür; 2 yalnız ekranda görünür (AutoCAD gibi).
 
 **Algoritmalar:**
@@ -223,7 +223,7 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
   - Bütün eklemeleri silinmiş referans da yazılır; referansı yalnız XDETACH kaldırır.
 - Bağımlı katmanlar LAYER `70` bayrağına 16 (dış referansa bağımlı) + 32 (çözülmüş) eklenerek yazılır. Böylece `|` içeren adlar AutoCAD'de geçerlidir.
 - `$VISRETAIN` başlığı sistem değişkeninden yazılır.
-- Yeni ext-api kancaları (`// ---- d2/xref ----` bloğu):
+- <!-- geliştirici -->Yeni ext-api kancaları (`// ---- d2/xref ----` bloğu):<!-- /geliştirici -->
   - `registerBlockWriteHook((b, ad, doc) => {flags, path, noEntities})`: dxf2004 BLOCK başlığı.
   - `registerPrimFilter((e, prims, doc) => prims)`: `document._build` sonrası ilkel süzgeci (XCLIP).
 

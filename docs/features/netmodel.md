@@ -4,7 +4,7 @@ Pano projesi ve bağlantı grafiği (netgraph) üzerine elektriksel bir **ağ mo
 - kaynaklar: şebeke, OG + trafo, trafo, jeneratör, KGK, FV, depolama,
 - baralar, kaynak giriş / kuplaj / besleme / devre şalterleri, yükler.
 
-Bu model üzerinde **işletme modları** tanımlanır (normal, kaynak devre dışı, jeneratör / acil, kuplaj, paralel). Her mod bir şalter durum kümesidir. Mod başına topoloji sorguları, sonraki birimlerin (2c-5 yük akışı, 2c-6 kısa devre, 2c-8 boyutlandırma) girdisidir.
+Bu model üzerinde **işletme modları** tanımlanır (normal, kaynak devre dışı, jeneratör / acil, kuplaj, paralel). Her mod bir şalter durum kümesidir. Mod başına topoloji sorguları, yük akışı, kısa devre ve boyutlandırma hesaplarının girdisidir.
 
 Her kaynağa bir **sistem topraklama tipi** atanır: TN-S, TN-C, TN-C-S, TT ya da IT. Çok kaynaklı TN-S tesislerde iki kural denetlenir: tek **merkezi topraklama noktası (CEP)** ve **4 kutuplu** kaynak giriş / kuplaj şalterleri.
 
@@ -16,7 +16,7 @@ Kod:
 Testler:
 - `tests/netmodel.test.js` (model + modlar + kurallar)
 - `tests/netmodel-ext.test.js` (komutlar, kalıcılık, geri al, diyalog, LISP)
-- Fikstür: `tests/netmodel-fixtures.js`. İki trafolu ve jeneratörlü **kurgusal** bir binadır; gerçek proje ya da üretici verisi değildir.
+- <!-- geliştirici -->Fikstür: `tests/netmodel-fixtures.js`.<!-- /geliştirici --> İki trafolu ve jeneratörlü **kurgusal** bir binadır; gerçek proje ya da üretici verisi değildir.
 
 ## Komutlar
 | Komut (AutoCAD tarzı / Türkçe) | İşlev |
@@ -54,7 +54,7 @@ Testler:
 | `(vc:opmode-set "EM-G1")` | Etkin modu değiştirir (tek geri alma adımı). Başarılıysa `T`, mod yoksa `nil` |
 
 ## Model (Katman 1)
-Araştırma belgesi §4.3'teki ilkeye uyar: **tek anahtar uzayı**. Ayrı bir ağ veri tabanı kurulmaz. Pano, şalter ve devre düğümleri netgraph anahtarlarını kullanır. Model her çağrıda pano projesinden ve netgraph'tan yeniden türetilir.
+<!-- geliştirici -->Araştırma belgesi §4.3'teki ilkeye uyar: **tek anahtar uzayı**.<!-- /geliştirici --> Ayrı bir ağ veri tabanı kurulmaz. Pano, şalter ve devre düğümleri netgraph anahtarlarını kullanır. Model her çağrıda pano projesinden ve netgraph'tan yeniden türetilir.
 
 | Öğe | Kimlik | Kaynağı |
 |---|---|---|
@@ -93,14 +93,14 @@ Varsayılanlar değiştirilebilir. Bunlar **standart değeri değildir**.
 
 Rol: şebeke, trafo ve FV için **asıl**; jeneratör, KGK ve depolama için **yedek**. Yedek kaynağın giriş şalteri varsayılan olarak "normalde açık"tır.
 
-### Kaynak eşdeğeri (`sourceEquivalent`, 2c-6 için ön hesap)
+### Kaynak eşdeğeri
 Değerler AG tarafına indirgenmiş pozitif bileşen empedansıdır, birimi Ω.
 - Şebeke: ZQ = c·Un²/S"kQ, XQ = ZQ/√(1 + (RQ/XQ)²), RQ = (RQ/XQ)·XQ.
-- OG + trafo: yukarıdaki ZQ'ya `sc60909.js transformerZ` (KT düzeltmeli, IEC 60909-0 eşitlik 12a) eklenir.
+- OG + trafo: yukarıdaki ZQ'ya trafo empedansı (KT düzeltmeli, IEC 60909-0 eşitlik 12a) eklenir.
 - Jeneratör: X"d = x"d·UrG²/SrG. RGf = 0,15·X"d (UrG ≤ 1 kV için; IEC 60909-0:2016 6.6.1). KG = (Un/UrG)·cmax/(1 + x"d·sin φrG) (IEC 60909-0:2016 eşitlik 18). ZGK = KG·(RGf + jX"d).
 - KGK / FV / depolama: evirici akım sınırlı kaynaktır, empedansı yoktur. Ilim = (Ik sınırı)·Ir.
 
-Ayrıntılı kısa devre (Ik2, Ik1, cmin, Z-bus, motor katkısı) 2c-6 kapsamındadır.
+Ayrıntılı kısa devre (Ik2, Ik1, cmin, Z-bus, motor katkısı) `KISADEVRE` komutundadır.
 
 ## İşletme modları
 Bir mod şu biçimdedir: `{id, name, kind: normal|emergency|coupling|parallel|other, sw: {şalterId: 'open'|'closed'}, allowParallel, active}`. Modda yazılmayan şalter **normal durumundadır**. Kayıtlı mod yoksa hesaplar örtük bir "Normal" mod ile yapılır.
@@ -162,7 +162,7 @@ Tali pano besleme ve devre şalterleri bu kuralın dışındadır.
 **TN-C-S kaynak.** Çok kaynaklı kuralda TN-S ile aynı işlem görür: tesis tarafı CEP'ten sonra TN-S'dir. Kaynakla CEP arasında PEN bulunmamalıdır.
 
 ## Kalıcılık
-- `doc.net` (model belgesi), `.vcad` dosyasında `docExt.net` olarak saklanır (`registerNativeHook`, `src/document.js toNative/loadNative`). `src/vcadfile.js` kapsayıcısı değişmedi; veri JSON gövdesinin içindedir.
+- `doc.net` (model belgesi), `.vcad` dosyasında `docExt.net` olarak saklanır (`registerNativeHook`, `src/document.js toNative/loadNative`). <!-- geliştirici -->`src/vcadfile.js` kapsayıcısı değişmedi; veri JSON gövdesinin içindedir.<!-- /geliştirici -->
 - Veri boşsa dosyaya yazılmaz. Ağ verisi olmayan bir `.vcad` açılınca `doc.net` temizlenir.
 - `normalizeNet` geçersiz kayıtları atar: yinelenen ya da hatalı kimlik, bilinmeyen tür, 3/4 dışındaki kutup, bilinmeyen alanlar. Eksik varsayılanları tamamlar.
 - Kimliklerde `/`, `:`, `>` ve boşluk kullanılamaz. Kaynak ve kuplaj kimlikleri birlikte benzersizdir.
@@ -179,11 +179,11 @@ const T = A.topo.get(M.net.activeMode) ?? topology(M);
 feedPath(T, 'C:TP-1/2');                           // [{node, branch}] kaynaktan yüke
 envelope(runModes(M), (T) => T.kWOn, 'max');       // {value, mode}
 ```
-Bulgu şeması araştırma belgesi §4.3 ile uyumludur: `{code, severity: 'error'|'warn'|'info'|'unchecked', ids, mode?, text, source: 'net'}`. Bu bulgular **Denetim** görünümünde ve CSV'de verilir; kural motoruna (Mesajlar paleti) aktarılmaz.
+Bulgu şeması: `{code, severity: 'error'|'warn'|'info'|'unchecked', ids, mode?, text, source: 'net'}`. Bu bulgular **Denetim** görünümünde ve CSV'de verilir; kural motoruna (Mesajlar paleti) aktarılmaz.
 
 ## Varsayımlar ve sınırlar
 - S"kQ min, S"kQ max değerinden büyük kalırsa (ör. yalnız max güncellenmişse) max kullanılır ve uyarı verilir (`skqOrder`). OG trafoların S"kQ max değerleri farklıysa bilgi notu çıkar (`skqDiffer`).
-- Model yalnız **topolojiktir**: yük akışı (2c-5), kısa devre (2c-6) ve koruma / Ig denetimi (2c-8) bu birimde yapılmaz. Topraklama arıza koruması (G) ayarının CEP konumuna göre denetimi 2c-8'e bırakıldı.
+- Model yalnız **topolojiktir**: yük akışı (2c-5), kısa devre (2c-6) ve koruma / Ig denetimi (2c-8) bu birimde yapılmaz. Topraklama arıza koruması (G) ayarının CEP konumuna göre denetimi yapılmaz.
 - Tek CEP desteklenir. Birbirinden bağımsız iki çok kaynaklı grup varsa ikincisi `cepOutside` bulgusu verir.
 - Besleme ağacı en yakın kaynaktan genişlik öncelikli aramayla kurulur. FV ve depolama eviricisi, adada başka kaynak varsa ağacın kökü değildir (şebekeyi izler). Paralel ya da gözlü adalarda bu ağaç gerçek akış yönünü göstermez. Yönlü kuplaj ve geri besleme denetimi de bu yaklaşımla yapılır.
 - Pano yapısı pano projesinden gelir: bir panonun tek bir üst panosu vardır. Kuplaj ve ek kaynaklar `doc.net`'te tutulur. Kök panolar dışındaki baralara bağlanan kaynaklar kendi şalterleriyle bağlanır.

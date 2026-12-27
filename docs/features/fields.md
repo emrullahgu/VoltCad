@@ -17,7 +17,7 @@ Yeni paftadaki (LAYOUTNEW) ve ANTET komutuyla eklenen antetin alanları kendili�
 - her zaman canlı: pafta adı, pafta no, ölçek ve tarih;
 - proje verisinden geliyorsa canlı: proje adı, yer, yapı sahibi ve müellif.
 
-Mantık `src/fields.js` dosyasındadır, komutlar ve arayüz `src/ext/fields.js` dosyasında.
+<!-- geliştirici -->Mantık `src/fields.js` dosyasındadır, komutlar ve arayüz `src/ext/fields.js` dosyasında.<!-- /geliştirici -->
 
 ## Komutlar
 
@@ -165,7 +165,7 @@ Türkçe yerel kuralları uygulanır: i → İ, I → ı.
 
 FIELD iletişim kutusu, seçilen birim ve hane ayarlarından iki sözdiziminde de aynı sonucu veren kodu üretir. Testte doğrulanır.
 
-**Ölçek:** `N` sayının yerini tutar. Varsayılan `1/N` (antetteki ÖLÇEK yazısıyla aynı). Örnekler: `%<OLCEK|1:N>%` → `1:50`, büyütmede `2:1`. Birden çok farklı ölçekli pencere varsa değerler `, ` ile ayrılır. Yuvarlama `titleblock.js scaleText` ile aynıdır.
+**Ölçek:** `N` sayının yerini tutar. Varsayılan `1/N` (antetteki ÖLÇEK yazısıyla aynı). Örnekler: `%<OLCEK|1:N>%` → `1:50`, büyütmede `2:1`. Birden çok farklı ölçekli pencere varsa değerler `, ` ile ayrılır. <!-- geliştirici -->Yuvarlama `titleblock.js scaleText` ile aynıdır.<!-- /geliştirici -->
 
 ## Değerlendirme
 
@@ -203,7 +203,7 @@ FIELD iletişim kutusu, seçilen birim ve hane ayarlarından iki sözdiziminde d
 
 ## Antet
 
-`titleblock.js`'teki `frameEntities(doc, W, H, değerler, canlı)` yeni bir bağımsız değişken alır: `{ETİKET: kod}` ya da `{meta, fileBase}`. Öznitelik ilk değerle başlar ve şablonu `_fld` olarak taşır.
+<!-- geliştirici -->`titleblock.js`'teki `frameEntities(doc, W, H, değerler, canlı)` yeni bir bağımsız değişken alır: `{ETİKET: kod}` ya da `{meta, fileBase}`.<!-- /geliştirici --> Öznitelik ilk değerle başlar ve şablonu `_fld` olarak taşır.
 
 Kodlar (`TB_FIELD_CODES`):
 
@@ -222,7 +222,7 @@ REV, ÇİZEN, KONTROL ve KÂĞIT sabit metindir.
 
 Proje alanlarının canlı olup olmayacağına `titleFieldCodes` karar verir. Verilen değer proje verisiyle aynıysa canlıdır (boş değerler dahil; proje bilgisi sonradan girilince antet dolar). Kullanıcının yazdığı farklı başlık sabit kalır.
 
-Pencere ölçeği değişince `main.js updateTitleScale` boş ya da önceden otomatik yazılmış ÖLÇEK özniteliğine `1/N` yazar (`titleblock.js autoScaleAttrib`). Canlı alan taşıyan ÖLÇEK özniteliği atlanır; değerini alan güncellemesi kendi biçimiyle yazar. Böylece `%<OLCEK|1:N>%` gibi biçimli bir alan ilk pencere oluşturulunca düz metne dönmez.
+Pencere ölçeği değişince <!-- geliştirici -->`main.js updateTitleScale` <!-- /geliştirici -->boş ya da önceden otomatik yazılmış ÖLÇEK özniteliğine `1/N` yazar (`titleblock.js autoScaleAttrib`). Canlı alan taşıyan ÖLÇEK özniteliği atlanır; değerini alan güncellemesi kendi biçimiyle yazar. Böylece `%<OLCEK|1:N>%` gibi biçimli bir alan ilk pencere oluşturulunca düz metne dönmez.
 
 ## DXF taşıma
 
@@ -244,9 +244,9 @@ Pencere ölçeği değişince `main.js updateTitleScale` boş ya da önceden oto
 
   JSON yalnız ASCII'dir:
   - ASCII dışı karakterler `\uXXXX` olarak yazılır;
-  - boşluk ` ` olarak yazılır (parça başı/sonu boşlukları okuyucularda kırpılabilir);
-  - `\U+` dizisi `U+` olarak yazılır (DXF `\U+XXXX` kaçışıyla karışmaz);
-  - `^` işareti `^` olarak yazılır (DXF dizgisinde `^` + denetim harfi, ör. `^J`, okuyucularda denetim karakterine çözülür; JSON bozulur ve alan açılışta kaybolurdu).
+  - boşluk `\u0020` olarak yazılır (parça başı/sonu boşlukları okuyucularda kırpılabilir);
+  - `\U+` dizisi `\\\u0055+` olarak yazılır (DXF `\U+XXXX` kaçışıyla karışmaz);
+  - `^` işareti `\u005e` olarak yazılır (DXF dizgisinde `^` + denetim harfi, ör. `^J`, okuyucularda denetim karakterine çözülür; JSON bozulur ve alan açılışta kaybolurdu).
 
   DXF 1000 dizgisi en çok 255 bayt olduğundan uzun şablonlar parçalanır. APPID kaydı yalnız alan yazıldığında eklenir. Alan olmayan çizimde dosya değişmez.
 - **Okuma:** LibreDWG ile açılışta yükleme kancası XDATA'yı okur, şablonu geri yükler ve kaydı `xdata`'dan çıkarır. Model ve pafta varlıkları okunur. libredwg-web'in R2004 uygulama adı bozulması `dxfcompat.decodeAppName` ile çözülür.
@@ -255,11 +255,11 @@ Pencere ölçeği değişince `main.js updateTitleScale` boş ya da önceden oto
 
 ## Çizdirme (PDF / PUBLISH)
 
-`pdf.js` her sayfayı çizmeden önce `registerPlotHook` kancalarını çağırır. Alan eklentisi bu kancada tüm çizimi "çizdirme" olayıyla günceller. PUBLISH'te sayfalar için bir kez (1,5 sn içinde) güncellenir. Böylece çizdirme tarihi, pafta no ve dosya adı PDF'e güncel değerle çıkar. Paftadaki model pencerelerinde görünen model yazıları da güncellenir.
+<!-- geliştirici -->`pdf.js` her sayfayı çizmeden önce `registerPlotHook` kancalarını çağırır.<!-- /geliştirici --> Alan eklentisi bu kancada tüm çizimi "çizdirme" olayıyla günceller. PUBLISH'te sayfalar için bir kez (1,5 sn içinde) güncellenir. Böylece çizdirme tarihi, pafta no ve dosya adı PDF'e güncel değerle çıkar. Paftadaki model pencerelerinde görünen model yazıları da güncellenir.
 
 ## Eklenti altyapısı (ext-api)
 
-`src/ext-api.js` dosyasına üç genel kanca eklendi:
+<!-- geliştirici -->`src/ext-api.js` dosyasına üç genel kanca eklendi:<!-- /geliştirici -->
 - `registerInit((host) => void)`: uygulama hazır olduğunda (`setHost`) bir kez çalışır. Dinleyici ve ekran kaplaması kurmak için kullanılır.
 - `registerPlotHook((doc, opts) => void)`: PDF sayfası çizilmeden önce çalışır.
 - `registerSavePathHook((yol) => boolean)`: masaüstünde DXF kaydının hedef yolu diyalogdan sonra belli olunca çalışır. Bir kanca `true` dönerse DXF yeni yolla yeniden yazılır (`savePathNeedsRewrite`).

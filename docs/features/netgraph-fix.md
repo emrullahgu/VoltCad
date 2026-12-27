@@ -1,5 +1,7 @@
 # Bağlantı grafiği (netgraph) — inceleme düzeltmeleri
 
+<!-- geliştirici -->
+
 Ana belge: [netgraph.md](netgraph.md). Bu sayfa Dalga 2 incelemesinde düzeltilen davranışları özetler.
 Kod: `src/netgraph.js`, `src/ext/impact.js` · Testler: `tests/netgraph-fix.test.js`.
 

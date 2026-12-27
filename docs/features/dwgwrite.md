@@ -1,16 +1,16 @@
 # Deneysel DWG yazma (R2000 / AC1015)
 
 VoltCAD çizimi **deneysel** olarak AutoCAD R2000 (AC1015) DWG biçiminde kaydedebilir. Varsayılan ve önerilen
-değişim biçimi **DXF 2004** olarak kalır: `Ctrl+S` ve "Kaydet" davranışı değişmez, `src/dxf2004.js` ve
-`package.json` değiştirilmemiştir. DWG yazıcı VoltCAD'in DXF 2004 çıktısını girdi olarak alır; böylece yeni varlık
+değişim biçimi **DXF 2004** olarak kalır: `Ctrl+S` ve "Kaydet" davranışı değişmez<!-- geliştirici -->, `src/dxf2004.js` ve
+`package.json` değiştirilmemiştir<!-- /geliştirici -->. DWG yazıcı VoltCAD'in DXF 2004 çıktısını girdi olarak alır; böylece yeni varlık
 türlerinin (ölçü, MLEADER, VSOLID…) DXF eşlemesi tek yerde kalır.
 
 > DWG'den açılan çizimler için birincil yol artık **özgün sürümle yerinde kayıttır** (`docs/features/dwg-yerinde.md`,
 > komut `DWGSAVEBACK`). Bu sayfadaki R2000 yazıcısı onun **yedeğidir**: sürüm ya da değişiklik yerinde kaydedilemediğinde
 > kullanıcıya nedeni gösterilir ve bu yazıcı önerilir.
 
-Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) "dwgwrite", §2.1 ve risk 1; genel yol haritası
-§4 Dalga 3 "DWG yazma (deneysel, r2000)", §5 DWG satırı, §6-4.
+<!-- geliştirici -->Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) "dwgwrite", §2.1 ve risk 1; genel yol haritası
+§4 Dalga 3 "DWG yazma (deneysel, r2000)", §5 DWG satırı, §6-4.<!-- /geliştirici -->
 
 ## Komutlar ve ayarlar
 
@@ -39,7 +39,7 @@ Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) "dwgwrite"
 | `src/dwg/dxfscan.js` | DXF metni → tablolar, bloklar, varlıklar (alt varlıklar bağlı), nesneler |
 | `src/dwg/r2000.js` | Yerleşik JS R2000 yazıcı: DXF modeli → DWG nesneleri → dosya birleştirme |
 | `src/dwg/selfcheck.js` | Kaynak DXF envanteri ↔ yeniden okunan DWG envanteri karşılaştırması, metin rapor |
-| `src/dwg/forkprep.js` | Çatal LibreDWG için "LibreDWG uyumlu DXF" ön-işlemesi (sabit tutamaç çakışmaları, R2000 dışı nesneler…) |
+| `src/dwg/forkprep.js` | Çatal LibreDWG için "LibreDWG uyumlu DXF" ön-işlemesi (sabit tanıtıcı çakışmaları, R2000 dışı nesneler…) |
 | `src/dwg/pipeline.js` | Hat: çatal WASM (uyarlayıcı `adaptFork`, `forkWrite`) ya da JS yazıcı → yeniden okuma → karşılaştırma (testler de bunu kullanır) |
 | `src/dwgwriter.worker.js` | İşçi: LibreDWG (okuma) + çatal yazma WASM'ını yükler (bir kez derler, her kayıtta temiz örnek), hattı çalıştırır |
 | `src/ext/dwgout.js` | Komutlar, menü öğesi, sistem değişkeni, uyarı ve rapor pencereleri |
@@ -73,16 +73,16 @@ kayba karşılık gelir. Yapılan her değişiklik öz denetim raporunda "Dönü
 
 | Adım | Neden (ölçülen) | İşlem |
 |---|---|---|
-| `*Model_Space` blok kaydı → tutamaç `1F` | LibreDWG DXF okuyucusu model alanı blok başlığını 0x1F ile önceden kurar; şablonda 1F başka nesnedeyse "Duplicate handle 1F" ve iki *Model_Space | tutamaç ve tüm başvuruları (DXF tutamaç grup kodları 5, 105, 320–369, 390–399, 480–481, 1005) eşlenir |
-| `B` tutamacı boşaltılır | R13–R2000 yazımında eksik VX_CONTROL sabit 0xB ile eklenir | B'deki nesne yeni tutamağa taşınır |
+| `*Model_Space` blok kaydı → tanıtıcı `1F` | LibreDWG DXF okuyucusu model alanı blok başlığını 0x1F ile önceden kurar; şablonda 1F başka nesnedeyse "Duplicate handle 1F" ve iki *Model_Space | tanıtıcı ve tüm başvuruları (DXF tanıtıcı grup kodları 5, 105, 320–369, 390–399, 480–481, 1005) eşlenir |
+| `B` tanıtıcısı boşaltılır | R13–R2000 yazımında eksik VX_CONTROL sabit 0xB ile eklenir | B'deki nesne yeni tutamağa taşınır |
 | Tanınmayan ya da R2000'e yazılamayan varlık türleri (AEC_WALL, MESH, HELIX, PDFUNDERLAY…) çıkarılır | tanımadığı türden sonra bölümün kalanı DWG'ye hiç yazılmıyordu | nesne silinir; tür ve sayı notlarda ve kayıp raporunda |
 | MATERIAL, MLEADERSTYLE + yalnız bunları tutan sözlükler + CLASS kayıtları çıkarılır | R2000'de karşılığı yok (PLACEHOLDER / "Unstable Class") | nesne ve sözlük girdisi silinir |
 | ARC_DIMENSION → kendi bloğuna INSERT (`*D` → `*U`) | R2000 kodlayıcısı yok, nesne düşüyordu | görünüm korunur |
-| Eksik katman kaydı eklenir | DWG'de katman bir tutamaçtır; ad çözülemezse kaybolur | LAYER tablosuna kayıt |
+| Eksik katman kaydı eklenir | DWG'de katman bir tanıtıcıdır; ad çözülemezse kaybolur | LAYER tablosuna kayıt |
 | Satır/sütunlu INSERT'e `AcDbMInsertBlock` işareti | LibreDWG diziyi yalnız bu alt sınıf işaretiyle MINSERT'e yükseltir | dizi korunur |
 | Kontrol + uydurma noktalı SPLINE'da uydurma noktaları atılır | ikisi birlikte yazılamıyor, eğri boş kalıyordu | eğri kontrol noktalarıyla tam tanımlı |
 | MTEXT'e eksik `73`/`44` | yazılmazsa DWG'ye 0 / 0,0 gidiyordu | DXF başvurusu MTEXT: 73 = 1 "en az", 44 = satır aralığı çarpanı (0,25–4,00) → 1 / 1,0 (proje kabulü) |
-| Bozuk köşe / öznitelik zincirini ardışık numaralama (`fixChains`; yerleşik JS yazıcıda da) | R2000'de alt varlıklar tutamaç sırasında ardışık okunur; arada başka nesne varsa sonraki ya da bütün köşeler yitiyordu | yalnız sırası bozuk zincirin tutamaçları değişir |
+| Bozuk köşe / öznitelik zincirini ardışık numaralama (`fixChains`; yerleşik JS yazıcıda da) | R2000'de alt varlıklar tanıtıcı sırasında ardışık okunur; arada başka nesne varsa sonraki ya da bütün köşeler yitiyordu | yalnız sırası bozuk zincirin tanıtıcıları değişir |
 | ACIS metninde `^` ve ardından gelen boşluk → `^` | LibreDWG boşluğu veri sanıp her "A" harfinden sonra boşluk ekliyor, metnin sonunu kesiyordu | SAT metni kaynakla aynı |
 | `$DIMSTYLE` tabloda yoksa `Standard` | çözülemeyen başlık başvurusu | başlık düzeltilir |
 
@@ -90,7 +90,7 @@ kayba karşılık gelir. Yapılan her değişiklik öz denetim raporunda "Dönü
 
 | # | Dosya | Düzeltme (ODA spec v5.4.1 / DXF başvurusu) |
 |---|---|---|
-| 1 | `common_entity_data.spec`, `common_entity_handle_data.spec` | Blok varlıkları entmode 3 değil 0 + sahip tutamacı yazılır (§20.4.1: R13+'ta 11 "kullanılmaz"); yamasız okuyucular blok ATTDEF'lerini model alanına koyar |
+| 1 | `common_entity_data.spec`, `common_entity_handle_data.spec` | Blok varlıkları entmode 3 değil 0 + sahip tanıtıcısı yazılır (§20.4.1: R13+'ta 11 "kullanılmaz"); yamasız okuyucular blok ATTDEF'lerini model alanına koyar |
 | 2 | `dynapi.c` | MTEXT DXF kodları: 40 = başlangıç metin yüksekliği, 41 = başvuru dikdörtgeni genişliği, 46 = dikdörtgen yüksekliği (§20.4.46); yamasız MTEXT yüksekliği 0 |
 | 3 | `encode.c` | TEXT/ATTRIB/ATTDEF: hizalı yazıda (72/73 ≠ 0) hizalama noktası "yok" bayrağı konmaz (DXF TEXT grup 11) |
 | 4 | `in_dxf.c` | Yalnız uydurma noktalı SPLINE (73 = 0, 74 > 0) uydurma verisi (senaryo 2) olarak saklanır |
@@ -100,7 +100,7 @@ kayba karşılık gelir. Yapılan her değişiklik öz denetim raporunda "Dönü
 Yamalar `patches/` altında ayrı dosyadır; upstream (LibreDWG GitHub) kabul ettikçe `LIBREDWG_TAG` güncellenip yamadan
 çıkarılır. Bu depodan otomatik gönderim yapılmaz (geliştirici el ile PR açar).
 
-Çatal dış referans bayrağını ve yolunu yazmaz; `forkfix.js` bunları DWG baytlarında tamamlar. Yitirilen dış referans öz denetimde hatadır.
+<!-- geliştirici -->Çatal dış referans bayrağını ve yolunu yazmaz; `forkfix.js` bunları DWG baytlarında tamamlar.<!-- /geliştirici --> Yitirilen dış referans öz denetimde hatadır.
 
 ## DWG R2000 dosya modeli (yerleşik yazıcı)
 
@@ -111,8 +111,8 @@ Düzen (ODA §3, R13–R15 dosya biçimi):
 | Dosya başlığı | `AC1015`, bakım sürümü, önizleme konumu (0), kod sayfası (30 = ANSI_1252), 5 bölüm konumlayıcısı (0 başlık, 1 sınıflar, 2 nesne haritası, 3 boş, 4 ölçü birimi), CRC, nöbetçi |
 | Başlık değişkenleri | nöbetçi + RL boyut + bit akışı (≈200 değişken, R2000 sırası) + RS CRC + bitiş nöbetçisi |
 | Sınıflar | yalnız kullanılan sınıflar (`ACDBDICTIONARYWDFLT`, `ACDBPLACEHOLDER`, `LAYOUT`, `DICTIONARYVAR`), numara 500'den |
-| Nesneler | her nesne: MS boyut + [BS tür, RL veri bit boyu, H tutamaç, EED, ortak veri, türe özgü veri, tutamaç akışı] + RS CRC |
-| Nesne haritası | ≤ 2032 baytlık bölümler: büyük uçlu RS boyut, (işaretsiz MC tutamaç farkı, işaretli MC konum farkı) çiftleri, büyük uçlu CRC; son bölüm boyutu 2 |
+| Nesneler | her nesne: MS boyut + [BS tür, RL veri bit boyu, H tanıtıcı, EED, ortak veri, türe özgü veri, tanıtıcı akışı] + RS CRC |
+| Nesne haritası | ≤ 2032 baytlık bölümler: büyük uçlu RS boyut, (işaretsiz MC tanıtıcı farkı, işaretli MC konum farkı) çiftleri, büyük uçlu CRC; son bölüm boyutu 2 |
 | Ölçü birimi | 4 bayt (`$MEASUREMENT`) |
 
 Bit kodları (ODA §2): BS = 2 bit önek + {16 bit, 8 bit, 0, 256}; BL = 2 bit önek + {32 bit, 8 bit, 0}; BD = 2 bit önek +
@@ -134,15 +134,15 @@ yazılır (Türkçe karakterler kod sayfasından bağımsız korunur).
 | İki doğrulu açı ölçüsü | DIMENSION | LibreDWG 10 ile 16'yı takas ettiği için önce yer değiştirilir |
 | TEXT, ATTDEF, ATTRIB, MTEXT | aynı | veri bayrakları (RC) varsayılan alanları atlar |
 | Tarama (HATCH) | HATCH (78) | çokgen ve kenar (doğru/yay/elips/eğri) sınırları, desen çizgileri |
-| LEADER | LEADER | ölçü stili tutamacıyla |
+| LEADER | LEADER | ölçü stili tanıtıcısıyla |
 | DIMENSION | **INSERT** (`*D` blok geometrisi) | patlatılmış ölçü olarak yazılır |
 | VIEWPORT | VIEWPORT | paftalar |
 | LAYER, LTYPE, STYLE, APPID, DIMSTYLE, VPORT, BLOCK_RECORD (+BLOCK/ENDBLK) | tablo kayıtları + denetim nesneleri | eksik zorunlu kayıtlar (0, ByBlock/ByLayer/Continuous, Standard, *Model_Space/*Paper_Space) eklenir |
 | DICTIONARY, ACDBDICTIONARYWDFLT, ACDBPLACEHOLDER, LAYOUT, DICTIONARYVAR, XRECORD | aynı | VoltCAD XRECORD'ları (UID, yapı, PLC, kısıt) korunur |
 | XDATA (1000–1071) | EED | 1003 (katman başvurusu) hariç |
 
-Tutamaçlar: DXF'teki tutamaçlar (grup 5/105) aynen kullanılır; çakışan ya da geçersiz olanlar en büyük tutamacın
-üstünden yeniden numaralanır (raporda belirtilir). `$HANDSEED` = en büyük tutamaç + 1. Varlıklar blok içinde açık
+Tanıtıcılar: DXF'teki tanıtıcılar (grup 5/105) aynen kullanılır; çakışan ya da geçersiz olanlar en büyük tanıtıcının
+üstünden yeniden numaralanır (raporda belirtilir). `$HANDSEED` = en büyük tanıtıcı + 1. Varlıklar blok içinde açık
 önceki/sonraki bağlarıyla zincirlenir (`nolinks = 0`), blok başlığı ilk/son varlığı ve ekleme listesini taşır.
 
 ## Öz denetim
@@ -151,14 +151,14 @@ Her kayıtta: yazılan DWG, LibreDWG `dwg_read_file` ile yeniden okunur (hata ko
 
 - **Varlık türü sayıları** (alt varlıklar VERTEX/ATTRIB/SEQEND dahil; BLOCK/ENDBLK hariç). Beklenen = kaynak − yazıcının
   "atlandı" saydığı. JS yazıcıda DIMENSION kaynağı INSERT olarak beklenir; çatal LibreDWG yolunda ölçüler ölçü nesnesi
-  olarak kalır ve beklenen envanter **ön-işlenmiş** DXF'ten çıkarılır (tutamaç eşlemesi ve ARC_DIMENSION → INSERT dahil);
+  olarak kalır ve beklenen envanter **ön-işlenmiş** DXF'ten çıkarılır (tanıtıcı eşlemesi ve ARC_DIMENSION → INSERT dahil);
   JS yazıcı listesinde olmayan türlerdeki farklar bu yolda hata değil uyarıdır. DWG adları karşılaştırma için DXF adına
   indirgenir (POLYLINE_PFACE → POLYLINE, VERTEX_PFACE_FACE → VERTEX, MINSERT → INSERT, DIMENSION_LINEAR → DIMENSION).
 - **Katmanlar** (ad, büyük/küçük harf duyarsız) ve **bloklar** (ad). writeDxf2004 ASCII dışı karakterleri `\U+XXXX` kaçışıyla
   yazar (ör. `Ğ-ŞALT` → `\U+011E-\U+015EALT`); LibreDWG yeniden okumada bunları çözdüğü için beklenen adlar da
   karşılaştırmadan önce çözülür (`decodeDxfText`: `\U+XXXX`, bilinen kod sayfalarında `\M+nXXXX`). Böylece Türkçe katman/blok
   adları yanlışlıkla "eksik" raporlanmaz.
-- **Tutamaçlar**: kaynak DXF'teki her varlık tutamacı yeniden okunan dosyada aynı türle bulunmalı.
+- **Tanıtıcılar**: kaynak DXF'teki her varlık tanıtıcısı yeniden okunan dosyada aynı türle bulunmalı.
 - LibreDWG hata kodu ≥ 128 (kritik) ya da nesne sayısı 0 ise denetim **ölümcül** sayılır.
 - R2000'de olmayan özellikler (gerçek renk, saydamlık, MTEXT arka planı) ve yazılamayan 3DFACE gizli kenarı sayılarak not edilir (`src/dwg/r2000loss.js`). MTEXT arka planı DXF aşamasında bırakıldığından sayısı yazıcının `opts.lost` alanıyla gelir. Not edilmeyen kayıp: taramanın sınıra bağı.
 - R2000'e yazılamayan varlıklar (ör. MLINE, 3DSOLID ACIS) "yazılmadı" satırı ve uyarı olarak listelenir.
@@ -190,18 +190,18 @@ Ayrıca aynı DXF'in LibreDWG DXF okuması ile DWG okuması varlık varlık (geo
   ham nesne envanterinde sayılır.
 - Yerleşik yazıcı önizleme resmi (thumbnail), AuxHeader ve ikinci dosya başlığı yazmaz; bunlar R2000 okuyucuları için
   isteğe bağlıdır.
-- **ODA File Converter / ODA SDK paketlenmez ve dağıtılmaz.** Dış uyumluluk denetimi geliştiricinin kendi makinesinde el
-  ile yapılır (`node tools/libredwg-web-build/verify.mjs` çatal, `--js` yerleşik yazıcıyla bir `.dwg` üretir); CI'da yoktur.
+- **ODA File Converter / ODA SDK paketlenmez ve dağıtılmaz.** <!-- geliştirici -->Dış uyumluluk denetimi geliştiricinin kendi makinesinde el
+  ile yapılır (`node tools/libredwg-web-build/verify.mjs` çatal, `--js` yerleşik yazıcıyla bir `.dwg` üretir); CI'da yoktur.<!-- /geliştirici -->
 - Çatal WASM'ı yeniden derlemek Emscripten gerektirir (`tools/libredwg-web-build/build.sh`, emsdk 7.0.1); betik
   depodaki derlemenin LibreDWG commit'ini (`d9468ae948b8…`, `LIBREDWG_COMMIT`) ve emcc 7.0.1 emscripten commit'ini
   (`ac0578743420…`, `EMSCRIPTEN_COMMIT`) doğrular; emcc PATH'te yoksa emsdk 7.0.1 etiketinden klonlanır ve commit'i
   (`a7c808831a66…`, `EMSDK_COMMIT`) doğrulanmadan emsdk betiği çalıştırılmaz; yama uygulanamazsa ya da SHA-256 özeti üretilemezse durur; yarım
-  hazırlanmış kaynak ağacı yeniden kullanılmaz. GPL-3 kaynak
-  yayımlama yükümlülükleri `tools/libredwg-web-build/README.md` içinde anlatılır.
+  hazırlanmış kaynak ağacı yeniden kullanılmaz. <!-- geliştirici -->GPL-3 kaynak
+  yayımlama yükümlülükleri `tools/libredwg-web-build/README.md` içinde anlatılır.<!-- /geliştirici -->
 
 ## Lisans
 
-VoltCAD GPL-3.0-or-later'dır. LibreDWG (GPL-3.0-or-later) yalnız okuma için `@mlightcad/libredwg-web` paketiyle ve
+VoltCAD GPL-3.0-or-later'dır. <!-- geliştirici -->LibreDWG (GPL-3.0-or-later) yalnız okuma için `@mlightcad/libredwg-web` paketiyle ve
 çatal yazma derlemesiyle (`public/wasm/libredwg-write.*`) kullanılır; çatal derlemenin kaynakları ve betikleri `tools/libredwg-web-build/`
-altında yayımlanır, LibreDWG düzeltmeleri upstream'e gönderilir. Yerleşik JS yazıcı ODA'nın kamuya açık biçim
+altında yayımlanır, LibreDWG düzeltmeleri upstream'e gönderilir.<!-- /geliştirici --> Yerleşik JS yazıcı ODA'nın kamuya açık biçim
 belgesinden bağımsız olarak yazılmıştır; hiçbir tescilli kitaplık, veri ya da biçim kodu kopyalanmamıştır.

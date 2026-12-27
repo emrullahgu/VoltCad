@@ -1,5 +1,7 @@
 # AutoCAD gidiş-dönüş test kümesi ve doğrulama kapısı (Ü2.11)
 
+<!-- geliştirici -->
+
 Bu birim, VoltCAD'in DWG/DXF dosyalarını açıp kaydederken ne kaybettiğini ölçer. Her dosya için şu döngü çalışır:
 
 1. **Aç:** dosya uygulamanın kendi yoluyla açılır (`src/parsecore.js` + `CadDocument.load`, bütün eklentiler yüklü).

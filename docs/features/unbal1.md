@@ -6,8 +6,8 @@ faz akımları, **nötr akımı**, güç ve kayıp. Hat empedansı istenirse ile
 denklemleri + Kron indirgemesi** ile türetilir. Tek fazlı ve faz-faz yükler, Dyn / YNyn trafolar ve sabit kademeli
 regülatör desteklenir.
 
-Kaynak: Dalga 3 planı §2.2 "unbal1"; "Diğer araçlar" araştırma belgesi §2.1 ve §8.2 "Dengesiz 3 faz akış, aşama 1".
-Aşama 2 (Newton-Raphson, gözlü ağ, π hat bağlantı grupları, OLTC/regülatör denetimi, IEEE 34) Dalga 4'tedir.
+<!-- geliştirici -->Kaynak: Dalga 3 planı §2.2 "unbal1"; "Diğer araçlar" araştırma belgesi §2.1 ve §8.2 "Dengesiz 3 faz akış, aşama 1".<!-- /geliştirici -->
+Aşama 2 (Newton-Raphson, gözlü ağ, π hat bağlantı grupları, OLTC/regülatör denetimi, IEEE 34) yoktur.
 
 ## Dosyalar
 
@@ -133,13 +133,13 @@ otomatik kademe seçimi) YUKAKISI sonucundan alınır ve bara üzerinde sabit em
 | IEEE 13 konfigürasyon 601–606 faz matrisi (Carson + Kron, eş merkezli nötr) | ±%0,2 | sağlandı |
 | Dengeli / dengesiz 1F yük, kablo modeli: YUKAKISI ile | 10⁻⁹ pu | sağlandı |
 
-Referans değerler IEEE PES Dağıtım Sistemi Analizi Alt Komitesi radyal test fiderlerinin yayımlanmış sonuçlarından kendi
-sayısal fikstürümüz olarak `tests/unbal1-fixtures.js`'e yazılmıştır (ayrıntı: `tools/validate/unbal/README.md`).
+<!-- geliştirici -->Referans değerler IEEE PES Dağıtım Sistemi Analizi Alt Komitesi radyal test fiderlerinin yayımlanmış sonuçlarından kendi
+sayısal fikstürümüz olarak `tests/unbal1-fixtures.js`'e yazılmıştır (ayrıntı: `tools/validate/unbal/README.md`).<!-- /geliştirici -->
 
 ## Kabuller ve sınırlar
 
 - Yalnız **radyal, tek kaynaklı** ağ: göz oluşturan dal açık kabul edilir ve `UB.TOPOLOJI` hatası verir; birden fazla
-  enerjili kaynakta ilki kullanılır. Gözlü ağ, paralel kaynak, NR çözücü, bağlantı grubu π modeli: Dalga 4.
+  enerjili kaynakta ilki kullanılır. Gözlü ağ, paralel kaynak, NR çözücü, bağlantı grubu π modeli yoktur.
 - Regülatör sabit kademelidir (otomatik kademe denetimi / LDC yok). Trafo boşta kayıpları ve mıknatıslanma akımı ihmal.
 - Desteklenen trafo bağlantıları YNyn0, Dyn1, Dyn11 (AG topraklı yıldız). Açık üçgen, Yd, Dd, merkez uçlu tek faz yok.
 - Yükler kararlı hal ZIP modelidir; motor / evirici dinamiği yok. ks eşzamanlılığı YUKAKISI ile aynı tasarım kabulüdür.

@@ -85,7 +85,7 @@ Hepsi kullanıcı tercihidir (`scope: 'registry'`), tarayıcıda saklanır, çiz
 | Kalem kalktıktan sonra avuç reddi | 300 ms | VoltCAD seçimi, **doğrulanmalı** |
 | Büyüteç boyutu / büyütme / parmak boşluğu | 120 px / 2,5× / 32 px | VoltCAD seçimi, **doğrulanmalı** |
 
-Olay modeli W3C Pointer Events 3'tür (`pointerdown/move/up/cancel`, `pointerId`, `pointerType`, `button`, `buttons`). Hammer.js gibi bir jest kütüphanesi kullanılmadı (plan §2.2 kararı); tanıyıcı ≈ 300 satırlık saf modüldür.
+Olay modeli W3C Pointer Events 3'tür (`pointerdown/move/up/cancel`, `pointerId`, `pointerType`, `button`, `buttons`). <!-- geliştirici -->Hammer.js gibi bir jest kütüphanesi kullanılmadı (plan §2.2 kararı); tanıyıcı ≈ 300 satırlık saf modüldür.<!-- /geliştirici -->
 
 ## Eklenti API'si
 

@@ -1,8 +1,8 @@
 # Boyutlandırma motoru — 4 ölçüt, I²t, PE/N, paralel kablo, kilit, kapsam; koruma kural paketi (Dalga 2c-8)
 
-**Ne yapar:** Pano projesindeki (ağ modeli: `src/net/model.js`) her devre ve tali pano besleme hattı için kablo kesitini (S), paralel kablo sayısını (n), PE ve N kesitlerini seçer; koruma cihazını Ib'den türetir ya da kullanıcı değerini korur. Seçim dört ölçütle yapılır (aşırı yük, kısa devre ısıl dayanımı, otomatik kesme, gerilim düşümü); her ölçütün bağıntısı sayısal açılımıyla rapora yazılır, seçimi belirleyen ölçüt ("belirleyici ölçüt") gösterilir. Ayrı bir **koruma kural paketi** KAK tipi / seçiciliği, TN-C / TT / IT koşulları ve SPD kurallarını denetler; bulgular kural motoruna (Mesajlar paleti) gider.
+**Ne yapar:** Pano projesindeki<!-- geliştirici --> (ağ modeli: `src/net/model.js`)<!-- /geliştirici --> her devre ve tali pano besleme hattı için kablo kesitini (S), paralel kablo sayısını (n), PE ve N kesitlerini seçer; koruma cihazını Ib'den türetir ya da kullanıcı değerini korur. Seçim dört ölçütle yapılır (aşırı yük, kısa devre ısıl dayanımı, otomatik kesme, gerilim düşümü); her ölçütün bağıntısı sayısal açılımıyla rapora yazılır, seçimi belirleyen ölçüt ("belirleyici ölçüt") gösterilir. Ayrı bir **koruma kural paketi** KAK tipi / seçiciliği, TN-C / TT / IT koşulları ve SPD kurallarını denetler; bulgular kural motoruna (Mesajlar paleti) gider.
 
-Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo 41.1, sistem tipi, KAK, SPD). Arayüz: `src/ext/dimension.js`.
+<!-- geliştirici -->Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo 41.1, sistem tipi, KAK, SPD).<!-- /geliştirici --> Arayüz: `src/ext/dimension.js`.
 
 ## Komutlar ve kullanım
 
@@ -54,7 +54,7 @@ Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo
 **Ölçüt 3 — otomatik kesme (IEC 60364-4-41 411):**
 - İzin verilen süre: Tablo 41.1 (AC) — 50 < U0 ≤ 120 V: TN 0,8 s / TT 0,3 s; 120 < U0 ≤ 230 V: 0,4 / 0,2 s; 230 < U0 ≤ 400 V: 0,2 / 0,07 s; U0 > 400 V: 0,1 / 0,04 s. Kapsam (411.3.2.2, AMD1:2017): prizli son devrede In ≤ 63 A, diğer son devrede In ≤ 32 A (2005 baskısı: ≤ 32 A). Dağıtım devresi ve sınır üstü son devre: TN 5 s (411.3.2.3), TT 1 s (411.3.2.4). IT ikinci arıza: açık iletken bölümler birlikte topraklıysa TN, ayrı ise TT sütunu.
 - Koşul (TN 411.4.4; KAK'sız TT 411.5.4): Ik1 min ≥ Ia(t) — eşdeğeri Zs·Ia ≤ U0 (burada cmin ile: Zs·Ia ≤ cmin·U0). Ia(t): TCC modelinde en geç açma süresi ≤ t olan en küçük akım; **MCB'de ani açma üst sınırı** (B 5, C 10, D 20·In — IEC 60898-1; K 14,4, Z 3,6·In — üretici belgelerindeki en yüksek değer; ısıl bölgenin ara biçimi standartla tanımlı olmadığından güvenli taraf); **kompakt şalterde (125 A üstü) 1,2·Ii** (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In kabul edilir ve satırda yazılır).
-- Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = cmin·U0 / Ik1min,bara (kısa devre hesabı) ile pano Ze'sinin büyüğü; Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE), c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C) (`ampacity.js hotFactor`, `panel.js loopCheck` ile aynı), k = 56 (Cu) / 35 (Al); Xk = 2·x·L/n (faz + PE döngüsü, x pano alanı Ω/km, varsayılan 0,08). Zb ile Zkablo'nun açıları bilinmediğinden büyüklükleri aritmetik toplanır: |Zb| + |Zkablo| ≥ |Zb + Zkablo| → Ik1 min düşük, otomatik kesme denetimi güvenli tarafta. IT ikinci arıza döngüsü de aynı Zkablo ile hesaplanır. cmin = 0,90 (IEC 60909-0:2016 Tablo 1, +%10 gerilim toleranslı AG; `ampacity.js CMIN`).
+- Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = cmin·U0 / Ik1min,bara (kısa devre hesabı) ile pano Ze'sinin büyüğü; Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE), c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C)<!-- geliştirici --> (`ampacity.js hotFactor`, `panel.js loopCheck` ile aynı)<!-- /geliştirici -->, k = 56 (Cu) / 35 (Al); Xk = 2·x·L/(1000·n) (faz + PE döngüsü, L metre, x pano alanı Ω/km, varsayılan 0,08). Zb ile Zkablo'nun açıları bilinmediğinden büyüklükleri aritmetik toplanır: |Zb| + |Zkablo| ≥ |Zb + Zkablo| → Ik1 min düşük, otomatik kesme denetimi güvenli tarafta. IT ikinci arıza döngüsü de aynı Zkablo ile hesaplanır. cmin = 0,90 (IEC 60909-0:2016 Tablo 1, +%10 gerilim toleranslı AG; `ampacity.js CMIN`).
 - KAK seçeneği: TN-S / TN-C-S'de Zs·IΔn ≤ U0 (411.4.5); TN-C'de KAK kullanılamaz; TT'de RA·IΔn ≤ 50 V (411.5.3; RA pano alanı); TT'de KAK yoksa aşırı akım cihazı ancak Zs·Ia ≤ U0 sağlanırsa (411.5.4) — motor bunu "yetersiz" sayar.
 - IT ikinci arıza (411.6.4): 2·Ia·Zs ≤ U (N dağıtılmamış) ya da ≤ U0 (N dağıtılmış, `itNeutral`); Zs pano Ze alanından (girilmemişse denetlenemedi).
 
@@ -106,11 +106,11 @@ Yük türü kestirimi (`loadType` alanı yoksa açıklamadan): "frekans", "inver
 
 - Standart metni kopyalanmamıştır; tablolar sayı olarak yeniden yazılmış, madde numaraları kaynak olarak verilmiştir. "(doğrulanmalı)" işaretli maddeler baskıya göre değişebilir.
 - Üretici verisi (eğri, I²t, seçicilik tablosu) içermez; MCB / kompakt / ETU modelleri standart noktalarından türetilir (`data/tcc/tolerance-presets.json`). t < 0,1 s bölgesinde I²t için üretici verisi gerekir.
-- Kablo döngü empedansında reaktans x (Ω/km, pano alanı) ile hesaba katılır; besleme ve kablo empedanslarının büyüklükleri toplanır (güvenli taraf); c sıcaklık kabulü (PVC 1,2; XLPE/EPR 1,28) panel.js ile aynıdır. Kısa devre hesabının (KISADEVRE) θe = 80 °C (XLPE/EPR 90 °C) kabulüyle küçük farklar olabilir.
+- Kablo döngü empedansında reaktans x (Ω/km, pano alanı) ile hesaba katılır; besleme ve kablo empedanslarının büyüklükleri toplanır (güvenli taraf); c sıcaklık kabulü (PVC 1,2; XLPE/EPR 1,28) PANO hesabıyla aynıdır. Kısa devre hesabının (KISADEVRE) θe = 80 °C (XLPE/EPR 90 °C) kabulüyle küçük farklar olabilir.
 - Iz yalnız bakır ve IEC tablolarındaki döşeme yöntemleri için hesaplanır; Al ve kauçuk kablolarda kesit seçilmez, yalnız denetlenir.
 - Ekonomik kesit (IEC 60287-3-2) ve yangında fonksiyon dayanımı bu birimde yoktur.
-- TN-S çok kaynaklı sistemde 4 kutuplu şalter / CEP kuralı (S27) ve motor yol verme koordinasyonu (IEC 60947-4-1) bu pakette değildir.
-- DC (FV dizi) SPD ve kablo seçimi Dalga 2e-7'dedir; bu paket yalnız AC SPD kurallarını içerir.
+- TN-S çok kaynaklı sistemde 4 kutuplu şalter / CEP kuralı ve motor yol verme koordinasyonu (IEC 60947-4-1) bu pakette değildir.
+- DC (FV dizi) SPD ve kablo seçimi `GESDC` komutundadır; bu paket yalnız AC SPD kurallarını içerir.
 - Seçicilik özeti eğri karşılaştırmasıdır; kesin değerlendirme üretici seçicilik tablosuyla yapılmalıdır.
 
 ## Bara kanalı satırları

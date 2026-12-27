@@ -1,6 +1,6 @@
 # Menü çubuğu, şerit ve modüllere erişim (Ü5.4)
 
-Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (tanım, model, DOM). Ortak klavye işleri: `src/ui/focus.js`. Testler: `tests/u5-menu.test.js`, `tests/u5-menu-dom.test.js`, `tests/r5-menu-klavye.test.js`.
+Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (tanım, model, DOM). <!-- geliştirici -->Ortak klavye işleri: `src/ui/focus.js`.<!-- /geliştirici --> Testler: `tests/u5-menu.test.js`, `tests/u5-menu-dom.test.js`, `tests/r5-menu-klavye.test.js`.
 
 ## Ne var
 
@@ -55,7 +55,7 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 ## Kurallar
 
 - Her öğe komut motorundan geçer (`editor.run`): geçmiş, tekrar ve makro kaydı çalışır.
-- Yeni menü öğesi, dışa aktarma ya da palet ekleyen eklenti `src/ui/menu/spec.js` içinde yer almalıdır; almazsa `tests/u5-menu.test.js` kırılır. Kullanıcı eklentilerinin öğeleri "Diğer" altında kendiliğinden görünür. Etiketinden komutu anlaşılmayan `registerMenuItem` çağrısına `cmd: 'KOMUT'` eklenir.
+- <!-- geliştirici -->Yeni menü öğesi, dışa aktarma ya da palet ekleyen eklenti `src/ui/menu/spec.js` içinde yer almalıdır; almazsa `tests/u5-menu.test.js` kırılır.<!-- /geliştirici --> Kullanıcı eklentilerinin öğeleri "Diğer" altında kendiliğinden görünür. <!-- geliştirici -->Etiketinden komutu anlaşılmayan `registerMenuItem` çağrısına `cmd: 'KOMUT'` eklenir.<!-- /geliştirici -->
 - Bağlamsal alanda Enter ya da odaktan çıkma uygular, Esc yazılanı bırakır. Seçim değişince alanlar yeni nesneye bağlanır.
 - Kullanıcı kısaltması (acad.pgp) menüdeki bir komut adıyla aynıysa menü yine kendi komutunu çalıştırır.
 - Simgeler özgündür; simgesi olmayan komut iki harfli kutuyla gösterilir.

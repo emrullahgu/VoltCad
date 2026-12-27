@@ -37,7 +37,7 @@ Varsayılan `11` = 1 + 2 + 8. Seçeneksiz istemde (ör. ÇİZGİ'nin ilk noktas�
 
 Süreye bağlı kipte menü, düğme **SHORTCUTMENUDURATION** (ms, varsayılan 250) kadar basılı tutulunca açılır. Bırakmak ayrıca Enter yapmaz. Bu süreden kısa tık Enter'dır.
 
-Ü1.9 öncesinde SHORTCUTMENU yalnız `0` olabiliyordu. Bu değer bir kez `11`'e taşınır. Sonradan seçilen `0` korunur.
+Eski sürümlerde SHORTCUTMENU yalnız `0` olabiliyordu. Bu değer bir kez `11`'e taşınır. Sonradan seçilen `0` korunur.
 
 ### Seçenekler › Sağ tık özelleştirme
 

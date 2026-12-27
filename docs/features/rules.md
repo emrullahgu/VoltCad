@@ -52,7 +52,7 @@ Sistem değişkeni:
 
 ## Bulgu şeması
 
-SIMARIS/EPLAN araştırması §4.3'teki tek şema esas alınır ve aşağıdaki alanlarla genişletilir:
+Bulgular tek şemada tutulur:
 
 ```text
 {
@@ -156,7 +156,7 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 - İşlev içeremez: `check` ve işlev `message` reddedilir.
 - Kimlik bir yerleşik paketle çakışamaz.
 - Doğrulama denetler: kod biçimi ve tekrarı, kapsam, şiddet, facet türü, kardinalite, kalıbın derlenmesi ve sayısal sınırlar.
-- Örnek: `src/rules/drawing.js`, ya da KURALLAR → "JSON" ile indirilen paket.
+- <!-- geliştirici -->Örnek: `src/rules/drawing.js`, ya da KURALLAR → "JSON" ile indirilen paket.<!-- /geliştirici -->
 
 ```json
 {
@@ -177,9 +177,9 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 
 ### `panel`: pano cetveli (source `dim`)
 
-Satır kuralları `src/rules/panel-rows.js` içindedir.
+<!-- geliştirici -->Satır kuralları `src/rules/panel-rows.js` içindedir.<!-- /geliştirici -->
 
-`panel.js rowIssues` artık bu listeyi kullanan bir bağdaştırıcıdır. Çıktısı öncekiyle birebir aynıdır: aynı `{kind, text, warn?}` dizisi, aynı sıra. Bu durum `tests/rules.test.js` içinde eski işlevin kopyasıyla karşılaştırılarak doğrulanır (rastgele 240 satır + fikstür projesi). Pano cetveli, rapor (`elreport.js`) ve tesisat denetimi (`autocircuit.js`) değişmeden aynı denetimleri kullanır.
+<!-- geliştirici -->`panel.js rowIssues` artık bu listeyi kullanan bir bağdaştırıcıdır.<!-- /geliştirici --> Çıktısı öncekiyle birebir aynıdır: aynı `{kind, text, warn?}` dizisi, aynı sıra. <!-- geliştirici -->Bu durum `tests/rules.test.js` içinde eski işlevin kopyasıyla karşılaştırılarak doğrulanır (rastgele 240 satır + fikstür projesi).<!-- /geliştirici --> Pano cetveli, rapor (`elreport.js`) ve tesisat denetimi (`autocircuit.js`) değişmeden aynı denetimleri kullanır.
 
 | Kod | Şiddet | Koşul | Madde |
 |---|---|---|---|
@@ -219,7 +219,7 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 Kullanılan formüller (ayrıntı `src/panel.js`, `src/ampacity.js`):
 - **Ib ≤ In ≤ Iz′:** Iz′ = Iz · kθ · kg (· kρ gömülüde). MCB ve kompakt şalterde I2 ≤ 1,45·In olduğundan I2 ≤ 1,45·Iz koşulu da sağlanmış olur.
 - **Otomatik kesme (TN):**
-  - Zs = Ze + √(R² + X²); R = c·L/(k·n·S) + c·L/(k·n·S_PE), X = 2·x′·L/n; c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C).
+  - Zs = Ze + √(R² + X²); R = c·L/(k·n·S) + c·L/(k·n·S_PE), X = 2·x′·L/(1000·n), L metre, x′ Ω/km; c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C).
   - Ia = 5/10/20·In (B/C/D eğrisi, IEC 60898-1); K ve Z eğrisinde üretici belgelerindeki en yüksek üst sınır 14,4/3,6·In. 125 A üstünde ve tipi MCCB seçilen besleme satırında cihaz kompakt şalterdir (IEC 60947-2): Ia = 1,2·Ii; Ii girilmemişse 10·In kabul edilir ve satırda belirtilir.
   - Koşul: Zs·Ia ≤ U0.
 - **Seçicilik:** alt cihazın ani açma üst sınırı, üst cihazın ani açma alt sınırından küçük olmalıdır. Kesin karar için üretici seçicilik tablosu gerekir; bulgu bu nedenle `info` düzeyindedir.
@@ -234,19 +234,19 @@ Kullanılan formüller (ayrıntı `src/panel.js`, `src/ampacity.js`):
 - Başvurular: düğümlerin UID'leri ve çizim nesneleri. Tek pano ya da tek devre varsa `panel` / `circuit` alanları doldurulur.
 - Her türe bir düzeltme önerisi eklenir.
 
-NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. Bu diyaloğun bulgu şemasına tamamen geçirilmesi 2c-14'ün işidir.
+NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. <!-- geliştirici -->Bu diyaloğun bulgu şemasına tamamen geçirilmesi 2c-14'ün işidir.<!-- /geliştirici -->
 
 ### `drawing`: çizim nesneleri (source `schem`, yalnız veri)
 
 | Kod | Şiddet | Kural |
 |---|---|---|
-| `DRW.GUC` | info | Yük sembolünde GUC özniteliği boş. Bağlı güç hesabında 0 W sayılır. |
+| `DRW.GUC` | info | Yük sembolünde GUC özniteliği boş. O sembolün gücü bilinmediğinden bağlı güç eksik kalır; cetvele aktarılan devre "kontrol edilemedi" olur ([pano-tutarlilik.md](pano-tutarlilik.md)). |
 | `DRW.GUCNUM` | warning | GUC dolu ama okunamıyor (ör. "3x100", "bilinmiyor"). `300`, `1,2 kW`, `100W`, `1.200` okunur (`electrical.js` `parsePowerW`); okunamayan güç hesaba katılmaz. |
 | `DRW.LAYER` | info | PANO öznitelikli sembol `E-…` katmanında değil. |
 
 ## Kalıcılık
 
-- **.vcad:** `registerNativeHook('rules')` → `docExt.rules = {v: 1, ignored, disabledPacks, disabledRules, userPacks}`. Boşsa yazılmaz.
+- <!-- geliştirici -->**.vcad:** `registerNativeHook('rules')` → `docExt.rules = {v: 1, ignored, disabledPacks, disabledRules, userPacks}`.<!-- /geliştirici --> Boşsa yazılmaz.
 - **Pano projesi:** nesneye bağlı olmayan (UID'siz) yok saymalar pano projesinin eklenti verisine de yazılır (`project.ext.rules.ignored`). Böylece tarayıcıda saklanan proje ve proje dosyası bu yok saymaları taşır. Değerlendirmede iki depo birleştirilir.
 - **DXF:** nesneye bağlı yok saymalar, nesnenin VOLTCAD XDATA'sına `_ruleIgn` alanı olarak yazılır (`registerXdataField`).
   - Değer: `;` ile ayrılmış bulgu kimlikleri, en çok 250 karakter.

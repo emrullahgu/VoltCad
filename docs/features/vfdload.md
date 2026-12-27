@@ -4,15 +4,15 @@ Ağ modeline (`src/net/model.js`) birinci sınıf bir **`vfd` yük tipi** ekler.
 üç hesapta tutarlı davranır:
 
 - **Yük akışı** (`src/net/loadflow.js`, YUKAKISI): şebeke tarafı reaktif güç sürücünün **giriş** güç katsayısından hesaplanır.
-- **Motor kalkışı** (`src/net/motorstart.js`, MOTORKALKIS; dinamik kalkış `src/net/motordyn.js` da aynı listeyi kullanır):
+- **Motor kalkışı**<!-- geliştirici --> (`src/net/motorstart.js`, MOTORKALKIS; dinamik kalkış `src/net/motordyn.js` da aynı listeyi kullanır)<!-- /geliştirici -->:
   kalkış yöntemi model yük tipinden okunur; VFD yükünde statik kalkış çökmesi **VFD yöntemiyle (≈ k·In)** hesaplanır,
   DOL kilitli rotor akımı kullanılmaz.
 - **Harmonik akış** (`src/net/harmflow.js`, HARMONIKAG): spektrumu atanmamış VFD yükü, yük satırındaki ya da varsayılan
   **ideal 6 darbeli (TEORİ)** spektrumla (tek fazlı VFD'de **ideal tek fazlı köprü**, 3. harmonik dahil) harmonik kaynağı olur.
 
-Kaynak: Dalga 3 planı §2.2 (vfdload), SIMARIS/EPLAN araştırma belgesi §5.3 S19 (S14 — bara kompanzasyonu, şönt kondansatör,
+<!-- geliştirici -->Kaynak: Dalga 3 planı §2.2 (vfdload), SIMARIS/EPLAN araştırma belgesi §5.3 S19 (S14 — bara kompanzasyonu, şönt kondansatör,
 rezonans h ≈ √(Sk/Qc), detuned p% — Dalga 2'de yapıldı, plan §0; burada yeniden yazılmadı). `src/catalog.js` kullanılmaz:
-değerler yük (pano cetveli) satırındadır.
+değerler yük (pano cetveli) satırındadır.<!-- /geliştirici -->
 
 ## Dosyalar
 
@@ -50,7 +50,7 @@ Yük düğümü (`kind: 'load'`) iki yeni alan taşır:
 **Kendiliğinden atama** (yeni bir "tip" alanı gerekmez; `vfdOfRow`):
 
 1. satırın kalkış yöntemi `start === 'VFD'` (MOTORKALKIS yöntemi) → `from: 'start'`, ya da
-2. koruma yük türü **açıkça** `loadType === 'vfd'` (`src/net/protection.js` LOAD_TYPES; KAK tipi B/F seçimi) ve kalkış
+2. koruma yük türü **açıkça** `loadType === 'vfd'`<!-- geliştirici --> (`src/net/protection.js` LOAD_TYPES; KAK tipi B/F seçimi)<!-- /geliştirici --> ve kalkış
    yöntemi boş / DOL → `from: 'loadType'`.
 
 Açıklamadan kestirim (`loadTypeOf` metin sezgisi: "frekans", "inverter", "sürücü"…) **kullanılmaz**; yalnız SURUCUYUK
@@ -74,14 +74,14 @@ değildir; üretici verisi esastır.
 
 **Yük akışı** (dengeli eşdeğer, faz bazında çözücü değişmedi):
 
-    P = P_elektriksel (devre türü motor ise Pn/η, diğer türlerde girilen P — panel.js electricalP, değişmedi)
+    P = P_elektriksel (devre türü motor ise Pn/η, diğer türlerde girilen P<!-- geliştirici --> — panel.js electricalP, değişmedi<!-- /geliştirici -->)
     Q = P · tan(acos PF_giriş)
 
 Sürücünün şebekeden çektiği temel bileşen akımı, DC ara devre nedeniyle motorun cos φ'sinden büyük ölçüde bağımsızdır;
 bu yüzden motor cos φ'si yerine `pfIn` kullanılır. `meta.cos` motor cos φ'si olarak kalır (motor kalkış verisi için).
 Harmonik akımların gerçek güç katsayısına (distorsiyon katsayısı) etkisi yük akışında modellenmez.
 
-**Motor kalkışı** (yöntem, `motorstart.js` başlığındaki VFD tanımı; IEEE 3002.7-2018 yöntem kılavuzu):
+**Motor kalkışı** (yöntem, <!-- geliştirici -->`motorstart.js` başlığındaki VFD tanımı; <!-- /geliştirici -->IEEE 3002.7-2018 yöntem kılavuzu):
 
     S_kalkış = k · S_giriş,   S_giriş = Pn/(η·cos φn),   I_kalkış = k · In      (sabit akım modeli)
     devre türü "motor" değilse η = 1 (S_giriş = P/cos φ): P o satırda elektriksel giriş gücüdür; yük akışıyla aynı güç tabanı
@@ -89,7 +89,7 @@ Harmonik akımların gerçek güç katsayısına (distorsiyon katsayısı) etkis
 
 Kilitli rotor akımı (kst·In) VFD yükünde kullanılmaz. Kalkış momenti VFD'de hesaplanmaz (sürücü momenti denetler).
 
-**Harmonik kaynak** (akım enjeksiyonu, `harmflow.js` başlığı):
+**Harmonik kaynak** (akım enjeksiyonu<!-- geliştirici -->, `harmflow.js` başlığı<!-- /geliştirici -->):
 
     |Ih| = I1 · (Ih/I1)[%]/100,   I1 = |S|/(√3·Un),   S = P + jQ (yukarıdaki Q ile)
     ideal p darbeli spektrum (teori): h = k·p ± 1,  Ih/I1 = 1/h
@@ -124,7 +124,7 @@ kaynakları bu rezonans denetimine kendiliğinden katılır.
 
 ## Sınırlar
 
-- Sürücü verimi ve DC ara devre kayıpları ihmal. P = elektriksel güç: devre türü "motor" ise Pn/η (panel.js electricalP),
+- Sürücü verimi ve DC ara devre kayıpları ihmal. P = elektriksel güç: devre türü "motor" ise Pn/η<!-- geliştirici --> (panel.js electricalP)<!-- /geliştirici -->,
   diğer türlerde (ör. `diger` + VFD) girilen P doğrudan elektriksel giriş gücüdür; motor kalkışı da bu satırlarda η = 1 alır
   (yük akışı ve kalkış tabanı aynı güç). Motor mil gücü girilecekse devre türü "Motor" seçilmelidir.
 - Aktif ön uçlu (AFE) sürücü için `vfdSpec` kullanıcı spektrumu (HARMONIKAG) ya da `none` seçilmelidir; ayrı model yok.

@@ -7,10 +7,10 @@ oluşmaz.
 
 > **Doğrulama durumu:** Her kayıt LibreDWG ile yeniden okunup karşılaştırılır. **AutoCAD / DWG TrueView / ODA File Converter
 > ile açma ve AUDIT denetimi henüz sahip tarafından yapılmadı.** Bu denetim temiz çıkmadan "AutoCAD ile uyumlu" denmez
-> (karar 13). Denetim adımları: `docs/arastirma/2026-12-21-dwg-poc.md` §7.
+> <!-- geliştirici -->(karar 13).<!-- /geliştirici --> <!-- geliştirici -->Denetim adımları: `docs/arastirma/2026-12-21-dwg-poc.md` §7.<!-- /geliştirici -->
 
-Kaynak: ürünleşme planı `docs/arastirma/2026-12-21-urunlesme-plani.md` §3.6, §4, §8.1 (Ü2.6), §9 karar 9 ve 10;
-PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.
+<!-- geliştirici -->Kaynak: ürünleşme planı `docs/arastirma/2026-12-21-urunlesme-plani.md` §3.6, §4, §8.1 (Ü2.6), §9 karar 9 ve 10;
+PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.<!-- /geliştirici -->
 
 ## Komutlar ve ayarlar
 
@@ -80,7 +80,7 @@ düşülür (hasarlı DWG yazılmaz):
 1. **Kap denetimi (kendi okuyucumuz):** CRC'ler ve sayfa sağlamaları; değişmemesi gereken her nesne kaydı bayt bayt aynı;
    eklenenler var, silinenler yok; `$HANDSEED` beklenen değerde; değişmeyen bölümler (R2004+) bayt bayt aynı.
 2. **LibreDWG ile yeniden okuma:** ölümcül hata yok; hata kodu kaynakla aynı; nesne sayısı ve tür envanteri yalnız beklenen
-   kadar farklı; kaynaktaki varlık tutamaçları (silinenler hariç) duruyor; düzenlenmeyen varlıkların dökümü aynı; değiştirilen
+   kadar farklı; kaynaktaki varlık tanıtıcıları (silinenler hariç) duruyor; düzenlenmeyen varlıkların dökümü aynı; değiştirilen
    ve eklenen LINE uç noktaları doğru.
 
 LibreDWG, R2000'de XDATA uygulama adının sonuna değişken bellek kalıntısı ekler. Dökümü farklı çıkan varlığın kaydı kendi okuyucumuzla
@@ -95,7 +95,7 @@ varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$H
 |---|---|
 | `src/dwg/inplace/source.js` | Açılışta özgün baytların kopyası (yalnız desteklenen sürümler, ≤ 128 MB) ve sürüm desteği |
 | `src/dwg/inplace/audit.js` | Açılış denetimi: okuyucunun bildirmediği özellikleri taşıyan varlıkları damgalar (ayrıştırma işçisinde) |
-| `src/dwg/inplace/plan.js` | Açılış anlık görüntüsü (tutamaç + kayıpsız içerik imzası) ve kayıt planı: VoltCAD değişiklikleri → DWG işlemleri |
+| `src/dwg/inplace/plan.js` | Açılış anlık görüntüsü (tanıtıcı + kayıpsız içerik imzası) ve kayıt planı: VoltCAD değişiklikleri → DWG işlemleri |
 | `src/dwg/inplace/save.js` | Üretim girişi `saveInplace(src, ops, {lib})`: hep-ya-hiç uygula → yaz → iki aşamalı doğrulama |
 | `src/dwg/inplace/verify.js` | Kap denetimi ve LibreDWG denetimi |
 | `src/dwg/inplace/r2000file.js`, `edit.js` | R2000 kabı ve nesne düzenleme (PoC'den) |
@@ -113,9 +113,9 @@ varlık dökümünü çıkaramazsa yazım yapılmaz. Eklemede AuxHeader'daki `$H
 
 R2010+ ekleme/silmenin ayrıntıları:
 
-- Tutamaç ayırma: yeni tutamaç `$HANDSEED`'den alınır; `$HANDSEED` (AcDb:Header ana akışı) ve AuxHeader kopyası (R2018'de
+- Tanıtıcı ayırma: yeni tanıtıcı `$HANDSEED`'den alınır; `$HANDSEED` (AcDb:Header ana akışı) ve AuxHeader kopyası (R2018'de
   85. bayt; yalnız eski değere eşitse) güncellenir. Değerin bayt sayısı büyürse başlık bölümü bir bayt uzar.
-- R2004+'ta varlık zinciri yoktur: blok kaydı sahip olduğu varlıkları BL sayı + tutamaç listesiyle tutar. Liste öncesi BLOCK,
+- R2004+'ta varlık zinciri yoktur: blok kaydı sahip olduğu varlıkları BL sayı + tanıtıcı listesiyle tutar. Liste öncesi BLOCK,
   sonrası ENDBLK nesnesi olmalıdır; değilse düzen tanınmamış sayılır ve işlem reddedilir.
 - Yeni LINE kaydı AutoCAD'in varsayılanlarıyla kodlanır. Kodlayıcı kapısı: dosyadaki sade bir LINE önce aynı kodlayıcıyla bayt
   bayt yeniden üretilmelidir (örnek dosyadaki 5 sade LINE'ın 5'i birebir).
@@ -133,7 +133,7 @@ listede bu biçim seçili gelir.
 ## Sınırlar
 
 - Diskte değişiklik denetimi yalnız masaüstündedir; web kaydetme penceresi / indirme kullanır.
-- Kâğıt uzayına ve bloklara ekleme yok (R2007+ `$PAPER_SPACE` tutamacı çözülmüyor; R2000'de motor destekli, plan kapsamı dışı).
+- Kâğıt uzayına ve bloklara ekleme yok (R2007+ `$PAPER_SPACE` tanıtıcısı çözülmüyor; R2000'de motor destekli, plan kapsamı dışı).
 - Silinen varlığı tepkisiz gösteren başvurular (XRECORD, IDBUFFER, dizinler) aranmaz; AutoCAD AUDIT bunları raporlayabilir.
 - `TDUPDATE` ve AcDb:ObjFreeSpace güncellenmez.
 - R2004+ sayfa düzeni AutoCAD'inkiyle aynı değildir (yeniden numaralama, boşluk sayfası yok); bölüm içerikleri aynıdır.

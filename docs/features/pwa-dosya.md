@@ -83,7 +83,7 @@ desteklemez (Apple sınırı).
 Android'de DWG dosyalarının MIME türü uygulamaya göre değişir (`application/acad`, `image/vnd.dwg`, `application/x-dwg`,
 çoğu zaman `application/octet-stream`). `octet-stream` her türlü dosyayı eşleyeceği için kabul listesine konmadı; bazı dosya
 yöneticilerinde VoltCAD paylaşım listesinde görünmeyebilir. **Doğrulanmalı:** gerçek Android cihazda dosya yöneticisi ve
-e-posta uygulamasıyla paylaşım (plan §3.9, §6 K-M7).
+e-posta uygulamasıyla paylaşım<!-- geliştirici --> (plan §3.9, §6 K-M7)<!-- /geliştirici -->.
 
 ## Son dosyalar (yerel kopya) — yalnız açık rızayla
 
@@ -123,10 +123,9 @@ Yeni dış bağımlılık yok (~350 satır kendi kodumuz). Planda isteğe bağl�
 - Yerinde kayıt yalnız DXF içindir; DWG'den açılan çizim ilk "Kaydet"te `_rev.dxf` önerir. Böylece özgün DWG ezilmez.
 - Chromium dışında "aynı dosyaya kaydet" yoktur (Firefox ve Safari File System Access seçicilerini sunmaz).
 - Android Chrome: seçim özellik algılamayla yapılır; hangi sürümde hangi seçicinin bulunduğu gerçek cihazda **doğrulanmalı**.
-- Paylaşım hedefi `sw.js` etkin olmadan çalışmaz. Uygulama yüklendikten sonra ilk çevrimiçi açılış gerekir.
+- Paylaşım hedefi çevrimdışı çalışma bileşeni (service worker) etkin olmadan çalışmaz. Uygulama yüklendikten sonra ilk çevrimiçi açılış gerekir.
 - Service worker yeni sürümde etkinleşirken `voltcad-share` önbelleğini siler (yalnız geçici aktarım önbelleği).
-- **Doğrulanmalı:** gerçek iPhone ve Android cihazda Paylaş sayfası ve paylaşım hedefi elle denenmedi (plan §3.9 test
-  satırı; K-M7 kararı bekleniyor).
+- **Doğrulanmalı:** gerçek iPhone ve Android cihazda Paylaş sayfası ve paylaşım hedefi elle denenmedi<!-- geliştirici -->  (plan §3.9 test satırı; K-M7 kararı bekleniyor)<!-- /geliştirici -->.
 
 ## Dosyayla açılma ve kısayollar (Ü5.7)
 

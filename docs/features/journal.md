@@ -71,7 +71,7 @@ Kalıcı her belge değişikliği bir girdi olarak kaydedilir: `commit` (tüm ko
  counts: {add, mod, del, other}, ops: [İşlem API v1 işlemleri], truncated}
 ```
 - **Komut adı:** İşlem API çağrısının `cmd` değeri; yoksa etkin aracın adı; o da yoksa son komut.
-- **Uzak adım (`remote`):** `user` ve `peer` alanlarına eşin oturum etiketi değil, günlük örneği başına bellekte üretilen takma ad (`peer-1`, `peer-2` …) yazılır. Etiket görünen ad olabilir; günlük kalıcıdır ve dışa aktarılabilir. Bu yüzden ad hiçbir zaman olduğu gibi saklanmaz (KVKK md. 4, plan §6 K-C9). Etiket ile takma ad arasındaki eşleme kaydedilmez.
+- **Uzak adım (`remote`):** `user` ve `peer` alanlarına eşin oturum etiketi değil, günlük örneği başına bellekte üretilen takma ad (`peer-1`, `peer-2` …) yazılır. Etiket görünen ad olabilir; günlük kalıcıdır ve dışa aktarılabilir. Bu yüzden ad hiçbir zaman olduğu gibi saklanmaz (KVKK md. 4<!-- geliştirici -->, plan §6 K-C9<!-- /geliştirici -->). Etiket ile takma ad arasındaki eşleme kaydedilmez.
 - **Yeniden oynatılabilir:** `ops` İşlem API'si biçimindedir.
   - Eklemede ve değişiklikte nesnenin tamamı, silmede UID yazılır.
   - Geri alma girdisi ters işlemleri ters sırada içerir.
@@ -114,7 +114,7 @@ const off = api.onChange((ev) => { /* {kind, label, space, added, modified, dele
 | `{op:'mod', uid, patch}` | Sığ birleştirme; `null` değerli anahtar silinir; UID değiştirilemez. |
 | `{op:'mod', uid, entity}` | Nesnenin tamamını değiştirir; UID aynı kalır. |
 | `{op:'del', uid}` | Siler. |
-| `{op:'setvar', name, value}` | LTSCALE, INSUNITS, PSLTSCALE ve `registerSysvar` kayıtları. Her değişkenin kendi doğrulaması uygulanır; salt okunurlar reddedilir. |
+| `{op:'setvar', name, value}` | LTSCALE, INSUNITS, PSLTSCALE ve öteki sistem değişkenleri. Her değişkenin kendi doğrulaması uygulanır; salt okunurlar reddedilir. |
 | `{op:'layer', name, props?, replace?}` | Katman oluşturur ya da özelliklerini değiştirir. Ad: AutoCAD yasak karakterleri yok, 1–255 karakter; dış başvuruya bağımlı ad (`XR\|DUVAR`) da kabul edilir. `color` `#rrggbb` olmalı; `off`, `frozen`, `locked`, `plot` boolean. |
 | `{op:'layer', name, delete:true, soft?}` | Boş katmanı siler. `0` ve geçerli katman silinemez. |
 | `{op:'block', name, def}` / `{…, delete:true}` | Blok tanımını oluşturur, değiştirir ya da (başvurusu yoksa) siler. Anonim bloklar (`*D1`, `*U12`, `*X3`, `*T5`) ve dış başvuru adları kabul edilir. Başvuru sayılanlar: INSERT/MINSERT `name`/`blockName`, DIMENSION, ARC_DIMENSION, LARGE_RADIAL_DIMENSION ve ACAD_TABLE `name` (ölçü/tablo bloğu). Bu nesneler yeniden kurulur. |
@@ -136,12 +136,12 @@ const off = api.onChange((ev) => { /* {kind, label, space, added, modified, dele
 - `opUidSummary(op, kind)`: adımı UID listelerine çevirir.
 
 ## Sınırlar ve notlar
-- **Tek kullanıcı, yerel.** Sürümler ve kalıcı günlük bu cihazda saklanır. Çok kullanıcılı birleştirmenin altyapısı `src/collab/` içindedir ([collab-model](collab-model.md), [collab-binding](collab-binding.md), [collab-transport](collab-transport.md)), ama programda ortak oturum açan bir komut ya da pencere henüz yoktur.
+- **Tek kullanıcı, yerel.** Sürümler ve kalıcı günlük bu cihazda saklanır. <!-- geliştirici -->Çok kullanıcılı birleştirmenin altyapısı `src/collab/` içindedir ([collab-model](collab-model.md), [collab-binding](collab-binding.md), [collab-transport](collab-transport.md)). <!-- /geliştirici -->Programda ortak oturum açan bir komut ya da pencere henüz yoktur.
 - **Tarayıcı deposu temizlenince** sürümler ve kalıcı günlük silinir. Depo kullanılamazsa (ör. gizli pencere) palet uyarır ve her şey yalnız oturum boyunca tutulur.
 - **Doğrulama yüzeyseldir.** `type` alanı için yalnız biçim denetlenir. Nesne alanlarının anlamı (ör. geçerli geometri) çağıranın sorumluluğundadır. Kilitli katmanlar API'yi engellemez.
 - **Komut adı yaklaşıktır.** Tutamaç düzenlemesi gibi komutsuz değişikliklerde son komut görünebilir.
 - **`api.setvar` geri alınamaz** (SETVAR gibi). Geri alınabilir değişken değişikliği için `applyOps([{op:'setvar', …}])` kullanılır.
-- **DWG ve UID kaydı olmayan DXF her açılışta yeni kimlik alır** (`uiddxf.js` `applyDxfUids`: belge ve nesne UID'leri yalnız VoltCAD'in yazdığı DXF XRECORD/XDATA'sından geri okunur). Sonuçları:
+- **DWG ve UID kaydı olmayan DXF her açılışta yeni kimlik alır** (<!-- geliştirici -->`uiddxf.js` `applyDxfUids`: <!-- /geliştirici -->belge ve nesne UID'leri yalnız VoltCAD'in yazdığı DXF XRECORD/XDATA'sından geri okunur). Sonuçları:
   - Geçmiş paleti, belge anahtarı tutmasa da **aynı dosya adlı** sürümleri listeler (`listVersionsFor`). Böyle bir sürüm geri yüklenirken "Önceki oturumun sürümü" onayı sorulur; UID'ler eşleşmediği için geri yükleme tüm nesneleri silip sürümdekileri yeniden ekler (sonuç sürümle aynıdır, tek adımda geri alınır).
   - Kalıcı günlük belge anahtarına bağlıdır: "Önceki oturumlar" yalnız aynı anahtarla yazılmış girdileri gösterir. Bir DWG'nin önceki açılışlarının günlüğü ayrı anahtarlar altında kalır ve genel 4000 parça sınırıyla zamanla silinir. Kalıcı kimlik için çizimi VoltCAD DXF ya da .vcad olarak kaydedin.
 - **gzip yoksa** (`CompressionStream` bulunmayan ortam) kayıtlar düz metin olarak yazılır (`enc:'none'`). Okuma iki biçimi de destekler.

@@ -23,7 +23,7 @@
 Boş öznitelikler ve boş hücreler de listelenir, doldurulabilir. Tabloda düzenlenecek yazı yoksa Özellikler açılır.
 `*U` adı tek başına tablo sayılmaz (dinamik blok başvurusu, not içeriği ve dönüştürülmüş nesneler de `*U` kullanır):
 blokta yalnız çizgi / yazı türleri, yatay ve düşey en az 5 çizgi ve ızgara içinde yazı aranır.
-Diğer nesneler önceki işleyiciye gider (MLEADER: `annot.js`, tarama: `hatch2.js`, geri kalanı Özellikler).
+Diğer nesneler önceki işleyiciye gider<!-- geliştirici --> (MLEADER: `annot.js`, tarama: `hatch2.js`, geri kalanı Özellikler)<!-- /geliştirici -->.
 
 ## Biçim kaybı hatası (düzeltildi)
 
@@ -137,7 +137,7 @@ Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` an
 - SPELL sözlük değildir: yalnız sık görülen Türkçe ve İngilizce yazım hatalarının kısa listesini arar; listede olmayan hatayı
   bulmaz (lisansı uygun sözlük pakette yok).
 - Düşey yazı yalnız TEXT'tedir (SHX stili); MTEXT yatay çizilir. MTEXT ters ya da baş aşağı çizilmez (AutoCAD gibi).
-- Kalın yazı ekranda ve SVG'de gösterilir; PDF çıktısı kalın yazı tipini ayrıca seçmez.
+- Kalın yazı ekranda, SVG'de ve PDF'te gösterilir ([plot.md](plot.md)).
 - Yazı tipi listesi çizimdeki TrueType stilleri ve birkaç yaygın yazı tipidir; sistem yazı tiplerini taramaz.
 
 ## Bağlantı noktaları (başka oturumlar)

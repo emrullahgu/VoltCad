@@ -94,7 +94,7 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
 
 ### Alanlar (FIELD sözdizimi)
 
-Üst/alt bilgi ve antet değerleri `src/fields.js` alanlarıdır (`evaluateTemplate`). Bağlam DWGPROPS/proje bilgileridir
+<!-- geliştirici -->Üst/alt bilgi ve antet değerleri `src/fields.js` alanlarıdır (`evaluateTemplate`).<!-- /geliştirici --> Bağlam DWGPROPS/proje bilgileridir
 (`fieldEnv.base`: dosya, proje, yer, yapı sahibi, müellif, özel özellikler). Rapor sayfasında:
 
 | Alan | Değer |
@@ -122,7 +122,7 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
 | `cablecores` | Her kablonun damarları; kablo yoksa boş + not | `cable`, `type`, `core`, `color`, `roleLabel`, `potential`, `wire`, `from`, `to`, `used` |
 | `wires` | Şemadaki teller; tel katmanlarında tel yoksa boş + not | `no`, `from`, `to`, `potential`, `color`, `cs`, `cable`, `core`, `page`, `address` |
 
-Katalog verisi `src/ext/catalog.js` `lookup` ile okunur (proje > kullanıcı > jenerik katman). Jenerik katalog yalnız
+<!-- geliştirici -->Katalog verisi `src/ext/catalog.js` `lookup` ile okunur (proje > kullanıcı > jenerik katman).<!-- /geliştirici --> Jenerik katalog yalnız
 standart nokta tanımlarıdır; üretici ve sipariş no kullanıcı/içe aktarma verisidir.
 
 ### Kanca
@@ -216,7 +216,7 @@ yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içerme
 
 ## Word (.docx) çıktısı
 
-`src/docx.js` `DocxDoc`, `PdfDoc` ile aynı akış arayüzünü sunar; PDF raporunu üreten kod `Doc` seçeneğiyle aynı içeriği düzenlenebilir Word belgesine yazar.
+<!-- geliştirici -->`src/docx.js` `DocxDoc`, `PdfDoc` ile aynı akış arayüzünü sunar; <!-- /geliştirici -->PDF raporunu üreten kod `Doc` seçeneğiyle aynı içeriği düzenlenebilir Word belgesine yazar.
 
 - Word veren belgeler: elektrik hesap raporu (`RAPOR` penceresi → *Word oluştur*), hak ediş (`HAKEDISWORD`), keşif / maliyet (`MALIYETWORD`), teknik şartname (`SARTNAME` penceresi → *Word*), metraj (`METRAJ` penceresi → *Word*).
 - Başlıklar gerçek Başlık 1–3 biçimidir, tablo başlığı her sayfada yinelenir, satır sayfa sonunda bölünmez, sayfa numarası alandır. Belge dili yazım denetimini, Arapça sayfa / tablo yönünü belirler.

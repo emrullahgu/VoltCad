@@ -3,8 +3,8 @@
 Web sürümü (GitHub Pages) yüklenebilir bir uygulamadır ve ilk açılıştan sonra internetsiz açılır. Bu birim üç şeyi
 güçlendirir: ilk ziyarette inen veri miktarı, yeni sürümün nasıl etkinleştiği ve yükleme deneyimi.
 
-Masaüstü (Electron) sürümü service worker kullanmaz: kayıt `src/main.js` içinde `!desktop` koşuluyla yapılır, `src/ext/pwa.js`
-de Electron'da hiçbir şey yapmaz.
+<!-- geliştirici -->Masaüstü (Electron) sürümü service worker kullanmaz: kayıt `src/main.js` içinde `!desktop` koşuluyla yapılır, `src/ext/pwa.js`
+de Electron'da hiçbir şey yapmaz.<!-- /geliştirici -->
 
 | Dosya | Görev |
 |---|---|
@@ -20,7 +20,7 @@ de Electron'da hiçbir şey yapmaz.
 
 | Katman | Ne zaman iner | İçerik |
 |---|---|---|
-| Çekirdek | SW kurulumunda (atomik `cache.addAll`) | Kabuk (`index.html`, manifest, ikonlar), giriş ve `main.js`, statik/dinamik uygulama kodu, DXF ayrıştırıcı işçisi, 3B kod, PlaneGCS (açılışta yüklenir) |
+| Çekirdek | SW kurulumunda (atomik `cache.addAll`) | Kabuk (`index.html`, manifest, ikonlar), giriş, statik/dinamik uygulama kodu, DXF ayrıştırıcı işçisi, 3B kod, PlaneGCS (açılışta yüklenir) |
 | İsteğe bağlı grup `dwg` | İlk DWG açma/kaydetmede ya da "Çevrimdışı için indir" ile | `libredwg-web` WASM, `dwgwriter` işçisi, `public/wasm/libredwg-write.*` |
 | `pdf` | İlk PDF içe aktarmada | pdf.js ve işçisi |
 | `wasm` | İlk kullanımda | Kurala uymayan diğer WASM ikilileri |
@@ -28,8 +28,8 @@ de Electron'da hiçbir şey yapmaz.
 | OCCT | Kullanıcı onayıyla (occt-runtime) | `wasm/occt/**` ön-önbellekte **yoktur**; sürümden bağımsız kalıcı önbellekte durur, sürüm değişince silinmez |
 
 Sınıflama yerelleştirme parçalarını dosya adından değil modül yolundan (`src/locales/<dil>/*.json`) tanır; bu yüzden
-`ext-c-<karma>.js` gibi adlar kod parçasıyla karışmaz. Dışarıda kalanlar: kaynak haritaları, `sw.js`, `pwa-plan.json`,
-Electron'a özel düz JSON kataloglar (`locales/`), `.md/.txt` belge ve kaynak metinleri.
+`ext-c-<karma>.js` gibi adlar kod parçasıyla karışmaz. <!-- geliştirici -->Dışarıda kalanlar: kaynak haritaları, `sw.js`, `pwa-plan.json`,
+Electron'a özel düz JSON kataloglar (`locales/`), `.md/.txt` belge ve kaynak metinleri.<!-- /geliştirici -->
 
 Kullanılan gruplar `voltcad-pwa-meta` önbelleğinde işaretlenir. Yeni sürüm kurulurken çekirdek ve **daha önce kullanılan
 gruplar** indirilir; böylece güncellemeden sonra da DWG ve seçili dil çevrimdışı çalışır. İsteğe bağlı grup indirilemezse
@@ -39,8 +39,8 @@ tarayıcı önbelleğindeki eski `index.html` yeni sürümün önbelleğine girs
 etkinleşmede silinince çevrimdışı açılış bozulurdu. Karmalı `assets/ad-XXXXXXXX.uzantı` dosyaları içerikle ad değiştirdiğinden tarayıcı
 önbelleğinden alınır: ilk ziyarette sayfanın indirdiği dosyalar ikinci kez inmez.
 
-İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
-grubunu önbelleğe ister (`PWA_CACHE`). Dil değişince aynı şey yapılır.
+<!-- geliştirici -->İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
+grubunu önbelleğe ister (`PWA_CACHE`).<!-- /geliştirici --> Dil değişince aynı şey yapılır.
 
 Web görüntüleyicide `dwg` grubu ayrıştırma işçisini ve LibreDWG WASM dosyasını içerir. İlk açılışta yalnız çekirdek
 ve seçili dil gerekir. Çizim açılınca ilgili okuyucu grubu istenir. Güncelleme bildirimi açık çizimi yeniden seçmek gerektiğini belirtir.
@@ -59,16 +59,16 @@ ve seçili dil gerekir. Çizim açılınca ilgili okuyucu grubu istenir. Güncel
   sekmede dendiyse (`keepOpen`) sayfa yenilenmez, yalnız şerit gösterilir.
 - Kullanıcı tarayıcının "sayfadan ayrıl?" sorusunda kalmayı seçerse sayfa yenilenmez; birkaç saniye sonra "Yeni sürüm
   etkinleşti; sayfa henüz yenilenmedi" şeridi ve "Yenile" düğmesi gösterilir.
-- Uzun açık sekmelerde saatte bir ve sekmeye dönüldüğünde `registration.update()` çağrılır (yalnız kendi kökenimizdeki `sw.js`).
+- <!-- geliştirici -->Uzun açık sekmelerde saatte bir ve sekmeye dönüldüğünde `registration.update()` çağrılır (yalnız kendi kökenimizdeki `sw.js`).<!-- /geliştirici -->
   GUNCELLEMEDENETLE / PWAUPDATE komutu elle denetler.
 - Etkinleşmede yalnız eski sürüm önbellekleri silinir; OCCT ve meta önbellekleri kalır.
 
 Eski (bu birimden önceki) SW kendi `skipWaiting`'i ile çalışıyordu; ondan bu sürüme geçiş bir kez sekmeler kapatılıp açılınca
 tamamlanır, sonraki güncellemeler bildirimle gelir.
 
-**Kayıt güvencesi.** `src/main.js` SW'yi `load` olayında kaydeder, ama `main.js` `boot.js`'ten dinamik içe aktarıldığı için `load`
+**Kayıt güvencesi.** <!-- geliştirici -->`src/main.js` SW'yi `load` olayında kaydeder, ama `main.js` `boot.js`'ten dinamik içe aktarıldığı için `load`
 çoğu zaman önceden tetiklenmiş olur ve kayıt yapılmaz (vite preview + Playwright ile görüldü: hiç kayıt yoktu). `src/ext/pwa.js`
-aynı koşulla (yalnız web, https/localhost, geliştirme sunucusu değil) kaydı garanti eder; `main.js`'e dokunulmadı.
+aynı koşulla (yalnız web, https/localhost, geliştirme sunucusu değil) kaydı garanti eder; `main.js`'e dokunulmadı.<!-- /geliştirici -->
 
 ## Kurulum (yükleme)
 
@@ -84,6 +84,8 @@ Sürüm, çekirdek boyutu, grupların boyutu ve durumu (çevrimdışı hazır / 
 "Çevrimdışı için indir" (ilerleme gösterilir), site depolama kullanımı (`navigator.storage.estimate()`), kalıcı depolama durumu
 ve isteği (`navigator.storage.persist()`, WHATWG Storage). Dosyalar yalnız kendi kökenimizden iner; çizim/proje verisi
 gönderilmez, bu yüzden çıkış kapısına (egress) hedef kaydı gerekmez ve CSP değişmez.
+
+<!-- geliştirici -->
 
 ## Ölçüm
 
@@ -107,6 +109,10 @@ Not: planda "bugün ≈ 20 MB" yazıyor; aynı derlemede düz liste 40,7 MB ham 
 (2026-12-21: 9,4 MB) sıkıştırılmamış olarak 8 MB'ı geçer; kabul ölçütü ağdan inen gzip bayttır ve bunun yarısının altındadır; çekirdeğin ≈ 7,3 MB'ı sayfa açılışında zaten indirilen dosyalardır (`main.js` 4,8 MB).
 Bütçe aşılırsa derleme uyarı verir.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## Doğrulama
 
 - `node --test tests/pwa-plan.test.js`: sınıflama, plan, bütçe, güncelleme/kurulum kararları, manifest/ikonlar, `!desktop`
@@ -116,8 +122,14 @@ Bütçe aşılırsa derleme uyarı verir.
   önbellek silindi; PWADURUM'dan pdf grubu indirildi.
 - Playwright'ın CI'ye bağlanması mobil-e2e biriminin işidir.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## Kaynaklar
 
 W3C Web App Manifest (icons `purpose: maskable`, `id`, `display_override`); WICG Manifest Incubations (`file_handlers`,
 `launch_type`; yalnız Chromium); W3C Service Workers (install/waiting/activate yaşam döngüsü, `skipWaiting`, `clients.claim`,
 Cache API); WHATWG Storage (`estimate`, `persist`); Apple "Configuring Web Applications" (apple-touch-icon 180 px).
+
+<!-- /geliştirici -->

@@ -74,7 +74,7 @@ CalcSurface { id, name, role: 'free'|'room'|'task'|'surround'|'background', orie
 
 ## Bağıntılar
 
-### Izgara (EN 12464-1:2021 §5.4 — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4)
+### Izgara (EN 12464-1:2021 §5.4 — madde numarası standart metninden doğrulanmalı; 2011 baskısında §4.4)
 - **p = 0,2 · 5^log10(d)**, p ≤ 10 m. d, hesap alanının (kenar bandı çıkarılmış) uzun kenarıdır [m]. Eşdeğer yazımı p = 0,2 · d^log10(5) = 0,2 · d^0,699'dur.
 - Kontrol değerleri (testlerde): d = 5 → 0,616; 10 → 1,000; 25 → 1,897; 50 → 3,080; 100 → 5,000; 1000 → 10 (sınır).
 - p bir **üst sınırdır**. Her yönde hücre sayısı n = ⌈L/p⌉, hücre boyutu L/n ≤ p'dir.
@@ -82,7 +82,7 @@ CalcSurface { id, name, role: 'free'|'room'|'task'|'surround'|'background', orie
 - Hesap noktaları **hücre merkezleridir**. Çokgen alanlarda yalnız içte kalan merkezler kullanılır (çift-tek kuralı, delikler dahil). Hiç merkez düşmeyen çok dar çokgende ızgara iki katına sıklaştırılır (en çok 3 kez).
 - **Kenar bandı:** varsayılan 0,5 m'dir, yalnız "mahal" rolündeki yüzeylere uygulanır. Görev alanında uygulanmaz, çünkü standart görev alanının banda girmesine izin verir. Nokta hem çokgen içinde hem sınıra ≥ bant uzaklıkta olmalıdır. Izgara kutusu her yandan bant kadar daraltılır.
 - **Kullanıcı aralığı** verilirse aynen kullanılır. p'den büyükse sonuçta ⚠ işareti görünür (EN 12464-1 üst sınırı aşıldı).
-- **Armatür hizası:** Araştırma belgesi bu durumda "yarım hücre kaydırma" önerir. Burada onun yerine hücre sayısı artırılır, çünkü noktalar hücre merkezinde kalmalı ve p sınırı korunmalıdır. Kural şudur:
+- <!-- geliştirici -->**Armatür hizası:** Araştırma belgesi bu durumda "yarım hücre kaydırma" önerir.<!-- /geliştirici --> Burada onun yerine hücre sayısı artırılır, çünkü noktalar hücre merkezinde kalmalı ve p sınırı korunmalıdır. Kural şudur:
   1. Armatürlerin yüzey düzlemine izdüşümünün her iki yönde en az %50'si bir nokta doğrusuna denk geliyorsa (hücrenin %5'i toleransla), iki yönde de n bir artırılır. En çok 3 kez denenir.
   2. Bu, armatürün tam altındaki noktaların Emax'ı yükseltip Uo'yu düşürmesini önler. Sonuçta ↔ işaretiyle gösterilir.
 
@@ -97,8 +97,8 @@ CalcSurface { id, name, role: 'free'|'room'|'task'|'surround'|'background', orie
 ### Görev alanı, yakın çevre, arka plan (EN 12464-1:2021 §5.3 — doğrulanmalı; 2011 baskısında §4.3.2, §4.3.3 ve Çizelge 1)
 - **Yakın çevre** = (görev ⊕ 0,5 m) ∩ mahal − görev.
 - **Arka plan** = (görev ⊕ 3,5 m) ∩ mahal − (görev ⊕ 0,5 m). Bant genişliği yakın çevrenin dışından 3 m'dir.
-- ⊕, yaylı köşeli dış paralel ötelemedir: görev ile r yarıçaplı diskin Minkowski toplamı. Uygulama `src/offset2d.js` (gapType 1) ile yapılır.
-- Boolean işlemler `src/region.js` ile yapılır. Delikli sonuç desteklenir: yakın çevre, görev alanını delik olarak içeren halkadır.
+- ⊕, yaylı köşeli dış paralel ötelemedir: görev ile r yarıçaplı diskin Minkowski toplamı. <!-- geliştirici -->Uygulama `src/offset2d.js` (gapType 1) ile yapılır.<!-- /geliştirici -->
+- <!-- geliştirici -->Boolean işlemler `src/region.js` ile yapılır.<!-- /geliştirici --> Delikli sonuç desteklenir: yakın çevre, görev alanını delik olarak içeren halkadır.
 - Test denetimi: dışbükey görevde (görev ⊕ r) alanı = A + P·r + π·r².
 - **Gereksinimler** (kural tablosundan, kullanıcı doğrulamalı):
 

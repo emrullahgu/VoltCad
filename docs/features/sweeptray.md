@@ -1,8 +1,8 @@
 # SWEEP (süpürme), 3B kablo tavası ağı, tava doluluğu ve 3B boy ile gerilim düşümü
 
-Dalga 3C birimi **sweeptray**. Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` "sweeptray" ve §2.1; genel yol haritası
+Dalga 3C birimi **sweeptray**. <!-- geliştirici -->Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` "sweeptray" ve §2.1; genel yol haritası
 (2026-11-28) §4 Dalga 3 "SWEEP"; diğer araçlar araştırması (2026-12-01) §8.2 "3B tava ağı"; SIMARIS/EPLAN araştırması
-(2026-11-30) §5.3 P5 (doluluk kuralı — pano kanalı doluluğuyla ortak yöntem).
+(2026-11-30) §5.3 P5 (doluluk kuralı — pano kanalı doluluğuyla ortak yöntem).<!-- /geliştirici -->
 
 | Dosya | İçerik |
 |---|---|
@@ -12,8 +12,8 @@ Dalga 3C birimi **sweeptray**. Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.
 | `src/ext/sweeptray.js` | Arayüz: SUPUR, TAVATANIM, TAVA3B, TAVADOLULUK; VSOLID üretimi (kernel3d), 3B görüntü sağlayıcısı, .vcad / DXF kalıcılığı |
 | `tests/sweeptray.test.js`, `tests/sweeptray-tray.test.js` | Testler |
 
-`src/view3d.js`, `src/ext-api.js` ve diğer sıcak dosyalara dokunulmadı: 3B görüntü `registerView3dProvider` ile, kalıcılık
-`registerNativeHook` ve `registerXdataField` ile, kurallar `registerPack` ile bağlanır. Yeni kanca açılmadı.
+<!-- geliştirici -->`src/view3d.js`, `src/ext-api.js` ve diğer sıcak dosyalara dokunulmadı: 3B görüntü `registerView3dProvider` ile, kalıcılık
+`registerNativeHook` ve `registerXdataField` ile, kurallar `registerPack` ile bağlanır.<!-- /geliştirici -->
 
 ## Komutlar
 
@@ -166,8 +166,8 @@ Doluluk bulgusu tava nesnesine (UID) bağlıdır, devre bulguları pano / devrey
 
 Her tava parçası, w×h U kesitli bir SWEEP ağı olarak çizilir. Taban yoldadır, sac kalınlığı ≈ 2 mm'dir (görsel). Dirsekler
 gönyelidir. Kenar çizgileri kesit uçlarından ve dış köşeler boyunca geçer. Blok içi (INSERT) dönüşüm ve Z ötelemesi uygulanır.
-Ağ önbelleklidir (son 256 parça). Kesit düzlemi, 3B ölçüm ve 3B dışa aktarma sağlayıcı geometrisini görür (`registerView3dProvider`
-sözleşmesi).
+Ağ önbelleklidir (son 256 parça). <!-- geliştirici -->Kesit düzlemi, 3B ölçüm ve 3B dışa aktarma sağlayıcı geometrisini görür (`registerView3dProvider`
+sözleşmesi).<!-- /geliştirici -->
 
 ## Kabuller ve sınırlar
 

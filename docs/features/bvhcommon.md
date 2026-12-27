@@ -1,5 +1,7 @@
 # Ortak BVH ve ışın sorgu işçisi (Dalga 3, bvhcommon)
 
+<!-- geliştirici -->
+
 Dalga 3 planı §2.1 "bvhcommon"; diğer araçlar araştırması §8.2 "Ortak BVH worker"; DIALux/Relux araştırması §8 (BVH dersi);
 genel yol haritası §4 Dalga 3 (FLATSHOT / kesit). Bu birim, ışın ve yakınlık sorgularını tek bir altyapıda toplar. Radyozite,
 çakışma denetimi, FV yakın gölge, kesit / FLATSHOT ve IFC kat kesiti aynı altyapıyı kullanır.
@@ -14,12 +16,16 @@ genel yol haritası §4 Dalga 3 (FLATSHOT / kesit). Bu birim, ışın ve yakınl
 | `src/ext-api.js` (`d3a/bvhcommon`) | `registerBvhService(factory)`, `bvhService()` |
 | `tests/bvh.test.js` | Kabul testleri |
 
+<!-- /geliştirici -->
+
 ## 1. Komutlar ve ayarlar
 
 | Komut / değişken | Takma ad | İşlev |
 |---|---|---|
 | `BVHTEST` | `BVHSINA` | Kurgusal örnek sahnede (20 000 rastgele üçgen, 2000 ışın) işçi üzerinden kurulum ve ışın süresini ölçer. İlk 200 ışını kaba kuvvetle karşılaştırır ve farkı bildirir. Tanı amaçlıdır. |
-| `RADBVH` (tamsayı, kayıt defteri) | — | `0` (varsayılan): radyozite kendi BVH'sini kullanır. `1`: radyozite ortak BVH'yi kullanır (`RADYOZITE` çözüm seçeneği `bvh: 'shared'`). Sonuç aynıdır (bkz. §5). |
+| `RADBVH` (tamsayı, kayıt defteri) | — | `0` (varsayılan): radyozite kendi BVH'sini kullanır. `1`: radyozite ortak BVH'yi kullanır. Sonuç aynıdır. |
+
+<!-- geliştirici -->
 
 Çizime ya da DXF'e veri yazılmaz. `RADBVH` kayıt defteri kapsamındadır, bu yüzden .vcad dosyasında saklanmaz. Radyozite
 çözümünün `opts.bvh` alanı .vcad'de çözümle birlikte saklanır (src/ext/radiosity.js kalıcılığı) ve final gather aynı BVH

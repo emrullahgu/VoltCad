@@ -9,7 +9,7 @@
 - **YKUC** / **YKKESIT**: kesitte düşey yakalama ucu çizer / seçili profil + uçlar üzerinde küreyi yuvarlar: merkez izi (YK-KESIT-IZ), korunan bölge sınırı yayları (YK-KESIT), yapıya değen nokta ve yüzeyler (YK-KESIT-TEMAS). YK-CUBUK/YK-ILETKEN/YK-INIS katmanları yakalama düzeni, diğerleri yapı sayılır.
 - **YKAG**: çatı sınırı + iletkenler → gözler (en küçük alanlı çevreleyen dikdörtgen a × b), w'yi aşan gözler ve ağ dışı çatı (YK-AG-HATA), kenar örtüsü. İletkenler isteğe bağlı YK-ILETKEN katmanına taşınır; çatı kenarı çevre iletkeni sayılabilir (ör. metal parapet örtüsü).
 - **YKINIS**: kapalı çevre → n = max(2, ⌈P/d⌉); eşit aralık (tıklanan köşeden) ya da dışbükey köşeler + ara inişler (aralık ≤ d); `VC_YK_INIS` (YK_NO, YK_L öznitelikleri).
-- **YKAYIRMA**: ayırma mesafesi; **YKMETRAJ**: çubuk (yüksekliğe göre), YK-ILETKEN boyu, iniş adedi/boyu (CSV). Satırlar genel metraja `registerBoqSection` kancasıyla eklenir; bu bloklar genel sembol sayımında yinelenmez.
+- **YKAYIRMA**: ayırma mesafesi; **YKMETRAJ**: çubuk (yüksekliğe göre), YK-ILETKEN boyu, iniş adedi/boyu (CSV). Satırlar genel metraja <!-- geliştirici -->`registerBoqSection` kancasıyla <!-- /geliştirici -->eklenir; bu bloklar genel sembol sayımında yinelenmez.
 - Hesap sekmesi → **Yıldırımdan korunma (IEC 62305-3)**: r, d = 2r, sehim p, iniş sayısı, ayırma mesafesi.
 
 **Değerler ve bağıntılar** (IEC 62305-3:2010 numaralandırması)
@@ -35,4 +35,4 @@
 
 **Kod / test:** `src/lightning.js` (saf hesap ve çizim varlıkları), `src/ext/lightning.js` (komutlar, Hesap, rapor, metraj), `src/ext-api.js` + `src/boq.js` (`registerBoqSection` kancası), `tests/lightning.test.js` (elle hesaplanmış değerler), `tests/lightning-dxf.test.js` (metraj, ezdxf 0 hata, libredwg geri okuma), `tests/lightning-ext.test.js` (kayıtlar, rapor, gerçek PDF).
 
-**Birleştirme notu (2c-14a):** `origin/wf/lightning` dalı `dalga-1` üzerine alındı. `registerBoqSection` kancası `src/ext-api.js` dosyasının sonundaki `// ---- d2x/legacy ----` bloğuna taşındı (registry nesnesi değiştirilmedi); `src/boq.js` MINSERT sayımında `count.js` ortak kuralını (`insertCount`) korur. Alt komutlara İngilizce eş adlar eklendi: LPSROD, LPSPLAN, LPSTIP, LPSSECTION, LPSMESH, LPSDOWN, LPSSEP, LPSBOQ. IEC 62305-2 risk analizi `YILDIRIMRISK` komutundadır; sonucu bu bölümün raporuna da yazılır.
+**Birleştirme notu (2c-14a):** `origin/wf/lightning` dalı `dalga-1` üzerine alındı. <!-- geliştirici -->`registerBoqSection` kancası `src/ext-api.js` dosyasının sonundaki `// ---- d2x/legacy ----` bloğuna taşındı (registry nesnesi değiştirilmedi); `src/boq.js` MINSERT sayımında `count.js` ortak kuralını (`insertCount`) korur.<!-- /geliştirici --> Alt komutlara İngilizce eş adlar eklendi: LPSROD, LPSPLAN, LPSTIP, LPSSECTION, LPSMESH, LPSDOWN, LPSSEP, LPSBOQ. IEC 62305-2 risk analizi `YILDIRIMRISK` komutundadır; sonucu bu bölümün raporuna da yazılır.

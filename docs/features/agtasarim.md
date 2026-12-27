@@ -1,20 +1,19 @@
 # Ağ görünümleri, mod paftaları, belge CSV ve AGTASARIM sihirbazı (Dalga 3D agtasarim — S21, S22 kalanı, S23)
 
-Bu birim Dalga 3'ün bütünleştirme kademesidir. Yeni bir hesap motoru yazmaz; mevcut ağ modelini (`src/net/model.js`,
-**salt okunur**), işletme modlarını (`src/net/opmodes.js`) ve Dalga 2 / 3 hesaplarını (kısa devre, BOYUTLANDIR, arıza
+<!-- geliştirici -->Bu birim Dalga 3'ün bütünleştirme kademesidir.<!-- /geliştirici --> Yeni bir hesap yapmaz; ağ modelini (<!-- geliştirici -->`src/net/model.js`, <!-- /geliştirici -->**salt okunur**), işletme modlarını (`src/net/opmodes.js`) ve <!-- geliştirici -->Dalga 2 / 3 <!-- /geliştirici -->hesaplarını (kısa devre, BOYUTLANDIR, arıza
 simülasyonu, VFD yükü, bara kanalı, dengesiz akış) üç kullanıcı işine bağlar:
 
 1. **Ağ görünümleri ve işletme modu paftaları (S21)** — her işletme modu için bir tek hat paftası; şalter durumları ve
    renkler moddan; cihaz / yük akışı / kısa devre / enerji etiketleri ayrı katmanlarda.
-2. **Belge CSV listeleri (S22'nin kalanı)** — kategorize cihaz listesi, koruma ayar listesi, düz kısa devre listesi,
+2. **Belge CSV listeleri <!-- geliştirici -->(S22'nin kalanı)<!-- /geliştirici -->** — kategorize cihaz listesi, koruma ayar listesi, düz kısa devre listesi,
    bara / kablo listesi, seçicilik dokümanı ve değerlendirilmeyen cihazlar; sütunlar sabit, belgelenmiş şemada.
 3. **AGTASARIM sihirbazı (S23)** — kaynak → ana pano → beslemeler → BOYUTLANDIR → rapor; her adımda çizim değişikliği
    `applyOps` dry-run ile önizlenir.
 
-Kaynak: Dalga 3 planı §2.3 "agtasarim" (3D kademesi), SIMARIS/EPLAN araştırma belgesi §5.3 S21, S22, S23 (ve §2 tablosu).
+<!-- geliştirici -->Kaynak: Dalga 3 planı §2.3 "agtasarim" (3D kademesi), SIMARIS/EPLAN araştırma belgesi §5.3 S21, S22, S23 (ve §2 tablosu).
 S22'nin çekirdeği (vcnet ara modeli; OpenDSS / pandapower / MATPOWER dışa aktarıcıları) Dalga 2e-3'te `src/export/net/`
 altında yapılmıştı; işletme modları raporu `modesCsv` (opmodes) ve ayrıntılı kısa devre raporu `scCsv` (shortcircuit)
-zaten vardı. Burada yalnız kalan düz listeler eklendi. Ticari araçların dosya biçimleri okunmaz / yazılmaz; komut ve
+zaten vardı.<!-- /geliştirici --> Burada yalnız kalan düz listeler eklendi. Ticari araçların dosya biçimleri okunmaz / yazılmaz; komut ve
 arayüz adlarında ticari marka kullanılmaz.
 
 ## Dosyalar
@@ -145,7 +144,7 @@ Boş hücre = değer yok / uygulanamaz. Başlık satırı aşağıdaki etiketler
 
 Kimlik · Cihaz · Bara · Model · In (A) · Ir (×In) · tr (s) · Isd (×Ir) · tsd (s) · S I²t · Ii (×In) · Ig (×In) · tg (s) ·
 Eğri / sınıf · Cihaz verisi kaynağı · Ayar özeti. L / S / I / G ayarları yalnız ilgili modelde doludur (TM: Ir, Ii; ETU:
-hepsi; MCB: eğri; sigorta: sınıf). Ayar anlamları `src/tcc/devices.js` (IEC 60947-2 L / S / I / G bölgeleri).
+hepsi; MCB: eğri; sigorta: sınıf). Ayar anlamları <!-- geliştirici -->`src/tcc/devices.js` <!-- /geliştirici -->(IEC 60947-2 L / S / I / G bölgeleri).
 
 **shortcircuit — Kısa devre listesi (zarf)** — `scAnalyze` sonucu, tüm etkin modların zarfı
 
@@ -164,7 +163,7 @@ AGBELGE çiftleri projenin **olduğu gibi** hâlinden kurar (`computeProject` so
 yeniden boyutlandırılmış çalışma kopyası kullanılmaz.
 
 Pano · Üst cihaz · Alt cihaz · Seçicilik (tam / kısmi / yok / bilinmiyor) · Is (kA) · Ik maks (kA) · Açıklama.
-Ölçüt `src/tcc/coord.js` (alt cihazın en geç açma süresi + Δt < üst cihazın en erken açma süresi; üretici tablosu varsa tablo).
+Ölçüt <!-- geliştirici -->`src/tcc/coord.js` <!-- /geliştirici -->(alt cihazın en geç açma süresi + Δt < üst cihazın en erken açma süresi; üretici tablosu varsa tablo).
 
 **unevaluated — Değerlendirilmeyen cihazlar**
 

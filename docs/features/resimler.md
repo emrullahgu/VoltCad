@@ -50,7 +50,7 @@ Resim yolu çizim dosyasından gelir, yani güvenilmez:
 
 PNG, JPEG, BMP, GIF, WebP ve TIFF. TIFF kendi çözücümüzle açılır (şerit düzeni; sıkıştırmasız, PackBits, LZW, Deflate, CCITT Grup 4). Karo düzenli, JPEG sıkıştırmalı, CMYK, Grup 3 ve BigTIFF dosyaları açılmaz. PDF için [pdf-altlik](pdf-altlik.md). ECW, MrSID ve JPEG 2000 desteklenmez; bu dosyalar "Okunamadı" ya da "Engellendi" olarak listelenir ama çizimdeki kayıtları korunur.
 
-JPEG'in EXIF yönü uygulanmaz (AutoCAD gibi ham piksel düzeni kullanılır).
+JPEG'in EXIF yönü uygulanmaz (AutoCAD gibi ham piksel düzeni kullanılır); PDF'te de ekrandaki gibi basılır. Dik çekilmiş fotoğraf yan görünürse resmi `ROTATE` ile çevirin.
 
 ## Kayıt
 

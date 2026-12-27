@@ -69,7 +69,7 @@ yalnız ana iş parçacığı payıyla (JS + tuval) karşılaştırılır. Tepe 
 
 Tahmini tepe bellek (MB) üç bileşenin toplamıdır:
 
-- WASM: `56 MB + 30 × dosya baytı`. Bu pay yalnız ayrıştırma sırasında, işçide tutulur.
+- WASM: 56 MB + 30 × dosya boyutu (ör. 70 MB dosyada 56 + 30 × 70 = 2156 MB). Bu pay yalnız ayrıştırma sırasında, işçide tutulur.
 - JS: `nesne × 4 KiB`.
 - Tuval: `genişlik × yükseklik × dpr² × 4 bayt × 2 tampon`. Tamponlar görüntü tamponu ve önbellek tuvalidir.
 
@@ -84,8 +84,8 @@ Kademe şöyle belirlenir:
 | Uyarı | ≥ 0,8 | ≥ 150 000 | Uyarı bildirimi, düşük bellek profili, telefonda masaüstü önerisi |
 | Kritik | ≥ 1,2 | ≥ 300 000 | Açılmadan önce onay ("Yine de aç" / "Vazgeç"), düşük bellek profili |
 
-Ölçütlerin en yüksek kademesi geçerlidir. Nesne eşikleri yalnız telefon ve tablette uygulanır. 300 000 eşiği planın §4
-"300k nesnelik çizim telefonda açılmayabilir" sınırından gelir. Ara eşikler bunun yarısı ve çeyreğidir (**doğrulanmalı**).
+Ölçütlerin en yüksek kademesi geçerlidir. Nesne eşikleri yalnız telefon ve tablette uygulanır. <!-- geliştirici -->300 000 eşiği planın §4
+"300k nesnelik çizim telefonda açılmayabilir" sınırından gelir.<!-- /geliştirici --> Ara eşikler bunun yarısı ve çeyreğidir (**doğrulanmalı**).
 Kullanıcı kritik açılışı reddederse ayrıştırıcı hiç yüklenmez. Ekranda "Dosya açılamadı: Açılış iptal edildi …" iletisi görünür.
 
 Ayrıştırmadan sonra gerçek nesne sayısı tahminden üst kademe verirse ikinci bir bildirim gösterilir. Örnek: çok sıkışık
@@ -104,6 +104,8 @@ Uyarı ve kritik kademede ya da `MOBILBELLEK=2` iken uygulanır:
 
 Daha küçük bir dosya açılınca profil kendiliğinden kalkar.
 
+<!-- geliştirici -->
+
 ## Ayrıştırma sonrası işçi sonlandırma
 
 `src/main.js` ayrıştırma işçisini bir kez kurar ve yaşatır. Bu birim `src/main.js`'e dokunmaz. Dalga 4 §2.0 çakışma
@@ -118,6 +120,8 @@ kuralı gereği sonlandırma şu yolla yapılır:
    Onay bekleyen bir açılış varsa da sonlandırmaz. Sonlandırma ana taraftan yapılır, işçi kendini `self.close()` ile
    kapatmaz. Böylece "kapanmakta olan işçiye giden yeni istek kaybolur" yarışı oluşmaz.
 4. Sonraki açılışta yeni işçi kendiliğinden kurulur. `main.js` bunu fark etmez.
+
+<!-- geliştirici -->
 
 ### Ana açılışı yan ayrıştırmadan ayırma
 
@@ -141,6 +145,12 @@ değiştirmez. Telefonda yan işçiler de ayrıştırma sonrası sonlandırılı
 çıkarılır.
 
 `MOBILBELLEK` değişince son açılışın kararı yeni tercihle yeniden hesaplanır; eski tercihin profili yeniden kullanılmaz.
+
+<!-- /geliştirici -->
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Ölçümler
 
@@ -212,6 +222,8 @@ ve `MOBILE_OBJECTS` tabloları güncellenir. Arayüz ve testler bu adlara bağl�
 | — | iPhone (ölçülecek) | ios | — | — | — | — | — | — | — | — |
 | — | Orta sınıf Android (ölçülecek) | android | — | — | — | — | — | — | — | — |
 
+<!-- /geliştirici -->
+
 ## Doğrulanmalı değerler
 
 Bu katsayılar bir standarttan gelmez, ampirik tahmindir:
@@ -224,7 +236,7 @@ Bu katsayılar bir standarttan gelmez, ampirik tahmindir:
 | `wasmBaseBytes`, `wasmFileFactor` | 56 MB, 30× | Node DXF ölçümü; DWG ve tarayıcı WASM'ı için doğrulanmalı |
 | `mobileFraction` | 0,25 | doğrulanmalı |
 | `iosDefaultMB`, `androidDefaultMB` | 512 | doğrulanmalı |
-| `MOBILE_OBJECTS` | 75k / 150k / 300k | 300k plan §4; ara eşikler doğrulanmalı |
+| `MOBILE_OBJECTS` | 75k / 150k / 300k | ara eşikler doğrulanmalı |
 
 ## Gizlilik (KVKK)
 
@@ -237,6 +249,6 @@ yalnız kullanıcı düğmeye basınca panoya yazılır.
   Bu tarayıcılarda varsayılan bütçe kullanılır.
 - Ayrıştırma öncesi tahmin yalnız dosya boyutuna dayanır. Çok sıkışık DWG'lerde gerçek sayı tahmini aşabilir. Bu durumda
   ayrıştırma sonrası ikinci bildirim gelir, ama tepe bellek o anda zaten harcanmıştır.
-- Tuval piksel oranı sınırı, `src/renderer.js` örneğinin `resize()` yöntemi sarılarak uygulanır. 3B görünüm (`src/view3d.js`)
-  kendi piksel oranını kullanır ve bu sınıra girmez.
-- `.vcadview` hafif görüntüleme paketi ve eklentilerin tembel yüklenmesi Dalga 5'tedir (plan §1.4).
+- <!-- geliştirici -->Tuval piksel oranı sınırı, `src/renderer.js` örneğinin `resize()` yöntemi sarılarak uygulanır. 3B görünüm (`src/view3d.js`)
+  kendi piksel oranını kullanır ve bu sınıra girmez.<!-- /geliştirici -->
+- `.vcadview` hafif görüntüleme paketi ve eklentilerin tembel yüklenmesi yoktur.

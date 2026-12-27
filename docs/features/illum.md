@@ -65,7 +65,7 @@ Nokta kaynak, ters kare ve Lambert kosinüs kanunları ile (v = p − L, d = |v|
 
 ### I(C, γ) enterpolasyonu
 
-C ve γ'da çift doğrusal enterpolasyon yapılır. C açısı simetri türünün ölçülmüş bölgesine katlanır (dönel, C0–C180, C90–C270, çeyrek). Simetri yoksa son düzlem ile (ilk düzlem + 360°) arası doğrusal kapatılır. Ölçülen γ aralığı dışında I = 0 alınır. Kod Dalga 1'deki `intensity` ile aynıdır, yalnız yeri değişti.
+C ve γ'da çift doğrusal enterpolasyon yapılır. C açısı simetri türünün ölçülmüş bölgesine katlanır (dönel, C0–C180, C90–C270, çeyrek). Simetri yoksa son düzlem ile (ilk düzlem + 360°) arası doğrusal kapatılır. Ölçülen γ aralığı dışında I = 0 alınır. <!-- geliştirici -->Kod Dalga 1'deki `intensity` ile aynıdır, yalnız yeri değişti.<!-- /geliştirici -->
 
 ### Tip B → tip C (IES fotometri tipi 2)
 

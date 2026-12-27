@@ -14,9 +14,9 @@ Dalga 3C, birim **eplanrules** (SIMARIS/EPLAN araştırması §5.3 E12, E13, E14
 - `src/ext/eplanrules.js`: komutlar, diyaloglar, `.vcad` kalıcılığı, rapor kaynağı.
 - Testler: `tests/eplanrules.test.js` (saf mantık), `tests/eplanrules-ext.test.js` (sahte ana makineyle eklenti).
 
-Çekirdek dosyalara (`editor.js`, `main.js`, `document.js`, `ext-api.js` …) dokunulmadı; yeni kanca açılmadı. Kullanılan kancalar:
+<!-- geliştirici -->Çekirdek dosyalara (`editor.js`, `main.js`, `document.js`, `ext-api.js` …) dokunulmadı; yeni kanca açılmadı. Kullanılan kancalar:
 `registerPack` (kural motoru), `registerNativeHook` (`erc`, `revisions`), `registerXdataField` (`revid`), `registerReportSource`
-(`revizyon_degisiklik`), `registerInit`.
+(`revizyon_degisiklik`), `registerInit`.<!-- /geliştirici -->
 
 ## Komutlar
 
@@ -29,10 +29,10 @@ Dalga 3C, birim **eplanrules** (SIMARIS/EPLAN araştırması §5.3 E12, E13, E14
 | `REVISION` | `REVIZYON`, `REVİZYON` | Revizyon tamamla: taban sürüm, indeks, tarih, açıklama, hazırlayan / kontrol / onay, bulut, paftalar, sürüm kaydet, PDF. |
 | `REVREPORT` | `REVRAPOR` | Tamamlanmış bir revizyonun değişiklik listesi PDF'i. |
 
-`SCHEMCHECK` eski davranışını korur (yalnız "schemnet" paketi süzülü MESAJLAR). `SEMADENETIM` adını `src/ext/schemnet.js` de
-kaydeder; eklentiler alfabetik yüklendiği için bu birim başlatmada (`registerInit`) adı geniş pencereye bağlar.
+`SCHEMCHECK` eski davranışını korur (yalnız "schemnet" paketi süzülü MESAJLAR). <!-- geliştirici -->`SEMADENETIM` adını `src/ext/schemnet.js` de
+kaydeder; eklentiler alfabetik yüklendiği için bu birim başlatmada (`registerInit`) adı geniş pencereye bağlar.<!-- /geliştirici -->
 
-## E12 — Cihaz seçimi
+## Cihaz seçimi
 
 ### İşlev gereksinimi
 
@@ -66,14 +66,14 @@ gösterir; "Elenenleri göster" ile her kaydın neden elendiği listelenir.
 
 ### Gereksinim türetme
 
-- **Şema cihazı** (`requirementFromDevice`, `src/devices.js` cihaz modeli): bobin → kontaktör. Kutup = max(`KONTAKLAR` ana kutup
+- **Şema cihazı**<!-- geliştirici --> (`requirementFromDevice`, `src/devices.js` cihaz modeli)<!-- /geliştirici -->: bobin → kontaktör. Kutup = max(`KONTAKLAR` ana kutup
   kapasitesi, çizilmiş ana kontak sayısı); NO / NC = kapasite ile çizilmiş yardımcı kontakların büyüğü; değişken (CO) kontak hem bir
   NO hem bir NC sayılır. Ana işlevin öznitelikleri: `UC` (bobin gerilimi: `24VDC`, `230 V~`, `110 V AC/DC`), `IN`, `IB`, `IK`.
   Açtırıcı (`VC_KORUMA_TETIK`) → koruma; kutup = ana kontak sayısı.
 - **Pano devresi** (`requirementFromCircuit`): `3F` → 3 kutup, tek faz → 1 ya da 2; sabit `In`, eğri; KAK'lı devrede RCBO da
   aday; `Ik` devre başı kısa devre akımı verilirse.
 
-## E13 — Şema kuralları: ERC uç tipi matrisi
+## Şema kuralları: ERC uç tipi matrisi
 
 Her işlev ucunun bir **uç tipi** vardır: giriş (IN), itme-çekme çıkış (OUT), çift yönlü (BIDI), üç durumlu (TRI), pasif (PAS),
 besleme girişi (PWRIN), besleme çıkışı (PWROUT), açık kollektör (OC), bağlantısız (NC), belirsiz (UNSPEC). Fikir KiCad ERC pin tipi
@@ -112,7 +112,7 @@ hücre mavi çerçeveli); blok uç tipi eşlemesi eklenir (ör. `PLC_DO` → `CI
 `UCTUR` özniteliği ATTRIB olduğundan DWG/DXF ile taşınır. Bulgular MESAJLAR'da "erc" paketindedir (yok sayma, "düzeldi" durumu ve CSV
 kural motorunun ortak özellikleridir; `docs/features/rules.md`).
 
-## E14 — Revizyon yönetimi
+## Revizyon yönetimi
 
 **Akış** (`REVIZYON`):
 1. Taban sürüm: bu çizimin adlandırılmış sürümlerinden biri (`SURUM`, `src/versions.js`). Geçerli çizim (A, yeni) taban sürümle

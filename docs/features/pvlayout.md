@@ -84,10 +84,10 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 
 ## Kabuller ve sınırlar
 - Zemin düz ve tüm masalar aynı kotta; eğimli arazide (sıralar arası kot farkı) adım ayrıca düzeltilmelidir.
-- Sonsuz uzun sıra kabulü: sıra uçlarındaki yan gölge ve engel/parapet gölgesi hesaplanmaz (3B yakın gölge Dalga 4).
+- Sonsuz uzun sıra kabulü: sıra uçlarındaki yan gölge ve engel/parapet gölgesi hesaplanmaz (3B yakın gölge hesabı yoktur).
 - Kış gündönümü saat aralığı ölçütü yıllık gölge kaybını sıfırlamaz; düşük güneşte (sabah/akşam) gölge kabul edilir.
 - Pay kare komşuluk olduğundan eğik kenarlı sınırlarda biraz daha geniş boşluk kalabilir (güvenli yan).
-- Kablo boyları güzergâh tahminidir; tava/kanal yeri, kesit, gerilim düşümü ve DC koruma 2e-7 kapsamındadır.
+- Kablo boyları güzergâh tahminidir; tava/kanal yeri, kesit, gerilim düşümü ve DC koruma `GESDC` komutundadır.
 - Tracker, çift yüzlü ve doğu-batı (sırt sırta) masa düzeni kapsam dışıdır.
 - Hiçbir üretici kütüphanesi, eğrisi ya da biçimi kullanılmaz; ürün adları komut/arayüzde geçmez.
 

@@ -2,7 +2,7 @@
 
 Blok tanımlama ve kullanma işlerinin tamamı tek bir eklentide toplanır: blok tanımlama diyaloğu, önizlemeli ekleme diyaloğu ve "Bloklar" paleti, öznitelik tanımı, öznitelik düzenleme ve yönetimi, blok düzenleyici (yerinde düzenleyip tanıma geri kaydetme), bloğu ya da seçimi yeni dosyaya yazma, kullanılmayanları önizleyerek temizleme ve çizim denetimi. Her belge değişikliği **tek geri alma adımıdır**.
 
-Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`, `tests/r6-blok.test.js`, `tests/r6-blok-dosya.test.js`, `tests/r6-blok-komut.test.js`, `tests/r6-blok-inceleme.test.js`. Yerleştirme aracı `src/block/inserttool.js`, yeniden adlandırma `src/block/rename.js`.
+Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`, `tests/r6-blok.test.js`, `tests/r6-blok-dosya.test.js`, `tests/r6-blok-komut.test.js`, `tests/r6-blok-inceleme.test.js`. <!-- geliştirici -->Yerleştirme aracı `src/block/inserttool.js`, yeniden adlandırma `src/block/rename.js`.<!-- /geliştirici -->
 
 ## Komutlar
 
@@ -66,14 +66,14 @@ Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blo
 - **Ad**: var olan bir ad yazılırsa yeniden tanımlama onayı istenir. Onaylanırsa bütün eklemeler (model ve paftalar) yeni tanımla yeniden çizilir. Ad büyük/küçük harf duyarsızdır (AutoCAD gibi): `KAPI` varken `kapi` yazmak onu yeniden tanımlar; Türkçe `ı` ayrı harftir. Görünürlük durumlu (dinamik) blok yeniden tanımlanınca durumları kalkar, onay iletisi bunu söyler. Dış başvuru bloğu yeniden tanımlanamaz. Yasak karakterler: `< > / \ " : ; ? * | = ,` ve ters tırnak. `*` ile başlayan adlar sistem bloklarına ayrılmıştır.
 - **Baz noktası**: X/Y girilir ya da ekranda seçilir. Varsayılan, seçimin sınır kutusunun sol alt köşesidir. Tanımın nesneleri baz noktası 0,0 olacak biçimde taşınır (çekirdek BLOCK aracıyla aynı kabul).
 - **Nesneler**: *Koru* (çizimde kalır), *Bloğa dönüştür* (silinir, yerine tek ekleme gelir; ATTDEF varsa ekleme varsayılan değerli özniteliklerle gelir), *Sil*. Seçimde bu bloğa (dolaylı da olsa) başvuran bir ekleme varsa tanım reddedilir, çünkü döngüsel başvuru oluşurdu.
-- **Davranış**: *Açıklayıcı* (tanım kâğıt boyutunda tutulur, ekleme ek açıklama ölçeğini izler; [annoscale](annoscale.md)), *Eşit ölçekle* (eklemede X = Y = Z), *Parçalanmaya izin ver*. Kapalıysa X / EXPLODE bu bloğun eklemelerini parçalamaz. Bunu `registerExploder('INSERT')` kancası boş liste döndürerek yapar, INSERT diyaloğundaki "Parçala" da reddedilir.
+- **Davranış**: *Açıklayıcı* (tanım kâğıt boyutunda tutulur, ekleme ek açıklama ölçeğini izler; [annoscale](annoscale.md)), *Eşit ölçekle* (eklemede X = Y = Z), *Parçalanmaya izin ver*. Kapalıysa X / EXPLODE bu bloğun eklemelerini parçalamaz. <!-- geliştirici -->Bunu `registerExploder('INSERT')` kancası boş liste döndürerek yapar, <!-- /geliştirici -->INSERT diyaloğundaki "Parçala" da reddedilir.
 - **Ayarlar**: *Blok birimi* (INSUNITS kodu; eklemede çizim birimine çevrilir) ve *Açıklama*.
 
 Tanım alanları (`doc.blocks` değerine eklenir, `.vcad`'e olduğu gibi yazılır): `description`, `units`, `explodable` (yalnız `false` yazılır), `scaleUniform`, `annotative`.
 
 ## INSERT diyaloğu (INSERTDLG) ve palet
 
-- Aramalı ve önizlemeli blok ızgarası. Önizleme `src/palettes.js blockPreviewSvg` ile çizilir; metinler kaçışlıdır.
+- Aramalı ve önizlemeli blok ızgarası. <!-- geliştirici -->Önizleme `src/palettes.js blockPreviewSvg` ile çizilir; metinler kaçışlıdır.<!-- /geliştirici -->
 - Yan bölümde büyük önizleme, nesne ve ekleme sayısı, birim, "parçalanamaz" işareti ve açıklama gösterilir.
 - **Ekleme noktası**: ekranda (canlı önizlemeli yerleştirme aracı) ya da X/Y.
 - **Ölçek ve dönme**: X/Y/Z ölçeği, *Eşit ölçek*, açı (°), *Blok birimini çizim birimine çevir* (ör. m tanımlı blok, mm çizimde ×1000). Birimlerden biri tanımsızsa (AU, ışık yılı, parsek) ölçek ×1 uygulanır ve uyarı verilir.
@@ -128,7 +128,7 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
 
 ## PURGE diyaloğu (PURGEDLG)
 
-- Kullanılmayan bloklar, katmanlar, çizgi tipleri, yazı stilleri ve ölçü stilleri ağaç olarak, kutucuklarla listelenir. Tarama `src/hygiene.js purgeScan` ile yapılır (HIJYEN ile aynı kurallar). Kullanım erişilebilirlikle bulunur: model, paftalar ve kullanılan blokların içi taranır. Bu yüzden yalnız kullanılmayan bir bloğun içinde kullanılan iç içe bloklar da ilk taramada listelenir.
+- Kullanılmayan bloklar, katmanlar, çizgi tipleri, yazı stilleri ve ölçü stilleri ağaç olarak, kutucuklarla listelenir. Tarama HIJYEN ile aynı kurallarla yapılır. Kullanım erişilebilirlikle bulunur: model, paftalar ve kullanılan blokların içi taranır. Bu yüzden yalnız kullanılmayan bir bloğun içinde kullanılan iç içe bloklar da ilk taramada listelenir.
 - *Sıfır uzunluklu geometri ve boş yazılar* seçeneği sayısıyla gösterilir.
 - *Temizlenemeyenleri göster*: bloklar için model / pafta / iç içe başvuru sayıları, katmanlar için neden (0 katmanı, DEFPOINTS, geçerli katman, dış başvuru, nesne sayısı) gösterilir.
 - Tarama hangi sekmede olursanız olun modeli ve bütün paftaları kapsar. BEDIT'te açık olan blok ve içindekiler temizlenmez.

@@ -46,7 +46,7 @@ Alt istemlerde Enter `<varsayılan>` değeri korur.
 
 **Fikir kaynakları.** Algoritmalar JavaScript'te yeniden yazıldı, kod kopyalanmadı.
 - maker.js `packages/maker.js/src/core/simplify.ts` (Microsoft, Apache-2.0): taşıyıcı doğru ya da daire üzerinde aralık birleşimi.
-- QCAD `src/core/math/RPolyline.cpp` `RPolyline::simplify` (RibbonSoft, GPL-3.0-or-later): polyline içinde sıfır boylu parçaları atma ve eş doğrultulu ya da eş daireli parçaları birleştirme.
+- <!-- geliştirici -->QCAD `src/core/math/RPolyline.cpp` `RPolyline::simplify` (RibbonSoft, GPL-3.0-or-later): polyline içinde sıfır boylu parçaları atma ve eş doğrultulu ya da eş daireli parçaları birleştirme.<!-- /geliştirici -->
 
 ### 1. Özellik anahtarı
 İki nesne yalnız karşılaştırmaya giren özellikleri aynıysa ele alınır. Bu özellikler:
@@ -111,7 +111,7 @@ TEXT, MTEXT, INSERT, HATCH, DIMENSION ve diğer türler için toleranslı derin 
 
 Önizleme, belgenin kopyala-yaz modeli üzerinde çalışır ve belge değişmez. Nesne kayıtları paylaşılır, değişen her kayıt yeni bir nesneyle değiştirilir. "Uygula" denince model belgeyle karşılaştırılır ve tek bir commit yapılır. Bu commit tablo kancalarını (katman, blok, yazı stili, çizgi tipi) da kapsar.
 
-Katman standardı düzeltmesi açıksa ayrı bir commit olarak yapılır. İki commit `undomem.js` `combineOps` ile **tek geri alma adımında** birleştirilir. Kullanıcı `UNDO BEgin` ile bir grup açmışsa adımlar o grubun içinde kalır.
+Katman standardı düzeltmesi açıksa ayrı bir commit olarak yapılır. İki commit <!-- geliştirici -->`undomem.js` `combineOps` ile <!-- /geliştirici -->**tek geri alma adımında** birleştirilir. Kullanıcı `UNDO BEgin` ile bir grup açmışsa adımlar o grubun içinde kalır.
 
 Adımlar sırayla çalışır ve her biri açılıp kapatılabilir:
 
@@ -125,7 +125,7 @@ Adımlar sırayla çalışır ve her biri açılıp kapatılabilir:
 | 6 | **Katman standardı** (isteğe bağlı) | Bağlı CAD standardının (Dalga 1, `src/standards.js`) önerisi olan katman sorunlarını düzeltir (`fixProblems`). Kullanıcının "yok say" dediği sorunlara dokunulmaz. |
 
 ### AUDIT ayrıntıları
-"Denetle → raporla → onar" kalıbı ezdxf `src/ezdxf/audit.py`'den (MIT) alındı; yalnız yaklaşım alındı, kod kopyalanmadı.
+<!-- geliştirici -->"Denetle → raporla → onar" kalıbı ezdxf `src/ezdxf/audit.py`'den (MIT) alındı; yalnız yaklaşım alındı, kod kopyalanmadı.<!-- /geliştirici -->
 
 **Silinen nesneler:**
 - NaN ya da sonsuz koordinatlı nesne
@@ -136,7 +136,7 @@ Adımlar sırayla çalışır ve her biri açılıp kapatılabilir:
 
 **XREF koruması.** AutoCAD AUDIT ve PURGE dış referans eklemelerini ve tanımlarını silmez; VoltCAD de silmez. Bir blok şu durumlarda XREF sayılır (`isXrefBlock`):
 - oturumda XATTACH ile eklenmiş (`_xref`),
-- BLOCK_RECORD bayrağı (DXF grup kodu 70) 4 (xref) ya da 8 (overlay) içerir — `parser.worker.js` bu bayrağı libredwg'den taşır,
+- BLOCK_RECORD bayrağı (DXF grup kodu 70) 4 (xref) ya da 8 (overlay) içerir<!-- geliştirici --> — `parser.worker.js` bu bayrağı libredwg'den taşır<!-- /geliştirici -->,
 - adı `|` içerir (xref'e bağımlı tanım),
 - **olası XREF:** dosyadan okunmuş (handle var), bayrağı bilinmeyen (eski sürümde açılıp kaydedilmiş `.vcad` ya da bayraksız ayrıştırıcı) ve içi boş blok. Çözümlenmemiş bir XREF tam böyle görünür; bu yüzden bu bloklar da korunur. Bedeli: bayrağı bilinmeyen gerçekten boş ve kullanılmayan bloklar PURGE ile silinmez (dosya yeniden açıldığında bayrak okunur ve sıradan boş bloklar yine temizlenir).
 
@@ -174,7 +174,7 @@ Blok tanımlarındaki nesneler de onarılır. Görünürlük durumlu bloklarda n
 **Birleştirme:**
 - Yalnız **iki ucun buluştuğu** düğümlerde birleştirme yapılır. T ya da dal bağlantısında (3 ve daha fazla uç) birleştirme yapılmaz.
 - İki parçanın özellik anahtarı, sabit genişliği ve yüksekliği aynı olmalıdır.
-- **Nesne verisi korunur:** XDATA'sı farklı olan parçalar (biri boş biri dolu dahil) birleştirilmez; ör. aynı katmanda bir noktada buluşan iki kablo hattının devre bilgisi (C1, C2) ayrı kalır. Genişletme sözlüğü ya da reaktör taşıyan parçalar hiç birleştirilmez (nesneye özgü tutamaç başvuruları). XDATA'sı birebir aynı olan parçalar birleşir; korunan (çizim sırasında ilk) polyline UID'sini ve XDATA'sını taşır, silinen parçanın UID'si sona erer (AutoCAD JOIN gibi).
+- **Nesne verisi korunur:** XDATA'sı farklı olan parçalar (biri boş biri dolu dahil) birleştirilmez; ör. aynı katmanda bir noktada buluşan iki kablo hattının devre bilgisi (C1, C2) ayrı kalır. Genişletme sözlüğü ya da reaktör taşıyan parçalar hiç birleştirilmez (nesneye özgü tanıtıcı başvuruları). XDATA'sı birebir aynı olan parçalar birleşir; korunan (çizim sırasında ilk) polyline UID'sini ve XDATA'sını taşır, silinen parçanın UID'si sona erer (AutoCAD JOIN gibi).
 - Ters yönlü parçalar bulge'ın işareti ve genişlikler ters çevrilerek eklenir. Halka oluşursa polyline kapatılır.
 - Zincirde polyline bulunmalıdır. `joinLines` açıksa LINE ve ARC da zincire katılır.
 - Birleşim noktalarında eş doğrultulu köşeler OVERKILL polyline iyileştirmesiyle sadeleşir.
@@ -226,6 +226,7 @@ Eski sürümler, döndürülmüş ya da aynalanmış tesisat sembolünün devre 
 | Standart | kapalı |
 
 ## Sınırlar
+- **-OVERKILL seçimi:** Seçim isteminde pencereyle ya da tıklayarak seçim yoktur. Nesneleri komuttan önce seçin ya da `ALL`, `P`, `L` yazın. `A` (ilişkisellik) seçeneği kabul edilir ama etkisi yoktur.
 - **Ana iş parçacığı:** OVERKILL ve hijyen ana iş parçacığında çalışır. Yüz binlerce nesnede önizleme birkaç saniye sürebilir. Büyük çizimde önce bir bölgeyi seçip çalıştırın.
 - **HIJYEN kapsamı:** HIJYEN yalnız model alanında çalışır. Pafta nesneleri PURGE taramasına girer ama temizlenmez. `OVERKILL` ise paftada da çalışır.
 - **Boşluk adımının kapsamı:** Bu adım yalnız uçları birbirine yapıştırır. Bir ucun başka nesnenin **ortasına** gelen boşluğu (T bağlantısı) kapatmaz; bunun için `EXTEND`, `TRIM` ya da HPGAPTOL'lu tarama kullanılır.

@@ -32,7 +32,7 @@ Araçlar → Sayım ve veri menüsünde iki giriş vardır: *Bloklaştır (seçi
 ## Model
 
 ### Öğeler ve şablon
-Her desteklenen nesne öğelere ayrılır (`count.js entityFeatures` + yazı açısı): doğru parçası `{a, b}`, daire `{c, r}`, yay `{c, r, p, q}` (uçlar sırasız), yazı `{p, str, rot}`. Desteklenen türler ve eşleştirme sınıfları: LINE (L), LWPOLYLINE/POLYLINE2D (P; yaylı kenarlar dahil), CIRCLE (C), ARC (A), SOLID/TRACE (S; kenarlar), TEXT (T), MTEXT (M). Örnekteki diğer türler (tarama, iç blok…) şablona katılmaz ve uyarılır. Kütüphanede yalnız tümü desteklenen türlerden oluşan, anonim/dış referans/dinamik olmayan bloklar kullanılır.
+Her desteklenen nesne öğelere ayrılır <!-- geliştirici -->(`count.js entityFeatures` + yazı açısı)<!-- /geliştirici -->: doğru parçası `{a, b}`, daire `{c, r}`, yay `{c, r, p, q}` (uçlar sırasız), yazı `{p, str, rot}`. Desteklenen türler ve eşleştirme sınıfları: LINE (L), LWPOLYLINE/POLYLINE2D (P; yaylı kenarlar dahil), CIRCLE (C), ARC (A), SOLID/TRACE (S; kenarlar), TEXT (T), MTEXT (M). Örnekteki diğer türler (tarama, iç blok…) şablona katılmaz ve uyarılır. Kütüphanede yalnız tümü desteklenen türlerden oluşan, anonim/dış referans/dinamik olmayan bloklar kullanılır.
 
 Şablon çerçevesi blok koordinatıdır: yeni blokta `örnek − baz noktası`, kütüphane bloğunda `blok nesneleri − basePoint`. Eşleşme dönüşümü `H: şablon → çizim` olduğundan ekleme noktası `H(0,0)`, açı `atan2(H₁, H₀)`, ölçek `s = √|det H|`, ayna `det H < 0` ⇒ `yScale = −s` (INSERT matrisi `T(ip)·R(θ)·diag(s, ±s)·T(−bp)` ile birebir).
 
@@ -87,7 +87,7 @@ Dönüştürülecek eşleşmelerin dışında kalan her TEXT, sınır yarıçap�
 INSERT değerleri 12 anlamlı basamağa yuvarlanır; koordinat büyüklüğünün / sembol boyunun 1e-12'si altındaki yuvarlama gürültüsü (ör. −2,2e-17) 0 yazılır, 2π'ye çok yakın açı 0 olur.
 
 ### Kalıcılık
-Sonuç sıradan blok tanımları ve INSERT'lerdir: `.vcad` ve DXF 2004 yazıcıları (BLOCK/ATTDEF/INSERT/ATTRIB) değişmeden kullanılır. Ayarlar `registerNativeHook('blockify')` ile `.vcad` belge verisinde saklanır.
+Sonuç sıradan blok tanımları ve INSERT'lerdir: `.vcad` ve DXF 2004 yazıcıları (BLOCK/ATTDEF/INSERT/ATTRIB) değişmeden kullanılır. <!-- geliştirici -->Ayarlar `registerNativeHook('blockify')` ile `.vcad` belge verisinde saklanır.<!-- /geliştirici -->
 
 ## Doğrulama (testler)
 - 36 yerleşik sembolün rastgele döndürülmüş, 40–600 ölçekli, %50 aynalanmış 200 patlatılmış kopyası (sentetik fikstür, sabit tohumlu): kütüphane kipinde **%100 bulunur (tek nesneli "Buat" kopyaları onaylanabilir *tek* şüphelisi olarak), 0 yanlış eşleşme, başka şüpheli yok**; her eşleşmenin INSERT'i patlatılınca özgün öğeler (yazı açıları dahil) 1e-6 göreli toleransla geri gelir.

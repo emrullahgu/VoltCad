@@ -1,5 +1,7 @@
 # Canlı metraj + maliyet — inceleme düzeltmeleri
 
+<!-- geliştirici -->
+
 Ana belge: [boqcost.md](boqcost.md). Komutlar ve seçenekler değişmedi (MALIYET / MALIYETESLE…); aşağıdaki üç davranış düzeltildi.
 
 ## 1. Binlik noktalı Türkçe fiyatlar (src/prices.js)

@@ -100,7 +100,7 @@ girilmemişse RT = 0, Pk tutarsızsa (RT > ZT) RT = ZT alınır ve bilgi bulgusu
 
 ### Eşzamanlılık (ks)
 
-panel.js ile aynı tasarım kabulü: devreler tam yükte hesaplanır; pano eşzamanlılık katsayısı ks o panonun **giriş dalı**
+PANO ile aynı tasarım kabulü: devreler tam yükte hesaplanır; pano eşzamanlılık katsayısı ks o panonun **giriş dalı**
 akımına (yük kaynaklı kısmına) uygulanır ve iç içe panolarda çarpılarak yukarı taşınır. Bu kabul Kirchhoff akım yasasını
 bilinçli olarak bozar (giriş akımı devre akımlarının toplamından küçüktür); sonuç her elemanın tasarım tepe akımıdır.
 Kapalı kuplajdan karşı baraya geçen akım, besleyen panonun devresi sayılmaz: karşı panonun kendi ks'si uygulanmıştır,
@@ -126,11 +126,13 @@ toplamdır (KCL tam).
 
 ### Gerilim düşümü
 
+Her devre ucundaki gerilim düşümü (ΔU, %) üç yolla yan yana gösterilir: fazörsel hesap, yaklaşık bağıntı ve pano cetvelindeki gerilim düşümü.
+
 - **Fazörsel**: ΔU% = 100·(|U_ref| − |U|)/U0, her faz ayrı (U0: anma faz-nötr gerilimi; 3F yükte faz-faz gerilimleri ve
   √3·U0 kullanılır, en büyük değer gösterilir). Nötr kayması nedeniyle yüksüz fazda ΔU negatif olabilir (gerilim yükselir).
-- **Referans**: `lv` kaynak AG uçları (varsayılan; panel.js "kaynaktan Σ%e" ile aynı başlangıç), `mv` kaynak boşta EMK'sı
+- **Referans**: `lv` kaynak AG uçları (varsayılan; PANO cetvelindeki "kaynaktan Σ%e" ile aynı başlangıç), `mv` kaynak boşta EMK'sı
   (trafo iç düşümü dahil), `nominal` anma gerilimi.
-- **Yaklaşık (aynı akımla)**: her dalda calc.js biçimi 3F √3·I·(R cos φ + X sin φ)/U, 1F 2·I·(R cos φ + X sin φ)/U0;
+- **Yaklaşık (aynı akımla)**: her dalda <!-- geliştirici -->calc.js biçimi <!-- /geliştirici -->3F √3·I·(R cos φ + X sin φ)/U, 1F 2·I·(R cos φ + X sin φ)/U0;
   aynı R(θ), X ve yük akışı akımıyla. Yüke kadar dallar boyunca toplanır. Fark doğrusallaştırma ve dengesizlikten gelir.
 - **Σ%e PANO**: pano cetvelindeki değer (k = 56 m/(Ω·mm²), ks dahil, x′ pano alanı). Fark ayrıca iletken sıcaklığı ve
   modelden gelir.
@@ -160,7 +162,7 @@ Aynı kural kısa devrede (`cableMissing`, `circuitCableMissing`), BOYUTLANDIR �
 
 ## KAYIPRAPOR bağlantısı
 
-`registerLossLoadSource` ile kayıtlıdır ("KAYIPRAPOR akımlarını yük akışından al" açıkken ve yük akışı yakınsadığında):
+<!-- geliştirici -->`registerLossLoadSource` ile kayıtlıdır <!-- /geliştirici -->("KAYIPRAPOR akımlarını yük akışından al" açıkken ve yük akışı yakınsadığında):
 
 - devre: 3F → [I1, I2, I3] (nötr akımı varsa 4. öğe), 1F → [Ifaz, In],
 - tali pano besleme satırı ve pano girişi → [I1, I2, I3, In] (4 iletken kaybı),
@@ -187,12 +189,12 @@ bir sağlayıcı kaydeder; boyutlandırma (2c-8) ve ağ şeması etiketleri sonu
 
 ## Doğrulama
 
-`tests/loadflow.test.js`:
+<!-- geliştirici -->`tests/loadflow.test.js`:<!-- /geliştirici -->
 
 1. **Dengeli 3F sabit empedans yük**: V = E·ZY/(ZY + Zk) kapalı biçimiyle 1e-6 göreli uyum; nötr akımı 0; kayıp 3·|I|²·R.
 2. **1F sabit güç yük**: E − (Zf + Zn)·conj(S/U) − U kalıntısı < 1e-5 V; tüketilen P, Q = anma; nötr akımı = faz akımı;
    güç dengesi Pkaynak = Pyük + Pkayıp.
-3. **Nötr akımı**: üç faza 4 / 2 / 1 kW (eşit cos φ) → In = |Ia + Ib + Ic| = `losses.js neutralCurrent`.
+3. <!-- geliştirici -->**Nötr akımı**: üç faza 4 / 2 / 1 kW (eşit cos φ) → In = |Ia + Ib + Ic| = `losses.js neutralCurrent`.<!-- /geliştirici -->
 4. **Zayıf gözlü ağ** (S–A–B halkası, B'de yük): bağımsız düğüm (nodal) Y matrisi çözümüyle 1e-7 göreli uyum; göz dalı
    akımı (VA − VB)/Z3.
 5. **Paralel kaynak dolaşımı**: farklı EMK'lı iki kaynak, yüksüz → I = (E1 − E2)/(Z1 + Z2).
@@ -201,7 +203,7 @@ bir sağlayıcı kaydeder; boyutlandırma (2c-8) ve ağ şeması etiketleri sonu
    IEEE PES test fiderlerinin (ör. 4 düğümlü) kendisi, Carson matrisi ve OG trafo verisi gerektirdiği için kopyalanmadı;
    ileride pandapower / OpenDSS ile çapraz test (tools/validate) önerilir.
 7. Sabit güç / akım / empedans modellerinin gerilim düşükken sıralaması (Pz < Pi < Pp), sabit akımda açı.
-8. ks'nin bara girişine uygulanması (panel.js ile aynı), kapatıldığında KCL.
+8. <!-- geliştirici -->ks'nin bara girişine uygulanması (panel.js ile aynı), kapatıldığında KCL.<!-- /geliştirici -->
 9. Yakınsamama bulgusu (güç aktarım sınırının üstünde yük).
 10. Kurgusal bina (tests/netmodel-fixtures.js): normal mod, kuplaj modu (TR2 devre dışı), paralel trafolar (göz),
     kademe / Uop / θ etkisi, kompanzasyon (cos φ yükselir, akım ve kayıp azalır, Q ∝ U²), ΔU sınırı ve kaynak aşırı yükü
@@ -209,7 +211,7 @@ bir sağlayıcı kaydeder; boyutlandırma (2c-8) ve ağ şeması etiketleri sonu
 
 ## Varsayımlar ve sınırlar
 
-- Kararlı hal, temel frekans (50 Hz); harmonikler ve motor kalkışı hesaba katılmaz (harmonik: HARMONIK, kalkış: panel.js).
+- Kararlı hal, temel frekans (50 Hz); harmonikler ve motor kalkışı hesaba katılmaz (harmonik: HARMONIK, kalkış: MOTORKALKIS).
 - Kaynak EMK'ları aynı fazda (senkron) kabul edilir; paralel trafolarda farklı kademe dolaşım akımı üretir.
 - Jeneratör / evirici gerilim ayarlı ideal kaynaktır; reaktif güç sınırı ve PV-bara davranışı modellenmez.
 - Faz iletkenleri arası karşılıklı empedans, PE / toprak dönüş yolu, CEP dışındaki nötr-PE bağlantıları ve kablo kapasitansı
@@ -220,4 +222,4 @@ bir sağlayıcı kaydeder; boyutlandırma (2c-8) ve ağ şeması etiketleri sonu
 - Kompanzasyon kademe seçimi Qgerek'i aşmayan en büyük birim kattır; gerçek reaktif güç rölesi davranışı (gecikme, histerezis,
   C/k ayarı) modellenmez. Rezonans uyarısı yaklaşık bağıntıdır; filtre seçimi ölçüme dayanmalıdır.
 - Varsayılan değerler (θ = 55 °C, x′ = 0,08 Ω/km, gerilim bandı %90…%110, yuvarlama 2,5 kVAr) değiştirilebilir proje
-  kabulleridir, standart hükmü değildir. Yönetmelik ΔU sınırları panel.js'teki pano alanlarından okunur.
+  kabulleridir, standart hükmü değildir. Yönetmelik ΔU sınırları <!-- geliştirici -->panel.js'teki <!-- /geliştirici -->pano alanlarından okunur.

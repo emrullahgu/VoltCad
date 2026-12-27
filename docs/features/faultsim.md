@@ -1,7 +1,7 @@
 # Arıza simülasyonu ve seçicilik canlandırması (S10)
 
-Dalga 3C birimi **faultsim**. Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.2 "faultsim"; SIMARIS/EPLAN araştırması
-§5.3 S10 (ağ çapında seçicilik ve arıza simülasyonu: "kim önce açar").
+Dalga 3C birimi **faultsim**. <!-- geliştirici -->Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.2 "faultsim"; SIMARIS/EPLAN araştırması
+§5.3 S10 (ağ çapında seçicilik ve arıza simülasyonu: "kim önce açar").<!-- /geliştirici -->
 
 | Dosya | İçerik |
 |---|---|
@@ -10,10 +10,10 @@ Dalga 3C birimi **faultsim**. Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.m
 | `src/ext/faultsim.js` | Arayüz: ARIZASIM, ARIZATARA, ARIZAKAPAT; ETKI kaplamasının yeniden kullanımı; canlandırma |
 | `tests/faultsim.test.js`, `tests/faultsim-ext.test.js` | Testler (3 kademeli KURGUSAL örnek ağ; sahte ana makineyle arayüz akışı) |
 
-Salt okunan mevcut modüller: `src/net/opmodes.js` (`topology`, `feedPath` — enerjilendirme), `src/netgraph.js` (`simulateOpen`,
+<!-- geliştirici -->Salt okunan mevcut modüller: `src/net/opmodes.js` (`topology`, `feedPath` — enerjilendirme), `src/netgraph.js` (`simulateOpen`,
 `impact` — ETKI), `src/net/shortcircuit.js` (`solveMode`), `src/tcc/devices.js` (`tripModel`), `src/tcc/coord.js` (`evaluatePair`),
 `src/net/dimension.js` (`deviceOf`), `src/panel.js` (`computeProject`, `mainDevice`). Paylaşılan sıcak dosyalara dokunulmadı;
-`src/ext-api.js`'e yeni kanca eklenmedi (mevcut `extData`, `registerExportItem`, `registerInit` kullanılır).
+`src/ext-api.js`'e yeni kanca eklenmedi (mevcut `extData`, `registerExportItem`, `registerInit` kullanılır).<!-- /geliştirici -->
 
 ## Komutlar
 
@@ -65,7 +65,7 @@ Bir düğümde (bara ya da devre ucu) ve bir arıza durumunda:
    döngü ile girilen Ze'nin büyüğü kullanılır, belirgin fark (%5) not edilir. Öbür arıza durumları Ze'yi kullanmaz. IT sistemde Ze ikinci arıza
    döngüsüdür; ilk arızanın akımı ondan bulunmaz.
 5. **İlk açan** — tmax(I) en küçük cihaz (eşitlikte arızaya en yakın). Arıza en geç `tc = tmax(ilk açan)` anında temizlenir.
-6. **Seçicilik** — başka bir cihaz için `tmin(I) < tc + Δt` ise bantlar örtüşür ve o cihaz da açabilir. Ölçüt `src/tcc/coord.js` ile
+6. **Seçicilik** — başka bir cihaz için `tmin(I) < tc + Δt` ise bantlar örtüşür ve o cihaz da açabilir. Ölçüt TCC seçicilik ölçütüyle
    aynıdır ("alt cihazın en geç açma süresi + Δt < üst cihazın en erken açma süresi"), burada tek bir akımda uygulanır.
    Çift için `evaluatePair(üst, alt, {Ikmax: I, Δt, tablo})` ayrıca değerlendirilir: üretici seçicilik tablosunda (TCC çalışması
    `ext.tcc.table`) çift tam seçiciyse ya da Is ≥ I ise tablo esas alınır ve cihaz açmaz sayılır; çakışma 80 ms altındaysa eğri

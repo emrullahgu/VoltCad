@@ -20,7 +20,7 @@
 ### MF = LLMF · LSF · LMF · RSMF
 CIE 97:2005 (2. baskı) yöntemi kullanılır. Bileşen tanımları aşağıdadır. Yayının madde ve tablo numaraları burada **verilmemiştir**; kullanıcı bunları yürürlükteki metinden doğrulamalıdır. TS EN 12464-1, tasarımda kullanılan MF'nin ve bakım planının belgelenmesini ister; ilgili madde numarası standardın baskısına göre değişir.
 
-**Kaynaklar ve madde durumu.** Standart metinleri telifli olduğundan kopyalanmamıştır. Araştırma belgesi (`docs/arastirma/2026-11-30-dialux-relux-entegrasyonu.md`, §2 ve §7) bu madde numaralarını **doğrulanmamış** olarak işaretler. Bu yüzden aşağıdaki tabloda yalnız doğrulama durumu bilinen atıflar verilir. Tahmini madde ya da tablo numarası yazılmamıştır.
+**Kaynaklar ve madde durumu.** Standart metinleri telifli olduğundan kopyalanmamıştır. Bu madde numaraları **doğrulanmamıştır**. Bu yüzden aşağıdaki tabloda yalnız doğrulama durumu bilinen atıflar verilir. Tahmini madde ya da tablo numarası yazılmamıştır.
 
 | Kaynak | Bu modülde kullanılan içerik | Madde / tablo | Durum |
 |---|---|---|---|
@@ -36,7 +36,7 @@ CIE 97:2005 (2. baskı) yöntemi kullanılır. Bileşen tanımları aşağıdad�
 | LMF | Armatür optiğinin kirlenmesiyle kalan oran | Kategori × ortam × temizlik aralığı tablosundan, (0 yıl; 1) başlangıçlı doğrusal ara değer. Temizlikte **tam geri kazanım** kabul edilir. |
 | RSMF | Oda yüzeylerinin kirlenmesiyle iç yansımadan gelen bileşenin kaybı | Dağılım × ortam × temizlik aralığı × oda indeksi tablosundan çift doğrusal ara değer. k tablo aralığı dışındaysa uç değere kenetlenir ve uyarı verilir. k bilinmiyorsa tablonun orta k değeri kullanılır ve uyarı verilir. |
 
-- Oda indeksi: **k = L·W / (hm·(L + W))**. hm, armatür ile çalışma düzlemi arasındaki yüksekliktir (`src/lighting.js` ile aynı tanım).
+- Oda indeksi: **k = L·W / (hm·(L + W))**. hm, armatür ile çalışma düzlemi arasındaki yüksekliktir<!-- geliştirici --> (`src/lighting.js` ile aynı tanım)<!-- /geliştirici -->.
 - **Değerlendirme anı:** LLMF ve LSF, t = yıllık çalışma × bakım çevrimi anında alınır. LMF ve RSMF kendi **tam** temizlik aralıklarının sonundaki değerle alınır.
   - Temizlik aralıkları çevrimi tam bölüyorsa bu birleşim çevrim sonunda gerçekten oluşur.
   - Tam bölmüyorsa (ör. çevrim 10 yıl, temizlik 3 yıl) birleşim zamanda hiç oluşmaz. Çevrim sonunda armatür 1 yıl önce temizlenmiştir. Değer yine de **muhafazakârdır** ve tasarım MF'si olarak kalır. Program ayrıca kritik anları tarar (her temizlikten hemen önce ve çevrim sonu) ve zamana bağlı gerçek en düşük MF'yi (MFmin, τ) uyarıda ve açıklama satırlarında “Not:” olarak verir. Örnek tabloyla 10/3/3 yıl: formül MF = 0,582, zamana bağlı en düşük MF = 0,594 (τ = 9 yıl).
@@ -51,7 +51,7 @@ Yeni ya da temizlenmiş tesisat bakım edilmiş değerden fazla ışık verir. C
 - Bağıl güç: p(τ) = p0 + (1 − p0)·r(τ). p0, sürücünün akıdan bağımsız güç payıdır. 0 değeri, gücün akıyla orantılı olduğunu kabul eder.
 - **FC = (1/T)·∫₀ᵀ p(τ) dτ.** Temizlik süreksizlikleri arasında parça parça Simpson integraliyle hesaplanır. CIC yoksa FC = 1.
 - **Kapalı biçim (denetim):** MF(τ) çevrim boyunca 1'den MF'ye doğrusal düşerse ve p0 = 0 ise ∫₀¹ MF/(1 − (1 − MF)s) ds = **MF·ln(1/MF)/(1 − MF)**. Örnek: MF = 0,80 için FC = 0,893.
-- Karşılaştırma için kaba **(1 + MF)/2** yaklaşımı da gösterilir. Araştırma belgesine göre bu yaklaşımın standart kaynağı doğrulanmamıştır.
+- Karşılaştırma için kaba **(1 + MF)/2** yaklaşımı da gösterilir. Bu yaklaşımın standart kaynağı doğrulanmamıştır.
 - FC, EN 15193-1:2017 enerji bağıntısında W_L = Σ{Pn·FC·FO·[(tD·FD) + tN]}/1000 terimindeki F_C'dir. Madde numarası standardın kendisinden doğrulanmalıdır. LENI hesabı ayrı birimdedir (L11).
 
 ## Tablo biçimi (`voltcad.bakim/1`)

@@ -2,7 +2,7 @@
 
 **Ne yapar:**
 
-- **EXBOLGE** — salım kaynaklarını (nokta, çizgi, alan) ve her kaynağın bölgelerini (gaz: 0/1/2, toz: 20/21/22) **proje girdisi** olarak tutar; yayılım mesafesini (m) kullanıcı girer. Bölge çokgenleri nokta için daire, çizgi için parça kapsüllerinin birleşimi (`src/region.js`), alan için `src/offset2d.js` dışa ötelemesiyle kurulur; "iç noktadan alan" seçeneği BOUNDARY ile kapalı bir alanı doğrudan bölge yapar. Bölgeler **EX-BOLGE-n** katmanlarına kapalı sınır + **kendi tarama desenlerimizle** (`data/atex/patterns.json`) çizilir.
+- **EXBOLGE** — salım kaynaklarını (nokta, çizgi, alan) ve her kaynağın bölgelerini (gaz: 0/1/2, toz: 20/21/22) **proje girdisi** olarak tutar; yayılım mesafesini (m) kullanıcı girer. Bölge çokgenleri nokta için daire, çizgi için parça kapsüllerinin birleşimi (`src/region.js`), alan için <!-- geliştirici -->`src/offset2d.js` <!-- /geliştirici -->dışa ötelemesiyle kurulur; "iç noktadan alan" seçeneği BOUNDARY ile kapalı bir alanı doğrudan bölge yapar. Bölgeler **EX-BOLGE-n** katmanlarına kapalı sınır + **kendi tarama desenlerimizle** (`data/atex/patterns.json`) çizilir.
 - **İsteğe bağlı tahmin** — basitleştirilmiş serbest jet seyrelme tahmini; sonuç her zaman **"doğrulanmalı"** etiketlidir ve doğrulanana kadar `EX.TAHMIN` uyarısı üretir.
 - **EXLISTE** — bölge içindeki ekipmanın Ex listesi: gerekli EPL / grup / sıcaklık, ekipmanın Ex işareti, sertifika, Ex verisinin kaynağı (nesne / öznitelik / katalog), sonuç ve bulgu kodları; CSV ve rapor kaynağı (`exliste`).
   Satır durumu (`status`): `ok` (tam denetlendi, uygun), `partial` (bölgenin madde verisi eksik — `EX.MADDE`, sonuç "Kısmen denetlendi"), `fail` (uygun değil ya da Ex verisi yok). Pencere başlığındaki "uygun değil / denetlenemedi" toplamı `ok` dışındaki satırları sayar.
@@ -10,7 +10,7 @@
 - **Katalog** — kayıtlara `ex` alanı (EPL, grup, sıcaklık sınıfı / Tmax, Ta, sertifika); Ex işareti dizgisi verilirse otomatik ayrıştırılır.
 - **Kural paketi "atex"** — MESAJLAR / KURALDENETIM'de `EX.EPL`, `EX.GRUP`, `EX.TSINIF`, `EX.VERI`, `EX.TA`, `EX.MADDE`, `EX.TAHMIN`, `EX.KAYNAK`.
 
-> **Can güvenliği konusudur; VoltCAD bölge boyutlarını belirlemez.** Bölge türü ve yayılım mesafesi IEC 60079-10-1 (gaz) / IEC 60079-10-2 (toz) değerlendirmesiyle **proje mühendisi** tarafından belirlenir; VoltCAD yalnız bölge içindeki ekipmanın **uygunluğunu** denetler (Dalga 3 planı §4-4). IEC 60079 serisi ücretli standarttır: kurallar yeniden türetilmiş, standart metni ve tabloları kopyalanmamıştır; madde numaraları IEC 60079-14:2013 baskısına göredir ve lisanslı metinden doğrulanmalıdır. Örnek maddeler ve örnek Ex ekipman kayıtları **kurgusaldır**. Ürün / yazılım markaları komut ya da arayüz adı olarak kullanılmaz.
+> **Can güvenliği konusudur; VoltCAD bölge boyutlarını belirlemez.** Bölge türü ve yayılım mesafesi IEC 60079-10-1 (gaz) / IEC 60079-10-2 (toz) değerlendirmesiyle **proje mühendisi** tarafından belirlenir; VoltCAD yalnız bölge içindeki ekipmanın **uygunluğunu** denetler<!-- geliştirici --> (Dalga 3 planı §4-4)<!-- /geliştirici -->. IEC 60079 serisi ücretli standarttır: kurallar yeniden türetilmiş, standart metni ve tabloları kopyalanmamıştır; madde numaraları IEC 60079-14:2013 baskısına göredir ve lisanslı metinden doğrulanmalıdır. Örnek maddeler ve örnek Ex ekipman kayıtları **kurgusaldır**. Ürün / yazılım markaları komut ya da arayüz adı olarak kullanılmaz.
 
 ## Komutlar
 
@@ -23,7 +23,7 @@
 
 Menüde Elektrik → Tehlikeli bölgeler (ATEX), şeritte Hesap → ATEX: "Tehlikeli bölgeler (ATEX) — salım kaynakları ve bölge çizimi…", "Ex ekipman listesi ve uygunluk denetimi…", "Seçili bloklara Ex işareti ata…".
 
-EXBOLGE'de kaynak ekleme yolları: **+ Nokta kaynak** (nokta seç), **+ Seçili nesnelerden** (daire → nokta, açık polyline / çizgi → çizgi, kapalı polyline → alan), **+ İç noktadan alan** (HPGAPTOL'lu halka bulucu ya da `boundary.js`; yayılım 0 → bölge sınırın kendisi).
+EXBOLGE'de kaynak ekleme yolları: **+ Nokta kaynak** (nokta seç), **+ Seçili nesnelerden** (daire → nokta, açık polyline / çizgi → çizgi, kapalı polyline → alan), **+ İç noktadan alan** (HPGAPTOL'lu halka bulucu<!-- geliştirici --> ya da `boundary.js`<!-- /geliştirici -->; yayılım 0 → bölge sınırın kendisi).
 
 ## Model ve kalıcılık
 
@@ -36,13 +36,13 @@ EXBOLGE'de kaynak ekleme yolları: **+ Nokta kaynak** (nokta seç), **+ Seçili 
   - `EX-KAYNAK` katmanında kaynak işareti (nokta: küçük daire; çizgi / alan: kaynak çizgisi) ve MTEXT etiketi (kaynak, bölgeler, yayılımlar, madde; tahminler "doğrulanmalı" yazılır).
   - Her nesnede `e._exz = {s: kaynak, z: bölge, role: 'b'|'h'|'m'|'t', g, a, tc, c, t5, l, h2, hole}` — madde verisinin anlık kopyası. DXF'te VOLTCAD XDATA **`exzone`** (JSON, ≤ 255 bayt) olarak yazılır ve geri okunur.
 - **Ekipman Ex verisi** önceliği: `e.exMark` (EXISARET; DXF XDATA **`exmark`**) > blok özniteliği (`EX`, `EX_ISARET`, `EXISARET`, `EX-ISARET`, `EXMARK`, `ATEX`) > katalog kaydı (`e.catalogId` → `rec.ex`).
-- **Katalog** `rec.ex` (`src/catalog.js` RECORD_SCHEMA `ex: object|null`, ayrıntılı şema `src/atex.js EX_SCHEMA`):
-  `{marking, cert, gas: {epl, group, tclass, tmax_C, protection: [], eplFrom}, dust: {…}, ta: [min, max], Pmax_W, note}`. `ex` dizgi ya da yalnız `marking` verilirse işaret ayrıştırılır. Doğrulama: EPL harfi bölümle uyumlu (gaz G, toz D), grup bölümle uyumlu (II*/III*), toz bölümünde Tmax zorunlu, gazda T sınıfı yoksa uyarı, sertifika yoksa uyarı, EPL kategori / koruma tipinden çıkarıldıysa uyarı. Kurgusal örnekler: `data/catalog/generic/ex-ornek.json`.
+- <!-- geliştirici -->**Katalog** `rec.ex` (`src/catalog.js` RECORD_SCHEMA `ex: object|null`, ayrıntılı şema `src/atex.js EX_SCHEMA`):
+  `{marking, cert, gas: {epl, group, tclass, tmax_C, protection: [], eplFrom}, dust: {…}, ta: [min, max], Pmax_W, note}`.<!-- /geliştirici --> `ex` dizgi ya da yalnız `marking` verilirse işaret ayrıştırılır. Doğrulama: EPL harfi bölümle uyumlu (gaz G, toz D), grup bölümle uyumlu (II*/III*), toz bölümünde Tmax zorunlu, gazda T sınıfı yoksa uyarı, sertifika yoksa uyarı, EPL kategori / koruma tipinden çıkarıldıysa uyarı. Kurgusal örnekler: `data/catalog/generic/ex-ornek.json`.
 - **Saf modüller:** `src/atex.js` (işaret ayrıştırma, katalog alanı, bölge gereksinimi, ekipman denetimi, tahmin, durum), `src/atex-zones.js` (bölge geometrisi, çizim nesneleri, çizimden bölgeler, çizim denetimi), `src/rules/atex.js` (kural paketi). Arayüz: `src/ext/atex.js`. Veri: `data/atex/patterns.json` (özgün desenler, katman renkleri), `data/atex/ornek-maddeler.json` (kurgusal maddeler).
 
 ## Bölgeden gereksinim
 
-Ekipmanın **ekleme noktası** bir bölge sınırının içindeyse (yaylı halka sarım sayısı ≠ 0, `region.js regionWinding`; aynı pafta) o bölge uygulanır. Birden çok bölge örtüşürse (aynı atmosfer türünde):
+Ekipmanın **ekleme noktası** bir bölge sınırının içindeyse (yaylı halka sarım sayısı ≠ 0<!-- geliştirici -->, `region.js regionWinding`<!-- /geliştirici -->; aynı pafta) o bölge uygulanır. Birden çok bölge örtüşürse (aynı atmosfer türünde):
 
 - **bölge** = en ağır (0 > 1 > 2; 20 > 21 > 22) → gerekli EPL,
 - **grup** = en zorlu (IIC > IIB > IIA; IIIC > IIIB > IIIA); hidrojen işaretli madde `h2`,
@@ -82,8 +82,8 @@ Bu bir **IEC 60079-10-1 hesap yöntemi değildir**: havalandırma derecesi ve ku
 ## Bölge geometrisi
 
 - **Nokta:** r yarıçaplı daire (iki yarım daire, bulge = 1).
-- **Çizgi:** her parçanın r yarıçaplı kapsülü (iki yarım daire uç) → `region.js unionAll` birleşimi (yaylar korunur). Bulge'lı kaynak çizgisi önce çokgenleştirilir.
-- **Alan:** kapalı polyline CCW'ye çevrilir, `offset2d.js offsetPline(…, −r, {gapType: 1})` ile **yay köşeli** dışa öteleme (gerçek uzaklık bölgesi; alan = A + çevre·r + πr² dikdörtgende). Öteleme başarısız olursa yedek: alan ∪ kenar kapsülleri (aynı Minkowski bölgesi). r = 0 → alanın kendisi.
+- **Çizgi:** her parçanın r yarıçaplı kapsülü (iki yarım daire uç) → <!-- geliştirici -->`region.js unionAll` <!-- /geliştirici -->birleşimi (yaylar korunur). Bulge'lı kaynak çizgisi önce çokgenleştirilir.
+- **Alan:** kapalı polyline CCW'ye çevrilir, <!-- geliştirici -->`offset2d.js offsetPline(…, −r, {gapType: 1})` ile <!-- /geliştirici -->**yay köşeli** dışa öteleme (gerçek uzaklık bölgesi; alan = A + çevre·r + πr² dikdörtgende). Öteleme başarısız olursa yedek: alan ∪ kenar kapsülleri (aynı Minkowski bölgesi). r = 0 → alanın kendisi.
 - Tarama aralığı varsayılan 0,25 m (EXBOLGE'de değiştirilebilir); desen taban aralığı 6 desen birimi.
 
 ## Tarama desenleri ve katmanlar (özgün)

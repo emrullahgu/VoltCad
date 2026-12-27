@@ -19,7 +19,7 @@ Armatür tipleri FOTOMETRİ kitaplığından (`extData('photometry')`, bkz. `ill
 - `UGRNOKTA` / `UGRPOINT` / `UGRN` (**Elektrik → Aydınlatma** menüsünde "UGR noktası"): armatürleri seçin. İsterseniz odayı veren kapalı polyline'ı da seçime ekleyin. Komut çalışınca gözlemci noktalarını tıklayın; Enter ile diyalog açılır. Diyalogda şunlar girilir:
   - Göz yüksekliği [m]: oturan gözlemci için 1,2, ayakta duran için 1,7 yaygın kabuldür (proje kabulü).
   - Bakış açısı başlangıç / bitiş / adım [°]. Varsayılan 0–360° / 15°, yani 24 yön. Açı dünya +X ekseninden saat yönünün tersine ölçülür. 360°'lik tam turda bitiş değeri tekrar hesaplanmaz. Bitiş başlangıçtan küçük ya da eşitse aralık 0° üzerinden sarılır (örn. 270 → 90, kuzey üzerinden 270°…450° olarak taranır). Tarama en çok 720 yöndür; daha fazlası gerekiyorsa (örn. 0,1° adım) hesap yapılmaz, hata verilir — kısmi tarama en büyük değeri kaçırabileceğinden kesilmiş sonuç döndürülmez.
-  - Lb kaynağı: "Otomatik" (önce `registerUgrBackground` kaynakları, yoksa kutu oda yaklaşımı), "E_ind [lx]" ya da "Lb [cd/m²]" (kullanıcı değeri).
+  - Lb kaynağı: "Otomatik" (önce RADYOZITE sonucu, yoksa kutu oda yaklaşımı), "E_ind [lx]" ya da "Lb [cd/m²]" (kullanıcı değeri).
   - Yansıtma ρ tavan / duvar / zemin, tavan yüksekliği (boş bırakılırsa en yüksek armatür), görüş alanı sınırı ve "FOTOMETRİ bakım faktörünü uygula" (varsayılan kapalı: UGR yeni durum değeriyle verilir).
   - Armatür tipi, montaj yüksekliği, eğim ve dönüş FOTOMETRİ ile aynı kuralla çözülür: ARMATURTIPI → öznitelik → blok eşlemesi → yükselti → tip → genel.
   - Sonuç tablosunda her nokta için en büyük UGR, bu değerin yönü, Lb, Lb kaynağı ve tüm yönlerdeki değerler gösterilir.
@@ -83,7 +83,7 @@ Lb = E_ind / π. E_ind gözdeki dolaylı aydınlık düzeyidir. Radyozite çöz�
    - 3 × 3 sistem doğrudan çözülür.
 4. **Lb = E_ind,duvar / π**, yani duvarlara gelen ortalama dolaylı aydınlık düzeyi. Bu, CIE 117 / CIE 190 tablo yönteminin duvar dolaylı aydınlık düzeyi kabulüdür. Nokta yönteminde de, tabloyla tutarlı olsun diye aynı kabul kullanılır.
 
-`registerUgrBackground` ile kayıtlı bir kaynak (ör. radyozite final gather) dolu yanıt verirse onun E_ind değeri kullanılır.
+RADYOZITE sonucu varsa onun E_ind değeri kullanılır.
 
 ### Tablo yöntemi (CIE 117 §4, CIE 190:2010)
 

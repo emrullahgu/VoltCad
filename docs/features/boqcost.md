@@ -79,7 +79,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
 - **Eksik ya da eski veri**: boyu girilmemiş devre ve beslemeler, kablo adı kesitiyle uyuşmayan hatlar ve çizimden aktarılmamış değişiklikler METRAJ ile maliyet çıktılarının notunda "DİKKAT" ile listelenir.
 - **Kaynak cihazları**: trafo, jeneratör, KGK ve OG donanımı cetvelden sayılmaz; tanımlı olanlar adı ve gücüyle notta yazılır, listeye elle eklenir.
 - **Semboller / bloklar**:
-  - Sayım `src/count.js` `collectInstances` ile yapılır (Dalga 1 COUNT modeli).
+  - <!-- geliştirici -->Sayım `src/count.js` `collectInstances` ile yapılır (Dalga 1 COUNT modeli).<!-- /geliştirici -->
   - MINSERT `sütun × satır` sayılır.
   - Anonim bloklar ve sayım tabloları sayılmaz.
   - Pano penceresinden çizime yerleştirilen tek hat şemasının sigorta ve KAK sembolleri sayılmaz: bu cihazlar pano cetvelinden sayılır. METRAJ ve Maliyet sekmesi sayılmayan sembol adedini notta yazar (`src/diagsym.js`). Aynı not maliyetin CSV, XLSX, PDF ve Word çıktısında da vardır.
@@ -95,7 +95,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Kural eşleşen katmanlardaki model uzayı üst düzey LINE, ARC, LWPOLYLINE ve 2B POLYLINE nesnelerinin uzunluğu alınır (`qprops.js` `entLength`; yay ve şişkin kenarlar dahil). Uzunluk çizim biriminden metreye çevrilir (`calc.js` `unitToMeter`).
   - Varsayılan kurallar: `^E[-_].*(KANAL|TAVA|TRAY)` → "Kablo kanalı / tava", `^E[-_].*(BORU|SPIRAL|CONDUIT|PIPE)` → "Boru". Kalem adı `etiket — katman` olur.
   - Kurallar Türkçe karakterden ve büyük/küçük harften bağımsızdır. Varsayılan kurallar mimari tesisat katmanlarını almasın diye yalnız `E-` önekli katmanlara bakar.
-- **FV yerleşimi** ve **Yıldırımdan korunma**: `registerBoqSection` bölümlerinin METRAJ'daki kalemleri (modül, masa, ray, kelepçe, DC kablo, konnektör; çubuk, iletken, iniş). Bu bölümlerin saydığı bloklar sembol sayımına ayrıca girmez.
+- **FV yerleşimi** ve **Yıldırımdan korunma**: <!-- geliştirici -->`registerBoqSection` bölümlerinin <!-- /geliştirici -->METRAJ'daki kalemleri (modül, masa, ray, kelepçe, DC kablo, konnektör; çubuk, iletken, iniş). Bu bölümlerin saydığı bloklar sembol sayımına ayrıca girmez.
 - **Ek kalemler**: elle girilen miktarlar.
 - **Kalem anahtarı**: `kategori|kalem adı`. Eşleme bu anahtarla saklanır. Kalem adı değişirse (ör. kablo tipi değişti) eski eşleme yeni kaleme geçmez; yeni kalem "eşlenmedi" olarak görünür.
 
@@ -192,6 +192,7 @@ Eşlenmiş kalem yoksa yalnız kısa bir not yazılır. Maliyet "uygunsuzluk" li
 - DXF/DWG'ye maliyet verisi yazılmaz. Pano projesi gibi `.vcad`'e özgüdür.
 
 ## Sınırlar
+- Sekme ayraçlı fiyat dosyasında yalnız `12.500` gibi değerler varsa noktanın binlik mi ondalık mı olduğu anlaşılamaz: ondalık okunur ve uyarı verilir. Tutarları denetleyin ya da ondalık ayracını pencerede seçin.
 - Eski `.xls` okunmaz. Çok sayfalı XLSX'te sihirbaz bir seferde bir sayfayı alır; başka sayfa için yeniden yüklenir.
 - Kanal/boru boyu yalnız model uzayı üst düzey doğrusal nesnelerden alınır. Blok içindeki ve 3B nesneler ile SPLINE sayılmaz.
 - Pano dağılımı kablolarda devrenin panosuna, sembollerde `PANO` özniteliğine bağlıdır. Kanal/boru kalemleri panoya bağlanmaz.

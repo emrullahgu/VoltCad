@@ -7,7 +7,7 @@ Dalga 2d, birim L11. Aydınlatma hesabının enerji tarafını ve elektrik tasar
 - **Sahne / kontrol grubu bağı:** SAHNE çalışmalarından bölge, kontrol grubu başına anma gücü ve sahne kullanım programı,
 - **Elektrik bağı:** armatür gücünden devre bağlı yükü (GUC özniteliği), LED sürücü ani akımına göre MCB başına sürücü sayısı ve kural bulguları.
 
-Saf mantık `src/light/energy.js`, arayüz `src/ext/lightenergy.js`, varsayılanlar `src/rules/en15193-defaults.json` ve `src/rules/lpd-limits.json`. Testler: `tests/lightenergy.test.js`, `tests/lightenergy-ext.test.js`.
+<!-- geliştirici -->Saf mantık `src/light/energy.js`, arayüz `src/ext/lightenergy.js`, varsayılanlar `src/rules/en15193-defaults.json` ve `src/rules/lpd-limits.json`.<!-- /geliştirici --> Testler: `tests/lightenergy.test.js`, `tests/lightenergy-ext.test.js`.
 
 > **Uyarı.** Standart metinleri telifli olduğu için aktarılmamıştır. Bağıntılar yaygın yayımlanmış özetlerden yeniden türetilmiştir. Madde numaraları ve sayısal varsayılanlar **doğrulanmalıdır**. JSON tablolarında her bölümde `kullanici_dogruladi: false` bulunur. VoltCAD hiçbir LPD sınır değeri dağıtmaz. Üretici sürücü verisi kullanıcı tarafından girilir. Örnek sürücü ve örnek darbe tablosu **kurgusaldır**.
 
@@ -41,7 +41,7 @@ Proje verisi `extData('lightenergy')` içinde, `.vcad` dosyasında saklanır:
 - **Bölge:** `{id, name, A [m²], Pn [W], profile (bina tipi), tD?, tN? [h/a], control (FOC seçeneği), FA?, FO?, daylight (FD,C seçeneği), FDS?, AD? [m²], FD?, fc ('yok'|'yaklasik'|'dogrusal'|'elle'), MF?, FC?, parasitic ('yok'|'guc'|'varsayilan'), Ppc?, Pem? [W], te? [h], study?, groups?: [{id, name, P, n}], schedule?: [{scene, h}]}`.
 - **Sürücü:** `{id, name, Ipeak [A], tw [µs], P [W], Iin? [A], standby? [W], maxPerMcb?: {"B16": n, "C10": n}}`. Üretici "MCB başına en çok sürücü" tablosu varsa tahmin yerine o kullanılır.
 - **Armatürdeki sürücü:** `SURUCU` özniteliği (`"ID"` ya da `"ID*2"`; `"ID×2"` ve iki yanı boşluklu `"ID x 2"` da kabul edilir). Boşluksuz `x` çarpan sayılmaz, bu yüzden `"LCA-1X36"` gibi kimlikler bölünmez. Kimlikler yerel ayardan bağımsız büyük harfe çevrilir ve `İ` düz `I` sayılır (JSON'daki `drv-i1` ile öznitelikteki `DRV-I1` eşleşir). Tipe atanmış sürücüden önce gelir. Öznitelik olduğu için DWG/DXF ile taşınır.
-- **Armatür gücü** `GUC` özniteliğine yazılır (DWG/DXF ile taşınır). Dizi eklemesinde GUC = toplam / (satır × sütun) olarak yazılır. Bu, `electrical.js` `collectCircuits` çarpanıyla tutarlıdır.
+- **Armatür gücü** `GUC` özniteliğine yazılır (DWG/DXF ile taşınır). Dizi eklemesinde GUC = toplam / (satır × sütun) olarak yazılır. <!-- geliştirici -->Bu, `electrical.js` `collectCircuits` çarpanıyla tutarlıdır.<!-- /geliştirici -->
 
 Armatür tipi, FOTOMETRİ ile aynı kurallarla çözülür: ARMATURTIPI, `ARMATUR_TIPI` özniteliği, blok eşlemesi, varsayılan tip. Armatürün devresi bağlantı grafiğinden (`netgraph.js`) alınır, yoksa PANO / DEVRE özniteliklerinden okunur. Bu, SAHNE kontrol gruplarıyla aynı kuraldır.
 
@@ -52,7 +52,7 @@ Armatür tipi, FOTOMETRİ ile aynı kurallarla çözülür: ARMATURTIPI, `ARMATU
 - LPD = ΣP / A [W/m²]
 - Normalize LPD = ΣP / (A · Ē / 100) [W/(m²·100 lx)]
 
-ΣP, sonuçtaki armatürlerin tip güçleri toplamıdır. A, hesap alanıdır. Ē, hesap ızgarasının ortalama aydınlık düzeyidir (FOTOMETRİ'de yalnız doğrudan bileşen, gerçek Ē'nin altında kalır). Sonuç, FOTOMETRİ "Hesapla" sırasında `registerLightResultHook` ile alınır ve proje verisine kaydedilir; bildirimde gösterilir.
+ΣP, sonuçtaki armatürlerin tip güçleri toplamıdır. A, hesap alanıdır. Ē, hesap ızgarasının ortalama aydınlık düzeyidir (FOTOMETRİ'de yalnız doğrudan bileşen, gerçek Ē'nin altında kalır). Sonuç, FOTOMETRİ "Hesapla" sırasında <!-- geliştirici -->`registerLightResultHook` ile <!-- /geliştirici -->alınır ve proje verisine kaydedilir; bildirimde gösterilir.
 
 Sınırlar `lpd-limits.json` → `profiller` (`lpd_max`, `lpdn_max`) içindedir. Gömülü tablo **boştur**. `ornek` bölümü yalnız biçimi gösterir: değerleri kurgusaldır ve denetimde **hiç kullanılmaz**. Kullanıcı, doğruladığı değerleri LENI diyaloğunda "LPD sınır tablosu yükle" ile yükler ve profil seçer.
 
@@ -73,7 +73,7 @@ Kabul testi: FD = FO = FC = 1 ise W_L = Pn · (tD + tN) / 1000 (`tests/lightener
   - 0,9 ≤ FA ≤ 1 → FO = (7 − 10·FOC)·(FA − 1)
 
   Bağıntı uç noktalarda süreklidir (testle sabitlenmiştir). FA yoksa FO = FOC alınır (basitleştirme). FO bölgede doğrudan da girilebilir.
-- **FD (gün ışığı):** basit yaklaşımda FD = 1 − FD,S · FD,C · (A_D / A). FD,S bölgede kullanıcı tarafından girilir. A_D girilmemişse gün ışığı tasarrufu sayılmaz (güvenli taraf; uyarı yazılır). FD,C kontrol tipine göre **örnek** değerdir. FD doğrudan da girilebilir. Ayrıntılı FD yöntemi (pencere, DF sınıfı, enlem) Dalga 2f gün ışığı birimine bırakılmıştır.
+- **FD (gün ışığı):** basit yaklaşımda FD = 1 − FD,S · FD,C · (A_D / A). FD,S bölgede kullanıcı tarafından girilir. A_D girilmemişse gün ışığı tasarrufu sayılmaz (güvenli taraf; uyarı yazılır). FD,C kontrol tipine göre **örnek** değerdir. FD doğrudan da girilebilir. Ayrıntılı FD yöntemi (pencere, DF sınıfı, enlem) yoktur; FD elle girilir.
 - **FC (sabit aydınlık düzeyi kontrolü):** kontrol yoksa 1. Seçenekler:
   - yaklaşık: FC ≈ (1 + MF)/2,
   - doğrusal: FC = MF·ln(1/MF)/(1 − MF) (`maintenance.js fcLinear`; MF bakım çevriminde doğrusal düşer kabulü),

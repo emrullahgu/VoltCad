@@ -129,7 +129,7 @@ Doku başvuruları (`maps`) glTF çıktısına yazılmaz; dokuları paketleyen t
 - Kod GPL-3.0-or-later. Yeni bağımlılık yoktur.
 - Yerleşik kütüphanedeki değerler VoltCAD tarafından yazılmış yaklaşık değerlerdir. Metal F0 renkleri gerçek zamanlı PBR literatüründeki yaygın tablolardan alınmıştır (**doğrulanmalı**).
 - **Doku dağıtılmaz.** Doku dosyaları kullanıcıdan gelir. ambientCG ve Poly Haven CC0 dokularının kullanım koşulları **doğrulanmalı** (plan §5).
-- Ticari renk sistemi adları (ör. RAL) kullanılmaz. Kullanıcı kendi renk tablosunu `vcmatlib` JSON olarak içe aktarabilir (K-R3 kararı bekleniyor).
+- Ticari renk sistemi adları (ör. RAL) kullanılmaz. Kullanıcı kendi renk tablosunu `vcmatlib` JSON olarak içe aktarabilir<!-- geliştirici --> (K-R3 kararı bekleniyor)<!-- /geliştirici -->.
 - Ağ erişimi yoktur. İçe ve dışa aktarma yalnız yerel dosyadır. Doku girdisi yalnız dosya adıdır; yol ya da adres reddedilir.
 
 ## Sınırlar

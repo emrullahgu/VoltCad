@@ -1,7 +1,7 @@
 # Keyfi kesit düzlemi, kesit dolgusu, 2B kesit ve FLATSHOT (section3d, Dalga 3B)
 
-Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.1 "section3d"; genel yol haritası §4 Dalga 3 "Keyfi kesit
-düzlemi" ve "FLATSHOT / VIEWBASE-lite".
+<!-- geliştirici -->Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.1 "section3d"; genel yol haritası §4 Dalga 3 "Keyfi kesit
+düzlemi" ve "FLATSHOT / VIEWBASE-lite".<!-- /geliştirici -->
 
 | Dosya | İçerik |
 |---|---|
@@ -116,9 +116,9 @@ görünüşünde **7 görünür** (küp karesi 4, silindir üst çemberi 1, silu
 
 ## 5. Kalıcılık
 
-* `.vcad`: `registerNativeHook('section3d')` → `docExt.section3d = {on, plane: {n, c} | null, z}`; yüklemede
+* <!-- geliştirici -->`.vcad`: `registerNativeHook('section3d')` → `docExt.section3d = {on, plane: {n, c} | null, z}`; yüklemede
   doğrulanır. 3B görünüm kurulurken (görüntüleyici eklentisi `onBuild`) belgedeki keyfi düzlem uygulanır; görüntüleyicide
-  yapılan değişiklik (`onSection`) belgeye yazılır. Kayıtsız belgede önceki belgeden kalan keyfi düzlem kaldırılır; Z kesiti
+  yapılan değişiklik (`onSection`) belgeye yazılır.<!-- /geliştirici --> Kayıtsız belgede önceki belgeden kalan keyfi düzlem kaldırılır; Z kesiti
   davranışı değişmez.
 * DXF: kesit düzlemi nesnesi (AutoCAD SECTIONOBJECT) yazılmaz; KESIT2B / FLATSHOT çıktıları standart `LWPOLYLINE` /
   `HATCH` olduğundan DXF'e olduğu gibi gider.

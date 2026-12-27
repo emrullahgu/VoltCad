@@ -26,7 +26,7 @@ Kayıt, uygulamanın ortak kaydetme yardımcısıyla yapılır (masaüstünde Ka
 | 3MF | mm (seçilebilir) | Z | nesne (`object`, ad = katman) | `basematerials` (`displaycolor`), üçgen başına `pid/p1` | — |
 
 - Renk: nesnenin ACI / gerçek rengi; ByLayer'da katman rengi; blok içi ByBlock'ta INSERT rengi (2B/3B görünümle aynı kural). Kapalı/donuk katmanlar ve görünmez nesneler aktarılmaz.
-- Birim: `ölçek = INSUNITS_metre / çıktı_birimi_metre` (INSUNITS tablosu: AutoCAD DXF Reference, `$INSUNITS` 1–21; 0/tanımsız → mm kabul edilir ve uyarı verilir). Örnek: metre çizim → STL mm: ×1000.
+- Birim: `ölçek = INSUNITS_metre / çıktı_birimi_metre` (INSUNITS tablosu: AutoCAD DXF Reference, `$INSUNITS` 1–21; 0, 22–24 ve tanımsız → mm kabul edilir ve uyarı verilir: böyle çizimde önce UNITS ile birimi düzeltin). Örnek: metre çizim → STL mm: ×1000.
 - Eksen: Y-yukarı biçimlerde (x, y, z) → (x, z, −y) (sağ el sistemi korunur).
 - glTF konumu: köşeler modelin merkezine göre float32 yazılır, merkez kök düğümün `translation` değerinde (JSON, float64) tutulur → büyük koordinatlı çizimlerde hassasiyet kaybı olmadan WCS konumu korunur. *Model merkezi* seçilirse öteleme yoktur.
 - **GLB / glTF:** MALZEME ataması varsa yüzler nesne, blok, katman ve proje önceliğine göre PBR malzemesi alır. Aynı renkte farklı malzemeler ayrı ilkel olarak yazılır. Geçirgenlik, kırılma indisi, vernik ve ışımada gereken `KHR_materials_*` uzantıları bildirilir. Doku başvurusu varsa uyarı verilir. Atamasız yüzler ve çizgiler çizim rengini kullanır.

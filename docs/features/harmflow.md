@@ -142,7 +142,7 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 ## Sınırlar ve emisyon tahsisi (`src/net/harmlimits.js`)
 
 - **IEEE 519-2022**: gerilim (Tablo 1: ≤ 1 kV %5 / %8, 1–69 kV %3 / %5) ve 120 V – 69 kV akım sınırları (Tablo 2, Isc/IL
-  sınıfları, h ≤ 6 çift harmonikler %50). Değerler `src/harmonics.js` ile aynıdır (testle sabitlenir).
+  sınıfları, h ≤ 6 çift harmonikler %50). <!-- geliştirici -->Değerler `src/harmonics.js` ile aynıdır (testle sabitlenir).<!-- /geliştirici -->
 - **IEC TR 61000-3-6 planlama seviyeleri**: OG (1–35 kV) ve YG-ÇYG gösterge değerleri; tek tek değerler ve kural satırları
   (v = k·ref/h + c), 2008 baskısı (ör. h = 2: OG %1,8, YG-ÇYG %1,4). AG barada planlama denetimi yapılmaz.
 - **Aşama 2 tahsis** (IEC TR 61000-3-6:2008, anlaşma gücüne orantılı tahsis: OG madde 8.2, YG-ÇYG madde 9.2 — eşitlik
@@ -213,4 +213,4 @@ Bulgu kimliği kod + düğüm anahtarıdır (çizim nesnesinden bağımsız; yok
   sürebilir. Tüm baralar taraması ve filtre araması işçidedir.
 - Filtre ızgara araması yalnız tek ayarlı filtre için ve ilk barada sekmeden çalışır (API her bara için `filterSearch`).
 - Doğrulama: tek bara `harmonics.analyze()` ile 1e-9 bağıl özdeşlik ve analitik rezonans; IEEE 519 örnek sistemi ve OpenDSS
-  harmonik kip çapraz testi henüz yapılmadı (araştırma belgesi önerisi, Dalga 3).
+  harmonik kip çapraz testi henüz yapılmadı.

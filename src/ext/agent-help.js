@@ -58,7 +58,6 @@ export function openHelpSearch(query = null, open = null) { // open: pencereyi b
       for (const r of results) {
         list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' },
           h('div', {}, h('b', {}, r.title), r.section ? h('span', { class: 'muted' }, ' › ' + r.section) : ''),
-          h('div', { class: 'muted', style: 'font-size:0.85em' }, r.file + (r.anchor ? '#' + r.anchor : '')),
           r.commands.length ? h('div', { style: 'font-size:0.9em' }, t('Komutlar: {list}', { list: r.commands.join(', ') })) : '',
           h('div', { style: 'font-size:0.9em' }, r.excerpt)));
       }

@@ -2,7 +2,7 @@
 
 **Ne yapar:** Kataloğa iki yeni kayıt türü ekler — **FV modülü** (`PV_MODULE`) ve **FV eviricisi** (`PV_INVERTER`) — ve bunları kullanıcının kendi `.PAN` / `.OND` metin dosyalarından içe aktarır. **STRING** penceresi seçilen modül + evirici + saha sıcaklıkları için seri modül sayısı (Ns) ve MPPT başına paralel string sayısı (Np) sınırlarını hesaplar, verilen düzeni denetler, ters akım (string aşırı akım koruması) gereksinimini belirler, DC/AC oranını verir ve uygun düzen önerir. Bulgular **"pv" kural paketiyle** MESAJLAR / KURALDENETIM'de görünür; işaretli tasarımlar elektrik hesap raporuna yazılır.
 
-> Ön tasarım denetimidir. Dayanak: **IEC 62548-1:2023** (FV diziler — tasarım gereklilikleri; IEC 62548:2016'nın yerini aldı) ve **IEC 60364-7-712:2017**. Standart metni ve tabloları çoğaltılmaz; bağıntılar yeniden türetilmiştir. Madde numaraları ve çarpanlar lisanslı metinden **doğrulanmalıdır** (aşağıda "doğrulanmalı" diye işaretli). Gölge, uyumsuzluk, DC kablo kesiti/gerilim düşümü ve DC koruma cihazı seçimi bu birimin dışındadır (Dalga 2e-7, 2e-8, Dalga 3).
+> Ön tasarım denetimidir. Dayanak: **IEC 62548-1:2023** (FV diziler — tasarım gereklilikleri; IEC 62548:2016'nın yerini aldı) ve **IEC 60364-7-712:2017**. Standart metni ve tabloları çoğaltılmaz; bağıntılar yeniden türetilmiştir. Madde numaraları ve çarpanlar lisanslı metinden **doğrulanmalıdır** (aşağıda "doğrulanmalı" diye işaretli). Gölge, uyumsuzluk, DC kablo kesiti/gerilim düşümü ve DC koruma cihazı seçimi burada hesaplanmaz: kablo ve koruma için `GESDC`, kayıplar için `GESVERIM`.
 
 ## Komutlar
 | Komut | Diğer adlar | İş |
@@ -58,7 +58,7 @@ Sıcaklık düzeltmesi: **X(T) = X_STC · [1 + c_X/100 · (T − 25 °C)]** (c_X
 - **Gerilim sınırı** (IEC 62548-1:2023, DC gerilim: en düşük hücre sıcaklığında Voc — madde no. doğrulanmalı; IEC 60364-7-712 712.512.1.1 donanım gerilimi — doğrulanmalı): **Ns·Voc(T_hücre,min) ≤ min(U_DC,maks evirici, U_sistem,maks modül)** → **N_maks = floor(U_sınır / Voc(T_min))**.
 - **MPPT penceresi** (evirici verisi): Ns·Vmp(T_hücre,maks) ≥ U_MPPT,min → **N_min = ceil(U_MPPT,min / Vmp(T_maks))**; Ns·Vmp(T_hücre,min) ≤ U_MPPT,maks (aşılırsa soğukta evirici MPP dışında çalışır — uyarı). Başlama gerilimi varsa Ns·Voc(T_maks) ≥ U_başlama (bilgi).
 - **Akım** (IEC 62548-1:2023 tanımı, doğrulanmalı): **ISC MAX = K_I · ISC STC**, **K_I ≥ 1,25** (daha küçük girilirse 1,25 alınır ve uyarı verilir; çift yüzlü modül / yansıma için büyük değer girilir). K_I önceliği: tasarımda elle girilen değer → modül kaydının `kI` önerisi → 1,25 (tasarım alanı boş bırakılırsa kayıt değeri kullanılır). Denetim: **Np·ISC MAX ≤ I_SC,maks,MPPT** (hata). Evirici Isc sınırı yoksa en büyük giriş akımıyla **yaklaşık** denetlenir (uyarı). İşletme: Np·Imp ≤ I_maks,MPPT (aşılırsa evirici akımı sınırlar — uyarı). Giriş sayısı: Np ≤ MPPT başına giriş (hata; harici birleştirme gerekir).
-- **Ters akım / string aşırı akım koruması** (IEC 62548-1:2023 ölçütü; IEC 60364-7-712:2017 712.433 — doğrulanmalı): **(Np − 1)·ISC MAX > k·I_MOD_MAX_OCPR** ise koruma gerekir. **Np paralel string sayısıdır, seri modül sayısı Ns değildir** (alan raporundaki Ns yazımı yanlış sigorta kararı verir). k = 1 (varsayılan, IEC 62548-1) ya da 1,35 (IEC 60364-7-712 seçeneği; çarpan doğrulanmalı). Np, aynı noktaya paralel bağlanan string sayısıdır: varsayılan **MPPT başına** (bağımsız MPPT girişleri arasında ters akım yolu olmadığı kabul edilir); ortak baralı birleştirme kutusu için "Ortak bara paralel string sayısı" girilir. Koruma gerekiyorsa gösterge gPV aralığı **1,5·Isc < In < 2,4·Isc, In ≤ I_MOD_MAX_OCPR** (ikincil kaynaklar; ayrıntılı seçim 2e-7) ve korumasız string kablosunun taşıması gereken akım (Np − 1)·ISC MAX verilir. "String sigortası öngörüldü" işaretliyse denetim geçer. I_MOD_MAX_OCPR yoksa "denetlenmedi".
+- **Ters akım / string aşırı akım koruması** (IEC 62548-1:2023 ölçütü; IEC 60364-7-712:2017 712.433 — doğrulanmalı): **(Np − 1)·ISC MAX > k·I_MOD_MAX_OCPR** ise koruma gerekir. **Np paralel string sayısıdır, seri modül sayısı Ns değildir** (alan raporundaki Ns yazımı yanlış sigorta kararı verir). k = 1 (varsayılan, IEC 62548-1) ya da 1,35 (IEC 60364-7-712 seçeneği; çarpan doğrulanmalı). Np, aynı noktaya paralel bağlanan string sayısıdır: varsayılan **MPPT başına** (bağımsız MPPT girişleri arasında ters akım yolu olmadığı kabul edilir); ortak baralı birleştirme kutusu için "Ortak bara paralel string sayısı" girilir. Koruma gerekiyorsa gösterge gPV aralığı **1,5·Isc < In < 2,4·Isc, In ≤ I_MOD_MAX_OCPR** (ikincil kaynaklar; ayrıntılı seçim `GESDC`) ve korumasız string kablosunun taşıması gereken akım (Np − 1)·ISC MAX verilir. "String sigortası öngörüldü" işaretliyse denetim geçer. I_MOD_MAX_OCPR yoksa "denetlenmedi".
 - **DC/AC oranı** = Σ(Ns·Np)·Pmax / (n_evirici·P_AC,anma); hedef aralık (varsayılan 0,9…1,3) dışı: üstte uyarı (kırpma), altta bilgi. Bu bir **tasarım tercihidir**, standart sınırı değildir. Evirici başına DC güç ≤ `Pdc_max_W` (uyarı).
 - **Verim.** `effCurve` doğrusal ara değer (yoksa Avrupa / en yüksek verim) — bilgi amaçlı.
 
@@ -71,7 +71,7 @@ Yerleşik paket (kimlik `pv`, kaynak `pv`, kapsam `project`); tasarımlar `proje
 
 ## Kalıcılık
 - Tasarımlar pano projesinin eklenti verisinde: `ext.pvstrings = {v: 1, designs: [...], cur}` (.vcad "panels" ve tarayıcı deposu). Her tasarım `{id, name, moduleId, moduleLabel, module, inverterId, inverterLabel, inverter, site, opts, config: {ns, np, mpptsUsed, nInv | mppts: [{ns, np}]}, stringFuse, parallelGroup, report}` tutar.
-- Modül / evirici verisi tasarıma **kopyalanır** (katalog olmadan da denetlenir) ve kayıt **proje kataloğuna gömülür** (`ext.catalog`), böylece .vcad kendi başına yeterlidir. DXF'e yazılacak çizim nesnesi yoktur (yerleşim ve string kablolama 2e-8'dedir).
+- Modül / evirici verisi tasarıma **kopyalanır** (katalog olmadan da denetlenir) ve kayıt **proje kataloğuna gömülür** (`ext.catalog`), böylece .vcad kendi başına yeterlidir. DXF'e yazılacak çizim nesnesi yoktur (yerleşim ve string kablolama `GESYERLES` komutundadır).
 
 ## Rapor
 "Elektrik hesap raporuna ekle" işaretli tasarımlar "3A. Ek hesaplar" altında: modül/evirici özeti, saha, düzen, Ns aralığı, denetim tablosu (renkli durum), kabuller. Hatalar "4. Sonuç" listesine eklenir.
@@ -80,9 +80,9 @@ Yerleşik paket (kimlik `pv`, kaynak `pv`, kapsam `project`); tasarımlar `proje
 - Hücre ≈ ortam (en düşük sıcaklıkta), NOCT bağıntısı (en yüksek sıcaklıkta); rüzgâr / montaj tipi ayrıca modellenmez (elle T_hücre,maks girilir).
 - Işınım fazlası ve sıcaklık etkisi akımda yalnız K_I ile temsil edilir (ayrıca αIsc uygulanmaz).
 - Farklı MPPT'ler arasında ters akım yolu olmadığı kabul edilir; ortak bara için kullanıcı Np girer.
-- Modül toleransı, LID / yaşlanma, uyumsuzluk, gölge ve kablo kayıpları hesaba katılmaz (Dalga 3 verim motoru).
+- Modül toleransı, LID / yaşlanma, uyumsuzluk, gölge ve kablo kayıpları hesaba katılmaz (bunlar `GESVERIM` hesabındadır).
 - MPPT başına akım OND dosyasında yoksa toplam akım eşit dağıtılır (asimetrik MPPT'li eviricilerde elle düzeltin).
-- gPV gösterge aralığı ve 1,35 çarpanı ikincil kaynaklara dayanır; DC koruma seçimi 2e-7 biriminde yapılır.
+- gPV gösterge aralığı ve 1,35 çarpanı ikincil kaynaklara dayanır; DC koruma seçimi `GESDC` ile yapılır.
 - Bu hesap bir mühendislik yardımcısıdır; onaylı tasarım hesabının ve üretici verisinin yerine geçmez.
 - Ortak bara paralel string sayısı aynı MPPT'deki Np'den küçük olamaz: küçük girilirse Np kullanılır (STRING ve GESDC).
 

@@ -28,7 +28,7 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 
 Tutamaçlar: sütun çizgisi komşu sütunla paylaşarak, son çizgi bütün sütunları orantılı değiştirir; **Yalnız bu sütun / satır** seçeneği tabloyu genişletir. Satır yazısından küçük olamaz. 120'den çok satırda yalnız son satır tutamacı çıkar.
 
-Çizimde Ctrl+V: panodaki metin sekme içeriyorsa tablo olarak eklenir (ilk satır sütun başlığı); sekmesizse eskisi gibi MTEXT olur. Tablo başka çizime yapıştırılırsa stili de gelir (hedefte aynı adlı stil varsa hedefinki geçerlidir); birim farklıysa ölçüler ve yazılar çevrilir. WBLOCK da stili taşır. `MIRROR` tabloyu yer olarak aynalar, yazılar okunur kalır. `FIND` tablo hücrelerini de arar ve değiştirir; formül sonuçlarına ve kilitli hücrelere dokunmaz.
+Çizimde Ctrl+V: kopyalama panosundaki metin sekme içeriyorsa tablo olarak eklenir (ilk satır sütun başlığı); sekmesizse eskisi gibi MTEXT olur. Tablo başka çizime yapıştırılırsa stili de gelir (hedefte aynı adlı stil varsa hedefinki geçerlidir); birim farklıysa ölçüler ve yazılar çevrilir. WBLOCK da stili taşır. `MIRROR` tabloyu yer olarak aynalar, yazılar okunur kalır. `FIND` tablo hücrelerini de arar ve değiştirir; formül sonuçlarına ve kilitli hücrelere dokunmaz.
 
 `TABLESTYLE` penceresinde yazı yüksekliği ya da hücre boşluğu değiştirilirse o stildeki tablolar yeni ölçüyü aynen alır (yerleştirirken seçilen farklı yazı yüksekliği kalkar); hücreye verilen yükseklik korunur.
 

@@ -75,7 +75,7 @@ Hatlar Sahneler sekmesinde tanımlanır: kimlik, ad, bus güç kaynağı akımı
 | `DALI.ATANMAMIS` | bilgi | Hiçbir hatta olmayan armatürler (yalnız en az bir hat tanımlıysa) |
 | `DALI.SAHNE` | uyarı | Çalışmada > 16 sahne |
 
-Hiç hat tanımlı değilse bulgu üretilmez (DALI kullanılmıyor sayılır). Bulgular kural motoruna "dali" paketi olarak kaydedilir (`registerPack`, kapsam `project`); KURALDENETIM / MESAJLAR paletinde görünür, yok sayılabilir ve ilgili armatürlere (UID) yakınlaşılabilir.
+Hiç hat tanımlı değilse bulgu üretilmez (DALI kullanılmıyor sayılır). Bulgular kural motoruna "dali" paketi olarak kaydedilir<!-- geliştirici --> (`registerPack`, kapsam `project`)<!-- /geliştirici -->; KURALDENETIM / MESAJLAR paletinde görünür, yok sayılabilir ve ilgili armatürlere (UID) yakınlaşılabilir.
 
 Standart dayanağı: IEC 62386-101 (sistem bileşenleri, bus güç kaynağı ve kablolama gereksinimleri) ve IEC 62386-102 (kontrol cihazı: kısa adres, grup, sahne, logaritmik karartma eğrisi). Sınır değerleri yaygın bilinen sistem değerleridir; **madde numaraları ve değerler kullanıcının lisanslı IEC 62386 nüshasıyla doğrulanmalıdır.** Standart metni kopyalanmamıştır.
 
@@ -83,7 +83,7 @@ Standart dayanağı: IEC 62386-101 (sistem bileşenleri, bus güç kaynağı ve 
 
 Çalışma, hesapladığı her armatür eklemesinin UID'sini (`src/uid.js`) ve **parmak izini** saklar: blok adı, ekleme noktası (x, y, z), dönüş, ölçekler, OCS, dizi sütun / satır değerleri, `_illum` (ARMATURTIPI), `_lgrp` (SAHNEGRUP) ve öznitelikler (PANO, DEVRE, ARMATUR_TIPI, MONTAJ_Z…). Katman, renk gibi hesabı etkilemeyen özellikler parmak izine girmez. Ayrıca FOTOMETRİ tip kütüphanesinin özeti (tipler, Φ, lamba seti, blok eşlemesi, varsayılan tip) saklanır.
 
-`registerCommitHook` her commit / geri al / yinele sonrası çağrılır; değişen UID'ler (`opUidSummary`) çalışmaya dokunuyorsa (ya da yeni nesne eklendiyse) 150 ms sonra tüm çalışmalar yeniden denetlenir:
+<!-- geliştirici -->`registerCommitHook` her commit / geri al / yinele sonrası çağrılır; <!-- /geliştirici -->değişen UID'ler (`opUidSummary`) çalışmaya dokunuyorsa (ya da yeni nesne eklendiyse) 150 ms sonra tüm çalışmalar yeniden denetlenir:
 
 - armatür silindi (UID artık yok),
 - armatür taşındı / düzenlendi (parmak izi farklı),

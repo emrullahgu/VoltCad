@@ -95,7 +95,7 @@ Hepsi kullanıcı tercihidir ve kalıcıdır. Adı komut satırına yazılarak d
 ## Dokunmatik
 Dokunmatikte Shift ve sürükleme penceresi yoktur (tek parmak kaydırır). Boşta dokunuş seçimi değiştirir, boş yere dokunmak temizler, uzun basış ekler/çıkarır. `Nesneleri seçin` isteminde dokunuşlar birikir.
 
-## r6 eklentileri
+## Ek seçim davranışları
 - `SELECT` (`SEC`): nesneleri seçip Önceki (P) kümesi yapar. `PICKADD` 2 iken seçim komuttan sonra kalır, 0/1 iken bırakılır.
 - Pencere / kesişen kutu çizilirken seçilecek nesneler vurgulanır (`SELECTIONPREVIEW`; 20 000 nesneden büyük çizimde kapalı, en çok 1000 nesne). Grup seçimi açıkken imleç altındaki nesnenin grubu bütün vurgulanır.
 - Üst üste nesnelerde dolu tarama ve altlıklar da seçim döngüsünün adayıdır.

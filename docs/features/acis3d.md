@@ -24,7 +24,7 @@ Uyarlama kaynağı: ezdxf `src/ezdxf/tools/crypt.py` ve `src/ezdxf/acis/{sat,sab
 
 | Komut / değişken | İşlev |
 |---|---|
-| **ACISRAPOR** (`ACISREPORT`, `ACISRAPORU`) | Çizimdeki ACIS varlıkları ve POLYFACE / ağlar: yer (model, pafta, blok), tür, tutamaç, katman, biçim (SAT/SAB), yüz sayısı, çizilen, **desteklenmeyen** (türüyle: `spline ×3` …), üçgenlenemeyen, yaklaşık kenar, üçgen sayısı, durum. Menü: **Araçlar → Bakım ve tanılama → ACIS / POLYFACE raporu**. |
+| **ACISRAPOR** (`ACISREPORT`, `ACISRAPORU`) | Çizimdeki ACIS varlıkları ve POLYFACE / ağlar: yer (model, pafta, blok), tür, tanıtıcı, katman, biçim (SAT/SAB), yüz sayısı, çizilen, **desteklenmeyen** (türüyle: `spline ×3` …), üçgenlenemeyen, yaklaşık kenar, üçgen sayısı, durum. Menü: **Araçlar → Bakım ve tanılama → ACIS / POLYFACE raporu**. |
 | **ACISTESS** (sistem değişkeni) | Yüz üçgenleme açı adımı, derece (1–30, varsayılan 5). Çizimle saklanır (`.vcad` `docExt.actrec.sysvars`). Küçük değer daha düzgün yüzey ve daha çok üçgen demektir. |
 | Rapor motoru kaynağı `acis` | `.vform` şablonlarında `"source": "acis"` ile aynı satırlar. Alanlar yukarıdaki sütunlardır; pencerede gösterilmeyen **ACIS sürümü** (`version`) ve **Alan** (`area`) da kullanılabilir. |
 
@@ -35,7 +35,7 @@ Uyarlama kaynağı: ezdxf `src/ezdxf/tools/crypt.py` ve `src/ezdxf/acis/{sat,sab
 | Giriş | ACIS verisinin yeri | Okunan |
 |---|---|---|
 | DXF R2000–R2010 (AC1015–AC1024) | 3DSOLID/REGION/BODY `AcDbModelerGeometry` altındaki 1 (satır) ve 3 (satır devamı) grupları, şifreli | SAT (ACIS sürüm 106–21800) |
-| DXF R2013+ (AC1027+) | Varlıkta veri yok; `ACDSDATA` bölümündeki `ACDSRECORD` ("AcDbDs::ID" → 320 tutamaç, "ASM_Data" → 94 bayt sayısı + 310 onaltılık) | SAB (`ACIS BinaryFile` / `ASM BinaryFile4`) |
+| DXF R2013+ (AC1027+) | Varlıkta veri yok; `ACDSDATA` bölümündeki `ACDSRECORD` ("AcDbDs::ID" → 320 tanıtıcı, "ASM_Data" → 94 bayt sayısı + 310 onaltılık) | SAB (`ACIS BinaryFile` / `ASM BinaryFile4`) |
 | DWG R13–R2010 | libredwg-web; `extractDwgAcis` SAT metnini `_pass.sat`'a koyar | SAT |
 | DWG R2013+ | Varlıktaki SAB (uzunluğu dynapi alanından) ya da `AcDb:AcDsPrototype_1b` bölümü (`src/dwg/acds.js`, yalnız R2013 ve R2018) | SAB |
 | POLYFACE / M×N ağ (DXF) | `dxfpass` ham POLYLINE + VERTEX/SEQEND alt kayıtları | 3B yüz + kenar |
@@ -109,4 +109,4 @@ DXF başvurusundaki POLYLINE / VERTEX grupları: POLYLINE 70 bayrağı 64 çok y
 
 ## Sınama verisi
 
-`tests/acis3d-fixtures.js` küçük bir SAT/SAB yazıcısıyla (SAB kodlayıcı geometri alanlarını kayıt düzenine göre konum / yön / double olarak tipler; eğri yüzler SAB yolunda da sınanır) analitik katıları kendisi üretir (küp, silindir, küre, yarım küre, delikli plaka, koni, tor, spline yüzlü küp); kayıt düzeni ezdxf'in ACIS sınama örnekleriyle aynı biçimdedir, veri kopyalanmadı. Gerçek AutoCAD verisi olarak depodaki `samples/example_2000.dxf` (iki REGION, bir 3DSOLID, bir POLYFACE) kullanılır.
+<!-- geliştirici -->`tests/acis3d-fixtures.js` küçük bir SAT/SAB yazıcısıyla (SAB kodlayıcı geometri alanlarını kayıt düzenine göre konum / yön / double olarak tipler; eğri yüzler SAB yolunda da sınanır) analitik katıları kendisi üretir (küp, silindir, küre, yarım küre, delikli plaka, koni, tor, spline yüzlü küp); kayıt düzeni ezdxf'in ACIS sınama örnekleriyle aynı biçimdedir, veri kopyalanmadı.<!-- /geliştirici --> Gerçek AutoCAD verisi olarak depodaki `samples/example_2000.dxf` (iki REGION, bir 3DSOLID, bir POLYFACE) kullanılır.

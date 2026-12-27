@@ -1,6 +1,6 @@
 # Nasıl yapılır?
 
-Günlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". Bu dosya `src/help/howto.js` listesinden üretilir (`node tools/build-help-index.mjs`); elle düzenlemeyin.
+Günlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". <!-- geliştirici -->Bu dosya `src/help/howto.js` listesinden üretilir (`node tools/build-help-index.mjs`); elle düzenlemeyin.<!-- /geliştirici -->
 
 ## Sembolleri devreye bağla
 

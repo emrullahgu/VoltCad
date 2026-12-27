@@ -1,7 +1,7 @@
 # IFC4 dışa aktarma (elektrik nesneleri + mahaller) ve IDS doğrulama (Dalga 3D, ifcout)
 
-Kaynak: Dalga 3 planı §2.1 "ifcout"; genel yol haritası §4 Dalga 3 "IFC4 dışa aktarma + IDS" ve §5 BIM satırı; diğer araçlar
-araştırması §8.2. VoltCAD kendi veri modelinde kalır. IFC bir değişim biçimidir: çizim ince bir bağdaştırıcıyla IFC4'e
+<!-- geliştirici -->Kaynak: Dalga 3 planı §2.1 "ifcout"; genel yol haritası §4 Dalga 3 "IFC4 dışa aktarma + IDS" ve §5 BIM satırı; diğer araçlar
+araştırması §8.2. VoltCAD kendi veri modelinde kalır.<!-- /geliştirici --> IFC bir değişim biçimidir: çizim ince bir bağdaştırıcıyla IFC4'e
 yazılır. Kapsam elektrik nesneleri ve mahallerdir; tam BIM ve iki yönlü senkron yoktur (plan §0 madde 8). İçe aktarma
 (ifcin, `docs/features/ifcin.md`) ile aynı STEP okuyucusu, dışa aktarılan dosyayı yeniden açıp doğrulamak için kullanılır.
 
@@ -156,7 +156,7 @@ Her pano (`project.list`) şöyle eşleşir ve yazılır:
 ### 4.5 Kablolar ve tavalar
 
 - **Kablo.** Linye güzergâhı 3B yola çevrilir (yaylar örneklenir). Devre anahtarı `circuitOfRoute` ile bulunur. Kablo adı ve kesiti cetveldeki devreden alınır.
-  - Dış çap, devrede `od` girilmişse odur. Girilmemişse `estimateCableOd` tahminidir (`src/tray3d.js`, `docs/features/sweeptray.md`; IEC 60502-1 yaklaşımı, doğrulanmalı).
+  - Dış çap, devrede `od` girilmişse odur. Girilmemişse `estimateCableOd` tahminidir (<!-- geliştirici -->`src/tray3d.js`, <!-- /geliştirici -->`docs/features/sweeptray.md`; IEC 60502-1 yaklaşımı, doğrulanmalı).
   - Gövde, r = d/2 yarıçaplı sekizgen boru `sweepProfile` ağıdır (döndürmesiz çerçeve, `src/model3d.js`). İsteğe bağlı olarak `IfcSweptDiskSolid` ya da yalnız eksen yazılır.
   - Boy L = Σ |pᵢ₊₁ − pᵢ| (m) `Pset_VoltCAD.Uzunluk`'a yazılır.
 - **Tava.** U kesitli süpürme ağıdır. Taban ekseni çizgi üzerindedir; et kalınlığı min(2 mm, w/10, h/4). Ölçüler `_tray` w × h (mm) değerlerinden alınır. Bu, sweeptray'deki 3B görünümle aynı kesittir.
@@ -171,7 +171,7 @@ Her pano (`project.list`) şöyle eşleşir ve yazılır:
 
 ### 4.7 Katkı kancası
 
-`registerIfcExportContributor((ctx) => Item[])` ile başka birimler öğe ekleyebilir. ctx = {doc, xf, heights, project}.
+<!-- geliştirici -->`registerIfcExportContributor((ctx) => Item[])` ile başka birimler öğe ekleyebilir. ctx = {doc, xf, heights, project}.<!-- /geliştirici -->
 Öğe biçimi `collectExport` öğesidir: {key, cls, pre, name, at, rot, body, p …}. `key` kalıcı ve benzersiz olmalıdır, çünkü
 GUID ondan türetilir.
 
@@ -291,7 +291,7 @@ IDS 1.0 belgesindeki kurallar kendi ifademizle şöyledir:
 
 ### 7.2 Örnek IDS ve geliştirici doğrulaması
 
-`tools/validate/ids/ornek-elektrik.ids` KURGUSAL gereksinimler içerir. Örnek çizimde altısı da geçer.
+<!-- geliştirici -->`tools/validate/ids/ornek-elektrik.ids` KURGUSAL gereksinimler içerir.<!-- /geliştirici --> Örnek çizimde altısı da geçer.
 
 | No | Gereksinim |
 |---|---|

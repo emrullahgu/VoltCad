@@ -132,6 +132,8 @@ süzgeci), `error` (ağ hatası).
 - En çok 5000 satır tutulur.
 - "CSV olarak dışa aktar" kişinin kendi kaydını verir (KVKK md. 11).
 
+<!-- geliştirici -->
+
 ## Electron IPC düzeni (`electron/ipc/`)
 
 `electron/main.cjs` açılışta `electron/ipc/*.cjs` modüllerini yükler. Alt çizgiyle başlayan dosyalar (`_hub.cjs`) yüklenmez. Her modül şunu verir:
@@ -162,6 +164,8 @@ Hata kodları: `SENDER`, `NO_NS`, `NO_METHOD`, `TOO_BIG`, `SCHEMA`, ya da işley
 Mevcut düz kanallar (`open-file`, `save-file`, `lock-*`, `plugins-*`, `i18n:set`, `set-state` …) bu düzenden bağımsızdır ve değişmedi.
 Sonraki birimler (ajan, anahtar kasası, MCP, mağaza, LAN aktarıcısı, yerel Blender) `main.cjs` / `preload.cjs`'e dokunmaz, yalnız yeni `electron/ipc/<ad>.cjs` ekler.
 
+<!-- geliştirici -->
+
 ### `egress` ad alanı
 
 | Yöntem | Yük | İşlev |
@@ -178,6 +182,12 @@ yalnız izin listesindeki kökene gider. Liste, rızası verilmiş ya da rıza g
 Masaüstünde kapının ağ katmanı ana süreçtir. Böylece CSP listesinde olmayan, kullanıcının kendi tanımladığı kökenler de (ör. kendi render düğümü, kendi
 OpenAI uyumlu sunucusu, eklenti manifestindeki adres) rızayla kullanılabilir.
 
+<!-- /geliştirici -->
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## CSP (K-P2)
 
 `connect-src` bugün şudur (`index.html` `<meta>` ve Electron `app://` başlığı aynı; `src/privacy/egress.js` `CSP_CONNECT`):
@@ -187,15 +197,17 @@ OpenAI uyumlu sunucusu, eklenti manifestindeki adres) rızayla kullanılabilir.
 | `'self' data: blob:` | Uygulamanın kendi dosyaları |
 | `http://127.0.0.1:* http://localhost:*` | Yerel sunucular (Ollama 11434, OpenAI uyumlu yerel sunucular). Veri makineden çıkmaz. IPv6 `[::1]` CSP kaynak sözdiziminde yazılamaz. |
 | `ws:` | Electron LAN ortak çalışma (collab-lan-host). Web'de HTTPS sayfasından karışık içerik kuralıyla zaten engellenir. |
-| `https://api.anthropic.com https://api.openai.com https://*.openai.azure.com` | Bulut LLM (K-A1: varsayılan kapalı, rızayla) |
-| `https://*.github.io https://raw.githubusercontent.com` | Eklenti mağazası kataloğu. K-S1 kararı (katalog alan adı) verilince daraltılmalı. |
+| `https://api.anthropic.com https://api.openai.com https://*.openai.azure.com` | Bulut LLM (varsayılan kapalı, rızayla) |
+| `https://*.github.io https://raw.githubusercontent.com` | Eklenti mağazası kataloğu.<!-- geliştirici --> K-S1 kararı (katalog alan adı) verilince daraltılmalı.<!-- /geliştirici --> |
 
 `form-action 'self'`: form gönderimiyle dış adrese veri çıkmaz (`connect-src` formları kapsamaz).
 
 Chromium yazım denetimi sözlüğü (Google CDN) indirilmez: `spellcheck: false` + `setSpellCheckerEnabled(false)` (`electron/security.cjs`).
 
-Önceki `https:` (her HTTPS kökeni) kaldırıldı. Sonraki birimler CSP'ye dokunmaz, hedeflerini çalışma anında `registerEgressTarget` ile bildirir.
-`tests/egress.test.js` üç kopyanın (meta, saf modül, Electron) aynı olduğunu denetler.
+Önceki `https:` (her HTTPS kökeni) kaldırıldı. <!-- geliştirici -->Sonraki birimler CSP'ye dokunmaz, hedeflerini çalışma anında `registerEgressTarget` ile bildirir.
+`tests/egress.test.js` üç kopyanın (meta, saf modül, Electron) aynı olduğunu denetler.<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ### Çıkış envanteri (daraltmadan önce, 2026-12-14)
 
@@ -209,11 +221,15 @@ Chromium yazım denetimi sözlüğü (Google CDN) indirilmez: `spellcheck: false
 | `electron/main.cjs` `app://` işleyicisi (`net.fetch(file://…)`) | Yerel dosya; ağ değil |
 | Dış bağlantılar (`shell.openExternal`, `<a target=_blank>`) | Gezinme; `connect-src` kapsamında değil, veri göndermez |
 
+<!-- /geliştirici -->
+
+<!-- /geliştirici -->
+
 ## Sınırlar ve doğrulanmamışlar
 
-- **Web sürümünde** CSP listesi dışındaki kökenlere (eklenti manifestindeki adresler, kendi barındırılan sunucular) erişilemez. Bu bilinçli bir daraltmadır (K-P2). Masaüstü sürümünde çalışır.
+- **Web sürümünde** CSP listesi dışındaki kökenlere (eklenti manifestindeki adresler, kendi barındırılan sunucular) erişilemez. Bu bilinçli bir daraltmadır. Masaüstü sürümünde çalışır.
 - Ana süreç isteği `net.request` ile yapılır, çünkü Electron 45'te `net.fetch` `redirect: 'manual'` ile yönlendirmede yanıt döndürmek yerine "Redirect was cancelled" hatası verir (Windows'ta denendi). Ana süreç `fetch` yöntemi izin listesini kendisi de denetler.
 - Windows'ta Electron 45 ile yalnız loopback (127.0.0.1) test sunucusuna karşı denendi: ad alanı / şema retleri, `webRequest` kesmesi ve denetim kaydı, POST gövdesi, çerezsiz istek, izinli / izinsiz yönlendirme. Gerçek internet uç noktalarına karşı denenmedi.
 - macOS ve Linux paketlerinde, gerçek ağda ve gerçek eklentilerle elle denenmedi.
-- Rıza ve aydınlatma metinleri hukukçu onayı bekler (K-P3). Bu belge hukuki görüş değildir.
+- Rıza ve aydınlatma metinleri hukukçu onayı bekler. Bu belge hukuki görüş değildir.
 - Denetim kaydı `localStorage`'dadır. Tarayıcı verisi silinince kayıt da silinir.

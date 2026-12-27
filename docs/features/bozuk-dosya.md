@@ -16,10 +16,10 @@ Yarım kopyalanmış, bozulmuş ya da kasıtlı bozuk dosyalar için ilkeler:
 | .vcad | Yarım JSON ya da zip baştan okunabildiği yere kadar açılır. CRC hatası, eksik gömülü dosya, çözülemeyen karakter ve tutarsız nesne kimlikleri bildirilir. Listelerdeki tek tük bozuk kayıt atlanır ve sayısı bildirilir. Sekme değiştirilmeden önce proje dizileri ve sürümü denetlenir (`src/vcadrecover.js`). |
 
 DXF'te sağlama toplamı olmadığından ayrıca **eksiksizlik denetimi** vardır (`src/dxf/complete.js`): dosyadaki nesne, katman ve blok
-kayıtları sayılır, okunanlarla karşılaştırılır. Sayı tutmazsa ya da nesne adı, tutamaç, alt sınıf adı, blok adı, kod sayfası bozuksa
+kayıtları sayılır, okunanlarla karşılaştırılır. Sayı tutmazsa ya da nesne adı, tanıtıcı, alt sınıf adı, blok adı, kod sayfası bozuksa
 çizim eksik olabilir diye bildirilir. Yazı / ölçü / çizgi tipi stilleri ve paftalar da sayılır. Satır düzeni bozulmayan kayıplar için basit nesnelerin
 (çizgi, daire, yay, nokta, yazı, polyline, elips, blok) alt sınıfı ve zorunlu koordinatları denetlenir: iki nesnenin birleşmesi böyle
-anlaşılır. Bir kayıtta iki tutamaç, adsız tablo kaydı, silinmiş katman tablosu ve yanlış bölümde kalan kayıtlar da böyle yakalanır.
+anlaşılır. Bir kayıtta iki tanıtıcı, adsız tablo kaydı, silinmiş katman tablosu ve yanlış bölümde kalan kayıtlar da böyle yakalanır.
 Metinde bulunamayacak baytlar (sıfır dolu disk sektörü), geçersiz sayı biçimi, sayı taşması ve ilk EOF'tan sonraki kayıtlar da hasar sayılır.
 
 Bir kaydın hasarı ardındakileri götürmesin diye okuyucuya verilen kopyada ayrıca:
@@ -34,7 +34,7 @@ ve çizim boş açılırdı). Bölüm içindeki 999 açıklamaları okunurken at
 kayıtları okuyucuya hiç verilmez: alan sırası bozuk olanı okuyucuyu sonsuza dek döndürüyordu.
 
 Açılışta kapatılana kadar duran bir pencere neyin kaybolduğunu yazar. Belge "hasarlı" işaretlenir: **Kaydet** yeni ad sorar, özgün
-dosyanın adı seçilse de üzerine yazılmaz. Tarayıcıda dosya tutamacı varsa aynı dosya seçimi de engellenir. DWG yerinde kaydedilmez.
+dosyanın adı seçilse de üzerine yazılmaz. Tarayıcıda dosya tanıtıcısı varsa aynı dosya seçimi de engellenir. DWG yerinde kaydedilmez.
 Kurtarılan çizim kaydedilmemiş sayılır. Kapatırken kayıt sorusu çıkar.
 
 Eskiden 11–18 sn süren (bazıları hiç bitmeyen) bozuk DWG açılışının nedeni, okuyucunun CRC'ye bakmadan çöp kayıtları nesne sanıp
@@ -96,7 +96,7 @@ bozuk derece değerinin milyarlarca düğüm ayırmasına ve karesel hesap yük�
   kritik hatası bildirilir, daha küçük eksikler sessiz kalabilir. Askıda kalırsa Vazgeç ya da süre sınırı keser.
 * R14 denetimi gerçek R14 dosyasıyla değil, sürüm dizgisi değiştirilmiş DWG 2000 örneğiyle sınandı.
 * DXF'te değeri bozulan ama biçimi geçerli kalan veri anlaşılamaz: `7.5` yerine `1.5`, katman adında bir harf, başka bir nesnenin
-  tutamacına dönüşen tutamaç, tümüyle silinmiş nesne ya da ayar satırı, katı cisim (ACIS) metninde değişen harf.
+  tanıtıcısına dönüşen tanıtıcı, tümüyle silinmiş nesne ya da ayar satırı, katı cisim (ACIS) metninde değişen harf.
 * G4 sıkıştırmalı TIFF'te şerit içindeki hasar anlaşılamaz.
 * LIN ve DXB dosyası açılmaz (program bu türleri içe aktarmaz).
 * .vcad doğrulaması bütün nesne ve eklenti alanlarını kapsamaz. Büyük çizimlerde ana iş parçacığındaki geometri ve belge yükleme sürebilir.

@@ -5,7 +5,7 @@ döşeme, duvar başına özel ρ), açıklıklar (pencere, kapı, açık geçi�
 yamalarını (L9), 3B görünümü, otomatik hesap yüzeylerini (L2, `src/light/calcsurf.js`), lümen yöntemi için oda indeksini
 (`src/lighting.js`) ve bir kullanım faktörü (UF) yaklaşığını üretir. Pencere nesnesi gün ışığı modülüyle ortaktır.
 
-- Saf hesap: `src/light/room.js` (DOM ve three.js bağımlılığı yok)
+- <!-- geliştirici -->Saf hesap: `src/light/room.js` (DOM ve three.js bağımlılığı yok)<!-- /geliştirici -->
 - Arayüz: `src/ext/room.js` (komutlar, "Oda" paleti, 3B eklentisi, rapor bölümü, `getRooms` sağlayıcısı)
 - Testler: `tests/room.test.js`, `tests/room-ext.test.js`
 
@@ -80,7 +80,7 @@ Room { id, name, ring (CCW, m), zF, H, wp, susp, MF, rho {ceil, wall, floor}, wa
 ## Formüller
 
 - **Oda indeksi** (lümen yöntemi; CIE 40 / CIE 52 tanımı): `k = 2·A / (hm·P)`, `hm = H − wp − sarkma`. Dikdörtgende
-  `L·W / (hm·(L+W))` ile aynıdır. `lighting.js lumenCalc` (AYDINLATMA diyaloğu) ve `lumenFromRoom` `k` olarak bu genel
+  `L·W / (hm·(L+W))` ile aynıdır. AYDINLATMA penceresi `k` olarak bu genel
   değeri verir; `kBox` sınır kutusundan hesaplanan bilgi değeridir. Armatür çalışma düzleminin üzerinde değilse ya da
   Φ, UF, MF, Ē sıfırsa ya da tek odada 20 000'den çok armatür gerekiyorsa `lumenCalc` `errors` döndürür ve diyalog sonuç yerine uyarı gösterir.
 - **Etkin duvar yansıtması**: `ρ̄_duvar = Σ ρ_i·A_i / Σ A_i` (net duvar parçaları kendi ρ'larıyla, açıklıklar kendi ρ'larıyla).

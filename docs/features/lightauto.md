@@ -37,6 +37,8 @@ Hesap çekirdekleri yeniden yazılmadı, mevcut modüller çağrılır:
 
 ## Komutlar
 
+Menü: `ARMYERLES` **Elektrik → Aydınlatma** altında, `ACILYERLES` ve `ACILBELGE` **Elektrik → Aydınlatma → Acil aydınlatma** altındadır. `ACILTESTKAYIT` yazılarak çalıştırılır. ODA tanımlı değilse ARMYERLES oda yüksekliğini, çalışma düzlemini ve sarkmayı [m] sorar.
+
 | Komut (Türkçe / İngilizce) | İşlev |
 |---|---|
 | `ARMYERLES`, `ARMYERLEŞ`, `ARMATURYERLES`, `ARMATÜRYERLEŞ` / `LIGHTLAYOUT`, `AUTOLUM` | Seçili kapalı polyline'lara (ODA ile tanımlı ya da değil) otomatik genel aydınlatma yerleşimi uygular |
@@ -197,7 +199,7 @@ Her iki JSON dosyası da `{surum, kaynak_madde, kullanici_dogruladi}` taşır. H
 
 ### Rapor kaynakları ve şablonlar
 
-Rapor kaynakları `registerReportSource` ile eklenir; `reports.js` düzenlenmedi:
+<!-- geliştirici -->Rapor kaynakları `registerReportSource` ile eklenir; `reports.js` düzenlenmedi:<!-- /geliştirici -->
 
 | Kaynak | İçerik | Şablon |
 |---|---|---|

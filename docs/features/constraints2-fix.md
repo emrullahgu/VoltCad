@@ -1,5 +1,7 @@
 # Kısıtlar 2 — inceleme düzeltmeleri
 
+<!-- geliştirici -->
+
 Kod: `src/constraints.js` (SparseRank, seyrek Jacobian, seyrek LM adımı, AUTOCONSTRAIN denetimi, teşhis önbelleği, PlaneGCS boyut sınırı) · `src/gcs-adapter.js` (bellek taşması hatırlama) · `src/params.js` (yay açısı doğrulaması, INSUNITS tablosu) · `src/ext/constraints2.js` (teşhis önbelleği kullanımı, değer girişi doğrulaması) · test `tests/constraints2-fix.test.js`.
 
 Komutlar ve seçenekler değişmedi (AUTOCONSTRAIN / `AUTOCON` / `OTOKISIT`, PARAMETERS, `(setparam)`, GCSOLVER, GCDISTTOL, GCANGTOL). Değişen davranışlar aşağıdadır.

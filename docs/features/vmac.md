@@ -1,6 +1,6 @@
 # Şema makroları ve şablon kütüphanesi (`.vmac`)
 
-**Dosyalar:** `src/macros.js` (biçim, doğrulama, göç, DT / değer yer tutucuları, koşullar, varyantlar, değer setleri, kayıt, yerleştirme planı, schemnet imzası, kütüphane yardımcıları — saf mantık), `src/ext/macros.js` (komutlar, diyaloglar, yerleştirme aracı, Makrolar paleti, `.vcad` / DXF kalıcılığı, `.vmac` dosya içe aktarıcı), `data/macros/generic/*.vmac` (jenerik örnekler), `tools/macros-generic.mjs` (örnek üretici / denetleyici). Biçim: `docs/formats/vmac.md`. Testler: `tests/vmac.test.js`.
+**Dosyalar:** `src/macros.js` (biçim, doğrulama, göç, DT / değer yer tutucuları, koşullar, varyantlar, değer setleri, kayıt, yerleştirme planı, schemnet imzası, kütüphane yardımcıları — saf mantık), `src/ext/macros.js` (komutlar, diyaloglar, yerleştirme aracı, Makrolar paleti, `.vcad` / DXF kalıcılığı, `.vmac` dosya içe aktarıcı), `data/macros/generic/*.vmac` (jenerik örnekler), `tools/macros-generic.mjs` (örnek üretici / denetleyici). <!-- geliştirici -->Biçim: `docs/formats/vmac.md`.<!-- /geliştirici --> Testler: `tests/vmac.test.js`.
 
 Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §5.3 E11 ("makrolar, yer tutucu nesneler, değer kümeleri"), §7 (hukuki sınırlar); `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "vmac". Bağımlılık yok; SEMAURET (schemgen) ve PLC sayfaları bu biçimi kullanacak.
 
@@ -26,7 +26,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 
 ## Kayıtta neler alınır, neler alınmaz
 - Alınır: seçili nesnelerin tümü; tel verisi (`_wire`: renk, kesit, kablo — tel no hariç), işlev türü (proje blok eşlemesiyle tanınan türler nesneye `_fnKind` olarak yazılır: makro başka projede de aynı türle çalışır), sınıf (`_dtClass`), öznitelikler (DT yer tutucuya çevrilmiş), VoltCAD sembolü olmayan blok tanımları (iç içe olanlarla).
-- Alınmaz (türetilmiş; yerleştirmeden sonra yeniden üretilir): kontak görüntüsü nesneleri (`_cref`), `CREF` öznitelikleri (CAPRAZREF), tel numarası metinleri (`_wno`) ve tel no alanı (TELNUM), rapor nesneleri. UID, tutamaç, yabancı DXF verisi (`_pass`), DT kilidi (`_dtLock`) atılır.
+- Alınmaz (türetilmiş; yerleştirmeden sonra yeniden üretilir): kontak görüntüsü nesneleri (`_cref`), `CREF` öznitelikleri (CAPRAZREF), tel numarası metinleri (`_wno`) ve tel no alanı (TELNUM), rapor nesneleri. UID, tanıtıcı, yabancı DXF verisi (`_pass`), DT kilidi (`_dtLock`) atılır.
 - Varsayılan olarak `ISLEV` / `KONUM` öznitelikleri atılır (makro bulunduğu yapıya bağlanmasın); istenirse korunur.
 - Metinlerdeki `{$AD}` alanları otomatik parametre olur (etiket = ad, varsayılan boş); etiket, birim ve değer setleri `.vmac` dosyasında düzenlenebilir.
 
@@ -34,7 +34,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 ### Yer tutucu ve numaralama
 - Kayıtta her geçerli DT'nin son düzeyindeki sınıf harfleri alınır (`-K1` → `K`, `-QA12` → `QA`). Aynı harfli DT'ler doğal sırayla yuva alır: ilki `{=-K?}`, sonrakiler `{=-K?:2}`, `{=-K?:3}`. DT metni `DT` dışındaki özniteliklerde ve yazılarda tam sözcük olarak geçiyorsa (ör. "-K1 bobini") o da yer tutucuya çevrilir.
 - Çok düzeyli DT (`-A1.K2`) tek düzeyli numara alır (uyarı). Sınıf harfi olmayan DT sabit kalır (uyarı; yerleştirmede çakışabilir, çakışırsa uyarı).
-- Yerleştirmede dolu DT kümesi = yerleştirme noktasının sayfa yapısındaki tüm DT'ler (`src/devices.js collectFunctions` işlevleri + DT taşıyan öteki INSERT'ler; yapı = sayfa yapısı + nesnenin kendi `ISLEV`/`KONUM`'u, DTNUM'daki "yapı başına" kapsamla aynı). Her yer tutucu 1'den başlayarak ilk boş numarayı alır (boşluklar doldurulur, DTNUM `fillGaps` varsayılanı gibi). Yer tutucu sırası: harf → yuva.
+- Yerleştirmede dolu DT kümesi = yerleştirme noktasının sayfa yapısındaki tüm DT'ler (<!-- geliştirici -->`src/devices.js collectFunctions` işlevleri + <!-- /geliştirici -->DT taşıyan öteki INSERT'ler; yapı = sayfa yapısı + nesnenin kendi `ISLEV`/`KONUM`'u, DTNUM'daki "yapı başına" kapsamla aynı). Her yer tutucu 1'den başlayarak ilk boş numarayı alır (boşluklar doldurulur, DTNUM `fillGaps` varsayılanı gibi). Yer tutucu sırası: harf → yuva.
 - Sonuç: aynı makro art arda iki kez yerleştirildiğinde (`-K1`, `-K2`) DT çakışması olmaz; bobin ve kontakları ortak yer tutucuyla aynı yeni DT'yi alır.
 
 ### Bağlantı noktası ve potansiyel birleşmesi
@@ -56,7 +56,7 @@ VoltCAD'in kendi kurgusal çizimleridir; üretici makrosu, kütüphanesi, katalo
 
 Kontak uç numaraları IEC 60947-1 Ek L alışkanlığını izler (bobin A1-A2, ana kontaklar 1-2 / 3-4 / 5-6, yardımcı kontaklarda ilk hane sıra no, ikinci hane işlev); zaman rölesi kontaklarında 5-6 / 7-8 işlev haneleri IEC 60947-5-1 alışkanlığıdır. Madde / ek numaraları baskıya göre doğrulanmalıdır; numaralar proje kabulüdür ve `BN` özniteliğiyle değiştirilebilir (`docs/features/devices.md`). Tel renkleri (priz: L kahverengi, N mavi, PE yeşil-sarı) IEC 60445 Madde 6.2 ile uyumludur (schemnet renk kuralları).
 
-Örnekleri yeniden üretmek: `node tools/macros-generic.mjs`; güncel mi: `node tools/macros-generic.mjs --check` (testte de denetlenir). Örnekler `captureMacro` ile üretildiği için biçimin canlı testidir.
+<!-- geliştirici -->Örnekleri yeniden üretmek: `node tools/macros-generic.mjs`; güncel mi: `node tools/macros-generic.mjs --check` (testte de denetlenir).<!-- /geliştirici --> Örnekler `captureMacro` ile üretildiği için biçimin canlı testidir.
 
 ## Kalıcılık
 - `.vcad`: `docExt.vmac` = proje kütüphanesi + yerleştirme kayıtları (`registerNativeHook('vmac')`); boşsa yazılmaz. Yerleşen nesneler `_vmac` (örnek kimliği) alanını `.vcad`'de nesneyle taşır.

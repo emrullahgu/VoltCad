@@ -1,7 +1,7 @@
 # Bara kuvvetleri (IEC 60865-1), bara kanalı (S12) ve yangın dayanımı (S13)
 
-Dalga 3B birimi **busbar**. Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` "busbar"; SIMARIS/EPLAN araştırması §5.3 S12, S13, S26;
-diğer araçlar araştırması §8.3 "Kısa devre kuvvetleri".
+Dalga 3B birimi **busbar**. <!-- geliştirici -->Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` "busbar"; SIMARIS/EPLAN araştırması §5.3 S12, S13, S26;
+diğer araçlar araştırması §8.3 "Kısa devre kuvvetleri".<!-- /geliştirici -->
 
 | Dosya | İçerik |
 |---|---|
@@ -37,7 +37,7 @@ Tümü proje verisidir (`.vcad` içinde proje `ext` alanı ve pano listesi; DXF'
 - Pano beslemesi `pn.feeder.busway` ya da devre satırı `c.busway` — tipin **kopyası** + `dist: 'end'|'uniform'`, isteğe bağlı `taps: [{pos, I}]`
   (katalog akıllı nesneleri gibi: tip sonradan silinse de hesap çalışır). Uzunluk satırın `L` alanıdır.
 - `ext.fire` — `{autoDetect, cats: {[kategori]: {required, minMinutes, system}}, duMax, thetaFire, ref, verified}`.
-- Satır alanları: `fireClass` (kablo / sistem sınıfı), `busway.fireClass`, `safety` (kategori kimliği ya da `yok`), S13 biçiminde `fe: {class, Lfire, thetaFire}`.
+- Satır alanları: `fireClass` (kablo / sistem sınıfı), `busway.fireClass`, `safety` (kategori kimliği ya da `yok`), `fe: {class, Lfire, thetaFire}`.
 - Pano okunan alanları: `pn.iec61439` (Icw, tcw, Ipk — **değiştirilmez**, `panelRating` çağrılmaz), `ext.thermal.panels[pano].bus`.
 
 Ağ modelinde besleme / devre satırında geçerli `busway` varsa dal `{type: 'busway', busway}` taşır; `kind` değişmez (`feeder` / `circuit` /
@@ -106,7 +106,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 ## Bara kanalı (S12)
 
 - R(θ) = R′20·(1 + α20·(θ − 20))·L, X = X′·L (faz başına). Nötr faz iletkeniyle aynı kabul edilir.
-- **ΔU kabloyla aynı bağıntıdan**: `src/calc.js voltageDrop` bara kanalının birim boy değerleriyle çağrılır (eşdeğer iletkenlik
+- **ΔU kabloyla aynı bağıntıdan**: <!-- geliştirici -->`src/calc.js voltageDrop` <!-- /geliştirici -->bara kanalının birim boy değerleriyle çağrılır (eşdeğer iletkenlik
   k = 1/R′, S = 1; x = X′): ΔU = √3·I·(R·cosφ + X·sinφ) (tek fazlıda 2·I·…). Eşit dağılmış yükte k = 0,5; çıkış listesinde (`taps`) her
   bölümden geçen akım ile bölüm bölüm toplanır. Varsayılan iletken sıcaklığı 20 °C (kabloyla aynı kabul); BARAKANALI ayarından değiştirilebilir.
   Başvuru: IEC 60364-5-52 md. 525 / Ek G.

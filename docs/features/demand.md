@@ -2,7 +2,7 @@
 
 Pano cetvelindeki tek genel eşzamanlılık katsayısının (`ks`) yerine, devreleri yük sınıflarına ayırıp her sınıfa
 kullanıcı tarafından doğrulanabilir bir kural uygulayan talep motoru. Pano ve bina için yük özeti (kurulu kW,
-talep kW, kVA, akım) üretir; sonuç trafo seçimini (KAYIPRAPOR / `src/losses.js`), yük akışını (YUKAKISI) ve
+talep kW, kVA, akım) üretir; sonuç trafo seçimini (KAYIPRAPOR<!-- geliştirici --> / `src/losses.js`<!-- /geliştirici -->), yük akışını (YUKAKISI) ve
 elektrik hesap raporunu besler.
 
 Kaynak: diğer araçlar araştırma belgesi (2026-12-01) §3 "Talep katsayısı (2e-11)" ve §8.1 satır 2e-11; hukuki
@@ -54,12 +54,12 @@ LISP: `(vc:demand)` → bina talebi [kW]; `(vc:demand "TP-1")` → pano talebi [
 
 Tür boşken (`kind` seçilmemiş) açıklamadaki priz, aydınlatma ve motor sözcükleri 13 arayüz dilinde tanınır; büyük/küçük harf,
 aksan ve ı/i farkı önemsizdir ("PRIZ", "Socket outlet", "Außensteckdose"). Açıklamada iki tür geçiyorsa koruması sıkı olan alınır:
-"Aydınlatma ve priz" priz devresidir (30 mA KAK aranır). Sözcükler `src/loadwords.js` içindedir.
+"Aydınlatma ve priz" priz devresidir (30 mA KAK aranır). <!-- geliştirici -->Sözcükler `src/loadwords.js` içindedir.<!-- /geliştirici -->
 
 ### Kural yöntemleri
 
 Kural biçimi: `{method, factor?, steps?: [{upTo, factor}], basis?: 'kW'|'kVA', largest?, note?}`. `upTo: null`
-sınırsız son kademedir. Sınıfın kurulu gücü P = Σ Pel (motorda Pel = P/η, `panel.js` ile aynı); görünür güç
+sınırsız son kademedir. Sınıfın kurulu gücü P = Σ Pel (motorda Pel = P/η<!-- geliştirici -->, `panel.js` ile aynı<!-- /geliştirici -->); görünür güç
 S = Σ P/cosφ (cetvelle aynı aritmetik toplam); Q = Σ √(S² − P²).
 
 | Yöntem | Bağıntı |
@@ -91,7 +91,7 @@ kendi devrelerine uygulanır; üst düzeyde tekrar uygulanmaz (çift indirgeme y
 
 - Proje varsayılanı: `project.ext.demand.profile` (boş = yok).
 - Pano başına: `pn.demand.profile` — boş/yok alan → proje varsayılanı; `"yok"` → profil yok.
-- Profil çözülemeyen panoda kanca `null` döner ve `panel.js` eski yolu (`Pt = Pk · ks`) kullanır; sonuç nesnesine
+- Profil çözülemeyen panoda eski yol (`Pt = Pk · ks`) kullanılır; sonuç nesnesine
   `demand` alanı eklenmez. Proje TALEP ile hiç yapılandırılmamışsa (eklenti verisi yok, pano seçimi yok) hiçbir
   çıktı değişmez.
 
@@ -105,7 +105,7 @@ Bina Pd = Σ_kök Pt · kb,   Sd = Σ_kök (Pt / cosφ) · kb,   I = Sd / (√3 
 ```
 
 `kb` "kök panolar arası eşzamanlılık" alanıdır (vars. 1; yalnız özet ve trafo önerisinde kullanılır).
-Trafo önerisi `src/net/sources.js` `selectTransformer` ile yapılır (kd = 1; eşzamanlılık talepte uygulandı):
+Trafo önerisi <!-- geliştirici -->`src/net/sources.js` `selectTransformer` ile yapılır <!-- /geliştirici -->(kd = 1; eşzamanlılık talepte uygulandı):
 Sgerek = Sd · (1 + yedek) / βmax.
 
 ### Beslenen hesaplar

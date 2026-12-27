@@ -70,11 +70,15 @@ Son kullanılanlar yalnız tarayıcı deposunda (`voltcad.touchpalette.recent`, 
 
 Eklenti komutları, menü öğeleri ve LISP komutları açıkça izin verilmedikçe gizlenir. `MEASURE` / `OLCUBOL` adına rağmen çizime nokta koyar, listede yoktur. Gizlenen komut sayısı palet altında yazılır. Palet dışından gelen bir çalıştırma isteği de (`runEntry`) aynı denetimden geçer.
 
+<!-- geliştirici -->
+
 **inceleme-modu birimi (4C) için sözleşme:**
 
 - İnceleme modu açıkken `document.body` üzerinde `review-mode` sınıfı bulunur **ya da** `VCREVIEW` sistem değişkeni 1'dir. Palet ikisinden birine bakar. Değişken inceleme-modu biriminde tanımlanır.
 - Ek izin ve yasaklar `setPaletteReviewPolicy({allow, deny})` ile verilir (`src/ext/touchpalette.js`). Araç adı, takma ad ya da girdi kimliği kabul edilir; yasak her zaman izinden önce gelir. Menü ve LISP girdileri yalnız kimlikleriyle (`menu:…`, `lisp:…`) izinlenir.
 - Komut satırına doğrudan yazılan komutların engellenmesi inceleme-modu biriminin işidir. Palet yalnız kendi listesini ve kendi çalıştırma yolunu süzer.
+
+<!-- /geliştirici -->
 
 ## Seçenek çipleri
 

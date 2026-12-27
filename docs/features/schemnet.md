@@ -1,7 +1,7 @@
 # Şema ağı: pin düzeyi potansiyel, klemens / fiş, kablo damarları, tel numaralama (Dalga 2c-11)
 
-Kaynak: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §3.1 (E5 potansiyel, E6 tel numaralama, E7 klemens,
-E8 kablo), §4.3 (Katman 2) ve §4.4 (klemens ve kablo modeli), §5.2 satır 2c-11.
+<!-- geliştirici -->Kaynak: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §3.1 (E5 potansiyel, E6 tel numaralama, E7 klemens,
+E8 kablo), §4.3 (Katman 2) ve §4.4 (klemens ve kablo modeli), §5.2 satır 2c-11.<!-- /geliştirici -->
 
 | Modül | İçerik |
 |---|---|
@@ -12,8 +12,8 @@ E8 kablo), §4.3 (Katman 2) ve §4.4 (klemens ve kablo modeli), §5.2 satır 2c-
 | `src/schemrules.js` | Tüm bulgular tek kural paketinde (`schemnet`), rapor satırları |
 | `src/ext/schemnet.js` | Komutlar, diyaloglar, .vcad / DXF kalıcılığı, rapor kaynakları, MESAJLAR bağlantısı |
 
-Tümü saf mantıktır (DOM yok); testler `tests/schemnet*.test.js`, örnek şema `tests/schemnet-fixture.js` (kurgusal,
-jenerik).
+<!-- geliştirici -->Tümü saf mantıktır (DOM yok); testler `tests/schemnet*.test.js`, örnek şema `tests/schemnet-fixture.js` (kurgusal,
+jenerik).<!-- /geliştirici -->
 
 ## Komutlar
 
@@ -34,8 +34,8 @@ Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa ö
 
 ### Düğümler ve bağlantı noktaları
 
-- **İşlev uçları:** `src/devices.js` işlevleri (bobin, kontak, buton, lamba, motor, klemens, kesinti noktası, PE) ve
-  `src/symbols.js` `SCHEM_SYMBOLS` uç meta verisi (`pins: [{n, x, y, dir}]`). Uç dünya konumu ekleme dönüşümüyle bulunur.
+- <!-- geliştirici -->**İşlev uçları:** `src/devices.js` işlevleri (bobin, kontak, buton, lamba, motor, klemens, kesinti noktası, PE) ve
+  `src/symbols.js` `SCHEM_SYMBOLS` uç meta verisi (`pins: [{n, x, y, dir}]`).<!-- /geliştirici --> Uç dünya konumu ekleme dönüşümüyle bulunur.
   Uç adı: BN özniteliğindeki sıra (yoksa sembol varsayılanı, ör. A1/A2); klemenste sembol uç adı (1 üst, 2 alt), başvuru
   metni `-X1:<klemens no>`.
 - **Teller:** tel katmanlarındaki `LINE` / `LWPOLYLINE` / `POLYLINE` (varsayılan katmanlar `E-KUMANDA`, `E-TEL`, `E-TEL-*`,
@@ -64,9 +64,9 @@ Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa ö
 - **Tür:** `POTTUR` özniteliği → ayarlardaki potansiyel listesi (`ad=tür[=renk]`) → addan çıkarım:
   `L1/L2/L3/L → L`, `N → N`, `PE → PE`, `PEN → PEN`, `24V / L+ / +… → DCP`, `0V / M / L- / -… → DCM`, `…VAC → L`, diğerleri `SIG`.
 
-Algoritma fikirleri: birleşim-bul ve sürücü önceliği `src/netgraph.js` ile aynıdır (QElectroTech `conductor.cpp`
+<!-- geliştirici -->Algoritma fikirleri: birleşim-bul ve sürücü önceliği `src/netgraph.js` ile aynıdır (QElectroTech `conductor.cpp`
 eşpotansiyel dolaşımı, KiCad `connection_graph.cpp` sürücü önceliği — GPL-2.0-or-later projeler; yalnız fikir, kod
-kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araştırma belgesi E5); veri biçimi alınmadı.
+kopyalanmadı).<!-- /geliştirici --> Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır<!-- geliştirici --> (araştırma belgesi E5)<!-- /geliştirici -->; veri biçimi alınmadı.
 
 ### Klemens ve fiş (`src/terminals.js`)
 
@@ -82,11 +82,11 @@ kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araş
 ### Kablo (`src/cables.js`)
 
 - Kablo tanımı = `VC_KABLO` sembolü ya da `KABLOTIP` öznitelikli `INSERT`. Öznitelikler: `DT` (-W1), `KABLOTIP`, `KATALOG`
-  (katalog kimliği; `src/catalog.js` kablo kaydı tip ve kesit sağlar), `UZUNLUK` (m; metnin tümü okunur, `1,234` gibi iki anlamlı
+  (katalog kimliği; <!-- geliştirici -->`src/catalog.js` <!-- /geliştirici -->kablo kaydı tip ve kesit sağlar), `UZUNLUK` (m; metnin tümü okunur, `1,234` gibi iki anlamlı
   ya da geçersiz yazım pencerede reddedilir, çizimde kayıtlıysa listeye katılmaz ve `KBL.UZUNLUK` ile bildirilir), `KAYNAK` / `HEDEF` (elle; boşsa bağlı
   uçlardan), `EKRAN` (1), `DAMARLAR` (elle damar listesi).
 - Kablo kimliği `INSERT`'in kalıcı UID'sidir; tel → damar ataması telin `_wire.cable` (UID; çözülemezse DT) ve `_wire.core`
-  alanlarıdır. Araştırma belgesi §4.4'teki `Cable.calcRef` (hesap kablosu bağı) bu birimde yoktur (bkz. sınırlar).
+  alanlarıdır. Hesap kablosuyla bağ (`calcRef`) bu birimde yoktur (bkz. sınırlar).
 - Tip ayrıştırma: `5G1,5` (G: yeşil-sarılı), `4x16` (x: yeşil-sarısız; `-J` eki yeşil-sarılı, `-O` eki yeşil-sarısız),
   `2x2x0,5` (çift bükümlü), ekran: tip kodunda `CY` / `CH` / `(St)` / `-C` ya da EKRAN / SHIELD. Bileşik tip
   (`NYY-J 3x2,5 + 2x1,5`, `4x35+1x16`): `+` ile ayrılan grupların damarları toplanır, kesit ilk (ana) grubundur; her grupta
@@ -134,7 +134,7 @@ sinyaldeki öteki uçlar (karşı uçtakiler hariç) `… ` önekiyle yazılır.
 
 ## Raporlar ve MESAJLAR
 
-Rapor kaynakları (`registerReportSource`, `src/reports.js` yer tutucularını gölgeler):
+Rapor kaynakları<!-- geliştirici --> (`registerReportSource`, `src/reports.js` yer tutucularını gölgeler)<!-- /geliştirici -->:
 
 | Kaynak | Şablon | Satır |
 |---|---|---|
@@ -145,7 +145,7 @@ Rapor kaynakları (`registerReportSource`, `src/reports.js` yer tutucularını g
 
 Bu dört şablon, rapor yöneticisinde açıkça seçilmedikçe varsayılan kitaba girmez.
 
-Kural paketi `schemnet` (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`):
+Kural paketi `schemnet`<!-- geliştirici --> (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`)<!-- /geliştirici -->:
 
 | Kod | Şiddet | Anlam |
 |---|---|---|
@@ -176,7 +176,7 @@ Kural paketi `schemnet` (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`
 | `TEL.SINYALNO` | uyarı | Bir sinyalin tellerinde farklı numaralar |
 | `TEL.NOYOK` | bilgi | Numaralama kullanılan projede numarasız teller |
 
-Aynı klemens numarası `src/crossref.js` `CREF.UCCAKISMA` ile bildirilir (yinelenmez).
+Aynı klemens numarası <!-- geliştirici -->`src/crossref.js` <!-- /geliştirici -->`CREF.UCCAKISMA` ile bildirilir (yinelenmez).
 
 ## Standart dayanakları (madde numaraları baskıya göre doğrulanmalıdır; metin aktarılmadı)
 
@@ -199,5 +199,5 @@ Aynı klemens numarası `src/crossref.js` `CREF.UCCAKISMA` ile bildirilir (yinel
   uzunluğunun güzergâhtan hesabı bu birimde yoktur.
 - Klemens, fiş ve kablolar malzeme listesindedir (`src/schembom.js`); klemens dizisi uzunluğu, köprü malzemesi ve klemens / kablo grafiği (KLEMENSPLAN çizimi)
   sonraki birimlere bırakıldı; veriler rapor kaynaklarından alınabilir.
-- IEC 60204-1 en küçük kesit matrisi (araştırma belgesi E13) bu pakete dahil değildir.
+- IEC 60204-1 en küçük kesit matrisi<!-- geliştirici --> (araştırma belgesi E13)<!-- /geliştirici --> bu pakete dahil değildir.
 - Örnek veriler (`tests/schemnet-fixture.js`) kurgusaldır; hiçbir üretici kütüphanesi, makro ya da biçimi kullanılmadı.

@@ -31,7 +31,7 @@ uygulanmaz: bayrakları kısıtlı olsa da uygulamaları AutoCAD'de hep yüklüd
 | Yol | Dokunulmamış proxy | Taşınan / ölçeklenen proxy | Proxy nesnesi (OBJECTS) |
 |---|---|---|---|
 | DXF, kaynak yaması | kayıt aynen | ham veri aynen, anonim blok + INSERT ile konumlanır | aynen |
-| DXF, tam yeniden yazım | grafik ve veri bitleri aynen; sınıf numarası (91) ve tutamaçlar yeni dosyaya eşlenir | aynı | aynı (DXF kaynağı) |
+| DXF, tam yeniden yazım | grafik ve veri bitleri aynen; sınıf numarası (91) ve tanıtıcılar yeni dosyaya eşlenir | aynı | aynı (DXF kaynağı) |
 | DWG, yerinde kayıt (R2000, R2010–R2018) | **bayt bayt aynı** | yerinde kayıt reddedilir, nedeni gösterilir | bayt bayt aynı |
 | DWG R2000 dönüşümü | grafiği anonim blok + INSERT; raporda "dönüştürülen" | aynı | yazılmaz; raporda "kaybolan" |
 | DXF R12 | grafiği çizgilere patlatılır | aynı | yazılmaz |
@@ -45,8 +45,8 @@ uygulanmaz: bayrakları kısıtlı olsa da uygulamaları AutoCAD'de hep yüklüd
 
 ### DWG'den okuma
 
-libredwg-web tür 498'i eksik verir, tanımadığı sınıfları ise hiç vermez. `src/proxy/dwgproxy.js` bu kayıtları R2000 ve R2010–R2018
-baytlarından kendisi okur. Uygulaması tanınmayan sınıf (tür ≥ 500), AutoCAD'in yaptığı gibi proxy'ye çevrilir. Sınırlar:
+libredwg-web tür 498'i eksik verir, tanımadığı sınıfları ise hiç vermez. <!-- geliştirici -->`src/proxy/dwgproxy.js` bu kayıtları R2000 ve R2010–R2018
+baytlarından kendisi okur.<!-- /geliştirici --> Uygulaması tanınmayan sınıf (tür ≥ 500), AutoCAD'in yaptığı gibi proxy'ye çevrilir. Sınırlar:
 
 - R2004 / R2007 DWG'de yalnız grafik kullanılır (kayıtta anonim blok). R13/R14'te proxy okunamaz; adedi bildirilir.
 - DWG'deki proxy **nesneleri** (OBJECTS) DXF'e taşınmaz ve kayıp raporuna geçer. Yerinde DWG kaydında kalırlar.
@@ -54,7 +54,7 @@ baytlarından kendisi okur. Uygulaması tanınmayan sınıf (tür ≥ 500), Auto
 ### DXF'ten okuma
 
 LibreDWG iki hata yapıyordu: blok tanımındaki proxy'yi model uzayına koyuyor, 160/161 kodlu proxy için verisiz bir kopya üretiyordu. İkisi de
-kayıtta çizimi bozardı. `src/proxy/dxfproxy.js` ham taramayla uyuşmayan kaydı çıkarır; varlık ham gövdeden doğru yere kurulur.
+kayıtta çizimi bozardı. <!-- geliştirici -->`src/proxy/dxfproxy.js` ham taramayla uyuşmayan kaydı çıkarır; varlık ham gövdeden doğru yere kurulur.<!-- /geliştirici -->
 
 ## Grafik metadosyası (`src/proxy/metafile.js`)
 
@@ -76,18 +76,18 @@ ardından `[RL boy, RL tür, veri]` parçalarıdır.
 
 Tür 44 belgede yoktur; alan sırası yalnız yapay veriyle denendi. Bilinmeyen tür boyuyla atlanır.
 
-`entities.js` bu işlemleri sıradan VoltCAD nesnelerine çevirir. XY'ye paralel daire ve yay kesin kalır; eğik olanlar elips ya da 3B çoklu çizgi olur.
+<!-- geliştirici -->`entities.js` bu işlemleri sıradan VoltCAD nesnelerine çevirir.<!-- /geliştirici --> XY'ye paralel daire ve yay kesin kalır; eğik olanlar elips ya da 3B çoklu çizgi olur.
 
 ## Güvenilmeyen girdi
 
 Her boy ve sayı kalan bayta göre denetlenir. Üst sınırlar: 200.000 parça, 1.000.000 nokta, 100.000 işlem, 64 düzey yığın, 256 kırpma köşesi.
 Kırpma işinin de bir bütçesi vardır; aşılırsa kalan geometri kırpılmadan çizilir. Bozuk parça atlanır, sonrakiler okunur.
-Fuzz: `node tools/fuzz.mjs --target proxy --iters 20000`.
+<!-- geliştirici -->Fuzz: `node tools/fuzz.mjs --target proxy --iters 20000`.<!-- /geliştirici -->
 
 ## Yakalama
 
-Uç, orta ve en yakın, çizilen geometriden çalışır. Merkez, çeyrek, teğet ve kesin kesişim için `src/proxy/snap.js` hazırdır ama henüz bağlı
-değildir. `src/snaps.js` içinde, `itemShapes`'in INSERT dalından sonra:
+Uç, orta ve en yakın, çizilen geometriden çalışır. Merkez, çeyrek, teğet ve kesin kesişim yakalanmaz<!-- geliştirici -->: `src/proxy/snap.js` hazırdır ama henüz bağlı
+değildir<!-- /geliştirici -->. <!-- geliştirici -->`src/snaps.js` içinde, `itemShapes`'in INSERT dalından sonra:<!-- /geliştirici -->
 
 ```js
 import { proxyShapes } from './proxy/snap.js';

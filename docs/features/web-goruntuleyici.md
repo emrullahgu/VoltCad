@@ -2,8 +2,8 @@
 
 Ürünleşme planı (`docs/arastirma/2026-12-21-urunlesme-plani.md` §2, §7, §8.1 Ü6.6, §9 karar 11): DWG / DXF / PDF
 açan, katman, ölçüm, pafta ve yazdırma sunan, **kayıt ve düzenleme içermeyen** ücretsiz web ürünü. Kendi alan
-adında barındırılır, analitik içermez, "VoltCAD Pro satın al" bağlantısı taşır. Temeli Dalga 4C salt okunur inceleme
-modudur ([review-mode](review-mode.md)).
+adında barındırılır, analitik içermez, "VoltCAD Pro satın al" bağlantısı taşır. <!-- geliştirici -->Temeli Dalga 4C salt okunur inceleme
+modudur ([review-mode](review-mode.md)).<!-- /geliştirici -->
 
 ## Kullanıcı ne alır
 
@@ -30,6 +30,8 @@ raporu / proje dosyası paketi, hesap ve lisans, bulut depo, uygulama güncellem
 `GIZLILIK`, `YASAL` / `KVKK` ve `CEREZ` komutları görüntüleyicinin gizlilik bildirimini, `HAKKINDA` lisans penceresini açar.
 Çift tık düzenleme penceresi açmaz: nesneyi seçer ve Özellik sekmesini gösterir.
 
+<!-- geliştirici -->
+
 ## Derleme
 
 ```
@@ -52,6 +54,8 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 
 **Yayın derlemesini `VITE_VIEWER_RELEASE=1` ile yapın.** Yer tutucularla derlenirse derleme bir uyarı yazar. `.invalid` alan adları hiçbir zaman gerçek bir adrese çözümlenmez.
 
+<!-- /geliştirici -->
+
 ## Nasıl çalışır
 
 | Parça | Dosya |
@@ -70,6 +74,8 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 | Görünüm PDF / yazdır komutları | `src/ext/reviewprint.js` |
 | WASM yapıştırıcılarındaki `new Function` kullanımının kaldırılması | `src/viewer/noeval.js` |
 | Vite derleme hedefi | `vite.config.viewer.js` |
+
+<!-- geliştirici -->
 
 ### Düzenleme neden yapılamaz (iki katman)
 
@@ -104,11 +110,17 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
    koruması, kaydetme kısayolları ve düğmeleri, pafta "+" düğmesi. Moddan çıkış (Çık, `INCELE`, `VCREVIEW` → 0)
    reddedilir (`lockReview`, `src/ext/review.js`).
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ### Dil katalogları
 
 `tools/viewer-locales.mjs` her dilin ~100 kataloğunu derlemede tek dosyada birleştirir ve görüntüleyiciden erişilen kaynak
 dosyalardaki dizgilere süzer (`t(değişken)` ile çevrilen tablo metinleri de korunur). Birleştirme sırası tam üründekiyle
 aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
+
+<!-- /geliştirici -->
 
 ### Telefon, tablet ve çevrimdışı
 
@@ -148,12 +160,16 @@ Gömülü olmayan Çince, Japonca ve Korece yazılar için Adobe karakter tablol
 gereken tablo iner; çevrimdışı plana girmez, bir kez kullanılınca önbellekte kalır. pdf.js'in eski tarayıcı (`legacy`) derlemesi kullanılır:
 çağdaş derleme iOS 17 / 18 gibi bir iki yıllık tarayıcılarda hiçbir PDF açamaz.
 
+<!-- geliştirici -->
+
 ### Lisans yükümlülüğü (GPL-3)
 
 Paketi web'de yayımlamak "conveying" sayılır (plan §2.2). Derleme `LICENSE.txt` ve `THIRD-PARTY.txt` dosyalarını pakete
 koyar; *Hakkında / Lisans* penceresi sürümü, commit'i, garanti reddini ve kaynak kodu bağlantısını gösterir.
 `VITE_VIEWER_SOURCE_URL`, yayımlanan pakete **karşılık gelen** kaynağa (sürüm etiketi ya da commit) gitmeli ve paket
 yayında kaldıkça açık kalmalıdır; değiştirilmiş, commit'lenmemiş ağaçtan yayın yapmayın.
+
+<!-- /geliştirici -->
 
 ## Gizlilik ve güvenlik
 
@@ -168,7 +184,9 @@ yayında kaldıkça açık kalmalıdır; değiştirilmiş, commit'lenmemiş ağa
 - Gizlilik bildirimi (üst çubuk → *Gizlilik*): KVKK m. 10 öğeleri — veri sorumlusu, işlenen veri ve amaç, hukuki sebep,
   toplama yöntemi, aktarım, saklama süresi, m. 11 hakları ve başvuru adresi. Bildirim metni hukuki danışmanlık yerine
   geçmez; hukuki sebep ve aktarım bölümünü (özellikle sunucu yurt dışındaysa KVKK m. 9) yayından önce hukukçunuza
-  denetletin (plan §2 Türkiye yasal yükümlülükler).
+  denetletin<!-- geliştirici --> (plan §2 Türkiye yasal yükümlülükler)<!-- /geliştirici -->.
+
+<!-- geliştirici -->
 
 ### İşçiler ve `unsafe-eval`
 
@@ -178,6 +196,10 @@ bu, hiçbir DWG / DXF'in açılmamasına yol açar. `'unsafe-eval'` eklemek yeri
 kapanışlara çevirir (`src/viewer/noeval.js`) ve çıktıda kod üretimi kalmışsa durur. Kütüphane sürümü yükseltilince
 desenler tutmazsa test ve derleme hata verir. Bu yüzden siteyi yayına alırken başlıklarla birlikte deneyin:
 yalnız `<meta>` ile (ör. `npm run preview:viewer`) yapılan deneme bu tür sorunları göstermez.
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Barındırma
 
@@ -206,6 +228,8 @@ düzenleyiciyle aynı katmanlı plandır (`docs/features/pwa.md`).
 Özel alan adı: `goruntuleyici.voltcad.invalid` yer tutucusunu (derleme: `VITE_VIEWER_DOMAIN`; sunucu yapılandırması)
 kendi alan adınızla değiştirin. Erişim günlüğünün saklama süresini yasal yükümlülüğünüze göre ayarlayın; günlükleri
 analitik aracına aktarmayın.
+
+<!-- /geliştirici -->
 
 ## Bilinen sınırlamalar
 

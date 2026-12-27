@@ -1,7 +1,7 @@
 # Katı (VSOLID) kesin B-rep alanı — `brep-solid-model`
 
-Dalga 4B birimi. Mevcut VSOLID katısına isteğe bağlı kesin B-rep (OCCT sınır gösterimi) alanı ekler (karar K-B4: ayrı
-`VBREP` türü yok). Saklama, görüntü önbelleği, `.vcad` girdisi ve kesin kütle özellikleri (MASSPROP) bu birimdedir. B-rep
+Dalga 4B birimi. Mevcut VSOLID katısına isteğe bağlı kesin B-rep (OCCT sınır gösterimi) alanı ekler<!-- geliştirici --> (karar K-B4: ayrı
+`VBREP` türü yok)<!-- /geliştirici -->. Saklama, görüntü önbelleği, `.vcad` girdisi ve kesin kütle özellikleri (MASSPROP) bu birimdedir. B-rep
 **üreten** komutlar (kesin boolean, STEP içe aktarma, kesin modelleme) sonraki birimlerdedir (kernel3d-occt-backend, step-io,
 brep-modeling-ops). Onlar sonuçlarını `solidFromShape` ile varlığa çevirir.
 
@@ -10,7 +10,7 @@ brep-modeling-ops). Onlar sonuçlarını `solidFromShape` ile varlığa çevirir
 ## Kullanıcı için
 
 - B-rep'li bir katı, OCCT modülü **kurulu olmasa da** açılır, çizilir, seçilir, DXF'e yazılır. Görünen şey kayıtlı görüntü
-  ağıdır. Açılışta uyarı çıkmaz, indirme sorulmaz (K-B2: modül ilk kullanımda onayla indirilir).
+  ağıdır. Açılışta uyarı çıkmaz, indirme sorulmaz (<!-- geliştirici -->K-B2: <!-- /geliştirici -->modül ilk kullanımda onayla indirilir).
 - **MASSPROP (KUTLEOZ)**: B-rep'li katıda "Kesin (B-rep, …)" bölümü görünür: hacim, yüzey alanı, kütle merkezi, kütle merkezine
   göre atalet momentleri ve çarpımları, asal momentler, dönme yarıçapları (birim yoğunluk ρ = 1). Ağ değerleri karşılaştırma
   için parantez içindedir. Atalet çarpımları Pxy = ∫xy dV (AutoCAD MASSPROP "Products of inertia" ile aynı işaret) olarak

@@ -61,6 +61,8 @@ yapılır. Ana süreç:
 Her gönderimden önce önizleme gösterilir (egress-gate kuralı). Önizlemede istek gövdesi (sistem istemi, geçmiş, araç sonuçları)
 görünür. Anahtar gövdede değildir.
 
+<!-- geliştirici -->
+
 ### Electron IPC (`agent` ad alanı)
 
 | Yöntem | Yük | Dönüş |
@@ -75,6 +77,10 @@ görünür. Anahtar gövdede değildir.
 Olaylar: `head {id, status, headers}`, `chunk {id, seq, text}`. Anahtar hiçbir dönüşte ve olayda yoktur (test: "IPC: anahtar ana
 süreçte kalır").
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ### Anahtar deposu arayüzü (4C agent-keys-privacy için)
 
 ```
@@ -86,6 +92,10 @@ anahtarıyla localStorage'a anahtarsız yazılır. Kalıcı ve şifreli saklama 
 ([agent-keys-privacy](agent-keys-privacy.md)). Masaüstü kasası (`electron/ipc/secrets.cjs`) ana süreçte
 `setKeyResolver(async (provider) => ({key, origin, auth}) | null)` ile bağlanır (bağsız düz dize kabul edilmez); arayüz anahtarı
 `manager.setKey(id, key)` ile girer, bağ yapılandırmadan üretilir.
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Sağlayıcı sözleşmesi
 
@@ -110,12 +120,18 @@ Akış olayları: `text_delta`, `tool_use_start`, `tool_input_delta`, `thinking_
 
 Akış `message_stop` / `[DONE]` / `done:true` gelmeden biterse `stream` hatası verilir. Yarım araç girdisi döngüye gitmez.
 
+<!-- geliştirici -->
+
 ### Hata kodları (`err.code`)
 
 `auth` (401), `permission` (403), `not_found` (404), `too_large` (413), `rate_limit` (429; `err.retryAfter` saniye),
 `quota` (429 `insufficient_quota`, 402), `overloaded` (529 / 503), `timeout` (408 / 504), `bad_request` (400 / 422),
 `server` (5xx), `network`, `stream`, `protocol`, `no_key`, `no_model`, `no_consent`, `cancelled` (iptal ya da önizlemede
 "Vazgeç"), `csp`, `origin`, `no_gate`. Otomatik yeniden deneme yoktur: her deneme yeni bir önizleme açardı.
+
+<!-- /geliştirici -->
+
+<!-- /geliştirici -->
 
 ## Sağlayıcıya özgü notlar
 
@@ -167,6 +183,6 @@ Canlı testler otomatik çalışmaz. Elle denemek için:
 - Web'de kapı `fetch`'e iptal sinyali geçirmez. İptal yanıt okuyucusunu kapatır, bağlantı böyle kesilir.
 - Her istekte önizleme gösterilir. Uzun ajan oturumlarında bu çok sayıda onay demektir. Önizleme politikası egress-gate ve
   agent-keys-privacy birimlerinindir.
-- Token / maliyet sınırı agent-core `budget` seçeneğiyle yapılır. Ücret tablosu yoktur (K-A10 açık).
+- Programla hazır fiyat gelmez. Token ve harcama sınırı ile kendi ücret tablonuz `AJAN` → Ayarlar penceresinde girilir ([agent.md](agent.md)).
 - Düşünme bloğu önbelleği sağlayıcı nesnesi başınadır (64 ileti). Uygulama yeniden açılınca eski geçmişin düşünme blokları
   gönderilmez; API'nin bu durumda nasıl davrandığı modele göre değişir: **doğrulanmalı**.

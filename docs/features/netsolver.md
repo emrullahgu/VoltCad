@@ -58,7 +58,7 @@ LISP: `(vc:netexport "dss")`, `(vc:netexport "matpower" "Mod adı")` → dışa 
   `A·Q = P'·L·U`. Tekil matris (pivot ≤ 10⁻¹³·max|aij|) → `SingularError`.
 - **Faktör yeniden kullanımı**: `refactor(F, A')` aynı örüntülü yeni değerlerde simgesel analizi ve pivot sırasını
   korur (frekans taraması, kademe / sıcaklık değişimi). Örüntü dışı eleman ya da küçülen pivot → `false` (tam ayrıştırma).
-- **Z-bus görünümü**: `zbusView(F)` → `{get(i, j), diag(i), col(j)}`; `src/net/sczbus.js` `zSolve` ile aynı arayüz. Tam
+- <!-- geliştirici -->**Z-bus görünümü**: `zbusView(F)` → `{get(i, j), diag(i), col(j)}`; `src/net/sczbus.js` `zSolve` ile aynı arayüz.<!-- /geliştirici --> Tam
   ters alınmaz; köşegen için geri yerine koyma ilgili sıraya kadar yapılır, sütunlar önbelleğe alınır.
 
 Yöntem kaynakları (yalnız yöntem, kod sıfırdan yazıldı): Gilbert & Peierls 1988; George & Liu 1981 (RCM, en küçük
@@ -66,7 +66,7 @@ derece); Davis 2006 (seyrek doğrudan yöntemler).
 
 ## Y-bus yük akışı (`solver: 'ybus'`)
 
-Model `src/net/loadflow.js` ile aynıdır (docs/features/loadflow.md): her iletken (L1, L2, L3, N) ayrı ağdır, dallar
+Model <!-- geliştirici -->`src/net/loadflow.js` ile aynıdır (docs/features/loadflow.md): <!-- /geliştirici -->her iletken (L1, L2, L3, N) ayrı ağdır, dallar
 arasında karşılıklı kuplaj yoktur. Bu nedenle iki Y matrisi yeter: faz (Z) ve nötr (Zn); her biri bir kez ayrıştırılır.
 
 - Kaynak: `Zs ≠ 0` → Norton eşdeğeri (şönt `1/Zs`, enjeksiyon `E/Zs`); `Zs = 0` (AVR'li jeneratör, evirici) → faz
@@ -86,6 +86,8 @@ Sonuç nesnesi `solveLoadFlow` ile aynı alanlara sahiptir (`V`, `Ibr`, `Iout`, 
 `stats`); `summarize`, raporlar, KAYIPRAPOR ve CSV değişmeden çalışır. Testlerde iki yöntem radyal, gözlü, paralel
 kaynaklı, sıfır empedanslı kuplajlı ve 1 000 baralı ağda yakınsama toleransı içinde aynı sonucu verir.
 
+<!-- geliştirici -->
+
 ## Çözücü işçisi
 
 ```js
@@ -100,6 +102,10 @@ taşınır (Map, Float64Array; işlev yok). İşçi kurulamazsa ya da çökerse 
 parçacığında tamamlanır; `timeout` ve `terminate` desteklenir. Sonraki birimler (`harm`, `mstart` …)
 `registerSolverOp` ile işlem ekler ve modüllerini `solverops.js` sonuna içe aktarır. Kısa devre (`scAnalyze`) ana iş
 parçacığında kalır: ağ modeli işlev içerdiğinden klonlanamaz; ağır Z-bus için `zbus` işlemi kullanılır.
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Ölçüm planı
 
@@ -118,6 +124,8 @@ Sonuç: 10 000 baralı radyal / zayıf gözlü Y-bus'ın ayrıştırması bu mak
 süresi yük modeli değerlendirmesiyle (iterasyon başına) belirlenir. Küçük radyal ağlarda süpürme daha hızlıdır;
 göz sayısı arttıkça (kırılma noktası matrisi yoğun büyür) Y-bus öne geçer. Yoğun Gauss ile aynı sistemde göreli fark
 ~10⁻¹⁴ (n = 400'de seyrek ~1 ms, yoğun ~280 ms).
+
+<!-- /geliştirici -->
 
 ## Ağ dışa aktarımı (tek çekirdek)
 

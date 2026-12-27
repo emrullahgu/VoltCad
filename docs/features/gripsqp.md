@@ -1,6 +1,6 @@
 # Çok işlevli tutamaçlar, Hızlı Özellikler ve GROUP
 
-**Dosyalar:** `src/gripedit.js` (polyline geometrisi), `src/qprops.js` (alan modeli), `src/groups.js` (grup tablosu, DXF okuma/yazma), `src/ext/gripsqp.js` (arayüz ve kayıtlar). Çekirdekte küçük kancalar: `editor.js` (parça orta tutamacı, `onGripHover`, `pickExpand`), `document.js` (`.vcad` için `groups`), `parser.worker.js` (DWG/DXF'ten grupları aktarır), `main.js` (komut satırı otomatik tamamlaması tam yazılmış eklenti komutunu — ör. `G` — çekirdek kısaltmaya çevirmez).
+**Dosyalar:** `src/gripedit.js` (polyline geometrisi), `src/qprops.js` (alan modeli), `src/groups.js` (grup tablosu, DXF okuma/yazma), `src/ext/gripsqp.js` (arayüz ve kayıtlar). <!-- geliştirici -->Çekirdekte küçük kancalar: `editor.js` (parça orta tutamacı, `onGripHover`, `pickExpand`), `document.js` (`.vcad` için `groups`), `parser.worker.js` (DWG/DXF'ten grupları aktarır), `main.js` (komut satırı otomatik tamamlaması tam yazılmış eklenti komutunu — ör.<!-- /geliştirici --> `G` — çekirdek kısaltmaya çevirmez).
 
 ## Ne yapar
 - **Çok işlevli tutamaçlar (LWPOLYLINE / 2B POLYLINE):** Seçili polyline'da köşe tutamaçlarına ek olarak her parçanın ortasında dikdörtgen bir tutamaç görünür. Tutamağın üzerinde kısa süre beklenince menü açılır:
@@ -25,7 +25,7 @@
 - Üç noktadan yay (Yaya dönüştür / yay esnet): `|b| = cot(∠APB/2) = (|u||v| + u·v) / |u×v|`, `u = A−P`, `v = B−P`; P, A→B yönünün sağındaysa `b > 0`.
 - Polyline alanı: Gauss (ayakkabı bağı) toplamı + her yay parçası için daire kesmesi `r²/2·(θ − sin θ)` (işaretli) — tam değer, ayrıklaştırma yok.
 - QP daire alanı → yarıçap: `r = √(A/π)`; çevre → `r = C/(2π)`. Birim dönüşümü: 1 m = 1000 mm = 100 cm; 1 m² = 10⁶ mm² = 10⁴ cm².
-- DXF 2004: `OBJECTS` altındaki `ACAD_GROUP` sözlüğüne `3 ad / 350 tutamaç` girdisi; `GROUP` nesnesi `AcDbGroup`: `300` açıklama, `70` adsız (1/0), `71` seçilebilir (1/0), `340` üye tutamaçları; üyelere `{ACAD_REACTORS 330 <grup>}` kalıcı reaktörü. ezdxf `recover` denetimi 0 hata / 0 düzeltme, `doc.groups` geri okuma test edilir (`tests/gripsqp-dxf.test.js`).
+- DXF 2004: `OBJECTS` altındaki `ACAD_GROUP` sözlüğüne `3 ad / 350 tanıtıcı` girdisi; `GROUP` nesnesi `AcDbGroup`: `300` açıklama, `70` adsız (1/0), `71` seçilebilir (1/0), `340` üye tanıtıcıları; üyelere `{ACAD_REACTORS 330 <grup>}` kalıcı reaktörü. ezdxf `recover` denetimi 0 hata / 0 düzeltme, `doc.groups` geri okuma test edilir (`tests/gripsqp-dxf.test.js`).
 
 ## Kabuller (bu projenin seçimi)
 - Yay parçaya köşe eklenince ilk alt yay özgün başlangıç teğetini, ikinci alt yay bitiş teğetini korur (`b = tan(α/2)`, α teğet–alt kiriş açısı); nokta yayın üzerindeyse geometri birebir bölünür.

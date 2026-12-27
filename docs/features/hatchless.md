@@ -103,9 +103,9 @@ yönü; rastgele 300 ızgara + 240 zincirleme serbest bölgede |A∪B| + |A∩B|
 
 CavalierContours'un yaylı polyline birleştirme ("combine") yöntemi — Jedidiah Buck McCready,
 https://github.com/jbuckmccready/CavalierContours, **MIT lisansı** (`include/cavc/polylinecombine.hpp`; Rust sürümü
-`cavalier_contours`, `pline_boolean.rs`). Kod kopyalanmadı; `src/region.js` içinde JavaScript ile yeniden yazıldı ve
+`cavalier_contours`, `pline_boolean.rs`). <!-- geliştirici -->Kod kopyalanmadı; `src/region.js` içinde JavaScript ile yeniden yazıldı ve
 tek halkalı polyline'dan **çok halkalı (delikli) bölgelere** genişletildi. Parça geometrisi ve kesişimler Dalga 1'in
-`src/offset2d.js` çekirdeğidir (doğru–doğru, doğru–yay, yay–yay; çakışık parçalarda örtüşme uçları).
+`src/offset2d.js` çekirdeğidir (doğru–doğru, doğru–yay, yay–yay; çakışık parçalarda örtüşme uçları).<!-- /geliştirici -->
 
 Toleranslardaki "çizim boyutu" iki işlenenin ortak kutusunun büyük kenarıdır, ama koordinatın yuvarlama payının altına
 inmez: en az 4·10⁹·ε·M (M: en büyük mutlak koordinat, ε = 2,2·10⁻¹⁶). Harita koordinatında (≈ 4 300 000 m) bu ~3,8 m'dir;
@@ -141,8 +141,8 @@ kesişim payı ~4 nm, düğüm birleştirme payı ~0,4 µm olur ve birbirine de�
 
 Sonuç halkalarının yönü kendiliğinden doğrudur. Yön bilgisi bozulmuş girdiler (ör. başka CAD'de aynalanmış DXF)
 için `normalizeLoops` halkaları iç içelik derinliğine göre yeniden yönlendirir (çift derinlik CCW, tek derinlik CW).
-Bölgede taşıma/döndürme/ölçekleme/aynalama `_xf` matrisinde birikir (`document.js` mevcut davranışı); halkalar
-okunurken matris uygulanır, aynada bulge işareti ve halka yönü düzeltilir.
+<!-- geliştirici -->Bölgede taşıma/döndürme/ölçekleme/aynalama `_xf` matrisinde birikir (`document.js` mevcut davranışı); halkalar
+okunurken matris uygulanır, aynada bulge işareti ve halka yönü düzeltilir.<!-- /geliştirici -->
 
 ## Saklama
 
@@ -163,8 +163,8 @@ okunurken matris uygulanır, aynada bulge işareti ve halka yönü düzeltilir.
   kesişen pencere), PDF çıktısı ve sınır kutusu bu ilkellerden gelir.
 - `registerExploder(type, (doc, e) => entity[] | null)` — `modify.js` `explodeEntity` (X/EXPLODE, LISP komut motoru).
 
-Diğer küçük dokunuşlar: `measuregeom.js` (REGION alanı), `dxfwriter.js` (R12'de bölge sınırı), `view3d.js` (yerel
-bölgeyi çizgi olarak göster). Tutamaç: varsayılan taşıma tutamacı (sınır kutusu ortası).
+<!-- geliştirici -->Diğer küçük dokunuşlar: `measuregeom.js` (REGION alanı), `dxfwriter.js` (R12'de bölge sınırı), `view3d.js` (yerel
+bölgeyi çizgi olarak göster).<!-- /geliştirici --> Tutamaç: varsayılan taşıma tutamacı (sınır kutusu ortası).
 
 ## Sınırlar
 

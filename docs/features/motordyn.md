@@ -6,8 +6,8 @@ akışıyla yeniden çözülür ve **hız, akım, moment, motor ucu ve bara geri
 edilir. Ardından bu seriler (ve el ile girilen dalgalı yükler) **IEC 61000-3-3 analitik yöntemiyle Pst / Plt**,
 IEC TR 61000-3-7 toplama yasası ve emisyon payıyla değerlendirilir.
 
-Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) motordyn birimi; "Diğer araçlar" araştırma belgesi
-§8.2 "Dinamik motor hızlanması", §8.3 "Gerilim dalgalanması / flicker". Standart metni ve tablo / eğri değerleri
+<!-- geliştirici -->Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) motordyn birimi; "Diğer araçlar" araştırma belgesi
+§8.2 "Dinamik motor hızlanması", §8.3 "Gerilim dalgalanması / flicker".<!-- /geliştirici --> Standart metni ve tablo / eğri değerleri
 kopyalanmamıştır; formüller yeniden yazılmış, yalnız madde ve standart numaraları verilmiştir. Örnek veriler kurgusaldır.
 
 ## Dosyalar
@@ -115,7 +115,7 @@ J [kg·m²] motor + mile indirgenmiş yük ataletidir (yük tarafı J_yük·(n_y
 ### Ağ gerilimi U(t)
 
 Her adımda motorun hat eşdeğeri yük akışına konur (sabit empedans; çevirici için sabit güç), ağ `LF_SOLVERS` içinden seçili
-çözücüyle (geri/ileri süpürme ya da Dalga 2e-3 Y-bus + seyrek LU) çözülür. Hat empedansı son çözümden bağıl `netTol`'den
+çözücüyle (geri/ileri süpürme ya da <!-- geliştirici -->Dalga 2e-3 <!-- /geliştirici -->Y-bus + seyrek LU) çözülür. Hat empedansı son çözümden bağıl `netTol`'den
 (varsayılan 0,5 %) az değiştiyse yeniden çözülmez. Adım içinde (RK4 ara noktaları) uç gerilimi son çözümden türetilen
 Thevenin eşdeğeriyle hesaplanır: |E| = |U_uç|·|1 + Z_th/Z_hat| (Z_th: kaynak iç empedansı + kaynaktan uca ağaç yolu,
 `theveninZ`), U = |E|·|Z_hat|/|Z_hat + Z_th|; çözüm anlarında yük akışıyla aynıdır. Diğer yükler yük akışı modelindedir;

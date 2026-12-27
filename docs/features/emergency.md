@@ -17,6 +17,8 @@ Hesap çekirdeği `src/light/illum.js`'tir (3B armatür konumu ve duruşu, I(C, 
 
 ## Komutlar
 
+Menü: **Elektrik → Aydınlatma → Acil aydınlatma** (kaçış yolu, denetim, tip ve belge komutları); şeritte **Aydınlatma → Acil aydınlatma**. Öteki komutlar yazılarak çalıştırılır. Önce nesneyi seçin, sonra komutu verin: kaçış yolu için çizgi ya da polyline, alanlar için kapalı polyline. Komut kaçış yolunda genişliği w [m], yüksek riskli alanda görev düzlemi yüksekliğini [m], işarette piktogram yüksekliğini h [m] sorar.
+
 | Komut (Türkçe / İngilizce) | İşlev |
 |---|---|
 | `KACISYOLU`, `KAÇIŞYOLU` / `ESCAPEROUTE` | Seçili polyline ya da çizgiyi kaçış yolu merkez hattı olarak etiketler (genişlik w) ve denetler |
@@ -105,7 +107,7 @@ Bulgu başvurusu etiketli nesnenin UID'sidir, kamaşma bulgularında armatürler
 
 ## Sınır tablosu ve sürümler
 
-`src/rules/en1838.json` yalnız madde numaralarını, sayıları ve VoltCAD'in kendi notlarını içerir; standart metni aktarılmamıştır.
+Kural dosyası yalnız madde numaralarını, sayıları ve VoltCAD'in kendi notlarını içerir; standart metni aktarılmamıştır.
 
 Değerler EN 1838:2013'ün yaygın olarak yayımlanmış sınırlarıdır. EN 1838:2024 yayımlanmış ve 2013 baskısının yerini almıştır. Kamuya açık özetlere göre 2024 baskısındaki değişiklikler şunlardır:
 

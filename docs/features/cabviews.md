@@ -1,6 +1,6 @@
 # Pano görünüşleri (P9), 3B pano (P10) ve NC delik / kesim DXF'i (P8)
 
-**Ne yapar:** Pano yerleşiminden (PANOYERLESIM, `src/cabinet.js` — yalnız okunur) ölçülü 2B imalat görünüşleri (ön, sağdan yan, üstten, kapı dıştan), VSOLID kutulardan oluşan bir 3B pano modeli (ya da çizime nesne eklemeyen 3B önizleme) ve montaj plakası ile kapı için **delik / kesim DXF'i** üretir. DXF'te işlem türü katman adındadır (`NC-KESIM`, `NC-DELIK-Ø`). **G-code / takım yolu üretilmez** — CAM, makine ve insan güvenliği nedeniyle Dalga 4'e bırakılmıştır (Dalga 3 planı §1.2 "Dalga 4+'ya taşınanlar").
+**Ne yapar:** Pano yerleşiminden (PANOYERLESIM<!-- geliştirici -->, `src/cabinet.js` — yalnız okunur<!-- /geliştirici -->) ölçülü 2B imalat görünüşleri (ön, sağdan yan, üstten, kapı dıştan), VSOLID kutulardan oluşan bir 3B pano modeli (ya da çizime nesne eklemeyen 3B önizleme) ve montaj plakası ile kapı için **delik / kesim DXF'i** üretir. DXF'te işlem türü katman adındadır (`NC-KESIM`, `NC-DELIK-Ø`). **G-code / takım yolu üretilmez** — CAM, makine ve insan güvenliği nedeniyle yapılmaz.
 
 Kaynak plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "cabviews"; `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md` §5.3 P8 (plaka ve kapı delik/kesim verisi, DXF katman eşlemesi), P9 (2B pano ön görünüşü, ölçülendirme), P10 (3B pano ve nötr dışa aktarma).
 
@@ -15,12 +15,12 @@ Kaynak plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "cabviews"; `doc
 
 Elektrik → Pano imalatı menüsünde ve şeritte Elektrik → Pano imalatı panelinde üç komutun da girdisi vardır.
 
-**Ad notu:** Plan belgesi çoklu görünüş komutu için `PANOGORUNUS` adını önerir; bu ad Dalga 2c'den beri ön görünüş bloğunu yerleştiren komuta (`src/ext/cabinet.js`, `PANOGÖRÜNÜŞ`, `CABINETVIEW`) aittir ve testlerle korunur. Aynı adın başka işe bağlanmaması kuralı gereği çoklu görünüş `PANOGORUNUSLER` / `CABINETVIEWS` adını alır; `PANOGORUNUS` davranışı değişmemiştir.
+**Ad notu:** `PANOGORUNUS` (`PANOGÖRÜNÜŞ`, `CABINETVIEW`) yalnız ön görünüş bloğunu yerleştirir; çoklu görünüş komutu `PANOGORUNUSLER` / `CABINETVIEWS` adını taşır.
 
 ## Model
 
 ### Görünüş modeli (`src/cabinet/views.js viewModel`)
-- Girdi: `analyzeCabinet` sonucu `A`; 2,5B derinlik `src/cabinet/checks.js modelFromAnalysis` ile kurulur (cabcheck ile **aynı** plaka ofseti, ray yüksekliği ve kapı kabulü).
+- <!-- geliştirici -->Girdi: `analyzeCabinet` sonucu `A`; 2,5B derinlik `src/cabinet/checks.js modelFromAnalysis` ile kurulur (cabcheck ile **aynı** plaka ofseti, ray yüksekliği ve kapı kabulü).<!-- /geliştirici -->
 - Ön görünüş koordinatı (mm): muhafaza sol alt köşesi (0, 0), x sağa, y yukarı (`frontViewEntities` ile aynı).
 - Derinlik `u`: kapı iç yüzünden (u = 0) arka duvara (u = D). Plaka yüzeyi `u_p = D − plaka ofseti`; plakadan z yüksekliğindeki nokta `u = u_p − z`. Böylece cabcheck'teki `z_kapı = D − plaka ofseti` kapı iç yüzü u = 0'a düşer.
 - Ray cihazı `z ∈ [h_ray, h_ray + d]`, plaka cihazı `z ∈ [0, d]`, kanal `z ∈ [0, kanal yüksekliği]`, kapı cihazı `u ∈ [0, d]`.
@@ -46,9 +46,9 @@ Elektrik → Pano imalatı menüsünde ve şeritte Elektrik → Pano imalatı pa
 Metre / cm birimli çizimde (k = 1 / birim_mm) ölçü nesnesine `DIMLFAC = 1/k` yazılır; metin mm gösterir.
 
 ### 3B kutular (`cabinet3dBoxes`, P10)
-WCS: `X = x`, `Y = u` (kapı önde; −Y yönünden bakış ön görünüştür), `Z = y`. Kutular: gövde (5 duvar, sac kalınlığı 1,5 mm tipik; isteğe bağlı kapı levhası), montaj plakası (3 mm tipik), TH35 raylar (35 mm × h_ray), kanallar, **her yerleşen cihaz için bir kutu** ve her kapı cihazı için bir kutu. Ağlar `src/kernel3d/mesh.js box` ile su geçirmez üretilir.
-- **Katı kipi:** her kutu bir VSOLID (`makeSolidEntity`, geçmiş `{op:'import', params:{source:'cabviews', kind}}`); DXF'e çok yüzlü ağ (POLYFACE) olarak yazılır (`src/ext/solid3d.js`), 3B görünüm, kesit ve 3B dışa aktarma (glTF / STL — `export3d.js`) görür. STEP Dalga 4'tedir (OCCT).
-- **Önizleme kipi:** `registerView3dProvider({scene})` — önizleme listesindeki panoların kutuları `collect3D`'ye üçgen + kenar olarak verilir, çizime nesne eklenmez; `E-PANO-3B` katmanı kapalıysa çizilmez.
+WCS: `X = x`, `Y = u` (kapı önde; −Y yönünden bakış ön görünüştür), `Z = y`. Kutular: gövde (5 duvar, sac kalınlığı 1,5 mm tipik; isteğe bağlı kapı levhası), montaj plakası (3 mm tipik), TH35 raylar (35 mm × h_ray), kanallar, **her yerleşen cihaz için bir kutu** ve her kapı cihazı için bir kutu. <!-- geliştirici -->Ağlar `src/kernel3d/mesh.js box` ile su geçirmez üretilir.<!-- /geliştirici -->
+- **Katı kipi:** her kutu bir VSOLID (`makeSolidEntity`, geçmiş `{op:'import', params:{source:'cabviews', kind}}`); DXF'e çok yüzlü ağ (POLYFACE) olarak yazılır (`src/ext/solid3d.js`), 3B görünüm, kesit ve 3B dışa aktarma (glTF / STL — `export3d.js`) görür. STEP yazılmaz.
+- **Önizleme kipi:** <!-- geliştirici -->`registerView3dProvider({scene})` — <!-- /geliştirici -->önizleme listesindeki panoların kutuları `collect3D`'ye üçgen + kenar olarak verilir, çizime nesne eklenmez; `E-PANO-3B` katmanı kapalıysa çizilmez.
 
 ### NC delik / kesim modeli (`src/cabinet/ncdxf.js ncModel`, P8)
 Parça koordinatları (mm): **plaka** montaj yüzünden bakış, plaka sol alt köşesi (0, 0); **kapı** dıştan bakış, kapı sol alt köşesi (0, 0) (ön görünüş koordinatı).
@@ -81,7 +81,7 @@ Parçalar yan yana dizilir: plaka (0, 0)'da, kapı plaka genişliği + `partGap`
 ## Kalıcılık
 - Ayarlar (`view`, `nc`), pano başına elle delik / kesim (`panels[ad].holes / cuts`) ve 3B önizleme listesi (`preview: [{panel, at}]`): proje eklenti verisi `extData('cabviews')` (şema `voltcad.cabviews/1`) → `.vcad`.
 - Çizime eklenen nesneler panoyu taşır: görünüşler `e.cabview`, katılar `e.cab3b = "pano|tür|anahtar"`, NC çizimi `e.cabnc`. `.vcad`'de nesnenin içinde, DXF 2004'te VOLTCAD XDATA alanlarında (`cabview`, `cab3b`, `cabnc`). Yeniden yerleştirmede aynı panonun eski nesneleri **aynı geri alma adımında** silinir.
-- Katmanlar: `E-PANO`, `E-PANO-RAY`, `E-PANO-KANAL`, `E-PANO-CIHAZ`, `E-PANO-OLCU`, `E-PANO-LEJANT` (cabinet.js ile ortak), `E-PANO-KAPI`, `E-PANO-GIZLI`, `E-PANO-3B`; NC katmanları yukarıda.
+- Katmanlar: `E-PANO`, `E-PANO-RAY`, `E-PANO-KANAL`, `E-PANO-CIHAZ`, `E-PANO-OLCU`, `E-PANO-LEJANT`<!-- geliştirici --> (cabinet.js ile ortak)<!-- /geliştirici -->, `E-PANO-KAPI`, `E-PANO-GIZLI`, `E-PANO-3B`; NC katmanları yukarıda.
 
 ## API (saf modüller)
 - `src/cabinet/views.js`: `viewModel(A, {lookup, door, plateT})`, `cabinetViews(A, {k, at, lookup, settings, panel})` → `{entities, dims, views, bbox, VM}`, `frontView / sideView / topView / doorView`, `dimTable(dims)`, `cabinet3dBoxes(VM, {k, origin, shell, shellT, door3d})`, `boxMesh`, `boxTriangles`, `boxSummary`, `mechShape`, `normalizeViewSettings`.
@@ -91,10 +91,10 @@ Parçalar yan yana dizilir: plaka (0, 0)'da, kapı plaka genişliği + `partGap`
 ## Varsayımlar ve sınırlar
 - Muhafaza ölçüleri `analyzeCabinet`'ten gelir (`enc.W × H × D`); kapı = muhafaza ön yüzü (menteşe payı, kapı kenar bükümü ve conta modellenmez). 3B gövde duvarları iç ölçünün dışına eklenir.
 - Ön görünüş kapı açık (plaka yerleşimi) çizilir; kapı cihazları ayrı kapı görünüşündedir. Yan / üst görünüşte gizli çizgi kaldırma yoktur.
-- Cihaz kutusu eksenlere hizalıdır (döndürülmüş cihaz, kol / tutamak çıkıntısı ve gerçek gövde biçimi yok — `model3d` alanı Dalga 4).
+- Cihaz kutusu eksenlere hizalıdır (döndürülmüş cihaz, kol / tutamak çıkıntısı ve gerçek gövde biçimi yok).
 - Plaka cihazı delik şablonu yalnız katalogdan gelir; varsayılan köşe delikleri bir yer tutucudur ve imalat için **kullanılmamalıdır** (varsayılan kapalı).
-- Kablo rakoru / flanş delikleri (gövde tavan / taban) otomatik üretilmez; elle satırla plaka / kapıya eklenebilir, gövde yüzleri Dalga 4'tedir.
-- DXF yalnız geometri taşır; takım, ilerleme, kesim sırası, kerf / tolerans telafisi ve sac açınımı (P7) **üretilmez**. 1:1 PDF şablonu (P8'in ikinci yarısı) PDF yazıcısıyla çizimden basılabilir; ayrı şablon Dalga 4'tedir.
+- Kablo rakoru / flanş delikleri (gövde tavan / taban) otomatik üretilmez; elle satırla plaka / kapıya eklenebilir, gövde yüzleri üretilmez.
+- DXF yalnız geometri taşır; takım, ilerleme, kesim sırası, kerf / tolerans telafisi ve sac açınımı (P7) **üretilmez**. 1:1 PDF şablonu (P8'in ikinci yarısı) PDF yazıcısıyla çizimden basılabilir; ayrı şablon yoktur.
 
 ## Testler
 - `tests/cabviews.test.js`: görünüş ölçüleri = pano modeli (G, Y, plaka konumu, ray zinciri toplamı = plaka Y, D zinciri = kapı boşluğu + en derin önü + plaka ofseti); birim ölçeği (DIMLFAC); ISO 5456-2 yerleşimi ve görünüşlerin örtüşmemesi; katalog footprint / depth; 3B kutu sayısı = cihaz sayısı (+ kapı cihazları), su geçirmez ağ ve hacim; delik istasyonları; kapı kesimi kuralları; NC delik sayısı ve çapları (ray, kanal, katalog şablonu, kapı); R12 DXF katman / yarıçap / yay denetimi ve libredwg ile okunma; seçenekler ve uyarılar.

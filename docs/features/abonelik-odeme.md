@@ -1,15 +1,17 @@
 # Abonelik ve ödeme (sunucu)
 
-Ürünleşme planı Ü6.3 + Ü6.4. Kod `server/billing/` dizinindedir, kurulum adımları `server/README.md`'de anlatılır. Bu
+<!-- geliştirici -->Ürünleşme planı Ü6.3 + Ü6.4. Kod `server/billing/` dizinindedir, kurulum adımları `server/README.md`'de anlatılır.<!-- /geliştirici --> Bu
 birim istemcide çalışmaz ve çizim verisine dokunmaz. VoltCAD masaüstü ve web uygulaması GPL-3 lisansıyla açık kalır.
 Abonelik ücreti yazılımın kendisi için değil, hizmetler için alınır: imzalı resmî sürüm, güncelleme, destek, bulut ve
 veri.
+
+> **Gerçek ödeme henüz kapalıdır.** Bu sayfa satış açıldığında geçerli olacak düzeni anlatır; şu an kart çekilmez ve uygulamada satın alma penceresi yoktur.
 
 ## Kullanıcı ne görür
 
 | Konu | Davranış |
 |---|---|
-| Fiyatlar | Standard 1.649 TL/ay veya 12.999 TL/yıl. Pro 6.399 TL/ay veya 48.999 TL/yıl. Team 5.499 TL/ay veya 41.999 TL/yıl, koltuk başına ve en az 3 koltuk. Team şimdilik yalnız USD ile satılır; TL satışı koltuk sayısını destekleyen iyzico kurgusunu bekliyor. TL fiyatlarına KDV dahildir. Yurt dışı fiyatları USD'dir ve vergi hariçtir. Satışın ilk 12 ayında gelen yeni müşteriye 12 ay süren %40 kurucu indirimi vardır. İndirim bitince sonraki tahsilat liste fiyatından yapılır ve önceden bildirilir. |
+| Fiyatlar | Standard 1.649 TL/ay veya 12.999 TL/yıl. Pro 6.399 TL/ay veya 48.999 TL/yıl. Team koltuk başına ve en az 3 koltukla satılır: 109 USD/ay veya 899 USD/yıl, vergi hariç. Team için TL liste fiyatı 5.499 TL/ay veya 41.999 TL/yıldır, ama TL ile satış henüz açık değildir. TL fiyatlarına KDV dahildir. Yurt dışı fiyatları USD'dir ve vergi hariçtir. Satışın ilk 12 ayında gelen yeni müşteriye 12 ay süren %40 kurucu indirimi vardır. İndirim bitince sonraki tahsilat liste fiyatından yapılır ve önceden bildirilir. |
 | Deneme | Pro'nun tamamı 30 gün denenebilir ve deneme bir kez 14 gün uzatılabilir. Kart istenmez. |
 | Ödeme | Türkiye'de iyzico, yurt dışında Paddle kullanılır. Kart bilgisi ödeme kuruluşunun sayfasına girilir ve VoltCAD sunucusuna gelmez. |
 | Yıllık plan | Yıllık plan kendiliğinden yenilenmez. Dönem bitmeden 30 gün önce onay istenir, 7 gün önce hatırlatılır. Onay verilmezse abonelik dönem sonunda biter ve yeni dönem için para çekilmez. Onay metnindeki tutar, sonraki dönemde çekilecek tutardır. Paddle'da ret, son günden önce geri alınabilir; iyzico'da geri alınamaz. |
@@ -42,5 +44,5 @@ Hukuki metinler ve süreler avukat onayı bekliyor. e-Arşiv entegratörü ve mu
 - Uygulamada satın alma penceresi yoktur; akış yalnız mantık olarak hazır ve sınanmıştır (`src/license/purchase.js`).
 - Fatura bilgisi girme ekranı ve e-Arşiv entegratörü bağlı değildir; TL satışının belgesi bekler.
 - Tam iade aboneliği kendiliğinden bitirmez; yönetici ayrıca iptal eder.
-- Sağlayıcı istekleri ve imzaları gerçek sandbox hesabıyla denenmedi (`server/README.md` "Doğrulanmadı").
-- Yayına alma adımları: `server/DAGITIM.md`.
+- <!-- geliştirici -->Sağlayıcı istekleri ve imzaları gerçek sandbox hesabıyla denenmedi (`server/README.md` "Doğrulanmadı").<!-- /geliştirici -->
+- <!-- geliştirici -->Yayına alma adımları: `server/DAGITIM.md`.<!-- /geliştirici -->

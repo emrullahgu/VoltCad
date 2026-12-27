@@ -1,5 +1,7 @@
 # PDFIMPORT iyileştirmeleri — inceleme düzeltmeleri
 
+<!-- geliştirici -->
+
 Ana belge: [pdfimport2.md](pdfimport2.md). Bu sayfa Dalga 2 incelemesinde bulunan sorunların düzeltmelerini özetler.
 Motor `src/pdfimport2.js`, diyalog `src/ext/pdfimport2.js`, testler `tests/pdfimport2.test.js`.
 

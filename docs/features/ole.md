@@ -1,17 +1,17 @@
 # OLE nesneleri (gömülü Excel/Word), önizleme ve kayıp raporu (Ü2.1, Ü2.2)
 
-AutoCAD'den gelen çizimlerde Excel tabloları çoğunlukla **OLE2FRAME** nesnesidir: nesne Excel'in verisini ve bir önizleme resmini taşır. Eskiden VoltCAD bu nesneyi çizmiyordu ve DWG'den açılan dosyada kayıtta sessizce siliyordu. Kullanıcı "Excel tabloları boş geliyor" diye görüyordu. Ü2.1 bu sorunun hızlı düzeltmesidir (plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §4.1 ve §8.1).
+AutoCAD'den gelen çizimlerde Excel tabloları çoğunlukla **OLE2FRAME** nesnesidir: nesne Excel'in verisini ve bir önizleme resmini taşır. Eskiden VoltCAD bu nesneyi çizmiyordu ve DWG'den açılan dosyada kayıtta sessizce siliyordu. Kullanıcı "Excel tabloları boş geliyor" diye görüyordu. <!-- geliştirici -->Ü2.1 bu sorunun hızlı düzeltmesidir (plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §4.1 ve §8.1).<!-- /geliştirici -->
 
 ## Ne değişti
 
 | Durum | Önce | Şimdi |
 |---|---|---|
-| OLE2FRAME ekranda, PDF'te, baskıda | boşluk | çerçeve, iki köşegen ve ortada "OLE nesnesi: Excel tablosu" etiketi (yer tutucu) |
+| OLE2FRAME ekranda, PDF'te, baskıda | boşluk | önizleme resmi; önizleme okunamazsa çerçeve, iki köşegen ve "OLE nesnesi: Excel tablosu" etiketi (yer tutucu) |
 | DWG'den açılan OLE2FRAME, DXF kaydı | sessizce siliniyordu | `AcDbOle2Frame` kaydı olarak yazılır, veri bayt bayt korunur |
 | DXF'ten açılan OLE2FRAME, taşınınca | anonim `*U` bloğuna sarılıyordu | blok olmadan yazılır; 10/11 ve verinin başlığındaki dört köşe dönüştürülür |
 | `ACAD_TABLE`, grafik bloğu (`*T`) çözülemezse | çizilmiyor, kayıtta yazılamıyordu | satır/sütun ölçülerinden ve hücre metinlerinden ızgara olarak çizilir ve çizgi + yazı olarak kaydedilir |
 | `TOLERANCE`, `SHAPE`, `SECTION`, `*UNDERLAY` (DXF) | yazılamıyor, siliniyordu | ham gövdeleriyle korunur |
-| Kök sözlükteki (NOD) başka uygulama verisi, `ACAD_DATALINK`, PDF tanımları | siliniyordu | korunur; ham varlığın işaretçisi yeni tutamaca çözülür |
+| Kök sözlükteki (NOD) başka uygulama verisi, `ACAD_DATALINK`, PDF tanımları | siliniyordu | korunur; ham varlığın işaretçisi yeni tanıtıcıya çözülür |
 | `MLEADERDXF` | 0 (LEADER + MTEXT) | **1** (yerel MULTILEADER, AutoCAD gibi) |
 | Açılış ve kayıt | uyarı yoktu | açılışta görüntülenemeyen nesne özeti, kayıtta kayıp raporu |
 
@@ -45,7 +45,7 @@ DXF kaydında kaybolan ya da dönüştürülen nesne varsa kayıttan sonra tek s
 - **OLE verisi:** İkili verinin başında AutoCAD OLE başlığı vardır: 2 bayt, ardından dört köşe (sol üst, sağ üst, sağ alt, sol alt; her biri üç adet küçük sonlu float64). libredwg-web köşeleri bu başlıktan okur (`decodeOle2FrameCornersFromData`). Taşıma ve döndürme bu dört köşeye ve 10/11 kodlarına uygulanır, verinin geri kalanı değişmez.
 - **DWG → DXF kodları:** `100 AcDbOle2Frame`, `70` sürüm, `3` program adı, `10/20/30` sol üst, `11/21/31` sağ alt, `71` tür (1 bağlantı, 2 gömülü, 3 statik), `72` alan (0 model, 1 kâğıt), `90` bayt sayısı, `310` satırları (en çok 127 bayt), `1 "OLE"`. Kayıt `ENTITIES` sonuna taşınır, çünkü libredwg-web tanımadığı varlıkta okumayı keser.
 - **Etiket:** program adı ya da verideki "Excel" / "Word" adıyla seçilir. Etiket çizime yazılan dilde çıkar (`tOut`).
-- **Kök sözlük:** Tarama ilk `OBJECTS` nesnesini kök sözlük kabul eder. VoltCAD'in kendi kurduğu girdiler dışındaki girdilerin alt ağaçları saklanır. Yazımın başında tutamaçları ayrılır, tüm sonlandırıcılardan sonra (`extW.late`) yazılır. O ana kadar aynı adla eklenmiş bir girdi varsa atlanır. `.vcad` projesinde de taşınır.
+- **Kök sözlük:** Tarama ilk `OBJECTS` nesnesini kök sözlük kabul eder. VoltCAD'in kendi kurduğu girdiler dışındaki girdilerin alt ağaçları saklanır. Yazımın başında tanıtıcıları ayrılır, tüm sonlandırıcılardan sonra (`extW.late`) yazılır. O ana kadar aynı adla eklenmiş bir girdi varsa atlanır. `.vcad` projesinde de taşınır.
 - **Önizleme yolu (Ü2.2):** OLE başlığından sonra gömülü CFB aranır (`D0 CF 11 E0…`, [MS-CFB]). Kök depolamada ve bir alt düzeyde `\x02OlePresNNN` sunum akışları okunur ([MS-OLEDS] 2.3.4: pano biçimi, hedef aygıt, boyut, veri). Seçim sırası EMF > WMF > DIB. Sunum akışı yoksa `\x01Ole10Native` ve `CONTENTS` taranır; CFB yoksa ham veride EMF/WMF/BMP/PNG/JPEG imzası aranır. Önizleme çerçevesi (EMF: `rclFrame`; WMF: ilk pencere, yoksa yerleştirilebilir başlık) OLE'nin dört köşesine eşlenir; döndürülmüş ve taşınmış OLE'de de doğru durur.
 - **Güvenlik sınırları:** en çok 48 MB OLE verisi, akış başına 32 MB, 8192 dizin girdisi; sektör zincirinde döngü denetimi; metadosyada en çok 500 000 kayıt, 20 000 öğe, 400 000 nokta; resim en çok 4 M piksele seyreltilir. Bozuk veri hata atmaz, yer tutucuya döner. Sonuç OLE verisine göre önbelleğe alınır (taşımada yeniden çözülmez).
 - **Desteklenmeyenler:** kırpma bölgeleri, taramalı/desenli fırçalar (dolgu çizilmez), EMF+ yalnız dosyalar (EMF+ kayıtları yok sayılır; Office çift kip yazdığı için GDI kayıtları yeterlidir).

@@ -16,14 +16,14 @@
 | Yazı | UTF-8. Uzun MTEXT parçaları karakter ortasından bölünmez |
 | Tablolar | LAYER malzeme bağı, BLOCK_RECORD birim ve patlatma alanları, CLASSES örnek sayısı |
 | Nesneler | ATTRIB / ATTDEF, DIMENSION ve tablo sürüm alanları, kırpma alanı; gerçek renk, saydamlık, MTEXT, LWPOLYLINE, HATCH, paftalar ve resimler |
-| Tutamaçlar | `$HANDSEED` bütün tutamaçlardan büyüktür; sahip ve sözlük bağları denetlenir |
+| Tanıtıcılar | `$HANDSEED` bütün tanıtıcılardan büyüktür; sahip ve sözlük bağları denetlenir |
 
 Açılan 2007+ DXF'e kaynak yaması uygulanırken yeni kayıtlar da UTF-8 ve aynı sürüm gruplarıyla yazılır. 2007+ DXF okunurken Türkçe ve diğer ASCII dışı yazılar doğru çözülür. LibreDWG'nin 4096 bayt satır sınırını aşan yazı (her DXF sürümünde) okumadan önce kısa işaretle değiştirilip geri konur; sonraki nesneler kaybolmaz.
 
 Çizimde eklemesi olmayan blok tanımları ve yüklenmiş ama kullanılmayan çizgi tipleri de yazılır (her DXF sürümünde; yalnız PURGE siler). Kullanılmayan anonim bloklar ve dış referansa ait tanımlar yazılmaz; görünürlük durumlu (dinamik) blok hiç eklenmemişse yalnız ilk durumu yazılır.
 
 ## Doğrulama
-Her sürüm LibreDWG ile yeniden okunur; ayrıca okuyucudan bağımsız bir denetçi bölüm sırasını, zorunlu tabloları, sınıfları, alt sınıf işaretlerini, tutamaç tekilliğini, sahip bağlarını ve UTF-8 geçerliliğini denetler.
+Her sürüm LibreDWG ile yeniden okunur; ayrıca okuyucudan bağımsız bir denetçi bölüm sırasını, zorunlu tabloları, sınıfları, alt sınıf işaretlerini, tanıtıcı tekilliğini, sahip bağlarını ve UTF-8 geçerliliğini denetler.
 
 ## Sınırlar
 - **AutoCAD'de açılarak doğrulanmadı.** Önemli teslimlerde hedef programda denetleyin; en çok sınanmış biçim DXF 2004'tür.

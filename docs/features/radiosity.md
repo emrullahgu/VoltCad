@@ -6,8 +6,8 @@ bölünür, yamalardaki doğrudan aydınlık düzeyi armatürlerden (`src/light/
 toplanır. Sonuç hesap yüzeylerinde `Etoplam = Edir + Eind` olarak kullanılır; tavan / duvar aydınlık düzeyleri, kullanım
 faktörü (UF) ve UGR arka plan parıltısı bu çözümün yan ürünüdür.
 
-- Saf hesap: `src/light/radiosity.js` (DOM, three.js ve dış bağımlılık yok; kendi BVH'si)
-- İşçi: `src/light/radiosity.worker.js` (Web Worker; yoksa aynı kod ana iş parçacığında zaman dilimli çalışır)
+- <!-- geliştirici -->Saf hesap: `src/light/radiosity.js` (DOM, three.js ve dış bağımlılık yok; kendi BVH'si)<!-- /geliştirici -->
+- <!-- geliştirici -->İşçi: `src/light/radiosity.worker.js` (Web Worker; yoksa aynı kod ana iş parçacığında zaman dilimli çalışır)<!-- /geliştirici -->
 - Arayüz: `src/ext/radiosity.js` (komut, kancalar, rapor, `.vcad` saklama)
 - Testler: `tests/radiosity.test.js` (analitik), `tests/radiosity-room.test.js` (oda, UF, hesap yüzeyleri, gruplar),
   `tests/radiosity-worker.test.js` (işçi protokolü, iptal, yedek), `tests/radiosity-ext.test.js` (komut, kancalar, saklama)
@@ -31,8 +31,8 @@ duvar armatürü çözüme girer). Çözüm ve bayatlık imzası aynı ölçüt�
 
 ## Model
 
-Birimler metre; yamalar `room.js toPatches(room, maxSize)` çıktısıdır: döşeme (yukarı), tavan (aşağı), duvar parçaları
-(içe), açıklıklar (içe; kendi ρ'sı, geçen ışık kaybolur), engel yüzeyleri (üst, yanlar, havadakinin altı). Yama kenarı
+<!-- geliştirici -->Birimler metre; yamalar `room.js toPatches(room, maxSize)` çıktısıdır: döşeme (yukarı), tavan (aşağı), duvar parçaları
+(içe), açıklıklar (içe; kendi ρ'sı, geçen ışık kaybolur), engel yüzeyleri (üst, yanlar, havadakinin altı).<!-- /geliştirici --> Yama kenarı
 otomatikte `min(0,25 m, d/20)` (d: odanın en büyük boyutu), toplam yama sayısı ~2500'ü aşmayacak biçimde büyütülür.
 
 Yama *i*: alan `A_i`, yansıtma `ρ_i`, doğrudan aydınlık düzeyi `E_dir,i`, çıkış yoğunluğu (exitance) `M_i` [lm/m²],
@@ -48,10 +48,10 @@ korunumu) türetilmiştir; standart metni kopyalanmamıştır.
 
 ### Doğrudan bileşen (yamalarda)
 
-`illum.js` 3B nokta kaynak çekirdeği: `E = k · I(C, γ) · max(0, ŵ·n̂) / d²` (alan kaynak alt bölümlemesi dahil). Nokta yama
+<!-- geliştirici -->`illum.js` 3B nokta kaynak çekirdeği: `E = k · I(C, γ) · max(0, ŵ·n̂) / d²` (alan kaynak alt bölümlemesi dahil).<!-- /geliştirici --> Nokta yama
 merkezinden 1 mm içeride, normal yama normalidir; armatüre `3 · √A` yakınındaki yamalarda 3×3 alt noktanın ortalaması alınır
-(karar armatür başına verilir, böylece grup ayrıştırması tam doğrusal kalır). Görünürlük `room.js occluder(room)` ile
-(engel prizmaları, içbükey odada duvarlar).
+(karar armatür başına verilir, böylece grup ayrıştırması tam doğrusal kalır). <!-- geliştirici -->Görünürlük `room.js occluder(room)` ile
+(engel prizmaları, içbükey odada duvarlar).<!-- /geliştirici -->
 
 ### Biçim çarpanları
 
@@ -104,8 +104,8 @@ Nokta *p*, yüzey normali *n*: kosinüs ağırlıklı, katmanlı (stratified) ya
 E_ind(p) = π · ortalama(L) = ortalama(M_çarpılan)
 ```
 
-Diğer ölçü türlerinde (Ez, Esz, Ehs, E_göz) tüm küre düzgün örneklenir: `E = 4π · ortalama(L · f(ω))`; `f` illum.js nokta
-kaynak çarpanıyla aynıdır (Ez: `sin ε / π`, Esz: `sin ε · (1 + cos α) / π`, Ehs: `(1 + cos ε) / 4`). Düzgün alanda tüm ölçü
+<!-- geliştirici -->Diğer ölçü türlerinde (Ez, Esz, Ehs, E_göz) tüm küre düzgün örneklenir: `E = 4π · ortalama(L · f(ω))`; `f` illum.js nokta
+kaynak çarpanıyla aynıdır (Ez: `sin ε / π`, Esz: `sin ε · (1 + cos α) / π`, Ehs: `(1 + cos ε) / 4`).<!-- /geliştirici --> Düzgün alanda tüm ölçü
 türleri `π·L` verir (testte doğrulanır). Örnekleme tohumludur (aynı nokta → aynı sonuç). `method: 'exact'` normal türü
 ölçülerde `Σ_j M_j · F_p→j` (nokta–çokgen, görünürlükle) toplamını kullanır.
 
@@ -113,6 +113,8 @@ türleri `π·L` verir (testte doğrulanır). Örnekleme tohumludur (aynı nokta
 
 `utilisationFromRadiosity(room, sol, sahne, {lampFlux})`: çalışma düzleminin tamamında (kenar bandı yok, 0,25 m ızgara)
 `UF = Ē_wp · A / Φ_lamba`. `RADYOZITE` tablosu MF = 1'e indirgenmiş değeri ve `ODAUF` yaklaşığını yan yana verir.
+
+<!-- geliştirici -->
 
 ## Kancalar (ext-api)
 
@@ -124,6 +126,8 @@ türleri `π·L` verir (testte doğrulanır). Örnekleme tohumludur (aynı nokta
 | `registerReportSection` | mevcut | Proje raporu: oda yüzeyi tablosu (A, ρ, Edir, Eind, E, L) |
 | `registerNativeHook('radiosity')` | mevcut | `.vcad` saklama |
 | `getRooms` | mevcut | Oda modelleri (ODA) |
+
+<!-- /geliştirici -->
 
 ## Saklama
 
@@ -149,7 +153,7 @@ kurulamazsa ya da çökerse iş ana iş parçacığında zaman dilimli (40 ms) y
 
 | Test | Referans | Sonuç / tolerans |
 |---|---|---|
-| Eşit paralel dikdörtgenler, birim küp karşı yüzler | Howell C-11 kapalı biçimi, `glare.js boxFormFactors` | 1e-9 bağıl; küp 0,1998 |
+| Eşit paralel dikdörtgenler, birim küp karşı yüzler | Howell C-11 kapalı biçimi, <!-- geliştirici -->`glare.js boxFormFactors`<!-- /geliştirici --> | 1e-9 bağıl; küp 0,1998 |
 | Ortak kenarlı dik dikdörtgenler, birim küp komşu yüzler | Howell C-14 kapalı biçimi | 1e-9 bağıl; küp 0,2000; 1 + 4 yüz toplamı 1 |
 | Ötelenmiş paralel / dik dikdörtgenler | nokta–çokgen sayısal integrali (120×120) | %1 (ölçülen < %0,01); toplamsallık, karşılıklılık |
 | Nokta–çokgen biçim çarpanı | köşe dikdörtgen kapalı biçimi, sonsuz düzlem → 1 | 1e-9 / 1e-3 |
@@ -168,6 +172,8 @@ kurulamazsa ya da çökerse iş ana iş parçacığında zaman dilimli (40 ms) y
 Hız (Node, tek iş parçacığı, tipik dizüstü): 6 × 4 × 3 m kutu oda, 0,25 m yama (1728 yama) ≈ 0,7–0,8 s; 0,5 m yamalı
 döndürülmüş / engelli odalar 0,05–0,2 s.
 
+<!-- geliştirici -->
+
 ### CIE 171:2006 test durumları (plan)
 
 CIE 171:2006 ("Test cases to assess the accuracy of lighting computer programs") nokta kaynak, alan kaynak ve karşılıklı
@@ -184,6 +190,8 @@ yayımladığı errata listesi dikkate alınmalıdır.
 5. Engel / gölge içeren sahneler — Aşama B (BVH ile genel ışın atışı) kapsamında genişletilecek.
 
 Bağımsız karşılaştırma için Radiance `rtrace -I` yalnız geliştirici ortamında kullanılabilir (ürüne girmez).
+
+<!-- /geliştirici -->
 
 ## Kabuller ve sınırlar
 

@@ -71,7 +71,7 @@ Menü çubuğunda **Elektrik → Güneş enerjisi (GES)** altında "GES / BESS b
 | `normal` | yok | en yüksek (maxLoad %) | dal güç yönünün karşılaştırması |
 | `charge` (yalnız depolama varsa) | FV yok, BESS şarjda | en yüksek | gerilim düşümü, trafo yüklenmesi |
 
-Her durum `src/net/loadflow.js` ile faz bazında (L1, L2, L3, N) çözülür; iletken sıcaklığı, R20 kaynağı ve eşzamanlılık
+Her durum <!-- geliştirici -->`src/net/loadflow.js` ile <!-- /geliştirici -->faz bazında (L1, L2, L3, N) çözülür; iletken sıcaklığı, R20 kaynağı ve eşzamanlılık
 YUKAKISI ayarlarından gelir. Eviriciler **gerilim kaynağı listesinden çıkarılır** ve sabit güç enjeksiyonu (negatif yük,
 `fixed`, pano ks uygulanmaz) olarak bağlandıkları düğüme eklenir: yük akışındaki varsayılan "uç gerilimi ayarlı ideal
 kaynak" modeli gerilim yükselmesini gösteremez. Tek fazlı bağlantıda enjeksiyon faz-nötr yapılır (dengesizlik ve nötr akımı
@@ -113,8 +113,8 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
   evirici, arızalı fazda `k·Sr/U0` verecek eşdeğer 3 faz kaynakla (`Sr' = 3·Sr`, `Ur' = √3·U0`) eklenir — tek fazın
   katkısını üç faza yazan güvenli taraf üst sınırı. k ürün / kullanıcı verisidir (tipik 1,0–1,5; standart
   değeri değildir). IEC 60909-0:2016'daki tam dönüştürücülü santral birimi yaklaşımı (akım sınırlı kaynak, süperpozisyon)
-  aynı yapıdadır — **madde numarası doğrulanmalı**. Ağ içi dağılım `src/sc60909.js` `faultCurrents`:
-  `Ik3 = (E + Σ|Zij|·Ij)/|Z1|` (her katkı kendi sınırını aşamaz). En küçük akımda evirici katkısı alınmaz (güvenli taraf).
+  aynı yapıdadır — **madde numarası doğrulanmalı**. <!-- geliştirici -->Ağ içi dağılım `src/sc60909.js` `faultCurrents`:
+  `Ik3 = (E + Σ|Zij|·Ij)/|Z1|` (her katkı kendi sınırını aşamaz).<!-- /geliştirici --> En küçük akımda evirici katkısı alınmaz (güvenli taraf).
 - **Kesme kapasitesi**: pano I"k3 max (üretimli) ≤ Icn (`pano.Icn`, kA). Üretim olmadan uygunken üretimle aşılıyorsa
   `GEN.ICN` (hata), zaten aşılıyorsa `GEN.ICN.PRE` (uyarı; KISADEVRE / pano denetimi de bildirir).
 - **Kör bölge payı**: `Ik3conv / Ik3` ≥ %10 olan baralarda bilgi bulgusu (üst koruma evirici payını görmeyebilir).
@@ -122,7 +122,7 @@ Standart metni kopyalanmadı; bağıntılar devre teorisinden kendi türetimimiz
   eşiğini** aşarsa uyarı (yönsüz korumada başka fiderdeki arızada ters yönde ani açma). Eşik `pano.feeder.Ii` [A]; yoksa
   eğrinin ani açma bölgesi alt sınırı `m·In` (IEC 60898-1 ani açma bölgeleri: B 3–5, C 5–10, D 10–20·In; eğri girilmemişse
   C); In `pano.feeder.In`, yoksa pano hesabındaki ana şalter In. `Σ Ik` birkaç·In düzeyinde termik (dakika) bölgesinde
-  kalır; arıza süresi içinde açma beklenmediğinden anma akımıyla karşılaştırılmaz. Kesin değerlendirme TCC / seçicilik (EGRI) ile yapılır.
+  kalır; arıza süresi içinde açma beklenmediğinden anma akımıyla karşılaştırılmaz. Kesin değerlendirme TCC / seçicilik (`TCC`) ile yapılır.
 - **Ters güç**: `maxgen` durumunda kaynak P < 0 (şebekeye); dalda P_maxgen < 0 iken P_normal > 0 ise yön dönüyor.
   Ters yönde trafo yüklenmesi `|S|/Sr` ile kural sınırı karşılaştırılır; şarj durumunda da yüklenme denetlenir.
 - **İhracat**: `P_ihracat = −Σ P_kaynak` (maxgen, gerilim kaynakları); sınır ayardan, yoksa kural kümesinden. GESBAGLANTI
@@ -208,10 +208,10 @@ checks[], issues[], counts, totals}`.
 - OG ağı modellenmez; OG bağlantı noktası yükselmesi tek empedanslı (S"kQ) doğrusal yaklaşımdır. OG dağıtım fiderindeki
   diğer üretim / yük ve kademe değiştirici dikkate alınmaz.
 - Tek gerilim seviyesi (AG) varsayılır; ayrı OG baraları ve trafo kademe denetimi yoktur.
-- Evirici kısa devre katkısı üretici verisidir; negatif bileşen ayrıntısı yoktur (shortcircuit.js `Ilimit1` kaynak ayarı
+- Evirici kısa devre katkısı üretici verisidir; negatif bileşen ayrıntısı yoktur (<!-- geliştirici -->shortcircuit.js <!-- /geliştirici -->`Ilimit1` kaynak ayarı
   kullanılabilir). Tek faz evirici katkısı simetrik arızada güvenli taraf üst sınırıyla (üç faza birden) alınır.
 - Sempatik açma ve kör bölge yalnız göstergedir; koruma ayarı koordinasyonu TCC / seçicilik birimiyle yapılır.
-- FV DC tarafı (Voc, string, DC koruma) bu birimin değil `src/pv/strings.js` ve 2e-7'nin işidir.
+- FV DC tarafı (Voc, string, DC koruma) burada hesaplanmaz: `STRING` ve `GESDC` komutlarını kullanın.
 - Bağlantı ön değerlendirmesi mühendislik yardımcısıdır; TEİAŞ / EDAŞ bağlantı görüşünün, resmî başvuru formlarının ve
   yetkili mühendis onayının yerine geçmez.
 

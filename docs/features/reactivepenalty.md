@@ -48,7 +48,7 @@ Girilmemiş sayaç okuması 0 sayılmaz: o dönemin oranı boş kalır, bilinen 
 - Yıllık karşılık = toplam bedel · 12 / dönem sayısı (dönem bir ay kabul edilir).
 - Güç P = demant; demant yoksa aktif enerji / saat × pay (varsayılan 720 saat, ×1,25).
 - Qc = P · (tanφ₁ − tanφ₂), hedef cos φ₂ = 0,99. En büyük Qc isteyen dönem belirleyicidir. Girilen hedef, uygulanan endüktif sınırın %90'ını
-  sağlamıyorsa hesap bunu sağlayan daha yüksek hedefle yapılır ve öneride yazılır. Kademe planı `src/compensation.js` ile aynıdır.
+  sağlamıyorsa hesap bunu sağlayan daha yüksek hedefle yapılır ve öneride yazılır. <!-- geliştirici -->Kademe planı `src/compensation.js` ile aynıdır.<!-- /geliştirici -->
 - Kapasitif aşımda fazla güç = (kapasitif − sınır · aktif) / saat; reaktör ya da kademe azaltma önerilir.
 - Yatırım birim maliyeti girilirse geri ödeme süresi yazılır.
 
