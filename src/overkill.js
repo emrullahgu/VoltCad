@@ -93,6 +93,17 @@ const META_KEYS = new Set(['handle', 'uid', 'ownerHandle', 'ownerBlockRecordSoft
 const PROP_KEYS = new Set(['layer', 'colorIndex', 'color', '_hex', 'colorName', 'lineType', 'lineTypeScale', 'lineweight', 'thickness',
   'transparency', 'plotStyleName', 'plotStyle', 'plotStyleHandle', 'materialName', 'material', 'materialHandle']);
 
+/** Dosyadan gelen kimlik ve geçiş kayıtları: yinelenen nesnelerde de farklıdır, veri imzasına girmez */
+const FILE_KEYS = new Set(['_pass', '_vcx', '_dwgRaw', '_srcUid', '_seq', '_bh', '_native']);
+/** VoltCAD verisinin imzası (alan sırası önemsiz): oda, açıklık, devre, alan kimliği… farklıysa nesneler birbirinin yinelemesi değildir */
+export function dataKey(e) {
+  const sort = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : Array.isArray(v) ? v.map(sort) : v);
+  const ks = Object.keys(e).filter((k) => k[0] === '_' && e[k] != null && !PROP_KEYS.has(k) && !FILE_KEYS.has(k)).sort();
+  return ks.length ? '|D' + JSON.stringify(ks.map((k) => [k, sort(e[k])])) : '';
+}
+/** Oda modelinin parçası (sınır, açıklık, engel, hesap yüzeyi): yalnız birebir yinelemesi silinir, başkasıyla birleştirilmez */
+export const isRoomPart = (e) => !!(e._room || e._roomop || e._roomob || e._calcsurf);
+
 /** Toleranslı derin eşitlik (sayılar |a−b| ≤ tol; tanımsız = yok) */
 export function deepEqualTol(a, b, tol, top = true) {
   if (a === b) return true;
@@ -334,7 +345,7 @@ export function simplifyPolylineVertices(vertices, closed, tol = 1e-6, { ignoreW
 /** Polyline nesnesini sadeleştirir (yeni nesne ya da değişmediyse null) */
 export function simplifyPolyline(e, tol = 1e-6, opts = {}) {
   const raw = e.vertices || [];
-  if (raw.some((q) => q.flag & 16) || e.type === 'POLYLINE3D') return null; // eğri uydurulmuş / 3B polyline: dokunulmaz
+  if (raw.some((q) => q.flag & 16) || e.type === 'POLYLINE3D' || e._room?.wr) return null; // eğri uydurulmuş / 3B polyline, duvar başına ρ'lu oda (köşe = duvar): dokunulmaz
   const closed = (e.flag & 1) === 1;
   const r = simplifyPolylineVertices(raw, closed, tol, opts);
   if (!r.removed) return null;
@@ -425,11 +436,11 @@ export function overkillEntities(list, opts = {}) {
       const ext = e.extrusionDirection;
       const flat = !ext || (Math.abs(ext.x || 0) < 1e-12 && Math.abs(ext.y || 0) < 1e-12 && ext.z > 0);
       if (!flat) { others.push(it); continue; }
-      const pk = propKey(e, ig);
+      const pk = propKey(e, ig) + dataKey(e);
       if (t === 'LINE') {
         const z0 = e.startPoint.z || 0, z1 = e.endPoint.z || 0;
         if (Math.abs(z0 - z1) > tol) { others.push(it); continue; }
-        lines.push({ it, e, pk: pk + '|z' + Math.round(z0 / Math.max(tol, 1e-12)), a: [e.startPoint.x, e.startPoint.y], b: [e.endPoint.x, e.endPoint.y], z: z0 });
+        lines.push({ it, e, pk: pk + '|z' + Math.round(z0 / Math.max(tol, 1e-12)), a: [e.startPoint.x, e.startPoint.y], b: [e.endPoint.x, e.endPoint.y], z: z0, solo: isRoomPart(e) });
       } else if (t === 'ARC' || t === 'CIRCLE') {
         const z = e.center.z || 0;
         const c = [e.center.x, e.center.y], r = e.radius;
@@ -514,6 +525,7 @@ function processLines(lines, fixedSegs, o, ctx) {
     const pr = (p) => (p[0] - R.a[0]) * ux + (p[1] - R.a[1]) * uy;
     const iv = (L) => { const t0 = pr(L.a), t1 = pr(L.b); return t0 <= t1 ? [t0, t1] : [t1, t0]; };
     const [sa, ea] = iv(A), [sb, eb] = iv(B);
+    if (A.solo && (Math.abs(sa - sb) > tol || Math.abs(ea - eb) > tol)) return; // pk eş: ikisi de oda parçası
     rel.push({ i, j, sa, ea, sb, eb, ov: Math.min(ea, eb) - Math.max(sa, sb) });
   });
   const gone = new Set();

@@ -11,16 +11,18 @@
 import { worldVerts } from '../geometry.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerTab, registerView3DAddon,
-  registerRoomProvider, registry, getHost, extData, getRooms,
+  registerRoomProvider, registerTxHook, registry, getHost, extData, getRooms,
 } from '../ext-api.js';
 import {
   buildRoom, sanitizeRoomDef, encodeRoomDef, decodeRoomDef, sanitizeOpeningDef, encodeOpeningDef, decodeOpeningDef, sanitizeObstacleDef,
   encodeObstacleDef, decodeObstacleDef, attachToWall, classifyOpeningBlock, orientedFootprint, roomStats, roomIndex, walls, toThree,
-  utilisationFactor, lumenFromRoom, pointInRing, cleanRingInfo, ringCentroid, signedArea, describeRoom, DEFAULT_RHO, ROOM_DEFAULTS, OPENING_KINDS, OPENING_DEFAULTS,
+  utilisationFactor, lumenFromRoom, pointInRing, cleanRingInfo, ringCentroid, signedArea, describeRoom, remapWallRho, DEFAULT_RHO, ROOM_DEFAULTS, OPENING_KINDS, OPENING_DEFAULTS,
 } from '../light/room.js';
 import { flattenLoop, sanitizeSurfDef } from '../light/calcsurf.js';
 import { loopArea } from '../region.js';
 import { findBoundary } from '../boundary.js';
+import { elevationOf, piecesOf } from '../modify.js';
+import { validUid, newUid } from '../uid.js';
 import { linePath } from '../editor.js';
 import { _internal as LC } from './lightcalc.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, decimalSep, fmtNum } from '../i18n.js';
@@ -56,6 +58,35 @@ const toMeter = () => { const u = getHost()?.unitMm?.(); return u > 0 ? u / 1000
 /** Polyline köşeleri (dünya; OCS Z = −1'de x ve bulge işareti çevrilir) */
 const vertsOf = (e) => worldVerts(e);
 const ringOf = (e, k) => flattenLoop(vertsOf(e)).map((v) => v * k);
+/** Nesnenin kotu [m] */
+const zOf = (e, k) => (e.type === 'INSERT' ? (e.extrusionDirection?.z < -0.5 ? -1 : 1) * (e.insertionPoint?.z || 0) : elevationOf(e)) * k;
+
+// aynı geri alma adımında: köşe eklenip silinen sınırda duvar başına ρ duvarını, odasıyla kopyalanan hesap yüzeyi kopya odayı izler
+registerTxHook({
+  before(doc, changes) {
+    for (const { before: b, after: a } of changes) {
+      if (!b || !a || !isRoom(b) || !isRoom(a) || !b._room.wr || JSON.stringify(b._room.wr) !== JSON.stringify(a._room.wr)) continue;
+      const k = toMeter(), was = ringOf(b, k), now = ringOf(a, k);
+      if (was.length === now.length) continue;
+      try { const wr = remapWallRho(b._room.wr, was, now); a._room = { ...a._room, wr }; if (!wr) delete a._room.wr; } catch { /* geçersiz sınır: oda modeli uyarır */ }
+    }
+    const copies = new Map(), surfs = [];
+    for (const c of changes) {
+      const u = c.before == null && c.after?._srcUid;
+      if (!u) continue;
+      if (!copies.has(u)) copies.set(u, []);
+      copies.get(u).push(c);
+      if (c.after._calcsurf?.rm) surfs.push([c.after, copies.get(u).length - 1]); // DİZİ: kaynağın kaçıncı kopyası
+    }
+    for (const [e, n] of surfs) {
+      const room = copies.get(e._calcsurf.rm)?.[n];
+      if (!room) continue;
+      if (!validUid(room.after.uid)) room.after.uid = newUid();
+      room.keepUid = true; // yüzey yeni UID'yi bilmeli: damga (uid.js) değiştirmesin
+      e._calcsurf = { ...e._calcsurf, rm: room.after.uid };
+    }
+  },
+});
 /** Nesnenin çizim ilkellerinden plan noktaları (yazılar hariç) */
 function primPoints(it, k) {
   const out = [];
@@ -93,47 +124,56 @@ export function collectRooms(doc, k = toMeter(), { tol = +store().params.tol || 
       if (e.type === 'LINE') pts = [[e.startPoint.x * k, e.startPoint.y * k], [e.endPoint.x * k, e.endPoint.y * k]];
       else if (isPoly(e)) { const v = vertsOf(e); pts = v.map((p) => [p.x * k, p.y * k]); }
       else pts = primPoints(it, k);
-      if (pts.length) ops.push({ pts, def: e._roomop, src: e.uid ?? id, block: e.type === 'INSERT' });
+      if (pts.length) ops.push({ pts, def: e._roomop, src: e.uid ?? id, block: e.type === 'INSERT', z: zOf(e, k) });
       continue;
     }
     if (isObstacle(e)) {
       let ring = null;
       if (e.type === 'INSERT') ring = orientedFootprint(primPoints(it, k), e.rotation || 0);
       else ring = ringOf(e, k);
-      if (ring) obs.push({ ring, def: e._roomob, src: e.uid ?? id });
+      if (ring) obs.push({ ring, def: e._roomob, src: e.uid ?? id, z: zOf(e, k) });
       continue;
     }
     if (e?.type === 'INSERT') {
       const kind = classifyOpeningBlock(e.name, pats);
-      if (kind) { const pts = primPoints(it, k); if (pts.length) autoBlocks.push({ pts, def: { k: kind === 'door' ? 'd' : 'w', n: e.name }, src: e.uid ?? id, auto: true, block: true }); }
+      if (kind) { const pts = primPoints(it, k); if (pts.length) autoBlocks.push({ pts, def: { k: kind === 'door' ? 'd' : 'w', n: e.name }, src: e.uid ?? id, auto: true, block: true, z: zOf(e, k) }); }
     }
   }
   const sel = only ? rooms.filter((r) => only.has(r.id)) : rooms;
   if (!sel.length) return [];
+  /** Yakından uzağa sıralı adaylardan ilki; kotu onun katında değilse, kotun düştüğü başka kattaki (düşeyde örtüşmeyen) oda */
+  const onFloor = (cands, z) => {
+    const lo = (r) => r.def.zf ?? ROOM_DEFAULTS.zF, hi = (r) => lo(r) + (r.def.H ?? ROOM_DEFAULTS.H) - 1e-3, at = ({ r }) => z >= lo(r) - 1e-3 && z < hi(r);
+    const b = cands[0];
+    if (!b || at(b)) return b;
+    const other = cands.filter((c) => lo(c.r) >= hi(b.r) || lo(b.r) >= hi(c.r)), hit = other.find(at);
+    if (!hit && other.length) b.r.unsure = true;
+    return hit || b;
+  };
   for (const o of [...ops, ...autoBlocks]) {
-    let best = null;
+    const near = [];
     for (const r of rooms) {
       if (!r.ring || (o.auto && r.def.ao === 0)) continue;
       // blok: kapı kanadı / açılma yayı ağırlık merkezini odaya taşır → duvara yakın noktalarla yedek bağlama
       const a = attachToWall(r.ring, o.pts, { tol, near: !!o.block });
-      if (a && (!best || a.dist < best.a.dist)) best = { r, a };
+      if (a) near.push({ r, a });
     }
+    const best = onFloor(near.sort((p, q) => p.a.dist - q.a.dist), o.z);
     if (best) best.r.ops.push({ ...o, pts: undefined, block: undefined, ...best.a, def: o.def });
   }
   for (const o of obs) {
     const [cx, cy] = ringCentroid(o.ring);
-    let best = null;
-    for (const r of rooms) if (r.ring && pointInRing(r.ring, cx, cy) && (!best || r.area < best.area)) best = r;
-    if (best) best.obs.push(o);
+    onFloor(rooms.filter((r) => r.ring && pointInRing(r.ring, cx, cy)).sort((p, q) => p.area - q.area).map((r) => ({ r })), o.z)?.r.obs.push(o);
   }
   const out = [];
   for (const r of sel) {
     if (!r.ring) { out.push({ id: r.id, e: r.e, room: null, warnings: [t('Oda sınırı geçersiz: {err}', { err: r.err })] }); continue; }
     try {
       const { room, warnings } = buildRoom({ ring: r.ring, cw: r.cw, def: r.def, id: r.e.uid ?? r.id, openings: r.ops.map((o) => ({ wall: o.wall, offset: o.offset, w: o.w, def: o.def, src: o.src })), obstacles: r.obs, tol });
+      if (r.unsure) warnings.push(t('Kotu hiçbir kata uymayan açıklık ya da engel, üst üste duran odalardan bu odaya bağlandı — nesnenin Z kotunu odanın döşeme kotuna getirin'));
       const A = Math.abs(loopArea(vertsOf(r.e))) * k * k; // yaylı sınırın gerçek alanı; duvarlar düzdür (duvar numarası ve açıklık bağları kirişe göredir)
       if (Math.abs(A - r.area) > 0.01 * A) warnings.unshift(t('Yaylı duvar kirişle alındı: hesaplanan oda alanı {a} m², yaylı sınırın alanı {b} m². Yay üstüne ara köşe ekleyin.', { a: fmtNum(r.area, 2), b: fmtNum(A, 2) }));
-      out.push({ id: r.id, e: r.e, room, warnings });
+      out.push({ id: r.id, e: r.e, room, warnings, area: A });
     } catch (err) { out.push({ id: r.id, e: r.e, room: null, warnings: [err.message] }); }
   }
   return out;
@@ -238,6 +278,27 @@ const selItems = (ed) => [...ed.sel].map((id) => [id, ed.doc.items.get(id)?.e]).
 
 // ---------------------------------------------------------------- ODA
 
+/**
+ * Bulunan halkanın köşeleri; yay üstündeki kirişler yay olarak (ring.bv kesin sınırdan). Köşe sayısı korunur: duvar numaraları
+ * ve hesap halkası kirişlidir, alan ise tamdır.
+ */
+function arcVerts(ring) {
+  const n = ring.length / 2, P = Array.from({ length: n }, (_, i) => ({ x: ring[2 * i], y: ring[2 * i + 1], b: 0 }));
+  const S = ring.bv ? piecesOf({ type: 'LWPOLYLINE', flag: 1, vertices: ring.bv.map((v) => ({ x: v.x, y: v.y, bulge: v.bulge ?? v.b ?? 0 })) }).pieces : [];
+  const TAU = 2 * Math.PI, near = (a, b, tol) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol;
+  P.forEach((p, i) => {
+    const q = P[(i + 1) % n], a = [p.x, p.y], b = [q.x, q.y];
+    if (S.some((s) => s.k === 'L' && ((near(a, s.a, 1e-9) && near(b, s.b, 1e-9)) || (near(a, s.b, 1e-9) && near(b, s.a, 1e-9))))) return;
+    for (const s of S) {
+      if (s.k !== 'A' || [a, b].some((v) => Math.abs(Math.hypot(v[0] - s.c[0], v[1] - s.c[1]) - s.r) > 1e-6 * s.r)) continue;
+      const ang = (v) => Math.atan2(v[1] - s.c[1], v[0] - s.c[0]), d = ang(b) - ang(a), sw = d - TAU * Math.round(d / TAU);
+      const at = (((ang(a) + sw / 2 - s.a0) * Math.sign(s.sw)) % TAU + TAU) % TAU; // kiriş ortası yayın açıklığında mı
+      if (at <= Math.abs(s.sw)) { p.b = Math.tan(sw / 4); break; }
+    }
+  });
+  return P;
+}
+
 let pending = null; // {title, mode:'ring'|'line', onRing(verts) | onLine(p0, p1)}
 
 function addRoomEntity(doc, verts, def) {
@@ -273,7 +334,7 @@ registerAction('room', async (ed, app) => {
     getHost().renderLayers?.();
     const R = collectRooms(doc, toMeter(), { only: new Set(ids) });
     const w = [...(warn ? [warn] : []), ...R.flatMap((r) => r.warnings)];
-    app.message(tn('{n} oda {LAYER} katmanına eklendi{v}{v1}', ids.length, { LAYER, v: R[0]?.room ? ` — ${describeRoom(R[0].room)}` : '', v1: w.length ? ` · ⚠ ${w[0]}` : '' }), !!w.length);
+    app.message(tn('{n} oda {LAYER} katmanına eklendi{v}{v1}', ids.length, { LAYER, v: R[0]?.room ? ` — ${describeRoom(R[0].room, undefined, R[0].area)}` : '', v1: w.length ? ` · ⚠ ${w[0]}` : '' }), !!w.length);
     refreshViews();
   };
   if (closed.length) { await create(closed.map(([, e]) => vertsOf(e))); return; }
@@ -303,8 +364,7 @@ registerTool('room_pick', (ed) => {
       let ring = null;
       try { ring = registry.ringFinder ? registry.ringFinder(ed, p, 'light') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect()); } catch { ring = null; }
       if (!ring || ring.length < 6) { ed.app.message(t('Kapalı oda sınırı bulunamadı (duvarlarda açıklık varsa HPGAPTOL ile boşluk toleransı verin ya da kapalı polyline çizin)'), true); return; }
-      const verts = [];
-      for (let i = 0; i + 1 < ring.length; i += 2) verts.push({ x: ring[i], y: ring[i + 1], b: 0 });
+      const verts = arcVerts(ring);
       pending = null; ed.finishTool(); P.onRing(verts, ring.warn);
     },
     finish() { pending = null; ed.finishTool(t('İptal edildi')); },
@@ -324,10 +384,10 @@ registerAction('roomopening', async (ed, app) => {
   if (cands.length) {
     const multi = cands.length > 1;
     const first = cands[0][1];
-    const guess = first._roomop || (first.type === 'INSERT' ? { k: classifyOpeningBlock(first.name, blockPatterns()) === 'door' ? 'd' : 'w' } : { k: 'w' });
-    const p = await formDialog({ title: tn('Açıklık — {n} nesne', cands.length), fields: OP_FIELDS, def: multi ? {} : { ...guess }, multi, note: opNote() });
+    const guess = (e) => e._roomop || { k: e.type === 'INSERT' && classifyOpeningBlock(e.name, blockPatterns()) === 'door' ? 'd' : 'w' };
+    const p = await formDialog({ title: tn('Açıklık — {n} nesne', cands.length), fields: OP_FIELDS, def: multi ? {} : { ...guess(first) }, multi, note: opNote() });
     if (!p) return;
-    doc.modifyIds(t('Oda açıklığı ({n})', { n: cands.length }), cands.map(([id]) => id), (e) => { const nd = patch(e._roomop || { k: 'w' }, p, sanitizeOpeningDef); if (nd) e._roomop = nd; });
+    doc.modifyIds(t('Oda açıklığı ({n})', { n: cands.length }), cands.map(([id]) => id), (e) => { const nd = patch(guess(e), p, sanitizeOpeningDef); if (nd) e._roomop = nd; });
     // bağlanamayan (oda duvarına tolerans içinde olmayan ya da atlanan) açıklıkları bildir
     const attached = new Set();
     for (const r of collectRooms(doc, toMeter())) for (const o of r.room?.openings || []) if (o.src != null) attached.add(o.src);
@@ -342,9 +402,8 @@ registerAction('roomopening', async (ed, app) => {
       const p = await formDialog({ title: t('Açıklık (duvar üstünde iki nokta)'), fields: OP_FIELDS, def: { k: 'w' }, note: opNote() });
       if (!p) return;
       ensureLayer(ed.doc);
-      ed.doc.addEntities(t('Oda açıklığı'), [{ type: 'LWPOLYLINE', layer: LAYER, colorIndex: 4, flag: 0, constantWidth: 0, vertices: [{ x: a[0], y: a[1], bulge: 0 }, { x: b[0], y: b[1], bulge: 0 }], _roomop: sanitizeOpeningDef(cleanDef(p)) }]);
-      const k = toMeter();
-      const hit = collectRooms(ed.doc, k).some((r) => r.room && r.room.openings.some((o) => o.src != null && o.w > 0 && Math.abs(o.w - Math.hypot(b[0] - a[0], b[1] - a[1]) * k) < 1e-6));
+      const [id] = ed.doc.addEntities(t('Oda açıklığı'), [{ type: 'LWPOLYLINE', layer: LAYER, colorIndex: 4, flag: 0, constantWidth: 0, vertices: [{ x: a[0], y: a[1], bulge: 0 }, { x: b[0], y: b[1], bulge: 0 }], _roomop: sanitizeOpeningDef(cleanDef(p)) }]);
+      const src = ed.doc.items.get(id)?.e.uid ?? id, hit = collectRooms(ed.doc, toMeter()).some((r) => r.room?.openings.some((o) => o.src === src));
       app.message(hit ? t('Açıklık eklendi') : t('Açıklık eklendi — ⚠ hiçbir oda duvarına bağlanmadı (tolerans {v} m)', { v: fmtNum(store().params.tol) }), !hit);
       refreshViews();
     },
@@ -393,7 +452,7 @@ export function roomSurfaceEntities(room, k, { workplane = true, ceiling = true,
   if (ceiling) ents.push(poly(V, true, { r: 'free', o: 'h', z: room.zF + room.H, f: -1, rho: room.rho.ceil, rm: room.id, n: tOut('{nm} tavan', { nm }) }));
   if (wallSurfaces) for (const w of walls(room)) {
     // halka CCW: içe bakan yüz çizim yönünün SOLU (f = −1)
-    ents.push(poly([{ x: w.p0[0] / k, y: w.p0[1] / k, bulge: 0 }, { x: w.p1[0] / k, y: w.p1[1] / k, bulge: 0 }], false, { r: 'free', o: 'v', z: room.zF, h: room.H, f: -1, rho: w.rho, n: tOut('{nm} duvar {no}', { nm, no: w.no ?? w.i + 1 }) }));
+    ents.push(poly([{ x: w.p0[0] / k, y: w.p0[1] / k, bulge: 0 }, { x: w.p1[0] / k, y: w.p1[1] / k, bulge: 0 }], false, { r: 'free', o: 'v', z: room.zF, h: room.H, f: -1, rho: w.rho, rm: room.id, n: tOut('{nm} duvar {no}', { nm, no: w.no ?? w.i + 1 }) }));
   }
   return ents;
 }

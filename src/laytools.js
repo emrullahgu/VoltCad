@@ -127,6 +127,7 @@ export function removeLayers({ model, active, ed, refresh = () => {}, rename = n
       const L = s.layout, b = [...L.viewports], a = target == null ? b.filter((v) => !set.has(v.layer)) : b;
       // pencere nesneleri başvuruyla tutulur (görünüm düzenleme): yalnız katman alanı değişir
       const was = b.map((v) => v.layer);
+      n += b.filter((v) => set.has(v.layer)).length;
       side.push((fwd) => { b.forEach((v, i) => { if (target != null && set.has(was[i])) v.layer = fwd ? target : was[i]; }); L.viewports.splice(0, L.viewports.length, ...(fwd ? a : b)); });
     }
   }
@@ -201,11 +202,11 @@ function dropAttribs(e, set) {
   return c;
 }
 
-/** Katman başına nesne sayısı (model + paftalar) */
+/** Katman başına nesne sayısı (model + paftalar; açılmamış paftanın pencereleri dahil) */
 export function countByLayer(model) {
   const m = new Map();
   const add = (n) => m.set(n, (m.get(n) || 0) + 1);
-  for (const s of spaces(model)) { if (s.doc) for (const it of s.doc.items.values()) add(it.e.layer); else for (const e of s.layout.entities || []) add(e.layer); }
+  for (const s of spaces(model)) { if (s.doc) for (const it of s.doc.items.values()) add(it.e.layer); else for (const e of [...(s.layout.entities || []), ...(s.layout.viewports || [])]) add(e.layer); }
   return m;
 }
 

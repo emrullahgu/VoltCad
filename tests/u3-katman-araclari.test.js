@@ -162,7 +162,7 @@ test('LAYWALK düzenlemeleri, sayımlar; yalıtım donmuş katmanı çözer', ()
   L('A').frozen = true;
   assert.deepEqual(isolateEdits(doc, new Set(['A']), 'off').map((e) => e.name), ['0', 'A', 'B', 'C']);
   assert.deepEqual(walkEdits(doc, new Set(['B']), new Set(['0'])).map((e) => [e.name, e.after.off]), [['A', true], ['C', true]]);
-  assert.deepEqual([...countByLayer(doc)].sort(), [['0', 1], ['A', 3], ['B', 2], ['C', 2]]);
+  assert.deepEqual([...countByLayer(doc)].sort(), [['0', 1], ['A', 4], ['B', 2], ['C', 2]]); // A: açılmamış P1'in penceresi de sayılır (açılınca zaten sayılıyordu)
 });
 
 test('LAYLOCKFADECTL: kilitli katman rengi soldurulur; nesne saydamlığı katmanınkini ezer', () => {

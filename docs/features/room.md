@@ -16,7 +16,7 @@ yamalarını (L9), 3B görünümü, otomatik hesap yüzeylerini (L2, `src/light/
 | `ODA` (`ODAMODELI`, `ROOM`, `ROOMMODEL`) | Seçili kapalı polyline'lardan oda oluşturur; seçim yoksa odanın içine tıklanır (sınır iç noktadan bulunur, duvarlarda boşluk varsa `HPGAPTOL` toleransı kullanılır) ya da kapalı polyline'a tıklanır. Seçili odalar varsa düzenler (çoklu düzenlemede boş alan = değiştirme). |
 | `ODAACIKLIK` (`ODAAÇIKLIK`, `ACIKLIK`, `ROOMOPENING`) | Seçili doğru / açık polyline / blok eklemesini açıklık yapar ya da düzenler; seçim yoksa duvar üstünde iki nokta istenir ve E-AYD-ODA katmanına iki köşeli polyline eklenir. |
 | `ODAENGEL` (`ENGEL`, `ROOMOBSTACLE`) | Seçili kapalı polyline'ları ya da blok eklemelerini engel yapar (alt kot, yükseklik, ρ). |
-| `ODAYUZEY` (`ODAYÜZEY`, `ROOMSURF`, `ROOMSURFACES`) | Seçili (yoksa tüm) odalar için E-AYD-HESAP katmanına hesap yüzeyleri ekler: çalışma düzlemi (rol "mahal", kenar bandı), tavan (aşağı bakan), her duvar (içe bakan). `YUZEYHESAP` ile hesaplanır. |
+| `ODAYUZEY` (`ODAYÜZEY`, `ROOMSURF`, `ROOMSURFACES`) | Seçili (yoksa tüm) odalar için E-AYD-HESAP katmanına hesap yüzeyleri ekler: çalışma düzlemi (rol "mahal", kenar bandı), tavan (aşağı bakan), her duvar (içe bakan). `YUZEYHESAP` ile hesaplanır; odanın sınırı, yüksekliği, kotu ya da ρ'su sonradan değiştiyse uyarılır. Odayla birlikte kopyalanan yüzeyler kopya odaya bağlanır. |
 | `ODAUF` (`ODAINDEKSI`, `ROOMUF`, `ROOMINDEX`) | Oda indeksi k, UF yaklaşığı ve hedef Ē için lümen yöntemi (gerekli armatür sayısı). Armatürler `FOTOMETRİ` tiplerinden, oda sınırı içindekiler alınır. |
 
 Palet: sağ panelde **Oda** sekmesi — odaların özeti (A, P, H, wp, k, ρ, ρ̄ duvar, açıklık / pencere alanı ve oranı, engel
@@ -47,8 +47,10 @@ Room { id, name, ring (CCW, m), zF, H, wp, susp, MF, rho {ceil, wall, floor}, wa
 - İç halka CCW'dir (saat yönünde çizilen sınır ilk köşe yerinde kalacak şekilde çevrilir). Kullanıcı duvar numarası
   (`wr` anahtarı, uyarılar, yüzey adları) ise **çizim sırasını** izler: 1. köşe → 2. köşe = 1. duvar. Çevrilmiş sınırda
   çizimdeki j. kenar iç halkanın n−1−j. kenarıdır; eşleme `room.wallNo[i]` / `walls(room)[i].no` ile verilir ve Oda
-  paletinde duvar numarası, uzunluk ve ρ listelenir. Saf API'deki `{wall, offset, w}` biçiminde `wall` iç halka kenarıdır.
-- Açıklık; ağırlık merkezinin duvara uzaklığı tolerans içinde olan en yakın duvara bağlanır, noktaların duvar
+  paletinde duvar numarası, uzunluk ve ρ listelenir. Sınır ters çevrilince ya da köşe eklenip silinince özel ρ kendi duvarında kalır.
+  Saf API'deki `{wall, offset, w}` biçiminde `wall` iç halka kenarıdır.
+- Açıklık; ağırlık merkezinin duvara uzaklığı tolerans içinde olan en yakın duvara bağlanır (üst üste
+  duran katlarda nesnenin Z kotunun düştüğü kattaki odaya; kot hiçbir kata uymuyorsa uyarılır), noktaların duvar
   doğrultusundaki izdüşümü duvar boyuyla kırpılır (blok eklemesinde blok ilkellerinin izdüşümü → kapı / pencere genişliği).
   Blok eklemesinde ağırlık merkezi duvardan uzaksa (kapı kanadı ve açılma yayı odanın içine taşar) yedek bağlama
   kullanılır: her duvar için yalnız duvara dik uzaklığı ≤ tolerans ve izdüşümü duvar boyunca [−tol, L + tol] içinde kalan

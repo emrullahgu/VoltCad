@@ -115,6 +115,13 @@ export function alignMatrix(s1, d1, s2 = null, d2 = null, doScale = false) {
   return mul(translate(d1[0], d1[1]), mul(rotate(a), mul(scale(k, k), translate(-s1[0], -s1[1]))));
 }
 
+/** Oda sınırı ters çevrilince duvar başına ρ aynı duvarda kalır. Numara kiriş sırasıdır: yaylı kenar flattenLoop gibi en çok 10°'lik kirişlere bölünür */
+function reverseWalls(wr, verts) {
+  const n = verts.map((v) => Math.max(1, Math.ceil(Math.abs(4 * Math.atan(v.bulge || 0)) / (10 * (Math.PI / 180)))));
+  const N = n.reduce((a, b) => a + b, 0), last = N - n.at(-1);
+  return Object.fromEntries(Object.entries(wr).map(([k, v]) => [+k < N ? (last - 1 - k + N) % N : k, v]));
+}
+
 /** REVERSE: LINE, LWPOLYLINE (yay işaretleri dahil), SPLINE, POLYLINE3D */
 export function reverseEntity(e0) {
   const e = clone(e0);
@@ -137,6 +144,7 @@ export function reverseEntity(e0) {
       });
     };
     const all = e.vertices || []; // spline çerçevesi (16) eğri köşelerinden ayrı bir dizidir
+    if (closed && e._room?.wr) e._room.wr = reverseWalls(e._room.wr, all);
     e.vertices = [...rev(all.filter((q) => !(q.flag & 16))), ...rev(all.filter((q) => q.flag & 16))];
     return e;
   }

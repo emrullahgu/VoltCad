@@ -25,7 +25,7 @@ Son kullanılan ayarlar tarayıcıda saklanır. Anahtarlar `voltcad.overkill` ve
 
 ### -OVERKILL seçenekleri (AutoCAD harfleri)
 
-**Nesne seçimi.** AutoCAD'deki gibi, komuttan önce seçim yoksa önce `Nesneleri seçin` sorulur. Böylece `-OVERKILL` / `ALL` / Enter / Enter biçimindeki AutoCAD betikleri adım kaymadan çalışır. Kabul edilen sözcükler: `ALL` (`TÜMÜ`) tüm çizim, `P` (önceki; VoltCAD'de geçerli seçim), `L` (son eklenen nesne). Enter seçimi bitirir; hiçbir şey seçilmediyse tüm çizim taranır. Seçim varsa (pickfirst) bu istem atlanır. Etkileşimli kullanım kolaylığı olarak seçim isteminde doğrudan bir seçenek harfi (ör. `I`) yazılırsa seçim bitmiş sayılır ve seçenek işlenir.
+**Nesne seçimi.** AutoCAD'deki gibi, komuttan önce seçim yoksa önce `Nesneleri seçin` sorulur. Böylece `-OVERKILL` / `ALL` / Enter / Enter biçimindeki AutoCAD betikleri adım kaymadan çalışır. Kabul edilen sözcükler: `ALL` (`TÜMÜ`) tüm çizim, `P` (önceki seçim kümesi), `L` (son eklenen nesne). Önceki küme ya da son nesne yoksa kapsam boş kalır, çizimin tümü taranmaz. Enter seçimi bitirir; hiçbir şey seçilmediyse tüm çizim taranır. Seçim varsa (pickfirst) bu istem atlanır. Etkileşimli kullanım kolaylığı olarak seçim isteminde doğrudan bir seçenek harfi (ör. `I`) yazılırsa seçim bitmiş sayılır ve seçenek işlenir.
 
 Ana istem (AutoCAD `[Done/Ignore/tOlerance/optimize Plines/combine parTial overlap/combine Endtoend/Associativity]` ile aynı harfler): `Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/kısmi örTüşme(T)/uç uca(E)/ilişkisellik(A)/Bloklar(B) <Bitti>`
 
@@ -49,7 +49,7 @@ Alt istemlerde Enter `<varsayılan>` değeri korur.
 - QCAD `src/core/math/RPolyline.cpp` `RPolyline::simplify` (RibbonSoft, GPL-3.0-or-later): polyline içinde sıfır boylu parçaları atma ve eş doğrultulu ya da eş daireli parçaları birleştirme.
 
 ### 1. Özellik anahtarı
-İki nesne yalnız karşılaştırmaya giren özellikleri aynıysa ele alınır. Bu özellikler:
+İki nesne yalnız VoltCAD verisi (oda, açıklık, engel, hesap yüzeyi, devre, alan kimliği…) ve karşılaştırmaya giren özellikleri aynıysa ele alınır; bu veri yok sayılamaz. Oda parçalarının yalnız birebir yinelemesi silinir, başkasıyla birleştirilmez. Duvar başına ρ verilmiş oda sınırının köşeleri sadeleştirilmez. Bu özellikler:
 
 - katman
 - renk (ACI ya da gerçek renk)
