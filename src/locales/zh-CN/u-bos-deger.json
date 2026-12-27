@@ -11,7 +11,7 @@
   "Yine de yaz": "仍然写入",
   "denetlenen öğe yok": "未检查任何项目",
   "genişlik": "宽度",
-  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}：请输入数值（留空的上限不表示“无限制”）",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}：请输入数值（留空的限值不表示“无限制”）",
   "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "未输入自定义纸张尺寸或超出范围：{alanlar}（{min}–{max} mm）",
   "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
     "one": "{n} 个附加损耗行未输入功率或数量：损耗仅为下限",

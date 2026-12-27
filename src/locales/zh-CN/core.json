@@ -1132,7 +1132,7 @@
   "Veri tablosu": "数据表",
   "(salt okunur)": "(只读)",
   "tıkla: sırala, Shift+tıkla: ikincil sıralama": "单击：排序，Shift+单击：次级排序",
-  "Süzgeç: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)": "过滤：文字 (包含)、=完全匹配、!不包含、>5、<=3、a*b、(空)、(非空)",
+  "Süzgeç: metin (içerir), =tam, !içermez, >5, <=3, a*b, (boş), (dolu)": "过滤：文字 (包含)、=完全匹配、!不包含、>5、<=3、a*b、(bos) = 空、(dolu) = 非空",
   "süz…": "过滤…",
   "{shown} / {total} satır": "{shown} / {total} 行",
   "seçim {rows}×{cols}": "选择 {rows}×{cols}",
