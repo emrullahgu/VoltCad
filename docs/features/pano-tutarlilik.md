@@ -10,6 +10,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 |---|---|
 | `PANO`, `PANEL`, `TEKHAT` | Pano cetveli penceresini açar: devreler, besleme, ana şalter, denetim sonucu, tek hat şeması ve cetveli çizime yerleştirme |
 | `DEVRE`, `CIRCUIT`, `LINYE`, `DEVREATA` | Seçilen priz ve armatür sembollerini bir panonun devresine bağlar: pano, devre no ve sembol başına güç sorulur; güzergâh ve etiket çizilir, güç ve boy cetvele aktarılır |
+| `SEMAGUNCELLE`, `SEMAYENILE`, `UPDATEDIAGRAMS` | Çizimdeki eskimiş tek hat, cetvel, kolon şeması, KORUMA grafiği ve FV tek hat şemasını yerinde yeniden çizer |
 | `METRAJ`, `BOQ`, `KESIF` | Kablo boyları, şalt malzemesi ve sembol adetlerini listeler |
 
 ## Tek fazlı yükler ve üst pano
@@ -79,7 +80,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - **Alan düzenlemesi:** PANO penceresinde kapanan her alan (değer, liste, kutu) bir geri alma adımıdır; birlikte değişen kesit, kablo adı ve Iz′ aynı adımda döner. Katalog kaydını panoya uygulamak ve KATALOGESITLE de birer adımdır; projeye gömülen kayıt katalogda kalır. Pencereyi kapatıp Ctrl+Z kullanın. Çizim açık değilken yapılan pano düzenlemesi de geri alınır; yeni çizim açılınca panolar ona geçer, geri alma geçmişi geçmez. Sonradan başka yoldan değişen alana geri alma dokunmaz. "+ Devre", "Örnek devreler", "Fazları dengele", "Çizimden güncelle" düğmeleri ve Kaynak / trafo penceresindeki değişiklik de birer geri alma adımıdır.
 - **İşletme modu akımı:** Ağ modelinde ek kaynak ya da kuplaj varsa ana şalter önerisi, `PNL.MAIN` ve besleme Iz′ denetimi, "hesaba kat" işaretli modların (ISLETMEMODU) en büyük giriş akımıyla da yapılır (YUKAKISI ile aynı çözücü ve ayarlar); belirleyen modun adı PANO, CSV, cetvel ve raporda yazılır. Örnek (400 V, cos φ 0,8): A panosu 40 kW (72,17 A), B panosu 30 kW (54,13 A); B'nin trafosu devre dışı, kuplaj kapalıyken A girişinden 126,30 A geçer, ana şalter 80 A değil 160 A önerilir. Komşu panonun yükü eksikse, kuplajın kapalı olduğu mod yoksa ya da yük akışı çözülemezse sonuç "kontrol edilemedi" olur; hiç kapatılmayacak kuplajı AGMODELI'nde kilitleyin. Panonun yalnız kendi (ve tali panolarının) yükünü taşıdığı modda talep akımı geçerlidir; hat düşümü yüzünden biraz büyük çıkan yük akışı akımı kullanılmaz. Besleme gerilim düşümü (%e) yine panonun kendi talebiyle hesaplanır.
 - **Devre numarası:** PANO ya da VERITABLO içinde numara değişince hesap ayarları, ağ modelindeki şalter / hat / faz kayıtları (AGMODELI) ve SEMAURET yol verme seçimi yeni numaraya taşınır. Numara değişikliği her zaman bir geri alma adımıdır: Ctrl+Z numarayı, ayarları ve ağ kaydını birlikte döndürür.
-- **Yerleştirilmiş çizim:** Çizime konan tek hat, cetvel ve kolon şeması kendiliğinden yenilenmez. Cetvel, sonuç ya da pano adı sonradan değişirse KURALDENETIM `PANO.CIZIMESKI` ile bildirir; eski çizimi silip PANO penceresinden yeniden yerleştirin. Bu denetimden önce yerleştirilmiş çizimler işaret taşımadığından denetlenemez.
+- **Yerleştirilmiş çizim:** Çizime konan tek hat, cetvel ve kolon şeması kendiliğinden yenilenmez. Cetvel, sonuç ya da pano adı sonradan değişirse KURALDENETIM `PANO.CIZIMESKI` ile bildirir; `SEMAGUNCELLE` yerinde yeniler (aşağıda). Eski sürümde yerleştirilmiş ya da başlığı silinmiş çizimin neye göre çizildiği bilinmez: "güncelliği kontrol edilemedi" yazılır, silip yeniden yerleştirin.
 - Kök panonun yükü birden çok fazdaysa 3 damarlı besleme kablosu hatadır (`PNL.FEEDCABLE`). Bütün yük tek fazdaysa 3 damar doğrudur.
 - Ağ modelinde kaynak verisi (S"k) eksikse hesaplanan akım yalnız üst sınırdır, panoya girilen Ik3'ün yerine geçmez. Ek kaynakların hepsi FV ya da batarya eviricisi ise panoyu besleyenlerin katkısı (Ilimit·Ir, modların en büyüğü) girilen Ik3'e eklenir; barası silinmiş ya da şalteri her modda açık olan kaynak eklenmez; başka kaynak varsa kesme kapasitesi "kontrol edilemedi" olur. Üst sınır Icn'i aşmıyorsa sonuç uygundur; girilen Ik3 tek başına aşıyorsa uygunsuzdur.
 - Tek fazlı abonelik ayrı bir besleme türü değildir: bütün devreler aynı faza yazılır. Ana şalter ve tali pano besleme koruması yine 3 kutuplu, tali pano beslemesi 5 damarlı kabul edilir.
@@ -98,6 +99,16 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Sembol güçleri DEVRE ve AUTODEVRE pencerelerine aynı okumayla gelir; GUC en çok iki ondalıkla yazılır.
 - DEVRE ataması ile pano cetveli tek geri alma adımıdır. Sembolün eski panosu da güncellenir.
 
+## Eskiyen şemaları yenileme (SEMAGUNCELLE)
+
+`SEMAGUNCELLE` (`SEMAYENILE`, `UPDATEDIAGRAMS`; Elektrik menüsü → Tek hat ve pano) çizimdeki eskimiş bütün şemaları yerinde yeniden çizer: PANO tek hat şeması ve cetveli, kolon şeması, KORUMA zaman–akım grafiği, GESSLD FV tek hat şeması.
+
+- Şemanın yeri, boyu, dönüklüğü ve katmanı korunur. Kopyalanmış şemaların her biri kendi yerinde yenilenir. Güncel şemaya dokunulmaz.
+- Yalnız programın çizdiği nesneler değişir; şemanın çevresine elle eklediğiniz çizgi, yazı ve ölçü kalır. Programın yazdığı bir yazıyı elle değiştirdiyseniz yenilenen şemada güncel değer yazar.
+- Bütün yenileme tek geri alma adımıdır (`U`).
+- Yenilenemeyen şema olduğu gibi kalır ve nedeni yazılır: panosu projede yok, katmanı kilitli, eski sürümde yerleştirilmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış.
+- Yazdırma penceresi, önizleme, `-PLOT` ve `PUBLISH` çizimde eski ya da güncelliği bilinmeyen sonuç varsa bunu yazar; yazdırma durdurulmaz. Ayrıntı MESAJLAR paletindedir.
+
 ## Pano adı ve silme
 
 - Pano adı değişince çizimdeki semboller, linye güzergâhları ve etiketleri, ağ modelindeki bara / şalter başvuruları ve hesap ayarları da değişir; tek geri alma adımıdır. Yeni adın silinmiş panodan kalan ayarı varsa geri almada eski hâline döner. Çizimdeki ark etiketi ve 3B tava kablo seçimi de yeni adı izler; hak ediş kayıtlarında ölçümün yapıldığı ad kalır (`src/panelkeys.js`). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması yenilenmez.
@@ -110,7 +121,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - BOYUTLANDIR **Uygula** ve PANO **Kesitleri boyutlandır**, programın yazdığı linye etiketlerini (`TP-1/3  NYM 3x6`) cetvelle aynı geri alma adımında yeni kabloya getirir.
 - Etiket başka bir yolla cetvelden ayrılırsa PANO, TESISATDENETIM, DENETLE, KURALDENETIM (`NET.LABEL`) ve ONKONTROL devreyi iki kabloyla birlikte yazar. PANO **Çizimden güncelle** ya da TESISATDENETIM **Etiketleri güncelle** düğmesi etiketi cetvele getirir.
 - Elle değiştirilen, kilitli katmandaki ve blok içindeki etiketlere dokunulmaz; adlarıyla bildirilir. Yalnız yazım farkı (`2,5` / `2.5`) fark sayılmaz. Bu işaret DXF'te de saklanır. Eski sürümle yapılmış çizimin etiketinde yalnız kablo adı yazıyorsa program yazmış sayılır.
-- Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ve metraj tablosu yenilenmez; Uygula bunu söyler: silip yeniden yerleştirin.
+- Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ve metraj tablosu yenilenmez; Uygula bunu söyler. Şema ve cetveli `SEMAGUNCELLE` yeniler; metraj tablosunu silip yeniden yerleştirin.
 
 ## Metraj
 

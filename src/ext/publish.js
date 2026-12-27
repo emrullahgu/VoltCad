@@ -193,7 +193,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     if (d?.stale) stale.push(baseOf(k));
     if (d?.loss?.length) loss.push(...d.loss);
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded && chosen.length ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: job.notes.flatMap((n) => plotNotes(n, n).map((m) => `${n.label}: ${m}`)), loss };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded && chosen.length ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: [...[EXT.staleDrawing?.()].filter(Boolean), ...job.notes.flatMap((n) => plotNotes(n, n).map((m) => `${n.label}: ${m}`))], loss };
 
 }
 

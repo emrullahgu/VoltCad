@@ -6,6 +6,7 @@ import {
   drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN as fmtNOut, isProt, LAYER, inOutLang, isLinked, gtGdHata,
 } from '../mvprot.js';
 import { ikSources, ikDrift, projectLink } from '../mvprotproj.js';
+import { chartMark, tagDrawing, PLACED } from '../panelmark.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
@@ -415,7 +416,7 @@ registerTool('mvprotplace', (ed) => {
       const m = modelOf(st);
       if (m.error) { ed.finishTool(m.error); return; }
       const [W, Hh] = tool.size();
-      const ents = chartEntities(m, { x: p[0], y: p[1], W, H: Hh });
+      const ents = tagDrawing(chartEntities(m, { x: p[0], y: p[1], W, H: Hh }), p, W, chartMark(m, st));
       const doc = ed.doc;
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffffff');
       doc.addEntities(t('Zaman–akım grafiği (KORUMA)'), ents);
@@ -428,6 +429,15 @@ registerTool('mvprotplace', (ed) => {
   tool.prompt = t('KORUMA — Zaman–akım grafiğinin sol alt köşesini seçin (genişlik {W}; yeni genişlik için sayı yazın)', { W: fmtN(tool.W, 2) });
   return tool;
 });
+
+// yerleştirilen grafiğin güncel işareti ve yeniden çizimi (src/panelmark.js); h = grafik genişliği, ilk yazısı W/90 boyunda
+const placedState = (ctx) => { const st = structuredClone(ctx.project?.ext?.[KEY] || {}); st.devices = (Array.isArray(st.devices) ? st.devices : []).filter((d) => d && typeof d === 'object'); for (const d of st.devices) normDevice(d); return { ...DEFAULT_STATE(), ...st }; };
+const placedModel = (ctx, st) => chartModel(st, coordinate(st, ctx.project));
+PLACED.koruma = {
+  k: 1 / 90,
+  now: (ctx) => { const st = placedState(ctx); return st.devices.length ? chartMark(placedModel(ctx, st), st) : null; },
+  draw: (ctx, _, at, W) => { const st = placedState(ctx), m = placedModel(ctx, st); if (!ctx.doc.layers.has(LAYER)) ctx.doc.addLayer(LAYER, '#ffffff'); return tagDrawing(chartEntities(m, { x: at[0], y: at[1], W, H: W * 2 / 3 }), at, W, chartMark(m, st)); },
+};
 
 // ---------------------------------------------------------------- Hesap sekmesi
 function curveCalc(st) {

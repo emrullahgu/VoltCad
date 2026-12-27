@@ -314,7 +314,7 @@ export const REVIEW_DENY = Object.freeze([
   // sc2.js
   'sc2dialog', 'sc2csv',
   // schemgen.js
-  'schemgen', 'schemlock',
+  'schemgen', 'schemlock', 'semaguncelle',
   // schemnet.js
   'schemPotential', 'schemTerminals', 'schemCable', 'schemWireNum', 'schemWireProp', 'schemCheck',
   // section3d.js

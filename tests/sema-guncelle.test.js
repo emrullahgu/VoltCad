@@ -1,0 +1,87 @@
+// SEMAGUNCELLE: çizime yerleştirilmiş eski tek hat, cetvel, kolon şeması ve KORUMA grafiği yerinde yenilenir; yazdırmadan önce uyarılır
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cizim } from './_senaryo.js';
+import { dxfRoundtrip } from './_senaryo-denetim.js';
+import { getHost, setHost, registry } from '../src/ext-api.js';
+import { CadDocument } from '../src/document.js';
+import { newPanel, panelEntities, riserEntities } from '../src/panel.js';
+import { renamePanel } from '../src/panelkeys.js';
+import { evaluate, createContext } from '../src/rules.js';
+import { exampleState, chartEntities, chartModel, coordinate } from '../src/mvprot.js';
+import { rotate, translate } from '../src/geometry.js';
+
+const devre = (no, P) => ({ no, desc: `Yük ${no}`, kind: 'diger', phase: '3F', P, cos: 0.95, L: 20, S: 10, cable: 'NYY 5x10', In: 0, curve: 'C' });
+const kur = () => {
+  const S = cizim(), { doc } = S, project = { cur: 0, ext: {}, source: { kind: 'trafo', Sr: 400, uk: 4, Pk: 4.6, SkQ: 250, Ur: 400, c: 1.1 }, list: [
+    { ...newPanel(), name: 'ADP', supply: 'trafo', Icn: 25, feeder: { cable: 'NYY 4x95+50', S: 95, L: 10, mat: 'Cu' }, circuits: [devre('1', 10)] },
+    { ...newPanel(), name: 'TP-1', parent: 'ADP', Icn: 25, feeder: { cable: 'NYY 5x16', S: 16, L: 20, mat: 'Cu' }, circuits: [devre('1', 12), devre('2', 8)] }] };
+  setHost({ ...getHost(), project: () => project, saveProject() {} });
+  const tek = doc.addEntities('tek', panelEntities(doc, project.list[1], [100, 50], 2.5, project.list, project.source).entities);
+  const kolon = doc.addEntities('kolon', riserEntities(doc, project.list, [2000, 0], 5, project.source).entities);
+  return { ...S, S, project, tek, kolon, c: project.list[1].circuits[0] };
+};
+const bulgu = (doc, project) => evaluate(createContext({ doc, project }), {}).findings.filter((f) => /CIZIMESKI$/.test(f.code));
+const ents = (doc, sil = []) => doc.order.map((id) => { const { uid, handle, ...e } = doc.items.get(id).e; void uid; void handle; for (const k of sil) delete e[k]; return JSON.parse(JSON.stringify(e, (_, v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 + 0 : v))); });
+const beklenen = (project, at, h, i = 1) => panelEntities(new CadDocument(), project.list[i], at, h, project.list, project.source).entities;
+const yazilar = (l) => l.filter((e) => e.type === 'TEXT').map((e) => e.text).sort();
+
+test('eskiyen tek hat ve kolon şeması aynı yerde yenilenir; elle eklenen nesne kalır; tek geri alma adımıdır', () => {
+  const { S, doc, project, c } = kur(), [el] = doc.addEntities('el', [{ type: 'LINE', layer: 'E-TEK-HAT', startPoint: { x: 110, y: 40 }, endPoint: { x: 150, y: 30 } }]);
+  c.P = 30; c.desc = 'Kompresör'; assert.equal(bulgu(doc, project).length, 2);
+  const once = ents(doc), n = doc.undoStack.length;
+  S.go('SEMAGUNCELLE');
+  assert.deepEqual(bulgu(doc, project), []); assert.ok(doc.items.has(el)); assert.equal(doc.undoStack.length, n + 1);
+  assert.match(S.msg, /2 şema yerinde yenilendi/);
+  const tek = doc.order.map((id) => doc.items.get(id).e).filter((e) => e._panoCiz?.startsWith('tek'));
+  assert.equal(tek.length, 1); assert.deepEqual([tek[0].startPoint.x, tek[0].startPoint.y, tek[0].textHeight], [100, 50, 4]);
+  assert.deepEqual(yazilar(ents(doc).filter((e) => /E-(TEK-HAT|CETVEL)/.test(e.layer))), yazilar(beklenen(project, [100, 50], 2.5)));
+  doc.undo(); const key = (l) => l.map((e) => JSON.stringify(e)).sort(); assert.deepEqual(key(ents(doc)), key(once));
+  doc.redo(); assert.deepEqual(bulgu(doc, project), []);
+  S.go('SEMAGUNCELLE'); assert.match(S.msg, /Yenilenecek şema yok/); assert.equal(doc.undoStack.length, n + 1);
+});
+
+test('taşınmış, döndürülmüş, ölçeklenmiş, katmanı değiştirilmiş ve kopyalanmış şema kendi yerinde ve katmanında yenilenir', async () => {
+  const { S, doc, project, tek, c } = kur(); doc.addLayer('PAFTA-2', '#ff0000');
+  const kop = doc.transformIds('kopya', tek, translate(900, 0), true); // aynı üyelik anahtarını taşır
+  doc.transformIds('döndür', tek, rotate(Math.PI / 2)); doc.transformIds('ölçek', tek, [2, 0, 0, 2, 0, 0]);
+  doc.modifyIds('katman', kop.filter((id) => doc.items.get(id).e.layer === 'E-CETVEL'), (e) => { e.layer = 'PAFTA-2'; });
+  const d = await dxfRoundtrip(doc); assert.equal([...d.items.values()].filter(({ e }) => e._cizim).length, [...doc.items.values()].filter(({ e }) => e._cizim).length);
+  c.P = 25; S.go('SEMAGUNCELLE'); assert.deepEqual(bulgu(doc, project), []);
+  const bas = S.all('TEXT').filter((e) => e._panoCiz?.startsWith('tek')).sort((a, b) => a.startPoint.x - b.startPoint.x), yuv = (v) => Math.round(v * 1e3) / 1e3;
+  assert.deepEqual(bas.map((e) => [yuv(e.startPoint.x), yuv(e.startPoint.y), yuv(e.textHeight), yuv(e.rotation)]), [[-100, 200, 8, 1.571], [1000, 50, 4, 0]]);
+  const E = beklenen(project, [0, 0], 2.5), say = (f) => E.filter(f).length;
+  assert.equal(S.all().filter((e) => e.layer === 'PAFTA-2').length, say((e) => e.layer === 'E-CETVEL')); assert.equal(S.all().filter((e) => e.layer === 'E-TEK-HAT').length, 2 * say((e) => e.layer === 'E-TEK-HAT'));
+});
+
+test('yenilenemeyen şemaya dokunulmaz ve nedeni söylenir: silinmiş pano, kilitli katman, eski sürüm, aynalanmış', () => {
+  const { S, doc, project, tek, kolon, c } = kur();
+  c.P = 30; doc.layers.get('E-CETVEL').locked = true; doc.modifyIds('eski', kolon, (e) => { delete e._cizim; });
+  const once = ents(doc); S.go('SEMAGUNCELLE');
+  assert.match(S.msg, /TP-1: tek hat ve cetvel \(kilitli katman\)/); assert.match(S.msg, /kolon şeması \(eski sürümde/); assert.deepEqual(ents(doc), once);
+  doc.layers.get('E-CETVEL').locked = false; doc.transformIds('ayna', tek, [-1, 0, 0, 1, 0, 0]); S.go('SEMAGUNCELLE'); assert.match(S.msg, /aynalanmış/);
+  project.list.pop(); S.go('SEMAGUNCELLE'); assert.match(S.msg, /kaynağı projede yok/);
+  doc.modifyIds('işaretsiz', [tek[0], kolon[0]], (e) => { delete e._panoCiz; });
+  const f = bulgu(doc, project); assert.deepEqual(f.map((x) => x.severity), ['unchecked', 'unchecked']); assert.match(f[0].message, /güncelliği kontrol edilemedi/);
+});
+
+test('pano adı değişince şema yeni adıyla yenilenir; ad geri alınınca işaret de döner', () => {
+  const { S, doc, project } = kur();
+  renamePanel({ project: () => project, doc, pn: project.list[1], to: 'TP-9' }); assert.equal(bulgu(doc, project).length, 2);
+  S.go('SEMAGUNCELLE'); assert.deepEqual(bulgu(doc, project), []); assert.ok(S.all('TEXT').some((e) => /^TP-9 TEK HAT/.test(e.text))); assert.ok(!S.all('TEXT').some((e) => /TP-1/.test(e.text)));
+  doc.undo(); doc.undo(); assert.deepEqual(bulgu(doc, project), []);
+});
+
+test('KORUMA grafiği: ayar değişince bildirilir, yerinde yenilenir; işaretsiz eski grafik "kontrol edilemedi"', () => {
+  const { S, doc, project } = kur(); project.ext.mvprot = exampleState();
+  S.go('mvprotplace', '300', [500, 500]);
+  assert.deepEqual(bulgu(doc, project), []);
+  const g = () => S.all().filter((e) => e.layer === 'E-KORUMA-TCC'), n = g().length, [x0, y0] = [g()[0].vertices[0].x, g()[0].vertices[0].y]; assert.ok(n > 20);
+  project.ext.mvprot.devices[0].ph.I1.tms = 0.77;
+  let f = bulgu(doc, project); assert.deepEqual(f.map((x) => [x.code, x.severity]), [['PROT.CIZIMESKI', 'warning']]);
+  assert.match(registry.staleDrawing(), /KORUMA grafiği eski.*SEMAGUNCELLE/);
+  S.go('SEMAGUNCELLE'); assert.deepEqual(bulgu(doc, project), []); assert.equal(registry.staleDrawing(), '');
+  assert.ok(Math.hypot(g()[0].vertices[0].x - x0, g()[0].vertices[0].y - y0) < 0.01); assert.deepEqual(yazilar(g()), yazilar(chartEntities(chartModel(project.ext.mvprot, coordinate(project.ext.mvprot, project)))));
+  doc.addEntities('eski', chartEntities(chartModel(exampleState()))); assert.deepEqual(bulgu(doc, project), [], 'işaretli grafik varken');
+  doc.deleteIds('sil', doc.order.filter((id) => doc.items.get(id).e._panoCiz?.startsWith('koruma'))); f = bulgu(doc, project); assert.deepEqual(f.map((x) => x.severity), ['unchecked']);
+});

@@ -23,6 +23,8 @@ import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
 import { t, tOut, tn, tnOut, N_, fmtNum, fmtNumOut, parseNum, numLocale, getOutLang, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
+import { PLACED } from '../panelmark.js';
+import { projectElecItems } from '../rules/pv-protection.js';
 import { planTextHeight } from '../schemsize.js';
 
 const KEY = 'pvelec';
@@ -221,6 +223,13 @@ export function placeSld(origin, s, design = currentPvDesign(), doc = getHost()?
   const ids = doc.addEntities(t('FV tek hat şeması: {name}', { name: design.name || design.id }), out.ents);
   return { ids, counts: out.counts, bbox: out.bbox, ok: r.ok };
 }
+// yerleştirilen şemanın güncelliği ve yeniden çizimi (src/panelmark.js); ad = "tasarım|en çok evirici", başlık yazısı 0,256·sembol boyu
+const placedRes = (ctx, name) => { const x = projectElecItems(ctx.project).find((q) => String(q.design.id) === name.slice(0, name.lastIndexOf('|'))); return x ? analyzePvElec(clone(x.design), clone(x.cfg), { project: ctx.project }) : null; };
+PLACED.ges = {
+  k: 0.256,
+  now: (ctx, name) => { const r = placedRes(ctx, name); return !r?.groups?.length ? null : `ges|0${sldDrift(ctx.doc, r) ? 1 : 0}|${name}`; },
+  draw: (ctx, name, origin, s) => { const out = buildPvSld(placedRes(ctx, name), { s, origin, maxInv: +name.slice(name.lastIndexOf('|') + 1) || 4 }); for (const b of out.blocks) ensureSymbolBlock(ctx.doc, b); return out.ents; },
+};
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 registerCommand(['GESSLD', 'FVTEKHAT', 'GESTEKHAT'], 'pvsld');
 registerAction('pvsld', () => {

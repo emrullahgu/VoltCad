@@ -343,7 +343,7 @@ export function panelDialog({ focusPick = false } = {}) {
       e.target.value = pn.name; pickShow(); refresh();
       const sema = q.schem ? t('SEMAURET ile şemayı yeniden üretin (kilitli sayfada elle düzeltin)') : '';
       if (q.nested) toast(t('Çizimde {n} sembol eski pano adıyla kaldı; DEVRE komutuyla yeniden atayın', { n: q.nested }), true);
-      else if (q.changed) toast(t('Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.', { n: q.changed }) + (sema ? ` ${sema}.` : ''));
+      else if (q.changed) toast(t('Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; SEMAGUNCELLE ile yerinde yenileyin.', { n: q.changed }) + (sema ? ` ${sema}.` : ''));
       else if (sema) toast(sema);
     } });
     let zeIn, ik3In;

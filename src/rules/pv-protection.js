@@ -43,7 +43,7 @@ export const PVE_CODES = {
   'PVE.AC.SPD.UP': { severity: 'error', title: t('AC SPD koruma seviyesi yüksek'), clause: SPD_REFS.ac, fix: t('Daha düşük Up\'li SPD seçin ya da bağlantıyı kısaltın') },
   'PVE.AC.SPD.LEAD': { severity: 'warning', title: t('AC SPD bağlantı iletkeni uzun'), clause: SPD_REFS.lead, fix: t('Bağlantıyı ≤ 0,5 m yapın') },
   'PVE.AC.SPD.NEAR': { severity: 'warning', title: t('Evirici AC uçlarında ek SPD gerekli (10 m kuralı)'), clause: SPD_REFS.near, fix: t('Evirici AC çıkışına Tip 2 SPD ekleyin') },
-  'PVE.SLD': { severity: 'warning', title: t('FV tek hat şeması güncel hesaptan farklı'), clause: '', fix: t('Eski şemayı silip GESSLD ile yeniden çizin') },
+  'PVE.SLD': { severity: 'warning', title: t('FV tek hat şeması güncel hesaptan farklı'), clause: '', fix: t('SEMAGUNCELLE ile yerinde yenileyin'), fixCmd: 'SEMAGUNCELLE' },
   'PVE.DATA': { severity: 'info', title: t('Doğrulanmamış kablo verisi'), clause: CABLE_REFS.table, fix: t('Kablo Iz değerlerini veri sayfasından doğrulayıp girin') },
 };
 
@@ -88,7 +88,7 @@ export const PV_PROT_PACK = {
   id: 'pvprot', name: t('FV DC kablo, koruma ve SPD'), version: '1', source: 'pv',
   desc: t('GESDC bulguları: string / ana DC kablo Iz′ ve ΔU, gPV string koruması (Np), alt dizi koruması, DC yük ayırıcı, DC/AC SPD (Tip, Ucpv, Up ≤ 0,8·Uw, 10 m), evirici AC çıkışı (IEC 62548-1:2023, IEC 60364-7-712, IEC 61643-32)'),
   rules: Object.entries(PVE_CODES).map(([code, x]) => ({
-    code, scope: 'project', severity: x.severity, clause: x.clause, fix: x.fix, title: x.title,
+    code, scope: 'project', severity: x.severity, clause: x.clause, fix: x.fix, fixCmd: x.fixCmd, title: x.title,
     check: (t, ctx) => pvProtCtxFindings(ctx).filter((f) => f.code === code),
   })),
 };

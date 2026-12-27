@@ -9,6 +9,7 @@ import { elecWorst } from './elecdesign.js';
 
 import { tOut, t, N_ } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
+import { tagDrawing } from '../panelmark.js';
 export const SLD_LAYERS = Object.freeze({ sym: 'FV-TEKHAT', wire: 'FV-TEKHAT-HAT', text: 'FV-TEKHAT-YAZI' });
 export const SLD_LAYER_COLORS = Object.freeze({ 'FV-TEKHAT': '#ffff00', 'FV-TEKHAT-HAT': '#ffffff', 'FV-TEKHAT-YAZI': '#00ffff' });
 export const SLD_BLOCKS = Object.freeze({
@@ -37,7 +38,7 @@ export function sldDrift(doc, res) {
   }
   return false;
 }
-export const SLD_STALE = N_('Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — eski şemayı silip GESSLD ile yeniden çizin');
+export const SLD_STALE = N_('Çizimdeki tek hat şeması güncel hesaptan farklı (kesit, koruma ya da düzen değişti) — SEMAGUNCELLE ile yenileyin (eski sürümde çizilmişse silip GESSLD ile yeniden çizin)');
 
 /**
  * Tek hat şeması nesneleri.
@@ -187,5 +188,6 @@ export function buildPvSld(res, o = {}) {
     tOut('Kablo kesitleri ve koruma değerleri GESDC hesabından (IEC 62548-1:2023, IEC 60364-7-712, IEC 61643-32 esaslı ön tasarım); madde numaraları ve kablo verisi doğrulanmalıdır.'),
     tOut('Oluşturan: VoltCAD GESSLD · {v}', { v: res.ok ? (elecWorst(res) === 'ok' || elecWorst(res) === 'info' ? tOut('denetimler uygun') : tOut('denetimler uygun — UYARILARLA (GESDC): {v}', { v: [...new Set(res.checks.filter((k) => k.ok === false && k.severity === 'warning').map((k) => k.code))].join(', ') })) : res.ok == null ? tOut('denetim EKSİK — uygunluk kontrol edilemedi (GESDC)') : tOut('UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC') }),
   ]);
+  if (!(o.th > 0)) tagDrawing(ents, [X0, Y0], u, `ges|00|${tag}`); // SEMAGUNCELLE yerinde yeniler
   return { ents, blocks: [...blocks], bbox: { x0: bx0, y0: by0, x1: bx1, y1: by1 }, counts };
 }

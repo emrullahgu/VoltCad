@@ -242,6 +242,10 @@ test('tek hat şeması: hesap değişince eskidiği rapor, pencere ve bulgularda
   const geri = await dxfRoundtrip(doc), res = elecResult(d1);
   assert.equal(sldDrift(geri, res), false); assert.equal(satir(pvBoq(geri).rows, 'Batı', /modülü/).qty, 5200); assert.equal(satir(pvBoq(geri).rows, 'Doğu', /modülü/).qty, 4500);
   d1.config.ns = 25; assert.equal(sldDrift(geri, elecResult(d1)), true);
+  // SEMAGUNCELLE şemayı yerinde yeniler; tek adımdır
+  const bas = () => S.W.all('TEXT').find((e) => e._panoCiz?.startsWith('ges')), [yer, n] = [bas().startPoint, doc.undoStack.length];
+  S.W.go('SEMAGUNCELLE'); assert.equal(sldStale(elecResult(d1)), false); assert.equal(doc.undoStack.length, n + 1);
+  assert.ok(yazi().some((x) => x.includes('25 × 550 Wp')) && Math.hypot(bas().startPoint.x - yer.x, bas().startPoint.y - yer.y) < 1e-3);
 });
 
 test('bağlantı: evirici değişince ağ modelindeki FV kaynağı eski güçte kalırsa sonuç onaylanmaz', () => {
