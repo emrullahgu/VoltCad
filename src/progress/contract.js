@@ -106,13 +106,14 @@ export function contractTotal(c) { return round((c?.items || []).reduce((s, it) 
  * (skipped listesinde döner). Sözleşme birim fiyatı = poz fiyatı × kur (sözleşme para birimine), 4 ondalık.
  * Miktar: includeWaste (varsayılan) ise fire dahil miktar (MALIYET ara toplamı ile aynı), değilse net metraj.
  * @param {object} cost computeCost() sonucu
- * @param {{name?: string, includeWaste?: boolean, date?: string, source?: string}} o
+ * @param {{name?: string, includeWaste?: boolean, keepApproved?: boolean, date?: string, source?: string}} o
  * @returns {{contract: object, skipped: {key: string, item: string, why: string}[]}}
  */
 export function freezeContract(cost, o = {}) {
   const c = emptyContract(cost?.currency || 'TRY');
   c.name = str(o.name);
   c.includeWaste = o.includeWaste !== false;
+  c.keepApproved = o.keepApproved === true;
   c.frozenAt = o.date || todayIso();
   c.source = str(o.source, t('Keşif / maliyet (MALIYET)'));
   const skipped = [];

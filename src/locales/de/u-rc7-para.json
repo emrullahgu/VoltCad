@@ -12,7 +12,7 @@
   "Kesintisiz güç kaynağı (KGK) {S} kVA": "Unterbrechungsfreie Stromversorgung (USV) {S} kVA",
   "FV evirici {S} kVA": "PV-Wechselrichter {S} kVA",
   "Depolama eviricisi {S} kVA": "Speicherwechselrichter {S} kVA",
-  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Quellengeräte wurden aus der Verteilereinspeisung und dem Netzmodell gezählt: {list}. Steht dasselbe Gerät auch als anderer Block in der Zeichnung, ziehen Sie eines ab.",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.": "Quellengeräte wurden aus der Verteilereinspeisung und dem Netzmodell gezählt: {list}. Steht dasselbe Gerät auch als anderer Block in der Zeichnung, ziehen Sie eines ab; gehört das Gerät dem Verteilnetzbetreiber, ziehen Sie es ab.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "ACHTUNG: MS-Felder, MS-Kabel und Erdungsmaterial haben im Projekt keine Menge und wurden nicht gezählt; als Zusatzposition von Hand ergänzen.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "ACHTUNG: {list} (von Hand ergänzt) kann dasselbe wie ein automatisch gezähltes Quellengerät sein. Bei doppelter Zählung die manuelle Position löschen.",
   "Kaynak cihazları": "Quellengeräte",

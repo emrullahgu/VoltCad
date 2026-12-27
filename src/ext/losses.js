@@ -68,7 +68,8 @@ export function computeAll(ctx = {}) {
   const s = st.sel;
   const loadKVA = s.load === 'manual' ? +s.loadKVA : net.Sload;
   const capIn = { price: st.toc.price !== '' && st.toc.price != null ? st.toc.price : st.price, years: st.toc.years, rate: st.toc.rate, T: net.lf.T, LLF: net.lf.LLF, Tenergized: +st.Tenergized > 0 ? +st.Tenergized : net.lf.T };
-  const noP = list.flatMap((pn) => noPower(pn).map((c) => ({ pano: pn.name, no: `${pn.name}/${c.no}` })));
+  // pano: gücü o panonun toplam satırına giren devre; motorun kendi satırı vardır
+  const noP = list.flatMap((pn) => noPower(pn).map((c) => ({ pano: kindOf(c) === 'motor' ? null : pn.name, no: `${pn.name}/${c.no}` })));
   if (noP.length) net.warnings.push(t(NO_POWER, { list: noP.map((x) => x.no).join(', ') }));
   const sel = s.load !== 'manual' && noP.length ? { ok: false, errors: [t('Trafo gücü kontrol edilemedi: panolardan alınan yük eksik. Güçleri PANO cetvelinde girin ya da yükü elle yazın')], warnings: [] } : loadKVA > 0 ? selectTransformer({ loadKVA, diversity: s.diversity, reserve: s.reserve, maxLoading: s.maxLoading, n: s.n, redundant: s.redundant, criterion: s.criterion, alternatives: st.alternatives, cap: capIn, tiers: tiers.rows }) : null;
   // TOC karşılaştırması (alternatifler)
@@ -89,7 +90,7 @@ export function computeAll(ctx = {}) {
     const old = gen.stale ? genStaleLoads(st.gen.loads, list, res) : []; // gücü değişen ya da silinenler adıyla yazılır
     if (gen.stale && gen.warnings) gen.warnings.push(old.length ? staleText(old) : t('Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — "{button}" ile yenileyin', { button: t('Panolardan doldur') }));
   }
-  return { list, res, st, net, sel, cmp, tiers, cur, gen, source, loadKVA, capIn };
+  return { list, res, st, net, sel, cmp, tiers, cur, gen, source, loadKVA, capIn, noP };
 }
 
 const NO_POWER = N_('Gücü girilmemiş devreler: {list}. Pano toplamı eksik: kayıp, trafo yükü ve TOC yalnız alt sınırdır');
@@ -310,7 +311,7 @@ function resultNodes(A, { update, build }) {
   const gRows = gs.loads.map((l, i) => {
     const c = (k, w = 56, type = 'number') => h('td', {}, h('input', { type, step: 'any', value: l[k] ?? '', style: `width:${w}px`, onchange: (e) => set(l, k, type === 'text' ? e.target.value : e.target.value === '' ? '' : +e.target.value) }));
     const kW = c('kW');
-    if (l.ref != null && A.gen?.incomplete?.some((no) => no === l.ref || no.startsWith(l.ref + '/'))) kW.append(h('span', { style: WARN }, ' ⚠ ' + t('eksik')));
+    if (genNoPower(l, A.noP).length) kW.append(h('span', { style: WARN }, ' ⚠ ' + t('eksik')));
     return h('tr', {}, c('name', 120, 'text'), kW, c('cos', 46),
       h('td', {}, h('input', { type: 'checkbox', checked: !!l.motor, onchange: (e) => set(l, 'motor', e.target.checked) })), c('eta', 46), c('kst', 40),
       h('td', {}, h('select', { onchange: (e) => { delete l.startFactor; set(l, 'start', e.target.value); } }, ...Object.entries(START_METHODS).map(([k, m]) => h('option', { value: k, selected: (l.start || 'DOL') === k }, m.label)))),

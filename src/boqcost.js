@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes } from './boq.js';
+import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes, DEV_SYMBOLS } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 import { spdOf } from './net/protection.js';
 
@@ -77,6 +77,8 @@ export const extrasOfNative = (native) => (native?.panels ? normalizeState({ ext
 // ---------------------------------------------------------------- miktarlar
 
 /** Kalem anahtarı (eşleme kaydı bu anahtarla tutulur; METRAJ kalem adına bağlıdır). Çevrilemeyen ikinci birimde sonuna birim eklenir. */
+/** Kalemin fiyat eşlemesi: kendi anahtarı, yoksa önceki sürümde sayıldığı satırınki (r.from) */
+export const mapOf = (map, r) => map?.[r.key] ?? (r.from ? map?.[r.from] : null) ?? null;
 export const rowKey = (cat, item) => `${cat}|${item}`;
 
 function compileRules(rules, issues) {
@@ -135,7 +137,11 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
   }
   // o.project verilmişse başka bir sürüm sayılıyordur: açık çizimin ağ modeli karışmaz
   const devs = sourceDevices(src, doc?.net ?? (o.project ? null : undefined));
-  for (const d of devs) add('Kaynak cihazları', d.item, 'adet', 1, '');
+  for (const d of devs) {
+    add('Kaynak cihazları', d.item, 'adet', 1, '');
+    const sym = DEV_SYMBOLS[d.kind]?.[0]; // önceki sürümde plandaki sembolüyle sayılıyordu: o satıra verilmiş fiyat geçerli kalır (mapOf)
+    if (sym) rows.get(rowKey('Kaynak cihazları', d.item)).from = rowKey('Semboller / bloklar', blockLabel(sym));
+  }
   notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(devs, o.extra, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs, o.extra));
   if (doc) {
     // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
@@ -298,7 +304,7 @@ export function raiseList(st, i) {
 export function autoMatch(rows, lists, map = {}, { overwrite = false, threshold = 0.5 } = {}) {
   const out = { ...map }, matched = [];
   for (const r of rows) {
-    const cur = out[r.key];
+    const cur = mapOf(out, r);
     if (cur?.skip) continue;
     // elle eşleme (auto değil) hiçbir koşulda değiştirilmez — poz bulunamasa da ('missing' uyarısı görünür kalır)
     if (cur?.poz && (!cur.auto || (!overwrite && !otherList(resolvePrice(lists, cur), cur)))) continue;
@@ -374,7 +380,7 @@ export function computeCost(rows, st, q = null) {
   const lines = [], cats = new Map(), panels = new Map(), unconverted = {};
   let subtotal = 0, waste = 0, labor = 0, nMapped = 0, nUnmapped = 0, nSkipped = 0, nProblem = 0;
   for (const r of rows) {
-    const m = st.map?.[r.key] || null;
+    const m = mapOf(st.map, r);
     const L = { ...r, ref: m, status: 'unmapped', warnings: [], warningsOut: [], amount: 0, wasteAmount: 0, labor: 0, material: 0, qtyGross: r.qty, wastePct: 0 };
     lines.push(L);
     if (m?.skip) { L.status = 'skip'; nSkipped++; continue; }

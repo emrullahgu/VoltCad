@@ -12,7 +12,7 @@
   "Kesintisiz güç kaynağı (KGK) {S} kVA": "Sistema de alimentación ininterrumpida (SAI) {S} kVA",
   "FV evirici {S} kVA": "Inversor FV {S} kVA",
   "Depolama eviricisi {S} kVA": "Inversor de almacenamiento {S} kVA",
-  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Los equipos de alimentación se contaron a partir de la fuente de los cuadros y del modelo de red: {list}. Si el mismo equipo está también en el dibujo con otro bloque, descuente uno.",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.": "Los equipos de alimentación se contaron a partir de la fuente de los cuadros y del modelo de red: {list}. Si el mismo equipo está también en el dibujo con otro bloque, descuente uno; si el equipo es de la empresa distribuidora, descuéntelo.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "ATENCIÓN: las celdas de MT, el cable de MT y el material de puesta a tierra no tienen cantidad en el proyecto y no se contaron; añádalos a mano como partidas adicionales.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "ATENCIÓN: {list}, añadido a mano, puede ser el mismo que un equipo de alimentación contado automáticamente. Si se cuenta dos veces, borre la partida manual.",
   "Kaynak cihazları": "Equipos de alimentación",

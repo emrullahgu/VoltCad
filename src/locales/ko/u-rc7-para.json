@@ -12,7 +12,7 @@
   "Kesintisiz güç kaynağı (KGK) {S} kVA": "무정전 전원장치(UPS) {S} kVA",
   "FV evirici {S} kVA": "태양광 인버터 {S} kVA",
   "Depolama eviricisi {S} kVA": "저장장치 인버터 {S} kVA",
-  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "전원 기기는 분전반 전원과 네트워크 모델에서 집계했습니다: {list}. 같은 기기가 도면에 다른 블록으로도 있으면 하나를 빼세요.",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.": "전원 기기는 분전반 전원과 네트워크 모델에서 집계했습니다: {list}. 같은 기기가 도면에 다른 블록으로도 있으면 하나를 빼고, 배전 회사 소유 기기이면 그 기기를 빼세요.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "주의: 특고압/고압 셀, 고압 케이블, 접지 자재는 프로젝트에 수량이 없어 집계하지 않았습니다. 추가 항목으로 직접 넣으세요.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "주의: 직접 추가한 {list}이(가) 자동 집계된 전원 기기와 같을 수 있습니다. 중복이면 직접 추가한 항목을 삭제하세요.",
   "Kaynak cihazları": "전원 기기",

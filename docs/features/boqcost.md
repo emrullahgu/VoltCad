@@ -81,6 +81,7 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
 - **Kaynak cihazları**: pano kaynağındaki trafo ile ağ modelindeki (AGMODELI) ek trafo, jeneratör, KGK, FV evirici ve depolama eviricisi tür ve güce göre sayılır ("Transformatör 1600 kVA", 2 adet). Gücü girilmemiş cihaz "?" ile yazılır.
   - Birim fiyat verilmez; öbür fiyatsız kalemler gibi listeden eşlenir. İşveren ya da dağıtım şirketi sağlıyorsa kalemi hariç tutun.
   - Plandaki trafo (`VC_TRAFO`) ve evirici (`VC_FV_EVIRICI`) sembolleri modeldeki adede kadar ayrıca sayılmaz; fazlası sembol satırında kalır. Elle eklenmiş "Trafo…" gibi bir kalem varsa çift sayım uyarısı yazılır.
+  - Önceki sürümde trafo ya da evirici sembolünün satırına verdiğiniz fiyat, fire ve "Hariç tut" seçimi yeni kalemde geçerli kalır; yeni kalemde değiştirebilirsiniz.
   - OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı değildir: sayılmaz, notta "DİKKAT" ile yazılır, ek kalem olarak elle eklenir.
   - Eski sürümle dondurulmuş sözleşme keşfinde bu kalemler yoktur; metraj farkında "Eklendi" görünürler.
 - **Semboller / bloklar**:

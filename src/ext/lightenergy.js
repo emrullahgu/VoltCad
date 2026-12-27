@@ -142,7 +142,7 @@ export function collectLums(doc, { ids = null, G = undefined } = {}) {
     const g = numAttr(t.e, 'GUC');
     out.push({
       id: t.id, uid: t.uid, e: t.e, pano: c.pano, devre: c.devre, n: leaves.length, P: unknownP === leaves.length ? null : Psum, unknownP,
-      declared: g != null && g > 0 ? g * nArr : null, drivers, noDriver, nArr, typed, typeIds: [...new Set(leafTypes.filter(Boolean).map((x) => x.typeId))],
+      declared: g != null && g > 0 ? g * nArr : null, drivers, noDriver, nArr, typed: leafTypes.every((x) => x && x.src.type !== 'varsayılan'), typeIds: [...new Set(leafTypes.filter(Boolean).map((x) => x.typeId))],
     });
   }
   return out;

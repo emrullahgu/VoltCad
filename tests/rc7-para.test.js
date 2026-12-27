@@ -223,3 +223,45 @@ test('MESAJLAR: seçili armatür gücü bulgusundaki düğme yalnız o devrenin 
   assert.ok(!M.visibleFindings().some((x) => x.code === 'AYD.GUC' && x.refs.circuit === '1'), 'bulgu kapanır');
   doc.undo(); assert.deepEqual(p.circuits.map((c) => c.P), [0.072, 0.036]);
 });
+
+test('Panolardan doldur: gücü eksik motor yalnız kendi satırını eksik yapar; motorun gücü listeye yazılınca hesap yapılır', () => {
+  const { P } = proje([devre(1, 8), devre(2, '', { kind: 'motor', desc: 'Pompa' })]);
+  const loads = genLoadsFromPanels(P.list); P.ext.losses = { gen: { loads, from: genLoadsSign(loads) } };
+  assert.deepEqual(kayip().gen.incomplete, ['ADP/2']);
+  loads.find((l) => l.motor).kW = 5.5;
+  assert.equal(kayip().gen.ok, true);
+});
+
+const trafoSembol = (x, o = {}) => ({ type: 'INSERT', layer: '0', name: 'VC_TRAFO', insertionPoint: { x, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, ...o });
+test('METRAJ: blok içindeki trafo sembolünün modelden fazlası düşmez', async () => {
+  const { costQuantities } = await import('../src/boqcost.js'), { P, doc } = proje([devre(1, 8)]);
+  doc.blocks.set('KOSK', { name: 'KOSK', basePoint: { x: 0, y: 0, z: 0 }, entities: [trafoSembol(0)] });
+  doc.addEntities('x', [0, 5, 9].map((x) => trafoSembol(x, { name: 'KOSK' })));
+  const q = costQuantities(P.list, doc, P.source, { nested: true }).rows.filter((r) => /Transf/.test(r.item)).map((r) => [r.item, r.qty]);
+  assert.deepEqual(q, [['Transformatör 250 kVA', 1], ['Transformatör', 2]]);
+});
+
+test('MALIYET: eski projede trafo sembolüne verilmiş fiyat ya da "hariç" seçimi modelden sayılan trafoda geçerli kalır', async () => {
+  const { costQuantities, computeCost, autoMatch, normalizeState } = await import('../src/boqcost.js'), { P, doc } = proje([devre(1, 8)]);
+  doc.addEntities('x', [trafoSembol(0)]);
+  const q = costQuantities(P.list, doc, P.source), eski = 'Semboller / bloklar|Transformatör', yeni = 'Kaynak cihazları|Transformatör 250 kVA';
+  const st = normalizeState({ lists: [{ id: 'L', name: 'L', currency: 'TRY', items: [{ poz: 'T1', desc: 'Trafo', unit: 'adet', price: 1000 }, { poz: 'T2', desc: 'Transformatör 250 kVA', unit: 'adet', price: 7 }] }], map: { [eski]: { poz: 'T1', list: 'L', auto: false } } });
+  const satir = () => computeCost(q.rows, st, q).lines.find((l) => l.key === yeni);
+  assert.equal(satir().amount, 1000);
+  assert.equal(autoMatch(q.rows, st.lists, st.map).map[yeni], undefined, 'elle verilen eşlemenin yerine öneri geçmez');
+  st.map[eski] = { skip: true }; assert.equal(satir().status, 'skip');
+  st.map[eski] = { poz: 'T1', list: 'L' }; st.map[yeni] = {}; assert.equal(satir().status, 'unmapped', 'kullanıcı yeni kalemin eşlemesini kaldırabilir');
+});
+
+test('armatüre atanmış tip artık yoksa projenin varsayılan tipi güç önermez', async () => {
+  const { lumPowerDiff } = await import('../src/ext/lightenergy.js'), { doc, S } = await armaturlu();
+  S.blockMap.VC_ARMATUR_PANEL.type = 'SILINDI'; S.params.defType = 'B';
+  assert.equal(lumPowerDiff(doc).size, 0);
+});
+
+test('hak ediş: "onay fiyatında kalsın" ilk dondurmadan önce işaretlenirse kaybolmaz', async () => {
+  const { freezeContract } = await import('../src/progress/contract.js');
+  assert.equal(freezeContract({ lines: [] }, { keepApproved: true }).contract.keepApproved, true);
+  const src = (await import('node:fs')).readFileSync('src/ext/progress.js', 'utf8');
+  assert.match(src, /freezeContract\(cost, \{[^}]*keepApproved: st\.contract\.keepApproved/);
+});

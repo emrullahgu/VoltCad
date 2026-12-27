@@ -127,7 +127,7 @@ async function freezeFromCost() {
   if (!cost.lines.some((L) => L.status === 'ok' || L.status === 'warn')) { // boş sözleşme eskisinin yerini almasın
     toast(t('Eşlenen kalemlerin hiçbirinin fiyatı hesaplanamadı (birim fiyatı ya da kuru yok, pozu listede bulunamadı); sözleşme değiştirilmedi. MALIYET sekmesindeki uyarıları giderin.'), true); return;
   }
-  const r = freezeContract(cost, { name: st.contract.name || baseName(), includeWaste: st.contract.includeWaste });
+  const r = freezeContract(cost, { name: st.contract.name || baseName(), includeWaste: st.contract.includeWaste, keepApproved: st.contract.keepApproved });
   if (currencyClash(st.contract, r.contract, st.periods, measuredIds(st))) {
     toast(t('Sözleşme {a}, keşif {b} para biriminde: onaylı hak ediş ya da elle girilmiş tutarlar çevrilemez, sözleşme değiştirilmedi. MALIYET para birimini {a} yapıp yeniden dondurun.', { a: st.contract.currency, b: r.contract.currency }), true);
     return;

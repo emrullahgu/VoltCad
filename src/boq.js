@@ -56,13 +56,12 @@ const OLD_LAYER = /mevcu[td]|sokul|sokum|exist|demol|demont|abbruch|bestand|де
  */
 export function diagramFilter(doc, list, devs = []) {
   const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, panel: 0, dev: 0, sld: new Map(), drawn: new Map(), xref: new Set(), old: new Map(), legend: new Map(), loose: new Map() };
-  const left = {}, seen = new Set();
+  const left = {};
   for (const d of devs) for (const s of DEV_SYMBOLS[d.kind] || []) left[s] = (left[s] || 0) + 1;
   const skip = (e, box = null) => {
-    if (seen.has(e)) return true;
     const k = kindOf(e, box), n = insertCount(e), add = (m) => { const b = effectiveBlockName(doc, e.name); m.set(b, (m.get(b) || 0) + n); };
     const b = !k || k === 'unsure' ? effectiveBlockName(doc, e.name) : '';
-    if (left[b] >= n) { left[b] -= n; seen.add(e); diag.dev += n; return true; }
+    if (left[b] >= n) { left[b] -= n; diag.dev += n; return true; }
     if (k === 'diagram') { diag.n += n; add(diag.sld); } else if (k === 'drawn') add(diag.drawn); else if (k === 'legend') add(diag.legend); else if (k === 'panel') diag.panel += n; else if (k === 'unsure' && list.length) diag.unsure += n;
     if (k === 'xref') diag.xref.add(e.name); else if ((!k || k === 'unsure') && !/^\*/.test(e.name) && OLD_LAYER.test(fold(e.layer))) diag.old.set(e.layer, (diag.old.get(e.layer) || 0) + n);
     if (!k && !box && LEGEND_LAYER.test(fold(e.layer)) && symbolInfo(e.name) && !getAttr(e, 'DEVRE')) add(diag.loose);
@@ -92,7 +91,7 @@ export function driftNotes(list, doc, T = tOut) {
 
 /** Kaynak türü → metraj kalemi (Türkçe saklanır) ve çizimdeki karşılığı olan semboller */
 const DEV_ITEMS = { trafo: N_('Transformatör {S} kVA'), gen: N_('Jeneratör {S} kVA'), ups: N_('Kesintisiz güç kaynağı (KGK) {S} kVA'), pv: N_('FV evirici {S} kVA'), storage: N_('Depolama eviricisi {S} kVA') };
-const DEV_SYMBOLS = { trafo: ['VC_TRAFO'], pv: ['VC_FV_EVIRICI'] };
+export const DEV_SYMBOLS = { trafo: ['VC_TRAFO'], pv: ['VC_FV_EVIRICI'] };
 /** Elle eklenmiş kaynak cihazı adı (aynı tür otomatik sayılıyorsa çift sayım uyarısı) */
 const DEV_WORDS = { trafo: /trafo|transform/, gen: /jenerat|generat/, ups: /kgk|kesintisiz|\bups\b/, pv: /evirici|inverter/, storage: /depolama|storage/ };
 /**
@@ -110,7 +109,7 @@ export function sourceNotes(devs, extra = [], T = tOut) {
   const kva = (S) => (S > 0 ? ` ${(T === tOut ? fmtNumOut : fmtNum)(S, 1, { group: true })} kVA` : '');
   const twice = extra.filter((x) => x.item && devs.some((d) => DEV_WORDS[d.kind].test(fold(x.item)))).map((x) => x.item);
   return [
-    T(N_('Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.'), { list: devs.map((d) => `${d.name || T(N_('Trafo'))}${kva(d.S)}`).join(', ') }),
+    T(N_('Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.'), { list: devs.map((d) => `${d.name || T(N_('Trafo'))}${kva(d.S)}`).join(', ') }),
     ...(devs.some((d) => d.kind === 'trafo') ? [T(N_('DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.'))] : []),
     ...(twice.length ? [T(N_('DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.'), { list: twice.map((s) => `"${s}"`).join(', ') })] : []),
   ];

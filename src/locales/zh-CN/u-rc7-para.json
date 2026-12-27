@@ -12,7 +12,7 @@
   "Kesintisiz güç kaynağı (KGK) {S} kVA": "不间断电源 (UPS) {S} kVA",
   "FV evirici {S} kVA": "光伏逆变器 {S} kVA",
   "Depolama eviricisi {S} kVA": "储能逆变器 {S} kVA",
-  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "电源设备按配电箱电源和网络模型计数：{list}。如果同一设备在图中还以其他图块出现，请扣除其中一个。",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.": "电源设备按配电箱电源和网络模型计数：{list}。如果同一设备在图中还以其他图块出现，请扣除其中一个；如果设备属于供电公司，请扣除该设备。",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "注意：中压柜、中压电缆和接地材料在项目中没有数量，未计数；请作为附加项手动添加。",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "注意：手动添加的 {list} 可能与自动计数的电源设备相同。如重复计数，请删除手动项。",
   "Kaynak cihazları": "电源设备",

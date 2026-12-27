@@ -12,7 +12,7 @@
   "Kesintisiz güç kaynağı (KGK) {S} kVA": "無停電電源装置 (UPS) {S} kVA",
   "FV evirici {S} kVA": "PV インバータ {S} kVA",
   "Depolama eviricisi {S} kVA": "蓄電用インバータ {S} kVA",
-  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "電源機器は盤の電源とネットワークモデルから数えました: {list}。同じ機器が別のブロックでも図面にある場合は一方を差し引いてください。",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.": "電源機器は盤の電源とネットワークモデルから数えました: {list}。同じ機器が別のブロックでも図面にある場合は一方を、配電会社の所有であればその機器を差し引いてください。",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "注意: 高圧盤、高圧ケーブル、接地材料はプロジェクトに数量がないため数えていません。追加項目として手入力してください。",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "注意: 手入力の {list} は自動で数えた電源機器と同じ可能性があります。二重計上なら手入力の項目を削除してください。",
   "Kaynak cihazları": "電源機器",

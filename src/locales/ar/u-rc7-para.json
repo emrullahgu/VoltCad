@@ -12,7 +12,7 @@
   "Kesintisiz güç kaynağı (KGK) {S} kVA": "مزود طاقة غير منقطعة (UPS) {S} kVA",
   "FV evirici {S} kVA": "عاكس شمسي {S} kVA",
   "Depolama eviricisi {S} kVA": "عاكس تخزين {S} kVA",
-  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "عُدّت أجهزة المصدر من تغذية اللوحات ومن نموذج الشبكة: {list}. إذا كان الجهاز نفسه موجودًا في الرسم ببلوك آخر فاخصم واحدًا.",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.": "عُدّت أجهزة المصدر من تغذية اللوحات ومن نموذج الشبكة: {list}. إذا كان الجهاز نفسه موجودًا في الرسم ببلوك آخر فاخصم واحدًا، وإن كان الجهاز ملكًا لشركة التوزيع فاخصمه.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "تنبيه: خلايا الجهد المتوسط وكابلاته ومواد التأريض بلا كميات معرّفة في المشروع ولم تُحسب؛ أضفها يدويًا كبنود إضافية.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "تنبيه: {list} المضاف يدويًا قد يكون نفس جهاز مصدر محسوب تلقائيًا. إذا حُسب مرتين فاحذف البند اليدوي.",
   "Kaynak cihazları": "أجهزة المصدر",

@@ -12,7 +12,7 @@
   "Kesintisiz güç kaynağı (KGK) {S} kVA": "Uninterruptible power supply (UPS) {S} kVA",
   "FV evirici {S} kVA": "PV inverter {S} kVA",
   "Depolama eviricisi {S} kVA": "Storage inverter {S} kVA",
-  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Source devices were counted from the panel supply and the network model: {list}. If the same device is also in the drawing as another block, deduct one of them.",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.": "Source devices were counted from the panel supply and the network model: {list}. If the same device is also in the drawing as another block, deduct one of them; if the device belongs to the distribution company, deduct it.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "CAUTION: MV cubicles, MV cable and earthing material have no quantity in the project and were not counted; add them by hand as extra items.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "CAUTION: {list}, added by hand, may be the same as an automatically counted source device. If it is counted twice, delete the manual item.",
   "Kaynak cihazları": "Source devices",

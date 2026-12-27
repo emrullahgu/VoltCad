@@ -12,7 +12,7 @@
   "Kesintisiz güç kaynağı (KGK) {S} kVA": "Zasilacz bezprzerwowy (UPS) {S} kVA",
   "FV evirici {S} kVA": "Falownik PV {S} kVA",
   "Depolama eviricisi {S} kVA": "Falownik magazynu energii {S} kVA",
-  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Urządzenia źródłowe policzono z zasilania rozdzielnic i modelu sieci: {list}. Jeśli to samo urządzenie jest też na rysunku jako inny blok, odejmij jedno z nich.",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.": "Urządzenia źródłowe policzono z zasilania rozdzielnic i modelu sieci: {list}. Jeśli to samo urządzenie jest też na rysunku jako inny blok, odejmij jedno z nich; jeśli urządzenie należy do operatora sieci, odejmij je.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "UWAGA: pola SN, kabel SN i materiały uziemiające nie mają ilości w projekcie i nie zostały policzone; dodaj je ręcznie jako pozycje dodatkowe.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "UWAGA: {list}, dodane ręcznie, może być tym samym co automatycznie policzone urządzenie źródłowe. Jeśli liczone jest podwójnie, usuń pozycję ręczną.",
   "Kaynak cihazları": "Urządzenia źródłowe",

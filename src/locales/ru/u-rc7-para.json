@@ -12,7 +12,7 @@
   "Kesintisiz güç kaynağı (KGK) {S} kVA": "Источник бесперебойного питания (ИБП) {S} кВА",
   "FV evirici {S} kVA": "Инвертор СЭС {S} кВА",
   "Depolama eviricisi {S} kVA": "Инвертор накопителя {S} кВА",
-  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Источники питания учтены по питанию щитов и модели сети: {list}. Если то же устройство есть на чертеже в виде другого блока, вычтите одно из них.",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini, dağıtım şirketine aitse cihazı düşün.": "Источники питания учтены по питанию щитов и модели сети: {list}. Если то же устройство есть на чертеже в виде другого блока, вычтите одно из них; если устройство принадлежит сетевой компании, вычтите его.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "ВНИМАНИЕ: ячейки СН, кабель СН и материалы заземления не имеют количества в проекте и не учтены; добавьте их вручную как дополнительные позиции.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "ВНИМАНИЕ: добавленное вручную {list} может совпадать с автоматически учтённым источником питания. При двойном учёте удалите ручную позицию.",
   "Kaynak cihazları": "Источники питания",
