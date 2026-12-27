@@ -9,7 +9,7 @@ Her revizyonda neyin değiştiğini ve bunun hangi hesapları, raporları ve mal
 - `src/ext/revimpact.js`: komutlar, kaynak seçimi ve sonuç penceresi.
 - Testler: `tests/revimpact.test.js`.
 
-Mevcut modüllerin üstüne kuruludur: çizim farkı `src/compare.js compareDocs` (KARŞILAŞTIR), pano farkı `comparePanels`,
+Mevcut modüllerin üstüne kuruludur: çizim farkı `src/revisions.js compareForRevision` (KARŞILAŞTIR motoru; revizyon bulutları sayılmaz), pano farkı `comparePanels`,
 hesaplar `src/panel.js computeProject`, metraj `src/boqcost.js costQuantities` (MALIYET ile aynı kalem adları), metraj farkı
 `src/progress/revdiff.js quantityDiff` (METRAJFARKI), uygunsuzluklar `src/rules.js` "panel" kural paketi.
 

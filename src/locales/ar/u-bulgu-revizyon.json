@@ -1,0 +1,10 @@
+{
+  "pano projesi (cetveller, devreler, hesap ayarları)": "مشروع اللوحات (الجداول والدوائر وإعدادات الحساب)",
+  "çizgi tipi tanımları": "تعريفات أنواع الخطوط",
+  "yazı stili tanımları": "تعريفات أنماط النص",
+  "sayfa ve referans kayıtları": "سجلات الأوراق والمراجع",
+  " O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.": " للحصول على حالة ذلك اليوم كاملةً، صدّر الإصدار بصيغة .vcad من لوحة السجل التاريخي وافتحه.",
+  "Pano özelliği farkı": "فرق خصائص اللوحة",
+  " Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.": " لم تُقارَن جداول اللوحات: لا يحمل DWG / DXF بيانات اللوحات.",
+  ". Alınmayan farklar: {list} — \"Al\" yalnız çizim nesnelerini alır": ". فروق لم تُؤخذ: {list} — ينقل \"قبول\" كائنات الرسم فقط"
+}

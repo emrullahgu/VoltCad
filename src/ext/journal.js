@@ -131,15 +131,18 @@ async function restoreVersion(meta, { ask = true } = {}) {
   }
   const native = await loadVersion(await resolveStore(), meta.id);
   const { ops, stats } = diffToOps(d, native);
-  const scope = outOfScope(d, native);
+  const scope = outOfScope(d, native, snapshotNative());
+  const note = scope.length ? t(' Not: {scope} geri yüklenmez.', { scope: scope.join(', ') }) : '';
   const sum = t('+{add} eklenecek, ~{mod} değişecek, −{del} silinecek{layers}{blocks}{vars}', { add: stats.add, mod: stats.mod, del: stats.del, layers: stats.layers ? tn(', {n} katman', stats.layers) : '', blocks: stats.blocks ? tn(', {n} blok', stats.blocks) : '', vars: stats.vars ? tn(', {n} değişken', stats.vars) : '' });
-  if (ask && !(await h.confirm(t('Sürümü geri yükle'), t('"{name}" ({date}) geri yüklenecek: {sum}. Bu bir değişiklik olarak yapılır; U / Ctrl+Z ile geri alınabilir.{note}', { name: meta.name, date: new Date(meta.t).toLocaleString(numLocale()), sum, note: scope.length ? t(' Not: {scope} geri yüklenmez.', { scope: scope.join(', ') }) : '' }), t('Geri yükle')))) return false;
+  if (ask && !(await h.confirm(t('Sürümü geri yükle'), t('"{name}" ({date}) geri yüklenecek: {sum}. Bu bir değişiklik olarak yapılır; U / Ctrl+Z ile geri alınabilir.{note}', { name: meta.name, date: new Date(meta.t).toLocaleString(numLocale()), sum, note }), t('Geri yükle')))) return false;
   const r = applyOps(d, ops, { label: t('Sürüme dön: {name}', { name: meta.name }), cmd: 'GECMIS', vars: makeVarAdapter(d, registry.sysvars, setSysvar), currentLayer: h.editor?.currentLayer });
   if (!r.ok) { msg(t('Geri yüklenemedi: {errors}', { errors: r.errors.slice(0, 3).map((e) => e.message).join(' · ') }), true); return false; }
   h.editor?.sel?.clear?.(); h.editor?.selectionChanged?.();
   h.renderLayers?.(); h.renderer?.request?.();
   clearPreview();
-  msg(r.noop ? t('"{name}": çizim zaten bu sürümle aynı', { name: meta.name }) : t('"{name}" geri yüklendi ({summary}) — geri almak için U', { name: meta.name, summary: describe(r.summary) }));
+  // geri gelmeyen bölümler işlemden sonra da söylenir (-SURUM onay sormaz): onaylı çizimin yanında yeni pano sayıları kalabilir
+  msg((r.noop ? t('"{name}": çizim zaten bu sürümle aynı', { name: meta.name }) : t('"{name}" geri yüklendi ({summary}) — geri almak için U', { name: meta.name, summary: describe(r.summary) }))
+    + (note && `.${note}${t(' O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.')}`));
   return true;
 }
 

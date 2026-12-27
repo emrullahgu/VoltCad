@@ -1,0 +1,10 @@
+{
+  "pano projesi (cetveller, devreler, hesap ayarları)": "配电箱项目（配电箱表、回路、计算设置）",
+  "çizgi tipi tanımları": "线型定义",
+  "yazı stili tanımları": "文字样式定义",
+  "sayfa ve referans kayıtları": "图纸与参照记录",
+  " O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.": " 如需当日的完整状态，请从“历史记录”选项板将该版本导出为 .vcad 并打开。",
+  "Pano özelliği farkı": "配电箱特性差异",
+  " Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.": " 未比较配电箱表：DWG / DXF 不含配电箱数据。",
+  ". Alınmayan farklar: {list} — \"Al\" yalnız çizim nesnelerini alır": "。未接受的差异：{list} —“接受”仅接受图形对象"
+}

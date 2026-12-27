@@ -32,7 +32,7 @@ import {
   normalizeRevState, revStateOf, REV_LAYER, REV_LAYER_COLOR, CHANGE_FIELDS,
   compareForRevision, REV_BLOCKS, dropUnusedRevResources, restoreRevResources,
 } from '../revisions.js';
-import { docFromNative, panelsOfNative } from '../compare.js';
+import { docFromNative, panelsOfNative, summaryText } from '../compare.js';
 import { titleBlocksOf } from '../titleblock.js';
 import { ensureData, setSheet } from '../projstruct.js';
 import { listVersionsFor, loadVersion, saveVersion, defaultVersionName, listVersions } from '../versions.js';
@@ -440,13 +440,15 @@ export function completeRevision(form, native = null) {
   const propsBefore = Object.fromEntries(Object.keys(props).map((k) => [k, Object.prototype.hasOwnProperty.call(cp, k) ? cp[k] : undefined]));
   const data = ensureData(md);
   const sheetBefore = Object.fromEntries(r.sheets.map((s) => [s, data.sheets?.[s]?.rev ?? '']));
+  let ownRow = false; // RAPORLAR'da aynı indeksli elle girilmiş satır varsa geri alma ona dokunmaz
   const apply = () => {
     const s = revStateOf(md);
     if (!s.list.some((x) => x.id === r.id)) s.list.push(r);
     const c = customProps();
     Object.assign(c, props);
     const rs = reportState();
-    if (!rs.revisions.some((x) => x.rev === r.rev)) rs.revisions.push(reportEntry(r));
+    ownRow = !rs.revisions.some((x) => x.rev === r.rev);
+    if (ownRow) rs.revisions.push(reportEntry(r));
     for (const s2 of r.sheets) setSheet(ensureData(md), s2, { rev: r.rev });
   };
   const revert = () => {
@@ -455,7 +457,7 @@ export function completeRevision(form, native = null) {
     const c = customProps();
     for (const [k, v] of Object.entries(propsBefore)) { if (v === undefined) delete c[k]; else c[k] = v; }
     const rs = reportState();
-    rs.revisions = rs.revisions.filter((x) => x.rev !== r.rev);
+    if (ownRow) rs.revisions = rs.revisions.filter((x) => x.rev !== r.rev);
     for (const [s2, v] of Object.entries(sheetBefore)) setSheet(ensureData(md), s2, { rev: v });
   };
   apply();
@@ -517,7 +519,7 @@ async function revisionDialog() {
         const native = await loadVersion(store, m.id);
         const res = compareForRevision(md, docFromNative(native, m.name), { panelsA: h0.project?.() || null, panelsB: panelsOfNative(native) });
         const rows = makeRevision({ rev: revIn.value || '0', res }).changes;
-        prev.replaceChildren(h('p', {}, h('b', {}, tn('{n} değişiklik', rows.length)), ` — ${res.stats ? Object.entries(res.stats).filter(([k, v]) => v && ['added', 'deleted', 'modified', 'moved', 'props'].includes(k)).map(([k, v]) => `${k} ${v}`).join(', ') : ''}`),
+        prev.replaceChildren(h('p', {}, h('b', {}, tn('{n} değişiklik', rows.length)), ` — ${summaryText(res)}`),
           h('table', { class: 'grid' }, h('tr', {}, ...[t('No'), t('Değişiklik'), t('Nesne'), t('Katman'), t('Ayrıntı')].map((tl) => h('th', {}, tl))),
             ...rows.slice(0, 60).map((c) => h('tr', {}, h('td', {}, String(c.n)), h('td', {}, c.kindLabel), h('td', {}, c.object), h('td', {}, c.layer), h('td', { style: 'white-space:normal' }, c.detail)))));
       } catch (err) { prev.replaceChildren(h('p', {}, t('Karşılaştırılamadı: {message}', { message: err.message }))); }

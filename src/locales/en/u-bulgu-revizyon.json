@@ -1,0 +1,10 @@
+{
+  "pano projesi (cetveller, devreler, hesap ayarları)": "panel project (schedules, circuits, calculation settings)",
+  "çizgi tipi tanımları": "linetype definitions",
+  "yazı stili tanımları": "text style definitions",
+  "sayfa ve referans kayıtları": "sheet and reference records",
+  " O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.": " For the complete state of that day, export the version as .vcad from the History palette and open it.",
+  "Pano özelliği farkı": "Panel property difference",
+  " Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.": " Panel schedules were not compared: DWG / DXF carries no panel data.",
+  ". Alınmayan farklar: {list} — \"Al\" yalnız çizim nesnelerini alır": ". Differences not taken: {list} — \"Accept\" takes drawing objects only"
+}

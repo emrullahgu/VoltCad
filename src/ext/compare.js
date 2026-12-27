@@ -10,7 +10,7 @@
 // .vcad: belge kapsamlı "compare" verisi (ayarlar, son karşılaştırma özeti, eklenen bulutların UID'leri).
 // DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur.
 import { CAD_SANS } from '../fontstack.js';
-import { t, numLocale, tc } from '../i18n.js';
+import { t, tn, numLocale, tc } from '../i18n.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerNativeHook,
   registerCommitHook, getSysvar, setSysvar, registry, getHost, onActiveDoc, registerDocState,
@@ -96,13 +96,15 @@ registerDocState({
 });
 
 // ---------------- Karşılaştırma ----------------
+/** DWG / DXF pano verisi taşımaz: geçerli projenin panoları "eklendi" sayılmaz */
+const noPanelData = () => S.src?.kind === 'file' && /\.(dwg|dxf)$/i.test(S.src.name || '');
 function runCompare() {
   const m = model();
   if (!m || !S.other) return null;
   const clouds = S.clouds;
   S.res = compareDocs(m, S.other, {
     ...COMPARE_DEFAULTS, ...S.opts, tol: Number(getSysvar('VCCOMPARETOL', 0)) || 0,
-    panelsA: H()?.project?.() ?? null, panelsB: S.otherPanels,
+    panels: !noPanelData(), panelsA: H()?.project?.() ?? null, panelsB: S.otherPanels,
     filterA: clouds.size ? (e) => !clouds.has(e?.uid) : null,
   });
   S.stale = false;
@@ -135,7 +137,8 @@ async function startWith(src, other, panels) {
   runCompare();
   openPalette();
   const r = S.res;
-  msg(t('Karşılaştırma ({name}): {summary} — {sec} sn. Yeşil: eklendi, kırmızı: silindi, sarı: değişti, mavi: taşındı, mor: yalnız özellik.{extra}', { name: src.name, summary: summaryText(r), sec: ((Date.now() - t0) / 1000).toFixed(1), extra: r.handlesUnrelated ? t(' Tutamaçlar ilişkisiz: tutamaç eşlemesi kullanılmadı.') : '' }));
+  msg(t('Karşılaştırma ({name}): {summary} — {sec} sn. Yeşil: eklendi, kırmızı: silindi, sarı: değişti, mavi: taşındı, mor: yalnız özellik.{extra}', { name: src.name, summary: summaryText(r), sec: ((Date.now() - t0) / 1000).toFixed(1), extra: (r.handlesUnrelated ? t(' Tutamaçlar ilişkisiz: tutamaç eşlemesi kullanılmadı.') : '')
+    + (noPanelData() && H()?.project?.()?.list?.length ? t(' Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.') : '') }));
 }
 
 // ---------------- Dosya / sürüm okuma ----------------
@@ -385,6 +388,12 @@ function step(dir) {
   i = i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length;
   focusItem(list[i]);
 }
+/** "Al" yalnız nesneleri alır: alınmayan katman, blok tanımı ve pano farkları söylenir */
+function leftNote() {
+  const s = S.res?.stats || {};
+  const L = [s.layers && tn('{n} katman', s.layers), s.blocks && tn('{n} blok tanımı', s.blocks), s.panels && tn('{n} pano', s.panels)].filter(Boolean);
+  return L.length ? t('. Alınmayan farklar: {list} — "Al" yalnız çizim nesnelerini alır', { list: L.join(', ') }) : '';
+}
 /** Değişiklikleri karşı çizimden alır (tek geri alma adımı) */
 function acceptItems(items) {
   const h0 = H(), m = model();
@@ -398,7 +407,7 @@ function acceptItems(items) {
   h0.editor?.sel?.clear?.(); h0.editor?.selectionChanged?.();
   h0.renderLayers?.();
   runCompare(); // değişiklik kancası da tetikler; liste hemen güncellensin
-  msg(r.noop ? t('Değişiklik zaten aynı') : t('Karşı çizimden alındı ({summary}) — geri almak için U', { summary: describe(r.summary) }));
+  msg(r.noop ? t('Değişiklik zaten aynı') : t('Karşı çizimden alındı ({summary}) — geri almak için U', { summary: describe(r.summary) }) + leftNote());
   return true;
 }
 function acceptSelection() {

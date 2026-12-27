@@ -1,0 +1,10 @@
+{
+  "pano projesi (cetveller, devreler, hesap ayarları)": "Verteilerprojekt (Listen, Stromkreise, Berechnungseinstellungen)",
+  "çizgi tipi tanımları": "Linientypdefinitionen",
+  "yazı stili tanımları": "Textstildefinitionen",
+  "sayfa ve referans kayıtları": "Blatt- und Referenzdaten",
+  " O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.": " Für den vollständigen damaligen Stand die Version in der Palette „Verlauf“ als .vcad exportieren und öffnen.",
+  "Pano özelliği farkı": "Unterschied in Verteilereigenschaften",
+  " Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.": " Verteilerlisten wurden nicht verglichen: DWG / DXF enthält keine Verteilerdaten.",
+  ". Alınmayan farklar: {list} — \"Al\" yalnız çizim nesnelerini alır": ". Nicht übernommene Unterschiede: {list} — „Übernehmen“ übernimmt nur Zeichnungsobjekte"
+}

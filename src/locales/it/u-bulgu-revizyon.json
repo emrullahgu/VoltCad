@@ -1,0 +1,10 @@
+{
+  "pano projesi (cetveller, devreler, hesap ayarları)": "progetto dei quadri (elenchi, circuiti, impostazioni di calcolo)",
+  "çizgi tipi tanımları": "definizioni dei tipi di linea",
+  "yazı stili tanımları": "definizioni degli stili di testo",
+  "sayfa ve referans kayıtları": "dati di fogli e riferimenti",
+  " O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.": " Per lo stato completo di quel giorno, esportare la versione come .vcad dalla tavolozza Cronologia e aprirla.",
+  "Pano özelliği farkı": "Differenza proprietà quadro",
+  " Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.": " I quadri non sono stati confrontati: DWG / DXF non contiene dati dei quadri.",
+  ". Alınmayan farklar: {list} — \"Al\" yalnız çizim nesnelerini alır": ". Differenze non acquisite: {list} — «Accetta» acquisisce solo gli oggetti del disegno"
+}

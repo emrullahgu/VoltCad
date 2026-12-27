@@ -60,7 +60,7 @@
   - Eksik ya da farklı bloklar geri yazılır. LTSCALE, INSUNITS ve PSLTSCALE geri döner; çizim sırası düzeltilir.
   - Hepsi **tek geri alma adımı** ("Sürüme dön: ad") olarak uygulanır. `U` veya Ctrl+Z ile geri dönülür.
   - Geri yükleme günlüğe de yazılır. Onshape "microversion" fikrinin yerel, tek kullanıcılı karşılığıdır.
-- **Kapsam dışı:** paftalar, kısıtlamalar, gruplar, çizgi tipi ve yazı stili tanımları, pano projesi. Bunlar geri yüklemede değişmez; farklıysa onay penceresinde belirtilir. Tam dönüş için sürüm `.vcad` olarak dışa aktarılıp açılır.
+- **Kapsam dışı:** paftalar, kısıtlamalar, gruplar, çizgi tipi ve yazı stili tanımları, pano projesi. Çizimle saklanan veriler (ağ modeli, revizyon kayıtları, aydınlatma sonuçları, sayfa kayıtları) de geri gelmez. Bunlar geri yüklemede değişmez; farklı olanlar hem onay penceresinde hem sonuç iletisinde (`-SURUM` dahil) adıyla söylenir. Tam dönüş için sürüm `.vcad` olarak dışa aktarılıp açılır.
 - Geri yükleme yalnız Model sekmesinde yapılır.
 
 ## İşlem günlüğü

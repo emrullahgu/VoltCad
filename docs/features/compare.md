@@ -163,6 +163,8 @@ ve karşılaştırmaya "eklendi" olarak girmez.
   diyalogda "Geometrik yakınlıkla eşle" kapatılır.
 - UID taşımayan DWG ve UID yazılmamış DXF dosyaları tutamaç ve içerikle eşlenir. İki ilgisiz dosyada tutamaç adımı kendiliğinden
   atlanır.
-- Pano cetveli farkı yalnız pano projesi taşıyan kaynaklarda (.vcad, sürüm) vardır; DWG/DXF'te pano projesi yoktur.
+- Pano cetveli farkı yalnız pano projesi taşıyan kaynaklarda (.vcad, sürüm) vardır; DWG/DXF'te pano projesi yoktur: geçerli projenin panoları "eklendi" sayılmaz, karşılaştırılmadığı iletide söylenir.
+- "Al" yalnız çizim nesnelerini alır. Alınmayan katman, blok tanımı ve pano farklarının sayısı iletide yazılır.
+- Aynı adlı iki pano varsa ikincisi "P (2)" olarak eşlenir.
 - Sürümler bu bilgisayarın yerel deposundadır (`SURUM`, Geçmiş paleti).
 - Örnek veri yoktur; karşılaştırılan tüm veriler kullanıcının kendi dosyalarıdır.

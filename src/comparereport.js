@@ -40,6 +40,7 @@ export async function buildComparePdf(res, meta = {}) {
     [tOut('Katman farkı'), String(s.layers || 0)],
     [tOut('Blok tanımı farkı'), String(s.blocks || 0)],
     [tOut('Pano satırı farkı'), String(s.panelRows || 0)],
+    [tOut('Pano özelliği farkı'), String(s.panelProps || 0)],
   ]);
 
   const max = meta.maxRows > 0 ? meta.maxRows : 2000;
