@@ -52,7 +52,7 @@
   "(tahmin, doğrulanmalı)": "(stima, da verificare)",
   "Ex verisi yok": "Nessun dato Ex",
   "UYGUN DEĞİL": "NON CONFORME",
-  "Kısmen denetlendi": "Verificato parzialmente",
+  "Kontrol edilemedi: madde verisi eksik": "Verifica impossibile: dati della sostanza mancanti",
   "Uygun (uyarılı)": "Conforme (con avvisi)",
   "Uygun": "Conforme",
   "Bölge 0": "Zona 0",

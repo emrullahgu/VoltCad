@@ -527,7 +527,7 @@ function renderTab(el) {
       btn(t('Seçili sembollere ata{v}', { v: nIns ? ` (${nIns})` : '' }), t('Seçili blok eklemelerine katalog kimliği (CATASSIGN)'), () => assignSelected(ed)),
       rec.kind === 'TRAFO' ? btn(t('Kaynağa (trafo) uygula'), t('Sr, uk, Pk, P0 ve AG gerilimi proje kaynağına yazılır (IEC 60909 zinciri)'), () => run({ type: 'source' })) : null,
       layer !== 'project' ? btn(t('Projeye göm'), t('.vcad dosyasına kopyalanır'), () => S.store.embed(rec.id)) : null,
-      layer !== 'user' ? btn(t('Kütüphaneye kopyala'), t('Kullanıcı kütüphanesine (IndexedDB) kopyalar'), () => { try { S.store.put('user', { ...structuredClone(rec), source: { ...rec.source, type: rec.source?.type === 'generic' ? 'user' : rec.source?.type } }); H.toast(t('Kütüphaneye kopyalandı')); } catch (err) { H.toast(err.message, true); } }) : null,
+      layer !== 'user' ? btn(t('Kütüphaneye kopyala'), t('Kullanıcı kütüphanesine kopyalar'), () => { try { S.store.put('user', { ...structuredClone(rec), source: { ...rec.source, type: rec.source?.type === 'generic' ? 'user' : rec.source?.type } }); H.toast(t('Kütüphaneye kopyalandı')); } catch (err) { H.toast(err.message, true); } }) : null,
       layer !== 'generic' ? btn(t('Sil'), t('{v} katmanından siler', { v: LAYER_LABEL[layer] }), () => { S.store.remove(layer, rec.id); }) : null);
     const projRows = panels.length && (isDev || rec.kind === 'CABLE') ? h('div', { class: 'prop-grid' },
       h('label', {}, t('Pano')), panelSel, h('label', {}, t('Devre')), circSel,

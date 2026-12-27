@@ -235,7 +235,7 @@ export function render(el) {
     const o = st.loads[n.id] || {};
     return h('tr', {}, td(`${n.name}${n.desc ? ' ' + n.desc : ''}`, false), td(KINDS[n.loadKind] || n.loadKind || '—', false),
       h('td', {}, h('select', { onchange: (e) => { const v = e.target.value; if (!v) delete st.loads[n.id]; else st.loads[n.id] = { spec: v }; rerender(); } },
-        h('option', { value: '', selected: !o.spec }, t('(türden)')), ...specOpts.map(([v, l]) => h('option', { value: v, selected: o.spec === v }, l)), h('option', { value: 'ext', selected: o.spec === 'ext' }, t('HARMONIK profili (C: anahtarı)')))));
+        h('option', { value: '', selected: !o.spec }, t('(türden)')), ...specOpts.map(([v, l]) => h('option', { value: v, selected: o.spec === v }, l)), h('option', { value: 'ext', selected: o.spec === 'ext' }, t('HARMONIK profili')))));
   });
   // ---- enjeksiyonlar ----
   const injRows = st.inj.map((j, i) => h('tr', {},

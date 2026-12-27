@@ -3010,7 +3010,7 @@
   "KLEMENS PLANI": "PLAN ZACISKÓW",
   "Klemens dizisi {value}": "Listwa zaciskowa {value}",
   "MALZEME LİSTESİ": "ZESTAWIENIE MATERIAŁÓW",
-  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "Ilości ustala się na podstawie liczby urządzeń na rysunku i odwołań katalogowych w zestawieniu obwodów rozdzielnicy; jeśli ten sam identyfikator katalogowy występuje w obu miejscach, przyjmuje się większą liczbę (symbol na schemacie jednokreskowym i obwód rozdzielnicy liczy się jako jedno urządzenie; dla odrębnych urządzeń użyj panelMerge: sum). Długość kabli to suma długości obwodów (m). Nie dolicza się zapasu na odpady ani na wykonanie połączeń.",
+  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "Ilości ustala się na podstawie liczby urządzeń na rysunku i odwołań katalogowych w zestawieniu obwodów rozdzielnicy; jeśli ten sam identyfikator katalogowy występuje w obu miejscach, przyjmuje się większą liczbę (symbol na schemacie jednokreskowym i obwód rozdzielnicy liczy się jako jedno urządzenie). Długość kabli to suma długości obwodów (m). Nie dolicza się zapasu na odpady ani na wykonanie połączeń.",
   "PANO CETVELLERİ": "ZESTAWIENIA OBWODÓW ROZDZIELNIC",
   "Pano {value}": "Rozdzielnica {value}",
   "Değerler pano cetveli hesabından alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır.": "Wartości pochodzą z obliczeń do zestawienia obwodów rozdzielnicy: Iz wyznacza się na podstawie tabel z załącznika B do IEC 60364-5-52, a spadek napięcia ocenia się według wartości granicznych z punktu 525 normy IEC 60364-5-52. Raport zawiera jedynie wykaz wartości; szczegóły obliczeń podano w raporcie z obliczeń elektrycznych.",
@@ -3310,7 +3310,7 @@
   "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "Plik zawiera znaki, których nie udało się zdekodować. Niektóre teksty lub nazwy mogą być nieprawidłowe.",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "Stopień krzywej jest nieprawidłowy lub zbyt wysoki. Nie otwarto rysunku.",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "Plik IFC zawiera {n} uszkodzonych rekordów. Model może być niekompletny.",
-  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "Struktura projektu jest uszkodzona. Nie udało się odczytać listy obiektów, warstw lub definicji.",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı. Yanındaki .bak yedeğini KURTAR komutuyla açın.": "Struktura projektu jest uszkodzona. Nie udało się odczytać listy obiektów, warstw lub definicji. Otwórz kopię .bak obok pliku poleceniem RECOVER.",
   "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "Identyfikatory obiektów są niespójne. Grupy lub wiązania mogą być niekompletne.",
   "Proje arşivi çok büyük.": "Archiwum projektu jest zbyt duże.",
   "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {

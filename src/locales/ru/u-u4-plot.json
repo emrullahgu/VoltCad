@@ -107,7 +107,7 @@
   "VoltCAD SVG (vektörel dosya)": "VoltCAD SVG (векторный файл)",
   "Sistem yazdırma diyaloğu": "Системное диалоговое окно печати",
   "Tarayıcı ile yazdır": "Печать через браузер",
-  "Yazdırma bu ortamda kullanılamıyor": "Печать недоступна в этой среде",
+  "Buradan yazıcıya gönderilemiyor. Aygıt olarak PDF seçip dosyayı yazdırın.": "Отсюда печать невозможна. Выберите PDF в качестве устройства и распечатайте файл.",
   "⚠ Bu pafta ekranda değil — tümü yazdırılır.": "⚠ Этот лист не на экране — печатаются границы чертежа.",
   "YAZDIRMA PENCERESİ": "РАМКА ПЕЧАТИ",
   "PAFTA SINIRLARI": "ЛИМИТЫ ЛИСТА",

@@ -593,7 +593,7 @@ registerReportSection((D, ctx) => {
   if (hasZones) {
     const r = computeLeni(doc, S);
     const tb = table(S);
-    D.para(tOut('LENI (EN 15193-1:2017 basit yöntem; {surum}): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A [kWh/(m²·a)]. Varsayılan değerler doğrulanmalıdır (kullanici_dogruladi: {verified}).', { surum: tb.surum, verified: S.defaultsUser ? tOut('kullanıcı tablosu') : 'false' }), 9);
+    D.para(tOut('LENI (EN 15193-1:2017 basit yöntem; {surum}): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A [kWh/(m²·a)]. Varsayılan değerler doğrulanmalıdır.', { surum: tb.surum }), 9);
     D.table([{ t: tOut('Bölge'), w: 16 }, { t: tOut('Yöntem'), w: 9 }, { t: 'A m²', w: 8, align: 'right' }, { t: 'Pn W', w: 8, align: 'right' }, { t: 'tD/tN h', w: 11, align: 'right' }, { t: 'FO', w: 6, align: 'right' },
       { t: 'FD', w: 6, align: 'right' }, { t: 'FC', w: 6, align: 'right' }, { t: 'W_L kWh/a', w: 10, align: 'right' }, { t: 'W_P kWh/a', w: 9, align: 'right' }, { t: 'LENI', w: 8, align: 'right' }],
     [...r.zones.map((z) => [z.name, z.method === 'program' ? tOut('program') : tOut('basit'), f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),

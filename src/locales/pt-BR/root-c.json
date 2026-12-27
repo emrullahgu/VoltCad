@@ -989,7 +989,7 @@
   "UNDO Control {opt}: VoltCAD'de karşılığı yok (yok sayıldı)": "UNDO Control {opt}: sem equivalente no VoltCAD (ignorado)",
   "VoltCAD proje dosyası değil": "Não é um arquivo de projeto VoltCAD",
   "Geçersiz .vcad sürümü: {v}": "Versão .vcad inválida: {v}",
-  "Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir": "Este projeto foi salvo com uma versão mais recente do VoltCAD (.vcad v{from}); esta versão pode abrir até v{max}",
+  "Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir. Programı güncelleyin.": "Este projeto foi salvo com uma versão mais recente do VoltCAD (.vcad v{from}); esta versão pode abrir até v{max}. Atualize o programa.",
   ".vcad v{v} → v{next} göçü tanımlı değil": "Nenhuma migração .vcad v{v} → v{next} está definida",
   "Proje dosyası okunamadı": "Não foi possível ler o arquivo de projeto",
   "Proje arşivi": "Arquivo compactado do projeto",

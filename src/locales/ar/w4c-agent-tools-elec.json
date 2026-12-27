@@ -79,7 +79,7 @@
   "Eşzamanlılık katsayısı ks = {ks} (pano alanı)": "معامل التزامن ks = {ks} (حقل اللوحة)",
   "Verimi girilmemiş motorlarda η = 0,85 alındı": "أُخذ η = 0.85 للمحركات التي لم تُدخل كفاءتها",
   "Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli": "Iz خارج الجداول في بعض الصفوف (موصل Al / عزل مطاطي): يجب إدخاله يدوياً",
-  "{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)": "{name}: عدم مطابقة في {n} دارة (راجع الحقل issues في الصفوف)",
+  "{name}: {n} devrede uygunsuzluk var": "{name}: عدم مطابقة في {n} دارة",
   "Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)": "حُسبت الاقتراحات على نسخة من المشروع؛ ولم يتغير جدول اللوحة (تُطبَّق باستخدام الأمر PANO)",
   "Pano cetveli": "جدول اللوحة",
   "Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil": "قِصَر بعيد عن المولّد؛ لا تشمل مساهمة المحركات ومصادر العاكسات",

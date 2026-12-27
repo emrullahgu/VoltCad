@@ -118,7 +118,7 @@ export function panelSchedule(project, input = {}) {
   let rows = r.rows.map((x) => scheduleRow(pn, x));
   const bad = rows.filter((x) => x.verdict === 'bad').length, unk = rows.filter((x) => x.verdict === 'unchecked').length;
   if (unk) warnings.push(t('{name}: {n} devrede en az bir koşul kontrol edilemedi (eksik girdi) — uygun sayılmaz', { name: pn.name, n: unk }));
-  if (bad) warnings.push(t('{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)', { name: pn.name, n: bad }));
+  if (bad) warnings.push(t('{name}: {n} devrede uygunsuzluk var', { name: pn.name, n: bad }));
   if (input.only_issues) rows = rows.filter((x) => x.issues?.length || x.verdict === 'unchecked');
   const offset = Math.max(0, Math.floor(input.offset ?? 0));
   const head = { panel: totals, kinds: Object.fromEntries(Object.entries(KINDS_SRC).map(([k, v]) => [k, t(v)])), total_rows: rows.length, offset };

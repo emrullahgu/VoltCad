@@ -1033,7 +1033,7 @@
   "FV devreye alma formları — {v}{v2}": "Formulaires de mise en service PV — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "Formulaires de mise en service PV ({v}) PDF créé",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "Formulaires de mise en service PV ({v}) XLSX créé",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "Aucun modèle de mise en service PV (forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "Aucun modèle de mise en service PV",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "Essais de mise en service PV — IEC 62446-1 Catégorie 1",
   "FV devreye alma testleri (IEC 62446-1)…": "Essais de mise en service PV (IEC 62446-1)…",
   "FV dizi {no}": "Champ PV {no}",

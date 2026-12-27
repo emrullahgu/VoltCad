@@ -107,7 +107,7 @@
   "VoltCAD SVG (vektörel dosya)": "VoltCAD SVG (file vettoriale)",
   "Sistem yazdırma diyaloğu": "Finestra di stampa di sistema",
   "Tarayıcı ile yazdır": "Stampa con il browser",
-  "Yazdırma bu ortamda kullanılamıyor": "La stampa non è disponibile in questo ambiente",
+  "Buradan yazıcıya gönderilemiyor. Aygıt olarak PDF seçip dosyayı yazdırın.": "Da qui non è possibile stampare. Scegliere PDF come dispositivo e stampare il file.",
   "⚠ Bu pafta ekranda değil — tümü yazdırılır.": "⚠ Questo layout non è sullo schermo — verranno stampate le estensioni.",
   "YAZDIRMA PENCERESİ": "FINESTRA DI STAMPA",
   "PAFTA SINIRLARI": "LIMITI DEL LAYOUT",

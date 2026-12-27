@@ -1033,7 +1033,7 @@
   "FV devreye alma formları — {v}{v2}": "Formulários de comissionamento FV — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "PDF dos formulários de comissionamento FV ({v}) criado",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "XLSX dos formulários de comissionamento FV ({v}) criado",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "Nenhum modelo de comissionamento FV (forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "Nenhum modelo de comissionamento FV",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "Ensaios de comissionamento FV — IEC 62446-1 Categoria 1",
   "FV devreye alma testleri (IEC 62446-1)…": "Ensaios de comissionamento FV (IEC 62446-1)…",
   "FV dizi {no}": "Arranjo FV {no}",

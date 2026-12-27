@@ -79,7 +79,7 @@
   "Eşzamanlılık katsayısı ks = {ks} (pano alanı)": "同时系数 ks = {ks}（配电箱字段）",
   "Verimi girilmemiş motorlarda η = 0,85 alındı": "未输入效率的电动机取 η = 0.85",
   "Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli": "部分行的 Iz 超出表格范围（铝导体 / 橡胶绝缘）：请手动输入",
-  "{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)": "{name}：{n} 个回路存在不合规项（请参见各行的 issues 字段）",
+  "{name}: {n} devrede uygunsuzluk var": "{name}：{n} 个回路存在不合规项",
   "Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)": "建议是在项目副本上计算的；配电箱系统表未更改（通过 PANO 命令应用）",
   "Pano cetveli": "配电箱系统表",
   "Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil": "远离发电机短路；不包括电动机贡献和逆变器电源",

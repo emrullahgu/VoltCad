@@ -79,7 +79,7 @@
   "Eşzamanlılık katsayısı ks = {ks} (pano alanı)": "Коэффициент одновременности ks = {ks} (поле щита)",
   "Verimi girilmemiş motorlarda η = 0,85 alındı": "Для двигателей без заданного КПД принято η = 0,85",
   "Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli": "В некоторых строках Iz вне таблиц (алюминиевый проводник / резиновая изоляция): требуется ввод вручную",
-  "{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)": "{name}: несоответствия в группах: {n} (см. поле issues в строках)",
+  "{name}: {n} devrede uygunsuzluk var": "{name}: несоответствия в группах: {n}",
   "Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)": "Предложения рассчитаны на копии проекта; таблица щита не изменена (применяется командой PANO)",
   "Pano cetveli": "Таблица щита",
   "Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil": "КЗ, удаленное от генератора; подпитка от двигателей и инверторные источники не учитываются",

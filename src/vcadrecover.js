@@ -151,7 +151,7 @@ export function readProject(buffer) {
     || !list(o.constraints, (c) => record(c?.a) && (!c.b || record(c.b)))
     || !list(o.groups, (g) => named(g) && list(g.ids, Number.isSafeInteger))
     || !list(o.idMap, Number.isSafeInteger);
-  if (bad) throw new Error(t('Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.'));
+  if (bad) throw new Error(t('Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı. Yanındaki .bak yedeğini KURTAR komutuyla açın.'));
   if (broken) { pack.damage ||= { kind: 'vcad', kept: countOf(o) }; pack.damage.broken = broken; }
   checkDrawingLimits(o);
   // Sürüm denetimi ve göç de sekme değiştirilmeden yapılır. Eski sürüm bilgisi açılış iletisi için saklanır.

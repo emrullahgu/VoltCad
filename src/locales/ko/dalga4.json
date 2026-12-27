@@ -2740,7 +2740,7 @@
   "KLEMENS PLANI": "단자 배치도",
   "Klemens dizisi {value}": "단자대 {value}",
   "MALZEME LİSTESİ": "자재 명세서",
-  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "수량은 도면의 기기 수와 분전반 회로표의 카탈로그 참조 항목을 기준으로 산출합니다; 양쪽에 동일한 카탈로그 ID가 있으면 더 큰 수량을 적용합니다 (단선결선도 심벌과 분전반 회로는 동일한 기기로 계산합니다; 별도 기기에는 panelMerge: sum을 사용하십시오). 케이블 수량은 회로 길이 (m)의 합계입니다. 손실 및 접속 여유분은 가산하지 않습니다.",
+  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "수량은 도면의 기기 수와 분전반 회로표의 카탈로그 참조 항목을 기준으로 산출합니다; 양쪽에 동일한 카탈로그 ID가 있으면 더 큰 수량을 적용합니다 (단선결선도 심벌과 분전반 회로는 동일한 기기로 계산합니다). 케이블 수량은 회로 길이 (m)의 합계입니다. 손실 및 접속 여유분은 가산하지 않습니다.",
   "PANO CETVELLERİ": "분전반 회로표",
   "Pano {value}": "분전반 {value}",
   "Değerler pano cetveli hesabından alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır.": "값은 분전반 회로표의 계산 결과에서 가져옵니다: Iz는 IEC 60364-5-52 부속서 B의 표를, 전압강하는 IEC 60364-5-52 제525절의 한계값을 적용합니다. 이 보고서에는 값만 나열합니다; 계산 상세 내용은 전기 계산서에 있습니다.",
@@ -3037,7 +3037,7 @@
   "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "파일에 디코딩할 수 없는 문자가 있습니다. 일부 문자 또는 이름이 잘못 표시될 수 있습니다.",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "곡선의 차수가 잘못되었거나 너무 높습니다. 도면을 열지 못했습니다.",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "IFC 파일에 손상된 레코드가 {n}개 있습니다. 모델이 불완전할 수 있습니다.",
-  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "프로젝트 구조가 손상되었습니다. 객체, 도면층 또는 정의 목록을 읽지 못했습니다.",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı. Yanındaki .bak yedeğini KURTAR komutuyla açın.": "프로젝트 구조가 손상되었습니다. 객체, 도면층 또는 정의 목록을 읽지 못했습니다. 같은 위치의 .bak 백업을 RECOVER 명령으로 여세요.",
   "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "객체 ID가 일치하지 않습니다. 일부 그룹 또는 구속조건이 누락되었을 수 있습니다.",
   "Proje arşivi çok büyük.": "프로젝트 아카이브가 너무 큽니다.",
   "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {

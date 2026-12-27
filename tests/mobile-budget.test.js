@@ -404,7 +404,7 @@ test('parser.worker: reclaim bayrağıyla ayrıştırma bitince idle bildirir, b
   const newer = out.at(-1);
   await globalThis.self.onmessage({ data: { id: 17, name: 'a.vcad', project: true, buffer: zipSync({ 'project.json': strToU8(JSON.stringify({ format: 'voltcad', entities: [{ type: 'VSOLID', mesh: 'vcad-mesh:mesh/1.vcm' }] })) }).slice().buffer } });
   const lost = out.at(-1).pack.warnings;
-  for (const f of ['Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir', 'Katı ağı bulunamadı: {path}']) addCatalog('en', { [f]: f.includes('{path}') ? 'Mesh not found: {path}' : 'Newer v{from} > v{max}' });
+  for (const f of ['Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir. Programı güncelleyin.', 'Katı ağı bulunamadı: {path}']) addCatalog('en', { [f]: f.includes('{path}') ? 'Mesh not found: {path}' : 'Newer v{from} > v{max}' });
   setLang('en', { persist: false });
   try {
     assert.equal(unpackMessage({ msg: newer.error, params: newer.params }), 'Newer v99 > v2');

@@ -106,7 +106,7 @@
   "{name}: olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama / kullanıcı eşiği — standart hükmü değildir)": "{name}: Einwirkende Energie {E_cal} cal/cm² > Benutzerschwelle {thresholdCal} cal/cm² (übliche Praxis / Benutzerschwelle – keine Anforderung der Norm)",
   "{name}: {config} katsayıları Ek D örnekleriyle sınanmadı — data/arcflash/ieee1584-2018.json değerlerini standarda karşı doğrulayın": "{name}: {config}-Koeffizienten nicht anhand der Beispiele aus Anhang D geprüft – prüfen Sie die Werte in data/arcflash/ieee1584-2018.json anhand der Norm",
   "{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil": "{name}: DGUV-I 203-077 – erwartete Lichtbogenenergie {W_LB_kJ} kJ, keine Boxtest-Klasse (APC) ausreichend",
-  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)": "Keine Störlichtbogenerklärung nach IEC TR 61641 (Prüferklärung des Schaltanlagenherstellers eingeben oder internalArc zum Katalogeintrag hinzufügen)",
+  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına IAC ekleyin)": "Keine Störlichtbogenerklärung nach IEC TR 61641 (Prüferklärung des Schaltanlagenherstellers eingeben oder IAC zum Katalogeintrag hinzufügen)",
   "IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})": "IEC TR 61641: Ik3max {IkMax} kA > erklärter Störlichtbogen-Prüfstrom Ip {Ip_kA} kA ({from})",
   "IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})": "IEC TR 61641: Ausschaltzeit {tMax} s > erklärte Lichtbogendauer {t_s} s ({from})",
   "Bara": "Sammelschiene",

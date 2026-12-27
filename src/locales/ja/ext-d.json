@@ -959,7 +959,7 @@
   "FV devreye alma formları — {v}{v2}": "PV試運転フォーム — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "PV試運転フォーム（{v}）のPDFを作成しました",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "PV試運転フォーム（{v}）のXLSXを作成しました",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "PV試運転テンプレートがありません（forms/pv/*.vform）",
+  "FV devreye alma şablonu yok": "PV試運転テンプレートがありません",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "PV試運転試験 — IEC 62446-1 カテゴリ 1",
   "FV devreye alma testleri (IEC 62446-1)…": "PV試運転試験（IEC 62446-1）…",
   "FV dizi {no}": "PVアレイ {no}",

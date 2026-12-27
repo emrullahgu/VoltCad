@@ -367,7 +367,7 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal 
   const name = OP_TR[kind] || kind;
   if (isAborted(signal)) return cancelled(name);
   if (kind === 'subtract') {
-    if (!A.length) return { ok: false, msg: t('{name}: çıkarılacağı katı seçilmedi', { name }) };
+    if (!A.length) return { ok: false, msg: t('{name}: içinden çıkarma yapılacak katı seçilmedi', { name }) };
     if (!B.length) return { ok: false, msg: t('{name}: çıkarılacak katı seçilmedi', { name }) };
   } else if (A.length < 2) return { ok: false, msg: t('{name}: en az iki katı (VSOLID) seçin', { name }) };
   const all = [...A, ...B];
@@ -655,7 +655,7 @@ async function runBoolean(ed, kind) {
   const start = (job) => runSolidJob(ed, null, OP_TR[kind], job, report);
   if (kind === 'subtract') {
     const from = bodyIds(doc, sel);
-    if (!from.length) { ed.app.message(t('ÇIKAR: önce çıkarılacağı katıları seçin (seçimde VSOLID yok)'), true); return; }
+    if (!from.length) { ed.app.message(t('ÇIKAR: önce içinden çıkarma yapılacak katıları seçin (seçimde 3B katı yok)'), true); return; }
     ed.sel.clear(); ed.selectionChanged();
     const sub = ed.askSelection ? await ed.askSelection(t('ÇIKAR — {n} katıdan çıkarılacak katıları seçin, ardından Enter (Esc: iptal)', { n: from.length })) : null;
     if (!sub) { ed.app.message(t('ÇIKAR iptal edildi')); return; }

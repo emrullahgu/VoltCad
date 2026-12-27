@@ -989,7 +989,7 @@
   "UNDO Control {opt}: VoltCAD'de karşılığı yok (yok sayıldı)": "UNDO 控制 {opt}：VoltCAD 中无对应功能（已忽略）",
   "VoltCAD proje dosyası değil": "不是 VoltCAD 项目文件",
   "Geçersiz .vcad sürümü: {v}": "无效的 .vcad 版本：{v}",
-  "Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir": "此项目由较新版本的 VoltCAD 保存 (.vcad v{from})；当前版本最多只能打开 v{max}",
+  "Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir. Programı güncelleyin.": "此项目由较新版本的 VoltCAD 保存 (.vcad v{from})；当前版本最多只能打开 v{max}。请更新程序。",
   ".vcad v{v} → v{next} göçü tanımlı değil": "未定义 .vcad v{v} → v{next} 的迁移",
   "Proje dosyası okunamadı": "无法读取项目文件",
   "Proje arşivi": "项目归档",

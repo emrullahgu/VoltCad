@@ -106,7 +106,7 @@
   "{name}: olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama / kullanıcı eşiği — standart hükmü değildir)": "{name}: incident energy {E_cal} cal/cm² > user threshold {thresholdCal} cal/cm² (common practice / user threshold — not a requirement of the standard)",
   "{name}: {config} katsayıları Ek D örnekleriyle sınanmadı — data/arcflash/ieee1584-2018.json değerlerini standarda karşı doğrulayın": "{name}: {config} coefficients not checked against the Annex D examples — verify the values in data/arcflash/ieee1584-2018.json against the standard",
   "{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil": "{name}: DGUV-I 203-077 — expected arc energy {W_LB_kJ} kJ, no box test class (APC) is sufficient",
-  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)": "No IEC TR 61641 internal arc declaration (enter the switchboard manufacturer's test declaration or add internalArc to the catalogue entry)",
+  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına IAC ekleyin)": "No IEC TR 61641 internal arc declaration (enter the switchboard manufacturer's test declaration or add IAC to the catalogue entry)",
   "IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})": "IEC TR 61641: Ik3max {IkMax} kA > declared internal arc test current Ip {Ip_kA} kA ({from})",
   "IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})": "IEC TR 61641: clearing time {tMax} s > declared arc duration {t_s} s ({from})",
   "Bara": "Busbar",

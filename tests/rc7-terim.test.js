@@ -19,3 +19,18 @@ test('"BAYAT sonuç" metni nedenini söyler', () => {
   assert.ok(keys.length >= 2); for (const k of keys) assert.match(k, /hesaptan sonra değişti/);
   assert.match(fs.readFileSync('docs/features/denetim-yargisi.md', 'utf8'), /\| BAYAT \| Çizim ya da ayarlar hesaptan sonra değişti/);
 });
+
+test('kullanıcı metninde iç alan, modül ve dosya deseni adı yok', () => {
+  const ic = /IndexedDB\)|\(_circuit|kullanici_dogruladi: |unsupplied_buses|CONNECTION_GRAPH|panelMerge|issues alanı|DecompressionStream|vfdload\)|internalArc|mech\.cutout|forms\/(?:emergency|pv|sartname)\/|\(UID \{rm\}/;
+  assert.deepEqual(Object.keys(loadCatalogs(process.cwd()).en.merged).filter((k) => ic.test(k)), []);
+});
+
+test('ön kontrol: çalışırken hata veren madde "uygulanmadı" değil "kontrol edilemedi" yazar', async () => {
+  const { registerPrecheckCheck, runPrecheck } = await import('../src/precheck.js'), { buildPrecheckPdf } = await import('../src/precheckreport.js'), { CadDocument } = await import('../src/document.js');
+  const { readPdf } = await import('./_pdfread.js');
+  const off = registerPrecheckCheck({ code: 'PRE.X.HATA', cat: 'title', severity: 'warning', title: 'Deneme maddesi', run() { throw new Error('x'); } });
+  try {
+    const res = runPrecheck({ doc: new CadDocument(), project: { list: [] } }), pdf = await readPdf(await buildPrecheckPdf(res)), s = pdf.pages.map((p) => p.text).join('\n');
+    assert.match(s, /KONTROL\s+EDİLEMEDİ/); assert.equal(res.checks.find((c) => c.code === 'PRE.X.HATA').error, 'x');
+  } finally { off(); }
+});

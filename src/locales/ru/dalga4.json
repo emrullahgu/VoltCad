@@ -3010,7 +3010,7 @@
   "KLEMENS PLANI": "СХЕМА ПОДКЛЮЧЕНИЯ КЛЕММ",
   "Klemens dizisi {value}": "Ряд клемм {value}",
   "MALZEME LİSTESİ": "СПЕЦИФИКАЦИЯ МАТЕРИАЛОВ",
-  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "Количество определяется по числу устройств на чертеже и ссылкам на каталог в таблице щита; если один и тот же идентификатор каталога встречается в обоих источниках, принимается большее количество (условное обозначение на однолинейной схеме и цепь щита учитываются как одно устройство; для отдельных устройств используйте panelMerge: sum). Количество кабеля равно сумме длин цепей (м). Запас на отходы и подключение не учитывается.",
+  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "Количество определяется по числу устройств на чертеже и ссылкам на каталог в таблице щита; если один и тот же идентификатор каталога встречается в обоих источниках, принимается большее количество (условное обозначение на однолинейной схеме и цепь щита учитываются как одно устройство). Количество кабеля равно сумме длин цепей (м). Запас на отходы и подключение не учитывается.",
   "PANO CETVELLERİ": "ТАБЛИЦЫ ЩИТОВ",
   "Pano {value}": "Щит {value}",
   "Değerler pano cetveli hesabından alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır.": "Значения взяты из расчёта для таблицы щита: Iz — по таблицам приложения B к IEC 60364-5-52, падение напряжения — с учётом предельных значений по пункту 525 IEC 60364-5-52. В отчёте приведены только значения; подробности расчёта см. в отчёте по электрическим расчётам.",
@@ -3310,7 +3310,7 @@
   "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "В файле есть символы, которые не удалось декодировать. Некоторые надписи или имена могут отображаться неверно.",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "Недопустимая или слишком высокая степень кривой. Чертёж не открыт.",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "В файле IFC обнаружено повреждённых записей: {n}. Модель может быть неполной.",
-  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "Структура проекта повреждена. Не удалось прочитать список объектов, слоёв или определений.",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı. Yanındaki .bak yedeğini KURTAR komutuyla açın.": "Структура проекта повреждена. Не удалось прочитать список объектов, слоёв или определений. Откройте резервную копию .bak рядом с файлом командой RECOVER.",
   "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "Несогласованные идентификаторы объектов. Группы или зависимости могут быть неполными.",
   "Proje arşivi çok büyük.": "Архив проекта слишком велик.",
   "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {

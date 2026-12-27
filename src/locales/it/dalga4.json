@@ -2920,7 +2920,7 @@
   "KLEMENS PLANI": "SCHEMA DEI MORSETTI",
   "Klemens dizisi {value}": "Morsettiera {value}",
   "MALZEME LİSTESİ": "DISTINTA MATERIALI",
-  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "Le quantità si ricavano dal numero di dispositivi nel disegno e dai riferimenti di catalogo nella tabella del quadro; se lo stesso ID di catalogo compare in entrambi, si prende il numero maggiore (un simbolo dello schema unifilare e un circuito del quadro contano come un unico dispositivo; per dispositivi distinti usare panelMerge: sum). La quantità di cavo è la somma delle lunghezze dei circuiti (m). Non si aggiungono maggiorazioni per sfridi e collegamenti.",
+  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "Le quantità si ricavano dal numero di dispositivi nel disegno e dai riferimenti di catalogo nella tabella del quadro; se lo stesso ID di catalogo compare in entrambi, si prende il numero maggiore (un simbolo dello schema unifilare e un circuito del quadro contano come un unico dispositivo). La quantità di cavo è la somma delle lunghezze dei circuiti (m). Non si aggiungono maggiorazioni per sfridi e collegamenti.",
   "PANO CETVELLERİ": "TABELLE DEI QUADRI",
   "Pano {value}": "Quadro {value}",
   "Değerler pano cetveli hesabından alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır.": "I valori provengono dal calcolo della tabella del quadro: Iz dalle tabelle dell'allegato B della IEC 60364-5-52, caduta di tensione secondo i limiti del paragrafo 525 della IEC 60364-5-52. Questo rapporto elenca solo i valori; i dettagli del calcolo sono nella relazione di calcolo elettrico.",
@@ -3248,7 +3248,7 @@
   "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "Il file contiene caratteri che non è stato possibile decodificare. Alcuni testi o nomi potrebbero essere errati.",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "Il grado della curva non è valido o è troppo elevato. Il disegno non è stato aperto.",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "Il file IFC contiene {n} record danneggiati. Il modello potrebbe essere incompleto.",
-  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "La struttura del progetto è danneggiata. Impossibile leggere un elenco di oggetti, layer o definizioni.",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı. Yanındaki .bak yedeğini KURTAR komutuyla açın.": "La struttura del progetto è danneggiata. Impossibile leggere un elenco di oggetti, layer o definizioni. Aprire la copia .bak accanto al file con il comando RECOVER.",
   "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "Gli ID degli oggetti sono incoerenti. I gruppi o i vincoli potrebbero essere incompleti.",
   "Proje arşivi çok büyük.": "L'archivio del progetto è troppo grande.",
   "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {

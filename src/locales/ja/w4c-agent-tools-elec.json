@@ -79,7 +79,7 @@
   "Eşzamanlılık katsayısı ks = {ks} (pano alanı)": "同時率 ks = {ks}（分電盤のフィールド）",
   "Verimi girilmemiş motorlarda η = 0,85 alındı": "効率が入力されていない電動機は η = 0.85 としました",
   "Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli": "一部の行で Iz が表の範囲外です（Al 導体／ゴム絶縁）: 手動で入力してください",
-  "{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)": "{name}: {n}個の回路に不適合があります（各行の issues フィールド）",
+  "{name}: {n} devrede uygunsuzluk var": "{name}: {n}個の回路に不適合があります",
   "Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)": "提案はプロジェクトのコピー上で計算されました。分電盤リストは変更されていません（PANO コマンドで適用します）",
   "Pano cetveli": "分電盤リスト",
   "Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil": "発電機から遠い地点の短絡。電動機の寄与とインバータ電源は含みません",

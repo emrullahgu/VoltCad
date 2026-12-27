@@ -106,7 +106,7 @@
   "{name}: olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama / kullanıcı eşiği — standart hükmü değildir)": "{name}: energia incidente {E_cal} cal/cm² > limite do usuário {thresholdCal} cal/cm² (prática comum / limite do usuário — não é requisito da norma)",
   "{name}: {config} katsayıları Ek D örnekleriyle sınanmadı — data/arcflash/ieee1584-2018.json değerlerini standarda karşı doğrulayın": "{name}: coeficientes {config} não conferidos com os exemplos do Anexo D — verifique os valores em data/arcflash/ieee1584-2018.json em relação à norma",
   "{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil": "{name}: DGUV-I 203-077 — energia de arco esperada {W_LB_kJ} kJ, nenhuma classe de ensaio em caixa (APC) é suficiente",
-  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)": "Sem declaração de arco interno IEC TR 61641 (informe a declaração de ensaio do fabricante do quadro ou adicione internalArc ao registro do catálogo)",
+  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına IAC ekleyin)": "Sem declaração de arco interno IEC TR 61641 (informe a declaração de ensaio do fabricante do quadro ou adicione IAC ao registro do catálogo)",
   "IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})": "IEC TR 61641: Ik3max {IkMax} kA > corrente de ensaio de arco interno declarada Ip {Ip_kA} kA ({from})",
   "IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})": "IEC TR 61641: tempo de eliminação {tMax} s > duração de arco declarada {t_s} s ({from})",
   "Bara": "Barramento",

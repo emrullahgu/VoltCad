@@ -335,7 +335,7 @@ async function openDialog(mode) {
           btns.append(h('button', { class: 'btn small', type: 'button', 'data-cv': 'placeNc', onclick: () => finish({ kind: 'nc', pn }) }, t('Çizime yerleştir')));
           const m = idsWhere(modelDoc(), 'cabnc', (v) => v === pn.name).length;
           if (m) btns.append(h('button', { class: 'btn small', type: 'button', onclick: () => finish({ kind: 'clear', field: 'cabnc', pn }) }, t('NC çizimini sil ({m})', { m })));
-          note = t('{safety} Katmanlar: {cut} (kesim), {v} … (delik Ø), {part} (parça konturu), {info} (yazı). Kapı kesimleri: katalog mech.cutout; yoksa {iec61554} ve {push}. Tespit deliği: {tap}. Delik aralıkları proje kabulüdür.', { safety: NC_REFS.safety, cut: NC_LAYERS.cut, v: drillLayer(4.2), part: NC_LAYERS.part, info: NC_LAYERS.info, iec61554: NC_REFS.iec61554, push: NC_REFS.push, tap: NC_REFS.tap });
+          note = t('{safety} Katmanlar: {cut} (kesim), {v} … (delik Ø), {part} (parça konturu), {info} (yazı). Kapı kesimleri: katalog; yoksa {iec61554} ve {push}. Tespit deliği: {tap}. Delik aralıkları proje kabulüdür.', { safety: NC_REFS.safety, cut: NC_LAYERS.cut, v: drillLayer(4.2), part: NC_LAYERS.part, info: NC_LAYERS.info, iec61554: NC_REFS.iec61554, push: NC_REFS.push, tap: NC_REFS.tap });
         }
       } catch (err) { res.append(h('p', { class: 'note', style: 'color:var(--danger)' }, t('Hesap yapılamadı: {message}', { message: err.message }))); }
       body.replaceChildren(g, res, btns, h('p', { class: 'note' }, note));

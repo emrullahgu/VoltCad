@@ -108,7 +108,7 @@
   "VoltCAD SVG (vektörel dosya)": "VoltCAD SVG (vector file)",
   "Sistem yazdırma diyaloğu": "System print dialog",
   "Tarayıcı ile yazdır": "Print with the browser",
-  "Yazdırma bu ortamda kullanılamıyor": "Printing is not available in this environment",
+  "Buradan yazıcıya gönderilemiyor. Aygıt olarak PDF seçip dosyayı yazdırın.": "Printing is not possible from here. Choose PDF as the device and print the file.",
   "⚠ Bu pafta ekranda değil — tümü yazdırılır.": "⚠ This layout is not on screen — plotting the extents.",
   "YAZDIRMA PENCERESİ": "PLOT WINDOW",
   "PAFTA SINIRLARI": "LAYOUT LIMITS",

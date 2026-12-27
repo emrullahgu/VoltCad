@@ -168,7 +168,7 @@ function busCard(st, bus, R, ctx) {
   add('Ip [kA]', num(cfg.iac, 'Ip_kA'));
   add('t [s]', num(cfg.iac, 't_s'));
   add(t('Ölçütler'), txt(cfg.iac, 'criteria', { placeholder: t('ör. 1–5') }));
-  add(t('Katalog kaydı (internalArc)'), txt(cfg, 'enclosureId', { placeholder: t('katalog kimliği') }));
+  add(t('Katalog kaydı (IAC)'), txt(cfg, 'enclosureId', { placeholder: t('katalog kimliği') }));
   sec(t('DC bara (Doan yöntemi — IEEE 1584 DC kapsamaz)'));
   add('', chk(cfg.dc, 'on', t('DC bara'), true));
   if (cfg.dc.on) {

@@ -2740,7 +2740,7 @@
   "KLEMENS PLANI": "端子接线图",
   "Klemens dizisi {value}": "端子排 {value}",
   "MALZEME LİSTESİ": "材料清单",
-  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "数量根据图中设备数量和配电箱系统表中的产品目录引用计算; 若两处均有相同的产品目录 ID，则取较大数量 (单线图符号与配电箱回路计为同一设备; 若为不同设备，请使用 panelMerge: sum)。电缆用量为各回路长度 (m) 之和。未计入损耗及接线余量。",
+  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "数量根据图中设备数量和配电箱系统表中的产品目录引用计算; 若两处均有相同的产品目录 ID，则取较大数量 (单线图符号与配电箱回路计为同一设备)。电缆用量为各回路长度 (m) 之和。未计入损耗及接线余量。",
   "PANO CETVELLERİ": "配电箱系统表",
   "Pano {value}": "配电箱 {value}",
   "Değerler pano cetveli hesabından alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır.": "数值取自配电箱系统表的计算结果: Iz 按 IEC 60364-5-52 附录 B 各表取值，电压降按 IEC 60364-5-52 第 525 条的限值校核。本报告仅列出数值; 计算详情见电气计算报告。",
@@ -3037,7 +3037,7 @@
   "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "文件中有无法解码的字符。部分文字或名称可能有误。",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "曲线次数无效或过大。未打开图形。",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "IFC 文件中有 {n} 条记录已损坏。模型可能不完整。",
-  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "项目结构已损坏。无法读取对象、图层或定义列表。",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı. Yanındaki .bak yedeğini KURTAR komutuyla açın.": "项目结构已损坏。无法读取对象、图层或定义列表。请用 RECOVER 命令打开同目录下的 .bak 备份。",
   "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "对象 ID 不一致。组或约束可能不完整。",
   "Proje arşivi çok büyük.": "项目归档文件过大。",
   "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {

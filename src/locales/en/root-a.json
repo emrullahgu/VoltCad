@@ -52,7 +52,7 @@
   "(tahmin, doğrulanmalı)": "(estimate, to be verified)",
   "Ex verisi yok": "No Ex data",
   "UYGUN DEĞİL": "NOT COMPLIANT",
-  "Kısmen denetlendi": "Partially checked",
+  "Kontrol edilemedi: madde verisi eksik": "Could not be checked: substance data missing",
   "Uygun (uyarılı)": "Compliant (with warnings)",
   "Uygun": "Compliant",
   "Bölge 0": "Zone 0",

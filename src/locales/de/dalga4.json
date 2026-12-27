@@ -2830,7 +2830,7 @@
   "KLEMENS PLANI": "KLEMMENPLAN",
   "Klemens dizisi {value}": "Klemmenleiste {value}",
   "MALZEME LİSTESİ": "STÜCKLISTE",
-  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "Die Mengen werden aus der Geräteanzahl in der Zeichnung und den Katalogverweisen in der Verteilertabelle ermittelt; kommt dieselbe Katalog-ID in beiden vor, gilt die höhere Anzahl (ein Symbol im einpoligen Übersichtsschaltplan und ein Verteilerstromkreis zählen als ein Gerät; für getrennte Geräte panelMerge: sum). Die Kabelmenge entspricht der Summe der Stromkreislängen (m). Zuschläge für Verschnitt und Anschlüsse entfallen.",
+  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "Die Mengen werden aus der Geräteanzahl in der Zeichnung und den Katalogverweisen in der Verteilertabelle ermittelt; kommt dieselbe Katalog-ID in beiden vor, gilt die höhere Anzahl (ein Symbol im einpoligen Übersichtsschaltplan und ein Verteilerstromkreis zählen als ein Gerät). Die Kabelmenge entspricht der Summe der Stromkreislängen (m). Zuschläge für Verschnitt und Anschlüsse entfallen.",
   "PANO CETVELLERİ": "VERTEILERTABELLEN",
   "Pano {value}": "Verteiler {value}",
   "Değerler pano cetveli hesabından alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır.": "Die Werte stammen aus der Berechnung der Verteilertabelle: Iz gemäß den Tabellen in IEC 60364-5-52 Anhang B, Spannungsfall gemäß den Grenzwerten in IEC 60364-5-52 Abschnitt 525. Dieser Bericht führt nur die Werte auf; Einzelheiten zur Berechnung enthält der Bericht zur elektrotechnischen Berechnung.",
@@ -3128,7 +3128,7 @@
   "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "Die Datei enthält Zeichen, die nicht dekodiert werden konnten. Einige Texte oder Namen sind möglicherweise fehlerhaft.",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "Der Kurvengrad ist ungültig oder zu hoch. Die Zeichnung wurde nicht geöffnet.",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "Die IFC-Datei enthält {n} beschädigte Datensätze. Das Modell ist möglicherweise unvollständig.",
-  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "Die Projektstruktur ist beschädigt. Eine Objekt-, Layer- oder Definitionsliste konnte nicht gelesen werden.",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı. Yanındaki .bak yedeğini KURTAR komutuyla açın.": "Die Projektstruktur ist beschädigt. Eine Objekt-, Layer- oder Definitionsliste konnte nicht gelesen werden. Öffnen Sie die danebenliegende .bak-Sicherung mit dem Befehl RECOVER.",
   "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "Die Objekt-IDs sind inkonsistent. Gruppen oder Abhängigkeiten sind möglicherweise unvollständig.",
   "Proje arşivi çok büyük.": "Das Projektarchiv ist zu groß.",
   "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {

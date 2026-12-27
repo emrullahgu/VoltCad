@@ -1329,7 +1329,7 @@
   "FV devreye alma formları — {v}{v2}": "نماذج التشغيل التجريبي للنظام الكهروضوئي — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "تم إنشاء نماذج التشغيل التجريبي للنظام الكهروضوئي ({v}) بصيغة PDF",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "تم إنشاء نماذج التشغيل التجريبي للنظام الكهروضوئي ({v}) بصيغة XLSX",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "لا توجد قوالب تشغيل تجريبي للنظام الكهروضوئي (forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "لا توجد قوالب تشغيل تجريبي للنظام الكهروضوئي",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "اختبارات التشغيل التجريبي للنظام الكهروضوئي — IEC 62446-1 الفئة 1",
   "FV devreye alma testleri (IEC 62446-1)…": "اختبارات التشغيل التجريبي للنظام الكهروضوئي (IEC 62446-1)…",
   "FV dizi {no}": "المصفوفة الكهروضوئية {no}",

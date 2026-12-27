@@ -54,7 +54,7 @@
   "(tahmin, doğrulanmalı)": "(оценка, требует проверки)",
   "Ex verisi yok": "Нет данных Ex",
   "UYGUN DEĞİL": "НЕ СООТВЕТСТВУЕТ",
-  "Kısmen denetlendi": "Проверено частично",
+  "Kontrol edilemedi: madde verisi eksik": "Проверить нельзя: нет данных о веществе",
   "Uygun (uyarılı)": "Соответствует (с предупреждениями)",
   "Uygun": "Соответствует",
   "Bölge 0": "Зона 0",

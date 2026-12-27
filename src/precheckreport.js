@@ -15,7 +15,7 @@ const sevLabel = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), 
  * Dönüş: PDF baytları (Uint8Array)
  */
 export async function buildPrecheckPdf(res, meta = {}) {
-  const ST = stLabel(), SV = sevLabel();
+  const ST = stLabel(), SV = sevLabel(), stOf = (c) => (c.error ? tOut('KONTROL EDİLEMEDİ') : ST[c.status] || c.status);
   const max = meta.maxRows > 0 ? meta.maxRows : 600;
   const D = new PdfDoc({ header: tOut('VoltCAD — Ön kontrol raporu'), footer: `${meta.project || meta.file || ''} · ${res.profile.name}`.slice(0, 120), title: tOut('Ön kontrol raporu') });
   D.heading(tOut('Onaya göndermeden ön kontrol'), 1);
@@ -35,9 +35,9 @@ export async function buildPrecheckPdf(res, meta = {}) {
     const list = res.checks.filter((c) => c.cat === cat.id);
     if (!list.length) continue;
     rows.push({ cells: [catLabel(cat.id), '', '', ''], colors: ['0.15 0.2 0.35'] });
-    for (const c of list) rows.push({ cells: [`   ${c.title}`, c.code, ST[c.status] || c.status, c.count ? String(c.count) : ''], colors: [null, null, ST_RGB[c.status] || null] });
+    for (const c of list) rows.push({ cells: [`   ${c.title}`, c.code, stOf(c), c.count ? String(c.count) : ''], colors: [null, null, ST_RGB[c.status] || null] });
   }
-  for (const c of res.checks.filter((x) => !CATEGORIES.some((k) => k.id === x.cat))) rows.push({ cells: [c.title, c.code, ST[c.status] || c.status, c.count ? String(c.count) : ''], colors: [null, null, ST_RGB[c.status] || null] });
+  for (const c of res.checks.filter((x) => !CATEGORIES.some((k) => k.id === x.cat))) rows.push({ cells: [c.title, c.code, stOf(c), c.count ? String(c.count) : ''], colors: [null, null, ST_RGB[c.status] || null] });
   D.table([{ t: tOut('Madde'), w: 98 }, { t: tOut('Kod'), w: 34 }, { t: tOut('Durum'), w: 26 }, { t: tOut('Bulgu'), w: 16, align: 'right' }], rows, { pt: 8 });
 
   if (res.items.length) {

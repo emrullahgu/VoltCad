@@ -362,7 +362,7 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
       sources: [...new Set(zs.map((z) => z.sid).filter(Boolean))],
       req: requirementText(req), marking: x.ex?.marking || exSummary(x.ex) || '', cert: x.ex?.cert || '',
       source: x.from ? `${x.from}${x.from === 'katalog' && e.catalogId ? ` (${e.catalogId})` : ''}` : '—',
-      result: !x.ex ? tOut('Ex verisi yok') : hasErr ? tOut('UYGUN DEĞİL') : res.issues.some((q) => q.code === 'EX.MADDE') ? tOut('Kısmen denetlendi') : res.issues.length ? tOut('Uygun (uyarılı)') : tOut('Uygun'),
+      result: !x.ex ? tOut('Ex verisi yok') : hasErr ? tOut('UYGUN DEĞİL') : res.issues.some((q) => q.code === 'EX.MADDE') ? tOut('Kontrol edilemedi: madde verisi eksik') : res.issues.length ? tOut('Uygun (uyarılı)') : tOut('Uygun'),
       // status: 'ok' tam denetlendi ve uygun; 'partial' madde verisi eksik (EX.MADDE) — grup / sıcaklık denetlenemedi;
       // 'fail' uygun değil ya da Ex verisi yok. Liste toplamı "uygun değil / denetlenemedi" ok dışındakileri sayar.
       status: !res.ok ? 'fail' : res.issues.some((q) => q.code === 'EX.MADDE') ? 'partial' : 'ok',

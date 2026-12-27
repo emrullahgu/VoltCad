@@ -79,7 +79,7 @@
   "Eşzamanlılık katsayısı ks = {ks} (pano alanı)": "동시율 ks = {ks}(분전반 필드)",
   "Verimi girilmemiş motorlarda η = 0,85 alındı": "효율이 입력되지 않은 전동기는 η = 0.85로 가정",
   "Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli": "일부 행에서 Iz가 표 범위를 벗어납니다(Al 도체 / 고무 절연): 수동으로 입력해야 합니다",
-  "{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)": "{name}: 회로 {n}개에 부적합 사항이 있습니다(각 행의 issues 필드 참조)",
+  "{name}: {n} devrede uygunsuzluk var": "{name}: 회로 {n}개에 부적합 사항이 있습니다",
   "Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)": "제안은 프로젝트 사본에서 계산되었으며 분전반 결선표는 변경되지 않았습니다(PANO 명령으로 적용)",
   "Pano cetveli": "분전반 결선표",
   "Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil": "발전기 원거리 단락, 전동기 기여분 및 인버터 전원은 포함되지 않음",

@@ -145,7 +145,7 @@ function bookCtx(H, data) {
 }
 const formList = (forms) => {
   const list = forms || [...FORMS.values()];
-  if (!list.length) throw new Error(t('FV devreye alma şablonu yok (forms/pv/*.vform)'));
+  if (!list.length) throw new Error(t('FV devreye alma şablonu yok'));
   return list;
 };
 

@@ -79,7 +79,7 @@
   "Eşzamanlılık katsayısı ks = {ks} (pano alanı)": "Fator de simultaneidade ks = {ks} (campo do quadro)",
   "Verimi girilmemiş motorlarda η = 0,85 alındı": "Adotado η = 0,85 para motores sem rendimento informado",
   "Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli": "Em algumas linhas, Iz está fora das tabelas (condutor de Al / isolação de borracha): informe-o manualmente",
-  "{name}: {n} devrede uygunsuzluk var (satırlardaki issues alanı)": "{name}: não conformidade em circuitos: {n} (veja o campo issues das linhas)",
+  "{name}: {n} devrede uygunsuzluk var": "{name}: não conformidade em circuitos: {n}",
   "Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)": "As sugestões foram calculadas em uma cópia do projeto; o quadro de cargas não foi alterado (aplicado com o comando PANO)",
   "Pano cetveli": "Quadro de cargas",
   "Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil": "Curto-circuito distante do gerador; contribuição de motores e fontes com inversor não incluídas",

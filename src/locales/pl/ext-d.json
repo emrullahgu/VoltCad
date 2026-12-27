@@ -1181,7 +1181,7 @@
   "FV devreye alma formları — {v}{v2}": "Formularze odbioru PV — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "Utworzono PDF formularzy odbioru PV ({v})",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "Utworzono XLSX formularzy odbioru PV ({v})",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "Brak szablonów odbioru PV (forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "Brak szablonów odbioru PV",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "Próby odbiorcze PV — IEC 62446-1 kategoria 1",
   "FV devreye alma testleri (IEC 62446-1)…": "Próby odbiorcze PV (IEC 62446-1)…",
   "FV dizi {no}": "Pole PV {no}",

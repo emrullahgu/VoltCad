@@ -578,7 +578,7 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
       let surfs;
       if (def.r === 'task' && def.o === 'h') {
         const room = roomLoops(doc, def.rm);
-        if (def.rm && !room) warnings.push(t('{name}: mahal sınırı (UID {rm}) bulunamadı — bantlar kırpılmadı', { name, rm: def.rm }));
+        if (def.rm && !room) warnings.push(t('{name}: mahal sınırı bulunamadı — bantlar kırpılmadı', { name }));
         surfs = taskSurfaces({ ...def, n: name }, geom, room, { toM, rules, id: e.uid || '' }).surfaces;
       } else surfs = [surfaceFromDef({ ...def, n: name }, geom, { toM, rules, id: e.uid || '' })];
       const tie = roomTie(doc, e, toM);

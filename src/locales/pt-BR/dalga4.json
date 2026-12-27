@@ -2920,7 +2920,7 @@
   "KLEMENS PLANI": "PLANO DE BORNES",
   "Klemens dizisi {value}": "Régua de bornes {value}",
   "MALZEME LİSTESİ": "LISTA DE MATERIAIS",
-  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır; ayrı cihazlar için panelMerge: sum). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "As quantidades são calculadas com base no número de dispositivos no desenho e nas referências de catálogo da tabela do quadro; se o mesmo identificador de catálogo constar em ambos, adota-se a maior quantidade (um símbolo do diagrama unifilar e um circuito do quadro contam como um único dispositivo; para dispositivos distintos, use panelMerge: sum). A quantidade de cabo corresponde à soma dos comprimentos dos circuitos (m). Não se acrescentam margens para perdas ou conexões.",
+  "Miktarlar çizimdeki cihaz sayısı ve pano cetvelindeki katalog başvurularından türetilir; aynı katalog kimliği iki tarafta da varsa büyük olan sayı alınır (tek hat sembolü ile pano devresi aynı cihaz sayılır). Kablo miktarı devre boyu (m) toplamıdır. Fire ve bağlantı payı eklenmez.": "As quantidades são calculadas com base no número de dispositivos no desenho e nas referências de catálogo da tabela do quadro; se o mesmo identificador de catálogo constar em ambos, adota-se a maior quantidade (um símbolo do diagrama unifilar e um circuito do quadro contam como um único dispositivo). A quantidade de cabo corresponde à soma dos comprimentos dos circuitos (m). Não se acrescentam margens para perdas ou conexões.",
   "PANO CETVELLERİ": "TABELAS DE QUADROS",
   "Pano {value}": "Quadro {value}",
   "Değerler pano cetveli hesabından alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır.": "Os valores provêm do cálculo da tabela do quadro: Iz conforme as tabelas do Anexo B da IEC 60364-5-52, queda de tensão conforme os limites da seção 525 da IEC 60364-5-52. Este relatório apenas lista os valores; os detalhes constam no relatório de cálculos elétricos.",
@@ -3219,7 +3219,7 @@
   "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "O arquivo contém caracteres que não puderam ser decodificados. Alguns textos ou nomes podem estar incorretos.",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "O grau da curva é inválido ou muito alto. O desenho não foi aberto.",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "O arquivo IFC contém {n} registros corrompidos. O modelo pode estar incompleto.",
-  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "A estrutura do projeto está corrompida. Não foi possível ler uma lista de objetos, camadas ou definições.",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı. Yanındaki .bak yedeğini KURTAR komutuyla açın.": "A estrutura do projeto está corrompida. Não foi possível ler uma lista de objetos, camadas ou definições. Abra a cópia .bak ao lado do arquivo com o comando RECOVER.",
   "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "Os IDs dos objetos são inconsistentes. Os grupos ou as restrições podem estar incompletos.",
   "Proje arşivi çok büyük.": "O arquivo do projeto é muito grande.",
   "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {

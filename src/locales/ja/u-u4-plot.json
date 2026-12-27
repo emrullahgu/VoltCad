@@ -107,7 +107,7 @@
   "VoltCAD SVG (vektörel dosya)": "VoltCAD SVG（ベクトル ファイル）",
   "Sistem yazdırma diyaloğu": "システムの印刷ダイアログ",
   "Tarayıcı ile yazdır": "ブラウザーで印刷",
-  "Yazdırma bu ortamda kullanılamıyor": "この環境では印刷を使用できません",
+  "Buradan yazıcıya gönderilemiyor. Aygıt olarak PDF seçip dosyayı yazdırın.": "ここからは印刷できません。デバイスにPDFを選び、作成したファイルを印刷してください。",
   "⚠ Bu pafta ekranda değil — tümü yazdırılır.": "⚠ このレイアウトは画面に表示されていません — オブジェクト範囲を印刷します。",
   "YAZDIRMA PENCERESİ": "印刷する窓",
   "PAFTA SINIRLARI": "レイアウトの範囲",

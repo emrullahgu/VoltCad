@@ -316,7 +316,7 @@ export function lfReport(D, L, M, { top = 25 } = {}) {
     [tOut('Toplamlar'), tOut('Pyük {Pload} kW, Qyük {Qload} kvar; kaynak P {Psrc} kW, cos φ {cos}; kayıp (dallar) {Ploss} kW', { Pload: f(tot.Pload, 2), Qload: f(tot.Qload, 2), Psrc: f(tot.Psrc, 2), cos: f(tot.cos, 3), Ploss: f(tot.Ploss, 3) })],
   ], 8.5, 40);
   const buses = [...S.nodes.values()].filter((n) => n.energized && M.nodes.get(n.id)?.kind === 'bus');
-  D.table([{ t: tOut('Bara'), w: 26 }, { t: 'U1 V', w: 12, align: 'right' }, { t: 'U2 V', w: 12, align: 'right' }, { t: 'U3 V', w: 12, align: 'right' }, { t: 'ΔU max %', w: 13, align: 'right' }, { t: tOut('Σ%e (panel)'), w: 13, align: 'right' }, { t: 'VUF %', w: 12, align: 'right' }],
+  D.table([{ t: tOut('Bara'), w: 26 }, { t: 'U1 V', w: 12, align: 'right' }, { t: 'U2 V', w: 12, align: 'right' }, { t: 'U3 V', w: 12, align: 'right' }, { t: 'ΔU max %', w: 13, align: 'right' }, { t: tOut('Σ%e (pano)'), w: 13, align: 'right' }, { t: 'VUF %', w: 12, align: 'right' }],
     buses.map((n) => [n.name, f(n.mag[0], 1), f(n.mag[1], 1), f(n.mag[2], 1), f(Math.max(...n.dU), 2), f(n.dUpanel, 2), f(n.vuf, 2)]), { pt: 7.5 });
   const loads = [...S.loads.values()].filter((l) => l.energized && !l.meta?.cap).sort((a, b) => b.dU - a.dU).slice(0, top);
   if (loads.length) {

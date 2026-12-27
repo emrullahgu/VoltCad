@@ -106,7 +106,7 @@
   "{name}: olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama / kullanıcı eşiği — standart hükmü değildir)": "{name}: الطاقة الحادثة {E_cal} cal/cm² > عتبة المستخدم {thresholdCal} cal/cm² (ممارسة شائعة / عتبة المستخدم — ليست اشتراطًا في المواصفة)",
   "{name}: {config} katsayıları Ek D örnekleriyle sınanmadı — data/arcflash/ieee1584-2018.json değerlerini standarda karşı doğrulayın": "{name}: لم تُختبر معاملات {config} مقابل أمثلة الملحق D — تحقّق من القيم في data/arcflash/ieee1584-2018.json مقابل المواصفة",
   "{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil": "{name}: DGUV-I 203-077 — طاقة القوس المتوقعة {W_LB_kJ} kJ، ولا توجد فئة اختبار صندوق (APC) كافية",
-  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)": "لا يوجد إقرار القوس الداخلي وفق IEC TR 61641 (أدخل إقرار الاختبار من الشركة المصنعة للوحة أو أضف internalArc إلى سجل الكتالوج)",
+  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına IAC ekleyin)": "لا يوجد إقرار القوس الداخلي وفق IEC TR 61641 (أدخل إقرار الاختبار من الشركة المصنعة للوحة أو أضف IAC إلى سجل الكتالوج)",
   "IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})": "IEC TR 61641: Ik3max {IkMax} kA > تيار اختبار القوس الداخلي المُقَر Ip {Ip_kA} kA ({from})",
   "IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})": "IEC TR 61641: زمن الفصل {tMax} s > مدة القوس المُقَرة {t_s} s ({from})",
   "Bara": "قضيب التوزيع",

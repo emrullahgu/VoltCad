@@ -342,7 +342,7 @@ export function appendNotes(W) {
 
 const STEP_HELP = {
   source: t('Kaynak verileri KULLANICI verisidir: S"kQ dağıtım şirketinden, trafo Sr / uk / Pk etiketten. RQ/XQ = 0,1 ve S"kQ min boşsa en küçük akımlar S"kQ max ile hesaplanır. Sistem tipi IEC 60364-1 312.2; çok kaynaklı TN-S’de tek CEP ve 4 kutuplu giriş şalterleri (IEC 60364-4-44 444.4.6 / 444.4.7) kendiliğinden kurulur.'),
-  main: t('Ana pano: kaynaktan gelen besleme hattı ve doğrudan bağlı devreler. Tek fazlı "otomatik" devreler L1 → L2 → L3 sırasıyla dağıtılır. Kalkış yöntemi VFD olan motor sürücülü yük (vfdload) sayılır.'),
+  main: t('Ana pano: kaynaktan gelen besleme hattı ve doğrudan bağlı devreler. Tek fazlı "otomatik" devreler L1 → L2 → L3 sırasıyla dağıtılır. Kalkış yöntemi VFD olan motor sürücülü yük (VFD) sayılır.'),
   feeders: t('Tali panolar: üst pano (boşsa ana pano), besleme kablosu ve devreler. Kesitler BOYUTLANDIR adımında seçilir (yalnız artırma).'),
   dimension: t('BOYUTLANDIR: dört ölçüt (aşırı yük, I²t, otomatik kesme, gerilim düşümü) ve işletme modları zarfıyla kısa devre — mevcut motor. Sonuç sihirbaz kopyasına uygulanır; projeye "Uygula" ile yazılır.'),
   report: t('Rapor: kısa devre, BOYUTLANDIR, arıza simülasyonu (ARIZASIM), VFD yükleri (SURUCUYUK), bara kanalı (BARAKANALI) ve dengesiz akış (DENGESIZAKIS) özetleri. Uygula: proje + ağ verisi tek geri alma adımı, paftalar ayrı adım.'),

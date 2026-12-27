@@ -56,7 +56,7 @@
   "(tahmin, doğrulanmalı)": "(تقدير، يلزم التحقق)",
   "Ex verisi yok": "لا توجد بيانات Ex",
   "UYGUN DEĞİL": "غير مطابق",
-  "Kısmen denetlendi": "فُحص جزئيًا",
+  "Kontrol edilemedi: madde verisi eksik": "تعذّر الفحص: بيانات المادة ناقصة",
   "Uygun (uyarılı)": "مطابق (مع تحذيرات)",
   "Uygun": "مطابق",
   "Bölge 0": "المنطقة 0",

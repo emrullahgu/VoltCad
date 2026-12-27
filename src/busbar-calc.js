@@ -525,9 +525,9 @@ export function summaryText(r, T = t) {
   const parts = [`Fm = ${fmt(r.Fm, 0)} N`, `σtot = ${fmt(r.sigmaTot, 1)} N/mm² ${r.okMain ? '≤' : '>'} q·Rp0,2 = ${fmt(r.limMain, 1)} N/mm²`];
   if (r.okSub != null) parts.push(`σs = ${fmt(r.sigmaS, 1)} N/mm² ${r.okSub ? '≤' : '>'} Rp0,2`);
   parts.push(`Fd = ${fmt(Math.max(r.FdA, r.FdB), 0)} N${r.okSupport == null ? '' : r.okSupport ? ` (${T(N_('mesnet uygun'))})` : ` > ${fmt(r.Fsupport, 0)} N (${T(N_('mesnet yetersiz'))})`}`);
-  if (r.okSupport == null) parts.push(T(N_('mesnet denetlenmedi (dayanım girilmedi ya da geçersiz)')));
+  if (r.okSupport == null) parts.push(T(N_('mesnet kontrol edilemedi (dayanım girilmedi ya da geçersiz)')));
   if (r.thermal?.ok != null) parts.push(`Sth = ${fmt(r.thermal.Sth, 1)} A/mm² ${r.thermal.ok ? '≤' : '>'} Sthr = ${fmt(r.thermal.SthrTk, 1)} A/mm²`);
-  else if (r.thermal) parts.push(T(N_('ısıl kontrol yapılamadı')));
+  else if (r.thermal) parts.push(T(N_('ısıl dayanım kontrol edilemedi')));
   return parts.join(' · ');
 }
 

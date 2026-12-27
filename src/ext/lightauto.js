@@ -543,7 +543,7 @@ setForms(FORM_RAW);
 export async function makeEmergencyBook(H = getHost(), { forms = null, data = null, title = null } = {}) {
   const doc = modelDoc(H);
   const list = forms || [...FORMS.values()];
-  if (!list.length) throw new Error(t('Acil belge şablonu yok (forms/emergency/*.vform)'));
+  if (!list.length) throw new Error(t('Acil belge şablonu yok'));
   let ctx;
   try { ctx = reportContext(H); } catch { ctx = { doc, data: {}, project: { list: [] }, revisions: [], now: new Date() }; }
   ctx.lightauto = data || docData(doc, H);
@@ -756,7 +756,7 @@ async function docDialog(ed) {
         [t('EN 50172 profilini lisanslı nüshadan doğruladım'), chk('en')], [t('TR yangın yönetmeliği profilini doğruladım'), chk('tr')],
       ]),
       status, out,
-      h('p', { class: 'note' }, t('Profil değerleri standart / yönetmelik metninden kopyalanmamıştır ve gömülü hâlleriyle DOĞRULANMAMIŞTIR (kullanici_dogruladi: false). Yürürlükteki Binaların Yangından Korunması Hakkında Yönetmelik ve lisanslı TS EN 50172 / TS EN 1838 nüshasıyla doğrulayın ya da kendi JSON profilinizi yükleyin; profil .vcad dosyasında saklanır.')),
+      h('p', { class: 'note' }, t('Profil değerleri standart / yönetmelik metninden kopyalanmamıştır ve gömülü hâlleriyle DOĞRULANMAMIŞTIR. Yürürlükteki Binaların Yangından Korunması Hakkında Yönetmelik ve lisanslı TS EN 50172 / TS EN 1838 nüshasıyla doğrulayın ya da kendi JSON profilinizi yükleyin; profil .vcad dosyasında saklanır.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => loadJson('tr') }, t('TR profili JSON…')),
         h('button', { class: 'btn', type: 'button', onclick: () => loadJson('en') }, t('EN 50172 profili JSON…')),

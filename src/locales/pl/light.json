@@ -106,7 +106,7 @@
   "{name}: olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama / kullanıcı eşiği — standart hükmü değildir)": "{name}: energia padająca {E_cal} cal/cm² > próg użytkownika {thresholdCal} cal/cm² (powszechna praktyka / próg użytkownika — nie jest to wymóg normy)",
   "{name}: {config} katsayıları Ek D örnekleriyle sınanmadı — data/arcflash/ieee1584-2018.json değerlerini standarda karşı doğrulayın": "{name}: współczynniki {config} nie zostały sprawdzone na przykładach z załącznika D — zweryfikuj wartości w data/arcflash/ieee1584-2018.json z normą",
   "{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil": "{name}: DGUV-I 203-077 — oczekiwana energia łuku {W_LB_kJ} kJ, żadna klasa testu skrzynkowego (APC) nie jest wystarczająca",
-  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)": "Brak deklaracji łuku wewnętrznego wg IEC TR 61641 (wprowadź deklarację badania producenta rozdzielnicy lub dodaj internalArc do pozycji katalogu)",
+  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına IAC ekleyin)": "Brak deklaracji łuku wewnętrznego wg IEC TR 61641 (wprowadź deklarację badania producenta rozdzielnicy lub dodaj IAC do pozycji katalogu)",
   "IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})": "IEC TR 61641: Ik3max {IkMax} kA > deklarowany prąd probierczy łuku wewnętrznego Ip {Ip_kA} kA ({from})",
   "IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})": "IEC TR 61641: czas wyłączenia {tMax} s > deklarowany czas trwania łuku {t_s} s ({from})",
   "Bara": "Szyna zbiorcza",

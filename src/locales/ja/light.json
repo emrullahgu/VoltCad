@@ -106,7 +106,7 @@
   "{name}: olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama / kullanıcı eşiği — standart hükmü değildir)": "{name}: 入射エネルギー {E_cal} cal/cm² > ユーザーしきい値 {thresholdCal} cal/cm²（一般的な慣行／ユーザーしきい値 — 規格の要求事項ではありません）",
   "{name}: {config} katsayıları Ek D örnekleriyle sınanmadı — data/arcflash/ieee1584-2018.json değerlerini standarda karşı doğrulayın": "{name}: {config}の係数は附属書Dの例で検証されていません — data/arcflash/ieee1584-2018.jsonの値を規格と照合してください",
   "{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil": "{name}: DGUV-I 203-077 — 想定アークエネルギー {W_LB_kJ} kJ、十分なボックス試験クラス（APC）がありません",
-  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)": "IEC TR 61641の内部アーク宣言がありません（盤メーカーの試験宣言を入力するか、カタログ項目にinternalArcを追加してください）",
+  "IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına IAC ekleyin)": "IEC TR 61641の内部アーク宣言がありません（盤メーカーの試験宣言を入力するか、カタログ項目にIACを追加してください）",
   "IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})": "IEC TR 61641: Ik3max {IkMax} kA > 宣言された内部アーク試験電流 Ip {Ip_kA} kA（{from}）",
   "IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})": "IEC TR 61641: 遮断時間 {tMax} s > 宣言されたアーク継続時間 {t_s} s（{from}）",
   "Bara": "母線",

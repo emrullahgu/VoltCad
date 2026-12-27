@@ -689,7 +689,7 @@ async function rulesDialog(ed) {
       i.click();
     };
     f.append(h('h2', {}, t('EN 1838 sınır tablosu')), status,
-      h('p', { class: 'note' }, t('Gömülü değerler doğrulanmamıştır (kullanici_dogruladi: false). Lisanslı TS EN 1838 nüshanızla doğrulayıp değiştirdiğiniz tabloyu yükleyin; tablo .vcad dosyasında saklanır.')),
+      h('p', { class: 'note' }, t('Gömülü değerler doğrulanmamıştır. Lisanslı TS EN 1838 nüshanızla doğrulayıp değiştirdiğiniz tabloyu yükleyin; tablo .vcad dosyasında saklanır.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: load }, t('JSON yükle…')),
         h('button', { class: 'btn', type: 'button', onclick: () => { st.rules = null; markDirty(doc); status.textContent = t('Varsayılan tabloya dönüldü.'); } }, t('Varsayılana dön')),

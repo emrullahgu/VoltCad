@@ -107,7 +107,7 @@
   "VoltCAD SVG (vektörel dosya)": "VoltCAD SVG (fichier vectoriel)",
   "Sistem yazdırma diyaloğu": "Boîte de dialogue d’impression du système",
   "Tarayıcı ile yazdır": "Imprimer avec le navigateur",
-  "Yazdırma bu ortamda kullanılamıyor": "L’impression n’est pas disponible dans cet environnement",
+  "Buradan yazıcıya gönderilemiyor. Aygıt olarak PDF seçip dosyayı yazdırın.": "Impossible d’imprimer d’ici. Choisissez PDF comme périphérique, puis imprimez le fichier.",
   "⚠ Bu pafta ekranda değil — tümü yazdırılır.": "⚠ Cette présentation n’est pas à l’écran — l’étendue sera tracée.",
   "YAZDIRMA PENCERESİ": "FENÊTRE DE TRACÉ",
   "PAFTA SINIRLARI": "LIMITES DE LA PRÉSENTATION",

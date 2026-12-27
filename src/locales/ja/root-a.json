@@ -51,7 +51,7 @@
   "(tahmin, doğrulanmalı)": "（推定値、要確認）",
   "Ex verisi yok": "防爆データなし",
   "UYGUN DEĞİL": "不適合",
-  "Kısmen denetlendi": "一部チェック済み",
+  "Kontrol edilemedi: madde verisi eksik": "確認不可: 物質データが不足しています",
   "Uygun (uyarılı)": "適合（警告あり）",
   "Uygun": "適合",
   "Bölge 0": "ゾーン 0",

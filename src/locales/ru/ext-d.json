@@ -1181,7 +1181,7 @@
   "FV devreye alma formları — {v}{v2}": "Бланки пусконаладки ФЭС — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "Бланки пусконаладки ФЭС ({v}): создан PDF",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "Бланки пусконаладки ФЭС ({v}): создан XLSX",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "Нет шаблонов пусконаладки ФЭС (forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "Нет шаблонов пусконаладки ФЭС",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "Пусконаладочные испытания ФЭС — IEC 62446-1, категория 1",
   "FV devreye alma testleri (IEC 62446-1)…": "Пусконаладочные испытания ФЭС (IEC 62446-1)…",
   "FV dizi {no}": "ФЭ-массив {no}",

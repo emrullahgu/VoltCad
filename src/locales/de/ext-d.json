@@ -1033,7 +1033,7 @@
   "FV devreye alma formları — {v}{v2}": "PV-Inbetriebnahmeformulare — {v}{v2}",
   "FV devreye alma formları ({v}) PDF oluşturuldu": "PV-Inbetriebnahmeformulare ({v}) als PDF erstellt",
   "FV devreye alma formları ({v}) XLSX oluşturuldu": "PV-Inbetriebnahmeformulare ({v}) als XLSX erstellt",
-  "FV devreye alma şablonu yok (forms/pv/*.vform)": "Keine PV-Inbetriebnahmevorlagen (forms/pv/*.vform)",
+  "FV devreye alma şablonu yok": "Keine PV-Inbetriebnahmevorlagen",
   "FV devreye alma testleri — IEC 62446-1 Kategori 1": "PV-Inbetriebnahmeprüfungen — IEC 62446-1 Kategorie 1",
   "FV devreye alma testleri (IEC 62446-1)…": "PV-Inbetriebnahmeprüfungen (IEC 62446-1)…",
   "FV dizi {no}": "PV-Generator {no}",
