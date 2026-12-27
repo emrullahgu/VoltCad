@@ -7,6 +7,7 @@ import { linePath } from '../editor.js';
 import { withEarthMethod, METHODS, DEFAULT_METHOD, EXT_KEY as EARTH_KEY } from '../earthing/method.js';
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 
 // Varsayılanlar yalnız örnek amaçlıdır (proje kabulü değildir); kullanıcı kendi proje verisini girer.
 export const DEFAULTS = {
@@ -259,8 +260,9 @@ registerReportSection((D, ctx = {}) => {
   const r = egCalc(st);
   D.heading(tOut('Topraklama ağı — IEEE Std 80-2013 adım ve dokunma gerilimleri'), 2);
   if (!r.ok) {
-    D.para(tOut('Hesap yapılamadı: ') + r.errors.join('; '), 9, { color: BAD });
-    ctx.issues?.push(tOut('Topraklama ağı (IEEE 80): girdiler eksik/hatalı'));
+    const msg = r.errors.map((e) => toOut(e)).join('; ');
+    D.para(tOut('Hesap yapılamadı: ') + msg, 9, { color: BAD });
+    sectionFailed(ctx, `${tOut('Topraklama ağı (IEEE 80): girdiler eksik/hatalı')} — ${msg}`);
     return;
   }
   D.kv([

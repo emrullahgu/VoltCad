@@ -11,6 +11,7 @@ import { startMethodOf } from '../net/vfdload.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
+import { sectionFailed } from '../rules/calcfind.js';
 
 const KEY = 'losses';
 let fallback = null;
@@ -376,9 +377,12 @@ export function reportSection(D, ctx = {}) {
     if (tf.beta > 1) ctx.issues?.push(tOut('Trafo aşırı yüklü: β = %{beta}', { beta: f(tf.beta * 100, 0) }));
   }
   if (A.sel?.ok && A.sel.Sr) D.para(tOut('Trafo seçimi: Sgerek = {load} kVA × kd {kd} × (1 + {reserve}) = {Sreq} kVA, βmax = %{bmax}{redundant} → {count}{Sr} kVA{criterion}.', { load: f(A.sel.load, 1), kd: f(A.sel.kd, 2), reserve: f(A.sel.reserve, 2), Sreq: f(A.sel.Sreq, 1), bmax: f(A.sel.bmax * 100, 0), redundant: A.sel.redundant ? tOut(', n−1 yedekli') : '', count: A.sel.n > 1 ? A.sel.n + ' × ' : '', Sr: f(A.sel.Sr, 0), criterion: A.sel.criterion === 'toc' ? tOut(' (en düşük TOC: {name})', { name: A.sel.best.name }) : '' }), 8.5, { bold: true });
+  for (const w of A.sel?.warnings || []) D.para(tOut('Uyarı: {text}', { text: toOut(w) }), 7.8, { color: WARNC, gap: 0.3 });
+  if (A.sel && !A.sel.Sr) sectionFailed(ctx, `${tOut('Trafo seçimi')}: ${[...A.sel.errors, ...A.sel.warnings].map((w) => toOut(w)).join('; ')}`);
   if (A.cmp?.rows?.length) {
     D.table([{ t: '#', w: 5 }, { t: tOut('Alternatif'), w: 27 }, { t: 'Sr kVA', w: 10, align: 'right' }, { t: 'P0/Pk kW', w: 14, align: 'right' }, { t: tOut('Fiyat'), w: 13, align: 'right' }, { t: 'TOC', w: 15, align: 'right' }, { t: 'PEI %', w: 16, align: 'right' }],
-      A.cmp.rows.map((r) => (r.ok ? [String(r.rank ?? (r.overload ? '!' : '')), r.name, f(r.Sr, 0), `${f(r.P0, 2)} / ${f(r.Pk, 2)}`, f(r.price, 0), f(r.TOC, 0), r.pei == null ? '' : f(r.pei * 100, 3)] : ['', r.name, '', '', '', r.error, ''])), { pt: 7.2 });
+      A.cmp.rows.map((r) => (r.ok ? [String(r.rank ?? (r.overload ? '!' : '')), r.name, f(r.Sr, 0), `${f(r.P0, 2)} / ${f(r.Pk, 2)}`, f(r.price, 0), f(r.TOC, 0), r.pei == null ? '' : f(r.pei * 100, 3)] : ['', r.name, '', '', '', toOut(r.error), ''])), { pt: 7.2 });
+    if (!(+capFrom(A) > 0)) D.para(tOut('⚠ Enerji fiyatı girilmedi: A = B = 0, TOC yalnız satın alma fiyatıdır'), 7.8, { color: WARNC, gap: 0.3 });
     D.para(tnOut('TOC = fiyat + A·P0 + B·Pk; PVF = {pvf} ({years} yıl, %{rate}); A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF.', +st.toc.years, { pvf: f(A.cmp.pvf, 3), years: f(st.toc.years, 0), rate: f(st.toc.rate, 1) }), 7.6, { color: '0.3 0.3 0.35' });
   }
   if (A.gen?.ok) D.para(tOut('Jeneratör: sürekli {Scont} kVA{step} → {size} (belirleyici: {governing}).', { Scont: f(A.gen.Scont, 1), step: A.gen.step ? tOut(', en büyük kalkış basamağı {Sstart} kVA (çökme ölçütü ≥ {Sdip} kVA)', { Sstart: f(A.gen.step.Sstart, 1), Sdip: f(A.gen.Sdip, 1) }) : '', size: A.gen.Sgen ? f(A.gen.Sgen, 0) + ' kVA' : tOut('uygun anma yok'), governing: A.gen.governing }), 8.5, { bold: true, color: !A.gen.Sgen ? BAD : A.gen.stale ? WARNC : OK });

@@ -85,7 +85,8 @@ değerler (kabul). Değerler pano ısıl hesabıyla aynı tablodan gelir.
 
 Sgerek = Syük·kd·(1 + yedek). Birim anma gücü Sr ≥ Sgerek / (n′·βmax); n′ = n (paralel eşit trafolar) ya da yedekli
 seçimde n − 1. Sr, tercih edilen anma güçleri dizisinden (50…3150 kVA, R10) seçilir. "En düşük TOC" ölçütünde, gereken
-birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li olan seçilir.
+birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li olan seçilir. Yedekli seçimde n < 2 ya da n tam sayı değilse güç önerilmez;
+pencere ve rapor nedenini yazar.
 
 ### PEI ve verim kademeleri
 
@@ -102,7 +103,8 @@ birim gücü sağlayan kullanıcı alternatifleri arasından en düşük TOC'li 
 - Bugünkü değer çarpanı PVF = ((1 + i)^n − 1)/(i·(1 + i)^n) (i = 0'da n).
 - A = ce·Tenerji·PVF (para/kW boşta kayıp), B = ce·T·LLF·β²·PVF (para/kW yük kaybı); ce enerji birim fiyatı, β tepe yük/Sr.
 - **TOC = fiyat + A·P0 + B·Pk** (IEC TS 60076-20'deki kayıp kapitalizasyonu yaklaşımı). Her alternatif kendi Sr'si ile
-  yükten β alır (ya da elle β). %100 üzeri yüklenen alternatif sıralamaya girmez.
+  yükten β alır (ya da elle β). %100 üzeri yüklenen ya da P0, Pk, fiyat alanlarından biri boş olan alternatif
+  sıralamaya girmez (elde bulunan trafo için fiyata 0 yazın).
 
 ### Jeneratör (temel)
 

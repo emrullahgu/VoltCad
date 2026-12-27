@@ -58,6 +58,8 @@ export function normalizeBuswayType(raw) {
   const X = num(raw.X);
   if (X != null && X >= 0) o.X = X; // boş ya da eksi X′: alan yazılmaz, denetimler bunu eksik sayar (buswayXKnown)
   for (const k of ['Ue', 'Rpe', 'X0', 'Icw', 'tcw', 'Ipk', 'Ta0', 'thetaOp']) { const v = pos(raw[k]); if (v != null) o[k] = v; }
+  // yazılmış geçersiz dayanım değeri atılmaz: atılırsa tcw 1 s sayılıp "uygun" çıkardı (0 → buswayCheck denetlenemedi der)
+  for (const k of ['Icw', 'tcw', 'Ipk']) if (o[k] == null && str(raw[k])) o[k] = Math.min(0, num(raw[k], 0));
   if (Array.isArray(raw.kT)) {
     const t = raw.kT.map((r) => [num(r?.[0]), pos(r?.[1])]).filter(([a, b]) => a != null && b != null).sort((p, q) => p[0] - q[0]);
     if (t.length) o.kT = t;
@@ -242,7 +244,7 @@ export function buswayCheck(o = {}) {
     const s1 = shortCircuit({ R: o.Zs.R + zb.R, X: o.Zs.X + zb.X }, { Un, c });
     if (s1) { IkEnd = s1.Ik3 / 1000; ipEnd = s1.ip / 1000; }
   }
-  const tk = pos(o.tk, bw.tcw ?? 1);
+  const tk = pos(o.tk, pos(bw.tcw, 1));
   let okIcw = null, okIpk = null;
   // tk boş: tipin tcw'si (arayüzde yazılı); geçersiz tk, tcw ya da Icw ile ısıl dayanım denetlenmiş sayılmaz
   const icwBad = [bad(o.tk ?? undefined, (v) => v > 0) && 'tk', bw.tcw != null && !upTo(10)(+bw.tcw) && 'tcw', bw.Icw != null && !upTo(1000)(+bw.Icw) && 'Icw', uBad && o.IkStart == null && 'U'].filter(Boolean);

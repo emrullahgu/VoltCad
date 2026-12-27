@@ -87,7 +87,8 @@ export function lpsFromProject(project, spdCfg = {}) {
   let sep = null;
   if (lt && typeof lt === 'object') {
     const kc = lt.kcMode === 'table' || lt.kc === '' || lt.kc == null ? kcSimple(lt.nDown) : numv(lt.kc);
-    const km = numv(lt.km) ?? KM_TABLE.find((x) => x.key === lt.kmKey)?.km ?? null;
+    const row = KM_TABLE.find((x) => x.key === lt.kmKey); // çizelge malzemesi seçiliyken formda görünmeyen eski elle km kullanılmaz
+    const km = row ? row.km : numv(lt.km);
     sep = { cls: lt.cls, kc, km, l: lt.l, dist: lt.dist };
   }
   const sepKept = spdCfg.sepKept === 'yes' ? true : spdCfg.sepKept === 'no' ? false : null;

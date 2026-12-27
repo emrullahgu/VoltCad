@@ -19,6 +19,7 @@
 //   Basler "Transformer Protection Application Guide" 10.3. Üçgen sargı sıfır bileşen akımını hatta geçirmez: OG toprak kademesi AG toprak arızasını görmez.
 import { inkOn } from './chartink.js';
 import { band } from './selectivity.js';
+import { projectShortCircuit } from './sc60909.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, decimalSep } from './i18n.js';
 import { pctOut } from './i18nout.js';
 
@@ -57,6 +58,8 @@ export const FAULT_LABEL = { '3F': N_('3 faz'), '2F': N_('faz-faz'), '1F': N_('f
 
 const num = (v) => (v === '' || v == null ? NaN : +v);
 const pos = (v) => num(v) > 0;
+/** Yazılmış ama kullanılamayan değer (0, eksi, sayı değil): boş alan gibi öntanımlıya dönmez */
+const off = (v) => v != null && v !== '' && !pos(v);
 
 /** Kademenin eğri sabitleri (USER: kullanıcı girdisi) */
 export function curveOf(st) {
@@ -250,11 +253,11 @@ export function trafoCalc(tr) {
   const Sr = num(tr.Sr) / 1000, U1 = num(tr.U1), U2 = num(tr.U2), uk = num(tr.uk);
   if (!(Sr > 0) || !(U1 > 0) || !(U2 > 0) || !(uk > 0)) return null;
   const Zt = (uk * U1 * U1) / (100 * Sr);
-  const Zs = pos(tr.SkQ) ? (U1 * U1) / num(tr.SkQ) : 0;
+  const Zs = pos(tr.SkQ) ? (U1 * U1) / num(tr.SkQ) : off(tr.SkQ) ? NaN : 0;
   const Ith1 = (U1 / (SQ3 * (Zt + Zs))) * 1000;
   const Ir1 = (Sr * 1000) / (SQ3 * U1), Ir2 = (Sr * 1000) / (SQ3 * U2);
   const kI = pos(tr.inrushK) ? num(tr.inrushK) : NaN, tI = pos(tr.inrushT) ? num(tr.inrushT) : NaN;
-  const tk = pos(tr.tk) ? num(tr.tk) : 2;
+  const tk = pos(tr.tk) ? num(tr.tk) : off(tr.tk) ? NaN : 2;
   return {
     Sr, U1, U2, uk, Zt, Zs, Ir1, Ir2, Ith1, Ith2: (Ith1 * U1) / U2, tk, ratioZs: Zs / Zt,
     inrush: kI > 0 && tI > 0 ? { I: kI * Ir1, t: tI, k: kI } : null,
@@ -294,9 +297,33 @@ export function seenByUp(F, I, Udown, Uup, conn) {
   return F === '3F' ? { Iph: I * r, Ie: 0 } : null;
 }
 
+/** Ik maks kaynakları: pano projesindeki IEC 60909 zinciri ve listedeki trafolar → {key, kind, name, I (A), U (kV)} */
+export function scSources(devices, project = null) {
+  const out = [];
+  try {
+    const list = project?.list || [], sc = project?.source && projectShortCircuit(project.source, list);
+    if (sc?.source?.bus) {
+      const U = sc.source.Un / 1000; // pano projesinin AG anma gerilimi
+      out.push({ key: 'bus', kind: 'bus', name: '', I: sc.source.bus.Ik3, U });
+      for (const pn of list) { const r = sc.get(pn.name); if (r?.sc) out.push({ key: 'pano:' + pn.name, kind: 'pano', name: pn.name, I: r.sc.Ik3, U }); }
+    }
+  } catch { /* zincir hesaplanamadı */ }
+  for (const d of devices || []) if (d.kind === 'trafo') { const c = trafoCalc(d); if (c && isFinite(c.Ith2)) out.push({ key: 'trafo:' + d.id, kind: 'trafo', name: d.name, I: c.Ith2, U: c.U2 }); }
+  return out;
+}
+/** Ik maks elle girilmeyip bir kaynağa bağlı mı */
+export const isLinked = (pin) => /^(bus$|pano:|trafo:)/.test(pin?.src || '');
+/** Seçili kaynağın güncel akımı (kopya bayatlar); kaynak yoksa srcMiss: Ik maks değerlendirilemez */
+function resolvePin(pin, U, sources) {
+  if (!isLinked(pin)) return pin;
+  const s = sources.find((x) => x.key === pin.src && sameU(x.U, U));
+  return { ...pin, Imax: s ? Math.round(s.I) : '', srcMiss: !s };
+}
+
 /** Çift için arıza durumları (kullanıcı girdileri) */
 export function pairCases(p = {}) {
   const out = [];
+  if (p.srcMiss) out.push({ key: 'max', label: L(N_('Ik maks')), F: '3F', I: NaN });
   if (pos(p.Imax)) out.push({ key: 'max', label: L(N_('Ik maks')), F: '3F', I: num(p.Imax) });
   if (pos(p.Imin)) out.push({ key: 'min', label: L(N_('Ik min')), F: p.IminType === '3F' ? '3F' : '2F', I: num(p.Imin) });
   if (pos(p.Ie)) out.push({ key: 'e', label: L(N_('Ik1 (toprak)')), F: '1F', I: num(p.Ie) });
@@ -312,6 +339,9 @@ export function coordinatePair(pair, pin, cti) {
   for (const c of pairCases(pin)) {
     const r = { ...c, status: 'na', reason: '', warn: [] };
     cases.push(r);
+    if (!(c.I > 0)) { r.unk = true; r.reason = L(N_('seçili Ik maks kaynağı bulunamadı ya da hesaplanamıyor')); continue; }
+    const noU = [pair.up, pair.down].find((d) => !pos(d.U));
+    if (noU) { r.unk = true; r.reason = L(N_('{dev}: gerilim (kV) girilmedi'), { dev: noU.name }); continue; }
     const dIe = c.F === '1F' ? c.I : 0;
     const td = deviceTime(pair.down, c.I, dIe, 'down');
     r.tdown = td.t; r.downStage = td.stage;
@@ -383,20 +413,25 @@ export function suggestTms(pair, res, cti, { step = 0.01, tStep = 0.01, min = Na
   return { items: out, blocked };
 }
 
-/** Tüm proje: çiftler, öneriler ve trafo kontrolleri */
-export function coordinate(state) {
+/** Tüm proje: çiftler, öneriler ve trafo kontrolleri. project: pano projesi ({source, list}; Ik maks kaynağı "bus" / "pano:" için) */
+export function coordinate(state, project = null) {
   const cti = pos(state.cti) ? num(state.cti) : 0.3;
   const devices = state.devices || [];
   const errors = [], warns = [];
   if (state.cti != null && state.cti !== '' && !pos(state.cti)) warns.push(L(N_('Kademelendirme aralığı CTI geçersiz ({v}) — 0,3 s ile hesaplandı'), { v: String(state.cti) }));
   for (const d of devices) {
-    if (d.kind === 'trafo') continue;
+    if (d.kind === 'trafo') {
+      if (off(d.tk)) errors.push(L(N_('{dev}: ısıl dayanım süresi geçersiz ({v})'), { dev: d.name, v: String(d.tk) }));
+      if (off(d.SkQ)) errors.push(L(N_('{dev}: şebeke kısa devre gücü S"k geçersiz ({v})'), { dev: d.name, v: String(d.SkQ) }));
+      continue;
+    }
     if (!(num(d.U) > 0)) errors.push(L(N_('{dev}: gerilim (kV) girilmedi'), { dev: d.name }));
     if (d.kind === 'relay') { const r = relayStages(d); errors.push(...r.errors); warns.push(...r.warns); if (!r.stages.length && !r.errors.length) warns.push(L(N_('{dev}: etkin kademe yok'), { dev: d.name })); }
     if (d.kind === 'fuse') errors.push(...pointsCurves(d).errors);
   }
+  const sources = scSources(devices, project);
   const pairs = devicePairs(devices).map((p) => {
-    const pin = state.pairs?.[p.down.id] || {};
+    const pin = resolvePin(state.pairs?.[p.down.id] || {}, p.down.U, sources);
     const res = coordinatePair(p, pin, cti);
     const sugg = suggestTms(p, res, cti, { step: num(p.up.tmsStep) || 0.01, tStep: num(state.tStep) || 0.01, min: p.up.tmsMin, max: p.up.tmsMax });
     return { ...p, pin, ...res, sugg };
@@ -416,6 +451,7 @@ export function trafoChecks(tr, devices) {
   if (!prot) return out;
   // key: kararlı kontrol kimliği (inrush / th3 / th1) — etiket tk değerini içerdiğinden bulgu kimliğinde kullanılmaz
   const chk = (key, label, I, t, role, cmp) => {
+    if (!(I > 0) || !(t > 0)) { out.checks.push({ key, label, I, t, tdev: null, status: 'na', reason: L(N_('trafo verisi geçersiz')) }); return; }
     const r = deviceTime(prot, I, 0, role);
     const c = { key, label, I, t, tdev: r.t, stage: r.stage, status: 'na', reason: r.reason || '' };
     if (r.t != null) c.status = cmp(r.t) ? 'ok' : 'bad';
@@ -519,14 +555,14 @@ export function chartModel(state, coord = coordinate(state)) {
       const k = trafoCalc(d);
       if (!k) continue;
       if (k.inrush) marks.push({ I: toB(k.inrush.I, k.U1), t: k.inrush.t, shape: 'x', color: c.hex, aci: c.aci, label: tOut('{dev} ani akım {k}·Ir', { dev: d.name, k: fmtN(k.inrush.k, 1) }) });
-      marks.push({ I: toB(k.Ith1, k.U1), t: k.tk, shape: 'd', color: c.hex, aci: c.aci, label: tOut('{dev} ısıl (IEC 60076-5)', { dev: d.name }) });
-      if (k.dyn) marks.push({ I: toB(k.Ith1 / SQ3, k.U1), t: k.tk, shape: 'o', color: c.hex, aci: c.aci, label: tOut('AG faz-toprak ×1/√3') });
+      if (k.Ith1 > 0 && k.tk > 0) marks.push({ I: toB(k.Ith1, k.U1), t: k.tk, shape: 'd', color: c.hex, aci: c.aci, label: tOut('{dev} ısıl (IEC 60076-5)', { dev: d.name }) });
+      if (k.dyn && k.Ith1 > 0 && k.tk > 0) marks.push({ I: toB(k.Ith1 / SQ3, k.U1), t: k.tk, shape: 'o', color: c.hex, aci: c.aci, label: tOut('AG faz-toprak ×1/√3') });
       legend.push({ label: `${d.name} ${fmtN(k.Sr * 1000, 0)} kVA ${fmtN(k.U1, 3)}/${fmtN(k.U2, 3)} kV uk ${pctOut(fmtN(k.uk, 2))}${d.conn === 'Dyn' ? ' Dyn' : ''}`, color: c.hex, aci: c.aci, mark: true });
     }
   }
   for (const p of coord.pairs) {
     const c = p.cases.find((x) => x.key === 'max');
-    if (c) vlines.push({ I: toB(c.I, p.down.U), label: `${tOut('Ik maks')} ${p.down.name}: ${fmtA(c.I)}`, color: '#d29922', aci: 30 });
+    if (c?.I > 0) vlines.push({ I: toB(c.I, p.down.U), label: `${tOut('Ik maks')} ${p.down.name}: ${fmtA(c.I)}`, color: '#d29922', aci: 30 });
   }
   const T1 = 10 ** Math.min(4, Math.max(2, Math.ceil(Math.log10(tmax)))), T0 = tmin < 0.01 ? 0.001 : 0.01;
   return { Ub, I0, I1, T0, T1, curves, bands, marks, vlines, legend, title: state.title || '' };
@@ -732,6 +768,6 @@ export function exampleState() {
   return {
     ...DEFAULT_STATE(), Ubase: 0.4, cti: 0.3, title: t('Örnek koordinasyon (örnek ayarlar)'),
     devices: [r1, tr, r2, cb],
-    pairs: { [r2.id]: { Imax: Ilv, Imin: Math.round(Ilv * SQ3 / 2), IminType: '2F', Ie: Ilv, src: 'trafo' }, [cb.id]: { Imax: 6000, Imin: '', IminType: '2F', Ie: '', src: 'elle' } },
+    pairs: { [r2.id]: { Imax: Ilv, Imin: Math.round(Ilv * SQ3 / 2), IminType: '2F', Ie: Ilv, src: 'trafo:' + tr.id }, [cb.id]: { Imax: 6000, Imin: '', IminType: '2F', Ie: '', src: 'elle' } },
   };
 }

@@ -300,10 +300,21 @@ function buildCtx(cable, inst0) {
   const f = pos(inst.f, 50);
   const three = g?.three;
   const formation = three ? 'single' : (FORMATIONS[inst.formation] && inst.formation !== 'single' ? inst.formation : 'trefoil');
-  const thetaMax = pos(inst.thetaMax, ins.theta);
-  const theta0 = num(inst.theta0, 20);
+  // yazılmış geçersiz değer ve silinmiş ortam sıcaklığı öntanımlıya dönmez: akım kapasitesi iyimser çıkardı
+  const thetaMax = inst.thetaMax === '' || inst.thetaMax == null ? ins.theta : num(inst.thetaMax);
+  const theta0 = inst.theta0 === undefined ? 20 : num(inst.theta0);
+  if (!Number.isFinite(theta0)) errors.push(t('Ortam sıcaklığı θ0 (°C) girilmeli'));
+  else if (theta0 < -90) errors.push(t('Ortam sıcaklığı θ0 = {v} °C gerçekçi değil', { v: theta0 }));
+  else
   if (!(thetaMax > theta0)) errors.push(t('İletken en yüksek sıcaklığı ortam sıcaklığından büyük olmalı'));
   const install = INSTALLS[inst.install] ? inst.install : 'ground';
+  const ductErrors = [];
+  if (g && install === 'duct') {
+    const { Di } = ductDims({ g, inst }), di = num(inst.ductDi, 0), dOut = num(inst.ductDo, 0);
+    if (di !== 0 && !(di > g.De)) ductErrors.push(t('Boru iç çapı {Di} mm kablo dış çapından ({De} mm) büyük olmalı', { Di: di, De: g.De.toFixed(1) }));
+    else if (dOut !== 0 && !(dOut > Di)) ductErrors.push(t('Boru dış çapı {Do} mm iç çaptan ({Di} mm) büyük olmalı', { Do: dOut, Di }));
+    errors.push(...ductErrors);
+  }
   if (install !== 'air' && !(num(inst.L) > 0)) errors.push(t('Gömme derinliği L (m) girilmeli'));
   if (install !== 'air' && !(num(inst.rhoSoil) > 0)) errors.push(t('Toprak ısıl direnci ρ (K·m/W) girilmeli'));
   if (g && install !== 'air' && num(inst.L) > 0) {
@@ -317,7 +328,7 @@ function buildCtx(cable, inst0) {
       if (!(num(inst.L) * 1000 - top > rMm)) errors.push(t('Üçgen dizilişte tepe kablo toprak yüzeyinin üstünde kalıyor: L ({L} m) en az {min} mm olmalı (s/√3 + yarıçap)', { L: inst.L, min: (top + rMm).toFixed(0) }));
     }
   }
-  return { inst, g, ins, jk, f, three, formation, thetaMax, theta0, install, errors };
+  return { inst, g, ins, jk, f, three, formation, thetaMax, theta0, install, errors, ductErrors };
 }
 
 /** Eksenler arası uzaklık (mm): girilmemişse bitişik (kablo dış çapı ya da boru dış çapı) */
@@ -343,7 +354,7 @@ function ductDims(ctx) {
  */
 export function rateCable(cable, inst = {}) {
   const ctx = buildCtx(cable, inst);
-  if (ctx.errors.length) return { ok: false, errors: ctx.errors, warnings: [] };
+  if (ctx.errors.length) return { ok: false, errors: ctx.errors, warnings: ctx.ductErrors };
   const { g, ins, jk, f, three, formation, thetaMax, theta0, install } = ctx;
   const warnings = [];
   const n = three ? 3 : 1;
@@ -421,8 +432,7 @@ export function rateCable(cable, inst = {}) {
   const l1 = sl.l1;
   const sIn = three ? null : pos(ctx.inst.s, null);
   if (sIn && sIn < sMm - 1e-6) warnings.push(t('Eksenler arası s = {s} mm, kablo/boru dış çapından küçük: bitişik ({min} mm) alındı — birim (mm) denetlenmeli', { s: sIn, min: sMm.toFixed(1) }));
-  if (install === 'duct' && pos(ctx.inst.ductDi, null) && Dx.assumed) warnings.push(t('Boru iç çapı {Di} mm kablo dış çapından ({De} mm) büyük olmalı — girilen değer kullanılmadı', { Di: ctx.inst.ductDi, De: g.De.toFixed(1) }));
-  if (install === 'duct' && pos(ctx.inst.ductDo, null) && Dx.Do !== +ctx.inst.ductDo) warnings.push(t('Boru dış çapı {Do} mm iç çaptan ({Di} mm) büyük olmalı — {Do2} mm ile hesaplandı', { Do: ctx.inst.ductDo, Di: Dx.Di, Do2: Dx.Do }));
+
   // bitişik dizilişin kısaltılmış T4 bağıntılarının geçerlilik sınırı (60287-2-1): üçgen u ≥ 4, düz u ≥ 5
   const uMin = T4meta?.touching ? (formation === 'flat' ? 5 : 4) : 0;
   if (uMin && T4meta.u < uMin) warnings.push(t('Sığ gömme: u = 2L/De = {u} < {min}, bitişik dizilişin T4 bağıntısının geçerlilik aralığı dışında — sonuç yaklaşıktır, derinliği artırın ya da ayrıntılı hesap yapın', { u: T4meta.u.toFixed(2), min: uMin }));

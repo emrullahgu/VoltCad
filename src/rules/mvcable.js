@@ -3,12 +3,12 @@
 //   OG.KABLO     — OGKABLO etüdünde yük akımı IEC 60287 sürekli akım taşıma kapasitesini aşıyor
 //   TRAFO.ISIL   — TRAFOYASLANMA etüdünde IEC 60076-7 Tablo 4 sınırı aşılıyor / günlük yaşlanma anma değerinin üstünde
 // Paket src/ext/thermeq.js tarafından kaydedilir; testler doğrudan kullanabilir. Belge: docs/features/thermeq.md
-import { mvTableGuard, rateCable } from '../mvcable/iec60287.js';
+import { mvTableGuard, rateCable, t4MethodText } from '../mvcable/iec60287.js';
 import { simulateCycle } from '../net/txaging.js';
-import { t, numLocale } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
-const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const nf = (v, d = 1, lang) => (v == null || v === '' || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(lang), { maximumFractionDigits: d }));
 const CLAUSE_LV = t('IEC 60364-5-52 Ek B tabloları (0,6/1 kV); OG kablo: IEC 60287-1-1 / -2-1 ya da IEC 60502-2 / üretici verisi');
 
 /** Devre satırı için OG.AMPASITE denetimi (pano hesabı satırı) */
@@ -25,15 +25,25 @@ export function feederGuard(pn, res) {
 }
 
 /** OGKABLO etüt bulguları (proje verisi ext.thermeq) */
+/** Etüdün yük akımı ↔ hesaplanan sürekli akım (bulgu, pencere ve rapor ortak). ok: true | false | null (yük yok ya da geçersiz) */
+export function cableLoad(s, r, T = t) {
+  const v1 = s.name || T('OG kablo etüdü'), blank = s.Iload === '' || s.Iload == null, IL = +s.Iload;
+  if (blank) return { ok: null, text: T('{v1}: yük akımı girilmedi, akım denetimi yapılmadı', { v1 }) };
+  if (!(IL > 0)) return { ok: null, invalid: true, text: T('{v1}: yük akımı geçersiz ({v})', { v1, v: String(s.Iload) }) };
+  const n = T === tOut ? (v) => nf(v, 0, getOutLang()) : (v) => nf(v, 0), a = { v1, IL: n(IL), I: n(r.I), v2: t4MethodText(r, T) || r.install };
+  return IL > r.I + 1e-9 ? { ok: false, text: T('{v1}: yük akımı {IL} A > IEC 60287 sürekli akım {I} A ({v2})', a) }
+    : { ok: true, text: T('{v1}: yük akımı {IL} A ≤ IEC 60287 sürekli akım {I} A ({v2})', a) };
+}
+
 export function cableStudyFindings(st) {
   const out = [];
   for (const s of Array.isArray(st?.studies) ? st.studies : []) {
-    const IL = +s?.Iload;
-    if (!(IL > 0) || !s.cable) continue;
+    if (!s?.cable || s.Iload === '' || s.Iload == null) continue;
     let r;
     try { r = rateCable(s.cable, s.inst || {}); } catch { r = null; }
     if (!r?.ok) { out.push({ message: t('{v1}: hesap yapılamadı — {v2}', { v1: s.name || t('OG kablo etüdü'), v2: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: `calc|${s.id || s.name}`, severity: 'unchecked' }); continue; }
-    if (IL > r.I + 1e-9) out.push({ message: t('{v1}: yük akımı {IL} A > IEC 60287 sürekli akım {I} A ({v2})', { v1: s.name || t('OG kablo etüdü'), IL: nf(IL, 0), I: nf(r.I, 0), v2: r.T4method || r.install }), key: `I|${s.id || s.name}` });
+    const L = cableLoad(s, r);
+    if (L.ok === false || L.invalid) out.push({ message: L.text, key: `I|${s.id || s.name}`, ...(L.invalid ? { severity: 'unchecked' } : {}) });
   }
   return out;
 }

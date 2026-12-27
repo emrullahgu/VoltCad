@@ -392,7 +392,7 @@ export function busbarForces(p0 = {}) {
   const p = { ...DEFAULTS, ...(p0 || {}), thermal: { ...DEFAULTS.thermal, ...(p0?.thermal || {}) } };
   const errors = [], warnings = [];
   const phases = +p.phases === 2 ? 2 : 3;
-  const ipkA = phases === 2 ? pos(p.ip2) ?? pos(p.ip) : pos(p.ip);
+  const ipkA = pos(phases === 2 ? p.ip2 : p.ip); // iki fazlıda formda görünmeyen ip3 kullanılmaz
   if (!ipkA) errors.push(t('Darbe kısa devre akımı ip girilmedi (pano Ipk/Icw alanından ya da elle)'));
   const l = pos(p.l), a = pos(p.a);
   if (!l) errors.push(t('Mesnet aralığı l girilmedi'));
@@ -530,6 +530,7 @@ export function panelBusbarInput(pn, res, st = {}, thermalSt = null) {
   const p = { ...DEFAULTS, ...s, thermal: { ...DEFAULTS.thermal, ...(s.thermal || {}) } };
   const notes = [];
   let cab = null, bar = null;
+  if ((s.ipFrom ?? 'cabinet') === 'cabinet') p.ip = p.ip2 = ''; // kaynak pano iken alan gizli: eski elle değer hesaba girmez
   if ((s.ipFrom ?? 'cabinet') === 'cabinet' && pn) {
     cab = ipFromCabinet(pn, res, { basis: s.ipBasis || 'auto' });
     if (cab.ip) {

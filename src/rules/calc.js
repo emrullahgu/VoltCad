@@ -73,7 +73,7 @@ export function protCtxFindings(ctx) {
   const st0 = projExt(ctx, 'mvprot');
   if (st0 && Array.isArray(st0.devices) && st0.devices.length) {
     let coord = null;
-    try { coord = coordinate(clone(st0)); } catch (err) { out = [{ code: 'PROT.INPUT', severity: 'unchecked', message: t('Koruma koordinasyonu hesaplanamadı: {v1}', { v1: err?.message || err }), key: 'calc' }]; }
+    try { coord = coordinate(clone(st0), ctx.project); } catch (err) { out = [{ code: 'PROT.INPUT', severity: 'unchecked', message: t('Koruma koordinasyonu hesaplanamadı: {v1}', { v1: err?.message || err }), key: 'calc' }]; }
     const ents = layerRefs(ctx, [PROT_LAYER]);
     out = (coord ? protFindings(coord) : out).map((x) => finish(x, ents));
   }
