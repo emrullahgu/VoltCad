@@ -106,3 +106,50 @@ test('METRAJ / MALIYET: trafo, jeneratör, KGK modelden sayılır; plandaki semb
   try { assert.deepEqual(al(costQuantities(P.list, new CadDocument(), P.source, { project: {} }).rows), { 'Transformatör 250 kVA': 1 }); } finally { off(); }
   assert.equal(itemOut({ cat: 'Kaynak cihazları', item: 'Jeneratör 100 kVA' }), 'Jeneratör 100 kVA');
 });
+
+/** PRJ: ADP/1 iki armatür (tip A 36 W), ADP/2 bir armatür; cetvel çizimle aynı */
+async function armaturlu() {
+  const { addFile } = await import('../src/light/phfile.js'), { ldtText, G19, C24 } = await import('./photometry-fixtures.js');
+  const { ensureSymbolBlock } = await import('../src/symbols.js'), { setAttr, ensureAttdefs } = await import('../src/electrical.js');
+  const ldt = (watt) => ldtText({ Isym: 1, Mc: 24, Dc: 15, cAngles: C24, gAngles: G19, planes: [G19.map(() => 100)], flux: 10000, sets: [{ flux: 10000, watt }] });
+  const { h, El, installDom } = await import('./_dom.js'); installDom();
+  const doc = new CadDocument(); ensureSymbolBlock(doc, 'VC_ARMATUR_PANEL'); ensureAttdefs(doc, 'VC_ARMATUR_PANEL');
+  const arm = (x, no) => { const e = { type: 'INSERT', layer: '0', name: 'VC_ARMATUR_PANEL', insertionPoint: { x, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }; setAttr(doc, e, 'PANO', 'ADP'); setAttr(doc, e, 'DEVRE', no); setAttr(doc, e, 'GUC', '36'); return e; };
+  const ids = doc.addEntities('x', [arm(0, '1'), arm(5, '1'), arm(9, '2')]);
+  const ayd = (no, P) => devre(no, P, { desc: 'Aydınlatma', kind: 'aydinlatma', phase: 'L1' });
+  const R = proje([ayd(1, 0.072), ayd(2, 0.036)], {}, doc), S = { params: { Hm: 2.8 }, runs: [], calc: {}, files: {}, types: [], blockMap: { VC_ARMATUR_PANEL: { type: 'A' } } };
+  for (const [id, w] of [['A', 36], ['B', 20]]) S.types.push({ id, hash: addFile(S, `${id}.ldt`, ldt(w)), phi: '', lampSet: 0, Hm: '', c0: 0, emitL: 0, emitW: 0 });
+  R.P.ext.photometry = S;
+  const dlg = new El('div'), f = new El('form'), msgs = []; document.body.append(dlg); dlg.append(f);
+  Object.defineProperty(El.prototype, 'options', { configurable: true, get() { return this.querySelectorAll('option'); } });
+  const H = { h, $: () => dlg, app: { message: (m) => msgs.push(m) }, fmt: (v, d = 2) => (v == null ? '—' : (+v).toFixed(d)), toast: (m) => msgs.push(m), openDlg: (fn) => new Promise((res) => fn(f, res, () => {})), doc, modelDoc: doc, editor: { sel: new Set(), run() {} }, renderer: { request() {}, zoomBox() {} }, project: () => R.P, saveProject() {} };
+  setHost(H);
+  return { ...R, S, ids, f, msgs, H };
+}
+
+test('armatür değişince PANO farkı yazar; tek düğme sembol ve cetvel gücünü tek geri alma adımında günceller, elle yazılan P kalır', async () => {
+  const { scheduleDrift, driftNote, driftLines } = await import('../src/autocircuit.js'), { getAttr } = await import('../src/electrical.js');
+  await import('../src/ext/lightenergy.js');
+  const { initPanelUI, panelDialog } = await import('../src/ui/panel-ui.js'), { computeProject, panelCsv } = await import('../src/panel.js');
+  const { P, p, doc, S, ids, f, msgs } = await armaturlu();
+  const guc = () => ids.map((i) => getAttr(doc.items.get(i).e, 'GUC')), fark = () => scheduleDrift(doc, P.list);
+  assert.deepEqual(fark(), []);
+  S.blockMap.VC_ARMATUR_PANEL.type = 'B'; // 36 W → 20 W
+  assert.deepEqual(fark().map((d) => [d.no, d.lum.from, d.lum.to]), [['1', 72, 40], ['2', 36, 20]]);
+  assert.match(driftLines(fark()).join(), /armatürlerin gücü 40 W, sembollerde 72 W/);
+  assert.match(driftNote(fark()), /Armatür gücüyle güncelle/); assert.doesNotMatch(driftNote(fark()), /Çizimden güncelle/);
+  assert.match(panelCsv(p, P.list, P.source, { drift: driftNote(fark()) }), /KONTROL EDİLEMEDİ/);
+  p.circuits[1].P = 0.05; // kullanıcı elle yazdı
+  initPanelUI({ project: P, current: p, save() {}, setProject() {}, projectResult: (x) => computeProject(P.list, P.source).get(x.name), descendants: () => new Set(['ADP']), confirm: async () => true, saveBlob() {}, renderLayers() {} });
+  panelDialog();
+  const d = () => f.querySelectorAll('button').find((b) => b.textContent === 'Armatür gücüyle güncelle');
+  const n = doc.undoStack.length; d().fire('click');
+  assert.equal(doc.undoStack.length, n + 1);
+  assert.deepEqual(guc(), ['20', '20', '20']); assert.deepEqual(p.circuits.map((c) => c.P), [0.04, 0.05]);
+  assert.match(msgs.at(-1), /ADP\/1.*değiştirilmeyen devreler: ADP\/2/);
+  assert.equal(d(), undefined, 'fark kalmadı'); assert.deepEqual(fark().map((x) => [x.no, x.diffs[0].drawing]), [['2', 0.02]]);
+  doc.undo(); assert.deepEqual(guc(), ['36', '36', '36']); assert.deepEqual(p.circuits.map((c) => c.P), [0.072, 0.05]);
+  doc.redo(); assert.deepEqual(guc(), ['20', '20', '20']); assert.deepEqual(p.circuits.map((c) => c.P), [0.04, 0.05]);
+  // tipi atanmamış armatüre projenin varsayılan tipi güç önermez
+  S.blockMap = {}; S.params.defType = 'A'; assert.ok(!fark().some((x) => x.lum));
+});

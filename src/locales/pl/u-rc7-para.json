@@ -15,5 +15,21 @@
   "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Urządzenia źródłowe policzono z zasilania rozdzielnic i modelu sieci: {list}. Jeśli to samo urządzenie jest też na rysunku jako inny blok, odejmij jedno z nich.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "UWAGA: pola SN, kabel SN i materiały uziemiające nie mają ilości w projekcie i nie zostały policzone; dodaj je ręcznie jako pozycje dodatkowe.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "UWAGA: {list}, dodane ręcznie, może być tym samym co automatycznie policzone urządzenie źródłowe. Jeśli liczone jest podwójnie, usuń pozycję ręczną.",
-  "Kaynak cihazları": "Urządzenia źródłowe"
+  "Kaynak cihazları": "Urządzenia źródłowe",
+  "{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown}{panel}": {
+    "one": "Zaktualizowano atrybut GUC {n} oprawy mocą oprawy{unknown}{panel}",
+    "few": "Zaktualizowano atrybut GUC {n} opraw mocą oprawy{unknown}{panel}",
+    "many": "Zaktualizowano atrybut GUC {n} opraw mocą oprawy{unknown}{panel}",
+    "other": "Zaktualizowano atrybut GUC {n} oprawy mocą oprawy{unknown}{panel}"
+  },
+  "Armatür gücüyle güncelle": "Aktualizuj mocą opraw",
+  "armatürlerin gücü {to} W, sembollerde {from} W: \"{button}\"": "oprawy {to} W, symbole {from} W: \"{button}\"",
+  "armatür değişmiş, sembol ve cetvel gücü eski kalan devreler ({list}); PANO penceresinde \"{button}\" düğmesine basın": "oprawy wymieniono, ale moc symboli i zestawienia jest nadal stara ({list}); naciśnij \"{button}\" w oknie PANO",
+  "Eski armatürün gücü (GUC) korundu, devreler: {list}. Yeni armatürün gücü farklıysa ARMATURTIPI ile tipini atayın ya da GUC değerini düzeltin, sonra PANO penceresinde cetveli güncelleyin": "Zachowano moc (GUC) starej oprawy, obwody: {list}. Jeśli nowa oprawa ma inną moc, przypisz jej typ poleceniem ARMATURTIPI lub popraw GUC, a potem zaktualizuj zestawienie w oknie PANO",
+  " — cetvelde gücü güncellenen devreler: {list}": " — obwody zaktualizowane w zestawieniu: {list}",
+  " — cetvelde gücü elle yazılmış ya da eksik olduğu için değiştirilmeyen devreler: {list}": " — obwody bez zmian, bo ich moc wpisano ręcznie lub jest niepełna: {list}",
+  "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "Ustawia moc symboli i zestawienia wybranego obwodu na moc przypisanej oprawy (jeden krok cofania)",
+  "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "Zapisz moc opraw w symbolach i zestawieniu poleceniem AYDGUCYAZ",
+  "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "Wyrównaj moc symboli i zestawienia do mocy opraw poleceniem AYDGUCYAZ albo popraw moc typu oprawy",
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Ustawia symbole na moc przypisanej oprawy i odświeża P obwodu; P wpisane ręcznie nie zmienia się"
 }

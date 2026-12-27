@@ -15,5 +15,21 @@
   "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Источники питания учтены по питанию щитов и модели сети: {list}. Если то же устройство есть на чертеже в виде другого блока, вычтите одно из них.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "ВНИМАНИЕ: ячейки СН, кабель СН и материалы заземления не имеют количества в проекте и не учтены; добавьте их вручную как дополнительные позиции.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "ВНИМАНИЕ: добавленное вручную {list} может совпадать с автоматически учтённым источником питания. При двойном учёте удалите ручную позицию.",
-  "Kaynak cihazları": "Источники питания"
+  "Kaynak cihazları": "Источники питания",
+  "{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown}{panel}": {
+    "one": "Атрибут GUC {n} светильника обновлён по мощности светильника{unknown}{panel}",
+    "few": "Атрибут GUC {n} светильников обновлён по мощности светильников{unknown}{panel}",
+    "many": "Атрибут GUC {n} светильников обновлён по мощности светильников{unknown}{panel}",
+    "other": "Атрибут GUC {n} светильника обновлён по мощности светильников{unknown}{panel}"
+  },
+  "Armatür gücüyle güncelle": "Обновить по мощности светильников",
+  "armatürlerin gücü {to} W, sembollerde {from} W: \"{button}\"": "светильники {to} Вт, символы {from} Вт: «{button}»",
+  "armatür değişmiş, sembol ve cetvel gücü eski kalan devreler ({list}); PANO penceresinde \"{button}\" düğmesine basın": "светильники заменены, но мощность символов и таблицы осталась старой ({list}); нажмите «{button}» в окне PANO",
+  "Eski armatürün gücü (GUC) korundu, devreler: {list}. Yeni armatürün gücü farklıysa ARMATURTIPI ile tipini atayın ya da GUC değerini düzeltin, sonra PANO penceresinde cetveli güncelleyin": "Мощность (GUC) старого светильника сохранена, цепи: {list}. Если у нового другая мощность, назначьте тип командой ARMATURTIPI или исправьте GUC, затем обновите таблицу в окне PANO",
+  " — cetvelde gücü güncellenen devreler: {list}": " — цепи, обновлённые в таблице: {list}",
+  " — cetvelde gücü elle yazılmış ya da eksik olduğu için değiştirilmeyen devreler: {list}": " — цепи не изменены, так как их мощность введена вручную или неполная: {list}",
+  "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "Приводит мощность символов и таблицы выбранной цепи к мощности назначенного светильника (один шаг отмены)",
+  "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "Запишите мощность светильников в символы и таблицу щита командой AYDGUCYAZ",
+  "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "Приведите мощность символов и таблицы к мощности светильников командой AYDGUCYAZ или исправьте мощность типа светильника",
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Приводит символы к мощности назначенного светильника и обновляет P цепи; введённое вручную P не меняется"
 }

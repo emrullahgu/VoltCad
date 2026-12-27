@@ -15,5 +15,19 @@
   "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Quellengeräte wurden aus der Verteilereinspeisung und dem Netzmodell gezählt: {list}. Steht dasselbe Gerät auch als anderer Block in der Zeichnung, ziehen Sie eines ab.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "ACHTUNG: MS-Felder, MS-Kabel und Erdungsmaterial haben im Projekt keine Menge und wurden nicht gezählt; als Zusatzposition von Hand ergänzen.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "ACHTUNG: {list} (von Hand ergänzt) kann dasselbe wie ein automatisch gezähltes Quellengerät sein. Bei doppelter Zählung die manuelle Position löschen.",
-  "Kaynak cihazları": "Quellengeräte"
+  "Kaynak cihazları": "Quellengeräte",
+  "{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown}{panel}": {
+    "one": "GUC-Attribut von {n} Leuchte mit der Leuchtenleistung aktualisiert{unknown}{panel}",
+    "other": "GUC-Attribut von {n} Leuchten mit der Leuchtenleistung aktualisiert{unknown}{panel}"
+  },
+  "Armatür gücüyle güncelle": "Mit Leuchtenleistung aktualisieren",
+  "armatürlerin gücü {to} W, sembollerde {from} W: \"{button}\"": "Leuchten {to} W, Symbole {from} W: \"{button}\"",
+  "armatür değişmiş, sembol ve cetvel gücü eski kalan devreler ({list}); PANO penceresinde \"{button}\" düğmesine basın": "Leuchten wurden getauscht, Symbol- und Listenleistung sind noch alt ({list}); im PANO-Fenster \"{button}\" drücken",
+  "Eski armatürün gücü (GUC) korundu, devreler: {list}. Yeni armatürün gücü farklıysa ARMATURTIPI ile tipini atayın ya da GUC değerini düzeltin, sonra PANO penceresinde cetveli güncelleyin": "Die Leistung (GUC) der alten Leuchte wurde beibehalten, Stromkreise: {list}. Hat die neue Leuchte eine andere Leistung, Typ mit ARMATURTIPI zuweisen oder GUC korrigieren und danach die Liste im PANO-Fenster aktualisieren",
+  " — cetvelde gücü güncellenen devreler: {list}": " — in der Liste aktualisierte Stromkreise: {list}",
+  " — cetvelde gücü elle yazılmış ya da eksik olduğu için değiştirilmeyen devreler: {list}": " — unveränderte Stromkreise, weil die Listenleistung von Hand eingegeben oder unvollständig ist: {list}",
+  "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "Setzt Symbol- und Listenleistung des gewählten Stromkreises auf die Leistung der zugewiesenen Leuchte (ein Rückgängig-Schritt)",
+  "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "Leuchtenleistungen mit AYDGUCYAZ in Symbole und Stromkreisliste schreiben",
+  "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "Symbol- und Listenleistung mit AYDGUCYAZ an die Leuchtenleistung angleichen oder die Leistung des Leuchtentyps korrigieren",
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Setzt die Symbole auf die Leistung der zugewiesenen Leuchte und erneuert P des Stromkreises; von Hand eingegebenes P bleibt"
 }

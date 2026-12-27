@@ -15,5 +15,19 @@
   "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Los equipos de alimentación se contaron a partir de la fuente de los cuadros y del modelo de red: {list}. Si el mismo equipo está también en el dibujo con otro bloque, descuente uno.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "ATENCIÓN: las celdas de MT, el cable de MT y el material de puesta a tierra no tienen cantidad en el proyecto y no se contaron; añádalos a mano como partidas adicionales.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "ATENCIÓN: {list}, añadido a mano, puede ser el mismo que un equipo de alimentación contado automáticamente. Si se cuenta dos veces, borre la partida manual.",
-  "Kaynak cihazları": "Equipos de alimentación"
+  "Kaynak cihazları": "Equipos de alimentación",
+  "{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown}{panel}": {
+    "one": "Atributo GUC de {n} luminaria actualizado con la potencia de la luminaria{unknown}{panel}",
+    "other": "Atributo GUC de {n} luminarias actualizado con la potencia de las luminarias{unknown}{panel}"
+  },
+  "Armatür gücüyle güncelle": "Actualizar con la potencia de la luminaria",
+  "armatürlerin gücü {to} W, sembollerde {from} W: \"{button}\"": "luminarias {to} W, símbolos {from} W: \"{button}\"",
+  "armatür değişmiş, sembol ve cetvel gücü eski kalan devreler ({list}); PANO penceresinde \"{button}\" düğmesine basın": "luminarias cambiadas, pero la potencia de símbolos y cuadro sigue siendo la antigua ({list}); pulse \"{button}\" en la ventana PANO",
+  "Eski armatürün gücü (GUC) korundu, devreler: {list}. Yeni armatürün gücü farklıysa ARMATURTIPI ile tipini atayın ya da GUC değerini düzeltin, sonra PANO penceresinde cetveli güncelleyin": "Se conservó la potencia (GUC) de la luminaria anterior, circuitos: {list}. Si la nueva tiene otra potencia, asigne su tipo con ARMATURTIPI o corrija GUC y después actualice el cuadro en la ventana PANO",
+  " — cetvelde gücü güncellenen devreler: {list}": " — circuitos actualizados en el cuadro: {list}",
+  " — cetvelde gücü elle yazılmış ya da eksik olduğu için değiştirilmeyen devreler: {list}": " — circuitos sin cambiar porque su potencia se escribió a mano o está incompleta: {list}",
+  "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "Iguala la potencia de símbolos y cuadro del circuito elegido a la de la luminaria asignada (un solo paso de deshacer)",
+  "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "Escriba la potencia de las luminarias en los símbolos y el cuadro con AYDGUCYAZ",
+  "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "Iguale la potencia de símbolos y cuadro a la de la luminaria con AYDGUCYAZ o corrija la potencia del tipo de luminaria",
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Pone los símbolos a la potencia de la luminaria asignada y renueva P del circuito; un P escrito a mano no cambia"
 }

@@ -15,5 +15,19 @@
   "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "전원 기기는 분전반 전원과 네트워크 모델에서 집계했습니다: {list}. 같은 기기가 도면에 다른 블록으로도 있으면 하나를 빼세요.",
   "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "주의: 특고압/고압 셀, 고압 케이블, 접지 자재는 프로젝트에 수량이 없어 집계하지 않았습니다. 추가 항목으로 직접 넣으세요.",
   "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "주의: 직접 추가한 {list}이(가) 자동 집계된 전원 기기와 같을 수 있습니다. 중복이면 직접 추가한 항목을 삭제하세요.",
-  "Kaynak cihazları": "전원 기기"
+  "Kaynak cihazları": "전원 기기",
+  "{n} armatürün GUC özniteliği armatür gücüyle güncellendi{unknown}{panel}": {
+    "one": "조명기구 {n}개의 GUC 속성이 조명기구 전력으로 업데이트되었습니다{unknown}{panel}",
+    "other": "조명기구 {n}개의 GUC 속성이 조명기구 전력으로 업데이트되었습니다{unknown}{panel}"
+  },
+  "Armatür gücüyle güncelle": "조명기구 전력으로 업데이트",
+  "armatürlerin gücü {to} W, sembollerde {from} W: \"{button}\"": "조명기구 {to} W, 기호 {from} W: \"{button}\"",
+  "armatür değişmiş, sembol ve cetvel gücü eski kalan devreler ({list}); PANO penceresinde \"{button}\" düğmesine basın": "조명기구가 교체되었지만 기호와 표의 전력은 이전 값입니다({list}). PANO 창에서 \"{button}\"을(를) 누르세요",
+  "Eski armatürün gücü (GUC) korundu, devreler: {list}. Yeni armatürün gücü farklıysa ARMATURTIPI ile tipini atayın ya da GUC değerini düzeltin, sonra PANO penceresinde cetveli güncelleyin": "이전 조명기구의 전력(GUC)을 유지했습니다. 회로: {list}. 새 조명기구의 전력이 다르면 ARMATURTIPI로 유형을 지정하거나 GUC를 고친 뒤 PANO 창에서 표를 업데이트하세요",
+  " — cetvelde gücü güncellenen devreler: {list}": " — 표에서 업데이트된 회로: {list}",
+  " — cetvelde gücü elle yazılmış ya da eksik olduğu için değiştirilmeyen devreler: {list}": " — 전력이 직접 입력되었거나 불완전하여 변경하지 않은 회로: {list}",
+  "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "선택한 회로의 기호와 표 전력을 지정된 조명기구 전력으로 맞춥니다(실행 취소 1단계)",
+  "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "AYDGUCYAZ로 조명기구 전력을 기호와 분전반 표에 기록하세요",
+  "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "AYDGUCYAZ로 기호와 표 전력을 조명기구 전력에 맞추거나 조명기구 유형의 전력을 고치세요",
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "기호를 지정된 조명기구 전력으로 맞추고 회로의 P를 갱신합니다. 직접 입력한 P는 바뀌지 않습니다"
 }
