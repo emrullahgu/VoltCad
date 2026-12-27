@@ -13,6 +13,5 @@
   "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze sconosciuta; nella finestra PANEL compilare il campo \"Ze Ω\" o i dati \"{button}\"",
   "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "Potere di interruzione non verificabile: Ik3 sconosciuta; nella finestra PANEL compilare il campo \"Ik3 kA\" o i dati \"{button}\"",
   "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "Potere di interruzione non verificabile: il modello di rete ha una sorgente aggiuntiva, ma mancano i dati della sorgente del progetto; nella finestra PANEL fare clic su \"{button}\" e inserire la potenza del trasformatore e uk",
-  "{label} kilitli ({state}) ama \"{mode}\" modunda {act}": "{label} è bloccato ({state}), ma in modalità \"{mode}\": {act}",
   "Mod {i}": "Modalità {i}"
 }

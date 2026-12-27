@@ -1,0 +1,4 @@
+{
+  "{name}: yüzeyin kotu, yüksekliği ya da yansıtması odanınkiyle uyuşmuyor — oda değiştiyse yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name} : le niveau, la hauteur ou la réflectance de la surface ne correspond pas au local — si le local a changé, supprimez la surface et recréez-la avec ODAYUZEY",
+  "Kotu hiçbir kata uymayan açıklık ya da engel, üst üste duran odalardan bu odaya bağlandı — nesnenin Z kotunu odanın döşeme kotuna getirin": "Une ouverture ou un obstacle dont le niveau ne correspond à aucun étage a été rattaché à ce local parmi les locaux superposés — réglez son niveau Z sur le niveau du sol du local"
+}

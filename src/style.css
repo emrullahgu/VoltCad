@@ -108,6 +108,7 @@ input[type=text], input[type=number], input:not([type]), select, textarea {
 }
 textarea { resize: vertical; min-height: 70px; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+:where(.dlg div:focus-visible) { outline-offset: 3px; } /* odaklanan kaydırma alanının çerçevesi etiketlerin ilk harfini örtmesin */
 .prop-grid { display: grid; grid-template-columns: 96px 1fr; gap: 6px 8px; align-items: center; }
 .prop-grid label { color: var(--muted); font-size: 12px; }
 .prop-grid .ro { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }

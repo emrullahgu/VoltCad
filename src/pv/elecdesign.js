@@ -138,14 +138,26 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   if (Irec == null && Iac != null) notes.push(t('Evirici en büyük AC akımı verisi yok: I = P/({v}·cosφ) = {Iac} A alındı', { v: ph === 1 ? 'U0' : '√3·U', Iac: f(Iac) }));
   const In = numv(ac.In) ?? (Iac != null ? AC_RATINGS.find((x) => x >= Iac - EPS) ?? null : null);
   const o = { ins: 'XLPE', method: ac.method || 'C', ambient: numv(ac.Tamb) ?? 30, group: numv(ac.group) ?? 1, loaded: ph === 1 ? 2 : 3 };
-  let S = numv(ac.S), auto = false;
-  if (S == null && In != null) { S = minSectionForIn(In, o); auto = true; }
-  const iz = S != null ? izCorrected(S, o) : null;
-  const L = pozitif(ac.L);
+  const L = pozitif(ac.L), lim = pozitif(ac.vdLimit);
   // Gerilim düşümü iletkenin işletme sıcaklığındaki dirençle (XLPE 90 °C; θ = Ta + (90 − Ta)·(I/Iz′)²), 20 °C direnciyle değil
-  const theta = iz && Iac != null ? conductorTemp(Iac, iz.IzC, o.ambient, 90) : null;
-  const R = S > 0 && L != null && theta != null ? (L / (56 * S)) * (1 + ALPHA20 * (theta - 20)) : null;
-  const vd = !gap.length && Iac != null && R != null ? (ph === 1 ? (100 * 2 * Iac * R * cos) / U0 : (100 * Math.sqrt(3) * Iac * R * cos) / U) : null;
+  const drop = (S) => {
+    const iz = S != null ? izCorrected(S, o) : null, theta = iz && Iac != null ? conductorTemp(Iac, iz.IzC, o.ambient, 90) : null;
+    const R = S > 0 && L != null && theta != null ? (L / (56 * S)) * (1 + ALPHA20 * (theta - 20)) : null;
+    return { iz, theta, R, vd: !gap.length && Iac != null && R != null ? (ph === 1 ? (100 * 2 * Iac * R * cos) / U0 : (100 * Math.sqrt(3) * Iac * R * cos) / U) : null };
+  };
+  let S = numv(ac.S), auto = false;
+  if (S == null && In != null) {
+    S = minSectionForIn(In, o); auto = true;
+    if (S != null && Iac != null && !bad && !gap.length && lim != null && lim <= 100) { // akımı ve gerilim düşümü sınırını birlikte sağlayan en küçük kesit
+      const Si = S, Sv = L != null ? IZ_SECTIONS.find((x) => x >= Si && drop(x).vd <= lim + EPS) : null;
+      if (L == null) notes.push(t('AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi', { S: f(Si) }));
+      else if (Sv == null) notes.push(t('AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor', { S: f(Si), lim: f(lim), max: f(IZ_SECTIONS.at(-1)) }));
+      else if (Sv > Si) notes.push(t('AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})', { S: f(Sv), Si: f(Si), vd: f(drop(Si).vd), lim: f(lim) }));
+      else notes.push(t('AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)', { S: f(Si) }));
+      S = Sv ?? Si;
+    }
+  }
+  const { iz, theta, R, vd } = drop(S);
   const Itot = Iac != null ? Iac * nInv : null;
   const mainIn = pozitif(ac.mainIn) ?? (Itot != null ? AC_RATINGS.find((x) => x >= Itot - EPS) ?? null : null);
   const spd = acSpdCheck({ spd: ac.spd, spdInv: ac.spdInv, U0, sys: ac.sys, lps: sit.lps, uwCat: ac.uwCat, L: pozitif(ac.Lspd) ?? L });

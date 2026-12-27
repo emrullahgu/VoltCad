@@ -150,7 +150,9 @@ test('pano adı: adı benzeyen panoya dokunulmaz; dolu ada geri dönülmez', () 
   P.ext = { arcflash: { buses: { 'P:D1': 1, 'P:D1/2': 2, 'P:D1A': 3, 'B:D1/2/1': 4, 'B:D1/1': 5 } } };
   renamePanel({ project: () => P, doc, pn: ad(P, 'D1'), to: 'X' });
   assert.deepEqual(P.ext.arcflash.buses, { 'P:D1/2': 2, 'P:D1A': 3, 'B:D1/2/1': 4, 'P:X': 1, 'B:X/1': 5 });
-  assert.equal(doc.undoStack.length, 0, 'çizim ve ağ değişmediyse geri alma adımı yok');
+  assert.equal(doc.undoStack.length, 1, 'yalnız ad ve ayarlar değişse de tek geri alma adımı');
+  doc.undo(); assert.ok(ad(P, 'D1')); assert.equal(ad(P, 'X'), undefined); assert.deepEqual(P.ext.arcflash.buses, { 'P:D1': 1, 'P:D1/2': 2, 'P:D1A': 3, 'B:D1/2/1': 4, 'B:D1/1': 5 });
+  doc.redo(); assert.deepEqual(P.ext.arcflash.buses, { 'P:D1/2': 2, 'P:D1A': 3, 'B:D1/2/1': 4, 'P:X': 1, 'B:X/1': 5 });
 });
 
 test('boş ks alanı talep profilinde 0 kW saymaz; ısıl hesap ve jeneratör listesi etkin katsayıyı kullanır', () => {

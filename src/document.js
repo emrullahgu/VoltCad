@@ -541,10 +541,11 @@ export class CadDocument {
     return op.label;
   }
 
-  addEntities(label, ents) {
+  /** pre: aynı geri alma adımında önce uygulanacak değişiklikler (ör. eski sonucun silinmesi) */
+  addEntities(label, ents, pre = []) {
     const ids = [];
     const changes = ents.map((e) => { const id = newItemId(); ids.push(id); return { id, before: null, after: clone(e) }; });
-    this.commit(label, changes);
+    this.commit(label, [...pre, ...changes]);
     return ids;
   }
 
@@ -689,6 +690,7 @@ export function transformEntity(e, m, opts) {
     case 'LWPOLYLINE': case 'POLYLINE2D':
       if (e.constantWidth) e.constantWidth *= sc;
       if (e.startWidth) e.startWidth *= sc; if (e.endWidth) e.endWidth *= sc; // POLYLINE varsayılan genişlikleri
+      if (mir && e._calcsurf?.o === 'v') e._calcsurf = { ...e._calcsurf, f: e._calcsurf.f === -1 ? 1 : -1 }; // düşey hesap yüzeyinin bakış yönü çizim yönüne göredir
       break;
     case 'INSERT': {
       e.xScale = (e.xScale ?? 1) * sc; e.yScale = (e.yScale ?? 1) * sc; e.zScale = (e.zScale ?? 1) * sc;

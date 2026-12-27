@@ -22,7 +22,7 @@ AutoCAD kullanıcısı alıştığı kısaltmaları yazınca aynı komut çalı�
 - **Dışa aktar…**: tablo `acad.pgp` biçiminde yazılır (`L,       *LINE`). AutoCAD'e kopyalanabilir.
 - **Varsayılana dön**: diyalogdaki tablo AutoCAD varsayılanına döner. Değişiklik **Kaydet** ile uygulanır; **İptal** eski tabloyu korur.
 
-Kayıt bu cihazda tutulur (`voltcad.aliases`, `voltcad.pgp.off`). `REINIT` tabloyu kayıttan yeniden yükler. Eski ALIASEDIT takma adları olduğu gibi okunur.
+Kayıt bu cihazda tutulur. `REINIT` tabloyu kayıttan yeniden yükler. Eski ALIASEDIT takma adları olduğu gibi okunur.
 
 Betiklerde (.scr) ve LISP `(command …)` çağrılarında da takma adlar çalışır.
 

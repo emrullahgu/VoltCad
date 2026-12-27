@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { alanDenetimi, ayarYaz } from '../src/karar.js';
 import { t } from '../src/i18n.js';
 import { sizeGenerator, selectTransformer, compareAlternatives } from '../src/net/sources.js';
-import { analyzeReactive } from '../src/reactivepenalty.js';
+import { analyzeReactive, reactiveVerdict } from '../src/reactivepenalty.js';
 import { shadingPitch } from '../src/pv/rowshade.js';
 import { layoutArray } from '../src/pv/layout.js';
 import { dcDoan } from '../src/arcflash/dguv.js';
@@ -70,8 +70,13 @@ test('trafo seçimi ve TOC: boş yedek payı, boş kayıp ya da fiyat en uygun s
 test('reaktif ceza: boş okuma 0, eksi sınır %20 sayılmaz; aşırı kademe sayısı pencereyi durdurmaz', () => {
   const satir = { period: 'Ocak', Wa: 10000, Wri: 1500, Wrc: 100 };
   const iyi = analyzeReactive({ rows: [satir] }); assert.equal(iyi.periods[0].valid, true); assert.deepEqual(iyi.girdi(t), []);
-  for (const o of [{ Wri: null }, { Wrc: '' }, { Wri: -5 }, { Wa: null }, { hours: 1e12 }]) {
-    const r = analyzeReactive({ rows: [{ ...satir, ...o }] }); assert.equal(r.periods[0].valid, false, JSON.stringify(o)); assert.equal(r.girdi(t).length, 1); assert.equal(r.periods[0].ri, null); assert.equal(r.totals.n, 0);
+  // yalnız bir yönün okuması boş: o yön bilinmez ve genel yargı "aşılmadı" olamaz; öbür yöndeki aşım yine aşımdır
+  for (const [k, oran] of [['Wri', 'ri'], ['Wrc', 'rc']]) for (const bos of [null, '']) {
+    const r = analyzeReactive({ rows: [{ ...satir, [k]: bos }] }); assert.equal(r.periods[0][oran], null); assert.equal(r.totals[oran], null); assert.equal(r.girdi(t).length, 1); assert.equal(reactiveVerdict(r), 'unknown');
+    assert.equal(reactiveVerdict(analyzeReactive({ rows: [{ ...satir, Wri: 6000, Wrc: 6000, [k]: bos }] })), 'over');
+  }
+  for (const o of [{ Wri: -5 }, { Wrc: -5 }, { Wa: null }, { hours: 1e12 }]) {
+    const r = analyzeReactive({ rows: [{ ...satir, ...o }] }); assert.equal(r.periods[0].valid, false, JSON.stringify(o)); assert.equal(r.girdi(t).length, 1); assert.equal(r.periods[0].ri, null); assert.equal(r.totals.n, 0); assert.equal(reactiveVerdict(r), 'unknown');
   }
   const L = analyzeReactive({ rows: [satir], table: { limits: { ind: -1, cap: 15 } } }); assert.equal(L.totals.n, 0); assert.match(L.girdi(t)[0], /Sınır endüktif/);
   const S = analyzeReactive({ rows: [{ ...satir, Wri: 6000 }], sizing: { steps: 1e12, margin: -1 } }); assert.ok(S.ind.plan.steps.length <= 100); assert.equal(S.girdi(t).length, 2);

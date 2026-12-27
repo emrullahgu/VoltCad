@@ -1,8 +1,8 @@
 # CAD standartları denetimi (STANDARDS / CHECKSTANDARDS / LAYTRANS)
 
-**Dosyalar:** `src/standards.js` (saf mantık: dosya biçimi, denetim, düzeltme planı, rapor), `src/ext/standards.js` (komutlar ve diyaloglar), `tests/standards.test.js`. Çekirdekte tek küçük değişiklik: `parser.worker.js` DWG/DXF'in `DIMSTYLE` tablosunu da (`db.dimstyles`) aktarır.
+**Dosyalar:** `src/standards.js` (saf mantık: dosya biçimi, denetim, düzeltme planı, rapor), `src/ext/standards.js` (komutlar ve diyaloglar), `tests/standards.test.js`. <!-- geliştirici -->Çekirdekte tek küçük değişiklik: `parser.worker.js` DWG/DXF'in `DIMSTYLE` tablosunu da (`db.dimstyles`) aktarır.<!-- /geliştirici -->
 
-Kalıp: "denetle → raporla → onar" (ezdxf `src/ezdxf/audit.py`, MIT — yalnız yaklaşım alındı, kod kopyalanmadı).
+<!-- geliştirici -->Kalıp: "denetle → raporla → onar" (ezdxf `src/ezdxf/audit.py`, MIT — yalnız yaklaşım alındı, kod kopyalanmadı).<!-- /geliştirici -->
 
 ## Ne yapar
 - Çizimdeki **katmanları**, kullanılan **çizgi tiplerini**, **yazı stillerini** ve **ölçü stillerini** bir ya da birden çok standart dosyasıyla karşılaştırır.
@@ -31,7 +31,7 @@ Kalıp: "denetle → raporla → onar" (ezdxf `src/ezdxf/audit.py`, MIT — yaln
 ## Standart kaynakları
 1. **`.vcstd`** (VoltCAD standardı, JSON). Biçimi aşağıdadır.
 2. **AutoCAD `.dws`** ya da şablon olarak kullanılan bir **`.dwg` / `.dxf`**.
-   - Dosya uygulamanın ayrıştırıcısıyla (libredwg) okunur. `.dws` bir DWG dosyasıdır.
+   <!-- geliştirici -->- Dosya uygulamanın ayrıştırıcısıyla (libredwg) okunur.<!-- /geliştirici --> `.dws` bir DWG dosyasıdır.
    - Alınan bilgiler:
      - Katmanlar: renk (ACI ya da gerçek renk), çizgi tipi, kalınlık.
      - Çizgi tipleri: desen.
@@ -48,9 +48,9 @@ Kalıp: "denetle → raporla → onar" (ezdxf `src/ezdxf/audit.py`, MIT — yaln
 4. **Bu çizimden standart oluştur:** Geçerli çizimin tanımları standart olarak bağlanır ve `.vcstd` olarak dışa aktarılabilir. AutoCAD'de çizimi `.dws` olarak kaydetmenin karşılığıdır.
 
 Birden çok standart bağlanabilir. Aynı adlı tanımda listede **üstteki** geçerlidir (↑ ↓ ile sıralanır). Çeviri kuralları sırayla birleştirilir.
-Bir kategorinin (katman, çizgi tipi, yazı stili, ölçü stili) denetlenip denetlenmeyeceğine, o kategoride söz sahibi olan listedeki ilk standart karar verir. Söz sahibi standart, `options.check` ile kategoriyi açıkça açan/kapatan ya da o kategoride tanımı olan standarttır. Tanımı olup seçenek vermeyen standart kategoriyi açar.
+Bir kategorinin (katman, çizgi tipi, yazı stili, ölçü stili) denetlenip denetlenmeyeceğine, o kategoride söz sahibi olan listedeki ilk standart karar verir. Söz sahibi standart, kategoriyi açıkça açan/kapatan ya da o kategoride tanımı olan standarttır. Tanımı olup seçenek vermeyen standart kategoriyi açar.
 
-Bağlantılar, yerleşik/canlı ayarları ve yok sayılan sorunlar proje verisinde saklanır (`.vcad` ve tarayıcı, `extData('standards')`). Yok sayılanlar çizim adına göre tutulur.
+Bağlantılar, yerleşik/canlı ayarları ve yok sayılan sorunlar proje verisinde saklanır (`.vcad`). Yok sayılanlar çizim adına göre tutulur.
 
 ## `.vcstd` biçimi
 ```json
@@ -83,13 +83,13 @@ Verilmeyen özellik denetlenmez.
 - Adında `*`, `?` ya da `[` geçen tanım, veya `"wildcard": true` işaretli tanım jokerdir. Eşleşen her ad standart sayılır. Jokerde özellik verilmişse o özellikler de denetlenir.
 - Joker sözdizimi AutoCAD `WCMATCH` ile aynıdır: `*`, `?`, `#`, `@`, `.`, `[..]`, `[~..]`, `~` ve kaçış için ters tırnak; seçenekler virgülle ayrılır.
 - Eşleşmede büyük/küçük harf ve Türkçe harf farkı gözetilmez.
-- `layerMap`, `linetypeMap`, `textStyleMap` ve `dimStyleMap` LAYTRANS benzeri çeviri kurallarıdır: `from` jokerine uyan standart dışı ad için `to` **önerilen** hedef olur.
+- Katman, çizgi tipi, yazı stili ve ölçü stili eşlemeleri (`layerMap`, `linetypeMap`, `textStyleMap`, `dimStyleMap`) LAYTRANS benzeri çeviri kurallarıdır: `from` jokerine uyan standart dışı ad için `to` **önerilen** hedef olur.
 
 ### Yazı stili ve ölçü stili alanları
-- Yazı stili: `obliqueAngle` derecedir. `height` sabit yüksekliktir (40), 0 sabit değil demektir.
+- Yazı stili: eğiklik açısı derecedir (`obliqueAngle`). `height` sabit yüksekliktir (40), 0 sabit değil demektir.
 - Yazı tipi karşılaştırmasında klasör yolu atılır. Uzantısız ad `.shx` sayılır.
 - Ölçü stili değişkenleri AutoCAD sistem değişkeni adlarıyla yazılır. `"default": true` olan ölçü stili VoltCAD ölçülerinin denetiminde kullanılır; işaretli yoksa `Standard`, o da yoksa ilk tanım kullanılır.
-- `options.check` bir kategoriyi açıkça açar ya da kapatır. Belirtilmezse yalnız tanımı olan kategoriler denetlenir.
+- Bir kategori açıkça açılabilir ya da kapatılabilir (`options.check`). Belirtilmezse yalnız tanımı olan kategoriler denetlenir.
 
 ## Denetim kuralları
 - **Ad eşleşmesi:** Önce tam ad aranır (büyük/küçük harf duyarsız, AutoCAD gibi), sonra sıradaki ilk joker.
@@ -100,7 +100,7 @@ Verilmeyen özellik denetlenmez.
 - **Renk eşitliği:** Kanal başına ±2 fark yuvarlama sayılır. Örneğin VoltCAD'in `#ff7f00` rengi ile ACI 30 (`#ff8000`) aynı kabul edilir. `#000000` ile ACI 7 de aynıdır.
 - **Desen ve sayılar:** Göreli 10⁻⁶ toleransla karşılaştırılır.
 - **Ölçü stilleri:**
-  - DWG/DXF'ten gelen `DIMSTYLE` tablosu ve VoltCAD dışı ölçülerin `styleName` adları ad ve değişken bakımından denetlenir.
+  - DWG/DXF'ten gelen `DIMSTYLE` tablosu ve VoltCAD dışı ölçülerin stil adları ad ve değişken bakımından denetlenir.
   - VoltCAD'in kendi ölçüleri (`_native`) varsayılan ölçü stiline göre tek tek denetlenir. Karşılaştırmalar: `_dimTxt = DIMTXT·DIMSCALE`, `_dimAsz = DIMASZ·DIMSCALE`, `_dimExo = DIMEXO·DIMSCALE`, `_dimExe = DIMEXE·DIMSCALE`, `_prec = DIMDEC`, `_aprec = DIMADEC`, `_lfac = DIMLFAC`. Aynı farkları taşıyan ölçüler tek sorun satırında toplanır.
 - **Öneri sırası:**
   1. Çeviri kuralı.
@@ -121,10 +121,10 @@ Verilmeyen özellik denetlenmez.
 - **Geri alma:** Tablo görüntüleri önce/sonra olarak saklanır. Blok ve pafta nesnelerindeki alan değişiklikleri kaydedilir. Model nesneleri `doc.commit` ile tek adımda işlenir. Geri al / yinele sonrasında katman paneli yenilenir.
 
 ## Sınırlamalar
-- Ölçü stili adları DXF'e yazılırken korunmaz. DXF 2004 yazıcısı VoltCAD dışı ölçüleri `Standard`, VoltCAD ölçülerini `VOLTCAD*` stilleriyle yazar. Ölçü stili tablosu yalnız bellekte ve denetimde kullanılır.
+- Çizimin ölçü stilleri `.vcad` ve DXF'te kendi adlarıyla saklanır ([dimstyle.md](dimstyle.md)). Standart denetimi ise ayrı bir tabloya bakar: yalnız DWG/DXF açılırken okunan stil değerlerini denetler.
+  - `.vcad` açılınca stil değerleri denetlenmez; yalnız ölçülerin stil adları denetlenir.
   - VoltCAD ölçülerinin özellik düzeltmesi (yazı yüksekliği, ok, hane) dosyaya yansır.
-  - Ad ve tablo düzeltmeleri `.vcad` içinde ölçünün `styleName` alanında kalır, DXF'e geçmez.
-  - `.vcad` açılınca DIMSTYLE tablosu boştur; yalnız ölçülerin stil adları denetlenir.
+  - Stil değerlerinde yapılan düzeltme çizimin stil tablosuna geçmez. Stili `DIMSTYLE` ile de düzeltin.
 - Katman saydamlığı DXF'ten okunur ve DXF 2004'e yazılır; DWG'den okunamaz. Dosyada değeri olmayan katmanın saydamlığı "bilinmiyor" sayılır ve denetlenmez.
 - Katmanların çizdirme (plot), dondurma ve açık/kapalı durumları ile çizdirme stilleri denetlenmez. Çok satırlı ölçü stili ayarları (birim biçimi, ok bloğu vb.) de denetlenmez.
 - Canlı bildirim yalnız model alanındaki değişikliklerde çalışır. Katman diyaloğundaki renk değişikliği bir çizim değişikliği olayı üretmediği için bir sonraki değişiklikte fark edilir.

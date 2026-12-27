@@ -419,6 +419,34 @@ function openPath(e, p) {
 }
 /** ELLIPSE / SPLINE uzunluğu (kapalı olanlar dahil); öteki türlerde null */
 export function curveLength(e) { const c = curveCarrier(e); return c && arcLength(c, c.t0, c.t1); }
+/** Nesne boyunca kesin konum (DIVIDE, MEASURE): {L, closed, at(s) → {x, y, angle}} — yay, elips ve spline kirişe değil eğriye göre; tanınmayan türde null */
+export function alongPath(e) {
+  const P = piecesOf(e);
+  if (P) {
+    const len = P.pieces.map(pieceLen), L = len.reduce((a, b) => a + b, 0);
+    if (!(L > 0)) return null;
+    const cum = [0]; for (const l of len) cum.push(cum.at(-1) + l);
+    return { L, closed: P.closed, at(s) {
+      let i = 0, j = len.length - 1;
+      while (i < j) { const m = (i + j) >> 1; if (cum[m + 1] >= s - 1e-12 * L) j = m; else i = m + 1; }
+      const pc = P.pieces[i], u = len[i] ? Math.max(0, Math.min(1, (s - cum[i]) / len[i])) : 0;
+      if (pc.k === 'L') return { x: pc.a[0] + (pc.b[0] - pc.a[0]) * u, y: pc.a[1] + (pc.b[1] - pc.a[1]) * u, angle: Math.atan2(pc.b[1] - pc.a[1], pc.b[0] - pc.a[0]) };
+      const a = pc.a0 + pc.sw * u, k = Math.sign(pc.sw);
+      return { x: pc.c[0] + pc.r * Math.cos(a), y: pc.c[1] + pc.r * Math.sin(a), angle: Math.atan2(k * Math.cos(a), -k * Math.sin(a)) };
+    } };
+  }
+  const c = curveCarrier(e);
+  if (!c) return null;
+  const N = 256, T = Array.from({ length: N + 1 }, (_, i) => (i === N ? c.t1 : c.t0 + ((c.t1 - c.t0) * i) / N)), cum = [0];
+  for (let i = 0; i < N; i++) cum.push(cum[i] + arcLength(c, T[i], T[i + 1]));
+  const L = cum[N];
+  return L > 0 ? { L, closed: !!c.closed, at(s) {
+    let i = 0, j = N - 1;
+    while (i < j) { const m = (i + j) >> 1; if (cum[m + 1] >= s) j = m; else i = m + 1; }
+    const t = paramAt(c, T[i], 1, Math.max(0, s - cum[i]), T[i], T[i + 1]) ?? T[i + 1], p = c.C.ev(t), d = c.d(t);
+    return { x: p[0], y: p[1], angle: Math.atan2(d[1], d[0]) };
+  } } : null;
+}
 /** Uç parçası değişen nesne (polyline'da öteki parçalar aynen kalır) */
 function withPiece(e, P, i, pc) {
   return P.poly ? polyFromPieces(widePieces(e, P).map((q, k) => (k === i ? { ...pc, w: q.w } : q)), e) : pieceToEntity(pc, e);

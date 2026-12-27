@@ -1,5 +1,7 @@
 # Yol aydınlatması: aydınlık düzeyi sınıfları C, P, HS, SC, EV (`src/road/en13201-3-illum.js`)
 
+<!-- geliştirici -->
+
 Dalga 4 / 4B birimi **road-illum**. EN 13201-3'e göre aydınlık düzeyi ölçülerini hesaplar ve sonucu EN 13201-2
 sınıflarıyla karşılaştırır. Girdi road-model yerleşimi (`layoutRoad`) ve `src/light/illum.js` sahnesidir. Sınıf
 denetimi road-rules biriminin `checkClass` işlevini kullanır. Modül DOM kullanmaz.

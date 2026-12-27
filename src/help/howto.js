@@ -1,4 +1,4 @@
-// "Nasıl yapılır?": günlük işler için kısa adımlar. Yardım penceresinde sekme, yardım aramasında ilk sonuçlar;
+// "Nasıl yapılır?": günlük işler için kısa adımlar. Yardım penceresinde sekme, yardım aramasında uygunluk sırasına göre (orderHelp);
 // docs/features/nasil-yapilir.md bu listeden üretilir (tools/build-help-index.mjs). Komutlar testte kayıtlara karşı denetlenir.
 import { t } from '../i18n.js';
 import { tokenize } from '../agent/tools/help.js';
@@ -59,8 +59,20 @@ export function findHowtos(q, list = howtos()) {
   return full.length ? full : list.filter((_, i) => n[i] >= 2 && n[i] * 3 >= w.length * 2);
 }
 
+/**
+ * Yardım aramasının gösterim sırası: uygunluğa göre [{guide} | {doc}]. Komut adı arandıysa önce komutun kendi sayfası, sonra o komutla
+ * yapılan işler, sonra komutu anan sayfalar; konu arandıysa başlığı uyan işler öndedir. Yalnız adımlarında geçen işler sondadır.
+ * @param {(cmd: string) => boolean} isCmd  işin komutu aranan komut mu (takma ad dâhil)
+ */
+export function orderHelp(q, guides, results, isCmd = () => false) {
+  const doc = (x) => ({ doc: x }), guide = (x) => ({ guide: x }), own = results.filter((r) => r.level >= 3);
+  const w = [...new Set(tokenize(q))], titled = (g) => { const s = new Set(tokenize(g.title)); return w.filter((k) => s.has(k)).length * 3 >= w.length * 2; };
+  const near = guides.filter((g) => (own.length ? g.cmds.some(isCmd) : g.cmds.some(isCmd) || titled(g)));
+  return [...own.map(doc), ...near.map(guide), ...results.filter((r) => !own.includes(r)).map(doc), ...guides.filter((g) => !near.includes(g)).map(guide)];
+}
+
 /** docs/features/nasil-yapilir.md içeriği (Türkçe kaynak metin) */
 export function howtoDoc(list = howtos()) {
-  return `# Nasıl yapılır?\n\nGünlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". Bu dosya \`src/help/howto.js\` listesinden üretilir (\`node tools/build-help-index.mjs\`); elle düzenlemeyin.\n\n${
+  return `# Nasıl yapılır?\n\nGünlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". <!-- geliştirici -->Bu dosya \`src/help/howto.js\` listesinden üretilir (\`node tools/build-help-index.mjs\`); elle düzenlemeyin.<!-- /geliştirici -->\n\n${
     list.map((x) => `## ${x.title}\n\n${x.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\nKomutlar: ${x.cmds.map((c) => `\`${c}\``).join(', ')}\n`).join('\n')}`;
 }

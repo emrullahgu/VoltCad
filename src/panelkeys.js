@@ -1,15 +1,18 @@
 // Pano adıyla anahtarlanan proje verisi (project.ext.<bölüm>.panels[ad]): bara, ısıl hesap, yerleşim, sanal kablolama…
 // ve pano adını taşıyan başvurular: hesap ayarları (P:<ad>, C:<ad>/<no>, <ad>/<no>, →<ad>), ağ modeli (doc.net), çizimdeki semboller.
-import { own } from './safeobj.js';
+import { own, sameData } from './safeobj.js';
 import { getAttr, setAttr, labelKey, panelNames, nestedCircuits, LINYE_LAYER } from './electrical.js';
 import { splitCircuitKey } from './netgraph.js';
 import { t } from './i18n.js';
 
 const stores = (project) => Object.values(project?.ext || {}).map((x) => x?.panels).filter((m) => m && typeof m === 'object' && !Array.isArray(m));
-const put = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: true, configurable: true, writable: true }); // "__proto__" adı da güvenli
+export const put = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: true, configurable: true, writable: true }); // "__proto__" adı da güvenli
+
+/** Pano verisinin geri alma adımı. pano: çizim o ana kadar temizdi — başlangıç ekranında yalnız pano girilmişse belge boş sayılır (src/tabs/manager.js) */
+export const panelStep = (doc, label, changes, hooks, clean = !doc?.dirty) => doc?.commit(label, changes, { ...hooks, pano: clean });
 
 /** Geçmiş kayıtlar: onaylı ölçümün yazıldığı pano adı sonradan değişmez */
-const HISTORY = new Set(['progress']);
+export const HISTORY = new Set(['progress']);
 
 /** Pano yeniden adlandırıldı: ayarları yeni ada taşınır (yeni adın sahipsiz eski kaydı varsa yerini alır) */
 export function renamePanelData(project, from, to) {
@@ -92,14 +95,14 @@ export function deletePanel(project, pn, net = null) {
 export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = () => {}, current = () => {} }) {
   let back = null;
   // pano dizisi arada kopyalarla değişmiş olabilir (AGTASARIM geri al / yinele): nesne yoksa aynı adlı pano
-  const find = (P, x) => (P.list.includes(x) ? x : P.list.find((p) => p.name === x.name));
+  const name = pn.name, find = (P, x, n) => (P.list.includes(x) ? x : P.list.find((p) => p.name === n)); // ad, adımın kendi anındaki addır: projeden çıkan nesnenin adı sonradan güncellenmez
   const FIELDS = ['parent', 'supply', 'sys'], pickF = (p) => FIELDS.map((k) => (Object.hasOwn(p, k) ? { v: p[k] } : null));
   const remove = () => {
     const P = project();
-    pn = (P?.list && find(P, pn)) || pn;
+    pn = (P?.list && find(P, pn, name)) || pn;
     const i = P?.list ? P.list.indexOf(pn) : -1;
     if (i < 0 || P.list.length < 2) return;
-    const kids = P.list.filter((p) => p !== pn && p.parent === pn.name).map((p) => ({ p, was: pickF(p) }));
+    const kids = P.list.filter((p) => p !== pn && p.parent === pn.name).map((p) => ({ p, name: p.name, was: pickF(p) }));
     const data = Object.entries(P.ext || {}).map(([sec, x]) => { const m = x?.panels, v = m && typeof m === 'object' && !Array.isArray(m) ? own(m, pn.name) : undefined; return v === undefined ? null : { sec, v }; }).filter(Boolean);
     deletePanel(P, pn, net);
     back = { docData: dropDocData(doc, [pn]), i, data, kids: kids.map((k) => ({ ...k, now: pickF(k.p) })) };
@@ -110,11 +113,29 @@ export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = (
     if (!back || !P?.list || P.list.includes(pn)) return;
     P.list.splice(Math.min(back.i, P.list.length), 0, pn);
     for (const { sec, v } of back.data) { const x = (P.ext ||= {})[sec] ||= {}, m = x.panels ||= {}; if (own(m, pn.name) === undefined) put(m, pn.name, v); }
-    for (const { p: p0, was, now } of back.kids) { const p = find(P, p0); if (p) FIELDS.forEach((k, j) => { if ((Object.hasOwn(p, k) ? p[k] : undefined) !== now[j]?.v) return; if (was[j]) p[k] = was[j].v; else delete p[k]; }); }
+    for (const { p: p0, name: n0, was, now } of back.kids) { const p = find(P, p0, n0); if (p) FIELDS.forEach((k, j) => { if ((Object.hasOwn(p, k) ? p[k] : undefined) !== now[j]?.v) return; if (was[j]) p[k] = was[j].v; else delete p[k]; }); }
     back.docData(false); back = null; current(pn); save();
   };
   remove();
-  doc?.commit(t('Pano silindi: {name}', { name: pn.name }), [], { undo: restore, redo: remove });
+  panelStep(doc, t('Pano silindi: {name}', { name: pn.name }), [], { undo: restore, redo: remove });
+}
+
+/**
+ * Numara ve adla tutulan ayarların anlık görüntüsü (hesap bölümleri, 3B tava ve SEMAURET seçimi): take() alır; swap(a, b, düzelt) içeriği hâlâ a olan
+ * bölümü b yapar. düzelt: arada başka yoldan değişen bölümler için geri çevirme; swap onu önce çalıştırır, a ile aynı kalmış bölümlere sonra b'yi yazar; false dönerse adım uygulanmamıştır, yazılmaz.
+ */
+function settingsState(project, doc) {
+  const into = (o, v) => { for (const k of Object.keys(o)) delete o[k]; for (const [k, x] of Object.entries(structuredClone(v))) put(o, k, x); };
+  const parts = () => new Map([...Object.entries(project()?.ext || {}).filter(([sec]) => !HISTORY.has(sec)), ['\u0000tray', doc?._tray3d?.sel], ['\u0000sema', doc?.vcSchemgen?.settings?.overrides]].filter(([, x]) => x && typeof x === 'object' && !Array.isArray(x)));
+  return {
+    take: () => new Map([...parts()].map(([k, x]) => [k, structuredClone(x)])),
+    swap: (from, to, fix = null) => {
+      const kept = [...parts()].filter(([k, x]) => from.has(k) && to.has(k) && sameData(x, from.get(k))).map(([k]) => k);
+      if (fix?.() === false) return;
+      const now = parts();
+      for (const k of kept) if (now.has(k) && !sameData(now.get(k), to.get(k))) into(now.get(k), to.get(k));
+    },
+  };
 }
 
 /**
@@ -124,11 +145,9 @@ export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = (
  * @param {{project: () => object, doc: object|null, pn: object, c: object, track?: () => void, save?: () => void}} o track: circuitTracker işlevi
  */
 export function removeCircuit({ project, doc, pn, c, track = () => {}, save = () => {} }) {
-  const no = String(c.no), i = pn.circuits.indexOf(c);
+  const no = String(c.no), name = pn.name, i = pn.circuits.indexOf(c);
   if (i < 0) return;
-  const json = (v) => JSON.stringify(v ?? null), into = (o, v) => { for (const k of Object.keys(o)) delete o[k]; for (const [k, x] of Object.entries(structuredClone(v))) put(o, k, x); };
-  const parts = () => new Map([...Object.entries(project()?.ext || {}).filter(([sec]) => !HISTORY.has(sec)), ['\u0000tray', doc?._tray3d?.sel], ['\u0000sem', doc?.vcSchemgen?.settings?.overrides]].filter(([, x]) => x && typeof x === 'object' && !Array.isArray(x)));
-  const copy = () => new Map([...parts()].map(([k, x]) => [k, structuredClone(x)]));
+  const { take: copy, swap: swapState } = settingsState(project, doc);
   track(); // yazılmış numara değişiklikleri önce taşınır
   // own0: ayarlarının tutulduğu numara. Yinelenirken yazılmış numara henüz onun değildir: o numaradaki ayarlar başka devrenindir
   const known = track.known, own0 = known?.get(c) || no, twin = pn.circuits.some((q) => q !== c && String(q.no) === own0);
@@ -140,16 +159,15 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
   const ren = [...(track(false) || [])].filter(([, b]) => b != null), back = ren.map(([a, b]) => [b, a]);
   save();
   if (!doc) return;
-  const net1 = doc.net ?? null, now = copy(), swap = (p, from, to, m) => {
-    for (const q of p.circuits) q.no = new Map(m).get(String(q.no)) ?? q.no;
-    for (const [k, x] of parts()) if (from.has(k) && to.has(k) && json(from.get(k)) !== json(to.get(k))) {
-      if (json(x) === json(from.get(k))) into(x, to.get(k)); else renumberCircuitData({ list: project().list, ext: { [k]: x } }, p.name, new Map(m));
-    }
-  };
-  const panel = () => { const L = project()?.list || []; return L.includes(pn) ? pn : L.find((p) => p.name === pn.name); };
+  const net1 = doc.net ?? null, now = copy(), swap = (p, from, to, m) => swapState(from, to, () => { // arada başka yoldan değişen bölümde yalnız numaralar çevrilir
+    const M = new Map(m); if (!M.size) return;
+    for (const q of p.circuits) q.no = M.get(String(q.no)) ?? q.no;
+    renumberCircuitData(project(), p.name, M); renumberDocData(doc, project(), p.name, M);
+  });
+  const panel = () => { const L = project()?.list || []; return L.includes(pn) ? pn : L.find((p) => p.name === name); };
   let moved = null; // geri almada numarasını bırakan yeni devre: {x, to}
-  const renum = (p, x, to) => { const from = String(x.no); x.no = to; renumberCircuitData(project(), p.name, new Map([[from, to]])); renumberDocData(doc, project(), p.name, new Map([[from, to]])); };
-  doc.commit(t('Devre silindi: {no}', { no: `${pn.name}/${no}` }), [], {
+  const renum = (p, x, to) => { const from = String(x.no), M = new Map([[from, to]]); x.no = to; renumberCircuitData(project(), p.name, M); renumberDocData(doc, project(), p.name, M); };
+  panelStep(doc, t('Devre silindi: {no}', { no: `${name}/${no}` }), [], {
     undo: () => {
       const p = panel(); if (!p || p.circuits.includes(c)) return;
       c.no = own0;
@@ -160,8 +178,8 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
       p.circuits.splice(Math.min(i, p.circuits.length), 0, c); save();
     },
     redo: () => {
-      const p = panel(), k = p ? (p.circuits.includes(c) ? p.circuits.indexOf(c) : p.circuits.findIndex((x) => String(x.no) === String(c.no))) : -1; if (k < 0) return;
-      p.circuits.splice(k, 1);
+      const p = panel(), k = !p ? -1 : p.circuits.includes(c) ? p.circuits.indexOf(c) : String(p.circuits[i]?.no) === own0 ? i : p.circuits.findIndex((x) => String(x.no) === own0); if (k < 0) return;
+      [c] = p.circuits.splice(k, 1); // kopyalanan projede silinen satır geri gelir
       swap(p, was, now, ren); if (net1 !== net0) doc.net = net1;
       if (moved && p.circuits.includes(moved.x) && String(moved.x.no) === moved.to && !p.circuits.some((q) => String(q.no) === own0)) renum(p, moved.x, own0);
       moved = null;
@@ -170,11 +188,70 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
   });
 }
 
-/** Yalnız pano / bara adı tutan alanlar (değer adın kendisidir) */
-const EXT_FIELDS = new Set(['bus', 'pcc', 'panel', 'pano', 'panels']);
-const NET_FIELDS = new Set(['bus', 'a', 'b']);
 /**
- * Kimlikteki pano adını değiştirir: P:ad, M:ad, besleme:ad, C:ad/no, B:ad/no, B:üst/→ad, I:kaynak/ad, →ad, circuit:ad/no, ad/no (nos verilirse yalnız o devreler).
+ * Pano alanı düzenlemelerini geri alma adımına çevirir: commit(), son mark() / commit() sonrasında değişen alanları (kaynak, pano, devre) tek adım yapar.
+ * Pano adı ve devre numarası dışarıdadır: renamePanel ve circuitTracker kendi adımını yazar. Sonradan başka yoldan değişen alana dokunulmaz.
+ * @param {{project: () => object, doc: object|null, list?: () => object[], save?: () => void}} o list: izlenen panolar (yoksa hepsi)
+ */
+export function fieldEdits({ project, doc, list = () => project()?.list || [], save = () => {} }) {
+  const pick = (o, skip) => structuredClone(Object.fromEntries(Object.entries(o).filter(([k]) => !skip.includes(k))));
+  const take = () => new Map([['', { v: { source: structuredClone(project()?.source) } }], ...list().flatMap((p) => [[p, { p, name: p.name, v: pick(p, ['name', 'circuits']) }], ...(p.circuits || []).map((c) => [c, { p, c, name: p.name, no: String(c.no), v: pick(c, ['no']) }])])]);
+  // proje arada kopyayla değişmiş olabilir: nesne yoksa o adımdaki adı taşıyan pano, o numaralı devre (projeden çıkan nesnenin adı güncellenmez)
+  const target = ({ p, c, name, no }) => {
+    const P = project(); if (!p) return P;
+    const q = P?.list?.includes(p) ? p : P?.list?.find((x) => x.name === name);
+    return !c ? q : q?.circuits.includes(c) ? c : q?.circuits.find((x) => String(x.no) === no);
+  };
+  let snap = take();
+  return {
+    mark: () => { snap = take(); },
+    commit: (label) => {
+      const now = take(), ch = [];
+      for (const [k, b] of now) { const a = snap.get(k); if (a) for (const f of new Set([...Object.keys(a.v), ...Object.keys(b.v)])) if (!sameData(a.v[f], b.v[f])) ch.push({ at: b, f, from: a.v[f], to: b.v[f] }); }
+      snap = now;
+      if (!ch.length || !doc) return false;
+      const put = (from, to) => { for (const x of ch) { const o = target(x.at); if (!o || !sameData(o[x.f], x[from])) continue; if (x[to] === undefined) delete o[x.f]; else o[x.f] = structuredClone(x[to]); } save(); };
+      const cs = new Set(ch.map((x) => x.at.c)), { p, c } = ch[0].at;
+      panelStep(doc, typeof label === 'string' ? label : label(!p ? '' : cs.size === 1 && c ? `${p.name}/${c.no}` : p.name), [], { undo: () => put('to', 'from'), redo: () => put('from', 'to') });
+      return true;
+    },
+  };
+}
+
+/**
+ * Pano projesini bütünüyle değiştirir; çizim açıksa tek geri alma adımıdır. Proje nesnesi arada kopyasıyla değişmiş olabilir: geri al / yinele o andaki projeyi saklar.
+ * Eski panoların devreleriyle çizimde ve ağ modelinde tutulan kayıtlar da aynı adımda silinir: aynı adlı yeni devre onları sessizce alırdı.
+ */
+export function replaceProject({ project, setProject, doc, next, label }) {
+  let other = next;
+  const swap = () => { const now = project(); setProject(other); other = now; }, old = project()?.list || [];
+  const clean = !doc?.dirty;
+  swap();
+  const docData = dropDocData(doc, old, true);
+  panelStep(doc, label, [], { undo: () => { docData(false); swap(); }, redo: () => { docData(true); swap(); } }, clean);
+}
+
+/** Yalnız pano / bara adı tutan alanlar (değer adın kendisidir) */
+export const EXT_FIELDS = new Set(['bus', 'pcc', 'panel', 'pano', 'panels']);
+export const NET_FIELDS = new Set(['bus', 'a', 'b']);
+/**
+ * Kimliğin sahibi olan pano (idRenamer ile aynı biçimler). Besleme şalteri "B:üst/→ad" alttaki panonundur. Öneksiz "ad/no" yalnız gerçek devreyse.
+ * @param {Set<string>} names bütün pano adları @param {Map<string, Set<string>>} nos pano adı → devre numaraları @returns {(s: string) => string|null}
+ */
+export function panelOwner(names, nos) {
+  return (s) => {
+    const a = s.lastIndexOf('→'), child = s.slice(a + 1);
+    if (a >= 0 && (a === 0 || /[:/]/.test(s[a - 1])) && names.has(child)) return child;
+    const inc = /^I:[^/]+\/(.+)$/.exec(s);
+    if (inc) return names.has(inc[1]) ? inc[1] : null;
+    const m = /^([PMCB]|circuit|besleme|pano):(.+)$/.exec(s), id = m ? m[2] : s;
+    if (m && /^(?:[PM]|besleme|pano)$/.test(m[1]) && names.has(id)) return id;
+    const k = splitCircuitKey(id, names);
+    return k && names.has(k.pano) && (m || nos.get(k.pano)?.has(k.devre)) ? k.pano : null;
+  };
+}
+/**
+ * Kimlikteki pano adını değiştirir: P:ad, M:ad, besleme:ad, pano:ad (KORUMA akım kaynağı), C:ad/no, B:ad/no, B:üst/→ad, I:kaynak/ad, →ad, circuit:ad/no, ad/no (nos verilirse yalnız o devreler).
  * names: bütün pano adları — adı "ad/…" ile başlayan başka panonun kimliğine dokunulmaz.
  */
 function idRenamer(from, to, names, nos = null) {
@@ -184,7 +261,7 @@ function idRenamer(from, to, names, nos = null) {
   const swap = (s, i) => s.slice(0, i) + to + s.slice(i + from.length);
   return (s) => {
     let out = s;
-    const m = /^(?:[PMCB]|circuit|besleme):/.exec(out), i = m ? m[0].length : 0, circ = !!m && /^[BCc]/.test(m[0]);
+    const m = /^(?:[PMCB]|circuit|besleme|pano):/.exec(out), i = m ? m[0].length : 0, circ = !!m && /^[BCc]/.test(m[0]);
     if (at(out, i, circ)) { const rest = out.slice(i + from.length); if (m ? (!rest && !circ) || rest[0] === '/' : rest[0] === '/' && nos?.has(rest.slice(1))) out = swap(out, i); if (out !== s && !rest) return out; } // ad kimliğin tamamıydı: yeni ad "→ad" ise ikinci kez çevrilmez
     const a = out.lastIndexOf('→' + from);
     if (a >= 0 && (a === 0 || /[:/]/.test(out[a - 1])) && out.length === a + 1 + from.length && at(out, a + 1)) out = swap(out, a + 1);
@@ -260,22 +337,21 @@ export function circuitTracker(project, pn, doc = () => null, save = () => {}) {
     for (const [c, no] of known) if (!pn.circuits.includes(c)) { if (!kept.has(no)) map.set(no, null); known.delete(c); }
     for (const c of pn.circuits) { const no = String(c.no), old = known.get(c); if (known.has(c) && old !== no && !kept.has(old) && map.get(old) == null) map.set(old, no); known.set(c, no); }
     if (!map.size) return map;
-    const ext0 = JSON.stringify(project()?.ext); // yalnız hesap ayarı taşınsa da adım yazılır: yoksa daha eski adım geri alınınca iki devre aynı numarada birleşirdi
-    const D = doc(), net0 = D?.net ?? null, net1 = renumberCircuitData(project(), pn.name, map, net0), sem = renumberDocData(D, project(), pn.name, map);
+    const D = doc(), S = settingsState(project, D), was = S.take(), net0 = D?.net ?? null, net1 = renumberCircuitData(project(), pn.name, map, net0), sem = renumberDocData(D, project(), pn.name, map);
     if (net1 !== net0) D.net = net1;
-    if (!commit || (net1 === net0 && !sem && JSON.stringify(project()?.ext) === ext0)) return map;
     const moved = [...map].filter(([, b]) => b != null), name = pn.name, who = new Set(pn.circuits.filter((c) => moved.some(([, b]) => b === String(c.no))));
-    if (!moved.length) return map; // yalnız silinen devre
-    const put = (next) => { // proje nesnesi arada kopyayla değişmiş olabilir: pano adıyla bulunur
+    if (!commit || !moved.length || !D?.commit) return map; // yalnız silinen devre: satırın kendisi geri alınamaz
+    const after = S.take(), put = (next) => { // proje nesnesi arada kopyayla değişmiş olabilir: pano adıyla bulunur
       const P = project(), p = P?.list?.find((x) => x.name === name), M = new Map(next ? moved : moved.map(([a, b]) => [b, a]));
-      const mine = (p?.circuits || []).some((c) => who.has(c)), rows = (p?.circuits || []).filter((c) => M.has(String(c.no)) && (!mine || who.has(c))); // aynı numarayı o arada alan satır yerinde kalır
+      const all = (p?.circuits || []).filter((c) => M.has(String(c.no))), mine = new Set(all.filter((c) => who.has(c)).map((c) => String(c.no)));
+      const rows = all.filter((c) => who.has(c) || !mine.has(String(c.no))); // aynı numarayı o arada alan satır yerinde kalır (kopyalanmış projede satırlar yalnız numarayla bilinir)
       for (const c of rows) c.no = M.get(String(c.no));
-      if (rows.length) renumberCircuitData(P, name, M);
+      // numaranın sahipsiz eski kaydı da geri gelsin diye ayarlar görüntüden döner; arada değişen bölümde yalnız numara çevrilir
+      S.swap(next ? was : after, next ? after : was, () => { if (rows.length) renumberCircuitData(P, name, M); sem?.(next); });
       if (net1 !== net0) D.net = next ? net1 : net0;
-      sem?.(next);
       for (const c of pn.circuits) if (known.has(c)) known.set(c, String(c.no)); save();
     };
-    D?.commit?.(t('Devre numarası: {list}', { list: moved.map(([a, b]) => `${name}/${a} → ${b}`).join(', ') }), [], { undo: () => put(false), redo: () => put(true) });
+    panelStep(D, t('Devre numarası: {list}', { list: moved.map(([a, b]) => `${name}/${a} → ${b}`).join(', ') }), [], { undo: () => put(false), redo: () => put(true) });
     return map;
   };
   run.known = known; // devre → ayarlarının tutulduğu numara (yinelenirken satırda yazandan farklıdır)
@@ -364,28 +440,31 @@ export function renameSchem(doc, from, to, names, dry = false) {
 }
 
 /**
- * Panoyu her yerde yeniden adlandırır: proje (tali panoların üst panosu, hesap ayarları), ağ modeli ve çizim. Çizim ya da ağ değişiyorsa tek
- * geri alma adımıdır (geri al pano adını da döndürür). project: güncel proje (işlev — geri almada yeniden okunur).
+ * Panoyu her yerde yeniden adlandırır: proje (tali panoların üst panosu, hesap ayarları), ağ modeli ve çizim. Tek geri
+ * alma adımıdır (geri al pano adını da döndürür). project: güncel proje (işlev — geri almada yeniden okunur).
  * @returns {{changed: number, nested: number, schem: number}} değişen çizim nesnesi; blok / dizi içinde eski adla kalan sembol; SEMAURET kaydı
  */
 export function renamePanel({ project, doc, pn, to, save = () => {} }) {
   const from = pn.name, names = project().list.map((p) => p.name);
   const changes = renamePanelChanges(doc, from, to, names), net0 = doc.net ?? null, net1 = renameNet(net0, from, to, names);
   const schem = renameSchem(doc, from, to, names, true);
+  // yeni adın sahipsiz eski kaydı (silinmiş pano) geri almada eski yerine döner, yeniden adlandırılan panoya karışmaz
+  const S = settingsState(project, doc), was = S.take(), loose = new Set(project().list.filter((x) => x.parent === to).map((x) => x.name));
+  let after = null;
   const apply = (a, b, net) => {
     const P = project(), p = P?.list?.find((x) => x === pn) || P?.list?.find((x) => x.name === a);
-    if (p?.name === a && !P.list.some((x) => x !== p && x.name === b)) {
-      if (schem) renameSchem(doc, a, b, P.list.map((x) => x.name));
-      for (const x of P.list) if (x.parent === a) x.parent = b;
-      renamePanelData(P, a, b);
-      if (doc._tray3d?.sel) walk(doc._tray3d.sel, idRenamer(a, b, P.list.map((x) => x.name), new Set((p.circuits || []).map((c) => String(c.no)))), EXT_FIELDS, a, b); // 3B tava kablo seçimi
-      p.name = b;
-      if (net0 !== net1) doc.net = net; // yalnız bu adım değiştirdiyse
-      save();
-    }
+    if (p?.name !== a || P.list.some((x) => x !== p && x.name === b)) return false;
+    if (schem) renameSchem(doc, a, b, P.list.map((x) => x.name));
+    for (const x of P.list) if (x.parent === a && !(a === to && loose.has(x.name))) x.parent = b;
+    renamePanelData(P, a, b);
+    if (doc._tray3d?.sel) walk(doc._tray3d.sel, idRenamer(a, b, P.list.map((x) => x.name), new Set((p.circuits || []).map((c) => String(c.no)))), EXT_FIELDS, a, b); // 3B tava kablo seçimi
+    p.name = b;
+    if (net0 !== net1) doc.net = net; // yalnız bu adım değiştirdiyse
+    return true;
   };
-  apply(from, to, net1);
-  // geri alma geçmişi varsa her zaman adım: daha eski bir ağ düzenlemesi geri alınınca ad da önce geri dönsün, ağ eski adla kalmasın
-  if (changes.length || net0 !== net1 || schem || doc.undoStack?.length) doc.commit(t('Pano adı: {from} → {to}', { from, to }), changes, { undo: () => apply(to, from, net0), redo: () => apply(from, to, net1) });
+  apply(from, to, net1); save();
+  after = S.take();
+  // her zaman adım: daha eski bir düzenleme geri alınınca (ya da ileri alınınca) ad da kendi sırasında dönsün
+  panelStep(doc, t('Pano adı: {from} → {to}', { from, to }), changes, { undo: () => { S.swap(after, was, () => apply(to, from, net0)); save(); }, redo: () => { S.swap(was, after, () => apply(from, to, net1)); save(); } });
   return { changed: changes.length, nested: [...nestedCircuits(doc).values()].filter((q) => q.pano === from).reduce((s, q) => s + q.n, 0), schem };
 }

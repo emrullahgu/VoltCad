@@ -307,18 +307,19 @@ function evalOne(f, get, at, bounds) {
 const localesOf = (f) => (/;|[ÇĞİÖŞÜçğıöşü]/.test(f) ? ['tr', 'en'] : ['en', 'tr']);
 
 /** Tüm sütun aralığı: A:A, $B:C */
-const WHOLE = /(^|[^\w.$:!])(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})(?![\w(:$!])/g;
+const WHOLE = /(^|[^\w.$:!])(\$?)([A-Za-z]{1,3})(\s*:\s*)(\$?)([A-Za-z]{1,3})(?![\w(:$!])/g;
+/** Tek hücre ya da aralık: A1, $A$1:B3, A1 : B3 */
+const REF = /(\$?)([A-Za-z]{1,3})(\$?)(\d{1,5})(?:(\s*:\s*)(\$?)([A-Za-z]{1,3})(\$?)(\d{1,5}))?(?![\w(])/g;
+const colIx = (s) => { let v = 0; for (const ch of s.toUpperCase()) v = v * 26 + ch.charCodeAt(0) - 64; return v - 1; };
 /** Satır / sütun ekleme-silmede formül başvurularını kaydırır. axis 'r' | 'c'; at: ilk etkilenen dizin; n > 0 ekleme, n < 0 silme */
 export function shiftRefs(f, axis, at, n) {
-  const REF = /(\$?)([A-Za-z]{1,3})(\$?)(\d{1,5})(?::(\$?)([A-Za-z]{1,3})(\$?)(\d{1,5}))?(?![\w(])/g;
-  const colIx = (s) => { let v = 0; for (const ch of s.toUpperCase()) v = v * 26 + ch.charCodeAt(0) - 64; return v - 1; };
   const mv = (i, end) => { // end: 0 tek, 1 aralık başı, 2 aralık sonu
     if (n >= 0) return i >= at ? i + n : i;
     if (i < at) return i;
     if (i >= at - n) return i + n;
     return end === 1 ? at : end === 2 ? at - 1 : null;
   };
-  return f.split(/("(?:[^"]|"")*")/).map((part, k) => (k % 2 ? part : part.replace(REF, (all, a1, c1, a2, r1, b1, c2, b2, r2, off, src) => {
+  return f.split(/("(?:[^"]|"")*")/).map((part, k) => (k % 2 ? part : part.replace(REF, (all, a1, c1, a2, r1, sep, b1, c2, b2, r2, off, src) => {
     if (off > 0 && /[\w.]/.test(src[off - 1])) return all;
     const conv = (c, r, end) => {
       let ci = colIx(c), ri = +r - 1;
@@ -329,11 +330,11 @@ export function shiftRefs(f, axis, at, n) {
     const back = !!c2 && (axis === 'r' ? +r1 > +r2 : colIx(c1) > colIx(c2)), ax = axis === 'r' ? 1 : 0;
     const p = conv(c1, r1, c2 ? (back ? 2 : 1) : 0), q = c2 ? conv(c2, r2, back ? 1 : 2) : null;
     if (!p || (c2 && (!q || (back ? p[ax] < q[ax] : q[ax] < p[ax])))) return '#REF!';
-    return `${a1}${colName(p[0])}${a2}${p[1] + 1}${c2 ? `:${b1}${colName(q[0])}${b2}${q[1] + 1}` : ''}`;
-  }).replace(WHOLE, (all, pre, a, c1, b, c2) => { // tüm sütun (B:C)
+    return `${a1}${colName(p[0])}${a2}${p[1] + 1}${c2 ? `${sep}${b1}${colName(q[0])}${b2}${q[1] + 1}` : ''}`;
+  }).replace(WHOLE, (all, pre, a, c1, sep, b, c2) => { // tüm sütun (B:C)
     if (axis === 'r') return all;
     const back = colIx(c1) > colIx(c2), p = mv(colIx(c1), back ? 2 : 1), q = mv(colIx(c2), back ? 1 : 2);
-    return (back ? p < q : q < p) ? `${pre}#REF!` : `${pre}${a}${colName(p)}:${b}${colName(q)}`;
+    return (back ? p < q : q < p) ? `${pre}#REF!` : `${pre}${a}${colName(p)}${sep}${b}${colName(q)}`;
   }))).join('');
 }
 const shiftAll = (T, axis, at, n) => { for (const row of T.cells) for (const x of row || []) if (x?.f) x.f = shiftRefs(x.f, axis, at, n); };
@@ -555,7 +556,7 @@ export function copyCells(T, R, cut = false) { return holdMerges(T, () => copyNo
 function copyNow(T, R, cut) {
   const cells = [];
   for (let r = R.r1; r <= R.r2; r++) cells.push(Array.from({ length: R.c2 - R.c1 + 1 }, (_, k) => { const x = covered(T, r, R.c1 + k) ? null : cellAt(T, r, R.c1 + k); return x && clone({ ...(x.t != null ? { t: x.t } : {}), ...(x.f ? { f: x.f } : {}), ...(x.blk ? { blk: x.blk } : {}), ...fmtOf(x) }); }));
-  return { r: R.r1, c: R.c1, cells, cut };
+  return { r: R.r1, c: R.c1, cells, cut, size: `${nRows(T)}x${nCols(T)}` };
 }
 /** copyCells sonucunu X aralığına yazar (küçükse yinelenir). Birleşimin altı ve kilitli hücre atlanır; kenarlık taşınmaz. */
 export function pasteCells(T, X, clip) {
@@ -592,10 +593,28 @@ export function moveRefs(f, dr, dc) {
     let ci = 0; for (const ch of c.toUpperCase()) ci = ci * 26 + ch.charCodeAt(0) - 64;
     ci = a ? ci - 1 : ci - 1 + dc; const ri = b ? +r - 1 : +r - 1 + dr;
     return ci < 0 || ri < 0 ? `${pre}#REF!` : `${pre}${a}${colName(ci)}${b}${ri + 1}`;
-  }).replace(WHOLE, (all, pre, a, c1, b, c2) => {
+  }).replace(WHOLE, (all, pre, a, c1, sep, b, c2) => {
     const mv = (c, fix) => { let i = 0; for (const ch of c.toUpperCase()) i = i * 26 + ch.charCodeAt(0) - 64; return fix ? i - 1 : i - 1 + dc; }, p = mv(c1, a), q = mv(c2, b);
-    return p < 0 || q < 0 ? `${pre}#REF!` : `${pre}${a}${colName(p)}:${b}${colName(q)}`;
+    return p < 0 || q < 0 ? `${pre}#REF!` : `${pre}${a}${colName(p)}${sep}${b}${colName(q)}`;
   }))).join('');
+}
+/** Kesilen hücrelerin yeri boş ve tablo aynı boyda mı: başvurular yalnız o zaman yeni yere taşınır (kesme geri alınmışsa kopyadır) */
+export const cutLive = (T, clip) => clip.cut && clip.size === `${nRows(T)}x${nCols(T)}` && clip.cells.every((q, i) => q.every((x, j) => { const y = cellAt(T, clip.r + i, clip.c + j); return !x || !(y?.t || y?.f || y?.blk); }));
+/** Kes-yapıştır sonrası: kesilen hücrelere başvuran formüller X'e yazılan yeni yeri izler; bir ucu dışarıda kalan aralık değişmez */
+export function followCut(T, clip, X) {
+  const h = clip.cells.length, w = clip.cells[0].length, dr = X.r1 - clip.r, dc = X.c1 - clip.c;
+  const to = (c, r) => { const i = r - clip.r, j = c - clip.c, y = r + dr, x = c + dc; return i >= 0 && j >= 0 && i < h && j < w && clip.cells[i][j] !== undefined && y <= X.r2 && x <= X.c2 && !covered(T, y, x) && !cellAt(T, y, x)?.lk ? [x, y] : null; };
+  const all = dr === 0 && clip.r === 0 && h === nRows(T), col = (c) => (all && c >= clip.c && c < clip.c + w && c + dc <= X.c2 ? c + dc : null);
+  const fix = (f) => f.split(/("(?:[^"]|"")*")/).map((p, k) => (k % 2 ? p : p.replace(REF, (s, a1, c1, a2, r1, sep, b1, c2, b2, r2, off, src) => {
+    if (off > 0 && /[\w.]/.test(src[off - 1])) return s;
+    const p1 = to(colIx(c1), +r1 - 1), p2 = c2 ? to(colIx(c2), +r2 - 1) : null;
+    if (!p1 || (c2 && !p2)) return s;
+    return `${a1}${colName(p1[0])}${a2}${p1[1] + 1}${c2 ? `${sep}${b1}${colName(p2[0])}${b2}${p2[1] + 1}` : ''}`;
+  }).replace(WHOLE, (s, pre, a, c1, sep, b, c2) => {
+    const p1 = col(colIx(c1)), p2 = col(colIx(c2));
+    return p1 == null || p2 == null ? s : `${pre}${a}${colName(p1)}${sep}${b}${colName(p2)}`;
+  }))).join('');
+  holdMerges(T, () => { for (const row of T.cells) for (const x of row || []) if (x?.f) x.f = fix(x.f); });
 }
 
 /** Dosyadan / ortak çalışmadan gelen veriyi doğrular; bozuksa null (tablo blok olarak kalır) */

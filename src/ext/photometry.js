@@ -238,9 +238,9 @@ export function lightSrc(P, ids, ring, ringUid = null, doc = getHost().doc) {
   const src = runSource({ ents, ring, ringUid, params: P, toM: C.toM });
   return { ...src, fp: runFingerprint(src, C) };
 }
-/** Kaynak bayat mı: '' (güncel ya da kaynağı saklanmamış eski kayıt) | neden. tr: tOut (rapor) ya da t (pencere) */
-export function lightStale(src, doc = getHost()?.modelDoc || getHost()?.doc, tr = tOut) {
-  return src?.fp && doc?.items ? checkRun({ src, fp: src.fp }, () => runCtx(store(), doc), tr).stale || '' : '';
+/** Kaynak bayat mı: '' (güncel ya da kaynağı saklanmamış eski kayıt) | neden. tr: tOut (rapor) ya da t (pencere); areaOnly: armatürlerin ışık verisine bakılmaz */
+export function lightStale(src, doc = getHost()?.modelDoc || getHost()?.doc, tr = tOut, areaOnly = false) {
+  return src?.fp && doc?.items ? checkRun({ src, fp: src.fp, areaOnly }, () => runCtx(store(), doc), tr).stale || '' : '';
 }
 /** Kaynaktaki armatürlerin şimdiki örnekleri (LPD gücü için) */
 export const lightSrcNow = (src, doc = getHost()?.modelDoc || getHost()?.doc) => runInstances(src, runCtx(store(), doc));

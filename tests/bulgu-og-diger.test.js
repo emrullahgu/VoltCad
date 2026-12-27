@@ -27,7 +27,7 @@ test('topraklama ağı: sığmayan çubuk sayısıyla sonuç verilmez; bulgu den
   assert.equal(ieee80({ ...EG, nR: 81 }).ok, true);
   assert.equal(ieee80({ ...EG, nR: 2.5 }).ok, false);
   const f = earthLpFindings({ ext: { earthgrid: EG } });
-  assert.deepEqual(f.map((x) => [x.code, x.severity]), [['TOPRAK.INPUT', 'unchecked']]);
+  assert.deepEqual(f.map((x) => [x.code, x.severity]), [['TOPRAK.GIRDI', 'unchecked']]);
 });
 
 test('elle UTp 0 ya da eksi: eğriye düşmez, ağ hesabı sonuç vermez', () => {

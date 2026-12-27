@@ -5,8 +5,8 @@ ve hizmet koşulları, KVKK aydınlatma metni, açık rıza metni, çerez politi
 içinde (masaüstü ve web) ve web görüntüleyicinin statik sayfalarında gösterilir. Kabul, okuma ve rıza kayıtları sürüm,
 içerik özeti ve zamanla yalnız bu cihazda tutulur.
 
-**Metinler TASLAKTIR — avukat onayı gerekli.** Şablonlar `docs/legal/` klasöründedir; doldurma ve sürüm kuralı için
-`docs/legal/README.md`.
+**Metinler TASLAKTIR — avukat onayı gerekli.** <!-- geliştirici -->Şablonlar `docs/legal/` klasöründedir; doldurma ve sürüm kuralı için
+`docs/legal/README.md`.<!-- /geliştirici -->
 
 ## Komutlar
 
@@ -26,7 +26,7 @@ kaydedilir; politika küçük ya da büyük sürüm değiştirirse yeniden sorul
 kayıt vardır); panel CEREZ komutuyla açılır.
 
 VoltCAD bugün analitik ve pazarlama kaydı tutmaz. Bu kategoriler ileride eklenecek özellikler içindir: o özellikler
-`cookieAllowed('analytics')` gibi denetimle izin olmadan çalışmamalıdır.
+izin olmadan çalışmaz.
 
 ## Kabul ve rıza kuralları
 
@@ -49,8 +49,8 @@ Her kayıt metin kimliği, sürüm, içerik özeti (SHA-256), zaman, akış ve d
 | Alan | Anlamı |
 |---|---|
 | `order` | Sipariş numarası (yalnız siparişe özel metinler ve cayma onayı) |
-| `filledHash` | Gösterilen, sipariş alanları doldurulmuş metnin SHA-256 özeti. Sunucu aynı şablon ve siparişle (`fillOrder`) yeniden hesaplayıp karşılaştırabilir; farklı fiyat farklı özet verir |
-| `trHash`, `trFilledHash` | Çeviri gösterildiyse bağlayıcı Türkçe metnin özetleri |
+| Metnin özeti | Gösterilen, sipariş alanları doldurulmuş metnin SHA-256 özeti. Sunucu aynı şablon ve siparişle yeniden hesaplayıp karşılaştırabilir; farklı fiyat farklı özet verir |
+| Türkçe metnin özeti | Çeviri gösterildiyse bağlayıcı Türkçe metnin özetleri |
 
 Cayma hakkı istisnası onayı `waiver` eylemiyle ayrıca kaydedilir: gösterilen ifade, ifadenin özeti (`textHash`), sözleşme
 sürümü, sipariş numarası ve zaman. Dışa aktarılan JSON'da ve kanıtta (`withdrawalWaiver`) yer alır.
@@ -75,10 +75,12 @@ Saf mantık `src/legal/model.js` içindedir (`checkoutGate`, `missingOrder`, `re
 
 ## Web görüntüleyici sayfaları
 
-`node tools/build-legal.mjs` her metin için `public/legal/<kimlik>.html` (Türkçe) ve `public/legal/en/<kimlik>.html`
-(İngilizce) üretir. Sayfalar betiksizdir, sıkı CSP taşır (`default-src 'none'`), taslakken `noindex` ve sarı TASLAK şeridi
+<!-- geliştirici -->`node tools/build-legal.mjs` her metin için `public/legal/<kimlik>.html` (Türkçe) ve `public/legal/en/<kimlik>.html`
+(İngilizce) üretir.<!-- /geliştirici --> Sayfalar betiksizdir, sıkı CSP taşır (`default-src 'none'`), taslakken `noindex` ve sarı TASLAK şeridi
 gösterir. Derlemede `dist/legal/` altına kopyalanır; web sitesi altbilgisi bu adreslere bağlanır. Ücretsiz web
 görüntüleyicinin çıktısına (`dist-viewer/`) girmez: onun gizlilik ve Hakkında metinleri kendisinindir.
+
+<!-- geliştirici -->
 
 ## Üretici
 
@@ -87,6 +89,8 @@ görüntüleyicinin çıktısına (`dist-viewer/`) girmez: onun gizlilik ve Hakk
 | `node tools/build-legal.mjs` | `src/legal/texts.generated.js`, `src/legal/cookie-policy.generated.js` ve `public/legal/**` üretir |
 | `node tools/build-legal.mjs --check` | Üretilen dosyalar güncel değilse çıkış 1 |
 | `node tools/build-legal.mjs --release` | Taslak durum, doldurulmamış şirket bilgisi, açık `[AVUKAT: …]` kararı, kalmış TASLAK uyarısı ya da YYYY-AA-GG olmayan yürürlük tarihi varsa çıkış 1 (canlı ödeme kapısı) |
+
+<!-- /geliştirici -->
 
 ## Güvenlik
 
@@ -98,7 +102,7 @@ kilidi). Sipariş alanları metne gömülmeden önce Markdown'a kaçışlanır.
 
 - Metinlerin hukuki doğruluğu avukat onayına bağlıdır; `[AVUKAT: …]` işaretli yerler karar bekler.
 - Hesap açma ve ödeme onayları sunucuda doğrulanıp saklanır (`server/src/legal.js`; çeviri dilinde gösterilen cayma ifadesi için
-  `trTextHash`). İsteğe bağlı rızalar sunucuya gönderilmez.
+  ). İsteğe bağlı rızalar sunucuya gönderilmez.
 - Diğer kayıtlar yalnız cihazdadır. Doldurulmuş metinler `GET /billing/orders/:no/documents` ile alınır; e-postayla
   teslim (kalıcı veri saklayıcısı) henüz yok.
 - İngilizce dışındaki arayüz dillerinde İngilizce çeviri gösterilir; bağlayıcı metin Türkçedir.

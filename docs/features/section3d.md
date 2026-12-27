@@ -1,7 +1,7 @@
 # Keyfi kesit düzlemi, kesit dolgusu, 2B kesit ve FLATSHOT (section3d, Dalga 3B)
 
-Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.1 "section3d"; genel yol haritası §4 Dalga 3 "Keyfi kesit
-düzlemi" ve "FLATSHOT / VIEWBASE-lite".
+<!-- geliştirici -->Kaynak: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.1 "section3d"; genel yol haritası §4 Dalga 3 "Keyfi kesit
+düzlemi" ve "FLATSHOT / VIEWBASE-lite".<!-- /geliştirici -->
 
 | Dosya | İçerik |
 |---|---|
@@ -38,7 +38,7 @@ Düzlem `{n, c}`: `n` birim normal, düzlem `n·x = c`. **Korunan taraf `n·x �
 
 * Eski yatay Z kesiti özel durumdur: `n = (0, 0, 1)`, `c = z` → three.js kırpma düzlemi normal `(0, 0, −1)`, sabit `z`
   (`clipPlaneParams`). Bu, değişiklik öncesindeki `setClip` ile **bire bir aynıdır** (test: "Z kesiti davranışı
-  değişmez"); `setClip(on, z)` imzası ve Z kaydırıcısı aynen çalışır.
+  değişmez"); Z kaydırıcısı aynen çalışır.
 * Üç nokta: `n = (B − A) × (C − A) / |…|`, `c = n·A`; doğrusal / çakışık noktalar reddedilir (|n| ≤ 1e-9·ölçek²).
   3B görünümde normal kameraya doğru çevrilir (göze yakın yarı atılır).
 * Görünüşe dik: `n = −d` (d: gözden hedefe bakış yönü), düzlem hedef noktasından geçer.
@@ -108,7 +108,7 @@ derinlik `z = p·w` (büyük z göze yakın).
 Hesap modelin ilk köşesine göre yerel koordinatta yapılır, sonuç geri ötelenir: UTM koordinatı görünür / gizli ayrımını değiştirmez.
 Toleranslar (model köşegeni `s` ile): `ε₂ = 1e-7 s`, `ε_z = 1e-6 s`, en kısa parça `1e-6 s`.
 
-Hesap modül işçisinde (`src/hlrworker.js`) çalışır; işçi kurulamazsa ya da çökerse aynı kod satır içinde çalışır.
+<!-- geliştirici -->Hesap modül işçisinde (`src/hlrworker.js`) çalışır; işçi kurulamazsa ya da çökerse aynı kod satır içinde çalışır.<!-- /geliştirici -->
 
 Kabul testi (`tests/hlr.test.js`): küp [0,10]³ ve arkasında silindir (merkez (5, 20), r = 3, z 2…15, 48 kenar) ön
 görünüşünde **7 görünür** (küp karesi 4, silindir üst çemberi 1, siluetlerin küp üstünde kalan 2 parçası) ve **3 gizli**
@@ -116,9 +116,9 @@ görünüşünde **7 görünür** (küp karesi 4, silindir üst çemberi 1, silu
 
 ## 5. Kalıcılık
 
-* `.vcad`: `registerNativeHook('section3d')` → `docExt.section3d = {on, plane: {n, c} | null, z}`; yüklemede
+* <!-- geliştirici -->`.vcad`: `registerNativeHook('section3d')` → `docExt.section3d = {on, plane: {n, c} | null, z}`; yüklemede
   doğrulanır. 3B görünüm kurulurken (görüntüleyici eklentisi `onBuild`) belgedeki keyfi düzlem uygulanır; görüntüleyicide
-  yapılan değişiklik (`onSection`) belgeye yazılır. Kayıtsız belgede önceki belgeden kalan keyfi düzlem kaldırılır; Z kesiti
+  yapılan değişiklik (`onSection`) belgeye yazılır.<!-- /geliştirici --> Kayıtsız belgede önceki belgeden kalan keyfi düzlem kaldırılır; Z kesiti
   davranışı değişmez.
 * DXF: kesit düzlemi nesnesi (AutoCAD SECTIONOBJECT) yazılmaz; KESIT2B / FLATSHOT çıktıları standart `LWPOLYLINE` /
   `HATCH` olduğundan DXF'e olduğu gibi gider.

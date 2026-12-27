@@ -2,7 +2,7 @@
 
 PDF sayfası çizimin altına **dosya başvurusu** olarak konur (AutoCAD `PDFATTACH` gibi). Çizim yalnız PDF'in yolunu, sayfasını, yerini ve görünüm ayarlarını taşır. DXF'te `PDFUNDERLAY` / `PDFDEFINITION` nesneleridir.
 
-> **Doğrulama durumu:** Sınamalar sentetik PDF ve kamuya açık DXF başvurusuna göre elle kurulan çizimle, sayfalar pdf.js ile gerçekten çizilerek yapıldı. **Yazılan dosyalar AutoCAD'de açılmadı, Electron penceresinde görsel deneme yapılmadı.** Ölçekte "1 altlık birimi = PDF'te 1 inç" varsayılır; AutoCAD'de doğrulanmadı. Önemli işte bilinen bir ölçüyü denetleyin.
+<!-- geliştirici -->> **Doğrulama durumu:** Sınamalar sentetik PDF ve kamuya açık DXF başvurusuna göre elle kurulan çizimle, sayfalar pdf.js ile gerçekten çizilerek yapıldı.<!-- /geliştirici --> **Yazılan dosyalar AutoCAD'de açılmadı, Electron penceresinde görsel deneme yapılmadı.** Ölçekte "1 altlık birimi = PDF'te 1 inç" varsayılır; AutoCAD'de doğrulanmadı. Önemli işte bilinen bir ölçüyü denetleyin.
 
 ## Komutlar
 

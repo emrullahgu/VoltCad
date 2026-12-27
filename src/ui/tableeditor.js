@@ -30,7 +30,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     let T = structuredClone(src), A = at ? { ...at } : { r: 0, c: 0 }, B = { ...A }, axis = null, page = 0, editing = false, drag = false, dirty = false, armed = false;
-    const undo = [], redo = [];
+    const undo = [], redo = [], home = {}; // home: kesilen hücrelerin penceresi
     const S = () => styleFor(doc, T), range = () => (axis ? { r1: Math.min(A.r, B.r), c1: Math.min(A.c, B.c), r2: Math.max(A.r, B.r), c2: Math.max(A.c, B.c) } : M.expandRange(T, { r1: A.r, c1: A.c, r2: B.r, c2: B.c }));
     /** Satır / sütun başlığından seçim: birleşik başlık hücresi seçimi bütün tabloya yaymaz (biçim yalnız seçilen sütuna gider) */
     const line = (ax, i, ext) => {
@@ -171,7 +171,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     const lockedIn = (full = false) => { let y = false; each(T, range(), (Q) => M.eachCell(T, M.expandRange(T, Q), (r, c) => { const x = M.cellAt(T, r, c); if (x?.lk && (!full || x.t || x.f || x.blk)) y = true; })); return y; };
     /** İşlem kilitli hücreleri atlar: atlandığı söylenir */
     const actUnlocked = (fn) => { const y = lockedIn(); act(fn); say(y ? t('Kilitli hücreler değişmedi') : '', y); };
-    const copy = (e, cut = false) => { const X = range(), rows = [], P = cut && axis ? M.lineParts(T, X, axis) : [], own = (r, c) => !P.length || P.some((Q) => r >= Q.r1 && r <= Q.r2 && c >= Q.c1 && c <= Q.c2); /* başlıktan kesmede araya giren birleşik hücre boşalmaz: panoya da alınmaz */ M.holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) || !own(r, c) ? '' : M.cellPlain(M.cellAt(T, r, c)); o.push(M.clipCell(s)); } rows.push(o.join('\t')); } }); const s = rows.join('\r\n'); clip = { s, ...M.copyCells(T, X, cut) }; if (P.length) clip.cells = clip.cells.map((q, i) => q.map((x, j) => (own(X.r1 + i, X.c1 + j) ? x : null))); e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
+    const copy = (e, cut = false) => { const X = range(), rows = [], P = cut && axis ? M.lineParts(T, X, axis) : [], own = (r, c) => !P.length || P.some((Q) => r >= Q.r1 && r <= Q.r2 && c >= Q.c1 && c <= Q.c2); /* başlıktan kesmede araya giren birleşik hücre boşalmaz: panoya da alınmaz */ M.holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) || !own(r, c) ? '' : M.cellPlain(M.cellAt(T, r, c)); o.push(M.clipCell(s)); } rows.push(o.join('\t')); } }); const s = rows.join('\r\n'); clip = { s, home, ...M.copyCells(T, X, cut) }; if (P.length) clip.cells = clip.cells.map((q, i) => q.map((x, j) => (own(X.r1 + i, X.c1 + j) ? x : undefined))); e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
     sink.addEventListener('copy', (e) => copy(e));
     sink.addEventListener('cut', (e) => {
       // kilitli hücre boşalmaz: yine de panoya alınsaydı yapıştırınca değer iki kez bulunur, toplamlar değişirdi
@@ -182,9 +182,10 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       e.preventDefault(); e.stopPropagation();
       const s = e.clipboardData?.getData('text/plain') || '', txt = M.parseGrid(s, '\t', true), X = range(), own = clip && s && clip.s.replace(/\r/g, '') === s.replace(/\r/g, '') ? clip : null, grid = own ? own.cells.map((q, i) => q.map((_, j) => txt[i]?.[j] ?? '')) : txt; // kendi kopyamızda sondaki boş satırlar da yapışır
       if (!grid.length) return;
+      const live = own?.home === home && M.cutLive(T, own); // aynı penceredeki kesme: başvurular taşınan hücreyi izler
       let res = null;
-      if (grid.length === 1 && grid[0].length === 1) actUnlocked((z) => { each(z, X, (Q) => { if (own) M.pasteCells(z, Q, own); else M.eachCell(z, Q, (r, c) => M.setText(z, r, c, grid[0][0])); }); });
-      else act((z) => { res = M.pasteGrid(z, X.r1, X.c1, grid); if (own) M.pasteCells(z, res, own); });
+      if (grid.length === 1 && grid[0].length === 1) actUnlocked((z) => { each(z, X, (Q) => { if (own) M.pasteCells(z, Q, own); else M.eachCell(z, Q, (r, c) => M.setText(z, r, c, grid[0][0])); }); if (live) M.followCut(z, own, X); });
+      else act((z) => { res = M.pasteGrid(z, X.r1, X.c1, grid); if (own) M.pasteCells(z, res, own); if (live) M.followCut(z, own, res); });
       if (res) { axis = null; A = { r: res.r1, c: res.c1 }; B = { r: res.r2, c: res.c2 }; render(); say(tn('{n} satır yapıştırıldı', grid.length) + (res.skipped ? ' · ' + tn('{n} değer yazılamadı (birleşik ya da kilitli hücre, tablo sınırı)', res.skipped) : ''), !!res.skipped); }
       focus();
     });

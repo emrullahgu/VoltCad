@@ -4,8 +4,8 @@
 
 - **TOPRAKYONTEM** — projenin topraklama yöntemini **tek yerde** seçer (EN 50522, TR Elektrik Tesislerinde Topraklamalar Yönetmeliği ya da yalnız elle UTp). Seçilen profilin izin verilen dokunma gerilimi eğrisi **UTp(tf)** arıza süresine göre **log-log enterpolasyonla** okunur. Eğri noktaları, sürüm, kaynak madde ve **"kullanıcı doğruladı"** bayrağı bu pencerede düzenlenir.
 - **TOPRAKAG / Hesap sekmesi "IEEE 80 topraklama ağı"** — eskiden tek bir elle girilen UTp değeri vardı; artık UTp profilden tf'ye göre okunur, **azalma katsayısı r** ile toprak potansiyel yükselmesi **UE = r·IE·ZE** hesaplanır. Elle UTp girilirse eğriden **önce gelir** (geriye uyumlu). UTp kaynağı (profil, sürüm, madde, doğrulama durumu) sonuçta ve elektrik hesap raporunda yazılır.
-- **YILDIRIMRISK** — IEC 62305-2:2010 (Ed. 2) ile insan hayatı kaybı riski **R1**'i bileşenleriyle (RA, RB, RC, RM, RU, RV, RW, RZ) hesaplar, kabul edilebilir riskle (RT) karşılaştırır ve R1 ≤ RT sağlayan **en hafif YKS (LPS) sınıfını** önerir. Önerilen sınıf tek tıkla YK penceresine (IEC 62305-3, `ext.lightning.cls`) aktarılır; FV SPD seçimi (GESDC, `src/pv/spd.js`) YKS durumunu bu analizden alır.
-- **Kural paketi "earthlp"** — MESAJLAR / KURALDENETIM'de: `TOPRAK.VERI`, `TOPRAK.UTP`, `LPR.RISK`, `LPR.CLASS`, `LPR.INPUT`.
+- **YILDIRIMRISK** — IEC 62305-2:2010 (Ed. 2) ile insan hayatı kaybı riski **R1**'i bileşenleriyle (RA, RB, RC, RM, RU, RV, RW, RZ) hesaplar, kabul edilebilir riskle (RT) karşılaştırır ve R1 ≤ RT sağlayan **en hafif YKS (LPS) sınıfını** önerir. Önerilen sınıf tek tıkla YK penceresine (IEC 62305-3) aktarılır; FV SPD seçimi (GESDC, `src/pv/spd.js`) YKS durumunu bu analizden alır.
+- **Kural paketi "earthlp"** — MESAJLAR / KURALDENETIM'de: `TOPRAK.VERI`, `TOPRAK.UTP`, `TOPRAK.DOKUNMA`, `TOPRAK.ADIM`, `TOPRAK.GIRDI`, `TOPRAK.NOT`, `LPR.RISK`, `LPR.CLASS`, `LPR.INPUT`.
 
 > **Mühendislik yardımcısıdır; onaylı hesap değildir.** EN 50522, IEC 62305-2 ücretli standartlardır; bağıntılar yeniden türetilmiş, standart metni ve tabloları belgeye/arayüze kopyalanmamıştır. Sayısal katsayılar `data/` ve kod sabitlerinde **doğrulanmamış** veri olarak durur; tablo ve madde numaraları lisanslı metinden doğrulanmalıdır. Yönetmelik eğrisi (TR) birincil kaynaktan doğrulanamadığı için **boş** dağıtılır. Ürün/yazılım markaları komut ya da arayüz adı olarak kullanılmaz.
 
@@ -22,10 +22,10 @@ Menüde Elektrik → Topraklama ve yıldırım, şeritte Hesap → Topraklama ve
 
 ## Model ve kalıcılık
 
-- **Yöntem seçimi:** `project.ext.earthing = {method: 'en50522'|'tr'|'manual', profiles: {<id>: {noktalar?, surum?, kaynak_madde?, kullanici_dogruladi, dogrulama_tarihi, dogrulayan}}}` (`.vcad` proje verisi). Hiç seçilmemiş projede yöntem yoktur → **eski davranış** (yalnız elle UTp); böylece eski projelerin sonuçları değişmez. Seçim TOPRAKYONTEM'den ya da TOPRAKAG formundan yapılır. TOPRAKYONTEM penceresini açıp kapatmak projeyi değiştirmez: `ext.earthing` ancak kullanıcı bir alanı (yöntem, noktalar, kaynak, doğrulama) değiştirdiğinde oluşturulur; "— seçilmedi —" seçeneği yöntemi `null` bırakır.
+- **Yöntem seçimi:** `project.ext.earthing = {method: 'en50522'|'tr'|'manual', profiles: {<id>: {noktalar?, surum?, kaynak_madde?, kullanici_dogruladi, dogrulama_tarihi, dogrulayan}}}` (`.vcad` proje verisi). Hiç seçilmemiş projede yöntem yoktur → **eski davranış** (yalnız elle UTp); böylece eski projelerin sonuçları değişmez. Seçim TOPRAKYONTEM'den ya da TOPRAKAG formundan yapılır. TOPRAKYONTEM penceresini açıp kapatmak projeyi değiştirmez: kayıt ancak bir alan (yöntem, noktalar, kaynak, doğrulama) değiştirilince oluşur; "— seçilmedi —" yöntemi boş bırakır.
 - **Profil verisi:** `data/regs/earthing/en50522.json`, `data/regs/earthing/tr-topraklama.json` — biçim `voltcad-earthing-utp`, alanlar `{surum, kaynak_madde, kullanici_dogruladi, noktalar: [[tf s, UTp V], …]}`. Dağıtılan dosyalarda `kullanici_dogruladi: false`'tur; doğrulama yalnız projede kullanıcı tarafından işaretlenir. Kullanıcı noktaları girerse dağıtılan noktaların yerine geçer ve doğrulama bayrağı sıfırlanır (yeniden doğrulanmalı).
-- **IEEE 80 ağı:** `project.ext.earthgrid` (mevcut) + yeni `rFactor` alanı. Saf hesap `src/earthgrid.js ieee80(o)`; yöntem girdisi `o.earthMethod`, `o.earthOverride` (`src/earthing/method.js withEarthMethod`).
-- **Risk analizi:** `project.ext.lightning.risk = {input, report}` — `input`: `{NG, RT, special, structure: {L, W, H, Hp, cd}, measures: {lps, peb}, nt, zones: [...], lines: [...]}`. İlk açılışta **kurgusal** örnek veriyle başlar (proje verisi değildir): örnek `input.sample = true` ile işaretlidir ve pencere/Hesap sekmesi açılınca projeye **yazılmaz**; kullanıcı ilk alanı değiştirdiğinde girdiler projeye kaydedilir ve işaret kalkar. İşaretli örnek `riskOutcome` (FV SPD / YK), kural paketi ve "sınıfı uygula" düğmesi tarafından yok sayılır. Bozuk / elle düzenlenmiş `.vcad`'deki `null` bölge ve hat öğeleri atlanır.
+- **IEEE 80 ağı:** `project.ext.earthgrid` (mevcut) + yeni `rFactor` alanı. <!-- geliştirici -->Saf hesap `src/earthgrid.js ieee80(o)`; yöntem girdisi `o.earthMethod`, `o.earthOverride` (`src/earthing/method.js withEarthMethod`).<!-- /geliştirici -->
+- **Risk analizi:** `project.ext.lightning.risk = {input, report}` — `input`: `{NG, RT, special, structure: {L, W, H, Hp, cd}, measures: {lps, peb}, nt, zones: [...], lines: [...]}`. İlk açılışta **kurgusal** örnek veriyle başlar (proje verisi değildir): örnek işaretlidir ve pencere/Hesap sekmesi açılınca projeye **yazılmaz**; kullanıcı ilk alanı değiştirdiğinde girdiler projeye kaydedilir ve işaret kalkar. İşaretli örnek FV SPD / YK hesapları, kural paketi ve "sınıfı uygula" düğmesi tarafından yok sayılır. Bozuk / elle düzenlenmiş `.vcad`'deki `null` bölge ve hat öğeleri atlanır.
 - **Saf modüller:** `src/earthing/method.js` (profil, enterpolasyon, UE, bulgu), `src/lightning/risk.js` (risk hesabı, önlem seçimi, `riskOutcome`), `src/rules/earthlp.js` (kural paketi). Arayüz: `src/ext/earthlp.js`; değişen dosyalar `src/earthgrid.js`, `src/ext/earthgrid.js`, `src/ext/lightning.js`, `src/pv/spd.js`, `src/pv/elecdesign.js`.
 
 ## Bağıntılar — topraklama
@@ -38,7 +38,7 @@ Menüde Elektrik → Topraklama ve yıldırım, şeritte Hesap → Topraklama ve
 
 ## Bağıntılar — IEC 62305-2:2010 (R1)
 
-Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, CI, CT, CE), Ek B (PTA, PB, PSPD/PEB, KS3, PTU, PLD, PLI, CLD/CLI) ve Ek C (rt, rp, rf, hz, LT, LF, LO) tablolarının sayısal değerleridir (`src/lightning/risk.js` sabitleri; numaralar doğrulanmalı). IEC 62305-2:2010 tablo eşlemesi: CLD/CLI Tablo B.4, PLD Tablo B.8, PLI Tablo B.9 (enerji hattı 1 / 0,6 / 0,3 / 0,16 / 0,1; haberleşme hattı 1 / 0,5 / 0,2 / 0,08 / 0,04 — UW = 1 / 1,5 / 2,5 / 4 / 6 kV).
+Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, CI, CT, CE), Ek B (PTA, PB, PSPD/PEB, KS3, PTU, PLD, PLI, CLD/CLI) ve Ek C (rt, rp, rf, hz, LT, LF, LO) tablolarının sayısal değerleridir (<!-- geliştirici -->`src/lightning/risk.js` sabitleri; <!-- /geliştirici -->numaralar doğrulanmalı). IEC 62305-2:2010 tablo eşlemesi: CLD/CLI Tablo B.4, PLD Tablo B.8, PLI Tablo B.9 (enerji hattı 1 / 0,6 / 0,3 / 0,16 / 0,1; haberleşme hattı 1 / 0,5 / 0,2 / 0,08 / 0,04 — UW = 1 / 1,5 / 2,5 / 4 / 6 kV).
 
 - **Toplama alanları:** AD = L·W + 2·(3H)·(L + W) + π·(3H)² (çıkıntı Hp varsa AD′ = π·(3Hp)², büyük olan); AM = 2·500·(L + W) + π·500²; AL = 40·LL; AI = 4000·LL (LL bilinmiyorsa 1000 m); ADJ: hat ucundaki bitişik yapının AD'si.
 - **Olay sayıları [1/yıl]:** ND = NG·AD·CD·10⁻⁶; NM = NG·AM·10⁻⁶; NL = NG·AL·CI·CE·CT·10⁻⁶; NI = NG·AI·CI·CE·CT·10⁻⁶; NDJ = NG·ADJ·CDJ·CT·10⁻⁶.
@@ -51,7 +51,7 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 
 ## YKS sınıfının aktarımı
 
-- **YK (IEC 62305-3):** YILDIRIMRISK sonucunda "LPS sınıfını YK'ya uygula" → `ext.lightning.cls`. YK merkez penceresi ve yıldırım rapor bölümü risk özetini (R1, önerilen sınıf) gösterir. Seçili sınıf önerilenden zayıfsa **LPR.CLASS** bulgusu.
+- **YK (IEC 62305-3):** YILDIRIMRISK sonucunda "LPS sınıfını YK'ya uygula" sınıfı YK penceresine yazar. YK merkez penceresi ve yıldırım rapor bölümü risk özetini (R1, önerilen sınıf) gösterir. Seçili sınıf önerilenden zayıfsa **LPR.CLASS** bulgusu.
 - **FV SPD (`src/pv/spd.js lpsSituation`):** yeni `risk` girdisi. YKS durumu bilinmiyorken (GESDC "var/yok" seçilmemiş, BOYUTLANDIR koruma ayarında YKS yok) risk analizi YKS gerektiriyorsa **YKS var** kabul edilir → ayırma mesafesi bilinmiyorsa güvenli tarafta DC SPD **Tip 1**. Ayırma verisinde sınıf yoksa risk sınıfı kullanılır (ki, IEC 62305-3 Tablo 10). Kullanıcının açık seçimi her zaman önce gelir; risk "YKS gerekmez" diyorsa durum değiştirilmez.
 
 ## Bulgular (kural paketi "earthlp")
@@ -60,6 +60,9 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 |---|---|---|
 | `TOPRAK.VERI` | Uyarı / Denetlenmedi | UTp doğrulanmamış bir eğriden okundu; ya da seçilen profilde eğri yok ve elle UTp girilmedi |
 | `TOPRAK.UTP` | Hata | UTp belirli, UE > UTp ve Em > UTp |
+| `TOPRAK.DOKUNMA`, `TOPRAK.ADIM` | Hata | IEEE 80: Em ya da Es izin verilen değeri aşıyor (ağ rapora eklenmişse; TOPRAKAG çizince otomatik) |
+| `TOPRAK.GIRDI` | Denetlenmedi | Rapora eklenmiş ağın girdisi eksik (Df ya da X/R dahil) ya da denklemlerin geçerlilik aralığı dışında |
+| `TOPRAK.NOT` | Uyarı | Çizimdeki ağ notu şimdiki sonuca uymuyor (ör. toprak özdirenci sonradan değişti) |
 | `LPR.RISK` | Hata | Mevcut önlemlerle R1 > RT |
 | `LPR.CLASS` | Uyarı | YK'daki LPS sınıfı risk analizinin gerektirdiğinden zayıf |
 | `LPR.INPUT` | Denetlenmedi | Risk girdileri eksik/hatalı |

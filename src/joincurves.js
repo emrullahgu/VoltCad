@@ -4,6 +4,7 @@ import { isTilted } from './ocs.js';
 import { piecesOf, joinProps, elevationOf } from './modify.js';
 import { curveOf, nurbsOf, insertKnot } from './curves.js';
 import { pieceStart, pieceEnd, reversePieces, polyFromPieces, widePieces } from './editgeom.js';
+import { arcSpan } from './cmdgeom.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -106,9 +107,7 @@ function joinEllipses(ents, tol) {
     const C = curveOf(e), o = k > 0 ? 0 : Math.PI;
     arcs.push([C.t0 + o, C.t1 - C.t0]);
   }
-  const a0 = arcs[0][0];
-  let sw = 0;
-  for (const [a, w] of arcs) sw = Math.max(sw, norm(a - a0 + 1e-12) - 1e-12 + w);
+  const [a0, sw] = arcSpan(arcs, Math.max(1e-9, tol / L));
   const e = clone(s); delete e.handle;
   if (sw >= TAU - 1e-9) { e.startAngle = 0; e.endAngle = TAU; } else { e.startAngle = norm(a0); e.endAngle = norm(a0 + sw); }
   return e;

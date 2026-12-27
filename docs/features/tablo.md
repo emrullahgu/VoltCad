@@ -19,7 +19,7 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 - Yazmaya başlamak hücreyi değiştirir, F2 düzenler, Enter alta, Sekme sağa geçer (son hücrede yeni satır), Alt+Enter hücrede satır açar.
 - Satır / sütun ekleme ve silme, birleştirme (tümü, satır satır, sütun sütun) ve çözme, hizalama, yazı stili, yükseklik, 90° dönüş, yazı ve zemin rengi, kenarlık (kalınlık, renk), kilit, aşağı / sağa doldurma.
 - Excel ile iki yönlü kopyala / yapıştır (sekmeyle ayrılmış; tırnaklı ve çok satırlı hücreler; aralığın sonundaki boş satırlar da yapışır). Gerekirse satır ve sütun eklenir. Birleşik ya da kilitli hücreye düşen değerler yazılmaz ve sayısı bildirilir.
-- Düzenleyicide kopyalanan hücreler formül ve biçimiyle yapışır (başvurular kayar, kesilende kaymaz; kenarlık taşınmaz). Dışarıya görünen değerler gider.
+- Düzenleyicide kopyalanan hücreler formül ve biçimiyle yapışır (başvurular kayar, kesilende kaymaz; kenarlık taşınmaz). Aynı pencerede kesilip yapıştırılan hücreye başvuran formüller yeni yeri izler (bir ucu dışarıda kalan aralık değişmez). Dışarıya görünen değerler gider.
 - Sayılar: ondalık ayırıcı tablodaki kesin yazımlardan bulunur (`2,5`, `1.250,00`); buna göre `1.250` virgüllü tabloda 1250'dir. Tabloda yalnız `1.250` gibi iki anlamlı sayılar varsa ayırıcı ondalık sayılır (1,25). Formüllü tabloda bulunan ayırıcı saklanır: sonradan başka hücreye yazılan sayı eski değerlerin okunuşunu değiştirmez.
 - Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular (`A1`, `A1:B5`, `B:B`) satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir. `=` ile başlayan düz metin `'=` diye yazılır.
 - Boşluk yalnız binlik ayırıcı sayılır (`1 250,5`); `3 4` sayı değildir. Kilitli hücre içeren aralık birleştirilmez.
@@ -28,13 +28,13 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 
 Tutamaçlar: sütun çizgisi komşu sütunla paylaşarak, son çizgi bütün sütunları orantılı değiştirir; **Yalnız bu sütun / satır** seçeneği tabloyu genişletir. Satır yazısından küçük olamaz. 120'den çok satırda yalnız son satır tutamacı çıkar.
 
-Çizimde Ctrl+V: panodaki metin sekme içeriyorsa tablo olarak eklenir (ilk satır sütun başlığı); sekmesizse eskisi gibi MTEXT olur. Tablo başka çizime yapıştırılırsa stili de gelir (hedefte aynı adlı stil varsa hedefinki geçerlidir); birim farklıysa ölçüler ve yazılar çevrilir. WBLOCK da stili taşır. `MIRROR` tabloyu yer olarak aynalar, yazılar okunur kalır. `FIND` tablo hücrelerini de arar ve değiştirir; formül sonuçlarına ve kilitli hücrelere dokunmaz.
+Çizimde Ctrl+V: kopyalama panosundaki metin sekme içeriyorsa tablo olarak eklenir (ilk satır sütun başlığı); sekmesizse eskisi gibi MTEXT olur. Tablo başka çizime yapıştırılırsa stili de gelir (hedefte aynı adlı stil varsa hedefinki geçerlidir); birim farklıysa ölçüler ve yazılar çevrilir. WBLOCK da stili taşır. `MIRROR` tabloyu yer olarak aynalar, yazılar okunur kalır. `FIND` tablo hücrelerini de arar ve değiştirir; formül sonuçlarına ve kilitli hücrelere dokunmaz.
 
 `TABLESTYLE` penceresinde yazı yüksekliği ya da hücre boşluğu değiştirilirse o stildeki tablolar yeni ölçüyü aynen alır (yerleştirirken seçilen farklı yazı yüksekliği kalkar); hücreye verilen yükseklik korunur.
 
 ## Saklama
 
-Tablo, `_tbl` modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutulur. Blok adı içerikten türer, içerik değişince yenisi kurulur ve kullanılmayan silinir. `.vcad` modeli ve stilleri aynen saklar.
+Tablo, düzenlenebilir modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutulur. Blok adı içerikten türer, içerik değişince yenisi kurulur ve kullanılmayan silinir. `.vcad` modeli ve stilleri aynen saklar.
 
 ## DXF
 

@@ -20,6 +20,7 @@
 import { inkOn } from './chartink.js';
 import { band } from './selectivity.js';
 import { projectShortCircuit } from './sc60909.js';
+import { computeProject } from './panel.js';
 import { alanDenetimi } from './karar.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, decimalSep } from './i18n.js';
 import { pctOut } from './i18nout.js';
@@ -209,15 +210,16 @@ const hi = (pts) => pts[pts.length - 1][0];
 /**
  * Cihazın verilen faz / artık akımda açma süresi.
  * role 'down': en geç açma (alt cihaz), role 'up': en erken açma (üst cihaz).
- * @returns {{t:number|null, stage?:string, reason?:string, out?:boolean, M?:number, gap?:string}} t null: değerlendirilemez;
- *   gap: veri eksik, süre iyimser yönde (üst cihaz daha erken, alt cihaz daha geç açabilir) — sonuç "uygun" kanıtı olamaz
+ * @returns {{t:number|null, stage?:string, reason?:string, out?:boolean, M?:number, gap?:string, late?:string}} t null: değerlendirilemez;
+ *   gap: veri eksik, süre iyimser yönde (üst cihaz daha erken, alt cihaz daha geç açabilir) — sonuç "uygun" kanıtı olamaz;
+ *   late: veri eksik, alt cihaz daha erken açabilir — sonuç "uygun değil" kanıtı olamaz
  */
 export function deviceTime(dev, Iph, Ie, role) {
   if (dev.kind === 'relay') {
     const { stages, errors } = relayStages(dev);
-    if (errors.length && !stages.length) return { t: null, reason: errors[0] };
-    const r = relayTime(dev, Iph, Ie, stages);
-    return errors.length && role === 'up' ? { ...r, gap: errors[0] } : r; // atlanan kademe üst röleyi yalnız erken açtırır
+    if (!stages.length) return { t: null, reason: errors[0] || L(N_('{dev}: etkin kademe yok'), { dev: dev.name }) };
+    const r = relayTime(dev, Iph, Ie, stages); // atlanan kademe röleyi yalnız erken açtırır: üst cihazda iyimser (gap), alt cihazda kötümser (late)
+    return errors.length ? { ...r, [role === 'up' ? 'gap' : 'late']: errors[0] } : r;
   }
   if (dev.kind === 'fuse') {
     const c = pointsCurves(dev);
@@ -303,19 +305,24 @@ export function seenByUp(F, I, Udown, Uup, conn) {
   return F === '3F' ? { Iph: I * r, Ie: 0 } : null;
 }
 
-/** Ik maks kaynakları: pano projesindeki IEC 60909 zinciri ve listedeki trafolar → {key, kind, name, I (A), U (kV)} */
-export function scSources(devices, project = null) {
-  const out = [];
+/**
+ * Ik maks kaynakları: projeden / çalışmanın kendi trafosundan alınabilen en büyük arıza akımları.
+ * Pano akımı pano cetvelindekidir (ağdaki ikinci trafo dahil); elle girilmiş Ik3 yerine zincir değeri verilir.
+ * @returns {{key: string, kind: 'bus'|'pano'|'trafo', name: string, I: number, U: number}[]} I [A], U [kV]
+ */
+export function ikSources(st, project = null) {
+  const out = [], list = project?.list || [];
   try {
-    const list = project?.list || [], sc = project?.source && projectShortCircuit(project.source, list);
+    const sc = project?.source && projectShortCircuit(project.source, list);
     if (sc?.source?.bus) {
       const U = sc.source.Un / 1000; // pano projesinin AG anma gerilimi
       out.push({ key: 'bus', kind: 'bus', name: '', I: sc.source.bus.Ik3, U });
-      for (const pn of list) { const r = sc.get(pn.name); if (r?.sc) out.push({ key: 'pano:' + pn.name, kind: 'pano', name: pn.name, I: r.sc.Ik3, U }); }
+      const res = computeProject(list, project.source);
+      for (const pn of list) { const r = res.get(pn.name); if (r?.sc && !r.IkUnk) out.push({ key: `pano:${pn.name}`, kind: 'pano', name: pn.name, I: r.IkNet > 0 ? r.IkNet * 1000 : r.sc.Ik3, U }); }
     }
   } catch { /* zincir hesaplanamadı */ }
-  for (const d of devices || []) if (d.kind === 'trafo') { const c = trafoCalc(d); if (c && isFinite(c.Ith2)) out.push({ key: 'trafo:' + d.id, kind: 'trafo', name: d.name, I: c.Ith2, U: c.U2 }); }
-  return out;
+  for (const d of st?.devices || []) if (d.kind === 'trafo') { const c = trafoCalc(d); if (c) out.push({ key: `trafo:${d.id}`, kind: 'trafo', name: d.name, I: c.Ith2, U: c.U2 }); }
+  return out.filter((s) => s.I > 0 && isFinite(s.I));
 }
 /** Ik maks elle girilmeyip bir kaynağa bağlı mı */
 export const isLinked = (pin) => /^(bus$|pano:|trafo:)/.test(pin?.src || '');
@@ -345,8 +352,8 @@ export function coordinatePair(pair, pin, cti) {
   for (const c of pairCases(pin)) {
     const r = { ...c, status: 'na', reason: '', warn: [] };
     cases.push(r);
-    if (!(c.I > 0)) { r.unk = true; r.reason = L(N_('seçili Ik maks kaynağı bulunamadı ya da hesaplanamıyor')); continue; }
-    const noU = [pair.up, pair.down].find((d) => !pos(d.U));
+    if (!(c.I > 0)) { r.unk = r.srcMiss = true; r.reason = L(N_('seçili Ik maks kaynağı bulunamadı ya da hesaplanamıyor')); continue; }
+    const noU = [pair.up, pair.down].find((d) => !pos(d.U)); // akımın üst cihaza nasıl yansıdığı bilinmez
     if (noU) { r.unk = true; r.reason = L(N_('{dev}: gerilim (kV) girilmedi'), { dev: noU.name }); continue; }
     const dIe = c.F === '1F' ? c.I : 0;
     const td = deviceTime(pair.down, c.I, dIe, 'down');
@@ -357,8 +364,8 @@ export function coordinatePair(pair, pin, cti) {
     const seen = seenByUp(c.F, c.I, pair.down.U, pair.up.U, pair.conn);
     if (!seen) { r.unk = true; r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
     r.Iup = seen.Iph; r.IupE = seen.Ie;
-    if (td.t == null) { r.unk = true; r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason }); continue; }
-    if (td.t === Infinity) { r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
+    if (td.t == null || (td.t === Infinity && td.late)) { r.unk = true; r.reason = L(N_('alt cihaz: {reason}'), { reason: td.reason || td.late }); continue; }
+    if (td.t === Infinity) { r.noTrip = true; r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
     const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up');
     r.tup = tu.t; r.upStage = tu.stage;
     if (pair.up.kind === 'fuse' && tu.t != null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
@@ -369,6 +376,7 @@ export function coordinatePair(pair, pin, cti) {
     if (tu.t === Infinity) r.reason = L(N_('üst cihaz bu akımda açmıyor'));
     const gap = td.gap || tu.gap; // eksik veriyle Δt üst sınırdır: yetmiyorsa kesin uygunsuz, yetiyorsa değerlendirilemez
     if (gap && r.status === 'ok') { r.status = 'na'; r.unk = true; r.gap = gap; r.reason = gap; }
+    else if (td.late && r.status === 'bad') { r.status = 'na'; r.unk = true; r.gap = td.late; r.reason = td.late; } // alt cihaz daha erken açabilir: yetersizlik kesin değil
   }
   const ev = cases.filter((c) => c.status !== 'na');
   return { cases, ok: ev.some((c) => c.status === 'bad') ? false : !ev.length || cases.some((c) => c.unk) ? null : true };
@@ -435,7 +443,7 @@ export function coordinate(state, project = null) {
     if (d.kind === 'relay') { const r = relayStages(d); errors.push(...r.errors); warns.push(...r.warns); if (!r.stages.length && !r.errors.length) warns.push(L(N_('{dev}: etkin kademe yok'), { dev: d.name })); }
     if (d.kind === 'fuse') errors.push(...pointsCurves(d).errors);
   }
-  const sources = scSources(devices, project);
+  const sources = Object.values(state.pairs || {}).some(isLinked) ? ikSources(state, project) : [];
   const pairs = devicePairs(devices).map((p) => {
     const pin = resolvePin(state.pairs?.[p.down.id] || {}, p.down.U, sources);
     const res = coordinatePair(p, pin, cti);
@@ -462,6 +470,7 @@ export function trafoChecks(tr, devices) {
     const c = { key, label, I, t, tdev: r.t, stage: r.stage, status: 'na', reason: r.reason || '' };
     if (r.t != null) c.status = cmp(r.t) ? 'ok' : 'bad';
     if (r.gap && c.status === 'ok') { c.status = 'na'; c.gap = c.reason = r.gap; }
+    else if (r.late && c.status === 'bad') { c.status = 'na'; c.gap = c.reason = r.late; }
     out.checks.push(c);
   };
   if (calc.inrush) chk('inrush', L(N_('Mıknatıslanma ani akımı (açmamalı)')), calc.inrush.I, calc.inrush.t, 'up', (t) => t > calc.inrush.t);

@@ -34,8 +34,8 @@ ayrıca ve açıkça etiketlenerek sunulur.
   dc: {on, V, Ibf_kA, T_s, box, boxFactor}, iac: {Ip_kA, t_s, criteria}, enclosureId, dguv: {kP, kT, tk_s}}}}`.
   Bara kimlikleri ağ modelindekidir (`P:<pano>`, `N:<ek bara>`); elle eklenen baralar `M:<n>`.
 - Etiketler çizime düz nesne (LWPOLYLINE + TEXT) olarak `E-ARK` katmanına yazılır; DXF'e normal nesne olarak gider.
-- Katalog kaydına isteğe bağlı `internalArc: {Ip_kA, t_s, Ue, criteria, std}` alanı eklendi (IEC TR 61641 beyanı;
-  `src/catalog.js` RECORD_SCHEMA). Eski kayıtlar etkilenmez.
+- <!-- geliştirici -->Katalog kaydına isteğe bağlı `internalArc: {Ip_kA, t_s, Ue, criteria, std}` alanı eklendi (IEC TR 61641 beyanı;
+  `src/catalog.js` RECORD_SCHEMA).<!-- /geliştirici --> Eski kayıtlar etkilenmez.
 
 ## Model ve dosyalar
 
@@ -80,9 +80,9 @@ Birimler standardınkidir: Voc kV, Ibf / Iarc kA, G / D / muhafaza mm, T ms, E J
 D ≥ 305 mm; muhafaza genişliği ≥ 4·G; muhafaza açıklığı ≤ 1 244,6 mm. Aralık dışında sonuç bilgi amaçlı hesaplanır,
 **etiket üretilmez** ve `ARC.RANGE` bulgusu verilir.
 
-**Doğrulama:** `tests/arcflash.test.js`, IEEE 1584-2018 Ek D.1 (4,16 kV VCB, 15 kA, T 197 / 223 ms) ve Ek D.2 (480 V VCB,
+<!-- geliştirici -->**Doğrulama:** `tests/arcflash.test.js`, IEEE 1584-2018 Ek D.1 (4,16 kV VCB, 15 kA, T 197 / 223 ms) ve Ek D.2 (480 V VCB,
 45 kA, T 61,3 / 319 ms) ara ve son değerlerini (Iarc, W1/H1/EES/CF, E_600/E_2700/E_14300, E, AFB, VarCf, azaltılmış
-senaryo) ±0,0005 (enerji / akım) ve ±0,5 mm (AFB) toleransla doğrular. Bu yalnız **VCB** satırlarını sınar; VCBB, HCB,
+senaryo) ±0,0005 (enerji / akım) ve ±0,5 mm (AFB) toleransla doğrular.<!-- /geliştirici --> Bu yalnız **VCB** satırlarını sınar; VCBB, HCB,
 VOA, HOA katsayıları örnekle sınanmamıştır — `verified` alanı bunu belirtir ve bu düzenler için `ARC.COEF` bilgi
 bulgusu üretilir. Kaynak: katsayı tabloları, MIT lisanslı `arcflash` Python paketinin (Li-aung Yip, 2022) IEEE
 1584-2018 aktarımıyla aynıdır; JavaScript uygulaması atıfla yeniden yazılmıştır.
@@ -98,7 +98,7 @@ bulgusu üretilir. Kaynak: katsayı tabloları, MIT lisanslı `arcflash` Python 
   - **TCC cihazı** (`src/tcc/*`): `tripModel(dev).tmax(I)` — bandın **en geç** (toplam açma) kenarı. İsteğe bağlı kesici
     açma süresi eklenir.
   - **OG koruma** (`src/mvprot.js`): `deviceTime(dev, I, 0, 'down')`; rölede kesici açma süresi ayrıca eklenmelidir
-    (girilmezse notta belirtilir). Akım oranı boşsa Ubara / Ucihaz alınır.
+    (girilmezse ark süresi belirsizdir: o bara için hesap ve etiket üretilmez). Akım oranı boşsa Ubara / Ucihaz alınır.
   - **Elle**: sabit süre.
   - Cihaz başka bir gerilim tarafındaysa "akım oranı" ile I_cihaz = I_bara · oran.
 - **2 s sınırı**: yalnız kullanıcı seçerse uygulanır. IEEE 1584 Ek B'de bir **mühendislik kararı** olarak tartışılır,
@@ -137,7 +137,7 @@ belirtilir. DC kısa devre akımı (IEC 61660-1) bu birimde hesaplanmaz; Ibf ve 
   `kP ≈ a / (R/X)^b`, R/X kısa devre sonucundan, ya da kP elle).
 - Kutu testi sınıfı (APC 1 / APC 2, IEC 61482-1-2) eşdeğer dayanımı: `W_LBäq = W_LP · (a / a_test)^k · kT` (a ≥ 300 mm)
   (k = 2; kT: iletim katsayısı — 1,0 küçük kapalı hacim, varsayılan ve en olumsuz; 1,5–1,9 daha büyük hacim ya da yalnız arka duvar;
-  2,4 açık ark). OG rölesinde kesici açma süresi girilmemişse ark süresi belirsizdir: hesap ve etiket üretilmez.
+  2,4 açık ark).
 - `W_LB ≤ W_LBäq` olan ilk sınıf yeterlidir; hiçbiri yetmiyorsa `ARC.DGUV` uyarısı.
 - **Tüm sınıf değerleri ve katsayılar `data/arcflash/dguv-203-077.json` içinde "DOĞRULANACAK VARSAYILAN"** olarak
   işaretlidir; sonuçlarda bu uyarı her zaman görünür. DGUV Excel aracı kopyalanmamıştır. Yöntem yalnız AG içindir ve

@@ -19,6 +19,7 @@ import { prepareScene, resolveInstances, sanitizeOverride, attrOf, ATTR_TAGS } f
 import { typesFromLibrary } from '../light/phfile.js';
 import { axisWarning } from '../light/axischeck.js';
 import { sceneSignature, roomFingerprint } from '../light/radiosity.js';
+import { walls } from '../light/room.js';
 import { hashStr } from '../light/scenes.js';
 import { birlesik, kararImi, kararMetni } from '../karar.js';
 import { luminairesFromInserts, fmtLux } from '../photometry.js';
@@ -529,23 +530,36 @@ function roomLoops(doc, uid) {
   return null;
 }
 
-/** ODAYUZEY yüzeyinin bağlı olduğu odanın şimdiki biçimi: {key, fits: yüzey hâlâ odanın sınırında mı} | null */
+/** ODAYUZEY yüzeyinin bağlı olduğu odanın şimdiki biçiminin parmak izi: {key} | null */
 function roomTie(doc, e, toM) {
   const uid = e._calcsurf.r !== 'task' && e._calcsurf.rm;
   if (!uid) return null;
   for (const it of doc.items.values()) if (it.e?.uid === uid && isClosedPoly(it.e)) {
-    const { H, wp, zf } = it.e._room || {}, v = vertsOf(it.e), box = (q) => [Math.min(...q.map((p) => p.x)), Math.min(...q.map((p) => p.y)), Math.max(...q.map((p) => p.x)), Math.max(...q.map((p) => p.y)), Math.sqrt(ringAreaOf({ ...it.e, vertices: q.map((p) => ({ x: p.x, y: p.y, bulge: p.b || 0 })), extrusionDirection: undefined }))];
-    const a = box(v), b = box(vertsOf(e));
-    return { key: hashStr(JSON.stringify([v.map((p) => [p.x, p.y, p.b || 0].map((n) => +(n * toM).toFixed(4))), H, wp, zf])), fits: a.every((n, i) => Math.abs(n - b[i]) * toM < 0.005) };
+    const { H, wp, zf } = it.e._room || {}, v = vertsOf(it.e);
+    return { key: hashStr(JSON.stringify([v.map((p) => [p.x, p.y, p.b || 0].map((n) => +(n * toM).toFixed(4))), H, wp, zf])) };
   }
   return null;
+}
+/** Yüzey, ODAYUZEY'in odanın şimdiki biçiminden üreteceği yüzeyden farklı mı: 'edge' (sınır) | 'value' (kot, yükseklik, ρ) | null */
+function tieIssue(room, e, toM) {
+  const d = e._calcsurf, v = vertsOf(e).map((p) => [p.x * toM, p.y * toM]), eq = (a, b) => Math.abs(a - b) <= 1e-4;
+  if (d.o === 'v') {
+    const near = (p, q) => p && Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.005;
+    const w = walls(room).find(({ p0, p1 }) => (near(v[0], p0) && near(v[1], p1)) || (near(v[0], p1) && near(v[1], p0)));
+    return !w ? 'edge' : eq(d.z, room.zF) && eq(d.h, room.H) && eq(d.rho, w.rho) ? null : 'value';
+  }
+  const box = (r) => { const x = r.filter((_, i) => i % 2 === 0), y = r.filter((_, i) => i % 2); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y), Math.sqrt(Math.abs(flatArea(r)))]; };
+  const a = box(room.ring), b = box(v.flat());
+  if (a.some((n, i) => !(Math.abs(n - b[i]) < 0.005))) return 'edge';
+  if (d.o !== 'h') return null;
+  return (d.f === -1 ? eq(d.z, room.zF + room.H) && eq(d.rho, room.rho.ceil) : eq(d.z, room.zF + room.wp)) ? null : 'value';
 }
 
 /** Tüm yüzeyleri hesaplar. @returns {{rows, scene, toM, warnings}} rows: {e, s, r (evalSurface), checks, parent} */
 function computeAll(doc, list, MF, { indirect = false } = {}) {
   const { scene, R, toM, skipped, ignNote, nEm, axis } = buildScene(doc, MF);
   const rules = rulesNow();
-  const rows = [], warnings = [];
+  const rows = [], warnings = [], rooms = new Map(getRooms({ doc }).map((r) => [r.id, r]));
   if (ignNote) warnings.push(ignNote);
   if (nEm) warnings.push(droppedNote(nEm));
   if (axis) warnings.push(axis);
@@ -567,7 +581,8 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
         surfs = taskSurfaces({ ...def, n: name }, geom, room, { toM, rules, id: e.uid || '' }).surfaces;
       } else surfs = [surfaceFromDef({ ...def, n: name }, geom, { toM, rules, id: e.uid || '' })];
       const tie = roomTie(doc, e, toM);
-      if (tie && !tie.fits) warnings.push(t('{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun', { name }));
+      const room = tie && rooms.get(def.rm), diff = tie && (room ? tieIssue(room, e, toM) : 'edge');
+      if (diff) warnings.push(diff === 'edge' ? t('{name}: oda sınırı değişti, yüzey eski sınırda — yüzeyi silip ODAYUZEY ile yeniden oluşturun', { name }) : t('{name}: yüzeyin kotu, yüksekliği ya da yansıtması odanınkiyle uyuşmuyor — oda değiştiyse yüzeyi silip ODAYUZEY ile yeniden oluşturun', { name }));
       surfs.forEach((s, k) => {
         try {
           const r = evalSurface(s, scene, { rules });

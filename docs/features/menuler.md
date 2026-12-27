@@ -1,6 +1,6 @@
 # Menü çubuğu, şerit ve modüllere erişim (Ü5.4)
 
-Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (tanım, model, DOM). Ortak klavye işleri: `src/ui/focus.js`. Testler: `tests/u5-menu.test.js`, `tests/u5-menu-dom.test.js`, `tests/r5-menu-klavye.test.js`.
+Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (tanım, model, DOM). <!-- geliştirici -->Ortak klavye işleri: `src/ui/focus.js`.<!-- /geliştirici --> Testler: `tests/u5-menu.test.js`, `tests/u5-menu-dom.test.js`, `tests/r5-menu-klavye.test.js`.
 
 ## Ne var
 
@@ -50,12 +50,12 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 ## Sistem değişkenleri
 
-`MENUBAR` (0/1), `TOOLTIPS` (0/1), `TOOLTIPDELAY` (0–10 s, varsayılan 0,6), `RIBBONCONTEXTSELECT` (0/1), `RIBBONCONTEXTSELLIM` (varsayılan 2500), `RIBBONSTATE` (salt okunur). Şerit durumu, gizli sekme ve paneller `localStorage` `voltcad.menus` kaydındadır; bozuk kayıt varsayılana döner. Aynı bilgi [çalışma alanına](workspaces.md) da kaydedilir.
+`MENUBAR` (0/1), `TOOLTIPS` (0/1), `TOOLTIPDELAY` (0–10 s, varsayılan 0,6), `RIBBONCONTEXTSELECT` (0/1), `RIBBONCONTEXTSELLIM` (varsayılan 2500), `RIBBONSTATE` (salt okunur). Şerit durumu, gizli sekme ve paneller bu cihazda saklanır; bozuk kayıt varsayılana döner. Aynı bilgi [çalışma alanına](workspaces.md) da kaydedilir.
 
 ## Kurallar
 
-- Her öğe komut motorundan geçer (`editor.run`): geçmiş, tekrar ve makro kaydı çalışır.
-- Yeni menü öğesi, dışa aktarma ya da palet ekleyen eklenti `src/ui/menu/spec.js` içinde yer almalıdır; almazsa `tests/u5-menu.test.js` kırılır. Kullanıcı eklentilerinin öğeleri "Diğer" altında kendiliğinden görünür. Etiketinden komutu anlaşılmayan `registerMenuItem` çağrısına `cmd: 'KOMUT'` eklenir.
+- Her öğe komut motorundan geçer: geçmiş, tekrar ve makro kaydı çalışır.
+- <!-- geliştirici -->Yeni menü öğesi, dışa aktarma ya da palet ekleyen eklenti `src/ui/menu/spec.js` içinde yer almalıdır; almazsa `tests/u5-menu.test.js` kırılır.<!-- /geliştirici --> Kullanıcı eklentilerinin öğeleri "Diğer" altında kendiliğinden görünür. <!-- geliştirici -->Etiketinden komutu anlaşılmayan `registerMenuItem` çağrısına `cmd: 'KOMUT'` eklenir.<!-- /geliştirici -->
 - Bağlamsal alanda Enter ya da odaktan çıkma uygular, Esc yazılanı bırakır. Seçim değişince alanlar yeni nesneye bağlanır.
 - Kullanıcı kısaltması (acad.pgp) menüdeki bir komut adıyla aynıysa menü yine kendi komutunu çalıştırır.
 - Simgeler özgündür; simgesi olmayan komut iki harfli kutuyla gösterilir.
@@ -65,4 +65,4 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 - Şerit düzeni değiştirilemez. Klavye, fare ve sağ tık davranışı `CUI` ile değiştirilir ([cui.md](cui.md)).
 - Harfler dile ve görünen sekmelere bağlıdır; AutoCAD'in harfleriyle aynı değildir ve özelleştirilemez.
 - Tarayıcıda bölgeler arası F6 geçişi tarayıcınındır; paletlere Tab ile girilir.
-- Davranış sahte DOM ile sınanır; ekran okuyucu (NVDA, VoiceOver) ve gerçek %125–200 ölçekle elle deneme yapılmadı.
+- Ekran okuyucu (NVDA, VoiceOver) ve gerçek %125–200 ölçekle elle deneme yapılmadı.

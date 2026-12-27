@@ -25,8 +25,8 @@
 //   Gerilim dengesizliği: VUF = |V2|/|V1| (simetrili bileşenler)
 import { affectedNodes, buswayXUnknown, cableUnknown, connectedNodes } from './eksikboy.js';
 import * as X from './cmatrix.js';
-import { topology, followsGrid, NORMAL_MODE, modesOf } from './opmodes.js';
-import { resolveBus } from './model.js';
+import { topology, followsGrid, branchClosed, NORMAL_MODE, modesOf } from './opmodes.js';
+import { resolveBus, buildNetModel } from './model.js';
 import { powerMismatchText } from '../netgraph.js';
 import { electricalP, isSpare, kindOf, rowLimits } from '../panel.js';
 import { cosGiven } from '../verdict.js';
@@ -771,6 +771,50 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
   }
   for (const [id, v] of approxBr) S.branches.get(id).dUapprox = v;
   return { settings: st, mode: md, T, net: fin.B.net, R: fin.R, S, base: extra.length ? base.S : null, comp: comps, issues, totals: S.totals, converged: S.converged, iterations: S.iterations };
+}
+
+// ---------------------------------------------------------------- pano cetveli bağlantısı
+/**
+ * Pano cetveli için giriş akımı zarfı (panel.js setPanelLoad): panonun ana şalterinden (kök panoda kaynak girişi, tali panoda besleme hattı) işletme
+ * modlarında geçen en büyük faz akımı. Ağda ek kaynak ya da kuplaj yoksa null: panonun kendi talep akımı yeterlidir.
+ * unk: akım yalnız alt sınır — 'load' (bu girişten beslenen eksik yükler), 'share' (paralel çalışmada pay, girilmemiş empedansa bağlı), 'calc' (çözülemedi),
+ * 'mode' (kuplajın kapalı olduğu mod yok), 'off' (o mod var, hesaba katılmıyor).
+ * @returns {Map<string, {I: number, mode: string, unk: {k: string, list?: string[]}[]}>|null}
+ */
+export function panelNetLoad(list, source, net, { settings = {}, lookup = null, panelRes = null } = {}) {
+  if (!net?.sources?.length && !net?.couplings?.length) return null;
+  const M = buildNetModel({ project: { list, source }, net }), modes = modesOf(M), out = new Map();
+  const add = (r, k, names) => { let u = r.unk.find((x) => x.k === k); if (!u) r.unk.push(u = { k, list: [] }); for (const n of names) if (!u.list.includes(n)) u.list.push(n); };
+  const up = (id) => { const s = []; for (let p = list.find((x) => `P:${x.name}` === id); p && !s.includes(p.name); p = list.find((x) => x.name === p.parent)) s.push(p.name); return s; };
+  const load = [...M.nodes.values()].filter((n) => n.kind === 'load').map((n) => ({ id: n.id, up: up(`P:${n.pano}`) }));
+  const gaps = [...M.nodes.values()].filter((n) => n.kind === 'load' && panelRes?.get(n.pano)?.incomplete.includes(String(n.devre)));
+  for (const p of list) if (M.switches.has(`M:${p.name}`)) out.set(p.name, { I: 0, mode: '', unk: [] });
+  for (const mode of modes) {
+    const L = runLoadFlow({ M, mode, settings, lookup, panelRes }), isl = (k) => L.T.islandOf.get(k);
+    for (const [name, r] of out) {
+      const bus = `P:${name}`, bid = M.switches.get(`M:${name}`).branch;
+      if (!L.T.closed.has(bid) || !L.T.energized.has(bus)) continue;
+      const mesh = L.R.links.some((x) => isl(x.a) === isl(bus));
+      const fed = (k) => { for (let p; (p = L.R.parent.get(k)); k = p.from) if (p.branch === bid) return true; return false; };
+      // yalnız kendi (ve tali panolarının) yükü geçiyorsa talep akımı geçerlidir: hat düşümünün büyüttüğü yük akışı akımı sınırdaki ana şaltere hata vermez
+      if (!mesh && !load.some((n) => !n.up.includes(name) && fed(n.id))) continue;
+      const I = Math.max(...(L.S.branches.get(bid)?.mag.slice(0, 3) || [NaN]));
+      if (!L.converged || !Number.isFinite(I)) { add(r, 'calc', [mode.name]); continue; }
+      if (I > r.I) { r.I = I; r.mode = mode.name; }
+      const g = gaps.filter((n) => (mesh ? isl(n.id) === isl(bus) : fed(n.id)));
+      if (g.length) add(r, 'load', g.map((n) => n.name));
+      if (!mesh) continue;
+      const z = [...L.issues.filter((i) => i.code === 'sourceData' && isl(i.ids[0]) === isl(bus)).map((i) => M.nodes.get(i.ids[0]).name), ...(L.S.nodes.get(bus).missing || [])];
+      if (z.length) add(r, 'share', z);
+    }
+  }
+  // hiçbir modda kapanmayan kuplaj: aktarma akımı hesaplanmamıştır (açık konumda kilitli kuplaj hiç kapanmaz)
+  for (const b of M.branches.values()) {
+    if (b.kind !== 'coupling' || modes.some((m) => branchClosed(M, m, b.id)) || b.switches.some((s) => M.switches.get(s).locked)) continue;
+    const A = up(b.a), B = up(b.b), off = modesOf(M, { all: true }).find((m) => branchClosed(M, m, b.id));
+    for (const n of [...A.filter((x) => !B.includes(x)), ...B.filter((x) => !A.includes(x))]) if (out.has(n)) add(out.get(n), off ? 'off' : 'mode', [off?.name || b.name || b.id]);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- kayıp raporu bağlantısı

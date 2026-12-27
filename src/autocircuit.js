@@ -8,6 +8,7 @@
 // sırası esas alınır: aynı girdi her zaman aynı sonucu verir (seçim sırasından bağımsız).
 // Sınırlar ve sembol güçleri kullanıcı girdisidir (proje kabulü); bu modül hiçbir yönetmelik sınırı varsaymaz.
 import { labelDrift, labelUpdates } from './routelabel.js';
+import { panelStep } from './panelkeys.js';
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
@@ -470,7 +471,7 @@ export function commitWithPanels(H, doc, label, changes, names, mutate) {
     for (const d of diffs) { const p = list.find((x) => x === d.pn) || list.find((x) => x.name === d.name); if (p) applyPanelDiff(p, d, dir); }
     H.saveProject();
   };
-  doc.commit(label, changes, { undo: () => replay('undo'), redo: () => replay('redo') });
+  panelStep(doc, label, changes, { undo: () => replay('undo'), redo: () => replay('redo') });
   const result = mutate(pns);
   diffs = pns.map((p, i) => ({ ...panelDiff(before[i], p), pn: p })); // pn: pano sonradan yeniden adlandırılmış olabilir
   H.saveProject();

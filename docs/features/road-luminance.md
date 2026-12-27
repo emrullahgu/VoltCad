@@ -1,5 +1,7 @@
 # Yol yüzeyi parıltısı, EN 13201-3 (road-luminance) — Dalga 4B
 
+<!-- geliştirici -->
+
 Saf modül `src/road/en13201-3.js`. M sınıfları (motorlu taşıt yolları) için yol yüzeyi parıltısını hesaplar. Hesap alanını, hesap noktalarını ve gözlemci konumlarını kurar. Ortalama parıltı L̄, genel düzgünlük Uo ve boyuna düzgünlük Ul değerlerini verir. DOM kullanmaz, `node --test` ile doğrudan sınanır. Test: `tests/road-luminance.test.js`.
 
 Bu birim komut eklemez. YOLHESAP komutu, arayüz ve rapor road-ext (4D) ve road-report (4E) birimlerinde gelir. Eşik artışı fTI ve kenar oranı REI road-ti-rei (4C) birimindedir.

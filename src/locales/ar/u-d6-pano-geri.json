@@ -1,0 +1,13 @@
+{
+  "Pano düzenlendi: {name}": "عُدّلت اللوحة: {name}",
+  "Katalog kaydı uygulandı: {id}": "طُبّق سجل الكتالوج: {id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "المفتاح الرئيسي {main} A < {I} A: تيار الدخل في وضع التشغيل \"{mode}\" (من نموذج الشبكة؛ YUKAKISI)",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "أكبر تيار دخل {I} A في وضع التشغيل \"{mode}\" (من نموذج الشبكة؛ YUKAKISI). يُتحقق من المفتاح الرئيسي وخط التغذية بهذا التيار.",
+  "yükü eksik devreler: {list}": "دارات ذات بيانات حمل ناقصة: {list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "بيانات ناقصة لتوزيع التيار عند التشغيل المتوازي: {list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "لا يوجد وضع تشغيل يكون فيه ربط القضبان ({list}) مغلقًا: في نافذة ISLETMEMODU انقر \"{button}\" ثم احفظ؛ وإذا كان لا يُغلق أبدًا فأقفله في نافذة AGMODELI",
+  "yük akışı çözülemedi": "تعذّر حل سريان الحمل",
+  "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "تعذّر التحقق من تيار الدخل في أوضاع التشغيل ومن المفتاح الرئيسي: {list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "أضف وضع التشغيل الذي يكون فيه ربط القضبان مغلقًا",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "النمط \"{mode}\" الذي يكون فيه ربط القضبان مغلقًا غير مضمّن في الحساب: حدّد خانة \"{box}\" لهذا النمط في نافذة ISLETMEMODU"
+}

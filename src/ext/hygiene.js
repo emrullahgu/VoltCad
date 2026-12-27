@@ -5,7 +5,7 @@ import { registerCommand, registerAction, registerTool, registerMenuItem, getHos
 import { IGNORE_PROPS, OVERKILL_DEFAULTS, normalizeOverkillOptions, overkillSummary, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord } from '../overkill.js';
 import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHygiene, reportRows, reportTotal, hygieneSummary, hygieneCsv, mmToUnits } from '../hygiene.js';
 import { activeStandard } from './standards.js';
-import { lastId } from '../selectobj.js'; // Ü3.2
+import { lastId, previousIds } from '../selectobj.js'; // Ü3.2
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
@@ -99,7 +99,7 @@ export function overkillTool(ed) {
   const doc = ed.doc;
   // AutoCAD: önceden seçim yoksa önce "Select objects" sorulur (betikte ALL vb. gelir); seçim varsa doğrudan seçenekler
   let scope = scopeIds(ed, doc);
-  let mode = scope ? 'main' : 'select';
+  let mode = scope ? 'main' : 'select', all = false;
   const yn = (v) => (v ? t('Evet') : t('Hayır'));
   const tool = {
     prompt: '',
@@ -125,9 +125,13 @@ export function overkillTool(ed) {
       if (mode === 'select') {
         const w = parseSelectWord(s);
         if (w === 'end') return back();
-        if (w === 'all') { scope = null; app.message(tn('Tümü: {size} nesne bulundu', doc.items.size, { size: fmtN(doc.items.size) })); tool.refresh(); return true; }
-        if (w === 'previous') { scope = scopeIds(ed, doc); tool.refresh(); return true; }
-        if (w === 'last') { const id = lastId(doc); if (id != null) scope = [...new Set([...(scope || []), id])]; tool.refresh(); return true; }
+        if (w === 'all') { all = true; scope = null; app.message(tn('Tümü: {size} nesne bulundu', doc.items.size, { size: fmtN(doc.items.size) })); tool.refresh(); return true; }
+        if (w === 'previous' || w === 'last') {
+          const last = lastId(doc), ids = w === 'previous' ? previousIds(ed) : last == null ? [] : [last];
+          if (!ids.length) app.message(w === 'previous' ? t('Önceki seçim kümesi yok.') : t('Çizimde seçilebilecek nesne yok.'), true);
+          if (!all) scope = [...new Set([...(scope || []), ...ids])]; // boş kalırsa [] (null: tüm çizim)
+          tool.refresh(); return true;
+        }
         // seçim sözcüğü değil ama geçerli bir seçenekse: seçimi bitir, seçeneği işle (etkileşimli kullanım kolaylığı)
         const c = parseOverkillOption(s);
         if (!c || c === 'done') { app.message(t('Geçersiz seçim — ALL, P, L ya da Enter'), true); return true; }

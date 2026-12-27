@@ -13,6 +13,5 @@
   "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze 미상; PANEL 창에서 \"Ze Ω\" 칸이나 \"{button}\" 데이터를 입력하세요",
   "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "차단용량 검증 불가: Ik3 미상; PANEL 창에서 \"Ik3 kA\" 칸이나 \"{button}\" 데이터를 입력하세요",
   "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "차단용량 검증 불가: 네트워크 모델에 추가 전원이 있지만 프로젝트 전원 데이터가 없음; PANEL 창에서 \"{button}\"을 누르고 변압기 용량과 uk를 입력하세요",
-  "{label} kilitli ({state}) ama \"{mode}\" modunda {act}": "{label}은(는) 잠겨 있지만({state}) \"{mode}\" 모드에서: {act}",
   "Mod {i}": "모드 {i}"
 }

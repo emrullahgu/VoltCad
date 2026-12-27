@@ -30,8 +30,8 @@ adımı olarak uygulanır (işlem günlüğünde `cmd='AGENT'`).
 | `get_boq` | okuma | Metraj. |
 | `render_view` | okuma | Görünüm görüntüsü (ayrı rıza). **Şimdilik kayıtlı değil**: aşağıdaki "Durum" maddesine bakın. |
 
-Araç açıklamaları ve şema metinleri modele gönderilir; arayüz dizgisi değildir, bu yüzden `t()` ile sarılmaz
-(`prompt-tr.js` ile aynı ilke). Araç başlıkları ve kullanıcının da gördüğü hata iletileri çevrilir.
+<!-- geliştirici -->Araç açıklamaları ve şema metinleri modele gönderilir; arayüz dizgisi değildir, bu yüzden `t()` ile sarılmaz
+(`prompt-tr.js` ile aynı ilke).<!-- /geliştirici --> Araç başlıkları ve kullanıcının da gördüğü hata iletileri çevrilir.
 
 ## Token bütçesi
 
@@ -54,11 +54,11 @@ sorgu sınırı sayfalamayı kısıtlamaz.
 
 ## Kalıp eşleme (wcmatch)
 
-`type`, `layer`, `block` ve `pattern` kalıplarını model yazar. `src/ops.js` / `src/lisp.js` wcmatch'i kalıbı geri
+`type`, `layer`, `block` ve `pattern` kalıplarını model yazar. <!-- geliştirici -->`src/ops.js` / `src/lisp.js` wcmatch'i kalıbı geri
 izlemeli düzenli ifadeye çevirir; `*A*A*A*A*A*B` gibi bir kalıp uzun bir adda O(nᵏ) sürer ve eşzamanlı olduğu için
 araç süre sınırı onu kesemez (arayüz donar). Bu yüzden okuma araçları, `get_boq` ve `render_view` kalıpları
 `cad-read.js wcmatchFn` ile eşler: aynı kurallar (`* ? # @ . ~` ve virgülle seçenekler, büyük/küçük harf duyarsız),
-düzenli ifade yok, en çok O(|ad|·|kalıp|). `type` / `layer` süzgeçleri bu yüzden görünümün sorgusuna verilmez.
+düzenli ifade yok, en çok O(|ad|·|kalıp|).<!-- /geliştirici --> `type` / `layer` süzgeçleri bu yüzden görünümün sorgusuna verilmez.
 
 ## Öneri ve atomiklik
 
@@ -98,18 +98,18 @@ UID'ye sonradan başvurulamaz. Tek hatada liste bütünüyle reddedilir, öneri 
 
 - `drawing`: LINE, ARC, CIRCLE, LWPOLYLINE/POLYLINE2D (bulge yayları kesin), diğer eğriler (SPLINE, ELLIPSE,
   POLYLINE3D) ayrıklaştırılmış yolla; katman, tip ya da katman+tip gruplarıyla boy ve adet. Spline / eğri uydurmalı
-  çoklu çizgide çerçeve köşeleri (köşe bayrağı 16) boya katılmaz (`geometry.js` çizimiyle aynı). Blok adetleri
+  çoklu çizgide çerçeve köşeleri (köşe bayrağı 16) boya katılmaz <!-- geliştirici -->(`geometry.js` çizimiyle aynı)<!-- /geliştirici -->. Blok adetleri
   `COUNT` komutuyla aynı yürüyüşle (`src/count.js collectInstances`): MINSERT sütun × satır, blokların içindeki iç
   içe bloklar varsayılan olarak sayılır (`nested: false` ile yalnız üst düzey; satırda `top` / `nested` ayrımı),
   katman süzgeci üst düzey eklemeye uygulanır; anonim bloklar sayılmaz. Boylar çizim birimindedir; `$INSUNITS` biliniyorsa
   metre karşılığı da verilir (kod tablosu DXF başlık değişkeni tanımından).
-- `project`: pano projesinden `src/boq.js projectBoq` çıktısı ve notları (kablo boyları pano cetvelindeki L değerleri,
+- `project`: pano projesinden metraj çıktısı ve notları (kablo boyları pano cetvelindeki L değerleri,
   paralel hatlarda n·L). Araç yeni mühendislik sayısı üretmez.
 
 ## Görünüm görüntüsü (`render_view`) ve gizlilik
 
-- **Durum (bağımlılık): henüz kullanılamıyor.** Sağlayıcı bağdaştırıcıları (`src/agent/providers/*`) ve `loop.js`
-  görüntü içeriği taşımıyor; ek deposunu (`takeViewAttachments`) okuyan bir çağıran yok. Araç bu hâliyle modele
+- **Durum (bağımlılık): henüz kullanılamıyor.** <!-- geliştirici -->Sağlayıcı bağdaştırıcıları (`src/agent/providers/*`) ve `loop.js`
+  görüntü içeriği taşımıyor; ek deposunu (`takeViewAttachments`) okuyan bir çağıran yok.<!-- /geliştirici --> Araç bu hâliyle modele
   `attachment_id` döndürüp görmediği bir görüntüyü gördüğünü sandırır, rıza diyaloğu da var olmayan bir gönderimi
   vaat ederdi. Bu yüzden `RENDER_VIEW_AVAILABLE = false` (`cad-view.js`): araç uygulama kaydına eklenmez, egress-gate
   hedefi kaydedilmez, `AJANARACLARI` izin düğmesi göstermez. `createRenderViewTool` de `imagesSupported()` true
@@ -148,7 +148,7 @@ UID'ye sonradan başvurulamaz. Tek hatada liste bütünüyle reddedilir, öneri 
 
 - Araç kodu belgeyi okurken asıl `CadDocument`'a (`getHost().doc`) erişir (LISP kopyası, metraj sembol sayımı, görüntü
   ilkelleri). Yazma yolu yoktur; çekirdeğin eşzamanlı belge koruması (`executeToolCall`) ayrıca devrededir.
-- LISP alt kümesi `src/lisp.js`'in yerleşik işlevleridir; VLISP / ActiveX (`vla-*`) kopyada yoktur.
+- LISP alt kümesi VoltCAD'in yerleşik LISP işlevleridir; VLISP / ActiveX (`vla-*`) kopyada yoktur.
 - Token kestirimi ve görüntü boyut sınırı sağlayıcıya göre **doğrulanmalı**.
 - `src/ops.js wcmatch` (agent-core görünümü, LISP dışı diğer çağıranlar) hâlâ düzenli ifadeyle çalışır; bu birimin
   araçları onu kullanmaz.

@@ -37,7 +37,7 @@ export function panelTotals(pn, r) {
   return {
     name: pn.name, parent: pn.parent || null, supply: r.supply || pn.supply || null, circuits: (pn.circuits || []).length,
     Pk_kW: rd(r.Pk, 3), Pt_kW: rd(r.Pt, 3), demand_factor: r.demand ? rd(r.demand.k, 3) : rd(r.ks, 3), cos_phi: rd(r.cos, 3),
-    It_A: rd(r.It, 1), Imax_phase_A: rd(r.Imax, 1), main_A: r.main ?? null, main_auto_A: r.mainAuto ?? null, main_low: !!r.warnMain,
+    It_A: rd(r.It, 1), Imax_phase_A: rd(r.Imax, 1), main_A: r.main ?? null, main_auto_A: r.mainAuto ?? null, main_low: !!r.warnMain, ...(r.netLoad?.over ? { worst_mode: r.netLoad.mode, worst_mode_A: rd(r.netLoad.I, 1) } : {}),
     phases_kW: { L1: rd(r.phases.L1, 3), L2: rd(r.phases.L2, 3), L3: rd(r.phases.L3, 3) }, unbalance_pct: rd(r.unbalance, 1),
     feeder: { cable: pn.feeder?.cable || '', L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(known(r, r.feed?.pct), 3) }, cum_vd_pct: rd(known(r, r.cumFeed), 3),
     Ze_ohm: rd(r.Ze, 4), Ze_from: r.zeFrom || (pn.Ze !== '' && pn.Ze != null ? 'elle' : null), Ik1min_A: rd(r.Ik1min, 0),

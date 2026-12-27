@@ -1,5 +1,5 @@
 {
-  "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "原位编辑目前仅针对 R2000 (AC1015) 文件头进行过测试",
+  "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "就地编辑目前仅针对 R2000 (AC1015) 文件头进行过测试",
   "Nesne kimliği (handle) bulunamadı: {h}": "未找到句柄：{h}",
   "Nesne türü çözülemedi, başvuruları değiştirilemez: {h}": "无法解码对象类型，无法更改其引用：{h}",
   "Başvuru alanı yok: {key}": "不存在此引用字段：{key}",

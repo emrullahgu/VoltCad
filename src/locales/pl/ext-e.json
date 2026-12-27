@@ -697,7 +697,7 @@
   "adsız": "bez nazwy",
   "Tel numaralama (TELNUM)": "Numerowanie przewodów (TELNUM)",
   "{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "Sygnałów: {n} · przewodów: {n2}. Znaczniki: {N} licznik, {n} licznik podrzędny, {POT} potencjał, {S} arkusz, {C} kolumna, {R} wiersz.",
-  "Şema": "Schemat",
+  "numaralama\u0004Şema": "Schemat numeracji",
   "Biçim": "Format",
   "Adsız biçimi": "Format dla nienazwanych",
   "Başlangıç": "Początek",

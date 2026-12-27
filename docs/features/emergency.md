@@ -17,6 +17,8 @@ Hesap çekirdeği `src/light/illum.js`'tir (3B armatür konumu ve duruşu, I(C, 
 
 ## Komutlar
 
+Menü: **Elektrik → Aydınlatma → Acil aydınlatma** (kaçış yolu, denetim, tip ve belge komutları); şeritte **Aydınlatma → Acil aydınlatma**. Öteki komutlar yazılarak çalıştırılır. Önce nesneyi seçin, sonra komutu verin: kaçış yolu için çizgi ya da polyline, alanlar için kapalı polyline. Komut kaçış yolunda genişliği w [m], yüksek riskli alanda görev düzlemi yüksekliğini [m], işarette piktogram yüksekliğini h [m] sorar.
+
 | Komut (Türkçe / İngilizce) | İşlev |
 |---|---|
 | `KACISYOLU`, `KAÇIŞYOLU` / `ESCAPEROUTE` | Seçili polyline ya da çizgiyi kaçış yolu merkez hattı olarak etiketler (genişlik w) ve denetler |
@@ -29,7 +31,7 @@ Hesap çekirdeği `src/light/illum.js`'tir (3B armatür konumu ve duruşu, I(C, 
 | `ACILKURAL`, `ACİLKURAL` / `EMRULES` | Sınır tablosu işlemleri: kullanıcı JSON'u yükle, varsayılana dön, indir |
 | `ACILETIKETSIL` / `EMUNTAG` | Seçili nesnelerin acil etiketini kaldırır |
 
-Etiketleme komutları (KACISYOLU, ANTIPANIK, YUKSEKRISK, VURGUNOKTA, ISARETKONTROL) etiketi ve denetim işaretleyicilerini tek commit'te yazar: komut başına tek geri alma adımı vardır, bir `U` ikisini birlikte geri alır. `ACILDENETIM` yalnız işaretleyiciler değiştiğinde bir adım ekler; sonuç aynıysa geri alma yığınına dokunmaz. Etiket nesnenin `_acil` alanında durur, örneğin `{k:'route', w:1.2, ad:'K1'}`. Bu alan .vcad'de nesneyle birlikte, DXF 2004'te VOLTCAD XDATA'sında (`_acil`) saklanır.
+Etiketleme komutları (KACISYOLU, ANTIPANIK, YUKSEKRISK, VURGUNOKTA, ISARETKONTROL) etiketi ve denetim işaretleyicilerini birlikte yazar: komut başına tek geri alma adımı vardır, bir `U` ikisini birlikte geri alır. `ACILDENETIM` yalnız işaretleyiciler değiştiğinde bir adım ekler; sonuç aynıysa geri alma yığınına dokunmaz. Etiket nesneyle saklanır. Bu alan .vcad'de nesneyle birlikte, DXF 2004'te VOLTCAD XDATA'sında (`_acil`) saklanır.
 
 Belge ayarları .vcad belge verisinde (`registerNativeHook('emergency')`) saklanır: parametreler, tip başına acil kayıtları ve kullanıcı sınır tablosu.
 
@@ -50,7 +52,7 @@ Aşağıdakilerden birini sağlayan eklemeler acil armatür sayılır:
 
 ### Veri modeli
 
-Tip başına kayıt `{emFlux, blf, durationMin, mode, supply, responseS}` alanlarından oluşur. `mode` `maintained` ya da `non-maintained`, `supply` `self` ya da `central` değerini alır.
+Tip başına acil akı, BLF, süre (dk), işletme (sürekli / kesintili), besleme (kendinden akülü / merkezi) ve devreye girme süresi (s) girilir.
 
 ```text
 Φ_anma  = Φ_dağılım · lamba seti ölçeği · kullanıcı akı ölçeği     (Φ_dağılım = ∫∫ I sin γ dγ dC)
@@ -101,11 +103,11 @@ Anti-panik ve yüksek risk ızgarası: EN 1838 hesap ızgarası tanımlamaz. Bu 
 | `EM.KAMASMA` | `EM.KAMASMA` |
 | `EM.ARMATUR` | `EM.SURE`, `EM.RA`, `EM.AKI`, `EM.ORNEK` |
 
-Bulgu başvurusu etiketli nesnenin UID'sidir, kamaşma bulgularında armatürlerin UID'leridir. Bu sayede MESAJLAR paletinden nesneye yakınlaşılabilir. Bulgu kimliği kararlıdır: yok sayma listesiyle uyumludur. `ACILDENETIM` başarısız noktaları `E-ACIL-HESAP` katmanında daire ve değer yazısıyla işaretler; yeniden çalıştırılınca eski işaretler silinir. Yalnız VoltCAD'in yazdığı işaretleyiciler (`_acilIsaret` bayrağı; DXF'te VOLTCAD XDATA'sında) silinir; kullanıcının bu katmana çizdiği nesneler korunur.
+Bulgu başvurusu etiketli nesnenin UID'sidir, kamaşma bulgularında armatürlerin UID'leridir. Bu sayede MESAJLAR paletinden nesneye yakınlaşılabilir. Bulgu kimliği kararlıdır: yok sayma listesiyle uyumludur. `ACILDENETIM` başarısız noktaları `E-ACIL-HESAP` katmanında daire ve değer yazısıyla işaretler; yeniden çalıştırılınca eski işaretler silinir. Yalnız VoltCAD'in yazdığı işaretleyiciler (DXF'te VOLTCAD XDATA'sında) silinir; kullanıcının bu katmana çizdiği nesneler korunur.
 
 ## Sınır tablosu ve sürümler
 
-`src/rules/en1838.json` yalnız madde numaralarını, sayıları ve VoltCAD'in kendi notlarını içerir; standart metni aktarılmamıştır.
+Kural dosyası yalnız madde numaralarını, sayıları ve VoltCAD'in kendi notlarını içerir; standart metni aktarılmamıştır.
 
 Değerler EN 1838:2013'ün yaygın olarak yayımlanmış sınırlarıdır. EN 1838:2024 yayımlanmış ve 2013 baskısının yerini almıştır. Kamuya açık özetlere göre 2024 baskısındaki değişiklikler şunlardır:
 

@@ -12,6 +12,7 @@ import { encodeText, decodeText, safeJson, storedBytes } from './histstore.js';
 import { migrateVcad } from './vcad-migrate.js';
 import { validUid } from './uid.js';
 import { t } from './i18n.js';
+import { DXF_LACKS } from './docdata.js';
 
 export const VERSION_FORMAT = 'voltcad-version';
 const same = (a, b) => a === b || (a != null && b != null && safeJson(a) === safeJson(b));
@@ -40,7 +41,7 @@ export function defaultVersionName(metas = []) {
 
 /**
  * Anlık görüntüyü kaydeder. native: document.toNative(...) çıktısı (docKey yoksa native.uid kullanılır).
- * meta: {name, desc, user, fileName, docKey, journalSeq, now, compress}
+ * meta: {name, desc, user, fileName, docKey, journalSeq, now, compress, approved: onaylayanın adı (boşsa onaysız)}
  * Dönüş: üst veri
  */
 export async function saveVersion(store, native, meta = {}) {
@@ -55,6 +56,7 @@ export async function saveVersion(store, native, meta = {}) {
     fileName: meta.fileName || '', count: (native.entities || []).length, layers: (native.layers || []).length,
     blocks: (native.blocks || []).length, layouts: (native.layouts || []).length,
     enc: rec.enc, bytes: storedBytes(rec), raw: json.length, journalSeq: meta.journalSeq ?? null,
+    ...(meta.approved ? { approved: { by: String(meta.approved).slice(0, 120), t: now } } : {}),
   };
   await store.put('versions', 'd/' + id, { enc: rec.enc, data: rec.data });
   await store.put('versions', 'm/' + id, m);
@@ -96,7 +98,32 @@ export async function loadVersion(store, id) {
   return migrateVcad(o);
 }
 
+/** Onaylı sürüm silinmez ve adı değişmez: önce onayı açıkça kaldırılır (setApproval) */
+function guardApproved(m) {
+  if (m?.approved) throw new Error(t('"{name}" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde "Onayı kaldır" düğmesine basın.', { name: m.name }));
+}
+/** Sürümü onaylar (by: onaylayan) ya da onayını kaldırır (by: null) */
+export async function setApproval(store, id, by, now = Date.now()) {
+  const m = await getVersionMeta(store, id);
+  if (!m) throw new Error(t('Sürüm bulunamadı'));
+  const s = String(by ?? '').trim();
+  if (by != null && !s) throw new Error(t('Onaylayanın adı boş olamaz'));
+  if (s) m.approved = { by: s.slice(0, 120), t: now }; else delete m.approved;
+  await store.put('versions', 'm/' + id, m);
+  return m;
+}
+/** Dışa aktarılan .vcad'in taşıdığı sürüm bilgisi (docExt.version) */
+export const versionStamp = (m) => ({ id: m.id, name: m.name, desc: m.desc || '', user: m.user || '', t: m.t, fileName: m.fileName || '', approved: m.approved || null });
+/** Ad kullanılıyorsa "ad (2)", "ad (3)"… */
+export function freeVersionName(metas, name) {
+  const low = (s) => String(s).toLocaleLowerCase('tr'), taken = new Set(metas.map((m) => low(m.name)));
+  let out = name;
+  for (let i = 2; taken.has(low(out)); i++) out = `${name} (${i})`;
+  return out;
+}
+
 export async function deleteVersion(store, id) {
+  guardApproved(await getVersionMeta(store, id));
   await store.del('versions', 'd/' + id);
   await store.del('versions', 'm/' + id);
 }
@@ -104,15 +131,16 @@ export async function deleteVersion(store, id) {
 export async function renameVersion(store, id, name, desc) {
   const m = await getVersionMeta(store, id);
   if (!m) throw new Error(t('Sürüm bulunamadı'));
+  guardApproved(m);
   m.name = checkVersionName(name);
   if (desc != null) m.desc = String(desc).slice(0, 2000);
   await store.put('versions', 'm/' + id, m);
   return m;
 }
 
-/** Belgeye ait tüm sürümleri siler; silinen sayısı */
+/** Belgeye ait onaysız sürümleri siler; silinen sayısı */
 export async function clearVersions(store, docKey) {
-  const list = await listVersions(store, docKey);
+  const list = (await listVersions(store, docKey)).filter((m) => !m.approved);
   for (const m of list) await deleteVersion(store, m.id);
   return list.length;
 }
@@ -184,12 +212,31 @@ export function diffSets(doc, native) {
   return { added, changed, removed }; // removed: sürümde olup şimdi olmayanlar
 }
 
-/** Kapsam dışı kalan, sürümle farklı bölümler (kullanıcıya bilgi) */
-export function outOfScope(doc, native) {
+const filled = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v != null && v !== '').sort(([a], [b]) => (a < b ? -1 : 1)));
+/** Pano projesi farklı mı: panolar, kaynak, proje bilgileri ve iki yanda da bulunan eklenti ayarları (yeni ayar bölümü ilk kullanımda kendiliğinden doğar) */
+function projectDiffers(a, b) {
+  const A = a || {}, B = b || {}, ext = B.ext || {};
+  return !same(A.list || [], B.list || []) || !same(A.source ?? null, B.source ?? null) || !same(filled(A.meta), filled(B.meta))
+    || Object.entries(A.ext || {}).some(([k, v]) => ext[k] !== undefined && !same(v, ext[k]));
+}
+
+/**
+ * Kapsam dışı kalan, sürümle farklı bölümler (kullanıcıya bilgi). cur: geçerli çizimin anlık görüntüsü (toNative) — verilirse içerik
+ * karşılaştırılır ve pano projesi, tanımlar, çizimle saklanan veriler de bildirilir; verilmezse yalnız varlığa bakılır.
+ */
+export function outOfScope(doc, native, cur = null) {
   const out = [];
-  const nl = (native.layouts || []).length, cl = (doc.layouts || []).length;
-  if (nl || cl) out.push(t('paftalar'));
-  if ((native.constraints || []).length || (doc.constraints || []).length) out.push(t('kısıtlamalar'));
-  if ((native.groups || []).length || doc.groups?.size) out.push(t('gruplar'));
+  const list = (o, k) => (Array.isArray(o[k]) ? o[k] : []);
+  const differs = (k, has) => (cur ? !same(list(native, k), list(cur, k)) : list(native, k).length || has);
+  if (differs('layouts', doc.layouts?.length)) out.push(t('paftalar'));
+  if (differs('constraints', doc.constraints?.length)) out.push(t('kısıtlamalar'));
+  if (differs('groups', doc.groups?.size)) out.push(t('gruplar'));
+  if (!cur) return out;
+  if (projectDiffers(native.panels, cur.panels)) out.push(t('pano projesi (cetveller, devreler, hesap ayarları)'));
+  if (differs('ltypes')) out.push(t('çizgi tipi tanımları'));
+  if (differs('textStyles')) out.push(t('yazı stili tanımları'));
+  const a = native.docExt || {}, b = cur.docExt || {};
+  for (const [k, c] of Object.entries(DXF_LACKS)) if (!c.set && !same(a[k] ?? null, b[k] ?? null)) out.push(t(c.label));
+  if (!same(a.refdes ?? null, b.refdes ?? null)) out.push(t('sayfa ve referans kayıtları'));
   return out;
 }

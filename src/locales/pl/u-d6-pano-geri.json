@@ -1,0 +1,13 @@
+{
+  "Pano düzenlendi: {name}": "Zmieniono rozdzielnicę: {name}",
+  "Katalog kaydı uygulandı: {id}": "Zastosowano pozycję katalogu: {id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "Wyłącznik główny {main} A < {I} A: prąd zasilania w trybie pracy „{mode}” (z modelu sieci; YUKAKISI)",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "Największy prąd zasilania {I} A, w trybie pracy „{mode}” (z modelu sieci; YUKAKISI). Wyłącznik główny i linia zasilająca są sprawdzane dla tego prądu.",
+  "yükü eksik devreler: {list}": "obwody bez danych o obciążeniu: {list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "brak danych do rozdziału prądu przy pracy równoległej: {list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "brak trybu pracy z zamkniętym sprzęgłem szyn ({list}): w oknie ISLETMEMODU kliknij „{button}” i zapisz; jeśli nigdy nie jest zamykane, zablokuj je w oknie AGMODELI",
+  "yük akışı çözülemedi": "nie udało się rozwiązać rozpływu mocy",
+  "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "Nie można sprawdzić prądu zasilania w trybach pracy ani wyłącznika głównego: {list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Dodaj tryb pracy, w którym sprzęgło szyn jest zamknięte",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "tryb „{mode}”, w którym sprzęgło szyn jest zamknięte, nie jest uwzględniany: zaznacz pole „{box}” tego trybu w oknie ISLETMEMODU"
+}

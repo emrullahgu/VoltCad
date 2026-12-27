@@ -55,7 +55,7 @@ Menü (`Görünüm → 3B görünüm`): `RSAHNE`, `RKAMERA`.
 }
 ```
 
-Sahne koordinatları **metre** ve **Y yukarıdır** (glTF 2.0 kuralı). Çizim noktasından dönüşüm `src/export3d.js` ile aynıdır:
+Sahne koordinatları **metre** ve **Y yukarıdır** (glTF 2.0 kuralı). <!-- geliştirici -->Çizim noktasından dönüşüm `src/export3d.js` ile aynıdır:<!-- /geliştirici -->
 
 ```
 p_sahne = ((x − ox)·s, (z − oz)·s, −(y − oy)·s)      s = unit.m, o = origin
@@ -122,11 +122,11 @@ I_etkin = intensity · dim · k_g
 
 `k_g`, bağlı sahnede ışığın kontrol grubunun karartma düzeyidir (`src/light/scenes.js` `levelOf`). Sahnede tanımsız grup, sahnenin varsayılan düzeyini alır. Grupsuz ışık ya da bağ yoksa `k_g = 1` olur. Örnek: %50 kısılmış grupta 1000 cd'lik ışık 500 cd verir.
 
-Bu birim ışıkları armatürlerden üretmez. Armatür → render ışığı dönüşümü (IES/LDT, spot yaklaşığı) `src/render/photolights.js` modülündedir (bkz. [photolights](photolights.md)).
+Bu birim ışıkları armatürlerden üretmez. <!-- geliştirici -->Armatür → render ışığı dönüşümü (IES/LDT, spot yaklaşığı) `src/render/photolights.js` modülündedir (bkz. [photolights](photolights.md)).<!-- /geliştirici -->
 
 ## `.vcad` kalıcılığı ve göç
 
-Sahne `.vcad` dosyasında `docExt.renderscene` altında saklanır (`registerNativeHook`). Boş sahne (kamera, ışık, bağ, malzeme ve ek alanı yok) yazılmaz. DXF ya da DWG açılınca önceki çizimin sahnesi temizlenir.
+Sahne `.vcad` dosyasında saklanır (`registerNativeHook`). Boş sahne (kamera, ışık, bağ, malzeme ve ek alanı yok) yazılmaz. DXF ya da DWG açılınca önceki çizimin sahnesi temizlenir.
 
 Okumada şu adımlar uygulanır:
 
@@ -160,7 +160,7 @@ Sahne yalnız yerel belgeye (`.vcad`) yazılır. Bu birim ağ erişimi yapmaz.
 
 ## Sınırlamalar
 
-- Gökyüzü ortamı (`environment.kind = 'sky'`) yalnız bir seçenek olarak saklanır. Gökyüzü modeli dl-sky birimindedir.
+- Gökyüzü ortamı yalnız bir seçenek olarak saklanır. Gökyüzü modeli dl-sky birimindedir.
 - `materials` alanını `MALZEME` komutu yazar (bkz. [materials](materials.md)); bu birim içeriğini doğrulamaz.
 - Işık listesi diyalogda düzenlenmez; armatürlerden üretimin de arayüz komutu yoktur (bkz. [photolights](photolights.md)).
 - Etkin şiddet doğrusal kabul edilir. Sürücü verimi ve kısmada renk sıcaklığı kayması yok sayılır (SAHNE ile aynı kabul).

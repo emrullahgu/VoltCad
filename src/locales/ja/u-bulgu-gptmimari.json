@@ -1,0 +1,4 @@
+{
+  "{name}: yüzeyin kotu, yüksekliği ya da yansıtması odanınkiyle uyuşmuyor — oda değiştiyse yüzeyi silip ODAYUZEY ile yeniden oluşturun": "{name}: 面の高さ位置、高さ、または反射率が部屋と一致しません — 部屋を変更した場合は、面を削除して ODAYUZEY で作り直してください",
+  "Kotu hiçbir kata uymayan açıklık ya da engel, üst üste duran odalardan bu odaya bağlandı — nesnenin Z kotunu odanın döşeme kotuna getirin": "高さ位置がどの階にも合わない開口または障害物を、上下に重なる部屋のうちこの部屋に割り当てました — オブジェクトの Z を部屋の床の高さに合わせてください"
+}

@@ -285,12 +285,16 @@ export function assembleModel(I = {}) {
     const others = (R.surfaces || []).filter((s) => !s.main && (s.ok != null || s.reqEm != null || s.reqUo != null)).map((s) => ({ ok: s.ok }));
     if (req.missingProfile) others.push({ ok: null });
     if (R.checks.length && !fin(req.Em)) { others.push({ ok: null }); warnings.push(tOut('{name}: gerekli Em girilmemiş — uygunluk kontrol edilemedi', { name: R.name })); }
+    // yüzeylerin yalnız bir bölümü eski: eskiler adıyla yazılır, güncel olanın satırı durur, odanın son kararı verilmez
+    const stale = (R.surfaces || []).filter((s) => s.stale);
+    R.old = stale.length < (R.surfaces || []).length ? stale.map((s) => ({ name: s.name, why: s.stale })) : [];
     if (R.stale) {
       R.checks = R.checks.map((c) => ({ ...c, ok: null })); others.push({ ok: null });
-      warnings.push(R.src === 'FOTOMETRİ' ? tOut('{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın', { name: R.name, why: R.stale })
+      if (!R.old.length) warnings.push(R.src === 'FOTOMETRİ' ? tOut('{name}: FOTOMETRİ sonucu BAYAT ({why}) — FOTOMETRİ ile yeniden hesaplayın', { name: R.name, why: R.stale })
         : tOut('{name}: hesap yüzeyi sonucu BAYAT ({why}) — YUZEYHESAP ile yeniden hesaplayın', { name: R.name, why: R.stale }));
     }
-    R.ok = verdict([...R.checks, ...others]);
+    if (R.old.length) warnings.push(tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: R.name, list: oldList(R) }));
+    R.ok = R.old.length ? null : verdict([...R.checks, ...others]);
     rooms.push(R);
   };
   // 1) FOTOMETRİ koşuları
@@ -323,7 +327,7 @@ export function assembleModel(I = {}) {
     const plan = planFromViz(name, 'YUZEYHESAP', { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax }, fin(main.MF) ? +main.MF : null) || (ring.length >= 6 ? { ring, field: null, lums: lums.filter((L) => inRing(ring, L.x, L.y)), measure: main.measure } : null);
     const surfaces = list.slice(0, LIMITS.surfaces).sort((a, b) => (a.parent ? 1 : 0) - (b.parent ? 1 : 0)).map((x) => ({
       name: str(x.name, 80), role: ROLE_TR[x.role] || str(x.role, 30), measure: str(x.measure, 8), n: x.n, Em: x.Em, Emin: x.Emin, Emax: x.Emax, Uo: x.Uo, g2: x.g2,
-      reqEm: fin(x.reqEm) ? +x.reqEm : null, reqUo: fin(x.reqUo) ? +x.reqUo : null, ok: x.ok == null || x.stale ? null : !!x.ok, main: x === main, cell: fin(x.su) ? `${fmt(x.su, 2)} × ${fmt(x.sv, 2)}` : '',
+      reqEm: fin(x.reqEm) ? +x.reqEm : null, reqUo: fin(x.reqUo) ? +x.reqUo : null, ok: x.ok == null || x.stale ? null : !!x.ok, main: x === main, stale: str(x.stale || '', 200), cell: fin(x.su) ? `${fmt(x.su, 2)} × ${fmt(x.sv, 2)}` : '',
     }));
     finishRoom({
       key: `uid:${k}`, name, src: 'YÜZEYHESAP', date: str(main.date, 20), area: fin(main.area) ? +main.area : ring.length ? ringAreaFlat(ring) : null, wp: sd?.def?.z ?? null, MF: fin(main.MF) ? +main.MF : null,
@@ -389,7 +393,7 @@ export function complianceRows(model) {
     out.push({
       room: R.name, source: R.src, area: R.area, Em: R.stats?.Em, Emin: R.stats?.Emin, Uo: R.stats?.Uo, g2: R.stats?.g2, UGR: R.ugr?.value ?? null, Ra: R.Ra, LPD: R.lpd,
       profile: R.req?.profile || '', reqEm: R.req?.Em, reqUo: R.req?.Uo, reqUGRL: R.req?.UGRL, reqRa: R.req?.Ra,
-      EmCheck: cell('Em', 0), UoCheck: cell('Uo', 2), UGRCheck: cell('UGR', 1), RaCheck: cell('Ra', 0), result: mark(R.ok), resultText: R.ok === true ? tOut('uygun') : R.ok === false ? tOut('UYGUN DEĞİL') : tOut('denetlenmedi'),
+      EmCheck: cell('Em', 0), UoCheck: cell('Uo', 2), UGRCheck: cell('UGR', 1), RaCheck: cell('Ra', 0), result: mark(R.ok), resultText: R.stale || R.old?.length ? tOut('BAYAT') : R.ok === true ? tOut('uygun') : R.ok === false ? tOut('UYGUN DEĞİL') : tOut('denetlenmedi'),
     });
   }
   return out;
@@ -518,10 +522,12 @@ export function drawPlan(D, plan, box, { palette = 'viridis', legend = true } = 
 
 // ------------------------------------------------------------------ PDF düzeni
 
+const oldList = (R) => R.old.map((x) => `${x.name} (${x.why})`).join('; ');
 /** Eski sonuç içeren tablo ve sayfanın altındaki uyarı */
 function staleNote(D, rooms) {
-  const old = rooms.filter((R) => R.stale);
+  const old = rooms.filter((R) => R.stale && !R.old?.length);
   if (old.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: old.map((R) => `${R.name} (${R.stale})`).join('; ') }), 8.8, { bold: true, color: BADC });
+  for (const R of rooms) if (R.old?.length) D.para(tOut('{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { name: R.name, list: oldList(R) }), 8.8, { bold: true, color: BADC });
 }
 const chk = (c, d) => (c ? `${fmt(c.value, d)} ${c.op} ${fmt(c.req, d)}` : '—');
 
@@ -629,7 +635,7 @@ export function buildLightReport(model, opts = {}) {
       { t: 'Ra', w: 6, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: tOut('Profil'), w: 11 }, { t: tOut('Sonuç'), w: 8, align: 'center' }],
     rooms.map((R) => {
       const colors = []; colors[8] = markColor(R.ok);
-      return { cells: [R.name, fmt(R.area, 1), fmt(R.stats?.Em, 0), fmt(R.stats?.Uo, 2), R.ugr?.below10 ? '<10' : fmt(R.ugr?.value, 1), fmt(R.Ra, 0), lpdText(R.lpd, R.lpdBasis), R.req?.profile || '—', R.stale ? tOut('BAYAT') : mark(R.ok)], colors };
+      return { cells: [R.name, fmt(R.area, 1), fmt(R.stats?.Em, 0), fmt(R.stats?.Uo, 2), R.ugr?.below10 ? '<10' : fmt(R.ugr?.value, 1), fmt(R.Ra, 0), lpdText(R.lpd, R.lpdBasis), R.req?.profile || '—', R.stale || R.old?.length ? tOut('BAYAT') : mark(R.ok)], colors };
     }), { pt: 7.5 });
     staleNote(D, rooms);
     D.para(tOut('✓ uygun · ✗ uygun değil · – denetlenmedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.'), 8, { color: GREY });
@@ -650,12 +656,12 @@ export function buildLightReport(model, opts = {}) {
         }
         D.heading(tOut('Hesap yüzeyleri'), 3);
         D.table([{ t: tOut('Yüzey'), w: 24 }, { t: tOut('Tür'), w: 16 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Em lx'), w: 8, align: 'right' }, { t: 'Emin', w: 8, align: 'right' }, { t: 'Emax', w: 8, align: 'right' },
-          { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 12, align: 'right' }, { t: '', w: 5, align: 'center' }],
+          { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 12, align: 'right' }, { t: '', w: 8, align: 'center' }],
         (R.surfaces || []).map((s) => {
           const okS = s.main ? R.checks?.filter((c) => c.key === 'Em' || c.key === 'Uo') : null;
           const ok = s.main ? verdict(okS) : s.ok;
           const rEm = s.main ? R.req?.Em : s.reqEm, rUo = s.main ? R.req?.Uo : s.reqUo;
-          const cells = [s.name, s.role, s.measure, fmt(s.Em, 1), fmt(s.Emin, 1), fmt(s.Emax, 1), fmt(s.Uo, 2), fmt(s.g2, 2), rEm != null || rUo != null ? `${fmt(rEm, 0)} / ${fmt(rUo, 2)}` : '—', mark(ok)];
+          const cells = [s.name, s.role, s.measure, fmt(s.Em, 1), fmt(s.Emin, 1), fmt(s.Emax, 1), fmt(s.Uo, 2), fmt(s.g2, 2), rEm != null || rUo != null ? `${fmt(rEm, 0)} / ${fmt(rUo, 2)}` : '—', s.stale ? tOut('BAYAT') : mark(ok)];
           const colors = []; colors[9] = markColor(ok);
           return { cells, colors };
         }), { pt: 7.5 });

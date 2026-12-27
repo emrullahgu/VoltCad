@@ -118,7 +118,7 @@ tutar. Ağ günlüğü kapıya ulaşmadan engellenen eklenti denemelerini de gö
 
 ## Manifest v2
 
-`manifestVersion` yoksa manifest 1 sayılır ve Dalga 2 kuralları aynen geçerlidir. `apiVersion` değişmedi: hâlâ yalnız
+`manifestVersion` yoksa manifest 1 sayılır ve eski kurallar aynen geçerlidir. `apiVersion` değişmedi: hâlâ yalnız
 `1` (getApi() v1). Manifest sürümü ile API sürümü ayrı şeylerdir. Mağaza kataloğundaki `apiVersion` eşleşmesi
 (`src/store/catalog.js`) etkilenmez.
 
@@ -163,6 +163,8 @@ onay kayıtlarını ve imzaları geçersiz kılmaz.
 "yayımcının beyanı" başlığıyla gösterilir ve VoltCAD tarafından denetlenmediği belirtilir. Ağ isteyip `privacy`
 bildirmeyen (v1) eklentide kırmızı bir not çıkar.
 
+<!-- geliştirici -->
+
 ## Protokol ekleri (sürüm 1 içinde, geriye uyumlu)
 
 - uygulama → eklenti: `{vc:1, t:'ping', n}`
@@ -172,6 +174,10 @@ bildirmeyen (v1) eklentide kırmızı bir not çıkar.
 - `createHostChannel` yeni seçenekleri: `ask`, `confirm`, `onPong`, `onNetAttempt`. Yeni yöntemler: `ping(nonce)`,
   `allowSession(izin)`. Seçenekler verilmezse eski davranış aynen sürer.
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## Electron ve CSP
 
 Bu birim `electron/main.cjs`, `electron/preload.cjs` ve `index.html` CSP'sine dokunmaz. Eklenti kodu oluşturucudaki
@@ -180,11 +186,13 @@ Worker'da çalışır. Pencere ayarları ürünleşme güvenlik düzeltmeleriyle
 (`electron/main.cjs` `sec.guardIpc`; ad alanlı kanallarda ipc hub `isTrustedSender`). Eklenti ağ isteği masaüstünde ana süreçten ve çıkış kapısının izin listesiyle gider
 (Electron Security Checklist: bağlam yalıtımı, korumalı alan, IPC gönderen doğrulaması).
 
+<!-- /geliştirici -->
+
 ## Sınırlar (bilerek)
 
 - Worker'da gerçek CPU ve bellek kotası yoktur, tarayıcı böyle bir API sunmaz. Nabız yalnız yanıt veremeyen eklentiyi
   yakalar. Arada yanıt verip yine de çok iş yapan eklentiyi durdurmaz, bunun için yöneticide "Durdur" düğmesi vardır.
-- Yapısal kopya (structured clone) maliyeti boyut denetiminden önce tarayıcıda oluşur (Dalga 2 notu, değişmedi).
+- Yapısal kopya (structured clone) maliyeti boyut denetiminden önce tarayıcıda oluşur<!-- geliştirici --> (Dalga 2 notu, değişmedi)<!-- /geliştirici -->.
 - `privacy` ve `permissionReasons` yayımcının beyanıdır. Doğruluğunu VoltCAD denetleyemez. İnsan incelemesi mağaza
   tarafının işidir (plan §6 K-S2).
 - "Bu oturumda sorma" kalıcı değildir. Kalıcı "her zaman uygula" isteyen kullanıcı izin onayında kutuyu kaldırır.

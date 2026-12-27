@@ -146,14 +146,15 @@ export async function netDialog(view = 'modes') {
       const ds = M.nodes.get(M.defaultSource);
       const dsw = switchList(M).filter((s) => M.branches.get(s.branch)?.source === ds.id);
       const eq = (n) => { const e = sourceEquivalent(n); return !e ? '—' : e.R != null ? `Z ≈ ${nf(Math.hypot(e.R, e.X) * 1000, 2)} mΩ` : `Ilim ≈ ${nf(e.Ilim, 0)} A`; };
+      const WIDE = { style: 'min-width:92px' }; // parametre sütunu geniş: seçim kutuları okunmayacak kadar daralmasın
       const srcRows = draft.sources.map((s, i) => {
         const n = M.nodes.get(`SRC:${s.id}`);
         const keys = Object.keys(SOURCE_DEFAULTS[s.kind]);
         return h('tr', {},
           td(h('b', {}, s.id), h('br'), txtIn(s.name, (v) => edit((D) => { D.sources[i].name = v; }), '80px')),
           td(sel(s.kind, Object.entries(SOURCE_KINDS), (v) => edit((D) => { D.sources[i].kind = v; D.sources[i].params = { ...SOURCE_DEFAULTS[v] }; D.sources[i].role = SOURCE_ROLE[v]; }))),
-          td(sel(s.role, [['normal', t('asıl')], ['backup', t('yedek')]], (v) => edit((D) => { D.sources[i].role = v; }))),
-          td(sel(s.bus, busOpts, (v) => edit((D) => { D.sources[i].bus = v; }))),
+          td(sel(s.role, [['normal', t('asıl')], ['backup', t('yedek')]], (v) => edit((D) => { D.sources[i].role = v; }), WIDE)),
+          td(sel(s.bus, busOpts, (v) => edit((D) => { D.sources[i].bus = v; }), WIDE)),
           td(sel(s.earthing, earthOpts(`(${draft.system || 'TN-S'})`), (v) => edit((D) => { D.sources[i].earthing = v; }))),
           td(sel(s.nEarth, nEarthOpts, (v) => edit((D) => { D.sources[i].nEarth = v; }))),
           td(...keys.map((k) => h('label', { style: 'display:inline-block;margin:0 6px 2px 0;font-size:11px' }, PARAM_LABELS[k], ' ', numIn(s.params[k], (v) => edit((D) => { D.sources[i].params[k] = v; }), '62px')))),

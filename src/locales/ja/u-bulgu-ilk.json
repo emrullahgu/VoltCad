@@ -13,6 +13,5 @@
   "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze不明。PANEL ウィンドウで「Ze Ω」欄または「{button}」のデータを入力してください",
   "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "遮断容量を検証できませんでした: Ik3が不明です。PANEL ウィンドウで「Ik3 kA」欄または「{button}」のデータを入力してください",
   "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "遮断容量を検証できませんでした: ネットワークモデルに追加電源がありますが、プロジェクト電源のデータがありません。PANEL ウィンドウで「{button}」をクリックし、変圧器容量と uk を入力してください",
-  "{label} kilitli ({state}) ama \"{mode}\" modunda {act}": "{label} はロックされています ({state}) が、モード「{mode}」では: {act}",
   "Mod {i}": "モード {i}"
 }

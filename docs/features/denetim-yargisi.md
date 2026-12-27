@@ -8,10 +8,10 @@ Elektrik hesaplarındaki her denetim üç sonuçtan birini verir (`src/verdict.j
 | uygun değil | Denetim yapıldı ve sağlanmadı |
 | kontrol edilemedi | Girdi eksik, boş ya da olanaksız; eksik girdinin adı yazılır |
 
-- Boş alan 0 sayılmaz (`given`, `posOf`). Eksik değer yerine konan sınır değerle bile sağlanmayan koşul kesin "uygun değil"dir (`judge`).
+- Boş alan 0 sayılmaz. Eksik değer yerine konan sınır değerle bile sağlanmayan koşul kesin "uygun değil"dir (`judge`).
 - Genel sonuç yalnız gerekli her denetim yapılıp sağlandıysa "uygun"dur (`overall`). Hiç devresi olmayan panonun sonucu yoktur.
 - Kural motorunda bu durum `unchecked` şiddetiyle, satır kurallarında `unk: true` ile taşınır. Pano penceresi, çizimdeki cetvel, CSV ve
-  PDF aynı `rowStatus` / `panelStatus` sonucunu kullanır. Cetvel çizimle uyumlu değilse PDF ve Word devre satırı da "Uygun" yerine "Kontrol edilemedi" yazar.
+  PDF aynı sonucu kullanır. Cetvel çizimle uyumlu değilse PDF ve Word devre satırı da "Uygun" yerine "Kontrol edilemedi" yazar.
 - Güvenli tarafta olan varsayılanlar (ör. x′ = 0,08 Ω/km, motor η = 0,85) kullanılır ve kabul olarak yazılır.
 
 ## Panoda denetlenemeyen durumlar
@@ -51,7 +51,7 @@ Dinamik motor kalkışı ve flicker de aynı kurala uyar: besleme yolunda eksik 
 motorun kalkışı hesaplanamadıysa ya da emisyon payı için Si / St girilmediyse flicker sonucu da kontrol edilemedidir.
 
 Gücü ya da cos φ değeri girilmemiş yük (yedek devre hariç) yük akışında aynı adadaki bütün gerilim düşümü, harmonik, dengesizlik
-ve motor kalkışı yargılarını belirsiz yapar (`loadData`); gücü girilmemiş motorun kısa devre katkısı `motorPower` ile bildirilir.
+ve motor kalkışı yargılarını belirsiz yapar (`loadData`); gücü girilmemiş motorun kısa devre katkısı ayrıca bildirilir.
 İç ark beyanında yalnız süre ya da ölçüt yazılmışsa (Ip boş) ARC.IAC.VERI verilir.
 
 ## Kaynak verisi eksikse

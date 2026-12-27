@@ -53,7 +53,7 @@ Dosyaları yeniden üretmek için: `node tools/build-plotstyles.mjs` (`--check` 
 ## Saklama
 
 - Çizimin etkin tablosu ve katman stilleri `.vcad` içinde `plotstyle` olarak saklanır. Etkin tablo bir kullanıcı tablosuysa tablonun kendisi de çizime gömülür: çizim başka bilgisayarda aynı çıktıyı verir. O bilgisayarda (ya da aynı oturumda açık başka bir çizimde) aynı adlı ama içeriği farklı bir tablo varsa gömülü tablo yeni bir adla (ör. `ofis-1.ctb`) eklenir, çizim ve onu kullanan sayfa ayarları ona bağlanır ve bir ileti gösterilir.
-- Kullanıcı tabloları bu bilgisayarda tarayıcı deposunda (localStorage) tutulur, en çok 64 tablo. Hiçbir veri ağa gönderilmez.
+- Kullanıcı tabloları bu bilgisayarda tutulur, en çok 64 tablo. Hiçbir veri ağa gönderilmez.
 - Paftadan (layout) basılırken model belgesinin ayarı geçerlidir.
 - Sayfa ayarına bağlı tablo adı DXF'te okunur ve yazılır (LAYOUT / PLOTSETTINGS grup 7). DWG'den okunmaz.
 
@@ -75,6 +75,6 @@ ACI 10, 50, 90, 130, 170, 210 ve 255 ekranda sırasıyla 1, 2, 3, 4, 5, 6 ve 7 i
 
 - Saf mantık: `src/plotstyle/format.js` (ayrıştırıcı / yazıcı), `src/plotstyle/model.js` (model, varsayılan tablolar, uygulama). Arayüz: `src/ext/plotstyles.js`.
 - `plotPdf(doc, {plotStyle})`: `plotStyle` bir tablo kaydı ya da `makeStyler` sonucu olabilir. `null` tabloyu kapatır. Verilmezse `registry.plotStyleFor(doc, o)` sorulur (`setPlotStyleProvider`, `src/ext-api.js`).
-- STB'de nesne stili için ilkelde `p.plotStyle` ya da nesnede `e.plotStyle` (stil adı) okunur. DXF/DWG okuyucusu nesnenin çizim stili adını (390 tutamacı → ACDBPLACEHOLDER / sözlük) bu alana koyduğunda kendiliğinden çalışır.
+- STB'de nesne stili için ilkelde `p.plotStyle` ya da nesnede `e.plotStyle` (stil adı) okunur. DXF/DWG okuyucusu nesnenin çizim stili adını (390 tanıtıcısı → ACDBPLACEHOLDER / sözlük) bu alana koyduğunda kendiliğinden çalışır.
 - Yazdırma diyaloğu için `plotStylePicker(H)` (`{el, read()}`) hazırdır.
 - Testler: `tests/plotstyle.test.js` (tüm fikstürler testte üretilir).

@@ -3,8 +3,9 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
   CURVES, CURVE_KEYS, RANGE_LO, GD_MIN, FAULT_LABEL, DEFAULT_STATE, newDevice, exampleState, coordinate, chartModel, chartSvg, chartEntities,
-  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN as fmtNOut, isProt, LAYER, inOutLang, scSources as coreSources, isLinked, gtGdHata,
+  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN as fmtNOut, isProt, LAYER, inOutLang, isLinked, gtGdHata,
 } from '../mvprot.js';
+import { ikSources, ikDrift, projectLink } from '../mvprotproj.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
@@ -158,11 +159,11 @@ function deviceCard(st, d, i, onChange) {
   return h('div', { class: 'mp-dev', 'data-id': d.id, style: 'border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px' }, head, body);
 }
 
-/** Kısa devre kaynakları (src/mvprot.js) ve görünen adları */
-const scSources = (st) => coreSources(st.devices, getHost().project?.()).map((s) => {
-  const Ik = fmtN(s.I / 1000, 2);
-  return { ...s, label: s.kind === 'bus' ? t('Trafo AG barası — IEC 60909 ({Ik} kA)', { Ik }) : s.kind === 'pano' ? t('Pano {name} — IEC 60909 ({Ik} kA)', { name: s.name, Ik }) : t('{name} AG uçları — IEC 60076-5 ({Ik} kA)', { name: s.name, Ik }) };
-});
+/** Kısa devre kaynakları: pano projesindeki IEC 60909 zinciri ve trafolar */
+function scSources(st) {
+  const label = { bus: (s, Ik) => t('Trafo AG barası — IEC 60909 ({Ik} kA)', { Ik }), pano: (s, Ik) => t('Pano {name} — IEC 60909 ({Ik} kA)', { name: s.name, Ik }), trafo: (s, Ik) => t('{name} AG uçları — IEC 60076-5 ({Ik} kA)', { name: s.name, Ik }) };
+  return ikSources(st, getHost()?.project?.()).map((s) => ({ ...s, label: label[s.kind](s, fmtN(s.I / 1000, 2)) }));
+}
 /** Kaynak akımı yalnız aynı gerilim seviyesindeki alt cihaza önerilir */
 const sameKV = (a, b) => Math.abs(+a - +b) <= 1e-6 * Math.max(Math.abs(+a), Math.abs(+b), 1e-9);
 
@@ -183,7 +184,7 @@ function pairsForm(st, coord, onChange) {
   const { h } = getHost();
   const wrap = h('div', {});
   if (!coord.pairs.length) { wrap.append(h('div', { class: 'muted', style: 'font-size:12px' }, t('Koordinasyon için en az iki koruma cihazı ekleyin (liste kaynaktan yüke sıralıdır).'))); return wrap; }
-  const all = scSources(st);
+  const all = scSources(st), drift = ikDrift(st, getHost()?.project?.(), all);
   for (const p of coord.pairs) {
     const srcs = all.filter((x) => +p.down.U > 0 && sameKV(x.U, p.down.U));
     const pin = (st.pairs[p.down.id] ||= { Imax: '', Imin: '', IminType: '2F', Ie: '', src: 'elle' });
@@ -199,6 +200,8 @@ function pairsForm(st, coord, onChange) {
       h('label', { title: t('Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)') }, t('Ik maks (3 faz) [A] @ {U} kV', { U: p.down.U })), I.num({ Imax: p.pin.Imax ?? pin.Imax }, 'Imax', { min: '0', 'data-imax': p.down.id, oninput: (e) => { pin.Imax = e.target.value === '' ? '' : +e.target.value; pin.src = 'elle'; srcSel.value = 'elle'; onChange(false); } }),
       h('label', {}, t('Ik min [A] ve türü')), h('div', { class: 'row' }, I.num(pin, 'Imin', { min: '0', placeholder: t('isteğe bağlı') }), I.sel(pin, 'IminType', [['2F', t('faz-faz')], ['3F', t('3 faz')]], false)),
       h('label', { title: t('Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)') }, t('Ik1 faz-toprak [A]')), I.num(pin, 'Ie', { min: '0', placeholder: t('isteğe bağlı') }));
+    const old = drift.find((x) => x.id === p.down.id && x.now != null);
+    if (old) g.append(h('label', {}, ''), h('button', { class: 'btn small', type: 'button', 'data-act': 'ikrefresh', onclick: () => { pin.Imax = Math.round(old.now); onChange(true); } }, t('Ik maks yenile ({Ik} kA)', { Ik: fmtN(old.now / 1000, 2) })));
     wrap.append(h('div', { style: 'border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px' },
       h('div', { style: 'font-size:12px;font-weight:700' }, h('span', { 'data-pairname': p.down.id }, pairName(p)), h('span', { class: 'muted', style: 'font-weight:400', 'data-conn': p.down.id }, ` (${connText(p)})`)), g));
   }
@@ -215,12 +218,15 @@ function badge(status, extra = '') {
   return status === 'ok' ? h('span', { class: 'ok', style: OKS }, t('UYGUN')) : status === 'bad' ? h('span', { class: 'bad', style: BADS }, t('UYGUN DEĞİL')) : h('span', { class: 'muted' }, t('değerlendirilemedi') + (extra ? ' ' + extra : ''));
 }
 const fmtN = (v, d = 2) => fmtNOut(v, d, getLang());
+/** Projeden alınan akım ve trafo verisi hâlâ geçerli mi */
+const linkOf = (st) => { const H = getHost(); return projectLink(st, H?.project?.(), (H?.modelDoc || H?.doc)?.net); };
 const tS = (tv, out = false) => (tv == null ? '—' : tv === Infinity ? (out ? tOut('açmaz') : t('açmaz')) : (out ? fmtNOut : fmtN)(tv, 3));
 function resultsView(st, coord, onApply) {
   const H = getHost(), { h, fmt } = H;
   const out = [];
   for (const e of coord.errors) out.push(h('div', { class: 'bad', style: 'font-size:12px;color:var(--danger)' }, e));
   for (const w of coord.warns) out.push(h('div', { style: 'color:var(--warn);font-size:12px' }, '⚠ ' + w));
+  for (const x of protFindings({}, { link: linkOf(st) })) out.push(h('div', { 'data-mp': 'link', style: 'color:var(--warn);font-size:12px' }, '⚠ ' + x.message));
   if (coord.pairs.length) {
     const rows = [];
     for (const p of coord.pairs) {
@@ -551,7 +557,7 @@ registerReportSection((D, ctx = {}) => {
   }
   for (const t of coord.trafos) if (t.calc && !t.prot) D.para(`${t.tr.name}: ${tOut('Listede trafonun üstünde {U1} kV koruma cihazı yok — kontroller yapılmadı.', { U1: f(t.calc.U1, 3) })}`, 8, { color: WARNC, gap: 0.4 });
   // uygunsuzluklar (çiftler, ardından trafo kontrolleri — eski sıra ve metin): bulgu şemasıyla (src/rules/calcfind.js)
-  for (const x of protFindings(coord, { f, report: true })) reportFinding(ctx, x);
+  for (const x of protFindings(coord, { f, report: true, link: linkOf(st) })) reportFinding(ctx, x);
   D.para(tOut('Kabuller ve sınırlamalar: {text}', { text: tOut(NOTE) }), 7.6, { color: '0.3 0.3 0.35' });
 });
 

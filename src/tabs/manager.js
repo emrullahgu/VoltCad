@@ -10,7 +10,7 @@ import { packView, savedModelView } from '../layout/spaceview.js';
 import { recKey, newId } from './session.js';
 import { stringifyIdle } from '../bigjson.js';
 import { rememberStart, hasWork } from './emptydoc.js';
-import { projectKeys, projectFor, storeProject, projectSig, readProjects, NO_KEY } from './projects.js';
+import { projectKeys, projectFor, storeProject, projectSig, readProjects, ownerNote, NO_KEY } from './projects.js';
 import { projectSaved } from '../ext-api.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -45,6 +45,8 @@ export function createTabs(o) {
   // fresh: NEW ile açılmış, hiç kaydedilmemiş çizim. "Yeni çizim.dxf" bir dosya değildir: projesi o adla saklanmaz, değişikliği sorulur
   const keysOf = (tab) => (tab.fresh || !store ? [] : projectKeys(info(tab)));
   const blank = (tab) => !info(tab).name && !tab.doc.items.size && !tab.doc.dirty;
+  /** Başlangıç ekranında yalnız pano girildi (geri alma adımı oluşsa da çizim yoktur): belge boş kalır, panolar yeni çizime geçer */
+  const onlyPanels = (tab) => { const d = tab.doc, L = [...d.undoStack, ...d.redoStack]; return tabs.length === 1 && !info(tab).name && !d.items.size && !d.net && !tab.projFull && L.length > 0 && L.every((op) => op.hooks?.pano); };
   const isBlank = () => tabs.length === 1 && blank(active);
   const visible = () => (isBlank() ? [] : tabs);
   const byPath = (p) => { const k = pathKey(p); return k ? tabs.find((x) => { const i = info(x); return pathKey(i.filePath) === k || pathKey(i.savePath) === k; }) || null : null; };
@@ -160,6 +162,8 @@ export function createTabs(o) {
   };
   /** Başlangıç ekranında çizimsiz girilmiş, başka yerde kopyası olmayan pano var mı: dosya açılmadan önce yeni çizime alınır (main.js), yoksa dosyanınki onu ezer */
   const startTyped = () => !!store && !!H.setProject && isBlank() && !startOwned() && projSigNow() !== projectSig(core.newProject());
+  /** Çizim yokken gösterilen dolu pano projesi önceki oturumun çiziminin mi → sahibinin anahtarı, değilse null */
+  const startOwner = () => (store && H.setProject && isBlank() && startOwned() && projSigNow() !== projectSig(core.newProject()) ? readProjects(store).owner : null);
   function carryStart(keep) {
     if (!keep && startOwned()) { H.setProject?.(core.newProject()); return; }
     const s = projSigNow();
@@ -388,6 +392,7 @@ export function createTabs(o) {
   function onDoc(kind, inf) {
     if (inf?.switch) return;
     active.rev++; undrop([active]);
+    if (kind === 'change' && active.doc.dirty && onlyPanels(active)) { active.doc.dirty = false; core.titleChanged?.(); }
     if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = projSigNow(); if (!x.doc.dirty) rememberStart(x.doc); markCarried(x); keepProject(); checkMemory(); changed('open'); }, 0); }
   }
   function background(doc, kind) {
@@ -420,7 +425,7 @@ export function createTabs(o) {
   }
 
   return {
-    tabs, sid, info, get active() { return active; }, visible, isBlank, switchTo, beforeOpen, enter, openFailed, enterNew, startTyped, newName,
+    tabs, sid, info, get active() { return active; }, visible, isBlank, switchTo, beforeOpen, enter, openFailed, enterNew, startTyped, startNote: () => ownerNote(startOwner()), newName,
     expectReload: (p) => { reloadKey = pathKey(p); }, closeTab, closeActive: () => closeTab(active), closeMany, saveAll,
     step: (d) => switchTo(neighbor(tabs, active, d)), move: (tab, i) => { const r = moveTab(tabs, tab, i); if (r) changed('order'); return r; },
     anyDirty: () => tabs.some(unsaved), confirmQuit, discardActive,

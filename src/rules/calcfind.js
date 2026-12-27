@@ -10,7 +10,7 @@
 // Madde numaraları kendi ifademizle verilir; standart metni kopyalanmaz.
 import { t, tOut, N_, numLocale, localeNum, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
-import { toOut } from '../i18nout.js';
+import { toOut, pctOut, pctUi } from '../i18nout.js';
 // report: true iken ileti PDF raporuna (ctx.issues) yazılır → çıktı dili. İşlev içinde `const i18n = report ? I18N_OUT : I18N_UI`;
 // çıkarıcı `i18n.t('…')` anahtarlarını toplar, çalışma anında arayüz dili (t) ya da çıktı dili (tOut) seçilir.
 const I18N_UI = i18n;
@@ -125,8 +125,9 @@ export function harmFindings(r, { f = fmtH, report = false } = {}) {
 /**
  * Koruma koordinasyonu (src/mvprot.js coordinate() sonucu) → ham bulgular.
  * Sıra, rapor bölümünün sırasıdır: tüm çiftlerin uygunsuz durumları, ardından trafo kontrolleri.
+ * link: projeyle bağ (src/mvprotproj.js projectLink) — eskiyen akım ve projede karşılığı olmayan trafo.
  */
-export function protFindings(coord, { f = fmtF, report = false } = {}) {
+export function protFindings(coord, { f = fmtF, report = false, link = null } = {}) {
   const i18n = report ? I18N_OUT : I18N_UI;
   const out = [];
   if (!coord) return out;
@@ -143,21 +144,24 @@ export function protFindings(coord, { f = fmtF, report = false } = {}) {
     const code = (c.key ? c.key === 'inrush' : /^Mıknatıslanma/.test(c.label)) ? 'PROT.INRUSH' : 'PROT.WITHSTAND';
     out.push(mk(code, i18n.t('Koruma koordinasyonu: {name} {label} sağlanmıyor', { name: t.tr.name, label: c.label }), `tr:${idOf(t.tr)}:${ck}`, { data: { trafo: t.tr.name, prot: t.prot?.name ?? null } }));
   }
-  // eksik eğri: süre farkı iyimser yönde, "uygun" denemez (aşağıdaki cihaz hatası aynı metinse yinelenmez)
-  const gaps = new Set([...(coord.pairs || []).flatMap((p) => p.cases || []), ...(coord.trafos || []).flatMap((t) => t.checks || [])].map((c) => c.gap).filter((g) => g && !(coord.errors || []).includes(g)));
-  for (const g of gaps) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: g }), `gap:${g}`));
-  // yapılamayan denetim: girilmemiş Ik maks, süresi bilinmeyen cihaz, üstünde koruması olmayan trafo
-  const miss = (text, key) => { if (!(coord.errors || []).includes(text)) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: text }), key)); };
+  // denetlenemeyen çift / trafo: sonuç listesinde sessiz kalmaz. Alt cihazın açmadığı akım eksik girdi değildir; ama çiftin hiçbir durumu
+  // denetlenemediyse ("üst cihaz yedek koruma" dahil) o da yazılır: çift için yargı yoktur
+  const unk = (key, message) => out.push(mk('PROT.INPUT', message, key)), lost = new Set((link?.ik || []).filter((x) => x.now == null).map((x) => x.id));
   for (const p of coord.pairs || []) {
-    const cs = p.cases || [], name = `${p.up.name} → ${p.down.name}`, id = `${idOf(p.up)}>${idOf(p.down)}`;
-    if (!cs.some((c) => c.key === 'max')) miss(`${name}: ${i18n.t('Ik maks (3 faz) girilmedi')}`, `imax:${id}`);
-    const none = cs.every((c) => c.status === 'na' && !c.unk);
-    for (const c of cs) if (c.status === 'na' && !c.gap && (c.unk || none) && !(coord.errors || []).includes(c.reason)) miss(`${name}, ${c.label}: ${c.reason}`, `na:${id}:${c.key}`);
+    const cs = p.cases || [], names = { name: p.up.name, name2: p.down.name }, id = `${idOf(p.up)}>${idOf(p.down)}`, none = cs.every((c) => c.status === 'na' && !c.unk);
+    if (!cs.length) unk(`noik:${id}`, i18n.t('Koruma koordinasyonu: {name} → {name2}: Ik maks (3 faz) girilmedi, kontrol edilemedi (alt cihaz konumunda arıza akımı girilmedi)', names));
+    else if (!cs.some((c) => c.key === 'max')) unk(`imax:${id}`, i18n.t('Koruma koordinasyonu: {v1}', { v1: `${names.name} → ${names.name2}: ${i18n.t('Ik maks (3 faz) girilmedi')}` }));
+    // kaynağı kalkmış akım aşağıda bir kez, ne yapılacağıyla yazılır (lost)
+    for (const c of cs) if (c.status === 'na' && (!c.noTrip || none) && !(c.srcMiss && lost.has(p.down.id))) unk(`na:${id}:${c.key || c.label}`, i18n.t('Koruma koordinasyonu: {name} → {name2}, {label}: kontrol edilemedi ({reason})', { ...names, label: c.label, reason: c.reason }));
   }
   for (const t of coord.trafos || []) {
-    if (t.calc && !t.prot) miss(`${t.tr.name}: ${i18n.t('Listede trafonun üstünde {U1} kV koruma cihazı yok — kontroller yapılmadı.', { U1: f(t.calc.U1, 3) })}`, `tr:${idOf(t.tr)}:prot`);
-    for (const c of t.checks || []) if (c.status === 'na' && !c.gap) miss(`${t.tr.name} ${c.label}: ${c.reason}`, `tr:${idOf(t.tr)}:${c.key}:na`);
+    if (!t.error && !t.prot) unk(`tr:${idOf(t.tr)}:noprot`, i18n.t('Koruma koordinasyonu: {name} kontrol edilemedi (listede trafonun üstünde {U1} kV koruma cihazı yok)', { name: t.tr.name, U1: f(t.calc?.U1, 3) }));
+    for (const c of t.checks || []) if (c.status === 'na') unk(`na:tr:${idOf(t.tr)}:${c.key || c.label}`, i18n.t('Koruma koordinasyonu: {name} {label} kontrol edilemedi ({reason})', { name: t.tr.name, label: c.label, reason: c.reason }));
   }
+  for (const x of link?.ik || []) unk(`link:ik:${x.id}`, x.now == null ? i18n.t('Koruma koordinasyonu: {name} için Ik maks {was} A alındığı kaynakta artık yok — KORUMA penceresinde kaynağı yeniden seçin', { name: x.down, was: f(x.was, 0) })
+    : i18n.t('Koruma koordinasyonu: {name} için Ik maks eski: kayıtta {was} A, projede şimdi {now} A; denetim şimdiki akımla yapıldı — KORUMA penceresinde yenileyin', { name: x.down, was: f(x.was, 0), now: f(x.now, 0) }));
+  for (const x of link?.trafo || []) unk(`link:tr:${x.id}`, x.project ? i18n.t('Koruma koordinasyonu: {name} ({Sr} kVA, uk %{uk}) projedeki trafolarla uyuşmuyor ({list})', { name: x.name, Sr: f(x.Sr, 0), uk: f(x.uk, 2), list: x.project.map((s) => `${f(s.Sr, 0)} kVA, uk ${report ? pctOut(f(s.uk, 2)) : pctUi(f(s.uk, 2))}`).join('; ') })
+    : i18n.t('Koruma koordinasyonu: {name} şebeke S"k {was} MVA, projede şimdi {now} MVA', { name: x.name, was: f(x.SkQ, 0), now: f(x.SkQnow, 0) }));
   // girdisi hatalı cihaz değerlendirilemez: rapor sonucunda da yer alır
   for (const e of coord.errors || []) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: e }), `err:${e}`));
   for (const t of coord.trafos || []) if (t.error) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: t.error }), `tr:${idOf(t.tr)}:err`));

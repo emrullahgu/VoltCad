@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "제거할 기존 조명기구: {n}개(요약 문자 포함). 둘 다 유지하면 물량과 회로 전력에 모두 계산됩니다.",
+  " — kaldırılan eski armatür: {n}": " — 제거한 기존 조명기구: {n}",
+  "Silinmeyecekler: {list}": "삭제되지 않는 항목: {list}",
+  "Bu odada önceki AYD yerleşimi var": "이 방에 이전 AYD 배치가 있습니다",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD: 이전 배치에서 유지된 항목은 새 항목과 함께 물량에 계산됩니다: {list}",
+  "devreye atanmış: {v}": "회로에 할당됨: {v}",
+  "tipi değiştirilmiş": "종류 변경됨",
+  "yeri değiştirilmiş": "위치 변경됨",
+  "verisi değiştirilmiş": "데이터 변경됨",
+  "değişip değişmediği bilinmiyor": "변경 여부를 알 수 없음",
+  "özet yazısı": "요약 문자",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "AC 케이블 길이 미입력: 자동 단면적 {S} mm²는 전류만으로 선정됨",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "AC 단면적 {S} mm²는 전류로 선정됨: {max} mm²도 전압강하 한계 {lim}%를 만족하지 못함",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "AC 단면적 {S} mm²: 전압강하로 결정됨(전류만으로는 {Si} mm²로 충분, ΔU {vd}% > {lim}%)",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "AC 단면적 {S} mm²: 전류로 결정됨(전압강하 한계도 만족)"
+}

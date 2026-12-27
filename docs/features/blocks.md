@@ -2,14 +2,14 @@
 
 Blok tanımlama ve kullanma işlerinin tamamı tek bir eklentide toplanır: blok tanımlama diyaloğu, önizlemeli ekleme diyaloğu ve "Bloklar" paleti, öznitelik tanımı, öznitelik düzenleme ve yönetimi, blok düzenleyici (yerinde düzenleyip tanıma geri kaydetme), bloğu ya da seçimi yeni dosyaya yazma, kullanılmayanları önizleyerek temizleme ve çizim denetimi. Her belge değişikliği **tek geri alma adımıdır**.
 
-Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`, `tests/r6-blok.test.js`, `tests/r6-blok-dosya.test.js`, `tests/r6-blok-komut.test.js`, `tests/r6-blok-inceleme.test.js`. Yerleştirme aracı `src/block/inserttool.js`, yeniden adlandırma `src/block/rename.js`.
+Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`, `tests/r6-blok.test.js`, `tests/r6-blok-dosya.test.js`, `tests/r6-blok-komut.test.js`, `tests/r6-blok-inceleme.test.js`. <!-- geliştirici -->Yerleştirme aracı `src/block/inserttool.js`, yeniden adlandırma `src/block/rename.js`.<!-- /geliştirici -->
 
 ## Komutlar
 
 | Komut | Türkçe / kısa | İş |
 |---|---|---|
-| `BLOCKDLG` | `BLOKDLG`, `BLOKDIYALOG` | Blok tanımla diyaloğu |
-| `INSERTDLG` | `BLOKEKLE`, `EKLEDLG` | Önizlemeli blok ekleme diyaloğu |
+| `BLOCK`, `B`, `BLOCKDLG` | `BLOK`, `BLOKDLG`, `BLOKDIYALOG` | Blok tanımla diyaloğu |
+| `INSERT`, `I`, `INSERTDLG` | `EKLE`, `BLOKEKLE`, `EKLEDLG` | Önizlemeli blok ekleme diyaloğu |
 | `ATTDEF` | `ATT`, `OZNTANIM` | Öznitelik tanımı |
 | `-ATTDEF` | `-ATT`, `-OZNTANIM` | Komut satırından öznitelik tanımı: kipler, etiket, istem, değer, [Yasla/Stil] nokta, yükseklik, açı; noktada Enter öncekinin altına hizalar (Annotative ve Multiple lines kipleri yok) |
 | `EATTEDIT` | `OZNDUZENLE` | Bir eklemenin özniteliklerini düzenle (değer, yükseklik, açı, katman, renk) |
@@ -19,7 +19,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | `BEDIT` | `BE`, `BLOKDUZENLE` | Blok düzenleyici |
 | `BSAVE` / `BCLOSE` | `BKAYDET` / `BKAPAT` | Blok düzenleyicide kaydet / kapat |
 | `WBLOCK` | `W`, `BLOKYAZ` | Blok, seçim ya da tüm çizim → yeni `.dxf` / `.vcad` |
-| `PURGEDLG` | `ARINDIRDLG` | Kullanılmayanları önizleyerek temizle |
+| `PURGE`, `PU`, `PURGEDLG` | `ARINDIR`, `ARINDIRDLG` | Kullanılmayanları önizleyerek temizle |
 | `AUDIT` | `DENETLE` | Denetim raporu ve onarım |
 | `BLOCKPROPS` | `BLOKOZELLIK` | Blok tanımı özellikleri |
 
@@ -59,21 +59,21 @@ Değişkenler: `ATTREQ` 0 ise eklemede değer sorulmaz (varsayılanlar yazılır
 
 Blok içindeki **ByBlock** renk, çizgi tipi ve kalınlık eklemeninkini alır; ekleme ByLayer ise eklemenin **katmanındaki** değer kullanılır. Katman 0'daki nesneler eklemenin katmanına geçer. İç içe bloklarda da böyledir. Sabit öznitelik tanımı ekleme ile birlikte çizilir; X ve BURST'te metni kaybolmaz.
 
-Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blokların önizlemeli listesi. Son kullanılanlar ★ ile başta durur (yalnız bu cihazda, `localStorage` `voltcad.blocks.recent`). Bir bloğa tıklayınca son ölçek ve açıyla, yerleştirme başlar, öznitelik değerleri `ATTREQ` / `ATTDIA`'ya göre sorulur (pencerede *Vazgeç* eklemeyi iptal eder); çift tıklayınca INSERT diyaloğu açılır. ✎ BEDIT'i, ⚙ blok özelliklerini açar.
+Sağ panelde **Bloklar** sekmesi: tüm komutların düğmeleri ve çizimdeki blokların önizlemeli listesi. Son kullanılanlar ★ ile başta durur (yalnız bu cihazda). Bir bloğa tıklayınca son ölçek ve açıyla, yerleştirme başlar, öznitelik değerleri `ATTREQ` / `ATTDIA`'ya göre sorulur (pencerede *Vazgeç* eklemeyi iptal eder); çift tıklayınca INSERT diyaloğu açılır. ✎ BEDIT'i, ⚙ blok özelliklerini açar.
 
 ## BLOCK diyaloğu (BLOCKDLG)
 
 - **Ad**: var olan bir ad yazılırsa yeniden tanımlama onayı istenir. Onaylanırsa bütün eklemeler (model ve paftalar) yeni tanımla yeniden çizilir. Ad büyük/küçük harf duyarsızdır (AutoCAD gibi): `KAPI` varken `kapi` yazmak onu yeniden tanımlar; Türkçe `ı` ayrı harftir. Görünürlük durumlu (dinamik) blok yeniden tanımlanınca durumları kalkar, onay iletisi bunu söyler. Dış başvuru bloğu yeniden tanımlanamaz. Yasak karakterler: `< > / \ " : ; ? * | = ,` ve ters tırnak. `*` ile başlayan adlar sistem bloklarına ayrılmıştır.
 - **Baz noktası**: X/Y girilir ya da ekranda seçilir. Varsayılan, seçimin sınır kutusunun sol alt köşesidir. Tanımın nesneleri baz noktası 0,0 olacak biçimde taşınır (çekirdek BLOCK aracıyla aynı kabul).
 - **Nesneler**: *Koru* (çizimde kalır), *Bloğa dönüştür* (silinir, yerine tek ekleme gelir; ATTDEF varsa ekleme varsayılan değerli özniteliklerle gelir), *Sil*. Seçimde bu bloğa (dolaylı da olsa) başvuran bir ekleme varsa tanım reddedilir, çünkü döngüsel başvuru oluşurdu.
-- **Davranış**: *Açıklayıcı* (tanım kâğıt boyutunda tutulur, ekleme ek açıklama ölçeğini izler; [annoscale](annoscale.md)), *Eşit ölçekle* (eklemede X = Y = Z), *Parçalanmaya izin ver*. Kapalıysa X / EXPLODE bu bloğun eklemelerini parçalamaz. Bunu `registerExploder('INSERT')` kancası boş liste döndürerek yapar, INSERT diyaloğundaki "Parçala" da reddedilir.
+- **Davranış**: *Açıklayıcı* (tanım kâğıt boyutunda tutulur, ekleme ek açıklama ölçeğini izler; [annoscale](annoscale.md)), *Eşit ölçekle* (eklemede X = Y = Z), *Parçalanmaya izin ver*. Kapalıysa X / EXPLODE bu bloğun eklemelerini parçalamaz. <!-- geliştirici -->Bunu `registerExploder('INSERT')` kancası boş liste döndürerek yapar, <!-- /geliştirici -->INSERT diyaloğundaki "Parçala" da reddedilir.
 - **Ayarlar**: *Blok birimi* (INSUNITS kodu; eklemede çizim birimine çevrilir) ve *Açıklama*.
 
 Tanım alanları (`doc.blocks` değerine eklenir, `.vcad`'e olduğu gibi yazılır): `description`, `units`, `explodable` (yalnız `false` yazılır), `scaleUniform`, `annotative`.
 
 ## INSERT diyaloğu (INSERTDLG) ve palet
 
-- Aramalı ve önizlemeli blok ızgarası. Önizleme `src/palettes.js blockPreviewSvg` ile çizilir; metinler kaçışlıdır.
+- Aramalı ve önizlemeli blok ızgarası. <!-- geliştirici -->Önizleme `src/palettes.js blockPreviewSvg` ile çizilir; metinler kaçışlıdır.<!-- /geliştirici -->
 - Yan bölümde büyük önizleme, nesne ve ekleme sayısı, birim, "parçalanamaz" işareti ve açıklama gösterilir.
 - **Ekleme noktası**: ekranda (canlı önizlemeli yerleştirme aracı) ya da X/Y.
 - **Ölçek ve dönme**: X/Y/Z ölçeği, *Eşit ölçek*, açı (°), *Blok birimini çizim birimine çevir* (ör. m tanımlı blok, mm çizimde ×1000). Birimlerden biri tanımsızsa (AU, ışık yılı, parsek) ölçek ×1 uygulanır ve uyarı verilir.
@@ -89,7 +89,7 @@ Tanım alanları (`doc.blocks` değerine eklenir, `.vcad`'e olduğu gibi yazıl�
 
 ## ATTDEF
 
-Diyalogda şunlar girilir: kip (Görünmez, Sabit, Doğrula, Ön ayarlı, Konumu kilitle), etiket, istem, varsayılan değer, hizalama (Sol / Orta / Sağ / Ortala), yazı stili, yükseklik ve açı. *Önceki özniteliğin altına hizala* açıksa nokta istenmez, önceki tanımın yüksekliğinin 1,5 katı aşağıya konur. Etiket büyük harfe çevrilir. Boşluk, `!`, `<`, `>` ve `"` içeremez. Tanım geçerli katmana eklenir; ardından BLOCKDLG ya da BEDIT ile bloğa katılır. DXF 70 bayrakları: 1 görünmez, 2 sabit, 4 doğrula, 8 ön ayarlı. "Konumu kilitle" `lockPosition` alanıdır.
+Diyalogda şunlar girilir: kip (Görünmez, Sabit, Doğrula, Ön ayarlı, Konumu kilitle), etiket, istem, varsayılan değer, hizalama (Sol / Orta / Sağ / Ortala), yazı stili, yükseklik ve açı. *Önceki özniteliğin altına hizala* açıksa nokta istenmez, önceki tanımın yüksekliğinin 1,5 katı aşağıya konur. Etiket büyük harfe çevrilir. Boşluk, `!`, `<`, `>` ve `"` içeremez. Tanım geçerli katmana eklenir; ardından BLOCKDLG ya da BEDIT ile bloğa katılır. DXF 70 bayrakları: 1 görünmez, 2 sabit, 4 doğrula, 8 ön ayarlı. 
 
 ## EATTEDIT
 
@@ -129,7 +129,7 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
 
 ## PURGE diyaloğu (PURGEDLG)
 
-- Kullanılmayan bloklar, katmanlar, çizgi tipleri, yazı stilleri ve ölçü stilleri ağaç olarak, kutucuklarla listelenir. Tarama `src/hygiene.js purgeScan` ile yapılır (HIJYEN ile aynı kurallar). Kullanım erişilebilirlikle bulunur: model, paftalar ve kullanılan blokların içi taranır. Bu yüzden yalnız kullanılmayan bir bloğun içinde kullanılan iç içe bloklar da ilk taramada listelenir.
+- Kullanılmayan bloklar, katmanlar, çizgi tipleri, yazı stilleri ve ölçü stilleri ağaç olarak, kutucuklarla listelenir. Tarama HIJYEN ile aynı kurallarla yapılır. Kullanım erişilebilirlikle bulunur: model, paftalar ve kullanılan blokların içi taranır. Bu yüzden yalnız kullanılmayan bir bloğun içinde kullanılan iç içe bloklar da ilk taramada listelenir.
 - *Sıfır uzunluklu geometri ve boş yazılar* seçeneği sayısıyla gösterilir.
 - *Temizlenemeyenleri göster*: bloklar için model / pafta / iç içe başvuru sayıları, katmanlar için neden (0 katmanı, DEFPOINTS, geçerli katman, dış başvuru, nesne sayısı) gösterilir.
 - Tarama hangi sekmede olursanız olun modeli ve bütün paftaları kapsar. BEDIT'te açık olan blok ve içindekiler temizlenmez.
@@ -159,10 +159,9 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
 - Çekirdek `PURGE` taraması (`src/modify.js purgeInfo`) model + bütün paftalara bakar; yalnız eklenti yüklenmemişse kullanılan yedektir ve geri alınamaz.
 - Çekirdek `PURGE`, BEDIT gizleme süzgecinden etkilenmez.
 
-- **Dosya:** hiç eklemesi olmayan blok tanımı da DXF'e yazılır (önceden sessizce düşüyordu); yalnız PURGE siler. Anonim, dış referansa bağlı ve sayım tablosu blokları hariçtir. Görünürlük durumlu bloğun bütün durumları, eklemesi olmasa da, ayrı blok olarak yazılır ve VoltCAD açınca tek bloğa döner; durum bloğunun adı çizimdeki başka bir blokla çakışırsa sonuna sayı eklenir. Etkin olmayan durumların öznitelik değerleri eklemenin VOLTCAD XDATA'sında (`_attv`) saklanır. DXF'ten açılan çizimde adı değişen çizgi tipi ve yazı stili kaynak kaydında, tutamacı değişmeden yeni adı alır (`src/dxf/patchwriter.js`).
-
 ## Sınırlar
 
+- **Dosya:** hiç eklemesi olmayan blok tanımı da DXF'e yazılır (önceden sessizce düşüyordu); yalnız PURGE siler. Anonim, dış referansa bağlı ve sayım tablosu blokları hariçtir. Görünürlük durumlu bloğun bütün durumları, eklemesi olmasa da, ayrı blok olarak yazılır ve VoltCAD açınca tek bloğa döner; durum bloğunun adı çizimdeki başka bir blokla çakışırsa sonuna sayı eklenir. Etkin olmayan durumların öznitelik değerleri eklemenin VOLTCAD XDATA'sında<!-- geliştirici --> (`_attv`)<!-- /geliştirici --> saklanır. DXF'ten açılan çizimde adı değişen çizgi tipi ve yazı stili kaynak kaydında, tutamacı değişmeden yeni adı alır<!-- geliştirici --> (`src/dxf/patchwriter.js`)<!-- /geliştirici -->.
 - Betikte ve LISP `command` içinde `-INSERT ad=dosya` kullanılamaz: dosya eşzamansız okunduğundan sıradaki girdiler araca ulaşmaz. Dosyayı önce `INSERTFILE` ile ekleyin.
 - Dosyadan eklemede dosyanın yalnız model alanı alınır (paftalar ve OLE nesneleri alınmaz); WBLOCK DWG yazmaz (`.dxf` / `.vcad`). `BASE` yalnız model alanı içindir.
 - `RENAME`: görünüm, UCS, pencere, malzeme, çoklu kılavuz ve tablo stilleri yok. PURGE: grup, malzeme, tablo / kılavuz stili yok; sıfır uzunluklu geometri ile boş yazı birlikte temizlenir.

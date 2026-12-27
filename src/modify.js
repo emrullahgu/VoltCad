@@ -64,10 +64,12 @@ export function elevationOf(e) {
 // birleşen nesnenin kaynaktan aldığı özellikler (şekil ve kimlik dışında)
 const JOIN_PROPS = ['layer', 'colorIndex', 'color', '_hex', 'colorName', 'lineType', 'lineTypeScale', 'lineweight', 'thickness', 'transparency', 'transparencyType',
   'plotStyleName', 'plotStyle', 'plotStyleHandle', 'materialName', 'material', 'materialHandle', 'isVisible'];
-/** JOIN / PEDIT Birleştir sonucu kaynağın özelliklerini taşır (AutoCAD) */
-export function joinProps(e0) {
+// kaynağın taşıdığı VoltCAD verisi: etiketin izlediği alan kimliği, devre, tel, acil, aydınlatma grubu, oda açıklığı, hesap yüzeyi
+const JOIN_DATA = ['_fid', '_circuit', '_wire', '_acil', '_lgrp', '_roomop', '_calcsurf', 'xdata'];
+/** JOIN / PEDIT Birleştir sonucu kaynağın özelliklerini ve verisini taşır (AutoCAD) */
+export function joinProps(e0, keys = [...JOIN_PROPS, ...JOIN_DATA]) {
   const o = {}, e = uprightClone(e0);
-  for (const k of JOIN_PROPS) if (e[k] !== undefined) o[k] = clone(e[k]);
+  for (const k of keys) if (e[k] !== undefined) o[k] = clone(e[k]);
   o.colorIndex ??= 256;
   return o;
 }
@@ -556,7 +558,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     if (p) {
       const { segs, thinned } = plotHatchSegments(p, { minStep: 0, minPeriod: 0, maxSegs: 200000 });
       if (thinned) return null; // çok yoğun: desenin bir bölümü sessizce atılmaz, tarama olduğu gibi kalır
-      const props = joinProps(e); delete props.thickness;
+      const props = joinProps(e, JOIN_PROPS); delete props.thickness;
       if (segs.length) return segs.map(([x0, y0, x1, y1]) => (x0 === x1 && y0 === y1 ? { type: 'POINT', ...clone(props), position: { x: x0, y: y0, z: 0 } } : { type: 'LINE', ...clone(props), startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } }));
     }
   }

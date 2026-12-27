@@ -33,6 +33,8 @@ export const DEFAULT_MASK = MASK_ALL;
 
 /** Büyük/küçük harf ve Türkçe İ/ı duyarsız anahtar (AutoCAD katman adları harf duyarsızdır) */
 export const fold = (s) => String(s ?? '').toUpperCase().replace(/İ/g, 'I');
+/** Katman kimliği: harf duyarsız ama KABLO_I ≠ KABLO_İ, ı ≠ i (AutoCAD'de ayrı katmanlardır); fold yalnız yazılan adlar ve çakışma denetimi içindir */
+export const layerKey = (s) => String(s ?? '').replace(/ı/g, '\uE001').replace(/İ/g, '\uE002').toUpperCase();
 
 /** Katmanın durum kaydına giren özellikleri */
 export function snapLayer(L) {
@@ -133,8 +135,8 @@ const PROP_KEYS = LS_PROPS.map((p) => [p.bit, p.key]);
  */
 export function computeRestore(doc, state, { mask = state.mask, offMissing = false, setCurrent = true, currentLayer = null } = {}) {
   const edits = [];
-  const docKeys = new Map([...doc.layers.keys()].map((n) => [fold(n), n]));
-  const inDoc = (n) => (doc.layers.has(n) ? n : docKeys.get(fold(n))); // birebir ad önceliklidir (KABLO_I ≠ KABLO_İ)
+  const docKeys = new Map([...doc.layers.keys()].map((n) => [layerKey(n), n]));
+  const inDoc = (n) => (doc.layers.has(n) ? n : docKeys.get(layerKey(n))); // birebir ad önceliklidir
   const byName = new Map(); // çizimdeki katman → durum girdisi
   for (const L of state.layers) { const n = inDoc(L.name); if (n != null && (!byName.has(n) || L.name === n)) byName.set(n, L); }
   const missing = state.layers.filter((L) => inDoc(L.name) == null).map((L) => L.name);
@@ -266,7 +268,7 @@ export function filterMatch(L, f, { counts = null } = {}) {
   if (!f) return true;
   let ok;
   if (f.type === 'group') {
-    ok = groupSet(f).has(fold(L.name));
+    ok = groupSet(f).has(layerKey(L.name));
   } else {
     const r = f.rules || {};
     ok = true;
@@ -293,7 +295,7 @@ function groupSet(f) {
   const arr = f.layers;
   if (!Array.isArray(arr)) return EMPTY;
   let c = groupCache.get(arr);
-  if (!c || c.n !== arr.length) { c = { n: arr.length, set: new Set(arr.map(fold)) }; groupCache.set(arr, c); }
+  if (!c || c.n !== arr.length) { c = { n: arr.length, set: new Set(arr.map(layerKey)) }; groupCache.set(arr, c); }
   return c.set;
 }
 
@@ -388,7 +390,7 @@ export function deleteFilter(doc, name) {
 
 /** Grup filtresindeki ve kayıtlı durumlardaki katman adını izler (katman yeniden adlandırılınca; registerLayerRename kancasıyla çağrılır) */
 export function renameLayerRefs(doc, oldName, newName) {
-  const same = (n) => n === oldName || (fold(n) === fold(oldName) && !doc.layers.has(n)); // yalnız harfi farklı başka katman (KABLO_I / KABLO_İ) izlenmez
+  const same = (n) => n === oldName || (layerKey(n) === layerKey(oldName) && !doc.layers.has(n));
   for (const f of filtersOf(doc)) if (f.type === 'group') f.layers = f.layers.map((n) => (same(n) ? newName : n));
   for (const s of statesOf(doc).values()) {
     for (const L of s.layers) if (same(L.name)) L.name = newName;
@@ -578,7 +580,7 @@ export function stateFromXrecord(name, data, { layerByHandle = new Map(), ltByHa
   // çizgi tipi tutamacı okunamadıysa dizin kaydındaki ad; o da yoksa çizgi tipi geri yüklenmez (yanlışlıkla Continuous yapmamak için)
   for (const L of st.layers) {
     if (L._lt) continue;
-    const ix = idx?.find((x) => x.name === L.name) ?? idx?.find((x) => fold(x.name) === fold(L.name)) ?? null;
+    const ix = idx?.find((x) => x.name === L.name) ?? idx?.find((x) => layerKey(x.name) === layerKey(L.name)) ?? null;
     if (ix && ix.lt != null) L.lt = String(ix.lt).toUpperCase(); else st.mask &= ~LS.LTYPE;
   }
   for (const L of st.layers) { delete L._90; delete L._lt; }
@@ -674,7 +676,7 @@ export function layerStatesDxfFinalizer(w) {
       if (P[i][0] !== 0 || P[i][1] !== type) continue;
       let h = null, n = null;
       for (let j = i + 1; j < to && P[j][0] !== 0; j++) { if (P[j][0] === 5 && h == null) h = P[j][1]; else if (P[j][0] === 2 && n == null) n = P[j][1]; }
-      if (h && n != null) m.set(fold(decDxf(n)), h).set('=' + decDxf(n), h); // '=': birebir ad
+      if (h && n != null) m.set(layerKey(decDxf(n)), h).set('=' + decDxf(n), h); // '=': birebir ad
     }
     return m;
   };
@@ -686,7 +688,7 @@ export function layerStatesDxfFinalizer(w) {
   // adlandırılmış nesne sözlüğü (OBJECTS'in ilk DICTIONARY'si, sahibi 0)
   const nod = find((p, i) => p[0] === 0 && p[1] === 'DICTIONARY', os);
   const nodH = nod >= 0 && P[nod + 1]?.[0] === 5 ? P[nod + 1][1] : null;
-  const layerHandle = (n) => lyH.get('=' + n) ?? lyH.get(fold(n)), ltHandle = (n) => ltH.get(fold(n));
+  const layerHandle = (n) => lyH.get('=' + n) ?? lyH.get(layerKey(n)), ltHandle = (n) => ltH.get('=' + n) ?? ltH.get(layerKey(n));
   const xd = H(), lsd = H(), ixd = nodH ? H() : null;
   const recs = states.map((s) => ({ s, h: H(), ih: ixd ? H() : null }));
   const objs = [

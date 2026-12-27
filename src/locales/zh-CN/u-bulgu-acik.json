@@ -13,7 +13,7 @@
   },
   "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "图中的单线图、系统表或竖向干线图已过期",
   "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "删除旧图，并从 PANO 窗口重新放置",
-  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "图中的竖向干线图与配电箱项目不一致（名称、功率、电缆或主开关已更改）",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "图中的竖向干线图与配电箱项目不一致（名称、功率、电缆或总开关已更改）",
   "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}：图中单线图和系统表所示的配电箱不在项目中（已删除或已改名）",
   "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}：图中的单线图和系统表已过期；其中写明的结果不是当前系统表的结果",
   "Yerleştirilmiş pano cetveli": "已放置的配电箱系统表",

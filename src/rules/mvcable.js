@@ -3,7 +3,8 @@
 //   OG.KABLO     — OGKABLO etüdünde yük akımı IEC 60287 sürekli akım taşıma kapasitesini aşıyor
 //   TRAFO.ISIL   — TRAFOYASLANMA etüdünde IEC 60076-7 Tablo 4 sınırı aşılıyor / günlük yaşlanma anma değerinin üstünde
 // Paket src/ext/thermeq.js tarafından kaydedilir; testler doğrudan kullanabilir. Belge: docs/features/thermeq.md
-import { mvTableGuard, rateCable, t4MethodText } from '../mvcable/iec60287.js';
+import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
+import { mvTableGuard, rateCable, t4MethodText, DEFAULT_INSTALL } from '../mvcable/iec60287.js';
 import { simulateCycle } from '../net/txaging.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
@@ -24,21 +25,33 @@ export function feederGuard(pn, res) {
   return mvTableGuard({ U: pn?.U, cable: pn?.feeder?.cable, usesTable });
 }
 
-/** OGKABLO etüt bulguları (proje verisi ext.thermeq) */
-/** Etüdün yük akımı ↔ hesaplanan sürekli akım (bulgu, pencere ve rapor ortak). ok: true | false | null (yük yok ya da geçersiz) */
-export function cableLoad(s, r, T = t) {
-  const v1 = s.name || T('OG kablo etüdü'), blank = s.Iload === '' || s.Iload == null, IL = +s.Iload;
-  if (blank) return { ok: null, text: T('{v1}: yük akımı girilmedi, akım denetimi yapılmadı', { v1 }) };
-  if (!(IL > 0)) return { ok: null, invalid: true, text: T('{v1}: yük akımı geçersiz ({v})', { v1, v: String(s.Iload) }) };
-  const n = T === tOut ? (v) => nf(v, 0, getOutLang()) : (v) => nf(v, 0), a = { v1, IL: n(IL), I: n(r.I), v2: t4MethodText(r, T) || r.install };
-  return IL > r.I + 1e-9 ? { ok: false, text: T('{v1}: yük akımı {IL} A > IEC 60287 sürekli akım {I} A ({v2})', a) }
-    : { ok: true, text: T('{v1}: yük akımı {IL} A ≤ IEC 60287 sürekli akım {I} A ({v2})', a) };
+/** Yeni etüdün kurgusal örnek kablosu (src/ext/thermeq.js newStudy) */
+export const DEFAULT_SAMPLE = 'ornek-12-20-cu-240';
+/** Pencerenin kendi açtığı, kullanıcının hiç dokunmadığı tek örnek etüt mü? Projenin kablosu değildir; eksik yükü bulgu sayılmaz. */
+export function untouchedStudy(st, s) {
+  const same = (o, d) => Object.keys({ ...o, ...d }).every((k) => JSON.stringify(o?.[k]) === JSON.stringify(d?.[k]));
+  const smp = SAMPLES.cables.find((c) => c.id === DEFAULT_SAMPLE);
+  if (!smp || st?.studies?.length !== 1 || String(s?.Iload ?? '').trim() !== '' || s.sample !== DEFAULT_SAMPLE || s.name !== tOut('OG kablo {i}', { i: 1 })) return false;
+  const { id, name, ...cable } = smp;
+  return same(s.cable, cable) && same({ ...DEFAULT_INSTALL, ...(s.inst || {}) }, DEFAULT_INSTALL);
 }
 
+/** Etüdün yük akımı ↔ hesaplanan sürekli akım (bulgu, pencere ve rapor ortak). ok: true | false | null (yük yok ya da geçersiz); line: raporun kısa satırı */
+export function cableLoad(s, r, T = t) {
+  const v1 = s.name || T('OG kablo etüdü'), blank = s.Iload === '' || s.Iload == null, IL = +s.Iload;
+  if (blank) return { ok: null, text: T('{v1}: yük akımı girilmedi, akım taşıma kapasitesi denetlenmedi', { v1 }) };
+  if (!(IL > 0)) return { ok: null, invalid: true, text: T('{v1}: yük akımı geçersiz ({v})', { v1, v: String(s.Iload) }) };
+  const n = T === tOut ? (v) => nf(v, 0, getOutLang()) : (v) => nf(v, 0), a = { v1, IL: n(IL), I: n(r.I), v2: t4MethodText(r, T) || r.install };
+  const ok = !(IL > r.I + 1e-9), line = `${v1}: ${T('yük akımı')} ${a.IL} A ${ok ? '≤' : '>'} ${a.I} A`;
+  return ok ? { ok, line, text: line } : { ok, line, text: T('{v1}: yük akımı {IL} A > IEC 60287 sürekli akım {I} A ({v2})', a) };
+}
+
+/** OGKABLO etüt bulguları (proje verisi ext.thermeq) */
 export function cableStudyFindings(st) {
   const out = [];
   for (const s of Array.isArray(st?.studies) ? st.studies : []) {
-    if (!s?.cable || s.Iload === '' || s.Iload == null) continue;
+    if (!s?.cable) continue;
+    if (s.Iload === '' || s.Iload == null) { if (st.report && !untouchedStudy(st, s)) out.push({ message: cableLoad(s).text, key: `load|${s.id || s.name}`, severity: 'unchecked' }); continue; }
     let r;
     try { r = rateCable(s.cable, s.inst || {}); } catch { r = null; }
     if (!r?.ok) { out.push({ message: t('{v1}: hesap yapılamadı — {v2}', { v1: s.name || t('OG kablo etüdü'), v2: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: `calc|${s.id || s.name}`, severity: 'unchecked' }); continue; }
@@ -56,8 +69,9 @@ export function setTxInputResolver(fn) { const prev = txResolve; txResolve = typ
 export function agingFindings(st, simulate = simulateCycle) {
   const tx = st?.tx;
   if (!tx?.enabled) return [];
-  let r;
-  try { r = simulate(txResolve(tx)); } catch { r = null; }
+  let r, inp;
+  try { r = simulate(inp = txResolve(tx)); } catch { r = null; }
+  if (r?.ok && inp?._sample) return [{ message: t('Trafo ısıl yaşlanma denetlenmedi: trafonun yükü bilinmiyor (kurgusal örnek profil)'), key: 'load', severity: 'unchecked' }];
   if (!r?.ok) return [{ message: t('Trafo ısıl yaşlanma etüdü yapılamadı — {v1}', { v1: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: 'calc', severity: 'unchecked' }];
   const out = [];
   for (const c of r.checks) if (c.ok === false) out.push({ message: t('Trafo {label}: {value} > sınır {limit} (IEC 60076-7 Tablo 4)', { label: c.label, value: nf(c.value, c.key === 'K' ? 2 : 1), limit: nf(c.limit, 2) }), key: `lim|${c.key}` });

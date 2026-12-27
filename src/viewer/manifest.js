@@ -36,7 +36,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'motorstart.js', 'mvprot.js', 'outdoor.js', 'progress.js', 'pvcomm.js', 'pvelec.js', 'pvyield.js', 'reactivepenalty.js',
   'tccview.js', 'thermal.js', 'thermeq.js', 'ugr.js', 'unbal.js', 'vfdload.js',
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
-  'precheck.js', 'projpack.js', 'revimpact.js',
+  'precheck.js', 'projpack.js', 'revimpact.js', 'panelpick.js',
   // kural denetimi (KURALDENETIM, MESAJLAR; pano ve ısı hesabını da çeker) ve hesap kuralı paketleri
   'findings.js', 'rules.js',
   // çizim / düzenleme araçları
@@ -102,6 +102,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'actrec.js': ['nativeHooks'],
   'agtasarim.js': ['xdataFields'],
   'atex.js': ['xdataFields'],
+  'panelpick.js': ['panelPicker'], // karşılaştırmada pano alma listesi (salt okunur görüntüleyicide pano alınmaz)
   'blockify.js': ['nativeHooks'],
   'autocircuit.js': ['xdataFields'], // etiketteki kablo adını programın yazdığını söyleyen gizli işaret
   'cabinet.js': ['xdataFields'],
@@ -171,7 +172,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'motorStartProviders', 'motorDynProviders', 'harmFlowProviders', 'unbalProviders', 'pvYieldProviders',
   'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
   'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
-  'results', 'lightLabel', // hesap sonucunu çizime yazma (src/written.js) ve AYD özet yazısının kaynağı (lightauto.js): görüntüleyicide yazma yok
+  'results', 'lightLabel', 'lightPrev', // hesap sonucunu çizime yazma (src/written.js) ve AYD özet yazısının kaynağı (lightauto.js): görüntüleyicide yazma yok
   // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
   'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings', 'templates',
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
@@ -219,6 +220,19 @@ export function dropElReport(code) {
   const parts = String(code ?? '').split(ELREPORT_IMPORT);
   if (parts.length !== 2) throw new Error('web görüntüleyici: elektrik hesap raporu içe aktarması bulunamadı (src/main.js)');
   return parts.join("const electricalReport = () => Promise.reject(new Error('elreport.js yok'));");
+}
+
+/** src/main.js içindeki pano ve metraj penceresi içe aktarması (birebir). */
+export const PANELUI_IMPORT = "import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';";
+
+/**
+ * PANO ve METRAJ görüntüleyicide yasaktır: pencereleri ilk yüklemeye girmez. Çağrılırsa sessiz kalmaz, hata verir.
+ * @param {string} code src/main.js kaynağı
+ */
+export function dropPanelUi(code) {
+  const parts = String(code ?? '').split(PANELUI_IMPORT);
+  if (parts.length !== 2) throw new Error('web görüntüleyici: pano penceresi içe aktarması bulunamadı (src/main.js)');
+  return parts.join("const initPanelUI = () => {}, boqDialog = () => { throw new Error('panel-ui.js yok'); }, panelDialog = boqDialog;");
 }
 
 /**

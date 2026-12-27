@@ -30,13 +30,14 @@ test('numara değişince açık ve kilitli şalter, hat tanımı ve faz bağlant
   doc.redo(); assert.equal(project.list[0].circuits[0].no, '15'); assert.deepEqual(doc.net, sonra);
 });
 
-test('yer değiştirme (1 ↔ 2): her devre kendi şalterini korur; ağda kaydı olmayan numara geri alma adımı üretmez', async () => {
+test('yer değiştirme (1 ↔ 2): her devre kendi şalterini korur; ağda kaydı olmayan numara da tek adımda geri alınır', async () => {
   const project = proje(), doc = agli(), H = await ui(project, doc), a = no(H, '1'), b = no(H, '2');
   yaz(a, '2', 'input'); yaz(a, '2'); yaz(b, '1', 'input'); yaz(b, '1');
   assert.deepEqual(acik(project, doc), ['B:AP/2']);
   const n = doc.undoStack?.length; doc.net.switches = {};
   doc.net = emptyNet(); yaz(no(H, '11'), '12', 'input'); yaz(no(H, '12'), '12');
-  assert.equal(project.list[0].circuits[2].no, '12'); assert.equal(doc.undoStack?.length, n);
+  assert.equal(project.list[0].circuits[2].no, '12'); assert.equal(doc.undoStack?.length, n + 1);
+  doc.undo(); assert.deepEqual(project.list[0].circuits.map((c) => c.no), ['2', '1', '11']); doc.redo(); assert.equal(project.list[0].circuits[2].no, '12');
 });
 
 test('VERITABLO: numara değişikliği ağ modelini de taşır, geri al / yinele birlikte', () => {
@@ -57,8 +58,9 @@ test('SEMAURET seçimi (sürücü) devresiyle taşınır; silinen devreninki yen
   doc.undo(); assert.deepEqual(oku(), ov); assert.equal(project.list[0].circuits[0].no, '1'); doc.redo(); assert.ok(oku()['AP/15']);
   const n = doc.undoStack.length;
   H.form.querySelectorAll('button').filter((x) => x.textContent === '×')[0].click(); await bekle();
-  assert.deepEqual(oku(), { 'AP/11': { start: 'dol' } }); assert.equal(doc.undoStack.length, n + 1); // silme artık kendisi bir geri alma adımıdır (bulgu/ilk)
-  doc.undo(); assert.deepEqual(oku(), { 'AP/15': { start: 'vfd' }, 'AP/11': { start: 'dol' } }); assert.equal(project.list[0].circuits[0].no, '15');
+  // devre silme artık kendisi bir geri alma adımıdır: geri alınca satır da numarasıyla döner
+  assert.deepEqual(oku(), { 'AP/11': { start: 'dol' } }); assert.equal(doc.undoStack.length, n + 1);
+  doc.undo(); assert.equal(project.list[0].circuits[0].no, '15'); assert.deepEqual(oku(), { 'AP/15': { start: 'vfd' }, 'AP/11': { start: 'dol' } });
 });
 
 test('daha eski bir ağ düzenlemesi geri alınırken pano adı da önce geri döner', () => {

@@ -1,6 +1,6 @@
 # 3B dışa aktarma: glTF / GLB, STL, OBJ, 3MF
 
-3B görüntüleyicide görünen model (3DFACE, kalınlıklı çizgi/daire/yay/polyline, EXTRUDE yüzleri, SOLID/TRACE, bloklar ve MINSERT dizileri, yükseklikteki 2B/3B eğriler) harici render, web görüntüleyici, BIM paylaşımı ve 3B baskı için dosyaya yazılır. Kod: `src/export3d.js` (saf dönüştürme, DOM'suz; testler `tests/export3d.test.js`), `src/ext/export3d.js` (komutlar, diyalog, menüler). Geometri, 3B görüntüleyiciyle aynı `collect3D` (`src/view3d.js`) fonksiyonundan alınır; ekranda ne görünüyorsa o aktarılır.
+3B görüntüleyicide görünen model (3DFACE, kalınlıklı çizgi/daire/yay/polyline, EXTRUDE yüzleri, SOLID/TRACE, bloklar ve MINSERT dizileri, yükseklikteki 2B/3B eğriler) harici render, web görüntüleyici, BIM paylaşımı ve 3B baskı için dosyaya yazılır. Kod: `src/export3d.js` (saf dönüştürme, DOM'suz; testler `tests/export3d.test.js`), `src/ext/export3d.js` (komutlar, diyalog, menüler). Geometri, 3B görüntüleyiciden alınır (`collect3D`); ekranda ne görünüyorsa o aktarılır.
 
 ## Komutlar
 - **3DEXPORT** (`EXPORT3D`, `3BDISAKTAR`, `3BAKTAR`): diyalog açar. `Dosya → Dışa aktar` menüsünde "3B model (glTF, STL, OBJ, 3MF)…", "3B model: OBJ + MTL…" ve "3B baskı: STL / 3MF…" olarak bulunur; son ikisi OBJOUT ve STLOUT komutlarını çalıştırır. Üst çubuktaki **Dışa aktar ▾** düğmesinde "3B model — glTF / GLB…", "3B baskı — STL / 3MF…" ve "3B model — OBJ + MTL…" vardır; üçü de diyaloğu o biçim seçili olarak açar. Seçenekler:
@@ -20,13 +20,13 @@ Kayıt, uygulamanın ortak kaydetme yardımcısıyla yapılır (masaüstünde Ka
 ## Biçimler ve eşleme
 | Biçim | Birim | Yukarı | Katman | Renk | Çizgi |
 |---|---|---|---|---|---|
-| glTF / GLB | m | Y | düğüm (node), kök düğüm altında | PBR malzeme (`baseColorFactor`, çift yüzlü, metallic 0, roughness 0,9) | `mode 1` (LINES) |
+| glTF / GLB | m | Y | düğüm (node), kök düğüm altında | PBR malzeme (çift yüzlü, metallic 0, roughness 0,9) | `mode 1` (LINES) |
 | STL ikili / ASCII | mm (seçilebilir) | Z | — | — | — |
 | OBJ + MTL | mm (seçilebilir) | Y (seçilebilir) | `o` / `g` | `usemtl renk_rrggbb` + MTL `Kd` | `l` |
 | 3MF | mm (seçilebilir) | Z | nesne (`object`, ad = katman) | `basematerials` (`displaycolor`), üçgen başına `pid/p1` | — |
 
 - Renk: nesnenin ACI / gerçek rengi; ByLayer'da katman rengi; blok içi ByBlock'ta INSERT rengi (2B/3B görünümle aynı kural). Kapalı/donuk katmanlar ve görünmez nesneler aktarılmaz.
-- Birim: `ölçek = INSUNITS_metre / çıktı_birimi_metre` (INSUNITS tablosu: AutoCAD DXF Reference, `$INSUNITS` 1–21; 0/tanımsız → mm kabul edilir ve uyarı verilir). Örnek: metre çizim → STL mm: ×1000.
+- Birim: `ölçek = INSUNITS_metre / çıktı_birimi_metre` (INSUNITS tablosu: AutoCAD DXF Reference, `$INSUNITS` 1–21; 0, 22–24 ve tanımsız → mm kabul edilir ve uyarı verilir: böyle çizimde önce UNITS ile birimi düzeltin). Örnek: metre çizim → STL mm: ×1000.
 - Eksen: Y-yukarı biçimlerde (x, y, z) → (x, z, −y) (sağ el sistemi korunur).
 - glTF konumu: köşeler modelin merkezine göre float32 yazılır, merkez kök düğümün `translation` değerinde (JSON, float64) tutulur → büyük koordinatlı çizimlerde hassasiyet kaybı olmadan WCS konumu korunur. *Model merkezi* seçilirse öteleme yoktur.
 - **GLB / glTF:** MALZEME ataması varsa yüzler nesne, blok, katman ve proje önceliğine göre PBR malzemesi alır. Aynı renkte farklı malzemeler ayrı ilkel olarak yazılır. Geçirgenlik, kırılma indisi, vernik ve ışımada gereken `KHR_materials_*` uzantıları bildirilir. Doku başvurusu varsa uyarı verilir. Atamasız yüzler ve çizgiler çizim rengini kullanır.
@@ -34,7 +34,7 @@ Kayıt, uygulamanın ortak kaydetme yardımcısıyla yapılır (masaüstünde Ka
 - Normaller: STL'de her üçgen için n = (B − A) × (C − A) / |…|. glTF'de normal yazılmaz; glTF 2.0 gereği istemci düz (flat) normal hesaplar (CAD yüzleri için doğru görünüm).
 
 ## Ağ hazırlığı (algoritma)
-1. `collect3D` üçgen ve çizgi parçalarını katman + renk anahtarıyla gruplar (aynı katmanda farklı renkler ayrı gruptur).
+1. Üçgen ve çizgi parçaları katman + renk anahtarıyla gruplanır (aynı katmanda farklı renkler ayrı gruptur).
 2. Köşe kaynaştırma: her grupta dönüştürülmüş köşeler çıktı biriminde 1e-6 ızgarasına yuvarlanan anahtarla birleştirilir (OBJ/3MF/glTF indeksli yazılır; kutu duvarı 8 köşe).
 3. Bozuk üçgen ayıklama: iki köşesi aynı olan ya da sıfır alanlı (yükseklik ≤ 1e-9 × en uzun kenar, |AB × AC|² ≤ 1e-18·L⁴) üçgenler atlanır, sayısı uyarıda bildirilir (dilimleyiciler bozuk üçgende hata verir).
 4. Aynı çizgi parçası bir kez yazılır; kullanılmayan köşeler atılır.

@@ -10,7 +10,7 @@
 | Pano tek hat şeması | Atölye (mm): 250 kVA trafo, ana pano ve iki tali pano, kolon şeması, dört A3 pafta |
 | Güneş enerjisi santrali | 246,4 kWp arazi santrali (m): 448 modül, 32 dizi, 4 evirici, DC/AC tek hat, iki A3 pafta |
 
-Çizimler hazır dosya değildir; programın kendi sembolleri ve hesaplarıyla açılış anında üretilir. Örnek kaydedilmemiş yeni çizim olarak açılır, açık çizimlerin yerine geçmez. Dosyaya yazmak için: `node tools/ornek-cizimler.mjs <dizin>`.
+Çizimler hazır dosya değildir; programın kendi sembolleri ve hesaplarıyla açılış anında üretilir. Örnek kaydedilmemiş yeni çizim olarak açılır, açık çizimlerin yerine geçmez. <!-- geliştirici -->Dosyaya yazmak için: `node tools/ornek-cizimler.mjs <dizin>`.<!-- /geliştirici -->
 
 ## Hızlı tur
 

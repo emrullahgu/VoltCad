@@ -2,8 +2,8 @@
 
 Ürünleşme planı (`docs/arastirma/2026-12-21-urunlesme-plani.md` §2, §7, §8.1 Ü6.6, §9 karar 11): DWG / DXF / PDF
 açan, katman, ölçüm, pafta ve yazdırma sunan, **kayıt ve düzenleme içermeyen** ücretsiz web ürünü. Kendi alan
-adında barındırılır, analitik içermez, "VoltCAD Pro satın al" bağlantısı taşır. Temeli Dalga 4C salt okunur inceleme
-modudur ([review-mode](review-mode.md)).
+adında barındırılır, analitik içermez, "VoltCAD Pro satın al" bağlantısı taşır. <!-- geliştirici -->Temeli Dalga 4C salt okunur inceleme
+modudur ([review-mode](review-mode.md)).<!-- /geliştirici -->
 
 ## Kullanıcı ne alır
 
@@ -30,6 +30,8 @@ raporu / proje dosyası paketi, hesap ve lisans, bulut depo, uygulama güncellem
 `GIZLILIK`, `YASAL` / `KVKK` ve `CEREZ` komutları görüntüleyicinin gizlilik bildirimini, `HAKKINDA` lisans penceresini açar.
 Çift tık düzenleme penceresi açmaz: nesneyi seçer ve Özellik sekmesini gösterir.
 
+<!-- geliştirici -->
+
 ## Derleme
 
 ```
@@ -52,6 +54,8 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 
 **Yayın derlemesini `VITE_VIEWER_RELEASE=1` ile yapın.** Yer tutucularla derlenirse derleme bir uyarı yazar. `.invalid` alan adları hiçbir zaman gerçek bir adrese çözümlenmez.
 
+<!-- /geliştirici -->
+
 ## Nasıl çalışır
 
 | Parça | Dosya |
@@ -71,6 +75,8 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 | WASM yapıştırıcılarındaki `new Function` kullanımının kaldırılması | `src/viewer/noeval.js` |
 | Vite derleme hedefi | `vite.config.viewer.js` |
 
+<!-- geliştirici -->
+
 ### Düzenleme neden yapılamaz (iki katman)
 
 1. **Pakette yok.** `src/main.js` eklentileri `import.meta.glob('./ext/*.js', { eager: true })` ile yükler.
@@ -89,7 +95,7 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
      dosya pakete girmişse **derleme durur**;
    - `public/legal/` (ücretli ürünün satış sözleşmesi ve KVKK sayfaları) çıktıya ve çevrimdışı önbellek planına girmez
      (`VIEWER_EXCLUDED_PUBLIC`): görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir.
-   Kısıt çözücüsü (PlaneGCS), elektrik hesap raporu (yasak `RAPOR` komutu), yasak olan kural denetimi (`KURALDENETIM`, MESAJLAR) ile hesap kuralı paketleri, 3B katı oluşturma komutları ve hiçbir
+   Kısıt çözücüsü (PlaneGCS), elektrik hesap raporu (yasak `RAPOR` komutu), pano ve metraj pencereleri (yasak `PANO`, `METRAJ`), yasak olan kural denetimi (`KURALDENETIM`, MESAJLAR) ile hesap kuralı paketleri, 3B katı oluşturma komutları ve hiçbir
    parçanın başvurmadığı işçi dosyaları da pakete girmez. PWA çekirdeği 5 MB'ın altındadır (ham). 3B görünümün çizim motoru ayrı gruptadır: ilk 3B kullanımında ya da *Çevrimdışı kullanım* penceresinden iner. İlk ziyaret için
    çekirdek ve en büyük dil kataloğu toplamı yaklaşık 1,9 MB (gzip). DWG/DXF işçisi ve WASM (8,4 MB ham),
    pdf.js ve dil katalogları ilk kullanımda iner. Ölçüm `pwa-plan.json` dosyasındadır.
@@ -104,11 +110,17 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
    koruması, kaydetme kısayolları ve düğmeleri, pafta "+" düğmesi. Moddan çıkış (Çık, `INCELE`, `VCREVIEW` → 0)
    reddedilir (`lockReview`, `src/ext/review.js`).
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ### Dil katalogları
 
 `tools/viewer-locales.mjs` her dilin ~100 kataloğunu derlemede tek dosyada birleştirir ve görüntüleyiciden erişilen kaynak
 dosyalardaki dizgilere süzer (`t(değişken)` ile çevrilen tablo metinleri de korunur). Birleştirme sırası tam üründekiyle
 aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
+
+<!-- /geliştirici -->
 
 ### Telefon, tablet ve çevrimdışı
 
@@ -116,7 +128,7 @@ aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
   inceleme çubuğunun altında başlar; geri al / yinele düğmeleri ve iki/üç parmak dokunuşu salt okunur modda yoktur.
 - Android ve iOS'ta dosya seçicinin uzantı süzgeci kaldırılır (sistem .dwg türünü tanımayabilir); seçilen dosya yine denetlenir.
 - Sonu eksik (yarım inmiş) DXF okunabilen bölümüyle açılır ve kapatılana kadar duran bir uyarı gösterilir (`src/dxf/dxfend.js`, `src/ext/openguard.js`). Aynı uyarı karşılaştırma, yayın, içerik alma, standart ve dış referansta okunan dosyalar için de gösterilir.
-- Açma sürerken ikinci istek reddedilir. DWG/DXF işçisi yerinde kayıt için kaynak kopyası oluşturmaz.
+- Açma sürerken ikinci istek reddedilir. <!-- geliştirici -->DWG/DXF işçisi yerinde kayıt için kaynak kopyası oluşturmaz.<!-- /geliştirici -->
   PDF boyutu cihaz bütçesinin dörtte birini aşarsa okumadan önce onay istenir.
 - Açılan türün okuyucusu çevrimdışı önbelleğe istenir. *? → Çevrimdışı kullanım* penceresinde durumu denetleyin.
   Güncelleme sonrası açık çizimi yeniden seçmek gerekir. Başka sekmede *Yenile* denince çizim açık olan sekme kendiliğinden
@@ -126,13 +138,13 @@ aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
 
 ### PDF açma
 
-Tam düzenleyicide PDF *içe aktarma*, içeriği geçerli çizime ekler (commit). Görüntüleyicide PDF *açma*dır: içerik yeni
-bir çizim olarak tek adımda yüklenir (`doc.load`; commit yok), bu yüzden belge koruması delinmez, geri alma adımı ve
+Tam düzenleyicide PDF *içe aktarma*, içeriği geçerli çizime ekler. Görüntüleyicide PDF *açma*dır: içerik yeni
+bir çizim olarak tek adımda yüklenir, bu yüzden belge koruması delinmez, geri alma adımı ve
 işlem günlüğü kaydı oluşmaz. Ekleme noktası, dönme, katman kipi gibi düzenleme seçenekleri sorulmaz; yalnız çok sayfalı
 PDF'te sayfa sorulur. PDF önce tümüyle çözümlenir: bozuk, boş, parolası girilmeyen ya da açılamayan PDF'te açık
 çizim olduğu gibi kalır. Sayfa içeriğinin bir bölümü hasarlıysa okunabilen bölüm açılır ve öğelerin eksik olabileceği söylenir.
 
-Ölçek değişince nesneler kopyada büyütülüp `doc.load` ile yeniden yüklenir; bakılan yer ve katman görünürlüğü korunur. Ölçek
+Ölçek değişince nesneler kopyada büyütülüp yeniden yüklenir; bakılan yer ve katman görünürlüğü korunur. Ölçek
 bütün sayfalar için tektir ve saklanmaz (dosya yeniden açılınca 1:1). Yatay ve düşey ölçeği farklı taramalar düzeltilmez.
 
 Telefon, tablet ve 2 GB veya daha az bellek bildiren cihazlarda bir açılışta en çok 32 sayfa ve 150 bin nesne,
@@ -148,6 +160,8 @@ Gömülü olmayan Çince, Japonca ve Korece yazılar için Adobe karakter tablol
 gereken tablo iner; çevrimdışı plana girmez, bir kez kullanılınca önbellekte kalır. pdf.js'in eski tarayıcı (`legacy`) derlemesi kullanılır:
 çağdaş derleme iOS 17 / 18 gibi bir iki yıllık tarayıcılarda hiçbir PDF açamaz.
 
+<!-- geliştirici -->
+
 ### Lisans yükümlülüğü (GPL-3)
 
 Paketi web'de yayımlamak "conveying" sayılır (plan §2.2). Derleme `LICENSE.txt` ve `THIRD-PARTY.txt` dosyalarını pakete
@@ -155,11 +169,13 @@ koyar; *Hakkında / Lisans* penceresi sürümü, commit'i, garanti reddini ve ka
 `VITE_VIEWER_SOURCE_URL`, yayımlanan pakete **karşılık gelen** kaynağa (sürüm etiketi ya da commit) gitmeli ve paket
 yayında kaldıkça açık kalmalıdır; değiştirilmiş, commit'lenmemiş ağaçtan yayın yapmayın.
 
+<!-- /geliştirici -->
+
 ## Gizlilik ve güvenlik
 
-- Ağ: sayfa yalnız kendi kaynağından dosya yükler. CSP `connect-src 'self' data: blob:`; yapay zekâ sağlayıcıları,
-  eklenti depoları, CDN'ler, yerel ağ ve `ws:` yoktur. `eval` yok (`'wasm-unsafe-eval'` yalnız DWG okuyucu
-  WebAssembly derlemesi için). Görüntüleyici kodunda `fetch`, `sendBeacon`, analitik kitaplığı yoktur (test denetler).
+- <!-- geliştirici -->Ağ: sayfa yalnız kendi kaynağından dosya yükler. CSP `connect-src 'self' data: blob:`; yapay zekâ sağlayıcıları,
+  eklenti depoları, CDN'ler, yerel ağ ve `ws:` yoktur.<!-- /geliştirici --> `eval` yok (`'wasm-unsafe-eval'` yalnız DWG okuyucu
+  WebAssembly derlemesi için). Görüntüleyici kodunda `fetch`, `sendBeacon`, analitik kitaplığı yoktur .
 - Yerel saklama: tarayıcı görünüm tercihlerini ve uygulama dosyalarını bu cihazda tutabilir. Otomatik kayıt
   (.sv$) eklentisi görüntüleyici paketinde yoktur; uygulama kabuğunun kendi kurtarma kaydı da oluşmaz (belge hiç
   "kaydedilmemiş" olmaz), varsa eskisi başlangıçta silinir ve işlem günlüğü kapalıdır. Bu yüzden görüntüleyiciyi tam düzenleyiciyle aynı kaynakta
@@ -168,7 +184,9 @@ yayında kaldıkça açık kalmalıdır; değiştirilmiş, commit'lenmemiş ağa
 - Gizlilik bildirimi (üst çubuk → *Gizlilik*): KVKK m. 10 öğeleri — veri sorumlusu, işlenen veri ve amaç, hukuki sebep,
   toplama yöntemi, aktarım, saklama süresi, m. 11 hakları ve başvuru adresi. Bildirim metni hukuki danışmanlık yerine
   geçmez; hukuki sebep ve aktarım bölümünü (özellikle sunucu yurt dışındaysa KVKK m. 9) yayından önce hukukçunuza
-  denetletin (plan §2 Türkiye yasal yükümlülükler).
+  denetletin<!-- geliştirici --> (plan §2 Türkiye yasal yükümlülükler)<!-- /geliştirici -->.
+
+<!-- geliştirici -->
 
 ### İşçiler ve `unsafe-eval`
 
@@ -178,6 +196,10 @@ bu, hiçbir DWG / DXF'in açılmamasına yol açar. `'unsafe-eval'` eklemek yeri
 kapanışlara çevirir (`src/viewer/noeval.js`) ve çıktıda kod üretimi kalmışsa durur. Kütüphane sürümü yükseltilince
 desenler tutmazsa test ve derleme hata verir. Bu yüzden siteyi yayına alırken başlıklarla birlikte deneyin:
 yalnız `<meta>` ile (ör. `npm run preview:viewer`) yapılan deneme bu tür sorunları göstermez.
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Barındırma
 
@@ -206,6 +228,8 @@ düzenleyiciyle aynı katmanlı plandır (`docs/features/pwa.md`).
 Özel alan adı: `goruntuleyici.voltcad.invalid` yer tutucusunu (derleme: `VITE_VIEWER_DOMAIN`; sunucu yapılandırması)
 kendi alan adınızla değiştirin. Erişim günlüğünün saklama süresini yasal yükümlülüğünüze göre ayarlayın; günlükleri
 analitik aracına aktarmayın.
+
+<!-- /geliştirici -->
 
 ## Bilinen sınırlamalar
 

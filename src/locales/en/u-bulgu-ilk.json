@@ -13,6 +13,5 @@
   "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze unknown; in the PANEL window enter the \"Ze Ω\" field or the \"{button}\" data",
   "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "Breaking capacity could not be checked: Ik3 unknown; in the PANEL window enter the \"Ik3 kA\" field or the \"{button}\" data",
   "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "Breaking capacity could not be checked: the network model has an additional source but the project source data is missing; in the PANEL window click \"{button}\" and enter the transformer rating and uk",
-  "{label} kilitli ({state}) ama \"{mode}\" modunda {act}": "{label} is locked ({state}) but in mode \"{mode}\": {act}",
   "Mod {i}": "Mode {i}"
 }

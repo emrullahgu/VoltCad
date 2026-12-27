@@ -13,6 +13,5 @@
   "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze desconocida; en la ventana PANEL rellene el campo «Ze Ω» o los datos de «{button}»",
   "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "No se pudo verificar el poder de corte: Ik3 desconocida; en la ventana PANEL rellene el campo «Ik3 kA» o los datos de «{button}»",
   "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "No se pudo verificar el poder de corte: el modelo de red tiene una fuente adicional, pero faltan los datos de la fuente del proyecto; en la ventana PANEL pulse «{button}» e introduzca la potencia del transformador y uk",
-  "{label} kilitli ({state}) ama \"{mode}\" modunda {act}": "{label} está bloqueado ({state}), pero en el modo «{mode}»: {act}",
   "Mod {i}": "Modo {i}"
 }

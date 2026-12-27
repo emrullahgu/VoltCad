@@ -59,7 +59,7 @@ function start(ed, id) {
     const set = (k, v) => { try { sv(ed, k, v); } catch { msg(ed, t('Desen bulunamadı: {v}', { v }), true); } };
     if (S.kind === 'gradient') { ed.app.message?.(t('Gradyan renkleri tarama penceresinden seçilir')); } else {
       set('HPNAME', S.kind === 'solid' ? 'SOLID' : S.kind === 'user' ? '_USER' : S.patternName);
-      if (S.kind !== 'solid') { set(S.kind === 'user' ? 'HPSPACE' : 'HPSCALE', S.scale); set('HPANG', S.angle); if (S.kind === 'user') set('HPDOUBLE', S.double ? 1 : 0); }
+      if (S.kind !== 'solid') { set(S.kind === 'user' ? 'HPSPACE' : 'HPSCALE', S.scale); set('HPANG', (+S.angle || 0) - ((ed.ucs?.a || 0) * 180) / Math.PI); if (S.kind === 'user') set('HPDOUBLE', S.double ? 1 : 0); }
     }
   }
   try { ed.run(src.type === 'HATCH' && hatchSettingsOf(src).kind === 'gradient' ? 'GRADIENT' : cmd); } finally { starting = false; }

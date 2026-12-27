@@ -1,0 +1,10 @@
+{
+  "pano projesi (cetveller, devreler, hesap ayarları)": "проект щитов (таблицы, цепи, параметры расчёта)",
+  "çizgi tipi tanımları": "описания типов линий",
+  "yazı stili tanımları": "описания текстовых стилей",
+  "sayfa ve referans kayıtları": "данные листов и ссылок",
+  " O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.": " Чтобы получить полное состояние на тот день, экспортируйте версию в .vcad из палитры «История» и откройте её.",
+  "Pano özelliği farkı": "Различия свойств щита",
+  " Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.": " Щиты не сравнивались: DWG / DXF не содержит данных щитов.",
+  ". Alınmayan farklar: {list} — \"Al\" yalnız çizim nesnelerini alır": ". Непринятые различия: {list} — «Принять» переносит только объекты чертежа"
+}

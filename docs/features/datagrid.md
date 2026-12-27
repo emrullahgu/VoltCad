@@ -6,9 +6,9 @@ değişiklik** olarak ızgarada tutulur; "Uygula" hepsini **tek geri alma adım�
 XLSX, sekmeli metin (TXT) ve CSV olarak dışa aktarılıp Excel'de düzenlendikten sonra geri alınabilir (AutoCAD
 ATTOUT/ATTIN ve EPLAN Excel içe aktarma mantığına benzer; kod ya da biçim kopyalanmadı).
 
-Kaynak: `docs/arastirma/2026-12-01-diger-araclar-entegrasyonu.md` §6.1 ("XLSX gidiş-dönüş (UID sütunu)", "uygulama içi
+<!-- geliştirici -->Kaynak: `docs/arastirma/2026-12-01-diger-araclar-entegrasyonu.md` §6.1 ("XLSX gidiş-dönüş (UID sütunu)", "uygulama içi
 formüllü ızgara: Dalga 3, 2e-12 ızgarasının üstüne katman") ve §8.1 satır 2e-12; SIMARIS/EPLAN belgesi §3.1 E17
-(Excel round-trip, UID sütunu, `applyOps` önizleme).
+(Excel round-trip, UID sütunu, `applyOps` önizleme).<!-- /geliştirici -->
 
 ## Dosyalar
 
@@ -38,11 +38,11 @@ Menüde: Veri tablosu **Ekle** ve **Araçlar → Sayım ve veri** altında, "Öz
 
 | Kaynak | Satır | Sütunlar | Düzenlenebilir | Eşleme (içe aktarma) |
 |---|---|---|---|---|
-| Nesneler | Seçilen türdeki nesneler (ya da tümü) | UID, tutamaç, tür, katman, renk (ACI 0–256) + tek türde Hızlı Özellikler alanları (`qprops.js qpModel`: yazı metni / yükseklik / açı, çember yarıçap / çap / çevre / alan, çizgi boy / açı, blok açı / ölçek, polyline kapalı / genişlik…) ; karma türde uzunluk / alan (salt okunur) | katman, renk, türe özgü alanlar | UID, yoksa HANDLE |
+| Nesneler | Seçilen türdeki nesneler (ya da tümü) | UID, tanıtıcı, tür, katman, renk (ACI 0–256) + tek türde Hızlı Özellikler alanları (<!-- geliştirici -->`qprops.js qpModel`: <!-- /geliştirici -->yazı metni / yükseklik / açı, çember yarıçap / çap / çevre / alan, çizgi boy / açı, blok açı / ölçek, polyline kapalı / genişlik…) ; karma türde uzunluk / alan (salt okunur) | katman, renk, türe özgü alanlar | UID, yoksa HANDLE |
 | Blok öznitelikleri | Özniteliği olan INSERT'ler (listeden seçilen ad aynen, yoksa blok adı kalıbı) | HANDLE, BLOCKNAME, UID, LAYER, her etiket bir sütun (blok tanımındaki ATTDEF sırası, sonra karşılaşma sırası) | katman, öznitelik metinleri | UID, yoksa HANDLE |
-| Pano devreleri | Projedeki tüm panoların devreleri (ya da tek pano) | Pano, devre no, açıklama, tür, faz, P, cos φ, η, Ist/In, L, kablo, S, iletken, eğri, In, KAK, IΔn, KAK tipi, yük türü, 6 mA DC algılama, katalog + hesap: Ib, In (seçilen), %e, Iz denetimi (salt okunur, `computeProject`) | devre alanları | PANO + Devre |
+| Pano devreleri | Projedeki tüm panoların devreleri (ya da tek pano) | Pano, devre no, açıklama, tür, faz, P, cos φ, η, Ist/In, L, kablo, S, iletken, eğri, In, KAK, IΔn, KAK tipi, yük türü, 6 mA DC algılama, katalog + hesap: Ib, In (seçilen), %e, Iz denetimi (salt okunur) | devre alanları | PANO + Devre |
 | Katalog kayıtları | Proje + kullanıcı + jenerik katalog (tür süzgeci) | Kimlik, katman, tür, açıklama, üretici, parça no, seri, tedarikçi, sipariş no, fiyat, para birimi, birim, poz no, etiketler | proje / kullanıcı kayıtları (jenerik salt okunur) | ID |
-| Rapor sorgusu | `.vform` şablonunun `buildReport` satırları (süzgeç / sıralama uygulanmış) | şablon sütunları (tümü sayı olan sütun sayısal) | hayır (dışa aktarılabilir) | — |
+| Rapor sorgusu | `.vform` şablonunun satırları (süzgeç / sıralama uygulanmış) | şablon sütunları (tümü sayı olan sütun sayısal) | hayır (dışa aktarılabilir) | — |
 
 Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>` yazılır ve içe aktarmada yok sayılır
 (AutoCAD ATTOUT kuralıyla uyumlu). Eksik öznitelik içe aktarmayla **oluşturulmaz** (blok tanımı değiştirilmez).
@@ -51,7 +51,7 @@ Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>
 
 - **Sanal kaydırma:** sabit satır yüksekliği (22 px); yalnız görünen satırlar + 8 satır pay çizilir. Ölçüm (Chromium,
   100 000 satır × 4 sütun): ilk çizim 4 ms, kaydırma karesi ≤ 9 ms, sıralama 32 ms, metin süzgeci 128 ms.
-  Node testi: 100 000 satırda sıralama + süzgeç < 5 s ve 10 000 hücrelik yapıştırma < 3 s sınırıyla denetlenir.
+  100 000 satırda sıralama + süzgeç 5 s'den, 10 000 hücrelik yapıştırma 3 s'den kısa sürer.
 - **Sütun türleri:** `text`, `num`, `int`, `bool`, `enum` (seçenek değeri ya da etiketi kabul edilir); `min` / `max`,
   `nullable`, `validate(v, row)`; `readOnly` sabit ya da satıra göre işlev.
 - **Sayı girişi:** Türkçe ve İngilizce yazım: `2,5`, `2.5`, `1.234,5`, `1,234.5`, `1 234,5`, `-3e-2`. Gösterim ve kopyalama
@@ -87,7 +87,8 @@ Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>
   yayılır; seçim pano boyutunun tam katıysa döşenir; aksi halde etkin hücreden pano boyutunda yapıştırılır (tablo
   kenarında kırpılır). Salt okunur hücreler atlanır, geçersiz değerler uygulanmaz (geçerliler uygulanır). Tek yerel adım.
 - **Aşağı doldur (Ctrl+D):** her aralıkta ilk satırın değeri alttakilere kopyalanır; tek satırlık seçimde üstteki satırdan
-  (Excel davranışı). Seri artırma yapılmaz.
+  (Excel davranışı). Seri artırma yapılmaz. Birden çok devreye aynı **Yük türü** böyle verilir: ilk satırda türü seçin, satırları
+  seçip Ctrl+D'ye basın; kopyalanan tek hücre de bütün seçime yapıştırılır.
 - **Pano erişimi:** gizli bir `textarea` odakta tutulur; `copy` / `cut` / `paste` olayları kullanılır (izin istemez;
   tarayıcı ve Electron'da aynı). IME / ekran klavyesi girişi de düzenleyiciyi açar.
 - **Geri al:** ızgaradaki geri al / yinele yalnız bekleyen düzenlemeleri etkiler. "Uygula" sonrası belgedeki değişiklik
@@ -106,9 +107,9 @@ const grid = createGrid(kapsayici, model, { height: '50vh', onLayout: (genislikl
 
 | Kaynak | Yol |
 |---|---|
-| Nesneler, öznitelikler | `entityOps` her nesne için tek `{op: 'mod', uid, entity}` üretir (katman/renk önce, sonra tür alanları sütun sırasıyla; `qprops` `set` işlevleri: ör. blok açısı öznitelikleri de döndürür) → `getApi().applyOps(ops, {label: 'VERITABLO: …', cmd: 'VERITABLO'})`. İşlem API'si atomiktir: tek hata varsa hiçbir şey yazılmaz. Eksik katman aynı adımda oluşur. |
-| Pano devreleri | `circuitPlan` alan yamaları (önce / sonra) üretir; aynı panoda yinelenen devre numarası reddedilir. Devre nesneleri **yerinde** değişir (pano sekmesi başvuruları korunur), proje kaydedilir; `modelDoc.commit(label, [], {undo, redo})` kancası geri al/yineleyi sağlar. |
-| Katalog | `catalogPlan` kaydı kopyalar, alan yollarını yazar (boş isteğe bağlı alan silinir), `validateRecord` ile doğrular; `CatalogStore.put` (proje katmanı `.vcad`'e, kullanıcı katmanı kütüphaneye yazılır) ve geri al kancası. Jenerik kayıt düzenlenemez. |
+| Nesneler, öznitelikler | Bütün değişiklikler tek adımda uygulanır (blok açısı öznitelikleri de döndürür). Tek hata varsa hiçbir şey yazılmaz. Eksik katman aynı adımda oluşur. |
+| Pano devreleri | Aynı panoda yinelenen devre numarası reddedilir. Devre nesneleri **yerinde** değişir (pano sekmesi başvuruları korunur), proje kaydedilir; geri al / yinele çalışır. |
+| Katalog | Kayıt doğrulanıp yazılır (boş isteğe bağlı alan silinir): proje katmanı `.vcad`'e, kullanıcı katmanı kütüphaneye. Geri alınabilir. Jenerik kayıt düzenlenemez. |
 
 ## XLSX / TXT / CSV profilleri (src/xlsprofile.js)
 
@@ -118,11 +119,11 @@ Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, she
   pano, katalog türü); `columns`: dışa aktarılacak sütun anahtarları (`null`: tümü; eşleme sütunları her zaman başta);
   `header`: `xh` (XLSX başlığı: HANDLE, BLOCKNAME, etiket adı, `P [kW]` …) ya da `label`.
 - Yerleşik profiller: `oznitelik` (ATTOUT/ATTIN benzeri), `devreler`, `katalog`, `yazilar` (TEXT), `bloklar` (INSERT).
-  Proje profilleri pencerede "Profil kaydet" ile `project.ext.datagrid.profiles` altına yazılır (`.vcad` ile taşınır).
+  Proje profilleri pencerede "Profil kaydet" ile projeye yazılır (`.vcad` ile taşınır).
 - **XLSX:** veri sayfası (başlık kalın, dondurulmuş, süzgeçli; sayı sayı, mantıksal mantıksal, seçenek dilden
   bağımsız değeriyle: `aydinlatma`, `priz`) +
-  `_VoltCAD` üst veri sayfası (biçim, profil, kaynak, parametreler JSON, satır sayısı, eşleme, tarih). Yazıcı:
-  `src/xlsx.js writeXlsx` (fflate; ek bağımlılık yok).
+  `_VoltCAD` üst veri sayfası (biçim, profil, kaynak, parametreler JSON, satır sayısı, eşleme, tarih). <!-- geliştirici -->Yazıcı:
+  `src/xlsx.js writeXlsx` (fflate; ek bağımlılık yok).<!-- /geliştirici -->
 - **TXT:** sekmeli metin, UTF-8 BOM (ATTOUT biçimi; Excel doğrudan açar). **CSV:** `;` ayraç, ondalık virgül, BOM.
 - **İçe aktarma kodlaması:** .txt / .tsv / .csv önce UTF-8 (BOM'lu / BOM'suz) ya da UTF-16 BOM olarak okunur; UTF-8 geçersizse Windows-1254 (Türkçe Excel'in "Metin (Sekmeyle ayrılmış)" / "CSV" kaydı ANSI kod sayfasındadır). Boş hücre, belgede de boş görünen değerle (ör. X/Y ölçeği eşit olmayan bloğun "Ölçek" sütunu) karşılaştırıldığında değişiklik sayılmaz.
 - **İçe aktarma (`diffTable`):** başlıklar sırayla sütun anahtarı, XLSX başlığı, etiket, "etiket [birim]" ile eşlenir;
@@ -138,9 +139,9 @@ Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, she
 
 ## Kalıcılık
 
-`project.ext.datagrid` (`.vcad` ve tarayıcı proje kaydı): `last` (son kaynak ve parametreler), `layout[kaynak anahtarı]`
+<!-- geliştirici -->`project.ext.datagrid` (`.vcad` ve tarayıcı proje kaydı): `last` (son kaynak ve parametreler), `layout[kaynak anahtarı]`
 (sütun genişlikleri, sıralama), `profiles` (proje profilleri), `formulas` ve `calc` (hücre formülleri ve hesap
-sütunları — Dalga 3 formül katmanı, `docs/features/formula.md`). Düzenlenen veri çizimin / projenin kendisidir: nesne ve
+sütunları — Dalga 3 formül katmanı, `docs/features/formula.md`).<!-- /geliştirici --> Düzenlenen veri çizimin / projenin kendisidir: nesne ve
 öznitelikler DXF/DWG ile, devreler ve katalog kayıtları `.vcad` ile taşınır. DXF'e ayrıca bir şey yazılmaz.
 
 ## Varsayımlar ve sınırlar
@@ -154,7 +155,7 @@ sütunları — Dalga 3 formül katmanı, `docs/features/formula.md`). Düzenlen
   okumada formülün son hesaplanan değeri okunur (`readXlsx`).
 - Pano devresi değişikliği sonrası pano sekmesi kendiliğinden yeniden çizilmeyebilir (sekme değiştirince güncellenir).
 - Sanal kaydırma sabit satır yüksekliği varsayar; çok satırlı metin tek satırda gösterilir (düzenleyicide Alt+Enter satır açar).
-- Örnek ve test verileri kurgusaldır; üretici kataloğu / fiyat verisi dağıtılmaz.
+- Örnek veriler kurgusaldır; üretici kataloğu / fiyat verisi dağıtılmaz.
 
 ## Testler
 

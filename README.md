@@ -64,7 +64,7 @@ Tarayıcıda, Windows'ta, macOS'ta ve Linux'ta çalışan, elektrik projelerine 
 
 ## Gelişmiş modüller (eklentiler)
 
-Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kayıt API'si: `src/ext-api.js`). Her birinin bağıntıları, kabulleri ve sınırlamaları `docs/features/` altındaki belgede yazılıdır.
+<!-- geliştirici -->Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kayıt API'si: `src/ext-api.js`). Her birinin bağıntıları, kabulleri ve sınırlamaları `docs/features/` altındaki belgede yazılıdır.<!-- /geliştirici -->
 
 | Modül | Komutlar | Belge |
 |---|---|---|
@@ -117,13 +117,13 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 | Ölçü stili yöneticisi (oluştur / değiştir / geçersiz kıl / karşılaştır, çizimde ve DXF DIMSTYLE tablosunda saklanır), MLEADER hizala / topla (Ü3.8) | `DIMSTYLE`, `-DIMSTYLE`, `DIMOVERRIDE`, `MLEADERALIGN`, `MLEADERCOLLECT` | [dimstyle](docs/features/dimstyle.md) |
 | Hesap ve abonelik (Ü6): sistem tarayıcısında giriş (OAuth 2.1 + PKCE), Ed25519 imzalı yetki belirteci (14 gün çevrimdışı), Standard/Pro/Team bayrakları ve PRO rozeti, 30+14 gün kartsız deneme, cihaz sınırı, Team koltuk ve davet, KVKK döküm/silme, Hakkında + kaynak bağlantısı + NOTICE; hesap sunucusu `server/` (dağıtım yok) | `HESAP`, `LISANS`, `HAKKINDA`, `EKIP`, `EKIPKATIL` | [hesap-yetki](docs/features/hesap-yetki.md) |
 | Yasal metinler (TASLAK, avukat onayı gerekli): ön bilgilendirme, mesafeli satış, abonelik koşulları, KVKK aydınlatma ve madde madde açık rıza, künye; sürümlü, kabul kaydı cihazda; çerez paneli (zorunlu dışı varsayılan kapalı), web görüntüleyici için statik sayfalar (Ü6.8) | `YASAL`, `CEREZ` | [legal](docs/features/legal.md) |
-| Bulut proje deposu ve paylaşım (Ü6.9): uçtan uca şifreli kayıt (içerik ve adlar sunucuya düz metin gitmez), sürüm geçmişi ve geri yükleme, çakışmada "ikisini de sakla", süreli / parolalı paylaşım bağlantısı, ekip klasörleri (anahtar parmak izi doğrulama), bütün verimi sil; sunucu `server/storage` (S3 uyumlu ya da yerel depo) | `BULUTDEPO`, `BULUTKAYDET`, `BULUTESITLE`, `BULUTSURUM`, `BULUTPAYLAS`, `BULUTBAGLANTI`, `BULUTAYAR`, `BULUTVERISIL` | [cloud](docs/features/cloud.md) |
+| Bulut proje deposu ve paylaşım (Ü6.9): uçtan uca şifreli kayıt (içerik ve adlar sunucuya düz metin gitmez), sürüm geçmişi ve geri yükleme, çakışmada "ikisini de sakla", süreli / parolalı paylaşım bağlantısı, ekip klasörleri (anahtar parmak izi doğrulama), bütün verimi sil<!-- geliştirici -->; sunucu `server/storage` (S3 uyumlu ya da yerel depo)<!-- /geliştirici --> | `BULUTDEPO`, `BULUTKAYDET`, `BULUTESITLE`, `BULUTSURUM`, `BULUTPAYLAS`, `BULUTBAGLANTI`, `BULUTAYAR`, `BULUTVERISIL` | [cloud](docs/features/cloud.md) |
 | Revizyon etki raporu (iki revizyon arasında pano, kablo, yük, metraj farkı ve yeniden yapılacak hesaplar) ve onaya göndermeden ön kontrol (EDAŞ / belediye profili; antet, devre, hesap, katman, ölçek maddeleri; PDF) (Ü8A) | `REVETKI` / `REVIMPACT`, `ONKONTROL` / `PRECHECK`, `ONKONTROLAYAR` | [revimpact](docs/features/revimpact.md), [precheck](docs/features/precheck.md) |
 | Tek tık proje dosyası (çizim + paftalar + hesaplar + metraj + revizyon listesi; dizinli ZIP / birleşik PDF) ve faturadan reaktif ceza hesabı, kompanzasyon önerisi (Ü8A) | `PROJEPAKET`, `REAKTIFCEZA`, `REAKTIFCEZAPDF` | [projpack](docs/features/projpack.md), [reactivepenalty](docs/features/reactivepenalty.md) |
 
-## Dalga 2 modülleri
+## Elektrik, aydınlatma, GES, PLC ve hakediş modülleri (Dalga 2)
 
-Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mantığı, DIALux/Relux mantığı, GES, PLC, hak ediş). Her belgede komutlar, bağıntılar, standart maddeleri, kabuller ve sınırlamalar yazılıdır. "Doğrulanmalı" diye işaretli değerler kullanıcının kendi standart nüshasıyla kontrol etmesi gereken değerlerdir. Hesaplar mühendis kontrolünün yerini tutmaz.
+Aşağıdaki modüller şunlardır (elektrik zekâsı, SIMARIS/EPLAN mantığı, DIALux/Relux mantığı, GES, PLC, hak ediş). Her belgede komutlar, bağıntılar, standart maddeleri, kabuller ve sınırlamalar yazılıdır. "Doğrulanmalı" diye işaretli değerler kullanıcının kendi standart nüshasıyla kontrol etmesi gereken değerlerdir. Hesaplar mühendis kontrolünün yerini tutmaz.
 
 | Modül | Belge |
 |---|---|
@@ -165,7 +165,7 @@ Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mant
 | Aydınlatma tasarım raporu ve uygunluk tabloları (AYDRAPOR) | [lightreport](docs/features/lightreport.md) |
 | Aydınlatma görselleştirme: LVK, sahte renk, fotometrik katı, iyileştirilmiş izolüks (Dalga 2d-L6) | [lightviz](docs/features/lightviz.md) |
 | Yük akışı: faz bazında, karmaşık; fazörsel ΔU, R(θ), kompanzasyon (Dalga 2c-5) | [loadflow](docs/features/loadflow.md) |
-| Kayıplar, trafo/jeneratör seçimi, TOC/PEI (Dalga 2c-9 ön kısım) | [losses](docs/features/losses.md) |
+| Kayıplar, trafo/jeneratör seçimi, TOC/PEI (Dalga 2c-9) | [losses](docs/features/losses.md) |
 | Bakım faktörü (CIE 97 yöntemi) ve sabit aydınlık düzeyi kontrol faktörü FC | [maint](docs/features/maint.md) |
 | Statik motor kalkışı ve sıralı kalkış (Dalga 2e-5) | [motorstart](docs/features/motorstart.md) |
 | OG/AG koruma rölesi koordinasyonu — IEC 60255-151 / IEEE C37.112 | [mvprot](docs/features/mvprot.md) |
@@ -184,10 +184,10 @@ Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mant
 | FV DC kablo, DC koruma, DC/AC SPD, FV tek hat şeması ve lisanssız GES proje dosyası (Dalga 2e-7 + 2e-9) | [pvelec](docs/features/pvelec.md) |
 | GES yerleşimi — modül masaları, sıra aralığı / GCR, string kablolama ve metraj, güneş konumu (Dalga 2e-8) | [pvlayout](docs/features/pvlayout.md) |
 | FV string boyutlandırma — katalog türleri, PAN/OND okuyucu, IEC 62548-1 denetimi (Dalga 2e-6) | [pvstrings](docs/features/pvstrings.md) |
-| Radyozite — dolaylı bileşen (RADYOZITE) — Dalga 2d-L9, Aşama A | [radiosity](docs/features/radiosity.md) |
+| Radyozite — dolaylı bileşen (RADYOZITE) | [radiosity](docs/features/radiosity.md) |
 | IEC 81346 cihaz kodu (refdes), proje yapı ağacı, sayfa üst verisi / ızgarası ve DT numaralama | [refdes](docs/features/refdes.md) |
 | Rapor motoru, `.vform` şablonları, gezinmeli PDF ve XLSX (Dalga 2c-12) | [reports](docs/features/reports.md) |
-| Oda modeli (ODA) — Dalga 2d-L8 | [room](docs/features/room.md) |
+| Oda modeli (ODA) | [room](docs/features/room.md) |
 | Bildirime dayalı kural motoru ve MESAJLAR paleti (Dalga 2c-1) | [rules](docs/features/rules.md) |
 | Kısa devre genişletme (Dalga 2c-6): Ik3 / Ik2 / Ik1 max-min, jeneratör, KGK, çok kaynak (Z-bus) | [sc2](docs/features/sc2.md) |
 | Işık sahneleri, kontrol grupları, sonuç bayatlama ve DALI denetimi | [scenes](docs/features/scenes.md) |
@@ -199,9 +199,9 @@ Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mant
 
 Araştırma ve yol haritası: [docs/arastirma/](docs/arastirma/).
 
-## Dalga 3 modülleri
+## 3B, IFC, GES verimi ve pano imalatı modülleri (Dalga 3)
 
-Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC alışverişi, dengesiz yük akışı ve ısıl hesaplar, GES verim zinciri, pano imalatı ve EPLAN tarzı kurallar. Dalga 2'deki gibi "doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir. DWG yazma deneyseldir.
+Bu modüller: 3B katı çekirdeği, kesitler ve IFC alışverişi, dengesiz yük akışı ve ısıl hesaplar, GES verim zinciri, pano imalatı ve EPLAN tarzı kurallar. "Doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir. DWG yazma deneyseldir.
 
 | Modül | Belge |
 |---|---|
@@ -230,7 +230,7 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | OG kablo ampasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7) | [thermeq](docs/features/thermeq.md) |
 | Ortak BVH ve ışın sorgu işçisi | [bvhcommon](docs/features/bvhcommon.md) |
 | Otomatik genel ve acil armatür yerleşimi + EN 50172 belgeleri + TR acil aydınlatma profili | [lightauto](docs/features/lightauto.md) |
-| Pano denetimleri: 2,5B çakışma (P3) + kanal doluluğu (P5) + ısıl entegrasyon (P11 / S28) | [cabcheck](docs/features/cabcheck.md) |
+| Pano denetimleri: 2,5B çakışma + kanal doluluğu + ısıl entegrasyon | [cabcheck](docs/features/cabcheck.md) |
 | Pano görünüşleri (P9), 3B pano (P10) ve NC delik / kesim DXF'i (P8) | [cabviews](docs/features/cabviews.md) |
 | PLC kart sayfaları, tablodan geri okuma (reconcile), alarm listesi ve SCADA mimik SVG'si | [plcpages](docs/features/plcpages.md) |
 | Sanal kablolama (P4) + imalat tel listesi (P6) | [vwire](docs/features/vwire.md) |
@@ -243,7 +243,7 @@ Aşağıdaki modüller Dalga 3'te eklendi: 3B katı çekirdeği, kesitler ve IFC
 | Şema makroları ve şablon kütüphanesi (`.vmac`) | [vmac](docs/features/vmac.md) |
 | Özel ölçek listesi (SCALELISTEDIT): yazdırma ve pafta penceresinde kullanıcı tanımlı ölçekler | [scalelist](docs/features/scalelist.md) |
 
-## Dalga 4 modülleri
+## Ajan, web, mobil ve bulut modülleri (Dalga 4)
 
 Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel veri makineden yalnız açık rızayla çıkar: rıza hedef başına verilir, varsayılanı kapalıdır, her gönderimde önizleme gösterilir ve bütün çıkışlar tek kapıdan geçer. "Doğrulanmalı" işaretli değerler kullanıcının kendi standart nüshasıyla kontrol edilmelidir. Telifli tablolar (CIE r-tabloları vb.) dağıtılmaz, kullanıcı içe aktarır.
 
@@ -271,7 +271,7 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Eklenti korumalı alanı sertleştirmesi: nabız bekçisi (yanıt vermeyen eklenti uyarıyla durur), ağ günlüğü (PLUGINNETLOG; gövde ve sorgu saklanmaz), eklenti başına ağ kapatma, çizim değişikliğinde "her seferinde sor", manifest v2 (izin gerekçesi, köken amacı, KVKK md. 10 aydınlatma); apiVersion 1 uyumlu (4D) | [plugin-sandbox-hardening](docs/features/plugin-sandbox-hardening.md) |
 | Ajan anahtar kasası ve KVKK katmanı (AJANGIZLILIK): işletim sistemi kasasında şifreli API anahtarı (safeStorage asenkron; Linux'ta anahtarlık yoksa diske yazılmaz), web'de yalnız bellek ya da açık rızayla şifreli; ad / telefon / TCKN / e-posta / IBAN / antet gizleme (geometri değişmez), sürümlü KVKK açık rıza metni, gönderilecek gövdenin tamamını gösteren önizleme; telemetri yok (4C) | [agent-keys-privacy](docs/features/agent-keys-privacy.md) |
 | Yapay zekâ ajanı paneli (AJAN / AI / ASISTAN): sohbet, akan yanıt, araç adımları, öneri kartı (alan alan fark, çizimde renkli vurgu, Uygula = tek geri alma adımı ve günlükte cmd AGENT, gerekçeli Reddet, Geri al), Durdur (yarım öneri kalmaz), token / maliyet sayacı (ücret tablosunu kullanıcı girer, koda gömülü fiyat yok), oturum sınırları; sağlayıcı yalnız gizleyen + KVKK önizlemeli yoldan (4D) | [agent](docs/features/agent.md) |
-| Yerel yardım araması: ajan aracı `search_help` ve YARDIMARA komutu; README ve özellik belgelerinde ağsız BM25 araması, belirlenimci dizin (`node tools/build-help-index.mjs`) | [agent-docs-help](docs/features/agent-docs-help.md) |
+| Yerel yardım araması: ajan aracı `search_help` ve YARDIMARA komutu; README ve özellik belgelerinde ağsız BM25 araması<!-- geliştirici -->, belirlenimci dizin (`node tools/build-help-index.mjs`)<!-- /geliştirici --> | [agent-docs-help](docs/features/agent-docs-help.md) |
 | Ortak çalışma aktarımı: uçtan uca şifreleme (AES-256-GCM, HKDF, isteğe bağlı PBKDF2 parola), yeniden oynatma koruması, 1 MiB parçalama, anahtarı yalnız `#` parçasında taşıyan davet bağlantısı, aynı makinede BroadcastChannel (4B) | [collab-transport](docs/features/collab-transport.md) |
 | Eklenti mağazası güven zinciri (TUF-lite): kök anahtarlar ve eşik, kök döndürme, timestamp, süre ve geri sarma denetimi, sürüm / anahtar iptali (4B) | [eklenti-magazasi](docs/features/eklenti-magazasi.md#güven-zinciri-tuf-lite) |
 | Dokunmatik jestler: çift dokunma, uzun bas, büyüteç (parmak kalkınca yakalanan nokta), iki/üç parmakla geri al/yinele, kalem-parmak ayrımı ve avuç reddi, tek işaretçili düğmeler (DOKUNJEST, BUYUTEC) | [touch-gestures](docs/features/touch-gestures.md) |
@@ -281,8 +281,8 @@ Plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`. Çizim verisi ve kişisel ve
 | Tarama 3 (Ü4.7): sınır seçerken canlı önizleme, küçük resimli desen paleti, özgün ANSI / ISO / genel desen kütüphanesi (acad.pat kullanılmadı), `.PAT` uyumluluk denetimi, çizim sırası ve HPDRAWORDER, paftada tarama, ÖZELLİK EŞLE tarama orijini (HPPALETTE, CIZIMSIRASI, TEXTTOFRONT, HATCHTOBACK) | [hatch3](docs/features/hatch3.md) |
 | Bloklar (Ü3.9): blok tanımla diyaloğu (baz noktası, koru / dönüştür / sil, açıklayıcı, birim, parçalanabilir), önizlemeli ekleme diyaloğu ve Bloklar paleti (ölçek / dönme, parçala, yinele), öznitelik tanımı ve düzenleme, öznitelik yöneticisi ve eşitleme, yerinde blok düzenleyici, bloğu / seçimi dosyaya yazma, önizlemeli temizleme, denetim ve onarım (BLOCKDLG, INSERTDLG, ATTDEF, EATTEDIT, BATTMAN, ATTSYNC, BEDIT, WBLOCK, PURGEDLG, AUDIT) | [blocks](docs/features/blocks.md) |
 | Abonelik ve ödeme sunucusu (`server/billing`, Ü6.3 + Ü6.4): iyzico (TL) + Paddle (yurt dışı) yalnız sandbox, HMAC webhook doğrulama + tekrar koruması, deneme → etkin → gecikmiş → iptal, yıllık planda yenileme onayı (Abonelik Yön. md. 13), tek adımlı iptal, orantılı kısmi iade, e-Arşiv/e-Fatura bağdaştırıcısı, fiyat tablosu yapılandırmada | [abonelik-odeme](docs/features/abonelik-odeme.md) |
-| Ücretsiz web görüntüleyici (Ü6.6): ayrı derleme (`npm run build:viewer` → `dist-viewer/`), kalıcı inceleme modu, DWG / DXF / PDF açma, katman, ölçüm, pafta, görünümü PDF / yazıcıya (REVIEWPDF, REVIEWPRINT, REVIEWPUBLISH); düzenleme ve kaydetme yok, 68 düzenleme / hesap / bulut / lisans eklentisi pakete girmez; dar CSP ve HSTS (Caddy / nginx örnekleri), analitik yok, gizlilik bildirimi, özel alan adı ve "VoltCAD Pro satın al" bağlantısı yer tutucusu | [web-goruntuleyici](docs/features/web-goruntuleyici.md) |
-| Güvenlik sertleştirme (Ü7): Electron fuse'ları (RunAsNode / NODE_OPTIONS / --inspect kapalı, asar bütünlüğü), sürüm dosyaları için SHA256SUMS + Ed25519 imzası, imzalı güncelleme kanalı (yalnız düğmeyle denetle / indir / kur; GUNCELLEME), prototip kirliliği ve blok açılımı bütçesi, CI en az yetki, SECURITY.md + security.txt | [guvenlik-sertlestirme](docs/features/guvenlik-sertlestirme.md), [guncelleme](docs/features/guncelleme.md) |
+| Ücretsiz web görüntüleyici (Ü6.6):<!-- geliştirici --> ayrı derleme (`npm run build:viewer` → `dist-viewer/`),<!-- /geliştirici --> kalıcı inceleme modu, DWG / DXF / PDF açma, katman, ölçüm, pafta, görünümü PDF / yazıcıya (REVIEWPDF, REVIEWPRINT, REVIEWPUBLISH); düzenleme ve kaydetme yok, 68 düzenleme / hesap / bulut / lisans eklentisi pakete girmez; dar CSP ve HSTS (Caddy / nginx örnekleri), analitik yok, gizlilik bildirimi, özel alan adı ve "VoltCAD Pro satın al" bağlantısı yer tutucusu | [web-goruntuleyici](docs/features/web-goruntuleyici.md) |
+| Güvenlik sertleştirme (Ü7): Electron fuse'ları (RunAsNode / NODE_OPTIONS / --inspect kapalı, asar bütünlüğü), sürüm dosyaları için SHA256SUMS + Ed25519 imzası, imzalı güncelleme kanalı (yalnız düğmeyle denetle / indir / kur; GUNCELLEME)<!-- geliştirici -->, prototip kirliliği ve blok açılımı bütçesi, CI en az yetki, SECURITY.md + security.txt<!-- /geliştirici --> | [guvenlik-sertlestirme](docs/features/guvenlik-sertlestirme.md), [guncelleme](docs/features/guncelleme.md) |
 
 ## Kurulum
 

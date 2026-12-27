@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "Zu entfernende alte Leuchten: {n}, zusammen mit dem Zusammenfassungstext. Werden beide behalten, zählen Massenauszug und Stromkreisleistung beide.",
+  " — kaldırılan eski armatür: {n}": " — entfernte alte Leuchten: {n}",
+  "Silinmeyecekler: {list}": "Nicht gelöscht werden: {list}",
+  "Bu odada önceki AYD yerleşimi var": "In diesem Raum gibt es bereits eine AYD-Anordnung",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD: Aus der vorherigen Anordnung Beibehaltenes wird im Massenauszug zusammen mit dem Neuen gezählt: {list}",
+  "devreye atanmış: {v}": "Stromkreis zugeordnet: {v}",
+  "tipi değiştirilmiş": "Typ geändert",
+  "yeri değiştirilmiş": "verschoben",
+  "verisi değiştirilmiş": "Daten geändert",
+  "değişip değişmediği bilinmiyor": "unbekannt, ob geändert",
+  "özet yazısı": "Zusammenfassungstext",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "AC-Kabellänge nicht eingegeben: automatischer Querschnitt {S} mm² nur nach dem Strom gewählt",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "AC-Querschnitt {S} mm² nach dem Strom gewählt: selbst {max} mm² hält die Spannungsfallgrenze von {lim} % nicht ein",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "AC-Querschnitt {S} mm²: der Spannungsfall war maßgebend (für den Strom würden {Si} mm² genügen, ΔU {vd} % > {lim} %)",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "AC-Querschnitt {S} mm²: der Strom war maßgebend (die Spannungsfallgrenze wird ebenfalls eingehalten)"
+}

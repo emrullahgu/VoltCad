@@ -5,7 +5,7 @@ Kod: `src/perfworker.js` (saf mantık: paketleyici, akış, birleştirici, çöz
 ## Ne yapar
 DWG/DXF açılırken ayrıştırma işçisi (libredwg) çizimi ana iş parçacığına gönderir. Ana iş parçacığı bu büyük iletiyi çözerken (structured clone) işçi boşta kalıyordu; ardından `doc.load` 300 bin nesnenin **tesselasyonunu** (çizgi/yay/daire/yazı/tarama ilkelleri), **sınır kutularını** ve **çizim sınırlarını** (aykırı dışlamalı `robustExtents`) tek başına hesaplıyordu.
 
-Artık işçi, çizimi gönderdikten hemen sonra aynı `geometry.js` kodunu aynı girdiyle çalıştırıp ilkelleri **parça parça** üretir ve tipli dizilerle (Transferable, kopyasız) gönderir. Varsayılan (GEOMWORKER=2) ana iş parçacığı tüm modelin gelmesini bekler; GEOMWORKER=1'de hazır olduğu anda (çizim iletisi çözüldü) işçiye "dur" der, işçi o ana kadar hazırladığını son parçayla kapatır. `doc.load` hazır gelen nesnelerin ilkellerini yalnızca **çözer** (tesselasyon yapmaz), kalanları her zamanki gibi kendisi hesaplar. Sonuç ana iş parçacığı yoluyla **birebir aynıdır** (aşağıya bakın).
+<!-- geliştirici -->Artık işçi, çizimi gönderdikten hemen sonra aynı `geometry.js` kodunu aynı girdiyle çalıştırıp ilkelleri **parça parça** üretir ve tipli dizilerle (Transferable, kopyasız) gönderir.<!-- /geliştirici --> Varsayılan (GEOMWORKER=2) ana iş parçacığı tüm modelin gelmesini bekler; GEOMWORKER=1'de hazır olduğu anda (çizim iletisi çözüldü) işçiye "dur" der, işçi o ana kadar hazırladığını son parçayla kapatır. `doc.load` hazır gelen nesnelerin ilkellerini yalnızca **çözer** (tesselasyon yapmaz), kalanları her zamanki gibi kendisi hesaplar. Sonuç ana iş parçacığı yoluyla **birebir aynıdır** (aşağıya bakın).
 
 ## Komutlar ve sistem değişkeni
 | Komut / değişken | Takma ad | İş |
@@ -14,6 +14,8 @@ Artık işçi, çizimi gönderdikten hemen sonra aynı `geometry.js` kodunu ayn�
 | `PERFWORKER` | `ISCIBILGI` | Son açılışın özeti: hazır alınan / üretilen nesne, işçinin ilerlediği kayıt, yazı ölçümü doğrulaması, işçi/kopya/bekleme/bağlama süreleri, parça sayısı, sınırların nereden geldiği, aktarılan bayt. |
 
 Bu bir AutoCAD komutu değildir (AutoCAD'de karşılığı yok); adlandırma AutoCAD sistem değişkeni kuralına (büyük harf, tek sözcük) uyar.
+
+<!-- geliştirici -->
 
 ## Yöntem
 **Parçalı akış (işçi, `GeomPacker` + `streamGeometry`)**
@@ -32,6 +34,10 @@ Bu bir AutoCAD komutu değildir (AutoCAD'de karşılığı yok); adlandırma Aut
 **Birebir aynılık**: işçi aynı JS kodunu aynı girdiyle çalıştırır (IEEE-754 işlemleri deterministik); sayılar `Float64Array`'de bit düzeyinde (−0 dahil) korunur; anahtar sırası ve değer türleri biçim tablosuyla aynen geri kurulur. Sınamalar her örnek dosyada ve sentetik karma çizimde ilkelleri (`isDeepStrictEqual` + anahtar sırası + `Object.is`), kutuları, çizim sırasını, uzamsal ızgara hücrelerini ve içeriklerini, `extents()`/`extents(false)`'u ve pafta belgelerini karşılaştırır. Ölçüm aracı üç modda da aynı parmak izini (ilkel koordinatları, kutular, sınırlar, ızgara) doğrular. Çizim (renderer) yalnız `it.prims`/`it.bbox`/ızgarayı okuduğundan bunların aynı olması **0 piksel fark** demektir.
 
 **Kaynak/desen**: dxf-viewer (`DxfWorker.js`, `DynamicBuffer.js`, MPL-2.0) — sahneyi işçide hazırlayıp tipli dizileri Transferable aktarma **fikri**. Kod kopyalanmadı; biçim tablosu/akış/doğrulama VoltCAD'e özgüdür.
+
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
 
 ## Ölçümler
 **Node, gerçek iş parçacığı** (`tools/perf-geomworker.mjs`, `worker_threads`; 300 000 nesnelik sentetik DXF, `tools/make_big_dxf.mjs`; 5 tekrar medyanı; 16 mantıksal çekirdekli Windows makinesi, başka işler çalışırken). "Gönderim → doc.load bitti": işçinin çizimi göndermeye başladığı andan belge hazır olana kadar.
@@ -58,19 +64,29 @@ Tarayıcıda işçi 300 bin nesnenin tamamını ≈2,3 sn'de hazırlarken ana i�
 
 **Hedefle karşılaştırma (21,4 sn → < 14 sn)**: bu birimle **ulaşılamaz**. Açılışın ≈18 sn'si libredwg WASM ayrıştırmasındadır (`dwg_read_data` ≈8 sn + `convert` ≈10 sn; bkz. `perf.md`) ve işçi zaten bunun için meşguldür; taşınabilir kısımda (`doc.load`) kazanç Node'da ≈0,4 sn, tarayıcıda ≈1,3–1,8 sn'dir (≈%6–8). Hedef için libredwg `convert` JSON ağacı yerine doğrudan tipli dizi üretimi gerekir (araştırma belgesi §5 "DWG açılışının hızlanması").
 
+<!-- /geliştirici -->
+
+<!-- geliştirici -->
+
 ## Denenen ve kullanılmayanlar
 - **Uzamsal ızgaranın işçide kurulması** (hücre → nesne listeleri CSR biçiminde, ana tarafta `Map<hücre, Set<kimlik>>`'e çevirme): ızgara Set'leri aktarılamaz; CSR'den yeniden kurmak ölçümde `grid.add` döngüsünden hızlı çıkmadı (300 bin öğe, 9 798 hücre: 167–248 ms ↔ 170–265 ms). Izgaranın pahalı kısmı olan **sınırlar** (`robustExtents`) işçiden alınıyor; ızgara ana tarafta aynen kurulur.
 - **Süre bütçeli tek paket** (işçi, serileştirme süresinin 1,2 katı kadar çalışıp tek paket gönderir): tarayıcıda işçi modelin yalnız %38'ini (113 664 nesne) hazırlayabiliyordu; yerine parçalı akış kondu.
 - **Ana taraf ile işçinin modeli iki uçtan bölüşmesi**: tahmini ek kazanç ≈0,2 sn, karmaşıklık ve risk yüksek; yapılmadı.
 
+<!-- /geliştirici -->
+
 ## Sınırlar ve kabuller
 - Yalnız DWG/DXF açılışı (`openBuffer`) kapsanır (işçiden geometriyi yalnız o ister; XATTACH dış başvuru ayrıştırması istemez); `.vcad` açılışı, pafta belgeleri (`paperDoc`), düzenleme sonrası yeniden kurma ve `rebuildAll` eskisi gibi ana iş parçacığında.
 - Bellek: aktarılan tipli diziler (300 bin nesnede ≈173 MB) `doc.load` bitene kadar tutulur, sonra bırakılır; işçinin kendi çizim kopyası iş bitince çöp toplanır.
-- Eklentilerin ana tarafta `tess`'i etkileyen kancaları olursa işçi onları görmez; bugün `geometry.js` eklenti kaydı okumaz. İleride eklenirse GEOMWORKER=0 ile kapatılabilir ya da işçi yolu bu nesneleri atlamalıdır.
+- <!-- geliştirici -->Eklentilerin ana tarafta `tess`'i etkileyen kancaları olursa işçi onları görmez; bugün `geometry.js` eklenti kaydı okumaz.<!-- /geliştirici --> İleride eklenirse GEOMWORKER=0 ile kapatılabilir ya da işçi yolu bu nesneleri atlamalıdır.
 - Yazı genişliği farkı (işçide yazı tipi yok) yalnız hız kaybıdır, yanlış çizim değil.
 - Sayılar makineye ve yüke göre değişir; yalnız aynı makinedeki karşılaştırma anlamlıdır.
+
+<!-- geliştirici -->
 
 ## Ölçüm araçları
 - `node tools/make_big_dxf.mjs <çıktı.dxf> 300000 [tohum]` — Python gerektirmeyen karma sentetik DXF üreteci (`make_big_dxf.py` ile aynı karışım; VoltCAD'in DXF 2004 yazıcısıyla).
 - `PERF_CACHE=1 node --expose-gc tools/perf-bench.mjs <dosya.dxf>` — ayrıştırma önbelleği (`.v8`) ve tek iş parçacıklı `doc.load` ölçümü (Windows yol düzeltmesi: `fileURLToPath`).
 - `node --max-old-space-size=8000 --expose-gc tools/perf-geomworker.mjs <dosya.dxf.v8> [tekrar]` — gerçek iş parçacığıyla GEOMWORKER 0/1/2 karşılaştırması ve parmak izi eşitliği (fark varsa çıkış kodu 2).
+
+<!-- /geliştirici -->

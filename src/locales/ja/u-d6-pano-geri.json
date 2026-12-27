@@ -1,0 +1,13 @@
+{
+  "Pano düzenlendi: {name}": "分電盤を編集しました: {name}",
+  "Katalog kaydı uygulandı: {id}": "カタログ項目を適用しました: {id}",
+  "Ana şalter {main} A < {I} A: \"{mode}\" işletme modundaki giriş akımı (ağ modelinden; YUKAKISI)": "主開閉器 {main} A < {I} A: 運転モード「{mode}」の受電電流 (系統モデルによる; YUKAKISI)",
+  "En büyük giriş akımı {I} A, \"{mode}\" işletme modunda (ağ modelinden; YUKAKISI). Ana şalter ve besleme bu akımla denetlenir.": "最大受電電流は {I} A、運転モード「{mode}」のときです (系統モデルによる; YUKAKISI)。主開閉器と幹線はこの電流で検証します。",
+  "yükü eksik devreler: {list}": "負荷データが不足している回路: {list}",
+  "paralel çalışmada akım paylaşımı için eksik veri: {list}": "並列運転の電流分担に必要なデータが不足: {list}",
+  "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "母線連絡 ({list}) が閉の運転モードがありません: ISLETMEMODU ウィンドウで「{button}」をクリックして保存してください。閉にすることがない場合は AGMODELI ウィンドウでロックしてください",
+  "yük akışı çözülemedi": "潮流計算を解けませんでした",
+  "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "運転モードの受電電流と主開閉器を検証できませんでした: {list}",
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "母線連絡が閉の運転モードを追加してください",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "母線連絡が閉の運転モード「{mode}」が計算に含まれていません: ISLETMEMODU ウィンドウでそのモードの「{box}」にチェックを入れてください"
+}

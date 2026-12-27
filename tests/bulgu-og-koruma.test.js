@@ -51,7 +51,7 @@ test('eksik Ik maks, ani akım süresi ve üst koruma rapor sonucuna girer', () 
   st.devices[1].inrushT = '';
   assert.ok(eksik(st, /TR1 .*ani akım/));
   const s2 = exampleState(); s2.devices.shift();
-  assert.ok(eksik(s2, /TR1: .*34,5 kV koruma cihazı yok/));
+  assert.ok(eksik(s2, /TR1 kontrol edilemedi .*34,5 kV koruma cihazı yok/));
 });
 
 test('yazılmış geçersiz ısıl süre ve S"k öntanımlıya dönmez; boş süre 2 s', () => {

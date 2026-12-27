@@ -1,0 +1,10 @@
+{
+  "pano projesi (cetveller, devreler, hesap ayarları)": "projekt rozdzielnic (zestawienia, obwody, ustawienia obliczeń)",
+  "çizgi tipi tanımları": "definicje rodzajów linii",
+  "yazı stili tanımları": "definicje stylów tekstu",
+  "sayfa ve referans kayıtları": "dane arkuszy i odniesień",
+  " O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.": " Aby odtworzyć pełny stan z tamtego dnia, wyeksportuj wersję jako .vcad z palety Historia i otwórz ją.",
+  "Pano özelliği farkı": "Różnica właściwości rozdzielnicy",
+  " Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.": " Nie porównano rozdzielnic: DWG / DXF nie zawiera danych rozdzielnic.",
+  ". Alınmayan farklar: {list} — \"Al\" yalnız çizim nesnelerini alır": ". Nieprzejęte różnice: {list} — „Akceptuj” przejmuje tylko obiekty rysunku"
+}

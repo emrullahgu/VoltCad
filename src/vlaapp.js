@@ -16,6 +16,7 @@ import { parseScript } from './cmdengine.js';
 import { undoBegin, undoEnd } from './undomem.js';
 import { itemShapes, extIntersectionsAll, onShape } from './snaps.js';
 import { t } from './i18n.js';
+import { registry as EXT } from './ext-api.js';
 import { vlaMore } from './vlamore.js';
 import { dimMeasure } from './lispdim.js';
 import { pickCurrent } from './props/current.js';
@@ -229,7 +230,7 @@ export function installVlaApp(lisp, host, base) {
   const more = vlaMore(lisp, host, { put, ref, own, pt, num, nums, str, val, copyOf, tr, about, setOut, O, array, doc, curveFor: base.curveFor, PROPS });
   Object.assign(ADD, more.ADD); Object.assign(ENT, more.ENT);
   const DOCM = {
-    StartUndoMark: () => { undoBegin(doc(), 'LISP'); return null; }, EndUndoMark: () => { undoEnd(doc()); return null; }, Regen: () => { host.app?.renderer?.request?.(); return null; },
+    StartUndoMark: () => { undoBegin(doc(), 'LISP'); return null; }, EndUndoMark: () => { undoEnd(doc()); return null; }, Regen: () => { if (EXT.actions?.regen) EXT.actions.regen(host.editor, host.app); else host.app?.renderer?.request?.(); return null; },
     GetVariable: (o, n) => makeVariant(lisp.globals.get(sym('GETVAR'))([str(n)], lisp)), SetVariable: (o, n, v) => { lisp.globals.get(sym('SETVAR'))([str(n), val(v)], lisp); return null; },
     HandleToObject: (o, h) => { const e = lisp.globals.get(sym('HANDENT'))([str(h)], lisp); return e ? O(e.id) : fail(t('Anahtar bulunamadı: {name}', { name: str(h) })); },
     ObjectIdToObject: (o, i) => { const id = Number(val(i)); return doc().items.has(id) ? O(id) : fail(t('Anahtar bulunamadı: {name}', { name: id })); },

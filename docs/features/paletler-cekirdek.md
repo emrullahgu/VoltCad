@@ -33,7 +33,7 @@ Tarayıcıda dosya yolu olmadığından geçmişteki dosya kendiliğinden yenide
 Ayrıntı: [palettes.md](palettes.md). Bu birimde eklenenler: tarama araçları, komut araçlarına katman/renk, *+ Seçimden*, blokları öteki paletlerden sürükleme, sürükleyerek sıralama, sağ tık menüsü, palet grupları.
 
 ## Dış referanslar: başka türler eklemek
-`registerXrefSource({ key, rows: (doc) => satır[] })` (src/ext-api.js) listeye yeni tür ekler (görüntü, PDF…). Satır: `{id, name, status, type, count, bad, title, details: [[etiket, değer]], actions: [{label, title, danger, run}], select}`.
+<!-- geliştirici -->`registerXrefSource({ key, rows: (doc) => satır[] })` (src/ext-api.js) listeye yeni tür ekler (görüntü, PDF…).<!-- /geliştirici --> Satır: `{id, name, status, type, count, bad, title, details: [[etiket, değer]], actions: [{label, title, danger, run}], select}`.
 
 ## Kod
 `src/content.js` (tanım kopyalama), `src/ext/contentsrc.js` (kaynaklar, yerleştirme), `src/tabletx.js` (tek adımlı tablo işlemi), `src/ui/virtlist.js` ve `src/ui/content-grid.js` (sanal liste/ızgara), `src/ext/layerpalette.js`, `src/ext/blockspalette.js`, `src/ext/designcenter.js`, `src/ext/palhatch.js`.

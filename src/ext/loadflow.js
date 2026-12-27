@@ -12,8 +12,8 @@ import {
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, resolveBus } from '../net/model.js';
 import { modesOf } from '../net/opmodes.js';
-import { runLoadFlow, normalizeLfSettings, lossAdapter, loadFlowCsv, LOAD_MODELS, VD_REFS, REFS, LF_DEFAULTS } from '../net/loadflow.js';
-import { computeProject, KINDS } from '../panel.js';
+import { runLoadFlow, panelNetLoad, normalizeLfSettings, lossAdapter, loadFlowCsv, LOAD_MODELS, VD_REFS, REFS, LF_DEFAULTS } from '../net/loadflow.js';
+import { computeProject, setPanelLoad, KINDS } from '../panel.js';
 import { cableFromRecord } from '../catalog.js';
 import * as CAT from './catalog.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, tc } from '../i18n.js';
@@ -104,6 +104,18 @@ export function computeLoadFlow(ctx = {}) {
   if (key) { while (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value); memo.set(keyOf(), val); }
   return val;
 }
+
+// pano cetveli: ana şalter ve besleme, işletme modlarının en büyük giriş akımıyla denetlenir. Yalnız geçerli projenin panoları (setPanelSc ile aynı kural)
+let loadMemo = null;
+setPanelLoad((list, src, panelRes) => {
+  const H = getHost(), P = H?.project?.(), d = H?.modelDoc || H?.doc, net = d?.net;
+  if (!net?.sources?.length && !net?.couplings?.length) return null;
+  const own = new Set((P?.list || []).map((p) => p.name));
+  if (own.size !== list.length || list.some((p) => !own.has(p.name))) return null;
+  const settings = lfRead(), key = JSON.stringify([list, src, net, settings, P.ext?.demand ?? null, CAT.S.store.version]);
+  if (loadMemo?.key !== key) loadMemo = { key, map: panelNetLoad(list, src, net, { settings, lookup: cableLookup, panelRes }) };
+  return loadMemo.map;
+});
 
 // çizim değişince (yük sembolleri ΣGUC) önbellek geçersiz
 registerCommitHook(() => { memo.clear(); });

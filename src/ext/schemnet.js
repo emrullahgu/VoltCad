@@ -488,7 +488,7 @@ async function wireNumDialog() {
     upd();
     f.append(h('h2', {}, t('Tel numaralama (TELNUM)')),
       h('p', { class: 'muted' }, t('{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.', { n: sn.signals.filter((s) => s.wires.length).length, n2: sn.wires.length })),
-      h('div', { class: 'prop-grid' }, h('label', {}, t('Şema')), scheme, h('label', {}, t('Biçim')), fmt, h('label', {}, t('Adsız biçimi')), unnamed, h('label', {}, t('Başlangıç')), start,
+      h('div', { class: 'prop-grid' }, h('label', {}, tc('numaralama', 'Şema')), scheme, h('label', {}, t('Biçim')), fmt, h('label', {}, t('Adsız biçimi')), unnamed, h('label', {}, t('Başlangıç')), start,
         h('label', {}, t('Etiket')), place, h('label', {}, t('Yazı yüksekliği')), height),
       h('label', { class: 'row', style: 'gap:6px' }, keep, t('Mevcut numaraları koru (yalnız yenilere numara ver)')),
       h('label', { class: 'row', style: 'gap:6px' }, onlySel, t('Yalnız seçili teller ({nSel})', { nSel })),

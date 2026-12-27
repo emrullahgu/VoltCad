@@ -1,0 +1,17 @@
+{
+  "— seçilmedi —": "— غير محدد —",
+  "tablo seçilmedi, IEC 61439-2 değeri": "لم يُحدَّد الجدول، قيمة IEC 61439-2",
+  "RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": "لم يُحدَّد جدول RDF والنتيجة تعتمد عليه: Σ Inc·RDF (الطور الأعلى تحميلًا) يساوي {a} A وفق IEC 61439-2 و{b} A وفق IEC 61439-3؛ InA {ina} A. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
+  "RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde \"RDF tablosu\" seçin": {
+    "zero": "لم يُحدَّد جدول RDF؛ في {n} دارة تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
+    "one": "لم يُحدَّد جدول RDF؛ في {n} دارة تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
+    "two": "لم يُحدَّد جدول RDF؛ في دارتين ({n}) تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
+    "few": "لم يُحدَّد جدول RDF؛ في {n} دارات تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
+    "many": "لم يُحدَّد جدول RDF؛ في {n} دارةً تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM",
+    "other": "لم يُحدَّد جدول RDF؛ في {n} دارة تعتمد نتيجة Ib ≤ RDF·Inc عليه: {list}. حدّد \"جدول RDF\" في نافذة PANOYERLESIM"
+  },
+  "{name}: bir bölümü BAYAT, son karar verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "{name}: جزء من النتائج قديم، لم يُعطَ حكم نهائي — أعد الحساب بالأمر YUZEYHESAP: {list}",
+  "Açık çizim yok. Bu panolar önceki oturumdaki \"{name}\" çizimine aittir.": "لا يوجد رسم مفتوح. هذه اللوحات تخص الرسم \"{name}\" من الجلسة السابقة.",
+  "Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.": "لا يوجد رسم مفتوح. هذه اللوحات تخص الرسم المستخدم في الجلسة السابقة.",
+  "Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.": "يبدأ الرسم الجديد بقائمة لوحات فارغة؛ وإذا غيّرت شيئًا هنا تنتقل اللوحات إلى الرسم الجديد."
+}

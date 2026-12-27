@@ -23,8 +23,8 @@ dosya bekletme (v0.9.0-rc.1 `renderer-ready` düzeltmesi) eskisi gibi çalışı
 |---|---|---|
 | Electron (masaüstü) | İşletim sistemi penceresi (`desktop.openFile`) | İşletim sistemi penceresi (`desktop.saveFile`, `app.savePath`) |
 | Chrome / Edge (masaüstü) | File System Access seçicisi (`showOpenFilePicker`) | Kaydetme seçicisi (`showSaveFilePicker`); "Kaydet" aynı dosyaya yazar |
-| Android Chrome | Tarayıcı sürümüne göre: `showOpenFilePicker` varsa FSA, yoksa tarayıcı dosya seçici (**doğrulanmalı**) | `showSaveFilePicker` varsa FSA, yoksa indirme (**doğrulanmalı**) |
-| iPhone / iPad (Safari, ana ekran) | Tarayıcı dosya seçici (`<input type=file>`); dosya **her zaman kopya** olarak açılır | Paylaş sayfası (`navigator.share({files})`): "Dosyalar'a Kaydet", AirDrop… |
+| Android Chrome | Tarayıcı sürümüne göre: destekliyorsa doğrudan dosya erişimi, yoksa tarayıcı dosya seçici (**doğrulanmalı**) | Destekliyorsa aynı dosyaya kayıt, yoksa indirme (**doğrulanmalı**) |
+| iPhone / iPad (Safari, ana ekran) | Tarayıcı dosya seçici; dosya **her zaman kopya** olarak açılır | Paylaş sayfası: "Dosyalar'a Kaydet", AirDrop… |
 | Firefox, masaüstü Safari | Tarayıcı dosya seçici | İndirme (`<a download>`) |
 
 Güvenli olmayan bağlamda (http) ve kökenler arası çerçevede File System Access ve paylaşım kapalı sayılır; eski yola düşülür.
@@ -60,18 +60,18 @@ hiçbir şey göndermez.
 Yüklü uygulama (Android Chrome, masaüstü Chromium) işletim sisteminin paylaşım listesinde görünür. Akış:
 
 1. Başka uygulama dosyayı `./?share-target=1` adresine `POST multipart/form-data` ile gönderir.
-2. Service worker alıcısı (`shareTargetSwSource`) `files` alanındaki dosyaları `voltcad-share` önbelleğine koyar (en çok 8
-   dosya, toplam 200 MiB) ve sayfayı `./?share-target=<n>` adresine 303 ile yönlendirir. Önceki paylaşım silinir.
+2. <!-- geliştirici -->Service worker alıcısı (`shareTargetSwSource`) `files` alanındaki dosyaları `voltcad-share` önbelleğine koyar (en çok 8
+   dosya, toplam 200 MiB) ve sayfayı `./?share-target=<n>` adresine 303 ile yönlendirir.<!-- /geliştirici --> Önceki paylaşım silinir.
 3. `src/ext/pwafiles.js` dosyaları önbellekten alır, önbelleği boşaltır, adres çubuğundan parametreyi siler ve
    **"Paylaşılan dosya açılsın mı: <ad>" onayı** ister. Onaylanırsa ilk DWG/DXF/VCAD dosyasını açar (rıza açıksa son
    dosyalara kopyalar). Birden çok dosya paylaşılırsa yalnız ilki açılır ve bildirilir. Uzantısız gelen dosyanın türü ilk
    baytlardan bulunur (`sniffDrawingExt`). Web görüntüleyici aynı yolla DWG, DXF ve PDF alır.
 
 Güvenlik: başka bir web sitesi de bir form ile yüklü uygulamanın kapsamına `POST ?share-target` gezinmesi gönderebilir.
-Bu yüzden paylaşılan dosya kullanıcı onaylamadan açılmaz ve kopyalanmaz (asıl koruma). Alıcı ayrıca yalnız gezinme
+Bu yüzden paylaşılan dosya kullanıcı onaylamadan açılmaz ve kopyalanmaz (asıl koruma). <!-- geliştirici -->Alıcı ayrıca yalnız gezinme
 (`mode: 'navigate'`) isteklerini alır ve `Sec-Fetch-Site` başlığı `cross-site`/`same-site` ise dosyayı almadan köke
 yönlendirir. Service worker'a gelen isteklerde bu başlık bulunmayabilir; işletim sistemi paylaşımında `none` beklenir
-(**doğrulanmalı**), bu yüzden başlık yalnız ek savunmadır.
+(**doğrulanmalı**), bu yüzden başlık yalnız ek savunmadır.<!-- /geliştirici -->
 
 Önbellek geçicidir ve rıza modelinin dışında kalmaz: sayfa her açılışta (paylaşım dönüşü olsun olmasın) `voltcad-share`
 önbelleğini tümüyle siler; son dosyalar rızası kapatıldığında ve "Tümünü sil" ile de silinir. Yönlendirme sayfası hiç
@@ -83,7 +83,7 @@ desteklemez (Apple sınırı).
 Android'de DWG dosyalarının MIME türü uygulamaya göre değişir (`application/acad`, `image/vnd.dwg`, `application/x-dwg`,
 çoğu zaman `application/octet-stream`). `octet-stream` her türlü dosyayı eşleyeceği için kabul listesine konmadı; bazı dosya
 yöneticilerinde VoltCAD paylaşım listesinde görünmeyebilir. **Doğrulanmalı:** gerçek Android cihazda dosya yöneticisi ve
-e-posta uygulamasıyla paylaşım (plan §3.9, §6 K-M7).
+e-posta uygulamasıyla paylaşım<!-- geliştirici --> (plan §3.9, §6 K-M7)<!-- /geliştirici -->.
 
 ## Son dosyalar (yerel kopya) — yalnız açık rızayla
 
@@ -94,12 +94,12 @@ Plan §6 K-M8 kararı: **yalnız açık rızayla (KVKK).**
 - Açıkken açtığınız, paylaştığınız ve kaydettiğiniz DWG/DXF/VCAD dosyalarının kopyası tarayıcının cihaza özel
   depolamasında (OPFS, `voltcad-recent/`) tutulur. En çok 8 dosya, dosya başına 50 MiB, toplam 200 MiB; sınır aşılınca en
   eskisi silinir.
-- Liste (ad, boyut, zaman) `localStorage` içinde `voltcad.files.recent` anahtarında durur. Kopyalar hiçbir yere gönderilmez.
+- Liste (ad, boyut, zaman) bu cihazda durur. Kopyalar hiçbir yere gönderilmez.
 - Kapatınca (onaylı) bütün kopyalar ve liste silinir. "Tümünü sil" ve tek tek silme de vardır.
 - OPFS'yi desteklemeyen tarayıcıda özellik görünmez. OPFS'ye ana iş parçacığından `FileSystemFileHandle.createWritable`
   ile yazılır; OPFS'si olup `createWritable`'ı olmayan tarayıcılarda (eski Safari/WebKit; yalnız işçide
   `createSyncAccessHandle` vardı, Safari 26 ile eklendi — sürüm **doğrulanmalı**) özellik de görünmez.
-- Kopya baytları dosya açılırken **eşzamanlı** alınır (açılan tampon hemen ardından çözümleme işçisine aktarılır).
+- <!-- geliştirici -->Kopya baytları dosya açılırken **eşzamanlı** alınır (açılan tampon hemen ardından çözümleme işçisine aktarılır).<!-- /geliştirici -->
 - Rıza kapatma hemen yazılır; o sırada süren bir kopya yazımı biterse kopya silinir ve listeye eklenmez. Depolama işleri
   tek kuyrukta sırayla çalışır (eş zamanlı aç + kaydet iki kaydı da tutar).
 - Bir kopya yazılamazsa (depolama dolu vb.) oturumda bir kez uyarı gösterilir.
@@ -123,10 +123,9 @@ Yeni dış bağımlılık yok (~350 satır kendi kodumuz). Planda isteğe bağl�
 - Yerinde kayıt yalnız DXF içindir; DWG'den açılan çizim ilk "Kaydet"te `_rev.dxf` önerir. Böylece özgün DWG ezilmez.
 - Chromium dışında "aynı dosyaya kaydet" yoktur (Firefox ve Safari File System Access seçicilerini sunmaz).
 - Android Chrome: seçim özellik algılamayla yapılır; hangi sürümde hangi seçicinin bulunduğu gerçek cihazda **doğrulanmalı**.
-- Paylaşım hedefi `sw.js` etkin olmadan çalışmaz. Uygulama yüklendikten sonra ilk çevrimiçi açılış gerekir.
-- Service worker yeni sürümde etkinleşirken `voltcad-share` önbelleğini siler (yalnız geçici aktarım önbelleği).
-- **Doğrulanmalı:** gerçek iPhone ve Android cihazda Paylaş sayfası ve paylaşım hedefi elle denenmedi (plan §3.9 test
-  satırı; K-M7 kararı bekleniyor).
+- Paylaşım hedefi çevrimdışı çalışma bileşeni (service worker) etkin olmadan çalışmaz. Uygulama yüklendikten sonra ilk çevrimiçi açılış gerekir.
+- <!-- geliştirici -->Service worker yeni sürümde etkinleşirken `voltcad-share` önbelleğini siler (yalnız geçici aktarım önbelleği).<!-- /geliştirici -->
+- **Doğrulanmalı:** gerçek iPhone ve Android cihazda Paylaş sayfası ve paylaşım hedefi elle denenmedi<!-- geliştirici -->  (plan §3.9 test satırı; K-M7 kararı bekleniyor)<!-- /geliştirici -->.
 
 ## Dosyayla açılma ve kısayollar (Ü5.7)
 

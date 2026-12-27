@@ -43,7 +43,7 @@ sonuçları (CSV)…" `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve �
 
 ## Veri modeli
 
-### Motor devresi satırı (pano cetveli; S19 alanları)
+### Motor devresi satırı (pano cetveli)
 
 | Alan | Anlam | Girilmemişse |
 |---|---|---|
@@ -51,16 +51,16 @@ sonuçları (CSV)…" `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve �
 | `eta`, `cos` | Anma verimi ve güç katsayısı | η = 0,85 (`panel.js ETA_DEFAULT`), cos φ = 0,85 (kabul bulgusunda belirtilir; yük akışının 0,9 varsayılanı motor verisine taşınmaz) |
 | `kst` | Kilitli rotor akım oranı I_LR/In | aşağıdaki sıra |
 | `slr` | Kilitli rotor görünür gücü oranı S_LR/Pn [kVA/kW] | — |
-| `kstCode` | Kod harfi (A … V) | — |
+| Kod | Kod harfi (A … V) | — |
 | `cosst` | Kalkış güç katsayısı cos φst | ayar (0,3) |
 | `start` | Yöntem: `DOL` (boş), `YD`, `AT`, `SS`, `VFD` | DOL |
-| `startTap` | Oto-trafo kademesi a (0–1) | ayar (0,65) |
-| `startLim` | Yumuşak yol verici akım sınırı k (×In) | ayar (3) |
-| `vfdK` | Frekans çevirici hat akımı k (×In) | ayar (1) |
+| Kademe | Oto-trafo kademesi a (0–1) | ayar (0,65) |
+| Sınır | Yumuşak yol verici akım sınırı k (×In) | ayar (3) |
+| k (VFD) | Frekans çevirici hat akımı k (×In) | ayar (1) |
 | `tst` | Kalkış süresi [s] (sıralı kalkış) | ayar (5 s) |
 | `tlr` | Kilitli rotor momenti oranı T_LR/Tn (moment denetimi için) | denetim yapılmaz |
 
-Kilitli rotor gücü önceliği: `kst` → `slr` → `kstCode` → varsayılan kst = 7 (`panel.js KST_DEFAULT`). Kabul edilen her değer
+Kilitli rotor gücü önceliği: `kst` → `slr` → kod harfi → varsayılan kst = 7 (`panel.js KST_DEFAULT`). Kabul edilen her değer
 "kabul" bulgusu (`MS.VERI`, bilgi) olarak listelenir.
 
 ### Etüt ayarları (`project.ext.motorstart`)
@@ -72,13 +72,13 @@ sources: {kaynakId: {xdp, rx}}, sequence: {on, unlistedOff, steps: [{t, motors: 
 
 ## Yöntem ve formüller
 
-1. **Giriş görünür gücü** S_giriş = Pn/(η·cos φn). **[Düzeltme, araştırma belgesi]** Çıkış gücüyle (Pn/cos φ) hesap kalkış
+1. **Giriş görünür gücü** S_giriş = Pn/(η·cos φn). Çıkış gücüyle (Pn/cos φ) hesap kalkış
    kVA'sını η oranında eksik verir ve çökmeyi iyimser gösterir.
 2. **Kilitli rotor gücü** S_LR = kst·S_giriş ya da S_LR = sLR·Pn. Kod harfi motor etiketindeki kVA/hp aralığıdır; aralığın
    **üst sınırı** alınır (güvenli taraf) ve 1 hp = 0,746 kW ile kVA/kW'a çevrilir.
-   **[Düzeltme]** Araştırma belgesi bağıntıyı "IEC 60034-12 kod harfi" olarak anar. IEC 60034-12 tasarım N/H motorlar için
+   <!-- geliştirici -->**[Düzeltme]** Araştırma belgesi bağıntıyı "IEC 60034-12 kod harfi" olarak anar.<!-- /geliştirici --> IEC 60034-12 tasarım N/H motorlar için
    kilitli rotor görünür gücünün **üst sınırını** sLR = S_LR/Pn (kVA/kW) olarak verir; harf tablosu ise etiketlerde yaygın
-   kullanılan kVA/hp aralıklarıdır. İkisi de girilebilir (`slr` ya da `kstCode`); tablo yalnız sayısal aralıktır.
+   kullanılan kVA/hp aralıklarıdır. S_LR değeri ya da kod harfi girilebilir; tablo yalnız sayısal aralıktır.
 3. **Kilitli rotor empedansı** Z_LR = Un²/S_LR, ∠Z_LR = arccos(cos φst). 3F motorda faz başına yıldız eşdeğeri; yük akışında
    "sabit empedans" yükü olarak (S = S_LR, cos φst, Un'de) girilir: I = U·conj(S)/Un².
 4. **Yol verme yöntemleri** (hat tarafı eşdeğeri):
@@ -95,14 +95,14 @@ sources: {kaynakId: {xdp, rx}}, sequence: {on, unlistedOff, steps: [{t, motors: 
 5. **Diğer yükler** yük akışı ayarındaki yük modelindedir (varsayılan sabit güç: gerilim düştükçe akım artar). Kalkan motor
    `fixed` yüktür (bara eşzamanlılık katsayısı ks uygulanmaz); çalışan motorlar normal yüktür.
 6. **Jeneratör** (geçici durum, sabit akı bağı kabulü): Z′ = R + j·x′d·Ur²/Sr, E′ = U_önce + Z′·I_önce (faz başına; kalkış
-   öncesi kararlı durumda AVR uç gerilimini tutar). Yüksüz, R = 0 ve cos φst → 0 sınırında sonuç `sources.js voltageDip`
-   bağıntısıyla özdeştir: d = x′d·s/(1 + x′d·s), s = S_LR/Sr (testte doğrulanır). x′d tanımı IEC 60034-4-1'dedir; değer
+   öncesi kararlı durumda AVR uç gerilimini tutar). Yüksüz, R = 0 ve cos φst → 0 sınırında sonuç
+   şu bağıntıyla özdeştir: d = x′d·s/(1 + x′d·s), s = S_LR/Sr (testte doğrulanır). x′d tanımı IEC 60034-4-1'dedir; değer
    üretici verisidir (girilmemişse %25 kabul + bilgi bulgusu). Şebeke ve trafo kaynakları yük akışındaki empedanslarıyla
    (trafo uk / Pk, şebeke S"kQ) kalır. Evirici kaynaklarda (KGK, FV, depolama) akım sınırı modellenmez (bilgi bulgusu).
 7. **Çökme** d% = 100·(U_önce − U_kalkış)/U_önce; motor ucunda 3F için en düşük fazlar arası gerilim, 1F için faz-nötr
    gerilim; barada en düşük faz-nötr gerilim. **Kalkış gerilimi** U% = 100·U_kalkış/Un.
 8. **Yaklaşık denetim** (elle hesap biçimi, sekmede "Yaklaşık"): k = (R_th·cos φst + X_th·sin φst)/|Z_kalkış|,
-   |Z_kalkış| = U²/S_kalkış, d ≈ k/(1 + k). Z_th kaynak iç empedansı + besleme yolu dal empedanslarıdır (`busSk` ile aynı
+   |Z_kalkış| = U²/S_kalkış, d ≈ k/(1 + k). Z_th kaynak iç empedansı + besleme yolu dal empedanslarıdır (kısa devre gücüyle aynı
    yol). Empedans açıları aynıysa bilinen d ≈ S/(S + Sk) biçimine indirgenir (`approxDip`).
 9. **Kalkış momenti** (bilgi): sabit empedanslı yöntemlerde (DOL, YD, AT) Tst/Tn ≈ tLR·kT·(U/Un)². Yumuşak yol vericide hat
    akımı k·In'de tutulduğundan motor gerilim oranı U_m/Un = k·In/I_LR'dir ve Tst/Tn ≈ tLR·(k·In/I_LR)² olur; ayrıca (U/Un)²
@@ -128,17 +128,17 @@ IEEE 3002.7-2018'dir (motor kalkışı etüdü önerilen uygulaması; metin kopy
 
 ## Bulgular ve kural paketi
 
-Etüt bulguları `{code, severity, text, ids, source: 'motorstart', mode, key}` şemasındadır; `motorstart` kural paketi
-(yalnız proje MOTORKALKIS ile açılmışsa, `project.ext.motorstart` varsa değerlendirilir) bunları Mesajlar sekmesine taşır.
+`motorstart` kural paketi
+(yalnız proje MOTORKALKIS ile açılmışsa değerlendirilir) etüt bulgularını Mesajlar sekmesine taşır.
 Motor bulguları pano / devre başvurusu, bara bulguları pano başvurusu taşır.
 
 | Kural | Şiddet | Etüt kodları |
 |---|---|---|
-| `MS.MOTOR` | uyarı | `msMotorDip` (motor ucunda çökme / gerilim eşiği) |
-| `MS.DIGER` | uyarı | `msBusDip`, `msLoadDip` (diğer bara ve yükler) |
-| `MS.YAKINSAMA` | hata | `msNotConverged` (gerilim çökmesi / veri hatası), `msNoSource` |
-| `MS.MOMENT` | uyarı | `msTorque` |
-| `MS.VERI` | bilgi | `msAssumed`, `msGenXd`, `msGenData`, `msInverter`, `msSeqUnknown`, `msSeqDup` |
+| `MS.MOTOR` | uyarı | Motor ucunda çökme / gerilim eşiği |
+| `MS.DIGER` | uyarı | Diğer bara ve yüklerde çökme |
+| `MS.YAKINSAMA` | hata | Yakınsamama (gerilim çökmesi / veri hatası), kaynak yok |
+| `MS.MOMENT` | uyarı | Kalkış momenti yetersiz |
+| `MS.VERI` | bilgi | Varsayılan değerler, jeneratör x'd ve verisi, evirici, sırada bilinmeyen ya da yinelenen motor |
 
 ## Rapor, CSV, uzantı noktası
 
@@ -156,4 +156,4 @@ Motor bulguları pano / devre başvurusu, bara bulguları pano başvurusu taşı
 - Gerilim dalgalanması / flicker (Pst/Plt) bu birimde yoktur — FLICKER ([motordyn](motordyn.md), Dalga 3B).
 - Dengeli kalkış kabulü: 3F motor dengeli üçgen eşdeğeridir; ağdaki dengesiz 1F yükler yük akışında faz bazında kalır.
 - Oto-trafo, yumuşak yol verici ve frekans çevirici basitleştirilmiş hat modelleridir; üretici kalkış verisi esastır.
-- Örnek ve test verileri **kurgusaldır**; gerçek motor / jeneratör verisi kullanıcı tarafından girilir.
+- Örnek veriler **kurgusaldır**; gerçek motor / jeneratör verisi kullanıcı tarafından girilir.

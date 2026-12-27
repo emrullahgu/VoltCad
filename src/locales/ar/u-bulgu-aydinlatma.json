@@ -26,7 +26,7 @@
   "Kapasite": "السعة",
   "boyutlandırılamadı — {why}": "تعذّر تحديد السعة — {why}",
   "{k} = {v} geçersiz: 0 ile 1 arasında oran girin (%40 için 0,4)": "{k} = {v} غير صالح: أدخل نسبة بين 0 و1 (0.4 لقيمة 40%)",
-  "A_D = {AD} m² geçersiz: 0 ile bölge alanı A = {A} m² arasında olmalı": "A_D = {AD} م² غير صالح: يجب أن يكون بين 0 ومساحة المنطقة A = {A} م²",
+  "A_D = {AD} m² geçersiz: 0 ile bölge alanı A = {A} m² arasında olmalı": "A_D = {AD} m² غير صالح: يجب أن يكون بين 0 ومساحة المنطقة A = {A} m²",
   "{n} armatürün sürücüsü bilinmiyor": "مشغّل {n} من وحدات الإنارة غير معروف",
   "{name}: gerekli Em girilmemiş — uygunluk kontrol edilemedi": "{name}: لم تُدخل قيمة Em المطلوبة — تعذّر فحص المطابقة",
   "{name}: hesap yüzeyi sonucu BAYAT ({why}) — YUZEYHESAP ile yeniden hesaplayın": "{name}: نتيجة سطح الحساب قديمة ({why}) — أعد الحساب بالأمر YUZEYHESAP",

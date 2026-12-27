@@ -12,9 +12,9 @@ Projeyi dağıtım şirketine (EDAŞ) ya da belediyeye göndermeden önce kural 
 - `src/ext/precheck.js`: komutlar, "Ön kontrol" sekmesi, proje ayarı penceresi.
 - Testler: `tests/precheck.test.js`.
 
-Mevcut modüllerin üstüne kuruludur: hesap uygunluğu `src/rules.js` kural motoru ("panel" ve "net" paketleri; MESAJLAR /
+<!-- geliştirici -->Mevcut modüllerin üstüne kuruludur: hesap uygunluğu `src/rules.js` kural motoru ("panel" ve "net" paketleri; MESAJLAR /
 KURALDENETIM ile aynı bulgular), çizim ↔ cetvel uyumu `src/autocircuit.js auditInstallation` (TESISATDENETIM), antet
-`src/titleblock.js`, revizyon `src/revisions.js`, ölçek `src/scalelist.js`. Bulgular kural motorunun ortak şemasındadır
+`src/titleblock.js`, revizyon `src/revisions.js`, ölçek `src/scalelist.js`.<!-- /geliştirici --> Bulgular kural motorunun ortak şemasındadır
 (`makeFinding`): kod, şiddet, ileti, öneri, çizim başvuruları.
 
 ## Komutlar

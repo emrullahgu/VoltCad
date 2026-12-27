@@ -37,6 +37,7 @@ import { installStaleGuard } from './ui/stale.js';
 import { hasWork } from './tabs/emptydoc.js';
 import { renderCalc, routeLength } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
+import { numLang, installNumberInput } from './ui/numinput.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
 import { encodeVcad } from './vcadfile.js';
 import { fileHead, failAdvice, unsupportedAdvice } from './help/openerror.js';
@@ -97,6 +98,7 @@ const desktop = window.desktop || null; // Electron köprüsü (preload)
 /** Güvenli DOM oluşturucu (metinler textContent ile eklenir) */
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
+  if (attrs?.type === 'number') { const l = numLang(); if (l) el.lang = l; }
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
@@ -110,6 +112,7 @@ function h(tag, attrs = {}, ...kids) {
 }
 const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı: {msg}', { msg: err.message }), true));
 installStaleGuard(h);
+installNumberInput(document, desktop);
 
 // ---------- İkonlar (sabit SVG) ----------
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -1047,9 +1050,18 @@ app.lightDialog = (ring) => {
         h('div', {}, 'Ē = ', h('span', { class: res.Eavg >= st.E ? 'ok' : 'bad' }, `${fmt(res.Eavg, 0)} lx`), t('   aralık {sxm} × {sym} m (aralık/hm = {max})', { sxm: fmt(res.sxm, 2), sym: fmt(res.sym, 2), max: fmt(Math.max(res.sxm, res.sym) / res.hm, 2) })),
         h('div', {}, t('Toplam güç {Ptot} W   {wpm2} W/m²   {wpm2_100lx} W/m²/100 lx', { Ptot: res.Ptot == null ? '—' : fmt(res.Ptot, 0), wpm2: res.wpm2 == null ? '—' : fmt(res.wpm2, 2), wpm2_100lx: res.wpm2_100lx == null ? '—' : fmt(res.wpm2_100lx, 2) })));
     }
-    const place = () => {
+    const place = async () => {
       if (!res?.points.length) { toast(res?.errors?.[0] || t('Hesap yapılamadı — armatür yerleştirilemez.'), true); return; }
       if (!(st.size > 0)) { toast(t('Sembol boyu > 0 olmalı'), true); return; }
+      const target = doc, prev = EXT.lightPrev?.(doc, ring);
+      let old = null;
+      if (prev) { // aynı odanın önceki AYD sonucu üst üste kalırsa metraj iki kez sayar
+        const list = [...new Set(prev.kept)].map((k) => { const c = prev.kept.filter((x) => x === k).length; return c > 1 ? `${k} ×${c}` : k; }).join(', ');
+        const keep = prev.kept.length ? t('Silinmeyecekler: {list}', { list }) : '';
+        const a = await confirmDialog(t('Bu odada önceki AYD yerleşimi var'), [t('Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.', { n: prev.n }), keep].filter(Boolean).join(' '), t('Değiştir'), t('İkisini de sakla'));
+        if (!a || doc !== target) return;
+        if (a === true) old = { ...prev, list };
+      }
       ensureSymbolBlock(doc, st.sym);
       const L = 'E-AYDINLATMA';
       if (!doc.layers.has(L)) doc.addLayer(L, '#ffff00');
@@ -1060,10 +1072,11 @@ app.lightDialog = (ring) => {
       const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
       const text = [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P'), [cx, cy] = textSpot(ring, ...textBox(text, th)); // L biçimli odada da odanın içinde
       ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1, text });
-      const ids = doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
+      const ids = doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents, old?.changes);
       try { EXT.lightLabel?.(doc, ids.at(-1), ids.slice(0, -1), ring, { cmd: 'AYD', name: st.room || t('Oda') }); } catch (err) { console.warn('AYD', err); } // yazının dayandığı armatürler ve oda (staleLabels)
       renderLayers();
-      toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));
+      toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }) + (old ? t(' — kaldırılan eski armatür: {n}', { n: old.n }) : ''));
+      if (old?.list) toast(t('AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}', { list: old.list }), true);
       resolve(true); close();
     };
     f.append(h('h2', {}, t('Aydınlatma hesabı (lümen yöntemi)')), ring.warn ? h('p', { class: 'bad' }, ring.warn) : '', g, out,
@@ -1424,7 +1437,7 @@ const projectResult = (pn) => { try { return computeProject(panelProject.list, p
 initPanelUI({
   get project() { return panelProject; },
   get current() { return panelData; }, set current(v) { panelData = v; },
-  save: () => savePanel(), setProject: (p) => setPanelProject(p), projectResult: (pn) => projectResult(pn), descendants: (n) => panelDescendants(n),
+  ownerNote: () => EXT.fileTabs?.startNote?.(), save: () => savePanel(), setProject: (p) => setPanelProject(p), projectResult: (pn) => projectResult(pn), descendants: (n) => panelDescendants(n),
   pickRoute: (i) => pickRoute(i), newDrawing: () => newDrawing(null, true), confirm: (...a) => confirmDialog(...a), saveBlob: (...a) => saveBlob(...a), renderLayers: () => renderLayers(),
 });
 // ---------- Elektrik tesisat: devre (linye) atama ----------
@@ -1666,9 +1679,9 @@ function renderTab(name) {
 }
 function showTab(name) {
   if (app.dock?.on) { app.dock.open(name); return; } // Ü5.1: src/ui/dock/manager.js; ≤ 900 px'te aşağıdaki sekme düzeni
-  renderTab(name);
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.tab-body').forEach((b) => b.classList.toggle('hidden', b.id !== 'tab-' + name));
+  renderTab(name); // görünür olduktan sonra: gizli katman paleti çizilmez
   if (window.matchMedia('(max-width: 900px)').matches) $('#panel').classList.add('open');
 }
 
@@ -1949,19 +1962,20 @@ const lispHost = {
 };
 const lisp = new Lisp(lispHost);
 const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection, lisp, print: lispPrint, onCommand: (phase, name) => lispHost.onCommand?.(phase, name),
-  evalLisp: (s) => lisp.evalString(s), runLispCommand: (n) => runLispCmd(n),
+  evalLisp: (s) => lisp.evalString(s), runLispCommand: (n) => runLispCmd(n, true),
   get lastPoint() { return lispHost.lastPoint; }, set lastPoint(v) { lispHost.lastPoint = v; },
   get prevSelection() { return lispHost.prevSelection; }, set prevSelection(v) { lispHost.prevSelection = v; } });
 Object.assign(lispHost, cmdEngine.feeds({ getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection })); // betikten başlatılan LISP'in girdisi sıradaki belirteçlerdir
-const runLispCmd = (name) => holdTabs(callLispCmd(name));
+/** engine: betikten / (command …) içinden çağrı — hata yazılıp yutulmaz, betiği durdurur (RESUME) */
+const runLispCmd = (name, engine = false) => holdTabs(callLispCmd(name, engine));
 /** Bir LISP komutu tek geri alma adımıdır (AutoCAD); rutin kendi UNDO Begin/End grubunu açtıysa o geçerlidir */
 async function oneUndo(label, fn) { const d = doc, own = !isGroupOpen(d); if (own) undoBegin(d, label); try { return await fn(); } finally { if (own) undoEnd(d); } }
-async function callLispCmd(name) {
+async function callLispCmd(name, engine) {
   if (!lisp.commandFn(name)) return false;
   lispPrint('\n' + t('Komut: {name}', { name: name.toUpperCase() }));
   lisp.steps = 0;
   try { await oneUndo(name.toUpperCase(), () => lisp.runCommand(name)); }
-  catch (err) { if (err.lispUser || err.lispExit) { /* rutin kendi iletisini yazdı */ } else if (!err.lispCancel) { lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(`${name}: ${err.message}`, true); } else lispPrint('\n*' + t('İptal') + '*'); }
+  catch (err) { if (engine) throw err; if (err.lispUser || err.lispExit) { /* rutin kendi iletisini yazdı */ } else if (!err.lispCancel) { lispPrint('\n; ' + t('hata: {msg}', { msg: err.message })); toast(`${name}: ${err.message}`, true); } else lispPrint('\n*' + t('İptal') + '*'); }
   finally { if (editor.tool?.name === 'lispask') editor.cancel(true); app.prompt(t('Komut:')); renderer.request(); }
   return true;
 }

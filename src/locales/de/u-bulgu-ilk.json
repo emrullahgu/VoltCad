@@ -13,6 +13,5 @@
   "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze unbekannt; im Fenster PANEL das Feld „Ze Ω“ oder die Daten unter „{button}“ eingeben",
   "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "Ausschaltvermögen nicht prüfbar: Ik3 unbekannt; im Fenster PANEL das Feld „Ik3 kA“ oder die Daten unter „{button}“ eingeben",
   "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "Ausschaltvermögen nicht prüfbar: das Netzmodell hat eine zusätzliche Quelle, aber die Daten der Projektquelle fehlen; im Fenster PANEL auf „{button}“ klicken und Transformatorleistung und uk eingeben",
-  "{label} kilitli ({state}) ama \"{mode}\" modunda {act}": "{label} ist verriegelt ({state}), aber in Betriebsart „{mode}“: {act}",
   "Mod {i}": "Betriebsart {i}"
 }

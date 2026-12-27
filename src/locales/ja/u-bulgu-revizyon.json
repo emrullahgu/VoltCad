@@ -1,0 +1,10 @@
+{
+  "pano projesi (cetveller, devreler, hesap ayarları)": "分電盤プロジェクト（一覧表、回路、計算設定）",
+  "çizgi tipi tanımları": "線種定義",
+  "yazı stili tanımları": "文字スタイル定義",
+  "sayfa ve referans kayıtları": "シートと参照の記録",
+  " O günkü hâlin tamamı için sürümü Geçmiş paletinden .vcad olarak dışa aktarıp açın.": " 当時の状態をすべて再現するには、履歴パレットからこのバージョンを .vcad として書き出して開いてください。",
+  "Pano özelliği farkı": "分電盤プロパティの差分",
+  " Pano cetvelleri karşılaştırılmadı: DWG / DXF pano verisi taşımaz.": " 分電盤の一覧表は比較していません：DWG / DXF には分電盤データが含まれません。",
+  ". Alınmayan farklar: {list} — \"Al\" yalnız çizim nesnelerini alır": "。取り込まれていない差異: {list} —「取り込み」は図面オブジェクトのみが対象です"
+}

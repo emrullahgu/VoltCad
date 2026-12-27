@@ -1,5 +1,7 @@
 # Fotometrik render ışıkları ve IES yazıcı
 
+<!-- geliştirici -->
+
 Dalga 4B, iş birimi **render-photolights** (bkz. `docs/arastirma/2026-12-13-dalga-4-plani.md` §2.2 ve §3.7).
 
 Bu birim armatürleri render ışığına çevirir. Girdi, hesap çekirdeğinin armatür örnekleri ve tipleridir: EULUMDAT ya da IES LM-63 fotometrisi, isteğe bağlı L3D geometrisi. Çıktı `vcrender/1` sahne ışıklarıdır (bkz. [renderscene](renderscene.md)). EULUMDAT dosyalarını IES bekleyen motorlara vermek için bir LM-63-2019 yazıcı da vardır.

@@ -7,7 +7,7 @@ araçları ekler.
 
 **Sayıları ajan üretmez.** Her araç VoltCAD'in mevcut hesap modülünü çağırır (pano cetveli, IEC 60364-5-52 tabloları,
 AUTODEVRE, ARMYERLES / ACILYERLES, IEC 60909 kısa devre). Bu yüzden ajanın verdiği sayı, aynı girdiyle PANO, AUTODEVRE,
-ARMYERLES ya da TESISATDENETIM komutunun verdiği sayıyla aynıdır. Testler bunu modüllerin altın örnekleriyle denetler.
+ARMYERLES ya da TESISATDENETIM komutunun verdiği sayıyla aynıdır. <!-- geliştirici -->Testler bunu modüllerin altın örnekleriyle denetler.<!-- /geliştirici -->
 
 Ağa çıkmaz. Araçlar çizimi doğrudan değiştirmez. Değişiklik isteyen iki araç (`elec_circuit_propose`,
 `elec_light_propose`) **öneri** üretir. Öneri yalnız kullanıcı "Uygula"ya basarsa tek geri alma adımı olarak uygulanır
@@ -31,16 +31,16 @@ Ağa çıkmaz. Araçlar çizimi doğrudan değiştirmez. Değişiklik isteyen ik
 
 | Ad | Tür | Hesap motoru | Ne yapar |
 |---|---|---|---|
-| `elec_cable_size` | okuma | `src/panel.js computePanel` (→ `ampacity.js`, `calc.js`) | Tek devre: Ib, In önerisi, Iz′ (sıcaklık ve gruplama düzeltmeli), gerilim düşümü, Ze verilirse TN otomatik kesme. Önerilen kesit = Iz′, %e ve otomatik kesme koşullarının en büyüğü. |
+| `elec_cable_size` | okuma | `src/panel.js computePanel`<!-- geliştirici --> (→ `ampacity.js`, `calc.js`)<!-- /geliştirici --> | Tek devre: Ib, In önerisi, Iz′ (sıcaklık ve gruplama düzeltmeli), gerilim düşümü, Ze verilirse TN otomatik kesme. Önerilen kesit = Iz′, %e ve otomatik kesme koşullarının en büyüğü. |
 | `elec_panel_schedule` | okuma | `src/panel.js computeProject`, `rowIssues` | Pano toplamları (kurulu / talep gücü, akım, ana şalter, faz dengesizliği, besleme %e, Σ%e, Ze, Ik, Icn denetimi) ve devre satırları (uygunsuzluklarla). `suggest`: `size` / `balance` önerileri projenin kopyasında. |
 | `elec_circuit_plan` | okuma | `src/autocircuit.js planCircuits` | Priz / aydınlatma sembollerini devrelere ayırır; numaralar, sembol UID'leri, güç ve güzergâh boyu. |
 | `elec_circuit_propose` | öneri | `src/autocircuit.js autoCircuitChanges` | Aynı planı öneri olarak sunar: PANO / DEVRE / GUC öznitelikleri, linye güzergâhları ve etiketleri. |
 | `elec_light_layout` | okuma | `src/light/autolayout.js autoLayout`, `src/light/emerg-auto.js placeEmergency` | Genel: lümen yöntemi + SHR sınırlı ızgara + doğrudan / dolaylı hesapla doğrulama. Acil: EN 1838 vurgu noktaları, kaçış yolu aralığı, anti-panik ızgarası. |
 | `elec_light_propose` | öneri | aynı | Armatür sembolü (INSERT) ekleme önerisi: ARMYERLES / ACILYERLES ile aynı blok, katman ve işaretler. |
 | `elec_audit` | okuma | `src/autocircuit.js auditInstallation` | Atanmamış semboller, projede olmayan panolar, güzergâhsız devreler, sembolsüz güzergâhlar, cetvelle eşleşmeyen devreler, bayat satırlar, uygunsuz satırlar; nesneler UID ile. |
-| `elec_short_circuit` | okuma | `src/panel.js computeProject` (→ `sc60909.js`) | Her düğümde I"k3, ip, κ, R/X, Ze, I"k1min. `mode: "chain"` verilen trafo + kablo zinciri, `"project"` pano projesi. `t_s` ile ısıl dayanım, Icn ile kesme kapasitesi. |
+| `elec_short_circuit` | okuma | `src/panel.js computeProject`<!-- geliştirici --> (→ `sc60909.js`)<!-- /geliştirici --> | Her düğümde I"k3, ip, κ, R/X, Ze, I"k1min. `mode: "chain"` verilen trafo + kablo zinciri, `"project"` pano projesi. `t_s` ile ısıl dayanım, Icn ile kesme kapasitesi. |
 
-Araç açıklamaları ve şema metinleri modele gönderilir; arayüz dizgisi değildir, bu yüzden `t()` ile sarılmaz.
+<!-- geliştirici -->Araç açıklamaları ve şema metinleri modele gönderilir; arayüz dizgisi değildir, bu yüzden `t()` ile sarılmaz.<!-- /geliştirici -->
 Kullanıcının da gördüğü varsayım, uyarı ve kaynak metinleri çevrilir.
 
 ## Ortak çıktı sözleşmesi

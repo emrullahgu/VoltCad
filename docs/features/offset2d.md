@@ -39,8 +39,8 @@ doldurulacağı seçilir (AutoCAD sistem değişkeniyle aynı değerler):
 ## Algoritma
 
 Yöntem CavalierContours'un paralel öteleme algoritmasıdır (Jedidiah Buck McCready, MIT lisansı,
-`include/cavc/polylineoffset.hpp`; Rust sürümü `cavalier_contours`). Kod kopyalanmadı; `src/offset2d.js` içinde
-yeniden yazıldı. Polyline `(x, y, bulge)` dizisidir; bulge = tan(θ/4), θ yay açıklığı (DXF grup kodu 42, CCW > 0).
+`include/cavc/polylineoffset.hpp`; Rust sürümü `cavalier_contours`). <!-- geliştirici -->Kod kopyalanmadı; `src/offset2d.js` içinde
+yeniden yazıldı.<!-- /geliştirici --> Polyline `(x, y, bulge)` dizisidir; bulge = tan(θ/4), θ yay açıklığı (DXF grup kodu 42, CCW > 0).
 
 1. **Ham öteleme parçaları.** Her doğru, birim yönü (uₓ, u_y) için sol normal (−u_y, uₓ) yönünde d kadar kayar.
    Yay merkezi (c) ve yarıçapı (r): kiriş k, θ = 4·atan(b) için r = k / (2·sin(θ/2)); ötelenen yayın yarıçapı

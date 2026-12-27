@@ -66,8 +66,8 @@ test('tali panodaki yedek kaynağın önerilen modu üst panoyu geri beslemez; k
 test('kilitli şalter iletisi arayüz dilindedir', () => {
   const net = normalizeNet({ sources: [kaynak('gen')], couplings: [{ id: 'K1', a: 'ADP', b: 'TP', normal: 'open', locked: true }] }), M = buildNetModel({ project: { list: list(), source }, net });
   const al = () => topology(M, { id: 'X', name: 'M1', sw: { 'Q:K1': 'closed' } }).issues.find((i) => i.code === 'lockedChanged').text;
-  assert.match(al(), /kilitli \(açık\) ama "M1" modunda kapatılıyor/);
+  assert.match(al(), /açık konumda kilitli ama "M1" modunda kapalı/);
   const dir = new URL('../src/locales/en/', import.meta.url);
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.json') && !f.startsWith('_')) addCatalog('en', JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')));
-  setLang('en'); try { assert.match(al(), /is locked .* in mode "M1"/); assert.doesNotMatch(al(), /kilitli|modunda/); } finally { setLang('tr'); }
+  setLang('en'); try { assert.match(al(), /is locked in the open position but is closed in mode "M1"/); assert.doesNotMatch(al(), /kilitli|modunda/); } finally { setLang('tr'); }
 });

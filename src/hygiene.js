@@ -14,7 +14,7 @@
 // Önizleme: runHygiene() belgenin kopyala-yaz modeli üzerinde çalışır, belge DEĞİŞMEZ; rapor sayaçları + nesne listesi.
 // Uygulama: commitHygiene() modeli belgeyle karşılaştırıp tek commit (+ tablo kancaları) yapar; standart düzeltmesi ayrı
 // commit olur ve ikisi undomem.js combineOps ile TEK geri alma adımında birleştirilir.
-import { overkillEntities, isDegenerate, propKey, normalizeOverkillOptions, simplifyPolyline, OVERKILL_COUNT_LABELS } from './overkill.js';
+import { overkillEntities, isDegenerate, propKey, dataKey, isRoomPart, normalizeOverkillOptions, simplifyPolyline, OVERKILL_COUNT_LABELS } from './overkill.js';
 import { mlBlockRefs } from './mleaderrefs.js';
 import { normalizeOcs, DEFAULT_LTYPES } from './document.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
@@ -461,10 +461,10 @@ function joinStage(M, ids, o, R, eps) {
     // nesne verisi taşıyanlar (genişletme sözlüğü / reaktör: nesneye özgü tutamaç başvuruları) birleştirilmez — birleştirmede
     // silinen parçanın verisi ve UID'si kaybolurdu (ör. aynı katmanda buluşan iki kablo hattının devre XDATA'sı)
     const ext = !!(e.extensionDictionary || (Array.isArray(e.reactors) && e.reactors.length));
-    const ok = !locked && !ext && (poly || (o.joinLines && (e.type === 'LINE' || e.type === 'ARC')));
+    const ok = !locked && !ext && !isRoomPart(e) && (poly || (o.joinLines && (e.type === 'LINE' || e.type === 'ARC')));
     // XDATA farklıysa (biri boş biri dolu dahil) birleştirilmez; birebir aynıysa korunan nesnede aynen kalır
     const xd = Array.isArray(e.xdata) && e.xdata.length ? JSON.stringify(e.xdata) : '';
-    recs.push({ id, e, c, poly, ok, key: 'X' + xd + '|' + propKey(e) + '|w' + (e.constantWidth || 0) + '|z' + (e.type === 'LINE' ? e.startPoint.z || 0 : e.type === 'ARC' ? e.center.z || 0 : e.elevation || 0), order: pos.get(id) ?? 0 });
+    recs.push({ id, e, c, poly, ok, key: 'X' + xd + '|' + propKey(e) + dataKey(e) + '|w' + (e.constantWidth || 0) + '|z' + (e.type === 'LINE' ? e.startPoint.z || 0 : e.type === 'ARC' ? e.center.z || 0 : e.elevation || 0), order: pos.get(id) ?? 0 });
   }
   const pts = [];
   recs.forEach((r, ri) => r.c.ends.forEach((p, end) => pts.push({ ri, end, p })));

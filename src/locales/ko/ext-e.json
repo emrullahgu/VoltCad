@@ -629,7 +629,7 @@
   "adsız": "이름 없음",
   "Tel numaralama (TELNUM)": "전선 번호 지정 (TELNUM)",
   "{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "신호 {n}개 · 전선 {n2}개. 토큰: {N} 카운터, {n} 하위 카운터, {POT} 전위, {S} 시트, {C} 열, {R} 행.",
-  "Şema": "회로도",
+  "numaralama\u0004Şema": "번호 체계",
   "Biçim": "형식",
   "Adsız biçimi": "이름 없는 형식",
   "Başlangıç": "시작",

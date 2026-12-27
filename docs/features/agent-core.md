@@ -1,5 +1,7 @@
 # Ajan çekirdeği (Dalga 4A, agent-core)
 
+<!-- geliştirici -->
+
 Yapay zekâ ajanının sağlayıcıdan bağımsız çekirdeği. Arayüz, sağlayıcılar ve araçlar sonraki birimlerdedir
 (agent-providers, agent-tools-cad, agent-tools-elec, agent-ui). Bu birim ağa çıkmaz ve hiçbir veri göndermez.
 

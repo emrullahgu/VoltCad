@@ -594,7 +594,7 @@
   "AG çıkış": "Circuito de saída BT",
   "Örnek koordinasyon (örnek ayarlar)": "Coordenação de exemplo (ajustes de exemplo)",
   "Kaynak (şebeke)": "Fonte (rede)",
-  "{panel} ana şalter": "Chave geral do {panel}",
+  "{panel} ana şalter": "Disjuntor geral de {panel}",
   "{parent} → {panel} besleme şalteri": "Disjuntor do alimentador {parent} → {panel}",
   "{panel} panosunun üst panosu \"{parent}\" projede yok (kaynaktan beslenmiş sayıldı)": "O quadro superior \"{parent}\" do quadro {panel} não está no projeto (considerado alimentado pela fonte)",
   "{panel} panosunun üst panosu \"{parent}\" projede yok — pano enerjisiz sayıldı": "O quadro superior \"{parent}\" do quadro {panel} não está no projeto — quadro considerado desenergizado",
