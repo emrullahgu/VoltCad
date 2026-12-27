@@ -12,7 +12,8 @@ import {
 } from '../mvcable/iec60287.js';
 import { simulateCycle, maxProfileScale, agingChartSvg, agingCsv, COOLING, LIMITS, LOADING_TYPES, PAPERS, SAMPLE_PROFILE, REFS as TREFS, refTemp } from '../net/txaging.js';
 import { transformerLossRatio } from '../net/sources.js';
-import { untouchedStudy, DEFAULT_SAMPLE, PACK, cableLoad, setTxInputResolver } from '../rules/mvcable.js';
+import { lineChecks } from '../mvcable/checks.js';
+import { untouchedStudy, DEFAULT_SAMPLE, PACK, lineFindings, cableLoad, setTxInputResolver } from '../rules/mvcable.js';
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
 // t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
@@ -36,7 +37,7 @@ export const SAMPLE_CABLES = SAMPLES.cables;
 function newStudy(i = 1) {
   const s = SAMPLE_CABLES.find((c) => c.id === DEFAULT_SAMPLE) || SAMPLE_CABLES[0];
   const { id, name, ...cable } = s;
-  return { id: `og${Date.now().toString(36)}${i}`, name: tOut('OG kablo {i}', { i }), sample: id, cable: clone(cable), inst: { ...DEFAULT_INSTALL }, Iload: '', nm: { LF: 1, delta: 0.0018 } };
+  return { id: `og${Date.now().toString(36)}${i}`, name: tOut('OG kablo {i}', { i }), sample: id, cable: clone(cable), inst: { ...DEFAULT_INSTALL }, Iload: '', sys: {}, nm: { LF: 1, delta: 0.0018 } };
 }
 function defaultTx() {
   return { enabled: false, useSource: true, Sr: '', peakKVA: '', input: { profile: SAMPLE_PROFILE.slice(), ambient: 20, params: { cooling: 'ONAN', R: '', dThetaOr: 60, dThetaHr: '', H: 1.1, gr: 20 }, paper: 'normal', trafoClass: 'dist', loading: 'normal', Dt: 1 } };
@@ -50,7 +51,7 @@ export function thermState() {
   if (!Array.isArray(st.studies)) st.studies = [];
   if (!st.studies.length) st.studies.push(newStudy(1));
   st.active = Math.min(Math.max(0, +st.active || 0), st.studies.length - 1);
-  for (const s of st.studies) { s.inst = { ...DEFAULT_INSTALL, ...(s.inst || {}) }; s.nm ||= { LF: 1, delta: 0.0018 }; s.cable ||= clone(newStudy().cable); s.cable.screen ||= { mat: 'Cu', type: 'wire', A: 16, t: 0.8 }; }
+  for (const s of st.studies) { s.inst ||= {}; s.sys ||= {}; /* eksik kurulum alanı burada doldurulmaz: hesap varsayılanı alır ve kabul olarak yazar */ s.nm ||= { LF: 1, delta: 0.0018 }; s.cable ||= clone(newStudy().cable); s.cable.screen ||= { mat: 'Cu', type: 'wire', A: 16, t: 0.8 }; }
   const d = defaultTx();
   st.tx = { ...d, ...(st.tx || {}) };
   st.tx.input = { ...d.input, ...(st.tx.input || {}) };
@@ -119,7 +120,7 @@ const row2 = (h, label, input, unit = '') => [h('label', {}, label), h('span', {
 function cableResultView(h, s) {
   const r = rateCable(s.cable, s.inst);
   if (!r.ok) return h('div', { class: 'bad', 'data-og': 'err' }, ...r.errors.map((e) => h('div', {}, e)));
-  const nm = neherMcGrath(r, { LF: s.nm?.LF, delta: s.nm?.delta, rho: s.inst.rhoSoil, L: s.inst.L });
+  const nm = neherMcGrath(r, { LF: s.nm?.LF, delta: s.nm?.delta, rho: r.inst.rhoSoil, L: r.inst.L });
   const IL = +s.Iload > 0 ? +s.Iload : null;
   const thL = IL ? conductorTemperature(s.cable, s.inst, IL) : null;
   const tr = (a, b) => h('tr', {}, h('td', {}, a), h('td', { style: 'text-align:right' }, b));
@@ -133,8 +134,10 @@ function cableResultView(h, s) {
     nm ? tr(`Neher-McGrath (LF = ${fmt(nm.LF, 2)}, F = ${fmt(nm.F, 2)})`, `${fmt(nm.I, 0)} A (${nm.diffPct >= 0 ? '+' : ''}${fmt(nm.diffPct, 1)} %)`) : null,
     IL ? tr(t('Yük {IL} A\'de iletken sıcaklığı', { IL: fmt(IL, 0) }), h('span', { class: IL > r.I ? 'bad' : 'ok' }, thL == null ? '> 400 °C' : t('{thL} °C (%{IL} yük)', { thL: fmt(thL, 1), IL: fmt(IL / r.I * 100, 0) }))) : null));
   const L = cableLoad(s, r);
+  const line = lineChecks(s, r).map((q) => h('div', { class: q.ok ? 'ok' : q.ok === false || q.invalid ? 'bad' : '', style: `font-size:11px${q.ok == null && !q.invalid ? ';color:var(--unchecked)' : ''}`, 'data-line': q.key }, q.text));
+  const kabul = r.assumptions.length ? h('div', { class: 'note', 'data-og': 'kabul' }, t('Kabuller: {v}', { v: r.assumptions.join('; ') })) : null;
   const lf = r.install === 'air' ? [] : alanDenetimi(lfAlan(s.nm?.LF));
-  return h('div', {}, tt, ...lf.map((e) => h('div', { class: 'bad' }, e)), L.invalid ? h('div', { class: 'bad' }, L.text) : null, ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
+  return h('div', {}, tt, ...lf.map((e) => h('div', { class: 'bad' }, e)), L.invalid ? h('div', { class: 'bad' }, L.text) : null, ...line, kabul, ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
 }
 
 function cableEditor(h, st, rebuild) {
@@ -161,7 +164,7 @@ function cableEditor(h, st, rebuild) {
   g1.append(...row2(h, t('Yatak t2 / dış kılıf t3'), h('span', {}, numField(h, c, 't2', { onChange: upd, w: 55 }), ' ', numField(h, c, 't3', { onChange: upd, w: 55 }), ' mm')));
   g1.append(...row2(h, t('Dış kılıf malzemesi'), selField(h, c, 'jacket', JACKETS, upd)));
   g1.append(...row2(h, t('Dış çap De (boş: hesap)'), numField(h, c, 'De', { onChange: upd }), 'mm'));
-  g1.append(...row2(h, 'U0 / U', h('span', {}, numField(h, c, 'U0', { onChange: upd, w: 55 }), ' / ', numField(h, c, 'U', { onChange: upd, w: 55 }), ' kV')));
+  g1.append(...row2(h, 'U0 / U', h('span', {}, numField(h, c, 'U0', { onChange: upd, w: 55 }), ' / ', numField(h, c, 'U', { onChange: upd, w: 55 }), ' (', numField(h, c, 'Um', { onChange: upd, w: 50, title: t('Kablo Um (kV)'), placeholder: 'Um' }), ') kV')));
   c.armour ||= { t: '', lambda2: '' };
   g1.append(...row2(h, t('Zırh t / λ2 (elle)'), h('span', {}, numField(h, c.armour, 't', { onChange: upd, w: 55 }), ' mm ', numField(h, c.armour, 'lambda2', { onChange: upd, w: 55 }))));
   const g2 = h('div', { class: 'prop-grid' });
@@ -180,6 +183,11 @@ function cableEditor(h, st, rebuild) {
   g2.append(...row2(h, t('Dielektrik kayıp'), selField(h, I, 'wd', { auto: t('U0 eşiğine göre'), on: t('her zaman'), off: t('ihmal') }, upd)));
   g2.append(...row2(h, t('Frekans'), numField(h, I, 'f', { onChange: upd, w: 55 }), 'Hz'));
   g2.append(...row2(h, t('Yük akımı (denetim)'), numField(h, s, 'Iload', { onChange: upd }), 'A'));
+  const y = s.sys, g3 = h('div', { class: 'prop-grid', 'data-og': 'hat' });
+  g3.append(...row2(h, t('Kablo uzunluğu'), numField(h, y, 'len', { onChange: upd }), 'm'), ...row2(h, 'cos φ', numField(h, y, 'cosfi', { onChange: upd, step: '0.01' })), ...row2(h, t('Gerilim düşümü sınırı (%)'), numField(h, y, 'dUlim', { onChange: upd, step: '0.1' })),
+    ...row2(h, t('Şebeke gerilimi U (kV)'), numField(h, y, 'U', { onChange: upd })), ...row2(h, t('Şebekenin en yüksek gerilimi Um (kV)'), numField(h, y, 'Um', { onChange: upd, placeholder: t('gerilimden') })),
+    ...row2(h, t('Toprak arızası sınıfı'), selField(h, y, 'cat', { '': t('seçilmedi'), A: t('A: arıza 1 dakika içinde açılır'), B: t('B: arızayla en çok 1 saat işletme'), C: t('C: A ve B dışındaki şebekeler') }, upd)),
+    ...row2(h, t('Hat başında I"k3 (kA)'), numField(h, y, 'Ik', { onChange: upd })), ...row2(h, t('Arıza süresi tk (s)'), numField(h, y, 'tk', { onChange: upd, step: '0.1' })));
   g2.append(...row2(h, t('N-M kayıp yük katsayısı LF'), numField(h, s.nm, 'LF', { onChange: upd, step: '0.05', w: 55 })));
   res.append(cableResultView(h, s));
   return h('div', {},
@@ -187,7 +195,7 @@ function cableEditor(h, st, rebuild) {
       h('button', { class: 'btn small', type: 'button', onclick: () => { st.studies.push(newStudy(st.studies.length + 1)); st.active = st.studies.length - 1; persist(); rebuild(); } }, t('+ Etüt')),
       h('button', { class: 'btn small', type: 'button', disabled: st.studies.length < 2, onclick: () => { st.studies.splice(st.active, 1); st.active = 0; persist(); rebuild(); } }, t('Sil')), sampleSel),
     h('div', { style: 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:6px' },
-      h('div', {}, h('h3', {}, t('Kablo yapısı')), g1), h('div', {}, h('h3', {}, t('Kurulum')), g2), h('div', {}, h('h3', {}, t('Sonuç')), res)));
+      h('div', {}, h('h3', {}, t('Kablo yapısı')), g1), h('div', {}, h('h3', {}, t('Kurulum')), g2, h('h3', {}, t('Şebeke ve hat')), g3), h('div', {}, h('h3', {}, t('Sonuç')), res)));
 }
 
 export function openCable() {
@@ -339,13 +347,19 @@ registerReportSection((D, ctx = {}) => {
       sectionFailed(ctx, `${tOut('OG kablo akım taşıma kapasitesi — IEC 60287')} (${s.name}): ${msg}`);
       continue;
     }
-    const nm = neherMcGrath(r, { LF: s.nm?.LF, delta: s.nm?.delta, rho: s.inst.rhoSoil, L: s.inst.L });
+    const nm = neherMcGrath(r, { LF: s.nm?.LF, delta: s.nm?.delta, rho: r.inst.rhoSoil, L: r.inst.L });
     rows.push([s.name, `${s.cable.cores}×${s.cable.S} mm² ${s.cable.mat}, ${s.cable.U0}/${s.cable.U} kV`, `${tOutDoc(INSTALLS[r.install])}, ${t4MethodText(r, tOutDoc)}, θ0 ${f(r.theta0, 0)} °C`,
       `R ${f(r.R * 1e6, 2)} µΩ/m; λ1 ${f(r.lambda1, 4)}; T1 ${f(r.T1, 3)} T3 ${f(r.T3, 3)} T4 ${f(r.T4, 3)}`, `${f(r.I, 0)} A`, nm ? `${f(nm.I, 0)} A` : '—']);
     const L = cableLoad(s, r, tOut);
     notes.push([L.ok == null ? L.text : `${L.line} — ${L.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}`, L.ok === false ? '0.78 0.1 0.1' : L.ok ? '0.05 0.5 0.2' : '0.55 0.4 0.05']);
     if (L.ok === false) reportFinding(ctx, { code: 'OG.KABLO', severity: 'error', message: L.line, clause: 'IEC 60287-1-1 §1.4', fix: null });
-    else if (L.ok == null && (L.invalid || !untouchedStudy(st, s))) reportFinding(ctx, { code: 'OG.KABLO', severity: 'unchecked', message: L.text, clause: '', fix: null });
+    else if (L.invalid) reportFinding(ctx, { code: 'OG.KABLO', severity: 'unchecked', message: L.text, clause: '', fix: null });
+    for (const q of lineChecks(s, r, tOut)) {
+      const bad = q.ok === false;
+      notes.push([`${s.name}: ${q.text}${q.ok == null ? '' : ` — ${bad ? tOut('UYGUN DEĞİL') : tOut('UYGUN')}`}`, bad ? '0.78 0.1 0.1' : q.ok ? '0.05 0.5 0.2' : '0.55 0.4 0.05']);
+    }
+    for (const q of lineFindings(s, r, !untouchedStudy(st, s), tOut)) reportFinding(ctx, { code: 'OG.KABLO', severity: q.severity, message: q.message, clause: q.clause, fix: q.fix });
+    if (r.assumptions.length) notes.push([`${s.name}: ${tOut('Kabuller: {v}', { v: r.assumptions.map((x) => toOut(x)).join('; ') })}`, '0.3 0.3 0.35']);
     for (const w of r.warnings) notes.push([`${s.name}: ${tOut('Uyarı: {v}', { v: toOut(w) })}`, '0.55 0.4 0.05']);
   }
   D.table([{ t: tOut('Etüt'), w: 14 }, { t: tOut('Kablo'), w: 18 }, { t: tOut('Kurulum'), w: 22 }, { t: tOut('Ara değerler'), w: 26 }, { t: 'I (IEC)', w: 10, align: 'right' }, { t: 'I (N-M)', w: 10, align: 'right' }], rows, { pt: 7 });

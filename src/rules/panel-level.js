@@ -8,7 +8,7 @@ import { buswayXKnown } from '../net/busway.js';
 import { izMissText } from '../ampacity.js';
 import { isMccbMain, mainIiOf, mainOwnDevice, catalogRecord, selDeviceText } from '../selectivity.js';
 import { iiLowX, assumedIi } from '../tcc/devices.js';
-import { tOut } from '../i18n.js';
+import { tOut, fmtNum, fmtNumOut } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
@@ -94,7 +94,7 @@ export function icnBadText(pn, res, nf, t, src = '') {
 }
 /** Ik3 ağ modelinin en elverişsiz işletme modundan geldiyse adı (computeProject res.ik3Mode); yoksa '' */
 export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: t === tOut ? toOut(res.ik3Mode) : res.ik3Mode }) : ''); // program adı ("Normal") belgenin diline çevrilir, kullanıcının verdiği ad kalır
-export const icnWhy = (why, t, res = null) => (why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
+export const icnWhy = (why, t, res = null) => (why === 'Ik3' && res?.srcMiss ? (res.ik3Typed ? t('Kesme kapasitesi denetlenemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') }) : t('Kesme kapasitesi denetlenemedi: {list}', { list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
   : t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde "Ik3 kA" alanını ya da "{button}" verilerini girin', { button: t('Kaynak / trafo (IEC 60909)') }) : why === 'net' ? t('Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Panoyu besleyen ek kaynakla kesmenin neden denetlenemediği (protection.js altUnproven why): eksik alan, pencere ve düğme adıyla; neden bilinmiyorsa '' */
 function altMissText({ name, why }, t) {
@@ -177,6 +177,8 @@ export function iiAssumedText(pn, res, nf, t) {
   }
   return L.length ? t('Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}', { list: L.join(', ') }) : '';
 }
+/** Trafo yükünün ağırlığı: kesin aşım (ΣP > ΣSr) > görünür güç aşımı > altında; eşitse yüklenme oranı */
+export const trafoRank = (x) => (!x ? -1 : (!x.unk && x.P > x.Sr + 1e-6 ? 2e6 : x.S > x.Sr + 1e-6 ? 1e6 : 0) + x.S / x.Sr);
 /**
  * @param {object} pn pano
  * @param {object} res computeProject sonucu
@@ -202,10 +204,12 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (res.IkMotor > 0 && icn.ok && icn.icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(icn.icn, 1) }) });
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });
   // trafo yüklenmesi: aktif güç bile Sr'yi aşıyorsa kesin; yalnız görünür güç aşıyorsa kompanzasyona bağlıdır
-  const tr = res.trafo, trv = tr && { list: tr.names.join(', '), S: nf(tr.S, 1), P: nf(tr.P, 1), Sr: nf(tr.Sr, 0) };
-  if (tr?.unk) { if (tr.S > tr.Sr + 1e-6) add('PNL.TRAFOQ', t('Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor', trv)); } // AG şebeke bağlantısı ya da Sr girilmemiş trafo
-  else if (tr?.P > tr?.Sr + 1e-6) add('PNL.TRAFO', t('Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA', trv));
-  else if (tr?.S > tr?.Sr + 1e-6) add('PNL.TRAFOQ', t('Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı', trv));
+  // normal bağlantı ile en elverişsiz işletme modundan ağır olanı bir kez yazılır; mod ancak normali belirgin aşıyorsa (yük akışının yuvarlaması değil) öne geçer
+  const byMode = trafoRank(res.trafoMode) > trafoRank(res.trafo) + 0.005, tr = byMode ? res.trafoMode : res.trafo, trv = tr && { list: tr.names.join(', '), S: nf(tr.S, 1), P: nf(tr.P, 1), Sr: nf(tr.Sr, 0) };
+  const inMode = (s) => (byMode ? t('"{mode}" işletme modunda: {text}', { mode: modeName(tr.mode, t), text: s }) : s);
+  if (tr?.unk) { if (tr.S > tr.Sr + 1e-6) add('PNL.TRAFOQ', inMode(t('Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor', trv))); } // AG şebeke bağlantısı ya da Sr girilmemiş trafo
+  else if (tr?.P > tr?.Sr + 1e-6) add('PNL.TRAFO', inMode(t('Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA', trv)));
+  else if (tr?.S > tr?.Sr + 1e-6) add('PNL.TRAFOQ', inMode(t('Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı', trv)));
   if (rows.length) {
     if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü denetlenemedi', { list: res.incomplete.join(', ') }));
     else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi'));
@@ -219,7 +223,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     // nedeni yalnız ek kaynak olan bulguda giderme yolu ağ penceresidir (rules/panel.js)
     const alt0 = by.size === 1 && by.has('SRC') ? res.altMiss?.find((x) => x.why)?.why.k : null;
     if (['data', 'off', 'mode'].includes(alt0)) out.at(-1).alt = alt0;
-    if (icn.ok == null) add('PNL.ICNUNK', icnWhy(icn.why, t, res));
+    if (icn.ok == null) { add('PNL.ICNUNK', icnWhy(icn.why, t, res)); if (icn.why === 'Ik3' && res.srcMiss) out.at(-1).src = true; }
     if (res.cumUnk === 'sep' && rows.some((r) => r.cumMiss)) add('PNL.SUMUNK', feedMissText('sep', t));
   }
   if (!root) return out;

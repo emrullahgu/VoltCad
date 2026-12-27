@@ -21,15 +21,18 @@ const NET = (normal) => ({ sources: [T2], couplings: [{ id: 'K1', name: 'K1', a:
 
 // Elle: A 40 kW / 0,8 = 50 kVA, B 30 kW / 0,8 = 37,5 kVA. T2 arızalıyken A girişi (40 + 30)·1000 / (√3·400·0,8) = 126,3 A;
 // 63 kVA trafoda düşüm (87,5/63)·(ur 1,59·0,8 + ux 3,67·0,6) = %4,8 olduğundan aynı güç 126,3 / 0,952 = 132,7 A çeker
-test('trafo yüklenmesi normal bağlantıya, ana şalter en elverişsiz moda bakar: biri öbürünü gizlemez, aynı olgu iki kez söylenmez', () => {
+test('trafo yüklenmesi ve ana şalter en elverişsiz moda bakar: biri öbürünü gizlemez, aynı olgu iki kez söylenmez', () => {
   const kod = (Sr, normal) => {
     const { P } = kur([pano('A', 40, { mainIn: 100 }), pano('B', 30)], { Sr, net: NET(normal) }), m = computeProject(P.list, P.source), a = m.get('A'), q = panelStatus(P.list[0], a);
     return { a, q, k: q.level.map((x) => x.code).filter((c) => /TRAFO|MAIN$/.test(c)) };
   };
-  let r = kod(63, 'open'); assert.deepEqual(r.k, ['PNL.MAIN'], '50 ≤ 63 kVA'); assert.equal(r.a.warnMainBy, 'mode'); assert.ok(Math.abs(r.a.netLoad.I - 132.7) < 1, String(r.a.netLoad.I)); assert.deepEqual([r.a.trafo.Sr, r.a.trafo.names], [63, ['A']]);
-  r = kod(45, 'open'); assert.deepEqual(r.k.sort(), ['PNL.MAIN', 'PNL.TRAFOQ'], '50 > 45 kVA, 40 kW ≤ 45: kompanzasyona bağlı');
-  r = kod(35, 'open'); assert.deepEqual(r.k.sort(), ['PNL.MAIN', 'PNL.TRAFO'], '40 kW > 35 kVA');
-  r = kod(63, 'closed'); assert.ok(!r.k.some((c) => /TRAFO/.test(c)), '87,5 ≤ 103 kVA'); assert.equal(r.a.trafo.Sr, 103); assert.ok(Math.abs(r.a.trafo.S - 87.5) < 1e-6); assert.ok(r.k.includes('PNL.MAIN'));
+  const metin = (q) => q.level.find((x) => /TRAFO/.test(x.code))?.text || '';
+  let r = kod(63, 'open'); assert.deepEqual(r.k.sort(), ['PNL.MAIN', 'PNL.TRAFO'], 'normalde 50 ≤ 63 kVA, T2 arızalıyken 70 kW > 63'); assert.match(metin(r.q), /T2 arızalı/); assert.equal(r.a.warnMainBy, 'mode'); assert.ok(Math.abs(r.a.netLoad.I - 132.7) < 1, String(r.a.netLoad.I)); assert.deepEqual([r.a.trafo.Sr, r.a.trafo.names], [63, ['A']]);
+  r = kod(80, 'open'); assert.deepEqual(r.k.sort(), ['PNL.MAIN', 'PNL.TRAFOQ'], '87,5 > 80 kVA, 70 kW ≤ 80: kompanzasyona bağlı');
+  r = kod(35, 'open'); assert.deepEqual(r.k.sort(), ['PNL.MAIN', 'PNL.TRAFO'], '40 kW > 35 kVA, modda 70 kW: tek ileti');
+  r = kod(100, 'open'); assert.deepEqual(r.k, ['PNL.MAIN']);
+  r = kod(63, 'closed'); assert.match(metin(r.q), /T2 arızalı/, 'normalde 87,5 ≤ 103 kVA, T2 arızalıyken T1 tek başına'); assert.equal(r.a.trafo.Sr, 103); assert.ok(Math.abs(r.a.trafo.S - 87.5) < 1e-6); assert.ok(r.k.includes('PNL.MAIN'));
+  r = kod(100, 'closed'); assert.ok(!r.k.some((c) => /TRAFO/.test(c)));
   r = kod(25, 'closed'); assert.ok(r.k.includes('PNL.TRAFO'), '70 kW > 65 kVA'); assert.equal(r.q.status, 'bad');
 });
 

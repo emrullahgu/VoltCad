@@ -65,7 +65,7 @@ function scProvider(proj) {
   const A = analyze(M);
   return scAnalyze(M, { modes: A.modes, topo: A.topo, settings: normalizeSc(d?.sc2) });
 }
-/** Yük akışından devre akımı: tüm etkin modlarda dal faz akımlarının en büyüğü (zarf) */
+/** Yük akışından devre akımı (BOYUTLANDIR'da karşılaştırma; Ib PANO'nunkidir): tüm etkin modlarda dal faz akımlarının en büyüğü (zarf) */
 function ibProvider(graph) {
   const P = project();
   if (!P) return null;
@@ -79,7 +79,7 @@ function ibProvider(graph) {
   const map = new Map();
   for (const id of modes) {
     let L = null;
-    try { L = loadFlowResult(id == null ? {} : { mode: id }); } catch { L = null; }
+    try { L = loadFlowResult({ settings: { diversity: true } /* PANO'daki gibi */, ...(id == null ? {} : { mode: id }) }); } catch { L = null; }
     if (!L?.S?.branches || !L.converged) continue;
     for (const b of L.S.branches.values()) {
       if (b.deenergized || !/^B:/.test(b.id)) continue;
