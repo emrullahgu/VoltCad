@@ -146,7 +146,7 @@
   "grup": "그룹",
   "tutuşma sıcaklığı": "발화온도",
   "tutuşma sıcaklığı (bulut / tabaka)": "발화온도(분진운 / 퇴적층)",
-  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi": "{zone}: Ex 표시 / 카탈로그 Ex 데이터 없음 — 적합성을 검사할 수 없음",
+  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk kontrol edilemedi": "{zone}: Ex 표시 / 카탈로그 Ex 데이터 없음 — 적합성을 검사할 수 없음",
   "{zone} (toz) için {req} gerekli; ekipmanda toz (D) EPL'si yok": "{zone}(분진)에는 {req} 필요; 기기에 분진(D) EPL 없음",
   "{zone} (gaz) için {req} gerekli; ekipmanda gaz (G) EPL'si yok": "{zone}(가스)에는 {req} 필요; 기기에 가스(G) EPL 없음",
   "(yalnız {epl})": "({epl}만)",
@@ -451,7 +451,7 @@
     "one": "회로 {n}개에서 Ib > RDF·Inc: {list}",
     "other": "회로 {n}개에서 Ib > RDF·Inc: {list}"
   },
-  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA denetlenemedi": "단락 내량(Icw 또는 Icc)이 입력되지 않음 — Ik3 {ik} kA를 검사할 수 없음",
+  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA kontrol edilemedi": "단락 내량(Icw 또는 Icc)이 입력되지 않음 — Ik3 {ik} kA를 검사할 수 없음",
   "Geçersiz iç ayırma biçimi \"{form}\" (1, 2a, 2b, 3a, 3b, 4a, 4b)": "잘못된 내부 구획 형식 \"{form}\"(1, 2a, 2b, 3a, 3b, 4a, 4b)",
   "İç ayırma biçimi kaydedilmemiş": "내부 구획 형식이 기록되지 않음",
   "IP koruma derecesi kaydedilmemiş": "IP 보호 등급이 기록되지 않음",

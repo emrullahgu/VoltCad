@@ -26,10 +26,10 @@
   "Koruma koordinasyonu: {name} şebeke S\"k {was} MVA, projede şimdi {now} MVA": "Coordenação da proteção: {name} S\"k da rede {was} MVA, agora {now} MVA no projeto",
   "Ağ (dokunma) gerilimi Em izin verilen değeri aşıyor": "A tensão de malha (de toque) Em excede o valor admissível",
   "Adım gerilimi Es izin verilen değeri aşıyor": "A tensão de passo Es excede o valor admissível",
-  "Topraklama ağı hesabı denetlenemedi": "O cálculo da malha de aterramento não pôde ser verificado",
+  "Topraklama ağı hesabı kontrol edilemedi": "O cálculo da malha de aterramento não pôde ser verificado",
   "Hesap sekmesinde IEEE 80 topraklama ağı girdilerini tamamlayın": "Complete os dados da malha de aterramento IEEE 80 na guia Cálculo",
   "Çizimdeki topraklama ağı notu hesap sonucuna uymuyor": "A nota da malha de aterramento no desenho não corresponde ao resultado do cálculo",
   "Eski ağı ve notunu silip TOPRAKAG ile yeniden çizin": "Exclua a malha antiga e sua nota e redesenhe com TOPRAKAG",
   "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI (curva UTp(tf) não verificada), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (nota de desenho desatualizada), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (classe de SPDA insuficiente)",
-  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "Não foi possível verificar a potência do transformador: demanda dos quadros alimentados ({list}) {S} kVA > transformadores de potência conhecida {Sr} kVA; a potência da fonte em paralelo é desconhecida"
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "Não foi possível verificar a potência do transformador: demanda dos quadros alimentados ({list}) {S} kVA > transformadores de potência conhecida {Sr} kVA; a potência da fonte em paralelo é desconhecida"
 }

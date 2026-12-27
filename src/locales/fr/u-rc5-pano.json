@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Interrupteur général {main} A < courant de circuit le plus élevé {I} A (circuit {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "L’interrupteur général {main} A est inférieur à la plus grosse protection de départ ({In} A, circuit {no}) : il peut déclencher en premier",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT : résistance de la prise de terre RA non renseignée (commande BOYUTLANDIR, section « Protection », champ RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Tension du tableau non renseignée : le courant d’emploi, l’interrupteur général et la chute de tension n’ont pas pu être vérifiés"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Tension du tableau non renseignée : le courant d’emploi, l’interrupteur général et la chute de tension n’ont pas pu être vérifiés"
 }

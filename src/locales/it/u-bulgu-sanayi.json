@@ -1,6 +1,6 @@
 {
   " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 dal calcolo di cortocircuito della rete, KISADEVRE)",
-  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: l’etichetta arc flash nel disegno indica {was} cal/cm²; la sbarra non ha ora un risultato valido — etichetta non verificabile",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi": "{bus}: l’etichetta arc flash nel disegno indica {was} cal/cm²; la sbarra non ha ora un risultato valido — etichetta non verificabile",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: l’etichetta arc flash nel disegno non è aggiornata — indica {was} cal/cm², il risultato attuale è {now} cal/cm². Eliminare l’etichetta e riposizionarla con ARKETIKET",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: intervento in {v2} < 0,1 s — nessun dato di energia passante (I²t); il valore Icw²·tcw = {icw} A²s del condotto sbarre va verificato con i dati del costruttore",
   "ağ {ik} kA": "rete {ik} kA",

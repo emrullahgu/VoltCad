@@ -1,7 +1,7 @@
 {
   "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "手动输入的 Iz′ = {iz} A 属于之前的电缆，已删除。对于铝导体和表中没有的电缆，请输入新值。",
   "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "变压器过载：所供配电箱（{list}）的需求 {S} kVA（{P} kW）> Sr {Sr} kVA",
-  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "无法校验变压器容量：所供配电箱（{list}）的需求 {S} kVA > Sr {Sr} kVA；有功功率 {P} kW，结果取决于无功补偿",
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "无法校验变压器容量：所供配电箱（{list}）的需求 {S} kVA > Sr {Sr} kVA；有功功率 {P} kW，结果取决于无功补偿",
   "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "请选择更大的变压器、减少负荷，或用 AGMODELI 定义第二台变压器",
   "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "请用 YUKAKISI 校验计入无功补偿后的负载率，或选择更大的变压器",
   "{n} sembol linye güzergâhının dışında": "{n} 个符号不在回路路径上",

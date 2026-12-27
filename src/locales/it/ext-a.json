@@ -185,7 +185,7 @@
   "Panoyu sil": "Elimina quadro",
   "Besleme hattı": "Linea di alimentazione",
   "+ Tali pano": "+ Quadro secondario",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "{rows} righe · {changed} modifiche · {bad} insufficienti · {unchecked} non verificabili · {iterations} iterazioni{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "{rows} righe · {changed} modifiche · {bad} insufficienti · {unchecked} non verificabili · {iterations} iterazioni{v}",
   " (kararsız)": " (non convergente)",
   " Sonucu projeye uygula": " Applica il risultato al progetto",
   "Devre": "Circuito",

@@ -14,7 +14,7 @@
   "Tüm dosyalar": "All files",
   "CAD çizimleri": "CAD drawings",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / Script / Coordinates / Image",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "The file lock could not be checked ({error}); the file was not saved.",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "The file lock could not be checked ({error}); the file was not saved.",
   "Kimde? — kilit durumu sorulacak çizim": "Who has it? — drawing whose lock status to check",
   "Güncelle": "Update",
   "Kur": "Rate",

@@ -123,7 +123,7 @@ Kablo geçen her ağ kenarı için:
 
 - dᵢ kablo dış çapı (mm), nᵢ paralel kablo sayısıdır (`n` alanı × "4x(1x240)" biçimindeki paralel tek damar sayısı).
 - Kısmen geçilen kenar da sayılır (muhafazakâr).
-- Kesiti de dış çapı da bilinmeyen kablo geçen kenar "denetlenemedi" olur (bilinen kablolar sınırı zaten aşıyorsa aşım yazılır).
+- Kesiti de dış çapı da bilinmeyen kablo geçen kenar "kontrol edilemedi" olur (bilinen kablolar sınırı zaten aşıyorsa aşım yazılır).
 - Tava parçası (nesne) için en kötü kenar değeri alınır (`segmentFill`).
 - **Sınır proje girdisidir.** Varsayılan uyarı eşiği %40, sınır %50'dir — "yaygın uygulama %40–50, **doğrulanmalı**".
   Pano kanalı doluluğu (`cabinet.js ductFill`) ile aynı varsayılanlar kullanılır (SE §5.3 P5).
@@ -147,7 +147,7 @@ Tahmin gerçek çapı genellikle biraz büyük verir (doluluk için güvenli yan
 | Kod | Şiddet | Koşul |
 |---|---|---|
 | `TAVA.DOLULUK` | error | Kenar doluluğu > sınır (tava sınırı, yoksa proje sınırı) |
-| `TAVA.DOLULUK` | denetlenemedi | Kenardan boyutu bilinmeyen kablo geçiyor |
+| `TAVA.DOLULUK` | kontrol edilemedi | Kenardan boyutu bilinmeyen kablo geçiyor |
 | `TAVA.DOLULUK.ESIK` | warning | uyarı eşiği < doluluk ≤ sınır |
 | `TAVA.GUZERGAH` | warning | Seçili kablo güzergâhlanamadı ya da bazı yükler bağlanamadı |
 | `TAVA.BOY` | warning | Cetvel L ile 3B boy farkı > max(0,5 m; %5) — "Devrelere yaz" yapılmamış |

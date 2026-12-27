@@ -23,12 +23,12 @@ export function feedDropMiss(pn) {
   return L && S ? 'feedLS' : L ? 'feedL' : S ? 'feedS' : 'feedX';
 }
 export const feedMissText = (miss, t) => ({
-  feedBW: () => t('Kaynaktan Σ%e denetlenemedi: besleme bara kanalının X′ değeri girilmedi'),
-  feedS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi'),
-  feedLS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi'),
-  sep: () => t('Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok'),
-  feedX: () => t('Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz'),
-}[miss] || (() => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu girilmedi')))();
+  feedBW: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme bara kanalının X′ değeri girilmedi'),
+  feedS: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme hattının kesiti girilmedi'),
+  feedLS: () => t('Kaynaktan Σ%e kontrol edilemedi: besleme hattının boyu ve kesiti girilmedi'),
+  sep: () => t('Kaynaktan Σ%e kontrol edilemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok'),
+  feedX: () => t('Kaynaktan Σ%e kontrol edilemedi: reaktans x′ geçersiz'),
+}[miss] || (() => t('Kaynaktan Σ%e kontrol edilemedi: besleme hattının boyu girilmedi')))();
 
 export const PANEL_LEVEL = {
   'PNL.PDATA': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1' },
@@ -203,19 +203,19 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });
   // trafo yüklenmesi: aktif güç bile Sr'yi aşıyorsa kesin; yalnız görünür güç aşıyorsa kompanzasyona bağlıdır
   const tr = res.trafo, trv = tr && { list: tr.names.join(', '), S: nf(tr.S, 1), P: nf(tr.P, 1), Sr: nf(tr.Sr, 0) };
-  if (tr?.unk) { if (tr.S > tr.Sr + 1e-6) add('PNL.TRAFOQ', t('Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor', trv)); } // AG şebeke bağlantısı ya da Sr girilmemiş trafo
+  if (tr?.unk) { if (tr.S > tr.Sr + 1e-6) add('PNL.TRAFOQ', t('Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor', trv)); } // AG şebeke bağlantısı ya da Sr girilmemiş trafo
   else if (tr?.P > tr?.Sr + 1e-6) add('PNL.TRAFO', t('Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA', trv));
-  else if (tr?.S > tr?.Sr + 1e-6) add('PNL.TRAFOQ', t('Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı', trv));
+  else if (tr?.S > tr?.Sr + 1e-6) add('PNL.TRAFOQ', t('Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı', trv));
   if (rows.length) {
-    if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü denetlenemedi', { list: res.incomplete.join(', ') }));
-    else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi'));
+    if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü kontrol edilemedi', { list: res.incomplete.join(', ') }));
+    else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi'));
     else if (res.netLoad?.unk.length) {
-      add('PNL.LOADUNK', t('İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}', { list: res.netLoad.unk.map((u) => netLoadWhy(u, t)).join('; ') }));
+      add('PNL.LOADUNK', t('İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}', { list: res.netLoad.unk.map((u) => netLoadWhy(u, t)).join('; ') }));
       if (res.netLoad.unk.some((u) => u.k === 'mode' || u.k === 'off')) out.at(-1).noMode = true;
     }
     const by = new Map();
     for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);
-    if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme denetlenemedi: {list}', { list: [...by].map(([k, nos]) => `${k === 'Ze' ? zeMissText(res, t) : loopMissText(k, t, res.altMiss)}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
+    if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme kontrol edilemedi: {list}', { list: [...by].map(([k, nos]) => `${k === 'Ze' ? zeMissText(res, t) : loopMissText(k, t, res.altMiss)}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));
     // nedeni yalnız ek kaynak olan bulguda giderme yolu ağ penceresidir (rules/panel.js)
     const alt0 = by.size === 1 && by.has('SRC') ? res.altMiss?.find((x) => x.why)?.why.k : null;
     if (['data', 'off', 'mode'].includes(alt0)) out.at(-1).alt = alt0;
@@ -233,8 +233,8 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (res.main && res.feedAmp?.needIz) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: Iz′ bilinmiyor, akım taşıma denetlenmedi', { cable: f.cable || '—' }) });
   const amp = res.feedAmp || {}, kgUnk = amp.kgMissing || amp.kgOut;
   if (res.main && !amp.needIz && (kgUnk || amp.izMiss?.length) && amp.okIz !== false) {
-    out.push({ code: 'PNL.FEEDUNK', text: !amp.izMiss?.length ? t('Besleme kablosu {cable}: gruplama katsayısı bilinmiyor, akım taşıma denetlenemedi', { cable: f.cable || '—' })
-      : t('Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi', { cable: f.cable || '—', list: izMissText(kgUnk ? [...amp.izMiss, 'kg'] : amp.izMiss, t) }) });
+    out.push({ code: 'PNL.FEEDUNK', text: !amp.izMiss?.length ? t('Besleme kablosu {cable}: gruplama katsayısı bilinmiyor, akım taşıma kontrol edilemedi', { cable: f.cable || '—' })
+      : t('Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma kontrol edilemedi', { cable: f.cable || '—', list: izMissText(kgUnk ? [...amp.izMiss, 'kg'] : amp.izMiss, t) }) });
   }
   const lim = given(pn.limit) ? +pn.limit : 3; // boş: rowLimits ile aynı varsayılan (panel.js VD_DEFAULTS.limit)
   if (lim > 0 && res.feed?.pct > lim + 1e-9) out.push({ code: 'PNL.FEEDVD', text: t('Besleme gerilim düşümü %{pct} > sınır %{lim}', { pct: nf(res.feed.pct, 2), lim: nf(lim, 1) }) });

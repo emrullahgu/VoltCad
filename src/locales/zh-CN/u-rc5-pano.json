@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "总开关 {main} A < 最大回路电流 {I} A（回路 {no}）",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "总开关 {main} A 小于最大出线保护电器（{In} A，回路 {no}）：总开关可能先脱扣",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT：未输入接地极电阻 RA（BOYUTLANDIR 命令，“保护”部分，RA 字段）",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "未输入配电箱电压：无法校验需用电流、总开关和电压降"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "未输入配电箱电压：无法校验需用电流、总开关和电压降"
 }

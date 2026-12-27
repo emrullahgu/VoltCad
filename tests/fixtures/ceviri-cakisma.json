@@ -351,7 +351,7 @@
  "Ortam sıcaklığı [°C]": "ar",
  "Ortam °C": "ar ja",
  "Otomatik kesme": "es it ja pl ru zh-CN",
- "Otomatik kesme denetlenemedi: {list}": "ar es fr ja ko pl ru zh-CN",
+ "Otomatik kesme kontrol edilemedi: {list}": "ar es fr ja ko pl ru zh-CN",
  "P normal kW": "ar fr ko ru zh-CN",
  "P üretimde kW": "fr ja ru zh-CN",
  "PARALEL": "ar pl pt-BR",

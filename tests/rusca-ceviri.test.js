@@ -17,7 +17,7 @@ test('denetimi geçemeyen bara kanalı "denetim yapılmadı" diye yazılmaz', ()
 test('denetlenemedi / hesaplanamadı: "denetlenmedi" ya da "sağlanmadı" okunan Rusça yok', () => {
   assert.deepEqual(having(/denetlenemedi$|denetlenemeyen|[Kk]ontrol edilem|denetim(ler)?i yapılamadı/, /[Нн]епровер|не проверя|проверка не выполнен|[Нн]е выполнено проверок|не выполнена проверка|проверки таблицы не выполнен/), []);
   assert.deepEqual(having(/^Hesap yapılamadı|hesaplanamadı/, /[Нн]е рассчитан|[Рр]асчёт не выполнен/), []);
-  for (const f of Object.values(ru['{n} denetlenemedi'])) assert.match(f, /нельзя проверить: \{n\}/);
+  for (const f of Object.values(ru['{n} kontrol edilemedi'])) assert.match(f, /нельзя проверить: \{n\}/);
 });
 
 test('ters ya da yanlış anlam: açık nötr, sürücü çakışması, kaçak akım, davet, 3B tutamaç, katı ağı', () => {

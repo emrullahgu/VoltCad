@@ -903,7 +903,7 @@ export const sysText = (res, T = tOut) => (res.sys ? `${res.sys}${res.sysAssumed
 /** Satırın denetlenememe nedeni (CSV; çıktı dili) */
 function rowWhy(pn, row) {
   const w = inOutLang(() => rowRuleHits(rowRuleContext(pn, row, true))).filter((h) => !h.rule.warn || h.rule.unk).map((h) => h.text);
-  if (row.loopMiss && row.loopMiss !== 'L') w.push(tOut('Otomatik kesme denetlenemedi: {list}', { list: loopMissText(row.loopMiss, tOut, row.altMiss) }));
+  if (row.loopMiss && row.loopMiss !== 'L') w.push(tOut('Otomatik kesme kontrol edilemedi: {list}', { list: loopMissText(row.loopMiss, tOut, row.altMiss) }));
   return w.join('; ');
 }
 export const rowStatusText = (s, T = t) => (s === 'ok' ? T(N_('Uygun')) : s === 'bad' ? T(N_('Uygun değil')) : s === 'na' ? '—' : T(N_('Kontrol edilemedi')));

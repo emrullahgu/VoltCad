@@ -1,4 +1,4 @@
-// İlk panoda çıkan "denetlenemedi" iletileri hangi pencerede hangi alanın eksik olduğunu söyler; söylenen girilince ileti kalkar. Çizim ve rapor metni kısa kalır.
+// İlk panoda çıkan "kontrol edilemedi" iletileri hangi pencerede hangi alanın eksik olduğunu söyler; söylenen girilince ileti kalkar. Çizim ve rapor metni kısa kalır.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newPanel, exampleCircuits, computeProject, panelStatus, rowIssues, setPanelNet, setPanelSc } from '../src/panel.js';

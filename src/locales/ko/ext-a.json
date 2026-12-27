@@ -185,7 +185,7 @@
   "Panoyu sil": "분전반 삭제",
   "Besleme hattı": "간선",
   "+ Tali pano": "+ 하위 분전반",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "{rows}행 · 변경 {changed}개 · 부적합 {bad}개 · 검사 불가 {unchecked}개 · 반복 {iterations}회{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "{rows}행 · 변경 {changed}개 · 부적합 {bad}개 · 검사 불가 {unchecked}개 · 반복 {iterations}회{v}",
   " (kararsız)": " (수렴하지 않음)",
   " Sonucu projeye uygula": " 결과를 프로젝트에 적용",
   "Devre": "회로",

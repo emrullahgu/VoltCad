@@ -21,7 +21,7 @@
     "one": "{n} oggetto non è misurabile o non è stato trovato nel disegno e non è incluso nel totale. Scrivere comunque la quantità {qty}?",
     "other": "{n} oggetti non sono misurabili o non sono stati trovati nel disegno e non sono inclusi nel totale. Scrivere comunque la quantità {qty}?"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} quota non verificabile: lo standard non definisce uno stile di quota",
     "other": "{n} quote non verificabili: lo standard non definisce uno stile di quota"
   },

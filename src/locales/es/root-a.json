@@ -146,7 +146,7 @@
   "grup": "grupo",
   "tutuşma sıcaklığı": "temperatura de ignición",
   "tutuşma sıcaklığı (bulut / tabaka)": "temperatura de ignición (nube / capa)",
-  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi": "{zone}: sin marcado Ex / datos Ex de catálogo — no se ha podido comprobar la conformidad",
+  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk kontrol edilemedi": "{zone}: sin marcado Ex / datos Ex de catálogo — no se ha podido comprobar la conformidad",
   "{zone} (toz) için {req} gerekli; ekipmanda toz (D) EPL'si yok": "{zone} (polvo) requiere {req}; el equipo no tiene EPL de polvo (D)",
   "{zone} (gaz) için {req} gerekli; ekipmanda gaz (G) EPL'si yok": "{zone} (gas) requiere {req}; el equipo no tiene EPL de gas (G)",
   "(yalnız {epl})": "(solo {epl})",
@@ -451,7 +451,7 @@
     "one": "Ib > RDF·Inc en {n} circuito: {list}",
     "other": "Ib > RDF·Inc en {n} circuitos: {list}"
   },
-  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA denetlenemedi": "No se ha introducido la resistencia al cortocircuito (Icw o Icc) — no se ha podido comprobar Ik3 {ik} kA",
+  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA kontrol edilemedi": "No se ha introducido la resistencia al cortocircuito (Icw o Icc) — no se ha podido comprobar Ik3 {ik} kA",
   "Geçersiz iç ayırma biçimi \"{form}\" (1, 2a, 2b, 3a, 3b, 4a, 4b)": "Forma de separación interna no válida \"{form}\" (1, 2a, 2b, 3a, 3b, 4a, 4b)",
   "İç ayırma biçimi kaydedilmemiş": "No se ha registrado la forma de separación interna",
   "IP koruma derecesi kaydedilmemiş": "No se ha registrado el grado de protección IP",

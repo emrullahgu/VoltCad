@@ -315,7 +315,7 @@ export function reportLines(rep) {
   const L = [];
   const m = rep.model || {};
   L.push(tOut('Ağ: {sources} kaynak, {buses} bara, {loads} devre, {kW} kW bağlı güç, {switches} şalter', { sources: m.sources ?? 0, buses: m.buses ?? 0, loads: m.loads ?? 0, kW: nf(m.kW, 1), switches: m.switches ?? 0 }));
-  L.push(tOut('Bulgular: {error} hata, {warn} uyarı, {unchecked} denetlenemedi', { error: rep.issues?.error ?? 0, warn: rep.issues?.warn ?? 0, unchecked: rep.issues?.unchecked ?? 0 }));
+  L.push(tOut('Bulgular: {error} hata, {warn} uyarı, {unchecked} kontrol edilemedi', { error: rep.issues?.error ?? 0, warn: rep.issues?.warn ?? 0, unchecked: rep.issues?.unchecked ?? 0 }));
   for (const md of rep.modes || []) L.push(tOut('Mod "{name}": enerjili {kWOn} kW, enerjisiz {off} devre{v1}', { name: md.name, kWOn: nf(md.kWOn, 1), off: md.off, v1: md.parallel ? tOut(', paralel çalışma') : '' }));
   if (rep.sc?.error) L.push(tOut('Kısa devre: hesaplanamadı ({error})', { error: rep.sc.error }));
   else if (rep.sc) L.push(tOut('Kısa devre (IEC 60909-0): en büyük I"k3 {v1} · en küçük I"k1 {v2}', { v1: rep.sc.maxIk3 ? `${nf(rep.sc.maxIk3.kA, 2)} kA (${rep.sc.maxIk3.bus})` : '—', v2: rep.sc.minIk1 ? `${nf(rep.sc.minIk1.kA, 3)} kA (${rep.sc.minIk1.node})` : '—' }));

@@ -407,7 +407,7 @@ function tray3dFillAction(ed) {
       const rows = A.fills.map((f) => h('tr', {},
         h('td', {}, f.tray.name || '—'), h('td', {}, `${f.tray.w}×${f.tray.h}`), h('td', { style: 'text-align:right' }, String(f.edge + 1)),
         h('td', { style: 'text-align:right' }, String(f.keys.length)), h('td', { style: 'text-align:right' }, f1(f.area, 0)), h('td', { style: 'text-align:right' }, f1(f.usableArea, 0)),
-        h('td', { style: `text-align:right;font-weight:600;color:${col[f.status]}` }, f.status === 'unk' ? t('denetlenemedi') : `%${f1(f.fill * 100, 1)}`), h('td', { style: 'text-align:right' }, `%${f1(f.limit * 100, 0)}`),
+        h('td', { style: `text-align:right;font-weight:600;color:${col[f.status]}` }, f.status === 'unk' ? t('kontrol edilemedi') : `%${f1(f.fill * 100, 1)}`), h('td', { style: 'text-align:right' }, `%${f1(f.limit * 100, 0)}`),
         h('td', {}, h('button', { class: 'btn', type: 'button', onclick: () => { ed.sel.clear(); ed.sel.add(f.segId); ed.selectionChanged?.(); } }, t('Seç')))));
       const over = A.fills.filter((f) => f.status === 'over').length, warn = A.fills.filter((f) => f.status === 'warn').length;
       const unk = new Set(A.fills.flatMap((f) => f.unknown)).size;

@@ -13,7 +13,7 @@
   "Tüm dosyalar": "所有文件",
   "CAD çizimleri": "CAD 图形",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / 脚本 / 坐标 / 图像",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "无法检查文件锁（{error}）；文件未保存。",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "无法检查文件锁（{error}）；文件未保存。",
   "Kimde? — kilit durumu sorulacak çizim": "谁在使用？— 要查询锁定状态的图形",
   "Güncelle": "更新",
   "Kur": "汇率",

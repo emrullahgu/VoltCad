@@ -437,7 +437,7 @@ async function wizardDialog() {
         if (dimRes.error) return h('div', { class: 'bad' }, dimRes.error);
         const R = dimRes.R;
         return h('div', {},
-          h('p', {}, t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}', { rows: R.counts.rows, changed: R.counts.changed, bad: R.counts.bad, unchecked: R.counts.unchecked, iterations: R.iterations, v: R.converged ? '' : tc('yakınsama', ' (kararsız)') })),
+          h('p', {}, t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}', { rows: R.counts.rows, changed: R.counts.changed, bad: R.counts.bad, unchecked: R.counts.unchecked, iterations: R.iterations, v: R.converged ? '' : tc('yakınsama', ' (kararsız)') })),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: W.settings.applyDimension, onchange: (e) => { W.settings.applyDimension = e.target.checked; report = null; render(); } }), t(' Sonucu projeye uygula')),
           h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' },
             h('thead', {}, h('tr', {}, ...[t('Pano'), t('Devre'), 'Ib A', 'In A', t('Kesit önce'), t('Kesit sonra'), t('Belirleyici'), t('Durum')].map((x) => h('th', {}, x)))),

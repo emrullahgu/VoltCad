@@ -677,7 +677,7 @@ export function reportSection(D, ctx = {}) {
     ], 8.5, 34);
     const live = [designConflict(L, tOut)?.text], old = layoutStale(L), W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
     if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
-    if (!hasKey(S)) live.unshift(tOut('Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu denetlenemedi — GESYERLES ile yeniden yerleştirin'));
+    if (!hasKey(S)) live.unshift(tOut('Eski sürümle yapılmış yerleştirme: eğim, azimut, masa ve modül bilgisi güncel ayardan yazıldı, yerleştirmeyle aynı olduğu kontrol edilemedi — GESYERLES ile yeniden yerleştirin'));
     if (old) live.unshift(tOut('GÜNCEL DEĞİL: {note}', { note: old }));
     for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => toOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });

@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "（未找到电源）",
   "Ik maks (3 faz) girilmedi": "未输入 Ik 最大值（三相）",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "未写入的电缆：{n}（有负荷未连接到桥架网络，长度会偏短）。",
-  "denetlenemedi": "无法校核",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "截面和外径未知的电缆：{n}。要校核填充率，请在 TAVA3B 窗口中输入外径，或在配电箱中输入电缆截面。",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line}：未输入远端相邻建筑物的尺寸，未计入 NDJ（如无建筑物，请取消勾选）",
   "Mevcut uzaklık d geçersiz ({v})": "实际距离 d 无效 ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "无法进行接地网计算",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "请在 TOPRAKAG 窗口中更正缺失或无效的输入",
   "Topraklama ağı: hesap yapılamadı — {v}": "接地网：无法计算 — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "桥架 {name}（边 {v1}）：无法校核填充率，截面和外径未知的电缆：{n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "桥架 {name}（边 {v1}）：无法校核填充率，截面和外径未知的电缆：{n}"
 }

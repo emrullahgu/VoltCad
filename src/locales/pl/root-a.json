@@ -148,7 +148,7 @@
   "grup": "grupa",
   "tutuşma sıcaklığı": "temperatura samozapłonu",
   "tutuşma sıcaklığı (bulut / tabaka)": "temperatura samozapłonu (obłok / warstwa)",
-  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi": "{zone}: brak oznaczenia Ex / danych Ex z katalogu — nie można sprawdzić zgodności",
+  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk kontrol edilemedi": "{zone}: brak oznaczenia Ex / danych Ex z katalogu — nie można sprawdzić zgodności",
   "{zone} (toz) için {req} gerekli; ekipmanda toz (D) EPL'si yok": "{zone} (pył) wymaga {req}; urządzenie nie ma EPL pyłowego (D)",
   "{zone} (gaz) için {req} gerekli; ekipmanda gaz (G) EPL'si yok": "{zone} (gaz) wymaga {req}; urządzenie nie ma EPL gazowego (G)",
   "(yalnız {epl})": "(tylko {epl})",
@@ -465,7 +465,7 @@
     "many": "Ib > RDF·Inc w {n} obwodach: {list}",
     "other": "Ib > RDF·Inc w {n} obwodu: {list}"
   },
-  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA denetlenemedi": "Nie podano wytrzymałości zwarciowej (Icw lub Icc) — nie można sprawdzić Ik3 {ik} kA",
+  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA kontrol edilemedi": "Nie podano wytrzymałości zwarciowej (Icw lub Icc) — nie można sprawdzić Ik3 {ik} kA",
   "Geçersiz iç ayırma biçimi \"{form}\" (1, 2a, 2b, 3a, 3b, 4a, 4b)": "Nieprawidłowa forma przegrodzenia wewnętrznego „{form}” (1, 2a, 2b, 3a, 3b, 4a, 4b)",
   "İç ayırma biçimi kaydedilmemiş": "Nie zapisano formy przegrodzenia wewnętrznego",
   "IP koruma derecesi kaydedilmemiş": "Nie zapisano stopnia ochrony IP",

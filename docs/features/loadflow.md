@@ -153,7 +153,7 @@ Her devre ucundaki gerilim düşümü (ΔU, %) üç yolla yan yana gösterilir: 
 
 Bildirilenler: yakınsamama, çözülemeyen ağ, kaynaksız ada, düşük / yüksek bara gerilimi (varsayılan bant %90…%110), gerilim düşümü sınırı, kaynak aşırı yükü (S > Sr), evirici sınırı, kompanzasyon barası ve rezonansı, empedansı bilinmeyen kablo, varsayılan faz, eksik kaynak verisi; ayrıca modun paralel / kilit hataları.
 
-Boyu ya da kesiti girilmemiş kablo çözümde sıfır empedans alınır; arkasındaki yüklerde ΔU "≥" ile gösterilir ve aşım yoksa sonuç "denetlenemedi" olur. Yazılmış 0 m bilinen değerdir.
+Boyu ya da kesiti girilmemiş kablo çözümde sıfır empedans alınır; arkasındaki yüklerde ΔU "≥" ile gösterilir ve aşım yoksa sonuç "kontrol edilemedi" olur. Yazılmış 0 m bilinen değerdir.
 Aynı kural kısa devrede (`cableMissing`, `circuitCableMissing`), BOYUTLANDIR ölçüt 3'te, motor kalkışında ve GESBAGLANTI'da geçerlidir
 (`src/net/eksikboy.js`).
 

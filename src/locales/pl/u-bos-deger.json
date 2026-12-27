@@ -25,7 +25,7 @@
     "many": "Nie udało się zmierzyć lub znaleźć na rysunku {n} obiektów; nie uwzględniono ich w sumie. Czy mimo to zapisać ilość {qty}?",
     "other": "Nie udało się zmierzyć lub znaleźć na rysunku {n} obiektów; nie uwzględniono ich w sumie. Czy mimo to zapisać ilość {qty}?"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "one": "nie można sprawdzić {n} wymiaru: standard nie definiuje stylu wymiarowania",
     "few": "nie można sprawdzić {n} wymiarów: standard nie definiuje stylu wymiarowania",
     "many": "nie można sprawdzić {n} wymiarów: standard nie definiuje stylu wymiarowania",

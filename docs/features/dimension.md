@@ -31,11 +31,11 @@
 ## Hesap akışı
 
 1. Pano cetvelleri — Ib, In önerisi, %e, Σ%e, Ze, Ik3.
-2. Kısa devre: KISADEVRE hesabı varsa her yinelemede çalışma kopyasıyla yeniden yapılır (ağ modeli + tüm etkin **işletme modlarının zarfı**: Ik3 maks'ın en büyüğü, Ik1 min'in en küçüğü). Yoksa pano Ze / Ik3 değerleri. **Kaynak bilgisi:** projede kaynak / trafo verisi yoksa kısa devre hesabı kaynak empedansını 0 alır; bu sonuç kullanılmaz, panoya girilen Ze / Ik3 esas alınır. Trafo girilmeden yazılan S"kQ OG değeridir, kaynak verisi sayılmaz (AG bağlantı noktası ağ modelinde tanımlanır). Ze de girilmemişse (ya da panoda / üst panosunda 0 / eksi ise) otomatik kesme ve kısa devre ısıl dayanımı **DENETLENEMEDİ** yazılır, "UYGUN" yazılmaz. Hem ağ hesabı hem pano Ze'si varsa **büyük empedans kazanır**; elle girilen Ze ile ağ hesabı arasındaki fark %5'i aşarsa bu, pencerenin sonuç satırında, satır notunda (CSV Notlar) ve raporda yazılır. En büyük akımda (ölçüt 2, seçicilik özeti) ağ hesabı ile pano Ik değerinin büyüğü alınır.
-3. Yük akımı: YUKAKISI sonucu varsa tüm etkin modlarda dal faz akımlarının en büyüğü; yoksa pano cetveli Ib. **Cetveldeki P çizimdeki sembollerin toplamından (ΣGUC) farklıysa** devre, besleme hattı, ana şalter, gerilim düşümü ve üst panolar büyük olan güçle hesaplanır; kesit ve şalter küçük güce göre küçültülmez. Bu devrelerde şalter yetersizse (Ib > In) mevcut kesit de o şaltere göre küçültülmez. Fark, iki değeriyle birlikte pencerenin sonuç satırında, ilgili devrenin ve besleme hatlarının notunda, CSV'de ve raporda yazılır; cetveldeki P değiştirilmez. cos φ girilmemişse yük akışı sonucu olsa da satır "denetlenemedi" kalır.
-4. Harmonik: HARMONIK penceresinde etiketi `<pano>/<devre>` olan profilin THDi3n'i (aynı devrenin birden çok satırında en büyüğü); devreye elle girilen THDi3 önceliklidir. HARMONIK penceresinde eksik satır varsa geçerli satırlar yine kullanılır; adı başka bir devreyi göstermeyen eksik satır üç fazlı devrelerde ölçüt 1'i "denetlenemedi" yapar, kesit ve nötr küçültülmez.
+2. Kısa devre: KISADEVRE hesabı varsa her yinelemede çalışma kopyasıyla yeniden yapılır (ağ modeli + tüm etkin **işletme modlarının zarfı**: Ik3 maks'ın en büyüğü, Ik1 min'in en küçüğü). Yoksa pano Ze / Ik3 değerleri. **Kaynak bilgisi:** projede kaynak / trafo verisi yoksa kısa devre hesabı kaynak empedansını 0 alır; bu sonuç kullanılmaz, panoya girilen Ze / Ik3 esas alınır. Trafo girilmeden yazılan S"kQ OG değeridir, kaynak verisi sayılmaz (AG bağlantı noktası ağ modelinde tanımlanır). Ze de girilmemişse (ya da panoda / üst panosunda 0 / eksi ise) otomatik kesme ve kısa devre ısıl dayanımı **KONTROL EDİLEMEDİ** yazılır, "UYGUN" yazılmaz. Hem ağ hesabı hem pano Ze'si varsa **büyük empedans kazanır**; elle girilen Ze ile ağ hesabı arasındaki fark %5'i aşarsa bu, pencerenin sonuç satırında, satır notunda (CSV Notlar) ve raporda yazılır. En büyük akımda (ölçüt 2, seçicilik özeti) ağ hesabı ile pano Ik değerinin büyüğü alınır.
+3. Yük akımı: YUKAKISI sonucu varsa tüm etkin modlarda dal faz akımlarının en büyüğü; yoksa pano cetveli Ib. **Cetveldeki P çizimdeki sembollerin toplamından (ΣGUC) farklıysa** devre, besleme hattı, ana şalter, gerilim düşümü ve üst panolar büyük olan güçle hesaplanır; kesit ve şalter küçük güce göre küçültülmez. Bu devrelerde şalter yetersizse (Ib > In) mevcut kesit de o şaltere göre küçültülmez. Fark, iki değeriyle birlikte pencerenin sonuç satırında, ilgili devrenin ve besleme hatlarının notunda, CSV'de ve raporda yazılır; cetveldeki P değiştirilmez. cos φ girilmemişse yük akışı sonucu olsa da satır "kontrol edilemedi" kalır.
+4. Harmonik: HARMONIK penceresinde etiketi `<pano>/<devre>` olan profilin THDi3n'i (aynı devrenin birden çok satırında en büyüğü); devreye elle girilen THDi3 önceliklidir. HARMONIK penceresinde eksik satır varsa geçerli satırlar yine kullanılır; adı başka bir devreyi göstermeyen eksik satır üç fazlı devrelerde ölçüt 1'i "kontrol edilemedi" yapar, kesit ve nötr küçültülmez.
    - Satırın adı, açıklaması birebir aynı olan **tek** bir devre varsa o devreye bağlanır.
-   - Hiçbir devreye bağlanamayan harmonikli satır sonuçta adıyla ve beklenen biçimle (`pano/devre no`, ör. `TP-1/3`) yazılır. Bu satırın 3'ün katı harmonikleri üç fazlı bir devrede ölçüt 1'i bozacaksa o devre "uygun" değil "denetlenemedi" olur. `thd3` girilmiş devre etkilenmez; tüm harmonikleri 0 olan satır dikkate alınmaz.
+   - Hiçbir devreye bağlanamayan harmonikli satır sonuçta adıyla ve beklenen biçimle (`pano/devre no`, ör. `TP-1/3`) yazılır. Bu satırın 3'ün katı harmonikleri üç fazlı bir devrede ölçüt 1'i bozacaksa o devre "uygun" değil "kontrol edilemedi" olur. `thd3` girilmiş devre etkilenmez; tüm harmonikleri 0 olan satır dikkate alınmaz.
 5. Her satır için adaylar değerlendirilir, seçim çalışma kopyasına yazılır; besleme kesitleri değişince alt panoların Ze / Ik / Σ%e değerleri değiştiğinden **değişiklik kalmayana dek yinelenir** (en çok 8 kez). Sonuç özgün projeye yalnız **Uygula** ile yazılır.
 
 ## Bağıntılar ve standart maddeleri
@@ -48,7 +48,7 @@
 
 **Ölçüt 2 — kısa devre ısıl dayanımı (IEC 60364-4-43 434.5.2):** I²t ≤ k²·(n·S)², S_min = √(I²t)/k.
 - k: Tablo 43A (Cu PVC 115, XLPE 143; > 300 mm² PVC 103 …; `tcc/overlays.js kValue`). PE: çok damarlı kablo damarı IEC 60364-5-54 Tablo A.54.3 (= faz değerleri), ayrı yalıtılmış PE Tablo A.54.1 (PVC Cu 143 / Al 95, XLPE Cu 176 / Al 116).
-- Geçirilen enerji: koruyucunun en geç açma süresi t = tmax(Ik) (TCC modeli, `src/tcc/devices.js`); t ≥ 0,1 s ise I²t = Ik²·t (adyabatik bağıntı t ≤ 5 s'de geçerli; daha uzun sürelerde ölçüt 1 kapsar). t < 0,1 s ise cihazın I²t verisi (log-log ara değer) ya da devreye girilen I²t; veri yoksa **DENETLENEMEDİ** — kesiti büyütmez (akım sınırlayıcı cihazlarda Ik²·0,01 s kabulü aşırı güvenli taraftadır; isteğe bağlı açılır).
+- Geçirilen enerji: koruyucunun en geç açma süresi t = tmax(Ik) (TCC modeli, `src/tcc/devices.js`); t ≥ 0,1 s ise I²t = Ik²·t (adyabatik bağıntı t ≤ 5 s'de geçerli; daha uzun sürelerde ölçüt 1 kapsar). t < 0,1 s ise cihazın I²t verisi (log-log ara değer) ya da devreye girilen I²t; veri yoksa **KONTROL EDİLEMEDİ** — kesiti büyütmez (akım sınırlayıcı cihazlarda Ik²·0,01 s kabulü aşırı güvenli taraftadır; isteğe bağlı açılır).
 - Denetim noktaları: devre başı Ik maks (bara Ik3 / Ik2 / Ik1 maks'ın en büyüğü ya da pano Ik) ve devre sonu Ik1 min.
 
 **Ölçüt 3 — otomatik kesme (IEC 60364-4-41 411):**
@@ -56,7 +56,7 @@
 - Koşul (TN 411.4.4; KAK'sız TT 411.5.4): Ik1 min ≥ Ia(t) — eşdeğeri Zs·Ia ≤ U0 (burada cmin ile: Zs·Ia ≤ cmin·U0). Ia(t): TCC modelinde en geç açma süresi ≤ t olan en küçük akım; **MCB'de ani açma üst sınırı** (B 5, C 10, D 20·In — IEC 60898-1; K 14,4, Z 3,6·In — üretici belgelerindeki en yüksek değer; ısıl bölgenin ara biçimi standartla tanımlı olmadığından güvenli taraf); **kompakt şalterde (125 A üstü) 1,2·Ii** (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In kabul edilir ve satırda yazılır).
 - Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = cmin·U0 / Ik1min,bara (kısa devre hesabı) ile pano Ze'sinin büyüğü; Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE), c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE/EPR, 90 °C)<!-- geliştirici --> (`ampacity.js hotFactor`, `panel.js loopCheck` ile aynı)<!-- /geliştirici -->, k = 56 (Cu) / 35 (Al); Xk = 2·x·L/(1000·n) (faz + PE döngüsü, L metre, x pano alanı Ω/km, varsayılan 0,08). Zb ile Zkablo'nun açıları bilinmediğinden büyüklükleri aritmetik toplanır: |Zb| + |Zkablo| ≥ |Zb + Zkablo| → Ik1 min düşük, otomatik kesme denetimi güvenli tarafta. IT ikinci arıza döngüsü de aynı Zkablo ile hesaplanır. cmin = 0,90 (IEC 60909-0:2016 Tablo 1, +%10 gerilim toleranslı AG; `ampacity.js CMIN`).
 - KAK seçeneği: TN-S / TN-C-S'de Zs·IΔn ≤ U0 (411.4.5); TN-C'de KAK kullanılamaz; TT'de RA·IΔn ≤ 50 V (411.5.3; RA pano alanı); TT'de KAK yoksa aşırı akım cihazı ancak Zs·Ia ≤ U0 sağlanırsa (411.5.4) — motor bunu "yetersiz" sayar.
-- IT ikinci arıza (411.6.4): 2·Ia·Zs ≤ U (N dağıtılmamış) ya da ≤ U0 (N dağıtılmış); Zs pano Ze alanından (girilmemişse denetlenemedi).
+- IT ikinci arıza (411.6.4): 2·Ia·Zs ≤ U (N dağıtılmamış) ya da ≤ U0 (N dağıtılmış); Zs pano Ze alanından (girilmemişse kontrol edilemedi).
 
 **Ölçüt 4 — gerilim düşümü:** %e = 100·c·I·(R cosφ + X sinφ)/U, c = √3 (3F) / 2 (1F), R = L/(k·n·S), X = x′·L/(1000·n) (`calc.js`). Koşullar: devre %e ≤ devre türü sınırı ve kaynaktan Σ%e = pano girişi Σ%e + devre %e ≤ toplam sınır. `IEC` profili (IEC 60364-5-52 Ek G, bilgi amaçlı): kamu AG beslemesi aydınlatma %3 / diğer %5, özel trafo %6 / %8 (toplam; devre sınırı uygulanmaz).
 
@@ -85,18 +85,18 @@
 | PROT.RCDUPTYPE | hata | Ana KAK tipi, alt devrelerin gerektirdiği F / B tipinden düşük (DC kaçak akımı üst KAK'ı körleştirir); alt devrenin gereği tahminse "kontrol edilemedi" |
 | PROT.TNC_RCD | hata | TN-C bölümünde KAK (411.4.5) |
 | PROT.TNC_PEN | hata | TN-C'de PEN kesiti Cu < 10 / Al < 16 mm² (IEC 60364-5-54 543.4.1) |
-| PROT.TT_RA | hata / denetlenemedi | TT: RA·IΔn > 50 V (411.5.3); RA girilmemiş |
+| PROT.TT_RA | hata / kontrol edilemedi | TT: RA·IΔn > 50 V (411.5.3); RA girilmemiş |
 | PROT.TT_NORCD | uyarı | TT'de devrede ve panoda KAK yok (411.5.4) |
 | PROT.IT_IMD | hata | IT bölümünün başladığı panoda (kök ya da TN / TT panodan beslenen) yalıtım izleme yok (411.6.3.1) |
 | PROT.SPD_MISSING | uyarı | Kaynak girişinde SPD yok (LPS varsa ya da "SPD zorunlu") (IEC 60364-4-44 443.4, doğrulanmalı) |
 | PROT.SPD_TYPE | hata | LPS var, kaynak girişinde Tip 1 / 1+2 değil (IEC 60364-5-53 534.4, doğrulanmalı) |
-| PROT.SPD_UP | hata / denetlenemedi | Up + ΔU(bağlantı) > Uw; ΔU ≈ 1 kV/m (kabul); Uw: IEC 60364-4-44 Tablo 443.2 (230/400 V: I 1,5, II 2,5, III 4, IV 6 kV) |
+| PROT.SPD_UP | hata / kontrol edilemedi | Up + ΔU(bağlantı) > Uw; ΔU ≈ 1 kV/m (kabul); Uw: IEC 60364-4-44 Tablo 443.2 (230/400 V: I 1,5, II 2,5, III 4, IV 6 kV) |
 | PROT.SPD_LEAD | uyarı | Bağlantı iletkenleri toplam boyu a + b > 0,5 m (534.4.8, doğrulanmalı) |
 | PROT.SPD_UC | hata | Uc < 1,1·U0 (TN / TT) ya da < √3·U0 (IT) |
 
 Sistem tipi çözümü: panoda girilen > ağ modelindeki bara > üst pano > kaynak / proje sistemi > TN-S (kabul; raporda "kabul" yazılır).
 
-`dimension` paketi (DIM.C1 dimfail, DIM.C2 dimfail, DIM.C3 hata, DIM.C4 dimfail) mevcut kesitlerle dört ölçütü denetler; yalnız "yetersiz" durumlar bulgu olur (denetlenemeyenler yazılmaz).
+`dimension` paketi (DIM.C1 dimfail, DIM.C2 dimfail, DIM.C3 hata, DIM.C4 dimfail) mevcut kesitlerle dört ölçütü denetler; yalnız "yetersiz" durumlar bulgu olur (kontrol edilemeyenler yazılmaz).
 
 Yük türü kestirimi (yük türü seçilmemişse açıklamadan): "frekans", "inverter", "VFD", "hız kontrol", "soft start" → frekans çevirici; "sürücü" yalnız aydınlatma / LED / armatür bağlamında değilse frekans çevirici sayılır ("LED sürücü" elektronik yüktür). Elektrikli araç: "şarj", "elektrikli araç", "wallbox" ya da büyük harfle ayrı sözcük "EV" (Türkçe "ev" = konut; tümü büyük harfli açıklamada tek başına "EV" tanınmaz). Belirsiz durumda devrenin yük türü seçilmelidir.
 

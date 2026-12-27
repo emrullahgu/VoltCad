@@ -21,7 +21,7 @@
     "one": "{n}개 객체를 측정할 수 없거나 도면에서 찾을 수 없어 합계에 포함되지 않았습니다. 그래도 수량을 {qty}(으)로 기록하시겠습니까?",
     "other": "{n}개 객체를 측정할 수 없거나 도면에서 찾을 수 없어 합계에 포함되지 않았습니다. 그래도 수량을 {qty}(으)로 기록하시겠습니까?"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "one": "치수 {n}개를 검사할 수 없음: 표준에 치수 스타일 정의가 없습니다",
     "other": "치수 {n}개를 검사할 수 없음: 표준에 치수 스타일 정의가 없습니다"
   },

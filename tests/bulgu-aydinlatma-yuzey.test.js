@@ -62,7 +62,7 @@ test('YUZEYHESAP: armatür, yüzey, tip, MF ya da kural değişince rapor eski s
   assert.deepEqual(X.currentResults(d2).map((r) => [r.stale, r.unverified]), k.doc._lightcalc.results.map(() => [undefined, undefined]));
   // parmak izsiz eski kayıt: sessiz geçmez
   delete k.doc._lightcalc.results[0].fp;
-  assert.match(k.rapor().metin, /güncelliği denetlenemedi.*Masa/);
+  assert.match(k.rapor().metin, /güncelliği kontrol edilemedi.*Masa/);
 });
 
 test('GOREVALANI: gerekli Em boşsa yalnız Uo ile "uygun" yazılmaz', () => {

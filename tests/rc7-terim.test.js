@@ -1,0 +1,21 @@
+// Aynı sonuç tek sözle yazılır: "kontrol edilemedi". "BAYAT" geçen rapor metni ne demek olduğunu söyler.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { loadCatalogs } from '../tools/i18n-extract.mjs';
+
+// rc.7 metin düzeltme tablosunun değiştireceği anahtarlar (tablo uygulanınca katalogda kalmaz)
+const TABLO = /^(?:\{bad\} uygun değil \/|Kesme kapasitesi |Geçersiz pano değeri, sonuç |Hat boyu girilmedi: (?:otomatik kesme|gerilim düşümü) |Kaynaktan Σ%e denetlenemedi: panoda yükü|Değişiklik yok — bazı|Kesit değiştirilmedi — kesiti|TT: KAK olmayan devrelerde)/;
+
+test('"denetlenemedi" kullanıcı metninde ve yardımda yok: terim "kontrol edilemedi"', () => {
+  const keys = Object.keys(loadCatalogs(process.cwd()).en.merged).filter((k) => /denetlenem/i.test(k) && !TABLO.test(k));
+  assert.deepEqual(keys, []);
+  const docs = fs.readdirSync('docs/features').filter((f) => /denetlenem/i.test(fs.readFileSync(`docs/features/${f}`, 'utf8')));
+  assert.deepEqual(docs, []);
+});
+
+test('"BAYAT sonuç" metni nedenini söyler', () => {
+  const keys = Object.keys(loadCatalogs(process.cwd()).en.merged).filter((k) => /^BAYAT sonuç/.test(k));
+  assert.ok(keys.length >= 2); for (const k of keys) assert.match(k, /hesaptan sonra değişti/);
+  assert.match(fs.readFileSync('docs/features/denetim-yargisi.md', 'utf8'), /\| BAYAT \| Çizim ya da ayarlar hesaptan sonra değişti/);
+});

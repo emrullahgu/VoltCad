@@ -185,7 +185,7 @@
   "Panoyu sil": "Supprimer le tableau",
   "Besleme hattı": "Arrivée",
   "+ Tali pano": "+ Tableau divisionnaire",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "{rows} lignes · {changed} modifications · {bad} insuffisants · {unchecked} non vérifiables · {iterations} itérations{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "{rows} lignes · {changed} modifications · {bad} insuffisants · {unchecked} non vérifiables · {iterations} itérations{v}",
   " (kararsız)": " (non convergé)",
   " Sonucu projeye uygula": " Appliquer le résultat au projet",
   "Devre": "Circuit",

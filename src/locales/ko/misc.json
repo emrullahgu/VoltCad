@@ -13,7 +13,7 @@
   "Tüm dosyalar": "모든 파일",
   "CAD çizimleri": "CAD 도면",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / 스크립트 / 좌표 / 이미지",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "파일 잠금을 확인할 수 없습니다({error}). 저장되지 않았습니다.",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "파일 잠금을 확인할 수 없습니다({error}). 저장되지 않았습니다.",
   "Kimde? — kilit durumu sorulacak çizim": "누가 사용 중? — 잠금 상태를 확인할 도면",
   "Güncelle": "업데이트",
   "Kur": "환율",

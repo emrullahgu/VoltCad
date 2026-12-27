@@ -13,7 +13,7 @@
   "Tüm dosyalar": "Tous les fichiers",
   "CAD çizimleri": "Dessins CAO",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / Script / Coordonnées / Image",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "Impossible de vérifier le verrou du fichier ({error}) ; le fichier n’a pas été enregistré.",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "Impossible de vérifier le verrou du fichier ({error}) ; le fichier n’a pas été enregistré.",
   "Kimde? — kilit durumu sorulacak çizim": "Qui l’a ? — dessin dont vérifier l’état du verrou",
   "Güncelle": "Mettre à jour",
   "Kur": "Taux",

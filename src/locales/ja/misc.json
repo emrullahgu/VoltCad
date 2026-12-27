@@ -13,7 +13,7 @@
   "Tüm dosyalar": "すべてのファイル",
   "CAD çizimleri": "CAD図面",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF／LISP／スクリプト／座標／画像",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "ファイル ロックを確認できませんでした（{error}）。保存されていません。",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "ファイル ロックを確認できませんでした（{error}）。保存されていません。",
   "Kimde? — kilit durumu sorulacak çizim": "使用者の確認 — ロック状態を確認する図面",
   "Güncelle": "更新",
   "Kur": "レート",

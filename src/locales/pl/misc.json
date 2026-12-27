@@ -13,7 +13,7 @@
   "Tüm dosyalar": "Wszystkie pliki",
   "CAD çizimleri": "Rysunki CAD",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / Skrypt / Współrzędne / Obraz",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "Nie można sprawdzić blokady pliku ({error}); plik nie został zapisany.",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "Nie można sprawdzić blokady pliku ({error}); plik nie został zapisany.",
   "Kimde? — kilit durumu sorulacak çizim": "Kto ma plik? – rysunek, którego stan blokady sprawdzić",
   "Güncelle": "Aktualizuj",
   "Kur": "Kurs",

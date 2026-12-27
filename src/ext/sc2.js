@@ -91,7 +91,7 @@ const noSrc = (inf, v, d = 2) => (inf && v == null ? t('kaynak verisi yok') : kA
 const upper = (b) => !!(b?.noSource || b?.mvOnly);
 const lim = (b, s) => (upper(b) && s !== '—' ? `≤ ${s}` : s);
 const limNote = (h, b) => (upper(b) && b.Ik3max != null ? h('div', { style: 'font-size:10.5px;color:var(--unchecked)' }, t('üst sınır (kaynak verisi yok)')) : '');
-const unkCount = (R) => (R.counts.unchecked ? ` · ${tn('{n} denetlenemedi', R.counts.unchecked)}` : '');
+const unkCount = (R) => (R.counts.unchecked ? ` · ${tn('{n} kontrol edilemedi', R.counts.unchecked)}` : '');
 const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Kontrol edilemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
 
 // ---------------- sekme ----------------

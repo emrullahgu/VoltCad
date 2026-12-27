@@ -185,7 +185,7 @@
   "Panoyu sil": "Удалить щит",
   "Besleme hattı": "Питающая линия",
   "+ Tali pano": "+ Распределительный щит",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "Строк: {rows} · изменений: {changed} · недостаточно: {bad} · нельзя проверить: {unchecked} · итераций: {iterations}{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "Строк: {rows} · изменений: {changed} · недостаточно: {bad} · нельзя проверить: {unchecked} · итераций: {iterations}{v}",
   " (kararsız)": " (не сошлось)",
   " Sonucu projeye uygula": " Применить результат к проекту",
   "Devre": "Группа",

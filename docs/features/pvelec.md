@@ -99,5 +99,5 @@ GESDC ayarları, künye ve denetim listesi `.vcad` dosyasında saklanır.
 
 ## Çizim ve ayarla tutarlılık
 - **String boyu (`PVE.STR.LEN`, uyarı):** GESDC'de girilen string kablosu boyu, çizime işlenen yerleşimdeki (GESYERLES) en uzun string hattından kısaysa bildirilir. Gerilim düşümü (`PVE.STR.VD`, `PVE.VD.TOTAL`) çizimdeki boyla sınırı aşıyorsa uygun sayılmaz. Birleştirici kutu varsa string ve ana DC boyunun toplamı karşılaştırılır. Penceredeki düğme çizimdeki boyu alır.
-- **Tek hat şeması (`PVE.SLD`, uyarı):** GESSLD yazıları tasarımın kimliğini taşır (`pvSld`, DXF'te VOLTCAD XDATA). Hesap değişip şemadaki yazılar eskiyince GESDC penceresi, MESAJLAR, elektrik hesap raporu ve GESRAPOR bunu yazar. Şema kendiliğinden yenilenmez: eskisini silip GESSLD ile yeniden çizin. Bu izden önce çizilmiş şemalar denetlenemez.
+- **Tek hat şeması (`PVE.SLD`, uyarı):** GESSLD yazıları tasarımın kimliğini taşır (`pvSld`, DXF'te VOLTCAD XDATA). Hesap değişip şemadaki yazılar eskiyince GESDC penceresi, MESAJLAR, elektrik hesap raporu ve GESRAPOR bunu yazar. Şema kendiliğinden yenilenmez: eskisini silip GESSLD ile yeniden çizin. Bu izden önce çizilmiş şemalar kontrol edilemez.
 - **Trafo gücü (`PVE.AC.TRAFO`, hata):** OG bağlantıda girilen trafo gücü eviricilerin toplam AC gücünden (cos φ'ye bölünmüş) küçükse. Trafo gücü girilmemişse denetim yazılmaz.

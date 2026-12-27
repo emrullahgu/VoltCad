@@ -1,6 +1,6 @@
 {
   " (Ik3 ağ kısa devre hesabından, KISADEVRE)": "（Ik3 は系統短絡計算 KISADEVRE による）",
-  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}：図面のアークフラッシュ ラベルは {was} cal/cm² ですが、母線に現在有効な結果がありません — ラベルを検証できません",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket kontrol edilemedi": "{bus}：図面のアークフラッシュ ラベルは {was} cal/cm² ですが、母線に現在有効な結果がありません — ラベルを検証できません",
   "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}：図面のアークフラッシュ ラベルが古くなっています — 表示 {was} cal/cm²、現在の結果 {now} cal/cm²。ラベルを削除し ARKETIKET で再配置してください",
   "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA：遮断 {v2} < 0.1 s — 通過エネルギー (I²t) データなし。バスダクトの Icw²·tcw = {icw} A²s をメーカーデータで確認してください",
   "ağ {ik} kA": "系統 {ik} kA",

@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "（電源が見つかりません）",
   "Ik maks (3 faz) girilmedi": "Ik 最大（三相）が未入力です",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "書き込まなかったケーブル: {n}（トレイ網に接続できない負荷があり、長さが不足するため）。",
-  "denetlenemedi": "確認不可",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "断面積と外径が不明なケーブル: {n}。占積率を確認するには、TAVA3B ウィンドウで外径を入力するか、盤でケーブル断面積を入力してください。",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line}: 遠端の隣接構造物の寸法が未入力のため、NDJ は考慮されていません（構造物がない場合はチェックを外してください）",
   "Mevcut uzaklık d geçersiz ({v})": "実際の距離 d が無効です ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "接地メッシュを計算できませんでした",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "TOPRAKAG ウィンドウで未入力または無効な値を修正してください",
   "Topraklama ağı: hesap yapılamadı — {v}": "接地メッシュ: 計算できませんでした — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "トレイ {name}（辺 {v1}）: 占積率を確認できません。断面積と外径が不明なケーブル: {n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "トレイ {name}（辺 {v1}）: 占積率を確認できません。断面積と外径が不明なケーブル: {n}"
 }

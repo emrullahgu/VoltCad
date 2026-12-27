@@ -21,7 +21,7 @@
     "one": "{n} objeto não pôde ser medido ou não foi encontrado no desenho e não está incluído no total. Gravar a quantidade como {qty} mesmo assim?",
     "other": "{n} objetos não puderam ser medidos ou não foram encontrados no desenho e não estão incluídos no total. Gravar a quantidade como {qty} mesmo assim?"
   },
-  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+  "{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok": {
     "one": "{n} cota não pôde ser verificada: a norma não define estilo de cota",
     "other": "{n} cotas não puderam ser verificadas: a norma não define estilo de cota"
   },

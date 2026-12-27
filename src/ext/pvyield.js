@@ -441,7 +441,7 @@ export function reportSection(D, ctx = {}) {
   D.heading(tOut('GES yıllık enerji verimi (GESVERIM)'), 2);
   const eksik = yieldIncomplete(S, { out: true });
   if (eksik) D.para(eksik, 9, { color: '0.6 0.2 0.1' });
-  if (!S.fp) D.para(tOut('Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği denetlenemedi — GESVERIM ile yeniden hesaplayın.'), 9, { color: '0.6 0.2 0.1' });
+  if (!S.fp) D.para(tOut('Eski sürümle kaydedilmiş sonuç; güncel girdilere uygunluğu ve güncelliği kontrol edilemedi — GESVERIM ile yeniden hesaplayın.'), 9, { color: '0.6 0.2 0.1' });
   if (S.fp ? yieldStale(S.fp) : !ctx.summary && oldStale(S)) {
     const x = tOut('BAYAT: tasarım, iklim verisi ya da kayıplar bu hesaptan sonra değişti; aşağıdaki değerler eski girdilere aittir — GESVERIM ile yeniden hesaplayın.');
     D.para(x, 9, { color: '0.6 0.2 0.1' }); ctx.issues?.push(x);

@@ -185,7 +185,7 @@
   "Panoyu sil": "Excluir quadro",
   "Besleme hattı": "Alimentador",
   "+ Tali pano": "+ Quadro secundário",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "{rows} linha(s) · {changed} alteração(ões) · {bad} insuficiente(s) · {unchecked} não verificáveis · {iterations} iteração(ões){v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "{rows} linha(s) · {changed} alteração(ões) · {bad} insuficiente(s) · {unchecked} não verificáveis · {iterations} iteração(ões){v}",
   " (kararsız)": " (não convergiu)",
   " Sonucu projeye uygula": " Aplicar resultado ao projeto",
   "Devre": "Circuito",

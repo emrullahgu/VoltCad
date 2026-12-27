@@ -169,5 +169,5 @@ kaydının `internalArc` alanından (bara ayarında `enclosureId`) okunur.
 
 ## Eskiyen etiketler
 
-- ARKETIKET ile yerleştirilen etiket, barasını ve enerjisini taşır (.vcad ve DXF). Sonuç değişince MESAJLAR, Ark sekmesi ve rapor bunu `ARC.LABEL` ile bildirir: enerji arttıysa hata, azaldıysa uyarı, geçerli sonuç yoksa denetlenemedi.
-- Bu işaret olmadan önce yerleştirilmiş etiketler denetlenemez; yeniden yerleştirilmelidir.
+- ARKETIKET ile yerleştirilen etiket, barasını ve enerjisini taşır (.vcad ve DXF). Sonuç değişince MESAJLAR, Ark sekmesi ve rapor bunu `ARC.LABEL` ile bildirir: enerji arttıysa hata, azaldıysa uyarı, geçerli sonuç yoksa kontrol edilemedi.
+- Bu işaret olmadan önce yerleştirilmiş etiketler kontrol edilemez; yeniden yerleştirilmelidir.

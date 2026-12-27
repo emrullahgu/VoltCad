@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "(fonte não encontrada)",
   "Ik maks (3 faz) girilmedi": "Ik máx (trifásica) não informada",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "Cabos não gravados: {n} (uma carga não está conectada à rede de bandejas, o comprimento ficaria menor que o real).",
-  "denetlenemedi": "não foi possível verificar",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "Cabos com seção e diâmetro externo desconhecidos: {n}. Para verificar a ocupação, informe o diâmetro externo na janela TAVA3B ou a seção do cabo no quadro.",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line}: as dimensões da estrutura adjacente na extremidade oposta não foram informadas, NDJ não foi considerado (desmarque a caixa se não houver estrutura)",
   "Mevcut uzaklık d geçersiz ({v})": "A distância existente d é inválida ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "Não foi possível calcular a malha de aterramento",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "Corrija os dados ausentes ou inválidos na janela TOPRAKAG",
   "Topraklama ağı: hesap yapılamadı — {v}": "Malha de aterramento: não foi possível calcular — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Bandeja {name} (trecho {v1}): não foi possível verificar a ocupação, cabos com seção e diâmetro externo desconhecidos: {n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Bandeja {name} (trecho {v1}): não foi possível verificar a ocupação, cabos com seção e diâmetro externo desconhecidos: {n}"
 }

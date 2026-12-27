@@ -13,7 +13,7 @@
   "Tüm dosyalar": "Alle Dateien",
   "CAD çizimleri": "CAD-Zeichnungen",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / Skript / Koordinaten / Bild",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "Die Dateisperre konnte nicht geprüft werden ({error}); die Datei wurde nicht gespeichert.",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "Die Dateisperre konnte nicht geprüft werden ({error}); die Datei wurde nicht gespeichert.",
   "Kimde? — kilit durumu sorulacak çizim": "Wer hat sie? – Zeichnung, deren Sperrstatus abgefragt werden soll",
   "Güncelle": "Aktualisieren",
   "Kur": "Kurs",

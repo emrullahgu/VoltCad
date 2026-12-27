@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "(لم يُعثر على المصدر)",
   "Ik maks (3 faz) girilmedi": "لم يُدخل Ik الأقصى (ثلاثي الطور)",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "كابلات لم تُكتب أطوالها: {n} (يوجد حمل غير موصول بشبكة الحوامل، وسيكون الطول أقصر من الفعلي).",
-  "denetlenemedi": "تعذّر الفحص",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "كابلات مجهولة المقطع والقطر الخارجي: {n}. لفحص الامتلاء أدخل القطر الخارجي في نافذة TAVA3B أو مقطع الكابل في اللوحة.",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line}: لم تُدخل أبعاد المبنى المجاور في الطرف البعيد، ولم يُحتسب NDJ (ألغِ التحديد إذا لم يكن هناك مبنى)",
   "Mevcut uzaklık d geçersiz ({v})": "المسافة الفعلية d غير صالحة ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "تعذّر إجراء حساب شبكة التأريض",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "صحّح المدخلات المفقودة أو غير الصالحة في نافذة TOPRAKAG",
   "Topraklama ağı: hesap yapılamadı — {v}": "شبكة التأريض: تعذّر إجراء الحساب — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "حامل الكابلات {name} (الحافة {v1}): تعذّر فحص الامتلاء، كابلات مجهولة المقطع والقطر الخارجي: {n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "حامل الكابلات {name} (الحافة {v1}): تعذّر فحص الامتلاء، كابلات مجهولة المقطع والقطر الخارجي: {n}"
 }

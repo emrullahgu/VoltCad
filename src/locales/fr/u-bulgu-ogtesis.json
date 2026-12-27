@@ -26,10 +26,10 @@
   "Koruma koordinasyonu: {name} şebeke S\"k {was} MVA, projede şimdi {now} MVA": "Coordination des protections : {name} S\"k réseau {was} MVA, maintenant {now} MVA dans le projet",
   "Ağ (dokunma) gerilimi Em izin verilen değeri aşıyor": "La tension de maille (de contact) Em dépasse la valeur admissible",
   "Adım gerilimi Es izin verilen değeri aşıyor": "La tension de pas Es dépasse la valeur admissible",
-  "Topraklama ağı hesabı denetlenemedi": "Le calcul du maillage de terre n’a pas pu être vérifié",
+  "Topraklama ağı hesabı kontrol edilemedi": "Le calcul du maillage de terre n’a pas pu être vérifié",
   "Hesap sekmesinde IEEE 80 topraklama ağı girdilerini tamamlayın": "Complétez les entrées du maillage de terre IEEE 80 dans l’onglet Calcul",
   "Çizimdeki topraklama ağı notu hesap sonucuna uymuyor": "La note du maillage de terre dans le dessin ne correspond pas au résultat du calcul",
   "Eski ağı ve notunu silip TOPRAKAG ile yeniden çizin": "Supprimez l’ancien maillage et sa note, puis redessinez avec TOPRAKAG",
   "TOPRAK.VERI (doğrulanmamış UTp(tf) eğrisi), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (eski çizim notu), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (YKS sınıfı yetersiz)": "TOPRAK.VERI (courbe UTp(tf) non vérifiée), TOPRAK.UTP (Em > UTp), TOPRAK.DOKUNMA / ADIM (IEEE 80), TOPRAK.NOT (note de dessin périmée), LPR.RISK (IEC 62305-2 R1 > RT), LPR.CLASS (classe SPF insuffisante)",
-  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "Puissance du transformateur non vérifiable : puissance appelée des tableaux alimentés ({list}) {S} kVA > transformateurs de puissance connue {Sr} kVA ; la puissance de la source en parallèle est inconnue"
+  "Trafo gücü kontrol edilemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor": "Puissance du transformateur non vérifiable : puissance appelée des tableaux alimentés ({list}) {S} kVA > transformateurs de puissance connue {Sr} kVA ; la puissance de la source en parallèle est inconnue"
 }

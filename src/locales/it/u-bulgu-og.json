@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "(sorgente non trovata)",
   "Ik maks (3 faz) girilmedi": "Ik max (trifase) non inserita",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "Cavi non scritti: {n} (un carico non è collegato alla rete di passerelle, la lunghezza sarebbe troppo corta).",
-  "denetlenemedi": "verifica impossibile",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "Cavi con sezione e diametro esterno sconosciuti: {n}. Per verificare il riempimento, inserire il diametro esterno nella finestra TAVA3B o la sezione del cavo nel quadro.",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line}: le dimensioni della struttura adiacente all'estremità remota non sono inserite, NDJ non è stato considerato (deselezionare la casella se non c'è alcuna struttura)",
   "Mevcut uzaklık d geçersiz ({v})": "La distanza effettiva d non è valida ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "Impossibile eseguire il calcolo della maglia di terra",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "Correggere i dati mancanti o non validi nella finestra TOPRAKAG",
   "Topraklama ağı: hesap yapılamadı — {v}": "Maglia di terra: impossibile eseguire il calcolo — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Passerella {name} (tratto {v1}): riempimento non verificabile, cavi con sezione e diametro esterno sconosciuti: {n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Passerella {name} (tratto {v1}): riempimento non verificabile, cavi con sezione e diametro esterno sconosciuti: {n}"
 }

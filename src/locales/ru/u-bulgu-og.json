@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "(источник не найден)",
   "Ik maks (3 faz) girilmedi": "Ik макс. (3-фазный) не введён",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "Не записано кабелей: {n} (нагрузка не подключена к сети лотков, длина оказалась бы заниженной).",
-  "denetlenemedi": "не удалось проверить",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "Кабели с неизвестными сечением и наружным диаметром: {n}. Чтобы проверить заполнение, введите наружный диаметр в окне TAVA3B или сечение кабеля в щите.",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line}: размеры соседнего сооружения на дальнем конце не введены, NDJ не учтено (снимите флажок, если сооружения нет)",
   "Mevcut uzaklık d geçersiz ({v})": "Фактическое расстояние d недопустимо ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "Не удалось выполнить расчёт заземляющей сетки",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "Исправьте отсутствующие или недопустимые данные в окне TOPRAKAG",
   "Topraklama ağı: hesap yapılamadı — {v}": "Заземляющая сетка: не удалось выполнить расчёт — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Лоток {name} (ребро {v1}): не удалось проверить заполнение, кабели с неизвестными сечением и наружным диаметром: {n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Лоток {name} (ребро {v1}): не удалось проверить заполнение, кабели с неизвестными сечением и наружным диаметром: {n}"
 }

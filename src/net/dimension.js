@@ -352,7 +352,7 @@ function nFor(X, S) {
   if (!X.st.allowReducedN || S <= lim + 1e-9 || X.thd3 > 15 + 1e-9 || X.thdFree > 15 + 1e-9 || X.harmMiss.length) return S;
   return Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
 }
-const missLine = (X) => t('Girdi eksik ({list}) — denetlenemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') });
+const missLine = (X) => t('Girdi eksik ({list}) — kontrol edilemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') });
 const worst = (arr) => (arr.includes('bad') ? 'bad' : arr.includes('unchecked') ? 'unchecked' : arr.includes('ok') ? 'ok' : 'na');
 
 /** Adayı dört ölçütle değerlendirir */
@@ -390,19 +390,19 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     if (X.In == null && X.miss.length) c1.status = 'unchecked';
     else if (!(okB && okC && okD)) c1.status = 'bad';
     else if (!okA) c1.status = 'bad';
-    else if (iz.kgMissing || iz.kgOut) { c1.status = 'unchecked'; hot(c1, iz.kgMissing ? t('Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — denetlenemedi') : t('Demetteki devre sayısı B.52.17 tablosunun dışında (> 20): Iz yalnız üst sınırdır — denetlenemedi')); }
-    else if (iz.izMiss?.length) { c1.status = 'unchecked'; hot(c1, t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — denetlenemedi', { list: izMissText(iz.izMiss) })); }
+    else if (iz.kgMissing || iz.kgOut) { c1.status = 'unchecked'; hot(c1, iz.kgMissing ? t('Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — kontrol edilemedi') : t('Demetteki devre sayısı B.52.17 tablosunun dışında (> 20): Iz yalnız üst sınırdır — kontrol edilemedi')); }
+    else if (iz.izMiss?.length) { c1.status = 'unchecked'; hot(c1, t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — kontrol edilemedi', { list: izMissText(iz.izMiss) })); }
     else if (X.miss.length) c1.status = 'unchecked';
     if (X.miss.length) hot(c1, missLine(X));
     if (X.harmMiss.length) {
       if (c1.status === 'ok') c1.status = 'unchecked';
-      hot(c1, t('HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi', { list: X.harmMiss.join(', ') }));
+      hot(c1, t('HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — kontrol edilemedi', { list: X.harmMiss.join(', ') }));
     }
     if (c1.status === 'ok' && X.annexFree) {
       const a = X.annexFree, Izh = a.outOfTable ? 0 : iz.IzTot * Math.min(1, X.Ib / a.Isize);
       if (a.outOfTable || a.Isize > iz.IzTot + 1e-9 || X.In > Izh + 1e-9 || (X.i2?.I2 != null && X.i2.I2 > 1.45 * Izh * (1 + 1e-9))) {
         c1.status = 'unchecked';
-        hot(c1, t('HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi3 = %{thd3} ile Ö1 sağlanmaz — denetlenemedi. Satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: X.harmFree.map((x) => x.label).join(', '), thd3: nf(X.thdFree, 1), example: `${X.pn.name}/${X.row.no}` }));
+        hot(c1, t('HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi3 = %{thd3} ile Ö1 sağlanmaz — kontrol edilemedi. Satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: X.harmFree.map((x) => x.label).join(', '), thd3: nf(X.thdFree, 1), example: `${X.pn.name}/${X.row.no}` }));
       }
     }
     c1.cableOk = okB && okC && okD;
@@ -423,7 +423,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     if (!lt || lt.basis === undefined) { s = 'unchecked'; hot(c2, t('{lbl}: koruyucu modeli yok', { lbl })); }
     else if (lt.basis === 'açmıyor') { s = where === 'start' ? 'bad' : 'na'; hot(c2, t('{lbl} = {v1} kA: koruyucu açmıyor{v2}', { lbl, v1: nf(Ik / 1000, 3), v2: where === 'end' ? t(' (ölçüt 3)') : '' })); }
     else if (!lt.adiabatic) { s = 'na'; c2.lines.push(t('{lbl} = {v1} kA: t = {v2} > 5 s — adyabatik bağıntı geçerli değil (aşırı yük koşulu, ölçüt 1)', { lbl, v1: nf(Ik / 1000, 3), v2: tS(lt.t) })); }
-    else if (bw && icw2 == null) { s = 'unchecked'; hot(c2, t('Tipte Icw yok — ısıl kısa devre dayanımı denetlenemedi')); }
+    else if (bw && icw2 == null) { s = 'unchecked'; hot(c2, t('Tipte Icw yok — ısıl kısa devre dayanımı kontrol edilemedi')); }
     // açma 0,1 s'den kısa: I²t ≤ (m + n)·Ik²·0,1 s; AG'de κ ≤ 1,8 iken m + n < 2 (IEC 60909-0), üst sınır Icw²·tcw altındaysa dayanım kanıtlıdır
     else if (bw && lt.i2t == null && Ik * Ik * 0.2 <= icw2) { s = 'ok'; c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t < ${nf(0.1, 1)} s: I²t ≤ 2·Ik²·${nf(0.1, 1)} = ${nf(Ik * Ik * 0.2, 0)} A²s ≤ Icw²·tcw = ${nf(icw2, 0)} A²s`); }
     else if (bw && lt.i2t == null) { s = 'unchecked'; hot(c2, t('{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı', { lbl, v1: nf(Ik / 1000, 3), v2: tS(lt.t), icw: nf(icw2, 0) })); }
@@ -441,14 +441,14 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   }
   if (pts.length) c2.status = worst(c2.checks.map((c) => c.status));
   if (pts.length && !X.IkmaxStart && !X.IkLowStart && c2.status !== 'bad') { c2.status = 'unchecked'; hot(c2, t('Kısa devre akımı yok (kısa devre hesabı ya da pano Ze / Ik3 girilmeli)')); }
-  if (X.noL && c2.status !== 'bad') { c2.status = 'unchecked'; hot(c2, t('Hat boyu girilmedi: devre sonu denetlenemedi')); }
+  if (X.noL && c2.status !== 'bad') { c2.status = 'unchecked'; hot(c2, t('Hat boyu girilmedi: devre sonu kontrol edilemedi')); }
   // ---- ölçüt 3
   const c3 = { key: 'c3', lines: [], status: 'unchecked', Ik1: end?.Ik ?? null, Zs: end?.Zs ?? null, t: null };
   const sys = X.sys.sys;
   c3.lines.push(i18n.t('Sistem {sys}{v1}; {text} ({clause})', { sys, v1: X.sys.assumed ? i18n.t(' (kabul)') : '', text: X.tA.text, clause: X.tA.clause }));
   if (sys === 'IT') {
     const Ze = pos(X.pn.Ze);
-    if (Ze == null) hot(c3, t('IT ikinci arıza: pano Ze (açık iletken bölümler arası döngü) girilmemiş — denetlenemedi'));
+    if (Ze == null) hot(c3, t('IT ikinci arıza: pano Ze (açık iletken bölümler arası döngü) girilmemiş — kontrol edilemedi'));
     else {
       const Zs = Ze + loopImpedance({ L: X.L, S, Spe: pe, n, mat: X.mat, loopC: X.loopC, x: X.x, bw: X.bwLoop }).Zc;
       const Ux = X.pn.itNeutral ? X.U0 : X.U0 * Math.sqrt(3);
@@ -459,10 +459,10 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     }
   } else if (sys === 'TT' && X.rcd) {
     const Ra = pos(X.pn.Ra);
-    if (Ra == null) hot(c3, t('TT, KAK {IdN} mA: RA girilmemiş — RA·IΔn ≤ 50 V denetlenemedi ({ttRcd})', { IdN: X.rcd.IdN, ttRcd: PROT_CLAUSE.ttRcd }));
+    if (Ra == null) hot(c3, t('TT, KAK {IdN} mA: RA girilmemiş — RA·IΔn ≤ 50 V kontrol edilemedi ({ttRcd})', { IdN: X.rcd.IdN, ttRcd: PROT_CLAUSE.ttRcd }));
     else { const v = (Ra * X.rcd.IdN) / 1000; c3.status = v <= 50 + 1e-9 ? 'ok' : 'bad'; c3.viaRcd = true; c3.lines.push(`TT, KAK: RA·IΔn = ${nf(Ra)} × ${nf(X.rcd.IdN / 1000, 3)} = ${nf(v, 1)} V ${v <= 50 + 1e-9 ? '≤' : '>'} 50 V (${PROT_CLAUSE.ttRcd})`); }
   } else if (!end) {
-    hot(c3, t('Ik1 min yok ({v1}) — denetlenemedi', { v1: X.ikFrom === 'yok' ? t('kısa devre hesabı ya da pano Ze gerekli') : X.ikFrom }));
+    hot(c3, t('Ik1 min yok ({v1}) — kontrol edilemedi', { v1: X.ikFrom === 'yok' ? t('kısa devre hesabı ya da pano Ze gerekli') : X.ikFrom }));
   } else {
     const t = X.model?.ok ? X.model.tmax(end.Ik) : Infinity;
     c3.t = t;
@@ -471,14 +471,14 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     else c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
     const mcb = X.model?.model === 'MCB-60898';
     c3.lines.push(i18n.t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: !mcb ? '' : typicalCurve(X.dev?.device?.curve) ? i18n.t(' ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)', { curve: X.dev.device.curve, m: nf(MAGNETIC[X.dev.device.curve], 1) }) : i18n.t(' (MCB ani açma üst sınırı, IEC 60898-1)'), v3: okO ? '≥' : '<', v4: mcb ? '' : i18n.t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
-    if (okO && sys === 'TT' && X.metalLoop) { c3.status = 'unchecked'; hot(c3, i18n.t('TT: döngü empedansı kaynak verisinden türetildi, topraklayıcı dirençlerini içermez — Ze ölçülmeden denetlenemez')); }
-    else if (okO && X.scMissing.length) { c3.status = 'unchecked'; hot(c3, i18n.t('Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi', { list: X.scMissing.join(', ') })); }
+    if (okO && sys === 'TT' && X.metalLoop) { c3.status = 'unchecked'; hot(c3, i18n.t('TT: döngü empedansı kaynak verisinden türetildi, topraklayıcı dirençlerini içermez — Ze ölçülmeden kontrol edilemez')); }
+    else if (okO && X.scMissing.length) { c3.status = 'unchecked'; hot(c3, i18n.t('Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme kontrol edilemedi', { list: X.scMissing.join(', ') })); }
     else if (okO) c3.status = 'ok';
     else if (X.rcd && sys !== 'TN-C' && sys !== 'TT') {
       const v = end.Zs * X.rcd.IdN / 1000;
       const ok = v <= X.U0 + 1e-9;
       c3.status = ok ? 'ok' : 'bad'; c3.viaRcd = ok;
-      if (ok && X.scMissing.length) { c3.status = 'unchecked'; hot(c3, i18n.t('Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi', { list: X.scMissing.join(', ') })); }
+      if (ok && X.scMissing.length) { c3.status = 'unchecked'; hot(c3, i18n.t('Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme kontrol edilemedi', { list: X.scMissing.join(', ') })); }
       c3.lines.push(i18n.t('KAK ile ({tnRcd}): Zs·IΔn = {Zs} × {v1} = {v2} V {v3} U0 = {U0} V', { tnRcd: PROT_CLAUSE.tnRcd, Zs: nf(end.Zs, 4), v1: nf(X.rcd.IdN / 1000, 3), v2: nf(v, 2), v3: ok ? '≤' : '>', U0: nf(X.U0, 0) }));
     } else if (sys === 'TT') {
       c3.status = 'bad';
@@ -488,13 +488,13 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   }
   if (X.noL && c3.status === 'ok' && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Hat boyu girilmedi: otomatik kesme denetlenemedi')); }
   if (X.In == null && X.miss.length && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, missLine(X)); }
-  if (c3.status === 'ok' && !(sys === 'TT' && X.rcd) && (X.noU0 || (X.noCurve && !c3.viaRcd))) { c3.status = 'unchecked'; hot(c3, X.noU0 ? t('pano gerilimi geçersiz') : t('Açma eğrisi girilmedi: otomatik kesme denetlenemedi')); }
-  if (X.noDev && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText('DEV', t) })); }
+  if (c3.status === 'ok' && !(sys === 'TT' && X.rcd) && (X.noU0 || (X.noCurve && !c3.viaRcd))) { c3.status = 'unchecked'; hot(c3, X.noU0 ? t('pano gerilimi geçersiz') : t('Açma eğrisi girilmedi: otomatik kesme kontrol edilemedi')); }
+  if (X.noDev && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Otomatik kesme kontrol edilemedi: {list}', { list: loopMissText('DEV', t) })); }
   if (X.iiAssumed && !(sys === 'TT' && X.rcd)) c3.lines.push(t('Kompakt şalterin Ii ayarı girilmedi: 10·In = {ii} A kabul edildi', { ii: nf(X.iiAssumed, 0) }));
   if (X.noIi && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)')); }
   if (X.noIdn && c3.status !== 'bad' && (sys === 'TT' || c3.viaRcd)) { c3.status = 'unchecked'; hot(c3, t('KAK IΔn (mA) girilmedi ya da geçersiz')); }
   const byRcd = c3.viaRcd || (X.rcd && end && (sys === 'TN-S' || sys === 'TN-C-S') && (end.Zs * X.rcd.IdN) / 1000 <= X.U0 + 1e-9);
-  if (c3.status === 'ok' && !byRcd && X.altMiss.length) { c3.status = 'unchecked'; hot(c3, t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText('SRC', t, X.altMiss) })); }
+  if (c3.status === 'ok' && !byRcd && X.altMiss.length) { c3.status = 'unchecked'; hot(c3, t('Otomatik kesme kontrol edilemedi: {list}', { list: loopMissText('SRC', t, X.altMiss) })); }
   // ---- ölçüt 4
   const c4 = { key: 'c4', lines: [], status: 'ok' };
   // bara kanalı: pano satırındaki R, X (R′20·L, X′·L; dağılmış yük payı dahil)
@@ -511,8 +511,8 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     c4.status = 'unchecked';
     hot(c4, X.noL ? t('Hat boyu girilmedi: gerilim düşümü denetlenemedi') : X.miss.length ? missLine(X) : X.cumUnk === 'load' ? t('Kaynaktan Σ%e denetlenemedi: panoda yükü eksik devre var') : feedMissText(X.cumUnk, t));
   }
-  if ((X.row.missing || []).includes('bwX')) for (const c of [c3, c4]) if (c.status === 'ok' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Bara kanalı tipinde X′ yok: empedans yalnız alt sınır — denetlenemedi')); }
-  if (X.zMiss.length) for (const c of [c2, c3, c4]) if (c.status !== 'na' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi')); }
+  if ((X.row.missing || []).includes('bwX')) for (const c of [c3, c4]) if (c.status === 'ok' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Bara kanalı tipinde X′ yok: empedans yalnız alt sınır — kontrol edilemedi')); }
+  if (X.zMiss.length) for (const c of [c2, c3, c4]) if (c.status !== 'na' && !(c === c3 && sys === 'TT' && X.rcd)) { c.status = 'unchecked'; hot(c, t('Reaktans x′ ya da PE kesiti geçersiz — kontrol edilemedi')); }
   out.c1 = c1; out.c2 = c2; out.c3 = c3; out.c4 = c4;
   // kablo seçimini engelleyen durumlar (cihaz sorunu Ib > In kablo ile çözülmez)
   out.cableOk = (c1.status !== 'bad' || c1.cableOk === true) && c2.status !== 'bad' && c3.status !== 'bad' && c4.status !== 'bad';
@@ -885,7 +885,7 @@ export function dimensionCsv(R) {
 export function summaryText(R, out = false) {
   const i18n = out ? I18N_OUT : I18N_UI;
   const c = R.counts;
-  return i18n.t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v1}', { rows: c.rows, changed: c.changed, bad: c.bad, unchecked: c.unchecked, iterations: R.iterations, v1: R.converged ? '' : i18n.tc('yakınsama', ' (kararsız)') });
+  return i18n.t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v1}', { rows: c.rows, changed: c.changed, bad: c.bad, unchecked: c.unchecked, iterations: R.iterations, v1: R.converged ? '' : i18n.tc('yakınsama', ' (kararsız)') });
 }
 
 /**
@@ -924,7 +924,7 @@ export function dimensionPack(get = null) {
         if (free) out.push({ code: 'DIM.HARM', severity: 'unchecked', message: free.text, clause: DIM_CLAUSE.annexE, fix: i18n.t('HARMONIK penceresinde satırın adını düzeltin'), fixCmd: 'HARMONIK', refs: { uids: [], panel: null, circuit: null, ents: [] }, key: 'harm' });
         // denetlenemeyen ölçütler tek bulguda: kural sessizce "uygun" görünmesin (nedenler satır ayrıntısında)
         const unk = R.rows.filter((r) => r.ok && r.status === 'unchecked');
-        if (unk.length) out.push({ code: 'DIM.UNK', severity: 'unchecked', message: i18n.t('{n} satırda denetlenemeyen ölçüt var (eksik girdi ya da cihaz verisi): {list}', { n: unk.length, list: unk.slice(0, 8).map((r) => `${r.pano}/${r.no}`).join(', ') + (unk.length > 8 ? ' …' : '') }),
+        if (unk.length) out.push({ code: 'DIM.UNK', severity: 'unchecked', message: i18n.t('{n} satırda kontrol edilemeyen ölçüt var (eksik girdi ya da cihaz verisi): {list}', { n: unk.length, list: unk.slice(0, 8).map((r) => `${r.pano}/${r.no}`).join(', ') + (unk.length > 8 ? ' …' : '') }),
           clause: 'IEC 60364-4-41 / 4-43 / 5-52', fix: i18n.t('BOYUTLANDIR tablosunda satırın ayrıntısını açın ve eksik girdiyi tamamlayın'), fixCmd: 'BOYUTLANDIR', refs: { uids: [], panel: null, circuit: null, ents: [] }, key: 'unk' });
         return out;
       },

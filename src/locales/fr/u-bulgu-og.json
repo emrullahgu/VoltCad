@@ -8,7 +8,6 @@
   "(kaynak bulunamadı)": "(source introuvable)",
   "Ik maks (3 faz) girilmedi": "Ik max (triphasé) non renseigné",
   "Yazılmayan kablo: {n} (tava ağına bağlanamayan yükü var, boy eksik kalırdı).": "Câbles non reportés : {n} (une charge n’est pas raccordée au réseau de chemins de câbles, la longueur serait trop courte).",
-  "denetlenemedi": "vérification impossible",
   "Kesiti ve dış çapı bilinmeyen kablo: {n}. Doluluğu denetlemek için TAVA3B penceresinde dış çapı ya da panoda kablo kesitini girin.": "Câbles de section et de diamètre extérieur inconnus : {n}. Pour vérifier le remplissage, saisissez le diamètre extérieur dans la fenêtre TAVA3B ou la section du câble dans le tableau.",
   "{line}: karşı uçtaki bitişik yapının boyutları girilmedi, NDJ hesaba katılmadı (yapı yoksa işareti kaldırın)": "{line} : les dimensions de la structure adjacente à l’extrémité distante ne sont pas renseignées, NDJ n’a pas été pris en compte (décochez la case s’il n’y a pas de structure)",
   "Mevcut uzaklık d geçersiz ({v})": "La distance réelle d n’est pas valide ({v})",
@@ -28,5 +27,5 @@
   "Topraklama ağı hesabı yapılamadı": "Le calcul du maillage de terre n’a pas pu être effectué",
   "TOPRAKAG penceresinde eksik ya da hatalı girdileri düzeltin": "Corrigez les données manquantes ou non valides dans la fenêtre TOPRAKAG",
   "Topraklama ağı: hesap yapılamadı — {v}": "Maillage de terre : calcul impossible — {v}",
-  "Tava {name} (kenar {v1}): doluluk denetlenemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Chemin de câbles {name} (arête {v1}) : remplissage non vérifiable, câbles de section et de diamètre extérieur inconnus : {n}"
+  "Tava {name} (kenar {v1}): doluluk kontrol edilemedi, {n} kablonun kesiti ve dış çapı bilinmiyor": "Chemin de câbles {name} (arête {v1}) : remplissage non vérifiable, câbles de section et de diamètre extérieur inconnus : {n}"
 }

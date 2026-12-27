@@ -29,7 +29,7 @@ const W = {
 const OK = ['uygun', 'Uygun', 'UYGUN', 'UYGUN ✓', '✓ uygun', '{level} uygun', 'yeterli', 'sağlanıyor', 'sağlandı', 'seçici', 'tam seçici', ', tümü uygun', 'Tasarım uygun', 'Denetim: UYGUN', 'UYGUN — {summary}'];
 const BAD = ['uygun değil', 'Uygun değil', 'UYGUN DEĞİL', 'UYGUN DEĞİL ✗', '✖ uygun değil', '✗ uygun değil', 'yetersiz', 'sağlanmıyor', 'sağlanmadı', 'SEÇİCİ DEĞİL', ', uygun olmayan: {list}', 'Tasarım UYGUN DEĞİL', 'UYGUN DEĞİL — {summary}'];
 const UNK = ['kontrol edilemedi', 'Kontrol edilemedi', ' · kontrol edilemedi', 'değerlendirilemedi', 'seçicilik kontrol edilemedi', 'karar verilemedi –', ', kontrol edilemeyen: {list}', 'Kontrol edilemeyen devreler (eksik veri)',
-  'Kontrol edilemeyen ya da sağlanmayan koşullar:', '{n} denetlenemedi', '{n} satır kontrol edilemedi', ' · {n} denetim kontrol edilemedi', 'ACILDENETIM: {n} denetim kontrol edilemedi', '{n} madde çalıştırılamadı: kontrol edilemedi.', 'Bara kontrolü yapılamadı: {v}'];
+  'Kontrol edilemeyen ya da sağlanmayan koşullar:', '{n} kontrol edilemedi', '{n} satır kontrol edilemedi', ' · {n} denetim kontrol edilemedi', 'ACILDENETIM: {n} denetim kontrol edilemedi', '{n} madde çalıştırılamadı: kontrol edilemedi.', 'Bara kontrolü yapılamadı: {v}'];
 
 test('karar sözcükleri: uygun, uygun değil, kontrol edilemedi her dilde ayrı ve doğru yönde', () => {
   const bad = [];

@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "主開閉器 {main} A < 最大回路電流 {I} A (回路 {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "主開閉器 {main} A が最大の分岐保護機器 ({In} A、回路 {no}) より小さいため、主開閉器が先に動作するおそれがあります",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: 接地極抵抗 RA が未入力です (BOYUTLANDIR コマンド、「保護」セクション、RA 欄)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "分電盤の電圧が未入力です: 需要電流、主開閉器、電圧降下を確認できませんでした"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "分電盤の電圧が未入力です: 需要電流、主開閉器、電圧降下を確認できませんでした"
 }

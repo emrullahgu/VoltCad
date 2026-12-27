@@ -72,7 +72,7 @@ test('AYDRAPOR: FOTOMETRİ koşusu armatür, alan, tip ya da yeni armatürle bay
   delete k.project.ext.photometry.runs[0].fp;
   const m = currentModel();
   assert.equal(m.rooms[0].ok, true);
-  assert.ok(m.warnings.some((w) => /güncelliği denetlenemedi.*Ofis \(FOTOMETRİ\)/.test(w)), String(m.warnings));
+  assert.ok(m.warnings.some((w) => /güncelliği kontrol edilemedi.*Ofis \(FOTOMETRİ\)/.test(w)), String(m.warnings));
 });
 
 test('AYDRAPOR: UGR koşusu bayatsa UGR ölçütü ve mahal "uygun" sayılmaz', () => {

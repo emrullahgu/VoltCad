@@ -185,7 +185,7 @@
   "Panoyu sil": "Delete panel",
   "Besleme hattı": "Feeder",
   "+ Tali pano": "+ Sub-panel",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "{rows} rows · {changed} changes · {bad} inadequate · {unchecked} could not be checked · {iterations} iterations{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "{rows} rows · {changed} changes · {bad} inadequate · {unchecked} could not be checked · {iterations} iterations{v}",
   " (kararsız)": " (not converged)",
   " Sonucu projeye uygula": " Apply result to project",
   "Devre": "Circuit",

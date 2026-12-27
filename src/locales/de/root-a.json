@@ -146,7 +146,7 @@
   "grup": "Gruppe",
   "tutuşma sıcaklığı": "Zündtemperatur",
   "tutuşma sıcaklığı (bulut / tabaka)": "Zündtemperatur (Wolke / Schicht)",
-  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi": "{zone}: keine Ex-Kennzeichnung / Katalog-Ex-Daten – Konformität konnte nicht geprüft werden",
+  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk kontrol edilemedi": "{zone}: keine Ex-Kennzeichnung / Katalog-Ex-Daten – Konformität konnte nicht geprüft werden",
   "{zone} (toz) için {req} gerekli; ekipmanda toz (D) EPL'si yok": "{zone} (Staub) erfordert {req}; das Gerät hat keine Staub-EPL (D)",
   "{zone} (gaz) için {req} gerekli; ekipmanda gaz (G) EPL'si yok": "{zone} (Gas) erfordert {req}; das Gerät hat keine Gas-EPL (G)",
   "(yalnız {epl})": "(nur {epl})",
@@ -451,7 +451,7 @@
     "one": "Ib > RDF·Inc in {n} Stromkreis: {list}",
     "other": "Ib > RDF·Inc in {n} Stromkreisen: {list}"
   },
-  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA denetlenemedi": "Kurzschlussfestigkeit nicht eingegeben (Icw oder Icc) – Ik3 {ik} kA konnte nicht geprüft werden",
+  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA kontrol edilemedi": "Kurzschlussfestigkeit nicht eingegeben (Icw oder Icc) – Ik3 {ik} kA konnte nicht geprüft werden",
   "Geçersiz iç ayırma biçimi \"{form}\" (1, 2a, 2b, 3a, 3b, 4a, 4b)": "Ungültige Form der inneren Unterteilung „{form}“ (1, 2a, 2b, 3a, 3b, 4a, 4b)",
   "İç ayırma biçimi kaydedilmemiş": "Form der inneren Unterteilung nicht erfasst",
   "IP koruma derecesi kaydedilmemiş": "IP-Schutzart nicht erfasst",

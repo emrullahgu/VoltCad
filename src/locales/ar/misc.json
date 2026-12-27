@@ -13,7 +13,7 @@
   "Tüm dosyalar": "كل الملفات",
   "CAD çizimleri": "رسومات CAD",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / برنامج نصي / إحداثيات / صورة",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "تعذّر التحقق من قفل الملف ({error})؛ لم يُحفظ الملف.",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "تعذّر التحقق من قفل الملف ({error})؛ لم يُحفظ الملف.",
   "Kimde? — kilit durumu sorulacak çizim": "لدى من؟ — الرسم المطلوب الاستعلام عن حالة قفله",
   "Güncelle": "تحديث",
   "Kur": "سعر الصرف",

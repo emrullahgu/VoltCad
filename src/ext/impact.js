@@ -379,7 +379,7 @@ async function issuesDialog() {
             } }, off ? t('Geri al') : t('Yok say'))));
     });
     f.append(
-      h('h2', {}, t('Bağlantı denetimi — {summary}', { summary: G.issues.length ? [tn('{n} hata', cnt.error), tn('{n} uyarı', cnt.warning), tn('{n} bilgi', cnt.info), ...(cnt.unchecked ? [tn('{n} denetlenemedi', cnt.unchecked)] : [])].join(', ') : loads ? t('sorun yok') : t('denetlenecek bağlantı yok') })),
+      h('h2', {}, t('Bağlantı denetimi — {summary}', { summary: G.issues.length ? [tn('{n} hata', cnt.error), tn('{n} uyarı', cnt.warning), tn('{n} bilgi', cnt.info), ...(cnt.unchecked ? [tn('{n} kontrol edilemedi', cnt.unchecked)] : [])].join(', ') : loads ? t('sorun yok') : t('denetlenecek bağlantı yok') })),
       list.length ? h('div', { style: 'max-height:62vh;overflow:auto' }, h('table', { class: 'count-table' }, h('tbody', {}, ...rows)))
         : h('p', { class: 'muted' }, !loads ? t('Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.') : t('Tüm yükler kaynağa bağlı; döngü, sürücü çakışması ve sahipsiz sembol yok.')),
       h('p', { class: 'note' }, t('Grafik: {counts} (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre "sürücü çakışması"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun "net" paketiyle aynıdır (MESAJLAR / KURALDENETIM).', { counts: [tn('{n} pano', [...G.nodes.values()].filter((n) => n.kind === 'panel').length), tn('{n} devre', [...G.nodes.values()].filter((n) => n.kind === 'circuit').length), tn('{n} yük sembolü', [...G.nodes.values()].filter((n) => n.kind === 'load').length), tn('{n} linye ağı', G.nets.length)].join(', '), tol: nf(G.tol, 6) })),

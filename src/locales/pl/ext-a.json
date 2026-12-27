@@ -185,7 +185,7 @@
   "Panoyu sil": "Usuń rozdzielnicę",
   "Besleme hattı": "Linia zasilająca",
   "+ Tali pano": "+ Rozdzielnica podrzędna",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "Wiersze: {rows} · zmiany: {changed} · niewystarczające: {bad} · niemożliwe do sprawdzenia: {unchecked} · iteracje: {iterations}{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "Wiersze: {rows} · zmiany: {changed} · niewystarczające: {bad} · niemożliwe do sprawdzenia: {unchecked} · iteracje: {iterations}{v}",
   " (kararsız)": " (brak zbieżności)",
   " Sonucu projeye uygula": " Zastosuj wynik do projektu",
   "Devre": "Obwód",

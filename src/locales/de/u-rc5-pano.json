@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Hauptschalter {main} A < größter Stromkreisstrom {I} A (Stromkreis {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "Hauptschalter {main} A ist kleiner als das größte Abgangsschutzgerät ({In} A, Stromkreis {no}): Der Hauptschalter kann zuerst auslösen",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: Erdungswiderstand RA nicht eingegeben (Befehl BOYUTLANDIR, Abschnitt „Schutz“, Feld RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Verteilerspannung nicht eingegeben: Bedarfsstrom, Hauptschalter und Spannungsfall konnten nicht geprüft werden"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Verteilerspannung nicht eingegeben: Bedarfsstrom, Hauptschalter und Spannungsfall konnten nicht geprüft werden"
 }

@@ -185,7 +185,7 @@
   "Panoyu sil": "分電盤を削除",
   "Besleme hattı": "幹線",
   "+ Tali pano": "+ 子分電盤",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "{rows}行 · 変更{changed}件 · 不適合{bad}件 · 確認不可{unchecked}件 · 反復{iterations}回{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "{rows}行 · 変更{changed}件 · 不適合{bad}件 · 確認不可{unchecked}件 · 反復{iterations}回{v}",
   " (kararsız)": " （収束せず）",
   " Sonucu projeye uygula": " 結果をプロジェクトに適用",
   "Devre": "回路",

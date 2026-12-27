@@ -297,7 +297,7 @@
   "Bulgu yok.": "Nessun risultato.",
   "Besleme yolları ve bara sistem tipi — {name}": "Percorsi di alimentazione e tipo di sistema della sbarra — {name}",
   "Besleme yolu (şalter → düğüm)": "Percorso di alimentazione (interruttore → nodo)",
-  "Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Denetlenemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.": "Regole: in un sistema TN-S / TN-C-S multisorgente un unico punto centrale di messa a terra (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), interruttori di arrivo sorgente e di accoppiamento a 4 poli (444.4.7; Ed.3.0: 444.4.8), il PEN non deve essere ricombinato una volta separato (IEC 60364-5-54 543.4). Non verificabile: numero di poli o dati del centro stella non inseriti.",
+  "Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Kontrol edilemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.": "Regole: in un sistema TN-S / TN-C-S multisorgente un unico punto centrale di messa a terra (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), interruttori di arrivo sorgente e di accoppiamento a 4 poli (444.4.7; Ed.3.0: 444.4.8), il PEN non deve essere ricombinato una volta separato (IEC 60364-5-54 543.4). Non verificabile: numero di poli o dati del centro stella non inseriti.",
   "Yük akışı CSV: {message}": "CSV flusso di potenza: {message}",
   "Yük akışı (faz bazında, fazörsel ΔU) — YUKAKISI": "Flusso di potenza (per fase, ΔU fasoriale) — YUKAKISI",
   "Yük akışı sonuçları (CSV)…": "Risultati flusso di potenza (CSV)…",
@@ -2150,7 +2150,7 @@
     "one": "{n} interruttore",
     "other": "{n} interruttori"
   },
-  "{n} denetlenemedi": {
+  "{n} kontrol edilemedi": {
     "one": "{n} non verificabile",
     "other": "{n} non verificabili"
   },

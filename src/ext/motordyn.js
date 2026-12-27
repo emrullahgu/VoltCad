@@ -197,12 +197,12 @@ export const PACK = {
   rules: [
     { code: 'MD.KALKIS', scope: 'project', severity: 'error', title: t('Motor kalkışı tamamlanamıyor (durma / dönmeme / yakınsamama)'), clause: 'J·dω/dt = Tm − TL', fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.KALKIS'], 'D') },
     { code: 'MD.SURE', scope: 'project', severity: 'warning', title: t('Hızlanma süresi (kilitli rotor ısıl süresi / statik tst)'), clause: t('üretici verisi'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.SURE'], 'D') },
-    { code: 'MD.EKSIK', scope: 'project', severity: 'unchecked', title: t('Dinamik kalkış denetlenemedi: dal ya da yük verisi eksik'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.EKSIK'], 'D') },
+    { code: 'MD.EKSIK', scope: 'project', severity: 'unchecked', title: t('Dinamik kalkış kontrol edilemedi: dal ya da yük verisi eksik'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.EKSIK'], 'D') },
     { code: 'MD.VERI', scope: 'project', severity: 'info', title: t('Dinamik kalkış verisi kabulleri'), fixCmd: 'DINAMIKKALKIS', check: byCodes(MD_RULES['MD.VERI'], 'D') },
     { code: 'FLK.PST', scope: 'project', severity: 'warning', title: t('Kısa süreli flicker şiddeti Pst'), clause: t('IEC 61000-3-3 (analitik yöntem); IEC TR 61000-3-7'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.PST'], 'F') },
     { code: 'FLK.PLT', scope: 'project', severity: 'warning', title: t('Uzun süreli flicker şiddeti Plt'), clause: 'IEC 61000-3-3; IEC TR 61000-3-7', fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.PLT'], 'F') },
     { code: 'FLK.D', scope: 'project', severity: 'warning', title: t('Gerilim değişimi dmax / dc / Tmax'), clause: t('IEC 61000-3-3 (≤ 16 A sınırları; tesiste kullanıcı eşiği)'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.D'], 'F') },
-    { code: 'FLK.EKSIK', scope: 'project', severity: 'unchecked', title: t('Flicker sınırları denetlenemedi: veri eksik'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.EKSIK'], 'F') },
+    { code: 'FLK.EKSIK', scope: 'project', severity: 'unchecked', title: t('Flicker sınırları kontrol edilemedi: veri eksik'), fixCmd: 'FLICKER', check: byCodes(FLK_RULES['FLK.EKSIK'], 'F') },
   ],
 };
 if (!getPack(PACK.id)) registerPack(PACK);

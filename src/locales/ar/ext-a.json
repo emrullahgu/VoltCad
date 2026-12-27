@@ -185,7 +185,7 @@
   "Panoyu sil": "حذف اللوحة",
   "Besleme hattı": "المغذّي",
   "+ Tali pano": "+ لوحة فرعية",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "{rows} صف · {changed} تغيير · {bad} غير كافٍ · {unchecked} تعذّر الفحص · {iterations} تكرار{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "{rows} صف · {changed} تغيير · {bad} غير كافٍ · {unchecked} تعذّر الفحص · {iterations} تكرار{v}",
   " (kararsız)": " (لم يتقارب)",
   " Sonucu projeye uygula": " تطبيق النتيجة على المشروع",
   "Devre": "الدارة",

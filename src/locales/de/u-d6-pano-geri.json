@@ -7,7 +7,7 @@
   "paralel çalışmada akım paylaşımı için eksik veri: {list}": "fehlende Angaben für die Stromaufteilung im Parallelbetrieb: {list}",
   "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "es gibt keine Betriebsart mit geschlossener Sammelschienenkupplung ({list}): im Fenster ISLETMEMODU auf „{button}“ klicken und speichern; wird sie nie geschlossen, im Fenster AGMODELI sperren",
   "yük akışı çözülemedi": "Lastfluss nicht lösbar",
-  "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "Einspeisestrom in den Betriebsarten und Hauptschalter nicht prüfbar: {list}",
+  "İşletme modlarındaki giriş akımı ve ana şalter kontrol edilemedi: {list}": "Einspeisestrom in den Betriebsarten und Hauptschalter nicht prüfbar: {list}",
   "Kuplajın kapalı olduğu işletme modunu ekleyin": "Betriebsart mit geschlossener Sammelschienenkupplung hinzufügen",
   "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "die Betriebsart „{mode}“ mit geschlossener Sammelschienenkupplung wird nicht berücksichtigt: im Fenster ISLETMEMODU bei der Betriebsart „{box}“ ankreuzen"
 }

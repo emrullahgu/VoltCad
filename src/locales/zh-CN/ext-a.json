@@ -185,7 +185,7 @@
   "Panoyu sil": "删除配电箱",
   "Besleme hattı": "馈线",
   "+ Tali pano": "+ 分配电箱",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "{rows} 行 · {changed} 处更改 · {bad} 处不满足 · {unchecked} 处无法检查 · {iterations} 次迭代{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "{rows} 行 · {changed} 处更改 · {bad} 处不满足 · {unchecked} 处无法检查 · {iterations} 次迭代{v}",
   " (kararsız)": " （未收敛）",
   " Sonucu projeye uygula": " 将结果应用到项目",
   "Devre": "回路",

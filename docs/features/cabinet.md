@@ -83,7 +83,7 @@ Muhafaza ölçüleri yerleşimden, kayıplar pano cetvelinden alınır. PANOISI'
 | `PANO.INA` | Hata | Σ Inc·RDF > InA; InA > ana şalter In; InA belirsiz |
 | `PANO.INC` | Uyarı | Ib > RDF·Inc |
 | `PANO.ICW` | Hata | Ik3 > Icw, ip > Ipk, Ik3 > Icc; dayanım girilmemiş (denetlenmedi) |
-| `PANO.ISI` | Hata / Denetlenmedi | IEC TR 60890 iç hava sıcaklığı sınırı aşıyor; PANOISI'de açık ana bara akımı izin verileni aşıyor ya da (paralel barada üretici akımı yok) denetlenemedi |
+| `PANO.ISI` | Hata / Denetlenmedi | IEC TR 60890 iç hava sıcaklığı sınırı aşıyor; PANOISI'de açık ana bara akımı izin verileni aşıyor ya da (paralel barada üretici akımı yok) kontrol edilemedi |
 | `PANO.FORM` | Denetlenmedi | İç ayırma biçimi yok / geçersiz |
 | `PANO.IP` | Uyarı | IP yok / geçersiz / IP2X altı / dış ortamda IPX3 altı |
 | `PANO.IK` | Denetlenmedi | IK yok / geçersiz |

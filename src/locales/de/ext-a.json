@@ -185,7 +185,7 @@
   "Panoyu sil": "Verteiler löschen",
   "Besleme hattı": "Zuleitung",
   "+ Tali pano": "+ Unterverteilung",
-  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v}": "{rows} Zeilen · {changed} Änderungen · {bad} unzureichend · {unchecked} nicht prüfbar · {iterations} Iterationen{v}",
+  "{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} kontrol edilemedi · {iterations} yineleme{v}": "{rows} Zeilen · {changed} Änderungen · {bad} unzureichend · {unchecked} nicht prüfbar · {iterations} Iterationen{v}",
   " (kararsız)": " (nicht konvergiert)",
   " Sonucu projeye uygula": " Ergebnis in das Projekt übernehmen",
   "Devre": "Stromkreis",

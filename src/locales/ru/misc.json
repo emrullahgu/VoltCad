@@ -13,7 +13,7 @@
   "Tüm dosyalar": "Все файлы",
   "CAD çizimleri": "Чертежи САПР",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / Сценарий / Координаты / Изображение",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "Не удалось проверить блокировку файла ({error}); файл не сохранён.",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "Не удалось проверить блокировку файла ({error}); файл не сохранён.",
   "Kimde? — kilit durumu sorulacak çizim": "У кого? — чертёж, состояние блокировки которого нужно проверить",
   "Güncelle": "Обновить",
   "Kur": "Курс",

@@ -92,7 +92,7 @@ bozuk derece değerinin milyarlarca düğüm ayırmasına ve karesel hesap yük�
 
 ## Sınırlar
 
-* R13 / R14 ve R2007 (AC1021) DWG onarılmaz; LibreDWG ne okursa o açılır. R2007'de kayıt sağlaması denetlenemez: yalnız LibreDWG'nin
+* R13 / R14 ve R2007 (AC1021) DWG onarılmaz; LibreDWG ne okursa o açılır. R2007'de kayıt sağlaması kontrol edilemez: yalnız LibreDWG'nin
   kritik hatası bildirilir, daha küçük eksikler sessiz kalabilir. Askıda kalırsa Vazgeç ya da süre sınırı keser.
 * R14 denetimi gerçek R14 dosyasıyla değil, sürüm dizgisi değiştirilmiş DWG 2000 örneğiyle sınandı.
 * DXF'te değeri bozulan ama biçimi geçerli kalan veri anlaşılamaz: `7.5` yerine `1.5`, katman adında bir harf, başka bir nesnenin

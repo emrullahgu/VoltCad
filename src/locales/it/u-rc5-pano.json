@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Interruttore generale {main} A < corrente di circuito massima {I} A (circuito {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "L’interruttore generale {main} A è inferiore alla maggiore protezione in partenza ({In} A, circuito {no}): può intervenire per primo",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: resistenza del dispersore RA non inserita (comando BOYUTLANDIR, sezione \"Protezione\", campo RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Tensione del quadro non inserita: corrente di impiego, interruttore generale e caduta di tensione non verificabili"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Tensione del quadro non inserita: corrente di impiego, interruttore generale e caduta di tensione non verificabili"
 }

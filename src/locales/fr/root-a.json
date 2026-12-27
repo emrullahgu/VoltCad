@@ -146,7 +146,7 @@
   "grup": "groupe",
   "tutuşma sıcaklığı": "température d’inflammation",
   "tutuşma sıcaklığı (bulut / tabaka)": "température d’inflammation (nuage / couche)",
-  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk denetlenemedi": "{zone} : aucun marquage Ex / aucune donnée Ex du catalogue — conformité non vérifiable",
+  "{zone} içinde Ex işareti / katalog Ex verisi yok — uygunluk kontrol edilemedi": "{zone} : aucun marquage Ex / aucune donnée Ex du catalogue — conformité non vérifiable",
   "{zone} (toz) için {req} gerekli; ekipmanda toz (D) EPL'si yok": "{zone} (poussières) requiert {req} ; l’équipement n’a pas d’EPL poussières (D)",
   "{zone} (gaz) için {req} gerekli; ekipmanda gaz (G) EPL'si yok": "{zone} (gaz) requiert {req} ; l’équipement n’a pas d’EPL gaz (G)",
   "(yalnız {epl})": "(uniquement {epl})",
@@ -451,7 +451,7 @@
     "one": "Ib > RDF·Inc dans {n} circuit : {list}",
     "other": "Ib > RDF·Inc dans {n} circuits : {list}"
   },
-  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA denetlenemedi": "Tenue au court-circuit non saisie (Icw ou Icc) — Ik3 {ik} kA non vérifiable",
+  "Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA kontrol edilemedi": "Tenue au court-circuit non saisie (Icw ou Icc) — Ik3 {ik} kA non vérifiable",
   "Geçersiz iç ayırma biçimi \"{form}\" (1, 2a, 2b, 3a, 3b, 4a, 4b)": "Forme de séparation interne « {form} » non valide (1, 2a, 2b, 3a, 3b, 4a, 4b)",
   "İç ayırma biçimi kaydedilmemiş": "Forme de séparation interne non renseignée",
   "IP koruma derecesi kaydedilmemiş": "Degré de protection IP non renseigné",

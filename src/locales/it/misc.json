@@ -13,7 +13,7 @@
   "Tüm dosyalar": "Tutti i file",
   "CAD çizimleri": "Disegni CAD",
   "PDF / LISP / Betik / Koordinat / Resim": "PDF / LISP / Script / Coordinate / Immagine",
-  "Dosya kilidi denetlenemedi ({error}); kaydedilmedi.": "Impossibile verificare il blocco del file ({error}); il file non è stato salvato.",
+  "Dosya kilidi kontrol edilemedi ({error}); kaydedilmedi.": "Impossibile verificare il blocco del file ({error}); il file non è stato salvato.",
   "Kimde? — kilit durumu sorulacak çizim": "Chi lo detiene? — disegno di cui verificare lo stato del blocco",
   "Güncelle": "Aggiorna",
   "Kur": "Cambio",

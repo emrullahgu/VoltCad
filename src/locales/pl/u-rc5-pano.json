@@ -15,5 +15,5 @@
   "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "Wyłącznik główny {main} A < największy prąd obwodu {I} A (obwód {no})",
   "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "Wyłącznik główny {main} A jest mniejszy niż największe zabezpieczenie odpływu ({In} A, obwód {no}): może zadziałać jako pierwszy",
   "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT: nie podano rezystancji uziomu RA (polecenie BOYUTLANDIR, sekcja „Ochrona”, pole RA)",
-  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "Nie podano napięcia rozdzielnicy: nie można sprawdzić prądu obliczeniowego, wyłącznika głównego ani spadku napięcia"
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü kontrol edilemedi": "Nie podano napięcia rozdzielnicy: nie można sprawdzić prądu obliczeniowego, wyłącznika głównego ani spadku napięcia"
 }

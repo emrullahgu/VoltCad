@@ -790,7 +790,7 @@ export function problemIds(doc, p) {
 /** Denetlenemeyen kısım: '' ya da "KONTROL EDİLEMEDİ — …" (out: belge dili). Boş değilken sonuç "ihlal yok" sayılmaz */
 export function uncheckedNote(result, { out = false } = {}) {
   const S = Object.values(result.stats), n = S.reduce((a, s) => a + (s.unchecked || 0), 0), T = out ? tOut : t;
-  if (n) return `${T('KONTROL EDİLEMEDİ')} — ${(out ? tnOut : tn)(N_('{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok'), n)}`;
+  if (n) return `${T('KONTROL EDİLEMEDİ')} — ${(out ? tnOut : tn)(N_('{n} ölçü kontrol edilemedi: standartta ölçü stili tanımı yok'), n)}`;
   return result.problems.length || S.some((s) => s.checked > 0) ? '' : `${T('KONTROL EDİLEMEDİ')} — ${T(N_('denetlenen öğe yok'))}`;
 }
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç) */
