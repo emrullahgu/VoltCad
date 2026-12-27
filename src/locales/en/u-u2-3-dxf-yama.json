@@ -8,9 +8,9 @@
   "yama sırasında hata": "error while patching",
   "yazıcı çıktısı okunamadı": "the writer output could not be read",
   "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "DXF source patch could not be used ({why}); the drawing was rewritten from scratch — unrecognized data in the source may not have been preserved.",
-  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
-    "one": "DXF source patch: the change to {n} object could not be written; its original state from the source was kept (layout viewports: {vp}).",
-    "other": "DXF source patch: changes to {n} objects could not be written; their original state from the source was kept (layout viewports: {vp})."
+  "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
+    "one": "The change to {n} object could not be written; its original state from the source was kept (layout viewports: {vp}). Save the drawing as .vcad as well.",
+    "other": "Changes to {n} objects could not be written; their original state from the source was kept (layout viewports: {vp}). Save the drawing as .vcad as well."
   },
   "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "one": "DXF source patch: the change to {n} definition (unused linetype, layer state, dimension style, page setup) could not be written.",

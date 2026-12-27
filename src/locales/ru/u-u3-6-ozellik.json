@@ -63,7 +63,7 @@
   "Seçili katmanlar: {list}": "Выбранные слои: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "Выберите объект на объединяемом слое",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "Целевой слой должен отличаться от объединяемых.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "Слой {list} будет объединён со слоем «{to}». Продолжить?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "Слой {list} будет объединён со слоем «{to}» и затем удалён. Продолжить?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "one": "{n} объект перенесён на слой «{to}»; исходные слои удалены.",
     "few": "{n} объекта перенесены на слой «{to}»; исходные слои удалены.",

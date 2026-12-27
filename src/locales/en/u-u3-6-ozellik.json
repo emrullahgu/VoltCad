@@ -62,7 +62,7 @@
   "Seçili katmanlar: {list}": "Selected layers: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "Select object on layer to merge",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "The target layer must differ from the layers being merged.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "You are about to merge layer {list} into layer \"{to}\". Do you wish to continue?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "Layer {list} will be merged into layer \"{to}\" and then deleted. Do you wish to continue?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "one": "{n} object moved to layer \"{to}\"; source layers deleted.",
     "other": "{n} objects moved to layer \"{to}\"; source layers deleted."

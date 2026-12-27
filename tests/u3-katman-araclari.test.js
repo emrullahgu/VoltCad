@@ -108,7 +108,7 @@ test('LAYMRG: bloklar, öznitelikler, paftalar ve pencereler hedefe; katman sili
   const { ed, doc, ids, ins, click, undo } = rich();
   const order = [...doc.layers.keys()], ref = doc.layers.get('A');
   ed.run('LAYMRG'); click(0); ed.enter(); click(20);
-  assert.match(ed.tool.prompt, /"A" katmanı "B" katmanına birleştirilecek/);
+  assert.match(ed.tool.prompt, /"A" katmanı "B" katmanıyla birleştirilip silinecek/);
   ed.input('Evet');
   const check = () => {
     assert.equal(doc.layers.has('A'), false); assert.equal(doc.items.get(ids[0]).e.layer, 'B');

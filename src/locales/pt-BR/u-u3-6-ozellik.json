@@ -61,7 +61,7 @@
   "Seçili katmanlar: {list}": "Camadas selecionadas: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "Selecione um objeto na camada a mesclar",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "A camada de destino deve ser diferente das camadas a mesclar.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "A camada {list} será mesclada na camada \"{to}\". Deseja continuar?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "A camada {list} será mesclada à camada \"{to}\" e depois excluída. Deseja continuar?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "one": "{n} objeto movido para a camada \"{to}\"; camadas de origem excluídas.",
     "many": "{n} objetos movidos para a camada \"{to}\"; camadas de origem excluídas.",

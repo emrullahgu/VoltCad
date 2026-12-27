@@ -61,7 +61,7 @@
   "Seçili katmanlar: {list}": "Calques sélectionnés : {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "Sélectionnez un objet sur le calque à fusionner",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "Le calque cible doit être différent des calques à fusionner.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "Vous êtes sur le point de fusionner le calque {list} avec le calque « {to} ». Voulez-vous continuer ?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "Le calque {list} sera fusionné avec le calque « {to} », puis supprimé. Continuer ?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "one": "{n} objet déplacé vers le calque « {to} » ; calques source supprimés.",
     "many": "{n} objets déplacés vers le calque « {to} » ; calques source supprimés.",

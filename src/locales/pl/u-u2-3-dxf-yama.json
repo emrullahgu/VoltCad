@@ -8,11 +8,11 @@
   "yama sırasında hata": "błąd podczas nakładania poprawek",
   "yazıcı çıktısı okunamadı": "nie można było odczytać wyniku modułu zapisu",
   "DXF kaynak yaması kullanılamadı ({why}); çizim baştan yazıldı — kaynaktaki tanınmayan veri korunmamış olabilir.": "Nie można było zastosować poprawek do źródłowego DXF ({why}); rysunek zapisano od nowa — nierozpoznane dane ze źródła mogły nie zostać zachowane.",
-  "DXF kaynak yaması: {n} nesnenin değişikliği yazılamadı, kaynaktaki özgün hali korundu (pafta penceresi: {vp}).": {
-    "one": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} obiektu; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}).",
-    "few": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} obiektów; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}).",
-    "many": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} obiektów; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}).",
-    "other": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} obiektu; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp})."
+  "{n} nesnenin değişikliği dosyaya yazılamadı, dosyada eski hâlleri kaldı (pafta penceresi: {vp}). Çizimi .vcad olarak da kaydedin.": {
+    "one": "Nie można było zapisać zmian {n} obiektu; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}). Zapisz rysunek także jako .vcad.",
+    "few": "Nie można było zapisać zmian {n} obiektów; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}). Zapisz rysunek także jako .vcad.",
+    "many": "Nie można było zapisać zmian {n} obiektów; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}). Zapisz rysunek także jako .vcad.",
+    "other": "Nie można było zapisać zmian {n} obiektu; zachowano pierwotny stan ze źródła (rzutnie arkusza: {vp}). Zapisz rysunek także jako .vcad."
   },
   "DXF kaynak yaması: {n} tanımın (kullanılmayan çizgi tipi, katman durumu, ölçü stili, sayfa ayarı) değişikliği yazılamadı.": {
     "one": "Poprawki źródłowego DXF: nie można było zapisać zmian {n} definicji (nieużywany rodzaj linii, stan warstwy, styl wymiarowania, ustawienia strony).",

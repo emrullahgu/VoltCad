@@ -61,7 +61,7 @@
   "Seçili katmanlar: {list}": "Layer selezionati: {list}",
   "Birleştirilecek katmandaki nesneyi seçin": "Selezionare un oggetto sul layer da unire",
   "Hedef katman birleştirilecek katmanlardan farklı olmalı.": "Il layer di destinazione deve essere diverso dai layer da unire.",
-  "{list} katmanı \"{to}\" katmanına birleştirilecek. Devam edilsin mi?": "Il layer {list} verrà unito al layer \"{to}\". Continuare?",
+  "{list} katmanı \"{to}\" katmanıyla birleştirilip silinecek. Devam edilsin mi?": "Il layer {list} verrà unito al layer \"{to}\" e poi eliminato. Continuare?",
   "{n} nesne \"{to}\" katmanına taşındı; kaynak katmanlar silindi.": {
     "one": "{n} oggetto spostato sul layer \"{to}\"; layer di origine eliminati.",
     "many": "{n} oggetti spostati sul layer \"{to}\"; layer di origine eliminati.",
