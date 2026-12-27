@@ -29,5 +29,9 @@
   "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "선택한 회로의 기호와 표 전력을 지정된 조명기구 전력으로 맞춥니다(실행 취소 1단계)",
   "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "AYDGUCYAZ로 조명기구 전력을 기호와 분전반 표에 기록하세요",
   "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "AYDGUCYAZ로 기호와 표 전력을 조명기구 전력에 맞추거나 조명기구 유형의 전력을 고치세요",
-  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "기호를 지정된 조명기구 전력으로 맞추고 회로의 P를 갱신합니다. 직접 입력한 P는 바뀌지 않습니다"
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "기호를 지정된 조명기구 전력으로 맞추고 회로의 P를 갱신합니다. 직접 입력한 P는 바뀌지 않습니다",
+  "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "끔: 이미 승인된 작업의 단가 차액이 다음 기성에 별도 행으로 들어갑니다. 켬: 새 단가는 새 수량에만 적용되며 승인된 기성은 바뀌지 않습니다.",
+  "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "단가가 바뀌어도 승인된 작업은 승인 단가로 유지",
+  "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "이 중 단가 변경분(이전 작업)",
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: 승인 후 단가가 변경됨 — 이미 승인된 {qty} {unit}은(는) 승인 금액으로 유지되고 차액 {amount}은(는) 기성에 넣지 않았습니다"
 }

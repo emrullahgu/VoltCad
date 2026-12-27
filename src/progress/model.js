@@ -86,7 +86,7 @@ export function progressCsv(st, res, idx) {
   }
   R.push(['', '', tOut('Toplam'), '', '', '', '', '', '', n2(P.work.prev), n2(P.work.cum), n2(P.work.now), '']);
   R.push([], [tOut('İcmal'), '', '', tOut('Kümülatif'), tOut('Önceki'), tOut('Bu dönem')]);
-  for (const [label, k] of ICMAL_ROWS) {
+  for (const [label, k] of icmalRows(I)) {
     if (k === 'ded') { for (const d of I.ded) R.push([d.label, '', '', n2(d.cum), n2(d.prev), n2(d.now)]); continue; }
     R.push([label(I), '', '', n2(I.cum[k]), n2(I.prev[k]), n2(I.now[k])]);
   }
@@ -95,9 +95,14 @@ export function progressCsv(st, res, idx) {
   return toCsv(R);
 }
 
+/** A satırının altında bilgi satırı: tutar A'nın içindedir, toplama ayrıca girmez */
+export const redoLabel = () => `  ${tOut('bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)')}`;
+/** Dönemin icmal satırları: birim fiyat farkı satırı yalnız tutarı varsa */
+export const icmalRows = (I) => ICMAL_ROWS.filter(([, k]) => k !== 'redo' || I.cum.redo || I.prev.redo || I.now.redo);
 /** İcmal satır sırası: [etiket(I), alan] ('ded' → şablondaki kesintiler) */
-export const ICMAL_ROWS = [
+const ICMAL_ROWS = [
   [() => tOut('Sözleşme fiyatlarıyla yapılan iş (A)'), 'work'],
+  [redoLabel, 'redo'],
   [(I) => tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn = ${fmtNumOut(I.pn, 6)}` : '' }), 'esc'],
   [() => tOut('Toplam (A + F)'), 'total'],
   [(I) => `${tOut('KDV')} (${pctOut(fmtNumOut(I.vatPct ?? 0))})`, 'vat'],

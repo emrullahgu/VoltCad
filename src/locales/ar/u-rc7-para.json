@@ -33,5 +33,9 @@
   "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "يضبط قدرة رموز الدائرة المحددة وجدولها على قدرة وحدة الإنارة المعيّنة (خطوة تراجع واحدة)",
   "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "اكتب قدرات وحدات الإنارة في الرموز وجدول اللوحة بالأمر AYDGUCYAZ",
   "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "طابق قدرة الرموز والجدول مع قدرة وحدة الإنارة بالأمر AYDGUCYAZ أو صحح قدرة نوع الوحدة",
-  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "يضبط الرموز على قدرة وحدة الإنارة المعيّنة ويحدّث P للدائرة؛ ولا تتغير P المكتوبة يدويًا"
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "يضبط الرموز على قدرة وحدة الإنارة المعيّنة ويحدّث P للدائرة؛ ولا تتغير P المكتوبة يدويًا",
+  "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "معطّل: يدخل فرق سعر الأعمال المعتمدة سابقًا في المستخلص التالي بسطر مستقل. مفعّل: يُطبق السعر الجديد على الكميات الجديدة فقط ولا تتغير المستخلصات المعتمدة.",
+  "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "عند تغير سعر الوحدة تبقى الأعمال المعتمدة بسعر اعتمادها",
+  "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "منها ناتج عن تغير سعر الوحدة (أعمال سابقة)",
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: تغير سعر الوحدة بعد الاعتماد — بقيت {qty} {unit} المعتمدة سابقًا بمبلغها المعتمد ولم يُكتب فرق {amount} في المستخلص"
 }

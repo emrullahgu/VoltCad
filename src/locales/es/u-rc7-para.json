@@ -29,5 +29,9 @@
   "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "Iguala la potencia de símbolos y cuadro del circuito elegido a la de la luminaria asignada (un solo paso de deshacer)",
   "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "Escriba la potencia de las luminarias en los símbolos y el cuadro con AYDGUCYAZ",
   "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "Iguale la potencia de símbolos y cuadro a la de la luminaria con AYDGUCYAZ o corrija la potencia del tipo de luminaria",
-  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Pone los símbolos a la potencia de la luminaria asignada y renueva P del circuito; un P escrito a mano no cambia"
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Pone los símbolos a la potencia de la luminaria asignada y renueva P del circuito; un P escrito a mano no cambia",
+  "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "Desactivado: la diferencia de precio del trabajo ya aprobado entra en la siguiente certificación en su propia línea. Activado: el precio nuevo se aplica solo a las cantidades nuevas; las certificaciones aprobadas no cambian.",
+  "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "Si cambia un precio unitario, mantener lo aprobado a su precio aprobado",
+  "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "de lo cual, por cambio de precio unitario (trabajos anteriores)",
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: el precio unitario cambió tras la aprobación — los {qty} {unit} ya aprobados quedan en su importe aprobado, no se certificó la diferencia de {amount}"
 }

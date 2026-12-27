@@ -14,7 +14,7 @@
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerReportSource, extData, getHost, registerDocState,
 } from '../ext-api.js';
-import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, ICMAL_ROWS } from '../progress/model.js';
+import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCsv, setLocked, PROGRESS_KEY, PROGRESS_NOTES, icmalRows } from '../progress/model.js';
 import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit, keepIdentity, qtyDigits, overQty, currencyClash } from '../progress/contract.js';
 import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure, measureToPoz } from '../progress/periods.js';
 import { sampleTemplate, normalizeTemplate, DED_BASES, DED_KINDS } from '../progress/icmal.js';
@@ -452,7 +452,7 @@ function render(el) {
   function icmalView() {
     if (!I) return h('p', { class: 'note' }, t('Dönem yok.'));
     const tb = h('tbody');
-    for (const [label, k] of ICMAL_ROWS) {
+    for (const [label, k] of icmalRows(I)) {
       if (k === 'ded') { for (const d of I.ded) tb.append(h('tr', {}, h('td', {}, `  ${d.label}`), h('td', { class: 'n' }, money(d.now)), h('td', { class: 'n' }, money(d.cum)))); continue; }
       tb.append(h('tr', {}, h('td', {}, k === 'pay' ? h('b', {}, label(I)) : label(I)), h('td', { class: 'n' }, money(I.now[k])), h('td', { class: 'n' }, money(I.cum[k]))));
     }
@@ -548,7 +548,9 @@ function render(el) {
         h('label', {}, t('İşveren')), h('input', { value: m.employer, onchange: (e) => set(() => { m.employer = e.target.value; }) }),
         h('label', {}, t('Yüklenici')), h('input', { value: m.contractor, onchange: (e) => set(() => { m.contractor = e.target.value; }) }),
         h('label', { class: 'chk', style: 'grid-column:1/-1', title: t('Dondururken fire dahil miktar (MALIYET ara toplamıyla aynı) ya da net metraj') },
-          h('input', { type: 'checkbox', checked: C.includeWaste, onchange: (e) => set(() => { C.includeWaste = e.target.checked; }) }), t('Keşif miktarına fire payı dahil (sonraki dondurmada)'))),
+          h('input', { type: 'checkbox', checked: C.includeWaste, onchange: (e) => set(() => { C.includeWaste = e.target.checked; }) }), t('Keşif miktarına fire payı dahil (sonraki dondurmada)')),
+        h('label', { class: 'chk', style: 'grid-column:1/-1', title: t('Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.') },
+          h('input', { type: 'checkbox', checked: C.keepApproved, onchange: (e) => set(() => { C.keepApproved = e.target.checked; }) }), t('Birim fiyat değişirse onaylı işler onay fiyatında kalsın'))),
       h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Poz')), h('th', {}, `${t('Miktar')} / ${t('Fiyat')}`), h('th', {}, t('Tutar ({cur})', { cur })))), tb),
       h('details', {}, h('summary', { class: 'muted', style: 'cursor:pointer' }, t('Elle sözleşme kalemi ekle (ek keşif / yeni birim fiyat)')),
         h('div', { class: 'prop-grid', style: 'margin-top:6px' }, h('label', {}, t('Poz')), xin.poz, h('label', {}, t('Tanım')), xin.desc, h('label', {}, t('Miktar')), h('div', { class: 'row', style: 'gap:4px' }, xin.qty, xin.unit), h('label', {}, t('Birim fiyat')), xin.price),

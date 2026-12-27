@@ -29,5 +29,9 @@
   "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "将所选回路的符号和系统表功率设为所分配灯具的功率（一步撤销）",
   "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "用 AYDGUCYAZ 将灯具功率写入符号和系统表",
   "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "用 AYDGUCYAZ 使符号和系统表功率与灯具功率一致，或修正灯具类型的功率",
-  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "将符号设为所分配灯具的功率并更新回路 P；手动输入的 P 不变"
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "将符号设为所分配灯具的功率并更新回路 P；手动输入的 P 不变",
+  "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "关闭：已批准工程的单价差额以单独一行计入下一期进度款。打开：新单价仅用于新增数量，已批准的进度款不变。",
+  "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "单价变化时，已批准工程保持批准时的单价",
+  "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "其中因单价变化产生的部分（以前的工程）",
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}：批准后单价已变化 — 已批准的 {qty} {unit} 保持批准金额，差额 {amount} 未计入进度款"
 }

@@ -29,5 +29,9 @@
   "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "Porta la potenza di simboli e tabella del circuito scelto a quella dell'apparecchio assegnato (un solo annullamento)",
   "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "Scrivere la potenza degli apparecchi nei simboli e nella tabella con AYDGUCYAZ",
   "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "Allineare la potenza di simboli e tabella a quella degli apparecchi con AYDGUCYAZ o correggere la potenza del tipo",
-  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Porta i simboli alla potenza dell'apparecchio assegnato e aggiorna P del circuito; un P scritto a mano non cambia"
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Porta i simboli alla potenza dell'apparecchio assegnato e aggiorna P del circuito; un P scritto a mano non cambia",
+  "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "Disattivato: la differenza di prezzo dei lavori già approvati entra nel SAL successivo su una riga propria. Attivato: il nuovo prezzo vale solo per le nuove quantità; i SAL approvati non cambiano.",
+  "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "Se un prezzo unitario cambia, lasciare i lavori approvati al prezzo approvato",
+  "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "di cui per variazione del prezzo unitario (lavori precedenti)",
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: prezzo unitario cambiato dopo l'approvazione — i {qty} {unit} già approvati restano all'importo approvato, differenza di {amount} non contabilizzata"
 }

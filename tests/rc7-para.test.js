@@ -8,7 +8,7 @@ import { computeAll as kayip, genLoadsFromPanels, genLoadsSign, reportSection as
 import { projectTxData, txInput } from '../src/ext/thermeq.js';
 
 const near = (a, b, tol = 1e-9, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
-const pdf = () => { const out = [], put = (...a) => out.push(a.flat(9).map((x) => (x && typeof x === 'object' ? x.t ?? '' : String(x ?? ''))).join(' | ')); return { heading: put, para: (s) => put(s), kv: put, table: put, get yazi() { return out.join('\n'); } }; };
+const pdf = () => { const out = [], put = (...a) => out.push(a.flat(9).map((x) => (x && typeof x === 'object' ? x.t ?? x.cells?.join(' ¦ ') ?? '' : String(x ?? ''))).join(' | ')); return { heading: put, para: (s) => put(s), kv: put, table: put, get yazi() { return out.join('\n'); } }; };
 const KAYNAK = { SkQ: 250, Sr: 250, uk: 4, Pk: 3.25, Ur: 400 };
 const devre = (no, P, o = {}) => ({ no: String(no), desc: 'Priz', kind: 'priz', phase: '3F', P, cos: 0.8, L: 20, S: 2.5, curve: 'B', In: 16, cable: 'NYM 5x2,5', ...o });
 /** Tek panolu proje ve ana pencere kancası */
@@ -152,4 +152,37 @@ test('armatür değişince PANO farkı yazar; tek düğme sembol ve cetvel güc�
   doc.redo(); assert.deepEqual(guc(), ['20', '20', '20']); assert.deepEqual(p.circuits.map((c) => c.P), [0.04, 0.05]);
   // tipi atanmamış armatüre projenin varsayılan tipi güç önermez
   S.blockMap = {}; S.params.defType = 'A'; assert.ok(!fark().some((x) => x.lum));
+});
+
+test('hak ediş: onaydan sonra değişen birim fiyatın farkı ayrı satırdır; seçenekle eski miktar onay fiyatında kalır', async () => {
+  const { normalizeProgress, computeAll, setLocked, progressCsv } = await import('../src/progress/model.js');
+  const { manualItem, mergeContract } = await import('../src/progress/contract.js');
+  const { progressSheets } = await import('../src/progress/workbook.js'), { checkFormulas } = await import('../src/progress/xlsxf.js');
+  const { writeProgressSection } = await import('../src/progress/report.js');
+  const it = manualItem({ poz: 'A', desc: 'Kablo', unit: 'm', qty: 100, price: 10 });
+  const st = normalizeProgress({ contract: { items: [it] }, periods: [{ no: 1, date: '2026-01-31', cum: { [it.id]: 40 } }, { no: 2, date: '2026-02-28', cum: { [it.id]: 60 } }, { no: 3, date: '2026-03-31', cum: { [it.id]: 100 } }], template: { vatPct: 20 } });
+  setLocked(st, st.periods[0], true); // 40 × 10 = 400
+  assert.doesNotMatch(progressCsv(st, computeAll(st), 1), /birim fiyat değişikliğinden/, 'fark yoksa satır da yok');
+  st.contract.items[0].price = 12;
+  const now = (k) => computeAll(st).icmal.map((I) => I.now[k]);
+  // varsayılan (belgelenen): 60 × 12 − 400 = 320; bunun 40 × 2 = 80'i önceki işin farkı; 3. dönem 40 × 12
+  assert.deepEqual([now('work'), now('redo')], [[400, 320, 480], [0, 80, 0]]);
+  assert.match(progressCsv(st, computeAll(st), 1), /birim fiyat değişikliğinden gelen kısmı[^\n]*;80;0;80/);
+  const D = pdf(); writeProgressSection(D, st, computeAll(st), 1); assert.match(D.yazi, /birim fiyat değişikliğinden gelen kısmı/);
+  const denet = () => { for (const upTo of [1, 2]) { const c = checkFormulas(progressSheets(st, computeAll(st), { upTo })); assert.deepEqual([c.errors, c.mismatches], [[], []]); } };
+  denet();
+  assert.equal(computeAll(st).icmal[1].now.total, 320, 'fark toplama ikinci kez girmez');
+  // onaylanan dönemde satır saklanır; eski onayda (redo yok) onay fiyatından bulunur
+  setLocked(st, st.periods[1], true); delete st.periods[1].snap.redo; assert.deepEqual(now('redo'), [0, 80, 0]); setLocked(st, st.periods[1], false);
+  // seçenek: 400 + 20 × 12 = 640; + 40 × 12; tamamlanınca 1120
+  st.contract.keepApproved = true;
+  assert.deepEqual([now('work'), now('redo')], [[400, 240, 480], [0, 0, 0]]);
+  assert.equal(computeAll(st).icmal[2].cum.work, 1120);
+  assert.ok(computeAll(st).q[1].warnings.some((w) => /onaylı tutarında kaldı, 80,00/.test(w)));
+  denet();
+  // onaylıdan az ölçüm: eksilen 10 m onay fiyatıyla düşer
+  st.periods[1].cum[it.id] = 30; assert.equal(now('work')[1], -100); st.periods[1].cum[it.id] = 60;
+  // seçim yeniden dondurmada ve kayıtta kalır
+  assert.equal(mergeContract(st.contract, { items: [] }).keepApproved, true);
+  assert.equal(normalizeProgress(JSON.parse(JSON.stringify(st))).contract.keepApproved, true);
 });

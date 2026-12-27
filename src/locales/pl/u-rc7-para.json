@@ -31,5 +31,9 @@
   "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "Ustawia moc symboli i zestawienia wybranego obwodu na moc przypisanej oprawy (jeden krok cofania)",
   "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "Zapisz moc opraw w symbolach i zestawieniu poleceniem AYDGUCYAZ",
   "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "Wyrównaj moc symboli i zestawienia do mocy opraw poleceniem AYDGUCYAZ albo popraw moc typu oprawy",
-  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Ustawia symbole na moc przypisanej oprawy i odświeża P obwodu; P wpisane ręcznie nie zmienia się"
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Ustawia symbole na moc przypisanej oprawy i odświeża P obwodu; P wpisane ręcznie nie zmienia się",
+  "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "Wyłączone: różnica ceny robót już zatwierdzonych wchodzi do następnego rozliczenia w osobnym wierszu. Włączone: nowa cena dotyczy tylko nowych ilości; zatwierdzone rozliczenia się nie zmieniają.",
+  "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "Przy zmianie ceny jednostkowej pozostaw zatwierdzone roboty w zatwierdzonej cenie",
+  "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "w tym z tytułu zmiany ceny jednostkowej (wcześniejsze roboty)",
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: cena jednostkowa zmieniła się po zatwierdzeniu — zatwierdzone {qty} {unit} pozostaje w zatwierdzonej kwocie, różnicy {amount} nie rozliczono"
 }

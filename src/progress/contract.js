@@ -52,7 +52,7 @@ export function keepIdentity(orig, fresh) {
 
 /** Boş sözleşme */
 export function emptyContract(currency = 'TRY') {
-  return { v: CONTRACT_VERSION, name: '', currency: currencyCode(currency, 'TRY'), frozenAt: null, source: '', includeWaste: true, items: [], baseline: [] };
+  return { v: CONTRACT_VERSION, name: '', currency: currencyCode(currency, 'TRY'), frozenAt: null, source: '', includeWaste: true, keepApproved: false, items: [], baseline: [] };
 }
 
 /** Sözleşme kalemini düzeltir (eksik alanlar, türler) */
@@ -82,6 +82,7 @@ export function normalizeContract(c) {
   c.currency = currencyCode(c.currency, 'TRY');
   c.name = str(c.name);
   c.includeWaste = c.includeWaste !== false;
+  c.keepApproved = c.keepApproved === true; // true: onaydan sonra değişen birim fiyat yalnız yeni miktara uygulanır (periods.js)
   const raw = (Array.isArray(c.items) ? c.items : []).filter((x) => x && typeof x === 'object');
   const items = raw.map((x, i) => keepIdentity(x, normalizeItem(x, i))); // kalem nesnelerinin kimliği korunur
   if (Array.isArray(c.items)) { c.items.length = 0; c.items.push(...items); } else c.items = items;
@@ -157,7 +158,7 @@ function convertMeasures(periods, id, k, unit) {
  *   ölçümler çevrilemez: birimi değişen ölçülmüş kalem kimliğini yeni kaleme vermez (300 m, 300 km sayılmasın)
  */
 export function mergeContract(oldC, newC, measured = new Set(), periods = null) {
-  const out = normalizeContract({ ...newC, items: [] });
+  const out = normalizeContract({ ...newC, keepApproved: oldC?.keepApproved, items: [] });
   const used = new Set(), prevOf = new Map(), olds = oldC?.items || [];
   // ölçümün anlamı poz birimindedir: birimi değişen kalem ancak ölçümü çevrilebiliyorsa eski kimliği alır
   const link = (n, o) => {

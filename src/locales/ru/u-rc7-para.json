@@ -31,5 +31,9 @@
   "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "Приводит мощность символов и таблицы выбранной цепи к мощности назначенного светильника (один шаг отмены)",
   "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "Запишите мощность светильников в символы и таблицу щита командой AYDGUCYAZ",
   "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "Приведите мощность символов и таблицы к мощности светильников командой AYDGUCYAZ или исправьте мощность типа светильника",
-  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Приводит символы к мощности назначенного светильника и обновляет P цепи; введённое вручную P не меняется"
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Приводит символы к мощности назначенного светильника и обновляет P цепи; введённое вручную P не меняется",
+  "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "Выкл.: разница цены ранее утверждённых работ входит в следующий акт отдельной строкой. Вкл.: новая цена применяется только к новому объёму; утверждённые акты не меняются.",
+  "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "При изменении расценки оставлять утверждённые работы по утверждённой цене",
+  "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "в том числе из-за изменения расценки (ранее выполненные работы)",
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag}: расценка изменилась после утверждения — ранее утверждённые {qty} {unit} остаются в утверждённой сумме, разница {amount} в акт не включена"
 }

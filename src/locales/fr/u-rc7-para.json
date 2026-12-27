@@ -29,5 +29,9 @@
   "Seçili devrenin sembol ve cetvel gücünü atanmış armatürün gücüne getirir (tek geri alma adımı)": "Aligne la puissance des symboles et du tableau du circuit choisi sur celle du luminaire affecté (une seule annulation)",
   "AYDGUCYAZ ile armatür güçlerini sembollere ve pano cetveline yazın": "Écrivez la puissance des luminaires dans les symboles et le tableau avec AYDGUCYAZ",
   "AYDGUCYAZ ile sembol ve cetvel gücünü armatür gücüne eşitleyin ya da armatür tipi gücünü düzeltin": "Alignez la puissance des symboles et du tableau sur celle des luminaires avec AYDGUCYAZ ou corrigez la puissance du type de luminaire",
-  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Aligne les symboles sur la puissance du luminaire affecté et renouvelle P du circuit ; un P saisi à la main n'est pas modifié"
+  "Sembollerin gücünü atanmış armatürün gücüne getirir, devrenin P değerini yeniler; elle yazılmış P değişmez": "Aligne les symboles sur la puissance du luminaire affecté et renouvelle P du circuit ; un P saisi à la main n'est pas modifié",
+  "Kapalı: önceden onaylanan işin fiyat farkı sonraki hak edişe ayrı satırla girer. Açık: yeni fiyat yalnız yeni miktara uygulanır; onaylı hak edişler değişmez.": "Désactivé : l'écart de prix des travaux déjà approuvés entre dans la situation suivante sur sa propre ligne. Activé : le nouveau prix ne s'applique qu'aux nouvelles quantités ; les situations approuvées ne changent pas.",
+  "Birim fiyat değişirse onaylı işler onay fiyatında kalsın": "Si un prix unitaire change, garder les travaux approuvés au prix approuvé",
+  "bunun birim fiyat değişikliğinden gelen kısmı (önceki işler)": "dont écart dû au changement de prix unitaire (travaux antérieurs)",
+  "{tag}: birim fiyat onaydan sonra değişti — önceden onaylanan {qty} {unit} iş onaylı tutarında kaldı, {amount} fark hak edişe yazılmadı": "{tag} : prix unitaire modifié après approbation — les {qty} {unit} déjà approuvés restent à leur montant approuvé, l'écart de {amount} n'a pas été facturé"
 }

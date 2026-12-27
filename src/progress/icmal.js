@@ -109,6 +109,8 @@ export function priceIndex(tpl, period) {
  */
 export function computeIcmal(tpl, q) {
   const acc = { work: 0, esc: 0, total: 0, vat: 0, gross: 0, dedTotal: 0, pay: 0 };
+  let redo = 0; // birim fiyat değişikliğinden gelen kısım (A'nın içindedir; yalnız gösterilir)
+  const addRedo = (r, v) => { r.prev.redo = redo; r.now.redo = v; redo = r.cum.redo = round(redo + v, 2); return r; };
   const dacc = new Map(), dname = new Map();
   const out = [];
   for (const P of q.periods) {
@@ -122,7 +124,7 @@ export function computeIcmal(tpl, q) {
       for (const k of Object.keys(acc)) acc[k] = cum[k];
       const ded = S.ded.filter((d) => d && typeof d === 'object').map((d) => ({ id: String(d.id), label: String(d.label || ''), now: n2(d, 'now'), prev: n2(d, 'prev'), cum: n2(d, 'cum') }));
       for (const d of ded) { dacc.set(d.id, d.cum); dname.set(d.id, d.label); }
-      out.push({ p, now, prev, cum: { ...cum }, pn: num(S.pn), escHow: String(S.escHow || 'none'), escTerms: Array.isArray(S.escTerms) ? S.escTerms : [], vatPct: num(S.vatPct), ded, frozen: true, warnings: [...P.warnings, ...warnings] });
+      out.push(addRedo({ p, now, prev, cum: { ...cum }, pn: num(S.pn), escHow: String(S.escHow || 'none'), escTerms: Array.isArray(S.escTerms) ? S.escTerms : [], vatPct: num(S.vatPct), ded, frozen: true, warnings: [...P.warnings, ...warnings] }, P.redo || 0));
       continue;
     }
     const A = P.work.now;
@@ -162,7 +164,7 @@ export function computeIcmal(tpl, q) {
     const prev = { ...acc };
     for (const k of Object.keys(acc)) acc[k] = round(acc[k] + now[k], 2);
     if (pay < 0) warnings.push(t('Ödenecek tutar negatif'));
-    out.push({ p, now, prev, cum: { ...acc }, pn: pi.pn, escHow, escTerms: pi.terms, vatPct: vp, ded, warnings: [...P.warnings, ...warnings] });
+    out.push(addRedo({ p, now, prev, cum: { ...acc }, pn: pi.pn, escHow, escTerms: pi.terms, vatPct: vp, ded, warnings: [...P.warnings, ...warnings] }, P.redo || 0));
   }
   return { rows: out };
 }
