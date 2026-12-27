@@ -136,3 +136,9 @@ test('FV şeması: silinen semboller eksik sayılır ve SEMAGUNCELLE ile tek ad�
   assert.equal(sembol().length, say); assert.equal(eski(), 0); assert.equal(doc.undoStack.length, adim + 1);
   doc.undo(); assert.equal(sembol().length, 0); assert.equal(eski(), 1);
 });
+
+test('işaret elle seçilen kompakt şalteri de izler: devre ya da ana şalter MCCB yapılınca şema eski sayılır, geri alınınca güncel', () => {
+  const { doc, project, c } = kur(), tek = () => bulgu(doc, project).filter((f) => f.code === 'PANO.CIZIMESKI').length;
+  assert.equal(tek(), 0); c.devKind = 'MCCB'; assert.equal(tek(), 1); delete c.devKind; assert.equal(tek(), 0);
+  project.list[1].mainKind = 'MCCB'; assert.equal(tek(), 1); delete project.list[1].mainKind; assert.equal(tek(), 0);
+});
