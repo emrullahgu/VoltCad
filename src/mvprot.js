@@ -357,7 +357,7 @@ export function coordinatePair(pair, pin, cti) {
     if (noU) { r.unk = true; r.reason = L(N_('{dev}: gerilim (kV) girilmedi'), { dev: noU.name }); continue; }
     const dIe = c.F === '1F' ? c.I : 0;
     const td = deviceTime(pair.down, c.I, dIe, 'down');
-    r.tdown = td.t; r.downStage = td.stage;
+    r.tdown = td.t; r.downStage = td.stage; if (td.gap) r.downGap = td.gap;
     // nokta tablosunda yalnız öteki uç eğrisi varsa süre farkı iyimserdir (üstte toplam açma, altta en küçük erime)
     if (pair.down.kind === 'fuse' && td.t != null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
     if (td.out) r.warn.push(L(N_('alt cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: td.stage, m: fmtL(td.M, 2) }));
@@ -391,6 +391,7 @@ const roundUp = (x, step) => {
 
 /**
  * "TMS öner": CTI'yı sağlayan en küçük I> / I0> zaman çarpanı (TMS veya TD), adımına yukarı yuvarlanmış.
+ * Alt cihazın süresi bir arıza durumunda bilinmiyorsa değer önerilmez (miss: nedeni): o durumda CTI'nın sağlandığı söylenemez.
  * Sabit zamanlı I> / I0> için en küçük t> önerilir. Diğer sabit zamanlı kademeler (I>>, I>>>, I0>>) belirleyiciyse "engel" bildirilir.
  */
 export function suggestTms(pair, res, cti, { step = 0.01, tStep = 0.01, min = NaN, max = NaN } = {}) {
@@ -399,6 +400,8 @@ export function suggestTms(pair, res, cti, { step = 0.01, tStep = 0.01, min = Na
   const { stages } = relayStages(up);
   const adj = stages.filter((s) => s.key === 'I1');
   if (!adj.length) return null;
+  const lost = res.cases.find((c) => c.downGap || (c.unk && (c.tdown == null || c.Iup == null || (c.tdown === Infinity && !c.noTrip))));
+  if (lost) return { items: [], blocked: [], miss: `${lost.label}: ${lost.downGap || lost.reason}` };
   const req = new Map(adj.map((s) => [s, { need: 0, cases: [] }]));
   const blocked = [];
   for (const c of res.cases) {

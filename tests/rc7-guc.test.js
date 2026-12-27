@@ -104,3 +104,12 @@ test('sigorta – kesici çifti: eğri yoksa her yerde nedeniyle "değerlendiril
   c = ko(F({ ptsMin: pointsText(min), ptsMax: pointsText(max) })); assert.equal(c.pairs[0].ok, true);
   c = ko(F({ ptsMax: pointsText(max) })); assert.equal(c.pairs[0].ok, null, 'en erken eğri yok');
 });
+
+test('TMS öner: alt cihaz bir arıza durumunda değerlendirilemiyorsa değer önerilmez, nedeni yazılır', () => {
+  const R1 = { id: 'r', kind: 'relay', name: 'Üst', U: 10, setMode: 'prim', ph: { I1: { on: true, mode: 'idmt', curve: 'IEC-SI', Is: 100, tms: 0.1, mul: 'TMS' } }, e: {} }, F = (o) => ({ id: 'f', kind: 'fuse', name: 'Alt', U: 10, ...o });
+  const pts = { ptsMin: '100; 50\n1000; 0.1', ptsMax: '120; 60\n1200; 0.15' }, ko = (f, pin) => coordinate({ devices: [R1, F(f)], pairs: { f: pin }, cti: 0.3 }).pairs[0].sugg;
+  let s = ko(pts, { Imax: 1000, Imin: 500 }); assert.equal(s.items.length, 1); assert.equal(s.miss, undefined);
+  s = ko(pts, { Imax: 5000, Imin: 500 }); assert.equal(s.items.length, 0, 'Ik maks eğri aralığının dışında: Ik min ile bulunan TMS önerilmez'); assert.match(s.miss, /Ik maks.*aralığı dışında/);
+  s = ko({ ptsMin: pts.ptsMin }, { Imax: 900 }); assert.equal(s.items.length, 0); assert.match(s.miss, /toplam açma eğrisi girilmedi/);
+  s = ko({}, { Imax: 900 }); assert.match(s.miss, /hazır sigorta eğrisi yoktur/);
+});
