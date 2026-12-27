@@ -24,7 +24,6 @@
   "{dev}: bu akımdaki en küçük erime öncesi I²t bilinmiyor": "{dev}: najmniejsze przedłukowe I²t przy tym prądzie nie jest znane",
   "{dev}: geçirdiği tepe akımı {up} ani açma eşiğini ({I} tepe) aşıyor ya da bu akım için girilmedi": "{dev}: przepuszczany prąd szczytowy przekracza próg bezzwłoczny {up} ({I} szczyt) lub nie został wprowadzony dla tego prądu",
   "üst kesici bu akımdan sonra ani açabilir; {dev} için geçirilen tepe akımı ya da üretici seçicilik tablosu girin": "powyżej tego prądu wyłącznik nadrzędny może zadziałać bezzwłocznie; wprowadź przepuszczany prąd szczytowy {dev} lub tabelę selektywności producenta",
-  "iki sigorta da gG, aynı gövde sisteminde (NH ya da D / D0) ve anma akımları oranı en az 1:1,6 değil; I²t değerlerini girin": "bezpieczniki nie są oba gG, w tym samym systemie (NH lub D / D0) i o stosunku prądów znamionowych co najmniej 1:1,6; wprowadź wartości I²t",
   "kompakt şalterin ısıl eğrisi girilmedi": "nie wprowadzono charakterystyki cieplnej MCCB",
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "w strefie przeciążeń granice normy nie są rozdzielone",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: klasa energii 3, najwyżej {a} A²s dla Icn {Icn} A (EN 60898-1:2019 załącznik ZA)",
@@ -34,5 +33,8 @@
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: brak sprawdzonej wartości granicznej normy dla {In} A (poniżej 16 A wybierz wykonanie NH)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "wartości graniczne normy dowodzą selektywności do {I}, powyżej nie można sprawdzić",
   "{I} üstünde standart sınır değerleri yetmiyor": "powyżej {I} wartości graniczne normy nie wystarczają",
-  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "selektywne do {I}, powyżej nie można sprawdzić: {why}"
+  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "selektywne do {I}, powyżej nie można sprawdzić: {why}",
+  "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "nie wprowadzono wartości I²t bezpieczników; reguła 1:1,6 z normy jest dowodem tylko dla par gG systemu NH od 16 A i do prądu próby",
+  "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}: wartość przepuszczanego I²t dotyczy {U} V, napięcie robocze jest nieznane",
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: przyjęto, że jedyna wartość I²t wprowadzona dla {I} A obowiązuje także przy większych prądach"
 }

@@ -24,7 +24,6 @@
   "{dev}: bu akımdaki en küçük erime öncesi I²t bilinmiyor": "{dev}: minimum pre-arcing I²t at this current is unknown",
   "{dev}: geçirdiği tepe akımı {up} ani açma eşiğini ({I} tepe) aşıyor ya da bu akım için girilmedi": "{dev}: its let-through peak exceeds the instantaneous trip threshold of {up} ({I} peak) or was not entered for this current",
   "üst kesici bu akımdan sonra ani açabilir; {dev} için geçirilen tepe akımı ya da üretici seçicilik tablosu girin": "above this current the upstream breaker may trip instantaneously; enter the let-through peak current of {dev} or the manufacturer's selectivity table",
-  "iki sigorta da gG, aynı gövde sisteminde (NH ya da D / D0) ve anma akımları oranı en az 1:1,6 değil; I²t değerlerini girin": "the two fuses are not both gG, of the same body system (NH or D / D0) and with a rating ratio of at least 1:1.6; enter the I²t values",
   "kompakt şalterin ısıl eğrisi girilmedi": "thermal curve of the MCCB not entered",
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "the limits of the standard are not separate in the overload zone",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: energy class 3, at most {a} A²s for Icn {Icn} A (EN 60898-1:2019 Annex ZA)",
@@ -34,5 +33,8 @@
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: no verified limit value of the standard for {In} A (below 16 A select the NH body)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "the limit values of the standard prove selectivity up to {I}, above it could not be checked",
   "{I} üstünde standart sınır değerleri yetmiyor": "the limit values of the standard are not sufficient above {I}",
-  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "selective up to {I}, above it could not be checked: {why}"
+  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "selective up to {I}, above it could not be checked: {why}",
+  "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "the I²t values of the fuses are not entered; the 1:1.6 rule of the standard is proof only for gG pairs with NH bodies from 16 A and up to the test current",
+  "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}: the let-through I²t value applies to {U} V, the operating voltage is unknown",
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: the single I²t value entered for {I} A was assumed valid at higher currents too"
 }

@@ -24,7 +24,6 @@
   "{dev}: bu akımdaki en küçük erime öncesi I²t bilinmiyor": "{dev}: kleinstes Schmelz-I²t bei diesem Strom unbekannt",
   "{dev}: geçirdiği tepe akımı {up} ani açma eşiğini ({I} tepe) aşıyor ya da bu akım için girilmedi": "{dev}: Der Durchlassstrom überschreitet die unverzögerte Auslöseschwelle von {up} ({I} Scheitelwert) oder wurde für diesen Strom nicht eingegeben",
   "üst kesici bu akımdan sonra ani açabilir; {dev} için geçirilen tepe akımı ya da üretici seçicilik tablosu girin": "Oberhalb dieses Stroms kann der vorgeschaltete Schalter unverzögert auslösen; Durchlassstrom von {dev} oder Selektivitätstabelle des Herstellers eingeben",
-  "iki sigorta da gG, aynı gövde sisteminde (NH ya da D / D0) ve anma akımları oranı en az 1:1,6 değil; I²t değerlerini girin": "Die beiden Sicherungen sind nicht beide gG, von gleicher Bauform (NH oder D / D0) und mit einem Nennstromverhältnis von mindestens 1:1,6; I²t-Werte eingeben",
   "kompakt şalterin ısıl eğrisi girilmedi": "Thermische Kennlinie des Kompaktleistungsschalters nicht eingegeben",
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "Im Überlastbereich sind die Grenzen der Norm nicht getrennt",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: Energiebegrenzungsklasse 3, höchstens {a} A²s bei Icn {Icn} A (EN 60898-1:2019 Anhang ZA)",
@@ -34,5 +33,8 @@
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: kein geprüfter Grenzwert der Norm für {In} A (unter 16 A die Bauform NH wählen)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "Mit den Grenzwerten der Norm ist die Selektivität bis {I} nachgewiesen, darüber nicht prüfbar",
   "{I} üstünde standart sınır değerleri yetmiyor": "Oberhalb von {I} reichen die Grenzwerte der Norm nicht aus",
-  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "selektiv bis {I}, darüber nicht prüfbar: {why}"
+  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "selektiv bis {I}, darüber nicht prüfbar: {why}",
+  "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "Die I²t-Werte der Sicherungen sind nicht eingegeben; die 1:1,6-Regel der Norm gilt nur für gG-Paare der Bauform NH ab 16 A und nur bis zum Prüfstrom als Nachweis",
+  "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}: Der Durchlass-I²t-Wert gilt für {U} V, die Betriebsspannung ist unbekannt",
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: Der einzelne für {I} A eingegebene I²t-Wert wurde auch für höhere Ströme als gültig angenommen"
 }

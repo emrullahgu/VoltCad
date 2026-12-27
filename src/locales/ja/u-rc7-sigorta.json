@@ -24,7 +24,6 @@
   "{dev}: bu akımdaki en küçük erime öncesi I²t bilinmiyor": "{dev}：この電流での最小溶断前I²tは不明です",
   "{dev}: geçirdiği tepe akımı {up} ani açma eşiğini ({I} tepe) aşıyor ya da bu akım için girilmedi": "{dev}：通過ピーク電流が{up}の瞬時引外ししきい値（ピーク{I}）を超えるか、この電流に対して未入力です",
   "üst kesici bu akımdan sonra ani açabilir; {dev} için geçirilen tepe akımı ya da üretici seçicilik tablosu girin": "この電流を超えると上位の遮断器が瞬時に動作する可能性があります。{dev}の通過ピーク電流またはメーカーの選択性表を入力してください",
-  "iki sigorta da gG, aynı gövde sisteminde (NH ya da D / D0) ve anma akımları oranı en az 1:1,6 değil; I²t değerlerini girin": "2つのヒューズが、ともにgG、同じ形式（NHまたはD / D0）、定格電流比1:1.6以上という条件を満たしません。I²t値を入力してください",
   "kompakt şalterin ısıl eğrisi girilmedi": "MCCBの熱動特性が未入力です",
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "過負荷領域で規格の限界が分離していません",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}：エネルギークラス3、Icn {Icn} Aで最大{a} A²s（EN 60898-1:2019附属書ZA）",
@@ -34,5 +33,8 @@
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}：{In} Aに対する確認済みの規格限界値がありません（16 A未満ではNH形を選択してください）",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "規格の限界値により{I}まで選択性が証明されます。それを超える範囲は確認できませんでした",
   "{I} üstünde standart sınır değerleri yetmiyor": "{I}を超えると規格の限界値では不十分です",
-  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "{I}まで選択性あり、それを超える範囲は確認できませんでした：{why}"
+  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "{I}まで選択性あり、それを超える範囲は確認できませんでした：{why}",
+  "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "ヒューズのI²t値が未入力です。規格の1:1.6則が根拠となるのは、NH形で16 A以上のgG同士、かつ試験電流までです",
+  "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}：通過I²t値は{U} Vでの値で、使用電圧が不明です",
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}：{I} Aに対して入力された唯一のI²t値を、より大きい電流でも有効と仮定しました"
 }

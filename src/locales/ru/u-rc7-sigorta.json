@@ -24,7 +24,6 @@
   "{dev}: bu akımdaki en küçük erime öncesi I²t bilinmiyor": "{dev}: наименьший преддуговой I²t при этом токе неизвестен",
   "{dev}: geçirdiği tepe akımı {up} ani açma eşiğini ({I} tepe) aşıyor ya da bu akım için girilmedi": "{dev}: пропускаемый пиковый ток превышает порог мгновенного расцепления {up} ({I}, пик) или не введён для этого тока",
   "üst kesici bu akımdan sonra ani açabilir; {dev} için geçirilen tepe akımı ya da üretici seçicilik tablosu girin": "выше этого тока вышестоящий выключатель может сработать мгновенно; введите пропускаемый пиковый ток {dev} или таблицу селективности изготовителя",
-  "iki sigorta da gG, aynı gövde sisteminde (NH ya da D / D0) ve anma akımları oranı en az 1:1,6 değil; I²t değerlerini girin": "предохранители не оба gG, одной системы (NH или D / D0) и с отношением номинальных токов не менее 1:1,6; введите значения I²t",
   "kompakt şalterin ısıl eğrisi girilmedi": "тепловая характеристика MCCB не введена",
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "в зоне перегрузки пределы стандарта не разделены",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: класс энергии 3, не более {a} А²с при Icn {Icn} А (EN 60898-1:2019, приложение ZA)",
@@ -34,5 +33,8 @@
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: нет проверенного предельного значения стандарта для {In} А (ниже 16 А выберите исполнение NH)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "предельные значения стандарта доказывают селективность до {I}, выше проверить не удалось",
   "{I} üstünde standart sınır değerleri yetmiyor": "выше {I} предельных значений стандарта недостаточно",
-  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "селективно до {I}, выше проверить не удалось: {why}"
+  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "селективно до {I}, выше проверить не удалось: {why}",
+  "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "значения I²t предохранителей не введены; правило 1:1,6 из стандарта служит доказательством только для пар gG системы NH от 16 А и до испытательного тока",
+  "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}: значение пропускаемого I²t относится к {U} В, рабочее напряжение неизвестно",
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: единственное значение I²t, введённое для {I} А, принято действительным и для больших токов"
 }

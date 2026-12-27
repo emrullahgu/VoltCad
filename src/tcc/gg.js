@@ -7,6 +7,7 @@
 // ısı kaybı azalır). Bilinen (Ik, tk) noktası için I ≤ Ik'da t ≥ tk·(Ik/I)², I ≥ Ik'da t ≤ tk·(Ik/I)². Ürün eğrisi gerekmez.
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { ggConventional } from './fuse.js';
+import { noTripI } from './devices.js';
 
 /**
  * gG kapıları ve 0,01 s'deki en küçük erime öncesi I²t (IEC 60269-1; bütün gövde tipleri, 16–1250 A):
@@ -101,8 +102,11 @@ function breakerEnvelope(m) {
 /** Ürün eğrisi / ayarı girilmiş cihaz: kendi modeli. Sigortada son veri noktasının ötesi kanıt değildir (erime I²t'si düşmeye, ark payı artmaya devam edebilir) */
 function modelEnvelope(m) {
   const c = m.dev.curves, s = m.dev.device.settings, own = c.min.length || c.max.length;
-  const inst = own ? null : m.std?.magLo ?? (m.model === 'ETU-LSIG' && s.Ii != null ? m.breaks[m.breaks.length - 2] : null);
-  const e = { lo: m.tmin, hi: m.tmax, pickLo: m.pickLo, pickHi: m.pickHi, fast: m.std?.magHi ?? m.instI, inst };
+  // kesicinin 50 ms'den önce açabildiği en küçük akım: üstünde süreler değil, sigortanın geçirdiği tepe akımı karar verir
+  const inst = isFuse(m) ? null : Math.min(own ? Infinity : m.std?.magLo ?? (m.model === 'ETU-LSIG' && s.Ii != null ? m.breaks[m.breaks.length - 2] : Infinity), noTripI(m, T_CURVE) ?? Infinity);
+  // standart modelin ani açma süresi (10 / 30 ms) tipik kabuldür: kanıtta 0,1 s
+  const hi = m.std && !own ? (I) => (I >= m.std.magHi ? P.mcb.magTime * (1 - 1e-9) : m.tmax(I)) : m.tmax;
+  const e = { lo: m.tmin, hi, pickLo: m.pickLo, pickHi: m.pickHi, fast: m.std?.magHi ?? m.instI, inst };
   if (!isFuse(m)) return e;
   const k = c.unit === 'xIn' ? m.dev.device.In : 1, last = (p) => Math.max(...p.map((x) => x[0])) * k, tol = m.dev.parametric.tol?.F || P.fuse.tol.F;
   const nLo = c.min.length ? last(c.min) : last(c.max) * (1 + tol[0]), nHi = c.max.length ? last(c.max) : last(c.min) * (1 + tol[1]);
@@ -120,9 +124,9 @@ function at(pts, I, below, above) {
   return z[1];
 }
 /** Enerji sınıfı 3 seçilmiş B / C otomatik sigortada {Icn, i2t} | null */
-export function class3(dev) {
+export function class3(dev, Un = null) {
   const Icn = +dev.device.icn3, In = dev.device.In;
-  if (dev.parametric.model !== 'MCB-60898' || !ICN3.includes(Icn)) return null;
+  if (dev.parametric.model !== 'MCB-60898' || !ICN3.includes(Icn) || Un > 440) return null; // EN 60898-1 en çok 440 V içindir
   const row = CLASS3[dev.device.curve]?.find(([max]) => In <= max);
   return row ? { Icn, i2t: row[1][Icn] } : null;
 }
@@ -149,7 +153,7 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
   [U, D].forEach((m, i) => { env[i] ||= gate ? breakerEnvelope(m) : modelEnvelope(m); });
   const [u, d] = env, uF = isFuse(U), dF = isFuse(D);
   const Ulim = (dev) => !(Un > 0) || !(+dev.letThrough.U > 0) || +dev.letThrough.U >= Un * 0.999; // geçirilen I²t gerilimle artar: daha düşük gerilimin verisi kanıt değildir
-  const cls = dF ? null : class3(D.dev), lt = D.dev.letThrough, volt = Ulim(D.dev);
+  const cls = dF ? null : class3(D.dev, Un), lt = D.dev.letThrough, volt = Ulim(D.dev);
   const own = lt.i2t.length > 0;
   /** Alt cihazın geçirdiği en büyük I²t */
   const pass = (I) => {
@@ -165,9 +169,12 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
     const { In, fuseSys, fuseClass } = U.dev.device, L = u.L || (fuseClass === 'gG' ? fuseLimits(In, fuseSys) : null), k = (L?.pre || []).filter((x) => x[0] >= I * (1 - 1e-9)).map((x) => x[1]);
     return k.length ? Math.max(...k) : null;
   };
-  // IEC 60269-2 ve 60269-3 madde 7.8: 16 A ve üstü gG'de 1:1,6 anma akımı oranı seçicidir (Tablo 113 deney değerleri bunun içindir)
+  // IEC 60269-2 madde 7.8: 16 A ve üstü NH gG'de 1:1,6 oranı madde 8.7.4'teki değerlere kadar seçicidir (Enel GSCL004 8.7, e-distribución NNL011 7.6).
+  // Sınır, alt sigortanın Tablo 113'teki en çok kesme I²t'sinin deney akımıdır (= iki kademe üstünün 1. noktası); üstünde sınır değerler kanıt vermez.
+  // Yalnız kullanıcı verisi yokken: girilen eğri, kapı ya da I²t oranla ezilmez
   const f = [U.dev.device, D.dev.device];
-  const ratio = uF && dF && f.every((x) => x.fuseClass === 'gG' && x.In >= 16 && x.fuseSys) && f[0].fuseSys === f[1].fuseSys && f[0].In / f[1].In >= P.fuse.ratioGG - 0.05 && !!GG_GATES[f[0].In] && !!GG_GATES[f[1].In] && Object.keys(GG_GATES).filter((x) => +x > f[1].In && +x <= f[0].In).length >= 2;
+  const ratio = uF && dF && f.every((x) => x.fuseClass === 'gG' && x.In >= 16 && x.fuseSys === 'NH') && !(gate && (hasCurve(U) || hasCurve(D) || u.L.own || d.L.own)) && !lt.i2t.length && !U.dev.letThrough.i2tPre.length && f[0].In / f[1].In >= P.fuse.ratioGG - 0.05 && !!GG_GATES[f[0].In] && !!GG_GATES[f[1].In] && Object.keys(GG_GATES).filter((x) => +x > f[1].In && +x <= f[0].In).length >= 2;
+  const ratioI = ratio ? NH_PRE[Object.keys(GG_GATES).filter((x) => +x > f[1].In)[1]][0][0] : 0;
   const crossed = (I) => !gate && !(D.tmax(I) + dt < U.tmin(I)); // ürün eğrileri örtüşüyor
   const i2tOk = (I) => { if (!uF) return null; const a = pass(I), b = pre(I); return a == null || b == null ? null : a < b; };
   const peak = (I) => at(D.dev.letThrough.ipeak, I, false, false);
@@ -177,13 +184,14 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
     if (!uF && u.inst != null && I > u.inst * (1 + 1e-9)) { const p = peak(I); return p != null && p <= SQ2 * u.inst && p < SQ2 * I; } // ani açma: sigortanın geçirdiği tepe, açma eşiğinin tepesini aşmamalı
     if (d.hi(I) + dt < lo && (!uF || lo >= (u.gate ? 0.1 : T_CURVE) * (1 - 1e-9))) return true;
     const e = i2tOk(I);
-    return e ?? (ratio && !crossed(I));
+    return e ?? (I <= ratioI * (1 + 1e-9) && !crossed(I));
   };
   const Ia = from ?? Math.min(u.pickLo, d.pickLo) * 0.98, n = 400, xs = [], q = Math.log(Ib / Ia) / n;
   const marks = [u, d].flatMap((e) => [e.pickLo, e.pickHi, e.fast, e.inst, e.nLo, ...(e.L ? [...e.L.g, ...e.L.pre.map((x) => x[0])] : [])]);
   for (const m of [U, D]) if (m.std || m.model === 'ETU-LSIG') marks.push(...m.breaks);
   for (const l of [lt.i2t, lt.ipeak, U.dev.letThrough.i2tPre]) marks.push(...l.map((x) => x[0]));
   if (cls) marks.push(cls.Icn);
+  if (ratio) marks.push(ratioI);
   for (let i = 0; i <= n; i++) xs.push(Ia * Math.exp(q * i));
   for (const x of marks) if (x > Ia && x < Ib) xs.push(x * (1 - 1e-6), x, x * (1 + 1e-6));
   xs.sort((a, b) => a - b);
@@ -194,7 +202,7 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
       for (let i = 0; i < 50 && b / a > 1 + 1e-9; i++) { const m = Math.sqrt(a * b); if (ok(m)) a = m; else b = m; }
       first = b;
     }
-    if (first == null && uF && !dF && u.lo(x) !== Infinity && !(d.hi(x) + dt < u.lo(x) && u.lo(x) >= T_CURVE)) i2t = true;
+    if (first == null && uF && (!dF || i2tOk(x)) && u.lo(x) !== Infinity && !(d.hi(x) + dt < u.lo(x) && u.lo(x) >= T_CURVE)) i2t = true;
     // kesin seçici değil: üst cihaz en geç, alt cihazın en erken çalışmasından önce kesiyor
     if (bad == null && gate && isFinite(u.hi(x)) && d.lo(x) >= u.hi(x)) bad = x;
     prev = x;
@@ -202,6 +210,8 @@ export function fusePair(U, D, { Ia: from = null, Ib, dt = 0, gates = [], Un = n
   if (i2t) used.push(own ? { k: 'let', d: D.dev.name, U: +lt.U || null } : { k: 'cls', d: D.dev.name, ...cls });
   const out = { first, bad, fast: d.fast, pickHi: d.pickHi, gate, i2t, ratio: ratio && first == null, used, why: '' };
   if (first == null) return out;
+  // kanıt daha önce bitse de kullanıcının I²t değerleri Ik'de seçiciliği çürütüyorsa sonuç "kontrol edilemedi" değildir
+  if (!gate && own && volt && (U.dev.letThrough.i2tPre.length > 0 || !!u.nLo) && i2tOk(Ib) === false) return { ...out, why: 'i2t', v: { a: pass(Ib), b: pre(Ib) }, hard: true };
   const I = first * (1 + 2e-6), a = pass(I), b = uF ? pre(I) : null;
   if (!uF && u.inst != null && first >= u.inst * (1 - 1e-6)) return { ...out, why: lt.ipeak.length ? 'peak' : 'nopeak', v: { I: SQ2 * u.inst } };
   if (uF && !dF && first >= d.fast * (1 - 1e-6)) {

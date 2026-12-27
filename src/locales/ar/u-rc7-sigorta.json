@@ -24,7 +24,6 @@
   "{dev}: bu akımdaki en küçük erime öncesi I²t bilinmiyor": "{dev}: أصغر I²t قبل التقوّس عند هذا التيار غير معروف",
   "{dev}: geçirdiği tepe akımı {up} ani açma eşiğini ({I} tepe) aşıyor ya da bu akım için girilmedi": "{dev}: تيار الذروة الممرَّر يتجاوز عتبة الفصل اللحظي للجهاز {up} ({I} ذروة) أو لم يُدخل لهذا التيار",
   "üst kesici bu akımdan sonra ani açabilir; {dev} için geçirilen tepe akımı ya da üretici seçicilik tablosu girin": "فوق هذا التيار قد يفصل القاطع العلوي لحظيًا؛ أدخل تيار الذروة الممرَّر للجهاز {dev} أو جدول الانتقائية من الشركة المصنعة",
-  "iki sigorta da gG, aynı gövde sisteminde (NH ya da D / D0) ve anma akımları oranı en az 1:1,6 değil; I²t değerlerini girin": "لا يحقق المصهران معًا الشروط: كلاهما gG ومن نظام الجسم نفسه (NH أو D / D0) ونسبة التيارين الاسميين 1:1.6 على الأقل؛ أدخل قيم I²t",
   "kompakt şalterin ısıl eğrisi girilmedi": "لم يُدخل المنحنى الحراري لقاطع MCCB",
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "حدود المعيار غير منفصلة في منطقة الحمل الزائد",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}: فئة الطاقة 3، {a} A²s على الأكثر عند Icn {Icn} A (EN 60898-1:2019 الملحق ZA)",
@@ -34,5 +33,8 @@
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}: لا توجد قيمة حدّية مؤكدة في المعيار للتيار {In} A (دون 16 A اختر جسم NH)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "القيم الحدّية للمعيار تثبت الانتقائية حتى {I}، وما فوقها تعذّر فحصه",
   "{I} üstünde standart sınır değerleri yetmiyor": "القيم الحدّية للمعيار غير كافية فوق {I}",
-  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "انتقائي حتى {I}، وما فوقه تعذّر فحصه: {why}"
+  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "انتقائي حتى {I}، وما فوقه تعذّر فحصه: {why}",
+  "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "لم تُدخل قيم I²t للمصهرين؛ قاعدة 1:1.6 في المواصفة دليل فقط لأزواج gG ذات جسم NH من 16 A فأعلى وحتى تيار الاختبار",
+  "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}: قيمة I²t الممرَّرة تخص {U} V وجهد التشغيل غير معروف",
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: افتُرض أن قيمة I²t الوحيدة المُدخلة عند {I} A صالحة أيضًا للتيارات الأعلى"
 }

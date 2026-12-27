@@ -69,13 +69,13 @@ test('kesici üstte, sigorta altta: ani açma eşiğine kadar; üstünde sigorta
 });
 
 test('sigorta – sigorta: 1:1,6 kuralı, kullanıcı verisi önceliklidir; aM ve tabloda olmayan In kontrol edilemedi', () => {
-  let r = E(F(100), F(63), 50000); assert.equal(r.level, 'tam'); assert.match(pairText(r), /7\.8/);
+  let r = E(F(100), F(63), 2000); assert.equal(r.level, 'tam'); assert.match(pairText(r), /7\.8/);
   assert.equal(E(F(100), F(80), 5000).level, 'bilinmiyor'); assert.equal(E(F(50), F(100), 5000).level, 'yok');
   r = E(F(100, { fuseSys: '' }), F(63, { fuseSys: '' }), 5000); assert.equal(r.level, 'bilinmiyor'); assert.equal(E(F(100), F(63, { fuseSys: 'D' }), 5000).level, 'bilinmiyor');
   // ürün eğrileri ve I²t: oran kuralı veriyi ezmez
   const cv = (k) => ({ unit: 'A', min: [[1.4 * k, 7200], [4 * k, 20], [15 * k, 0.08], [30 * k, 0.012]], max: [[1.6 * k, 7200], [4.6 * k, 20], [17 * k, 0.08], [34 * k, 0.012]] });
   const u = (lt) => F(160, {}, { curves: cv(160), lt }), d = (lt) => F(63, {}, { curves: cv(63), lt });
-  assert.equal(E(u(), d(), 20000).level, 'tam');
+  assert.equal(E(u(), d(), 2000).level, 'tam'); assert.equal(E(u(), d(), 20000).level, 'bilinmiyor', 'oran yalnız deney akımına kadar kanıttır');
   r = E(u({ i2tPre: [[20000, 5e4]] }), d({ i2t: [[3000, 6e4]], U: 400 }), 20000); assert.equal(r.level, 'kısmi'); assert.equal(r.basis, 'I²t');
   r = E(F(63, { fuseClass: 'aM' }), M('B', 10), 1000); assert.equal(r.level, 'bilinmiyor'); assert.match(pairText(r), /aM/);
   r = E(F(35), M('B', 10), 1000); assert.equal(r.level, 'bilinmiyor'); assert.match(pairText(r), /35 A için doğrulanmış/);
@@ -84,7 +84,7 @@ test('sigorta – sigorta: 1:1,6 kuralı, kullanıcı verisi önceliklidir; aM v
 test('ürün eğrisi girilmiş sigorta: 50 ms altında ve son noktanın ötesinde eğri kanıt sayılmaz', () => {
   const cv = { unit: 'A', min: [[80, 3600], [160, 100], [300, 5], [600, 0.3], [1500, 0.02]], max: [[90, 3600], [200, 100], [400, 5], [800, 0.3], [2000, 0.02]] };
   const u = (lt) => F(63, { fuseSys: '' }, { curves: cv, lt });
-  let r = E(u(), M('B', 10), 6000); assert.equal(r.level, 'bilinmiyor'); assert.ok(r.Is > 1000 && r.Is < 1500, String(r.Is)); assert.match(pairText(r), /kadar seçici, üstü kontrol edilemedi: .*I²t girilmedi/);
+  let r = E(u(), M('B', 10), 6000); assert.equal(r.level, 'bilinmiyor'); assert.ok(r.Is > 800 && r.Is < 900, String(r.Is)); assert.match(pairText(r), /kadar seçici, üstü kontrol edilemedi: .*I²t girilmedi/);
   const b = M('B', 10, 0, { i2t: [[500, 1500], [6000, 20000]], U: 400 });
   r = E(u({ i2tPre: [[3000, 12000]] }), b, 6000); assert.equal(r.level, 'kısmi'); assert.equal(r.basis, 'I²t'); assert.ok(r.Is > 3000 && r.Is < 6000);
   assert.equal(E(u({ i2tPre: [[3000, 25000]] }), b, 6000).level, 'tam');
@@ -155,4 +155,28 @@ test('pencereler: TCC kartında gövde, enerji sınıfı ve I²t girişi sonucu 
   assert.deepEqual(st().devices[1].letThrough.i2t, [[6000, 50000]]); assert.equal(res().level, 'bilinmiyor', 'kullanıcı verisi sınıf sınırının yerine geçer');
   host.project().ext.mvprot = { devices: [{ id: 'f', kind: 'fuse', name: 'S1', U: 0.4, In: 63 }], pairs: {} };
   const b2 = await openDialog(host, kor.openEditor); assert.match(b2.textContent, /AG gG sigorta In/); assert.doesNotMatch(b2.textContent, /eğri girilmedi/);
+});
+
+test('bağımsız denetim: kanıtsız "tam seçici" verilmez', () => {
+  const cv = (k) => ({ unit: 'A', min: [[1.4 * k, 7200], [4 * k, 20], [15 * k, 0.08], [30 * k, 0.012], [100 * k, 0.001]], max: [[1.6 * k, 7200], [4.6 * k, 20], [17 * k, 0.08], [34 * k, 0.012], [110 * k, 0.0011]] });
+  // 1:1,6 oranı madde 8.7.4 deney akımına kadar kanıttır (63 A: 2,3 kA); D / D0 için doğrulanmış deney akımı yoktur
+  assert.equal(E(F(100), F(63), 2300).level, 'tam'); let r = E(F(100), F(63), 50000); assert.equal(r.level, 'bilinmiyor'); assert.ok(Math.abs(r.Is - 2300) < 0.1); assert.match(pairText(r), /2,3 kA değerine kadar seçici.*1:1,6/);
+  assert.equal(E(F(100, { fuseSys: 'D' }), F(63, { fuseSys: 'D' }), 2300).level, 'bilinmiyor');
+  // oran, kullanıcının eğrisini / kapı tablosunu ezmez
+  assert.notEqual(E(F(100), F(63, {}, { curves: cv(130) }), 2000).level, 'tam');
+  assert.notEqual(E(F(100), F(63), 2000, { gates: [{ In: 63, Imin10: 300, Imax5: 900, Imin01: 1500, Imax01: 3000 }] }).level, 'tam');
+  // üst kesicinin ürün eğrisi ani bölgede (10 ms) sigortanın 1 ms'siyle karşılaştırılamaz: tepe akımı gerekir
+  const brk = (lt) => normalizeTccDevice(newTccDevice('TM-60947', { In: 400, curves: { unit: 'A', min: [[450, 7200], [2400, 10], [3200, 0.02], [3300, 0.01], [40000, 0.01]], max: [[520, 7200], [2400, 20], [4800, 0.03], [40000, 0.03]] }, letThrough: lt }));
+  r = E(brk(), F(63, {}, { curves: cv(63) }), 20000); assert.equal(r.level, 'bilinmiyor'); assert.ok(r.Is > 2400 && r.Is < 3200); assert.match(pairText(r), /tepe akımı/);
+  assert.equal(E(brk(), F(63, {}, { curves: cv(63), lt: { ipeak: [[2400, 3300], [20000, 3400]] } }), 20000).level, 'tam');
+  // otomatik sigortanın 10 ms'lik ani açma süresi tipik kabuldür; standart yalnız 0,1 s altını verir
+  r = E(F(63, {}, { curves: cv(63) }), M('B', 10), 1050); assert.equal(r.level, 'bilinmiyor'); assert.ok(r.Is > 800 && r.Is < 945, String(r.Is));
+  // EN 60898-1 440 V'a kadardır
+  assert.notEqual(E(F(160), M('B', 16, 6000), 6000, { Un: 690 }).level, 'tam');
+  // çalışma gerilimi bilinmiyorsa ve tek değer yukarı uzatıldıysa sonuçta yazılır
+  r = E(F(63), M('B', 16, 0, { i2t: [[500, 1500], [3000, 6000]], U: 230 }), 2500, { Un: null }); assert.match(pairText(r), /230 V içindir, çalışma gerilimi bilinmiyor/);
+  r = E(F(160, {}, { curves: cv(160), lt: { i2tPre: [[1000, 9e5]] } }), F(63, {}, { curves: cv(63), lt: { i2t: [[1000, 2e4]] } }), 50000); assert.match(pairText(r), /1.?000 A için girilen tek I²t değeri/); assert.match(pairText(r), /gerilimi girilmedi/);
+  // aşırı yükte örtüşen çiftte "ani açma bölgesi ayrık" kanıtsız yazılmaz
+  const f40 = F(40, { fuseSys: '' }, { curves: { unit: 'A', min: [[52, 3600], [80, 20], [300, 1], [600, 0.06], [1200, 0.01]], max: [[64, 3600], [100, 20], [340, 1], [650, 0.06], [1300, 0.01]] } });
+  r = E(f40, M('C', 32), 900); assert.ok(r.overloadOverlap); assert.equal(r.level, 'bilinmiyor'); assert.doesNotMatch(pairText(r), /bölgesi ayrık|ayrık \(/);
 });

@@ -24,7 +24,6 @@
   "{dev}: bu akımdaki en küçük erime öncesi I²t bilinmiyor": "{dev} : I²t de préarc minimal inconnu à ce courant",
   "{dev}: geçirdiği tepe akımı {up} ani açma eşiğini ({I} tepe) aşıyor ya da bu akım için girilmedi": "{dev} : son courant crête limité dépasse le seuil instantané de {up} ({I} crête) ou n’a pas été saisi pour ce courant",
   "üst kesici bu akımdan sonra ani açabilir; {dev} için geçirilen tepe akımı ya da üretici seçicilik tablosu girin": "au-delà de ce courant, le disjoncteur amont peut déclencher instantanément ; saisissez le courant crête limité de {dev} ou la table de sélectivité du fabricant",
-  "iki sigorta da gG, aynı gövde sisteminde (NH ya da D / D0) ve anma akımları oranı en az 1:1,6 değil; I²t değerlerini girin": "les deux fusibles ne sont pas tous deux gG, de même type (NH ou D / D0) et avec un rapport de calibres d’au moins 1:1,6 ; saisissez les valeurs I²t",
   "kompakt şalterin ısıl eğrisi girilmedi": "courbe thermique du disjoncteur en boîtier moulé non saisie",
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "les limites de la norme ne sont pas séparées dans la zone de surcharge",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev} : classe d’énergie 3, au plus {a} A²s pour Icn {Icn} A (EN 60898-1:2019 annexe ZA)",
@@ -34,5 +33,8 @@
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev} : aucune valeur limite vérifiée de la norme pour {In} A (au-dessous de 16 A, choisissez le type NH)",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "les valeurs limites de la norme prouvent la sélectivité jusqu’à {I}, au-delà contrôle impossible",
   "{I} üstünde standart sınır değerleri yetmiyor": "les valeurs limites de la norme ne suffisent pas au-delà de {I}",
-  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "sélectif jusqu’à {I}, au-delà contrôle impossible : {why}"
+  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "sélectif jusqu’à {I}, au-delà contrôle impossible : {why}",
+  "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "les valeurs I²t des fusibles ne sont pas saisies ; la règle 1:1,6 de la norme ne vaut preuve que pour les paires gG de type NH à partir de 16 A et jusqu’au courant d’essai",
+  "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev} : la valeur I²t passante vaut pour {U} V, la tension de service est inconnue",
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev} : la valeur I²t unique saisie pour {I} A a été supposée valable aussi pour des courants plus élevés"
 }

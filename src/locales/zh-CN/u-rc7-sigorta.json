@@ -24,7 +24,6 @@
   "{dev}: bu akımdaki en küçük erime öncesi I²t bilinmiyor": "{dev}：该电流下的最小弧前 I²t 未知",
   "{dev}: geçirdiği tepe akımı {up} ani açma eşiğini ({I} tepe) aşıyor ya da bu akım için girilmedi": "{dev}：其允通峰值电流超过 {up} 的瞬时脱扣阈值（峰值 {I}），或未输入该电流下的值",
   "üst kesici bu akımdan sonra ani açabilir; {dev} için geçirilen tepe akımı ya da üretici seçicilik tablosu girin": "超过该电流后上级断路器可能瞬时脱扣；请输入 {dev} 的允通峰值电流或制造商选择性表",
-  "iki sigorta da gG, aynı gövde sisteminde (NH ya da D / D0) ve anma akımları oranı en az 1:1,6 değil; I²t değerlerini girin": "两个熔断器未同时满足：均为 gG、同一结构型式（NH 或 D / D0）且额定电流比至少为 1:1.6；请输入 I²t 值",
   "kompakt şalterin ısıl eğrisi girilmedi": "未输入 MCCB 热脱扣曲线",
   "aşırı yük bölgesinde standardın sınırları ayrık değil": "在过载区标准限值未分开",
   "{dev}: enerji sınıfı 3, Icn {Icn} A için en çok {a} A²s (EN 60898-1:2019 Ek ZA)": "{dev}：能量等级 3，Icn {Icn} A 时最多 {a} A²s（EN 60898-1:2019 附录 ZA）",
@@ -34,5 +33,8 @@
   "{dev}: {In} A için doğrulanmış standart sınır değeri yok (16 A altında gövdeyi NH seçin)": "{dev}：没有 {In} A 的经核实标准限值（16 A 以下请选择 NH 型）",
   "{I} değerine kadar seçici olduğu standart sınır değerleriyle kanıtlanıyor, üstü kontrol edilemedi": "标准限值可证明 {I} 以内具有选择性，超过部分无法检查",
   "{I} üstünde standart sınır değerleri yetmiyor": "超过 {I} 时标准限值不足以判断",
-  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "{I} 以内具有选择性，超过部分无法检查：{why}"
+  "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "{I} 以内具有选择性，超过部分无法检查：{why}",
+  "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "未输入熔断器的 I²t 值；标准的 1:1.6 规则仅对 16 A 及以上、NH 型 gG 熔断器组合且在试验电流以内可作为依据",
+  "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}：允通 I²t 值对应 {U} V，工作电压未知",
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}：假定针对 {I} A 输入的唯一 I²t 值在更大电流下同样有效"
 }

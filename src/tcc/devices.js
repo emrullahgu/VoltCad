@@ -250,10 +250,10 @@ export function iaFor(model, t) {
  * değil proje kabulüyse (t6 girilmemiş) kesin açma yalnız ani bölgede sayılır: 1,2·Ii. Model geçersizse null, sürede açmıyorsa Infinity
  */
 export const tripIa = (model, t) => (model?.ok && model.model === 'TM-60947' && model.std && !model.dev.parametric.t6 ? model.breaks[1] : iaFor(model, t));
-/** Ani açmama sınırı: cihazın 0,1 s'den kısa sürede açabileceği en küçük akım (A); hiç açmıyorsa Infinity, model geçersizse null */
-export function noTripI(model) {
+/** Ani açmama sınırı: cihazın t'den (0,1 s) kısa sürede açabileceği en küçük akım (A); hiç açmıyorsa Infinity, model geçersizse null */
+export function noTripI(model, t = P.mcb.magTime) {
   if (!model?.ok) return null;
-  const fast = (I) => model.tmin(I) < P.mcb.magTime * (1 - 1e-6);
+  const fast = (I) => model.tmin(I) < t * (1 - 1e-6);
   let lo = model.pickLo * 0.99, hi = lo * 2, g = 0;
   while (!fast(hi) && g++ < 40) hi *= 2;
   if (!fast(hi)) return Infinity;
