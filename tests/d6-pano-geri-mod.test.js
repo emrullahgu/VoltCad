@@ -90,6 +90,17 @@ test('ana şalter önerisi: bir trafo devre dışı, kuplaj kapalıyken geçen a
   assert.ok(Math.abs(hesap([pano('A', 40, { ks: 0.5 }), pano('B', 30, { ks: 0.8 })], NET).a.netLoad.I - 79.39) < 0.05);
 });
 
+test('pano yalnız kendi yükünü taşıdığı modda kendi talep akımıyla denetlenir: hat düşümü sınırdaki ana şaltere yeni hata vermez', () => {
+  // 55 kW → 99,23 A (en yüklü faz 230 V ile 99,64 A) ≤ 100 A; yük akışı düşük gerilimde aynı yükü 100,6 A bulur
+  const uzun = (S = 50) => ({ cable: `NYY 4x${S}`, L: 60, S, mat: 'Cu' }), A = () => pano('A', 55, { feeder: uzun(), mainIn: 100 });
+  const sinir = { ...NET, modes: [NET.modes[0], { ...MOD, name: 'T1 arızalı', sw: { 'M:A': 'open', 'Q:K1': 'closed' } }] };
+  const r = hesap([A(), pano('B', 5)], sinir); assert.equal(r.a.warnMain, false); assert.equal(r.q.status, hesap([A(), pano('B', 5)], null).q.status);
+  // B girişi A'nın yükünü de taşır: 99,23 + 9,02 = 108,25 A → 125 A
+  assert.ok(Math.abs(r.res.get('B').netLoad.I - (I(55) + I(5))) < 0.5, String(r.res.get('B').netLoad.I)); assert.equal(r.res.get('B').main, 125);
+  // yedek jeneratör ve aynı baradaki KGK / GES de panonun kendi yükünü büyütmez
+  for (const kind of ['gen', 'ups', 'pv', 'storage', 'trafo']) assert.equal(hesap([A()], { sources: [{ id: 'G1', kind, name: 'G1', bus: 'A', role: kind === 'gen' ? 'backup' : 'normal', params: {}, sw: {} }] }).a.warnMain, false, kind);
+});
+
 test('elle girilen ana şalter ve besleme kablosu mod akımıyla denetlenir', () => {
   const L = [pano('A', 40, { mainIn: 100 }), pano('B', 30)], { a, q } = hesap(L, NET);
   assert.equal(a.warnMainBy, 'mode'); assert.equal(q.status, 'bad'); assert.match(q.level.find((x) => x.code === 'PNL.MAIN').text, /100 A < 126,3 A.*T2 arızalı/); assert.match(main(L[0], a).message, /T2 arızalı/);
@@ -110,6 +121,8 @@ test('komşu baranın yükü eksikse, kuplajlı mod yoksa ya da hesap yapılamaz
   const modsuz = hesap([pano('A', 40), pano('B', 30)], { ...NET, modes: [] });
   assert.equal(modsuz.q.status, 'unchecked', JSON.stringify(modsuz.q)); assert.match(loadunk(modsuz.q), /K1.*ISLETMEMODU/); assert.equal(pack.rules.find((x) => x.code === 'PNL.LOADUNK').check({ pn: pano('A', 40), res: modsuz.a }).fixCmd, 'ISLETMEMODU');
   assert.equal(loadunk(hesap([pano('A', 40), pano('B', 30)], { ...NET, modes: [], couplings: [{ ...K1, locked: true }] }).q), '');
+  // kuplajlı mod var ama hesaba katılmıyor: "Önerilen modları ekle" onu yeniden eklemez, giderme yolu kutudur
+  const kapali = loadunk(hesap([pano('A', 40), pano('B', 30)], { ...NET, modes: [NET.modes[0], { ...MOD, active: false }] }).q); assert.match(kapali, /T2 arızalı.*hesaba kat/); assert.doesNotMatch(kapali, /Önerilen/);
   const B2 = pano('B', 30); B2.circuits.push({ ...B2.circuits[0], no: '2', P: '' });
   assert.equal(hesap([pano('A', 40, { mainIn: 100 }), B2], NET).q.status, 'bad');
   const off = setPanelLoad(() => { throw new Error('x'); }), w = console.warn; console.warn = () => {};

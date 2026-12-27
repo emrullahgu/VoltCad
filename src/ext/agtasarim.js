@@ -17,7 +17,8 @@ import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, normalizeNet, EARTHING } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
-import { VIEW_KINDS, VIEW_KEYS, PAGE_MARK_RE, pageKey, pageKeyLegacy } from '../net/views.js';
+import { VIEW_KINDS, VIEW_KEYS, PAGE_MARK_RE, pageKey, pageKeyLegacy, modePages } from '../net/views.js';
+import { registerPack } from '../rules.js';
 import {
   WIZ_STEPS, WIZ_SOURCE_KINDS, WIZ_BACKUP_KINDS, WIZ_SAMPLE, WIZ_KEY, CIRCUIT_DEFAULTS, normalizeWizard, buildWizardProject, wizardDimension,
   wizardReport, reportLines, reportCsv, viewOps, mergeBuild, normalizeFavorites, wizardModel, nextCircuitNo, setSourceKind,
@@ -159,6 +160,42 @@ export function generateViews(o = {}, { apply = false, M = null, doc = null } = 
 }
 /** ops.js applyOps (getApi yalnız geçerli belgede çalışır; önizleme / model belgesi için doğrudan) */
 const applyOpsOn = (d, ops, opts) => opsApply(d, ops, opts);
+
+// ---------------------------------------------------------------- eskiyen pafta
+let staleMemo = { key: null, val: null };
+/** Paftadaki değer yazılarının sayımı: yalnız rakamlar (çıktı dili ve ayırıcı değişse de aynı), antet hariç */
+const pageDigits = (ents) => { const m = new Map(); for (const e of ents) if (e.type === 'TEXT' && !/ANTET$/i.test(e.layer)) { const k = `${e.layer.toUpperCase()}|${String(e.text).replace(/\D/g, '')}`; m.set(k, (m.get(k) || 0) + 1); } return m; };
+/**
+ * Değerleri (trafo gücü, kablo, yük, Ik…) şimdiki ağa uymayan paftalar. Pafta aynı görünümlerle yeniden kurulur, çizim değişmez.
+ * @returns {{key: string, name: string}[]} name: işletme modu; mod artık yoksa ''
+ */
+export function stalePages(doc = mdoc()) {
+  const drawn = new Map();
+  for (const it of doc?.items?.values?.() || []) { const m = String(it.e?._vcnet ?? ''); if (PAGE_MARK_RE.test(m)) { if (!drawn.has(m.slice(3))) drawn.set(m.slice(3), []); drawn.get(m.slice(3)).push(it.e); } }
+  if (!drawn.size) return [];
+  const P = getHost()?.project?.(), have = [...drawn].map(([k, E]) => [k, pageDigits(E), VIEW_KEYS.filter((v) => E.some((e) => e.layer?.toUpperCase() === VIEW_KINDS[v].layer))]);
+  let key = null;
+  try { key = JSON.stringify([P?.list, P?.source, P?.ext?.loadflow, doc.net ?? null, doc.sc2 ?? null, doc.items.size, have.map(([k, m, v]) => [k, [...m], v])]); } catch { key = null; }
+  if (key && staleMemo.key === key) return staleMemo.val;
+  const M = currentNetModel(), modes = modesOf(M, { all: true }), out = [];
+  for (const [k, now, views] of have) {
+    const mode = modes.find((m) => pageKey(m.id) === k || pageKeyLegacy(m.id) === k);
+    if (!mode) { out.push({ key: k, name: '' }); continue; }
+    let sc = null;
+    if (views.includes('sc')) { try { sc = getShortCircuit() || null; } catch { sc = null; } }
+    const pg = modePages(M, { modes: [mode], views, sc, lf: views.includes('load') ? (id) => { try { return loadFlowResult({ mode: id }); } catch { return null; } } : null }).pages[0], want = pageDigits(pg.entities);
+    if (want.size !== now.size || [...want].some(([t, n]) => now.get(t) !== n)) out.push({ key: k, name: mode.name });
+  }
+  staleMemo = { key, val: out };
+  return out;
+}
+registerPack({
+  id: 'agview', name: t('İşletme modu tek hat paftaları'), version: '1', source: 'net', builtin: true, desc: t('Çizimdeki AGGORUNUM paftası projedeki değerlere uymuyor'),
+  rules: [{
+    code: 'NET.PAFTA', scope: 'project', severity: 'warning', clause: '', title: t('Çizimdeki AGGORUNUM paftası projedeki değerlere uymuyor'), fix: t('Paftayı AGGORUNUM ile yeniden çizin'), fixCmd: 'AGGORUNUM',
+    check: (_, ctx) => (ctx?.doc && ctx.doc === mdoc() && ctx.project === getHost()?.project?.() ? stalePages(ctx.doc).map((p) => ({ key: p.key, message: p.name ? t('"{name}" tek hat paftası eski: üzerindeki güç, kablo ya da kısa devre değerleri projeyle aynı değil', { name: p.name }) : t('"{key}" tek hat paftasının işletme modu artık yok', { key: p.key }) })) : null),
+  }],
+});
 
 // ---------------------------------------------------------------- AGGORUNUM iletişim kutusu
 async function viewsDialog() {

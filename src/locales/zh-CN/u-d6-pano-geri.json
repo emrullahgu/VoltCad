@@ -8,5 +8,6 @@
   "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "没有母联（{list}）闭合的运行方式：请在 ISLETMEMODU 窗口中单击“{button}”并保存；如果从不闭合，请在 AGMODELI 窗口中将其锁定",
   "yük akışı çözülemedi": "潮流计算无法求解",
   "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "无法校验各运行方式下的进线电流和总开关：{list}",
-  "Kuplajın kapalı olduğu işletme modunu ekleyin": "请添加母联闭合的运行方式"
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "请添加母联闭合的运行方式",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "母联闭合的运行方式“{mode}”未纳入计算：请在 ISLETMEMODU 窗口中勾选该方式的“{box}”"
 }

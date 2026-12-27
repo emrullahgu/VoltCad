@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "Anciens luminaires à supprimer : {n}, avec le texte récapitulatif. Si les deux sont conservés, le métré et la puissance du circuit comptent les deux.",
+  " — kaldırılan eski armatür: {n}": " — anciens luminaires supprimés : {n}",
+  "Silinmeyecekler: {list}": "Ne seront pas supprimés : {list}",
+  "Bu odada önceki AYD yerleşimi var": "Ce local contient déjà une implantation AYD",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD : les éléments conservés de l’implantation précédente sont comptés dans le métré avec les nouveaux : {list}",
+  "devreye atanmış: {v}": "affecté au circuit : {v}",
+  "tipi değiştirilmiş": "type modifié",
+  "yeri değiştirilmiş": "déplacé",
+  "verisi değiştirilmiş": "données modifiées",
+  "değişip değişmediği bilinmiyor": "modification éventuelle inconnue",
+  "özet yazısı": "texte récapitulatif",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "Longueur du câble AC non saisie : la section automatique de {S} mm² a été choisie uniquement selon le courant",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "Section AC de {S} mm² choisie selon le courant : même {max} mm² ne respecte pas la limite de chute de tension de {lim} %",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "Section AC de {S} mm² : déterminée par la chute de tension ({Si} mm² suffiraient pour le courant, ΔU {vd} % > {lim} %)",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "Section AC de {S} mm² : déterminée par le courant (la limite de chute de tension est aussi respectée)"
+}

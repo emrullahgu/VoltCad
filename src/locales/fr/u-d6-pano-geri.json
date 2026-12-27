@@ -8,5 +8,6 @@
   "kuplajın ({list}) kapalı olduğu işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin; hiç kapatılmayacaksa AGMODELI penceresinde kilitleyin": "aucun mode d’exploitation avec le couplage ({list}) fermé : dans la fenêtre ISLETMEMODU, cliquez sur « {button} » et enregistrez ; s’il n’est jamais fermé, verrouillez-le dans la fenêtre AGMODELI",
   "yük akışı çözülemedi": "la répartition des charges n’a pas pu être résolue",
   "İşletme modlarındaki giriş akımı ve ana şalter denetlenemedi: {list}": "Courant d’arrivée dans les modes d’exploitation et interrupteur général non vérifiables : {list}",
-  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Ajoutez le mode d’exploitation dans lequel le couplage est fermé"
+  "Kuplajın kapalı olduğu işletme modunu ekleyin": "Ajoutez le mode d’exploitation dans lequel le couplage est fermé",
+  "kuplajın kapalı olduğu \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "le mode « {mode} », où le couplage est fermé, n’est pas pris en compte : cochez « {box} » pour ce mode dans la fenêtre ISLETMEMODU"
 }

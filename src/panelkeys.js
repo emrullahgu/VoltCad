@@ -82,7 +82,7 @@ export function deletePanel(project, pn, net = null) {
 export function removePanel({ project, doc, pn, net = doc?.net ?? null, save = () => {}, current = () => {} }) {
   let back = null;
   // pano dizisi arada kopyalarla değişmiş olabilir (AGTASARIM geri al / yinele): nesne yoksa aynı adlı pano
-  const find = (P, x, name) => (P.list.includes(x) ? x : P.list.find((p) => p.name === name)), name = pn.name; // ad, adımın kendi anındaki addır: projeden çıkan nesnenin adı sonradan güncellenmez
+  const name = pn.name, find = (P, x, n) => (P.list.includes(x) ? x : P.list.find((p) => p.name === n)); // ad, adımın kendi anındaki addır: projeden çıkan nesnenin adı sonradan güncellenmez
   const FIELDS = ['parent', 'supply', 'sys'], pickF = (p) => FIELDS.map((k) => (Object.hasOwn(p, k) ? { v: p[k] } : null));
   const remove = () => {
     const P = project();
@@ -145,7 +145,7 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
   const panel = () => { const L = project()?.list || []; return L.includes(pn) ? pn : L.find((p) => p.name === name); };
   let moved = null; // geri almada numarasını bırakan yeni devre: {x, to}
   const renum = (p, x, to) => { const from = String(x.no); x.no = to; renumberCircuitData(project(), p.name, new Map([[from, to]])); };
-  panelStep(doc, t('Devre silindi: {no}', { no: `${pn.name}/${no}` }), [], {
+  panelStep(doc, t('Devre silindi: {no}', { no: `${name}/${no}` }), [], {
     undo: () => {
       const p = panel(); if (!p || p.circuits.includes(c)) return;
       const used = new Set([no, ...p.circuits.map((x) => String(x.no))]), x = p.circuits.find((q) => String(q.no) === no);
@@ -155,7 +155,7 @@ export function removeCircuit({ project, doc, pn, c, track = () => {}, save = ()
     },
     redo: () => {
       const p = panel(), k = p ? (p.circuits.includes(c) ? p.circuits.indexOf(c) : p.circuits.findIndex((x) => String(x.no) === no)) : -1; if (k < 0) return;
-      p.circuits.splice(k, 1);
+      [c] = p.circuits.splice(k, 1); // kopyalanan projede silinen satır geri gelir
       swap(was, now); if (net1 !== net0) doc.net = net1;
       if (moved && p.circuits.includes(moved.x) && String(moved.x.no) === moved.to && !p.circuits.some((q) => String(q.no) === no)) renum(p, moved.x, no);
       moved = null;
@@ -215,14 +215,14 @@ export function panelOwner(names, nos) {
     if (a >= 0 && (a === 0 || /[:/]/.test(s[a - 1])) && names.has(child)) return child;
     const inc = /^I:[^/]+\/(.+)$/.exec(s);
     if (inc) return names.has(inc[1]) ? inc[1] : null;
-    const m = /^([PMCB]|circuit|besleme):(.+)$/.exec(s), id = m ? m[2] : s;
-    if (m && /^(?:[PM]|besleme)$/.test(m[1]) && names.has(id)) return id;
+    const m = /^([PMCB]|circuit|besleme|pano):(.+)$/.exec(s), id = m ? m[2] : s;
+    if (m && /^(?:[PM]|besleme|pano)$/.test(m[1]) && names.has(id)) return id;
     const k = splitCircuitKey(id, names);
     return k && names.has(k.pano) && (m || nos.get(k.pano)?.has(k.devre)) ? k.pano : null;
   };
 }
 /**
- * Kimlikteki pano adını değiştirir: P:ad, M:ad, besleme:ad, C:ad/no, B:ad/no, B:üst/→ad, I:kaynak/ad, →ad, circuit:ad/no, ad/no (nos verilirse yalnız o devreler).
+ * Kimlikteki pano adını değiştirir: P:ad, M:ad, besleme:ad, pano:ad (KORUMA akım kaynağı), C:ad/no, B:ad/no, B:üst/→ad, I:kaynak/ad, →ad, circuit:ad/no, ad/no (nos verilirse yalnız o devreler).
  * names: bütün pano adları — adı "ad/…" ile başlayan başka panonun kimliğine dokunulmaz.
  */
 function idRenamer(from, to, names, nos = null) {
@@ -232,7 +232,7 @@ function idRenamer(from, to, names, nos = null) {
   const swap = (s, i) => s.slice(0, i) + to + s.slice(i + from.length);
   return (s) => {
     let out = s;
-    const m = /^(?:[PMCB]|circuit|besleme):/.exec(out), i = m ? m[0].length : 0, circ = !!m && /^[BCc]/.test(m[0]);
+    const m = /^(?:[PMCB]|circuit|besleme|pano):/.exec(out), i = m ? m[0].length : 0, circ = !!m && /^[BCc]/.test(m[0]);
     if (at(out, i, circ)) { const rest = out.slice(i + from.length); if (m ? (!rest && !circ) || rest[0] === '/' : rest[0] === '/' && nos?.has(rest.slice(1))) out = swap(out, i); if (out !== s && !rest) return out; } // ad kimliğin tamamıydı: yeni ad "→ad" ise ikinci kez çevrilmez
     const a = out.lastIndexOf('→' + from);
     if (a >= 0 && (a === 0 || /[:/]/.test(out[a - 1])) && out.length === a + 1 + from.length && at(out, a + 1)) out = swap(out, a + 1);

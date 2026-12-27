@@ -9,6 +9,7 @@
 //   preset { layer, color, layerColor }                geçerli katman / renk ön ayarı
 // Kısayollar (localStorage 'voltcad.shortcuts'): [{ combo: 'Ctrl+Shift+X', label, macro | itemId }]
 import { expandMacro, plainParen, VALUE_PAREN } from './diesel.js';
+import { commentEnd } from './lisp.js';
 import { UNIT_METERS } from './units.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { tess, newTessPass, primsBBox } from './geometry.js';
@@ -532,7 +533,7 @@ function lispSpan(s, i) {
     const c = s[j];
     if (inStr) { if (c === '\\') j++; else if (c === '"') inStr = false; continue; }
     if (c === '"') { inStr = true; continue; }
-    if (c === ';') { while (j < s.length && s[j] !== '\n') j++; continue; }
+    if (c === ';') { j = commentEnd(s, j); continue; }
     if (c === '(') { depth++; started = true; }
     else if (c === ')') { depth--; if (depth < 0) return { end: j + 1, depth, inStr }; if (depth === 0 && started) { end = j + 1; return { end, depth, inStr }; } }
   }

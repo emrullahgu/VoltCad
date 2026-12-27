@@ -501,17 +501,33 @@ export function computeProject(list, src = null) {
 const netSources = (kinds) => (panelNet()?.sources || []).filter((s) => kinds.includes(s?.kind)).map((s) => ({ ...s, ad: String(s.bus ?? '').replace(/^P:/, '').toLocaleLowerCase('tr-TR') }));
 const lowName = (p) => String(p.name).toLocaleLowerCase('tr-TR');
 /**
- * Proje trafosunun toplam yüklenmesi (res.trafo = {Sr, S, P, names}, kVA / kW), beslediği kök panolara yazılır. Ağ modelinde kendi şebeke / trafo
- * kaynağı olan kök pano sayılmaz: hangi trafonun ne kadar yük aldığı yalnız YUKAKISI ile bulunur. Panolar arası eşzamanlılık uygulanmaz.
+ * Trafoların toplam yüklenmesi (res.trafo = {Sr, S, P, names, unk}, kVA / kW), beslediği kök panolara yazılır. Aynı barada birleşen trafolar (paralel, kapalı
+ * kuplaj) tek kümedir: ΣP > ΣSr kesin aşırı yüktür; payın trafolar arasında dağılımı yalnız YUKAKISI ile bulunur. Kümede gücü bilinmeyen kaynak varsa
+ * (AG şebeke bağlantısı, Sr girilmemiş trafo) unk: bilinen gücün aşılması kesin aşırı yük değildir, denetlenemez. Panolar arası eşzamanlılık uygulanmaz.
  */
 function sourceLoad(topo, src, memo) {
-  const Sr = posOf(src?.Sr);
-  if (Sr == null) return;
-  const own = new Set(netSources(['grid', 'mvtrafo', 'trafo']).filter((s) => s.role !== 'backup').map((s) => s.ad));
-  const fed = (p, depth = 0) => own.has(lowName(p)) || (depth < 50 && topo.kids(p).some((c) => fed(c, depth + 1)));
-  const roots = topo.roots.filter((p) => memo.get(p.name)?.Pt > 0 && !fed(p)), sum = (f) => roots.reduce((s, p) => s + f(memo.get(p.name)), 0);
-  const trafo = { Sr, S: sum((r) => r.Pt / Math.max(0.05, r.cos || 1)), P: sum((r) => r.Pt), names: roots.map((p) => p.name) };
-  for (const p of roots) memo.get(p.name).trafo = trafo;
+  const srcs = netSources(['grid', 'mvtrafo', 'trafo']).filter((s) => s.role !== 'backup').map((s) => ({ ...s, ad: s.ad.replace(/^n:/, '') })); // ek bara: N:ad
+  const treeOf = new Map(), rootAd = new Set(topo.roots.map(lowName)), walk = (p, r, depth = 0) => { treeOf.set(lowName(p), r); if (depth < 50) for (const c of topo.kids(p)) walk(c, r, depth + 1); };
+  for (const p of topo.roots) walk(p, lowName(p));
+  const up = new Map(), find = (k) => { while (up.has(k)) k = up.get(k); return k; }, join = (a, b) => { a = find(a); b = find(b); if (a !== b) up.set(a, b); };
+  const bus = (ad) => `b:${treeOf.get(ad) ?? ad}`, busOf = (v) => bus(String(v ?? '').replace(/^[PN]:/, '').toLocaleLowerCase('tr-TR')), PROJ = 's:';
+  // kök panonun ana şalterini devralan kaynak (src/net/model.js buildNetModel ile aynı kural): proje trafosu o panoyu beslemez
+  const taken = new Set();
+  for (const s of srcs) if (rootAd.has(s.ad) && !taken.has(s.ad) && (s.sw?.id ? s.sw.id.toLocaleLowerCase('tr-TR') === `m:${s.ad}` : rootAd.size - taken.size > 1)) taken.add(s.ad);
+  for (const ad of rootAd) if (!taken.has(ad)) join(bus(ad), PROJ);
+  for (const c of panelNet()?.couplings || []) if (c?.normal === 'closed') join(busOf(c.a), busOf(c.b));
+  const loaded = topo.roots.filter((p) => memo.get(p.name)?.Pt > 0), Sp = posOf(src?.Sr);
+  const put = (roots, Sr, unk) => {
+    const sum = (f) => roots.reduce((s, p) => s + f(memo.get(p.name)), 0);
+    const trafo = { Sr, S: sum((r) => r.Pt / Math.max(0.05, r.cos || 1)), P: sum((r) => r.Pt), names: roots.map((p) => p.name), unk };
+    for (const p of roots) memo.get(p.name).trafo = trafo;
+  };
+  for (const g of new Set(loaded.map((p) => find(bus(lowName(p)))))) {
+    const roots = loaded.filter((p) => find(bus(lowName(p))) === g), Srs = srcs.filter((s) => find(bus(s.ad)) === g).map((s) => (s.kind === 'grid' ? null : posOf(s.params?.Sr))), proj = find(PROJ) === g;
+    if (proj) Srs.push(Sp);
+    const known = Srs.filter((x) => x != null);
+    if (known.length) put(roots, known.reduce((a, x) => a + +x, 0), known.length < Srs.length);
+  }
 }
 
 /** Aynı besleme kablosu iki yerde denetlenir (tali panonun besleme satırı, üst panonun çıkış satırı): ortam koşulu farklıysa küçük Iz′ ikisinde de geçerlidir */

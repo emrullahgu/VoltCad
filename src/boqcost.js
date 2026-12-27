@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes } from './boq.js';
+import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceNotes } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 import { spdOf } from './net/protection.js';
 
@@ -133,7 +133,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     if (spdOf(pn)) add('Şalt', `Aşırı gerilim koruma cihazı (SPD) Tip ${spdOf(pn).type}`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
   }
-  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list));
+  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(src, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(src));
   if (doc) {
     // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
     const names = new Set(list.map((p) => p.name));

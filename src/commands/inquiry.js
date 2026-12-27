@@ -7,7 +7,7 @@ import { bulgePts } from '../geometry.js';
 import { distanceInfo, bulgePolyInfo, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { SYSVARS } from '../sysvars.js';
 import { cmdCtx } from '../cmdvars.js';
-import { msg, ucsA } from './util.js';
+import { msg, ucsA, refPick } from './util.js';
 import { uL, uU, uD, unDeg, areaText, spaceUnits, showUnitsOf, isFeet } from '../units.js';
 import { polyPath } from './polypath.js';
 import { previewPath } from './draw.js';
@@ -94,7 +94,7 @@ export function areaTool(ed) {
   }
   function object() {
     prompt(ed, tl, t('Nesne seçin'), { title: title(), inputKind: 'pick', onEnter: () => (sign ? first() : ed.finishTool()), onPoint: (p) => {
-      const id = ed.hitTest(p[0], p[1], ed.tol(8));
+      const id = refPick(ed, p);
       const r = id != null && entityAreaInfo(ed.doc.items.get(id).e, ed.doc.blocks);
       if (!r) { msg(ed, t('Seçilen nesnenin alanı yok'), true); return; }
       if (!report(r.area, r.perimeter, !r.closed, null)) object();

@@ -8,7 +8,7 @@
   "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "请输入消息中所列电源缺失的数据或运行方式；在 TN-S 和 TN-C-S 系统中，对于由 RCD 保护的回路，此项检查与电源无关",
   "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "未知命令：“{cmd}”。请改用：{list}",
   "Devre silindi: {no}": "已删除回路：{no}",
-  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "回路 {no} 已删除。要撤消，请关闭窗口并按 Ctrl+Z",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "回路 {no} 已删除。要撤销，请关闭窗口并按 Ctrl+Z",
   "Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "无法计算 Ze，配电箱 {pano} 的进线电缆缺少或无效的数据：{list}",
   "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze 未知；请在 PANEL 窗口中填写“Ze Ω”字段或“{button}”数据",
   "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "无法校验分断能力：Ik3 未知；请在 PANEL 窗口中填写“Ik3 kA”字段或“{button}”数据",
