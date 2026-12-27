@@ -92,7 +92,7 @@ export function panelSchedule(project, input = {}) {
   const totalsOf = (pn) => {
     const tot = panelTotals(pn, res.get(pn.name));
     if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd((tot.Ik_max_A ?? tot.Ik_low_A) / 1000, 2), Icn: tot.Icn_kA }));
-    if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi denetlenmedi', { name: pn.name }));
+    if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi kontrol edilemedi', { name: pn.name }));
     if (tot.main_low) warnings.push(t('{name}: ana şalter talep akımının altında', { name: pn.name }));
     return tot;
   };

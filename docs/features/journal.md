@@ -17,7 +17,7 @@
 ## Komutlar
 | Komut | Takma adlar | İş |
 |---|---|---|
-| `SURUM` | `SÜRÜM`, `SNAPSHOT`, `VERSIONSAVE` | Adlandırılmış sürüm kaydeder. Diyalogda ad ve açıklama sorulur; varsayılan ad "Sürüm N". |
+| `SURUM` | `SÜRÜM`, `SNAPSHOT`, `VERSIONSAVE` | Adlandırılmış sürüm kaydeder. Diyalogda ad ve açıklama sorulur; varsayılan ad "Sürüm N". Çizimin onaylı bir sürümünün adı yeni sürüme verilemez. |
 | `-SURUM` | `-SÜRÜM`, `-SNAPSHOT` | Komut satırı ve betik sürümü: `[?/Kaydet(S)/Geri yükle(R)/Sil(D)] <Kaydet>`, ardından sürüm adı. Türkçe karşılıklar: `LISTE`, `KAYDET`, `GERIYUKLE`, `SIL`. Betikten çalışan geri yükleme onay sormaz. |
 | `GECMIS` | `GEÇMİŞ`, `HISTORY`, `VERSIONS`, `SURUMLER` | "Geçmiş" paletini açar (sürümler ve günlük). |
 | `GUNLUK` | `GÜNLÜK`, `JOURNAL`, `OPLOG` | Paleti günlük bölümünde açar. |

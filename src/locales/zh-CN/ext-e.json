@@ -2172,7 +2172,6 @@
   "kısmi?": "部分？",
   "bilinmiyor": "未知",
   "Boyut yetersiz": "规格不足",
-  "Denetlenmedi": "未检查",
   "{n} hata": {
     "one": "{n} 个错误",
     "other": "{n} 个错误"
@@ -2188,10 +2187,6 @@
   "{n} bilgi": {
     "one": "{n} 条信息",
     "other": "{n} 条信息"
-  },
-  "{n} denetlenmedi": {
-    "one": "{n} 项未检查",
-    "other": "{n} 项未检查"
   },
   "görünüş\u0004Ön": "前",
   "Geçerli(G)": "当前(C)",

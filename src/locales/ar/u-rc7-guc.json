@@ -21,7 +21,7 @@
   "arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil": "مدة العطل أكثر من 5 s: معادلة انعدام التبادل الحراري غير صالحة",
   "iletken sıcaklığı kısa devre sınırının üstünde": "درجة حرارة الموصل أعلى من حد القصر",
   "hat başındaki akımla (en büyük değer)": "بتيار بداية الخط (أكبر قيمة)",
-  "ekranın toprak arızası dayanımı denetlenmedi": "لم يُفحص تحمل الحجاب للعطل الأرضي",
+  "ekranın toprak arızası dayanımı kontrol edilemedi": "تعذّر فحص تحمل الحجاب للعطل الأرضي",
   "Gerilim sınıfı": "فئة الجهد",
   "şebeke Um = {v} kV anma geriliminden": "Um للشبكة = {v} kV من الجهد الاسمي",
   "kablo Um = {v} kV anma geriliminden": "Um للكابل = {v} kV من الجهد المقنن",

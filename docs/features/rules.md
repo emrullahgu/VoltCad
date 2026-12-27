@@ -39,7 +39,7 @@ Sistem değişkeni:
 ## Mesajlar paleti
 
 - **Üst satır:** Denetle düğmesi, Canlı kutusu, CSV (yalnız görünen bulgular), Paketler. Altında özet yer alır: şiddete göre açık bulgu sayısı, yok sayılan, düzelen ve son denetim saati.
-- **Şiddet süzgeci:** Hata ●, Boyut yetersiz ◆, Uyarı ▲, Bilgi ℹ, Denetlenmedi ?. Her birinin yanında sayısı yazar. Seçim tarayıcıda saklanır.
+- **Şiddet süzgeci:** Hata ●, Boyut yetersiz ◆, Uyarı ▲, Bilgi ℹ, Kontrol edilemedi ?. Her birinin yanında sayısı yazar. Seçim tarayıcıda saklanır.
 - **Paket ve durum süzgeci:** Açık, Yok sayıldı, Düzeldi ya da Tümü.
 - **Arama:** kod, ileti, pano, devre, madde ve öneri alanlarında aranır. Büyük/küçük harf ayrımı yapılmaz.
 - **Satıra tıklama:** bulgunun nesneleri seçilir ve görünüm yakınlaşır.
@@ -210,7 +210,7 @@ Facet modeli buildingSMART IDS / IfcOpenShell ifctester `facet.py` yapısından 
 | `PNL.DUPNO` | error | aynı devre numarası panoda birden çok | IEC 60364-5-51 514.1 |
 | `PNL.VDUNB` | error | dengeli yükte uygun olan Σ%e, en yüklü fazda sınırı aşıyor | IEC 60364-5-52 525 |
 | `PNL.MED` | unchecked | tıbbi mekân devresi: 710 kuralları programda yok | IEC 60364-7-710 |
-| `PNL.LEN` | warning | hat boyu girilmedi: %e ve Zs denetlenmedi | IEC 60364-5-52 525 |
+| `PNL.LEN` | warning | hat boyu girilmedi: %e ve Zs kontrol edilemedi | IEC 60364-5-52 525 |
 | `PNL.NOMAIN` | error | talep akımı için uygun ana şalter anma akımı yok | IEC 60364-4-43 433.1 |
 | `PNL.FEEDUNK` | unchecked | kök panonun besleme kablosunda Iz′ bilinmiyor | IEC 60364-5-52 523 |
 | `PNL.FEEDVD` | error | kök panonun besleme %e değeri pano sınırını aşıyor | IEC 60364-5-52 525 |

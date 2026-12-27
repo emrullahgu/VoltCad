@@ -70,7 +70,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       const sup = res.get(p.name)?.supply && SUPPLY[res.get(p.name).supply];
       const tot = +p.limitTotal > 0 ? tOut('; kaynaktan Σ %{lim}', { lim: f(p.limitTotal, 1) })
         : sup ? tOut('; kaynaktan Σ: {supply} (aydınlatma/priz %{light}, motor/diğer %{motor})', { supply: lowOut(tOut(SUPPLY_SRC[res.get(p.name).supply])), light: f(sup.aydinlatma, 1), motor: f(sup.motor, 1) })
-          : tOut('; kaynaktan Σ: denetlenmedi (besleme şekli seçilmedi)');
+          : tOut('; kaynaktan Σ: kontrol edilemedi (besleme şekli seçilmedi)');
       return tOut('{panel}: aydınlatma %{light}, priz %{socket}, motor %{motor}, diğer %{other}', { panel: p.name, light: vdLim(p, 'limitLight'), socket: vdLim(p, 'limitSocket'), motor: vdLim(p, 'limitMotor'), other: vdLim(p, 'limit') }) + tot;
     }).join('; ')],
     [tOut('Akım taşıma kapasitesi'), tOut('IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1, B1, B2, C, D1, D2) ve B.52.10 / B.52.12 (E, F); PVC 70 °C, XLPE 90 °C, bakır iletken; hava 30 °C, toprak 20 °C ve 2,5 K·m/W referans; sıcaklık düzeltmesi B.52.14 (hava) / B.52.15 (toprak), gruplama B.52.17; gömülü gruplama (B.52.18/19) ve toprak ısıl direnci (B.52.16) katsayıları elle. Al iletken ve 60 °C kauçuk (H05RN/H07RN) kablolarda Iz elle girilir ("elle" olarak belirtilmiştir).')],

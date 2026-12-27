@@ -8,6 +8,7 @@
   "Merkezi akü boyutlandırılamadı — {why}": "集中蓄電池の容量を算定できませんでした — {why}",
   "hesap yüzeyi değişti": "計算面が変更されました",
   "bakım faktörü değişti": "保守率が変更されました",
+  "kontrol edilemedi: {n} armatür hesaba katılmadı": "確認不可: {n}台の照明器具が計算に含まれていません",
   "kontrol edilemedi: gerekli Em girilmemiş": "確認不可: 必要な Em が未入力です",
   "gerekli Em girilmemiş": "必要な Em が未入力",
   "BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "計算後に図面または設定が変更され、結果が古いため適合判定は行っていません — YUZEYHESAP で再計算してください: {list}",

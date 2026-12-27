@@ -8,6 +8,7 @@
   "Merkezi akü boyutlandırılamadı — {why}": "تعذّر تحديد سعة البطارية المركزية — {why}",
   "hesap yüzeyi değişti": "تغيّر سطح الحساب",
   "bakım faktörü değişti": "تغيّر معامل الصيانة",
+  "kontrol edilemedi: {n} armatür hesaba katılmadı": "تعذّر الفحص: لم تُدرج {n} وحدة إنارة في الحساب",
   "kontrol edilemedi: gerekli Em girilmemiş": "تعذّر الفحص: لم تُدخل قيمة Em المطلوبة",
   "gerekli Em girilmemiş": "لم تُدخل قيمة Em المطلوبة",
   "BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "نتيجة قديمة: تغيّر الرسم أو الإعدادات بعد الحساب، لم يُصدر حكم مطابقة — أعد الحساب بالأمر YUZEYHESAP: {list}",

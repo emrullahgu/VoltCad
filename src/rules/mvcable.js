@@ -41,7 +41,7 @@ export function untouchedStudy(st, s) {
 /** Etüdün yük akımı ↔ hesaplanan sürekli akım (bulgu, pencere ve rapor ortak). ok: true | false | null (yük yok ya da geçersiz); line: raporun kısa satırı */
 export function cableLoad(s, r, T = t) {
   const v1 = s.name || T('OG kablo etüdü'), blank = s.Iload === '' || s.Iload == null, IL = +s.Iload;
-  if (blank) return { ok: null, text: T('{v1}: yük akımı girilmedi, akım taşıma kapasitesi denetlenmedi', { v1 }) };
+  if (blank) return { ok: null, text: T('{v1}: yük akımı girilmedi, akım taşıma kapasitesi kontrol edilemedi', { v1 }) };
   if (!(IL > 0)) return { ok: null, invalid: true, text: T('{v1}: yük akımı geçersiz ({v})', { v1, v: String(s.Iload) }) };
   const n = T === tOut ? (v) => nf(v, 0, getOutLang()) : (v) => nf(v, 0), a = { v1, IL: n(IL), I: n(r.I), v2: t4MethodText(r, T) || r.install };
   const ok = !(IL > r.I + 1e-9), line = `${v1}: ${T('yük akımı')} ${a.IL} A ${ok ? '≤' : '>'} ${a.I} A`;
@@ -85,7 +85,7 @@ export function agingFindings(st, simulate = simulateCycle) {
   if (!tx?.enabled) return [];
   let r, inp;
   try { r = simulate(inp = txResolve(tx)); } catch { r = null; }
-  if (r?.ok && inp?._sample) return [{ message: t('Trafo ısıl yaşlanma denetlenmedi: trafonun yükü bilinmiyor (kurgusal örnek profil)'), key: 'load', severity: 'unchecked' }];
+  if (r?.ok && inp?._sample) return [{ message: t('Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)'), key: 'load', severity: 'unchecked' }];
   if (!r?.ok) return [{ message: t('Trafo ısıl yaşlanma etüdü yapılamadı — {v1}', { v1: (r?.errors || [t('geçersiz veri')]).join('; ') }), key: 'calc', severity: 'unchecked' }];
   const out = [];
   for (const c of r.checks) if (c.ok === false) out.push({ message: t('Trafo {label}: {value} > sınır {limit} (IEC 60076-7 Tablo 4)', { label: c.label, value: nf(c.value, c.key === 'K' ? 2 : 1), limit: nf(c.limit, 2) }), key: `lim|${c.key}` });

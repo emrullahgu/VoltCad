@@ -325,7 +325,7 @@ export function reportSection(D, ctx = {}) {
       [tOut('Ns aralığı'), tOut('{nMin} … {nMax} (N_maks gerilim = {nMaxV}); MPPT başına Np ≤ {v}', { nMin: L.nMin, nMax: L.nMax, nMaxV: L.nMaxV, v: L.npMax.map((x) => (x == null ? '?' : x)).join('/') })],
     ], 8.5, 34);
     D.table([{ t: tOut('Kod'), w: 14 }, { t: tOut('Denetim'), w: 72 }, { t: tOut('Durum'), w: 14 }],
-      r.checks.map((c) => ({ cells: [c.code, toOut(c.message), c.ok === true ? tOut('uygun') : c.ok === null ? tOut('denetlenmedi') : c.severity === 'error' ? tOut('UYGUN DEĞİL') : c.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[c.ok === true ? 'ok' : c.severity]] })), { pt: 7.2 });
+      r.checks.map((c) => ({ cells: [c.code, toOut(c.message), c.ok === true ? tOut('uygun') : c.ok === null ? tOut('kontrol edilemedi') : c.severity === 'error' ? tOut('UYGUN DEĞİL') : c.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[c.ok === true ? 'ok' : c.severity]] })), { pt: 7.2 });
     D.para(tOut('Sonuç: {v}', { v: designVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? OK : r.ok === false ? BAD : PDF_SEV.unchecked });
     if (r.ok == null) ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: designVerdict(r, { out: true }) }));
     for (const c of r.checks) if (c.ok === false && c.severity === 'error') ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: toOut(c.message) }));

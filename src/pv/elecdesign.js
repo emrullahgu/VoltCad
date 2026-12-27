@@ -405,7 +405,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
 export function elecVerdict(res, { out = false } = {}) {
   const T = out ? tOut : t;
   if (res.ok === false) return T(N_('UYGUN DEĞİL'));
-  if (res.ok == null) return T(N_('Uygunluk kontrol edilemedi — eksik girdi ya da denetlenmemiş ölçüt: {v}'), { v: [...new Set((res.checks || []).filter((k) => k.ok == null).map((k) => k.src || k.code))].join(', ') });
+  if (res.ok == null) return T(N_('Uygunluk kontrol edilemedi — eksik girdi ya da kontrol edilemeyen ölçüt: {v}'), { v: [...new Set((res.checks || []).filter((k) => k.ok == null).map((k) => k.src || k.code))].join(', ') });
   return elecWorst(res) === 'ok' ? T(N_('DC / AC tasarımı uygun')) : T(N_('Uygun (uyarılarla)'));
 }
 

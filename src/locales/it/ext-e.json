@@ -2172,7 +2172,6 @@
   "kısmi?": "parziale?",
   "bilinmiyor": "sconosciuto",
   "Boyut yetersiz": "Dimensione insufficiente",
-  "Denetlenmedi": "Non verificato",
   "{n} hata": {
     "one": "{n} errore",
     "other": "{n} errori"
@@ -2188,10 +2187,6 @@
   "{n} bilgi": {
     "one": "{n} info",
     "other": "{n} info"
-  },
-  "{n} denetlenmedi": {
-    "one": "{n} non verificato",
-    "other": "{n} non verificati"
   },
   "görünüş\u0004Ön": "Fronte",
   "Geçerli(G)": "Corrente(C)",

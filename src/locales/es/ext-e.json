@@ -2172,7 +2172,6 @@
   "kısmi?": "¿parcial?",
   "bilinmiyor": "desconocido",
   "Boyut yetersiz": "Tamaño insuficiente",
-  "Denetlenmedi": "Sin comprobar",
   "{n} hata": {
     "one": "{n} error",
     "other": "{n} errores"
@@ -2188,10 +2187,6 @@
   "{n} bilgi": {
     "one": "{n} informativo",
     "other": "{n} informativos"
-  },
-  "{n} denetlenmedi": {
-    "one": "{n} sin comprobar",
-    "other": "{n} sin comprobar"
   },
   "görünüş\u0004Ön": "Frontal",
   "Geçerli(G)": "Actual(C)",

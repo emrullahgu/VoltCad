@@ -243,7 +243,7 @@ function txEditor(h, st, rebuild) {
       tr(t('Günlük ömür kaybı'), t('{v} h (anma: 24 h)', { v: fmt(r.Lh, 2) })),
       ...r.checks.map((c) => tr(t('Sınır: {label}', { label: c.label }), c.limit == null ? t('sınır yok') : `${fmt(c.value, 2)} / ${fmt(c.limit, 2)} ${I._sample ? '' : c.ok ? '✓' : '✗'}`, c.ok === false ? 'bad' : '')),
       tr(t('Çözüm'), t('Dt = {Dt} dk, {days} gün tekrar{v}', { Dt: fmt(r.Dt, 2), days: r.days, v: r.converged ? '' : t(' (yakınsamadı)') })))),
-    I._sample ? h('div', { style: 'color:var(--unchecked)' }, t('Trafo ısıl yaşlanma denetlenmedi: trafonun yükü bilinmiyor (kurgusal örnek profil)')) : '',
+    I._sample ? h('div', { style: 'color:var(--unchecked)' }, t('Trafo ısıl yaşlanma kontrol edilemedi: trafonun yükü bilinmiyor (kurgusal örnek profil)')) : '',
     ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
   };
   const g = h('div', { class: 'prop-grid' });

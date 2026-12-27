@@ -21,7 +21,7 @@
   "arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil": "durata del guasto oltre 5 s: equazione adiabatica non valida",
   "iletken sıcaklığı kısa devre sınırının üstünde": "temperatura del conduttore oltre il limite di cortocircuito",
   "hat başındaki akımla (en büyük değer)": "con la corrente a inizio linea (valore massimo)",
-  "ekranın toprak arızası dayanımı denetlenmedi": "tenuta dello schermo al guasto a terra non verificata",
+  "ekranın toprak arızası dayanımı kontrol edilemedi": "tenuta dello schermo al guasto a terra non verificabile",
   "Gerilim sınıfı": "Classe di tensione",
   "şebeke Um = {v} kV anma geriliminden": "Um di rete = {v} kV dalla tensione nominale",
   "kablo Um = {v} kV anma geriliminden": "Um del cavo = {v} kV dalla tensione nominale",

@@ -21,7 +21,7 @@
   "arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil": "длительность КЗ более 5 с: адиабатическое уравнение неприменимо",
   "iletken sıcaklığı kısa devre sınırının üstünde": "температура жилы выше предела при КЗ",
   "hat başındaki akımla (en büyük değer)": "по току в начале линии (наибольшее значение)",
-  "ekranın toprak arızası dayanımı denetlenmedi": "стойкость экрана при замыкании на землю не проверена",
+  "ekranın toprak arızası dayanımı kontrol edilemedi": "стойкость экрана при замыкании на землю проверить нельзя",
   "Gerilim sınıfı": "Класс напряжения",
   "şebeke Um = {v} kV anma geriliminden": "Um сети = {v} кВ по номинальному напряжению",
   "kablo Um = {v} kV anma geriliminden": "Um кабеля = {v} кВ по номинальному напряжению",

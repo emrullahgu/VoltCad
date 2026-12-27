@@ -11,6 +11,11 @@ test('"denetlenemedi" kullanıcı metninde ve yardımda yok: terim "kontrol edil
   assert.deepEqual(docs, []);
 });
 
+test('"denetlenmedi" yalnız gerçekten yapılmamış denetim içindir, eksik girdili sonuç için değil', () => {
+  const izin = /AutoCAD'de açılması henüz|^Henüz denetlenmedi$|^Bu beyan |^Devre girilmediği için/;
+  assert.deepEqual(Object.keys(loadCatalogs(process.cwd()).en.merged).filter((k) => /denetlenm(edi|eyen|emiş)/i.test(k) && !izin.test(k)), []);
+});
+
 test('"BAYAT sonuç" metni nedenini söyler', () => {
   const keys = Object.keys(loadCatalogs(process.cwd()).en.merged).filter((k) => /^BAYAT sonuç/.test(k));
   assert.ok(keys.length >= 2); for (const k of keys) assert.match(k, /hesaptan sonra değişti/);

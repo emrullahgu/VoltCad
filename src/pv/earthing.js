@@ -148,7 +148,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
     } else {
       add('FV.TOPRAK.YKS', null, 'unchecked', t('YKS var, ayırma mesafesi bilinmiyor ({source}): yıldırım eşpotansiyel bağlaması gereksinimi belirlenemedi (YILDIRIM / GESDC)', { source: sit.source || '—' }), EARTH_REFS.lps);
     }
-  } else if (sit.lps == null) add('FV.TOPRAK.YKS', null, 'unchecked', t('YKS durumu bilinmiyor (GESDC / BOYUTLANDIR / YILDIRIMRISK): yıldırım eşpotansiyel bağlaması denetlenmedi'), EARTH_REFS.lps);
+  } else if (sit.lps == null) add('FV.TOPRAK.YKS', null, 'unchecked', t('YKS durumu bilinmiyor (GESDC / BOYUTLANDIR / YILDIRIMRISK): yıldırım eşpotansiyel bağlaması kontrol edilemedi'), EARTH_REFS.lps);
 
   if (bonded) {
     const lightningConductor = c.bondLps === 'yes' || bond.lightning === true;

@@ -21,7 +21,7 @@
   "arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil": "Fehlerdauer über 5 s: adiabatische Gleichung ungültig",
   "iletken sıcaklığı kısa devre sınırının üstünde": "Leitertemperatur liegt über der Kurzschlussgrenze",
   "hat başındaki akımla (en büyük değer)": "mit dem Strom am Leitungsanfang (größter Wert)",
-  "ekranın toprak arızası dayanımı denetlenmedi": "Erdschlussfestigkeit des Schirms nicht geprüft",
+  "ekranın toprak arızası dayanımı kontrol edilemedi": "Erdschlussfestigkeit des Schirms nicht prüfbar",
   "Gerilim sınıfı": "Spannungsklasse",
   "şebeke Um = {v} kV anma geriliminden": "Netz Um = {v} kV aus der Nennspannung",
   "kablo Um = {v} kV anma geriliminden": "Kabel Um = {v} kV aus der Bemessungsspannung",

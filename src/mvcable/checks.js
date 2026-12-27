@@ -62,7 +62,7 @@ export function lineChecks(s, r, T = t) {
     if (tk > 5) return { ok: null, text: T(N_('arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil')) + tail };
     if (!(ti < tf)) return { ok: null, text: T(N_('iletken sıcaklığı kısa devre sınırının üstünde')) + tail };
     const Ith = ithOf(n('Ik') * 1000, 1.02 + 0.98 * Math.exp(-0.3), tk, { f: r.f }), Smin = Math.sqrt(Ith * Ith * tk / (m.K * m.K * Math.log((tf + m.b) / (ti + m.b)))), ok = Smin <= +c.S + 1e-9;
-    return { ok, Smin, text: `${T(N_('hat başındaki akımla (en büyük değer)'))}: Ith = ${nf(Ith / 1000)} kA, tk = ${nf(tk)} s → Smin = ${nf(Smin, 1)} mm² ${ok ? '≤' : '>'} S = ${nf(c.S, 1)} mm²; ${T(N_('ekranın toprak arızası dayanımı denetlenmedi'))}${tail}` };
+    return { ok, Smin, text: `${T(N_('hat başındaki akımla (en büyük değer)'))}: Ith = ${nf(Ith / 1000)} kA, tk = ${nf(tk)} s → Smin = ${nf(Smin, 1)} mm² ${ok ? '≤' : '>'} S = ${nf(c.S, 1)} mm²; ${T(N_('ekranın toprak arızası dayanımı kontrol edilemedi'))}${tail}` };
   });
   add('class', T(N_('Gerilim sınıfı')), 'IEC 60183, IEC 60502-2', ['U'], ['Um', 'cUm'], (miss) => {
     if (miss.length) return null;

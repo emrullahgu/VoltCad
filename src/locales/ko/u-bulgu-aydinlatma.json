@@ -8,6 +8,7 @@
   "Merkezi akü boyutlandırılamadı — {why}": "중앙 배터리 용량을 산정할 수 없습니다 — {why}",
   "hesap yüzeyi değişti": "계산면 변경됨",
   "bakım faktörü değişti": "보수율 변경됨",
+  "kontrol edilemedi: {n} armatür hesaba katılmadı": "확인 불가: 조명기구 {n}개가 계산에 포함되지 않음",
   "kontrol edilemedi: gerekli Em girilmemiş": "확인 불가: 필요 Em이 입력되지 않음",
   "gerekli Em girilmemiş": "필요 Em이 입력되지 않음",
   "BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "오래된 결과: 계산 후 도면이나 설정이 변경되어 적합 판정을 하지 않았습니다 — YUZEYHESAP으로 다시 계산하세요: {list}",

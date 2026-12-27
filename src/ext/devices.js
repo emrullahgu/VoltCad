@@ -225,7 +225,7 @@ async function crefDialog() {
     const nDev = m.devices.length, nFn = m.fns.length, nCoil = m.devices.filter((d) => d.main?.kind === 'coil').length;
     f.append(h('h2', {}, t('Çapraz referans (CAPRAZREF)')),
       h('p', { class: 'muted' }, t('{nFn} işlev · {nDev} cihaz ({nCoil} bobinli) · {n} kesinti noktası · {n2} bağlanmamış işlev', { nFn, nDev, nCoil, n: m.interrupts.length, n2: m.unassigned.length })),
-      h('p', { class: 'muted' }, t('Açık bulgular: {v}', { v: ['error', 'warning', 'info', 'unchecked'].map((k) => `${counts[k] || 0} ${{ error: t('hata'), warning: t('uyarı'), info: t('bilgi'), unchecked: t('denetlenmedi') }[k]}`).join(' · ') })),
+      h('p', { class: 'muted' }, t('Açık bulgular: {v}', { v: ['error', 'warning', 'info', 'unchecked'].map((k) => `${counts[k] || 0} ${{ error: t('hata'), warning: t('uyarı'), info: t('bilgi'), unchecked: t('kontrol edilemedi') }[k]}`).join(' · ') })),
       h('div', { class: 'prop-grid' },
         h('label', {}, t('Adres deseni')), pattern, h('label', {}, t('Aynı sayfada')), same, h('label', {}, t('Kesinti noktaları')), inter,
         h('label', {}, t('Liste en çok')), maxList),

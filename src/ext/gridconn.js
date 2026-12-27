@@ -333,7 +333,7 @@ function resultNodes(A, { h, f, title, tbl, td }) {
   out.push(title(t('Kural kümesi denetimleri')));
   out.push(tbl([t('Kimlik'), t('Denetim'), t('Sınır'), t('Bulunan'), t('Sonuç')], A.checks.map((c) => h('tr', {},
     td(c.id, false), td(tName(c.label), false), td(c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`), td(c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`),
-    td(!c.enabled ? t('kapalı') : c.ok == null ? (c.note || t('denetlenmedi')) : c.ok ? t('✓ uygun') : t('✖ uygun değil'), false, { class: c.ok === false ? 'bad' : '' })))));
+    td(!c.enabled ? t('kapalı') : c.ok == null ? (c.note || t('kontrol edilemedi')) : c.ok ? t('✓ uygun') : t('✖ uygun değil'), false, { class: c.ok === false ? 'bad' : '' })))));
   return out;
 }
 
@@ -372,7 +372,7 @@ export function dgReport(D, A) {
       A.sc.buses.map((b) => [b.name, f(b.Ik3a / 1000, 2), f(b.Ik3b / 1000, 2), f(b.convShare == null ? null : b.convShare * 100, 1), f(b.Icn, 1), b.okAfter == null ? '—' : b.okAfter ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
   }
   D.table([{ t: tOut('Denetim'), w: 46 }, { t: tOut('Sınır'), w: 14, align: 'right' }, { t: tOut('Bulunan'), w: 14, align: 'right' }, { t: tOut('Sonuç'), w: 22 }],
-    A.checks.filter((c) => c.enabled).map((c) => [`${c.id} ${toOut(c.label)}`, c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`, c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`, c.ok == null ? (toOut(c.note) || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.2 });
+    A.checks.filter((c) => c.enabled).map((c) => [`${c.id} ${toOut(c.label)}`, c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`, c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`, c.ok == null ? (toOut(c.note) || tOut('kontrol edilemedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.2 });
   for (const i of A.issues.filter((x) => ['error', 'warning', 'unchecked'].includes(x.severity))) D.para(tOut('{sev}: {text}', { sev: i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı'), text: toOut(i.textOut ?? i.text) }), 7.8);
   D.para(tOut('Yöntem: {rise}; {inv}; {sc}; {en50160}. Eşik değerleri kullanıcı doğrulamalıdır.', { rise: DG_REFS.rise, inv: DG_REFS.inv, sc: DG_REFS.sc, en50160: DG_REFS.en50160 }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

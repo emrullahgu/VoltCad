@@ -16,7 +16,7 @@ import { applyOps, makeVarAdapter, describe } from '../ops.js';
 import { Journal, entryText, exportJournal } from '../journal.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { formatBytes as formatBytesTr } from '../undomem.js';
-import { saveVersion, listVersions, listVersionsFor, sameFileOtherKey, loadVersion, deleteVersion, renameVersion, setApproval, versionStamp, diffToOps, diffSets, defaultVersionName, checkVersionName } from '../versions.js';
+import { saveVersion, listVersions, listVersionsFor, sameFileOtherKey, loadVersion, deleteVersion, renameVersion, setApproval, versionStamp, diffToOps, diffSets, defaultVersionName, checkVersionName, guardApprovedName } from '../versions.js';
 import { planRest } from '../versionrest.js';
 import { CadDocument } from '../document.js';
 import { t, tn, tc, numLocale } from '../i18n.js';
@@ -123,7 +123,8 @@ async function saveNamed(name, desc = '') {
   const d = mdoc();
   if (!d) throw new Error(t('Çizim yok'));
   const store = await resolveStore();
-  const nm = name && String(name).trim() ? checkVersionName(name) : defaultVersionName(await listVersions(store, docKey()));
+  const all = await listVersionsFor(store, docKey(), docName()), nm = name && String(name).trim() ? checkVersionName(name) : defaultVersionName(all);
+  guardApprovedName(all, nm);
   const m = await saveVersion(store, snapshotNative(), { name: nm, desc, user: journal.user, fileName: docName(), docKey: docKey(), journalSeq: journal.seq });
   journal.add({ kind: 'version', label: `${m.name} kaydedildi`, cmd: 'SURUM', docKey: m.docKey, docName: docName() });
   refreshPalette();
@@ -274,7 +275,8 @@ async function renderPalette(el) {
   const store = await resolveStore();
   let versions = [];
   try { versions = await (showAll ? listVersions(store, null) : listVersionsFor(store, key, docName())); } catch (err) { msg(t('Sürümler okunamadı: {message}', { message: err.message }), true); }
-  const nameIn = h('input', { placeholder: defaultVersionName(versions.filter((m) => m.docKey === key)), style: 'flex:1;min-width:0' });
+  const ofFile = (k, file) => versions.filter((x) => x.docKey === k || sameFileOtherKey(x, k, file)); // çizimin sürümleri (bütün çizimler listelenirken de)
+  const nameIn = h('input', { placeholder: defaultVersionName(ofFile(key, docName())), style: 'flex:1;min-width:0' });
   const save = async () => { try { const m = await saveNamed(nameIn.value); msg(t('Sürüm kaydedildi: {name} ({bytes})', { name: m.name, bytes: formatBytesTr(m.bytes) })); } catch (err) { msg(err.message, true); } };
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
   const allChk = h('input', { type: 'checkbox', checked: showAll, onchange: () => { showAll = allChk.checked; renderPalette(el); } });
@@ -305,7 +307,7 @@ async function renderPalette(el) {
           journal.add({ kind: 'version', label: `${m.name}: onaylandı (${by})`, cmd: 'GECMIS', docKey: m.docKey, docName: docName() }); renderPalette(el);
         }),
         m.approved ? null : act(t('Ad'), t('Yeniden adlandır / açıklama'), async () => {
-          const r = await askVersionName(t('Sürümü yeniden adlandır'), m.name, m.desc);
+          const r = await askVersionName(t('Sürümü yeniden adlandır'), m.name, m.desc, (nm) => guardApprovedName(ofFile(m.docKey, m.fileName), nm, m.id));
           if (!r) return;
           await renameVersion(store, m.id, r.name, r.desc); renderPalette(el);
         }),
@@ -375,12 +377,13 @@ function askApprover(name) {
   });
 }
 
-function askVersionName(title, name = '', desc = '') {
+/** guard(ad): uygun olmayan adda hata verir; pencere açık kalır */
+function askVersionName(title, name = '', desc = '', guard = null) {
   const h = H().h;
   return H().openDlg((f, resolve, close) => {
     const n = h('input', { autofocus: true, value: name });
     const d = h('textarea', { rows: 2, placeholder: t('Açıklama (isteğe bağlı)') }); d.value = desc || '';
-    const ok = () => { try { resolve({ name: checkVersionName(n.value || name), desc: d.value.trim() }); close(); } catch (err) { H().toast(err.message, true); } };
+    const ok = () => { try { const nm = checkVersionName(n.value || name); guard?.(nm); resolve({ name: nm, desc: d.value.trim() }); close(); } catch (err) { H().toast(err.message, true); } };
     n.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
     f.append(h('h2', {}, title), h('label', {}, t('Ad'), n), h('label', {}, t('Açıklama'), d),
       h('p', { class: 'muted' }, t('Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (tarayıcı/uygulama deposunda) saklanır.')),
@@ -400,8 +403,8 @@ registerTab({ key: 'gecmis', label: t('Geçmiş'), render: (el) => { renderPalet
 registerCommand(['SURUM', 'SÜRÜM', 'SNAPSHOT', 'VERSIONSAVE'], 'surum');
 registerAction('surum', async () => {
   if (!mdoc()) return;
-  const list = await listVersions(await resolveStore(), docKey()).catch(() => []);
-  const r = await askVersionName(t('Adlandırılmış sürüm kaydet'), defaultVersionName(list));
+  const list = await listVersions(await resolveStore(), docKey()).catch(() => []), all = await listVersionsFor(await resolveStore(), docKey(), docName()).catch(() => list);
+  const r = await askVersionName(t('Adlandırılmış sürüm kaydet'), defaultVersionName(all), '', (nm) => guardApprovedName(all, nm));
   if (!r) return;
   try { const m = await saveNamed(r.name, r.desc); msg(tn('Sürüm kaydedildi: {name} — {n} nesne, {bytes}{note}', m.count, { name: m.name, bytes: formatBytesTr(m.bytes), note: volatile ? t(' (yalnız bu oturum)') : '' })); } catch (err) { msg(t('Sürüm kaydedilemedi: {message}', { message: err.message }), true); }
 });

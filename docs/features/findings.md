@@ -75,7 +75,7 @@ Madde numaraları kendi ifademizle verilir; standart metni kopyalanmamıştır. 
 
 ## Kabuller
 
-- Rapordaki uygunsuzluklar `error` (Hata) şiddetindedir; yalnız paralel rezonans yakınlığı `warning` (risk) sayılır. Girdisi eksik hesap `unchecked` (Denetlenmedi), hesap notları (`IL = I1` kabulü, etkin aralık dışı, kademe yok …) `info` şiddetindedir ve rapora eklenmez (raporda zaten "Uyarı:" satırı olarak yazılır).
+- Rapordaki uygunsuzluklar `error` (Hata) şiddetindedir; yalnız paralel rezonans yakınlığı `warning` (risk) sayılır. Girdisi eksik hesap `unchecked` (Kontrol edilemedi), hesap notları (`IL = I1` kabulü, etkin aralık dışı, kademe yok …) `info` şiddetindedir ve rapora eklenmez (raporda zaten "Uyarı:" satırı olarak yazılır).
 - Sonuç listesindeki madde metni aynı kalır; yalnız sonuna madde başvurusu eklenir. Eski bölümler ve üçüncü taraf eklentiler `ctx.issues` dizisine metin eklemeye devam edebilir; o metinler metin başına göre sınıflanır.
 - NETDENETIM başlığındaki sayılar (`hata / uyarı / bilgi`) bağlantı grafiğinin toplamlarıdır (yok sayılanlar dahil); yok sayılan satırlar soluk gösterilir.
 - Örnek veri yoktur; bulgular yalnız kullanıcının girdiği hesap verisinden üretilir.

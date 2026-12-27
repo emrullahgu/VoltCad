@@ -253,6 +253,18 @@ test('MALIYET: eski projede trafo sembolüne verilmiş fiyat ya da "hariç" seç
   st.map[eski] = { poz: 'T1', list: 'L' }; st.map[yeni] = {}; assert.equal(satir().status, 'unmapped', 'kullanıcı yeni kalemin eşlemesini kaldırabilir');
 });
 
+test('armatür gücü: PANO, MESAJLAR ile aynı %5 toleransı kullanır; boş GUC hep bildirilir', async () => {
+  const { lumPowerDiff, energyCheck } = await import('../src/ext/lightenergy.js'), { setAttr } = await import('../src/electrical.js'), { doc, S, ids } = await armaturlu();
+  const yaz = (id, w) => { const e = structuredClone(doc.items.get(id).e); setAttr(doc, e, 'GUC', w); doc.commit('güç', [{ id, before: doc.items.get(id).e, after: e }]); };
+  const mesaj = () => energyCheck(doc).filter((f) => /^AYD\.GUC(YOK)?$/.test(f.code)).map((f) => f.key).sort(), pano = () => [...lumPowerDiff(doc).keys()].sort();
+  assert.deepEqual([pano(), mesaj()], [[], []]);
+  yaz(ids[2], '35'); assert.deepEqual([pano(), mesaj()], [[], []], '1 / 36 W sınırın içinde');
+  yaz(ids[2], '33'); assert.deepEqual([pano(), mesaj()], [['ADP/2'], ['ADP/2']]);
+  yaz(ids[0], '35'); yaz(ids[1], '35'); assert.deepEqual(pano(), ['ADP/2'], 'devre toplamı 70 / 72 W');
+  yaz(ids[1], ''); assert.ok(pano().includes('ADP/1'), 'boş güç küçük devrede de söylenir');
+  assert.ok(S.types.length);
+});
+
 test('armatüre atanmış tip artık yoksa projenin varsayılan tipi güç önermez', async () => {
   const { lumPowerDiff } = await import('../src/ext/lightenergy.js'), { doc, S } = await armaturlu();
   S.blockMap.VC_ARMATUR_PANEL.type = 'SILINDI'; S.params.defType = 'B';

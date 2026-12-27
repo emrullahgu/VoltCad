@@ -21,7 +21,7 @@
   "arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil": "fault duration above 5 s: the adiabatic equation is not valid",
   "iletken sıcaklığı kısa devre sınırının üstünde": "conductor temperature is above the short-circuit limit",
   "hat başındaki akımla (en büyük değer)": "with the current at the sending end (the highest value)",
-  "ekranın toprak arızası dayanımı denetlenmedi": "earth fault withstand of the screen not checked",
+  "ekranın toprak arızası dayanımı kontrol edilemedi": "earth fault withstand of the screen could not be checked",
   "Gerilim sınıfı": "Voltage class",
   "şebeke Um = {v} kV anma geriliminden": "network Um = {v} kV from its nominal voltage",
   "kablo Um = {v} kV anma geriliminden": "cable Um = {v} kV from its rated voltage",

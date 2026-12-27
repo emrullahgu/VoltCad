@@ -332,7 +332,7 @@ export function reportSection(D, ctx = {}) {
       [tOut('AC çıkışı'), `${r.ac.label}, In ${f(r.ac.In, 0)} A, ΔU ${pctOut(f(r.ac.vd))}`],
     ], 8.5, 34);
     D.table([{ t: tOut('Kod'), w: 16 }, { t: tOut('Denetim'), w: 70 }, { t: tOut('Durum'), w: 14 }],
-      r.checks.map((k) => ({ cells: [k.code, toOut(k.message), k.ok === true ? tOut('uygun') : k.ok === null ? tOut('denetlenmedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[k.ok === true ? 'ok' : k.severity]] })), { pt: 7.2 });
+      r.checks.map((k) => ({ cells: [k.code, toOut(k.message), k.ok === true ? tOut('uygun') : k.ok === null ? tOut('kontrol edilemedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[k.ok === true ? 'ok' : k.severity]] })), { pt: 7.2 });
     D.para(tOut('Sonuç: {v}', { v: elecVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? PDF_SEV.ok : r.ok === false ? BAD : PDF_SEV.unchecked });
     if (r.ok == null) ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: elecVerdict(r, { out: true }) }));
     for (const k of r.checks) if (k.ok === false && k.severity === 'error') ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: toOut(k.message) }));

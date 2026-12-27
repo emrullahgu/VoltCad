@@ -108,7 +108,7 @@ CalcSurface { id, name, role: 'free'|'room'|'task'|'surround'|'background', orie
   | Yakın çevre | Tablodan, görev Em'ine göre. Örnek tablo 2011 Çizelge 1 ile uyumludur: ≥ 750 → 500, 500 → 300, 300 → 200, daha düşük → görev değeri. Ara değerde görev Em'inin aştığı en büyük alt sınırın satırı kullanılır; sonuç görev değerini aşmaz. 2021 baskısında satırlar farklı olabilir. | ≥ 0,40 |
   | Arka plan | ≥ yakın çevre **gereksiniminin** 1/3'ü | ≥ 0,10 |
 
-- Denetim: Em ≥ gerekli Em ve Uo ≥ gerekli Uo. Sonuçta ✓/✗, rapor tablosunda "uygun" ya da "UYGUN DEĞİL" yazılır. Yalnız Uo girilmiş, gerekli Em boş bırakılmışsa sonuç "kontrol edilemedi" olur.
+- Denetim: Em ≥ gerekli Em ve Uo ≥ gerekli Uo. Sonuçta ✓/✗, rapor tablosunda "uygun" ya da "UYGUN DEĞİL" yazılır. Yalnız Uo girilmiş, gerekli Em boş bırakılmışsa sonuç "kontrol edilemedi" olur. Tipi belirsiz olduğu için hesaba katılmayan armatür varsa sayısı sonuçla saklanır, raporda yazılır ve sağlanan sınır da "kontrol edilemedi" olur; aşılan sınır "uygun değil" kalır.
 
 ## Kabuller ve sınırlar
 - Varsayılan olarak **yalnız doğrudan bileşen** hesaplanır. Tavan, duvar ve zemin yansımaları eklenmez, bu yüzden Em ve Uo gerçek değerin altında kalır. Duvar ve tavan Em'i bu yüzden "alt sınır"dır; oda tanımlayıp `RADYOZITE` çalıştırınca yansıyan bileşen "Dolaylı bileşen" seçeneğiyle eklenir ([radiosity.md](radiosity.md)). Engel ve gölge hesaba katılmaz.

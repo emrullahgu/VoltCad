@@ -308,7 +308,7 @@ async function schemRulesDialog(tab = 'findings') {
     const body = h('div', { style: 'max-height:62vh;overflow:auto' });
     const tabs = h('div', { class: 'row', style: 'gap:4px' });
     const tabBtn = (k, label) => h('button', { class: `btn small${cur === k ? ' primary' : ''}`, type: 'button', onclick: () => { cur = k; draw(); } }, label);
-    const sevTxt = (c) => t('{error} hata, {warning} uyarı, {info} bilgi{v}', { error: c.error, warning: c.warning, info: c.info, v: c.unchecked ? t(', {n} denetlenmedi', { n: c.unchecked }) : '' });
+    const sevTxt = (c) => t('{error} hata, {warning} uyarı, {info} bilgi{v}', { error: c.error, warning: c.warning, info: c.info, v: c.unchecked ? t(', {n} kontrol edilemedi', { n: c.unchecked }) : '' });
     async function drawFindings() {
       const S = await schemSummary();
       const M = await import('./messages.js');

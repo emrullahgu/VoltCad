@@ -1,4 +1,5 @@
 // Karşılaştırma raporu (PDF) — saf mantık, DOM yok. Veri: src/compare.js compareDocs sonucu. Düzen motoru: src/pdfdoc.js.
+import { fieldLabelOut } from './panelfields.js';
 import { PdfDoc } from './pdfdoc.js';
 import { KINDS, kindLabelOut, matchLabelOut, summaryText, describeChange, entityLabel, fmtValue, fieldLabel, statsOf } from './compare.js';
 import { tOut, numLocale, getOutLang, tcOut } from './i18n.js';
@@ -79,10 +80,10 @@ export async function buildComparePdf(res, meta = {}) {
     for (const p of res.panels) {
       D.para(`${p.name} — ${KIND_LABEL[p.kind]}`, 9.5, { bold: true });
       const rows = [];
-      for (const f of p.props) rows.push([tOut('Pano'), '', f.key, fv(f.from), fv(f.to)]);
+      for (const f of p.props) rows.push([tOut('Pano'), '', fieldLabelOut(f.key), fv(f.from), fv(f.to)]);
       for (const r of p.rows.added) rows.push({ cells: [KIND_LABEL.added, String(r.no ?? ''), String(r.desc ?? ''), '—', `${r.P ?? ''} kW`], colors: [RGB.added] });
       for (const r of p.rows.deleted) rows.push({ cells: [KIND_LABEL.deleted, String(r.no ?? ''), String(r.desc ?? ''), `${r.P ?? ''} kW`, '—'], colors: [RGB.deleted] });
-      for (const c of p.rows.changed) rows.push({ cells: [KIND_LABEL.modified, String(c.no), c.field, fv(c.from), fv(c.to)], colors: [RGB.modified] });
+      for (const c of p.rows.changed) rows.push({ cells: [KIND_LABEL.modified, String(c.no), fieldLabelOut(c.field), fv(c.from), fv(c.to)], colors: [RGB.modified] });
       if (rows.length) D.table([{ t: tOut('Satır'), w: 20 }, { t: tOut('No'), w: 12 }, { t: tOut('Alan / açıklama'), w: 46 }, { t: tOut('Önce'), w: 40 }, { t: tOut('Sonra'), w: 40 }], rows, { pt: 7.5 });
     }
   }

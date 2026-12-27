@@ -21,7 +21,7 @@
   "arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil": "duração da falta acima de 5 s: equação adiabática inválida",
   "iletken sıcaklığı kısa devre sınırının üstünde": "temperatura do condutor acima do limite de curto-circuito",
   "hat başındaki akımla (en büyük değer)": "com a corrente no início da linha (maior valor)",
-  "ekranın toprak arızası dayanımı denetlenmedi": "suportabilidade da blindagem à falta à terra não verificada",
+  "ekranın toprak arızası dayanımı kontrol edilemedi": "suportabilidade da blindagem à falta à terra não verificável",
   "Gerilim sınıfı": "Classe de tensão",
   "şebeke Um = {v} kV anma geriliminden": "Um da rede = {v} kV a partir da tensão nominal",
   "kablo Um = {v} kV anma geriliminden": "Um do cabo = {v} kV a partir da tensão nominal",

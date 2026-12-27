@@ -18,7 +18,7 @@ export const META_FIELDS = [
   ['abone', N_('İlişkili tüketim tesisi (abone / tesisat no.)')], ['gorus', N_('Bağlantı görüşü (tarih / sayı)')], ['edas', N_('Dağıtım şirketi')],
   ['muellif', N_('Proje müellifi')], ['oda', N_('Oda sicil / yetki belgesi')], ['tarih', N_('Tarih')], ['pafta', N_('Tek hat şeması paftası')],
 ];
-export const STATUS = { ok: N_('hesapla uygun (doğrulanmalı)'), error: N_('UYGUN DEĞİL'), warning: N_('uyarı'), unchecked: N_('denetlenmedi'), manual: N_('kullanıcı doğrulamalı'), done: N_('kullanıcı işaretledi') };
+export const STATUS = { ok: N_('hesapla uygun (doğrulanmalı)'), error: N_('UYGUN DEĞİL'), warning: N_('uyarı'), unchecked: N_('kontrol edilemedi'), manual: N_('kullanıcı doğrulamalı'), done: N_('kullanıcı işaretledi') };
 
 const yesNo = (v) => (v === true ? tOut('var') : v === false ? tOut('yok') : tOut('bilinmiyor'));
 
@@ -60,7 +60,7 @@ export function trReportModel(input = {}) {
   const kv = (rows) => ({ t: 'kv', rows: rows.filter((r) => r && r[1] != null && r[1] !== '') });
   const table = (cols, rows) => ({ t: 'table', cols, rows });
   const para = (text, o = {}) => ({ t: 'para', text, ...o });
-  const st = (k) => (k.ok === true ? tOut('uygun') : k.ok === null ? tOut('denetlenmedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi'));
+  const st = (k) => (k.ok === true ? tOut('uygun') : k.ok === null ? tOut('kontrol edilemedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi'));
 
   sec('genel', tOut('1. Genel bilgiler'), kv([
     [tOut('Tesis türü'), meta.tesis || tOut('çatı uygulaması (lisanssız)')],
@@ -136,7 +136,7 @@ export function trReportModel(input = {}) {
   return { title: tOut('{proje} — Lisanssız GES proje dosyası', { proje: meta.proje || d.name || 'GES' }), meta: metaRows, sections, checklist, warnings };
 }
 
-const statusColors = () => ({ [tOut('UYGUN DEĞİL')]: '0.78 0.1 0.1', [tOut('uyarı')]: '0.55 0.4 0.05', [tOut('denetlenmedi')]: '0.4 0.35 0.6', [tOut('uygun')]: '0.05 0.5 0.2' });
+const statusColors = () => ({ [tOut('UYGUN DEĞİL')]: '0.78 0.1 0.1', [tOut('uyarı')]: '0.55 0.4 0.05', [tOut('kontrol edilemedi')]: '0.4 0.35 0.6', [tOut('uygun')]: '0.05 0.5 0.2' });
 /** Modeli PDF'e yazar → Promise<Uint8Array> */
 export async function trReportPdf(model, { author = '', date = '' } = {}) {
   const D = new PdfDoc({ header: model.title, footer: tOut('{v}{date} · VoltCAD — şablon, kullanıcı doğrulamalı', { v: author ? author + ' · ' : '', date: dateOut(date) }), title: model.title });

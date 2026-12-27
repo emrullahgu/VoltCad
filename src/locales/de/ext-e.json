@@ -2172,7 +2172,6 @@
   "kısmi?": "teilweise?",
   "bilinmiyor": "unbekannt",
   "Boyut yetersiz": "Größe unzureichend",
-  "Denetlenmedi": "Nicht geprüft",
   "{n} hata": {
     "one": "{n} Fehler",
     "other": "{n} Fehler"
@@ -2188,10 +2187,6 @@
   "{n} bilgi": {
     "one": "{n} Info",
     "other": "{n} Infos"
-  },
-  "{n} denetlenmedi": {
-    "one": "{n} nicht geprüft",
-    "other": "{n} nicht geprüft"
   },
   "görünüş\u0004Ön": "Vorne",
   "Geçerli(G)": "Aktuell(C)",

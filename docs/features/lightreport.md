@@ -36,7 +36,7 @@ Bu birim hesap sonucu yazmaz; yalnız diğer birimlerin sakladığı sonuçları
 
 ## Rapor bölümleri
 
-1. **Kapak** — proje bilgisi, hesap motoru, kapsam, uygunluk özeti (n ✓ / n ✗ / n denetlenmedi), kısa sorumluluk notu.
+1. **Kapak** — proje bilgisi, hesap motoru, kapsam, uygunluk özeti (n ✓ / n ✗ / n kontrol edilemedi), kısa sorumluluk notu.
 2. **Proje, kullanılan motor ve kabuller** — motor ("yalnız doğrudan bileşen" ya da kayıtlı katkı varsa "doğrudan + dolaylı
    yaklaşım"), dolaylı bileşenin dahil olup olmadığı, mahal sonuçlarındaki MF değerleri, BAKIMFAKTORU açılımı (varsa), ızgara
    kuralı (kural tablosundaki katsayı / taban / üst sınır / madde metni), FOTOMETRİ ızgara aralığı ve çalışma düzlemi, kural
@@ -69,7 +69,7 @@ PDF'te yer imleri (ana hat) bölüm ve mahal / armatür düzeyindedir.
   mahale yazılır; "< 10" sonuçlar 10 kabul edilir.
 - **Ra:** mahaldeki tiplerin en küçük Ra değeri (EULUMDAT lamba seti); herhangi bir tipte yoksa "hesaplanmadı".
 - **Güncellik:** FOTOMETRİ ve UGRNOKTA koşuları, hesaba giren armatürlerin (konum, duruş, tip, akı), alandaki armatürlerin ve hesap alanının parmak iziyle saklanır. Rapor üretilirken güncel çizimle karşılaştırılır. Fark varsa sonuç "BAYAT" sayılır: FOTOMETRİ'de mahalin bütün ölçütleri, UGRNOKTA'da yalnız UGR ölçütü "kontrol edilemedi" olur ve uyarı yazılır. Parmak izi taşımayan eski kayıtların kararı korunur, güncelliğinin kontrol edilemediği uyarı olarak yazılır. Acil aydınlatma denetimi rapor üretilirken güncel çizimde yeniden çalıştırılır.
-- **Eski kayıt:** Eski sürümle kaydedilmiş sonuç, hangi çizimle hesaplandığını taşımaz; program güncel olup olmadığını bilemez. MESAJLAR (`AYDG.BAYAT`, denetlenmedi), yazdırma penceresi ve raporlar bunu "güncelliği kontrol edilemedi" diye yazar. Bu FOTOMETRİ, UGRNOKTA, YUZEYHESAP, DISALAN, ISIKKIRLILIGI sonuçları ve ARMYERLES özet yazıları için geçerlidir; ilgili komutla yeniden hesaplayınca uyarı kalkar.
+- **Eski kayıt:** Eski sürümle kaydedilmiş sonuç, hangi çizimle hesaplandığını taşımaz; program güncel olup olmadığını bilemez. MESAJLAR (`AYDG.BAYAT`, kontrol edilemedi), yazdırma penceresi ve raporlar bunu "güncelliği kontrol edilemedi" diye yazar. Bu FOTOMETRİ, UGRNOKTA, YUZEYHESAP, DISALAN, ISIKKIRLILIGI sonuçları ve ARMYERLES özet yazıları için geçerlidir; ilgili komutla yeniden hesaplayınca uyarı kalkar.
 - Bir odanın yüzeylerinden yalnız bir bölümü eskiyse eski yüzeyler adıyla yazılır, yüzey tablosunda BAYAT görünür ve o oda için son karar verilmez; güncel yüzeylerin kendi satırları kalır.
 - **Gereksinim:** mahal ayarı (açık değer) → mahal ayarındaki profil → hesap yüzeyi tanımındaki profil (`_calcsurf.p`) ve
   görev gereksinimi (`E`, `U`). Profiller programın kural tablosunun (ya da AYDKURAL ile projeye kaydedilen kullanıcı

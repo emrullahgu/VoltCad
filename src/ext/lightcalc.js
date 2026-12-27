@@ -33,6 +33,7 @@ import { todayIso, srcOut, nameOut } from '../i18nout.js';
 import { ensureUid } from '../uid.js';
 import { isLegend, legendNote } from '../diagsym.js';
 import { topLeft } from '../light/textspot.js';
+import { skippedNote } from '../light/runfp.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -66,7 +67,7 @@ registerXdataField({
 
 /** Belge kapsamlı sonuçlar (yüzey UID'sine göre); .vcad'de saklanır */
 function results(doc) { doc._lightcalc = doc._lightcalc || { results: [] }; return doc._lightcalc; }
-const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no', 'fp'];
+const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no', 'fp', 'skipped'];
 function cleanResult(r) {
   if (!r || typeof r !== 'object') return null;
   const o = {};
@@ -596,6 +597,8 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
     } catch (err) { rows.push({ e, err: err.message, name }); }
   }
   if (indirect && !nInd) warnings.push(t('Dolaylı bileşen istendi ama geçerli radyozite çözümü yok (RADYOZITE ile hesaplayın) — yalnız doğrudan bileşen'));
+  // hesaba katılmayan armatür varsa sağlanan sınır kanıt değildir (FOTOMETRİ ve UGRNOKTA ile aynı kural); aşım kalır
+  if (skipped > 0) for (const x of rows) { x.skipped = skipped; if (x.checks) x.checks = x.checks.map((k) => (k.ok === true ? { ...k, ok: null } : k)); }
   return { rows, scene, toM, warnings, nLum: R.instances.length, nInd };
 }
 /** Dolaylı bileşen kaynağı (ör. RADYOZITE final gather) varsa ızgara değerlerine ekler: Etoplam = Edir + Eind */
@@ -618,7 +621,7 @@ function resultRecord(row, MF, nLum) {
     uid: row.parent ? `${row.parent}:${s.role}` : row.e.uid, parent: row.parent || null, name: row.nameOut ?? row.name, base: row.base, no: row.no, role: s.role, orient: s.orient, measure: r.measure,
     n: st.n, Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Lm: st.Lm, rho: st.rho, area: r.area,
     p: g.p, pEN: g.pEN, su: g.su, sv: g.sv, nu: g.nu, nv: g.nv, band: g.band, auto: g.auto, exceeds: g.exceeds, shifted: g.shifted,
-    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null, fp: row.fp || null,
+    date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null, fp: row.fp || null, skipped: row.skipped || null,
   });
 }
 
@@ -635,7 +638,7 @@ function resultEntities(rows, toM, P) {
     const [x0, y1] = topLeft(s.loops.flatMap((l) => { const p = []; for (let i = 0; i < l.length; i += 2) p.push(...toWorldPlan(s, l[i], l[i + 1])); return p; }));
     const st = r.stats;
     const ok = birlesik(row.checks);
-    const chk = !row.checks.length ? '' : ` ${ok === true ? tOut('uygun') : ok === false ? tOut('UYGUN DEĞİL') : tOut('kontrol edilemedi: gerekli Em girilmemiş')}`;
+    const chk = !row.checks.length ? '' : ` ${ok === true ? tOut('uygun') : ok === false ? tOut('UYGUN DEĞİL') : row.skipped && row.checks.every((k) => k.req != null) ? tOut('kontrol edilemedi: {n} armatür hesaba katılmadı', { n: row.skipped }) : tOut('kontrol edilemedi: gerekli Em girilmemiş')}`;
     const dsep = decimalSep(getOutLang());
     const text = `${clean(row.nameOut ?? row.name)} (${r.measure}): Em ${fmtLux(st.Em)} lx, Emin ${fmtLux(st.Emin)}, Emax ${fmtLux(st.Emax)}, Uo ${st.Uo.toFixed(2).replace('.', dsep)}, g2 ${st.g2.toFixed(2).replace('.', dsep)}${chk}`;
     if (s.role === 'surround' || s.role === 'background') {
@@ -779,6 +782,8 @@ registerReportSection((D, ctx) => {
   rows.map((r) => [r.name || '—', r.measure || '', `${f(r.su, 2)}x${f(r.sv, 2)}`, f(r.n, 0), f(r.Em, 1), f(r.Emin, 1), f(r.Emax, 1), f(r.Uo, 2), f(r.g2, 2),
     r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.stale ? tOut('BAYAT') : r.ok === true ? tOut('uygun') : r.ok === false ? tOut('UYGUN DEĞİL') : r.reqEm != null || r.reqUo != null ? kararMetni(null, { out: true }) : '—']), { pt: 7.5 });
   const bayat = res.filter((r) => r.stale), eski = res.filter((r) => r.unverified);
+  const eksik = res.filter((r) => r.skipped > 0);
+  if (eksik.length) D.para(skippedNote(eksik.map((r) => `${r.name || '—'}: ${r.skipped}`)), 9, { bold: true });
   if (bayat.length) D.para(tOut('BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: bayat.map((r) => `${r.name || '—'} (${r.stale})`).join('; ') }), 9, { bold: true });
   if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği kontrol edilemedi — YUZEYHESAP ile yeniden hesaplayın: {list}', { list: eski.map((r) => r.name || '—').join('; ') }), 9, { bold: true });
   D.para(tOut('Kabuller: {text}', { text: tOut(ASSUME) }), 8.5, { color: '0.3 0.3 0.35' });

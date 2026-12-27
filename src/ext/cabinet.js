@@ -164,8 +164,8 @@ const SEV_STYLE = { error: 'color:var(--danger)', dimfail: 'color:var(--danger)'
 // out: true → belgenin çıktı dili (rapor), false → arayüz dili
 const sevText = (sev, out = false) => {
   const m = out
-    ? { error: tOut('Hata'), dimfail: tOut('Boyut'), warning: tOut('Uyarı'), info: tOut('Bilgi'), unchecked: tOut('Denetlenmedi') }
-    : { error: t('Hata'), dimfail: t('Boyut'), warning: t('Uyarı'), info: t('Bilgi'), unchecked: t('Denetlenmedi') };
+    ? { error: tOut('Hata'), dimfail: tOut('Boyut'), warning: tOut('Uyarı'), info: tOut('Bilgi'), unchecked: tOut('Kontrol edilemedi') }
+    : { error: t('Hata'), dimfail: t('Boyut'), warning: t('Uyarı'), info: t('Bilgi'), unchecked: t('Kontrol edilemedi') };
   return m[sev] || sev;
 };
 

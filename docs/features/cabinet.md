@@ -55,19 +55,19 @@ Eksene hizalı dikdörtgenler (AABB) x'e göre süpürülür: cihaz–cihaz ört
   - IEC 61439-3 Tablo 101 (DBO): 1 → 1,0; 2–3 → 0,8; 4–5 → 0,7; 6–9 → 0,6; ≥ 10 → 0,5.
   - Motor devreleri (IEC 61439-2 Tablo 101): ≤ 100 kW → 0,8; > 100 kW → 1,0.
 - InA girilmezse ana bara anma akımı ile ana şalter In'inin küçüğü, o da yoksa ana şalter In'i kabul edilir. Girilen InA ana şalter In'inden büyükse bulgu verilir (montaj anma akımı giriş devresinin anma akımını aşamaz).
-- **RDF tablosu seçilmediyse** (varsayılan) denetim iki tabloyla da yapılır. İki tablo aynı sonucu veriyorsa sonuç yazılır; değişiyorsa `PANO.INA` ve `PANO.INC` "denetlenmedi" olur ve "RDF tablosu" seçimi istenir. Program panonun hangi standarda girdiğini tahmin etmez. rc.6 ve öncesinde IEC 61439-2 varsayılandı ve seçim ayrıca saklanmıyordu: o projelerde de seçim bir kez istenir. IEC 61439-3 seçilmişse geçerlidir.
+- **RDF tablosu seçilmediyse** (varsayılan) denetim iki tabloyla da yapılır. İki tablo aynı sonucu veriyorsa sonuç yazılır; değişiyorsa `PANO.INA` ve `PANO.INC` "kontrol edilemedi" olur ve "RDF tablosu" seçimi istenir. Program panonun hangi standarda girdiğini tahmin etmez. rc.6 ve öncesinde IEC 61439-2 varsayılandı ve seçim ayrıca saklanmıyordu: o projelerde de seçim bir kez istenir. IEC 61439-3 seçilmişse geçerlidir.
 - Devrenin hesaplanan yük akımı Ib > RDF·Inc ise `PANO.INC` uyarısı (doğrulanmış yüklenmenin üzerinde çalışma).
 
 ### Kısa devre dayanımı (IEC 61439-1 md. 5.3.3–5.3.5, Tablo 7)
-- **Ik3 ≤ Icw** (tcw süresi için; Ik3 pano cetvelindeki girilen ya da IEC 60909 zincirinden gelen değer). Yalnız Ze biliniyorsa U0/Ze alt sınırdır: dayanımı aşıyorsa hata, aşmıyorsa "denetlenmedi"; uygun yazılmaz.
+- **Ik3 ≤ Icw** (tcw süresi için; Ik3 pano cetvelindeki girilen ya da IEC 60909 zincirinden gelen değer). Yalnız Ze biliniyorsa U0/Ze alt sınırdır: dayanımı aşıyorsa hata, aşmıyorsa "kontrol edilemedi"; uygun yazılmaz.
 - **ip = n·Ik3 ≤ Ipk**; Ipk girilmezse **Ipk = n·Icw**. n katsayısı (Tablo 7; kısa devre akımı efektif değerine göre): ≤ 5 kA → 1,5 (cos φ 0,7); ≤ 10 kA → 1,7 (0,5); ≤ 20 kA → 2,0 (0,3); ≤ 50 kA → 2,1 (0,25); > 50 kA → 2,2 (0,2).
-- Şartlı kısa devre akımı verilmişse **Ik3 ≤ Icc**. Icw ve Icc ikisi de yoksa bulgu "denetlenmedi" düzeyindedir.
+- Şartlı kısa devre akımı verilmişse **Ik3 ≤ Icc**. Icw ve Icc ikisi de yoksa bulgu "kontrol edilemedi" düzeyindedir.
 
 ### Sıcaklık artışı (IEC 61439-1 md. 10.10; IEC TR 60890 — `src/thermal.js`)
 Muhafaza ölçüleri yerleşimden, kayıplar pano cetvelinden alınır. PANOISI'de bu pano için ayar varsa (ortam, sınır, havalandırma, bara, elle kayıplar…) o kullanılır; yoksa kurulum düzeni duvar tipi muhafazada "duvara monte", dikilide "serbest duran" alınır. Cihaz seviyesindeki iç hava sıcaklığı sınırı aşarsa `PANO.ISI`. Bağıntılar için bkz. `docs/features/thermal.md`.
 
 ### İç ayırma biçimi, IP ve IK
-- Biçim (IEC 61439-2 md. 8.101, Tablo 104) yalnız **kaydedilir** ve ön görünüşe / rapora yazılır; girilmemişse "denetlenmedi", geçersizse uyarı (`PANO.FORM`). Biçimler (kendi sözlerimizle): 1 ayırma yok; 2a baralar birimlerden ayrı, uçlar ayrılmamış; 2b uçlar da baralardan ayrı; 3a baralar ve birimler birbirinden ayrı, uçlar baralardan ayrılmamış; 3b 3a + uçlar baralardan ayrı; 4a uçlar ilgili birimle aynı bölmede; 4b uçlar ilgili birimden de ayrı bölmede.
+- Biçim (IEC 61439-2 md. 8.101, Tablo 104) yalnız **kaydedilir** ve ön görünüşe / rapora yazılır; girilmemişse "kontrol edilemedi", geçersizse uyarı (`PANO.FORM`). Biçimler (kendi sözlerimizle): 1 ayırma yok; 2a baralar birimlerden ayrı, uçlar ayrılmamış; 2b uçlar da baralardan ayrı; 3a baralar ve birimler birbirinden ayrı, uçlar baralardan ayrılmamış; 3b 3a + uçlar baralardan ayrı; 4a uçlar ilgili birimle aynı bölmede; 4b uçlar ilgili birimden de ayrı bölmede.
 - IP kodu IEC 60529 biçimine göre ayrıştırılır (`IP54`, `IP2X`, `IPXXB`, `IP65W`…); geçersiz kod hata. Kapalı montajda temel koruma için en az IP2X ya da IPXXB (IEC 61439-1 md. 8.2.2 / 8.4.2.3) aranır; dış ortamda suya karşı en az IPX3 (md. 8.2.2) aranır (`PANO.IP`).
 - IK kodu IEC 62262 biçimine göre (IK00…IK10) ayrıştırılır; yalnız kaydedilir (`PANO.IK`).
 
@@ -82,11 +82,11 @@ Muhafaza ölçüleri yerleşimden, kayıplar pano cetvelinden alınır. PANOISI'
 | `PANO.YEDEK` | Bilgi | Ray yedeği hedefin altında |
 | `PANO.INA` | Hata | Σ Inc·RDF > InA; InA > ana şalter In; InA belirsiz |
 | `PANO.INC` | Uyarı | Ib > RDF·Inc |
-| `PANO.ICW` | Hata | Ik3 > Icw, ip > Ipk, Ik3 > Icc; dayanım girilmemiş (denetlenmedi) |
-| `PANO.ISI` | Hata / Denetlenmedi | IEC TR 60890 iç hava sıcaklığı sınırı aşıyor; PANOISI'de açık ana bara akımı izin verileni aşıyor ya da (paralel barada üretici akımı yok) kontrol edilemedi |
-| `PANO.FORM` | Denetlenmedi | İç ayırma biçimi yok / geçersiz |
+| `PANO.ICW` | Hata | Ik3 > Icw, ip > Ipk, Ik3 > Icc; dayanım girilmemiş (kontrol edilemedi) |
+| `PANO.ISI` | Hata / Kontrol edilemedi | IEC TR 60890 iç hava sıcaklığı sınırı aşıyor; PANOISI'de açık ana bara akımı izin verileni aşıyor ya da (paralel barada üretici akımı yok) kontrol edilemedi |
+| `PANO.FORM` | Kontrol edilemedi | İç ayırma biçimi yok / geçersiz |
 | `PANO.IP` | Uyarı | IP yok / geçersiz / IP2X altı / dış ortamda IPX3 altı |
-| `PANO.IK` | Denetlenmedi | IK yok / geçersiz |
+| `PANO.IK` | Kontrol edilemedi | IK yok / geçersiz |
 
 ## 2B ön görünüş
 Çizilenler: muhafaza ve plaka dış çizgileri, dişli kanal dikdörtgenleri, 35 mm ray bantları, cihaz dikdörtgenleri (DT etiketi ve lejant pozisyon numarası), kapı cihazları (`DASHED`), ilkel ölçüler (genel genişlik ve yükseklik, sağda ray aralıkları zincir ölçüsü, derinlik notu), başlık ve alt başlık (muhafaza, IP, IK, biçim, InA), sağda lejant tablosu (Poz, DT, Açıklama, Modül, Adet; klemensler dizi ve genişlik başına tek satır, kesitleri yazılı; kapı cihazları "(kapı)" ekiyle) ve özet satırları. Katmanlar: `E-PANO`, `E-PANO-RAY`, `E-PANO-KANAL`, `E-PANO-CIHAZ`, `E-PANO-OLCU`, `E-PANO-LEJANT`. Plaka bölgesi (MCCB sırası) `DASHED` çizgi tipiyle (`lineType`) çizilir. Varlıklar `VC_PANO_<PANO>` bloğunda toplanır (ad başka bir panonun görünüşüne aitse — ör. `TP-1` ile `TP 1` aynı ada katlanır — `_2`, `_3`… soneki eklenir; sahiplik blok etiketi ya da INSERT XDATA `cabpano` ile belirlenir) ve bir INSERT ile yerleştirilir; ölçek çizim birimine göre (mm → birim) ayarlanır.

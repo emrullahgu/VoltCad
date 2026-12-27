@@ -121,6 +121,12 @@ export function freeVersionName(metas, name) {
   return out;
 }
 
+/** Onaylı sürümün adı başka sürüme verilmez: iki sürümden hangisinin onaylı olduğu adından anlaşılamazdı. metas: çizimin sürümleri; id: adı değişen sürüm */
+export function guardApprovedName(metas, name, id = null) {
+  const m = (metas || []).find((x) => x.approved && x.id !== id && freeVersionName([x], name) !== name);
+  if (m) throw new Error(`${t('"{name}" adlı sürüm zaten var', { name: m.name })}. ${t('Onaylı: {by}', { by: m.approved.by })}. ${t('Eski sürüm değişmez; yenisine başka bir ad verin.')}`);
+}
+
 export async function deleteVersion(store, id) {
   guardApproved(await getVersionMeta(store, id));
   await store.del('versions', 'd/' + id);

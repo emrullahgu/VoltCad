@@ -8,6 +8,7 @@
   "Merkezi akü boyutlandırılamadı — {why}": "La batterie centrale n’a pas pu être dimensionnée — {why}",
   "hesap yüzeyi değişti": "surface de calcul modifiée",
   "bakım faktörü değişti": "facteur de maintenance modifié",
+  "kontrol edilemedi: {n} armatür hesaba katılmadı": "non vérifiable : {n} luminaires non pris en compte",
   "kontrol edilemedi: gerekli Em girilmemiş": "non vérifiable : Em requis non saisi",
   "gerekli Em girilmemiş": "Em requis non saisi",
   "BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "Résultat OBSOLÈTE : le dessin ou les réglages ont changé après le calcul, aucun verdict de conformité — recalculez avec YUZEYHESAP : {list}",

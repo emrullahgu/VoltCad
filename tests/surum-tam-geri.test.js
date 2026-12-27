@@ -57,3 +57,13 @@ test('geri gelmeyen bölüm söylenir: bulut bağı ve kaynak dosya kaydı yerin
   const warn = console.warn; console.warn = () => {}; try { await geri(W, 'Onay C'); } finally { k.load = asil; console.warn = warn; }
   assert.match(son(W), /Geri yüklenmeyen bölümler: kaynak DWG \/ DXF dosyasından aynen taşınan veriler, ağ modeli/); assert.deepEqual(doc._srcHdr, { LUPREC: 3 }); assert.equal(W.msgs.at(-1)[1], true);
 }));
+
+test('SURUM: onaylı sürümün adı yeni sürüme verilmez (büyük / küçük harf farkıyla da); onaysız ad serbesttir', () => MSG(async () => {
+  const W = await prepared(); W.doc.uid ||= 'd1'; await kaydet(W, 'Teslim'); await kaydet(W, 'Taslak');
+  const { listVersions, setApproval, guardApprovedName } = await import('../src/versions.js'), { journal } = await import('../src/ext/journal.js'), store = journal.store;
+  const list = await listVersions(store, null), m = list.find((x) => x.name === 'Teslim'); await setApproval(store, m.id, 'Ali');
+  const ileti = async (ad) => { const n = W.msgs.length; W.go('-SURUM', 'S', ad); await bekle(() => W.msgs.length > n && /kaydedildi|zaten var/.test(son(W))); await settle(); return son(W); };
+  assert.match(await ileti('TESLİM'), /"Teslim" adlı sürüm zaten var\. Onaylı: Ali\. .*başka bir ad verin/); assert.match(await ileti('Taslak'), /kaydedildi/); assert.match(await ileti('Teslim 2'), /kaydedildi/);
+  assert.equal((await listVersions(store, null)).filter((x) => /^teslim$/i.test(x.name)).length, 1);
+  assert.doesNotThrow(() => guardApprovedName([{ id: 'a', name: 'X', approved: { by: 'Ali' } }], 'X', 'a'), 'kendi adı');
+}));

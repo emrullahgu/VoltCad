@@ -31,7 +31,7 @@
   "Tek fazlı devreleri fazlara dağıtın ya da besleme kesitini büyütün": "Distribute the single-phase circuits over the phases or increase the feeder cross-section",
   "faz dengesizliğiyle kaynaktan Σ%e {v1} > sınır %{v2} (dengeli yükte {v3})": "with phase unbalance, Σ%e from the source {v1} > limit {v2}% (balanced load {v3})",
   "Hat boyunu girin ya da çizimden güncelleyin": "Enter the length or update it from the drawing",
-  "Hat boyu girilmedi: gerilim düşümü ve otomatik kesme devre için denetlenmedi": "No length entered: voltage drop and automatic disconnection were not checked for the circuit",
+  "Hat boyu girilmedi: gerilim düşümü ve otomatik kesme devre için kontrol edilemedi": "No length entered: voltage drop and automatic disconnection could not be checked for the circuit",
   "Yükü birden çok panoya bölün ya da ana şalteri elle girin": "Split the load over several panelboards or enter the main switch manually",
   "Besleme kablosunun Iz′ değerini elle girin": "Enter the Iz′ of the feeder cable manually",
   "Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)": "Cross-section, protective conductor, number of parallel cables and material are taken from this name into the calculation (e.g. NYY 3x95+50, 2x(5x120), NAYY 4x150)",

@@ -2344,7 +2344,6 @@
   "kısmi?": "częściowa?",
   "bilinmiyor": "nieznana",
   "Boyut yetersiz": "Niewystarczający rozmiar",
-  "Denetlenmedi": "Nie sprawdzono",
   "{n} hata": {
     "one": "{n} błąd",
     "few": "{n} błędy",
@@ -2368,12 +2367,6 @@
     "few": "{n} informacje",
     "many": "{n} informacji",
     "other": "{n} informacji"
-  },
-  "{n} denetlenmedi": {
-    "one": "{n} niesprawdzony",
-    "few": "{n} niesprawdzone",
-    "many": "{n} niesprawdzonych",
-    "other": "{n} niesprawdzonego"
   },
   "görünüş\u0004Ön": "Przód",
   "Geçerli(G)": "Bieżący(C)",

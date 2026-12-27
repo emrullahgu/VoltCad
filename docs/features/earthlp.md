@@ -58,14 +58,14 @@ Tüm girdiler kullanıcıya aittir. Katsayı seçenekleri standardın Ek A (CD, 
 
 | Kod | Şiddet | Ne zaman |
 |---|---|---|
-| `TOPRAK.VERI` | Uyarı / Denetlenmedi | UTp doğrulanmamış bir eğriden okundu; ya da seçilen profilde eğri yok ve elle UTp girilmedi |
+| `TOPRAK.VERI` | Uyarı / Kontrol edilemedi | UTp doğrulanmamış bir eğriden okundu; ya da seçilen profilde eğri yok ve elle UTp girilmedi |
 | `TOPRAK.UTP` | Hata | UTp belirli, UE > UTp ve Em > UTp |
 | `TOPRAK.DOKUNMA`, `TOPRAK.ADIM` | Hata | IEEE 80: Em ya da Es izin verilen değeri aşıyor (ağ rapora eklenmişse; TOPRAKAG çizince otomatik) |
-| `TOPRAK.GIRDI` | Denetlenmedi | Rapora eklenmiş ağın girdisi eksik (Df ya da X/R dahil) ya da denklemlerin geçerlilik aralığı dışında |
+| `TOPRAK.GIRDI` | Kontrol edilemedi | Rapora eklenmiş ağın girdisi eksik (Df ya da X/R dahil) ya da denklemlerin geçerlilik aralığı dışında |
 | `TOPRAK.NOT` | Uyarı | Çizimdeki ağ notu şimdiki sonuca uymuyor (ör. toprak özdirenci sonradan değişti) |
 | `LPR.RISK` | Hata | Mevcut önlemlerle R1 > RT |
 | `LPR.CLASS` | Uyarı | YK'daki LPS sınıfı risk analizinin gerektirdiğinden zayıf |
-| `LPR.INPUT` | Denetlenmedi | Risk girdileri eksik/hatalı |
+| `LPR.INPUT` | Kontrol edilemedi | Risk girdileri eksik/hatalı |
 
 Elektrik hesap raporunda: IEEE 80 bölümünde "UTp kaynağı: …" satırı ve UE karşılaştırması; ayrı "Yıldırım risk analizi — IEC 62305-2:2010" bölümü (rapora ekle işaretliyse; toplama alanları, olay sayıları, hat tablosu, bileşen tablosu, R1/RT, önlem önerisi ve denemeler). PDF'de üst simge kullanılmaz (`1,23·10^-5`).
 

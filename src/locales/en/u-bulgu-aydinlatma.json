@@ -8,6 +8,7 @@
   "Merkezi akü boyutlandırılamadı — {why}": "The central battery could not be sized — {why}",
   "hesap yüzeyi değişti": "calculation surface changed",
   "bakım faktörü değişti": "maintenance factor changed",
+  "kontrol edilemedi: {n} armatür hesaba katılmadı": "could not be checked: {n} luminaires not included",
   "kontrol edilemedi: gerekli Em girilmemiş": "could not be checked: required Em not entered",
   "gerekli Em girilmemiş": "required Em not entered",
   "BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "OUTDATED result: the drawing or settings changed after the calculation, no compliance verdict given — recalculate with YUZEYHESAP: {list}",

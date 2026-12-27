@@ -2086,7 +2086,6 @@
   "kısmi?": "部分?",
   "bilinmiyor": "不明",
   "Boyut yetersiz": "サイズ不足",
-  "Denetlenmedi": "未チェック",
   "{n} hata": {
     "other": "エラー {n}件"
   },
@@ -2098,9 +2097,6 @@
   },
   "{n} bilgi": {
     "other": "情報 {n}件"
-  },
-  "{n} denetlenmedi": {
-    "other": "未チェック {n}件"
   },
   "görünüş\u0004Ön": "正面",
   "Geçerli(G)": "現在(C)",

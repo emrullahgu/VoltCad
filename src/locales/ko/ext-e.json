@@ -2172,7 +2172,6 @@
   "kısmi?": "부분?",
   "bilinmiyor": "알 수 없음",
   "Boyut yetersiz": "크기 부족",
-  "Denetlenmedi": "검사 안 됨",
   "{n} hata": {
     "one": "오류 {n}개",
     "other": "오류 {n}개"
@@ -2188,10 +2187,6 @@
   "{n} bilgi": {
     "one": "정보 {n}개",
     "other": "정보 {n}개"
-  },
-  "{n} denetlenmedi": {
-    "one": "검사 안 됨 {n}개",
-    "other": "검사 안 됨 {n}개"
   },
   "görünüş\u0004Ön": "정면",
   "Geçerli(G)": "현재(C)",

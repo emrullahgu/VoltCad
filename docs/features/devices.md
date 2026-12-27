@@ -94,7 +94,7 @@ IEC 60947-1 Ek L'deki uç işaretleme **alışkanlığı** esas alınmıştır (
 | `CREF.KESINTIADSIZ` | uyarı | Kesinti noktasının adı boş | — |
 | `CREF.UCYOK` | bilgi | Kontak / klemens uç adları boş (cihaz başına tek bulgu) | UCNUM |
 | `CREF.ESKI` | bilgi | Başvuru metni / kontak görüntüsü güncel değil | CAPRAZREF |
-| `CREF.SAYFADISI` | denetlenmedi | Başvurusu olan işlev hiçbir sayfa ızgarasında değil | SAYFA |
+| `CREF.SAYFADISI` | kontrol edilemedi | Başvurusu olan işlev hiçbir sayfa ızgarasında değil | SAYFA |
 
 Bulgu başvuruları sayfa adı + nesne kimliği + UID'dir; Mesajlar paletinde "git" ilgili paftadaki sembolü seçer. Bulgu kimliği kod + UID özetidir (yok sayma listesi kalıcıdır). Canlı kural denetimi (RULELIVE) açıksa bulgular düzenlemeyle güncellenir.
 

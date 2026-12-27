@@ -340,7 +340,7 @@ export function assembleModel(I = {}) {
       nLum: plan?.lums?.length || 0, measure: str(main.measure, 8), grid: fin(main.su) ? tOut('{su} × {sv} m, {n} nokta', { su: fmt(main.su, 2), sv: fmt(main.sv, 2), n: fmt(main.n, 0) }) : '',
       stats: { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax, Uo: +main.Uo, g2: +main.g2 }, surfaces, plan,
       profile: sd?.def?.p || '', reqEm: fin(main.reqEm) ? +main.reqEm : undefined, reqUo: fin(main.reqUo) ? +main.reqUo : undefined,
-      counts: plan?.lums ? countIn(plan.lums, ring.length ? ring : null) : new Map(), role: main.role, stale: str(main.stale || '', 200),
+      counts: plan?.lums ? countIn(plan.lums, ring.length ? ring : null) : new Map(), role: main.role, stale: str(main.stale || '', 200), skipped: Math.max(0, ...list.map((x) => +x.skipped || 0)),
     });
   }
   // parmak izi taşımayan eski kayıtlar: karar korunur ama güncelliği bilinmediği söylenir
@@ -399,7 +399,7 @@ export function complianceRows(model) {
     out.push({
       room: R.name, source: R.src, area: R.area, Em: R.stats?.Em, Emin: R.stats?.Emin, Uo: R.stats?.Uo, g2: R.stats?.g2, UGR: R.ugr?.value ?? null, Ra: R.Ra, LPD: R.lpd,
       profile: R.req?.profile || '', reqEm: R.req?.Em, reqUo: R.req?.Uo, reqUGRL: R.req?.UGRL, reqRa: R.req?.Ra,
-      EmCheck: cell('Em', 0), UoCheck: cell('Uo', 2), UGRCheck: cell('UGR', 1), RaCheck: cell('Ra', 0), result: mark(R.ok), resultText: R.stale || R.old?.length ? tOut('BAYAT') : R.ok === true ? tOut('uygun') : R.ok === false ? tOut('UYGUN DEĞİL') : tOut('denetlenmedi'),
+      EmCheck: cell('Em', 0), UoCheck: cell('Uo', 2), UGRCheck: cell('UGR', 1), RaCheck: cell('Ra', 0), result: mark(R.ok), resultText: R.stale || R.old?.length ? tOut('BAYAT') : R.ok === true ? tOut('uygun') : R.ok === false ? tOut('UYGUN DEĞİL') : tOut('kontrol edilemedi'),
     });
   }
   return out;
@@ -558,7 +558,7 @@ export function buildLightReport(model, opts = {}) {
     [tOut('Hesap motoru'), M.engineLabel || tOut(ENGINES.direct)], [tOut('Kapsam'), tOut('{v} armatür tipi, {length} mahal / hesap alanı{v2}{v3}', { v: (M.types || []).length, length: rooms.length, v2: M.emergency ? tOut(', acil aydınlatma') : '', v3: M.energy?.rows?.length ? tOut(', enerji') : '' })]], 11, 48);
   if (rooms.length) {
     D.space(3);
-    D.para(tOut('Uygunluk özeti: {nOk} mahal uygun ✓, {nBad} mahal uygun değil ✗, {length} mahal denetlenmedi (gereksinim ya da değer eksik).', { nOk, nBad, length: rooms.length - nOk - nBad }), 10.5, { bold: true, color: nBad ? BADC : nOk ? OKC : GREY });
+    D.para(tOut('Uygunluk özeti: {nOk} mahal uygun ✓, {nBad} mahal uygun değil ✗, {length} mahal kontrol edilemedi (gereksinim ya da değer eksik).', { nOk, nBad, length: rooms.length - nOk - nBad }), 10.5, { bold: true, color: nBad ? BADC : nOk ? OKC : GREY });
   }
   if (P.note) { D.space(3); D.para(P.note, 10); }
   D.space(8);
@@ -644,7 +644,7 @@ export function buildLightReport(model, opts = {}) {
       return { cells: [R.name, fmt(R.area, 1), fmt(R.stats?.Em, 0), fmt(R.stats?.Uo, 2), R.ugr?.below10 ? '<10' : fmt(R.ugr?.value, 1), fmt(R.Ra, 0), lpdText(R.lpd, R.lpdBasis), R.req?.profile || '—', R.stale || R.old?.length ? tOut('BAYAT') : mark(R.ok)], colors };
     }), { pt: 7.5 });
     staleNote(D, rooms);
-    D.para(tOut('✓ uygun · ✗ uygun değil · – denetlenmedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.'), 8, { color: GREY });
+    D.para(tOut('✓ uygun · ✗ uygun değil · – kontrol edilemedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.'), 8, { color: GREY });
     if (rooms.some((R) => R.lpd != null && R.lpdBasis === 'calc')) D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });
     if (M.options?.roomPages !== false) {
       rooms.forEach((R, idx) => {
@@ -676,7 +676,7 @@ export function buildLightReport(model, opts = {}) {
           D.table([{ t: tOut('Ölçüt'), w: 30 }, { t: tOut('Hesaplanan'), w: 14, align: 'right' }, { t: tOut('Koşul'), w: 18, align: 'center' }, { t: tOut('Sonuç'), w: 10, align: 'center' }],
             R.checks.map((c) => { const d = c.key === 'Uo' ? 2 : c.key === 'UGR' ? 1 : 0; const colors = []; colors[3] = markColor(c.ok); return { cells: [c.label, c.value == null ? tOut('hesaplanmadı') : fmt(c.value, d), `${c.op} ${fmt(c.req, d)}`, mark(c.ok)], colors }; }), { pt: 8 });
           D.para(tOut('Sonuç: {v}', { v: R.ok === true ? tOut('UYGUN ✓') : R.ok === false ? tOut('UYGUN DEĞİL ✗') : tOut('KONTROL EDİLEMEDİ –') }), 10, { bold: true, color: markColor(R.ok) });
-        } else D.para(tOut('Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk denetlenmedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.'), 8.8, { color: GREY });
+        } else D.para(tOut('Bu mahal için gereksinim tanımlı değil (profil atanmamış) — uygunluk kontrol edilemedi. AYDRAPOR iletişim kutusunda mahale profil ya da değer atayın.'), 8.8, { color: GREY });
         if (R.ugr?.runs?.length) D.para(tOut('UGR noktaları: {v}', { v: R.ugr.runs.map((u) => tOut('{name} ({n} nokta, en büyük {v}{v2})', { name: u.name, n: u.n, v: u.below10 ? '<10' : fmt(u.max, 1), v2: u.LbSrc ? `, Lb: ${u.LbSrc}` : '' })).join('; ') }), 8.5);
         if (R.lpd != null) D.para(tOut('Güç yoğunluğu: ΣP = {P} W → LPD = {lpd} W/m²{v}', { P: fmt(R.P, 1), lpd: lpdText(R.lpd, R.lpdBasis), v: R.lpdNorm != null ? `, ${fmt(R.lpdNorm, 2)} W/(m²·100 lx)` : '' }), 8.5);
         if (R.lpd != null && R.lpdBasis === 'calc') D.para(tOut(LPD_CALC_NOTE), 8, { color: GREY });

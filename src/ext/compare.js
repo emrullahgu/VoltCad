@@ -11,6 +11,7 @@
 // DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur.
 import { CAD_SANS } from '../fontstack.js';
 import { t, tn, numLocale, tc } from '../i18n.js';
+import { fieldLabel as panelField } from '../panelfields.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerNativeHook,
   registerCommitHook, getSysvar, setSysvar, registry, getHost, onActiveDoc, registerDocState,
@@ -535,8 +536,8 @@ function renderPalette(el) {
     h('div', {}, `${p.name} — ${KIND_LABEL[p.kind]}`),
     ...p.rows.added.slice(0, 50).map((r) => h('div', { class: 'muted' }, `+ ${r.no} ${r.desc ?? ''}`)),
     ...p.rows.deleted.slice(0, 50).map((r) => h('div', { class: 'muted' }, `− ${r.no} ${r.desc ?? ''}`)),
-    ...p.rows.changed.slice(0, 100).map((c) => h('div', { class: 'muted' }, `~ ${c.no} ${c.field}: ${fmtValue(c.from)} → ${fmtValue(c.to)}`)),
-    ...p.props.slice(0, 30).map((f) => h('div', { class: 'muted' }, `~ ${f.key}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`)))));
+    ...p.rows.changed.slice(0, 100).map((c) => h('div', { class: 'muted' }, `~ ${c.no} ${panelField(c.field)}: ${fmtValue(c.from)} → ${fmtValue(c.to)}`)),
+    ...p.props.slice(0, 30).map((f) => h('div', { class: 'muted' }, `~ ${panelField(f.key)}: ${fmtValue(f.from)} → ${fmtValue(f.to)}`)))));
 }
 
 // ---------------- Komut satırı aracı ----------------

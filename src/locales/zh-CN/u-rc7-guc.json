@@ -21,7 +21,7 @@
   "arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil": "故障持续时间超过 5 s：绝热公式不适用",
   "iletken sıcaklığı kısa devre sınırının üstünde": "导体温度高于短路限值",
   "hat başındaki akımla (en büyük değer)": "按线路首端电流（最大值）",
-  "ekranın toprak arızası dayanımı denetlenmedi": "未校验屏蔽层的接地故障耐受能力",
+  "ekranın toprak arızası dayanımı kontrol edilemedi": "无法校验屏蔽层的接地故障耐受能力",
   "Gerilim sınıfı": "电压等级",
   "şebeke Um = {v} kV anma geriliminden": "系统 Um = {v} kV（按标称电压）",
   "kablo Um = {v} kV anma geriliminden": "电缆 Um = {v} kV（按额定电压）",

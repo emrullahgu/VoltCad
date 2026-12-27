@@ -21,7 +21,7 @@
   "arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil": "czas zwarcia powyżej 5 s: równanie adiabatyczne nie ma zastosowania",
   "iletken sıcaklığı kısa devre sınırının üstünde": "temperatura żyły przekracza granicę zwarciową",
   "hat başındaki akımla (en büyük değer)": "dla prądu na początku linii (wartość największa)",
-  "ekranın toprak arızası dayanımı denetlenmedi": "nie sprawdzono wytrzymałości żyły powrotnej przy doziemieniu",
+  "ekranın toprak arızası dayanımı kontrol edilemedi": "nie można sprawdzić wytrzymałości żyły powrotnej przy doziemieniu",
   "Gerilim sınıfı": "Klasa napięciowa",
   "şebeke Um = {v} kV anma geriliminden": "Um sieci = {v} kV z napięcia znamionowego",
   "kablo Um = {v} kV anma geriliminden": "Um kabla = {v} kV z napięcia znamionowego",

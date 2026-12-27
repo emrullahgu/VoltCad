@@ -184,7 +184,7 @@ test('pencere: işaretlenen pano tek adımda gelir, geri alınır, yinelenir; ar
   const { H, doc, el, kutu } = await pencere(a, b), once = J({ list: a.project.list, ext: a.project.ext, net: doc.net });
   const now = () => J({ list: a.project.list, ext: a.project.ext, net: doc.net });
   assert.ok(!kutu('ADP').checked && !kutu('TP1').checked && !kutu('TP3').checked, 'hiçbir pano kendiliğinden işaretli değil');
-  assert.match(el.textContent, /ADP — yalnız bu projede: işaretlenirse silinir/); assert.match(el.textContent, /S: 2,5 → 4/);
+  assert.match(el.textContent, /ADP — yalnız bu projede: işaretlenirse silinir/); assert.match(el.textContent, /~ 1 Kesit \(mm²\): 2,5 → 4/); assert.match(el.textContent, /~ Üst pano: ADP → /);
   assert.equal(await _takeMarked(), false); assert.deepEqual(now(), once, 'işaretsiz alınmaz');
   for (const n of ['ADP', 'TP1', 'TP3']) { const k = kutu(n); k.checked = true; k.onchange?.({ target: k }); k.fire?.('change'); }
   const adim = doc.undoStack.length;

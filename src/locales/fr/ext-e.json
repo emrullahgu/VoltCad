@@ -2172,7 +2172,6 @@
   "kısmi?": "partielle ?",
   "bilinmiyor": "inconnu",
   "Boyut yetersiz": "Dimension insuffisante",
-  "Denetlenmedi": "Non contrôlé",
   "{n} hata": {
     "one": "{n} erreur",
     "other": "{n} erreurs"
@@ -2188,10 +2187,6 @@
   "{n} bilgi": {
     "one": "{n} info",
     "other": "{n} infos"
-  },
-  "{n} denetlenmedi": {
-    "one": "{n} non contrôlé",
-    "other": "{n} non contrôlés"
   },
   "görünüş\u0004Ön": "Avant",
   "Geçerli(G)": "Courante(C)",

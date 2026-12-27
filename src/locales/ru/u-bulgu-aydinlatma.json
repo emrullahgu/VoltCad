@@ -8,6 +8,7 @@
   "Merkezi akü boyutlandırılamadı — {why}": "Не удалось рассчитать центральную аккумуляторную батарею — {why}",
   "hesap yüzeyi değişti": "расчётная поверхность изменена",
   "bakım faktörü değişti": "коэффициент эксплуатации изменён",
+  "kontrol edilemedi: {n} armatür hesaba katılmadı": "проверить нельзя: не учтено светильников: {n}",
   "kontrol edilemedi: gerekli Em girilmemiş": "проверить нельзя: не введено требуемое Em",
   "gerekli Em girilmemiş": "не введено требуемое Em",
   "BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "УСТАРЕВШИЙ результат: чертёж или настройки изменены после расчёта, заключение о соответствии не выдано — пересчитайте командой YUZEYHESAP: {list}",

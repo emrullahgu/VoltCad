@@ -131,7 +131,7 @@ export const ROW_RULES = [
     kind: 'len', code: 'PNL.LEN', severity: 'unchecked', warn: true, unk: true, clause: 'IEC 60364-5-52 525',
     fix: t('Hat boyunu girin ya da çizimden güncelleyin'),
     when: (x) => +x.row.P > 0 && !(Math.abs(+x.row.L) > 0),
-    text: () => t('Hat boyu girilmedi: gerilim düşümü ve otomatik kesme devre için denetlenmedi'),
+    text: () => t('Hat boyu girilmedi: gerilim düşümü ve otomatik kesme devre için kontrol edilemedi'),
   },
   {
     kind: 'loop', code: 'PNL.LOOP', severity: 'error', clause: 'IEC 60364-4-41 411.4.4 (Zs·Ia ≤ U0)',

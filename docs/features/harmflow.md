@@ -149,7 +149,7 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 - **Aşama 2 tahsis** (IEC TR 61000-3-6:2008, anlaşma gücüne orantılı tahsis: OG madde 8.2, YG-ÇYG madde 9.2 — eşitlik
   numaraları lisanslı kopyadan doğrulanmalıdır). **Yalnız OG / YG PCC'de (Un > 1 kV)** yapılır: AG PCC'de (ör. proje trafosu
   kaynağı, 400 V) OG planlama seviyeleri ve PCC'de görülen (trafo dahil) kaynak empedansı geçerli temel olmadığından tahsis
-  reddedilir (`lv: true`, `HFLOW.EMISLV` "denetlenmedi"); değerlendirme OG barasında, yalnız şebeke empedansıyla yapılmalıdır:
+  reddedilir (`lv: true`, `HFLOW.EMISLV` "kontrol edilemedi"); değerlendirme OG barasında, yalnız şebeke empedansıyla yapılmalıdır:
   - küresel katkı **G_h = (L_hMV^α − (T_hUS·L_hUS)^α)^(1/α)** (üst şebekeden aktarılan pay çıkarılır; L_hMV'yi doğrudan kullanmak
     tahsisi aşırı cömert yapar). T_hUS·L_hUS ≥ L_hMV ise G_h = 0 (`HFLOW.EMISX`),
   - tesis gerilim emisyon sınırı **E_Uhi = G_h·(Si/St)^(1/α)** [% Un],
@@ -171,9 +171,9 @@ Qr'ye göre). Sınırlar `ieee18-2012-kondansator.json`'dadır.
 | `HFLOW.RES` | uyarı | Paralel rezonans akım bulunan harmoniğe ±%10 yakın |
 | `HFLOW.CAPDUTY` | hata | Kondansatör görev sınırı aşımı |
 | `HFLOW.EMIS` | hata | PCC emisyonu aşama 2 tahsisini aşıyor |
-| `HFLOW.EMISLV` | denetlenmedi | Emisyon tahsisi istendi ama PCC AG (OG/YG PCC gerekir) |
+| `HFLOW.EMISLV` | kontrol edilemedi | Emisyon tahsisi istendi ama PCC AG (OG/YG PCC gerekir) |
 | `HFLOW.EMISX` | uyarı | Üst şebeke payı planlama seviyesini dolduruyor (G_h = 0) |
-| `HFLOW.INPUT` | denetlenmedi | Çalışma hesaplanamadı |
+| `HFLOW.INPUT` | kontrol edilemedi | Çalışma hesaplanamadı |
 
 <!-- geliştirici -->Kural paketi, arayüz yüklüyken sekmeyle aynı çalıştırıcıyı (`setHarmflowStudyProvider` → `computeHarmFlow`) kullanır: kablo
 kataloğu, HARMONIK 'ext' spektrumları ve YUKAKISI sonucu aynıdır; sonuç önbellekten paylaşılır (bağlamlar arası tek hesap).

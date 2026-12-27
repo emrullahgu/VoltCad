@@ -320,9 +320,10 @@ const lumW = (L) => +(L.P / L.nArr).toFixed(1);
 /**
  * Armatürü değişmiş ama sembol gücü eski kalmış devreler (autocircuit.js scheduleDrift). Yalnız tipi açıkça atanmış armatüre bakılır
  * (ARMATURTIPI, öznitelik ya da sembol → tip eşlemesi): projenin varsayılan tipi bütün sembollere güç önermesin.
+ * Devrenin toplam farkı MESAJLAR'daki AYD.GUC sınırını (electricalFindings tol, varsayılan %5) aşmıyorsa bildirilmez; GUC boşsa hep bildirilir.
  */
 export function lumPowerDiff(doc) {
-  const out = new Map(), ext = H_()?.project?.()?.ext;
+  const out = new Map(), empty = new Set(), ext = H_()?.project?.()?.ext;
   if (!doc || doc.items !== mdoc()?.items || !ext?.photometry?.types?.length) return out;
   const had = KEY in ext, lums = collectLums(doc, { G: null });
   if (!had) delete ext[KEY]; // karşılaştırma proje verisine boş kayıt eklemesin
@@ -331,8 +332,14 @@ export function lumPowerDiff(doc) {
     const g = numAttr(L.e, 'GUC'), v = lumW(L);
     if (g != null && Math.abs(g - v) <= 0.051) continue;
     const k = circuitKey(L.pano, L.devre), d = out.get(k) || { ids: [], from: 0, to: 0 };
+    if (!(g > 0)) empty.add(k);
     d.ids.push(L.id); d.from += (g || 0) * L.nArr; d.to += v * L.nArr;
     out.set(k, d);
+  }
+  const tol = +ext[KEY]?.tol || 0.05;
+  for (const c of circuitLoads(lums).values()) {
+    const k = circuitKey(c.pano, c.devre);
+    if (out.has(k) && !empty.has(k) && !c.unknownP && Math.abs(c.declared - c.P) <= tol * Math.max(c.P, c.declared)) out.delete(k);
   }
   return out;
 }

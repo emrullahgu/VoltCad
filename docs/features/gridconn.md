@@ -91,7 +91,7 @@ olanlarınki açılır ve paralel çalışmaya izin verilir (`studyMode`). Depol
   S"kQ (min; yoksa max — iyimser, bilgi bulgusu) ile doğrusal yaklaşımla hesaplanır. AG uçlarındaki fazörsel yükselme
   ayrıca verilir. `trafo` (OG sonsuz) kaynağında OG yükselmesi hesaplanamaz.
 - AG şebeke kaynağında S"kQ (min / max) girilmemişse yük akışı şebekeyi ideal (Z = 0) alır. Bağlantı noktası kaynak
-  düğümüyse yükselme tam 0 çıkacağından **hesaplanamadı** sayılır (`GEN.INPUT`, denetlenmedi; `TR.DU.AG` notu
+  düğümüyse yükselme tam 0 çıkacağından **hesaplanamadı** sayılır (`GEN.INPUT`, kontrol edilemedi; `TR.DU.AG` notu
   "hesaplanamadı"); bara seçilmişse yükselme yalnız kablo payıdır (iyimser, `GEN.INPUT` uyarı). S"k oran denetimleri de
   bu durumda uygulanmaz.
 - Bara seçilirse o bara (seviye ayardan; otomatikte AG).
@@ -153,7 +153,7 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
   bunlara dayandırılmadı.
 - "Bağlanabilirlik oranı" için alan raporlarındaki Ik3/In tanımı doğrulanamadığından formül adıyla kodlanmadı; kullanıcı
   tanımlı oran olarak durur (varsayılan kapalı).
-- Değeri boş açık denetim `GEN.REG.UNSET` ("denetlenmedi") üretir. Kullanıcı değişiklikleri `project.ext.gridconn.regs`
+- Değeri boş açık denetim `GEN.REG.UNSET` ("kontrol edilemedi") üretir. Kullanıcı değişiklikleri `project.ext.gridconn.regs`
   içinde `{id: {value, enabled}}` olarak saklanır; GESKURAL ile yüklenen küme `customRegs` olarak saklanır.
 
 ## Bulgular (kural paketi `gridconn`)
@@ -161,7 +161,7 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
 | Kod | Şiddet | Anlam |
 |---|---|---|
 | `GEN.NONE` | bilgi | Ağ modelinde FV / depolama yok |
-| `GEN.INPUT` | denetlenmedi / uyarı / bilgi | Eksik veri (Sr, bara, S"kQ min, bilinmeyen PCC barası) |
+| `GEN.INPUT` | kontrol edilemedi / uyarı / bilgi | Eksik veri (Sr, bara, S"kQ min, bilinmeyen PCC barası) |
 | `GEN.ISLAND` | hata | Evirici şebeke (gerilim kaynağı) ile aynı adada değil — ada işletmesi yok sayılır |
 | `GEN.LF` | hata | Yük akışı yakınsamadı / tekil |
 | `GEN.DU.PCC` | kural şiddeti | Bağlantı noktası gerilim yükselmesi sınırı aşıldı |
@@ -174,7 +174,7 @@ Biçim `voltcad-regs` sürüm 1: `{id, name, status, verify, date, sources[], no
 | `GEN.BLIND` | bilgi | Kör bölge payı ≥ %10 |
 | `GEN.ICN` / `GEN.ICN.PRE` | hata / uyarı | Kesme kapasitesi (üretimle / üretimsiz de) aşıldı |
 | `GEN.EXPORT` | kural şiddeti | İhracat sınırı aşıldı |
-| `GEN.REG` / `GEN.REG.UNSET` | kural şiddeti / denetlenmedi | Diğer kural kümesi denetimleri |
+| `GEN.REG` / `GEN.REG.UNSET` | kural şiddeti / kontrol edilemedi | Diğer kural kümesi denetimleri |
 
 Bulgular yalnız proje GESBAGLANTI ile yapılandırılmışsa (`project.ext.gridconn`) ve modelde üretim kaynağı varsa
 üretilir; kimlikler kod + bara + kural kimliğinden kararlıdır (yok sayma listesi çalışır). Pano baraları (`P:<pano>`)

@@ -35,6 +35,7 @@ import { parseStyles } from './textltype.js';
 import { migrateVcad } from './vcad-migrate.js';
 import { t, tOut, numLocale, getOutLang, tn, tnOut, tc, tcOut } from './i18n.js';
 import { csvCell, csvSep } from './csvout.js';
+import { fieldLabelOut } from './panelfields.js';
 
 export const COMPARE_VERSION = 1;
 export const KIND = Object.freeze({ ADDED: 'added', DELETED: 'deleted', MODIFIED: 'modified', MOVED: 'moved', PROPS: 'props' });
@@ -786,10 +787,10 @@ export function compareCsv(res, { sep = csvSep(), meta = {} } = {}) {
   for (const b of res.blocks) P(tOut('Blok tanımı'), '', KL[b.kind], '', b.name, '', '', '', '', '', '', '', tOut('nesne sayısı {from} → {to}', { from: b.countB, to: b.countA }));
   for (const p of res.panels) {
     if (p.kind !== KIND.MODIFIED) P(tOut('Pano'), '', KL[p.kind], '', p.name, '', '', '', '', '', '', '', tnOut('{n} satır', p.rows.added.length || p.rows.deleted.length));
-    for (const f of p.props) P(tOut('Pano'), '', KL.modified, '', p.name, '', '', '', '', '', '', '', `${f.key}: ${fv(f.from)} → ${fv(f.to)}`);
+    for (const f of p.props) P(tOut('Pano'), '', KL.modified, '', p.name, '', '', '', '', '', '', '', `${fieldLabelOut(f.key)}: ${fv(f.from)} → ${fv(f.to)}`);
     for (const r of p.rows.added) P(tOut('Pano satırı'), r.no, KL.added, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());
     for (const r of p.rows.deleted) P(tOut('Pano satırı'), r.no, KL.deleted, '', p.name, '', '', '', '', '', '', '', `${r.no} ${r.desc ?? ''}`.trim());
-    for (const c of p.rows.changed) P(tOut('Pano satırı'), c.no, KL.modified, '', p.name, '', '', '', '', '', '', '', `${c.field}: ${fv(c.from)} → ${fv(c.to)}`);
+    for (const c of p.rows.changed) P(tOut('Pano satırı'), c.no, KL.modified, '', p.name, '', '', '', '', '', '', '', `${fieldLabelOut(c.field)}: ${fv(c.from)} → ${fv(c.to)}`);
   }
   return '﻿' + rows.join('\r\n') + '\r\n';
 }

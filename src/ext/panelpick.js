@@ -4,6 +4,7 @@
 import { t, tn } from '../i18n.js';
 import { registry, getHost as H, isExtStart } from '../ext-api.js';
 import { fmtValue, KIND_COLOR } from '../compare.js';
+import { fieldLabel } from '../panelfields.js';
 import { panelChoices, looseDiffs, takePanels, commitTakenPanels } from '../panelmerge.js';
 import { _compareState as S, _runCompare as runCompare, _msg as msg } from './compare.js';
 
@@ -41,7 +42,7 @@ registry.panelPicker = function panelPicker(h, btn) {
     h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-pano': d.name, checked: S.take.has(d.name) && !d.blocked, disabled: !!d.blocked, onchange: (e) => { if (e.target.checked) S.take.add(d.name); else S.take.delete(d.name); } }), h('b', {}, d.name), ` — ${d.blocked ? t('aynı adlı birden çok pano var: önce yeniden adlandırın') : EFFECT[d.kind]}`),
     ...cut([
       ...d.rows.added.map((r) => line(`+ ${r.no} ${r.desc ?? ''}`)), ...d.rows.deleted.map((r) => line(`− ${r.no} ${r.desc ?? ''}`)),
-      ...d.rows.changed.map((c) => line(`~ ${c.no} ${c.field}: ${v(c.from)} → ${v(c.to)}`)), ...d.props.map((f) => line(`~ ${f.key}: ${v(f.from)} → ${v(f.to)}`)),
+      ...d.rows.changed.map((c) => line(`~ ${c.no} ${fieldLabel(c.field)}: ${v(c.from)} → ${v(c.to)}`)), ...d.props.map((f) => line(`~ ${fieldLabel(f.key)}: ${v(f.from)} → ${v(f.to)}`)),
       ...d.settings.map((f) => line(`~ ${[SECTION[f.path[0]] || f.path[0], ...f.path.slice(1).filter((x) => x !== 'panels' && x !== d.name)].join(' / ')}: ${v(f.from)} → ${v(f.to)}`)),
     ], 150));
   return [h('h4', { style: 'margin:8px 0 2px' }, t('Panolar ({n})', { n: L.length })),

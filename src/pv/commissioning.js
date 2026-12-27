@@ -388,7 +388,7 @@ export function reportSources(getData) {
       fields: [['code', t('Kod')], ['message', t('Denetim')], ['status', t('Tasarım')], ['field', t('Saha kontrolü')]],
       rows: (ctx) => {
         const x = data(ctx); const e = x?.earth; if (!e?.checks) return [];
-        const lbl = (k) => (k.ok === true ? tOut('uygun') : k.ok === null ? tOut('denetlenmedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi'));
+        const lbl = (k) => (k.ok === true ? tOut('uygun') : k.ok === null ? tOut('kontrol edilemedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi'));
         return e.checks.map((k, i) => ({ no: i + 1, code: k.code, message: k.message, status: lbl(k), clause: k.clause, field: '' }));
       },
     },

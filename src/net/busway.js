@@ -252,7 +252,7 @@ export function buswayCheck(o = {}) {
   if (IkStart != null && bw.Icw && !icwBad.length) okIcw = IkStart * IkStart * tk <= bw.Icw * bw.Icw * (bw.tcw ?? 1) + 1e-9;
   else if (IkStart != null && !bw.Icw) warnings.push(t('Tipte Icw yok — ısıl kısa devre dayanımı kontrol edilemedi'));
   if (ipStart != null && bw.Ipk && !ipkBad.length) okIpk = ipStart <= bw.Ipk + 1e-9;
-  else if (ipStart != null && !bw.Ipk) warnings.push(t('Tipte Ipk yok — dinamik dayanım denetlenmedi ({sc434}: koruma cihazı akım sınırlaması ile değerlendirin)', { sc434: REFS.sc434 }));
+  else if (ipStart != null && !bw.Ipk) warnings.push(t('Tipte Ipk yok — dinamik dayanım kontrol edilemedi ({sc434}: koruma cihazı akım sınırlaması ile değerlendirin)', { sc434: REFS.sc434 }));
   if (bw.sample) warnings.push(t('KURGUSAL örnek tip kullanılıyor — gerçek ürün verisini katalogdan girin'));
   if (tk > (bw.tcw ?? 1) + 1e-9) warnings.push(t('Arıza süresi tk = {tk} s > tcw = {tcw} s — I²t eşdeğeri kullanıldı', { tk: fmt(tk, 2), tcw: fmt(bw.tcw ?? 1, 2) }));
   const sc = { IkStart, ipStart, IkEnd, ipEnd, tk, Icw: bw.Icw ?? null, tcw: bw.tcw ?? null, Ipk: bw.Ipk ?? null, Z: zb };

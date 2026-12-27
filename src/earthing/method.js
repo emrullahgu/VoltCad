@@ -231,7 +231,7 @@ export function verifyFinding(utp, where = 'Topraklama') {
   }
   if (utp.source === 'none' && utp.missingCurve) {
     return { code: 'TOPRAK.VERI', severity: 'unchecked', key: `${utp.method}|missing`,
-      message: t('{where}: {ad} profilinde UTp(tf) eğrisi tanımlı değil ve elle UTp girilmedi — dokunma gerilimi yönetmelik sınırıyla denetlenmedi', { where, ad: tData(utp.profile?.ad || utp.method) }) };
+      message: t('{where}: {ad} profilinde UTp(tf) eğrisi tanımlı değil ve elle UTp girilmedi — dokunma gerilimi yönetmelik sınırıyla kontrol edilemedi', { where, ad: tData(utp.profile?.ad || utp.method) }) };
   }
   return null;
 }

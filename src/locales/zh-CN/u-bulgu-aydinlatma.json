@@ -8,6 +8,7 @@
   "Merkezi akü boyutlandırılamadı — {why}": "无法确定集中蓄电池容量 — {why}",
   "hesap yüzeyi değişti": "计算面已更改",
   "bakım faktörü değişti": "维护系数已更改",
+  "kontrol edilemedi: {n} armatür hesaba katılmadı": "无法检查：{n} 个灯具未计入",
   "kontrol edilemedi: gerekli Em girilmemiş": "无法检查：未输入要求的 Em",
   "gerekli Em girilmemiş": "未输入要求的 Em",
   "BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "结果已过期：计算后图纸或设置已更改，未给出合规结论 — 请用 YUZEYHESAP 重新计算：{list}",

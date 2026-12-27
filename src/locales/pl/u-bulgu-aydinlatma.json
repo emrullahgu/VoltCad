@@ -8,6 +8,7 @@
   "Merkezi akü boyutlandırılamadı — {why}": "Nie można dobrać akumulatora centralnego — {why}",
   "hesap yüzeyi değişti": "zmieniono powierzchnię obliczeniową",
   "bakım faktörü değişti": "zmieniono współczynnik utrzymania",
+  "kontrol edilemedi: {n} armatür hesaba katılmadı": "nie można sprawdzić: nieuwzględnione oprawy: {n}",
   "kontrol edilemedi: gerekli Em girilmemiş": "nie można sprawdzić: nie podano wymaganego Em",
   "gerekli Em girilmemiş": "nie podano wymaganego Em",
   "BAYAT sonuç: çizim ya da ayarlar hesaptan sonra değişti, uygunluk kararı verilmedi — YUZEYHESAP ile yeniden hesaplayın: {list}": "Wynik NIEAKTUALNY: rysunek lub ustawienia zmieniły się po obliczeniach, nie wydano oceny zgodności — oblicz ponownie poleceniem YUZEYHESAP: {list}",

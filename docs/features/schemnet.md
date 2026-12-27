@@ -156,7 +156,7 @@ Kural paketi `schemnet`<!-- geliştirici --> (MESAJLAR; bulgu şeması `src/rule
 | `SCHEM.PERENK` | hata | PE potansiyeli yeşil-sarı değil ya da yeşil-sarı tel PE dışında |
 | `SCHEM.NRENK` | uyarı | N potansiyelindeki tel mavi değil |
 | `SCHEM.AYNIAD` | bilgi | Aynı adlı potansiyel birbirine bağlı olmayan parçalarda (PE / PEN hariç) |
-| `SCHEM.UCGEOMETRI` | denetlenmedi | Sembolün uç geometrisi bilinmiyor |
+| `SCHEM.UCGEOMETRI` | kontrol edilemedi | Sembolün uç geometrisi bilinmiyor |
 | `KLM.KOPRUTEK` | bilgi | Köprü grubunda tek klemens |
 | `KLM.KOPRUPOT` | hata | Köprü farklı adlı potansiyelleri birleştiriyor |
 | `KLM.FISPIN` | uyarı | Fiş pin numarası 1…PINSAYISI dışında |

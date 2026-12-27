@@ -65,7 +65,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 - Yazılmış olanaksız değer (eksi, 0, Rp0,2 = 1e12 …) varsayılana dönmez: hesap yapılmaz, alan ve aralığı yazılır. Boş alan belgelenmiş varsayılanı alır.
 - Sonuç: sağlanmayan denetim varsa "uygun değil"; "Isıl kontrol: yap" seçiliyken Ith (ya da Ik / Icw), Tk, θb veya θe boşsa, ya da yazılan mesnet
   dayanımı geçersizse "kontrol edilemedi" (pencere, rapor ve `BARA.VERI` bulgusu). Mesnet dayanımı boşsa mesnet denetimi istenmemiş
-  sayılır; sonuç satırında "mesnet denetlenmedi" yazılır.
+  sayılır; sonuç satırında "mesnet kontrol edilemedi" yazılır.
 - Doğal frekans: fc = (γ/l²)·√(E·J/m′) (madde 5.4.5, eş. 12).
 - Isıl dayanım (madde 6, adyabatik): Sthr(Tkr) = (1/√Tkr)·√[(κ20·c·ρ/α20)·ln((1 + α20(θe − 20))/(1 + α20(θb − 20)))];
   Sth = Ith/S ≤ Sthr·√(Tkr/Tk). Ith yoksa Ik3 ve κ'dan Ith = Ik·√(m + n), n = 1 (IEC 60909-0 Bölüm 14 m bağıntısı).
@@ -144,7 +144,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 | `BARA.KUVVET` | hata | σtot > q·Rp0,2 ya da σs > Rp0,2 |
 | `BARA.MESNET` | hata | Fd > girilen mesnet dayanımı |
 | `BARA.ISIL` | hata | Sth > Sthr·√(1/Tk) |
-| `BARA.VERI` | denetlenmedi | Hesap için girdi eksik |
+| `BARA.VERI` | kontrol edilemedi | Hesap için girdi eksik |
 | `BARA.KANAL.AKIM` | hata | Ib > In·kT·kH·kM |
 | `BARA.KANAL.ICW` | hata | Ik²·tk > Icw²·tcw |
 | `BARA.KANAL.IPK` | hata | ip > Ipk |

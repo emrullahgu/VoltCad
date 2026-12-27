@@ -109,7 +109,7 @@ k_s,g, sahnedeki grup karartma düzeyidir (ışık akısı oranı). p0, sürüc�
   - Fark toleransı (varsayılan %5) aşarsa `AYD.GUC` (uyarı) verilir.
   - Düzeltme komutu `AYDGUCYAZ`'dır: sembol gücünü (GUC) ve cetvelde çizimle aynı olan devre gücünü tek geri alma adımında yazar. Cetvelde elle yazılmış güç değişmez, devrenin adı bildirilir.
 - **Armatür değişince:** tipi açıkça atanmış armatürün (ARMATURTIPI, öznitelik ya da sembol → tip eşlemesi) gücü sembolündeki güçten farklıysa PANO devreyi iki güçle birlikte yazar
-  ("armatürlerin gücü 40 W, sembollerde 72 W") ve genel sonuç "kontrol edilemedi" olur. **Armatür gücüyle güncelle** düğmesi PANO'da o panonun, MESAJLAR'da seçili bulgunun devresini günceller.
+  ("armatürlerin gücü 40 W, sembollerde 72 W") ve genel sonuç "kontrol edilemedi" olur. **Armatür gücüyle güncelle** düğmesi PANO'da o panonun, MESAJLAR'da seçili bulgunun devresini günceller. PANO, `AYD.GUC` ile aynı toleransı (varsayılan %5) kullanır: devrenin toplam farkı bunu aşmıyorsa bildirilmez; GUC boşsa hep bildirilir.
   Projenin varsayılan fotometri tipi bu karşılaştırmaya girmez. Fotometri dosyası olmayan armatürde yeni güç bilinmez; BLOCKREPLACE bu durumda eski gücün korunduğunu bildirir.
 
 ### Elektrik bağı: LED sürücü ani akımı → MCB başına sürücü
@@ -136,7 +136,7 @@ Bulgular (`aydinlatma-enerji` kural paketi, kapsam `project`):
 | `AYD.ANIAKIM` | uyarı (temkinli tahmin) / **hata** (üretici tablosu ya da kullanıcı darbe tablosu) | ΣÎ > Î_açma ya da n > n_max (üretici) |
 | `AYD.ANIAKIMSINIR` | uyarı | oran > uyarı eşiği (varsayılan 0,9) |
 | `AYD.SUREKLI` | uyarı | Σ Iin > In |
-| `AYD.MCB` | denetlenmedi | devrede sürücü var, MCB bilinmiyor ya da sürücü verisi bu MCB için yetersiz |
+| `AYD.MCB` | kontrol edilemedi | devrede sürücü var, MCB bilinmiyor ya da sürücü verisi bu MCB için yetersiz |
 | `AYD.SURUCUTANIMSIZ` | uyarı | kütüphanede olmayan sürücü kimliği |
 | `AYD.SURUCUVERI` | bilgi | bazı armatürlerin sürücü verisi yok (kısmi değerlendirme) |
 | `AYD.GUCYOK` / `AYD.GUC` | uyarı | GUC boş / armatür gücüyle uyuşmuyor (düzeltme: `AYDGUCYAZ`) |

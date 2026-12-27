@@ -2172,7 +2172,6 @@
   "kısmi?": "partial?",
   "bilinmiyor": "unknown",
   "Boyut yetersiz": "Size insufficient",
-  "Denetlenmedi": "Not checked",
   "{n} hata": {
     "one": "{n} error",
     "other": "{n} errors"
@@ -2188,10 +2187,6 @@
   "{n} bilgi": {
     "one": "{n} info",
     "other": "{n} info"
-  },
-  "{n} denetlenmedi": {
-    "one": "{n} not checked",
-    "other": "{n} not checked"
   },
   "görünüş\u0004Ön": "Front",
   "Geçerli(G)": "Current(C)",

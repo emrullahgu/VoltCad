@@ -21,7 +21,7 @@
   "arıza süresi 5 s üstünde: adyabatik bağıntı geçerli değil": "고장 지속시간이 5 s 초과: 단열식 적용 불가",
   "iletken sıcaklığı kısa devre sınırının üstünde": "도체 온도가 단락 한도를 초과",
   "hat başındaki akımla (en büyük değer)": "송전단 전류 기준 (최댓값)",
-  "ekranın toprak arızası dayanımı denetlenmedi": "차폐층의 지락 내력은 검증하지 않음",
+  "ekranın toprak arızası dayanımı kontrol edilemedi": "차폐층의 지락 내력 확인 불가",
   "Gerilim sınıfı": "전압 등급",
   "şebeke Um = {v} kV anma geriliminden": "계통 Um = {v} kV (공칭전압 기준)",
   "kablo Um = {v} kV anma geriliminden": "케이블 Um = {v} kV (정격전압 기준)",
