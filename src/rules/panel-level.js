@@ -8,7 +8,7 @@ import { buswayXKnown } from '../net/busway.js';
 import { izMissText } from '../ampacity.js';
 import { isMccbMain, mainIiOf, mainOwnDevice, catalogRecord, selDeviceText } from '../selectivity.js';
 import { iiLowX, assumedIi } from '../tcc/devices.js';
-import { tOut } from '../i18n.js';
+import { tOut, fmtNum, fmtNumOut } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
@@ -94,7 +94,7 @@ export function icnBadText(pn, res, nf, t, src = '') {
 }
 /** Ik3 ağ modelinin en elverişsiz işletme modundan geldiyse adı (computeProject res.ik3Mode); yoksa '' */
 export const ik3ModeText = (res, t) => (res?.ik3Mode ? t(' (ağ modelinden, işletme modu: {mode}; KISADEVRE)', { mode: t === tOut ? toOut(res.ik3Mode) : res.ik3Mode }) : ''); // program adı ("Normal") belgenin diline çevrilir, kullanıcının verdiği ad kalır
-export const icnWhy = (why, t, res = null) => (why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
+export const icnWhy = (why, t, res = null) => (why === 'Ik3' && res?.srcMiss ? (res.ik3Typed ? t('Kesme kapasitesi denetlenemedi: panoya girilen Ik3 ({ik} kA) akımı hesaplanamayan kaynağı kapsamayabilir; {list}', { ik: (t === tOut ? fmtNumOut : fmtNum)(res.ik3Typed, 2), list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') }) : t('Kesme kapasitesi denetlenemedi: {list}', { list: res.srcMiss.map((s) => altMissText(s, t)).join('; ') })) : why === 'Ik3' && t !== tOut ? res?.netSrcUnk ? t('Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde "{button}" düğmesiyle trafo gücünü ve uk değerini girin', { button: t('Kaynak / trafo (IEC 60909)') })
   : t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde "Ik3 kA" alanını ya da "{button}" verilerini girin', { button: t('Kaynak / trafo (IEC 60909)') }) : why === 'net' ? t('Kesme kapasitesi denetlenemedi: panoya girilen Ik3, kısa devre hesabının sonucundan küçük; Icn hesaplanan değere yetmiyor') : why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Panoyu besleyen ek kaynakla kesmenin neden denetlenemediği (protection.js altUnproven why): eksik alan, pencere ve düğme adıyla; neden bilinmiyorsa '' */
 function altMissText({ name, why }, t) {
@@ -219,7 +219,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
     // nedeni yalnız ek kaynak olan bulguda giderme yolu ağ penceresidir (rules/panel.js)
     const alt0 = by.size === 1 && by.has('SRC') ? res.altMiss?.find((x) => x.why)?.why.k : null;
     if (['data', 'off', 'mode'].includes(alt0)) out.at(-1).alt = alt0;
-    if (icn.ok == null) add('PNL.ICNUNK', icnWhy(icn.why, t, res));
+    if (icn.ok == null) { add('PNL.ICNUNK', icnWhy(icn.why, t, res)); if (icn.why === 'Ik3' && res.srcMiss) out.at(-1).src = true; }
     if (res.cumUnk === 'sep' && rows.some((r) => r.cumMiss)) add('PNL.SUMUNK', feedMissText('sep', t));
   }
   if (!root) return out;

@@ -471,6 +471,8 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     const off = on.length ? null : (M.net.modes || []).find((m) => m.active === false && alone(topology(M, m), id, k));
     return [s.id, on.length ? null : off ? { k: 'off', mode: off.name } : { k: 'mode' }];
   }));
+  // verisi eksik olduğu için en büyük akıma hiç katılamayan ek kaynaklar: onların beslediği barada Ik3max yalnız alt sınırdır
+  const noCurrent = (M.net?.sources || []).filter((s) => M.nodes.has(`SRC:${s.id}`) && !sourceModel(M.nodes.get(`SRC:${s.id}`), S, 'max').type).map((s) => ({ id: s.id, name: s.name || s.id, why: { k: 'data', list: lack.get(`SRC:${s.id}`) || [] } }));
   const env = (where, id) => {
     const o = {};
     // sonsuz kaynaklı (sonuç verilmeyen) bir mod varsa en büyük akım o moddadır: sonlu değer zarfa yazılmaz (null)
@@ -490,7 +492,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     // kaynak verisi (S"kQ) girilmemiş mod: akımlar kaynak empedansı olmadan bulunur, yalnız üst sınırdır
     o.noSource = [...perMode.values()].some((r) => r.max[where].get(id)?.noSource);
     o.mvOnly = [...perMode.values()].some((r) => r.max[where].get(id)?.mvOnly);
-    if (where === 'buses') { o.srcOk = coveredSources(id); o.srcWhy = uncoveredWhy(id, o.srcOk); }
+    if (where === 'buses') { o.srcOk = coveredSources(id); o.srcWhy = uncoveredWhy(id, o.srcOk); o.srcMiss = noCurrent.filter((s) => [...perMode.values()].some((r) => r.T.supply.get(id)?.includes(`SRC:${s.id}`))); }
     return o;
   };
   const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => ({ id: n.id, name: n.name, ...env('buses', n.id) }));
@@ -518,7 +520,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 /**
  * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
  * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
- * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, srcWhy: Map<string, object>, conv: number|null, convIsl: number|null}>|null}
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, mode: string, unk: boolean, srcOk: Set<string>, srcWhy: Map<string, object>, srcMiss: object[] (akımı hesaplanamayan ek kaynaklar), conv: number|null, convIsl: number|null}>|null}
  */
 export function panelNetSc(list, source, net, sc = null) {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
@@ -537,7 +539,7 @@ export function panelNetSc(list, source, net, sc = null) {
     }
     return { conv, convIsl };
   };
-  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, srcWhy: b.srcWhy, ...convOf(b.id) }]));
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, mode: names.get(b.Ik3maxMode) || '', unk: !!(b.infinite || b.noSource || b.mvOnly), srcOk: b.srcOk, srcWhy: b.srcWhy, srcMiss: b.srcMiss, ...convOf(b.id) }]));
 }
 
 // ---------------------------------------------------------------- CSV

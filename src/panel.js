@@ -429,8 +429,9 @@ export function computeProject(list, src = null) {
     if (!ikNet && !ik3Auto && netMax / 1000 > +eff.Ik3 && (bound || !nk?.unk) && icnStatus(pn, { ...res, Ik3: +eff.Ik3 }).ok && icnStatus(pn, { ...res, Ik3: netMax / 1000 }).ok === false) {
       eff.Ik3 = ikNet = +(netMax / 1000).toFixed(3); res = computePanel(eff, virtual);
     }
-    if (nk?.unk && (ik3Auto || (bound && nk.conv == null)) && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) {
-      const own = ik3Auto ? +(sc.Ik3 / 1000).toFixed(3) : null; // eksik veriyle bulunan üst sınır (ör. 245 kA) kesin sonucu örtmesin: proje kaynağı tek başına Icn'i aşıyorsa uygunsuzdur
+    const miss = nk?.srcMiss?.length ? nk.srcMiss : null; // akımı hesaplanamayan ek kaynak: girilen ya da hesaplanan Ik3 onu kapsamaz, yalnız alt sınırdır
+    if ((miss || (nk?.unk && (ik3Auto || (bound && nk.conv == null)))) && icnStatus(pn, { ...res, Ik3: +eff.Ik3 || null }).ok !== false) {
+      const own = nk.unk && ik3Auto ? +(sc.Ik3 / 1000).toFixed(3) : null; // eksik veriyle bulunan üst sınır (ör. 245 kA) kesin sonucu örtmesin: proje kaynağı tek başına Icn'i aşıyorsa uygunsuzdur
       if (own && icnStatus(pn, { ...res, Ik3: own }).ok === false) { eff.Ik3 = own; ikNet = null; } else { ikUnk = true; ik3Auto = false; eff.Ik3 = ''; }
       res = computePanel(eff, virtual);
     }
@@ -442,6 +443,7 @@ export function computeProject(list, src = null) {
     // elle girilen Ik3 zincirde hesaplanandan küçükse Icn, hesaplanan değere de yetmedikçe "uygun" değildir (icnStatus why 'net')
     if (!ik3Auto && !ikNet && res.Ik3 > 0 && sc?.Ik3 / 1000 > (1 + 1e-6) * res.Ik3 && ikChainOk(pn)) res.ik3Net = sc.Ik3 / 1000;
     if (ikUnk) res.IkUnk = true;
+    if (miss) { res.srcMiss = miss; if (ikUnk && +pn.Ik3 > 0) res.ik3Typed = +pn.Ik3; }
     if (nk?.unk) res.netSrcUnk = true; // panoya Ik3 girmek yetmez: ağ zarfı proje kaynağının verisini ister (icnWhy)
     if (alt.length) { res.altSrc = alt.map((s) => s.name); res.altMiss = alt; for (const r of res.rows) if (r.loopMiss === 'SRC') r.altMiss = alt; }
     res.ZeIk = eff.ZeIk ?? ze.z; // en büyük akımın döngüsü (ağdaki en küçük akım değil)
