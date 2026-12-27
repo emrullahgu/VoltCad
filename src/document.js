@@ -512,6 +512,7 @@ export class CadDocument {
     // öteki parçaları geri alınır (kanca reddettiği parçaya dokunmaz). Yoksa altındaki adımlara bir daha ulaşılamazdı.
     const side = EXT.sideState?.inCommand(this) ? null : EXT.sideState; // süren komutun kendi Geri al'ı: komutun açtığı katman kalır, komut bitince adımına bağlanır
     side?.settle(this); // henüz adımı olmayan katman / değişken / ayar değişikliği önce geri alınır (src/sidestate.js)
+    for (let o; side && this.undoStack.length > 1 && (o = this.undoStack.at(-1)).hooks?.idle?.();) { this.undoStack.pop(); o.hooks.undo(); this.redoStack.push(o); } // hesabın kendiliğinden yazdığı ayar: altındaki iş de geri alınır
     const vetoOf = (o) => o?.hooks?.veto?.() || null, only = (o) => (o.ops ? o.ops.every(only) : !o.changes?.length && !!vetoOf(o));
     let top = this.undoStack.at(-1);
     this.undoBlocked = vetoOf(top);

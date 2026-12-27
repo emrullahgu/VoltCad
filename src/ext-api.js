@@ -54,6 +54,9 @@ const EXT_START = new WeakMap(); // nesne → başlangıç içeriği (JSON)
 let projSaves = 0;
 export const projectSaved = () => { projSaves++; };
 export const isExtStart = (o) => !!o && typeof o === 'object' && EXT_START.has(o) && EXT_START.get(o) === JSON.stringify(o);
+const EXT_FRESH = new WeakMap(); // nesne → {s, n}: oluştuğu işin sonundaki içerik (iş sürerken null); 1 sn'de kayıt gelmezse başlangıç olacak
+/** Yeni oluştu, henüz kaydedilmedi: büyük olasılıkla başlangıç içeriği (src/sidestate.js) */
+export const isExtFresh = (o) => { const q = o && typeof o === 'object' ? EXT_FRESH.get(o) : null; return !!q && q.n === projSaves && (q.s == null || q.s === JSON.stringify(o)); };
 /** Kaydın içindeki pano durumu (panels[ad]) kendiliğinden oluştu: şimdiki içeriği başlangıçtır */
 export const extPart = (o) => { EXT_START.set(o, JSON.stringify(o)); return o; };
 /** Kaydın imzaya giren hali: yalnız açılmış panoların başlangıç durumu (extPart) çıkarılır; geriye başlangıç kalırsa undefined */
@@ -75,8 +78,8 @@ export function extOpen(keys, fn) {
 function noteDefault(o) {
   if (!o || typeof o !== 'object') return;
   const n = projSaves;
-  EXT_START.set(o, JSON.stringify(o));
-  queueMicrotask(() => { const s = JSON.stringify(o); setTimeout(() => { if (n === projSaves) EXT_START.set(o, s); }, 1000)?.unref?.(); });
+  EXT_START.set(o, JSON.stringify(o)); EXT_FRESH.set(o, { s: null, n });
+  queueMicrotask(() => { const s = JSON.stringify(o); EXT_FRESH.set(o, { s, n }); setTimeout(() => { EXT_FRESH.delete(o); if (n === projSaves) EXT_START.set(o, s); }, 1000)?.unref?.(); });
 }
 
 // Ek kayıt türü (.vcad v2 / kalıcı UID):

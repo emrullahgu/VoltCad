@@ -3,7 +3,7 @@
 // Komutun kendi geri alma kancası önce çalışır, burada yalnız ondan sonra hâlâ farklı olan yazılır. İzlenen durum son bakıştan beri değiştiyse fark, arada açılan
 // adıma eklenir; adım açılmadıysa kendi adımı olur: Ctrl+Z eski bir adımı sessizce geri almaz.
 // Yükleyen: src/ext/undo.js (görüntüleyici paketinde yoktur).
-import { registry as EXT, getHost, extContent, onActiveDoc, registerInit } from './ext-api.js';
+import { registry as EXT, getHost, extContent, isExtFresh, isExtStart, onActiveDoc, registerInit } from './ext-api.js';
 import { SYSVARS } from './sysvars.js';
 import { DXF_LACKS } from './docdata.js';
 import { allEntities } from './lossreport.js';
@@ -84,7 +84,8 @@ function changesOf(a, b) {
   for (const k of Object.keys(b.vars)) if (k in a.vars && !same(a.vars[k], b.vars[k])) out.push({ kind: 'vars', key: k, a: a.vars[k], b: b.vars[k] });
   for (const k of Object.keys(b.data)) if (a.data[k] !== b.data[k] && a.data[k] !== null && b.data[k] !== null) out.push({ kind: 'data', key: k, a: a.data[k], b: b.data[k] });
   // başka proje nesnesi: sekme değişti ya da dosya açıldı. İmza aynıysa yalnız pencerelerin açılış değerleri eklenmiştir
-  if (b.proj && a.proj === b.proj && a.sig !== b.sig) out.push({ kind: 'project', key: '', diff: projectDiff(a.copy, b.copy) });
+  const diff = b.proj && a.proj === b.proj && a.sig !== b.sig ? projectDiff(a.copy, b.copy) : [];
+  if (diff.length) out.push({ kind: 'project', key: '', diff });
   return out;
 }
 
@@ -158,6 +159,16 @@ function attach(model, list, steps) {
   };
 }
 
+/**
+ * Hesap ya da rapor çalışırken kendiliğinden oluşan ayar: Ctrl+Z bu adıma takılmaz, altındaki gerçek işi de geri alır (document.js undo). Kullanıcının
+ * değeriyse (kaydedilmiş ya da sonradan değişmişse) ayrı adımdır. Dönüş: adım hâlâ yalnız böyle ayar mı taşıyor
+ */
+function idleOf(list) {
+  const D = list.flatMap((c) => (c.kind === 'project' ? c.diff : [null]));
+  if (!D.length || !D.every((d) => d?.path.length === 2 && d.path[0] === 'ext' && d.a === undefined)) return null;
+  return () => { const ext = getHost()?.project?.()?.ext || {}; return D.every((d) => isExtStart(ext[d.path[1]]) || isExtFresh(ext[d.path[1]])); };
+}
+
 /** top'tan sonra açılan adımlar; top bellek bütçesiyle atıldıysa yalnız sonuncusu */
 const newSteps = (st, top) => (top && !st.includes(top) ? st.slice(-1) : st.slice(st.lastIndexOf(top) + 1));
 
@@ -174,9 +185,9 @@ export function settleSide(doc) {
       if (steps?.some((s) => s.hooks?.ownProject)) list = list.filter((c) => c.kind !== 'project'); // projeyi kendisi geri alır
       if (steps) attach(model, list, steps);
       else {
-        const dirty = model.dirty, op = { hooks: null }, only = list.every((c) => c.kind === 'project');
+        const dirty = model.dirty, op = { hooks: null }, only = list.every((c) => c.kind === 'project'), idle = only && idleOf(list);
         attach(model, list, [op]);
-        doc.commit(labelOf(list), [], { ...op.hooks, ...(only ? { pano: !dirty } : {}) }); // pano: başlangıç ekranı boş kalır (src/panelkeys.js panelStep)
+        doc.commit(labelOf(list), [], { ...op.hooks, ...(only ? { pano: !dirty } : {}), ...(idle ? { idle } : {}) }); // pano: başlangıç ekranı boş kalır (src/panelkeys.js panelStep)
         if (only) model.dirty = dirty; // projenin kaydı ayrı izlenir (src/tabs/manager.js projectChanged)
         else model.dirty = true;
       }

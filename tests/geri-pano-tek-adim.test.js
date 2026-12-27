@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kur, yaz, dugme, bekle, El } from './_bosdeger.js';
 import { CadDocument } from '../src/document.js';
-import { registry } from '../src/ext-api.js';
+import { registry, extData } from '../src/ext-api.js';
 import '../src/ext/netmodel.js';
 import '../src/ext/sweeptray.js';
 import '../src/ext/undo.js';
@@ -78,4 +78,13 @@ test('başlangıç ekranı: kendi adımı olmayan pano değişikliği de geri al
   assert.equal(w.doc.undoStack.length, 1); assert.equal(w.doc.dirty, false); assert.equal(w.tabs.isBlank(), true);
   w.doc.undo(); assert.equal(w.project.list[0].circuits.length, 2); assert.equal(w.tabs.isBlank(), true); assert.equal(w.doc.dirty, false);
   w.doc.redo(); assert.equal(w.project.list[0].circuits.length, 3); assert.equal(w.tabs.isBlank(), true);
+});
+
+test('hesabın kendiliğinden oluşturduğu ayar geri almayı oyalamaz: tek Ctrl+Z ile gerçek iş de geri alınır; kullanıcının değeri yine ayrı adımdır', async () => {
+  const W = await pencere(); await tek(W, 'güç', () => tusla(W.td(0, 4), '5'));
+  extData('deneme', { mod: 'k' }).saat = 8760; // rapor / hesap: varsayılanlar aynı işte doldurulur
+  const geri = () => { W.doc.undo(); assert.equal(W.P.list[0].circuits[0].P, 2); assert.equal(W.doc.undoStack.length, 0); W.doc.redo(); assert.equal(W.P.list[0].circuits[0].P, 5); };
+  geri(); W.P.ext.deneme ||= extData('deneme', { mod: 'k' }); await bekle(); geri();
+  extData('deneme2', { mod: 'k' }).saat = 8760; await new Promise((r) => setTimeout(r, 1100)); // kayıt gelmedi: içerik başlangıç sayılır (src/ext-api.js)
+  await tek(W, 'kullanıcı değeri', () => { W.P.ext.deneme2.saat = 4000; registry.sideState.project(() => W.doc); });
 });
