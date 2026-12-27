@@ -5,5 +5,15 @@
   "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "Цепи без указанной мощности: {list}. Сумма по щиту неполная, мощность генератора не проверена: введите мощности в PANO или задайте сумму вручную",
   "{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı": "{name}: мощность (Qc) постоянной конденсаторной группы не указана — в расчёт не включена",
   "{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)": "{name}: включено больше конденсаторов, чем нужно, шина работает в ёмкостном режиме (перекомпенсация, Q = {Q} квар)",
-  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "Для автоматической группы требуемое Q указано за вычетом остальных групп, включённых на той же шине и ниже неё."
+  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "Для автоматической группы требуемое Q указано за вычетом остальных групп, включённых на той же шине и ниже неё.",
+  "Plandaki trafo ve evirici sembolleri ayrıca sayılmadı: {n} adet. Bu cihazlar \"Kaynak cihazları\" grubundadır.": "Символы трансформаторов и инверторов на плане отдельно не учтены: {n}. Эти устройства находятся в группе «Источники питания».",
+  "Transformatör {S} kVA": "Трансформатор {S} кВА",
+  "Jeneratör {S} kVA": "Генератор {S} кВА",
+  "Kesintisiz güç kaynağı (KGK) {S} kVA": "Источник бесперебойного питания (ИБП) {S} кВА",
+  "FV evirici {S} kVA": "Инвертор СЭС {S} кВА",
+  "Depolama eviricisi {S} kVA": "Инвертор накопителя {S} кВА",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Источники питания учтены по питанию щитов и модели сети: {list}. Если то же устройство есть на чертеже в виде другого блока, вычтите одно из них.",
+  "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "ВНИМАНИЕ: ячейки СН, кабель СН и материалы заземления не имеют количества в проекте и не учтены; добавьте их вручную как дополнительные позиции.",
+  "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "ВНИМАНИЕ: добавленное вручную {list} может совпадать с автоматически учтённым источником питания. При двойном учёте удалите ручную позицию.",
+  "Kaynak cihazları": "Источники питания"
 }

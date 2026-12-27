@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceNotes } from './boq.js';
+import { normCable, cableTitle, parallelCount, lineName, hasLine, isRcbo, diagramFilter, diagramNotes, lineNotes, driftNotes, sourceDevices, sourceNotes } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 import { spdOf } from './net/protection.js';
 
@@ -29,7 +29,7 @@ import { round } from './report-round.js';
 export { round };
 
 /** Kategori sırası (METRAJ ile aynı adlar) */
-export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Pano'), N_('Semboller / bloklar'), N_('Kanal / boru'), N_('FV yerleşimi'), N_('Yıldırımdan korunma (IEC 62305-3)'), N_('Ek kalemler')];
+export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Kaynak cihazları'), N_('Pano'), N_('Semboller / bloklar'), N_('Kanal / boru'), N_('FV yerleşimi'), N_('Yıldırımdan korunma (IEC 62305-3)'), N_('Ek kalemler')];
 /** Panoya bağlanamayan miktarların toplandığı sütun */
 export const UNASSIGNED = N_('(pano dışı)');
 /** Kanal / boru: katman adı (büyük/küçük harf ve Türkçe karakter duyarsız düzenli ifade) → kalem adı */
@@ -133,13 +133,16 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     if (spdOf(pn)) add('Şalt', `Aşırı gerilim koruma cihazı (SPD) Tip ${spdOf(pn).type}`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
   }
-  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(src, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(src));
+  // o.project verilmişse başka bir sürüm sayılıyordur: açık çizimin ağ modeli karışmaz
+  const devs = sourceDevices(src, doc?.net ?? (o.project ? null : undefined));
+  for (const d of devs) add('Kaynak cihazları', d.item, 'adet', 1, '');
+  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t), ...sourceNotes(devs, o.extra, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list), ...sourceNotes(devs, o.extra));
   if (doc) {
     // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    const { diag, skip: skipDiag } = diagramFilter(doc, list);
+    const { diag, skip: skipDiag } = diagramFilter(doc, list, devs);
     // eklenti metraj bölümleri (registerBoqSection: FV yerleşimi, yıldırımlık): METRAJ ile aynı kalemler, kaynak dilinde saklanır
     const own = new Set(), sections = (lang, use) => { for (const fn of EXT.boqSections || []) { try { const r = lang ? withOutLang(lang, () => fn(doc, { project: o.project })) : fn(doc, { project: o.project }); if (r) use(r); } catch (err) { console.warn('Eklenti metraj bölümü', err); } } };
     sections('tr', (r) => {

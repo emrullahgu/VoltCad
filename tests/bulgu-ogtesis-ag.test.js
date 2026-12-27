@@ -61,11 +61,13 @@ test('S"kQ yarılanınca en küçük değer en büyüğü aşmaz: Ik min trafonu
   assert.ok(run(500, 40).b.Ik1min < run(500, 500).b.Ik1min, 'geçerli küçük değer kullanılmayı sürdürür');
 });
 
-test('metraj ve maliyet: trafolar ve jeneratör listede yoksa sessiz kalınmaz', () => {
+test('metraj ve maliyet: trafolar ve jeneratör modelden sayılır, sayılamayan OG donanımı notta söylenir', () => {
   const list = [pano('ADP', 500)], net = { sources: [{ ...tr('ADP', 2000), name: 'TR2' }, { id: 'G1', name: 'G1', kind: 'gen', role: 'backup', bus: 'ADP', params: { Sr: 1000 } }, { id: 'F', name: 'Şebeke 2', kind: 'grid', bus: 'ADP', params: {} }] };
   const off = setPanelNet(() => net), not = (n) => n.find((s) => /Kaynak cihazları/.test(s)) || '';
   try {
-    for (const n of [projectBoq(list, null, SRC).notes, costQuantities(list, null, SRC).notes, costQuantities(list, null, SRC).notesOut]) { const s = not(n); for (const x of ['Trafo 1.600 kVA', 'TR2 2.000 kVA', 'G1 1.000 kVA']) assert.ok(s.includes(x), `${x}: ${s}`); assert.doesNotMatch(s, /Şebeke 2/); }
+    for (const n of [projectBoq(list, null, SRC).notes, costQuantities(list, null, SRC).notes, costQuantities(list, null, SRC).notesOut]) { const s = not(n); assert.ok(n.some((x) => /OG hücresi.*sayılmadı/.test(x))); for (const x of ['Trafo 1.600 kVA', 'TR2 2.000 kVA', 'G1 1.000 kVA']) assert.ok(s.includes(x), `${x}: ${s}`); assert.doesNotMatch(s, /Şebeke 2/); }
+    const say = (R) => R.filter((r) => (r.cat || r.grp) === 'Kaynak cihazları').map((r) => [r.item, r.qty]).sort();
+    for (const b of [projectBoq(list, null, SRC), costQuantities(list, null, SRC)]) assert.deepEqual(say(b.rows), [['Jeneratör 1000 kVA', 1], ['Transformatör 1600 kVA', 1], ['Transformatör 2000 kVA', 1]]);
   } finally { off(); }
   assert.equal(not(projectBoq(list, null, null).notes), '', 'kaynak tanımı yoksa not da yok');
 });

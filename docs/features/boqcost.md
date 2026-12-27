@@ -78,7 +78,11 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Pano ana şalteri ve pano girişi KAK'ı.
 - **Pano**: her pano için bir "Dağıtım panosu". Plandaki tali / ana pano sembolü, `PANO` adı cetveldeki bir panoysa ayrıca sayılmaz; adet notta yazılır. Aynı adı taşıyan ikinci sembol sembol satırında görünür.
 - **Eksik ya da eski veri**: boyu girilmemiş devre ve beslemeler, kablo adı kesitiyle uyuşmayan hatlar ve çizimden aktarılmamış değişiklikler METRAJ ile maliyet çıktılarının notunda "DİKKAT" ile listelenir.
-- **Kaynak cihazları**: trafo, jeneratör, KGK ve OG donanımı cetvelden sayılmaz; tanımlı olanlar adı ve gücüyle notta yazılır, listeye elle eklenir.
+- **Kaynak cihazları**: pano kaynağındaki trafo ile ağ modelindeki (AGMODELI) ek trafo, jeneratör, KGK, FV evirici ve depolama eviricisi tür ve güce göre sayılır ("Transformatör 1600 kVA", 2 adet). Gücü girilmemiş cihaz "?" ile yazılır.
+  - Birim fiyat verilmez; öbür fiyatsız kalemler gibi listeden eşlenir. İşveren ya da dağıtım şirketi sağlıyorsa kalemi hariç tutun.
+  - Plandaki trafo (`VC_TRAFO`) ve evirici (`VC_FV_EVIRICI`) sembolleri modeldeki adede kadar ayrıca sayılmaz; fazlası sembol satırında kalır. Elle eklenmiş "Trafo…" gibi bir kalem varsa çift sayım uyarısı yazılır.
+  - OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı değildir: sayılmaz, notta "DİKKAT" ile yazılır, ek kalem olarak elle eklenir.
+  - Eski sürümle dondurulmuş sözleşme keşfinde bu kalemler yoktur; metraj farkında "Eklendi" görünürler.
 - **Semboller / bloklar**:
   - <!-- geliştirici -->Sayım `src/count.js` `collectInstances` ile yapılır (Dalga 1 COUNT modeli).<!-- /geliştirici -->
   - MINSERT `sütun × satır` sayılır.

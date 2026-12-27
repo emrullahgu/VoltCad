@@ -82,3 +82,27 @@ test('kompanzasyon: otomatik grup, aynı baradaki ve altındaki sabit grubun gü
   // gücü yazılmamış sabit grup sessizce atlanmaz
   assert.equal(run([oto, { bus: 'ADP-A', mode: 'fixed' }]).issues.find((i) => i.code === 'compData')?.severity, 'unchecked');
 });
+
+test('METRAJ / MALIYET: trafo, jeneratör, KGK modelden sayılır; plandaki sembol ve elle eklenen kalem çift sayılmaz', async () => {
+  const { projectBoq } = await import('../src/boq.js');
+  const { costQuantities, computeCost, defaultState } = await import('../src/boqcost.js');
+  const { itemOut } = await import('../src/i18nout.js');
+  const doc = new CadDocument();
+  const ekle = (x) => doc.addEntities('x', [{ type: 'INSERT', layer: '0', name: 'VC_TRAFO', insertionPoint: { x, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  const { P } = proje([devre(1, 8)], {}, doc);
+  doc.net = { sources: [{ id: 'TR2', name: 'TR2', kind: 'mvtrafo', bus: 'ADP', params: { Sr: 250 } }, { id: 'G1', name: 'G1', kind: 'gen', bus: 'ADP', params: { Sr: 100 } }, { id: 'U', name: 'UPS', kind: 'ups', bus: 'ADP', params: {} }] };
+  const al = (R) => Object.fromEntries(R.filter((r) => /Transf|Jener|KGK/.test(r.item)).map((r) => [r.item, r.qty]));
+  const model = { 'Transformatör 250 kVA': 2, 'Jeneratör 100 kVA': 1, 'Kesintisiz güç kaynağı (KGK) ? kVA': 1 };
+  ekle(0); ekle(5);
+  for (const f of [projectBoq, costQuantities]) assert.deepEqual(al(f(P.list, doc, P.source).rows), model, 'iki sembol modeldeki iki trafodur');
+  ekle(10); // modelde olmayan üçüncü trafo sembolü kaybolmaz
+  for (const f of [projectBoq, costQuantities]) assert.deepEqual(al(f(P.list, doc, P.source).rows), { ...model, 'Transformatör': 1 });
+  // birim fiyat uydurulmaz; elle eklenmiş aynı cihaz söylenir
+  const q = costQuantities(P.list, doc, P.source, { extra: [{ cat: 'Ek kalemler', item: 'TRAFO 250 kVA', unit: 'adet', qty: 1 }] });
+  assert.ok(q.notes.some((n) => /"TRAFO 250 kVA".*aynı olabilir/.test(n)));
+  assert.equal(computeCost(q.rows, defaultState(), q).lines.find((l) => l.item === 'Jeneratör 100 kVA').status, 'unmapped');
+  // eski sürüm kendi ağ modeliyle sayılır, açık çizimin kaynakları karışmaz
+  const { setPanelNet } = await import('../src/panel.js'), off = setPanelNet(() => doc.net);
+  try { assert.deepEqual(al(costQuantities(P.list, new CadDocument(), P.source, { project: {} }).rows), { 'Transformatör 250 kVA': 1 }); } finally { off(); }
+  assert.equal(itemOut({ cat: 'Kaynak cihazları', item: 'Jeneratör 100 kVA' }), 'Jeneratör 100 kVA');
+});

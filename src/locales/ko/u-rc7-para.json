@@ -5,5 +5,15 @@
   "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "전력이 입력되지 않은 회로: {list}. 분전반 합계가 불완전하여 발전기 용량을 확인할 수 없습니다: PANO 표에 전력을 입력하거나 합계를 직접 입력하세요",
   "{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı": "{name}: 고정 콘덴서 그룹의 용량(Qc)이 입력되지 않음 — 계산에 포함되지 않았습니다",
   "{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)": "{name}: 투입된 콘덴서가 필요량보다 커서 모선이 진상으로 운전됩니다 (과보상, Q = {Q} kVAr)",
-  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "자동 그룹의 필요 Q는 같은 모선과 그 하위에서 투입된 다른 그룹을 뺀 나머지입니다."
+  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "자동 그룹의 필요 Q는 같은 모선과 그 하위에서 투입된 다른 그룹을 뺀 나머지입니다.",
+  "Plandaki trafo ve evirici sembolleri ayrıca sayılmadı: {n} adet. Bu cihazlar \"Kaynak cihazları\" grubundadır.": "도면의 변압기·인버터 기호는 따로 집계하지 않았습니다: {n}개. 이 기기는 \"전원 기기\" 그룹에 있습니다.",
+  "Transformatör {S} kVA": "변압기 {S} kVA",
+  "Jeneratör {S} kVA": "발전기 {S} kVA",
+  "Kesintisiz güç kaynağı (KGK) {S} kVA": "무정전 전원장치(UPS) {S} kVA",
+  "FV evirici {S} kVA": "태양광 인버터 {S} kVA",
+  "Depolama eviricisi {S} kVA": "저장장치 인버터 {S} kVA",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "전원 기기는 분전반 전원과 네트워크 모델에서 집계했습니다: {list}. 같은 기기가 도면에 다른 블록으로도 있으면 하나를 빼세요.",
+  "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "주의: 특고압/고압 셀, 고압 케이블, 접지 자재는 프로젝트에 수량이 없어 집계하지 않았습니다. 추가 항목으로 직접 넣으세요.",
+  "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "주의: 직접 추가한 {list}이(가) 자동 집계된 전원 기기와 같을 수 있습니다. 중복이면 직접 추가한 항목을 삭제하세요.",
+  "Kaynak cihazları": "전원 기기"
 }

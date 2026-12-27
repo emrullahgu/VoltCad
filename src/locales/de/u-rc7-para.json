@@ -5,5 +5,15 @@
   "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "Stromkreise ohne Leistungsangabe: {list}. Die Verteilersumme ist unvollständig, die Generatorleistung ist nicht prüfbar: Leistungen in der PANO-Liste eintragen oder die Summe von Hand eingeben",
   "{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı": "{name}: Leistung (Qc) der festen Kondensatorgruppe fehlt — nicht in der Berechnung enthalten",
   "{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)": "{name}: zu viel Kondensatorleistung zugeschaltet, die Schiene arbeitet kapazitiv (Überkompensation, Q = {Q} kVAr)",
-  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "Bei einer automatischen Gruppe ist das benötigte Q der Rest nach Abzug der übrigen zugeschalteten Gruppen an derselben Schiene und darunter."
+  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "Bei einer automatischen Gruppe ist das benötigte Q der Rest nach Abzug der übrigen zugeschalteten Gruppen an derselben Schiene und darunter.",
+  "Plandaki trafo ve evirici sembolleri ayrıca sayılmadı: {n} adet. Bu cihazlar \"Kaynak cihazları\" grubundadır.": "Transformator- und Wechselrichtersymbole im Plan wurden nicht zusätzlich gezählt: {n}. Diese Geräte stehen in der Gruppe \"Quellengeräte\".",
+  "Transformatör {S} kVA": "Transformator {S} kVA",
+  "Jeneratör {S} kVA": "Generator {S} kVA",
+  "Kesintisiz güç kaynağı (KGK) {S} kVA": "Unterbrechungsfreie Stromversorgung (USV) {S} kVA",
+  "FV evirici {S} kVA": "PV-Wechselrichter {S} kVA",
+  "Depolama eviricisi {S} kVA": "Speicherwechselrichter {S} kVA",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Quellengeräte wurden aus der Verteilereinspeisung und dem Netzmodell gezählt: {list}. Steht dasselbe Gerät auch als anderer Block in der Zeichnung, ziehen Sie eines ab.",
+  "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "ACHTUNG: MS-Felder, MS-Kabel und Erdungsmaterial haben im Projekt keine Menge und wurden nicht gezählt; als Zusatzposition von Hand ergänzen.",
+  "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "ACHTUNG: {list} (von Hand ergänzt) kann dasselbe wie ein automatisch gezähltes Quellengerät sein. Bei doppelter Zählung die manuelle Position löschen.",
+  "Kaynak cihazları": "Quellengeräte"
 }

@@ -5,5 +5,15 @@
   "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "未输入功率的回路：{list}。配电箱合计不完整，无法校验发电机容量：请在 PANO 表中输入功率，或手动填写合计",
   "{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı": "{name}：未输入固定电容器组的容量 (Qc) — 未计入计算",
   "{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)": "{name}：投入的电容超过需要，母线呈容性运行（过补偿，Q = {Q} kVAr）",
-  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "自动组的所需 Q 为扣除同一母线及其下游已投入的其他组后的剩余值。"
+  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "自动组的所需 Q 为扣除同一母线及其下游已投入的其他组后的剩余值。",
+  "Plandaki trafo ve evirici sembolleri ayrıca sayılmadı: {n} adet. Bu cihazlar \"Kaynak cihazları\" grubundadır.": "平面图中的变压器和逆变器符号未另行计数：{n} 个。这些设备列在“电源设备”组中。",
+  "Transformatör {S} kVA": "变压器 {S} kVA",
+  "Jeneratör {S} kVA": "发电机 {S} kVA",
+  "Kesintisiz güç kaynağı (KGK) {S} kVA": "不间断电源 (UPS) {S} kVA",
+  "FV evirici {S} kVA": "光伏逆变器 {S} kVA",
+  "Depolama eviricisi {S} kVA": "储能逆变器 {S} kVA",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "电源设备按配电箱电源和网络模型计数：{list}。如果同一设备在图中还以其他图块出现，请扣除其中一个。",
+  "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "注意：中压柜、中压电缆和接地材料在项目中没有数量，未计数；请作为附加项手动添加。",
+  "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "注意：手动添加的 {list} 可能与自动计数的电源设备相同。如重复计数，请删除手动项。",
+  "Kaynak cihazları": "电源设备"
 }

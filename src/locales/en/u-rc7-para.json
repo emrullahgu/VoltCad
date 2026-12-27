@@ -5,5 +5,15 @@
   "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "Circuits without a power value: {list}. The panel total is incomplete, the generator rating could not be checked: enter the powers in the PANO schedule or type the total by hand",
   "{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı": "{name}: the rating (Qc) of the fixed capacitor group is missing — not included in the calculation",
   "{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)": "{name}: more capacitors are switched in than needed, the busbar runs capacitive (overcompensation, Q = {Q} kVAr)",
-  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "For an automatic group, the required Q is what remains after the other groups switched in on the same busbar and below it."
+  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "For an automatic group, the required Q is what remains after the other groups switched in on the same busbar and below it.",
+  "Plandaki trafo ve evirici sembolleri ayrıca sayılmadı: {n} adet. Bu cihazlar \"Kaynak cihazları\" grubundadır.": "Transformer and inverter symbols on the plan were not counted separately: {n}. These devices are in the \"Source devices\" group.",
+  "Transformatör {S} kVA": "Transformer {S} kVA",
+  "Jeneratör {S} kVA": "Generator {S} kVA",
+  "Kesintisiz güç kaynağı (KGK) {S} kVA": "Uninterruptible power supply (UPS) {S} kVA",
+  "FV evirici {S} kVA": "PV inverter {S} kVA",
+  "Depolama eviricisi {S} kVA": "Storage inverter {S} kVA",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Source devices were counted from the panel supply and the network model: {list}. If the same device is also in the drawing as another block, deduct one of them.",
+  "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "CAUTION: MV cubicles, MV cable and earthing material have no quantity in the project and were not counted; add them by hand as extra items.",
+  "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "CAUTION: {list}, added by hand, may be the same as an automatically counted source device. If it is counted twice, delete the manual item.",
+  "Kaynak cihazları": "Source devices"
 }

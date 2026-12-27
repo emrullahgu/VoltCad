@@ -224,7 +224,7 @@ const TEMPLATES = [
   N_('Kaçak akım rölesi (KAK) {i} mA {x} tipi {p}'),
   N_('Kaçak akım korumalı otomatik sigorta (RCBO) {c} A {i} mA {x} tipi {p}'),
   N_('Kaçak akım rölesi (KAK) {i} mA {x} tipi 4P (pano girişi)'), N_('Aşırı gerilim koruma cihazı (SPD) Tip {type}'),
-  N_('Pano ana şalteri {a} A'),
+  N_('Pano ana şalteri {a} A'), N_('Transformatör {S} kVA'), N_('Jeneratör {S} kVA'), N_('Kesintisiz güç kaynağı (KGK) {S} kVA'), N_('FV evirici {S} kVA'), N_('Depolama eviricisi {S} kVA'),
   N_('{l} katmanı yoksa oluştur (ACI 1), geçerli yap, polyline çiz'),
 ].map((src) => ({ src, ...compile(src) }));
 

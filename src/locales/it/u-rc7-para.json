@@ -5,5 +5,15 @@
   "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "Circuiti senza potenza: {list}. Il totale del quadro è incompleto, potenza del generatore non verificabile: inserire le potenze in PANO o scrivere il totale a mano",
   "{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı": "{name}: potenza (Qc) del gruppo fisso di condensatori non inserita — non inclusa nel calcolo",
   "{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)": "{name}: condensatori inseriti oltre il necessario, la sbarra è capacitiva (sovracompensazione, Q = {Q} kVAr)",
-  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "Per un gruppo automatico il Q richiesto è quanto resta dopo aver detratto gli altri gruppi inseriti sulla stessa sbarra e a valle."
+  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "Per un gruppo automatico il Q richiesto è quanto resta dopo aver detratto gli altri gruppi inseriti sulla stessa sbarra e a valle.",
+  "Plandaki trafo ve evirici sembolleri ayrıca sayılmadı: {n} adet. Bu cihazlar \"Kaynak cihazları\" grubundadır.": "I simboli di trasformatore e inverter in pianta non sono stati contati a parte: {n}. Questi apparecchi sono nel gruppo \"Apparecchi di alimentazione\".",
+  "Transformatör {S} kVA": "Trasformatore {S} kVA",
+  "Jeneratör {S} kVA": "Generatore {S} kVA",
+  "Kesintisiz güç kaynağı (KGK) {S} kVA": "Gruppo di continuità (UPS) {S} kVA",
+  "FV evirici {S} kVA": "Inverter FV {S} kVA",
+  "Depolama eviricisi {S} kVA": "Inverter di accumulo {S} kVA",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "Gli apparecchi di alimentazione sono stati contati dalla sorgente dei quadri e dal modello di rete: {list}. Se lo stesso apparecchio è nel disegno anche con un altro blocco, detrarne uno.",
+  "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "ATTENZIONE: scomparti MT, cavo MT e materiale di messa a terra non hanno una quantità nel progetto e non sono stati contati; aggiungerli a mano come voci extra.",
+  "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "ATTENZIONE: {list}, aggiunto a mano, può coincidere con un apparecchio di alimentazione contato automaticamente. Se è contato due volte, eliminare la voce manuale.",
+  "Kaynak cihazları": "Apparecchi di alimentazione"
 }

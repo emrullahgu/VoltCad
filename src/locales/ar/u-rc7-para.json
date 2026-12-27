@@ -5,5 +5,15 @@
   "Gücü girilmemiş devreler: {list}. Pano toplamı eksik, jeneratör gücü kontrol edilemedi: güçleri PANO cetvelinde girin ya da toplamı elle yazın": "دوائر بلا قدرة مدخلة: {list}. مجموع اللوحة غير مكتمل وتعذر التحقق من قدرة المولد: أدخل القدرات في جدول PANO أو اكتب المجموع يدويًا",
   "{name}: sabit kompanzasyon grubunun gücü (Qc) girilmedi — hesaba katılmadı": "{name}: لم تُدخل قدرة مجموعة المكثفات الثابتة (Qc) — لم تدخل في الحساب",
   "{name}: devredeki kondansatör gereğinden büyük, bara kapasitif çalışıyor (aşırı kompanzasyon, Q = {Q} kVAr)": "{name}: المكثفات العاملة أكبر من اللازم وقضيب التوزيع يعمل سعويًا (تعويض زائد، Q = {Q} kVAr)",
-  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "في المجموعة التلقائية تكون Q المطلوبة هي المتبقي بعد طرح المجموعات الأخرى العاملة على القضيب نفسه وما تحته."
+  "Otomatik grupta Qgerek, aynı barada ve altında devrede olan öbür gruplar düşülerek yazılır.": "في المجموعة التلقائية تكون Q المطلوبة هي المتبقي بعد طرح المجموعات الأخرى العاملة على القضيب نفسه وما تحته.",
+  "Plandaki trafo ve evirici sembolleri ayrıca sayılmadı: {n} adet. Bu cihazlar \"Kaynak cihazları\" grubundadır.": "لم تُحسب رموز المحولات والعواكس في المخطط بشكل منفصل: {n}. هذه الأجهزة في مجموعة \"أجهزة المصدر\".",
+  "Transformatör {S} kVA": "محول {S} kVA",
+  "Jeneratör {S} kVA": "مولد {S} kVA",
+  "Kesintisiz güç kaynağı (KGK) {S} kVA": "مزود طاقة غير منقطعة (UPS) {S} kVA",
+  "FV evirici {S} kVA": "عاكس شمسي {S} kVA",
+  "Depolama eviricisi {S} kVA": "عاكس تخزين {S} kVA",
+  "Kaynak cihazları pano kaynağından ve ağ modelinden sayıldı: {list}. Aynı cihaz çizimde başka bir blokla da duruyorsa birini düşün.": "عُدّت أجهزة المصدر من تغذية اللوحات ومن نموذج الشبكة: {list}. إذا كان الجهاز نفسه موجودًا في الرسم ببلوك آخر فاخصم واحدًا.",
+  "DİKKAT: OG hücresi, OG kablosu ve topraklama malzemesi projede adet olarak tanımlı olmadığından sayılmadı; ek kalem olarak elle ekleyin.": "تنبيه: خلايا الجهد المتوسط وكابلاته ومواد التأريض بلا كميات معرّفة في المشروع ولم تُحسب؛ أضفها يدويًا كبنود إضافية.",
+  "DİKKAT: elle eklenen {list} otomatik sayılan kaynak cihazıyla aynı olabilir. Çift sayılıyorsa elle ekleneni silin.": "تنبيه: {list} المضاف يدويًا قد يكون نفس جهاز مصدر محسوب تلقائيًا. إذا حُسب مرتين فاحذف البند اليدوي.",
+  "Kaynak cihazları": "أجهزة المصدر"
 }
