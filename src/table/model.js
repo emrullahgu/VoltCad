@@ -197,19 +197,26 @@ export function parseNumber(s, sep = null) {
   return Number.isFinite(n) ? n : null;
 }
 export const FORMULA_ERROR = '####';
+/** Formüllü tablonun ayırıcısını sabitler (T.ds): sonradan başka hücreye yazılan 0,5, eski 1.250'yi 1250 yapıp sonuçları bin katına çıkarmasın */
+export function pinSep(T) {
+  if (T.ds || !T.cells.some((row) => row?.some((x) => x?.f))) return;
+  const s = findSep(T);
+  if (s) T.ds = s;
+}
 /** Tablonun ondalık ayırıcısı: T.ds, yoksa hücrelerdeki sayılardan. Kesin yazımlar (2,5 · 1.250,00) belirler; yalnız 1,250 gibi iki anlamlılar varsa ayırıcı ondalık sayılır */
-export function decimalSep(T) {
-  if (T.ds) return T.ds;
-  let comma = 0, dot = 0, weak = false;
+export const decimalSep = (T) => T.ds || findSep(T) || '.';
+/** Hücrelerdeki sayılardan ayırıcı; ayırıcılı sayı yoksa null */
+function findSep(T) {
+  let comma = 0, dot = 0, weak = null;
   for (const row of T.cells) for (const x of row || []) {
     if (!x?.t || x.f) continue;
     const s = squash(cellPlain(x));
     if (!/[.,]/.test(s) || !NUM.test(s)) continue;
-    if (AMBIG.test(s)) { weak ||= s.includes(','); continue; }
+    if (AMBIG.test(s)) { if (weak !== ',') weak = s.includes(',') ? ',' : '.'; continue; }
     const d = s.lastIndexOf('.'), v = s.lastIndexOf(','), many = (s.match(/[.,]/g) || []).length > 1;
     if (d >= 0 && v >= 0 ? v > d : many ? d >= 0 : v >= 0) comma++; else dot++;
   }
-  return comma || dot ? (comma >= dot ? ',' : '.') : weak ? ',' : '.';
+  return comma || dot ? (comma >= dot ? ',' : '.') : weak;
 }
 export function formatNumber(v, dec, sep = '.') {
   const d = dec != null ? Math.min(8, Math.max(0, dec)) : 4;
@@ -233,6 +240,7 @@ function showNumber(v, x, sep) {
 /** Formülleri yeniden hesaplar; hücre metinleri (t) yenilenir. Değişen hücre sayısı döner. */
 export function recalc(T) { return holdMerges(T, () => recalcNow(T)); }
 function recalcNow(T) {
+  pinSep(T);
   const memo = new Map(), nc = nCols(T), nr = nRows(T), sep = decimalSep(T);
   let n = 0, depth = 0;
   const read = (r, c) => {
@@ -488,8 +496,8 @@ export function edgeStyle(T, S, r, c, s) {
 
 // ---------------------------------------------------------------- metin tablosu (Excel, CSV)
 
-/** Sekme / ayırıcı ayrılmış metin (Excel panosu, CSV): tırnaklı hücrede satır sonu ve ayırıcı korunur */
-export function parseGrid(text, delim = null) {
+/** Sekme / ayırıcı ayrılmış metin (Excel panosu, CSV): tırnaklı hücrede satır sonu ve ayırıcı korunur. keepBlank: sondaki boş satırlar da kopyalanan aralıktandır, kalır */
+export function parseGrid(text, delim = null, keepBlank = false) {
   const s = String(text ?? '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
   if (!s) return [];
   const d = delim || guessDelim(s), out = [];
@@ -503,7 +511,7 @@ export function parseGrid(text, delim = null) {
     cur += ch; start = false;
   }
   if (cur || row.length) { row.push(cur); out.push(row); }
-  while (out.length && out.at(-1).every((x) => !x.trim())) out.pop();
+  while (!keepBlank && out.length && out.at(-1).every((x) => !x.trim())) out.pop();
   const n = Math.max(0, ...out.map((r) => r.length));
   const un = d === '\t' ? csvUnguardData : csvUnguard; // koruma öneki (') tabloya yazılmaz
   return out.map((r) => [...r.map(un), ...new Array(n - r.length).fill('')]);

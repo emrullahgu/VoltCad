@@ -48,6 +48,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     const clampSel = () => { for (const p of [A, B]) { p.r = Math.max(0, Math.min(M.nRows(T) - 1, p.r)); p.c = Math.max(0, Math.min(M.nCols(T) - 1, p.c)); } const m = M.mergeRoot(T, A.r, A.c); if (A.r === B.r && A.c === B.c) { A = { r: m.r, c: m.c }; B = { ...A }; } };
     /** Değişiklik: pencere içi geri alma adımı + formüller + satır büyütme */
     const act = (fn) => {
+      M.pinSep(T); // ayırıcı değişiklikten önceki hücrelere göredir
       const before = structuredClone(T), r = fn(T);
       if (r === false) { T = before; render(); return false; }
       M.recalc(T); growRows(doc, T, S());
@@ -179,7 +180,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     });
     sink.addEventListener('paste', (e) => {
       e.preventDefault(); e.stopPropagation();
-      const s = e.clipboardData?.getData('text/plain') || '', txt = M.parseGrid(s, '\t'), X = range(), own = clip && s && clip.s.replace(/\r/g, '') === s.replace(/\r/g, '') ? clip : null, grid = own ? own.cells.map((q, i) => q.map((_, j) => txt[i]?.[j] ?? '')) : txt; // kendi kopyamızda sondaki boş satırlar da yapışır
+      const s = e.clipboardData?.getData('text/plain') || '', txt = M.parseGrid(s, '\t', true), X = range(), own = clip && s && clip.s.replace(/\r/g, '') === s.replace(/\r/g, '') ? clip : null, grid = own ? own.cells.map((q, i) => q.map((_, j) => txt[i]?.[j] ?? '')) : txt; // kendi kopyamızda sondaki boş satırlar da yapışır
       if (!grid.length) return;
       let res = null;
       if (grid.length === 1 && grid[0].length === 1) actUnlocked((z) => { each(z, X, (Q) => { if (own) M.pasteCells(z, Q, own); else M.eachCell(z, Q, (r, c) => M.setText(z, r, c, grid[0][0])); }); });

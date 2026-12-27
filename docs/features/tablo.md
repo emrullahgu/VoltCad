@@ -18,9 +18,9 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 - Hücre, satır ve sütun seçimi (sürükle, Shift, satır / sütun başlığı, Ctrl+A). Sütun başlığından seçimde bütün sütunları kaplayan birleşik hücreler (tablo başlığı, ara başlık) seçime ve biçime girmez.
 - Yazmaya başlamak hücreyi değiştirir, F2 düzenler, Enter alta, Sekme sağa geçer (son hücrede yeni satır), Alt+Enter hücrede satır açar.
 - Satır / sütun ekleme ve silme, birleştirme (tümü, satır satır, sütun sütun) ve çözme, hizalama, yazı stili, yükseklik, 90° dönüş, yazı ve zemin rengi, kenarlık (kalınlık, renk), kilit, aşağı / sağa doldurma.
-- Excel ile iki yönlü kopyala / yapıştır (sekmeyle ayrılmış; tırnaklı ve çok satırlı hücreler). Gerekirse satır ve sütun eklenir. Birleşik ya da kilitli hücreye düşen değerler yazılmaz ve sayısı bildirilir.
+- Excel ile iki yönlü kopyala / yapıştır (sekmeyle ayrılmış; tırnaklı ve çok satırlı hücreler; aralığın sonundaki boş satırlar da yapışır). Gerekirse satır ve sütun eklenir. Birleşik ya da kilitli hücreye düşen değerler yazılmaz ve sayısı bildirilir.
 - Düzenleyicide kopyalanan hücreler formül ve biçimiyle yapışır (başvurular kayar, kesilende kaymaz; kenarlık taşınmaz). Dışarıya görünen değerler gider.
-- Sayılar: ondalık ayırıcı tablodaki kesin yazımlardan bulunur (`2,5`, `1.250,00`); buna göre `1.250` virgüllü tabloda 1250'dir. Tabloda yalnız `1.250` gibi iki anlamlı sayılar varsa ayırıcı ondalık sayılır (1,25).
+- Sayılar: ondalık ayırıcı tablodaki kesin yazımlardan bulunur (`2,5`, `1.250,00`); buna göre `1.250` virgüllü tabloda 1250'dir. Tabloda yalnız `1.250` gibi iki anlamlı sayılar varsa ayırıcı ondalık sayılır (1,25). Formüllü tabloda bulunan ayırıcı saklanır: sonradan başka hücreye yazılan sayı eski değerlerin okunuşunu değiştirmez.
 - Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular (`A1`, `A1:B5`, `B:B`) satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir. `=` ile başlayan düz metin `'=` diye yazılır.
 - Boşluk yalnız binlik ayırıcı sayılır (`1 250,5`); `3 4` sayı değildir. Kilitli hücre içeren aralık birleştirilmez.
 - Seçili aralıkta Σ sonucu seçimin altındaki ilk boş satıra yazar; dolu hücrenin üstüne yazmaz.

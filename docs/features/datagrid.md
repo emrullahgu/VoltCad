@@ -39,7 +39,7 @@ Menüde: Veri tablosu **Ekle** ve **Araçlar → Sayım ve veri** altında, "Öz
 | Kaynak | Satır | Sütunlar | Düzenlenebilir | Eşleme (içe aktarma) |
 |---|---|---|---|---|
 | Nesneler | Seçilen türdeki nesneler (ya da tümü) | UID, tutamaç, tür, katman, renk (ACI 0–256) + tek türde Hızlı Özellikler alanları (`qprops.js qpModel`: yazı metni / yükseklik / açı, çember yarıçap / çap / çevre / alan, çizgi boy / açı, blok açı / ölçek, polyline kapalı / genişlik…) ; karma türde uzunluk / alan (salt okunur) | katman, renk, türe özgü alanlar | UID, yoksa HANDLE |
-| Blok öznitelikleri | Özniteliği olan INSERT'ler (blok adı kalıbı) | HANDLE, BLOCKNAME, UID, LAYER, her etiket bir sütun (blok tanımındaki ATTDEF sırası, sonra karşılaşma sırası) | katman, öznitelik metinleri | UID, yoksa HANDLE |
+| Blok öznitelikleri | Özniteliği olan INSERT'ler (listeden seçilen ad aynen, yoksa blok adı kalıbı) | HANDLE, BLOCKNAME, UID, LAYER, her etiket bir sütun (blok tanımındaki ATTDEF sırası, sonra karşılaşma sırası) | katman, öznitelik metinleri | UID, yoksa HANDLE |
 | Pano devreleri | Projedeki tüm panoların devreleri (ya da tek pano) | Pano, devre no, açıklama, tür, faz, P, cos φ, η, Ist/In, L, kablo, S, iletken, eğri, In, KAK, IΔn, KAK tipi, yük türü, 6 mA DC algılama, katalog + hesap: Ib, In (seçilen), %e, Iz denetimi (salt okunur, `computeProject`) | devre alanları | PANO + Devre |
 | Katalog kayıtları | Proje + kullanıcı + jenerik katalog (tür süzgeci) | Kimlik, katman, tür, açıklama, üretici, parça no, seri, tedarikçi, sipariş no, fiyat, para birimi, birim, poz no, etiketler | proje / kullanıcı kayıtları (jenerik salt okunur) | ID |
 | Rapor sorgusu | `.vform` şablonunun `buildReport` satırları (süzgeç / sıralama uygulanmış) | şablon sütunları (tümü sayı olan sütun sayısal) | hayır (dışa aktarılabilir) | — |
@@ -74,6 +74,13 @@ Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>
 - **Kaynak / tür / profil değişimi:** bekleyen değişiklik varsa ilk seferde uyarılır ve kutu geri alınır; aynı seçim yinelenince
   değişiklikler atılır. **Yalnız seçili** bekleyenleri korur; yalnız gizlenecek satırda değişiklik varsa uyarır. Yalnız seçili
   satırlarla **Uygula** öbür satırların kayıtlı formüllerini silmez. Aynı kaynağa içe aktarma bekleyenlerle birleşir.
+- **Formül ve seçim:** "Yalnız seçili" ve tek pano yalnız gösterilen satırları daraltır; `F2` gibi başvurular bütün satırların
+  sırasına göredir, gösterilmeyen satır değişmez. Formüller değerlerle aynı geri alma adımında saklanır.
+- **Pano devresi:** kesit, kablo adı, iletken ve faz pano penceresindeki gibi birlikte değişir; kablo değişince elle girilen Iz′
+  silinir ve iletide yazılır. Ib, %e ve Iz denetimi bekleyen değişikliklere göre hesaplanır (dışa aktarmada da); birbirini
+  değiştiren formüller sonuca varmazsa "kontrol edilemedi" yazar.
+- **Bağlı alanlar:** çemberde yarıçap, çap, çevre ve alandan son yazılan geçerlidir, öbürleri ona göre görünür.
+- **Kilitli katman:** nesneleri salt okunurdur; içe aktarmada farklı değer hata olarak bildirilir.
 - **Doğrulama:** geçersiz girdi uygulanmaz; düzenleyici açık kalır, kenarı kırmızı olur, hata durum çubuğunda yazılır.
 - **Excel yapıştırma kuralları:** pano metni sekme / CRLF ile bölünür; tırnaklı hücreler (içinde sekme, satır sonu, `""`)
   çözülür, kapanmayan tırnak düz metin sayılır, sondaki satır sonu boş satır üretmez. Tek hücrelik pano tüm seçime
@@ -121,8 +128,9 @@ Profil: `{schema: 'voltcad.xlsprofile/1', id, name, source, params, columns, she
 - **İçe aktarma (`diffTable`):** başlıklar sırayla sütun anahtarı, XLSX başlığı, etiket, "etiket [birim]" ile eşlenir;
   tür alanlarının başlığı sabit anahtarı da taşır (`Radius [qp:r]`), dosya başka arayüz dilinde de içe aktarılır
   (Türkçe büyük harfe katlanarak). Satır, ilk kullanılabilir eşleme seçeneğiyle bulunur (UID → HANDLE; PANO+Devre; ID).
+  HANDLE'a yalnız UID boşsa ya da dosyadaki hiçbir UID çizimde yoksa bakılır; blok adı ya da tür uymuyorsa satır alınmaz.
   Yalnız **değişen ve düzenlenebilir** hücreler bekleyen düzenleme olur. Raporlanır: eşleşen satır, değişecek hücre,
-  belgede olmayan satır, tanınmayan sütun, yok sayılan salt okunur fark, hatalı hücre (satır numarasıyla; Excel hata hücresi `#REF!`, `#DIV/0!` da böyledir, çizimdeki değer korunur), tabloda
+  belgede olmayan satır, tanınmayan sütun, yok sayılan salt okunur fark, hatalı hücre (satır numarasıyla; Excel hata hücresi `#REF!`, `#DIV/0!` da böyledir, çizimdeki değer korunur; kayıtlı sonucu olmayan formül hücresi de hatadır), tabloda
   yinelenen satır (ilki kullanılır), belgede birden çok satıra uyan eşleme değeri (atlanır). Üst veri sayfası varsa kaynak
   türü ve parametreler oradan alınır (seçimden yapılan dışa aktarma aynı alt kümeyle karşılaştırılır).
 - Excel'de satır sırası değiştirilebilir, satır silinebilir (silinen satır belgede değişmez — nesne silinmez), sütun
@@ -145,7 +153,7 @@ sütunları — Dalga 3 formül katmanı, `docs/features/formula.md`). Düzenlen
   bütün sütuna başvuran ve VoltCAD işlevi kullanan formüllerin yalnız değeri yazılır ([formula](formula.md)). XLSX
   okumada formülün son hesaplanan değeri okunur (`readXlsx`).
 - Pano devresi değişikliği sonrası pano sekmesi kendiliğinden yeniden çizilmeyebilir (sekme değiştirince güncellenir).
-- Sanal kaydırma sabit satır yüksekliği varsayar; çok satırlı metin tek satırda gösterilir (düzenleyici tek satır).
+- Sanal kaydırma sabit satır yüksekliği varsayar; çok satırlı metin tek satırda gösterilir (düzenleyicide Alt+Enter satır açar).
 - Örnek ve test verileri kurgusaldır; üretici kataloğu / fiyat verisi dağıtılmaz.
 
 ## Testler

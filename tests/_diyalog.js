@@ -11,7 +11,7 @@ export { El, h, registry };
 export function setup(list = [], doc = new CadDocument()) {
   installDom();
   Object.defineProperty(El.prototype, 'options', { configurable: true, get() { return this.querySelectorAll('option'); } });
-  Object.defineProperty(El.prototype, 'selectedIndex', { configurable: true, get() { return Math.max(0, this.options.findIndex((o) => o.selected)); } });
+  Object.defineProperty(El.prototype, 'selectedIndex', { configurable: true, get() { return Math.max(0, this.options.findIndex((o) => o.selected)); }, set(i) { this.value = this.options[i]?.value ?? ''; } });
   const calc = new El('div'); calc.id = 'tab-calc'; document.body.append(calc);
   const dlg = new El('div'); dlg.id = 'dlg'; document.body.append(dlg);
   globalThis.DOMParser = class { parseFromString() { return { documentElement: new El('svg') }; } }; document.importNode = (n) => n;
