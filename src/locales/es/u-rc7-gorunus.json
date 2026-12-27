@@ -1,5 +1,7 @@
 {
   "Güç (GUC) eski sembolden taşındı ({n} ekleme): yeni sembolün gücü farklıysa GUC değerini güncelleyin": "La potencia (GUC) se tomó del símbolo anterior ({n} inserciones): actualice el valor GUC si la potencia del símbolo nuevo es distinta",
   "VoltCAD örnek kural tablosu (doğrulanmamış)": "Tabla de reglas de ejemplo de VoltCAD (sin verificar)",
-  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (cuadrícula) — verifique el número de apartado en la norma; §4.4 en la edición de 2011"
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (cuadrícula) — verifique el número de apartado en la norma; §4.4 en la edición de 2011",
+  "Anlaşılmayan sözcük dikkate alınmadı: {list}": "Se ignoraron palabras no reconocidas: {list}",
+  "ESNET yalnız XY düzleminde çalışır: {z} birimlik Z farkı uygulanmadı": "STRETCH solo trabaja en el plano XY: no se aplicó la diferencia en Z de {z} unidades"
 }

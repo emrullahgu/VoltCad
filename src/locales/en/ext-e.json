@@ -531,7 +531,7 @@
   "Bir tel seçin (tanım noktası telin başına konur)": "Select a wire (the definition point is placed at the start of the wire)",
   "Kabloya atanacak telleri seçin": "Select the wires to assign to the cable",
   "Kablo DT'si gerekli (ör. -W1)": "Cable DT required (e.g. -W1)",
-  "{cable}: damarlar belirlenemedi — tip (\"5G1,5\") ya da DAMARLAR girin": "{cable}: cores could not be determined — enter a type (\"5G1,5\") or CORES",
+  "{cable}: damarlar belirlenemedi — tip (\"5G1,5\") ya da DAMARLAR girin": "{cable}: cores could not be determined — enter a type (\"5G1,5\") or DAMARLAR",
   "KABLO: atamayı kaldır": "KABLO: remove assignment",
   "Yeniden numaralanacak telleri seçin": "Select the wires to renumber",
   "Tel seçin": "Select wires",

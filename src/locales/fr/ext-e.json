@@ -531,7 +531,7 @@
   "Bir tel seçin (tanım noktası telin başına konur)": "Sélectionnez un fil (le point de définition est placé au début du fil)",
   "Kabloya atanacak telleri seçin": "Sélectionnez les fils à affecter au câble",
   "Kablo DT'si gerekli (ör. -W1)": "DT du câble requis (ex. -W1)",
-  "{cable}: damarlar belirlenemedi — tip (\"5G1,5\") ya da DAMARLAR girin": "{cable} : impossible de déterminer les conducteurs — saisissez un type (« 5G1,5 ») ou CORES",
+  "{cable}: damarlar belirlenemedi — tip (\"5G1,5\") ya da DAMARLAR girin": "{cable} : impossible de déterminer les conducteurs — saisissez un type (« 5G1,5 ») ou DAMARLAR",
   "KABLO: atamayı kaldır": "KABLO : retirer l’affectation",
   "Yeniden numaralanacak telleri seçin": "Sélectionnez les fils à renuméroter",
   "Tel seçin": "Sélectionnez des fils",

@@ -8,6 +8,6 @@
   "Elastik (yalnız eğilme gerilmesi için güvenli taraf)": "Упругий (в запас только для напряжения изгиба)",
   "{n} paralel baranın akımı doğrulanamadı: üreticinin {n} baralı toplam akımını \"Tablo akımı elle\" alanına girin": "Ток {n} параллельных шин не удалось проверить: введите суммарный ток производителя для {n} шин в поле \"Табличный ток вручную\"",
   "Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil sayılır; yaklaşık katsayı yargıda kullanılmaz": "Параллельные шины: допустимо до тока одиночной шины ({lo} А), недопустимо выше идеального верхнего предела теплового баланса ({hi} А); приблизительный коэффициент для оценки не используется",
-  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "Главная шина ({name}): I = {I} А — НЕ ПРОВЕРЕНО: {why}",
-  "Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA'ya kadar çıkabilir (ip = {ip} kA)": "Отключающая способность НЕ ПРОВЕРЕНА: Ik = {Ik} кА ≤ {Icu} кА, но из-за допущений о сопротивлении общей ветви действительный Ik может достигать {IkMax} кА (ip = {ip} кА)"
+  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "Главная шина ({name}): I = {I} А — НЕ УДАЛОСЬ ПРОВЕРИТЬ: {why}",
+  "Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA'ya kadar çıkabilir (ip = {ip} kA)": "НЕ УДАЛОСЬ ПРОВЕРИТЬ отключающую способность: Ik = {Ik} кА ≤ {Icu} кА, но из-за допущений о сопротивлении общей ветви действительный Ik может достигать {IkMax} кА (ip = {ip} кА)"
 }

@@ -531,7 +531,7 @@
   "Bir tel seçin (tanım noktası telin başına konur)": "Designe un hilo (el punto de definición se coloca en el inicio del hilo)",
   "Kabloya atanacak telleri seçin": "Designe los hilos que se asignarán al cable",
   "Kablo DT'si gerekli (ör. -W1)": "Se requiere la DT del cable (p. ej. -W1)",
-  "{cable}: damarlar belirlenemedi — tip (\"5G1,5\") ya da DAMARLAR girin": "{cable}: no se han podido determinar los conductores — introduzca un tipo (\"5G1,5\") o CORES",
+  "{cable}: damarlar belirlenemedi — tip (\"5G1,5\") ya da DAMARLAR girin": "{cable}: no se han podido determinar los conductores — introduzca un tipo (\"5G1,5\") o DAMARLAR",
   "KABLO: atamayı kaldır": "KABLO: eliminar asignación",
   "Yeniden numaralanacak telleri seçin": "Designe los hilos que se van a renumerar",
   "Tel seçin": "Designar hilos",

@@ -531,7 +531,7 @@
   "Bir tel seçin (tanım noktası telin başına konur)": "Wählen Sie einen Draht (der Definitionspunkt wird am Anfang des Drahts platziert)",
   "Kabloya atanacak telleri seçin": "Wählen Sie die Drähte, die dem Kabel zugeordnet werden sollen",
   "Kablo DT'si gerekli (ör. -W1)": "Kabel-BMK erforderlich (z. B. -W1)",
-  "{cable}: damarlar belirlenemedi — tip (\"5G1,5\") ya da DAMARLAR girin": "{cable}: Adern konnten nicht ermittelt werden – geben Sie einen Typ (\"5G1,5\") oder ADERN ein",
+  "{cable}: damarlar belirlenemedi — tip (\"5G1,5\") ya da DAMARLAR girin": "{cable}: Adern konnten nicht ermittelt werden – geben Sie einen Typ (\"5G1,5\") oder DAMARLAR ein",
   "KABLO: atamayı kaldır": "KABLO: Zuordnung entfernen",
   "Yeniden numaralanacak telleri seçin": "Wählen Sie die neu zu nummerierenden Drähte",
   "Tel seçin": "Drähte wählen",

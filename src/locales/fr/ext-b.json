@@ -794,7 +794,7 @@
     "one": "{req} → {n} entrée adaptée : {v}",
     "other": "{req} → {n} entrées adaptées : {v}"
   },
-  "-CIHAZSEC gereksinim (ör. \"3p 16a 6ka c\", \"kontaktör 3p ib=20 24vdc 1no 1nc\"):": "Exigence -CIHAZSEC (p. ex. « 3p 16a 6ka c », « contacteur 3p ib=20 24vdc 1no 1nc ») :",
+  "-CIHAZSEC gereksinim (ör. \"3p 16a 6ka c\", \"kontaktör 3p ib=20 24vdc 1no 1nc\"):": "Exigence -CIHAZSEC (p. ex. « 3p 16a 6ka c », « contactor 3p ib=20 24vdc 1no 1nc ») :",
   "(tüm türler)": "(tous les types)",
   "Pano devresinden gereksinim al (faz → kutup, In, eğri)": "Reprendre l’exigence d’un circuit de tableau (phases → pôles, In, courbe)",
   "(pano devresi seçin)": "(sélectionnez un circuit de tableau)",

@@ -8,6 +8,6 @@
   "Elastik (yalnız eğilme gerilmesi için güvenli taraf)": "Elástico (del lado de la seguridad solo para la tensión de flexión)",
   "{n} paralel baranın akımı doğrulanamadı: üreticinin {n} baralı toplam akımını \"Tablo akımı elle\" alanına girin": "No se pudo verificar la corriente de {n} pletinas en paralelo: introduzca la corriente total del fabricante para {n} pletinas en el campo \"Intensidad de tabla manual\"",
   "Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil sayılır; yaklaşık katsayı yargıda kullanılmaz": "Pletinas en paralelo: se acepta hasta la corriente de una sola pletina ({lo} A) y se rechaza por encima del límite superior ideal del balance térmico ({hi} A); el factor aproximado no se usa para el veredicto",
-  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "Embarrado principal ({name}): I = {I} A — SIN VERIFICAR: {why}",
-  "Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA'ya kadar çıkabilir (ip = {ip} kA)": "Poder de corte SIN VERIFICAR: Ik = {Ik} kA ≤ {Icu} kA, pero con las hipótesis sobre la resistencia de la rama común la Ik real puede llegar a {IkMax} kA (ip = {ip} kA)"
+  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "Embarrado principal ({name}): I = {I} A — NO SE PUDO VERIFICAR: {why}",
+  "Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA'ya kadar çıkabilir (ip = {ip} kA)": "NO SE PUDO VERIFICAR el poder de corte: Ik = {Ik} kA ≤ {Icu} kA, pero con las hipótesis sobre la resistencia de la rama común la Ik real puede llegar a {IkMax} kA (ip = {ip} kA)"
 }

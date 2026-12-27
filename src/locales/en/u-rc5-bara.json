@@ -8,6 +8,6 @@
   "Elastik (yalnız eğilme gerilmesi için güvenli taraf)": "Elastic (safe side for bending stress only)",
   "{n} paralel baranın akımı doğrulanamadı: üreticinin {n} baralı toplam akımını \"Tablo akımı elle\" alanına girin": "The current of {n} parallel bars could not be verified: enter the manufacturer's total current for {n} bars in the \"Table current manual\" field",
   "Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil sayılır; yaklaşık katsayı yargıda kullanılmaz": "Parallel bars: accepted up to the single-bar current ({lo} A), rejected above the ideal heat balance upper limit ({hi} A); the approximate factor is not used for the verdict",
-  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "Main busbar ({name}): I = {I} A — NOT CHECKED: {why}",
-  "Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA'ya kadar çıkabilir (ip = {ip} kA)": "Breaking capacity NOT CHECKED: Ik = {Ik} kA ≤ {Icu} kA, but with the common branch resistance assumptions the real Ik may be up to {IkMax} kA (ip = {ip} kA)"
+  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "Main busbar ({name}): I = {I} A — COULD NOT BE CHECKED: {why}",
+  "Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA'ya kadar çıkabilir (ip = {ip} kA)": "Breaking capacity COULD NOT BE CHECKED: Ik = {Ik} kA ≤ {Icu} kA, but with the common branch resistance assumptions the real Ik may be up to {IkMax} kA (ip = {ip} kA)"
 }

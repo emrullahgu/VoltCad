@@ -156,11 +156,15 @@ export function stretchTool(ed) {
     clearSel(ed);
     ed.finishTool(t('{length} nesne uzatıldı/taşındı', { length: n }));
   }
-  const applyU = (u) => { ed.app.lastDisp = [u[0], u[1]]; apply(...ed.rotU(u)); };
+  const applyU = (u) => {
+    ed.app.lastDisp = [u[0], u[1]]; apply(...ed.rotU(u));
+    if (u[2]) msg(ed, t('ESNET yalnız XY düzleminde çalışır: {z} birimlik Z farkı uygulanmadı', { z: fmtNum(u[2]) }), true);
+  };
+  const vecU = (p) => [...ed.toU(p), p[2] || 0];
   const base = () => prompt(ed, tl, t('Baz noktasını belirtin'), {
     title, keywords: [KW.displacement], default: 'displacement',
-    onPoint: (p) => { tl.pts = [p]; prompt(ed, tl, t('İkinci noktayı belirtin'), { title, defaultText: t('ilk noktayı yer değiştirme olarak kullan'), onPoint: (q) => { const a = ed.toU(p), b = ed.toU(q); applyU([b[0] - a[0], b[1] - a[1]]); }, onEnter: () => applyU(ed.toU(p)) }); },
-    onKeyword: () => { const d = ed.app.lastDisp || [0, 0]; prompt(ed, tl, t('Yer değiştirmeyi belirtin'), { title, defaultText: `${fmtNum(d[0])}; ${fmtNum(d[1])}`, onPoint: (p) => applyU(ed.toU(p)), onEnter: () => applyU(d) }); },
+    onPoint: (p) => { tl.pts = [p]; prompt(ed, tl, t('İkinci noktayı belirtin'), { title, defaultText: t('ilk noktayı yer değiştirme olarak kullan'), onPoint: (q) => { const a = ed.toU(p), b = ed.toU(q); applyU([b[0] - a[0], b[1] - a[1], p.length > 2 || q.length > 2 ? (q[2] || 0) - (p[2] || 0) : 0]); }, onEnter: () => applyU(vecU(p)) }); },
+    onKeyword: () => { const d = ed.app.lastDisp || [0, 0]; prompt(ed, tl, t('Yer değiştirmeyi belirtin'), { title, defaultText: `${fmtNum(d[0])}; ${fmtNum(d[1])}`, onPoint: (p) => applyU(vecU(p)), onEnter: () => applyU(d) }); },
   });
   function preview(ctx, r, c) {
     if (!tl.pts.length) return;
