@@ -15,7 +15,7 @@ import { KINDS as PANEL_KINDS, computeProject, computePanel, RCD_TYPES } from '.
 import { validateRecord, KINDS as CAT_KINDS, LAYER_LABEL } from './catalog.js';
 import { fieldValue } from './reports.js';
 import { sameValue } from './ui/grid.js';
-import { renumberCircuitData } from './panelkeys.js';
+import { renumberCircuitData, renumberSchem } from './panelkeys.js';
 import { LOAD_TYPES, LOAD_TYPE_LABEL } from './net/protection.js';
 import { t, tc } from './i18n.js';
 
@@ -311,8 +311,8 @@ export function circuitPlan(project, changes) {
   }
   return { patches, errors };
 }
-/** Yamaları uygular (side 'after') ya da geri alır ('before'); devre nesneleri yerinde değişir (pano arayüzü başvuruları korunur) */
-export function applyCircuitPatches(project, patches, side = 'after') {
+/** Yamaları uygular (side 'after') ya da geri alır ('before'); devre nesneleri yerinde değişir (pano arayüzü başvuruları korunur). net: doc.net; doc: SEMAURET seçimleri için çizim; dönüş: yeni ağ verisi (numara değişmediyse aynı nesne) */
+export function applyCircuitPatches(project, patches, side = 'after', net = null, doc = null) {
   const list = project?.list || [];
   const nos = new Map(); // pano → eski no → yeni no (numaraya bağlı hesap ayarları birlikte taşınır; geri alınabilir)
   for (const p of side === 'after' ? patches : [...patches].reverse()) {
@@ -322,7 +322,8 @@ export function applyCircuitPatches(project, patches, side = 'after') {
     if ('no' in src) { const n = list[p.pi].name; if (!nos.has(n)) nos.set(n, new Map()); nos.get(n).set(String(c.no ?? ''), String(src.no ?? '')); }
     for (const [k, v] of Object.entries(src)) { if (v === undefined) delete c[k]; else c[k] = clone(v); }
   }
-  for (const [n, m] of nos) renumberCircuitData(project, n, m);
+  for (const [n, m] of nos) { net = renumberCircuitData(project, n, m, net); renumberSchem(doc, project, n, m); }
+  return net;
 }
 
 // ---------------------------------------------------------------- katalog

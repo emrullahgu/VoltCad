@@ -1,0 +1,33 @@
+{
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "ВНИМАНИЕ: учтены и символы на слое условных обозначений, не входящие в блок и не имеющие группы: {list}. Вычтите их, если они относятся к перечню символов.",
+  "katman\u0004Kilitli": "Заблокирован",
+  "ok ucu\u0004Kapalı": "Закрытая",
+  "şalter\u0004Kilitli": "Заблокирован",
+  "çizgi\u0004Eğri": "Кривая",
+  "degrade\u0004Eğri": "Кривая",
+  "boyut\u0004Kilit": "Закрепить",
+  "görünüş\u0004Gecerli": "Текущий",
+  "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
+    "one": "Описание {n} группы в таблице щита обновлено по новому символу",
+    "few": "Описания {n} групп в таблице щита обновлены по новому символу",
+    "many": "Описания {n} групп в таблице щита обновлены по новому символу",
+    "other": "Описания {n} группы в таблице щита обновлены по новому символу"
+  },
+  "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "Однолинейная схема, таблица щита или схема стояков на чертеже устарела",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Удалите старое изображение и разместите его заново из окна PANO",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "Схема стояков на чертеже не совпадает с проектом щитов (изменены имя, мощность, кабель или вводной автомат)",
+  "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: щита, показанного на однолинейной схеме и в таблице чертежа, нет в проекте (удалён или переименован)",
+  "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: однолинейная схема и таблица на чертеже устарели; записанный там результат не относится к текущей таблице щита",
+  "Yerleştirilmiş pano cetveli": "Размещённая таблица щита",
+  "{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl": "{name} {Sr} кВ·А: S = {S} кВ·А, β = {beta} %, P0 = {P0} кВт, Pk·β² = {Pload} кВт; E = {E} кВт·ч/год",
+  "{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi": "{name}: невозможно рассчитать потери трансформатора, для источника в AGMODELI не введено: {list}",
+  "{name}: trafo yüklenmesi β = %{pct} > %100": "{name}: загрузка трансформатора β = {pct} % > 100 %",
+  "Devre numarası: {list}": "Номер группы: {list}",
+  "{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın": {
+    "one": "Номер {n} провода не перенесён на новый лист (изображение группы изменилось) — пронумеруйте командой TELNUM",
+    "few": "Номера {n} проводов не перенесены на новый лист (изображение группы изменилось) — пронумеруйте командой TELNUM",
+    "many": "Номера {n} проводов не перенесены на новый лист (изображение группы изменилось) — пронумеруйте командой TELNUM",
+    "other": "Номера {n} провода не перенесены на новый лист (изображение группы изменилось) — пронумеруйте командой TELNUM"
+  },
+  "Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.": "Введённое вручную значение Iz′ не меняется со способом прокладки: {list}. Введите значение для нового способа прокладки или очистите поле."
+}

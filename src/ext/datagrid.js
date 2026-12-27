@@ -187,9 +187,11 @@ export function applyChanges(source, model, H = getHost()) {
     const { patches, errors } = circuitPlan(project, changes);
     if (errors.length) return { ok: false, message: errors[0].message, errors };
     const save = () => { try { H.saveProject?.(); } catch { /* yok say */ } };
-    applyCircuitPatches(project, patches, 'after');
+    const D = H.modelDoc, net0 = D.net ?? null, net1 = applyCircuitPatches(project, patches, 'after', net0, D);
+    const put = (side, net) => { applyCircuitPatches(project, patches, side, null, D); if (net1 !== net0) D.net = net; save(); };
+    if (net1 !== net0) D.net = net1;
     save();
-    H.modelDoc.commit(label, [], { undo: () => { applyCircuitPatches(project, patches, 'before'); save(); }, redo: () => { applyCircuitPatches(project, patches, 'after'); save(); } });
+    D.commit(label, [], { undo: () => put('before', net0), redo: () => put('after', net1) });
     return { ok: true, message: t('{n} devre güncellendi — Geri Al tek adımda döndürür', { n: patches.length }), errors: [] };
   }
   if (source.kind === 'catalog') {

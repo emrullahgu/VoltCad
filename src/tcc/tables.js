@@ -44,13 +44,14 @@ export function toNumber(v) {
   return Number.isFinite(n) ? n : null;
 }
 
-const fold = (s) => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, '');
+const fold = (s) => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').replace(/[^\p{L}\p{N}]+/gu, ''); // Latin dışı ad da kalır: silinseydi bütün Kiril / Arapça / CJK adlar aynı sayılırdı
 const H_UP = ['up', 'upid', 'ust', 'ustcihaz', 'upstream', 'besleme', 'upstreamid'];
 const H_DOWN = ['down', 'downid', 'alt', 'altcihaz', 'downstream', 'downstreamid'];
 const H_IS = ['iska', 'is', 'sinirka', 'selectivityka', 'secicilikka', 'limitka', 'isel'];
 const H_BK = ['icubackupka', 'backupka', 'kaskadka', 'cascadeka', 'icuka', 'backup', 'kaskad'];
-const H_SRC = ['kaynak', 'source', 'ref'];
-const H_DATE = ['tarih', 'date'];
+// pencerenin ipucu ve bütün arayüz dillerindeki karşılıkları
+const H_SRC = ['kaynak', 'source', 'ref', 'quelle', 'fuente', 'fonte', 'źródło', 'origem', 'источник', '来源', '出典', '출처', 'المصدر'].map(fold);
+const H_DATE = ['tarih', 'date', 'datum', 'fecha', 'data', 'дата', '日期', '日付', '날짜', 'التاريخ'].map(fold);
 const idx = (head, keys) => head.findIndex((h) => keys.includes(fold(h)));
 const TOTAL = /^(t|tam|total|full|∞|inf)$/i;
 
@@ -108,7 +109,7 @@ export function mergeTable(base = [], add = []) {
 /** (üst, alt) çifti için tablo satırı — kimlikler katalog kimliği ya da cihaz adı olabilir; büyük/küçük harf ve noktalama yok sayılır */
 export function lookupSelectivity(rows, up, down) {
   if (!Array.isArray(rows) || !rows.length) return null;
-  const ids = (d) => [d?.device?.catalogId, d?.catalogId, d?.name, d?.id].filter(Boolean).map(fold);
+  const ids = (d) => [d?.device?.catalogId, d?.catalogId, d?.name, d?.id].filter(Boolean).map(fold).filter(Boolean);
   const U = ids(up), D = ids(down);
   if (!U.length || !D.length) return null;
   return rows.find((r) => U.includes(fold(r.up)) && D.includes(fold(r.down))) || null;

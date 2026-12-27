@@ -1,0 +1,29 @@
+{
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "CAUTION: symbols on a legend layer that are not in a block and have no circuit were also counted: {list}. Subtract them if they are part of the symbol list.",
+  "katman\u0004Kilitli": "Locked",
+  "ok ucu\u0004Kapalı": "Closed",
+  "şalter\u0004Kilitli": "Locked",
+  "çizgi\u0004Eğri": "Curved",
+  "degrade\u0004Eğri": "Curved",
+  "boyut\u0004Kilit": "Lock",
+  "görünüş\u0004Gecerli": "Current",
+  "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
+    "one": "The description of {n} circuit in the schedule was updated to the new symbol",
+    "other": "The descriptions of {n} circuits in the schedule were updated to the new symbol"
+  },
+  "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "Single-line diagram, schedule or riser diagram in the drawing is out of date",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Delete the old drawing and place it again from the PANO window",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "The riser diagram in the drawing does not match the panel project (name, power, cable or main breaker changed)",
+  "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: the panelboard of the single-line diagram and schedule in the drawing is not in the project (deleted or renamed)",
+  "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: the single-line diagram and schedule in the drawing are out of date; the result written there is not the result of the current schedule",
+  "Yerleştirilmiş pano cetveli": "Placed panel schedule",
+  "{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl": "{name} {Sr} kVA: S = {S} kVA, β = {beta}%, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/year",
+  "{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi": "{name}: transformer loss could not be calculated, {list} not entered for the source in AGMODELI",
+  "{name}: trafo yüklenmesi β = %{pct} > %100": "{name}: transformer loading β = {pct}% > 100%",
+  "Devre numarası: {list}": "Circuit number: {list}",
+  "{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın": {
+    "one": "The number of {n} wire could not be carried over to the new sheet (the circuit drawing changed) — number it with TELNUM",
+    "other": "The numbers of {n} wires could not be carried over to the new sheet (the circuit drawing changed) — number them with TELNUM"
+  },
+  "Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.": "The manually entered Iz′ does not change with the installation method: {list}. Enter the value for the new method or clear the field."
+}

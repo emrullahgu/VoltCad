@@ -1,0 +1,29 @@
+{
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "주의: 범례 도면층에 있으며 블록에 속하지 않고 회로가 없는 심벌도 집계했습니다: {list}. 심벌 목록의 일부이면 빼십시오.",
+  "katman\u0004Kilitli": "잠김",
+  "ok ucu\u0004Kapalı": "닫힘",
+  "şalter\u0004Kilitli": "잠김",
+  "çizgi\u0004Eğri": "곡선",
+  "degrade\u0004Eğri": "곡선",
+  "boyut\u0004Kilit": "고정",
+  "görünüş\u0004Gecerli": "현재",
+  "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
+    "one": "부하표의 회로 {n}개 설명을 새 심벌에 맞게 업데이트했습니다",
+    "other": "부하표의 회로 {n}개 설명을 새 심벌에 맞게 업데이트했습니다"
+  },
+  "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "도면의 단선결선도, 부하표 또는 간선 계통도가 오래되었습니다",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "이전 도면 요소를 삭제하고 PANO 창에서 다시 배치하십시오",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "도면의 간선 계통도가 분전반 프로젝트와 일치하지 않습니다(이름, 전력, 케이블 또는 주 차단기가 변경됨)",
+  "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: 도면의 단선결선도와 부하표에 있는 분전반이 프로젝트에 없습니다(삭제되었거나 이름이 변경됨)",
+  "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: 도면의 단선결선도와 부하표가 오래되었습니다. 적힌 결과는 현재 부하표의 결과가 아닙니다",
+  "Yerleştirilmiş pano cetveli": "배치된 분전반 부하표",
+  "{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl": "{name} {Sr} kVA: S = {S} kVA, β = {beta}%, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/년",
+  "{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi": "{name}: 변압기 손실을 계산할 수 없습니다. AGMODELI의 전원에 {list}이(가) 입력되지 않았습니다",
+  "{name}: trafo yüklenmesi β = %{pct} > %100": "{name}: 변압기 부하율 β = {pct}% > 100%",
+  "Devre numarası: {list}": "회로 번호: {list}",
+  "{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın": {
+    "one": "전선 {n}개의 번호를 새 시트로 옮기지 못했습니다(회로 도면이 변경됨) — TELNUM으로 번호를 매기십시오",
+    "other": "전선 {n}개의 번호를 새 시트로 옮기지 못했습니다(회로 도면이 변경됨) — TELNUM으로 번호를 매기십시오"
+  },
+  "Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.": "직접 입력한 Iz′는 공사방법을 바꿔도 변하지 않습니다: {list}. 새 공사방법의 값을 입력하거나 칸을 비우십시오."
+}

@@ -13,7 +13,8 @@ import {
   frontBlockName, cabinetRulePack, genericRecords, enclosureOf, ductOf, fmtN, FORMS, FORM_KEYS, RDF_TABLES, REFS, LAYERS, LAYER_COLORS,
   CABINET_SCHEMA, XKEY,
 } from '../cabinet.js';
-import { computeProject, computePanel } from '../panel.js';
+import { computeProject, computePanel, panelStatus } from '../panel.js';
+import { stalePlaced, panelMark, riserMark } from '../panelmark.js';
 import { registerPack } from '../rules.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { S as CAT, lookup as catLookup } from './catalog.js';
@@ -121,7 +122,23 @@ try {
     rules: Object.entries(SCHEM_CODES).map(([code, C]) => ({
       code, scope: 'panel', severity: C.severity, title: C.title, clause: schemClause(), fix: C.fix, fixCmd: C.fixCmd,
       check: (x, ctx) => { const l = run(x, ctx).filter((f) => f.code === code); return l.length ? l.map((f, i) => ({ message: f.message, severity: f.severity, ...(i ? { key: `#${i + 1}` } : {}) })) : null; },
-    })),
+    })).concat({
+      code: 'PANO.CIZIMESKI', scope: 'project', severity: 'warning', title: t('Çizimdeki tek hat, cetvel ya da kolon şeması eski'), clause: schemClause(),
+      fix: t('Eski çizimi silip PANO penceresinden yeniden yerleştirin'), fixCmd: 'PANO',
+      check: (_, ctx) => {
+        const list = ctx.list(), now = (m) => {
+          const res = ctx.panels(), pn = list.find((p) => p.name === m.name), r = res?.get(m.name);
+          if (m.kind === 'kolon') return res && !ctx.panelSkipped?.length ? riserMark(list, res) : null;
+          return pn && r ? panelMark(pn, r, panelStatus(pn, r)) : null;
+        };
+        return stalePlaced(ctx.doc, now).map((x) => ({
+          key: `${x.kind}|${x.uid || x.name}`, refs: { uids: x.uid ? [x.uid] : [] },
+          message: x.kind === 'kolon' ? t('Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)')
+            : x.gone ? t('{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)', { panel: x.name })
+              : t('{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil', { panel: x.name }),
+        }));
+      },
+    }),
   });
 } catch (err) { console.warn('Şema tutarlılığı kural paketi kaydedilemedi', err); }
 

@@ -1,0 +1,33 @@
+{
+  "DİKKAT: lejant katmanında blok yapılmadan duran, devresi olmayan semboller de sayıldı: {list}. Sembol listesinin parçasıysa düşün.": "UWAGA: policzono także symbole na warstwie legendy, które nie są w bloku i nie mają obwodu: {list}. Odejmij je, jeśli należą do listy symboli.",
+  "katman\u0004Kilitli": "Zablokowana",
+  "ok ucu\u0004Kapalı": "Zamknięty",
+  "şalter\u0004Kilitli": "Zablokowany",
+  "çizgi\u0004Eğri": "Krzywa",
+  "degrade\u0004Eğri": "Krzywoliniowy",
+  "boyut\u0004Kilit": "Zablokuj",
+  "görünüş\u0004Gecerli": "Bieżący",
+  "{n} devrenin cetveldeki açıklaması yeni sembole göre güncellendi": {
+    "one": "Opis {n} obwodu w zestawieniu obwodów dostosowano do nowego symbolu",
+    "few": "Opisy {n} obwodów w zestawieniu obwodów dostosowano do nowego symbolu",
+    "many": "Opisy {n} obwodów w zestawieniu obwodów dostosowano do nowego symbolu",
+    "other": "Opisy {n} obwodu w zestawieniu obwodów dostosowano do nowego symbolu"
+  },
+  "Çizimdeki tek hat, cetvel ya da kolon şeması eski": "Schemat jednokreskowy, zestawienie obwodów lub schemat pionów na rysunku są nieaktualne",
+  "Eski çizimi silip PANO penceresinden yeniden yerleştirin": "Usuń stary rysunek i wstaw go ponownie z okna PANO",
+  "Çizimdeki kolon şeması pano projesiyle aynı değil (ad, güç, kablo ya da ana şalter değişmiş)": "Schemat pionów na rysunku nie zgadza się z projektem rozdzielnic (zmieniono nazwę, moc, kabel lub wyłącznik główny)",
+  "{panel}: çizimdeki tek hat ve cetvelin panosu projede yok (silinmiş ya da adı değişmiş)": "{panel}: rozdzielnicy ze schematu jednokreskowego i zestawienia na rysunku nie ma w projekcie (usunięto ją lub zmieniono jej nazwę)",
+  "{panel}: çizimdeki tek hat ve cetvel eski; yazdığı sonuç güncel cetvelin sonucu değil": "{panel}: schemat jednokreskowy i zestawienie na rysunku są nieaktualne; zapisany wynik nie jest wynikiem bieżącego zestawienia",
+  "Yerleştirilmiş pano cetveli": "Wstawione zestawienie obwodów rozdzielnicy",
+  "{name} {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/yıl": "{name} {Sr} kVA: S = {S} kVA, β = {beta}%, P0 = {P0} kW, Pk·β² = {Pload} kW; E = {E} kWh/rok",
+  "{name}: trafo kaybı hesaplanamadı, AGMODELI kaynağında {list} girilmedi": "{name}: nie można obliczyć strat transformatora, nie podano {list} dla źródła w AGMODELI",
+  "{name}: trafo yüklenmesi β = %{pct} > %100": "{name}: obciążenie transformatora β = {pct}% > 100%",
+  "Devre numarası: {list}": "Numer obwodu: {list}",
+  "{n} telin numarası yeni sayfaya taşınamadı (devrenin çizimi değişti) — TELNUM ile numaralayın": {
+    "one": "Nie przeniesiono numeru {n} przewodu na nowy arkusz (zmienił się rysunek obwodu) — ponumeruj poleceniem TELNUM",
+    "few": "Nie przeniesiono numerów {n} przewodów na nowy arkusz (zmienił się rysunek obwodu) — ponumeruj poleceniem TELNUM",
+    "many": "Nie przeniesiono numerów {n} przewodów na nowy arkusz (zmienił się rysunek obwodu) — ponumeruj poleceniem TELNUM",
+    "other": "Nie przeniesiono numerów {n} przewodu na nowy arkusz (zmienił się rysunek obwodu) — ponumeruj poleceniem TELNUM"
+  },
+  "Elle girilen Iz′ döşeme şekliyle değişmez: {list}. Yeni döşemenin değerini girin ya da alanı boşaltın.": "Wpisana ręcznie wartość Iz′ nie zmienia się ze sposobem ułożenia: {list}. Wpisz wartość dla nowego sposobu ułożenia lub wyczyść pole."
+}

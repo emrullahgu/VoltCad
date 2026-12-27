@@ -67,6 +67,7 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
 METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanılır. Ek olarak her kalemin pano dağılımı (`byPanel`) tutulur. Testte METRAJ toplamlarıyla birebir karşılaştırılır.
 Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırda kalır ve ayrı eşlenir.
 - **Lejant:** Adı ya da katmanı LEJANT / LEGEND olan, sembolleri kadar açıklama yazısı taşıyan sembol listesi bloğu malzeme ve armatür sayılmaz; adı notta yazılır (`src/diagsym.js` `isLegend`, aydınlatma hesapları da bunu kullanır). Yazısız ya da devreye atanmış sembol taşıyan blok sayılır.
+- Lejant katmanında blok yapılmadan duran, devresi olmayan semboller sayılır ama notta adıyla yazılır; sembol listesinin parçasıysa düşülmelidir.
 - **Kablolar**:
   - Devre kablosu: cetveldeki `L` değeri devrenin panosuna yazılır.
   - Pano besleme kablosu: beslenen panoya yazılır.
