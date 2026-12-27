@@ -7,6 +7,7 @@ import { normalizeNet } from '../src/net/model.js';
 import { panelNetSc, scAnalyze } from '../src/net/shortcircuit.js';
 import { buildNetModel } from '../src/net/model.js';
 import { dimensionProject } from '../src/net/dimension.js';
+import { panelNetLoad } from '../src/net/loadflow.js';
 import { icnStatus } from '../src/rules/panel-level.js';
 import pack from '../src/rules/panel.js';
 
@@ -15,7 +16,7 @@ const devre = (no, P, x = {}) => ({ no, desc: `Güç ${no}`, kind: 'diger', phas
 const pano = (name, P, x = {}) => ({ ...newPanel(), name, supply: 'trafo', ks: 1, Icn: 25, feeder: { cable: 'NYY 4x95', L: 50, S: 95, mat: 'Cu' }, circuits: [devre('1', P)], ...x });
 /** Proje kaynağı + ek kaynaklarla pano hesabı (KISADEVRE zarfı ve YUKAKISI akımı bağlı) */
 function hesap(list, raw, source = SRC) {
-  const net = raw && normalizeNet(raw), off = [setPanelNet(() => net), setPanelSc((l, s) => (net ? panelNetSc(l, s, net) : null))];
+  const net = raw && normalizeNet(raw), off = [setPanelNet(() => net), setPanelSc((l, s) => (net ? panelNetSc(l, s, net) : null)), setPanelLoad((l, s, panelRes) => (net ? panelNetLoad(l, s, net, { panelRes }) : null))];
   try { const res = computeProject(list, source), r = res.get(list[0].name); return { net, res, r, q: panelStatus(list[0], r), icn: icnStatus(list[0], r) }; } finally { off.reverse().forEach((f) => f()); }
 }
 const kod = (q, c) => q.level.find((x) => x.code === c)?.text || '';
@@ -35,4 +36,23 @@ test('verisi eksik ikinci kaynak: girilen ya da hesaplanan Ik3 onu kapsamaz, kes
   // BOYUTLANDIR ölçüt 2: devre başındaki en büyük akım da yalnız alt sınırdır
   const L = [pano('A', 5, { circuits: [devre('1', 5, { i2t: 20000 })] })], c2 = (raw) => { const net = normalizeNet(raw); return dimensionProject({ list: L, source: SRC }, { checkOnly: true, net, sc: (P) => scAnalyze(buildNetModel({ project: P, net }), { settings: { motors: 'off' } }) }).rows[0].criteria.c2; };
   assert.equal(c2(kaynak('gen', { Sr: 100, xd2: 12 })).status, 'ok'); const x = c2(kaynak('gen', { Sr: null })); assert.equal(x.status, 'unchecked'); assert.match(x.lines.join(), /TR2 \(Sr/);
+});
+
+// Elle: A 40 kW, B 30 kW, cos φ 0,8. Normalde T1 → A (50 kVA), T2 → B (37,5 kVA). T2 arızalı, kuplaj kapalı: T1 70 kW / 87,5 kVA taşır.
+test('trafo yükü en elverişsiz işletme modunda da denetlenir; mod adıyla, bir kez yazılır', () => {
+  const NET = (mod = {}, ek = []) => ({ sources: [{ id: 'T2', kind: 'mvtrafo', name: 'T2', bus: 'B', role: 'normal', params: { Ur: 400, SkQmax: 500, Sr: 100, uk: 4, Pk: 1 } }, ...ek], couplings: [{ id: 'K1', name: 'K1', a: 'A', b: 'B', normal: 'open' }],
+    modes: [{ id: 'N', name: 'Normal', kind: 'normal', sw: {}, active: true }, { id: 'M2', name: 'T2 arızalı', kind: 'coupling', sw: { 'M:B': 'open', 'Q:K1': 'closed' }, active: true, ...mod }] });
+  const k = (Sr, net = NET(), P = 40) => { const h = hesap([pano('A', P), pano('B', 30)], net, { ...SRC, Sr }), L = h.q.level.filter((x) => /TRAFO/.test(x.code)); return { h, L, m: h.r.trafoMode }; };
+  let r = k(63); assert.deepEqual(r.L.map((x) => x.code), ['PNL.TRAFO']); assert.match(r.L[0].text, /"T2 arızalı" işletme modunda: .*\(A, B\).*87,5 kVA \(70 kW\) > Sr 63 kVA/); assert.equal(r.h.q.status, 'bad'); assert.deepEqual([r.h.r.trafo.S, r.h.r.trafo.Sr], [50, 63]);
+  assert.ok(Math.abs(r.m.P - 70) < 0.05 && Math.abs(r.m.S - 87.5) < 0.1, `${r.m.P} ${r.m.S}`);
+  r = k(80); assert.deepEqual(r.L.map((x) => x.code), ['PNL.TRAFOQ']); assert.match(r.L[0].text, /T2 arızalı/);
+  assert.deepEqual(k(100).L, []);
+  // iki bağlantıda da aşım: ağır olanı yazılır, mod adıyla
+  r = k(35); assert.equal(r.L.length, 1); assert.match(r.L[0].text, /T2 arızalı/);
+  // hesaba katılmayan mod sayılmaz; B panosuna bağlı değilken A kendi yüküyle denetlenir
+  assert.deepEqual(k(63, NET({ active: false })).L, []);
+  // o modda jeneratör de aynı baradaysa pay bilinmez: kesin aşım denmez
+  r = k(63, NET({}, [{ id: 'G', kind: 'gen', name: 'G', bus: 'A', role: 'normal', params: { Sr: 100, xd2: 12 } }])); assert.ok(!r.L.some((x) => x.code === 'PNL.TRAFO')); assert.ok(r.L.some((x) => x.code === 'PNL.TRAFOQ'));
+  // normal bağlantıyla aynı mod küçük hesap farkıyla öne geçmez
+  r = k(35, NET({ active: false })); assert.equal(r.L.length, 1); assert.doesNotMatch(r.L[0].text, /işletme modunda/);
 });

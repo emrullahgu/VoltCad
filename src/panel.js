@@ -17,7 +17,7 @@ import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver, altSourceMap, altUnproven, disconnectTime, isFinalCircuit, panelProtErrors } from './net/protection.js';
 import { toOut } from './i18nout.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ownDevText, recordNote, mainModeNote } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL, icnDevText, ik3ModeText, ownDevText, recordNote, mainModeNote, trafoRank } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, localeNum, getOutLang, getLang, tcOut } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { kindFromText, isSpareText } from './loadwords.js';
@@ -455,7 +455,7 @@ export function computeProject(list, src = null) {
   loads = panelLoadOf(list, src, memo);
   if (loads) { memo.clear(); for (const p of list) calc(p); } // ana şalter değişince üst panonun çıkışı ve seçicilik de değişir
   memo.scSource = scMap?.source || null;
-  sourceLoad(topo, src, memo);
+  sourceLoad(topo, src, memo, loads?.trafo || []);
   // kümülatif gerilim düşümü (yukarıdan aşağı)
   const cum = (pn, depth = 0) => {
     const r = memo.get(pn.name);
@@ -506,8 +506,9 @@ const lowName = (p) => String(p.name).toLocaleLowerCase('tr-TR');
  * Trafoların toplam yüklenmesi (res.trafo = {Sr, S, P, names, unk}, kVA / kW), beslediği kök panolara yazılır. Aynı barada birleşen trafolar (paralel, kapalı
  * kuplaj) tek kümedir: ΣP > ΣSr kesin aşırı yüktür; payın trafolar arasında dağılımı yalnız YUKAKISI ile bulunur. Kümede gücü bilinmeyen kaynak varsa
  * (AG şebeke bağlantısı, Sr girilmemiş trafo) unk: bilinen gücün aşılması kesin aşırı yük değildir, denetlenemez. Panolar arası eşzamanlılık uygulanmaz.
+ * modes: işletme modlarının trafo yükleri (loadflow.js panelNetLoad .trafo); en elverişsizi res.trafoMode'a yazılır.
  */
-function sourceLoad(topo, src, memo) {
+function sourceLoad(topo, src, memo, modes) {
   const srcs = netSources(['grid', 'mvtrafo', 'trafo']).filter((s) => s.role !== 'backup').map((s) => ({ ...s, ad: s.ad.replace(/^n:/, '') })); // ek bara: N:ad
   const treeOf = new Map(), rootAd = new Set(topo.roots.map(lowName)), walk = (p, r, depth = 0) => { treeOf.set(lowName(p), r); if (depth < 50) for (const c of topo.kids(p)) walk(c, r, depth + 1); };
   for (const p of topo.roots) walk(p, lowName(p));
@@ -530,6 +531,7 @@ function sourceLoad(topo, src, memo) {
     const known = Srs.filter((x) => x != null);
     if (known.length) put(roots, known.reduce((a, x) => a + +x, 0), known.length < Srs.length);
   }
+  for (const m of modes) for (const name of m.names) { const r = memo.get(name); if (r && trafoRank(m) > trafoRank(r.trafoMode)) r.trafoMode = m; }
 }
 
 /** Aynı besleme kablosu iki yerde denetlenir (tali panonun besleme satırı, üst panonun çıkış satırı): ortam koşulu farklıysa küçük Iz′ ikisinde de geçerlidir */

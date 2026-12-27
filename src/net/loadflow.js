@@ -779,6 +779,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
  * modlarında geçen en büyük faz akımı. Ağda ek kaynak ya da kuplaj yoksa null: panonun kendi talep akımı yeterlidir.
  * unk: akım yalnız alt sınır — 'load' (bu girişten beslenen eksik yükler), 'share' (paralel çalışmada pay, girilmemiş empedansa bağlı), 'calc' (çözülemedi),
  * 'mode' (kuplajın kapalı olduğu mod yok), 'off' (o mod var, hesaba katılmıyor).
+ * Map'in trafo özelliği: işletme modlarında aynı baraya bağlı trafo kümelerinin beslediği talep (panel.js sourceLoad): [{mode, Sr, S, P, names, unk}] (kVA / kW).
  * @returns {Map<string, {I: number, mode: string, unk: {k: string, list?: string[]}[]}>|null}
  */
 export function panelNetLoad(list, source, net, { settings = {}, lookup = null, panelRes = null } = {}) {
@@ -789,8 +790,10 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
   const load = [...M.nodes.values()].filter((n) => n.kind === 'load').map((n) => ({ id: n.id, up: up(`P:${n.pano}`) }));
   const gaps = [...M.nodes.values()].filter((n) => n.kind === 'load' && panelRes?.get(n.pano)?.incomplete.includes(String(n.devre)));
   for (const p of list) if (M.switches.has(`M:${p.name}`)) out.set(p.name, { I: 0, mode: '', unk: [] });
+  out.trafo = [];
   for (const mode of modes) {
     const L = runLoadFlow({ M, mode, settings, lookup, panelRes }), isl = (k) => L.T.islandOf.get(k);
+    if (L.converged) out.trafo.push(...modeTrafoLoad(M, L, mode, list));
     for (const [name, r] of out) {
       const bus = `P:${name}`, bid = M.switches.get(`M:${name}`).branch;
       if (!L.T.closed.has(bid) || !L.T.energized.has(bus)) continue;
@@ -813,6 +816,24 @@ export function panelNetLoad(list, source, net, { settings = {}, lookup = null, 
     if (b.kind !== 'coupling' || modes.some((m) => branchClosed(M, m, b.id)) || b.switches.some((s) => M.switches.get(s).locked)) continue;
     const A = up(b.a), B = up(b.b), off = modesOf(M, { all: true }).find((m) => branchClosed(M, m, b.id));
     for (const n of [...A.filter((x) => !B.includes(x)), ...B.filter((x) => !A.includes(x))]) if (out.has(n)) add(out.get(n), off ? 'off' : 'mode', [off?.name || b.name || b.id]);
+  }
+  return out;
+}
+
+/**
+ * Bir işletme modunda trafoların beslediği talep, bağlı bara kümesi (ada) başına. Talep = kaynak güçleri − hat kayıpları, kompanzasyondan önce: PANO'nun ΣPt
+ * değeriyle aynı temel. Adada jeneratör, KGK, depolama ya da gücü girilmemiş trafo / AG şebeke bağlantısı varsa pay bilinmez (unk); FV üretimi düşülmez.
+ */
+function modeTrafoLoad(M, L, mode, list) {
+  const { T } = L, S = L.base || L.S, isl = (k) => T.islandOf.get(k), out = [];
+  const tops = list.filter((p) => T.energized.has(`P:${p.name}`) && (!list.some((x) => x.name === p.parent) || !T.closed.has(M.switches.get(`M:${p.name}`)?.branch)));
+  for (const k of new Set(tops.map((p) => isl(`P:${p.name}`)))) {
+    const own = tops.filter((p) => isl(`P:${p.name}`) === k), src = (T.supply.get(`P:${own[0].name}`) || []).map((id) => M.nodes.get(id)).filter((n) => n.srcKind !== 'pv');
+    const Srs = src.map((n) => (/^(mv)?trafo$/.test(n.srcKind) ? pos(n.params?.Sr) : null)), known = Srs.filter((x) => x != null);
+    if (!known.length) continue;
+    const net = (q) => [...S.sources.values()].filter((s) => isl(s.id) === k).reduce((a, s) => a + s[q], 0) - [...S.branches.values()].filter((b) => isl(b.from) === k).reduce((a, b) => a + b.loss[q], 0) / 1e3;
+    const P = net('P');
+    out.push({ mode: mode.name, Sr: known.reduce((a, x) => a + x, 0), P, S: Math.hypot(P, net('Q')), names: own.map((p) => p.name), unk: known.length < Srs.length });
   }
   return out;
 }
