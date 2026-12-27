@@ -171,7 +171,7 @@ export function invSC(src, cfg = null) {
 }
 
 /**
- * Durum için evirici enjeksiyonu (şebekeye doğru +): {P kW, Q kVAr}.
+ * Durum için evirici enjeksiyonu (şebekeye doğru +): {P kW, Q kvar}.
  *   FV: maxgen'de P = ayar P ?? Sr·cos φ (S = P/cos φ ≤ Sr olacak biçimde sınırlı), diğer durumlarda 0.
  *   Depolama: maxgen'de kipine göre (+P deşarj, −Pch şarj, 0 boşta); charge durumunda −Pch; diğerlerinde 0.
  *   Q = P·tan(acos cos φ); 'cap' +, 'ind' − (şarjda cos φ = 1 kabul).
@@ -259,7 +259,7 @@ export function pathZ(R, k) {
   }
   return Z;
 }
-/** Doğrusal gerilim yükselmesi yaklaşımı [%]: 100·(R·P + X·Q)/U² — P kW, Q kVAr (şebekeye doğru +), R/X Ω, U V (hat) */
+/** Doğrusal gerilim yükselmesi yaklaşımı [%]: 100·(R·P + X·Q)/U² — P kW, Q kvar (şebekeye doğru +), R/X Ω, U V (hat) */
 export const approxRise = ({ R, X: Xr, P, Q = 0, U = 400 }) => (100 * (R * P * 1e3 + Xr * Q * 1e3)) / (U * U);
 
 const maxOf = (a) => (Array.isArray(a) && a.length ? Math.max(...a) : null);
@@ -677,17 +677,17 @@ export function dgCsv(A) {
   rows.push([]);
   const p = A.pcc;
   if (p) {
-    rows.push([tcOut('şebeke', 'Bağlantı noktası'), p.name, p.level, tOut('ΔU (seçilen) %{rise}', { rise: fx(p.rise, 3) }), tOut('AG fazörsel %{rise}', { rise: fx(p.lv?.rise, 3) }), tOut('yaklaşık %{approx}', { approx: fx(p.approx, 3) }), tOut('OG yaklaşık %{rise}', { rise: fx(p.mv?.rise, 3) }), `ΔP ${fx(p.dP, 2)} kW`, `ΔQ ${fx(p.dQ, 2)} kVAr`]);
+    rows.push([tcOut('şebeke', 'Bağlantı noktası'), p.name, p.level, tOut('ΔU (seçilen) %{rise}', { rise: fx(p.rise, 3) }), tOut('AG fazörsel %{rise}', { rise: fx(p.lv?.rise, 3) }), tOut('yaklaşık %{approx}', { approx: fx(p.approx, 3) }), tOut('OG yaklaşık %{rise}', { rise: fx(p.mv?.rise, 3) }), `ΔP ${fx(p.dP, 2)} kW`, `ΔQ ${fx(p.dQ, 2)} kvar`]);
     rows.push([]);
   }
   rows.push([tOut('Baralar'), 'U ref %', tOut('U üretim %'), tOut('ΔU yükselme %'), tOut('U normal (min) %'), tOut('U şarj (min) %'), 'R Ω', 'X Ω']);
   for (const b of A.buses) rows.push([b.name, fx(b.Uref, 2), fx(b.Ugen, 2), fx(b.rise, 3), fx(b.Unormal, 2), fx(b.Ucharge, 2), fx(b.R, 5), fx(b.X, 5)]);
   rows.push([]);
-  rows.push([tOut('Kaynaklar (ters güç)'), tOut('P üretimde kW'), 'Q kVAr', 'S kVA', 'Sr kVA', tOut('yüklenme %'), tOut('P normal kW'), tOut('P şarj kW'), tOut('ters akış')]);
+  rows.push([tOut('Kaynaklar (ters güç)'), tOut('P üretimde kW'), 'Q kvar', 'S kVA', 'Sr kVA', tOut('yüklenme %'), tOut('P normal kW'), tOut('P şarj kW'), tOut('ters akış')]);
   for (const s of A.reverse.sources) rows.push([s.name, fx(s.P, 2), fx(s.Q, 2), fx(s.kVA, 2), fx(s.Sr, 0), fx(s.loading, 1), fx(s.Pnormal, 2), fx(s.Pcharge, 2), s.reverse ? tOut('evet') : tOut('hayır')]);
   rows.push([tOut('Dallar'), tOut('P normal kW'), tOut('P üretimde kW'), 'I max A', 'In A', tOut('Σ Ik evirici (aşağı) A'), tOut('yön dönüyor')]);
   for (const b of A.reverse.branches) rows.push([b.name, fx(b.Pnormal, 2), fx(b.Pgen, 2), fx(b.Imax, 1), fx(b.In, 0), fx(b.sumIlim, 1), b.reverse ? tOut('evet') : tOut('hayır')]);
-  if (A.export) rows.push([tOut('İhracat (bağlantı noktası)'), `P ${fx(A.export.P, 2)} kW`, `Q ${fx(A.export.Q, 2)} kVAr`, tOut('sınır {limit} kW', { limit: fx(A.export.limit, 1) })]);
+  if (A.export) rows.push([tOut('İhracat (bağlantı noktası)'), `P ${fx(A.export.P, 2)} kW`, `Q ${fx(A.export.Q, 2)} kvar`, tOut('sınır {limit} kW', { limit: fx(A.export.limit, 1) })]);
   rows.push([]);
   if (A.sc) {
     rows.push([tOut('Kısa devre (I"k3 max)'), tOut('üretimsiz kA'), tOut('üretimli kA'), tOut('artış kA'), tOut('ip üretimli kA'), tOut('evirici payı %'), 'Icn kA', tOut('Icn uygun (önce/sonra)')]);

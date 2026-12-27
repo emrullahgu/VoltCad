@@ -102,7 +102,7 @@ test('Şebeke empedansı: Sk doğrudan ve trafo + şebeke', () => {
 });
 
 test('Z(h): reaktörsüz kondansatörle el hesabı', () => {
-  // X1 = 0,008 Ω (Sk 20 MVA), Qc = 400 kVAr → Xc = 400²/400e3 = 0,4 Ω.
+  // X1 = 0,008 Ω (Sk 20 MVA), Qc = 400 kvar → Xc = 400²/400e3 = 0,4 Ω.
   // h = 5: Zs = j0,04; Zb = −j0,08 → Z = (j0,04)(−j0,08)/(j0,04 − j0,08) = 0,0032/(−j0,04) = j0,08 → |Z| = 0,08 Ω
   const net = sourceImpedance({ Un: 400, src: 'sk', Sk: 20 });
   net.cap = capacitorBank({ Qc: 400 }, 400);
@@ -113,7 +113,7 @@ test('Z(h): reaktörsüz kondansatörle el hesabı', () => {
   near(netZ(3, net).Z, 0.0032 / (0.4 / 3 - 0.024), 1e-12);
   // h_r = √(Xc/X1) = √50 = 7,0711; tam rezonans değil, |Z| büyük
   near(resonanceOrder(net), Math.sqrt(50), 1e-12);
-  // tam rezonans (R = 0): Sk = 20 MVA, Qc = 800 kVAr → h_r = √25 = 5 → |Z(5)| = ∞
+  // tam rezonans (R = 0): Sk = 20 MVA, Qc = 800 kvar → h_r = √25 = 5 → |Z(5)| = ∞
   const net2 = sourceImpedance({ Un: 400, src: 'sk', Sk: 20 });
   net2.cap = capacitorBank({ Qc: 800 }, 400);
   near(resonanceOrder(net2), 5, 1e-12);
@@ -193,7 +193,7 @@ test('analyze: hatalı girdiler', () => {
 });
 
 test('Rezonans yakınlık uyarısı ve filtreli kademe uyarısı', () => {
-  // Sk 16,667 MVA, Qc = 300 kVAr → h_r = 7,4536 → 7. harmoniğin ±%10 bandında (6,3…7,7)
+  // Sk 16,667 MVA, Qc = 300 kvar → h_r = 7,4536 → 7. harmoniğin ±%10 bandında (6,3…7,7)
   const st = { ...structuredClone(DEFAULTS), Qc: 300 };
   const r = analyze(st);
   assert.deepEqual(r.res.near, [7]);

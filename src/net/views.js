@@ -255,7 +255,7 @@ export function labelProviders(M, T, res = {}) {
       if (!S) return [];
       if (kind === 'bus' || kind === 'load') { const r = S.nodes?.get(id); if (!r?.energized) return []; const u = Math.min(...r.Uop.filter(Number.isFinite)), du = Math.max(...r.dU.filter(Number.isFinite)); return [`U %${nf(u, 1)} · ΔU %${nf(du, 2)}`]; }
       if (kind === 'branch') { const r = S.branches?.get(id); if (!r || r.deenergized) return []; return [`I ${nf(Math.max(...r.mag.slice(0, 3)), 1)} A · P ${nf(r.P, 1)} kW`]; }
-      if (kind === 'source') { const r = S.sources?.get(id); if (!r) return []; return [`P ${nf(r.P, 1)} kW · Q ${nf(r.Q, 1)} kVAr${r.loading != null ? ` · %${nf(r.loading, 0)}` : ''}`]; }
+      if (kind === 'source') { const r = S.sources?.get(id); if (!r) return []; return [`P ${nf(r.P, 1)} kW · Q ${nf(r.Q, 1)} kvar${r.loading != null ? ` · %${nf(r.loading, 0)}` : ''}`]; }
       return [];
     },
     sc: (kind, id) => {

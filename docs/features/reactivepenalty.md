@@ -27,14 +27,14 @@ kaydedilir, cihazdan çıkmaz. `REAKTIFCEZA` proje verisine yazdığı için inc
 | AG, kurulu güç 50 kVA altı | %33 | %20 | boş |
 | OG | %20 | %15 | boş |
 
-- **Fiyat verilmez.** Birim fiyat (TL/kVArh) faturadan ya da tarife tablosundan girilir. Fiyat yoksa tutar hesaplanmaz, yalnız
-  bedellenecek kVArh gösterilir. Fatura satırındaki fiyat, grup fiyatının yerine geçer.
+- **Fiyat verilmez.** Birim fiyat (TL/kvarh) faturadan ya da tarife tablosundan girilir. Fiyat yoksa tutar hesaplanmaz, yalnız
+  bedellenecek kvarh gösterilir. Fatura satırındaki fiyat, grup fiyatının yerine geçer.
 - **Bedellendirme:** sınır aşılınca dönemin tüm reaktif enerjisi (varsayılan) ya da yalnız aşan kısım.
 - Tablo JSON olarak yüklenir ve kaydedilir (`voltcad.reaktifceza/1`). Grubun `limits` alanı `null` ise tablonun genel sınırı geçerlidir.
 - "Doğruladım" kutusu işaretlenene kadar pencere ve rapor "DOĞRULANMALI" yazar.
 
 ## Fatura verisi
-Sütunlar: dönem; aktif kWh; endüktif kVArh; kapasitif kVArh; [end. fiyat; kap. fiyat; saat; demant kW]. Elle girilir ya da
+Sütunlar: dönem; aktif kWh; endüktif kvarh; kapasitif kvarh; [end. fiyat; kap. fiyat; saat; demant kW]. Elle girilir ya da
 Excel / CSV'den yapıştırılır. Başlık ve okunamayan satırlar atlanır; dönem hücresi boşsa satır "#n" adını alır.
 
 Girilmemiş sayaç okuması 0 sayılmaz: o dönemin oranı boş kalır, bilinen aşım yoksa "sınır aşılmadı" yerine "kontrol edilemedi" yazılır. Okuma gerçekten 0 ise 0 girin. Eksi ya da olanaksız değer taşıyan dönem hiç değerlendirilmez, alan adıyla bildirilir.

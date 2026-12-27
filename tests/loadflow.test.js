@@ -77,7 +77,7 @@ test('kaynak modeli: trafo uk / Pk, kademe, şebeke S"kQ, jeneratör ideal', () 
 
 test('elle hesap 1: dengeli 3F sabit empedans yük — V = E·ZY/(ZY + Zk) (kapalı biçim)', () => {
   const Zk = C(0.05, 0.02);
-  const P = 50, Q = 30; // kW, kVAr (400 V'ta)
+  const P = 50, Q = 30; // kW, kvar (400 V'ta)
   const net = { nodes: [{ id: 'S', Un: 400 }, { id: 'A', Un: 400 }], sources: [src()], branches: [{ id: 'k', a: 'S', b: 'A', Z: Zk }],
     loads: [{ id: 'y', node: 'A', conn: '3F', P, Q, model: 'Z', Unom: 400 }] };
   const R = solveLoadFlow(net);

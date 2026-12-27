@@ -1682,7 +1682,7 @@
   " / üst {usLevel}": " / montante {usLevel}",
   "Frekans taraması: {message}": "Varredura de frequência: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "A busca de filtro requer um barramento e uma fonte harmônica",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
     "one": "Busca de filtro ({busName}): melhor hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv}% (limites de solicitação OK; {n} candidato)",
     "other": "Busca de filtro ({busName}): melhor hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv}% (limites de solicitação OK; {n} candidatos)"
   },
@@ -1706,7 +1706,7 @@
   "R/X (kullanıcı girdisi)": "R/X (entrada do usuário)",
   "boş: 0 (sönümsüz)": "vazio: 0 (sem amortecimento)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, considerado constante com a frequência. Vazio: R = 0 — pico de ressonância sem amortecimento (pior caso)",
-  "Devredeki Qc [kVAr]": "Qc em serviço [kvar]",
+  "Devredeki Qc [kvar]": "Qc em serviço [kvar]",
   "boş: kondansatör yok": "vazio: sem capacitor",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Potência reativa total dos estágios em serviço em Un (para um estágio dessintonizado, a potência do ramo com reator)",
   "Reaktör oranı p [%]": "Razão do reator p [%]",

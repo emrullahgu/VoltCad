@@ -1832,7 +1832,7 @@
   " / üst {usLevel}": " / вышестоящая {usLevel}",
   "Frekans taraması: {message}": "Частотное сканирование: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "Для подбора фильтра требуются шина и источник гармоник",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
     "one": "Подбор фильтра ({busName}): лучший hn = {hn}, Qeff = {Qeff} квар → THDv {THDv} % (пределы нагрузки соблюдены; {n} вариант)",
     "few": "Подбор фильтра ({busName}): лучший hn = {hn}, Qeff = {Qeff} квар → THDv {THDv} % (пределы нагрузки соблюдены; {n} варианта)",
     "many": "Подбор фильтра ({busName}): лучший hn = {hn}, Qeff = {Qeff} квар → THDv {THDv} % (пределы нагрузки соблюдены; {n} вариантов)",
@@ -1860,7 +1860,7 @@
   "R/X (kullanıcı girdisi)": "R/X (ввод пользователя)",
   "boş: 0 (sönümsüz)": "пусто: 0 (без демпфирования)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, принимается не зависящим от частоты. Пусто: R = 0 — недемпфированный резонансный пик (наихудший случай)",
-  "Devredeki Qc [kVAr]": "Qc в работе [квар]",
+  "Devredeki Qc [kvar]": "Qc в работе [квар]",
   "boş: kondansatör yok": "пусто: без конденсатора",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Суммарная реактивная мощность включённых ступеней при Un (для расстроенной ступени — мощность ветви с реактором)",
   "Reaktör oranı p [%]": "Коэффициент расстройки p [%]",

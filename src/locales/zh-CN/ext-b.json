@@ -1682,9 +1682,9 @@
   " / üst {usLevel}": " / 上级 {usLevel}",
   "Frekans taraması: {message}": "频率扫描：{message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "滤波器搜索需要母线和谐波源",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
-    "one": "滤波器搜索（{busName}）：最佳 hn = {hn}，Qeff = {Qeff} kVAr → THDv {THDv}%（负载限值满足；{n} 个候选）",
-    "other": "滤波器搜索（{busName}）：最佳 hn = {hn}，Qeff = {Qeff} kVAr → THDv {THDv}%（负载限值满足；{n} 个候选）"
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+    "one": "滤波器搜索（{busName}）：最佳 hn = {hn}，Qeff = {Qeff} kvar → THDv {THDv}%（负载限值满足；{n} 个候选）",
+    "other": "滤波器搜索（{busName}）：最佳 hn = {hn}，Qeff = {Qeff} kvar → THDv {THDv}%（负载限值满足；{n} 个候选）"
   },
   "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": {
     "one": "滤波器搜索（{busName}）：没有候选满足负载限值（{n} 个候选）",
@@ -1706,7 +1706,7 @@
   "R/X (kullanıcı girdisi)": "R/X（用户输入）",
   "boş: 0 (sönümsüz)": "空：0（无阻尼）",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1，假定不随频率变化。空：R = 0 —— 谐振峰无阻尼（最不利情况）",
-  "Devredeki Qc [kVAr]": "投入运行的 Qc [kVAr]",
+  "Devredeki Qc [kvar]": "投入运行的 Qc [kvar]",
   "boş: kondansatör yok": "空：无电容器",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "投入运行的补偿级在 Un 下的总无功功率（对于调谐电抗补偿级，为带电抗器支路的功率）",
   "Reaktör oranı p [%]": "电抗率 p [%]",

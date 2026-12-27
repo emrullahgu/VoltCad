@@ -1682,9 +1682,9 @@
   " / üst {usLevel}": " / 상위 {usLevel}",
   "Frekans taraması: {message}": "주파수 스캔: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "필터 검색에는 부스바와 고조파 발생원이 필요합니다",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
-    "one": "필터 검색({busName}): 최적 hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} %(부담 한계 정상; 후보 {n}개)",
-    "other": "필터 검색({busName}): 최적 hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} %(부담 한계 정상; 후보 {n}개)"
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+    "one": "필터 검색({busName}): 최적 hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} %(부담 한계 정상; 후보 {n}개)",
+    "other": "필터 검색({busName}): 최적 hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} %(부담 한계 정상; 후보 {n}개)"
   },
   "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": {
     "one": "필터 검색({busName}): 부담 한계를 충족하는 후보가 없습니다(후보 {n}개)",
@@ -1706,7 +1706,7 @@
   "R/X (kullanıcı girdisi)": "R/X(사용자 입력)",
   "boş: 0 (sönümsüz)": "비우면: 0(비감쇠)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, 주파수에 대해 일정하다고 가정합니다. 비우면: R = 0 — 비감쇠 공진 피크(최악의 경우)",
-  "Devredeki Qc [kVAr]": "운전 중 Qc [kVAr]",
+  "Devredeki Qc [kvar]": "운전 중 Qc [kvar]",
   "boş: kondansatör yok": "비우면: 커패시터 없음",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Un에서 운전 중인 단계의 총무효전력(이조 단계의 경우 리액터 분기의 용량)",
   "Reaktör oranı p [%]": "리액터 비율 p [%]",

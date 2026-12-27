@@ -10,7 +10,8 @@ import { zipSync, strToU8, zlibSync } from 'three/examples/jsm/libs/fflate.modul
 import { PdfDoc, textW } from './pdfdoc.js';
 import { fitColumns } from './colfit.js';
 import { xmlEscape } from './xlsx.js';
-import { numLocale, tOut } from './i18n.js';
+import { numLocale, tOut, getOutLang } from './i18n.js';
+import { unitPairs, unitTable } from './birimru.js';
 import { emf } from './emf.js';
 
 export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -57,11 +58,12 @@ export class DocxDoc extends PdfDoc {
     this._flush(); if (!pairs.length) return;
     const g = this._gap(); if (g) this.body.push(this._p('', { after: g }));
     const ws = [tw(keyW), tw(this.cw - keyW)];
-    this._table(ws, pairs.map(([k, v]) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${this._cell(ws[0], this._p(this._run(k ?? '', { pt, bold: true }), { after: 0.5 }))}${this._cell(ws[1], this._p(this._run(v ?? '', { pt }), { after: 0.5 }))}</w:tr>`), false);
+    this._table(ws, unitPairs(pairs, getOutLang()).map(([k, v]) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${this._cell(ws[0], this._p(this._run(k ?? '', { pt, bold: true }), { after: 0.5 }))}${this._cell(ws[1], this._p(this._run(v ?? '', { pt }), { after: 0.5 }))}</w:tr>`), false);
   }
   table(cols, rows, { pt = 8, head = true, zebra = true } = {}) {
     this._flush();
     const g = this._gap(); if (g) this.body.push(this._p('', { after: g }));
+    [cols, rows] = unitTable(cols, rows, getOutLang());
     const ws = fitColumns(cols, rows, { width: this.cw, pad: 2.7, head, measure: (s, b) => textW(s, pt, b) * 1.02 }).map((w) => Math.max(200, tw(w)));
     const row = (cells, { bold, fill, colors, hd } = {}) => `<w:tr><w:trPr><w:cantSplit/>${hd ? '<w:tblHeader/>' : ''}</w:trPr>${cols.map((c, i) => this._cell(ws[i], this._p(this._run(cells[i] ?? '', { pt, bold, color: colors?.[i] }), { align: c.align }), { fill })).join('')}</w:tr>`;
     const out = head ? [row(cols.map((c) => c.t), { bold: true, fill: '0.86 0.9 0.96', hd: true })] : [];

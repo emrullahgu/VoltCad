@@ -90,7 +90,7 @@
   "Yeni nesnelerin çizgi tipi": "Тип линий новых объектов",
   "Yeni nesnelerin çizgi tipi ölçeği": "Масштаб типа линий новых объектов",
   "CELTSCALE sıfırdan büyük olmalı": "CELTSCALE: значение должно быть больше нуля",
-  "Yeni nesnelerin çizgi kalınlığı (mm/100; -1 ByLayer, -2 ByBlock, -3 varsayılan)": "Вес линий новых объектов (mm/100; -1 ByLayer, -2 ByBlock, -3 по умолчанию)",
+  "Yeni nesnelerin çizgi kalınlığı (mm/100; -1 ByLayer, -2 ByBlock, -3 varsayılan)": "Вес линий новых объектов (мм/100; -1 ByLayer, -2 ByBlock, -3 по умолчанию)",
   "CELWEIGHT: -1, -2, -3 ya da {list}": "CELWEIGHT: -1, -2, -3 или {list}",
   "Yeni nesnelerin saydamlığı (ByLayer, ByBlock ya da 0–90)": "Прозрачность новых объектов (ByLayer, ByBlock или 0–90)",
   "CETRANSPARENCY: ByLayer, ByBlock ya da 0–90": "CETRANSPARENCY: ByLayer, ByBlock или 0–90",

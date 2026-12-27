@@ -131,7 +131,7 @@ göz sayısı arttıkça (kırılma noktası matrisi yoğun büyür) Y-bus öne 
 
 Dışa aktarılan ağ, yük akışının çözdüğü ağın **aynısıdır**: (seçilen işletme
 modunda yalnız kapalı dallar, YUKAKISI kablo sıcaklığındaki R(θ), aynı yük modelleri) → **vcnet** → biçim yazıcısı.
-Birimler: kV (hat), Ω (dal toplamı), kW, kVAr, m. Adlar hedef araçlara uygun hale getirilir (`P:ADP-A` → `P_ADP_A`,
+Birimler: kV (hat), Ω (dal toplamı), kW, kvar, m. Adlar hedef araçlara uygun hale getirilir (`P:ADP-A` → `P_ADP_A`,
 Türkçe harfler sadeleşir, büyük/küçük harf duyarsız benzersiz).
 
 **Tek istisna — eşzamanlılık katsayısı ks:** YUKAKISI varsayılanında pano ks'si baranın giriş dalı akımını ölçekler

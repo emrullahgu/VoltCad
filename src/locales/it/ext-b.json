@@ -1682,7 +1682,7 @@
   " / üst {usLevel}": " / a monte {usLevel}",
   "Frekans taraması: {message}": "Scansione in frequenza: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "La ricerca del filtro richiede una sbarra e una sorgente armonica",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
     "one": "Ricerca filtro ({busName}): migliore hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (limiti di sollecitazione OK; {n} candidato)",
     "other": "Ricerca filtro ({busName}): migliore hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (limiti di sollecitazione OK; {n} candidati)"
   },
@@ -1706,7 +1706,7 @@
   "R/X (kullanıcı girdisi)": "R/X (dato dell'utente)",
   "boş: 0 (sönümsüz)": "vuoto: 0 (non smorzato)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, assunta costante con la frequenza. Vuoto: R = 0 — picco di risonanza non smorzato (caso peggiore)",
-  "Devredeki Qc [kVAr]": "Qc in servizio [kvar]",
+  "Devredeki Qc [kvar]": "Qc in servizio [kvar]",
   "boş: kondansatör yok": "vuoto: nessun condensatore",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Potenza reattiva totale dei gradini in servizio a Un (per un gradino con reattore di blocco, la potenza del ramo con reattore)",
   "Reaktör oranı p [%]": "Rapporto del reattore p [%]",

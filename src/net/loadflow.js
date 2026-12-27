@@ -252,7 +252,7 @@ export function loadCurrents(ld, V) {
  *   nodes:    [{id, name?, Un (V hat), ks?: number}]
  *   sources:  [{id (düğüm), E: number (V faz-nötr) | complex[3], Z: complex, name?}]
  *   branches: [{id, a, b, Z: complex, Zn?: complex, name?, kind?}]   (yalnız kapalı dallar)
- *   loads:    [{id, node, conn: 'L1'|'L2'|'L3'|'3F', P kW, Q kVAr, model: 'P'|'I'|'Z', Unom V, fixed?: bool}]
+ *   loads:    [{id, node, conn: 'L1'|'L2'|'L3'|'3F', P kW, Q kvar, model: 'P'|'I'|'Z', Unom V, fixed?: bool}]
  * @param {{maxIt, tol, diversity}} opts
  * @returns {object} sonuç (V, Ibr, links, iterasyon, yakınsama…)
  */
@@ -648,7 +648,7 @@ export function addCapLoad(list, M, k, Qsw, Unom) {
   const id = `CAP:${k}`;
   list.push({ id: list.some((l) => l.id === id) ? `${id}:${list.length}` : id, node: k, conn: '3F', P: 0, Q: -Qsw, model: 'Z', Unom, fixed: true, meta: { cap: true, name: t('{name} kompanzasyon', { name: M.nodes.get(k)?.name || k }) } });
 }
-/** Baraya giren güç (giriş dalı alıcı ucu) [kW, kVAr] */
+/** Baraya giren güç (giriş dalı alıcı ucu) [kW, kvar] */
 function busIncoming(R, S, k) {
   const p = R.parent.get(k);
   if (!p) { const s = S.sources.get(k); return s ? { P: s.P, Q: s.Q, I: s.mag } : null; }
@@ -708,7 +708,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
     const on = comps.filter((c) => c.bus === k && c.Qsw > 0), Qsw = on.reduce((s, c) => s + c.Qsw, 0);
     const rez = Qsw > 0 && Sk ? resonance(Sk, Qsw) : null;
     for (const c of on) c.rez = rez;
-    if (rez?.near?.length) issues.push({ code: 'compResonance', severity: 'warn', text: t('{v1}: {Qsw} kVAr ile paralel rezonans h ≈ {hr} ({near}. harmoniğe yakın; Sk ≈ {Sk} MVA) — filtreli (şoklu) kademe düşünün', { v1: M.nodes.get(k)?.name, Qsw: nf(Qsw, 1), hr: nf(rez.hr, 2), near: rez.near.join(', '), Sk: nf(Sk, 2) }), ids: [k], source: 'net' });
+    if (rez?.near?.length) issues.push({ code: 'compResonance', severity: 'warn', text: t('{v1}: {Qsw} kvar ile paralel rezonans h ≈ {hr} ({near}. harmoniğe yakın; Sk ≈ {Sk} MVA) — filtreli (şoklu) kademe düşünün', { v1: M.nodes.get(k)?.name, Qsw: nf(Qsw, 1), hr: nf(rez.hr, 2), near: rez.near.join(', '), Sk: nf(Sk, 2) }), ids: [k], source: 'net' });
   }
   const fin = extra.length ? solve(extra) : base;
   for (const c of comps) {
@@ -873,26 +873,26 @@ export function loadFlowCsv(L) {
     rows.push([n.name, fx(n.mag[0], 1), fx(n.ang[0], 2), fx(n.mag[1], 1), fx(n.ang[1], 2), fx(n.mag[2], 1), fx(n.ang[2], 2), fx(n.Uop[0], 2), fx(n.Uop[1], 2), fx(n.Uop[2], 2), fx(Math.max(...n.dU), 3), fx(n.dUpanel, 3), fx(n.vuf, 3)]);
   }
   rows.push([]);
-  rows.push([tOut('Dallar'), 'I1 A', 'I2 A', 'I3 A', 'IN A', 'P kW', 'Q kVAr', tOut('Pkayıp W'), tOut('ΔU fazör max %'), tOut('ΔU yaklaşık %'), 'R Ω', 'X Ω']);
+  rows.push([tOut('Dallar'), 'I1 A', 'I2 A', 'I3 A', 'IN A', 'P kW', 'Q kvar', tOut('Pkayıp W'), tOut('ΔU fazör max %'), tOut('ΔU yaklaşık %'), 'R Ω', 'X Ω']);
   for (const b of S.branches.values()) rows.push([b.name, fx(b.mag[0], 2), fx(b.mag[1], 2), fx(b.mag[2], 2), fx(b.In, 2), fx(b.P, 3), fx(b.Q, 3), fx(b.loss.P, 1), fx(Math.max(...b.dU), 3), fx(b.dUapprox, 3), fx(b.Z?.re, 5), fx(b.Z?.im, 5)]);
   rows.push([]);
-  rows.push([tOut('Yükler'), tcOut('sargı', 'Bağlantı'), tOut('Model'), tOut('U V (en düşük)'), 'P kW', 'Q kVAr', 'cos φ', 'I max A', tOut('ΔU fazör %'), tOut('ΔU yaklaşık (aynı akım) %'), 'Σ%e PANO', tOut('Σ%e sınırı'), tOut('Sonuç')]);
+  rows.push([tOut('Yükler'), tcOut('sargı', 'Bağlantı'), tOut('Model'), tOut('U V (en düşük)'), 'P kW', 'Q kvar', 'cos φ', 'I max A', tOut('ΔU fazör %'), tOut('ΔU yaklaşık (aynı akım) %'), 'Σ%e PANO', tOut('Σ%e sınırı'), tOut('Sonuç')]);
   for (const l of S.loads.values()) {
     const m = l.meta || {};
     if (!l.energized) { rows.push([m.name || l.id, l.conn, '', tOut('enerjisiz')]); continue; }
     rows.push([`${m.name || l.id}${m.desc ? ' ' + m.desc : ''}`, l.conn, l.model, fx(l.Umin, 1), fx(l.P, 3), fx(l.Q, 3), fx(l.cos, 3), fx(Math.max(...l.mag), 2), fx(l.dU, 3), fx(l.dUapprox, 3), fx(l.dUpanel, 3), fx(m.limT, 2), l.okVd ? tOut('uygun') : l.okVd === false ? tOut('aşıldı') : tOut('Kontrol edilemedi')]);
   }
   rows.push([]);
-  rows.push([tOut('Kaynaklar'), 'S kVA', 'P kW', 'Q kVAr', 'cos φ', 'I1 A', 'I2 A', 'I3 A', 'IN A', tOut('yüklenme %'), tOut('iç kayıp kW')]);
+  rows.push([tOut('Kaynaklar'), 'S kVA', 'P kW', 'Q kvar', 'cos φ', 'I1 A', 'I2 A', 'I3 A', 'IN A', tOut('yüklenme %'), tOut('iç kayıp kW')]);
   for (const s of S.sources.values()) rows.push([s.name, fx(s.kVA, 2), fx(s.P, 3), fx(s.Q, 3), fx(s.cos, 3), fx(s.mag[0], 1), fx(s.mag[1], 1), fx(s.mag[2], 1), fx(s.In, 1), fx(s.loading, 1), fx(s.loss.P / 1e3, 3)]);
   if (L.comp.length) {
     rows.push([]);
-    rows.push([tOut('Kompanzasyon'), 'P kW', 'cos φ1', tOut('Qgerek kVAr'), tOut('Qdevrede kVAr'), tOut('kurulu kVAr'), tOut('cos φ (sonra)'), tOut('Imax önce A'), tOut('Imax sonra A'), 'Sk MVA', 'h_r']);
+    rows.push([tOut('Kompanzasyon'), 'P kW', 'cos φ1', tOut('Qgerek kvar'), tOut('Qdevrede kvar'), tOut('kurulu kvar'), tOut('cos φ (sonra)'), tOut('Imax önce A'), tOut('Imax sonra A'), 'Sk MVA', 'h_r']);
     for (const c of L.comp) rows.push([c.name, fx(c.P, 2), fx(c.cos1, 3), fx(c.Qneed, 2), fx(c.Qsw, 2), fx(c.installed, 2), fx(c.cos2got, 3), fx(c.before?.I ? Math.max(...c.before.I) : null, 1), fx(c.after?.I ? Math.max(...c.after.I) : null, 1), fx(c.Sk, 2), fx(c.rez?.hr, 2)]);
   }
   rows.push([]);
   const t = L.totals;
-  rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kVAr', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp (dallar) {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkayıp (kaynak içi) {PlossSrc} kW', { PlossSrc: fx(t.PlossSrc, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
+  rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kvar', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp (dallar) {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkayıp (kaynak içi) {PlossSrc} kW', { PlossSrc: fx(t.PlossSrc, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
   for (const i of L.issues) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
   return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }

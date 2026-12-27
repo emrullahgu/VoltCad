@@ -94,7 +94,7 @@
   "Sağ üst köşeyi belirtin": "Укажите правый верхний угол",
   "Pencere boş olamaz.": "Рамка не может быть пустой.",
   "Ölçek geçersiz (ör. 1:50, 1=100, 2:1 ya da Sığdır).": "Недопустимый масштаб (напр. 1:50, 1=100, 2:1 или Fit).",
-  "Yazdırma kaydırması (x,y mm)": "Смещение от начала (x,y mm)",
+  "Yazdırma kaydırması (x,y mm)": "Смещение от начала (x,y мм)",
   "Kaydırma \"x,y\" biçiminde olmalı (mm) ya da Ortala.": "Смещение должно иметь вид «x,y» (мм) или Center.",
   "Çizim stilleriyle yazdırılsın mı?": "Учитывать стили печати?",
   "Çizim stili tablosu adını girin ya da [?] (. = yok)": "Введите имя таблицы стилей печати или [?] (. = нет)",

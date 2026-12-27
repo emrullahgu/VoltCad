@@ -1682,9 +1682,9 @@
   " / üst {usLevel}": " / upstream {usLevel}",
   "Frekans taraması: {message}": "Frequency scan: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "The filter search requires a busbar and a harmonic source",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
-    "one": "Filter search ({busName}): best hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (duty limits OK; {n} candidate)",
-    "other": "Filter search ({busName}): best hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (duty limits OK; {n} candidates)"
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+    "one": "Filter search ({busName}): best hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (duty limits OK; {n} candidate)",
+    "other": "Filter search ({busName}): best hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (duty limits OK; {n} candidates)"
   },
   "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": {
     "one": "Filter search ({busName}): no candidate meets the duty limits ({n} candidate)",
@@ -1706,7 +1706,7 @@
   "R/X (kullanıcı girdisi)": "R/X (user input)",
   "boş: 0 (sönümsüz)": "empty: 0 (undamped)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, assumed constant with frequency. Empty: R = 0 — undamped resonance peak (worst case)",
-  "Devredeki Qc [kVAr]": "Qc in service [kVAr]",
+  "Devredeki Qc [kvar]": "Qc in service [kvar]",
   "boş: kondansatör yok": "empty: no capacitor",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Total reactive power of the steps in service at Un (for a detuned step, the power of the reactor branch)",
   "Reaktör oranı p [%]": "Reactor ratio p [%]",

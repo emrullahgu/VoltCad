@@ -1682,9 +1682,9 @@
   " / üst {usLevel}": " / vorgelagert {usLevel}",
   "Frekans taraması: {message}": "Frequenzscan: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "Die Filtersuche erfordert eine Sammelschiene und eine Oberschwingungsquelle",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
-    "one": "Filtersuche ({busName}): bestes hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (Beanspruchungsgrenzen OK; {n} Kandidat)",
-    "other": "Filtersuche ({busName}): bestes hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (Beanspruchungsgrenzen OK; {n} Kandidaten)"
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+    "one": "Filtersuche ({busName}): bestes hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (Beanspruchungsgrenzen OK; {n} Kandidat)",
+    "other": "Filtersuche ({busName}): bestes hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (Beanspruchungsgrenzen OK; {n} Kandidaten)"
   },
   "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": {
     "one": "Filtersuche ({busName}): kein Kandidat erfüllt die Beanspruchungsgrenzen ({n} Kandidat)",
@@ -1706,7 +1706,7 @@
   "R/X (kullanıcı girdisi)": "R/X (Benutzereingabe)",
   "boş: 0 (sönümsüz)": "leer: 0 (ungedämpft)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, frequenzunabhängig angenommen. Leer: R = 0 — ungedämpfte Resonanzspitze (ungünstigster Fall)",
-  "Devredeki Qc [kVAr]": "Qc in Betrieb [kVAr]",
+  "Devredeki Qc [kvar]": "Qc in Betrieb [kvar]",
   "boş: kondansatör yok": "leer: kein Kondensator",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Gesamte Blindleistung der in Betrieb befindlichen Stufen bei Un (bei verdrosselter Stufe die Leistung des Drosselzweigs)",
   "Reaktör oranı p [%]": "Verdrosselungsgrad p [%]",

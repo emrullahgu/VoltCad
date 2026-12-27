@@ -42,7 +42,7 @@
   "Pencereye tıklayın": "Щёлкните видовой экран",
   "Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)": "Цвет (ACI 1–255 или #rrggbb; . = цвет слоя)",
   "Çizgi tipi adı (. = katmanınki)": "Имя типа линий (. = как у слоя)",
-  "Kalınlık, mm (. = katmanınki)": "Вес линий, mm (. = как у слоя)",
+  "Kalınlık, mm (. = katmanınki)": "Вес линий, мм (. = как у слоя)",
   "Saydamlık, % 0–90 (. = katmanınki)": "Прозрачность, % 0–90 (. = как у слоя)",
   "Çizgi tipi çizimde yok: {c}": "Типа линий нет в чертеже: {c}",
   "Geçersiz kalınlık: {c}": "Недопустимый вес линий: {c}",

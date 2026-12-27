@@ -1682,9 +1682,9 @@
   " / üst {usLevel}": " / aguas arriba {usLevel}",
   "Frekans taraması: {message}": "Barrido de frecuencia: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "La búsqueda de filtro requiere un embarrado y una fuente de armónicos",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
-    "one": "Búsqueda de filtro ({busName}): mejor hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (límites de solicitación correctos; {n} candidato)",
-    "other": "Búsqueda de filtro ({busName}): mejor hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (límites de solicitación correctos; {n} candidatos)"
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+    "one": "Búsqueda de filtro ({busName}): mejor hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (límites de solicitación correctos; {n} candidato)",
+    "other": "Búsqueda de filtro ({busName}): mejor hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (límites de solicitación correctos; {n} candidatos)"
   },
   "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": {
     "one": "Búsqueda de filtro ({busName}): ningún candidato cumple los límites de solicitación ({n} candidato)",
@@ -1706,7 +1706,7 @@
   "R/X (kullanıcı girdisi)": "R/X (dato del usuario)",
   "boş: 0 (sönümsüz)": "vacío: 0 (sin amortiguamiento)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, se supone constante con la frecuencia. Vacío: R = 0 — pico de resonancia sin amortiguamiento (caso más desfavorable)",
-  "Devredeki Qc [kVAr]": "Qc en servicio [kVAr]",
+  "Devredeki Qc [kvar]": "Qc en servicio [kvar]",
   "boş: kondansatör yok": "vacío: sin condensador",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Potencia reactiva total de los escalones en servicio a Un (en un escalón con reactancia de rechazo, la potencia de la rama con reactancia)",
   "Reaktör oranı p [%]": "Relación de la reactancia p [%]",

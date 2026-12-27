@@ -90,6 +90,7 @@ import { blockNameError } from './block/core.js';
 import { girilen, sayi } from './karar.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { srcOut, todayIso } from './i18nout.js';
+import { unitText } from './birimru.js';
 applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
@@ -107,7 +108,7 @@ function h(tag, attrs = {}, ...kids) {
     else if (k in el && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : unitText(String(c), i18n.getLang(), tag === 'th' || tag === 'label'));
   return el;
 }
 const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı: {msg}', { msg: err.message }), true));

@@ -1832,11 +1832,11 @@
   " / üst {usLevel}": " / system nadrzędny {usLevel}",
   "Frekans taraması: {message}": "Skanowanie częstotliwości: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "Wyszukiwanie filtra wymaga szyny i źródła harmonicznych",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
-    "one": "Wyszukiwanie filtra ({busName}): najlepsze hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (limity obciążenia OK; {n} kandydat)",
-    "few": "Wyszukiwanie filtra ({busName}): najlepsze hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (limity obciążenia OK; {n} kandydaci)",
-    "many": "Wyszukiwanie filtra ({busName}): najlepsze hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (limity obciążenia OK; {n} kandydatów)",
-    "other": "Wyszukiwanie filtra ({busName}): najlepsze hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (limity obciążenia OK; {n} kandydata)"
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+    "one": "Wyszukiwanie filtra ({busName}): najlepsze hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (limity obciążenia OK; {n} kandydat)",
+    "few": "Wyszukiwanie filtra ({busName}): najlepsze hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (limity obciążenia OK; {n} kandydaci)",
+    "many": "Wyszukiwanie filtra ({busName}): najlepsze hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (limity obciążenia OK; {n} kandydatów)",
+    "other": "Wyszukiwanie filtra ({busName}): najlepsze hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (limity obciążenia OK; {n} kandydata)"
   },
   "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": {
     "one": "Wyszukiwanie filtra ({busName}): żaden kandydat nie spełnia limitów obciążenia ({n} kandydat)",
@@ -1860,7 +1860,7 @@
   "R/X (kullanıcı girdisi)": "R/X (dane użytkownika)",
   "boş: 0 (sönümsüz)": "puste: 0 (bez tłumienia)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, przyjęte jako stałe względem częstotliwości. Puste: R = 0 – nietłumiony szczyt rezonansowy (najgorszy przypadek)",
-  "Devredeki Qc [kVAr]": "Qc w pracy [kVAr]",
+  "Devredeki Qc [kvar]": "Qc w pracy [kvar]",
   "boş: kondansatör yok": "puste: brak kondensatora",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Całkowita moc bierna stopni w pracy przy Un (dla stopnia z dławikiem – moc gałęzi z dławikiem)",
   "Reaktör oranı p [%]": "Współczynnik dławika p [%]",

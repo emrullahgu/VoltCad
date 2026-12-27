@@ -280,7 +280,7 @@ export function computePanel(pn, virtual = []) {
     if (kind === 'motor' && !c.virtual && In && row.I != null) row.motor = motorCheck(row);
     return row;
   });
-  const phases = { L1: 0, L2: 0, L3: 0 }, phS = { L1: 0, L2: 0, L3: 0 }, phQ = { L1: 0, L2: 0, L3: 0 }; // kW, kVA (akım kVA ile orantılıdır) ve kVAr (yalnız faz düşümü)
+  const phases = { L1: 0, L2: 0, L3: 0 }, phS = { L1: 0, L2: 0, L3: 0 }, phQ = { L1: 0, L2: 0, L3: 0 }; // kW, kVA (akım kVA ile orantılıdır) ve kvar (yalnız faz düşümü)
   let Pk = 0, S = 0;
   for (const r of rows) {
     const P = +r.Pel || 0;

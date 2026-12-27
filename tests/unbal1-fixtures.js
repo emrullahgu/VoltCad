@@ -1,7 +1,7 @@
 // Dengesiz yük akışı doğrulama fikstürleri (unbal1). Sayısal veriler IEEE PES Dağıtım Sistemi Analizi Alt Komitesi radyal test
 // fiderlerinin (4 düğüm ve 13 düğüm) YAYIMLANMIŞ girdi ve sonuç değerlerinden kendi sayısal fikstürümüz olarak yazılmıştır
 // (belge metni kopyalanmadı). Kaynaklar ve karşılaştırma notları: tools/validate/unbal/README.md, docs/features/unbal1.md.
-// Birimler: ft, Ω/mil, µS/mil, in, kW/kVAr — testler src/net/linecalc.js dönüştürücüleriyle SI'ya çevirir.
+// Birimler: ft, Ω/mil, µS/mil, in, kW/kvar — testler src/net/linecalc.js dönüştürücüleriyle SI'ya çevirir.
 
 // ---------------------------------------------------------------- IEEE 4 düğüm
 // Kaynak: sonsuz bara 12,47 kV; hat 1–2: 2000 ft, hat 3–4: 2500 ft; trafo 6000 kVA 12,47/4,16 kV, Z = %1 + j%6.
@@ -92,7 +92,7 @@ export const IEEE13_LOADS = [
 ];
 // 632–671 boyunca düzgün yayılı yük (Y-PQ)
 export const IEEE13_DIST = { from: '632', to: '671', S: [17, 10, 66, 38, 117, 68] };
-// şönt kondansatörler (kVAr faz başına, anma 2,4 kV faz-nötr)
+// şönt kondansatörler (kvar faz başına, anma 2,4 kV faz-nötr)
 export const IEEE13_CAPS = [['675', [200, 200, 200]], ['611', [0, 0, 100]]];
 // yayımlanmış düğüm gerilimleri [pu, °] faz a, b, c (null: faz yok). 675 b fazı: ham yayında 1,0553 (bazı ikincil
 // karşılaştırma tablolarında 1,0420 olarak yanlış aktarılmış; komşu 692 düğümüyle tutarlı olan değer kullanıldı).

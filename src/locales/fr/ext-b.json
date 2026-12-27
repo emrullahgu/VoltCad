@@ -1682,7 +1682,7 @@
   " / üst {usLevel}": " / amont {usLevel}",
   "Frekans taraması: {message}": "Balayage en fréquence : {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "La recherche de filtre nécessite un jeu de barres et une source harmonique",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
     "one": "Recherche de filtre ({busName}) : meilleur hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (contraintes respectées ; {n} candidat)",
     "other": "Recherche de filtre ({busName}) : meilleur hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (contraintes respectées ; {n} candidats)"
   },
@@ -1706,7 +1706,7 @@
   "R/X (kullanıcı girdisi)": "R/X (entrée utilisateur)",
   "boş: 0 (sönümsüz)": "vide : 0 (non amorti)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, supposée constante avec la fréquence. Vide : R = 0 — pic de résonance non amorti (cas le plus défavorable)",
-  "Devredeki Qc [kVAr]": "Qc en service [kvar]",
+  "Devredeki Qc [kvar]": "Qc en service [kvar]",
   "boş: kondansatör yok": "vide : pas de condensateur",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Puissance réactive totale des gradins en service à Un (pour un gradin avec self anti-harmonique, puissance de la branche avec self)",
   "Reaktör oranı p [%]": "Taux de self p [%]",

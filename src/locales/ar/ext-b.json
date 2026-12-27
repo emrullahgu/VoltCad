@@ -1982,13 +1982,13 @@
   " / üst {usLevel}": " / الأعلى {usLevel}",
   "Frekans taraması: {message}": "المسح الترددي: {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "يتطلب البحث عن مرشح قضيب توزيع ومصدر توافقيات",
-  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
-    "zero": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kVAr → THDv {THDv} % (حدود الإجهاد موافقة؛ {n} مرشَّح)",
-    "one": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kVAr → THDv {THDv} % (حدود الإجهاد موافقة؛ مرشَّح واحد {n})",
-    "two": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kVAr → THDv {THDv} % (حدود الإجهاد موافقة؛ مرشَّحان {n})",
-    "few": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kVAr → THDv {THDv} % (حدود الإجهاد موافقة؛ {n} مرشَّحات)",
-    "many": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kVAr → THDv {THDv} % (حدود الإجهاد موافقة؛ {n} مرشَّحاً)",
-    "other": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kVAr → THDv {THDv} % (حدود الإجهاد موافقة؛ {n} مرشَّح)"
+  "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kvar → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
+    "zero": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kvar → THDv {THDv} % (حدود الإجهاد موافقة؛ {n} مرشَّح)",
+    "one": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kvar → THDv {THDv} % (حدود الإجهاد موافقة؛ مرشَّح واحد {n})",
+    "two": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kvar → THDv {THDv} % (حدود الإجهاد موافقة؛ مرشَّحان {n})",
+    "few": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kvar → THDv {THDv} % (حدود الإجهاد موافقة؛ {n} مرشَّحات)",
+    "many": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kvar → THDv {THDv} % (حدود الإجهاد موافقة؛ {n} مرشَّحاً)",
+    "other": "البحث عن مرشح ({busName}): أفضل hn = {hn}، Qeff = {Qeff} kvar → THDv {THDv} % (حدود الإجهاد موافقة؛ {n} مرشَّح)"
   },
   "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": {
     "zero": "البحث عن مرشح ({busName}): لا يستوفي أي مرشَّح حدود الإجهاد ({n} مرشَّح)",
@@ -2014,7 +2014,7 @@
   "R/X (kullanıcı girdisi)": "R/X (مُدخل المستخدم)",
   "boş: 0 (sönümsüz)": "فارغ: 0 (بلا تخميد)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1، تُفترض ثابتة مع التردد. فارغ: R = 0 — ذروة رنين بلا تخميد (أسوأ حالة)",
-  "Devredeki Qc [kVAr]": "Qc في الخدمة [kVAr]",
+  "Devredeki Qc [kvar]": "Qc في الخدمة [kvar]",
   "boş: kondansatör yok": "فارغ: لا مكثف",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "إجمالي القدرة الردّية للدرجات في الخدمة عند Un (لدرجة منزاحة التوليف، قدرة فرع الملف الخانق)",
   "Reaktör oranı p [%]": "نسبة الملف الخانق p [%]",
