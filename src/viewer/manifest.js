@@ -37,12 +37,15 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'tccview.js', 'thermal.js', 'thermeq.js', 'ugr.js', 'unbal.js', 'vfdload.js',
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
   'precheck.js', 'projpack.js', 'revimpact.js',
+  // kural denetimi (KURALDENETIM, MESAJLAR; pano ve ısı hesabını da çeker) ve hesap kuralı paketleri
+  'findings.js', 'rules.js',
   // çizim / düzenleme araçları
   'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'linetypes.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'propcmds.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
-  'solid3dcmds.js', // 3B katı ve 3DPOLY çizim komutları
   // komut satırı sürümleri (-ATTDEF, -HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
   'attdefcli.js', 'hatchcli.js', 'klasikcli.js', 'mtextcli.js',
+  // 3B katı oluşturma / düzenleme komutları (katıların görünümü solid3d.js'tedir, pakette) ve resimden çizgi çıkarma
+  'solid3dcmds.js', 'solid3dmore.js', 'solidface.js', 'imagevector.js',
   // Tasarım Merkezi (başka çizimden içerik alma) ve araç paletinden tarama (Ü5.3)
   'designcenter.js', 'palhatch.js',
   // menü çubuğu, şerit ve uygulama menüsü: görüntüleyicinin kendi sade kabuğu vardır (src/viewer/app.js)
@@ -127,6 +130,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'radiosity.js': ['nativeHooks'],
   'refdes.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // etiket kuralları (etiket yazısı çizimdedir)
   'renderscene.js': ['nativeHooks'],
+  'rules.js': ['xdataFields', 'nativeHooks', 'rulesProject', 'rulesSchedule'], // yok sayma listesi ve yeniden denetim (çizimde görünmez)
   'sc2.js': ['nativeHooks'],
   'scenes.js': ['xdataFields', 'nativeHooks'],
   'schemgen.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
@@ -201,20 +205,6 @@ export function rewriteExtGlob(code, excluded = VIEWER_EXCLUDED_EXT) {
   if (src.indexOf(EXT_GLOB_SOURCE, first + 1) >= 0) throw new Error('web görüntüleyici: eklenti glob\'u birden çok kez geçiyor');
   const repl = `import.meta.glob(${JSON.stringify(viewerGlobPatterns(excluded))}, { eager: true })`;
   return src.slice(0, first) + repl + src.slice(first + EXT_GLOB_SOURCE.length);
-}
-
-/** src/ext/findings.js içindeki hesap kuralı paketi içe aktarması (birebir). */
-export const CALC_PACKS_IMPORT = "import { registerCalcPacks, CALC_PACKS } from '../rules/calc.js';";
-
-/**
- * Harmonik / koruma / yıldırım kural paketleri yalnız KURALDENETIM ile çalışır; o komut ve MESAJLAR görüntüleyicide
- * yasaktır, bu yüzden paketler ve arkalarındaki hesap kodu alınmaz. Satır bulunamazsa derleme durur.
- * @param {string} code src/ext/findings.js kaynağı
- */
-export function dropCalcPacks(code) {
-  const parts = String(code ?? '').split(CALC_PACKS_IMPORT);
-  if (parts.length !== 2) throw new Error('web görüntüleyici: hesap kuralı paketi içe aktarması bulunamadı (src/ext/findings.js)');
-  return parts.join('const CALC_PACKS = [], registerCalcPacks = () => [];');
 }
 
 /** src/main.js içindeki elektrik hesap raporu içe aktarması (birebir). */

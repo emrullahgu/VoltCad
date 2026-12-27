@@ -302,6 +302,8 @@ registerCommitHook(() => { schedule(); });
 let checkedSig = null;
 const projSig = () => { try { const p = getHost()?.project?.(); return projectSig(p?.ext ? { ...p, ext: { ...p.ext, rules: undefined } } : p); } catch { return ''; } }; // ext.rules: yok sayma listesi, denetim girdisi değil
 registry.rulesProject = () => (R.everRun && projSig() !== checkedSig ? schedule() : false);
+/** Proje dışındaki hesap girdisi değişti (src/ext/sweeptray.js) */
+registry.rulesSchedule = () => schedule();
 
 registerInit((H) => {
   const m = H?.modelDoc;

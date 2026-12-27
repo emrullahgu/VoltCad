@@ -12,7 +12,7 @@
 import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'; // yalnız üçgenleyici: three.js'in tamamı ilk yüklemeye girmez
 import { Vector2 } from 'three/src/math/Vector2.js';
 import {
-  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerView3dProvider, getSysvar, getHost,
+  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerView3dProvider, getSysvar, getHost, registry,
 } from '../ext-api.js';
 import { newId } from '../editor.js';
 import { sweepProfile, sweepPieces, pathOfEntity, isSweepPath, ringsCentroid, setElevation } from '../model3d.js';
@@ -36,7 +36,7 @@ const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null
 const mmPerUnit = (H = getHost()) => { const u = +H?.unitMm?.(); return u > 0 ? u : 1; };
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
-const findingsChanged = () => import('./findings.js').then((m) => m.calcInputChanged()).catch(() => false);
+const findingsChanged = () => registry.rulesSchedule?.(); // kural denetimi web görüntüleyicide yoktur
 
 // ---------------------------------------------------------------- belge durumu / kalıcılık
 
