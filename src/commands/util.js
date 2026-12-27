@@ -68,6 +68,11 @@ export function undoLast(ed, hist, label) {
 
 /** Tıklanan noktadaki nesne kimliği (tür süzgeciyle) */
 export const pickType = (ed, p, types) => ed.hitTest(p[0], p[1], ed.tol(8), types ? (it) => types.includes(it.e.type) : null);
+/** Yalnız okunan nesne (teğet, bölünecek eğri, alan, ölçüm): kilitli katmandaki de seçilir — kilit yalnız değişikliği engeller (AutoCAD) */
+export function refPick(ed, p, types) {
+  const f = typeof types === 'function' ? types : types ? (it) => types.includes(it.e.type) : null, tol = ed.tol(8);
+  return ed.hitTest(p[0], p[1], tol, f) ?? ed.hitCandidates?.(p[0], p[1], tol, f, true)[0]?.id ?? null;
+}
 
 /**
  * Araç içindeki "Nesneleri seçin:" istemi — Ü3.2 seçim motoru (src/selectobj.js): tık, pencere, kement, W/C/F/P/L/R/U…
