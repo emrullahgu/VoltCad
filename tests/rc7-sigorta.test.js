@@ -133,11 +133,26 @@ test('ortak kullanım: TCC çalışması (kapı tablosu öncelikli), PANO, KORUM
   let c = ko(f(), 300); assert.equal(c.pairs[0].ok, true); assert.deepEqual(c.errors, []);
   c = ko(f(), 300, 0.3); assert.equal(c.pairs[0].ok, null); assert.match(c.pairs[0].cases[0].reason, /sınır değeridir/);
   c = ko(f(), 1000); assert.equal(c.pairs[0].ok, null); assert.match(c.pairs[0].cases[0].reason, /0,1 s altında/);
-  c = ko(f({ In: 16 }), 200, 0.3); assert.equal(c.pairs[0].ok, null); c = ko(f({ U: 11 }), 300); assert.match(c.pairs[0].cases[0].reason, /hazır sigorta eğrisi yoktur/);
+  c = ko(f({ In: 16 }), 200, 0.3); assert.equal(c.pairs[0].ok, null); c = ko(f({ U: 11 }), 300); assert.match(c.pairs[0].cases[0].reason, /eğri girilmedi (programda/);
   const R = { id: 'r', kind: 'relay', name: 'R', U: 0.4, setMode: 'prim', ph: { I1: { on: true, mode: 'dt', Is: 200, t: 0.05 } }, e: {} };
   assert.equal(coordinate({ devices: [R, f()], pairs: { f: { Imax: 400 } }, cti: 0.1 }).pairs[0].ok, false, 'en iyi durumda da yetmez: kesin');
   // kayıt: yeni alanlar yalnız girilince yazılır, gidiş-dönüşte korunur
   const old = normalizeTccDevice(newTccDevice('FUSE', { In: 63 })); assert.ok(!('fuseSys' in old.device) && !('icn3' in old.device) && !('U' in old.letThrough));
   const b = fromOpenJson(JSON.parse(JSON.stringify(toOpenJson(M('B', 16, 6000, { i2t: [[6000, 20000]], U: 400 }))))).devices[0]; assert.equal(b.device.icn3, 6000); assert.equal(b.letThrough.U, 400);
   assert.deepEqual(tccFromCatalog({ id: 'x', kind: 'FUSE', electrical: { In: [63] }, trip: { kind: 'FUSE', i2tPre: [[1000, 9000]] } }).letThrough.i2tPre, [[1000, 9000]]);
+});
+
+test('pencereler: TCC kartında gövde, enerji sınıfı ve I²t girişi sonucu değiştirir; KORUMA sigortasında In', async () => {
+  const { setup, openDialog, settle } = await import('./_diyalog.js');
+  const host = setup(), tcc = await import('../src/ext/tccview.js'), kor = await import('../src/ext/mvprot.js');
+  host.project().ext ||= {}; host.project().ext.tcc = { ...DEFAULT_STUDY(), devices: [F(160, { fuseSys: '' }), M('B', 16)], Ik: { max: 6000 } };
+  const box = await openDialog(host, tcc.openWindow), st = () => host.project().ext.tcc, res = () => runStudy(st()).pairs[0].res;
+  const set = async (sel, v) => { const x = box.querySelectorAll(sel)[0]; assert.ok(x, sel); x.value = v; x.fire('change', { target: x }); await settle(); };
+  assert.equal(res().level, 'bilinmiyor'); assert.match(box.textContent, /Geçirilen I²t ve tepe akımı/);
+  await set('[data-k="fuseSys"]', 'NH'); await set('[data-k="icn3"]', '6000');
+  assert.equal(st().devices[0].device.fuseSys, 'NH'); assert.equal(st().devices[1].device.icn3, 6000); assert.equal(res().level, 'tam');
+  const ta = box.querySelectorAll('[data-lt="i2t"]')[1]; ta.value = '6000; 50000'; ta.fire('change', { target: ta }); await settle();
+  assert.deepEqual(st().devices[1].letThrough.i2t, [[6000, 50000]]); assert.equal(res().level, 'bilinmiyor', 'kullanıcı verisi sınıf sınırının yerine geçer');
+  host.project().ext.mvprot = { devices: [{ id: 'f', kind: 'fuse', name: 'S1', U: 0.4, In: 63 }], pairs: {} };
+  const b2 = await openDialog(host, kor.openEditor); assert.match(b2.textContent, /AG gG sigorta In/); assert.doesNotMatch(b2.textContent, /eğri girilmedi (programda/);
 });
