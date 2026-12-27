@@ -112,7 +112,7 @@ setPanelLoad((list, src, panelRes) => {
   if (!net?.sources?.length && !net?.couplings?.length) return null;
   const own = new Set((P?.list || []).map((p) => p.name));
   if (own.size !== list.length || list.some((p) => !own.has(p.name))) return null;
-  const settings = lfRead(), key = JSON.stringify([list, src, net, settings, P.ext?.demand ?? null, CAT.S.store.version]);
+  const settings = { ...lfRead(), diversity: true }, key = JSON.stringify([list, src, net, settings, P.ext?.demand ?? null, CAT.S.store.version]);
   if (loadMemo?.key !== key) loadMemo = { key, map: panelNetLoad(list, src, net, { settings, lookup: cableLookup, panelRes }) };
   return loadMemo.map;
 });

@@ -56,3 +56,27 @@ test('trafo yükü en elverişsiz işletme modunda da denetlenir; mod adıyla, b
   // normal bağlantıyla aynı mod küçük hesap farkıyla öne geçmez
   r = k(35, NET({ active: false })); assert.equal(r.L.length, 1); assert.doesNotMatch(r.L[0].text, /işletme modunda/);
 });
+
+// Elle: 22 kW, cos φ 0,8 → 22000 / (√3·400·0,8) = 39,69 A ≤ 40 A. Uzun hatta aynı güç düşen gerilimde daha büyük akım çeker.
+test('BOYUTLANDIR ve PANO aşırı yükü aynı akımla denetler: anma gerilimindeki talep; yük akışı farkı yazılır, açmama sınırını aşarsa "uygun" denmez', () => {
+  const Ib = 22000 / (Math.sqrt(3) * 400 * 0.8);
+  const kos = (Ilf, L = [pano('A', 22, { circuits: [devre('1', 22, { In: 40, S: 16, cable: 'NYY 4x16', L: 60 })] })]) => ({ c1: dimensionProject({ list: L, source: SRC }, { checkOnly: true, ib: Ilf && (() => Ilf) }).rows[0], pn: computeProject(L, SRC).get('A') });
+  let r = kos(41.4); assert.ok(Math.abs(r.pn.rows[0].I - Ib) < 1e-6); assert.equal(r.pn.rows[0].warnIn, false);
+  assert.ok(Math.abs(r.c1.Ib - Ib) < 1e-6); assert.equal(r.c1.criteria.c1.status, 'ok'); assert.equal(r.c1.ibFrom, 'pano cetveli'); assert.match(r.c1.criteria.c1.lines.join('\n'), /talep akımı \(PANO ile aynı\)[^]*41,4 A/);
+  r = kos(42.5); assert.equal(r.c1.criteria.c1.status, 'unchecked'); assert.match(r.c1.criteria.c1.lines.join('\n'), /42,5 A > 1,05·In/);
+  // yük akışı küçükse Ib küçülmez: talep 39,7 A iken 32 A'lik cihaz iki yerde de yetersizdir
+  const K = [pano('A', 22, { circuits: [devre('1', 22, { In: 32 })] })]; r = kos(30, K); assert.equal(r.c1.criteria.c1.status, 'bad'); assert.equal(r.pn.rows[0].warnIn, true);
+  // sürücünün giriş güç katsayısı motorunkinden düşükse iki yerde de akım onunla bulunur
+  const V = (pfIn) => [pano('A', 22, { circuits: [devre('1', 22, { In: 40, start: 'VFD', pfIn })] })];
+  for (const [pf, I] of [[0.7, 22000 / (Math.sqrt(3) * 400 * 0.7)], [0.95, Ib], ['', Ib]]) { r = kos(null, V(pf)); assert.ok(Math.abs(r.pn.rows[0].I - I) < 1e-6 && Math.abs(r.c1.Ib - I) < 1e-6, String(pf)); }
+});
+
+test('BOYUTLANDIR: tali pano beslemesi en elverişsiz işletme modunun akımıyla denetlenir ve mod yazılır', () => {
+  const L = [pano('A', 5), pano('T1', 40, { parent: 'A' }), pano('T2', 30, { parent: 'A' })]; L[1].feeder.In = 100;
+  const net = normalizeNet({ couplings: [{ id: 'K1', name: 'K1', a: 'T1', b: 'T2', normal: 'open' }], modes: [{ id: 'X', name: 'T2 beslemesi açık', kind: 'coupling', sw: { 'M:T2': 'open', 'Q:K1': 'closed' }, active: true }] });
+  const off = setPanelLoad((l, s, panelRes) => panelNetLoad(l, s, net, { panelRes }));
+  try {
+    const row = computeProject(L, SRC).get('A').rows.find((x) => x.no === '→T1'), d = dimensionProject({ list: L, source: SRC }, { checkOnly: true, net }).rows.find((x) => x.no === '→T1');
+    assert.equal(row.warnIn, true); assert.ok(d.Ib > 126 && Math.abs(d.Ib - row.Imax) < 1e-6, String(d.Ib)); assert.equal(d.criteria.c1.status, 'bad'); assert.match(d.ibFrom, /T2 beslemesi açık/); assert.match(d.criteria.c1.lines.join(), /"T2 beslemesi açık" işletme modu/);
+  } finally { off(); }
+});
