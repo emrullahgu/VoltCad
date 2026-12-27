@@ -41,6 +41,9 @@ test('verisi eksik ikinci kaynak: girilen ya da hesaplanan Ik3 onu kapsamaz, kes
   }
   // verisi tam kaynakta sonuç çıkar
   assert.equal(hesap([pano('A', 5, { Ik3: 11 })], kaynak('gen', { Sr: 100, xd2: 12 })).icn.ok, true);
+  // tali panonun ana şalteri: elle girilen küçük Ik3 ile "tam seçici" de denmez
+  { const L = [pano('A', 5, { Ik3: 3 }), pano('T', 5, { parent: 'A', Ik3: 0.5, mainIn: 32, feeder: { cable: 'NYY 4x6', L: 200, S: 6, mat: 'Cu', In: 160 } })], sec = (raw) => hesap(L, raw).res.get('T').mainSel.level;
+    assert.equal(sec(null), 'tam'); assert.equal(sec({ sources: [{ ...kaynak('mvtrafo', { Sr: null }).sources[0], bus: 'T' }] }), 'kısmi?'); }
   // BOYUTLANDIR ölçüt 2: devre başındaki en büyük akım da yalnız alt sınırdır
   const L = [pano('A', 5, { circuits: [devre('1', 5, { i2t: 20000 })] })], c2 = (raw) => { const net = normalizeNet(raw); return dimensionProject({ list: L, source: SRC }, { checkOnly: true, net, sc: (P) => scAnalyze(buildNetModel({ project: P, net }), { settings: { motors: 'off' } }) }).rows[0].criteria.c2; };
   assert.equal(c2(kaynak('gen', { Sr: 100, xd2: 12 })).status, 'ok'); const x = c2(kaynak('gen', { Sr: null })); assert.equal(x.status, 'unchecked'); assert.match(x.lines.join(), /TR2 \(Sr/);
@@ -61,6 +64,11 @@ test('trafo yükü en elverişsiz işletme modunda da denetlenir; mod adıyla, b
   assert.deepEqual(k(63, NET({ active: false })).L, []);
   // o modda jeneratör de aynı baradaysa pay bilinmez: kesin aşım denmez
   r = k(63, NET({}, [{ id: 'G', kind: 'gen', name: 'G', bus: 'A', role: 'normal', params: { Sr: 100, xd2: 12 } }])); assert.ok(!r.L.some((x) => x.code === 'PNL.TRAFO')); assert.ok(r.L.some((x) => x.code === 'PNL.TRAFOQ'));
+  // aşırı yük yük akışının çözemeyeceği kadar büyükse de bulunur: B 300 kW → 400 kVA, Sr 50 kVA
+  { const h = hesap([pano('A', 40), pano('B', 300)], NET(), { ...SRC, Sr: 50 }); assert.match(kod(h.q, 'PNL.LOADUNK'), /yük akışı çözülemedi/); assert.match(kod(h.q, 'PNL.TRAFO'), /"T2 arızalı".*425 kVA \(340 kW\) > Sr 50 kVA/); }
+  // o modda beslemesi açılan tali panonun payı üst panodan düşülür: A (ks 0,5) = 0,5·(40 + 20) = 30 kW, T başka trafodan → 20 kW
+  { const net = { sources: [{ id: 'T2', kind: 'mvtrafo', name: 'T2', bus: 'T', role: 'backup', params: { Ur: 400, SkQmax: 500, Sr: 15, uk: 4, Pk: 0.2 } }], modes: [{ id: 'M', name: 'T ayrı', kind: 'normal', sw: { 'M:T': 'open', 'Q:T2': 'closed' }, active: true }] }, h = hesap([pano('A', 40, { ks: 0.5 }), pano('T', 20, { parent: 'A' })], net);
+    assert.ok(Math.abs(h.res.get('A').trafoMode.P - 20) < 1e-9 && Math.abs(h.res.get('A').trafo.P - 30) < 1e-9); assert.ok(Math.abs(h.res.get('T').trafoMode.P - 20) < 1e-9 && h.res.get('T').trafoMode.Sr === 15); }
   // normal bağlantıyla aynı mod küçük hesap farkıyla öne geçmez
   r = k(35, NET({ active: false })); assert.equal(r.L.length, 1); assert.doesNotMatch(r.L[0].text, /işletme modunda/);
 });
@@ -91,12 +99,14 @@ test('BOYUTLANDIR: tali pano beslemesi en elverişsiz işletme modunun akımıyl
 
 test('sigorta – kesici çifti: eğri yoksa her yerde nedeniyle "değerlendirilemedi"; iki ucu girilince değerlendirilir', () => {
   const min = [[80, 3600], [160, 100], [300, 5], [600, 0.3], [1500, 0.02]], max = [[90, 3600], [200, 100], [400, 5], [800, 0.3], [2000, 0.02]];
-  const sig = (c) => newTccDevice('FUSE', { In: 63, name: 'F1', curves: { min: [], max: [], unit: 'A', ...c } }), kes = newTccDevice('MCB-60898', { In: 10, curve: 'B' }), ust = newTccDevice('TM-60947', { In: 400, settings: { Ir: 1, Ii: 10 } });
+  const sig = (c) => newTccDevice('FUSE', { In: 63, name: 'F1', curves: { min: [], max: [], unit: 'A', ...c } }), kes = newTccDevice('MCB-60898', { In: 10, curve: 'B', name: 'K1' }), ust = newTccDevice('TM-60947', { In: 400, settings: { Ir: 1, Ii: 10 } });
   for (const [u, d] of [[sig(), kes], [ust, sig()]]) { const e = evaluatePair(u, d, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor'); assert.match(pairText(e), /değerlendirilemedi: .*Sigorta eğrisi yok/); }
   assert.equal(evaluatePair(sig({ min, max }), kes, { Ikmax: 1000 }).confirm.length, 0);
   let e = evaluatePair(sig({ max }), kes, { Ikmax: 1000 }); assert.equal(e.level, 'tam'); assert.match(pairText(e), /doğrulayın: .*F1.*en erken/);
   e = evaluatePair(sig({ min }), kes, { Ikmax: 1000 }); assert.match(pairText(e), /doğrulayın: .*F1.*en geç/);
   e = evaluatePair(sig({ max: [[500, 1]] }), kes, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor'); assert.match(pairText(e), /tek nokta/);
+  e = evaluatePair(sig({ min: [[500, 1]], max }), kes, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor', 'bir uçta tek nokta'); assert.match(pairText(e), /tek nokta/);
+  e = evaluatePair(sig({ max: [[500, 1]] }), kes, { Ikmax: 1000, table: [{ up: 'F1', down: 'K1', total: true }] }); assert.equal(e.basis, 'tablo', 'üretici tablosu tek noktalı eğriyle de geçerlidir');
   // PANO: devre ve ana şalterin TCC kaydı sigortaysa
   const pn = pano('A', 5, { Ik3: 3, mainIn: 63, circuits: [devre('1', 5, { In: 16, tcc: { parametric: { model: 'FUSE' }, device: { In: 16 } } })] }), r = computeProject([pn], null).get('A');
   assert.notEqual(r.rows[0].sel.level, 'tam'); assert.match(levelText(r.rows[0].sel), /değerlendirilemedi: .*Sigorta eğrisi yok/);
