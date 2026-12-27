@@ -1202,7 +1202,7 @@
   "Çizim nesneleri": "図面オブジェクト",
   "Elektrik sembollerinin öznitelik ve katman denetimleri (bildirime dayalı örnek paket)": "電気シンボルの属性と画層のチェック（宣言的なサンプル パッケージ）",
   "Yük sembolünde GUC özniteliği boş": "負荷シンボルのGUC属性が空です",
-  "{label}: GUC özniteliği boş — bağlı güç hesabında 0 W sayılır": "{label}: GUC属性が空です — 接続負荷の計算では0 Wとして扱われます",
+  "{label}: GUC özniteliği boş, gücü bilinmiyor — bağlı güç eksik kalır; cetvele aktarılan devre \"kontrol edilemedi\" olur": "{label}: GUC属性が空で、電力が不明です — 接続負荷は不完全なままとなり、盤表に転記した回路は「確認不可」になります",
   "Sembolün GUC özniteliğine gücü (W) yazın": "シンボルのGUC属性に電力（W）を入力してください",
   "GUC özniteliği sayı değil": "GUC属性が数値ではありません",
   "{block}: GUC özniteliği yalın sayı değil (\"{attr:GUC}\") — hesapta yalnız baştaki sayı W olarak alınır (birim / çarpan yok sayılır; sayıyla başlamıyorsa 0 W)": "{block}: GUC属性が単純な数値ではありません（「{attr:GUC}」）— 計算では先頭の数値のみをWとして使用します（単位／倍率は無視。数値で始まらない場合は0 W）",

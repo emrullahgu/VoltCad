@@ -1202,7 +1202,7 @@
   "Çizim nesneleri": "Objetos do desenho",
   "Elektrik sembollerinin öznitelik ve katman denetimleri (bildirime dayalı örnek paket)": "Verificações de atributos e camadas dos símbolos elétricos (pacote de exemplo declarativo)",
   "Yük sembolünde GUC özniteliği boş": "Atributo GUC do símbolo de carga vazio",
-  "{label}: GUC özniteliği boş — bağlı güç hesabında 0 W sayılır": "{label}: atributo GUC vazio — contado como 0 W no cálculo da carga conectada",
+  "{label}: GUC özniteliği boş, gücü bilinmiyor — bağlı güç eksik kalır; cetvele aktarılan devre \"kontrol edilemedi\" olur": "{label}: atributo GUC vazio, potência desconhecida — a carga conectada fica incompleta; o circuito passado para o quadro fica \"não verificável\"",
   "Sembolün GUC özniteliğine gücü (W) yazın": "Escreva a potência (W) no atributo GUC do símbolo",
   "GUC özniteliği sayı değil": "O atributo GUC não é um número",
   "{block}: GUC özniteliği yalın sayı değil (\"{attr:GUC}\") — hesapta yalnız baştaki sayı W olarak alınır (birim / çarpan yok sayılır; sayıyla başlamıyorsa 0 W)": "{block}: o atributo GUC não é um número simples (\"{attr:GUC}\") — apenas o número inicial é considerado como W no cálculo (unidade / multiplicador desconsiderados; 0 W se não começar com um número)",

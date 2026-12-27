@@ -14,6 +14,7 @@
 // Döngü tespiti: bağımlılık çizgesinde derinlik öncelikli arama (beyaz/gri/siyah); döngü yolu raporlanır.
 import { DIMENSIONAL, nextDimName, consIds } from './constraints.js';
 import { t } from './i18n.js';
+import { UNIT_MM } from './units.js';
 
 export const MAX_EXPR = 1000;
 const MAX_DEPTH = 64;
@@ -32,21 +33,8 @@ export const CONSTS = { pi: Math.PI, e: Math.E };
 /** Uzunluk birimleri → mm, açı birimleri → derece */
 export const LEN_UNITS = { mm: 1, cm: 10, m: 1000, km: 1e6, in: 25.4, ft: 304.8 };
 export const ANG_UNITS = { deg: 1, '°': 1, rad: R2D };
-/**
- * INSUNITS → mm çarpanı (0 birimsiz: mm kabul edilir). Kodlar AutoCAD DXF başvurusu, HEADER $INSUNITS:
- * 0 birimsiz, 1 inç, 2 fit, 3 mil, 4 mm, 5 cm, 6 m, 7 km, 8 mikroinç, 9 mil (thou), 10 yarda, 11 ångström, 12 nanometre,
- * 13 mikron, 14 desimetre, 15 dekametre, 16 hektometre, 17 gigametre, 18 astronomi birimi, 19 ışık yılı, 20 parsek,
- * 21 ABD ölçme fiti, 22 ABD ölçme inçi, 23 ABD ölçme yardası, 24 ABD ölçme mili.
- * AU = 149 597 870 700 m (IAU 2012 Karar B2), ışık yılı = 9 460 730 472 580 800 m (IAU; Jülyen yılı × c),
- * parsek = 648000/π AU (IAU 2015 Karar B2); ABD ölçme fiti = 1200/3937 m.
- */
-const USFT = (1200 / 3937) * 1000, AU = 149597870700e3;
-const INSUNITS_MM = {
-  0: 1, 1: 25.4, 2: 304.8, 3: 1609344, 4: 1, 5: 10, 6: 1000, 7: 1e6, 8: 0.0000254, 9: 0.0254, 10: 914.4,
-  11: 1e-7, 12: 1e-6, 13: 0.001, 14: 100, 15: 1e4, 16: 1e5, 17: 1e12, 18: AU, 19: 9460730472580800e3, 20: (AU * 648000) / Math.PI,
-  21: USFT, 22: USFT / 12, 23: USFT * 3, 24: USFT * 5280,
-};
-export const unitFactorMm = (insunits) => INSUNITS_MM[insunits] ?? 1;
+/** INSUNITS → mm çarpanı (0 birimsiz: mm kabul edilir); kodlar src/units.js UNIT_METERS */
+export const unitFactorMm = (insunits) => UNIT_MM[insunits] ?? 1;
 
 const ID_START = /[A-Za-z_ÇĞİÖŞÜçğıöşü]/, ID_PART = /[A-Za-z0-9_ÇĞİÖŞÜçğıöşü]/;
 const RESERVED = new Set([...Object.keys(FUNCS), ...Object.keys(CONSTS)]);

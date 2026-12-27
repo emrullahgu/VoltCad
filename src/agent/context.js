@@ -10,6 +10,7 @@
 //  - limitResult(value, maxBytes): araç sonucunu modele dönecek boyuta kırpar.
 import { queryEntities, entityByUid, applyOps, makeVarAdapter, describe } from '../ops.js';
 import { safeJson } from '../histstore.js';
+import { UNIT_NAMES } from '../units.js';
 import { t } from '../i18n.js';
 
 /** cyrb53 (genel kullanımlı 53 bit karma; kriptografik değildir) → 14 haneli onaltılık dizgi */
@@ -94,7 +95,7 @@ export function summarizeDrawing(doc, opts = {}) {
   }
   const units = doc.units ?? 4;
   let out = {
-    name: doc.name || '', units, unitName: INSUNITS_NAME[units] || String(units),
+    name: doc.name || '', units, unitName: INSUNITS_NAME[units] || UNIT_NAMES[units] || String(units),
     entityCount: doc.items.size, types: Object.fromEntries(topTypes),
     layers: layers.slice(0, maxLayers), layersTotal: layers.length, blocks: doc.blocks.size, extents, selection,
   };

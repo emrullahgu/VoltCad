@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { VISUAL_STYLES, pickVertex, measure3 } from './model3d.js';
 import { planeFrom3Points, planeFromView, planeFromFace, flipPlane, zPlane, keepsPoint, planeRange } from './section3d.js'; // d3b/section3d
 import { t, tc, numLocale } from './i18n.js';
+import { UNIT_NAMES } from './units.js';
 
 // d3b/section3d: kesit düzlemi türleri (KESITDUZLEM ile aynı)
 export const SECTION_MODES = { z: t('Z (yatay)'), p3: t('3 nokta'), view: t('Görünüşe dik'), face: t('Yüzeye'), plane: t('Özel düzlem') };
@@ -50,7 +51,7 @@ export function attachViewerTools(v) {
   // ---- ölçüm katmanı (her zaman üstte çizilir)
   const meas = new THREE.Group(); meas.renderOrder = 999; v.scene.add(meas);
   const st = { on: false, a: null, hover: null, down: null, raf: 0, inited: false, sec: null, secMode: 'z' };
-  const unit = () => UNIT[v.doc?.units ?? 4] ?? '';
+  const unit = () => UNIT[v.doc?.units ?? 4] ?? UNIT_NAMES[v.doc?.units] ?? '';
   // ondalık basamak: mm/cm çizimlerde 2; m/ft/inç (büyük birim) 4, birimsiz 3 — küçük ölçüler sıfıra yuvarlanmasın
   const dec = () => ({ 0: 3, 1: 4, 2: 4, 6: 4 }[v.doc?.units ?? 4] ?? 2);
   const clearMeas = () => { for (const o of meas.children) { o.geometry?.dispose(); o.material?.dispose(); } meas.clear(); };

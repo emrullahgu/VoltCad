@@ -14,11 +14,12 @@ import { tameAngle } from '../../angle.js'; // Ü7
 import { projectBoq } from '../../boq.js';
 import { pathOf } from '../../modify2.js';
 import { collectInstances, insertCount } from '../../count.js';
-import { TOOL_SOURCE, MAX_RESULT_BYTES, TOKEN_BUDGET, fitRows, r3, wcmatchFn } from './cad-read.js';
+import { TOOL_SOURCE, MAX_RESULT_BYTES, TOKEN_BUDGET, clip, fitRows, r3, wcmatchFn } from './cad-read.js';
+import { UNIT_METERS } from '../../units.js';
 import { t } from '../../i18n.js';
 
-/** INSUNITS → metre çarpanı (DXF başlık değişkeni $INSUNITS kodları: 1 inç, 2 fit, 3 mil, 4 mm, 5 cm, 6 m, 7 km, 10 yarda, 13 mikron, 14 dm, 15 dam, 16 hm); bilinmeyen birimde null */
-export const UNIT_TO_M = Object.freeze({ 1: 0.0254, 2: 0.3048, 3: 1609.344, 4: 0.001, 5: 0.01, 6: 1, 7: 1000, 10: 0.9144, 13: 1e-6, 14: 0.1, 15: 10, 16: 100 });
+/** INSUNITS → metre çarpanı; bilinmeyen birimde tanımsız */
+export const UNIT_TO_M = UNIT_METERS;
 const LINEAR = new Set(['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'POLYLINE3D', 'SPLINE', 'ELLIPSE']);
 
 /** Yay parçası boyu: kiriş c, bulge b (tan(θ/4)) → r·|θ| */
@@ -137,9 +138,9 @@ export function createCadBoqTool(deps = {}, opts = {}) {
         if (!list.length) out.project = { available: false, reason: t('Pano projesi yok') };
         else {
           const b = projectBoq(list, deps.getDoc?.() || null, p.source || null);
-          const rows = b.rows.map((r) => ({ grp: r.grp, item: r.item, qty: r.qty, unit: r.unit, ...(r.note ? { note: String(r.note).slice(0, 200) } : {}) }));
+          const rows = b.rows.map((r) => ({ grp: r.grp, item: r.item, qty: r.qty, unit: r.unit, ...(r.note ? { note: clip(r.note, 200) } : {}) }));
           // notlar başlıkta (fitRows yalnız satırları kısaltır): sayı ve boy sınırlı tutulur, bütçe aşılmasın
-          const notes = (b.notes || []).slice(0, 10).map((n) => String(n).slice(0, 300));
+          const notes = (b.notes || []).slice(0, 10).map((n) => clip(n, 300));
           out.project = fitRows({ available: true, notes, ...(b.notes?.length > 10 ? { notes_total: b.notes.length } : {}) }, rows, Math.floor(budget * (source === 'all' ? 0.5 : 1)), 'rows');
         }
       }

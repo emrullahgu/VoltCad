@@ -15,16 +15,11 @@ import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { collect3D } from './view3d.js';
 import { cutNote3D } from './model3d.js';
 import { t, tn } from './i18n.js';
+import { UNIT_METERS } from './units.js';
 import { materialFor, toGltfMaterial } from './render/materials.js';
 
-/** DXF $INSUNITS → metre (AutoCAD DXF Reference, HEADER $INSUNITS). 0 (birimsiz) → null */
-export const INSUNITS_M = {
-  1: 0.0254, 2: 0.3048, 3: 1609.344, 4: 0.001, 5: 0.01, 6: 1, 7: 1000, 8: 2.54e-8, 9: 2.54e-5, 10: 0.9144,
-  11: 1e-10, 12: 1e-9, 13: 1e-6, 14: 0.1, 15: 10, 16: 100, 17: 1e9, 18: 1.495978707e11, 19: 9.4607304725808e15,
-  20: 3.0856775814913673e16, 21: 1200 / 3937,
-};
 /** Çizim biriminin metre karşılığı; tanımsız/birimsiz çizimde (uygulamanın geri kalanı gibi) mm kabul edilir */
-export function unitMeters(units) { return INSUNITS_M[units] ?? 0.001; }
+export function unitMeters(units) { return UNIT_METERS[units] ?? 0.001; }
 
 /** Çıktı birimleri: metre karşılığı ve 3MF birim adı */
 export const OUT_UNITS = {
@@ -428,7 +423,7 @@ export function export3D(doc, format, opts = {}) {
   const unitKey = F.fixedUnit ? F.unit : (OUT_UNITS[opts.unit] ? opts.unit : F.unit);
   const U = OUT_UNITS[unitKey];
   const warnings = [];
-  if (!INSUNITS_M[doc.units]) warnings.push(t('Çizim birimi (INSUNITS) tanımsız — milimetre kabul edildi'));
+  if (!UNIT_METERS[doc.units]) warnings.push(t('Çizim birimi (INSUNITS) tanımsız — milimetre kabul edildi'));
   const scale = unitMeters(doc.units) / U.m;
   const withLines = F.lines && opts.lines !== false;
   const gl = format === 'glb' || format === 'gltf';

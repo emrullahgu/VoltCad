@@ -28,6 +28,7 @@
 //    size?: [w, h], samples?}
 //   v0 koordinatları çizim birimi ve Z yukarıdır; karartma yüzde (0–100) olarak tutulur.
 import { t } from '../i18n.js';
+import { UNIT_METERS, UNIT_NAMES } from '../units.js';
 import { levelOf } from '../light/scenes.js';
 import { cameraFromView, toScenePoint, zUpToYUp } from './camera.js';
 
@@ -36,10 +37,9 @@ export const VERSION = 1;
 export const LIMITS = Object.freeze({ cameras: 64, lights: 4096, name: 80, size: 16384, samples: 65536, extrasChars: 200_000 });
 
 /** Desteklenen birimler (metre karşılığı) */
-export const UNITS = Object.freeze({ mm: 0.001, cm: 0.01, m: 1, in: 0.0254, ft: 0.3048 });
-/** DXF $INSUNITS → birim anahtarı (tanımsız / desteklenmeyen: mm — uygulamanın geri kalanıyla aynı kabul) */
-const INSUNITS_KEY = { 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm' };
-export function unitFromInsunits(n) { return INSUNITS_KEY[n] || 'mm'; }
+export const UNITS = Object.freeze(Object.fromEntries(Object.entries(UNIT_METERS).map(([k, m]) => [UNIT_NAMES[k], m])));
+/** DXF $INSUNITS → birim anahtarı (tanımsız: mm — uygulamanın geri kalanıyla aynı kabul) */
+export function unitFromInsunits(n) { return UNIT_NAMES[n] || 'mm'; }
 /** Birim anahtarı → {name, m} */
 export function unitSpec(name) { const k = Object.prototype.hasOwnProperty.call(UNITS, name) ? name : 'mm'; return { name: k, m: UNITS[k] }; }
 
