@@ -101,9 +101,9 @@ test('sigorta – kesici çifti: eğri yoksa her yerde nedeniyle "değerlendiril
   const min = [[80, 3600], [160, 100], [300, 5], [600, 0.3], [1500, 0.02]], max = [[90, 3600], [200, 100], [400, 5], [800, 0.3], [2000, 0.02]];
   const sig = (c) => newTccDevice('FUSE', { In: 63, name: 'F1', curves: { min: [], max: [], unit: 'A', ...c } }), kes = newTccDevice('MCB-60898', { In: 10, curve: 'B', name: 'K1' }), ust = newTccDevice('TM-60947', { In: 400, settings: { Ir: 1, Ii: 10 } });
   for (const [u, d] of [[sig(), kes], [ust, sig()]]) { const e = evaluatePair(u, d, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor'); assert.match(pairText(e), /değerlendirilemedi: .*Sigorta eğrisi yok/); }
-  assert.equal(evaluatePair(sig({ min, max }), kes, { Ikmax: 1000 }).confirm.length, 0);
-  let e = evaluatePair(sig({ max }), kes, { Ikmax: 1000 }); assert.equal(e.level, 'tam'); assert.match(pairText(e), /doğrulayın: .*F1.*en erken/);
-  e = evaluatePair(sig({ min }), kes, { Ikmax: 1000 }); assert.match(pairText(e), /doğrulayın: .*F1.*en geç/);
+  assert.equal(evaluatePair(sig({ min, max }), kes, { Ikmax: 800 }).confirm.length, 0); // 800 A: sigorta 0,1 s'den geç erir; otomatik sigortanın 10 ms'lik süresi kabuldür, kanıtta 0,1 s
+  let e = evaluatePair(sig({ max }), kes, { Ikmax: 800 }); assert.equal(e.level, 'tam'); assert.match(pairText(e), /doğrulayın: .*F1.*en erken/);
+  e = evaluatePair(sig({ min }), kes, { Ikmax: 800 }); assert.match(pairText(e), /doğrulayın: .*F1.*en geç/);
   e = evaluatePair(sig({ max: [[500, 1]] }), kes, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor'); assert.match(pairText(e), /tek nokta/);
   e = evaluatePair(sig({ min: [[500, 1]], max }), kes, { Ikmax: 1000 }); assert.equal(e.level, 'bilinmiyor', 'bir uçta tek nokta'); assert.match(pairText(e), /tek nokta/);
   e = evaluatePair(sig({ max: [[500, 1]] }), kes, { Ikmax: 1000, table: [{ up: 'F1', down: 'K1', total: true }] }); assert.equal(e.basis, 'tablo', 'üretici tablosu tek noktalı eğriyle de geçerlidir');

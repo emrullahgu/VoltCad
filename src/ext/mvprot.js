@@ -3,7 +3,7 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
   CURVES, CURVE_KEYS, RANGE_LO, GD_MIN, FAULT_LABEL, DEFAULT_STATE, newDevice, exampleState, coordinate, chartModel, chartSvg, chartEntities,
-  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN as fmtNOut, isProt, LAYER, inOutLang, isLinked, gtGdHata,
+  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN as fmtNOut, isProt, LAYER, inOutLang, isLinked, gtGdHata, fuseStd,
 } from '../mvprot.js';
 import { ikSources, ikDrift, projectLink } from '../mvprotproj.js';
 import { chartMark, tagDrawing, PLACED } from '../panelmark.js';
@@ -152,6 +152,7 @@ function deviceCard(st, d, i, onChange) {
     body.append(g);
   } else {
     add(t('Gerilim U [kV]'), I.num(d, 'U', { min: '0' }));
+    add(t('AG gG sigorta In [A] (isteğe bağlı)'), I.num(d, 'In', { min: '0' }), t('Eğri girilmemişse 16–1250 A gG sigorta, IEC 60269 sınır değerleriyle en olumsuz yönde değerlendirilir (en çok 1 kV)'));
     const ta = (k, ph) => h('textarea', { rows: 5, 'data-k': k, placeholder: ph, style: 'width:100%;font-family:ui-monospace,monospace;font-size:12px', oninput: (e) => { d[k] = e.target.value; onChange(false); } }, d[k] || '');
     add(t('Toplam açma / en geç (I; t)'), ta('ptsMax', t('her satıra: akım [A]; süre [s]\nör. üretici kataloğundan')), t('Alt cihaz olarak kullanılır (sigortada toplam açma eğrisi)'));
     add(t('En erken / en küçük erime (isteğe bağlı)'), ta('ptsMin', t('boşsa toplam açma eğrisi kullanılır')), t('Üst cihaz olarak kullanılır (sigortada en küçük erime eğrisi)'));
@@ -546,7 +547,8 @@ registerReportSection((D, ctx = {}) => {
       rows.push([d.name, tOut('Trafo') + (d.conn === 'Dyn' ? ' Dyn' : ''), c ? `${f(c.Sr * 1000, 0)} kVA, ${f(c.U1, 3)}/${f(c.U2, 3)} kV, uk ${pctOut(f(c.uk, 2))}; Ir1 ${f(c.Ir1, 2)} A; I = U1/(√3·(Zt+Zs)) = ${f(c.Ith1, 1)} A (${f(c.tk, 2)} s, IEC 60076-5)${c.inrush ? tOut('; ani akım {k}·Ir1 = {I} A, {t} s (proje kabulü)', { k: f(c.inrush.k, 1), I: f(c.inrush.I, 1), t: f(c.inrush.t, 2) }) : ''}` : tOut('eksik veri')]);
     } else if (d.kind === 'lvcb') {
       rows.push([d.name, tOut('AG kesici, {U} kV', { U: f(+d.U, 3) }), d.type === 'MCCB' ? `MCCB In ${f(+d.In, 0)} A, Ii ${f(+d.Ii, 0)} A (±%20, IEC 60947-2)${+d.tb > 0 ? tOut(', ani bölge açma ≤ {tb} s (üretici)', { tb: f(+d.tb, 3) }) : ''}` : tOut('MCB {curve}{In} (IEC 60898-1 standart noktaları)', { curve: d.curve, In: d.In })]);
-    } else rows.push([d.name, tOut('Nokta tablosu, {U} kV', { U: f(+d.U, 3) }), tnOut('toplam açma: {n} nokta{earliest} (kullanıcı/üretici verisi)', String(d.ptsMax || '').split(/\n/).filter((x) => x.trim()).length, { earliest: d.ptsMin ? tnOut('; en erken: {n} nokta', String(d.ptsMin).split(/\n/).filter((x) => x.trim()).length) : '' })]);
+    } else if (fuseStd(d)) rows.push([d.name, `gG ${f(+d.In, 0)} A, ${f(+d.U, 3)} kV`, tOut('IEC 60269 gG sınır değerleri')]);
+    else rows.push([d.name, tOut('Nokta tablosu, {U} kV', { U: f(+d.U, 3) }), tnOut('toplam açma: {n} nokta{earliest} (kullanıcı/üretici verisi)', String(d.ptsMax || '').split(/\n/).filter((x) => x.trim()).length, { earliest: d.ptsMin ? tnOut('; en erken: {n} nokta', String(d.ptsMin).split(/\n/).filter((x) => x.trim()).length) : '' })]);
   }
   D.table([{ t: tOut('Cihaz'), w: 18 }, { t: tOut('Tür'), w: 20 }, { t: tOut('Ayarlar / veriler'), w: 62 }], rows, { pt: 7.2 });
   for (const e of coord.errors) D.para(tOut('Hata: {text}', { text: e }), 8, { color: BAD, gap: 0.4 });

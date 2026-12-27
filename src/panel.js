@@ -496,7 +496,7 @@ export function computeProject(list, src = null) {
     if (v) sameFeederIz(p, rc, v);
     if (!v?.InUsed || !rc.main) continue;
     const up = rowSelDevice(feederRow(v, p), 'C');
-    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), panelIk(rc.ik3Auto || rc.IkUnk ? { ...p, Ik3: rc.Ik3 } : p, rc.ZeIk), panelIkLow(p, rc.ZeIk));
+    rc.mainSel = selAt(up, mainSelDevice(p, rc.main), panelIk(rc.ik3Auto || rc.IkUnk ? { ...p, Ik3: rc.Ik3 } : p, rc.ZeIk), panelIkLow(p, rc.ZeIk), +p.U || null);
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: up.parametric ? selDeviceText(up) : rowDeviceText(v, 'C') });
   }
   return memo;
@@ -564,8 +564,8 @@ export function panelIk(pn, Ze) {
   return +pn.Ik3 > 0 ? Math.max(+pn.Ik3 * 1000, panelIkLow(pn, Ze) ?? 0) : null;
 }
 /** Panonun Ik'siyle seçicilik; Ik3 bilinmiyorsa "tam" denmez, alt sınır Is'yi aşıyorsa kısmi olduğu kesindir */
-function selAt(up, dn, Ik, low) {
-  const s = selectivity(up, dn, Ik);
+function selAt(up, dn, Ik, low, Un) {
+  const s = selectivity(up, dn, Ik, { Un });
   return Ik == null && low > s.Is && s.level === 'kısmi?' && s.reason !== 'Ik' ? { ...s, level: 'kısmi', Ik: low, ikLow: true } : s;
 }
 /** Her devre için ana şaltere göre seçicilik */
@@ -577,7 +577,7 @@ function applySelectivity(pn, res) {
   const Ik = panelIk(pn, Ze);
   res.Ik = Ik;
   for (const r of res.rows) if (r.InUsed) {
-    const dn = rowSelDevice(r), s = selAt(up, dn, Ik, res.IkLow);
+    const dn = rowSelDevice(r), s = selAt(up, dn, Ik, res.IkLow, +pn.U || null);
     r.sel = up.parametric || dn.parametric ? { ...s, devs: [up, dn] } : s; // kendi kaydı kullanılan cihaz metinde adıyla yazılır
   }
 }

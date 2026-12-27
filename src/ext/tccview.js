@@ -15,6 +15,7 @@ import { DEFAULT_STUDY, normalizeStudy, exampleStudy, runStudy, newOverlay } fro
 import { drawChartPdf, PALETTE } from '../mvprot.js';
 import { computeProject, mainSelDevice } from '../panel.js';
 import { rowSelDevice, rowDeviceText } from '../selectivity.js';
+import { CLASS3, ICN3 } from '../tcc/gg.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { splitCircuitKey } from '../netgraph.js';
@@ -119,13 +120,28 @@ function deviceCard(st, d, i, onChange) {
     g.append(...settingRow(d, 'Ii', onChange, { offable: true }), ...settingRow(d, 'Ig', onChange, { offable: true }), ...settingRow(d, 'tg', onChange));
     g.append(h('label', {}, ''), h('label', { class: 'chk', style: 'margin:0' }, h('input', { type: 'checkbox', checked: d.device.settings.i2tG, disabled: dis, onchange: (e) => { applySetting(d, 'i2tG', e.target.checked); onChange(true); } }), SETTING_LABEL.i2tG));
   }
-  if (m === 'FUSE') g.append(h('label', {}, t('Sınıf')), I.sel(d.device, 'fuseClass', [['gG', t('gG (tam aralık)')], ['aM', t('aM (yalnız kısa devre)')]], { disabled: dis }));
+  if (m === 'FUSE') g.append(h('label', {}, t('Sınıf')), I.sel(d.device, 'fuseClass', [['gG', t('gG (tam aralık)')], ['aM', t('aM (yalnız kısa devre)')]], { disabled: dis }), h('label', { title: t('Eğri girilmemişse standart sınır değerleri kullanılır; 16 A altı ve NH I²t sınırları yalnız NH gövde içindir') }, t('Gövde')), I.sel(d.device, 'fuseSys', [['', t('belirtilmedi')], ['NH', 'NH (IEC 60269-2)'], ['D', 'D / D0 (IEC 60269-3)']], { disabled: dis }));
+  if (m === 'MCB-60898' && d.device.In <= 63 && CLASS3[d.device.curve]) g.append(h('label', { title: t('Şalterin üzerindeki kare içinde 3 işareti: EN 60898-1 Ek ZA sınırı, üstteki sigortayla I²t karşılaştırmasında kullanılır') }, t('Enerji sınıfı 3, Icn [A]')), I.sel(d.device, 'icn3', [[0, t('belirtilmedi')], ...ICN3.map((x) => [x, String(x)])], { disabled: dis }));
   const body = h('div', {}, g);
   if (m === 'FUSE' || m === 'POINTS' || d.curves.min.length || d.curves.max.length) body.append(pointsEditor(d, onChange));
+  body.append(energyEditor(d, onChange));
   const M = tripModel(d);
   const msgs = [...M.errors.map((e) => [e, BADS]), ...M.warnings.map((w) => ['⚠ ' + w, WARNS]), [t('Temel: {basis}', { basis: M.basis }), 'opacity:.75']];
   body.append(h('div', { style: 'font-size:11px;margin-top:3px;line-height:1.45' }, ...msgs.map(([tt, s]) => h('div', { style: s }, tt))));
   return h('div', { class: 'tcc-dev', 'data-dev': d.id, style: `border:1px solid var(--border,#d0d7de);border-left:4px solid ${c.hex};border-radius:6px;padding:6px;margin-top:6px` }, head, body);
+}
+
+/** Üreticinin geçirilen enerji / tepe akımı verisi: seçiciliğin kısa devre bölgesi (src/tcc/gg.js) */
+function energyEditor(d, onChange) {
+  const H = getHost(), { h } = H, I = inputs(onChange), L = d.letThrough, fuse = d.parametric.model === 'FUSE';
+  const ta = (k) => h('textarea', { rows: 2, 'data-lt': k, placeholder: '6000; 25000', disabled: d.locked, style: 'width:100%;font-family:monospace;font-size:11px',
+    onchange: (e) => { const r = parsePointText(e.target.value); if (r.errors.length) H.toast(tn('{n} satır atlandı — {v}', r.errors.length, { v: r.errors[0] }), true); L[k] = r.pts; onChange(true); } }, L[k].map((p) => p.join('; ')).join('\n'));
+  const cell = (label, k) => h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, label), ta(k));
+  return h('details', { open: L.i2t.length + L.i2tPre.length + L.ipeak.length > 0, style: 'margin-top:4px' }, h('summary', { style: 'font-size:11.5px;cursor:pointer' }, t('Geçirilen I²t ve tepe akımı (üretici verisi)')),
+    h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px' },
+      cell(t('en çok geçirilen I²t — Ik [A]; I²t [A²s]'), 'i2t'),
+      ...(fuse ? [cell(t('en az erime öncesi I²t — Ik [A]; I²t [A²s]'), 'i2tPre'), cell(t('geçirilen tepe akımı — Ik [A]; tepe [A]'), 'ipeak')] : []),
+      h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('I²t değerinin gerilimi [V]')), I.num(L, 'U', { min: '0', disabled: d.locked }))));
 }
 
 /** Nokta tablosu düzenleyicisi (min / max) + CSV içe aktarma */
@@ -238,7 +254,7 @@ function panelDevice(ref, list, map) {
   const c = splitCircuitKey(key, new Set(list.map((p) => p.name))), r = c && map.get(c.pano)?.rows?.find((x) => !x.virtual && x.InUsed && String(x.no) === c.devre);
   return r ? { dev: tccFromLegacy(rowSelDevice(r)), name: `${c.pano} / ${r.no} ${rowDeviceText(r)}` } : null;
 }
-const tripKey = (d) => JSON.stringify([d.parametric, d.device.In, d.parametric.model === 'MCB-60898' ? d.device.curve : '', d.parametric.model === 'FUSE' ? d.device.fuseClass : '', d.device.settings, d.curves]);
+const tripKey = (d) => JSON.stringify([d.parametric, d.device.In, d.parametric.model === 'MCB-60898' ? d.device.curve : '', d.parametric.model === 'FUSE' ? d.device.fuseClass : '', d.device.settings, d.curves, d.device.fuseSys || '', +d.device.icn3 || 0, d.letThrough]);
 /**
  * Panodan kopyalanıp burada (ya da sonradan panoda) değiştirilen cihazlar: kopya panoya yazılmaz, fark sessiz kalmaz.
  * @returns {{dev: object, now: {dev: object, name: string}|null, text: string}[]} T: t ya da tOut
