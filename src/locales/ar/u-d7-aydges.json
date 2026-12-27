@@ -1,10 +1,10 @@
 {
-  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "وحدات الإنارة القديمة التي ستُزال: {n}، مع نص الملخص. عند الاحتفاظ بكليهما تُحتسب الكميات وقدرة الدائرة للاثنين معًا.",
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "وحدات الإنارة القديمة التي ستُزال: {n}، مع نص الملخص. عند الاحتفاظ بكليهما تُحتسب الكميات وقدرة الدارة للاثنين معًا.",
   " — kaldırılan eski armatür: {n}": " — وحدات الإنارة القديمة المُزالة: {n}",
   "Silinmeyecekler: {list}": "لن يُحذف: {list}",
   "Bu odada önceki AYD yerleşimi var": "يوجد في هذه الغرفة توزيع AYD سابق",
   "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD: ما بقي من التوزيع السابق يُحتسب في الكميات مع الجديد: {list}",
-  "devreye atanmış: {v}": "مُسندة إلى الدائرة: {v}",
+  "devreye atanmış: {v}": "مُسندة إلى الدارة: {v}",
   "tipi değiştirilmiş": "تغيّر النوع",
   "yeri değiştirilmiş": "تغيّر الموضع",
   "verisi değiştirilmiş": "تغيّرت البيانات",
