@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   VIEWER_EXCLUDED_EXT, DROPPABLE_HOOKS, VIEWER_DROPPED_ALLOWED, EXCLUDED_SAFE_HOOKS, VIEWER_FORBIDDEN_DIRS, VIEWER_OPEN_EXT, EXT_GLOB_SOURCE, viewerGlobPatterns, rewriteExtGlob, extFileOf,
-  bundleViolations, viewerWebManifest, isExcludedPublic, dropCalcPacks, dropElReport, orphanWorkers,
+  bundleViolations, viewerWebManifest, isExcludedPublic, dropElReport, orphanWorkers,
 } from '../src/viewer/manifest.js';
 import { VIEWER_CSP, cspString, securityHeaders, HSTS_VALUE, injectCsp, CSP_PLACEHOLDER } from '../src/viewer/csp.js';
 import { safeHttpsUrl, safeDomain, safeSourceUrl, makeViewerConfig, VIEWER_CONFIG, placeholdersInUse, DOMAIN_PLACEHOLDER, SOURCE_URL_PLACEHOLDER } from '../src/viewer/config.js';
@@ -19,6 +19,7 @@ import { registry, setHost, getSysvar, setSysvar } from '../src/ext-api.js';
 import { classifyCommand } from '../src/review/mode.js';
 import { COMMANDS } from '../src/editor.js';
 import { CadDocument } from '../src/document.js';
+import { listPacks } from '../src/rules.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rd = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -55,13 +56,14 @@ const visitExcluded = (f) => {
 };
 VIEWER_EXCLUDED_EXT.forEach(visitExcluded);
 for (const f of order) {
-  const before = names(), sv = new Set(Object.keys(registry.sysvars)), s0 = sizes();
+  const before = names(), sv = new Set(Object.keys(registry.sysvars)), s0 = sizes(), p0 = listPacks().length;
   await import(new URL(f, new URL('../src/ext/', import.meta.url)));
   const s1 = sizes();
   excludedFrom[f] = {
     names: [...names()].filter((n) => !before.has(n)),
     hooks: Object.keys(s1).filter((k) => s1[k] !== s0[k]),
     sysvars: [...Object.keys(registry.sysvars)].filter((n) => !sv.has(n)),
+    packs: listPacks().length - p0,
   };
 }
 
@@ -78,7 +80,7 @@ test('dışlanan her eklenti var, alfabetik ve yinelenmiyor; görüntüleme ekle
 test('dışlanan eklentilerin kaydettiği her komut inceleme modunda yasak; görüntüleyici komutları pakette', () => {
   for (const [f, r] of Object.entries(excludedFrom)) {
     for (const n of r.names) if (!VIEWER_DROPPED_ALLOWED.includes(n)) assert.equal(classifyCommand(n), 'deny', `${f}: ${n} izinli bir komut — dışlanamaz`);
-    assert.ok(r.names.length > 0 || r.hooks.length > 0, `${f} hiçbir şey kaydetmiyor: dışlamak anlamsız`);
+    assert.ok(r.names.length > 0 || r.hooks.length > 0 || r.packs > 0, `${f} hiçbir şey kaydetmiyor: dışlamak anlamsız`);
   }
   for (const n of ['zoom', 'zoomext', 'pan', 'dist', 'area', 'list', 'idpoint', 'view3d', 'navvcube', 'measuregeom',
     'reviewmode', 'reviewpdf', 'reviewprint', 'reviewpublish', 'osnapdlg', 'compare', 'privacy', 'legal', 'cookies', 'about', 'layer', 'missingfonts'])
@@ -213,14 +215,11 @@ test('vite.config.viewer.js eklentisi: glob dönüşümü, CSP + alan adı, pake
 });
 
 test('hesap kuralı paketleri ve başvurulmayan işçi görüntüleyici çıktısına girmez', async () => {
-  const { viewerSource, noOrphanWorkers } = await import('../vite.config.viewer.js');
-  const src = rd('src/ext/findings.js');
-  const out = viewerSource(src, path.join(EXT_DIR, 'findings.js').replace(/\\/g, '/'));
-  assert.ok(src.includes('rules/calc.js') && !out.includes("from '../rules/calc.js'"));
-  assert.match(out, /CALC_PACK_IDS = registerCalcPacks\(\);/);
-  const m = await import('data:text/javascript,' + encodeURIComponent(out));
-  assert.deepEqual([m.CALC_PACK_IDS, m.CALC_PACKS], [[], []]);
-  assert.throws(() => dropCalcPacks('const x = 1;'), /bulunamadı/);
+  const { noOrphanWorkers } = await import('../vite.config.viewer.js');
+  // kural denetimi bütünüyle dışarıda: hesap paketleri ve onun çektiği pano / ısı hesabı ilk yüklemeye giremez
+  for (const f of ['findings.js', 'rules.js']) assert.ok(EXCLUDED.has(f), f);
+  const seen = reachable([path.join(ROOT, 'src/viewer/boot.js'), ...KEPT.map((f) => path.join(EXT_DIR, f))]);
+  for (const f of ['rules/calc.js', 'cabinet.js', 'thermal.js']) assert.ok(!seen.has(path.join(ROOT, 'src', f).replace(/\\/g, '/')), `${f} şu modülden: ${seen.get(path.join(ROOT, 'src', f).replace(/\\/g, '/'))}`);
   // paketleri çalıştıran her komut görüntüleyicide yasak: eksiklik hiçbir hükümde görünmez
   for (const n of ['rulecheck', 'messages', 'ruleslive', 'rulepacks', 'ruleload', 'messagescsv', 'ruleignorereset']) assert.equal(classifyCommand(n), 'deny', n);
   // elektrik hesap raporu: komutu yasak, çağrılırsa hata verir

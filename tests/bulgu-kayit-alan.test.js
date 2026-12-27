@@ -98,7 +98,7 @@ const SAKLANAN = {
 /** Bilerek saklanmayan belge alanları ve nedeni */
 const GECICI = {
   name: 'dosya adı', dirty: 'oturum', redoStack: 'oturum', items: 'entities olarak yazılır', _acdsSab: 'kaynak DXF metniyle geçerli', _agentUnstable: 'oturum', _damaged: 'açılan dosyanın durumu',
-  _dwgInplace: 'yalnız kaynak DWG ile geçerli', _dwgSrc: 'kaynak DWG baytları', _isoHidden: 'geçici gizleme (AutoCAD de saklamaz)', _pdfDefs: 'yükleme sırasında tüketilir', _srcDxf: 'kaynak metin', _srcSnap: 'kaynak metin',
+  _dwgInplace: 'yalnız kaynak DWG ile geçerli', _dwgSrc: 'kaynak DWG baytları', _fieldFile: 'PUBLISH için ayrı yüklenen çizimin dosyası (alanlar); her yüklemede yeniden yazılır, o kopya kaydedilmez', _isoHidden: 'geçici gizleme (AutoCAD de saklamaz)', _pdfDefs: 'yükleme sırasında tüketilir', _srcDxf: 'kaynak metin', _srcSnap: 'kaynak metin',
   _srcReject: 'kaynak metin', _tplDxf: 'şablon kaynağı', _tableRename: 'yükleme sırasında tüketilir', _tblS: 'yazım sırasında', _x2Base: 'yükleme anının görüntüsü',
   _xclipQ: 'yükleme kuyruğu', _xrefUnl: 'yükleme sırasında tüketilir',
 };
