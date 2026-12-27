@@ -35,7 +35,7 @@
  "kolon şeması": "riser diagram",
  "kaynağı projede yok": "its source is not in the project",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "placed with an older version, its parts are not recognised; delete it and place it again",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "its parts were moved separately or mirrored; delete it and place it again",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "most of it was deleted, or its parts were moved separately or mirrored; delete it and place it again",
  "Şemaları güncelle": "Update diagrams",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "one": "{n} diagram redrawn in place: {list}. Undo with U.",

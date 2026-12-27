@@ -10,6 +10,8 @@ import { renamePanel } from '../src/panelkeys.js';
 import { evaluate, createContext } from '../src/rules.js';
 import { exampleState, chartEntities, chartModel, coordinate } from '../src/mvprot.js';
 import { rotate, translate } from '../src/geometry.js';
+import { chartMark, riserMark } from '../src/panelmark.js';
+import { buildSample } from '../src/samples/index.js';
 
 const devre = (no, P) => ({ no, desc: `Yük ${no}`, kind: 'diger', phase: '3F', P, cos: 0.95, L: 20, S: 10, cable: 'NYY 5x10', In: 0, curve: 'C' });
 const kur = () => {
@@ -89,4 +91,35 @@ test('KORUMA grafiği: ayar değişince bildirilir, yerinde yenilenir; işaretsi
 test('pafta sekmesindeyken çalışmaz: geri alma adımı modeldedir', () => {
   const { S, doc, project, c } = kur(); c.P = 30; S.app.inLayout = true; const n = doc.undoStack.length;
   S.go('SEMAGUNCELLE'); assert.match(S.msg, /Model sekmesine geçin/); assert.equal(doc.undoStack.length, n); assert.equal(bulgu(doc, project).length, 2); S.app.inLayout = false;
+});
+
+test('elle kopyalanan parça silinmez; başlığı silinmiş kopya "kontrol edilemedi" olur ve ona dokunulmaz', () => {
+  const { S, doc, project, tek, c } = kur(), parca = doc.transformIds('parça', tek.slice(3, 8), translate(0, 400), true);
+  const kop = doc.transformIds('kopya', tek, translate(900, 0), true); doc.deleteIds('başlık', [kop[0]]);
+  c.P = 30; S.go('SEMAGUNCELLE');
+  assert.ok([...parca, ...kop.slice(1)].every((id) => doc.items.has(id))); assert.match(S.msg, /2 şema yerinde yenilendi.*Yenilenemedi: tek hat ve cetvel \(eski sürümde/);
+  assert.deepEqual(bulgu(doc, project).map((f) => f.severity), ['unchecked']);
+});
+
+test('ayrı taşınmış cetvel yarım yenilenmez; bütünüyle silinmiş cetvel geri gelmez', () => {
+  const a = kur(), cet = (doc, l) => l.filter((id) => doc.items.get(id)?.e.layer === 'E-CETVEL');
+  a.doc.transformIds('taşı', cet(a.doc, a.tek), translate(0, -500)); a.c.P = 30; const once = ents(a.doc).filter((e) => e.layer !== 'E-KOLON'); a.S.go('SEMAGUNCELLE');
+  assert.match(a.S.msg, /TP-1: tek hat ve cetvel \(çoğu silinmiş, parçaları ayrı ayrı taşınmış/); assert.deepEqual(ents(a.doc).filter((e) => e.layer !== 'E-KOLON'), once);
+  const b = kur(); b.doc.deleteIds('sil', cet(b.doc, b.tek)); b.c.P = 30; b.S.go('SEMAGUNCELLE');
+  assert.deepEqual(bulgu(b.doc, b.project), []); assert.equal(b.S.all().filter((e) => e.layer === 'E-CETVEL').length, 0);
+});
+
+test('işaret çizilen her değeri izler: KORUMA cihaz sırası / trafo gerilimi, kolon şemasında bilinmeyen düşüm', () => {
+  const m = { Ub: 34.5, I0: 1, I1: 1e4, T0: 0.01, T1: 100, curves: [], marks: [], vlines: [{ I: 500, dev: 'R1' }] }, st = (o) => ({ devices: [{ name: 'T', kind: 'trafo', U1: 34.5, U2: 0.4, ...o }] });
+  assert.notEqual(chartMark(m, st()), chartMark(m, st({ U2: 0.42 }))); assert.notEqual(chartMark(m, st()), chartMark({ ...m, vlines: [{ I: 500, dev: 'R2' }] }, st()));
+  const r = (o) => new Map([['P', { Pk: 1, ...o }]]); assert.notEqual(riserMark([{ name: 'P' }], r()), riserMark([{ name: 'P' }], r({ cumUnk: true })));
+});
+
+test('FV şeması: güncel örnek için "yenilenemedi" denmez; tasarımı silinmiş ya da kimliksiz (rc.5 ve öncesi) şema MESAJLAR\'da söylenir', async () => {
+  const n = JSON.parse(JSON.stringify((await buildSample('ges')).native)), S = cizim(), { doc } = S, project = n.panels; setHost({ ...getHost(), project: () => project, saveProject() {} });
+  doc.loadNative(n, 'ges'); const ges = () => evaluate(createContext({ doc, project }), {}).findings.filter((f) => /^(GES\.CIZIMESKI|PVE\.SLD)$/.test(f.code)).map((f) => [f.severity, f.message]);
+  S.go('SEMAGUNCELLE'); assert.match(S.msg, /Yenilenecek şema yok/); assert.deepEqual(ges(), []);
+  const items = project.ext.pvelec.items; project.ext.pvelec.items = {}; assert.match(ges()[0].join(), /^warning,FV tek hat şeması: kaynağı projede yok/); assert.match(registry.staleDrawing(), /FV tek hat/); project.ext.pvelec.items = items;
+  for (const { e } of doc.items.values()) delete e.pvSld;
+  assert.deepEqual(ges().map((x) => x[0]), ['unchecked']); assert.match(ges()[0][1], /güncelliği kontrol edilemedi/); S.go('SEMAGUNCELLE'); assert.match(S.msg, /Yenilenemedi: FV tek hat şeması/);
 });

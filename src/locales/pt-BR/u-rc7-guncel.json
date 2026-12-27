@@ -38,7 +38,7 @@
  "kolon şeması": "diagrama de prumada",
  "kaynağı projede yok": "a origem não está no projeto",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "inserido com uma versão anterior, partes não reconhecidas; exclua e insira novamente",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "partes movidas separadamente ou espelhadas; exclua e insira novamente",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "em grande parte excluído, ou partes movidas separadamente ou espelhadas; exclua e insira novamente",
  "Şemaları güncelle": "Atualizar diagramas",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "one": "{n} diagrama atualizado no lugar: {list}. Desfaça com U.",

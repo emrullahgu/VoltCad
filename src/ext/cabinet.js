@@ -152,7 +152,7 @@ try {
         })),
         ...unmarkedPlaced(ctx.doc).filter((x) => x.kind === 'tek' || x.kind === 'kolon').map((x) => ({
           severity: 'unchecked', key: `eski|${x.kind}|${x.uid}`, refs: { uids: x.uid ? [x.uid] : [] },
-          message: t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: x.text || t('Kolon şeması') }), fix: t('Çizimi silip PANO penceresinden yeniden yerleştirin'), fixCmd: 'PANO',
+          message: t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: x.text || (x.kind === 'tek' ? t('tek hat ve cetvel') : t('Kolon şeması')) }), fix: t('Çizimi silip PANO penceresinden yeniden yerleştirin'), fixCmd: 'PANO',
         })),
       ],
     }),

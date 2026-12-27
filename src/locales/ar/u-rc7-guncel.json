@@ -47,7 +47,7 @@
  "kolon şeması": "المخطط الرأسي",
  "kaynağı projede yok": "مصدره غير موجود في المشروع",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "وُضع بإصدار أقدم ولا يمكن التعرف على أجزائه؛ احذفه وضعه من جديد",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "نُقلت أجزاؤه منفصلة أو عُكست؛ احذفه وضعه من جديد",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "حُذف معظمه أو نُقلت أجزاؤه منفصلة أو عُكست؛ احذفه وضعه من جديد",
  "Şemaları güncelle": "تحديث المخططات",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "zero": "تم تحديث {n} مخططًا في مكانه: {list}. للتراجع: U.",

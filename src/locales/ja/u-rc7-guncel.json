@@ -32,7 +32,7 @@
  "kolon şeması": "幹線系統図",
  "kaynağı projede yok": "元データがプロジェクトにありません",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "旧バージョンで配置され、構成要素を認識できません。削除して配置し直してください",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "構成要素が個別に移動または鏡像化されています。削除して配置し直してください",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "大部分が削除されているか、構成要素が個別に移動または鏡像化されています。削除して配置し直してください",
  "Şemaları güncelle": "図を更新",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "other": "{n} 個の図をその場で更新しました: {list}。Uで元に戻せます。"

@@ -41,7 +41,7 @@
  "kolon şeması": "схема стояков",
  "kaynağı projede yok": "источника нет в проекте",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "вставлено в старой версии, части не распознаются; удалите и вставьте заново",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "части перемещены по отдельности или отражены; удалите и вставьте заново",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "большая часть удалена либо части перемещены по отдельности или отражены; удалите и вставьте заново",
  "Şemaları güncelle": "Обновить схемы",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "one": "Обновлена на месте {n} схема: {list}. Отмена: U.",

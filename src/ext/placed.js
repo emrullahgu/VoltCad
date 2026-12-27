@@ -5,6 +5,7 @@ import { registerPack, listPacks, evaluate, createContext } from '../rules.js';
 import { PLACED, stalePlaced, unmarkedPlaced, redrawPlaced } from '../panelmark.js';
 import { transformEntity } from '../document.js';
 import { rotate, translate, mul } from '../geometry.js';
+import { projectElecItems } from '../rules/pv-protection.js';
 import { evalOptions } from './rules.js';
 import { t, tn, N_ } from '../i18n.js';
 
@@ -25,12 +26,25 @@ registerPack({
         message: t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: t('KORUMA grafiği') }),
       })),
     ],
+  }, {
+    code: 'GES.CIZIMESKI', scope: 'project', severity: 'warning', title: t('FV tek hat şeması güncel hesaptan farklı'), fix: t('Eski şemayı silip GESSLD ile yeniden çizin'), fixCmd: 'GESSLD',
+    check: (_, ctx) => { // tasarımı projede olan şemayı PVE.SLD denetler
+      const has = new Set(projectElecItems(ctx.project).map((x) => String(x.design.id))), gone = new Map();
+      for (const id of ctx.doc?.order || []) { const e = ctx.doc.items.get(id)?.e, tag = e?.type === 'TEXT' && typeof e.pvSld === 'string' ? e.pvSld : ''; if (tag && !has.has(tag.slice(0, tag.lastIndexOf('|')))) gone.set(tag, gone.get(tag) ?? (e.uid || '')); }
+      return [
+        ...[...gone].map(([tag, uid]) => ({ key: `ges|${tag}`, refs: { uids: uid ? [uid] : [] }, message: `${t('FV tek hat şeması')}: ${t('kaynağı projede yok')}` })),
+        ...unmarkedPlaced(ctx.doc).filter((x) => x.kind === 'ges' && !x.name).map((x) => ({
+          severity: 'unchecked', key: `eski|ges|${x.uid}`, refs: { uids: x.uid ? [x.uid] : [] },
+          message: t('{what}: güncelliği kontrol edilemedi (eski sürümde yerleştirilmiş ya da başlığı silinmiş)', { what: t('FV tek hat şeması') }),
+        })),
+      ];
+    },
   }],
 });
 
 // ---------------- yazdırmadan önce ----------------
 /** Çizimdeki sonuç, yazı ya da şemanın eskidiğini (ya da güncelliğinin bilinmediğini) söyleyen kurallar */
-export const STALE_CODES = new Set(['PANO.CIZIMESKI', 'PANO.SEMAESKI', 'PROT.CIZIMESKI', 'AYDG.BAYAT', 'ARC.LABEL', 'LPS.STALE', 'PVE.SLD']);
+export const STALE_CODES = new Set(['PANO.CIZIMESKI', 'PANO.SEMAESKI', 'PROT.CIZIMESKI', 'GES.CIZIMESKI', 'AYDG.BAYAT', 'ARC.LABEL', 'LPS.STALE', 'PVE.SLD']);
 /** Yazdırma uyarısı ('' : hepsi güncel). Kapatılmış ve yok sayılmış bulgular sayılmaz */
 registry.staleDrawing = () => {
   const H = getHost(), doc = H?.modelDoc, project = H?.project?.() || null;
@@ -47,9 +61,9 @@ registry.staleDrawing = () => {
 const KIND = { tek: N_('tek hat ve cetvel'), kolon: N_('kolon şeması'), koruma: N_('KORUMA grafiği'), ges: N_('FV tek hat şeması') };
 const WHY = {
   gone: N_('kaynağı projede yok'), old: N_('eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin'), locked: N_('kilitli katman'),
-  moved: N_('parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin'), error: N_('hesaplanamadı'),
+  moved: N_('çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin'), error: N_('hesaplanamadı'),
 };
-const nameOf = (x) => (x.kind === 'tek' ? `${x.name}: ${t(KIND.tek)}` : x.text || t(KIND[x.kind]));
+const nameOf = (x) => x.text || (x.kind === 'tek' && x.name ? `${x.name}: ${t(KIND.tek)}` : t(KIND[x.kind]));
 
 /** Eskiyen bütün şemaları yerinde, tek geri alma adımıyla yeniden çizer → {done, left} */
 export function refreshPlaced() {
@@ -59,7 +73,7 @@ export function refreshPlaced() {
   const list = stalePlaced(doc, nowOf(ctx), Object.keys(PLACED));
   const r = redrawPlaced(doc, list, ctx, (e, a, [x, y]) => transformEntity(e, mul(translate(x, y), mul(rotate(a), translate(-x, -y)))));
   if (r.done.length) { doc.addEntities(t('Şemaları güncelle'), r.ents, r.gone); H.renderLayers?.(); H.editor?.sel?.clear?.(); H.editor?.selectionChanged?.(); }
-  const left = [...r.left, ...unmarkedPlaced(doc).map((x) => ({ ...x, why: 'old' }))];
+  const left = [...r.left, ...unmarkedPlaced(doc).filter((x) => !(x.kind === 'ges' && x.name && PLACED.ges.now(ctx, x.name) === `ges|00|${x.name}`)).map((x) => ({ ...x, why: 'old' }))]; // izli FV şeması yazılarından güncel bulunduysa söylenecek bir şey yok
   H.app.message([
     r.done.length ? tn('{n} şema yerinde yenilendi: {list}. Geri almak için U.', r.done.length, { list: r.done.map(nameOf).join(', ') }) : left.length ? '' : t('Yenilenecek şema yok: çizimdekiler güncel.'),
     left.length ? t('Yenilenemedi: {list}.', { list: left.map((x) => `${nameOf(x)} (${t(WHY[x.why])}${x.msg ? `: ${x.msg}` : ''})`).join('; ') }) : '',

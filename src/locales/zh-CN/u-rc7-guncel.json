@@ -32,7 +32,7 @@
  "kolon şeması": "竖向干线图",
  "kaynağı projede yok": "其来源不在项目中",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "由旧版本放置，无法识别其组成部分；请删除后重新放置",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "各部分被分别移动或镜像；请删除后重新放置",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "大部分已删除，或各部分被分别移动或镜像；请删除后重新放置",
  "Şemaları güncelle": "更新图表",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "other": "已原位更新 {n} 个图：{list}。可用 U 撤销。"

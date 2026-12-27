@@ -35,7 +35,7 @@
  "kolon şeması": "Strangschema",
  "kaynağı projede yok": "Quelle fehlt im Projekt",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "mit einer älteren Version platziert, Teile nicht erkennbar; löschen und neu platzieren",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "Teile einzeln verschoben oder gespiegelt; löschen und neu platzieren",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "größtenteils gelöscht, Teile einzeln verschoben oder gespiegelt; löschen und neu platzieren",
  "Şemaları güncelle": "Schaltpläne aktualisieren",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "one": "{n} Schaltplan an Ort und Stelle erneuert: {list}. Mit U rückgängig machen.",

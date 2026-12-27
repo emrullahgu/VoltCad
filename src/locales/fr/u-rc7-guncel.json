@@ -38,7 +38,7 @@
  "kolon şeması": "schéma de colonne montante",
  "kaynağı projede yok": "sa source n’est pas dans le projet",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "placé avec une ancienne version, ses éléments ne sont pas reconnus ; supprimez-le et placez-le de nouveau",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "ses éléments ont été déplacés séparément ou mis en miroir ; supprimez-le et placez-le de nouveau",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "en grande partie supprimé, ou éléments déplacés séparément ou mis en miroir ; supprimez-le et placez-le de nouveau",
  "Şemaları güncelle": "Actualiser les schémas",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "one": "{n} schéma actualisé sur place : {list}. Annulez avec U.",

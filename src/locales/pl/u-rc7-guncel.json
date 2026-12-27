@@ -41,7 +41,7 @@
  "kolon şeması": "schemat pionów",
  "kaynağı projede yok": "brak źródła w projekcie",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "wstawiono w starszej wersji, części nierozpoznane; usuń i wstaw ponownie",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "części przesunięto osobno lub odbito lustrzanie; usuń i wstaw ponownie",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "większość usunięto albo części przesunięto osobno lub odbito lustrzanie; usuń i wstaw ponownie",
  "Şemaları güncelle": "Aktualizuj schematy",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "one": "Odświeżono na miejscu {n} schemat: {list}. Cofnij przez U.",

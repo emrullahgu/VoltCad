@@ -38,7 +38,7 @@
  "kolon şeması": "esquema de montantes",
  "kaynağı projede yok": "su origen no está en el proyecto",
  "eski sürümde yerleştirilmiş, parçaları tanınmıyor; silip yeniden yerleştirin": "colocado con una versión anterior, no se reconocen sus partes; bórrelo y vuelva a colocarlo",
- "parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "sus partes se movieron por separado o se reflejaron; bórrelo y vuelva a colocarlo",
+ "çoğu silinmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış; silip yeniden yerleştirin": "se borró en su mayor parte, o sus partes se movieron por separado o se reflejaron; bórrelo y vuelva a colocarlo",
  "Şemaları güncelle": "Actualizar esquemas",
  "{n} şema yerinde yenilendi: {list}. Geri almak için U.": {
   "one": "{n} esquema actualizado en su sitio: {list}. Deshaga con U.",

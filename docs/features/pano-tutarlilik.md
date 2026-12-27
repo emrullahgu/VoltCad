@@ -106,12 +106,13 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Şemanın yeri, boyu, dönüklüğü ve katmanı korunur. Kopyalanmış şemaların her biri kendi yerinde yenilenir. Güncel şemaya dokunulmaz.
 - Yalnız programın çizdiği nesneler değişir; şemanın çevresine elle eklediğiniz çizgi, yazı ve ölçü kalır. Programın yazdığı bir yazıyı elle değiştirdiyseniz yenilenen şemada güncel değer yazar.
 - Bütün yenileme tek geri alma adımıdır (`U`).
-- Yenilenemeyen şema olduğu gibi kalır ve nedeni yazılır: panosu projede yok, katmanı kilitli, eski sürümde yerleştirilmiş, parçaları ayrı ayrı taşınmış ya da aynalanmış.
+- Yenilenemeyen şema olduğu gibi kalır ve nedeni yazılır: panosu projede yok, katmanı kilitli, eski sürümde yerleştirilmiş, başlığı ya da çoğu silinmiş, parçaları (ör. yalnız cetveli) ayrı taşınmış ya da aynalanmış.
+- Bütünüyle sildiğiniz bölüm (ör. cetvel) geri gelmez. Şemadan elle kopyaladığınız parçalar yerinde kalır ve yenilenmez.
 - Yazdırma penceresi, önizleme, `-PLOT` ve `PUBLISH` çizimde eski ya da güncelliği bilinmeyen sonuç varsa bunu yazar; yazdırma durdurulmaz. Ayrıntı MESAJLAR paletindedir.
 
 ## Pano adı ve silme
 
-- Pano adı değişince çizimdeki semboller, linye güzergâhları ve etiketleri, ağ modelindeki bara / şalter başvuruları ve hesap ayarları da değişir; tek geri alma adımıdır. Yeni adın silinmiş panodan kalan ayarı varsa geri almada eski hâline döner. Çizimdeki ark etiketi ve 3B tava kablo seçimi de yeni adı izler; hak ediş kayıtlarında ölçümün yapıldığı ad kalır (`src/panelkeys.js`). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması yenilenmez.
+- Pano adı değişince çizimdeki semboller, linye güzergâhları ve etiketleri, ağ modelindeki bara / şalter başvuruları ve hesap ayarları da değişir; tek geri alma adımıdır. Yeni adın silinmiş panodan kalan ayarı varsa geri almada eski hâline döner. Çizimdeki ark etiketi ve 3B tava kablo seçimi de yeni adı izler; hak ediş kayıtlarında ölçümün yapıldığı ad kalır (`src/panelkeys.js`). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması kendiliğinden yenilenmez; `SEMAGUNCELLE` yeni adıyla yeniden çizer.
 - SEMAURET sayfaları ve yol verme seçimleri de yeni ada bağlanır; sayfadaki yazı eski adı taşır, `PANO.SEMAESKI` bunu bildirir ve SEMAURET sayfayı cihaz tanımlarını koruyarak yeniler.
 - Silinen panonun tali panoları üst panoya bağlanır; silinen panoda tanımlı topraklama sistemini, kök silindiyse onun besleme şeklini alır (tali panonun kendi alanı hesapta kullanılmadığı için Σ%e sınırı değişmez). Çizimde kalan semboller bildirilir.
 - Pencerede silinen devrenin ağ modeli ve hesap ayarları (şalter durumu, faz bağlantısı, kalkış sırası, TCC / ark kaydı, 3B tava seçimi) da silinir; aynı numarayı alan yeni devreye geçmez. HARMONIK satırının adı kullanıcınındır, değişmez.

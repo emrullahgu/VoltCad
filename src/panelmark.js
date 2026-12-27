@@ -1,8 +1,8 @@
 // Çizime yerleştirilen tek hat + pano cetveli ve kolon şeması, yerleştirildiği andaki sonucu taşır ("Uygun", ana şalter, adlar) ve
 // kendiliğinden yenilenmez. Başlık yazısındaki _panoCiz işareti (tür|özet|pano adı) cetvel sonradan değişince bunu bildirmeyi sağlar.
 // Özet dilden bağımsızdır: belge dilini değiştirmek çizimi eski yapmaz. KORUMA grafiği de aynı işareti taşır.
-// Çizimin her nesnesinde _cizim üyelik işareti (anahtar|x|y|katman; x, y yazı boyu biriminde ekleme noktasından) vardır: SEMAGUNCELLE yalnız
-// programın çizdiği nesneleri yeniler, elle eklenenlere dokunmaz. Saf mantık, DOM yok. Kurallar ve komut: src/ext/placed.js, src/ext/cabinet.js PANO.CIZIMESKI
+// Çizimin her nesnesinde _cizim üyelik işareti (anahtar|sıra/toplam|x|y|katman; x, y yazı boyu biriminde ekleme noktasından) vardır: SEMAGUNCELLE
+// yalnız programın çizdiği nesneleri yeniler, elle eklenenlere ve çizimden elle kopyalanan parçalara dokunmaz. Saf mantık, DOM yok. Kurallar ve komut: src/ext/placed.js, src/ext/cabinet.js PANO.CIZIMESKI
 import { cableShown } from './cabletext.js';
 
 export const PLACED_FLAG = '_panoCiz', MEMBER_FLAG = '_cizim';
@@ -15,14 +15,14 @@ const boxSig = (p, r) => [p.name, p.parent || '', r2(r?.Pk), r2(r?.Pt), r?.main 
 /** Tek hat + cetvel işareti. st: panelStatus(pn, res) */
 export const panelMark = (pn, res, st) => `tek|${hash(JSON.stringify([boxSig(pn, res), res.rows.map(rowSig), r2(res.ks), r2(res.demand?.k), r2(res.It), r2(res.Imax), [pn.mainRcd || 0, pn.mainRcdType || ''], st.status, st.bad, st.unk, st.level.map((q) => q.code)]))}|${pn.name}`;
 /** Kolon şeması işareti (bütün panolar) */
-export const riserMark = (list, res) => `kolon|${hash(JSON.stringify(list.map((p) => [...boxSig(p, res.get(p.name)), r2(res.get(p.name)?.Ik3)])))}|`;
+export const riserMark = (list, res) => `kolon|${hash(JSON.stringify(list.map((p) => [...boxSig(p, res.get(p.name)), r2(res.get(p.name)?.Ik3), ...(res.get(p.name)?.cumUnk ? ['?'] : [])])))}|`; // bilinmeyen düşüm "?" yazılır; bilinende eski sürümün işareti aynı kalır
 export const parsePlaced = (v) => { const m = /^(tek|kolon|koruma|ges)\|([0-9a-z]{2,20})\|([^]*)$/.exec(typeof v === 'string' ? v : ''); return m ? { kind: m[1], sig: m[2], name: m[3] } : null; };
 
 /** KORUMA grafiği işareti. m: chartModel sonucu; hatalı modelde null */
 export const chartMark = (m, st) => {
   if (!m || m.error) return null;
-  const n = (v) => (Number.isFinite(+v) ? +(+v).toPrecision(5) : null), devs = (st?.devices || []).map((d) => [d.name || '', d.kind, ...['U', 'Sr', 'uk', 'In', 'Ii'].map((k) => n(d[k])), d.conn || '', d.type || '', d.curve || '']);
-  return `koruma|${hash(JSON.stringify([st?.title || '', devs, n(m.Ub), n(m.I0), n(m.I1), n(m.T0), n(m.T1), m.curves.map((c) => c.pts.map((q) => q.map(n))), m.vlines.map((v) => n(v.I)), m.marks.map((k) => [n(k.I), n(k.t), k.shape])]))}|`;
+  const n = (v) => (Number.isFinite(+v) ? +(+v).toPrecision(5) : null), devs = (st?.devices || []).map((d) => [d.name || '', d.kind, ...['U', 'U1', 'U2', 'Sr', 'uk', 'In', 'Ii'].map((k) => n(d[k])), d.conn || '', d.type || '', d.curve || '']);
+  return `koruma|${hash(JSON.stringify([st?.title || '', devs, n(m.Ub), n(m.I0), n(m.I1), n(m.T0), n(m.T1), m.curves.map((c) => c.pts.map((q) => q.map(n))), m.vlines.map((v) => [n(v.I), v.dev || '']), m.marks.map((k) => [n(k.I), n(k.t), k.shape])]))}|`;
 };
 
 /**
@@ -35,11 +35,11 @@ const refPoint = (e) => (e.type === 'TEXT' && (e.halign || e.valign) && e.endPoi
 export function tagDrawing(ents, [x, y], h, mark, anchor = ents.find((e) => e.type === 'TEXT')) {
   const m = parsePlaced(mark), key = m && hash(`${m.kind}|${m.name}`), r = (v) => Math.round(v * 1e5) / 1e5 + 0;
   if (!m || !anchor) return ents;
-  for (const e of ents) { const p = refPoint(e); e[MEMBER_FLAG] = `${key}|${r((p.x - x) / h)}|${r((p.y - y) / h)}|${e.layer}`; }
+  for (const [i, e] of ents.entries()) { const p = refPoint(e); e[MEMBER_FLAG] = `${key}|${i}/${ents.length}|${r((p.x - x) / h)}|${r((p.y - y) / h)}|${e.layer}`; }
   anchor[PLACED_FLAG] = mark;
   return ents;
 }
-export const parseMember = (v) => { const m = /^([0-9a-z]{2,20})\|(-?[\d.]+(?:e-?\d+)?)\|(-?[\d.]+(?:e-?\d+)?)\|([^]+)$/.exec(typeof v === 'string' ? v : ''); return m ? { key: m[1], x: +m[2], y: +m[3], layer: m[4] } : null; };
+export const parseMember = (v) => { const m = /^([0-9a-z]{2,20})\|(\d+)\/(\d+)\|(-?[\d.]+(?:e-?\d+)?)\|(-?[\d.]+(?:e-?\d+)?)\|([^]+)$/.exec(typeof v === 'string' ? v : ''); return m ? { key: m[1], i: +m[2], n: +m[3], x: +m[4], y: +m[5], layer: m[6] } : null; };
 
 /** İşaretli yazıdan çizimin bugünkü yeri: {at, h, rot, to(x, y)}; üyelik işareti yoksa null */
 function frameOf(e) {
@@ -50,29 +50,42 @@ function frameOf(e) {
 }
 
 /**
- * Eski çizimleri yerinde yeniden üretir (gone: silinecekler, ents: yeni nesneler; çizime çağıran yazar): aynı köşe, boy, dönüklük ve katman. Kopyalanmış çizimlerin üyeleri aynı anahtarı taşır;
- * nesne, beklenen yerine en yakın olduğu çizimindir.
- * @param {{kind, name, id}[]} list stalePlaced çıktısı @param {(e, rot, at) => void} rotate nesneyi yerinde döndürür
- * @returns {{gone: object[], ents: object[], done: object[], left: (object & {why: 'gone'|'old'|'locked'|'moved'|'error', msg?: string})[]}}
+ * Üyeleri çizimlerine dağıtır. Kopyalanmış çizimlerin üyeleri aynı anahtarı taşır: nesne, beklenen yerine en yakın olduğu çizimindir. Bir çizimde
+ * her sıradan bir nesne vardır; fazlası elle kopyalanmış parça ya da başlığı silinmiş kopyadır (stray), hiçbir çizimin sayılmaz.
  */
-export function redrawPlaced(doc, list, ctx, rotate) {
-  const frames = new Map(), own = new Map(), out = { gone: [], ents: [], done: [], left: [] };
-  for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e?.[PLACED_FLAG]) { const f = frameOf(e); if (f) frames.set(id, f); } }
-  for (const id of doc.order) {
+function membersOf(doc) {
+  const frames = new Map(), own = new Map(), stray = [];
+  for (const id of doc?.order || []) { const e = doc.items.get(id)?.e; if (e?.[PLACED_FLAG]) { const f = frameOf(e); if (f) { frames.set(id, f); own.set(id, new Map()); } } }
+  for (const id of doc?.order || []) {
     const e = doc.items.get(id)?.e, g = e?.[MEMBER_FLAG] ? parseMember(e[MEMBER_FLAG]) : null, p = g && refPoint(e);
     if (!p) continue;
     let best = null, d = Infinity;
     for (const [a, f] of frames) if (f.key === g.key) { const [x, y] = f.to(g.x, g.y), q = Math.hypot(p.x - x, p.y - y) / f.h; if (q < d) { d = q; best = a; } }
-    if (best != null) own.set(best, [...(own.get(best) || []), { id, e, g, d }]);
+    const m = { id, e, g, d }, l = own.get(best), was = l?.get(g.i);
+    if (!l || (was && was.d <= d)) stray.push(m); else { if (was) stray.push(was); l.set(g.i, m); }
   }
+  return { frames, own, stray };
+}
+
+/**
+ * Eski çizimleri yerinde yeniden üretir (gone: silinecekler, ents: yeni nesneler; çizime çağıran yazar): aynı köşe, boy, dönüklük ve katman.
+ * @param {{kind, name, id}[]} list stalePlaced çıktısı @param {(e, rot, at) => void} rotate nesneyi yerinde döndürür
+ * @returns {{gone: object[], ents: object[], done: object[], left: (object & {why: 'gone'|'old'|'locked'|'moved'|'error', msg?: string})[]}}
+ */
+export function redrawPlaced(doc, list, ctx, rotate) {
+  const { frames, own } = membersOf(doc), out = { gone: [], ents: [], done: [], left: [] };
   for (const x of list) {
-    const f = frames.get(x.id), mine = own.get(x.id) || [], w = PLACED[x.kind], leave = (why, msg) => out.left.push({ ...x, why, msg });
+    const f = frames.get(x.id), mine = [...(own.get(x.id)?.values() || [])], w = PLACED[x.kind], leave = (why, msg) => out.left.push({ ...x, why, msg });
     if (x.gone) { leave('gone'); continue; }
     if (!f) { leave('old'); continue; }
     if (mine.some((m) => doc.isLocked({ e: m.e }))) { leave('locked'); continue; }
-    if (mine.filter((m) => m.d / w.k < 0.5).length * 2 < mine.length) { leave('moved'); continue; } // aynalanmış ya da parça parça taşınmış
+    const far = (l) => l.filter((m) => m.d / w.k >= 0.5).length, apart = [...new Set(mine.map((m) => m.g.layer))].some((L) => { const l = mine.filter((m) => m.g.layer === L), n = far(l); return n > 2 && n * 2 > l.length; });
+    if (apart || far(mine) * 2 > mine.length) { leave('moved'); continue; } // aynalanmış ya da bir bölümü (cetvel gibi) ayrı taşınmış
+    const all = mine[0]?.g.n || 0, kept = new Set(mine.map((m) => m.g.layer));
+    if (mine.length * 10 < all) { leave('moved'); continue; } // yalnız başlığı kopyalanmış ya da çoğu silinmiş
     let ents;
-    try { ents = w.draw(ctx, x.name, f.at, f.h); } catch (err) { leave('error', err.message); continue; }
+    try { ents = w.draw(ctx, x.name, f.at, f.h); if (mine.length < all) ents = ents.filter((e) => kept.has(e.layer)); } // bütünüyle silinmiş bölüm (cetvel gibi) geri gelmez
+    catch (err) { leave('error', err.message); continue; }
     const now = new Map(); // üretilen katman → nesnelerin çoğunun şimdiki katmanı
     for (const m of mine) { const c = now.get(m.g.layer) || now.set(m.g.layer, new Map()).get(m.g.layer); c.set(m.e.layer, (c.get(m.e.layer) || 0) + 1); }
     for (const e of ents) { const c = now.get(e.layer); if (c) e.layer = [...c].sort((a, b) => b[1] - a[1])[0][0]; if (f.rot) rotate(e, f.rot, f.at); }
@@ -98,16 +111,23 @@ export function stalePlaced(doc, now, kinds = ['tek', 'kolon']) {
   return out;
 }
 
-/** İşareti olmayan (eski sürümde yerleştirilmiş ya da başlığı silinmiş) çizimler: güncelliği bilinemez. [{kind, text, uid}] */
+/** İşareti olmayan (eski sürümde yerleştirilmiş ya da başlığı silinmiş) çizimler: güncelliği bilinemez. [{kind, text, uid, name?}]; name: FV şemasının tasarımı, güncelliği yazılarından bilinir (sldDrift) */
 export function unmarkedPlaced(doc) {
-  const out = [], seen = { 'E-KOLON': null, 'E-KORUMA-TCC': null }, ges = new Map();
+  const out = [], seen = { 'E-KOLON': null, 'E-KORUMA-TCC': null }, ges = new Map(); let fv = null; // fv: tasarım kimliği yazılmamış (rc.5 ve öncesi) FV şeması
   for (const id of doc?.order || []) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'TEXT') continue;
-    if (e.pvSld) ges.set(e.pvSld, ges.get(e.pvSld) || !!e[PLACED_FLAG]);
+    if (e.pvSld) { const g = ges.get(e.pvSld) || ges.set(e.pvSld, { ok: false, name: e.pvSld, uid: e.uid || '' }).get(e.pvSld); g.ok ||= !!e[PLACED_FLAG]; } else if (e.layer === 'FV-TEKHAT-YAZI') fv ??= e.uid || '';
     if (e.layer === 'E-TEK-HAT') { if (e.colorIndex === 2 && !e[PLACED_FLAG]) out.push({ kind: 'tek', text: String(e.text || ''), uid: e.uid || '' }); } else if (e.layer in seen) { if (e[PLACED_FLAG]) seen[e.layer] = false; else seen[e.layer] ??= e.uid || ''; }
   }
   for (const [layer, uid] of Object.entries(seen)) if (uid || uid === '') out.push({ kind: layer === 'E-KOLON' ? 'kolon' : 'koruma', text: '', uid });
-  for (const ok of ges.values()) if (!ok) out.push({ kind: 'ges', text: '', uid: '' });
+  for (const x of ges.values()) if (!x.ok) out.push({ kind: 'ges', name: x.name, text: '', uid: x.uid });
+  if (fv != null && !ges.size) out.push({ kind: 'ges', text: '', uid: fv });
+  const lost = new Map(), told = new Set(out.map((x) => x.uid)); // başlığı silinmiş kopya: çizimin en az yarısı sahipsiz
+  for (const m of membersOf(doc).stray) lost.set(m.g.key, [...(lost.get(m.g.key) || []), m]);
+  for (const l of lost.values()) {
+    const L = l[0].g.layer, kind = L === 'E-KOLON' ? 'kolon' : L === 'E-KORUMA-TCC' ? 'koruma' : L.startsWith('FV-') ? 'ges' : 'tek';
+    if (new Set(l.map((m) => m.g.i)).size * 2 >= l[0].g.n && !l.some((m) => told.has(m.e.uid || ''))) out.push({ kind, text: '', uid: l[0].e.uid || '' });
+  }
   return out;
 }
