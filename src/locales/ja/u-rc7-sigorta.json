@@ -36,5 +36,6 @@
   "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "{I}まで選択性あり、それを超える範囲は確認できませんでした：{why}",
   "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "ヒューズのI²t値が未入力です。規格の1:1.6則が根拠となるのは、NH形で16 A以上のgG同士、かつ試験電流までです",
   "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}：通過I²t値は{U} Vでの値で、使用電圧が不明です",
-  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}：{I} Aに対して入力された唯一のI²t値を、より大きい電流でも有効と仮定しました"
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}：{I} Aに対して入力された唯一のI²t値を、より大きい電流でも有効と仮定しました",
+  "üst kesicinin kapatılamayan sabit ani açması (dayanım sınırı) olmadığı kabul edildi": "上位遮断器に、無効にできない固定瞬時引外し（耐量限界）がないと仮定しました"
 }

@@ -180,3 +180,9 @@ test('bağımsız denetim: kanıtsız "tam seçici" verilmez', () => {
   const f40 = F(40, { fuseSys: '' }, { curves: { unit: 'A', min: [[52, 3600], [80, 20], [300, 1], [600, 0.06], [1200, 0.01]], max: [[64, 3600], [100, 20], [340, 1], [650, 0.06], [1300, 0.01]] } });
   r = E(f40, M('C', 32), 900); assert.ok(r.overloadOverlap); assert.equal(r.level, 'bilinmiyor'); assert.doesNotMatch(pairText(r), /bölgesi ayrık|ayrık \(/);
 });
+
+test('üstte ani açması kapalı elektronik kesici: kapatılamayan sabit ani açma kabulü sonuçta yazılır', () => {
+  const etu = (Ii) => newTccDevice('ETU-LSIG', { In: 630, settings: { Ir: 1, tr: 10, Isd: 6, tsd: 0.3, Ii } });
+  let r = E(etu(null), F(100), 20000); assert.equal(r.level, 'tam'); assert.match(pairText(r), /doğrulayın: .*sabit ani açması/);
+  r = E(etu(12), F(100), 2000); assert.equal(r.level, 'tam'); assert.doesNotMatch(pairText(r), /sabit ani açması/);
+});

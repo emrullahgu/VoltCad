@@ -36,5 +36,6 @@
   "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "selective up to {I}, above it could not be checked: {why}",
   "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "the I²t values of the fuses are not entered; the 1:1.6 rule of the standard is proof only for gG pairs with NH bodies from 16 A and up to the test current",
   "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}: the let-through I²t value applies to {U} V, the operating voltage is unknown",
-  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: the single I²t value entered for {I} A was assumed valid at higher currents too"
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: the single I²t value entered for {I} A was assumed valid at higher currents too",
+  "üst kesicinin kapatılamayan sabit ani açması (dayanım sınırı) olmadığı kabul edildi": "the upstream breaker is assumed to have no fixed instantaneous release (withstand limit) that cannot be switched off"
 }

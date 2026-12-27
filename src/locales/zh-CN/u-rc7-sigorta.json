@@ -36,5 +36,6 @@
   "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "{I} 以内具有选择性，超过部分无法检查：{why}",
   "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "未输入熔断器的 I²t 值；标准的 1:1.6 规则仅对 16 A 及以上、NH 型 gG 熔断器组合且在试验电流以内可作为依据",
   "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}：允通 I²t 值对应 {U} V，工作电压未知",
-  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}：假定针对 {I} A 输入的唯一 I²t 值在更大电流下同样有效"
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}：假定针对 {I} A 输入的唯一 I²t 值在更大电流下同样有效",
+  "üst kesicinin kapatılamayan sabit ani açması (dayanım sınırı) olmadığı kabul edildi": "假定上级断路器没有不可关闭的固定瞬时脱扣（耐受极限）"
 }

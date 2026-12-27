@@ -36,5 +36,6 @@
   "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "selettivo fino a {I}, oltre non è verificabile: {why}",
   "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "i valori I²t dei fusibili non sono inseriti; la regola 1:1,6 della norma vale come prova solo per coppie gG di tipo NH da 16 A in su e fino alla corrente di prova",
   "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}: il valore I²t passante vale per {U} V, la tensione di esercizio non è nota",
-  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: l’unico valore I²t inserito per {I} A è stato assunto valido anche per correnti maggiori"
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: l’unico valore I²t inserito per {I} A è stato assunto valido anche per correnti maggiori",
+  "üst kesicinin kapatılamayan sabit ani açması (dayanım sınırı) olmadığı kabul edildi": "si è assunto che l’interruttore a monte non abbia uno sgancio istantaneo fisso non disattivabile (limite di tenuta)"
 }

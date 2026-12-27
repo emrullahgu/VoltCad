@@ -36,5 +36,6 @@
   "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "انتقائي حتى {I}، وما فوقه تعذّر فحصه: {why}",
   "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "لم تُدخل قيم I²t للمصهرين؛ قاعدة 1:1.6 في المواصفة دليل فقط لأزواج gG ذات جسم NH من 16 A فأعلى وحتى تيار الاختبار",
   "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}: قيمة I²t الممرَّرة تخص {U} V وجهد التشغيل غير معروف",
-  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: افتُرض أن قيمة I²t الوحيدة المُدخلة عند {I} A صالحة أيضًا للتيارات الأعلى"
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: افتُرض أن قيمة I²t الوحيدة المُدخلة عند {I} A صالحة أيضًا للتيارات الأعلى",
+  "üst kesicinin kapatılamayan sabit ani açması (dayanım sınırı) olmadığı kabul edildi": "افتُرض أن القاطع العلوي ليس له فصل لحظي ثابت لا يمكن تعطيله (حد التحمل)"
 }

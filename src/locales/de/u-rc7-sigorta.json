@@ -36,5 +36,6 @@
   "{I} değerine kadar seçici, üstü kontrol edilemedi: {why}": "selektiv bis {I}, darüber nicht prüfbar: {why}",
   "sigortaların I²t değerleri girilmedi; standardın 1:1,6 kuralı yalnız NH gövdeli, 16 A ve üstü gG çiftte ve deney akımına kadar kanıttır": "Die I²t-Werte der Sicherungen sind nicht eingegeben; die 1:1,6-Regel der Norm gilt nur für gG-Paare der Bauform NH ab 16 A und nur bis zum Prüfstrom als Nachweis",
   "{dev}: geçirilen I²t değeri {U} V içindir, çalışma gerilimi bilinmiyor": "{dev}: Der Durchlass-I²t-Wert gilt für {U} V, die Betriebsspannung ist unbekannt",
-  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: Der einzelne für {I} A eingegebene I²t-Wert wurde auch für höhere Ströme als gültig angenommen"
+  "{dev}: {I} A için girilen tek I²t değeri daha yüksek akımda da geçerli kabul edildi": "{dev}: Der einzelne für {I} A eingegebene I²t-Wert wurde auch für höhere Ströme als gültig angenommen",
+  "üst kesicinin kapatılamayan sabit ani açması (dayanım sınırı) olmadığı kabul edildi": "Es wurde angenommen, dass der vorgeschaltete Leistungsschalter keine nicht abschaltbare feste Schnellauslösung (Stehstromgrenze) hat"
 }
