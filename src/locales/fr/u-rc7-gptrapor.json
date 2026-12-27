@@ -1,0 +1,7 @@
+{
+  "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "Devis incomplet : une partie du métré n’a pas pu être obtenue, les montants ne sont pas définitifs.",
+  "Eklenti metraj bölümü alınamadı: {msg}": "La section de métré de l’extension n’a pas pu être obtenue : {msg}",
+  "Pano dağılımı": "Répartition par tableau",
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "Le calcul thermique utilise le total non arrondi des lignes : P = {P} W.",
+  "Hesaba katılmayan blok var (armatür tipi ya da montaj yüksekliği belirsiz), \"uygun\" kararı verilmez: {list}": "Certains blocs n’ont pas été pris en compte (type de luminaire ou hauteur de montage inconnus), la conformité ne peut pas être confirmée : {list}"
+}

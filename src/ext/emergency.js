@@ -719,6 +719,6 @@ registerReportSection((D) => {
   for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(tOut('Kamaşma: tip {typeId}, h {h} m — Imax {Imax} cd / sınır {limit} cd {v}', { typeId: g.typeId, h: fmtO(g.h), Imax: fmtO(g.Imax, 0), limit: fmtO(g.limit, 0), v: kararImi(g.ok) }), 8.5);
   // eksik girdiler ve denetlenemeyen ölçütler raporda da adıyla yazılır (süre, acil akı, Ra, örnek fotometri)
   for (const f of toFindings(last.results, { out: true }).filter((x) => x.severity === 'unchecked' || x.code === 'EM.SURE' || x.code === 'EM.ORNEK')) D.para(`${f.severity === 'unchecked' ? '? ' : ''}${f.message}`, 8.5);
-  for (const x of (last.issues || []).slice(0, 20)) D.para(`⚠ ${toOut(x)}`, 8.5);
+  for (const x of last.issues || []) D.para(`⚠ ${toOut(x)}`, 8.5);
   D.para(tOut('Not: ') + disclaimerOut(), 8.5, { color: '0.3 0.3 0.35' });
 });

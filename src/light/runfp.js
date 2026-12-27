@@ -67,10 +67,14 @@ export function checkRun(run, ctx, tr = tOut) {
   return why.length ? { ...run, stale: why.join(', ') } : { ...run };
 }
 
-/** Elektrik raporu notları: bayat ve denetlenemeyen koşular */
+/** Hesaba katılamayan armatürü olan koşu: sonuç eksik ışıkla bulunmuştur, sağlanan sınır kanıt sayılmaz (pencere uyarısının rapordaki karşılığı) */
+export const skippedNote = (list) => tOut('Hesaba katılmayan blok var (armatür tipi ya da montaj yüksekliği belirsiz), "uygun" kararı verilmez: {list}', { list: list.join('; ') });
+/** Elektrik raporu notları: bayat, eksik armatürlü ve denetlenemeyen koşular */
 export function runNotes(D, runs) {
   const list = (l) => l.map((r) => `${r.name || '—'}${r.stale ? ` (${r.stale})` : ''}`).join('; ');
   const bayat = runs.filter((r) => r.stale), eski = runs.filter((r) => r.unverified);
   if (bayat.length) D.para(tOut('BAYAT sonuç: çizim hesaptan sonra değişti, değerler eski duruma aittir — yeniden hesaplayın: {list}', { list: list(bayat) }), 9, { bold: true });
+  const eksik = runs.filter((r) => r.skipped > 0);
+  if (eksik.length) D.para(skippedNote(eksik.map((r) => `${r.name || '—'}: ${r.skipped}`)), 9, { bold: true });
   if (eski.length) D.para(tOut('Eski sürümle kaydedilmiş sonuç; çizimle güncelliği denetlenemedi — yeniden hesaplayın: {list}', { list: list(eski) }), 9, { bold: true });
 }

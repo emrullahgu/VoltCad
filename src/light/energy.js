@@ -25,7 +25,7 @@ import { tData } from '../i18n-data.js';
 export const DEFAULTS = DEFAULTS_JSON;
 export const LPD_LIMITS = LPD_JSON;
 export const SAMPLE_LABEL = t('Kurgusal örnek — gerçek ürün verisi değildir');
-export const LIMITS = Object.freeze({ zones: 500, drivers: 200, results: 200, schedule: 64, name: 80, groups: 256 });
+export const LIMITS = Object.freeze({ zones: 500, drivers: 200, schedule: 64, name: 80, groups: 256 });
 export const CLAUSE = Object.freeze({
   leni: t('EN 15193-1:2017 §6 basit yöntem (madde no. doğrulanmalı)'),
   mcb: t('IEC 60898-1 anlık açma aralıkları B 3–5, C 5–10, D 10–20 × In (tablo no. doğrulanmalı)'),
@@ -148,7 +148,8 @@ export function lpdCheck(r, profile) {
   const missing = [];
   if (a == null && b == null) missing.push(t('profilde LPD sınırı'));
   if ((a != null || b != null) && !(r?.lpd > 0)) missing.push(t('armatür gücü ya da alan')) /* 0 W/m²: güç girilmemiş ya da armatür yok */;
-  if (r?.unknown > 0) missing.push(t('{n} armatürün gücü', { n: r.unknown }));
+  const nUnk = (r?.unknown || 0) + (r?.skipped || 0); // skipped: tipi çözülemediği için hesaba hiç katılmayan
+  if (nUnk > 0) missing.push(t('{n} armatürün gücü', { n: nUnk }));
   if (b != null && r?.lpd > 0 && !(r?.lpdn > 0)) missing.push(t('ortalama aydınlık Ē'));
   return { ok: fails.length ? false : missing.length ? null : true, fails, missing, profile };
 }

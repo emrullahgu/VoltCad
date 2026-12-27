@@ -1,0 +1,7 @@
+{
+  "Keşif eksik: metrajın bir bölümü alınamadı, tutarlar kesin değildir.": "Kosztorys niepełny: nie udało się uzyskać części przedmiaru, kwoty nie są ostateczne.",
+  "Eklenti metraj bölümü alınamadı: {msg}": "Nie udało się uzyskać sekcji przedmiaru z dodatku: {msg}",
+  "Pano dağılımı": "Podział na rozdzielnice",
+  "Isıl hesapta satırların yuvarlanmamış toplamı kullanılır: P = {P} W.": "Obliczenie cieplne używa niezaokrąglonej sumy wierszy: P = {P} W.",
+  "Hesaba katılmayan blok var (armatür tipi ya da montaj yüksekliği belirsiz), \"uygun\" kararı verilmez: {list}": "Niektóre bloki pominięto w obliczeniach (nieznany typ oprawy lub wysokość montażu), nie można potwierdzić zgodności: {list}"
+}

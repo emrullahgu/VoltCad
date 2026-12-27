@@ -14,6 +14,7 @@
 - Hesap sekmesi → "Noktasal aydınlık düzeyi (fotometri)": tek armatür, tek nokta kontrolü (dosyadan I(C,γ) ya da elle I) ve rapora aktarılacak sonuçların listesi/silinmesi.
 - Rapor (`RAPOR`): "3A. Ek hesaplar" altında alan başına tablo; veriler .vcad ile saklanır. Armatür tiplerinin dosya metinleri de proje verisinde (sıkıştırılmış) tutulur; sınırlar için bkz. illum.md (Saklama).
 - Koşuda kullanılan armatürler, alan sınırı ve hesap girdileri sonuçla saklanır (`src`). Armatür taşınır, silinir, tipi değişir, alana armatür eklenir ya da sınır değişirse rapor sonucu **BAYAT** yazar; LPD ve UGR sonuçları da böyledir. MESAJLAR paletinde `aydinlatma-guncel` paketi (`src/ext/lightreport.js`) bayat sonuçları ve plandaki ARMYERLES özetlerini listeler. Kaynağı saklanmamış eski koşu denetlenemez.
+- Tipi ya da montaj yüksekliği belirsiz olduğu için hesaba katılmayan blok varsa sonuç raporda sayısıyla yazılır; mahal ve güç yoğunluğu (LPD) sınırı "uygun" sayılmaz. Blok armatürse tip atayın, değilse seçime almayın.
 - Seçimde genel armatürlerle birlikte yalnız acil çalışan armatür (`VC_ACIL_AYD`) varsa hesaba katılmaz ve bildirilir.
 
 **Bağıntılar**

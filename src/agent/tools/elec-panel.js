@@ -11,7 +11,7 @@
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
 import { selDeviceText } from '../../selectivity.js';
 import { icnStatus, loopMissText } from '../../rules/panel-level.js';
-import { known, computeProject, computePanel, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
+import { known, computeProject, computePanel, rowIb, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
 import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, rd, checkInput, fitElec } from './elec-size.js';
 import { t } from '../../i18n.js';
 
@@ -51,7 +51,7 @@ export function scheduleRow(pn, r) {
   const issues = rowIssues(pn, r);
   return {
     no: String(r.no), desc: r.desc || '', kind: r.virtual ? 'tali' : r.kind, phase: r.phase, P_kW: rd(r.P, 3), P_el_kW: rd(r.Pel, 3), cos_phi: rd(r.cos, 3),
-    Ib_A: rd(r.I, 2), In_A: r.InUsed ?? null, ...(r.mccb ? { curve: null, device: 'MCCB', Ii_A: r.IiUsed, Ii_assumed: r.IiAssumed } : { curve: r.curve || 'B' }), ...(r.ownDev ? { device_record: selDeviceText(r.ownDev), Ia_A: Number.isFinite(r.loop?.Ia) ? rd(r.loop.Ia, 0) : null } : {}), rcd: r.rcd ? `${+r.rcdIdn || 30} mA ${r.rcdType || 'A'}` : null,
+    Ib_A: rd(rowIb(r), 2), In_A: r.InUsed ?? null, ...(r.mccb ? { curve: null, device: 'MCCB', Ii_A: r.IiUsed, Ii_assumed: r.IiAssumed } : { curve: r.curve || 'B' }), ...(r.ownDev ? { device_record: selDeviceText(r.ownDev), Ia_A: Number.isFinite(r.loop?.Ia) ? rd(r.loop.Ia, 0) : null } : {}), rcd: r.rcd ? `${+r.rcdIdn || 30} mA ${r.rcdType || 'A'}` : null,
     cable: r.cable || '', S_mm2: +r.S || null, L_m: rd(r.L, 2), vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim ?? null, cum_vd_pct: rd(r.cum, 3), cum_limit_pct: r.limT ?? null,
     Iz_A: rd(r.IzC, 1), In_le_Iz: r.okIz ?? null, ...(r.loop ? { Zs_ohm: rd(r.loop.Zs, 4), ads_ok: r.loop.okAny } : { ads_ok: null, ...(r.loopMiss ? { ads_unchecked: loopMissText(r.loopMiss, t, r.altMiss) } : {}) }), verdict: rowStatus(pn, r, issues),
     ...(issues.length ? { issues: issues.map((i) => (i.unk ? `(${t('kontrol edilemedi')}) ${i.text}` : i.warn ? `(${t('uyarı')}) ${i.text}` : i.text)) } : {}),

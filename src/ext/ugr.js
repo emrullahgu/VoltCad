@@ -158,7 +158,7 @@ function computePoint(P, ids, ring, eyes) {
   if (noArea.length) throw new Error(t('Işık yayan alan boyutu bilinmeyen tip: {v} — FOTOMETRİ tip tablosunda ışık yayan alanı (C0 × C90, m) girin', { v: noArea.map((T) => T.id).join(', ') }));
   // oda kutusu (m)
   const axis = axisWarning(lums, R.instances, blocks, +PP.c0 || 0);
-  const warnings = [...(axis ? [axis] : []), ...R.issues.slice(0, 3)];
+  const warnings = [...(axis ? [axis] : []), ...R.issues];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, ringM = null;
   if (ring) {
     ringM = ring.map((v) => v * toM);
@@ -194,7 +194,7 @@ function computePoint(P, ids, ring, eyes) {
     out.push({ x: ex, y: ey, Lb: lb, LbSrc: src, ...sw });
   }
   if (zMax <= eyeH) warnings.push(t('Tüm armatürler göz yüksekliğinde ya da altında — kamaştırma katkısı yok'));
-  return { eyes: out, extLb, Hm, R, scene, room, bg, warnings, toM, nLum: R.instances.length, used: types.filter((T) => R.byType.has(T.id)).map((T) => `${T.id} ×${R.byType.get(T.id)}`) };
+  return { eyes: out, extLb, Hm, R, scene, room, bg, warnings, toM, nLum: R.instances.length, skipped: lums.length - R.instances.length, used: types.filter((T) => R.byType.has(T.id)).map((T) => `${T.id} ×${R.byType.get(T.id)}`) };
 }
 
 function openPointDialog() {
@@ -233,7 +233,7 @@ function openPointDialog() {
           h('div', {}, t('{nLum} armatür ({used}); tavan {zC} m; göz {v} m', { nLum: last.nLum, used: last.used.join(', '), zC: fmt(last.room.zC, 2), v: fmt(+P.eyeH, 2) })),
           last.bg ? h('div', { class: 'muted' }, t('Kutu oda {x1} × {y1} × {zC} m: doğrudan akı zemin/duvar/tavan {v} lm; E_ind,duvar {Eind} lx → Lb {Lb} cd/m² (yaklaşık)', { x1: fmt(last.room.x1 - last.room.x0, 2), y1: fmt(last.room.y1 - last.room.y0, 2), zC: fmt(last.room.zC, 2), v: last.bg.split.flux.map((v) => fmt(v, 0)).join(' / '), Eind: fmt(last.bg.Eind, 1), Lb: fmt(last.bg.Lb, 1) })) : '',
           h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, h('th', {}, '#'), h('th', {}, t('UGR maks.')), h('th', {}, tc('doğrultu', 'Yön')), h('th', {}, 'Lb cd/m²'), h('th', {}, t('Lb kaynağı')), h('th', {}, t('Yönlere göre'))), ...rows),
-          ...last.warnings.slice(0, 6).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
+          ...last.warnings.slice(0, 6).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)), last.warnings.length > 6 ? h('div', { class: 'bad' }, `⚠ +${last.warnings.length - 6}`) : '');
         return true;
       } catch (err) { last = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }
     };
@@ -254,7 +254,7 @@ function openPointDialog() {
       const { ids: yeni, removed } = writeResults(doc, t('UGR noktası: {name}', { name: P.name || autoName }), groups);
       H.renderLayers();
       const run = {
-        name: P.name || autoName, date: todayIso(), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
+        name: P.name || autoName, date: todayIso(), ...(last.skipped ? { skipped: last.skipped } : {}), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
         sweep: `${+P.from}–${+P.to}°/${+P.step}°`, eyes: last.eyes.map((E) => ({ x: E.x, y: E.y, UGR: Number.isFinite(E.max.UGR) ? E.max.UGR : null, az: E.max.az, Lb: E.Lb, LbSrc: E.LbSrc })),
       };
       const kul = ids.map((id) => doc.items.get(id)?.e).filter((e) => lumKind(e, doc.blocks));

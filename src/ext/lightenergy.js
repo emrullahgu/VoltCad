@@ -199,7 +199,7 @@ export function lpdFromResult(res, S = store()) {
   const r = lpd({ P: pw.unknown === pw.n ? null : pw.P, A, Eavg: res.stats?.Eavg });
   return {
     name: String(res.name || res.source || t('Alan')).slice(0, LIMITS.name), source: res.source || '', date: todayIso(),
-    n: pw.n, unknown: pw.unknown, P: r.P, A, Eavg: r.Eavg, lpd: r.lpd, lpdn: r.lpdn, measure: res.measure || 'Eh', ...(res.src ? { src: res.src } : {}),
+    n: pw.n, unknown: pw.unknown, P: r.P, A, Eavg: r.Eavg, lpd: r.lpd, lpdn: r.lpdn, measure: res.measure || 'Eh', ...(res.skipped > 0 ? { skipped: res.skipped } : {}), ...(res.src ? { src: res.src } : {}),
   };
 }
 /** LPD kayıtları + bayatlık: armatürler, alan ya da tip gücü sonradan değiştiyse stale nedeni */
@@ -221,7 +221,7 @@ registerLightResultHook((res) => {
   const S = store();
   const rec = lpdFromResult(res, S);
   if (!rec) return;
-  S.results = S.results.filter((x) => x.name !== rec.name).concat(rec).slice(-LIMITS.results);
+  S.results = S.results.filter((x) => x.name !== rec.name).concat(rec);
   save();
   if (rec.lpd != null) {
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];
