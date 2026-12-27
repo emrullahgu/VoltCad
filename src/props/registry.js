@@ -22,7 +22,7 @@ import { transformEntity, normalizeOcs } from '../document.js';
 import { effectiveBlockName, dynamicBlockKind } from '../dxf/effname.js';
 import { translate, cleanMText } from '../geometry.js';
 import { entityAreaInfo } from '../measuregeom.js';
-import { rawMeasure } from '../dim/measure.js';
+import { dimValue } from '../smartdim.js';
 import { TYPE_TR, arcSweep, drawnPoly, entLength, setInsertRotation, setInsertAxisScale } from '../qprops.js';
 import { THICKNESS_TYPES } from '../matchprop.js';
 import { stateText } from '../symtext.js';
@@ -353,7 +353,7 @@ const DIMENSION = [
   dimNum('dimdec', t('Duyarlık'), '_prec', { kind: 'int', unit: undefined, valid: (v, e) => !!e._native && Number.isInteger(v) && v >= 0 && v <= 8 }, 'DIMDEC'),
   dimNum('dimlfac', t('Uzunluk ölçeği'), '_lfac', { unit: undefined }, 'DIMLFAC'),
   { key: 'dimpost', cat: 'dim', label: t('Son ek'), kind: 'text', get: (e) => (e._native ? e._suffix || '' : NaN), set: (e, v) => { e._suffix = v; const x = String(e._dv?.DIMPOST || ''), post = x.includes('<>') ? x.slice(0, x.indexOf('<>') + 2) + v : v ? '<>' + v : ''; if (x) e._dv = { ...e._dv, DIMPOST: post }; dimOvr(e, 'DIMPOST', post); }, valid: (v, e) => !!e._native },
-  { key: 'dimmeas', cat: 'dim', label: t('Ölçülen'), kind: 'num', get: (e) => (fin(e.measurement) ? (e._native ? e.measurement : rawMeasure(e)) : NaN) },
+  { key: 'dimmeas', cat: 'dim', label: t('Ölçülen'), kind: 'num', get: (e) => { const v = e._native || fin(e.measurement) ? dimValue(e) : NaN; return v == null ? NaN : v; } }, // geometriden: dosyadan kalan measurement eskidir; açı derece
   { key: 'dimtext', cat: 'dim', label: t('Metin geçersiz kılma'), kind: 'text', get: (e) => (!e._native ? NaN : typeof e.text === 'string' && e.text !== '<>' ? e.text : ''), set: (e, v) => { e.text = v; }, valid: (v, e) => !!e._native },
 ];
 const px = (v) => (v ? Math.hypot(v.x, v.y) : NaN);

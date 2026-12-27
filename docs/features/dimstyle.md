@@ -72,6 +72,9 @@ Seçili ölçülerde değişken geçersiz kılar: değişken adı → değer (te
 uygulanır. `C` (Temizle) seçili ölçülerin geçersiz kılmalarını kaldırır. Ölçüye özgü geçersiz kılma (`_dovr`) stil güncellenince
 korunur.
 
+Ek açıklamalı ölçüde yazı, ok ve öteki boylar **kâğıt boyudur**, DIMSCALE uygulanmaz: `DIMTXT` 5 kâğıtta 5 mm'dir. Boyla ilgisi
+olmayan bir değişken (ör. `DIMDEC`) kâğıt boylarını değiştirmez.
+
 ## Saklama ve dosya uyumluluğu
 
 - **.vcad**: tablo, geçerli stil ve geçersiz kılmalar `docExt.dimstyle` içinde. Yalnız varsayılan Standard varsa hiçbir şey yazılmaz.

@@ -10,7 +10,7 @@ export function dimMeasure(e) {
   if (!e._native) return rawMeasure(e); // ölçeklenmiş dosya ölçüsü de güncel değerini verir
   const c = e.centerPoint, p = e.arcPoint, q = e.firstPoint, at = (o) => Math.atan2(o.y - c.y, o.x - c.x), r = (o) => Math.hypot(o.x - c.x, o.y - c.y);
   switch (e._kind) {
-    case 'rad': return e.radius ?? r(p);
+    case 'rad': case 'jog': return e.radius ?? r(p);
     case 'dia': return 2 * (e.radius ?? r(p));
     case 'ord': { const l = ordLocal(e, q); return e._axis === 'Y' ? l.y : l.x; }
     case 'arclen': return r(q) * (turn(at(p) - at(q)) || TAU);

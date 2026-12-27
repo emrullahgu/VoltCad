@@ -11,6 +11,8 @@ import { ACI, nearestAci, setLayerColor } from './colors.js';
 import { DEFAULT_STYLE_FONT } from './textltype.js';
 import { SYSVARS, sysvarToLisp } from './sysvars.js';
 import { t } from './i18n.js';
+import { leaderWidthChanges } from './mleader.js';
+import { commitAcross } from './multicommit.js';
 import { lastId } from './selectobj.js';
 import { polySelect } from './selectgeom.js';
 import { commitBlocks } from './block/core.js';
@@ -558,8 +560,9 @@ export function installEntityFns(ip) {
       noTables();
       const k = up(name), old = D.textStyles.get(k), n = (code, v) => (get(code) === undefined ? v : toNum(get(code))), s = (code, v) => (get(code) === undefined ? v : str(get(code)));
       const st = { ...(old || { ...DEF_STYLE, bigFont: '', generation: 0, shape: false, vertical: false }), name: old?.name || name, font: s(3, old?.font || DEFAULT_STYLE_FONT), bigFont: s(4, old?.bigFont || ''), fixedHeight: n(40, old?.fixedHeight || 0), widthFactor: n(41, old?.widthFactor || 1) || 1, obliqueAngle: n(50, old?.obliqueAngle || 0) };
-      const set = (v) => { if (v) D.textStyles.set(k, v); else D.textStyles.delete(k); };
-      set(st); D.commit('LISP STYLE', [], { undo: () => set(old), redo: () => set(st) });
+      const ml = leaderWidthChanges(D._model || D, D.textStyles, new Map([[k, st]]));
+      const set = (v, side) => { if (v) D.textStyles.set(k, v); else D.textStyles.delete(k); ml.side(side); };
+      set(st, 'after'); commitAcross(D, ml.per, 'LISP STYLE', { undo: () => set(old, 'before'), redo: () => set(st, 'after') });
       return true;
     }
     return false;

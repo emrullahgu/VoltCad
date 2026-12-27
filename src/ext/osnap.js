@@ -221,7 +221,7 @@ export function osnapAt(ed, p, modes) {
 function liveDeferred(ed) {
   const d = st.deferred;
   if (!d || st.tool !== ed.tool || st.chain) return;
-  const p = ed.snap?.pair || S.resolveDeferred(d, ed.cursor);
+  const p = ed.snap?.pair || S.resolveDeferred(d, ed.cursor) || d.pick;
   d.ref[0] = p[0]; d.ref[1] = p[1];
 }
 
@@ -279,9 +279,13 @@ function onToolPoint(ed, tt, op, p, e) {
     }
   }
   if (st.deferred && !newDeferred) {
-    const d = st.deferred;
+    const d = st.deferred, a = snap?.pair || S.resolveDeferred(d, p);
+    if (!a) { // çözüm yok: nokta araca verilmez, istem sürer (AutoCAD)
+      ed.app.message(t('Bu noktadan seçilen nesneye teğet ya da dik çizgi çizilemez — başka bir nokta belirtin'), true);
+      ed.app.prompt(tt.prompt);
+      return undefined;
+    }
     st.deferred = null;
-    const a = snap?.pair || S.resolveDeferred(d, p);
     d.ref[0] = a[0]; d.ref[1] = a[1];
   }
   ed.app.prompt(tt.prompt);

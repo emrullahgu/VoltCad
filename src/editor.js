@@ -64,6 +64,9 @@ import { infDist, itemMiss, forView } from './infline.js'; // XLINE / RAY
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
 
+/** Yakalamada görünürlük; view (src/vpsnap.js annoIn): ek açıklamalı nesnede pencerenin kararı geçerlidir, modelin ANNOALLVISIBLE'ı değil */
+const shownIn = (doc, it, view) => doc.isVisible(view && it.e._anno ? { id: it.id, e: { layer: it.e.layer } } : it);
+
 /** Sayı biçimi. Boş ('' / null) ya da sayı olmayan değer 0 ya da hata değil '—' olur: alanlar boş bırakılabilir */
 const fmt = (x, d = 3) => { const v = x == null || x === '' ? NaN : +x; return Number.isNaN(v) ? '—' : fmtOf(v, d); };
 const fmtOf = (v, d) => i18n.fmtNum(v, d, { group: true }); // arayüz dilinin biçimi (yalnız görüntü; çizime ve girdiye yazılmaz)
@@ -673,12 +676,12 @@ export class Editor {
     return out;
   }
   /** Bir belgenin (model ya da kâğıt alanı) imleç çevresindeki şekilleri */
-  docShapes(doc, x, y, tol, skip = null) {
-    const out = [], q = [x, y];
-    for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
-      const it = doc.items.get(id);
-      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
-      if (!doc.isVisible(it) || skip?.has(id)) continue;
+  docShapes(doc, x, y, tol, skip = null, view = null) {
+    const out = [], q = [x, y], g = tol + (view?.pad() || 0);
+    for (const id of doc.query(x - g, y - g, x + g, y + g)) {
+      const it = view ? view(doc.items.get(id)) : doc.items.get(id);
+      if (!it || itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
+      if (!shownIn(doc, it, view) || skip?.has(id)) continue;
       if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const n of this.underSnap.shapes(it.e, x, y, tol)) out.push({ ...n, id, sid: `${id}:u${n.i}`, blk: true }); // r6
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
@@ -696,12 +699,12 @@ export class Editor {
     return out;
   }
   /** Bir belgenin imleç çevresindeki nokta yakalamaları (END, MID, INS, NOD…): cands'e eklenir */
-  docPoints(doc, x, y, tol, cands, skip = null) {
-    const on = this.snapFilter, rot = !!this.ucs?.a; // UCS dönükse çeyrekler UCS'ye göre shapePointCands'ten gelir
-    for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
-      const it = doc.items.get(id);
-      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
-      if (!doc.isVisible(it) || skip?.has(id)) continue;
+  docPoints(doc, x, y, tol, cands, skip = null, view = null) {
+    const g = tol + (view?.pad() || 0), on = this.snapFilter, rot = !!this.ucs?.a; // UCS dönükse çeyrekler UCS'ye göre shapePointCands'ten gelir
+    for (const id of doc.query(x - g, y - g, x + g, y + g)) {
+      const it = view ? view(doc.items.get(id)) : doc.items.get(id);
+      if (!it || itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
+      if (!shownIn(doc, it, view) || skip?.has(id)) continue;
       if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const s of this.underSnap.points(it.e, x, y, tol, (k) => !on || on(k))) cands.push(s); // r6: PDF altlığındaki çizgiler (src/raster/pdfsnap.js)
       let over = null; // r6: INS nesnenin üzerindeyken uzaktan da önerilir (AutoCAD: yazıya ya da bloğa dokunmak yeter)
       for (const s of this.snapsOf(it)) {
