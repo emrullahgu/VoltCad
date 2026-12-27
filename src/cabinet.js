@@ -753,7 +753,7 @@ export const FINDING_CODES = {
   // d3c/cabcheck: cihaz yüksekliğine göre ısıl denetim (kod tanımı src/rules/cabinet.js)
   'PANO.ISI.CIHAZ': { severity: CABCHECK_CODES['PANO.ISI.CIHAZ'].severity, clause: CABCHECK_CODES['PANO.ISI.CIHAZ'].clause, fix: CABCHECK_CODES['PANO.ISI.CIHAZ'].fix },
 };
-const F = (code, message, o = {}) => ({ code, severity: o.severity || FINDING_CODES[code]?.severity || 'warning', clause: o.clause || FINDING_CODES[code]?.clause || '', fix: FINDING_CODES[code]?.fix || null, message, ...o.extra ? { data: o.extra } : {} });
+const F = (code, message, o = {}) => ({ code, severity: o.severity || FINDING_CODES[code]?.severity || 'warning', clause: o.clause || FINDING_CODES[code]?.clause || '', fix: o.fix ?? FINDING_CODES[code]?.fix ?? null, message, ...o.extra ? { data: o.extra } : {} });
 
 /**
  * Panonun tam yerleşim analizi.
@@ -822,13 +822,13 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
   if (pn && res) {
     const R = rating;
     if (R.okInA === false) findings.push(F('PANO.INA', t('Σ Inc·RDF (en yüklü faz) {sum} A > InA {ina} A ({src}; RDF {rdf}, {table})', { sum: fmtN(R.sumMax, 1), ina: fmtN(R.InA, 0), src: R.InAsrc, rdf: fmtN(R.rdfDist, 2), table: R.tableLabel })));
-    if (R.alt && R.InA && R.okInA == null) findings.push(F('PANO.INA', t('RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde "RDF tablosu" seçin', { a: fmtN(R.sumMax, 1), b: fmtN(R.alt.sumMax, 1), ina: fmtN(R.InA, 0) }), { severity: 'unchecked' }));
+    if (R.alt && R.InA && R.okInA == null) findings.push(F('PANO.INA', t('RDF tablosu seçilmedi, sonuç tabloya göre değişiyor: Σ Inc·RDF (en yüklü faz) IEC 61439-2 ile {a} A, IEC 61439-3 ile {b} A; InA {ina} A. PANOYERLESIM penceresinde "RDF tablosu" seçin', { a: fmtN(R.sumMax, 1), b: fmtN(R.alt.sumMax, 1), ina: fmtN(R.InA, 0) }), { severity: 'unchecked', fix: '' })); // öneri iletide: karar yokken büyütme önerilmez
     if (R.okIncomer === false) findings.push(F('PANO.INA', t('InA {ina} A > ana şalter In {main} A — montaj anma akımı giriş devresinin anma akımını aşamaz', { ina: fmtN(R.InA, 0), main: fmtN(R.main, 0) })));
     if (!R.InA) findings.push(F('PANO.INA', t('Montaj anma akımı InA belirlenemedi (ana şalter ya da elle değer yok)'), { severity: 'unchecked' }));
     const over = R.items.filter((x) => x.over);
     if (over.length) findings.push(F('PANO.INC', tn('{n} devrede Ib > RDF·Inc: {list}', over.length, { list: over.slice(0, 5).map((x) => `${x.no} (${fmtN(x.Ib, 1)} > ${fmtN(x.load, 1)} A)`).join(', ') + (over.length > 5 ? '…' : '') })));
     const open = R.items.filter((x) => x.over == null);
-    if (open.length) findings.push(F('PANO.INC', tn('RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde "RDF tablosu" seçin', open.length, { list: open.slice(0, 5).map((x) => x.no).join(', ') + (open.length > 5 ? '…' : '') }), { severity: 'unchecked' }));
+    if (open.length) findings.push(F('PANO.INC', tn('RDF tablosu seçilmedi, {n} devrede Ib ≤ RDF·Inc sonucu tabloya göre değişiyor: {list}. PANOYERLESIM penceresinde "RDF tablosu" seçin', open.length, { list: open.slice(0, 5).map((x) => x.no).join(', ') + (open.length > 5 ? '…' : '') }), { severity: 'unchecked', fix: '' }));
     const ikTxt = R.IkA ? `Ik3 ${fmtN(R.IkA, 2)} kA` : `Ik ≥ U0/Ze = ${fmtN(R.IkLow, 2)} kA`;
     if (R.okIcw === false) findings.push(F('PANO.ICW', `${ikTxt} > Icw ${fmtN(R.Icw, 1)} kA (${fmtN(R.tcw, 2)} s)`));
     if (R.okIpk === false) findings.push(F('PANO.ICW', `ip = n·Ik ${fmtN(R.ip, 1)} kA > Ipk ${fmtN(R.Ipk, 1)} kA (${R.IpkSrc}; n = ${fmtN(R.n, 1)})`));
@@ -1053,7 +1053,7 @@ export function cabinetRulePack(getter) {
         const a = run(t, ctx);
         if (!a) return null;
         const list = a.findings.filter((f) => f.code === code);
-        return list.length ? list.map((f, i) => ({ message: `${t.pn.name}: ${f.message}`, severity: f.severity, clause: f.clause, data: f.data, ...(i ? { key: `#${i + 1}` } : {}) })) : null;
+        return list.length ? list.map((f, i) => ({ message: `${t.pn.name}: ${f.message}`, severity: f.severity, clause: f.clause, fix: f.fix, data: f.data, ...(i ? { key: `#${i + 1}` } : {}) })) : null;
       },
     })),
   };

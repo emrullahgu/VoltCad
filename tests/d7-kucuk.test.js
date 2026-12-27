@@ -7,13 +7,14 @@ import v8 from 'node:v8';
 import vm from 'node:vm';
 import { setup, openDialog } from './_diyalog.js';
 import { world, sleep } from './_sekme-world.js';
-import { ratingCheck, analyzeCabinet, panelRating, summaryLines } from '../src/cabinet.js';
-import { projectSig, ownerNote, NO_KEY, PROJECTS_KEY } from '../src/tabs/projects.js';
+import { makeFinding } from '../src/rules.js';
+import { ratingCheck, cabinetRulePack, analyzeCabinet, panelRating, summaryLines } from '../src/cabinet.js';
+import { projectSig, projectKeys, ownerNote, NO_KEY, PROJECTS_KEY } from '../src/tabs/projects.js';
 import { numLang, dotDecimal, installNumberInput } from '../src/ui/numinput.js';
 import { assembleModel, buildLightReport, complianceRows } from '../src/light/lightreport.js';
 import { createHelpSearcher } from '../src/agent/tools/help.js';
 import { findHowtos, orderHelp } from '../src/help/howto.js';
-import { setLang } from '../src/i18n.js';
+import { setLang, parseNum } from '../src/i18n.js';
 import { panelDialog, initPanelUI } from '../src/ui/panel-ui.js';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -38,7 +39,9 @@ test('RDF tablosu: bulgu seçimi adıyla ister, hata yazmaz; eski projenin varsa
   const run = () => { const A = analyzeCabinet({ pn, res: { rows: rows(13), main: 63, feeder: {} }, cab: {} }); return [A, A.findings.filter((f) => /^PANO\.IN[AC]$/.test(f.code))]; };
   const [A, f] = run();
   assert.deepEqual(f.map((x) => [x.code, x.severity]), [['PANO.INA', 'unchecked'], ['PANO.INC', 'unchecked']]);
-  for (const x of f) assert.match(x.message, /"RDF tablosu" seçin/);
+  for (const x of f) { assert.match(x.message, /"RDF tablosu" seçin/); assert.equal(x.fix, '', 'karar yokken "InA büyütün" önerilmez'); }
+  const rule = cabinetRulePack(() => ({ cab: {} })).rules.find((x) => x.code === 'PANO.INA'), [m] = rule.check({ pn, res: { rows: rows(13), main: 63, feeder: {} } }, {});
+  assert.equal(makeFinding(m, rule).fix, ''); assert.equal(m.severity, 'unchecked');
   assert.match(f[0].message, /43,2 A.*38,4 A/); assert.ok(summaryLines(A).some((l) => /43,2 A \? InA/.test(l)));
   assert.equal(projectSig({ list: [pn] }), sig);
   panelRating(pn).rdfSel = true;
@@ -70,6 +73,7 @@ test('başlangıç ekranında PANO: panoların kime ait olduğu yazar; boş ya d
   w.store.setItem(PROJECTS_KEY, JSON.stringify({ v: 2, owner: 'c:/is/villa.dxf', map: {} }));
   await sleep(5);
   assert.match(w.tabs.startNote(), /"villa\.dxf" çizimine aittir/); assert.match(ownerNote(NO_KEY), /önceki oturumda kullanılan çizime/); assert.equal(ownerNote(null), '');
+  assert.match(ownerNote(projectKeys({ filePath: 'C:\\İş\\VİLLA {name} $&.dxf' })[0]), /"villa \{name\} \$&\.dxf" çizimine/);
   w.setProject({ list: [{ name: 'DP-8' }], cur: 0 }); assert.equal(w.tabs.startNote(), '', 'değiştirildi: yeni çizime geçer');
   w.setProject({ list: [{ name: 'DP-7' }], cur: 0 }); await w.open('A.dxf', 'C:/A.dxf'); assert.equal(w.tabs.startNote(), '', 'çizim açık');
 
@@ -89,6 +93,9 @@ test('sayı kutusu: ayraç arayüz dilinden; virgül ve nokta aynı değeri veri
     assert.ok(yaz(',')); assert.ok(yaz('3,75')); assert.ok(yaz('-0٫5')); assert.deepEqual(out, ['.', '3.75', '-0.5']);
     for (const d of ['.', '3.75', '1,234.5', '1,234,567', null]) assert.equal(yaz(d), false, String(d)); // belirsiz metne dokunulmaz
     assert.equal(yaz(',', 'text'), false);
+    setLang('en', { persist: false }); out.length = 0; // bütün yapıştırılan "12,500" metin kutularındaki gibi okunur (parseNum): İngilizcede binlik
+    for (const d of ['12,500', '-1,234', '0,125', '1234,567']) { assert.ok(yaz(d)); assert.equal(+out.at(-1), parseNum(d), d); }
+    assert.deepEqual(out, ['12500', '-1234', '0.125', '1234.567']);
     for (const l of ['de', 'fr', 'ru']) { setLang(l, { persist: false }); assert.equal(numLang(), null, l); assert.equal(yaz('3,75'), false, l); }
   } finally { setLang('tr', { persist: false }); }
   assert.match(read('electron/main.cjs'), /enableBlinkFeatures: 'LangAttributeAwareFormControlUI'/); // lang özniteliği masaüstünde bununla geçerli

@@ -26,7 +26,7 @@ export function readProjects(store) {
 /** Çizim yokken PANO'da yazan sahiplik notu ('' : gerek yok). owner: çizimin anahtarı; NO_KEY (.vcad, yeni çizim) ad taşımaz */
 export function ownerNote(owner) {
   if (!owner) return '';
-  const name = owner === NO_KEY ? '' : owner.replace(/^ad:/, '').split('/').pop(), rest = t('Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.');
+  const name = owner === NO_KEY ? '' : owner.replace(/^ad:/, '').split('/').pop().replace(/i\u0307/g, 'i'), rest = t('Yeni çizim boş pano listesiyle başlar; burada değişiklik yaparsanız panolar yeni çizime geçer.');
   return `${name ? t('Açık çizim yok. Bu panolar önceki oturumdaki "{name}" çizimine aittir.', { name }) : t('Açık çizim yok. Bu panolar önceki oturumda kullanılan çizime aittir.')} ${rest}`;
 }
 /** Saklanan proje (yoksa null) */

@@ -5,8 +5,10 @@ import { decimalSep } from '../i18n.js';
 /** Kutunun lang değeri: noktalı dillerde 'en' (lang="ar" Arap rakamı gösterir, uygulama Latin rakam yazar); virgüllü dilde null, sayfanınki geçerlidir */
 export const numLang = () => (decimalSep() === '.' ? 'en' : null);
 
-/** Noktalı kutuya virgülle yazılan ya da yapıştırılan ondalık → noktalı metin; dokunulmayacaksa null. "1,234.5" gibi iki ayraçlı metin belirsizdir, değiştirilmez */
+/** Noktalı kutuya virgülle yazılan ya da yapıştırılan ondalık → noktalı metin; dokunulmayacaksa null. "1,234.5" gibi iki ayraçlı metin belirsizdir, değiştirilmez.
+ *  Noktalı dilde bütün gelen "12,500" parseNum'daki gibi binliktir (12500), 12.5 olmaz */
 export function dotDecimal(data, sep = decimalSep()) {
+  if (decimalSep() === '.' && /^\s*[+-]?[1-9]\d{0,2},\d{3}\s*$/.test(data)) return data.replace(',', '');
   return sep === '.' && typeof data === 'string' && /^[^.,٫]*[,٫][^.,٫]*$/.test(data) ? data.replace(/[,٫]/, '.') : null;
 }
 
