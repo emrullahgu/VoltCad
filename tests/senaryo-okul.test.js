@@ -210,6 +210,7 @@ test('armatür tipi her yerde değişir (BLOCKREPLACE): pano / devre / güç kal
   st.periods[0].cum[poz('35.170.1201').id] = 100; st.periods[0].cum[poz('35.140.1101').id] = 300; setLocked(st, st.periods[0], true);
   near(computeAll(st).q[0].work.cum, 100 * 1250 + 300 * 35);
   S.go('BLOCKREPLACE', 'VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', '');
+  assert.ok(S.msgs.some(([m]) => /Güç \(GUC\) eski sembolden taşındı/.test(m)), 'eski güç taşınınca söylenir');
   const r = olc(S);
   assert.equal(r.n['Lineer / floresan'], 288); assert.equal(r.n['LED panel armatür'], undefined);
   assert.deepEqual([r.P, r.drift, r.bos, r.sahipsiz], [r0.P, [], 0, 0], 'devre atamaları taşındı');

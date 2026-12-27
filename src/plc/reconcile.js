@@ -12,7 +12,7 @@
 //      {op:'del', uid}) — src/ops.js işlem biçiminin PLC modeline uyarlaması.
 //   5. applyPlcOps: işlemler atomik doğrulanır; dryRun'da model değişmez, özet ve ters işlemler üretilir (önizleme). Üretilmiş
 //      PLC sayfalarındaki metinler için ayrıca belge işlemleri (src/ops.js applyOps, dryRun) hazırlanır: pageTextOps.
-import { allocate, assignmentRows, channelFinder, deviceIndex, normalizeModel, cloneModel, cardByUid, pointKeep, pointIsEmpty, parseAddress, identProblem, cardLabel, DATA_TYPES, CARD_KINDS, SIG_TYPES } from '../plc.js';
+import { LIST_COLUMNS, allocate, assignmentRows, channelFinder, deviceIndex, normalizeModel, cloneModel, cardByUid, pointKeep, pointIsEmpty, parseAddress, identProblem, cardLabel, DATA_TYPES, CARD_KINDS, SIG_TYPES } from '../plc.js';
 import { readWorkbook, parseCsv } from '../xlsx.js';
 import { newUid, validUid } from '../uid.js';
 import { scanPages, parseMarker, validField, channelValues, normalizeState, PAGE } from './pages.js';
@@ -20,7 +20,7 @@ import { pageHash } from '../schemgen.js';
 import { isCardPin } from './marks.js';
 import { getTag, DT_TAG } from '../devtag.js';
 import { setAttr, BN_TAG } from '../devices.js';
-import { t } from '../i18n.js';
+import { t, tOut } from '../i18n.js';
 
 /** Karşılaştırılan alanlar: model alanı → tablo başlıkları (küçük harf, Türkçe / İngilizce) */
 export const FIELDS = {
@@ -36,6 +36,8 @@ export const FIELDS = {
   sigType: { label: t('Sinyal'), heads: ['sinyal', 'sinyal türü', 'sinyal turu', 'signal', 'signal type', 'sigtype'] },
 };
 export const ID_HEADS = ['kimlik', 'uid', 'id', 'kimlik (uid)'];
+/** Alanın kabul edilen başlıkları: Türkçe / İngilizce ile arayüz ve çıktı dilindeki adı (listenin kendisi çıktı dilinde yazılır) */
+const headsOf = (k) => { const s = LIST_COLUMNS.find((c) => c[0] === k)[1]; return [...FIELDS[k].heads, norm(tOut(s)), norm(t(s))]; };
 /** Kimliksiz boş kanalın anahtarı */
 export const channelId = (cardUid, ch) => `${cardUid}/${ch}`;
 export function parseChannelId(s) {
@@ -44,7 +46,7 @@ export function parseChannelId(s) {
 }
 const norm = (s) => String(s ?? '').trim().toLocaleLowerCase('tr').replace(/\s+/g, ' ');
 const cell = (v) => (v == null ? '' : typeof v === 'object' && 'v' in v ? String(v.v ?? '') : String(v)).trim();
-const truthy = (s) => /^(evet|e|yes|y|x|1|true|doğru|dogru|var|✓)$/i.test(String(s ?? '').trim());
+const truthy = (s) => /^(evet|e|yes|y|x|1|true|doğru|dogru|var|✓)$/i.test(String(s ?? '').trim()) || (!!norm(s) && norm(s) === norm(tOut('evet')));
 /** Satır kimliği: nokta UID'si ya da boş kanal anahtarı */
 export const rowId = (r) => r.point?.uid || channelId(r.card.uid, r.ch);
 /** Dışa aktarılan listelerin kimlik sütunu başlığı */
@@ -66,11 +68,11 @@ export function readSheet(src) {
   const headOf = (s) => (s.rows[0] || []).map((h) => norm(cell(h)));
   const idx = (head, names) => head.findIndex((h) => names.includes(h));
   // Sayfa adı tOut('Atama listesi') ile çıktı diline çevrilir; Türkçe değilse Kimlik/Adres başlığına düşülür (bkz. tests/plcpages.test.js)
-  const pick = sheets.find((s) => norm(s.name) === 'atama listesi') || sheets.find((s) => { const h = headOf(s); return idx(h, ID_HEADS) >= 0 || idx(h, FIELDS.address.heads) >= 0; }) || sheets[0];
+  const pick = sheets.find((s) => norm(s.name) === 'atama listesi') || sheets.find((s) => { const h = headOf(s); return idx(h, ID_HEADS) >= 0 || idx(h, headsOf('address')) >= 0; }) || sheets[0];
   if (!pick) throw new Error(t('Tablo boş'));
   const head = headOf(pick);
   const cols = {};
-  for (const [k, f] of Object.entries(FIELDS)) { const i = idx(head, f.heads); if (i >= 0) cols[k] = i; }
+  for (const k of Object.keys(FIELDS)) { const i = idx(head, headsOf(k)); if (i >= 0) cols[k] = i; }
   const idCol = idx(head, ID_HEADS);
   if (idCol < 0 && cols.address == null) throw new Error(t('Tabloda "Kimlik" ya da "Adres" sütunu yok'));
   const rows = [];

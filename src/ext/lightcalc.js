@@ -39,6 +39,8 @@ const KEY = 'lightcalc';
 /** Başlangıç değerleri — PROJE KABULÜDÜR (standart değeri değildir). MF boş: FOTOMETRİ'deki proje bakım faktörü izlenir */
 const DEFAULTS = { z: 0.85, MF: '', values: true, outlines: true, textH: 0.1 };
 /** Kabuller metni (N_ ile işaretli; gösterirken t() / raporda tOut()) */
+// yerleşik kural tablosunun (src/rules/en12464-1.json) ekranda ve raporda görünen metinleri
+N_('VoltCAD örnek kural tablosu (doğrulanmamış)'); N_('EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4');
 const ASSUME = N_('Yalnız doğrudan bileşen hesaplanır (yansımalar yok) — sonuç gerçek aydınlık düzeyinin altında kalır; engel/gölge dikkate alınmaz. Izgara: EN 12464-1 p = 0,2·5^log10(d) üst sınırı, hücre en/boy ≤ 2, hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı (0,5 m) çıkarılır. Yakın çevre (0,5 m) ve arka plan (3 m) bantları görev alanından yaylı dış öteleme ile türetilir ve mahal sınırıyla kırpılır. Gereksinim tablosu ikincil kaynaklara dayanır ve kullanıcı tarafından yürürlükteki TS EN 12464-1 ile doğrulanmalıdır; etkinlik profilleri yalnız kurgusal örnektir. Armatür tipi / yüksekliği / eğimi FOTOMETRİ komutunun armatür tipleri ve ARMATURTIPI değerlerinden alınır. Armatür olarak yalnız VoltCAD aydınlatma sembolleri, FOTOMETRİ blok eşlemesindeki bloklar ve ARMATURTIPI / tip özniteliği taşıyan eklemeler sayılır.');
 
 // ---------------------------------------------------------------- saklama
@@ -423,7 +425,7 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
         h('div', {}, t('Yakın çevre: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.surround.Em != null ? fmt(req.surround.Em, 0) : '—', Uo: fmt(req.surround.Uo, 2) })),
         h('div', {}, t('Arka plan: Em ≥ {Em} lx, Uo ≥ {Uo}', { Em: req.background.Em != null ? fmt(req.background.Em, 0) : '—', Uo: fmt(req.background.Uo, 2) })),
         roomInfo ? h('div', { class: 'muted' }, roomInfo) : '',
-        R.verified ? '' : h('div', { class: 'bad' }, t('⚠ Kural tablosu doğrulanmamış ({label}) — değerleri TS EN 12464-1 ile kontrol edin (AYDKURAL)', { label: R.label || t('örnek') })));
+        R.verified ? '' : h('div', { class: 'bad' }, t('⚠ Kural tablosu doğrulanmamış ({label}) — değerleri TS EN 12464-1 ile kontrol edin (AYDKURAL)', { label: R.label ? t(R.label) : t('örnek') })));
     };
     upd();
     const apply = () => {
@@ -566,7 +568,7 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
   if (axis) warnings.push(axis);
   if (skipped) warnings.push(tn('{n} armatür hesaba katılmadı: {issues}', skipped, { issues: R.issues.slice(0, 2).join('; ') }));
   else if (R.issues.length) warnings.push(R.issues.slice(0, 3).join('; '));
-  if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış ({label})', { label: rules.label || t('örnek') }));
+  if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış ({label})', { label: rules.label ? t(rules.label) : t('örnek') }));
   let nInd = 0;
   const fpL = sceneFp(scene, MF);
   for (const [, e] of list) {
@@ -770,7 +772,7 @@ registerReportSection((D, ctx) => {
   D.heading(tOut('Hesap yüzeyleri — EN 12464-1 ızgarası (doğrudan bileşen)'), 2);
   D.para(tOut('Izgara: p = 0,2 x 5^log10(d) (d: hesap alanının uzun kenarı, p <= 10 m; hücre en/boy <= 2; hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı çıkarılır). ')
     + tOut('Em: nokta değerlerinin aritmetik ortalaması, Uo = Emin / Em, g2 = Emin / Emax. Yakın çevre ve arka plan görev alanının dış ötelemesiyle türetilir ve mahal sınırıyla kırpılır. ')
-    + tOut('Kural tablosu: {label}{unverified}; madde: {clause}.', { label: R.label || tOut('kullanıcı'), unverified: R.verified ? '' : tOut(' (DOĞRULANMAMIŞ — TS EN 12464-1 ile kontrol edilmelidir)'), clause: R.grid.clause || '—' }), 9);
+    + tOut('Kural tablosu: {label}{unverified}; madde: {clause}.', { label: R.label ? tOut(R.label) : tOut('kullanıcı'), unverified: R.verified ? '' : tOut(' (DOĞRULANMAMIŞ — TS EN 12464-1 ile kontrol edilmelidir)'), clause: R.grid.clause ? tOut(R.grid.clause) : '—' }), 9);
   const rows = [...res].sort((a, b) => String(a.parent || a.uid).localeCompare(String(b.parent || b.uid)) || (a.parent ? 1 : 0) - (b.parent ? 1 : 0));
   D.table([{ t: tOut('Yüzey'), w: 22 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Hücre m'), w: 11, align: 'right' }, { t: 'n', w: 6, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Emin', w: 8, align: 'right' },
     { t: 'Emax', w: 8, align: 'right' }, { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 13, align: 'right' }, { t: tOut('Sonuç'), w: 9 }],

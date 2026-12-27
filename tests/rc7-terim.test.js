@@ -34,3 +34,8 @@ test('ön kontrol: çalışırken hata veren madde "uygulanmadı" değil "kontro
     assert.match(s, /KONTROL\s+EDİLEMEDİ/); assert.equal(res.checks.find((c) => c.code === 'PRE.X.HATA').error, 'x');
   } finally { off(); }
 });
+
+test('EN 12464-1 kural tablosunun raporda görünen adı ve maddesi 12 dile çevrilidir', () => {
+  const j = JSON.parse(fs.readFileSync('src/rules/en12464-1.json', 'utf8')), C = loadCatalogs(process.cwd());
+  for (const k of [j.etiket, j.izgara.madde]) for (const l of Object.keys(C)) assert.ok(C[l].merged[k] && C[l].merged[k] !== k, `${l}: ${k}`);
+});

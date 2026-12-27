@@ -1,0 +1,5 @@
+{
+  "Güç (GUC) eski sembolden taşındı ({n} ekleme): yeni sembolün gücü farklıysa GUC değerini güncelleyin": "Power (GUC) was carried over from the old symbol ({n} insertions): update the GUC value if the new symbol has a different power",
+  "VoltCAD örnek kural tablosu (doğrulanmamış)": "VoltCAD sample rule table (not verified)",
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (grid) — verify the clause number in the standard; §4.4 in the 2011 edition"
+}
