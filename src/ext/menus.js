@@ -111,6 +111,7 @@ def(['TOOLBAR', 'ARACCUBUGU', 'ARAÇÇUBUĞU'], 'toolbar', () => { state().toolb
 /** Her palet bir komuttur: menü, geçmiş, tekrar ve makro aynı yoldan çalışır */
 function definePalette(id) {
   const name = 'palet:' + id;
+  if (id === 'symbols') registerCommand(['SEMBOLLER', 'SYMBOLS'], name);
   if (registry.actions[name]) return;
   registerCommand(paletteCommand(id), name);
   registerAction(name, () => {

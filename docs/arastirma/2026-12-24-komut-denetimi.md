@@ -7,7 +7,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 - **kısmi** yargıları elle verilmiştir; "çalışıyor" ya da "tanınıyor" yazan bir komutun ele alınmamış bir seçeneği yine de eksik olabilir.
 - "İş kolu": eksiği üstlenen paralel çalışma. Boşsa bu denetimin açık işidir.
 
-**Komutlar**: 396 ad — 233 çalışıyor, 92 tanınıyor (sonuç burada doğrulanmadı), 13 kısmi, 58 yok. **Takma adlar**: 120 — 5 çalışmıyor. **Sistem değişkenleri**: 238 — 166 çalışıyor, 27 yalnız değer, 44 yok, 1 hata.
+**Komutlar**: 396 ad — 233 çalışıyor, 94 tanınıyor (sonuç burada doğrulanmadı), 13 kısmi, 56 yok. **Takma adlar**: 120 — 5 çalışmıyor. **Sistem değişkenleri**: 238 — 166 çalışıyor, 27 yalnız değer, 44 yok, 1 hata.
 
 ## Çizim
 
@@ -378,12 +378,12 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | PLOTSTYLE | yok | — | çizdirme / çıktı |
 | STYLESMANAGER | tanınıyor | pencere |  |
 | EXPORT | tanınıyor | eylem: Bu ortamda dosya işlemi yok. |  |
-| EXPORTPDF | yok | — | çizdirme / çıktı |
+| EXPORTPDF | tanınıyor | pencere |  |
 | IMPORT | çalışıyor | istem: IMPORT — İçe aktarılacak dosya türünü girin veya [Pdf/Dxf / dwg/Ifc] <Pdf>: |  |
 | DXFIN | tanınıyor | eylem: Bu ortamda dosya işlemi yok. |  |
 | DXFOUT | tanınıyor | eylem: Bu ortamda dosya işlemi yok. |  |
 | DWGCONVERT | yok | — | çizdirme / çıktı |
-| ETRANSMIT | yok | — | çizdirme / çıktı |
+| ETRANSMIT | tanınıyor | pencere |  |
 | PNGOUT | tanınıyor | eylem: Bu ortamda dosya işlemi yok. |  |
 | JPGOUT | yok | — | çizdirme / çıktı |
 | WMFOUT | yok | — | çizdirme / çıktı |

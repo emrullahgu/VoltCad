@@ -1,0 +1,18 @@
+{
+  "ağ modelinde başka kaynak da besliyor [{name}]": "ネットワークモデルの別の電源もこの分電盤に給電しています [{name}]",
+  "kaynağın {list} değeri girilmedi ya da geçersiz: AGMODELI, \"{tab}\" sekmesi, \"{group}\" tablosu": "電源の {list} が未入力または無効です: AGMODELI、「{tab}」タブ、「{group}」表",
+  "besleme kablosunun boyu ya da kesiti eksik: {list}": "給電ケーブルの長さまたは断面積が未入力です: {list}",
+  "yalnız bu kaynağın beslediği \"{mode}\" modu hesaba katılmıyor: ISLETMEMODU penceresinde modun \"{box}\" kutusunu işaretleyin": "この電源だけが給電する運転モード「{mode}」が計算に含まれていません: ISLETMEMODU ウィンドウでそのモードの「{box}」にチェックを入れてください",
+  "yalnız bu kaynağın beslediği işletme modu yok: ISLETMEMODU penceresinde \"{button}\" düğmesine basıp kaydedin ya da bir modda öteki kaynakların giriş şalterini açık yapın": "この電源だけが給電する運転モードがありません: ISLETMEMODU ウィンドウで「{button}」をクリックして保存するか、いずれかのモードで他の電源の受電開閉器を開にしてください",
+  "IT sisteminde ikinci arıza akımı bu kaynak için hesaplanmaz, elle doğrulanmalı": "IT 系統では、この電源の第2故障電流は計算されないため、手動で確認してください",
+  "İletide adı geçen kaynağın eksik verisini ya da işletme modunu girin; TN-S ve TN-C-S sistemde KAK ile korunan devrede bu denetim kaynağa bağlı değildir": "メッセージに示された電源の不足データまたは運転モードを入力してください。TN-S・TN-C-S 系統では、RCD で保護された回路のこの確認は電源に依存しません",
+  "Bilinmeyen komut: \"{cmd}\". Bu iş için: {list}": "不明なコマンド: 「{cmd}」。この作業に使うコマンド: {list}",
+  "Devre silindi: {no}": "回路を削除しました: {no}",
+  "Devre {no} silindi. Geri almak için pencereyi kapatıp Ctrl+Z": "回路 {no} を削除しました。元に戻すにはウィンドウを閉じて Ctrl+Z を押してください",
+  "Ze hesaplanamadı, {pano} panosunun besleme kablosunda eksik ya da geçersiz: {list}": "Zeを計算できません。分電盤{pano}の給電ケーブルで未入力または無効: {list}",
+  "Ze bilinmiyor; PANO penceresinde \"Ze Ω\" alanını ya da \"{button}\" verilerini girin": "Ze不明。PANEL ウィンドウで「Ze Ω」欄または「{button}」のデータを入力してください",
+  "Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor; PANO penceresinde \"Ik3 kA\" alanını ya da \"{button}\" verilerini girin": "遮断容量を検証できませんでした: Ik3が不明です。PANEL ウィンドウで「Ik3 kA」欄または「{button}」のデータを入力してください",
+  "Kesme kapasitesi denetlenemedi: ağ modelinde ek kaynak var, proje kaynağının verisi eksik; PANO penceresinde \"{button}\" düğmesiyle trafo gücünü ve uk değerini girin": "遮断容量を検証できませんでした: ネットワークモデルに追加電源がありますが、プロジェクト電源のデータがありません。PANEL ウィンドウで「{button}」をクリックし、変圧器容量と uk を入力してください",
+  "{label} kilitli ({state}) ama \"{mode}\" modunda {act}": "{label} はロックされています ({state}) が、モード「{mode}」では: {act}",
+  "Mod {i}": "モード {i}"
+}
