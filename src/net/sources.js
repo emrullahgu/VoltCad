@@ -36,6 +36,7 @@ export const GEN_KVA = [20, 30, 45, 60, 80, 100, 125, 150, 200, 250, 300, 350, 4
 export const START_METHODS = {
   DOL: { label: t('Doğrudan yol verme'), k: 1 },
   YD: { label: t('Yıldız-üçgen'), k: 1 / 3 },
+  AT: { label: t('Oto-trafo (a²)'), k: 0.65 ** 2 },
   SS: { label: t('Yumuşak yol verici'), k: 0.5 },
   VFD: { label: t('Frekans çevirici'), k: 0.2 },
 };
@@ -277,7 +278,10 @@ export function sizeGenerator(p) {
   const motors = rows.filter((r) => r.motor);
   const step = motors.length ? motors.reduce((a, b) => (b.Sstart > a.Sstart ? b : a)) : null;
   const Sdip = step ? (step.Sstart * xd * (1 - dip)) / dip : 0;
-  const Speak = step ? Math.max(0, Srun - step.S * kd) + step.Sstart : 0;
+  // kalkış kVA kapasitesi: en ağır toplamı en büyük kalkışlı motor vermeyebilir (çalışırken büyük pay alan motor çıkarılır)
+  const peakOf = (r) => Math.max(0, Srun - r.S * kd) + r.Sstart;
+  const capStep = motors.length ? motors.reduce((a, b) => (peakOf(b) > peakOf(a) ? b : a)) : null;
+  const Speak = capStep ? peakOf(capStep) : 0;
   const Scap = step ? Speak / startCap : 0;
   const Sreq = Math.max(Scont, Sdip, Scap);
   const governing = Sreq === Scont ? t('sürekli yük') : Sreq === Sdip ? t('kalkışta gerilim çökmesi') : t('kalkış kVA kapasitesi');
@@ -286,7 +290,7 @@ export function sizeGenerator(p) {
   if (Sgen == null) warnings.push(t('Gereken güç {Sreq} kVA listedeki en büyük jeneratörü aşıyor — paralel jeneratör ya da kalkış yöntemi değişikliği düşünün', { Sreq: fmt(Sreq, 0) }));
   const dipAt = step && Sgen ? voltageDip(step.Sstart, Sgen, xd) : 0;
   if (step && step.method === 'DOL' && Sdip > 2 * Scont) warnings.push(t('{v1} doğrudan yol vermede jeneratörü büyütüyor — yumuşak yol verici / frekans çevirici değerlendirin', { v1: step.name || t('En büyük motor') }));
-  return { ok: true, errors, warnings, rows, kd, bmax, xd, dip, startCap, Srun, Scont, step, Sdip, Speak, Scap, Sreq, governing, Sgen, dipAt, loadAt: Sgen ? Srun / Sgen : null };
+  return { ok: true, errors, warnings, rows, kd, bmax, xd, dip, startCap, Srun, Scont, step, capStep, Sdip, Speak, Scap, Sreq, governing, Sgen, dipAt, loadAt: Sgen ? Srun / Sgen : null };
 }
 
 // ---- d3a/thermeq ----

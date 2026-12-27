@@ -16,14 +16,14 @@ import { registerPack, getPack } from '../rules.js';
 import { R as RULES_STATE, runCheck as runRuleCheck } from './rules.js';
 import { modesOf } from '../net/opmodes.js';
 import {
-  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
+  runDynamicStart, normalizeMdSettings, motorDynCsv, decimate, MD_DEFAULTS, MD_RULES, MD_STATUS, mdResultOut, endPct, endPctRange, LOAD_TYPES, MOTOR_MODELS, REFS as MD_REFS,
 } from '../net/motordyn.js';
 import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_RULES, ALPHAS, REFS as FLK_REFS } from '../net/flicker.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
 import { t, tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { ayarYaz } from '../karar.js';
-import { toOut } from '../i18nout.js';
+import { toOut, pctOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'motordyn', FKEY = 'flicker';
@@ -407,10 +407,10 @@ export function mdReport(Dd, D) {
   Dd.kv([
     [tOut('İşletme modu'), D.mode?.name || tOut('normal')],
     [tOut('Yöntem'), tOut('J·dω/dt = Tm(s, U) − TL(ω), RK4 (dt = {dt} s); ağ her adımda yük akışıyla çözülür', { dt: rf(st.dt, 4) })],
-    [tOut('Hızlanma süresi'), tOut('%{pct} ns hızına ulaşma anı', { pct: rf(st.endFrac * 100, 0) })],
+    [tOut('Hızlanma süresi'), tOut('%{pct} ns hızına ulaşma anı', { pct: endPctRange(D, (x) => rf(x, 0)) })],
   ], 8.5, 40);
-  if (D.results.length) Dd.table([{ t: tOut('Motor'), w: 30 }, { t: tOut('Yöntem'), w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 10, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
-    D.results.map((r) => [r.name, toOut(r.methodLabel), rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdResultOut(r)]), { pt: 7.3 });
+  if (D.results.length) Dd.table([{ t: tOut('Motor'), w: 25 }, { t: tOut('Yöntem'), w: 17 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 16, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
+    D.results.map((r) => [r.name, toOut(r.methodLabel), rf(r.mdl.J, 3), r.sim.tAcc == null ? '—' : `${rf(r.sim.tAcc, 2)} (${pctOut(rf(endPct(r), 0))} ns)`, rf(r.dip0, 2), rf(r.sim.Umin, 2), mdResultOut(r)]), { pt: 7.3 });
   for (const i of D.issues.filter((x) => x.severity !== 'info')) Dd.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   Dd.para(tOut('Kaynaklar: {refs}.', { refs: [MD_REFS.eq, MD_REFS.slr, MD_REFS.guide, MD_REFS.rk4].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

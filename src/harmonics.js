@@ -860,9 +860,9 @@ export function harmonicsReport(D, st, ctx = {}) {
   if (c) {
     const a = c.e2024, b = c.e2009;
     const aTxt = a ? (a.outOfTable ? tOut('THDi3n = %{x} > %50: Tablo E.52.1 dışı — 523.6.3\'e göre ayrıca değerlendirin', { x: f(a.x, 1) })
-      : `THDi3n = √ΣI3n²/I1 = ${pctOut(f(a.x, 1))}${a.row ? tOut(' → satır %{row}', { row: a.row }) : ''}: ${tOut('k = {k} (nötr = faz kesiti) → IzB ≥ IL/k = {iz} A; nötr yarı kesit: {half}', { k: f(a.kEq, 2), iz: f(a.IzEq, 1), half: a.kHalf ? `k = ${f(a.kHalf, 2)} → IzB ≥ ${f(a.IzHalf, 1)} A` : tOut('uygulanamaz (NA)') })}`) : '—';
+      : `THDi3n = √ΣI3n²/I1 = ${pctOut(f(a.x, 1))}${a.row ? tOut(' → satır %{row}', { row: a.row }) : ''}: ${tOut('k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}', { k: f(a.kEq, 2), iz: f(a.IzEq, 1), half: a.kHalf ? `k = ${f(a.kHalf, 2)} → IzB ≥ ${f(a.IzHalf, 1)} A` : tOut('uygulanamaz (NA)') })}`) : '—';
     D.para(tOut('Kablo — {name} (I1 = {i1} A, Irms = {irms} A, IN = {IN} A):', { name: c.name, i1: f(c.I1, 1), irms: f(c.Irms, 1), IN: f(c.IN, 1) }), 8.8, { bold: true, gap: 0.3 });
-    D.para(tOut('IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: IL ≤ k·IzB): {txt}.', { txt: aTxt }), 8.5, { indent: 3, gap: 0.3 });
+    D.para(tOut('IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.', { txt: aTxt }), 8.5, { indent: 3, gap: 0.3 });
     if (b) D.para(b.basis === 'phase' ? tOut('AMD1 öncesi Ek E tablosu (bilgi): h3 = I3n/Ifaz = %{h3} → faz akımına göre, k = {k} → boyutlandırma akımı {i} A.', { h3: f(b.h3, 1), k: f(b.k, 2), i: f(b.Isize, 1) }) : tOut('AMD1 öncesi Ek E tablosu (bilgi): h3 = I3n/Ifaz = %{h3} → nötr akımına göre, k = {k} → boyutlandırma akımı {i} A.', { h3: f(b.h3, 1), k: f(b.k, 2), i: f(b.Isize, 1) }), 8.5, { indent: 3, gap: 0.8 });
   }
   for (const w of r.warnings) D.para(tOut('Uyarı: {msg}', { msg: w }), 8, { color: RC.warn, gap: 0.4 });

@@ -130,7 +130,7 @@ arkasındaki sabit E′ ile modellenir (AVR / hız regülatörü yok).
 | YD (3F) | 3·Z(s) | sargı U/√3 → moment 1/3, hat akımı 1/3 | n ≥ ydSwitch·ns (0,85), `ydTime` zaman rölesi ya da yıldızda hız durursa (1 s) üçgene geçiş; açık geçiş ölü zamanı ve geçiş darbesi modellenmez |
 | AT | Z(s)/a² | a·U | n ≥ atSwitch·ns ya da `atTime`; oto-trafo kaçak empedansı ihmal |
 | SS | Z(s)/u | u·U; u = min(rampa u0 → 1 (tr s), akım sınırı k·In'yi sağlayan u) | u = 1 olunca köprüleme |
-| VFD | sabit güç P = Tm·ω/(η·0,97), cos φ = vfdCos | Tm = min(vfdT·Tn, TL + J·ωn/tr); ağ gerilimi momenti etkilemez | son hızda Tm = TL |
+| VFD | sabit güç P = Tm·ω/(η·0,97), cos φ = satırdaki giriş cos φ (yoksa vfdCos) | Tm = min(vfdT·Tn, TL + J·ωn/tr); ağ gerilimi momenti etkilemez | son hızda Tm = TL |
 
 ### Gerilim dalgalanması / flicker (IEC 61000-3-3, IEC TR 61000-3-7)
 

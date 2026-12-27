@@ -408,7 +408,6 @@ export function reportSection(D, raw, ctx = {}) {
   if (st.usedBatt) try { B = runBattery(st, { lookup }); } catch (e) { const msg = tOut('Akü boyutlandırma yapılamadı: {msg}', { msg: e.message }); D.para(msg, 8.5, { color: BAD }); sectionFailed(ctx, msg); }
   if (B?.batt && !B.batt.ok) { const msg = tOut('Akü boyutlandırma yapılamadı: {msg}', { msg: B.batt.errors.map((e) => toOut(e)).join('; ') }); D.para(msg, 8.5, { color: BAD }); sectionFailed(ctx, msg); }
   if (B?.batt?.ok) {
-    sectionErrors(ctx, tOut('Akü boyutlandırma — {std} görev çevrimi', { std: B.batt.std }), B.issues, toOut);
     const b = B.batt;
     D.heading(tOut('Akü boyutlandırma — {std} görev çevrimi', { std: b.std }), 2);
     D.table([{ t: tOut('Periyot'), w: 10 }, { t: tOut('Açıklama'), w: 46 }, { t: 'A [A]', w: 14, align: 'right' }, { t: tOut('M [dk]'), w: 14, align: 'right' }], b.periods.map((p, i) => [String(i + 1), p.label || '', fo(p.A, 1), fo(p.M, 1)]), { pt: 7.5 });
@@ -420,9 +419,15 @@ export function reportSection(D, raw, ctx = {}) {
       [tOut('Hücre sayısı'), b.cells?.ok ? tOut('{n} (bitiş {v} V/hücre)', { n: b.cells.n, v: fo(b.cells.Vend, 3) }) : '—'],
       [tOut('Kt kaynağı'), b.userTable ? tOut('boşalma tablosu (girdi / katalog)') : tOut('kurgusal Peukert eğrisi — ön boyutlandırma')],
     ], 8.5, 40);
+  }
+  if (B) { // KGK ve havalandırma akü boyutlandırmasından bağımsızdır: biri hesaplanamazsa öbürünün sonucu gizlenmez
+    const rest = B.issues.filter((x) => x.code !== 'DC.BAT.INPUT'); // boyutlandırma hatası yukarıda yazıldı
+    sectionErrors(ctx, tOut('Akü boyutlandırma — {std} görev çevrimi', { std: CHEMS[B.batt.chem].std }), rest, toOut);
+    const q = B.ups?.required;
     if (B.ups?.autonomy?.ok) D.para(tOut('KGK yedekleme süresi (IEC 62040-3 tasarım tahmini): ≈ {a} dk; istenen {t} dk için ≈ {c} Ah/dizi.', { a: fo(B.ups.autonomy.t_min, 1), t: fo(st.ups.t_min, 0), c: fo(B.ups.required.C_Ah, 1) }), 8.5);
+    else if (q?.ok) D.para(`${tOut('KGK yedekleme süresi (IEC 62040-3)')}: ${tOut('İstenen {t} dk için gereken kapasite ≈ {c} Ah/dizi (enerji {e} kWh akü tarafı)', { t: fo(q.t_min, 0), c: fo(q.C_Ah, 1), e: fo(q.E_Wh / 1000, 2) })}`, 8.5);
     if (B.vent?.ok) D.para(tOut('Akü odası havalandırması (IEC 62485-2): Q = 0,05 · n · Igas · Crt · 10⁻³ = 0,05 · {n} · {igas} · {crt} · 10⁻³ = {q} m³/h; doğal havalandırma açıklığı A = {a} cm².', { n: B.vent.n, igas: fo(B.vent.Igas, 2), crt: fo(B.vent.Crt, 0), q: fo(B.vent.Q_m3h, 3), a: fo(B.vent.A_cm2, 0) }), 8.5);
-    for (const i of B.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });
+    for (const i of rest.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });
     D.para(toOut(BATTERY_REF.note), 7.5, { color: C });
   }
 }

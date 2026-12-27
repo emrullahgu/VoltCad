@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "기동 kVA 기준: {name}이(가) 마지막에 기동할 때 {Speak} kVA → 발전기 ≥ {Scap} kVA",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "방전 표에 {t}분이 두 번 이상 있습니다: 각 시간은 한 번만 입력하십시오",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "병렬 스트링 수는 양의 정수여야 합니다",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "마지막 결과는 이전 입력으로 계산되어 표시하지 않습니다. 다시 실행하십시오.",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "자동 단계 역률 보상은 기동 계산에 포함되지 않았습니다: {list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "셀당 방전 종지 전압 {Vend} V < {VendMin} V({label}의 일반적 하한): 셀 수를 줄이거나 Umin을 높이십시오",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k} (중성선 = 상도체 단면적) → IzB ≥ I1/k = {iz} A; 축소 중성선: {half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024 부속서 E (E.52.1: I1 ≤ k·IzB, I1: 케이블의 기본파 전류): {txt}."
+}

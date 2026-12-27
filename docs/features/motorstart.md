@@ -150,6 +150,7 @@ Motor bulguları pano / devre başvurusu, bara bulguları pano başvurusu taşı
 
 ## Kabuller ve sınırlar
 
+- YUKAKISI'nın sabit kompanzasyon grupları kalkıştan önce ve kalkışta ağdadır (statik ve dinamik etüt). Otomatik kademeler hesaba katılmaz, bulgu olarak yazılır.
 - Statik (kararlı hal, temel frekans) etüttür: hızlanma süresi, moment-hız eğrisi, AVR / regülatör tepkisi, kontaktör geçiş
   darbeleri ve asimetrik ilk akım tepesi hesaplanmaz — hızlanma zaman serisi için DINAMIKKALKIS ([motordyn](motordyn.md), Dalga 3B).
 - Gerilim dalgalanması / flicker (Pst/Plt) bu birimde yoktur — FLICKER ([motordyn](motordyn.md), Dalga 3B).

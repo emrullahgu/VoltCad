@@ -162,8 +162,8 @@ export function normalizeFlkSettings(raw) {
   for (const k of Object.keys(FLK_LIMITS)) r.limits[k] = pos(L[k]) ?? FLK_LIMITS[k];
   for (const s of Array.isArray(o.sources) ? o.sources : []) {
     if (!s || typeof s !== 'object') continue;
-    const d = num(s.d);
-    if (d == null || d < 0) continue;
+    const d = num(s.d) >= 0 ? num(s.d) : null; // d'si silinen kaynak listede kalır: runFlicker sonucu "kontrol edilemedi" yapar
+    if (d == null && !String(s.name ?? '').trim()) continue;
     r.sources.push({ name: String(s.name ?? '').slice(0, 80) || 'Kaynak', d, F: pos(s.F) ?? 1, perHour: pos(s.perHour) ?? 1, dc: num(s.dc) != null && +s.dc >= 0 ? +s.dc : null, tmax: num(s.tmax) != null && +s.tmax >= 0 ? +s.tmax : null });
   }
   return r;
@@ -176,12 +176,14 @@ export function normalizeFlkSettings(raw) {
  * @param {{rows: [{name, d, F?, perHour?, dc?, tmax?, key?, origin?, missing?: string[]}], settings, missing?: string[]}} o
  * @returns {{settings, rows, total: {pst, plt, pstWorst}, ok, issues}}
  */
-export function runFlicker({ rows = [], settings = {}, missing = [] } = {}) {
+export function runFlicker({ rows = [], settings = {}, missing: gone = [] } = {}) {
+  const hasD = (r) => num(r.d) != null;
+  const missing = [...gone, ...rows.filter((r) => r && !hasD(r)).map((r) => `${r.name} (d)`)];
   const st = normalizeFlkSettings(settings);
   const L = st.limits;
   const issues = [];
   const issue = (code, severity, text, extra = {}) => issues.push({ code, severity, text, source: 'flicker', ...extra });
-  const out = rows.filter((r) => r && Number.isFinite(+r.d)).map((r) => {
+  const out = rows.filter((r) => r && hasD(r)).map((r) => {
     const F = pos(r.F) ?? st.F, perHour = pos(r.perHour) ?? st.perHour;
     const a = pstFromRate({ d: r.d, F, perHour, Tp: st.Tp, worst: false });
     const w = pstFromRate({ d: r.d, F, perHour, Tp: st.Tp, worst: true });

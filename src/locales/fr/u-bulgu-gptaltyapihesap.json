@@ -1,0 +1,10 @@
+{
+ "Kalkış kVA ölçütü: {name} en son yol alırken {Speak} kVA → jeneratör ≥ {Scap} kVA": "Critère de kVA au démarrage : {Speak} kVA lorsque {name} démarre en dernier → groupe électrogène ≥ {Scap} kVA",
+ "Boşalma tablosunda {t} dk birden çok kez yazılmış: her süre bir kez girilmeli": "{t} min figure plusieurs fois dans le tableau de décharge : saisissez chaque durée une seule fois",
+ "Paralel dizi sayısı pozitif tam sayı olmalı": "Le nombre de chaînes en parallèle doit être un entier positif",
+ "Son sonuç eski girdilerle bulunmuştu, gösterilmiyor; yeniden çalıştırın.": "Le dernier résultat a été obtenu avec d’anciennes données et n’est pas affiché ; relancez le calcul.",
+ "Otomatik kademeli kompanzasyon kalkış hesabına katılmadı: {list}": "La compensation à gradins automatiques n’a pas été prise en compte dans le calcul de démarrage : {list}",
+ "Hücre başına bitiş gerilimi {Vend} V < {VendMin} V ({label} tipik alt sınırı): hücre sayısını azaltın ya da Umin'i yükseltin": "Tension de fin de décharge par élément {Vend} V < {VendMin} V (limite inférieure typique pour {label}) : réduisez le nombre d’éléments ou relevez Umin",
+ "k = {k} (nötr = faz kesiti) → IzB ≥ I1/k = {iz} A; nötr yarı kesit: {half}": "k = {k} (neutre = section de phase) → IzB ≥ I1/k = {iz} A ; neutre à section réduite : {half}",
+ "IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: I1 ≤ k·IzB, I1: kablonun temel akımı): {txt}.": "IEC 60364-5-52:2009/AMD1:2024 Annexe E (E.52.1 : I1 ≤ k·IzB, I1: courant fondamental du câble) : {txt}."
+}

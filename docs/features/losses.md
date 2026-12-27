@@ -112,13 +112,14 @@ pencere ve rapor nedenini yazar.
 
 - Yük kVA: motorlarda Pel = Pmil/η, S = Pel/cosφ. Ssürekli = Σ S·kd / βmax.
 - Kalkış basamağı (en büyük motor, diğer yükler çalışırken son yol alır): Skalkış = S·(Ist/In)·kyöntem;
-  kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, yumuşak yol verici 0,5, frekans çevirici 0,2 (üretici verisiyle değiştirin).
+  kyöntem kabulleri doğrudan 1, yıldız-üçgen 1/3, oto-trafo 0,65², yumuşak yol verici 0,5, frekans çevirici 0,2 (üretici verisiyle değiştirin).
 - Geçici gerilim çökmesi basitleştirilmiş eşdeğer devreyle d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen; izin verilen d için
   Sgen ≥ Skalkış·x′d·(1 − d)/d. İzin verilen çökme proje şartnamesinden seçilir (ISO 8528-5 geçici başarım sınıfları);
   x′d üretici verisidir (0,25 kabul).
-- Kalkış kVA kapasitesi: (Ssürekli,çalışan − Smotor + Skalkış) ≤ kkalkış·Sgen (kkalkış üretici verisi, 2,5 kabul).
+- Kalkış kVA kapasitesi: (Ssürekli,çalışan − Smotor + Skalkış) ≤ kkalkış·Sgen (kkalkış üretici verisi, 2,5 kabul). Toplam her motor için
+  ayrı hesaplanır, en büyüğü alınır; bu motor en büyük kalkış basamağını veren motordan farklıysa adı yazılır.
 - Sgen = üç ölçütün en büyüğünü karşılayan ilk liste değeri; belirleyici ölçüt raporlanır.
-- "Panolardan doldur" devrenin kalkış yöntemini de alır. Alınan yük sonradan panoda değişirse pencere ve rapor bunu yazar; liste kendiliğinden değişmez.
+- "Panolardan doldur" devrenin kalkış yöntemini ve MOTORKALKIS'ta girilen a / k değerini de alır; diğer yüklerin cos φ'si ΣkW / ΣkVA'dır. Alınan yük sonradan panoda değişirse pencere ve rapor bunu yazar; liste kendiliğinden değişmez.
 
 ## Yük akışından akım
 

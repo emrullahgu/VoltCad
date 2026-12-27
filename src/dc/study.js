@@ -234,7 +234,9 @@ export function runBattery(st, { lookup = () => null } = {}) {
   batt.catalog = rec ? { id: rec.id, description: rec.description } : null;
   if (!batt.ok) for (const e of batt.errors) add('DC.BAT.INPUT', 'error', e);
   else {
-    for (const w of batt.warnings) add('DC.BAT.NOTE', 'info', w);
+    const cw = batt.cells?.warnings || []; // gerilim sınırı bulguları rapora da yazılır (info yazılmaz)
+    for (const w of batt.warnings) add(cw.includes(w) ? 'DC.BAT.CELL' : 'DC.BAT.NOTE', cw.includes(w) ? 'warning' : 'info', w);
+    for (const e of batt.cells?.errors || []) add('DC.BAT.CELL', 'error', e);
     if (numOr(B.T_C) == null && !(numOr(B.Tt) > 0)) add('DC.BAT.TEMP', 'warning', t('En düşük elektrolit sıcaklığı girilmedi: 25 °C alındı. Daha soğuk ortamda gereken kapasite daha büyüktür'));
     if (rec && d.C_Ah > 0 && batt.C > d.C_Ah + 1e-9) add('DC.BAT.SIZE', 'error', t('Seçili akü {C_Ah} Ah < gereken {C} Ah ({std})', { C_Ah: d.C_Ah, C: batt.C.toFixed(1), std: batt.std }), { C: batt.C, sel: d.C_Ah });
   }
