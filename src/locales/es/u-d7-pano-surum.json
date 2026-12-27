@@ -50,5 +50,6 @@
   "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "Objetos del dibujo vinculados a cuadros / circuitos que ya no están en la lista: {list}",
   "Pano al: {list}": "Tomar cuadros: {list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "\"{name}\" es una versión aprobada: no se puede eliminar ni cambiar de nombre. Pulse antes \"Retirar aprobación\" en la paleta Historial.",
-  "Sürümü onayla": "Aprobar versión"
+  "Sürümü onayla": "Aprobar versión",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "Los registros sin identificador difieren entre las dos copias y no se toman; compruébelos a mano: {list}"
 }

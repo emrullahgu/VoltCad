@@ -148,9 +148,11 @@ ayarları ve ağ modelindeki kayıtlar (şalter, hat, faz bağlantısı, bara, p
 Üst panodan gelen besleme şalteri alttaki panonun kaydıdır.
 
 Alınmayanlar: hakediş geçmişi, proje geneli ayarlar (kaynak, hesap seçenekleri, katalog) ve çizim nesneleri ("Al" ile ayrıca alınır). Kaynak verisi iki kopyada
-farklıysa listenin üstünde uyarılır. Karşı kopyada hiç bulunmayan ayar bölümü ya da işletme modu bu projedeki ayarı silmez. Aynı kimlikli kaynak ya da
+farklıysa listenin üstünde uyarılır. Karşı kopyada hiç bulunmayan ayar bölümü, ağ modeli ya da işletme modu bu projedeki ayarı silmez. Aynı kimlikli kaynak ya da
 kuplaj bu projede işaretlenmemiş panodaysa üzerine yazılmaz. Üst pano, bara, katalog kaydı ya da işletme modu bu projede yoksa, pano beslemesi döngü
 oluşturuyorsa ve çizimde artık cetvelde olmayan devreye bağlı nesne kaldıysa adıyla söylenir. Aynı adlı iki pano varsa önce yeniden adlandırılmalıdır.
+Panoya yalnız içindeki listeyle bağlı, kimliği olmayan kayıtlar (motorların sıralı kalkış adımları) alınmaz; iki kopyada farklıysa listede ve iletide yeri söylenir.
+Çizime bağlı seçimler (`SEMAURET` yol verme türleri, 3B tava kablo seçimi) pano verisi değildir, alınmaz.
 
 **Revizyon bulutu.** Süzgeçteki farkların sınır kutuları kümelenir: boşluğu `gap = 0,02·D'` olan kutular birleşir (`D'` farkların
 birleşik kutusunun köşegeni). Her kümenin çevresine `margin = 0,01·D'` paylı, kapalı, dışa bakan yaylı (bulge 0,55;

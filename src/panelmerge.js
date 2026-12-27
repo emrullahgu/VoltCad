@@ -20,22 +20,34 @@ const NAME_FIELD = new Set(['name']);
 // ---------------------------------------------------------------- panoya ait kayıtlar
 /**
  * who(kimlik) → [ad] | null. Panolara ait kayıtlar: [{owners: [ad], path, value, item?}]. path adımı: anahtar ya da dizi kaydı {id, name?}; item: dizideki kimlik metni.
+ * Dizi kaydının kimliği id'sidir; id'si yoksa adı, panoları ve sırası (kompanzasyon, filtre: başka panonun adsız kaydıyla karışmaz).
+ * Dönüşün loose alanı: kimliği olmayan ve panoya yalnız içindeki alt kayıtla bağlı olanlar (motor kalkış adımı): öteki kopyadaki eşi bilinemez, alınmaz ama söylenir.
  * skip(değer): kendiliğinden oluşmuş başlangıç durumu (fark sayılmaz).
  */
 function collect(root, names, who, isNet, skip = () => false) {
-  const out = [];
+  const out = []; out.loose = [];
   const visit = (o, path) => {
     if (!isObj(o) || ArrayBuffer.isView(o) || path.length > 12) return;
     const key = path.at(-1), fields = isNet ? (key === 'buses' ? NAME_FIELD : NET_FIELDS) : EXT_FIELDS;
     if (Array.isArray(o)) {
       if (typeof o[0] === 'number') return;
-      for (const x of o) {
-        if (typeof x === 'string') { const w = fields.has(key) && names.has(x) ? [x] : who(x); if (w) out.push({ owners: w, path, item: x, value: true }); continue; }
-        const id = isMap(x) ? x.id ?? x.name : null;
-        if (id == null) continue;
+      const seen = new Map();
+      for (const [at, x] of o.entries()) {
+        if (typeof x === 'string') { const w = fields.has(key) && names.has(x) ? [x] : who(x); if (w) out.push({ owners: w, path, item: x, value: true, at }); continue; }
+        if (!isMap(x)) continue;
         const owners = [...new Set(Object.entries(x).flatMap(([k, v]) => (typeof v !== 'string' ? [] : fields.has(k) && names.has(v) ? [v] : who(v) || [])))];
-        if (owners.length) out.push({ owners, path: [...path, { id: String(id) }], value: x });
-        else visit(x, [...path, { id: String(id), name: x.name }]);
+        const anon = x.id == null || x.id === '', id = String((anon ? x.name : x.id) ?? '');
+        if (owners.length) {
+          const base = anon ? JSON.stringify([id, owners]) : id, n = seen.get(base) || 0;
+          seen.set(base, n + 1);
+          out.push({ owners, path: [...path, { id: id || String(at + 1), key: anon || n ? `${base}#${n}` : base, anon }], value: x, at });
+        } else if (id) visit(x, [...path, { id, name: x.name }]);
+        else {
+          const n = out.length;
+          visit(x, [...path, { id }]);
+          const sub = out.splice(n);
+          if (sub.length) out.loose.push({ owners: [...new Set(sub.flatMap((e) => e.owners))], path, value: x });
+        }
       }
       return;
     }
@@ -50,32 +62,39 @@ function collect(root, names, who, isNet, skip = () => false) {
   visit(root || {}, []);
   return out;
 }
-const keyOf = (e) => JSON.stringify([e.path.map((s) => (isObj(s) ? { id: s.id } : s)), e.item]);
+const keyOf = (e) => JSON.stringify([e.path.map((s) => (isObj(s) ? { id: s.key ?? s.id } : s)), e.item]);
 const recordAt = (arr, s) => (Array.isArray(arr) ? arr.find((x) => isMap(x) && String(x.id ?? x.name) === s.id && (s.name === undefined || x.name === s.name)) : undefined);
 const stepIn = (o, s) => (isObj(s) ? recordAt(o, s) : isMap(o) && Object.hasOwn(o, s) ? o[s] : undefined);
 
-/** İki proje için ortak adlar, sahip bulucu ve iki yanın kayıtları */
-function sides(A, netA, B, netB, skip) {
-  const names = new Set(), nos = new Map();
-  for (const p of [...panelList(A), ...panelList(B)]) {
+/**
+ * İki proje için ortak adlar, sahip bulucu ve iki yanın kayıtları. ticked: birlikte alınan panolar (bunların arasında yer değiştiren kaynağın şalteri de gelir).
+ * known: aktarımın başındaki {panels, gear}; geri al / yinele silinmiş panonun kaydını da tanır.
+ */
+function sides(A, netA, B, netB, { skip, ticked = new Set(), known = null } = {}) {
+  const names = new Set(), nos = new Map(), panels = [...panelList(A), ...panelList(B), ...(known?.panels || [])];
+  for (const p of panels) {
     if (!p.name) continue;
     names.add(p.name);
     if (!nos.has(p.name)) nos.set(p.name, new Set());
     for (const c of p.circuits || []) nos.get(p.name).add(String(c?.no));
   }
-  const owner = panelOwner(names, nos), nA = normalizeNet(netA), nB = normalizeNet(netB), gear = new Map();
-  for (const x of [...nA.sources, ...nA.couplings, ...nB.sources, ...nB.couplings]) { // kaynak / kuplaj şalterinin (Q:id) işletme modundaki durumu barasının panosuyla gelir
+  const owner = panelOwner(names, nos), nA = normalizeNet(netA), nB = normalizeNet(netB), gear = known?.gear || new Map(), every = new Map();
+  if (!known) for (const x of [...nA.sources, ...nA.couplings, ...nB.sources, ...nB.couplings]) { // kaynak / kuplaj şalterinin (Q:id ya da özel adı) durumu ve dalının hattı (I:id, K:id) barasının panosuyla gelir
     const L = [x.bus, x.a, x.b].map((b) => String(b ?? '').replace(/^P:/, '')).filter((b) => names.has(b));
-    gear.set(x.id, gear.has(x.id) ? gear.get(x.id).filter((b) => L.includes(b)) : L);
+    for (const k of [`Q:${x.id}`, `K:${x.id}`, `I:${x.id}`, x.sw?.id].filter(Boolean)) {
+      gear.set(k, gear.has(k) ? gear.get(k).filter((b) => L.includes(b)) : L);
+      every.set(k, [...new Set([...(every.get(k) || []), ...L])]);
+    }
   }
-  const who = (s) => { const n = owner(s), q = n ? null : gear.get(/^[QK]:(.+)$/.exec(s)?.[1]); return n ? [n] : q?.length ? q : null; };
+  for (const [k, L] of every) if (L.every((b) => ticked.has(b))) gear.set(k, L);
+  const who = (s) => { const n = owner(s), q = n ? null : gear.get(s); return n ? [n] : q?.length ? q : null; };
   const roots = (P, n) => ({ ext: P?.ext || {}, net: n });
   const all = (P, n, s) => ({ ext: collect(P?.ext, names, who, false, s), net: collect(n, names, who, true) });
-  return { names, a: roots(A, nA), b: roots(B, nB), have: all(A, nA, skip), want: all(B, nB) };
+  return { names, known: { panels: panels.map((p) => ({ name: p.name, circuits: (p.circuits || []).map((c) => ({ no: c?.no })) })), gear }, a: roots(A, nA), b: roots(B, netB ? nB : null), have: all(A, nA, skip), want: all(B, nB) };
 }
 
 /**
- * have → want geçişi: {set, del, kept}. Karşı kopyada bölüm (ya da işletme modu gibi kapsayan kayıt) hiç yoksa bu projedeki ayar silinmez;
+ * have → want geçişi: {set, del, kept}. Karşı kopyada bölüm, ağ modeli (ya da işletme modu gibi kapsayan kayıt) hiç yoksa bu projedeki ayar silinmez;
  * aynı kimlikli kaynak / kuplaj karşıda başka panoya bağlıysa da silinmez (kept: söylenir). exact: kendi anlık görüntüsüne dönüş, koşulsuz.
  */
 function plan(have, want, other, exact) {
@@ -86,7 +105,7 @@ function plan(have, want, other, exact) {
     const last = e.path.at(-1), up = e.item === undefined ? e.path.slice(0, -1) : e.path;
     if (!exact) {
       if (up.some((s, i) => (i === 0 || isObj(s)) && (o = up.slice(0, i + 1).reduce(stepIn, other)) === undefined)) continue;
-      if (isObj(last) && recordAt(up.reduce(stepIn, other), { id: last.id })) { kept.push(e); continue; }
+      if (isObj(last) && !last.anon && recordAt(up.reduce(stepIn, other), { id: last.id })) { kept.push(e); continue; }
     }
     del.push(e);
   }
@@ -95,10 +114,10 @@ function plan(have, want, other, exact) {
 
 function remove(root, e) {
   const last = e.path.at(-1), o = (e.item === undefined ? e.path.slice(0, -1) : e.path).reduce(stepIn, root);
-  if (e.item !== undefined) { const i = o?.indexOf?.(e.item) ?? -1; if (i >= 0) o.splice(i, 1); } else if (isObj(last)) { const i = o?.indexOf?.(recordAt(o, last)) ?? -1; if (i >= 0) o.splice(i, 1); } else if (o) delete o[last];
+  if (e.item !== undefined) { const i = o?.indexOf?.(e.item) ?? -1; if (i >= 0) o.splice(i, 1); } else if (isObj(last)) { const i = o?.indexOf?.(e.value) ?? -1; if (i >= 0) o.splice(i, 1); } else if (o) delete o[last];
 }
-/** Kaydı yazar. Dönüş: '' | 'conflict' (aynı kimlik bu projede başka içerikle, bu panolara ait değil) | 'missing' (kapsayan kayıt yok) */
-function write(root, e) {
+/** Kaydı yazar. keepAt: yeni dizi kaydı kaynaktaki sırasına girer (geri al; yoksa sona). Dönüş: '' | 'conflict' (aynı kimlik bu projede başka içerikle, bu panolara ait değil) | 'missing' (kapsayan kayıt yok) */
+function write(root, e, keepAt) {
   let o = root;
   const steps = e.item === undefined ? e.path.slice(0, -1) : e.path, last = e.path.at(-1);
   for (const [i, s] of steps.entries()) {
@@ -109,11 +128,11 @@ function write(root, e) {
     }
     o = n;
   }
-  if (e.item !== undefined) { if (!Array.isArray(o)) return 'missing'; if (!o.includes(e.item)) o.push(e.item); return ''; }
+  if (e.item !== undefined) { if (!Array.isArray(o)) return 'missing'; if (!o.includes(e.item)) o.splice(keepAt ? e.at : o.length, 0, e.item); return ''; }
   if (!isObj(last)) { if (!isMap(o)) return 'missing'; put(o, last, clone(e.value)); return ''; }
   if (!Array.isArray(o)) return 'missing';
-  const i = o.indexOf(recordAt(o, last));
-  if (i < 0) o.push(clone(e.value)); else if (e.from !== undefined) o[i] = clone(e.value); else if (!same(o[i], e.value)) return 'conflict';
+  const i = o.indexOf(e.from !== undefined ? e.from : last.anon ? undefined : recordAt(o, last));
+  if (i < 0) o.splice(keepAt ? e.at : o.length, 0, clone(e.value)); else if (e.from !== undefined) o[i] = clone(e.value); else if (!same(o[i], e.value)) return 'conflict';
   return '';
 }
 
@@ -130,7 +149,7 @@ function leaves(path, from, to, out = [], depth = 0) {
  * Dönüş: [{name, kind: 'added' yalnız karşıda | 'deleted' yalnız bu projede | 'modified', props, rows, settings: [{path, from, to}], blocked: ad bir yanda birden çok}]
  */
 export function panelChoices(P, net, other, otherNet, { skip } = {}) {
-  const S = sides(P, net, other, otherNet, skip), out = new Map();
+  const S = sides(P, net, other, otherNet, { skip }), out = new Map();
   for (const d of comparePanels(other, P)) out.set(d.name, { ...d, settings: [], blocked: once(P, d.name) > 1 || once(other, d.name) > 1 || !S.names.has(d.name) });
   for (const k of ['ext', 'net']) {
     const p = plan(S.have[k], S.want[k], S.b[k], false);
@@ -142,13 +161,23 @@ export function panelChoices(P, net, other, otherNet, { skip } = {}) {
   return [...out.values()].filter((d) => d.kind !== 'modified' || d.props.length || d.rows.added.length || d.rows.deleted.length || d.rows.changed.length || d.settings.length);
 }
 
+const looseText = (have, want) => {
+  const by = (L) => { const m = new Map(); for (const e of L) { const k = pathText(e).join(' / '); m.set(k, [...(m.get(k) || []), e.value]); } return m; }, H = by(have), W = by(want);
+  return [...new Set([...H.keys(), ...W.keys()])].filter((k) => !same(H.get(k), W.get(k)));
+};
+/** Farklı olduğu hâlde panoyla alınamayan (kimliği olmayan) kayıtların yerleri */
+export function looseDiffs(P, net, other, otherNet) {
+  const S = sides(P, net, other, otherNet);
+  return ['ext', 'net'].flatMap((k) => looseText(S.have[k].loose, S.want[k].loose));
+}
+
 // ---------------------------------------------------------------- aktarım
 /**
  * Seçilen panoları karşı kopyadaki hâline getirir (P yerinde değişir; net kopyalanır). Dönüş: {net, notes: [uyarı metni]}.
  * exact: kendi anlık görüntüsüne dönüş (geri al / yinele).
  */
-export function takePanels(P, net, other, otherNet, names, { exact = false, doc = null } = {}) {
-  const S = sides(P, net, other, otherNet), set = new Set(names), mine = (L) => L.filter((e) => e.owners.some((n) => set.has(n)));
+export function takePanels(P, net, other, otherNet, names, { exact = false, doc = null, known = null } = {}) {
+  const set = new Set(names), S = sides(P, net, other, otherNet, { ticked: set, known }), mine = (L) => L.filter((e) => e.owners.some((n) => set.has(n)));
   const src = panelList(other), inSrc = (n) => src.findIndex((p) => p.name === n), notes = [];
   if (!P.list.some((p) => !set.has(p.name)) && !names.some((n) => inSrc(n) >= 0)) throw new Error(t('Projede en az bir pano kalmalı'));
   const cur = P.list[P.cur || 0]?.name;
@@ -164,11 +193,13 @@ export function takePanels(P, net, other, otherNet, names, { exact = false, doc 
   const root = { ext: P.ext, net: S.a.net }, bad = { conflict: [], missing: [] };
   for (const [k, p] of plans) {
     for (const e of p.del) remove(root[k], e);
-    for (const e of p.set) { const r = write(root[k], e); if (r) bad[r].push(pathText(e).join(' / ')); }
+    for (const e of p.set) { const r = write(root[k], e, exact); if (r) bad[r].push(pathText(e).join(' / ')); }
     bad.conflict.push(...p.kept.map((e) => pathText(e).join(' / ')));
   }
   if (exact) for (const s of Object.keys(P.ext)) if (!(s in (other.ext || {})) && plans[0][1].del.some((e) => e.path[0] === s) && hollow(P.ext[s])) delete P.ext[s]; // aktarımın oluşturduğu boş bölüm
   if (bad.conflict.length) notes.push(t('Aynı kimlik öteki kopyada başka panoya bağlı, bu projedeki değişmedi: {list}', { list: bad.conflict.join(', ') }));
+  const loose = exact ? [] : ['ext', 'net'].flatMap((k) => looseText(mine(S.have[k].loose), mine(S.want[k].loose)));
+  if (loose.length) notes.push(t('Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}', { list: loose.join(', ') }));
   if (bad.missing.length) notes.push(t('Bu projede karşılığı olmayan kayıtlar alınmadı: {list}', { list: bad.missing.join(', ') }));
   const N = plans[1][1].del.length || plans[1][1].set.length ? root.net : net;
   if (!exact) notes.push(...missingRefs(P, N, other, names, doc));
@@ -204,8 +235,10 @@ const LINK = ['parent', 'supply', 'sys'], link = (p) => JSON.stringify(LINK.map(
  * aradaki düzenleme, adım yinelenince geri gelir. project: güncel proje (işlev). @returns {{notes: string[], vetoed: boolean}} vetoed: işlem reddedildi (salt okunur çizim), değişiklik geri çevrildi
  */
 export function commitTakenPanels({ project, doc, active = doc, other, otherNet, names, save = () => {} }) {
+  const known = sides(project(), doc.net, other, otherNet, { ticked: new Set(names) }).known, secs = new Set();
   const snap = () => { // yalnız bu panoların kayıtlarını taşıyan bölümler
-    const P = project(), S = sides(P, doc.net, other, otherNet), secs = new Set([...S.have.ext, ...S.want.ext].filter((e) => e.owners.some((n) => names.includes(n))).map((e) => e.path[0]));
+    const P = project(), S = sides(P, doc.net, other, otherNet, { known });
+    for (const e of [...S.have.ext, ...S.want.ext]) if (e.owners.some((n) => names.includes(n))) secs.add(e.path[0]); // bir kez girilen bölüm sonraki anlık görüntülerde de bulunur
     return { list: P.list.map((p, i) => (names.includes(p.name) ? { ...clone(p), _at: i } : null)).filter(Boolean), ext: Object.fromEntries(Object.entries(P.ext || {}).filter(([k]) => secs.has(k)).map(([k, v]) => [k, clone(v)])), net: clone(doc.net ?? null) };
   };
   const rest = () => project().list.filter((p) => !names.includes(p.name));
@@ -217,7 +250,7 @@ export function commitTakenPanels({ project, doc, active = doc, other, otherNet,
   save();
   const swap = (from, to) => {
     const now = snap(), P = project();
-    doc.net = takePanels(P, doc.net ?? null, saved, saved.net, names, { exact: true }).net; doc.dirty = true;
+    doc.net = takePanels(P, doc.net ?? null, saved, saved.net, names, { exact: true, known }).net; doc.dirty = true;
     for (const k of kids) { const p = P.list.find((x) => x.name === k.name); if (p && link(p) === link(k[from])) for (const f of LINK) if (Object.hasOwn(k[to], f)) p[f] = k[to][f]; else delete p[f]; }
     saved = now; save();
   };

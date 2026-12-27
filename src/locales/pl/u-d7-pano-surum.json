@@ -54,5 +54,6 @@
   "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "Obiekty rysunku powiązane z rozdzielnicami / obwodami, których nie ma już w zestawieniu: {list}",
   "Pano al: {list}": "Pobierz rozdzielnice: {list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "„{name}” to zatwierdzona wersja: nie można jej usunąć ani zmienić nazwy. Najpierw naciśnij „Cofnij zatwierdzenie” w palecie Historia.",
-  "Sürümü onayla": "Zatwierdź wersję"
+  "Sürümü onayla": "Zatwierdź wersję",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "Rekordy bez identyfikatora różnią się w obu kopiach i nie są pobierane, sprawdź je ręcznie: {list}"
 }

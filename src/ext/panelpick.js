@@ -4,7 +4,7 @@
 import { t, tn } from '../i18n.js';
 import { registry, getHost as H, isExtStart } from '../ext-api.js';
 import { fmtValue, KIND_COLOR } from '../compare.js';
-import { panelChoices, takePanels, commitTakenPanels } from '../panelmerge.js';
+import { panelChoices, looseDiffs, takePanels, commitTakenPanels } from '../panelmerge.js';
 import { _compareState as S, _runCompare as runCompare, _msg as msg } from './compare.js';
 
 const model = () => H()?.modelDoc || H()?.doc;
@@ -35,7 +35,7 @@ registry.panelPicker = function panelPicker(h, btn) {
   const EFFECT = { added: t('yalnız karşıda: işaretlenirse eklenir'), deleted: t('yalnız bu projede: işaretlenirse silinir'), modified: t('farklı: işaretlenirse karşıdaki hâline döner') };
   const COLOR = { added: KIND_COLOR.added, deleted: KIND_COLOR.deleted, modified: KIND_COLOR.modified };
   const L = choices(), line = (s) => h('div', { class: 'muted', style: 'overflow-wrap:anywhere' }, s), v = (x) => (x === undefined ? '—' : fmtValue(x));
-  const src = (P) => JSON.stringify(P?.source ?? null), P = H().project();
+  const src = (P) => JSON.stringify(P?.source ?? null), P = H().project(), loose = looseDiffs(P, model()?.net, S.otherPanels, S.otherNet);
   const cut = (rows, max) => [...rows.slice(0, max), ...(rows.length > max ? [line(tn('… {n} fark daha', rows.length - max))] : [])];
   const row = (d) => h('div', { style: `border-left:4px solid ${COLOR[d.kind]};padding-left:4px;margin:2px 0` },
     h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-pano': d.name, checked: S.take.has(d.name) && !d.blocked, disabled: !!d.blocked, onchange: (e) => { if (e.target.checked) S.take.add(d.name); else S.take.delete(d.name); } }), h('b', {}, d.name), ` — ${d.blocked ? t('aynı adlı birden çok pano var: önce yeniden adlandırın') : EFFECT[d.kind]}`),
@@ -47,6 +47,7 @@ registry.panelPicker = function panelPicker(h, btn) {
   return [h('h4', { style: 'margin:8px 0 2px' }, t('Panolar ({n})', { n: L.length })),
     h('div', { class: 'muted' }, t('Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.')),
     src(P) !== src(S.otherPanels) ? h('div', { style: 'color:var(--warn)' }, t('Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.')) : '',
+    loose.length ? h('div', { style: 'color:var(--warn)' }, t('Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}', { list: loose.join(', ') })) : '',
     ...S.takeNotes.map((n) => h('div', { style: 'color:var(--warn)' }, n)),
     ...(L.length ? [...L.map(row), btn(t('İşaretli panoları al'), t('İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)'), () => takeMarked().catch((err) => { console.error(err); msg(t('Alınamadı: {err}', { err: err.message }), true); }))] : [line(t('Pano farkı yok'))])];
 };

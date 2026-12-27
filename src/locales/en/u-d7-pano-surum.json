@@ -50,5 +50,6 @@
   "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "Objects in the drawing linked to panels / circuits no longer in the schedule: {list}",
   "Pano al: {list}": "Take panels: {list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "\"{name}\" is an approved version: it cannot be deleted or renamed. First press \"Remove approval\" in the History palette.",
-  "Sürümü onayla": "Approve version"
+  "Sürümü onayla": "Approve version",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "Records without an ID differ between the two copies and are not taken, check them by hand: {list}"
 }

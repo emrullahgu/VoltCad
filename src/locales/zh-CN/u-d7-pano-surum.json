@@ -50,5 +50,6 @@
   "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "图纸中关联到配电箱表里已不存在的配电箱 / 回路的对象：{list}",
   "Pano al: {list}": "取用配电箱：{list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "“{name}”是已批准的版本：不能删除或重命名。请先在历史记录选项板中按“取消批准”。",
-  "Sürümü onayla": "批准版本"
+  "Sürümü onayla": "批准版本",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "没有标识的记录在两个副本中不同且不会取用，请手动检查：{list}"
 }

@@ -18,7 +18,7 @@
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "같은 이름의 분전반이 여러 개 있음: 먼저 이름을 바꾸십시오",
   "Panolar ({n})": "분전반 ({n})",
   "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "값: 이 프로젝트 → 상대 사본. 선택한 분전반은 회로, 설정, 계통 데이터와 함께 가져오며 선택하지 않은 분전반은 변경되지 않습니다. 기성 이력과 프로젝트 전체 설정은 가져오지 않습니다.",
-  "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "전원(계통 / 변압기) 데이터가 두 사본에서 다르며 가져오지 않습니다: 단락 및 전압 강하 결과가 상대 사본과 다를 수 있습니다.",
+  "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "전원(계통 / 변압기) 데이터가 두 사본에서 다르며 가져오지 않습니다: 단락 및 전압강하 결과가 상대 사본과 다를 수 있습니다.",
   "İşaretli panoları al": "선택한 분전반 가져오기",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "선택한 분전반을 상대 사본의 상태로 바꿉니다(실행 취소 한 단계)",
   "Pano farkı yok": "분전반 차이 없음",
@@ -50,5 +50,6 @@
   "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "일람표에 더 이상 없는 분전반 / 회로에 연결된 도면 객체: {list}",
   "Pano al: {list}": "분전반 가져오기: {list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "\"{name}\"은(는) 승인된 버전입니다: 삭제하거나 이름을 바꿀 수 없습니다. 먼저 기록 팔레트에서 \"승인 해제\"를 누르십시오.",
-  "Sürümü onayla": "버전 승인"
+  "Sürümü onayla": "버전 승인",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "ID가 없는 기록은 두 사본에서 서로 다르며 가져오지 않습니다. 직접 확인하십시오: {list}"
 }

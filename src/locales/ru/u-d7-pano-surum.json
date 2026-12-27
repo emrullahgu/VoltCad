@@ -54,5 +54,6 @@
   "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "Объекты чертежа, связанные со щитами / цепями, которых больше нет в таблице: {list}",
   "Pano al: {list}": "Взять щиты: {list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "«{name}» — утверждённая версия: её нельзя удалить или переименовать. Сначала нажмите «Снять утверждение» в палитре «История».",
-  "Sürümü onayla": "Утвердить версию"
+  "Sürümü onayla": "Утвердить версию",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "Записи без идентификатора в двух копиях различаются и не переносятся, проверьте их вручную: {list}"
 }

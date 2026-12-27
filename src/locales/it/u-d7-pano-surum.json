@@ -50,5 +50,6 @@
   "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "Oggetti del disegno collegati a quadri / circuiti non più in elenco: {list}",
   "Pano al: {list}": "Prendi quadri: {list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "\"{name}\" è una versione approvata: non può essere eliminata né rinominata. Premere prima \"Rimuovi approvazione\" nella tavolozza Cronologia.",
-  "Sürümü onayla": "Approva versione"
+  "Sürümü onayla": "Approva versione",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "I record senza identificativo sono diversi nelle due copie e non vengono presi; controllarli a mano: {list}"
 }

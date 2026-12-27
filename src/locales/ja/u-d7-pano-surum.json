@@ -48,5 +48,6 @@
   "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "一覧表に存在しなくなった分電盤 / 回路に関連付けられた図面オブジェクト: {list}",
   "Pano al: {list}": "分電盤の取り込み: {list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "「{name}」は承認済みバージョンです: 削除も名前の変更もできません。先に履歴パレットで「承認を取り消す」を押してください。",
-  "Sürümü onayla": "バージョンを承認"
+  "Sürümü onayla": "バージョンを承認",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "ID のないレコードは 2 つのコピーで異なり、取り込まれません。手動で確認してください: {list}"
 }

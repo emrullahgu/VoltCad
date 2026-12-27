@@ -6,11 +6,12 @@ import { registry } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
 import { newPanel } from '../src/panel.js';
 import { normalizeNet } from '../src/net/model.js';
-import { panelChoices, takePanels } from '../src/panelmerge.js';
+import * as PM from '../src/panelmerge.js';
 import { encodeVcad } from '../src/vcadfile.js';
 import { _compareState as S, _startWith, _otherFromFile, _renderPalette, _closeCompare } from '../src/ext/compare.js';
 import { takeMarked as _takeMarked } from '../src/ext/panelpick.js';
 
+const { panelChoices, takePanels, commitTakenPanels } = PM;
 const J = (o) => JSON.parse(JSON.stringify(o));
 const row = (no, o = {}) => ({ no, desc: 'Priz', P: 2, phase: 'L1', cable: 'NYM 3x2,5', S: 2.5, L: 20, In: 16, ...o });
 const pano = (name, o = {}) => ({ ...newPanel(), name, circuits: [row('1'), row('2')], ...o });
@@ -102,6 +103,67 @@ test('pano adında "/" ve "→": yakın adlı panonun kaydı karışmaz; "__prot
   assert.deepEqual(a.project.ext.faultsim.open, { 'B:TP1/1': true, 'B:TP2/1': true, 'B:TP1/2/1': true });
   b.project.list.push(pano('__proto__')); al(a, b, ['__proto__']);
   assert.equal(a.project.list.at(-1).name, '__proto__'); assert.equal({}.W, undefined);
+});
+
+test('kimliksiz kayıtlar (kompanzasyon, filtre, enjeksiyon): yalnız işaretlenen panonunki alınır, ötekinin aynı adlı / adsız kaydı değişmez', () => {
+  const a = taban(), b = taban();
+  for (const x of [a, b]) Object.assign(x.project.ext, {
+    loadflow: { comp: [{ bus: 'TP1', Qc: 10 }, { bus: 'TP2', Qc: 20 }] },
+    harmflow: { filters: [{ bus: 'P:TP1', name: '', p: 7 }, { bus: 'P:TP2', name: '', p: 7 }], inj: [{ bus: 'P:TP1', name: 'Enjeksiyon 1', I1: 100 }] },
+  });
+  b.project.ext.loadflow.comp[1].Qc = 50; b.project.ext.harmflow.filters[1].p = 14; b.project.ext.harmflow.inj = [{ bus: 'P:TP2', name: 'Enjeksiyon 1', I1: 30 }];
+  const L = new Map(panelChoices(a.project, a.net, b.project, b.net).map((d) => [d.name, d]));
+  assert.ok(L.get('TP2').settings.some((f) => f.from === 20 && f.to === 50), 'fark listede görünür');
+  assert.deepEqual(al(a, b, ['TP2']), []);
+  assert.deepEqual(a.project.ext.loadflow.comp, [{ bus: 'TP1', Qc: 10 }, { bus: 'TP2', Qc: 50 }]);
+  assert.deepEqual(a.project.ext.harmflow.filters.map((f) => [f.bus, f.p]), [['P:TP1', 7], ['P:TP2', 14]]);
+  assert.deepEqual(a.project.ext.harmflow.inj.map((f) => [f.bus, f.I1]), [['P:TP1', 100], ['P:TP2', 30]]);
+  assert.deepEqual(panelChoices(a.project, a.net, b.project, b.net).map((d) => d.name), ['TP1']);
+});
+
+test('panosu dolaylı bağlı kimliksiz kayıt (sıralı kalkış adımı) alınmaz ama söylenir', () => {
+  const a = taban(), b = taban();
+  for (const x of [a, b]) x.project.ext.motorstart = { sequence: { steps: [{ t: 0, motors: ['C:TP1/1', 'C:TP2/1'] }] } };
+  assert.deepEqual(al(a, b, ['TP1']), []);
+  b.project.ext.motorstart.sequence.steps[0].motors = ['C:TP1/2', 'C:TP2/1'];
+  assert.deepEqual(PM.looseDiffs(a.project, a.net, b.project, b.net), ['motorstart / sequence / steps']);
+  assert.match(al(a, b, ['TP1']).join(), /motorstart \/ sequence \/ steps/);
+  assert.deepEqual(a.project.ext.motorstart.sequence.steps[0].motors, ['C:TP1/1', 'C:TP2/1']);
+});
+
+test('karşı kopyada ağ modeli hiç yoksa bu projedeki kaynak, şalter ve hat silinmez', () => {
+  const a = taban(), b = taban(), net = J(a.net);
+  b.net = null; b.project.list[1].circuits[0].S = 4;
+  assert.deepEqual(panelChoices(a.project, a.net, b.project, b.net).flatMap((d) => d.settings), []);
+  al(a, b, ['TP1']); assert.equal(a.project.list[1].circuits[0].S, 4); assert.deepEqual(J(a.net), net);
+});
+
+test('kaynağın giriş hattı (I:) ve özel adlı şalterinin mod durumu panosuyla gelir', () => {
+  const a = taban(), b = taban();
+  for (const x of [a, b]) { x.net.sources[0].sw.id = 'GSW'; x.net.lines['I:G1'] = { R1: 1 }; x.net.modes[0].sw.GSW = 'open'; }
+  b.net.lines['I:G1'] = { R1: 5 }; b.net.modes[0].sw.GSW = 'closed';
+  al(a, b, ['TP1']);
+  assert.equal(a.net.lines['I:G1'].R1, 5); assert.equal(a.net.modes[0].sw.GSW, 'closed');
+});
+
+test('geri al, silinen kaynağı ve kaydı eski sırasına koyar (kaynak sırası kök panonun ana şalterini kimin devraldığını belirler)', () => {
+  const a = taban(), b = taban(), doc = new CadDocument();
+  a.net.sources = normalizeNet({ sources: [{ id: 'T1', kind: 'trafo', name: 'T1', bus: 'TP1' }, { id: 'T2', kind: 'trafo', name: 'T2', bus: 'TP2' }] }).sources; b.net.sources = [];
+  b.project.ext.tcc.devices.shift(); doc.net = a.net;
+  const once = J([a.project, doc.net]);
+  commitTakenPanels({ project: () => a.project, doc, other: b.project, otherNet: b.net, names: ['TP1'] });
+  assert.deepEqual(doc.net.sources.map((s) => s.id), ['T2']); const sonra = J([a.project, doc.net]);
+  doc.undo(); assert.deepEqual(J([a.project, doc.net]), once);
+  doc.redo(); assert.deepEqual(J([a.project, doc.net]), sonra);
+});
+
+test('yinele, silinen panonun öteki kopyada bölümü olmadığı için korunan kaydını silmez; iki panosu da alınan kaynağın mod durumu gelir', () => {
+  const a = taban(), b = taban(), doc = new CadDocument(); doc.net = a.net;
+  b.project.list.splice(1, 1); delete b.project.ext.tcc; b.net.sources[0].bus = 'TP2'; b.net.modes[0].sw['Q:G1'] = 'closed';
+  commitTakenPanels({ project: () => a.project, doc, other: b.project, otherNet: b.net, names: ['TP1', 'TP2'] });
+  assert.equal(doc.net.sources[0].bus, 'TP2'); assert.equal(doc.net.modes[0].sw['Q:G1'], 'closed');
+  const sonra = J([a.project, doc.net]); assert.equal(a.project.ext.tcc.devices.length, 2);
+  doc.undo(); doc.redo(); assert.deepEqual(J([a.project, doc.net]), sonra);
 });
 
 async function pencere(a, b, extra) {

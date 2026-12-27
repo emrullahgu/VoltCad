@@ -3,7 +3,7 @@
   "; panolar aşağıdaki Panolar listesinden alınır": "؛ تؤخذ اللوحات من قائمة لوحات التوزيع أدناه",
   "Alınacak panoyu listede işaretleyin": "حدّد في القائمة اللوحات المراد أخذها",
   "Panoları al": "أخذ اللوحات",
-  "Eklenecek: {added}. Değişecek: {modified}. Silinecek: {deleted}. Değişen panonun bütün devreleri ve ayarları karşıdaki hâline döner. Tek geri alma adımıdır (U).": "ستُضاف: {added}. ستتغير: {modified}. ستُحذف: {deleted}. تصبح جميع دوائر اللوحة المتغيرة وإعداداتها كما في النسخة الأخرى. هذه خطوة تراجع واحدة (U).",
+  "Eklenecek: {added}. Değişecek: {modified}. Silinecek: {deleted}. Değişen panonun bütün devreleri ve ayarları karşıdaki hâline döner. Tek geri alma adımıdır (U).": "ستُضاف: {added}. ستتغير: {modified}. ستُحذف: {deleted}. تصبح جميع دارات اللوحة المتغيرة وإعداداتها كما في النسخة الأخرى. هذه خطوة تراجع واحدة (U).",
   "{n} pano alındı — geri almak için U": {
     "zero": "لم تؤخذ أي لوحة ({n}) — U للتراجع",
     "one": "أُخذت لوحة واحدة ({n}) — U للتراجع",
@@ -25,7 +25,7 @@
   },
   "aynı adlı birden çok pano var: önce yeniden adlandırın": "توجد عدة لوحات بالاسم نفسه: أعد تسميتها أولاً",
   "Panolar ({n})": "لوحات التوزيع ({n})",
-  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "القيم: هذا المشروع → النسخة الأخرى. تؤخذ اللوحة المحددة مع دوائرها وإعداداتها وبيانات الشبكة؛ ولا تُمس اللوحات غير المحددة. لا يؤخذ سجل المستخلصات ولا الإعدادات العامة للمشروع.",
+  "Değerler: bu projedeki → karşıdaki. İşaretlenen pano devreleri, ayarları ve ağ verisiyle alınır; işaretlenmeyene dokunulmaz. Hakediş geçmişi ve proje geneli ayarlar alınmaz.": "القيم: هذا المشروع → النسخة الأخرى. تؤخذ اللوحة المحددة مع داراتها وإعداداتها وبيانات الشبكة؛ ولا تُمس اللوحات غير المحددة. لا يؤخذ سجل المستخلصات ولا الإعدادات العامة للمشروع.",
   "Kaynak (şebeke / trafo) verisi iki kopyada farklı ve alınmaz: kısa devre ve gerilim düşümü sonuçları öteki kopyadakinden farklı çıkabilir.": "بيانات المصدر (الشبكة / المحول) مختلفة بين النسختين ولا تؤخذ: قد تختلف نتائج القصر وهبوط الجهد عن النسخة الأخرى.",
   "İşaretli panoları al": "أخذ اللوحات المحددة",
   "İşaretli panoları karşı kopyadaki hâline getir (tek geri alma adımı)": "جعل اللوحات المحددة كما في النسخة الأخرى (خطوة تراجع واحدة)",
@@ -55,8 +55,9 @@
   "{name}: üst pano \"{parent}\" bu projede yok": "{name}: اللوحة الأعلى \"{parent}\" غير موجودة في هذا المشروع",
   "Bu projenin kataloğunda olmayan kayıtlar: {list}": "سجلات غير موجودة في كتالوج هذا المشروع: {list}",
   "Ağ modeli: {name} kaydının barası \"{bus}\" bu projede yok": "نموذج الشبكة: قضيب التوزيع \"{bus}\" للسجل {name} غير موجود في هذا المشروع",
-  "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "كائنات في الرسم مرتبطة بلوحات / دوائر لم تعد في الجدول: {list}",
+  "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "كائنات في الرسم مرتبطة بلوحات / دارات لم تعد في الجدول: {list}",
   "Pano al: {list}": "أخذ اللوحات: {list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "\"{name}\" إصدار معتمد: لا يمكن حذفه أو إعادة تسميته. اضغط أولاً \"إلغاء الاعتماد\" في لوحة السجل التاريخي.",
-  "Sürümü onayla": "اعتماد الإصدار"
+  "Sürümü onayla": "اعتماد الإصدار",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "السجلات التي ليس لها معرّف مختلفة بين النسختين ولا تُؤخذ، تحقق منها يدويًا: {list}"
 }

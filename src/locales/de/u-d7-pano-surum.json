@@ -50,5 +50,6 @@
   "Çizimde artık cetvelde olmayan pano / devreye bağlı nesneler: {list}": "Zeichnungsobjekte, die mit nicht mehr aufgelisteten Verteilern / Stromkreisen verknüpft sind: {list}",
   "Pano al: {list}": "Verteiler übernehmen: {list}",
   "\"{name}\" onaylı sürüm: silinemez, adı değiştirilemez. Önce Geçmiş paletinde \"Onayı kaldır\" düğmesine basın.": "„{name}“ ist eine freigegebene Version: Sie kann nicht gelöscht oder umbenannt werden. Drücken Sie zuerst „Freigabe aufheben“ in der Palette „Verlauf“.",
-  "Sürümü onayla": "Version freigeben"
+  "Sürümü onayla": "Version freigeben",
+  "Kimliği olmayan kayıtlar iki kopyada farklı ve alınmaz, elle denetleyin: {list}": "Datensätze ohne Kennung sind in den beiden Kopien verschieden und werden nicht übernommen, bitte von Hand prüfen: {list}"
 }

@@ -73,3 +73,12 @@ test('Geçmiş: onayla → Ad / Sil kalkar; .vcad ad ve onayla çıkar; yeniden 
   H.onay = false; dugme(el, /Onayı kaldır/).click(); await bekle(); assert.match(el.textContent, /Onaylı: Müşteri/);
   H.onay = true; dugme(el, /Onayı kaldır/).click(); await bekleKi(() => ad().includes('Sil'));
 });
+
+test('sürümden çıkan .vcad açılınca ad ve onay iletide yazılır; aynı pencerede sonra açılan sürümsüz dosyada kalmaz', async () => {
+  const doc = new CadDocument(), H = kur({ doc, extra: { onActiveDoc: (fn) => doc.on((k) => fn(k, undefined, doc)) } }); await bekle();
+  const n = JSON.parse(JSON.stringify(new CadDocument().toNative())), v = { name: 'Rev A', t: 1000, approved: { by: 'Müşteri', t: 2000 } };
+  doc.loadNative({ ...n, docExt: { ...n.docExt, version: v } }, 'a.vcad');
+  assert.ok(H.toasts.some(([m]) => /onaylı sürüm: "Rev A" \(onay: Müşteri/.test(m)));
+  doc.loadNative(n, 'b.vcad'); assert.equal(doc.vcVersion, null);
+  doc.loadNative({ ...n, docExt: { version: v } }, 'a.vcad'); doc.emit('load'); assert.equal(doc.vcVersion, null, 'DXF / DWG açılışı: yükleme kancası çalışmaz');
+});
