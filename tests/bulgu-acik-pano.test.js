@@ -57,7 +57,8 @@ test('SEMAURET seçimi (sürücü) devresiyle taşınır; silinen devreninki yen
   doc.undo(); assert.deepEqual(oku(), ov); assert.equal(project.list[0].circuits[0].no, '1'); doc.redo(); assert.ok(oku()['AP/15']);
   const n = doc.undoStack.length;
   H.form.querySelectorAll('button').filter((x) => x.textContent === '×')[0].click(); await bekle();
-  assert.deepEqual(oku(), { 'AP/11': { start: 'dol' } }); assert.equal(doc.undoStack.length, n);
+  assert.deepEqual(oku(), { 'AP/11': { start: 'dol' } }); assert.equal(doc.undoStack.length, n + 1); // silme artık kendisi bir geri alma adımıdır (bulgu/ilk)
+  doc.undo(); assert.deepEqual(oku(), { 'AP/15': { start: 'vfd' }, 'AP/11': { start: 'dol' } }); assert.equal(project.list[0].circuits[0].no, '15');
 });
 
 test('daha eski bir ağ düzenlemesi geri alınırken pano adı da önce geri döner', () => {

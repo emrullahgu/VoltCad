@@ -233,7 +233,7 @@ export async function netDialog(view = 'modes') {
           : h('p', { class: 'muted' }, t('Kayıtlı işletme modu yok — hesaplar şalterlerin normal durumuyla yapılır. "Önerilen modları ekle" normal, kaynak devre dışı (kuplajla aktarma) ve jeneratör/KGK acil modlarını üretir.'))),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;flex-wrap:wrap' },
           h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const have = new Set(D.modes.map((m) => m.id)); for (const m of suggestModes(M)) if (!have.has(m.id)) D.modes.push(m); }) }, t('Önerilen modları ekle')),
-          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { let i = D.modes.length + 1; while (D.modes.some((m) => m.id === `M${i}`)) i++; D.modes.push({ id: `M${i}`, name: `Mod ${i}`, kind: 'other', sw: {}, active: true }); }) }, t('+ Boş mod')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { let i = D.modes.length + 1; while (D.modes.some((m) => m.id === `M${i}`)) i++; D.modes.push({ id: `M${i}`, name: t('Mod {i}', { i }), kind: 'other', sw: {}, active: true }); }) }, t('+ Boş mod')),
           h('label', { style: 'font-size:12px' }, h('input', { type: 'checkbox', checked: showCircuits, onchange: (e) => { showCircuits = e.target.checked; render(); } }), t(' devre şalterlerini göster'))),
         h('p', { class: 'note' }, t('Soluk hücre: şalterin normal durumu (modda yazılmamış). Hücreye tıklamak o modda durumu tersine çevirir; yeniden tıklamak normale döndürür. Etkin mod (radyo) yük akışı ve kısa devre hesaplarına geçer; "hesaba kat" işaretli modlar zarf (en kötü durum) hesabına girer.')));
     }
