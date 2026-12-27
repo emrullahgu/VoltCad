@@ -48,11 +48,12 @@ function karsi(r) {
   return { other: P, otherNet: normalizeNet(n) };
 }
 
-function zincir(tohum, adim, kopya = tohum % 3 === 0) {
+function zincir(tohum, adim, kopya = tohum % 3 === 0, yan = null) {
   const r = rng(tohum), any = (L) => L[Math.floor(r() * L.length)], T = taban(), doc = T.doc;
   let P = T.P, ad = 0; const get = () => P, sayi = {};
   setHost({ app: { message() {} }, editor: {}, modelDoc: doc, doc, toast() {}, project: get });
-  const hal = () => sirali(J([P.list, P.source ?? null, P.ext || {}, doc.net, doc._tray3d.sel, doc.vcSchemgen, doc.order.map((id) => doc.items.get(id).e)]));
+  yan?.(doc);
+  const hal = () => sirali(J([P.list, P.source ?? null, P.ext || {}, doc.net, doc._tray3d?.sel ?? {}, doc.vcSchemgen, doc.order.map((id) => doc.items.get(id).e)]));
   const edit = {
     al: () => { const k = karsi(r), L = panelChoices(P, doc.net, k.other, k.otherNet).filter((d) => !d.blocked).map((d) => d.name).filter(() => r() < 0.5); if (L.length && (P.list.some((p) => !L.includes(p.name)) || L.some((n) => k.other.list.some((p) => p.name === n)))) commitTakenPanels({ project: get, doc, ...k, names: L }); },
     alan: () => { const pn = any(P.list), e = fieldEdits({ project: get, doc, list: () => [pn] }), c = any(pn.circuits); if (c && r() < 0.6) { c.S = Math.round(r() * 100); c.not = 'n' + ad++; } else if (r() < 0.5) { pn.mainIn = ad++; delete pn.not; } else { pn.not = 'p' + ad++; P.source = { Sr: ad }; } e.commit('alan'); },
@@ -82,7 +83,7 @@ function zincir(tohum, adim, kopya = tohum % 3 === 0) {
     if (kopya && x > 0.97) { iz.push('kopya'); P = structuredClone(P); } // sekme değişimi / AGTASARIM: proje nesnesi kopyasıyla değişir, içerik aynı
     if (x < 0.2 && doc.undoStack.length) { iz.push('<'); doc.undo(); kontrol('geri al'); continue; }
     if (x < 0.35 && doc.redoStack.length) { iz.push('>'); doc.redo(); kontrol('yinele'); continue; }
-    const k = any(Object.keys(edit)), n = doc.undoStack.length, once = hal(); iz.push(k); edit[k]();
+    const k = any(Object.keys(edit)), n = doc.undoStack.length, once = hal(); iz.push(k); edit[k](); yan?.(doc);
     if (doc.undoStack.length === n) { assert.deepEqual(hal(), once, `${k} adımsız değiştirdi: ${iz.join(' ')}`); continue; }
     assert.equal(doc.undoStack.length, n + 1, k); H.length = n + 1; H.push(hal()); sayi[k] = (sayi[k] || 0) + 1;
   }
@@ -91,7 +92,7 @@ function zincir(tohum, adim, kopya = tohum % 3 === 0) {
   // kaydet → aç
   if (tohum % 10 === 0) {
     const o = J(doc.toNative({ panels: P })), d2 = new CadDocument(); d2.loadNative(J(o), 'a.vcad');
-    assert.deepEqual(fark(sirali([o.panels, d2.net ?? null, d2._tray3d?.sel ?? {}]), sirali(J([P, doc.net, doc._tray3d.sel]))), [], `tohum ${tohum} kaydet → aç`);
+    assert.deepEqual(fark(sirali([o.panels, d2.net ?? null, d2._tray3d?.sel ?? {}]), sirali(J([P, doc.net, doc._tray3d?.sel ?? {}]))), [], `tohum ${tohum} kaydet → aç`);
     assert.deepEqual(d2.order.map((id) => d2.items.get(id).e._circuit), doc.order.map((id) => doc.items.get(id).e._circuit));
     assert.deepEqual(panelChoices(P, doc.net, o.panels, d2.net), [], 'açılan kopyada alınacak pano farkı yok');
   }
@@ -122,4 +123,9 @@ test('başlangıç ekranında alan düzenlemesi, silme ve ad değişikliği geri
   }
   // çizimde başka değişiklik de varsa belge boş sayılmaz
   const w = await ac(); w.doc.commit('Katman', [], { undo() {}, redo() {} }); edits.alan({ project: () => w.project, doc: w.doc }, w.project.list[0]); assert.equal(w.doc.dirty, true); assert.equal(w.tabs.isBlank(), false);
+});
+
+test('nesne dışı durumun geri alınması (src/sidestate.js) etkinken de aynı zincirler: her iş yine tek adım, durum aynen', async () => {
+  const { settleSide } = await import('../src/sidestate.js');
+  for (let s = 1; s <= 600; s++) zincir(s, 14, s % 3 === 0, settleSide);
 });

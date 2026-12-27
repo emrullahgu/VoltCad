@@ -374,7 +374,7 @@ export class CadDocument {
 
   // ---------- Komut tabanlı düzenleme (geri alınabilir) ----------
   /** changes: [{id, before, after}] ; before/after null => ekleme/silme */
-  /** hooks: {undo(), redo()} — nesne dışı durum değişiklikleri (kısıtlama, görünüm penceresi…) için */
+  /** hooks: {undo(), redo(), before?('undo' | 'redo')} — nesne dışı durum değişiklikleri (kısıtlama, görünüm penceresi…) için */
   /**
    * opts.remote (ortak çalışma, src/collab/binding.js): değişiklik başka bir eşten geldi. Değişiklikler olduğu gibi
    * uygulanır — UID damgası, tutamaç düzeltmesi, kısıt çözümü ve eklenti işlem kancaları ÇALIŞMAZ (yazan eş bunları
@@ -435,6 +435,7 @@ export class CadDocument {
   _commitRemote(label, changes, hooks, opts) {
     if (!changes?.length && !hooks) return;
     if (changes?.length) this._applyChanges(changes, 'after');
+    EXT.sideState?.accept(this);
     const op = { label, changes: changes || [], hooks, remote: true, ...(opts.peer != null ? { peer: opts.peer } : {}) };
     this.dirty = true;
     if (EXT.commitHooks?.length) notifyCommit(this, 'remote', op);
@@ -509,6 +510,8 @@ export class CadDocument {
     // hooks.veto(): adım şimdi geri alınamaz (ör. içinde çizim yapılmış paftanın oluşturulması) → neden undoBlocked'dadır
     // Hemen ardından gelen ikinci GERİ AL o adımı atlar: yalnız reddedilen işten oluşan adım yığından düşer, birleşik adımın
     // öteki parçaları geri alınır (kanca reddettiği parçaya dokunmaz). Yoksa altındaki adımlara bir daha ulaşılamazdı.
+    const side = EXT.sideState?.inCommand(this) ? null : EXT.sideState; // süren komutun kendi Geri al'ı: komutun açtığı katman kalır, komut bitince adımına bağlanır
+    side?.settle(this); // henüz adımı olmayan katman / değişken / ayar değişikliği önce geri alınır (src/sidestate.js)
     const vetoOf = (o) => o?.hooks?.veto?.() || null, only = (o) => (o.ops ? o.ops.every(only) : !o.changes?.length && !!vetoOf(o));
     let top = this.undoStack.at(-1);
     this.undoBlocked = vetoOf(top);
@@ -520,9 +523,11 @@ export class CadDocument {
     if (this.undoBlocked) return null;
     const op = this.undoStack.pop();
     if (!op) return null;
+    op.hooks?.before?.('undo');
     this._applyChanges([...op.changes].reverse(), 'before');
     op.hooks?.undo?.();
     this.redoStack.push(op);
+    side?.accept(this);
     this.dirty = true;
     if (EXT.commitHooks?.length) notifyCommit(this, 'undo', op);
     this.emit('change');
@@ -532,9 +537,11 @@ export class CadDocument {
   redo() {
     const op = this.redoStack.pop();
     if (!op) return null;
+    op.hooks?.before?.('redo');
     this._applyChanges(op.changes, 'after');
     op.hooks?.redo?.();
     this.undoStack.push(op);
+    EXT.sideState?.accept(this);
     this.dirty = true;
     if (EXT.commitHooks?.length) notifyCommit(this, 'redo', op);
     this.emit('change');

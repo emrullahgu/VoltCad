@@ -893,6 +893,7 @@ export class Editor {
     if (wantsSel && !this._selDone && !this._transRun) SO.sayPreselected(this); // Ü3.2: ön seçim — "n bulundu"
     SEL.beginCommand(this, name, wantsSel); // Ü3.1: komut bitince seçim bırakılır (finishTool)
     if (isKnownCommand(name)) this.lastCommand = name === 'undo' && up !== 'UNDO' ? 'U' : name;
+    if (!this._transRun) EXT.sideState?.settle(this.doc); // önceki işlemin adımsız kalan katman / değişken / ayar değişikliği ayrı adımdır
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
         const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) : this.doc.undoBlocked || t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }

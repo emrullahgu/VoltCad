@@ -261,6 +261,7 @@ function onSaveClick(e) {
 }
 
 /** Çizimi dosyaya yazan her kayıt işlevi başta sorar (savedrawing.js, dwgout.js, dwginplace.js, cloud.js, pwafiles.js): menü adı değişse de geçici katman görünürlüğü dosyaya yazılmaz */
+registry.reviewActive = isReviewActive; // src/sidestate.js: modda katman görünürlüğü çizim değişikliği değildir
 registry.saveBlocked = () => { if (!state.active) return false; readOnlyNotice(saveNotice()); return true; };
 
 let domGuards = false;

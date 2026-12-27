@@ -59,7 +59,7 @@ registerNativeHook({
     return Object.keys(out).length ? out : undefined;
   },
   load: (doc, data) => {
-    if (!data || typeof data !== 'object') return;
+    if (!data || typeof data !== 'object') { if (doc) delete doc._blockifyOpts; return; }
     const o = {};
     for (const k of OPT_KEYS) if (k in data) o[k] = data[k] === null ? Infinity : data[k];
     doc._blockifyOpts = o;

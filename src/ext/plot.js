@@ -50,7 +50,7 @@ registerNativeHook({
 registerNativeHook({
   key: 'limits',
   save: (doc) => drawingLimits(doc) || undefined,
-  load: (doc, v) => { if (doc && Array.isArray(v) && v.length === 4 && v.every(Number.isFinite)) putLimits(doc, v); },
+  load: (doc, v) => { if (doc) putLimits(doc, Array.isArray(v) && v.length === 4 && v.every(Number.isFinite) ? v : null); },
 });
 function putLimits(doc, v) {
   doc.header = doc.header || {};

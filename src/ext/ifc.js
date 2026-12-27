@@ -150,13 +150,27 @@ export async function loadIfc(name, bytes, { reuse = null, onProgress = null, H 
     Object.assign(m, { name, file: name, size, summary: res.summary, engine: res.engine, version: (m.version || 0) + 1 });
   } else {
     m = { id, name, file: name, size, summary: res.summary, engine: res.engine, place: { k, ox: 0, oy: 0 }, imported: [], rooms: true, show3d: true, at: new Date().toISOString(), version: 1 };
-    S.models.push(m);
+    const { attach, detach } = modelHooks(doc, m, S.models.length), noLayer = !doc.layers?.has?.(LAYER_3D);
+    attach();
+    if (noLayer) doc.addLayer?.(LAYER_3D, '#b0b0b0', { locked: true });
+    doc.commit?.(`${t('IFC modeli')}: ${name}`, [], { undo: detach, redo: attach });
   }
   if (!doc.layers?.has?.(LAYER_3D)) doc.addLayer?.(LAYER_3D, '#b0b0b0', { locked: true });
   doc.dirty = true; // model kaydı çizimle saklanır: kat kesiti alınmasa da kapatırken sorulur
   H?.updateTitle?.();
   for (const w of res.warnings || []) say(`IFC: ${w}`, true);
   return m;
+}
+
+/** Model kaydını çizime koyan / çizimden alan geri alma kancaları (at: listedeki yeri) */
+function modelHooks(doc, m, at) {
+  const detach = () => { const S = ifcState(doc); S.models = S.models.filter((x) => x !== m && x.id !== m.id); m.version = (m.version || 0) + 1; };
+  const attach = () => {
+    const S = ifcState(doc);
+    if (!S.models.some((x) => x.id === m.id)) S.models.splice(at >= 0 ? Math.min(at, S.models.length) : S.models.length, 0, m);
+    m.version = (m.version || 0) + 1;
+  };
+  return { attach, detach };
 }
 
 /**
@@ -203,13 +217,7 @@ export function removeModel(m, { H = getHost() } = {}) {
   const doc = docOf(H);
   const ids = [];
   for (const [id, it] of doc.items) if (it.e?._ifc?.m === m.id) ids.push(id);
-  const at = ifcState(doc).models.indexOf(m);
-  const detach = () => { const S = ifcState(doc); S.models = S.models.filter((x) => x !== m && x.id !== m.id); m.version = (m.version || 0) + 1; };
-  const attach = () => {
-    const S = ifcState(doc);
-    if (!S.models.some((x) => x.id === m.id)) S.models.splice(at >= 0 ? Math.min(at, S.models.length) : S.models.length, 0, m);
-    m.version = (m.version || 0) + 1;
-  };
+  const { attach, detach } = modelHooks(doc, m, ifcState(doc).models.indexOf(m));
   doc.commit(t('IFC modeli kaldırıldı: {name}', { name: m.name }), ids.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), { undo: attach, redo: detach });
   detach();
   MESH.delete(m.id);
@@ -337,7 +345,7 @@ function managerDialog(H = getHost()) {
     const render = () => {
       box.replaceChildren(...ifcState(doc).models.map((m) => {
         const live = MESH.has(m.id);
-        const chk = (key, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: m[key] !== false, onchange: (e) => { m[key] = e.target.checked; m.version = (m.version || 0) + 1; doc.dirty = true; } }), label);
+        const chk = (key, label) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: m[key] !== false, onchange: (e) => { const v = e.target.checked, set = (x) => { m[key] = x; m.version = (m.version || 0) + 1; }; set(v); doc.commit(`IFC: ${label}`, [], { undo: () => set(!v), redo: () => set(v) }); } }), label);
         const rows = areaCheck(m.summary);
         const imp = m.imported.map((x) => m.summary.storeys.find((s) => s.gid === x.storey)?.name || x.storey).join(', ');
         return h('div', { class: 'result', style: 'margin:6px 0' },
