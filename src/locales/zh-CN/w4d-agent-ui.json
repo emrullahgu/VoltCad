@@ -75,7 +75,7 @@
   "Öneri uygulandı (Ctrl+Z ile geri alınabilir)": "建议已应用（可使用 Ctrl+Z 撤销）",
   "Reddet": "拒绝",
   "Durduruluyor…": "正在停止…",
-  "Çizim hakkında soru sorun ya da bir değişiklik isteyin. Ajan çizimi doğrudan değiştirmez: önerileri burada görür, \"Uygula\" derseniz tek adımda uygulanır.": "您可以就图形提问或请求更改。代理不会直接修改图形：您会在此处看到其建议，只有点击\"Uygula\"后才会一步应用。",
+  "Çizim hakkında soru sorun ya da bir değişiklik isteyin. Ajan çizimi doğrudan değiştirmez: önerileri burada görür, \"Uygula\" derseniz tek adımda uygulanır.": "您可以就图形提问或请求更改。代理不会直接修改图形：您会在此处看到其建议，只有点击“应用”后才会一步应用。",
   "Ajana yazın… (Enter: gönder, Shift+Enter: yeni satır)": "向代理输入…（Enter：发送，Shift+Enter：换行）",
   "Durdur": "停止",
   "Ajan yalnız okuma araçlarını kullanır; öneri üretmez": "代理仅使用只读工具，不生成建议",

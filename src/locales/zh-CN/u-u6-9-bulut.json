@@ -1,6 +1,6 @@
 {
-  "\"{name}\" bütün sürümleri ve paylaşım bağlantılarıyla kalıcı olarak silinsin mi? Bu geri alınamaz.": "是否永久删除 \"{name}\" 及其所有版本和共享链接？此操作无法撤消。",
-  "\"{name}\" klasörü, içindeki projeler ({n}), bütün sürümleri ve paylaşım bağlantılarıyla kalıcı olarak silinsin mi? Bu geri alınamaz.": "是否永久删除文件夹 \"{name}\" 及其中的项目 ({n})、所有版本和共享链接？此操作无法撤消。",
+  "\"{name}\" bütün sürümleri ve paylaşım bağlantılarıyla kalıcı olarak silinsin mi? Bu geri alınamaz.": "是否永久删除 \"{name}\" 及其所有版本和共享链接？此操作无法撤销。",
+  "\"{name}\" klasörü, içindeki projeler ({n}), bütün sürümleri ve paylaşım bağlantılarıyla kalıcı olarak silinsin mi? Bu geri alınamaz.": "是否永久删除文件夹 \"{name}\" 及其中的项目 ({n})、所有版本和共享链接？此操作无法撤销。",
   "\"{name}\" siz çalışırken başka bir yerden kaydedilmiş (bulut: sürüm {head}, sizinki sürüm {base} üzerine).": "在您工作期间，\"{name}\" 已从其他位置保存（云端：版本 {head}；您的更改基于版本 {base}）。",
   "(anahtar doğrulanmadı)": "（密钥未验证）",
   "(boş: depo adresi)": "（空：存储地址）",
@@ -111,7 +111,7 @@
   "Kaydedilebilecek bulut klasörü yok.": "没有可供保存的云文件夹。",
   "Kayıt sırasında yaptığınız değişiklikler henüz bulutta değil.": "您在保存期间所做的更改尚未保存到云端。",
   "Kilitle": "锁定",
-  "Kişisel klasörleriniz, projeleriniz (bütün sürümler), kasa anahtarınız ve oluşturduğunuz paylaşım bağlantıları depo sunucusundan kalıcı olarak silinir. Bu geri alınamaz.": "您的个人文件夹、项目（所有版本）、保险库密钥以及您创建的共享链接将从存储服务器中永久删除。此操作无法撤消。",
+  "Kişisel klasörleriniz, projeleriniz (bütün sürümler), kasa anahtarınız ve oluşturduğunuz paylaşım bağlantıları depo sunucusundan kalıcı olarak silinir. Bu geri alınamaz.": "您的个人文件夹、项目（所有版本）、保险库密钥以及您创建的共享链接将从存储服务器中永久删除。此操作无法撤销。",
   "Klasör": "文件夹",
   "Klasör silindi.": "文件夹已删除。",
   "Klasör:": "文件夹：",
