@@ -322,9 +322,11 @@ const lumW = (L) => +(L.P / L.nArr).toFixed(1);
  * (ARMATURTIPI, öznitelik ya da sembol → tip eşlemesi): projenin varsayılan tipi bütün sembollere güç önermesin.
  */
 export function lumPowerDiff(doc) {
-  const out = new Map();
-  if (!doc || doc.items !== mdoc()?.items || !typesFromLibrary(phStore()).types.length) return out;
-  for (const L of collectLums(doc, { G: null })) {
+  const out = new Map(), ext = H_()?.project?.()?.ext;
+  if (!doc || doc.items !== mdoc()?.items || !ext?.photometry?.types?.length) return out;
+  const had = KEY in ext, lums = collectLums(doc, { G: null });
+  if (!had) delete ext[KEY]; // karşılaştırma proje verisine boş kayıt eklemesin
+  for (const L of lums) {
     if (!L.typed || !L.pano || !L.devre || L.P == null || L.unknownP || !isLoadSymbol(L.e)) continue;
     const g = numAttr(L.e, 'GUC'), v = lumW(L);
     if (g != null && Math.abs(g - v) <= 0.051) continue;

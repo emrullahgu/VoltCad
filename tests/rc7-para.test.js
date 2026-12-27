@@ -210,3 +210,16 @@ test('yerleşik rapor şablonları: müşteri metninde program içi ad yok; malz
   }
   assert.match(JSON.parse(fs.readFileSync('forms/malzeme-listesi.vform', 'utf8')).notes[0], /hak ediş için METRAJ ve MALIYET/);
 });
+
+test('MESAJLAR: seçili armatür gücü bulgusundaki düğme yalnız o devrenin sembol ve cetvel gücünü günceller', async () => {
+  const { getAttr } = await import('../src/electrical.js'), { registry } = await import('../src/ext-api.js'), { El } = await import('./_dom.js');
+  await import('../src/ext/lightenergy.js'); const M = await import('../src/ext/messages.js'), R = await import('../src/ext/rules.js');
+  const { p, doc, S, ids } = await armaturlu();
+  S.blockMap.VC_ARMATUR_PANEL.type = 'B'; R.runCheck();
+  const f = M.visibleFindings().find((x) => x.code === 'AYD.GUC' && x.refs.circuit === '1'); assert.ok(f);
+  const el = new El('div'), tab = registry.tabs.find((x) => x.key === 'messages'); M.F.selected = f.id; tab.render(el);
+  el.querySelectorAll('button').find((b) => b.textContent === 'Armatür gücüyle güncelle').fire('click');
+  assert.deepEqual(ids.map((i) => getAttr(doc.items.get(i).e, 'GUC')), ['20', '20', '36']); assert.deepEqual(p.circuits.map((c) => c.P), [0.04, 0.036]);
+  assert.ok(!M.visibleFindings().some((x) => x.code === 'AYD.GUC' && x.refs.circuit === '1'), 'bulgu kapanır');
+  doc.undo(); assert.deepEqual(p.circuits.map((c) => c.P), [0.072, 0.036]);
+});
