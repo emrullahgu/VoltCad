@@ -203,7 +203,8 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });
   // trafo yüklenmesi: aktif güç bile Sr'yi aşıyorsa kesin; yalnız görünür güç aşıyorsa kompanzasyona bağlıdır
   const tr = res.trafo, trv = tr && { list: tr.names.join(', '), S: nf(tr.S, 1), P: nf(tr.P, 1), Sr: nf(tr.Sr, 0) };
-  if (tr?.P > tr?.Sr + 1e-6) add('PNL.TRAFO', t('Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA', trv));
+  if (tr?.unk) { if (tr.S > tr.Sr + 1e-6) add('PNL.TRAFOQ', t('Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > gücü bilinen trafolar {Sr} kVA; paralel kaynağın gücü bilinmiyor', trv)); } // AG şebeke bağlantısı ya da Sr girilmemiş trafo
+  else if (tr?.P > tr?.Sr + 1e-6) add('PNL.TRAFO', t('Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA', trv));
   else if (tr?.S > tr?.Sr + 1e-6) add('PNL.TRAFOQ', t('Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı', trv));
   if (rows.length) {
     if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü denetlenemedi', { list: res.incomplete.join(', ') }));

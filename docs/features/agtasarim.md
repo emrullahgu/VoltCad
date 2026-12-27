@@ -57,6 +57,7 @@ Aynı ağın her mod paftasında aynı yerde durması için yerleşim anahtar du
 - **Genişlik:** alt ağaç genişliği yaprak (devre) sayısıyla orantılıdır (`riserEntities` ile aynı ilke); bara en az ad
   uzunluğu ve bağlı kaynak sayısı kadar geniştir. Aynı baraya bağlı birden çok kaynak (ör. trafo + jeneratör) yan yana durur.
 - **Kuplaj:** ağaç kenarı değildir; baraların üstündeki bir şeritte yatay çizilir, şalter simgesi yatay parçadadır.
+- **Eskiyen pafta:** çizimdeki paftanın güç, kablo ya da kısa devre yazıları projeyle uyuşmazsa MESAJLAR `NET.PAFTA` uyarısı verir; paftayı AGGORUNUM ile yenileyin. Yalnız sayılar karşılaştırılır, ad değişikliği bulunmaz.
 - **Ağaç dışı yönlü dallar:** bir bara iki yönden beslenirse (ör. yedek kaynak tali panoya bağlı: tali pano BFS'te önce
   jeneratörden ulaşılır ve kök bara olur; ana panodan gelen besleme ağaç kenarı değildir) ya da ağ gözlüyse, birincil
   ebeveyn dalı olmayan besleme / devre dalları ayrı bir şeritte çizilir (`layout.extra`): hedef daha derindeyse hedef

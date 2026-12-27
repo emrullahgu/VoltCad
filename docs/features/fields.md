@@ -26,7 +26,7 @@ Mantık `src/fields.js` dosyasındadır, komutlar ve arayüz `src/ext/fields.js`
 | `FIELD` | `ALANEKLE`, `ALANDUZENLE` | Alan iletişim kutusu (ayrıntılar aşağıda). |
 | `UPDATEFIELD` | `ALANGUNCELLE` | Seçili nesnelerin alanlarını günceller; seçim yoksa çizimdeki (model + paftalar) tüm alanları günceller. Geri alınabilir. FIELDEVAL'den bağımsız her zaman değerlendirir. |
 | `FIELDDISPLAY` | `ALANGOSTER` | Alanların gri arka planını açar/kapatır. Arka plan yalnız ekranda görünür; PDF'e, PNG'ye ve DXF'e geçmez. Değeri boş alanın yerinde küçük bir gri kutu çizilir. |
-| `FIELDEVAL` | `ALANDEGERLENDIR`, `ALANAYAR` | Alanların hangi olaylarda kendiliğinden güncelleneceği (aşağıya bakın). Aynı pencerede FIELDDISPLAY ayarı ve yeni kodların AutoCAD sözdiziminde üretilmesi seçeneği de var. |
+| `FIELDEVAL` | `ALANDEGERLENDIR`, `ALANAYAR` | Alanların hangi olaylarda kendiliğinden güncelleneceği (aşağıya bakın). Aynı pencerede FIELDDISPLAY ayarı ve yeni kodların AutoCAD sözdiziminde üretilmesi seçeneği de var. LISP'te `(setvar "FIELDEVAL" n)` (0–31) ve `(setvar "FIELDDISPLAY" 0/1)` aynı ayarı değiştirir. |
 | `DWGPROPS` | `CIZIMOZELLIKLERI`, `OZELOZELLIK` | Proje bilgileri ve özel özellikler (ad/değer). Kaydedilince alanlar güncellenir. Proje bilgileri hesap raporu (RAPOR) ile ortaktır. |
 | `FIELDTOTEXT` | `ALANIMETNECEVIR`, `ALANKALDIR` | Seçili nesnelerdeki alanları düz metne çevirir; görünen değer kalır. |
 | `REGEN` | `RE`, `YENIDENOLUSTUR` | Çizimi yeniden oluşturur. Alanlar FIELDEVAL'in "yeniden oluşturma" bitine göre güncellenir. |

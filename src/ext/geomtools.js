@@ -4,6 +4,7 @@
 //   WIPEOUT  noktalar (Enter: oluştur) | P = kapalı polyline'dan | Ç = çerçeveler AÇIK/KAPALI (çizimdeki tüm maskeler)
 //   MEA  M = mesafe (Ç: çoklu nokta) | Y = yarıçap | A = açı (yay, daire, iki çizgi veya Enter: köşe) | L = alan (N nesne, E ekle, Ç çıkar)
 //   MA   kaynak nesne (önceden tek nesne seçiliyse o) → hedefler (tıklama veya boş alanda pencere); Ayarlar = temel + özel özellikler
+import { refPick } from '../commands/util.js';
 import { uL, uA, uD, uLU, unDeg, spaceUnits, showUnitsOf, isFeet, areaText as unitArea } from '../units.js';
 import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from '../ocs.js';
 import { registerCommand, registerTool, registerAction, registerMenuItem, getHost, getSysvar } from '../ext-api.js';
@@ -357,7 +358,7 @@ export function measureGeomTool(ed) {
 
     // ---- yarıçap ----
     radPick(p) {
-      const id = pick(ed, p, (it) => ['CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(it.e.type));
+      const id = refPick(ed, p, (it) => ['CIRCLE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D'].includes(it.e.type));
       const info = id != null ? radiusInfo(ed.doc.items.get(id).e, p) : null;
       if (!info) { msg(ed, t('Yay, daire veya polyline yay parçası seçin'), true); return; }
       const c = info.center, a = Math.atan2(p[1] - c[1], p[0] - c[0]);
@@ -377,7 +378,7 @@ export function measureGeomTool(ed) {
         tool.show([unDeg(t('Açı: {a}°', { a: uA(ed, a) }))], { pts: [p1, v, p], at: v });
         tool.phase = 0; tool.pts = []; tool.angRef = null; tool.refresh(); return;
       }
-      const id = pick(ed, p, (it) => ['ARC', 'CIRCLE', 'LINE', 'LWPOLYLINE', 'POLYLINE2D'].includes(it.e.type));
+      const id = refPick(ed, p, (it) => ['ARC', 'CIRCLE', 'LINE', 'LWPOLYLINE', 'POLYLINE2D'].includes(it.e.type));
       if (tool.phase === 'line2') {
         const e = id != null ? ed.doc.items.get(id).e : null;
         const seg = e && lineSegmentAt(e, p);
@@ -426,7 +427,7 @@ export function measureGeomTool(ed) {
       tool.pts = []; tool.phase = 'start'; tool.refresh();
     },
     areaObject(p) {
-      const id = pick(ed, p);
+      const id = refPick(ed, p);
       const e = id != null ? ed.doc.items.get(id).e : null;
       const info = e && entityAreaInfo(e, ed.doc.blocks);
       if (!info) { msg(ed, t('Alanı hesaplanabilen nesne seçin (daire, polyline, elips, yay, spline, tarama){v}', { v: e ? t(' — {type} alan taşımaz', { type: e.type }) : '' }), true); return; }
@@ -603,7 +604,7 @@ export function matchPropTool(ed) {
         tool.apply(ed.boxSelect(box, p[0] < a[0]));
         tool.refresh(); return;
       }
-      const id = pick(ed, p);
+      const id = tool.src ? pick(ed, p) : refPick(ed, p);
       if (!tool.src) { if (id != null) tool.setSource(id); return; }
       if (id == null) { tool.win = p; tool.refresh(); return; }
       tool.apply([id]);

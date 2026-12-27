@@ -541,10 +541,11 @@ export class CadDocument {
     return op.label;
   }
 
-  addEntities(label, ents) {
+  /** pre: aynı geri alma adımında önce uygulanacak değişiklikler (ör. eski sonucun silinmesi) */
+  addEntities(label, ents, pre = []) {
     const ids = [];
     const changes = ents.map((e) => { const id = newItemId(); ids.push(id); return { id, before: null, after: clone(e) }; });
-    this.commit(label, changes);
+    this.commit(label, [...pre, ...changes]);
     return ids;
   }
 

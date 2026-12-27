@@ -423,7 +423,7 @@
   "{entity} parçası olmamalı": "不应属于 {entity}",
   "{relation} ile {entity} parçası değil": "未通过 {relation} 属于 {entity}",
   "ilişki": "关系",
-  "desteklenmeyen ölçüt türü (facet): {tag}": "不支持的 facet：{tag}",
+  "desteklenmeyen ölçüt türü (facet): {tag}": "不支持的条件类型（facet）：{tag}",
   "IFC sürümü {schema} belirtimde yok ({list})": "规范中不包含 IFC 版本 {schema}（{list}）",
   "desteklenmeyen {list} — belirtim değerlendirilemedi": "不支持的 {list} — 无法评估规范",
   "belirtim bu nesneleri yasaklıyor (maxOccurs = 0)": "规范禁止这些对象（maxOccurs = 0）",

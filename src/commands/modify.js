@@ -17,7 +17,7 @@ import { alignMatrix } from '../modify2.js';
 import { dist, breakAt, breakCurve, joinSmart, joinGroups, lengthOf, lengthenArcAngle } from '../cmdgeom.js';
 import { lengthenCurve, lengthenTo, curveLength } from '../editgeom.js'; // Ü3.4
 import { JOIN_TYPES, joinCurves, joinCurveGroups } from '../joincurves.js';
-import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoMark, undoLast, pickType, askObjects } from './util.js';
+import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoMark, undoLast, pickType, refPick, askObjects } from './util.js';
 
 const clone = (o) => structuredClone(o);
 const isPoly = (e) => e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D';
@@ -276,7 +276,7 @@ export function lengthenTool(ed) {
     keywords: [KW.delta, KW.percent, KW.total, KW.dynamic], default: st.mode, onKeyword: option,
     onText: legacy,
     onPoint: (p) => {
-      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => !!lengthOf(it.e));
+      const id = refPick(ed, p, (it) => !!lengthOf(it.e));
       if (id == null) { msg(ed, t('Çizgi, yay, elips yayı, spline ya da açık polyline seçin')); return; }
       const m = len(ed.doc.items.get(id).e);
       msg(ed, m.angle == null ? t('Geçerli uzunluk: {len}', { len: uL(ed, m.length) }) : unDeg(t('Geçerli uzunluk: {len}, kapsanan açı: {a}°', { len: uL(ed, m.length), a: uA(ed, m.angle) })));

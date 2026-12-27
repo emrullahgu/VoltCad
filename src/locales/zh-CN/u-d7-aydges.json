@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "将删除的旧灯具：{n}，连同汇总文字。若两者都保留，工程量和回路功率会把两者都计入。",
+  " — kaldırılan eski armatür: {n}": " — 已删除旧灯具：{n}",
+  "Silinmeyecekler: {list}": "不会删除：{list}",
+  "Bu odada önceki AYD yerleşimi var": "此房间已有 AYD 布置",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD：上次布置中保留的内容会与新内容一起计入工程量：{list}",
+  "devreye atanmış: {v}": "已分配到回路：{v}",
+  "tipi değiştirilmiş": "类型已更改",
+  "yeri değiştirilmiş": "位置已更改",
+  "verisi değiştirilmiş": "数据已更改",
+  "değişip değişmediği bilinmiyor": "无法确定是否更改过",
+  "özet yazısı": "汇总文字",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "未输入 AC 电缆长度：自动截面 {S} mm² 仅按电流选择",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "AC 截面 {S} mm² 按电流选择：即使 {max} mm² 也不满足 {lim}% 的电压降限值",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "AC 截面 {S} mm²：由电压降决定（按电流 {Si} mm² 即可，ΔU {vd}% > {lim}%）",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "AC 截面 {S} mm²：由电流决定（电压降限值也满足）"
+}

@@ -1,0 +1,17 @@
+{
+  "Kaldırılacak eski armatür: {n}, özet yazısıyla birlikte. İkisi de saklanırsa metraj ve devre gücü ikisini de sayar.": "وحدات الإنارة القديمة التي ستُزال: {n}، مع نص الملخص. عند الاحتفاظ بكليهما تُحتسب الكميات وقدرة الدارة للاثنين معًا.",
+  " — kaldırılan eski armatür: {n}": " — وحدات الإنارة القديمة المُزالة: {n}",
+  "Silinmeyecekler: {list}": "لن يُحذف: {list}",
+  "Bu odada önceki AYD yerleşimi var": "يوجد في هذه الغرفة توزيع AYD سابق",
+  "AYD: önceki yerleşimden silinmeyenler yenileriyle birlikte metrajda sayılır: {list}": "AYD: ما بقي من التوزيع السابق يُحتسب في الكميات مع الجديد: {list}",
+  "devreye atanmış: {v}": "مُسندة إلى الدارة: {v}",
+  "tipi değiştirilmiş": "تغيّر النوع",
+  "yeri değiştirilmiş": "تغيّر الموضع",
+  "verisi değiştirilmiş": "تغيّرت البيانات",
+  "değişip değişmediği bilinmiyor": "لا يُعرف إن كانت قد تغيّرت",
+  "özet yazısı": "نص الملخص",
+  "AC kablo boyu girilmedi: otomatik kesit {S} mm² yalnız akıma göre seçildi": "لم يُدخل طول كابل AC: اختير المقطع التلقائي {S} mm² حسب التيار فقط",
+  "AC kesiti {S} mm² akıma göre seçildi: %{lim} gerilim düşümü sınırını {max} mm² bile sağlamıyor": "اختير مقطع AC ‏{S} mm² حسب التيار: حتى {max} mm² لا يحقق حد هبوط الجهد {lim}%",
+  "AC kesiti {S} mm²: gerilim düşümü belirledi (akım için {Si} mm² yeterdi, ΔU %{vd} > %{lim})": "مقطع AC ‏{S} mm²: حدّده هبوط الجهد (يكفي {Si} mm² للتيار، ΔU ‏{vd}% > {lim}%)",
+  "AC kesiti {S} mm²: akım belirledi (gerilim düşümü sınırı da sağlanıyor)": "مقطع AC ‏{S} mm²: حدّده التيار (وحد هبوط الجهد محقق أيضًا)"
+}

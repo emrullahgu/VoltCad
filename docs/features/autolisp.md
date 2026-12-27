@@ -28,7 +28,8 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 - RECTANG: Chamfer, Elevation, Fillet, Thickness, Width, Area, Dimensions, Rotation. CIRCLE: 3P, 2P, Ttr. OVERKILL yalnız seçimi temizler (Tolerance, Done).
 - .scr içinde yazı isteminde (TEXT, DTEXT, MTEXT, INSERT öznitelik değeri, ATTDEF istemi ve varsayılanı, ölçü metni, LEADER açıklaması) satırın kalanı boşluklarıyla tek yanıttır: her öznitelik değerini ayrı satıra yazın. `(…)` ve çift tırnaklı değer eskisi gibi çalışır; `!ad` LISP değişkeninin değeridir (yazı isteminde düz metin).
 - Nokta isteminde `_mtp` / `_m2p`, `_from`, `.x` `.y` `.xy` … süzgeçleri ve şeffaf komutlar (`'_ZOOM _E`, `'SETVAR …`, `'_OSNAP …`) betikte ve `(command …)` içinde de çalışır.
-- Betikteki bir LISP ifadesinin bütün değişiklikleri tek geri alma adımıdır.
+- Bir betiğin bütün değişiklikleri tek geri alma adımıdır (`UNDO Mark` ve açık `UNDO Begin` grubu korunur). Betikten çağrılan LISP komutu hata verirse betik durur; `RESUME` sürdürür.
+- COPY, `COPYMODE` 1 iken tek kopyada biter (`Multiple` sürdürür).
 - `DELAY` (ms), `RSCRIPT` (yalnız betik içinde baştan başlatır), `RESUME` (Esc ya da hatadan sonra kaldığı yerden).
 
 ## DIESEL

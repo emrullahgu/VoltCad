@@ -21,7 +21,8 @@ export const TYPE_TR = {
 
 const POLY = new Set(['LWPOLYLINE', 'POLYLINE2D']);
 export const arcSweep = (e) => { let s = tameAngle(e.endAngle - e.startAngle); while (s <= 0) s += TAU; while (s > TAU) s -= TAU; return s; };
-const lineLen = (e) => Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y);
+const lineDz = (e) => (e.endPoint.z || 0) - (e.startPoint.z || 0);
+const lineLen = (e) => Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y, lineDz(e));
 const lineAng = (e) => ((Math.atan2(e.endPoint.y - e.startPoint.y, e.endPoint.x - e.startPoint.x) * R2D) % 360 + 360) % 360;
 
 /** Çizilen köşeler: spline uydurmalı POLYLINE2D'nin çerçeve kontrol noktaları (köşe bayrağı 16) sayılmaz —
@@ -59,13 +60,14 @@ const sum = (ents, f) => ents.reduce((s, e) => s + (f(e) || 0), 0);
 
 /** Çizgi uzunluğunu başlangıç noktası sabit, doğrultu korunarak ayarla (sıfır boyda +X yönü) */
 export function setLineLength(e, L) {
-  const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y, l = Math.hypot(dx, dy);
+  const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y, dz = lineDz(e), l = Math.hypot(dx, dy, dz);
   const ux = l > 1e-12 ? dx / l : 1, uy = l > 1e-12 ? dy / l : 0;
   e.endPoint.x = e.startPoint.x + ux * L; e.endPoint.y = e.startPoint.y + uy * L;
+  if (dz) e.endPoint.z = (e.startPoint.z || 0) + dz / l * L;
 }
 /** Çizgi açısını (°) başlangıç noktası etrafında, boy korunarak ayarla */
 export function setLineAngle(e, deg) {
-  const l = lineLen(e), a = deg / R2D;
+  const l = Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y), a = deg / R2D; // plandaki açı: Z farkı korunur
   e.endPoint.x = e.startPoint.x + l * Math.cos(a); e.endPoint.y = e.startPoint.y + l * Math.sin(a);
 }
 /** Blok referansına ekleme noktası çevresinde (WCS) doğrusal dönüşüm: öznitelikler (ATTRIB) de birlikte döner/ölçeklenir.
