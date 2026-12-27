@@ -1,4 +1,5 @@
 {
   "R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur": "Nie podano R20: rezystancję żyły obliczono z ρ/S; wartość wg IEC 60228 jest większa, więc rzeczywista obciążalność prądowa jest mniejsza",
-  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (siatka) — numer punktu według dokumentu badawczego, do sprawdzenia w tekście normy; w wydaniu z 2011 r. §4.4"
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (siatka) — numer punktu według dokumentu badawczego, do sprawdzenia w tekście normy; w wydaniu z 2011 r. §4.4",
+  "VoltCAD örnek kural tablosu (doğrulanmamış)": "Przykładowa tabela reguł VoltCAD (niezweryfikowana)"
 }

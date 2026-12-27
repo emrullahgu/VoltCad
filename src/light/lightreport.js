@@ -24,7 +24,7 @@ import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
 import { N_, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
-import { toOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
+import { toOut, nameOut, clauseOut, pctOut, dateOut, dateTimeOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
 export const LIMITS = Object.freeze({ rooms: 200, types: 100, surfaces: 40, emergency: 400, ugr: 200, imagePx: 640 });
@@ -570,7 +570,7 @@ export function buildLightReport(model, opts = {}) {
   ];
   if (fin(M.grid?.default)) kv.push([tOut('FOTOMETRİ ızgara aralığı'), tOut('{default} m (proje kabulü)', { default: fmt(M.grid.default, 2) })]);
   if (fin(M.grid?.wp)) kv.push([tOut('Çalışma düzlemi'), tOut('{wp} m (proje kabulü)', { wp: fmt(M.grid.wp, 2) })]);
-  kv.push([tOut('Gereksinim tablosu'), `${M.rules?.label || tOut('kullanıcı tablosu')}${M.rules?.verified ? tOut(' (kullanıcı doğruladı)') : tOut(' — DOĞRULANMAMIŞ: değerler TS EN 12464-1 ile kontrol edilmelidir')}`]);
+  kv.push([tOut('Gereksinim tablosu'), `${nameOut(M.rules?.label) || tOut('kullanıcı tablosu')}${M.rules?.verified ? tOut(' (kullanıcı doğruladı)') : tOut(' — DOĞRULANMAMIŞ: değerler TS EN 12464-1 ile kontrol edilmelidir')}`]);
   D.kv(kv, 9.5, 52);
   if (M.MF?.maint) {
     D.heading(tOut('Bakım faktörü açılımı (CIE 97:2005 yöntemi)'), 3);
@@ -747,7 +747,7 @@ export function reportSection(D, model, f = fmt) {
   const rooms = model?.rooms || [];
   if (!rooms.length) return false;
   D.heading(tOut('Aydınlatma — mahal uygunluk özeti (TS EN 12464-1 gereksinim tablosuna göre)'), 2);
-  D.para(tOut('Hesap motoru: {engineLabel}. Gereksinim tablosu: {label}{v}. Ayrıntılı rapor: AYDRAPOR komutu.', { engineLabel: model.engineLabel, label: model.rules?.label || '—', v: model.rules?.verified ? '' : tOut(' (DOĞRULANMAMIŞ)') }), 8.8);
+  D.para(tOut('Hesap motoru: {engineLabel}. Gereksinim tablosu: {label}{v}. Ayrıntılı rapor: AYDRAPOR komutu.', { engineLabel: model.engineLabel, label: nameOut(model.rules?.label) || '—', v: model.rules?.verified ? '' : tOut(' (DOĞRULANMAMIŞ)') }), 8.8);
   D.table([{ t: tcOut('aydınlatma', 'Mahal'), w: 24 }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: tOut('Gerekli Em'), w: 10, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: tOut('Gerekli Uo'), w: 9, align: 'right' },
     { t: 'UGR / UGRL', w: 11, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 8, align: 'center' }],
   rooms.map((R) => {

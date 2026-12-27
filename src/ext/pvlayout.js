@@ -18,7 +18,7 @@ import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum, tcOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
-import { savedOut, todayIso } from '../i18nout.js';
+import { savedOut, nameOut, todayIso } from '../i18nout.js';
 import { hashStr } from '../light/scenes.js';
 
 const KEY = 'pvlayout';
@@ -622,7 +622,7 @@ registerXdataField({ key: 'pvSld', label: t('FV tek hat şeması'), get: (e) => 
 
 // ---------------- metraj ----------------
 /** Metraj özeti (JSON) → boqRows girdisi; ad ve modül etiketi veri, geri kalan metin çıktı dilinde */
-const boqArgs = (s) => ({ ...s, moduleLabel: tOut('FV modülü — {label}', { label: s.label || tOut('modül') }) });
+const boqArgs = (s) => ({ ...s, moduleLabel: tOut('FV modülü — {label}', { label: nameOut(s.label) || tOut('modül') }) });
 /** Metraj bölümü: çizimde çıktısı bulunan yerleşimler; modül adedi çizimdeki INSERT'lerden, diğerleri yerleştirme özetinden */
 export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts || []) {
   const cat = 'FV yerleşimi'; // MALIYET kategorisi (src/boqcost.js CATS)
@@ -667,7 +667,7 @@ export function reportSection(D, ctx = {}) {
     const S = L.last, P = S.prm || L.prm, M = S.module || L.module; // bütün satırlar aynı yerleştirmeden
     D.heading(tOut('FV yerleşimi — {name}', { name: L.name }), 2);
     D.kv([
-      [tOut('Modül / masa'), tOut('{label} {length} × {width} m; masa {cols} × {rows} ({orient})', { label: M?.label || tOut('modül'), length: f(M?.length, 3), width: f(M?.width, 3), cols: P.nCols, rows: P.nRows, orient: P.orient === 'landscape' ? tcOut('kâğıt', 'yatay') : tcOut('kâğıt', 'dikey') })],
+      [tOut('Modül / masa'), tOut('{label} {length} × {width} m; masa {cols} × {rows} ({orient})', { label: nameOut(M?.label) || tOut('modül'), length: f(M?.length, 3), width: f(M?.width, 3), cols: P.nCols, rows: P.nRows, orient: P.orient === 'landscape' ? tcOut('kâğıt', 'yatay') : tcOut('kâğıt', 'dikey') })],
       [tOut('Montaj'), tOut('{v}, eğim {tilt}°, azimut {azimuth}°', { v: P.mount === 'inplane' ? tOut('çatı düzleminde') : tOut('eğimli sehpa'), tilt: f(P.tilt, 1), azimuth: f(P.azimuth, 1) })],
       [tOut('Sıra adımı'), tOut('{pitch} m ({v}); GCR {gcr}; sınır açısı {limitAngle}°', { pitch: f(S.pitch, 3), v: S.mode === 'shade' ? tOut('kış gündönümü {from}–{to} h gölgesiz', { from: f(P.from, 1), to: f(P.to, 1) }) : S.mode === 'gcr' ? tOut('GCR girdisi') : S.mode === 'inplane' ? tOut('çatı düzlemi') : tOut('elle'), gcr: f(S.gcr, 3), limitAngle: f(S.limitAngle, 2) })],
       [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],

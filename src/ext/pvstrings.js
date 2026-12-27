@@ -17,7 +17,7 @@ import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { tName } from '../i18n-data.js';
-import { toOut, savedOut } from '../i18nout.js';
+import { toOut, savedOut, nameOut } from '../i18nout.js';
 
 const KEY = 'pvstrings';
 let fallback = null;
@@ -318,8 +318,8 @@ export function reportSection(D, ctx = {}) {
     if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.map((e) => toOut(e)).join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV string ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
     const L = r.limits, T = r.totals, m = d.module, v = d.inverter;
     D.kv([
-      [tOut('Modül'), `${d.moduleLabel || d.moduleId || '—'}: Pmax ${f(m.Pmax_W, 0)} W, Voc ${f(m.Voc_V)} V, Isc ${f(m.Isc_A)} A, Vmp ${f(m.Vmp_V)} V, Imp ${f(m.Imp_A)} A, βVoc ${f(m.betaVoc_pct, 3)} %/K`],
-      [tOut('Evirici'), tOut('{inverterLabel}: {v} kW AC, {nMppt} MPPT {Vmppt_min_V}–{Vmppt_max_V} V, en çok {Vdc_max_V} V DC', { inverterLabel: d.inverterLabel || d.inverterId || '—', v: v.Pac_nom_W > 0 ? f(v.Pac_nom_W / 1000, 1) : '—', nMppt: v.nMppt, Vmppt_min_V: f(v.Vmppt_min_V, 0), Vmppt_max_V: f(v.Vmppt_max_V, 0), Vdc_max_V: f(v.Vdc_max_V, 0) })],
+      [tOut('Modül'), `${nameOut(d.moduleLabel) || d.moduleId || '—'}: Pmax ${f(m.Pmax_W, 0)} W, Voc ${f(m.Voc_V)} V, Isc ${f(m.Isc_A)} A, Vmp ${f(m.Vmp_V)} V, Imp ${f(m.Imp_A)} A, βVoc ${f(m.betaVoc_pct, 3)} %/K`],
+      [tOut('Evirici'), tOut('{inverterLabel}: {v} kW AC, {nMppt} MPPT {Vmppt_min_V}–{Vmppt_max_V} V, en çok {Vdc_max_V} V DC', { inverterLabel: nameOut(d.inverterLabel) || d.inverterId || '—', v: v.Pac_nom_W > 0 ? f(v.Pac_nom_W / 1000, 1) : '—', nMppt: v.nMppt, Vmppt_min_V: f(v.Vmppt_min_V, 0), Vmppt_max_V: f(v.Vmppt_max_V, 0), Vdc_max_V: f(v.Vdc_max_V, 0) })],
       [tOut('Saha'), tOut('Hücre {Tmin} … {Tmax} °C ({basis}); K_I = {kI}', { Tmin: f(L.T.Tmin, 1), Tmax: f(L.T.Tmax, 1), basis: L.T.basis, kI: f(L.kI, 2) })],
       [tOut('Düzen'), tOut('{v}; {nInv} evirici → {modules} modül, {v2} kWp, DC/AC {ratio}', { v: r.design.config.mppts.map((x, i) => `MPPT ${i + 1}: ${x.ns} × ${x.np}`).join('; '), nInv: r.design.config.nInv, modules: T.modules, v2: T.Pdc_W == null ? '—' : f(T.Pdc_W / 1000, 2), ratio: f(T.ratio, 2) })],
       [tOut('Ns aralığı'), tOut('{nMin} … {nMax} (N_maks gerilim = {nMaxV}); MPPT başına Np ≤ {v}', { nMin: L.nMin, nMax: L.nMax, nMaxV: L.nMaxV, v: L.npMax.map((x) => (x == null ? '?' : x)).join('/') })],

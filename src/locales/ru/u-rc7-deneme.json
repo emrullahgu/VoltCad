@@ -1,4 +1,5 @@
 {
   "R20 girilmedi: iletken direnci ρ/S ile hesaplandı; IEC 60228 değeri daha büyüktür, akım kapasitesi gerçekte daha küçük olur": "R20 не введено: сопротивление жилы рассчитано по ρ/S; значение по IEC 60228 больше, поэтому фактический допустимый ток меньше",
-  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (сетка) — номер пункта взят из исследовательского документа, требуется сверка с текстом; в издании 2011 года §4.4"
+  "EN 12464-1:2021 §5.4 (ızgara) — madde numarası araştırma belgesine göre, metinden doğrulanmalı; 2011 baskısında §4.4": "EN 12464-1:2021 §5.4 (сетка) — номер пункта взят из исследовательского документа, требуется сверка с текстом; в издании 2011 года §4.4",
+  "VoltCAD örnek kural tablosu (doğrulanmamış)": "Пример таблицы правил VoltCAD (не проверена)"
 }

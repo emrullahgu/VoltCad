@@ -70,6 +70,19 @@ test('rapor dili arayüzden farklıyken FV denetim satırları ve saklanan notla
   assert.match(dilde('zh-CN', 'en', () => savedOut(clause)), /\(grid\).*2011 edition/);
 });
 
+test('rapor dili farklıyken örnek katalog, kural tablosu ve iklim verisi adları rapor dilinde; kullanıcının yazdığı ad aynen', async () => {
+  const { reportSection } = await import('../src/ext/pvstrings.js');
+  const kat = JSON.parse(fs.readFileSync('data/catalog/generic/pv-ornek.json', 'utf8')), ad = (re) => JSON.stringify(kat).match(re)[0];
+  const modul = ad(/Jenerik örnek FV modülü[^"]*/), evirici = ad(/Jenerik örnek üç fazlı FV eviricisi 10[^"]*/);
+  const yaz = (o, moduleLabel, inverterLabel) => { const out = []; dilde('tr', o, () => reportSection({ heading() {}, para() {}, table() {}, kv: (r) => out.push(...r.map((x) => x[1])) }, { issues: [], designs: [{ id: 'a', report: true, moduleLabel, inverterLabel, module: { Pmax_W: 400, Voc_V: 37, Vmp_V: 31, Isc_A: 13.7, Imp_A: 13, betaVoc_pct: -0.27, gammaPmp_pct: -0.35, VsysMax_V: 1500 }, inverter: { Pac_nom_W: 10000, Vdc_max_V: 1100, Vmppt_min_V: 160, Vmppt_max_V: 950, nMppt: 1, mppt: [{ Imax_A: 16, Isc_max_A: 20, inputs: 1 }] }, site: { Tmin: -10, TambMax: 40 }, opts: {}, config: { ns: 10, np: 1, mpptsUsed: 1, nInv: 1 } }] })); return out.join('\n'); };
+  for (const o of ['en', 'zh-CN']) assert.doesNotMatch(yaz(o, modul, evirici), /Jenerik|kurgusal/, o);
+  assert.match(yaz('en', 'Benim modülüm 400', 'Çatı eviricisi'), /Benim modülüm 400[^]*Çatı eviricisi/);
+  assert.match(yaz('tr', modul, evirici), /Jenerik örnek FV modülü/);
+  const etiket = JSON.parse(fs.readFileSync('src/rules/en12464-1.json', 'utf8')).etiket, { nameOut } = await import('../src/i18nout.js');
+  assert.match(dilde('tr', 'en', () => nameOut(etiket)), /example rule table/);
+  assert.match(dilde('tr', 'en', () => nameOut('Kullanıcı CSV iklim verisi')), /climate data/);
+});
+
 test('PANO: üst pano değişince Besleme listesi hemen açılır / kapanır', () => {
   const H = kur(), ust = { ...newPanel(), name: 'AP', circuits: [] }, pn = { ...newPanel(), name: 'TP', parent: 'AP', circuits: [] };
   const C = { project: { list: [ust, pn], cur: 1, source: {} }, current: pn, save() {}, projectResult: (p) => computeProject(C.project.list, null).get(p.name), descendants: () => new Set(['TP']) };
