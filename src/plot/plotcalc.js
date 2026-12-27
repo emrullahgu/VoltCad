@@ -7,7 +7,7 @@
 //   plotStyleFor(name)                 yerleşik / kayıtlı çizim stili tablosu → {colorMode, plotStyle}
 import { paperById, orientedSize } from './papers.js';
 import { isPlotLayer, viaSome } from './noplot.js';
-import { paperUnitMm, resolvePaperUnits } from './pagesetup.js';
+import { layoutSheet, paperUnitMm, resolvePaperUnits } from './pagesetup.js';
 import { registry as EXT } from '../ext-api.js';
 import { builtinTables, makeStyler } from '../plotstyle/model.js';
 
@@ -116,9 +116,13 @@ export function pdfOptions(doc, setup, ctx = {}) {
   const isLay = inLay && setup.area === 'layout';
   if (inLay) setup = resolvePaperUnits(ctx.modelDoc || doc, ctx.layout.name, setup);
   const drawDoc = inLay ? ctx.layout.paperDoc : doc;
-  const { win, area, note } = plotWindow(drawDoc, setup, ctx);
+  let { win, area, note } = plotWindow(drawDoc, setup, ctx);
   const unitMm = inLay ? paperUnitMm(setup) : ctx.unitMm || 1; // pafta: sayfa ayarının kâğıt birimi (INSUNITS model içindir)
+  // sabit ölçekli paftada kâğıt yerine oturur: dışarı taşan nesne paftayı kaydırmaz, kesilir ve uyarılır
+  const all = win, sheet = isLay && area === 'layout' && setup.scale !== 'fit' ? layoutSheet((ctx.modelDoc || doc)?.layouts?.find((x) => x.name === ctx.layout.name), win, unitMm) : null;
+  if (sheet) win = sheet;
   const lay = plotLayout(setup, win, unitMm, inLay);
+  if (sheet && !lay.clipped && (all[0] < sheet[0] - 0.01 || all[1] < sheet[1] - 0.01 || all[2] > sheet[2] + 0.01 || all[3] > sheet[3] + 0.01)) { lay.clipped = true; lay.warnings.push('clipped'); }
   if (isLay && setup.frame && !lay.clipped && frameCuts(lay, win, drawDoc, ctx.layout.viewports)) { lay.clipped = true; lay.warnings.push('clipped'); }
   const placed = isLay && setup.scale !== 'fit' && lay.rect; // pafta: köşe plotLayout'tan (kâğıt 0,0 kuralı)
   const paper = paperById(setup.paper, setup.custom) || paperById('A3');

@@ -1,10 +1,10 @@
 // Pafta → çizdirme sayfası {doc, opts} (r5-plot). PUBLISH, tüm paftalar PDF'i, proje paketi ve rapor kitabı aynı hesabı kullanır.
 // Ayrıntı: docs/features/publish.md
 //
-// Paftanın sayfa ayarı (PAGESETUP) kayıtlıysa AutoCAD gibi o kullanılır (PLOT ile aynı sonuç: pdfOptions). Yoksa kâğıt, pafta
-// sınırlarından seçilir. Kâğıt alanı kâğıt birimindedir (mm / inç); INSUNITS yalnız modeli ilgilendirir.
+// Paftanın sayfa ayarı (PAGESETUP) kayıtlıysa AutoCAD gibi o kullanılır (PLOT ile aynı sonuç: pdfOptions). Yoksa kâğıt, paftanın
+// boyutundan (güvenilir değilse içeriğinden) seçilir. Kâğıt alanı kâğıt birimindedir (mm / inç); INSUNITS yalnız modeli ilgilendirir.
 import { pdfOptions, layoutLimitsOf, layoutLimitsIn } from './plotcalc.js';
-import { docPageSetups, normalizePageSetup, layoutUnitMm, resolvePaperUnits } from './pagesetup.js';
+import { docPageSetups, normalizePageSetup, layoutUnitMm, layoutSheet, resolvePaperUnits } from './pagesetup.js';
 import { sheetForSize, paperById } from './papers.js';
 
 /** Sekmenin KAYITLI sayfa ayarı (layoutName null → Model); yoksa null */
@@ -57,11 +57,12 @@ export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, 
     return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing, note: P.note };
   }
   const unitMm = layoutUnitMm(doc, L.name, limits); // güncellenmemiş inç sınırlı mm paftası metrelerce büyük sayılmaz
-  const w = (limits[2] - limits[0]) * unitMm, h = (limits[3] - limits[1]) * unitMm;
+  const sheet = layoutSheet(L, limits, unitMm) || limits; // PLOT'un kâğıdı (pagesetup.js currentPageSetup): dışarı taşan nesne kâğıdı büyütmez
+  const w = (sheet[2] - sheet[0]) * unitMm, h = (sheet[3] - sheet[1]) * unitMm;
   const pp = over.paper && over.paper !== 'auto' ? { paper: over.paper, landscape: w >= h } : autoPaper(w, h);
   if (over.orient && over.orient !== 'auto') pp.landscape = over.orient === 'landscape';
   const [a, b] = pp.paperSize || (({ w: x, h: y }) => [x, y])(paperById(pp.paper));
   const [PW, PH] = pp.landscape ? [b, a] : [a, b];
   const scaleN = typeof over.scale === 'number' ? over.scale : over.scale === 'fit' ? null : w <= PW + 0.5 && h <= PH + 0.5 ? 1 : null;
-  return { doc: pd, opts: { mono: false, lineMm: 0.25, useLw: true, ...base, ...pp, unitMm, window: limits, scaleN, margin: 0, noFrame: true, paperLast: true, layout: { viewports, modelDoc: doc }, title: null }, setup: null, styleMissing: false };
+  return { doc: pd, opts: { mono: false, lineMm: 0.25, useLw: true, ...base, ...pp, unitMm, window: sheet, scaleN, margin: 0, noFrame: true, paperLast: true, layout: { viewports, modelDoc: doc }, title: null }, setup: null, styleMissing: false };
 }
