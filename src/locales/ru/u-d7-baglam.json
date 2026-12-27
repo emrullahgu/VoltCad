@@ -1,0 +1,10 @@
+{
+  "şalter\u0004Aç": "Разомкнуть",
+  "şalter\u0004Kapat": "Замкнуть",
+  "şalter\u0004Tümünü kapat": "Замкнуть все",
+  "katman\u0004Tümünü kapat": "Отключить все",
+  "{label} kapalı konumda kilitli ama \"{name}\" modunda açık": "{label} заблокирован в замкнутом положении, но в режиме «{name}» разомкнут",
+  "{label} açık konumda kilitli ama \"{name}\" modunda kapalı": "{label} заблокирован в разомкнутом положении, но в режиме «{name}» замкнут",
+  "kapalı · enerjisiz": "замкнут · обесточен",
+  " (en erken {v1})": " (не ранее {v1})"
+}

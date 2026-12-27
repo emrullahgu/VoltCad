@@ -134,7 +134,7 @@
   "Bir çağrıda en çok {n} işlem": "每次调用最多 {n} 个操作",
   "Komut manifestte bildirilmemiş: {name}": "命令未在清单中声明：{name}",
   "Bu ortamda desteklenmiyor: {method}": "此环境不支持：{method}",
-  "Poz No": "序号",
+  "Poz No": "清单编码",
   "Tanım": "说明",
   "Birim": "单位",
   "Birim Fiyat": "单价",

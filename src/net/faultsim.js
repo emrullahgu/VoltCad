@@ -544,7 +544,7 @@ function timeline(out, tc) {
   }
   if (tc != null) {
     ev.push({ t: tc, kind: 'clear', text: t('Arıza temizlendi (en geç {v1})', { v1: fmtT(tc) }) });
-    for (const d of out.devices) if (d.model && !d.trips) ev.push({ t: tc, kind: 'reset', sw: d.id, text: t('{label} açmaz{v1} — kapalı kalır', { label: d.label, v1: fin(d.tmin) ? ` (en erken ${fmtT(d.tmin)})` : '' }) });
+    for (const d of out.devices) if (d.model && !d.trips) ev.push({ t: tc, kind: 'reset', sw: d.id, text: t('{label} açmaz{v1} — kapalı kalır', { label: d.label, v1: fin(d.tmin) ? t(' (en erken {v1})', { v1: fmtT(d.tmin) }) : '' }) });
   } else if (out.cleared === false) {
     ev.push({ t: lastTrip, kind: 'fed', text: t('Arıza TEMİZLENMEDİ: {feeds}. besleme yolundan beslenmeye devam ediyor', { feeds: out.feeds }) });
   }

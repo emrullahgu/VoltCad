@@ -577,8 +577,8 @@
   "[Liste(L)/Hepsini kapat(K)] <bitir>": "[قائمة(L)/إغلاق الكل(K)] <إنهاء>",
   "{node}: şalteri yok (kaynağa bağlı değil)": "{node}: لا يوجد مفتاح (غير موصول بمصدر)",
   "{node} {state} — açık {n} şalter, enerjisiz: {off}": "{node} {state} — المفاتيح المفتوحة: {n}، غير المُغذّاة: {off}",
-  "AÇILDI": "مفتوح",
-  "kapatıldı": "مغلق",
+  "şalter\u0004AÇILDI": "مفتوح",
+  "şalter\u0004kapatıldı": "مغلق",
   "{n} yük sembolü, {circuits} devre, {kW}": "رموز الأحمال: {n}، الدارات: {circuits}، {kW}",
   "yok": "لا يوجد",
   "{name} — Pano, devre, güzergâh veya yük sembolü seçin ya da ad yazın (TP-1, TP-1/3, ADP/>TP-1, TRAFO) {opts}:": "{name} — حدِّد لوحة أو دارة أو مسارًا أو رمز حمل، أو اكتب اسمًا (TP-1، TP-1/3، ADP/>TP-1، TRAFO) {opts}:",
@@ -615,7 +615,7 @@
   "kW: bağlı (kurulu) güç; devrenin çizimde sembolü varsa ΣGUC × adet, yoksa pano cetvelindeki P. Eşzamanlılık uygulanmaz. Turuncu: enerjisi kesilecek nesneler, mavi: seçilen eleman. Çizim değişmez.": "kW: القدرة الموصولة (المركبة)؛ ΣGUC × الكمية إذا كانت للدارة رموز في الرسم، وإلا فـ P من جدول اللوحة. لا يُطبَّق معامل تزامن. البرتقالي: الكائنات التي سيُفصل عنها التيار، الأزرق: العنصر المحدد. لا يُعدَّل الرسم.",
   "Simülasyonda bu şalteri aç / kapat (yalnız kaplama)": "فتح / إغلاق هذا المفتاح في المحاكاة (طبقة عرض فقط)",
   "{node} {state} (simülasyon)": "{node} {state} (محاكاة)",
-  "açıldı": "مفتوح",
+  "şalter\u0004açıldı": "مفتوح",
   "Şalteri kapat": "إغلاق المفتاح",
   "Şalteri aç": "فتح المفتاح",
   "{label} etkisi": "أثر {label}",
@@ -1049,7 +1049,7 @@
   " (DOĞRULANMAMIŞ — TS EN 12464-1 ile kontrol edilmelidir)": " (غير مُتحقَّق منه — يجب التحقق منه مقابل TS EN 12464-1)",
   "Gerekli Em / Uo": "Em / Uo المطلوبان",
   "Kabuller: {text}": "الافتراضات: {text}",
-  "LENI basit yöntemle hesaplanır (EN 15193-1:2017; madde numaraları ve varsayılan değerler doğrulanmalı): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A. Sahne programlı bölgede W_L = FC·Σ_s h_s·Σ_g P_g·p(k)/1000, p(k) = p0 + (1 − p0)·k. Pn armatür tipi gücüdür (kullanıcı değeri, yoksa fotometri dosyasındaki giriş gücü). Ani akım denetiminde aynı devredeki sürücülerin aynı anda anahtarlandığı (tepe akımlar toplanır) ve MCB anlık açma aralığının alt sınırına (B 3, C 5, D 10 × In) varıldığı kabul edilir; hat empedansının ani akımı azaltması yok sayılır (temkinli). Darbe süresi düzeltmesi yalnız kullanıcı / üretici verisiyle uygulanır.": "يُحسب LENI بالطريقة السريعة (EN 15193-1:2017؛ يجب التحقق من أرقام البنود والقيم الافتراضية): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000، W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000، LENI = (W_L + W_P)/A. في المناطق ذات برنامج المشاهد W_L = FC·Σ_s h_s·Σ_g P_g·p(k)/1000، p(k) = p0 + (1 − p0)·k. Pn هي قدرة نوع وحدة الإنارة (قيمة المستخدم، وإلا فقدرة الدخل من الملف الفوتومتري). يفترض تدقيق تيار الاندفاع أن جميع المشغّلات على الدارة نفسها تُفتح معًا (تُجمع تيارات الذروة) وأنه يُبلغ الحد الأدنى لنطاق الفصل اللحظي لـ MCB (B 3، C 5، D 10 × In)؛ ويُهمل تخفيض تيار الاندفاع بفعل معاوقة الخط (تحفظًا). يُطبَّق تصحيح مدة النبضة فقط ببيانات المستخدم / الشركة المصنعة.",
+  "LENI basit yöntemle hesaplanır (EN 15193-1:2017; madde numaraları ve varsayılan değerler doğrulanmalı): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000, W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000, LENI = (W_L + W_P)/A. Sahne programlı bölgede W_L = FC·Σ_s h_s·Σ_g P_g·p(k)/1000, p(k) = p0 + (1 − p0)·k. Pn armatür tipi gücüdür (kullanıcı değeri, yoksa fotometri dosyasındaki giriş gücü). Ani akım denetiminde aynı devredeki sürücülerin aynı anda anahtarlandığı (tepe akımlar toplanır) ve MCB anlık açma aralığının alt sınırına (B 3, C 5, D 10 × In) varıldığı kabul edilir; hat empedansının ani akımı azaltması yok sayılır (temkinli). Darbe süresi düzeltmesi yalnız kullanıcı / üretici verisiyle uygulanır.": "يُحسب LENI بالطريقة السريعة (EN 15193-1:2017؛ يجب التحقق من أرقام البنود والقيم الافتراضية): W_L = Σ Pn·FC·FO·(tD·FD + tN)/1000، W_P = Σ{Ppc·[ty − (tD + tN)] + Pem·te}/1000، LENI = (W_L + W_P)/A. في المناطق ذات برنامج المشاهد W_L = FC·Σ_s h_s·Σ_g P_g·p(k)/1000، p(k) = p0 + (1 − p0)·k. Pn هي قدرة نوع وحدة الإنارة (قيمة المستخدم، وإلا فقدرة الدخل من الملف الفوتومتري). يفترض تدقيق تيار الاندفاع أن جميع المشغّلات على الدارة نفسها تُشغَّل معًا (تُجمع تيارات الذروة) وأنه يُبلغ الحد الأدنى لنطاق الفصل اللحظي لـ MCB (B 3، C 5، D 10 × In)؛ ويُهمل تخفيض تيار الاندفاع بفعل معاوقة الخط (تحفظًا). يُطبَّق تصحيح مدة النبضة فقط ببيانات المستخدم / الشركة المصنعة.",
   "Aydınlatma enerjisi ve sürücü ani akımı": "طاقة الإنارة وتيار اندفاع المشغّل",
   "Armatür gücü ↔ GUC öznitelikleri (devre bağlı yükü), LED sürücü ani akımı → MCB başına sürücü sayısı, LPD sınırları (kullanıcı tablosu)": "قدرة وحدة الإنارة ↔ سمات GUC (الحمل الموصول للدارة)، تيار اندفاع مشغّل LED → عدد المشغّلات لكل MCB، حدود LPD (جدول المستخدم)",
   "Aydınlatma enerjisi / ani akım denetimi": "تدقيق طاقة الإنارة / تيار الاندفاع",
@@ -1162,7 +1162,7 @@
   "Uyarılar: {list}": "التحذيرات: {list}",
   "Aydınlatma güç yoğunluğu: LPD = ΣP/A [W/m²], normalize LPD = ΣP/(A·Ē/100) [W/(m²·100 lx)]. Sınır: {profile}.": "كثافة قدرة الإنارة: LPD = ΣP/A [W/m²]، LPD المعيارية = ΣP/(A·Ē/100) [W/(m²·100 lx)]. الحد: {profile}.",
   "tanımlanmadı": "غير معرّف",
-  "Aydınlatma devreleri — bağlı yük ve LED sürücü ani akımı. Açma eşiği Î = √2·m_min·In·k(tw) ({mcb}); ΣÎ: aynı devredeki sürücülerin tepe ani akımları toplamı (aynı anda anahtarlama kabulü).": "دارات الإنارة — الحمل الموصول وتيار اندفاع مشغّل LED. عتبة الفصل Î = √2·m_min·In·k(tw) ({mcb})؛ ΣÎ: مجموع تيارات الاندفاع القصوى للمشغّلات على الدارة نفسها (بافتراض الفتح المتزامن).",
+  "Aydınlatma devreleri — bağlı yük ve LED sürücü ani akımı. Açma eşiği Î = √2·m_min·In·k(tw) ({mcb}); ΣÎ: aynı devredeki sürücülerin tepe ani akımları toplamı (aynı anda anahtarlama kabulü).": "دارات الإنارة — الحمل الموصول وتيار اندفاع مشغّل LED. عتبة الفصل Î = √2·m_min·In·k(tw) ({mcb})؛ ΣÎ: مجموع تيارات الاندفاع القصوى للمشغّلات على الدارة نفسها (بافتراض التشغيل المتزامن).",
   "Yıldırımdan korunma komutları paftada kullanılamaz — Model sekmesine geçin": "أوامر الحماية من الصواعق غير متاحة في ورقة الرسم — انتقل إلى علامة التبويب Model",
   "Önce bir çizim açın ya da \"Boş çizim\" oluşturun": "افتح رسمًا أولًا أو أنشئ «رسم فارغ»",
   "LPS {c} (R = {R} m, göz {w} × {w} m)": "LPS {c} (R = {R} m، الشبكة {w} × {w} m)",
@@ -2130,7 +2130,7 @@
   "{n} nesne {LAYER} katmanına yazıldı; sonuçlar rapora kaydedildi": {
     "zero": "تمت كتابة {n} كائن في الطبقة {LAYER}؛ وحُفظت النتائج في التقرير",
     "one": "تمت كتابة كائن واحد ({n}) في الطبقة {LAYER}؛ وحُفظت النتائج في التقرير",
-    "two": "تمت كتابة كائنان ({n}) في الطبقة {LAYER}؛ وحُفظت النتائج في التقرير",
+    "two": "تمت كتابة كائنين ({n}) في الطبقة {LAYER}؛ وحُفظت النتائج في التقرير",
     "few": "تمت كتابة {n} كائنات في الطبقة {LAYER}؛ وحُفظت النتائج في التقرير",
     "many": "تمت كتابة {n} كائنًا في الطبقة {LAYER}؛ وحُفظت النتائج في التقرير",
     "other": "تمت كتابة {n} كائن في الطبقة {LAYER}؛ وحُفظت النتائج في التقرير"
@@ -2309,7 +2309,7 @@
   "{n} iniş iletkeni yerleştirildi (gerekli en az {req})": {
     "zero": "تم وضع {n} موصل هبوط (المطلوب {req} على الأقل)",
     "one": "تم وضع موصل هبوط واحد ({n}) (المطلوب {req} على الأقل)",
-    "two": "تم وضع موصلا هبوط ({n}) (المطلوب {req} على الأقل)",
+    "two": "تم وضع موصلَي هبوط ({n}) (المطلوب {req} على الأقل)",
     "few": "تم وضع {n} موصلات هبوط (المطلوب {req} على الأقل)",
     "many": "تم وضع {n} موصلَ هبوط (المطلوب {req} على الأقل)",
     "other": "تم وضع {n} موصل هبوط (المطلوب {req} على الأقل)"
@@ -2375,7 +2375,7 @@
   "Sahte renk: {n} nesne {L_RENK} katmanına yazıldı{note}": {
     "zero": "الألوان الزائفة: تمت كتابة {n} كائن في الطبقة {L_RENK}{note}",
     "one": "الألوان الزائفة: تمت كتابة كائن واحد ({n}) في الطبقة {L_RENK}{note}",
-    "two": "الألوان الزائفة: تمت كتابة كائنان ({n}) في الطبقة {L_RENK}{note}",
+    "two": "الألوان الزائفة: تمت كتابة كائنين ({n}) في الطبقة {L_RENK}{note}",
     "few": "الألوان الزائفة: تمت كتابة {n} كائنات في الطبقة {L_RENK}{note}",
     "many": "الألوان الزائفة: تمت كتابة {n} كائنًا في الطبقة {L_RENK}{note}",
     "other": "الألوان الزائفة: تمت كتابة {n} كائن في الطبقة {L_RENK}{note}"
@@ -2400,7 +2400,7 @@
   "LVK: {n} nesne {L_LVK} katmanına yazıldı": {
     "zero": "LVK: تمت كتابة {n} كائن في الطبقة {L_LVK}",
     "one": "LVK: تمت كتابة كائن واحد ({n}) في الطبقة {L_LVK}",
-    "two": "LVK: تمت كتابة كائنان ({n}) في الطبقة {L_LVK}",
+    "two": "LVK: تمت كتابة كائنين ({n}) في الطبقة {L_LVK}",
     "few": "LVK: تمت كتابة {n} كائنات في الطبقة {L_LVK}",
     "many": "LVK: تمت كتابة {n} كائنًا في الطبقة {L_LVK}",
     "other": "LVK: تمت كتابة {n} كائن في الطبقة {L_LVK}"

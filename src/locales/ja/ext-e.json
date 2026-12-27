@@ -595,7 +595,7 @@
   "adsız": "名前なし",
   "Tel numaralama (TELNUM)": "電線番号付け (TELNUM)",
   "{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "信号 {n}個 · 電線 {n2}本。トークン: {N} カウンター、{n} サブカウンター、{POT} 電位、{S} シート、{C} 列、{R} 行。",
-  "Şema": "回路図",
+  "numaralama\u0004Şema": "番号付け方式",
   "Biçim": "形式",
   "Adsız biçimi": "名前なしの形式",
   "Başlangıç": "開始",

@@ -629,7 +629,7 @@
   "adsız": "sans nom",
   "Tel numaralama (TELNUM)": "Numérotation des fils (TELNUM)",
   "{n} sinyal · {n2} tel. Belirteçler: {N} sayaç, {n} alt sayaç, {POT} potansiyel, {S} sayfa, {C} sütun, {R} satır.": "{n} signaux · {n2} fils. Jetons : {N} compteur, {n} sous-compteur, {POT} potentiel, {S} folio, {C} colonne, {R} ligne.",
-  "Şema": "Schéma",
+  "numaralama\u0004Şema": "Schéma de numérotation",
   "Biçim": "Format",
   "Adsız biçimi": "Format des sans-nom",
   "Başlangıç": "Début",

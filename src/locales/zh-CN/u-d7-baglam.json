@@ -1,0 +1,10 @@
+{
+  "şalter\u0004Aç": "断开",
+  "şalter\u0004Kapat": "闭合",
+  "şalter\u0004Tümünü kapat": "全部闭合",
+  "katman\u0004Tümünü kapat": "全部关闭",
+  "{label} kapalı konumda kilitli ama \"{name}\" modunda açık": "{label} 已锁定在闭合位置，但在运行方式“{name}”中为断开",
+  "{label} açık konumda kilitli ama \"{name}\" modunda kapalı": "{label} 已锁定在断开位置，但在运行方式“{name}”中为闭合",
+  "kapalı · enerjisiz": "已闭合 · 断电",
+  " (en erken {v1})": " （最早 {v1}）"
+}

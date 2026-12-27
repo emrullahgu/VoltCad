@@ -778,8 +778,6 @@
   "Diğer": "기타",
   "Normal (şalterlerin normal durumu)": "평상시(개폐기 평상 상태)",
   "açık": "켜기",
-  "açılıyor": "개방 중",
-  "kapatılıyor": "투입 중",
   "\"{name}\": {names} paralel çalışıyor (modda izinli)": "\"{name}\": {names} 병렬 운전 중(이 모드에서 허용됨)",
   "\"{name}\": {names} aynı adada — izin verilmeyen paralel çalışma (kuplaj / giriş şalterlerini kontrol edin ya da modda paralele izin verin)": "\"{name}\": {names}이(가) 같은 섬에 있음 — 병렬 운전이 허용되지 않습니다(연결 / 인입 개폐기를 확인하거나 모드에서 병렬을 허용하십시오)",
   "\"{name}\": {v1} gözlü (ring) işletiliyor — radyal olmayan ada": "\"{name}\": {v1}이(가) 메시(루프)로 운전됨 — 비방사형 섬",

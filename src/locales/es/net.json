@@ -778,8 +778,6 @@
   "Diğer": "Otro",
   "Normal (şalterlerin normal durumu)": "Normal (estado normal de los interruptores)",
   "açık": "activado",
-  "açılıyor": "abriendo",
-  "kapatılıyor": "cerrando",
   "\"{name}\": {names} paralel çalışıyor (modda izinli)": "\"{name}\": {names} funcionando en paralelo (permitido en este modo)",
   "\"{name}\": {names} aynı adada — izin verilmeyen paralel çalışma (kuplaj / giriş şalterlerini kontrol edin ya da modda paralele izin verin)": "\"{name}\": {names} en la misma isla — no se permite el funcionamiento en paralelo (compruebe los interruptores de acoplamiento / acometida o permita el paralelo en el modo)",
   "\"{name}\": {v1} gözlü (ring) işletiliyor — radyal olmayan ada": "\"{name}\": {v1} funcionando en malla (anillo) — isla no radial",

@@ -361,7 +361,7 @@
   "{name}: planda pano sembolü yok — yerleşimsiz, gövdesiz pano olarak yazıldı": "{name}: sem símbolo de quadro na planta — gravado como quadro sem posicionamento nem corpo",
   "\"{name}\" adlı birden çok pano cetveli var — koruma cihazları aynı panoya yazıldı": "Há vários quadros de cargas chamados \"{name}\" — os dispositivos de proteção foram gravados no mesmo quadro",
   "{name}: {no} numaralı birden çok devre var — devre numaralarını düzeltin": "{name}: há vários circuitos com o número {no} — corrija os números dos circuitos",
-  "{name} ana şalter": "{name} chave geral",
+  "{name} ana şalter": "Disjuntor geral de {name}",
   "{name} ana KAK {mA} mA": "{name} DR geral {mA} mA",
   "{name} → {child} besleme şalteri": "{name} → {child} chave do alimentador",
   "Devre kesici": "Disjuntor",
